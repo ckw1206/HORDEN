@@ -1,0 +1,31 @@
+# dependencies
+node_modules/
+.pnpm-store/
+
+# build output
+dist/
+dist-ssr/
+*.local
+
+# tooling caches
+.vite/
+coverage/
+playwright-report/
+test-results/
+
+# agent scratch (never committed)
+.sdd/
+.work/
+.opencode/
+
+# secrets and local env
+.env
+.env.*
+!.env.example
+
+# editor / OS
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+*.log

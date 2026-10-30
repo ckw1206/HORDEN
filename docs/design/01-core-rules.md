@@ -1,0 +1,1052 @@
+# 01 — Core Rules (the HORDEN rulebook)
+
+**Status:** authoritative, complete for MVP.
+**Owner layer(s):** L2 `sim` (enforcement), L1 `content` (all values are data), L0 `core` (math/rng/ids/time).
+**Depends on:** `DESIGN-CHARTER.md` (binding), `docs/horden_spec_and_development_plan_init.md` v1.1 (intent).
+**Referenced by:** every other document in `docs/design/`. No other document may restate a number defined here — it cites the rule ID instead.
+**Rule IDs owned:** all `R-*` in this document. IDs are stable and unique within this document.
+
+Every tunable in the game exists here as a named constant with a value and a unit. Balance work means editing this document and the `content/` data files, never editing system code. Constants are `UPPER_SNAKE_CASE`. Rules are `R-<section>.<n>`.
+
+Anything marked `[DEFAULT]` is a decision this document made where the init brief was silent; the one-line rationale is the minimal-MVP choice. Items the author deliberately refused to fix appear in `## Deferred (needs a decision)` at the bottom, each with the minimal default used inline.
+
+Scope: this rulebook specifies the **MVP** (init brief §20) plus Survival mode. Challenge Mode, co-op, regions beyond the first map, and creatures beyond the MVP three are **out of MVP**; where they appear they carry the smallest possible rule footprint and are explicitly marked.
+
+---
+
+## 1. Run structure and modes
+
+**R-1.1 — Time base.** One simulation tick is exactly `1/60 s`; `TICKS_PER_SECOND = 60`. All durations in this document are authored in seconds and converted to ticks at load with `secondsToTicks(s) = round(s × 60)`. Content data never stores ticks.
+_Why: single authoritative conversion point keeps balance numbers readable and replay-stable._
+
+**R-1.2 — Run definition.** A *run* is one session from character confirmation to either run failure or run completion. A run owns exactly one deterministic `runSeed` (uint32) generated from the session RNG at run start.
+
+**R-1.3 — Modes.** The MVP ships two modes:
+`RUN_MODE_CLASSIC` and `RUN_MODE_SURVIVAL`. `RUN_MODE_CHALLENGE` and co-op are declared out of MVP; no rules in this document may require them.
+
+**R-1.4 — Classic mode skeleton.** A Classic run is `REGION_COUNT_CLASSIC = 3` connected regions played in order within a single map (init brief §11.2 MVP: one polished map, three connected encounter regions).
+
+**R-1.5 — Region kinds.** Region 1 is a **wave region**. Region 2 is a **wave region with a Guardian gate**. Region 3 is the **final-boss region**. Region index is 1-based.
+
+**R-1.6 — Waves per region.** A wave region consists of `WAVES_PER_WAVE_REGION = 5` sequential waves. Each wave has `WAVE_DURATION_S = 30` seconds during which the spawn system (R-11.13) spends the wave's spawn budget. A wave completes when its duration elapses; the region completes when all waves complete.
+
+**R-1.7 — Elite wave rule.** The final wave of each wave region (`waveIndex == 5`) is an **elite wave**: its spawn budget is multiplied by `ELITE_WAVE_BUDGET_MULT = 1.5` and `ELITE_WAVE_GUARANTEED_ELITES = 1` elite is force-spawned at wave start (R-11.18).
+
+**R-1.8 — Boss gate.** A gate is a single-entity encounter that must be defeated to open the region portal.
+- Region 1 gate: none (region ends on wave completion).
+- Region 2 gate: the **regional Guardian** `guardian_rootbeast` (R-12, R-13).
+- Region 3 gate: the **final boss** `finalboss_rootheart` (R-12, R-13). Defeating it completes the run.
+
+**R-1.9 — Portal.** On a region's gate clear (or wave-region completion for region 1), a portal spawns at the region's `portalAnchor` (R-13.4). A portal is activated by the player standing within `PORTAL_ACTIVATION_RADIUS_M = 3.0` m of its centre for `PORTAL_CHARGE_TIME_S = 1.5` s continuously (charge resets to zero if the player leaves the radius). On activation the run transitions to `REGION_TRANSITION` and the next region loads.
+
+**R-1.10 — Between-region reward.** On each portal entry the player is granted a **region clear reward**: a level-up choice (R-9.8) is forced, and `ESSENCE_REGION_CLEAR = 20` Essence is banked (R-15.3). Regions 2 and 3 additionally apply their difficulty step (R-13.6).
+
+**R-1.11 — Classic run end conditions.** A Classic run ends (state `RUN_RESULTS`) when any of:
+(a) the final boss dies → **victory**;
+(b) the player dies → **failure**;
+(c) the player confirms "Exit run" from the pause menu → **abandoned** (counts as a failure for statistics, R-15.1).
+There is no timer-based end in Classic.
+
+**R-1.12 — Survival mode rules.** `RUN_MODE_SURVIVAL` is endless on a single arena (`arena_verdant_wilds`). It has no regions and no portals. Rules:
+- Difficulty scalar `D(t)` (R-11.5) ramps with elapsed run time without a region term.
+- An **elite wave** spawns every `SURVIVAL_ELITE_PERIOD_S = 60` s, adding `SURVIVAL_ELITE_BUDGET_MULT = 2.0` × the current spawn rate for `SURVIVAL_ELITE_WINDOW_S = 10` s.
+- A **periodic boss** spawns every `SURVIVAL_BOSS_PERIOD_S = 180` s. The boss is drawn in cycle order from `[guardian_rootbeast, finalboss_rootheart]`; its HP and damage are scaled by `D(t)` (R-12.11). Bosses do not award region Essence.
+- The run ends only on player death or manual exit. There is no victory state; results are scored by R-1.13.
+
+**R-1.13 — Survival scoreboard.** Survival run score is computed at results:
+`score = floor(SURVIVAL_SCORE_PER_SECOND × survivalSeconds) + killScore + bossScore`
+where `SURVIVAL_SCORE_PER_SECOND = 10`, `killScore = Σ enemyTierScore` (R-15.2) over all kills, and `bossScore = 1000 × bossesDefeated`. The score feeds the Essence award (R-15.6) and the persisted best-score statistic.
+
+**R-1.14 — Run session lifecycle.** The run session is a finite-state machine. States and legal transitions:
+
+| State | Meaning | Legal exits |
+|---|---|---|
+| `BOOTSTRAP` | load content, build world, place player | → `RUN_ACTIVE` on first tick |
+| `RUN_ACTIVE` | normal gameplay update | → `LEVEL_UP`, `PAUSED`, `BOSS_INTRO`, `REGION_TRANSITION`, `RUN_RESULTS` |
+| `LEVEL_UP` | choice overlay open (R-9.8) | → `RUN_ACTIVE` on selection |
+| `PAUSED` | pause menu open | → `RUN_ACTIVE`, `RUN_RESULTS` |
+| `BOSS_INTRO` | boss entrance framing (R-12.9) | → `RUN_ACTIVE` on intro end |
+| `REGION_TRANSITION` | portal load, region swap | → `RUN_ACTIVE`, `RUN_RESULTS` |
+| `RUN_RESULTS` | results screen | → `BOOTSTRAP` (new run) or back to hub |
+
+Transitions are the only way state changes; each state's tick behavior is exactly as defined in R-14.
+
+**R-1.15 — Run timer.** Elapsed gameplay time `runTimeS` accumulates only while the session is `RUN_ACTIVE` or `BOSS_INTRO` (R-14.3). It is the time basis for all spawn scaling (R-11.5) and for survival score.
+
+**R-1.16 — Minimum run duration guard.** A run may not enter `RUN_RESULTS` during `BOOTSTRAP` or before `MIN_RUN_TICKS = 60` ticks have elapsed; a death in that window is still processed normally on the following tick.
+
+---
+
+## 2. World model and units
+
+**R-2.1 — Units, axes, time.** Per charter §2.1: right-handed, **Y-up**, **1 world unit = 1 metre**, world is XZ-planes with +Y up, angles in radians in code, degrees only in UI text.
+
+**R-2.2 — Arena model.** An arena is an axis-aligned rectangular floor plus explicit obstacle volumes. Fields (`ArenaDef`): `bounds: {minX,maxX,minZ,maxZ}` in metres, `floorY = 0`, `obstacles: ObstacleDef[]`, `hazards: HazardDef[]`, `spawnAnchors: Vec3[]`, `portalAnchor: Vec3`, `playerStart: Vec3`.
+
+**R-2.3 — MVP arena bounds.** All three Classic regions share one arena footprint rebuilt per region with different obstacle sets. `ARENA_EXTENT_MAIN = 140 × 140 m` centred on origin (`minX=-70, maxX=70, minZ=-70, maxZ=70`). The final-boss region uses `ARENA_EXTENT_BOSS = 90 × 90 m`. Survival uses `ARENA_EXTENT_MAIN`.
+
+**R-2.4 — World boundary.** The arena edge is a hard wall `ARENA_WALL_HEIGHT_M = 6.0` m. A unit whose capsule intersects a wall plane has its penetration resolved by pushing it back along the plane normal (R-3.10). No unit may leave `bounds`; positions are clamped to `[minX+r, maxX-r] × [minZ+r, maxZ-r]` where `r` is the unit's collision radius.
+
+**R-2.5 — Elevation model.** Static geometry is either **ground** (`y = 0`), **platform** (flat top at a defined `y ∈ [0, MAX_ELEVATION_M]`), or **blocking obstacle** (no walkable top). `MAX_ELEVATION_M = 8.0`. `MAX_STEP_HEIGHT_M = 0.4` — the player auto-steps obstacles of height ≤ 0.4 m without jumping. Platforms are axis-aligned boxes; a unit is "grounded" when its capsule bottom is within `GROUND_SNAP_TOLERANCE_M = 0.05` m of a surface top and moving downward or stationary.
+
+**R-2.6 — Hazard model (MVP).** `HazardDef { id, kind, aabb, tickDamage, tickIntervalS, element }`. MVP hazard kinds: `lava` (element Fire, `HAZARD_LAVA_TICK_DAMAGE = 8`, `HAZARD_LAVA_TICK_INTERVAL_S = 0.5`) and `spikes` (element Physical, `HAZARD_SPIKE_TICK_DAMAGE = 12`, `HAZARD_SPIKE_TICK_INTERVAL_S = 0.5`). Hazard damage bypasses the crit and additive/multiplicative attacker pools (there is no attacker) and goes straight to defender mitigation (R-6, steps 4–8).
+
+**R-2.7 — Collision volumes.** Gameplay collision uses two primitives only: **vertical capsule** (`radius`, `height`) for every mobile unit, and **AABB** for static geometry, obstacles, portals, and pickups. `PLAYER_CAPSULE_RADIUS_M = 0.4`, `PLAYER_CAPSULE_HEIGHT_M = 1.7`. Enemy capsules are per-archetype (R-11.2). Projectiles use a **sphere** probe of `PROJECTILE_PROBE_RADIUS_M = 0.15` (R-5.11).
+
+**R-2.8 — Collision layers.** Layer bitmask: `LAYER_WORLD=1`, `LAYER_PLAYER=2`, `LAYER_ENEMY=4`, `LAYER_PROJECTILE_PLAYER=8`, `LAYER_PROJECTILE_ENEMY=16`, `LAYER_PICKUP=32`, `LAYER_TRIGGER=64`. Movement collisions test `(LAYER_WORLD | LAYER_ENEMY)` for the player and `(LAYER_WORLD | LAYER_PLAYER | LAYER_ENEMY)` for enemies. Projectile hits test only their target-faction layer plus `LAYER_WORLD`.
+
+**R-2.9 — Physics authority.** Rapier owns the player capsule, the static environment, platforms, and ground detection. Every other entity (enemies, projectiles, pickups, effects) uses the custom collision system (charter §2.5, init brief §15). Rapier's timestep is driven by the sim fixed step, never by the render loop.
+
+**R-2.10 — Spatial hash.** Broad-phase queries use a uniform grid of `SPATIAL_HASH_CELL_M = 4.0` m, rebuilt each tick, keyed by XZ cell. Targeting (R-5.6) and collision broad phase must query this grid; no system may iterate all entities to find neighbours when a radius query suffices.
+_Why: init brief §16.3 mandates spatial partitioning; fixed cell size keeps the hash deterministic._
+
+**R-2.11 — Iteration order.** All systems iterate entity stores in ascending entity-index order (charter §2.1). The spatial hash returns candidate handles in ascending index order. No system relies on Map/Set insertion order for simulation outcomes.
+
+**R-2.12 — Render interpolation.** Simulation runs at 60 Hz; the renderer interpolates transforms with a factor `alpha = accumulatorRemainder / tickDuration ∈ [0,1)`. Interpolation is a render-only concern and never writes sim state (charter §2.3).
+
+---
+
+## 3. Player kinematics
+
+All base values below are for the reference creature profile `kinematics_default`; per-creature modifiers are additive percentage or flat overrides declared in the character data record (R-15.8) and applied before these constants are read.
+
+**R-3.1 — Base max speed.** `PLAYER_MAX_SPEED_MPS = 6.0` m/s on the ground. Maximum speed is `PLAYER_MAX_SPEED_MPS × (1 + ΣmoveSpeedPct)`, clamped to `PLAYER_MAX_SPEED_CAP_MPS = 14.0`.
+
+**R-3.2 — Ground acceleration / deceleration.** Linear-in-velocity control: acceleration toward the desired velocity at `PLAYER_ACCEL_MPSS = 42.0` m/s², deceleration when input opposes velocity at `PLAYER_DECEL_MPSS = 34.0` m/s². When there is no input, velocity decays to zero at `PLAYER_FRICTION_MPSS = 26.0` m/s². The simulation steps velocity toward the target with `v' = moveTowards(v, vTarget, rate × dt)`.
+
+**R-3.3 — Input-to-direction.** WASD input is camera-relative: the desired direction is `normalize(camForward × inputY + camRight × inputX)` projected onto the XZ plane. Simultaneous opposite keys cancel; simultaneous perpendicular keys produce a normalized diagonal (magnitude is never > 1, so no diagonal speed bonus).
+
+**R-3.4 — Air control.** While airborne the player may steer but with reduced authority: acceleration is capped at `AIR_CONTROL_ACCEL_MPSS = 18.0` m/s² and the horizontal speed target is clamped to `AIR_CONTROL_SPEED_MULT × ground speed` with `AIR_CONTROL_SPEED_MULT = 0.85`.
+
+**R-3.5 — Gravity.** `GRAVITY_MPSS = -22.0` m/s² applied every tick to airborne velocity. Terminal fall speed `TERMINAL_FALL_MPS = 40.0`. Grounded units have vertical velocity clamped to `≥ 0` (no sink).
+
+**R-3.6 — Jump.** Base jump instant velocity `JUMP_VELOCITY_MPS = 8.9`, giving an apex height of `JUMP_APEX_HEIGHT_M = v²/(2|g|) = 1.80` m and an apex time of `JUMP_APEX_TIME_S = v/|g| = 0.405` s. Jump is only legal when grounded (coyote time `COYOTE_TIME_S = 0.10` s after leaving ground) and `jumpBufferS ≤ JUMP_BUFFER_S = 0.12` s.
+
+**R-3.7 — Variable jump height.** If the jump key is released before apex, upward velocity is instantly clamped to `JUMP_RELEASE_VELOCITY_MPS = 3.0`; gravity then applies normally. This yields a minimum hop height of `JUMP_MIN_HEIGHT_M = 3.0²/(2×22) = 0.205` m.
+
+**R-3.8 — Dash.** Dash is a discrete impulse with fixed duration:
+| Constant | Value | Unit |
+|---|---|---|
+| `DASH_DISTANCE_M` | 8.0 | m |
+| `DASH_DURATION_S` | 0.20 | s |
+| `DASH_COOLDOWN_S` | 1.50 | s |
+| `DASH_IFRAME_WINDOW_S` | 0.20 | s (the full dash) |
+| `DASH_CHARGES_BASE` | 1 | count |
+| `DASH_CHARGE_RECHARGE_S` | 1.50 | s |
+Dash direction is the current movement input direction, or the player's facing if no input. Dash velocity is constant `DASH_DISTANCE_M / DASH_DURATION_S = 40` m/s along the dash direction, ignoring gravity (dash is a ground-and-air horizontal move; vertical velocity is preserved). During `DASH_IFRAME_WINDOW_S` the player is invulnerable (R-7.5).
+
+**R-3.9 — Dash charges.** Charges regenerate independently: when `charges < DASH_CHARGES_BASE + ΣbonusCharges`, a recharge timer of `DASH_CHARGE_RECHARGE_S` runs and grants one charge on completion. Using a dash while charges > 0 consumes one charge. Dash is blocked while `STUNNED` (R-8.9) or `FROZEN` (R-8.6).
+
+**R-3.10 — Collision response.** On world collision the player's position is corrected out of penetration along the surface normal and the velocity component into the surface is removed (slide, do not stop): `v -= n × min(0, dot(v, n))`. Enemy-vs-player contact does **not** push or damage the player by itself; only enemy attacks and explicitly-tagged contact damage (explosive enemies, R-11.2) deal damage. Enemies are not blocked by the player capsule.
+_Why: init brief §3.3 requires "sensible interaction with enemies" without body-blocking the survivor-style movement loop._
+
+**R-3.11 — Stun and knockback resistance.** The player has a status-resistance scalar `playerStatusResist ∈ [0, 0.9]` (default 0, increased by permanent upgrades and passives).
+- Knockback impulse applied to the player is scaled by `(1 - playerStatusResist)`.
+- Stun duration applied to the player is scaled by `(1 - playerStatusResist)`.
+- Freeze (R-8.6), Shock, Burn, Poison, Vulnerability, and Slow are unaffected by `playerStatusResist` in the MVP (resistance to those is not designed in; see Deferred).
+- The player always retains `PLAYER_MIN_KNOCKBACK_IMMUNITY_S = 0.5` s of knockback immunity after any knockback (R-3.12).
+_Why: minimal-MVP choice — one resist scalar, no per-effect player resistance table._
+
+**R-3.12 — Knockback model.** A knockback is an instantaneous velocity impulse `K = baseForce × (1 - statusResist)` along the direction from attacker to victim, capped at `KNOCKBACK_MAX_MPS = 18.0`. After applying K the victim ignores further knockback for `KNOCKBACK_IMMUNITY_S = 0.5` s. Knockback does not cancel the victim's own dash and does not alter vertical velocity beyond a fixed `KNOCKBACK_POPUP_MPS = 0` (no vertical popup in MVP).
+
+**R-3.13 — Movement during abilities.** Ability casting never stops or slows player movement (init brief §3.3: movement must remain responsive while abilities run). Ultimates are the single exception: `ULTIMATE_ROOT_SELF_S = 0` — ultimates also do not root the player in the MVP.
+
+**R-3.14 — Player desire vector and tick order.** Per tick the player resolves: (1) read `InputFrame`, (2) apply stun/freeze gating, (3) compute dash state, (4) integrate desired velocity with accel/decel, (5) apply gravity if airborne, (6) move-and-collide, (7) ground snap. Abilities are resolved after movement.
+
+---
+
+## 4. Camera rules
+
+The camera is `render` layer (L4) and never writes sim state. It reads the player transform and a lock-on target id from the read-only sim snapshot.
+
+**R-4.1 — Follow rig.** Third-person orbit rig. Constants:
+| Constant | Value | Unit |
+|---|---|---|
+| `CAM_DISTANCE_M` | 7.0 | m |
+| `CAM_HEIGHT_M` | 1.6 | m (pivot above player origin) |
+| `CAM_POS_SMOOTH_S` | 0.10 | s (exponential follow time constant) |
+| `CAM_ROT_SMOOTH_S` | 0.06 | s |
+| `CAM_FOV_DEG` | 60 | degrees |
+The pivot tracks a point `playerPos + (0, CAM_HEIGHT_M, 0)` with exponential smoothing `p += (target - p) × (1 - exp(-dt / CAM_POS_SMOOTH_S))`.
+
+**R-4.2 — Pitch clamp.** Camera pitch (elevation) is clamped to `[-35°, +65°]` (`CAM_PITCH_MIN_RAD`, `CAM_PITCH_MAX_RAD`). Yaw is unclamped. Mouse sensitivity is a player setting `camSensitivity ∈ [0.1, 5.0]`, default 1.0; sensitivity scales yaw/pitch deltas, never the constants above.
+
+**R-4.3 — Camera collision push-in.** Each frame, sphere-cast from the pivot toward the desired camera position at radius `CAM_PROBE_RADIUS_M = 0.3`. If blocked, place the camera at the first hit distance minus `CAM_COLLISION_PAD_M = 0.2`. Minimum camera distance `CAM_MIN_DISTANCE_M = 1.5`. Push-in is instant; push-out (returning to `CAM_DISTANCE_M`) is smoothed over `CAM_PUSHOUT_SMOOTH_S = 0.25` s.
+
+**R-4.4 — Lock-on rules.** Lock-on is optional and toggleable (default key `Q`). On lock-on the camera yaws toward the nearest valid target within `LOCKON_MAX_RANGE_M = 25.0` m and within `LOCKON_MAX_ANGLE_DEG = 70°` of camera forward. The locked target is released when it dies, leaves `LOCKON_RELEASE_RANGE_M = 35.0` m, or the player re-toggles. While locked, yaw smoothing uses `CAM_ROT_SMOOTH_S`; the player may re-acquire with a horizontal mouse delta exceeding `LOCKON_BREAK_DELTA_DEG = 45°`.
+
+**R-4.5 — Shake budget.** Screen shake is composed of additive impulses. Global caps:
+| Constant | Value | Unit |
+|---|---|---|
+| `SHAKE_MAX_AMPLITUDE_M` | 0.35 | m (linear) |
+| `SHAKE_MAX_YAW_RAD` | 0.0175 | rad (1°) |
+| `SHAKE_DECAY_S` | 0.35 | s (per-impulse exponential decay) |
+| `SHAKE_IMPULSE_CAP` | 8 | concurrent impulses |
+At most `SHAKE_IMPULSE_CAP` impulses are live; the oldest is dropped when exceeded. Total displacement is clamped to `SHAKE_MAX_AMPLITUDE_M`. Shake is pure render; it is disabled entirely when the accessibility setting `reduceMotion` is on (R-14.11).
+
+**R-4.6 — Boss framing.** During `BOSS_INTRO` (R-12.9) the camera lerps to a two-shot framing over `BOSS_INTRO_FRAME_S = 1.5` s: pivot moves to the midpoint of player and boss, distance widens to `BOSS_FRAME_DISTANCE_M = 12.0`, and pitch biases to `BOSS_FRAME_PITCH_DEG = 25`. Framing is skipped when `reduceMotion` is on, in which case the intro duration is halved.
+
+**R-4.7 — Camera never drives damage.** No camera state may influence hit detection, targeting, or spawn placement except the player's aim direction, which is derived from camera yaw via the input frame (R-14.7), not read from the render camera object.
+
+---
+
+## 5. Offense model
+
+**R-5.1 — Ability slots.** A run grants:
+- `SLOTS_ACTIVE_MAX = 4` active ability slots. The creature's **starting ability** occupies slot 1 and cannot be removed.
+- `SLOTS_PASSIVE_MAX = 6` passive slots.
+- `SLOTS_ULTIMATE = 1` ultimate slot (always the creature ultimate; not replaceable).
+
+If a new-ability upgrade is offered while all active slots are full, the generator does not offer it as a "new ability" but may offer an "ability upgrade" for an owned ability (R-10.9).
+
+**R-5.2 — Starting loadout.** A run begins with the creature's starting ability at level 1 and its passive trait active. The ultimate is available from run start with cooldown ready.
+
+**R-5.3 — Attack interval vs cooldown.** Two mutually exclusive trigger semantics per ability:
+- **Interval trigger** (`trigger: "interval"`): the ability fires automatically every `attackIntervalS` seconds while a valid target exists (R-5.6) — the default for standard attacks.
+- **Cooldown trigger** (`trigger: "cooldown"`): the ability fires on the first valid tick after `cooldownS` elapsed since its last fire.
+`attackIntervalS` and `cooldownS` are both authored in seconds and converted to ticks. An ability declares exactly one. All cooldowns tick down only while the session is `RUN_ACTIVE` or `BOSS_INTRO` (R-14.3).
+
+**R-5.4 — Global cooldown.** `GLOBAL_COOLDOWN_S = 0.0` — there is no global cooldown in the MVP. Multiple abilities may fire on the same tick.
+_Why: minimal-MVP choice; the survivor genre expects simultaneous auto-attacks and staggered only by each ability's own interval._
+
+**R-5.5 — Fire ordering.** When several abilities are ready on the same tick, they resolve in ascending `abilitySlotIndex`, then ascending `abilityDefId` (lexicographic) as a stable tie-break.
+
+**R-5.6 — Targeting strategies.** Seven strategies exist. Each is resolved against the spatial-hash candidate set (R-2.10) within `range` metres of the ability origin, filtered by the ability's `targetFilter` (`enemy` for player abilities; `player` for enemy abilities), line-of-sight (R-5.7), and `alive` state. Ties are broken **by ascending entity index** (lowest id wins) for every strategy.
+
+| # | Strategy | Definition | Tie-break |
+|---|---|---|---|
+| 1 | `nearest` | minimum squared distance to origin | lowest id |
+| 2 | `lowest_health` | minimum current HP | lowest id |
+| 3 | `highest_health` | maximum current HP | lowest id |
+| 4 | `random_valid` | uniform pick over the candidate set using stream `STREAM_COMBAT` | (random; id order defines the candidate array) |
+| 5 | `directional` | candidates within a `DIRECTIONAL_CONE_DEG = 45°` half-angle of aim, nearest first | lowest id |
+| 6 | `ground_targeted` | point = the centroid of candidates within `range`, clamped to legal ground; ability detonates there | lowest id of the centroid's nearest candidate |
+| 7 | `self_centered` | origin = the caster; no target id | n/a |
+
+`random_valid` must index into a candidate array built in ascending-id order so the pick is reproducible.
+
+**R-5.7 — Range and line of sight.** If `requireLineOfSight = true` on the ability, a candidate is valid only when a ray from ability origin to the candidate's capsule-centre is unobstructed by `LAYER_WORLD` geometry. LoS is evaluated at fire time only; a projectile in flight is not re-validated. `RANGE_EPSILON_M = 0.05` is added to every range check to avoid float-boundary misses.
+
+**R-5.8 — Projectile motion model.** A projectile stores `position`, `velocity`, `lifetimeTicks`, `pierceRemaining`, `homingTarget`, `behaviorKind`. Motion per tick: (1) if `homingTarget` valid, steer velocity toward the target's capsule-centre by at most `HOMING_TURN_RATE_RAD_PER_S × dt`; (2) `position += velocity × dt`; (3) resolve collision (R-5.11); (4) decrement `lifetimeTicks` and despawn at zero. Projectiles ignore gravity unless `ballistic = true`, in which case `GRAVITY_MPSS` applies.
+_Why: separate homing steering from integration keeps homing, straight, and ballistic projectiles one behavior family._
+
+**R-5.9 — Projectile speed and lifetime.** `projectileSpeed` is authored in m/s. `lifetimeS` defaults to `DEFAULT_PROJECTILE_LIFETIME_S = 3.0` when omitted; a projectile past `DEFAULT_PROJECTILE_MAX_LIFETIME_S = 8.0` is hard-despawned regardless.
+
+**R-5.10 — Spread and projectile count.** When `projectileCount > 1`, projectiles are emitted in a fan of total angle `(projectileCount - 1) × SPREAD_PER_EXTRA_PROJECTILE_DEG` centered on aim, with `SPREAD_PER_EXTRA_PROJECTILE_DEG = 8°`. Per-projectile jitter of up to `SPREAD_JITTER_DEG = 2°` is drawn from `STREAM_COMBAT`. Emission order is by ascending projectile index.
+
+**R-5.11 — Collision and pierce.** Each projectile has `pierceRemaining` (init = the ability's `piercing` value). Broad-phase against the target-faction layer + `LAYER_WORLD`. On a world hit, the projectile despawns. On a unit hit:
+- Apply the damage instance (R-6).
+- `pierceRemaining -= 1`; if `< 0`, despawn; else mark that unit id as already-hit by this projectile and continue.
+- A single projectile instance may damage a given unit **at most once** (the hit-set test is by entity handle, R-18.1).
+
+**R-5.12 — Multi-hit abilities.** Abilities with `ticks: n` deal `n` damage instances spaced by `multiHitIntervalS`. Each instance rolls crit and status independently. Area-of-effect ticks resolve in ascending target id order, all instances in ascending tick index order.
+
+**R-5.13 — Area of effect.** AoE shapes are `circle` (radius on XZ) or `sphere` (radius 3D) centred on the ability origin or the ground-targeted point. Every unit whose capsule intersects the shape takes one damage instance per tick. AoE hits do not apply pierce.
+
+**R-5.14 — On-hit / on-kill trigger ordering.** After every damage instance the pipeline emits, strictly in this order:
+1. `DamageDealt` (fires defender on-damaged triggers, vulnerability consumption where applicable),
+2. **attacker** on-hit triggers,
+3. status-effect applications,
+4. if the defender reached 0 HP: `EntityDied` → **attacker** on-kill triggers, then defender on-death effects (explosive detonation, death summons), then reward drops (R-9.3).
+On-kill trigger effects that themselves deal damage are queued to the **next tick** and never nested within the current instance (R-18.6).
+_Why: deterministic, non-recursive trigger ordering prevents infinite chains and makes combat reproducible._
+
+**R-5.15 — Ultimate.** Each creature has exactly one ultimate, default key `R`. Ultimates use `trigger: "manual"` with a dedicated `ultimateCooldownS` (creature-defined; MVP reference value `ULTIMATE_COOLDOWN_S = 30.0`). An ultimate is blocked while `FROZEN`, `STUNNED`, or during `BOSS_INTRO`/`LEVEL_UP`/`PAUSED`. Ultimates declare their interaction with boss CC immunity (R-12.10).
+
+**R-5.16 — Summons.** A summon is an entity with `LAYER_ENEMY` faction = player-owned, a lifetime, its own ability, and a target filter of `enemy`. Summon cap: `SUMMON_MAX_ACTIVE = 6`; spawning beyond the cap replaces the oldest summon. Summons do not count toward the enemy concurrency cap (R-11.14) and do not drop loot.
+
+**R-5.17 — Ability cooldown persistence.** Cooldowns are per-ability-instance state that survives level-up, pause, and region transitions; they are reset to ready only at run start and on ability evolution (R-10.12).
+
+---
+
+## 6. Damage pipeline
+
+**R-6.1 — Shape of the pipeline.** Every damage instance passes through exactly these ordered stages. The output of the instance is a single float `finalDamage ≥ MIN_DAMAGE`.
+
+| Step | Stage | Arithmetic |
+|---|---|---|
+| 0 | resolve | instance carries `baseDamage`, `element`, `sourceHandle`, `targetHandle`, `flags` (crit-eligible, etc.) |
+| 1 | additive (attacker) | `D1 = baseDamage + Σ flatAdds` where `flatAdds` are flat damage bonuses from attacker modifiers |
+| 2 | multiplicative (attacker) | `D2 = D1 × Π(1 + pctAdd)` over attacker percentage bonuses (damage%, element%, ability%, evolution%) — one multiplicative pool |
+| 3 | crit roll | if `critEligible` and `rng(STREAM_COMBAT) < critChance` then `D3 = D2 × critMultiplier`, else `D3 = D2` |
+| 4 | defender damage reduction | `D4 = D3 × (1 - defenderDR)` with `defenderDR` clamped to `[0, DR_CAP]` |
+| 5 | defender resistance | `D5 = D4 × (1 - resistance[element])`, `resistance` clamped to `[RESIST_FLOOR, RESIST_CAP]` |
+| 6 | shield absorb | shields absorb up to their remaining value before health (R-7.3) |
+| 7 | apply | health is reduced; overkill is recorded (R-6.9) |
+| 8 | events | emit `DamageDealt` then trigger ordering (R-5.14) |
+| 9 | death | if health ≤ 0, process death (R-7.6) |
+
+**R-6.2 — Additive vs multiplicative ordering.** Flat adds are summed first, then the single multiplicative percentage pool is applied once. All percentage damage bonuses from all sources (ability level, passives, permanent upgrades, evolution, crit excluded) live in the **one** multiplicative pool and are summed before multiplying: `Π(1 + pctAdd)` is diagonal only in the sense that each distinct bonus adds its own `pctAdd`; the pool is evaluated once.
+_Why: init brief §4.4 step 4 requires "additive and multiplicative modifiers in a documented order"; one flat pool then one percentage pool is the simplest non-exploding scheme._
+
+**R-6.3 — Crit.** `critChance` is clamped to `[0, CRIT_CHANCE_CAP]` with `CRIT_CHANCE_CAP = 1.0`. `critMultiplier` is clamped to `[1.0, CRIT_MULT_CAP]` with `CRIT_MULT_CAP = 10.0`. Crit is rolled exactly once per damage instance and never on hazard ticks or DoT ticks.
+
+**R-6.4 — Damage reduction cap.** `defenderDR` is clamped to `[0, DR_CAP]` with `DR_CAP = 0.80`. Percentages from all sources are summed before this clamp.
+
+**R-6.5 — Elemental resistance.** Six elements: `Physical`, `Fire`, `Water`, `Lightning`, `Earth`, `Shadow`. Resistance per element is a scalar in `[RESIST_FLOOR, RESIST_CAP]` with `RESIST_FLOOR = -1.0` (weakness: double damage) and `RESIST_CAP = 0.90` (near-immunity). Positive resistance is mitigation; negative is amplification.
+
+**R-6.6 — Damage types.** A damage instance carries exactly one element. Untyped damage defaults to `Physical`. Resistance applies only to the matching element; there is no secondary type system in the MVP.
+
+**R-6.7 — Minimum damage.** `MIN_DAMAGE = 1.0`. After steps 1–5, if `D5 < MIN_DAMAGE`, `D5 = MIN_DAMAGE` (but only if the instance was eligible to deal damage at all; a fully-resistant 0 is still 1). Shields and hazard ticks are subject to the same floor.
+
+**R-6.8 — Damage value representation.** Damage is carried as IEEE-754 float 64-bit and applied as a float. The HUD displays `round(finalDamage)`. Determinism relies on deterministic float arithmetic (no `Math.random`, no transcendentals whose results vary across engines beyond the specified tolerance — R-16.6); no rounding occurs mid-pipeline.
+
+**R-6.9 — Overkill.** Overkill = `max(0, finalDamage - healthBefore)`. Overkill is recorded per instance for statistics and for `on-overkill` triggers. Overkill never heals, never spawns a second instance, and never rolls again.
+
+**R-6.10 — Determinism invariant.** Given only `(rngStreamStates, attackerStats, defenderStats, instanceFlags)`, `finalDamage` is fully determined. No wall-clock, no frame time, no iteration order outside R-2.11 may influence the result.
+
+**R-6.11 — Self and friendly damage.** The player cannot damage the player or their summons. Player-owned summons cannot damage each other or the player. Enemy-vs-enemy friendly fire is **off** in the MVP.
+_Why: minimal-MVP choice; friendly fire adds a targeting/relations layer the brief does not ask for._
+
+**R-6.12 — Damage event payload.** `DamageDealt { sourceHandle, targetHandle, amount: float, overkill: float, element, wasCrit: bool, abilityId, tick }`. This is the only damage signal the UI, audio, and effects layers consume.
+
+---
+
+## 7. Health, death, and revival
+
+**R-7.1 — Health model.** Every damageable entity has `{ health, maxHealth, shield, shieldMax }`, all floats, all `≥ 0`. `maxHealth` is `baseMaxHealth × (1 + ΣmaxHealthPct) + ΣmaxHealthFlat`.
+
+**R-7.2 — Health regen.** Entities may carry `healthRegenPerSecond` (default 0 for enemies; the player's base is `PLAYER_BASE_REGEN_PER_S = 0.0` with regen supplied by upgrades). Regen applies once per tick as `health = min(maxHealth, health + regenPerSecond × dt)` and never revives a dead entity.
+
+**R-7.3 — Shields.** Shields absorb damage before health within a single instance: `absorbed = min(shield, finalDamage)`, `shield -= absorbed`, remaining damage hits health. Shield overflow never carries between instances. Shields do not regenerate unless a modifier states a rate. Damage-over-time **bypasses shields** and hits health directly; hazard ticks do **not** bypass shields.
+
+**R-7.4 — Damage reduction sources.** `defenderDR` (R-6.4) is the sum of armour-derived reduction, temporary buffs, and passive DR. It does not stack with shields multiplicatively — shield absorption happens after DR is already applied to the instance (step 6 follows step 4).
+
+**R-7.5 — Invulnerability.** An entity is invulnerable during: player dash (`DASH_IFRAME_WINDOW_S`, R-3.8), post-hit i-frames granted by a specific upgrade, entity spawn i-frames (`SPAWN_IFRAME_S = 0.25` for the player at run start), and boss phase-transition i-frames (R-12.5). While invulnerable, an instance is discarded before step 1 and no events fire.
+
+**R-7.6 — Death timing.** When `health` reaches `≤ 0` the entity enters `DYING` for `DEATH_DURATION_S = 0.4` s. During `DYING` the entity stops acting, is excluded from targeting and collision, and its collider is disabled. At the end of `DEATH_DURATION_S` it is despawned (returned to the pool) and `EntityDespawned` is emitted. The same tick `health ≤ 0` is first observed, `EntityDied` fires and rewards are resolved (R-5.14); death rewards are granted once.
+_Why: a short dying window gives VFX/audio a lifeline while keeping loot timing deterministic._
+
+**R-7.7 — Corpse and cleanup.** There are no persistent corpses. The `DYING` entity is the corpse; it is pooled. Pooled entities have all components reset through the component's declared `reset()`; no stale id survives because generation increments on reclaim (charter §2.2).
+
+**R-7.8 — Player death.** When the player's health reaches 0, the run immediately transitions to `RUN_RESULTS` with outcome `failure`, after a `PLAYER_DEATH_LOCKOUT_S = 1.2` s death animation during which the sim continues for `DEATH_DURATION_S` then freezes gameplay systems (R-14). No revive exists in the MVP.
+
+**R-7.9 — Enemy despawn by distance.** Enemies farther than `ENEMY_CULL_DISTANCE_M = 120.0` m from the player are despawned without reward. This is a safety valve, not a mechanic.
+_Why: bounds memory when the player sprints across a 140 m arena._
+
+**R-7.10 — Healing.** Instant heals apply immediately (`health = min(maxHealth, health + amount)`) and are clamped; they never overflow to shields. Healing effectiveness is scaled by the `healingEffectiveness` stat (default 1.0, raised by the Recovery permanent upgrade, R-15.5). A pending heal on an entity that dies the same tick is discarded (R-18.5).
+
+---
+
+## 8. Status effects
+
+**R-8.1 — Effect container.** Each entity carries at most `STATUS_MAX_INSTANCES = 12` concurrent status instances across all kinds (`StatusEffect` components). Each instance holds `{ kind, stacks, sourceHandle, sourceDamage, remainingTicks, nextTickAt, element }`. Expiry is evaluated after damage application each tick, in ascending instance creation order.
+
+**R-8.2 — Global effect rules.** Status effects have no effect on `DYING` or invulnerable entities. Applying an effect emits `StatusApplied`; expiring one emits `StatusExpired`. Tick damage from a status **is** subject to defender DR and resistance (R-6 steps 4–5) but **not** to attacker pools or crit.
+
+**R-8.3 — Status roster (MVP).** Six effects are implemented: `Burn`, `Slow`, `Shock`, `Poison`, `Freeze`, `Vulnerability`. Definitions:
+
+| Effect | Element | Stacking model | Max stacks | Base duration | Tick interval | Tick damage / effect |
+|---|---|---|---|---|---|---|
+| Burn | Fire | independent instances | 5 | 4.0 s | 0.5 s | `0.05 × sourcePostMitDamage` per instance, Fire |
+| Slow | — | strongest-wins, refresh | 1 | 3.0 s | — | movement speed × (1 − slowMagnitude); default `slowMagnitude = 0.30` |
+| Shock | Lightning | independent instances | 3 | 3.0 s | — | +15% damage taken while active; on apply, arc to nearest enemy within `SHOCK_ARC_RANGE_M = 4.0` for `0.5 × sourcePostMitDamage`, Lightning |
+| Poison | Earth | independent instances | 8 | 6.0 s | 1.0 s | `0.03 × sourcePostMitDamage` per instance, bypasses shields (R-7.3) |
+| Freeze | Water | refresh + post-immunity | 1 | 1.5 s | — | target cannot move or act; subject to R-8.6 |
+| Vulnerability | — | independent, additive | 3 | 6.0 s | — | each stack: +25% damage taken; effect = `1 + 0.25 × stacks` |
+
+**R-8.4 — Stacking resolution table.** When an instance is applied to an entity that already carries that kind:
+
+| Effect | New application behavior | When at max stacks |
+|---|---|---|
+| Burn | add a new independent instance | remove the instance with the least remaining ticks, then add |
+| Slow | if new magnitude > current, replace magnitude; else keep magnitude, refresh `remainingTicks` to base | n/a |
+| Shock | add a new independent instance | remove the oldest; add new |
+| Poison | add a new independent instance | remove the oldest; add new |
+| Freeze | if target is Freeze-immune, apply Slow (R-8.6) instead; else refresh duration | n/a |
+| Vulnerability | add a new independent stack (own timer) | remove the oldest stack; add new |
+
+**R-8.5 — Burn and Poison tick formula.** A tick instance with `sourcePostMitDamage = S`, `stacks` relevant count, applies: Burn tick = `BURN_TICK_FRACTION × S` with `BURN_TICK_FRACTION = 0.05`; Poison tick = `POISON_TICK_FRACTION × S` with `POISON_TICK_FRACTION = 0.03`. `S` is the post-mitigation damage of the instance that applied the effect, captured once at application and never recomputed. Freeze, Slow, Shock, and Vulnerability deal no periodic damage.
+
+**R-8.6 — Freeze immunity.** Directly after a Freeze instance expires on an entity, that entity gains **Freeze Immunity** for `FREEZE_IMMUNITY_S = 3.0` s (a flag, not a status instance). While immune, an incoming Freeze application instead applies Slow (`slowMagnitude = 0.30`, duration 3.0 s) and emits no Freeze. Boss entities and elites use modified values (R-12.10, R-11.18).
+
+**R-8.7 — Shock interactions.** Shock's damage-taken bonus and Vulnerability's bonus are additive within the defender's incoming-damage multiplier set: total incoming multiplier `M = (1 + 0.15 × shockStacks + 0.25 × vulnStacks)`, applied between pipeline steps 5 and 6 as a distinct stage. It is not a `defenderDR` replacement.
+_Why: keeps Shock and Vulnerability orthogonal to armour so their combined effect is legible and testable._
+
+**R-8.8 — Slow interactions.** Multiple Slow sources never stack magnitude; the strongest live magnitude wins. Slow affects enemies, summons, and bosses (unless a boss phase is flagged `slowImmune`). Slow never affects attack intervals or cooldowns.
+
+**R-8.9 — Stun.** `Stun` is applied by knockback abilities and boss attacks. A stunned entity cannot move, dash, or fire abilities; its cooldowns continue to tick. `STUN_BASE_DURATION_S = 0.6`, scaled by `(1 - statusResist)` for the player only. Stun is not a stacking status: a new application takes the max remaining duration.
+
+**R-8.10 — Cleanse rules.** `Cleanse` removes: Burn, Poison, Slow, Shock, Vulnerability instances older than `CLEANSE_AGE_GATE_S = 0` (all instances). Cleanse never removes Freeze (Freeze is a hard lock with its own immunity window) and never removes Stun. An entity at `MAX_CLEANSES_PER_SECOND` — there is no cap on cleanse frequency in the MVP; cleanse is applied only by explicit ability effects.
+
+**R-8.11 — Damage-type immunity windows.** Boss `damageCapPerHit` (R-12.10) and phase i-frames (R-12.5) are evaluated *before* status application; an instance that is capped to 0 deals no damage and applies no status.
+
+---
+
+## 9. Experience and leveling
+
+**R-9.1 — Orb values by enemy tier.** An enemy death drops one XP orb (rarely more, via `dropCount`). Base value by tier:
+
+| Tier | XP per orb (`xpValue`) | Essence per kill (R-15.2) | Enemy tier score (R-1.13) |
+|---|---|---|---|
+| Basic | 3 | 1 | 10 |
+| Fast | 2 | 1 | 10 |
+| Tank | 6 | 2 | 20 |
+| Ranged | 4 | 2 | 20 |
+| Explosive | 4 | 2 | 20 |
+| Elite | 25 | 5 | 100 |
+| Mini-boss | 60 | 15 | 500 |
+| Guardian | 250 | 50 | 2000 |
+| Final boss | 800 | 150 | 10000 |
+
+An orb's value is multiplied by the region XP multiplier `1 + 0.15 × (regionIndex - 1)` at spawn time.
+
+**R-9.2 — Orb pickup.** Orbs are entities on `LAYER_PICKUP` with sphere radius `ORB_RADIUS_M = 0.15`. An orb is collected when its centre is within `pickupRadius` of the player. Base `PICKUP_RADIUS_BASE_M = 2.5`; effective radius `PICKUP_RADIUS_BASE_M × (1 + ΣpickupRadiusPct)`.
+
+**R-9.3 — Drops.** On enemy death the reward step (R-5.14 step 4) creates: XP orb(s) (`dropCount`, default 1) and, with probability `essenceDropChance` (default 1.0), the Essence award is banked directly rather than dropped as an entity. Elites additionally drop a `healGlobe` with `ELITE_HEAL_GLOBE_CHANCE = 0.25` healing `ELITE_HEAL_AMOUNT = 15` HP on pickup.
+
+**R-9.4 — Magnet.** Orbs within the *magnet* radius are pulled toward the player at `MAGNET_PULL_SPEED_MPS = 14.0`, with no orbit, until collected. Magnet radius = `pickupRadius × MAGNET_RADIUS_MULT` with `MAGNET_RADIUS_MULT = 1.0` (magnet radius equals pickup radius unless upgraded). Magnet pull is evaluated before the collection test each tick.
+
+**R-9.5 — XP threshold formula.** XP required to advance *from* level `L` *to* `L+1`:
+`xpToNext(L) = floor(XP_BASE × (L ^ XP_EXPONENT) + XP_LINEAR × L)`
+with `XP_BASE = 8.0`, `XP_EXPONENT = 1.55`, `XP_LINEAR = 5.0`. Cached in a table at content load. Examples: L1→2 = 13; L10→11 = 8×10^1.55+50 ≈ 8×35.5+50 ≈ 334; L20→21 ≈ 8×104.2+100 ≈ 933.
+_Why: the survivor curve wants super-linear but not explosive growth; exponent 1.55 is the minimal shape that keeps early levels fast._
+
+**R-9.6 — Level cap.** `PLAYER_LEVEL_CAP = 50`. At the cap, XP orbs are still collected and award Essence at `XP_ORB_VALUE_TO_ESSENCE = 0.1` Essence per XP, but no level-up occurs.
+
+**R-9.7 — Overflow XP.** XP is never lost. A single orb that crosses one or more thresholds is applied in full; the excess is carried into the next level. If the run ends with XP banked toward an unearned level, that XP does not persist (levels are per-run, not meta).
+
+**R-9.8 — Level-up state machine.** On crossing a threshold:
+1. The sim enters `LEVEL_UP` (R-1.14).
+2. `LEVEL_UP_GRACE_TICKS = 6` ticks are allowed to elapse so the killing blow and orb collection resolve visually (gameplay systems still run these 6 ticks, per R-14.4).
+3. The choice generator (R-9.9) produces `CHOICE_COUNT = 3` candidates.
+4. The UI overlay opens; gameplay systems freeze per R-14.4.
+5. On selection the upgrade applies (R-10.11), then if another threshold is crossed (multi-level from one orb) the state loops to step 3 immediately with the remaining XP.
+6. On the last unspent level, the sim returns to `RUN_ACTIVE`.
+
+**R-9.9 — Choice generation.** The generator builds the candidate pool from all upgrades where `isEligible(playerState)` holds (R-10.6), removes duplicates already offered this screen, then samples without replacement by rarity weight (R-10.5). Candidate order in the UI is ascending by drawn index; ties in weight are broken by ascending `upgradeDefId`.
+
+**R-9.10 — Rerolls, banishes, skips.**
+- `REROLLS_BASE = 0`; the Fortune skill line may grant `rerolls`. A reroll regenerates all candidates from the same eligibility set, excluding nothing already seen this screen (reroll is a fresh draw).
+- `BANISHES_BASE = 0`; a banish permanently removes one offered upgrade from this run's pool for all future screens.
+- **Skip** is always available: skipping banks `SKIP_REFUND_XP = 0` (no XP refund) and grants `SKIP_ESSENCE = 2` Essence. Reroll and banish counts are per-run.
+_Why: minimal-MVP choice; reroll/banish are present as settable counts but default to zero so the base loop is a pure three-choice pick._
+
+**R-9.11 — Fewer than three valid choices.** If the eligibility set yields fewer than `CHOICE_COUNT` candidates, the shortfall is filled from the **fallback pool**, in order: (1) any attribute upgrade not yet at max level, drawn by weight; (2) if none, a generic `fallback_heal` upgrade (heals `FALLBACK_HEAL_AMOUNT = 20` HP, no level cap); (3) if the player is at full HP and no attribute remains, a `fallback_essence` choice granting `FALLBACK_ESSENCE_AMOUNT = 10` Essence. The fallback pool can always produce three valid entries because `fallback_essence` has no cap and no eligibility constraint.
+
+**R-9.12 — Level-up during boss fight.** Level-up can occur mid-boss-fight; the boss is frozen per R-14.4 like everything else. No special case.
+
+**R-9.13 — Level-up during `DYING`.** If the player dies while a level-up is queued, the level-up is discarded and the run proceeds to results (R-18.7).
+
+---
+
+## 10. Upgrade system
+
+**R-10.1 — Upgrade categories.** Five categories exist (init brief §5.3): `NewAbility`, `AbilityUpgrade`, `Attribute`, `Passive`, `Special`. Category determines which slot accounting applies (R-10.9).
+
+**R-10.2 — Rarity tiers.** Four tiers: `Common`, `Rare`, `Epic`, `Legendary`. Rarity scales the magnitude of the upgrade's effect and its eligibility weight; it is not the only source of interesting choices (init brief §5.4) — upgrades also differ by which mechanic they touch.
+
+**R-10.3 — Rarity drop weights.** Base weights, adjusted by player level `L`:
+| Tier | Base weight | Level term |
+|---|---|---|
+| Common | `w_c = 60` | constant |
+| Rare | `w_r = 25` | `+ 0.20 × L` |
+| Epic | `w_e = 12` | `+ 0.10 × L` |
+| Legendary | `w_l = 3` | `+ 0.05 × L` |
+
+**R-10.4 — Luck / Fortune modifier.** The `fortune` stat (default 0) multiplies the non-common weights: for `t ≠ Common`, `w_t' = w_t × (1 + FORTUNE_WEIGHT_COEF × fortune)` with `FORTUNE_WEIGHT_COEF = 0.10`. Weights are clamped to `≥ 0`, then normalized to a probability vector. `w_c` is not modified by fortune.
+_Why: minimal-MVP choice — luck shifts rarity, never guarantees it, so luck does not trivialize the pool._
+
+**R-10.5 — Draw algorithm.** For each of the `CHOICE_COUNT` draws: build the normalized weight vector over the current eligible pool, draw uniform `u ∈ [0,1)` from `STREAM_CHOICE`, walk the cumulative distribution in ascending `upgradeDefId`, take the first tier whose cumulative ≥ u, then within that tier draw uniformly among its eligible upgrades by ascending id. Remove the drawn upgrade from the pool and repeat.
+
+**R-10.6 — Eligibility predicates.** An upgrade is eligible iff **all** hold:
+- category prerequisites met (R-10.10);
+- its `requiredAbility` (if any) is owned at `≥ requiredAbilityLevel`;
+- its slot category has a free slot, or it is an upgrade to an already-owned ability;
+- it is not at its level cap (R-10.8);
+- it is banished-out is false (R-9.10);
+- it is `characterCompatible` with the current creature (`compatibleTags` intersects the creature's tags or is `["any"]`).
+
+**R-10.7 — Level-up upgrade semantics.** Selecting an upgrade applies its effect immediately and atomically at the start of the next tick; effects that alter stats recompute derived stats before the next damage resolution.
+
+**R-10.8 — Level caps.** `ABILITY_LEVEL_MAX = 5` (evolved abilities may set `6` when the evolution def says so). Attribute upgrades cap at `ATTRIBUTE_LEVEL_MAX = 10`. Passive upgrades cap at `PASSIVE_LEVEL_MAX = 8`. Special upgrades are single-level (`max 1`) unless the definition overrides.
+
+**R-10.9 — Slot-limit behavior.** On drawing a `NewAbility` upgrade when `SLOTS_ACTIVE_MAX` is full, the upgrade is ineligible and skipped (never offered). When the offered ability is applied, it fills the lowest free slot index. Reaching a new ability level (via `AbilityUpgrade`) does not consume a slot. Passive upgrades consume passive slots the same way. There is no "swap" UI in the MVP.
+
+**R-10.10 — Prerequisites.** `UpgradeDef.prerequisites` is a list of `{ kind: "abilityOwned" | "abilityLevel" | "upgradeCount" | "playerLevel", ref, value }`; all must hold. Evolution prerequisites are expressed as ingredient abilities + levels + a required passive (R-10.12).
+
+**R-10.11 — Application.** `applyUpgrade(world, upgradeDef, choice)`: mutate the relevant slot/stat, emit `UpgradeApplied`, recompute derived stats (max health, max speed, crit, DR, damage pools), and, for evolutions, run R-10.12. Application is idempotent-guarded by a per-run applied-count map.
+
+**R-10.12 — Evolution system.** An evolution is a `Special` upgrade with a recipe. Recipe shape: `{ outputAbilityDefId, ingredients: [{ abilityDefId, minLevel }], requiredPassives: [passiveDefId], }`. Example: `fireball + flame_core + fireball@5 → inferno_storm` (init brief §5.5). An evolution is eligible only when every ingredient is owned at ≥ its `minLevel` and every `requiredPassives` entry is owned at ≥ 1. Applying an evolution:
+1. Consumes the ingredient abilities (their slots are freed).
+2. Places the output ability in the lowest freed slot at the output's starting level (the evolution def declares `outputStartLevel`, default 1).
+3. Marks the output as `evolved = true`, which unlocks its `ABILITY_LEVEL_MAX_EVOLVED = 6` and replaces its targeting/AoE/status behaviour with the evolution def's overrides.
+4. An evolution "meaningfully alters behavior, targeting, area, status effects, or visuals — not simply damage" (init brief §5.5); the definition must supply at least one behavioural override, and the content schema validator rejects evolutions that only change numbers.
+Slot accounting after evolution: net slot usage strictly **decreases by (ingredients − 1)**, so an evolution can never exceed the active slot cap.
+
+**R-10.13 — Build archetypes.** The upgrade pool must support the eight archetypes in init brief §5.5 via `synergyTags` on upgrades (`element:fire`, `crit`, `summon`, `sustain`, `mobility`, `area`, `dot`, `multiElement`). Synergy tags drive eligibility weighting (an upgrade whose tag matches an already-owned upgrade's tag receives `SYNERGY_WEIGHT_MULT = 1.5` on its weight, applied before normalization). Tags do not gate eligibility.
+
+**R-10.14 — Data-driven requirement.** Every upgrade, evolution, and effect is a content record validated against the schema in `11-content-schemas.md`. No upgrade may be implemented as a special-case branch in a system.
+
+---
+
+## 11. Enemies, AI, and spawning
+
+**R-11.1 — Archetype roster (MVP).** Five basic types, two elites, one Guardian, one final boss (init brief §20.1). The full brief archetype list (init brief §6.1) maps as:
+
+| Archetype | Behavior module | Notes |
+|---|---|---|
+| Basic (`basic_crawler`) | `pursue_melee` | approaches and attacks |
+| Fast (`fast_skitter`) | `pursue_melee` (fast) | high speed, low health |
+| Tank (`tank_bulwark`) | `pursue_melee` (slow) | slow, high health |
+| Ranged (`ranged_spitter`) | `kite_ranged` | maintains distance, fires projectiles |
+| Explosive (`explosive_bloom`) | `rush_detonate` | rushes, detonates near the player |
+| Elite (`elite_alpha`) | varies | enhanced stats + one special mechanic |
+| Mini-boss | `pattern_scripted` | **post-MVP**; listed for completeness, no MVP spawns it |
+| Guardian (`guardian_rootbeast`) | boss FSM (R-12) | regional boss |
+| Final boss (`finalboss_rootheart`) | boss FSM (R-12) | multi-phase |
+
+**R-11.2 — Archetype stats.** Base values at region index 1, no scaling. `spawnCost` is the spawn-budget unit cost (R-11.13).
+
+| Archetype | maxHealth | moveSpeed (m/s) | damage | attackRange (m) | attackInterval (s) | spawnCost | capsule r×h (m) | element |
+|---|---|---|---|---|---|---|---|---|
+| basic_crawler | 20 | 3.0 | 6 | 1.4 | 1.2 | 1 | 0.4 × 1.2 | Physical |
+| fast_skitter | 12 | 5.0 | 4 | 1.2 | 0.9 | 1 | 0.35 × 1.0 | Physical |
+| tank_bulwark | 60 | 2.0 | 12 | 1.8 | 1.8 | 3 | 0.55 × 1.6 | Physical |
+| ranged_spitter | 16 | 2.6 | 7 | 12.0 | 1.5 | 2 | 0.4 × 1.3 | Earth |
+| explosive_bloom | 14 | 4.2 | 22 (detonation) | 2.0 (detonation) | — | 2 | 0.45 × 1.1 | Fire |
+| elite_alpha | 140 | 2.8 | 14 | 1.6 | 1.4 | 8 | 0.6 × 1.8 | one of Fire/Water/Lightning |
+| guardian_rootbeast | 4000 | 2.4 | 18 | 3.0 | 1.6 | — | 1.2 × 3.4 | Earth |
+| finalboss_rootheart | 12000 | 2.6 | 24 | 4.0 | 1.5 | — | 1.6 × 4.5 | Shadow |
+
+All non-boss archetypes are subject to region/pass scaling (R-11.6).
+
+**R-11.3 — Behavior modules.** Modules are registry-keyed factories (`kind → factory(ctx)`), per charter §2.4. MVP modules: `pursue_melee`, `kite_ranged`, `rush_detonate`, `pattern_scripted` (used only by mini-bosses, post-MVP), plus the boss FSM. Behaviors may be composed: `elite_alpha` = base archetype behavior + exactly one `EliteModifier`.
+
+**R-11.4 — AI capability list.** Each behavior may use: player detection, target tracking, steering, local avoidance, attack-range check, attack cooldown, special-ability activation, stagger/hit reaction, death/reward drop. Full pathfinding is **not** used for basic enemies (init brief §6.2); the MVP uses steering + direct pursuit + local avoidance only.
+
+**R-11.5 — Difficulty scalar.** `D = (1 + t / SPAWN_RAMP_TIME_S) × regionMult × levelMult × difficultySetting` where:
+| Factor | Formula | Constant |
+|---|---|---|
+| time ramp | `1 + t / SPAWN_RAMP_TIME_S` | `SPAWN_RAMP_TIME_S = 120.0` |
+| region | `1 + 0.25 × (regionIndex - 1)` (Classic); `1.0` (Survival) | — |
+| player level | `1 + 0.02 × (playerLevel - 1)` | — |
+| setting | `1.0` Normal; `0.8` Easy; `1.25` Hard | `DIFFICULTY_SETTING_MULT` |
+
+`t` is `runTimeS` (R-1.15). `D` is clamped to `[DIFFICULTY_MIN = 0.8, DIFFICULTY_MAX = 12.0]`.
+
+**R-11.6 — Stat scaling.** Enemy maxHealth scales with `D` as `maxHealth × (1 + 0.6 × (D - 1))`; enemy damage scales as `damage × (1 + 0.35 × (D - 1))`; move speed scales as `moveSpeed × (1 + 0.05 × (D - 1))` capped at `ENEMY_SPEED_CAP_MPS = 9.0`. Attack intervals do not scale below `ENEMY_ATTACK_INTERVAL_FLOOR_S = 0.35`.
+
+**R-11.7 — Aggro and detection.** An enemy transitions `IDLE → ALERT → CHASE → ATTACK` (and `RANGED_KITE` for the ranged module). Detection radius `ENEMY_DETECT_RADIUS_M = 30.0`; once alerted, aggro persists until the player leaves `ENEMY_AGGRO_LEASH_M = 70.0` m, at which point the enemy returns to `IDLE` and its spawn anchor. Detection ignores line of sight in the MVP (open arenas). Aggro state changes are evaluated every `AI_THINK_INTERVAL_TICKS = 6` ticks per enemy, staggered by `entityIndex % AI_THINK_INTERVAL_TICKS` so think-cost is spread across ticks.
+_Why: staggering avoids a single-tick think spike with 250 enemies alive._
+
+**R-11.8 — Movement model (steering).** Enemy movement is: desired direction to the target, plus local avoidance, plus separation.
+- `desired = normalize(targetPos - pos)` (or its inverse for kiting).
+- **Separation** from other enemies within `SEPARATION_RADIUS_M = 0.9` m: sum of unit repulsion vectors scaled by `SEPARATION_STRENGTH = 2.5`.
+- **Local avoidance** of `LAYER_WORLD` obstacles: sample a forward probe of `AVOID_PROBE_M = 1.0` m; if blocked, add a tangential steering component toward the freer side.
+- Final velocity = `normalize(desired + separation + avoidance) × moveSpeed`, integrated with the same `moveTowards` acceleration model as the player using `ENEMY_ACCEL_MPSS = 24.0`.
+
+**R-11.9 — Attack rules.** An enemy attacks when `distanceTo(target) ≤ attackRange + RANGE_EPSILON_M` and its attack cooldown is ready and it is in `CHASE`/`ATTACK`. Attacks resolve in R-11.10.
+
+**R-11.10 — Enemy attack resolution.** Melee attacks apply an instantaneous damage instance to the player (no projectile) with a windup telegraph of `ENEMY_MELEE_WINDUP_S = 0.35` s during which the enemy is committed. Ranged attacks spawn a projectile per R-5.8. Explosive enemies run `rush_detonate`: on reaching `detonationRadius = 2.0` m, they wind up `EXPLOSIVE_FUSE_S = 0.8` s (visual telegraph), then detonate for `damage` in a `EXPLOSIVE_RADIUS_M = 3.5` m circle and die (self-kill counts as a normal death for reward purposes, awarding XP/Essence).
+
+**R-11.11 — Stagger / hit reaction.** Melee and large hits apply a hit-stagger of `HIT_STAGGER_S = 0.12` s to basic enemies (interrupts wind-up), scaled by the enemy's `poise`. Tanks and elites resist stagger (`poise ≥ 1` ignores stagger). Stagger never cancels an already-active damage frame.
+
+**R-11.12 — Spawn budget concept.** The spawn system maintains a **budget accumulator** in points. Each tick it adds `spawnBudgetRate(t)` points (R-11.13) and spends them to spawn enemies while `aliveEnemies < MAX_ENEMIES_ALIVE` and the accumulator can afford the cheapest gated archetype.
+
+**R-11.13 — Spawn rate formula.** `spawnBudgetRate(t) = SPAWN_BASE_RATE × D` with `SPAWN_BASE_RATE = 1.5` points/s (so at `D = 1`, 1.5 points/s ≈ one basic enemy per 0.67 s). `D` is R-11.5. The accumulator is clamped to `SPAWN_BUDGET_BACKLOG_MAX = 20` points; excess is discarded (never banked past the cap).
+_Why: backlog cap bounds a post-pause burst; it is the spawn analogue of the accumulator clamp in R-14.2._
+
+**R-11.14 — Hard caps.** `MAX_ENEMIES_ALIVE = 250` (non-summon, non-boss). When at cap, no spawns occur and the accumulator holds (clamped). Pool capacity `POOL_ENEMY_CAPACITY = 320`. `MAX_PROJECTILES_ALIVE = 900`; at cap, new projectile spawns are dropped (oldest player-faction projectile is not recycled — new spawn is simply dropped) and the event is counted for profiling.
+
+**R-11.15 — Spawn placement.** A spawn picks a `spawnAnchor` or a ring position:
+- **Ring spawn** (default): a point at distance `SPAWN_RING_MIN_M = 18.0` to `SPAWN_RING_MAX_M = 30.0` m from the player, uniformly random in angle (stream `STREAM_SIM`), rejected if inside an obstacle or outside arena bounds; up to `SPAWN_PLACEMENT_MAX_TRIES = 8` tries, after which the anchor list is used.
+- **Anchor spawn**: nearest ranked `spawnAnchor` to the player within `SPAWN_ANCHOR_MAX_M = 45.0` m.
+Never spawn within `SPAWN_MIN_PLAYER_DIST_M = 15.0` m of the player. If no valid placement after all tries, the spawn is skipped this tick (R-18.3).
+
+**R-11.16 — Archetype selection.** The spawn system picks which archetype to spawn by weighted table:
+| Weight key | basic | fast | tank | ranged | explosive |
+|---|---|---|---|---|---|
+| `regionIndex 1` | 40 | 25 | 15 | 15 | 5 |
+| `regionIndex 2` | 30 | 25 | 20 | 15 | 10 |
+| `regionIndex 3 (final)` | 25 | 25 | 25 | 15 | 10 |
+| Survival | 35 | 25 | 15 | 15 | 10 |
+
+Weights are then gated: an archetype is only spawnable once `runTimeS ≥ ARCHETYPE_UNLOCK_S` (all 0 in the MVP) and if the accumulator can afford its `spawnCost`.
+_Why: raw spawn weights rather than a bespoke wave-script per region keeps the spawn table a single data-driven constant set (init brief §6.3 "explicit spawn budgets")._
+
+**R-11.17 — Wave budget interaction.** During a wave, the budget accumulator is *throttled* rather than replaced: the wave's spawn multiplier `waveSpawnMult` = `1.0` for waves 1–4 and `ELITE_WAVE_BUDGET_MULT = 1.5` for wave 5 (R-1.7). Effective rate is `spawnBudgetRate(t) × waveSpawnMult`. Between waves the rate drops to 0 for `INTER_WAVE_PAUSE_S = 3.0` s to let orbs be collected.
+
+**R-11.18 — Elite promotion.** Elites are spawned directly on the **elite wave** (R-1.7) and, with probability `ELITE_RANDOM_CHANCE = 0.02` per normal spawn, a normal spawn is promoted to `elite_alpha` carrying the base archetype's stats × `ELITE_STAT_MULT = 3.0` (health and damage; speed ×1.0). Elite HP scales additionally with `D` per R-11.6. Elites use `FREEZE_IMMUNITY_ELITE_S = 5.0` s and `poise = 1` (stagger-immune).
+
+**R-11.19 — Mini-boss.** `Mini-boss` is declared in the archetype list for completeness but **no MVP encounter spawns it**; it is deferred (see Deferred). It carries no MVP constants beyond the R-9.1 tier row used by the spawn/score code paths.
+
+---
+
+## 12. Boss encounters
+
+**R-12.1 — Boss entity.** A boss is an entity with a `BossPhase` component, its own dedicated HP bar (HUD), a phase FSM (R-12.3), and `poise = ∞` (never staggered). Bosses are immune to Slow, Freeze, Shock-vulnerability-stacking in the sense that R-12.10 governs; see R-12.10 for the precise windows.
+
+**R-12.2 — Boss state machine (top level).** States: `DORMANT → INTRO → ACTIVE → PHASE_TRANSITION → ACTIVE → … → DEAD`. `DORMANT` exists until the encounter trigger (region gate) fires. `INTRO` runs the framing (R-12.9). `ACTIVE` runs the selected phase's attack script. `DEAD` runs `DEATH_DURATION_S` then despawns and resolves gate rewards.
+
+**R-12.3 — Phases.** Every boss has up to `BOSS_PHASE_COUNT = 3` phases. Transitions at HP thresholds `BOSS_PHASE_THRESHOLDS = [0.66, 0.33]` of max HP: crossing `≤ 0.66` → phase 2; crossing `≤ 0.33` → phase 3. Thresholds are checked after each damage application (post step 5), never more than one transition per tick, and each transition is entered only once (monotonic phase index).
+
+**R-12.4 — Phase behaviour.** Phase 1: basic attacks + minor enemy summons. Phase 2: adds area attacks, ground hazards, increased attack frequency. Phase 3: enrage (R-12.7), a signature attack, and shorter recovery windows. Attack frequencies multiply by `BOSS_PHASE_ATTACK_SPEED_MULT[2] = 1.25` and `[3] = 1.5`; recovery windows multiply by `BOSS_PHASE_RECOVERY_MULT[2] = 0.85` and `[3] = 0.65`.
+
+**R-12.5 — Phase transition.** On a phase change the boss enters `PHASE_TRANSITION` for `BOSS_TRANSITION_S = 1.2` s: it is invulnerable (`i-frames`, R-7.5), clears its pending attack queue, plays a telegraph VFX, and the phase's `onEnter` effects run (spawn hazards, summon pack). No damage instance resolves during `PHASE_TRANSITION`.
+
+**R-12.6 — Telegraph timing windows.** Every boss attack declares windup / active / recovery in ticks (authored in seconds, converted). Defaults:
+| Window | Default | Constant |
+|---|---|---|
+| Windup (telegraph) | 0.80 s | `BOSS_WINDUP_DEFAULT_S` |
+| Active (damage frames) | 0.30 s | `BOSS_ACTIVE_DEFAULT_S` |
+| Recovery | 0.70 s | `BOSS_RECOVERY_DEFAULT_S` |
+The telegraph indicator appears at windup start and must be visible for the **entire** windup (init brief §7: attacks are telegraphed and avoidable). Heavy attacks override windup to a longer `BOSS_HEAVY_WINDUP_S = 1.40` s.
+
+**R-12.7 — Enrage.** Entering phase 3 (or surviving `SURVIVAL_BOSS_ENRAGE_AFTER_S = 240` s in Survival) triggers enrage: move speed × `ENRAGE_SPEED_MULT = 1.30`, attack interval × `ENRAGE_INTERVAL_MULT = 0.75`, and all telegraph windups × `ENRAGE_WINDUP_MULT = 0.80` (still ≥ `BOSS_MIN_WINDUP_S = 0.40` s). Enrage is monotonic and permanent for the encounter.
+
+**R-12.8 — Arena mechanics.** A boss arena may define hazards (R-2.6) and `addsAllowed` (bool). MVP mechanics: `guardian_rootbeast` places a `slamZone` hazard telegraph (a ground AoE that erupts for `SLAM_ZONE_DAMAGE = 22` Fire damage in `SLAM_ZONE_RADIUS_M = 5.0` m after `SLAM_ZONE_WINDUP_S = 1.0` s); `finalboss_rootheart` places `bossRift` spawners that emit 3 basic enemies per `RIFT_SPAWN_INTERVAL_S = 8.0` s.
+
+**R-12.9 — Boss intro.** The encounter trigger moves the sim to `BOSS_INTRO` for `BOSS_INTRO_S = 3.0` s (halved to 1.5 s with `reduceMotion`). During the intro the boss is dormant/invulnerable, the camera frames per R-4.6, and gameplay damage resolution is suspended (R-14.3) while spawns and the run timer continue.
+
+**R-12.10 — Boss CC immunity and damage caps.** The boss is immune to Freeze and Slow in all phases; Shock and Vulnerability apply but their damage-taken bonus is halved (`BOSS_DEBUFF_MULT = 0.5`). A boss may declare `damageCapPerHit` (default `BOSS_DAMAGE_CAP_PER_HIT = 0` = uncapped). When non-zero, any single instance is clamped to that value before step 6; capped instances still apply status. Bosses are immune to knockback and to Stun.
+
+**R-12.11 — Boss scaling.** Boss `maxHealth` and `damage` are multiplied by the appropriate scalar: in Classic, region scaling uses R-11.6's `D` at encounter start; in Survival, `D(t)` at spawn. `BOSS_HEALTH_SCALE_COEF = 0.5` applies to `(D-1)` for boss health only (bosses scale more slowly than trash).
+
+**R-12.12 — Summon budget.** A boss may summon adds up to `BOSS_SUMMON_CAP = 12` living adds; summons are capped by the global enemy cap (R-11.14). Summoned adds award normal XP/Essence.
+
+**R-12.13 — Boss rewards.** On boss death the gate opens (R-1.8) and the reward step grants the tier Essence (R-9.1), any declared unlock (R-15.7), and emits `BossDefeated`. The final boss additionally sets the run outcome to `victory`.
+
+---
+
+## 13. Regions, progression, and portals
+
+**R-13.1 — Region list (MVP).** Three regions of the single map (init brief §11.2). The full brief region table (init brief §11.2: Verdant Wilds, Ashen Highlands, Frozen Expanse, Voidlands, Celestial Realm) is the long-term plan; only the first map's three connected regions are MVP. Region IDs:
+
+| # | id | theme | gate | arena |
+|---|---|---|---|---|
+| 1 | `region_verdant_outer` | forest / natural | none (wave clear) | ARENA_EXTENT_MAIN |
+| 2 | `region_verdant_deep` | forest / natural | `guardian_rootbeast` | ARENA_EXTENT_MAIN |
+| 3 | `region_rootheart_sanctum` | forest / sanctum | `finalboss_rootheart` | ARENA_EXTENT_BOSS |
+
+**R-13.2 — Gating.** Region N+1 cannot begin until the portal is activated (R-1.9) in region N. There is no level gate, no prerequisite kill count, and no time gate.
+
+**R-13.3 — Difficulty step per region.** Region index raises the difficulty scalar (R-11.5 regionMult) and the XP multiplier (R-9.1). No other per-region hidden multiplier exists — all region scaling lives in those two formulas.
+_Why: one place for region difficulty prevents double-scaling bugs._
+
+**R-13.4 — Portal.** A portal is an entity on `LAYER_TRIGGER` with an activation radius (R-1.9). Portals persist until activated. Portals are placed at the region's `portalAnchor`, chosen to be `≥ PORTAL_MIN_ENEMY_CLEAR_M = 10.0` m from any spawn anchor. Only one portal is active per region.
+
+**R-13.5 — Region transition.** On activation the sim enters `REGION_TRANSITION`: the current region's arena is torn down (entities despawned, pools retained), the player is placed at the new region's `playerStart`, the forced level-up (R-1.10) runs, and the sim returns to `RUN_ACTIVE`. Persistent run state (build, level, XP, Essence, cooldowns) carries over; region-scoped state (alive enemies, hazards, wave index, boss FSM) resets.
+
+**R-13.6 — Final-boss gating condition.** The final boss encounter triggers only after the region-3 arena is loaded and the player has passed the `BOSS_TRIGGER_RADIUS_M = 25.0` m mark from `playerStart`. Killing the final boss sets run outcome `victory` (R-1.11).
+
+**R-13.7 — Region-scoped rewards.** Region clear grants `ESSENCE_REGION_CLEAR = 20` (R-1.10) and a forced level-up. The final-boss region grants the completion reward (R-15.3) additionally.
+
+**R-13.8 — Environmental hazards by region (MVP).** Region 1 uses no hazards; region 2 places `lava` patches (Fire); region 3 places `spikes` clusters (Physical). Hazard placement is data (`ArenaDef.hazards`); no region-specific hazard logic exists in systems.
+
+---
+
+## 14. Time, pause, and simulation control
+
+**R-14.1 — Fixed timestep (charter §2.1).** The sim advances in whole ticks of `1/60 s`. The frame loop accumulates real elapsed time and runs `n = floor(accumulator / tickDuration)` ticks, then renders with interpolation factor `alpha` (R-2.12).
+
+**R-14.2 — Accumulator clamp / anti-spiral-of-death.** The accumulator is clamped to `MAX_SUB_STEPS = 5` ticks per frame (`83.3 ms`). Any frame delta beyond that is **discarded, never carried** (charter §2.1). If `n` would exceed 5, `n = 5` and the accumulator is reset to 0 for the remainder of that frame.
+
+**R-14.3 — Systems enabled by session state.** Exactly this matrix. Ticks = per-fixed-step execution; Frozen = not executed.
+
+| System | RUN_ACTIVE | BOSS_INTRO | LEVEL_UP | PAUSED | REGION_TRANSITION | RUN_RESULTS |
+|---|---|---|---|---|---|---|
+| InputSystem | tick | tick (input latched, not applied) | frozen | frozen | frozen | frozen |
+| PlayerMovementSystem | tick | frozen | frozen | frozen | frozen | frozen |
+| CameraFollow (render) | render | render | render | render | render | render |
+| EnemyAISystem | tick | frozen | frozen | frozen | frozen | frozen |
+| SpawnSystem | tick | tick | frozen | frozen | frozen | frozen |
+| TargetingSystem | tick | frozen | frozen | frozen | frozen | frozen |
+| AbilitySystem (player) | tick | frozen | frozen | frozen | frozen | frozen |
+| ProjectileSystem | tick | frozen | frozen | frozen | frozen | frozen |
+| CollisionSystem | tick | frozen | frozen | frozen | frozen | frozen |
+| DamageSystem | tick | frozen | frozen | frozen | frozen | frozen |
+| StatusEffectSystem | tick | frozen | frozen | frozen | frozen | frozen |
+| ExperienceSystem (collection) | tick | frozen | frozen | frozen | frozen | frozen |
+| UpgradeSystem | tick (resolve) | frozen | tick (only selection resolution) | frozen | tick (forced choice) | frozen |
+| BossSystem | tick | tick (intro only) | frozen | frozen | frozen | frozen |
+| StageSystem | tick | tick | frozen | frozen | tick | frozen |
+| CleanupSystem | tick | tick | tick | tick | tick | tick |
+| RunTimer | tick | tick | frozen | frozen | frozen | frozen |
+
+_Why: pause and level-up freeze gameplay but must keep cleanup and the timer semantics specified; BOSS_INTRO keeps spawns and timer running so the ramp does not stall (R-1.15)._
+
+**R-14.4 — Redirect of "pause" for level-up.** During `LEVEL_UP` the six `LEVEL_UP_GRACE_TICKS` (R-9.8) run gameplay systems as in `RUN_ACTIVE` *except* input is ignored; after those ticks all gameplay systems freeze except `CleanupSystem` and `UpgradeSystem`.
+
+**R-14.5 — Tab blur / suspension.** On `visibilitychange → hidden` the session force-enters `PAUSED` (if it was `RUN_ACTIVE`/`BOSS_INTRO`) and the accumulator is reset to 0 on visibility return. No sim time elapses while hidden; `RUN_ACTIVE` timers do not advance. This is a policy of the clock service (L3), which must not use `Date.now` to advance sim state (charter §2.1).
+
+**R-14.6 — Input frame contract.** Each render frame the input service produces exactly one `InputFrame`; the sim consumes the last latched frame for every tick it runs in that frame.
+
+```
+InputFrame {
+  move: Vec2            // x = strafe (-1..1), y = forward (-1..1), already dead-zoned & clamped
+  aimYaw: f32           // camera yaw in radians at frame time
+  aimPitch: f32         // camera pitch in radians
+  buttons: u16          // bitfield: JUMP=1, DASH=2, ULTIMATE=4, LOCK_ON=8, INTERACT=16
+  pressed: u16          // rising edge this frame (same bits)
+  seq: u32              // monotonic frame sequence for replay
+}
+```
+`pressed` bits are consumed by the first tick that reads them; a press is never applied twice (R-18.2). `move` is dead-zoned at `INPUT_DEADZONE = 0.15`.
+
+**R-14.7 — Aim derivation.** The player's aim direction is `(sin(aimYaw), 0, cos(aimYaw))` projected on XZ; directional abilities use it. The camera object itself is never read by the sim (R-4.7).
+
+**R-14.8 — Determinism of control.** Given the same `InputFrame` sequence and `runSeed`, the simulation produces the same state hash (R-16.5). No input is sampled from the OS inside the sim; only the `InputFrame` is.
+
+**R-14.9 — Pause.** `PAUSED` freezes all gameplay systems (R-14.3); the pause UI is React/Zustand state and does not mutate sim. Resuming clears the accumulator to 0 (never banks paused time).
+
+**R-14.10 — Run results.** `RUN_RESULTS` freezes the sim; it reads a final snapshot to compute statistics (R-15.1). No sim mutation occurs after entering it except `CleanupSystem`.
+
+**R-14.11 — Accessibility-driven sim flags.** `reduceMotion` and similar settings affect only `render` and `ui`. The single exception is `BOSS_INTRO` duration (R-4.6, R-12.9); that flag is passed into sim config at run start and never read from the DOM mid-run.
+
+**R-14.12 — Replay hook (charter §2.6).** `stepSimulation(world, dtTicks, inputFrame)` is the only entry point that advances sim state; the clock and RNG are injected via `createSim(deps)`. Tests may advance `dtTicks` manually.
+
+---
+
+## 15. Economy and meta progression
+
+**R-15.1 — Tracked statistics.** Persisted: total runs, total kills, bosses defeated, stages completed, creatures unlocked, total playtime (s), best survival time (s), best run score, total Essence earned.
+
+**R-15.2 — Essence per enemy tier.** See R-9.1 for tier Essence: Basic/Fast 1, Tank/Ranged/Explosive 2, Elite 5, Mini-boss 15, Guardian 50, Final boss 150. Essence is banked at kill time (R-9.3).
+
+**R-15.3 — Essence run awards.**
+| Event | Essence | Constant |
+|---|---|---|
+| Kill a normal enemy | tier value | R-9.1 |
+| Kill an elite | 5 | R-9.1 |
+| Kill a Guardian | 50 | `ESSENCE_GUARDIAN` |
+| Kill the final boss | 150 | `ESSENCE_FINAL_BOSS` |
+| Clear a region | 20 | `ESSENCE_REGION_CLEAR` |
+| Complete a Classic run (victory) | 50 × regions cleared | `ESSENCE_RUN_COMPLETE_PER_REGION = 50` |
+| Survival scoreboard | `floor(score / SURVIVAL_ESSENCE_DIVISOR)` | `SURVIVAL_ESSENCE_DIVISOR = 100` |
+
+**R-15.4 — Run reward calculation.** Run rewards are the sum of (a) all Essence banked during the run (kills, elites, bosses), (b) the completion bonus (R-15.3), and (c) the survival scoreboard Essence in Survival. The total is added to the persistent Essence balance at `RUN_RESULTS` and the transaction is persisted once (R-18.8).
+
+**R-15.5 — Permanent upgrades (MVP).** Five upgrades (init brief §20.1). Level cap `META_UPGRADE_LEVEL_MAX = 10`. Effect per level is **additive-within-its-stat**; costs are per-level and monotonically increasing.
+| id | Effect per level | Cost formula (Essence) |
+|---|---|---|
+| `vitality` | `+4%` max health (multiplicative pool) | `50 × (level+1)` |
+| `power` | `+3%` damage (multiplicative pool) | `50 × (level+1)` |
+| `agility` | `+2%` move speed | `50 × (level+1)` |
+| `precision` | `+1.5%` crit chance | `60 × (level+1)` |
+| `recovery` | `+5%` healing effectiveness | `40 × (level+1)` |
+Each upgrade's levels are bought individually; total cost to max one upgrade = `Σ_{l=0..8} base × (l+1)` = `base × 45`. `Fortune` and `Magnetism` (init brief §10.2) are **post-MVP** (see Deferred); the `fortune` stat exists in read paths and defaults to 0.
+
+**R-15.6 — Survival Essence.** Survival Essence is `floor(score / 100)` (R-15.3). It is awarded only at run end, never mid-run, to keep Survival from being a grind-at-death exploit.
+
+**R-15.7 — Unlock requirements.** `UnlockDef { creatureId, requirement }`. MVP ships three creatures (init brief §20.1: "Only three creatures are required for the initial MVP"); the other two archetypes (init brief §3.2) are post-MVP. Requirements:
+| creature | requirement |
+|---|---|
+| `emberling` | none (starter) |
+| `aquafin` | defeat `guardian_rootbeast` once |
+| `thornback` | complete a Classic run (victory) once |
+Unlocks are one-way booleans, persisted, and never revocable.
+
+**R-15.8 — Creature stat schema.** Each creature record provides: base max health, base move speed modifier, starting ability id, passive trait id, ultimate id, per-stat modifiers, tags, and unlock requirement. Modifiers are additive percentages applied in the same pools as upgrades (R-6.2). No creature may exceed `CREATURE_STAT_MULT_MAX = 1.30` on any single derived stat relative to `kinematics_default`.
+
+**R-15.9 — Meta multiplier cap (the anti-trivialization rule).** The combined multiplicative contribution of all permanent upgrades to any one derived stat is capped so the meta contribution never exceeds `META_STAT_MULT_CAP = 1.25` (i.e. at most +25% from meta on any single stat). With the R-15.5 values, `vitality` at max contributes `1 + 0.04×10 = 1.40` before the cap, so the cap binds at level 6+ (`0.04 × 6 = 0.24`). Implementation: `metaStatMult = min(1 + Σ metaPct_for_stat, META_STAT_MULT_CAP)`, applied as its own pool **after** in-run upgrades.
+_Why: init brief §10.2 requires permanent progression to help without trivializing; a hard 25% ceiling makes that a rule, not a hope._
+
+**R-15.10 — Currency is never lost.** Essence banked during a run is credited even on failure (init brief §1.3 pillar 6: failed runs contribute). Only an abandoned run's **unbanked** completion bonus is forfeited; kills already banked stay.
+
+**R-15.11 — No pay-to-win (init brief §9).** No MVP rule may require purchase of any kind; all Essence is earned in-run. This is a hard constraint on any future economy doc.
+
+---
+
+## 16. Determinism and reproducibility contract
+
+**R-16.1 — RNG streams.** The sim uses `RNG_STREAM_COUNT = 5` independent streams, each an independent PRNG instance with its own state. Streams are seeded at run start from `runSeed` via `SplitMix64(runSeed ^ (streamIndex × 0x9E3779B9))` and advance independently.
+
+| Index | Name | Used by |
+|---|---|---|
+| 0 | `STREAM_SIM` | spawn placement, AI think jitter, arena mechanics |
+| 1 | `STREAM_COMBAT` | crit rolls, status-proc rolls, projectile spread/jitter |
+| 2 | `STREAM_LOOT` | drop counts, essence/heal drops, orb value variation |
+| 3 | `STREAM_CHOICE` | upgrade draw and rarity walking (R-10.5), rerolls |
+| 4 | `STREAM_COSMETIC` | VFX/audio jitter — **excluded from the state hash**, may advance freely |
+
+**R-16.2 — Why separate streams.** A system must not share a stream with another system, because the number of draws a system makes depends on runtime conditions (how many enemies are alive, how many crits are rolled). Sharing a stream would make one system's behaviour depend on another's draw count, breaking reproducibility of any individual subsystem and making unit tests non-deterministic.
+_Why: this is the single most important determinism seam; state it explicitly so no author merges streams "to save memory"._
+
+**R-16.3 — Forbidden sources.** No `Math.random`, no `Date.now`, no `performance.now` inside `sim`. Randomness comes only from the streams; time comes only from the tick counter. These are lint-enforced (charter §2.3).
+
+**R-16.4 — Iteration-order guarantees.** All entity iteration is ascending entity-index order (R-2.11); spatial-hash candidate lists are sorted by index before use; weighted-table draws walk in ascending id order. Float accumulation order is fixed by these rules.
+
+**R-16.5 — Replay state hash.** `stateHash` is a 64-bit FNV-1a (or xxHash64) over, in order: the tick counter; every component store in ascending entity-index order (only fields declared `=hashed`); the run state enum; the player level and XP; and the four gameplay RNG stream states (indices 0–3). `STREAM_COSMETIC` is excluded (R-16.1). A replay test asserts the hash at a fixed tick for a recorded input tape (charter §2.6).
+
+**R-16.6 — Float policy.** Only IEEE-754 basic operations (`+ - * / sqrt`) and the specified transcendentals are used in sim; `Math.pow` for the XP curve is replaced by a precomputed integer table at content load so the curve is exact across engines. Two runs on the same input tape must produce identical state hashes on the same engine; cross-engine equality is required only to the extent basic ops are exact.
+
+**R-16.7 — Entity handle stability.** Handles are `{ index: uint32, generation: uint16 }`, packed; allocation is per-world monotonic with a free-list, so the entity id sequence is reproducible (charter §2.2). Stale handles are detected by generation mismatch and may never resurrect a slot.
+
+**R-16.8 — Content version in the hash.** The content registry version string is folded into the hash seed, so a content change invalidates old replay hashes deliberately rather than silently.
+
+---
+
+## 17. Tunable constants appendix
+
+Every named constant introduced above. Value, unit, owning rule.
+
+| Constant | Value | Unit | Rule |
+|---|---|---|---|
+| `TICKS_PER_SECOND` | 60 | Hz | R-1.1 |
+| `RUN_MODE_CLASSIC` | "classic" | enum | R-1.3 |
+| `RUN_MODE_SURVIVAL` | "survival" | enum | R-1.3 |
+| `REGION_COUNT_CLASSIC` | 3 | count | R-1.4 |
+| `WAVES_PER_WAVE_REGION` | 5 | count | R-1.6 |
+| `WAVE_DURATION_S` | 30 | s | R-1.6 |
+| `ELITE_WAVE_BUDGET_MULT` | 1.5 | × | R-1.7 |
+| `ELITE_WAVE_GUARANTEED_ELITES` | 1 | count | R-1.7 |
+| `PORTAL_ACTIVATION_RADIUS_M` | 3.0 | m | R-1.9 |
+| `PORTAL_CHARGE_TIME_S` | 1.5 | s | R-1.9 |
+| `ESSENCE_REGION_CLEAR` | 20 | Essence | R-1.10 |
+| `SURVIVAL_ELITE_PERIOD_S` | 60 | s | R-1.12 |
+| `SURVIVAL_ELITE_BUDGET_MULT` | 2.0 | × | R-1.12 |
+| `SURVIVAL_ELITE_WINDOW_S` | 10 | s | R-1.12 |
+| `SURVIVAL_BOSS_PERIOD_S` | 180 | s | R-1.12 |
+| `SURVIVAL_SCORE_PER_SECOND` | 10 | pts/s | R-1.13 |
+| `MIN_RUN_TICKS` | 60 | ticks | R-1.16 |
+| `ARENA_EXTENT_MAIN` | 140 × 140 | m | R-2.3 |
+| `ARENA_EXTENT_BOSS` | 90 × 90 | m | R-2.3 |
+| `ARENA_WALL_HEIGHT_M` | 6.0 | m | R-2.4 |
+| `MAX_ELEVATION_M` | 8.0 | m | R-2.5 |
+| `MAX_STEP_HEIGHT_M` | 0.4 | m | R-2.5 |
+| `GROUND_SNAP_TOLERANCE_M` | 0.05 | m | R-2.5 |
+| `HAZARD_LAVA_TICK_DAMAGE` | 8 | damage | R-2.6 |
+| `HAZARD_LAVA_TICK_INTERVAL_S` | 0.5 | s | R-2.6 |
+| `HAZARD_SPIKE_TICK_DAMAGE` | 12 | damage | R-2.6 |
+| `HAZARD_SPIKE_TICK_INTERVAL_S` | 0.5 | s | R-2.6 |
+| `PLAYER_CAPSULE_RADIUS_M` | 0.4 | m | R-2.7 |
+| `PLAYER_CAPSULE_HEIGHT_M` | 1.7 | m | R-2.7 |
+| `PROJECTILE_PROBE_RADIUS_M` | 0.15 | m | R-2.7 |
+| `SPATIAL_HASH_CELL_M` | 4.0 | m | R-2.10 |
+| `PLAYER_MAX_SPEED_MPS` | 6.0 | m/s | R-3.1 |
+| `PLAYER_MAX_SPEED_CAP_MPS` | 14.0 | m/s | R-3.1 |
+| `PLAYER_ACCEL_MPSS` | 42.0 | m/s² | R-3.2 |
+| `PLAYER_DECEL_MPSS` | 34.0 | m/s² | R-3.2 |
+| `PLAYER_FRICTION_MPSS` | 26.0 | m/s² | R-3.2 |
+| `AIR_CONTROL_ACCEL_MPSS` | 18.0 | m/s² | R-3.4 |
+| `AIR_CONTROL_SPEED_MULT` | 0.85 | × | R-3.4 |
+| `GRAVITY_MPSS` | -22.0 | m/s² | R-3.5 |
+| `TERMINAL_FALL_MPS` | 40.0 | m/s | R-3.5 |
+| `JUMP_VELOCITY_MPS` | 8.9 | m/s | R-3.6 |
+| `JUMP_APEX_HEIGHT_M` | 1.80 | m | R-3.6 |
+| `JUMP_APEX_TIME_S` | 0.405 | s | R-3.6 |
+| `COYOTE_TIME_S` | 0.10 | s | R-3.6 |
+| `JUMP_BUFFER_S` | 0.12 | s | R-3.6 |
+| `JUMP_RELEASE_VELOCITY_MPS` | 3.0 | m/s | R-3.7 |
+| `JUMP_MIN_HEIGHT_M` | 0.205 | m | R-3.7 |
+| `DASH_DISTANCE_M` | 8.0 | m | R-3.8 |
+| `DASH_DURATION_S` | 0.20 | s | R-3.8 |
+| `DASH_COOLDOWN_S` | 1.50 | s | R-3.8 |
+| `DASH_IFRAME_WINDOW_S` | 0.20 | s | R-3.8 |
+| `DASH_CHARGES_BASE` | 1 | count | R-3.8 |
+| `DASH_CHARGE_RECHARGE_S` | 1.50 | s | R-3.8 |
+| `PLAYER_MIN_KNOCKBACK_IMMUNITY_S` | 0.5 | s | R-3.11 |
+| `KNOCKBACK_MAX_MPS` | 18.0 | m/s | R-3.12 |
+| `KNOCKBACK_IMMUNITY_S` | 0.5 | s | R-3.12 |
+| `KNOCKBACK_POPUP_MPS` | 0 | m/s | R-3.12 |
+| `ULTIMATE_ROOT_SELF_S` | 0 | s | R-3.13 |
+| `CAM_DISTANCE_M` | 7.0 | m | R-4.1 |
+| `CAM_HEIGHT_M` | 1.6 | m | R-4.1 |
+| `CAM_POS_SMOOTH_S` | 0.10 | s | R-4.1 |
+| `CAM_ROT_SMOOTH_S` | 0.06 | s | R-4.1 |
+| `CAM_FOV_DEG` | 60 | deg | R-4.1 |
+| `CAM_PITCH_MIN_RAD` | -0.6109 (-35°) | rad | R-4.2 |
+| `CAM_PITCH_MAX_RAD` | 1.1345 (+65°) | rad | R-4.2 |
+| `CAM_PROBE_RADIUS_M` | 0.3 | m | R-4.3 |
+| `CAM_COLLISION_PAD_M` | 0.2 | m | R-4.3 |
+| `CAM_MIN_DISTANCE_M` | 1.5 | m | R-4.3 |
+| `CAM_PUSHOUT_SMOOTH_S` | 0.25 | s | R-4.3 |
+| `LOCKON_MAX_RANGE_M` | 25.0 | m | R-4.4 |
+| `LOCKON_MAX_ANGLE_DEG` | 70 | deg | R-4.4 |
+| `LOCKON_RELEASE_RANGE_M` | 35.0 | m | R-4.4 |
+| `LOCKON_BREAK_DELTA_DEG` | 45 | deg | R-4.4 |
+| `SHAKE_MAX_AMPLITUDE_M` | 0.35 | m | R-4.5 |
+| `SHAKE_MAX_YAW_RAD` | 0.0175 | rad | R-4.5 |
+| `SHAKE_DECAY_S` | 0.35 | s | R-4.5 |
+| `SHAKE_IMPULSE_CAP` | 8 | count | R-4.5 |
+| `BOSS_INTRO_FRAME_S` | 1.5 | s | R-4.6 |
+| `BOSS_FRAME_DISTANCE_M` | 12.0 | m | R-4.6 |
+| `BOSS_FRAME_PITCH_DEG` | 25 | deg | R-4.6 |
+| `SLOTS_ACTIVE_MAX` | 4 | count | R-5.1 |
+| `SLOTS_PASSIVE_MAX` | 6 | count | R-5.1 |
+| `SLOTS_ULTIMATE` | 1 | count | R-5.1 |
+| `GLOBAL_COOLDOWN_S` | 0.0 | s | R-5.4 |
+| `DIRECTIONAL_CONE_DEG` | 45 | deg | R-5.6 |
+| `RANGE_EPSILON_M` | 0.05 | m | R-5.7 |
+| `DEFAULT_PROJECTILE_LIFETIME_S` | 3.0 | s | R-5.9 |
+| `DEFAULT_PROJECTILE_MAX_LIFETIME_S` | 8.0 | s | R-5.9 |
+| `SPREAD_PER_EXTRA_PROJECTILE_DEG` | 8 | deg | R-5.10 |
+| `SPREAD_JITTER_DEG` | 2 | deg | R-5.10 |
+| `ULTIMATE_COOLDOWN_S` | 30.0 | s | R-5.15 |
+| `SUMMON_MAX_ACTIVE` | 6 | count | R-5.16 |
+| `MIN_DAMAGE` | 1.0 | damage | R-6.7 |
+| `DR_CAP` | 0.80 | fraction | R-6.4 |
+| `RESIST_FLOOR` | -1.0 | fraction | R-6.5 |
+| `RESIST_CAP` | 0.90 | fraction | R-6.5 |
+| `CRIT_CHANCE_CAP` | 1.0 | fraction | R-6.3 |
+| `CRIT_MULT_CAP` | 10.0 | × | R-6.3 |
+| `PLAYER_BASE_REGEN_PER_S` | 0.0 | HP/s | R-7.2 |
+| `SPAWN_IFRAME_S` | 0.25 | s | R-7.5 |
+| `DEATH_DURATION_S` | 0.4 | s | R-7.6 |
+| `PLAYER_DEATH_LOCKOUT_S` | 1.2 | s | R-7.8 |
+| `ENEMY_CULL_DISTANCE_M` | 120.0 | m | R-7.9 |
+| `STATUS_MAX_INSTANCES` | 12 | count | R-8.1 |
+| `BURN_TICK_FRACTION` | 0.05 | fraction | R-8.5 |
+| `POISON_TICK_FRACTION` | 0.03 | fraction | R-8.5 |
+| `SHOCK_ARC_RANGE_M` | 4.0 | m | R-8.3 |
+| `SHOCK_DAMAGE_TAKEN_PCT` | 0.15 | fraction | R-8.3 |
+| `VULN_DAMAGE_TAKEN_PCT` | 0.25 | fraction | R-8.3 |
+| `FREEZE_IMMUNITY_S` | 3.0 | s | R-8.6 |
+| `FREEZE_IMMUNITY_ELITE_S` | 5.0 | s | R-11.18 |
+| `SLOW_DEFAULT_MAGNITUDE` | 0.30 | fraction | R-8.3 |
+| `STUN_BASE_DURATION_S` | 0.6 | s | R-8.9 |
+| `CLEANSE_AGE_GATE_S` | 0 | s | R-8.10 |
+| `ORB_RADIUS_M` | 0.15 | m | R-9.2 |
+| `PICKUP_RADIUS_BASE_M` | 2.5 | m | R-9.2 |
+| `MAGNET_PULL_SPEED_MPS` | 14.0 | m/s | R-9.4 |
+| `MAGNET_RADIUS_MULT` | 1.0 | × | R-9.4 |
+| `ELITE_HEAL_GLOBE_CHANCE` | 0.25 | fraction | R-9.3 |
+| `ELITE_HEAL_AMOUNT` | 15 | HP | R-9.3 |
+| `XP_BASE` | 8.0 | — | R-9.5 |
+| `XP_EXPONENT` | 1.55 | — | R-9.5 |
+| `XP_LINEAR` | 5.0 | — | R-9.5 |
+| `PLAYER_LEVEL_CAP` | 50 | level | R-9.6 |
+| `XP_ORB_VALUE_TO_ESSENCE` | 0.1 | Essence/XP | R-9.6 |
+| `LEVEL_UP_GRACE_TICKS` | 6 | ticks | R-9.8 |
+| `CHOICE_COUNT` | 3 | count | R-9.8 |
+| `REROLLS_BASE` | 0 | count | R-9.10 |
+| `BANISHES_BASE` | 0 | count | R-9.10 |
+| `SKIP_ESSENCE` | 2 | Essence | R-9.10 |
+| `FALLBACK_HEAL_AMOUNT` | 20 | HP | R-9.11 |
+| `FALLBACK_ESSENCE_AMOUNT` | 10 | Essence | R-9.11 |
+| `FORTUNE_WEIGHT_COEF` | 0.10 | — | R-10.4 |
+| `SYNERGY_WEIGHT_MULT` | 1.5 | × | R-10.13 |
+| `ABILITY_LEVEL_MAX` | 5 | level | R-10.8 |
+| `ABILITY_LEVEL_MAX_EVOLVED` | 6 | level | R-10.12 |
+| `ATTRIBUTE_LEVEL_MAX` | 10 | level | R-10.8 |
+| `PASSIVE_LEVEL_MAX` | 8 | level | R-10.8 |
+| `SPAWN_RAMP_TIME_S` | 120.0 | s | R-11.5 |
+| `DIFFICULTY_SETTING_MULT` (Easy/Normal/Hard) | 0.8 / 1.0 / 1.25 | × | R-11.5 |
+| `DIFFICULTY_MIN` | 0.8 | × | R-11.5 |
+| `DIFFICULTY_MAX` | 12.0 | × | R-11.5 |
+| `ENEMY_SPEED_CAP_MPS` | 9.0 | m/s | R-11.6 |
+| `ENEMY_ATTACK_INTERVAL_FLOOR_S` | 0.35 | s | R-11.6 |
+| `ENEMY_DETECT_RADIUS_M` | 30.0 | m | R-11.7 |
+| `ENEMY_AGGRO_LEASH_M` | 70.0 | m | R-11.7 |
+| `AI_THINK_INTERVAL_TICKS` | 6 | ticks | R-11.7 |
+| `SEPARATION_RADIUS_M` | 0.9 | m | R-11.8 |
+| `SEPARATION_STRENGTH` | 2.5 | — | R-11.8 |
+| `AVOID_PROBE_M` | 1.0 | m | R-11.8 |
+| `ENEMY_ACCEL_MPSS` | 24.0 | m/s² | R-11.8 |
+| `ENEMY_MELEE_WINDUP_S` | 0.35 | s | R-11.10 |
+| `EXPLOSIVE_FUSE_S` | 0.8 | s | R-11.10 |
+| `EXPLOSIVE_RADIUS_M` | 3.5 | m | R-11.10 |
+| `HIT_STAGGER_S` | 0.12 | s | R-11.11 |
+| `SPAWN_BASE_RATE` | 1.5 | pts/s | R-11.13 |
+| `SPAWN_BUDGET_BACKLOG_MAX` | 20 | pts | R-11.13 |
+| `MAX_ENEMIES_ALIVE` | 250 | count | R-11.14 |
+| `POOL_ENEMY_CAPACITY` | 320 | count | R-11.14 |
+| `MAX_PROJECTILES_ALIVE` | 900 | count | R-11.14 |
+| `SPAWN_RING_MIN_M` | 18.0 | m | R-11.15 |
+| `SPAWN_RING_MAX_M` | 30.0 | m | R-11.15 |
+| `SPAWN_MIN_PLAYER_DIST_M` | 15.0 | m | R-11.15 |
+| `SPAWN_PLACEMENT_MAX_TRIES` | 8 | tries | R-11.15 |
+| `SPAWN_ANCHOR_MAX_M` | 45.0 | m | R-11.15 |
+| `INTER_WAVE_PAUSE_S` | 3.0 | s | R-11.17 |
+| `ELITE_RANDOM_CHANCE` | 0.02 | fraction | R-11.18 |
+| `ELITE_STAT_MULT` | 3.0 | × | R-11.18 |
+| `BOSS_PHASE_COUNT` | 3 | count | R-12.3 |
+| `BOSS_PHASE_THRESHOLDS` | [0.66, 0.33] | fraction | R-12.3 |
+| `BOSS_PHASE_ATTACK_SPEED_MULT` | [1.0, 1.25, 1.5] | × | R-12.4 |
+| `BOSS_PHASE_RECOVERY_MULT` | [1.0, 0.85, 0.65] | × | R-12.4 |
+| `BOSS_TRANSITION_S` | 1.2 | s | R-12.5 |
+| `BOSS_WINDUP_DEFAULT_S` | 0.80 | s | R-12.6 |
+| `BOSS_ACTIVE_DEFAULT_S` | 0.30 | s | R-12.6 |
+| `BOSS_RECOVERY_DEFAULT_S` | 0.70 | s | R-12.6 |
+| `BOSS_HEAVY_WINDUP_S` | 1.40 | s | R-12.6 |
+| `BOSS_MIN_WINDUP_S` | 0.40 | s | R-12.7 |
+| `SURVIVAL_BOSS_ENRAGE_AFTER_S` | 240 | s | R-12.7 |
+| `ENRAGE_SPEED_MULT` | 1.30 | × | R-12.7 |
+| `ENRAGE_INTERVAL_MULT` | 0.75 | × | R-12.7 |
+| `ENRAGE_WINDUP_MULT` | 0.80 | × | R-12.7 |
+| `SLAM_ZONE_DAMAGE` | 22 | damage | R-12.8 |
+| `SLAM_ZONE_RADIUS_M` | 5.0 | m | R-12.8 |
+| `SLAM_ZONE_WINDUP_S` | 1.0 | s | R-12.8 |
+| `RIFT_SPAWN_INTERVAL_S` | 8.0 | s | R-12.8 |
+| `BOSS_INTRO_S` | 3.0 | s | R-12.9 |
+| `BOSS_DEBUFF_MULT` | 0.5 | × | R-12.10 |
+| `BOSS_DAMAGE_CAP_PER_HIT` | 0 | damage | R-12.10 |
+| `BOSS_HEALTH_SCALE_COEF` | 0.5 | — | R-12.11 |
+| `BOSS_SUMMON_CAP` | 12 | count | R-12.12 |
+| `PORTAL_MIN_ENEMY_CLEAR_M` | 10.0 | m | R-13.4 |
+| `BOSS_TRIGGER_RADIUS_M` | 25.0 | m | R-13.6 |
+| `MAX_SUB_STEPS` | 5 | ticks | R-14.2 |
+| `INPUT_DEADZONE` | 0.15 | — | R-14.6 |
+| `ESSENCE_GUARDIAN` | 50 | Essence | R-15.3 |
+| `ESSENCE_FINAL_BOSS` | 150 | Essence | R-15.3 |
+| `ESSENCE_RUN_COMPLETE_PER_REGION` | 50 | Essence | R-15.3 |
+| `SURVIVAL_ESSENCE_DIVISOR` | 100 | — | R-15.3 |
+| `META_UPGRADE_LEVEL_MAX` | 10 | level | R-15.5 |
+| `META_STAT_MULT_CAP` | 1.25 | × | R-15.9 |
+| `CREATURE_STAT_MULT_MAX` | 1.30 | × | R-15.8 |
+| `RNG_STREAM_COUNT` | 5 | count | R-16.1 |
+
+---
+
+## 18. Invariants and edge cases
+
+**R-18.1 — No double-damage from one projectile instance.** A projectile instance damages any given entity at most once; the per-projectile hit-set is keyed by packed entity handle (R-5.11).
+
+**R-18.2 — Input edge consumption.** A `pressed` bit is consumed by exactly one tick. No button press is applied twice, and no press survives a session-state change (it is cleared on entering `PAUSED`, `LEVEL_UP`, `BOSS_INTRO`, `RUN_RESULTS`).
+
+**R-18.3 — Spawn placement failure.** If no valid ring position is found within `SPAWN_PLACEMENT_MAX_TRIES` and no anchor is available, the spawn is skipped for the tick; the points remain in the accumulator (clamped) and retry next tick. No enemy is ever spawned inside geometry or within `SPAWN_MIN_PLAYER_DIST_M` of the player.
+
+**R-18.4 — Arena saturation.** When `aliveEnemies == MAX_ENEMIES_ALIVE`, spawns pause; the accumulator clamps at `SPAWN_BUDGET_BACKLOG_MAX`. When the projectile count hits `MAX_PROJECTILES_ALIVE`, new projectile spawns are dropped silently and counted for profiling. Neither condition is an error.
+
+**R-18.5 — Player at 0 HP with a pending heal.** Heals resolve at the top of the tick, before damage. If a heal and a killing blow occur on the same tick, the heal applies first, then damage; if health is still ≤ 0, the player dies. A heal scheduled for the same tick a death lockout begins is discarded (R-7.10).
+
+**R-18.6 — No recursive damage.** Damage triggered by a `DamageDealt`/`EntityDied` handler is queued to the next tick and never resolved within the current instance (R-5.14). A hit cannot, within one tick, cascade an unbounded chain.
+
+**R-18.7 — Level-up discarded on death.** If the player dies while a level-up is queued or open, the level-up is discarded and the run proceeds to `RUN_RESULTS` (R-9.13). XP banked is not applied.
+
+**R-18.8 — Single save write per events.** The save service writes at most once per discrete event (run end, unlock, upgrade purchase, settings change), never per tick (init brief §18, R-15.4).
+
+**R-18.9 — Determinism preserved under pause.** Entering and leaving any non-`RUN_ACTIVE` state does not advance gameplay streams, does not leave a partial tick, and clears the accumulator (R-14.2, R-14.9). A replay that includes pauses yields the same hash as one that excludes them for the same number of simulated ticks.
+
+**R-18.10 — Tab suspended mid-level-up.** If the tab is hidden while `LEVEL_UP` is open, the session stays in `LEVEL_UP` (not `PAUSED`); on return the overlay is unchanged and the accumulator is zero. If it was hidden during `RUN_ACTIVE`, it enters `PAUSED` (R-14.5).
+
+**R-18.11 — Boss killed during `PHASE_TRANSITION`.** A boss cannot take damage during `PHASE_TRANSITION` (R-12.5), so it cannot die there. If a queued next-tick damage instance would kill it, the instance resolves after the transition.
+
+**R-18.12 — Orb collected during `REGION_TRANSITION`.** Orb collection is frozen during `REGION_TRANSITION` (R-14.3); uncollected orbs despawn with the old region and their XP is lost. No banked XP is lost (R-9.7).
+
+**R-18.13 — Entity reached by two simultaneous AoE ticks.** Each instance is a distinct damage instance and both resolve (multi-hit is intentional); the no-double-damage invariant applies only within a single projectile instance (R-18.1).
+
+**R-18.14 — Elite promotion when elite type is banned.** If the elite archetype is not in the active content registry, promotion (R-11.18) is skipped and the normal spawn proceeds.
+
+**R-18.15 — Meta upgrade purchased mid-run.** Permanent upgrades may only be purchased from the hub, never during a run; the run's derived stats are frozen at run start except for in-run upgrades. This keeps a run's numbers reproducible from its input tape.
+
+**R-18.16 — Fetch/asset failure policy.** Asset load failure is a services-layer concern; it must not despawn entities or alter sim state. A missing behavior module reference is a content validation error caught at load, not a runtime branch (charter §2.4).
+
+**R-18.17 — Pool exhaustion.** If a pool (enemy, projectile, orb, effect) is exhausted, the request is dropped and counted; the sim never allocates unbounded memory mid-tick (init brief §16.2).
+
+**R-18.18 — Zero-length move vector.** A zero move vector never produces NaN: normalization guards against magnitude < `EPS_NORM = 1e-6` by returning zero.
+
+**R-18.19 — Difficulty clamp under long Survival runs.** `D` is clamped at `DIFFICULTY_MAX = 12.0` (R-11.5), so a very long Survival run plateaus rather than diverging numerically.
+
+**R-18.20 — Reroll with an empty pool.** If a reroll is used when no eligible upgrade remains (all maxed), the reroll is refunded and the screen falls back to R-9.11.
+
+---
+
+## Deferred (needs a decision)
+
+Each item below is deliberately not fixed by this document; the rule text above uses the minimal default noted.
+
+1. **Per-creature stat tables.** The three MVP creatures' exact base health/speed/ability numbers are not frozen here; the schema and caps are (R-15.8). Minimal default: `kinematics_default` values plus data-file overrides. **Needs a decision** in `04-abilities-upgrades.md` / content pass.
+2. **The full upgrade catalogue (8 abilities, 5 passives).** Categories, rarity, weights, caps, and eligibility are fixed (R-10); the individual upgrade records are not enumerated. Minimal default: content data fills the schema.
+3. **Evolution recipes beyond the worked example.** Recipe *shape* is fixed (R-10.12); the actual recipe list is content. Minimal default: `fireball + flame_core + fireball@5 → inferno_storm` only.
+4. **Mini-boss archetype.** Listed (R-11.1, R-11.19) but no MVP encounter spawns it. Minimal default: no spawn; tier row retained for spawn/score code paths.
+5. **`Fortune` and `Magnetism` permanent upgrades.** The `fortune` stat exists in read paths (R-10.4) and defaults to 0; `magnetism` folds into `pickupRadiusPct`. Minimal default: MVP ships five upgrades (R-15.5); these two are post-MVP.
+6. **Player resistance to non-physical status effects.** R-3.11 makes `playerStatusResist` affect only knockback and stun. **Needs a decision** if per-effect player resistance is wanted in `03-combat.md`.
+7. **Creature ultimate designs.** Cooldown constant is set (R-5.15) but each creature's ultimate effect is content. Minimal default: one AoE/transform per creature defined in the character record.
+8. **Boss attack scripts.** Phase structure, telegraph defaults, and enrage are fixed (R-12); the per-boss move lists are content. Minimal default: one melee, one AoE, one signature per boss across three phases.
+9. **Survival boss rotation beyond two bosses.** R-1.12 cycles the two MVP bosses; adding more is content. Minimal default: two-boss cycle.
+10. **Whether Challenge Mode gets a rule footprint.** Declared out of MVP (R-1.3); minimal default: none.
+11. **Exact XP orb count per enemy (`dropCount > 1` policy).** Field exists (R-9.1, R-9.3); MVP uses 1. Minimal default: 1 orb per kill.
+12. **Content version string format.** Folded into the hash seed (R-16.8); exact format deferred to `11-content-schemas.md`.
+13. **Whether levels persist across regions.** R-9.7 states levels are per-run and carry across regions within a run; the alternative (per-region reset) is rejected. No decision needed only if the per-run choice holds — flagged for confirmation.
