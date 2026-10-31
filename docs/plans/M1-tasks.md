@@ -524,6 +524,33 @@ hash; a tape with an extra input frame diverges (proving inputs are actually con
 
 ---
 
+
+## Coordinator addendum — verified facts to save you time
+
+These were **measured on merged `dev` (`d307d16`) by the coordinator**. Do not re-derive them; do
+confirm them if you rely on one.
+
+**1. The deps fixture you need already exists.** `tests/unit/sim/bootstrap.test.ts` has a complete
+`deps()` helper (`rngFactory()`, `createFixedClock()`, `createFixtureSpec().build()`, `capturingSink()`)
+and `NEUTRAL_INPUT`. **Read that file first** — reuse its fixture shapes rather than inventing new ones.
+
+**2. `stateHash`'s signature is `stateHash(world: World, progression: { level: number; xp: number })`.**
+It is **not** `stateHash(world)`. Player level/XP have no field in `World` yet (`02` §2.2 has no
+progression row), so T6 took the smallest reversible option per `AGENTS.md` §8 and passes them
+explicitly. **Your replay test must pass them.** Add one line in your report saying whether you think
+that signature is right for a replay harness, since you are the first real consumer.
+
+**3. `createSim` requires a real `SimDeps`.** A bare `createSim({} as never)` throws
+`Cannot read properties of undefined (reading 'runSeed')` — verified. Build deps, do not stub them away.
+
+**4. The suite you are writing is currently empty, and `AGENTS.md` §10 says so.** The determinism row
+reads *"wired-but-unproven"* and states `tests/determinism/**` is empty until you land it. **When your
+suite exists, that row must be amended in the same change** (`AGENTS.md` §5) — the row should describe
+what you actually built. `pnpm run test:determinism` is the command.
+
+**5. `pnpm run lint` now also runs `prettier --check .`** (landed by T12). So a formatting slip fails
+`lint` — run `pnpm exec prettier --write .` before reporting.
+
 ## Task 9: Dev mode, core half — overlay, hash-diff, fixture loader, step controls
 
 **Depends on:** Task 3, Task 8.
