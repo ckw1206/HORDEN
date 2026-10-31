@@ -220,3 +220,85 @@ was *already* duplicated by the only code that needed it.
 | `R-7.*` (all ten) covered | **yes** |
 | `R-7.6` boundary pinned | **yes — in `cleanup-system.ts`'s inline copy only** |
 | `health.ts`'s exported boundary helpers | **dead; unpinned; duplicated** → T22b |
+
+
+---
+
+# M2 — final position, and why it is NOT being reported as gate-passed
+
+**HEAD `9f38cc3`.** lint **0** · typecheck **0** · `test` **56 files / 545 tests** ·
+`test:determinism` **13 / 13** · rule coverage **44/51** (the 7 gaps are M3's ability rules).
+
+## Landed: seven tasks, every claim independently reproduced
+
+| Task | Deliverable | How I verified it |
+|---|---|---|
+| T20 | `10` §3.1/§3.2 reconciled (PW-1, PW-2, C22) | doc-only; the **owner** doc was corrected, not the consumer |
+| T21 | `R-6.13` damage pipeline, stats, coverage checker | mutated to the rejected stage order → **4 tests red** |
+| T23 | `R-5.6` seven strategies, collision, spatial hash | mutated first-wins→last-wins → **tie test red**; scope expansion checked against `10` §3.3 row 415 / C5 |
+| T24 | `R-8.*` statuses, `R-8.4` stacking table | mutated Burn eviction → **eviction test red** |
+| T25 | `R-5.8`–`R-5.11` projectiles, `R-11.14` cap, zones | **3 mutations red**: motion order, pool `release` deleted, drop→recycle |
+| T22 | `R-7.*` health, death, DYING pooling | worker never reported → verified by measurement; found the duplicated boundary (below) |
+| T27 | **D2 fix** — the systems wired into `stepSimulation` | deleting the seam → **4 tests red** |
+
+**Rule coverage 44/51.** All 7 gaps (`R-5.2/3/4/5/12/15/16`) are ability/loadout rules that `15` §5's
+M2 non-goals assign to M3 — each checked against its rule text, not assumed from the ID.
+
+## The three defects I found — two of them by looking where no task pointed
+
+**D1 — `GameEvent`'s discriminant collides with four frozen `02` §8.2 payloads** (`Q-23`). Proven:
+the type resolves to `never` (`error TS2322`); `TelegraphStarted` widens to `"TelegraphStarted" & string`
+and **fails silently**. The defect is in the **owner's** artifact, so it is an owner call; a documented
+workaround is in place. Blocks M4's `EntitySpawned` and M6's `TelegraphStarted`.
+
+**D2 — `stepSimulation` never executed the systems** (`Q-24`). **Zero production callers of
+`REGISTRY.run`.** Every M2 rule was reachable only by tests deep-importing the registry, so
+`createSim` + `stepSimulation` produced a world where **combat never happened**, and **deleting all
+seven systems would have left the suite green.** Found by T26 — which correctly returned **BLOCKED**
+rather than build a harness that only appeared to work. Fixed by T27; verified non-vacuous.
+
+**D3 — combat state is not hashed** (`Q-25`, **open**). `R-16.5`'s fold reads `world.stores.byName`
+(`state-hash.ts:216`); every M2 combat system writes a per-`World` `WeakMap` store instead
+(`health-system.ts:36`, `projectile-system.ts:49`, `status-effect-system.ts:18`) — while
+`TargetingSystem:89` reads the *other* `Health`. **Split-brain health model, and combat can diverge
+between two runs of one tape without `stateHash` noticing.** It is also why T27's regenerated golden
+tape was byte-identical — a red flag the brief asked it to report, and it did.
+
+## M2's gate, honestly
+
+| `15` §5 requirement | State |
+|---|---|
+| Rules obey the rulebook headlessly | **met for the rules M2 owns** (44/44), each mutation-verified |
+| Combat executes via the public sim API | **met** after T27 |
+| Combat state is deterministic *and hashed* | **NOT met — D3/Q-25** |
+| Combat **visible in the §11.3 harness** (M2's own evidence) | **NOT met, not built** — no `RenderSnapshot` producer, no `PerfCounters`, combat stores unexported |
+| §11.5 playtest rows, owner-accepted | **not produced** |
+
+**So: M2 is NOT gate-passed and is NOT push-eligible.** Two independent reasons — D3 leaves combat
+determinism unvalidated, and M2's own declared browser evidence does not exist. Reporting either as
+complete would be `AGENTS.md` §5's fake functionality and §6's "never describe unfinished work as
+finished."
+
+## What M2 needs next, in order
+
+1. **Q-25 / D3** — choose the authoritative store (I recommend unifying on `world.stores.byName`) and
+   make combat state hashed, then regenerate the goldens with a hash that **does** move.
+2. **The §11.3 harness (T26)** — needs the `RenderSnapshot` producer, `PerfCounters`, and store exports
+   first; T26's four blocking claims are all verified.
+3. **The M2 review round** — one frozen revision, reviewers in a batch on narrow slices.
+4. **§11.5 playtest rows** — owner-accepted.
+
+## The one question I would put to a reviewer of my own work
+
+Every check I ran was correct and **three of them were structurally blind to D2**:
+
+- **mutation testing** always went through `REGISTRY.run` — it proves a *rule* is enforced, never that
+  the rule *runs*;
+- **`pnpm run test -- combat`**'s 545 tests all deep-import the registry, so the count is real but says
+  nothing about the step API;
+- **the determinism suite** replays through the public API and passed **because** no systems were wired.
+
+**The question I never asked until T26 forced it: for each integration point, which test would fail if
+the two halves were never connected?** A suite that tests each half in isolation cannot answer it — and
+that is the fourth instance of this shape in this project, after M1's unenforced `R-16.6`, M0's
+one-axis probes, and the `R-7.6` boundary duplicated in an untested copy.
