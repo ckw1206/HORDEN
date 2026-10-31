@@ -1,4 +1,11 @@
-// `content/registry` barrel (10-modules.md §4.1). Empty until the milestone that
-// first assembles the ContentRegistry places it here (15-roadmap.md §5 M0
-// scaffolds the interface; the content substores land with their milestones).
-export {};
+// `content/registry` barrel (10-modules.md §4.1). Re-exports only, by name —
+// never `export *`. The implementation lives in `./registry.ts`.
+export { ContentMissError, buildContentRegistry, isContentMiss } from "./registry";
+export type {
+  ContentStore,
+  ContentFound,
+  ContentMiss,
+  ContentLookupResult,
+  ContentRegistry,
+  ContentRegistrySource,
+} from "./registry";
