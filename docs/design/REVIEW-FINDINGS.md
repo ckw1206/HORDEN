@@ -1579,3 +1579,53 @@ The rule adopted after `task-42` — **replace a description with the target's o
 **Seven rounds, seven sets of HIGH findings. The M⁻¹ gate remains open, and this round I am recording that the row failed for the third time rather than reporting progress.** Three of six files passed clean this round (`05`, `06`, `08`), the `07` fixes verified, and `19` passed the specific trap set for it.
 
 **Two workers have now told me my reference lists were wrong** — this round, the row cites `15` §3.1, §4 and §5, which my brief omitted. That is the eighth coordinator error a worker has caught and the third inside a scope command. **A coordinator who enumerates a reviewer's scope from memory will mis-enumerate it**, and the reviewer's own derivation is the authority.
+
+---
+
+## 26. The chain closes, and what it cost
+
+**Recorded 2026-10-31.** The fabricated quotation in `18` §4.3 turned out to be the head of a chain running through three documents. This section records the chain and closes it.
+
+### 26.1 One defect, three documents, five sites
+
+`18` §4.3 quoted `14` §15.5 as saying it *"invents no browser gate for **M1–M5**"*. The source says **`M1`** — and `14` says in bold that **M2–M5 *do* have a browser surface**, tombstones the `M1–M5` form as *"the pre-harness form of `15` §3.1"*, and repeats the M1-only boundary four separate ways.
+
+Following it:
+
+| Site | Document | State |
+|---|---|---|
+| §4.3 items 1 and 4, §6 item 3, E4, **§4.2's M2 Surface cell** | `18` | **Five sites**, one of them inside the gate table itself |
+| §11.3.5's hand-off (~L1535), P3 row (~L1751), §11.8's summary line | `15` | **Three sites**, one unnamed in the dispatch |
+| the originating table rows | `14` | **Correct** — it is the owner of the distinction |
+
+**Eight sites across three documents carried a claim that inverted the source, and the source was the one document that was right.** `15` §3.1 owns the M1-vs-M2–M5 distinction; `14` conformed to it; only the *consumers' descriptions of `14`* were wrong. Every fix therefore landed on the consumer side, per `AGENTS.md` §1.
+
+### 26.2 The `15` hand-off was self-undermining, and then self-discharging
+
+`15`'s **P3** row read: *"`14`'s per-milestone browser table (§15.5) records M1–M5 as "does not apply"; from M2 there is a surface."* **The two clauses contradict each other** — and the first clause is precisely what `18` §4.3 had been quoting. A stale claim in one document was being laundered into another by direct quotation.
+
+**Its residual then turned out to be nil.** P3 existed because `14`'s M2–M5 row was thought to be missing a surface. `14` has one, and already names `15` §11.5's per-milestone `--lab`/`--fight`/`--run` arguments. **P3 is closed rather than reworded into a smaller request** — a residual invented to keep a hand-off alive would be the fake-work defect `AGENTS.md` §5 names. It is retained as a resolved entry naming its former text and its discharging evidence.
+
+### 26.3 The pattern this round establishes
+
+**A fabricated quotation is the highest-yield defect a document can contain and the cheapest to insert.** Every structural check passes: all 31 references in the row resolve, zero dangle, every section exists, every count is right. **The one thing that failed was a string in quotation marks** — the claim that looks most authoritative and is verified least, because a reader who trusts quotation marks does not reopen the source.
+
+**The durable fix is not care, it is form.** The rule adopted after `task-42` — *replace a description with the target's own heading, quoted verbatim* — worked exactly where it was applied: all six `07-ARCHITECTURE-REVIEW.md` descriptions are verbatim matches and survived checking. **A claim a reader can verify by eye, without opening another file, is durable; a claim requiring a lookup is not.** The 21–72 attributed quotations and the 25 bare section citations are the un-reformed surface, and the quotation is where the worst defect hid.
+
+### 26.4 The register's own retraction did not prevent recurrence
+
+`§18` retracted a fabricated quotation authored in this session. **This round's fabricated quotation was authored elsewhere, and the retraction did not stop it.** That is the honest finding: **retracting a quotation in one document changes nothing about how another document is written.** A retraction is a record, not a mechanism. The mechanism that worked was changing the *form* of the claim so it could be checked by eye.
+
+### 26.5 Honest state at close
+
+| Check | Result |
+|---|---|
+| `R-*` defined | **220**, 0 duplicates, none moved |
+| Live dangling `R-*` citations | **0** (`R-2.13`, `R-8.15` are resolution notes) |
+| Live unframed `M1–M5` claims | **0** across `14`, `15`, `18` |
+| Writes this round | 5 tasks, 7 files, all scoped, all committed |
+| Working tree | clean; **51 commits** on `dev`, pushed |
+
+**Seven review rounds, seven sets of HIGH findings.** The M⁻¹ gate remains open on `§9`'s closure test, and this round I am recording that rather than reporting progress: the fix for the second failure carried the third.
+
+**Three of five dispatches this round had premises corrected by their workers** — the reference list omitted `15` §3.1/§4/§5; the "four sites" in `18` was five; the `15` hand-off count was three, not two; and a claimed tombstone was a live claim. **Worker derivation is the authority on scope, not the coordinator's enumeration.** That is now the ninth through twelfth such corrections, and the reason every dispatch in this round carried the instruction to derive the set rather than adopt it.
