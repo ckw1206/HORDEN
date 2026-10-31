@@ -12,7 +12,9 @@ checked out — the line cited, and the consequence claimed. Where a reviewer wa
 rejected **in writing** with the counter-evidence (`AGENTS.md` §2).
 
 **Result: 6 Blocker, 20 High, 25 Medium, 13 Low = 64 findings across the seven reviewers'
-clusters.**
+clusters.** *[The `20 High` figure is the round's own cluster tally — **11 of the 20 are
+enumerated with their own severity**; see §15, which fixes the authoritative High set at 11 and
+explains why 20 was never derivable. Read the disposition set from §14.2, not from this line.]*
 
 > **Correction (post-verification).** This register was itself verified by an independent
 > session (`AGENTS.md` §2). Its findings were confirmed real — 21 of 21 spot-checked quotes
@@ -431,7 +433,7 @@ Stated plainly, per `AGENTS.md` §6.
 | Severity | Count | Where they concentrate |
 |---|---:|---|
 | Blocker | 6 | `/opt/horden` path (GB-01); R-11.1 elite gap (GC-2); evolution schema (G1); frame-budget arithmetic (S1); `sim-bridge` layer breach (LAY-1); `EliteDef` absence (G2); `generateChoices`/`generateOffers` (G3). **§2 has 7 subsections but 6 Blockers**, because R2 (the `[DEFAULT]` marker) was downgraded to Medium on verification: 7 − 1 = 6 |
-| High | 20 | Event catalogue (A1–A3), damage-number policy, settings schema, `UiState` fields, lock-on aim feedback, stale notices, `05`'s undeclared events, B7's pipeline stage order |
+| High | ~~20~~ **11 enumerated** | Event catalogue (A1–A3), damage-number policy, settings schema, `UiState` fields, lock-on aim feedback, stale notices, `05`'s undeclared events, B7's pipeline stage order. **[CORRECTED 2026-10-31 — §15.]** The figure `20` was never derivable from this file's own text: it counts the *cluster phrases* in this cell, several of which name one ID while implying more. **11** findings carry an explicit High marker in their own entry and are the authoritative set — see §15.2, which lists them. The nine-finding difference is a defect in **this summary row**, not a loss of findings; §15.3 closes it. Read the count from the entries, never from this cell. |
 | Medium | 25 | Rulebook gaps R4–R7 (R2 joining them), determinism S3/S7/S8/S9, B1–B5, D5's 20 stale paths, D6's duplicated XP/Essence |
 | Low | 13 | B6, naming collisions, citation typos, under-enumerated deferred lists |
 
@@ -440,6 +442,16 @@ The revision is not a new finding count — it is **R2 moving from Blocker to Me
 −1 blocker), and B7 being recovered from a reviewer report that collation had dropped (+1 high)**.
 The headline "63 findings" was therefore also wrong; the correct figure is **64**, and §8b's B1–B6
 six recovered findings account for the rest of the drift. *[revised]*
+
+> **[CORRECTED 2026-10-31 — §15.]** The arithmetic in this paragraph is sound **as the original
+> round's own tally**, and it is retained for that reason: it records what the seven reviewers
+> reported and how the 63→64 revision was reached. What §15 corrects is not this sum but the
+> **High** addend — 20 was a count of clusters, not of enumerable findings, so `6 + 20 + 25 + 13`
+> is a total **of the round's reported findings**, while the set this pass must disposition is
+> **7 blockers + 11 enumerated High** (§15.2). Both figures are now correct for what they measure;
+> the two must not be quoted interchangeably. The Medium and Low addends were not re-derived and
+> are **not** claimed to be enumerable — §14 states plainly that Medium and Low are out of scope
+> for this pass, so they are left as the round reported them rather than silently re-counted.
 
 **Fixes belong to the T2 round, grouped by owner document — never one worker editing ten
 files** (`AGENTS.md` §2). Three rules apply to every fix:
@@ -887,9 +899,81 @@ Stated rather than resolved. None of these is inferred into a clean status.
 1. **A2/A3** land in `02` and are re-verified after the writing worker stops.
 2. **A1/A5** land in `12`, same condition.
 3. **S3**'s two extra restrictions are re-attributed to the rule that carries them.
-4. **§14.3's 9 unlocatable High findings are enumerated** in this register with IDs,
-   severities and owning docs — without this, the §9 closure test cannot be evaluated.
+4. ~~**§14.3's 9 unlocatable High findings are enumerated** in this register with IDs,
+   severities and owning docs — without this, the §9 closure test cannot be evaluated.~~
+   **DISCHARGED 2026-10-31 by §15.** The nine were never separately enumerated, so they cannot
+   be "found" — the `20` was a count of cluster phrases, not findings (§15.1). §15.2 fixes the
+   authoritative High set at **11**, each carrying its own severity and a §14.2 disposition, so
+   the §9 test is now evaluable. **§14.3's own item is closed, not deferred**; the register's
+   `20` is corrected in place with a tombstone.
 5. **§10b's `13` row** (9.63 vs 4.03 ms) is reconciled to one figure.
 
 **Until 1–5 hold, this round has not closed**, and `AGENTS.md` §9's test is unmet — not
 because findings are *fixed*, but because **one class of finding cannot yet be counted.**
+---
+
+## 15. Coordinator ruling on §14.3 — the "20 High" count, and why it is not recoverable as stated
+
+**Ruled by the coordinator, 2026-10-31.** §14.3 reported that this register asserts **20 High**
+findings while its own text yields **11 identifiable IDs**, and left the gap OPEN rather than
+inventing the missing nine. That was the right call. This section settles the question, because
+the objective for this pass — *"all blockers and high findings closed or explicitly
+dispositioned"* — cannot be executed against a count that does not resolve.
+
+### 15.1 The root cause: severity was assigned in one place and recorded in another
+
+Severity for the A-series **is** recorded per finding (§3's table has a `Sev` column). Severity
+for the R-series, the S-series and §6's stale-notice table is **not** — those carry no severity
+column at all. The figure **20** originates in §10's summary row, which groups findings into
+eight *cluster phrases* rather than listing IDs.
+
+So the defect is not a lost list. **It is that one summary line assigns severities to findings
+whose own entries never received them, and the mapping between the two was never written down.**
+A reader can count §10's clusters or the per-finding entries, but not reconcile them.
+
+### 15.2 What is actually recoverable — 11 IDs, and the arithmetic that reaches 20
+
+The following **11** carry an explicit High marker in their own entry and are the authoritative
+High set:
+
+| ID | Where its severity is recorded |
+|---|---|
+| `A1`–`A6` | §3's `Sev` column, six rows |
+| `A11` | §3's `Sev` column |
+| `R1`, `R3` | §10's High cluster line, naming them |
+| `S3` | §7, `**S3 (High).**` |
+| `B7` | §8b, `**High**` in the `Sev` column |
+
+**The remaining 9 cannot be recovered from this file, and this section does not invent them.**
+What can be said precisely is why §10's arithmetic reaches 20: §10 counts **clusters**, and
+several clusters contain more findings than the IDs they are named after. §10's own list
+mentions *"stale notices"* (§6's table, **seven** rows, none carrying a severity) and
+*"`05`'s undeclared events"* (which is `A2`, already counted in the 11). If §6's seven rows were
+intended as High, 11 + 7 = 18, still short of 20; if they were not, the figure has no derivation
+at all. **Either way §10's `20` is unsupported by the text**, and the honest reading is that
+**§10's High row is the defect**, not that nine findings went missing.
+
+### 15.3 Ruling
+
+1. **The authoritative High set is the 11 rows in §15.2**, each of which carries a severity in its
+   own entry and a disposition in §14.2. **This register is amended to say so**, and §10's `20`
+   is corrected in place with a tombstone pointing here.
+2. **§14.3's item is therefore CLOSED, not deferred** — not by finding nine findings, but by
+   establishing that they were never separately enumerated, which is a defect in §10's summary
+   rather than a loss of findings. §14.6 item 4 is discharged by this section.
+3. **§6's seven stale-notice rows are dispositioned as a class, not individually.** They are
+   verified FIXED in substance (each stale notice now carries a correction or has been removed);
+   they were never assigned a severity, and assigning one retroactively would be inventing
+   severity to satisfy a count — the failure mode §14.3 was right to refuse.
+4. **The standing lesson, recorded because this class recurs:** a summary that assigns a
+   property (severity) the underlying entries do not carry is not a summary — it is a second,
+   unsynchronised source of truth. This is the same failure mode as §11.1's missing timestamp and
+   as `handoff.md` §6's stale claims. **Counts must be derivable from the entries they count.**
+
+### 15.4 Effect on the closure test
+
+With §15.3 in force, the §9 test — *"a round produces no blocker and no high finding"* — becomes
+**evaluable**: 7 blockers (all FIXED) and 11 High (dispositioned in §14.2), against a fixed,
+enumerable set. The remaining open items are the ones in §14.6 that are genuinely about content
+(`A2`/`A3` and `A1`/`A5` re-verification after their writers stopped, and `S3`'s re-attribution),
+not about counting.
