@@ -293,3 +293,72 @@ The one hand-maintained element left is a **single documented alias** (`RUN_PHAS
 `phase`), because `02` §7.4 step 3 names the phase enum **by its rule ID, not by the field name**.
 That is reported rather than hidden, and it is the same alias treatment §7.4.1's prose already needed.
 **If the design later backticks the field name directly, the alias becomes redundant but stays correct.**
+
+
+---
+
+# ✅ M1 REVIEW ROUND CLOSED — 8 rounds, 9 findings, gate verified @ `48b2754`
+
+## The closing verdict
+
+Round 8, the final adversarial pass, returned **no blocker and no High finding**:
+
+> **I could not defeat attempt 6 as a manifestation of the guard's stated property.** All six prior
+> attacks fail as the coordinator reports. I found **one Medium finding** … and **no High finding**.
+
+**Per `AGENTS.md` §9 — *"A review round ends when a round produces no blocker and no high finding"* — the
+M1 review round is closed.**
+
+## §7.1 push-eligibility — honest assessment
+
+| # | Condition | State |
+|---|---|---|
+| 1 | Milestone gate passed, named artifact, exact commands | **MET** — clause 1 `test:determinism` 13/13; clause 2 both directions (production `dist/` grep exit 1 = absent; dev-flagged build = present) |
+| 2 | Headless suite passes this session | **MET** — lint 0, typecheck 0, **39 files / 347 tests** |
+| 3 | Browser evidence per `14` §15 | **complete-sim / unverified-render** — `14` §15.6: M1 is the one milestone with no browser surface. `test:browser` passes 5/5 (M0's controls). **NOT push-eligible on a headless pass alone; the owner accepts it explicitly.** |
+| 4 | Review round closed per §9 | **MET** — round 8: no blocker, no High finding |
+| 5 | Design docs describe reality | **NOT MET — `Q-20` open.** `R-16.5` names **five** ordered hash inputs; `02` §7.4 has **six** (a "step 2b"). The design set disagrees with itself and needs the owner. |
+| 6 | Nothing unrelated staged; no other writer active | **MET** — tree clean, no dispatches running |
+
+**Conclusion: M1 is NOT push-eligible — condition 5 fails and condition 3 requires explicit owner
+acceptance.** Both are owner decisions, not engineering gaps, and both are filed with the evidence
+needed to decide them (`Q-20`, plus `Q-21` and `Q-22`).
+
+## The gate, and why it is now trustworthy
+
+M1's gate clause 1 originally **passed with the entire component-store fold deleted** (round 2). It now
+fails on **six distinct attacks**, the strongest being a per-field omission:
+
+| # | Attack | Result |
+|---|---|---|
+| 1 | classify a `World` member hashed, never fold it | 4 typecheck errors |
+| 2 | remove `Health.health` from the manifest | 3 failed |
+| 3 | drop `["STREAM_CHOICE"]` from `rng.paths` | 3 failed |
+| 4 | delete the store fold | 6 of 13 failed |
+| 5 | `regen` attack (manifest + transcription + mutator) | 2 failed |
+| 6 | remove a `World` member | 3 failed |
+
+**The guard lineage, and the lesson for M2 onward:**
+
+| Attempt | Guard | Defeated by |
+|---|---|---|
+| 1 | type-level `satisfies` | the fold never read it |
+| 2 | mutator registry | a dishonest mutator; editing both halves |
+| 3 | fold consumes the manifest | `rng` paths untranscribed |
+| 4 | hand-typed `DESIGN_*` literals | the literal edits with the thing it transcribes |
+| 5 | design reader, 3 lists | 2 lists still hand-typed |
+| 6 | **design reader, all 6 lists** | **round 8 could not defeat it** |
+
+**The durable guard is the one whose reference is not authored by the party being checked.** Every
+earlier attempt added a parallel data structure and the structure was the next hole. **Carry this into
+M2: when a rule needs enforcement, read the enforcing input from an artifact the implementer does not
+own.**
+
+## Open owner questions
+
+| ID | Question | Blocks |
+|---|---|---|
+| `Q-20` | `R-16.5` five inputs vs `02` §7.4 "step 2b" | **M1 push** (§7.1 cond. 5); M2+ (fold order is frozen into every golden) |
+| `Q-21` | should `EntityTable.generations` be hashed? | M2 — answer before the first entity-destroying system |
+| `Q-22` | should the suite guard against edits to its own guard source? | nothing (standing judgement) |
+| `Q-17`, `Q-18`, `Q-19`, `M0.5-5` items 2/3/5/7/8 | carried from earlier | as recorded |
