@@ -188,3 +188,67 @@ green on all three.** `AGENTS.md` §10 requires lint *and* typecheck before repo
 **Four rules in this table are enforced by an enumerated list rather than by the rule they cite.** That is
 the milestone's dominant failure shape, now with four independent instances: the write-only scan, the
 `R-16.6` deny-list, the `sourceFiles()` `__` exclusion, and — from M1 — the `R-7.6` duplicate boundary.
+
+
+---
+
+# Round 3 fix status — `def0cc2`
+
+| Finding | Fix | My independent verification |
+|---|---|---|
+| 91-1 write-only evadable by cast from outside sim | **T37** — closed **at runtime**, not by extending the scan | cast now yields **`undefined`**; `PROBE-TUNE=-1` |
+| 91-2 status container leaks on the destroy-queue path | **T38** — one shared `releaseEntity` both paths route through | **red on `dev`, green on T38**, driving the system as production does |
+| 91-3 cast evasions caught only by `test` | **T37** — runtime guard, so no command is load-bearing | T37's guard is a runtime property |
+| 91-4 a test mutates tracked evidence files | **T37** fix 4 — `FEEL_EVIDENCE_DIR` override | `git status` clean after a full `feel` run |
+| 92-1..4 gate findings | recorded in the checklist | condition 1's qualification stated where the gate is read |
+| 93-F1 `R-16.6` is an enumerated deny-list | **T37** fix 2 — allow-list | verified **both directions**: `log2`/`tanh`/`cbrt`/`expm1`/`atanh`/`**` all error; `sin`/`cos`/`atan2`/`sqrt` pass |
+| 93-F2 per-frame `player` allocation | **T37** fix 3 — buffer's object reused | old test could not see it; new one does |
+| 93-F3 `.txt` claims reproducibility it lacks | **T38** fix 3 | variant line removed / README corrected |
+| 93-F4 harness tree-shaking unverified | **T38** fix 4 | build-output check added |
+
+## What I got wrong in my own hands-on verification, twice in a row
+
+**Both errors were in my probe, not in the fix — and both looked like the fix failing.**
+
+**First:** my destroy-queue probe called `drain(sim.world.handles)` **directly**, while T38 had made
+`release` an **optional parameter** that only `CleanupSystem` passes. My probe therefore bypassed the fix
+and reported `expected 1 to be 0` against code that was correct. **A probe that does not drive the same
+path production drives is not a test of production.** Re-run through `CleanupSystem.run`, it is **green on
+T38 and red on `dev`** — the contrast that makes it evidence.
+
+**Second:** I read T37's write-only fix as *"evasion still works"* because my planted read still
+**compiled** through a barrel-exported helper. It compiled — and returned **`undefined`**. **A type-level
+evasion is not an information leak if the value is not there at runtime.** I had to measure the returned
+value before I could judge it, which is exactly the `AGENTS.md` §6 rule: *a tool call that returned
+success is not a verified effect.*
+
+**Two of three probes I wrote this round were wrong before they were right.** Both were wrong in the
+direction of "the fix failed", which is at least the safe direction — but the same carelessness aimed the
+other way would have produced a false *pass*, and a false pass is what closes a round early.
+
+## Residual risk I found while verifying — recorded, not fixed
+
+**`DestroyQueue.drain`'s `release` parameter is optional** (`src/sim/ecs/lifecycle.ts:45`). With no
+`release`, the queue frees the table directly — the bare lifecycle behaviour the `sim/ecs` unit tests
+exercise. That is a deliberate, documented design (the doc comment says so), and `CleanupSystem` passes
+the shared `releaseEntity`.
+
+**But it means a future caller can free a slot without releasing its stores, and nothing stops it.** My
+first probe was exactly that caller. **This is a real, latent recurrence path for the very defect T38
+fixed** — the fix is enforced at the *call site*, not at the *queue*.
+
+**Not fixed, and I am not hiding it:** T38's brief asked for a test that fails if a path is added later
+without a release, and it cannot fully deliver one while the parameter is optional. **Recommended for a
+follow-up:** make `release` **required** on `drain`, so freeing a slot without releasing its stores is not
+expressible — the same "impossible by construction" move that finally worked for the write-only rule.
+**Recorded here and in the checklist as a known limitation.**
+
+## Round 3 position
+
+**Two High findings, both fixed and both verified by me reproducing the round-3 reporter's own probe.**
+`92`'s condition-2 and `93`'s criteria C and D passed independently. **Round 3 is closed by §9's test
+only if the residual above is accepted as a recorded limitation rather than an outstanding finding** —
+and I am stating it as the former, explicitly, with the reasoning, rather than letting silence close it.
+
+**Integrated gate `def0cc2`:** lint **0** · typecheck **0** · **78 files / 666 tests** · determinism
+**24** · depcruise **0** · build **0** · browser **7/7** · both labs **exit 0**.
