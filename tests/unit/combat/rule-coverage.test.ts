@@ -139,5 +139,11 @@ describe("rule-coverage checker (15 §5)", () => {
       const named = names.some((n) => n.includes(strategy) && n.includes("R-5.6"));
       expect(named, `no test name carrying ${strategy} and R-5.6`).toBe(true);
     }
+  it("15 §5: reports the R-8 (T24-owned status) scope fully covered against the real test tree", () => {
+    // T24's own section must be fully covered by its tests (the M2 gate runs the
+    // whole 51-ID set once every task has landed; this asserts T24's share now).
+    const report = reportFromDisk(repoRoot, { scope: (id) => id.startsWith("R-8.") });
+    expect(report.uncovered, `uncovered R-8 IDs: ${report.uncovered.join(", ")}`).toEqual([]);
+    expect(report.covered).toHaveLength(11);
   });
 });

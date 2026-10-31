@@ -13,6 +13,21 @@ export type { DamageInstance } from "./damage-instance";
 export { DamageQueue } from "./damage-queue";
 
 export {
+  FREEZE_IMMUNITY_TICKS,
+  STATUS_MAX_INSTANCES,
+  StatusContainer,
+  StunState,
+  canReceiveStatus,
+  cleanse,
+  instanceAppliesStatus,
+  slowMagnitude,
+} from "./status";
+export type { StatusInstance, StatusSource, StatusWorldHooks } from "./status";
+export { StatusStore } from "./status-store";
+export { STATUS_EFFECT_REGISTRY, statusEffectDef } from "./status-effects/registry";
+export type { StatusEffectDef } from "./status-effects/def";
+
+export {
   MIN_DAMAGE,
   SHOCK_DAMAGE_TAKEN_PCT,
   VULN_DAMAGE_TAKEN_PCT,
