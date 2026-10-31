@@ -92,6 +92,14 @@ adjudicates. It does not implement.
   mechanism toward the same limit. Queue the rest and release the next one as a slot frees.
   If the harness allows fewer, the harness wins — report the reduction rather than
   exceeding it.
+  **Suspended in the M0 session (owner instruction, 2026-10-31).** The owner lifted the cap
+  explicitly, on the reasoning that review throughput was the bottleneck. It is **suspended,
+  not revoked** — a new session inherits the cap unless the owner lifts it again. What
+  replaced it, and what is worth copying: reviewers were dispatched as a **batch against one
+  frozen revision**, each on a **narrow slice** — one file set, or one adversarial question —
+  rather than one reviewer reading everything. That found defects a single deep review missed,
+  twice: the second Critical (ESLint element patterns) and the third (a rule that rejected
+  legal imports) each came from a reviewer looking at one thing closely.
 - **A dispatch that produces an artifact states how that artifact is written.** Large
   documents are written in chunks — an opening write, then appended sections — because one
   oversized write can stall mid-call and produce nothing at all. The dispatch requires the
@@ -208,6 +216,24 @@ writing it is part of the change that needs it.** Keep them passing.
   returned.
 - **Report honestly:** what works, what is incomplete, what you could not verify, and what
   you assume. Known limitations stated up front beat discovered later.
+- **A verification claim is only as strong as the enumeration behind it (M0, earned four
+  times).** Three defects survived a "verified" claim in the M0 boundary work, each because
+  the test could not have found it:
+  - A gate reported sound on a four-case probe, while varying the mechanism and the import
+    direction **one axis at a time**. The bypass lived where two axes crossed: a specifier
+    style (`@/` alias) times an import form (`import type`). **Vary axes against each other,
+    not sequentially.**
+  - A one-directional test — "does an illegal import pass?" — cannot find a rule that
+    **rejects legal imports**, which is what the next round found. **Test both directions:**
+    illegal input must fail *and* sanctioned input must pass.
+  - A probe "proved" a port-capture bug using a command that **did not change the port**, so
+    the expected and buggy values were identical and the experiment could not distinguish the
+    two hypotheses. It produced a confident false finding against a correct implementation.
+    **Before trusting a null result, verify your control variable actually varies the thing
+    it claims to vary** — and pick an expected value that cannot coincide with the buggy one.
+  The general form: state the property you are testing, then ask what enumeration would
+  falsify it. A test whose result is the same under both hypotheses is not evidence, and its
+  agreement with expectation is worth nothing.
 - **A phase is not complete until the sim's headless test suite passes in this session and
   the user-facing flow is evidenced.** The evidence is a named artifact — a screenshot or
   short capture of the flow listed in the phase's acceptance criteria, with the exact
