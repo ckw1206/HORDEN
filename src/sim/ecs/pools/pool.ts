@@ -37,6 +37,11 @@
  * `release` therefore allocate nothing: the slot objects live for the pool's
  * lifetime and the free-list is a plain array mutated with `pop`/`push`.
  *
+ * **O(1) release (`13` §6.1).** `release(item)` maps an item back to its slot
+ * through a construction-time identity index rather than a linear scan, so its
+ * cost does not grow with `capacity`. The index is built once from the
+ * preallocated slots and is only ever read, never iterated.
+ *
  * **Determinism (`AGENTS.md` §4, R-16.4).** The free-list is insertion-ordered
  * by construction and `forEachLive` walks the slot array by ascending index, so
  * neither depends on `Map`/`Set` or plain-object key order.
@@ -79,6 +84,16 @@ export class Pool<T> {
   private readonly inUse: boolean[];
   /** Slot indices free for reuse, LIFO (`02` §4.2's free-list discipline). */
   private readonly freeList: number[];
+  /**
+   * Item → slot index, built once at construction. `release` must map an item
+   * back to its slot; a linear identity scan would make it O(capacity) on the
+   * hot path (`13` §6.1, AGENTS.md §4), so the lookup is a construction-time
+   * `Map`. It is never iterated — only `get` — so no order-sensitive result
+   * depends on it (R-16.4); the slots are preallocated and never replaced
+   * (`13` §5.4), so the index is stable for the pool's life. First slot wins,
+   * matching the scan it replaces when two slots shared an identity.
+   */
+  private readonly slotIndexOf: Map<T, number> = new Map();
   /** Number of slots currently held. */
   private live = 0;
 
@@ -91,6 +106,7 @@ export class Pool<T> {
     for (let i = 0; i < options.capacity; i++) {
       this.slots[i] = options.create();
       this.inUse[i] = false;
+      if (!this.slotIndexOf.has(this.slots[i]!)) this.slotIndexOf.set(this.slots[i]!, i);
       // Fill the free-list high-to-low so the first `acquire` pops index 0 and
       // hands out ascending indices initially, matching the index order stores
       // and the profiler read (R-2.11).
@@ -123,7 +139,7 @@ export class Pool<T> {
    * the pool hand out one slot to two callers).
    */
   release(item: T): void {
-    const index = this.indexOf(item);
+    const index = this.slotIndexOf.get(item) ?? -1;
     if (index < 0 || !this.inUse[index]) return;
     this.inUse[index] = false;
     this.freeList.push(index);
@@ -147,13 +163,5 @@ export class Pool<T> {
     for (let i = 0; i < this.slots.length; i++) {
       if (this.inUse[i]) visitor(this.slots[i]!);
     }
-  }
-
-  /** The slot index of `item`, or -1 if it is not one of this pool's slots. */
-  private indexOf(item: T): number {
-    for (let i = 0; i < this.slots.length; i++) {
-      if (this.slots[i] === item) return i;
-    }
-    return -1;
   }
 }

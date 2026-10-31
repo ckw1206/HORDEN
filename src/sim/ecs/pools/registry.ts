@@ -70,8 +70,16 @@ export class PoolRegistry {
     return this.byKind.get(kind) as Pool<T> | undefined;
   }
 
-  /** Registered pool names, in registration order (`02` §2.2's `pools` row). */
+  /**
+   * Registered pool names, in registration order (`02` §2.2's `pools` row).
+   *
+   * Returns a **frozen copy**, not the live internal array: the sibling
+   * registry (`sim/systems/registry`, `02` §5.6) freezes its equivalent, and a
+   * consumer that could `push`/`sort`/`splice` this list would mutate registry
+   * state through a read accessor. A fresh array per call means a caller that
+   * registers a pool later still sees the updated kinds.
+   */
   get kinds(): readonly string[] {
-    return this.orderedKinds;
+    return Object.freeze([...this.orderedKinds]);
   }
 }
