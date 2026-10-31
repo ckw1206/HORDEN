@@ -261,7 +261,7 @@ _Why: deterministic, non-recursive trigger ordering prevents infinite chains and
 
 ## 6. Damage pipeline
 
-**R-6.1 — Shape of the pipeline.** Every damage instance passes through exactly these ordered stages. The output of the instance is a single float `finalDamage ≥ MIN_DAMAGE`.
+**R-6.1 — Shape of the pipeline.** Every damage instance passes through exactly these ordered stages, **together with the two sub-stages between steps 5 and 6 fixed by `R-6.13`** (the floor and the incoming-damage amplifier, which carry no step number in the table below). The output of the instance is a single float `finalDamage ≥ MIN_DAMAGE`, set at `R-6.13`'s `5b` sub-stage.
 
 | Step | Stage | Arithmetic |
 |---|---|---|
@@ -299,6 +299,21 @@ _Why: init brief §4.4 step 4 requires "additive and multiplicative modifiers in
 _Why: minimal-MVP choice; friendly fire adds a targeting/relations layer the brief does not ask for._
 
 **R-6.12 — Damage event payload.** `DamageDealt { sourceHandle, targetHandle, amount: float, overkill: float, element, wasCrit: bool, abilityId, tick }`. This is the only damage signal the UI, audio, and effects layers consume.
+
+**R-6.13 — Sub-stages between steps 5 and 6.** `R-6.1`'s table names the pipeline's numbered stages; two operations mandated elsewhere in this section and in §8 sit **between** its steps 5 and 6 and therefore carry no step number. This rule fixes their order and their names, so that every document can cite them instead of restating the sequence. The two sub-stages are:
+
+| Sub-stage | Name | Arithmetic | Source |
+|---|---|---|---|
+| `5f` | floor | if `D5 < MIN_DAMAGE` then `D5 = MIN_DAMAGE` | `R-6.7` |
+| `5b` | incoming amplifier | `D5b = D5f × M` where `M = 1 + SHOCK_DAMAGE_TAKEN_PCT × shockStacks + VULN_DAMAGE_TAKEN_PCT × vulnStacks` | `R-8.7` |
+
+**The order is fixed: step 5 (defender resistance) → `5f` (floor) → `5b` (amplifier) → step 6 (shield absorb).** The floor applies to the post-resistance value and **the amplifier is applied to the floored value**, so a fully-resisted instance is floored to `MIN_DAMAGE` and *then* amplified by `M`. This ordering is normative and is not derivable from either rule alone: `R-6.7` states its own application point ("after steps 1–5") but does not know about the amplifier, and `R-8.7` states its own placement ("between pipeline steps 5 and 6") but does not know about the floor. Neither rule alone yields the sequence above.
+
+> The two labels are ordered by **sequence, not alphabetically**: `5f` (floor) executes *before* `5b` (amplifier). The mnemonics are `f` = floor and `b` = bonus taken. These are sub-stage labels, not step numbers — steps `0`–`9` in `R-6.1` are unchanged and nothing is renumbered.
+
+**`finalDamage` is set once, at the end of `5b`** — after the last multiplier and after the floor — and is never rewritten by steps 6–9. Steps 6–9 consume it: step 6 (shield absorb) splits `finalDamage` into `absorbed` and `applied` health damage; step 7 records overkill against it (`R-6.9`); step 8 publishes it as `DamageDealt.amount` (`R-6.12`). It is therefore `D5b`, and it satisfies `finalDamage ≥ MIN_DAMAGE` as `R-6.1` requires. A hazard tick, which skips steps 1–3 (`R-2.6`), enters at step 4 and passes through both sub-stages identically — `R-6.7`'s "shields and hazard ticks are subject to the same floor" is unaffected.
+
+This rule introduces no new value and changes no existing one: `MIN_DAMAGE` (`R-6.7`), `SHOCK_DAMAGE_TAKEN_PCT` and `VULN_DAMAGE_TAKEN_PCT` (`R-8.3`) are consumed exactly as their owning rules state them. It names an ordering that the existing arithmetic already implies.
 
 ---
 
