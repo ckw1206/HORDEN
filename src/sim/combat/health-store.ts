@@ -1,0 +1,83 @@
+/**
+ * `sim/combat/health-store` — the per-world collection of `HealthRecord`s keyed
+ * by entity (task 22, `R-7.1`). It lives in `sim/combat/**` so the
+ * `HealthSystem`/`CleanupSystem` (`sim/systems/**`) stay thin SystemDefs,
+ * matching the `10` §2.3 L2 split ("logic in `sim/combat/`, one registered-system
+ * file per system in `sim/systems/`").
+ *
+ * **Determinism (`AGENTS.md` §4, R-16.4).** Records are held in a plain array
+ * kept in **ascending entity index order**, never a `Map`/`Set` iterated for an
+ * outcome. `forEachAscending` walks that array, so two runs of the same seed
+ * visit entities in the same order (`R-2.11`): the hot path iterates ascending
+ * entity-index order.
+ *
+ * No allocation on the hot path: `forEachAscending` passes the existing record
+ * through; the only allocation is at first insert.
+ */
+
+import { idx, type EntityHandle } from "@/core/ecs";
+import { createHealth, type HealthRecord } from "./health";
+
+/** One occupied entity slot and its health record. */
+interface HealthEntry {
+  readonly index: number;
+  readonly handle: EntityHandle;
+  readonly record: HealthRecord;
+}
+
+/**
+ * The per-world health records (`R-7.1`). One instance per world; the health
+ * systems own it.
+ */
+export class HealthStore {
+  private entries: HealthEntry[] = [];
+
+  /** The record for `handle`, creating it on first use (unique by index). */
+  recordFor(handle: EntityHandle): HealthRecord {
+    const index = idx(handle);
+    const existing = this.findIndex(index);
+    if (existing >= 0) return this.entries[existing]!.record;
+    const record = createHealth();
+    const entry: HealthEntry = { index, handle, record };
+    // Insert keeping ascending entity-index order (deterministic traversal, R-16.4).
+    let at = 0;
+    while (at < this.entries.length && this.entries[at]!.index < index) at += 1;
+    this.entries.splice(at, 0, entry);
+    return record;
+  }
+
+  /** The record for `handle`, or `undefined` if the entity carries none. */
+  peek(handle: EntityHandle): HealthRecord | undefined {
+    const at = this.findIndex(idx(handle));
+    return at >= 0 ? this.entries[at]!.record : undefined;
+  }
+
+  /** Remove an entity's record entirely (after despawn). */
+  remove(handle: EntityHandle): void {
+    const at = this.findIndex(idx(handle));
+    if (at >= 0) this.entries.splice(at, 1);
+  }
+
+  /** Number of entities with a health record. */
+  get size(): number {
+    return this.entries.length;
+  }
+
+  /**
+   * Visit every entity's health record in ascending entity-index order
+   * (`R-2.11`, R-16.4). `fn` receives the handle and its record.
+   */
+  forEachAscending(fn: (handle: EntityHandle, record: HealthRecord) => void): void {
+    for (let i = 0; i < this.entries.length; i += 1) {
+      const entry = this.entries[i]!;
+      fn(entry.handle, entry.record);
+    }
+  }
+
+  private findIndex(index: number): number {
+    for (let i = 0; i < this.entries.length; i += 1) {
+      if (this.entries[i]!.index === index) return i;
+    }
+    return -1;
+  }
+}

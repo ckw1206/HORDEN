@@ -1,0 +1,100 @@
+/**
+ * `sim/systems/health-system` — the registered `HealthSystem` (`01-core-rules.md`
+ * `R-7.2`; `03-combat.md` §10; task 22). One `SystemDef` that, once per fixed
+ * step, applies each entity's health regen (`R-7.2`) and observes the death
+ * transition — an entity whose `health` reached `≤ 0` enters `DYING` and emits
+ * `EntityDied` on that tick (`R-7.6`). Systems are data-registered, not
+ * hardcoded in a loop (charter §2.4): this file is the system;
+ * `sim/systems/registry.ts` holds the one-line `REGISTRY_DEFS` entry (`02` §5.6).
+ *
+ * **Order.** `R-7.2` applies regen once per tick and `R-7.6`'s death is observed
+ * after damage resolved, so this system sits after `DamageSystem` (1000) and
+ * before `StatusEffectSystem` (1100): the damage applied this tick is what the
+ * death check reads. The order key is `1050`.
+ *
+ * **Phase.** Regen and death observation are gameplay; `RUN_ACTIVE` only
+ * (`02` §5.4's combat slice).
+ *
+ * **Per-world state.** Health records are per-world, so the system caches one
+ * `HealthStore` per `World` in a `WeakMap` (never an ambient module singleton,
+ * `02` §2.3). `damage-system` and `cleanup-system` reach the same store through
+ * `healthStoreFor`, so the three systems share one record set per world.
+ *
+ * **Determinism (`AGENTS.md` §4).** The store's traversal is ascending entity
+ * index (`R-2.11`). Regen is arithmetic over floats — no transcendental
+ * (`R-16.6`), no key-order iteration, no allocation on the hot path.
+ */
+
+import type { GameEvent } from "@/core/events";
+import type { EntityHandle } from "@/core/ecs";
+import { TICKS_PER_SECOND } from "@/core/time";
+import type { Sim, World } from "../bootstrap";
+import { HealthStore, applyRegen, enterDying, shouldEnterDying } from "../combat";
+import { phaseMask, type SystemDef } from "./system-def";
+
+/** Per-world health stores, keyed by the world so no two sims share state. */
+const STORES = new WeakMap<World, HealthStore>();
+
+/** The health store for `world`, created on first use. */
+export function healthStoreFor(world: World): HealthStore {
+  let store = STORES.get(world);
+  if (store === undefined) {
+    store = new HealthStore();
+    STORES.set(world, store);
+  }
+  return store;
+}
+
+/**
+ * `R-7.2`/`R-7.6`: apply one tick of regen to every damageable entity, then arm
+ * the `DYING` clock and emit `EntityDied` for each entity whose `health` reached
+ * `≤ 0` and was not already dying. Emitting only on the `NO_TICK → set`
+ * transition is what makes `EntityDied` fire **exactly once**, on the tick death
+ * is first observed (`R-7.6`), even if later damage lands during `DYING`.
+ */
+export function stepHealth(sim: Sim, dt: number): void {
+  const { world } = sim;
+  const store = healthStoreFor(world);
+  const nowTick = world.tick;
+  store.forEachAscending((handle, record) => {
+    // R-7.2: regen applies once per tick and never revives a dead entity.
+    applyRegen(record, dt);
+    // R-7.6: the tick health ≤ 0 is first observed, EntityDied fires and the
+    // DYING clock starts. A later lethal hit in the window changes nothing.
+    if (shouldEnterDying(record, nowTick)) {
+      enterDying(record, nowTick);
+      emitEntityDied(sim, handle);
+    }
+  });
+}
+
+/**
+ * `R-7.6`: emit `EntityDied`. The payload's `sourceHandle` is the killer; the
+ * health path observes death without tracking the killer, so it reports the
+ * victim itself as the source (a neutral, always-live handle). `EntityDied`'s
+ * payload does **not** collide with the D1 discriminant (`02` §8.2), so no
+ * workaround is needed here.
+ */
+function emitEntityDied(sim: Sim, handle: EntityHandle): void {
+  sim.events.emit({
+    kind: "EntityDied",
+    tick: sim.world.tick,
+    handle,
+    sourceHandle: handle,
+  } satisfies GameEvent<"EntityDied">);
+}
+
+/**
+ * The `HealthSystem` descriptor (`02` §5.1). Its `run` applies one tick of regen
+ * and observes the death transition (`R-7.2`, `R-7.6`).
+ */
+export const HealthSystem: SystemDef = {
+  id: "HealthSystem",
+  order: 1050,
+  phaseMask: phaseMask("RUN_ACTIVE"), // 02 §5.4: gameplay, RUN_ACTIVE only
+  needsRender: false,
+  run(sim: Sim): void {
+    // One tick is 1 / TICKS_PER_SECOND seconds (R-1.1); `dt` is seconds (R-7.2).
+    stepHealth(sim, 1 / TICKS_PER_SECOND);
+  },
+};

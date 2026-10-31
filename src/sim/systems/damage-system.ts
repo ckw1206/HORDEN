@@ -22,13 +22,36 @@
  */
 
 import type { Sim } from "../bootstrap";
-import { runPipeline } from "../combat";
+import { absorbShield, isInvulnerable, runPipeline } from "../combat";
+import type { DamageInstance } from "../combat";
+import { healthStoreFor } from "./health-system";
 import { phaseMask, type SystemDef } from "./system-def";
+
+/**
+ * Apply one resolved instance's shield absorption and health loss to `record`
+ * (`R-6.1` step 6–7, `R-7.3`). Step 6 absorbs up to the shield and step 7
+ * subtracts the remainder from health, floored at `0`; the shield overflow is
+ * discarded, never carried (`R-7.3`).
+ */
+function applyDamageInstance(
+  record: import("../combat").HealthRecord,
+  instance: DamageInstance,
+): void {
+  if (instance.friendlyFire) return;
+  const absorbed = absorbShield(record, instance.finalDamage, instance.bypassShield);
+  instance.absorbed = absorbed;
+  instance.healthDamage = instance.finalDamage - absorbed;
+  instance.overkill = Math.max(0, instance.healthDamage - record.health);
+  const next = record.health - instance.healthDamage;
+  record.health = next < 0 ? 0 : next;
+}
 
 /**
  * The `DamageSystem` descriptor (`02` §5.1/§5.3). Its `run` drains
  * `world.queues.damage` through the pipeline, publishing `DamageDealt` for each
- * resolved instance (`R-6.12`).
+ * resolved instance (`R-6.12`), and applies the result to the target's health
+ * record (`R-7.3`). An invulnerable target is discarded **before step 1** with no
+ * events (`R-7.5`).
  */
 export const DamageSystem: SystemDef = {
   id: "DamageSystem",
@@ -37,8 +60,25 @@ export const DamageSystem: SystemDef = {
   needsRender: false,
   run(sim: Sim): void {
     const { world } = sim;
+    const store = healthStoreFor(world);
+    const nowTick = world.tick;
     world.queues.damage.drain((instance) => {
+      const record = store.peek(instance.targetHandle);
+      // R-7.5: an invulnerable entity's instance is discarded before step 1 and
+      // no events fire — so the pipeline never runs and no DamageDealt emits.
+      if (record !== undefined && isInvulnerable(record, nowTick)) {
+        instance.applied = true;
+        instance.finalDamage = 0;
+        return;
+      }
+      if (record !== undefined) {
+        // Feed the pipeline the defender's live shield and health-before (R-7.3,
+        // R-6.9) so its output matches the state this apply writes back.
+        instance.shield = record.shield;
+        instance.healthBefore = record.health;
+      }
       runPipeline(instance, world.rng.STREAM_COMBAT, sim.events);
+      if (record !== undefined) applyDamageInstance(record, instance);
     });
   },
 };
