@@ -100,6 +100,28 @@ pnpm run dev
 **Files:** `src/core/**`, `src/content/registry/**` (directory + barrel only), `src/render/scene/**` (directory + barrel only), `src/app/main.tsx`, `src/app/index.ts`, `index.html`
 **Shares:** none
 
+> **PLAN DEFECT, found at review (2026-10-31).** This task's **title** says seven layer
+> directories; its **`Files:` line** scopes it to four (`core`, `content/registry`,
+> `render/scene`, `app`). The implementer followed the `Files:` line, which is the binding
+> one, so the delivered tree has **no `src/sim/`, `src/services/` or `src/ui/`**.
+>
+> **This is a defect in the plan, not in the implementation.** The `Files:` line was written
+> to keep M0 inside `AGENTS.md` §5 ("do not create placeholder modules for the future"), on
+> the reading that a layer nothing yet imports is a placeholder. That reading is too strict:
+> `10` §4.1 makes a layer directory with a barrel a **module entrypoint**, and the layer
+> model itself is what M0 exists to freeze.
+>
+> **Consequence if left:** `tests/architecture/**` (Task 4) scans `src/` for illegal pairs;
+> with three of seven layers absent, roughly half the layer-pair matrix is untested, and
+> `15` §5 M0's gate — "lint + arch test enforce the layer model" — is enforced over a
+> partial model. **Task 4's negative test is not blocked**: it plants its own fixture, so it
+> proves the mechanism works without the directories existing.
+>
+> **Resolution:** the three missing layer roots (`src/sim/index.ts`, `src/services/index.ts`,
+> `src/ui/index.ts`, barrels only) are **added to Task 4's scope**, since Task 4 owns the arch
+> test that must cover all seven layers. Do not reopen Task 2; its delivered tree is correct
+> for the scope it was given.
+
 **Goal.** Create the layer tree from `10` §3.1 exactly, with a barrel per module, and a page entry that the browser can load.
 
 **Requirements.**
@@ -157,6 +179,13 @@ pnpm run dev
 **Shares:** none
 
 **Goal.** Encode `10` §5's import rules `IR-1`…`IR-12` as real, failing rules, **including the `sim-bridge` correction**, and land the negative test that proves a violation fails.
+
+**Additional scope (added at review, 2026-10-31 — see Task 2's plan-defect note).**
+Task 2 was scoped to four layers, so **`src/sim/`, `src/services/` and `src/ui/` do not
+exist**. This task owns the architecture test that must cover all seven layers, so it also
+creates those three layer roots — **`index.ts` barrel only, nothing else**. Keep them empty:
+this is the layer model M0 freezes, not scaffolding for later work (`AGENTS.md` §5).
+Without them, roughly half the layer-pair matrix in `10` §3.2 goes untested.
 
 **Requirements.**
 
