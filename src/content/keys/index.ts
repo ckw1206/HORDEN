@@ -42,3 +42,25 @@ export const EFFECT_KINDS: readonly EffectKind[] = [
   "Freeze",
   "Vulnerability",
 ];
+
+/**
+ * The projectile behaviour key union (`R-5.8`'s `behaviorKind`; `03` §7's
+ * `ProjectileBehaviorKind`). The motion model is **registry-keyed factories** —
+ * `straight`, `homing` and `ballistic` share one update family (`03` §7) and a
+ * new motion kind is a new factory plus one entry, never a `switch` on the kind
+ * outside the registry (`10` §9, `AGENTS.md` §3). The members are the rulebook's
+ * own motion names (`04` §2.5's `motion` field values), not new vocabulary.
+ *
+ * Appended to this union rather than restructuring it (`15` §5, `15` §6,
+ * "append-only"): M3/M4 share `content/keys`, so the projectile key is added at
+ * the end and nothing above it moves.
+ */
+export type BehaviorKey = "straight" | "homing" | "ballistic";
+
+/**
+ * The behaviour keys as a runtime list, in `R-5.8`'s roster order. The
+ * `Record<BehaviorKey, …>` key set is what makes the behaviour registry total (a
+ * missing member is a compile error), and this list is the enumerable form a
+ * test can iterate.
+ */
+export const BEHAVIOR_KEYS: readonly BehaviorKey[] = ["straight", "homing", "ballistic"];

@@ -78,3 +78,35 @@ export {
   withinBounds,
 } from "./collision";
 export type { AabbXZ, Bounds, CapsuleXZ, CollisionLayer } from "./collision";
+
+export {
+  DEFAULT_PROJECTILE_LIFETIME_S,
+  DEFAULT_PROJECTILE_MAX_LIFETIME_S,
+  GRAVITY_MPSS,
+  HARD_MAX_LIFETIME_TICKS,
+  HOMING_TURN_RATE_RAD_PER_S,
+  MAX_PROJECTILES_ALIVE,
+  PROJECTILE_PROBE_RADIUS_M,
+  ProjectilePool,
+  SPREAD_JITTER_DEG,
+  SPREAD_PER_EXTRA_PROJECTILE_DEG,
+  createProjectile,
+  emitSpread,
+  lifetimeSecondsToTicks,
+  projectileLayer,
+  resetProjectile,
+  stepProjectile,
+} from "./projectiles";
+export type {
+  Projectile,
+  ProjectileDamage,
+  ProjectileDespawn,
+  ProjectileState,
+  ProjectileStepContext,
+} from "./projectiles";
+
+export { ProjectileStore } from "./projectile-store";
+export type { ProjectileSpawn } from "./projectile-store";
+
+export { ZONE_POOL_CAPACITY, ZonePool, createZone, resetZone } from "./zones";
+export type { Zone, ZoneShape } from "./zones";
