@@ -365,12 +365,16 @@ by exhaustion.
 | Run the browser suite | `pnpm run test:browser` — Playwright over `tests/browser/**`; starts `pnpm run dev` itself. Per-milestone: `pnpm run test:browser -- --grep "@M0"` |
 | Lint / typecheck / format | `pnpm run lint` · `pnpm run typecheck` · `pnpm run format` |
 | Boundary / import-graph check | `pnpm run depcruise` (dependency-cruiser over `src/`; also run by `pnpm run lint`) |
-| Determinism check | `<command>` (fixed seed, replay, compare state hash) — **TODO (M1)**; `15` §5 M1 owns `tests/determinism/**` |
+| Determinism check | `pnpm run test:determinism` — Vitest over `tests/determinism/**` (fixed seed, replay, compare state hash); `15` §5 M1 owns that suite |
 
 **Do not guess a command to fill a row.** A command that was never run is fabricated evidence
-(§6). Every row above is measured except the determinism check, which is **TODO (M1)** and
-owned by `15` §5 M1 (`tests/determinism/**`). If a task needs that row before M1 lands,
-report it as blocked rather than substituting an approximation, and say which row is missing.
+(§6). Every row above is measured — the determinism row was filled by M1 Task 1, which added the
+`test:determinism` script. **The command exists and was run; the suite it runs does not yet.** As
+of M1 Task 1, `tests/determinism/**` is still empty — Task 8 lands the harness (`15` §5 M1 owns
+that directory), so the measured state of `pnpm run test:determinism` today is
+*"No test files found, exiting with code 0"*, not a green determinism run. Until Task 8 lands,
+treat the row as wired-but-unproven, and say so rather than reporting it green; if a task needs a
+proven determinism check before Task 8, report it as blocked and name this row.
 
 ### 10.1 Research before deciding (owner instruction, 2026-10-30)
 
