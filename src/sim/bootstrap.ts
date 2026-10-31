@@ -40,7 +40,7 @@ import type { Vec3 } from "@/core/math";
 import type { SimClock } from "@/core/time";
 import { EntityTable } from "./ecs/entity";
 import { DestroyQueue } from "./ecs/lifecycle";
-import { DamageQueue } from "./combat";
+import { DamageQueue, HealthStore, ProjectileStore, StatusStore } from "./combat";
 import { SpatialHashGrid } from "./spatial";
 
 /**
@@ -99,8 +99,13 @@ export type EntityHandles = EntityTable;
  * The `ComponentStores` aggregate of `02` §2.2's `stores` row. T2 owns the store
  * *mechanism* (`SoAStore`/`AoSStore`) and the per-store side
  * (`STORE_STORAGE_SIDE`); the concrete component set lands with the systems that
- * write it. M1's player-only world carries no components here yet, so the
- * aggregate is the envelope the later tasks fill without changing its type.
+ * write it.
+ *
+ * **Populated at construction (task 28).** `createSim` builds the stores M2 owns
+ * (`Health`, `Projectile`, `StatusEffects`; `sim/combat/component-stores`) into
+ * `byName`, so the systems and the `R-16.5` fold (`sim/hash/state-hash`) read
+ * **the same** store instances — `02` line 745's contract. A store that affects
+ * a future tick is therefore hashed rather than invisibly held off to the side.
  */
 export interface ComponentStores {
   /** The store for a component by its `02` §4.4 store name, or `undefined`. */
@@ -267,6 +272,20 @@ function emptyInputFrame(): InputFrame {
 }
 
 /**
+ * Build the component stores the M2 world owns, keyed by their `02` §4.4 store
+ * name (`sim/combat/component-stores`). The systems read these instances through
+ * `world.stores.byName` and the `R-16.5` fold reads the same instances, so no
+ * component store is invisible to the hash (task 28; `02` line 745).
+ */
+function buildStores(): ReadonlyMap<string, unknown> {
+  return new Map<string, unknown>([
+    ["Health", new HealthStore()],
+    ["Projectile", new ProjectileStore()],
+    ["StatusEffects", new StatusStore()],
+  ]);
+}
+
+/**
  * Build the initial `World` from `SimDeps` (10-modules.md §3.2's `sim/bootstrap`
  * export). Pure in its `deps`: the same `deps` build the same world, because no
  * ambient state is read (`02` §2.1). The five streams are built from
@@ -285,7 +304,7 @@ export function bootstrapSim(deps: SimDeps): World {
       runSeed: config.runSeed,
       regionIndex: 0,
     },
-    stores: { byName: new Map() },
+    stores: { byName: buildStores() },
     handles: new EntityTable(),
     rng: rng.create(config.runSeed),
     spatialHash: new SpatialHashGrid(),

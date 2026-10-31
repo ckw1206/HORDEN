@@ -1,0 +1,112 @@
+/**
+ * `tests/determinism/combat-state-hash` — the decisive D3 check: does a **combat
+ * state change made through the public `stepSimulation`** move the `R-16.5`
+ * hash? (task 28; `02` §7.4's "a store that affects a future tick but is not
+ * hashed lets two runs diverge while the replay test still passes".)
+ *
+ * **What this test closes.** Before task 28 the combat systems held health in
+ * per-`World` `WeakMap`s and `world.stores.byName` was constructed empty, so the
+ * fold iterated `HASH_STORE_ORDER` and found nothing: `stateHash` folded only the
+ * tick, run state and RNG. Two runs could diverge in any combat store and the
+ * hash would not notice. This test drives damage through the public step and
+ * asserts the hash differs from **the same world undamaged at the same tick** —
+ * red before task 28, green after.
+ *
+ * **Why the comparison holds the tick constant.** Two different ticks always hash
+ * differently (step 1 folds `tick`), so a before/after-hash comparison across a
+ * step would pass with the store fold deleted — a vacuous test. Both worlds here
+ * are stepped by the same number of ticks; the ONLY difference is the combat
+ * state, so a coincident pair of hashes means the fold is blind to it.
+ *
+ * Determinism (`14` §3): the sim is built through the headless harness, the RNG
+ * is seeded, and no clock or unseeded randomness is read.
+ */
+
+import { describe, expect, it } from "vitest";
+import { createDamageInstance } from "@/sim/combat";
+import { stateHash, type Progression } from "@/sim/hash";
+import { healthStoreFor } from "@/sim/systems/health-system";
+import { makeSim, type SimHarness } from "../harness/make-sim";
+import { createFixtureSpec } from "../harness/content-fixture";
+
+const PROGRESSION: Progression = { level: 1, xp: 0 };
+
+/** A headless sim at RUN_ACTIVE, seeded so combat draws are reproducible. */
+function simForCombat(): SimHarness {
+  return makeSim({
+    content: createFixtureSpec(),
+    runSeed: 4242,
+    mode: "classic",
+    creatureId: "creature.default",
+    difficulty: "Normal",
+  });
+}
+
+/** Build the sim, allocate one target, and give it a full-health record. */
+function simWithTarget(health: number): { harness: SimHarness; target: number } {
+  const harness = simForCombat();
+  const target = harness.sim.world.handles.alloc();
+  const record = healthStoreFor(harness.sim.world).recordFor(target);
+  record.health = health;
+  record.maxHealth = health;
+  return { harness, target };
+}
+
+/** A plain, non-crit, non-hazard damage instance targeting `targetHandle`. */
+function plainInstance(targetHandle: number, baseDamage: number) {
+  const instance = createDamageInstance();
+  instance.sourceHandle = 1 as typeof instance.targetHandle;
+  instance.targetHandle = targetHandle as typeof instance.targetHandle;
+  instance.abilityId = "fire-bolt" as NonNullable<typeof instance.abilityId>;
+  instance.element = "Physical";
+  instance.ignoresAttackerPools = false;
+  instance.baseDamage = baseDamage;
+  instance.pctPool = 1;
+  instance.defenderDR = 0;
+  instance.defenderResistance = 0;
+  instance.damageCapPerHit = 0;
+  instance.tick = 0;
+  return instance;
+}
+
+describe("determinism gate — a combat state change through stepSimulation moves the R-16.5 hash (task 28, D3)", () => {
+  it("a damaged world and an undamaged world at the same tick hash differently", () => {
+    // Same seed, same input, one tick. The treated entity takes 40 damage
+    // through the public step; the control entity does not. If the fold skipped
+    // component stores the two hashes would coincide.
+    const damaged = simWithTarget(100);
+    const control = simWithTarget(100);
+
+    damaged.harness.sim.world.queues.damage.enqueue(plainInstance(damaged.target, 40));
+    damaged.harness.step(1);
+    control.harness.step(1);
+
+    expect(damaged.harness.sim.world.tick).toBe(control.harness.sim.world.tick);
+    expect(healthStoreFor(damaged.harness.sim.world).peek(damaged.target)!.health).toBeCloseTo(
+      60,
+      12,
+    );
+    expect(healthStoreFor(control.harness.sim.world).peek(control.target)!.health).toBeCloseTo(
+      100,
+      12,
+    );
+    expect(stateHash(damaged.harness.sim.world, PROGRESSION)).not.toBe(
+      stateHash(control.harness.sim.world, PROGRESSION),
+    );
+  });
+
+  it("the world's Health store is the one the systems and the fold share", () => {
+    // The split-brain defect: `TargetingSystem` read `byName.get("Health")` while
+    // `DamageSystem` read its own `WeakMap`. With one store set they are the same
+    // object, and the record the system writes is the record the fold reads.
+    const { harness, target } = simWithTarget(100);
+    const viaWorld = harness.sim.world.stores.byName.get("Health");
+    expect(viaWorld).toBe(healthStoreFor(harness.sim.world));
+    expect(viaWorld).toBeDefined();
+    expect((viaWorld as { get(i: number): unknown }).get(target)).toMatchObject({
+      health: 100,
+      maxHealth: 100,
+      regen: 0,
+    });
+  });
+});

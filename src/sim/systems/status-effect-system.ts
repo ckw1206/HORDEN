@@ -14,11 +14,11 @@
  *
  * **Phase.** `02` §5.4 gives `StatusEffectSystem` `RUN_ACTIVE` only.
  *
- * **Per-world state.** The containers are per-world, so the system caches one
- * `StatusStore` per `World` in a `WeakMap`. That is not an ambient module
- * singleton the sim reads (`02` §2.3): the store is created for a specific world
- * and reached only through it, so two sims in one process never share status
- * state. The store's traversal is ascending entity index (`R-16.4`).
+ * **Per-world state.** The containers live in the world's own `StatusEffects`
+ * store (`world.stores.byName.get("StatusEffects")`, built by `sim/bootstrap`),
+ * so two sims in one process never share status state and the `R-16.5` fold reads
+ * the store the system writes (task 28; `02` line 745). There is no per-system
+ * `WeakMap`. The store's traversal is ascending entity index (`R-16.4`).
  *
  * **Determinism (`AGENTS.md` §4).** The system allocates nothing per container
  * on the hot path; the container's tick and expiry walk their instance arrays in
@@ -35,17 +35,15 @@ import type { StatusInstance, StatusSource, StatusWorldHooks } from "../combat";
 import { canReceiveStatus } from "../combat";
 import { phaseMask, type SystemDef } from "./system-def";
 
-/** Per-world status stores, keyed by the world so no two sims share state. */
-const STORES = new WeakMap<World, StatusStore>();
-
-/** The store for `world`, created on first use. */
+/** The status store for `world`, read from the world's own store set. */
 export function statusStoreFor(world: World): StatusStore {
-  let store = STORES.get(world);
+  const store = world.stores.byName.get("StatusEffects");
   if (store === undefined) {
-    store = new StatusStore();
-    STORES.set(world, store);
+    throw new Error(
+      'sim: world.stores.byName has no "StatusEffects" store (sim/bootstrap buildStores)',
+    );
   }
-  return store;
+  return store as StatusStore;
 }
 
 /**

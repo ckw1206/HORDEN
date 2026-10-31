@@ -18,11 +18,11 @@
  *
  * **Phase.** `02` §5.4 gives it `RUN_ACTIVE` only.
  *
- * **Per-world state.** The store is per-world, so the system caches one
- * `ProjectileStore` per `World` in a `WeakMap`. That is not an ambient module
- * singleton the sim reads (`02` §2.3): the store is created for a specific world
- * and reached only through it, so two sims in one process never share projectile
- * state (the same pattern `status-effect-system` uses).
+ * **Per-world state.** The store is the world's own `Projectile` store
+ * (`world.stores.byName.get("Projectile")`, built by `sim/bootstrap`), so two
+ * sims in one process never share projectile state and the `R-16.5` fold reads
+ * the store the system writes (task 28; `02` line 745). There is no per-system
+ * `WeakMap`.
  *
  * **M2 scope.** The world holds no enemy `Transform`/capsule store yet, so the
  * unit-overlap resolver returns an empty list and the world-hit resolver returns
@@ -45,17 +45,15 @@ import type { CapsuleXZ, ProjectileStepContext } from "../combat";
 import { rebuildSpatialHash } from "./collision-system";
 import { phaseMask, type SystemDef } from "./system-def";
 
-/** Per-world projectile stores, keyed by the world so no two sims share state. */
-const STORES = new WeakMap<World, ProjectileStore>();
-
-/** The store for `world`, created on first use. */
+/** The projectile store for `world`, read from the world's own store set. */
 export function projectileStoreFor(world: World): ProjectileStore {
-  let store = STORES.get(world);
+  const store = world.stores.byName.get("Projectile");
   if (store === undefined) {
-    store = new ProjectileStore();
-    STORES.set(world, store);
+    throw new Error(
+      'sim: world.stores.byName has no "Projectile" store (sim/bootstrap buildStores)',
+    );
   }
-  return store;
+  return store as ProjectileStore;
 }
 
 /** A unit overlapping a projectile probe, with the capsule the narrow phase needs. */
