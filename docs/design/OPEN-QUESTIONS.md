@@ -332,6 +332,23 @@ appears** · the **date raised** · the **trigger** that forces an answer.
 
 ---
 
+### Q-17 — Does a shipped build carry any dev surface, and does the team want a separate `dev` entry point?
+
+| Field | Value |
+|---|---|
+| **ID** | `Q-17` |
+| **Who owns the answer** | **The owner** — `15` Deferred 8(b) states a panel in a *shipped* build is *"a product decision, not mine"*; the build-config side (8(c)) is M0's, which owns `15` §9's build config. |
+| **What is blocked** | **Nothing in this ladder, and specifically nothing at M1.** `15` §3.2's **FIX 8** settles that M1's write scope and exit gate are **identical under all three mechanisms**, so M1 is *"not gated on Deferred 8"*. What is blocked is the **first build that ships to a non-developer**: until the owner rules, a released artifact's dev surface is a placeholder, not a settled choice. |
+| **`[DEFAULT — …]` in force** | **The `[DEFAULT — see OPEN-QUESTIONS Q-17]` recorded in `15` §3.2's gating row.** The mechanism is a **build-time flag for the heavy instrumentation, plus a narrow read-only overlay behind a URL parameter**, with **no separate `dev` entry point** — `vite.config.ts` declares one Vite input and `package.json`'s `dev` script is plain `vite` (measured this session). |
+| **Where the marker appears** | `15-roadmap.md` §3.2, the **Gating mechanism** row — re-wired this session from the bare `[DEFAULT — OPEN-QUESTIONS]` to `[DEFAULT — see OPEN-QUESTIONS Q-17]` (`DESIGN-CHARTER.md` §3's cited form). Its former bare wording is also in `15` Deferred item 8(b)/(c) (`15:1818-1822`). |
+| **Date raised** | 2026-10-30, in `15` Deferred item 8, narrowed to (b)/(c) by FIX 8. |
+| **Trigger** | **The first build that ships to a non-developer** — per `09` §14 item 8's precedent that `15` §3.2 cites. `15` §3.2 is explicit: a decision is needed *"at M0's pinning step at the earliest, and never before M1 starts."* |
+| **Evidence** | `15:1818-1822` (the two open choices, verbatim); `15:1820` — *"a visible dev panel in a shipped build is still a product decision, not mine"*; `15:1831-1835` — *(b) and (c) only … change no M1 deliverable … deferred to the first milestone that ships a build to a non-developer."* Re-measured this session: `vite.config.ts` has a single `defineConfig` with no `build.rollupOptions.input`, and `package.json`'s `"dev": "vite"` — i.e. **one entry, no second `dev` input**. |
+| **Note on the split — `D-11` decides (c), this file holds (b)** | `DECISIONS-REGISTER.md` **`D-11`** records the **build-config** answer for M0's config: **(c) no separate `dev` entry point**, which the shipped config already embodies. **(b)** is *not* decided — it is a product call the coordinator cannot make — and so it stays a **question** here, per this file's rule 2 (*"an open question is not a decision"*). Describing (b) as settled would be the exact conflation this file exists to prevent. |
+| **Status** | **OPEN — owner decision requested.** (c) is answered *for M0's config* by `D-11`; (b) is open. |
+
+---
+
 ## 3. Answering a question
 
 When a question is answered, **the entry is not deleted and its `Q-n` is not reused.** It receives a
