@@ -27,7 +27,12 @@ import { publishRenderSnapshot } from "@/sim";
 import { allocHandle } from "@/core/ecs";
 import type { EffectKind } from "@/content/keys";
 import type { StatusSource, StatusStore, StatusWorldHooks } from "@/sim/combat";
-import { HIT_FLASH_S, buildDamageLabFrame, watchDamageFeedback } from "@/render/harness";
+import {
+  HIT_FLASH_S,
+  buildDamageLabFrame,
+  isDamageDealt,
+  watchDamageFeedback,
+} from "@/render/harness";
 import { buildLabSim, driveHit } from "./feel-harness";
 
 /** The stacking a status lab reports for one kind (`R-8.4`). */
@@ -118,7 +123,9 @@ function runDamageTape(): DamageLabObservation {
   const shieldAfter = record.shield;
   const healthAfter = record.health;
 
-  const dealt = events.find((e) => e.kind === "DamageDealt");
+  // `isDamageDealt` is the sanctioned structural narrowing (NS-1: never branch
+  // on an event's `.kind` discriminator outside the registry that owns it).
+  const dealt = events.find(isDamageDealt);
   const feedback = watchDamageFeedback(events, new Map());
   const frame = buildDamageLabFrame(
     publishRenderSnapshot(sim, 0),
@@ -136,8 +143,8 @@ function runDamageTape(): DamageLabObservation {
     shieldAfter,
     healthBefore,
     healthAfter,
-    dealtAmount: dealt === undefined ? null : (dealt as { amount: number }).amount,
-    dealtOverkill: dealt === undefined ? null : (dealt as { overkill: number }).overkill,
+    dealtAmount: dealt === undefined ? null : dealt.amount,
+    dealtOverkill: dealt === undefined ? null : dealt.overkill,
     quads: frame.quads.length,
     damageNumbers: frame.numbers.length,
     flashedQuads: frame.quads.filter((q) => q.flash > 0).length,
