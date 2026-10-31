@@ -2,13 +2,13 @@
 
 **Status:** authoritative for combat mechanics; complete for MVP.
 **Owner layer(s):** L2 `sim` (`combat` module) — implementation owner. L1 `content` supplies all combat content records (ability, status, projectile behaviour). L0 `core` supplies math, RNG streams, ids, events. **Not** L4 `render` (reads combat events only) and **not** L5 `ui` (subscribes to the throttled UI-state projection).
-**Depends on:** `DESIGN-CHARTER.md` (binding), `01-core-rules.md` (all values and formulas), `horden_spec_and_development_plan_init.md` v1.1 (§4 combat, §15.3 systems, §16.3 collision/targeting). Reconciles its event names with `02-simulation.md` (see §Combat events — that file is the event-catalogue owner and did not exist at authoring time).
+**Depends on:** `DESIGN-CHARTER.md` (binding), `01-core-rules.md` (all values and formulas), `horden_spec_and_development_plan_init.md` v1.1 (§4 combat, §15.3 systems, §16.3 collision/targeting). Reconciles its event names with `02-simulation.md` (see §12, Combat events — that file is the event-catalogue owner and did not exist at authoring time).
 **Referenced by:** `04-abilities-upgrades.md` (ability records feed the pipeline and targeting), `06-enemies-bosses.md` (enemy attacks produce instances; boss CC immunity), `07-world-stages.md` (hazards produce instances), `09-presentation.md` (consumes combat events for VFX/audio), `13-performance.md` (pool capacities, spatial-hash budget), `14-testing.md` (damage/status/targeting test lists).
 **Rule IDs owned:** none. The rulebook owns every `R-*` and every number; this document implements and cites them. Where it defines implementation structure (object shapes, files, ordering guarantees) it does so without introducing new tunables — any capacity it needs is deferred to the owning doc.
 
 ---
 
-## Purpose and boundary
+## 1. Purpose and boundary
 
 The rulebook (`01-core-rules.md`) says **what** the numbers are and **what** must be true of the result. This document says **how** the machinery is structured so those rules hold: the damage instance, the pipeline, the stat/modifier model, targeting, collision, projectiles, zones, statuses, health/death, and triggers.
 
@@ -20,9 +20,9 @@ In-scope rule sections: `R-2.*` (collision volumes, layers, physics authority, s
 
 ---
 
-## The DamageInstance object
+## 2. The DamageInstance object
 
-A `DamageInstance` is the single carrier for one unit of incoming damage. Every source of damage in the game — ability hit, projectile hit, melee, hazard tick, status DoT tick, AoE tick, detonation — constructs one and feeds it through the pipeline (§Damage pipeline). There is no second damage path.
+A `DamageInstance` is the single carrier for one unit of incoming damage. Every source of damage in the game — ability hit, projectile hit, melee, hazard tick, status DoT tick, AoE tick, detonation — constructs one and feeds it through the pipeline (§3, Damage pipeline). There is no second damage path.
 
 ```ts
 type Element = "Physical" | "Fire" | "Water" | "Lightning" | "Earth" | "Shadow"; // R-6.5, R-6.6
@@ -69,7 +69,7 @@ interface DamageInstance {
 2. **Mutated through the pipeline.** Only the pipeline stage functions may write `working`, `wasCrit`, `finalDamage`, `absorbed`, `healthDamage`, `overkill`. No trigger handler, status handler, or render observer may mutate an in-flight instance. After `finalDamage` is computed the instance is destination-only: shield/health stages read `finalDamage` and write `absorbed`/`healthDamage`/`overkill`.
 3. **Consumed.** The instance is terminal when `applied === true`. It is then returned to the pool and reset on next acquisition.
 
-**Ownership rule (enforced by a lint-boundary test):** the `combat/damage-pipeline` module exports the only functions that write the working fields; `combat/triggers` and `combat/status` may only *read* an instance and *queue* follow-up work for the next tick (§Trigger system).
+**Ownership rule (enforced by a lint-boundary test):** the `combat/damage-pipeline` module exports the only functions that write the working fields; `combat/triggers` and `combat/status` may only *read* an instance and *queue* follow-up work for the next tick (§11, Trigger system).
 
 ### Pooled versus allocated
 
@@ -81,7 +81,7 @@ The pool is a flat array of preallocated records plus a free-list; `acquire()` p
 
 ---
 
-## Damage pipeline
+## 3. Damage pipeline
 
 The pipeline is a fixed sequence of pure-ish stages over one `DamageInstance`. The stage order is **the rulebook's order**, bound at `R-6.1`, with the one additive incoming-damage stage inserted by `R-8.7`.
 
@@ -105,7 +105,7 @@ The pipeline is a fixed sequence of pure-ish stages over one `DamageInstance`. T
 Notes binding the implementation:
 
 - **Stage 5f sits between 5 and 5b because R-6.7 states the floor is applied "after steps 1–5".** The incoming multiplier is always `≥ 1` (Shock and Vulnerability only add), so floor-then-multiply and multiply-then-floor agree; placing it at 5 honors the rulebook's wording literally. Shields and hazard ticks are subject to the same floor (R-6.7); the floored value simply flows forward.
-- **Stage 2 is one pool, evaluated once** (R-6.2). The implementation sums nothing into `working` incrementally; it multiplies `D1` by a precomputed product `pctPool`. The product is computed in the same ascending source order every time (see §Stat and modifier model) so float accumulation is deterministic (R-16.4).
+- **Stage 2 is one pool, evaluated once** (R-6.2). The implementation sums nothing into `working` incrementally; it multiplies `D1` by a precomputed product `pctPool`. The product is computed in the same ascending source order every time (see §4, Stat and modifier model) so float accumulation is deterministic (R-16.4).
 - **Stage 3 rolls exactly once** and never for hazard ticks or DoT ticks (R-6.3); those construct instances with `critEligible = false`. The roll consumes one draw from `STREAM_COMBAT` only when `critEligible` is true — an ineligible instance consumes no draw, keeping stream position independent of eligibility-independent conditions.
 - **Hazard ticks** (R-2.6) construct instances with `sourceHandle = null` and `ignoresAttackerPools = true`, so stages 1–3 are skipped and the raw `baseDamage` enters at stage 4.
 
@@ -124,7 +124,7 @@ Each system drains its work in ascending entity-index order (R-2.11). `AbilitySy
 
 ### Where a new modifier source plugs in
 
-A new modifier source never edits a stage. It registers a `StatModifier` record (§Stat and modifier model) tagged with the stat keys the stages read:
+A new modifier source never edits a stage. It registers a `StatModifier` record (§4, Stat and modifier model) tagged with the stat keys the stages read:
 
 - flat damage → `damageFlat` (consumed at stage 1);
 - any percentage damage bonus → one of `damagePct`, `elementPct[element]`, `abilityPct`, `evolutionPct` (consumed at stage 2);
@@ -157,7 +157,7 @@ The `DamageDealt.amount` is `finalDamage` (the instance magnitude entering shiel
 
 ---
 
-## Stat and modifier model
+## 4. Stat and modifier model
 
 This is the highest-risk area for combat bugs. Stats must be **assembled deterministically from an ordered set of sources**, cached, and invalidated on exactly the events that change them.
 
@@ -228,7 +228,7 @@ interface StatModifier {
 
 ---
 
-## Targeting service
+## 5. Targeting service
 
 The `TargetingSystem` resolves each ability's target request against the spatial hash (R-2.10) and never scans all entities (R-2.10 mandates the grid; R-16.4 mandates indexed order).
 
@@ -290,7 +290,7 @@ Cost is `O(cells overlapping the query AABB + candidates)`, **not** `O(entities)
 
 ---
 
-## Collision
+## 6. Collision
 
 ### Collision layers
 
@@ -357,7 +357,7 @@ Each projectile carries a **hit set** keyed by packed entity handle (R-18.1). On
 
 ---
 
-## Projectile lifecycle
+## 7. Projectile lifecycle
 
 A projectile is a pooled custom-collision entity on `LAYER_PROJECTILE_PLAYER` or `LAYER_PROJECTILE_ENEMY`, carrying the fields below. Motion and update are exactly the order at R-5.8.
 
@@ -391,7 +391,7 @@ interface Projectile {
 
 1. **Homing steer** — if `homingTarget` is valid, rotate `velocity` toward the target's capsule-centre by at most the authored turn rate × `dt`. If the target is dead/despawned, clear `homingTarget` and continue straight.
 2. **Integrate** — `position += velocity × dt`. Ballistic projectiles add `GRAVITY_MPSS` to `velocity` each tick (R-5.8); straight and homing projectiles ignore gravity.
-3. **Collide** — resolve against `LAYER_WORLD` and the target-faction layer (§Collision). On a unit hit: apply the damage instance (R-6), insert the handle into `hitSet`, `pierceRemaining -= 1`; if `< 0`, despawn; else continue. On a `LAYER_WORLD` hit, despawn.
+3. **Collide** — resolve against `LAYER_WORLD` and the target-faction layer (§6, Collision). On a unit hit: apply the damage instance (R-6), insert the handle into `hitSet`, `pierceRemaining -= 1`; if `< 0`, despawn; else continue. On a `LAYER_WORLD` hit, despawn.
 4. **Lifetime** — `lifetimeTicks -= 1`; despawn at zero (R-5.9).
 
 Projectiles are updated in ascending entity-index order (R-2.11).
@@ -422,7 +422,7 @@ A projectile despawns when any of: `lifetimeTicks` reaches zero (R-5.9); it exce
 
 ---
 
-## Area effects and persistent zones
+## 8. Area effects and persistent zones
 
 An area effect is either an instantaneous AoE (resolved within the tick it triggers) or a **persistent zone** (an entity that re-applies on a cadence). Both use the shapes in R-5.13 (`circle` on XZ or `sphere` in 3D).
 
@@ -445,7 +445,7 @@ interface Zone {
 
 ### Tick cadence and tick-phase ordering
 
-Zones are processed by the `StatusEffectSystem`/zone pass **after** `DamageSystem` and before `CleanupSystem` within the tick order (§Damage pipeline). Each zone whose `nextTickAt ≤ tick` constructs one damage instance **per intersecting unit** and advances `nextTickAt += tickIntervalTicks`. Members are iterated in ascending entity-index order (R-2.11) and instances are ordered by ascending tick index for multi-hit content (R-5.12). Zones apply **no pierce** (R-5.13).
+Zones are processed by the `StatusEffectSystem`/zone pass **after** `DamageSystem` and before `CleanupSystem` within the tick order (§3, Damage pipeline). Each zone whose `nextTickAt ≤ tick` constructs one damage instance **per intersecting unit** and advances `nextTickAt += tickIntervalTicks`. Members are iterated in ascending entity-index order (R-2.11) and instances are ordered by ascending tick index for multi-hit content (R-5.12). Zones apply **no pierce** (R-5.13).
 
 ### Membership test cadence (enter/exit)
 
@@ -461,7 +461,7 @@ The rulebook does not set a zone-specific cap. The implementation pools zones wi
 
 ---
 
-## Status effects
+## 9. Status effects
 
 This section is an **exact implementation echo** of the rulebook's decisions (R-8.*). Where the rulebook fixes a value, duration, stacking rule, or interaction, the code implements that and nothing else.
 
@@ -495,7 +495,7 @@ Each entity's container holds at most `STATUS_MAX_INSTANCES` concurrent instance
 
 ### Tick processing order within a sim tick
 
-Within a tick, the status pass runs after `DamageSystem` (§Damage pipeline). Ordering inside the pass:
+Within a tick, the status pass runs after `DamageSystem` (§3, Damage pipeline). Ordering inside the pass:
 
 1. Diff and expire instances whose `remainingTicks ≤ 0`; expiry is evaluated **after** damage application each tick, in ascending instance creation order (R-8.1); each expiry emits `StatusExpired`.
 2. For each live periodic instance whose `nextTickAt ≤ tick`, in ascending instance order: construct a damage instance with `critEligible = false` (R-6.3, R-8.2) and, for Poison, `bypassShield = true` (R-7.3); apply through the pipeline; advance `nextTickAt`.
@@ -517,14 +517,14 @@ Exactly per the rulebook: status tick damage is subject to defender **DR and res
 
 ---
 
-## Health, shields, death and cleanup
+## 10. Health, shields, death and cleanup
 
 ### Mutation entry points
 
 All health/shield mutation goes through a small closed set of functions in `combat/health`. No system writes `health` or `shield` directly.
 
 ```ts
-applyDamageInstance(inst: DamageInstance): void // the only damage path (§Damage pipeline)
+applyDamageInstance(inst: DamageInstance): void // the only damage path (§3, Damage pipeline)
 applyHeal(target, amount): void                 // R-7.2, R-7.10
 applyRegen(target, dt): void                    // R-7.2
 grantShield(target, amount): void               // sets shield, capped to shieldMax
@@ -559,14 +559,14 @@ There are no persistent corpses; the `DYING` entity *is* the corpse and is poole
 `CleanupSystem` runs in **every** session state (R-14.3), which is why it can be the single place that performs structural removal:
 
 1. Entities whose `DYING` window elapsed are unlinked and released to their pool; `EntityDespawned` is emitted (R-7.6).
-2. Expired buff modifiers and expired status instances are removed (deferred time-based removal, §Stat and modifier model).
+2. Expired buff modifiers and expired status instances are removed (deferred time-based removal, §4, Stat and modifier model).
 3. Projectiles/zones marked `despawning` release.
 
 **Iteration safety rule:** a system never structurally removes an entity from a store it is currently iterating. Death marks the entity `DYING` (a flag), which immediately excludes it from targeting and collision (R-7.6); the *structural* removal happens later, in `CleanupSystem`, against a deferred destroy list. This is what prevents a death mid-iteration from corrupting an in-progress system pass — the death is observable immediately (targeting and collision stop seeing the entity) but the store is not mutated until no pass is walking it.
 
 ---
 
-## Trigger system
+## 11. Trigger system
 
 Combat triggers are the hooks that let upgrades and content react to combat without editing pipeline stages. They are the only reactive mechanism; there is no second callback surface.
 
@@ -608,11 +608,11 @@ The depth guard is therefore a **deferred queue of depth one**: a handler may on
 - Triggers fire in the fixed R-5.14 order above.
 - Within a kind, handlers fire in ascending registration id.
 - Queued work drains in enqueue order (deterministic because enqueue order is deterministic).
-- No trigger may mutate an in-flight `DamageInstance` (§The DamageInstance object).
+- No trigger may mutate an in-flight `DamageInstance` (§2, The DamageInstance object).
 
 ---
 
-## Combat events
+## 12. Combat events
 
 This system emits the events below. **The event catalogue is owned by `02-simulation.md` (its §8.2); the events here conform to that file's catalogue.** Payloads are plain data, declared in `core/events`, and versioned (charter §2.4).
 
@@ -629,7 +629,7 @@ This system emits the events below. **The event catalogue is owned by `02-simula
 
 ---
 
-## Determinism checklist
+## 13. Determinism checklist
 
 Every place combat touches randomness or iteration order, and what makes it deterministic:
 
@@ -654,7 +654,7 @@ Every place combat touches randomness or iteration order, and what makes it dete
 
 ---
 
-## Traceability
+## 14. Traceability
 
 | Rule IDs | Implemented in section | Owning module/file (`sim/combat/…`) |
 |---|---|---|
@@ -690,7 +690,7 @@ Every place combat touches randomness or iteration order, and what makes it dete
 
 ---
 
-## What this document does not own
+## 15. What this document does not own
 
 - **Every number, formula, cap, and duration.** Owned by `01-core-rules.md`; cited here.
 - **Sim loop, fixed timestep, ECS, entity ids, event catalogue, sim/render boundary.** Owned by `02-simulation.md`.
@@ -714,7 +714,7 @@ Every place combat touches randomness or iteration order, and what makes it dete
 2. **Damage-instance pool capacity.** Mechanism is fixed (pooled, never dropped); the capacity is a perf tunable. Minimal default: owned by `13-performance.md`, sized so overflow never occurs in the stress scene.
 3. **Zone pool capacity.** Not specified by the rulebook; transitively bounded by active abilities × zones-per-ability. Minimal default: owned by `13-performance.md`.
 4. **Per-effect player status resistance.** R-3.11 makes `statusResist` affect only knockback and stun; whether the player gains resistance to Freeze, Shock, Burn, Poison, Vulnerability, or Slow is a `03-combat.md` decision per the rulebook's deferred list. Minimal default: no per-effect player resistance (the rulebook's stated MVP choice), revisit if player-survivability tuning needs it.
-5. **LoS raycast source.** R-5.7 specifies an origin→capsule-centre ray against `LAYER_WORLD` but not whether it is a Rapier raycast or a custom AABB ray test. Minimal default: reuse the static-geometry coarse grid from §Collision broad phase for a custom ray, so LoS does not depend on Rapier.
+5. **LoS raycast source.** R-5.7 specifies an origin→capsule-centre ray against `LAYER_WORLD` but not whether it is a Rapier raycast or a custom AABB ray test. Minimal default: reuse the static-geometry coarse grid from §6, Collision ("Broad phase") for a custom ray, so LoS does not depend on Rapier.
 6. **Summon entity ownership.** R-5.16 gives summons `LAYER_ENEMY` faction = player-owned with their own ability; whether summon abilities run through the same `AbilitySystem` pass or a separate pass is an ordering detail. Minimal default: same pass, ascending index, so no new system is introduced.
 7. **`on_overkill` trigger consumption semantics.** R-6.9 defines overkill and records it; whether multiple `on_overkill` handlers all fire or only the first is unspecified. Minimal default: all registered handlers fire, in registration-id order.
 8. **Knockback application point.** R-3.12 defines the knockback model but not which pipeline stage applies it. Minimal default: applied after stage 5b as a resolved side-effect recorded on the instance, executed at the R-5.14 boundary with on-hit triggers.

@@ -3,14 +3,14 @@
 **Status:** authoritative for testing; complete for MVP.
 **Owner layer(s):** cross-cutting. Owns the **test suite** (its structure, harness, fixtures, and gates) across every layer L0–L6, and the definition of "done" a phase must satisfy. It does not own any gameplay rule; it *verifies* the rules owned elsewhere.
 **Depends on:** `DESIGN-CHARTER.md` (binding: §2.1 determinism, §2.2 entity handles, §2.3 layer model, §2.6 the testability seams — `stepSimulation`, `createSim(deps)`, the headless replay test, §3 house style); `01-core-rules.md` (the rulebook — every assertion below cites an `R-*` ID and restates no number); `docs/horden_spec_and_development_plan_init.md` v1.1 (§20 MVP ceiling, §22 testing strategy, §23 development rules); `02-simulation.md` (the headless harness, replay state hash, system scheduler, pause matrix — the determinism tests build directly on these); `03-combat.md`, `04-abilities-upgrades.md`, `05-progression-meta.md`, `06-enemies-bosses.md`, `07-world-stages.md`, `10-modules.md`, `11-content-schemas.md`, `13-performance.md`.
-**Referenced by:** `15-roadmap.md` (the per-phase exit gates point here for "the relevant tests pass"), `README.md`, and every implementation phase — a phase's acceptance criteria are the row set in §15 of this document.
+**Referenced by:** `15-roadmap.md` (the per-phase exit gates point here for "the relevant tests pass"), `README.md`, and every implementation phase — a phase's acceptance criteria are the row set in §14 of this document, and its **browser half** is the milestone row set in §15.
 **Rule IDs owned:** **none.** The rulebook owns every `R-*` number. This document introduces **harness constants** only (`TEST_*` fixture/tape names and the `FIX_*` fixture identifiers), which are not gameplay rules and are not hashed. Where a behaviour is asserted, the assertion cites the `R-*` that governs it.
 
-> **Scope note.** `12-save.md` does not exist yet in the design set (the present set is `01`–`07`, `10`, `11`, `13`, and this document). Where this document needs a save/schema/migration rule it cites the rulebook instead (`R-18.8` single-write-per-event, `R-15.4` settle-once, `R-15.1` tracked statistics) and records the missing owner in **Deferred**. No test below is written against a save schema that has not been designed.
+> **Scope note.** `12-save.md` **now exists** and is the owner of the save format, the migration chain and the load failure policy; the earlier version of this note was written while it was still being authored and is corrected here. This document asserts save **behaviour** and **conforms** to `12` — it never restates `12`'s schema, version constants or failure classes, and it cites `12`'s section rather than ruling on them. The rulebook still governs the underlying numbers (`R-18.8` single-write-per-event, `R-15.4` settle-once, `R-15.1` tracked statistics). Two of this document's own test rows diverged from `12` while its author believed nobody was reading; both were corrected in place in the T2 round (§4 save table, §5 B21/B22) and are disclosed in **Deferred** item 1.
 
 ---
 
-## Purpose and testing philosophy
+## 1. Purpose and testing philosophy
 
 The simulation is **headless and deterministic**. Per charter §2.6 and `R-14.12`, `createSim(deps)` builds a world from injected `Rng`, `Clock`, and `ContentRegistry` seams, and `stepSimulation(world, dtTicks, inputFrame)` is the only entry point that advances state — no DOM, no WebGL, no timers, no `Math.random`, no `Date.now` (`R-16.3`). That single architectural fact is the reason this project is testable at all, and it sets the shape of the whole strategy:
 
@@ -22,14 +22,14 @@ The deterministic input tape makes the *whole* simulation testable as a black bo
 
 - The **rendering layer (L4) never writes simulation state** (charter §2.3, `R-4.7`). A camera-rig bug, a wrong instanced buffer, a broken VFX pool cannot change a single gameplay outcome. Asserting pixel output would buy no correctness the sim tests do not already have, at a cost of flakiness (GPU/driver variance, timing, anti-aliasing) that would make CI untrustworthy.
 - The **UI layer (L5) owns no gameplay truth** (charter §2.3). Screens read a throttled projection (`02` §9.2); a HUD rendering the wrong number is a projection bug, catchable by asserting the projection, not by screenshotting the HUD.
-- What the browser layer *uniquely* verifies is the **assembly and the seams**: that the app boots, that input reaches the sim, that a level-up can be *selected*, that pause/resume works, that a save survives a reload. Those are integration facts the headless tests cannot observe, and they are exactly what the Playwright list in §9 covers.
-- **Pixel-perfect comparison is a maintenance tax with no rulebook behind it.** Per §12 it is explicitly out of scope; the compensating control is that no gameplay rule lives in the render layer, enforced structurally by the architecture tests in §11.
+- What the browser layer *uniquely* verifies is the **assembly and the seams**: that the app boots, that input reaches the sim, that a level-up can be *selected*, that pause/resume works, that a save survives a reload. Those are integration facts the headless tests cannot observe, and they are exactly what the Playwright list in §8 covers.
+- **Pixel-perfect comparison is a maintenance tax with no rulebook behind it.** Per §11 it is explicitly out of scope; the compensating control is that no gameplay rule lives in the render layer, enforced structurally by the architecture tests in §11.
 
 The result is a test pyramid with a very wide deterministic base, a thin integration band, and a handful of browser smoke tests — sized to the MVP ceiling (init brief §20) and to nothing beyond it.
 
 ---
 
-## Test taxonomy and where each kind lives
+## 2. Test taxonomy and where each kind lives
 
 Seven kinds. Each has one tool, one home, one runtime budget, and one CI cadence. The last column names the class of bug it is *uniquely* able to catch — the reason it exists rather than being folded into a neighbouring kind.
 
@@ -48,15 +48,15 @@ Seven kinds. Each has one tool, one home, one runtime budget, and one CI cadence
 The brief requires stating plainly which classes of bug remain uncovered by automation. They are:
 
 - **Subjective feel** — whether movement, camera, and combat *feel* good. No test asserts this; it is a human playtest judgement (init brief §1.3 pillar 1). The compensating control is the Phase-6 playtest gate in `15-roadmap.md`, not a test.
-- **Visual correctness** — geometry, materials, animation, telegraph legibility as *seen*. Only structural facts are asserted (canvas present, no console errors). See §12.
-- **Audio correctness** — that a cue plays, that it is the right cue. The audio bus is exercised (an event reaches it) but its *output* is not asserted. See §12.
-- **Exact cross-engine float equality** — required only to the extent basic IEEE-754 ops are exact (`R-16.6`). The regression net asserts exact equality *on the pinned CI engine*; a different engine may differ in the last bit. See §7.
+- **Visual correctness** — geometry, materials, animation, telegraph legibility as *seen*. Only structural facts are asserted (canvas present, no console errors). See §11.
+- **Audio correctness** — that a cue plays, that it is the right cue. The audio bus is exercised (an event reaches it) but its *output* is not asserted. See §11.
+- **Exact cross-engine float equality** — required only to the extent basic IEEE-754 ops are exact (`R-16.6`). The regression net asserts exact equality *on the pinned CI engine*; a different engine may differ in the last bit. See §6.
 - **Third-party internals** — Rapier's solver, three.js's renderer. Trusted, not asserted; the project verifies only its own contracts *around* them.
 - **Exhaustive balance** — that the game is *fun and fair* at every level. Tests verify the formulas hold and the curve is monotone; they do not play 100 hours.
 
 ---
 
-## Test infrastructure and fixtures
+## 3. Test infrastructure and fixtures
 
 Everything below is shared by every kind in the taxonomy. It lives under `tests/` and is the only code the suite is allowed to reach into the project through (public entrypoints only, per `10-modules.md` §5 — no deep imports).
 
@@ -77,6 +77,9 @@ tests/
 │   ├── content/                  # FixtureSpec modules: FIX_MIN_WORLD, FIX_DAMAGE_LAB, ...
 │   ├── replays/                  # recorded tapes: *.bin (runSeed + contentVersion + frames + expectedHash)
 │   └── builders/                 # data rows the entity builders read
+│                                 # NB: migration fixtures are NOT here. Per 12 §13.3 they are
+│                                 # real historical records committed beside the migration, at
+│                                 # services/save/__fixtures__/profile_v<major>_<minor>.json
 ├── unit/ … integration/ … determinism/ … perf/ … browser/ … architecture/
 └── vitest.config.ts              # projects: node (unit/integration/determinism/perf/arch) + browser (playwright separate)
 ```
@@ -98,11 +101,11 @@ tests/
 1. **A test never depends on wall-clock time.** No `Date.now`, no `performance.now`, no real timers, no `setTimeout`-based waiting in the node suite. Time is `step(n)`; the only place a real clock appears is the Playwright layer, where the browser *is* the system under test and waiting is a UI concern.
 2. **A test never depends on unseeded randomness.** Every random draw a test observes comes from a pinned stream state or a fixed `runSeed`. The determinism suite additionally asserts this by re-running at two fixed seeds and requiring identical hashes per seed (`R-16.5`).
 
-A test that reaches outside these fixtures — a `Math.random()` in a helper, a `sleep`, a real `ContentRegistry` in a unit test — is a defect, caught in review and by the architecture test's forbidden-source check (§11).
+A test that reaches outside these fixtures — a `Math.random()` in a helper, a `sleep`, a real `ContentRegistry` in a unit test — is a defect, caught in review and by the architecture test's forbidden-source check (§10).
 
 ---
 
-## Unit test list
+## 4. Unit test list
 
 One table per system. Columns: **Subject** (the behaviour worth protecting, phrased as a test name), **Rule** (the `R-*` it protects — never a restated number), **Assertion** (the concrete, mechanical check), **Module under test** (the owning file from `10-modules.md` §3.1). A row is a rule that can *break*; a system with no breaking rule is absent. Every assertion is written against the public surface or a `read` accessor — never a private field.
 
@@ -397,15 +400,15 @@ Module under test: `sim/session/session-fsm.ts`, `sim/systems/registry.ts` (`pha
 
 ### Save, migrations and persistence contract
 
-Module under test: `services/save/save-service.ts` and the R-15/R-18.8 rules (owner `12-save.md` is not yet authored — see Deferred).
+Module under test: `services/save/save-service.ts` and the R-15/R-18.8 rules. Save format, migration chain and failure policy are owned by `12-save.md` (§6, §7.3, §13); this table conforms to it and restates none of it.
 
 | Subject | Rule | Assertion | Module |
 |---|---|---|---|
 | `at most one write per discrete event` | R-18.8 | Run end / unlock / purchase / settings change each cause exactly one write; no per-tick write. | `services/save/save-service.ts` |
 | `settle is at-most-once across a reload` | R-15.4 | A run settled, then reloaded before completion, does not double-credit. | `services/save/settle.ts` |
 | `missing or invalid fields fall back to safe defaults` | R-15.1, `11` load contract | A save loaded with absent optional fields yields the documented defaults and does not throw. | `services/save/save-service.ts` |
-| `a migration from an older schema version yields a valid current record` | `11` versioning, R-15.1 | Each shipped migration fixture loads to a schema-valid record whose counters equal the expected upgraded values. | `services/save/*` (fixtures under `tests/fixtures/replays`) |
-| `save data from a future schema version is rejected, not misread` | `11` versioning | A record with a version above the current build is refused with a typed error; no partial application. | `services/save/save-service.ts` |
+| `a migration from an older schema version yields a valid current record` | `11` versioning, R-15.1 | Each shipped migration fixture loads to a schema-valid record whose counters equal the expected upgraded values. Fixtures are the **real historical shapes** required by `12` §13.3, committed beside the migration at `services/save/__fixtures__/profile_v<major>_<minor>.json` — never under `tests/fixtures/` (that directory holds replay `.bin` tapes). | `services/save/*` (fixtures per `12` §13.3, beside the migration) |
+| `save data from a future schema version is refused, not misread` | `11` versioning | Per `12` §7.3 class F4 (the downgrade guard): a record whose `saveVersion` is newer than the build is **refused and a fresh profile started** — the original record is **not overwritten**, a **quarantined copy** is taken, and the player is shown the F4 message. Assert all four: the returned result is the refuse-and-start-fresh class, the on-disk record is byte-for-byte unchanged, a quarantine entry exists, and the player-facing message was emitted. | `services/save/save-service.ts` |
 | `statistics round-trip preserves every field` | R-15.1 | Write→read of a full statistics record is field-for-field equal. | `services/save/stats.ts` |
 
 ### Player kinematics
@@ -445,7 +448,7 @@ Module under test: `sim/world/*`, `sim/stage/*`.
 
 ---
 
-## Boundary and edge-case tests
+## 5. Boundary and edge-case tests
 
 The adversarial cases. Each is a named test in `tests/unit/boundaries/` or `tests/unit/property/`, listed against the invariant it protects. These are written because they are the cases that *actually* ship bugs: the clamp that binds, the list mutated mid-iteration, the same-tick collision of two systems, the degenerate input.
 
@@ -471,8 +474,8 @@ The adversarial cases. Each is a named test in `tests/unit/boundaries/` or `test
 | B18 | Reroll with an empty eligible pool | `reroll refunded, fallback ladder runs` | R-18.20 |
 | B19 | Boss reaching 0 HP during a transition | `lethal instance queued to after PHASE_TRANSITION` | R-18.11 |
 | B20 | Boss killed by a capped instance | `damageCapPerHit does not prevent a legitimate lethal tick with status` | R-12.10 |
-| B21 | Save from a future schema version | `future version rejected with a typed error` | `11` versioning |
-| B22 | Save migration from the oldest shipped version | `old record loads to a valid current record` | `11` versioning, R-15.1 |
+| B21 | Save from a future schema version | `future version refused: fresh profile, original not overwritten, quarantined, player told` | `12` §7.3 class F4 |
+| B22 | Save migration from the oldest shipped version | `old record loads to a valid current record` | `11` versioning, R-15.1, `12` §13.3 |
 | B23 | Frozen/immune state blocks application | `status on invulnerable/DYING entity is a no-op` | R-8.2, R-7.5 |
 | B24 | Freeze immunity × repeated Freeze | `second Freeze becomes Slow, no Freeze applied` | R-8.6 |
 | B25 | Status container at STATUS_MAX_INSTANCES | `13th application evicts per the stacking table` | R-8.1, R-8.4 |
@@ -494,7 +497,7 @@ The adversarial cases. Each is a named test in `tests/unit/boundaries/` or `test
 
 ---
 
-## Determinism and replay tests
+## 6. Determinism and replay tests
 
 ### Recording
 
@@ -510,7 +513,7 @@ A run's input tape is recorded by the harness's `record(fn)`: every rendered-fra
 4. the player level and XP;
 5. the four gameplay RNG stream states (`STREAM_SIM`, `STREAM_COMBAT`, `STREAM_LOOT`, `STREAM_CHOICE`).
 
-Deliberately excluded: `STREAM_COSMETIC` (index 4), `RenderReference`, interpolation buffers, and derived stat caches that are deterministically recomputed (R-16.1, `02` §7.4). The content registry version is folded into the hash seed (R-16.8).
+Deliberately excluded: `STREAM_COSMETIC` (index 4), `RenderReference`, interpolation buffers, and derived stat caches that are deterministically recomputed (R-16.1, `02` §7.4). The content registry version is folded into the hash seed (R-16.8). **This list is the hash's domain, and the mutation test below is what proves the domain is real** — that each `=hashed` store actually reaches the hash, rather than the hash being a constant that satisfies every replay assertion.
 
 ### Determinism test list
 
@@ -526,6 +529,25 @@ Deliberately excluded: `STREAM_COSMETIC` (index 4), `RenderReference`, interpola
 | `content version is folded into the hash` | R-16.8 | A tape recorded under content version V fails against a registry version V′ (deliberate). |
 | `tier setting does not change the sim hash` | `13` §9.5 | High and Low tiers on the same tape produce equal sim hashes. |
 | `a difficulty setting is part of the tape, not ambient` | R-11.5 | Replaying under a different difficulty than recorded yields a different hash (settings are inputs). |
+
+**The hash-mutation test — the assertion that stops the list above passing vacuously.**
+
+Every assertion in the table above is satisfied by a `hash()` that returns a **constant**: a replay "reproduces its recorded hash" (it reproduces the constant), two replays "are bit-identical" (both constants), `STREAM_COSMETIC` "never affects the hash" (nothing affects a constant), and content version is "folded in" in a way no test can see. Per AGENTS.md §4 — *"a test that asserts nothing … still passes when the implementation body is deleted"* — a determinism suite with no **negative** case is exactly that defect, and `15-roadmap.md` §M1 already requires the capability ("the hash-diff view localises a deliberately corrupted tick") without any test asserting it. This row supplies the missing half: the hash must be shown to **change** when the state changes, and the diff must name the field that moved.
+
+| Subject | Rule | Assertion |
+|---|---|---|
+| `corrupting one hashed field changes the hash, and the diff names it` | R-16.5, R-16.4 | Take a replay to a fixed checkpoint tick and hash it (`h0`). Then, in a **second world built from the same tape and stepped to the same tick**, mutate exactly **one** `=hashed` field in exactly **one** store — leaving the tick counter, the phase, level/XP and all four stream states untouched — and hash again (`h1`). Assert (a) `h1 !== h0` (**the hash is sensitive to the store**), (b) re-running the *unmutated* world again still yields `h0` (**the difference is caused by the mutation, not by run-to-run noise**), and (c) the diff view reports the **mutated store and field name**, not merely "hash mismatch". The mutation is applied through the diff/dump surface's own store list, so a field absent from that list fails the test rather than being silently unhashable. |
+
+**Mutation vector — the four gameplay stores the `=hashed` list omitted.** `02` §7.4 enumerates the fields that must be `=hashed` but omits four gameplay-affecting stores that the sim reads every tick and that the hash must therefore cover: `Portal.chargeTicks` (R-1.9 — the portal charge is gameplay state; a divergent charge is a differently-timed region transition), `HazardVolume.tickTimer` (R-2.6 — the hazard tick phase), `Invulnerability.untilTick` (R-7.5 — i-frames; a divergent value changes which hits land) and `KnockbackState.immunityUntilTick` (R-3.12 — knockback immunity). **The mutation test must cover at least one of these four** — `Portal.chargeTicks` and `HazardVolume.tickTimer` are the two the table below names — because a store the hash structurally ignores is a store whose divergence the entire determinism net cannot see, which is the same vacuity one level down. `02` §7.4 owns that list and this document does not edit it (AGENTS.md §1); the row is written so that it **fails** until the four stores are added there, which is the intended hand-off.
+
+| Mutation target (store → field) | Rule | Why this field, and what a divergent value would otherwise hide |
+|---|---|---|
+| `Portal` → `chargeTicks` | R-1.9, R-16.5 | Portal charge advances inside `RUN_ACTIVE` and gates the region transition; if it is unhashed, two replays can reach a *different tick* of region transition with an equal hash. |
+| `HazardVolume` → `tickTimer` | R-2.6, R-16.5 | The hazard tick phase decides which ticks deal hazard damage; unhashed, hazard damage timing diverges invisibly. |
+| `Invulnerability` → `untilTick` | R-7.5, R-16.5 | I-frame expiry decides which hits resolve; unhashed, a replay can survive a hit the recorded run died to, at an equal hash. |
+| `KnockbackState` → `immunityUntilTick` | R-3.12, R-16.5 | Knockback immunity decides whether an impulse applies; unhashed, player velocity diverges with no hash change. |
+
+A mutation test that passes while any of these four stays outside `02` §7.4's list is a **finding against the list**, not a licence to drop the row: the test's job is to make an incomplete hash domain fail loudly, which is the one failure the rest of this section structurally cannot detect.
 
 ### Float policy and divergence tolerance
 
@@ -563,7 +585,7 @@ A failure in the soak is a release blocker; it is reported with the first-diverg
 
 ---
 
-## Integration scenarios
+## 7. Integration scenarios
 
 The end-to-end flows named in the init brief §22, each a named Vitest scenario in `tests/integration/` running the **real** `ContentRegistry`, driven headlessly by an input tape. Each is a `describe` with ordered `it` steps; the assertions are on the state hash, the event stream, and the `read` accessors — never on a screenshot.
 
@@ -607,11 +629,11 @@ Cross-scenario rule: every integration scenario runs the same tape twice and ass
 
 ---
 
-## Browser tests
+## 8. Browser tests
 
 Playwright, Chromium pinned to a single version, one worker, `tests/browser/`. These are **smoke tests**, not a rendering suite. The game is a canvas, so the suite drives it the way a player does and inspects the DOM around it — never pixels.
 
-**How the canvas game is driven and inspected without pixel comparison.** The project exposes a small test API on `window` (dev/test build only, guarded so it is absent in production): `window.__horden` with `{ uiState(): UiState, phase(): SessionPhase, dispatchSelection(idx), isRunning() }`. The suite:
+**How the canvas game is driven and inspected without pixel comparison.** The project exposes a small test API on `window` (dev/test build only, guarded so it is absent in production): `window.__horden` with `{ uiState(): UiState, phase(): SessionPhase, dispatchSelection(idx), isRunning(), saved(): PersistedStateView }` — **five** members. `saved()` is declared here because §8's reload scenario calls it (steps 2 and 4 below) and §Deferred item 5 lists it in the surface; a browser test that asserts on a member the surface does not declare is a vacuous contract (AGENTS.md §4). `saved()` returns the same persisted view the save service reads back (`12-save.md` §6), so a reload assertion compares like with like. The suite:
 - calls `page.goto('/')` and waits for `window.__horden.isRunning()` (boot);
 - reads phase and HUD numbers from `window.__horden.uiState()` — the same throttled projection (`02` §9.2) the HUD reads, so an assertion on it is an assertion on the value the player sees;
 - sends **real keyboard/mouse events** for movement, attack, pause, and upgrade selection (the input path is the real one, R-14.6);
@@ -637,11 +659,11 @@ Playwright, Chromium pinned to a single version, one worker, `tests/browser/`. T
 4. asserts `await page.evaluate(() => window.__horden.saved())` deep-equals `persistedState`, field for field on Essence, unlocks, permanent-upgrade levels, and statistics (R-15.1);
 5. asserts no console error during reload.
 
-This is the only browser scenario that touches persistence, and it is deliberately testing *round-trip durability and the absence of double-count*, not the save schema (which is unit-tested in §5).
+This is the only browser scenario that touches persistence, and it is deliberately testing *round-trip durability and the absence of double-count*, not the save schema (which is unit-tested in §4).
 
 ---
 
-## Performance tests
+## 9. Performance tests
 
 The stress scene and every threshold are owned by `13-performance.md` §10 and §12; this section only says **how they are automated**, and cites `13` rather than inventing any number.
 
@@ -649,7 +671,7 @@ The stress scene and every threshold are owned by `13-performance.md` §10 and �
 
 **What is measured.** The write-only `PerfCounters` (`13` §11.4) are read after each tick: `sim.tickMs` (mean + p95), the per-subsystem subtotals of `02` §12.1, `grid.queryMs` (`13` §4.5), `sim.hotPathAllocs`, `pool.grow`, per-pool `liveCount/capacity`, and the overflow counters. The render-side gates (draw calls, triangles, frame-time percentiles) are measured by `tests/perf/render-budget.spec.ts` under Playwright with `?perf=1` (`13` §11.3), reading `renderer.info` and the overlay's ring buffer.
 
-**Pass/fail thresholds — cited, not restated.** The gates are exactly `13` §12: A1–A12 on the 120 s window at the High tier, and the leak criteria L1–L3. This document adds no threshold. `tests/perf/stress-scene.test.ts` asserts the headless-measurable subset (A5, A6, A9, A10, and the sim-side counters of A11); `tests/perf/render-budget.spec.ts` asserts A1–A4, A7, A8 in the browser. A failed A-gate blocks the phase it gates in `15-roadmap.md`; a failed L-gate blocks release.
+**Pass/fail thresholds — cited, not restated.** The gates are exactly `13` §12: A1–A12 on the 120 s window at the High tier, and the leak criteria L1–L3. This document adds no threshold. `tests/perf/stress-scene.test.ts` asserts the headless-measurable subset (A5, A6, A9, A10, and the sim-side counters of A11); `tests/perf/render-budget.spec.ts` asserts A1–A4, A7, A8 in the browser. A failed A-gate blocks the phase it gates in `15-roadmap.md`; a failed L-gate blocks release. **`13` §12 is the only definition site; the stage→gate table in §12 is the only enforcement site.** One consequence worth stating here, because it was previously only a dev-overlay exit gate: `15-roadmap.md` §M1 requires that "the hash-diff view localises a deliberately corrupted tick to the right field and system", but that capability was asserted nowhere in this suite. The **hash-mutation test in §6** is now that assertion, run in stage 3, so the overlay's diff view is tested rather than merely demonstrated.
 
 **Run duration.** The full gate run is a 10 s warmup plus the **120 s measured window** (`13` §10), at High and re-measured at Low. A short **10 s smoke variant** runs on every change so a gross regression (a hot-path allocation, a quadratically growing loop) is caught without the full window's cost; the full 120 s gate runs nightly and at each phase exit.
 
@@ -659,7 +681,7 @@ The stress scene and every threshold are owned by `13-performance.md` §10 and �
 
 ---
 
-## Architecture and structure tests
+## 10. Architecture and structure tests
 
 These keep the separability rules of `10-modules.md` and the charter §2.3 **true**, not merely documented. They are Vitest tests in `tests/architecture/` plus the two static tools the charter §2.3 mandates; all three must pass.
 
@@ -673,14 +695,15 @@ These keep the separability rules of `10-modules.md` and the charter §2.3 **tru
 | **No import of another module's `internal/`** | `dependency-cruiser` `forbidden` rule | Same as above, the other direction. |
 | **No `switch` on a content `kind` outside its registry** | A Vitest AST test (dev dependency `ts-morph`) that flags a `switch` whose discriminant is typed as a registry `kind` union, in any file outside the owning `registry.ts` | The extensibility contract (charter §2.4, `10` §8/§10): adding content is a table line, not a new branch. Mechanically possible because the kind unions are declared in `content/keys` and the registries are enumerable. |
 | **One `EventKind` declaration** | A Vitest test asserting exactly one definition of the `EventKind` union, in `core/events` (`02` §8.5) | The rule against a free-form global bus. |
-| **Forbidden sim sources** | A custom eslint rule (`no-restricted-globals` + a project rule) banning `Math.random`, `Date.now`, `performance.now` under `src/sim/**` (`02` §7.5) | Determinism (R-16.3) — lint-enforced, per charter §2.3. |
+| **Forbidden sim sources** | A custom eslint rule (`no-restricted-globals` + `no-restricted-syntax` + a project rule) banning, under `src/sim/**`: `Math.random`, `Date.now`, `performance.now` (`02` §7.5), **`Array.prototype.sort` / `toSorted`** on any gameplay-affecting result, **object-key-order iteration** (`Object.keys`/`values`/`entries` feeding an order-sensitive result), **`Map`/`Set` iteration** where the result is order-sensitive, and the **non-permitted transcendentals** `Math.pow`/`**`, `exp`, `log`, `tan`, `asin`, `acos`, `hypot` per R-16.6 (permitted in sim: `sin`, `cos`, `atan2`, `sqrt`) | Determinism (R-16.3, R-16.4, R-16.6, AGENTS.md §4). **`Array.sort` is the one this rule previously missed:** `01` R-16.4 and `13` §4.2 *mandate* index-ordered candidate lists, and `13` §5.3/§6.1 preallocate "sort scratch" — so the sort is required while the banned built-in that would implement it is not, and AGENTS.md §4 bans it for gameplay-affecting results. `13` §6.1 rules 2 and 4 now name the substitute: an explicit deterministic pass over the preallocated buffer. Lint-enforced, per charter §2.3. |
+| **Forbidden-source negative test** | A Vitest test that **plants each banned construct** (`Array.sort`, `Math.random`, `Date.now`, `performance.now`) in a fixture file and asserts the lint rule **reports it**, plus a test that the four gameplay stores the mutation row adds to `02` §7.4 (`Portal.chargeTicks`, `HazardVolume.tickTimer`, `Invulnerability.untilTick`, `KnockbackState.immunityUntilTick`) are hashed | The lint rule's own vacuity (AGENTS.md §4: a check that cannot fail is not a check). A rule that silently stopped matching would pass every "no violations found" run; this test is the negative case that keeps it live. |
 | **Content validation runs in CI** | A Vitest test that loads the **real** `ContentRegistry` from `content/` and runs every schema validator from `11-content-schemas.md` on every record; plus a test that the registry version string is present | "Data is validated at load, then trusted" (AGENTS.md §4). Bad content cannot reach the sim (R-10.14, R-18.16). |
-| **No production test-branch seam abuse** | A review check plus a Vitest test that the only test-facing surface in production code is the injected `SimDeps` seams (`02` §2.3) and the dev-guarded `window.__horden` | No test-only behaviour leaks into the shipped sim (see §14). |
+| **No production test-branch seam abuse** | A review check plus a Vitest test that the only test-facing surface in production code is the injected `SimDeps` seams (`02` §2.3) and the dev-guarded `window.__horden` | No test-only behaviour leaks into the shipped sim (see §13). |
 | **No per-frame React entity state** | A Vitest test asserting no `ui`/`app` store holds a per-entity or per-position field, and that the sim bridge pushes on edges/heartbeat only (`02` §9.2) | Init brief §15.1, AGENTS.md §4 ("no per-frame React state"). |
 
 ---
 
-## What is deliberately not tested
+## 11. What is deliberately not tested
 
 An honest list. Each row states what is not covered, why, and the compensating control that keeps the gap from being a risk.
 
@@ -697,20 +720,46 @@ An honest list. Each row states what is not covered, why, and the compensating c
 
 ---
 
-## CI pipeline and gates
+## 12. CI pipeline and gates
 
 The stages run in this order. Stages 1–4 are parallelisable; stages 5–7 depend on earlier ones. The pipeline is the automated half of the definition of done (AGENTS.md §8; init brief §21 per-phase acceptance, §23 rule 13). No new infrastructure beyond what the MVP already needs is required.
 
-| # | Stage | Command | Blocking? | Parallelism | Produced on failure |
-|---:|---|---|---|---|---|
-| 1 | Type check + lint + boundary tools | `pnpm typecheck && pnpm lint` (eslint incl. boundaries + custom sim rule) + `pnpm depcruise` | Yes | Runs alongside 2, 3, 4 | The offending file/line; the rule name. |
-| 2 | Unit + property tests | `pnpm test:unit` | Yes | Parallel (Vitest threads) | The failing test name, the expected vs actual, the seed. |
-| 3 | Determinism + replay tests | `pnpm test:determinism` | Yes | One worker (order-sensitive) | The first diverging tick; the store diff; the tape id. |
-| 4 | Integration scenarios | `pnpm test:integration` | Yes | Parallel per scenario | The scenario step that failed; the event trace up to it. |
-| 5 | Architecture tests | `pnpm test:arch` | Yes | One worker | The import edge that violates a rule; the `switch` location. |
-| 6 | Build + browser smoke | `pnpm build && pnpm test:browser` | Yes | Build once; browser single worker | A Playwright trace + screenshot artefact + the console-error log. |
-| 7 | Perf smoke (10 s) | `pnpm test:perf:smoke` | Yes | One worker | The metric that regressed (hot-path allocs, sim p95, drop counters). |
-| 8 | Perf gate (120 s) + soak + leak | `pnpm test:perf:gate && pnpm test:determinism:soak && pnpm test:perf:leak` | Yes **at phase exits / release**; advisory nightly otherwise | Serial (resource-heavy) | The full metric table; A/L gate that failed; heap trend. |
+| # | Stage | Command | **Gates enforced (`13` §12)** | Blocking? | Parallelism | Produced on failure |
+|---:|---|---|---|---|---|---|
+| 1 | Type check + lint + boundary tools | `pnpm typecheck && pnpm lint` (eslint incl. boundaries + custom sim rule) + `pnpm depcruise` | **None directly — precondition for all.** The custom sim rule is the enforcement of R-16.3/R-16.6 and the `Array.sort` ban (AGENTS.md §4) that gates A5/A9 rely on; a lint bypass is how a determinism gate silently stops meaning anything. | Yes | Runs alongside 2, 3, 4 | The offending file/line; the rule name. |
+| 2 | Unit + property tests | `pnpm test:unit` | **None directly — precondition for all.** The per-rule behaviour A5/A9/A11 measure the *cost* of. | Yes | Parallel (Vitest threads) | The failing test name, the expected vs actual, the seed. |
+| 3 | Determinism + replay tests | `pnpm test:determinism` | **A12** (run-to-run stability, via 3 consecutive runs), and the **hash-mutation test** (§6) that proves A12's hash is not a constant. Gate A5's determinism precondition: a sim that is not deterministic cannot hold a p95 target that means anything. | Yes | One worker (order-sensitive) | The first diverging tick; the store diff; the tape id. |
+| 4 | Integration scenarios | `pnpm test:integration` | **A11** (no correctness-breaking drop — the scenarios assert rewards, settle-once and pool reclamation under the caps). | Yes | Parallel per scenario | The scenario step that failed; the event trace up to it. |
+| 5 | Architecture tests | `pnpm test:arch` | **None directly — precondition for A5/A9.** The layer and forbidden-source checks are what keep the sim headless and alloc-free; the `Array.sort`/transcendental negative test lives here (§10). | Yes | One worker | The import edge that violates a rule; the `switch` location. |
+| 6 | Build + browser smoke | `pnpm build && pnpm test:browser` | **A1, A2, A3, A4, A7, A8** (a *smoke* subset — the browser scenarios that can observe frame rate, frame-time p95/p99, dropped frames, draw calls and triangles). The authoritative A1–A4/A7/A8 run is `tests/perf/render-budget.spec.ts` in stage 8; stage 6 fails early on a gross assembly regression. | Yes | Build once; browser single worker | A Playwright trace + screenshot artefact + the console-error log. |
+| 7 | Perf smoke (10 s) | `pnpm test:perf:smoke` | **A5, A9, A10** (the headless-measurable subset, on the short 10 s variant so a gross regression is caught per-change); **A6** is asserted here too (Rapier step, sim-side). | Yes | One worker | The metric that regressed (hot-path allocs, sim p95, drop counters). |
+| 8 | Perf gate (120 s) + soak + leak | `pnpm test:perf:gate && pnpm test:determinism:soak && pnpm test:perf:leak` | **`test:perf:gate` → A1–A12** (A5/A6/A9/A10/A11 sim-side in `tests/perf/stress-scene.test.ts`; A1–A4/A7/A8 render-side in `tests/perf/render-budget.spec.ts`). **`test:determinism:soak` → A12** (5× in-process, 3× cross-process) and the pause/tier-equivalence properties. **`test:perf:leak` → L1, L2, L3.** | Yes **at phase exits / release**; advisory nightly otherwise | Serial (resource-heavy) | The full metric table; A/L gate that failed; heap trend. |
+
+**Gate coverage — the mapping verified complete in both directions.** A stage table whose failure column names metrics instead of gate IDs leaves a reader unable to tell which stage protects which budget, and lets a gate be cited by `09` §12.5 or `15-roadmap.md` while no stage enforces it. The two directions below are checked here rather than assumed.
+
+*Direction 1 — every gate `13` §12 defines is enforced by some stage.* The gate set is A1–A12 and L1–L3 (`13` §12; this document defines none of them and restates no threshold).
+
+| Gate (`13` §12) | What it measures | Enforcing stage |
+|---|---|---|
+| A1 | Mean frame rate ≥ 58 FPS | 8 (`test:perf:gate`, render side); 6 smoke |
+| A2 | Frame-time p95 ≤ 20.0 ms | 8 (`test:perf:gate`, render side); 6 smoke |
+| A3 | Frame-time p99 ≤ 33.3 ms | 8 (`test:perf:gate`, render side); 6 smoke |
+| A4 | Dropped-frame budget ≤ 1% | 8 (`test:perf:gate`, render side); 6 smoke |
+| A5 | Sim tick p95 ≤ `PERF_SIM_BUDGET_MS` | 8 (`test:perf:gate`, sim side); 7 smoke |
+| A6 | Rapier step ≤ `PERF_RAPIER_STEP_BUDGET_MS` | 8 (`test:perf:gate`, sim side); 7 smoke |
+| A7 | Draw calls ≤ 150 | 8 (`test:perf:gate`, render side); 6 smoke |
+| A8 | Triangles ≤ 1,500,000 | 8 (`test:perf:gate`, render side); 6 smoke |
+| A9 | Hot-path allocations = 0 | 8 (`test:perf:gate`); 7 smoke |
+| A10 | Pool growth events = 0 | 8 (`test:perf:gate`); 7 smoke |
+| A11 | Overflow counters / no correctness-breaking drop | 8 (`test:perf:gate`, sim side); 4 (integration) |
+| A12 | Hold across the 120 s window and 3 consecutive runs | 8 (`test:perf:gate` **and** `test:determinism:soak`); 3 |
+| L1 | Heap growth ≤ `PERF_GC_HEAP_GROWTH_MAX_MB` | 8 (`test:perf:leak`) |
+| L2 | Pool-cycle stability over 10 waves | 8 (`test:perf:leak`) |
+| L3 | Region-transition stability | 8 (`test:perf:leak`) |
+
+**Every A- and L-gate is enforced by at least one stage, and no gate is enforced by zero.** Stages 1, 2 and 5 are named honest exceptions: they enforce no gate *directly* — they are the preconditions that make A5/A9/A12's measurements meaningful, and a gate whose lint has been bypassed is a gate that has stopped meaning anything.
+
+*Direction 2 — every gate other docs cite is defined.* The inbound citations are `09-presentation.md` §12.5 (A7, A8, A9, A2, A3 — "no new gates invented here; the gates are `13`'s") and `15-roadmap.md` (per-phase perf exit gates, plus the M1 hash-diff requirement the §6 mutation test now asserts). Every ID they name — A2, A3, A7, A8, A9 — is a row in the table above and a row in `13` §12; none is defined here, and none is cited without a stage that enforces it. **A new gate may not be cited by a consumer doc until `13` §12 defines it and this table names its stage** — that is the check that keeps the two directions from drifting apart (AGENTS.md §1: `13` owns the gates' thresholds, this document owns their enforcement).
 
 **Cadence.** Stages 1–7 run on **every change** (blocking). Stage 8 runs on the **nightly schedule** and is blocking at each phase exit and at release. The determinism multi-run soak is nightly (its cost is not justified per-change).
 
@@ -733,42 +782,51 @@ The stages run in this order. Stages 1–4 are parallelisable; stages 5–7 depe
 
 ---
 
-## Test-data discipline
+## 13. Test-data discipline
 
 1. **No production data in tests.** Tests never read a real player's save, a real browser profile, or a shipped asset's bytes as input. Save fixtures are synthetic records under `tests/fixtures/`, versioned alongside the migration they exercise. The browser reload test writes to an ephemeral Playwright profile, never the developer's.
 2. **No test-only branches in production code — with one sanctioned exception.** The single exception is the **injected seams** the charter §2.6 mandates: `createSim(deps)` with injected `Rng`, `Clock`, `ContentRegistry`, and `EventSink` (`02` §2.3). These exist to make the sim testable *by construction* and are the production path, not a test branch. The dev-guarded `window.__horden` test API is compiled out of production builds (guarded by the build's dev flag) and is not a gameplay branch. Any other `if (isTest)` inside `sim` is a defect.
-3. **Fixtures are versioned with the tests that use them.** A tape, a stub `FixtureSpec`, or a save-migration fixture changes **in the same change** as the test that reads it; a fixture orphaned by a test change is deleted, not left behind. A golden-hash tape is re-recorded only under the golden-hash policy (§7).
+3. **Fixtures are versioned with the tests that use them.** A tape, a stub `FixtureSpec`, or a save-migration fixture changes **in the same change** as the test that reads it; a fixture orphaned by a test change is deleted, not left behind. A golden-hash tape is re-recorded only under the golden-hash policy (§6).
 4. **A test that asserts nothing is a defect.** Per AGENTS.md §4, a test with no assertion (or an assertion that always passes, e.g. `expect(true)` or a snapshot nobody reads) is treated as a bug and removed or fixed. A `.skip` on a rule-covering test is a finding, not a neutral state — it must carry a link to the reason it is skipped and a plan to unskip.
 5. **Determinism in the node suite.** No `sleep`, no real timers, no wall-clock reads in `tests/unit|integration|determinism|arch|perf` (only the Playwright layer waits on the browser).
 
 ---
 
-## Traceability
+## 14. Traceability
 
 The rulebook has 18 sections (R-1…R-18) plus the tunable appendix (§17) and the invariants section (§18). This table states, per rulebook section, which test kind covers it and whether coverage is unit, integration-only, or explicitly uncovered. **An uncovered rule is visible here on purpose.** A gap is a decision, not an accident.
 
 | Rulebook section | Primary coverage | Kind | Notes / what is uncovered |
 |---|---|---|---|
-| §1 Run structure and modes (R-1.*) | §5 session table, I1–I6, B13–B14 | Unit + integration | All modes' skeletons covered. `RUN_MODE_CHALLENGE`/co-op are out of MVP and carry no test (nothing to test). |
-| §2 World model and units (R-2.*) | §5 world table, §11 arch tests | Unit + architecture | Bounds, hazards, layers, spatial hash, iteration order: unit. Render interpolation (R-2.12) is render-only — **uncovered by assertion** (compensating: arch test that render never writes sim). |
-| §3 Player kinematics (R-3.*) | §5 kinematics table | Unit | Fully unit-covered except the Rapier bridge internals (third-party; boundary asserted). |
-| §4 Camera rules (R-4.*) | §11 arch tests, §9 browser | Architecture + browser smoke | Camera is render-layer; **not** assertion-tested (no gameplay rule). Lock-on/shake/framing protected only by "render cannot affect sim" + a browser smoke that the camera does not error. |
-| §5 Offense model (R-5.*) | §5 targeting/projectile/ability-timing tables | Unit | Fully covered; `random_valid` reproducibility is both a unit test and a determinism test. |
-| §6 Damage pipeline (R-6.*) | §5 damage tables, §6 B1–B9, B39 | Unit + property | Every stage and every clamp covered, including the `MIN_DAMAGE` floor and NaN-freedom. |
-| §7 Health, death, revival (R-7.*) | §5 damage/health, §6 B34–B35, I1/I5 | Unit + integration | Regen, shields, i-frames, death timing, cull, heal-race covered. |
-| §8 Status effects (R-8.*) | §5 status table, §6 B23–B25 | Unit | Every stacking model, the incoming-multiplier shelf, Freeze immunity, Cleanse covered. |
-| §9 Experience and leveling (R-9.*) | §5 XP table, §6 B13–B15, I2 | Unit + integration | Thresholds, overflow, cap, level-up FSM, help shortfall covered. |
-| §10 Upgrade system (R-10.*) | §5 offer/application tables, §6 B16–B18 | Unit | Eligibility, weights, draw determinism, evolution, slot behavior covered. |
-| §11 Enemies, AI, spawning (R-11.*) | §5 spawn/enemy tables, §6 B26–B33 | Unit | Budget arithmetic, caps, placement, archetype table, elite promotion covered. Full pathfinding (R-11.4) is **deliberately absent** (not used). |
-| §12 Boss encounters (R-12.*) | §5 boss table, §6 B19–B20, I3 | Unit + integration | FSM, phases, telegraphs, enrage, CC immunity, scaling, summons, rewards covered. |
-| §13 Regions/portals (R-13.*) | §5 world table, I3, B `transition` | Unit + integration | Gating, portal, region transition, final-boss trigger covered. |
-| §14 Time/pause/control (R-14.*) | §5 session table, §7 determinism, B37 | Unit + determinism | The full pause matrix covered per phase; accumulator clamp covered. |
-| §15 Economy and meta (R-15.*) | §5 economy table, I4/I6 | Unit + integration | Essence awards, run rewards, permanent upgrades, caps, unlocks, stats covered. |
-| §16 Determinism contract (R-16.*) | §7 in full, §11 arch tests | Determinism | Hash contents, stream independence, forbidden sources, content version covered. |
-| §17 Tunable constants appendix | Implicitly, via §5 | Unit | Every cited constant appears in an assertion; the appendix itself is a lookup table, not behaviour. |
-| §18 Invariants and edge cases (R-18.*) | §6 B-table, §5, §7 | Unit + property + determinism | B10–B40 map to R-18.1–R-18.20; each named case is a row in §6. |
+| §1 Run structure and modes (R-1.*) | §4 session table, I1–I6, B13–B14 | Unit + integration | All modes' skeletons covered. `RUN_MODE_CHALLENGE`/co-op are out of MVP and carry no test (nothing to test). |
+| §2 World model and units (R-2.*) | §4 world table, §10 arch tests | Unit + architecture | Bounds, hazards, layers, spatial hash, iteration order: unit. Render interpolation (R-2.12) is render-only — **uncovered by assertion** (compensating: arch test that render never writes sim). |
+| §3 Player kinematics (R-3.*) | §4 kinematics table | Unit | Fully unit-covered except the Rapier bridge internals (third-party; boundary asserted). |
+| §4 Camera rules (R-4.*) | §10 arch tests, §9 browser | Architecture + browser smoke | Camera is render-layer; **not** assertion-tested (no gameplay rule). Lock-on/shake/framing protected only by "render cannot affect sim" + a browser smoke that the camera does not error. |
+| §5 Offense model (R-5.*) | §4 targeting/projectile/ability-timing tables | Unit | Fully covered; `random_valid` reproducibility is both a unit test and a determinism test. |
+| §6 Damage pipeline (R-6.*) | §4 damage tables, §5 B1–B9, B39 | Unit + property | Every stage and every clamp covered, including the `MIN_DAMAGE` floor and NaN-freedom. |
+| §7 Health, death, revival (R-7.*) | §4 damage/health, §5 B34–B35, I1/I5 | Unit + integration | Regen, shields, i-frames, death timing, cull, heal-race covered. |
+| §8 Status effects (R-8.*) | §4 status table, §5 B23–B25 | Unit | Every stacking model, the incoming-multiplier shelf, Freeze immunity, Cleanse covered. |
+| §9 Experience and leveling (R-9.*) | §4 XP table, §5 B13–B15, I2 | Unit + integration | Thresholds, overflow, cap, level-up FSM, help shortfall covered. |
+| §10 Upgrade system (R-10.*) | §4 offer/application tables, §5 B16–B18 | Unit | Eligibility, weights, draw determinism, evolution, slot behavior covered. |
+| §11 Enemies, AI, spawning (R-11.*) | §4 spawn/enemy tables, §5 B26–B33 | Unit | Budget arithmetic, caps, placement, archetype table, elite promotion covered. Full pathfinding (R-11.4) is **deliberately absent** (not used). |
+| §12 Boss encounters (R-12.*) | §4 boss table, §5 B19–B20, I3 | Unit + integration | FSM, phases, telegraphs, enrage, CC immunity, scaling, summons, rewards covered. |
+| §13 Regions/portals (R-13.*) | §4 world table, I3, B `transition` | Unit + integration | Gating, portal, region transition, final-boss trigger covered. |
+| §14 Time/pause/control (R-14.*) | §4 session table, §6 determinism, B37 | Unit + determinism | The full pause matrix covered per phase; accumulator clamp covered. |
+| §15 Economy and meta (R-15.*) | §4 economy table, I4/I6 | Unit + integration | Essence awards, run rewards, permanent upgrades, caps, unlocks, stats covered. |
+| §16 Determinism contract (R-16.*) | §6 in full, §10 arch tests | Determinism | Hash contents, stream independence, forbidden sources, content version covered. |
+| §17 Tunable constants appendix | Implicitly, via §4 | Unit | Every cited constant appears in an assertion; the appendix itself is a lookup table, not behaviour. |
+| §18 Invariants and edge cases (R-18.*) | §5 B-table, §4, §6 | Unit + property + determinism | B10–B40 map to R-18.1–R-18.20; each named case is a row in §6. |
 
-**Rulebook sections with direct unit coverage: 14 of 18** (§1 work, §2, §3, §5, §6, §7, §8, §9, §10, §11, §12, §13, §14, §15). §16 (determinism contract) is covered by the dedicated determinism suite (§7); §17 (tunable constants) is a lookup table verified indirectly through the §5 assertions; §18 (invariants/edge cases) is covered by the §6 edge-case table. The rulebook's own 18 sections are all accounted for above; §19 does not exist.
+**Test infrastructure added by §15, and what covers it.** §15 introduces no gameplay rule, so it adds no row for a rulebook section; it adds three *mechanisms* whose coverage is stated so none is unfalsifiable:
+
+| §15 mechanism | Covered by | Kind | What is uncovered / the honest limit |
+|---|---|---|---|
+| Per-milestone browser rows (§15.2) | §12 stage 6 (`pnpm build && pnpm test:browser`), per-milestone `--grep` runs | Browser end-to-end | The rows are **specified, not executed** — no app exists (§15.7). Coverage begins at the milestone that owns the surface; M1–M5 have none by design (§15.6). |
+| Browser pin (§15.2) | §10 architecture test asserting `package.json`'s Playwright specifier is exact | Architecture | The *mechanism* is assertable now; the recorded build number is a snapshot and is deliberately not asserted, so a pin bump does not redden a test. |
+| Perf-counter gate (§15.3) | `tests/perf/render-budget.spec.ts`; gates A7/A8 of `13` §12 | Browser + perf | A7/A8 are CI-assertable on the pinned browser. **A1–A4 are not** (SwiftShader timing — §15.2, §Deferred item 13) and are outside this document's coverage. |
+| Browser vacuity controls (§15.4) | The three control runs, in §12 stage 6 | Browser end-to-end | A control that is never re-run rots; it is scheduled with the smoke suite rather than run once. |
+
+**Rulebook sections with direct unit coverage: 14 of 18** (§1 work, §2, §3, §5, §6, §7, §8, §9, §10, §11, §12, §13, §14, §15). §16 (determinism contract) is covered by the dedicated determinism suite (§6); §17 (tunable constants) is a lookup table verified indirectly through the §4 assertions; §18 (invariants/edge cases) is covered by the §5 edge-case table. The rulebook's own 18 sections are all accounted for above; §19 does not exist.
 
 **Explicitly uncovered (visible, not hidden):**
 
@@ -779,15 +837,163 @@ The rulebook has 18 sections (R-1…R-18) plus the tunable appendix (§17) and t
 
 ---
 
+## 15. Per-milestone browser evidence
+
+§8 declares *which* browser scenarios exist and what each asserts. This section wires them to the milestone ladder: for every milestone that has a user-facing surface, it names **the command that starts the app**, **the Playwright command**, **the observation** (an assertion, not a description), **the named artifact**, and **the gate condition**. `AGENTS.md` §6 requires the evidence be "a named artifact — a screenshot or short capture of the flow listed in the phase's acceptance criteria, with the exact command that produced it", and that is exactly the five columns below.
+
+Milestone identity, ordering, and *which* milestones open a browser are owned by `15-roadmap.md` §3.1 and §5; this section **cites that ownership and restates none of it** (AGENTS.md §1). Where a row below says "M0", "M6", "M7" or "M8", the surface it refers to is the one `15` §3.1 assigns to that milestone.
+
+### 15.1 The two-halves rule, and the status when the browser half is impossible
+
+`AGENTS.md` §6 makes verification **two halves**: (1) the sim's headless test suite passes *in this session*, and (2) the user-facing flow is **evidenced** by a named artifact. A milestone is complete only when **both** hold. This document owns the mechanism that produces the second half, so the mapping is stated here rather than inferred:
+
+| Half | What it means for a milestone | Where it is enforced |
+|---|---|---|
+| **1 — headless** | The §2 taxonomy rows relevant to the milestone's layers are green: stages 1–5 of §12 on every change, plus stage 7 when the milestone touches sim timing, caps or allocations. | §12 stages 1–5, 7 |
+| **2 — user-facing** | The milestone's row in §15.2 has been **run**, and its **named artifact exists on disk** at the path in the Artifact column. A row that has not produced its artifact is not evidence. | §15.2, §12 stage 6 |
+| **Both** | The milestone's exit gate in `15-roadmap.md` §5 is satisfied and its `§6` evidence is attached. | `AGENTS.md` §6, §9 |
+
+**When the browser half is impossible** — no display, no headless Chromium, or a milestone whose surface is not yet mounted — the status is **"complete-sim / unverified-render"**, in those words, and it is left to the owner to accept. It is **never** called done. That wording is `AGENTS.md` §6's and is used verbatim here for that reason; `15-roadmap.md` §3.1 already applies it to M0's canvas step, and this section generalizes it to every row of §15.2.
+
+**The failure mode this section is written to prevent.** A gate that cannot run is not a gate (AGENTS.md §5). The specific risk for per-milestone browser evidence is a row that asserts something vacuously true — e.g. "the canvas is present" asserted by a test that passes against `about:blank`. Every row in §15.2 therefore names a **positive assertion that fails on a blank page**, and §15.4 states the vacuity check that keeps them live.
+
+### 15.2 The browser pin — the mechanism, not a build number
+
+§8 says "Chromium pinned to a single version". **Pinning is the mechanism; the build number is a recorded observation of that mechanism, and it is not the pin.** An unpinned browser makes every gate in this section nondeterministic: a Chromium roll can change WebGL capability, `renderer.info` saturation behaviour, and heap accounting, so a green run today and a red run tomorrow would report a *browser* change as a *code* regression.
+
+| Element | Pin | Where it is recorded |
+|---|---|---|
+| **Playwright package** | An **exact** version in `devDependencies` — no `^`, no `~` (`"@playwright/test": "1.64.1"`) | `package.json` |
+| **Browser build** | The build that exact Playwright resolves; installed by `pnpm exec playwright install chromium`. `playwright` selects the build, so pinning the package pins the browser. | `pnpm-lock.yaml` integrity hash + the installed `chromium_headless_shell-<build>` directory under the Playwright browsers path |
+| **CI host** | The browser binary is installed from the pinned package, never from a system Chromium | The CI image's Playwright cache key, derived from the lockfile hash |
+| **Enforcement** | A check fails the build if `package.json`'s Playwright specifier is a range rather than an exact version | §10 architecture tests (a one-line assertion) |
+
+**Recorded reference observation (this environment, measured — not the pin).** Observed here: Playwright **1.64.1**; browser build **`chromium-headless-shell 1248`**; reported `browser.version()` **`156.0.8078.4`**. The probe that produced this is re-runnable and is quoted in §15.3. **These values are a snapshot, not the contract**: when the pin is bumped, the recorded values are updated in the same change, and nothing downstream cites them as a requirement.
+
+**The WebGL capability this pin buys, and its one limitation.** The measured renderer string on this pinned build is
+
+```text
+ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)
+```
+
+reporting `WebGL 2.0 (OpenGL ES 3.0 Chromium)`. Two consequences, and the second is the one that matters:
+
+- **Counters are meaningful.** `renderer.info.render.calls` and `renderer.info.render.triangles` (§9; `13` §11.1) are *CPU-side counts of what was submitted*, not GPU measurements. They are produced identically by a software rasteriser and a discrete GPU, so `13` §7.1/§7.2's budgets are **assertable in CI** rather than owner-eyeballed. This is what makes §15.3's perf counter gate real.
+- **Timings are not meaningful.** SwiftShader is a **software** rasteriser running on the CPU. Frame rate, frame time, and their percentiles measure *SwiftShader's* speed, not the target machine class's (`13` §1.2 defines that class). A frame-time gate read under SwiftShader would be a **fake gate**: it would fail on a correct build or pass on a broken one, depending only on how loaded the CI CPU was. Therefore: **counters are gateable here; timings are not.** Rows A1–A4 (`13` §12) are *not* asserted on this pin, and §9's browser-side perf run is a **counter** run unless it executes on the target machine class.
+
+### 15.3 The perf-counter gate — the one thing the browser layer can assert about cost
+
+`13` §11.1 owns these metrics and §7.1/§7.2 own their budgets; §12 owns the gate IDs. **This section cites those IDs and restates no number** (AGENTS.md §1). The gate reads the same `renderer.info` values `13` §11.1 names, from the Playwright page, against `13` §7.1/§7.2's tiers:
+
+```ts
+// tests/perf/render-budget.spec.ts — counter assertion (13 §7.1, §7.2; gates A7, A8 in 13 §12)
+const c = await page.evaluate(() => ({
+  calls: (window as any).__horden.renderStats().calls,
+  triangles: (window as any).__horden.renderStats().triangles,
+}));
+expect(c.calls).toBeLessThanOrEqual(DRAW_CALL_BUDGET);      // value from 13 §7.1 — never inlined here
+expect(c.triangles).toBeLessThanOrEqual(TRIANGLE_BUDGET);   // value from 13 §7.2 — never inlined here
+```
+
+The two constants are **imported from the `13` §7.1/§7.2 definition site**, not copied into the spec — §9 states the same rule for the A-gate set, and a copied budget is a second definition site that will drift.
+
+**Two conditions make this gate non-fake, and both are required:**
+
+1. **The counters must be read while the scene is at its stress load**, per `13` §10 — the same scene §9 drives. A counter read on an empty canvas is trivially under budget and asserts nothing; the spec asserts the scene reached its load (entity/pool counts at cap) **in the same sample** it reads the counters.
+2. **The counters must be non-zero and must move with the scene.** A `renderStats()` returning `{calls: 0, triangles: 0}` passes any `≤` assertion. The spec therefore also asserts `calls > 0` and `triangles > 0` at the stress load, which is the vacuity check for this gate specifically (AGENTS.md §4).
+
+**How the counters cross the page boundary.** `window.__horden` (§8) gains a **sixth** member, `renderStats()`, returning the render-side counter view. This is a deliberate amendment to §8's declared surface and is recorded as such in §Deferred item 12; without it the counters are reachable only by importing `render` into the test process, which the layer rules forbid (§10). The member is dev/test-guarded exactly like the other five (§13 item 2).
+
+**Hand-off — the counter gate belongs in `13`'s gate list, not here.** `13` §12 already defines A7 and A8, and §12 of this document already names the stages that enforce them, so **no new gate is needed and none is invented here** (AGENTS.md §1). What is new is only the *proof they can run headlessly*. If `13`'s owner wishes the SwiftShader caveat (`13` §12's A1–A4 are not CI-assertable on this pin) to live where the gates are defined, that is a **`13` edit, not a `14` edit** — raised as a hand-off in §Deferred item 13, not performed here.
+
+### 15.4 The vacuity check for every browser row
+
+A browser gate is only a gate if it **fails on a blank page**. The single check that keeps §15.2's rows live is a control run:
+
+| Control | Procedure | Required result |
+|---|---|---|
+| **Blank-page control** | Run each milestone's Playwright spec against a server serving an empty document (no app bundle) with the same commands | **Every spec fails.** A spec that passes here is asserting nothing and is removed or rewritten (AGENTS.md §4) |
+| **Counter control** | Run the §15.3 counter assertion with the scene held at zero load | The `calls > 0` / `triangles > 0` assertions **fail**, even though the `≤` assertions would pass |
+| **Boot control** | Run the M0 spec with `window.__horden` deleted from the page | The spec fails on the missing surface rather than passing vacuously |
+
+This row set is the per-milestone instance of `AGENTS.md` §4's rule, and it is the reason §15.2's observations are written as assertions with a **positive** condition rather than as descriptions.
+
+### 15.5 The milestone → evidence table
+
+Per `15` §3.1: **M0** opens a blank canvas; **M1–M5** add nothing on screen; **M6** renders a replay; **M7** is the first playable milestone; **M8** adds persistence. The rows below follow that assignment exactly and **cite it rather than restating it**.
+
+| Milestone | Command — start the app | Command — Playwright | Observation (assertion, not description) | Artifact (named) | Gate condition |
+|---|---|---|---|---|---|
+| **M0** — blank canvas (`15` §3.1) | `pnpm dev` (prints its URL; paste it into the run) | `pnpm test:browser -- --grep "@M0"` | `window.__horden` is **absent** (M0 has no test API yet — the surface lands with the app), so assert instead: a `<canvas>` element exists and `canvas.getContext('webgl2') !== null`; the canvas's `width`/`height` are both `> 0`; `document.querySelector('canvas')` is not null; zero `error`-level console messages and zero `pageerror` across the run; the page does **not** contain a HUD, a menu, or any interactive control. | `artifacts/browser/M0-canvas.png` (full-page screenshot, captured **after** the `webgl2` context assertion resolves) + `artifacts/browser/M0-console.log` | **PASS** iff every assertion holds *and* the PNG exists and is non-empty. **FAIL** if the context is null, the canvas has zero area, any console error appears, or any game UI is present (M0 must not have built ahead of its milestone — `15` §M0 non-goals, AGENTS.md §5). |
+| **M1–M5** — no user-facing surface | — | — | **No browser evidence. Does not apply.** See §15.6. | — (headless suite output is the evidence) | Headless half only; status is **"complete-sim / unverified-render"** only if the milestone is claimed as visually delivered, which `15` §3.1 does not claim. |
+| **M6** — the replay renders (`15` §3.1) | `pnpm dev` | `pnpm test:browser -- --grep "@M6"` | `window.__horden.isRunning()` resolves true within the boot budget; `phase()` is reported; `renderStats().triangles > 0` **and** `renderStats().calls > 0` (the replay is actually drawing — a mounted-but-empty scene fails this); `renderStats().calls` ≤ `13` §7.1's budget and `.triangles` ≤ §7.2's, with `13` §9.5's tier-equivalence asserted separately (same tape, all tiers, equal sim hash); zero console errors. | `artifacts/browser/M6-replay.png` + `artifacts/browser/M6-counters.json` (the sampled counter values, with the scene-load counts that prove the sample was taken at load) | **PASS** iff the counters are non-zero **and** within `13` §7.1/§7.2. **FAIL** on zero counters (nothing rendered), on an over-budget counter (gates A7/A8 of `13` §12), or on any console error. |
+| **M7** — first playable (`15` §3.1) | `pnpm dev` | `pnpm test:browser -- --grep "@M7"` | The §8 scenario set runs: `start a run` (phase is `RUN_ACTIVE`; HUD present), `move and attack` (position moved by the expected distance; ≥1 `DamageDealt`; run timer advanced, R-1.15), `select an upgrade` (overlay closed; phase back to `RUN_ACTIVE`; chosen upgrade present in `uiState()`), `pause and resume` (phase `PAUSED`; `runTimeS` frozen across a tick loop; resumes, R-14.9), `complete a basic encounter` (waves advance; region-clear reward fires, R-1.6/R-1.10); zero console errors across all of them. | `artifacts/browser/M7-<scenario>.png` per scenario (5 named PNGs, one per §8 row) + `artifacts/browser/M7-trace.zip` (Playwright trace) | **PASS** iff every §8 scenario's assertions hold **and** all five PNGs exist. **FAIL** on any scenario assertion, any console error, or a missing artifact — a scenario with no screenshot is not evidenced (AGENTS.md §6). |
+| **M8** — persistence (`15` §3.1) | `pnpm dev` | `pnpm test:browser -- --grep "@M8"` | The §8 reload scenario in full: settle a short run; record `saved()`; `page.reload()`; wait for boot; `saved()` deep-equals the recorded value field-for-field on Essence, unlocks, permanent-upgrade levels and statistics (R-15.1); **no double-credit** (R-15.4, R-18.8); exactly one durable write per discrete event (R-18.8); zero console errors during reload. | `artifacts/browser/M8-before-reload.png`, `artifacts/browser/M8-after-reload.png`, `artifacts/browser/M8-saved-before.json`, `artifacts/browser/M8-saved-after.json` | **PASS** iff the before/after JSON deep-equals on every field **and** both PNGs exist. **FAIL** on any field mismatch, on a doubled credit, or on a second write for one event — the double-count is the specific failure this gate exists to catch. |
+
+**Artifact retention.** Artifacts are written under `artifacts/browser/` and are **build outputs**: they are attached to the CI run and to the phase-exit report, not committed as source. The path is stable so that `15` §5's exit-gate text can name a file that a reviewer can actually open. A phase-exit report that cites a path with no file behind it is the "described-but-not-run verification" `AGENTS.md` §6 forbids.
+
+**What these gates deliberately do not assert.** No row asserts a pixel value, a colour, or a visual diff — §11 excludes pixel comparison and the reasons there are unchanged. The PNG is required as **evidence for a human**, not as a test oracle; the *gate* is the assertion set, and the screenshot is what makes the run auditable after the fact. This is the distinction that keeps the artefact requirement from smuggling pixel testing back in through the artifact column.
+
+### 15.6 Milestones with no browser evidence, and why that is not a gap
+
+Per `15` §3.1, **M1, M2, M3, M4 and M5 have no user-facing surface**: the engine, combat, build system, enemies/spawning and world/stages all land headless, and the browser build does not mount them. For those five milestones:
+
+- **Browser evidence does not apply.** This is not an omission and not a deferred task. There is no flow to evidence, so a browser gate here would assert either nothing (a page loads) or something the milestone did not build — a **fake gate** by AGENTS.md §5. **This section deliberately invents no browser gate for M1–M5**, and a future reader should not "close the gap" by adding one.
+- **What governs instead.** Their verification is the headless half: stages 1–5 of §12 per change, plus §6's determinism suite (M1 is where the replay hash first exists) and stage 7/8 when the milestone touches timing or caps. Their exit gates are `15` §5's and are headless by construction.
+- **`AGENTS.md` §6's wording maps cleanly.** "complete-sim / unverified-render" describes a phase whose sim is done but whose render is not evidenced. For M1–M5 the *render is not claimed*, so the honest statement is narrower: they are **complete-sim with no render claim**, and the unverified-render qualifier attaches only if a milestone is later advertised as visually delivered. `15` §3.1's table says exactly this ("Nothing new"; "the browser build does not mount it"), and this section conforms to it rather than extending it.
+- **The one thing that does carry across.** M1–M5 are still bound by §15.4's controls the moment a browser row exists — i.e. the M0 row must keep failing on a blank page, and the M6/M7/M8 rows must keep failing at zero load. A control that is never re-run rots, so the blank-page control runs in §12 stage 6 alongside the smoke suite.
+
+**M⁻¹ has no browser evidence at all** and needs none: `15` §3.1 records it as docs-only with no source tree. It is listed here only so the ladder is complete.
+
+### 15.7 Honest status of this section
+
+**Nothing in §15.2 has been executed against an app, because no app exists yet** — this is a design-phase document and the repo has no `src/`. What *was* verified in this session, on this machine, by running it:
+
+- Playwright **1.64.1** installs and launches headless Chromium here (`./node_modules/.bin/playwright --version` → `Version 1.64.1`).
+- The pinned headless build reports `browser.version()` = **`156.0.8078.4`** (build directory `chromium_headless_shell-1248`).
+- Headless Chromium reports **WebGL 2.0** with the SwiftShader renderer string quoted in §15.2 — i.e. §15.3's counter gate has a working context to read from.
+
+**Not verified, and claimed as such:** the exact commands in §15.2's Command columns are the §12 stage-6 wrappers and follow §12's own convention; they have **not** been run, because there is no app to serve and no spec files to match. The `artifacts/browser/` paths do not exist yet. **No gate in this section has been executed**, and this document does not imply otherwise.
+
+---
+
 ## Deferred (needs a decision)
 
 One line each; the minimal default used inline is marked `[DEFAULT — OPEN-QUESTIONS]`.
 
-1. **`12-save.md` does not exist.** The save schema, migration table, and version constants are not designed yet; this document tests save *behaviour* (R-15.1, R-15.4, R-18.8) and a future-version rejection, but the migration fixtures cannot be authored until the schema exists. `[DEFAULT — OPEN-QUESTIONS]` assert behaviour + round-trip + rejection now; add per-migration fixtures when `12` lands. **Needs `12-save.md`.**
-2. **Replay tape file format.** `02` Deferred item 5 leaves the encoding open; §7 assumes struct-packed binary under `tests/fixtures/replays/`. `[DEFAULT — OPEN-QUESTIONS]` struct-packed binary. **Needs a decision** if a JSON form is preferred for reviewability of hash changes.
+1. **`12-save.md` — RESOLVED, `12` landed and this document conformed to it.** The earlier note here read "`12-save.md` does not exist … the migration fixtures cannot be authored until the schema exists", written while `12` was still in flight. `12` is now authored (846 lines) and owns the save format, the migration chain (§6), the failure classes (§7.3) and the fixtures (§13.3). Two test rows written under the old assumption **silently diverged** from it and were corrected in the T2 round: the migration-fixture location (was `tests/fixtures/replays`, now `services/save/__fixtures__/` per `12` §13.3) and the future-version save contract (was "rejected with a typed error", now refuse-and-start-fresh with quarantine, non-overwrite and a player message per `12` §7.3 class F4). **No open decision remains.** This item is kept as a tombstone so the correction is visible rather than silent.
+2. **Replay tape file format.** `02` Deferred item 5 leaves the encoding open; §6 assumes struct-packed binary under `tests/fixtures/replays/`. `[DEFAULT — OPEN-QUESTIONS]` struct-packed binary. **Needs a decision** if a JSON form is preferred for reviewability of hash changes.
 3. **Hash checkpoint cadence.** §7's divergence bisection assumes per-N-tick checkpoints in a tape; `N` is not fixed. `[DEFAULT — OPEN-QUESTIONS]` every 60 ticks. **Needs a decision** if the tape size becomes a problem.
-4. **The stress-scene input tape.** `13` Deferred item 4 defers the exact key sequence here; §10 assumes a checked-in synthetic auto-aim tape. `[DEFAULT — OPEN-QUESTIONS]` generated once at load, checked into `tests/fixtures/replays/stress.bin`. **Needs a decision** when the scene is first recorded.
-5. **The `window.__horden` test API surface.** §9 assumes a dev-guarded global exposing `uiState/phase/dispatchSelection/isRunning/saved`. `[DEFAULT — OPEN-QUESTIONS]` that surface, compiled out of production. **Needs a decision** on whether it is gated by a build flag or a query param.
-6. **Heap metric availability.** `13` Deferred item 6 confines L1 to Chromium; §10 inherits that. `[DEFAULT — OPEN-QUESTIONS]` Chromium-only heap sampling; other engines run the A-gates without it. **Needs a decision** on a cross-engine leak proxy (pooled live-count stability is the candidate).
+4. **The stress-scene input tape.** `13` Deferred item 4 defers the exact key sequence here; §9 assumes a checked-in synthetic auto-aim tape. `[DEFAULT — OPEN-QUESTIONS]` generated once at load, checked into `tests/fixtures/replays/stress.bin`. **Needs a decision** when the scene is first recorded.
+5. **The `window.__horden` test API surface — DECLARED, one decision left.** §8 declares the surface in full: `uiState/phase/dispatchSelection/isRunning/saved` (**five** members; `saved()` was corrected from undeclared to declared, since §8's reload scenario calls it and an assertion on an undeclared member is a vacuous contract). `[DEFAULT — OPEN-QUESTIONS]` that surface, compiled out of production. **Needs a decision** only on whether it is gated by a build flag or a query param — the surface itself is no longer open.
+6. **Heap metric availability.** `13` Deferred item 6 confines L1 to Chromium; §9 inherits that. `[DEFAULT — OPEN-QUESTIONS]` Chromium-only heap sampling; other engines run the A-gates without it. **Needs a decision** on a cross-engine leak proxy (pooled live-count stability is the candidate).
 7. **Property-test generator library.** §taxonomy uses a hand-rolled bounded generator rather than a fuzz library, to respect the MVP ceiling. `[DEFAULT — OPEN-QUESTIONS]` hand-rolled. **Needs a decision** if a mature property-testing library is acceptable as a dev dependency.
 8. **Multi-browser matrix.** §12 lists cross-browser coverage as out of MVP. `[DEFAULT — OPEN-QUESTIONS]` pinned-Chromium-only. **Needs a decision** at Phase 6 (init brief §21 Phase 6 "test multiple browsers").
+9. ~~**This document's headings carry no section numbers, yet three other documents cite it by `§n`.**~~ — **CLOSED; this document is now numbered 1..14.**
+   *[revised]* The decision was taken and the numbering landed. `## Deferred (needs a decision)`
+   is deliberately left bare, which is the house convention (13 of the 16 design docs number
+   `1..N` and leave only `Deferred` unnumbered) — so the count below is now **14**, not 0.
+   The renumbering worker confirmed the original finding and then **measured it as worse than
+   stated**: the five inbound citations were wrong as described, and on top of them this
+   document carried **22 internal self-references that were already wrong before any change**,
+   because it had been written as if numbered **exactly +1** from reality from §4 onward —
+   `Traceability` was assumed to be §15, which is why line 6's "§15 of this document" pointed
+   at nothing (`REVIEW-FINDINGS` B2). Total corrected: **29 citations**, plus 23 name-form
+   citations upgraded to unambiguous numbered form. Dangling citations after the change: **0**.
+   **The reasoning for numbering over title-citation**, recorded because it was contested:
+   (i) every other doc in the set numbers, so these two were the outliers; (ii) `13` and `15`
+   already cite by number, so names would have meant editing more files, not fewer;
+   (iii) a name-citation rots silently on a reworded heading — and here they **had** rotted,
+   since `§Status`, `§Zone cap`, `§Broad phase` and `§Pooled versus allocated` never matched a
+   heading exactly, so names hid the defect rather than preventing it; and (iv) decisively,
+   this document was **already written as if numbered**, so numbering converges it with its own
+   intent while title-citation would have left the 22 internal references permanently broken.
+   **Standing rule:** `AGENTS.md` §1's append-only discipline protects **rule IDs**, not
+   **section numbers**. A new section in this document (or in `03-combat.md`) therefore
+   **appends**; inserting one mid-document renumbers every section after it and breaks all 44
+   citations into these two docs, exactly as it would for a rule ID.
+10. **Hand-off to `02` §7.4 — four gameplay stores missing from the `=hashed` list (not this document's to edit).** §6's hash-mutation test requires that a corrupted `=hashed` field change the hash, and names four gameplay-affecting stores that `02` §7.4's enumeration omits: `Portal.chargeTicks` (R-1.9), `HazardVolume.tickTimer` (R-2.6), `Invulnerability.untilTick` (R-7.5) and `KnockbackState.immunityUntilTick` (R-3.12). Each is read every tick and each can change a hashed outcome, so each must be in the hash domain or a replay can diverge invisibly. **This document does not edit `02` (AGENTS.md §1: one owner per artifact).** `[DEFAULT — OPEN-QUESTIONS]` the mutation row is written to **fail** until `02` §7.4 adds the four stores, so the gap surfaces as a red test rather than a silent hole. **Needs a decision by `02`'s owner** — add the four stores to the `=hashed` list, or state why a store the sim reads every tick is deliberately outside the hash domain.
+11. **Hand-off to `02` §12.1 — the `Sim total` rounding (not this document's to edit).** `13` §2.1 now states its binding sim cap as `PERF_SIM_BUDGET_MS = 5.45` and shows the derivation from `02` §12.1's fifteen rows (the fourteen bounded rows sum to 5.40; the `<0.05` `Upgrades` row rounds up to 0.05). `02` §12.1's printed `Sim total` reads `≤ 5.5 ms`, i.e. 5.45 rounded again to one decimal. `02` owns that table; this document only measures the cap `13` sets. `[DEFAULT — OPEN-QUESTIONS]` the A5 gate asserts `≤ PERF_SIM_BUDGET_MS`, so it tracks whichever value `13` and `02` settle on. **Needs a decision by `02`'s owner** — print `≤ 5.45 ms` (agreeing with the rows), or keep `≤ 5.5 ms` and say the extra 0.05 is intentional slack.
+12. **The `window.__horden` surface gains a sixth member — `renderStats()` — amended by §15.3.** §8 declares **five** members and §Deferred item 5 records that count as settled. §15.3's perf-counter gate needs `renderer.info.render.calls`/`.triangles` (`13` §11.1) to cross the page boundary, and the layer rules (§10) forbid the spec importing `render` directly, so the counter view is exposed on the same dev-guarded surface. The surface is therefore **six** members, not five: `uiState/phase/dispatchSelection/isRunning/saved/renderStats`. `[DEFAULT — OPEN-QUESTIONS]` six members, same dev guard, same compile-out. **Needs a decision** only if `13`'s owner prefers the counters be surfaced through `uiState()` instead of their own member — the capability is required either way, since without it gates A7/A8 of `13` §12 cannot be read from Playwright. **§8's prose and §Deferred item 5's count are corrected by this item, not by editing §8 in place**; the author of the next `14` change should fold both corrections in and retire this tombstone.
+13. **Hand-off to `13` §12 — the A1–A4 timing gates are not CI-assertable on the pinned browser (not this document's to edit).** §15.2 records the measured renderer on the pinned build as SwiftShader, a **software** rasteriser. `renderer.info` **counters** (A7, A8) are CPU-side and therefore identical under SwiftShader; **timings** (A1–A4, frame rate and frame-time percentiles) measure SwiftShader's CPU speed, not `13` §1.2's target machine class. Asserting A1–A4 on this pin would be a **fake gate** (AGENTS.md §5): it fails on a correct build under CI load and passes on a broken one. `13` §12 owns those gates and this document does not edit it. `[DEFAULT — OPEN-QUESTIONS]` §15.3 asserts A7/A8 only on the pinned browser; A1–A4 are asserted on the target machine class, not in CI. **Needs a decision by `13`'s owner** — annotate A1–A4 in `13` §12 as target-hardware gates that CI does not enforce, or name an alternative CI-observable proxy. **The risk of leaving it undecided is that §12's stage 6 and stage 8 rows already claim A1–A4 are enforced there**, which is true only on hardware this document cannot verify.
+14. **Where `artifacts/browser/` lives, and whether it is retained.** §15.5 requires named artifacts under `artifacts/browser/` for the browser half of `AGENTS.md` §6. `[DEFAULT — OPEN-QUESTIONS]` build output, attached to the CI run and the phase-exit report, not committed. **Needs a decision** if the owner wants a committed per-milestone evidence trail (the alternative is committing the PNGs under `docs/evidence/M<n>/`). **The one thing not open** is that the path is stable and the file exists — a phase-exit report citing a path with no file behind it is the verification `AGENTS.md` §6 forbids.

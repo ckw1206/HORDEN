@@ -229,6 +229,39 @@ only through the coordinator (§2). Do not assume an answer — ask.
   approval first** — installs, cron, config changes, a first production run, deploying.
   **"Live" means any host the owner does not own, or any shared environment.**
 
+### 7.1 Pushing at milestone completion (owner instruction, 2026-10-30)
+
+**The owner has authorised the coordinator to commit and push at milestone completion.** This is a
+deliberate, scoped override of §7's "the owner runs git operations" — recorded here as this section
+requires, and **narrowed to exactly one trigger**.
+
+**A milestone may be pushed when ALL of these hold.** This is a rule, not advice.
+
+1. **The milestone's own gate has passed**, per its row in `15-roadmap.md` §3.1 — and the gate's
+   evidence is a **named artifact**, produced by **the exact command in the milestone table**, and
+   read back from disk (§6: a worker's report is a self-report, not evidence).
+2. **The headless suite passes in this session** (§6), where the milestone has one.
+3. **The browser-evidence requirement is satisfied** — `14-testing.md` §15 for the milestones it
+   covers. Where a milestone legitimately has no browser surface (`14` §15.5/§15.6), the change is
+   reported as **"complete-sim / unverified-render"** and is **not** push-eligible on a headless pass
+   alone; the owner accepts it explicitly.
+4. **The review round has closed** per §9: *"A review round ends when a round produces no blocker and
+   no high finding."* Round count is not a quality measure; "no findings outstanding" means every
+   finding is **fixed, or rejected in writing with the quoted line and the counter-argument.**
+5. **The design docs describe reality** (§5), and any doc amendment the change caused landed **in the
+   same change**.
+6. **The working tree holds nothing unrelated**, and **no other writer is active on any file being
+   staged** — a half-written document must never be committed. A milestone commit is scoped to that
+   milestone; do not sweep up another worker's in-flight edits.
+
+**Not push-eligible:** a green branch whose review round has not closed; a milestone whose only
+evidence is a summary; a "mostly done" milestone; and **a design-phase commit described as a milestone
+— completing the design set is not completing M⁻¹…M8.** The design set is the ladder's *input*.
+
+**Never push to `main`** (§7). The working branch is the integration branch.
+
+**The owner may revoke this at any time**, and outside the trigger above the default stands: ask first.
+
 ---
 
 ## 8. When the design is silent, or wrong

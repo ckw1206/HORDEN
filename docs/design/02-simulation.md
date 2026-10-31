@@ -398,18 +398,94 @@ Per R-16.5, `stateHash` is a 64-bit FNV-1a (or xxHash64) over, **in this order**
 4. the player level and XP;
 5. the four gameplay RNG stream states (`STREAM_SIM`, `STREAM_COMBAT`, `STREAM_LOOT`, `STREAM_CHOICE`).
 
-**Deliberately excluded:**
+**Fields that must be `=hashed`** (this is the state that, if it diverged, would change a future tick): `Transform.pos/rotY` (not `prevPos`), `Velocity`, `Health` (all), `Player` controller/dash state, `Enemy` archetype/faction/tier, `Boss` FSM state/phaseIndex/`moveIndex`/`telegraphPhase`, `Target` `targetHandle`/`lockedAt`, `Movement.desiredDir`, `AbilityInstance` cooldown/trigger, all `Projectile` fields, `Lifetime`, `ExperiencePickup.xpValue`, `StatusEffects` instances, `Summon` (`ownerHandle`, `purpose`), `RewardTag` (`essenceValue`, `xpValue`, `tier`), `Invulnerability.untilTick`, `KnockbackState.immunityUntilTick`, `HazardVolume.tickTimer`, `Portal.chargeTicks`, spawn budget accumulator, `runTimeS`, wave/boss/stage FSM state, region index.
+
+#### 7.4.1 Store-by-store hash decision, against the §4.4 table
+
+§4.4 declares exactly **21** component stores and this list covers **21 of 21**. R-16.5 hashes "only fields declared `=hashed`", so a store that affects a future tick but is not hashed lets two runs diverge **while the replay test still passes** — the failure mode `AGENTS.md` §4 closes with *"any value that differs between two runs of the same seed is a defect."* Every store therefore gets an explicit decision here; there are no silent omissions. *(Corrected: an earlier revision of this list named 13 of the 21 stores, leaving `Portal`, `HazardVolume`, `Invulnerability` and `KnockbackState` unhashed while all four feed a future tick.)*
+
+| §4.4 store | Hashed? | Reason (one line) |
+|---|---|---|
+| `Transform` | **Yes** — `pos`, `rotY` | Drives movement, collision and targeting; `prevPos`/`prevRotY` are interpolation-only (R-2.12). |
+| `Velocity` | **Yes** | Integrated into `Transform` on the next tick. |
+| `Health` | **Yes** — all fields | `health`/`shield`/`regen` are read by the damage and regen gates every tick. |
+| `Player` | **Yes** | Controller and dash state gate movement and i-frames on future ticks. |
+| `Enemy` | **Yes** — `archetypeId`, `faction`, `spawnAnchorIdx`, `tier` | All four are read by AI, targeting and cull on future ticks. |
+| `Boss` | **Yes** — FSM state, `phaseIndex`, `moveIndex`, `telegraphPhase` | The FSM selects the next move and damage window (R-12.9). |
+| `Target` | **Yes** — `targetHandle`, `lockedAt` | Read by AI each think. `lastThinkTick` is a cadence watermark: it changes *when* the think runs, never *what* it computes, so it is not hashed. |
+| `Movement` | **Yes** — `desiredDir` | Consumed by the next tick's integrate step. |
+| `AbilityInstance` | **Yes** — `cooldownLeft`, `triggerKind` | Cooldown and trigger phase decide the next cast; `ownerHandle`/`abilityId`/`slotIndex` are immutable for the instance's life. |
+| `Projectile` | **Yes** — all fields | Motion, pierce count, lifetime and homing target all advance per tick. |
+| `Lifetime` | **Yes** — `remainingTicks` | Counted down every tick; expiry is a gameplay event. |
+| `ExperiencePickup` | **Yes** — `xpValue` | Read at collection; `magnetTarget` is re-derived each tick from positions. |
+| `StatusEffects` | **Yes** — the instance array and count | Remaining duration and stacks drive damage and movement gates. |
+| `Invulnerability` | **Yes** — `untilTick` | Compared against `world.tick` by the damage gate every tick (R-7.5); omitting it makes i-frame timing invisible to the hash. |
+| `KnockbackState` | **Yes** — `immunityUntilTick` | Compared against `world.tick` when knockback is applied each tick (R-3.12); omitting it hides immunity-window divergence. |
+| `HazardVolume` | **Yes** — `tickTimer` | The cadence counter that decides which tick a hazard next applies damage; omitting it hides hazard-phase divergence. `aabb` and `kind` are static arena data, not state. |
+| `Portal` | **Yes** — `chargeTicks` | Accumulates toward activation and so decides the region-transition tick (R-13.4); omitting it hides portal-timing divergence. `activationRadius` is content, not state. |
+| `Summon` | **Yes** — `ownerHandle`, `purpose` | `purpose` selects the summon's behaviour branch and `ownerHandle` re-binds it to its owner on future ticks (R-5.16), so a divergence changes AI and ability resolution — the same reason `Enemy` is hashed. |
+| `RewardTag` | **Yes** — `essenceValue`, `xpValue`, `tier` | Written at spawn and read at the reward step on death (R-5.14, R-9.1); a divergence between write and read leaves no other trace. `13` §5.2 already names a stale `RewardTag` as a real corruption mode — "a stale `RewardTag` would double-count a reward" — so it is hashed as insurance at one read per death. |
+| `RenderReference` | **No** | Render-only bridge: published into the snapshot, never read by a gameplay system (charter §2.3). |
+| `SpawnAnchorRef` | **No** | Derived: `anchorIdx` is recomputed deterministically from position against the static anchor table on the ticks that use it, and is never carried as an independent input. **If an implementation ever treats it as authoritative rather than recomputing it, this row is wrong and the store moves to `=hashed`.** |
+
+**Deliberately excluded** (the complete exclusion rule — everything not excluded is hashed):
 
 - `STREAM_COSMETIC` (index 4) — cosmetic, may advance freely (R-16.1).
-- All fields **not** declared `=hashed`: cached render references (`RenderReference`), interpolation buffers, derived stat caches that are recomputed deterministically, profiles/metrics.
+- `RenderReference` — render-only, never a gameplay read (charter §2.3).
+- `SpawnAnchorRef` — derived from position and the static anchor table, recomputed on use.
+- Fields **not** declared `=hashed` inside an otherwise-hashed store: interpolation buffers
+  (`Transform.prevPos`/`prevRotY`), derived stat caches that are deterministically
+  recomputed, profiles/metrics, and cadence watermarks such as `Target.lastThinkTick` that
+  only gate *when* work runs, never *what* it computes.
 
-**Fields that must be `=hashed`** (this is the state that, if it diverged, would change a future tick): `Transform.pos/rotY` (not `prevPos`), `Velocity`, `Health` (all), `Player` controller/dash state, `Enemy` archetype/faction/tier, `Boss` FSM state/phaseIndex, `Target` handle, `Movement.desiredDir`, `AbilityInstance` cooldown/trigger, all `Projectile` fields, `Lifetime`, `ExperiencePickup.xpValue`, `StatusEffects` instances, spawn budget accumulator, `runTimeS`, wave/boss/stage FSM state, region index.
+A store added to §4.4 **must** be given a row here in the same change — an unclassified
+store is a hash blind spot by default, which is the defect this subsection exists to
+prevent. The `=hashed` marking mechanism itself is Deferred item 1.
 
 **Float tolerance.** Per R-16.6, only IEEE-754 basic ops (`+ - * / sqrt`) and the specified transcendentals are used in sim; the XP curve (`Math.pow`, R-9.5) is replaced by a precomputed integer table at content load so the curve is exact. On the **same engine**, two runs of the same input tape must produce **identical** hashes (zero tolerance). **Cross-engine** equality is required only to the extent basic ops are exact; the regression test asserts exact equality on the pinned CI engine and does not assert cross-engine bit-equality.
 
 ### 7.5 Forbidden sources
 
 No `Math.random`, no `Date.now`, no `performance.now` inside `sim` (R-16.3). Randomness comes only from the named streams; time comes only from the tick counter (R-16.4). Lint-enforced (charter §2.3).
+
+### 7.6 What sim code may use — the operative allow/deny list
+
+R-16.3 names three sources. `01`'s R-16.6 governs floats, and `AGENTS.md` §4 governs
+everything else. Where they are read together, this is the list sim code is held to:
+
+- **Permitted numeric operations.** IEEE-754 basic ops (`+ - * /`), `sqrt`, and the
+  transcendentals R-16.6 permits — exactly `sin`, `cos`, `atan2`, `sqrt`. Nothing else.
+  `Math.pow`/`**`, `exp`, `log`, `tan`, `asin`, `acos` and `hypot` are forbidden in sim;
+  `Math.pow` is permitted only when building the content-load XP table (R-16.6, R-9.5).
+- **Transcendentals may not decide a selection.** `sin`/`cos`/`atan2` are not bit-identical
+  across engines, so no tie-break, ordering or selection decision may be derived from their
+  low bits; selection keys must be integer- or comparison-derived (R-16.6, R-2.11, R-5.6).
+- **`Array.sort` is banned for gameplay-affecting results** (`AGENTS.md` §4) — and the same
+  ban covers `Array.prototype.toSorted`, `Array.prototype.sort` on a shared array, and
+  sorting a caller-owned buffer in place. This is the rule the candidate lists must respect.
+  The legal pattern for a candidate set is an **insertion sort into a preallocated scratch
+  buffer with a total, integer-valued key** — sort on the packed entity handle (unique by
+  construction, R-16.7) or on the ascending entity index (R-2.11), never on a float and
+  never on a transcendental-derived value. Because the key is unique, the ordering is total
+  and independent of the engine's sort stability; because the buffer is preallocated and
+  reused, the step does not allocate on the hot path (`AGENTS.md` §4). Dedup-and-sort is
+  therefore a *guarded* operation here, not a forbidden one: it is allowed exactly when the
+  key is unique and integer-valued, and a candidate list built by any other route is a
+  defect even though it may pass the replay test on one engine.
+- **The sort sits next to the RNG/pooling contract, not inside it.** Wherever the candidate
+  buffer is filled — `sim/spatial` queries, `sim/combat` targeting — the rule above applies;
+  this section states the hash consequence and does not restate the pool contract that
+  `13-performance.md` §5 owns.
+
+**Escalation (open).** `AGENTS.md` §4 bans transcendentals "for gameplay-affecting results"
+with no allowlist, while R-16.6 permits exactly four and blesses them in R-14.7's aim
+derivation — a gameplay-affecting result. The two statements cannot both be read literally.
+This document follows `01` on **which** operations exist (the rulebook wins on numbers and
+on the permitted set, `AGENTS.md` §1) and follows `AGENTS.md` §4 on **where selection
+happens** (no transcendental may pick a winner). The wording conflict itself belongs to
+`01` and `AGENTS.md` and is escalated, not resolved here. Separately, the `Array.sort` ban
+has no counterpart anywhere in `docs/design/**` before this section; it is stated here as
+binding on sim code pending a rulebook rule of its own.
 
 ---
 ## 8. Event bus contract
@@ -549,6 +625,7 @@ interface RenderSnapshot {
   camera?: never;               // render owns the camera; sim never publishes one
   entities: Float32Array;       // packed [handle, x, y, z, rotY, meshKind, tint] per row, ascending index
   player: { handle, x, y, z, rotY, grounded };
+  lockOnHandle: EntityHandle | null;  // sim-owned lock target (R-4.4); publish-only, render reads it
   bosses: { handle, hp, hpMax, phase }[];
   // prevTick transforms retained by render for interpolation — NOT in this payload
 }
@@ -557,6 +634,8 @@ interface RenderSnapshot {
 - **Double-buffered.** The sim writes into buffer A while render reads buffer B; the buffers swap after each completed tick batch. Render therefore never observes a partially-updated world.
 - **Interpolation is render-side.** Render blends the previous snapshot's `pos/rotY` with the current one using `alpha` (R-2.12). The sim stores `prevPos/prevRotY` (`Transform`) precisely so a snapshot can carry enough for render to interpolate; it never computes an interpolated value itself.
 - **Packed, not object-per-entity.** The entity block is a flat `Float32Array`/`Uint32Array` so render can feed `InstancedMesh` without allocating a JS object per enemy (init brief §16.1, §16.2).
+- **`lockOnHandle` is publish-only sim truth.** The sim resolves the R-4.4 lock once, via the `nearest` selection of `13` §4.4's `queryNearest` with R-5.6's ascending-index tie-break — the same resolution it already performs for gameplay, so publishing it is a copy of an existing value and adds no query, system or per-tick work. The field is the packed handle of R-16.7, not a raw index or pool slot, so a stale value can never match a recycled entity. It sits beside `player` — a single field, deliberately **not** a lane of the packed `entities` block, because it describes the lock *relationship* rather than an entity row. It is **publish-only**: the sim writes it, `render/camera` reads it to frame the sim's actual target, and nothing else reads it. No gameplay system may read it back, and render must never write it — the lock state itself already lives in the sim (R-4.4), so this field is a display mirror and could be deleted without changing any simulation outcome. That is exactly what keeps a render-side value out of the replay contract: `render` no longer needs to re-derive a target itself, and therefore has no reason to push one into `InputFrame`, where R-14.7 turns it into gameplay aim and R-14.8 hashes it (`REVIEW-FINDINGS` A11).
+- **Type ownership.** Because `RenderSnapshot` is read by `render` (L4) but produced by `sim` (L2), `lockOnHandle` is declared here, in the L2 snapshot type, and imported downward by its consumers — satisfying `AGENTS.md` §3's rule that *types shared across a layer boundary are declared at or below the lowest layer that produces them*. A type declared in `render` and passed down would invert the layer direction and is not an option; §9.3 states the read-only direction this field relies on.
 
 ### 9.2 UI: throttled state projection
 
@@ -579,7 +658,7 @@ interface UiState {
 
 - **What**: the HUD fields of init brief §12.3 (health, XP/level, run timer, region, objective, ability icons/levels, ultimate cooldown, run currency, boss bar) plus the level-up candidate set (init brief §12.4).
 - **Cadence**: on the **transition edges** that change them (HP band change, level change, phase change, cooldown-ready change, boss phase change) plus a low-frequency heartbeat (default **10 Hz**) while `RUN_ACTIVE`. It is never published per tick.
-- **How UI subscribes**: through Zustand. A dedicated `simBridge` in L3/L5 pushes the projection into a Zustand store with a shallow selector compare; React components subscribe to slices. Because the projection only changes on edges/heartbeat, React renders are decoupled from the 60 Hz tick rate (init brief §15.1).
+- **How UI subscribes**: through Zustand. The projection push lives in **`ui/sim-bridge` (L5)** — the sole module that may name `sim` from `ui`, and only as a *type-only* import of `UiProjection` from `sim/index` (`10-modules.md` §3.2 LAY-1 / rule IR-5a). It writes the projection into `ui/store` with a shallow selector compare; React components subscribe to slices. Because the projection only changes on edges/heartbeat, React renders are decoupled from the 60 Hz tick rate (init brief §15.1). *(Corrected: this read "a dedicated `simBridge` in L3/L5". After LAY-1 the bridge is L5-only — a module that writes `ui/store` must be at or above `ui`, so siting it at L3 would be an upward import. `services/sim-bridge` never exists, per `10`:74 and C19.)* The sim itself publishes the projection unchanged and is unaware of the bridge; `sim` still imports nothing from `ui`.
 - **Event-driven pieces are separate.** Discrete moments (level-up offered, boss intro, run ended) arrive as events (§8) and are the trigger for opening overlays; the projection carries the steady-state numbers the overlay reads.
 
 ### 9.3 Render may only read, never write
@@ -698,7 +777,9 @@ The sim owns a per-tick CPU budget that must leave room for render within the 16
 | Boss FSM | 0.10 |
 | Stage FSM | 0.05 |
 | Cleanup | 0.20 |
-| **Sim total** | **≤ 5.5 ms** |
+| **Sim total** | **≤ 5.45 ms** |
+
+**Arithmetic check (corrected).** The fourteen fixed rows sum to 0.05 + 0.10 + 1.20 + 0.30 + 0.40 + 0.30 + 1.00 + 0.80 + 0.40 + 0.30 + 0.20 + 0.10 + 0.05 + 0.20 = **5.40 ms**. `Upgrades` is an *upper bound* (`<0.05`), so the total is at most 5.40 + 0.05 = **5.45 ms**, and strictly less if the row is ever nonzero-but-smaller or idle at 0. The stated total previously read **≤ 5.5 ms**, which no combination of the rows supports — the 0.05 delta was exactly the `Upgrades` upper bound being counted twice, once as a row and once inside the total. The corrected binding figure is therefore **5.45 ms**; `13-performance.md` §2.2 defers to this section as the single authority for the per-subsystem breakdown, so its `PERF_SIM_BUDGET_MS` must adopt the corrected total.
 
 Rationale for the shape: AI + projectiles + collision dominate, which is why `AI_THINK_INTERVAL_TICKS = 6` staggers think cost (R-11.7) and why the spatial hash (R-2.10) exists — no system may iterate all entities to find neighbours when a radius query suffices (R-2.10, init brief §16.3).
 
@@ -765,8 +846,8 @@ Each rulebook R-ID in this document's scope, mapped to the section implementing 
 | R-16.2 | §7.1 | `core/rng` (one consumer per stream) |
 | R-16.3 | §7.5 | lint rule; `core/rng`, `core/time` |
 | R-16.4 | §4.2, §5.2, §7.4 | `sim/ecs`, `sim/systems/registry.ts` |
-| R-16.5 | §7.4, §10.3 | `sim/hash` (`stateHash`) |
-| R-16.6 | §7.4 | `core/math`, `sim/content` (XP table) |
+| R-16.5 | §7.4, §7.4.1, §10.3 | `sim/hash` (`stateHash`) |
+| R-16.6 | §7.4, §7.6 | `core/math`, `sim/content` (XP table), `sim/spatial` (candidate scratch buffer) |
 | R-16.7 | §4.1, §4.2 | `sim/ecs/Entity.ts` (packed handle + free-list) |
 | R-16.8 | §2.2, §7.2, §10.2 | `sim/hash` (content version seed) |
 | R-18.1 | §4.3 | `sim/systems/ProjectileSystem.ts` (hit-set) |
@@ -804,6 +885,8 @@ This document owns only the engine that carries them: the loop, the world, the e
 ## Deferred (needs a decision)
 
 One line each; the minimal default used inline is marked `[DEFAULT — OPEN-QUESTIONS]`.
+
+0. **A rulebook rule for the `Array.sort` ban, and the `01`/`AGENTS.md` transcendental-wording conflict.** §7.6 states the ban for sim code, but no `R-*` rule owns it and `01` R-16.6's allowlist reads against `AGENTS.md` §4's unqualified ban. `[ESCALATED — needs `01`/`AGENTS.md` owner]` sim follows §7.6 as written; the wording itself is not `02`'s to change.
 
 1. **Component-field `=hashed` annotation format.** Which exact fields are hash-included is stated in §7.4, but the syntactic marking mechanism (decorator, parallel manifest, or codegen) is not chosen. `[DEFAULT — OPEN-QUESTIONS]` a parallel `hashedFields` manifest per store.
 2. **UI projection heartbeat rate.** §9.2 uses 10 Hz as the idle heartbeat. `[DEFAULT — OPEN-QUESTIONS]` 10 Hz; exact value is a `13-performance.md`/`08-ui-ux.md` tuning call.

@@ -2,11 +2,11 @@
 
 **Status:** authoritative for persistence; complete for MVP.
 **Owner layer(s):** L3 `services` (`services/save/*` — the only IndexedDB writer, R-18.8). Consumes `RunResult` **type-only** from `sim/index` (IR-3a) and reads content ids as plain strings; it imports no sim runtime value.
-**Depends on:** `DESIGN-CHARTER.md` (binding — §2.3 layer model, §2.5 stack/`idb`, §2.6 seams, §3 house style), `01-core-rules.md` (all `R-*` cited, never restated), `02-simulation.md` (§1.2 the sim/persistence boundary, §7.3–§7.5 replay tape vs save, §8.2 event catalogue, §8.3 delivery), `05-progression-meta.md` (owns *what* is durable and *when*: §1.1 run-scoped vs durable, §6 `RunResult`, §7 Essence rewards, §8.3 the ledger commit state machine, §9 permanent upgrades, §10 unlocks, §11 statistics, §12 achievements), `11-content-schemas.md` (§4.2 the `version` field, §7 content versioning and migration, §7.4 the content-migration table this document is delegated), `10-modules.md` (§3.2/§10 `services/save` is the single writer, §11 `SaveBoundary`), `docs/horden_spec_and_development_plan_init.md` v1.1 (§18 save system, §20 MVP ceiling).
-**Referenced by:** `10-modules.md` (§3.2 places `services/save/*`; this document fills it), `14-testing.md` (migration and save-service tests), `15-roadmap.md` (the persistence phase), `05-progression-meta.md` (Q-5.D, Q-5.H, Q-5.J are decided here), `11-content-schemas.md` (Deferred #15 and #17 are decided here).
+**Depends on:** `DESIGN-CHARTER.md` (binding — §2.3 layer model, §2.5 stack/`idb`, §2.6 seams, §3 house style), `01-core-rules.md` (all `R-*` cited, never restated), `02-simulation.md` (§1.2 the sim/persistence boundary, §7.3–§7.5 replay tape vs save, §8.2 event catalogue, §8.3 delivery), `05-progression-meta.md` (owns *what* is durable and *when*: §1.1 run-scoped vs durable, §6 `RunResult`, §7 Essence rewards, §8.3 the ledger commit state machine, §9 permanent upgrades, §10 unlocks, §11 statistics, §12 achievements), `11-content-schemas.md` (§4.2 the `version` field, §5.1 `CharacterDef` — **the owner of the content id D8 is keyed by**, §7.1/§7.3 content versioning, id stability and migration, §7.4 the content-migration table this document is delegated), `10-modules.md` (§3.2/§10 `services/save` is the single writer, §11 `SaveBoundary`, §15 D7 accounts out of MVP), `16-object-specs.md` (§2.1 `objectId`/`modelId`, §5.18.4 the `modelId` join, D-3/D-9/D-10/D-16 — **why D8 is keyed by the content id and not by a presentation key**), `17-backend-and-services.md` (§7.1 the client/server persistence split, §7.3 the tamper argument's limit, §12 **E7** — cited, never designed here), `docs/horden_spec_and_development_plan_init.md` v1.1 (§18 save system, §20 MVP ceiling).
+**Referenced by:** `10-modules.md` (§3.2 places `services/save/*`; this document fills it), `14-testing.md` (migration and save-service tests), `15-roadmap.md` (the persistence phase), `05-progression-meta.md` (Q-5.D, Q-5.H, Q-5.J are decided here; **D8's `tier` model, thresholds and effects are 05's to define — Escalation E-12.1**), `11-content-schemas.md` (Deferred #15 and #17 are decided here), `17-backend-and-services.md` (§7.1's split and **E7** are acknowledged here in §12.4; the server leaderboard is 17's, cited not designed).
 **Rule IDs owned:** none — every number belongs to `01-core-rules.md` and is cited by ID; this document owns the *wire format*, the *envelope*, the *migration chain*, the *write policy*, and the *recovery policy* of durable player data. Where a decision is required, it carries a local ID `S-<n>` (internal to this document, like `10-modules.md`'s `IR-*`; **not** a rulebook rule).
 
-Contents: §1 boundaries and durability goal · §2 what is persisted · §3 storage layout · §4 the save envelope · §5 per-domain schemas · §6 versioning and migration · §7 validation, defaults and repair on load · §8 write policy · §9 corruption and recovery · §10 settings persistence · §11 anti-double-commit · §12 future server-sync seam · §13 testability · §14 traceability · §15 what this document does not own · `## Deferred (needs a decision)`.
+Contents: §1 boundaries and durability goal · §2 what is persisted (**incl. §2.9 the per-character durable tier, D8**) · §3 storage layout · §4 the save envelope · §5 per-domain schemas (**incl. §5.5 the local rank**) · §6 versioning and migration · §7 validation, defaults and repair on load · §8 write policy · §9 corruption and recovery (**incl. §9.6 D8 in the backup/quarantine paths**) · §10 settings persistence · §11 anti-double-commit · §12 future server-sync seam · §13 testability · §14 traceability · §15 what this document does not own · `## Deferred (needs a decision)` · `## Escalations`.
 
 ---
 
@@ -21,6 +21,7 @@ This is the authoritative document for **durable player data**: what is stored, 
 - **Run state is not persisted. Ever.** Positions, velocities, health, cooldowns, XP totals, ability slots, applied-upgrade counts, per-run reroll/banish budgets, banished-upgrade sets, spawn budgets, boss/stage FSMs, `runSeed`, and the four gameplay RNG stream states are **run-scoped** (05 §1.1) and are destroyed at run end. None of them is written to IndexedDB, at any checkpoint, by any code path.
 - **The only thing that crosses from a run into durable storage is the `RunResult` payload** (05 §6), computed once at `RUN_RESULTS` and frozen (05 §6.4), then folded into the profile by the settle transaction (05 §7, §8.2).
 - Run state is *reconstructible* from `(runSeed, inputTape, contentVersion)` — but only **in tests**, via the replay harness (`02-simulation.md` §10.3). That reconstruction is a determinism regression net, not a save/load feature. **MVP has no "resume an in-progress run" feature**, and this document must not imply one.
+- **Confirmed after the D8 addition (§2.9) — this rule is unweakened.** The per-character durable tier added by the owner's instruction of 2026-10-30 is **character-scoped, not run-scoped**: it holds a fold of the **frozen `RunResult`** (a best, a count, a tier), written **once, at settle** (`§8.1` T1/T5), exactly as D1–D5 already are. **It adds no checkpoint, no per-tick write, no in-progress-run persistence and no resume path.** `§2.9.2` states this as a field-level boundary so a future per-character feature cannot quietly persist something run-scoped through the new tier; if it tries, it **stops and escalates** (`AGENTS.md` §8) rather than extending D8. **No code path in this document writes run state to IndexedDB, at any checkpoint.**
 
 ### 1.2 Boundary (b): the save file is not the replay hash
 
@@ -65,8 +66,9 @@ Exactly the durable set of `05-progression-meta.md` §1.1, the init brief §18, 
 | D5 | `progress` | init brief §18 "completed stages"; R-1.11a | per-stage completion flags |
 | D6 | `settings` | R-14.11, R-4.2, R-11.5 (05 §1.1) | player settings — **separate record** (§10) |
 | D7 | `achievements` | init brief §18; 05 §12 (out of MVP) | **reserved, empty** |
+| D8 | `characters` | owner instruction (2026-10-30); 05 owns *what* is durable and *when*, **not edited here** | **per-character durable tier** — a map keyed by character id, `§2.9` — **separate store** (§3.3) |
 
-D1–D5 and D7 live in one `profile` record (§3). D6 lives in a separate `settings` record (§3, §10) because it must be isolable (§10.2).
+D1–D5, D7 and D8 live in one `profile` record (§3). D6 lives in a separate `settings` record (§3, §10) because it must be isolable (§10.2).
 
 ### 2.1 D1 Currency
 
@@ -150,7 +152,61 @@ Init brief §18 lists "Achievements" among the persisted set, but MVP scope (bri
 | Per-run `RunStats` (05 §11.1) | Folds into D4 at settle, then discarded with the run | 05 §11.3 |
 | The `RunResult` payload itself | Already folded into D1/D3/D4/D5 by the settle transaction; only `lastSettledRunId` (§11) is kept | 05 §8.2 |
 | Run-scoped reroll/banish budgets, banished-upgrade set | Run-scoped | R-9.10; 05 §1.1 |
+| **Any run-scoped value inside D8** — e.g. a character's in-progress score, its current tier *progress within this run*, its live combination state | **D8 stores only folds of a finished run** (a best, a count, a settled tier); a run-scoped value in D8 is forbidden by §2.9.2 | §2.9.2; §1.1 above |
 | Content records | Never embedded in a save; the save holds **ids** and a `contentVersion` reference | 11 §7.2 |
+
+### 2.9 D8 The per-character durable tier — account-durable, character-scoped
+
+**Why a third tier exists.** `05-progression-meta.md` §1.1 fixes two lanes — **run-scoped** and **durable** — and this document's §2 serialises exactly the durable lane. The owner's instruction names a third: progression that lives *"in the user's character **and** account"*. That is neither of the two existing lanes:
+
+| Lane | Lifetime | Scope | Where it lives |
+|---|---|---|---|
+| Run-scoped (05 §1.1) | one run | the run | nowhere durable — §1.1 above |
+| Account-durable (D1–D5, D7) | the profile | the whole account | `profile` record |
+| **Character-durable (D8, new)** | **the profile — survives a reload** | **one creature, not the account** | **the `characters` store (§3.3)** |
+
+The gap this closes, verified on disk before this change: `ProfileDoc` (§5.1) carries `currency`, `metaUpgrades`, `unlocks`, `statistics`, `progress`, `achievements` and `lastSettledRunId` — **every one of them account-wide**. There was no per-character attachment anywhere in the schema, so a creature's own progression had no home that was durable.
+
+**What D8 is, and what it is not.**
+
+- **It is durable.** A character-tier record survives reload, crash and restart, on the same §1.3 durability goal as the account tier.
+- **It is character-scoped.** Each entry belongs to exactly one creature id, not to the profile. Two creatures carry two independent entries; buying into one does not move the other.
+- **It is *not* run-scoped.** Nothing in D8 may be a value that a run produces and that dies at run end. `§2.9.2` states this as a hard rule, because a per-character tier is exactly the schema that tempts a designer to persist per-run state.
+- **It is *not* account-wide statistics.** `bestRunScore` and `bestSurvivalTimeS` (D4, R-15.1, R-1.13) stay account-wide and are **not** duplicated per character. `§2.9.3` says which of the two a per-character best belongs to.
+- **What a character's *rank* is, and what earns a tier entry, are `05`'s** (`05` owns *what* is durable and *when*; `01` owns every number). This section owns only **where the bytes live**, the **key**, the **default**, and the **failure behaviour**.
+
+#### 2.9.1 D8 shape
+
+| Field | Type | Default | Rule |
+|---|---|---|---|
+| `bestRunScore` | `number` (int ≥ 0) | `0` | personal record; mirrors D4's account-wide field for this creature only |
+| `bestSurvivalTimeS` | `number` (float ≥ 0) | `0` | personal record; as above |
+| `runsCompleted` | `number` (int ≥ 0) | `0` | per-character run count; **never** summed into D4 (that is `statistics.totalRuns`) |
+| `tier` | `number` (int ≥ 0) | `0` | **the per-character durable tier the owner asked for** |
+
+`tier` is typed as a plain non-negative integer with default `0` **and no upper bound declared here**, because the tier *names, thresholds and effects* are `05`'s (owner's scoping choice (b): "a per-character durable tier") and the numbers are `01`'s. This document does not invent a cap; a cap, if `05`/`01` declares one, arrives as an `R-*` ID and is cited here by that ID rather than restated (charter §1). **Escalation E-12.1 records this** (`## Escalations`).
+
+#### 2.9.2 D8 must contain nothing run-scoped — the §1.1 rule, restated as a boundary
+
+**`12:21` — *"Run state is not persisted. Ever."* — is not weakened by this section.** D8 is the schema most likely to test that rule, so the test is stated explicitly:
+
+| If a candidate D8 field is… | Then it |
+|---|---|
+| a run's positions, velocity, health, cooldowns, XP total, level, ability slots, applied-upgrade counts, spawn budget, boss/stage FSM | **is not a D8 field.** It is run-scoped (05 §1.1) and §1.1 above governs it. |
+| `runSeed`, any of the RNG stream states | **is not a D8 field** (R-16.1; `02-simulation.md` §7.3). |
+| a per-run reroll/banish budget or the banished-upgrade set | **is not a D8 field** (R-9.10; 05 §1.1). |
+| an **aggregate of a finished run** — a best, a count, a highest achieved tier | **is a legal D8 field**, because it is a *result* (05 §6), not run state. It is written at settle (§8.1 T1), like every other durable field. |
+
+The permitted shape is therefore exactly the shape D1–D5 already have: **a fold of the frozen `RunResult`, written once at settle.** D8 adds no checkpoint, no per-tick write, and no resume path. **If a future per-character feature wants to persist anything run-scoped, it stops here and escalates** (charter §8) — it does not extend D8.
+
+#### 2.9.3 Which bests are per-character, and which stay account-wide
+
+The same run end updates **both** tiers, and this document must say which number goes where so the two cannot drift:
+
+- **`statistics.bestRunScore` / `bestSurvivalTimeS` (D4)** — account-wide, unchanged, R-15.1/R-1.13, and the *only* fields the hub's statistics screen reads. They are the maximum across **all** characters.
+- **`characters[id].bestRunScore` / `bestSurvivalTimeS` (D8)** — the maximum for **that creature only**.
+- **Invariant (§5.4):** `statistics.bestRunScore == max over all D8 entries of bestRunScore`, and likewise for survival time — repaired in the direction that recomputes the **account** figure from the per-character set. D4 stays the single account-wide source; D8 is a finer slice of it, never a competing one.
+- **`totalRuns`** stays account-wide (R-15.1); `characters[id].runsCompleted` is the per-character slice. The same max/sum relationship does **not** apply to a sum (a run belongs to one character at a time), so `statistics.totalRuns == Σ characters[*].runsCompleted` holds **only** once every settled run has recorded its character id. `§5.4` states the weaker, always-true form that is safe to enforce in MVP.
 
 ---
 
@@ -160,12 +216,13 @@ Init brief §18 lists "Achievements" among the persisted set, but MVP scope (bri
 
 ### 3.1 One record or one record per domain — the decision
 
-**S3.1 (decision): two records, not seven.** The six duplicable progression domains (D1–D5, D7) live in **one** `profile` record; settings (D6) live in **one** `settings` record. Justification:
+**S3.1 (decision): three record *kinds*, not eight.** The six account-wide progression domains (D1–D5, D7) live in **one** `profile` record; settings (D6) live in **one** `settings` record; the per-character tier (D8) lives in **one record per character** in the `characters` store, keyed by character id. Justification:
 
 1. **Atomicity is the requirement, not granularity.** D1–D5 mutate together, always: a single settle transaction writes Essence + unlocks + statistics + progress + `lastSettledRunId` as a unit (05 §8.2, R-18.8), and a purchase writes Essence + one meta level as a unit (05 §9.4). If these lived in five records, "one transaction" would mean a five-store transaction whose partial failure modes are strictly worse than one store's. One record makes the atomic unit the same as the logical unit.
-2. **Load is all-or-nothing anyway.** Every progression domain is read at bootstrap and held in memory (§3.3); nothing requires loading one domain without another. Per-domain records would buy no lazy-load benefit at MVP scale (the whole profile is a few hundred bytes).
+2. **Load is all-or-nothing anyway.** Every progression domain is read at bootstrap and held in memory (§3.4); nothing requires loading one domain without another. Per-domain records would buy no lazy-load benefit at MVP scale (the whole profile is a few hundred bytes).
 3. **The cost of one record is a wider write.** Mitigated because writes are event-driven and rare (R-18.8, §8), not per-frame; rewriting the whole profile on a purchase is well within budget.
 4. **Settings are split out for an independent reason** — a corrupt settings record must not take progression with it (§10). That is the one axis on which separation earns its cost; splitting further does not.
+5. **D8 is a third kind for a *third* independent reason** — its record is keyed by a *character id*, not a fixed string, and its writes are per-character while D1–D5's are per-account (§3.3). It is emphatically **not** a per-domain split of D1–D5's shape (which S3.2 rejects): D8 is one record **per character**, not one record per field-group, and its justification is §3.3.1's four reasons rather than this list's.
 
 **S3.2 (rejected): one record per domain.** Rejected because it converts a one-store atomic transaction into a multi-store one for no benefit (§3.1.1), and because it invites per-domain load partiality that no MVP consumer needs.
 
@@ -180,22 +237,90 @@ A single IndexedDB database, one version, created lazily on first write:
 | `settings` | `"local"` | the `SaveEnvelope<SettingsDoc>` (§4) | player settings |
 | `settings_backup` | `"local"` | the previous good settings envelope | one-deep backup (§9, §10) |
 | `quarantine` | auto-increment | a rejected envelope plus `{ reason, at }` | preserves an unmigratable/corrupt record for debugging without blocking a fresh start (§7, §9) |
+| `characters` | **character content id** | a `SaveEnvelope<CharacterDoc>` (§4) per character | the per-character durable tier (D8, §2.9) |
+| `characters_backup` | **character content id** | the previous good `SaveEnvelope<CharacterDoc>` for that id | one-deep backup for the character tier (§9, §9.6) |
 
-- **Key scheme.** One fixed string key `"local"` per store. MVP is a **single local profile** (no accounts, brief §20; 10-modules §15 D7); an account-scoped key is the future-sync seam (§12) and is **not** built.
-- **`ContentVersion` / id references.** The database name and the object-store names are stable and independent of `contentVersion`; a content change never renames a store.
+- **Key scheme.** One fixed string key `"local"` per store for `profile`/`profile_backup`/`settings`/`settings_backup`; **one key per character id** in `characters`/`characters_backup`. MVP is a **single local profile** (no accounts, brief §20; 10-modules §15 D7); an account-scoped key is the future-sync seam (§12) and is **not** built. *(The per-record keys in the two `characters*` stores are **record** keys within the one local profile, not account scoping — see §3.3.)*
+- **`ContentVersion` / id references.** The database name and the object-store names are stable and independent of `contentVersion`; a content change never renames a store. **This is what makes the `characters` store's key stable across a content rename in the store-name sense — but not in the key-value sense; §3.3.4 states the risk plainly.**
 - **Quarantine cap.** At most `SAVE_QUARANTINE_MAX = 3` quarantined entries are retained (oldest evicted); it is a debug aid, not a feature, and no UI reads it in MVP.
 
-### 3.3 The in-memory cache and its invalidation
+### 3.3 D8 storage — a separate store, keyed by character id
 
-- **One cached copy.** `SaveService` holds the loaded `ProfileDoc` and `SettingsDoc` in memory after `loadProfile()`. All synchronous reads by `ui/hub` and `services/sim-bridge` (10-modules §10 readers) come from this cache; no reader opens IndexedDB.
-- **Mutated in place, then persisted.** A settle or purchase mutates the cached document and then enqueues a write (§8.2). The cache is the read model; IndexedDB is the durable copy.
+**S3.3 (decision): a new object store (`characters` + `characters_backup`), keyed by the character's content id — not a map inside `ProfileDoc`, and not one store for the whole character set.**
+
+#### 3.3.1 Why a separate store rather than a field inside `ProfileDoc`
+
+A map field (`characters: Record<CharacterId, CharacterDoc>`) inside `ProfileDoc` was the smaller change and was rejected. The four reasons, in the order that decided it:
+
+1. **Written when nothing else is.** A rank/personal-record update (§6.9, §8.1 T5) touches **one character's** entry and no account-wide field. A map inside `ProfileDoc` would make every such write rewrite the entire account profile — Essence, unlocks, meta levels, statistics, progress — under a new `integrity` value and a new `updatedAt`. That widens the blast radius of a low-value write across the highest-value data in the save. A separate record makes the atomic unit the same as the logical unit — the §3.1.1 principle, applied to a new axis.
+2. **Blast-radius isolation, the §10.1 argument.** The same argument that splits `settings` out of `ProfileDoc` (§10.1.1) applies with more force here: a corrupt or unmigratable character record must fall back to that character's default **without taking the account's Essence, unlocks and meta levels with it**. As a map field, a structural failure in D8 is a failure in `ProfileDoc` — the one record the whole game depends on.
+3. **The key is the character id.** `characters` natively keys by content id; a map field would nest a `Record<string, …>` inside an envelope whose key is the fixed string `"local"`, so a per-character read or write would deserialise and reserialise every other character's entry to reach one. Keying by id makes "read one character's tier" a single `get(charId)`.
+4. **The store name is stable; the record key is the identity.** `12` §3.2's rule — *"the database name and the object-store names are stable and independent of `contentVersion`; a content change never renames a store"* — is honoured exactly: `characters` is a stable store name, and the **record key** varies. A map field would not have changed that rule, but it would have hidden an id-keyed structure inside a store whose key scheme is documented as one fixed string, which is the kind of undocumented exception this document exists to prevent.
+
+**S3.3 (rejected alternative): one store for the whole character set, holding a single `{ [charId]: CharacterDoc }` value.** Rejected for reason 1 and reason 3: it re-creates the wide-write and whole-set-deserialise problems of the map field while gaining nothing from the store split except a name.
+
+#### 3.3.2 Per-record atomicity — what replaces the one-store transaction
+
+`§8.3`'s write ordering generalises unchanged, **per key**:
+
+```
+tx = db.transaction(["characters", "characters_backup"], "readwrite")
+  old = await tx.objectStore("characters").get(charId)            // 1. current value for THIS id
+  await tx.objectStore("characters_backup").put(old, charId)       // 2. promote to the backup slot
+  await tx.objectStore("characters").put(next, charId)             // 3. write the new envelope
+  await tx.done                                                    // 4. commit — all or nothing
+```
+
+- Each character's record is **independently atomic**. A crash mid-write leaves the prior committed value for that id intact; it cannot touch any other character's entry, and it cannot touch `profile`.
+- **The character tier never needs a multi-store transaction.** A settle (T1) writes the account profile and the character's record — see §6.9 for why these are two transactions and not one, and what that ordering guarantees.
+- **One writer.** `services/save/save-service.ts` remains the sole opener of `characters`/`characters_backup` (R-18.8; `IR-10`; 10-modules §3.2, §6.1). Adding a store adds **no second writer** — this is the §8.4 discipline unchanged. *(Hard rule restated: the single-writer rule stands.)*
+
+#### 3.3.3 Keying decision — the character's content id, and why
+
+**Keyed by the `CharacterDef.id`** — the content id `11-content-schemas.md` §5.1 declares (`id: string`, its example `"emberling"`), the same id `01` R-15.7 and `05` §10.5/§10.6 fix for the MVP roster, and the id `D3` (`unlocks.ownedCreatureIds`) already uses. **No new id type is invented here** — `11` §5.1 owns the record and `10` owns content registration; this document consumes the id as a plain string exactly as §3.2 says saves hold ids.
+
+- **Why the content id and not `modelId`.** `16-object-specs.md` §2.1/§5.18.4 and `11` §5.18.5 item 25 record that the content→presentation **join was broken**: content carries `modelId` while the object roster keys by `objectId`, and `16` D-9/D-10 record that almost no MVP `modelId` is authored (`basic_crawler` carries `"TBD"`). Keying D8 by `modelId` would key durable player data by a field that is currently unauthored and explicitly `"TBD"`. **Keying by the content id is the only choice that is populated today.** (`16` D-3 is resolved and kept as a tombstone; it does not change this.)
+- **Why the content id and not a positional index.** A saved position breaks the moment content is reordered; that is the §1.1-class defect (silent identity drift).
+- **Why the content id and not a display name.** `11` §7.3: *"Renaming is by `name`/`displayName`, not by `id`. Display text is free to change; the id is identity."*
+
+#### 3.3.4 The risk in keying by content id — stated plainly (the `16` D-16 case)
+
+**Content ids are stable *within a shipped build*, and a rename is a delete + add, not an edit.** `11` §7.3 states it outright:
+
+> *"Content ids are stable forever within a shipped build's lifetime. A released id is never repurposed to mean a different thing, and is never silently reused for a new record. Renaming an id is a **delete + add**, and is treated as a save-breaking change."*
+
+So the risk is **real but bounded**, and it has two halves:
+
+1. **A rename orphans the entry.** Under `11` §7.3, `guardian_rootbeast` → `guardian_verdant` (the discrepancy `16` D-16 and `11` §5.18.5 item 27 both escalate and **neither resolves**) is not a rename at all: it is a delete of one id plus an add of another. If a *character* id were ever renamed that way, an existing `characters["old_id"]` entry would be **unreachable** from the new id — the record stays on disk, but nothing reads it, and the player's tier for that creature is silently gone. **For the MVP's three creature ids this has not happened:** `emberling`, `aquafin`, `thornback` are the same strings in `01` R-15.7, `05` §10.5/§10.6, `11` §5.1's example, and `16` §4.1. **The known live discrepancy is a *boss* id, which is not a D8 key.** Whereas a boss id keys `progress.stages`/unlock conditions only.
+2. **The mitigation is the content-migration table that already exists, not a new mechanism.** `§6.6` (`S6.6`, `CONTENT_ID_MIGRATIONS`) is *"the sole mechanism by which an id in a save may change"* (11 §7.4). D8 is a **third id-bearing domain** and is folded into it: `§6.6.1` adds D8 keys to the pre-validation id pass. With no table entry the downgrade is a repairable drop (`§6.10`), not a crash — so a rename is never fatal, only lossy, and the lossy case is the same bounded, logged, no-refund case `§9.4` already accepts for a dropped meta-upgrade key.
+
+**Therefore: keying by content id is safe enough for MVP *because* the failure mode is already covered by §6.6's table and §6.10's drop rule — not because renames do not happen.** If a *character* id ever needs to change, the answer is a table entry, and the first entry in that table is a decision `§6.6`'s `## Deferred` #4 already holds open.
+
+#### 3.3.5 Orphan policy — prune, retain, or migrate
+
+A keyed map can orphan an entry; three policy questions follow, answered separately because they have different answers:
+
+| Question | Policy | Why |
+|---|---|---|
+| A **character id in D8 that no longer resolves** in the running registry | **Repair-with-defaults: drop the entry** (logged), after the §6.6 migration-table pass has had its chance to rewrite it | Mirrors §6.6.3's rule for a dropped `unlocks.ownedCreatureIds` entry and §6.6.1's meta-id rule: a dangling id is a **content-authoring error**, not a player's fault, and is repaired silently rather than made fatal (§7.3 class F3) |
+| A **D8 entry whose character exists but is not owned** — `unlocks.ownedCreatureIds` does not contain the key | **Retain it.** Do **not** prune on load | Unlocks are one-way and never revoked (R-15.7), so this state is only reachable by a repair that dropped an unlock (a content error) or by a hand-edited save. Dropping the entry would convert a **recoverable** content error into **permanent** player-data loss. Retaining is the smaller, reversible option (charter §8); the §5.4 invariant re-adds a resolvable owned creature instead |
+| A **D8 entry whose character was deleted from content and has a §6.6 migration entry** | **Migrate the key** via `CONTENT_ID_MIGRATIONS` before validation; if the target key already exists, **keep the higher of the two values per field** | The table is the sole rename path (11 §7.4). The merge rule is stated because two entries can collide after a rename, and the tie-break must be deterministic and generous to the player rather than "last one wins" |
+| **`"emberling"` absent from D8** on load | **Not an error.** Fill with the D8 default (`§5.3`) | Every domain tolerates absence via defaults (§7.2/§7.4). The starter is granted by D3's invariant (§5.4); D8 follows it |
+
+**No pruning runs on a timer or in the background.** Orphans are handled **only** in the load pipeline's repair step (§7.1 step 6), for the same reason §9.1 gives: *"there is no automatic background corruption scan; detection is entirely on load."* A background sweep would be a second writer path and a scope the brief does not ask for.
+
+### 3.4 The in-memory cache and its invalidation
+
+- **One cached copy.** `SaveService` holds the loaded `ProfileDoc` and `SettingsDoc` in memory after `loadProfile()`. All synchronous reads by `ui/hub` and `ui/sim-bridge` (10-modules §10 readers) come from this cache; no reader opens IndexedDB. *(Corrected: this named `services/sim-bridge`. That module **does not exist** — LAY-1 moved the projection push to L5 `ui/sim-bridge`, since a services-layer module writing `ui/store` would be an upward import (`10-modules.md` §3.2 LAY-1 / IR-5a, §2.3 C19).)*
+- **The character tier is cached too, and lazily.** `CharacterDoc` (D8) is **not** loaded at bootstrap for every character; it is read on demand — at character select (the preview), and at settle for the character that ran. The cache holds a `Map<CharacterId, CharacterDoc>` of the entries actually touched this session. This is the one place the load is **not** all-or-nothing (§3.1.2), because the whole point of per-character records is that a profile with three creatures does not have to parse all three to play one. A cache miss reads one key from one store; misses are non-atomic with respect to each other and never need to be.
+- **Mutated in place, then persisted.** A settle, purchase or tier update mutates the cached document(s) and then enqueues a write (§8.2). The cache is the read model; IndexedDB is the durable copy.
 - **Invalidation points** (the complete list):
   1. **App bootstrap** — the cache is populated fresh from IndexedDB (`loadProfile`), running the load pipeline (§7).
   2. **Failed write** — if a write rejects, the in-memory mutation that produced it is **rolled back** to the last committed snapshot, and the cache re-reads from disk (§8.4). The cache is never left ahead of durable state on a failed write.
   3. **Migration on load** — after a successful migration the cache holds the migrated form and a write-back is enqueued (§6.5); until that write commits, a reload would re-migrate from the old record, which is idempotent (§6.3).
 - **Not an invalidation point: multi-tab.** MVP assumes **one tab**. A second tab reads the profile once at its own bootstrap and does **not** observe another tab's writes (§9.5). Cross-tab coherence is Deferred; no storage event listener, no leader election, is built (`10-modules.md` introduces none).
 
-### 3.4 Bridging async storage and the synchronous sim at run end
+### 3.5 Bridging async storage and the synchronous sim at run end
 
 The sim runs synchronously at a fixed 1/60 s step and **cannot await IndexedDB** (`02-simulation.md` §3.1; the sim must stay headless and timer-free). The bridge is the sequence below, and it is exact:
 
@@ -247,7 +372,7 @@ The checksum is computed over a **canonical serialisation** of `payload` (determ
 
 **It does not buy, and must not be described as buying:**
 
-- **Authenticity or tamper-resistance.** A local single-player save can be edited by the player; the checksum is not a signature and there is no secret key. MVP has no accounts, no leaderboards, no PvP (brief §20), so a tampered save harms only its owner. **This is acceptable and stated deliberately** (charter §6 honesty).
+- **Authenticity or tamper-resistance.** A local single-player save can be edited by the player; the checksum is not a signature and there is no secret key. MVP has no accounts, no leaderboards, no PvP (brief §20), so a tampered save harms only its owner. **This is acceptable and stated deliberately** (charter §6 honesty). **Applied to D8 (§5.5.3): the local rank is a personal record, this argument holds while the rank stays personal, and `17` §7.3 states the exact trigger at which it stops holding. The client-side rank must never be described as an anti-cheat mechanism.**
 - **Schema validity.** A correct checksum says the bytes match what was written, not that the payload is well-formed. Validation is a separate pipeline step (§7).
 - **Protection against a bug that writes a wrong-but-consistent value.** If the code computes a bad profile and checksums it, the checksum passes. Only validation of the payload's invariants (§7.4) catches that.
 - **A strong guarantee across engines.** Like `02-simulation.md` §7.4, cross-engine equality is not asserted; the checksum is computed and verified in the same runtime.
@@ -283,11 +408,28 @@ The checksum is computed over a **canonical serialisation** of `payload` (determ
 
 `lastSettledRunId` (§11) rides inside the profile payload. A `settings` record uses the same envelope shape with a different payload (§5.2).
 
+**A D8 record uses the same envelope, with the character id as the store key** (§3.3, §5.1) — the envelope is not narrowed or specialised for D8:
+
+```json
+{
+  "saveVersion": "1.1",
+  "domainSchemas": { "characters": "1.0" },
+  "contentVersion": "c7a1f0e2…",
+  "createdAt": 1793000000000,
+  "updatedAt": 1793040000000,
+  "integrity": { "algo": "fnv1a64", "value": "3d81ba0c5f7a2210" },
+  "payload": { "bestRunScore": 9800, "bestSurvivalTimeS": 612.0, "runsCompleted": 5, "tier": 2 }
+}
+```
+stored at `characters["emberling"]`, with its previous value at `characters_backup["emberling"]`. **The payload carries no `id` field** — the store key is the identity (§5.1), and the envelope `integrity` covers the payload exactly as it does for the profile (§4.2). **The `domainSchemas` map is per-record and contains only the domains that record holds**; a `characters` entry names `characters` alone, and the profile's map is unchanged by D8's existence (§6.7.5).
+
 ---
 
 ## 5. Per-domain schemas
 
 The concrete shapes. §2 gave each field's type, default and rule in tables; this section gives the interfaces so a reader has the shapes in one place. Field names are copied **verbatim** from `05-progression-meta.md` §11.1 (statistics) and R-15.5/R-15.7; nothing is renamed.
+
+### 5.1 The profile and character payloads
 
 ```ts
 // services/save/types.ts — type sketches only (no bodies)
@@ -330,7 +472,20 @@ interface ProfileDoc {
   achievements: AchievementsDoc;        // {}
   lastSettledRunId: number;             // u32; 0 = no run settled yet (§11)
 }
+
+/** D8 — ONE per character, in the `characters` store, keyed by CharacterDef.id (§2.9, §3.3) */
+interface CharacterDoc {
+  bestRunScore: number;                 // int ≥ 0; personal record for THIS creature
+  bestSurvivalTimeS: number;            // float ≥ 0; personal record for THIS creature
+  runsCompleted: number;                // int ≥ 0; per-character run count
+  tier: number;                         // int ≥ 0; the per-character durable tier (§2.9.1).
+                                        // No cap declared here — 05 owns the tier model and 01
+                                        // owns the number (Escalation E-12.1). The record's KEY
+                                        // is the id; no `id` field is duplicated inside it.
+}
 ```
+
+**D8 is one record per character, and the envelope's key is its identity.** Unlike `ProfileDoc` — where the key is the fixed string `"local"` — a `CharacterDoc` envelope is stored under the character id, so the id is **not** repeated as a field inside the payload (a duplicated identity can disagree with its own key; the key is authoritative).
 
 ### 5.2 The settings payload
 
@@ -359,6 +514,15 @@ A fresh profile is constructed by `defaultProfile()` (§7.2), not by patching a 
 
 `defaultSettings()` yields `{ camSensitivity: 1.0, difficulty: "normal", reduceMotion: false }`.
 
+`defaultCharacter()` yields the D8 default for one creature — the same object for every creature, since no D8 value is creature-specific in shape:
+
+```
+{ bestRunScore: 0, bestSurvivalTimeS: 0, runsCompleted: 0, tier: 0 }
+```
+
+- **`defaultProfile()` does not create D8 entries.** A fresh profile has exactly one owned creature and **zero** `characters` records. A character's D8 record is created **on first write** for that character (§8.1 T1/T5), never eagerly, never for all three creatures. A missing `characters[id]` entry reads as `defaultCharacter()` — the same "missing key reads as the default" rule §2.2 already uses for a missing meta-upgrade key, and the same rule §7.4 states for a missing whole domain.
+- **Consequence, stated so it is not a surprise:** a profile that has never played `aquafin` has no `aquafin` record at all, and reading its tier yields `0` without any write. **No write is performed merely to materialise a default** — that would be a write with no player-visible cause (R-18.8: writes happen on discrete events, not on reads).
+
 ### 5.4 Cross-domain invariants (checked on load, §7.4)
 
 | Invariant | Repaired by |
@@ -369,6 +533,53 @@ A fresh profile is constructed by `defaultProfile()` (§7.2), not by patching a 
 | `unlocks.ownedCreatureIds` sorted, unique | sort + dedupe |
 | every `metaUpgrades.levels` key ∈ the registry's `MetaUpgradeId` set; values clamped `[0, META_UPGRADE_LEVEL_MAX]` | drop unknown keys (with a content-migration lookup first, §6.6), clamp values |
 | `currency.essenceBalance ≥ 0` | clamp to 0 |
+| every `characters` key ∈ the running registry's `CharacterDef.id` set | drop the entry (after the §6.6 migration lookup, §3.3.5), logged |
+| `statistics.bestRunScore == max(chars[*].bestRunScore)` and `statistics.bestSurvivalTimeS == max(chars[*].bestSurvivalTimeS)`, over the **account**'s owned creatures | recompute the **account** figure (D4) from D8; a D8 value above the account value is **never** accepted as a repair direction — see §2.9.3 |
+| `characters[*].bestRunScore ≥ 0`, `bestSurvivalTimeS ≥ 0`, `runsCompleted ≥ 0`, `tier ≥ 0` | clamp each to 0 |
+| `characters[*].runsCompleted ≤ statistics.totalRuns` | clamp `runsCompleted` down; **never** raise `totalRuns` from D8 (a per-character slice cannot enlarge the account total) |
+
+### 5.5 The local rank — where it is stored, and what it is not
+
+**What this section owns, and what it does not.** `05-progression-meta.md` owns **what a rank is** — the tier model, its thresholds, its effects, and whether a "rank" is a name, a number, or a label. `17-backend-and-services.md` owns the **server leaderboard** (post-MVP, §12). **This document owns only where the local rank's bytes live**, whether they are backed up, and what honesty statement attaches to them.
+
+#### 5.5.1 Storage decision (S5.5): the rank is a field on the character tier, in `characters[charId]`
+
+The local rank/record lives **inside D8's `CharacterDoc`**, in the `characters` store keyed by character id — **not** a new field on `ProfileDoc`, and **not** a new store.
+
+| Candidate | Verdict | Why |
+|---|---|---|
+| `CharacterDoc.tier` + `bestRunScore` / `bestSurvivalTimeS` (D8) | **chosen** | The tier is per-character by the owner's scoping choice (b) — *"a per-character durable tier"* — and a personal best is naturally per-character too. It rides the record that is already written exactly when a rank can change (T1/T5, §8.1), with the backup (§9.6) and repair (§6.10) paths already in place. **No new mechanism.** |
+| A `rank` field on `ProfileDoc` (D1–D5 style) | rejected | The owner's choice (b) is explicitly per-character; an account-wide rank field would contradict it and would put a low-value, frequently-moving number inside the record whose corruption is catastrophic (§3.3.1.2). |
+| A dedicated `ranks` store | rejected | It would duplicate D8's keying, backup, repair and migration story for a value that is *already* per-character. A second keyed store for the same key is complexity with no new axis — the `S3.2`-rejected shape, one level down. |
+| A derived, non-persisted rank (recomputed from `bestRunScore` on read) | rejected **as the only home** | If `05` defines the rank as a pure function of a persisted best, then persisting `tier` is redundant — but the owner asked for a **durable tier**, and a tier that is recomputed cannot be redefined by `05` later without rewriting history. `§2.9.1` stores it; `05` may still *derive* a display label from it. **The stored value is the durable fact; any label is `05`'s projection of it.** |
+
+#### 5.5.2 Backup and quarantine: yes, both
+
+The local rank rides `characters[charId]`, so it participates in §9.6 **exactly**: per-key one-deep backup (`characters_backup[charId]`), quarantine on a rejected envelope, the same `SAVE_QUARANTINE_MAX` cap, the same no-UI rule, and the same character-scoped recovery notice. **No separate statement is needed, and none is made** — this is the whole benefit of storing the rank in D8 rather than beside it.
+
+#### 5.5.3 The honesty constraint — a client-held rank is **not** an anti-cheat mechanism
+
+This is the load-bearing statement of the section, and it is a **direct continuation of `12` §4.2's existing argument**, quoted here because D8 is the first feature that could be mistaken for a trust boundary:
+
+> **§4.2, `12-save.md:250`** *(the line number as `17` cites it; after this change the sentence sits at line 375 — see **E-12.6**)*: *"**Authenticity or tamper-resistance.** A local single-player save can be edited by the player; the checksum is not a signature and there is no secret key. MVP has no accounts, no leaderboards, no PvP (brief §20), so a tampered save harms only its owner. **This is acceptable and stated deliberately** (charter §6 honesty)."*
+
+**That reasoning holds for D8 only while the rank is personal — and this document states the condition rather than asserting the conclusion.**
+
+- **The local rank is a *personal record*, stored on the player's own device, under the player's own control.** A player can edit it. The FNV-1a integrity value (§4.2) detects **truncation and bit-flips**, which is its real job; it is **not a signature**, it carries **no secret key**, and a player who edits their own IndexedDB can produce a rank that checksums correctly. **§4.2's list of what the checksum does *not* buy applies to D8 in full, unchanged, with no new exemption.**
+- **Therefore the local rank must not be used as an anti-cheat mechanism, and must not be described as one.** It is a convenience: the player's own record of their own progress, on their own machine, which *"harms only its owner"* when tampered with.
+- **What makes a ranking trustworthy is the server leaderboard — `17`'s, and post-MVP.** `17-backend-and-services.md` §7.3 states the exact trigger at which §4.2's reasoning *stops* holding: *"**That reasoning is correct today and becomes false the moment T3 fires.**"* — where `17` **T3** is *"a leaderboard, a shared score, or any second participant is wanted"* (`17:55`). At that point `17` §7.3 requires that *"any value that is compared between players, or that affects another player, must be authored or validated server-side"*. **This document does not design that**, does not add an endpoint, and adds **no** client-side validation that would pretend to make a local rank trustworthy. Building such a thing in MVP would be **fake functionality** (charter §5): a control that appears to enforce something it cannot.
+- **The boundary is therefore:** *local rank = personal record, client-held, not trustworthy across players; server leaderboard = `17`'s, post-MVP, and the only thing that can make a ranking trustworthy.* **MVP ships the first and only the first.**
+
+**Finding / escalation.** Storing a personal record is trivial, and the design above is that trivial case. **If `05` (or any later doc) names the rank as anything that is compared *between* players, or implies a trustworthy ladder, that is a finding to escalate — not something this document may satisfy locally.** A trustworthy ladder requires `17`'s server authority, accounts, and conflict resolution (which §12.2 explicitly does **not** design, and which `17` **E7** flags as load-bearing once accounts exist). **Escalation E-12.3 records the boundary and the condition under which it must be revisited.**
+
+> **Cross-reference, not a design (per the owner's scoping choice (a)):** the server half of ranking is server-authoritative progression, and it is `17`'s. `17` §7.1 already places it: *"**Durable account record** (the account's progression, when accounts exist) → **Server DB** … It must survive the device. That is the entire reason it is on the server."* `12` cites that split; it does not re-specify it.
+
+#### 5.5.4 What the local rank does NOT change
+
+- **No accounts, no auth, no cloud sync, no server.** Unchanged from §12.3 and 10-modules §15 D7.
+- **No new write path.** A rank change is T1 (normal) or T5 (§8.1.1) — the existing triggers, not a new one.
+- **No run-state persistence.** The rank is a fold of the frozen `RunResult` (§2.9.2). It is written **once, at settle**, and nothing run-scoped is stored to compute it.
+- **No new `R-*` ID.** The tier's numbers and thresholds, if they need an ID, are `01`'s to mint — **Escalation E-12.1**.
 
 ---
 
@@ -498,16 +709,91 @@ const CONTENT_ID_MIGRATIONS: ContentIdMigration[] = [ /* EMPTY in MVP */ ];
 
 **Rule (S6.6) — what happens when a save references content that no longer exists:**
 
-1. The save holds **ids only**, never content records (11 §7.2). In MVP the only content ids a *save* can hold are **meta ids**: `unlocks.ownedCreatureIds` (D3, creature ids), `metaUpgrades.levels` keys (D2, `MetaUpgradeId`), and `progress.stages` keys (D5, `StageId`). *(It holds **no** run ids: there is no saved run, §1.1.)*
+1. The save holds **ids only**, never content records (11 §7.2). In MVP the only content ids a *save* can hold are **meta ids**: `unlocks.ownedCreatureIds` (D3, creature ids), `metaUpgrades.levels` keys (D2, `MetaUpgradeId`), `progress.stages` keys (D5, `StageId`), and — **added by this change — the `characters` store's record keys (D8, character ids, §6.6.1)**. *(It holds **no** run ids: there is no saved run, §1.1.)*
 2. **Before validation**, the loader applies `CONTENT_ID_MIGRATIONS` to every id the save holds, rewriting `fromId → toId` **only when** the migration entry's `sinceContentVersion` is **newer** than the save's `contentVersion` (i.e. the rename happened after the save was written). This is the sole mechanism by which an id in a save may change.
 3. **After** the table is applied, each remaining id is resolved against the **running** registry (via the same id-existence check 11 §6.3 uses). Then:
    - **An id in D2 (`metaUpgrades.levels`) that no longer resolves → drop that key** (a removed meta upgrade; its Essence is *not* refunded in MVP — stated plainly in §9.4 as an accepted, bounded loss). Repaired silently; not fatal (§7.3 class F3).
    - **An id in D5 (`progress.stages`) that no longer resolves → drop that entry**, and `statistics.stagesCompleted` is recomputed from what remains (§5.4).
    - **An id in D3 (`unlocks.ownedCreatureIds`) that no longer resolves → drop that entry**, *except* `"emberling"`, which is re-added by the §5.4 starter invariant. Dropping an owned creature is a **content-authoring error**, not a player's fault; it is a repair-with-defaults outcome and is logged, not surfaced as an error.
+   - **A key in D8 (the `characters` store) that no longer resolves → drop that record** (logged), per `§3.3.5`. This is the same repair class as D2/D3/D5 and is deliberately **not** fatal.
 4. **The sim never invents a replacement** (11 §7.3): the table is the only rename path, and it is explicit data. A save that names an id the table and the registry cannot resolve does **not** get a best-guess substitute.
 5. **A `contentVersion` mismatch is reported, not fatal** (11 §7.2). The loader logs `{ savedContentVersion, runningContentVersion }`; if every id still resolves, the profile loads normally. This is the MVP's whole content-version story: **report + resolve ids + consult the (empty) table.**
 
+#### 6.6.1 The D8 key pass — where the migration table meets a keyed store
+
+The `characters` store adds a case §6.6 did not previously cover: a **record key** is an id, not a field value. The loader therefore runs the table over D8 keys explicitly, in this order, before validation:
+
+1. **Enumerate keys.** `getAllKeys("characters")` — the store is keyed by character id (§3.3.3), and only the keys are needed for this pass.
+2. **Rewrite.** For each key, apply `CONTENT_ID_MIGRATIONS` subject to the same `sinceContentVersion` gate as step 2 above. This is the **same table, not a new one** — D8 is a consumer of the mechanism §6.6 owns, per the owner-branded "integrate, do not duplicate" rule.
+3. **Collision.** If a rewritten key collides with an existing key in the store, **merge per field with `max()`** (§3.3.5), writing one record and deleting the other **inside the one repair transaction** — never leaving both.
+4. **Resolve.** A key whose id does not resolve against the running registry after the table pass is dropped (§6.6.3, §3.3.5). A dropped record is retained in `quarantine` only if the drop removed a non-default value; a default-only record is simply deleted (§7.3 F3 note — the same "removal of earned data is not silent" principle).
+
+**Why this is a `getAllKeys` pass and not a per-record migration.** The content-migration table is applied **once, at the load boundary**, and the store's keys are the ids it must rewrite (11 §7.4: *"applied at the save-load boundary, never inside the sim"*). Running it lazily on first access instead would make the outcome depend on **which screen the player visits first** — a non-deterministic repair, and a second place the table is consulted. One pass, at load, in the loader (§7.1).
+
 > **Note to 11 (recorded here, not diverged silently).** `11-content-schemas.md` §7.2 says "the run resumes if every id it references still resolves." In the MVP there is **no saved run to resume** (§1.1): a save persists no run state, so no `contentVersion` mismatch can block *resuming a run*. The mismatch affects only the **meta ids** above. 11's sentence is therefore correct in spirit (ids must resolve) but its "run resumes" clause is inapplicable to `12-save.md`'s artefact; see `## Deferred`.
+
+### 6.7 Does the envelope `saveVersion` bump? — the decision, by §6.1's own rule
+
+**Decision (S6.7): `saveVersion` does NOT bump for D8, and `SAVE_VERSION` stays where it is. The change is an additive `minor`-class change that §6.1's comparison rule already makes readable without a step.**
+
+The reasoning, applied from this document's own rules rather than invented:
+
+1. **§6.1's comparison rule is the test.** *"A `major` difference is **breaking** (a migration step is required, §6.3). A `minor` difference is **additive** (a new optional field with a default; readable without a step)."* D8 is, for the **existing** `ProfileDoc`, **no change at all** — see point 2. For the new store it is a **new record kind that simply does not exist in an older save**, which is exactly the §7.4 *"a **missing whole domain** … is filled with its default"* case, and exactly what the `1.0 → 1.1` worked example (§6.5) does for `progress` and `achievements`.
+2. **`ProfileDoc`'s shape is unchanged.** D8 is **not** a field of `ProfileDoc` (§3.3.1). An existing v-current `profile` record is byte-for-byte the shape the current build expects. **There is nothing for a migration step to do to it.** A step exists to *transform* a shape; a step that transforms nothing is not a step.
+3. **§6.3.4 forbids a no-op step anyway.** *"A step moves `N → N+1` only."* Inventing `migrate_1_1_to_1_2` that copies its input unchanged and adds an empty store would (a) violate §6.4's *"migrating an already-current record runs zero steps"* spirit, (b) put a version in the chain that no shipped build ever wrote, and (c) create a `1.1` record variant that never existed on disk — the §13.3 fixture rule says a fixture is *"a literal record as that version actually wrote it"*, and a fabricated version has no honest fixture.
+4. **The one thing that genuinely changes a shape is a *future* per-character field** — and §6.1's rule governs it then. A field added to `CharacterDoc` later is a `minor` add (default-filled, readable without a step); a field *removed* or *retyped* is a `major` bump and a step. **D8's introduction is neither**: it introduces a record kind that a reader either finds (and reads) or does not find (and defaults).
+5. **What *does* move is `domainSchemas` — and only for the new domain.** Per §6.2, *"a domain's `schemaVersion` starts at `"1.0"` and changes when that domain's **shape** changes."* The `characters` domain therefore appears in `domainSchemas` as `"characters": "1.0"` on the next write of a **migrated or newly-written** record. Existing `profile` records keep their existing map; `domainSchemas` is *"informational/diagnostic in MVP"* (§6.2) and its absence of a `characters` key can never fail a load.
+
+**The explicit statement, so nobody has to infer it:** *introducing D8 changes no existing record's shape, therefore `saveVersion` does not move, therefore no migration step is authored, therefore the chain in §6.3 gains no entry.* This is the same judgement §6.5 records for the `1.1` step's *additions* — except that here **not even an existing record's shape changes**, so there is no step at all.
+
+**When `saveVersion` *would* bump (stated to prevent a future reader guessing):** if D8 were instead folded into `ProfileDoc` as a map field — the rejected S3.3 alternative — that **would** change `ProfileDoc`'s shape and would then need a `1.1 → 1.2` step adding the field. **The store choice is what buys the no-bump migration story.** That is a second, independent reason for §3.3.1 and it is recorded here so the two decisions are tied together rather than separately re-litigated.
+
+### 6.8 What happens to an existing v-current save with no character tier
+
+**The single most important outcome of this change, stated first: an existing save is NEVER rejected, and nothing it already holds is lost. It loads exactly as it does today.**
+
+Concretely, for a save written by the current build **before** D8 existed:
+
+| Question | Answer |
+|---|---|
+| Does it load? | **Yes, unchanged.** `ProfileDoc` has the same shape (§6.7.2); the loader's step 1–6 pipeline (§7.1) behaves identically. |
+| Does its `saveVersion` make it F4 ("newer than the build")? | **No.** `SAVE_VERSION` does not move (§6.7), so the record is **equal**, not newer. The downgrade guard is untouched. |
+| Does it make it F5 (migration failure)? | **No.** No step is required or attempted; the chain runs **zero** steps (§6.3.5). |
+| What does the character tier read as? | `defaultCharacter()` — `{ bestRunScore: 0, bestSurvivalTimeS: 0, runsCompleted: 0, tier: 0 }` — for **every** character, because no `characters[id]` record exists and a missing record reads as the default (§5.3). |
+| Is the account tier affected? | **No.** Essence, meta levels, unlocks, statistics and progress are read from the same `profile` record, unchanged. |
+| Is a write forced? | **No, not at load.** The load pipeline writes back only if a migration ran or repair changed the document (§7.1 step 7). A clean existing save yields **no write** — so merely launching the new build does not rewrite a player's profile. **A D8 record is created on the first event that actually produces one** (T1/T5, §8.1). |
+| What about a save from `1.0` (older)? | It still runs `1.0 → 1.1` exactly as §6.5 specifies, and then behaves as the row above. **D8 adds no step and changes no existing step's output.** |
+
+**The player-visible consequence is nil.** Nothing is displayed as lost, no notice fires, and no recovery path is entered. This satisfies §1.3's durability goal and §7.5's *"never claim progress was kept when it was lost"* trivially — because nothing was lost.
+
+**A subtlety worth stating, because it is the one way this could have gone wrong:** the temptation was to *materialise* D8 entries at load (walk `unlocks.ownedCreatureIds` and write a default record for each). **That is explicitly rejected.** It would (a) be a write on a read path, (b) fire a write on **every** bootstrap for every existing player, under a new `integrity` value — a wide rewrite of storage for zero player-visible gain, and (c) mean a load-time write whose failure could roll back a profile that was perfectly healthy. **Defaults are read, never written** (§5.3).
+
+### 6.9 The settle's two transactions — account profile and character record
+
+When a run settles, **two** records change: `profile` (D1–D5) and `characters[charId]` (D8). This section states how, in the order that keeps §11's anti-double-commit invariant intact.
+
+1. **They are two transactions, not one, and that is deliberate.** §8.3 states *"multi-store atomicity is not needed"* for the existing split; D8 extends the same reasoning. Both writes are serialised on `SaveService`'s queue (§8.4), so they cannot interleave with another settle.
+2. **Order: `profile` first, then `characters[charId]`.** The account record is the **authority** (§2.9.3); the character record is a finer slice of it. Writing the authority first means a crash between the two leaves the **account** state correct and the character record one settle stale — a bounded, self-healing discrepancy, because the *next* settle for that character rewrites its bests from the same run-derived maxima. The reverse order could leave a character record ahead of the account truth it is derived from.
+3. **`lastSettledRunId` lives in the `profile` write (§11.1) and is unchanged by D8.** The anti-double-commit mechanism therefore keeps working exactly as §11.3 specifies: `lastSettledRunId == result.runId` **iff** the run was banked. **D8 adds no second idempotency key and no second guard.**
+4. **The crash window.** If the crash lands between the two commits, a reload sees: account tier settled, character record **not** updated for that run. That is inside §9.4's *"bounded"* class — it is the same run whose settle was interrupted, and §11.3 already states that run's outcome. **It is never a double-bank** (§11.3's invariant holds: the guard is in the `profile` write, which either committed or did not).
+5. **Why not one multi-store transaction.** It would make D8's low-value per-character write able to abort the account settle — inverting the blast-radius argument of §3.3.1.2. A character record that fails to write must never roll back banked Essence.
+
+### 6.10 D8 failure isolation — a bad character record does not take the account with it
+
+Per §3.3.1.2 and §10.1.1's blast-radius principle, D8 fails **independently** of the profile:
+
+| D8 failure | Outcome | Account tier |
+|---|---|---|
+| `characters[id]` integrity mismatch (F2) | try `characters_backup[id]` (§9.6); if it passes, load it and treat the primary as corrupt; if both fail, **repair-with-defaults for that character only** (`defaultCharacter()`), and quarantine the bad record | **untouched — loads normally** |
+| `characters[id]` envelope will not decode (F2) | as above | **untouched** |
+| `characters[id]` validation finds missing/out-of-range fields (F3) | **repair-with-defaults** per field (§7.4): clamp, default, drop | **untouched** |
+| `characters[id]` `saveVersion` newer than the build (F4) | **drop that character's record only** and read it as `defaultCharacter()`; quarantine a copy; tell the player in one line | **untouched** — the account profile is unaffected |
+| `characters[id]` migration step throws (F5) | **drop that character's record only**; quarantine; one-line notice | **untouched** |
+| The **`characters` store** is missing or unreadable entirely (F1-class) | every character reads as `defaultCharacter()`; the profile builds its own records on the next settle | **untouched** — and **no fresh profile is started** |
+
+**The rule, stated plainly:** the **profile** is the only record whose loss is catastrophic, so a D8 failure **never** escalates to a fresh `defaultProfile()`. §7.3's F4/F5/F6 "refuse-and-start-fresh" outcomes are **scoped to the record that failed**; for D8 the scope is **one character**, and the game proceeds. This is a narrower failure consequence than settings (§10.2), which is the correct ordering: settings are less valuable than progression but simpler, and D8 is more valuable than settings but per-record.
+
+> **F4 on a per-record store, resolved.** §7.3's F4 is written for the single `profile` record ("refuse-and-start-fresh"). Applied literally to a per-character store it would mean one future-versioned character record wipes the whole profile — unacceptable. **S6.10 sets the per-record meaning: F4/F5 on a `characters` entry drops that entry, not the profile.** The `profile` and `settings` records keep F4/F5's existing whole-record meaning. This is a scoping clarification of the existing classes, not a new class and not a new `R-*` ID.
 
 ---
 
@@ -515,7 +801,7 @@ const CONTENT_ID_MIGRATIONS: ContentIdMigration[] = [ /* EMPTY in MVP */ ];
 
 ### 7.1 The load pipeline, step by step
 
-`loadProfile()` (and `loadSettings()`) run this ordered pipeline. Each step either proceeds, repairs, or aborts per §7.3. The pipeline is a pure sequence over data plus two storage reads; it makes no gameplay decision and touches no sim.
+`loadProfile()` (and `loadSettings()`) run this ordered pipeline. Each step either proceeds, repairs, or aborts per §7.3. The pipeline is a pure sequence over data plus storage reads (`profile`; `settings` for `loadSettings()`; `characters` keys eagerly and `characters[id]` on demand, step 9); it makes no gameplay decision and touches no sim.
 
 1. **Read.** Read the `profile` record from the `profile` object store. **Nothing is parsed or trusted yet.** If the read itself fails (store missing, quota error, `indexedDB` unavailable), treat as F1 (§7.3).
 2. **Integrity check.** Decode the envelope; recompute the canonical FNV-1a over `payload`; compare to `envelope.integrity.value`. Mismatch → F2. (An envelope that does not decode at all → F2.)
@@ -523,14 +809,17 @@ const CONTENT_ID_MIGRATIONS: ContentIdMigration[] = [ /* EMPTY in MVP */ ];
 4. **Migrate.** Run the chain (§6.3) from the record's `saveVersion` to the build's `SAVE_VERSION`, step by step, in memory. Any step throws or a gap exists → F5. On success, `payload` is now current-shape; `saveVersion` is current.
 5. **Validate.** Structural validation of `payload` against the current domain schemas: field presence and types, enum membership, ranges. Collect **all** errors (do not stop at the first). Classify each per §7.4.
 6. **Repair.** Apply the repair rules of §7.4 (fill missing fields with defaults, clamp out-of-range values, drop unknown fields, apply the content-id pass of §6.6, enforce the §5.4 cross-domain invariants). Repair never invents data the player earned; it only restores declared defaults or recomputes a derivable value.
-7. **Hand to app.** Return the validated, repaired `ProfileDoc`, install it into the in-memory cache (§3.3), publish it to `ui`/`sim-bridge`. If any **write-back** was earned (a migration ran, or repair changed the document), enqueue one profile write (§8); if nothing changed, no write.
+7. **Hand to app.** Return the validated, repaired `ProfileDoc`, install it into the in-memory cache (§3.4), publish it to `ui`/`sim-bridge`. If any **write-back** was earned (a migration ran, or repair changed the document), enqueue one profile write (§8); if nothing changed, no write.
 8. **Recompute derived + invariant pass.** `creaturesUnlocked` and `stagesCompleted` are recomputed from D3/D5 (§5.4) as part of step 6; this step records the outcome (repaired / clean) for the diagnostics log.
+9. **D8 pass (keys, then records on demand).** *Added by §3.3/§6.6.1.* The loader runs the **§6.6.1 key pass** over `characters` (`getAllKeys`, migration-table rewrite, collision merge, unresolvable-key drop) as part of step 6, because a key rewrite must happen **before** the D8 entries are validated. **The records themselves are read lazily** (§3.4), not at bootstrap: a `CharacterDoc` is loaded on demand for the character being previewed or settled, and each such load runs steps 2–6 **scoped to that one record**. A D8 failure never aborts the profile load (§6.10); it is reported through the same diagnostics channel with the character id as the path.
+   - **Why the key pass is eager and the records are lazy.** The migration table is applied **once, at the load boundary** (11 §7.4), so a rewritten key must be settled before anything reads the store — otherwise the outcome depends on which screen the player visits first (§6.6.1). Reading the *values* eagerly would buy nothing: an untouched character's record is not needed to play, and reading all of them would reintroduce the all-or-nothing load the store split exists to avoid.
+   - **A write-back for D8 is enqueued only for the entries actually loaded and repaired**, never for the whole store — so a repair of one character never rewrites the other two.
 
 Validation happens **before** any run can start, and the loader is the only place a save is validated — mirroring `11-content-schemas.md` §2.2's "validate once, then trust" for content, applied to the save.
 
 ### 7.2 Defaults
 
-Defaults come from exactly two constructors, never ad hoc: `defaultProfile()` (§5.3) for a whole missing profile, and the per-field defaults tabulated in §2 for a missing field within an existing domain. A default is always the rulebook-minimal value: Essence `0` (R-15.4), every meta level `0` (R-15.5), unlocks `["emberling"]` (R-15.7, 05 §10.6), every statistic `0` (R-15.1), settings `{1.0, "normal", false}` (R-4.2, R-11.5, R-14.11). No default is invented where a rulebook value exists; no default is a fabricated achievement.
+Defaults come from exactly **three** constructors, never ad hoc: `defaultProfile()` (§5.3) for a whole missing profile, `defaultCharacter()` (§5.3) for a missing or unusable `characters[id]` entry, and the per-field defaults tabulated in §2 for a missing field within an existing domain. A default is always the rulebook-minimal value: Essence `0` (R-15.4), every meta level `0` (R-15.5), unlocks `["emberling"]` (R-15.7, 05 §10.6), every statistic `0` (R-15.1), settings `{1.0, "normal", false}` (R-4.2, R-11.5, R-14.11), and every D8 value `0` (§2.9.1). No default is invented where a rulebook value exists; no default is a fabricated achievement. **A D8 default is read, never written** — a missing `characters[id]` entry is materialised only by a real gameplay event (§5.3, §6.8).
 
 ### 7.3 Failure classes and their outcomes
 
@@ -545,7 +834,9 @@ Each class states the outcome (repair-with-defaults / partial recovery / refuse-
 | **F5** | a migration step throws, or no step bridges the gap | **refuse-and-start-fresh** — original untouched, quarantined copy taken | "Your saved progress is from an older format we couldn't upgrade. A fresh profile was started; your old save is kept for support." |
 | **F6** | integrity bad **and** backup bad (primary + backup both unusable) | **refuse-and-start-fresh** — both quarantined | "Your saved progress could not be read. A fresh profile was started." |
 
-**F3 note.** Repair is silent in the common case (a missing optional field filled with its default, an unknown future field dropped). It is **not** silent when repair *removes earned data* — a dropped meta-upgrade key or a dropped owned creature — in which case the loader logs it and, if the removed item is player-visible (an owned creature), shows a one-line note ("One unlock referenced content that is no longer present."). No repair ever fabricates a replacement.
+**F3 note.** Repair is silent in the common case (a missing optional field filled with its default, an unknown future field dropped). It is **not** silent when repair *removes earned data* — a dropped meta-upgrade key, a dropped owned creature, **or a dropped `characters[id]` record that held non-default values** — in which case the loader logs it and, if the removed item is player-visible (an owned creature, or a character's rank/personal best), shows a one-line note ("One unlock referenced content that is no longer present."). No repair ever fabricates a replacement. **A dropped D8 record that held only defaults is deleted silently** — nothing the player earned was removed.
+
+**Scope note — which record a class applies to (§6.10).** F1–F6 above are written for the single `profile` record. Applied to the **`characters` store** they are **per record**: F1 reads one character as `defaultCharacter()`; F2 tries `characters_backup[id]`; F4/F5 **drop that character's entry** rather than starting a fresh profile; F6 resets **that character** to its default. **A D8 failure never produces a fresh `defaultProfile()`** and never blocks play. The `settings` record keeps the whole-record meaning §10.2 gives it. This is a scoping clarification of the existing classes — **no new class, no new `R-*` ID**.
 
 ### 7.4 Per-case rules: unknown fields, missing fields, out-of-range
 
@@ -582,23 +873,38 @@ Each class states the outcome (repair-with-defaults / partial recovery / refuse-
 
 ### 8.1 Trigger points — the complete list
 
-A durable write happens on **exactly four** events, and no others:
+A durable write happens on **exactly five** events, and no others:
 
 | # | Trigger | Writes | Rule |
 |---|---|---|---|
-| T1 | **Run end** — `RUN_RESULTS` reached and `RunResult` frozen, handed to `SaveService.settleRun` | profile (D1–D5 + `lastSettledRunId`) | R-15.4, R-18.8; 05 §8.2 |
+| T1 | **Run end** — `RUN_RESULTS` reached and `RunResult` frozen, handed to `SaveService.settleRun` | profile (D1–D5 + `lastSettledRunId`) **and** `characters[charId]` (D8) | R-15.4, R-18.8; 05 §8.2; §6.9 |
 | T2 | **Meta purchase** — a permanent upgrade is bought in the hub | profile (`essenceBalance` ↓, one `levels[id]` ↑) | 05 §9.4 |
 | T3 | **Settings change** — cam sensitivity, difficulty, reduce-motion | settings record only | R-4.2, R-11.5, R-14.11 |
-| T4 | **Migration/repair write-back** — the load pipeline changed the document | profile (and/or settings) | §7.1 step 7 |
+| T4 | **Migration/repair write-back** — the load pipeline changed the document | profile (and/or settings), and **`characters[*]`** for any D8 entry the load repaired | §7.1 step 7 |
+| T5 | **Local rank / character-tier update** — a personal record or a per-character tier moves (a new best, a first completion, a tier crossing) | `characters[charId]` **only** | §2.9; owner instruction (ranking, 2026-10-30) |
 
-**Unlocks do not have their own trigger.** An unlock is earned only at run end (R-15.7 conditions are run outcomes: complete a Classic run; defeat a boss), so it folds into **T1**'s single transaction — never a second write. This is why no T5 exists.
+**Unlocks do not have their own trigger.** An unlock is earned only at run end (R-15.7 conditions are run outcomes: complete a Classic run; defeat a boss), so it folds into **T1**'s single transaction — never a second write. **T5 is the same shape and the same argument:** a best or a tier crossing is computed from the frozen `RunResult` (05 §6) at settle, so in MVP it normally **coalesces into T1's D8 portion** (§8.2.4). **T5 exists as a named trigger only for the case T1 does not cover — a D8 change with no accompanying account-profile change** (see §8.1.1). **No sixth trigger exists, and T5 is never reachable from the tick or the render loop** (R-18.8).
+
+#### 8.1.1 T5 — why it is named, and when it fires alone
+
+T5 is **not** a licence for per-frame or per-event character writes. It fires only when a D8 value changes **and** the account profile does not:
+
+| Case | Fires | Writes |
+|---|---|---|
+| A run ends and the character sets a new personal best | **T1** (the D8 write rides inside it) | profile + `characters[charId]` |
+| A run ends and the character's tier crosses a threshold | **T1** (as above) | profile + `characters[charId]` |
+| A **retroactive** D8 change with no account change — e.g. the §5.4 invariant recomputes a character's bests during a repair, or a future hub action adjusts one character's tier | **T5 alone** | `characters[charId]` only |
+| Anything derived from a live sim tick | **neither** | nothing — §1.1 |
+
+**Stated plainly: in the MVP's normal flow, T5 fires zero times, because every D8 mutation is produced by a settle and therefore rides T1.** It is named and specified so that (a) a future per-character action has a defined home and does not invent a sixth trigger, and (b) the **coalescing rule** (§8.2.4) has something to coalesce *into*. Naming a trigger that the MVP path does not need is not scope creep — it is the same judgement §2.7 records for the reserved `achievements` field: an existing slot a future addition fills **additively**, with no code path, no UI, and no placeholder module behind it (charter §5).
 
 ### 8.2 Coalescing and debounce
 
-- **No write per frame. Ever.** The sim emits events; the save service writes only on T1–T4. A write is an IndexedDB `readwrite` transaction, not an allocation in a hot path, and is never reachable from the fixed-timestep update or the render loop (charter §4).
+- **No write per frame. Ever.** The sim emits events; the save service writes only on T1–T5. A write is an IndexedDB `readwrite` transaction, not an allocation in a hot path, and is never reachable from the fixed-timestep update or the render loop (charter §4).
 - **T3 (settings) is debounced.** A settings change schedules a coalesced write after a quiet period (`SETTINGS_DEBOUNCE_MS = 400`) and further changes within the window reset the timer, so dragging a sensitivity slider produces **one** write, not one per input event. On run start or page hide, a pending debounced settings write is **flushed immediately**.
-- **T1/T2 are never debounced** — they are discrete, player-visible state changes; delaying them would widen the crash-loss window for no benefit.
+- **T1/T2/T5 are never debounced** — they are discrete, player-visible state changes; delaying them would widen the crash-loss window for no benefit.
 - **Coalescing within a store.** If a T1 and a T2 are enqueued before either commits (e.g. a purchase fired in the results screen), the queue **merges** them into one transaction against the current in-memory cache, because both mutate the same cached `ProfileDoc`. Two separate transactions would risk the second reading a stale base.
+- **Coalescing across the two records of a settle (§8.2.4).** A T1 that also changes D8, plus a T5 for the same character enqueued before either commits, merge into **one `characters[charId]` transaction** plus **one `profile` transaction** — two transactions total, never three, and never one cross-store transaction (§6.9). The merge is against the cached `CharacterDoc` for that id, exactly as §8.2.4's `ProfileDoc` merge works.
 
 ### 8.3 Ordering and atomicity
 
@@ -616,14 +922,14 @@ A durable write happens on **exactly four** events, and no others:
 
   `next.integrity` is recomputed over `next.payload` **inside** this transaction, just before step 3, so the checksum always matches the bytes written. The settings store follows the same four steps over `settings`/`settings_backup`.
 - **Interruption semantics.** If the transaction is interrupted anywhere in steps 1–3, it aborts and **neither** store is modified — the profile and its backup are unchanged. If it is interrupted **after** commit, the write is durable and the backup holds the immediately previous value. There is no window in which `profile` is unreadable.
-- **Multi-store atomicity is not needed.** A settle touches only `profile`; a settings change touches only `settings`; the two never need to commit together (a setting does not affect progression, §10). This is a consequence of S3.1's record split and removes the only case that would have required a cross-store transaction.
+- **Multi-store atomicity is not needed.** A settle writes `profile` **and** `characters[charId]`, as **two serialised transactions** whose order and crash semantics §6.9 fixes; a settings change touches only `settings`; a T5 touches only `characters[charId]`. None of these needs to commit *together* — the account record is the authority and the character record is a finer slice of it (§2.9.3), so a crash between the two is a bounded, self-healing staleness, never a lost bank. This is a consequence of S3.1's record split and of S3.3's per-record store, and it removes the only case that would have required a cross-store transaction.
 
 ### 8.4 Single-writer discipline
 
-- **One writer per store.** `services/save/save-service.ts` is the sole opener of the `profile*` and `settings*` stores (R-18.8). Every write — T1–T4 — goes through its queue. No other module holds a database handle (10-modules §10).
-- **The queue is a serial mutex.** `SaveService` maintains a promise chain per store (`profileQueue`, `settingsQueue`); each enqueued write awaits the previous one before opening its transaction. Two callers cannot open two concurrent `readwrite` transactions against the same store — the second waits. This is what prevents the classic lost-update corruption where two settles both read the old balance and both write a new one.
+- **One writer per store.** `services/save/save-service.ts` is the sole opener of the `profile*`, `settings*` and **`characters*`** stores (R-18.8). Every write — T1–T5 — goes through its queue. No other module holds a database handle (10-modules §10). **Adding the `characters` store adds no second writer**: it is one more store behind the same one service, which is the only IndexedDB opener (`R-18.8`, `IR-10` — the single-writer rule stands unchanged).
+- **The queue is a serial mutex.** `SaveService` maintains a promise chain per store (`profileQueue`, `settingsQueue`, **`charactersQueue`**); each enqueued write awaits the previous one before opening its transaction. Two callers cannot open two concurrent `readwrite` transactions against the same store — the second waits. This is what prevents the classic lost-update corruption where two settles both read the old balance and both write a new one. **Within `characters`, the queue serialises per store, not per key** — a write for one character cannot interleave with a write for another, which is stricter than the per-key atomicity of §3.3.2 requires and costs nothing at MVP's three-character scale.
 - **Reads are from the cache, not the DB.** A trigger mutates the cached document and enqueues the write; it never re-reads the store to compute the new value. The queue's serialisation means the cache is the single source of truth between commits.
-- **Failed-write rollback.** If a transaction rejects, `SaveService` discards the uncommitted mutation (restores the cached document from the last committed snapshot), re-reads the store to confirm, surfaces a non-blocking notice, and retries **once** on a subsequent trigger. It does not leave the cache ahead of disk (§3.3.2). A persistent failure (quota, private-mode `indexedDB`) degrades to an in-memory session with a visible "progress won't be saved" notice — **never** a silent loss (charter §6).
+- **Failed-write rollback.** If a transaction rejects, `SaveService` discards the uncommitted mutation (restores the cached document from the last committed snapshot), re-reads the store to confirm, surfaces a non-blocking notice, and retries **once** on a subsequent trigger. It does not leave the cache ahead of disk (§3.4.2). A persistent failure (quota, private-mode `indexedDB`) degrades to an in-memory session with a visible "progress won't be saved" notice — **never** a silent loss (charter §6).
 
 ---
 
@@ -674,7 +980,30 @@ Everything outside these lines is a **defect**, not a design trade.
 
 ### 9.5 Known limitation — multi-tab
 
-MVP assumes one tab (§3.3). If the player opens a second tab, each tab has its own in-memory cache and its own queue; the second tab's boot reads the current profile once, and neither tab observes the other's later writes. Concurrent settles in two tabs could each write a profile based on a read from before the other's commit, and the **later commit wins** (last-writer-wins at the record level), potentially losing the other tab's run Essence. This is within the §9.4 "bounded" class but is *not* defended against in MVP. It is called out as a limitation; cross-tab locking/synchronisation is `## Deferred`.
+MVP assumes one tab (§3.4). If the player opens a second tab, each tab has its own in-memory cache and its own queue; the second tab's boot reads the current profile once, and neither tab observes the other's later writes. Concurrent settles in two tabs could each write a profile based on a read from before the other's commit, and the **later commit wins** (last-writer-wins at the record level), potentially losing the other tab's run Essence. This is within the §9.4 "bounded" class but is *not* defended against in MVP. It is called out as a limitation; cross-tab locking/synchronisation is `## Deferred`. **D8 inherits this limitation unchanged, per key** — two tabs settling for the same character race on `characters[charId]` and last-writer-wins; two tabs on *different* characters do not interact at all, which is a small incidental improvement over the single-profile case, not a defence.
+
+### 9.6 D8 participation in the backup and quarantine paths — the statement
+
+**D8 participates in both, per record, with one deliberate asymmetry at the whole-store level.**
+
+| Path | D8 participation |
+|---|---|
+| **One-deep backup (§9.2)** | **Yes — a per-character one-deep backup.** Every `characters[charId]` write promotes the current value into `characters_backup[charId]` inside the same transaction (§3.3.2's four steps). The semantics are §9.2's exactly, one generation deep, **per key**: "the last character-tier change" is recoverable, "the corruption predates the last write" falls through to the D8 default (§6.10), not to a fresh profile. |
+| **Quarantine (§9.3)** | **Yes.** A rejected `characters[id]` envelope is copied to `quarantine` with `{ reason, at }` — the same store, the same cap (`SAVE_QUARANTINE_MAX`), the same no-UI rule — before that character's default is written. **§6.10 states which F-classes do this**: F2 both-slots-bad, F4, F5. A pure F3 repair does **not** quarantine (nothing was rejected, only repaired), exactly as the profile behaves. |
+| **`SAVE_QUARANTINE_MAX`** | **Unchanged and not raised for D8** (see the asymmetry below). |
+| **Recovery notice (§9.3, §7.5)** | D8 uses the **same** one-line, non-blocking messages, **scoped to a character**: "We recovered that character's progress from a backup." / "A character's saved progress could not be read; its record was reset." **Never** the profile-level F5/F6 text, because the profile was not lost. |
+| **Restore UI** | **None**, same as the profile (§9.3.5); no MVP UI reads `quarantine`. |
+
+**The asymmetry, stated rather than left implicit:** there is **no** `characters_backup` *whole-store* fallback analogous to "primary bad → try the backup record" at the profile level, because the store's unit is one key, not one record. The per-key promote **is** the whole of D8's backup story, and it is sufficient: each character's history is one generation deep, which is precisely §9.2's guarantee. **Consequence:** if `characters_backup[charId]` is itself corrupt while `characters[charId]` is corrupt (the F6 shape, per key), that character resets to `defaultCharacter()` and **the profile is untouched** (§6.10). A per-store backup *record* would add a second, redundant copy with no key to name it — rejected as complexity with no matching failure mode (the §9.2 "why not a deeper ring" argument, applied per key).
+
+**A quarantine-cap interaction, stated because it is a real consequence:** `SAVE_QUARANTINE_MAX = 3` is a **whole-store** cap, and one bad boot can now quarantine a bad `profile` **plus** up to three bad character records — so the oldest entries are evicted sooner than before D8 existed. **The cap is not raised** (charter §5: do not raise a cap to make a feature work; and §9.2/§9.3 call quarantine *"a debug aid, not a feature"*). The practical effect is bounded and acceptable: a support conversation inspects the three most recent failures, which is what the cap already meant. **Recorded here rather than left to be discovered.** If D8's arrival is judged to have made the cap too small in practice, that is a rulebook-adjacent decision for the owner — **Escalation E-12.2**.
+
+### 9.7 D8 entries in the §9.4 loss line
+
+Added to §9.4's existing classes, not as new classes:
+
+- **Unacceptable:** loss of a character's `tier` or personal bests **because of a write that was interrupted after it was reported committed** — the same guarantee D1–D5 have, via §3.3.2's per-key atomicity. Loss of a *different* character's record due to a failure in one character's record is **also** unacceptable, and §6.10's isolation is what prevents it.
+- **Acceptable (bounded):** the **last one change** to one character's record when recovery falls back to `characters_backup[charId]` (F2), bounded to one write for one character; and a **dropped character record** whose content id no longer resolves and has no migration entry (§6.6.3, §3.3.5) — the same bounded, logged, content-authoring-error class §9.4 already names for a dropped meta-upgrade key or owned creature. A lost `tier` is **not refunded** in MVP, matching §9.4's existing no-refund line for content removed out from under a purchase.
 
 ---
 
@@ -707,6 +1036,7 @@ The rule is R-15.4 ("a run's Essence is banked exactly once") and the state mach
 - **`lastSettledRunId` is persisted** inside the profile payload (§5.1), written **inside the same transaction** as the balance/unlocks/stats it settles (§8.3). It is never written in a separate transaction.
 - **`settleRun(result)` is guarded before it mutates:** if `result.runId === cache.lastSettledRunId`, the call is a **no-op** — it returns `{ alreadySettled: true }` without touching the cache or the store. This catches the in-session double call (an event delivered twice, a retried handler).
 - **The durable guard catches the cross-session double call:** after a reload, the cache's `lastSettledRunId` is loaded from disk; a re-delivered `RunEnded` for the same run is again a no-op.
+- **D8 adds no second idempotency key and no second guard.** The character tier is written **only** by a settle that already passed the `lastSettledRunId` guard, so a no-op settle writes **nothing** to `characters[charId]` either. If a re-delivered `RunEnded` were to reach the D8 write path independently, it would have to bypass `settleRun` — which no code path does. **The guard is singular by construction:** there is one settle entry point and one guard, and D8 rides behind it (§6.9.3).
 
 ### 11.2 Why one transaction, not two
 
@@ -752,8 +1082,9 @@ SaveBoundary (shape, already defined in 10-modules §11):
 ### 12.2 What would change (and only this)
 
 - **A remote `SaveBoundary` implementation.** A future server-backed profile would be a **new implementation of the same interface**, selected at the L6 composition root; `ui`, `app` and every consumer stay unchanged. This is the seam doing its job (10-modules §11, §15 D7).
-- **The storage adapter behind the envelope.** The `idb`-backed adapter (a `StorageAdapter` over `profile|profile_backup`) is the only storage code; a remote adapter would fetch/put the same envelope. The envelope, versioning and migration chain are storage-agnostic and would be reused verbatim.
-- **A key scope.** The fixed `"local"` key (§3.2) would become account-scoped. **Not built now.**
+- **The storage adapter behind the envelope.** The `idb`-backed adapter (a `StorageAdapter` over `profile|profile_backup` and, since D8, `characters|characters_backup`) is the only storage code; a remote adapter would fetch/put the same envelope. The envelope, versioning and migration chain are storage-agnostic and would be reused verbatim.
+- **A key scope.** The fixed `"local"` key (§3.2) would become account-scoped. **Not built now.** *(D8's record keys are content ids, not account keys — `§3.3.3` — so they are unaffected by a future account scope, which changes the **`profile` key** and would add an account dimension *around* the character store rather than inside its key.)*
+- **The server leaderboard.** Explicitly **not** designed here; it is `17-backend-and-services.md`'s (post-MVP). See §12.4.
 
 ### 12.3 What must NOT be built now
 
@@ -761,6 +1092,20 @@ SaveBoundary (shape, already defined in 10-modules §11):
 - **No cloud sync, no upload/download, no conflict resolution, no merge, no last-writer-wins policy across devices.** Conflict resolution is explicitly **not designed here** — it is the hard part of a future change, and designing it now would create a placeholder the MVP does not need (charter §5).
 - **No analytics, no telemetry, no crash-reporting service, no server endpoint.** None is in the init brief (brief §20 ceiling).
 - The only concession to the future is that the code sits **behind `SaveBoundary`** and the envelope carries `createdAt`/`updatedAt` (§4.1) — both of which are already justified for the local case, so nothing is added "for later". If a future decision needs more, that is a future decision.
+
+### 12.4 `17` E7 — the "no conflict resolution" line, recorded as load-bearing
+
+This document **cites** an escalation owned by `17`, and **does not design the thing it names**.
+
+`17-backend-and-services.md` §12's escalation table carries **E7**, which flags *this* document's §12.2:
+
+> **`17` E7:** *"**`12` §12.2's "no conflict resolution" becomes load-bearing the moment §3.3's *Fork* or *Adopt* shape exists**, because two records are then written for one player. `12` already names conflict resolution as *"the hard part of a future change"*; this document only records that §3.3 is where it becomes unavoidable."* — Owner: `12`'s owner. (`17:864`, quoting `12-save.md:765`.)
+
+**What this document does about it: nothing, deliberately, and it says so.** The quoted §12.2 line is **unchanged** — the sentence `17` E7 quotes is still the sentence on disk, and conflict resolution is still **not designed here**. E7's own text asks for exactly that: it *"only records that §3.3 is where it becomes unavoidable"*. Two records written for one player is a **post-MVP, accounts-exist** state (`17` §3.3's *Fork*/*Adopt* shapes), and MVP has no accounts (§12.3).
+
+**What D8 changes about E7's risk — the honest statement.** D8 adds a **second record kind per player** (one `profile` + up to one `characters[id]` per creature). Within MVP that is **not** two *writers* and **not** two *records for the same fact*: `profile` is the account authority and `characters[*]` is a derived, finer slice of it (§2.9.3), both written by the one `SaveService` on one queue (§8.4). **So E7's condition does not fire in MVP.** It fires when a **server** copy and the local copy are both written for one player — `17`'s *Fork*/*Adopt* — and at that point a per-character map is one more thing that has to be merged, which makes E7's "the hard part" slightly harder, not different. **Recorded here so `17`'s owner and a future reader have this document's acknowledgement on the record rather than having to infer it.**
+
+> **Escalation E-12.4** (below) carries the reciprocal note back to `17`: D8 does not discharge E7, does not weaken it, and adds one more mergeable thing.
 
 ---
 
@@ -772,7 +1117,7 @@ SaveBoundary (shape, already defined in 10-modules §11):
   - an **in-memory fake** implementing the same interface (default for unit tests), and
   - optionally **`fake-indexeddb`** for an integration pass that exercises real transaction semantics (atomicity, `tx.done`, abort) without a browser.
 - **`idb` is not imported by anything under test.** The `idb`-backed adapter is the only file that imports `idb`, and it is the only file tests replace. Migration logic, the envelope, the pipeline and the queue are all pure-I/O-agnostic and run in plain Node.
-- **The pipeline is a pure function over inputs.** `runLoadPipeline(record | undefined, registry, buildVersion)` returns a discriminated result (`loaded | recovered | fresh`) plus a reason, with no side effects other than the two adapter reads — so every F-class (§7.3) is asserted by calling it with a crafted record, no database required.
+- **The pipeline is a pure function over inputs.** `runLoadPipeline(record | undefined, registry, buildVersion)` returns a discriminated result (`loaded | recovered | fresh`) plus a reason, with no side effects other than the adapter reads — so every F-class (§7.3) is asserted by calling it with a crafted record, no database required. **The D8 pass is testable the same way:** `runCharacterPipeline(record | undefined, charId, registry, buildVersion)` is the same pure shape for one character, and the **§6.6.1 key pass** is a pure function over a list of ids (`rewriteCharacterKeys(keys, migrations, savedContentVersion) → { kept, remapped, dropped }`) that needs no adapter at all.
 - **No test imports `sim` runtime values.** `RunResult` is consumed as a **type** (IR-3a); a settle test builds a literal `RunResult` object (05 §6.1) — no sim is instantiated, no tick runs.
 
 ### 13.2 Unit-testing migrations
@@ -790,6 +1135,14 @@ SaveBoundary (shape, already defined in 10-modules §11):
 - **Factories build current-version documents** for write-path tests: `makeProfile(overrides)` fills every field with its §2 default so a test states only what it varies. Factories are for the **current** version; historical fixtures are for **past** versions — the two are never conflated.
 - **The pipeline's F-classes are each backed by a fixture:** a truncated `profile` (F2), a `profile` with a newer `saveVersion` (F4), a `profile` whose chain has no step (F5), a bad primary + bad backup pair (F6), a `profile` with a missing domain and an out-of-range value (F3 repair).
 - **Anti-double-commit tests (§11.3):** a settle followed by a re-delivered settle for the same `runId` asserts one Essence delta; a settle whose transaction is aborted by the fake adapter asserts zero delta and an unchanged `lastSettledRunId`.
+- **D8 fixtures and tests (§2.9, §3.3, §6.6.1, §6.10), each backed by a literal and each failing if the implementation body is deleted** (charter §4):
+  - **The existing-save outcome (§6.8) is the acceptance test of this whole change:** load a v-current `profile` fixture with **no** `characters` store at all; assert it loads unchanged, `saveVersion` gates nothing, **zero** migration steps run, `characters[id]` reads as `defaultCharacter()`, the account tier is byte-identical, and **no write is enqueued**. *Deleting the D8 code must leave this test passing; deleting the "no write" assertion must make it fail.*
+  - **Key pass:** a store holding `guardian_verdant` with a table entry `{ from: guardian_verdant → guardian_rootbeast, sinceContentVersion: <newer> }` asserts the key is rewritten; with a `sinceContentVersion` **older** than the save's, asserts it is **not**; with two colliding keys, asserts one merged record with per-field `max()`.
+  - **Orphan policy (§3.3.5):** an unresolvable key is dropped and logged; a resolvable-but-not-owned key is **retained**; `"emberling"` absent is filled with the default and **not** written.
+  - **Failure isolation (§6.10):** a corrupt `characters["aquafin"]` asserts `aquafin` reads as default **and** the `profile` loads normally — i.e. **no** `defaultProfile()` is produced and **no** profile write-back is enqueued.
+  - **Per-key backup (§9.6):** a failed `characters["emberling"]` write asserts `characters_backup["emberling"]` still holds the prior value and `characters["aquafin"]` is untouched.
+  - **Settle ordering (§6.9):** an aborted second transaction (the D8 write) asserts the `profile` write **committed** and `lastSettledRunId` is set — the invariant is that a D8 failure can never roll back a bank.
+  - **Defaults are never written (§5.3/§6.8):** loading three owned creatures with no `characters` records asserts the store is still **empty** afterwards.
 
 ---
 
@@ -813,26 +1166,34 @@ In-scope rule IDs mapped to the section implementing them and the owning module.
 | R-16.5 / R-16.8 | the save is **not** the replay hash; `contentVersion` is a reference, not a hash fold | §1.2, §4.1 | `services/save` (distinction stated) |
 | R-18.8 | single writer; no write per frame; one write per event | §8, §3.1 | `services/save` |
 | R-18.10 | file-based content versioning concept adopted for saves | §6.1 | `services/save` |
-| R-18.15 | meta frozen at run start; settle reads the frozen `RunResult` | §3.4 | `services/save` |
+| R-18.15 | meta frozen at run start; settle reads the frozen `RunResult` | §3.5 | `services/save` |
 | (10-modules §3.2, §10) | `services/save` is placed and is the sole IndexedDB writer | §3, §8.4 | `services/save` |
 | (10-modules §11) | `SaveBoundary` is the seam | §12.1 | L6 composition root |
 | (11 §4.2, §7.1, §7.2, §7.4) | adopted `schemaVersion`/`contentVersion`; content-migration table delegated to 12 | §6.1, §6.6 | `services/save` |
+| (11 §5.1, §7.3) | the character content id is the D8 key; ids are stable, a rename is a delete + add | §3.3.3, §3.3.4, §6.6.1 | `services/save` (consumes the id; does not own the record) |
+| (16 §2.1, §5.18.4, D-3/D-9/D-10/D-16) | why D8 is keyed by the content id and **not** by `modelId`/`objectId` | §3.3.3, §3.3.4 | `services/save` |
+| **owner instruction (2026-10-30)** | **the per-character durable tier (D8) and the local rank exist; three tiers now** | §2.9, §3.3, §5.5, §6.6.1, §6.7–§6.10, §8.1 (T5), §9.6, §9.7 | `services/save` |
+| **owner scoping choice (a)** | **local ranking now; the server leaderboard is `17`'s and is cited, not designed** | §5.5.3, §12.4 | `services/save` (local half only) |
+| **(`17` §7.1, §7.3, §12 E7)** | **the tamper argument's limit; the server-authority split; conflict resolution recorded as load-bearing** | §5.5.3, §12.4 | cited, not owned here |
+| (05 §1.1, §6) | the durable set and `RunResult` are consumed; D8 stores a fold of the frozen result, never run state | §2.9.2, §6.9 | `services/save` |
 
-**Not in this document's scope (owned elsewhere, listed so the boundary is explicit):** the *values* of the counters (01), *when* Essence is granted and *what a run awards* (05 §7), the *set* of durable fields (05 §1.1), the content versioning scheme itself (11), the module/layer placement rules and the barrel (10), and the run-result payload shape (05 §6).
+**Not in this document's scope (owned elsewhere, listed so the boundary is explicit):** the *values* of the counters (01), *when* Essence is granted and *what a run awards* (05 §7), the *set* of durable fields (05 §1.1), **the *meaning* of a rank or a tier and its thresholds/effects (05)**, the content versioning scheme itself (11), the module/layer placement rules and the barrel (10), and the run-result payload shape (05 §6).
 
 ---
 
 ## 15. What this document does not own
 
-- **The rulebook's numbers.** Every bound (`META_UPGRADE_LEVEL_MAX`, Essence values, stat ranges) is cited by ID; this document restates none of them (charter §1).
-- **What is durable.** `05-progression-meta.md` §1.1 declares the durable set; this document serialises exactly it and adds no field beyond the reserved empty `achievements` (§2.7) that 05 §12 anticipates.
+- **The rulebook's numbers.** Every bound (`META_UPGRADE_LEVEL_MAX`, Essence values, stat ranges) is cited by ID; this document restates none of them (charter §1). **This now includes the D8 tier's thresholds, names and effects, and any cap on `tier` — those are `05`'s model and `01`'s numbers (Escalation E-12.1), not this document's.**
+- **What is durable.** `05-progression-meta.md` §1.1 declares the durable set; this document serialises exactly it and adds no field beyond the reserved empty `achievements` (§2.7) that 05 §12 anticipates, **and the D8 character tier (§2.9), which the owner's instruction of 2026-10-30 names and which this document owns the storage of only.** *(`05` owns whether a field is durable and when; this document owns where its bytes live.)*
 - **When Essence is granted and how much.** 05 §7 owns the reward calculation; this document only stores the resulting balance.
+- **What a rank means.** 05 owns the tier model and the rank definition; §5.5 owns only **where the rank's bytes are stored** and the honesty statement that attaches to a client-held value. A trustworthy ladder is `17`'s (§5.5.3, §12.4).
 - **The content versioning scheme and the content-migration *mechanism*.** 11 (§7.1, §7.4) owns both; this document adopts the definitions (§6.1) and specifies the table *contents and application* that 11 delegates (§6.6).
 - **The run-result payload shape.** 05 §6 owns `RunResult`; this document consumes it as a type (IR-3a) and does not define it.
 - **The module map, layer rules, and the barrel.** 10-modules owns them; this document places `services/save` where 10-modules §3.2 says and honours its import rules.
 - **The replay tape and the state hash.** 02 §7.3–§7.5 and R-16 own them; §1.2 here only draws the distinction.
-- **Server sync.** §12 is a seam statement; no accounts, auth, or conflict resolution is owned or designed here.
-- **UI.** No screen, no settings panel, no recovery modal is designed here; §7.5 fixes the *message content*, not the surface.
+- **Server sync.** §12 is a seam statement; no accounts, auth, or conflict resolution is owned or designed here. **The server leaderboard is `17`'s and is cited, never designed (§12.4).**
+- **Content records.** `11` owns `CharacterDef` and every other content record; this document keys a save by their ids (§3.3.3) and neither defines nor edits them.
+- **UI.** No screen, no settings panel, no recovery modal is designed here; §7.5 fixes the *message content*, not the surface. **No rank/leaderboard screen is designed here** — the local rank's storage is specified (§5.5), its presentation is not.
 
 ## Deferred (needs a decision)
 
@@ -845,3 +1206,21 @@ In-scope rule IDs mapped to the section implementing them and the owning module.
 7. **Achievements' persisted shape.** §2.7 reserves an empty `achievements` field (resolving 05 Q-5.J) but does not design the model; when achievements enter scope, the shape (a one-way boolean set evaluated per settle, per 05 §12) becomes a decision. **Owner:** 05/12.
 8. **A quarantine-inspection or restore UI.** §9.3 keeps quarantined records for support but ships no UI. Whether the MVP ever surfaces one is deferred; building it now would be scope the brief does not ask for. **Owner:** 12/ui.
 9. **Envelope size / compression.** Not a concern at MVP save sizes (a few hundred bytes) and not addressed; if a future save grows (e.g. many unlocks/stages), whether to compress or shard is a decision. **Owner:** 12.
+10. **The `tier` field's model — thresholds, names, effects, and any cap.** §2.9.1 stores a plain non-negative integer and declares **no** cap because the tier model is `05`'s and its numbers are `01`'s. Until `05` fixes it, `tier` is a durable counter this document can store and validate as `≥ 0`, and nothing more. **Owner: 05 (model) / 01 (numbers).** See **E-12.1**.
+11. **Whether `runsCompleted` is needed at all, or is derivable.** §2.9.1 stores it per character; §5.4 enforces only the weaker `≤ statistics.totalRuns` because an older save's runs were never attributed to a character. If `05` defines a rank purely from bests, `runsCompleted` may be dropped — but dropping it now would lose the per-character history for saves already written. **Owner: 05/12.**
+12. **A `characters_backup` whole-store fallback.** §9.6 deliberately ships **per-key** one-deep backup only, with no store-level backup record. If a real multi-key corruption mode appears (a store-wide failure that is not F1-class), a store-level copy becomes worth designing. **Owner: 12/14.**
+13. **The D8 record's growth if `05` adds per-character unlocks or loadouts.** D8 currently stores four scalars. If a future pass adds a per-character item/loadout set, its order, its size, and whether it belongs in D8 or a new store become decisions (and possibly a `saveVersion` `minor` add — §6.7.4's rule). **Owner: 05/12.**
+14. **The local rank's presentation and any "compare" surface.** §5.5 stores the rank and states the honesty boundary; it designs **no** screen. If a UI ever compares two local characters, or shows a personal-best table, that is `08`'s and must not be mistaken for a leaderboard. **Owner: 08 (with 12/05).**
+
+## Escalations (recorded for their owners — no new `R-*` ID is minted)
+
+Per `AGENTS.md` §1 (*"If prose needs a value that has no ID, that is a rulebook gap — raise it, do not inline the number"*) and §8 (*"When the design is silent: … raise it as a design-doc amendment"*). **`12` mints no rule ID here**, matching `10` §16.4's rule that *"No new `R-*` ID may be minted to carry a seam… minting one is `01`'s owner's call, raised as a rulebook gap."*
+
+| # | Gap / escalation | Owner | The line / fact that raises it |
+|---|---|---|---|
+| **E-12.1** | **The character tier's model and numbers have no owning rule yet.** §2.9.1 stores `tier` as an integer `≥ 0` and declares **no** cap, threshold, name or effect, because those are `05`'s model and `01`'s numbers. If `05` defines thresholds (e.g. tier N at score S) or a cap, that value needs an `R-*` ID before this document can cite it — per charter §1 it must not be inlined here. | **`05` (model) / `01` (numbers)** | This document, §2.9.1: *"`tier` is typed as a plain non-negative integer with default `0` **and no upper bound declared here**"*, and `AGENTS.md` §1: *"If prose needs a value that has no ID, that is a rulebook gap — raise it, do not inline the number."* |
+| **E-12.2** | **`SAVE_QUARANTINE_MAX = 3` is now shared across one profile record and up to three character records.** §9.6 records that one bad boot can evict older quarantined entries sooner than before D8. The cap is a debug aid (§9.3) and is **not** raised here (charter §5). If the owner judges three entries too few now that the save has per-character records, that is a decision for the owner. | **owner (via coordinator) / 12** | This document, §9.6: *"`SAVE_QUARANTINE_MAX = 3` is a **whole-store** cap … the oldest entries are evicted sooner than before D8 existed."* |
+| **E-12.3** | **If `05` names the rank as anything compared *between* players, the local storage here is insufficient and this document is not the fix.** §5.5.3 states that a client-held rank is not an anti-cheat mechanism and that only `17`'s server leaderboard can make a ranking trustworthy. A rank that is compared across players must be authored/validated server-side (`17` §7.3). **This is the finding the task brief asked to be escalated if it arose.** | **`17`'s owner (server authority) / owner (scope)** | `12-save.md:250`: *"the checksum is not a signature and there is no secret key … a tampered save harms only its owner"*, and `17:600`: *"**That reasoning is correct today and becomes false the moment T3 fires.**"* (`17` T3 = *"a leaderboard, a shared score, or any second participant is wanted."*) |
+| **E-12.6** | **Two line-number citations into this document are now stale because D8 shifted them, and the citing document is not mine to edit.** `17-backend-and-services.md` §7.3 cites **`12-save.md:250`** (*"the checksum is not a signature…"*) and `17` **E7** cites **`12-save.md:765`** (*"No cloud sync, no upload/download, no conflict resolution…"*). After this change those sentences are at **line 375** and **in §12.3** respectively — verified on disk with `grep -n`. **The citations' *text* is unchanged and the quoted sentences still exist verbatim, so E7's argument is unaffected**; only the line numbers moved. Recorded so `17`'s owner can re-aim them (or, better, cite by section: `12` §4.2 and §12.3) if that document is next touched. **`12` does not edit `17`.** | **`17`'s owner** | `17-backend-and-services.md:596` (*"`12-save.md:250` states the current position"*) and `17:864` (**E7**, quoting `12-save.md:765`). Reproduce this document's current positions: `grep -n "checksum is not a signature" docs/design/12-save.md` → `375:`; `grep -n "No cloud sync" docs/design/12-save.md` → §12.3. |
+| **E-12.4** | **D8 does not discharge `17` E7, and adds one more thing a future merge must handle.** `17` E7 (owner: `12`'s owner) flags §12.2's "no conflict resolution" as load-bearing once accounts exist. §12.4 records that D8 changes nothing about E7 **within MVP** (one writer, one derived record kind) and that a post-MVP *Fork*/*Adopt* merge now has a per-character map in addition to the profile. This is an acknowledgement, not a design. | **`12`'s owner (acknowledged) / `17`'s owner** | `17-backend-and-services.md:864` (**E7**) and this document, §12.4. |
+| **E-12.5** | **`11`'s own escalated boss-name discrepancy is adjacent to the D8 key risk, and is not resolved here.** `16` D-16 / `11` §5.18.5 item 27 leave `guardian_rootbeast` vs `guardian_verdant` open. It is a **boss** id, not a character id, so it does **not** affect a D8 key today — but it is the live proof that `11` §7.3's *"renaming an id is a delete + add"* rule is real, which §3.3.4 cites as D8's keying risk. Recorded so a future character-id rename is not mistaken for a new class of problem. | **`11` §5.9 (with `01` if a second boss is real)** | `16-object-specs.md` D-16: *"§4.4 — `01`/`06`/`09` say `guardian_rootbeast`/Rootbeast; `11` §5.9's example says `guardian_verdant`… **Needs `11` to reconcile its example.**"* |

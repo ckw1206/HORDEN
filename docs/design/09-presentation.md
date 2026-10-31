@@ -1,8 +1,8 @@
 # 09 — Presentation (rendering, VFX, audio, art direction, asset pipeline)
 
 **Status:** authoritative for presentation; complete for MVP.
-**Owner layer(s):** L4 `render` (owner) and the L3 `services` modules it consumes (`services/audio`, `services/input`, `services/assets`, `services/settings`). Consumes L0 `core` contracts and the L2 `sim` read-only projections (`RenderSnapshot`, `UiProjection`, `EventSource`). Owns no simulation state.
-**Depends on:** `DESIGN-CHARTER.md` §2.1 (metres, Y-up, `1/60 s`, seconds/metres authoring), §2.3 (the layer model — `render` sits *above* `sim`), §2.5 (pinned stack), §3 (house style); `01-core-rules.md` (all numbers; this doc cites `R-*` and restates none); `docs/horden_spec_and_development_plan_init.md` §13 (visual and audio direction), §16.1–§16.2 (entity rendering, pooling), §20 (MVP ceiling); `02-simulation.md` §9.1 (snapshot + interpolation model), §8.2 (the **frozen** event catalogue — names used verbatim), §7.1 (RNG streams; `STREAM_COSMETIC` excluded from the state hash), §7.4 (what is not hashed); `13-performance.md` §7 (the rendering-cost numbers this doc **adopts**), §3 (the consolidated caps table), §9 (degradation tiers); `03-combat.md` §Collision (collision layers, shapes per entity class); `07-world-stages.md` §2 (the region data model and its presentation-only fields), §3 (authoring layout, asset paths); `10-modules.md` (the module map this doc places its modules in).
+**Owner layer(s):** L4 `render` (owner) and the L3 `services` modules it consumes (`services/audio`, `services/input`, `services/assets`, `services/settings`). Consumes L0 `core` contracts and the L2 `sim` read-only projections (`RenderSnapshot`, `UiProjection`, `EventSource`). Owns no simulation state. The UI projection is pushed into `ui/store` by **`ui/sim-bridge` (L5)**, never by a `services`-layer module (`10` §3.2 LAY-1, IR-5a); this doc names it only because §2 reads the same snapshot cadence.
+**Depends on:** `DESIGN-CHARTER.md` §2.1 (metres, Y-up, `1/60 s`, seconds/metres authoring), §2.3 (the layer model — `render` sits *above* `sim`), §2.5 (pinned stack), §3 (house style); `01-core-rules.md` (all numbers; this doc cites `R-*` and restates none); `docs/horden_spec_and_development_plan_init.md` §13 (visual and audio direction), §16.1–§16.2 (entity rendering, pooling), §20 (MVP ceiling); `02-simulation.md` §9.1 (snapshot + interpolation model), §8.2 (the **frozen** event catalogue — names used verbatim), §7.1 (RNG streams; `STREAM_COSMETIC` excluded from the state hash), §7.4 (what is not hashed); `13-performance.md` §7 (the rendering-cost numbers this doc **adopts**), §3 (the consolidated caps table), §9 (degradation tiers); `03-combat.md` §6 (Collision — collision layers, shapes per entity class); `07-world-stages.md` §2 (the region data model and its presentation-only fields), §3 (authoring layout, asset paths); `10-modules.md` (the module map this doc places its modules in).
 **Referenced by:** `11-content-schemas.md` (presentation-field schemas), `14-testing.md` (render-side acceptance gates), `15-roadmap.md` (per-phase presentation exit gates), `README.md`.
 **Rule IDs owned:** **none new.** This document introduces no rulebook number. It cites `R-2.6`, `R-2.7`, `R-2.12`, `R-4.1`–`R-4.7`, `R-5.8`, `R-5.10`, `R-7.6`, `R-9.2`, `R-9.3`, `R-9.8`, `R-10.12`, `R-11.10`, `R-11.18`, `R-12.5`, `R-12.6`, `R-12.7`, `R-12.9`, `R-13.4`, `R-14.6`, `R-14.7`, `R-14.11`, `R-16.1`, `R-18.16`. It **adopts** every numeric budget in `13-performance.md` §3/§7/§9 rather than restating a competing one, and its own presentation tunables (new values only where `13` is silent) are named `PRES_*` and marked **new (this document)**.
 
@@ -20,7 +20,7 @@ Consequences that shape every decision below:
 
 - **No per-frame React state.** React owns menus, overlays and the *static* scene skeleton; it never owns entities or positions (AGENTS §4).
 - **No simulation read of anything presentation.** The camera object, the animation graph, the shake, the particle pools, the audio graph — all live in L4/L3 and are invisible to `sim` (R-4.7: "the camera object itself is never read by the sim").
-- **A missing or failed asset never changes sim state** (R-18.16); the render layer substitutes a placeholder and continues (§11.6).
+- **A missing or failed asset never changes sim state** (R-18.16); the render layer substitutes a placeholder and continues (§11.9).
 
 ### 1.1 Scope — what is in this document
 
@@ -79,7 +79,7 @@ Per `10-modules.md` §3.1, this layer's code lives in `src/render/` — `scene/`
 
 ## 3. Per-entity-class rendering strategy
 
-The entity classes below are exactly the ones `03-combat.md` §Collision classifies: the render representation must **match `03`'s shape per class** (a capsule-bodied enemy renders as a capsule-proportioned mesh; a sphere projectile renders as a small mesh inside its `PROJECTILE_PROBE_RADIUS_M` probe, R-2.7). "Representation" is driven by `13` §7.4: **any mesh-kind with more than `PERF_INSTANCE_THRESHOLD = 24` concurrent instances in the frustum must be a single `InstancedMesh`**; below 24, individual meshes are permitted.
+The entity classes below are exactly the ones `03-combat.md` §6 (Collision) classifies: the render representation must **match `03`'s shape per class** (a capsule-bodied enemy renders as a capsule-proportioned mesh; a sphere projectile renders as a small mesh inside its `PROJECTILE_PROBE_RADIUS_M` probe, R-2.7). "Representation" is driven by `13` §7.4: **any mesh-kind with more than `PERF_INSTANCE_THRESHOLD = 24` concurrent instances in the frustum must be a single `InstancedMesh`**; below 24, individual meshes are permitted.
 
 ### 3.1 The strategy table
 
@@ -135,18 +135,16 @@ Because `03-combat.md` fixes the collision shape per class (capsule for every mo
 Per `02` §9.1, the sim publishes a **double-buffered** `RenderSnapshot` once per rendered frame, after the tick batch, with the interpolation factor `alpha ∈ [0,1)` (R-2.12):
 
 ```ts
-interface RenderSnapshot {
-  tick: number;
-  alpha: number;                        // render-only, R-2.12
-  camera?: never;                       // render owns the camera; sim never publishes one
-  entities: Float32Array;               // packed [handle, x, y, z, rotY, meshKind, tint] per row, ascending index
-  player: { handle, x, y, z, rotY, grounded };
-  bosses: { handle, hp, hpMax, phase }[];
-  // previous-tick transforms are retained by render, NOT in this payload
-}
+// OWNED BY 02 §9.1 — this is a consumer's view of the boundary, NOT a declaration.
+// Do not add fields here. If this layer needs one, request it from 02 (§14 Deferred item 5).
+// Authoritative: `02-simulation.md` §9.1 / `sim/snapshot/render-snapshot.ts` (L2).
+// Fields this layer consumes:
+//   tick, alpha (R-2.12), entities (packed rows), player, lockOnHandle (R-4.4), bosses
 ```
 
-Render never reads component stores directly; it reads this buffer. The buffers are swapped after each completed tick batch, so render never observes a partially-updated world (`02` §9.1).
+Render never reads component stores directly; it reads the published buffer. The buffers are swapped after each completed tick batch, so render never observes a partially-updated world (`02` §9.1).
+
+*[revised]* This block previously **restated the full `RenderSnapshot` interface**, making this document a second declaration site for an artifact `02` owns. That is the drift hazard `AGENTS.md` §1 exists to prevent: two textual copies diverge silently, and the copy that is not the owner is the one that rots — its fields matched `02` on the day they were written and would not have stayed matched. It is now a **field list with a pointer to the owner**, not a declaration. `lockOnHandle` is listed because §5.5's lock-on camera consumes it; the field itself is owned by and was added to `02` §9.1, not here. It must exist because otherwise render has to select the lock target itself, and a render-side selection reaching the input frame becomes gameplay aim through R-14.7 and is hashed by R-14.8 (`REVIEW-FINDINGS` A11).
 
 ### 4.2 Interpolation of `alpha` between the two most recent sim states
 
@@ -205,17 +203,17 @@ The pivot tracks `playerPos + (0, CAM_HEIGHT_M, 0)` with **exponential smoothing
 
 - **Pitch clamp:** elevation is clamped to `[CAM_PITCH_MIN_RAD, CAM_PITCH_MAX_RAD]` (R-4.2). Yaw is unclamped.
 - **Sensitivity:** mouse sensitivity is the player setting `camSensitivity ∈ [0.1, 5.0]`, default 1.0 (R-4.2); it scales the yaw/pitch *deltas* and never the clamp or distance constants.
-- **Input path (this is the one place render and sim meet, and it is one-directional):** the pointer's raw deltas are captured by `services/input` (L3, R-14.6). The **yaw/pitch accumulator lives in `services/input`**, which owns sensitivity, the pitch clamp (R-4.2), and the lock-on yaw bias input, and publishes `InputFrame.aimYaw`/`aimPitch` each frame (R-14.7). `render/camera` **reads** those values to orient the rig and never writes the sim. When lock-on changes the aiming yaw, `render/camera` pushes the resulting yaw target **down** into the input service through its declared command API (`services/input.setLockOnBias`, a downward command per IR-12 in `10` §5); the sim then receives the aimed yaw in the *next* frame's `InputFrame`. The sim still derives the player's aim solely from the input frame (R-14.7) and never reads the render camera object (R-4.7). *One-frame latency is acceptable and is the documented cost of keeping the camera out of the sim.* See §14 Deferred item 4 for the exact seam if this proves insufficient.
+- **Input path (this is the one place render and sim meet, and it is one-directional):** the pointer's raw deltas are captured by `services/input` (L3, R-14.6). The **yaw/pitch accumulator lives in `services/input`**, which owns sensitivity, the pitch clamp (R-4.2), and any yaw bias the player's own input selection applies, and publishes `InputFrame.aimYaw`/`aimPitch` each frame (R-14.7). `render/camera` **reads** those values to orient the rig and never writes the sim. **Render contributes nothing to `aimYaw`.** Anything render-derived inside `InputFrame.aimYaw` would become a gameplay aim term through R-14.7, and R-14.8's guarantee — the same `InputFrame` sequence plus `runSeed` produces the same state hash — would stop holding, because the render camera is driven by real elapsed frame time, not by the fixed tick. *[revised]* This paragraph previously had `render/camera` push a lock-on yaw target **down** into the input service (`setLockOnBias`, per `REVIEW-FINDINGS` A11); that seam is removed, because it made the replay guarantee depend on a render-side value. Lock-on no longer needs it: the **sim owns target selection and publishes its result**, and the camera reads that handle — §5.5.
 
 ### 5.4 Collision push-in
 
 R-4.3 fixes the mechanism: each frame, a sphere-cast from the pivot toward the desired camera position at radius `CAM_PROBE_RADIUS_M`; if blocked, the camera is placed at the first-hit distance minus `CAM_COLLISION_PAD_M`, floored at `CAM_MIN_DISTANCE_M`. Push-in is **instant**; push-out returns to `CAM_DISTANCE_M` smoothed over `CAM_PUSHOUT_SMOOTH_S`.
 
-**What it queries (and how it stays in budget):** the sphere-cast is against the **region's static geometry only** — the same AABB set the sim builds from the JSON layout (`07` §3.2). Render does not own a physics world; it reads the static AABB list once at region load and runs a **custom ray-vs-AABB sweep** over it in the render driver (`render/camera`), sized by the obstacle budget of `07` §5.6 (8–18 blocking obstacles + 4–10 step AABBs + walls — a few dozen AABBs). A linear sweep over ~40 AABBs once per frame is well inside `PERF_RENDER_SUBMIT_BUDGET_MS` (`13` §2.1) and needs no spatial structure. It must **not** query the sim's dynamic grid (`03` §Broad phase) — enemies do not push the camera, which matches R-4.3's "blocked" being about geometry, not creatures. The static AABB list is a read-only presentation copy; the authoritative collider set remains the sim's (`07` §3.2 "no collider data originates in the GLB").
+**What it queries (and how it stays in budget):** the sphere-cast is against the **region's static geometry only** — the same AABB set the sim builds from the JSON layout (`07` §3.2). Render does not own a physics world; it reads the static AABB list once at region load and runs a **custom ray-vs-AABB sweep** over it in the render driver (`render/camera`), sized by the obstacle budget of `07` §5.6 (8–18 blocking obstacles + 4–10 step AABBs + walls — a few dozen AABBs). A linear sweep over ~40 AABBs once per frame is well inside `PERF_RENDER_SUBMIT_BUDGET_MS` (`13` §2.1) and needs no spatial structure. It must **not** query the sim's dynamic grid (`03` §6, Collision — "Broad phase") — enemies do not push the camera, which matches R-4.3's "blocked" being about geometry, not creatures. The static AABB list is a read-only presentation copy; the authoritative collider set remains the sim's (`07` §3.2 "no collider data originates in the GLB").
 
 ### 5.5 Lock-on and boss framing
 
-- **Lock-on (R-4.4):** toggle is the `LOCK_ON` button bit in `InputFrame` (R-14.6, `02` §3.5). While locked, the rig yaws toward the target using `CAM_ROT_SMOOTH_S`; the target is a valid target within `LOCKON_MAX_RANGE_M` and within `LOCKON_MAX_ANGLE_DEG` of camera forward; it is released when it dies, exceeds `LOCKON_RELEASE_RANGE_M`, or the player re-toggles; a horizontal mouse delta beyond `LOCKON_BREAK_DELTA_DEG` re-acquires (all R-4.4). **Target selection** is a sim targeting concern (R-4.4's rule is a camera rule, but the `nearest` strategy that serves it is a sim query, `13` §4.4 table). The snapshot `02` §9.1 does **not** carry a lock-on target handle; render therefore re-derives the nearest valid target from the snapshot's entity block each frame (presentation-only, so a divergence changes what the camera *looks at*, never gameplay). See §14 Deferred item 5.
+- **Lock-on (R-4.4):** toggle is the `LOCK_ON` button bit in `InputFrame` (R-14.6, `02` §3.5). While locked, the rig yaws toward the target using `CAM_ROT_SMOOTH_S`; the target is a valid target within `LOCKON_MAX_RANGE_M` and within `LOCKON_MAX_ANGLE_DEG` of camera forward; it is released when it dies, exceeds `LOCKON_RELEASE_RANGE_M`, or the player re-toggles; a horizontal mouse delta beyond `LOCKON_BREAK_DELTA_DEG` re-acquires (all R-4.4). **Target selection is sim-owned and this layer never performs it.** R-4.4 governs what the camera does with a lock; *which* entity is locked is selected by the sim's `nearest` query (`13` §4.4's `queryNearest`, R-5.6's tie-break), so there is exactly one selection authority. *[revised]* This bullet previously had render **re-derive the nearest valid target from the snapshot's entity block each frame** and called it "presentation-only, so a divergence changes what the camera *looks at*, never gameplay" (`REVIEW-FINDINGS` A11). That claim was **false**, and the same section contradicted it: §5.3 pushed the render-derived yaw into `InputFrame`, which R-14.7 turns into the player's aim and R-14.8 hashes. Render therefore re-derives **nothing**; it reads the handle the sim publishes and anchors the rig to that entity's interpolated transform (§4.2). **The missing snapshot field is a hand-off, not a licence:** `lockOnHandle` is required from `src/sim/snapshot/render-snapshot.ts` (L2) — written by `sim/snapshot`, which this document may not edit and does not own. The exact field, type and rationale are §14 Deferred item 5. Until that field lands, the camera does not approximate target selection itself; a stand-in that guessed a target would change the aim the sim receives and would be the A11 defect again.
 - **Boss framing (R-4.6, gated by `BOSS_INTRO`, R-12.9):** during `BOSS_INTRO` the rig lerps over `BOSS_INTRO_FRAME_S` to a two-shot: pivot → the midpoint of player and boss, distance → `BOSS_FRAME_DISTANCE_M`, pitch → `BOSS_FRAME_PITCH_DEG`. `RegionDef.cameraBiases` (`07` §2.4) may override the distance/pitch per region. When `reduceMotion` is on (R-14.11) framing is **skipped** and the intro duration is halved (R-4.6/R-12.9).
 
 ### 5.6 Screen shake — a pure render effect derived from events
@@ -256,7 +254,7 @@ Effect ids are authored as **string ids** in content (the `hazardVfxIds`/`portal
 
 ### 6.2 The effect registry, keyed by effect id
 
-`render/effects/registry.ts` maps `EffectDef.id → EffectDef`. It is the single place effects are declared. Adding an effect is **one record + one registry line** — no existing system or effect changes (`10` §7.10 pattern). The registry is a presentation registry (compare `10` §8 registry class); it is inert with respect to the simulation.
+`render/effects/registry.ts` maps `EffectDef.id → EffectDef`. It is the single place effects are declared. Adding an effect is **one record + one registry line** — no existing system or effect changes (`10` §7.6 pattern, the add-a-status-effect recipe). The registry is a presentation registry (compare `10` §8 registry class); it is inert with respect to the simulation.
 
 ### 6.3 Particle/emitter strategy and limits
 
@@ -337,7 +335,7 @@ An effect can outlive its entity. Rules:
 |---|---|
 | Floating damage/crit numbers in world space, their pool, cap, spawn position, motion, glyph atlas | **`09` (this doc)** |
 | Hit flash on the entity mesh, crit indicator flash, screen flash | **`09` (this doc)** |
-| The **live-count cap** `PERF_DAMAGE_NUMBERS_LIVE_MAX` and the pool `POOL_DAMAGE_NUMBER_CAPACITY` | **`13-performance.md`** §3 row 8 / §5.5 (adopted here, not re-set) |
+| The **live-count cap** `PERF_DAMAGE_NUMBERS_LIVE_MAX`, the pool `POOL_DAMAGE_NUMBER_CAPACITY`, and the **overflow policy** at that cap | **`13-performance.md`** §3 row 8 / §5.5 (adopted here, not re-set). `08-ui-ux.md` §9.2's accumulate-on-overflow rule is the stale side and conforms to `13` (`REVIEW-FINDINGS` A4) |
 | The HUD's health/XP/cooldown readouts, the boss HP bar, the level-up overlay contents | **`08-ui-ux.md`** (consumes the `02` §9.2 `UiState` projection) |
 | The **painterly** presentation of the level-up overlay and evolution card | **`08-ui-ux.md`**; the *in-world* level-up/evolution VFX is `09` |
 
@@ -348,7 +346,7 @@ So: a number that floats over an enemy is `09`; a number that sits in the HUD is
 - **Pool and cap:** pooled sprites, `POOL_DAMAGE_NUMBER_CAPACITY = 128` (`13` §5.5), live cap `PERF_DAMAGE_NUMBERS_LIVE_MAX` (64 High / 32 Med / 16 Low, `13` §3 row 8 / §9.2). **At the live cap, the *newest* number is dropped and counted** (exactly `13` §3 row 8's policy); existing numbers age out on their own lifetime. Numbers are never allowed to displace a telegraph or a hit flash.
 - **Spawn:** on `DamageDealt`, at the `targetHandle`'s interpolated head position in world space. `amount` and `wasCrit` come from the event payload (`02` §8.2: `sourceHandle, targetHandle, amount: f64, overkill: f64, element, wasCrit: bool, abilityId, tick`).
 - **Crit presentation:** a crit number is larger, a distinct hue, and carries the crit indicator; a normal number is plain. The **crit indicator** (init brief §13.2) is a short-lived emissive burst at the target plus the enlarged crit glyph — a render-side flourish keyed off the existing `wasCrit` field, requiring no new event.
-- **Aggregation/cap policy:** rapid multi-hit from one source within a short window (e.g. a multi-tick zone) may be **aggregated** into one accumulating number for `PRES_DMG_NUM_AGGREGATE_S` = 0.25 s (**new**) so a burning enemy does not spawn dozens of overlapping glyphs; aggregation is a render-side merge keyed by `(targetHandle, sourceHandle)` and never changes the damage the sim applied. Above the live cap, no aggregation is attempted — the cap's "drop newest" is the only overflow behaviour, matching `13`.
+- **Aggregation/cap policy:** rapid multi-hit from one source within a short window (e.g. a multi-tick zone) may be **aggregated** into one accumulating number for `PRES_DMG_NUM_AGGREGATE_S` = 0.25 s (**new**) so a burning enemy does not spawn dozens of overlapping glyphs; aggregation is a render-side merge keyed by `(targetHandle, sourceHandle)` and never changes the damage the sim applied. Aggregation happens **below** the cap — it reduces how fast numbers are created, so the cap is reached less often; it is not an overflow behaviour. *[revised]* **The overflow policy is exactly `13`'s: at the cap no aggregation is attempted and the newest number is dropped and counted.** The prior wording here — "above the live cap, no aggregation is attempted — the cap's 'drop newest' is the only overflow behaviour, matching `13`" — is the line `REVIEW-FINDINGS` A4 records as the conflict with `08-ui-ux.md` §9.2's accumulate-on-overflow rule, so it is quoted here rather than summarised. Resolved by `AGENTS.md` §1: `13-performance.md` §5.5's capacity table owns the policy ("Damage number … On exhaustion: **drop newest + count**"; §3 row 8 states the same policy and names the counter), this document is a consumer, and **the consumer conforms — there is no accumulate-on-overflow path in this layer.** The other legal route — `13` widening its own row so accumulation becomes the contract — is a `13` change and was not taken.
 - **Motion:** a short world-space rise with a fade, billboarded to camera; the glyph set is an atlas texture (digits, `x`-multiplier, `CRIT`), so a number is one instanced quad with a glyph-index (and therefore one draw for all numbers).
 
 ### 7.3 Hit flash and crit indicators
@@ -566,10 +564,14 @@ public/assets/
 
 - **lower-kebab-case** for every file and directory, matching `10-modules.md` §3's naming convention; a file's name equals the content id it belongs to (`basic_crawler.glb` ↔ `basic_crawler` `EnemyDefId`), so no id-mapping table is needed.
 - **Texture suffix convention:** `_albedo` (sRGB), `_normal` (linear), `_orm` (linear, packed occlusion/roughness/metallic), `_emissive` (sRGB) when present. One naming rule across character, prop and fx textures.
-- **Audio cues** are named `<bus>_<name>` (`mus_`, `sfx_`, `amb_ui_*` for UI), matching the R15 cue registry keys (`services/audio/cues.ts`); a cue key with no file is a load-time warning, not a crash (§11.6).
+- **Audio cues** are named `<bus>_<name>` (`mus_`, `sfx_`, `amb_ui_*` for UI), matching the R15 cue registry keys (`services/audio/cues.ts`); a cue key with no file is a load-time warning, not a crash (§11.9).
 - No content id may collide across kinds in a way that makes an asset ambiguous; the directory disambiguates (`models/enemies/x.glb` vs `models/props/x.glb`).
 
-### 11.3 The GLB authoring contract
+### 11.3 The GLB contract, and where it is enforced
+
+**The contract below is enforced at intake, by the build-time conversion step in §11.4 — not by hoping an exporter happened to produce it.** A file that reaches `public/assets/` as a `.glb` has already been through §11.4 and §11.5; a file that violates any line is rejected there, with a named error, and never lands. An authoring tool that emits a conforming GLB directly (or a hand-edited one that already conforms) passes through the converter unchanged.
+
+**A conforming GLB is what ships.** The runtime never sees FBX, OBJ or a raw glTF bundle (§11.6.2); the shipped artifact is always a GLB satisfying every row below.
 
 Every GLB is authored to the same contract; asset intake rejects a file that violates any line.
 
@@ -607,29 +609,154 @@ Every GLB is authored to the same contract; asset intake rejects a file that vio
 
 The measured rule is the frame budget, not the per-asset number: `14-testing.md` asserts `renderer.info.render.triangles ≤ 1,500,000` on the `13` §10 stress scene (gate A8), and a per-asset budget is a *planning* target that keeps a naive content ramp from blowing it. If a per-asset budget and `13` §7.2 conflict, **`13` §7.2 wins** and LOD/density absorb the difference (§12).
 
-### 11.4 Texture compression and mipmaps
+### 11.4 Accepted source formats and the build-time conversion step
+
+**The intake question this section answers:** an artist or a store hands over a model in a format that is not the §11.3 contract. Either a **build-time** step normalises it into a conforming GLB, or the format is **rejected**. There is no third answer, and none of it runs at runtime (§11.6.2).
+
+#### 11.4.1 Accepted source formats
+
+| Source format | Status | Why |
+|---|---|---|
+| **glTF 2.0 — `.gltf` + `.bin` + textures** | **Build-time convertible** | Same data model as GLB, just unbundled. Re-bundled to GLB by the converter with no lossy step, so this is the *preferred* interchange form for a store purchase that ships loose textures. |
+| **`.glb`** | **Build-time convertible (pass-through or normalise)** | Already an accepted container. It still goes through the normalisation pass, because "is a GLB" does not mean "satisfies §11.3" — a GLB exported from a DCC at centimetre scale or Z-up is exactly the common failure. |
+| **`.fbx`** | **Build-time convertible, with caveats** | The one format a DCC reliably exports *with skeletal animation and skinning*, so it is accepted for rigged characters. It is normalised through a Blender-headless pass (§11.4.4); the caveat is that FBX carries no single authoritative unit, so its scale **must** be declared in the manifest (§11.6.1) or the asset is rejected. |
+| **`.obj` (+ `.mtl`)** | **Build-time convertible, placeholder-only** | OBJ carries geometry and a material *reference list* and **nothing else: no skeleton, no skin weights, no animation clips, no PBR factors.** An OBJ can therefore only ever produce a **static placeholder** (§11.10): it can stand in for a prop, an obstacle, or a greybox silhouette, and it **cannot** satisfy §11.3's animation-naming row, so it can never be a shipped unit/boss asset. This limitation is stated here so it is not discovered later as a bug. |
+| **Anything else** (`.blend`, `.dae`, `.3ds`, `.stl`, `.usd`, `.max`, `.ma`) | **Rejected** | Not a format this pipeline reads. `.stl` in particular has no materials and no scale semantics at all. The error names the format and tells the author to export glTF or FBX. |
+
+**No format is accepted at runtime, and no importer ships in the bundle.** This is the owner's "keep it lightweight" constraint taken literally: the formats above are read by a Node build step on a developer machine, not by the game.
+
+#### 11.4.2 The normalisation pass
+
+Each step below is what turns a *conforming source* into a *§11.3-conforming GLB*. Every step that cannot be derived from the file is a **manifest declaration** (§11.6.1) — the converter never guesses.
+
+- **Unit scale.** 1 GLB unit = 1 metre (charter §2.1). A source authored in centimetres, inches or "generic units" must be brought to metres by an explicit **`sourceScale`** in the manifest, or by a declared scene unit the converter reads. **It is never silently inferred from mesh bounds** — inferring scale from bounds is how a 40 cm prop becomes a 40 m prop, and that failure looks like a plausible model in the wrong size rather than an error. An asset with no declared scale **and** no verifiable scene unit is **rejected** (`UNIT_UNDECLARED`, hard, §11.5.2).
+- **Up axis and forward axis.** The target is Y-up with **+Z forward** (§11.3). A source authored Z-up (Blender's default, and most CAD exports) is rotated at conversion. The **forward axis is declared per-asset in the manifest (`forwardOverride`), never auto-detected** — auto-detection would have to guess which end of the mesh is the "front" from geometry, and a wrong guess is a model that walks sideways with no error anywhere. When `forwardOverride` is absent the converter assumes the source is already +Z-forward, which is a *declared default*, not an inference, and is flagged as a warning (§11.5.2).
+- **Pivot to feet centre.** The hardest normalisation. Most sources pivot at the world origin, at the mesh centre, or at a DCC-specific point, and none of those is "the ground-contact point between the feet" (§11.3). The rule, in order: **(a)** if the manifest declares a named bone or empty as the ground anchor (`pivotBone`), the pivot is baked to that point — the accurate case, and the one to prefer for rigged units; **(b)** otherwise the pivot is **derived from the mesh's world-space bounds** — minimum Y becomes `y = 0`, and the pivot is centred on XZ over the footprint of the lowest-Y geometry (exact for a symmetric biped, approximate for anything else); **(c)** if neither is available — an asymmetric mesh whose footprint will not resolve — the asset is **rejected** (`PIVOT_UNDERIVABLE`, hard) and the artist must declare `pivotBone`. Nothing here is silent: the emitted manifest records `pivotSource` as `declared` or `derived`, so a reviewer can always see which case applied.
+- **Clip renaming to the fixed set.** Clips are renamed to `idle`, `move`, `attack`, `hit`, `death` (bosses add `windup`, `active`, `recovery`, `phase_break` — §11.3) **through an explicit `clipMap` in the manifest**, never through fuzzy matching. `Idle_Loop_01`, `Armature|walk`, `Take 001` and a localised name all map only because the manifest says so. A source clip with no mapping entry is **rejected** (`CLIP_UNMAPPED`, hard) and a required clip name with no source clip is **rejected** (`CLIP_MISSING`, hard). Fuzzy matching would fail as a unit whose `move` clip silently became `idle` — which reads as an animation-quality problem and is actually an intake bug.
+- **Materials and textures → PBR metallic-roughness.** Phong/Blinn/Lambert conversions are mapped onto glTF metallic-roughness (`metallicFactor`/`roughnessFactor` plus a packed ORM texture), non-PBR paths are dropped, and unlit/emissive-only materials stay unlit. Textures are resized to power-of-two, capped at 2048² per §11.3, and re-encoded to **KTX2/Basis with build-time mip generation** (§11.7). Missing ORM channels are synthesised from the declared metallic/roughness factors rather than left absent.
+- **Naming.** The output GLB takes the content id as its filename (§11.2), so the converter is also where `SomeStoreAsset_v3_final.fbx` becomes `basic_crawler.glb`.
+
+#### 11.4.3 What the pass does *not* do
+
+It does not retopologise, decimate, re-rig, re-weight, UV-unwrap, or author animation. A source that is over budget stays over budget and is **rejected** (§11.5.2), with the numbers in the error, so the fix happens at the source. An intake step that silently decimated would be a modelling tool, which is explicitly out of scope (§11.6.3).
+
+#### 11.4.4 Toolchain
+
+Kept deliberately small — all build-time, no DCC plugin, no runtime dependency.
+
+| Tool | Covers | Why this one |
+|---|---|---|
+| **glTF-Transform** (Node) | `.gltf`+`.bin`+textures, `.glb` | The normalisation workhorse: unit/axis transforms, clip rename, material flattening, texture re-encode to KTX2 and GLB re-bundling in one scriptable pass. It is the same format family as the output, so the glTF path has no lossy intermediate. |
+| **Blender headless** (`blender --background --python`) | `.fbx`, plus the pivot and clip work FBX needs | FBX's rigging and animation import is genuinely hard to get right outside a DCC, and Blender's FBX path is the well-trodden one. It is invoked **headlessly as a build step**, never as an interactive tool, and it is not shipped. |
+| **FBX2glTF** | `.fbx` (fallback) | A single-binary alternative where a Blender install is not available on the build machine. Simpler to provision, weaker on exotic rigs — which is why Blender is the primary and this is the documented fallback. |
+| **OBJ** | — | No tool is named, because OBJ has no animation (§11.4.1) and its only path is a static placeholder import. |
+
+**Which FBX tool is primary is a tool choice the owner has not ratified** — recorded as a Deferred item with a recommended default (Blender headless primary), because provisioning a DCC on a build machine is an owner call, not a design call.
+
+### 11.5 Intake validation
+
+**A non-conforming file is rejected with a named error — file, field, violated contract line — and is never silently fixed and never silently accepted** (AGENTS §4's load-validation posture, applied at build time). The policy has the same shape as `11` §8.1: **hard** failures abort the conversion and fail the build; **warning-class** failures let the asset through, are logged, and are flagged for the art pass.
+
+#### 11.5.1 Error shape
+
+Following `11` §8.2's report shape, each error is `{ assetPath, sourceFormat, fieldPath, code, message, contractLine }`; all errors are collected in one pass rather than stopping at the first; and the report is grouped by `assetPath` so an artist fixes one asset's problems at once. `contractLine` names the §11.3 row that was violated (`units`, `up axis`, `forward axis`, `pivot`, `animation naming`, `materials`, `textures`, `triangles`, `skeleton`, `original IP`), so the error is traceable to the contract rather than to a tool quirk.
+
+#### 11.5.2 The checks
+
+| Check | Field / source | Failure class | Rationale |
+|---|---|---|---|
+| **Units declared or resolvable** | manifest `sourceScale`, or the source's scene unit | **hard** — `UNIT_UNDECLARED` | §11.4.2; a wrong scale silently mismatches every collider (R-2.7) |
+| **Converted scale is 1.0 in metres** | post-conversion bounds vs the declared class | **hard** — `SCALE_OUT_OF_RANGE`, beyond `PRES_IMPORT_SCALE_TOLERANCE` = ±2% (**new**) | Catches a declared scale that is simply wrong, e.g. a "cm" declaration on a metre file |
+| **Forward axis declared or defaulted** | manifest `forwardOverride` | **warning** — `FORWARD_ASSUMED_Z` | The +Z default is a declared default, not a guess; flagged so the art pass confirms the model faces +Z |
+| **Pivot declared or derivable** | manifest `pivotBone`, else bounds | **hard** — `PIVOT_UNDERIVABLE` when neither resolves | §11.4.2(c) |
+| **Pivot derived rather than declared** | manifest `pivotSource = derived` | **warning** — `PIVOT_DERIVED` | Legal, but the approximate case; flagged for the art pass |
+| **Required clips present and complete** | `clipMap` vs the §11.3 fixed set | **hard** — `CLIP_MISSING`, `CLIP_UNMAPPED` | The render layer selects clips by name (§3.1); a missing name is a runtime hole |
+| **Triangle budget per class** | §11.3's per-asset table | **hard** — `TRIANGLES_OVER_BUDGET` above `PRES_IMPORT_TRI_WARN_RATIO` × 1.5 (**new**) of the class budget; **warning** — `TRIANGLES_NEAR_BUDGET` between 1.0× and 1.5× | The budgets are planning targets (§11.3); a 1.5× breach cannot be absorbed, a 1.2× one can by LOD and density (§12) |
+| **Material count** | §11.3 (≤2 per enemy/projectile mesh, ≤4 per boss) | **hard** — `MATERIALS_OVER_LIMIT` | Draw calls under instancing (`13` §7.1); a 7-material enemy cannot be instanced |
+| **Texture size** | §11.3 (power-of-two, max 2048²) | **hard** — `TEXTURE_NOT_POT`, `TEXTURE_OVER_2048` | `13` §7.6's per-tier texture-memory ceilings |
+| **Bone count** | §11.3 (≤40 enemies, ≤80 bosses/player) | **hard** — `BONES_OVER_LIMIT` | A `13` §2.1 animation-budget input (`PERF_ANIMATION_BUDGET_MS`) |
+| **Mesh variant count** | `PRES_MESH_VARIANTS_MAX` (§3.3) | **warning** — `VARIANTS_OVER_MAX` | Over the threshold the archetype takes path 1's ≤24 ceiling (§3.3) rather than failing outright |
+| **Original-IP confirmation** | manifest `originalIpConfirmed` (§10.6) | **hard** — `IP_UNCONFIRMED` | AGENTS §5; §10.6 states there is no "homage" exception |
+| **Collision-shape fit** | visible silhouette vs the class's `R-2.7` capsule | **warning** — `SILHOUETTE_SMALLER_THAN_COLLIDER` | §3.4's invariant, checked at intake; over-hanging geometry is legal, under-sized is not |
+| **Source-format acceptance** | §11.4.1 | **hard** — `FORMAT_REJECTED` | Anything outside the accepted table |
+
+**Only the hard class fails the build.** The warning class is the art-pass queue: the asset ships, the warning is recorded against the asset in the intake report, and it stays visible rather than being buried.
+
+#### 11.5.3 What is never done
+
+Not silently rescaled, not silently re-pivoted, not silently renamed to the nearest clip, not silently decimated into budget, and not silently accepted with a warning treated as silence. Every legal automatic step is recorded in the emitted manifest (`pivotSource`, the applied axis/scale transforms), so the intake report can always state what the converter did.
+
+### 11.6 Why build-time and not runtime; the manifest; and what is out of scope
+
+#### 11.6.1 The per-asset manifest
+
+The manifest carries only what the converter **cannot infer**. It is deliberately minimal: an asset that already conforms needs no entry beyond its class and its IP confirmation.
+
+- **Location:** `content/assets/<assetId>.asset.json`, beside the other content records and under the same naming rule (§11.2), so the asset id joins the manifest, the source file and the emitted GLB.
+- **Format:** JSON, hand-editable, one file per asset. A field that is absent is absent — it is not defaulted to a fabricated value.
+
+| Field | Purpose | Required? |
+|---|---|---|
+| `assetId` | content id; also the output filename | yes |
+| `class` | `player` / `enemy` / `elite` / `boss` / `summon` / `projectile` / `prop` / `portal` / `map` — selects the §11.3 triangle/material/bone budget row | yes |
+| `sourceFormat` | `gltf` / `glb` / `fbx` / `obj` (the §11.4.1 set) | yes |
+| `sourcePath` | the source file — the authoring location, outside `public/assets/` | yes |
+| `sourceScale` | the declared source→metre scale | yes, unless the source declares a verifiable scene unit |
+| `forwardOverride` | per-asset forward-axis rotation; **declared, never auto-detected** | no — absent means the source is already +Z-forward |
+| `pivotBone` | named bone or empty used as the ground anchor | no — absent means the pivot is derived from bounds |
+| `clipMap` | source clip name → §11.3 clip name | yes for any rigged asset |
+| `lodDecimation` | declared LOD1 budget as a fraction of LOD0 | no |
+| `originalIpConfirmed` | the §10.6 confirmation | yes |
+| `notes` | free text for the art pass | no |
+
+**It is a build-tooling record, not a content record.** It defines no gameplay value, is never read by `sim`, and is not part of `11-content-schemas.md`'s registry. If it ever grows a gameplay field, that field belongs in `11`'s schema and not here.
+
+#### 11.6.2 Why build-time, not runtime
+
+Four reasons, in order of weight:
+
+1. **A runtime importer ships parsers the game never needs.** An FBX or OBJ parser in the bundle is dead weight for every player on every run, forever, to serve a path only an author uses.
+2. **It contradicts `13`'s budget posture.** The bundle has a size and parse-time budget; adding two or three format parsers for a build-time need is exactly the trade `13` §7 exists to prevent.
+3. **It adds a non-deterministic parse path.** A file parsed at load time can fail on a player's machine in ways that never reproduce on the author's — a partially-valid FBX, an encoding quirk, an enormous texture. Build-time conversion turns that class of failure into a **build failure**, which is the only place it is cheap.
+4. **It keeps the shipped artifact uniform.** Because the loader only ever sees a conforming GLB, §11.8's loading strategy and §11.9's fallback policy have exactly one format and one failure mode to reason about. Every "support X at runtime" request would double that.
+
+**The contract is therefore "conforming source in, conforming GLB out, enforced by the build."** The requirement that motivated this section — support importing common 3D model formats so the model can be replaced afterward — is satisfied by the converter: a replacement source in FBX or glTF becomes a conforming GLB with no runtime change at all.
+
+#### 11.6.3 What is not in scope
+
+Explicitly out, so that it is not built later by accident (AGENTS §5):
+
+- **No runtime import UI.** No drag-and-drop, no file picker, no "load a model" screen.
+- **No in-game asset browser or viewer.** The game never lists, previews or inspects source formats.
+- **No modelling tools** — no editor, no decimation, no retopology, no UV or material authoring, no rig editing (§11.4.3).
+- **No DCC plugin or exporter.** Blender is invoked as a *headless build step*; it is not extended, and no artist-side add-on is shipped or supported.
+- **No runtime FBX/OBJ/glTF parsing, and no fallback importer** for any format in §11.4.1.
+
+That is the whole scope of the pipeline: **convert, validate, reject or emit.**
+
+### 11.7 Texture compression and mipmaps
 
 - **Compression:** textures ship as **KTX2 / Basis Universal** (transcoded at load to the GPU's native format — BC on desktop, ASTC/ETC where available), which keeps the decoded footprint inside `13` §7.6's per-tier texture-memory ceilings (High 256 MB / Med 128 MB / Low 64 MB).
 - **Mipmaps:** generated for every texture with a minification use; the low tier may **mip-cap to 1024²** (`13` §7.6) to halve memory on weak GPUs. Mip generation happens at build time and is baked into the KTX2, not at runtime.
 - **Colour space:** albedo/emissive sRGB; normal/ORM linear (the `_albedo`/`_normal`/`_orm`/`_emissive` suffix convention enforces this at import).
 - **Upload policy:** textures are decoded/uploaded at load (a `13` §6.2 permitted-allocation point), never per frame; the render loop only binds already-uploaded textures.
 
-### 11.5 Loading strategy: preloaded per screen versus streamed
+### 11.8 Loading strategy: preloaded per screen versus streamed
 
 | Screen | Preloaded before it is shown | Streamed / lazy |
 |---|---|---|
 | **Hub** (menu, char select, lab) | menu music, UI sfx, the three player creature GLBs (small), hub environment | — |
-| **Run — region entry** | the region's `models/maps/verdant_wilds/<regionId>.glb` + its textures, the enemy archetypes that region's spawn table can produce, the shared VFX textures, the region's ambience/music beds | boss GLB + boss music streamed on `BossIntroStarted` (with a fallback, §11.6); next region's GLB prefetched during the current region's play |
+| **Run — region entry** | the region's `models/maps/verdant_wilds/<regionId>.glb` + its textures, the enemy archetypes that region's spawn table can produce, the shared VFX textures, the region's ambience/music beds | boss GLB + boss music streamed on `BossIntroStarted` (with a fallback, §11.9); next region's GLB prefetched during the current region's play |
 | **Region transition** | — | the next region's GLB is **prefetched** during the current region so the transition is a swap, not a load; `RegionTransitionStarted` may begin a crossfade while the prefetch completes |
 
 **The loading-screen contract:**
 
 - A run cannot start until a region's **required** set (region GLB + spawnable enemy archetypes + shared VFX + audio) is loaded; the run route shows a loading screen until then, with a progress read from the `services/assets` loader.
-- **Boss assets are optional at region start** (a boss does not appear until the encounter triggers, `13` §10); if the boss GLB has not streamed in when `BossIntroStarted` fires, that boss renders with its **fallback primitive** (§11.6) *visually* while the GLB finishes — the sim is unaffected (R-18.16) and the boss's telegraphs and gameplay are identical.
-- Per AGENTS §5, an unfinished asset is **not described as finished**: the loading screen labels prototype art as "prototype art" (§11.7).
+- **Boss assets are optional at region start** (a boss does not appear until the encounter triggers, `13` §10); if the boss GLB has not streamed in when `BossIntroStarted` fires, that boss renders with its **fallback primitive** (§11.9) *visually* while the GLB finishes — the sim is unaffected (R-18.16) and the boss's telegraphs and gameplay are identical.
+- Per AGENTS §5, an unfinished asset is **not described as finished**: the loading screen labels prototype art as "prototype art" (§11.10).
 - The loading screen is a `ui`/`app` surface; it reads the asset loader's progress, which is L3, and holds no sim state.
 
-### 11.6 Fallback policy when an asset fails to load
+### 11.9 Fallback policy when an asset fails to load
 
 **Binding (R-18.16: "a missing asset never alters sim state"):** a failed load **never** changes gameplay and **never** crashes the run.
 
@@ -641,7 +768,7 @@ The measured rule is the frame budget, not the per-asset number: `14-testing.md`
 
 The fallback path exists so that a content/asset mismatch degrades to "ugly but correct", never to "broken or different".
 
-### 11.7 Placeholder strategy for the MVP
+### 11.10 Placeholder strategy for the MVP
 
 **Final art may not exist yet, and this document says so.** The MVP ships with what it actually has:
 
@@ -714,7 +841,7 @@ Each in-scope `R-` ID mapped to the section implementing it and the owning modul
 | R-ID | Section in this doc | Owning module/file |
 |---|---|---|
 | R-2.6 (hazard kinds `lava`/`spikes`) | §3.1, §8.2 | `render/telegraphs`, `render/scene` (hazard decals via `hazardVfxIds`) |
-| R-2.7 (shapes per entity class) | §3.1, §3.4, §11.6 | `render/actors` (proxy sizing), `services/assets` (fallback primitive) |
+| R-2.7 (shapes per entity class) | §3.1, §3.4, §11.9 | `render/actors` (proxy sizing), `services/assets` (fallback primitive) |
 | R-2.12 (render interpolation) | §4.2, §4.3 | `render/snapshot`, `render/actors` |
 | R-4.1 (follow rig constants) | §5.1, §5.2 | `render/camera` |
 | R-4.2 (pitch clamp / sensitivity) | §5.3 | `render/camera`, `services/input` |
@@ -737,12 +864,14 @@ Each in-scope `R-` ID mapped to the section implementing it and the owning modul
 | R-12.9 (boss intro / framing gate) | §5.5 | `render/camera` |
 | R-13.4 (portal visuals) | §3.1, §6.4 | `render/actors`, `render/effects` |
 | R-14.6 (input frame) | §5.3 | `services/input` |
-| R-14.7 (aim derivation from camera yaw) | §5.3 | `services/input` |
+| R-14.7 (aim derivation from camera yaw) | §5.3 | `services/input` (owns `aimYaw`; nothing render-derived enters it) |
+| R-14.8 (determinism of control) | §5.3 | `services/input`, `sim/snapshot` (`lockOnHandle` is sim-authored, never render-authored) |
 | R-14.11 (`reduceMotion`) | §5.5, §5.6 | `render/camera`, `render/shake` |
 | R-16.1 (`STREAM_COSMETIC` cosmetic-only) | §9.5, §12.3 | `render/effects`, `render/audio` (jitter draws) |
-| R-18.16 (missing asset never alters sim) | §11.5, §11.6 | `services/assets`, `render/actors` |
+| R-18.16 (missing asset never alters sim) | §11.8, §11.9 | `services/assets`, `render/actors` |
+| R-2.7 + R-11.2 (per-class collision shape) | §11.5.2 (intake silhouette check) | build tooling (`tools/assets`), `render/actors` (consumes) |
 
-**Coverage: 28 R-IDs mapped.**
+**Coverage: 29 R-IDs mapped.** *[revised — was 28]* The new row is `R-14.8` (§5.3), added because this document now has a stated obligation to it: **nothing render-derived may reach `InputFrame.aimYaw`**, which is what the A11 fix removed. The count covers single-ID rows only; `R-4.1`–`R-4.7` also appear individually. The `R-2.7`/`R-11.2` row above is a **second citation of already-counted IDs** (they are mapped at §3.1/§3.4/§11.9 and §3.1 respectively), naming the additional section — §11.5.2 — that now enforces them at intake, so the coverage total is unchanged.
 
 ---
 
@@ -769,10 +898,21 @@ One line each; the minimal default used inline is marked `[DEFAULT — OPEN-QUES
 
 1. **Render driver loop integration with R3F.** §2.1 chooses `<Canvas frameloop="never">` plus an explicit `gl.render()` from the render driver, so there is one loop. `[DEFAULT — OPEN-QUESTIONS]` that choice. **Needs a decision** if R3F's `useFrame` with a `SimLoop`-stepped sim proves simpler to wire (the frame ordering must stay: step → snapshot → events → driver → render).
 2. **Vertex-animation bake specifics.** §3.3 specifies a vertex-animation texture with `PRES_ANIM_PHASE_BUCKETS = 4` for skeleton-animated archetypes past `PERF_INSTANCE_THRESHOLD`, but the exact bake format (per-vertex offset texture vs pose texture) and whether three.js `BatchedMesh` could carry per-instance animation instead is unproven. `[DEFAULT — OPEN-QUESTIONS]` the vertex-animation-texture bake. **Needs a decision** at the first archetype that must render >24 animated instances.
-3. **Exact `PRES_*` values.** §3.3 (`PRES_MESH_VARIANTS_MAX`, `PRES_ANIM_PHASE_BUCKETS`), §4.2 (`PRES_SPAWN_FADE_S`), §7.2 (`PRES_DMG_NUM_AGGREGATE_S`), §7.3 (`PRES_HIT_FLASH_S`), §9.4 (`PRES_MUSIC_XFADE_S`, `PRES_MUSIC_PAUSE_GAIN`), §9.5 (`PRES_SFX_RATE_PER_CATEGORY`), §3.1 (`PRES_ORB_CULL_M`) are this doc's tunables with proposed defaults. `[DEFAULT — OPEN-QUESTIONS]` the values printed inline. **Needs a decision** at first playtest tuning; none is a rulebook number.
-4. **The lock-on aim seam.** §5.3 has `services/input` own the yaw/pitch accumulator and has `render/camera` push a lock-on yaw bias *down* via a declared command (`setLockOnBias`), giving one frame of latency. `[DEFAULT — OPEN-QUESTIONS]` that seam. **Needs a decision** if the latency is perceptible, or if the accumulator should instead live in render with the input service owning only raw deltas — either way R-4.7 ("the sim never reads the render camera object") must hold.
-5. **Lock-on target handle in the snapshot.** `02` §9.1's `RenderSnapshot` carries no `lockOnHandle`; §5.5 therefore re-derives the nearest valid target render-side from the entity block. `[DEFAULT — OPEN-QUESTIONS]` render re-derives it (presentation-only). **Needs a decision** if `02` should add a `lockOnHandle?` field so the camera frames the exact target the sim's `nearest` strategy selected (R-4.4, `13` §4.4) — an `02` change owned by `02`, not made here.
-6. **Region-transition visual sequence.** §11.5 prefetches the next region and `RegionTransitionStarted` begins a fade/crossfade, but the exact transition visual (fade-to-black duration, whether the player sees a load bar) overlaps `08-ui-ux.md`'s transition screen. `[DEFAULT — OPEN-QUESTIONS]` a `fx_region_fade` with the screen handled by `08`. **Needs a decision** jointly with `08`.
+3. **Exact `PRES_*` values.** §3.3 (`PRES_MESH_VARIANTS_MAX`, `PRES_ANIM_PHASE_BUCKETS`), §4.2 (`PRES_SPAWN_FADE_S`), §7.2 (`PRES_DMG_NUM_AGGREGATE_S`), §7.3 (`PRES_HIT_FLASH_S`), §9.4 (`PRES_MUSIC_XFADE_S`, `PRES_MUSIC_PAUSE_GAIN`), §9.5 (`PRES_SFX_RATE_PER_CATEGORY`), §3.1 (`PRES_ORB_CULL_M`), §11.5.2 (`PRES_IMPORT_SCALE_TOLERANCE`, `PRES_IMPORT_TRI_WARN_RATIO`) are this doc's tunables with proposed defaults. `[DEFAULT — OPEN-QUESTIONS]` the values printed inline. **Needs a decision** at first playtest tuning; none is a rulebook number. The two §11.5.2 values are *intake* tunables, not runtime ones — changing them changes what the build accepts, never what the game does.
+4. **The lock-on aim seam.** *[revised]* §5.3 no longer has `render/camera` push a lock-on yaw bias into `services/input` (`setLockOnBias`). **Closed, not open.** The seam was removed because it put a render-derived value inside `InputFrame.aimYaw`, which R-14.7 turns into gameplay aim and R-14.8 hashes — a render-side value in the replay contract (`REVIEW-FINDINGS` A11, a determinism defect rather than a presentation choice). The yaw/pitch accumulator itself stays in `services/input` and render reads it; what is gone is the *write back*. There is nothing left here for the owner to decide: the only two legal readings were removing the push (done, a `09`-internal change) or having the sim publish the target (item 5, a `02`/`sim` change). The old note about "one frame of latency" is void — there is no longer a render-supplied term to be late. **Needs a decision only** if playtest shows the lock-on *camera* reads oddly, which is a camera-only tuning question and cannot be fixed by re-opening the push.
+5. **Lock-on target handle in the snapshot — the required `RenderSnapshot` change (hand-off to `02`/`sim`).** §5.5 no longer re-derives the nearest valid target render-side (`REVIEW-FINDINGS` A11). The one thing that must change for the lock-on camera to frame the sim's actual target is a field in `src/sim/snapshot/render-snapshot.ts` (L2) — **not written by this document**, because `09` owns `render` and not `sim`:
+   - **Field name:** `lockOnHandle`
+   - **Type:** `EntityHandle | null` (the packed `{ index: uint32, generation: uint16 }` handle of R-16.7 — not a raw index, not a pool slot, so a stale value can never match a recycled entity)
+   - **Placement:** beside `player` in the published snapshot — a single optional field, not a lane of the packed `entities` block. It is read by `render/camera` (§5.5) and nothing else.
+   - **Producer:** the sim, at the one point it already resolves the lock — the same selection the `nearest` strategy performs for R-4.4 (`13` §4.4's `queryNearest`, R-5.6's tie-break). No new query, no new system, no snapshot-layout change beyond the field.
+   - **Semantics:** the currently locked entity, or `null` when not locked. It is **sim-owned truth published for display**, exactly like `player` and `bosses[]` — publish-only, never written back, and never read by any gameplay system (R-4.4's lock state already lives in the sim; this field only mirrors it for the camera).
+   - **Why it is required rather than optional:** without it, the only way for render to aim the camera at the locked entity is to select one itself. With render's choice inside `InputFrame.aimYaw` that is the A11 determinism defect; without it, the camera can drift from the sim's lock and frame the wrong entity. `lockOnHandle` removes both failure modes by making the selection single-sourced.
+   - **Hand-off status:** *required before M6's lock-on camera work; dispatch to the `02`-owner as a `sim/snapshot/render-snapshot.ts` write plus the matching `02` §9.1 interface line.* Until it lands, §5.5 is correct but the lock-on camera is unimplementable as specified — recorded here rather than silently approximated.
+   - **The citation to fix in the same dispatch:** `02` §9.1's `RenderSnapshot` interface and its prose must both gain the field; `02` §9.3 already states render never writes sim state, so no other `02` section changes.
+6. **Region-transition visual sequence.** §11.8 prefetches the next region and `RegionTransitionStarted` begins a fade/crossfade, but the exact transition visual (fade-to-black duration, whether the player sees a load bar) overlaps `08-ui-ux.md`'s transition screen. `[DEFAULT — OPEN-QUESTIONS]` a `fx_region_fade` with the screen handled by `08`. **Needs a decision** jointly with `08`.
 7. **Post-processing scope.** §10.5 and §12.1 restrict post-processing to the bloom/vignette the `13` §9.2 tiers name. `[DEFAULT — OPEN-QUESTIONS]` bloom + vignette only. **Needs a decision** if a legibility need (e.g. an outline pass for silhouettes at distance) arises; any addition must be a presentation-only pass that fits the `13` §2.1 GPU budget and be approved as a `13` tier change.
 8. **Audio asset format specifics.** §11.1 uses `.ogg`; whether to add a second codec for Safari coverage (`.m4a`) is open. `[DEFAULT — OPEN-QUESTIONS]` `.ogg` with a browser-feature check that drops audio rather than the run if unsupported. **Needs a decision** before the first non-developer build.
 9. **A canonical `Element`-to-hue table.** §7.3 and §10.3 require element colour consistency across VFX/numbers/flashes, but the exact hues are an art deliverable not fixed here. `[DEFAULT — OPEN-QUESTIONS]` a single `render/effects/element-palette.ts` map. **Needs a decision** when the art pass starts; it is presentation-only.
+10. **The FBX tool, and whether a DCC is provisioned on the build machine.** §11.4.4 names **Blender headless as primary** with **FBX2glTF as the documented fallback**, but "install a DCC on the build machine / CI image" is an environment and provisioning decision, not a design one, so it is **not** asserted here. `[DEFAULT — OPEN-QUESTIONS]` Blender headless primary, FBX2glTF fallback. **Needs a decision** before the first FBX asset is converted: the choice determines the CI image, the build time, and which FBX rigs are actually supported. Tooling only — it changes no runtime artifact and no `13` budget.
+11. **`content/assets/<assetId>.asset.json` is a new build-input directory with no owner yet.** §11.6.1 places the per-asset manifest in `content/assets/`, beside the content records, and §11.6.1 states explicitly that it is **build tooling input, not a content record** — it defines no gameplay value, is never read by `sim`, and is not part of `11-content-schemas.md`'s registry. `content/` currently belongs to `11`/`07` (region JSON) as an L1 layer, so placing a non-schema, non-`sim` directory there is a boundary question that `11`'s owner may want to answer rather than assume. `[DEFAULT — OPEN-QUESTIONS]` the manifest stays under `content/assets/` as build-only input. **Needs a decision** jointly with `11` if the directory is judged to be inside the content schema's remit; the alternative is a top-level `assets-src/` or `tools/assets/manifests/`. This document raises it rather than editing `11` (AGENTS §1: one owner per artifact).
+12. **Cross-document citation break caused by this section's renumbering — `16-object-specs.md`.** This section was inserted at §11.4, which moved the old §11.4–§11.7 to §11.7–§11.10. `16-object-specs.md` (an untracked, in-flight document, `git status` shows `?? docs/design/16-object-specs.md`) cites the **old** numbers in seven places: its line 5 cites `09` §11.5/§11.6/§11.7 and its lines 22, 46 and 47 cite `09` §11.6 (failure fallback) and §11.7 (placeholder). Those targets are now §11.8 (loading), §11.9 (failure fallback) and §11.10 (placeholder). **The fix is mechanical and outside this document's write scope** (the dispatch for this edit was `09` only), so it is recorded here rather than silently edited. **Needs a decision:** dispatch the six-line citation update to the `16` owner, or have `16` cite by section *name* rather than number. No `16` content changes — only its `09` pointers.

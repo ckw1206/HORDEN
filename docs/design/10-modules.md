@@ -71,11 +71,11 @@ The concrete modules and directories of each layer. Full annotation (exports, si
 
 **L2 `sim`** — `sim/ecs/` (component stores, `World`, lifecycle, pools), `sim/systems/` (one file per system + `registry.ts`), `sim/combat/` (damage pipeline, health, status, targeting, collision, projectiles, zones, triggers), `sim/abilities/` (instance factory, behaviour factories + registry, ability system), `sim/upgrades/` (offer generator, eligibility, slot manager, apply, evolution resolver), `sim/progression/` (XP, level-up FSM, derived stats, essence ledger, run result), `sim/ai/` (enemy AI system, steering, behaviour modules + registry, attack executor), `sim/spawn/` (spawn director, wave controller, placement, scaling, elite promotion), `sim/boss/` (boss FSM, move scheduler, arena mechanics, damage rules, rewards), `sim/stage/` (stage FSM, portal, transition, region static), `sim/world/` (ground query, bounds, static geometry grid), `sim/spatial/` (dynamic + static grids), `sim/physics/` (Rapier bridge for player/env only), `sim/hash/` (state hash), `sim/snapshot/` (render + UI projections), `sim/session/` (run session FSM), `sim/bootstrap.ts`, `sim/index.ts` (public surface).
 
-**L3 `services`** — `services/clock/` (`SimLoop`, accumulator, visibilitychange), `services/input/` (keyboard/pointer capture → `InputFrame`), `services/audio/` (bus, cue playback), `services/assets/` (GLB/texture/audio loader), `services/save/` (`SaveService`, settle, meta purchase, unlocks, stats, migrations), `services/settings/` (settings store), `services/simBridge/` (pushes sim projections into Zustand).
+**L3 `services`** — `services/clock/` (`SimLoop`, accumulator, visibilitychange), `services/input/` (keyboard/pointer capture → `InputFrame`), `services/audio/` (bus, cue playback), `services/assets/` (GLB/texture/audio loader), `services/save/` (`SaveService`, settle, meta purchase, unlocks, stats, migrations), `services/settings/` (settings store). `services/sim-bridge/` **does not exist** — LAY-1 moved the projection push to **L5 `ui/sim-bridge/`** (§3.2), because a services-layer module writing `ui/store` would be an upward import.
 
 **L4 `render`** — `render/scene/` (canvas, root scene), `render/camera/` (follow rig, lock-on, push-in, boss framing), `render/actors/` (instanced enemy/player/orb renderers), `render/effects/` (VFX pools, damage numbers, hit flashes), `render/telegraphs/`, `render/shake/`, `render/audio/` (cues → audio bus), `render/snapshot/` (interpolation buffers, snapshot consumers).
 
-**L5 `ui`** — `ui/hub/` (main menu, character select, laboratory, statistics), `ui/hud/`, `ui/overlays/` (level-up, pause, results, boss bar), `ui/components/`, `ui/store/` (Zustand stores — UI-only), `ui/theme/` (Tailwind tokens).
+**L5 `ui`** — `ui/hub/` (main menu, character select, laboratory, statistics), `ui/hud/`, `ui/overlays/` (level-up, pause, results, boss bar), `ui/components/`, `ui/store/` (Zustand stores — UI-only), `ui/sim-bridge/` (publishes the UI projection into `ui/store`; the L2→L5 seam, §3.2 LAY-1), `ui/theme/` (Tailwind tokens).
 
 **L6 `app`** — `app/main.tsx` (Vite entry), `app/App.tsx` (providers + routing), `app/routes/` (hub route, run route), `app/run/` (the run assembly: builds `SimDeps`, starts `SimLoop`, binds render/ui/services).
 
@@ -249,7 +249,7 @@ src/
 │   │   ├── unlocks.ts             # unlock evaluation (R-15.7)
 │   │   └── stats.ts               # durable statistics accumulation (R-15.1)
 │   ├── settings/                  # settings store (camSensitivity, difficulty, reduceMotion)
-│   └── sim-bridge/                # pushes sim projections into Zustand (L3→L5 seam)
+│   └── (no sim-bridge here — LAY-1: it lives in L5 `ui/sim-bridge`, §3.2)
 │
 ├── render/                        # L4 — three.js / R3F; reads snapshots + events only
 │   ├── scene/                     # canvas + root scene graph
@@ -267,6 +267,7 @@ src/
 │   ├── overlays/                  # level-up, pause, results, boss bar
 │   ├── components/                # shared React components
 │   ├── store/                     # Zustand UI stores (UI-only state)
+│   ├── sim-bridge/                # publishes the UI projection into ui/store (L2→L5 seam, LAY-1)
 │   └── theme/                     # Tailwind tokens
 │
 └── app/                           # L6 — composition root (the only place all layers meet)
@@ -346,10 +347,10 @@ Each module: its layer, its one-line responsibility, its **public exports** (the
 | `sim/combat/damage-instance` | `DamageInstance` record + pool | `DamageInstance`, `acquire`, `release` | `core/combat` | `03` §2 |
 | `sim/combat/damage-pipeline` | The sole writer of pipeline working fields | `runPipeline`, pipeline field accessors | `sim/combat/damage-instance`, `sim/combat/health`, `sim/combat/triggers` | `03` §3 |
 | `sim/combat/stats` | `StatBlock` + `StatModifier` model (combat assembly) | `StatBlock`, `StatModifier`, `recomputeStatBlock` | `core/combat`, `content/` | `03` §4, `01` R-15.9 (seam) |
-| `sim/combat/health` | Closed health/shield/invuln mutation set | `applyDamage`, `heal`, `setInvuln` | `sim/combat/stats`, `sim/combat/death` | `03` §5 |
-| `sim/combat/death` | Death sequencing + reward hook | `markDead`, `onDeath` | `sim/combat/health`, `sim/combat/drops` | `03` §9 |
-| `sim/combat/status` | Status instance container, apply/tick/expire | `StatusSet`, `applyStatus`, `tickStatuses` | `sim/combat/stats`, `core/combat` | `01` R-8, `03` §6 |
-| `sim/combat/targeting` | 7-strategy targeting over the spatial hash | `selectTargets`, `TargetingStrategy` | `sim/spatial`, `sim/world` | `01` R-5.6, `03` §4 |
+| `sim/combat/health` | Closed health/shield/invuln mutation set | `applyDamage`, `heal`, `setInvuln` | `sim/combat/stats`, `sim/combat/death` | `03` §10 |
+| `sim/combat/death` | Death sequencing + reward hook | `markDead`, `onDeath` | `sim/combat/health`, `sim/combat/drops` | `03` §10 |
+| `sim/combat/status` | Status instance container, apply/tick/expire | `StatusSet`, `applyStatus`, `tickStatuses` | `sim/combat/stats`, `core/combat` | `01` R-8, `03` §9 |
+| `sim/combat/targeting` | 7-strategy targeting over the spatial hash | `selectTargets`, `TargetingStrategy` | `sim/spatial`, `sim/world` | `01` R-5.6, `03` §5 |
 | `sim/combat/los` | LOS ray vs static grid | `hasLineOfSight` | `sim/world/static`, `core/math` | `01` R-5.6 |
 | `sim/combat/projectiles` | Projectile lifecycle + per-projectile hit set | `spawnProjectile`, `stepProjectiles` | `sim/spatial`, `sim/combat/collision`, `sim/ecs/pools` | `01` R-5.8, `03` |
 | `sim/combat/zones` | Area effects + persistent zones | `spawnZone`, `tickZones` | `sim/spatial`, `sim/combat/damage-instance` | `01` R-5.9 |
@@ -432,15 +433,15 @@ Each module: its layer, its one-line responsibility, its **public exports** (the
 | `services/save/unlocks` | L3 | Unlock evaluation | `evaluateUnlocks` | `content/meta` | `01` R-15.7 |
 | `services/save/stats` | L3 | Durable statistics accumulation | `recordStats` | `core/errors` | `01` R-15.1 |
 | `services/settings` | L3 | Settings store (`camSensitivity`, `difficulty`, `reduceMotion`) | `SettingsStore`, `loadSettings` | `core/errors` | `01` R-17 |
-| `services/sim-bridge` | L3 | Pushes sim projections into Zustand — the L3→L5 seam | `bindProjection` | `sim/index` (read-only), `ui/store` | `02` §9 |
+| `ui/sim-bridge` | L5 | Pushes sim projections into Zustand — the L2→L5 seam | `bindProjection` | `sim/index` (**types only** — `UiProjection`), `ui/store` | `02` §9 |
 | `render/scene` | L4 | Canvas + root scene graph | `SceneRoot` | `render/*`, R3F | `07` §3 |
 | `render/camera` | L4 | Follow rig, lock-on, push-in, boss framing | `CameraRig` | `sim/index` (snapshot), `render/scene` | `01` R-4 |
 | `render/actors` | L4 | Instanced player/enemy/orb/boss renderers | `ActorPool`, `syncActors` | `sim/index` (snapshot), `render/snapshot` | `02` §9 |
-| `render/effects` | L4 | VFX pools, damage numbers, hit flashes | `EffectsLayer` | `sim/index` (events), `render/actors` | `03` §11 |
+| `render/effects` | L4 | VFX pools, damage numbers, hit flashes | `EffectsLayer` | `sim/index` (events), `render/actors` | `03` §12 |
 | `render/telegraphs` | L4 | Telegraph indicators | `TelegraphLayer` | `sim/index` (snapshot) | `01` R-12.6 |
 | `render/shake` | L4 | Screen shake | `ShakeController` | `sim/index` (events) | `01` R-4.5 |
 | `render/audio` | L4 | Consumes sim events → audio bus | `bindAudio` | `sim/index` (events), `services/audio` | `02` §11 |
-| `render/snapshot` | L4 | Interpolation buffers + snapshot consumers | `InterpolationBuffer` | `sim/index` (snapshot types) | `01` R-2.13 |
+| `render/snapshot` | L4 | Interpolation buffers + snapshot consumers | `InterpolationBuffer` | `sim/index` (snapshot types) | `01` R-2.12 |
 | `ui/hub` | L5 | Main menu, character select, laboratory, statistics | `HubScreen`, sub-screens | `ui/store`, `ui/components`, `services/save` | `05` §9–10 |
 | `ui/hud` | L5 | HP/XP/ability/ultimate/region/objective widgets | `Hud`, widgets | `ui/store`, `ui/theme` | `05` §7 |
 | `ui/overlays` | L5 | Level-up, pause, results, boss bar | `LevelUpOverlay`, `PauseOverlay`, `ResultsOverlay` | `ui/store`, `ui/components` | `05` §4–6 |
@@ -451,6 +452,8 @@ Each module: its layer, its one-line responsibility, its **public exports** (the
 | `app/App.tsx` | L6 | Providers + routing | `App` | `app/routes`, all | `02` §1 |
 | `app/routes` | L6 | Hub route, run route | `HubRoute`, `RunRoute` | `ui/*`, `app/run` | `02` §1 |
 | `app/run` | L6 | Builds `SimDeps`, starts `SimLoop`, binds sim+render+ui+services | `startRun` | **all layers** | `02` §1, this doc §10 |
+
+> **LAY-1 — the projection push is at L5, not L3.** The table above originally sited `services/sim-bridge` at L3 while listing `ui/store` among its imports. Both halves cannot hold: L3 may not import L5, and this document's own `services-no-render-ui-app` rule (§6.1) rejects it as `severity: "error"`. The push is therefore **`ui/sim-bridge` (L5)**, recorded as **C19** in §3.3. Its reach into `sim` is a *type-only* import of `UiProjection` from `sim/index`, sanctioned by the appended **IR-5a** (§5); the sim publishes the projection unchanged and is unaware of the bridge. `02` §9.2 ("L3/L5") and `08` §1.1 ("`services/sim-bridge`") are the stale side and conform to this document.
 
 ### 3.3 Conflicts resolved
 
@@ -476,6 +479,21 @@ The sibling traceability tables disagreed on ownership or naming in the followin
 | C16 | Boss rewards file casing | `05` → `sim/boss/rewards.ts`; `06` → `sim/boss/BossRewards.ts` | Canonical kebab `sim/boss/boss-rewards.ts`. |
 | C17 | Hazard ownership | `07` → `sim/hazards` module; no `03` claim | Canonical `sim/world/hazards.ts` (tick) + `content/hazards/` (data). |
 | C18 | Where the level-up FSM lives | `05` → `sim/progression/levelUp.ts`; `02` → the session FSM owns all phases | The level-up FSM is a **sub-FSM nested inside** the session FSM: `sim/progression/level-up.ts`, entered/left by `sim/session/session-fsm.ts`. Both docs are satisfied. |
+| C19 | **Where the projection push lives** (LAY-1) | `02` §9.2 → "a dedicated `simBridge` in **L3/L5**"; `08:4,26` → `services/sim-bridge` (L3); this doc §2.3 → `services/simBridge/` | Canonical **`ui/sim-bridge` (L5)**, `src/ui/sim-bridge/`. A module that writes `ui/store` must *be* at or above `ui`; sited at L3 it is an upward import against IR-3 and this doc's own `services-no-render-ui-app` rule (§6.1). `services/sim-bridge` never exists. The bridge imports `sim/index` **types only** (`UiProjection`, via the new IR-5a). `02`, `08` and §2.3 are the stale side. |
+
+> **Stale-reference audit of C1–C19 (measured, not estimated).** Resolutions C1–C19 are binding, but the losing sibling's text was never corrected. Re-derived against this document's canonical spellings, **51 sites in 7 documents** still named the old path or casing — none of them are in this document. **8 of those 51 were corrected in the same change that was already editing the offending sentence for other reasons** (`13`'s C8 sites, below); the remaining **43 sites in 6 documents** are *not* corrected here, because each consumes a path this document owns and the correction belongs to one pass over the siblings, not to nineteen scattered edits. Per-document count and the exact sites:
+>
+> | Doc | Sites | Lines |
+> |---|---:|---|
+> | `05-progression-meta.md` | 27 | C1 `derivedStats`: 809, 810, 811, 815, 816, 817, 819, 821, 853 · C3 `sim/time/runTimer.ts`: 808 · C4 `sim/replay/hash.ts`: 857 · C12 `sim/upgrade/*`: 830, 832, 835, 836, 837, 838, 839 · C13 `content/balance/xpCurve.ts`: 822, 826 · C18 `levelUp.ts`: 807, 829, 831, 833, 834, 844, 862 |
+> | `07-world-stages.md` | 6 | C2 `sim/run`: 677, 679, 704 · C14 `sim/scaling`: 698 · C15 `sim/player/movement`: 687 · C17 `sim/hazards`: 683 |
+> | `06-enemies-bosses.md` | 4 | C8 `sim/ecs/pools/enemyPool.ts`: 753 · C10 `sim/ai/behaviourRegistry.ts`: 226, 742 · C16 `sim/boss/BossRewards.ts`: 771 |
+> | `03-combat.md` | 3 | C5 `spatial-hash.ts` (under a `sim/combat/…` header): 664, 665 · C6 `physics-bridge.ts`: 663 |
+> | `04-abilities-upgrades.md` | 2 | C7 `sim/abilities/targeting.ts`: 818, 819 |
+> | `02-simulation.md` | 1 | C5 `sim/spatial/SpatialHash.ts`: 735 |
+> | `13-performance.md` | ~~8~~ **0** (corrected) | C8 `sim/pools`: 177, 185, 441, 524, 525, 529, 533, 539 — all eight conformed to `sim/ecs/pools` in the same edit as Finding 4/5; counted here so the pre-correction figure is on record and the total reconciles (43 outstanding + 8 fixed = 51) |
+>
+> **C9 and C11 produce no stale site.** `04` contains no UK `behaviours/` spelling, so C11's losing side had already conformed; `06`'s `sim/ai/behaviours/*` (UK) is the *blessed* spelling for enemy modules per C11 and is not stale. Files whose names merely end the pre-existing camelCase convention without a C-resolution behind them (e.g. `06`'s `EnemyAiSystem.ts`, `SpawnDirector.ts`, `archetypeTable.ts`) are covered by §3.4, not by this table.
 
 ### 3.4 Deviations from init brief §19
 
@@ -488,7 +506,7 @@ The init brief §19 sketch (`src/game/{core,ecs,systems,render,ui,...}`) is expl
 | `physics` treated as core | `sim/physics/bridge.ts`, Rapier injected | Rapier is a dependency; injecting it keeps sim deterministic (R-16.3) and headless. |
 | No `services/` layer named | `src/services/` | The browser boundary (clock, input, save, audio, assets) needs a named owner so sim can receive it by injection and so save/React never meet. |
 | Single `ui/` for HUD + menus | `ui/{hub,hud,overlays,store,components,theme}` | Separates the "no direct sim import" projection consumers from the shared component library. |
-| camelCase / mixed file names | lower-kebab-case | One convention; symbols stay PascalCase. Normalisations: `RunTimer.ts`→`run-timer.ts`, `PlayerMovementSystem.ts`→`player-movement-system.ts`, `SpatialHash.ts`→`spatial-hash.ts`, `PoolRegistry.ts`→`ecs/pools/registry.ts` (re-exported as `PoolRegistry`), `SaveService.ts`→`services/save/save-service.ts`, `SimLoop.ts`→`services/clock/sim-loop.ts`, `BossFsm.ts`→`boss-fsm.ts`, `SpawnDirector.ts`→`spawn-director.ts`, `essenceLedger.ts`→`essence-ledger.ts`, `choiceGen.ts`→`choice-gen.ts`, `archetypeTable.ts`→`archetype-table.ts`, `stateHash.ts`→`state-hash.ts`. The **symbol** names (`SimLoop`, `SpawnDirector`, …) are unchanged; `SystemDef.id` strings stay PascalCase. |
+| camelCase / mixed file names | lower-kebab-case | One convention; symbols stay PascalCase. Normalisations: `RunTimer.ts`→`run-timer.ts`, `PlayerMovementSystem.ts`→`player-movement-system.ts`, `SpatialHash.ts`→`spatial-hash.ts`, `PoolRegistry.ts`→`ecs/pools/registry.ts` (re-exported as `PoolRegistry`), `SaveService.ts`→`services/save/save-service.ts`, `SimLoop.ts`→`services/clock/sim-loop.ts`, `BossFsm.ts`→`boss-fsm.ts`, `SpawnDirector.ts`→`spawn-director.ts`, `essenceLedger.ts`→`essence-ledger.ts`, `choiceGen.ts`→`choice-gen.ts`, `archetypeTable.ts`→`archetype-table.ts`, `stateHash.ts`→`state-hash.ts`, `simBridge/`→`ui/sim-bridge/` (also a **layer** move, L3→L5 — C19/LAY-1). The **symbol** names (`SimLoop`, `SpawnDirector`, …) are unchanged; `SystemDef.id` strings stay PascalCase. |
 
 ---
 
@@ -548,6 +566,7 @@ The complete, enforceable list. Each rule is a named constant so it can be cited
 | **IR-3a** | `services/save/*` may `import type` from `sim/index` **only** for `RunResult` (and other snapshot/result *types*); it may import no sim runtime value. | The save layer must persist a run result without depending on sim implementation. |
 | **IR-4** | `render` imports `sim` **only** through `sim/index`'s read-only surface: `RenderSnapshot`/`UiProjection` readers and `EventSource`. It may not call `stepSimulation`, mutate sim state, or reach any other sim module. `render` must not import `ui` or `app`. | Rendering reads snapshots and never owns gameplay truth (R-2.12); a renderer swap cannot change the outcome. |
 | **IR-5** | `ui` must **not** import `sim` at all — no values, no types, not even `sim/index`. It consumes the UI projection (a plain data shape) and the Zustand store the projection is pushed into. | Decouples 60 Hz ticks from React renders (init §15.1) and lets the whole UI run against a fixture projection. |
+| **IR-5a** | The sole exception to IR-5: `ui/sim-bridge` may `import type { UiProjection }` from `sim/index` and must import no sim runtime value, call no sim function, and reach no other `sim/*` module. Every other `ui/**` module remains bound by IR-5 unqualified. | `ui/sim-bridge` is the module that *performs* the projection push (LAY-1); it must name the projection's type to write it. Sited at L5 so the write stays downward (`ui` → `ui/store`), never upward. Enforced by dependency-cruiser rule `sim-bridge-sim-type-only` (§6.1). |
 | **IR-6** | `app` may import every layer. Nothing imports `app`. | One composition root; "no upward imports" stays enforceable everywhere else. |
 | **IR-7** | No module imports another module's `internal/` subtree (IA-2). | Internals are not a public contract; keeping them unreachable preserves the freedom rule. |
 | **IR-8** | No circular dependencies, at any granularity (module or file). | Cycles make the dependency graph unnavigable and defeat blast-radius reasoning. Enforced by dependency-cruiser `no-circular`. |
@@ -651,8 +670,28 @@ module.exports = {
       name: "ui-no-sim",
       severity: "error",
       comment: "IR-5: ui must not import sim at all.",
-      from: { path: "^src/ui/" },
+      from: { path: "^src/ui/", pathNot: "^src/ui/sim-bridge/" },
       to: { path: "^src/sim/" },
+    },
+    {
+      name: "sim-bridge-sim-type-only",
+      severity: "error",
+      comment: "IR-5a: only ui/sim-bridge may reach sim, and only as a type-only import.",
+      from: { path: "^src/ui/sim-bridge/" },
+      to: {
+        path: "^src/sim/",
+        pathNot: "^src/sim/index\\.ts$",
+      },
+    },
+    {
+      name: "sim-bridge-type-only",
+      severity: "error",
+      comment: "IR-5a: ui/sim-bridge imports no sim runtime value.",
+      from: { path: "^src/ui/sim-bridge/" },
+      to: {
+        path: "^src/sim/",
+        dependencyTypesNot: ["type-only"],
+      },
     },
     {
       name: "ui-no-app",
@@ -733,6 +772,8 @@ export default [
           { from: "services", allow: ["core", "content", "services", "sim"] }, // sim = type-only, checked by dep-cruiser
           { from: "render",   allow: ["core", "content", "services", "render", "sim"] },
           { from: "ui",       allow: ["core", "content", "services", "render", "ui"] },
+          // IR-5a: the one ui module that may name sim, type-only (checked by dep-cruiser).
+          { from: "ui",       allow: ["core", "content", "services", "render", "ui", "sim"], target: "src/ui/sim-bridge/*" },
           { from: "app",      allow: ["core", "content", "sim", "services", "render", "ui", "app"] },
         ],
       }],
@@ -782,19 +823,26 @@ import { readFileSync } from "node:fs";
 import { globSync } from "glob";
 import { parse } from "@typescript-eslint/typescript-estree";
 
-type Edge = { from: string; to: string };
+type Edge = { from: string; to: string; typeOnly: boolean };
 const LAYER: Array<[RegExp, string]> = [
   [/^src\/core\//, "core"], [/^src\/content\//, "content"], [/^src\/sim\//, "sim"],
   [/^src\/services\//, "services"], [/^src\/render\//, "render"],
   [/^src\/ui\//, "ui"], [/^src\/app\//, "app"],
 ];
+// The layer-level allow-list: "may an edge from layer X to layer Y exist at all?"
+// This map CANNOT express "type-only", "from sim-bridge only", or "to sim/index only" —
+// it has no per-edge shape, only a layer pair. Those three constraints belong to the
+// IR-5a test below ("only ui/sim-bridge may reach sim, and only type-only from sim/index"),
+// which is what actually enforces IR-5's carve-out. `ui → sim` is therefore listed here
+// DELIBERATELY: the map stays permissive about the pair, and the separate test stays strict
+// about the edge. Neither may be relaxed — see the note under this test.
 const ALLOWED: Record<string, Set<string>> = {
   core: new Set(["core"]),
   content: new Set(["core", "content"]),
   sim: new Set(["core", "content", "sim"]),
   services: new Set(["core", "content", "services", "sim"]), // sim type-only
   render: new Set(["core", "content", "services", "render", "sim"]),
-  ui: new Set(["core", "content", "services", "render", "ui"]),
+  ui: new Set(["core", "content", "services", "render", "ui", "sim"]), // sim = IR-5a carve-out, type-only, sim-bridge only (tested below)
   app: new Set(["core", "content", "sim", "services", "render", "ui", "app"]),
 };
 
@@ -809,7 +857,10 @@ function importEdges(): Edge[] {
       if (node.type !== "ImportDeclaration") continue;
       const spec = String(node.source.value);
       if (!spec.startsWith("@/") && !spec.startsWith(".")) continue;
-      edges.push({ from: f, to: resolveSpec(f, spec) });  // "@/x" → "src/x"; "./y" → joined
+      // `import type` is the whole declarator; per-specifier `type` counts too (IR-5a).
+      const typeOnly = node.importKind === "type" ||
+        node.specifiers.every(s => s.importKind === "type");
+      edges.push({ from: f, to: resolveSpec(f, spec), typeOnly });  // "@/x" → "src/x"; "./y" → joined
     }
   }
   return edges;
@@ -820,6 +871,15 @@ describe("architecture — layer boundaries (§5)", () => {
 
   it("IR-0…IR-6: every edge respects the layer allow-list", () => {
     const bad = edges.filter(e => !ALLOWED[layerOf(e.from)].has(layerOf(e.to)));
+    expect(bad, bad.map(e => `${e.from} → ${e.to}`).join("\n")).toEqual([]);
+  });
+
+  it("IR-5/IR-5a: only ui/sim-bridge may reach sim, and only type-only from sim/index", () => {
+    const uiToSim = edges.filter(e => layerOf(e.from) === "ui" && layerOf(e.to) === "sim");
+    const bad = uiToSim.filter(e =>
+      !e.from.startsWith("src/ui/sim-bridge/") ||   // IR-5: nobody else in ui
+      e.to !== "src/sim/index.ts" ||                // IR-5a: only the barrel
+      !e.typeOnly);                                 // IR-5a: no runtime value
     expect(bad, bad.map(e => `${e.from} → ${e.to}`).join("\n")).toEqual([]);
   });
 
@@ -854,6 +914,16 @@ describe("architecture — layer boundaries (§5)", () => {
 
 `walk`, `resolveSpec`, and `findCycle` are small local helpers (a DFS over the edge list). The test needs **no DOM, no WebGL, no bundler** — it reads source text.
 
+> **The three configs now encode one policy — verified by reading all three, this revision.** IR-5a says `ui/sim-bridge` may `import type { UiProjection }` from `sim/index`. That single legal edge must be legal in **all three** gates or the gates contradict each other. The reconciled reading:
+>
+> | Gate | Where | What it says about `ui/sim-bridge → sim/index` (type-only) | What it says about every other `ui/** → sim` edge |
+> |---|---|---|---|
+> | dependency-cruiser | §6.1 | `ui-no-sim` excludes `^src/ui/sim-bridge/`; `sim-bridge-sim-type-only` pins the target to `^src/sim/index\.ts$`; `sim-bridge-type-only` requires `dependencyTypesNot: ["type-only"]` to be *unmet* — i.e. the import **must** be type-only. Permitted. | `ui-no-sim` fires. **Error.** |
+> | eslint (boundaries) | §6.2 | the `{ from: "ui", allow: [… "sim"], target: "src/ui/sim-bridge/*" }` element-type rule permits it; the depth is dep-cruiser's job, per the inline comment. Permitted. | the default `ui` rule (`allow` without `"sim"`) fires. **Error.** |
+> | vitest architecture test | §6.3 | `ALLOWED.ui` now contains `"sim"`, so the layer-pair test passes; the **IR-5a test** then independently asserts `from` is `src/ui/sim-bridge/`, `to` is `src/sim/index.ts`, and `typeOnly` is true. Permitted. | the IR-5a test fires (`!e.from.startsWith("src/ui/sim-bridge/")`). **Error.** |
+>
+> **What `ALLOWED` alone can and cannot enforce.** `ALLOWED` is a *layer-pair* map: it answers only "may an edge from layer X to layer Y exist at all?" It **cannot express "type-only"**, it **cannot express "from `ui/sim-bridge` only"**, and it **cannot express "to `sim/index` only"** — it has no per-edge shape, only a pair of layer names. That is exactly why IR-5a has its own test: the pair `ui → sim` must be *permitted* in `ALLOWED` (or the legal carve-out edge is flagged), while the three real constraints on that edge are enforced by the IR-5a test beside it. **The two tests are complementary, not redundant, and neither may be relaxed:** removing `"sim"` from `ALLOWED.ui` makes the layer test reject a legal, designed import (the defect this note fixes); deleting the IR-5a test makes `ALLOWED.ui`'s `"sim"` an unbounded hole that admits *any* `ui` file importing *any* `sim` module as a runtime value. Both directions are load-bearing. IR-5 and IR-5a are unweakened: IR-5 still binds every `ui/**` module (the IR-5a test's first clause), and IR-5a's type-only / barrel-only constraints are exactly what the second and third clauses assert.
+
 ### 6.4 What each layer of enforcement catches that the others miss
 
 | Layer | Catches | Misses |
@@ -863,6 +933,13 @@ describe("architecture — layer boundaries (§5)", () => {
 | **vitest architecture test** | The rules restated as executable assertions over the source AST — catches anything the other two are misconfigured for, and documents the rules in code. It is the backstop that fails loudly with the offending edge list. | Slower (parses source); needs its own path-resolution helper, so it can disagree with the resolver in edge cases. |
 
 Together they are belt-and-braces: dependency-cruiser for the resolved graph, eslint for the editor-time and identifier rules, and the vitest test as the CI backstop that re-derives everything from source.
+
+> **What these gates do *not* cover — the degradation tier (read this before citing an absent check).** None of the three configs above contains any rule mentioning the performance degradation tier (`13-performance.md` §9). There is **no** tier-specific check in this document, and `13` must not be read as claiming one: the tier's correctness rule (`13` §9.5 — gameplay byte-identical across High/Medium/Low) is *protected* here only **transitively**, by the two rules that already bind the tier's carrier:
+>
+> - **IR-10** forbids `sim` from importing `three`/`react`/`zustand` — so a tier value living in a render/UI configuration module has no path into `sim` at all.
+> - **IR-5/IR-5a** forbid `ui` (beyond `sim-bridge`'s type-only reach) and **IR-4** keeps `render` read-only over sim state — so no upper layer can write a tier into sim state either.
+>
+> The tier is a *render-configuration value*, which is exactly what those three layer rules make unreachable from `sim`. That is a **structural** guarantee, not a tier check: the mechanical tier verification is the determinism test in `14-testing.md` (same input tape, two tier settings, compare the state hash), which `13` §9.5 names correctly and which is **not** part of this document's §6 suite. If a tier-specific mechanical check is ever wanted *here*, it must be added as a new rule with its own failing condition — §6.3's tests assert import *shape*, and a shape test cannot see a runtime value change any more than `ALLOWED` can see "type-only" (see the note in §6.3). **Nothing in this document detects a sim-state divergence caused by a tier; that detection lives in `14`.**
 
 ### 6.5 The CI gate and what a developer sees
 
@@ -990,7 +1067,50 @@ The MVP scope is one region family (`verdant_wilds`); the recipe is written so a
 
 **Not touched:** `sim/stage/*`, `sim/world/{ground,bounds,static}.ts`, `sim/spawn/*`, any system. Regions are *loaded* by `sim/stage/transition.ts` through the map lookup; the world queries (ground/bounds/static) read whatever the loaded region supplies. A region reusing existing hazard kinds is **pure data, three files**.
 
-### 7.8 Add a new permanent upgrade
+### 7.8 Add or replace an object's 3D model
+
+*[revised]* Added because the owner's requirement — "importing common 3D model formats so we
+can replace the model afterward" — had no recipe, and a replacement path that is not written
+down is a replacement path that is discovered by breaking something. The property this buys:
+**a model is swapped with no code change.**
+
+| Step | Create / modify | Path | What |
+|---|---|---|---|
+| 1 | create *(if a new object)* | one record in the object-spec section of `11-content-schemas.md` | The per-object spec: `objectId`, class, collision shape, dimensions, budgets, required clips, `glbPath`, `status`. |
+| 2 | create | `public/assets/models/<class>/<objectId>.glb` | The conforming model, or nothing at all while `status: placeholder`. The `models/` segment is required — `09` §11.1's layout and `16` §2.1's `glbPath` both place every object GLB under `public/assets/models/`. |
+| 3 | create *(if the source is not already glTF)* | a manifest beside the source (`content/assets/<assetId>.asset.json`, `09` §11.6.1) | Source format, declared scale, forward-axis and pivot overrides, clip-name mapping — the declarations the converter cannot infer. |
+| 4 | run | the **build-time intake step** (`09` §11) | Normalises the source to the `09` §11.3 contract and **rejects** a non-conforming file with a named error. Output is checked in, like the map colliders above. |
+| 5 | **modify nothing in `src/`** | — | A replacement **keeps the same `objectId`**, so the record's `modelId` is unchanged and `glbPath` re-derives from that id by `09` §11.1's convention. There is **no `.ts` edit** in a replacement. |
+| 6 | modify (2 fields) | the object-spec record (`16` §4) | Re-record `visualBoundsM` to the new mesh's measured extent and advance `status`. These are the **only** two fields a swap touches (`16` §6.3 step 3). |
+
+*[revised]* **Step 5 was wrong as written and is corrected here, not silently conformed.** It said
+*"modify (1 line) — `src/content/<class>/index.ts` — point the record's `modelId` at the new GLB"*.
+That contradicts the property this recipe exists to guarantee. `16` §6.3 step 5 states it as the
+acceptance rule: *"**If any `.ts` file appears in the diff, the swap was not a swap**"*, and `16`
+§6.4's **S10** is *"No `.ts` file is in the diff"*. Two facts make `16` right and the old step
+wrong: a replacement reuses the object's **`objectId`** (this section's own next paragraph says so),
+and `glbPath` is **derived** from that id by naming convention rather than stored (`16` §2.3, `09`
+§11.1) — so nothing in `src/` has any reason to change. Editing `index.ts` would be a **new object**,
+not a replacement, and it would make a model swap a code change, which is the exact outcome the
+owner's requirement rules out. `16` owns the swap contract (`16` §1.2); `10` owns this recipe, and the
+recipe conforms to the contract rather than the reverse.
+
+**Where a `.ts` edit *is* legitimate, and why it is a different recipe.** Adding a genuinely new
+object — a new `EnemyDef`, a new boss — is §7.1's "add content" recipe, and it does create a record
+and touch a registry `index.ts`. That is a **new object with a new `objectId`**, which the paragraph
+below already distinguishes. It is not this recipe.
+
+**Not touched:** any system, any component, `render/actors/*`, `services/assets/*`, and — for a
+replacement — **`src/content/**` in full**. The render layer resolves `modelId` through the registry
+and binds by **mesh-kind**; the spec fixes pivot, forward axis, clip names and scale so a replacement
+cannot silently rotate, sink or resize. The swap's whole diff is: one `.glb` added, one `.glb`
+removed, and two fields of the object-spec record.
+
+**A different `objectId` is a new object, not a replacement** — reusing an id for a different
+creature changes what every existing citation means. Rename the old record to a tombstone
+(§7.3 of `11`) rather than repurposing its id.
+
+### 7.9 Add a new permanent upgrade
 
 | Step | Create / modify | Path | What |
 |---|---|---|---|
@@ -1000,7 +1120,7 @@ The MVP scope is one region family (`verdant_wilds`); the recipe is written so a
 
 **Not touched:** `services/save/meta.ts` (it purchases from the table), `sim/progression/derived-stats.ts` (it folds whatever the meta pool supplies at run start), `ui/hub` (the laboratory renders the table). **Pure data, two files.** No save-schema change: the purchased tier is stored as `{id, tier}`, keyed by the def id, so a new id needs no migration (`12-save.md` owns the schema).
 
-### 7.9 Add a new UI screen
+### 7.10 Add a new UI screen
 
 | Step | Create / modify | Path | What |
 |---|---|---|---|
@@ -1011,7 +1131,7 @@ The MVP scope is one region family (`verdant_wilds`); the recipe is written so a
 
 **Not touched:** any `sim/`, `services/`, or `render/` file; the sim-bridge (unless the screen needs a new projection field, in which case the underlying sim doc owns the projection change and this recipe adds one field read). The screen cannot accidentally couple to sim because **IR-5 forbids importing it at all** — the boundary rule is what makes this recipe safe.
 
-### 7.10 Add a new event type
+### 7.11 Add a new event type
 
 Events are declared once in `core/events` (the payload union) and consumed by whoever subscribes.
 
@@ -1023,7 +1143,7 @@ Events are declared once in `core/events` (the payload union) and consumed by wh
 
 **Not touched:** any module that does not care about the event; the event bus; any other events. Subscribers are additive — a new event type adds a case to *no* existing `switch` because the sim writes it into the event buffer and consumers iterate the buffer by kind via their own dispatch table. `core/events` is the **single declaration site**; no module declares its own event union.
 
-### 7.11 Add a new system to the scheduler
+### 7.12 Add a new system to the scheduler
 
 | Step | Create / modify | Path | What |
 |---|---|---|---|
@@ -1045,8 +1165,8 @@ The canonical list of every registry in the codebase. A **registry** is a data s
 | R2 | **Enemy behaviour modules** | `src/sim/ai/behaviours/registry.ts` | `EnemyBehaviourId` | `EnemyBehaviour` — `{ think(ctx, enemy) => { intent, attacks } }` | `sim/systems/enemy-ai-system.ts` | Create a module file, add one line; add the id to the union. |
 | R3 | **Status effect** | `src/sim/combat/status-effects/registry.ts` | `EffectKind` | `StatusEffectDef` — `{ apply, onTick?, onExpire?, stackPolicy }` | `sim/systems/status-effect-system.ts`, `sim/combat/status.ts` | Create the effect module, add one line, add the kind to `content/keys`. |
 | R4 | **Upgrade effect handlers** | `src/sim/upgrades/effect-handlers.ts` | `EffectKind` | `(run, mod: UpgradeEffect) => void` | `sim/upgrades/apply.ts` | Add one map entry; no other file. (§7.4a) |
-| R5 | **Event definitions** | `src/core/events/index.ts` | `EventKind` | payload interface + map entry | every emitter/subscriber | Add the payload type and one union member; consumers opt in. (§7.10) |
-| R6 | **System registry** | `src/sim/systems/registry.ts` | `SystemId` | `SystemDef` — `{ id, orderKey, phaseMask, run }` | `sim/session/session-fsm.ts` | Create the system file, add one line with its order key. (§7.11) |
+| R5 | **Event definitions** | `src/core/events/index.ts` | `EventKind` | payload interface + map entry | every emitter/subscriber | Add the payload type and one union member; consumers opt in. (§7.11) |
+| R6 | **System registry** | `src/sim/systems/registry.ts` | `SystemId` | `SystemDef` — `{ id, orderKey, phaseMask, run }` | `sim/session/session-fsm.ts` | Create the system file, add one line with its order key. (§7.12) |
 | R7 | **Content registry** | `src/content/registry/index.ts` | content ids (`AbilityDefId`, `EnemyDefId`, …) | frozen `ContentRegistry` (all `*_DEFS` maps) | `sim/combat/content-refs.ts` and every system | Add the def to its `*_DEFS` index; the registry assembles automatically. |
 | R8 | **Upgrade definitions** | `src/content/upgrades/index.ts` | `UpgradeDefId` | `UpgradeDef` | `sim/upgrades/offer-generator.ts`, `eligibility.ts` | Create the def file, add one line. (§7.4) |
 | R9 | **Evolution recipes** | `src/content/evolutions/index.ts` | `EvolutionDefId` | `EvolutionDef` | `sim/upgrades/evolution-resolver.ts` | Create the recipe file, add one line. (§7.5) |
@@ -1056,7 +1176,7 @@ The canonical list of every registry in the codebase. A **registry** is a data s
 | R13 | **Targeting strategies** | `src/sim/combat/targeting.ts` | `TargetingStrategy` | `(ctx, params) => EntityHandle[]` | `sim/systems/targeting-system.ts` | Add one map entry beside the existing strategies. |
 | R14 | **Actor renderers** (L4) | `src/render/actors/table.ts` | `EnemyDefId` / visual key | renderer factory | `render/actors`, `syncActors` | Add one entry; **presentation only** — never affects sim. |
 | R15 | **Audio cues** (L3/L4) | `src/services/audio/cues.ts` | `EventKind` / cue key | cue descriptor | `render/audio`, `services/audio` | Add one entry; **presentation only**. |
-| R16 | **Meta upgrades** | `src/content/meta/upgrades/index.ts` | `MetaUpgradeId` | `MetaUpgradeDef` | `services/save/meta.ts`, `sim/progression/derived-stats.ts` | Create the def, add one line. (§7.8) |
+| R16 | **Meta upgrades** | `src/content/meta/upgrades/index.ts` | `MetaUpgradeId` | `MetaUpgradeDef` | `services/save/meta.ts`, `sim/progression/derived-stats.ts` | Create the def, add one line. (§7.9) |
 | R17 | **Unlocks** | `src/content/meta/unlocks/index.ts` | `UnlockId` | `UnlockDef` | `services/save/unlocks.ts` | Create the def, add one line. |
 
 **Registries R1–R13 and R16–R17 affect gameplay and live below the render boundary. R14–R15 are presentation registries and are inert with respect to the simulation** — adding to them can change what a player *sees* but never what the sim *computes* (this is the concrete meaning of R-2.12).
@@ -1113,15 +1233,15 @@ Every important piece of mutable state has exactly one writer. This is where cro
 | State | Single owner (writer) | Readers | Communication direction |
 |---|---|---|---|
 | **Sim run state** — the `World`: entity stores, component data, the run's RNG streams, the session/level-up/stage FSMs, `runTimeS`, spawn budget, boss state | `sim/**` (only the sim steps its own state) | `sim` reads/writes freely; **no other layer writes it** | **Commands down:** L6 `app/run` constructs it; input arrives as a latched `InputFrame`; the sim does everything else itself. Nothing outside `sim` mutates it. |
-| **Render snapshot** (`RenderSnapshot`) | `sim/snapshot/render-snapshot.ts` writes; it is **read-only** to everyone else | `render/**` reads it; `services/sim-bridge` reads the UI projection (not this) | **Snapshot up:** the sim publishes it; `render` consumes. `render` never writes back. |
-| **UI projection** (`UiProjection`) | `sim/snapshot/ui-projection.ts` writes | `services/sim-bridge` copies fields into Zustand; `ui/**` reads Zustand | **Snapshot up → projection:** sim → `sim-bridge` → Zustand → React. |
+| **Render snapshot** (`RenderSnapshot`) | `sim/snapshot/render-snapshot.ts` writes; it is **read-only** to everyone else | `render/**` reads it; `ui/sim-bridge` reads the UI projection (not this) | **Snapshot up:** the sim publishes it; `render` consumes. `render` never writes back. |
+| **UI projection** (`UiProjection`) | `sim/snapshot/ui-projection.ts` writes | `ui/sim-bridge` copies fields into Zustand; `ui/**` reads Zustand | **Snapshot up → projection:** sim → `ui/sim-bridge` → Zustand → React. The bridge sits at L5 so this write is *downward* into `ui/store` (LAY-1). |
 | **UI / Zustand state** — selected run mode, menu panes, hover, modal open/closed, settings-in-view, tooltip | `ui/store` (the stores themselves) | `ui/**` components | UI state is written only by UI. The sim-bridge is the **only** non-UI writer, and it writes only projection-derived fields (HP, XP, offer list) — never menu/local state. |
 | **Settings** (`camSensitivity`, `difficulty`, `reduceMotion`) | `services/settings` | `app/run` (reads at assembly), `render/camera`, `ui` | **Commands down:** settings are read once at run start; a change during a run applies at the next assembly or via an explicit command. |
 | **Input** (`InputFrame`) | `services/input` latches the frame | `sim` reads it via the latched seam (R-18.2); nothing else | **Command down:** input → sim, one direction, latched so a frame is never half-read. |
-| **Durable save state** — profile, Essence, unlocks, meta tiers, statistics, settings | `services/save/save-service.ts` — **the only IndexedDB writer** (R-18.8) | `ui/hub`, `services/sim-bridge` read via the service's sync API | **Transaction up:** a run ends → `RunResult` → `settleRun` → one write. No other module opens IndexedDB. |
+| **Durable save state** — profile, Essence, unlocks, meta tiers, statistics, settings | `services/save/save-service.ts` — **the only IndexedDB writer** (R-18.8) | `ui/hub`, `ui/sim-bridge` read via the service's sync API | **Transaction up:** a run ends → `RunResult` → `settleRun` → one write. No other module opens IndexedDB. |
 | **Audio playback state** | `services/audio` | `render/audio` submits cues | **Command down:** render submits cues; audio owns its own playhead state. |
 | **Asset cache** | `services/assets` | `render`, `app/run` | Lazy-load on demand; the cache is a pure memo, no gameplay effect. |
-| **Interpolation buffers** | `render/snapshot` | `render/**` | Written only by the render interpolation from snapshots (presentation-only, R-2.13). |
+| **Interpolation buffers** | `render/snapshot` | `render/**` | Written only by the render interpolation from snapshots (presentation-only, R-2.12). |
 
 **Direction summary.** Flow downward is **commands** (construct, latch input, submit cues, start/stop). Flow upward is **events and snapshots** (the sim emits events and publishes the two projections; the sim-bridge pushes the projection into Zustand; the settle path pushes a `RunResult` into the save service). **No layer ever reaches *up* to read or mutate the layer above it**, and no layer above `sim` ever mutates sim state — that is IR-12, and this table is its enforcement in the small.
 
@@ -1273,8 +1393,7 @@ Each in-scope R-ID (the architectural rules this document implements, plus the d
 | R-1.15 | Run timer | §3.2, §3.3 (C3) | `sim/systems/run-timer` |
 | R-2.9 | Rapier for player + environment only, injected | §3.2, §3.4, §5 (IR-10) | `sim/physics/bridge` |
 | R-2.10 | Spatial hash | §3.2, §3.3 (C5) | `sim/spatial/spatial-hash` |
-| R-2.12 | Render is presentation, never truth | §2.1 (L4), §5 (IR-4), §10 | `render/**`, `sim/snapshot/*` |
-| R-2.13 | Interpolation buffers, presentation-only | §3.2, §10 | `render/snapshot` |
+| R-2.12 | Render interpolation is presentation, never truth | §2.1 (L4), §3.2, §5 (IR-4), §10 | `render/**`, `render/snapshot`, `sim/snapshot/*` |
 | R-5.5 | Ability fire order | §3.2 | `sim/abilities/fire-order` |
 | R-9.8 | Level-up state machine | §3.2, §3.3 (C18) | `sim/progression/level-up` |
 | R-10.5 / R-10.7 / R-10.12 | Offer draw, apply, evolutions | §3.2, §7.4, §7.5 | `sim/upgrades/*` |
@@ -1285,7 +1404,7 @@ Each in-scope R-ID (the architectural rules this document implements, plus the d
 | R-14.1 | Frame loop / accumulator | §2.1 (L3), §6 | `services/clock/sim-loop` |
 | R-14.6 | Input latching | §5 (IR-12), §10 | `services/input` |
 | R-14.12 | Headless sim testability | §12 | `sim/**`, `sim/testing/harness` |
-| R-15.4 | Run settle transaction | §10, §7.8 | `services/save/settle` |
+| R-15.4 | Run settle transaction | §10, §7.9 | `services/save/settle` |
 | R-15.9 | Derived-stat recompute | §3.2, §3.3 (C1) | `sim/combat/stats` + `sim/progression/derived-stats` |
 | R-16.1 | Seeded RNG streams | §3.2, §5 (IR-9), §12 | `core/rng` |
 | R-16.2 | Fixed-dt only | §11 (`dtTicks`), §12 | `core/time`, `sim/**` |
@@ -1298,6 +1417,8 @@ Each in-scope R-ID (the architectural rules this document implements, plus the d
 | R-18.17 | Bounded tick cost / iteration caps | §9, §13 cap list | `sim/**` (all systems) |
 
 **Caps modules must enforce** (the cap-bearing rules, enforced at module level): enemy concurrency and pool caps (R-11.14, R-18.4) in `sim/spawn/caps` + `sim/ecs/pools`; per-tick iteration/queue bounds (R-18.17) across `sim/combat/*` and `sim/systems/*`; boss-add caps (R-12.12) in `sim/boss/boss-summons`; offer/candidate caps in `sim/upgrades/offer-generator`.
+
+> **Resolved — the `R-2.13` citations were a typo, and the ID is not a missing rule.** This document previously cited `R-2.13` three times (the `render/snapshot` row in §3.2, the interpolation-buffer row in §10, and a second traceability row here). `01-core-rules.md` §2 defines **R-2.1–R-2.12 and nothing else**, and **R-2.12 — "Render interpolation"** already governs exactly the claim each citation made: *"Interpolation is a render-only concern and never writes sim state."* There is no orphaned subject needing a new rule, so this is a **citation typo, not a rulebook gap**: all three now cite **R-2.12**, and the duplicate traceability row was deleted rather than repointed, because two rows mapping one subject to one module is itself the defect. No rule was added to `01`, and nothing here is escalated.
 
 ---
 
@@ -1327,3 +1448,390 @@ This document owns **module decomposition, layer boundaries, import rules, regis
 | D6 | **Co-op / multi-run seams.** MVP is single-run, single-player. | The layering already isolates a second player to `sim` components; the projection/save shapes would need a second slot. | Note the seam (`ui/store` keys by player id; `World` holds a player *set*); do not build it. |
 | D7 | **Accounts / cloud saves.** Out of MVP (init §20). | `SaveBoundary` is the seam: a remote implementation could satisfy it later without any module change. | Leave `SaveBoundary` local-only; no code for remote. |
 | D8 | **`ui` importing `sim` types via a codegen'd projection DTO** vs. hand-written — currently hand-written in `sim/snapshot/ui-projection.ts`. | If the projection grows, drift between sim and UI is possible. | Keep hand-written; consider generating the DTO from the sim type if it exceeds ~40 fields. |
+---
+
+## 16. The multiplayer seam — invariants that must remain true
+
+### 16.1 Scope: this section documents seams; it builds nothing
+
+**This section designs no multiplayer.** There is no netcode here, no server, no transport, no
+authority model, no rollback, no reconciliation, no desync recovery, no matchmaking, no lobby,
+no player-slot UI, and no placeholder module for any of them. No module path, file path, type,
+interface or rule ID is introduced by this section. If a reader can mistake this for a
+multiplayer design, this section is wrong and should be corrected, not implemented.
+
+What it does instead is one thing: it records the **seams** — the specific structural properties
+current single-player design already has — that would have to still be true on the day co-op is
+attempted, and the specific decisions that would have to change. The owner's instruction is *"design
+this game to be ready to be upgraded to a multi-player realtime game"*, and the posture chosen was
+*seam-preservation*: document the invariants, keep the cheap ones true, and build nothing. That is
+the whole deliverable.
+
+Two binding constraints frame it, and both are quoted rather than paraphrased.
+
+**`AGENTS.md` §5** — *"The MVP scope in the init brief is the ceiling. Do not add capabilities
+nobody asked for"*; *"Do not create placeholder modules for the future. Build files when a phase
+needs them"*; *"No fake functionality."* A netcode seam module with no netcode behind it is a
+placeholder module and is a defect under this rule.
+
+**`01-core-rules.md` R-1.3** — *"`RUN_MODE_CHALLENGE` and co-op are declared out of MVP; no rules
+in this document may require them."* This section therefore adds no rule to the rulebook and
+requires nothing of any existing rule. It cites `R-*` IDs; it introduces none. Where a seam has no
+rule behind it, that is recorded as a **rulebook gap** to be raised with `01`'s owner — never
+filled in here.
+
+The consumer-facing consequences of the same constraint are already on record and are unchanged:
+`15-roadmap.md` §Non-goals (*"Challenge Mode. Co-op. All are out of MVP (`01` R-1.3)"*), and
+`14-testing.md`'s taxonomy row (*"Network / server / accounts / co-op | Out of MVP … N/A — no such
+feature is designed or built"*). This section does not amend either. It makes the seam those
+documents leave implicit **explicit and auditable**, so that a future milestone cannot break
+co-op-readiness by accident and silently.
+
+**Why this belongs in `10`.** Seams are structural properties of the module map and the state
+model — exactly this document's subject matter per §14. Nothing here is a balance number, an
+algorithm, or a behaviour, which is why nothing here belongs in `01`–`09`.
+
+### 16.2 The invariant table
+
+Each row is a property the current design has (or was believed to have — see §16.3), the place it
+lives today, what a realtime co-op upgrade would have to change, and what the MVP must do about it
+*now*. **Cost class** is the load-bearing column: *cheap-now* means a decision that is nearly free
+to honour today and expensive to retrofit, so it is worth protecting; *expensive-later* means the
+cost is unavoidable whenever co-op is attempted and **nothing done today avoids it**, so building
+anything for it now would be pure scope addition.
+
+| # | Invariant | Where it lives today | What co-op would have to change | Cost class | Must MVP change anything? |
+|---|---|---|---|---|---|
+| S1 | **Player multiplicity in `World`** — the sim has exactly one player entity, and *no* field anywhere is a player-*indexed* lane | `02` §4.4 declares `Player` a component store: *"Exactly one live instance but hot every tick"* (`02-simulation.md:235`). `02` §2.2's `World` field table (`02-simulation.md:78–90`) lists `stores`, `handles`, `rng`, `input`, `run` — **and no `player` field and no player handle** | `World` would need a player *set* plus an index into it; `RunState` (`02:81`) is per-run, not per-player; every per-player FSM (`R-1.14` session phase, `LEVEL_UP`) would need per-player instances or a serialized turn | **expensive-later** | **No.** But the seam claim in §15 D6 is **false today** — see §16.3 A1 |
+| S2 | **Input multiplicity** — `InputFrame` carries no player id, and the producing service latches exactly one frame per rendered frame | `01` R-14.6 (`01-core-rules.md:689`): *"Each render frame the input service produces exactly one `InputFrame`"*; the type (`01-core-rules.md:692`, `02-simulation.md:161–168`) has `move`/`aimYaw`/`aimPitch`/`buttons`/`pressed`/`seq` and **no owner field**; `10` §3.2 sites the producer at `services/input` (`10-modules.md:427`) | One frame per player per tick; `World.input` (`02:88`, *"the latched frame for this frame's ticks"*) becomes a per-player latch; `seq` gains a player dimension or a peer origin; `pressed` edge-clearing (R-18.2) becomes per-player | **cheap-now** (one field's absence is currently *load-bearing* and documented as such — keep it that way) | **No.** R-14.8's contract stays one sequence, one hash |
+| S3 | **State-hash scope** — one global hash over the whole world, not a per-player subtree | `01` R-16.5 (`01-core-rules.md:786`) hashes *"the tick counter; every component store in ascending entity-index order; the run state enum; the player level and XP; and the four gameplay RNG stream states"* — one flat sequence; `02` §7.4 (`02-simulation.md:394–397`) gives the exact order | Rollback needs per-player *and* shared partitions with a defined merge; `STREAM_*` states are global today; `runTimeS` and wave FSMs are shared, XP and level are per-player | **expensive-later** | **No.** Preserve the *ordering discipline* (R-2.11/R-16.4); do not partition the hash |
+| S4 | **RNG stream separation** — four gameplay streams, each with exactly one consumer *class* | `01` R-16.1/R-16.2 (`01-core-rules.md:769`); `02` §7.1 (`02-simulation.md:369–377`) names the consumers of indices 0–3 | If two players' actions draw from one stream, draw *count* depends on both players' activity — R-16.2's stated failure mode. Per-player streams (4×N) would be required, and the stream count is a rulebook constant | **expensive-later** | **No.** The one-consumer-class rule already gives the property that matters; do not multiply streams now |
+| S5 | **Entity/handle ownership** — a handle identifies an entity, not its owner | `01` R-16.7 (`01-core-rules.md:795`): handles are `{index: uint32, generation: uint16}`, *"allocation is per-world monotonic with a free-list"* — **allocation and ownership are orthogonal**; `02` §4.1 (`02-simulation.md:183–189`) | Ownership must be *derivable* per entity from a component (e.g. `Summon.ownerHandle`, `AbilityInstance.ownerHandle`) or added as an explicit lane; today ownership is inferred ad hoc from three different stores | **cheap-now** (keep owner references as `EntityHandle` in existing components) | **No.** Note that no `ownerPlayer` lane exists and none is added |
+| S6 | **Ownership of player-scoped state** — XP, damage attribution, camera, lock-on and session phase are all **unqualified singulars** | `UiState` (`02-simulation.md:645–646`) has *"`phase: SessionPhase; // R-1.14`"* and *"`level: u16; xp: f64`"* — no player dimension; `RenderSnapshot.player` is singular (`02-simulation.md:627`); `lockOnHandle` sits *"beside `player` — a single field"* (`02-simulation.md:637`); R-1.14 (`01-core-rules.md:60`) is **one** session FSM | Each becomes a per-player lane or a per-player array; the camera question is the hard one — `RenderSnapshot` declares `camera?: never` (`02:624`) because render owns the camera, so N players means N viewports and a split-screen/spectator decision the current projection has no shape for | **expensive-later** | **No.** Do not add a player dimension to snapshot or projection |
+| S7 | **Content and save shape** — one local profile under one fixed key; the durable schema is single-player | `12` §3.2 (`12-save.md:178–181`) keys `profile`/`profile_backup`/`settings`/`settings_backup` all under the fixed string `"local"`; `12-save.md:184`: *"MVP is a **single local profile** … an account-scoped key is the future-sync seam (§12) and is **not** built."* `10` §15 D7 (`10-modules.md:1424`) names `SaveBoundary` as the seam | Profile records, statistics (`R-15.1`) and unlock state (`R-15.7`) become per-account or per-party; run results need a co-op outcome shape; `SaveService` remains the single writer | **cheap-now** (the discipline that keeps this cheap is *single writer behind `SaveBoundary`*, which already holds) | **No.** D7 stands unchanged; `SaveBoundary` stays local-only |
+| S8 | **Time and step model** — fixed `1/60 s`, integer tick counter, accumulator clamped to `MAX_SUB_STEPS`, and **the clock is injected** | `01` R-1.1/R-14.2; the clamp lives at `01-core-rules.md:659` (*"clamped to `MAX_SUB_STEPS`"*) and `02-simulation.md:113–122`; `02` §2.3 injects the clock explicitly: *"The tick source must be advanceable by hand in tests (R-14.12)"* (`02-simulation.md:97`) | **This is the hardest seam and the one no MVP decision can make cheap.** A network tick source must decide authority, input delay, tick-vs-frame ownership, and what happens when a peer's input for tick *t* arrives after *t* ran — precisely the decisions `R-14.2`'s discard rule and R-14.8's one-sequence determinism leave undefined | **expensive-later** (and *unavoidably* so) | **No — explicitly.** The injected clock is the seam; **do not** add a network tick source, prediction, or a speculative input buffer |
+
+The last column is the point of the whole table. **Seven of the eight rows require nothing of the
+MVP**; the eighth (S8) is the one to get right precisely *by not touching it*. Every "no" here is
+the posture the owner chose: change only what is cheap now, and the cheap things are all
+*documentation and discipline*, not code.
+
+### 16.3 The audit — which seams are real today, and which are only believed
+
+An invariant you *think* you have but do not is worse than one you know is missing, because the
+first is load-bearing in nobody's mind. This subsection is the section's real value: it checks each
+row of §16.2 against the text as written, and records the verdict. Every claim below is a quote
+from a file at a stated line.
+
+**Verdict summary.**
+
+| Seam | Verdict |
+|---|---|
+| S1 player multiplicity | **CLAIM FALSE** — `World` holds *neither* a player set *nor* a player. See A1. |
+| S2 input multiplicity | **HOLDS, and is load-bearing.** No player id is present anywhere in the chain. See A2. |
+| S3 state-hash scope | **HOLDS** as a single global hash. One global partition is the current truth. See A3. |
+| S4 RNG stream separation | **HOLDS**, and is protected by a *rule*, not a convention. See A4. |
+| S5 entity/handle ownership | **PARTIALLY HOLDS** — ownership is *expressible* but not uniform. See A5. |
+| S6 player-scoped state | **HOLDS as singular** — every field is unqualified. Correct today, and deliberately so. See A6. |
+| S7 content and save shape | **HOLDS** — one fixed key, one single-writer service. See A7. |
+| S8 time and step model | **HOLDS**, clock injected; the continuation is undefined by design. See A8. |
+
+**A1 — Does `World` hold a player *set*, as §15 D6 claims? No. It holds neither a set nor a player.**
+
+D6 (`10-modules.md:1423`) states, as its leaning:
+
+> *"Note the seam (`ui/store` keys by player id; `World` holds a player *set*); do not build it."*
+
+Both halves of that parenthetical are **not supported by the current text**, and this is the audit's
+principal finding.
+
+*First half — `World` holds a player set.* It does not. `02` §2.2 declares the complete contents of
+`World` as a closed table (`02-simulation.md:76`): *"The `World` is a plain data aggregate. It
+holds:"* — followed by eleven rows (`02-simulation.md:80–90`): `tick`, `run`, `stores`, `handles`,
+`rng`, `spatialHash`, `pools`, `budget`, `input`, `queues`, `contentVersion`. **There is no
+`player` row and no player-set row.** The player is not a `World` field at all; it is a row in the
+`Player` component store (`02-simulation.md:82`'s `stores`, resolved by `02-simulation.md:235`:
+
+> *"| `Player` (controllerState, dashState, coyote, buffer) | **SoA** | Exactly one live instance but hot every tick; a fixed row keeps hot fields contiguous with `Transform`. |"*)
+
+So the precise reality is: the player is **one entity among the entities**, identified by a handle
+that `World` does not store. `World` has *no player handle* to iterate, and *no set* to extend. A
+`grep` for `playerHandle` across `02-simulation.md` returns **no matches** — the identifier does not
+exist in the document. `World` does not hold a player set; it does not hold a player.
+
+*Second half — `ui/store` keys by player id.* It does not. `10` §3.2's module table declares
+`ui/store` as *"Zustand UI stores (UI-only state)"* with public exports `useUiStore`, selectors
+(`10-modules.md:449`) — a single store, with no player-keyed shape stated. The store's consumer,
+`ui/sim-bridge`, is described as pushing *the* projection into *the* store
+(`10-modules.md:436`) — singular, one projection, one write per publish. Nothing in `10` or `02`
+declares a player-keyed store, a per-player slice, or a store factory.
+
+**Consequence, stated plainly because it matters.** D6's leaning sentence is not a description of
+existing structure; it is an *aspiration* phrased as a parenthetical. That is a documentation
+defect with a specific failure mode: a future milestone author reading D6 would believe two seams
+exist that do not, and would design a second player on top of a `World` that has nowhere to put it
+and a store that has no key to use. **This section supersedes that parenthetical.** The correct
+statement of the seam is the one in §16.2: what `World` gives a future co-op upgrade is *not* a
+player set but a set of **component stores and a handle allocator that are already multiplicity-
+agnostic** — `stores` is a table of stores (`02:82`), `handles` is a free-list allocator
+(`02:83`, R-16.7), and `Player` is a store whose declared "exactly one live instance"
+(`02-simulation.md:235`) is a **capacity fact, not a structural limit**. Adding a second player
+row to a store that already exists is genuinely cheap; it is *not* because `World` anticipated it.
+
+D6's "do not build it" conclusion is correct and is unchanged. Only its factual premise is
+corrected, and the correction is recorded here rather than by editing §15's table in place — the
+same tombstone pattern `14-testing.md`'s Deferred item 12 uses, so that a citation to D6 still
+resolves and this section is the authority on the seam's true state.
+
+**A2 — Input multiplicity: HOLDS. No player id exists anywhere in the input chain, and that is deliberate.**
+
+The chain is `services/input` → latched `InputFrame` → `sim`, and it is single-track at every step:
+
+- **Producer.** `10-modules.md:427`: *"| `services/input` | L3 | OS keyboard/pointer capture → latched `InputFrame` | `InputCapture`, `captureFrame` |"* — one capture, one frame.
+- **Cadence.** R-14.6 (`01-core-rules.md:689`): *"Each render frame the input service produces exactly one `InputFrame`; the sim consumes the last latched frame for every tick it runs in that frame."*
+- **Type.** `01-core-rules.md:692–701` and `02-simulation.md:161–168` give the full field list — `move`, `aimYaw`, `aimPitch`, `buttons`, `pressed`, `seq`. There is **no owner, player, peer or source field**, in either statement of the type. `02-simulation.md:158` is explicit that this is not an omission: *"Exactly as authored in R-14.6. Restated here as the interface the sim consumes (**no new fields**):"*
+- **Storage.** `02-simulation.md:88`: *"| `input` | `InputFrame` | the latched frame for this frame's ticks (R-14.6) |"* — one latch in `World`.
+- **Determinism.** R-14.8 (`01-core-rules.md:705`): *"Given the same `InputFrame` sequence and `runSeed`, the simulation produces the same state hash (R-16.5)."* **One sequence, one hash.**
+
+The verdict is that this seam is **true and load-bearing**. It is worth naming *why* it is worth
+protecting rather than "fixing" early: `seq` is described at `02-simulation.md:167` as *"u32
+monotonic frame sequence, **for replay**"*, and R-14.8's contract is stated over *a* sequence in the
+singular. Any MVP change that made input carry a player identity would have to restate R-14.6 and
+R-14.8 — rules owned by `01`, not by this document. So the correct MVP action is precisely nothing,
+and the correct instruction to a future milestone is *"if you add a field here, you are amending
+R-14.6 and R-14.8, and you must say so."*
+
+**A3 — State-hash scope: HOLDS as one global hash. The ordering discipline is the part worth keeping.**
+
+R-16.5 (`01-core-rules.md:786`) specifies one flat hash over: *"the tick counter; every component
+store in ascending entity-index order (only fields declared `=hashed`); the run state enum; the
+player level and XP; and the four gameplay RNG stream states (indices 0–3)."* `02` §7.4 restates
+the order as *"in this order"* (`02-simulation.md:394`). Two observations:
+
+- It is **one partition**, not per-player. The phrase *"the player level and XP"* (`02-simulation.md`
+  line 4 of the list; `01-core-rules.md:786`) is a **singular** — there is one player level in the
+  hash because there is one player. Under co-op this becomes a per-player aggregate and the merge
+  order becomes a live question.
+- The property that *does* survive, and should be protected, is the ordering rule beneath it:
+  R-2.11 (`01-core-rules.md:103`) *"All systems iterate entity stores in ascending entity-index
+  order"* and R-16.4 (`01-core-rules.md:784`) *"All entity iteration is ascending entity-index order
+  (R-2.11); spatial-hash candidate lists are sorted by index before use; weighted-table draws walk in
+  ascending id order. Float accumulation order is fixed by these rules."* A hash that is
+  **order-fixed** is the precondition for rolling back any subset of it later; a hash that depended
+  on insertion order would not be. This seam holds and its foundation is stronger than it needs to
+  be, which is exactly the situation to leave alone.
+
+**A4 — RNG stream separation: HOLDS, and is enforced by rule rather than convention.**
+
+`02` §7.1's table (`02-simulation.md:369–377`) declares four gameplay streams (`STREAM_SIM`,
+`STREAM_COMBAT`, `STREAM_LOOT`, `STREAM_CHOICE`) plus `STREAM_COSMETIC`, and states the invariant
+that matters here: *"Each stream has exactly one consumer class; **no two system classes share a
+stream** (R-16.2)."* R-16.1 (`01-core-rules.md:769`) makes the streams *"independent PRNG instances
+with their own state"*, advancing independently, seeded from `runSeed`.
+
+The co-op relevance is that R-16.2's own stated rationale is a **coupling** failure that co-op would
+reproduce at a larger scale. `02-simulation.md:371` (the `STREAM_SIM` row) gives it: *"Draw count
+varies with the alive population and think staggering (R-11.7, R-11.15); sharing would couple spawn
+reproducibility to AI population."* Substitute "player" for "AI population" and the co-op problem
+is described exactly. So the invariant to protect is: **no stream may gain a second consumer class.**
+Two players drawing from `STREAM_COMBAT` would make one player's crit rolls depend on the other's
+ability count — the precise defect R-16.2 exists to forbid. Note the honest limit: this does *not*
+make co-op RNG free, because a per-player partition would still need a stream count change, and
+`RNG_STREAM_COUNT` is a rulebook constant (`01-core-rules.md:1026`). The seam is *"the rule that
+would have to be extended already exists and is already enforced"* — not *"the work is done."*
+
+**A5 — Entity/handle ownership: PARTIALLY HOLDS. Ownership is expressible, but not uniform, and no ownership lane exists.**
+
+R-16.7 (`01-core-rules.md:795`): *"Handles are `{ index: uint32, generation: uint16 }`, packed;
+allocation is per-world monotonic with a free-list, so the entity id sequence is reproducible
+(charter §2.2)."* **Allocation and ownership are orthogonal** — the handle tells you *which entity*,
+never *whose* it is. `02` §4.1 confirms the generation semantics for staleness
+(`02-simulation.md:187–189`) and says nothing about ownership.
+
+Ownership is nonetheless **recoverable**, because components already carry owner references as
+handles: `AbilityInstance` has `ownerHandle` (`02-simulation.md:240`), `Summon` has `ownerHandle`
+(`02-simulation.md:249`), and `AbilityInstance.ownerHandle` is listed among the fields excluded from
+the hash precisely because it is *"immutable for the instance's life"* (`02-simulation.md` §7.4.1,
+the `AbilityInstance` row). So the design already answers *"whose projectile is this?"* — through
+the ability instance that spawned it.
+
+What is **missing** is uniformity. There is no single answer to *"which player owns this entity?"*:
+some entities reach their owner through `AbilityInstance.ownerHandle`, some through
+`Summon.ownerHandle`, and the player entity itself is found only by convention (a `Player`-store
+row, `02-simulation.md:235`) since `World` stores no player handle (A1). Under co-op, damage
+attribution, XP routing and camera framing all need the *same* answer to that question. The seam is
+therefore **real but partial**: the mechanism (handle-valued owner references, stable per R-16.7)
+exists and is used; the *invariant* ("ownership is always derivable from a component, never from
+entity index or allocation order") is only implicit. §16.4's disposition rule is what makes it
+explicit, and no code changes today.
+
+**A6 — Player-scoped state: HOLDS as singular, in every projection.**
+
+Every player-scoped field in the read-side contracts is an unqualified singular:
+
+- `RenderSnapshot.player` — *"`player: { handle, x, y, z, rotY, grounded };`"* (`02-simulation.md:627`). One row.
+- `RenderSnapshot.camera` — *"`camera?: never;  // render owns the camera; sim never publishes one`"* (`02-simulation.md:625`). This is the sharpest co-op fact in the document: the snapshot deliberately carries **no** camera, because render owns one camera for one viewport. N players means N viewports, which is a *presentation* decision with no shape in the current contract.
+- `RenderSnapshot.lockOnHandle` — *"sits beside `player` — a single field, deliberately **not** a lane of the packed `entities` block"* (`02-simulation.md:637`). One lock, one target, singular by construction.
+- `UiState.phase` — *"`phase: SessionPhase;  // R-1.14`"* (`02-simulation.md:646`) and `UiState`'s *"`level: u16; xp: f64; xpToNext: f64;`"* (`02-simulation.md:648`). One session phase, one level, one XP bar.
+- Session FSM — R-1.14 (`01-core-rules.md:60`) is *"The run session is a finite-state machine"* with states including a single `LEVEL_UP` and a single `PAUSED`. R-1.14 (`01-core-rules.md:72`): *"Transitions are the only way state changes."* One FSM means one pause: the level-up overlay (`R-9.8`) is a *global* stop, and co-op would have to decide whether one player's level-up halts the other.
+
+Verdict: **HOLDS, and correctly singular today.** This is a seam in the sense that matters — the
+singularity is *declared and typed*, so a future change that made it plural would be a visible type
+change at a known line, not a silent behavioural drift.
+
+**A7 — Content and save shape: HOLDS. One fixed key, one writer, one boundary.**
+
+`12` §3.2's store table (`12-save.md:178–181`) keys all four records — `profile`, `profile_backup`,
+`settings`, `settings_backup` — under the fixed string `"local"`, and `12-save.md:184` states the
+scope: *"One fixed string key `"local"` per store. MVP is a **single local profile** (no accounts,
+brief §20; 10-modules §15 D7); an account-scoped key is the future-sync seam (§12) and is **not**
+built."*
+
+The discipline that keeps this cheap is stated here and holds: `10` §14 fixes ownership — *"The save
+format and migrations. `12-save.md` owns the durable schema; this document only asserts that
+`services/save/save-service.ts` is its single writer."* One writer behind one interface
+(`SaveBoundary`, `10` §11) is what makes a future account-scoped or party-scoped record a *new
+implementation* rather than a scatter of edits. `12-save.md:763` states the same conclusion from the
+other side: *"The only concession to the future is that the code sits **behind `SaveBoundary`** …
+nothing is added 'for later'."* §15 D7 stays exactly as written: local-only, no code for remote.
+
+**A8 — Time and step model: HOLDS today; the continuation is undefined by design, and that is the honest state.**
+
+Today's model: fixed `1/60 s` with an integer tick counter (R-1.1); an accumulator clamped to
+`MAX_SUB_STEPS` — `01-core-rules.md:659`: *"The accumulator is clamped to `MAX_SUB_STEPS = 5` ticks
+per frame"*, with *"Any frame delta beyond that is **discarded, never carried**"*; and the clamp
+implemented at `02-simulation.md:113–122`. The clock is **injected**, and `02` §2.3 gives the reason
+(`02-simulation.md:97`): *"The tick source must be advanceable by hand in tests (R-14.12); a global
+`performance.now` is forbidden in sim (R-16.3)."* The accumulator deliberately lives *outside*
+`World` — `02-simulation.md:109`: *"The accumulator lives in the driver (`SimLoop`, L3), not in
+`World`, because it is a presentation-of-real-time concern, not sim state."*
+
+**This is the hardest seam and the section says so plainly.** The injected clock is a genuine seam —
+it is the reason a different tick source is *substitutable* at all. But it does not make the
+continuation cheap, and nothing in the MVP can. A network tick source must answer questions the
+current design leaves **undefined because single-player never asked them**:
+
+1. **Authority** — who decides the outcome of tick *t*.
+2. **Rollback window** — how far back a correction may reach, against S3's global hash.
+3. **Input delay** — what `R-14.2`'s "discarded, never carried" rule means when the discarded thing is a *remote player's input* rather than a frame of local rendering debt. Note the rule's own justification (`02-simulation.md:137`): *"Discarding rather than banking is what prevents the spiral of death: the sim falls behind real time on a hitch and drops the debt instead of compounding it."* That reasoning is about a local hitch and does not transfer to a peer's late packet unchanged.
+4. **Desync recovery** — what happens when S3's single hash disagrees, and who is authoritative.
+
+Every one of those is a decision that **cannot be made well before the single-player sim exists and
+is measured**, which is §16.5's argument. The MVP action is: keep the clock injected, keep the
+accumulator out of `World`, and add nothing.
+
+### 16.4 The disposition rule for future milestones
+
+§16.2 and §16.3 are worth nothing unless a future change is obliged to consult them. This is that
+obligation, stated as a rule for milestone authors. It binds *documentation and review*, not code,
+and it introduces no `R-*` ID.
+
+**The rule.** Any change that would make one of the §16.2 invariants false — S1 through S8 — must,
+in the same change:
+
+1. **Say so explicitly.** Name the invariant (`S1`–`S8`), name the file and line it breaks, and
+   state the new behaviour. A change that breaks a seam silently is the defect this section exists
+   to prevent; a change that breaks one loudly is a decision.
+2. **Either preserve the invariant, or record the break as a deliberate owner decision.** There is
+   no third option. "We needed it for this feature" is not a disposition; *"the owner accepted that
+   `World` gains a player set, which makes S1 false, and here is the amendment"* is.
+3. **Update this section in the same change.** If S1's verdict changes from CLAIM FALSE to HOLDS,
+   §16.3's audit is edited in that change — not later, and not by a note elsewhere.
+
+The authority for (3) is `AGENTS.md` §5, quoted exactly: ***"When a deliberate architectural decision
+changes, update the design doc in the same change.** The docs are the contract; a code-only change
+that contradicts them is a bug. The doc amendment belongs to the change that caused it."*
+
+Two consequences a milestone author should expect:
+
+- **Breaking a seam usually amends a document other than this one.** S2 is R-14.6 and R-14.8
+  (`01`); S3 is R-16.5 (`01`); S4 is R-16.1/R-16.2 and the `RNG_STREAM_COUNT` constant (`01`); S7 is
+  `12`'s schema and its fixed key. This document's rule can only *require* that the amendment
+  happen and point at the owner — it cannot make the amendment itself, because per §14 none of those
+  artifacts belong to `10`.
+- **No new `R-*` ID may be minted to carry a seam.** Per `01`'s permanence rule, IDs are never
+  reused or renumbered and new rules append to the end of their section; minting one is `01`'s
+  owner's call, raised as a rulebook gap. See §16.5 for the gaps this audit surfaced.
+
+**Explicitly out of scope for this rule.** It does not require any milestone to *implement* a seam,
+to keep a dormant interface alive, or to write a test for a seam. There is nothing to test until
+there is a second player; a test asserting a player set exists would be fake functionality
+(`AGENTS.md` §5). The rule binds only the case where a change is already happening and would break
+one of S1–S8 as a side effect.
+
+### 16.5 Why not build it now
+
+This subsection exists so that §16.1–§16.4 cannot be read as an argument for building netcode early.
+They are an argument for **not** doing so, and the reason is specific rather than a matter of taste.
+
+**Realtime multiplayer forces four decisions that cannot be made well before the single-player sim
+exists and is measured.** They are the A8 list — authority, rollback window, input delay, desync
+recovery — and each one is a *binding* choice: it constrains every system built on top of it. A
+rollback window chosen before the tick budget is measured (`13-performance.md` owns that number)
+would be chosen from a guess about how much state one tick touches. An authority model chosen before
+the sim can run headless would be chosen without knowing what is worth replicating. These are not
+decisions that improve with early commitment; they are decisions that get *cheaper to make correctly*
+the more measured single-player reality exists to make them against.
+
+**Guessed netcode is worse than absent netcode, because it constrains everything built on it.**
+Absent netcode costs exactly one thing: the future co-op work itself. Guessed netcode costs that
+work *plus* everything designed around a guess that turns out wrong — an input path shaped for a
+prediction scheme that the measured sim does not need, a snapshot partitioned for a rollback model
+that the hash's real cost profile rejects, a save shape widened for a party that never materialises.
+`AGENTS.md` §5's *"Do not create placeholder modules for the future. Build files when a phase needs
+them"* is the same judgement stated as a rule, and its companion — *"The MVP scope in the init brief
+is the ceiling. Do not add capabilities nobody asked for"* — is why the correct output of this task
+is a table of invariants rather than a single line of netcode.
+
+**And netcode cannot be evidenced without a server.** `AGENTS.md` §6 requires *"Evidence over
+claims. Run it. Run the tests. Show the output"* and rules that *"Never fabricate output"* applies.
+A multiplayer claim without a second machine and a transport is unfalsifiable here — there is no
+test that can distinguish working netcode from plausible netcode without a peer to run against. §6's
+own escalation path names the honest alternative: *"A phase that cannot produce that in a headless
+session is 'complete-sim / unverified-render': state it in those words and leave it to the owner to
+accept — never call it done."* Co-op is that situation in a stronger form: it cannot even reach
+"complete-sim", because the sim it would be complete against does not exist. Building it now would
+produce a claim this repo's rules forbid it from making. This is a concrete, rule-grounded reason —
+not "it seems early."
+
+**What the MVP does instead** is exactly §16.2's last column: keep the eight invariants true, break
+none of them, and build nothing for the day they stop being true. On that day, this section is the
+starting checklist and §16.4 is the process.
+
+### 16.6 Gaps surfaced by this audit, for escalation
+
+Recorded here as open questions for the owning documents. Per §14 this document does not own them,
+and per `AGENTS.md` §8 a worker that hits design silence returns it as a question rather than
+filling it in.
+
+| # | Gap | Owner | Proposed disposition |
+|---|---|---|---|
+| G1 | **§15 D6's factual premise is wrong.** Its leaning states *"`World` holds a player *set*"* and *"`ui/store` keys by player id"*; §16.3 A1 shows neither is true — `World` (`02-simulation.md:76–90`) holds no player field at all, and `ui/store` (`10-modules.md:449`) is a single unkeyed store. | This document (`10`), §15 D6 | **Fixed by supersession**: §16.3 A1 is authoritative for the seam's true state; D6's "do not build it" conclusion is unchanged. Editing §15's table in place was avoided to preserve D6's citation identity. |
+| G2 | **No rule states the single-player cardinality invariant.** Nothing in `01` says "there is exactly one player entity and no rule may index by player." It is implied by R-14.6/R-14.8 (one input sequence, one hash) and by `Player`'s "exactly one live instance" (`02-simulation.md:235`), but no `R-*` asserts it. | `01`'s owner | **Rulebook gap — not filled here.** A rule would need a new ID appended to its section. `01` R-1.3 currently forbids only rules that *require* co-op; it does not state the singular-player invariant this section protects. |
+| G3 | **No rule states the entity-ownership derivation invariant.** §16.3 A5 shows ownership is derivable via `AbilityInstance.ownerHandle` (`02-simulation.md:240`) and `Summon.ownerHandle` (`02-simulation.md:249`) but not uniformly, and no rule requires that it stay derivable. | `01`'s or `02`'s owner | **Rulebook gap — not filled here.** The invariant is recorded in §16.2 S5 and enforced by §16.4's disposition rule only. |
+| G4 | **`RenderSnapshot.camera?: never` (`02-simulation.md:625`) is a single-viewport decision with no co-op shape.** N players implies N cameras/viewports, a `render`-layer decision the snapshot type deliberately precludes. | `02`/`09` owners, if and when co-op is attempted | **Deferred with the feature.** Named here so the constraint is on record; nothing is built. |
+
+---
+
+## 17. Traceability of the seam contract
+
+This section is deliberately **not** in `10` §13's rule-traceability table, because it implements no
+rule. It cites rules; it introduces none and restates no number. The mapping below is the reverse
+direction — which existing rules the seam contract leans on, and which document owns each — so that
+§16.4's disposition rule can name the amendment target for each invariant.
+
+| Seam | Depends on | Owned by | Amendment target if broken |
+|---|---|---|---|
+| S1 player multiplicity | `02` §2.2 (`World` contents), §4.4 (`Player` store) | `02` | `02` §2.2 / §4.4; possibly a new `01` rule (G2) |
+| S2 input multiplicity | R-14.6, R-14.8, R-18.2 | `01` | `01` R-14.6 / R-14.8 |
+| S3 state-hash scope | R-16.5, R-2.11, R-16.4 | `01` | `01` R-16.5 |
+| S4 RNG stream separation | R-16.1, R-16.2, `RNG_STREAM_COUNT` | `01` | `01` R-16.1 / R-16.2 + the constants table |
+| S5 entity/handle ownership | R-16.7, `02` §4.1, `AbilityInstance`/`Summon` `ownerHandle` | `01`, `02` | `02` §4.4; possibly a new `01` rule (G3) |
+| S6 player-scoped state | `02` §9.1–§9.2, R-1.14, R-9.5 | `02`, `01` | `02` §9.1 / §9.2 |
+| S7 content and save shape | `12` §3.2 key scheme, `10` §11 `SaveBoundary`, `10` §15 D7 | `12`, `10` | `12` §3.2 + a migration; D7 is the seam |
+| S8 time and step model | R-1.1, R-14.2, R-14.12, `02` §3.1 | `01`, `02` | `01` R-14.2 / R-14.12 |
+
+**What this section does not own**, per §14: any module's internal behaviour, any content schema, any
+balance number, the save format, any performance budget, and any rule ID. It owns exactly one thing —
+the record of which structural properties keep a future co-op upgrade possible, and which of them are
+already true.

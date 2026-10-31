@@ -13,6 +13,10 @@ coverage/
 playwright-report/
 test-results/
 
+# local browser-verification toolchain (see 14-testing.md; deps are in package.json)
+.npm-cache/
+.pw-browsers/
+
 # agent scratch (never committed)
 .sdd/
 .work/

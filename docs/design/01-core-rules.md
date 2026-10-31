@@ -8,7 +8,7 @@
 
 Every tunable in the game exists here as a named constant with a value and a unit. Balance work means editing this document and the `content/` data files, never editing system code. Constants are `UPPER_SNAKE_CASE`. Rules are `R-<section>.<n>`.
 
-Anything marked `[DEFAULT]` is a decision this document made where the init brief was silent; the one-line rationale is the minimal-MVP choice. Items the author deliberately refused to fix appear in `## Deferred (needs a decision)` at the bottom, each with the minimal default used inline.
+Anything marked `[DEFAULT]` is a decision this document made where the init brief was silent; the one-line rationale is the minimal-MVP choice. The marker is **operable**: `grep '\[DEFAULT\]' docs/design/01-core-rules.md` locates every such decision, including each item in `## Deferred (needs a decision)` at the bottom, which carries its minimal default inline behind the same marker.
 
 Scope: this rulebook specifies the **MVP** (init brief §20) plus Survival mode. Challenge Mode, co-op, regions beyond the first map, and creatures beyond the MVP three are **out of MVP**; where they appear they carry the smallest possible rule footprint and are explicitly marked.
 
@@ -144,10 +144,10 @@ _Why: init brief §3.3 requires "sensible interaction with enemies" without body
 - Knockback impulse applied to the player is scaled by `(1 - playerStatusResist)`.
 - Stun duration applied to the player is scaled by `(1 - playerStatusResist)`.
 - Freeze (R-8.6), Shock, Burn, Poison, Vulnerability, and Slow are unaffected by `playerStatusResist` in the MVP (resistance to those is not designed in; see Deferred).
-- The player always retains `PLAYER_MIN_KNOCKBACK_IMMUNITY_S = 0.5` s of knockback immunity after any knockback (R-3.12).
+- The player always retains `PLAYER_MIN_KNOCKBACK_IMMUNITY_S = 0.5` s of knockback immunity after any knockback (R-3.12). This is a **floor**, not a second timer: `KNOCKBACK_IMMUNITY_S` (R-3.12) is the base window and `PLAYER_MIN_KNOCKBACK_IMMUNITY_S` is the guaranteed minimum the player keeps, so `playerKnockbackImmunityS = max(KNOCKBACK_IMMUNITY_S, PLAYER_MIN_KNOCKBACK_IMMUNITY_S)`. Both are 0.5 s in the MVP, so the two coincide; a modifier may raise either and the max governs.
 _Why: minimal-MVP choice — one resist scalar, no per-effect player resistance table._
 
-**R-3.12 — Knockback model.** A knockback is an instantaneous velocity impulse `K = baseForce × (1 - statusResist)` along the direction from attacker to victim, capped at `KNOCKBACK_MAX_MPS = 18.0`. After applying K the victim ignores further knockback for `KNOCKBACK_IMMUNITY_S = 0.5` s. Knockback does not cancel the victim's own dash and does not alter vertical velocity beyond a fixed `KNOCKBACK_POPUP_MPS = 0` (no vertical popup in MVP).
+**R-3.12 — Knockback model.** A knockback is an instantaneous velocity impulse `K = baseForce × (1 - statusResist)` along the direction from attacker to victim, capped at `KNOCKBACK_MAX_MPS = 18.0`. After applying K the victim ignores further knockback for `KNOCKBACK_IMMUNITY_S = 0.5` s. For the **player** the window is `max(KNOCKBACK_IMMUNITY_S, PLAYER_MIN_KNOCKBACK_IMMUNITY_S = 0.5)` — the base window and the player's guaranteed floor (R-3.11); both are 0.5 s in the MVP. Knockback does not cancel the victim's own dash and does not alter vertical velocity beyond a fixed `KNOCKBACK_POPUP_MPS = 0` (no vertical popup in MVP).
 
 **R-3.13 — Movement during abilities.** Ability casting never stops or slows player movement (init brief §3.3: movement must remain responsive while abilities run). Ultimates are the single exception: `ULTIMATE_ROOT_SELF_S = 0` — ultimates also do not root the player in the MVP.
 
@@ -227,7 +227,7 @@ _Why: minimal-MVP choice; the survivor genre expects simultaneous auto-attacks a
 
 **R-5.7 — Range and line of sight.** If `requireLineOfSight = true` on the ability, a candidate is valid only when a ray from ability origin to the candidate's capsule-centre is unobstructed by `LAYER_WORLD` geometry. LoS is evaluated at fire time only; a projectile in flight is not re-validated. `RANGE_EPSILON_M = 0.05` is added to every range check to avoid float-boundary misses.
 
-**R-5.8 — Projectile motion model.** A projectile stores `position`, `velocity`, `lifetimeTicks`, `pierceRemaining`, `homingTarget`, `behaviorKind`. Motion per tick: (1) if `homingTarget` valid, steer velocity toward the target's capsule-centre by at most `HOMING_TURN_RATE_RAD_PER_S × dt`; (2) `position += velocity × dt`; (3) resolve collision (R-5.11); (4) decrement `lifetimeTicks` and despawn at zero. Projectiles ignore gravity unless `ballistic = true`, in which case `GRAVITY_MPSS` applies.
+**R-5.8 — Projectile motion model.** A projectile stores `position`, `velocity`, `lifetimeTicks`, `pierceRemaining`, `homingTarget`, `behaviorKind`. Motion per tick: (1) if `homingTarget` valid, steer velocity toward the target's capsule-centre by at most `HOMING_TURN_RATE_RAD_PER_S = 3.0` rad/s × dt; (2) `position += velocity × dt`; (3) resolve collision (R-5.11); (4) decrement `lifetimeTicks` and despawn at zero. Projectiles ignore gravity unless `ballistic = true`, in which case `GRAVITY_MPSS` applies.
 _Why: separate homing steering from integration keeps homing, straight, and ballistic projectiles one behavior family._
 
 **R-5.9 — Projectile speed and lifetime.** `projectileSpeed` is authored in m/s. `lifetimeS` defaults to `DEFAULT_PROJECTILE_LIFETIME_S = 3.0` when omitted; a projectile past `DEFAULT_PROJECTILE_MAX_LIFETIME_S = 8.0` is hard-despawned regardless.
@@ -339,11 +339,11 @@ _Why: bounds memory when the player sprints across a 140 m arena._
 | Effect | Element | Stacking model | Max stacks | Base duration | Tick interval | Tick damage / effect |
 |---|---|---|---|---|---|---|
 | Burn | Fire | independent instances | 5 | 4.0 s | 0.5 s | `0.05 × sourcePostMitDamage` per instance, Fire |
-| Slow | — | strongest-wins, refresh | 1 | 3.0 s | — | movement speed × (1 − slowMagnitude); default `slowMagnitude = 0.30` |
-| Shock | Lightning | independent instances | 3 | 3.0 s | — | +15% damage taken while active; on apply, arc to nearest enemy within `SHOCK_ARC_RANGE_M = 4.0` for `0.5 × sourcePostMitDamage`, Lightning |
+| Slow | — | strongest-wins, refresh | 1 | 3.0 s | — | movement speed × (1 − slowMagnitude); default slowMagnitude = `SLOW_DEFAULT_MAGNITUDE = 0.30` |
+| Shock | Lightning | independent instances | 3 | 3.0 s | — | `+SHOCK_DAMAGE_TAKEN_PCT = 0.15` damage taken while active; on apply, arc to nearest enemy within `SHOCK_ARC_RANGE_M = 4.0` for `SHOCK_ARC_DAMAGE_FRACTION = 0.5` × sourcePostMitDamage, Lightning |
 | Poison | Earth | independent instances | 8 | 6.0 s | 1.0 s | `0.03 × sourcePostMitDamage` per instance, bypasses shields (R-7.3) |
 | Freeze | Water | refresh + post-immunity | 1 | 1.5 s | — | target cannot move or act; subject to R-8.6 |
-| Vulnerability | — | independent, additive | 3 | 6.0 s | — | each stack: +25% damage taken; effect = `1 + 0.25 × stacks` |
+| Vulnerability | — | independent, additive | 3 | 6.0 s | — | each stack: `+VULN_DAMAGE_TAKEN_PCT = 0.25` damage taken; effect = `1 + VULN_DAMAGE_TAKEN_PCT × stacks` |
 
 **R-8.4 — Stacking resolution table.** When an instance is applied to an entity that already carries that kind:
 
@@ -358,9 +358,9 @@ _Why: bounds memory when the player sprints across a 140 m arena._
 
 **R-8.5 — Burn and Poison tick formula.** A tick instance with `sourcePostMitDamage = S`, `stacks` relevant count, applies: Burn tick = `BURN_TICK_FRACTION × S` with `BURN_TICK_FRACTION = 0.05`; Poison tick = `POISON_TICK_FRACTION × S` with `POISON_TICK_FRACTION = 0.03`. `S` is the post-mitigation damage of the instance that applied the effect, captured once at application and never recomputed. Freeze, Slow, Shock, and Vulnerability deal no periodic damage.
 
-**R-8.6 — Freeze immunity.** Directly after a Freeze instance expires on an entity, that entity gains **Freeze Immunity** for `FREEZE_IMMUNITY_S = 3.0` s (a flag, not a status instance). While immune, an incoming Freeze application instead applies Slow (`slowMagnitude = 0.30`, duration 3.0 s) and emits no Freeze. Boss entities and elites use modified values (R-12.10, R-11.18).
+**R-8.6 — Freeze immunity.** Directly after a Freeze instance expires on an entity, that entity gains **Freeze Immunity** for `FREEZE_IMMUNITY_S = 3.0` s (a flag, not a status instance). While immune, an incoming Freeze application instead applies Slow (`slowMagnitude = SLOW_DEFAULT_MAGNITUDE = 0.30`, R-8.3; duration = Slow's base 3.0 s per R-8.3) and emits no Freeze. Boss entities and elites use modified values (R-12.10, R-11.18).
 
-**R-8.7 — Shock interactions.** Shock's damage-taken bonus and Vulnerability's bonus are additive within the defender's incoming-damage multiplier set: total incoming multiplier `M = (1 + 0.15 × shockStacks + 0.25 × vulnStacks)`, applied between pipeline steps 5 and 6 as a distinct stage. It is not a `defenderDR` replacement.
+**R-8.7 — Shock interactions.** Shock's damage-taken bonus and Vulnerability's bonus are additive within the defender's incoming-damage multiplier set: total incoming multiplier `M = (1 + SHOCK_DAMAGE_TAKEN_PCT × shockStacks + VULN_DAMAGE_TAKEN_PCT × vulnStacks)` with `SHOCK_DAMAGE_TAKEN_PCT = 0.15` (R-8.3) and `VULN_DAMAGE_TAKEN_PCT = 0.25` (R-8.3), applied between pipeline steps 5 and 6 as a distinct stage. It is not a `defenderDR` replacement.
 _Why: keeps Shock and Vulnerability orthogonal to armour so their combined effect is legible and testable._
 
 **R-8.8 — Slow interactions.** Multiple Slow sources never stack magnitude; the strongest live magnitude wins. Slow affects enemies, summons, and bosses (unless a boss phase is flagged `slowImmune`). Slow never affects attack intervals or cooldowns.
@@ -478,6 +478,9 @@ Slot accounting after evolution: net slot usage strictly **decreases by (ingredi
 
 **R-10.14 — Data-driven requirement.** Every upgrade, evolution, and effect is a content record validated against the schema in `11-content-schemas.md`. No upgrade may be implemented as a special-case branch in a system.
 
+**R-10.15 — MVP content counts.** The MVP ships exactly `MVP_STANDARD_ABILITY_COUNT = 8` standard abilities and `MVP_PASSIVE_UPGRADE_COUNT = 5` passive upgrades (init brief §20.1). These are **scope ceilings, not behaviour**: they bound what content is authored for the MVP, and are the numbers the Phase-2/3 exit gates check (init brief §21). This does not cap the *catalogue size* of a future phase — added content is a scope decision (init brief governs scope, `AGENTS.md` §1), and this rule is amended by appending, never by inserting.
+For avoidance of doubt, `MVP_STANDARD_ABILITY_COUNT` counts **standard** abilities only and excludes the three creatures' starting abilities (R-5.2) and their ultimates (R-5.15), which are per-creature records rather than the shared pool. `SLOTS_ACTIVE_MAX = 4` (R-5.1) and `SLOTS_PASSIVE_MAX = 6` (R-5.1) are runtime slot caps and are independent of these counts — a run uses at most 4 of the 8 standard abilities and at most 6 passives total including passives from other sources.
+
 ---
 
 ## 11. Enemies, AI, and spawning
@@ -521,7 +524,7 @@ All non-boss archetypes are subject to region/pass scaling (R-11.6).
 | time ramp | `1 + t / SPAWN_RAMP_TIME_S` | `SPAWN_RAMP_TIME_S = 120.0` |
 | region | `1 + 0.25 × (regionIndex - 1)` (Classic); `1.0` (Survival) | — |
 | player level | `1 + 0.02 × (playerLevel - 1)` | — |
-| setting | `1.0` Normal; `0.8` Easy; `1.25` Hard | `DIFFICULTY_SETTING_MULT` |
+| setting | `1.0` Normal; `0.8` Easy; `1.25` Hard | `DIFFICULTY_SETTING_MULT_EASY`, `DIFFICULTY_SETTING_MULT_NORMAL`, `DIFFICULTY_SETTING_MULT_HARD` |
 
 `t` is `runTimeS` (R-1.15). `D` is clamped to `[DIFFICULTY_MIN = 0.8, DIFFICULTY_MAX = 12.0]`.
 
@@ -570,6 +573,19 @@ _Why: raw spawn weights rather than a bespoke wave-script per region keeps the s
 **R-11.18 — Elite promotion.** Elites are spawned directly on the **elite wave** (R-1.7) and, with probability `ELITE_RANDOM_CHANCE = 0.02` per normal spawn, a normal spawn is promoted to `elite_alpha` carrying the base archetype's stats × `ELITE_STAT_MULT = 3.0` (health and damage; speed ×1.0). Elite HP scales additionally with `D` per R-11.6. Elites use `FREEZE_IMMUNITY_ELITE_S = 5.0` s and `poise = 1` (stagger-immune).
 
 **R-11.19 — Mini-boss.** `Mini-boss` is declared in the archetype list for completeness but **no MVP encounter spawns it**; it is deferred (see Deferred). It carries no MVP constants beyond the R-9.1 tier row used by the spawn/score code paths.
+
+**R-11.20 — Elite count and composition (resolves the R-11.1/§Deferred gap).** The MVP has exactly `ELITE_TYPE_COUNT_MVP = 2` elite types: `elite_alpha` (promotion-derived) and `elite_stormshell` (fixed-stat). Both are **elite records**, not base archetypes, and both compose as `base archetype behavior + exactly one EliteModifier` (R-11.3), carry `poise = 1` (R-11.11), and use `FREEZE_IMMUNITY_ELITE_S = 5.0` s (R-11.18).
+Elite type selection is deterministic and total:
+- **Elite wave (R-1.7):** each forced elite spawn (R-11.18) selects its type by the weighted table below, drawn from `STREAM_SIM`. There is no region or run-time gating in the MVP.
+- **Random promotion (R-11.18):** a promoted spawn is always `elite_alpha`; `elite_alpha` is the promotion carrier for every base archetype.
+- If a selected elite type is absent from the active content registry, the spawn falls back to `elite_alpha`; if it too is absent, promotion is skipped and the normal spawn proceeds (R-18.14).
+
+| Elite type | Origin | Stats | Selection weight |
+|---|---|---|---|
+| `elite_alpha` | promotion of any base archetype (R-11.18) | base archetype stats × `ELITE_STAT_MULT = 3.0` | `ELITE_ALPHA_WEIGHT = 60` |
+| `elite_stormshell` | fixed-stat elite | absolute values in its record's `baseStatOverride`, then scaled by `D` (R-11.6) | `ELITE_STORMSHELL_WEIGHT = 40` |
+
+_Why: R-11.1 counts two elite **types** while R-11.3 constrains how an elite **composes**; those are orthogonal and were never in conflict. What was missing is this rule — the selection path that makes the count reachable. The rulebook previously asserted the count without any rule able to produce the second type._
 
 ---
 
@@ -769,7 +785,12 @@ _Why: this is the single most important determinism seam; state it explicitly so
 
 **R-16.5 — Replay state hash.** `stateHash` is a 64-bit FNV-1a (or xxHash64) over, in order: the tick counter; every component store in ascending entity-index order (only fields declared `=hashed`); the run state enum; the player level and XP; and the four gameplay RNG stream states (indices 0–3). `STREAM_COSMETIC` is excluded (R-16.1). A replay test asserts the hash at a fixed tick for a recorded input tape (charter §2.6).
 
-**R-16.6 — Float policy.** Only IEEE-754 basic operations (`+ - * / sqrt`) and the specified transcendentals are used in sim; `Math.pow` for the XP curve is replaced by a precomputed integer table at content load so the curve is exact across engines. Two runs on the same input tape must produce identical state hashes on the same engine; cross-engine equality is required only to the extent basic ops are exact.
+**R-16.6 — Float policy.** Only IEEE-754 basic operations (`+ - * / sqrt`) and the **specified transcendentals** are used in sim; `Math.pow` for the XP curve is replaced by a precomputed integer table at content load so the curve is exact across engines.
+The permitted transcendental set is exactly: `sin`, `cos`, `atan2`, `sqrt`. Nothing else. `Math.pow`/`**`, `exp`, `log`, `tan`, `asin`, `acos`, and `hypot` are **forbidden in sim** (R-16.3); `Math.pow` is permitted only at content-load table construction, never in a per-tick path.
+Two consequences are binding:
+- **Permitted uses.** `sin`/`cos` cover angle-to-vector conversion (R-14.7's aim derivation, R-11.8's steering, R-11.15's ring spawn placement, and the `06` §4.2 `wander` module's `STREAM_SIM` angle jitter). `atan2` covers vector-to-angle conversion; `sqrt` covers normalisation and distance.
+- **Exactness caveat.** `sin`/`cos`/`atan2` are not required to be bit-identical across engines. A gameplay result that depends on them is therefore exact **on the pinned CI engine** (R-16.5's hash equality) but not guaranteed cross-engine; the rule is that no *tie-break, ordering, or selection* decision may be derived from a transcendental's low bits. Selection must use integer or comparison-derived keys (R-2.11, R-5.6, R-16.4).
+Two runs of the same input tape must produce identical state hashes on the same engine; cross-engine equality is required only to the extent basic ops are exact.
 
 **R-16.7 — Entity handle stability.** Handles are `{ index: uint32, generation: uint16 }`, packed; allocation is per-world monotonic with a free-list, so the entity id sequence is reproducible (charter §2.2). Stale handles are detected by generation mismatch and may never resurrect a slot.
 
@@ -813,6 +834,13 @@ Every named constant introduced above. Value, unit, owning rule.
 | `PLAYER_CAPSULE_RADIUS_M` | 0.4 | m | R-2.7 |
 | `PLAYER_CAPSULE_HEIGHT_M` | 1.7 | m | R-2.7 |
 | `PROJECTILE_PROBE_RADIUS_M` | 0.15 | m | R-2.7 |
+| `LAYER_WORLD` | 1 | bitmask | R-2.8 |
+| `LAYER_PLAYER` | 2 | bitmask | R-2.8 |
+| `LAYER_ENEMY` | 4 | bitmask | R-2.8 |
+| `LAYER_PROJECTILE_PLAYER` | 8 | bitmask | R-2.8 |
+| `LAYER_PROJECTILE_ENEMY` | 16 | bitmask | R-2.8 |
+| `LAYER_PICKUP` | 32 | bitmask | R-2.8 |
+| `LAYER_TRIGGER` | 64 | bitmask | R-2.8 |
 | `SPATIAL_HASH_CELL_M` | 4.0 | m | R-2.10 |
 | `PLAYER_MAX_SPEED_MPS` | 6.0 | m/s | R-3.1 |
 | `PLAYER_MAX_SPEED_CAP_MPS` | 14.0 | m/s | R-3.1 |
@@ -869,6 +897,7 @@ Every named constant introduced above. Value, unit, owning rule.
 | `GLOBAL_COOLDOWN_S` | 0.0 | s | R-5.4 |
 | `DIRECTIONAL_CONE_DEG` | 45 | deg | R-5.6 |
 | `RANGE_EPSILON_M` | 0.05 | m | R-5.7 |
+| `HOMING_TURN_RATE_RAD_PER_S` | 3.0 | rad/s | R-5.8 |
 | `DEFAULT_PROJECTILE_LIFETIME_S` | 3.0 | s | R-5.9 |
 | `DEFAULT_PROJECTILE_MAX_LIFETIME_S` | 8.0 | s | R-5.9 |
 | `SPREAD_PER_EXTRA_PROJECTILE_DEG` | 8 | deg | R-5.10 |
@@ -890,6 +919,7 @@ Every named constant introduced above. Value, unit, owning rule.
 | `BURN_TICK_FRACTION` | 0.05 | fraction | R-8.5 |
 | `POISON_TICK_FRACTION` | 0.03 | fraction | R-8.5 |
 | `SHOCK_ARC_RANGE_M` | 4.0 | m | R-8.3 |
+| `SHOCK_ARC_DAMAGE_FRACTION` | 0.5 | fraction | R-8.3 |
 | `SHOCK_DAMAGE_TAKEN_PCT` | 0.15 | fraction | R-8.3 |
 | `VULN_DAMAGE_TAKEN_PCT` | 0.25 | fraction | R-8.3 |
 | `FREEZE_IMMUNITY_S` | 3.0 | s | R-8.6 |
@@ -913,16 +943,21 @@ Every named constant introduced above. Value, unit, owning rule.
 | `REROLLS_BASE` | 0 | count | R-9.10 |
 | `BANISHES_BASE` | 0 | count | R-9.10 |
 | `SKIP_ESSENCE` | 2 | Essence | R-9.10 |
+| `SKIP_REFUND_XP` | 0 | XP | R-9.10 |
 | `FALLBACK_HEAL_AMOUNT` | 20 | HP | R-9.11 |
 | `FALLBACK_ESSENCE_AMOUNT` | 10 | Essence | R-9.11 |
 | `FORTUNE_WEIGHT_COEF` | 0.10 | — | R-10.4 |
 | `SYNERGY_WEIGHT_MULT` | 1.5 | × | R-10.13 |
+| `MVP_STANDARD_ABILITY_COUNT` | 8 | count | R-10.15 |
+| `MVP_PASSIVE_UPGRADE_COUNT` | 5 | count | R-10.15 |
 | `ABILITY_LEVEL_MAX` | 5 | level | R-10.8 |
 | `ABILITY_LEVEL_MAX_EVOLVED` | 6 | level | R-10.12 |
 | `ATTRIBUTE_LEVEL_MAX` | 10 | level | R-10.8 |
 | `PASSIVE_LEVEL_MAX` | 8 | level | R-10.8 |
 | `SPAWN_RAMP_TIME_S` | 120.0 | s | R-11.5 |
-| `DIFFICULTY_SETTING_MULT` (Easy/Normal/Hard) | 0.8 / 1.0 / 1.25 | × | R-11.5 |
+| `DIFFICULTY_SETTING_MULT_EASY` | 0.8 | × | R-11.5 |
+| `DIFFICULTY_SETTING_MULT_NORMAL` | 1.0 | × | R-11.5 |
+| `DIFFICULTY_SETTING_MULT_HARD` | 1.25 | × | R-11.5 |
 | `DIFFICULTY_MIN` | 0.8 | × | R-11.5 |
 | `DIFFICULTY_MAX` | 12.0 | × | R-11.5 |
 | `ENEMY_SPEED_CAP_MPS` | 9.0 | m/s | R-11.6 |
@@ -951,6 +986,9 @@ Every named constant introduced above. Value, unit, owning rule.
 | `INTER_WAVE_PAUSE_S` | 3.0 | s | R-11.17 |
 | `ELITE_RANDOM_CHANCE` | 0.02 | fraction | R-11.18 |
 | `ELITE_STAT_MULT` | 3.0 | × | R-11.18 |
+| `ELITE_TYPE_COUNT_MVP` | 2 | count | R-11.20 |
+| `ELITE_ALPHA_WEIGHT` | 60 | weight | R-11.20 |
+| `ELITE_STORMSHELL_WEIGHT` | 40 | weight | R-11.20 |
 | `BOSS_PHASE_COUNT` | 3 | count | R-12.3 |
 | `BOSS_PHASE_THRESHOLDS` | [0.66, 0.33] | fraction | R-12.3 |
 | `BOSS_PHASE_ATTACK_SPEED_MULT` | [1.0, 1.25, 1.5] | × | R-12.4 |
@@ -1035,18 +1073,18 @@ Every named constant introduced above. Value, unit, owning rule.
 
 ## Deferred (needs a decision)
 
-Each item below is deliberately not fixed by this document; the rule text above uses the minimal default noted.
+Each item below is deliberately not fixed by this document; the rule text above uses the `[DEFAULT]` minimal default noted in the item.
 
-1. **Per-creature stat tables.** The three MVP creatures' exact base health/speed/ability numbers are not frozen here; the schema and caps are (R-15.8). Minimal default: `kinematics_default` values plus data-file overrides. **Needs a decision** in `04-abilities-upgrades.md` / content pass.
-2. **The full upgrade catalogue (8 abilities, 5 passives).** Categories, rarity, weights, caps, and eligibility are fixed (R-10); the individual upgrade records are not enumerated. Minimal default: content data fills the schema.
-3. **Evolution recipes beyond the worked example.** Recipe *shape* is fixed (R-10.12); the actual recipe list is content. Minimal default: `fireball + flame_core + fireball@5 → inferno_storm` only.
-4. **Mini-boss archetype.** Listed (R-11.1, R-11.19) but no MVP encounter spawns it. Minimal default: no spawn; tier row retained for spawn/score code paths.
-5. **`Fortune` and `Magnetism` permanent upgrades.** The `fortune` stat exists in read paths (R-10.4) and defaults to 0; `magnetism` folds into `pickupRadiusPct`. Minimal default: MVP ships five upgrades (R-15.5); these two are post-MVP.
-6. **Player resistance to non-physical status effects.** R-3.11 makes `playerStatusResist` affect only knockback and stun. **Needs a decision** if per-effect player resistance is wanted in `03-combat.md`.
-7. **Creature ultimate designs.** Cooldown constant is set (R-5.15) but each creature's ultimate effect is content. Minimal default: one AoE/transform per creature defined in the character record.
-8. **Boss attack scripts.** Phase structure, telegraph defaults, and enrage are fixed (R-12); the per-boss move lists are content. Minimal default: one melee, one AoE, one signature per boss across three phases.
-9. **Survival boss rotation beyond two bosses.** R-1.12 cycles the two MVP bosses; adding more is content. Minimal default: two-boss cycle.
-10. **Whether Challenge Mode gets a rule footprint.** Declared out of MVP (R-1.3); minimal default: none.
-11. **Exact XP orb count per enemy (`dropCount > 1` policy).** Field exists (R-9.1, R-9.3); MVP uses 1. Minimal default: 1 orb per kill.
-12. **Content version string format.** Folded into the hash seed (R-16.8); exact format deferred to `11-content-schemas.md`.
-13. **Whether levels persist across regions.** R-9.7 states levels are per-run and carry across regions within a run; the alternative (per-region reset) is rejected. No decision needed only if the per-run choice holds — flagged for confirmation.
+1. **Per-creature stat tables.** The three MVP creatures' exact base health/speed/ability numbers are not frozen here; the schema and caps are (R-15.8). `[DEFAULT]` `kinematics_default` values plus data-file overrides. **Needs a decision** in `04-abilities-upgrades.md` / content pass.
+2. **The full upgrade catalogue (8 abilities, 5 passives).** The **counts** are now rules (`MVP_STANDARD_ABILITY_COUNT = 8`, `MVP_PASSIVE_UPGRADE_COUNT = 5`, R-10.15); categories, rarity, weights, caps, and eligibility are fixed (R-10). What is *not* enumerated is the individual upgrade **records**. `[DEFAULT]` content data fills the schema.
+3. **Evolution recipes beyond the worked example.** Recipe *shape* is fixed (R-10.12); the actual recipe list is content. `[DEFAULT]` `fireball + flame_core + fireball@5 → inferno_storm` only.
+4. **Mini-boss archetype.** Listed (R-11.1, R-11.19) but no MVP encounter spawns it. `[DEFAULT]` no spawn; tier row retained for spawn/score code paths.
+5. **`Fortune` and `Magnetism` permanent upgrades.** The `fortune` stat exists in read paths (R-10.4) and defaults to 0; `magnetism` folds into `pickupRadiusPct`. `[DEFAULT]` MVP ships five upgrades (R-15.5); these two are post-MVP.
+6. **Player resistance to non-physical status effects.** R-3.11 makes `playerStatusResist` affect only knockback and stun. `[DEFAULT]` no per-effect player resistance: Freeze, Shock, Burn, Poison, Vulnerability and Slow are unaffected by `playerStatusResist` in the MVP (R-3.11). **Needs a decision** if per-effect player resistance is wanted in `03-combat.md`.
+7. **Creature ultimate designs.** Cooldown constant is set (R-5.15) but each creature's ultimate effect is content. `[DEFAULT]` one AoE/transform per creature defined in the character record.
+8. **Boss attack scripts.** Phase structure, telegraph defaults, and enrage are fixed (R-12); the per-boss move lists are content. `[DEFAULT]` one melee, one AoE, one signature per boss across three phases.
+9. **Survival boss rotation beyond two bosses.** R-1.12 cycles the two MVP bosses; adding more is content. `[DEFAULT]` two-boss cycle.
+10. **Whether Challenge Mode gets a rule footprint.** Declared out of MVP (R-1.3). `[DEFAULT]` none — no rule in this document requires Challenge Mode (R-1.3).
+11. **Exact XP orb count per enemy (`dropCount > 1` policy).** Field exists (R-9.1, R-9.3); MVP uses 1. `[DEFAULT]` 1 orb per kill.
+12. **Content version string format.** Folded into the hash seed (R-16.8). `[DEFAULT]` the format is `11-content-schemas.md`'s to fix; this document only requires that it be folded into the seed (R-16.8).
+13. **Whether levels persist across regions.** R-9.7 states levels are per-run and carry across regions within a run; the alternative (per-region reset) is rejected. `[DEFAULT]` per-run levels persist across regions (R-9.7). No decision needed only if that choice holds — flagged for confirmation.

@@ -1,10 +1,11 @@
 # 08 — UI and UX
 
 **Status:** authoritative for the interface; complete for MVP.
-**Owner layer(s):** L5 `ui` (owner: screens, HUD, overlays, input mapping consumed by UI, settings surfaces, accessibility), with L6 `app` (`app/routes`, `app/run` — composition and routing) and L3 `services` (`services/input`, `services/settings`, `services/sim-bridge`) as the named seams it depends on.
+**Owner layer(s):** L5 `ui` (owner: screens, HUD, overlays, input mapping consumed by UI, settings surfaces, accessibility), with L6 `app` (`app/routes`, `app/run` — composition and routing) and L3 `services` (`services/input`, `services/settings`) as the named seams it depends on. The projection push is **`ui/sim-bridge` (L5)** — `services/sim-bridge` never exists (`10-modules.md` §3.2 LAY-1 / rule IR-5a).
 **Depends on:** `DESIGN-CHARTER.md` §2 (binding: layer model, the "UI reads a view-model, never per-frame sim state" rule, §3 house style); `01-core-rules.md` (all numbers, cited by `R-*` and never restated — this document states no game values); `02-simulation.md` (§3.5 `InputFrame`, §6 pause matrix, §8.2 the frozen event catalogue, §9.2 the throttled UI-state projection); `05-progression-meta.md` (the level-up FSM §3, the run-result payload §6, the laboratory §9, unlocks §10, statistics §11); `07-world-stages.md` (region names, portal prompt, the events the HUD consumes); `10-modules.md` (§3 module map — every screen named here lives in a module that document already defines); `13-performance.md` (§9 degradation tiers, §3 row 8 damage-number cap); `docs/horden_spec_and_development_plan_init.md` §12 (UI subject matter) and §20 (the MVP ceiling); `AGENTS.md` §3 (§ no per-frame React state) and §5 (no fake functionality).
 **Referenced by:** `14-testing.md` (UI fixture-projection tests, browser-flow tests), `15-roadmap.md` (Phase 2 UI tasks, Phase 6 accessibility and settings), `11-content-schemas.md` (the `iconId`/`name`/`description` copy fields the cards render), `12-save.md` (the persisted settings shape).
 **Rule IDs owned:** none. Every number lives in `01-core-rules.md`; this document implements and cites `R-*`. Where it must fix a value the rulebook leaves open (default key bindings, UI scale bounds, minimum viewport), that value is marked `[DEFAULT — see OPEN-QUESTIONS]` and recorded in the trailing `## Deferred` section.
+**Scope provenance (not a rule ID):** §2.5's `Start` (N-1) screen is a **direct owner instruction of 2026-10-30**, and §1.3 records the one line `AGENTS.md`'s preamble requires when an instruction overrides a rule there — it overrides `AGENTS.md` §5's scope ceiling for this one screen. No `R-*` ID exists for it and none was invented.
 
 ---
 
@@ -23,12 +24,23 @@ It does **not** own:
 
 **UI never reads per-frame simulation state directly, and never mutates authoritative run state.** The two halves, both binding (`AGENTS.md` §3, `02-simulation.md` §9.2, `10-modules.md` rule IR-5):
 
-1. **Read path.** The UI subscribes to the **throttled UI-state projection** (`UiState`, `02-simulation.md` §9.2) — published on transition edges plus a low-frequency heartbeat while `RUN_ACTIVE`, **never per tick**. The projection is pushed into a Zustand store by `services/sim-bridge`; React components subscribe to slices of that store. `ui/**` may not import `sim/**` at all (IR-5), so the boundary is enforced by the build, not by discipline. Discrete moments (a level-up offered, a boss intro, the run ending) arrive as **events** (`02-simulation.md` §8.2) and are the trigger for opening overlays; the projection carries the steady-state numbers an open overlay reads.
+1. **Read path.** The UI subscribes to the **throttled UI-state projection** (`UiState`, `02-simulation.md` §9.2) — published on transition edges plus a low-frequency heartbeat while `RUN_ACTIVE`, **never per tick**. The projection is pushed into a Zustand store by **`ui/sim-bridge` (L5)**; React components subscribe to slices of that store. `ui/sim-bridge` is the one module sanctioned by **IR-5a** to reach `sim` — and only as a **type-only** import of `UiProjection` from `sim/index`, never a sim runtime value; every other `ui/**` module is bound by IR-5 and may not import `sim/**` at all, so the boundary is enforced by dependency-cruiser, not by discipline (`10-modules.md` §3.2 LAY-1, §5 IR-5a). Discrete moments (a level-up offered, a boss intro, the run ending) arrive as **events** (`02-simulation.md` §8.2) and are the trigger for opening overlays; the projection carries the steady-state numbers an open overlay reads.
 2. **Write path.** UI state changes that affect the run (pause, resume, abandon, restart, and a level-up selection / reroll / banish / skip) are **commands sent down** through the bridge described in §3.4 — `commands down, events up` (`10-modules.md` rule IR-12). The UI never reaches into the sim. Everything else the UI owns is UI-only Zustand state (which tab is open, the selected character, scroll position) and touches nothing below it.
 
 ### 1.2 The MVP ceiling and the honesty rule
 
-The screens in §2 are exactly the set the init brief §12 and §20 ask for; nothing is added for later phases (no achievements screen — explicitly forbidden by `05-progression-meta.md` §12; no monetisation, accounts or social features — `AGENTS.md` §5). Per `AGENTS.md` §5 and init brief §23 rule 12, **no screen ships a control that renders but does nothing**. A surface whose backing feature is not in this phase is either visible-and-disabled with the label `not in this phase`, or it is not shipped. The specific disabled states are enumerated where the control appears (§2.4, §5.4, §7.5, §11.4).
+The screens in §2 are exactly the set the init brief §12 and §20 ask for; nothing is added for later phases (no achievements screen — explicitly forbidden by `05-progression-meta.md` §12; no monetisation, accounts or social features — `AGENTS.md` §5). Per `AGENTS.md` §5 and init brief §23 rule 12, **no screen ships a control that renders but does nothing**. A surface whose backing feature is not in this phase is either visible-and-disabled with the label `not in this phase`, or it is not shipped. The specific disabled states are enumerated where the control appears (§2.4, §2.5, §5.4, §7.5, §11.4).
+
+### 1.3 The scope override that admits the start screen (`N-1 Start`)
+
+**Scope-override line, recorded because `AGENTS.md`'s preamble requires it:** the three-option start screen of §2.5 is a **new direct owner instruction that overrides `AGENTS.md` §5's ceiling ("no alerting, telemetry, **accounts**, monetisation, social features") for this one screen** — per that preamble, *"If a direct instruction conflicts with a rule here, follow the instruction and say in one line which rule it overrode."* The overridden rule is `AGENTS.md` §5's scope ceiling, and the override is bounded to the start screen: it admits **two visibly-disabled, labelled entries**, not an accounts feature.
+
+What the override does **not** do — stated so a future reader does not read this screen as scope creep, and so no implementer builds more than was asked:
+
+- **No backend, no authentication, no session, no profile ids, and no user table are designed, implied, or scheduled here.** `12-save.md` §12.3 stands unchanged: *"No accounts, no authentication, no session, no profile ids, no user table."* This document does not amend `12`, which owns persistence, and restates none of its rules (§15).
+- The MVP remains the **single local profile** with the fixed key `"local"` that `12-save.md` §3.2 declares. The start screen chooses *how the player enters the game*; it does not choose *which profile is loaded*, because there is exactly one.
+- The two account entries are **not wired to anything and never will be in this phase**; they are the `AGENTS.md` §5 legal partial state — visibly disabled, labelled, and inert.
+- **This screen does not mean account support is coming.** A future phase that adds accounts is a future owner decision with its own brief, its own `12` §12 seam work, and its own roadmap slot; nothing in this document schedules it, sizes it, or presupposes it.
 
 ---
 
@@ -40,7 +52,8 @@ Every screen the MVP needs, as nodes; every legal move between them, as edges. A
 
 | # | Node | Module (`10-modules.md` §3.1) | Presentation | Reached from | Back / cancel action |
 |---|---|---|---|---|---|
-| N0 | `Boot` | `app/App.tsx` (route shell) | full-screen | app start / reload | none — self-transitions to `MainMenu` when content load resolves; on load error, shows a labelled failure panel with a retry control (no dead end) |
+| N-1 | `Start` | `ui/start` (mounted by `app/App.tsx`) | full-screen | app start / reload | none needed — it is the root; it has two live exits (§2.5) |
+| N0 | `Boot` | `app/App.tsx` (route shell) | full-screen | `Start` → **Play** | none — self-transitions to `MainMenu` when content load resolves; on load error, shows a labelled failure panel with a retry control (no dead end) |
 | N1 | `MainMenu` | `ui/hub` | full-screen | `Boot`; `RunResults`; any hub screen | none needed — it is the root; `Esc` is inert here |
 | N2 | `CharacterSelect` | `ui/hub` | full-screen | `MainMenu` | `Esc` / Back → `MainMenu` (preserves the highlighted creature) |
 | N3 | `ModeRegionSelect` | `ui/hub` | full-screen | `CharacterSelect` (after a creature is selected) | `Esc` / Back → `CharacterSelect` |
@@ -61,6 +74,8 @@ The **boss health bar** and the **region/wave progress indicator** are not nodes
 
 | From → To | Trigger | Condition |
 |---|---|---|
+| `Start` → `Boot` | **Play** | always — the only live edge out of `Start`; the two account entries are disabled and emit no edge (§2.5) |
+| `Boot` → `Start` | Back | always — including from the content-load failure panel, so the failure state still has two exits (§2.3, §2.5.3) |
 | `Boot` → `MainMenu` | content registry validated and loaded | on success; on failure `Boot` stays and shows the error panel |
 | `MainMenu` → `CharacterSelect` | "Play" | always |
 | `MainMenu` → `CreatureCollection` / `UpgradeLaboratory` / `Statistics` / `SettingsHub` | the respective button | always |
@@ -82,6 +97,7 @@ The **boss health bar** and the **region/wave progress indicator** are not nodes
 **Every node has at least one exit that does not require completing gameplay, and no exit depends on an action the player cannot take.** Concretely:
 
 - `Boot` on content-load failure shows the failure and a Retry control (a labelled, working control — not a dead spinner).
+- `Start` is the app root and has **no back action, and needs none**: its Play entry is always enabled and always reaches `Boot` (§2.5), so the root is never a trap. Its two account entries are disabled by construction, and **a disabled control is not an exit** — the rule is satisfied by Play alone, not by three working options.
 - `LevelUpOverlay` is the single node with no cancel, and this is deliberate and safe: **Skip is always available** (`R-9.10`) and the overlay can always be left by selecting a card or skipping (`05-progression-meta.md` §3.4). `Esc` is deliberately **inert** here so a reflex cancel cannot strand the run; it is never routed to a "close".
 - `PauseMenu` always reaches `Run` (Resume) and always reaches `MainMenu` (Exit run → `RunResults` → Main Menu).
 - `RunResults` → Main Menu is unconditional and does not wait on a network or a save beyond the single settle transaction (`R-18.8`).
@@ -93,11 +109,93 @@ Per `AGENTS.md` §5, the only legal partial state is visible-and-disabled. In th
 
 | Surface | Where | State | Label |
 |---|---|---|---|
+| **Sign in** | `Start` (N-1) | rendered, **disabled**, no handler bound | **`Sign in — not in this phase`** (exact string, §2.5) |
+| **Create account** | `Start` (N-1) | rendered, **disabled**, no handler bound | **`Create account — not in this phase`** (exact string, §2.5) |
 | Locked creatures in the collection and character select | `CreatureCollection`, `CharacterSelect` | rendered, Select disabled | the unlock requirement text (R-15.7) |
 | Mode "Challenge" | `ModeRegionSelect` | not shipped at all — Challenge is declared out of MVP (R-1.3) | — (absent, not a disabled button) |
 | `INTERACT` binding | input config | declared in the `InputFrame` contract (`R-14.6`) but no MVP action consumes it; **not surfaced in any key-binding list** so it is not a fake control | — |
 
 No other control is disabled. A control that appears to work but does nothing is a defect (`AGENTS.md` §5).
+
+Two constraints apply to the two account rows and to nothing else in this table:
+
+- **The label is carried by the control, not only by a tooltip.** Each of the two entries renders its full label string as visible text next to the disabled control. A hover-only tooltip is **not** sufficient: it is invisible to a keyboard-only or touch user and it disappears the moment focus moves, which would leave a control that renders and does nothing — the exact defect `AGENTS.md` §5 names.
+- **"Disabled" means no handler, and this is checkable.** The two entries are `<button disabled>` (or equivalent) with **no `onClick` bound at all** — not a handler that returns early, and not a route that exists but is unreachable. Neither writes to `ui`, `app`, `services` or storage, and neither is a `HubScreen` in §3.1's union. Disabled-by-convention ("the handler does nothing") is the fake functionality this table exists to prevent.
+
+### 2.5 `Start` (N-1) — the three-option entry screen
+
+The screen the owner asked for: **three options to start gaming — login, create account, guest play (no saved)**. Of the three, **two are live** — Play, and `Boot`'s existing failure-panel Back — and **two are the labelled account entries** of §2.4. One of the owner's three, guest play, becomes the Play path (§2.5.2).
+
+**The node is new, and `Boot` keeps its job.** The three options are *not* merged into `N0`, for four reasons:
+
+1. **`N0`'s job is a load gate, and a chooser is not a load gate.** `N0` exists to wait on content validation and to hold the labelled failure panel with Retry when that fails. Merging the chooser into it would put three unrelated buttons in front of a player whose content set failed to parse — the failure panel and the chooser would compete for the same full-screen node.
+2. **The loading/error semantics stay exactly where §2.3 puts them.** Keeping `N-1` upstream of `N0` means `Boot` is entered **only** on Play, so the failure panel always appears *after* the player's deliberate entry, with Retry beside it. That is what makes "load error" mean the same thing it meant before this change (§2.5.3).
+3. **Composition is unchanged.** §3.1 fixes a **two-route** shell (hub route, run route) at `app/routes`. `Start` is not a route: it lives in `ui/start`, is mounted by `app/App.tsx` **outside** `RouterProvider` and before any route element renders, and `N0` is already such a pre-route screen. §3.1's decision is therefore still literally true — this adds a screen, not a route (§3.1a).
+4. **`ui` owns screen state.** The screen is a set of UI-only screens with no sim and no storage, which `ui/start` owns under §15; changing `app/App.tsx`'s route count instead would touch a module this document does not own.
+
+#### 2.5.1 The three options, exactly
+
+| Option | State | Behaviour | Module |
+|---|---|---|---|
+| **Play** | **live** | enters the existing single-profile flow: `Start` → `Boot` → `N1 MainMenu`, with the local profile loaded as it is today | `ui/start` → `app/App.tsx` |
+| **Sign in** | **disabled + labelled** | none. No handler, no route, no write. Label: **`Sign in — not in this phase`** | `ui/start` (inert) |
+| **Create account** | **disabled + labelled** | none. No handler, no route, no write. Label: **`Create account — not in this phase`** | `ui/start` (inert) |
+
+In code terms the live half is one screen change and one store field, and the disabled half is contractually inert:
+
+```ts
+// ui/start/start-store.ts — UI-only state; no sim, no storage, no services
+type StartScreen = 'start' | 'boot';       // N-1 and N0, nothing else
+interface StartStore {
+  screen: StartScreen;                     // seeded 'start'
+  history: StartScreen[];                  // a stack, so Back is always defined (§2.3)
+  play(): void;                            // 'start' → 'boot'; the ONLY live edge
+  back(): void;                            // 'boot' → 'start'; 'start' has no back (§2.3)
+}
+```
+
+There is deliberately **no `signIn()` and no `createAccount()`** on this store, and no `'signIn' | 'createAccount'` member in `StartScreen`. The absence is the enforcement: an implementer cannot wire a disabled entry without first adding a type member, which is a design change rather than an oversight. A disabled `<button>` raises no click event, so nothing routes even if a stray handler were somehow attached.
+
+#### 2.5.2 The "guest play (no saved)" wording, resolved — decision (a), not (b)
+
+The owner's phrase **"guest play (no saved)"** implies that guest play saves nothing. **In this MVP that is not what Play does and not what it can do**, and this document states the discrepancy rather than papering over it. The evidence, all of it owned by other documents and cited rather than restated:
+
+- `12-save.md` §3.2: the MVP is a **single local profile** with one fixed key `"local"` per store; `12` §2.3's table declares the seven durable domains that profile holds.
+- `12-save.md` §8.1: a durable write happens on **exactly four** triggers — T1 run end (the settle), T2 meta purchase, T3 settings change, T4 migration/repair write-back. **None of the four is conditional on, or could be suppressed by, how the player entered the game.**
+- `12-save.md` §12.3 (`:760`): *"No accounts, no authentication, no session, no profile ids, no user table."* There is no second profile, so there is no second identity for a "guest" to be.
+
+**Decision: (a). Play is the existing local profile, persisted, and the owner's "guest play" is satisfied in the sense of "no account needed" — not in the sense of "nothing is saved".** Concretely:
+
+- Play enters the flow that exists today and changes **no** persistence behaviour. There is exactly one local profile, it is loaded on boot as `12` §7.1's pipeline already specifies, and a run's durable progress — Essence, unlocks, meta-upgrade levels, the nine statistics of `R-15.1`, completed stages — still lands at `12` §8.1's T1 settle and is still there on the next load.
+- **"Guest" therefore means "unauthenticated", and the UI must not claim otherwise.** The start screen does **not** say "your progress will not be saved", because that would be false; and it does **not** say "sign in to save your progress", because there is no sign-in. Play's helper text is written to be true under (a) (§2.5.2 note below).
+- This document alters **no** `12` rule: it cites T1–T4 and §3.2 as the reason (a) is the only option available without a scope addition, and it adds no persistence rule of its own (§15).
+
+**Why not (b), and what (b) would cost.** A genuinely session-only Play — a mode that skips persistence — is a **new feature, not a UI decision**, and it is not designed here:
+
+- It would require suppressing or branching a **save trigger** that `12` owns. `12` §8.1 states the trigger list is complete and says "and no others", so a save-skipping mode is an amendment to `12-save.md` §8, not something `08` can express by omitting a call. `12` §2.4 (D4) and §2.3 record the consequence: statistics, unlocks and Essence are precisely what T1 writes.
+- It would touch `SaveBoundary` (`10-modules.md` §11, `12` §12.1) and the L6 composition root, which are outside this document's ownership.
+- It would need an answer to a question the owner has not been asked: **may a guest session's unlocks and Essence be discarded at exit, and is that acceptable to a player who just beat the Guardian?** `12` §9.4 draws an explicit acceptable-versus-unacceptable-loss line, and "the whole run's progress" sits on the unacceptable side of it.
+- It would **add a second lifecycle** — a session-scoped profile shadow, an in-memory-only save cache, and a re-load path on returning to `Start` — which is a `12` change with its own migration and test surface, not a screen.
+
+**Recommendation to the owner, in one line:** ship (a) — Play is the local profile, labelled honestly as "no account needed", and the account entries stay visibly disabled; if the owner wants (b), it is a separate approved scope addition whose first question is the discard-on-exit policy above, and it is **not** in this change.
+
+**Play's copy under (a), stated so the label cannot drift.** The live entry carries the one-line helper text `No account needed — progress is saved on this device`, which is true under (a): there is no account, and the local profile is where progress goes (`12` §3.2). That sentence is the *only* claim the start screen makes about saving, and it is a claim `12` can stand behind. No other line on this screen mentions saving, accounts, or sync.
+
+#### 2.5.3 What "load error" now means, and why the ordering is safe
+
+`N-1` runs **before content load**, and this change makes the ordering deliberate rather than incidental. The consequence, stated explicitly:
+
+- **Content load is still exactly as late as it was.** Entering `Boot` is what starts (or resumes waiting on) the content registry build; the start screen itself reads **no** content — no creature record, no icon, no upgrade def, no region name. Its three options are static copy. There is nothing on `N-1` that could fail validation, so nothing on `N-1` can be blocked by a content failure — which is what makes it safe to render *before* the thing that can fail.
+- **A load failure is still a labelled failure panel with Retry, not a dead end.** `Boot`'s existing behaviour is unchanged: on failure it stays on screen, names the failure, and offers Retry (§2.3). The only new fact is that the player has already pressed Play to get there, so the panel reads as *"the game could not start"* rather than as a silent hang on launch. That is a strictly better error experience, not a changed contract: `11-content-schemas.md` §8.3's production rule — fail closed, show the error, do not start a run — is satisfied identically in both orderings.
+- **The window in which a failure can occur is unchanged.** Because `N-1` loads nothing, the set of inputs that can make content validation fail is the same set as before. The start screen adds no new failure mode and no new loader.
+- **Back is defined from the failure panel.** `Boot` → `Start` is an edge (§2.2), so a player who lands on the failure panel can return to the start screen and read the options again. This is what keeps §2.3's no-dead-ends rule true for the pair: `Boot` always has two exits (Retry, and Back to `Start`), and `Start` always has Play.
+
+#### 2.5.4 What the start screen explicitly does not do
+
+- **It does not create, choose, or name a profile.** There is one local profile (`12` §3.2) and the screen has no concept of which one to load.
+- **It does not gate, delay, or replace `Boot`'s content wait.** Play is a transition, not a load; the registry work begins on entry to `Boot` exactly as it does today.
+- **It does not touch `services/save`.** It neither reads nor writes the durable record, and it adds no `12` §8.1 trigger — a screen that appears before any run cannot.
+- **It does not persist the choice, and it does not need the hub's stack.** Which `StartScreen` is showing is UI-only Zustand state in `ui/start/start-store.ts` (§3.1a), discarded on reload; a reload returns to `Start`, which is the root. (§3.1's `history` stack is the **hub's** Back chain, not this one.)
 
 ---
 
@@ -105,7 +203,7 @@ No other control is disabled. A control that appears to work but does nothing is
 
 ### 3.1 Composition and the routing decision
 
-**Decision: a two-route shell at `app/routes` (hub route, run route) with a Zustand-driven screen stack for the hub's sub-screens.** One-line justification: the module map already fixes exactly two top-level routes (`10-modules.md` §3.1 `app/routes/` — "hub route, run route"; §7.9 adds a screen by a single line in `app/routes/index.tsx`), and a full router dependency is not needed for a linear hub — so the *route* granularity is fixed by the module map and the *sub-screen* navigation is plain Zustand state, which keeps the hub testable without a router and adds no dependency the MVP scope did not ask for.
+**Decision: a two-route shell at `app/routes` (hub route, run route) with a Zustand-driven screen stack for the hub's sub-screens.** One-line justification: the module map already fixes exactly two top-level routes (`10-modules.md` §3.1 `app/routes/` — "hub route, run route"; §7.10 adds a screen by a single line in `app/routes/index.tsx`), and a full router dependency is not needed for a linear hub — so the *route* granularity is fixed by the module map and the *sub-screen* navigation is plain Zustand state, which keeps the hub testable without a router and adds no dependency the MVP scope did not ask for.
 
 ```ts
 // ui/store/hub-store.ts — UI-only state (no sim, no gameplay)
@@ -122,11 +220,28 @@ interface HubStore {
 
 The run route owns its own UI store (§3.3) so a run and the hub never share a mutable screen field.
 
+### 3.1a Pre-route screens: where `Start` (N-1) and `Boot` (N0) live
+
+`Start` and `Boot` both sit **outside the router**, and this is what keeps §3.1's decision literally unchanged by §2.5's feature. The tree:
+
+```
+app/App.tsx                 providers
+  └─ ui/start  (N-1)        screen === 'start'  → the three-option entry screen (§2.5)
+  └─ App shell (N0)         screen === 'boot'   → content-load gate; on success mounts RouterProvider
+       └─ app/routes/       hub route  |  run route      ← still exactly two routes (§3.1)
+            └─ ui/hub (N1…N7)         the hub screen stack (§3.1)
+```
+
+- **`app/routes` gains no route.** The route granularity is still the two-route shell `10-modules.md` §3.1 fixes; `N-1` and `N0` are pre-route screens, and the hub screen stack is unchanged. Adding the start screen does **not** violate the decision §3.1 records, because the decision is about route granularity, not about how many full-screen components exist.
+- **`ui/start` is a sibling of `ui/hub`, not a `HubScreen`.** §3.1's store union (`screen: 'mainMenu' | … | 'settings'`) is the **hub's** stack and is left exactly as it is; the start/store boundary is `ui/start/start-store.ts` (§2.5.1). A `'signIn'` or `'createAccount'` member must never be added to either union — neither screen exists.
+- **`ui/start` sits at L5 `ui` and imports nothing below `services`.** It reads no sim, no save, no content: its three options are static copy plus one screen transition (§2.5.3). The composition is `app/App.tsx` (L6) reading `ui/start`'s screen state to decide whether to mount the route shell — the same downward direction as any other `app` → `ui` render, not an upward import.
+
 ### 3.2 Where the 3D canvas lives, and its lifetime
 
 - **The run canvas is mounted once per run**, inside `app/run` (`RunRoute`), and **stays mounted for the whole run**. `LevelUpOverlay`, `PauseMenu`, `SettingsOverlay`, `RunResults` and `PerfOverlay` all render as React overlays **over the live canvas**; none of them unmounts it. Unmounting the canvas on every level-up would destroy and rebuild the WebGL context and the pooled `InstancedMesh` buffers — a hitch the perf budget does not have room for (`13-performance.md` §4.3 rebuilds the *sim* grid per tick, but the render instance buffers are preallocated once, §5.4).
 - **The canvas unmounts exactly once per run**: when the run route is left for the hub (from `RunResults` → Main Menu, or `PauseMenu` → Exit → `RunResults` → Main Menu). Pools and the GL context are disposed at that point; the next run builds a fresh sim and a fresh canvas.
 - **Character preview is a separate, hub-scoped canvas.** `CharacterSelect` renders its model preview in its own small R3F `<Canvas>` scoped to that screen; it uses the shared actor renderer but reads no sim (there is no sim in the hub). It does not share the run canvas.
+- **No WebGL context is created before the player has chosen.** `Start` (N-1) and `Boot` (N0) both render **without a `<Canvas>`**: the start screen is HTML only (§2.5.1), and `Boot`'s load gate is a status/failure panel, not a scene — a canvas mounted solely to show a spinner would allocate a GL context the safe-start window may never use, and on a load failure it would be allocated and torn down for nothing. **The first WebGL context in the app's life is created by the screen the player actually asked for** — the hub's `CharacterSelect` preview canvas on the first visit, or the run canvas on `Run` mount — and it is created **after** a deliberate player action (Play, then a selection), never on launch. The `PerfOverlay` (`N13`) is dev-gated and likewise does not create one.
 - **The run route is the only place the sim exists.** The hub has no `Sim`, no `SimLoop`, and holds no run state. This is why navigating to a menu is safe (§3.3).
 
 ### 3.3 What happens to an in-progress run when the player navigates to a menu
@@ -171,6 +286,8 @@ All five hub screens are full-screen, live in `ui/hub`, read durable state throu
 
 ### 4.1 `MainMenu` (N1)
 
+**Entry condition changed by §2.5:** `MainMenu` is now reached only from `Boot` (N0), which is itself reached only by choosing **Play** on `Start` (N-1). The three-option entry screen therefore sits *upstream* of this screen, not inside it. `MainMenu` is **not** the app root any more — `Start` is — and it does not restate the account entries: those belong to `N-1` alone and appear nowhere else (§2.5.4). Everything below is otherwise unchanged.
+
 | Region | Content | Interaction | Source |
 |---|---|---|---|
 | Title / identity | game name, original-IP wordmark | none | static |
@@ -179,7 +296,7 @@ All five hub screens are full-screen, live in `ui/hub`, read durable state throu
 | Currency chip | current **Essence** balance | read-only | durable balance (`R-15.1` tracks `totalEssenceEarned`; the balance is the save's Essence field, `05` §8) |
 | Build footer | `CONTENT_VERSION` string | read-only | `R-16.8` |
 
-No **Achievements** entry: achievements are out of MVP (`05-progression-meta.md` §12). No account or "store" affordance (init brief §9: no pay-to-win; `R-15.11`).
+No **Achievements** entry: achievements are out of MVP (`05-progression-meta.md` §12). No account or "store" affordance (init brief §9: no pay-to-win; `R-15.11`) — and no sign-in or create-account entry either: the two disabled account controls live on `N-1` and are **not duplicated here**, because a second copy would be a second surface to keep labelled and would misleadingly suggest the main menu is where accounts belong. Init brief §12.1's main-menu list is unchanged by §2.5.
 
 ### 4.2 `CreatureCollection` (N4)
 
@@ -214,7 +331,7 @@ Layout: one row per upgrade, each row showing name, icon, current level `L`, nex
 | Effect capped *(orthogonal to the three)* | the level is buyable but this stat's meta contribution would exceed `META_STAT_MULT_CAP` (R-15.9) | **enabled** | "Effect capped" badge (`05` Deferred Q-5.F default) |
 | Locked | *(no prerequisites exist in MVP — `05` §9.4)* | never occurs | — |
 
-No prerequisites exist between the five upgrades in MVP (`05` §9.4), so there is no locked state. A purchase is **hub-only** (`R-18.15`): the Purchases button refuses to appear mid-run because the laboratory screen is unreachable from `Run`. On a valid purchase `services/save/meta` deducts the cost, increments the level, persists once (`R-18.8`), and the row re-renders from the new durable state; the approved event `MetaUpgradePurchased` is what the UI reacts to (see `## Deferred`).
+No prerequisites exist between the five upgrades in MVP (`05` §9.4), so there is no locked state. A purchase is **hub-only** (`R-18.15`): the Purchases button refuses to appear mid-run because the laboratory screen is unreachable from `Run`. On a valid purchase `services/save/meta` deducts the cost, increments the level, persists once (`R-18.8`), and the row re-renders from the new durable state. `MetaUpgradePurchased` is named here as the event the UI *would* react to, but it is **not in `02` §8.2's frozen catalogue** — the row re-renders from the save service's returned durable state until the catalogue owner resolves it (see `## Deferred` item 1; do not invent the event).
 
 The laboratory reflects the **anti-trivialization cap** honestly: it shows "Effect capped" and still allows buying past the binding level (`R-15.9`; the cap is applied later in `recomputeDerivedStats`, `05` §5.3), rather than pretending the purchase is blocked.
 
@@ -280,7 +397,7 @@ A locked creature is fully **inspectable** — name, description, stats, and all
 |---|---|---|
 | **Mode** | `Classic`, `Survival` | R-1.3 (Challenge and co-op absent — out of MVP) |
 | **Region** (Classic only) | the three regions of the single map, in order, region 1 selectable | `R-13.1`, `R-1.4`; the run always starts at region 1 — the control is a *preview of the route*, not a free pick |
-| **Difficulty** | `Easy` / `Normal` / `Hard` | R-11.5 `DIFFICULTY_SETTING_MULT`; a run-start setting (§11.4) |
+| **Difficulty** | `Easy` / `Normal` / `Hard` | R-11.5 (`DIFFICULTY_SETTING_MULT_EASY` / `_NORMAL` / `_HARD`); a run-start setting (§11.4) |
 | Summary | the chosen creature, mode, difficulty | read-back |
 | **Begin run** | primary action | builds `SimDeps` and calls `createSim` (`02` §2.1) |
 
@@ -326,7 +443,7 @@ Numbers that a row displays are always `UiState` fields or event payload fields;
 | H10 | **Boss phase pips** | "Phase n / `BOSS_PHASE_COUNT`" and lit pips | projection `boss.phase`; transitions from `BossPhaseChanged` | projection (edge on `BossPhaseChanged`) | on the boss bar | hidden with H9 |
 | H11 | **Region/wave progress** | wave `k` of `WAVES_PER_WAVE_REGION` (wave regions) | events `WaveStarted` / `WaveCompleted` (`regionIndex`, `waveIndex`, `R-1.6`) | event | top-left, under the objective | hidden in the final-boss region and in Survival (no waves) |
 | H12 | **Portal prompt** | "Hold position to activate" + a charge ring | events `PortalSpawned`, `PortalChargeChanged` (`chargeTicks`, `R-1.9`) | event | bottom-centre, above the ability bar | hidden until `PortalSpawned`; charge ring fills with `chargeTicks / (PORTAL_CHARGE_TIME_S × 60)` |
-| H13 | **Status/effect chips** | active status kinds on the player with stack counts | events `StatusApplied` / `StatusExpired` (`R-8.3`) | event | under the health bar | hidden when the player carries no status instances |
+| H13 | **Status/effect chips** | active status kinds on the player with stack counts | events `StatusApplied { kind, stacks }` / `StatusExpired { kind }` (`02` §8.2) feeding a **UI-side status reducer** (see §6.2 note) | event | under the health bar | hidden when the player carries no status instances |
 
 Notes constraining specific rows:
 
@@ -334,6 +451,7 @@ Notes constraining specific rows:
 - H2's fill is `xp / xpToNext` using the integer table (`R-9.5`, `R-16.6`); the UI does no `Math.pow`.
 - H6's radial sweep uses `cooldownLeft / cooldownMax` for the **interval/cooldown** of that ability (`R-5.3`); cooldowns persist across pause and transitions (`R-5.17`), and the projection carries them, so the sweep is correct on resume.
 - H3, H7, H8 use `R-1.15`, `R-5.15`, and the run ledger (`R-15.4`) respectively; the HUD never reads the ledger directly — `essenceRunTotal` is the projection's mirror of it.
+- **H13 has no projection field and no cumulative counter to read.** `UiState` declares no status field, and `StatusExpired` (`02` §8.2) carries `kind` but **not** the number of stacks that expired, while `03` §9 (Status effects) permits several live instances of one kind on the same entity. The chip set is therefore a **UI-side status reducer** over `StatusApplied`/`StatusExpired` filtered to `targetHandle === player`, keeping a per-kind instance count rather than summing `stacks` on apply; a chip is removed when its last instance expires. It is seeded empty at `Run` mount and is UI-only Zustand state. The count is a **display** of what the events said, never a recomputation of the stacking rule (`R-8.3`), and the chip is never the source of truth for gameplay — the sim owns statuses. Making the projection carry the live status set would be a `02` §9.2 amendment (see `## Deferred` item 11); this document does not invent one.
 
 ### 6.3 The 10 Hz heartbeat, restated as a rule
 
@@ -469,10 +587,12 @@ Opened by `Esc` during `RUN_ACTIVE`/`BOSS_INTRO`, which requests `PAUSED` (`R-14
 |---|---|---|---|
 | Header | "Paused", run seed short-id, region name, timer | projection `regionIndex`, `runTimeS` | frozen values |
 | Buttons | **Resume**, **Settings**, **Exit run** | — | Resume clears the accumulator (`R-14.9`, `R-18.9`) |
-| **Current build inspector** | the player's actives (slot, ability, level, evolution state), passives, attributes | projection `activeAbilities[]` + the build summary the projection carries | read-only list; no reordering in MVP |
-| **In-pause statistics panel** | current run's live counters | projection's run-stat mirror: level, XP, kills, damage dealt/taken, Essence this run, region/wave | the same counters that seed the `RunResult` (`R-15.4`) |
+| **Current build inspector** | the player's actives (slot, ability, level, evolution state), passives, attributes | projection `activeAbilities[]` (declared, `02` §9.2) **plus a UI-side build reducer** fed by the `UpgradeApplied` and `AbilityEvolved` events (`02` §8.2) | read-only list; no reordering in MVP |
+| **In-pause statistics panel** | current run's live counters | projection `level`, `xp`, `runTimeS`, `essenceRunTotal`, `regionIndex` (all declared) **plus a UI-side run-stat reducer** fed by `EntityDied`, `DamageDealt` and `WaveStarted`/`WaveCompleted` (`02` §8.2) for kills, damage dealt/taken and wave | the same counters that seed the `RunResult` (`R-15.4`) |
 
-The build inspector is a **read-only** view of the current build — the player cannot drop or reorder abilities here (nothing in the rulebook grants it; adding it would be scope creep). It does not read `sim`; it renders the projection's set.
+The build inspector is a **read-only** view of the current build — the player cannot drop or reorder abilities here (nothing in the rulebook grants it; adding it would be scope creep). It does not read `sim`; it renders the projection's `activeAbilities[]` and a **UI-side build reducer** that accumulates `UpgradeApplied` and `AbilityEvolved` into the passives/attributes/evolution lists. `UiState` carries **no** "build summary" field and this document does not ask `02` for one; the reducer is the legal workaround because those two events carry the category, the new level and the evolution output, which is the whole of what the inspector displays. The reducer is UI-only Zustand state, reset at each run (`Run` mount), so it never duplicates sim truth beyond the events it has seen.
+
+The in-pause counters use the same pattern and for the same reason: `UiState` declares **no** kills, damage, or wave field, so the panel's kills / damage dealt / damage taken / wave values come from a **UI-side run-stat reducer** subscribed to `EntityDied`, `DamageDealt` and the wave events. The projection supplies only the counters it actually declares. Both reducers are UI-only, reset at `Run` mount, and read nothing from `sim`. **If the sim would rather own these counters, the amendment belongs to `02` §9.2** (see `## Deferred` item 11) — this document does not invent a field.
 
 **Exit run** requires a **confirm step** ("Abandon this run? Essence earned is kept.") because it is destructive-ish; on confirm it calls `bridge.abandonRun()` → `RUN_RESULTS` with outcome `abandoned` (`R-1.11c`). There is no "Quit to desktop" mid-run beyond this path.
 
@@ -508,8 +628,8 @@ A short, **skippable** sequence (any key/click advances; nothing here is a timed
 
 1. **Outcome headline** — e.g. "Defeated" / "Region Cleared" / "Run Abandoned".
 2. **Stat roll-up** — the table above, revealed as a whole (no count-up animation for users with reduced motion, §12).
-3. **Essence reveal** — `essenceBySource` items tick into a total; the durable balance updates from the settle write (`RunResultCommitted`, see `## Deferred`). With reduced motion, the total appears instantly.
-4. **Unlock reveal** — one card per id in `unlocksEarned` (`CreatureUnlocked`, see `## Deferred`), shown with the creature's silhouette resolving into full colour; with reduced motion, shown static.
+3. **Essence reveal** — `essenceBySource` items tick into a total; the durable balance updates from the settle write. The save layer may later announce it as `RunResultCommitted`, which is **not** in `02` §8.2's catalogue; until the owner resolves it (see `## Deferred` item 1) the total is taken from `RunResult.essenceEarned` and the actions wait on the settle acknowledgement (§8.4 closing note, `R-18.8`). With reduced motion, the total appears instantly.
+4. **Unlock reveal** — one card per id in `unlocksEarned` (`RunResult`, declared), shown with the creature's silhouette resolving into full colour. `CreatureUnlocked` is the save-layer event that *would* drive this card once the catalogue owner resolves it (see `## Deferred` item 1); it is not in the catalogue now, so the cards render from `unlocksEarned`. With reduced motion, shown static.
 5. **Actions** — **Retry** and **Main Menu**.
 
 The reveal is *presentation of data already in `RunResult`*; it never computes Essence or unlocks itself. If the settle write has not yet been acknowledged, the actions **wait briefly** (a labelled "Saving…" chip) rather than showing an uncommitted balance — the screen never displays a number it cannot stand behind.
@@ -540,21 +660,21 @@ Combat readability is split across two documents along one line: **screen-space 
 | Hit flash / impact VFX | `09` | world-space | `DamageDealt` |
 | Boss/attack telegraphs (ground decals, wind-up tells) | `09` | world-space | `TelegraphStarted` (`R-12.6`) |
 | Screen shake | `09` (gated by this doc's toggle, §12) | camera | `R-4.5` |
-| **Damage-number cap & aggregation policy** | **this doc (policy), `13` (value)** | — | — |
+| **Damage-number cap & overflow policy** | **`13-performance.md` (value and policy)**; this doc cites it, `09` implements it | — | `13` §3 row 8 / §5.5 |
 | **Toggle to disable damage numbers** | **this doc (§12)** | settings | — |
 | Floating **UI** text (e.g. "Level 5", "+200 Essence", unlock toasts) | **this doc** | screen-space, `ui/hud`/`ui/overlays` | projection edges / events |
 | Off-screen enemy/objective indicators | this doc (anchor policy), `09` (drawing) | edge-of-screen | event |
 
 The rule of thumb: **if the text must sit at a world position and move with the camera, `09` owns it; if it is pinned to a screen region, this doc owns it.**
 
-### 9.2 The damage-number cap and aggregation policy
+### 9.2 The damage-number cap and overflow policy
 
 Damage numbers are the classic screen-flood; the cap exists so they cannot. This document **adopts `13-performance.md`'s tier cap** rather than inventing one:
 
 - **Live cap** = `13-performance.md`'s `PERF_DAMAGE_NUMBERS_LIVE_MAX`, which decreases per degradation tier (§3 row 8 / §5 x of `13`). The render layer must never hold more than the tier's max live number sprites.
-- **When the pool is full**, the policy is **accumulate, do not drop silently**: rather than discarding the newest hit, the render layer merges the incoming damage into the **nearest live number** on the same entity within a short window and re-renders it with the summed value (a rising counter), so no damage is invisible and no number is a lie. The accumulation window and merge radius are `[DEFAULT]` values, recorded in `## Deferred` (they are tuning, not a rule).
-- **Aggregation by group**: multi-hit and AoE hits on the same entity inside one window collapse into one number for that entity; the count of collapsed hits may be shown as a small ×n suffix.
-- **Boss hits are exempt from merge-into-neighbour** where the merge would hide a `damageCapPerHit` clamp (`R-12.10`) — a clamped hit must be visibly singular so the player can read the cap.
+- **When the live cap is reached, `13` owns the policy and this document conforms to it: `13` §3 row 8 mandates "newest dropped + counted", and `13` §5.5 gives the damage-number pool "drop newest + count" on exhaustion.** `09-presentation.md` §7.2 implements exactly that ("At the live cap, the *newest* number is dropped and counted"). This document does **not** override it, and the earlier "accumulate, do not drop silently" policy is withdrawn: the overflow policy is owned by `13`, not by the UI. The render layer drops the newest number and increments an eviction counter; existing numbers age out on their own lifetime. No number displayed is a lie — a dropped number is never shown at all, and the counter is the honest record that it happened. A count-up "rising counter" merge is *not* the policy at the cap.
+- **Below the cap**, the presentation-side aggregation `09` owns still applies: multi-hit and AoE hits on the same entity inside one window may collapse into one number for that entity, with the count of collapsed hits shown as a small ×n suffix. This is a rendering choice inside the cap, not an overflow policy, and it must not be used to exceed `PERF_DAMAGE_NUMBERS_LIVE_MAX`.
+- **Boss hits and the `damageCapPerHit` clamp** (`R-12.10`): `09` owns the sprite behaviour; this document only requires that a clamped hit remain readable, which `09` §7.2's cap behaviour already satisfies by never silently rescaling a shown value.
 
 The tier change is driven by the same degradation controller `13` defines; the UI reads the **effective tier** as a read-only value (it does not choose it) and adjusts nothing but its own scale (§11).
 
@@ -615,6 +735,8 @@ The rulebook fixes the *ultimate* default key (`R-5.15`: `R`) and lock-on (`R-4.
 | Pause / resume | `Esc` (alias `P`) | **React UI** | `R-14.9` |
 | Menu confirm | `Enter` / click | **React UI** | — |
 | Menu back / cancel | `Esc` | **React UI** | — |
+| Start screen: Play | `Enter` / click | **React UI** (`Start` only) | §2.5.1 |
+| Start screen: the two account entries | **unbound** | **none** — disabled controls are not focusable and are not in the tab order, so no key reaches them | §2.4, §2.5.1 |
 | Level-up card 1/2/3 | `1` `2` `3` | **React UI** | §7.4 |
 | Level-up focus | `Tab` `Shift+Tab` `←` `→` | **React UI** | §7.4 |
 | Level-up reroll / banish / skip | `R` / `B` / `S` | **React UI** (only while `LEVEL_UP`) | §7.4 |
@@ -635,37 +757,203 @@ Per init brief §3.3, gamepad support is **optional and post-desktop**; this doc
 - `services/input` already produces an `InputFrame` (§10.1); a gamepad backend is a **second producer of the same `InputFrame`** (sample pad → latch), needing **no** change to the sim, the UI, or the projection. That is the whole seam: `InputFrame` is the abstraction, and it already exists (`02` §3.5).
 - Rebinding and a controller-config screen are **not** shipped (they would be scope the brief did not ask for). The key map is fixed at the defaults in §10.2. A read-only "Controls" panel in Settings (§11) lists the bindings; it does not rebind.
 
+### 10.5 Browser-reserved keys: what this game does not control
+
+§10.1 says the UI "owns the keyboard" while an overlay is open. **That is true of this application's event handlers and false of the browser**, and the difference is stated here rather than assumed away. A web page receives `keydown` for every key, but for some chords the browser acts on the input regardless of what the handler does — `preventDefault()` on these is either ignored or applies only to the page's own default behaviour, not to the browser's chrome-level action. Which chords are reserved is a **browser and OS policy, not a specifiable constant**, so this document does not enumerate an authoritative list; it states the policy that holds for the ones that matter here.
+
+| Class | Examples | Can the app suppress the browser action? | Design consequence |
+|---|---|---|---|
+| **Page-level, interceptable** | `Esc`, `Enter`, `Space`, `Tab`, letters, `1`–`3`, `Shift` | **Yes** — `preventDefault()` on the page's own `keydown` handler is honoured | These are the keys §10.2 binds; they behave as the table says, in both gameplay and overlay phases |
+| **Browser-reserved (tab/lifecycle)** | `Ctrl+W` (or `Cmd+W`) close tab, `Ctrl+T`, `Ctrl+N`, `Ctrl+Shift+T`, `Ctrl+Tab` | **No** — not reliably, and not uniformly across browsers | A run can be lost mid-flight by a stray chord; §10.5.2 |
+| **Browser-reserved (navigation)** | `F5`, `Ctrl+R` (or `Cmd+R`) reload, `Alt+←`/`Alt+→`, `F6`/`F7` (browser UI panes) | **No** | Reload loses the in-progress run; §10.5.2 and §10.5.3 |
+| **OS-reserved** | `Alt+F4`, `Cmd+Q`, `Cmd+Tab`, `PrintScreen` | **No** — never reaches the page in the relevant form | Out of scope entirely; the app holds no opinion |
+| **Devtools / extension** | `F12`, `Ctrl+Shift+I/J/C` | **No** | A devtools-reserved chord is not a game control and is never bound; it must keep working (§10.8, §10.10) |
+
+**The honest statement of the limit.** This document does **not** claim the game can capture the keyboard, does not claim `preventDefault()` can stop `Ctrl+W` or `F5`, and must not be implemented as if either were true. The design's answer is not suppression — it is **recovery**, and recovery is already in the rulebook: the browser's own pause-on-hide path (§10.5.2). No new mechanism is added for this, and none is needed.
+
+#### 10.5.1 `Esc` is interceptable; `Ctrl+W` is not — and the design leans on that difference
+
+§10.3 already fixes the `Esc` design and it is **not re-litigated here**: *"`Esc` exits pointer lock (browser behaviour) and is mapped to Pause; the input service treats the pointer-lock exit as the pause request, so there is one player-visible action."* Two facts make that work, and they are the reason the same trick cannot be reused for `Ctrl+W`:
+
+- **`Esc` is page-level and interceptable**, so the app's own handler runs and can request `PAUSED` (`R-14.9`). The browser *also* does something (it drops pointer lock), but that something is benign and is itself read as the same player action — which is exactly why §10.3's design is correct.
+- **`Ctrl+W` and `F5` are not**, so there is no handler-side hook to piggyback on. There is no `beforeunload`-style design here either: suppressing a deliberate tab close or reload is hostile to the user, is itself unreliable when the page has never been interacted with, and is **not asked for** by any brief (`AGENTS.md` §5). **The design deliberately declines to trap the user in the tab.**
+
+#### 10.5.2 The accepted loss: a run can die to a stray chord, and what bounds it
+
+**Stated plainly: a `Ctrl+W`, `F5` or `Ctrl+R` mid-run destroys the in-progress run, and nothing in this design prevents that.** It is not a bug to be fixed later; it is the platform's contract with the user, and it is bounded by rules that already exist:
+
+- **`12-save.md` §1.1 (`:21`) is the reason the loss is total rather than partial:** *"Run state is not persisted. Ever."* Positions, health, cooldowns, XP, applied upgrades and the reroll/banish budgets are run-scoped and are written nowhere (`12` §1.1), so a reload cannot restore them and MVP has **no** "resume an in-progress run" feature. A reload returns to `Start` (N-1), which is the app root and is UI-only state (§2.5.4). **This document does not add a resume feature, a run checkpoint, or a `beforeunload` guard** — each would be a `12` §8 / §1.1 change and a scope addition, not a UI decision.
+- **The bounded, accepted loss is exactly the in-progress run.** `12` §1.3 states the durability goal — *"A crash mid-run loses at most the in-progress run; it never loses previously banked progression"* — and `12` §9.4 draws the acceptable-versus-unacceptable line. A `Ctrl+W` sits inside that goal: banked Essence, unlocks, meta-upgrade levels and the statistics of `R-15.1` were committed at an earlier run's settle (`12` §8.1 T1) and survive. **What is lost is the run that had not ended**, which is precisely the loss `12` §1.3 already accepts for a crash. This is the design's answer, and it is an acceptance, not a mitigation.
+- **`F5` is not a save-loss at all if the run already ended**, and a reload re-enters through `Start` → `Boot` → the existing load pipeline (`12` §7.1) with no special path. There is no reload-specific state to reconcile, because nothing run-scoped was ever written.
+- **The mitigation that does exist is `PAUSED` on hide, and it covers the *different* case of leaving the tab alive.** `R-14.5` force-enters `PAUSED` on `visibilitychange → hidden` (from `RUN_ACTIVE`/`BOSS_INTRO`), and `R-18.10` keeps `LEVEL_UP` open rather than pausing it. That path protects an **alt-tab, an OS window switch, or a screen lock** — the tab still exists and the run is still there, frozen, on return. **It does not protect `Ctrl+W`/`F5`**, because those do not merely hide the tab: they tear the document down, and a `visibilitychange` that fires on the way out cannot save state that `12` §1.1 forbids persisting. The distinction is stated so no reader credits the blur path with protection it cannot provide.
+
+#### 10.5.3 What the UI does about it — true copy, and no fake guard
+
+- **No "your run will be lost" dialog, and no unload prompt.** A confirmation on every reload is exactly the fake-looking friction `AGENTS.md` §5 warns about, and it cannot be made reliable.
+- **The run does not claim durability it does not have.** `PauseMenu`'s Exit-run confirm already carries the honest line *"Abandon this run? Essence earned is kept."* (§8.1) — and that sentence is **true only because Exit run settles a `RunResult`** (`R-1.11c`, `12` §8.1 T1). A `Ctrl+W` is **not** Exit run: there is no settle, so the run's Essence is **not** kept. The two must not be presented as the same thing, and **no copy anywhere in the UI may suggest that closing or reloading the tab banks the run.** The pause menu's confirm text is scoped to the Exit-run button it belongs to (§8.1) and is not a general promise.
+- **The one place the difference is surfaced is the read-only Controls panel (§11.1).** It lists the bindings of §10.2 and adds a single fixed note that browser chords (`Ctrl+W`, `Ctrl+R`/`F5`, `Ctrl+T`, `Ctrl+N`) are outside the game's control and that reloading abandons an in-progress run. That is a statement of fact in a panel that already lists keys — not a new control, not a new screen, and not a settings value.
+
+### 10.6 Key repeat: rising edge only, and the layer that enforces it
+
+A held key produces a stream of `keydown` events with `event.repeat === true` (the OS auto-repeat rate is the user's setting; the browser exposes no reliable interval). The two consumers of §10.1 are affected **differently**, and only one of them was already safe:
+
+- **Gameplay keys are already safe, by construction, and nothing is added here.** The `InputFrame` of `R-14.6` (`02` §3.5) carries a `pressed` bitfield that is a **rising edge** — a press is consumed by exactly one tick (`R-18.2`) and is never applied twice. An auto-repeated `keydown` therefore cannot produce a second `JUMP`, `DASH`, `ULTIMATE` or `LOCK_ON` edge. **The sim is not modified for key repeat, and no repeat filter is inserted into `services/input`'s sampling path** — the edge semantics the rulebook already owns are the whole defence.
+- **UI hotkeys had no such mechanism, and that is the gap this section closes.** Pause (`Esc`), reroll (`R`), banish (`B`) and skip (`S`) are React `onKeyDown` handlers (§10.2); a raw `onKeyDown` fires on every auto-repeat, so holding `Esc` would toggle pause/resume at the repeat rate, and holding `S` would fire `bridge.skipLevelUp()` repeatedly.
+
+**The policy — rising edge only:**
+
+1. **Every UI key handler ignores `event.repeat`.** A handler whose action is triggered by a key press **returns immediately when `event.repeat === true`**, before any action is taken. Holding a key therefore performs its action **exactly once**, until the key is released and pressed again.
+2. **The same applies to the browser's own repeat-free `keydown` aliases:** there is no exception for `Enter` (menu confirm, §10.2), for the level-up digit keys `1`/`2`/`3` (§7.4), or for `Space`-as-confirm on the level-up overlay (§7.4) — a held `Enter` selects one entry, not a burst. `Tab`/`Shift+Tab` focus movement (§7.4) is likewise one step per press: focus must not race through a card row at the auto-repeat rate.
+3. **`keyup` is not used as the trigger for anything.** Nothing in the UI acts on key release, so there is no release-path repeat hazard and no state to reconcile if a `keyup` is lost while the window loses focus.
+4. **A key held across a phase change does not re-fire.** Because the action fires once per physical press and `pressed` bits are cleared on every state entry (`R-18.2`), holding `Esc` while `LEVEL_UP` opens does not toggle pause behind the overlay: `Esc` is inert there by §7.4's rule and is not a second consumer's handler.
+5. **The rule is uniform rather than per-key.** A single **shared guard in the UI's key-dispatch layer** — one helper that all UI `onKeyDown` handlers route through, which drops `event.repeat` events before dispatch — is what §10.7's "UI owns the keyboard" means in practice. Stating it once at the dispatch layer, rather than as a per-handler convention, is what makes it auditable: a new UI hotkey added later cannot forget it, because it never sees a repeat event.
+
+**Which layer enforces it — and why it is not `services/input`.** §10.1's ownership rule decides this: **UI keys are owned by the React UI**, so the repeat filter belongs to the **UI key-dispatch layer**, not to `services/input`. `services/input` samples gameplay keys only, and its protection is already the `pressed` edge (`R-14.6`, `R-18.2`); pushing a repeat filter into `services/input` would place UI policy in a layer that does not own the UI's keys and would imply — falsely — that the `InputFrame` edge needed help it does not need. Each consumer guards its own path, and neither reaches into the other (§10.1).
+
+**The `R` overload, checked rather than assumed: there is no conflict, and none is invented here.** `R` appears twice in §10.2 — as the **ultimate** (`R-5.15`, `InputFrame` `ULTIMATE` bit) and as **reroll** on the level-up overlay (§7.4). These are **not** two meanings of one binding; they are one key in two *disjoint session phases*, and §10.1's phase gating already separates them without a precedence rule:
+
+| `R` while | Consumer | What happens |
+|---|---|---|
+| `RUN_ACTIVE` / `BOSS_INTRO` | `services/input` → `InputFrame` `ULTIMATE` bit | the ultimate; `R-5.15` additionally blocks it while `FROZEN`, `STUNNED`, or during `BOSS_INTRO`/`LEVEL_UP`/`PAUSED` |
+| `LEVEL_UP` | React UI (§7.4) | reroll; `services/input` has **stopped sampling gameplay keys** (§10.1) and the `pressed` bit was cleared on state entry (`R-18.2`) |
+| `PAUSED` / `RUN_RESULTS` | React UI / none | §10.2 binds nothing to `R` there; it is an unbound key (§10.8) |
+
+So the overload is resolved by **ownership, not by the repeat policy**, and the repeat policy is what keeps the reroll from firing N times while `R` is held. **No conflict is claimed where none exists, and no arbitration rule is added** — inventing one would imply a race the phase gate already precludes. `B` and `S` are single-purpose (`B` banish, `S` skip, both §7.4, both `LEVEL_UP`-only) and are covered by the same rising-edge rule.
+
+### 10.7 `Tab`, focus, and pointer lock
+
+`Tab` is three things at once — browser focus navigation, a bound gameplay-adjacent UI key in one phase (§7.4), and the entry point of a keyboard-only player's route through every menu. The three are separated by the same phase gate as everything else in §10, and the interaction with pointer lock needs to be stated rather than left to Chromium:
+
+| Phase | Pointer lock | `Tab` is | Focusable elements on screen | What the app does |
+|---|---|---|---|---|
+| **`RUN_ACTIVE` / `BOSS_INTRO`** | typically **held** | **not a game control** | **none** — the run HUD carries no focusable element; it is read-only display (§6) | **`Tab` is not bound and not prevented.** No UI handler consumes it and the canvas must not `preventDefault()` it (§10.8) |
+| **`LEVEL_UP`** | released by the overlay | **a UI key** — move focus between the three cards (§7.4) | the three cards, plus Reroll/Banish (§7.3, disabled when their budget is 0) and Skip | handled by the overlay's own dispatcher; `preventDefault()` **only** when the overlay owns `Tab` (§10.8) |
+| **`PAUSED`** | released | **browser focus navigation** through the pause menu's controls | Resume, Settings, Exit run, plus the settings controls when the settings panel is open (§8.1, §11) | not prevented; native tab order is the navigation |
+| **`RUN_RESULTS`** | not held | **browser focus navigation** through the results actions | the results buttons (§8.3) | not prevented |
+| **Any hub screen** | not held | **browser focus navigation** | that screen's controls | not prevented |
+| **`Start` (N-1) / `Boot` (N0)** | not held | **browser focus navigation** | Play (`Start`), and Retry/Back on `Boot`'s failure panel | not prevented; §10.9 fixes the order |
+
+**Does `Tab` move DOM focus out of the canvas during a pointer-locked run? The honest answer: the browser will move focus, and the design accepts that.** While `RUN_ACTIVE` the run HUD has **no focusable element**, so the tab sequence carries focus off the canvas and onto the browser's own chrome (the address bar or the next focusable document). This is **not prevented, and it is not a defect**, for three reasons:
+
+1. **Nothing in the app breaks when focus leaves.** Gameplay input during `RUN_ACTIVE` does not depend on DOM focus: `services/input` listens at the document level and is driven by **pointer lock for look** and by the `InputFrame` edge for buttons (`R-14.6`). A blurred canvas does not stop movement or the sim — the sim is stepped by the clock service, not by focus events.
+2. **Preventing it would be the §10.8 defect.** `preventDefault()` on `Tab` is precisely the "swallow all keys" behaviour that, applied to a page with no focus trap, strands keyboard users inside a canvas with no route to the browser's own UI. The only legal place to prevent `Tab` is where a handler actually consumes it as a control (the `LEVEL_UP` overlay).
+3. **The real consequence of `Tab` mid-run is the blur path, and that is already handled.** Moving focus out of the canvas does not itself pause the run — pointer lock is released on the player's `Esc`, and the pause guarantee is `R-14.5`'s `visibilitychange → hidden`, not a `blur` handler. Between the tab-out and the browser actually hiding the document, the run keeps running with the player unable to aim; that window is short and self-correcting, and this document does **not** add a `blur`-triggered pause to close it. `R-14.5` names `visibilitychange` and gives no `blur` rule; inventing a second pause trigger here would be an amendment to a rule this document does not own (`01`), and it would pause on benign focus changes (a click on a second monitor, a devtools switch) which is worse than the window it closes. **If the owner wants blur-as-pause it is a `01` `R-14.5` amendment, raised in `## Deferred` item 15, not a change made here.**
+
+**Where focus goes when an overlay opens over a pointer-locked canvas — an explicit focus-move, not automatic.** Pointer lock releases when the overlay's own DOM takes focus (§10.3's `Esc` path is the pointer-lock release; the overlay mounts on the `LEVEL_UP` / `PAUSED` / `RUN_RESULTS` transition). The design requires one thing of each overlay that opens over a live canvas: **on open, it moves focus to a defined element inside itself** — `PauseMenu` to its first control (Resume), `LevelUpOverlay` to card 1 (the `drawnIndex`-first card, §7.1), `RunResults` to its primary action — and **on close, it returns focus to what held it before** (in practice the run canvas's container). Moving focus on open is what makes a keyboard-only player able to continue without touching the mouse, and it is the same mechanism as §7.4's `Tab` focus, not a second one.
+
+**Focus is *not* trapped, and §5.2's "no trap" is the rule everywhere — reconciled explicitly.** §5.2 already states, of a locked creature in the collection, *"keyboard/mouse can still move focus to it and read the panel (no trap)."* That is the document's standing position and these overlays obey it:
+
+- **No overlay in this game implements a focus trap.** Once focus is inside the overlay, `Tab` and `Shift+Tab` continue past its last control into the browser's own UI, exactly as on a plain page. The overlay is modal to the **sim** (`R-14.3`/`R-14.4` freeze gameplay), not to the **keyboard**.
+- **Why not trapping is the correct choice, not a gap:** a trap on a full-screen overlay over a canvas is the classic way to make a page where a keyboard-only user cannot reach the address bar, cannot leave, and cannot use their browser. Since this game is a webpage in a tab the user did not ask to be locked into (§10.5), the trap would trade a cosmetic nicety for a real stranding. The `LEVEL_UP` overlay has **no cancel** by design (§2.3, §7.4), which is a further reason not to trap: the player's only exits are the overlay's own controls, and the browser must remain reachable.
+- **Modality is not weakened by this.** Outside the overlay, `services/input` has stopped sampling (§10.1) and `R-18.2` cleared the `pressed` bits, so a focus that wanders out of the overlay cannot leak a gameplay press into the frozen sim. Focus containment and input containment are separate mechanisms here, and only the second one is a correctness requirement.
+
+### 10.8 The unbound-key policy
+
+**A key with no binding in the current phase does nothing.** The app's key handling is a **lookup, not a trap**: a `keydown` whose key is not in the current phase's binding set falls through the dispatcher with no action, no `preventDefault()`, and no `stopPropagation()`. Three consequences are the policy, and the third is the one that matters:
+
+1. **No action, no swallow.** An unbound key is not intercepted, so the browser's default behaviour proceeds untouched. `F6`/`F7` move between browser UI panes, screen-reader and assistive-technology keys (`Insert` modes, browse-mode navigation), `F12`/`Ctrl+Shift+I` open devtools, and `Ctrl+R`/`F5` reload — **all of them keep working, in every phase, including `RUN_ACTIVE` with pointer lock held.** This is deliberate: those keys are how a user operates their browser *and* how a keyboard-only or assistive-technology user reaches the page at all, and severing them to protect a run would trade accessibility for the one thing §10.5 has already established the design cannot reliably protect anyway.
+2. **The unbound-key rule is what makes §10.5 honest.** Because the app never swallows what it does not own, the browser-reserved class in §10.5 needs no special handling at the handler layer — the chords are simply not intercepted, on top of being uninterceptable.
+3. **The canvas `preventDefault()`s only the keys it actually binds — never "all keys".** This is stated as a defect-class rule because the opposite is the classic implementation error at this boundary:
+
+> **Defect class — the blanket canvas swallow.** A canvas-mounted `keydown` handler that calls `preventDefault()` (or `stopPropagation()`) **before checking whether the key is bound** breaks `Ctrl+R`, devtools chords, `F5` reload and assistive-technology navigation, and it does so silently: the game appears to work while the user's browser stops responding to its own shortcuts. **This is forbidden here.** A `preventDefault()` call site must be **immediately preceded by** the branch that matched a bound key in the current phase; a `preventDefault()` that runs for an unmatched key is a defect regardless of which key it is. A reviewer's check is mechanical: every `preventDefault()` in the run-canvas input path is inside a matched-binding branch (§10.2's table plus §10.9's classification), and there is no unconditional call.
+
+The one current exception is `Tab` inside the `LEVEL_UP` overlay (§10.7): there the overlay genuinely consumes `Tab` as a control, so it is a **matched binding in that phase** and the branch is the ordinary one — it is not a blanket swallow, and it stops applying the moment focus leaves the overlay's handler scope or the phase leaves `LEVEL_UP`.
+
+Nothing in this section is a shipped behaviour yet (`AGENTS.md` §5): it is the contract the implementation is held to, and the blanket-swallow check above is the test that holds it.
+
+### 10.9 Focus order for `Start` (N-1) — the keyboard-only route
+
+§2.4 and §2.5.1 require that the two account entries are **not focusable and not in the tab order**, and §2.4 (`:122`) is strict that their label is visible text *"because ... a hover-only tooltip ... is invisible to a keyboard-only or touch user."* A document that reasons about keyboard-only users must then state the tab order of the screen they enter first — this section does, and it fixes the reachability question §2.5 left implicit.
+
+**The screen has exactly three focusable elements, in this order:**
+
+| # | Element | `Tab` order | Notes |
+|---|---|---|---|
+| 1 | **Play** | first, and the initial focus | a real `<button>`, always enabled, the only live edge (§2.5.1) |
+| 2 | *(disabled)* `Sign in — not in this phase` | **skipped** — a disabled button is not focusable and does not participate in the tab order | §2.4, §10.2's **unbound** row |
+| 3 | *(disabled)* `Create account — not in this phase` | **skipped** | §2.4 |
+| 4 | **(end of `Start`)** | focus leaves the document into the browser's own UI | normal browser behaviour; §10.7's "no trap" applies here too |
+
+**Finding: a keyboard-only user can reach and start the game, and no defect is present — verified against the text as written, not assumed.** §2.5.1's table binds **Play** to `Enter` **and click** and types it in the key map (§10.2's *"Start screen: Play | `Enter` / click"*), while §2.4's `<button disabled>` is specified **only for the two account entries** — Play is not among them, is *"always enabled"* (§2.3, `:100`), and is the screen's primary action (§2.5.1). A live `<button>` is focusable by default, so `Tab` reaches it and `Enter`/`Space` activates it exactly as the click does. Had Play been an inert `<div>` with only a global `Enter` listener, that would have been an **accessibility defect** under §2.4's own standard — a control reachable by one modality only — and this section would have raised it. It is not that, and the design is explicit enough to say so.
+
+Two binding constraints follow, and they are what keep the finding true rather than incidental:
+
+- **The rendered focus order is the declaration order of §2.5.1** — Play, then the two disabled entries — because §2.4 requires the disabled entries to remain **visible** rather than hidden, and a visible-but-unfocusable element is exactly what the browser's tab order already skips. No `tabindex` juggling is needed and none is specified; the default order is the required order.
+- **The initial focus is Play, set on mount.** Without it, a keyboard-only player arriving at the app root must discover that `Tab` is the way in. Setting it is a one-line consequence of having a single live control, and it makes `Enter` work on arrival — the behaviour §2.5.1's binding already promises.
+- **`Enter` is not a global shortcut on `Start`.** §2.5.1's "Enter / click" is the **button's own activation**, not a document-level key handler that fires whether or not anything is focused. A global `Enter` handler would double-fire with the focused button's activation and would also make `Enter` do something on a screen where nothing is focused — the kind of hidden binding §10.8 exists to prevent. Bound to the control, it is one action, from one press (§10.6).
+- **`Boot`'s failure panel is reachable and ordered too:** Retry, then Back to `Start` (§2.3, §2.5.3), both real buttons, with Retry focused on open. §2.5.3 makes `Boot` a two-exit node; this keeps both exits keyboard-reachable so the pair stays a no-dead-end for a keyboard-only player.
+
+### 10.10 The full key inventory, classified
+
+§10.2 is the binding table and is **not restated or rewritten here**; this section **classifies its rows** so that the two axes §10.2 does not separate — *who can suppress the browser action* and *which consumer owns the key* — are auditable in one place. Every row below cites a §10.2 row by its action name.
+
+| §10.2 action | Binding | Consumer (§10.2) | Class | Interceptable? | Repeat-safe by | Prevented by the app? |
+|---|---|---|---|---|---|---|
+| Move | `W` `A` `S` `D` | `InputFrame.move` | gameplay | yes | `pressed` edge (`R-14.6`, `R-18.2`); `move` is level, not edge | yes, matched binding only |
+| Camera look | mouse move | `InputFrame` derived (`R-14.7`) | gameplay | yes | n/a — not a key | **no** — pointer lock delivers deltas; the app never prevents mouse default |
+| Jump | `Space` | `InputFrame` `JUMP` | gameplay | yes | `pressed` edge (`R-18.2`) | yes, matched binding only |
+| Dash | `Shift` (left) | `InputFrame` `DASH` | gameplay | yes | `pressed` edge | yes, matched binding only |
+| Ultimate | `R` | `InputFrame` `ULTIMATE` (`R-5.15`) | gameplay | yes | `pressed` edge | yes, matched binding only |
+| Lock-on / cycle | `Q` | `InputFrame` `LOCK_ON` (`R-4.4`) | gameplay | yes | `pressed` edge | yes, matched binding only |
+| Pause / resume | `Esc` (alias `P`) | **React UI** (`R-14.9`) | system → UI | **yes** (§10.5.1) | UI rising-edge rule (§10.6) | yes **in `RUN_ACTIVE`/`BOSS_INTRO` only**; otherwise unbound |
+| Menu confirm | `Enter` / click | **React UI** | system → UI | yes | UI rising-edge rule (§10.6) | only by the focused control's own activation (§10.9) |
+| Menu back / cancel | `Esc` | **React UI** | system → UI | yes | UI rising-edge rule | yes where a menu consumes it; **inert in `LEVEL_UP`** (§7.4) |
+| Start screen: Play | `Enter` / click | **React UI** (`Start` only) | system → UI | yes | UI rising-edge rule; one press, one activation (§10.9) | no — it is the button's own activation, not a bound chord |
+| Start screen: the two account entries | **unbound** | **none** | neither — not focusable (§2.4) | n/a | n/a | **no** — nothing to match |
+| Level-up card 1/2/3 | `1` `2` `3` | **React UI** (`LEVEL_UP` only) | UI hotkey | yes | UI rising-edge rule (§10.6) | yes, matched binding only |
+| Level-up focus | `Tab` `Shift+Tab` `←` `→` | **React UI** (`LEVEL_UP` only) | UI hotkey | yes | UI rising-edge rule; one step per press | **yes, and only in `LEVEL_UP`** (§10.7) |
+| Level-up reroll / banish / skip | `R` / `B` / `S` | **React UI** (`LEVEL_UP` only) | UI hotkey | yes | UI rising-edge rule (§10.6) | yes, matched binding only |
+
+**Keys that are in the browser's hands, and are therefore *never* bound, prevented or listed as game controls** — the §10.5 class, restated here so the inventory is complete and so no implementer adds one as a "convenience" binding:
+
+| Chord | Owner | App's stance |
+|---|---|---|
+| `Ctrl+W` / `Cmd+W`, `Ctrl+T`, `Ctrl+N`, `Ctrl+Shift+T`, `Ctrl+Tab` | browser | never bound; not interceptable; §10.5.2's accepted loss |
+| `F5`, `Ctrl+R` / `Cmd+R`, `Alt+←` / `Alt+→` | browser | never bound; not interceptable; §10.5.2 |
+| `F6`, `F7` | browser UI panes | never bound; **must keep working** (§10.8 item 1) |
+| `F12`, `Ctrl+Shift+I` / `J` / `C` | browser / devtools | never bound; **must keep working** |
+| `Alt+F4`, `Cmd+Q`, `Cmd+Tab`, `PrintScreen` | operating system | never bound; never reaches the page |
+| any key not in the tables above | — | **unbound by definition, and not swallowed** (§10.8) |
+
+**What the classification settles, in one line each:** no gameplay key is browser-reserved and no browser-reserved chord is a game key, so §10.2's map needs no change; `Tab` is a game key in exactly one phase and a browser key in every other; and the only keys the app may ever `preventDefault()` are the ones its current phase has matched (§10.8 item 3). Rebindability is unchanged and stays out of MVP (§10.4, §12.4).
+
 ---
 
 ## 11. Settings
 
-One settings store, `ui/store/settings-store.ts`, backed by `services/settings`, persisted through `services/save` (`R-18.8`: a settings change is written once, debounced). The persisted shape is owned by `12-save.md`; this document owns the **control set** and the **live-vs-restart** classification.
+One settings store, `ui/store/settings-store.ts`, backed by `services/settings`, persisted through `services/save` where §11.1 marks a field durable (`R-18.8`: a change to a persisted setting is written once, debounced). The persisted shape is owned by `12-save.md` and is exactly its three-field `SettingsDoc`; this document owns the **control set**, the **live-vs-restart** classification, and **which controls are durable** (§11.1).
 
 ### 11.1 The setting list (MVP)
 
-| Setting | Control | Values / range | Owner of the value | Persisted |
+| Setting | Control | Values / range | Owner of the value | Durability |
 |---|---|---|---|---|
-| **Graphics quality tier** | dropdown | `Auto`, `High`, `Medium`, `Low` — **exactly `13-performance.md`'s tiers**, no new ones | `13` | yes |
-| **Master volume** | slider | 0–100 % | `services/audio` | yes |
-| **Music volume** | slider | 0–100 % | `services/audio` | yes |
-| **SFX volume** | slider | 0–100 % | `services/audio` | yes |
-| **Mouse sensitivity** | slider | `camSensitivity` range (`R-4.2`) | `services/input` | yes |
-| **Invert Y** | toggle | on/off | `services/input` | yes |
-| **UI scale** | segmented | `0.8`, `1.0`, `1.25`, `1.5` **`[DEFAULT]`** | `ui/theme` | yes |
-| **Screen shake** | toggle | on/off (feeds `reduceMotion`, `R-4.5`) | `13`/`09` (effect), this doc (control) | yes |
-| **Damage numbers** | toggle | on/off | `09` (effect), this doc (control) | yes |
-| **Reduced motion** | toggle | on/off (`reduceMotion`, `R-14.11`) | render + sim-at-run-start | yes |
-| **Difficulty** | segmented | `Easy` / `Normal` / `Hard` (`R-11.5`) | sim (`RunConfig`) | yes |
-| **Controls (read-only)** | panel | the §10.2 bindings | this doc | no |
+| **Graphics quality tier** | dropdown | `Auto`, `High`, `Medium`, `Low` — **exactly `13-performance.md`'s tiers**, no new ones | `13` | **session-only (MVP)** |
+| **Master volume** | slider | 0–100 % | `services/audio` | **session-only (MVP)** |
+| **Music volume** | slider | 0–100 % | `services/audio` | **session-only (MVP)** |
+| **SFX volume** | slider | 0–100 % | `services/audio` | **session-only (MVP)** |
+| **Mouse sensitivity** | slider | `camSensitivity` range (`R-4.2`) | `services/input` | **persisted** (`SettingsDoc.camSensitivity`) |
+| **Invert Y** | toggle | on/off | `services/input` | **session-only (MVP)** |
+| **UI scale** | segmented | `0.8`, `1.0`, `1.25`, `1.5` **`[DEFAULT]`** | `ui/theme` | **session-only (MVP)** |
+| **Screen shake** | toggle | on/off (feeds `reduceMotion`, `R-4.5`) | `13`/`09` (effect), this doc (control) | **persisted, lossily, via `SettingsDoc.reduceMotion`** (see note) |
+| **Damage numbers** | toggle | on/off | `09` (effect), this doc (control) | **session-only (MVP)** |
+| **Reduced motion** | toggle | on/off (`reduceMotion`, `R-14.11`) | render + sim-at-run-start | **persisted** (`SettingsDoc.reduceMotion`) |
+| **Difficulty** | segmented | `Easy` / `Normal` / `Hard` (`R-11.5`) | sim (`RunConfig`) | **persisted** (`SettingsDoc.difficulty`) |
+| **Controls (read-only)** | panel | the §10.2 bindings | this doc | not persisted (static) |
+
+**This column is the conformance change, and it is deliberate.** `12-save.md` owns the persisted save schema and its `SettingsDoc` (§5.2) declares exactly **three** fields — `camSensitivity`, `difficulty`, `reduceMotion` — as do `10-modules.md`:251 and `:435`. `08` had marked eleven settings "Persisted: yes", which would have required `12` to grow by eight fields. Per `AGENTS.md` §1 the owner wins and the consumer conforms, so **only the three fields `12` declares are persisted in the MVP**: **seven** settings drop to **session-only** (graphics tier, master/music/SFX volume, invert-Y, UI scale, damage numbers), and **Screen shake** persists only *lossily*, through `reduceMotion` (see the lossy-case note below). A session-only setting is in-memory for the session, re-defaulted on the next load, and never written to the durable record. This is legal and honest rather than a concession: every session-only setting here has a harmless default, so losing it on reload is a non-event — the same reasoning `12` §10.1 uses to justify isolating settings in the first place. Nothing ships disabled or fake: each control works, it simply does not survive a reload, and **because a player would reasonably expect volume and UI scale to persist, each session-only control carries the helper text "not saved between sessions (not in this phase)"** (`AGENTS.md` §5). The three persisted settings are exactly the three the sim and render actually read across a run boundary: the sim consumes `difficulty` and `reduceMotion` at `createSim`, and the camera reads `camSensitivity` at input sampling.
+
+If a later phase wants any of the eight to persist, **that is a `12-save.md` `SettingsDoc` amendment plus a save-version bump** (its own migration line, `12` §10.1 item 3) — this document does not add the field, and no implementer may write it to the durable record in the meantime (see `## Deferred` item 12).
+
+**The one lossy case, stated rather than hidden.** `SettingsDoc.reduceMotion` is a **single boolean** (`12` §5.2), while this document exposes two independent controls — **Reduced motion** and **Screen shake** — and §12.2 has Screen shake "also set the rotation part of `reduceMotion`" (`R-4.5`). Two controls cannot round-trip through one persisted bit without a rule, so the rule is: on load, `reduceMotion: true` turns **both** toggles on; `reduceMotion: false` turns **both** off. On save, the persisted bit is `true` when **either** control is on. That mapping is total, deterministic and never invents a field — but it is lossy in one direction: a player who wants reduced motion *and* screen shake on cannot express that across a reload, and the Screen shake toggle's helper text says so. Removing the loss requires `12` to carry either two booleans or a `shakeEnabled` field, which is a `12` amendment, not a `08` decision.
 
 No FOV slider, no resolution picker, no fullscreen toggle, and no key rebinding are shipped — none is asked for by init brief §12.6, and the browser owns fullscreen/resolution. `qualityTier` maps 1:1 onto `13-performance.md`'s tiers; this document **does not invent a tier** (`13` §3).
 
 ### 11.2 Where settings live
 
-- **UI store**: in-memory current values, the single source the screens read.
-- **Persistence**: `services/settings` serialises the store and hands it to `services/save`, which writes it in the single durable document (`R-18.8`). The settings shape and version are owned by `12-save.md`.
-- **Defaults**: applied on first boot when no durable document exists (the defaults themselves are rulebook values where the rulebook gives them, e.g. `camSensitivity`; UI-scale and the key map are this doc's `[DEFAULT]`s).
-- A settings change is a **hub-level or pause-level** action; it is always allowed in the hub, and allowed from `PauseMenu` because settings are a non-gameplay service (§8.2).
+- **UI store**: in-memory current values, the single source the screens read. It holds **all twelve** settings, persisted or not.
+- **Persistence**: `services/settings` serialises the store and hands it to `services/save`, which writes it in the durable `settings` record (`R-18.8`). **Only the three fields §11.1 marks "persisted" are written** — `camSensitivity`, `difficulty`, `reduceMotion`, exactly `12-save.md` §5.2's `SettingsDoc`. The settings shape and version are owned by `12-save.md`; this document names which of its controls map onto that shape. A session-only setting is never serialised, so no durable record can carry an undeclared key.
+- **Defaults**: applied on first boot when no durable document exists (the defaults themselves are rulebook values where the rulebook gives them, e.g. `camSensitivity`; UI-scale and the key map are this doc's `[DEFAULT]`s). Session-only settings take their default every boot; persisted settings take `12` §7.2's defaults.
+- A settings change is a **hub-level or pause-level** action; it is always allowed in the hub, and allowed from `PauseMenu` because settings are a non-gameplay service (§8.2). For a session-only setting the change is applied in memory and triggers **no** durable write — only a change to one of the three persisted fields is a `12` §8.1 T3 (debounced) write.
 
 ### 11.3 Live vs restart
 
@@ -680,6 +968,8 @@ No FOV slider, no resolution picker, no fullscreen toggle, and no key rebinding 
 | Difficulty | **run-start only** | baked into the sim's `RunConfig` at `createSim`; changing it mid-run does **not** apply (the control is on `ModeRegionSelect`, §5.3, and is not offered inside a run) |
 
 The `Reduced motion` and `Difficulty` rows are the only two that are not fully live; both carry their timing in the control's helper text so the player is not misled.
+
+**This table is about *when a change takes effect*, not about durability.** §11.1's column is the durability axis; the two are independent. A setting can be live and session-only (UI scale), live and persisted (mouse sensitivity), or run-start-only and persisted (difficulty). The eight session-only settings take effect exactly as this table says for the current session and are re-defaulted on the next load.
 
 ### 11.4 The run-start-only controls, restated
 
@@ -757,26 +1047,27 @@ In-scope rule IDs, the section of this document that implements them, and the mo
 
 | R-ID | Subject (as used by the UI) | Section | Module |
 |---|---|---|---|
+| `R-1.1` | time base (n/a here — cited so the start screen is not read as a timed gate; it has none) | §2.5 | `ui/start` |
 | `R-1.3` | mode selection (Classic/Survival) | §5.3 | `ui/hub` |
 | `R-1.6` | waves per region (progress strip) | §6.2 H11, §6.7 | `ui/hud` |
 | `R-1.7` | elite final wave marker | §6.7 | `ui/hud` |
 | `R-1.9` | portal charge prompt | §6.2 H12 | `ui/hud` |
 | `R-1.11` | run end conditions (results) | §8.3 | `ui/overlays` |
 | `R-1.13` | score & survival scoreboard | §8.3 | `ui/overlays` |
-| `R-1.14` | session phases / lifecycle | §2, §7.7, §8.2 | `ui/store`, `ui/overlays` |
+| `R-1.14` | session phases / lifecycle (the start screen is **pre-session** — no `Run` exists until `ModeRegionSelect` → `Run`, so no session phase is entered, read, or published by `N-1` or `N0`) | §2, §7.7, §8.2 | `ui/store`, `ui/overlays` |
 | `R-1.15` | run timer semantics | §6.2 H3 | `ui/hud` |
 | `R-2.1` | angles in degrees only in UI text | §10.3 | `ui/hub` |
-| `R-3.3` | camera-relative movement | §10.1, §10.2 | `services/input` |
+| `R-3.3` | camera-relative movement | §10.1, §10.2, §10.10 | `services/input` |
 | `R-3.8` | jump | §10.2 | `services/input` |
 | `R-3.13` | dash | §10.2 | `services/input` |
-| `R-4.2` | camera sensitivity | §10.3, §11.1 | `services/input` |
-| `R-4.4` | lock-on / target cycle | §10.2 | `services/input` |
+| `R-4.2` | camera sensitivity (mouse deltas, never pointer-locked keys) | §10.3, §10.10, §11.1 | `services/input` |
+| `R-4.4` | lock-on / target cycle | §10.2, §10.10 | `services/input` |
 | `R-4.5` | screen shake / reduce-motion | §11.3, §12.2 | `render`/`13` (control: `ui/hub`) |
 | `R-4.6` | boss-intro framing under reduce-motion | §11.3, §12.3 | `render` (control: `ui/hub`) |
 | `R-4.7` | aim derived from angles | §10.3 | `services/input` |
 | `R-5.1` | ability slots (icon bar, empty sockets) | §6.2 H6 | `ui/hud` |
 | `R-5.3` | cooldown radial (interval source) | §6.2 H6 | `ui/hud` |
-| `R-5.15` | ultimate cooldown + default key | §6.2 H7, §10.2 | `ui/hud`, `services/input` |
+| `R-5.15` | ultimate cooldown + default key; the `R` overload is phase-separated, not arbitrated (§10.6) | §6.2 H7, §10.2, §10.6, §10.10 | `ui/hud`, `services/input` |
 | `R-5.17` | cooldowns persist across pause | §6.2 H6, §8.2 | `ui/hud` |
 | `R-7.8` | player death → results | §8.3 | `ui/overlays` |
 | `R-8.3` | status/effect chips | §6.2 H13, §12.1 | `ui/hud` |
@@ -784,7 +1075,7 @@ In-scope rule IDs, the section of this document that implements them, and the mo
 | `R-9.6` | level cap ("MAX") | §6.2 H2 | `ui/hud` |
 | `R-9.8` | level-up FSM / `CHOICE_COUNT` | §7.1 | `ui/overlays` |
 | `R-9.9` | candidate ordering (stable `drawnIndex`) | §7.1 | `ui/overlays` |
-| `R-9.10` | reroll/banish/skip budgets | §7.3 | `ui/overlays` |
+| `R-9.10` | reroll/banish/skip budgets; the `R`/`B`/`S` hotkeys are rising-edge only (§10.6) | §7.3, §10.6 | `ui/overlays` |
 | `R-9.11` | fallback ladder (always a legal offer) | §7.5 | (sim-owned; UI renders) |
 | `R-10.1` | upgrade category tags | §7.1 | `ui/overlays` |
 | `R-10.2` | rarity presentation | §7.2, §12.1 | `ui/overlays` |
@@ -796,14 +1087,15 @@ In-scope rule IDs, the section of this document that implements them, and the mo
 | `R-12.3` | boss phases (pips) | §6.2 H10, §6.6 | `ui/hud` |
 | `R-12.5` | phase transition (bar does not fake a refill) | §6.6 | `ui/hud` |
 | `R-12.7` | enrage marker | §6.6 | `ui/hud` |
-| `R-12.10` | damage cap (singular clamped hit) | §9.2 | `09`/`ui` |
+| `R-12.10` | damage cap (clamped hit stays readable) | §9.2 | `09` (sprite behaviour); `ui` cites only |
 | `R-13.1` | region names | §6.2 H4 | `ui/hud` |
 | `R-13.5` | what carries across a region transition | §6.4 | `ui/hud` |
-| `R-14.3` | movement gating during overlays | §7.4, §10.1 | (sim-owned; UI respects) |
+| `R-14.3` | movement gating during overlays | §7.4, §10.1, §10.7 | (sim-owned; UI respects) |
 | `R-14.4` | level-up grace (frozen systems) | §7.7 | (sim-owned; UI respects) |
-| `R-14.6` | `InputFrame` contract | §10.1, §10.2 | `services/input` |
+| `R-14.5` | tab blur / suspension — the pause-on-hide path that bounds a lost tab, and the trigger this document deliberately does **not** extend to `blur` (§10.7) | §10.5.2, §10.7 | (services/clock; UI respects) |
+| `R-14.6` | `InputFrame` contract (the `pressed` rising edge is the gameplay half of §10.6's repeat policy) | §10.1, §10.2, §10.6, §10.10 | `services/input` |
 | `R-14.7` | aim derivation | §10.3 | `services/input` |
-| `R-14.9` | pause state | §8.1, §8.2 | `ui/overlays` |
+| `R-14.9` | pause state | §8.1, §8.2, §10.5.1 | `ui/overlays` |
 | `R-14.11` | accessibility flags / settings | §11.1, §12 | `ui/hub` |
 | `R-15.1` | statistics set | §4.4 | `ui/hub` |
 | `R-15.4` | run essence ledger (`essenceBySource`) | §6.2 H8, §8.3 | `ui/hud`, `ui/overlays` |
@@ -813,15 +1105,29 @@ In-scope rule IDs, the section of this document that implements them, and the mo
 | `R-15.9` | meta cap ("Effect capped") | §4.3 | `ui/hub` |
 | `R-15.11` | purchase cost / no pay-to-win | §4.3 | `ui/hub` |
 | `R-16.6` | integer XP table | §6.2 H2 | (data; `ui/hud` consumes) |
-| `R-16.8` | content version string (build footer, results seed row) | §4.1, §8.3 | `ui/hub`, `ui/overlays` |
-| `R-18.2` | input edge clearing on state entry | §7.4, §10.1 | `services/input` |
+| `R-16.8` | content version string (build footer, results seed row; content load happens in `Boot`, **after** Play — `N-1` reads no content) | §4.1, §8.3, §2.5.3 | `ui/hub`, `ui/overlays` |
+| `R-18.2` | input edge clearing on state entry (also the cleanup that stops a held key re-firing across a phase change, §10.6 item 4) | §7.4, §10.1, §10.6, §10.10 | `services/input` |
 | `R-18.7` | death discards a queued level-up | §7.7 | (sim-owned; UI follows) |
-| `R-18.8` | durable write cadence (settings, settle) | §11.2, §8.4 | `services/save` |
+| `R-18.8` | durable write cadence (settings, settle) — the start screen adds **no** trigger and touches no durable record | §11.2, §8.4, §2.5.4 | `services/save` |
 | `R-18.9` | accumulator cleared on state entry | §8.1, §8.2 | (sim-owned; UI respects) |
 | `R-18.15` | hub-only purchases | §4.3 | `ui/hub` |
 | `R-18.20` | reroll refund | §7.3 | `ui/overlays` |
 
 **Coverage count: 63 distinct rule IDs in the table above; 72 distinct rule IDs cited across the whole document** (the extra nine appear in prose only: `R-1.2`, `R-1.4`, `R-1.5`, `R-1.10`, `R-1.12`, `R-12.2`, `R-12.6`, `R-12.9`, `R-15.10`). Every cited ID was checked to exist in `01-core-rules.md`; none was invented. Section §9.2's damage-number cap is `13-performance.md`'s `PERF_DAMAGE_NUMBERS_LIVE_MAX` (cited by name, not an `R-` ID, because it is a performance budget, not a rulebook rule), and the layer/architecture rules above are cited from `AGENTS.md` §3 and `10-modules.md` (IR-5, IR-12).
+
+**The system-hotkey and focus contract (§10.5–§10.10) adds no `R-*` ID and restates no rulebook number.** It is built entirely out of rules that already existed — `R-14.5`, `R-14.6`, `R-14.9`, `R-18.2`, `R-18.10`, `R-5.15` — plus this document's own §10.2 key map and the §2.4 / §5.2 / §7.4 structure. That is why the counts above are unchanged and why no rule was appended to `01`: the section's subject matter is **the browser's input contract and the UI's focus contract**, neither of which the rulebook governs — the rulebook governs the sim's `InputFrame`, already covered by `R-14.6`. The one place the section touches rulebook territory it does not own is recorded rather than decided: `blur`-versus-`visibilitychange` is `## Deferred` item 15, and it is a `01` `R-14.5` amendment if the owner wants it.
+
+**The start screen (`N-1`) is traced outside the rulebook, because the rulebook does not mention it.** It is a direct owner instruction, so its provenance is not an `R-*` ID and no `R-*` ID was invented for it. The rows below are that provenance, in the same shape as the two `10-modules.md` citations `12-save.md` §14 already uses, and they are the only rows in this table that are **not** rule IDs:
+
+| Source (not a rule ID) | What it constrains here | Section | Module |
+|---|---|---|---|
+| `AGENTS.md` §5 (preamble override) | the scope-override line, and the legal partial state for the two disabled entries | §1.3, §2.4 | `ui/start` |
+| owner instruction (2026-10-30) | three start options; Play live, the two account options visibly disabled and labelled | §2.5 | `ui/start` |
+| `12-save.md` §3.2, §8.1 (T1–T4), §12.3 | why Play is option **(a)** — the single local profile, the complete trigger list, and `12`'s "no accounts" stance | §2.5.2 | (cited, not owned — `12` owns persistence) |
+| `11-content-schemas.md` §8.3 | the fail-closed content-load behaviour `Boot` keeps after the reordering | §2.5.3 | `app/App.tsx` |
+| `10-modules.md` §3.1 (`app/routes`), §11 (`SaveBoundary`) | why `N-1`/`N0` are pre-route rather than a third route, and why (b) is a `12`/L6 change | §3.1a, §2.5.2 | `app`, `ui/start` |
+
+**Counted rule IDs are unchanged at 63 table rows / 72 cited, and no `R-*` number was restated from `01`.** The start screen needs no new rule, and none was added to `01`: the node/edge graph (§2), the disabled-surface mechanism (§2.4) and the no-dead-ends check (§2.3) are all this document's own structures, which is why the feature lands here and not in the rulebook.
 
 ---
 
@@ -837,6 +1143,11 @@ Stated plainly so no reader looks here for it:
 - **Degradation tiers.** `13-performance.md` — the graphics settings map onto its tiers and add none.
 - **Save schema and versioning.** `12-save.md` — this document names the control set and the persistence trigger (`R-18.8`), not the shape on disk.
 - **Content copy** (names, descriptions, icon ids). The content records and `11-content-schemas.md`; the UI renders whatever they provide.
+- **Which chords the browser reserves.** §10.5 — the reserved set is browser and OS policy, not a value this or any design document can fix, and it changes between browsers and versions. §10.5 states the classes that matter and the policy that holds for them; it does **not** publish an authoritative chord list, and an implementer must not treat its examples as a closed set.
+- **When the browser may pause or suspend the page.** `R-14.5` / `R-18.10` and `02-simulation.md` §3.3 own the `visibilitychange` policy. §10.7 states only that this document does **not** extend it to `blur`; adding a second trigger would be an `01` amendment, recorded in `## Deferred` item 15.
+- **The sim's input contract.** `R-14.6` and `02-simulation.md` §3.5 own the `InputFrame`, including the `pressed` rising edge that makes gameplay keys repeat-safe. §10.6 cites it and adds nothing to it; no repeat filter belongs in `services/input`.
+- **Durability of an in-progress run.** `12-save.md` §1.1 owns the "run state is not persisted" rule and §1.3/§9.4 own the accepted-loss line. §10.5.2 cites them to bound what a `Ctrl+W` can cost; it adds no checkpoint, no resume feature, and no unload guard.
+- **Whether the interface can be rebound.** §10.4 declares rebinding out of MVP and §12.4 lists it as deferred. §10.5–§10.10 classify and constrain the **fixed** §10.2 map; they do not introduce a rebinding surface, a binding store, or a second binding source.
 
 ---
 
@@ -844,13 +1155,19 @@ Stated plainly so no reader looks here for it:
 
 Each line names the gap, the minimal default this document uses inline, and — where relevant — the exact event or field name that could not be found in `02-simulation.md`'s frozen catalogue and therefore must **not** be invented by an implementer.
 
-1. **Non-catalogue events the results/reveal flow needs.** `CreatureUnlocked { creatureId, runId }` (`05` §10.4), `RunResultCommitted { runId, essenceAdded, newBalance }` and `MetaUpgradePurchased` (`05` §8.2 / §9.4) are declared by the progression/save layer but are **absent from `02-simulation.md` §8.2's frozen catalogue**. The results reveal (§8.4) and the lab (§4.3) assume they exist. **Default used inline:** the UI reacts to `RunEnded`'s `RunResult` and to these three names; if the catalogue is not amended by its owner, the reveal derives committed Essence client-side from `RunResult.essenceEarned` and shows unlocks from `RunResult.unlocksEarned`. **Decision needed:** extend the `02` catalogue with these three, or confirm they are a separate save-layer bus.
+1. **Non-catalogue events the results/reveal flow needs.** `CreatureUnlocked { creatureId, runId }` (`05` §10.4), `RunResultCommitted { runId, essenceAdded, newBalance }` and `MetaUpgradePurchased` (`05` §8.2 / §9.4) are declared by the progression/save layer but are **absent from `02-simulation.md` §8.2's frozen catalogue**, which holds exactly 35 events and none of these. The results reveal (§8.4) and the lab (§4.3) assume they exist. **Default used inline:** the UI's *rendered* behaviour needs none of the three. It reads `RunEnded`'s `RunResult` payload (declared) and derives the committed Essence from `RunResult.essenceEarned` and the unlock cards from `RunResult.unlocksEarned`; the three names appear in this document **only as the names the save layer may later emit**, and every mention is cross-referenced here. **No implementer may define, emit, subscribe to, or add any of these three to `02`'s catalogue or to any bus in their own change** — the catalogue is frozen and owned by `02` (`AGENTS.md` §1), and inventing an event is not the escape hatch. **Decision needed:** the `02` owner either extends the catalogue with these three (this document then adopts them as the trigger for the reveal and the lab-row refresh) or confirms they are a save-layer bus outside the sim's catalogue; until then the `RunResult`-derived path above is the shipped behaviour.
 2. **UI→sim command intake.** `RunUiBridge` (§3.4) sends pause/resume/abandon/restart/level-up/resolve/reroll/banish/skip down, but `02-simulation.md` §2.1's public surface exposes only `createSim` / `stepSimulation`; the **command sink** the bridge targets is unspecified. **Default used inline:** `app/run` injects a sink; the sim exposes one `ApplyRunCommand(sim, cmd)` entrypoint. **Decision needed:** name the command API in `02`.
 3. **`objective` string ownership.** `UiState` carries `objective: string` (`02` §9.2, sim-composed) while `07-world-stages.md` describes the objective text as UI-composed. **Default used inline:** the sim publishes `objective` and the HUD renders it verbatim (§6.2 H5). **Decision needed:** confirm the sim is the composer.
 4. **`ChoiceCandidate` field set.** `02` §9.2 references `ChoiceCandidate[]`; `05` §4.2 defines `UpgradeChoice { upgradeDefId, rarity, drawnIndex }`. **Default used inline:** a candidate carries exactly those three fields plus the def lookup.
 5. **`waveIndex` is not in the projection.** The wave progress strip (§6.7) needs the current wave; the projection carries only `regionIndex` and `objective`. **Default used inline:** H11 is event-driven off `WaveStarted`/`WaveCompleted`, re-seeded on `RegionTransitionCompleted`. **Decision needed:** if per-frame-ish accuracy is wanted, add `waveIndex`/`waveTotal` to `UiState`.
 6. **Default key bindings.** The rulebook fixes only ultimate (`R-5.15`) and lock-on (`R-4.4`). **Default used inline:** WASD / Space / Shift / R / Q / Esc per §10.2. **Decision needed:** ratify or move to the control settings source.
 7. **UI scale values and minimum viewport.** **Default used inline:** UI scale `{0.8, 1.0, 1.25, 1.5}`; minimum viewport `1280×720`. **Decision needed:** ratify (they are design constants with no rulebook ID).
-8. **Damage-number merge window/radius and toast concurrency cap.** **Default used inline:** a short merge window and a small fixed toast cap (§9.2, §9.3), tuned against `13`'s tiers. **Decision needed:** own these in `13-performance.md` or here.
+8. **Toast concurrency cap (damage-number overflow is *not* open).** The damage-number overflow policy is **settled and owned by `13`** — §3 row 8's "newest dropped + counted" / §5.5's "drop newest + count" — and is implementable in `09` as written; there is no merge window or merge radius to ratify, because the merge-at-cap policy was withdrawn (§9.2). What remains open is only the **floating-toast concurrency cap** of §9.3 (a screen-space UI constant `08` owns). **Default used inline:** a small fixed toast cap. **Decision needed:** ratify the toast cap value.
 9. **Icon resolution.** `04-abilities-upgrades.md` §3 assigns `iconId` resolution to `render`; the level-up card is `ui`. **Default used inline:** the render layer's icon table resolves `iconId`; the UI composes the flat card chrome. **Decision needed:** confirm the UI does not need its own icon table.
 10. **Post-MVP accessibility surfaces.** Screen-reader narration, key rebinding, colour-blind palettes, captions, high-contrast mode (§12.4). **Default used inline:** none shipped; not rendered as disabled controls. **Decision needed:** schedule or drop.
+11. **Three `UiState` fields this document previously assumed but `02` §9.2 does not declare.** Found while conforming `08` to the projection owner (`AGENTS.md` §1: `02` owns the projection; `08` conforms). All three are now handled **UI-side, with no sim change required**, so nothing here blocks the MVP: (a) a **build summary** (passives/attributes/evolution) — §8.1's inspector instead reduces `UpgradeApplied` + `AbilityEvolved`; (b) **live run counters** (kills, damage dealt/taken, wave) — §8.1's statistics panel instead reduces `EntityDied` + `DamageDealt` + the wave events; (c) the **player's live status set and per-kind stack counts** — §6.2 H13 instead reduces `StatusApplied`/`StatusExpired`, noting that `StatusExpired` carries no expired-stack count. **Decision needed:** if `02` would rather own any of these as projection fields (reducing replay/reducer divergence risk), that is a `02` §9.2 amendment and this document adopts it; the owner decides, and **no implementer may invent the field** in the meantime.
+12. **Seven settings that are session-only in the MVP, plus one lossy mapping.** `08` previously marked eleven settings "Persisted: yes"; `12-save.md`'s `SettingsDoc` (§5.2) declares **three** (`camSensitivity`, `difficulty`, `reduceMotion`), and `12` owns the schema, so §11.1 now marks **seven** of them **session-only** — graphics tier, master/music/SFX volume, invert-Y, UI scale, damage numbers — and records **Screen shake** as persisted only *lossily* through the single `reduceMotion` bit. **Default used inline:** the seven are in-memory only, each with a harmless default, each labelled "not saved between sessions (not in this phase)" so no control looks like it persists when it does not; the Screen shake toggle additionally says its setting cannot survive a reload independently of Reduced motion. **Decision needed:** if persistence is wanted for any of the seven, or if Screen shake needs its own durable bit, that is a `12` `SettingsDoc` amendment + save-version bump, and this table flips those rows; the owner decides, not this document. The three persisted fields need **no** amendment.
+13. **"Guest play (no saved)" — whether the owner meant a session-only mode.** §2.5.2 ships **decision (a)**: Play is the existing single local profile (`12` §3.2) and is persisted exactly as it is today, so the owner's "guest play" is satisfied as *"no account needed"* and **not** as *"nothing is saved"*. The two account entries ship visibly disabled and labelled (§2.4). **Decision needed (owner):** if the owner in fact meant **(b)** — a genuinely session-only mode that skips persistence — that is **not designed here** and must not be built from this document, because it is a scope addition touching an artifact this document does not own: it requires suppressing a `12` §8.1 save trigger, so its first act is a **`12-save.md` §8 amendment** (that list is stated as complete), and its second is a `SaveBoundary` / L6 composition-root change (`10-modules.md` §11, `12` §12.1). The question the owner must answer first is the discard policy: **may a guest session's Essence, unlocks (`R-15.7`) and statistics be discarded at exit**, given `12` §9.4's acceptable-versus-unacceptable-loss line? **Default used inline:** (a) — nothing is skipped, nothing is claimed, and Play's helper text is the single true sentence `No account needed — progress is saved on this device`. **No implementer may add a save-skip mode, a second profile, a session-scoped save cache, or any account/session/auth path from this document.**
+14. **`ui/start`'s exact visual treatment, and Play's helper-text wording.** §2.5.1 fixes the node, the three options, the two exact disabled label strings and Play's one-line helper text; it does **not** fix the layout, ordering treatment or visual weight of the three entries (e.g. whether the two disabled entries are grouped under a "Sign in" heading). **Default used inline:** the three entries render in the order Play, Sign in, Create account, with Play as the primary-weight control and the two disabled entries in one visually de-emphasised group carrying their labels as visible text. **Decision needed (owner or a later UI pass):** ratify the arrangement; the label *strings* and the live/disabled split are not open — they are the owner's requirement and `AGENTS.md` §5's constraint respectively.15. **`blur` as a pause trigger — an `01` `R-14.5` amendment this document does not make.** `R-14.5` names exactly one trigger: *"On `visibilitychange → hidden` the session force-enters `PAUSED`"* (`01-core-rules.md`:687). A `Tab` press mid-run moves DOM focus off the canvas (§10.7) while the document is still **visible**, so no pause occurs until the browser hides the tab; in that window the run continues with the player unable to aim. §10.7 deliberately does **not** close this by adding a `blur`-triggered pause: the rule is owned by `01`, and a `blur` trigger fires on benign focus changes (a click on a second monitor, a devtools switch) where pausing would be worse than the window it closes. **Default used inline:** the `visibilitychange` trigger only, exactly as `R-14.5` states; the short unfocused-but-visible window is accepted, and the run is never *lost* by it because the tab is still alive. **Decision needed (`01` owner):** whether `R-14.5` should be extended to `blur`, or whether `R-14.5` should state explicitly that `blur` alone does not pause. Until then no implementer may add a `blur` pause handler, and no implementer may cite `blur` as a pause guarantee.
+16. **"Which chords are browser-reserved" has no owner and should not get one.** §10.5 classifies the classes that matter (`Ctrl+W`/`Ctrl+T`/`Ctrl+N`, `F5`/`Ctrl+R`, `F6`/`F7`, `F12`, OS chords) and states the policy that holds for them, but the membership of that set is **browser and OS policy** and differs by browser, version, platform and user configuration. **Default used inline:** the §10.5 classes, with §10.8's unbound-key rule making the app's behaviour correct regardless of where a particular chord falls — an unbound key is never swallowed, so a chord this document failed to list behaves exactly like one it listed. **Decision needed:** none, unless the owner wants a browser-support matrix; **no implementer may hard-code a reserved-chord list as a gate**, because a list that is wrong in either direction (swallowing a chord the browser does not reserve, or assuming interception of one it does) is worse than the policy §10.5 states. This line exists so the absence of a list is a recorded decision rather than an oversight.
+17. **`ui` needs a named home for the shared UI key dispatcher and the focus moves of §10.7/§10.9.** §10.6 fixes the rising-edge rule at *one* shared dispatch layer and §10.7/§10.9 require explicit focus-on-open and initial-focus-on-mount behaviour, but `10-modules.md`'s module map does not name a module that owns them — the closest are `ui/store` and the per-screen folders (`ui/hub`, `ui/overlays`, `ui/start`). **Default used inline:** a single UI-side key-dispatch helper plus per-overlay focus effects, colocated with the screens that own the keys, so that no new module is invented here (`10-modules.md` owns the map). **Decision needed (`10-modules.md` owner):** whether that helper deserves a named module entry, since a shared dispatcher used by `ui/start`, `ui/hub` and `ui/overlays` is arguably cross-screen infrastructure rather than screen-local code. This document does not name a new module.
