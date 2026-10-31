@@ -25,11 +25,12 @@
  * touch, so it always sees a whole completed batch — never a half-written row.
  *
  * **No allocation on the hot path (`AGENTS.md` §4).** The buffers, the two
- * `RenderSnapshot` objects and the row scratch are allocated once per sim and
- * reused every frame; `publish` only writes into them. The only allocation after
- * construction is a capacity grow when a batch is larger than the buffers — a
- * rare, reported event, not a per-frame cost. (Task 35 fixed the earlier
- * per-frame `new Float32Array`, per-row arrays and snapshot object.)
+ * `RenderSnapshot` objects, each snapshot's `player` object and the row scratch
+ * are allocated once per sim and reused every frame; `publish` only writes into
+ * them. The only allocation after construction is a capacity grow when a batch
+ * is larger than the buffers — a rare, reported event, not a per-frame cost.
+ * (Task 35 fixed the earlier per-frame `new Float32Array`, per-row arrays,
+ * snapshot object and `player` object.)
  *
  * **The handle is lossless (`R-16.7`).** `entities` lane 0 is the slot index
  * (binary32 cannot hold a handle's generation); `entityHandles` is a
@@ -196,14 +197,17 @@ export function publishRenderSnapshot(sim: Sim, alpha: number): RenderSnapshot {
   backSnapshot.alpha = alpha;
   backSnapshot.entities = liveEntities;
   backSnapshot.entityHandles = liveHandles;
-  backSnapshot.player = {
-    handle: handleAt(handles, PLAYER_SLOT_INDEX) as EntityHandle,
-    x: playerRow?.x ?? 0,
-    y: playerRow?.y ?? 0,
-    z: playerRow?.z ?? 0,
-    rotY: playerRow?.rotY ?? 0,
-    grounded: true,
-  };
+  // Reuse the snapshot's existing `player` object and write its fields in place:
+  // replacing it with a fresh literal would allocate one object per frame, and
+  // this path is reached from the render loop (`AGENTS.md` §4: no allocation on
+  // the hot path). The object was allocated once in `createSnapshotState`.
+  const player = backSnapshot.player;
+  player.handle = handleAt(handles, PLAYER_SLOT_INDEX) as EntityHandle;
+  player.x = playerRow?.x ?? 0;
+  player.y = playerRow?.y ?? 0;
+  player.z = playerRow?.z ?? 0;
+  player.rotY = playerRow?.rotY ?? 0;
+  player.grounded = true;
   backSnapshot.lockOnHandle = readLockOnHandle(world.stores.byName);
 
   // The swap, at the documented moment: only after the back buffer is fully
