@@ -84,15 +84,17 @@ describe("core/rng named streams (R-16.1, R-16.2)", () => {
   });
 
   it("pins the seed formula's state for a fixed runSeed (golden value)", () => {
-    // The expected values are the rule's own formula evaluated at RUN_SEED:
-    //   state[i] = SplitMix64 seed = runSeed ^ (i × 0x9E3779B9) as u64.
-    // A change to the seeding formula (constant, XOR order, index term) fails
-    // this test rather than silently re-rolling every run.
+    // Literal golden values (not recomputed from the formula): for
+    // RUN_SEED = 0x12345678 the R-16.1 seeding `runSeed ^ (i × 0x9E3779B9)`,
+    // as u64, gives exactly these states. A change to the seeding constant, the
+    // XOR order, or the index term fails here rather than silently re-rolling
+    // every run and breaking every recorded replay hash.
     const streams = createRngStreams(RUN_SEED);
-    const base = BigInt(RUN_SEED) ^ (BigInt(1) * 0x9e3779b9n);
-    expect(streams.peekState(STREAM_COMBAT)).toBe(base); // index 1
-    const sim = BigInt(RUN_SEED) ^ (BigInt(0) * 0x9e3779b9n);
-    expect(streams.peekState(STREAM_SIM)).toBe(sim); // index 0
+    expect(streams.peekState(STREAM_SIM)).toBe(305419896n); // 0x12345678
+    expect(streams.peekState(STREAM_COMBAT)).toBe(2349019073n); // 0x8c032fc1
+    expect(streams.peekState(STREAM_LOOT)).toBe(5072659722n); // 0x12e5aa50a
+    expect(streams.peekState(STREAM_CHOICE)).toBe(7659993939n); // 0x1c8923b53
+    expect(streams.peekState(STREAM_COSMETIC)).toBe(10383634588n); // 0x26ae9b09c
   });
 
   it("seeds the same stream identically across runs, and returns u32 draws", () => {

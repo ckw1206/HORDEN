@@ -1,28 +1,24 @@
 /**
  * `core/rng` — the named streams, seeding and `RngFactory` (10-modules.md §3.2).
  *
- * Declarations only: the stream *set* and its seeding are the rulebook's
- * (R-16.1). This module owns the stream *vocabulary* — the names and their
- * count — and the types the factory returns; it does not implement a PRNG.
- * `TDD is M1's` for the algorithmic bodies (see the task brief, requirement 8).
- *
- * The stream names below are this module's definition site (§3.2 lists
- * "stream names" as core/rng's public exports), so they are declared here
- * rather than restated from R-16.1's table; the rulebook remains the source.
+ * The stream *set* and its seeding are the rulebook's (R-16.1). This barrel
+ * owns the stream *vocabulary* — the names and their count — the `Rng` type M0
+ * froze, and the types the factory returns. The R-16.1 implementation
+ * (`SplitMix64` plus one independent stateful stream per name) is landed in
+ * `./streams` and `./splitmix64` and re-exported here, so `@/core/rng` remains
+ * the single public entrypoint. The names are declared in the leaf `./names`
+ * and `Rng` in the leaf `./types` so the implementation avoids an
+ * `index → streams → index` cycle (the architecture test's IR-8 is a cycle
+ * check over every edge, type-only imports included).
  */
 
 import type { RngStreamName } from "./names";
+import type { Rng } from "./types";
 
-/** One independent PRNG instance with its own state (R-16.1). */
-export interface Rng {
-  /** Draw the next unsigned 32-bit value. */
-  nextU32(): number;
-  /** Draw a float in `[0, 1)`. */
-  nextFloat(): number;
-}
-
-/** Alias for a single named stream; `core/rng`'s "RngStream" export. */
-export type RngStream = Rng;
+// The `Rng` contract M0 froze lives in `./types`, a leaf, so `./streams` can
+// import it without a barrel cycle. Re-exported here unchanged (no second
+// declaration — task brief requirement 6).
+export { type Rng, type RngStream } from "./types";
 
 // The R-16.1 stream names and their union live in `./names`, a leaf module, so
 // that `./streams` (the seeding implementation) can import the constants without

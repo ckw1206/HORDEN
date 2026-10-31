@@ -17,7 +17,7 @@
  * L0 (`core/rng`): this module imports only its sibling `splitmix64`.
  */
 
-import type { Rng } from "./index";
+import type { Rng } from "./types";
 import {
   STREAM_CHOICE,
   STREAM_COMBAT,
