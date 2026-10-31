@@ -57,6 +57,7 @@ dropped when the gates are implemented.
 |---|---|---|---|
 | 3.1 | "we need three options to start gaming — login, create account, guest play (no saved)" | `08-ui-ux.md` `N-1 Start` node | **DELIVERED** |
 | 3.2 | *(choice)* "Ship the 3-option start screen with sign-in visibly disabled" | Play + two entries labelled `— not in this phase`, `<button disabled>`, no `onClick`, not focusable | **DELIVERED** |
+| 3.4 | *(choice — supersedes the `play-behaviour` half of 3.2)* **"Actually (b): guest saves nothing — design the session-only mode."** | `08-ui-ux.md` §2.5.2 carries **(b)** as the decision, with the owner's instruction quoted verbatim and the superseded (a) text preserved as its audit trail; §2.5.5 states the UI half (Play's helper text *"No account needed — progress is saved on this device"* is **withdrawn as false under (b)**; §8.4's `"Saving…"` chip must not render on the guest path). The **persistence** half is **not** done: it needs **H1** a `12-save.md` §8 amendment, **H2** a `SaveBoundary` change, **H3** a discard policy. | **PARTIAL — `08`'s UI half DELIVERED; `12`'s half NOT DISPATCHED** (tracked as `Q-9`) |
 | 3.3 | "do you have a db, and can sqlite fit?" | **ANSWERED:** IndexedDB for the browser tier (`12-save.md`); SQLite is wrong for the client tier. | **ANSWERED** |
 
 ---
