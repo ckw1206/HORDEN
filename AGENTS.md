@@ -316,25 +316,26 @@ by exhaustion.
      — the npm-init default, which deliberately fails. There is no `build`, `dev`, `lint`,
      `typecheck` or determinism script, and there is no `src/` tree.
 
-     So this table CANNOT be filled yet, and inventing values for it would be fake
-     functionality (§5). The commands arrive with M0 ("Boundary and contract freeze"), whose
-     write scope includes `package.json` and whose exit gate is "the canvas shell boots in a
-     browser — `<pm> run dev` + captured empty canvas" (`15-roadmap.md` §5 M0, §3.1).
+     So this table COULD NOT BE FILLED until the toolchain landed. It now has: Task 1 added
+     the scripts below to `package.json` and converted the repo to TypeScript + Vite. Each
+     command in the table was run in that change and its output recorded; inventing a value
+     would still be fake functionality (§5), so the rows name only scripts that exist.
 
-     Until M0 lands this table, NOTHING IN THIS REPO CAN BE RUN — including the tests §9
-     requires. That is a known, dated gap, not an oversight. Two policies are waiting on it:
+     Until Task 1 landed, NOTHING IN THIS REPO COULD BE RUN — including the tests §9
+     requires. That was a known, dated gap, not an oversight. Two policies were waiting on
+     it and remain outstanding hand-offs cited by name:
      `19-client-security.md` §8 item 1 ("This document therefore cannot cite a single real
      command") and `docs/deploy.md` §1.2, which reports no `build`, no `dev` and no real
-     `test` script. Both cite this table by name.
+     `test` script.
 -->
 
 | Task | Command |
 |---|---|
-| Install dependencies | `<package manager> install` — **TODO (M0)** |
-| Run the app | `<command>` — **TODO (M0)**; `15` §5 M0 names it `<pm> run dev` |
-| Run the full test suite | `<command>` — **TODO (M0)**; today's `test` script is the failing npm-init stub |
-| Run one test file | `<command>` — **TODO (M0)** |
-| Lint / typecheck / format | `<command>` — **TODO (M0)**; M0's scope adds `.eslintrc*` and `tsconfig*.json` |
+| Install dependencies | `pnpm install` |
+| Run the app | `pnpm run dev` — Vite dev server; prints `http://localhost:5173/` |
+| Run the full test suite | `pnpm run test` (Vitest; excludes `tests/browser/**`) |
+| Run one test file | `pnpm run test -- <path>` (e.g. `pnpm run test -- src/foo.test.ts`) |
+| Lint / typecheck / format | `pnpm run lint` · `pnpm run typecheck` · `pnpm run format` |
 | Determinism check | `<command>` (fixed seed, replay, compare state hash) — **TODO (M1)**; `15` §5 M1 owns `tests/determinism/**` |
 
 **Do not guess a command to fill a row.** A command that was never run is fabricated evidence
