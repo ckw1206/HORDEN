@@ -391,7 +391,7 @@ is not. **All ten scopes are re-derived below, and the derivation is the table, 
 | **M⁻¹** | `docs/design/**` | unchanged — no source tree exists | **OK** |
 | **M0** | `package.json`, `tsconfig*.json`, `.eslintrc*`, `dependency-cruiser.config.*`, `src/core/**`, `src/content/registry/**`, `tests/architecture/**` | + `src/app/**` (entry), + `src/render/**` (canvas host), + `index.html` | **AMENDED (FIX 3)** — exit gate claimed a browser step the scope could not serve |
 | **M1** | `src/sim/**`, `src/core/**`, `src/content/registry/**`, `src/ui/debug/**`, `src/app/dev/**`, `tests/determinism/**`, `tests/fixtures/replays/**` | + **`src/services/clock/**`** | **AMENDED (FIX 2)** — the accumulator its own gate needs had no owner; layers amended to L0/L1/L2/**L3/L5/L6** (FIX 6) |
-| **M2** | `src/sim/combat/**`, **`src/sim/status/**`**, **`src/content/combat/**`**, `tests/unit/combat/**` | `src/sim/combat/**` (incl. `status-effects/`, `collision/`), **`src/content/keys/**`**, `tests/unit/combat/**`, + **`src/render/harness/**`** (the §11.3 feel-check harness) | **FIXED (FIX 1)** — both bolded invented paths replaced. **AMENDED (§11)** — `src/render/harness/**` added for M2's own evidence; a child of `10` §3.1's existing L4 `src/render/`, deleted at M6 per §11.3.5 |
+| **M2** | `src/sim/combat/**`, **`src/sim/status/**`**, **`src/content/combat/**`**, `tests/unit/combat/**` | `src/sim/combat/**` (incl. `status-effects/`, `collision/`), **`src/sim/systems/**`** (the SystemDef files for the six systems M2 delivers — see PW-2 below), **`src/content/keys/**`**, `tests/unit/combat/**`, + **`src/render/harness/**`** (the §11.3 feel-check harness) | **FIXED (FIX 1)** — both bolded invented paths replaced. **AMENDED (§11)** — `src/render/harness/**` added for M2's own evidence; a child of `10` §3.1's existing L4 `src/render/`, deleted at M6 per §11.3.5. **AMENDED (PW-2)** — `src/sim/systems/**` added for M2's own SystemDef files (`targeting`, `ability`, `projectile`, `collision`, `damage`, `status-effect`): `10` §3.1/§3.2 (the path-list owner) places them there; this consumer's scope was missing them |
 | **M3** | `src/content/abilities/**`, `src/content/upgrades/**`, `src/content/evolutions/**`, **`src/sim/build/**`**, **`src/sim/choices/**`**, `tests/unit/build/**` | + **`src/sim/abilities/**`**, **`src/sim/upgrades/**`**, **`src/sim/progression/**`** (level-up/choice path only), `src/content/keys/**`, `src/content/registry/**` | **FIXED (FIX 1)** — `sim/build` and `sim/choices` **invented**; offers are `sim/upgrades/offer-generator.ts`, the wrapper `sim/progression/choice-gen.ts` |
 | **M4** | `src/sim/spawn/**`, `src/sim/ai/**`, `src/content/enemies/**`, **`src/content/elites/**`**, `tests/unit/spawn/**` | + **`src/sim/boss/**`** (the FSMs it delivers), `src/sim/combat/drops.ts`, `src/content/keys/**`; elite records at `content/enemies/elites/**` per `10` §7.3's worked example | **AMENDED (FIX 1)** — boss FSMs had no path; `content/elites/**` conflicts with `10`'s own worked example, **escalated** |
 | **M5** | `src/sim/world/**`, `src/sim/session/**`, `src/sim/spawn/**`, **`src/content/regions/**`**, `src/content/hazards/**`, `tests/headless/**` | + **`src/sim/stage/**`** (portal/transition/FSM), `src/content/maps/verdant_wilds/**` replaces `content/regions` | **FIXED (FIX 1)** — `content/regions` **invented**; region data is `content/maps/verdant_wilds/`; the portal machine had no path |
@@ -402,7 +402,8 @@ is not. **All ten scopes are re-derived below, and the derivation is the table, 
 **Total, counting all ten rows: 3 scopes FIXED (M2, M3, M5 — all invented paths replaced),
 5 AMENDED (M0/FIX 3, M1/FIX 2, M4/FIX 1, M6/FIX 2, M8/FIX 9), 2 verified clean (M⁻¹, M7 — though
 M7's `src/app/**` is partitioned in §6), plus 1 further amendment by §11 (M2 gains
-`src/render/harness/**` for its own feel-check evidence).** Every row was checked against `10` §3.1; none was
+`src/render/harness/**` for its own feel-check evidence), plus 1 further correction by PW-2 (M2
+gains `src/sim/systems/**` — its six SystemDef files, which `10` §3.1/§3.2 place there).** Every row was checked against `10` §3.1; none was
 accepted on the strength of the claim alone. The claim above is now backed by this table; if a
 future edit changes a scope without changing its row, the claim is false again and this table is
 the thing to check.
@@ -651,9 +652,28 @@ harness shows), `16` §5 (the placeholder build sheet it draws), `02` §9.1 (the
 reads), `09` §7.2/§7.3 (the only two feedback channels it renders)**.
 
 **Write scope.** `src/sim/combat/**` (includes `combat/status-effects/**`, the effect dispatch
-table, and `combat/collision/**`), **`src/content/keys/**`** (the status/effect key unions this
-milestone's dispatch table keys on), `tests/unit/combat/**`, **`src/render/harness/**`** (the
-minimal-render feel-check harness, §11.3 — scoped here and deleted at M6 per §11.3.5).
+table, and `combat/collision/**`), **`src/sim/systems/**`** (only the SystemDef files for the six
+systems M2 delivers — `targeting-system.ts`, `ability-system.ts`, `projectile-system.ts`,
+`collision-system.ts`, `damage-system.ts`, `status-effect-system.ts` — per `10` §3.1/§3.2; PW-2
+below), **`src/content/keys/**`** (the status/effect key unions this milestone's dispatch table
+keys on), `tests/unit/combat/**`, **`src/render/harness/**`** (the minimal-render feel-check
+harness, §11.3 — scoped here and deleted at M6 per §11.3.5).
+
+> **PW-2 — why `src/sim/systems/**` is in this scope.** `10` §3.1 is the document that owns the
+> project's path list (`AGENTS.md` §1: a shared artifact has exactly one owner), and its tree and
+> §3.2 table place **one file per registered system** at `sim/systems/`, with the combat *logic*
+> beside it at `sim/combat/` (`targeting.ts`, `collision.ts`, `projectiles.ts`, `damage-pipeline.ts`,
+> …). M2 delivers the targeting, ability, projectile, collision, damage and status-effect systems,
+> so it must write their six SystemDef files at `sim/systems/` and list them in
+> `sim/systems/registry.ts`'s `REGISTRY_DEFS` (`10` §3.1: "the only place systems are listed").
+> **This document's M2 scope was the side that was wrong** — it named `src/sim/combat/**` only —
+> so the consumer conforms to the owner: `src/sim/systems/**` is added here and to §5's summary
+> row. Nothing about `sim/combat/**`'s role changes: the split is *logic in `sim/combat/`*,
+> *one registered-system file per system in `sim/systems/`*, exactly as `10` §2.3's L2 row states
+> ("`sim/systems/` (one file per system + `registry.ts`), `sim/combat/` (damage pipeline, health,
+> status, targeting, collision, projectiles, zones, triggers)"). The scope is the *files* M2
+> writes, not the whole of `sim/systems/**`: the systems other milestones own (`spawn`, `boss`,
+> `stage`, `experience`, `upgrade`, `cleanup`, …) stay with those milestones.
 
 > **Layers: L2, L4.** *[revised 2026-10-30]* M2 previously declared **L2** only, and the
 > feel-check harness of §11.3 is an **L4** artifact. A milestone that writes a path must declare
