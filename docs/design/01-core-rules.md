@@ -261,7 +261,7 @@ _Why: deterministic, non-recursive trigger ordering prevents infinite chains and
 
 ## 6. Damage pipeline
 
-**R-6.1 — Shape of the pipeline.** Every damage instance passes through exactly these ordered stages, **together with the two sub-stages between steps 5 and 6 fixed by `R-6.13`** (the floor and the incoming-damage amplifier, which carry no step number in the table below). The output of the instance is a single float `finalDamage ≥ MIN_DAMAGE`, set at `R-6.13`'s `5b` sub-stage.
+**R-6.1 — Shape of the pipeline.** Every damage instance passes through these numbered stages in order. Steps 5 and 6 are **not adjacent**: `R-6.13` fixes the three sub-stages that run between them (the minimum-damage floor, the boss per-hit damage cap, and the incoming-damage amplifier), which carry no step number in the table below and are ordered by `R-6.13`. The output of the instance is a single float `finalDamage ≥ MIN_DAMAGE`, set at the **last** of those sub-stages and never rewritten afterwards.
 
 | Step | Stage | Arithmetic |
 |---|---|---|
@@ -300,20 +300,29 @@ _Why: minimal-MVP choice; friendly fire adds a targeting/relations layer the bri
 
 **R-6.12 — Damage event payload.** `DamageDealt { sourceHandle, targetHandle, amount: float, overkill: float, element, wasCrit: bool, abilityId, tick }`. This is the only damage signal the UI, audio, and effects layers consume.
 
-**R-6.13 — Sub-stages between steps 5 and 6.** `R-6.1`'s table names the pipeline's numbered stages; two operations mandated elsewhere in this section and in §8 sit **between** its steps 5 and 6 and therefore carry no step number. This rule fixes their order and their names, so that every document can cite them instead of restating the sequence. The two sub-stages are:
+**R-6.13 — Sub-stages between steps 5 and 6.** `R-6.1`'s table names the pipeline's numbered stages; three operations mandated elsewhere in this section and in §8 and §12 sit **between** its steps 5 and 6 and therefore carry no step number. This rule fixes their order and their names, so that every document can cite them instead of restating the sequence. The three sub-stages are:
 
 | Sub-stage | Name | Arithmetic | Source |
 |---|---|---|---|
 | `5f` | floor | if `D5 < MIN_DAMAGE` then `D5 = MIN_DAMAGE` | `R-6.7` |
-| `5b` | incoming amplifier | `D5b = D5f × M` where `M = 1 + SHOCK_DAMAGE_TAKEN_PCT × shockStacks + VULN_DAMAGE_TAKEN_PCT × vulnStacks` | `R-8.7` |
+| `5c` | per-hit cap | if `damageCapPerHit ≠ 0` then `D5c = min(D5f, damageCapPerHit)`, else `D5c = D5f` | `R-12.10` |
+| `5b` | incoming amplifier | `D5b = D5c × M` where `M = 1 + SHOCK_DAMAGE_TAKEN_PCT × shockStacks + VULN_DAMAGE_TAKEN_PCT × vulnStacks` | `R-8.7` |
 
-**The order is fixed: step 5 (defender resistance) → `5f` (floor) → `5b` (amplifier) → step 6 (shield absorb).** The floor applies to the post-resistance value and **the amplifier is applied to the floored value**, so a fully-resisted instance is floored to `MIN_DAMAGE` and *then* amplified by `M`. This ordering is normative and is not derivable from either rule alone: `R-6.7` states its own application point ("after steps 1–5") but does not know about the amplifier, and `R-8.7` states its own placement ("between pipeline steps 5 and 6") but does not know about the floor. Neither rule alone yields the sequence above.
+**The order is fixed: step 5 (defender resistance) → `5f` (floor) → `5c` (per-hit cap) → `5b` (amplifier) → step 6 (shield absorb).** The floor applies to the post-resistance value, the cap to the floored value, and **the amplifier to the capped value**, so a fully-resisted instance is floored to `MIN_DAMAGE`, capped, and *then* amplified by `M`. This ordering is normative and is not derivable from any one of the three rules alone: `R-6.7` states its own application point ("after steps 1–5"), `R-12.10` states only that it is "before step 6", and `R-8.7` states only "between pipeline steps 5 and 6". No single rule yields the sequence above.
 
-> The two labels are ordered by **sequence, not alphabetically**: `5f` (floor) executes *before* `5b` (amplifier). The mnemonics are `f` = floor and `b` = bonus taken. These are sub-stage labels, not step numbers — steps `0`–`9` in `R-6.1` are unchanged and nothing is renumbered.
+**Why this order and not another.** Three constraints, each from a rule, jointly pin it:
 
-**`finalDamage` is set once, at the end of `5b`** — after the last multiplier and after the floor — and is never rewritten by steps 6–9. Steps 6–9 consume it: step 6 (shield absorb) splits `finalDamage` into `absorbed` and `applied` health damage; step 7 records overkill against it (`R-6.9`); step 8 publishes it as `DamageDealt.amount` (`R-6.12`). It is therefore `D5b`, and it satisfies `finalDamage ≥ MIN_DAMAGE` as `R-6.1` requires. A hazard tick, which skips steps 1–3 (`R-2.6`), enters at step 4 and passes through both sub-stages identically — `R-6.7`'s "shields and hazard ticks are subject to the same floor" is unaffected.
+1. **`5f` is first in the window.** `R-6.7` anchors the floor to *"After steps 1–5"*. The cap and the amplifier are themselves after step 5, so if either ran first the floor would no longer be the operation immediately following step 5, and `R-6.7`'s anchor would be false.
+2. **`5c` precedes `5b`.** `R-12.10` says a capped instance is clamped "before step 6"; `R-6.13` (this rule) requires `finalDamage` to be set once, at the end of the window, and never rewritten. If the cap ran *after* the amplifier it would reduce an already-set `finalDamage` — contradicting that requirement, and making `R-6.1`'s "set at the last sub-stage" false for every capped instance. Capping first and amplifying second satisfies both: `finalDamage = min(cap, D5f) × M`, computed once.
+3. **The zero-cap clause survives.** `R-8.11` requires that *"an instance capped to 0 deals no damage and applies no status"*. With the cap before the amplifier, a cap of 0 yields `D5c = 0` and then `0 × M = 0` — the clause holds. Had the amplifier run first, a cap of 0 would still zero the result, but constraint 2 would be violated.
 
-This rule introduces no new value and changes no existing one: `MIN_DAMAGE` (`R-6.7`), `SHOCK_DAMAGE_TAKEN_PCT` and `VULN_DAMAGE_TAKEN_PCT` (`R-8.3`) are consumed exactly as their owning rules state them. It names an ordering that the existing arithmetic already implies.
+This order is also the only one under which all three source rules are simultaneously satisfiable; the alternative (`5f` → `5b` → `5c`) is arithmetically different whenever `0 < damageCapPerHit < MIN_DAMAGE`, so the choice is observable and is not a don't-care.
+
+> The three labels are ordered by **sequence, not alphabetically**: `5f` (floor) executes *before* `5c` (cap), which executes *before* `5b` (amplifier). The mnemonics are `f` = floor, `c` = cap, `b` = bonus taken. These are sub-stage labels, not step numbers — steps `0`–`9` in `R-6.1` are unchanged and nothing is renumbered.
+
+**`finalDamage` is set once, at the end of `5b`** — after the floor and after the last multiplier — and is never rewritten by steps 6–9. Steps 6–9 consume it: step 6 (shield absorb) splits `finalDamage` into `absorbed` and `applied` health damage; step 7 records overkill against it (`R-6.9`); step 8 publishes it as `DamageDealt.amount` (`R-6.12`). It is therefore `D5b`, and it satisfies `finalDamage ≥ MIN_DAMAGE` as `R-6.1` requires. A hazard tick, which skips steps 1–3 (`R-2.6`), enters at step 4 and passes through all three sub-stages identically — `R-6.7`'s "shields and hazard ticks are subject to the same floor" is unaffected.
+
+This rule introduces no new value and changes no existing one: `MIN_DAMAGE` (`R-6.7`), `SHOCK_DAMAGE_TAKEN_PCT` and `VULN_DAMAGE_TAKEN_PCT` (`R-8.3`), and `damageCapPerHit` / `BOSS_DAMAGE_CAP_PER_HIT` (`R-12.10`) are consumed exactly as their owning rules state them. It names an ordering that the existing arithmetic already implies.
 
 ---
 
@@ -384,7 +393,7 @@ _Why: keeps Shock and Vulnerability orthogonal to armour so their combined effec
 
 **R-8.10 — Cleanse rules.** `Cleanse` removes: Burn, Poison, Slow, Shock, Vulnerability instances older than `CLEANSE_AGE_GATE_S = 0` (all instances). Cleanse never removes Freeze (Freeze is a hard lock with its own immunity window) and never removes Stun. An entity at `MAX_CLEANSES_PER_SECOND` — there is no cap on cleanse frequency in the MVP; cleanse is applied only by explicit ability effects.
 
-**R-8.11 — Damage-type immunity windows.** Boss `damageCapPerHit` (R-12.10) and phase i-frames (R-12.5) are evaluated *before* status application; an instance that is capped to 0 deals no damage and applies no status.
+**R-8.11 — Damage-type immunity windows.** Boss `damageCapPerHit` (R-12.10, applied at `R-6.13`'s sub-stage `5c`) and phase i-frames (R-12.5) are evaluated *before* status application; an instance that is capped to 0 deals no damage and applies no status.
 
 ---
 
@@ -630,7 +639,7 @@ The telegraph indicator appears at windup start and must be visible for the **en
 
 **R-12.9 — Boss intro.** The encounter trigger moves the sim to `BOSS_INTRO` for `BOSS_INTRO_S = 3.0` s (halved to 1.5 s with `reduceMotion`). During the intro the boss is dormant/invulnerable, the camera frames per R-4.6, and gameplay damage resolution is suspended (R-14.3) while spawns and the run timer continue.
 
-**R-12.10 — Boss CC immunity and damage caps.** The boss is immune to Freeze and Slow in all phases; Shock and Vulnerability apply but their damage-taken bonus is halved (`BOSS_DEBUFF_MULT = 0.5`). A boss may declare `damageCapPerHit` (default `BOSS_DAMAGE_CAP_PER_HIT = 0` = uncapped). When non-zero, any single instance is clamped to that value before step 6; capped instances still apply status. Bosses are immune to knockback and to Stun.
+**R-12.10 — Boss CC immunity and damage caps.** The boss is immune to Freeze and Slow in all phases; Shock and Vulnerability apply but their damage-taken bonus is halved (`BOSS_DEBUFF_MULT = 0.5`). A boss may declare `damageCapPerHit` (default `BOSS_DAMAGE_CAP_PER_HIT = 0` = uncapped). When non-zero, any single instance is clamped to that value before step 6 — this is sub-stage `5c` of `R-6.13`, which fixes its position as after the floor and before the incoming amplifier; capped instances still apply status. Bosses are immune to knockback and to Stun.
 
 **R-12.11 — Boss scaling.** Boss `maxHealth` and `damage` are multiplied by the appropriate scalar: in Classic, region scaling uses R-11.6's `D` at encounter start; in Survival, `D(t)` at spawn. `BOSS_HEALTH_SCALE_COEF = 0.5` applies to `(D-1)` for boss health only (bosses scale more slowly than trash).
 
