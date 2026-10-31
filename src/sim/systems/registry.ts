@@ -26,6 +26,8 @@ import type { SessionPhase } from "@/core/content-enums";
 import type { InputFrame } from "@/core/input";
 import type { Sim } from "../bootstrap";
 import { DamageSystem } from "./damage-system";
+import { CollisionSystem } from "./collision-system";
+import { TargetingSystem } from "./targeting-system";
 import { maskIncludes, type SystemDef, type SystemId } from "./system-def";
 
 // The descriptor vocabulary lives in the `system-def` leaf so a system file can
@@ -132,7 +134,7 @@ export function createSystemRegistry(defs: readonly SystemDef[]): SystemRegistry
  * one-line registration appends to; it is materialised through
  * `createSystemRegistry` so the load-time validation runs over what it holds.
  */
-const REGISTRY_DEFS: readonly SystemDef[] = [DamageSystem];
+const REGISTRY_DEFS: readonly SystemDef[] = [TargetingSystem, CollisionSystem, DamageSystem];
 
 /** The validated, ordered registry the sim runs (`02` §5.1). */
 export const REGISTRY: SystemRegistry = createSystemRegistry(REGISTRY_DEFS);

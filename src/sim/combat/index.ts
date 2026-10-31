@@ -30,3 +30,36 @@ export {
   recomputeStatBlock,
 } from "./stats";
 export type { StatBase, StatBlock, StatKey, StatModifier, StatSourceKind } from "./stats";
+
+export {
+  DIRECTIONAL_CONE_DEG,
+  DIRECTIONAL_CONE_RAD,
+  RANGE_EPSILON_M,
+  buildCandidates,
+  createTargetResult,
+  resolvers,
+  selectTargets,
+} from "./targeting";
+export type {
+  MutableTargetResult,
+  TargetFilter,
+  TargetResult,
+  TargetStrategy,
+  TargetingQuery,
+  TargetingWorld,
+} from "./targeting";
+
+export {
+  ARENA_WALL_HEIGHT_M,
+  COLLISION_LAYER,
+  ENEMY_MOVEMENT_MASK,
+  PLAYER_MOVEMENT_MASK,
+  capsulesOverlapXZ,
+  circleOverlapsAabbXZ,
+  clampToBounds,
+  layersOverlap,
+  projectileHitMask,
+  sphereOverlapsCapsuleXZ,
+  withinBounds,
+} from "./collision";
+export type { AabbXZ, Bounds, CapsuleXZ, CollisionLayer } from "./collision";
