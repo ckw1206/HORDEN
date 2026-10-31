@@ -1,3 +1,7 @@
+// The seven layers (10-modules.md §2.1), lowest first. Used to emit the
+// per-module `no-deep-import` rules below.
+const LAYERS = ["core", "content", "sim", "services", "render", "ui", "app"];
+
 /**
  * Path-shaped import-graph rules (10-modules.md §6.1, IR-0..IR-8).
  * ESLint carries the identifier-level rules (`.eslintrc.cjs`); this config
@@ -132,17 +136,24 @@ module.exports = {
       from: {},
       to: { path: "/internal/" },
     },
-    {
-      name: "no-deep-import",
+    // IA-1: a cross-module import must terminate at the module's barrel
+    // (`src/<module>/index.ts`), not a leaf file. depcruise path rules have no
+    // backreference to compare the importer's module with the target's, so the
+    // rule is emitted once per module: "nothing outside `<module>/` may import a
+    // non-barrel file inside `<module>/`". This exempts same-module sibling
+    // imports (legal, §4.1/IA-3) while banning cross-module leaf imports.
+    // Granularity is the seven layers, matching 10-modules.md §6.3's architecture
+    // test (`layerOf(from) !== layerOf(to)`).
+    ...LAYERS.map((layer) => ({
+      name: `no-deep-import-into-${layer}`,
       severity: "error",
-      comment: "IA-1: imports terminate at a module barrel (index.ts), not a leaf file.",
-      from: { path: "^src/" },
+      comment: `IA-1: cross-module imports into \`${layer}\` terminate at its barrel.`,
+      from: { pathNot: `^src/${layer}/` },
       to: {
-        path: "^src/",
-        pathNot: "^src/[^/]+(?:\\.(ts|tsx))?$",
-        dependencyTypesNot: ["local"],
+        path: `^src/${layer}/`,
+        pathNot: `^src/${layer}/index\\.ts$`,
       },
-    },
+    })),
   ],
   options: {
     doNotFollow: { path: "node_modules" },
