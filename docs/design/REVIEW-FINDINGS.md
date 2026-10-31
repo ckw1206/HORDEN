@@ -1368,3 +1368,81 @@ Recorded per §9: *"every finding is either fixed, or rejected in writing with t
 **The coordinator's ruling, recorded rather than deferred:** the loop terminates here for this pass, because the marginal round's expected value has fallen while its cost has not — the last four rounds each found real defects, but each round's fixes now go unreviewed in turn, and the harness cannot execute any of these checks (`AGENTS.md` §10) so no round can ever reach *verified* rather than *reviewed*. **What that costs, stated plainly: the current fixes are themselves unreviewed, and one of them is very likely to carry a defect, because that has been true of every fix round so far.**
 
 **M⁻¹'s gate remains OPEN on three counts** (§17). It is not closed by this section, and closing it is the owner's call, not the coordinator's.
+
+---
+
+## 23. The never-reviewed four, and the defect that sat in the gate document
+
+**Recorded 2026-10-31.** Every review until now had concentrated on the same small set — `01`, `02`, `03`, `05`, `08`, `10`, `14`, `15`. A fifth independent pass (`task-35`) took the four payload docs that had **never** been adversarially read: `07-world-stages.md`, `17-backend-and-services.md`, `18-milestone-review.md`, `19-client-security.md`.
+
+**Result: three of the four carried defects, one HIGH. One was genuinely clean.**
+
+### 23.1 The HIGH — `18`'s architecture criterion pointed at the wrong document
+
+`18-milestone-review.md` made `` `07` §3 Lens I `` the **M5** architecture criterion and `` `07` §3 Lens S `` the **M7 and M8** criteria.
+
+`DESIGN-CHARTER.md` maps the abbreviation `07` to **`07-world-stages.md`** — a document containing **zero occurrences of the word "Lens"**, whose §3 is four subsections about collision proxies. The lenses are in **`07-ARCHITECTURE-REVIEW.md`** §3.
+
+```
+$ grep -ci 'lens' docs/design/07-world-stages.md
+0
+$ grep -nE '^### 3\.' docs/design/07-world-stages.md
+173:### 3.1 Authoring decision      193:### 3.2 Collision-proxy derivation
+200:### 3.3 Static-obstacle broad phase   204:### 3.4 Extend-a-region recipe
+```
+
+**This is why it is HIGH and not a dangling citation.** A dangling ID is inert — it resolves to nothing and a reader notices. This one **resolved to the wrong document**: a verifier following the M5/M7/M8 criterion landed in a section about collision proxies and believed they had applied the security lens. **It was the only architecture criterion those three milestones had**, in the document whose entire purpose is to make milestone gates checkable.
+
+**Fixed:** all **50** bare `` `07` `` occurrences in `18` now name `07-ARCHITECTURE-REVIEW.md`. The dispatch asked for per-citation verification rather than a sweep, and the answer was that in this file no distinction was needed — `18` never names the world document at all, and every section it cites (`§1` role existence, `§2` what-the-role-is-NOT, `§3` lenses, `§4` method, `§5` coverage, `§7` limitations) matches the review and mismatches the world doc.
+
+**The counterweight, and the more important judgement:** eight candidate citations in `09`, `13` and `16` were checked individually and **all eight meant the world document** — they cite subsections `2.2`, `2.3`, `3.2`, `3.3`, `5.6`, which exist **only** there (`grep -cE '^### (2\.2|3\.2|3\.3) ' 07-ARCHITECTURE-REVIEW.md` → 0). **They were left alone.** A find-and-replace would have broken eight working citations while repairing the broken ones. This is the first time this session that "verify each" prevented a fix from causing more harm than the defect.
+
+### 23.2 The round's signature defect, landing on the gate document itself
+
+`18` §4.2's M⁻¹ criterion read *"`15` §5 M⁻¹'s **6 blockers**"*. `15`'s gate had been corrected to **7** with a dated tombstone; **the corrected number never propagated to the document that verifies the gate.** A verifier satisfying the criterion literally would have closed M⁻¹ with the 7th blocker outstanding.
+
+This is the **fifth** instance of the class §16.3 named — a corrected count whose copies were not updated — and the most consequential, because it sat in the file that decides whether gates pass. `18` §4.1's claim *"No criterion restates a number"* was itself false; it now holds.
+
+### 23.3 A self-certification that would have caught its own defect
+
+`18` §11 asserted *"The cited sections exist and say what is quoted — Read from disk in this session: **`07` §1–§7**"*. The read was of the **world** doc, which contains no lenses — so checking the criteria against it would have surfaced §23.1 immediately. The row certified a verification that could not have supported the claim it made. Corrected to state what is actually verified.
+
+### 23.4 Findings in the other three, and one clean document
+
+| Doc | Verdict | Findings |
+|---|---|---|
+| `18-milestone-review.md` | **FAIL** | §23.1 HIGH · §23.2 MEDIUM · §23.3 MEDIUM |
+| `07-world-stages.md` | **FAIL** | 12 markers citing a registry that does not contain them (§23.5) |
+| `19-client-security.md` | **FAIL** | 3 clause-ID citations; 1 stale `AGENTS.md` quotation (both LOW) |
+| `17-backend-and-services.md` | **PASS** | **0 findings** — see below |
+
+**`17` is the first document in this session to pass an adversarial review clean**, and it passed a test designed to break it. `17` §1.1 claims it contains *"no module path, no file path, no directory, no type declaration, no interface, no schema, and no `src/` string that is not a quotation of an existing document's seam."* The reviewer ran that claim down (`grep -c 'src/'` → **1**, the claim's own text) and found the only module-shaped token, `core/contracts`, **is** a real seam declared in `10` §5 and §11. All 18 `R-*` and all 77 cross-references resolve. Its seams match `12`'s save design.
+
+**`19`'s contested Rapier claim survived an adversarial pass on the merits.** `R-16.5` genuinely contains the physics-artifact constraint `19` attributes to it — including the ownership split (`"owned by 19-client-security.md §4/§5, not by this rule"`). The version claim cites the upstream build template and `main.rs`'s `FeatureSet::NonDeterministic` mapping with primary-source URLs and check-dates, and **hedges "locally deterministic" against "cross-platform deterministic" rather than overclaiming.** It satisfies `AGENTS.md` §10.1's research rule. Two LOW findings only, both citation hygiene.
+
+### 23.5 The question-ID family — and a coordinator scope error the worker refused
+
+Markers across `05`, `06` and `07` pointed readers at `OPEN-QUESTIONS.md` for IDs that file does not contain. `OPEN-QUESTIONS.md` defines exactly **`Q-1`–`Q-16`**.
+
+**The pointers were not merely undiscoverable — they were false.** A reader doing exactly what the marker said (`see OPEN-QUESTIONS Q-5.A`) found **zero** matching entries: `grep -c 'Q-5\.' OPEN-QUESTIONS.md` → **0**. The entries themselves were never missing: `05`'s `## Deferred` holds `Q-5.A`–`Q-5.O` as items 1–15, and `06`'s holds the question behind `Q-06.2` as item 2.
+
+**The coordinator's dispatch listed three IDs as dangling. One was real.** The worker refused the other two with evidence:
+- **`Q-06` is cited nowhere** — it appeared only because the extraction regex captured the prefix of `Q-06.1`.
+- **`Q-06.1` is cited by no design doc** — its only occurrences are inside a *quoted grep command* in `FOLLOW-UP-TASKS.md`, a probe string preserved in a post-mortem. **The worker correctly declined to edit it, because changing it would falsify the record it exists to preserve.**
+
+Both were artifacts of the coordinator's own regex (`[0-9A-Za-z._-]*` absorbing a sentence-ending period, also producing phantom `Q-5.` and `Q-W` "IDs"). **This is the fifth coordinator error this session corrected by a worker, and the second found inside a scope command rather than a brief.**
+
+`Q-n` was verified to be the charter's own meta-name for the convention (`DESIGN-CHARTER.md` §3), not a citation of any question — so it needed no fix, and the worker said so rather than "fixing" it. `08`'s three question citations were already correct (`Q-9` is defined).
+
+### 23.6 What is now true of the whole set
+
+| Check | Result |
+|---|---|
+| Rule IDs defined | **220** — 0 duplicates, nothing added, removed, moved or renumbered |
+| Live dangling `R-*` citations | **0** (`R-2.13`, `R-8.15` are resolution notes only) |
+| Local question IDs with exactly one definition | **15 / 15** (`Q-5.A`–`Q-5.O`) |
+| Markers with a false `OPEN-QUESTIONS` target | **0** |
+| Docs that have had an adversarial pass | **all 19 numbered payload docs + the register** |
+| Docs that passed clean | **1** (`17`) |
+
+**Five review rounds, five sets of HIGH findings.** §22.7's ruling to stop the loop is now reconsidered in light of §23.4: it was correct to stop *before* this pass, and it was correct to run *this* pass, because four documents had never been read at all and the defect sitting in the gate document was invisible to every check the loop had been running. **The lesson is not that the loop should continue indefinitely; it is that a loop which only re-reads the files it already fixed will never find the defect in the file it never opened.**
