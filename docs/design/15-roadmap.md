@@ -1531,24 +1531,29 @@ condition**, gated at M6:
   the harness grew a responsibility M6 does not cover, and the correct response is to name that
   responsibility and give it an owner — not to keep an unowned second renderer.
 
-> **Hand-off to `14`'s owner — M2–M5's browser row is no longer "does not apply".** *[revised]*
-> `14` §15.5 currently records M1–M5 as **"No browser evidence. Does not apply."** and §15.6
-> argues that position explicitly ("**This section deliberately invents no browser gate for
-> M1–M5**, and a future reader should not 'close the gap' by adding one"). **That reasoning was
-> correct for the ladder as it stood and is now incomplete**, because from M2 there *is* a
-> surface to evidence: the harness, which is M2's user-facing claim. This document does not edit
-> `14` (`AGENTS.md` §1: one owner per artifact). What `14`'s owner needs to decide is:
+> **Hand-off to `14`'s owner — M2–M5's browser row is now a real row, not "does not apply".** *[revised]*
+> **This hand-off has been discharged, and is kept as history.** The first version of it read
+> "`14` §15.5 currently records M1–M5 as **'No browser evidence. Does not apply.'**", which was
+> **wrong in two ways**: `14` had already split the row — `"does not apply"` attaches to **M1
+> only** — and it was never true of M2–M5, whose surface is the §11.3 harness. `14` §15.6 states
+> the corrected position (*"exactly **one** milestone has no browser surface: **M1**"*,
+> *"**M2–M5 are not in this section**"*), §15.2's audit row says *"**M1 is the only milestone with
+> no browser surface at all**"*, and `14` §15.5's revision note tombstones the `M1–M5` form — its
+> summary *"previously read '**M1–M5** add nothing on screen', which was the **pre-harness** form of
+> `15` §3.1"*, and `14` records that the old sentence **lumped M1 in with M2–M5**. **The two questions this hand-off raised were both answered by `14`, in the form
+> this note asked for:**
 >
-> 1. whether §15.5's M2–M5 rows become a **capture-only** row — the §11.5 artifact, accepted by
->    the owner, with **no Playwright assertion**, because §11.6 establishes that the thing being
->    judged cannot be asserted; and
-> 2. whether that row keeps §15.4's vacuity control. It **cannot**: §15.4's controls are
->    "every spec fails on a blank page", and a capture-only row is not a spec. Stating that
->    plainly is better than a control that appears to cover a row it does not.
+> 1. §15.5's M2–M5 row is **capture-only** — the §11.5 artifact, owner-accepted, with **no
+>    Playwright assertion**, exactly because §11.6 establishes the thing being judged cannot be
+>    asserted; and
+> 2. that row carries **no §15.4 vacuity control**, because §15.4's controls are "every spec fails
+>    on a blank page" and a capture-only row is not a spec. `14` states that plainly rather than
+>    leaving a control that appears to cover a row it does not.
 >
 > **What must not happen is a machine gate invented to fill the row.** A Playwright spec that
 > asserts the harness booted is a fake gate in the exact sense §15.6 warns about — it would pass
-> while the thing being judged was unreadable.
+> while the thing being judged was unreadable. `14` §15.5's M2–M5 row records **None — no
+> Playwright assertion** and names that as deliberate.
 
 ### 11.4 The tuning loop — what one balance iteration costs
 
@@ -1748,10 +1753,10 @@ rather than filling it locally.
 |---|---|---|---|
 | **P1** | **Two rulebook gaps, raised as a rulebook gap rather than an inline number.** (a) **There is no defined measure of enemy density** — no `R-*` fixes enemies-per-area or per-unit-time as a *readability* quantity; `R-11.12`/`R-11.17` fix the budget *accumulator* and `R-11.14` the cap, and neither bounds how crowded the screen is. Readability is therefore judged on whatever the budget happens to produce. (b) **There is no defined measure of whether attack cadence keeps a full encounter active**; `R-1.6` fixes wave duration and `R-11.13` the rate, and nothing states a minimum liveness. Both are quantities a §11.5 row can only describe qualitatively today. **Proposed, not authored here:** one appended rule per gap, at the end of its section, defining the measure — or a stated decision that neither is a rulebook quantity and both stay playtest judgements. | **`01`'s owner** | §11.5's M4 rows observe density and the M5 rows observe cadence **qualitatively**. No number is invented and nothing in §11 is gated on the answer. |
 | **P2** | **`11-content-schemas.md` Deferred item 16** records "true code-free authoring format (JSON/JSON5 + generated types)" as out of MVP **with `15-roadmap` named as owner**. §11.4's tuning loop is the place where that decision now has a cost: with TypeScript records, every tuning iteration is a module edit plus a dev reload, which §11.4.1 adopts as the default. **This is now a decision with a measured alternative**, not a deferred nicety. | **`15` (this document), on the owner's call** | The fast loop of §11.4.1 is adopted as the default. If the owner wants a genuinely code-free authoring format, that changes `content/`'s shape and is a scope question against brief §20 — **not raised here as a request.** |
-| **P3** | **`14`'s per-milestone browser table** (§15.5) records M1–M5 as "does not apply"; from M2 there is a surface. Stated in full in §11.3.5's hand-off. | **`14`'s owner** | §11.5 carries the rows in the interim. `14` remains the owner of the browser evidence mechanism and this document does not edit it. |
+| **P3** | **CLOSED — the `14` browser-table hand-off was discharged, and its premise was wrong.** The first version of this row read *"`14`'s per-milestone browser table (§15.5) records M1–M5 as 'does not apply'; from M2 there is a surface"* — self-undermining, since the two clauses contradict, and the first clause misdescribed `14`. `14` §15.5 attaches `"does not apply"` to **M1 only** and gives **M2–M5** a real row naming the §11.3 harness, the per-milestone `--lab`/`--fight`/`--run` arguments (§11.5), the capture artifact and the "no Playwright assertion" rationale; `14` §15.6 states *"exactly **one** milestone has no browser surface: **M1**"*. **The residual is nil:** the row was never missing a surface, and it already cites §11.5's per-milestone commands, so the only narrower question this hand-off could have left — whether `14`'s M2–M5 row should name §11.5's commands — is answered on disk. Kept as a resolved entry rather than deleted, per this document's practice. | **Discharged — `14`'s owner; no further action** | §11.5 carries the rows, as it did. `14` remains the owner of the browser evidence mechanism and this document does not edit it. The history is in §11.3.5's hand-off note. |
 | **P4** | **`16-object-specs.md` §5.1's `elite_stormshell` row is `TBD`** — the fixed elite's base archetype is unresolved (`16` §4.3). A §11.5 row that asks whether "each type feels different" cannot be judged on an object with no defined size. | **`16`'s owner** | M4's playtest row names the *archetypes* the roster defines; the elite rows are judged when `16` resolves them. **Not a blocker for §11** and not a reason to defer M4's row. |
 
-**Hand-off summary, in one line each:** `14` may need a capture-only row for M2–M5 (P3);
+**Hand-off summary, in one line each:** `14` already carries the capture-only row for M2–M5, so P3 is **closed** (`14` §15.5/§15.6);
 `01` may need two appended rules or a stated decision that density and liveness are not rulebook
 quantities (P1); `16` owes the unresolved elite base archetype (P4); `11`'s item 16 is now a
 live decision owned here (P2).
