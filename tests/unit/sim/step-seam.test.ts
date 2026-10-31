@@ -117,6 +117,26 @@ describe("stepSimulation runs the registered systems (D2 seam, task 27)", () => 
     expect(record.health).toBeCloseTo(75, 12);
   });
 
+  it("R-2.11: a dtTicks>1 batch runs the systems ONCE PER TICK, not once per batch", () => {
+    // Per-tick effect: regen (R-7.2) is applied by HealthSystem once per tick.
+    // With REGISTRY.run inside the tick loop a 4-tick batch applies 4 ticks of
+    // regen; the "once per batch" defect (run outside the loop) applies one.
+    const harness = simForSeam();
+    const target = harness.sim.world.handles.alloc();
+    const record = healthStoreFor(harness.sim.world).recordFor(target);
+    record.maxHealth = 100;
+    record.health = 50;
+    record.healthRegenPerSecond = 60; // exactly 1 HP per tick at 60 Hz
+
+    harness.step(4);
+
+    // 4 ticks × 1 HP = 4 HP of regen. If the systems ran once for the batch the
+    // value would be 51, so this discriminates the two hypotheses.
+    expect(harness.sim.world.tick).toBe(4);
+    expect(record.health).toBeCloseTo(54, 12);
+    expect(record.health).not.toBeCloseTo(51, 12);
+  });
+
   it("R-14.3: the public step passes the live phase, so a gated system does not run", () => {
     const harness = simForSeam();
     harness.sim.world.queues.damage.enqueue(plainInstance(2, 20));

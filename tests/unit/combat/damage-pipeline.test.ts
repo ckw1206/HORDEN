@@ -473,4 +473,36 @@ describe("DamageInstancePool — reset-on-acquire (13 §5.2)", () => {
     expect(pool.acquire()).not.toBeNull();
     expect(pool.acquire()).toBeNull();
   });
+
+  it("AGENTS.md §4 pool invariant: allocate all, release all, assert live count returns to zero", () => {
+    // The non-vacuous invariant `AGENTS.md` §4 requires. The round-trip test
+    // above passes even if `release` is neutered (it only checks the reused
+    // slot is reset, and a neutered release hands back a *different* reset
+    // slot). This test asserts the pool's own bookkeeping: every acquired slot
+    // is accounted live, and releasing them all returns the count to its start
+    // (0) with no slot lost.
+    const capacity = 5;
+    const pool = new DamageInstancePool(capacity);
+    expect(pool.liveCount).toBe(0);
+
+    const held: DamageInstance[] = [];
+    for (let i = 0; i < capacity; i += 1) {
+      const instance = pool.acquire();
+      expect(instance).not.toBeNull();
+      held.push(instance as DamageInstance);
+    }
+    expect(pool.liveCount).toBe(capacity); // every allocation is live
+    expect(pool.acquire()).toBeNull(); // exhausted
+
+    for (const instance of held) pool.release(instance);
+    // Requires `release` to return the slot to the free-list — neuter its body
+    // and `liveCount` stays at `capacity`, so this fails.
+    expect(pool.liveCount).toBe(0);
+    // And the released capacity is genuinely reusable: the same number comes back.
+    const reacquired: DamageInstance[] = [];
+    for (let i = 0; i < capacity; i += 1) reacquired.push(pool.acquire() as DamageInstance);
+    expect(pool.liveCount).toBe(capacity);
+    // Distinct slots, not one slot handed out repeatedly.
+    expect(new Set(reacquired).size).toBe(capacity);
+  });
 });

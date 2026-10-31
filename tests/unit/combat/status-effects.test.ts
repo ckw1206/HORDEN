@@ -228,6 +228,82 @@ describe("Poison bypasses shields, Burn does not (R-7.3)", () => {
   });
 });
 
+describe("Periodic damage lands on the container's OWNER, not the applier (finding 92-1)", () => {
+  it("R-8.5: a Burn applied to A by B≠A ticks damage onto A", () => {
+    // The container belongs to the entity it sits on. Before the fix `tick`/
+    // `onApply` substituted `instance.sourceHandle` (the applier) for the target,
+    // so this probe saw the damage land on B (9) instead of A (3).
+    const owner = 3 as EntityHandle;
+    const applier = 9 as EntityHandle;
+    const container = new StatusContainer(owner);
+    const { hooks, dealt } = recordingHooks(null);
+
+    container.applyStatus(
+      "Burn",
+      { sourceHandle: applier, sourceDamage: 100, nowTick: 0, element: "Physical" },
+      hooks,
+    );
+    container.tick(30, hooks); // first Burn tick interval
+
+    expect(dealt).toHaveLength(1);
+    // The target assertion the existing tests never made — this is why the
+    // defect survived: they checked amount and bypass, never who was hit.
+    expect(dealt[0]!.target).toBe(owner);
+    expect(dealt[0]!.target).not.toBe(applier);
+  });
+
+  it("R-8.5: a Poison applied to A by B≠A ticks damage onto A and bypasses shields", () => {
+    const owner = 3 as EntityHandle;
+    const applier = 9 as EntityHandle;
+    const container = new StatusContainer(owner);
+    const { hooks, dealt } = recordingHooks(null);
+
+    container.applyStatus(
+      "Poison",
+      { sourceHandle: applier, sourceDamage: 100, nowTick: 0, element: "Physical" },
+      hooks,
+    );
+    container.tick(60, hooks); // first Poison tick interval
+
+    expect(dealt).toHaveLength(1);
+    expect(dealt[0]!.target).toBe(owner);
+    expect(dealt[0]!.bypass).toBe(true);
+  });
+});
+
+describe("Reused tick args are rewritten per instance, not shared stale (finding 93-4)", () => {
+  it("R-8.5: two Burn instances on one container both tick with their own S", () => {
+    // The container reuses ONE `tickScratch` args object across instances
+    // (finding 93-4: the per-instance args object + closure were removed from
+    // the hot path). If the scratch were not rewritten per instance, the second
+    // instance's tick would carry the first's `instance`/`tickDamage` — so the
+    // two dealt amounts are asserted to differ.
+    const owner = 3 as EntityHandle;
+    const container = new StatusContainer(owner);
+    const { hooks, dealt } = recordingHooks(null);
+
+    container.applyStatus(
+      "Burn",
+      { sourceHandle: 9 as EntityHandle, sourceDamage: 100, nowTick: 0, element: "Physical" },
+      hooks,
+    );
+    container.applyStatus(
+      "Burn",
+      { sourceHandle: 9 as EntityHandle, sourceDamage: 200, nowTick: 0, element: "Physical" },
+      hooks,
+    );
+    container.tick(30, hooks); // first Burn tick interval for both
+
+    expect(dealt).toHaveLength(2);
+    // 0.05 × S for each, in creation order — a stale reused scratch would make
+    // both equal.
+    expect(dealt[0]!.amount).toBeCloseTo(BURN_TICK_FRACTION * 100, 12);
+    expect(dealt[1]!.amount).toBeCloseTo(BURN_TICK_FRACTION * 200, 12);
+    expect(dealt[0]!.target).toBe(owner);
+    expect(dealt[1]!.target).toBe(owner);
+  });
+});
+
 describe("Tick formulas (R-8.5)", () => {
   it("R-8.5: Burn ticks 0.05 × S per instance, Poison 0.03 × S, captured once", () => {
     expect(BURN_TICK_FRACTION).toBe(0.05);

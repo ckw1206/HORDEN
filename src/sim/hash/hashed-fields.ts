@@ -68,7 +68,20 @@ export const HASH_STORE_ORDER: readonly StoreName[] = [
 export const HASHED_FIELDS = {
   Transform: ["pos", "rotY"],
   Velocity: ["vx", "vy", "vz", "grounded"],
-  Health: ["health", "maxHealth", "shield", "shieldMax", "regen"],
+  // `02` §7.4.1 declares `Health` "Yes — all fields". The five scalars alone are
+  // not all fields: `invulnerableUntilTick` (`R-7.5`) and `dyingUntilTick`
+  // (`R-7.6`) each decide a future tick (i-frame eligibility, despawn timing), so
+  // leaving them out let two worlds with different death/i-frame timing hash
+  // identically (review finding 91-2). They are folded here, from `HealthRow`.
+  Health: [
+    "health",
+    "maxHealth",
+    "shield",
+    "shieldMax",
+    "regen",
+    "invulnerableUntilTick",
+    "dyingUntilTick",
+  ],
   Player: ["controllerState", "dashState", "coyote", "buffer"],
   Enemy: ["archetypeId", "faction", "spawnAnchorIdx", "tier"],
   Boss: ["phaseFsmState", "phaseIndex", "moveIndex", "telegraphPhase"],

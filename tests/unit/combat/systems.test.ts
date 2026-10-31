@@ -119,4 +119,50 @@ describe("system behaviour (R-2.10, R-5.6)", () => {
     expect(harness.sim.targetRequests.length).toBe(0); // drained
     expect(target.get(0)!.targetHandle).toBe(idx(near)); // nearest of the two
   });
+
+  it("R-5.6: two requests in one tick each resolve against their own origin (finding 93-3 reuse guard)", () => {
+    // The system now reuses ONE mutable query object across requests instead of
+    // allocating a fresh literal per request (`AGENTS.md` §4). This guards the
+    // refactor: a reused query that failed to copy each request's origin/range
+    // would hand the second requester the first's answer. Requester 0 sits at
+    // the origin and must pick `left`; requester 1 sits at x=10 and must pick
+    // `right` — the two answers differ, so a leaked query is caught.
+    const harness = simFor();
+    const left = harness.sim.world.handles.alloc();
+    const right = harness.sim.world.handles.alloc();
+    installTransform(harness, [
+      { i: idx(left), x: 1, z: 0 },
+      { i: idx(right), x: 11, z: 0 },
+    ]);
+    const enemy = new SoAStore(["faction"]);
+    enemy.set(idx(left), { faction: 0 });
+    enemy.set(idx(right), { faction: 0 });
+    (harness.sim.world.stores as { byName: Map<string, unknown> }).byName.set("Enemy", enemy);
+    const target = new SoAStore(["targetHandle"]);
+    target.set(0, { targetHandle: 0 });
+    target.set(1, { targetHandle: 0 });
+    (harness.sim.world.stores as { byName: Map<string, unknown> }).byName.set("Target", target);
+
+    harness.sim.targetRequests.push({
+      requesterIndex: 0,
+      origin: { x: 0, y: 0, z: 0 },
+      rangeM: 100,
+      targetFilter: "enemy",
+      requireLineOfSight: false,
+      strategy: "nearest",
+    });
+    harness.sim.targetRequests.push({
+      requesterIndex: 1,
+      origin: { x: 10, y: 0, z: 0 },
+      rangeM: 100,
+      targetFilter: "enemy",
+      requireLineOfSight: false,
+      strategy: "nearest",
+    });
+
+    REGISTRY.run(harness.sim, harness.sim.world.input, "RUN_ACTIVE");
+
+    expect(target.get(0)!.targetHandle).toBe(idx(left));
+    expect(target.get(1)!.targetHandle).toBe(idx(right));
+  });
 });

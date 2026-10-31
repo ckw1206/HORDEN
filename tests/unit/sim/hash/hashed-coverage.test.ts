@@ -147,6 +147,10 @@ const STORE_FIELD_MUTATIONS: Readonly<Record<string, FieldMutation>> = {
   "Health.shield": { base: 1, mutated: 2 },
   "Health.shieldMax": { base: 1, mutated: 2 },
   "Health.regen": { base: 1, mutated: 2 },
+  // The two tick fields that decide a future tick (R-7.5, R-7.6); folded as of
+  // task 29 Fix 1 so a death/i-frame timing divergence moves the digest.
+  "Health.invulnerableUntilTick": { base: 1, mutated: 2 },
+  "Health.dyingUntilTick": { base: 1, mutated: 2 },
 
   "Player.controllerState": { base: 1, mutated: 2 },
   "Player.dashState": { base: 1, mutated: 2 },
@@ -401,7 +405,15 @@ describe("sim/hash: every field classified =hashed is actually folded (D-H1)", (
 const DESIGN_HASHED_FIELDS: Readonly<Record<string, readonly string[]>> = {
   Transform: ["pos", "rotY"], // 02 §7.4.1: pos, rotY (not prevPos)
   Velocity: ["vx", "vy", "vz", "grounded"], // "Velocity" — Yes
-  Health: ["health", "maxHealth", "shield", "shieldMax", "regen"], // "all fields"
+  Health: [
+    "health",
+    "maxHealth",
+    "shield",
+    "shieldMax",
+    "regen",
+    "invulnerableUntilTick",
+    "dyingUntilTick",
+  ], // "all fields" — §4.4 now declares the two tick fields too (amended 2026-10-31)
   Player: ["controllerState", "dashState", "coyote", "buffer"], // controller/dash state
   Enemy: ["archetypeId", "faction", "spawnAnchorIdx", "tier"],
   Boss: ["phaseFsmState", "phaseIndex", "moveIndex", "telegraphPhase"],

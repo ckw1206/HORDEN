@@ -62,16 +62,31 @@ export const TargetingSystem: SystemDef = {
     const out = createTargetResult();
     const world = buildTargetingWorld(sim, buffer);
 
+    // One query object reused across requests (`AGENTS.md` §4: no allocation on
+    // the fixed-timestep path). Fields are overwritten in place each iteration.
+    // `aimDir` is cleared to `undefined` when a request has none, matching the
+    // formerly-omitted optional property (`selectTargets` reads it only for
+    // `directional`); the narrow cast is required because
+    // `exactOptionalPropertyTypes` forbids assigning `undefined` to an optional
+    // property through its declared type.
+    const query: TargetingQuery = {
+      origin: { x: 0, y: 0, z: 0 },
+      rangeM: 0,
+      targetFilter: "enemy",
+      requireLineOfSight: false,
+      strategy: "nearest",
+    };
+    const mutableAimDir = query as { aimDir?: NonNullable<TargetingQuery["aimDir"]> | undefined };
     for (let i = 0; i < requests.length; i += 1) {
       const request = requests[i]!;
-      const query: TargetingQuery = {
-        origin: request.origin,
-        rangeM: request.rangeM,
-        targetFilter: request.targetFilter,
-        requireLineOfSight: request.requireLineOfSight,
-        strategy: request.strategy,
-        ...(request.aimDir === undefined ? {} : { aimDir: request.aimDir }),
-      };
+      query.origin.x = request.origin.x;
+      query.origin.y = request.origin.y;
+      query.origin.z = request.origin.z;
+      query.rangeM = request.rangeM;
+      query.targetFilter = request.targetFilter;
+      query.requireLineOfSight = request.requireLineOfSight;
+      query.strategy = request.strategy;
+      mutableAimDir.aimDir = request.aimDir;
       selectTargets(world, query, sim.world.rng.STREAM_COMBAT, out);
       writeTarget(sim, request.requesterIndex, out.handle);
     }
@@ -123,18 +138,27 @@ export function buildTargetingWorld(
   };
 }
 
-/** Write the resolved handle into the `Target` store's row for `index`. */
+/**
+ * Write the resolved handle into the `Target` store's row for `index`.
+ *
+ * **Hot path (`AGENTS.md` §4, finding 93-3).** `SoAStore.get` allocates a fresh
+ * row object, so the previous `set(index, { ...row, targetHandle })` allocated
+ * one object per request per tick. This uses the store's own hot-path read,
+ * `forEachRow`, which hands back a single reusable scratch row written in place;
+ * the resolved handle is merged into that scratch row and written straight back.
+ * No per-request allocation.
+ */
 function writeTarget(sim: Sim, index: number, handle: EntityHandle | null): void {
   const target = sim.world.stores.byName.get("Target") as
     | {
-        get(i: number): Record<string, number> | undefined;
+        forEachRow(fn: (i: number, row: Record<string, number>) => void): void;
         set(i: number, row: Record<string, number>): void;
       }
     | undefined;
   if (target === undefined) return;
-  const row = target.get(index);
-  if (row === undefined) return;
-  // `SoAStore.get` returns a fresh object, so a mutation would be lost: write a
-  // full row back, merging the resolved handle over the existing fields.
-  target.set(index, { ...row, targetHandle: handle ?? 0 });
+  target.forEachRow((i, row) => {
+    if (i !== index) return;
+    row.targetHandle = handle ?? 0;
+    target.set(i, row);
+  });
 }
