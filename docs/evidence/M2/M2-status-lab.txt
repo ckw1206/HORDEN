@@ -19,6 +19,6 @@ periodic ticks (R-8.5) — who received each:
   tick=60 kind=Poison targetIndex=10 amount=3
   tick=60 kind=Poison targetIndex=10 amount=3
 
-png: docs/evidence/M2/M2-status-lab.png (14783 bytes)
+png: docs/evidence/M2/M2-status-lab.png (14475 bytes)
 json: docs/evidence/M2/M2-status-lab.json (tapeId=M2-status-lab seed=1592590338 checkpoints=3)
 produced by: pnpm feel --lab status

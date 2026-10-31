@@ -72,9 +72,11 @@ function rngFactory(): RngFactory {
 }
 
 function deps(): SimDeps {
+  // Events are not under test here; the sink accepts them into a throwaway array.
+  const events: GameEvent[] = [];
   const sink: EventSink = {
-    emit<K extends EventKind>(_event: GameEvent<K>): void {
-      // Events are not under test here; the sink only needs to accept them.
+    emit<K extends EventKind>(event: GameEvent<K>): void {
+      events.push(event as GameEvent);
     },
   };
   return {
