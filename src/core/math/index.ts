@@ -1,3 +1,45 @@
-// `core/math` barrel (10-modules.md §4.1). Empty until Task 3 places the
-// vector/scalar math and capsule/AABB primitives here.
-export {};
+/**
+ * `core/math` — vector/scalar math, clamps, capsule/AABB primitives
+ * (10-modules.md §3.2). Pure helpers only; no gameplay.
+ */
+
+/** 2-component vector (`10` §3.2 exports `Vec2`). */
+export interface Vec2 {
+  x: number;
+  y: number;
+}
+
+/** 3-component vector (`10` §3.2 exports `Vec3`). */
+export interface Vec3 {
+  x: number;
+  y: number;
+  z: number;
+}
+
+/**
+ * Normalization epsilon (R-18.18). A vector whose magnitude is below this
+ * value normalizes to zero rather than producing NaN.
+ */
+export const EPS_NORM = 1e-6;
+
+/** Clamp `value` into the inclusive range `[min, max]`. */
+export function clamp(value: number, min: number, max: number): number {
+  if (value < min) return min;
+  if (value > max) return max;
+  return value;
+}
+
+/** Move `current` toward `target` by at most `maxDelta`, never overshooting. */
+export function moveTowards(current: number, target: number, maxDelta: number): number {
+  const delta = target - current;
+  if (delta > 0) return current + Math.min(delta, maxDelta);
+  if (delta < 0) return current - Math.min(-delta, maxDelta);
+  return target;
+}
+
+/** Normalize a `Vec2`; returns zero when magnitude is below `EPS_NORM` (R-18.18). */
+export function normalize(v: Vec2): Vec2 {
+  const magnitude = Math.hypot(v.x, v.y);
+  if (magnitude < EPS_NORM) return { x: 0, y: 0 };
+  return { x: v.x / magnitude, y: v.y / magnitude };
+}
