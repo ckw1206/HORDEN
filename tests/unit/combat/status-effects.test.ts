@@ -188,7 +188,10 @@ describe("Poison bypasses shields, Burn does not (R-7.3)", () => {
     // module that passes the wrong `bypassShield` is what this test catches.
     // (A fixture that hardcodes `bypass` would pass even if the module were
     // wrong — the mirror danger `AGENTS.md` §6 warns about.)
-    function tickThroughModule(kind: "Poison" | "Burn"): { absorbed: number; healthDamage: number } {
+    function tickThroughModule(kind: "Poison" | "Burn"): {
+      absorbed: number;
+      healthDamage: number;
+    } {
       const container = new StatusContainer();
       const target = 1 as EntityHandle;
       let result = { absorbed: 0, healthDamage: 0 };
