@@ -58,7 +58,7 @@ import { NULL_HANDLE } from "@/core/ecs";
 import type { Sim } from "../bootstrap";
 
 /** The packed lanes of one `entities` row (`02` §9.1). */
-export const LANES_PER_ENTITY = 7;
+const LANES_PER_ENTITY = 7;
 
 /**
  * Default buffer capacity in entity rows. The positioned population is bounded
@@ -66,7 +66,7 @@ export const LANES_PER_ENTITY = 7;
  * 1024 rows covers a wall ahead with one capacity grow for a full wave, and the
  * buffers are reused thereafter.
  */
-export const DEFAULT_SNAPSHOT_CAPACITY = 1024;
+const DEFAULT_SNAPSHOT_CAPACITY = 1024;
 
 /** A `Transform` row as the snapshot reads it (`02` §4.4: `pos`, `rotY`). */
 interface TransformRow {
@@ -320,10 +320,9 @@ function grow(state: RenderSnapshotState, count: number): void {
 
 /**
  * Build the per-sim double-buffered state: two buffers and two `RenderSnapshot`
- * objects allocated once (`02` §9.1 "buffers allocated once and reused"). Exposed
- * for tests that assert identity stability and growth accounting.
+ * objects allocated once (`02` §9.1 "buffers allocated once and reused").
  */
-export function createSnapshotState(capacity: number): RenderSnapshotState {
+function createSnapshotState(capacity: number): RenderSnapshotState {
   const makeBuffer = (): SnapshotBuffer => ({
     entities: new Float32Array(capacity * LANES_PER_ENTITY),
     entityHandles: new Float64Array(capacity),
