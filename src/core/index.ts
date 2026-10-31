@@ -22,8 +22,14 @@ export type {
 } from "@/core/contracts";
 export type { Rng, RngStream, RngStreams, RngFactory, RngStreamName, SplitMix64 } from "@/core/rng";
 export { STREAM_SIM, STREAM_COMBAT, STREAM_LOOT, STREAM_CHOICE, STREAM_COSMETIC } from "@/core/rng";
-export type { PerfCounters } from "@/core/perf";
-export { createPerfCounters, snapshotPerfCounters, PERF_COUNTER_KEYS } from "@/core/perf";
+export type { PerfCounters, PerfCounterSink } from "@/core/perf";
+export {
+  PerfCountersStore,
+  createPerfCounters,
+  createPerfCountersStore,
+  snapshotPerfCounters,
+  PERF_COUNTER_KEYS,
+} from "@/core/perf";
 export type { Vec2, Vec3 } from "@/core/math";
 export { EPS_NORM, clamp, moveTowards, normalize } from "@/core/math";
 export { ContentValidationError, SimInvariantError } from "@/core/errors";

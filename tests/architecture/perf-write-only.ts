@@ -97,3 +97,31 @@ export function detectCounterReads(file: string, source: string): CounterRead[] 
   visit(sourceFile);
   return found;
 }
+
+/** The read-side names a sim file must never reach (the cast residual backstop). */
+const READ_SIDE_NAMES: readonly RegExp[] = [
+  /\bPerfCountersStore\b/, // the concrete read-capable class (`snapshot`)
+  /\bsnapshotPerfCounters\b/, // the L0 snapshot helper
+  /\.snapshot\s*\(/, // the store's read method
+];
+
+/**
+ * Detect a sim file reaching the **read side** of the profiler (`13` §11.4,
+ * `R-16.3`). The type system already makes a read through `sim.perf`
+ * impossible; this is the backstop for the one residual class — an explicit `as`
+ * cast or a direct import of the read-capable shape. `createPerfCountersStore`
+ * and `PerfCounterSink` (the legal write surface) are not matched: the `\b`
+ * anchors keep the substring inside `createPerfCountersStore` out.
+ */
+export function detectReadSideEscapes(file: string, source: string): CounterRead[] {
+  const found: CounterRead[] = [];
+  const lines = source.split("\n");
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i]!;
+    if (line.trimStart().startsWith("//") || line.trimStart().startsWith("*")) continue;
+    if (READ_SIDE_NAMES.some((re) => re.test(line))) {
+      found.push({ file, line: i + 1, text: line.trim() });
+    }
+  }
+  return found;
+}

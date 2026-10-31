@@ -34,7 +34,7 @@
 import type { ContentRegistry } from "@/content/registry";
 import type { RunMode, SessionPhase } from "@/core/content-enums";
 import type { EventSink } from "@/core/contracts";
-import { createPerfCounters, type PerfCounters } from "@/core/perf";
+import { createPerfCountersStore, type PerfCounterSink } from "@/core/perf";
 import type { InputFrame } from "@/core/input";
 import type { RngFactory, RngStreams } from "@/core/rng";
 import type { Vec3 } from "@/core/math";
@@ -244,9 +244,11 @@ export interface Sim {
    * make profiling non-deterministic). Sim code increments it; nothing in `sim`
    * reads it (`13` §11.4) — the snapshot publisher refreshes the derived counts
    * once per published frame, and the overlay reads them through `core/perf`'s
-   * frozen copy.
+   * frozen copy. Typed as `PerfCounterSink`, not `PerfCounters`: only
+   * `void`-returning set methods are reachable, so a sim read is a compile error
+   * (T34 Fix 3 — a type-level guarantee, not a text scan).
    */
-  readonly perf: PerfCounters;
+  readonly perf: PerfCounterSink;
 }
 
 /**
@@ -324,6 +326,6 @@ export function createSim(deps: SimDeps): Sim {
     clock: deps.clock,
     events: deps.events,
     targetRequests: [],
-    perf: createPerfCounters(),
+    perf: createPerfCountersStore(),
   };
 }
