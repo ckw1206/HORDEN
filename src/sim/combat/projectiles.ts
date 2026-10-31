@@ -333,8 +333,12 @@ function steerToward(projectile: Projectile, target: Vec3 | null): void {
   const toX = target.x - projectile.position.x;
   const toY = target.y - projectile.position.y;
   const toZ = target.z - projectile.position.z;
-  const toLen = Math.hypot(toX, toY, toZ);
-  const vLen = Math.hypot(projectile.velocity.x, projectile.velocity.y, projectile.velocity.z);
+  const toLen = Math.sqrt(toX * toX + toY * toY + toZ * toZ); // R-16.6: sqrt, not hypot
+  const vLen = Math.sqrt(
+    projectile.velocity.x * projectile.velocity.x +
+      projectile.velocity.y * projectile.velocity.y +
+      projectile.velocity.z * projectile.velocity.z,
+  ); // R-16.6: sqrt, not hypot
   if (toLen < EPS_NORM || vLen < EPS_NORM) return;
   const desiredX = toX / toLen;
   const desiredY = toY / toLen;
@@ -344,7 +348,19 @@ function steerToward(projectile: Projectile, target: Vec3 | null): void {
     (projectile.velocity.y / vLen) * desiredY +
     (projectile.velocity.z / vLen) * desiredZ;
   // Angle from current heading to the desired heading, clamped to [0, π].
-  const angle = Math.acos(Math.max(-1, Math.min(1, dot)));
+  // `R-16.6`: the permitted transcendental set is exactly `sin`, `cos`, `atan2`,
+  // `sqrt` — `acos` is **forbidden**. The angle is recovered with `atan2` over the
+  // cross/dot pair, `atan2(‖a×b‖, a·b)`, which is the rule's own sanctioned
+  // "vector-to-angle conversion" use.
+  const cx0 = projectile.velocity.x / vLen;
+  const cy0 = projectile.velocity.y / vLen;
+  const cz0 = projectile.velocity.z / vLen;
+  const crX = cy0 * desiredZ - cz0 * desiredY;
+  const crY = cz0 * desiredX - cx0 * desiredZ;
+  const crZ = cx0 * desiredY - cy0 * desiredX;
+  const crLen = Math.sqrt(crX * crX + crY * crY + crZ * crZ);
+  const dotClamped = Math.max(-1, Math.min(1, dot));
+  const angle = Math.atan2(crLen, dotClamped);
   const maxTurn = HOMING_TURN_RATE_RAD_PER_S * DT_S;
   if (angle <= maxTurn || angle < EPS_NORM) {
     projectile.velocity.x = desiredX * vLen;
@@ -365,7 +381,7 @@ function steerToward(projectile: Projectile, target: Vec3 | null): void {
   const nx = s0 * cx + s1 * desiredX;
   const ny = s0 * cy + s1 * desiredY;
   const nz = s0 * cz + s1 * desiredZ;
-  const nLen = Math.hypot(nx, ny, nz);
+  const nLen = Math.sqrt(nx * nx + ny * ny + nz * nz); // R-16.6: sqrt, not hypot
   if (nLen < EPS_NORM) return;
   projectile.velocity.x = (nx / nLen) * vLen;
   projectile.velocity.y = (ny / nLen) * vLen;
