@@ -1,0 +1,69 @@
+import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { relative } from "node:path";
+import { sourceFiles } from "./import-graph";
+import { detectCounterReads } from "./perf-write-only";
+
+/**
+ * The `PerfCounters` write-only rule (`13` §11.2/§11.4, `R-16.3`; `AGENTS.md`
+ * §3: *"if a check does not exist yet, writing it is part of the change that
+ * needs it"*). T30's review proved the rule had no check by inserting a sim
+ * function that **read** a counter and branched on it, with every architecture
+ * test still green.
+ *
+ * **Both directions are asserted** (`AGENTS.md` §6):
+ *  - the real `src/sim/**` tree must contain **no** counter read (green);
+ *  - a planted read must be **found** (red) — a check that never fails is the
+ *    defect this replaces;
+ *  - the legitimate write path must **not** be flagged (the over-broad failure
+ *    direction).
+ */
+describe("PerfCounters write-only (13 §11.2, R-16.3)", () => {
+  it("no src/sim source reads a perf counter", () => {
+    const violations = sourceFiles("src")
+      .filter((f) => f.startsWith("src/sim/"))
+      .flatMap((f) => detectCounterReads(f, readFileSync(f, "utf8")));
+
+    expect(
+      violations.map((v) => `${v.file}:${v.line} ${v.text}`),
+      "sim systems increment counters; they never read one (R-16.3)",
+    ).toEqual([]);
+  });
+
+  it("finds a planted counter READ used in a branch (the red direction)", () => {
+    const source = `
+      export function tuned(perf: PerfCounters): number {
+        if (perf.hotPathAllocs > 0) return 60;
+        return 30;
+      }
+    `;
+    const reads = detectCounterReads("src/sim/systems/planted.ts", source);
+    expect(reads.length).toBeGreaterThan(0);
+    expect(reads[0]!.text).toContain("perf.hotPathAllocs");
+  });
+
+  it("does not flag the legitimate write path (the over-broad direction)", () => {
+    const source = `
+      export function record(perf: PerfCounters, live: number): void {
+        perf.activeEntities = live;
+        perf.activeProjectiles = 0;
+        perf.projectileDroppedSpawns += 1;
+        perf.poolGrowthEvents = perf.poolGrowthEvents;
+      }
+    `;
+    const reads = detectCounterReads("src/sim/systems/writer.ts", source);
+    // `perf.poolGrowthEvents = perf.poolGrowthEvents` is a self-assignment whose
+    // LEFT side is a write; the RIGHT side is a read and IS flagged — a write
+    // that reads its own value is still a read. So exactly one read is expected,
+    // and none of the plain writes are.
+    expect(reads.map((r) => r.text)).toEqual(["perf.poolGrowthEvents"]);
+  });
+
+  it("the write only source in the tree is the snapshot producer's refresh", () => {
+    const file = sourceFiles("src").find((f) => f.endsWith("publish-render-snapshot.ts"));
+    expect(file, "the sim's write side lives in publish-render-snapshot.ts").toBeDefined();
+    const text = readFileSync(file!, "utf8");
+    // The write side is present (assignments to counters) and reads none.
+    expect(detectCounterReads(relative(".", file!), text)).toEqual([]);
+  });
+});

@@ -21,3 +21,13 @@ export {
   type DevDebugHost,
 } from "./debug-host";
 export { buildAllowsOverlay, mountDevOverlay, urlRequestsOverlay } from "./dev-entry";
+// The §11.3 feel-check harness's driver and mount (15 §11.3.1, §11.3.3; M2).
+export { buildLabSim, driveHit, mountFeelHarness, LAB_NEUTRAL_INPUT } from "./feel-harness";
+export { buildLabObservation } from "./lab-observation";
+export type {
+  LabObservation,
+  DamageLabObservation,
+  StatusLabObservation,
+  LabStackObservation,
+  LabPeriodicTick,
+} from "./lab-observation";

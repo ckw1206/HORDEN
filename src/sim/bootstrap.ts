@@ -34,6 +34,7 @@
 import type { ContentRegistry } from "@/content/registry";
 import type { RunMode, SessionPhase } from "@/core/content-enums";
 import type { EventSink } from "@/core/contracts";
+import { createPerfCounters, type PerfCounters } from "@/core/perf";
 import type { InputFrame } from "@/core/input";
 import type { RngFactory, RngStreams } from "@/core/rng";
 import type { Vec3 } from "@/core/math";
@@ -236,6 +237,16 @@ export interface Sim {
    * such row, and the state hash folds the world, not the sim).
    */
   readonly targetRequests: TargetRequest[];
+  /**
+   * The write-only profiler counters (`13` §11.4, `core/perf`). Occupies `Sim`
+   * rather than `World` because it is **not gameplay state** and must never be
+   * hashed (`R-16.5` folds the world; a counter that moved the state hash would
+   * make profiling non-deterministic). Sim code increments it; nothing in `sim`
+   * reads it (`13` §11.4) — the snapshot publisher refreshes the derived counts
+   * once per published frame, and the overlay reads them through `core/perf`'s
+   * frozen copy.
+   */
+  readonly perf: PerfCounters;
 }
 
 /**
@@ -313,5 +324,6 @@ export function createSim(deps: SimDeps): Sim {
     clock: deps.clock,
     events: deps.events,
     targetRequests: [],
+    perf: createPerfCounters(),
   };
 }
