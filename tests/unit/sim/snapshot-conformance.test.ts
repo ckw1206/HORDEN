@@ -164,13 +164,21 @@ describe("02 §9.1 — no allocation on the publisher path (AGENTS.md §4, Defec
     const stores = new Map<string, unknown>([["Transform", transformStore(rows)]]);
     const sim = simStub(stores, handlesStub(new Map([[7, 0]])));
 
+    // Publish twice so both buffers have seen the batch and cached their views.
+    publishRenderSnapshot(sim as never, 0);
     publishRenderSnapshot(sim as never, 0);
     const state = renderSnapshotState(sim as never);
+    const firstViews = state.buffers.map((b) => b.entitiesView);
 
     for (let i = 0; i < 500; i += 1) publishRenderSnapshot(sim as never, 0);
 
     // No capacity grow, so no array was reallocated on any of the 500 frames.
     expect(state.growthEvents).toBe(0);
+    // The exact-count views are cached, not rebuilt each frame: a stable
+    // population allocates nothing on the publisher path (AGENTS.md §4).
+    for (let i = 0; i < state.buffers.length; i += 1) {
+      expect(state.buffers[i]!.entitiesView).toBe(firstViews[i]);
+    }
   });
 
   it("reports a capacity grow, and keeps identity, when a batch exceeds capacity", () => {

@@ -95,10 +95,19 @@ interface HandlesReadStore {
   handleAt?(index: number): EntityHandle;
 }
 
-/** One half of the double buffer: the arrays a snapshot object points at. */
+/** One half of the double buffer: the arrays and live views a snapshot points at. */
 interface SnapshotBuffer {
   entities: Float32Array;
   entityHandles: Float64Array;
+  /**
+   * The exact-count views handed to render. `subarray` allocates a small view
+   * object, so it is cached here and rebuilt only when the row count changes —
+   * a stable population (the common steady state) allocates nothing per frame
+   * (`AGENTS.md` §4).
+   */
+  rows: number;
+  entitiesView: Float32Array;
+  handlesView: Float64Array;
 }
 
 /** The per-sim double-buffered publisher state. */
@@ -169,9 +178,15 @@ export function publishRenderSnapshot(sim: Sim, alpha: number): RenderSnapshot {
   }
 
   // Expose exactly the row count: a longer view would hand render stale rows
-  // from a previous, larger batch. `subarray` is a view, not a copy — no alloc.
-  const liveEntities = entities.subarray(0, count * LANES_PER_ENTITY);
-  const liveHandles = entityHandles.subarray(0, count);
+  // from a previous, larger batch. The views are cached and rebuilt only when
+  // `count` changes, so a stable population allocates nothing here.
+  if (back.rows !== count) {
+    back.entitiesView = entities.subarray(0, count * LANES_PER_ENTITY);
+    back.handlesView = entityHandles.subarray(0, count);
+    back.rows = count;
+  }
+  const liveEntities = back.entitiesView;
+  const liveHandles = back.handlesView;
 
   const playerRow = transform?.get?.(PLAYER_SLOT_INDEX);
 
@@ -313,6 +328,9 @@ function grow(state: RenderSnapshotState, count: number): void {
   for (const buffer of state.buffers) {
     buffer.entities = new Float32Array(capacity * LANES_PER_ENTITY);
     buffer.entityHandles = new Float64Array(capacity);
+    buffer.rows = -1;
+    buffer.entitiesView = buffer.entities.subarray(0, 0);
+    buffer.handlesView = buffer.entityHandles.subarray(0, 0);
   }
   state.capacity = capacity;
   state.growthEvents += 1;
@@ -323,15 +341,22 @@ function grow(state: RenderSnapshotState, count: number): void {
  * objects allocated once (`02` §9.1 "buffers allocated once and reused").
  */
 function createSnapshotState(capacity: number): RenderSnapshotState {
-  const makeBuffer = (): SnapshotBuffer => ({
-    entities: new Float32Array(capacity * LANES_PER_ENTITY),
-    entityHandles: new Float64Array(capacity),
-  });
+  const makeBuffer = (): SnapshotBuffer => {
+    const entities = new Float32Array(capacity * LANES_PER_ENTITY);
+    const entityHandles = new Float64Array(capacity);
+    return {
+      entities,
+      entityHandles,
+      rows: 0,
+      entitiesView: entities.subarray(0, 0),
+      handlesView: entityHandles.subarray(0, 0),
+    };
+  };
   const emptySnapshot = (buffer: SnapshotBuffer): RenderSnapshot => ({
     tick: -1,
     alpha: 0,
-    entities: buffer.entities.subarray(0, 0),
-    entityHandles: buffer.entityHandles.subarray(0, 0),
+    entities: buffer.entitiesView,
+    entityHandles: buffer.handlesView,
     player: { handle: NULL_HANDLE, x: 0, y: 0, z: 0, rotY: 0, grounded: true },
     lockOnHandle: null,
     bosses: [],
