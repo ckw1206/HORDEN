@@ -70,12 +70,19 @@ export interface StatusSource {
 export interface StatusWorldHooks {
   /** Nearest enemy to `targetHandle` within `range` metres, else `null` (`R-8.3`). */
   readonly nearestEnemyWithin: (targetHandle: EntityHandle, range: number) => EntityHandle | null;
-  /** Queue a damage instance against `target` (the system's damage path, `R-8.5`). */
+  /**
+   * Queue a damage instance against `target` (the system's damage path, `R-8.5`).
+   * `kind` is the `EffectKind` of the **instance that produced this damage**, so a
+   * caller can attribute the hit to the status the sim actually ticked rather
+   * than infer it from a loop variable (the T34 finding: a shared `currentKind`
+   * mislabelled every periodic tick as the last-applied kind).
+   */
   readonly dealDamageTo: (
     target: EntityHandle,
     amount: number,
     element: Element,
     bypassShield: boolean,
+    kind: EffectKind,
   ) => void;
 }
 
@@ -124,7 +131,15 @@ export class StatusContainer {
       nowTick: 0,
       tickDamage: 0,
       dealDamage: (damage: number, element: Element, bypassShield: boolean): void => {
-        this.tickHooks?.dealDamageTo(this.ownerHandle, damage, element, bypassShield);
+        // The kind is the sim's own truth: `args.instance` is the due instance the
+        // tick loop wrote just before calling this instance's `onTick`.
+        this.tickHooks?.dealDamageTo(
+          this.ownerHandle,
+          damage,
+          element,
+          bypassShield,
+          this.tickScratch.instance.kind,
+        );
       },
     };
   }
@@ -320,7 +335,11 @@ export class StatusContainer {
       targetHandle: this.ownerHandle,
       nowTick,
       nearestEnemyWithin: hooks?.nearestEnemyWithin ?? (() => null),
-      dealDamageTo: hooks?.dealDamageTo ?? (() => undefined),
+      // The apply-arc hook (`R-8.3` Shock) carries no kind of its own — it is the
+      // applying instance's effect, not a periodic tick — so adapt the 5-arg
+      // world hook down to `StatusApplyArgs`'s 4-arg shape.
+      dealDamageTo: (target, amount, element, bypassShield): void =>
+        hooks?.dealDamageTo(target, amount, element, bypassShield, instance.kind),
     };
   }
 

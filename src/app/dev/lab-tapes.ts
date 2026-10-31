@@ -91,8 +91,9 @@ export const DAMAGE_LAB_TAPE: LabTape = {
 
 /**
  * The status lab's tape: Burn ×2, Shock ×3 and Poison ×2 through the sim's own
- * container (`R-8.4`), 35 container ticks so Burn's 30-tick `R-8.5` periodic
- * fires, then a warm-up window for the checkpoints.
+ * container (`R-8.4`), 65 container ticks so Burn's 30-tick and Poison's 60-tick
+ * `R-8.5` periodic ticks both fire — which is what makes a misattributed kind
+ * visible — then a warm-up window for the checkpoints.
  */
 export const STATUS_LAB_TAPE: LabTape = {
   tapeId: "M2-status-lab",
@@ -108,7 +109,7 @@ export const STATUS_LAB_TAPE: LabTape = {
         { kind: "Shock", count: 3 },
         { kind: "Poison", count: 2 },
       ],
-      ticks: 35,
+      ticks: 65,
     },
   ],
 };

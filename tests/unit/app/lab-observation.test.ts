@@ -55,4 +55,27 @@ describe("app/dev lab observation — the measured lab numbers", () => {
       expect(inst.remainingTicks).toBeGreaterThan(0);
     }
   });
+
+  /**
+   * T34 Fix 1 — the mislabelled-tick regression. Burn's tick interval is 30
+   * ticks and Poison's is 60 (`burn.ts`, `poison.ts`), so in the 65-tick tape a
+   * tick at tick 30 can only be Burn and a tick at tick 60 can only be Poison.
+   * Before the fix the lab attributed every tick to a shared `currentKind` set
+   * during application — the last-applied kind, Poison — so the tick-30 lines
+   * read `kind=Poison`. This asserts attribution by interval, not by order.
+   */
+  it("status lab: attributes each periodic tick to the kind whose interval fired", () => {
+    const obs = buildLabObservation("status");
+    const at = (tick: number) => obs.periodicTicks.filter((t) => t.tick === tick);
+
+    // Burn fired at tick 30 (its 30-tick interval); two Burn instances exist.
+    const burnTick30 = at(30);
+    expect(burnTick30.length).toBe(2);
+    for (const t of burnTick30) expect(t.kind).toBe("Burn");
+
+    // Poison fired at tick 60 (Burn also fires again at 60: 30, then 60), so the
+    // tick-60 set holds both kinds — and it must, because both intervals cross.
+    const tick60 = at(60);
+    expect(tick60.map((t) => t.kind).sort()).toEqual(["Burn", "Burn", "Poison", "Poison"]);
+  });
 });

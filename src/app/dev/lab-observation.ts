@@ -160,11 +160,12 @@ const STATUS_TAPE: readonly { readonly kind: EffectKind; readonly applications: 
 
 /**
  * How many ticks the status tape advances. Burn's tick interval is 30 ticks
- * (`burn.ts`), so the tape must cross it for a periodic tick to fire; 35 gives
- * one clean fire with room to spare, and Burn's 240-tick duration keeps the
- * instances alive so the countdown is still observable.
+ * (`burn.ts`) and Poison's is 60 (`poison.ts`), so the tape must cross both for
+ * each to fire at least once; 65 lets Burn fire twice and Poison once, which is
+ * what makes a misattributed kind visible. Burn's 240-tick duration and Poison's
+ * 360 keep the instances alive so the countdown is still observable.
  */
-const STATUS_TAPE_TICKS = 35;
+const STATUS_TAPE_TICKS = 65;
 
 /** The owner the status container is attached to (a fixture target slot). */
 const STATUS_OWNER_INDEX = 10;
@@ -185,17 +186,19 @@ function runStatusTape(): StatusLabObservation {
   const container = store.containerFor(allocHandle(STATUS_OWNER_INDEX, 0));
 
   const received: LabPeriodicTick[] = [];
-  let currentKind: EffectKind = "Burn";
   let currentTick = 0;
   const hooks: StatusWorldHooks = {
     nearestEnemyWithin: () => null,
-    dealDamageTo: (target: number, amount: number): void => {
-      received.push({ kind: currentKind, tick: currentTick, targetIndex: target, amount });
+    // The tick's `kind` comes from the hook, which the container fills from the
+    // due instance it actually ticked (`status.ts`). The lab does not infer the
+    // kind from a loop variable — the T34 finding showed a shared `currentKind`
+    // mislabelled every periodic tick as the last-applied kind.
+    dealDamageTo: (target: number, amount: number, _element, _bypass, kind): void => {
+      received.push({ kind, tick: currentTick, targetIndex: target, amount });
     },
   };
 
   for (const entry of STATUS_TAPE) {
-    currentKind = entry.kind;
     const source: StatusSource = {
       sourceHandle: null,
       sourceDamage: 100,
