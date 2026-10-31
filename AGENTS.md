@@ -306,23 +306,23 @@ by exhaustion.
 
 ## 10. Running things
 
-<!-- THIS TABLE IS A DECLARED TODO, NOT A WORKING SURFACE.
+<!-- HistORICAL RECORD — how this table came to exist. Superseded by the table below.
 
-     The repo exists — `package.json`, `package-lock.json`, `node_modules/` and
-     `tools/webgl-probe.js` are all on disk. What does not exist is any runnable command.
-
-     Measured state (read from `package.json`): the only script is
+     As measured at `cb4a819` (historical, before Task 1), NOT a description of the repo
+     now: the repo had `package.json`, `package-lock.json`, `node_modules/` and
+     `tools/webgl-probe.js` on disk, and no runnable command. The only script was the
+     npm-init default, which deliberately failed:
        "test": "echo \"Error: no test specified\" && exit 1"
-     — the npm-init default, which deliberately fails. There is no `build`, `dev`, `lint`,
-     `typecheck` or determinism script, and there is no `src/` tree.
+     There was no `build`, `dev`, `lint`, `typecheck` or determinism script, and no `src/`
+     tree.
 
-     So this table COULD NOT BE FILLED until the toolchain landed. It now has: Task 1 added
-     the scripts below to `package.json` and converted the repo to TypeScript + Vite. Each
-     command in the table was run in that change and its output recorded; inventing a value
-     would still be fake functionality (§5), so the rows name only scripts that exist.
+     So this table COULD NOT BE FILLED then, and inventing values for it would have been
+     fake functionality (§5). Task 1 has since landed the toolchain: the scripts below are
+     in `package.json`, the repo is TypeScript + Vite, and each command in the table was run
+     in that change with its output recorded.
 
      Until Task 1 landed, NOTHING IN THIS REPO COULD BE RUN — including the tests §9
-     requires. That was a known, dated gap, not an oversight. Two policies were waiting on
+     required. That was a known, dated gap, not an oversight. Two policies were waiting on
      it and remain outstanding hand-offs cited by name:
      `19-client-security.md` §8 item 1 ("This document therefore cannot cite a single real
      command") and `docs/deploy.md` §1.2, which reports no `build`, no `dev` and no real
@@ -336,11 +336,13 @@ by exhaustion.
 | Run the full test suite | `pnpm run test` (Vitest; excludes `tests/browser/**`) |
 | Run one test file | `pnpm run test -- <path>` (e.g. `pnpm run test -- src/foo.test.ts`) |
 | Lint / typecheck / format | `pnpm run lint` · `pnpm run typecheck` · `pnpm run format` |
+| Boundary / import-graph check | `pnpm run depcruise` (dependency-cruiser over `src/`; also run by `pnpm run lint`) |
 | Determinism check | `<command>` (fixed seed, replay, compare state hash) — **TODO (M1)**; `15` §5 M1 owns `tests/determinism/**` |
 
 **Do not guess a command to fill a row.** A command that was never run is fabricated evidence
-(§6). If a task needs one of these before M0 has landed, report it as blocked rather than
-substituting an approximation, and say which row is missing.
+(§6). Every row above is measured except the determinism check, which is **TODO (M1)** and
+owned by `15` §5 M1 (`tests/determinism/**`). If a task needs that row before M1 lands,
+report it as blocked rather than substituting an approximation, and say which row is missing.
 
 ### 10.1 Research before deciding (owner instruction, 2026-10-30)
 

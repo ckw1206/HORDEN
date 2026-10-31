@@ -4,6 +4,18 @@
  * §6.2. The path-shaped rules (deep imports, cycles) live in
  * dependency-cruiser.config.cjs.
  *
+ * IMPORTANT — the `boundaries` plugin here is ADVISORY, not enforcing. As pinned
+ * (eslint-plugin-boundaries 4.2.2), the plugin resolves imports through
+ * `eslint-module-utils/resolve`, which uses Node's resolver by default. It therefore
+ * does NOT resolve TypeScript path aliases (`@/render/...`) or extensionless relative
+ * specifiers (`../../render/scene`), so it does NOT catch a layer violation in either
+ * form. Measured: with `src/sim/probe/probe.ts` importing `../render/scene/index` (relative)
+ * or `@/render/scene` (alias), `pnpm exec eslint src` reports no boundary error.
+ * dependency-cruiser.config.cjs is the half that actually enforces the layer rules, and it
+ * is wired into the gate via `pnpm run lint` -> `pnpm run depcruise`. Making this plugin
+ * enforcing would require adding an `import/resolver` (eslint-import-resolver-typescript),
+ * which is not in Task 1's dependency scope.
+ *
  * @type {import('eslint').Linter.Config}
  */
 module.exports = {
