@@ -1,0 +1,49 @@
+/**
+ * `sim/ecs/lifecycle` — deferred destruction (10-modules.md §3.2, L2).
+ *
+ * `02` §4.3: removal cannot happen mid-iteration. A system calls
+ * `queue.destroy(handle)`, which appends to the destroy queue; the drain runs
+ * at the documented point (CleanupSystem, last in the tick, `02` §5.3) and is
+ * the only place a slot is actually freed. That keeps a system iterating a
+ * store in ascending-index order safe (R-2.11) and keeps cross-references by
+ * handle valid for the whole tick.
+ *
+ * The queue is a plain array drained from the front (FIFO), so the apply order
+ * is exactly the request order — no key-order dependence (R-16.4).
+ *
+ * This module holds identity and lifecycle only. It does **not** emit
+ * `EntityDespawned` (that belongs to the tick's event sink, an M1 T3 seam) and
+ * it does **not** own the `DYING` window (a combat rule, out of T2's scope).
+ */
+
+import type { EntityHandle } from "@/core/ecs";
+import type { EntityTable } from "./entity";
+
+/** The two-phase destroy queue (`02` §4.3). */
+export class DestroyQueue {
+  private queue: EntityHandle[] = [];
+
+  /** Append a handle to the destroy queue; the slot is untouched until drain. */
+  destroy(handle: EntityHandle): void {
+    this.queue.push(handle);
+  }
+
+  /**
+   * Drain the queue in FIFO order, freeing each still-live slot in the table
+   * (`02` §4.3). Returns the handles actually despawned, in request order. A
+   * handle already dead is skipped, so a slot is never freed twice.
+   */
+  drain(table: EntityTable): EntityHandle[] {
+    const despawned: EntityHandle[] = [];
+    for (const handle of this.queue) {
+      if (table.free(handle)) despawned.push(handle);
+    }
+    this.queue.length = 0;
+    return despawned;
+  }
+
+  /** Number of handles awaiting drain. */
+  get pendingCount(): number {
+    return this.queue.length;
+  }
+}

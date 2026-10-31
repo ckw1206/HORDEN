@@ -79,7 +79,7 @@ export class EntityTable {
     const handles: EntityHandle[] = [];
     for (let index = 1; index < this.alive.length; index++) {
       if (this.alive[index] === true) {
-        handles.push(allocHandle(index, this.generations[index]));
+        handles.push(allocHandle(index, this.generations[index] ?? 0));
       }
     }
     return handles;

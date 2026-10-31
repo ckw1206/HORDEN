@@ -3,3 +3,6 @@
  * through this barrel, never a leaf file (IA-1).
  */
 export { EntityTable } from "./entity";
+export { DestroyQueue } from "./lifecycle";
+export { AoSStore, SoAStore, STORE_STORAGE_SIDE } from "./stores";
+export type { SoAFields, StorageSide, StoreName } from "./stores";
