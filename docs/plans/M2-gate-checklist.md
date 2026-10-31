@@ -463,3 +463,46 @@ explicitly and keep testing the bare lifecycle. **The forgotten-release case is 
 **M2 is still NOT push-eligible: condition 1 depends on an owner ruling about the nine M3-owned IDs, and
 condition 5 has three documented roadmap contradictions.** The implementation and its evidence are
 complete; **the gate is the owner's to sign, and I will not sign it by relabelling a partial as a pass.**
+### Known limitation — updated by T39, and the *next* hole named
+
+**T39 closed the hole I found in round 3.** `DestroyQueue.drain`'s `release` parameter is now
+**required**, so the forgotten-release form does not compile. **Verified with the compiler:**
+
+```
+src/sim/__probe39.ts(3,67): error TS2554: Expected 2 arguments, but got 1.
+```
+
+A caller who deliberately wants the bare free must now name it — `drain(table, RELEASE_NOTHING)` — so
+choosing it is a visible, reviewable act rather than a missing argument. The `sim/ecs` lifecycle tests keep
+testing the bare behaviour through that constant: **no test was weakened or deleted.**
+
+**But the hole is not closed, only moved, and T39 said so rather than declaring victory.** Remaining ways
+a slot can be freed without releasing its stores:
+
+| # | Path | Check exists? |
+|---|---|---|
+| 1 | a `release` callback that is itself incomplete | **partial** — `PER_ENTITY_STORES` + the `M2_STORE_KEYING` equality test |
+| 2 | **`sim.world.handles.free(handle)` — direct, bypassing the queue** | **NONE** |
+| 3 | handle-keyed state (`TriggerBus.byOwner`) | **safe** — keyed by full handle, so generation-checked |
+| 4 | a per-entity store added with no `M2_STORE_KEYING` row | **checked** — verified red by planting one |
+
+**Number 2 is real and I reproduced it.** `sim.world.handles` is a **public `EntityTable`**
+(`bootstrap.ts:203`, `handles: EntityHandles`), and `EntityTable.free` (`ecs/entity.ts:57`) is public:
+
+```
+× a slot freed directly leaks its per-entity stores
+AssertionError: expected 1 to be +0
+```
+
+**So `sim.world.handles.free(handle)` compiles today and leaks silently, and nothing catches it.**
+**Recommended follow-up: make the raw `free` unreachable from outside `sim/ecs`** — the same
+"impossible by construction" move that finally worked for the write-only rule. **Recorded rather than
+left to be rediscovered**, and **not** counted as a closed finding.
+
+### The pattern, stated one last time
+
+**Every fix in this milestone that worked was the one that made the wrong thing unexpressible**; every fix
+that failed narrowed a hole. The write-only rule took **four** attempts and only held when closed **at
+runtime**. `drain` took **two** and only held when the parameter became **required**. **And each time, the
+next hole was one step further out — from "the rule has no check", to "the check enumerates spellings", to
+"the guard is at the call site, not the mechanism".** Fix #2 above is that same step again.
