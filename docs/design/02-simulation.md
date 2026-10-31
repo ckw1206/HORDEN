@@ -556,6 +556,23 @@ The catalogue has **two producer lanes**. Lane membership is a property of the e
 
 Every event type with its payload fields. Other docs (`03`–`14`) consume these names; they are frozen here. **Producers:** everything under Run lifecycle, Entity lifecycle, Combat, Abilities, Progression, Economy/meta, World/stage and Boss is **lane S** (L2 `sim`); the three events under Durable outcomes are **lane D** (L3 `SaveService`). A consumer's layer decides which lane it may subscribe to (§8.1.1). Appending an event is the only way to add one — the groups below are the whole catalogue, and an event named anywhere else in the design set without a row here is a defect in that document, not an event.
 
+*[amended 2026-10-31]* **Four payload rows renamed their `kind` field to remove a collision with the envelope's
+discriminant.** §8.1 declares the envelope as
+`type GameEvent<K extends EventKind = EventKind> = { kind: K; tick: number } & EventPayload<K>;`.
+The intersection makes `kind` do double duty: the envelope owns it as the discriminant `K`, while a payload
+that also declared a `kind` field intersected the two types together. `EntitySpawned`, `StatusApplied`,
+`StatusExpired` and `TelegraphStarted` all did. Where the payload's `kind` type and the literal event name
+had no overlap, the intersection collapsed that discriminant to `never` and the row **failed loudly**
+(`StatusApplied`: `"StatusApplied"` ∩ `StatusKind` = `never`; `StatusExpired`: same). Where they overlapped —
+`EntitySpawned` (`"EntitySpawned"` ∩ `EntityKind`, a branded `string`) and `TelegraphStarted` (untyped
+`kind`, widening to `"TelegraphStarted" & string`) — the intersection **compiled**, so the field silently
+meant two different things and the discriminant no longer narrowed a `switch`. Those two rows failed
+**silently**; `EntitySpawned` blocked M4 and `TelegraphStarted` blocked M6. The payload field is renamed in
+all four rows (`kind` → `entityKind` / `statusKind` / `telegraphKind`); the envelope's `kind` is unchanged,
+because renaming it would touch every event and every subscriber to fix four rows. A test now constructs a
+`GameEvent` for each of the four rows and asserts its discriminant narrows, so the collision cannot return
+unnoticed. This is a design-phase name only: nothing is persisted, so no migration is needed.
+
 **Run lifecycle**
 
 | Event | Payload |
@@ -568,7 +585,7 @@ Every event type with its payload fields. Other docs (`03`–`14`) consume these
 
 | Event | Payload |
 |---|---|
-| `EntitySpawned` | `handle, kind: EntityKind, tick` |
+| `EntitySpawned` | `handle, entityKind: EntityKind, tick` |
 | `EntityDied` | `handle, sourceHandle, tick` |
 | `EntityDespawned` | `handle, tick` |
 
@@ -578,8 +595,8 @@ Every event type with its payload fields. Other docs (`03`–`14`) consume these
 |---|---|
 | `DamageDealt` | `sourceHandle, targetHandle, amount: f64, overkill: f64, element, wasCrit: bool, abilityId, tick` |
 | `KnockbackApplied` | `targetHandle, sourceHandle, impulse: f64, tick` |
-| `StatusApplied` | `targetHandle, kind: StatusKind, stacks: u8, sourceHandle, tick` |
-| `StatusExpired` | `targetHandle, kind: StatusKind, tick` |
+| `StatusApplied` | `targetHandle, statusKind: StatusKind, stacks: u8, sourceHandle, tick` |
+| `StatusExpired` | `targetHandle, statusKind: StatusKind, tick` |
 | `InvulnerabilityConsumed` | `handle, reason, tick` |
 
 **Abilities**
@@ -628,7 +645,7 @@ Every event type with its payload fields. Other docs (`03`–`14`) consume these
 | Event | Payload |
 |---|---|
 | `BossIntroStarted` | `handle, tick` |
-| `TelegraphStarted` | `handle, kind, windupTicks: u32, tick` (the windup window is sim state per R-12.6; render shows the indicator for its whole duration) |
+| `TelegraphStarted` | `handle, telegraphKind, windupTicks: u32, tick` (the windup window is sim state per R-12.6; render shows the indicator for its whole duration) |
 | `BossPhaseChanged` | `handle, phaseIndex: u8, tick` |
 | `BossEnraged` | `handle, tick` |
 | `BossDefeated` | `handle, tier: EnemyTier, tick` |

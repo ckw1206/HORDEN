@@ -27,7 +27,6 @@
  */
 
 import type { EntityHandle } from "@/core/ids";
-import type { GameEvent } from "@/core/events";
 import type { World } from "../bootstrap";
 import type { Sim } from "../bootstrap";
 import { createDamageInstance, StatusStore } from "../combat";
@@ -94,15 +93,11 @@ export function applyStatusToEntity(
   const container = store.containerFor(handle);
   const instance = container.applyStatus(kind, source, hooks);
   if (instance !== null) {
-    // D1 workaround — the payload's status kind is emitted under `statusKind`,
-    // NOT `kind`, because `GameEvent` (`src/core/events/index.ts`) intersected the
-    // envelope's discriminant `kind` with `StatusApplied`'s own payload field
-    // `kind: StatusKind`, collapsing that discriminant to `never`. Renaming the
-    // payload field here is the provisional, local half of Option A in
-    // docs/plans/M2-blocking-D1-event-kind-collision.md; the catalogue itself is
-    // frozen (`02` §8.2) and is the owner's to amend. The narrow assertion below
-    // records the one known collision point instead of the previous `as never`,
-    // which hid the defect. Delete both once the catalogue is renamed.
+    // `StatusApplied`'s payload names its status kind `statusKind` (02 §8.2 as
+    // amended 2026-10-31): the field was renamed from `kind` because `GameEvent`
+    // intersects the envelope's discriminant `kind` with the payload, collapsing
+    // it to `never` for `StatusApplied`. The catalogue is the owner of the name and
+    // now matches this emit, so no assertion is needed.
     sim.events.emit({
       kind: "StatusApplied",
       tick: source.nowTick,
@@ -110,7 +105,7 @@ export function applyStatusToEntity(
       statusKind: instance.kind,
       stacks: instance.stacks,
       sourceHandle: instance.sourceHandle ?? handle,
-    } as GameEvent<"StatusApplied">);
+    });
   }
   return instance;
 }
