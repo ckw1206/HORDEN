@@ -37,16 +37,20 @@ export class DamageQueue {
 
   /**
    * Visit every queued instance in arrival order, then empty the queue. The
-   * visitor receives one instance at a time; it is not re-entered, and an
-   * instance enqueued *during* the drain is not visited by this drain (it lands
-   * in the fresh buffer, so the next tick resolves it — R-18.6).
+   * visitor receives one instance at a time and the drain does not re-enter.
+   *
+   * **No hot-path allocation** (`AGENTS.md` §4): the queue is emptied in place
+   * (`length = 0`) rather than by swapping in a fresh array. This is safe because
+   * `02` §5.5 sends a handler's follow-up damage to the **next-tick** queue — a
+   * different `DamageQueue` swapped in by the tick loop — so nothing enqueues
+   * into *this* buffer during its own drain.
    */
   drain(visitor: (instance: DamageInstance) => void): void {
-    const current = this.items;
-    this.items = [];
-    for (let i = 0; i < current.length; i += 1) {
-      visitor(current[i]!);
+    const count = this.items.length;
+    for (let i = 0; i < count; i += 1) {
+      visitor(this.items[i]!);
     }
+    this.items.length = 0;
   }
 
   /** Drop every queued instance (per-tick reset). */

@@ -385,6 +385,22 @@ describe("damage pipeline — R-6.13's fixed sub-stage order", () => {
     expect(events).toHaveLength(0);
   });
 
+  it("R-8.7: the amplifier M = 1 + SHOCK_DAMAGE_TAKEN_PCT×shock + VULN_DAMAGE_TAKEN_PCT×vuln", () => {
+    // 0.15 and 0.25 are R-8.3/R-8.7's per-stack bonuses.
+    expect(incomingMultiplier(0, 0)).toBeCloseTo(1.0, 12);
+    expect(incomingMultiplier(1, 0)).toBeCloseTo(1.15, 12);
+    expect(incomingMultiplier(0, 2)).toBeCloseTo(1.5, 12);
+    expect(incomingMultiplier(3, 3)).toBeCloseTo(2.2, 12); // the stack-cap maximum
+  });
+
+  it("R-8.7: the amplifier is applied to the capped, floored value as a distinct stage between steps 5 and 6", () => {
+    const inst = instanceWithD5(10.0);
+    inst.damageCapPerHit = 4.0; // cap binds to 4
+    setStacks(inst, 1, 1); // M = 1.4
+    runPipeline(inst, combatRng());
+    expect(inst.finalDamage).toBeCloseTo(4.0 * 1.4, 12);
+  });
+
   it("R-6.11: a friendly/self instance deals no damage and emits no DamageDealt", () => {
     const { events, sink } = captureSink();
     const inst = instanceWithD5(0);
