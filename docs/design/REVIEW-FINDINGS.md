@@ -1446,3 +1446,64 @@ Both were artifacts of the coordinator's own regex (`[0-9A-Za-z._-]*` absorbing 
 | Docs that passed clean | **1** (`17`) |
 
 **Five review rounds, five sets of HIGH findings.** §22.7's ruling to stop the loop is now reconsidered in light of §23.4: it was correct to stop *before* this pass, and it was correct to run *this* pass, because four documents had never been read at all and the defect sitting in the gate document was invisible to every check the loop had been running. **The lesson is not that the loop should continue indefinitely; it is that a loop which only re-reads the files it already fixed will never find the defect in the file it never opened.**
+
+---
+
+## 24. The freshness pass, and the tell that keeps repeating
+
+**Recorded 2026-10-31.** After the H-1 ruling landed, an independent pass (`task-40`) re-read the six files the final round had touched — the fixes that had gone out unreviewed. Its purpose was to answer `§9`'s closure question on evidence rather than on argument.
+
+### 24.1 The result, and how the shape of failure changed
+
+| File | Verdict | Findings |
+|---|---|---|
+| `18-milestone-review.md` | **FAIL** | 1 HIGH |
+| `07-world-stages.md` | **FAIL** | 1 MEDIUM, 1 LOW |
+| `05-progression-meta.md` | **PASS** | 0 |
+| `06-enemies-bosses.md` | **PASS** | 0 |
+| `08-ui-ux.md` | **PASS** | 0 |
+| `19-client-security.md` | **PASS** | 0 |
+
+**Six rounds, six sets of HIGH findings. `§9`'s closure test is still not met.** But the *character* of the failure changed, and that is the finding worth recording. Rounds one through five produced defects of **scheme** — a citation convention pointing at the wrong document across six sites, a blocker count that had been corrected everywhere except the document that verifies the gate, a false sentence that stayed live because only half of it was fixed. **This round's HIGH is one line, in one row, and the 46-line rewrite it belongs to is otherwise correct.**
+
+### 24.2 The HIGH, and why it is the same defect it repaired
+
+`18` §11's certification row — the row whose entire purpose is to be checkable — claims it read:
+
+> `` `07-ARCHITECTURE-REVIEW.md` §1 (§1 measurement), **§2 (YAML front matter)**, §3 (the three lenses), … ``
+
+```
+$ grep -c 'YAML' docs/design/07-ARCHITECTURE-REVIEW.md      →  0
+$ head -1 docs/design/07-ARCHITECTURE-REVIEW.md             →  # The architecture review role
+$ grep -nE '^## 2\.' docs/design/07-ARCHITECTURE-REVIEW.md  →  35:## 2. What this role is NOT
+```
+
+**"YAML" occurs zero times in that document, and it has no front-matter block** — it opens with a Markdown `#` heading. §2 is a list of four things the role is **not**.
+
+**This is the same class as the defect the row was written to repair.** Last round the row falsely claimed a read of the *wrong document*; the fix corrected the *document* and, in the same row, invented a *section description* for it. **`§22.3`'s tell — "the answer is right while all three supports are wrong" — has now recurred in a fourth form:** here the answer (which document) is right, and the support (what is in it) is fabricated. A correction that carries its own defect is the single most reliable pattern this session has produced.
+
+**The genuine fix was verified against a decisive test, not against its own tombstone.** The reviewer checked the document that contains the lenses against the one that does not: `grep -c 'Lens'` → **12** in `07-ARCHITECTURE-REVIEW.md`, **0** in `07-world-stages.md`. All 48 `07` references in `18` now resolve by full name; all 42 section cites resolve **to the section that holds the cited content**, not merely to something. The task-35 HIGH is genuinely closed.
+
+**`M⁻¹ = 7` was re-derived independently** rather than trusted from `15` or this register: 7 subsections in this file's own §2 carry 7 distinct IDs. The one surviving `6 blockers` token is inside the tombstone quoting the old text.
+
+### 24.3 `19` passed the specific trap the dispatch set
+
+The three `11.2.5` cites landed, **and no `charter` §2.5 cite was damaged** — the blind-replace trap this session identified when the fix was scoped. Three `charter` §2.5 cites survive, `charter` §2.5 exists, and it really does say what `19` quotes. §8 item 1's row is now **true**: all five of its quotations were resolved against live `AGENTS.md`, and its conclusion still holds. `§4.1`'s contested Rapier claim remains correctly untouched.
+
+### 24.4 The two smaller findings, and an asymmetry worth fixing
+
+`07` §11's table cites **`§11.4` for "leftover enemies culled", and §11 has no subsections** — the content is at **§9.6**, "Region end: leftover enemies, pickups, XP". A one-line defect, but it sits in a table a next-region implementer acts on.
+
+`07`'s six markers cite **`§Deferred item N` by ordinal** with no stability commitment, while its sibling `06` explicitly guarantees *"the numbering is stable and items are never renumbered or reordered"*. **Nothing is broken today** — all five markers land on the right items. The exposure is that `07`'s own tombstone contemplates re-homing those items to global `Q-n` IDs, **which is precisely the change that would renumber them** and silently break five citations. This is a stability-property gap, not a content defect, and it is the kind of defect that only bites later.
+
+### 24.5 Two method corrections the reviewer volunteered
+
+A cross-reference sweep using `^### ` produced **false positives** on `07` and `06`, whose headings use other depths; re-run with `#{2,5}`, the only true dangling self-reference is `§11.4`. And `07`'s surviving `Q-W1` token was initially read as an unfixed marker — **it sits inside the tombstone quoting the old text, which is correct practice**, and the reviewer said so rather than reporting it.
+
+**A count in the dispatch could not be reproduced:** the brief said `18` had 50 citation replacements. Measured: **46 changed lines, 48 full-name occurrences**. The reviewer reported its measured figure rather than adopting the coordinator's — the seventh coordinator error a worker has caught this session, and the second inside a scope command.
+
+### 24.6 What this round establishes
+
+**Three of six passed clean with commands, including the file the dispatch specifically warned about.** The repointing work in `05`, `06` and `08` landed with no dangling pointers in either direction. `17` passed clean in a previous round.
+
+**The gate does not close, and I am not going to argue it closed.** `§9` requires a round with no blocker and no high finding. Six rounds have run; six have produced HIGHs. The honest reading of that base rate is not "the documents are bad" — it is that **every fix round so far has introduced at least one defect of the same kind it was fixing**, and that this is now the most predictable property of the process rather than an anomaly in it.
