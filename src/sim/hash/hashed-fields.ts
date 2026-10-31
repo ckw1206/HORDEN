@@ -187,9 +187,19 @@ export const WORLD_FIELD_PLACEMENT = {
   handles: {
     hashed: false,
     excluded:
-      "handle index/generation table; the store fold covers each occupied row's slot index, " +
-      "so entity placement diverges through the store rows — but EntityTable.generations is " +
-      "NOT folded (D-M1: see the report's residual blind spot)",
+      "handle index/generation table. Deliberately not a hash input, and Q-21 is now CLOSED " +
+      "as 'do not fold' against the design, not left as an open blind spot: R-16.5 enumerates " +
+      "the hash inputs (tick, =hashed store fields, run state, level/XP, RNG streams) and " +
+      "`handles` is not among them; 02 §7.4's authoritative =hashed table lists 21 stores and " +
+      "omits it; 02 §7.4's placement note explicitly declines to add a sixth step; and R-16.7 " +
+      "makes the omission safe — allocation is monotonic with a free-list, so the entity id " +
+      "sequence is reproducible and cannot diverge between two runs of one tape. The store fold " +
+      "covers each occupied row's slot index, so entity placement still diverges through the " +
+      "store rows. RESIDUAL (recorded, not hidden): this holds only while the free-list is " +
+      "deterministic — a system releasing entities in non-deterministic order could diverge " +
+      "generations with every store row identical, and the hash would not notice. Guarded by " +
+      "the free-list invariant + LIFO-order tests, not by the hash. See docs/plans/" +
+      "M0.5-followups.md Q-21.",
   },
   rng: {
     hashed: true,
