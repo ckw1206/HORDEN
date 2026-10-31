@@ -1172,3 +1172,39 @@ Every other finding in this pass was a stale number, a wrong ID, a missing row, 
 Found by an independent reviewer with an empty write scope, working from the artifact rather than from this register's status table — which is the arrangement `AGENTS.md` §2 exists to create. **It is the clearest evidence of the round that the independence requirement is load-bearing:** §14.2's own status table was complete-looking, internally consistent, and wrong in a way that only an independently-derived check would surface. The reviewer's own words, worth keeping: *"a fabricated quotation in it is worth more attention than its severity label suggests."* It was labelled medium.
 
 **Seventeen sections of this register were written by the session that authored the briefs containing the four errors the workers caught. This is the eighteenth, and it is the one that argues hardest for §17's unmet obligation.**
+
+---
+
+## 19. Findings against the fixes themselves, from the two independent reviews
+
+**Recorded 2026-10-31. Source: `task-23` (`verify-roadmap`, reviewed `01`/`03`) and `task-24` (`grill-ui`, reviewed `02`). Both worked read-only with empty write scopes.**
+
+This section exists because the reviews were commissioned to check the *fixes*, and they found defects — which means `AGENTS.md` §9's closure test is **not** met. All are dispositioned here so none is outstanding by silence.
+
+| ID | Sev | Finding | Status |
+|---|---|---|---|
+| **F1** | HIGH | `R-6.1`/`R-6.13` claim **two** sub-stages between steps 5 and 6; `R-12.10` mandates a **third** (boss `damageCapPerHit`, "clamped … before step 6"), corroborated by `R-8.11`. The fix reproduced the false-completeness class it was written to remove. `03` has no row for the clamp. | **FIX DISPATCHED** — `task-25`, `grill-core`, `01`+`03` |
+| **F2** | HIGH | `03` asserts *"Floor-then-multiply and multiply-then-floor give the same result"* — **false**. Verified independently by the coordinator: `D5=0.047083, M=2.1999` → floor-first `2.199948`, multiply-first `1.0`. The inequality preceding it is sound and is retained; the equivalence clause contradicts `R-6.13`'s own thesis. | **FIX DISPATCHED** — `task-25` |
+| **F3** | MEDIUM | §14.2's B7 disposition quoted `03` verbatim with a sentence that exists only in the register. | **FIXED** — corrected in place, §18 |
+| **F4** | MEDIUM | `R-6.9`'s overkill formula (`max(0, finalDamage − healthBefore)`) yields **77.606** for `03`'s worked example; `03` computes **27.606**. Confirmed **pre-existing**, not introduced by the fix. Rulebook wins (`AGENTS.md` §1); a rule change is owner-level. | **FIX DISPATCHED** — `task-25` (doc-only correction; report if `R-6.9` must change) |
+| **R-01** | HIGH | `08` §Deferred item 1 still says the catalogue "holds **exactly 35 events**", that the three lane-D events are absent, and instructs: *"**No implementer may define, emit, subscribe to, or add any of these three**"* — a live prohibition contradicting the owner, plus a "Decision needed" for a decision already made. Three further `08` sites repeat the claim. | **FIX DISPATCHED** — `task-26`, `grill-modules`, `08`+`12` |
+| **R-02** | MEDIUM | `02` §8.1.1 and `12` §3.5 cite **`R-16.4`** (iteration-order) for a **wall-clock** claim. The rule is **`R-16.3`**. Reasoning correct, lookup broken; error propagated across two docs. | **FIX DISPATCHED** — `task-27` (`02`) and `task-26` (`12`) |
+| **R-03** | MEDIUM | `10-modules.md` describes a **one-producer** bus; `IR-4` routes `EventSource` through `sim`, which is not lane D's path; `grep -n "lane"` finds no lane-D concept. `10` is where `AGENTS.md` §2 sites the layer rules **and their lint enforcement**, so the map cannot support the L3 producer, the lane-D allow-list or the no-L1/L2 bar. | **FIX DISPATCHED** — `task-27`, `grill-build`, `10`+`02` |
+| **R-04** | LOW | `02` §8.1's add-an-event procedure ("one `core/events/` file + one union entry") omits the catalogue step that §8.2's intro says is mandatory, and neither cross-references the other. | **FIX DISPATCHED** — `task-27` |
+| **R-05** | LOW | `runId` is `u32` in the catalogue but `number` in `05`. Values agree, so no behavioural defect — a looser restatement. | **ACCEPTED, DEFERRED** — record only; `05` is not being rewritten for this |
+
+### 19.1 What the reviews confirmed clean — the part that matters for confidence
+
+Both reviewers re-derived from the artifact rather than accepting the authors' inline `FIXED` notes, and both reproduced the underlying claims independently:
+
+- **Append-only held, verified from git blobs by the reviewer, not taken from the commit message:** `01` 219 → 220 IDs with the removed-set **empty** and the added-set exactly `{R-6.13}`; `02`'s catalogue 35 → 40 with removed-set **empty** and added-set exactly the five named events. No renames, no duplicates.
+- **No number moved.** `01`'s 227-row constants appendix diffed before/after: 0 added, 0 removed, 0 changed. `MIN_DAMAGE`, `SHOCK_DAMAGE_TAKEN_PCT`, `VULN_DAMAGE_TAKEN_PCT`, `BOSS_DEBUFF_MULT`, `BOSS_DAMAGE_CAP_PER_HIT` all identical.
+- **`finalDamage` is written once**, at `5b`, and every consumer (`R-6.8`, `R-6.9`, `R-6.10`, `R-7.3`) reads after it.
+- **`R-6.13` was necessary** — no pre-existing rule ordered floor against amplifier, and F2's arithmetic proves the order is observable, which is what earns the rule its place.
+- **All five determinism bans survived** the `03` re-attribution: present before and after, none dropped.
+- **Payload shapes match 5/5** between `02` §8.2 and `05`'s emission sites; no undeclared read, no unemitted declaration.
+- **The 35-event corroboration in `08` was genuine** at the time it was written — which is why R-01 is a *propagation* defect, not a fabricated number.
+
+### 19.2 The pattern worth keeping from this pair of reviews
+
+**Both reviews found their HIGH findings downstream of the file the fix touched.** `task-23` found `R-12.10` sitting in the same pipeline window; `task-24` found `08` and `10` never brought along. Neither was visible to an internal-consistency check of the edited file, because in both cases the edited file was self-consistent. `AGENTS.md` §1's owner-conformance rule and §5's same-change doc obligation are exactly the two rules that catch this class — and both went unmet on the first pass. **A fix is not complete when the edited document stops contradicting itself; it is complete when its consumers stop contradicting it.**
