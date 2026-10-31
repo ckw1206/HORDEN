@@ -53,6 +53,19 @@ export class StatusStore {
     return at >= 0 ? this.entries[at]!.container : undefined;
   }
 
+  /**
+   * Release an entity's container entirely, so a recycled slot starts clean
+   * (`R-7.7`, `R-8.1`; T34 finding: entity A's Burn/Poison/Slow survived
+   * despawn and were inherited by the next entity in A's slot). A no-op when the
+   * entity carries no container. Called from the same place the health record is
+   * unlinked — `CleanupSystem.finalizeDying` — so every per-entity store releases
+   * on the same despawn boundary.
+   */
+  remove(handle: EntityHandle): void {
+    const at = this.findIndex(idx(handle));
+    if (at >= 0) this.entries.splice(at, 1);
+  }
+
   /** The container for `handle`, or `undefined` if the entity carries none. */
   get size(): number {
     return this.entries.length;
