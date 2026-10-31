@@ -2,11 +2,19 @@
 // per-layer `no-deep-import` rules below.
 const LAYERS = ["core", "content", "sim", "services", "render", "ui", "app"];
 
-// The barrel predicate, stated ONCE. `10-modules.md` §4.1: "Module entrypoint means the
-// directory root (`sim/index.ts`, `sim/upgrades/index.ts`, ...)" -- a barrel is an
-// `index.ts` at ANY depth. Every rule below that must distinguish a barrel from a leaf
-// uses this constant, so the four decision points cannot drift apart again.
+// Predicate A -- an entrypoint barrel at ANY depth. `10-modules.md` §4.1: "Module
+// entrypoint means the directory root (`sim/index.ts`, `sim/upgrades/index.ts`, ...)".
+// Used ONLY by the IA-1 deep-import rules, whose question is "is the target a barrel?".
 const BARREL = "/index\\.ts$";
+
+// Predicate B -- specifically `src/sim/index.ts`, the single sim surface. NOT the same as
+// BARREL, and NOT interchangeable: IR-4 says "`render` imports `sim` ONLY through `sim/index`'s
+// read-only surface ... It may not ... reach any other sim module." So `render -> sim/combat`
+// (a nested barrel, which BARREL would accept) is a violation of IR-4, while `render -> sim/index`
+// is legal. IR-3a (services) and IR-5a (ui/sim-bridge) have the same single-surface bar. The
+// rules below use this constant precisely because there is no `index.ts`-depth predicate that can
+// express "only the sim layer barrel".
+const SIM_BARREL = "^src/sim/index\\.ts$";
 
 /**
  * Path-shaped import-graph rules (10-modules.md §6.1, IR-0..IR-8).
@@ -78,9 +86,9 @@ module.exports = {
     {
       name: "services-sim-barrel-only",
       severity: "error",
-      comment: "IR-3a: services may reach sim only through a sim barrel (any index.ts).",
+      comment: "IR-3a: services may reach sim only through sim/index.ts (SIM_BARREL, not BARREL).",
       from: { path: "^src/services/" },
-      to: { path: "^src/sim/", pathNot: BARREL },
+      to: { path: "^src/sim/", pathNot: SIM_BARREL },
     },
     {
       name: "services-sim-type-only",
@@ -99,9 +107,9 @@ module.exports = {
     {
       name: "render-sim-surface-only",
       severity: "error",
-      comment: "IR-4: render reads sim only via a sim barrel (any index.ts).",
+      comment: "IR-4: render reads sim only through sim/index.ts (SIM_BARREL, not BARREL).",
       from: { path: "^src/render/" },
-      to: { path: "^src/sim/", pathNot: BARREL },
+      to: { path: "^src/sim/", pathNot: SIM_BARREL },
     },
     {
       name: "render-no-ui-app",
@@ -129,9 +137,10 @@ module.exports = {
     {
       name: "sim-bridge-sim-type-only",
       severity: "error",
-      comment: "IR-5a: only ui/sim-bridge may reach sim, and only a sim barrel (any index.ts).",
+      comment:
+        "IR-5a: ui/sim-bridge may reach sim only through sim/index.ts (SIM_BARREL, not BARREL).",
       from: { path: "^src/ui/sim-bridge/" },
-      to: { path: "^src/sim/", pathNot: BARREL },
+      to: { path: "^src/sim/", pathNot: SIM_BARREL },
     },
     {
       name: "sim-bridge-type-only",
