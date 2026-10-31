@@ -19,12 +19,14 @@ import {
   computeMaxHealth,
   createDamageInstance,
   createHealth,
+  deathWindowElapsed,
   enterDying,
   grantShield,
   HealthPool,
   isActive,
   isDying,
   isInvulnerable,
+  NO_TICK,
   resetHealth,
   setInvulnerable,
 } from "@/sim/combat";
@@ -294,6 +296,53 @@ describe("R-7.6 death timing, pinned at both boundaries", () => {
     REGISTRY.run(harness.sim, harness.sim.world.input, "RUN_ACTIVE");
     expect(count(harness, "EntityDied")).toBe(0);
     expect(store.peek(handle)!.dyingUntilTick).toBe(DEATH_DURATION_TICKS);
+  });
+});
+
+describe("R-7.6 the death-window boundary lives in health.ts, pinned directly", () => {
+  // These exercise `isDying`/`deathWindowElapsed` *directly*, not through a
+  // system. If only `CleanupSystem`'s call site were tested, the helpers could
+  // become a parallel copy of the rule again (the T22 defect) without a red
+  // test: this block is what makes them the implementation rather than dead
+  // code, and it fails if their boundaries drift by one tick.
+  const atBoundary = (): HealthRecord => {
+    const r = createHealth();
+    r.maxHealth = 100;
+    r.health = 0;
+    r.dyingUntilTick = 10; // the window ends at tick 10
+    return r;
+  };
+
+  it("R-7.6: isDying is true strictly before the boundary and false at it", () => {
+    const r = atBoundary();
+    expect(isDying(r, 9)).toBe(true); // one tick before: still dying
+    expect(isDying(r, 10)).toBe(false); // exactly at the boundary: no longer
+    expect(isDying(r, 11)).toBe(false);
+  });
+
+  it("R-7.6: deathWindowElapsed is false before the boundary and true at it", () => {
+    const r = atBoundary();
+    expect(deathWindowElapsed(r, 9)).toBe(false); // one tick before: not yet
+    expect(deathWindowElapsed(r, 10)).toBe(true); // exactly at: elapsed
+    expect(deathWindowElapsed(r, 11)).toBe(true);
+  });
+
+  it("R-7.6: both helpers are false for a live entity (dyingUntilTick unset)", () => {
+    const live = record(100);
+    expect(live.dyingUntilTick).toBe(NO_TICK);
+    expect(isDying(live, 0)).toBe(false);
+    expect(deathWindowElapsed(live, 0)).toBe(false);
+    // A live entity is never despawned, however far the clock runs.
+    expect(deathWindowElapsed(live, 1_000_000)).toBe(false);
+  });
+
+  it("R-7.6: the two helpers partition the dying clock — never both, never neither while armed", () => {
+    const r = atBoundary();
+    for (let now = 0; now <= 12; now += 1) {
+      const dying = isDying(r, now);
+      const elapsed = deathWindowElapsed(r, now);
+      expect(dying !== elapsed).toBe(true); // exactly one holds for an armed record
+    }
   });
 });
 

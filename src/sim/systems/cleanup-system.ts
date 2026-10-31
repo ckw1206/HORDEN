@@ -31,7 +31,7 @@
 
 import type { GameEvent } from "@/core/events";
 import type { EntityHandle } from "@/core/ecs";
-import { resetHealth } from "../combat";
+import { deathWindowElapsed, resetHealth } from "../combat";
 import type { Sim } from "../bootstrap";
 import { healthStoreFor } from "./health-system";
 import { phaseMask, type SystemDef } from "./system-def";
@@ -53,8 +53,10 @@ export function finalizeDying(sim: Sim): EntityHandle[] {
   // skip the next entry (structural removal is `CleanupSystem`'s job precisely
   // so nothing observes a half-removed store).
   store.forEachAscending((handle, record) => {
-    if (record.dyingUntilTick === -1) return;
-    if (nowTick < record.dyingUntilTick) return;
+    // R-7.6: the boundary lives in `health.ts` (`deathWindowElapsed`); this
+    // system delegates rather than re-encoding it, so a reader editing the
+    // rule in one place edits the rule everywhere.
+    if (!deathWindowElapsed(record, nowTick)) return;
     // R-7.7: reset the component before the slot is reused.
     resetHealth(record);
     store.remove(handle);
