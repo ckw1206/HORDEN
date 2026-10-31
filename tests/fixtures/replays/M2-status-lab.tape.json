@@ -1,0 +1,18 @@
+{
+  "tapeId": "M2-status-lab",
+  "runSeed": 1592590338,
+  "contentVersion": "feel-harness-m2",
+  "warmupTicks": 120,
+  "hits": [],
+  "statuses": [
+    {
+      "ownerIndex": 10,
+      "applications": [
+        { "kind": "Burn", "count": 2 },
+        { "kind": "Shock", "count": 3 },
+        { "kind": "Poison", "count": 2 }
+      ],
+      "ticks": 35
+    }
+  ]
+}

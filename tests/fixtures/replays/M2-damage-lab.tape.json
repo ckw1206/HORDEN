@@ -1,0 +1,8 @@
+{
+  "tapeId": "M2-damage-lab",
+  "runSeed": 1592590338,
+  "contentVersion": "feel-harness-m2",
+  "warmupTicks": 120,
+  "hits": [{ "targetIndex": 10, "amount": 12, "crit": false, "shield": 30 }],
+  "statuses": []
+}

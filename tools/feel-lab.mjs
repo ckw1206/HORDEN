@@ -16,7 +16,7 @@
 import { spawn } from "node:child_process";
 import { mkdirSync, statSync, writeFileSync } from "node:fs";
 import { get as httpGet } from "node:http";
-import { dirname, resolve } from "node:path";
+import { dirname, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
 
@@ -125,11 +125,24 @@ async function main() {
     await page.waitForTimeout(500);
 
     const observation = await page.evaluate(() => window.__feelObservation);
+    // The reproducible half of the §11.5 evidence: the tape id, seed and the
+    // R-16.5 state hash at each `14` checkpoint. Read from the same page run and
+    // written beside the PNG, so the two artifacts describe one capture.
+    const recording = await page.evaluate(() => window.__feelRecording);
+    if (recording === undefined) {
+      throw new Error(
+        `feel: the page published no __feelRecording (15 §11.5's JSON half)` +
+          (consoleErrors.length > 0 ? ` — page errors: ${consoleErrors.join("; ")}` : ""),
+      );
+    }
     mkdirSync(EVIDENCE, { recursive: true });
     const png = resolve(EVIDENCE, `M2-${lab}-lab.png`);
     await page.screenshot({ path: png, fullPage: true });
     const size = statSync(png).size;
     if (size === 0) throw new Error(`feel: wrote a zero-byte PNG at ${png}`);
+
+    const json = resolve(EVIDENCE, `M2-${lab}-lab.json`);
+    writeFileSync(json, `${JSON.stringify(recording, null, 2)}\n`, "utf8");
 
     if (consoleErrors.length > 0) {
       throw new Error(`feel: page errors: ${consoleErrors.join("; ")}`);
@@ -139,7 +152,8 @@ async function main() {
     const text = [
       body,
       ``,
-      `png: ${png} (${size} bytes)`,
+      `png: ${relative(REPO, png)} (${size} bytes)`,
+      `json: ${relative(REPO, json)} (tapeId=${recording.tapeId} seed=${recording.seed} checkpoints=${recording.checkpoints.length})`,
       `produced by: pnpm feel --lab ${lab}`,
     ].join("\n");
     // A text record beside the PNG so the artifact carries its producing command

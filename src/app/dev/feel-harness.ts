@@ -82,13 +82,28 @@ function createLabClock(): SimClock {
   return { tick: 0, accumulator: 0 };
 }
 
+/** The lab world's default run seed and content version (`lab-tapes` owns these). */
+export const LAB_RUN_SEED = 0x5eed0002;
+export const LAB_CONTENT_VERSION = "feel-harness-m2";
+
+/** An optional override so a replayed tape can name its own seed/content version. */
+export interface LabSimOptions {
+  readonly runSeed?: number;
+  readonly contentVersion?: string;
+}
+
 /**
  * Build the lab sim: a real `createSim` whose `Transform` and `RenderReference`
  * stores the lab seeds from its fixture targets. The `Health` store is the sim's
  * own (`createSim` builds it), so damage the lab drives reaches the same store the
- * systems and the hash use.
+ * systems and the hash use. The seed and content version default to the lab
+ * tape's (`lab-tapes`); a caller replaying a tape passes them explicitly so the
+ * recording is reproducible from the tape's own fields (`15` §11.5).
  */
-export function buildLabSim(lab: LabKind): { sim: Sim; drain: () => GameEvent[] } {
+export function buildLabSim(
+  lab: LabKind,
+  options: LabSimOptions = {},
+): { sim: Sim; drain: () => GameEvent[] } {
   const events: GameEvent[] = [];
   const sink: EventSink = {
     emit<K extends EventKind>(event: GameEvent<K>): void {
@@ -98,13 +113,16 @@ export function buildLabSim(lab: LabKind): { sim: Sim; drain: () => GameEvent[] 
   const deps: SimDeps = {
     rng: { create: (runSeed: number) => createRngStreams(runSeed) },
     clock: createLabClock(),
-    content: buildContentRegistry({ contentVersion: "feel-harness-m2", stores: {} }),
+    content: buildContentRegistry({
+      contentVersion: options.contentVersion ?? LAB_CONTENT_VERSION,
+      stores: {},
+    }),
     events: sink,
     config: {
       mode: "classic",
       difficulty: "Normal",
       creatureId: "lab_dummy",
-      runSeed: 0x5eed0002,
+      runSeed: options.runSeed ?? LAB_RUN_SEED,
       metaStats: {},
     },
   };
@@ -124,6 +142,53 @@ export function buildLabSim(lab: LabKind): { sim: Sim; drain: () => GameEvent[] 
 }
 
 /**
+ * The lab's `Transform` fixture store. `02` §4.4 declares `Transform` as a SoA
+ * store whose `=hashed` fields are `pos` and `rotY` (`02` §7.4), while the render
+ * snapshot reads the flat `x`/`y`/`z`/`rotY` lanes it publishes (`02` §9.1). A
+ * plain `SoAStore` holds one number per field name, so it cannot present `pos` as
+ * the 3-vector the hash manifest names; this store keeps the SoA columns and
+ * derives the `pos` vector from them, so both consumers read **one** fixture
+ * entity's real values — no field is invented for either side.
+ *
+ * The recording (`lab-recording.ts`) folds this store's `pos`/`rotY` through the
+ * real `R-16.5` hash; without the derived `pos`, `stateHash` would throw on the
+ * missing manifest field (the defect that surfaced when the JSON half was added).
+ */
+class LabTransformStore {
+  private readonly soa = new SoAStore(["x", "y", "z", "rotY", "prevX", "prevZ"]);
+  private readonly scratch = { x: 0, y: 0, z: 0, rotY: 0, prevX: 0, prevZ: 0, pos: [0, 0, 0] };
+
+  set(index: number, row: { x: number; y: number; z: number; rotY: number }): void {
+    this.soa.set(index, { ...row, prevX: 0, prevZ: 0 });
+  }
+
+  /** The row the hash folds: the SoA columns plus the `02` §4.4 `pos` vector. */
+  get(index: number): Record<string, unknown> | undefined {
+    const row = this.soa.get(index);
+    if (row === undefined) return undefined;
+    return { ...row, pos: [row.x, row.y, row.z] };
+  }
+
+  /** The row the snapshot sweeps: the flat lanes `render` reads (`02` §9.1). */
+  forEachRow(fn: (index: number, row: typeof this.scratch) => void): void {
+    this.soa.forEachRow((index, row) => {
+      this.scratch.x = row.x;
+      this.scratch.y = row.y;
+      this.scratch.z = row.z;
+      this.scratch.rotY = row.rotY;
+      this.scratch.prevX = row.prevX;
+      this.scratch.prevZ = row.prevZ;
+      this.scratch.pos = [row.x, row.y, row.z];
+      fn(index, this.scratch);
+    });
+  }
+
+  *slots(): Iterable<number> {
+    yield* this.soa.slots();
+  }
+}
+
+/**
  * Seed the lab's fixture targets into the sim's stores: a `Health` record (so the
  * pipeline and health system act on them), a `Transform` row (position) and a
  * `RenderReference` row (tint). A **seeded setup**, the same class of fixture
@@ -134,7 +199,7 @@ function seedTargets(sim: Sim, targets: readonly LabTarget[]): void {
   const stores = sim.world.stores.byName as Map<string, unknown>;
   const health = stores.get("Health") as HealthStore;
 
-  const transform = new SoAStore(["x", "y", "z", "rotY", "prevX", "prevZ"]);
+  const transform = new LabTransformStore();
   const renderRef = new SoAStore(["meshKind", "tint"]);
 
   for (const target of targets) {
@@ -143,7 +208,7 @@ function seedTargets(sim: Sim, targets: readonly LabTarget[]): void {
     // R-7.1: a fixture target starts at full health, so a hit is read as a hit.
     record.maxHealth = 100;
     record.health = 100;
-    transform.set(target.index, { x: target.x, y: 0, z: target.z, rotY: 0, prevX: 0, prevZ: 0 });
+    transform.set(target.index, { x: target.x, y: 0, z: target.z, rotY: 0 });
     renderRef.set(target.index, { meshKind: 1, tint: target.tint });
   }
 
