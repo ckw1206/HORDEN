@@ -1,0 +1,106 @@
+/**
+ * `sim/ecs/entity` — the per-world entity table (10-modules.md §3.2, L2).
+ *
+ * Owns allocation, the free-list and the generation check (`02` §4.1/§4.2,
+ * charter §2.2, R-16.7). The packed handle primitives themselves are L0
+ * (`core/ecs`) and are consumed, not redeclared.
+ *
+ * Index 0 is reserved: it is `NULL_HANDLE` (`core/ids`) and is never a live
+ * slot, so no caller can mistake "no entity" for a real one.
+ *
+ * Determinism (`02` §4.2): allocation is per-world monotonic and recycled
+ * through a free-list, so the index a gameplay entity receives depends only on
+ * the deterministic spawn/destroy sequence (R-16.4) — never on Map/object key
+ * order. The free-list itself is a plain array, which is insertion-ordered by
+ * construction (R-16.2/R-16.4).
+ */
+
+import { allocHandle, gen, idx, NULL_HANDLE, type EntityHandle } from "@/core/ecs";
+
+/** The reserved index of `NULL_HANDLE`; slot 0 is never allocated. */
+const RESERVED_NULL_INDEX = idx(NULL_HANDLE);
+
+/**
+ * A per-world entity table. Slots grow monotonically; freed slots are pushed
+ * onto a LIFO free-list and reused before a new index is carved (`02` §4.2
+ * "pop head").
+ */
+export class EntityTable {
+  /** Generation per slot index; `generations[0]` stays 0 (reserved). */
+  private generations: number[] = [0];
+  /** Liveness per slot index; `alive[0]` stays false (reserved). */
+  private alive: boolean[] = [false];
+  /** Indices of free slots, LIFO (02 §4.2). */
+  private freeList: number[] = [];
+  /** The next never-yet-allocated index. */
+  private nextIndex = 1;
+
+  /** Allocate a fresh handle: pop the free-list, else carve a new index. */
+  alloc(): EntityHandle {
+    const freeSlot = this.freeList.pop();
+    const index = freeSlot === undefined ? this.nextIndex++ : freeSlot;
+    this.alive[index] = true;
+    // A never-used slot starts at generation 0; a reused slot keeps the bumped
+    // generation written by `free`, so the packed handle carries the post-free
+    // generation and a stale handle of the previous generation can never match
+    // this slot again (R-16.7).
+    const generation = this.generations[index] ?? 0;
+    this.generations[index] = generation;
+    return allocHandle(index, generation);
+  }
+
+  /**
+   * Release a live slot: mark it dead, bump its generation so stale handles are
+   * rejected, and push it onto the free-list (`02` §4.2). Returns whether the
+   * handle addressed a live slot; a stale handle is a no-op.
+   */
+  free(handle: EntityHandle): boolean {
+    if (!this.isAlive(handle)) return false;
+    const index = idx(handle);
+    this.alive[index] = false;
+    this.generations[index] = gen(handle) + 1;
+    this.freeList.push(index);
+    return true;
+  }
+
+  /**
+   * Generation-checked liveness (R-16.7). A handle is live only if its slot is
+   * allocated *and* the slot's current generation matches the handle's — so a
+   * stale handle can never resurrect a recycled slot. `NULL_HANDLE` is dead.
+   */
+  isAlive(handle: EntityHandle): boolean {
+    const index = idx(handle);
+    if (index === RESERVED_NULL_INDEX) return false;
+    return this.alive[index] === true && (this.generations[index] ?? 0) === gen(handle);
+  }
+
+  /** The handles currently live, in ascending index order (R-2.11/R-16.4). */
+  liveHandles(): EntityHandle[] {
+    const handles: EntityHandle[] = [];
+    for (let index = 1; index < this.alive.length; index++) {
+      if (this.alive[index] === true) {
+        handles.push(allocHandle(index, this.generations[index]));
+      }
+    }
+    return handles;
+  }
+
+  /** Count of live slots. */
+  get liveCount(): number {
+    let count = 0;
+    for (let index = 1; index < this.alive.length; index++) {
+      if (this.alive[index] === true) count++;
+    }
+    return count;
+  }
+
+  /** Current free-list depth (used to assert cycles do not grow it). */
+  get freeListLength(): number {
+    return this.freeList.length;
+  }
+
+  /** Number of slot indices carved so far, including the reserved index 0. */
+  get slotCapacity(): number {
+    return this.generations.length;
+  }
+}
