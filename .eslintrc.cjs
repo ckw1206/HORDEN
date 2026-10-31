@@ -4,19 +4,23 @@
  * §6.2. The path-shaped rules (deep imports, cycles) live in
  * dependency-cruiser.config.cjs.
  *
- * IMPORTANT — the `boundaries` plugin here is ADVISORY, not enforcing. As pinned
+ * ENFORCEMENT — what this plugin catches, and what it does not. As pinned
  * (eslint-plugin-boundaries 4.2.2), the plugin resolves imports through
- * `eslint-module-utils/resolve`, which uses Node's resolver by default. It therefore
- * does NOT resolve TypeScript path aliases (`@/render/...`) or extensionless relative
- * specifiers (`../../render/scene`), so it does NOT catch a layer violation in either
- * form. Measured: with `src/sim/probe/probe.ts` importing `../render/scene/index` (relative)
- * or `@/render/scene` (alias), `pnpm exec eslint src` reports no boundary error.
- * dependency-cruiser.config.cjs is the half that actually enforces the layer rules, and it
- * is wired into the gate via `pnpm run lint` -> `pnpm run depcruise`. Making this plugin
- * enforcing would require adding an `import/resolver` (eslint-import-resolver-typescript),
- * which is not in Task 1's dependency scope.
+ * `eslint-module-utils/resolve`; `settings["import/resolver"]` below extends that
+ * Node resolver with the TS extensions, so it DOES catch relative/extensionless
+ * layer violations (measured: a root-level `core -> render` import exits 1 with
+ * `boundaries/element-types`). It does NOT resolve tsconfig path aliases
+ * (`@/render`), because the Node resolver does not read `paths`; catching the alias
+ * form would need `eslint-import-resolver-typescript`, which is not in Task 1's
+ * dependency scope and is deliberately not installed.
+ * `dependency-cruiser.config.cjs` is the half that resolves the alias form too
+ * (it reads `tsconfig.json`), and it is wired into the gate via
+ * `pnpm run lint` -> `pnpm run depcruise`. Between the two, every specifier form is
+ * covered: relative/extensionless by both, path-alias by dependency-cruiser.
  *
- * @type {import('eslint').Linter.Config}
+ * (No `@type {import('eslint')...}` JSDoc: eslint 8 ships no types and
+ * `@types/eslint` is not a Task 1 dependency; the file is still lint- and
+ * type-checked as plain JS.)
  */
 module.exports = {
   root: true,

@@ -333,8 +333,10 @@ by exhaustion.
 |---|---|
 | Install dependencies | `pnpm install` |
 | Run the app | `pnpm run dev` — Vite dev server; prints `http://localhost:5173/` |
+| Build for production | `pnpm run build` — Vite production build into `dist/` |
 | Run the full test suite | `pnpm run test` (Vitest; excludes `tests/browser/**`) |
-| Run one test file | `pnpm run test -- <path>` (e.g. `pnpm run test -- src/foo.test.ts`) |
+| Run one test file | `pnpm exec vitest run <path>` (e.g. `pnpm exec vitest run src/foo.test.ts`) — **not** `pnpm run test -- <path>`, which bypasses the script filter and runs the whole suite |
+| Run the browser suite | `pnpm run test:browser` — Playwright over `tests/browser/**`; starts `pnpm run dev` itself. Per-milestone: `pnpm run test:browser -- --grep "@M0"` |
 | Lint / typecheck / format | `pnpm run lint` · `pnpm run typecheck` · `pnpm run format` |
 | Boundary / import-graph check | `pnpm run depcruise` (dependency-cruiser over `src/`; also run by `pnpm run lint`) |
 | Determinism check | `<command>` (fixed seed, replay, compare state hash) — **TODO (M1)**; `15` §5 M1 owns `tests/determinism/**` |

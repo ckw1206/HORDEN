@@ -27,6 +27,6 @@
       "@/*": ["src/*"]
     }
   },
-  "include": ["*.config.ts", "*.config.cjs", "src", "tests"],
+  "include": ["*.config.ts", "*.config.cjs", ".eslintrc.cjs", "src", "tests"],
   "exclude": ["node_modules", "dist"]
 }
