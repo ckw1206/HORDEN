@@ -1292,3 +1292,45 @@ The audit's summary is the sentence worth keeping:
 It ran no build, lint or test (`AGENTS.md` §10: nothing in this repo is runnable). It did not re-derive the Medium/Low counts of 25 and 13, and **did not assert they are wrong** — their standing is exactly as §10 describes, reported but not re-derived. It declined to confirm or refute the existence of §15.2's unrecoverable 9. And it treated §19's `FIX DISPATCHED` rows as *not* evidence of closure, which is the distinction §19's own vocabulary was built to preserve.
 
 **It also offered its recommendation explicitly as a reviewer rather than implementing it:** that §17 receive the dated supersession marker §14.6 has. That has now been done.
+
+---
+
+## 22. The review-of-review loop: what three rounds of independent review actually found
+
+**Recorded 2026-10-31.** Three independent review rounds ran against this round's own fixes (`task-23`, `task-24`, `task-29`), plus one audit against this register (`task-28`). **Every round found a HIGH defect.** This section records the shape, because the shape is the finding.
+
+### 22.1 The rounds, and what each found
+
+| Round | Reviewed | HIGH findings |
+|---|---|---|
+| 1 (`task-23`) | the `R-6.13` append + the `03` re-attribution | **F1** (a third operation in the 5→6 window), **F2** (a false equivalence claim) |
+| 1 (`task-24`) | the `02` catalogue append + the two-lane model | **R-01** (`08` still *forbade* what the owner had declared) |
+| 2 (`task-29`) | the fixes of round 1 | **F1–F6** (derivation circular, anchor non-following, constraint unreachable, observability claim inverted, nonexistent lint path, vacuous test) |
+| — (`task-28`) | **this register's** §14–§19 | **21-F1, 21-F2** (self-contradicting tally; a second mis-attributed quotation) |
+
+**Four rounds, four sets of HIGHs, zero clean passes.** The one thing that has never happened in this session is an independent review that found nothing.
+
+### 22.2 The pattern, now visible at three levels
+
+1. **A fix that patches a symptom reproduces the class.** `R-6.13` was written to remove a false-completeness claim and created a new one (round 1 F1). Its replacement named all three sub-stages and then justified the order with a **circular** derivation (round 2 F1–F3).
+2. **A fix leaves its consumers stale.** Adding a third sub-stage left `14` and `15` describing two (round 2 F2/F8/F9). Declaring lane D left `08` forbidding it (round 1 R-01) and `10` describing a sim-only bus (round 1 R-03).
+3. **The register exhibits the disease it diagnoses.** §16.3 named "a summary contradicting its entries" and §19.2 named "a fix is not complete when its consumers stop contradicting it" — and then §14.1, §14.2's tally, §1's headline and §10's closing paragraph were all found carrying superseded figures (round `task-28`). **Four copies of a count it had already corrected once.**
+
+### 22.3 The single most useful reviewer sentence of the session
+
+> **"The tell is that the answer is right while all three supports are wrong."**
+
+That is `task-29` on `R-6.13`'s derivation, and it generalises. A correct conclusion with unsound support is **more** dangerous than a wrong conclusion, because the conclusion passes every outcome-based check while the reasoning invites a reader to verify it and find nothing. The fix adopted: **state the rule normatively and drop the bad derivation** — a rulebook is entitled to fix an order; it is not entitled to pretend the order was forced.
+
+### 22.4 Two defect classes that recurred across rounds, and what caught them
+
+- **Invented identifiers and paths.** `R-2.13`, `R-8.15`, `IR-13`, `src/core/events/durable`, `src/core/events/lane-d`. Every one was an identifier that *looked* citable and resolved to nothing. The check that catches all of them is the same and is cheap: **resolve every ID against its definition site.** It is now used on every doc.
+- **Tests that cannot fail.** `14`'s window row passed under either order; its `damageCapPerHit` row **passed only under the wrong order**; `10`'s no-`tick` test passed against a one-character string. `AGENTS.md` §4's operational test — *does it still pass when the implementation is deleted?* — catches all three, and is the right question to ask of any test in a design document.
+
+### 22.5 What this says about the objective
+
+The design set is now materially more coherent than at the start of this round: **220 rule IDs with zero duplicates, zero live dangling citations, §14.6's five conditions discharged, and every finding dispositioned.** But the loop's own history says the honest summary is narrower than "verified":
+
+> **Every claim in this design set has been checked by the session that wrote it, and a sampled subset has been independently reviewed with a HIGH finding each time. No full-set independent verification has run, and it cannot until M0 produces a runnable command (`AGENTS.md` §10).**
+
+**M⁻¹'s gate stays open**, and §17 records why. The reviews that ran did not close it; they demonstrated that it should not be closed yet.
