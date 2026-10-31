@@ -21,24 +21,20 @@ const EVIDENCE = resolve(REPO, "docs/evidence/M2");
 
 describe("pnpm feel exits 0 headlessly (T30 Defect 1)", () => {
   for (const lab of ["damage", "status"] as const) {
-    it(
-      `feel --lab ${lab} exits 0 and writes docs/evidence/M2/M2-${lab}-lab.png`,
-      () => {
-        const result = spawnSync("pnpm", ["feel", "--lab", lab], {
-          cwd: REPO,
-          encoding: "utf8",
-          timeout: 180_000,
-        });
+    it(`feel --lab ${lab} exits 0 and writes docs/evidence/M2/M2-${lab}-lab.png`, () => {
+      const result = spawnSync("pnpm", ["feel", "--lab", lab], {
+        cwd: REPO,
+        encoding: "utf8",
+        timeout: 180_000,
+      });
 
-        expect(result.status, `pnpm feel --lab ${lab} stderr: ${result.stderr}`).toBe(0);
+      expect(result.status, `pnpm feel --lab ${lab} stderr: ${result.stderr}`).toBe(0);
 
-        const png = resolve(EVIDENCE, `M2-${lab}-lab.png`);
-        expect(existsSync(png), `${png} must exist (committed evidence path)`).toBe(true);
-        expect(statSync(png).size, `${png} must be non-empty`).toBeGreaterThan(0);
-        // The run prints the lab's measured numbers, so a silent no-op fails too.
-        expect(result.stdout).toContain(`lab: ${lab}`);
-      },
-      190_000,
-    );
+      const png = resolve(EVIDENCE, `M2-${lab}-lab.png`);
+      expect(existsSync(png), `${png} must exist (committed evidence path)`).toBe(true);
+      expect(statSync(png).size, `${png} must be non-empty`).toBeGreaterThan(0);
+      // The run prints the lab's measured numbers, so a silent no-op fails too.
+      expect(result.stdout).toContain(`lab: ${lab}`);
+    }, 190_000);
   }
 });

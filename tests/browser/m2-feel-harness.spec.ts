@@ -67,9 +67,10 @@ test.describe("[M2] §11.3 feel-check harness", () => {
       const canvasShot = resolve(SCRATCH, `M2-${lab}-lab.canvas.png`);
       await canvas.screenshot({ path: canvasShot });
       const rendered = decodePngStats(canvasShot, BACKGROUND);
-      expect(rendered.distinctColours, "a real lab render has more than one colour").toBeGreaterThan(
-        1,
-      );
+      expect(
+        rendered.distinctColours,
+        "a real lab render has more than one colour",
+      ).toBeGreaterThan(1);
       expect(
         rendered.nonBackgroundPixels,
         "a real lab render draws non-background pixels",

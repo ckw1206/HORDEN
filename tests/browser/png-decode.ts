@@ -36,7 +36,13 @@ function u32(buf: Buffer, offset: number): number {
  * Collect the concatenated `IDAT` payloads and the `IHDR` fields. Walks the
  * chunk table rather than assuming a single `IDAT`.
  */
-function readChunks(buf: Buffer): { width: number; height: number; bitDepth: number; colorType: number; idat: Buffer } {
+function readChunks(buf: Buffer): {
+  width: number;
+  height: number;
+  bitDepth: number;
+  colorType: number;
+  idat: Buffer;
+} {
   for (let i = 0; i < PNG_SIGNATURE.length; i += 1) {
     if (buf[i] !== PNG_SIGNATURE[i]) throw new Error("png: not a PNG (bad signature)");
   }
@@ -69,7 +75,10 @@ function readChunks(buf: Buffer): { width: number; height: number; bitDepth: num
  * Decode a PNG file and return its colour statistics. `background` is the RGB
  * triple treated as "empty" for the non-background count.
  */
-export function decodePngStats(path: string, background: readonly [number, number, number]): PngStats {
+export function decodePngStats(
+  path: string,
+  background: readonly [number, number, number],
+): PngStats {
   const buf = readFileSync(path);
   const { width, height, bitDepth, colorType, idat } = readChunks(buf);
   if (bitDepth !== 8) throw new Error(`png: unsupported bit depth ${bitDepth}`);
@@ -94,12 +103,23 @@ export function decodePngStats(path: string, background: readonly [number, numbe
       const c = prevRow === null || x < bpp ? 0 : prevRow[x - bpp]!;
       const value = inRow[x]!;
       switch (filter) {
-        case 0: outRow[x] = value; break;
-        case 1: outRow[x] = (value + a) & 0xff; break;
-        case 2: outRow[x] = (value + b) & 0xff; break;
-        case 3: outRow[x] = (value + ((a + b) >> 1)) & 0xff; break;
-        case 4: outRow[x] = (value + paeth(a, b, c)) & 0xff; break;
-        default: throw new Error(`png: unknown filter ${filter}`);
+        case 0:
+          outRow[x] = value;
+          break;
+        case 1:
+          outRow[x] = (value + a) & 0xff;
+          break;
+        case 2:
+          outRow[x] = (value + b) & 0xff;
+          break;
+        case 3:
+          outRow[x] = (value + ((a + b) >> 1)) & 0xff;
+          break;
+        case 4:
+          outRow[x] = (value + paeth(a, b, c)) & 0xff;
+          break;
+        default:
+          throw new Error(`png: unknown filter ${filter}`);
       }
     }
   }

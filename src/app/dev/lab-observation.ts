@@ -24,10 +24,10 @@
  */
 
 import { publishRenderSnapshot } from "@/sim";
+import { allocHandle } from "@/core/ecs";
 import type { EffectKind } from "@/content/keys";
-import type { StatusSource } from "@/sim/combat";
+import type { StatusSource, StatusStore, StatusWorldHooks } from "@/sim/combat";
 import { HIT_FLASH_S, buildDamageLabFrame, watchDamageFeedback } from "@/render/harness";
-import { statusStoreFor } from "@/sim/systems/status-effect-system";
 import { buildLabSim, driveHit } from "./feel-harness";
 
 /** The stacking a status lab reports for one kind (`R-8.4`). */
@@ -96,20 +96,6 @@ const DAMAGE_TAPE_SHIELD = 30;
 /** A health store slice narrow enough to read without importing the class. */
 interface HealthSlice {
   recordFor(handle: number): { health: number; shield: number; shieldMax: number };
-}
-/** A status store slice narrow enough to reach the container. */
-interface StatusSlice {
-  containerFor(handle: number): {
-    applyStatus(kind: EffectKind, source: StatusSource): unknown;
-    countOf(kind: EffectKind): number;
-    instances: readonly { kind: EffectKind; remainingTicks: number }[];
-    tick(nowTick: number, hooks: StatusHooks): void;
-    advanceAndExpire(nowTick: number, onExpire: () => void): void;
-  };
-}
-interface StatusHooks {
-  nearestEnemyWithin(): null;
-  dealDamageTo(target: number, amount: number, element: unknown, bypass: boolean): void;
 }
 
 /**
@@ -183,13 +169,18 @@ const STATUS_OWNER_INDEX = 10;
  */
 function runStatusTape(): StatusLabObservation {
   const { sim } = buildLabSim("status");
-  const store = statusStoreFor(sim.world) as unknown as StatusSlice;
-  const container = store.containerFor(STATUS_OWNER_INDEX);
+  // Reach the world's own `StatusEffects` store through the public store map,
+  // the same way `feel-harness.ts` seeds its fixture stores — a deep import into
+  // `sim/systems/**` would be an IR violation (depcruise `no-deep-import-into-sim`).
+  const store = (sim.world.stores.byName as Map<string, unknown>).get(
+    "StatusEffects",
+  ) as StatusStore;
+  const container = store.containerFor(allocHandle(STATUS_OWNER_INDEX, 0));
 
   const received: LabPeriodicTick[] = [];
   let currentKind: EffectKind = "Burn";
   let currentTick = 0;
-  const hooks: StatusHooks = {
+  const hooks: StatusWorldHooks = {
     nearestEnemyWithin: () => null,
     dealDamageTo: (target: number, amount: number): void => {
       received.push({ kind: currentKind, tick: currentTick, targetIndex: target, amount });

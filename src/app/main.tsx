@@ -59,9 +59,9 @@ if (rootElement !== null) {
       // only when the harness actually mounted, so a page without the lab
       // publishes nothing.
       if (mounted) {
-        const lab = new URLSearchParams(location.search).get("lab") === "status" ? "status" : "damage";
-        (window as { __feelObservation?: unknown }).__feelObservation =
-          buildLabObservation(lab);
+        const lab =
+          new URLSearchParams(location.search).get("lab") === "status" ? "status" : "damage";
+        (window as { __feelObservation?: unknown }).__feelObservation = buildLabObservation(lab);
       }
     });
   }
