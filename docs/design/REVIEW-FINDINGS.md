@@ -1208,3 +1208,23 @@ Both reviewers re-derived from the artifact rather than accepting the authors' i
 ### 19.2 The pattern worth keeping from this pair of reviews
 
 **Both reviews found their HIGH findings downstream of the file the fix touched.** `task-23` found `R-12.10` sitting in the same pipeline window; `task-24` found `08` and `10` never brought along. Neither was visible to an internal-consistency check of the edited file, because in both cases the edited file was self-consistent. `AGENTS.md` §1's owner-conformance rule and §5's same-change doc obligation are exactly the two rules that catch this class — and both went unmet on the first pass. **A fix is not complete when the edited document stops contradicting itself; it is complete when its consumers stop contradicting it.**
+
+---
+
+## 20. Hand-offs returned by the fix workers — none of these is closed
+
+**Recorded 2026-10-31. Four items the fix workers identified but could not close, either because the file was outside their write scope or because the decision is the owner's.** They are recorded here so that "all findings dispositioned" is not mistaken for "nothing left".
+
+| # | Item | Why it is open | Owner |
+|---|---|---|---|
+| **H-1** | **`R-6.9`'s overkill formula contradicts `R-7.3`.** `R-6.9` defines `Overkill = max(0, finalDamage − healthBefore)`, but `R-7.3` has shields absorb *before* health — so `finalDamage` is not the damage that reaches health, and the two rules diverge **whenever `absorbed > 0`**, not only in `03`'s worked example. `03` computes `27.606`; `R-6.9`'s formula gives `77.606`. | **A rulebook change is the owner's call, not a worker's.** The finding is larger than the example that exposed it. Proposed correction, recorded in `03`'s open question: `Overkill = max(0, healthDamage − healthBefore)` where `healthDamage = finalDamage − absorbed` — which reduces exactly to `R-6.9`'s formula when `absorbed = 0`. | **Owner** (`01` §6 / §7) |
+| **H-2** | **`14-testing.md`'s `R-6.13` test row asserts nothing.** It tests "incoming multiplier sits between steps 5 and 6" using above-floor inputs only — and above the floor the two candidate orders agree, so the row **passes under either order**. | `14` was outside every fix worker's write scope. It needs a below-floor case; `03` now carries one (`damageReduction = 0.95`, `resistance = RESIST_CAP` → `0.005` → `1.0` → `× 2.2` = `2.2`, versus `1.0` amplifier-first). Per `AGENTS.md` §4, *"a test that asserts nothing is a defect"*. | Unassigned — next round |
+| **H-3** | **`05`'s `RunResultCommitted` declaration may still diverge from `02`.** `02` §8.2 asserts `05`'s sites "are the stale side and conform to this table". | `05` was owned by another worker during this pass; whether the conformance landed was not re-checked afterwards. `08` now relies on the catalogue rather than on `05`, so this is a consumer-drift risk rather than a live contradiction. | Next round |
+| **H-4** | **The `2026-10-31` date in `08`'s resolution tombstone is inferred**, from task context rather than from an owner-confirmed decision date. | Only that one token is affected; if the owner's record differs, it needs correcting. Stated rather than silently assumed. | Owner, if the date matters |
+
+### 20.1 Two corrections to the coordinator's own premises, returned by workers
+
+Recorded because `AGENTS.md` §6 asks for what was assumed to be stated, and these were assumptions in *dispatch briefs*:
+
+1. **`10-modules.md` does not carry the frame and phase budget tables.** A brief warned a worker not to disturb them there; they are in `13`. Harmless — no edit was made on the false premise — but the premise was wrong.
+2. **`10`'s highest defined `IR-` identifier is `IR-12`.** A worker's own first draft cited `IR-13`; it caught and corrected this itself. Worth recording because it is the same defect class as `R-2.13`/`R-8.15`, found inside the fix for that class.
