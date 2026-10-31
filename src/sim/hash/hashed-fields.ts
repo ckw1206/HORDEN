@@ -24,6 +24,7 @@
  */
 
 import type { StoreName } from "@/sim/ecs";
+import type { World } from "@/sim/bootstrap";
 
 /**
  * The store order the hash folds in: `02` §4.4's declaration order, top to
@@ -91,6 +92,58 @@ export const HASHED_FIELDS = {
 
 /** The store names this manifest classifies. Exhaustive over `StoreName`. */
 export type HashedStoreName = keyof typeof HASHED_FIELDS;
+
+/**
+ * How a non-store `World` member reaches the `R-16.5` hash, or why it does not.
+ * `"seed"` is folded first per `R-16.8`; a numeric step name folds at that
+ * `R-16.5` step; `"stores"` folds through the per-store manifest; `"stream"`
+ * folds as one of the four gameplay RNG stream states.
+ */
+export type WorldFieldPlacement =
+  | "seed"
+  | "stores"
+  | "after-stores"
+  | "stream"
+  | "step1-tick"
+  | "step3-run"
+  | { readonly excluded: string };
+
+/**
+ * The classification of every `World` member (`02` §2.2). This is the *reach*
+ * extension requirement 2 asks for: `satisfies Record<keyof World, ...>` makes
+ * a **new `World` field without a decision a type error**, exactly as
+ * `satisfies StoreName` does for stores. Store-only had no home for non-store
+ * `World` state, so `runTimeS`, `regionIndex`, `outcome` and `budget` were
+ * silent blind spots; here they are named.
+ *
+ * `"step3-run"` is the placement for the run-state group: `R-16.5` step 3 is
+ * "the run state enum", and `02` §7.4 lists `runTimeS` and the region index
+ * alongside it. The enum, elapsed time, outcome and region index are the run
+ * FSM's state, so they fold together at step 3. `budget.budget` feeds spawn
+ * cadence (`R-11.12`) and is world state with no other home, so it folds
+ * immediately after the stores (`"after-stores"`) — the same category of
+ * per-tick world state as the component rows.
+ */
+export const WORLD_FIELD_PLACEMENT = {
+  tick: "step1-tick",
+  run: "step3-run",
+  stores: "stores",
+  handles: {
+    excluded: "handle index/generation table; entity identity is folded via the stores' rows",
+  },
+  rng: "stream",
+  spatialHash: {
+    excluded: "rebuilt from positions every tick (R-2.10); derived, not authoritative",
+  },
+  pools: { excluded: "pool registry: allocation bookkeeping, never read by gameplay logic" },
+  budget: "after-stores",
+  input: { excluded: "latched frame; a replay re-feeds it from the tape (R-14.6)" },
+  queues: { excluded: "per-tick deferred work queues, drained within the tick (02 4.3)" },
+  contentVersion: "seed",
+} as const satisfies Record<keyof World, WorldFieldPlacement>;
+
+/** The `World` member names this classification covers. Exhaustive over `World`. */
+export type ClassifiedWorldField = keyof typeof WORLD_FIELD_PLACEMENT;
 
 /**
  * The field names that must be `=hashed` for a store, or `undefined` if the
