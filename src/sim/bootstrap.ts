@@ -31,10 +31,12 @@ import type { RunMode, SessionPhase } from "@/core/content-enums";
 import type { EventSink } from "@/core/contracts";
 import type { InputFrame } from "@/core/input";
 import type { RngFactory, RngStreams } from "@/core/rng";
+import type { Vec3 } from "@/core/math";
 import { TICKS_PER_SECOND, type SimClock } from "@/core/time";
 import { EntityTable } from "./ecs/entity";
 import { DestroyQueue } from "./ecs/lifecycle";
 import { DamageQueue } from "./combat";
+import { SpatialHashGrid } from "./spatial";
 
 /**
  * The per-run configuration `createSim` receives (`02` §2.1). These fields are
@@ -101,14 +103,12 @@ export interface ComponentStores {
 }
 
 /**
- * The spatial hash of `02` §2.2's `spatialHash` row (R-2.10). The uniform grid
- * is rebuilt each tick; `sim/spatial/spatial-hash` owns the full implementation,
- * which lands after M1 T3. This is the minimal query contract the world carries.
+ * The spatial hash of `02` §2.2's `spatialHash` row (R-2.10). `sim/spatial`
+ * owns the uniform grid; `CollisionSystem` rebuilds it every tick and targeting
+ * reads it. The world holds the concrete grid so both systems share one
+ * broad-phase structure (never a module global, `02` §2.3).
  */
-export interface SpatialHash {
-  /** Empty the grid before a rebuild. */
-  clear(): void;
-}
+export type SpatialHash = SpatialHashGrid;
 
 /**
  * The enemy/projectile/orb/effect pools of `02` §2.2's `pools` row (R-18.17).
@@ -142,6 +142,38 @@ export interface DeferredQueues {
   readonly destroy: DestroyQueue;
   /** Damage instances awaiting pipeline resolution (`02` §5.3 row 10, R-18.6). */
   readonly damage: DamageQueue;
+}
+
+/**
+ * A pending targeting request the ability system fills and the targeting system
+ * drains each tick (`02` §5.3 rows 6/7, R-5.6). Declared here structurally so the
+ * `World` member has a type without `bootstrap` importing `sim/systems`
+ * (an `IR-8` cycle). The string unions are `03-combat.md` §5's; the two system
+ * files and the targeting service all name them, so no numeric encoding is
+ * invented.
+ */
+export interface TargetRequest {
+  /** The ability instance's slot index; the `Target` row written on resolve. */
+  readonly requesterIndex: number;
+  /** The ability origin (capsule centre or muzzle), metres (`R-5.6`). */
+  readonly origin: Vec3;
+  /** Ability range in metres; `RANGE_EPSILON_M` is added by the service. */
+  readonly rangeM: number;
+  /** The faction this request selects (`R-5.6`). */
+  readonly targetFilter: "enemy" | "player";
+  /** Whether a candidate must be in line of sight (`R-5.7`). */
+  readonly requireLineOfSight: boolean;
+  /** The strategy to resolve (`R-5.6`). */
+  readonly strategy:
+    | "nearest"
+    | "lowest_health"
+    | "highest_health"
+    | "random_valid"
+    | "directional"
+    | "ground_targeted"
+    | "self_centered";
+  /** Aim direction; required for `directional` (`R-5.6`). */
+  readonly aimDir?: Vec3;
 }
 
 /**
@@ -186,6 +218,14 @@ export interface Sim {
   readonly clock: SimClock;
   /** The typed, append-only per-tick event sink (R-14.3, `02` §9). */
   readonly events: EventSink;
+  /**
+   * Pending targeting requests the ability system fills and `TargetingSystem`
+   * drains each tick (`02` §5.3 rows 6/7, R-5.6). This is a per-tick work channel
+   * like `DeferredQueues`, not gameplay state: it is emptied within the tick, so
+   * it is deliberately on `Sim`, not `World` (`02` §2.2's `World` table has no
+   * such row, and the state hash folds the world, not the sim).
+   */
+  readonly targetRequests: TargetRequest[];
 }
 
 /**
@@ -248,7 +288,7 @@ export function bootstrapSim(deps: SimDeps): World {
     stores: { byName: new Map() },
     handles: new EntityTable(),
     rng: rng.create(config.runSeed),
-    spatialHash: { clear(): void {} },
+    spatialHash: new SpatialHashGrid(),
     pools: { kinds: [] },
     budget: { budget: 0 },
     queues: { destroy: new DestroyQueue(), damage: new DamageQueue() },
@@ -267,6 +307,7 @@ export function createSim(deps: SimDeps): Sim {
     world: bootstrapSim(deps),
     clock: deps.clock,
     events: deps.events,
+    targetRequests: [],
   };
 }
 

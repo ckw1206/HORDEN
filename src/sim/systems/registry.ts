@@ -17,15 +17,18 @@
  * Scope (`15` §5 M2, `AGENTS.md` §5). The descriptor vocabulary lives in the
  * `system-def` leaf (below) so a system file can name `SystemDef`/`phaseMask`
  * without importing this table. `REGISTRY` lists the systems landed so far — M2
- * T21 registers `DamageSystem`; the remaining `02` §5.3 rows land with their own
- * tasks, and scaffolding them here would be the placeholder modules `AGENTS.md`
- * §5 forbids.
+ * T21 registers `DamageSystem` (order 1000) and M2 T23 registers
+ * `TargetingSystem` (600) and `CollisionSystem` (900); the remaining `02` §5.3
+ * rows land with their own tasks, and scaffolding them here would be the
+ * placeholder modules `AGENTS.md` §5 forbids.
  */
 
 import type { SessionPhase } from "@/core/content-enums";
 import type { InputFrame } from "@/core/input";
 import type { Sim } from "../bootstrap";
 import { DamageSystem } from "./damage-system";
+import { CollisionSystem } from "./collision-system";
+import { TargetingSystem } from "./targeting-system";
 import { maskIncludes, type SystemDef, type SystemId } from "./system-def";
 
 // The descriptor vocabulary lives in the `system-def` leaf so a system file can
@@ -124,15 +127,16 @@ export function createSystemRegistry(defs: readonly SystemDef[]): SystemRegistry
 }
 
 /**
- * M1's registered systems. M2 appends the `DamageSystem` (`02` §5.3 row 10);
- * the remaining M2 systems (`TargetingSystem`, `AbilitySystem`,
- * `ProjectileSystem`, `CollisionSystem`, `StatusEffectSystem`) land with their
- * own tasks. `AGENTS.md` §5 forbids placeholder modules for later milestones, so
- * only the system this change delivers is listed. This is the table `02` §5.6's
- * one-line registration appends to; it is materialised through
- * `createSystemRegistry` so the load-time validation runs over what it holds.
+ * The registered systems, ascending by `order`. M2 appends the `TargetingSystem`
+ * and `CollisionSystem` (T23) and the `DamageSystem` (T21, `02` §5.3 row 10);
+ * the remaining M2 systems (`AbilitySystem`, `ProjectileSystem`,
+ * `StatusEffectSystem`) land with their own tasks. `AGENTS.md` §5 forbids
+ * placeholder modules for later milestones, so only the systems landed are
+ * listed. This is the table `02` §5.6's one-line registration appends to; it is
+ * materialised through `createSystemRegistry` so the load-time validation runs
+ * over what it holds.
  */
-const REGISTRY_DEFS: readonly SystemDef[] = [DamageSystem];
+const REGISTRY_DEFS: readonly SystemDef[] = [TargetingSystem, CollisionSystem, DamageSystem];
 
 /** The validated, ordered registry the sim runs (`02` §5.1). */
 export const REGISTRY: SystemRegistry = createSystemRegistry(REGISTRY_DEFS);

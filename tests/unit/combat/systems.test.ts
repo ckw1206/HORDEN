@@ -1,0 +1,111 @@
+/**
+ * Registered targeting/collision system tests (task 23; `02` §5.3 rows 6 and 9).
+ * Registration tests cite `02` §5.3; behaviour tests name the `R-*` they assert.
+ */
+import { describe, expect, it } from "vitest";
+import { REGISTRY } from "@/sim/systems/registry";
+import { SoAStore } from "@/sim/ecs";
+import { idx } from "@/core/ecs";
+import { makeSim, type SimHarness } from "../../harness/make-sim";
+import { createFixtureSpec } from "../../harness/content-fixture";
+
+function simFor(): SimHarness {
+  return makeSim({
+    content: createFixtureSpec(),
+    runSeed: 7,
+    mode: "classic",
+    creatureId: "creature.default",
+    difficulty: "Normal",
+  });
+}
+
+/** Install a `Transform` store with the XZ fields the grid rebuild reads. */
+function installTransform(
+  harness: SimHarness,
+  rows: readonly { i: number; x: number; z: number }[],
+): void {
+  const store = new SoAStore(["x", "z"]);
+  for (const r of rows) store.set(r.i, { x: r.x, z: r.z });
+  (harness.sim.world.stores as { byName: Map<string, unknown> }).byName.set("Transform", store);
+}
+
+describe("TargetingSystem / CollisionSystem registration (02 §5.3)", () => {
+  it("02 §5.3: TargetingSystem is registered at order 600 with a RUN_ACTIVE phaseMask", () => {
+    const def = REGISTRY.defs.find((d) => d.id === "TargetingSystem");
+    expect(def).toBeDefined();
+    expect(def!.order).toBe(600);
+    expect(def!.phaseMask).not.toBe(0);
+  });
+
+  it("02 §5.3: CollisionSystem is registered at order 900, before DamageSystem", () => {
+    const collision = REGISTRY.defs.find((d) => d.id === "CollisionSystem");
+    const damage = REGISTRY.defs.find((d) => d.id === "DamageSystem");
+    expect(collision).toBeDefined();
+    expect(collision!.order).toBe(900);
+    expect(damage).toBeDefined();
+    expect(collision!.order).toBeLessThan(damage!.order);
+  });
+
+  it("02 §5.2: the registry's orders are unique after the new entries", () => {
+    const orders = REGISTRY.defs.map((d) => d.order);
+    expect(new Set(orders).size).toBe(orders.length);
+  });
+});
+
+describe("system behaviour (R-2.10, R-5.6)", () => {
+  it("R-2.10: CollisionSystem rebuilds the world's grid from the Transform store", () => {
+    const harness = simFor();
+    installTransform(harness, [
+      { i: 1, x: 0, z: 0 },
+      { i: 2, x: 40, z: 40 }, // a different cell band entirely
+    ]);
+    REGISTRY.run(harness.sim, harness.sim.world.input, "RUN_ACTIVE");
+
+    const query = harness.sim.world.spatialHash.queryRadius(0, 0, 4, {
+      entries: [],
+      length: 0,
+    });
+    const ids = query.entries.slice(0, query.length).map((e) => idx(e.handle));
+    expect(ids).toEqual([1]); // 40 m away is not in the queried cells
+  });
+
+  it("R-2.10: CollisionSystem does not run outside RUN_ACTIVE (its phaseMask gates it)", () => {
+    const harness = simFor();
+    installTransform(harness, [{ i: 1, x: 0, z: 0 }]);
+    REGISTRY.run(harness.sim, harness.sim.world.input, "PAUSED");
+    const query = harness.sim.world.spatialHash.queryRadius(0, 0, 4, { entries: [], length: 0 });
+    expect(query.length).toBe(0);
+  });
+
+  it("R-5.6: TargetingSystem resolves a queued request into the Target store and drains the queue", () => {
+    const harness = simFor();
+    // Allocate two live handles so `isAlive` passes for both candidates.
+    const near = harness.sim.world.handles.alloc();
+    const far = harness.sim.world.handles.alloc();
+    installTransform(harness, [
+      { i: idx(near), x: 1, z: 0 },
+      { i: idx(far), x: 5, z: 0 },
+    ]);
+    const enemy = new SoAStore(["faction"]);
+    enemy.set(idx(near), { faction: 0 });
+    enemy.set(idx(far), { faction: 0 });
+    (harness.sim.world.stores as { byName: Map<string, unknown> }).byName.set("Enemy", enemy);
+    const target = new SoAStore(["targetHandle"]);
+    target.set(0, { targetHandle: 0 });
+    (harness.sim.world.stores as { byName: Map<string, unknown> }).byName.set("Target", target);
+
+    harness.sim.targetRequests.push({
+      requesterIndex: 0,
+      origin: { x: 0, y: 0, z: 0 },
+      rangeM: 100,
+      targetFilter: "enemy",
+      requireLineOfSight: false,
+      strategy: "nearest",
+    });
+
+    REGISTRY.run(harness.sim, harness.sim.world.input, "RUN_ACTIVE");
+
+    expect(harness.sim.targetRequests.length).toBe(0); // drained
+    expect(target.get(0)!.targetHandle).toBe(idx(near)); // nearest of the two
+  });
+});
