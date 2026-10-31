@@ -497,7 +497,35 @@ position, and this document does not choose one:**
 add_header Content-Security-Policy "<policy from 19 §3.1>" always;
 add_header X-Content-Type-Options "nosniff" always;
 add_header Referrer-Policy "<value from 19>" always;
+# X-Frame-Options is OPTIONAL belt-and-braces, not a second requirement — see below.
 ```
+
+**The two framing controls, and which one is required — this is the correction readers most often
+get wrong.** `19` §3.4 settles it: **CSP `frame-ancestors 'none'` is the normative, sufficient
+control**, and it is the one §3.6 requires. `X-Frame-Options` is **obsolete** — superseded by
+`frame-ancestors` — and is **OPTIONAL** belt-and-braces, worth setting only because it costs nothing
+and covers pre-2015 engines; where both are present, `frame-ancestors` takes precedence (`19` §3.4
+quotes the specification: *"the `frame-ancestors` directive overrides the `X-Frame-Options` header"*).
+**Do not treat both as required.** `frame-ancestors 'none'` **alone** satisfies §3.4, and its absence
+is **not** a gap to close with `X-Frame-Options`.
+
+**Two consequences you must not rediscover at deploy time, both from `19` §3.5:**
+
+- **`frame-ancestors` cannot be delivered in `<meta>`.** It is header-only by specification, along
+  with `report-uri`, `report-to` and `sandbox`. A `<meta>`-delivered policy therefore **cannot**
+  satisfy §3.4 at all — and if `X-Frame-Options` is also unset in that scenario, the app is
+  frameable while looking policed.
+- **`frame-ancestors` does not fall back to `default-src`.** A policy declaring `default-src 'none'`
+  still allows the page to be framed by anyone (`19` §3.5). A default-deny policy gives **zero**
+  framing protection; the directive must be stated by name, and only a header can state it. **Do not
+  assume `default-src` covers it.**
+
+**WebAssembly, because this game compiles a Rapier WASM module (§1.1).** `19` §3.1 specifies that
+WASM compilation is governed by **`script-src`**, and that the narrow token
+**`'wasm-unsafe-eval'`** is sufficient — `script-src 'self' 'wasm-unsafe-eval'`. **`'unsafe-eval'` is
+never required for WASM**, and MDN records that it *overrides* the narrow token, so adding it would
+widen the policy and gain nothing. **Do not add `'unsafe-eval'` to make WASM work**; if a header
+appears to need it, that is a finding for `19`, not a local edit here.
 
 **Three cautions that come from §3.4.5's inheritance note and apply most sharply here:**
 
@@ -841,6 +869,11 @@ every item is checkable rather than a matter of judgement.
 - [ ] **A backup of `/etc/nginx/` exists**, before certbot or any header change edits it.
 - [ ] **Your host can set response headers** — required by `19` §3.5, and a hosting requirement to
       confirm *before* deploying, not after.
+- [ ] **`Content-Security-Policy` is served, carrying `frame-ancestors 'none'`** (§3.6). **One
+      header satisfies the framing requirement** — `X-Frame-Options` is optional (`19` §3.4).
+- [ ] **The CSP's `script-src` carries `'wasm-unsafe-eval'`**, because Rapier compiles WASM (§3.6,
+      `19` §3.1). **Confirm `'unsafe-eval'` is NOT present** — it is never required for WASM and
+      overrides the narrow token.
 - [ ] **The deploy account can write to `<static-root>` and reload nginx**, and is **not** `root`.
 
 **Rollback — decided before it is needed:**
@@ -881,6 +914,7 @@ every item is checkable rather than a matter of judgement.
 | **D5** | **Whether brotli is available in your nginx build** (§3.4.3). | **Operator** | A fact about your server, which this document has not seen and does not assume. |
 | **D6** | **Whether nginx needs a reload after a symlink swap** (§3.7). | **Operator** | Depends on your configuration (`open_file_cache`, resolved `root`). **Flagged as uncertain rather than asserted.** |
 | **D7** | **`add_header` inheritance can silently drop §3.6's security headers inside nested `location` blocks** (§3.4.5). | **Operator**, with `19` owning the policy | A real nginx behaviour whose exact interaction with `try_files` and internal redirects **this document flags as unverified**. Check with `curl -sI` on a URL that hits the nested block. |
+| **D8** | **Client-side save durability is best-effort and evictable by default.** §3 deploys static files and makes no claim about the browser's storage persistence, but any later statement that a player's run survives storage pressure depends on `navigator.storage.persist()`. | **`12-save.md` §1.3** (durability goal) | **Hand-off H10, raised by `19` §9 and NOT this document's to fix.** `12` is silent on `navigator.storage.persist()` (`grep -c 'persist()' docs/design/12-save.md` → **0**), and measured unchanged on disk this session. **This document therefore makes no durability claim either way** — flagged so the gap is not closed by an assertion made here. |
 
 **Named escalations this document depends on but does not own** — `17` §13.11's **E8** (graceful
 shutdown; **blocks §5.2 entirely**), **E9** (hosting environment), **E10** (registry), **E11**

@@ -580,11 +580,13 @@ The complete, enforceable list. Each rule is a named constant so it can be cited
 | **IR-7** | No module imports another module's `internal/` subtree (IA-2). | Internals are not a public contract; keeping them unreachable preserves the freedom rule. |
 | **IR-8** | No circular dependencies, at any granularity (module or file). | Cycles make the dependency graph unnavigable and defeat blast-radius reasoning. Enforced by dependency-cruiser `no-circular`. |
 | **IR-9** | No side-effectful top-level code in `sim/**` or `content/**`: no top-level `Math.random`, `Date.now`, `performance.now`, `setTimeout`/`setInterval`, `new Audio`, DOM access, or registry mutation that depends on import order. Registries are populated by explicit `register…()` calls from the module barrel or by declarative data, never by import side effects. | Any of these makes sim non-deterministic (R-16.1–R-16.3) or makes test order significant. |
-| **IR-10** | No module outside `core` and `content` may import `three`, `@react-three/*`, `react`, `zustand`, `idb`, or `@dimforge/rapier3d` **except**: `render`/`ui`/`app` (three/react/zustand), `services/save` (`idb`), and `sim/physics` via **injected** Rapier (it accepts the module as a parameter, never `import`s it directly). | Keeps the sim/graphics/IO dependency sets disjoint; the only hard edges are the sanctioned ones. |
+| **IR-10** | No module outside `core` and `content` may import `three`, `@react-three/*`, `react`, `zustand`, `idb`, or `@dimforge/rapier3d-deterministic` **except**: `render`/`ui`/`app` (three/react/zustand), `services/save` (`idb`), and `sim/physics` via **injected** Rapier (it accepts the module as a parameter, never `import`s it directly). **The physics package is named `@dimforge/rapier3d-deterministic`, not the plain `@dimforge/rapier3d`** — see the note under this table. | Keeps the sim/graphics/IO dependency sets disjoint; the only hard edges are the sanctioned ones. |
 | **IR-11** | `content/**` may not import from any `sim/`, `render/`, `ui/`, `services/`, or `app/` module. | Content is authored data; the direction is always content → sim, never back. |
 | **IR-12** | Cross-layer communication is **commands down, events/snapshots up** (§10): a lower layer never calls an upper layer; an upper layer never mutates lower-layer state except through the layer's declared command API. | This is the rule that makes state ownership (§10) hold; everything else about layers is about *imports*, this one is about *writes*. |
 
 > Rules IR-0…IR-8 are path/import-shape constraints and are mechanically enforced (§6). IR-9 and IR-12 are behavioural and are enforced partly by lint (banned identifiers, §6.2) and partly by review; the architecture test asserts the visible half (no `Math.random`/`Date.now` tokens in `sim`/`content`).
+
+> **Why IR-10 names `@dimforge/rapier3d-deterministic` and not the plain `@dimforge/rapier3d` — read this before "simplifying" the name back.** `01-core-rules.md` **R-2.9** puts the player capsule, the static environment, platforms and ground detection in Rapier, and **R-16.5** hashes that sim state — so Rapier's floats are inside `stateHash`. Upstream publishes its WASM in separate determinism variants from one build template, and the *non*-deterministic variant is the one published as `rapier3d`: a plain `@dimforge/rapier3d` install therefore resolves to a build with **no** `enhanced-determinism` feature, while the determinism-bearing artifact is the separately published `@dimforge/rapier3d-deterministic`. **The two names are not interchangeable synonyms for one package; they are two different registry artifacts that ship different WASM binaries**, and swapping this one back is a determinism defect that no game code change announces. **R-16.5's physics artifact constraint is the rule that makes this name load-bearing**, and `19-client-security.md` §4/§5 owns the pin — this document sanctions the name and enforces the boundary, and does not restate the constraint. (The upstream mechanism, the package names and the distinct registry artifacts at the same version are cited in full at `19` §4.1 and at `R-16.5`'s clause; they are deliberately not duplicated here.)
 
 ---
 
@@ -634,7 +636,12 @@ module.exports = {
       comment: "IR-10: sim must stay headless (three/react/zustand/idb/rapier direct).",
       from: { path: "^src/sim/" },
       to: {
-        path: "node_modules/(three|@react-three|react|react-dom|zustand|idb|@dimforge/rapier3d)",
+        // IR-10's sanctioned physics artifact is @dimforge/rapier3d-deterministic (see §5). The
+        // trailing "/" after "rapier3d-deterministic" is load-bearing: without it the alternative
+        // would also be satisfied by a *substring* match, and the plain @dimforge/rapier3d (whose
+        // path is a strict prefix of the deterministic one) is exactly the package this rule
+        // exists to keep out of sim. With it, only the deterministic package's own subtree matches.
+        path: "node_modules/(three|@react-three|react|react-dom|zustand|idb|@dimforge/rapier3d-deterministic/)",
       },
     },
     {
@@ -1419,6 +1426,7 @@ Each in-scope R-ID (the architectural rules this document implements, plus the d
 | R-16.2 | Fixed-dt only | §11 (`dtTicks`), §12 | `core/time`, `sim/**` |
 | R-16.3 | No wall-clock / unordered iteration in sim | §5 (IR-9), §6.2 | `sim/**`, `content/**` |
 | R-16.5 | State hash for replay verification | §3.2, §12 | `sim/hash/state-hash` |
+| R-16.5 (physics artifact constraint) | The physics artifact is provenance-bearing for the hash — the sanctioned name is the determinism-bearing package, not the plain one | §5 (IR-10), §6.1 | `sim/physics/bridge` (injected) |
 | R-16.6 | Content version participates in hashing | §11 (`ContentReader.version`) | `content/registry` |
 | R-16.7 | Entity handle packing + generation | §3.2 | `core/ecs`, `sim/ecs/entity` |
 | R-18.4 | Pool / object caps | §8 (R12), §13 cap list | `sim/ecs/pools`, `sim/spawn/caps` |
