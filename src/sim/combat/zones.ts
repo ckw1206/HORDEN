@@ -38,6 +38,114 @@ export const ZONE_POOL_CAPACITY = 64;
 /** A zone's shape (`R-5.13`): a circle on XZ, or a sphere in 3D. */
 export type ZoneShape = "circle" | "sphere";
 
+/**
+ * `R-5.13` — the intersection tolerance, in metres. The boundary is inclusive
+ * ("intersects"), so a capsule exactly touching the shape is inside; this
+ * epsilon only keeps the `<=` comparison stable against float representation.
+ */
+export const AO_EPSILON_M = 1e-9;
+
+/**
+ * `R-5.13`'s AoE shape: a `circle` (a horizontal disc — radius on XZ, living in
+ * the plane `y = center.y`) or a `sphere` (radius in 3D), centred on the ability
+ * origin or the ground-targeted point.
+ */
+export interface AoeShape {
+  readonly shape: ZoneShape;
+  /** Shape centre, metres. */
+  readonly center: Vec3;
+  /** Radius, metres. On XZ for `circle`; in 3D for `sphere`. */
+  readonly radius: number;
+}
+
+/**
+ * A vertical capsule (`R-2.7`): radius + height, its vertical segment from
+ * `(x, y, z)` (the feet) to `(x, y + height, z)`. The body every mobile unit
+ * presents to an AoE shape (`R-5.13`).
+ */
+export interface Capsule3 {
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  readonly radius: number;
+  readonly height: number;
+}
+
+/**
+ * The vertical distance from `y` to the segment `[bottom, top]`, zero when `y`
+ * lies within it. Used by both the disc (`circle`) and the capsule (`sphere`)
+ * tests; no `Math.abs` on the hot path beyond the two subtraction branches.
+ */
+function distanceToSegmentY(y: number, bottom: number, top: number): number {
+  if (y < bottom) return bottom - y;
+  if (y > top) return y - top;
+  return 0;
+}
+
+/**
+ * `R-5.13` — whether a raw point is inside the AoE shape. A `circle` is a
+ * horizontal disc at `center.y`: the point must lie in that plane (within
+ * `AO_EPSILON_M`) and within `radius` on XZ. A `sphere` tests the full 3D
+ * offset. The boundary is inclusive (`<=`), so a point exactly on it is inside.
+ *
+ * `R-16.6`: squared comparisons for the XZ reach, and `Math.sqrt` for the
+ * sphere's 3D length — no `hypot`/`pow`/transcendental.
+ */
+export function aoePointInside(shape: AoeShape, point: Vec3): boolean {
+  const dx = point.x - shape.center.x;
+  const dz = point.z - shape.center.z;
+  const r2 = shape.radius * shape.radius;
+  if (shape.shape === "circle") {
+    if (point.y < shape.center.y - AO_EPSILON_M || point.y > shape.center.y + AO_EPSILON_M) {
+      return false;
+    }
+    return dx * dx + dz * dz <= r2 + AO_EPSILON_M;
+  }
+  const dy = point.y - shape.center.y;
+  const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+  return d <= shape.radius + AO_EPSILON_M;
+}
+
+/**
+ * `R-5.13` — whether a unit's vertical capsule intersects the AoE shape. The
+ * capsule is the swept sphere around its vertical segment.
+ *
+ * - A `sphere` intersects when the 3D distance from its centre to the capsule's
+ *   segment is at most `radius + capsuleRadius`.
+ * - A `circle` (horizontal disc at `center.y`) intersects when the disc's plane
+ *   reaches the capsule — the vertical distance from `center.y` to the segment
+ *   is at most `capsuleRadius` — **and** the XZ distance is at most
+ *   `radius + capsuleRadius`. A capsule wholly offset in Y away from the disc
+ *   therefore misses it, while a sphere of the same radius reaches it.
+ *
+ * "Intersects" is inclusive: a capsule exactly touching the shape is inside.
+ */
+export function aoeIntersectsCapsule(shape: AoeShape, capsule: Capsule3): boolean {
+  const dx = capsule.x - shape.center.x;
+  const dz = capsule.z - shape.center.z;
+  const reach = shape.radius + capsule.radius;
+  const xz2 = dx * dx + dz * dz;
+  if (shape.shape === "circle") {
+    const dy = distanceToSegmentY(shape.center.y, capsule.y, capsule.y + capsule.height);
+    return dy <= capsule.radius + AO_EPSILON_M && xz2 <= reach * reach + AO_EPSILON_M;
+  }
+  const dy = distanceToSegmentY(shape.center.y, capsule.y, capsule.y + capsule.height);
+  const d = Math.sqrt(xz2 + dy * dy);
+  return d <= reach + AO_EPSILON_M;
+}
+
+/**
+ * `R-5.13`'s explicit exception — *"AoE hits do not apply pierce."* Returns
+ * whether a hit applies pierce: **never** for an AoE hit (it neither consumes
+ * nor honours pierce, whatever the weapon's pierce count), and for a non-AoE
+ * hit only while pierce remains. The one place the exception is decided, so the
+ * caller never branches on AoE-ness itself.
+ */
+export function aoeHitAppliesPierce(isAoe: boolean, pierceRemaining: number): boolean {
+  if (isAoe) return false;
+  return pierceRemaining > 0;
+}
+
 /** One persistent zone (`03` §8's `Zone`). */
 export interface Zone {
   /** The owning entity (`LAYER_TRIGGER`). */
@@ -94,6 +202,24 @@ export function resetZone(zone: Zone): void {
   zone.nextTickAt = 0;
   zone.expiresAtTick = 0;
   zone.members.length = 0;
+}
+
+/**
+ * `R-5.13` — whether the zone is due for a damage tick at `tick`. A zone
+ * constructs **one** damage instance per intersecting unit on each due tick, so
+ * a unit in range for `N` due ticks takes exactly `N` instances (`03` §8).
+ */
+export function zoneTickDue(zone: Zone, tick: number): boolean {
+  return zone.nextTickAt <= tick;
+}
+
+/**
+ * `R-5.13` / `03` §8 — advance the zone's cadence by exactly one interval after
+ * a due tick. Called **once** per due tick, which is what makes the emission
+ * one per tick rather than one per intersection.
+ */
+export function advanceZoneCadence(zone: Zone): void {
+  zone.nextTickAt += zone.tickIntervalTicks;
 }
 
 /**

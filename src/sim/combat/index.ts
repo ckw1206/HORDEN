@@ -137,5 +137,24 @@ export type {
 export { ProjectileStore } from "./projectile-store";
 export type { ProjectileSpawn } from "./projectile-store";
 
-export { ZONE_POOL_CAPACITY, ZonePool, createZone, resetZone } from "./zones";
-export type { Zone, ZoneShape } from "./zones";
+export {
+  AO_EPSILON_M,
+  ZONE_POOL_CAPACITY,
+  ZonePool,
+  advanceZoneCadence,
+  aoeHitAppliesPierce,
+  aoeIntersectsCapsule,
+  aoePointInside,
+  createZone,
+  resetZone,
+  zoneTickDue,
+} from "./zones";
+export type { AoeShape, Capsule3, Zone, ZoneShape } from "./zones";
+
+export { TriggerBus, runTriggerOrder } from "./triggers";
+export type {
+  TriggerHandler,
+  TriggerKind,
+  TriggerOrderContext,
+  TriggerRegistration,
+} from "./triggers";

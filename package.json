@@ -18,6 +18,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:determinism": "vitest run tests/determinism",
+    "rule-coverage": "vitest run tests/unit/combat/coverage-report.test.ts --reporter=verbose",
     "test:browser": "playwright test",
     "format": "prettier --check ."
   },
