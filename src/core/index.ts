@@ -1,4 +1,27 @@
-// `core` layer barrel (10-modules.md §4.1, L0). Empty until Task 3 places the
-// shared contract declarations here. Cross-layer consumers import core modules
-// through their own barrels (`@/core/math`, `@/core/events`, …), not a layer root.
-export {};
+// `core` layer barrel (10-modules.md §4.1, L0). Task 3 declares the cross-layer
+// contract types in the L0 sub-barrels (`@/core/ecs`, `@/core/events`,
+// `@/core/contracts`, …); cross-layer consumers import those sub-barrels
+// directly, per the barrel policy, rather than a layer root. This root is kept
+// as a named re-export of the contract types a consumer is most likely to want
+// from "core" as a whole — never `export *` (§4.1).
+export type { EntityHandle } from "@/core/ids";
+export { NULL_HANDLE, allocHandle, freeHandle, gen, idx } from "@/core/ecs";
+export type { Clock, SimClock } from "@/core/time";
+export { TICKS_PER_SECOND, secondsToTicks } from "@/core/time";
+export type { EventKind, GameEvent, EventPayload, EventLane, ChoiceCandidate } from "@/core/events";
+export { LANE_D_EVENTS } from "@/core/events";
+export type { InputFrame } from "@/core/input";
+export { INPUT_BUTTON } from "@/core/input";
+export type {
+  EventSink,
+  EventSource,
+  RenderSnapshot,
+  SnapshotReader,
+  UiProjection,
+  UiProjectionReader,
+} from "@/core/contracts";
+export type { Rng, RngStream, RngStreams, RngFactory, RngStreamName, SplitMix64 } from "@/core/rng";
+export { STREAM_SIM, STREAM_COMBAT, STREAM_LOOT, STREAM_CHOICE, STREAM_COSMETIC } from "@/core/rng";
+export type { Vec2, Vec3 } from "@/core/math";
+export { EPS_NORM, clamp, moveTowards, normalize } from "@/core/math";
+export { ContentValidationError, SimInvariantError } from "@/core/errors";
