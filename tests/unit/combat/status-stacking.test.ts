@@ -64,35 +64,53 @@ describe("status stacking and eviction (R-8.3, R-8.4)", () => {
     expect(ids).toContain(4);
   });
 
-  it("R-8.4: Poison at max stacks evicts the OLDEST instance (lowest id), then adds", () => {
+  it("R-8.4: Poison at max stacks evicts the OLDEST instance (lowest id) — not least-remaining, not newest", () => {
     const container = new StatusContainer();
-    applyN(container, "Poison", 8);
-    // Equal durations: "oldest" is the only rule that can single out id 0.
-    container.instances[0]!.remainingTicks = 300; // oldest, made the LEAST remaining
+    applyN(container, "Poison", 8); // ids 0..7
+
+    // Make the three rules pick three DIFFERENT instances, so a wrong rule
+    // evicts a different id:
+    //   oldest          = id 0
+    //   least-remaining = id 3 (rem 100, the unique minimum)
+    //   newest          = id 7
+    const rem = [360, 360, 360, 100, 300, 300, 300, 300];
+    for (let i = 0; i < 8; i += 1) container.instances[i]!.remainingTicks = rem[i]!;
+
     container.applyStatus("Poison", {
       sourceHandle: SOURCE,
       sourceDamage: 100,
       nowTick: 0,
       element: "Physical",
     });
+
     const ids = container.instances.map((x) => x.id);
+    // Oldest (id 0) went; the least-remaining (id 3) and newest (id 7) survive.
     expect(ids).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
-    expect(ids).not.toContain(0); // oldest went, though it had the most ticks left
+    expect(ids).not.toContain(0);
+    expect(ids).toContain(3); // a least-remaining rule would have dropped this
+    expect(ids).toContain(7); // a newest rule would have dropped this
   });
 
-  it("R-8.4: Shock at max stacks evicts the OLDEST instance (lowest id), then adds", () => {
+  it("R-8.4: Shock at max stacks evicts the OLDEST instance (lowest id) — not least-remaining, not newest", () => {
     const container = new StatusContainer();
-    applyN(container, "Shock", 3);
-    container.instances[0]!.remainingTicks = 300;
+    applyN(container, "Shock", 3); // ids 0..2
+
+    //   oldest = id 0, least-remaining = id 1 (rem 50), newest = id 2
+    const rem = [180, 50, 180];
+    for (let i = 0; i < 3; i += 1) container.instances[i]!.remainingTicks = rem[i]!;
+
     container.applyStatus("Shock", {
       sourceHandle: SOURCE,
       sourceDamage: 100,
       nowTick: 0,
       element: "Physical",
     });
+
     const ids = container.instances.map((x) => x.id);
     expect(ids).toEqual([1, 2, 3]);
     expect(ids).not.toContain(0);
+    expect(ids).toContain(1); // a least-remaining rule would have dropped this
+    expect(ids).toContain(2); // a newest rule would have dropped this
   });
 
   it("R-8.3: the roster's max stacks are the rulebook's (Burn 5, Slow 1, Shock 3, Poison 8, Freeze 1, Vulnerability 3)", () => {
