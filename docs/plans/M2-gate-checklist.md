@@ -170,3 +170,74 @@ things rather than the same frame twice. **The harness's rendering half is verif
 read?* is not machine-checkable. **Even with every fix above, M2's browser evidence is
 "captured and pixel-verified", not "verified to feel right."** The gate wording says that and does not
 imply more.
+
+
+---
+
+## §11.3 harness — all four owed items are now closed (merged `5cb5344`)
+
+| Owed item | Status | Evidence |
+|---|---|---|
+| `pnpm feel --lab …` must exit 0 | **CLOSED** | measured **exit 0** for both labs, post-merge |
+| `PerfCounters` write-only check | **CLOSED** | `tests/architecture/perf-write-only.{ts,test.ts}`; architecture suite 24 → **28 tests** |
+| Evidence committed | **CLOSED** | `docs/evidence/M2/` — 2 PNGs, 2 `.txt` measurements, `README.md` with producing commands |
+| Browser vacuity check able to fail | **CLOSED** | spec now asserts a **pixel-derived colour metric** with a **control that collapses it** |
+
+### The write-only check, verified the way the defect was found
+
+I proved the rule had no check by planting a sim counter **read**. I re-ran the same experiment against
+the fix:
+
+```
+src/sim/combat/health.ts  +=  export function __perfReadViolation(sim): boolean {
+                                 return sim.perf.activeEntities > 0; }   // a READ
+
+     × no src/sim source reads a perf counter
+     Tests  1 failed | 27 passed (28)
+```
+
+**The violation that previously left 24/24 green now fails by name.** It uses the TypeScript compiler
+API rather than a regex, and it distinguishes a **write** (`=`/`+=`/`++`/`--`) from a **read** — so it
+does not reject the legitimate write path, which is the other direction a rule like this fails.
+
+### The labs print the rules they exist to show, and the numbers are real
+
+`pnpm feel --lab damage` (measured, exit 0):
+
+```
+target health 100 -> 100 (delta 0)
+target shield 30 -> 18 (delta -12)
+frame: quads=3 damageNumbers=1 flashedQuads=1
+```
+
+`pnpm feel --lab status` (measured, exit 0):
+
+```
+R-8.4 stacking per kind:  Burn: applied=2 stacks=2   Shock: applied=3 stacks=3   Poison: applied=2 stacks=2
+remaining ticks:          Burn 205 · Shock 145 ×3 · Poison 325 ×2
+periodic ticks (R-8.5) — who received each:
+  tick=30 kind=Poison targetIndex=10 amount=5
+```
+
+**That last line is T29's fix, visible.** The driver seeds `sourceHandle = allocHandle(1,0)` and
+`targetHandle = allocHandle(targetIndex,0)` as **different** handles, so `targetIndex=10` receiving the
+periodic tick proves the damage lands on the **container's owner**, not the applier. **The review finding
+that was invisible to the unit tests is now visible in M2's own evidence** — which is what §11.3 says the
+harness is for.
+
+### `15` §11.3's legality test, answered with a file each
+
+- **(a) input M2 already produces** — the `RenderSnapshot` (`src/sim/snapshot/publish-render-snapshot.ts`)
+  and `DamageDealt` from `world.queues.damage`, both M2's own.
+- **(b) observes only what M2's gate claims** — `R-6.13`'s damage and `R-8.4`/`R-8.5`'s statuses, which
+  are exactly M2's rule IDs.
+- **(c) deleting it would not weaken a gate M2 or later owns** — `src/render/harness/**` is deleted at M6
+  (§11.3.5); M2's headless suite does not depend on it.
+
+### What is still NOT verified, stated plainly
+
+**The judged thing — "does a hit read?" — remains owner-accepted, not machine-verified.** `14` §15.5's
+M2 row is capture-only by design. I have verified the labs **render real, distinct pixels** (179 colours;
+the status lab's `(224,209,87)` yellow appears only there) and that they **exit 0** and print the right
+numbers. **I have not verified that the fight feels right, and no automated check can.** The gate wording
+says "captured and pixel-verified", never "verified to feel right".
