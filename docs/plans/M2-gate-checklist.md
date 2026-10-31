@@ -344,3 +344,47 @@ by corrupting one recorded hash:
 **Round 2 produced nine findings at High or Medium. Round 2 is NOT closed** (§9); the fix queue is T34
 (status container lifecycle, the lab mislabel, the evadable check) and T35 (`RenderSnapshot`
 conformance). **M2 is not gate-passed.**
+
+
+---
+
+## `15` §3.1's M2 exit gate — final measured position @ `c2291c2`
+
+| # | Condition | Measured | Verdict |
+|---|---|---|---|
+| 1 | **Rule coverage** — every `R-5.*`/`R-6.*`/`R-7.*`/`R-8.*` ID has a test naming it | **42/51** by the checker's own semantics | **PARTIALLY MET** — 9 IDs remain, all ability/loadout rules whose code is M3's `sim/abilities/**`; **M2's own rules are 42/42** |
+| 2 | **Pool non-vacuity per type** | every pooled type fails when its release is deleted | **MET** |
+| 3 | **Determinism** — same seed + tape → identical hash | 24 determinism tests | **MET** |
+| — | **§11.3 harness + §11.5 playtest rows** | two labs, exit 0, pixel-verified, JSON half with tape id/seed/60-tick checkpoints, re-derivation proven non-vacuous | **artifact complete; the judgement is owner-accepted** |
+
+**Integrated gate `c2291c2`:** lint **0** · typecheck **0** · **74 files / 640 tests** · determinism
+**24** · build **0** · browser **7/7** · `pnpm feel --lab damage|status` **exit 0**.
+
+### Review round 2 is NOT closed
+
+Two findings remain open, both recorded rather than waved through:
+
+- **`Q-23`** — the event-catalogue `kind` collision. M2's local workaround renames a field in an artifact
+  **`02` §8.2 owns**, which `AGENTS.md` §1 forbids a consumer from rewriting. **Owner call.**
+- **`91-4`** — `runTimerAdvances`' phase gate is untested in the **negative** direction (mutating it to
+  always-true leaves the suite green). Small, and it is the same shape as the D2 hole.
+
+**Per §9 the round ends when a round produces no blocker and no high finding.** Round 2 produced five
+High findings; **four are fixed and verified**, `Q-23` is an owner call. **A round-3 confirmation pass has
+not run against the post-T33/T34/T35 revision** — and that is what §7.1 condition 4 requires.
+
+### Push eligibility (`AGENTS.md` §7.1) — assessed honestly
+
+| # | Condition | Status |
+|---|---|---|
+| 1 | Gate passed with a named artifact from the milestone's command | **NOT MET** — cond 1 is partially met for a documented roadmap reason |
+| 2 | Headless suite passes in this session | **MET** |
+| 3 | Browser evidence, or reported complete-sim/unverified-render | **MET as evidenced-not-verified** — `14` §15.5's M2 row is capture-only by design |
+| 4 | Review round closed per §9 | **NOT MET** — `Q-23` open; round 3 has not run |
+| 5 | Design docs describe reality | **PARTLY** — `02` amended by T29/T30; the `15` §11.5 path and `15` line 712's gate are **documented contradictions awaiting the owner** |
+| 6 | Tree unrelated-clean, no other writer active | **MET** |
+
+**M2 is therefore NOT push-eligible, and I am not pushing.** Conditions 1 and 4 fail; condition 5 has two
+documented contradictions that are the owner's to resolve. **The implementation is complete and the
+evidence is real; the gate is not signed off, and saying otherwise would be the overclaim this milestone
+has already produced three times.**
