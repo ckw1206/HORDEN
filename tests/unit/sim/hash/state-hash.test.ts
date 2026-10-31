@@ -21,7 +21,13 @@ import type { EventKind, GameEvent } from "@/core/events";
 import type { EventSink } from "@/core/contracts";
 import type { InputFrame } from "@/core/input";
 import { SoAStore, AoSStore, STORE_STORAGE_SIDE } from "@/sim/ecs";
-import { HASHED_FIELDS, HASH_STORE_ORDER, stateHash, type Progression } from "@/sim/hash";
+import {
+  HASHED_FIELDS,
+  HASH_STORE_ORDER,
+  WORLD_FIELD_PLACEMENT,
+  stateHash,
+  type Progression,
+} from "@/sim/hash";
 
 const NEUTRAL_INPUT: InputFrame = {
   move: { x: 0, y: 0 },
@@ -245,6 +251,71 @@ describe("sim/hash stateHash over R-16.5's domain", () => {
     stepSimulation(a, 30, NEUTRAL_INPUT);
     stepSimulation(b, 30, NEUTRAL_INPUT);
     expect(stateHash(a.world, ZERO_PROGRESSION)).toBe(stateHash(b.world, ZERO_PROGRESSION));
+  });
+});
+
+describe("sim/hash folds the four non-store fields 02 §7.4 names beside the enum", () => {
+  it("mutating runTimeS changes the hash (R-1.15, 02 §7.4)", () => {
+    const world = freshWorld();
+    const h0 = stateHash(world, ZERO_PROGRESSION);
+    world.run.runTimeS = 999;
+    const h1 = stateHash(world, ZERO_PROGRESSION);
+    expect(h1).not.toBe(h0);
+  });
+
+  it("mutating regionIndex changes the hash (R-13, 02 §7.4)", () => {
+    const world = freshWorld();
+    const h0 = stateHash(world, ZERO_PROGRESSION);
+    world.run.regionIndex = 7;
+    const h1 = stateHash(world, ZERO_PROGRESSION);
+    expect(h1).not.toBe(h0);
+  });
+
+  it("mutating the run outcome changes the hash (R-1.11)", () => {
+    const world = freshWorld();
+    const h0 = stateHash(world, ZERO_PROGRESSION);
+    world.run.outcome = "lost";
+    const h1 = stateHash(world, ZERO_PROGRESSION);
+    expect(h1).not.toBe(h0);
+  });
+
+  it("mutating the spawn budget accumulator changes the hash (R-11.12)", () => {
+    const world = freshWorld();
+    const h0 = stateHash(world, ZERO_PROGRESSION);
+    world.budget.budget = 4242;
+    const h1 = stateHash(world, ZERO_PROGRESSION);
+    expect(h1).not.toBe(h0);
+  });
+
+  it("the run seed is NOT hashed directly — only the streams it seeds (R-1.2, R-16.1)", () => {
+    // `runSeed` is an input, not state: two worlds differing only in the
+    // recorded seed (with streams and content pinned) must not diverge by that
+    // field alone. The seed reaches the hash through the stream states.
+    const world = freshWorld();
+    const h0 = stateHash(world, ZERO_PROGRESSION);
+    (world.run as { runSeed: number }).runSeed = 999999;
+    expect(stateHash(world, ZERO_PROGRESSION)).toBe(h0);
+  });
+});
+
+describe("sim/hash world-field classification is exhaustive over World (02 §2.2)", () => {
+  it("classifies every World member, none unclassified — an unclassified field is a blind spot", () => {
+    // The `satisfies Record<keyof World, ...>` makes a *new* World member a
+    // compile error; this runtime check makes the same omission a *loud* test
+    // failure, so an added field cannot slip through unreviewed.
+    const world = freshWorld();
+    const classified = Object.keys(WORLD_FIELD_PLACEMENT);
+    for (const field of Object.keys(world)) {
+      expect(classified, `${field} has no placement in WORLD_FIELD_PLACEMENT`).toContain(field);
+    }
+    for (const field of classified) {
+      expect(Object.keys(world), `${field} is classified but not a World member`).toContain(field);
+    }
+  });
+
+  it("the four fields are classified as hashed, not excluded", () => {
+    expect(WORLD_FIELD_PLACEMENT.run).toBe("step3-run");
+    expect(WORLD_FIELD_PLACEMENT.budget).toBe("after-stores");
   });
 });
 

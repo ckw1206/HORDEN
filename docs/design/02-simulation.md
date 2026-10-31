@@ -398,11 +398,14 @@ Per R-16.5, `stateHash` is a 64-bit FNV-1a (or xxHash64) over, **in this order**
 
 1. the tick counter (`world.tick`);
 2. every component store, in ascending entity-index order (R-2.11), hashing **only fields declared `=hashed`**;
-3. the run-state enum (session phase, R-1.14);
+2b. `world.budget.budget` — the spawn accumulator (R-11.12), per-tick world state feeding the next tick's spawn cadence, folded immediately after the store block;
+3. the run state: the session-phase enum (R-1.14) followed by `runTimeS` (R-1.15), `outcome` (R-1.11) and `regionIndex` (R-13) — all four are the run FSM's state, so they fold together at the enum's step, not as separate steps (R-16.5 step 3);
 4. the player level and XP;
 5. the four gameplay RNG stream states (`STREAM_SIM`, `STREAM_COMBAT`, `STREAM_LOOT`, `STREAM_CHOICE`).
 
 **Fields that must be `=hashed`** (this is the state that, if it diverged, would change a future tick): `Transform.pos/rotY` (not `prevPos`), `Velocity`, `Health` (all), `Player` controller/dash state, `Enemy` archetype/faction/tier, `Boss` FSM state/phaseIndex/`moveIndex`/`telegraphPhase`, `Target` `targetHandle`/`lockedAt`, `Movement.desiredDir`, `AbilityInstance` cooldown/trigger, all `Projectile` fields, `Lifetime`, `ExperiencePickup.xpValue`, `StatusEffects` instances, `Summon` (`ownerHandle`, `purpose`), `RewardTag` (`essenceValue`, `xpValue`, `tier`), `Invulnerability.untilTick`, `KnockbackState.immunityUntilTick`, `HazardVolume.tickTimer`, `Portal.chargeTicks`, spawn budget accumulator, `runTimeS`, wave/boss/stage FSM state, region index.
+
+*(Placement.)* R-16.5 names five ordered hash inputs and folds "the run state enum" at step 3; the non-store `World` state above is not a sixth step. `runTimeS`, `outcome` and `regionIndex` are members of that run state and fold **with** the phase enum at step 3; the wave/boss/stage FSM state is the `Boss`/`run.phase` state folded at steps 2–3. The spawn budget accumulator is the one field with no home in the enum, so it folds immediately after the store block (step 2b) — the earliest point at which it is world state rather than run FSM state. `WORLD_FIELD_PLACEMENT` in `sim/hash/hashed-fields` records each `World` member's step, and its `satisfies Record<keyof World, ...>` makes a new unclassified `World` field a type error, so the fold can never silently omit one again.
 
 #### 7.4.1 Store-by-store hash decision, against the §4.4 table
 

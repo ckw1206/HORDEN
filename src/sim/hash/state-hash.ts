@@ -8,7 +8,12 @@
  * 1. the tick counter (`world.tick`);
  * 2. every component store, in `02` §4.4 order and ascending entity-index order
  *    inside each store, hashing **only** fields declared `=hashed`;
- * 3. the run-state enum (session phase, `R-1.14`);
+ * 2.5. `world.budget.budget` — the spawn accumulator (`R-11.12`), world state
+ *    feeding the next tick's spawn cadence, so it folds immediately after the
+ *    store block (`WORLD_FIELD_PLACEMENT.budget === "after-stores"`);
+ * 3. the run state: the session phase enum (`R-1.14`) followed by `runTimeS`
+ *    (`R-1.15`), `outcome` (`R-1.11`) and `regionIndex` (`R-13`) — the fields
+ *    `02` §7.4 lists beside the enum;
  * 4. the player level and XP;
  * 5. the four gameplay RNG stream states (`STREAM_SIM`, `STREAM_COMBAT`,
  *    `STREAM_LOOT`, `STREAM_CHOICE`, indices 0–3). `STREAM_COSMETIC` (index 4)
@@ -142,8 +147,20 @@ export function stateHash(world: World, progression: Progression): bigint {
     hash = foldStore(hash, store, hashedFieldsFor(storeName));
   }
 
-  // 3. the run-state enum (session phase, R-1.14).
+  // 2.5. the spawn budget accumulator (R-11.12): world state that feeds the
+  // next tick's spawn cadence, folded immediately after the store block.
+  // `WORLD_FIELD_PLACEMENT.budget === "after-stores"` pins this placement.
+  hash = fnv1a64Number(hash, world.budget.budget);
+
+  // 3. the run state: the enum (R-1.14) then the rest of the run FSM's state —
+  // `runTimeS` (R-1.15), `outcome` (R-1.11) and `regionIndex` (R-13) — the
+  // fields `02` §7.4 lists beside the enum. `runSeed` (R-1.2) is an input, not
+  // state, and reaches the hash through the stream states it seeds, so it is
+  // not folded here.
   hash = fnv1a64String(hash, world.run.phase);
+  hash = fnv1a64Number(hash, world.run.runTimeS);
+  hash = fnv1a64String(hash, world.run.outcome ?? "unresolved");
+  hash = fnv1a64U64(hash, BigInt(world.run.regionIndex));
 
   // 4. the player level and XP.
   hash = fnv1a64U64(hash, BigInt(progression.level));

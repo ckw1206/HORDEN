@@ -7,7 +7,10 @@ export { stateHash, type Progression } from "./state-hash";
 export {
   HASH_STORE_ORDER,
   HASHED_FIELDS,
+  WORLD_FIELD_PLACEMENT,
   hashedFieldsFor,
   type HashedStoreName,
+  type ClassifiedWorldField,
+  type WorldFieldPlacement,
 } from "./hashed-fields";
 export { FNV1A64_OFFSET_BASIS, FNV1A64_PRIME } from "./fnv1a64";
