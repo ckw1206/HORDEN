@@ -82,22 +82,14 @@ function foldValue(hash: bigint, value: unknown): bigint {
     for (const element of value) h = foldValue(h, element);
     return h;
   }
-  if (typeof value === "object") {
-    // A nested record (an inline status instance) folds each own key. Object key
-    // order is not relied on for the *result*: the keys are folded in the order
-    // the object declares them, and the record is written once as a unit by the
-    // system that owns it, so the fold is stable within a build. A record whose
-    // key order is not stable is a defect the determinism lint cannot see; the
-    // manifest lists `instances` as a single field for exactly this reason.
-    let h = fnv1a64String(hash, "{");
-    for (const key of Object.getOwnPropertyNames(value)) {
-      const entry = (value as Record<string, unknown>)[key];
-      h = fnv1a64String(h, key);
-      h = foldValue(h, entry);
-    }
-    return fnv1a64String(h, "}");
-  }
-  throw new TypeError(`stateHash: cannot hash a field value of type ${typeof value}`);
+  // A nested non-array object would need its keys folded in an order, and plain
+  // object key order is banned for an order-sensitive result (AGENTS.md §4). No
+  // hashed field is a nested record today, so this is a loud failure rather than
+  // a reflection over unordered keys: a store that needs one declares the
+  // sub-fields in its manifest instead.
+  throw new TypeError(
+    "stateHash: cannot hash a nested object field — declare its sub-fields in the manifest",
+  );
 }
 
 /**

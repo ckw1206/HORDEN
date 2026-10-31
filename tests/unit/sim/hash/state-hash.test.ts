@@ -116,6 +116,17 @@ describe("sim/hash stateHash over R-16.5's domain", () => {
     expect(stateHash(a, ZERO_PROGRESSION)).toBe(stateHash(b, ZERO_PROGRESSION));
   });
 
+  it("a store row missing a =hashed field is a loud failure, not a silent zero", () => {
+    const world = freshWorld();
+    // A Transform row without `rotY`: the manifest declares it =hashed, so the
+    // hash must refuse rather than fold a silent zero (a silent zero is a hash
+    // blind spot — the exact vacuity this task exists to prevent).
+    const store = new SoAStore(["pos"]);
+    store.set(0, { pos: 3 });
+    setStore(world, "Transform", store);
+    expect(() => stateHash(world, ZERO_PROGRESSION)).toThrow(/rotY/);
+  });
+
   it("two identical sims hash identically (R-16.5, R-14.8)", () => {
     const a = freshWorld(7);
     const b = freshWorld(7);
