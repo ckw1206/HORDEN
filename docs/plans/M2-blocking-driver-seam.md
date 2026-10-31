@@ -154,3 +154,42 @@ true is that the game **runs** any of it: `stepSimulation` never calls the syste
 zero production callers. That makes M2's headless evidence **green about modules and empty about
 simulations**, and makes §11.3's harness impossible without a sim-side change the brief forbade. **M2 is
 therefore not at its gate, and I am not reporting it as such.**
+
+---
+
+## D2's third layer: combat state is invisible to `stateHash` (D3)
+
+T27 wired the seam and then flagged, unprompted and correctly, that the regenerated golden tape stayed
+**byte-identical (370 B, hash unchanged)** — the exact red flag the brief told it to report rather than
+explain away. I verified the diagnosis and it is right, with a consequence wider than the tape:
+
+**Two store systems exist, and the hash reads only one.**
+
+| | Where state lives | Who reads it |
+|---|---|---|
+| `R-16.5`'s fold | `world.stores.byName` (`state-hash.ts:216`) | `stateHash()` |
+| M2 combat | a per-`World` `WeakMap` in each system file (`health-system.ts:36`, `projectile-system.ts:49`, `status-effect-system.ts:18`, …) | the systems themselves |
+
+**So `R-5`/`R-6`/`R-7`/`R-8` state — health, shields, statuses, projectiles, zones — is not hashed at
+all.** Measured consequence: **combat can diverge between two runs of the same tape and `stateHash`
+will not notice.** That is precisely the failure §4 and `R-16.5` exist to prevent, and it is the same
+shape as the `R-16.6` gap: a rule that is correct, cited everywhere, and unenforced in the one place
+that matters.
+
+**It also explains why the tape cannot move the hash.** The tape seeds `world.stores.byName` with
+`Health`/`Lifetime` SoA stores and enqueues no damage; the systems read their own WeakMaps. **Even with
+the seam live, no system mutation reaches a folded field.** Wiring D2 was necessary and not sufficient.
+
+**T27 declined to fix this and was right to.** Unifying the stores (or folding the system stores into
+`R-16.5`) is an architecture change across ~10 files plus every hash golden — well outside its write
+scope, and a design-doc decision about *which* store is authoritative (`02` §4.4 owns the store table).
+Named as **Q-25 / D3** and left for the owner, because the two candidate fixes are not equivalent:
+
+- **(A) Unify** — the systems read/write `world.stores.byName` like every other store. Correct by
+  construction and makes the hash complete, but touches every M2 system and every stored schema.
+- **(B) Fold the system stores into `R-16.5`** — smaller, but hashes a structure the rulebook's store
+  table does not name, and `R-16.5` is owned by `01` (a rulebook amendment, not a doc amendment).
+
+**M2's honest gate position, final:** the rules are implemented and independently verified; the seam is
+now live and non-vacuous (deleting it fails 4 tests); **but combat state is not hashed, so no replay or
+golden tape actually validates combat determinism.**
