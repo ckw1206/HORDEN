@@ -1,0 +1,47 @@
+import { test, expect } from "@playwright/test";
+import { mkdirSync, writeFileSync, statSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { assertCanvasPainted, assertNoGameSurface, assertNoErrors, collectErrors } from "./m0-canvas.assert";
+
+/**
+ * `[M0]` — the browser half of 15-roadmap.md §5 M0, per 14-testing.md §15.5's
+ * M0 row: a page that mounts, paints an empty `<canvas>`, and nothing else.
+ *
+ * The grep tag `@M0` is what `pnpm run test:browser -- --grep "@M0"` selects.
+ * The vacuity controls in `m0-controls.spec.ts` carry the same tag, because
+ * §15.4 schedules them with the row they keep live.
+ */
+
+const ARTIFACTS = resolve(dirname(fileURLToPath(import.meta.url)), "../../artifacts/browser");
+
+test.describe("[M0] blank canvas shell", () => {
+  test("@M0 the page mounts a WebGL2 canvas and nothing else", async ({ page }) => {
+    const diagnostics = collectErrors(page);
+    await page.goto("/");
+
+    // Assert before capturing: 14 §15.5 requires the screenshot be taken after
+    // the webgl2 context assertion resolves, so a failed context is never
+    // evidenced by a PNG that looks fine.
+    await assertCanvasPainted(page);
+    await assertNoGameSurface(page);
+
+    mkdirSync(ARTIFACTS, { recursive: true });
+
+    const screenshot = resolve(ARTIFACTS, "M0-canvas.png");
+    await page.screenshot({ path: screenshot, fullPage: true });
+    // A zero-byte PNG is the vacuous artifact §15.2's gate forbids.
+    expect(statSync(screenshot).size, "M0-canvas.png must be non-empty").toBeGreaterThan(0);
+
+    const consoleLog = resolve(ARTIFACTS, "M0-console.log");
+    const lines = [
+      `url: ${page.url()}`,
+      `errors: ${diagnostics.errors.length}`,
+      ...diagnostics.errors,
+    ];
+    writeFileSync(consoleLog, `${lines.join("\n")}\n`, "utf8");
+    expect(statSync(consoleLog).size, "M0-console.log must be non-empty").toBeGreaterThan(0);
+
+    assertNoErrors(diagnostics);
+  });
+});

@@ -6,18 +6,17 @@
  * The mounting logic lives in a pure `mount(root)` function rather than inline at
  * module scope, so a second, dev-gated entry (`src/app/dev/**`, owned by M1) can
  * call the same function. The top-level call below is only a bootstrap that
- * invokes it for the shipping page; it is not where the logic lives.
+ * invokes it for the shipping page; it is not where the logic lives. No dev
+ * overlay or dev entry is created here — that is M1's (15 §3.2).
  */
-import { createCanvasHost } from "@/render/scene";
+import { mountCanvas } from "@/render/scene";
 
 /**
  * Mounts the M0 shell into `root`: a single blank canvas and nothing else.
- * Pure with respect to `root` — it appends the canvas host and touches no other
- * document state — so a dev entry can reuse it.
+ * Never mounts a dev overlay or any game surface — `15` §5 M0's non-goals.
  */
 export function mount(root: HTMLElement): void {
-  const host = createCanvasHost();
-  root.appendChild(host.canvas);
+  mountCanvas(root);
 }
 
 const rootElement = document.getElementById("app");
