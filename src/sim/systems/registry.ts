@@ -119,9 +119,12 @@ export function sortSystems(defs: readonly SystemDef[]): SystemDef[] {
 
 /**
  * Validate a registry per `02` §5.2: no two systems share an `order`, and every
- * `SystemId` appears exactly once. This is a load-time check (`AGENTS.md` §4,
- * "data is validated at load, then trusted"), and each failure names the
- * offending id and value so a diagnostics reader need not diff the table by eye.
+ * `SystemId` appears exactly once. `02` §5.6 additionally requires each system's
+ * `phaseMask` to be **non-empty** — an empty mask is a system that can never run
+ * in any phase, so it is rejected here rather than silently dropped at runtime.
+ * This is a load-time check (`AGENTS.md` §4, "data is validated at load, then
+ * trusted"), and each failure names the offending id and value so a diagnostics
+ * reader need not diff the table by eye.
  */
 export function validateRegistry(defs: readonly SystemDef[]): void {
   const orderToId = new Map<number, SystemId>();
@@ -142,6 +145,12 @@ export function validateRegistry(defs: readonly SystemDef[]): void {
       );
     }
     orderToId.set(def.order, def.id);
+
+    if (def.phaseMask === 0) {
+      throw new Error(
+        `SystemRegistry: system "${def.id}" has an empty phaseMask — it would never run in any phase (02 §5.6).`,
+      );
+    }
   }
 }
 
