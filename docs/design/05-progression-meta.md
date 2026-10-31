@@ -1277,7 +1277,7 @@ The situation: `unlocks.ownedCreatureIds` (`12` §2.3) is a set, and R-15.7 make
 | R-1.11 (run end conditions) | 17.3, 17.4 | `services/save/settle.ts` |
 | R-1.13 (survival scoreboard) | 17.3, 17.6 | `services/save/ranking.ts` (score read from `RunResult`, never recomputed) |
 | R-1.15 (run timer) | 17.3, 17.6 | `services/save/ranking.ts` (`elapsedTimeS`) |
-| R-5.1, R-5.2, R-15.8 (creature build identity) | 16.2.3 | `content/characters` (read-only); **no** T-C field |
+| R-5.1, R-5.2, R-15.8 (creature build identity) | 16.2.3 | `content/creatures` (read-only); **no** T-C field |
 | R-9.6, R-9.7 (run level, non-durability) | 15.2, 16.2.2, 16.3 | `sim/progression/experience.ts` (unchanged); T-C boundary |
 | R-11.5 (difficulty setting) | 17.2 | ladder key; setting from `services/settings` (`12` §2.6) |
 | R-15.1 (tracked statistics) | 16.4.4, 17.3 | `services/save/stats.ts` (unchanged, account-wide) |

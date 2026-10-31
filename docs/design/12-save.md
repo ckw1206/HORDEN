@@ -55,7 +55,7 @@ This goal is weaker than "nothing is ever lost" and is deliberately so — the a
 
 ## 2. What is persisted
 
-Exactly the durable set of `05-progression-meta.md` §1.1, the init brief §18, and R-15.1. Nothing else. Seven domains, each with its own `schemaVersion` in the envelope (§4):
+Exactly the durable set of `05-progression-meta.md` §1.1, the init brief §18, and R-15.1. Nothing else. Eight domains, each with its own `schemaVersion` in the envelope (§4):
 
 | # | Domain key | Backing rule / owner | Record |
 |---|---|---|---|
@@ -63,7 +63,7 @@ Exactly the durable set of `05-progression-meta.md` §1.1, the init brief §18, 
 | D2 | `metaUpgrades` | R-15.5 (05 §9) | per-upgrade purchased level |
 | D3 | `unlocks` | R-15.7 (05 §10) | owned creature ids |
 | D4 | `statistics` | R-15.1 (05 §11) | the nine durable counters |
-| D5 | `progress` | init brief §18 "completed stages"; R-1.11a | per-stage completion flags |
+| D5 | `progress` | init brief §18 "completed stages"; `R-1.11`'s victory clause (a) | per-stage completion flags |
 | D6 | `settings` | R-14.11, R-4.2, R-11.5 (05 §1.1) | player settings — **separate record** (§10) |
 | D7 | `achievements` | init brief §18; 05 §12 (out of MVP) | **reserved, empty** |
 | D8 | `characters` | owner instruction (2026-10-30); 05 owns *what* is durable and *when*, **not edited here** | **per-character durable tier** — a map keyed by character id, `§2.9` — **separate store** (§3.3) |
@@ -114,11 +114,11 @@ Exactly `05-progression-meta.md` §11.1 `PersistentStats`; field names are copie
 
 ### 2.5 D5 Completed stages
 
-Init brief §18 names "Completed stages" among the persisted set; R-15.1 requires the `stagesCompleted` count; R-1.11a defines a stage completion as a Classic victory.
+Init brief §18 names "Completed stages" among the persisted set; R-15.1 requires the `stagesCompleted` count; `R-1.11`'s victory clause (a) defines a stage completion as a Classic victory.
 
 | Field | Type | Default | Rule |
 |---|---|---|---|
-| `stages` | `Record<StageId, { completed: boolean; firstCompletedAt?: number }>` | `{}` | R-1.11a |
+| `stages` | `Record<StageId, { completed: boolean; firstCompletedAt?: number }>` | `{}` | `R-1.11`'s victory clause (a) |
 
 `StageId` is a content id string (for MVP, the single campaign stage, e.g. `"classic_verdant_wilds"`, from `content/maps`). MVP populates exactly one entry, set to `completed: true` on the first Classic **victory**. `statistics.stagesCompleted` must equal the count of entries with `completed: true`; §7.4 enforces this invariant on load (in the direction that repairs the counter from the set, never the reverse). No MVP UI reads the per-stage flags; they exist because init brief §18 names completed stages as persisted data and because the count needs an authoritative home.
 
@@ -1158,7 +1158,7 @@ In-scope rule IDs mapped to the section implementing them and the owning module.
 | R-15.7 | unlocks, one-way, never revoked; starter grant | §2.3, §5.4, §6.6, §9.4 | `services/save` |
 | R-15.10 | Essence never lost on a failed run | §2.1, §9.4 | `services/save` |
 | R-1.2 | `runSeed` is the settle key | §11.1 | `services/save` (consumes `RunResult`, IR-3a) |
-| R-1.11 / R-1.11a | run-end is the settle trigger; stage completion | §8.1 (T1), §2.5 | `services/save` |
+| R-1.11 (incl. `R-1.11`'s victory clause (a)) | run-end is the settle trigger; stage completion | §8.1 (T1), §2.5 | `services/save` |
 | R-1.13 | best-survival / best-score recorded | §2.4 | `services/save` |
 | R-4.2 | cam sensitivity persisted + clamped | §2.6, §7.4 | `services/save` + `services/settings` |
 | R-11.5 | difficulty persisted | §2.6 | `services/save` + `services/settings` |

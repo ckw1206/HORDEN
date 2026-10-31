@@ -485,7 +485,7 @@ type StageState =
 | `FINAL_REGION` | region index 3 loaded | region 3 arena live; no waves | player passes `BOSS_TRIGGER_RADIUS_M` from `playerStart` → `GATE_ENCOUNTER` | full gameplay; level-up; navigation |
 | `RUN_COMPLETE` | final boss dies | outcome `victory` (`R-1.11`); session → `RUN_RESULTS` | — | nothing (results screen) |
 
-`RUN_COMPLETE` is only reached on victory; player death (`R-7.8`) or abandon (`R-1.11c`) leaves the stage machine immediately into session `RUN_RESULTS` with outcome `failure`/`abandoned` and does not pass through `RUN_COMPLETE`.
+`RUN_COMPLETE` is only reached on victory; player death (`R-7.8`) or abandon (`R-1.11`'s abandonment clause (c)) leaves the stage machine immediately into session `RUN_RESULTS` with outcome `failure`/`abandoned` and does not pass through `RUN_COMPLETE`.
 
 ### 8.2 Classic run subtype flow
 

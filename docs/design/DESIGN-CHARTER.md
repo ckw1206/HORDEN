@@ -51,10 +51,11 @@ memory — a table that names a nonexistent file is the exact defect this revisi
 | `HANDOFF-16-to-11.md` | A cross-document reference-repair note: `16` → the owner of `11` | hand-off note; not a design |
 | `staleness-01-core.md` | A staleness audit of the core documents, method `07` §3a Lens T | audit output; read-only record |
 
-**Planned but not yet written.** The following are named as intended documents, and **none exists
-on disk**: an overview (`00-overview.md`), a risk register (`RISKS.md`), an open-questions log
-(`OPEN-QUESTIONS.md`), a decisions register (`DECISIONS-REGISTER.md`), a directory index
-(`README.md`), and `adr/NNNN-*.md` decision records. They are **kept here, explicitly marked as
+**Planned but not yet written.** Of the following, **two now exist on disk** — `OPEN-QUESTIONS.md`
+and `DECISIONS-REGISTER.md`, both written 2026-10-30 (neither is a row in a table above; both are
+this charter's own destinations under §3). The remainder are named as intended documents and
+**none exists on disk**: an overview (`00-overview.md`), a risk register (`RISKS.md`), a directory
+index (`README.md`), and `adr/NNNN-*.md` decision records. They are **kept here, explicitly marked as
 not-yet-written**, and are not fabricated.
 
 *Disposition and reasoning.* `AGENTS.md` §5 — *"Do not create placeholder modules for the future.
@@ -166,13 +167,14 @@ No alpha/experimental framework versions. Exact versions are pinned in
   `**Referenced by:**`, `**Rule IDs owned:**` (if any).
 - Numbers always carry units and are stated once, in `01-core-rules.md`, then cited.
 - Anything not yet decided: write it in `OPEN-QUESTIONS.md` and use the minimal option
-  inline, marked `[DEFAULT — see OPEN-QUESTIONS Q-n]`. **`OPEN-QUESTIONS.md` does not exist
-  yet (§1);** until it does, the inline `[DEFAULT — …]` marker still carries the rule, and the
-  open question is raised to the coordinator rather than filed in a file that is not there.
+  inline, marked `[DEFAULT — see OPEN-QUESTIONS Q-n]`. **`OPEN-QUESTIONS.md` now exists (§1);** the
+  inline `[DEFAULT — …]` marker carries the placeholder until the question is answered, and the
+  answer is recorded as a `D-n` in `DECISIONS-REGISTER.md`.
 - No invented features. If the init brief doesn't ask for it, it does not get designed in.
   Scope creep is a defect, and the register in `DECISIONS-REGISTER.md` is the audit trail.
-  **`DECISIONS-REGISTER.md` does not exist yet (§1);** the audit trail lives in
-  `OWNER-REQUIREMENTS.md` and `REVIEW-FINDINGS.md` until it is written.
+  **`DECISIONS-REGISTER.md` now exists (§1);** it is the audit trail for decisions taken without
+  the owner present, and it supersedes `OWNER-REQUIREMENTS.md` and `REVIEW-FINDINGS.md` for that
+  purpose.
 - No copyrighted or derivative-franchise names, silhouettes, or terms (init brief §1.2).
   All creature/enemy/region names are original.
 - Concrete over vague: give formulas, tables, and state machines, not adjectives.

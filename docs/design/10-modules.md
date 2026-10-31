@@ -481,17 +481,23 @@ The sibling traceability tables disagreed on ownership or naming in the followin
 | C18 | Where the level-up FSM lives | `05` → `sim/progression/levelUp.ts`; `02` → the session FSM owns all phases | The level-up FSM is a **sub-FSM nested inside** the session FSM: `sim/progression/level-up.ts`, entered/left by `sim/session/session-fsm.ts`. Both docs are satisfied. |
 | C19 | **Where the projection push lives** (LAY-1) | `02` §9.2 → "a dedicated `simBridge` in **L3/L5**"; `08:4,26` → `services/sim-bridge` (L3); this doc §2.3 → `services/simBridge/` | Canonical **`ui/sim-bridge` (L5)**, `src/ui/sim-bridge/`. A module that writes `ui/store` must *be* at or above `ui`; sited at L3 it is an upward import against IR-3 and this doc's own `services-no-render-ui-app` rule (§6.1). `services/sim-bridge` never exists. The bridge imports `sim/index` **types only** (`UiProjection`, via the new IR-5a). `02`, `08` and §2.3 are the stale side. |
 
-> **Stale-reference audit of C1–C19 (measured, not estimated).** Resolutions C1–C19 are binding, but the losing sibling's text was never corrected. Re-derived against this document's canonical spellings, **51 sites in 7 documents** still named the old path or casing — none of them are in this document. **8 of those 51 were corrected in the same change that was already editing the offending sentence for other reasons** (`13`'s C8 sites, below); the remaining **43 sites in 6 documents** are *not* corrected here, because each consumes a path this document owns and the correction belongs to one pass over the siblings, not to nineteen scattered edits. Per-document count and the exact sites:
+> **Stale-reference audit of C1–C19 (measured, not estimated).** Resolutions C1–C19 are binding, but the losing sibling's text was never corrected. Re-derived against this document's canonical spellings, **51 sites in 7 documents** still named the old path or casing — none of them are in this document. **8 of those 51 were corrected in the same change that was already editing the offending sentence for other reasons** (`13`'s C8 sites, below); the remaining **43 sites in 6 documents** are *not* corrected here, because each consumes a path this document owns and the correction belongs to one pass over the siblings, not to nineteen scattered edits. Per-document count, keyed by resolution ID:
 >
-> | Doc | Sites | Lines |
+> | Doc | Sites | Stale spellings present (by resolution ID) |
 > |---|---:|---|
-> | `05-progression-meta.md` | 27 | C1 `derivedStats`: 809, 810, 811, 815, 816, 817, 819, 821, 853 · C3 `sim/time/runTimer.ts`: 808 · C4 `sim/replay/hash.ts`: 857 · C12 `sim/upgrade/*`: 830, 832, 835, 836, 837, 838, 839 · C13 `content/balance/xpCurve.ts`: 822, 826 · C18 `levelUp.ts`: 807, 829, 831, 833, 834, 844, 862 |
-> | `07-world-stages.md` | 6 | C2 `sim/run`: 677, 679, 704 · C14 `sim/scaling`: 698 · C15 `sim/player/movement`: 687 · C17 `sim/hazards`: 683 |
-> | `06-enemies-bosses.md` | 4 | C8 `sim/ecs/pools/enemyPool.ts`: 753 · C10 `sim/ai/behaviourRegistry.ts`: 226, 742 · C16 `sim/boss/BossRewards.ts`: 771 |
-> | `03-combat.md` | 3 | C5 `spatial-hash.ts` (under a `sim/combat/…` header): 664, 665 · C6 `physics-bridge.ts`: 663 |
-> | `04-abilities-upgrades.md` | 2 | C7 `sim/abilities/targeting.ts`: 818, 819 |
-> | `02-simulation.md` | 1 | C5 `sim/spatial/SpatialHash.ts`: 735 |
-> | `13-performance.md` | ~~8~~ **0** (corrected) | C8 `sim/pools`: 177, 185, 441, 524, 525, 529, 533, 539 — all eight conformed to `sim/ecs/pools` in the same edit as Finding 4/5; counted here so the pre-correction figure is on record and the total reconciles (43 outstanding + 8 fixed = 51) |
+> | `05-progression-meta.md` | 27 | C1 `sim/progression/derivedStats.ts` (9) · C18 `sim/progression/levelUp.ts` (7) · C12 `sim/upgrade/*` (7) · C13 `content/balance/xpCurve.ts` (2) · C3 `sim/time/runTimer.ts` (1) · C4 `sim/replay/hash.ts` (1) |
+> | `07-world-stages.md` | 6 | C2 `sim/run` (3) · C14 `sim/scaling` (1) · C15 `sim/player/movement` (1) · C17 `sim/hazards` (1) |
+> | `06-enemies-bosses.md` | 4 | C10 `sim/ai/behaviourRegistry.ts` (2) · C8 `sim/ecs/pools/enemyPool.ts` (1) · C16 `sim/boss/BossRewards.ts` (1) |
+> | `03-combat.md` | 3 | C5 `spatial-hash.ts` under a `sim/combat/…` header (2) · C6 `physics-bridge.ts` (1) |
+> | `04-abilities-upgrades.md` | 2 | C7 `sim/abilities/targeting.ts` (2) |
+> | `02-simulation.md` | 1 | C5 `sim/spatial/SpatialHash.ts` (1) |
+> | `13-performance.md` | ~~8~~ **0** (corrected) | C8 `sim/pools` — all eight conformed to `sim/ecs/pools` in the same edit as Finding 4/5; counted here so the pre-correction figure is on record and the total reconciles (43 outstanding + 8 fixed = 51) |
+>
+> *(Table re-derived by content 2026-10-30. The **Sites** column is durable — it is a count of grep matches for each resolution's losing spelling, reproducible with the command below. The **line numbers** the previous revision carried were removed under `07` §3a, not corrected: several had already rotted past resolution, so repointing them would have re-armed the same defect. `04`'s two sites were listed as `818, 819` but are actually in `04` §4.4's traceability rows (`04:1570–1571`); `02`'s single site was listed as `735` — a table header — and is actually `02:816`; the `05` row's per-resolution labels had drifted so far that `:809`/`:810` are `runResult.ts`, not `derivedStats`, and its C18 list named two lines that hold no `levelUp.ts` at all. Two prior rows could not be resolved to a line and are now expressed as counts, which is what the row was for. Re-derive with: `grep -cE '<losing spelling>' <doc>`.)*
+>
+> **Per-site counts for the row above** are grep-match counts against the losing spelling, measured on disk at 2026-10-30. The totals reconcile exactly: 27 + 6 + 4 + 3 + 2 + 1 = **43** outstanding, plus `13`'s **8** corrected = **51**. **The arithmetic is unchanged from the previous revision** — the re-derivation confirmed all four totals the previous worker recorded (51 total, 8 fixed, 43 outstanding) and corrected only the *lines*, not the *counts*. `13`'s row still shows ~~8~~ **0** because those eight were fixed in an earlier commit; the strikethrough is the record of the fix, not a live count.
+>
+> **One row could not be resolved to a site and is reported as such** rather than guessed: `13`'s pre-correction line list (`177, 185, 441, 524, 525, 529, 533, 539`) does not correspond to the corrected sites' positions (`178, 186, 442, 528, 529, 533, 537, 543`). Since `13` now contains **zero** `sim/pools` matches, the count of 8 is confirmed as *fixed* but the original line positions are **UNVERIFIABLE** — they cannot be reconstructed from the current text, because the text they pointed at no longer exists in the stale form. The row is kept for the reconciliation arithmetic only.
 >
 > **C9 and C11 produce no stale site.** `04` contains no UK `behaviours/` spelling, so C11's losing side had already conformed; `06`'s `sim/ai/behaviours/*` (UK) is the *blessed* spelling for enemy modules per C11 and is not stale. Files whose names merely end the pre-existing camelCase convention without a C-resolution behind them (e.g. `06`'s `EnemyAiSystem.ts`, `SpawnDirector.ts`, `archetypeTable.ts`) are covered by §3.4, not by this table.
 
@@ -1503,12 +1509,12 @@ anything for it now would be pure scope addition.
 | # | Invariant | Where it lives today | What co-op would have to change | Cost class | Must MVP change anything? |
 |---|---|---|---|---|---|
 | S1 | **Player multiplicity in `World`** — the sim has exactly one player entity, and *no* field anywhere is a player-*indexed* lane | `02` §4.4 declares `Player` a component store: *"Exactly one live instance but hot every tick"* (`02-simulation.md:235`). `02` §2.2's `World` field table (`02-simulation.md:78–90`) lists `stores`, `handles`, `rng`, `input`, `run` — **and no `player` field and no player handle** | `World` would need a player *set* plus an index into it; `RunState` (`02:81`) is per-run, not per-player; every per-player FSM (`R-1.14` session phase, `LEVEL_UP`) would need per-player instances or a serialized turn | **expensive-later** | **No.** But the seam claim in §15 D6 is **false today** — see §16.3 A1 |
-| S2 | **Input multiplicity** — `InputFrame` carries no player id, and the producing service latches exactly one frame per rendered frame | `01` R-14.6 (`01-core-rules.md:689`): *"Each render frame the input service produces exactly one `InputFrame`"*; the type (`01-core-rules.md:692`, `02-simulation.md:161–168`) has `move`/`aimYaw`/`aimPitch`/`buttons`/`pressed`/`seq` and **no owner field**; `10` §3.2 sites the producer at `services/input` (`10-modules.md:427`) | One frame per player per tick; `World.input` (`02:88`, *"the latched frame for this frame's ticks"*) becomes a per-player latch; `seq` gains a player dimension or a peer origin; `pressed` edge-clearing (R-18.2) becomes per-player | **cheap-now** (one field's absence is currently *load-bearing* and documented as such — keep it that way) | **No.** R-14.8's contract stays one sequence, one hash |
+| S2 | **Input multiplicity** — `InputFrame` carries no player id, and the producing service latches exactly one frame per rendered frame | `01` R-14.6 (`01-core-rules.md:689`): *"Each render frame the input service produces exactly one `InputFrame`"*; the type (`01-core-rules.md:692`, `02-simulation.md:161–168`) has `move`/`aimYaw`/`aimPitch`/`buttons`/`pressed`/`seq` and **no owner field**; `10` §3.2 sites the producer at `services/input` (`10` §3.2's `services/input` row) | One frame per player per tick; `World.input` (`02:88`, *"the latched frame for this frame's ticks"*) becomes a per-player latch; `seq` gains a player dimension or a peer origin; `pressed` edge-clearing (R-18.2) becomes per-player | **cheap-now** (one field's absence is currently *load-bearing* and documented as such — keep it that way) | **No.** R-14.8's contract stays one sequence, one hash |
 | S3 | **State-hash scope** — one global hash over the whole world, not a per-player subtree | `01` R-16.5 (`01-core-rules.md:786`) hashes *"the tick counter; every component store in ascending entity-index order; the run state enum; the player level and XP; and the four gameplay RNG stream states"* — one flat sequence; `02` §7.4 (`02-simulation.md:394–397`) gives the exact order | Rollback needs per-player *and* shared partitions with a defined merge; `STREAM_*` states are global today; `runTimeS` and wave FSMs are shared, XP and level are per-player | **expensive-later** | **No.** Preserve the *ordering discipline* (R-2.11/R-16.4); do not partition the hash |
 | S4 | **RNG stream separation** — four gameplay streams, each with exactly one consumer *class* | `01` R-16.1/R-16.2 (`01-core-rules.md:769`); `02` §7.1 (`02-simulation.md:369–377`) names the consumers of indices 0–3 | If two players' actions draw from one stream, draw *count* depends on both players' activity — R-16.2's stated failure mode. Per-player streams (4×N) would be required, and the stream count is a rulebook constant | **expensive-later** | **No.** The one-consumer-class rule already gives the property that matters; do not multiply streams now |
 | S5 | **Entity/handle ownership** — a handle identifies an entity, not its owner | `01` R-16.7 (`01-core-rules.md:795`): handles are `{index: uint32, generation: uint16}`, *"allocation is per-world monotonic with a free-list"* — **allocation and ownership are orthogonal**; `02` §4.1 (`02-simulation.md:183–189`) | Ownership must be *derivable* per entity from a component (e.g. `Summon.ownerHandle`, `AbilityInstance.ownerHandle`) or added as an explicit lane; today ownership is inferred ad hoc from three different stores | **cheap-now** (keep owner references as `EntityHandle` in existing components) | **No.** Note that no `ownerPlayer` lane exists and none is added |
 | S6 | **Ownership of player-scoped state** — XP, damage attribution, camera, lock-on and session phase are all **unqualified singulars** | `UiState` (`02-simulation.md:645–646`) has *"`phase: SessionPhase; // R-1.14`"* and *"`level: u16; xp: f64`"* — no player dimension; `RenderSnapshot.player` is singular (`02-simulation.md:627`); `lockOnHandle` sits *"beside `player` — a single field"* (`02-simulation.md:637`); R-1.14 (`01-core-rules.md:60`) is **one** session FSM | Each becomes a per-player lane or a per-player array; the camera question is the hard one — `RenderSnapshot` declares `camera?: never` (`02:624`) because render owns the camera, so N players means N viewports and a split-screen/spectator decision the current projection has no shape for | **expensive-later** | **No.** Do not add a player dimension to snapshot or projection |
-| S7 | **Content and save shape** — one local profile under one fixed key; the durable schema is single-player | `12` §3.2 (`12-save.md:178–181`) keys `profile`/`profile_backup`/`settings`/`settings_backup` all under the fixed string `"local"`; `12-save.md:184`: *"MVP is a **single local profile** … an account-scoped key is the future-sync seam (§12) and is **not** built."* `10` §15 D7 (`10-modules.md:1424`) names `SaveBoundary` as the seam | Profile records, statistics (`R-15.1`) and unlock state (`R-15.7`) become per-account or per-party; run results need a co-op outcome shape; `SaveService` remains the single writer | **cheap-now** (the discipline that keeps this cheap is *single writer behind `SaveBoundary`*, which already holds) | **No.** D7 stands unchanged; `SaveBoundary` stays local-only |
+| S7 | **Content and save shape** — one local profile under one fixed key; the durable schema is single-player | `12` §3.2 keys `profile`/`profile_backup`/`settings`/`settings_backup` all under the fixed string `"local"` (the table now holds seven stores; the two `characters*` stores are D8-keyed); `12` §3.2: *"MVP is a **single local profile** … an account-scoped key is the future-sync seam (§12) and is **not** built."* `10` §15 D7 names `SaveBoundary` as the seam | Profile records, statistics (`R-15.1`) and unlock state (`R-15.7`) become per-account or per-party; run results need a co-op outcome shape; `SaveService` remains the single writer | **cheap-now** (the discipline that keeps this cheap is *single writer behind `SaveBoundary`*, which already holds) | **No.** D7 stands unchanged; `SaveBoundary` stays local-only |
 | S8 | **Time and step model** — fixed `1/60 s`, integer tick counter, accumulator clamped to `MAX_SUB_STEPS`, and **the clock is injected** | `01` R-1.1/R-14.2; the clamp lives at `01-core-rules.md:659` (*"clamped to `MAX_SUB_STEPS`"*) and `02-simulation.md:113–122`; `02` §2.3 injects the clock explicitly: *"The tick source must be advanceable by hand in tests (R-14.12)"* (`02-simulation.md:97`) | **This is the hardest seam and the one no MVP decision can make cheap.** A network tick source must decide authority, input delay, tick-vs-frame ownership, and what happens when a peer's input for tick *t* arrives after *t* ran — precisely the decisions `R-14.2`'s discard rule and R-14.8's one-sequence determinism leave undefined | **expensive-later** (and *unavoidably* so) | **No — explicitly.** The injected clock is the seam; **do not** add a network tick source, prediction, or a speculative input buffer |
 
 The last column is the point of the whole table. **Seven of the eight rows require nothing of the
@@ -1538,9 +1544,16 @@ from a file at a stated line.
 
 **A1 — Does `World` hold a player *set*, as §15 D6 claims? No. It holds neither a set nor a player.**
 
-D6 (`10-modules.md:1423`) states, as its leaning:
+D6 (`10` §15 D6) states, as its leaning:
 
 > *"Note the seam (`ui/store` keys by player id; `World` holds a player *set*); do not build it."*
+
+*(Corrected 2026-10-30: this reference and the S7-row reference to `10-modules.md:1424` were both
+self-citations **by line number inside this same file** — the most fragile form that exists, because
+*any* edit above the target breaks it, not just an edit to the cited section. `10:1423` was the
+section rule `---` and `10:1424` was a blank line; the rows they meant are `10` §15 D6 and D7. Both
+now cite by `§`+ID as `07` §3a requires. This is exactly the failure the rule predicts: the
+citations pointed at nothing, and no reader moving through §15 could tell.)*
 
 Both halves of that parenthetical are **not supported by the current text**, and this is the audit's
 principal finding.
@@ -1561,9 +1574,9 @@ exist in the document. `World` does not hold a player set; it does not hold a pl
 
 *Second half — `ui/store` keys by player id.* It does not. `10` §3.2's module table declares
 `ui/store` as *"Zustand UI stores (UI-only state)"* with public exports `useUiStore`, selectors
-(`10-modules.md:449`) — a single store, with no player-keyed shape stated. The store's consumer,
+(`10` §3.2's `ui/store` row) — a single store, with no player-keyed shape stated. The store's consumer,
 `ui/sim-bridge`, is described as pushing *the* projection into *the* store
-(`10-modules.md:436`) — singular, one projection, one write per publish. Nothing in `10` or `02`
+(`10` §3.2's `ui/sim-bridge` row) — singular, one projection, one write per publish. Nothing in `10` or `02`
 declares a player-keyed store, a per-player slice, or a store factory.
 
 **Consequence, stated plainly because it matters.** D6's leaning sentence is not a description of
@@ -1587,7 +1600,7 @@ resolves and this section is the authority on the seam's true state.
 
 The chain is `services/input` → latched `InputFrame` → `sim`, and it is single-track at every step:
 
-- **Producer.** `10-modules.md:427`: *"| `services/input` | L3 | OS keyboard/pointer capture → latched `InputFrame` | `InputCapture`, `captureFrame` |"* — one capture, one frame.
+- **Producer.** `10` §3.2's `services/input` row: *"| `services/input` | L3 | OS keyboard/pointer capture → latched `InputFrame` | `InputCapture`, `captureFrame` |"* — one capture, one frame.
 - **Cadence.** R-14.6 (`01-core-rules.md:689`): *"Each render frame the input service produces exactly one `InputFrame`; the sim consumes the last latched frame for every tick it runs in that frame."*
 - **Type.** `01-core-rules.md:692–701` and `02-simulation.md:161–168` give the full field list — `move`, `aimYaw`, `aimPitch`, `buttons`, `pressed`, `seq`. There is **no owner, player, peer or source field**, in either statement of the type. `02-simulation.md:158` is explicit that this is not an omission: *"Exactly as authored in R-14.6. Restated here as the interface the sim consumes (**no new fields**):"*
 - **Storage.** `02-simulation.md:88`: *"| `input` | `InputFrame` | the latched frame for this frame's ticks (R-14.6) |"* — one latch in `World`.
@@ -1681,17 +1694,26 @@ change at a known line, not a silent behavioural drift.
 
 **A7 — Content and save shape: HOLDS. One fixed key, one writer, one boundary.**
 
-`12` §3.2's store table (`12-save.md:178–181`) keys all four records — `profile`, `profile_backup`,
-`settings`, `settings_backup` — under the fixed string `"local"`, and `12-save.md:184` states the
-scope: *"One fixed string key `"local"` per store. MVP is a **single local profile** (no accounts,
-brief §20; 10-modules §15 D7); an account-scoped key is the future-sync seam (§12) and is **not**
-built."*
+`12` §3.2's store table keys **seven** object stores — `profile`, `profile_backup`, `settings`,
+`settings_backup`, `quarantine`, `characters`, `characters_backup`. The first four sit under the
+fixed string `"local"`; the two `characters*` stores (D8, `12` §2.9) are keyed by **character
+content id**; `quarantine` uses an auto-increment key. `12` §3.2 then states the scope: *"One fixed
+string key `"local"` per store. MVP is a **single local profile** (no accounts, brief §20;
+10-modules §15 D7); an account-scoped key is the future-sync seam (§12) and is **not** built."*
+
+*(Corrected 2026-10-30 — this paragraph previously cited `12-save.md:178–181` and `12-save.md:184`
+and claimed "all four records". Both line citations had rotted: `12:178–181` is *§2.9.1's D8-shape
+table*, and `12:184` is that table's `runsCompleted` row, not the key-scheme sentence. The store
+count was also stale — `12` gained D8 `characters` and `characters_backup` in the same session,
+taking the table from four stores to seven. Per `07` §3a the citation now names `12` §3.2 by
+section; the prose already named it, so only the dead parenthetical was dropped. The count was
+re-measured by counting table rows in `12` §3.2.)*
 
 The discipline that keeps this cheap is stated here and holds: `10` §14 fixes ownership — *"The save
 format and migrations. `12-save.md` owns the durable schema; this document only asserts that
 `services/save/save-service.ts` is its single writer."* One writer behind one interface
 (`SaveBoundary`, `10` §11) is what makes a future account-scoped or party-scoped record a *new
-implementation* rather than a scatter of edits. `12-save.md:763` states the same conclusion from the
+implementation* rather than a scatter of edits. `12` §12 states the same conclusion from the
 other side: *"The only concession to the future is that the code sits **behind `SaveBoundary`** …
 nothing is added 'for later'."* §15 D7 stays exactly as written: local-only, no code for remote.
 
@@ -1806,7 +1828,7 @@ filling it in.
 
 | # | Gap | Owner | Proposed disposition |
 |---|---|---|---|
-| G1 | **§15 D6's factual premise is wrong.** Its leaning states *"`World` holds a player *set*"* and *"`ui/store` keys by player id"*; §16.3 A1 shows neither is true — `World` (`02-simulation.md:76–90`) holds no player field at all, and `ui/store` (`10-modules.md:449`) is a single unkeyed store. | This document (`10`), §15 D6 | **Fixed by supersession**: §16.3 A1 is authoritative for the seam's true state; D6's "do not build it" conclusion is unchanged. Editing §15's table in place was avoided to preserve D6's citation identity. |
+| G1 | **§15 D6's factual premise is wrong.** Its leaning states *"`World` holds a player *set*"* and *"`ui/store` keys by player id"*; §16.3 A1 shows neither is true — `World` (`02-simulation.md:76–90`) holds no player field at all, and `ui/store` (`10` §3.2's `ui/store` row) is a single unkeyed store. | This document (`10`), §15 D6 | **Fixed by supersession**: §16.3 A1 is authoritative for the seam's true state; D6's "do not build it" conclusion is unchanged. Editing §15's table in place was avoided to preserve D6's citation identity. |
 | G2 | **No rule states the single-player cardinality invariant.** Nothing in `01` says "there is exactly one player entity and no rule may index by player." It is implied by R-14.6/R-14.8 (one input sequence, one hash) and by `Player`'s "exactly one live instance" (`02-simulation.md:235`), but no `R-*` asserts it. | `01`'s owner | **Rulebook gap — not filled here.** A rule would need a new ID appended to its section. `01` R-1.3 currently forbids only rules that *require* co-op; it does not state the singular-player invariant this section protects. |
 | G3 | **No rule states the entity-ownership derivation invariant.** §16.3 A5 shows ownership is derivable via `AbilityInstance.ownerHandle` (`02-simulation.md:240`) and `Summon.ownerHandle` (`02-simulation.md:249`) but not uniformly, and no rule requires that it stay derivable. | `01`'s or `02`'s owner | **Rulebook gap — not filled here.** The invariant is recorded in §16.2 S5 and enforced by §16.4's disposition rule only. |
 | G4 | **`RenderSnapshot.camera?: never` (`02-simulation.md:625`) is a single-viewport decision with no co-op shape.** N players implies N cameras/viewports, a `render`-layer decision the snapshot type deliberately precludes. | `02`/`09` owners, if and when co-op is attempted | **Deferred with the feature.** Named here so the constraint is on record; nothing is built. |

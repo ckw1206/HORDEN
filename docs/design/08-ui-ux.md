@@ -86,8 +86,8 @@ The **boss health bar** and the **region/wave progress indicator** are not nodes
 | `Run` → `PauseMenu` | `Esc` | session `RUN_ACTIVE`/`BOSS_INTRO`; requests `PAUSED` (R-14.9) |
 | `PauseMenu` → `Run` | Resume | clears the accumulator (R-14.9) |
 | `PauseMenu` → `SettingsOverlay` | Settings | always |
-| `PauseMenu` → `RunResults` | Exit run, **after a confirm** | outcome `abandoned` (R-1.11c, `05-progression-meta.md` §6.1) |
-| `Run` → `RunResults` | session enters `RUN_RESULTS` | player death (R-7.8) or final-boss victory (R-1.11a) |
+| `PauseMenu` → `RunResults` | Exit run, **after a confirm** | outcome `abandoned` (`R-1.11`'s abandonment clause (c), `05-progression-meta.md` §6.1) |
+| `Run` → `RunResults` | session enters `RUN_RESULTS` | player death (R-7.8) or final-boss victory (`R-1.11`'s victory clause (a)) |
 | `RunResults` → `Run` | Retry | a **new** run: new `runSeed` (R-1.2), new `createSim` (§8.4) |
 | `RunResults` → `MainMenu` | Main Menu | after the settle write is acknowledged |
 | any hub node → `MainMenu` | `Esc` / Back | always |
@@ -252,7 +252,7 @@ Three distinct cases, all explicit:
 |---|---|---|
 | `Run` → `PauseMenu` → `SettingsOverlay` → Back | **preserved, frozen** | session stays `PAUSED` (R-14.9); the panel is a modal over the same canvas; nothing is torn down |
 | `Run` → `PauseMenu` → Resume | **preserved, resumes** | accumulator cleared to 0 (`R-14.9`, `R-18.9`), so paused time is never banked |
-| `Run` → (`Esc`) → `PauseMenu` → **Exit run** → `RunResults` → Main Menu | **settled and discarded** | outcome `abandoned` (`R-1.11c`) → the single settle transaction (`R-18.8`) banks the run Essence and stats — killed-essence already banked is kept (`R-15.10`) and only the unearned completion bonus is forfeited (`05-progression-meta.md` §6.1); then the canvas unmounts |
+| `Run` → (`Esc`) → `PauseMenu` → **Exit run** → `RunResults` → Main Menu | **settled and discarded** | outcome `abandoned` (`R-1.11`'s abandonment clause (c)) → the single settle transaction (`R-18.8`) banks the run Essence and stats — killed-essence already banked is kept (`R-15.10`) and only the unearned completion bonus is forfeited (`05-progression-meta.md` §6.1); then the canvas unmounts |
 
 **There is no "navigate to a hub menu mid-run" path other than Exit.** From inside a run the only hub-facing exit is `PauseMenu → Exit run`, and it always goes through `RunResults` (so the settle happens and the player sees what they earned). The run timer only advances in `RUN_ACTIVE`/`BOSS_INTRO` (R-1.15), so a paused run loses no run time.
 
@@ -266,7 +266,7 @@ interface RunUiBridge {
   // session control
   pause(): void;                     // → session PAUSED (R-14.9)
   resume(): void;                    // → session RUN_ACTIVE
-  abandonRun(): void;                // → RUN_RESULTS, outcome 'abandoned' (R-1.11c)
+  abandonRun(): void;                // → RUN_RESULTS, outcome 'abandoned' (`R-1.11`'s abandonment clause (c))
   restartRun(): void;                // → tear down, new runSeed, createSim (R-1.2)
   // level-up selection (05 §3.4: the sim stays frozen until a selection arrives)
   selectUpgrade(upgradeDefId: UpgradeDefId): void;
@@ -594,7 +594,7 @@ The build inspector is a **read-only** view of the current build — the player 
 
 The in-pause counters use the same pattern and for the same reason: `UiState` declares **no** kills, damage, or wave field, so the panel's kills / damage dealt / damage taken / wave values come from a **UI-side run-stat reducer** subscribed to `EntityDied`, `DamageDealt` and the wave events. The projection supplies only the counters it actually declares. Both reducers are UI-only, reset at `Run` mount, and read nothing from `sim`. **If the sim would rather own these counters, the amendment belongs to `02` §9.2** (see `## Deferred` item 11) — this document does not invent a field.
 
-**Exit run** requires a **confirm step** ("Abandon this run? Essence earned is kept.") because it is destructive-ish; on confirm it calls `bridge.abandonRun()` → `RUN_RESULTS` with outcome `abandoned` (`R-1.11c`). There is no "Quit to desktop" mid-run beyond this path.
+**Exit run** requires a **confirm step** ("Abandon this run? Essence earned is kept.") because it is destructive-ish; on confirm it calls `bridge.abandonRun()` → `RUN_RESULTS` with outcome `abandoned` (`R-1.11`'s abandonment clause (c)). There is no "Quit to desktop" mid-run beyond this path.
 
 ### 8.2 Relationship to the pause matrix (`02` §6)
 
@@ -604,7 +604,7 @@ The in-pause counters use the same pattern and for the same reason: `UiState` de
 
 ### 8.3 `RunResults` (N12)
 
-Reached when the session enters `RUN_RESULTS` — player death (`R-7.8`) or final-boss victory (`R-1.11a`) — or via `PauseMenu → Exit run` (abandoned, `R-1.11c`). It is a full-screen overlay over the frozen run, fed by the `RunEnded` event's `RunResult` payload (`05` §6).
+Reached when the session enters `RUN_RESULTS` — player death (`R-7.8`) or final-boss victory (`R-1.11`'s victory clause (a)) — or via `PauseMenu → Exit run` (abandoned, `R-1.11`'s abandonment clause (c)). It is a full-screen overlay over the frozen run, fed by the `RunEnded` event's `RunResult` payload (`05` §6).
 
 Every field of init brief §12.5 plus the run-result payload:
 
@@ -790,7 +790,7 @@ Per init brief §3.3, gamepad support is **optional and post-desktop**; this doc
 #### 10.5.3 What the UI does about it — true copy, and no fake guard
 
 - **No "your run will be lost" dialog, and no unload prompt.** A confirmation on every reload is exactly the fake-looking friction `AGENTS.md` §5 warns about, and it cannot be made reliable.
-- **The run does not claim durability it does not have.** `PauseMenu`'s Exit-run confirm already carries the honest line *"Abandon this run? Essence earned is kept."* (§8.1) — and that sentence is **true only because Exit run settles a `RunResult`** (`R-1.11c`, `12` §8.1 T1). A `Ctrl+W` is **not** Exit run: there is no settle, so the run's Essence is **not** kept. The two must not be presented as the same thing, and **no copy anywhere in the UI may suggest that closing or reloading the tab banks the run.** The pause menu's confirm text is scoped to the Exit-run button it belongs to (§8.1) and is not a general promise.
+- **The run does not claim durability it does not have.** `PauseMenu`'s Exit-run confirm already carries the honest line *"Abandon this run? Essence earned is kept."* (§8.1) — and that sentence is **true only because Exit run settles a `RunResult`** (`R-1.11`'s abandonment clause (c), `12` §8.1 T1). A `Ctrl+W` is **not** Exit run: there is no settle, so the run's Essence is **not** kept. The two must not be presented as the same thing, and **no copy anywhere in the UI may suggest that closing or reloading the tab banks the run.** The pause menu's confirm text is scoped to the Exit-run button it belongs to (§8.1) and is not a general promise.
 - **The one place the difference is surfaced is the read-only Controls panel (§11.1).** It lists the bindings of §10.2 and adds a single fixed note that browser chords (`Ctrl+W`, `Ctrl+R`/`F5`, `Ctrl+T`, `Ctrl+N`) are outside the game's control and that reloading abandons an in-progress run. That is a statement of fact in a panel that already lists keys — not a new control, not a new screen, and not a settings value.
 
 ### 10.6 Key repeat: rising edge only, and the layer that enforces it
