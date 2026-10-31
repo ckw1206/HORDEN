@@ -144,7 +144,22 @@ fail. Two runs — with and without the body — and the second must be red."*
 
 ---
 
-## Task 23: targeting with documented tie-breaks, plus collision
+## Task 23: targeting with documented tie-breaks, plus collision — **MERGED @ `4826ff3`**
+
+**Verified by the coordinator:** 47 files / 453 tests · determinism 13/13 · lint 0 · typecheck 0.
+**The tie-break guard is real** — mutating `d2 < bestD2` to `d2 <= bestD2` (last-wins) fails the
+constructed-tie test (*"tied at d2=25: ids 9 and 3"*). Ties are genuinely constructed and inserted in
+**descending id order**, so a last-wins implementation cannot pass.
+**Scope expansion examined and ACCEPTED:** T23 added `src/sim/spatial/spatial-hash.ts`, which its brief
+did not list. The claim is verified, not relayed — `10` §3.3 row 415 and conflict row **C5** both name
+`sim/spatial/spatial-hash` as the **single owner** (`"Single owner sim/spatial/spatial-hash.ts; combat
+*reads* it through sim/spatial"`), so this is the design's own path rather than an invention, and no
+other M2 task owned one. `world.spatialHash` stays **excluded from the R-16.5 hash** as derived state
+(`"rebuilt from positions every tick (R-2.10)"`), so the type change did not move the hash domain.
+**Reported dependency gap, not worked around:** targeting/collision read stores (Transform, Health,
+Target) whose schemas other tasks own and which do not exist yet, so the systems are real drivers that
+are idle until a store is installed. LoS and ground-clamping are injected predicates, stubbed as
+"unobstructed ray" / `floorY = 0` pending `07` §4-5's world geometry.
 
 **Write scope:** `src/sim/combat/**` (targeting, collision), `tests/unit/combat/**`.
 **Layer:** L2.
