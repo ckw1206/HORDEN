@@ -49,12 +49,20 @@ The run's derived stats are frozen at run start except for in-run upgrades (R-18
 
 Only these two flows mutate durable progression state:
 
-| Flow | Trigger | Write |
-|---|---|---|
-| Run settle | `RunEnded(RunResult)` | Add run Essence to balance, bump statistics, apply unlocks earned this run (one transaction, R-18.8) |
-| Meta purchase | `MetaUpgradePurchased{ id, newLevel, cost }` from the laboratory (hub only, R-18.15) | Deduct Essence, persist permanent-upgrade level |
+| Flow | Trigger | Write | Commit-completion event (lane D) |
+|---|---|---|---|
+| Run settle | `RunEnded(RunResult)` (lane S) | Add run Essence to balance, bump statistics, apply unlocks earned this run (one transaction, R-18.8) | `RunResultCommitted { runId, essenceAdded, newBalance }` |
+| Meta purchase | `UpgradePurchaseRequest` from the laboratory (hub only, R-18.15) | Deduct Essence, persist permanent-upgrade level | `MetaUpgradePurchased { upgradeDefId, newLevel, cost, newBalance }` |
 
 Creature unlocks earned by a run are written in the run-settle transaction, not a second write.
+
+**These two events are lane D (`02` §8.1.1), and the lane's rules bind this document.** Lane D is produced by exactly **one** named L3 producer — the `SaveService` — and carries exactly three events: `RunResultCommitted`, `MetaUpgradePurchased`, and `CreatureUnlocked` (emitted at settle, §10). Three consequences follow, and each one corrects an earlier reading of this section:
+
+- **Lane-D events carry no `tick`.** They are emitted outside the per-tick buffer, on commit completion, so `02` §8.1.1's table gives them `no tick order` and states *"a lane-D event's emission instant depends on an IndexedDB transaction completing … there is no tick to correlate it with."* A `tick` field here would be a fabricated ordering claim. The payloads above therefore carry none, and this document must not add one.
+- **The "Trigger" column names the *cause*, not the event.** The previous revision of this table listed `MetaUpgradePurchased { id, newLevel, cost }` in the Trigger column, which read the *outcome* as the *input* — the purchase is driven by `UpgradePurchaseRequest` (§9.2) and `MetaUpgradePurchased` is what the `SaveService` emits once the write lands. The two are now separated, which is what makes R-18.8's one-write-per-event claim checkable.
+- **The sim is not a consumer of lane D.** `02` §8.1.1 forbids L1/L2 subscription: *"a sim decision that depends on a save outcome would make the simulation depend on a wall-clock write and break the replay contract (R-16.4, R-16.5)."* So §11.2's statistics counters, which the `SaveService` itself increments on `RunResultCommitted`, are durable-state bookkeeping — not sim state — and must not be read back into a run.
+
+`MetaUpgradePurchased`'s field is `upgradeDefId`, not `id`, matching `02` §8.2 and R-15.5's `MetaUpgradeDef` id space; the purchase path in §9.4 uses the same name.
 
 ---
 
@@ -129,18 +137,18 @@ function awardXp(world, amount) {
   const p = world.player;
   if (p.level >= PLAYER_LEVEL_CAP) {          // R-9.6
     ledger.bankEssence(amount × XP_ORB_VALUE_TO_ESSENCE);  // XP->Essence at cap
-    emit('XpAwarded', { amount, convertedToEssence: amount × XP_ORB_VALUE_TO_ESSENCE });
-    return;
+    emit('XpAwarded', { amount, convertedToEssence: amount × XP_ORB_VALUE_TO_ESSENCE, tick });
+    return;                                   // no LevelReached at the cap — see the note below
   }
   p.xpTotal += amount;                         // never lost, never rounded (R-9.7)
-  emit('XpAwarded', { amount, convertedToEssence: 0 });
+  emit('XpAwarded', { amount, convertedToEssence: 0, tick });
 
   // loop: one tick can cross several thresholds (R-9.7, R-9.8 step 5)
   while (p.level < PLAYER_LEVEL_CAP && p.xpTotal >= xpToNext(p.level)) {
     p.xpTotal -= xpToNext(p.level);            // carry-over: excess rolls forward
     p.level += 1;
     pendingLevelCount += 1;
-    emit('LevelReached', { level: p.level });
+    emit('LevelReached', { level: p.level, tick });
   }
   if (pendingLevelCount > 0 && sessionState === RUN_ACTIVE) {
     requestLevelUp();                          // section 3
@@ -151,6 +159,8 @@ function awardXp(world, amount) {
 - **Carry-over on level-up:** the threshold for the crossed level is subtracted and the remainder stays in `xpTotal` (R-9.7). A single orb worth more than one threshold therefore carries into the next level.
 - **Multi-level in one tick:** the `while` loop increments `pendingLevelCount` once per threshold crossed. `pendingLevelCount` is the sim's level-up queue depth; the state machine presents choices one level at a time.
 - **At the level cap:** no level-up, and XP is converted to Essence at `XP_ORB_VALUE_TO_ESSENCE` (R-9.6). Essence banked this way goes into the run's Essence ledger (section 8/9), not the XP total.
+- **At the cap, `LevelReached` is deliberately *not* emitted, and this is intended, not a gap.** `02` §8.2 defines `LevelReached` as *"one per threshold crossed inside the award tick's loop"*; at `PLAYER_LEVEL_CAP` no threshold is crossed and R-9.6 states plainly that *"no level-up occurs"*. The cap case is signalled instead by `XpAwarded`'s `convertedToEssence` field, which `02` §8.2 declares *"non-zero only at the level cap (R-9.6)"*. Emitting `LevelReached` in the cap branch would report a level that does not exist and would make the field's meaning ambiguous between "reached" and "attempted"; a consumer (HUD, audio, `09-presentation.md`) would announce a level-up that never happened. **Adding the emission would be a defect.** The branch is therefore correct as written, and the `return` before the loop is load-bearing: it is what guarantees no threshold logic runs at the cap.
+- **One award per tick, summed:** `emit('XpAwarded', …)` is called once per `awardXp` invocation, but §2.4 step 4 sums every orb collected in the tick into a single award, so one tick produces exactly one `XpAwarded` — matching `02` §8.2's *"one award per tick, summed across every orb collected that tick"*.
 - **Run end with XP banked:** `xpTotal` toward an unearned level is **not** persisted (R-9.7). It dies with the run. This is explicit and intended; do not "bank" leftover XP into Essence.
 
 ### 2.6 XP curve lookup
@@ -326,15 +336,19 @@ Step 4 is what makes R-18.15 true: meta contributions are a *separate, last, cap
 
 ### 5.5 Events emitted on application
 
-| Event | Payload | Emitted by |
-|---|---|---|
-| `UpgradeApplied` | `{ upgradeDefId, category, rarity, newLevel, levelUpScreenIndex, tick }` | `applyUpgrade` (R-10.11) |
-| `AbilityEvolved` | `{ ingredients, outputAbilityDefId, slot }` | evolution path (R-10.12) |
-| internal step: recompute derived stats | — (no payload of values; the UI reads the projection) | `recomputeDerivedStats` |
-| `LevelUpOffered` | `{ level, candidates }` | `LU_PRESENT` entry (section 3.3) |
-| `LevelUpSkipped` | `{ level, essenceAwarded }` | Skip path (R-9.10) |
+Payloads are **`02` §8.2's**, verbatim (the catalogue owner; `AGENTS.md` §1). This document consumes them and does not restate a payload it disagrees with.
+
+| Event | Payload | Lane | Emitted by |
+|---|---|---|---|
+| `UpgradeApplied` | `upgradeDefId, newLevel: u16, category: UpgradeCategory, tick` | S | `applyUpgrade` (R-10.11) |
+| `AbilityEvolved` | `abilityDefId, ingredientIds: string[], outputId, tick` | S | evolution path (R-10.12) |
+| internal step: recompute derived stats | — (no payload of values; the UI reads the projection) | — | `recomputeDerivedStats` |
+| `LevelUpOffered` | `level: u16, candidates: ChoiceCandidate[], tick` | S | `LU_PRESENT` entry (section 3.3) |
+| `LevelUpSkipped` | `essenceGained: f64, tick` | S | Skip path (R-9.10) |
 
 `UpgradeApplied` is the only signal the UI/audio layers consume for a build change (charter §2.4: events are the only cross-module signalling).
+
+**Conformance note (added 2026-10-30, D2).** Three of these rows previously disagreed with `02` §8.2, which owns the catalogue: `UpgradeApplied` carried extra `rarity` and `levelUpScreenIndex` fields and omitted nothing else that `02` requires — but `02`'s row is `upgradeDefId, newLevel, category, tick`, and a consumer written against this table would have read two fields that no emitter ever sends; `AbilityEvolved` named `ingredients`/`outputAbilityDefId`/`slot` where `02` names `abilityDefId`/`ingredientIds`/`outputId`/`tick` — a **completely different field vocabulary**, so the evolution reveal (`09-presentation.md`) and any replay test would have missed every field; and `LevelUpSkipped` named `essenceAwarded` where `02` names `essenceGained`. All four rows now match `02` verbatim, including the `tick` field that `02` §8.3's per-tick buffering requires on every lane-S event. Where this document wants a value `02` does not carry — `rarity` for the card border, the level-up screen index for audio — that value is read from the **UI projection** (`02` §9.2), not invented as an event field.
 
 ---
 
@@ -551,6 +565,8 @@ At `RUN_RESULTS`, the SaveService:
 6. Persists **once** (a single IndexedDB transaction).
 7. Emits `RunResultCommitted { runId, essenceAdded, newBalance }`.
 
+Step 7 is the lane-D emission (`02` §8.1.1): it happens **after** the transaction commits, outside the per-tick buffer, and the payload carries **no `tick`** — the event is an asynchronous notification about durable state, not a simulation fact. Its ordering guarantee is statement order within the commit, not tick order, so nothing in `sim` may subscribe to it or infer gameplay state from it. The `SaveService` is the only lane-D producer; no other module may emit `RunResultCommitted`, and a second L3 emitter would be a catalogue change (`02` §8.1.1, §8.2 — owner `02`), not a local choice.
+
 ### 8.3 Double-commit protection
 
 A run ending twice (double `RUN_RESULTS` entry, a race between the death path and the pause-menu exit, a page reload mid-settle) must not credit Essence twice.
@@ -629,7 +645,7 @@ function canPurchase(meta: MetaUpgradeDef, currentLevel: number, balance: number
 
 Prerequisites: **none** in the MVP. R-15.5 defines five independent upgrades with per-level costs and no tree edges; the schema reserves a `prerequisites?: MetaPrereq[]` field for post-MVP but the validator rejects any MVP definition that uses it. `[DEFAULT — see OPEN-QUESTIONS Q-5.E]`
 
-On a valid purchase the SaveService deducts cost, increments the level, recomputes the meta pool, persists (one write, R-18.8), and emits `MetaUpgradePurchased { id, newLevel, cost, newBalance }`.
+On a valid purchase the SaveService deducts cost, increments the level, recomputes the meta pool, persists (one write, R-18.8), and emits `MetaUpgradePurchased { upgradeDefId, newLevel, cost, newBalance }` — `02` §8.2's payload verbatim, with `upgradeDefId` (not `id`) naming the `MetaUpgradeDef` of R-15.5. Like every lane-D event it carries **no `tick`** and is emitted after the transaction commits (`02` §8.1.1). The purchase is *requested* by `UpgradePurchaseRequest` (§1.3); this event is the confirmation that the write landed, and the laboratory UI must gate its level display on this confirmation rather than on the request, or a failed write would show a level the durable document does not hold.
 
 ### 9.5 Anti-trivialization: the meta multiplier cap
 
@@ -802,68 +818,70 @@ If a future pass adds achievements, the minimal model would be: a content-define
 
 Each in-scope rule mapped to the section that implements it and the module/file that will own it. Module paths follow the layer model (charter §2.3) and the init brief §19 tree (`src/sim`, `src/services`, `src/content`).
 
+**Path canonicalisation (added 2026-10-30, C-row sweep).** The paths below take their canonical spelling from `10-modules.md` §3.3 (`C1`–`C20`, binding) and §3.4 (the lower-kebab-case normalisation table). `10` owns the module map; this document consumes it and conforms (`AGENTS.md` §1). A path here that disagrees with `10` is a defect in this document, never in `10`. Every path was swept in one pass against `10`'s spellings; where a canonical module is not yet sited in this table, the row names it as `10` does.
+
 | Rule | Section | Owning module / file |
 |---|---|---|
-| R-1.2 (runSeed) | 6, 8.3 | `sim/progression/runResult.ts` (`runId = runSeed`) |
-| R-1.10 (region clear reward) | 7.2 | `sim/progression/essenceLedger.ts` + `sim/stage/portal.ts` |
-| R-1.11 (run end conditions) | 6.1, 6.2 | `sim/progression/runResult.ts` |
-| R-1.13 (survival scoreboard) | 6.3, 7.5 | `sim/progression/runResult.ts` |
-| R-1.14 (run session FSM) | 3.1 | `sim/progression/levelUp.ts` (nested FSM) |
-| R-1.15 (run timer) | 6, 11.2 | `sim/time/runTimer.ts` |
-| R-3.1 (move speed) | 5.4 | `sim/progression/derivedStats.ts` |
-| R-3.9 (dash charges) | 5.4 | `sim/progression/derivedStats.ts` |
-| R-3.11 (status resist) | 5.4 | `sim/progression/derivedStats.ts` |
+| R-1.2 (runSeed) | 6, 8.3 | `sim/progression/run-result.ts` (`runId = runSeed`) |
+| R-1.10 (region clear reward) | 7.2 | `sim/progression/essence-ledger.ts` + `sim/stage/portal.ts` |
+| R-1.11 (run end conditions) | 6.1, 6.2 | `sim/progression/run-result.ts` |
+| R-1.13 (survival scoreboard) | 6.3, 7.5 | `sim/progression/run-result.ts` |
+| R-1.14 (run session FSM) | 3.1 | `sim/progression/level-up.ts` (nested FSM), entered/left by `sim/session/session-fsm.ts` (C18) |
+| R-1.15 (run timer) | 6, 11.2 | `sim/systems/run-timer.ts` (C3) |
+| R-3.1 (move speed) | 5.4 | `sim/progression/derived-stats.ts` (C1) |
+| R-3.9 (dash charges) | 5.4 | `sim/progression/derived-stats.ts` (C1) |
+| R-3.11 (status resist) | 5.4 | `sim/progression/derived-stats.ts` (C1) |
 | R-5.3 (intervals/cooldowns) | 5.4 | `sim/abilities/cooldown.ts` |
 | R-5.14 (reward step ordering) | 2.2, 7.3 | `sim/combat/drops.ts` |
 | R-5.17 (cooldown persistence) | 5.4 | `sim/abilities/cooldown.ts` |
-| R-6.1, R-6.2 (damage pools) | 5.3 | `sim/progression/derivedStats.ts` |
-| R-6.3 (crit) | 5.4 | `sim/progression/derivedStats.ts` |
-| R-6.4 (DR), R-6.5 (resist) | 5.4 | `sim/progression/derivedStats.ts` |
+| R-6.1, R-6.2 (damage pools) | 5.3 | `sim/progression/derived-stats.ts` (C1; the `StatBlock`/`StatModifier` model itself is `sim/combat/stats.ts`) |
+| R-6.3 (crit) | 5.4 | `sim/progression/derived-stats.ts` (C1) |
+| R-6.4 (DR), R-6.5 (resist) | 5.4 | `sim/progression/derived-stats.ts` (C1) |
 | R-6.12 (damage event) | 11.2 | `core/events` |
-| R-7.1 (health), R-7.2 (regen), R-7.3 (shields) | 5.4 | `sim/progression/derivedStats.ts` |
-| R-7.8 (player death) | 6.1 | `sim/progression/runResult.ts` |
-| R-7.10 (healing) | 5.4 | `sim/progression/derivedStats.ts` |
-| R-9.1 (orb values) | 2.2 | `content/balance/xpCurve.ts`, `sim/progression/xpOrb.ts` |
-| R-9.2 (orb pickup) | 2.3 | `sim/progression/xpOrb.ts` |
+| R-7.1 (health), R-7.2 (regen), R-7.3 (shields) | 5.4 | `sim/progression/derived-stats.ts` (C1) |
+| R-7.8 (player death) | 6.1 | `sim/progression/run-result.ts` |
+| R-7.10 (healing) | 5.4 | `sim/progression/derived-stats.ts` (C1) |
+| R-9.1 (orb values) | 2.2 | `content/balance/xp-curve.ts`, `sim/progression/xp-orb.ts` (C13) |
+| R-9.2 (orb pickup) | 2.3 | `sim/progression/xp-orb.ts` |
 | R-9.3 (drops) | 2.2 | `sim/combat/drops.ts` |
-| R-9.4 (magnet) | 2.3 | `sim/progression/xpOrb.ts` |
-| R-9.5 (XP threshold) | 2.6 | `content/balance/xpCurve.ts` |
+| R-9.4 (magnet) | 2.3 | `sim/progression/xp-orb.ts` |
+| R-9.5 (XP threshold) | 2.6 | `content/balance/xp-curve.ts` (C13) |
 | R-9.6 (level cap) | 2.5, 3.6 | `sim/progression/experience.ts` |
 | R-9.7 (overflow XP) | 2.5 | `sim/progression/experience.ts` |
-| R-9.8 (level-up FSM) | 3, 4.4 | `sim/progression/levelUp.ts` |
-| R-9.9 (choice generation) | 4.1–4.3 | `sim/upgrade/choiceGen.ts` (04, owner) called from `levelUp.ts` (05) |
-| R-9.10 (reroll/banish/skip) | 4.5 | `sim/progression/levelUp.ts` |
-| R-9.11 (fallback ladder) | 4.6 | `sim/upgrade/choiceGen.ts` (04, owner) — triggered by `levelUp.ts` (05) |
-| R-9.12 (level-up in boss fight) | 3.3 | `sim/progression/levelUp.ts` |
-| R-9.13 (level-up discarded on death) | 3.5 | `sim/progression/levelUp.ts` |
-| R-10.7 (apply semantics) | 5.2 | `sim/upgrade/apply.ts` (04) |
-| R-10.8 (level caps) | 5.2 | `sim/upgrade/apply.ts` (04) |
-| R-10.9 (slot limits) | 5.2 | `sim/upgrade/apply.ts` (04) |
-| R-10.11 (application) | 5.2 | `sim/upgrade/apply.ts` (04) |
-| R-10.12 (evolutions) | 5.2, 5.4 | `sim/upgrade/evolution.ts` (04) |
-| R-12.13 (boss rewards) | 6, 10.2 | `sim/boss/rewards.ts` |
-| R-13.6 (final-boss gating) | 6.2 | `sim/stage/finalBoss.ts` |
-| R-13.7 (region rewards) | 7.2 | `sim/progression/essenceLedger.ts` |
+| R-9.8 (level-up FSM) | 3, 4.4 | `sim/progression/level-up.ts` (C18) |
+| R-9.9 (choice generation) | 4.1–4.3 | `sim/upgrades/offer-generator.ts` (04, owner) called from `sim/progression/choice-gen.ts` (05; C12) |
+| R-9.10 (reroll/banish/skip) | 4.5 | `sim/progression/level-up.ts` (C18) |
+| R-9.11 (fallback ladder) | 4.6 | `sim/progression/choice-gen.ts` (05; C12) over `sim/upgrades/offer-generator.ts` (04, owner) |
+| R-9.12 (level-up in boss fight) | 3.3 | `sim/progression/level-up.ts` (C18) |
+| R-9.13 (level-up discarded on death) | 3.5 | `sim/progression/level-up.ts` (C18) |
+| R-10.7 (apply semantics) | 5.2 | `sim/upgrades/apply.ts` (04; C12) |
+| R-10.8 (level caps) | 5.2 | `sim/upgrades/apply.ts` (04; C12) |
+| R-10.9 (slot limits) | 5.2 | `sim/upgrades/apply.ts` (04; C12) |
+| R-10.11 (application) | 5.2 | `sim/upgrades/apply.ts` (04; C12) |
+| R-10.12 (evolutions) | 5.2, 5.4 | `sim/upgrades/evolution-resolver.ts` (04; C12) |
+| R-12.13 (boss rewards) | 6, 10.2 | `sim/boss/boss-rewards.ts` (C16) |
+| R-13.6 (final-boss gating) | 6.2 | `sim/stage/final-boss-gate.ts` |
+| R-13.7 (region rewards) | 7.2 | `sim/progression/essence-ledger.ts` |
 | R-14.3 (pause matrix) | 3.3 | `sim/systems/registry.ts` |
-| R-14.4 (level-up pause redirect) | 3.3 | `sim/progression/levelUp.ts` |
-| R-14.10 (run results freeze) | 6.4 | `sim/progression/runResult.ts` |
+| R-14.4 (level-up pause redirect) | 3.3 | `sim/progression/level-up.ts` (C18) |
+| R-14.10 (run results freeze) | 6.4 | `sim/progression/run-result.ts` |
 | R-15.1 (statistics) | 11 | `services/save/stats.ts` |
-| R-15.2 (Essence per tier) | 7.2 | `sim/progression/essenceLedger.ts` |
-| R-15.3 (run awards) | 7.2 | `sim/progression/essenceLedger.ts` |
-| R-15.4 (run reward calculation) | 7.1, 8.2 | `sim/progression/essenceLedger.ts`, `services/save/settle.ts` |
+| R-15.2 (Essence per tier) | 7.2 | `sim/progression/essence-ledger.ts` |
+| R-15.3 (run awards) | 7.2 | `sim/progression/essence-ledger.ts` |
+| R-15.4 (run reward calculation) | 7.1, 8.2 | `sim/progression/essence-ledger.ts`, `services/save/settle.ts` |
 | R-15.5 (permanent upgrades) | 9.2, 9.4 | `content/meta/upgrades.ts`, `services/save/meta.ts` |
-| R-15.6 (survival Essence) | 7.2 | `sim/progression/essenceLedger.ts` |
+| R-15.6 (survival Essence) | 7.2 | `sim/progression/essence-ledger.ts` |
 | R-15.7 (unlock requirements) | 10 | `content/meta/unlocks.ts`, `services/save/unlocks.ts` |
-| R-15.9 (meta multiplier cap) | 5.3, 9.5 | `sim/progression/derivedStats.ts` |
+| R-15.9 (meta multiplier cap) | 5.3, 9.5 | `sim/progression/derived-stats.ts` (C1) |
 | R-15.10 (Essence never lost) | 6.1, 7.2 | `services/save/settle.ts` |
 | R-15.11 (no pay-to-win) | 9.4 | constraint on `services/save/meta.ts` |
 | R-16.1 (RNG streams) | 4.3 | `core/rng/streams.ts` |
-| R-16.5 (state hash coverage) | 4.5 | `sim/replay/hash.ts` |
-| R-18.8 (single write per event) | 1.3, 8.2, 11.4 | `services/save/SaveService.ts` |
-| R-18.12 (orb lost at region transition) | 2, 2.5 | `sim/progression/xpOrb.ts` |
+| R-16.5 (state hash coverage) | 4.5 | `sim/hash/state-hash.ts` (C4) |
+| R-18.8 (single write per event) | 1.3, 8.2, 11.4 | `services/save/save-service.ts` |
+| R-18.12 (orb lost at region transition) | 2, 2.5 | `sim/progression/xp-orb.ts` |
 | R-18.15 (meta frozen at run start) | 1.1, 5.3, 9.4 | `sim/bootstrap.ts` |
-| R-18.17 (pool exhaustion) | 2.1 | `sim/progression/xpOrb.ts` |
-| R-18.20 (reroll on empty pool) | 4.5 | `sim/progression/levelUp.ts` |
+| R-18.17 (pool exhaustion) | 2.1 | `sim/progression/xp-orb.ts` |
+| R-18.20 (reroll on empty pool) | 4.5 | `sim/progression/level-up.ts` (C18) |
 
 ---
 
