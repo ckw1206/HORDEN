@@ -1,6 +1,6 @@
 # M2 — Combat core: gate checklist
 
-**Branch `dev`, HEAD `fa7dd6a`.** Every number here is measured in this session.
+**Branch `dev`, HEAD `11467d2`.** Every number here is measured in this session.
 
 > ## ⚠ THIS MILESTONE IS NOT AT ITS GATE
 >
@@ -13,10 +13,23 @@
 > vacuity defect in its largest form, and it is why the §11.3 feel-check harness cannot be built
 > without a sim-side change M2's brief forbade.
 >
-> `15` §5's M2 goal requires combat be *"visible to a human in the §11.3 feel-check harness, which is
-> this milestone's own evidence."* **That evidence does not exist and cannot exist until D2 is fixed.**
-> The coverage/determinism rows below are real measurements of real work — they are simply not
-> sufficient for the gate they are filed under.
+> **D2 is now FIXED** (M2.5 T27): `stepSimulation` calls `REGISTRY.run` once per tick, verified
+> non-vacuous — **deleting that call fails 4 tests**. So combat *does* run from the public API.
+>
+> **D3/Q-25 remains open and is the live blocker.** `R-16.5`'s fold reads `world.stores.byName`, but
+> every M2 combat system writes a per-`World` `WeakMap` store instead (`health-system.ts:36`,
+> `projectile-system.ts:49`, `status-effect-system.ts:18`), while `TargetingSystem:89` reads the
+> *other* `Health`. **Combat can therefore diverge between two runs of one tape and `stateHash` will
+> not notice** — the exact failure `R-16.5` exists to prevent. It is also why the regenerated golden
+> tape was byte-identical.
+>
+> **And the §11.3 harness still does not exist**: no `RenderSnapshot` producer anywhere in `src/`, no
+> `PerfCounters` struct, and the combat stores are not on the sim barrel. `15` §5's M2 goal requires
+> combat be *"visible to a human in the §11.3 feel-check harness, which is this milestone's own
+> evidence"* — **that evidence is absent.**
+>
+> The coverage/determinism rows below are real measurements of real work. They are not sufficient for
+> the gate they are filed under, and I am not reporting M2 as gate-passed.
 
 ## `15` §5's gate, condition by condition
 
@@ -26,7 +39,9 @@
 
 | Condition (`15` §5, as revised) | Measured |
 |---|---|
-| **Combat is actually executed by the sim** | **NOT MET — D2/Q-24: zero production callers of `REGISTRY.run`** |
+| **Combat is actually executed by the sim** | **MET — D2 fixed by T27; deleting the seam fails 4 tests** |
+| **Combat state is covered by `stateHash`** | **NOT MET — D3/Q-25: split-brain stores; the fold never reads the systems' state** |
+| **The §11.3 feel-check harness exists, both labs run** | **NOT MET — no `RenderSnapshot` producer, no `PerfCounters`, stores unexported** |
 |---|---|
 | **Rule coverage, measurable** — every `R-5.*`/`R-6.*`/`R-7.*`/`R-8.*` ID resolves to ≥1 test whose name contains that ID, and the suite fails if any has zero | **44 / 51** — see below |
 | **Non-vacuity, measurable** — deleting a pool's `release` body must make the round-trip test **fail**; two runs, the second red | **VERIFIED** for projectiles (2 tests red) and health (`R-7.7`) |
