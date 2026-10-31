@@ -21,7 +21,12 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const EVIDENCE = resolve(REPO, "docs/evidence/M2");
+// Where the PNG/JSON/TXT evidence is written. Defaults to the committed
+// `docs/evidence/M2/` path (`14` §15); `FEEL_EVIDENCE_DIR` overrides it so a test
+// can run the real driver against a temp copy without dirtying tracked files.
+const EVIDENCE = process.env.FEEL_EVIDENCE_DIR
+  ? resolve(process.env.FEEL_EVIDENCE_DIR)
+  : resolve(REPO, "docs/evidence/M2");
 
 /** Parse `--lab <kind>`; default to `damage`. */
 function parseLab(argv) {
