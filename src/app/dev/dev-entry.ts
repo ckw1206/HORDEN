@@ -23,7 +23,7 @@
  * half). This file builds the mechanism; the product call stays open.
  */
 
-import { renderDebugOverlay, DEV_OVERLAY_PARAM } from "@/ui/debug";
+import { renderDebugOverlay, DEV_OVERLAY_MARKER, DEV_OVERLAY_PARAM } from "@/ui/debug";
 import { createDebugHost, DEV_STEP_TICKS, type DevDebugHost } from "./debug-host";
 
 /**
@@ -64,7 +64,7 @@ export function mountDevOverlay(
   // replaces ITS children on each render, so the controls bar (appended to the
   // outer `root`) survives every re-render.
   const panel = root.ownerDocument.createElement("div");
-  panel.className = "horden-dev-overlay__panel";
+  panel.className = `${DEV_OVERLAY_MARKER}__panel`;
   root.appendChild(panel);
 
   renderDebugOverlay(panel, host.current());
@@ -79,7 +79,7 @@ export function mountDevOverlay(
  */
 function attachControls(root: HTMLElement, panel: HTMLElement, host: DevDebugHost): void {
   const bar = root.ownerDocument.createElement("div");
-  bar.className = "horden-dev-overlay__controls";
+  bar.className = `${DEV_OVERLAY_MARKER}__controls`;
 
   const rerender = (): void => {
     renderDebugOverlay(panel, host.current());
