@@ -241,3 +241,61 @@ M2 row is capture-only by design. I have verified the labs **render real, distin
 the status lab's `(224,209,87)` yellow appears only there) and that they **exit 0** and print the right
 numbers. **I have not verified that the fight feels right, and no automated check can.** The gate wording
 says "captured and pixel-verified", never "verified to feel right".
+
+
+---
+
+## `15` §3.1's three M2 exit-gate conditions — measured, `84df52d`
+
+| # | Condition | Measured | Verdict |
+|---|---|---|---|
+| 1 | **Rule coverage** — every `R-5.*`/`R-6.*`/`R-7.*`/`R-8.*` ID has a test naming it | **42/51** | **PARTIALLY MET** — see below |
+| 2 | **Pool non-vacuity per type** — deleting `release` makes the round-trip fail | every pooled type caught; `ProjectileStore.despawn` **was** the exception | **MET** (T31) |
+| 3 | **Determinism** — same seed + tape → identical hash | 19 determinism tests | **MET** |
+
+### Condition 2, and why it took three passes
+
+Each pass found a different form of the same defect:
+
+1. **T29** — `DamageInstancePool` was a **leaf pool with no invariant at all** (31/31 green with
+   `release` neutered).
+2. **This round** — `ProjectileStore.despawn` is **a tested leaf whose caller is untested**: the test
+   exercised `ProjectilePool.release` directly, so the store's production path (`stepProjectile` →
+   `despawn`) had **no test** — `grep -rn "despawn(" tests/` returned nothing.
+3. **T31's audit** confirmed `ProjectileStore` was the **only** such wrapper, and every other pool
+   round-trips correctly.
+
+**I found (2) only because I re-ran a mutation I had previously recorded as satisfied** — and only
+because, when my first regex silently failed to apply, I read the mutated source back instead of
+accepting the green run as confirmation. **That rule has now earned its place four times in this
+milestone.**
+
+### Condition 1 — a roadmap contradiction, not an M2 shortfall
+
+**42 of 51.** The nine uncovered IDs are `R-5.1`–`R-5.5`, `R-5.12`, `R-5.15`–`R-5.17` — **all ability and
+loadout rules**. I read each one's rule text to confirm it, rather than pattern-matching on the ID.
+
+- `15` line 712 (the gate) requires every **`R-5.*`** to have a naming test **in M2**.
+- `15` line 395/786 assigns **`src/sim/abilities/**` to M3**; `10` §3.1 puts the ability system there.
+- **M3's Read list is `R-9`/`R-10`/`R-16` — `R-5` is not in it.**
+
+**So `R-5.*` is read by M2 and implemented by M3, and neither milestone is asked to cover it.** M2's own
+goal rules — *"damage, statuses, targeting, projectiles and death"* — are **covered 42/42**; the
+uncovered nine are the ability rules whose code M3 owns.
+
+**I did not make this pass by writing nine M2 tests for code that does not exist** (vacuous, and `§5`'s
+"do not implement later phases early"), **nor by editing the gate**, **nor by silently ruling the nine
+out**. Recorded in `M2-gate-condition-1-contradiction.md` with a proposed correction for the owner.
+
+### Therefore: M2 is **not** gate-passed
+
+- **Condition 1 partially met** — for a reason outside M2's authority to fix.
+- **Condition 2 met**, **condition 3 met**.
+- **The §11.5 playtest rows** (`pnpm feel --lab damage|status`) now **exist, run, exit 0, and print
+  measured numbers**, with committed pixel-verified screenshots — but **"does the fight read?" is
+  owner-accepted, not machine-verified** (`14` §15.5's M2 row is capture-only by design).
+- **Review round 1 is closed**; round 2 has not run against the post-T29/T30/T31 revision.
+
+**Push eligibility (`AGENTS.md` §7.1) is therefore NOT satisfied on conditions 1, 3 and 4.** The honest
+report is that M2's *implementation* is complete and its three measured gate conditions are 2-of-3 met,
+with the third blocked by a roadmap contradiction I have documented rather than papered over.
