@@ -60,7 +60,7 @@ export const TargetingSystem: SystemDef = {
     rebuildSpatialHash(sim);
     const buffer = createCandidateBuffer();
     const out = createTargetResult();
-    const world = targetingWorld(sim, buffer);
+    const world = buildTargetingWorld(sim, buffer);
 
     for (let i = 0; i < requests.length; i += 1) {
       const request = requests[i]!;
@@ -80,7 +80,7 @@ export const TargetingSystem: SystemDef = {
 };
 
 /** Build the injected `TargetingWorld` over the sim's shared grid and stores. */
-function targetingWorld(
+export function buildTargetingWorld(
   sim: Sim,
   buffer: ReturnType<typeof createCandidateBuffer>,
 ): TargetingWorld {

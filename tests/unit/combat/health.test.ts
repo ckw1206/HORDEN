@@ -32,7 +32,10 @@ import type { HealthRecord } from "@/sim/combat";
 import { makeSim, type SimHarness } from "../../harness/make-sim";
 import { createFixtureSpec } from "../../harness/content-fixture";
 import { healthStoreFor } from "@/sim/systems/health-system";
+import { buildTargetingWorld } from "@/sim/systems/targeting-system";
 import { applyStatusToEntity } from "@/sim/systems/status-effect-system";
+import { createCandidateBuffer } from "@/sim/spatial";
+import { createTargetResult, selectTargets } from "@/sim/combat";
 import { gen, idx, type EntityHandle } from "@/core/ecs";
 
 /** A record with `maxHealth`/`health` set, for the rule tests below. */
@@ -311,13 +314,9 @@ describe("R-7.6 DYING exclusions — three separate assertions", () => {
   it("R-7.6: a DYING entity is excluded from targeting", () => {
     const harness = simFor();
     const near = harness.sim.world.handles.alloc();
-    installTransform(harness, [{ i: idx(near), x: 1, z: 0 }]);
     const enemy = new SoAStore(["faction"]);
     enemy.set(idx(near), { faction: 0 });
     (harness.sim.world.stores as { byName: Map<string, unknown> }).byName.set("Enemy", enemy);
-    const target = new SoAStore(["targetHandle"]);
-    target.set(0, { targetHandle: 0 });
-    (harness.sim.world.stores as { byName: Map<string, unknown> }).byName.set("Target", target);
     // The candidate is DYING: arm its window before the targeting pass.
     const r = healthStoreFor(harness.sim.world).recordFor(near);
     r.maxHealth = 100;
@@ -325,16 +324,32 @@ describe("R-7.6 DYING exclusions — three separate assertions", () => {
     r.dyingUntilTick = 100;
     harness.sim.world.tick = 0;
 
-    harness.sim.targetRequests.push({
-      requesterIndex: 0,
-      origin: { x: 0, y: 0, z: 0 },
-      rangeM: 100,
-      targetFilter: "enemy",
-      requireLineOfSight: false,
-      strategy: "nearest",
-    });
-    REGISTRY.run(harness.sim, harness.sim.world.input, "RUN_ACTIVE");
-    expect(target.get(0)!.targetHandle).toBe(0); // no candidate selected
+    // Put the DYING handle in the grid directly, so the *targeting* filter is
+    // what must exclude it (the collision rebuild would not — the entity is in
+    // the grid already).
+    harness.sim.world.spatialHash.clear();
+    harness.sim.world.spatialHash.insert(near, 1, 0);
+
+    const target = new SoAStore(["targetHandle"]);
+    target.set(0, { targetHandle: 0 });
+    (harness.sim.world.stores as { byName: Map<string, unknown> }).byName.set("Target", target);
+
+    const buffer = createCandidateBuffer();
+    const out = createTargetResult();
+    const world = buildTargetingWorld(harness.sim, buffer);
+    selectTargets(
+      world,
+      {
+        origin: { x: 0, y: 0, z: 0 },
+        rangeM: 100,
+        targetFilter: "enemy",
+        requireLineOfSight: false,
+        strategy: "nearest",
+      },
+      harness.sim.world.rng.STREAM_COMBAT,
+      out,
+    );
+    expect(out.handle).toBeNull(); // the DYING candidate was filtered out
   });
 
   it("R-7.6: a DYING entity is excluded from collision (its collider is disabled)", () => {
