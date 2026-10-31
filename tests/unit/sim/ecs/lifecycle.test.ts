@@ -43,10 +43,14 @@ describe("sim/ecs DestroyQueue", () => {
     const table = new EntityTable();
     const queue = new DestroyQueue();
     const stale = table.alloc();
+    // Queue the SAME handle twice in one drain: the second free must be a no-op,
+    // or the slot lands on the free-list twice and the free list grows.
     queue.destroy(stale);
-    queue.drain(table);
-    // A second drain of the same (now dead) handle is a no-op, and the slot is
-    // not pushed onto the free-list twice.
+    queue.destroy(stale);
+    expect(queue.drain(table)).toEqual([stale]);
+    expect(table.freeListLength).toBe(1);
+    // A later drain of the same (now dead) handle is likewise a no-op.
+    queue.destroy(stale);
     expect(queue.drain(table)).toEqual([]);
     expect(table.freeListLength).toBe(1);
   });
