@@ -1,0 +1,300 @@
+/**
+ * `sim/bootstrap` — the sim's construction entry point (10-modules.md §3.2,
+ * spec `02` §2; `15` §5 M1 T3). It builds the initial `World` from the injected
+ * `SimDeps` and exposes the two charter §2.6 entry points:
+ *
+ * ```ts
+ * export function createSim(deps: SimDeps): Sim;
+ * export function stepSimulation(sim: Sim, dtTicks: number, input: InputFrame): void;
+ * ```
+ *
+ * The two signatures above are `02` §2.1's (the owner of `createSim`'s
+ * signature): parameter names `deps`, `sim`, `dtTicks`, `input`, arity and
+ * types. `charter` §2.6 names the same first argument `world` in prose, and
+ * `R-14.12` uses `world` there too; the typed signature is `02` §2.1's. The
+ * discrepancy is recorded as a concern in the task report rather than silently
+ * reconciled.
+ *
+ * Determinism (AGENTS.md §4). `createSim` is pure in its `deps` (`02` §2.1):
+ * it reads no ambient state, imports no module-global singleton, and touches no
+ * DOM, WebGL or timer — the seams are injected precisely so two `Sim` instances
+ * in one Vitest process are independent (`02` §2.3). No non-deterministic time or
+ * randomness source appears in sim code (R-16.3).
+ *
+ * Scope (`15` §5 M1): the world holds a player capsule and nothing else — no
+ * combat, no enemies, no content. `stepSimulation` advances whole ticks only;
+ * the fractional accumulator is L3's and is **not** sim state (`02` §3.1).
+ */
+
+import type { ContentRegistry } from "@/content/registry";
+import type { RunMode, SessionPhase } from "@/core/content-enums";
+import type { EventSink } from "@/core/contracts";
+import type { InputFrame } from "@/core/input";
+import type { RngFactory, RngStreams } from "@/core/rng";
+import { TICKS_PER_SECOND, type SimClock } from "@/core/time";
+import { EntityTable } from "./ecs/entity";
+import { DestroyQueue } from "./ecs/lifecycle";
+
+/**
+ * The per-run configuration `createSim` receives (`02` §2.1). These fields are
+ * fixed at run start and are read from the config, never from the DOM mid-run
+ * (R-14.11).
+ */
+export interface RunConfig {
+  /** The run mode (R-1.3). */
+  readonly mode: RunMode;
+  /** The starting difficulty (R-11.5). */
+  readonly difficulty: "Easy" | "Normal" | "Hard";
+  /** The creature the run starts as (R-15.8). */
+  readonly creatureId: string;
+  /** The run seed (u32) the RNG streams are seeded from (R-1.2, R-16.1). */
+  readonly runSeed: number;
+  /**
+   * Permanent-upgrade stat multipliers carried from the meta layer (R-18.15).
+   * Empty for a fresh profile.
+   */
+  readonly metaStats: Readonly<Record<string, number>>;
+  /**
+   * Render-motion reduction (R-14.11). It reaches sim only as the single
+   * documented exception — the `BOSS_INTRO` duration (R-4.6, R-12.9) — and is
+   * otherwise a render/UI concern. Optional; absent means off.
+   */
+  readonly reduceMotion?: boolean;
+}
+
+/**
+ * The session phase and outcome the `World` carries (`02` §2.2's `run` row):
+ * the FSM state (R-1.14), the `runTimeS` basis (R-1.15), the outcome (R-1.11),
+ * the `runSeed` (R-1.2) and the region index (R-13).
+ */
+export interface RunState {
+  /** The session FSM phase (R-1.14). */
+  phase: SessionPhase;
+  /** Elapsed gameplay seconds; advances only in live phases (R-1.15). */
+  runTimeS: number;
+  /** The run outcome once resolved, else `null` (R-1.11). */
+  outcome: "won" | "lost" | null;
+  /** The run's deterministic seed (R-1.2). */
+  readonly runSeed: number;
+  /** The current region index (R-13). */
+  regionIndex: number;
+}
+
+/**
+ * The `SparseSet<EntityMeta>` of `02` §2.2's `handles` row — index/generation
+ * and the free-list (R-16.7). T2 shipped this as `EntityTable`; bootstrap
+ * consumes it, it does not redeclare it.
+ */
+export type EntityHandles = EntityTable;
+
+/**
+ * The `ComponentStores` aggregate of `02` §2.2's `stores` row. T2 owns the store
+ * *mechanism* (`SoAStore`/`AoSStore`) and the per-store side
+ * (`STORE_STORAGE_SIDE`); the concrete component set lands with the systems that
+ * write it. M1's player-only world carries no components here yet, so the
+ * aggregate is the envelope the later tasks fill without changing its type.
+ */
+export interface ComponentStores {
+  /** The store for a component by its `02` §4.4 store name, or `undefined`. */
+  readonly byName: ReadonlyMap<string, unknown>;
+}
+
+/**
+ * The spatial hash of `02` §2.2's `spatialHash` row (R-2.10). The uniform grid
+ * is rebuilt each tick; `sim/spatial/spatial-hash` owns the full implementation,
+ * which lands after M1 T3. This is the minimal query contract the world carries.
+ */
+export interface SpatialHash {
+  /** Empty the grid before a rebuild. */
+  clear(): void;
+}
+
+/**
+ * The enemy/projectile/orb/effect pools of `02` §2.2's `pools` row (R-18.17).
+ * `sim/ecs/pools` (M1 T7) owns the full `PoolRegistry`; the world holds the
+ * registry reference so pools are per-world, never a module global.
+ */
+export interface PoolRegistry {
+  /** Names of the pools this registry owns. */
+  readonly kinds: readonly string[];
+}
+
+/**
+ * The spawn accumulator state of `02` §2.2's `budget` row (R-11.12, R-11.13).
+ * `sim/spawn/spawn-director` owns the full director; the world carries only the
+ * accumulator, seeded to zero at run start.
+ */
+export interface SpawnBudgetState {
+  /** Banked spawn budget in points, spent by the director (R-11.12). */
+  budget: number;
+}
+
+/**
+ * The per-tick deferred queues of `02` §2.2's `queues` row (§4.3, §5.4, §9):
+ * damage, spawn, destroy and event queues. T2 shipped the destroy queue as
+ * `DestroyQueue`; the remaining queues land with the systems that drain them.
+ * Each queue is drained at a fixed point in the tick so nothing observes a
+ * half-drained queue.
+ */
+export interface DeferredQueues {
+  /** Handles awaiting two-phase destruction (§4.3). */
+  readonly destroy: DestroyQueue;
+}
+
+/**
+ * The `World` — a plain data aggregate (`02` §2.2). Every field below traces to
+ * a row of that table; a field with no owner would be a defect. It is not a
+ * cross-layer type: `render`/`ui` read snapshots, never the world (AGENTS.md §3).
+ */
+export interface World {
+  /** Monotonic tick counter (R-1.1). */
+  tick: number;
+  /** Session phase, `runTimeS` basis, outcome, seed, region index (R-1.2, R-1.11, R-1.14, R-1.15). */
+  run: RunState;
+  /** The SoA/AoS component stores (§4.4). */
+  stores: ComponentStores;
+  /** Index/generation + free-list (R-16.7). */
+  handles: EntityHandles;
+  /** The five named stream states (R-16.1). */
+  rng: RngStreams;
+  /** The uniform grid, rebuilt per tick (R-2.10). */
+  spatialHash: SpatialHash;
+  /** The enemy/projectile/orb/effect pools (R-18.17). */
+  pools: PoolRegistry;
+  /** The spawn accumulator (R-11.12, R-11.13). */
+  budget: SpawnBudgetState;
+  /** The latched frame for this frame's ticks (R-14.6). */
+  input: InputFrame;
+  /** The damage, spawn, destroy and event queues (§4.3, §5.4, §9). */
+  queues: DeferredQueues;
+  /** The content fingerprint, folded into the hash seed (R-16.8). */
+  contentVersion: string;
+}
+
+/**
+ * The sim handle `createSim` returns (`02` §2.1). It owns the `World` and the
+ * injected seams; the world is the only mutable gameplay state, and the seams
+ * are how time, randomness, content and event delivery enter — never a global.
+ */
+export interface Sim {
+  /** The mutable world aggregate. */
+  readonly world: World;
+  /** The injected tick source; advanceable by hand in tests (R-14.12). */
+  readonly clock: SimClock;
+  /** The typed, append-only per-tick event sink (R-14.3, `02` §9). */
+  readonly events: EventSink;
+}
+
+/**
+ * The injected dependencies of `createSim` (`02` §2.1, §2.3). Each seam is
+ * injected rather than global — `Rng` so a test can pin an exact draw, `Clock`
+ * so time is advanceable by hand (R-14.12), `ContentRegistry` so a unit test
+ * needs three items not the catalogue (R-16.8), `EventSink` so consumers are
+ * injected rather than imported (charter §2.3). No seam is optional in
+ * production and none may read a module-global singleton (`02` §2.3).
+ */
+export interface SimDeps {
+  /** Builds the five named streams from `runSeed` (R-16.1). */
+  readonly rng: RngFactory;
+  /** The injected tick source; in tests, manual (R-14.12). */
+  readonly clock: SimClock;
+  /** Frozen, versioned content (R-16.8). The seam is `ContentRegistry` only (`Q-19`). */
+  readonly content: ContentRegistry;
+  /** The typed, append-only event sink (R-14.3, `02` §9). */
+  readonly events: EventSink;
+  /** Mode, difficulty, creature, seed, meta stats, reduceMotion (R-14.11, R-18.15). */
+  readonly config: RunConfig;
+}
+
+/** The session phase a fresh run starts in (R-1.14). */
+const INITIAL_PHASE: SessionPhase = "RUN_ACTIVE";
+
+/** The phase set in which `runTimeS` advances (R-1.15). */
+function runTimerAdvances(phase: SessionPhase): boolean {
+  return phase === "RUN_ACTIVE" || phase === "BOSS_INTRO";
+}
+
+/**
+ * The neutral `InputFrame` a world holds before the first latched frame arrives
+ * (`02` §2.2's `input` row). It is a real value, not a placeholder: zero
+ * movement, no buttons, sequence 0.
+ */
+function emptyInputFrame(): InputFrame {
+  return { move: { x: 0, y: 0 }, aimYaw: 0, aimPitch: 0, buttons: 0, pressed: 0, seq: 0 };
+}
+
+/**
+ * Build the initial `World` from `SimDeps` (10-modules.md §3.2's `sim/bootstrap`
+ * export). Pure in its `deps`: the same `deps` build the same world, because no
+ * ambient state is read (`02` §2.1). The five streams are built from
+ * `config.runSeed` via the injected `RngFactory` (R-16.1); the world starts at
+ * tick 0 with a zeroed spawn budget and an empty spatial hash.
+ */
+export function bootstrapSim(deps: SimDeps): World {
+  const { rng, content, config } = deps;
+
+  return {
+    tick: 0,
+    run: {
+      phase: INITIAL_PHASE,
+      runTimeS: 0,
+      outcome: null,
+      runSeed: config.runSeed,
+      regionIndex: 0,
+    },
+    stores: { byName: new Map() },
+    handles: new EntityTable(),
+    rng: rng.create(config.runSeed),
+    spatialHash: { clear(): void {} },
+    pools: { kinds: [] },
+    budget: { budget: 0 },
+    queues: { destroy: new DestroyQueue() },
+    input: emptyInputFrame(),
+    contentVersion: content.contentVersion,
+  };
+}
+
+/**
+ * Build a `Sim` from injected `deps` (`02` §2.1, charter §2.6). The returned sim
+ * is independent of every other: it reads no module-global state, so two sims in
+ * one process never interfere (`02` §2.3).
+ */
+export function createSim(deps: SimDeps): Sim {
+  return {
+    world: bootstrapSim(deps),
+    clock: deps.clock,
+    events: deps.events,
+  };
+}
+
+/**
+ * Advance the sim by `dtTicks` **whole ticks** (charter §2.6, `02` §2.1,
+ * R-14.12). `dtTicks` is a tick count, never seconds; the fractional accumulator
+ * is L3's and is not sim state (`02` §3.1). A `dtTicks` of 0 is a no-op. A
+ * fractional or negative count is rejected rather than rounded, so a caller that
+ * passed seconds where ticks are required fails loudly instead of drifting.
+ *
+ * M1's world holds a player capsule and nothing else, so one tick advances the
+ * tick counter, advances the run timer in live phases (R-1.15) and latches the
+ * frame (R-14.6). The systems that consume the latched input register later
+ * (M1 T4 onward); this entry point is the one they are called from.
+ */
+export function stepSimulation(sim: Sim, dtTicks: number, input: InputFrame): void {
+  if (!Number.isInteger(dtTicks) || dtTicks < 0) {
+    throw new RangeError(
+      `stepSimulation: dtTicks must be a whole non-negative tick count, got ${dtTicks}`,
+    );
+  }
+  if (dtTicks === 0) return;
+
+  const { world } = sim;
+  world.input = input;
+
+  for (let i = 0; i < dtTicks; i += 1) {
+    world.tick += 1;
+    // The run timer advances only in the phases R-1.15 allows.
+    if (runTimerAdvances(world.run.phase)) {
+      world.run.runTimeS += 1 / TICKS_PER_SECOND;
+    }
+  }
+}
