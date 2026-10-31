@@ -19,16 +19,23 @@
  * what the design *actually says*, not against a literal someone can edit in
  * lockstep.
  *
- * **Scope — deliberately partial, and it says so.** This is not a general
- * markdown parser. It reads exactly three lists, each in one documented shape:
+ * **Scope — declared, and asserted by a test.** This is not a general markdown
+ * parser. It reads exactly five lists, each in one documented shape:
  *  1. `02` §7.4.1's per-store table (the `=hashed` field lists) — the row shape
  *     `| \`Store\` | **Yes** — <spec> | <reason> |` / `| \`Store\` | **No** | ... |`.
  *  2. `R-16.5`'s stream list — "the four gameplay RNG stream states (indices
  *     0–3)", whose names come from `R-16.1`'s index table in `01-core-rules.md`.
  *  3. `02` §7.4 step 5's four explicitly backticked stream names.
- * Other lists (`02` §2.2 World members, §7.4's run sub-fields) are **not**
- * machine-read here; the brief scopes the work to what is checkable and demands
- * the uncovered lists be reported rather than claimed.
+ *  4. `02` §2.2's `World` member table — the row shape `| \`member\` | \`Type\` | … |`.
+ *  5. `02` §7.4 step 3's run sub-fields — the session-phase enum (mapped from the
+ *     `R-1.14` cross-reference) followed by the backticked `runTimeS`, `outcome`
+ *     and `regionIndex`.
+ *
+ * **Which lists are machine-read is asserted, not commented.** `READER_COVERAGE`
+ * records every list bound to a parser, and a test in
+ * `design-transcription.test.ts` asserts it — so a list that silently drops out
+ * of the reader fails the suite rather than quietly checking less (`AGENTS.md` §3:
+ * a comment is not a check).
  *
  * **`all fields` resolution.** `02` §7.4.1 resolves "all fields" and a bare
  * "`**Yes**`" against §4.4's inline field declaration for that store —
@@ -237,4 +244,85 @@ export function parseStepFiveStreams(simDoc: string): string[] | null {
   if (line === undefined) return null;
   const names = [...line.matchAll(/`(STREAM_[A-Z]+)`/g)].map((match) => match[1]!);
   return names.length > 0 ? names : null;
+}
+
+/**
+ * The design list each reader function is bound to. This makes the reader's
+ * **coverage** a value a test can assert, not a sentence in a comment
+ * (requirement 3): a future change that removes a list from the reader must also
+ * remove it here, or the coverage test fails. `parses` names the exported
+ * function, so the binding is checkable by identity.
+ */
+export const READER_COVERAGE = [
+  { list: "02 §4.4 store field declarations", parses: "parseStoreFieldDeclarations" },
+  { list: "02 §7.4.1 per-store =hashed decisions", parses: "parseDesignHashedStores" },
+  { list: "R-16.5 stream range (via R-16.1)", parses: "parseR165StreamList" },
+  { list: "02 §7.4 step 5 stream names", parses: "parseStepFiveStreams" },
+  { list: "02 §2.2 World members", parses: "parseWorldMembers" },
+  { list: "02 §7.4 step 3 run sub-fields", parses: "parseRunSubfields" },
+] as const;
+
+/** A `02` §2.2 `World` member table row: the field name and its declared type. */
+export interface WorldMemberRow {
+  readonly field: string;
+  readonly type: string;
+}
+
+/**
+ * Parse `02` §2.2's `World` member table — the shape
+ * `| \`tick\` | \`u32\` | monotonic tick counter (R-1.1) |`. The same row shape
+ * `parseStoreFieldDeclarations` reads for §4.4, so the regex applies verbatim.
+ * The heading slice keeps it off every other table in the document.
+ *
+ * Returns `null` if the §2.2 heading is absent, so a renamed section fails
+ * loudly rather than yielding an empty list.
+ */
+export function parseWorldMembers(simDoc: string): WorldMemberRow[] | null {
+  const section = sliceSection(simDoc, /^### 2\.2 /);
+  if (section === null) return null;
+  const rows: WorldMemberRow[] = [];
+  const row = /^\|\s*`([A-Za-z]+)`\s*\|\s*`([A-Za-z0-9<>]+)`\s*\|/gm;
+  for (const match of section.matchAll(row)) {
+    rows.push({ field: match[1]!, type: match[2]! });
+  }
+  return rows;
+}
+
+/**
+ * The `02` §7.4 step 3 run sub-field names the prose names indirectly. The cell
+ * is: "the session-phase enum (R-1.14) followed by `runTimeS` (R-1.15), `outcome`
+ * (R-1.11) and `regionIndex` (R-13)". The three latter are backticked and parsed
+ * directly; the phase enum is named only by its rule `R-1.14`, so it is mapped to
+ * the manifest's field name here — the same alias treatment `HASHED_CELL_ALIASES`
+ * gives §7.4.1's prose tokens.
+ */
+const RUN_PHASE_ALIAS: Readonly<Record<string, string>> = {
+  "R-1.14": "phase",
+};
+
+/**
+ * Parse `02` §7.4 step 3's run sub-fields from the stepped hash-input list.
+ *
+ * The line is prose, not a table, but it is **parseable**: it names the session
+ * phase by its rule cross-reference (`R-1.14`) and the other three by backticks.
+ * The parser anchors on the step-3 line, maps the one prose token through
+ * `RUN_PHASE_ALIAS`, and takes the remaining backticked identifiers in order.
+ *
+ * Returns `null` if the step-3 line is absent, so a reworded list fails loudly
+ * instead of yielding an empty set.
+ */
+export function parseRunSubfields(simDoc: string): string[] | null {
+  const section = sliceSection(simDoc, /^### 7\.4 /);
+  if (section === null) return null;
+  const line = section.split("\n").find((l) => /^3\.\s+the run state:/.test(l));
+  if (line === undefined) return null;
+
+  const fields: string[] = [];
+  // The prose token: the session-phase enum, named only by its rule ID.
+  for (const [alias, field] of Object.entries(RUN_PHASE_ALIAS)) {
+    if (new RegExp(`\\(${alias}\\)`).test(line)) fields.push(field);
+  }
+  // The backticked field identifiers (`runTimeS`, `outcome`, `regionIndex`).
+  for (const match of line.matchAll(/`([A-Za-z]+)`/g)) fields.push(match[1]!);
+  return fields.length > 0 ? fields : null;
 }
