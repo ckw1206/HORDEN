@@ -849,7 +849,7 @@ what the file's own text supports.
 | **R1** | `HOMING_TURN_RATE_RAD_PER_S` used in `R-5.8` and valued nowhere | **FIXED** | `01-core-rules.md` | `grep -n '^| \`HOMING_TURN_RATE_RAD_PER_S\`' docs/design/01-core-rules.md` → **1** §17 row: `3.0 \| rad/s \| R-5.8` (was 0) |
 | **R3** | §17 claims "every named constant" but 8 rule-defined constants are missing | **FIXED** | `01-core-rules.md` | All 8 now have §17 rows: `LAYER_WORLD`, `LAYER_PLAYER`, `LAYER_ENEMY`, `LAYER_PROJECTILE_PLAYER`, `LAYER_PROJECTILE_ENEMY`, `LAYER_PICKUP`, `LAYER_TRIGGER`, `SKIP_REFUND_XP` → each `grep -c '^\| \`<CONST>\`'` = **1** (was 0 for all 8) |
 | **S3** | `03` attributes five restrictions to `R-16.3`, which names three | **FIXED** | `03-combat.md` | `03` §Determinism still reads *"(lint-enforced, R-16.3): `Math.random`, `Date.now`, `performance.now`, `Map`/`Set` iteration… and any order-dependent fold"* — **5 items**. `01` `R-16.3` names **3** (`Math.random`, `Date.now`, `performance.now`). Two additions remain attributed to a rule that does not carry them | **FIXED 2026-10-31.** `03` now reads *"Three sources, per `R-16.3`"* and *"Two further restrictions, per `R-16.4`"*. Re-cited, not deleted — the two bans are real and deleting them would have removed two genuine determinism rules.
-| **B7** | `03` inserts pipeline stage `5b` *after* `5f`, so `finalDamage` is set before the incoming multiplier | **FIXED** | `03-combat.md` | **Verified by reading the table, not a grep count.** `03` §Stage table now lists **`5f` → `5b`** in that order, with the normative note: *"Stage 5f sits between 5 and 5b because R-6.7 states the floor is applied 'after steps 1–5'."* The worked example (§Worked numeric example) also runs 5f then 5b. The old contradiction — table, ordering diagram and §Status describing the arithmetic three incompatible ways — is gone |
+| **B7** | `03` inserts pipeline stage `5b` *after* `5f`, so `finalDamage` is set before the incoming multiplier | **FIXED** | `03-combat.md` | **Verified by reading the table, not a grep count.** `03` §Stage table now lists **`5f` → `5b`** in that order, and the worked example (§Worked numeric example) also runs 5f then 5b. `03` §(the sub-stage note) justifies the order as: *"`R-6.7` says the floor applies 'After steps 1–5' and `R-8.7` says the amplifier is 'applied between pipeline steps 5 and 6 as a distinct stage'. **Read together**, `01` fixes the order as step 5 → floor → amplifier → step 6."* The old contradiction — table, ordering diagram and §Status describing the arithmetic three incompatible ways — is gone. **[CORRECTED 2026-10-31 — §18.]** This row previously presented, as a verbatim quotation from `03`, the sentence *"Stage 5f sits between 5 and 5b because R-6.7 states the floor is applied 'after steps 1–5'."* **That sentence is in no document but this row.** Measured: `grep -rn "sits between 5 and 5b" docs/design/` → one hit, this line. The disposition's *conclusion* was correct — the table does read `5f` → `5b` — but it attributed to `03` a stronger normative claim than `03` makes. `03` said the order follows from reading two rules **together**, which is a weaker and different claim, and one that `R-6.13` has since made normative. Quoted text in this register is now re-read from source before being called verbatim (§18.3). |
 
 **High tally: 11 identified, of which 6 FIXED, 4 OPEN, 1 CLOSED-AS-DESIGN-INTENT.**
 
@@ -1137,3 +1137,38 @@ that made §9's test unevaluable is fixed (§15, §16), every finding has a disp
 §14.6 conditions are met. **What has not changed:** no independent review of any fix has run, and
 until one does, `AGENTS.md` §9's definition of done — *"every review finding is either fixed, or
 rejected in writing"* — is satisfied on paper and unverified in fact.
+
+---
+
+## 18. A fabricated quotation in this register — found by an independent reviewer, and the most serious defect of the round
+
+**Recorded 2026-10-31. Found by `verify-roadmap` during `task-23`, the independent review of the fixes.**
+
+### 18.1 What was wrong
+
+§14.2's B7 disposition presented, as a **verbatim quotation from `03-combat.md`**:
+
+> *"Stage 5f sits between 5 and 5b because R-6.7 states the floor is applied 'after steps 1–5'."*
+
+**That sentence exists in no document but the row quoting it.** Measured:
+`grep -rn "sits between 5 and 5b" docs/design/` → **one hit — this register's own line.**
+
+What `03` actually says is weaker and different: *"`R-6.7` says the floor applies 'After steps 1–5' and `R-8.7` says the amplifier is 'applied between pipeline steps 5 and 6 as a distinct stage'. **Read together**, `01` fixes the order…"* — an inference from two rules, not a normative statement.
+
+### 18.2 Why this is worse than the other defects this round
+
+Every other finding in this pass was a stale number, a wrong ID, a missing row, or an over-claimed completeness. Those are **errors about content**. This is an error **about evidence**: the register is the artifact future rounds are told to cite, and it manufactured a quotation and labelled it verbatim. A reader checking B7 would have found the conclusion correct, the citation plausible, and no reason to look further — which is exactly how an unsourced claim survives a review.
+
+**It also has a specific aggravating feature.** The invented sentence asserts the *stronger* claim: that `03` states the ordering as a fact. Reality was that `03` said it *"read together"* — i.e. `03` was **hedging**, because at the time it was written the ordering genuinely was not normative anywhere. That hedge was honest and it was the signal that a rule was missing. The invention erased the signal precisely where the missing rule was the finding. `R-6.13` (`01` §6) now does make it normative — so the outcome is right, and it is right *for a reason the fabricated quote concealed.*
+
+### 18.3 The rule this establishes
+
+**Quoted text in this register is re-read from its source before it is called verbatim.** Where a paraphrase is what is meant, it is marked as a paraphrase. A quotation is the one form of statement in this file that a reader cannot check by reading the file — it points outward by construction, so it is also the easiest to fake, deliberately or by drift, and the most expensive when unverified.
+
+**Applied to the other quotation-bearing rows in §14.2:** every one was re-read from source during this pass. No further fabricated quotation was found. That is a statement about the rows checked, not a guarantee about future ones, and the check is cheap enough to repeat per round.
+
+### 18.4 Attribution
+
+Found by an independent reviewer with an empty write scope, working from the artifact rather than from this register's status table — which is the arrangement `AGENTS.md` §2 exists to create. **It is the clearest evidence of the round that the independence requirement is load-bearing:** §14.2's own status table was complete-looking, internally consistent, and wrong in a way that only an independently-derived check would surface. The reviewer's own words, worth keeping: *"a fabricated quotation in it is worth more attention than its severity label suggests."* It was labelled medium.
+
+**Seventeen sections of this register were written by the session that authored the briefs containing the four errors the workers caught. This is the eighteenth, and it is the one that argues hardest for §17's unmet obligation.**
