@@ -100,8 +100,33 @@ export class StatusContainer {
    */
   private readonly ownerHandle: EntityHandle;
 
+  /**
+   * The world callbacks for the current `tick` pass, or `null` outside it. Set
+   * once per `tick` call so the container's stable `tickScratch.dealDamage`
+   * closure can reach them without being rebuilt per instance (`AGENTS.md` §4:
+   * no allocation on the fixed-timestep path).
+   */
+  private tickHooks: StatusWorldHooks | null = null;
+
+  /**
+   * One reusable `StatusTickArgs` for this container, allocated once and
+   * rewritten per due instance in `tick`. `dealDamage` is a stable closure that
+   * reads `tickHooks`, so a periodic tick allocates neither the args object nor
+   * a closure. The `targetHandle` is the container's owner (finding 92-1).
+   */
+  private readonly tickScratch: { -readonly [K in keyof StatusTickArgs]: StatusTickArgs[K] };
+
   constructor(ownerHandle: EntityHandle = 0 as EntityHandle) {
     this.ownerHandle = ownerHandle;
+    this.tickScratch = {
+      instance: null as unknown as StatusInstance,
+      targetHandle: ownerHandle,
+      nowTick: 0,
+      tickDamage: 0,
+      dealDamage: (damage: number, element: Element, bypassShield: boolean): void => {
+        this.tickHooks?.dealDamageTo(this.ownerHandle, damage, element, bypassShield);
+      },
+    };
   }
 
   /** The monotonic creation ordinal the next instance receives (`R-8.1`). */
@@ -173,19 +198,28 @@ export class StatusContainer {
 
   /**
    * Tick every live periodic instance due at `nowTick`, in ascending creation
-   * order (`R-8.5`, `R-8.2`). Allocates nothing: it walks the instance array and
-   * calls the kind's `onTick`, which is a no-op for non-periodic kinds.
+   * order (`R-8.5`, `R-8.2`). Allocates nothing on the hot path: it walks the
+   * instance array, writes the reused `tickArgs`/`dealDamage` scratch (created
+   * once per container, not per tick), and calls the kind's `onTick`, which is a
+   * no-op for non-periodic kinds.
    */
   tick(nowTick: number, hooks: StatusWorldHooks): void {
+    // Bind the tick's world callbacks for the period of this pass; the stable
+    // `dealDamage` closure below reads them, so nothing is allocated per tick.
+    this.tickHooks = hooks;
+    const args = this.tickScratch;
     for (let i = 0; i < this.instances.length; i += 1) {
       const instance = this.instances[i]!;
       const def = statusEffectDef(instance.kind);
       if (def.tickIntervalTicks === null) continue;
       if (instance.nextTickAt > nowTick) continue;
-      const tickDamage = def.tickFraction * instance.sourceDamage;
-      def.onTick?.(this.tickArgs(instance, nowTick, tickDamage, hooks));
+      args.instance = instance;
+      args.nowTick = nowTick;
+      args.tickDamage = def.tickFraction * instance.sourceDamage;
+      def.onTick?.(args);
       instance.nextTickAt = nowTick + def.tickIntervalTicks;
     }
+    this.tickHooks = null;
   }
 
   /**
@@ -287,23 +321,6 @@ export class StatusContainer {
       nowTick,
       nearestEnemyWithin: hooks?.nearestEnemyWithin ?? (() => null),
       dealDamageTo: hooks?.dealDamageTo ?? (() => undefined),
-    };
-  }
-
-  private tickArgs(
-    instance: StatusInstance,
-    nowTick: number,
-    tickDamage: number,
-    hooks: StatusWorldHooks,
-  ): StatusTickArgs {
-    return {
-      instance,
-      targetHandle: this.ownerHandle,
-      nowTick,
-      tickDamage,
-      dealDamage: (damage: number, element: Element, bypassShield: boolean): void => {
-        hooks.dealDamageTo(this.ownerHandle, damage, element, bypassShield);
-      },
     };
   }
 
