@@ -16,7 +16,6 @@
  */
 import { describe, expect, it } from "vitest";
 import {
-  MAX_PROJECTILES_ALIVE,
   ProjectilePool,
   ProjectileStore,
   ZonePool,

@@ -103,12 +103,11 @@ describe("R-5.8 projectile motion model", () => {
     // integrate, so x advance is a shade under 10·dt and z advance is positive.
     // Rejected (integrate→steer): x advance is exactly 10·dt and z is 0.
     // eslint-disable-next-line no-console
-    console.log(
-      "R-5.8 adopted position:",
-      adopted.position,
-      "rejected position:",
-      { x: rejectedX, y: 0, z: rejectedZ },
-    );
+    console.log("R-5.8 adopted position:", adopted.position, "rejected position:", {
+      x: rejectedX,
+      y: 0,
+      z: rejectedZ,
+    });
     expect(adopted.position.z).toBeGreaterThan(0);
     expect(rejectedZ).toBe(0);
   });
