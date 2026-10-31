@@ -1,0 +1,2 @@
+# Recorded replay tapes (*.bin): runSeed + contentVersion + frames + expectedHash
+# (14-testing.md §3, 02 §10.3). Empty at M0: recording needs a running sim (M1).

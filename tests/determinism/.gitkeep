@@ -1,0 +1,3 @@
+# Determinism tests (14-testing.md §12 stage 3, §6). Intentionally empty at M0:
+# the determinism suite belongs to M1 (task brief req. 6). The directory exists
+# because 14 §3's layout names it.
