@@ -14,7 +14,11 @@ export default defineConfig({
   retries: 0,
   reporter: "list",
   use: {
-    // MY_SERVER_PORT is set by Playwright from the named capture group below.
+    // The port is captured by the webServer `wait.stdout` group below. Playwright
+    // evaluates this config again in the worker after the dev server has started
+    // (measured: with the server forced to :5199 the test's `baseURL` resolves to
+    // :5199, not the fallback), so the captured value IS seen here. The fallback is
+    // Vite's own default, used only when a server was reused without a capture.
     baseURL: `http://localhost:${process.env.MY_SERVER_PORT ?? "5173"}`,
     trace: "on-first-retry",
   },
