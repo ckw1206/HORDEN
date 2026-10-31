@@ -10,6 +10,8 @@
     "esModuleInterop": true,
     "forceConsistentCasingInFileNames": true,
     "skipLibCheck": true,
+    "allowJs": true,
+    "checkJs": true,
 
     "strict": true,
     "noUncheckedIndexedAccess": true,
@@ -25,6 +27,6 @@
       "@/*": ["src/*"]
     }
   },
-  "include": ["*.config.ts", "src", "tests"],
+  "include": ["*.config.ts", "*.config.cjs", "src", "tests"],
   "exclude": ["node_modules", "dist"]
 }
