@@ -4,7 +4,7 @@
 **Owner layer(s):** L2 `sim` (run state: XP, levels, level-up state machine, run-result computation, in-run Essence ledger, derived-stat recompute), L3 `services` (durable state: SaveService, Essence commit, permanent upgrades, unlocks, statistics, **per-character durable tier and the local ladder**), L1 `content` (XP curve table, upgrade/permanent-upgrade/unlock definitions), L0 `core` (events, RNG streams, ids).
 **Depends on:** `DESIGN-CHARTER.md` (binding), `01-core-rules.md` (authoritative — all `R-*` cited, never restated), `docs/horden_spec_and_development_plan_init.md` v1.1 (intent).
 **Referenced by:** `04-abilities-upgrades.md` (offer-generation call contract, §8.2), `08-ui-ux.md` (level-up overlay, results screen, laboratory screen, **character-select/collection read path, local rating panel**), `12-save.md` (durable StateV schema; **the T-C hand-off in §18 is a requirement on `12`**), `11-content-schemas.md` (upgrade/permanent-upgrade/unlock records; **§18.5's escalation**), `13-performance.md` (orb pool budget), `14-testing.md` (determinism seams for the XP award path and the Essence commit), `15-roadmap.md` (M3 blocks, incl. G3), `17-backend-and-services.md` (the post-MVP server leaderboard `05` §17.8 points at and does not design).
-**Rule IDs owned:** none — this document implements rules defined in `01-core-rules.md` and owns no new `R-*` IDs. Where it must fix a value the rulebook left open, that value is marked `[DEFAULT — see OPEN-QUESTIONS]` and recorded in `## Deferred` below. **§16.3's `characterLevel` rate `N` and §17.4's rating constants are rulebook gaps, escalated (`Q-5.N`, `Q-5.K`), not inlined.**
+**Rule IDs owned:** none — this document implements rules defined in `01-core-rules.md` and owns no new `R-*` IDs. Where it must fix a value the rulebook left open, that value is marked `[DEFAULT — see §Deferred Q-5.x]` and recorded in `## Deferred` below, which is the definition site of this document's local `Q-5.*` question IDs. **§16.3's `characterLevel` rate `N` and §17.4's rating constants are rulebook gaps, escalated (`Q-5.N`, `Q-5.K`), not inlined.**
 
 **Document map:** §1–14 are the MVP run/meta design (unchanged in substance). **§15–19 are the three-tier progression and local-ranking design** — §15 the three tiers and their boundaries, §16 the per-character durable tier (T-C) field by field, §17 the local-only ranking, §18 the requirement list handed to `12-save.md`, §19 the traceability additions for §15–18.
 
@@ -92,7 +92,7 @@ The reward step (R-5.14 step 4) calls `spawnXpOrb(world, tier, regionIndex)`:
 1. `base = XP_PER_TIER[tier]` (R-9.1 tier table — cited, not restated).
 2. `dropCount` orbs are created, default `1` (R-9.3; the `dropCount > 1` policy is a Deferred item in the rulebook — this doc uses `1`).
 3. Each orb's `value` is multiplied by the region XP multiplier `1 + 0.15 × (regionIndex - 1)` **at spawn time** (R-9.1). Spawn-time multiplication (not collection-time) means an orb carries its region's value across a region transition — but R-18.12 despawns uncollected orbs at region teardown, so in practice the two are equivalent in MVP.
-4. Orb value is a **float**; no rounding occurs. The XP total is compared to the integer threshold table with a float comparison `xpTotal >= xpToNext(level)`. `[DEFAULT — see OPEN-QUESTIONS Q-5.A]` Rationale: rounding orbs to integers would silently lose 0.15-multiplier precision; keeping XP float is deterministic (R-16.6 permits basic float ops).
+4. Orb value is a **float**; no rounding occurs. The XP total is compared to the integer threshold table with a float comparison `xpTotal >= xpToNext(level)`. `[DEFAULT — see §Deferred Q-5.A]` Rationale: rounding orbs to integers would silently lose 0.15-multiplier precision; keeping XP float is deterministic (R-16.6 permits basic float ops).
 
 Orb entity values for a single kill are identical (same tier, same region); variation per orb requires `dropCount > 1` and is Deferred.
 
@@ -271,7 +271,7 @@ All offer generation, rerolls, and banishes draw from `STREAM_CHOICE` (R-16.1 in
 | Banish | `BANISHES_BASE` (R-9.10) | (mechanic present, no MVP earner) | per use | permanently removes one offered upgrade from this run's pool for all future screens (R-9.10) |
 | Skip | unlimited | n/a | per level | banks `SKIP_ESSENCE` Essence, no upgrade (R-9.10) |
 
-Budgets are **per run** and live in run state (they are not durable). A reroll used when no eligible upgrade remains is refunded and the screen falls back to the shortfall ladder (R-18.20). Reroll/banish counts are sim state and therefore hashed (R-16.5 covers player level and XP; the run's reroll/banish counters are additional hashed scalars `[DEFAULT — see OPEN-QUESTIONS Q-5.B]`).
+Budgets are **per run** and live in run state (they are not durable). A reroll used when no eligible upgrade remains is refunded and the screen falls back to the shortfall ladder (R-18.20). Reroll/banish counts are sim state and therefore hashed (R-16.5 covers player level and XP; the run's reroll/banish counters are additional hashed scalars `[DEFAULT — see §Deferred Q-5.B]`).
 
 ### 4.6 Shortfall ladder
 
@@ -530,7 +530,7 @@ essenceEarned = kill(680) + regionClear(40) + skip(4) + xpCap(0) + runComplete(1
 
 The ledger banks `874` across the run (724 mid-run, 150 at settle), and the SaveService commits `874` once at `RUN_RESULTS` (R-15.4, R-18.8).
 
-*Assumption on region-clear count:* R-1.10 grants `ESSENCE_REGION_CLEAR` "on each portal entry". A Classic run has two portals (after regions 1 and 2); region 3 completes via the final boss with no portal, so there are **2** region-clear awards, not 3. The completion bonus separately uses `regionsCleared = 3`. `[DEFAULT — see OPEN-QUESTIONS Q-5.C]`
+*Assumption on region-clear count:* R-1.10 grants `ESSENCE_REGION_CLEAR` "on each portal entry". A Classic run has two portals (after regions 1 and 2); region 3 completes via the final boss with no portal, so there are **2** region-clear awards, not 3. The completion bonus separately uses `regionsCleared = 3`. `[DEFAULT — see §Deferred Q-5.C]`
 
 **Survival variant (for contrast), 420 s, 1 guardian killed, 2 double-boss cycles missed:**
 
@@ -591,7 +591,7 @@ interface RunSettlement {
 Guards:
 - **Sim-side:** `RunResultSystem` computes the payload exactly once and freezes it (section 6.4); re-entry is a no-op.
 - **Save-side idempotency:** the durable document stores `lastSettledRunId`. A `RunEnded` whose `runId` equals `lastSettledRunId` is ignored (belt-and-braces against a replay of the same payload after a reload). Because `runId == runSeed` and a run seed is generated fresh per run (R-1.2), collisions are not possible within a session; the id is the idempotency key.
-- **Crash mid-settle:** the write is a single transaction, so it either fully lands (balance + unlocks + stats + `lastSettledRunId`) or does not land at all. A `SETTLING` state on load is treated as `UNSETTLED` and re-settled from the persisted payload if one was checkpointed, else the run is discarded (no partial credit). `[DEFAULT — see OPEN-QUESTIONS Q-5.D]`
+- **Crash mid-settle:** the write is a single transaction, so it either fully lands (balance + unlocks + stats + `lastSettledRunId`) or does not land at all. A `SETTLING` state on load is treated as `UNSETTLED` and re-settled from the persisted payload if one was checkpointed, else the run is discarded (no partial credit). `[DEFAULT — see §Deferred Q-5.D]`
 
 ---
 
@@ -644,7 +644,7 @@ function canPurchase(meta: MetaUpgradeDef, currentLevel: number, balance: number
 }
 ```
 
-Prerequisites: **none** in the MVP. R-15.5 defines five independent upgrades with per-level costs and no tree edges; the schema reserves a `prerequisites?: MetaPrereq[]` field for post-MVP but the validator rejects any MVP definition that uses it. `[DEFAULT — see OPEN-QUESTIONS Q-5.E]`
+Prerequisites: **none** in the MVP. R-15.5 defines five independent upgrades with per-level costs and no tree edges; the schema reserves a `prerequisites?: MetaPrereq[]` field for post-MVP but the validator rejects any MVP definition that uses it. `[DEFAULT — see §Deferred Q-5.E]`
 
 On a valid purchase the SaveService deducts cost, increments the level, recomputes the meta pool, persists (one write, R-18.8), and emits `MetaUpgradePurchased { upgradeDefId, newLevel, cost, newBalance }` — `02` §8.2's payload verbatim, with `upgradeDefId` (not `id`) naming the `MetaUpgradeDef` of R-15.5. Like every lane-D event it carries **no `tick`** and is emitted after the transaction commits (`02` §8.1.1). The purchase is *requested* by `UpgradePurchaseRequest` (§1.3); this event is the confirmation that the write landed, and the laboratory UI must gate its level display on this confirmation rather than on the request, or a failed write would show a level the durable document does not hold.
 
@@ -652,7 +652,7 @@ On a valid purchase the SaveService deducts cost, increments the level, recomput
 
 R-15.9 is the explicit anti-trivialization rule: the combined multiplicative contribution of **all** permanent upgrades to any **one** derived stat is capped at `META_STAT_MULT_CAP` (at most +25% from meta on a single stat), applied as its own pool **after** in-run upgrades. Implementation is the formula in R-15.9 (`metaStatMult = min(1 + Σ metaPct_for_stat, META_STAT_MULT_CAP)`). This is the mechanism the nominal per-level effects hit at high levels (R-15.9's worked arithmetic shows `vitality` binding at level 6+). This document cites R-15.9 and does not restate its numbers.
 
-The cap is enforced inside `recomputeDerivedStats` step 4 (section 5.3), so an over-capped configured value silently clamps rather than being rejected at purchase time — the player may still buy levels past the binding point; the UI shows "effect capped" once the stat's meta contribution would exceed the cap. `[DEFAULT — see OPEN-QUESTIONS Q-5.F]`
+The cap is enforced inside `recomputeDerivedStats` step 4 (section 5.3), so an over-capped configured value silently clamps rather than being rejected at purchase time — the player may still buy levels past the binding point; the UI shows "effect capped" once the stat's meta contribution would exceed the cap. `[DEFAULT — see §Deferred Q-5.F]`
 
 ---
 
@@ -795,9 +795,9 @@ All durable counters are **accumulated** at settle (sum or max, per the table ab
 
 ### 11.4 Write policy
 
-Statistics are **never written per-frame and never per-tick**. The only writes are the single settle transaction (R-18.8, init brief §18) and the single purchase transaction (section 9.4). The `damageDealt`/`damageTaken` sums accumulate in memory from `DamageDealt` events and reach durable storage exactly once, at settle — so the per-tick event volume costs no storage writes. `[DEFAULT — see OPEN-QUESTIONS Q-5.G]`
+Statistics are **never written per-frame and never per-tick**. The only writes are the single settle transaction (R-18.8, init brief §18) and the single purchase transaction (section 9.4). The `damageDealt`/`damageTaken` sums accumulate in memory from `DamageDealt` events and reach durable storage exactly once, at settle — so the per-tick event volume costs no storage writes. `[DEFAULT — see §Deferred Q-5.G]`
 
-`creaturesUnlocked` is derived at settle from the durable unlock set rather than tracked independently, to prevent drift: `creaturesUnlocked = ownedUnlocks.size`. `[DEFAULT — see OPEN-QUESTIONS Q-5.H]`
+`creaturesUnlocked` is derived at settle from the durable unlock set rather than tracked independently, to prevent drift: `creaturesUnlocked = ownedUnlocks.size`. `[DEFAULT — see §Deferred Q-5.H]`
 
 ---
 
@@ -1043,7 +1043,7 @@ There is one honest gap worth naming, and it is **not** a T-C field: **post-MVP,
 
 **Why the account tier cannot provide it — the named capability.** The account tier holds `statistics.totalRuns` and `stagesCompleted` (R-15.1) as profile-wide sums. No arrangement of those counters can say *which creature* a run belonged to, because a run's only durable trace is the `RunResult` (§6), which has already been folded and discarded by the time anything reads the profile. `characterLevel` is therefore the **minimum** durable state that makes a creature's history attributable at all: one integer, keyed by creature id.
 
-**The bound that keeps it honest.** Its increment interval — what it counts toward — is **not** defined here. It cites R-9.6's level cap as its interval reference and states the requirement as *"one increment per N run levels attained, N to be fixed by a new rule"*. This document **mints no `R-*` ID and inlines no number** (`AGENTS.md` §1): N is a rulebook gap, escalated as **Q-5.N** in `## Deferred`. Until `01` fixes N, the field's shape is fixed and its rate is not, which is the same posture §17 takes toward its rating constants.
+**The bound that keeps it honest.** Its increment interval — what it counts toward — is **not** defined here. It cites R-9.6's level cap as its interval reference and states the requirement as *"one increment per N run levels attained, N to be fixed by a new rule"*. This document **mints no `R-*` ID and inlines no number** (`AGENTS.md` §1): N is a rulebook gap, escalated as **Q-5.N** in `§Deferred`. Until `01` fixes N, the field's shape is fixed and its rate is not, which is the same posture §17 takes toward its rating constants.
 
 **Behaviours, all of them derived from the definition rather than chosen:**
 
@@ -1138,7 +1138,7 @@ type LadderKey = {
 
 - it defines the **interface** a rating would be computed behind (§17.4), so the shape is settled and the constants are the only thing missing;
 - it defines the **ordering** that works with no constants at all (§17.6), so the MVP has a real, honest ladder today;
-- it **escalates the constants** as **Q-5.K** in `## Deferred`, with the default that the ladder ships **unrated** (`ranked: false`) rather than rated by a number this document made up.
+- it **escalates the constants** as **Q-5.K** in `§Deferred`, with the default that the ladder ships **unrated** (`ranked: false`) rather than rated by a number this document made up.
 
 This is the same posture §9.3 takes toward R-15.5's cost formulas: cite the rule, do not restate the arithmetic.
 
@@ -1179,7 +1179,7 @@ on RunEnded:                              // the lane-S trigger (§1.3); `result
         characterLevel: apply §16.3's counter step
 ```
 
-- **Which creature?** The one the run was started with. `RunResult` (§6) does **not** carry `creatureId`, and it is not widened here: `RunResult` is consumed by `12` (IR-3a), adding a field to it is a change with its own consumers, and the boundary is cleaner without it. The settle path already knows the character — it is the run's configuration, chosen in the hub (`08` §5.1's `selectedCreatureId`) and frozen at bootstrap. **If that turns out not to be readable at settle, widening `RunResult` is `05`'s change to make, and it is named here as the fallback rather than assumed.** `[DEFAULT — see Q-5.O]`
+- **Which creature?** The one the run was started with. `RunResult` (§6) does **not** carry `creatureId`, and it is not widened here: `RunResult` is consumed by `12` (IR-3a), adding a field to it is a change with its own consumers, and the boundary is cleaner without it. The settle path already knows the character — it is the run's configuration, chosen in the hub (`08` §5.1's `selectedCreatureId`) and frozen at bootstrap. **If that turns out not to be readable at settle, widening `RunResult` is `05`'s change to make, and it is named here as the fallback rather than assumed.** `[DEFAULT — see §Deferred Q-5.O]`
 - **No new write trigger.** This rides `12` §8.1's **T1**, which `12` fixes as the run-end trigger. T-C introduces no T5; if §18.2's requirements turn out to need one, that is a `12` decision, and this document says so rather than widening the trigger list itself.
 - **Idempotency.** `12` §11.1's `lastSettledRunId` guard already covers the whole transaction, so a replayed `RunEnded` cannot double-apply a ladder update or a level increment. T-C adds no second guard.
 
@@ -1196,7 +1196,7 @@ strictlyBetter(result, v):
 ```
 
 - **Total order, no live ties.** `(score desc, elapsedTimeS asc)` is compared; when both are equal the incumbent is retained, so nothing has to break a running tie. `sequenceNo` exists to give the *stored* record a fixed-point provenance (which run number set it), not to resolve comparisons — which is why R-16.4's iteration-order concerns do not reach it: no ladder ordering is ever a gameplay-affecting result.
-- **Strictly-better only.** A run that merely equals the record does not displace it. That is a choice, and it is the conservative one: retaining the incumbent's `elapsedTimeS` cannot be exploited, and the alternative (best-equal advances) is recorded as **Q-5.L**.
+- **Strictly-better only.** A run that merely equals the record does not displace it. That is a choice, and it is the conservative one: retaining the incumbent's `elapsedTimeS` cannot be exploited, and the alternative (best-equal advances) is recorded as **Q-5.L** in `§Deferred`.
 - **Classic's record is time, not score.** R-1.13's score is Survival-only; §6's `RunResult` sets `score = 0` in Classic (§6.1, §6.2). The ordering above handles that without a special case — every Classic run's `bestScore` compares equal at `0`, so the ordering falls through to `elapsedTimeS`, which is the Classic record. **No branch on `mode` is introduced**, which also keeps `AGENTS.md` §3's no-`switch`-on-kind spirit intact.
 
 ### 17.7 A local rank is not trustworthy — the statement, and its exact scope
@@ -1315,7 +1315,9 @@ The situation: `unlocks.ownedCreatureIds` (`12` §2.3) is a set, and R-15.7 make
 
 ## Deferred (needs a decision)
 
-Each item below is a value or shape this document had to fix where the rulebook was silent; the doc uses the minimal default noted inline, and each is recorded here and flagged for `OPEN-QUESTIONS.md`.
+Each item below is a value or shape this document had to fix where the rulebook was silent; the doc uses the minimal default noted inline, and each is recorded here.
+
+**These are `05`'s own local question IDs, and this section is their definition site.** The `Q-5.A`–`Q-5.O` family is **not** `OPEN-QUESTIONS.md`'s set: that file owns a separate `Q-1`–`Q-16` namespace and contains no `Q-5.*` entry. Every `[DEFAULT — see §Deferred Q-5.x]` marker elsewhere in this document therefore resolves **here**, at the item whose label carries that ID. When an item's answer is ratified it becomes a `D-n` in `DECISIONS-REGISTER.md` and the label is tombstoned; the ID is never reused or renumbered (`AGENTS.md` §1).
 
 1. **Q-5.A — XP is a float, not an integer.** R-9.1's region multiplier (`1 + 0.15 × (regionIndex-1)`) makes orb values fractional; R-9.5's threshold is an integer. Minimal default: keep XP float and compare `xpTotal >= xpToNext(level)` with a float compare. **Needs a decision** on whether XP should be floored per orb or per tick in `11-content-schemas.md`/balance pass.
 2. **Q-5.B — Reroll/banish counters in the state hash.** R-16.5 lists the hash fields (tick, stores, run state, level, XP, streams 0–3) and does not mention the reroll/banish counters. Minimal default: include them as additional hashed run scalars, since they change future choice draws. **Needs a decision** in `02-simulation.md`/`14-testing.md`.

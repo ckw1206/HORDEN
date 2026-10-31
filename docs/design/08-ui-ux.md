@@ -356,7 +356,7 @@ Layout: one row per upgrade, each row showing name, icon, current level `L`, nex
 | Purchasable | below max level and balance ≥ cost | **enabled** | cost + effect delta |
 | `MAX_LEVEL` | `level >= META_UPGRADE_LEVEL_MAX` (R-15.5) | **disabled** | "Max level" |
 | `INSUFFICIENT_ESSENCE` | balance < `cost(level)` (`R-15.11` context) | **disabled** | "Insufficient Essence — need N" |
-| Effect capped *(orthogonal to the three)* | the level is buyable but this stat's meta contribution would exceed `META_STAT_MULT_CAP` (R-15.9) | **enabled** | "Effect capped" badge (`05` Deferred Q-5.F default) |
+| Effect capped *(orthogonal to the three)* | the level is buyable but this stat's meta contribution would exceed `META_STAT_MULT_CAP` (R-15.9) | **enabled** | "Effect capped" badge (`05-progression-meta.md` `§Deferred` `Q-5.F` default) |
 | Locked | *(no prerequisites exist in MVP — `05` §9.4)* | never occurs | — |
 
 No prerequisites exist between the five upgrades in MVP (`05` §9.4), so there is no locked state. A purchase is **hub-only** (`R-18.15`): the Purchases button refuses to appear mid-run because the laboratory screen is unreachable from `Run`. On a valid purchase `services/save/meta` deducts the cost, increments the level, persists once (`R-18.8`), and the row re-renders from the new durable state. `MetaUpgradePurchased` is a **declared lane-D catalogue event** (`02` §8.2; emitted by the L3 `SaveService` on commit completion, carrying **no `tick`** — `02` §8.1.1), so the UI may subscribe to it to re-render the row on commit. It reads the new level and balance from the durable state, never from the event's own payload, which is a commit notification rather than a source of truth for display (`02` §8.1.1).

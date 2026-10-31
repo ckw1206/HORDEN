@@ -452,7 +452,7 @@ Implements R-11.15 exactly:
 - **Ring spawn (default):** uniform angle in `[SPAWN_RING_MIN_M, SPAWN_RING_MAX_M]` from the player (angle via `STREAM_SIM`, R-11.15), rejected if inside an obstacle or outside `bounds` (R-2.2/R-2.4); up to `SPAWN_PLACEMENT_MAX_TRIES` (R-11.15).
 - **Anchor fallback:** nearest ranked `spawnAnchor` within `SPAWN_ANCHOR_MAX_M` (R-11.15).
 - **Hard floor:** never within `SPAWN_MIN_PLAYER_DIST_M` of the player (R-11.15).
-- **Off-camera policy:** the MVP does **not** require off-camera spawning — the ring distances (R-11.15) place spawns outside the typical third-person view at `CAM_DISTANCE_M` (R-4.1) with `CAM_FOV_DEG` (R-4.1), but a spawn is not rejected for being on-camera. Rejecting on-camera spawns would couple the director to camera state, which R-4.7 forbids from influencing spawn placement; the ring radius is the intended mechanism. `[DEFAULT — see OPEN-QUESTIONS Q-06.2]`
+- **Off-camera policy:** the MVP does **not** require off-camera spawning — the ring distances (R-11.15) place spawns outside the typical third-person view at `CAM_DISTANCE_M` (R-4.1) with `CAM_FOV_DEG` (R-4.1), but a spawn is not rejected for being on-camera. Rejecting on-camera spawns would couple the director to camera state, which R-4.7 forbids from influencing spawn placement; the ring radius is the intended mechanism. `[DEFAULT — see §Deferred item 2]`
 - **Region volumes:** spawns are constrained to the region's `ArenaDef.bounds` and its `spawnAnchors` (R-2.2, R-11.15).
 
 ### 7.4 Spawn trigger cadence
@@ -786,6 +786,8 @@ Cited-but-not-owned rules this document depends on: R-1.6/R-1.7/R-1.9/R-1.12/R-1
 ---
 
 ## Deferred (needs a decision)
+
+**This section is the definition site of every `[DEFAULT — see §Deferred item N]` marker in this document.** Items are numbered as listed and are cited by that number; the numbering is stable and items are never renumbered or reordered (`AGENTS.md` §1). This document's open questions are held here rather than in `OPEN-QUESTIONS.md`, whose `Q-1`–`Q-16` namespace is a separate set owned by the coordinator.
 
 1. **Second MVP elite type (`elite_stormshell`).** R-11.1 already requires **two elites** (init brief §20.1) and R-11.18 introduces `elite_alpha` as the promotion modifier — there is no rulebook/brief conflict. What remains genuinely undecided is only the **content definition** of the second elite (§2.3 defines one contextually). Minimal default: `elite_stormshell` as a fixed-stat second elite. This is development work, not a rule conflict.
 2. **Off-camera spawn policy.** §7.3 uses the ring radius (R-11.15) as the intended off-camera mechanism and does not reject on-camera spawns (R-4.7 forbids camera-driven placement). **Needs a decision** if explicit off-camera rejection is wanted; minimal default: ring radius only.
