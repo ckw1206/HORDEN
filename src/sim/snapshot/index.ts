@@ -4,3 +4,10 @@
 // logic. `RenderSnapshot` itself is L0 (`core/contracts`); the sim re-exposes it
 // through `sim/index`, never here.
 export { publishRenderSnapshot } from "./publish-render-snapshot";
+export {
+  renderSnapshotState,
+  createSnapshotState,
+  DEFAULT_SNAPSHOT_CAPACITY,
+  LANES_PER_ENTITY,
+  type RenderSnapshotState,
+} from "./publish-render-snapshot";

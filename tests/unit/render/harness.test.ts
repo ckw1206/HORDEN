@@ -18,11 +18,16 @@ function snapshotWith(
   rows: readonly (readonly [number, number, number, number, number, number, number])[],
 ): RenderSnapshot {
   const entities = new Float32Array(rows.length * 7);
-  rows.forEach((row, i) => row.forEach((v, lane) => (entities[i * 7 + lane] = v)));
+  const entityHandles = new Float64Array(rows.length);
+  rows.forEach((row, i) => {
+    row.forEach((v, lane) => (entities[i * 7 + lane] = v));
+    entityHandles[i] = row[0];
+  });
   return {
     tick: 10,
     alpha: 0.5,
     entities,
+    entityHandles,
     player: { handle: allocHandle(1, 0), x: 0, y: 0, z: 0, rotY: 0, grounded: true },
     lockOnHandle: null,
     bosses: [],

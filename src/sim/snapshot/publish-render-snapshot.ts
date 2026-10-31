@@ -16,15 +16,35 @@
  * because `render` (L4) reads it while `sim` (L2) produces it (`AGENTS.md` §3);
  * this module imports it downward and never redeclares it.
  *
+ * **Double-buffered (`02` §9.1).** "The sim writes into buffer A while render
+ * reads buffer B; the buffers swap after each completed tick batch. Render
+ * therefore never observes a partially-updated world." A per-sim {@link
+ * RenderSnapshotState} owns two buffers; each `publish` fills the **back** buffer
+ * completely, then swaps it to the front and returns it. A reader still holding
+ * the previous snapshot holds the **back** buffer, which this call does not
+ * touch, so it always sees a whole completed batch — never a half-written row.
+ *
+ * **No allocation on the hot path (`AGENTS.md` §4).** The buffers, the two
+ * `RenderSnapshot` objects and the row scratch are allocated once per sim and
+ * reused every frame; `publish` only writes into them. The only allocation after
+ * construction is a capacity grow when a batch is larger than the buffers — a
+ * rare, reported event, not a per-frame cost. (Task 35 fixed the earlier
+ * per-frame `new Float32Array`, per-row arrays and snapshot object.)
+ *
+ * **The handle is lossless (`R-16.7`).** `entities` lane 0 is the slot index
+ * (binary32 cannot hold a handle's generation); `entityHandles` is a
+ * `Float64Array` of the full packed handle per row, exact for the 48-bit value.
+ * `02` §9.1 names the entity block `Float32Array`/`Uint32Array`, neither of which
+ * can carry 48 bits in one lane, so the lossless handle is published as a
+ * parallel `Float64Array` lane — the smallest reversible option (`AGENTS.md` §8).
+ *
  * **What it reads, and why it is honest at M2.** It reads exactly the stores M2
  * publishes in `world.stores.byName` (`sim/combat/component-stores`) plus the
- * render-only `Transform`/`RenderReference` stores a later milestone adds, reached
- * the same structural way `collision-system` reaches `Transform` — never a
- * module-global, never a second store. A world with **no** positioned entities
+ * render-only `Transform`/`RenderReference` stores a later milestone adds,
+ * reached the same structural way `collision-system` reaches `Transform` — never
+ * a module-global, never a second store. A world with **no** positioned entities
  * publishes an empty `entities` block, a player at the origin, and no bosses: the
- * honest value of a world with nothing positioned, matching
- * `collision-system`'s stated behaviour ("the honest state of a world with no
- * positioned entities"). It invents no entity and no position.
+ * honest value of a world with nothing positioned. It invents no entity.
  *
  * **Determinism (`AGENTS.md` §4).** The entity block is filled in ascending slot
  * index (`R-2.11`), the order the SoA store's `forEachRow` already yields — no
@@ -38,7 +58,15 @@ import { NULL_HANDLE } from "@/core/ecs";
 import type { Sim } from "../bootstrap";
 
 /** The packed lanes of one `entities` row (`02` §9.1). */
-const LANES_PER_ENTITY = 7;
+export const LANES_PER_ENTITY = 7;
+
+/**
+ * Default buffer capacity in entity rows. The positioned population is bounded
+ * by `R-11.14`'s `MAX_ENEMIES_ALIVE = 250` plus `MAX_PROJECTILES_ALIVE = 900`;
+ * 1024 rows covers a wall ahead with one capacity grow for a full wave, and the
+ * buffers are reused thereafter.
+ */
+export const DEFAULT_SNAPSHOT_CAPACITY = 1024;
 
 /** A `Transform` row as the snapshot reads it (`02` §4.4: `pos`, `rotY`). */
 interface TransformRow {
@@ -51,7 +79,6 @@ interface TransformRow {
 /** The store shapes this producer reads, structurally (never a concrete class). */
 interface TransformReadStore {
   forEachRow?(fn: (index: number, row: TransformRow) => void): void;
-  slots?(): Iterable<number>;
   get?(index: number): TransformRow | undefined;
 }
 
@@ -60,62 +87,115 @@ interface RenderRefReadStore {
 }
 
 /**
+ * The handle-table seam (`sim/ecs/entity`, `R-16.7`). `handleAt(index)` returns
+ * the slot's current packed handle **without allocating** — unlike `liveHandles`,
+ * which builds an array and is therefore unusable on this per-frame path.
+ */
+interface HandlesReadStore {
+  handleAt?(index: number): EntityHandle;
+}
+
+/** One half of the double buffer: the arrays a snapshot object points at. */
+interface SnapshotBuffer {
+  entities: Float32Array;
+  entityHandles: Float64Array;
+}
+
+/** The per-sim double-buffered publisher state. */
+export interface RenderSnapshotState {
+  /** The two buffers; {@link front} is the one the last snapshot exposed. */
+  readonly buffers: readonly [SnapshotBuffer, SnapshotBuffer];
+  /** Index into {@link buffers} of the buffer a reader currently holds. */
+  front: 0 | 1;
+  /** The two reusable `RenderSnapshot` objects, one per buffer. */
+  readonly snapshots: readonly [RenderSnapshot, RenderSnapshot];
+  /** Capacity in entity rows of each buffer. */
+  capacity: number;
+  /** How many times a batch exceeded capacity and forced a reallocation. */
+  growthEvents: number;
+}
+
+/** Per-sim publisher state. `WeakMap` keeps it off `World`/`Sim` and unhashed (R-16.5). */
+const STATE = new WeakMap<object, RenderSnapshotState>();
+
+/** Per-sim row scratch, reused so filling the block allocates nothing. */
+interface Scout {
+  indices: Int32Array;
+  readonly rows: (TransformRow | undefined)[];
+}
+
+const SCOUTS = new WeakMap<object, Scout>();
+
+/**
  * Publish the current `RenderSnapshot` for `render` (`02` §9.1). `alpha` is the
  * render-only interpolation factor (`R-2.12`); this function never writes it into
- * a sim store. The returned object is a fresh allocation (once per rendered frame,
- * not per tick — `02` §9.1: "published once per rendered frame after the tick
- * batch"), and its typed array is a copy so a later store write cannot change what
- * `render` already holds.
+ * a sim store. The returned object and its arrays are **reused across calls**
+ * (double-buffered, `02` §9.1); a caller reads it within the frame it was
+ * published and copies anything it retains past one further call.
  */
 export function publishRenderSnapshot(sim: Sim, alpha: number): RenderSnapshot {
-  const { world } = sim;
+  const state = stateFor(sim);
+  const world = sim.world;
 
   const transform = world.stores.byName.get("Transform") as TransformReadStore | undefined;
   const renderRef = world.stores.byName.get("RenderReference") as RenderRefReadStore | undefined;
+  const handles = world.handles as HandlesReadStore | undefined;
 
-  const indices: number[] = [];
-  const rows: TransformRow[] = [];
-  if (transform?.forEachRow !== undefined) {
-    transform.forEachRow((index, row) => {
-      indices.push(index);
-      rows.push(row);
-    });
-  }
+  const scout = scoutFor(sim);
+  const count = collectRows(transform, scout);
+  if (count > state.capacity) grow(state, count);
 
-  const entities = new Float32Array(indices.length * LANES_PER_ENTITY);
-  for (let i = 0; i < indices.length; i += 1) {
-    const index = indices[i]!;
-    const row = rows[i]!;
+  // Write into the BACK buffer; the FRONT buffer is what a reader holds.
+  const back = state.buffers[state.front ^ 1]!;
+  const backSnapshot = state.snapshots[state.front ^ 1]!;
+  const entities = back.entities;
+  const entityHandles = back.entityHandles;
+
+  for (let i = 0; i < count; i += 1) {
+    const index = scout.indices[i]!;
+    const row = scout.rows[i];
     const ref = renderRef?.get?.(index);
     const base = i * LANES_PER_ENTITY;
     entities[base + 0] = index;
-    entities[base + 1] = row.x ?? 0;
-    entities[base + 2] = row.y ?? 0;
-    entities[base + 3] = row.z ?? 0;
-    entities[base + 4] = row.rotY ?? 0;
+    entities[base + 1] = row?.x ?? 0;
+    entities[base + 2] = row?.y ?? 0;
+    entities[base + 3] = row?.z ?? 0;
+    entities[base + 4] = row?.rotY ?? 0;
     entities[base + 5] = ref?.meshKind ?? 0;
     entities[base + 6] = ref?.tint ?? 0;
+    // Lossless `R-16.7` handle: index (low 32) plus the slot's generation, read
+    // from the handle table so a recycled slot carries its bumped generation.
+    entityHandles[i] = handleAt(handles, index);
   }
+
+  // Expose exactly the row count: a longer view would hand render stale rows
+  // from a previous, larger batch. `subarray` is a view, not a copy — no alloc.
+  const liveEntities = entities.subarray(0, count * LANES_PER_ENTITY);
+  const liveHandles = entityHandles.subarray(0, count);
 
   const playerRow = transform?.get?.(PLAYER_SLOT_INDEX);
 
   refreshPerfCounters(sim);
 
-  return {
-    tick: world.tick,
-    alpha,
-    entities,
-    player: {
-      handle: allocPlayerHandle(),
-      x: playerRow?.x ?? 0,
-      y: playerRow?.y ?? 0,
-      z: playerRow?.z ?? 0,
-      rotY: playerRow?.rotY ?? 0,
-      grounded: true,
-    },
-    lockOnHandle: readLockOnHandle(world.stores.byName),
-    bosses: [],
+  backSnapshot.tick = world.tick;
+  backSnapshot.alpha = alpha;
+  backSnapshot.entities = liveEntities;
+  backSnapshot.entityHandles = liveHandles;
+  backSnapshot.player = {
+    handle: handleAt(handles, PLAYER_SLOT_INDEX) as EntityHandle,
+    x: playerRow?.x ?? 0,
+    y: playerRow?.y ?? 0,
+    z: playerRow?.z ?? 0,
+    rotY: playerRow?.rotY ?? 0,
+    grounded: true,
   };
+  backSnapshot.lockOnHandle = readLockOnHandle(world.stores.byName);
+
+  // The swap, at the documented moment: only after the back buffer is fully
+  // written does it become the front. A reader holding the previous snapshot
+  // therefore never observed a partial batch (`02` §9.1).
+  state.front = (state.front ^ 1) as 0 | 1;
+  return backSnapshot;
 }
 
 /**
@@ -125,9 +205,14 @@ export function publishRenderSnapshot(sim: Sim, alpha: number): RenderSnapshot {
  */
 const PLAYER_SLOT_INDEX = 1;
 
-/** The player's published handle. Slot 1 is not yet allocated at M2, so this is `NULL_HANDLE`. */
-function allocPlayerHandle(): EntityHandle {
-  return NULL_HANDLE;
+/**
+ * The full packed handle for a slot: index plus the slot's current generation
+ * (`R-16.7`), read from the handle table's non-allocating accessor. A slot with
+ * no live handle (including the reserved index 0) packs at generation 0 — the
+ * honest value of an unallocated slot.
+ */
+function handleAt(handles: HandlesReadStore | undefined, index: number): number {
+  return handles?.handleAt?.(index) ?? index >>> 0;
 }
 
 /**
@@ -168,4 +253,97 @@ function refreshPerfCounters(sim: Sim): void {
     { liveCount?: number; droppedSpawnCount?: number } | undefined;
   perf.setActiveProjectiles(projectile?.liveCount ?? 0);
   perf.setProjectileDroppedSpawns(projectile?.droppedSpawnCount ?? 0);
+}
+
+/** Get or create the per-sim double-buffered state (`02` §9.1). */
+function stateFor(sim: Sim): RenderSnapshotState {
+  let state = STATE.get(sim);
+  if (state === undefined) {
+    state = createSnapshotState(DEFAULT_SNAPSHOT_CAPACITY);
+    STATE.set(sim, state);
+  }
+  return state;
+}
+
+/**
+ * The per-sim publisher state, created on first use. Exposed so tests can assert
+ * buffer identity stability and the capacity-grow accounting without reaching
+ * into module internals (`02` §9.1).
+ */
+export function renderSnapshotState(sim: Sim): RenderSnapshotState {
+  return stateFor(sim);
+}
+
+/** Get or create the per-sim row scratch, reused so `collectRows` allocates nothing. */
+function scoutFor(sim: Sim): Scout {
+  let scout = SCOUTS.get(sim);
+  if (scout === undefined) {
+    scout = { indices: new Int32Array(DEFAULT_SNAPSHOT_CAPACITY), rows: [] };
+    SCOUTS.set(sim, scout);
+  }
+  return scout;
+}
+
+/**
+ * Fill the scout with the current rows in the order `forEachRow` yields
+ * (ascending index, `R-2.11`) and return the row count. Reuses the scratch
+ * arrays; the only allocation is when the row count exceeds the scratch capacity.
+ */
+function collectRows(transform: TransformReadStore | undefined, scout: Scout): number {
+  let count = 0;
+  if (transform?.forEachRow !== undefined) {
+    transform.forEachRow((index, row) => {
+      if (count >= scout.indices.length) {
+        const grown = new Int32Array(scout.indices.length * 2);
+        grown.set(scout.indices);
+        scout.indices = grown;
+      }
+      scout.indices[count] = index;
+      scout.rows[count] = row;
+      count += 1;
+    });
+  }
+  return count;
+}
+
+/** Swap in larger buffers when a batch exceeds capacity (rare; reported by `growthEvents`). */
+function grow(state: RenderSnapshotState, count: number): void {
+  let capacity = state.capacity;
+  while (capacity < count) capacity *= 2;
+  for (const buffer of state.buffers) {
+    buffer.entities = new Float32Array(capacity * LANES_PER_ENTITY);
+    buffer.entityHandles = new Float64Array(capacity);
+  }
+  state.capacity = capacity;
+  state.growthEvents += 1;
+}
+
+/**
+ * Build the per-sim double-buffered state: two buffers and two `RenderSnapshot`
+ * objects allocated once (`02` §9.1 "buffers allocated once and reused"). Exposed
+ * for tests that assert identity stability and growth accounting.
+ */
+export function createSnapshotState(capacity: number): RenderSnapshotState {
+  const makeBuffer = (): SnapshotBuffer => ({
+    entities: new Float32Array(capacity * LANES_PER_ENTITY),
+    entityHandles: new Float64Array(capacity),
+  });
+  const emptySnapshot = (buffer: SnapshotBuffer): RenderSnapshot => ({
+    tick: -1,
+    alpha: 0,
+    entities: buffer.entities.subarray(0, 0),
+    entityHandles: buffer.entityHandles.subarray(0, 0),
+    player: { handle: NULL_HANDLE, x: 0, y: 0, z: 0, rotY: 0, grounded: true },
+    lockOnHandle: null,
+    bosses: [],
+  });
+  const bufferA = makeBuffer();
+  const bufferB = makeBuffer();
+  return {
+    buffers: [bufferA, bufferB],
+    front: 0,
+    snapshots: [emptySnapshot(bufferA), emptySnapshot(bufferB)],
+    capacity,
+    growthEvents: 0,
+  };
 }

@@ -74,6 +74,22 @@ export class EntityTable {
     return this.alive[index] === true && (this.generations[index] ?? 0) === gen(handle);
   }
 
+  /**
+   * The packed handle for a slot index at the generation it currently holds, or
+   * `NULL_HANDLE` for the reserved index 0 (`R-16.7`). Non-allocating: unlike
+   * {@link liveHandles}, which builds an array, this is safe on the per-frame
+   * snapshot path (`AGENTS.md` §4).
+   *
+   * A dead-but-not-freed slot with a bumped generation is not live, so this
+   * returns `NULL_HANDLE`; the snapshot only asks for rows a live store exposes,
+   * so that case is not reachable from a published block.
+   */
+  handleAt(index: number): EntityHandle {
+    if (index === RESERVED_NULL_INDEX) return NULL_HANDLE;
+    if (this.alive[index] !== true) return NULL_HANDLE;
+    return allocHandle(index, this.generations[index] ?? 0);
+  }
+
   /** The handles currently live, in ascending index order (R-2.11/R-16.4). */
   liveHandles(): EntityHandle[] {
     const handles: EntityHandle[] = [];
