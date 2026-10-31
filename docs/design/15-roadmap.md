@@ -731,16 +731,17 @@ both conform to `R-6.13` — `14`'s pipeline-window row is discriminating (below
 pairs that fail under the rejected order), which is what `REVIEW-FINDINGS` §20's **H-2** asked
 for; H-2 is therefore closed by that row.
 
-**The condition that is actually outstanding at this gate is `REVIEW-FINDINGS` §20's H-1, and it
-is not M2's to close.** H-1 records that `R-6.9`'s overkill formula (`max(0, finalDamage −
-healthBefore)`) contradicts `R-7.3`'s shield-before-health ordering whenever `absorbed > 0` — the
-two diverge by exactly the absorbed amount. That is a **rulebook** discrepancy in `01` §6/§7 and
-its resolution is the **owner's call, not a worker's** (`AGENTS.md` §8: escalation, not silent
-divergence). M2's obligation is narrower and mechanical: implement whichever formula the rulebook
-carries at the time, and **do not encode the absorbing-before-health reading into `03`'s worked
-example without the owner's ruling**. If the owner rules before M2 starts, the ruling lands in
-`01`/`03` and M2 reads it; if not, M2 implements `R-6.9` as written and the overkill row of `14`
-is asserted against that. **This is a hand-off, not a blocker: it does not gate M2's start.**
+**The condition that was outstanding at this gate — `REVIEW-FINDINGS` §20's H-1 — is now CLOSED by owner ruling.** *[revised 2026-10-31]* The first version of this paragraph read *"the condition that is actually outstanding at this gate is H-1 … implement whichever formula the rulebook carries at the time … if not, M2 implements `R-6.9` as written"*. **That text is withdrawn, because it now instructs a worker to implement the old formula.** H-1 recorded that `R-6.9`'s overkill formula (`max(0, finalDamage − healthBefore)`) contradicted `R-7.3`'s shield-before-health ordering whenever `absorbed > 0`, the two diverging by exactly the absorbed amount. **The owner has ruled and `R-6.9` is amended in `01`** — verified on 2026-10-31:
+
+| Claim | Verified site | Verdict |
+|---|---|---|
+| Overkill is computed from the damage that reaches health, not from `finalDamage` | `01` `R-6.9` — *"`healthDamage = finalDamage − absorbed`"* | **Closed** |
+| The formula now excludes shield absorption | `01` `R-6.9` — *"Overkill is `max(0, healthDamage − healthBefore)`"* | **Closed** |
+| `absorbed` is bound to the rule that produces it | `01` `R-6.9` — *"where `absorbed` is the shield absorption of step 6 (`R-7.3`)"* | **Closed** |
+| The bound is well-formed: shields cannot over-absorb | `01` `R-7.3` — *"`absorbed = min(shield, finalDamage)`"*, so `absorbed ≤ finalDamage` | **Closed** |
+| The test row discriminates the two formulas | `14` §4's overkill row — `absorbed=4` ⇒ `2` (amended) vs `6` (superseded) | **Closed** |
+
+**What M2 must now do, and it is mechanical.** Implement `R-6.9` **as amended**: compute `healthDamage = finalDamage − absorbed` using step 6's shield absorption (`R-7.3`), and record `Overkill = max(0, healthDamage − healthBefore)`. **Do not implement `max(0, finalDamage − healthBefore)`** — that is the superseded form, and the `14` row above fails under it whenever `absorbed > 0`. The unshielded and shielded cases are both asserted in `14`, so an implementation that only ever sees `absorbed = 0` is not covered by a passing test. This is no longer a hand-off or a blocker: **the ruling has landed and M2 has no discrepancy to resolve.**
 
 **What M2 must in fact get right about the window** (this is the live work item, and it is
 implementable today because `R-6.13` settles it): apply the floor to the post-resistance value,
