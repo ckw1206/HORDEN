@@ -14,7 +14,17 @@ export default defineConfig({
   retries: 0,
   reporter: "list",
   use: {
-    // MY_SERVER_PORT is set by Playwright from the named capture group below.
+    // Port captured by the webServer `wait.stdout` group below. Measured with the
+    // dev server genuinely on a non-default port (the config is loaded twice -- once
+    // in the main process, `MY_SERVER_PORT` undefined, then again in the worker after
+    // the capture):
+    //   command: "pnpm exec vite --port 5199 --strictPort"
+    //   CI=1 pnpm exec playwright test   ->
+    //     CONFIG_LOAD_ENV= undefined
+    //     CONFIG_LOAD_ENV= 5199
+    //     FIXTURE= http://localhost:5199 PROJECT= http://localhost:5199 ENV= 5199
+    // So the worker's evaluation sees the captured port and baseURL tracks it; the
+    // fallback is Vite's own default, used only when no capture occurred.
     baseURL: `http://localhost:${process.env.MY_SERVER_PORT ?? "5173"}`,
     trace: "on-first-retry",
   },

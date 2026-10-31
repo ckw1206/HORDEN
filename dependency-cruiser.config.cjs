@@ -111,13 +111,15 @@ module.exports = {
       from: { path: "^src/ui/", pathNot: "^src/ui/sim-bridge/" },
       to: { path: "^src/sim/" },
     },
-    {
-      name: "lane-d-producer-only-save-service",
-      severity: "error",
-      comment: "IR-4a: lane D has exactly one producer, services/save.",
-      from: { path: "^src/(sim|services)/", pathNot: "^src/services/save/" },
-      to: { path: "^src/core/events/index\\.ts$" },
-    },
+    // IR-4a's producer bar ("lane D has exactly one producer, services/save") is NOT
+    // expressed here. The lane-D kinds share `core/events/index.ts` with lane S, so a
+    // path rule cannot tell a lane-D `EventSink` from a legal lane-S subscription: any
+    // `sim`/`services` module that imports the event declarations is flagged whether or
+    // not it emits (a tree with no lane-D content at all still fired). 10-modules.md
+    // §6.1's own prose eight lines below the original rule concedes exactly this — "No
+    // dependency-cruiser row is stated here rather than a wrong one" — and IR-4a's
+    // reader half is owned by the §6.3 architecture test, which reads source. Stating no
+    // row is better than stating a wrong one, so there is no lane-D row here.
     {
       name: "sim-bridge-sim-type-only",
       severity: "error",
@@ -153,22 +155,25 @@ module.exports = {
       from: {},
       to: { path: "/internal/" },
     },
-    // IA-1: a cross-module import must terminate at the module's barrel
-    // (`src/<module>/index.ts`), not a leaf file. depcruise path rules have no
-    // backreference to compare the importer's module with the target's, so the
-    // rule is emitted once per module: "nothing outside `<module>/` may import a
-    // non-barrel file inside `<module>/`". This exempts same-module sibling
-    // imports (legal, §4.1/IA-3) while banning cross-module leaf imports.
-    // Granularity is the seven layers, matching 10-modules.md §6.3's architecture
-    // test (`layerOf(from) !== layerOf(to)`).
+    // IA-1: a cross-module import must terminate at a module barrel — `index.ts` at
+    // ANY depth (§4.1: "Module entrypoint means the directory root (`sim/index.ts`,
+    // `sim/upgrades/index.ts`, ...)"). A file that is not an `index.ts` is a leaf.
+    // depcruise path rules have no backreference to compare the importer's module
+    // with the target's, so the rule is emitted once per layer: "nothing outside
+    // `<layer>/` may import a non-barrel file inside `<layer>/`". This exempts
+    // same-module sibling imports (legal, §4.1/IA-3) while banning cross-module leaf
+    // imports. Granularity and the barrel predicate match 10-modules.md §6.3's
+    // architecture test exactly (`layerOf(from) !== layerOf(to) && !/\/index\.ts$/.test(to)`),
+    // so a nested module barrel such as `sim/combat/index.ts` is importable.
     ...LAYERS.map((layer) => ({
       name: `no-deep-import-into-${layer}`,
       severity: "error",
-      comment: `IA-1: cross-module imports into \`${layer}\` terminate at its barrel.`,
+      comment: `IA-1: cross-module imports into \`${layer}\` terminate at a barrel (any \`index.ts\`).`,
       from: { pathNot: `^src/${layer}/` },
       to: {
         path: `^src/${layer}/`,
-        pathNot: `^src/${layer}/index\\.ts$`,
+        // Any `index.ts` at any depth is a module barrel (§4.1).
+        pathNot: `/index\\.ts$`,
       },
     })),
   ],
