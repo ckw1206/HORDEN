@@ -27,6 +27,7 @@ import { allocHandle } from "@/core/ecs";
 import type { EffectKind } from "@/content/keys";
 import type { StatusSource, StatusStore, StatusWorldHooks } from "@/sim/combat";
 import type { LabKind } from "@/render/harness";
+import { hex64 } from "@/ui/debug";
 import { buildLabSim, driveHit, LAB_NEUTRAL_INPUT } from "./feel-harness";
 import { labTapeFor, type LabTape } from "./lab-tapes";
 
@@ -62,11 +63,6 @@ const LAB_PROGRESSION: Progression = { level: 1, xp: 0 };
 
 /** `14` line 979: the checkpoint cadence default, every 60 ticks. */
 export const CHECKPOINT_INTERVAL_TICKS = 60;
-
-/** Format a 64-bit hash as `0x` + 16 lower-case hex digits. */
-export function formatHash(hash: bigint): string {
-  return `0x${(hash & 0xffffffffffffffffn).toString(16).padStart(16, "0")}`;
-}
 
 /** A sink that records every periodic tick the status container fires (`R-8.5`). */
 function recordingStatusHooks(): StatusWorldHooks {
@@ -147,7 +143,7 @@ export function recordLabRun(lab: LabKind, tape: LabTape = labTapeFor(lab)): Lab
 
   // Tick 0 is a checkpoint: the world as the tape builds it, before any step.
   const checkpoints: LabCheckpoint[] = [
-    { tick: world.sim.world.tick, hash: formatHash(stateHash(world.sim.world, LAB_PROGRESSION)) },
+    { tick: world.sim.world.tick, hash: hex64(stateHash(world.sim.world, LAB_PROGRESSION)) },
   ];
   applyScript(world, tape);
   let nextCheckpoint = CHECKPOINT_INTERVAL_TICKS;
@@ -157,7 +153,7 @@ export function recordLabRun(lab: LabKind, tape: LabTape = labTapeFor(lab)): Lab
     if (world.sim.world.tick >= nextCheckpoint) {
       checkpoints.push({
         tick: world.sim.world.tick,
-        hash: formatHash(stateHash(world.sim.world, LAB_PROGRESSION)),
+        hash: hex64(stateHash(world.sim.world, LAB_PROGRESSION)),
       });
       nextCheckpoint += CHECKPOINT_INTERVAL_TICKS;
     }

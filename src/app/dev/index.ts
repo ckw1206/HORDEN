@@ -42,7 +42,6 @@ export {
 } from "./lab-tapes";
 export {
   CHECKPOINT_INTERVAL_TICKS,
-  formatHash,
   recordLabRun,
   type LabCheckpoint,
   type LabRecording,
