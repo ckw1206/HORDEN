@@ -104,3 +104,53 @@ game runs combat", and only the second is what M2's goal claims.
 
 **Raised to the owner as Q-24.** Per §8, if unanswered when I reach the gate, I take **(A)** — the
 smallest reversible option that does not institutionalise the defect — and record it as the owner's call.
+
+
+---
+
+## The snapshot half of D2 — and why the mismatch is real, not a misreading
+
+T26 also reported no `RenderSnapshot` **producer** exists. Verified: `grep -rn "RenderSnapshot" src/`
+matches only the L0 declaration (`core/contracts/index.ts:48`), two re-exports, and comments. **Nothing
+constructs a value.**
+
+T26 read `15` §5's write scope and concluded `src/sim/snapshot/**` is *"explicitly M6's scope"*. **That
+reading is half right and worth correcting, because the correction sharpens the finding.**
+
+- `15`'s M6 row **does** list `src/sim/snapshot/**`.
+- But `15` at line ~1020 resolves that listing explicitly: *"**`src/sim/snapshot/**` stays in M6's scope
+  for a different and smaller reason** — the packed entity block and the `alpha` interpolation contract
+  are read at M6's boundary and any *shape* correction discovered while wiring the renderer lands there.
+  That is a conditional edit, not a scheduled deliverable: **if the snapshot shape proves sufficient as
+  specified, M6 writes nothing in `src/sim/snapshot/**` at all**."*
+
+So M6 owns a **contingent shape correction**, not the producer. And `15` §2.2 says why that matters:
+
+> `02` §9's `RenderSnapshot` + `UiProjection` contract means the entire sim can be built and tested
+> **headless** while `09` builds rendering against a fixture snapshot … **This is the single
+> highest-leverage property in the design**, and the roadmap protects it by making the snapshot type an
+> M1 deliverable, not an M5 discovery.
+
+**The design's stated position: the snapshot is the integration seam, the type is M1's, and rendering is
+supposed to be developable against a fixture.** §11.3's legality test says the harness may read it
+*"because `02` §9.1 fixes that contract at **M1** and `M1`'s exit gate already exercises it
+headlessly."*
+
+**Measured reality: no producer exists, and M1's exit gate never exercised one.** So §11.3's premise
+(a) — *"its input is something M already produces"* — **is false at M2**, and the fault is not M6's
+scope discipline. Either:
+- **the producer belongs to the milestone that first needs it** (M2, for the harness), which means
+  `src/sim/snapshot/**` belongs in M2's write scope and the roadmap owes an amendment; or
+- **`M1`'s exit gate overclaimed** when it was reported as exercising the snapshot contract.
+
+Both are design-doc problems, and per §8 the coordinator cannot settle them by implementing around them.
+
+## The honest state of M2, in one paragraph
+
+**The combat rules are implemented and independently verified — I mutation-tested the stage order, the
+targeting tie-break, the status eviction, the death-window boundary, the projectile motion order, the
+pool `release` non-vacuity and the drop-at-cap policy, and every one is genuinely pinned.** What is *not*
+true is that the game **runs** any of it: `stepSimulation` never calls the systems, and the systems have
+zero production callers. That makes M2's headless evidence **green about modules and empty about
+simulations**, and makes §11.3's harness impossible without a sim-side change the brief forbade. **M2 is
+therefore not at its gate, and I am not reporting it as such.**
