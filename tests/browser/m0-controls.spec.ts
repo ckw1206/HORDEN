@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { assertM0Surface, collectErrors } from "./m0-canvas.assert";
+import { assertM0Surface, assertNoGameSurface, collectErrors } from "./m0-canvas.assert";
 
 /**
  * `14-testing.md` §15.4's vacuity controls for the M0 row. §15.4 is explicit
@@ -70,5 +70,28 @@ test.describe("[M0] browser vacuity controls (14 §15.4)", () => {
       }
     });
     await expectM0SurfaceAbsent(page, true);
+  });
+
+  test("@M0 no-game-surface control: an injected HUD is detected", async ({ page }) => {
+    // Guard for `assertNoGameSurface` itself: M0's "nothing else" requirement
+    // (15 §5 M0) is only enforced if the check genuinely finds game UI. Inject
+    // the smallest HUD (a labelled region) and an interactive control, and
+    // require the check to reject on each.
+    await page.goto("/");
+    await page.evaluate(() => {
+      const hud = document.createElement("div");
+      hud.setAttribute("data-hud", "");
+      hud.textContent = "HUD";
+      document.body.appendChild(hud);
+    });
+    await expect(assertNoGameSurface(page)).rejects.toThrow();
+
+    await page.evaluate(() => {
+      document.querySelector("[data-hud]")?.remove();
+      const button = document.createElement("button");
+      button.textContent = "Start";
+      document.body.appendChild(button);
+    });
+    await expect(assertNoGameSurface(page)).rejects.toThrow();
   });
 });
