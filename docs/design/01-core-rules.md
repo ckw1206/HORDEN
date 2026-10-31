@@ -272,7 +272,7 @@ _Why: deterministic, non-recursive trigger ordering prevents infinite chains and
 | 4 | defender damage reduction | `D4 = D3 × (1 - defenderDR)` with `defenderDR` clamped to `[0, DR_CAP]` |
 | 5 | defender resistance | `D5 = D4 × (1 - resistance[element])`, `resistance` clamped to `[RESIST_FLOOR, RESIST_CAP]` |
 | 6 | shield absorb | shields absorb up to their remaining value before health (R-7.3) |
-| 7 | apply | health is reduced; overkill is recorded (R-6.9) |
+| 7 | apply | health is reduced; overkill is recorded against `healthDamage` (R-6.9) |
 | 8 | events | emit `DamageDealt` then trigger ordering (R-5.14) |
 | 9 | death | if health ≤ 0, process death (R-7.6) |
 
@@ -291,7 +291,12 @@ _Why: init brief §4.4 step 4 requires "additive and multiplicative modifiers in
 
 **R-6.8 — Damage value representation.** Damage is carried as IEEE-754 float 64-bit and applied as a float. The HUD displays `round(finalDamage)`. Determinism relies on deterministic float arithmetic (no `Math.random`, no transcendentals whose results vary across engines beyond the specified tolerance — R-16.6); no rounding occurs mid-pipeline.
 
-**R-6.9 — Overkill.** Overkill = `max(0, finalDamage - healthBefore)`. Overkill is recorded per instance for statistics and for `on-overkill` triggers. Overkill never heals, never spawns a second instance, and never rolls again.
+**R-6.9 — Overkill.** `healthDamage` is the damage that actually reaches health: `healthDamage = finalDamage − absorbed`, where `absorbed` is the shield absorption of step 6 (`R-7.3`). Overkill is `max(0, healthDamage − healthBefore)`. Overkill is recorded per instance for statistics and for `on-overkill` triggers. Overkill never heals, never spawns a second instance, and never rolls again.
+
+**This formula is a rulebook decision, and it is recorded as one.** It is not derived from `R-6.7`, `R-6.13` or the arithmetic of the preceding steps; it is chosen, because the sentence it replaces — `max(0, finalDamage − healthBefore)` — measures the wrong quantity. `finalDamage` is the value leaving step `5b`, which is **before** step 6 lets shields absorb (`R-7.3`: *"absorbed = min(shield, finalDamage), shield -= absorbed, remaining damage hits health"*). Subtracting `healthBefore` from a pre-shield value therefore reports **overkill plus absorbed damage**, not overkill. Overkill means damage in excess of what was needed to kill, so the quantity to measure is the damage that reached health.
+
+The two readings differ **whenever `absorbed > 0`**, and agree exactly when `absorbed = 0` — so for an unshielded defender, or any instance whose target carries no shield, this amendment changes nothing. Worked consequence, using the instance in `03-combat.md` §Worked numeric example (`finalDamage = 177.606`, `absorbed = 50`, `healthBefore = 100`): `healthDamage = 177.606 − 50 = 127.606`, so overkill is `max(0, 127.606 − 100) = 27.606`. The superseded formula would have reported `77.606`, counting the 50 points the shield absorbed as if they had reached health.
+_Why: a rule that reports absorbed damage as overkill contradicts `R-7.3`, and a rulebook that disagrees with its own shield rule cannot be implemented consistently — two implementers reading the two rules literally produce different numbers for the same hit. The shield-aware reading is the one that matches the meaning of the word._
 
 **R-6.10 — Determinism invariant.** Given only `(rngStreamStates, attackerStats, defenderStats, instanceFlags)`, `finalDamage` is fully determined. No wall-clock, no frame time, no iteration order outside R-2.11 may influence the result.
 
@@ -335,7 +340,7 @@ The earlier statement that the orders differ *"whenever `0 < damageCapPerHit < M
 
 > The three labels are ordered by **sequence, not alphabetically**: `5f` (floor) executes *before* `5c` (cap), which executes *before* `5b` (amplifier). The mnemonics are `f` = floor, `c` = cap, `b` = bonus taken. These are sub-stage labels, not step numbers — steps `0`–`9` in `R-6.1` are unchanged and nothing is renumbered.
 
-**`finalDamage` is set once, at the end of `5b`** — after the floor and after the last multiplier — and is never rewritten by steps 6–9. Steps 6–9 consume it: step 6 (shield absorb) splits `finalDamage` into `absorbed` and `applied` health damage; step 7 records overkill against it (`R-6.9`); step 8 publishes it as `DamageDealt.amount` (`R-6.12`). It is therefore `D5b`, and it satisfies `finalDamage ≥ MIN_DAMAGE` as `R-6.1` requires. A hazard tick, which skips steps 1–3 (`R-2.6`), enters at step 4 and passes through all three sub-stages identically — `R-6.7`'s "shields and hazard ticks are subject to the same floor" is unaffected.
+**`finalDamage` is set once, at the end of `5b`** — after the floor and after the last multiplier — and is never rewritten by steps 6–9. Steps 6–9 consume it: step 6 (shield absorb) splits `finalDamage` into `absorbed` and `healthDamage` (= `finalDamage − absorbed`, `R-7.3`); step 7 reduces health by `healthDamage` and records overkill against `healthDamage`, not against `finalDamage` (`R-6.9`); step 8 publishes `finalDamage` as `DamageDealt.amount` (`R-6.12`). It is therefore `D5b`, and it satisfies `finalDamage ≥ MIN_DAMAGE` as `R-6.1` requires. A hazard tick, which skips steps 1–3 (`R-2.6`), enters at step 4 and passes through all three sub-stages identically — `R-6.7`'s "shields and hazard ticks are subject to the same floor" is unaffected.
 
 This rule introduces no new value and changes no existing one: `MIN_DAMAGE` (`R-6.7`), `SHOCK_DAMAGE_TAKEN_PCT` and `VULN_DAMAGE_TAKEN_PCT` (`R-8.3`), and `damageCapPerHit` / `BOSS_DAMAGE_CAP_PER_HIT` (`R-12.10`) are consumed exactly as their owning rules state them. It fixes an ordering and names three intermediate values; it does not restate any of those rules' numbers.
 
