@@ -1,0 +1,92 @@
+# M2 — Combat core: gate checklist
+
+**Branch `dev`, HEAD `f37edd1`.** Every number here is measured in this session.
+
+## `15` §5's gate, condition by condition
+
+```
+<pnpm> run test -- combat
+```
+
+| Condition (`15` §5, as revised) | Measured |
+|---|---|
+| **Rule coverage, measurable** — every `R-5.*`/`R-6.*`/`R-7.*`/`R-8.*` ID resolves to ≥1 test whose name contains that ID, and the suite fails if any has zero | **44 / 51** — see below |
+| **Non-vacuity, measurable** — deleting a pool's `release` body must make the round-trip test **fail**; two runs, the second red | **VERIFIED** for projectiles (2 tests red) and health (`R-7.7`) |
+| **Determinism** — same seed and tape produce an identical state hash across two runs | **13 / 13** in `test:determinism` |
+| **Paste the coverage count, the red run, and both hashes** | this document |
+
+### Coverage, measured and adjudicated — 44/51
+
+Measured by script over `tests/unit/combat/**`, matching rule IDs as whole tokens (T21's checker caught
+and fixed a substring bug where `R-6.1` matched inside `R-6.13`, which would have inflated every count):
+
+```
+M2 RULE COVERAGE: 44/51
+UNCOVERED: R-5.2 R-5.3 R-5.4 R-5.5 R-5.12 R-5.15 R-5.16
+```
+
+**All seven uncovered IDs are ability/loadout rules, and all seven are M3's by the roadmap's own
+non-goal.** `15` §5's M2 non-goals state: *"No abilities or upgrade effects (M3)"*. Each was checked
+against its rule text:
+
+| ID | Rule | Owner |
+|---|---|---|
+| `R-5.2` | starting loadout (starting ability + passive) | M3 |
+| `R-5.3` | attack interval vs cooldown trigger semantics | M3 (`AbilitySystem`) |
+| `R-5.4` | global cooldown (`GLOBAL_COOLDOWN_S = 0.0`) | M3 |
+| `R-5.5` | fire ordering by `abilitySlotIndex` | M3 |
+| `R-5.12` | multi-hit abilities (`ticks: n`) | M3 |
+| `R-5.15` | ultimate (manual trigger) | M3 |
+| `R-5.16` | summons | M3 (`sim/abilities`) |
+
+**So the honest reading is: every rule M2 owns is covered (44/44), and the 7 gaps are the roadmap's
+declared M3 scope.** The checker runs over the whole 51-ID set by design and will read 51/51 when M3
+lands — it is the batch instrument, not a per-task gate, which is why it is deliberately **not** wired
+into `pnpm run test` (a task must not be blocked by a sibling's missing coverage).
+
+## The M2 deliverable set
+
+`15` §5's Deliverables: *"The damage pipeline with its fixed stage order; stat/modifier recompute;
+targeting with the documented tie-breaks; projectile and zone pools; the six statuses with the stacking
+table; health/death/DYING pooling."*
+
+| Deliverable | Where | Task | Coordinator verification |
+|---|---|---|---|
+| Damage pipeline, `R-6.13`'s order | `sim/combat/damage-pipeline.ts` | T21 | **mutating to the rejected order fails 4 tests** |
+| Stat/modifier recompute | `sim/combat/stats.ts` | T21 | 14 test references; consumer is M3's ability system |
+| Targeting, documented tie-breaks | `sim/combat/targeting.ts` | T23 | **`d2 < bestD2` → `<=` fails the constructed-tie test** |
+| Projectile + zone pools | `projectiles.ts`, `zones.ts` | T25 | **deleting `release` fails 2 round-trip tests** |
+| Six statuses + stacking table | `status.ts`, `status-effects/**` | T24 | **Burn evicting the oldest fails the eviction test** |
+| Health/death/DYING pooling | `health.ts`, `health-store.ts` | T22 | **`health.ts` boundary mutation fails 2 tests** |
+
+**Registered systems**, ascending and unique: **600** targeting · **800** projectile · **900** collision ·
+**1000** damage · **1100** health · **1200** status-effect · **1300** cleanup.
+
+## Gate result
+
+| Command | Result |
+|---|---|
+| `pnpm run lint` | **0** |
+| `pnpm run typecheck` | **0** |
+| `pnpm run test` | **55 files / 540 tests** |
+| `pnpm run test -- combat` | **55 files / 540 tests** |
+| `pnpm run test:determinism` | **3 files / 13 tests** |
+
+## What is NOT done — stated plainly
+
+1. **The §11.3 feel-check harness (`src/render/harness/**`, T26) is not built.** `15` §5 makes it M2's
+   own browser evidence, and `15` §11.3 requires it be *"created by the milestone whose behaviour it
+   makes observable."* Until T26 lands, **M2's browser half is unbuilt, not merely unverified.**
+2. **The §11.5 playtest rows (`pnpm feel --lab damage`, `--lab status`) do not exist**, so M2 has no
+   owner-accepted feel evidence. Per `15` §5 these are *"owner-accepted, not machine-verified"* and are
+   *"not part of the gate above"* — but they are also **not optional for calling M2 complete.**
+3. **T23's and T25's system-level hit wiring is idle.** No enemy capsule store and no static world AABB
+   grid exist yet, so targeting/collision/projectile unit-overlap resolvers return their honest empty
+   values. The rules are fully exercised by unit tests over the pure step functions; the end-to-end
+   wiring is untestable until M4 supplies those stores. **Reported by both workers unprompted.**
+4. **D1 is open** (`Q-23`): `GameEvent`'s discriminant collides with four frozen `02` §8.2 payloads.
+   Worked around locally and documented; it blocks `EntitySpawned` at M4 and `TelegraphStarted` at M6.
+5. **`R-7.6`'s exclusion from *collision*** is asserted through the shared `isActive` gate rather than
+   through a separate collision-layer test, because the collision system's world geometry is not built.
+6. **Nothing is pushed.** M2 is not push-eligible: condition 3 (browser evidence) is unmet and the
+   review round has not run.
