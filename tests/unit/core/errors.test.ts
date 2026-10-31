@@ -3,7 +3,11 @@ import { ContentValidationError, SimInvariantError } from "@/core/errors";
 
 describe("core/errors", () => {
   it("names the file, field and rule ID on a content validation failure (AGENTS.md §4)", () => {
-    const error = new ContentValidationError({ file: "enemies/basic.json", field: "tier", ruleId: "R-9.1" });
+    const error = new ContentValidationError({
+      file: "enemies/basic.json",
+      field: "tier",
+      ruleId: "R-9.1",
+    });
     expect(error.file).toBe("enemies/basic.json");
     expect(error.field).toBe("tier");
     expect(error.ruleId).toBe("R-9.1");

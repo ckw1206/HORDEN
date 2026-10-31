@@ -51,8 +51,8 @@ describe("negative control -- a planted sim -> render import must fail", () => {
     expect(before, "an unmodified src/ tree must be violation-free").toEqual([]);
 
     // Plant the forbidden edge and recompute the graph. `sourceFiles` skips
-// `__`-prefixed fixtures (so a plant cannot race an ordinary test run), so the
-// planted file is added to the file list explicitly.
+    // `__`-prefixed fixtures (so a plant cannot race an ordinary test run), so the
+    // planted file is added to the file list explicitly.
     writeFileSync(PLANTED, 'import "@/render/scene";\nexport {};\n');
     const after = layerViolations(importEdges([...sourceFiles(), PLANTED]));
     expect(
@@ -65,6 +65,9 @@ describe("negative control -- a planted sim -> render import must fail", () => {
     expect(depcruiseExit("src"), "an unmodified src/ tree must pass depcruise").toBe(0);
 
     writeFileSync(PLANTED, 'import "@/render/scene";\nexport {};\n');
-    expect(depcruiseExit(PLANTED), "the sim-no-upward rule must fail on a planted sim->render").not.toBe(0);
+    expect(
+      depcruiseExit(PLANTED),
+      "the sim-no-upward rule must fail on a planted sim->render",
+    ).not.toBe(0);
   });
 });

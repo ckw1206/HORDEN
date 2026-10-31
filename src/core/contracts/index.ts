@@ -49,7 +49,14 @@ export interface RenderSnapshot {
   alpha: number;
   /** Packed `[handle, x, y, z, rotY, meshKind, tint]` per row, ascending index (R-2.11). */
   entities: Float32Array;
-  player: { handle: EntityHandle; x: number; y: number; z: number; rotY: number; grounded: boolean };
+  player: {
+    handle: EntityHandle;
+    x: number;
+    y: number;
+    z: number;
+    rotY: number;
+    grounded: boolean;
+  };
   /** Sim-owned lock target (R-4.4); publish-only, render reads it (R-16.7 packed handle). */
   lockOnHandle: EntityHandle | null;
   bosses: { handle: EntityHandle; hp: number; hpMax: number; phase: number }[];

@@ -79,7 +79,8 @@ module.exports = {
       // are outside this rule's `from`, so the sanctioned edges are untouched.
       name: "services-no-browser-libs",
       severity: "error",
-      comment: "IR-10: services must not import three/react/zustand/rapier-direct (idb only in save).",
+      comment:
+        "IR-10: services must not import three/react/zustand/rapier-direct (idb only in save).",
       from: { path: "^src/services/" },
       to: {
         path: "node_modules/(three|@react-three|react|react-dom|zustand|@dimforge/rapier3d-deterministic/)",

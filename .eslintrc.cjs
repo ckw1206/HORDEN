@@ -41,8 +41,14 @@ const IR9_PROPERTIES = [
 const IR9_SYNTAX = [
   { selector: "NewExpression[callee.name='Audio']", message: "IR-9: no DOM audio in sim/content." },
   { selector: "NewExpression[callee.name='Image']", message: "IR-9: no DOM in sim/content." },
-  { selector: "CallExpression[callee.name='setTimeout']", message: "IR-9: no timers in sim/content." },
-  { selector: "CallExpression[callee.name='setInterval']", message: "IR-9: no timers in sim/content." },
+  {
+    selector: "CallExpression[callee.name='setTimeout']",
+    message: "IR-9: no timers in sim/content.",
+  },
+  {
+    selector: "CallExpression[callee.name='setInterval']",
+    message: "IR-9: no timers in sim/content.",
+  },
   {
     selector: "MemberExpression[object.name='window']",
     message: "IR-9: no DOM globals in sim/content.",
