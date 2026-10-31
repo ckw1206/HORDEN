@@ -55,6 +55,7 @@ export const FreezeEffect: StatusEffectDef = {
   tickIntervalTicks: null,
   tickFraction: 0,
   defaultMagnitude: 0,
+  cleanseable: false,
   stackInto: freezeStackInto,
   onExpire: freezeOnExpire,
 };

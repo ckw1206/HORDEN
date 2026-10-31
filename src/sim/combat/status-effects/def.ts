@@ -85,6 +85,13 @@ export interface StatusEffectDef {
    */
   readonly defaultMagnitude: number;
   /**
+   * `R-8.10` — whether Cleanse removes instances of this kind. `true` for the
+   * removable set (Burn, Poison, Slow, Shock, Vulnerability), `false` for Freeze
+   * (a hard lock with its own immunity window). Data-driven so Cleanse never
+   * branches on a kind.
+   */
+  readonly cleanseable: boolean;
+  /**
    * `R-8.4` for this kind: given the instances of this kind already on the
    * target, resolve the incoming application. Implementations push/replace/evict
    * in `existing` and may return a *different* kind to apply (Freeze's immunity

@@ -27,9 +27,12 @@
  */
 
 import type { EntityHandle } from "@/core/ids";
+import type { GameEvent } from "@/core/events";
 import type { World } from "../bootstrap";
+import type { Sim } from "../bootstrap";
 import { createDamageInstance, StatusStore } from "../combat";
-import type { StatusWorldHooks } from "../combat";
+import type { StatusInstance, StatusSource, StatusWorldHooks } from "../combat";
+import { canReceiveStatus } from "../combat";
 import { phaseMask, type SystemDef } from "./system-def";
 
 /** Per-world status stores, keyed by the world so no two sims share state. */
@@ -70,6 +73,48 @@ function queueStatusDamage(
   instance.critEligible = false;
   instance.bypassShield = bypass;
   world.queues.damage.enqueue(instance);
+}
+
+/**
+ * Apply one status to `handle` on behalf of a caller, emitting `StatusApplied`
+ * (`R-8.2`) and honouring the eligibility gate (`R-8.2`: no status on a `DYING`
+ * or invulnerable entity) and the capped-to-zero gate (`R-8.11`). Returns the
+ * applied instance, or `null` when the application was skipped or substituted.
+ * The caller passes `alive`/`invulnerable`/`cappedToZero` resolved from its own
+ * components; this is the single sink where the runtime rules take effect.
+ */
+export function applyStatusToEntity(
+  sim: Sim,
+  handle: EntityHandle,
+  kind: import("@/content/keys").EffectKind,
+  source: StatusSource,
+  flags: { alive: boolean; invulnerable: boolean; cappedToZero: boolean },
+  hooks?: StatusWorldHooks,
+): StatusInstance | null {
+  if (!canReceiveStatus(flags) || flags.cappedToZero) return null;
+  const store = statusStoreFor(sim.world);
+  const container = store.containerFor(handle);
+  const instance = container.applyStatus(kind, source, hooks);
+  if (instance !== null) {
+    // D1 workaround — the payload's status kind is emitted under `statusKind`,
+    // NOT `kind`, because `GameEvent` (`src/core/events/index.ts`) intersected the
+    // envelope's discriminant `kind` with `StatusApplied`'s own payload field
+    // `kind: StatusKind`, collapsing that discriminant to `never`. Renaming the
+    // payload field here is the provisional, local half of Option A in
+    // docs/plans/M2-blocking-D1-event-kind-collision.md; the catalogue itself is
+    // frozen (`02` §8.2) and is the owner's to amend. The narrow assertion below
+    // records the one known collision point instead of the previous `as never`,
+    // which hid the defect. Delete both once the catalogue is renamed.
+    sim.events.emit({
+      kind: "StatusApplied",
+      tick: source.nowTick,
+      targetHandle: handle,
+      statusKind: instance.kind,
+      stacks: instance.stacks,
+      sourceHandle: instance.sourceHandle ?? handle,
+    } as GameEvent<"StatusApplied">);
+  }
+  return instance;
 }
 
 /**

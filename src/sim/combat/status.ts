@@ -124,10 +124,15 @@ export class StatusContainer {
    * that answers with `applyAs` (Freeze → Slow, `R-8.6`) recurses once into this
    * method for the substitute kind; the registry has no cycles.
    */
-  applyStatus(kind: EffectKind, source: StatusSource, hooks?: StatusWorldHooks): void {
+  applyStatus(
+    kind: EffectKind,
+    source: StatusSource,
+    hooks?: StatusWorldHooks,
+  ): StatusInstance | null {
     const def = statusEffectDef(kind);
     const incoming = this.formInstance(kind, source);
 
+    let substituted: StatusInstance | null = null;
     const existing = this.instancesOf(kind);
     const args: StatusStackArgs = {
       existing,
@@ -135,7 +140,7 @@ export class StatusContainer {
       freezeImmune: this.isFreezeImmune(source.nowTick),
       nowTick: source.nowTick,
       applyAs: (other: EffectKind): void => {
-        this.applyStatus(other, source, hooks);
+        substituted = this.applyStatus(other, source, hooks);
       },
     };
     def.stackInto(args);
@@ -145,9 +150,11 @@ export class StatusContainer {
     this.reconcileKind(kind, existing);
 
     this.enforceContainerCap();
-    if (def.onApply !== undefined && this.instances.includes(incoming)) {
-      def.onApply(this.applyArgs(incoming, source.nowTick, hooks));
+    if (this.instances.includes(incoming)) {
+      if (def.onApply !== undefined) def.onApply(this.applyArgs(incoming, source.nowTick, hooks));
+      return incoming;
     }
+    return substituted;
   }
 
   /**
@@ -316,4 +323,65 @@ export function slowMagnitude(container: StatusContainer): number {
     if (value > magnitude) magnitude = value;
   }
   return magnitude;
+}
+
+/**
+ * `R-8.2` — whether an entity may receive a status at all. A `DYING` or
+ * invulnerable entity takes no status instance and emits no `StatusApplied`.
+ * The caller resolves the two flags from its own health/invulnerability state;
+ * this predicate is the single place the rule is encoded.
+ */
+export function canReceiveStatus(flags: { alive: boolean; invulnerable: boolean }): boolean {
+  return flags.alive && !flags.invulnerable;
+}
+
+/**
+ * `R-8.11` — whether a damage instance applies its status. An instance capped
+ * to `0` deals no damage and applies no status; the caller passes the resolved
+ * `cappedToZero` flag (boss `damageCapPerHit` / phase i-frames evaluated before
+ * status application).
+ */
+export function instanceAppliesStatus(cappedToZero: boolean): boolean {
+  return !cappedToZero;
+}
+
+/**
+ * `R-8.10` — Cleanse. Removes the removable kinds (`Burn`, `Poison`, `Slow`,
+ * `Shock`, `Vulnerability`), all ages (`CLEANSE_AGE_GATE_S = 0`), and **never**
+ * Freeze or Stun. Stun is not a `StatusInstance` (it is `StunState`), so it is
+ * outside this container by construction; Freeze instances are kept explicitly.
+ */
+export function cleanse(container: StatusContainer): void {
+  for (let i = container.instances.length - 1; i >= 0; i -= 1) {
+    const instance = container.instances[i]!;
+    if (statusEffectDef(instance.kind).cleanseable) container.instances.splice(i, 1);
+  }
+}
+
+/**
+ * `R-8.9` — Stun. Not a stacking status: a new application takes the **max**
+ * remaining duration, never a sum. A stunned entity cannot move, dash or fire
+ * (`R-8.9`); that gating is the movement/ability systems' to read, and this
+ * state is the value they read. Duration is scaled by `(1 − statusResist)` for
+ * the player only (`R-8.9`, `R-3.11`) — the caller applies that scaling before
+ * calling `apply`, so this state stays a plain max-duration holder.
+ */
+export class StunState {
+  /** Remaining stun ticks; `0` when not stunned. */
+  remainingTicks = 0;
+
+  /** Whether the entity is stunned at all. */
+  get stunned(): boolean {
+    return this.remainingTicks > 0;
+  }
+
+  /** `R-8.9`: take the max of the current and the new duration. */
+  apply(durationTicks: number): void {
+    if (durationTicks > this.remainingTicks) this.remainingTicks = durationTicks;
+  }
+
+  /** Advance one tick, clamping at zero. */
+  tick(): void {
+    if (this.remainingTicks > 0) this.remainingTicks -= 1;
+  }
 }

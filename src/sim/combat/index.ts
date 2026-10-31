@@ -16,6 +16,10 @@ export {
   FREEZE_IMMUNITY_TICKS,
   STATUS_MAX_INSTANCES,
   StatusContainer,
+  StunState,
+  canReceiveStatus,
+  cleanse,
+  instanceAppliesStatus,
   slowMagnitude,
 } from "./status";
 export type { StatusInstance, StatusSource, StatusWorldHooks } from "./status";

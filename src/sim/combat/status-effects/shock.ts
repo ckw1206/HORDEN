@@ -62,6 +62,7 @@ export const ShockEffect: StatusEffectDef = {
   tickIntervalTicks: null,
   tickFraction: 0,
   defaultMagnitude: 0,
+  cleanseable: true,
   stackInto: shockStackInto,
   onApply: shockOnApply,
 };

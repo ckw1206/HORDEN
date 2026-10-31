@@ -56,6 +56,7 @@ export const BurnEffect: StatusEffectDef = {
   tickIntervalTicks: BURN_TICK_INTERVAL_TICKS,
   tickFraction: BURN_TICK_FRACTION,
   defaultMagnitude: 0,
+  cleanseable: true,
   stackInto: burnStackInto,
   onTick: burnOnTick,
 };

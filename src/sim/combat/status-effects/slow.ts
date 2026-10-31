@@ -52,5 +52,6 @@ export const SlowEffect: StatusEffectDef = {
   tickIntervalTicks: null,
   tickFraction: 0,
   defaultMagnitude: SLOW_DEFAULT_MAGNITUDE,
+  cleanseable: true,
   stackInto: slowStackInto,
 };
