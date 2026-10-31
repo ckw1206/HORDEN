@@ -180,3 +180,28 @@ mislabel + `runTimerAdvances`), with **T32** already running for §11.5.
 hold both directions, and all seven new guards are non-vacuous. **The failures are in what the guards
 *assert*, not whether they can fail** — an evadable check, a mislabelled artifact, a producer that meets
 the doc's shape but not its guarantees.
+
+---
+
+## Process note — T32 stalled, and the dispatch reported it as an ERROR
+
+The first T32 dispatch ended with `"status":"ERROR", "error":"status DONE but no commits in
+<base>..<base>"` — **the worker reported DONE having committed nothing.** Its worktree sat at the base
+commit, `docs/evidence/M2/` had **no `.json`**, and there was no report file.
+
+**Per §2: "a stalled or truncated worker is a failed worker, whatever status it returned."** I checked the
+artifact before believing the status, found nothing, and re-dispatched into a **fresh** worktree with a
+**fresh** brief (an `oc-dispatch` retry needs the stale branch and directory removed first — the same
+mechanical trap as M1's T8).
+
+**Worth recording because the failure mode is the quiet one:** every other dispatch this round produced a
+report and a diff I could read. This one produced a status line that *looked* like success
+(`DONE`) and no artifact at all. **The check that caught it was `ls` on the expected output path**, not
+anything in the dispatch result.
+
+**And the round-2 reviewers hit the same thing in miniature:** reviewer 93 reported that
+`.sdd/reviews/batch-m2-2/frozen.diff` was **missing from its worktree** and *"regenerated the missing
+input from git diff"*. I had copied it before dispatching — so either the copy raced the dispatch or the
+worktree was recreated. **Reviewer 93 recovering the input itself, and saying so, is the behaviour that
+made its review usable**; a reviewer that silently reviewed nothing would have returned a clean verdict
+on an empty range.
