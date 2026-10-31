@@ -5,7 +5,8 @@ export {
   PerfCountersStore,
   createPerfCounters,
   createPerfCountersStore,
+  createPerfCounterChannel,
   snapshotPerfCounters,
   PERF_COUNTER_KEYS,
 } from "./perf-counters";
-export type { PerfCounters, PerfCounterSink } from "./perf-counters";
+export type { PerfCounters, PerfCounterSink, PerfCounterChannel } from "./perf-counters";

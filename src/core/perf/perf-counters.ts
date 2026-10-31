@@ -9,20 +9,24 @@
  * and the overlay (L5/L4) reads it — and `AGENTS.md` §3 puts a type shared across
  * a layer boundary at or below the lowest layer that produces it.
  *
- * **The direction is one-way and binding (`13` §11.4), enforced by the type.**
- * Sim systems increment; nothing in `sim` may read a counter, branch on frame
- * time, or let measured cost change behaviour (`R-16.3`). A text scan kept
- * losing that argument — destructuring, a computed key, a spread, passing the
- * whole object, an alias and a helper read all evaded it (T34 Fix 3). So the
- * read is made **impossible by construction**: the value `Sim` exposes is a
- * {@link PerfCounterSink} — a set of `void`-returning methods and **no readable
- * field and no getter**. `sim.perf.activeEntities` (or `["activeEntities"]`, or
- * a destructured/ aliased/spread copy) is a **compile error**, not a scan hit.
- * The raw {@link PerfCounters} is reachable only through
- * {@link PerfCountersStore.snapshot}, whose `PerfCountersStore` type is not the
- * one `Sim` names, so sim code cannot reach a counter value without an explicit
- * `as` cast — the one residual, closed by the backstop scan in
- * `tests/architecture/perf-write-only`.
+ * **The direction is one-way and binding (`13` §11.4), enforced by the type AND
+ * at runtime.** Sim systems increment; nothing in `sim` may read a counter,
+ * branch on frame time, or let measured cost change behaviour (`R-16.3`). A text
+ * scan kept losing that argument — destructuring, a computed key, a spread,
+ * passing the whole object, an alias and a helper read all evaded it (T34 Fix 3)
+ * — and so did a nominal type, because a cast is erased at runtime. A helper in
+ * `src/core/**` that took a `PerfCounterSink` and cast it to the counters could
+ * read a live value (T37, measured). So the read is closed at **runtime**: the
+ * value `Sim.perf` names is a bare {@link PerfCounterSink} facade — five
+ * `void` setters and **no counter field, no `snapshot`, no store reference** —
+ * built by {@link createPerfCounterChannel}. Casting it to `PerfCounters`,
+ * `PerfCountersStore` or `any` yields `undefined` for a counter, `undefined` for
+ * `snapshot`, and the setter functions for `Object.values`; a cast cannot
+ * conjure data that is not on the object. The counters live in the channel's
+ * {@link PerfCountersStore} — a `#`-private field the sink does not reference —
+ * which only the read side (the overlay) holds. The residual text-scan in
+ * `tests/architecture/perf-write-only` remains as a backstop for later
+ * regressions, not as the guarantee.
  *
  * **No gate.** `13` §11.1's table reports counters that `13` §12 explicitly says
  * are **diagnostics, not gates**; this struct carries only the fields M2 measures
@@ -91,15 +95,22 @@ export const PERF_COUNTER_KEYS = [
 ] as const satisfies readonly (keyof PerfCounters)[];
 
 /**
- * The write-only counter store. It owns the raw {@link PerfCounters} and IS the
- * {@link PerfCounterSink} sim code writes through; {@link snapshot} is the one
- * read, and its type is this class — not the sink — so sim code cannot reach it
- * through `sim.perf`. `13` §11.4: the read side copies rather than retaining the
- * live object.
+ * The **read-capable** counter store: it owns the raw {@link PerfCounters} in a
+ * `#`-private field and exposes {@link snapshot} as its one read. It is *not*
+ * the value `Sim.perf` names — sim holds the bare sink facade from
+ * {@link createPerfCounterChannel} instead — so a sim module never holds a
+ * `snapshot`. `13` §11.4: the read side copies rather than retaining the live
+ * object.
  */
 export class PerfCountersStore implements PerfCounterSink {
-  /** The raw counters. Private: not reachable through the sink surface. */
-  private readonly counters: PerfCounters = {
+  /**
+   * The raw counters. A **true `#`-private field** (not a TypeScript `private`,
+   * which is erased): at runtime it is not an own property of the store, so even
+   * a cast — `(store as any).counters` — yields `undefined`. A `private` field
+   * would be a normal property named `counters` at runtime and would hand a
+   * caster the live object (measured 2026-10-31).
+   */
+  #counters: PerfCounters = {
     activeEntities: 0,
     activeProjectiles: 0,
     projectileDroppedSpawns: 0,
@@ -108,35 +119,87 @@ export class PerfCountersStore implements PerfCounterSink {
   };
 
   setActiveEntities(value: number): void {
-    this.counters.activeEntities = value;
+    this.#counters.activeEntities = value;
   }
   setActiveProjectiles(value: number): void {
-    this.counters.activeProjectiles = value;
+    this.#counters.activeProjectiles = value;
   }
   setProjectileDroppedSpawns(value: number): void {
-    this.counters.projectileDroppedSpawns = value;
+    this.#counters.projectileDroppedSpawns = value;
   }
   setPoolGrowthEvents(value: number): void {
-    this.counters.poolGrowthEvents = value;
+    this.#counters.poolGrowthEvents = value;
   }
   setHotPathAllocs(value: number): void {
-    this.counters.hotPathAllocs = value;
+    this.#counters.hotPathAllocs = value;
   }
 
   /**
    * The read side: a frozen copy for the overlay or a test (`13` §11.4). Copying
    * is what keeps a reader from retaining the live sim object and from observing
-   * a later mutation. Off the sink surface on purpose.
+   * a later mutation. Off the sink surface on purpose — and this store is **not**
+   * the value `Sim.perf` names (see {@link createPerfCounterChannel}).
    */
   snapshot(): Readonly<PerfCounters> {
     return Object.freeze({
-      activeEntities: this.counters.activeEntities,
-      activeProjectiles: this.counters.activeProjectiles,
-      projectileDroppedSpawns: this.counters.projectileDroppedSpawns,
-      poolGrowthEvents: this.counters.poolGrowthEvents,
-      hotPathAllocs: this.counters.hotPathAllocs,
+      activeEntities: this.#counters.activeEntities,
+      activeProjectiles: this.#counters.activeProjectiles,
+      projectileDroppedSpawns: this.#counters.projectileDroppedSpawns,
+      poolGrowthEvents: this.#counters.poolGrowthEvents,
+      hotPathAllocs: this.#counters.hotPathAllocs,
     });
   }
+}
+
+/**
+ * The two ends of the profiler channel: the **write-only sink** handed to sim,
+ * and the **read-capable store** held by the read side (the overlay or a test).
+ *
+ * This split is what closes the cast class at runtime. `Sim.perf` is
+ * {@link sink} — a plain object carrying exactly the five `void` setters and
+ * **no counter value and no read method**. A cast is erased at runtime, so
+ * `(sim.perf as unknown as PerfCounters).activeEntities`,
+ * `(sim.perf as any).counters`, `(sim.perf as any).snapshot` and
+ * `Object.values(sim.perf)` all yield `undefined` or the setter functions — never
+ * a counter. The counters live in {@link store}, which no sim-reachable value
+ * references.
+ */
+export interface PerfCounterChannel {
+  /** The write-only surface sim code holds (`R-16.3`): five `void` setters, no data. */
+  readonly sink: PerfCounterSink;
+  /** The read side. Must not be placed on `Sim` or any sim-reachable object. */
+  readonly store: PerfCountersStore;
+}
+
+/**
+ * Build an independent profiler channel (`13` §11.4). `sink.setX(v)` writes
+ * through to `store`; `store.snapshot()` is the only read, and a sim module never
+ * holds `store`. The sink is a plain object — **not** an instance of
+ * {@link PerfCountersStore} — so casting the sink to the store type yields
+ * `undefined` for `snapshot` too.
+ */
+export function createPerfCounterChannel(): PerfCounterChannel {
+  const store = new PerfCountersStore();
+  // A bare sink facade: only the five setters, each delegating to `store`. No
+  // counter field, no `snapshot`, no reference to `store` as a property.
+  const sink: PerfCounterSink = {
+    setActiveEntities(value: number): void {
+      store.setActiveEntities(value);
+    },
+    setActiveProjectiles(value: number): void {
+      store.setActiveProjectiles(value);
+    },
+    setProjectileDroppedSpawns(value: number): void {
+      store.setProjectileDroppedSpawns(value);
+    },
+    setPoolGrowthEvents(value: number): void {
+      store.setPoolGrowthEvents(value);
+    },
+    setHotPathAllocs(value: number): void {
+      store.setHotPathAllocs(value);
+    },
+  };
+  return { sink, store };
 }
 
 /** Build a write-only counter store with every counter at zero. */
