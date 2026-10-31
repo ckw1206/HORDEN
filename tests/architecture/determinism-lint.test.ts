@@ -66,6 +66,8 @@ describe("determinism lint -- the rule set is loadable (M1 ships the lint)", () 
       "sim-no-upward",
       "sim-no-browser-libs",
       "services-no-upward",
+      "services-no-browser-libs",
+      "idb-only-in-save",
       "render-sim-surface-only",
       "ui-no-sim",
       "app-no-importers",
