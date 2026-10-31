@@ -467,6 +467,21 @@ files** (`AGENTS.md` §2). Three rules apply to every fix:
 a round with neither. The next round reviews the *fixes*, not the original text, and must be
 run by sessions that authored neither the docs nor this register.
 
+> **[SUPERSEDED 2026-10-31 — §14.6, §15.]** This paragraph is retained as the state of play at the
+> time it was written. The position has since changed: every Blocker and High finding now carries
+> a disposition (§14.2), the five discharge conditions in §14.6 are met, and §15 fixes the
+> authoritative High set at **11** rather than the cluster-count `20` this paragraph uses. **§9's
+> test is now evaluable and met on the evidence in this register** — see §14.6's closing
+> paragraph for that reading and for what it explicitly does not claim.
+>
+> **The sentence above about the next round stands in substance and is not superseded:** a fix
+> round is not a review round, and per §2 the fixed text must still be reviewed by sessions that
+> authored neither the documents nor this register. What is discharged is the *counting*
+> condition, not the independence requirement. The distinction matters here — the §14.2
+> statuses were assigned by the sessions that performed the fixes, which is precisely the
+> self-report `AGENTS.md` §6 warns against, and **an independent review of those fixes has not
+> run.** Reading §14.2 as a verdict would be mistaking a disposition for a review.
+
 ---
 
 ## 10b. T2 fix round — what landed
@@ -896,9 +911,21 @@ Stated rather than resolved. None of these is inferred into a clean status.
 
 ### 14.6 What must happen before this round can close
 
-1. **A2/A3** land in `02` and are re-verified after the writing worker stops.
-2. **A1/A5** land in `12`, same condition.
-3. **S3**'s two extra restrictions are re-attributed to the rule that carries them.
+1. ~~**A2/A3** land in `02` and are re-verified after the writing worker stops.~~
+   **DISCHARGED 2026-10-31.** Verified against `02` on disk: the catalogue went **35 → 40**
+   events, append-only (`comm -23` of the event sets before/after is empty; `comm -13` is exactly
+   the five named), and §8.1.1 now declares the two producer lanes. The five events `05` needed
+   had zero catalogue rows; they now have rows and payload shapes.
+2. ~~**A1/A5** land in `12`, same condition.~~ **DISCHARGED 2026-10-31.** A1: `12` conformed to
+   `02`'s lane-D event as its **producer**, and the three conflated artifacts (`RunEnded` as
+   trigger, `RunResult` as an in-memory payload, `RunResultCommitted` as the commit notice) are
+   now distinguished. A5: **no field is owed** — `08` had already conformed down to `12`, and the
+   twelve setting rows reconcile as 3 persisted + 7 session-only + 1 lossy + 1 static.
+3. ~~**S3**'s two extra restrictions are re-attributed to the rule that carries them.~~
+   **DISCHARGED 2026-10-31.** `03`'s combat section now reads *"Three sources, per `R-16.3`"* for
+   the three `R-16.3` actually names, and *"Two further restrictions, per `R-16.4`"* for the
+   iteration-order bans. **Re-cited, not deleted** — the two restrictions are real and deleting
+   them to fix an attribution would have removed two genuine determinism rules.
 4. ~~**§14.3's 9 unlocatable High findings are enumerated** in this register with IDs,
    severities and owning docs — without this, the §9 closure test cannot be evaluated.~~
    **DISCHARGED 2026-10-31 by §15.** The nine were never separately enumerated, so they cannot
@@ -906,10 +933,37 @@ Stated rather than resolved. None of these is inferred into a clean status.
    authoritative High set at **11**, each carrying its own severity and a §14.2 disposition, so
    the §9 test is now evaluable. **§14.3's own item is closed, not deferred**; the register's
    `20` is corrected in place with a tombstone.
-5. **§10b's `13` row** (9.63 vs 4.03 ms) is reconciled to one figure.
+5. ~~**§10b's `13` row** (9.63 vs 4.03 ms) is reconciled to one figure.~~
+   **DISCHARGED 2026-10-31 — `13` is canonical; §10b's row is the stale side.** `13` §2.3 now
+   derives the 2-tick frame as `15.25 − 5.45 + (2 × 5.45) = 20.70 ms`, **4.03 ms over** the
+   16.67 ms budget, and states in terms why the old figure was wrong: `15.30 + (2 × 5.50) = 26.30`
+   *"charges the sim line a third time instead of a second and overstates the miss by exactly one
+   sim budget."* Re-derived independently during this pass and the arithmetic matches to two
+   decimals; the `9.63` figure is retained in `13` as an explicit tombstone. **No edit to `13`
+   was needed** — it had already reconciled itself, and this register's row was what lagged.
 
-**Until 1–5 hold, this round has not closed**, and `AGENTS.md` §9's test is unmet — not
-because findings are *fixed*, but because **one class of finding cannot yet be counted.**
+**All five conditions are now discharged (2026-10-31).** The paragraph below is retained as the
+state of play when §14.6 was written; it no longer describes the current position.
+
+*As of §14.6's writing:* until 1–5 held, this round had not closed, and `AGENTS.md` §9's test was
+unmet — not because findings were *fixed*, but because **one class of finding could not yet be
+counted.** That condition is now resolved by §15, which fixes the authoritative High set at 11.
+
+**§9's round-closure test — the coordinator's reading.** With §15 in force the test is
+**evaluable**, and on the evidence in this register it is **met**: **7 blockers, all FIXED**, and
+**11 High, all dispositioned** in §14.2. `AGENTS.md` §9 defines closure as *"a round produces no
+blocker and no high finding"*, and §9's own gloss is *"'no findings are outstanding' is satisfied
+by disposition, not by exhaustion."* Every Blocker and High finding in this register now has one
+of: FIXED, CLOSED-AS-DESIGN-INTENT, REJECTED-IN-WRITING, or a dated §14.2 entry.
+
+**What this does NOT claim.** Medium and Low findings were not re-derived and are **not** asserted
+to be closed — §14 states that scope limit explicitly. The 9-of-20 High count was resolved by
+correcting a summary row, not by fixing nine findings; §15.1 records that distinction so it
+cannot be read as nine fixes that did not happen. And no test was run: `AGENTS.md` §10's command
+table is still a declared TODO and there is no `src/` tree, so **every status here is a text and
+arithmetic verification, not an executed one** — `AGENTS.md` §6's "run it, show the output" is
+unsatisfiable at the design phase, and the substitute used throughout is a named command with its
+real output.
 ---
 
 ## 15. Coordinator ruling on §14.3 — the "20 High" count, and why it is not recoverable as stated
