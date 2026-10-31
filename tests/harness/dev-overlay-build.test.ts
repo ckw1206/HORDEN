@@ -23,6 +23,15 @@
  * directed to a temp dir so the repo's `dist/` is untouched. The marker is
  * imported from `@/ui/debug`, never a literal, so the grepped string and the
  * emitted string cannot drift (`15` §3.2).
+ *
+ * **The §11.3 harness is checked here too (T38 Fix 4).** `15` §11.3.1 requires
+ * the feel-check harness be *"absent, not merely unused"* from the production
+ * build, and that guarantee had no check. It is asserted on the **same**
+ * production text (and the dev build carries {@link HARNESS_MARKER}), so the
+ * harness guarantee costs no extra build and the two dev gates cannot diverge.
+ * A refactor that pulls the harness into the static graph — or drops the
+ * `import.meta.env.DEV` guard in `src/app/main.tsx` — makes the production
+ * assertion fail.
  */
 
 import { afterAll, describe, expect, it } from "vitest";
@@ -32,6 +41,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "vite";
 import { DEV_OVERLAY_MARKER } from "@/ui/debug";
+import { HARNESS_MARKER } from "@/render/harness";
 
 /** The repo root: this file is `tests/harness/`, so two levels up. */
 const REPO_ROOT = fileURLToPath(new URL("../..", import.meta.url));
@@ -87,11 +97,17 @@ describe("dev overlay is absent from the production build (15 §5 M1 clause 2)",
     // would also be true of a build that produced nothing.
     expect(text.length).toBeGreaterThan(0);
     expect(text).not.toContain(DEV_OVERLAY_MARKER);
+    // 15 §11.3.1: the §11.3 feel-check harness is *absent, not merely unused*
+    // from the production build too — the same guarantee, checked on the same
+    // production text so no second build is needed (T38 Fix 4). The positive
+    // direction is the dev build below, which carries BOTH markers.
+    expect(text).not.toContain(HARNESS_MARKER);
   });
 
   it("the same build with the dev flag DOES carry the overlay marker", async () => {
     const text = await buildAndRead(freshOutDir("dev"), "development");
     expect(text.length).toBeGreaterThan(0);
     expect(text).toContain(DEV_OVERLAY_MARKER);
+    expect(text).toContain(HARNESS_MARKER);
   });
 });
