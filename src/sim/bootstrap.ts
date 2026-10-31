@@ -34,6 +34,7 @@ import type { RngFactory, RngStreams } from "@/core/rng";
 import { TICKS_PER_SECOND, type SimClock } from "@/core/time";
 import { EntityTable } from "./ecs/entity";
 import { DestroyQueue } from "./ecs/lifecycle";
+import { DamageQueue } from "./combat/damage-queue";
 
 /**
  * The per-run configuration `createSim` receives (`02` §2.1). These fields are
@@ -139,6 +140,8 @@ export interface SpawnBudgetState {
 export interface DeferredQueues {
   /** Handles awaiting two-phase destruction (§4.3). */
   readonly destroy: DestroyQueue;
+  /** Damage instances awaiting pipeline resolution (`02` §5.3 row 10, R-18.6). */
+  readonly damage: DamageQueue;
 }
 
 /**
@@ -248,7 +251,7 @@ export function bootstrapSim(deps: SimDeps): World {
     spatialHash: { clear(): void {} },
     pools: { kinds: [] },
     budget: { budget: 0 },
-    queues: { destroy: new DestroyQueue() },
+    queues: { destroy: new DestroyQueue(), damage: new DamageQueue() },
     input: emptyInputFrame(),
     contentVersion: content.contentVersion,
   };

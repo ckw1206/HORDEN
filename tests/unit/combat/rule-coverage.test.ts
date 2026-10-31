@@ -1,0 +1,100 @@
+/**
+ * Tests for the rule-coverage checker (`15` §5's measurable gate, task 21
+ * requirement 3).
+ *
+ * These are tests **about the checker**, not rule tests: a test name here cites
+ * the gate (`15` §5) rather than an `R-*` ID, because the checker is the thing
+ * that verifies rule tests exist. The gate itself — every `R-5/6/7/8` ID naming
+ * at least one test — is enforced by the checker's own report, pasted in the
+ * task report; a synthetic universe below exercises both of its directions.
+ */
+import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { dirname, join } from "node:path";
+import {
+  EXPECTED_M2_IDS,
+  collectSourceFiles,
+  coverageReport,
+  enumerateRulebookIds,
+  reportFromDisk,
+  testNamesIn,
+} from "./rule-coverage";
+
+const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "../../..");
+
+describe("rule-coverage checker (15 §5)", () => {
+  it("15 §5: enumerates exactly the 51 M2 rule IDs from the rulebook, matching the brief's baseline", () => {
+    const rulebook = readFileSync(join(repoRoot, "docs/design/01-core-rules.md"), "utf8");
+    const ids = enumerateRulebookIds(rulebook);
+
+    // The measured baseline is an assertion, not a comment: a rulebook change
+    // that adds/drops/renumbers an ID fails here rather than passing with a
+    // shifted denominator.
+    expect(ids).toEqual([...EXPECTED_M2_IDS]);
+    expect(ids).toHaveLength(51);
+    expect(ids.filter((id) => id.startsWith("R-5."))).toHaveLength(17);
+    expect(ids.filter((id) => id.startsWith("R-6."))).toHaveLength(13);
+    expect(ids.filter((id) => id.startsWith("R-7."))).toHaveLength(10);
+    expect(ids.filter((id) => id.startsWith("R-8."))).toHaveLength(11);
+  });
+
+  it("15 §5: flags every ID with no test naming it (a synthetic universe missing one ID fails)", () => {
+    // Direction one: an uncovered ID is reported uncovered. The universe is
+    // synthetic so the assertion cannot depend on the rest of the suite; the
+    // missing ID is chosen from the same set the real checker enumerates.
+    const universe = ["R-6.1", "R-6.7", "R-6.13"];
+    const names = ["R-6.1 works", "R-6.13 sets finalDamage"]; // R-6.7 absent
+    const report = coverageReport(universe, names);
+
+    expect(report.covered).toEqual(["R-6.1", "R-6.13"]);
+    expect(report.uncovered).toEqual(["R-6.7"]);
+    expect(report.uncovered).not.toHaveLength(0);
+  });
+
+  it("15 §5: accepts a universe where every ID is named (the sanctioned direction passes)", () => {
+    // Direction two (AGENTS.md §6, "test both directions"): a universe whose
+    // every ID has a naming test reports zero uncovered — the check is not
+    // trivially red.
+    const universe = ["R-6.1", "R-6.7", "R-6.13"];
+    const names = ["R-6.1 works", "R-6.7 floors", "R-6.13 orders"];
+    const report = coverageReport(universe, names);
+
+    expect(report.uncovered).toEqual([]);
+    expect(report.covered).toEqual(universe);
+  });
+
+  it("15 §5: matches IDs on exact substring in the test name, not across unrelated names", () => {
+    // `R-6.1` must NOT be considered covered by a name mentioning only `R-6.13`:
+    // a sloppy prefix match would make the gate vacuous.
+    const report = coverageReport(["R-6.1"], ["R-6.13 sets finalDamage"]);
+    expect(report.uncovered).toEqual(["R-6.1"]);
+  });
+
+  it("15 §5: parses test names from the it/test call sites in a source file", () => {
+    const source = [
+      'it("R-6.7: floors to MIN_DAMAGE", () => {});',
+      "test('R-6.13: rejects the other order', () => {});",
+      "it(`R-6.10: deterministic`, () => {});",
+      "const x = it; // not a call, must not parse",
+    ].join("\n");
+    expect(testNamesIn(source)).toEqual([
+      "R-6.7: floors to MIN_DAMAGE",
+      "R-6.13: rejects the other order",
+      "R-6.10: deterministic",
+    ]);
+  });
+
+  it("15 §5: the checker's own collector walks the test tree and finds TypeScript files", () => {
+    const files = collectSourceFiles(join(repoRoot, "tests/unit/combat"));
+    expect(files.some((f) => f.endsWith("damage-pipeline.test.ts"))).toBe(true);
+  });
+
+  it("15 §5: reports the R-6 (T21-owned) scope fully covered against the real test tree", () => {
+    // The pipeline's own rules must all be covered by this change. `report` is
+    // the same code path the standalone gate uses.
+    const report = reportFromDisk(repoRoot, { scope: (id) => id.startsWith("R-6.") });
+    expect(report.uncovered, `uncovered R-6 IDs: ${report.uncovered.join(", ")}`).toEqual([]);
+    expect(report.covered).toHaveLength(13);
+  });
+});

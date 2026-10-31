@@ -25,6 +25,7 @@
 import type { SessionPhase } from "@/core/content-enums";
 import type { InputFrame } from "@/core/input";
 import type { Sim } from "../bootstrap";
+import { DamageSystem } from "./damage-system";
 
 /**
  * A stable string identifying a system (`02` §5.1, e.g. `"PlayerMovementSystem"`).
@@ -187,13 +188,15 @@ export function createSystemRegistry(defs: readonly SystemDef[]): SystemRegistry
 }
 
 /**
- * M1's registered systems. **Empty**: M1 ships no gameplay system file, so
- * there is nothing to register and `AGENTS.md` §5 forbids placeholder modules
- * for later milestones (see the task report's §5.3 gap table). This is the
- * table `02` §5.6's one-line registration appends to; it is materialised through
+ * M1's registered systems. M2 appends the `DamageSystem` (`02` §5.3 row 10);
+ * the remaining M2 systems (`TargetingSystem`, `AbilitySystem`,
+ * `ProjectileSystem`, `CollisionSystem`, `StatusEffectSystem`) land with their
+ * own tasks. `AGENTS.md` §5 forbids placeholder modules for later milestones, so
+ * only the system this change delivers is listed. This is the table `02` §5.6's
+ * one-line registration appends to; it is materialised through
  * `createSystemRegistry` so the load-time validation runs over what it holds.
  */
-const REGISTRY_DEFS: readonly SystemDef[] = [];
+const REGISTRY_DEFS: readonly SystemDef[] = [DamageSystem];
 
 /** The validated, ordered registry the sim runs (`02` §5.1). */
 export const REGISTRY: SystemRegistry = createSystemRegistry(REGISTRY_DEFS);
