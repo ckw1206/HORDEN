@@ -1,6 +1,12 @@
 // The seven layers (10-modules.md §2.1), lowest first. Used to emit the
-// per-module `no-deep-import` rules below.
+// per-layer `no-deep-import` rules below.
 const LAYERS = ["core", "content", "sim", "services", "render", "ui", "app"];
+
+// The barrel predicate, stated ONCE. `10-modules.md` §4.1: "Module entrypoint means the
+// directory root (`sim/index.ts`, `sim/upgrades/index.ts`, ...)" -- a barrel is an
+// `index.ts` at ANY depth. Every rule below that must distinguish a barrel from a leaf
+// uses this constant, so the four decision points cannot drift apart again.
+const BARREL = "/index\\.ts$";
 
 /**
  * Path-shaped import-graph rules (10-modules.md §6.1, IR-0..IR-8).
@@ -72,16 +78,16 @@ module.exports = {
     {
       name: "services-sim-barrel-only",
       severity: "error",
-      comment: "IR-3a: services may reach sim only through sim/index.ts (type-only).",
+      comment: "IR-3a: services may reach sim only through a sim barrel (any index.ts).",
       from: { path: "^src/services/" },
-      to: { path: "^src/sim/", pathNot: "^src/sim/index\\.ts$" },
+      to: { path: "^src/sim/", pathNot: BARREL },
     },
     {
       name: "services-sim-type-only",
       severity: "error",
-      comment: "IR-3a: services may reach sim/index only as a type-only import.",
+      comment: "IR-3a: services may reach sim only as a type-only import.",
       from: { path: "^src/services/" },
-      to: { path: "^src/sim/index\\.ts$", dependencyTypesNot: ["type-only"] },
+      to: { path: "^src/sim/", dependencyTypesNot: ["type-only"] },
     },
     {
       name: "services-no-render-ui-app",
@@ -93,9 +99,9 @@ module.exports = {
     {
       name: "render-sim-surface-only",
       severity: "error",
-      comment: "IR-4: render reads sim only via sim/index (snapshot/event types).",
+      comment: "IR-4: render reads sim only via a sim barrel (any index.ts).",
       from: { path: "^src/render/" },
-      to: { path: "^src/sim/", pathNot: "^src/sim/index\\.ts$" },
+      to: { path: "^src/sim/", pathNot: BARREL },
     },
     {
       name: "render-no-ui-app",
@@ -123,9 +129,9 @@ module.exports = {
     {
       name: "sim-bridge-sim-type-only",
       severity: "error",
-      comment: "IR-5a: only ui/sim-bridge may reach sim, and only from sim/index.",
+      comment: "IR-5a: only ui/sim-bridge may reach sim, and only a sim barrel (any index.ts).",
       from: { path: "^src/ui/sim-bridge/" },
-      to: { path: "^src/sim/", pathNot: "^src/sim/index\\.ts$" },
+      to: { path: "^src/sim/", pathNot: BARREL },
     },
     {
       name: "sim-bridge-type-only",
@@ -158,22 +164,36 @@ module.exports = {
     // IA-1: a cross-module import must terminate at a module barrel — `index.ts` at
     // ANY depth (§4.1: "Module entrypoint means the directory root (`sim/index.ts`,
     // `sim/upgrades/index.ts`, ...)"). A file that is not an `index.ts` is a leaf.
-    // depcruise path rules have no backreference to compare the importer's module
-    // with the target's, so the rule is emitted once per layer: "nothing outside
-    // `<layer>/` may import a non-barrel file inside `<layer>/`". This exempts
-    // same-module sibling imports (legal, §4.1/IA-3) while banning cross-module leaf
-    // imports. Granularity and the barrel predicate match 10-modules.md §6.3's
-    // architecture test exactly (`layerOf(from) !== layerOf(to) && !/\/index\.ts$/.test(to)`),
-    // so a nested module barrel such as `sim/combat/index.ts` is importable.
+    // depcruise path rules have no backreference to compare the importer's module with the
+    // target's (verified: `to.pathNot: "^src/$1/"` never matches — `$1` is ignored), so the
+    // rule is emitted once per HEAD/LAYER: "nothing outside `<layer>/` may import a
+    // non-barrel file inside `<layer>/`". This bans cross-layer leaf imports — including the
+    // `@/`-aliased form, which depcruise resolves via tsconfig paths — while a same-layer
+    // import is not this rule's concern. The barrel predicate (`BARREL`) matches
+    // 10-modules.md §6.3's architecture test exactly (`!/\/index\.ts$/.test(to)`), so a
+    // nested module barrel such as `sim/combat/index.ts` is importable (§4.1).
+    //
+    // RESIDUAL GAP (module-granular IA-1 within one layer), NOT expressible here: a file in
+    // `src/<layer>/` reaching a non-barrel file inside a SIBLING sub-directory that HAS its
+    // own barrel (e.g. `content/index.ts -> content/enemies/roster` while `content/enemies/
+    // index.ts` exists, so `enemies` is a module) is an IA-1 violation that no static
+    // depcruise path rule can catch — it needs source/target directory equality, which
+    // depcruise cannot express. §4.1 places IA-1 enforcement in dependency-cruiser AND the
+    // §6.3 architecture test; the module-granular half belongs to that test (and its current
+    // predicate is layer-granular, so it has the same limit). Note the reviewer's I1 case is
+    // different and LEGAL: `content/enemies/` there has NO barrel, and §4.1 says "A
+    // directory without a barrel is not a module and cannot be imported from outside its
+    // parent" — importing it from its parent (`content/index.ts`) is exactly the sanctioned
+    // path.
     ...LAYERS.map((layer) => ({
       name: `no-deep-import-into-${layer}`,
       severity: "error",
-      comment: `IA-1: cross-module imports into \`${layer}\` terminate at a barrel (any \`index.ts\`).`,
+      comment: `IA-1: cross-layer imports into \`${layer}\` terminate at a barrel (any \`index.ts\`).`,
       from: { pathNot: `^src/${layer}/` },
       to: {
         path: `^src/${layer}/`,
         // Any `index.ts` at any depth is a module barrel (§4.1).
-        pathNot: `/index\\.ts$`,
+        pathNot: BARREL,
       },
     })),
   ],
