@@ -131,11 +131,16 @@ export function fileEdges(fromFile: string): Edge[] {
 }
 
 function typeOnlyOf(decl: ts.ImportDeclaration | ts.ExportDeclaration): { typeOnly: boolean } {
-  const isTypeOnly = (decl as ts.ImportDeclaration).isTypeOnly === true;
-  const clauses = (decl as ts.ImportDeclaration).importClause;
-  if (isTypeOnly) return { typeOnly: true };
-  if (clauses && clauses.namedBindings && ts.isNamedImports(clauses.namedBindings)) {
-    const elems = clauses.namedBindings.elements;
+  if (ts.isExportDeclaration(decl)) {
+    return { typeOnly: decl.isTypeOnly === true };
+  }
+  // `import type { … }` -- the whole clause is type-only.
+  if (decl.importClause?.isTypeOnly === true) return { typeOnly: true };
+  // `import { type A, type B }` -- per-specifier `type` counts too (IR-5a): the
+  // declarator imports nothing at runtime.
+  const bindings = decl.importClause?.namedBindings;
+  if (bindings && ts.isNamedImports(bindings)) {
+    const elems = bindings.elements;
     if (elems.length > 0 && elems.every((e) => e.isTypeOnly)) return { typeOnly: true };
   }
   return { typeOnly: false };

@@ -38,8 +38,9 @@ describe("determinism lint -- the rule set is loadable (M1 ships the lint)", () 
       "no-restricted-properties",
       "no-restricted-syntax",
     ]) {
-      expect(rules[rule], `override must set ${rule}`).toBeDefined();
-      expect(rules[rule][0], `${rule} must be at error severity`).toBe("error");
+      const entry = rules[rule];
+      expect(entry, `override must set ${rule}`).toBeDefined();
+      expect(entry![0], `${rule} must be at error severity`).toBe("error");
     }
 
     // The four constructs 14 §10's negative-test row plants. `Math.random`,
