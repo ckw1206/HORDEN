@@ -81,6 +81,48 @@ describe("projectile pool round-trip (14 §9)", () => {
   });
 });
 
+describe("projectile store round-trip (14 §9, task 31)", () => {
+  it("14 §9: spawn → despawn → spawn returns the pool to its start count and reuses the same slot", () => {
+    const store = new ProjectileStore(8);
+    const start = store.liveCount;
+
+    const first = store.spawn(spec(1)) as Projectile;
+    expect(first).not.toBeNull();
+    expect(store.liveCount).toBe(start + 1);
+
+    // Dirty working fields `spawn` does not write, so a non-reset reuse is
+    // visible (13 §5.2).
+    first.ageTicks = 55;
+    first.hitHandles.push(9 as EntityHandle);
+
+    store.despawn(first);
+    // Requires `despawn` to release the slot: delete its `pool.release` line and
+    // the live count stays at `start + 1`, so this fails.
+    expect(store.liveCount).toBe(start);
+
+    const second = store.spawn(spec(2)) as Projectile;
+    expect(second).not.toBeNull();
+    // The same slot is reused — the free-list hands the released index back.
+    expect(second).toBe(first);
+    // Reset-on-acquire cleared the previous occupant's fields.
+    expect(second.ageTicks).toBe(0);
+    expect(second.hitHandles.length).toBe(0);
+    expect(store.liveCount).toBe(start + 1);
+  });
+
+  it("14 §9: a store at capacity drops after despawn still releases (reusable capacity)", () => {
+    const store = new ProjectileStore(2);
+    const a = store.spawn(spec(1)) as Projectile;
+    store.spawn(spec(2));
+    expect(store.spawn(spec(3))).toBeNull(); // at capacity: dropped
+    expect(store.droppedSpawnCount).toBe(1);
+
+    store.despawn(a);
+    // Requires `despawn`'s release: without it the store can never recover a slot.
+    expect(store.spawn(spec(4))).not.toBeNull();
+  });
+});
+
 describe("zone pool round-trip (14 §9)", () => {
   it("14 §9: acquire → release → re-acquire returns the same zone slot and clears members", () => {
     const pool = new ZonePool(4);
