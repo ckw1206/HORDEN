@@ -299,3 +299,48 @@ out**. Recorded in `M2-gate-condition-1-contradiction.md` with a proposed correc
 **Push eligibility (`AGENTS.md` §7.1) is therefore NOT satisfied on conditions 1, 3 and 4.** The honest
 report is that M2's *implementation* is complete and its three measured gate conditions are 2-of-3 met,
 with the third blocked by a roadmap contradiction I have documented rather than papered over.
+
+
+---
+
+## Round 2 corrections to this checklist (`7344a83`)
+
+**Reviewer 92 refuted a number in this document, and it was right.**
+
+| Claim here | Measured | Why the claim was wrong |
+|---|---|---|
+| coverage **44/51**, then **42/51** | **40/51** | I counted an ID appearing **anywhere in a test file**, including **comments**. The checker's semantics (`rule-coverage.ts:92`) take **test names only**. Two IDs were credited by a comment and nothing else. |
+
+**Stale test counts** also appeared here (55/540, 3/13). Current, measured: **`test` 70 files / 619
+tests**, **`test:determinism` 24 tests**.
+
+**And the correction changed the argument, not just the number.** I had written that all uncovered IDs
+belong to M3. **`R-5.13` (Area of effect) and `R-5.14` (on-hit/on-kill trigger ordering) are M2's own** —
+`15` line 654 puts `src/sim/combat/**` in M2's scope by name and line 674 lists *"zones, triggers"* among
+its six systems. **So two of the eleven were a genuine M2 gap, not a roadmap seam.**
+
+**T33 closed both** (merged `7344a83`), and coverage by the checker's own semantics is now:
+
+```
+total M2 IDs: 51 | covered by TEST NAME: 42 | uncovered: 9
+uncovered: R-5.1 R-5.2 R-5.3 R-5.4 R-5.5 R-5.12 R-5.15 R-5.16 R-5.17
+```
+
+**All nine remaining are ability/loadout rules whose code is M3's `sim/abilities/**`.** The seam question
+is now a **nine-ID** question and goes to the owner; it no longer covers anything of M2's.
+`R-5.13`'s new tests discriminate circle from sphere **on the Y axis alone** (a purely-Y offset is inside
+a sphere and outside a circle) — the one enumeration that distinguishes them.
+
+### `15` §11.5's JSON half now exists and reproduces
+
+T32 (merged `7344a83`) emits `docs/evidence/M2/M2-{damage,status}-lab.json` with **`tapeId`, `seed`,
+`contentVersion` and 60-tick `checkpoints`**, and a test re-derives every hash. **I proved it non-vacuous**
+by corrupting one recorded hash:
+
+```
+× damage: every recorded checkpoint hash re-derives from the recorded tape
+```
+
+**Round 2 produced nine findings at High or Medium. Round 2 is NOT closed** (§9); the fix queue is T34
+(status container lifecycle, the lab mislabel, the evadable check) and T35 (`RenderSnapshot`
+conformance). **M2 is not gate-passed.**
