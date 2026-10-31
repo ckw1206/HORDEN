@@ -128,6 +128,16 @@ describe("validateRegistry (02 §5.2)", () => {
       validateRegistry([def("first", 500, RUN_ACTIVE), def("second", 500, RUN_ACTIVE)]),
     ).toThrowError(/500/);
   });
+
+  it("rejects an empty phaseMask and names the offending SystemId (02 §5.6)", () => {
+    expect(() => validateRegistry([def("NeverRunsSystem", 100, 0)])).toThrowError(
+      /NeverRunsSystem/,
+    );
+  });
+
+  it("cites 02 §5.6 in the empty-phaseMask failure", () => {
+    expect(() => validateRegistry([def("NeverRunsSystem", 100, 0)])).toThrowError(/02 §5\.6/);
+  });
 });
 
 describe("createSystemRegistry (02 §5.6)", () => {
