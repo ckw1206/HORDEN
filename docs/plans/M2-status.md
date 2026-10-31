@@ -352,3 +352,76 @@ reviewer 93: diff=532958 B  brief=69 lines  nm=yes
 preserved in `docs/plans/M1-review-round-8-adjudication.md`, then reclaimed the branch. Reviewer 92's
 attempt-1 diagnosis is preserved at `.sdd/reviews/batch-m2-1/reviewer-92-BLOCKED-attempt1.md` — a
 BLOCKED report is evidence, not waste.
+
+
+---
+
+## Round 19 — the harness landed, and three gate conditions were measured rather than assumed
+
+### Merged: T29 (review fixes), T30 (harness + `RenderSnapshot` + `PerfCounters`)
+
+**Integrated gate @ `5cb5344`:** lint **0** · typecheck **0** · `test` **65 files / 588 tests** ·
+`test:determinism` **19 tests** · `build` **0** · `test:browser` **7 passed**.
+
+### Q-27 resolved against the design — the snapshot producer was M1's
+
+I had raised this as a roadmap-ownership gap. **The design answers it four times**, so it was my call, not
+the owner's: `02` §3.1's accumulator pseudocode (M1's headline deliverable) **ends by calling
+`publishRenderSnapshot`**; `15` §11.3 says the contract is *"fixed at M1"*; `13` §11.2 puts
+`PerfCounters` in **L0 `core`**; and `15` line ~1020 already resolves M6's listing as a *conditional
+shape correction* (*"M6 writes nothing in `src/sim/snapshot/**` at all"*).
+
+**Neither artifact existed.** T30 built both. **On attribution I was careful:** `M1-gate-checklist.md`
+never claims them — **M1's record is honest**; what is wrong is `15` §11.3's premise that they *"already
+exist"*. **A design doc naming a seam is not evidence the seam was built.**
+
+### The harness renders — and I verified it by decoding pixels, not by trusting a summary
+
+T30 could not view its own screenshots (no image input); **neither can I**. So I decoded the PNGs to raw
+pixels:
+
+| | damage lab | status lab |
+|---|---|---|
+| distinct colours | **179** | **179** |
+| non-background | white ×87,918 on `(13,15,23)` | white ×86,714 **+ yellow `(224,209,87)` ×1,400** |
+
+**A blank canvas yields 1 colour.** Different md5s, and the **status yellow appears only in the status
+lab** — so the two labs render different things, not the same frame twice. **The rendering half is
+verified.**
+
+**And the gate's own `size > 0` check could not have found a blank screen** — a 14 KB PNG of nothing
+passes it. That is §6's *"a check whose result is the same under both hypotheses"*; T30b replaced it with
+a **colour-count assertion plus a control that collapses it**.
+
+### All four harness items closed, and the write-only rule now has a check
+
+`pnpm feel --lab damage|status` measured **exit 124 (timeout)** — it launched a blocking Vite server. Now
+**exit 0**, headless, printing the rules the labs exist to show. The `PerfCounters` write-only rule had
+**no check** — I proved it by planting a sim counter **read** and watching **24/24 architecture tests stay
+green**. Now:
+`tests/architecture/perf-write-only.{ts,test.ts}`, suite **24 → 28**, and re-running the same experiment
+gives `× no src/sim source reads a perf counter`.
+
+**T29's status-owner fix is now visible in evidence**: the lab prints
+`tick=30 kind=Poison targetIndex=10 amount=5`, and the driver seeds `sourceHandle` and `targetHandle` as
+**different** handles — so the periodic tick provably lands on the **container's owner**, not the applier.
+
+### Three gate conditions measured, and I am not calling M2 gate-passed
+
+| `15` §3.1 M2 gate | Measured | Verdict |
+|---|---|---|
+| **1. Rule coverage** | **42/51**; the 9 uncovered are `R-5.1`–`R-5.5`, `R-5.12`, `R-5.15`–`R-5.17` | **PARTIALLY MET** — every uncovered ID is an **ability** rule whose code is at `sim/abilities/**`, **M3's write scope**; M2's own goal rules are covered 42/42 |
+| **2. Pool non-vacuity, per type** | `DamageInstancePool` **fails correctly**; **`ProjectileStore.despawn` does NOT** — 588/588 green with its release deleted | **NOT MET** — T31 dispatched |
+| **3. Determinism** | 19 tests, same seed + tape → identical hash | **MET** |
+
+**Condition 1 is a roadmap contradiction, not an M2 shortfall.** `15` line 712 demands every `R-5.*` have
+a naming test *in M2*; `15` line 395 assigns `sim/abilities/**` to *M3*; and **M3's Read list is
+`R-9`/`R-10`/`R-16` — `R-5` is not in it.** The nine IDs fall in the seam. **I did not "fix" this by
+writing vacuous M2 tests for M3 rules or by editing the gate to pass** — recorded in
+`M2-gate-condition-1-contradiction.md` as an owner call.
+
+**Condition 2's defect is the same shape as T29's, one layer out:** there, the *leaf* pool had no
+invariant; here the leaf pool has one and **the store's wrapper around it is untested** —
+`grep -rn "despawn(" tests/` returns **nothing**. Found only because I re-ran the mutation I had
+previously *claimed* was satisfied, and because my first regex **silently failed to apply** (588/588
+would otherwise have "confirmed" it).
