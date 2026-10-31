@@ -1507,3 +1507,75 @@ A cross-reference sweep using `^### ` produced **false positives** on `07` and `
 **Three of six passed clean with commands, including the file the dispatch specifically warned about.** The repointing work in `05`, `06` and `08` landed with no dangling pointers in either direction. `17` passed clean in a previous round.
 
 **The gate does not close, and I am not going to argue it closed.** `§9` requires a round with no blocker and no high finding. Six rounds have run; six have produced HIGHs. The honest reading of that base rate is not "the documents are bad" — it is that **every fix round so far has introduced at least one defect of the same kind it was fixing**, and that this is now the most predictable property of the process rather than an anomaly in it.
+
+---
+
+## 25. The retracted class returns, three rounds deep
+
+**Recorded 2026-10-31.** `18-milestone-review.md` §11's certification row has now failed **three consecutive rounds, in three distinct ways.** This section records the third, because it is the most serious finding of the session and because the first two were *supposed* to have been fixed.
+
+### 25.1 Three failures, three ways
+
+| Round | Failure | Nature |
+|---|---|---|
+| `task-35` | Cited `` `07` §3 Lens I `` for the architecture criterion | Named the **wrong document** |
+| `task-42` | Cited the right document as **"§2 (YAML front matter)"** | Named the right document, **invented its contents** (`grep -c 'YAML'` → 0) |
+| `task-43` | Quoted `14` §15.5 as saying *"no browser gate for **M1–M5**"* | **Misquoted the source in the direction it explicitly retracted** |
+
+**Every one of these was found by a review that came after a fix which had itself been verified.** The pattern is not that fixes fail; it is that **each fix is verified against the defect it addresses and not against the claims it leaves untouched.** The row's 25 bare section citations still *assert nothing falsifiable without opening each target* — which is precisely how all three failures survived.
+
+### 25.2 The third failure, and why it is the worst
+
+`18` writes, as a quotation attributed to `14` §15.5:
+
+> *"This section deliberately invents no browser gate for **M1–M5**, and a future reader should not 'close the gap' by adding one."*
+
+```
+$ grep -o 'deliberately invents no browser gate for M1[^.]*\.' docs/design/14-testing.md
+deliberately invents no browser gate for M1**, and a future reader should not "close the gap" by adding one.
+```
+
+**The source says `M1`.** `18` renders it `M1–M5` — inside quotation marks. And `14` is emphatic that the two are **opposite**:
+
+```
+$ grep -o '\*\*M2–M5\*\* \*do\* have a browser surface[^.]*\.' docs/design/14-testing.md
+**M2–M5** *do* have a browser surface — the **§11.3 feel-check harness** …
+```
+
+`14`'s milestone table gives M1 *"No browser evidence. Does not apply."* and M2–M5 a real command row (`pnpm dev` then `pnpm feel`). The distinction is load-bearing in `15` §3.1's playability ladder.
+
+**And `14` carries a tombstone retracting exactly this wording:** *"previously read **'M1–M5 add nothing on screen'**, which was the **pre-harness** form of `15` §3."* `14` also states it *"cite[s] it rather than restating it."*
+
+**So `18` took a retracted string, restored its quotation marks, and attributed it to the document that retracted it.** This is the defect class this register retracted in `§18` — a quoted string attributed to a source that does not contain it — and **it has returned, in a document that was not written by the session that produced `§18`.** That is the important part: `§18`'s retraction did not prevent recurrence, because a retraction in one document does not change how another document is authored.
+
+### 25.3 The widening is systematic, and the document contradicts itself
+
+```
+$ grep -n 'M1–M5' docs/design/18-milestone-review.md
+340: 1. **No milestone has a gate invented for it.** M1–M5's rows carry **headless** surfaces because
+343:    deliberately invents no browser gate for M1–M5, and a future reader should not 'close the gap'
+569:    sharpens it further for M1–M5: their *render is not claimed*, so the honest statement is
+701: `15` §11.8 lists **P3** as a hand-off … `14` §15.5 records M1–M5 as *"does not apply"*
+```
+
+Four sites. **Line 701** quotes `"does not apply"` as covering M1–M5, where `14` attaches it to the **M1 row only**. **Line 350** asserts *"`14` §15.5 says M2–M5 have no browser evidence"* — while §4.2's own table carries M2–M5 rows and `15` §11.5 gives them capture-only rows. **`14` and `15` agree that M2–M5 have a surface; only `18`'s prose denies it**, and `18` contradicts itself between two adjacent sections.
+
+### 25.4 The tell, again — and a refinement
+
+`§22.3` recorded: *"The tell is that the answer is right while all three supports are wrong."* This round sharpens it.
+
+**All 31 section references resolve. Zero dangle.** `AGENTS.md` §2/§4/§5/§6/§8/§9 exist; `14` §12 and §15.1–§15.7 are contiguous; `15` §3.1/§4/§4.1/§5/§6/§7/§8/§11.5–§11.8 exist and §5 really does carry `### M⁻¹` and `### M0`; all five Deferred-item claims hold. **Every check a citation-checker would run passes.**
+
+The support that failed was a **quotation** — the one kind of claim that looks maximally authoritative and is verified least, because a reader who trusts quotation marks does not re-open the source. **A fabricated quotation is the highest-yield defect a document can contain and the lowest-cost to insert.**
+
+### 25.5 What the fix pattern actually achieved
+
+The rule adopted after `task-42` — **replace a description with the target's own heading, quoted verbatim** — worked precisely where it was applied. All **six** `07-ARCHITECTURE-REVIEW.md` descriptions are verbatim matches against the real headings, including the one that had been imprecise. **That part of the row is now checkable by eye and it survived checking.**
+
+**The generalisable lesson:** a claim a reader can verify *by eye, without opening another file* is durable; a claim requiring a lookup is not. The 25 remaining bare citations and the 21 attributed quotations are the un-reformed surface, and the quotation is where the worst defect hid.
+
+### 25.6 Honest state
+
+**Seven rounds, seven sets of HIGH findings. The M⁻¹ gate remains open, and this round I am recording that the row failed for the third time rather than reporting progress.** Three of six files passed clean this round (`05`, `06`, `08`), the `07` fixes verified, and `19` passed the specific trap set for it.
+
+**Two workers have now told me my reference lists were wrong** — this round, the row cites `15` §3.1, §4 and §5, which my brief omitted. That is the eighth coordinator error a worker has caught and the third inside a scope command. **A coordinator who enumerates a reviewer's scope from memory will mis-enumerate it**, and the reviewer's own derivation is the authority.
