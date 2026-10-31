@@ -1,0 +1,106 @@
+# M2 blocking defect D2 — `stepSimulation` does not execute the systems
+
+**Found by T26, verified by the coordinator. This blocks M2's gate.**
+
+## The defect
+
+`AGENTS.md` and `15` §5 both treat `stepSimulation(sim, dtTicks, input)` as **the** simulation step.
+It is not one:
+
+```ts
+// src/sim/bootstrap.ts:326
+export function stepSimulation(sim: Sim, dtTicks: number, input: InputFrame): void {
+  ...
+  for (let i = 0; i < dtTicks; i += 1) {
+    world.tick += 1;
+    if (runTimerAdvances(world.run.phase)) {
+      world.run.runTimeS += 1 / TICKS_PER_SECOND;
+    }
+  }
+}
+```
+
+It advances **the tick counter and the run timer, and nothing else.** The seven registered systems —
+targeting (600), projectile (800), collision (900), damage (1000), health (1100), status-effect (1100),
+cleanup (1300) — are executed only by `REGISTRY.run(sim, input, phase)`, which is invoked **from tests
+via a deep import** (`@/sim/systems/registry`).
+
+## Measured, not inferred
+
+```
+$ grep -rn "REGISTRY.run" src/ --include=*.ts | grep -v "\.test\."
+                                    <- ZERO production callers
+
+callers of REGISTRY.run, by file:
+  tests/unit/combat/damage-system.test.ts     4
+  tests/unit/combat/systemstest.ts            -   (systems.test.ts)
+  tests/unit/combat/health.test.ts           15
+```
+
+**Zero production code calls the systems.** Every M2 rule I verified this session — the `R-6.13` stage
+order, `R-5.6`'s tie-breaks, `R-8.4`'s stacking, `R-7.6`'s death window, `R-5.11`'s pierce — was verified
+by driving `REGISTRY.run` from a test. **None of it is reachable by running the game.**
+
+## What this means for the gate, stated plainly
+
+`15` §5's M2 goal is:
+
+> Damage, statuses, targeting, projectiles and death obey the rulebook, headlessly — **and are visible
+> to a human in the §11.3 feel-check harness, which is this milestone's own evidence that they read on
+> screen.**
+
+**The second half cannot be satisfied, and the first half is weaker than it reads.** The headless suite
+is green, but it is green *about modules*, not about a simulation: `createSim` + `stepSimulation` — the
+pair the determinism suite and every replay depend on — produce a world in which **combat never
+happens**. `pnpm run test:determinism`'s 13/13 passes for the same reason: the golden tape replays a
+tick counter and a timer.
+
+This is `AGENTS.md` §4's *"any value that differs between two runs of the same seed is a defect"* seen
+from the other side — and §6's *"a test that still passes when the implementation body is deleted is a
+defect"*, in its largest possible form: **delete all seven systems and every test except the combat
+unit tests still passes.**
+
+## Why this was not caught earlier — the honest account
+
+Three checks I ran were each correct and each blind to it:
+
+1. **Mutation testing** asked "if I break this rule, does a test fail?" — always answered through
+   `REGISTRY.run`. It proves the *rule* is enforced, never that the rule runs.
+2. **`pnpm run test -- combat`** counts 55 files / 540 tests. Every combat test imports the registry
+   directly, so the count is real but says nothing about the step API.
+3. **The determinism suite** replays through the public API and passes — because with no systems wired,
+   two runs trivially agree.
+
+The generalisable question, and the fourth time this shape has appeared in this project: **for each
+integration point, ask which test would fail if the two halves were never connected.** A suite that
+tests both halves separately cannot answer that.
+
+## The three options
+
+**(A) Wire the systems into `stepSimulation` — recommended.** `stepSimulation` calls
+`REGISTRY.run(sim, input, world.run.phase)` inside its tick loop. One call site; the systems are already
+ordered and phase-masked. This is what the M1 comment at `bootstrap.ts:322-324` already promises
+(*"this entry point is the one they are called from"*) and what `15` §5's write scope implies by
+putting `src/sim/systems/**` in M2.
+
+- **Cost:** small. **Risk:** it changes `stateHash` for any world with live combat entities — the golden
+  tape must be regenerated, and that regeneration is *the* evidence the seam is live.
+- **Scope:** `src/sim/bootstrap.ts` is not in M2's written scope, so **this needs the owner's word or a
+  scope amendment**. It is also arguably M1's seam that M1 delivered half of.
+
+**(B) Expose `REGISTRY.run` on the sim barrel and have the harness call it.** Smallest change, but it
+**institutionalises the defect**: the game's real step path would still not run combat, and render would
+have to drive gameplay itself — a §3 violation ("render never writes gameplay state").
+
+**(C) Defer the harness and report M2 as "complete-sim / unverified-render".** Legal only if the
+headless half is genuinely complete. **It is not** — the headless half is green about modules and empty
+about simulations, so this would be reporting a defect as a limitation.
+
+## Recommendation
+
+**Option (A)**, as an **M2.5 fix that runs before M2's gate is called passed** — the same pattern the
+owner already approved for M0.5. It is the difference between "the combat rules are correct" and "the
+game runs combat", and only the second is what M2's goal claims.
+
+**Raised to the owner as Q-24.** Per §8, if unanswered when I reach the gate, I take **(A)** — the
+smallest reversible option that does not institutionalise the defect — and record it as the owner's call.
