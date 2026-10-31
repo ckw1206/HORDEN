@@ -202,13 +202,17 @@ that will be quietly dropped the first time it is inconvenient.
 
 **A blanket uncertainty statement, stated once and binding on all of §3:** this document was
 written with **no bundle in existence**. CSP directive semantics are sensitive to *what the
-bundler actually emits* — inline runtime chunks, blob workers, `eval` in a dev overlay,
-WASM compilation paths. Therefore every concrete directive list below is a **starting shape, not
-a validated policy**, and each one carries an explicit validation step and the milestone at which
-it must be performed. This is `07-ARCHITECTURE-REVIEW.md` §Reader's note applied literally:
+bundler actually emits* — inline runtime chunks, blob workers, and `eval` in a dev overlay.
+Therefore every concrete directive list below is a **starting shape, not a validated policy**,
+and each one carries an explicit validation step and the milestone at which it must be performed.
+**One thing formerly listed here is no longer uncertain and is deliberately removed from this
+list: the WASM compilation token.** That is settled by the specification, not by the bundle (§3.1's
+WASM note, verified 2026-10-31); only the bundler-emitted half of the policy remains open. This is
+`07-ARCHITECTURE-REVIEW.md` §Reader's note applied literally:
 *"If a lens depends on browser behaviour … the reviewer should state what it is confident of and
 flag the rest rather than asserting."* Where this document is unsure, it says so and names what
-would resolve it — a flagged uncertainty is worth more than a confident error.
+would resolve it — a flagged uncertainty is worth more than a confident error, and a **resolved**
+one should stop being flagged.
 
 ### 3.1 Content Security Policy
 
@@ -221,7 +225,7 @@ application, and what each one is *for*:
 | Directive | Shape | What it constrains | Confidence |
 |---|---|---|---|
 | `default-src` | `'self'` | The fallback for every fetch class not named explicitly. Setting it to `'self'` is what makes the rest of the list a *narrowing* rather than the whole defence. | **High.** Foundational; bundler-independent. |
-| `script-src` | `'self'` + exactly what the WASM runtime requires | Executable code origin. This is the directive that bounds S1 — third-party code cannot be pulled from an origin that is not listed. | **High on intent, LOW on the exact token list** — see the WASM note below. |
+| `script-src` | `'self' 'wasm-unsafe-eval'` | Executable code origin. This is the directive that bounds S1 — third-party code cannot be pulled from an origin that is not listed. The WASM token is required because Rapier compiles WebAssembly and CSP gates that through `script-src` (see the WASM note below). | **High on intent; the WASM token is now specified, not guessed** — see the WASM note below. The bundler-emitted half is what M6 still validates. |
 | `connect-src` | `'self'` | `fetch`/`XHR`/`WebSocket` destinations. This is the directive that bounds **exfiltration** if third-party code is ever compromised: even code that runs cannot post the save to an origin not on the list. | **High**, with one exemption to validate: any dev-server HMR socket. |
 | `worker-src` | `'self'` | Web Workers and shared workers. Relevant because a future multi-threaded sim or WASM threading would spawn workers; today it should be as narrow as the bundle allows. | **Medium** — depends on whether the bundle emits a worker at all. |
 | `img-src` | `'self'` `data:` `blob:` | Textures loaded from the bundle, plus canvas/`data:`/`blob:` sources used by the UI layer. | **Medium.** `blob:` is only needed if the app generates object URLs; validate. |
@@ -230,26 +234,44 @@ application, and what each one is *for*:
 | `base-uri` | `'self'` (or `'none'`) | Prevents a `<base>` tag from re-pointing every relative URL. Cheap, and it closes a real injection amplifier. | **High.** |
 | `form-action` | `'none'` | The app submits no forms. | **High.** |
 
-**The WASM honesty note, which is the part most likely to be got wrong.** A Rapier-based physics
-engine compiles a WebAssembly module at runtime. WebAssembly compilation has historically been
-gated by `script-src`'s `'unsafe-eval'`-family tokens, and browsers introduced narrower tokens
-(`'wasm-unsafe-eval'` and its predecessors) specifically so that WASM could be permitted without
-granting general `eval`. **This document is confident of the direction — WASM needs a
-script-src concession, and the narrow WASM token is preferable to `'unsafe-eval'` — and is *not*
-confident of the exact token set required by the pinned browser at M6.** Browser support for the
-narrow token varies by engine and version, and `14` §15.2 pins one Chromium build precisely so
-that such facts are *measured* rather than assumed.
+**The WASM token requirement — now known from the specification, no longer a guess.** A Rapier-based
+physics engine compiles a WebAssembly module. WebAssembly compilation is governed by **`script-src`**
+(falling back to `default-src` when `script-src` is absent), and the CSP specification defines the
+exact check. Its algorithm **§4.5.1 `EnsureCSPDoesNotBlockWasmByteCompilation(realm)`** reads:
 
+> *"If source-list is non-null, and does not contain a source expression which is an ASCII
+> case-insensitive match for the string `'unsafe-eval'`, and does not contain a source expression
+> which is an ASCII case-insensitive match for the string `'wasm-unsafe-eval'`, then: … If policy's
+> disposition is `enforce`, then set result to `Blocked`. … If result is `Blocked`, throw a
+> `WebAssembly.CompileError` exception."*
+
+**Three conclusions, all normative, all checked 2026-10-31 against
+https://w3c.github.io/webappsec-csp/ (Editor's Draft, 27 October 2026):**
+
+1. **The gate is `script-src`.** The algorithm reads `script-src` first and `default-src` only as a
+   fallback — WASM compilation is not governed by some separate directive.
+2. **`'wasm-unsafe-eval'` is sufficient.** It is a member of the spec's own `keyword-source`
+   production (§2.3.1, alongside `'self'`, `'unsafe-inline'`, `'unsafe-eval'`, `'strict-dynamic'`,
+   `'unsafe-hashes'`), so it is standard CSP and **not** a vendor extension. Either token satisfies
+   the check; the narrow one alone does.
+3. **`'unsafe-eval'` is *not* required for WASM** — in any engine that implements this algorithm.
+   It is the *broader* grant, and MDN records that it *overrides* the narrow token
+   (*"If the `'unsafe-eval'` source keyword is used, then this overrides any occurrence of
+   `'wasm-unsafe-eval'` in the CSP policy"* —
+   https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/script-src).
+   Adding it to satisfy WASM would therefore widen the policy and gain nothing.
+
+**The resulting token set is `script-src 'self' 'wasm-unsafe-eval'`.** This is a **narrowing**, and
+it closes what was previously an open uncertainty rather than leaving it to be discovered at M6.
 Therefore:
 
-- **`'unsafe-eval'` is not the default choice and must not be shipped without a recorded reason.**
-  If it turns out to be required for WASM, that is a finding to record with the browser build
-  that required it and the token that did not work — not a quiet addition to the policy.
-- **The exact `script-src` token list is UNVALIDATED.** What resolves it: at **M6** (the render and
-  presentation milestone, `15` §5, where the real Rapier + three bundle first exists), serve the
-  production build under a report-only policy, attempt a boot, and record the exact console
-  violations. The directive list is then written down from the observed violations, not guessed.
-  **M0** is where the shell can be policed first; **M6** is where the policy becomes real.
+- **`'unsafe-eval'` must not be shipped for WASM.** The earlier position ("not the default choice;
+  do not ship without a recorded reason") stands, and is now stronger: **the specification shows no
+  such reason exists for WASM**, so the contingency is closed rather than merely deferred.
+- **What remains genuinely open is the bundler-emitted half only** — inline runtime chunks, blob
+  workers, and any `eval` in a dev overlay. That is a property of what the bundler emits, and it is
+  what the M6 validation still measures; it is **not** a question about the WASM token. The token is
+  engine-independent and specified; the bundler's output is not.
 - **WebGL does not itself require a CSP concession** to this document's knowledge — WebGL is a
   rendering API reached from permitted script, not a code-loading mechanism. Flagged as
   **assumed, not verified**, because a driver-level fallback path has not been observed here.
@@ -369,10 +391,16 @@ single-player app is therefore to refuse framing outright.
 
 Named mechanisms, both of which should be set because they are defended at different layers:
 
-- **`X-Frame-Options: DENY`** — the older, universally honoured header.
-- **CSP `frame-ancestors 'none'`** — the modern form, and the one that belongs to §3.1's policy.
-  Where both are present, browsers follow the more restrictive; setting both is belt-and-braces
-  and costs nothing.
+**A note on which control is which, because the wording invites a misreading:** the two are **not**
+both required. CSP `frame-ancestors 'none'` is the **normative, sufficient** control in every modern
+browser; `X-Frame-Options: DENY` is **obsolete** — superseded by `frame-ancestors` — and is
+**optional belt-and-braces**, worth setting only because it costs nothing and covers pre-2015
+engines. Where both are present, `frame-ancestors` takes precedence. The CSP specification is
+explicit: *"In order to allow backwards-compatible deployment, the `frame-ancestors` directive
+overrides the `X-Frame-Options` header."* (§6.4.2.2 *Relation to `X-Frame-Options`*,
+https://w3c.github.io/webappsec-csp/#frame-ancestors-and-frame-options — checked 2026-10-31.)
+`frame-ancestors 'none'` alone satisfies §3.4; `X-Frame-Options` is **not** a second requirement,
+and its absence is not a gap.
 
 **What this constrains.** If an embedding feature is ever wanted — a widget, a portal thumbnail, a
 streamer overlay — this header is what stands in its way, and the change is *this policy*, not a
@@ -401,12 +429,25 @@ equivalent**:
 | **HTTP response header** (set by the host/CDN) | **Full.** Every directive in §3.1 is expressible, including `frame-ancestors`, `report-uri`/`report-to`, and `sandbox`. | **The required mechanism.** |
 | **`<meta http-equiv="Content-Security-Policy">`** | **Partial.** `<meta>` CSP **cannot express `frame-ancestors`** — that directive is header-only by specification — and it cannot carry the reporting directives either. | **A fallback for a host that allows no headers. Never the primary mechanism.** |
 
+**The header-only set, from the specification (checked 2026-10-31, https://w3c.github.io/webappsec-csp/):**
+the normative sentence on the directive itself is *"The `frame-ancestors` directive **MUST be
+ignored** when contained in a policy declared via a `meta` element."* (§6.4.2), and the informative
+note in §3.3 *The `<meta>` element* lists the full header-only set: *"The
+`Content-Security-Policy-Report-Only` header is not supported inside a `meta` element. Neither are
+the `report-uri`, `frame-ancestors`, and `sandbox` directives."* The table above is therefore
+correct and complete.
+
 **Three consequences that must not be discovered later:**
 
 1. **`frame-ancestors` silently disappears under `<meta>`.** §3.4's primary modern control is
    header-only. A `<meta>`-delivered policy therefore **cannot** implement §3.4, and leaving
    `X-Frame-Options` unset in that scenario means the app is frameable while looking policed.
-   This is the single most important line in §3.5.
+   This is the single most important line in §3.5. **Worse, and worth stating because it removes a
+   false comfort:** `frame-ancestors` does **not** inherit from `default-src` — *"a policy that
+   declares `default-src 'none'` will still allow the resource to be embedded by anyone"*
+   (§6.4.2, https://w3c.github.io/webappsec-csp/#directive-frame-ancestors, checked 2026-10-31).
+   A default-deny policy therefore gives **no** framing protection at all: `frame-ancestors` must
+   be stated by name, and only a header can state it.
 2. **A `<meta>` policy is baked into the HTML at build time**, so it is identical across
    environments. That is exactly the dev-relaxation trap from §3.1: the dev server's relaxation
    would ship, because `<meta>` has no notion of which build it is in. A header can differ per
@@ -439,6 +480,37 @@ in its solver — a different integration order, a different broadphase threshol
 clamp, a change in how a resting contact is resolved — changes floats, which changes positions,
 which changes the component store, which changes **the hash**.
 
+**The same failure arrives from build configuration, not only from version drift — and this
+document now records the constraint `01` R-16.5 places on the artifact.** Rapier's determinism is
+an **opt-in build variant**, not a property of the name `@dimforge/rapier3d`. Upstream builds its
+published WASM in separate variants from one template: `bindings/typescript/builds/prepare_builds/
+prepare_all_projects.sh` iterates `features=(non-deterministic deterministic simd)`, and
+`.../src/main.rs` maps the **non-deterministic** variant to *no* `enhanced-determinism` feature and
+names its package `rapier3d` — i.e. the package a plain `@dimforge/rapier3d` install resolves to —
+while the **deterministic** variant enables `enhanced-determinism` and is published as
+`rapier3d-deterministic` (https://github.com/dimforge/rapier/tree/master/bindings/typescript/builds/prepare_builds ,
+checked 2026-10-31). Rapier's own documentation agrees that determinism is not the default:
+*"By default, Rapier is locally deterministic … However, doing this on two different computers may
+result in completely different results"*, and cross-platform determinism requires
+*"The `enhanced-determinism` feature of Rapier is enabled"*
+(https://rapier.rs/docs/user_guides/rust/determinism, checked 2026-10-31).
+
+**Therefore the pin in §4.2 is a pin on `@dimforge/rapier3d-deterministic`, not on
+`@dimforge/rapier3d`.** The two are distinct registry artifacts at the same version and ship
+**different** WASM binaries — at `0.21.0`, sha256 `17cfa80e…f1dd4b` (3 082 103 B) for the plain
+package versus `4e9890fd…e97551` (3 105 893 B) for the deterministic one
+(https://registry.npmjs.org/@dimforge/rapier3d , https://registry.npmjs.org/@dimforge/rapier3d-deterministic ,
+checked 2026-10-31). **This is the sharpest version of §4.1's argument:** with a plain install, the
+solver's floating-point behaviour is a property of which *build variant* the registry served, and
+`R-16.5`'s hash can move with no version change and no game-code change at all.
+
+**An honest limit on what this buys.** The deterministic artifact makes Rapier's results
+reproducible **on the pinned artifact**. It does **not** make them bit-identical across engines,
+and this document does not claim it does: `01` R-16.6's exactness caveat governs, and Rapier's own
+transcendentals are pinned to a `libm` implementation rather than the host's `Math`. The
+determinism-bearing build removes the *feature-configuration* divergence; it does not repeal
+R-16.6.
+
 Now the failure mode, which is the whole argument:
 
 > **An unpinned physics engine can change the state hash without anyone changing a line of game
@@ -465,7 +537,7 @@ deliberately.**
 
 | Element | Policy | Where recorded |
 |---|---|---|
-| **Runtime dependencies** | **Exact versions** in `package.json` — no `^`, no `~`, for every package in `10` §5 IR-10's set: `three`, `@react-three/*`, `react`, `zustand`, `idb`, `@dimforge/rapier3d`. | `package.json` |
+| **Runtime dependencies** | **Exact versions** in `package.json` — no `^`, no `~`, for every package in `10` §5 IR-10's set: `three`, `@react-three/*`, `react`, `zustand`, `idb`, and **`@dimforge/rapier3d-deterministic`** — **not** the plain `@dimforge/rapier3d`, which is upstream's *non*-deterministic build (§4.1). | `package.json` |
 | **Build/dev dependencies** | Same treatment for anything affecting emitted output: bundler, TypeScript, the physics typings, the WASM loader if separate. | `package.json` |
 | **Test dependencies** | Already governed by `14` §15.2's precedent. Not re-specified here. | `14` §15.2 |
 | **Lockfile** | `pnpm-lock.yaml` **committed**, with integrity hashes, and CI installing from it (`--frozen-lockfile` or equivalent). An exact `package.json` plus an uncommitted lockfile is not a pin. | repository root |
@@ -758,8 +830,8 @@ trigger is an omission, so every row has one.
 
 | # | Deferred item | Why deferred | The trigger / what resolves it |
 |---|---|---|---|
-| **D1** | **The exact CSP directive list.** §3.1 gives the shape and the directives; the token set (especially `script-src` for WASM) is unvalidated. | No bundle exists, and CSP correctness is a property of what the bundler emits. | **M0** for the shell, **M6** for the real Rapier + three bundle. Serve the production build report-only, boot it, record the violations, write the list from the observations. |
-| **D2** | **The `'wasm-unsafe-eval'` question, and whether `'unsafe-eval'` is required at all.** | This document is confident of the direction (WASM needs a concession; the narrow token is preferable) and not confident of the token set on the pinned browser. | The D1 validation run at M6, against `14` §15.2's pinned Chromium build. **If `'unsafe-eval'` is required, it must be recorded with the build and the failing narrower token — not added silently.** |
+| **D1** | **The bundler-emitted half of the CSP directive list** — *narrowed from "the exact CSP directive list" 2026-10-31.* §3.1's directive shape is settled and the **WASM token is now known from the specification** (§3.1's WASM note). What remains open is only what the *bundler* emits: inline runtime chunks, blob workers, a dev-overlay `eval`. | The WASM token is a specified, engine-independent rule and is **no longer bundle-dependent**; the bundler's emitted output genuinely is, and no bundle exists. | **M0** for the shell, **M6** for the real Rapier + three bundle. Serve the production build report-only, boot it, record the violations, write the list from the observations. **This is now a confirmation of a known expected set, not a discovery.** |
+| **D2** | **CLOSED 2026-10-31 — the WASM `script-src` token.** **Resolved:** the token is **`'wasm-unsafe-eval'`**, and **`'unsafe-eval'` is not required for WASM** in any engine implementing CSP §4.5.1. The policy ships `script-src 'self' 'wasm-unsafe-eval'`. | Was: *"confident of the direction, not of the token set on the pinned browser."* Now settled **normatively by the specification**, which is engine-independent — see §3.1's WASM note. | **Resolved:** https://w3c.github.io/webappsec-csp/ §4.5.1 and §2.3.1 (checked 2026-10-31). **If a future bundle is measured to require `'unsafe-eval'`, that is a new finding to record with the build and the failing narrower token — not a reopening of this item.** |
 | **D3** | **The COOP/COEP decision.** §3.3 states the tradeoff and declines to decide. | `SharedArrayBuffer` has no MVP consumer, and COEP breaks cross-origin loading immediately while the benefit is speculative. | **The moment any work begins on multi-threaded simulation, WASM threading, or a feature whose design names `SharedArrayBuffer`.** That change audits every cross-origin subresource and makes the decision. |
 | **D4** | **Whether a CDN is used at all.** §3.2 recommends against it. | `17` **E9** records that the target hosting environment is an open owner decision on a live system (`AGENTS.md` §7). | The host decision. **If a CDN is adopted, SRI becomes mandatory per §3.2 rule 3, and the build must emit the `integrity` attributes.** |
 | **D5** | **CSP header delivery, and the `<meta>` fallback.** §3.5 asserts header delivery is required. | Whether the chosen host can set response headers is unknown and is exactly what `17` E9 leaves open. | The host decision. **If the host cannot set headers, `frame-ancestors` (§3.4) becomes inexpressible — that is an escalation, not a fallback (see §9, H4).** |
@@ -781,10 +853,13 @@ artifact has one owner and this document is not taking any of these over.
 | **H1** | `AGENTS.md` | **§10** (Running things) | The placeholder command table needs its real values — install, build, test, lint, determinism check. | §8 item 1: **§3.1's CSP validation and §4.3's enforcement assertion cannot be run as commands until this table is real.** This is the hand-off with the longest shadow. |
 | **H2** | `AGENTS.md` | **§4** or a new section | The **exact-pin rule** for the runtime dependency set (§4.2), as a repo-level engineering rule, alongside §4's existing non-negotiables. | This document can state the client's policy; only `AGENTS.md` makes it bind every session. `AGENTS.md` §3 already establishes the principle *"A rule with no check is a rule that will be dropped silently"* — §4.3 supplies the check, `AGENTS.md` should supply the rule. |
 | **H3** | `AGENTS.md` | **§3** (and `10` §6) | A **text-rendering rule** (§6): no `dangerouslySetInnerHTML` or markup-injection sink on dynamic values. Currently stateable only as a lint rule if the repo chooses to add one. | §6's rule is enforced by review and grep today. If it is to be *mechanically* enforced, that is a lint rule and belongs in `10` §6.2's ESLint surface. **Not edited here (I own only `19`).** |
-| **H4** | `17-backend-and-services.md` | **§13.7**, and **E9** in §13.11 | A line recording that **static hosting carries a security requirement, not only a deployment preference:** the host must be able to set CSP (and `X-Frame-Options`) response headers, because `<meta>` CSP cannot express `frame-ancestors` (§3.5). | `17` §13.7 owns the static-hosting verdict and E9 owns the host decision. **`17` is not mine to edit, and E9 is an open owner decision** — this document cannot close it. **This is the most consequential hand-off in this table.** |
+| **H4** | `17-backend-and-services.md` | **§13.7**, and **E9** in §13.11 | A line recording that **static hosting carries a security requirement, not only a deployment preference:** the host must be able to set **CSP** response headers, because `<meta>` CSP cannot express `frame-ancestors` (§3.5) and only a header can. **`X-Frame-Options` is optional** — it is obsolete and superseded, and `frame-ancestors 'none'` alone satisfies §3.4 (§3.4's note, CSP §6.4.2.2). The requirement is **one header capability, not two headers**. | `17` §13.7 owns the static-hosting verdict and E9 owns the host decision. **`17` is not mine to edit, and E9 is an open owner decision** — this document cannot close it. **This is the most consequential hand-off in this table.** |
 | **H5** | `17-backend-and-services.md` | **§13.7 / §3.2** | Confirmation that no credential, signing key or API secret enters the client bundle (§7), and that a third-party API key requirement is a server-side question. | §7 cites `17` §3.2 and §13.7 rather than restating or extending them. The hand-off is a **cross-reference in the other direction**, so a reader arriving at `17` first finds §7. |
 | **H6** | `17-backend-and-services.md` | **§7.3** | No change requested. Recorded because §2.2b adopts T3 as its expiry trigger and this document should be discoverable from the trigger's own section. | — |
 | **H7** | `12-save.md` | **§4.2**, register **E-12.6** | No change requested to the position. §2.2a confirms **E-12.6's recommendation** (cite by section, not line) is followed here and that the line count moved as recorded (`375:` on disk, verified this session). | `12`'s register already asks for this; this document is a second consumer adopting the fix. Recorded so `12`'s owner knows the recommendation has a taker. |
+| **H8** | `10-modules.md` | **§5 IR-10** (and its lint pattern) | **The pin now names `@dimforge/rapier3d-deterministic`, not `@dimforge/rapier3d`** (§4.1/§4.2). IR-10's row and the module-boundary lint's dependency pattern still name the plain package. IR-10 remains correct in *substance* — Rapier is still injected into `sim/physics`, never imported directly — but the package name it sanctions is now the non-deterministic one, and §4.3's enforcement parses the import graph, so the two would disagree. | **`10` is not mine to edit** (§1: a shared artifact has one owner). Raised because a stale sanctioned name in the *owner* of the import boundary is exactly the kind of silent divergence the pin exists to prevent. |
+| **H9** | `docs/deploy.md` | **§1.2 / the security-headers section** | The origin must set, at minimum: `Content-Security-Policy` including `script-src 'self' 'wasm-unsafe-eval'` and `frame-ancestors 'none'`. **`X-Frame-Options` is optional** (§3.4). If the deploy doc's header list is expressed as "both framing headers", correct it to the single sufficient one. | This is the **same requirement as H4** seen from the deployment side, and `docs/deploy.md` is where a person actually writes the header. Named separately because H4 only reaches `17` §13.7's hosting verdict, and the header is set by whoever writes the deploy config. |
+| **H10** | `12-save.md` | **§1.3 durability goal** | Research **E-9**: `12` is silent on `navigator.storage.persist()` (`grep -c 'persist()' docs/design/12-save.md` → **0**), while durable data is **best-effort and evictable by default**. `12` §1.3 frames durability entirely around crash, partial write and corruption. | **Not this document's file, and not a security fix** — recorded here only because this document's author read the research escalation while landing E-5 and is flagging it so it is not lost. `12`'s owner should take it. |
 | **H8** | `14-testing.md` | **§10** / **§15.2** | The exact-pin **enforcement assertion** (§4.3) is an extension of §15.2's existing one-line assertion in the same architecture test. | `14` owns the harness and the browser pin's enforcement. `10` §6.3 is the test's home. **Whichever owner extends it, the assertion is one more iteration over a package list** and reuses an existing mechanism. |
 | **H9** | `15-roadmap.md` | **§5** (M0 and M6 rows) | Two new M0/M6 acceptance items: (a) a production build boots under a **report-only** CSP with the violations recorded; (b) the architecture test asserts exact specifiers for the IR-10 dependency set. | `15` owns the milestone contract format and its acceptance criteria. **A milestone with no gate is not a milestone** (`15` §...). Both items are cheap at M0 and expensive to retrofit. |
 | **H10** | **Owner** (escalation, `AGENTS.md` §7) | — | The **build-environment supply-chain** class (§2.3): CI runner and registry-account credential management. Real, but infrastructure, not client design. | Live system / `AGENTS.md` §7. **Named as out of scope with a destination rather than silently excluded.** |
@@ -806,16 +881,16 @@ nothing).
 | Threat model with in-scope/out-of-scope split | §2.1–§2.3 | **Complete.** Seven in-scope rows, six named out-of-scope classes, and an explicit "the surface is small" statement. |
 | Save-tampering position, cited by section | §2.2a | **Complete.** `12` §4.2 cited by section; the stale line number reproduced (`375:`) rather than assumed. |
 | The expiry trigger for that reasoning | §2.2b | **Complete.** T3 quoted from `17` §7.3; the fix pointed at `17` §9. |
-| CSP position | §3.1 | **Shape complete; exact directive list UNVALIDATED and flagged** (D1, D2). |
+| CSP position | §3.1 | **Shape complete; WASM token resolved from the specification (`script-src 'self' 'wasm-unsafe-eval'`); the bundler-emitted half remains flagged** (D1, D2 closed). |
 | SRI position, and the CDN question | §3.2 | **Complete**, including the explicit statement that SRI does not cover S1. |
 | Cross-Origin position and the COOP/COEP tension | §3.3 | **Tradeoff stated; decision DEFERRED with a named trigger** (D3). |
-| Framing position | §3.4 | **Complete** — never framed, both headers named, and why `sandbox` does not apply. |
-| Where headers are set, and the `<meta>` consequence | §3.5 | **Complete**, including the header-only `frame-ancestors` consequence. |
-| Pinning policy, led by determinism | §4.1–§4.4 | **Complete.** `R-16.5` cited; the pin *mechanism* decided, values deferred (D7). |
+| Framing position | §3.4 | **Complete** — never framed; `frame-ancestors 'none'` is the sufficient control, `X-Frame-Options` is named as optional belt-and-braces, and why `sandbox` does not apply. |
+| Where headers are set, and the `<meta>` consequence | §3.5 | **Complete and spec-verified**, including the header-only `frame-ancestors` consequence and the no-`default-src`-fallback caveat. |
+| Pinning policy, led by determinism | §4.1–§4.4 | **Complete.** `R-16.5` cited, including its physics-artifact constraint; the **determinism-bearing artifact is named** (`@dimforge/rapier3d-deterministic`, §4.1/§4.2); the pin *mechanism* decided, values deferred (D7). |
 | Content-as-data boundary and its trigger | §5 | **Complete.** `11` §2.5's rule cited and extended with the security half. |
 | Text-rendering rule, escape hatch named | §6 | **Complete.** `dangerouslySetInnerHTML` named as the grep target; revisit triggers named. |
 | Client-side secrets rule | §7 | **Complete.** Cites `17` §3.2/§13.7 and designs none of it. |
-| Uncertainties flagged | §3.1, §3.2, §3.3, §3.5, D1–D9 | **Complete.** Five inline uncertainty notes; nine deferred items, each with a trigger. |
+| Uncertainties flagged | §3.1, §3.2, §3.3, §3.5, D1–D9 | **Complete.** The inline WASM uncertainty note in §3.1 is **resolved** (2026-10-31); the remaining inline notes stand. Nine deferred items remain listed, each with a trigger — of these **D2 is closed** and **D1 is narrowed** to the bundler-emitted half. |
 | Escalations and hand-offs | §9 | **Complete.** Ten hand-offs; no other document edited. |
 
 **Citations used, and the one discipline applied throughout:** every number, format and rule ID
