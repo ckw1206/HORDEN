@@ -157,7 +157,7 @@ evidenced** in the session that claims it (`AGENTS.md` §6, §9).
 
 | M | Name | Layers | Primary docs | Exit gate (one line) |
 |---|---|---|---|---|
-| **M⁻¹** | Defect fix round | n/a (docs) | `REVIEW-FINDINGS` | All 6 blockers closed; each fix reviewed by a session that authored neither it nor the register |
+| **M⁻¹** | Defect fix round | n/a (docs) | `REVIEW-FINDINGS` | All **7** blockers closed ~~6~~; each fix reviewed by a session that authored neither it nor the register. *[Corrected 2026-10-31: this gate read "All 6 blockers", inheriting a stale count from `REVIEW-FINDINGS` §10, whose summary row said 6 while §2 carried 7 subsections with 7 distinct IDs. `REVIEW-FINDINGS` §16 rules the authoritative count is **7**, and §14.1 dispositions all 7 as FIXED. See §16 before reading the gate as met — it also records that the independence half of this condition is **not** yet satisfied.]* |
 | **M0** | Boundary and contract freeze | L0, L1, **L4, L6**, tooling | `AGENTS.md`, `charter` §2, `10` | Lint + arch test enforce the layer model; `core` **and** `content` compile; negative import test fails the build; **the canvas shell boots in a browser** — `<pm> run dev` + captured empty canvas |
 | **M1** | Headless deterministic engine | L0, L1, L2, **L3, L5, L6** | `02` §1–§7, `13` §3/§5–6, `01` R-1/R-2/R-16/R-18 | A seeded headless run replays to an identical state hash, twice, in CI; **dev overlay works and is absent from the production build** |
 | **M2** | Combat core | L2, **L4** | `03`, `01` R-5–R-8, **`16` §5, `13` §11.1, `02` §9.1** | Damage/status/targeting rules pass headless unit tests; pools round-trip; **plus the §11.3 feel-check harness and its §11.5 playtest rows** |

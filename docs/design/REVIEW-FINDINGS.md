@@ -432,7 +432,7 @@ Stated plainly, per `AGENTS.md` §6.
 
 | Severity | Count | Where they concentrate |
 |---|---:|---|
-| Blocker | 6 | `/opt/horden` path (GB-01); R-11.1 elite gap (GC-2); evolution schema (G1); frame-budget arithmetic (S1); `sim-bridge` layer breach (LAY-1); `EliteDef` absence (G2); `generateChoices`/`generateOffers` (G3). **§2 has 7 subsections but 6 Blockers**, because R2 (the `[DEFAULT]` marker) was downgraded to Medium on verification: 7 − 1 = 6 |
+| Blocker | ~~6~~ **7** | `/opt/horden` path (GB-01); R-11.1 elite gap (GC-2); evolution schema (G1); frame-budget arithmetic (S1); `sim-bridge` layer breach (LAY-1); `EliteDef` absence (G2); `generateChoices`/`generateOffers` (G3). **[CORRECTED 2026-10-31 — §16.]** This cell read `6` and reconciled it as *"§2 has 7 subsections but 6 Blockers, because R2 … was downgraded: 7 − 1 = 6."* **That arithmetic is wrong**: it subtracts R2 from a set R2 was never in. §2 has **7** subsections carrying **7** distinct IDs (`GB-01`, `GC-2`, `G1`, `S1`, `LAY-1`, `G2`, `G3`), and there is **no R2 subsection anywhere in §2** (`grep -cE '^### 2\.[0-9]+ .*R2'` → **0**). R2's downgrade is real but belongs to a *different* pre-§2 list; it does not reduce §2's count. **The authoritative Blocker count is 7**, which is what §14.1 dispositions and what §16 rules. The `7 − 1 = 6` sentence is this row's third instance of the same failure mode: a summary figure that contradicts the entries it summarises. |
 | High | ~~20~~ **11 enumerated** | Event catalogue (A1–A3), damage-number policy, settings schema, `UiState` fields, lock-on aim feedback, stale notices, `05`'s undeclared events, B7's pipeline stage order. **[CORRECTED 2026-10-31 — §15.]** The figure `20` was never derivable from this file's own text: it counts the *cluster phrases* in this cell, several of which name one ID while implying more. **11** findings carry an explicit High marker in their own entry and are the authoritative set — see §15.2, which lists them. The nine-finding difference is a defect in **this summary row**, not a loss of findings; §15.3 closes it. Read the count from the entries, never from this cell. |
 | Medium | 25 | Rulebook gaps R4–R7 (R2 joining them), determinism S3/S7/S8/S9, B1–B5, D5's 20 stale paths, D6's duplicated XP/Essence |
 | Low | 13 | B6, naming collisions, citation typos, under-enumerated deferred lists |
@@ -1031,3 +1031,55 @@ With §15.3 in force, the §9 test — *"a round produces no blocker and no high
 enumerable set. The remaining open items are the ones in §14.6 that are genuinely about content
 (`A2`/`A3` and `A1`/`A5` re-verification after their writers stopped, and `S3`'s re-attribution),
 not about counting.
+
+---
+
+## 16. Coordinator ruling on the Blocker count — it is 7, and this is the third instance of one failure mode
+
+**Ruled by the coordinator, 2026-10-31.** §10's summary row said **6 Blockers** and reconciled it
+as *"§2 has 7 subsections but 6 Blockers, because R2 … was downgraded to Medium on verification:
+7 − 1 = 6."* That reconciliation is arithmetically invalid, and the count is **7**.
+
+### 16.1 What is actually in §2
+
+`§2` has **7** subsections carrying **7** distinct IDs:
+
+`GB-01` (the charging brief's repo path) · `GC-2` (R-11.1's two elites) · `G1` (the landed
+evolution schema) · `S1` (`13`'s frame-budget arithmetic) · `LAY-1` (the upward import) ·
+`G2` (the second elite's definition path) · `G3` (the `04`↔`05` choice-generation seam).
+
+**There is no `R2` subsection in §2.** Measured: `grep -cE '^### 2\.[0-9]+ .*R2'` → **0**. R2's
+downgrade from Blocker to Medium is a real event recorded elsewhere in this register, but it
+applied to a **different, earlier list** — before §2 was written. Subtracting R2 from §2's
+subsections removes a member the set never contained, which is why the sentence reads as
+coherent while producing the wrong number.
+
+### 16.2 The authoritative count, and where it is used
+
+**7 Blockers**, all **FIXED**, each with a disposition and a proving command in §14.1. Two
+places inherited the stale `6` and are corrected:
+
+- **§10's summary row** — corrected in place with a tombstone.
+- **`15-roadmap.md` §3's M⁻¹ gate** — read *"All 6 blockers closed"*; now **7**, with a dated note.
+  This mattered more than a count usually does: **M⁻¹ is the gate on M0**, so an under-counting
+  gate is a gate that would pass one defect early.
+
+### 16.3 It is the same failure mode three times, and that is the finding worth keeping
+
+Within this one register, three separate summary figures have contradicted the entries they
+summarise:
+
+| # | The summary said | The entries said | Where |
+|---|---|---|---|
+| 1 | 27 stale sites in `05` | **28** — the C16 site was missing from the row although C16's own resolution row names `05` | §3.3's audit table |
+| 2 | 20 High findings | **11** carry a severity in their own entry | §10, ruled in §15 |
+| 3 | 6 Blockers | **7** subsections with 7 IDs | §10, ruled here |
+
+Each was found by counting the entries rather than reading the summary. **The pattern is that
+this register assigns a property in one place and records it in another, and the two drift.**
+§15.3 stated the rule; this section is its third confirmation, and the reason the rule was
+written generally rather than as a fix for one number.
+
+**Standing rule, restated because §16 is where a reader will look:** *a count in this register is
+derivable from the entries it counts, or it is marked unverified.* Reading the summary and
+quoting its figure is the error this rule exists to prevent.
