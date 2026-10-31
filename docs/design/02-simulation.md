@@ -32,7 +32,7 @@ Stated as a hard list:
 
 - **Rendering (L4).** No transform, no animation, no VFX, no camera object, no shake. The sim publishes data; render interpolates it (R-2.12, charter §2.3). Shake budget (R-4.5) and camera framing (R-4.1, R-4.6) are render concerns.
 - **UI (L5).** No React, no Zustand, no HUD text, no upgrade card order owned by UI — UI *presents* sim-provided candidates (R-9.9) but does not compute them.
-- **Persistence (L3 services / `12-save.md`).** The sim emits events; the SaveService decides when to write (R-18.8). The sim never touches IndexedDB.
+- **Persistence (L3 services / `12-save.md`).** The sim emits its lane-S events; the SaveService decides when to write (R-18.8) and is the sole lane-D producer (§8.1.1). The sim never touches IndexedDB, and no sim decision may depend on a lane-D outcome.
 - **Asset loading (L3 services).** A missing asset never alters sim state (R-18.16).
 - **Wall-clock time (L3 clock).** The sim advances only by `dtTicks`; the clock service decides how many ticks a frame is worth and never uses `Date.now` to advance sim state (R-14.5, R-16.3).
 - **OS input capture (L3 input service).** The sim consumes a latched `InputFrame`; sampling is not its job (R-14.6).
@@ -492,21 +492,45 @@ binding on sim code pending a rulebook rule of its own.
 
 ### 8.1 Declaration and mechanics
 
-Events are **the only cross-module signalling** (charter §2.4). Event names and payload types are declared in **`core/events`** (L0), versioned. The sim emits; L3/L4/L5 consumers subscribe. Sim systems never subscribe to their own sink — within-tick triggers are direct calls on the deferred queues (§5.5), so the bus carries no re-entrancy and no ordering hazard back into the sim.
+Events are **the only cross-module signalling** (charter §2.4). Event names and payload types are declared in **`core/events`** (L0), versioned. Sim systems never subscribe to their own sink — within-tick triggers are direct calls on the deferred queues (§5.5), so the bus carries no re-entrancy and no ordering hazard back into the sim.
 
 ```ts
 // core/events/index.ts
 type GameEvent<K extends EventKind = EventKind> = { kind: K; tick: number } & EventPayload<K>;
-type EventSink = { emit<K extends EventKind>(e: GameEvent<K>): void };       // sim side (write)
+type EventSink = { emit<K extends EventKind>(e: GameEvent<K>): void };       // producer side (write)
 type EventSource = { subscribe<K extends EventKind>(k: K, fn: (e: GameEvent<K>) => void): Unsubscribe }; // consumer side (read)
 ```
 
 - **Typed only.** The sink's `emit` is parameterised by the `EventKind` union; there is no string-keyed `emit(anything)`. A new event = one file in `core/events/` + one union entry.
 - **Versioned.** The event catalogue carries a version; a mismatch between a recorded replay's version and the running build is surfaced (paired with R-16.8's content version in the hash seed).
 
+#### 8.1.1 Two producer lanes, and the boundary between them
+
+The catalogue has **two producer lanes**. Lane membership is a property of the event, fixed in §8.2; it is not a choice a caller makes.
+
+- **Lane S (simulation facts).** Produced by L2 `sim` systems during the fixed tick, into the per-tick buffer (§8.3). Lane S is the overwhelming majority of the catalogue.
+- **Lane D (durable-outcome facts).** Produced by exactly **one** named L3 producer — the `SaveService` of `services/save` (`12-save.md`), the only writer of IndexedDB. Lane D exists because durable state changes are *committed outcomes* that only L3 can observe: whether an Essence commit landed, whether a permanent upgrade was bought, whether a creature unlock was written. No sim system can emit them, because at the tick the sim computes a `RunResult` the write has not happened yet (R-18.8, R-15.4). Lane D carries exactly **three** events, enumerated in §8.2.
+
+**The lane rule.** A lane-D event may be subscribed to by L4 `render`, L5 `ui` and L6 `app` — layers *above* L3, so delivery is downward-only and legal under charter §2.3. A lane-D event may **not** be subscribed to by L2 `sim` or L1 `content`, because a sim decision that depends on a save outcome would make the simulation depend on a wall-clock write and break the replay contract (R-16.4, R-16.5). This is why the sim is *not* a consumer of its own durable outcomes: the sim's knowledge of a run's end comes from `RunEnded` (lane S), and the committed Essence it later displays comes from the UI projection (§9.2), never from a lane-D event.
+
+**Lane D is not a second bus.** There is still exactly one `EventKind` union and one declaration site in `core/events` (charter §2.4, §8.5) — that is what keeps a lane-D event type-checked and prevents a rival event vocabulary (which is `08-ui-ux.md`'s stated concern). What differs between the lanes is the **producer**, the **buffer discipline** and the **delivery timing**:
+
+| | Lane S (simulation facts) | Lane D (durable-outcome facts) |
+|---|---|---|
+| Producer | L2 `sim` systems | L3 `services/save` (`SaveService`) only |
+| Buffer | the double-buffered per-tick buffer (§8.3) | **no per-tick buffer**; emitted on commit completion |
+| Timing | once per tick, drained on the next render frame | once per committed transaction (one run settle, one purchase) |
+| Ordering | total order within the tick (§8.4) | statement order within the commit; no tick order |
+| Consumers | L3/L4/L5 | L4/L5/L6 (never L1/L2) |
+| In the state hash | never (R-16.5 hashes sim state, not events) | never |
+
+**Lane-D timing is not tick-deterministic, and that is safe.** A lane-D event's emission instant depends on an IndexedDB transaction completing. It carries no `tick` ordering guarantee and no lane-D event may be hashed, replayed, or read by sim code. Its payload is stated in §8.2 rather than `(kind, tick)`-correlated with the tick buffer, because there is no tick to correlate it with. Consumers must treat a lane-D event as an asynchronous notification about durable state, and read the authoritative value from the durable document or the UI projection — never infer gameplay state from it.
+
+**Why the sink is not opened generally.** One named producer, three named events. A second L3 emitter is a rulebook/catalogue change (§8.2 append + a line here), not a licence: `AGENTS.md` §1 makes this document the owner of the catalogue, and an unlisted emitter would be a free-form global bus by the back door, which §8.5 forbids.
+
 ### 8.2 The event catalogue, grouped by domain
 
-Every event type with its payload fields. Other docs (`03`–`14`) consume these names; they are frozen here.
+Every event type with its payload fields. Other docs (`03`–`14`) consume these names; they are frozen here. **Producers:** everything under Run lifecycle, Entity lifecycle, Combat, Abilities, Progression, Economy/meta, World/stage and Boss is **lane S** (L2 `sim`); the three events under Durable outcomes are **lane D** (L3 `SaveService`). A consumer's layer decides which lane it may subscribe to (§8.1.1). Appending an event is the only way to add one — the groups below are the whole catalogue, and an event named anywhere else in the design set without a row here is a defect in that document, not an event.
 
 **Run lifecycle**
 
@@ -553,6 +577,8 @@ Every event type with its payload fields. Other docs (`03`–`14`) consume these
 | `RerollUsed` | `remaining: u8, tick` |
 | `BanishUsed` | `upgradeDefId, remaining: u8, tick` |
 | `LevelUpSkipped` | `essenceGained: f64, tick` |
+| `XpAwarded` | `amount: f64, convertedToEssence: f64, tick` — one award per tick, summed across every orb collected that tick (`05-progression-meta.md` §2.4 step 4); `convertedToEssence` is non-zero only at the level cap (R-9.6) |
+| `LevelReached` | `level: u16, tick` — one per threshold crossed inside the award tick's loop, so a single multi-threshold award emits several (R-9.7, R-9.8 step 5) |
 
 **Economy / meta**
 
@@ -583,6 +609,16 @@ Every event type with its payload fields. Other docs (`03`–`14`) consume these
 | `BossEnraged` | `handle, tick` |
 | `BossDefeated` | `handle, tier: EnemyTier, tick` |
 
+**Durable outcomes (lane D, §8.1.1)**
+
+Produced only by the L3 `SaveService`, on commit completion, outside the tick buffer. The payloads here are the **authoritative** ones: `05-progression-meta.md` §5.5, §8.2, §9.4 and §10.4 declare these three events with shapes that differ from the rows below; those declarations are the stale side and conform to this table, or the field is added here by a catalogue change. Note that the payload carries no `tick`: a commit has no tick order (§8.1.1).
+
+| Event | Payload |
+|---|---|
+| `RunResultCommitted` | `runId: u32, essenceAdded: f64, newBalance: f64` — emitted after the single settle transaction commits (R-15.4, R-18.8) |
+| `MetaUpgradePurchased` | `upgradeDefId, newLevel: u8, cost: f64, newBalance: f64` — emitted after the purchase transaction commits (R-15.5, R-18.15) |
+| `CreatureUnlocked` | `creatureId, runId: u32` — emitted as part of settle, for each unlock in `RunResult.unlocksEarned` (R-15.7) |
+
 No screen-shake event exists: shake is pure render (R-4.5) and is derived by the render layer from `DamageDealt`/`BossDefeated`/`AbilityFired`. The sim emits gameplay facts, never presentation requests.
 
 ### 8.3 Sync vs queued delivery
@@ -605,6 +641,7 @@ Per charter §2.4 and init brief §15.5: there is **no unstructured global event
 - event names and payloads are declared in exactly one module (`core/events`) and are typed; unknown event names are a type error;
 - the sim's `EventSink` exposes `emit` only (no `on`, no wildcard);
 - consumers subscribe through `EventSource` with an explicit event kind, and a subscription map that names only known kinds;
+- **exactly two producer lanes exist**, both declared in §8.1.1: L2 `sim` (lane S) and the single L3 `SaveService` (lane D). L3's write access is bounded to the three lane-D events enumerated in §8.2 — it is not a general `emit`. No other layer produces events, and no layer outside L0 `core/events` declares an event type;
 - no module may register a listener that re-broadcasts to another global, and no gameplay rule may read another module's state directly instead of an event.
 
 A dependency-cruiser rule forbids any import of `core/events` from a module that also imports a bus implementation outside `core/events`; the architecture test asserts there is exactly one definition of `EventKind`.
@@ -813,7 +850,7 @@ Each rulebook R-ID in this document's scope, mapped to the section implementing 
 | R-1.14 | §2.2, §5.4, §6 | `sim/session` (phase FSM) |
 | R-1.15 | §5.3 (`RunTimer`) | `sim/systems/RunTimer.ts` |
 | R-2.9 | §5.3 (`CollisionSystem`) | `sim/physics` (Rapier adapter for player/env) |
-| R-2.10 | §2.2, §5.3, §12.1 | `sim/spatial/SpatialHash.ts` |
+| R-2.10 | §2.2, §5.3, §12.1 | `sim/spatial/spatial-hash.ts` |
 | R-2.11 | §4.2, §5.2, §7.4 | `sim/ecs` (ascending-index iteration) |
 | R-2.12 | §3.4, §9.1 | `sim/snapshot` (alpha), `render` (blend) |
 | R-3.14 | §5.3 (`PlayerMovementSystem`) | `sim/systems/PlayerMovementSystem.ts` |
@@ -847,7 +884,7 @@ Each rulebook R-ID in this document's scope, mapped to the section implementing 
 | R-16.3 | §7.5 | lint rule; `core/rng`, `core/time` |
 | R-16.4 | §4.2, §5.2, §7.4 | `sim/ecs`, `sim/systems/registry.ts` |
 | R-16.5 | §7.4, §7.4.1, §10.3 | `sim/hash` (`stateHash`) |
-| R-16.6 | §7.4, §7.6 | `core/math`, `sim/content` (XP table), `sim/spatial` (candidate scratch buffer) |
+| R-16.6 | §7.4, §7.6 | `core/math`, `content/balance/xp-curve` (XP table; sim reads it, never ships it), `sim/spatial` (candidate scratch buffer) |
 | R-16.7 | §4.1, §4.2 | `sim/ecs/Entity.ts` (packed handle + free-list) |
 | R-16.8 | §2.2, §7.2, §10.2 | `sim/hash` (content version seed) |
 | R-18.1 | §4.3 | `sim/systems/ProjectileSystem.ts` (hit-set) |

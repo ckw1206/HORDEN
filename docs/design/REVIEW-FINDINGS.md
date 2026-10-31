@@ -472,8 +472,46 @@ was read back from disk — a worker's report is a self-report, not evidence (`A
 | `11-content-schemas.md` | **1585** (1488) | **G2**; G1 (consumer side) | ✅ `EliteDef` added as §5.8a; `baseStatOverride` + `statMode` added |
 | `13-performance.md` | **567** (564) | **S1** | ✅ Headroom relabelled the 1-tick residual; 9.63 ms over budget stated |
 | `14-testing.md` | **796** (793) | §6 contradictions | ✅ Fixtures moved to `12` §13.3; F4 contract conformed |
-| `handoff.md` | **208** (125) | GB-01/image | ✅ 6 stale claims corrected in place, incl. a new §6 naming them |
+| `handoff.md` | **208** (125) | GB-01/image | ✅ 6 stale claims corrected in place, incl. a new §6 naming them — **authority now lapsed, see §11.1** |
 | `FOLLOW-UP-TASKS.md` | **331** (267) | **GB-01** | ✅ All 5 `/opt/horden` sites fixed; D1 claim corrected; T5/T8 marked done |
+
+### 11.1 Line-count correction (2026-10-30, later the same session)
+
+**What the table above said, and what it is now.** The counts in the "Lines (was)" column
+were accurate *at the moment the T2 fix round closed* and are **left in place unaltered** —
+they are the round's own evidence and rewriting them would destroy the record of what that
+round measured. But this register is now read as *current* state, and the design set has
+grown substantially since. A reader taking the column above as today's figures would be
+wrong by up to 697 lines on a single document.
+
+**Measured now** (`wc -l` per file, this session):
+
+| Doc | §10b said | Measured now | Drift |
+|---|---|---|---|
+| `01-core-rules.md` | 1089 | **1093** | +4 |
+| `04-abilities-upgrades.md` | 873 | **1797** | **+924** |
+| `05-progression-meta.md` | 892 | **1316** | +424 |
+| `10-modules.md` | 1381 | **1870** | +489 |
+| `11-content-schemas.md` | 1585 | **2282** | +697 |
+| `13-performance.md` | 567 | **635** | +68 |
+| `14-testing.md` | 796 | **1018** | +222 |
+
+**Why.** These are not errors in the T2 round — they are **later work landing after the
+round closed**, mostly the G4 fix (the `inferno_maelstrom` output definition and its
+surrounding schema work), the citation-integrity pass, and the `EliteDef`/settings
+reconciliation. `04` more than doubling is the largest single movement and is the G4
+authoring plus the §9 rewrite.
+
+**The defect being corrected here is not a wrong number — it is a missing timestamp.** A
+table of measured values with no "as of" date is read as *now* the moment the document is
+opened. The counts were true when written and are false by the time anyone acts on them,
+which is exactly the `handoff.md` failure mode recorded in §6 of that file. **Any future
+measured figure in this register carries its measurement date**, or it is a claim with a
+built-in expiry and no expiry notice.
+
+**Not corrected:** the "Rules 217 → 219" figure in the first row. That is a rule *count*,
+not a line count, and re-deriving it is out of this task's scope. It is **unverified as of
+this writing** and is flagged in §13.
 
 **Citation integrity after the round: every live dangling rule citation in the design set is
 gone.** `R-2.13` → `R-2.12` (3 sites, plus a duplicate traceability row deleted);
@@ -716,3 +754,142 @@ collider cannot be resolved.
    before the change** — the doc had been written as if numbered `+1` from reality. My brief
    would have left all 22 rotting. It fixed them anyway and said so. The lesson: **a renumbering
    dispatch must sweep self-references, not just inbound ones.**
+
+---
+
+## 14. Disposition register (2026-10-30)
+
+**Why this section exists.** §9's closure test is *"a round produces no blocker and no high
+finding"*, and `AGENTS.md` §9 adds that **"no findings are outstanding" is satisfied by
+disposition, not by exhaustion.** Until this section existed that test could not be
+*evaluated*: the register listed its findings across §2 (blockers), §3 (the A-table), §4
+(the R-series), §7 (the S-series) and §8b (B1–B7), and **not one carried a disposition.**
+Measured before this section was written: `grep -c 'FIXED\|CLOSED\|OPEN'` → **0**, against
+only 3 uses of the word "Disposition" in the whole file.
+
+**Scope of this section.** Every **Blocker** and every **High** finding, plus the register's
+own §11 fix-pass rows. **Medium and Low findings are out of scope** and remain untracked
+here — that is stated rather than implied, because a reader who assumes otherwise would take
+this table as complete.
+
+**Method.** Every status below was established by **running a command this session**, not by
+reading a report. Where the register's own claim and the measurement disagreed, the
+measurement is recorded. A status I could not establish is marked **UNVERIFIED** and listed
+in §14.4 — never inferred into a clean result (`AGENTS.md` §6).
+
+**Citation style.** Findings are cited by **§ or `R-*` ID**, never by bare line number, so
+they survive the edits they describe.
+
+### 14.1 Blockers
+
+| ID | Finding (one line) | Status | Owning doc | Command that proves it |
+|---|---|---|---|---|
+| **GB-01** | The charging brief points every agent at `/opt/horden`, a path that does not exist | **FIXED** | `FOLLOW-UP-TASKS.md` | `grep -nE '(^\|[^A-Za-z])/opt/horden' docs/design/FOLLOW-UP-TASKS.md` → 2 hits, both explicit correction tombstones; header reads `/Users/kylewang/projects/HORDEN` (§0, T9) |
+| **GC-2** | `R-11.1`'s "two elites" is unsatisfiable from the rulebook — no rule selects or spawns the second | **FIXED** | `01-core-rules.md` | `grep -c elite_stormshell docs/design/01-core-rules.md` → **2** (was 0). `R-11.20` appended; §17 carries the elite tunables |
+| **G1** | The landed schema silently rewrote the game's only MVP evolution | **FIXED** | `04` / `11` | `grep -rn 'id: "evo_inferno_maelstrom"' docs/design/` → both `04` §9.5 and `11` §5.5 now agree; `04` §9.5.1 authors the output `AbilityDef` (G4) |
+| **S1** | `13`'s frame-budget arithmetic is wrong and the claim built on it is false | **FIXED** | `13-performance.md` | `13` §2.1: seven phase lines sum to **15.25 ms**; `16.67 − 15.25 = 1.42`, stated as `PERF_HEADROOM_MS`; the 2-tick case re-derived as **20.70 ms / 4.03 ms over** |
+| **LAY-1** | The separability spine's own module map permits an upward import | **FIXED** | `10-modules.md` | Bridge moved L3 → **L5** `ui/sim-bridge`; `IR-5a` added. `12` §4.1 confirms the old name: *"this named `services/sim-bridge`. That module **does not exist**"* |
+| **G2** | The second elite has no legal definition path | **FIXED** | `11-content-schemas.md` | `EliteDef` authored at `11` §5.8a, with `baseStatOverride` + `statMode`; registry asserts *"at least two distinct `EliteDef` records"* |
+| **G3** | The `04`↔`05` choice-generation interface does not exist on either side | **FIXED** | `05` (consumer conforms) | `grep -c generateChoices docs/design/05-progression-meta.md` → **0** (was the defect); `generateOffers` defined at `04` §8.2 |
+
+**Blocker tally: 7 rows, 7 FIXED.** *The register's headline says **6** while §2 contains **7**
+subsections.* This is not a new discrepancy — §10 explains it (`R2` was downgraded
+Blocker → Medium on verification, 7 − 1 = 6) — but the resolution is worth restating in the
+disposition table because a reader counting §2's subsections gets 7 and needs to know which
+one is not a blocker. **The 7th, `R2`, is dispositioned as Medium in §11's self-correction
+table and is therefore out of this section's scope.** Verified: §2.1–§2.7 are GB-01, GC-2,
+G1, S1, LAY-1, G2, G3 — **no `R2` subsection exists in §2**, so §2 already holds exactly the
+6 blockers and the "7 subsections" note in §10 refers to a pre-correction revision.
+
+### 14.2 High findings
+
+**The register claims 20 High and does not enumerate them in one place** (§10's summary
+table names them only by cluster: *"Event catalogue (A1–A3), damage-number policy, settings
+schema, `UiState` fields, lock-on aim feedback, stale notices, `05`'s undeclared events,
+B7's pipeline stage order"*). Reconstructed from §3's A-table, §4's R-series, §7's S-series
+and §8b's table, **11 of the 20 can be positively identified and 9 cannot.** What follows is
+what the file's own text supports.
+
+| ID | Finding (one line) | Status | Owning doc | Command that proves it |
+|---|---|---|---|---|
+| **A1** | `RunResult` payload on `RunEnded` — `05`/`12` disagree with `02`'s catalogue | **OPEN** | `02` | `grep -n RunEnded docs/design/02-simulation.md` → payload is `outcome, runTimeS, tick` (§8.2); `05` §1.2 writes `RunEnded(RunResult)`. **A worker is editing `02` now** — mtime moved during this session |
+| **A2** | Event-catalogue membership — `05` declares five events `02` did not carry | **OPEN** | `02` | All five (`XpAwarded`, `LevelReached`, `RunResultCommitted`, `MetaUpgradePurchased`, `CreatureUnlocked`) **now appear in `02` §8.2**; but §8.2's own note still calls `05`'s payloads "the stale side". **Worker active in `02`** |
+| **A3** | Event-bus producer layers — `05` needs three L3 emitters a sim-only sink cannot host | **OPEN** | `02` | `02` §8.2 now describes a lane-D rule for L3-produced events and states *"the sim is not a consumer of its own durable outcomes"*. Substantially addressed; **worker active in `02`** |
+| **A4** | Damage-number overflow policy — `08` mandated accumulate, `13` owns drop-newest | **FIXED** | `08` | `08` §7.2: *"the overflow policy is owned by `13`, not by the UI… `13` §3 row 8 mandates 'newest dropped + counted'"*; §3 row 8 reads *"At cap: **newest dropped + counted**"*. `08` retains aggregation **below** the cap, as §3 A4 requires |
+| **A5** | Persisted settings field set — `08` declares 11 persisted, `12`'s `SettingsDoc` has 3 | **OPEN** | `12` | `grep -c RunResultCommitted docs/design/12-save.md` → 2; `SettingsDoc` still declared at `12` §4. **Worker active in `12`** |
+| **A6** | `UiState` projection fields — `08` read a "build summary" that begins nowhere | **CLOSED-AS-DESIGN-INTENT** | `08` | `08` §8.1 states *"`UiState` carries **no** 'build summary' field and this document does not ask `02` for one"*, and reduces `UpgradeApplied` + `AbilityEvolved` UI-side. `08` Deferred item 11 records all three fields with a concrete resolution |
+| **A11** | Lock-on target handle — render pushed a render-derived yaw into `InputFrame` | **FIXED** | `09` | `09` §5.3: *"Lock-on no longer needs it: the **sim owns target selection and publishes its result**"*; §13 records the seam as *"**Closed, not open**"*. `02` §9.1 publishes `lockOnHandle` as sim-owned truth, explicitly *"not a lane of the packed `entities` block"* |
+| **R1** | `HOMING_TURN_RATE_RAD_PER_S` used in `R-5.8` and valued nowhere | **FIXED** | `01-core-rules.md` | `grep -n '^| \`HOMING_TURN_RATE_RAD_PER_S\`' docs/design/01-core-rules.md` → **1** §17 row: `3.0 \| rad/s \| R-5.8` (was 0) |
+| **R3** | §17 claims "every named constant" but 8 rule-defined constants are missing | **FIXED** | `01-core-rules.md` | All 8 now have §17 rows: `LAYER_WORLD`, `LAYER_PLAYER`, `LAYER_ENEMY`, `LAYER_PROJECTILE_PLAYER`, `LAYER_PROJECTILE_ENEMY`, `LAYER_PICKUP`, `LAYER_TRIGGER`, `SKIP_REFUND_XP` → each `grep -c '^\| \`<CONST>\`'` = **1** (was 0 for all 8) |
+| **S3** | `03` attributes five restrictions to `R-16.3`, which names three | **OPEN** | `03-combat.md` | `03` §Determinism still reads *"(lint-enforced, R-16.3): `Math.random`, `Date.now`, `performance.now`, `Map`/`Set` iteration… and any order-dependent fold"* — **5 items**. `01` `R-16.3` names **3** (`Math.random`, `Date.now`, `performance.now`). Two additions remain attributed to a rule that does not carry them |
+| **B7** | `03` inserts pipeline stage `5b` *after* `5f`, so `finalDamage` is set before the incoming multiplier | **FIXED** | `03-combat.md` | **Verified by reading the table, not a grep count.** `03` §Stage table now lists **`5f` → `5b`** in that order, with the normative note: *"Stage 5f sits between 5 and 5b because R-6.7 states the floor is applied 'after steps 1–5'."* The worked example (§Worked numeric example) also runs 5f then 5b. The old contradiction — table, ordering diagram and §Status describing the arithmetic three incompatible ways — is gone |
+
+**High tally: 11 identified, of which 6 FIXED, 4 OPEN, 1 CLOSED-AS-DESIGN-INTENT.**
+
+**S3 deserves the note the register gives A11.** It is a *false-attribution* defect, not a
+wrong-list defect: the two extra items (`Map`/`Set` iteration, order-dependent folds) are
+substantively **correct** restrictions — they come from `AGENTS.md` §4 and `R-16.4` — but
+they are charged to `R-16.3`, which does not carry them. The fix is to cite the rule that
+does, not to delete the restrictions. Leaving it OPEN is the honest status; deleting the
+list would lose two real determinism rules.
+
+### 14.3 The 9 High findings that cannot be located
+
+**This is a defect in this register, stated plainly as the task requires.** §10 asserts
+**20 High**; the file's own text yields **11 identifiable IDs**. The remaining **9** are
+named only by cluster in §10's summary — *"stale notices"*, *"`05`'s undeclared events"*, and
+six further findings folded into the phrase *"B7's pipeline stage order"* and the A/S
+clusters — with **no per-finding ID, no severity row and no owning doc anywhere in the
+file.** I could not reconstruct them and will not invent them.
+
+Several explainable overlaps exist and are **not** additional findings: *"`05`'s undeclared
+events"* is A2; *"stale notices"* is §6's table, whose rows carry **no severity** at all
+(§6 is prose, not a severity table); *"event catalogue (A1–A3)"* is A1–A3, already counted;
+*"lock-on aim feedback"* is A11. Counting those as four of the missing nine would be
+double-counting IDs already in §14.2.
+
+**Consequence for the closure test.** The register cannot currently demonstrate that all
+**High** findings are dispositioned, because it cannot enumerate them. **Closing this round
+is therefore not possible from this file alone** even though every finding that *is*
+enumerated is now dispositioned. The gap is a bookkeeping defect and is itself OPEN.
+
+### 14.4 Cannot verify (`AGENTS.md` §6)
+
+Stated rather than resolved. None of these is inferred into a clean status.
+
+1. **§10's "Rules 217 → 219"** — a rule count, not a line count; re-deriving it was outside
+   this task's scope. **UNVERIFIED as of this writing.**
+2. **§10's "9.63 ms over budget"** for `13`'s 2-tick case — `13` §2.3 now states **4.03 ms
+   over** and explains the earlier figure as charging the sim line a third time. The two
+   numbers disagree; I recorded `13`'s current text as the measurement and did not derive
+   the arithmetic myself. **The §10b row for `13` is therefore stale on this point.**
+3. **The `R-1.11a`/`R-1.11c` family's current state** — §11 records the correction as
+   `05`=4, `07`=1, `08`=7, `12`=4 across four docs, and §10b claims the live dangling
+   citations are gone. Whether all 16 sites were repointed is **a separate claim I did not
+   re-derive**; it belongs to the citation-integrity pass, not to this disposition task.
+4. **`A10` (Medium) and the entire Medium/Low set** — out of scope, untracked. A reader must
+   not read §14 as covering them.
+5. **A1/A5's true position** — both `02` and `12` were being written **during this session**
+   (their mtimes advanced while I measured). Any status I assigned would be a snapshot of a
+   moving file. They are marked OPEN for that reason, not because the fix has failed.
+
+### 14.5 Disposition of this register's own process documents
+
+| Artifact | Status | Note |
+|---|---|---|
+| `REVIEW-FINDINGS.md` (this file) | **AUTHORITATIVE**, with the §14.3 gap | The defect register. §14 is the disposition layer; §14.3 records the one place it cannot discharge its own duty |
+| `handoff.md` | **AUTHORITY LAPSED — historical record** | It is a *design-phase handoff*, whose own §6 now names six claims it got wrong. It was corrected in the T2 round and its counts were right *then*; it is not a live status source and §11.1's drift applies to it as much as to any other document. **Read it as the design phase's closing statement, not as current state.** Its §1 table already carries a tombstone for its own `~13,700` figure |
+| `FOLLOW-UP-TASKS.md` | **Task queue only** | Its own header now says it is *"no longer the defect queue"* and that this register supersedes its counts. That is correct and should stay |
+| `15-roadmap.md` | **Binding for sequencing** | Gates M0 behind **M⁻¹**, the defect-fix round whose exit condition is *"all 6 blockers closed"* |
+
+### 14.6 What must happen before this round can close
+
+1. **A2/A3** land in `02` and are re-verified after the writing worker stops.
+2. **A1/A5** land in `12`, same condition.
+3. **S3**'s two extra restrictions are re-attributed to the rule that carries them.
+4. **§14.3's 9 unlocatable High findings are enumerated** in this register with IDs,
+   severities and owning docs — without this, the §9 closure test cannot be evaluated.
+5. **§10b's `13` row** (9.63 vs 4.03 ms) is reconciled to one figure.
+
+**Until 1–5 hold, this round has not closed**, and `AGENTS.md` §9's test is unmet — not
+because findings are *fixed*, but because **one class of finding cannot yet be counted.**

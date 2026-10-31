@@ -51,9 +51,9 @@ interface DamageInstance {
   ignoresAttackerPools: boolean;       // R-2.6: true for hazard ticks (no attacker)
 
   // --- working value (mutated only by pipeline stages) ---
-  working: number;                     // the running Dn value
+  working: number;                     // the running Dn value, through every stage up to and including 5b
   wasCrit: boolean;
-  finalDamage: number;                 // post step 5 (+ floor, R-6.7) value
+  finalDamage: number;                 // the pipeline output: set ONCE, after the last multiplier (5b), never before
   absorbed: number;                    // shield absorption (step 6, R-7.3)
   healthDamage: number;                // finalDamage − absorbed, ≥ 0
   overkill: number;                    // R-6.9
@@ -95,8 +95,8 @@ The pipeline is a fixed sequence of pure-ish stages over one `DamageInstance`. T
 | 3 | crit roll | R-6.1, R-6.3 | `working`, `critChance`, `critMultiplier`, `critEligible`, `STREAM_COMBAT` | `working = D2 × (crit ? mult : 1)`; sets `wasCrit` | crit chance/multiplier from all sources |
 | 4 | defender DR | R-6.1, R-6.4, R-7.4 | `working`, defender `damageReduction` (clamped) | `working = D3 × (1 − DR)` | armour, temporary buffs, passive DR |
 | 5 | defender resistance | R-6.1, R-6.5, R-6.6 | `working`, `element`, defender `resistance[element]` (clamped) | `working = D4 × (1 − resist)` | per-element resistance; weakness (negative) amplifies |
-| 5f | minimum floor | R-6.7 | `working` | `working = max(MIN_DAMAGE, working)`; sets `finalDamage` | — |
-| 5b | incoming multiplier | R-8.7 | `working`, defender live Shock/Vulnerability stacks | `working = D5 × (1 + 0.15×shockStacks + 0.25×vulnStacks)` (boss stacks halved per R-12.10) | Shock, Vulnerability; **not** DR |
+| 5f | minimum floor | R-6.7 | `working` | `working = max(MIN_DAMAGE, working)` | — |
+| 5b | incoming multiplier | R-8.7 | `working`, defender live Shock/Vulnerability stacks | `working = D5 × (1 + 0.15×shockStacks + 0.25×vulnStacks)` (boss stacks halved per R-12.10); **sets `finalDamage` = `working`** | Shock, Vulnerability; **not** DR |
 | 6 | shield absorb | R-6.1, R-7.3 | `working`, defender `shield`, `bypassShield` | sets `absorbed`, `healthDamage`; decrements shield | shield from all sources; DoT bypasses |
 | 7 | apply | R-6.1, R-6.9 | `healthDamage`, defender `health` | reduces health to `≥ 0`; sets `overkill` | — |
 | 8 | events + triggers | R-5.14, R-6.12 | the resolved instance | `DamageDealt` emitted; trigger queue filled | on-hit/on-damaged registrations |
@@ -104,14 +104,16 @@ The pipeline is a fixed sequence of pure-ish stages over one `DamageInstance`. T
 
 Notes binding the implementation:
 
-- **Stage 5f sits between 5 and 5b because R-6.7 states the floor is applied "after steps 1–5".** The incoming multiplier is always `≥ 1` (Shock and Vulnerability only add), so floor-then-multiply and multiply-then-floor agree; placing it at 5 honors the rulebook's wording literally. Shields and hazard ticks are subject to the same floor (R-6.7); the floored value simply flows forward.
+- **The two sub-stages `5f` and `5b` are this document's local labels for the two operations that `01` places between its step 5 and its step 6; they are not new pipeline steps and they do not renumber anything.** `R-6.1`'s authoritative table lists steps `0`–`9` and neither of these has a step number of its own; `R-6.7` says the floor applies *"After steps 1–5"* and `R-8.7` says the amplifier is *"applied between pipeline steps 5 and 6 as a distinct stage"*. Read together, `01` fixes the order as **step 5 → floor → amplifier → step 6**, and that is exactly the order implemented here. `5f` precedes `5b`.
+- **`finalDamage` is set exactly once, at `5b`.** `R-6.1` defines the instance's output as *"a single float `finalDamage`"*, and `R-6.9` (overkill) and `R-6.10` (the determinism invariant) are both defined on that identifier. Since the `R-8.7` amplifier is a multiplier that runs *after* the floor, the floor alone cannot be the output: naming `finalDamage` at the floor would publish a value that a later stage then changes. `working` therefore carries the running value through every stage, and `finalDamage` is assigned only after the last multiplier. Everything downstream (shield absorb, apply, overkill, `DamageDealt.amount`) reads `finalDamage`.
+- **The floor cannot be crossed afterwards, and the argument holds under `R-8.7`'s actual caps.** The amplifier `M = 1 + 0.15×shockStacks + 0.25×vulnStacks` is a sum of non-negative terms, so `M ≥ 1` for every reachable stack count — the stack caps (3 Shock, 3 Vulnerability, R-8.3) bound it from above at `M = 2.2`, and `R-12.10`'s boss halving only lowers it toward 1. There is no negative path: `R-8.3` defines both effects as *"+X% damage taken"* with no weakening variant. A floor applied before `M` is therefore still a floor after it — `max(MIN_DAMAGE, D5) × M ≥ MIN_DAMAGE × M ≥ MIN_DAMAGE`. Floor-then-multiply and multiply-then-floor give the same result, so placing the floor first honors `R-6.7`'s wording at no cost to the invariant. Shields and hazard ticks are subject to the same floor (R-6.7); the floored value simply flows forward.
 - **Stage 2 is one pool, evaluated once** (R-6.2). The implementation sums nothing into `working` incrementally; it multiplies `D1` by a precomputed product `pctPool`. The product is computed in the same ascending source order every time (see §4, Stat and modifier model) so float accumulation is deterministic (R-16.4).
 - **Stage 3 rolls exactly once** and never for hazard ticks or DoT ticks (R-6.3); those construct instances with `critEligible = false`. The roll consumes one draw from `STREAM_COMBAT` only when `critEligible` is true — an ineligible instance consumes no draw, keeping stream position independent of eligibility-independent conditions.
 - **Hazard ticks** (R-2.6) construct instances with `sourceHandle = null` and `ignoresAttackerPools = true`, so stages 1–3 are skipped and the raw `baseDamage` enters at stage 4.
 
 ### Ordering guarantee
 
-> Given an instance, exactly one pass over stages 0→9 executes, in that order, synchronously, within one tick. No stage may recurse, no stage may re-enter the pipeline, and any damage a trigger wants to deal is enqueued for the next tick (R-5.14, R-18.6).
+> Given an instance, exactly one pass over `01`'s stages 0→9 executes, in that order, synchronously, within one tick, with this document's two local sub-stages `5f` (floor, R-6.7) and `5b` (incoming multiplier, R-8.7) executing between step 5 and step 6 in that order. No stage may recurse, no stage may re-enter the pipeline, and any damage a trigger wants to deal is enqueued for the next tick (R-5.14, R-18.6).
 
 The system-level order that *drives* the pipeline within a tick is the combat slice of `R-14.3`:
 
@@ -146,14 +148,14 @@ Attacker = player, ability = a Fire projectile. Defender = a normal enemy.
 | 3 | crit | `critChance = 0.25`, roll `0.11 < 0.25` → crit, `critMultiplier = 2.0` | `53.82 × 2.0` | `107.64` (`wasCrit = true`) |
 | 4 | DR | defender `damageReduction = 0.20` | `107.64 × (1 − 0.20)` | `86.112` |
 | 5 | resistance | defender `resistance[Fire] = −0.25` (weakness) | `86.112 × (1 − (−0.25))` | `107.64` |
-| 5f | floor | `MIN_DAMAGE` = 1.0 | `max(1.0, 107.64)` | `107.64` → `finalDamage = 107.64` |
-| 5b | incoming mult | defender has 1 Shock stack (+15%), 2 Vulnerability stacks (+50%) | `107.64 × (1 + 0.15 + 0.50) = 107.64 × 1.65` | `177.606` |
+| 5f | floor | `MIN_DAMAGE` = 1.0 | `max(1.0, 107.64)` | `107.64` (`working`; **`finalDamage` not set yet**) |
+| 5b | incoming mult | defender has 1 Shock stack (+15%), 2 Vulnerability stacks (+50%) | `107.64 × (1 + 0.15 + 0.50) = 107.64 × 1.65` | `177.606` → **sets `finalDamage` = 177.606** |
 | 6 | shield | defender `shield = 50` | `absorbed = min(50, 177.606) = 50`; `healthDamage = 177.606 − 50` | `absorbed = 50`, `healthDamage = 127.606` |
 | 7 | apply | `healthBefore = 100` | `health = max(0, 100 − 127.606) = 0`; `overkill = max(0, 127.606 − 100)` | `health = 0`, `overkill = 27.606` |
 | 8 | events | — | emit `DamageDealt { amount: 177.606, overkill: 27.606, wasCrit: true, element: Fire, … }` | — |
 | 9 | death | `health == 0` | defender enters `DYING`; `EntityDied` fires; attacker on-kill triggers, defender on-death effects, drops (R-5.14) | — |
 
-The `DamageDealt.amount` is `finalDamage` (the instance magnitude entering shields, R-6.1/R-6.12); `overkill` follows R-6.9 measured against the damage that actually reached health, which reduces to `finalDamage − healthBefore` when `absorbed = 0`.
+The `DamageDealt.amount` is `finalDamage` (the instance magnitude entering shields, R-6.1/R-6.12) — here `177.606`, the value set at `5b`, **not** the `107.64` produced by the floor at `5f`. `overkill` follows R-6.9 measured against the damage that actually reached health, which reduces to `finalDamage − healthBefore` when `absorbed = 0`.
 
 ---
 
