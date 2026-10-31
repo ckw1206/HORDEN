@@ -150,3 +150,38 @@ describe("stepSimulation runs the registered systems (D2 seam, task 27)", () => 
     expect(harness.sim.world.queues.damage.length).toBe(1);
   });
 });
+
+// R-1.15: runTimeS accumulates ONLY in RUN_ACTIVE and BOSS_INTRO. Reviewer 91
+// found the gate was tested in the positive direction only — mutating
+// `runTimerAdvances` to `return true` left the suite green. These tests pin both
+// directions, so a gate that always advances (or never advances) fails.
+describe("stepSimulation R-1.15 run timer gate, both directions", () => {
+  it("advances runTimeS in the phases R-1.15 allows (RUN_ACTIVE, BOSS_INTRO)", () => {
+    for (const phase of ["RUN_ACTIVE", "BOSS_INTRO"] as const) {
+      const harness = simForSeam();
+      harness.sim.world.run.phase = phase;
+      harness.step(60);
+      // 60 whole ticks of 1/60 s is exactly one second — the gate is open here.
+      expect(harness.sim.world.run.runTimeS).toBeCloseTo(1, 12);
+    }
+  });
+
+  it("does NOT advance runTimeS in the phases R-1.15 excludes", () => {
+    // Every phase the session type has other than the two the rule allows. If the
+    // gate were mutated to always-true these would advance and fail; if it were
+    // always-false the positive case above would fail.
+    for (const phase of [
+      "BOOTSTRAP",
+      "LEVEL_UP",
+      "PAUSED",
+      "REGION_TRANSITION",
+      "RUN_RESULTS",
+    ] as const) {
+      const harness = simForSeam();
+      harness.sim.world.run.phase = phase;
+      harness.step(60);
+      expect(harness.sim.world.run.runTimeS).toBe(0);
+      expect(harness.sim.world.tick).toBe(60); // the tick still advances
+    }
+  });
+});
