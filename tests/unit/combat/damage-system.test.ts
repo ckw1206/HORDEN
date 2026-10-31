@@ -6,8 +6,11 @@
 import { describe, expect, it } from "vitest";
 import { REGISTRY } from "@/sim/systems/registry";
 import { DamageQueue, createDamageInstance, runPipeline } from "@/sim/combat";
+import { healthStoreFor } from "@/sim/systems/health-system";
+import { triggerBusFor } from "@/sim/systems/damage-system";
 import { makeSim } from "../../harness/make-sim";
 import { createFixtureSpec } from "../../harness/content-fixture";
+import type { EntityHandle } from "@/core/ids";
 
 function simForDamage() {
   return makeSim({
@@ -127,5 +130,68 @@ describe("DamageSystem registration (02 §5.3)", () => {
     inst.ignoresAttackerPools = true;
     runPipeline(inst, simForDamage().sim.world.rng.STREAM_COMBAT);
     expect(inst.finalDamage).toBeCloseTo(5, 12);
+  });
+});
+
+describe("R-5.14 trigger ordering wired into DamageSystem", () => {
+  it("R-5.14: a lethal drain emits DamageDealt before EntityDied and fires the attacker's on-kill", () => {
+    const harness = simForDamage();
+    const { sim, drainEvents } = harness;
+    const attacker = sim.world.handles.alloc();
+    const defender = sim.world.handles.alloc();
+    const store = healthStoreFor(sim.world);
+    const record = store.recordFor(defender);
+    record.maxHealth = 10;
+    record.health = 10;
+
+    const seq: string[] = [];
+    const bus = triggerBusFor(sim.world);
+    bus.register(attacker, { kind: "on_kill", ownerSourceId: "u", effectRef: "e" }, () =>
+      seq.push("on_kill"),
+    );
+
+    const inst = createDamageInstance();
+    inst.sourceHandle = attacker;
+    inst.targetHandle = defender;
+    inst.abilityId = "fire-bolt" as NonNullable<typeof inst.abilityId>;
+    inst.element = "Physical";
+    inst.baseDamage = 999;
+    inst.pctPool = 1;
+    sim.world.queues.damage.enqueue(inst);
+
+    REGISTRY.run(sim, sim.world.input, "RUN_ACTIVE");
+
+    // The ordering: DamageDealt (step 1) precedes EntityDied (step 4), and the
+    // attacker's on-kill (step 4) fired after the death event.
+    const events = drainEvents();
+    const dealtAt = events.findIndex((e) => e.kind === "DamageDealt");
+    const diedAt = events.findIndex((e) => e.kind === "EntityDied");
+    expect(dealtAt).toBeGreaterThanOrEqual(0);
+    expect(diedAt).toBeGreaterThan(dealtAt);
+    expect(seq).toEqual(["on_kill"]);
+  });
+
+  it("R-5.14: a kill is observed once — HealthSystem does not double-fire EntityDied after DamageSystem", () => {
+    const harness = simForDamage();
+    const { sim, drainEvents } = harness;
+    const defender = sim.world.handles.alloc();
+    const store = healthStoreFor(sim.world);
+    const record = store.recordFor(defender);
+    record.maxHealth = 10;
+    record.health = 10;
+
+    const inst = createDamageInstance();
+    inst.sourceHandle = 1 as EntityHandle;
+    inst.targetHandle = defender;
+    inst.abilityId = "fire-bolt" as NonNullable<typeof inst.abilityId>;
+    inst.baseDamage = 999;
+    inst.pctPool = 1;
+    sim.world.queues.damage.enqueue(inst);
+
+    // DamageSystem (order 1000) observes the death and latches the DYING clock;
+    // HealthSystem (order 1050) then sees the latched clock and fires nothing.
+    REGISTRY.run(sim, sim.world.input, "RUN_ACTIVE");
+
+    expect(drainEvents().filter((e) => e.kind === "EntityDied")).toHaveLength(1);
   });
 });
