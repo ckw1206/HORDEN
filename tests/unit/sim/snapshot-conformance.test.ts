@@ -181,6 +181,30 @@ describe("02 §9.1 — no allocation on the publisher path (AGENTS.md §4, Defec
     }
   });
 
+  it("reuses each buffer's player object (no per-frame player allocation)", () => {
+    // The previous test could not see a per-frame `new player` object: it only
+    // checked the typed-array views. This asserts object identity, so a regression
+    // to `snapshot.player = { … }` — one allocation per frame on the render path —
+    // fails here (AGENTS.md §4, Defect 3).
+    const stores = new Map<string, unknown>([
+      ["Transform", transformStore(new Map<number, StubRow>([[7, { x: 1, y: 0, z: 1, rotY: 0 }]]))],
+    ]);
+    const sim = simStub(stores, handlesStub(new Map([[7, 0]])));
+
+    const first = publishRenderSnapshot(sim as never, 0);
+    const second = publishRenderSnapshot(sim as never, 0);
+    // Double-buffered: there are exactly two player objects, one per buffer. Every
+    // later publish must return one of these two, never a fresh object.
+    const players = new Set<object>([first.player, second.player]);
+    expect(players.size).toBe(2);
+    for (let i = 0; i < 100; i += 1) {
+      const next = publishRenderSnapshot(sim as never, 0);
+      expect(players.has(next.player), "a fresh player object was allocated").toBe(true);
+      // And the fields are still refreshed, not frozen at construction.
+      expect(next.player.grounded).toBe(true);
+    }
+  });
+
   it("reports a capacity grow, and keeps identity, when a batch exceeds capacity", () => {
     const stores = new Map<string, unknown>([
       ["Transform", transformStore(new Map<number, StubRow>([[7, { x: 1, y: 0, z: 1, rotY: 0 }]]))],

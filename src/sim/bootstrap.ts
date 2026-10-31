@@ -34,7 +34,7 @@
 import type { ContentRegistry } from "@/content/registry";
 import type { RunMode, SessionPhase } from "@/core/content-enums";
 import type { EventSink } from "@/core/contracts";
-import { createPerfCountersStore, type PerfCounterSink } from "@/core/perf";
+import { createPerfCounterChannel, type PerfCounterSink } from "@/core/perf";
 import type { InputFrame } from "@/core/input";
 import type { RngFactory, RngStreams } from "@/core/rng";
 import type { Vec3 } from "@/core/math";
@@ -243,10 +243,12 @@ export interface Sim {
    * hashed (`R-16.5` folds the world; a counter that moved the state hash would
    * make profiling non-deterministic). Sim code increments it; nothing in `sim`
    * reads it (`13` §11.4) — the snapshot publisher refreshes the derived counts
-   * once per published frame, and the overlay reads them through `core/perf`'s
-   * frozen copy. Typed as `PerfCounterSink`, not `PerfCounters`: only
-   * `void`-returning set methods are reachable, so a sim read is a compile error
-   * (T34 Fix 3 — a type-level guarantee, not a text scan).
+   * once per published frame, and the overlay reads them from the channel's
+   * store. Typed as `PerfCounterSink` **and enforced at runtime**: the value is
+   * the bare sink facade from `createPerfCounterChannel` — five `void` setters,
+   * no counter field, no `snapshot`, no store reference — so neither a direct
+   * read (a compile error) nor a cast (`as unknown as PerfCounters`, `.counters`,
+   * `.snapshot`, `Object.values`) can yield a counter (T37 Fix 1).
    */
   readonly perf: PerfCounterSink;
 }
@@ -326,6 +328,6 @@ export function createSim(deps: SimDeps): Sim {
     clock: deps.clock,
     events: deps.events,
     targetRequests: [],
-    perf: createPerfCountersStore(),
+    perf: createPerfCounterChannel().sink,
   };
 }
