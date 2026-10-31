@@ -38,7 +38,7 @@ export class StatusStore {
     const index = idx(handle);
     const existing = this.findIndex(index);
     if (existing >= 0) return this.entries[existing]!.container;
-    const container = new StatusContainer();
+    const container = new StatusContainer(handle);
     const entry: StatusEntry = { index, handle, container };
     // Insert keeping ascending index order (deterministic traversal, R-16.4).
     let at = 0;

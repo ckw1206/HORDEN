@@ -90,6 +90,20 @@ export class StatusContainer {
   /** `R-8.6`: the tick the Freeze-Immunity flag clears; `-1` when not immune. */
   private freezeImmunityUntil = -1;
 
+  /**
+   * The entity this container belongs to — the **status owner**. A container
+   * sits on the entity whose statuses it holds, so periodic damage (`R-8.5`) and
+   * on-apply arcs (`R-8.3`) must be dealt to *this* handle, never to
+   * `StatusInstance.sourceHandle` (who applied the status — a different entity
+   * when the applier is not the target). `0` when constructed without an owner
+   * (a bare test container).
+   */
+  private readonly ownerHandle: EntityHandle;
+
+  constructor(ownerHandle: EntityHandle = 0 as EntityHandle) {
+    this.ownerHandle = ownerHandle;
+  }
+
   /** The monotonic creation ordinal the next instance receives (`R-8.1`). */
   get instanceCount(): number {
     return this.nextId;
@@ -269,7 +283,7 @@ export class StatusContainer {
   ): StatusApplyArgs {
     return {
       instance,
-      targetHandle: instance.sourceHandle ?? (0 as EntityHandle),
+      targetHandle: this.ownerHandle,
       nowTick,
       nearestEnemyWithin: hooks?.nearestEnemyWithin ?? (() => null),
       dealDamageTo: hooks?.dealDamageTo ?? (() => undefined),
@@ -284,16 +298,11 @@ export class StatusContainer {
   ): StatusTickArgs {
     return {
       instance,
-      targetHandle: instance.sourceHandle ?? (0 as EntityHandle),
+      targetHandle: this.ownerHandle,
       nowTick,
       tickDamage,
       dealDamage: (damage: number, element: Element, bypassShield: boolean): void => {
-        hooks.dealDamageTo(
-          instance.sourceHandle ?? (0 as EntityHandle),
-          damage,
-          element,
-          bypassShield,
-        );
+        hooks.dealDamageTo(this.ownerHandle, damage, element, bypassShield);
       },
     };
   }
@@ -301,7 +310,7 @@ export class StatusContainer {
   private expireArgs(instance: StatusInstance, nowTick: number): StatusExpireArgs {
     return {
       instance,
-      targetHandle: instance.sourceHandle ?? (0 as EntityHandle),
+      targetHandle: this.ownerHandle,
       nowTick,
       onFreezeExpired: (): void => this.grantFreezeImmunity(nowTick),
     };
