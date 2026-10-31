@@ -77,3 +77,52 @@ on it — so shipping the struct without its check ships the easy half.
 3. **Do not claim M2's browser evidence is machine-verified.** `14` §15.5's M2 row is capture-only by
    design, so the judged thing (does a hit read?) stays **owner-accepted** — and the gate wording must
    say that, not imply a verified render.
+
+
+---
+
+## I verified the render myself, because T30 could not — and the pixels are real
+
+T30 said plainly: *"I could not view the produced PNGs (this model has no image input), so I did not
+visually confirm the lab renders non-blank pixels."* **I have no image input either**, so instead of
+eyeballing them I **decoded the PNGs to raw pixels** — a stronger check than looking, and one that
+produces a number.
+
+| | damage lab | status lab |
+|---|---|---|
+| size | 1288×1500, 15,208 B | 1288×1500, 14,529 B |
+| distinct colours | **179** | **179** |
+| background | `(13,15,23)`, 95.3% | `(13,15,23)`, 95.3% |
+| prominent non-background | **white `(255,255,255)` — 87,918 px** | **white 86,714 px** |
+| | | **yellow `(224,209,87)` — 1,400 px** |
+
+**A blank or solid canvas would yield 1 distinct colour.** These yield **179**, with tens of thousands of
+lit pixels above a dark background. **The labs genuinely render.**
+
+**And they render *different* things** — which is the part that matters, because two labs that produced
+the same frame would be fake evidence:
+
+- the two PNGs have **different md5s** and differ in 2,586 decompressed byte positions, so they are not
+  copies;
+- the **status lab carries 1,400 px of yellow `(224,209,87)`** that the damage lab does not — the status
+  effect tint, absent from the damage run.
+
+**So the harness's rendering half is real and I have measured it.** The earlier statement in this file
+that "the module could render is not evidence that it did" now has an answer: **it did.**
+
+## Two things are still wrong, and neither is the rendering
+
+1. **The screenshots are at `artifacts/playtest/M2-*.png`, not `docs/evidence/M2/`.** `artifacts/` is a
+   gitignored scratch directory, so **the evidence is not committed and will not survive** — which
+   defeats `14` §15's "named artifact read back from disk". They must move to `docs/evidence/M2/`.
+2. **The capture is only a `size > 0` assertion.** The spec comments even concede it:
+   *"A zero-byte PNG is the vacuous artifact §15.2's gate forbids."* But a **14,529-byte PNG of a blank
+   screen passes that check** — `size > 0` cannot distinguish a rendered lab from a black rectangle.
+   **This is the exact §6 pattern: a check whose result is the same under both hypotheses.** Now that I
+   have pixel measurements, the browser spec can assert something real — a **distinct-colour count** or a
+   **non-background pixel count** — and that assertion must be accompanied by a **control that changes
+   it** (§6: test both directions).
+
+**This is the one place where T30's honesty outran its verification**: it correctly labelled the capture
+as capture-only per `14` §15.5, but it also wrote a vacuity check (`size > 0`) that reads as
+stronger than it is. The fix is to make the assertion able to fail.
