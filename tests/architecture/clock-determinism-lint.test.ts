@@ -40,5 +40,8 @@ describe("negative control -- a planted wall-clock read in services/clock must f
     const after = eslint(PLANTED);
     expect(after.status, "a wall-clock read in services/clock must fail lint").not.toBe(0);
     expect(after.stdout, "the planted Date.now must be reported").toContain("no-restricted");
-  });
+    // The test spawns two `eslint` processes; under a full parallel run that
+    // exceeds the 5 s default. The budget is raised so a slow-but-correct lint is
+    // not reported as a failure (the assertions are unchanged).
+  }, 30_000);
 });

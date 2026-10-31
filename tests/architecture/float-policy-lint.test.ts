@@ -13,7 +13,8 @@
 //
 // The probe is fed to `eslint` on stdin with `--stdin-filename src/sim/<probe>.ts`,
 // so the config's `src/sim/**` override applies without writing a file into the
-// tree.
+// tree. All rows go in ONE lint invocation (line-numbered), so the test costs one
+// subprocess rather than one per row.
 import { describe, expect, it } from "vitest";
 import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
@@ -24,33 +25,6 @@ const REPO = resolve(import.meta.dirname, "../..");
 interface Row {
   readonly expr: string;
   readonly mustFail: boolean;
-}
-
-/** Lint one sim expression string and return whether ESLint flagged it. */
-function lintFlagsSim(expr: string): boolean {
-  const source = `export const probe = ${expr};\n`;
-  let out: string;
-  try {
-    out = execFileSync(
-      "pnpm",
-      [
-        "exec",
-        "eslint",
-        "--no-ignore",
-        "--stdin",
-        "--stdin-filename",
-        "src/sim/__float_policy_probe.ts",
-        "--format",
-        "json",
-      ],
-      { cwd: REPO, input: source, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"] },
-    );
-  } catch (err) {
-    // ESLint exits non-zero when it reports an error; the JSON is still on stdout.
-    out = (err as { stdout?: string }).stdout ?? "";
-  }
-  const parsed = JSON.parse(out) as Array<{ messages: Array<{ ruleId: string | null }> }>;
-  return parsed.some((f) => f.messages.some((m) => m.ruleId === "no-restricted-syntax"));
 }
 
 /**
@@ -90,10 +64,54 @@ const TABLE: readonly Row[] = [
   { expr: "Math.exp(1)", mustFail: true },
 ];
 
-describe("R-16.6 float policy — enforced as an allow-list by lint", () => {
-  for (const row of TABLE) {
-    it(`${row.mustFail ? "rejects" : "permits"} \`${row.expr}\` in src/sim`, () => {
-      expect(lintFlagsSim(row.expr)).toBe(row.mustFail);
-    });
+/** Lint every row in one `src/sim`-scoped pass; return the 1-based flagged lines. */
+function lintRowLines(): Set<number> {
+  // Row `i` (0-based) is on source line `i + 1`.
+  const source = TABLE.map((row, i) => `export const probe${i} = ${row.expr};`).join("\n") + "\n";
+  let out: string;
+  try {
+    out = execFileSync(
+      "pnpm",
+      [
+        "exec",
+        "eslint",
+        "--no-ignore",
+        "--stdin",
+        "--stdin-filename",
+        "src/sim/__float_policy_probe.ts",
+        "--format",
+        "json",
+      ],
+      { cwd: REPO, input: source, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"] },
+    );
+  } catch (err) {
+    // ESLint exits non-zero when it reports an error; the JSON is still on stdout.
+    out = (err as { stdout?: string }).stdout ?? "";
   }
+  const parsed = JSON.parse(out) as Array<{
+    messages: Array<{ ruleId: string | null; line: number }>;
+  }>;
+  const lines = new Set<number>();
+  for (const f of parsed) {
+    for (const m of f.messages) {
+      if (m.ruleId === "no-restricted-syntax") lines.add(m.line);
+    }
+  }
+  return lines;
+}
+
+describe("R-16.6 float policy — enforced as an allow-list by lint", () => {
+  it("the table of Math expressions gets the expected verdict from the real linter", () => {
+    const flagged = lintRowLines();
+    const mismatches: string[] = [];
+    TABLE.forEach((row, i) => {
+      const flaggedThis = flagged.has(i + 1);
+      if (flaggedThis !== row.mustFail) {
+        mismatches.push(
+          `${row.expr}: expected ${row.mustFail ? "fail" : "pass"} but lint ${flaggedThis ? "flagged" : "passed"}`,
+        );
+      }
+    });
+    expect(mismatches, "R-16.6 allow-list verdict mismatches").toEqual([]);
+  });
 });
