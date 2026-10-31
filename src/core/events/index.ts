@@ -161,7 +161,12 @@ export interface EventPayload {
   BossDefeated: { handle: EntityHandle; tier: EnemyTier };
   // Durable outcomes (lane D, §8.1.1) — no tick
   RunResultCommitted: { runId: number; essenceAdded: number; newBalance: number };
-  MetaUpgradePurchased: { upgradeDefId: UpgradeDefId; newLevel: number; cost: number; newBalance: number };
+  MetaUpgradePurchased: {
+    upgradeDefId: UpgradeDefId;
+    newLevel: number;
+    cost: number;
+    newBalance: number;
+  };
   CreatureUnlocked: { creatureId: CreatureId; runId: number };
 }
 
@@ -176,7 +181,10 @@ export const LANE_D_EVENTS: readonly EventKind[] = [
 ];
 
 /** A tick-stamped lane-S event; `tick` is added by the envelope, never by the payload. */
-export type GameEvent<K extends EventKind = EventKind> = { kind: K; tick: number } & EventPayload[K];
+export type GameEvent<K extends EventKind = EventKind> = {
+  kind: K;
+  tick: number;
+} & EventPayload[K];
 
 /** Unsubscribe handle returned by `EventSource.subscribe` (`02` §8.1). */
 export type Unsubscribe = () => void;

@@ -6,7 +6,14 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync, readdirSync } from "node:fs";
 import { join, relative } from "node:path";
-import { importEdges, layerOf, sourceFiles, findCycle, type Edge, type Layer } from "./import-graph";
+import {
+  importEdges,
+  layerOf,
+  sourceFiles,
+  findCycle,
+  type Edge,
+  type Layer,
+} from "./import-graph";
 
 function toPosix(p: string): string {
   return p.split("\\").join("/");
@@ -71,9 +78,7 @@ describe("architecture -- layer boundaries (10 §5, IR-0…IR-12)", () => {
   });
 
   it("IR-3a: services reach sim only type-only and only through sim/index", () => {
-    const svcToSim = edges.filter(
-      (e) => layerOf(e.from) === "services" && layerOf(e.to) === "sim",
-    );
+    const svcToSim = edges.filter((e) => layerOf(e.from) === "services" && layerOf(e.to) === "sim");
     const bad = svcToSim.filter((e) => e.to !== "src/sim/index.ts" || !e.typeOnly);
     expect(bad, fmt(bad)).toEqual([]);
   });
@@ -93,7 +98,10 @@ describe("architecture -- layer boundaries (10 §5, IR-0…IR-12)", () => {
         !e.from.startsWith("src/services/save/") &&
         LANE_D.some((k) => readFileSync(e.from, "utf8").includes(`"${k}"`)),
     );
-    expect(emitters.map((e) => e.from), "only services/save may emit a lane-D event").toEqual([]);
+    expect(
+      emitters.map((e) => e.from),
+      "only services/save may emit a lane-D event",
+    ).toEqual([]);
   });
 
   it("IR-4a: L1 content and L2 sim never name a lane-D event", () => {
@@ -125,8 +133,14 @@ describe("architecture -- layer boundaries (10 §5, IR-0…IR-12)", () => {
           `IR-4a cannot be verified against a payload that is not declared there`,
       ).not.toBeNull();
       const body = m![0];
-      expect(body.length, `${k}'s declaration anchor is too short to be substantive`).toBeGreaterThan(20);
-      expect(body, `${k} is a lane-D event and must carry no \`tick\` (02 \u00a78.1.1)`).not.toMatch(/\btick\b/);
+      expect(
+        body.length,
+        `${k}'s declaration anchor is too short to be substantive`,
+      ).toBeGreaterThan(20);
+      expect(
+        body,
+        `${k} is a lane-D event and must carry no \`tick\` (02 \u00a78.1.1)`,
+      ).not.toMatch(/\btick\b/);
     }
   });
 
@@ -154,7 +168,9 @@ describe("architecture -- layer boundaries (10 §5, IR-0…IR-12)", () => {
     const offenders = sourceFiles("src")
       .filter((f) => /^src\/(sim|content)\//.test(f))
       .filter((f) =>
-        /Math\.random|Date\.now|performance\.now|setTimeout|setInterval/.test(readFileSync(f, "utf8")),
+        /Math\.random|Date\.now|performance\.now|setTimeout|setInterval/.test(
+          readFileSync(f, "utf8"),
+        ),
       );
     expect(offenders).toEqual([]);
   });

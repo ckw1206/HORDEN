@@ -72,7 +72,8 @@ export function findDiscriminatorBranches(sourceText: string, file: string): Dis
 
   const lineOf = (node: ts.Node): number =>
     sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1;
-  const textOf = (node: ts.Node): string => sourceText.slice(node.getStart(sf), node.end).slice(0, 80);
+  const textOf = (node: ts.Node): string =>
+    sourceText.slice(node.getStart(sf), node.end).slice(0, 80);
 
   const visit = (node: ts.Node): void => {
     if (ts.isSwitchStatement(node) && discriminatorProp(node.expression)) {
@@ -96,10 +97,7 @@ export function findDiscriminatorBranches(sourceText: string, file: string): Dis
       if (isEquality) {
         const lhsDisc = discriminatorProp(node.left);
         const rhsDisc = discriminatorProp(node.right);
-        if (
-          (lhsDisc && isStringLiteral(node.right)) ||
-          (rhsDisc && isStringLiteral(node.left))
-        ) {
+        if ((lhsDisc && isStringLiteral(node.right)) || (rhsDisc && isStringLiteral(node.left))) {
           found.push({
             file,
             line: lineOf(node),
@@ -117,6 +115,10 @@ export function findDiscriminatorBranches(sourceText: string, file: string): Dis
 }
 
 /** E2: a switch whose clauses mention `assertNever` is exhaustive and sanctioned. */
-function switchHasAssertNever(node: ts.SwitchStatement, sourceText: string, sf: ts.SourceFile): boolean {
+function switchHasAssertNever(
+  node: ts.SwitchStatement,
+  sourceText: string,
+  sf: ts.SourceFile,
+): boolean {
   return sourceText.slice(node.getStart(sf), node.end).includes("assertNever");
 }

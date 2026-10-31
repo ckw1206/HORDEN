@@ -86,7 +86,12 @@ export function resolveSpecifier(fromFile: string, spec: string): string {
 
   if (hasExtension(spec)) return toPosix(base);
 
-  for (const cand of [`${base}.ts`, `${base}.tsx`, join(base, "index.ts"), join(base, "index.tsx")]) {
+  for (const cand of [
+    `${base}.ts`,
+    `${base}.tsx`,
+    join(base, "index.ts"),
+    join(base, "index.tsx"),
+  ]) {
     const rel = toPosix(relative(".", cand));
     try {
       readFileSync(rel);
@@ -111,8 +116,7 @@ export function fileEdges(fromFile: string): Edge[] {
   const edges: Edge[] = [];
   const visit = (node: ts.Node): void => {
     const isImport = ts.isImportDeclaration(node);
-    const isExport =
-      ts.isExportDeclaration(node) && node.moduleSpecifier !== undefined;
+    const isExport = ts.isExportDeclaration(node) && node.moduleSpecifier !== undefined;
     if (isImport || isExport) {
       const decl = node as ts.ImportDeclaration | ts.ExportDeclaration;
       const specNode = decl.moduleSpecifier;
