@@ -25,8 +25,11 @@ module.exports = {
       comment: "IR-0: core is the leaf; it imports only itself + stdlib.",
       from: { path: "^src/core/" },
       to: {
+        // No `type-only`/`type-import` exemption: with tsPreCompilationDeps on,
+        // listing them would let a type-only upward import (e.g. core -> render)
+        // pass IR-0. core is the leaf for type-only imports too.
         pathNot: "^src/core/",
-        dependencyTypesNot: ["core", "npm", "type-only", "type-import"],
+        dependencyTypesNot: ["core", "npm"],
       },
     },
     {
@@ -57,14 +60,28 @@ module.exports = {
       severity: "error",
       comment: "IR-3: services import only core + content (+ type-only sim RunResult).",
       from: { path: "^src/services/" },
-      to: { pathNot: "^src/(core|content|services)/", dependencyTypesNot: ["core", "npm"] },
+      to: {
+        // Type-only edges are exempt here because IR-3a sanctions
+        // services -> sim/index as type-only; that edge is enforced separately
+        // and precisely by `services-sim-type-only` below. render/ui/app stay
+        // banned for type-only too, via `services-no-render-ui-app`.
+        pathNot: "^src/(core|content|services)/",
+        dependencyTypesNot: ["core", "npm", "type-only"],
+      },
+    },
+    {
+      name: "services-sim-barrel-only",
+      severity: "error",
+      comment: "IR-3a: services may reach sim only through sim/index.ts (type-only).",
+      from: { path: "^src/services/" },
+      to: { path: "^src/sim/", pathNot: "^src/sim/index\\.ts$" },
     },
     {
       name: "services-sim-type-only",
       severity: "error",
-      comment: "IR-3a: services may reach sim only as type-only, from sim/index.",
+      comment: "IR-3a: services may reach sim/index only as a type-only import.",
       from: { path: "^src/services/" },
-      to: { path: "^src/sim/", dependencyTypesNot: ["type-only"] },
+      to: { path: "^src/sim/index\\.ts$", dependencyTypesNot: ["type-only"] },
     },
     {
       name: "services-no-render-ui-app",
@@ -158,6 +175,10 @@ module.exports = {
   options: {
     doNotFollow: { path: "node_modules" },
     tsConfig: { fileName: "tsconfig.json" },
+    // Type-only imports (`import type`) are invisible to dependency-cruiser
+    // unless this is on; without it a type-only upward import is never checked
+    // (10-modules.md §6.1's snippet omits it — see the hand-off in the report).
+    tsPreCompilationDeps: true,
     enhancedResolveOptions: {
       exportsFields: ["exports"],
       conditionNames: ["import", "require", "node", "default"],
