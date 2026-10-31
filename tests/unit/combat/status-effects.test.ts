@@ -183,17 +183,40 @@ function tickInstance(target: EntityHandle, amount: number, element: Element, by
 }
 
 describe("Poison bypasses shields, Burn does not (R-7.3)", () => {
-  it("R-7.3: on an identical shielded target, Poison's tick bypasses the shield and Burn's is absorbed", () => {
-    // Identical target: shield 50, same S. Only the kind differs.
-    const poison = tickInstance(1 as EntityHandle, POISON_TICK_FRACTION * 100, "Earth", true);
-    runPipeline(poison, combatRng());
-    const burn = tickInstance(1 as EntityHandle, BURN_TICK_FRACTION * 100, "Fire", false);
-    runPipeline(burn, combatRng());
+  it("R-7.3: Poison's tick bypasses the shield while Burn's is absorbed — bypass read from the effect modules", () => {
+    // Drive the bypass flag through each effect module's own `onTick`, so a
+    // module that passes the wrong `bypassShield` is what this test catches.
+    // (A fixture that hardcodes `bypass` would pass even if the module were
+    // wrong — the mirror danger `AGENTS.md` §6 warns about.)
+    function tickThroughModule(kind: "Poison" | "Burn"): { absorbed: number; healthDamage: number } {
+      const container = new StatusContainer();
+      const target = 1 as EntityHandle;
+      let result = { absorbed: 0, healthDamage: 0 };
+      const hooks: StatusWorldHooks = {
+        nearestEnemyWithin: () => null,
+        dealDamageTo: (_t, amount, element, bypass) => {
+          const inst = tickInstance(target, amount, element, bypass);
+          runPipeline(inst, combatRng());
+          result = { absorbed: inst.absorbed, healthDamage: inst.healthDamage };
+        },
+      };
+      container.applyStatus(
+        kind,
+        { sourceHandle: SOURCE, sourceDamage: 100, nowTick: 0, element: "Physical" },
+        hooks,
+      );
+      // Advance to the kind's first tick interval: Burn 30, Poison 60.
+      container.tick(kind === "Burn" ? 30 : 60, hooks);
+      return result;
+    }
 
-    // Poison: shield untouched, all damage reaches health.
+    const poison = tickThroughModule("Poison");
+    const burn = tickThroughModule("Burn");
+
+    // Poison: shield untouched, all damage reaches health (bypass=true in the module).
     expect(poison.absorbed).toBe(0);
     expect(poison.healthDamage).toBeCloseTo(POISON_TICK_FRACTION * 100, 12);
-    // Burn: shield absorbs the (small) tick entirely.
+    // Burn: shield absorbs the (small) tick entirely (bypass=false in the module).
     expect(burn.absorbed).toBeCloseTo(BURN_TICK_FRACTION * 100, 12);
     expect(burn.healthDamage).toBeCloseTo(0, 12);
     // The two numbers differ, so neither a both-bypass nor a neither-bypass
