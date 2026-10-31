@@ -2,7 +2,12 @@ import { test, expect } from "@playwright/test";
 import { mkdirSync, writeFileSync, statSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { assertCanvasPainted, assertNoGameSurface, assertNoErrors, collectErrors } from "./m0-canvas.assert";
+import {
+  assertCanvasPainted,
+  assertNoGameSurface,
+  assertNoErrors,
+  collectErrors,
+} from "./m0-canvas.assert";
 
 /**
  * `[M0]` — the browser half of 15-roadmap.md §5 M0, per 14-testing.md §15.5's

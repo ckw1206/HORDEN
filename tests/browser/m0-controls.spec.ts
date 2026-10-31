@@ -1,0 +1,74 @@
+import { test, expect, type Page } from "@playwright/test";
+import { assertM0Surface, collectErrors } from "./m0-canvas.assert";
+
+/**
+ * `14-testing.md` §15.4's vacuity controls for the M0 row. §15.4 is explicit
+ * that a browser gate is only a gate if it **fails** when the surface is absent:
+ * a spec that passes against a blank page is asserting nothing and must be
+ * rewritten. These two tests run the *real* `assertM0Surface` helper from
+ * `m0-canvas.assert.ts` and require it to reject; they do not restate the
+ * assertions, so what they keep live is exactly what the milestone spec asserts.
+ *
+ * Both carry the `@M0` tag, because §15.4 schedules the controls with the row
+ * they keep live rather than running them once.
+ */
+
+/** Rejects if the M0 assertions pass on this page — i.e. if the gate is vacuous. */
+async function expectM0SurfaceAbsent(page: Page, addErrorListener: boolean): Promise<void> {
+  const diagnostics = addErrorListener ? collectErrors(page) : { errors: [] };
+  await expect(
+    assertM0Surface(page, diagnostics),
+    "the M0 spec must FAIL when its surface is absent; passing here means it asserts nothing",
+  ).rejects.toThrow();
+}
+
+test.describe("[M0] browser vacuity controls (14 §15.4)", () => {
+  test("@M0 blank-page control: the M0 assertions fail on an empty document", async ({ page }) => {
+    // A server serving an empty document: the app bundle never runs. §15.4's
+    // procedure is "run each spec against a server serving an empty document".
+    await page.route("**/", (route) => {
+      void route.fulfill({ contentType: "text/html", body: "<!doctype html><title></title>" });
+    });
+    await page.goto("/");
+    // Prove the control variable actually varied (AGENTS.md §6): if the real app
+    // were served despite the route, the control would pass or fail for the
+    // wrong reason. The empty document has no canvas and no app script.
+    await expect(page.locator("canvas")).toHaveCount(0);
+    await expect(page.locator("script[src='/src/app/main.tsx']")).toHaveCount(0);
+    await expectM0SurfaceAbsent(page, true);
+  });
+
+  test("@M0 boot control: the M0 assertions fail once the canvas is deleted", async ({ page }) => {
+    // The app boots normally, then its expected surface is deleted. §15.4 names
+    // `window.__horden` deletion because that was the M0 surface it expected;
+    // M0's real surface today is the canvas (`14` §15.5's M0 row), so the
+    // control deletes that instead — the point is to delete the asserted
+    // surface, not a particular element name.
+    await page.goto("/");
+    await expect(page.locator("canvas")).toHaveCount(1);
+    await page.evaluate(() => {
+      document.querySelector("canvas")?.remove();
+    });
+    await expectM0SurfaceAbsent(page, true);
+  });
+
+  test("@M0 boot control: the assertions fail when the canvas is stripped of its WebGL2 context", async ({
+    page,
+  }) => {
+    // A stronger boot control: the canvas element survives but is not the
+    // WebGL2 surface M0 claims. A spec that only checked "a canvas exists"
+    // would pass here, which is the vacuity this control exists to catch.
+    await page.goto("/");
+    await expect(page.locator("canvas")).toHaveCount(1);
+    await page.evaluate(() => {
+      const original = document.querySelector("canvas");
+      if (original !== null) {
+        const placeholder = document.createElement("canvas");
+        placeholder.width = original.width;
+        placeholder.height = original.height;
+        original.replaceWith(placeholder);
+      }
+    });
+    await expectM0SurfaceAbsent(page, true);
+  });
+});

@@ -84,10 +84,10 @@ export async function assertCanvasPainted(page: Page): Promise<void> {
  * surface. `15` §5 M0's deliverable is "its rendered output is a single flat
  * background colour", so a bare `<canvas>` with a live but never-drawn context
  * (which reads back transparent) must fail this. The WebGL canvas is composited
- * onto a 2D canvas with `drawImage` and read back there, because the WebGL
- * drawing buffer is not preserved after compositing; the read is of what a
- * visitor would actually see. Samples the centre and two off-centre pixels; a
- * painted background makes all three equal and opaque.
+ * onto a 2D canvas with `drawImage` and read back there, so the read is of what
+ * a visitor would actually see rather than of the WebGL drawing buffer directly.
+ * Samples three pixels (a corner, the centre and the opposite corner); a painted
+ * background makes all three equal and opaque.
  */
 async function assertFlatBackground(canvas: Locator): Promise<void> {
   const samples = await canvas.evaluate((el) => {
@@ -111,7 +111,9 @@ async function assertFlatBackground(canvas: Locator): Promise<void> {
   });
   expect(samples, "the canvas must be readable as an image to sample").not.toBeNull();
   const [first, ...rest] = samples as number[][];
-  expect(first?.[3], "the background must be opaque, not an unpainted transparent canvas").toBe(255);
+  expect(first?.[3], "the background must be opaque, not an unpainted transparent canvas").toBe(
+    255,
+  );
   for (const pixel of rest) {
     expect(pixel, "every sampled pixel must be the same flat background colour").toEqual(first);
   }

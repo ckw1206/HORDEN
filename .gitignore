@@ -13,6 +13,10 @@ coverage/
 playwright-report/
 test-results/
 
+# browser-evidence artifacts (14-testing.md §15.5): named build output, not
+# committed by default (§Deferred item 14)
+artifacts/
+
 # local browser-verification toolchain (see 14-testing.md; deps are in package.json)
 .npm-cache/
 .pw-browsers/
