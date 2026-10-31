@@ -1,0 +1,44 @@
+// The determinism-lint negative control for `src/services/clock/**` (M0.5-6,
+// AGENTS.md §3 "a rule with no check is a rule that will be dropped silently").
+//
+// `src/services/clock/sim-loop.ts` is the L3 module that drives the simulation,
+// so it is the one place `R-16.3` most needs enforcing -- yet `.eslintrc.cjs`
+// scoped IR-9 to `src/sim/**` and `src/content/**` only. This test PLANTS a
+// banned wall-clock source in a clock-scoped fixture and asserts `eslint`
+// reports it, then removes the fixture and asserts the tree is clean. Two
+// directions: the violation must fail AND the sanctioned tree must pass.
+//
+// If a runner deletes the clock override from `.eslintrc.cjs`, this test fails.
+import { afterEach, describe, expect, it } from "vitest";
+import { spawnSync } from "node:child_process";
+import { rmSync, writeFileSync } from "node:fs";
+
+const ESLINT = "node_modules/.bin/eslint";
+const PLANTED = "src/services/clock/__ir9-check__.ts";
+
+/** Run eslint over a path; return { status, stdout }. */
+function eslint(target: string): { status: number; stdout: string } {
+  const res = spawnSync(ESLINT, [target, "--format", "unix"], { encoding: "utf8" });
+  if (res.error) throw res.error;
+  return { status: res.status ?? -1, stdout: `${res.stdout ?? ""}${res.stderr ?? ""}` };
+}
+
+afterEach(() => {
+  rmSync(PLANTED, { force: true });
+});
+
+describe("negative control -- a planted wall-clock read in services/clock must fail", () => {
+  it("eslint flags the planted IR-9 source under src/services/clock, and is clean without it", () => {
+    // Clean first: the sanctioned clock tree passes (the legal case, `sim-loop.ts`).
+    const before = eslint("src/services/clock/");
+    expect(before.status, `sanctioned src/services/clock/ must lint clean:\n${before.stdout}`).toBe(
+      0,
+    );
+
+    // Plant a banned property and a banned global; both must be reported.
+    writeFileSync(PLANTED, "export const t = Date.now();\nexport const r = Math.random();\n");
+    const after = eslint(PLANTED);
+    expect(after.status, "a wall-clock read in services/clock must fail lint").not.toBe(0);
+    expect(after.stdout, "the planted Date.now must be reported").toContain("no-restricted");
+  });
+});

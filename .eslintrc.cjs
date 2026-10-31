@@ -163,7 +163,18 @@ module.exports = {
       },
     },
     {
-      // IR-9 determinism guard -- banned globals in content (R-16.1, R-16.3).
+      // IR-9 determinism guard -- banned globals in services/clock (R-16.1,
+      // R-16.3). The L3 clock/sim-loop module converts real time into ticks, so
+      // it is the most likely place for a wall-clock read; the pattern matches
+      // ONLY `src/services/clock`, so it cannot clobber the `src/sim/**` block.
+      files: ["src/services/clock/**/*.ts"],
+      rules: {
+        "no-restricted-globals": IR9_GLOBALS,
+        "no-restricted-properties": IR9_PROPERTIES,
+        "no-restricted-syntax": ["error", ...IR9_SYNTAX],
+      },
+    },
+    {
       files: ["src/content/**/*.{ts,tsx}"],
       rules: {
         "no-restricted-globals": IR9_GLOBALS,
