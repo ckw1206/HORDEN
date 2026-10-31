@@ -1,0 +1,13 @@
+/**
+ * `sim/hash` — the `R-16.5` replay state hash (`02` §7.4, `01` R-16.5). The
+ * barrel re-exports by name only, never `export *` (`10-modules.md` §4.1), and
+ * carries no logic.
+ */
+export { stateHash, type Progression } from "./state-hash";
+export {
+  HASH_STORE_ORDER,
+  HASHED_FIELDS,
+  hashedFieldsFor,
+  type HashedStoreName,
+} from "./hashed-fields";
+export { FNV1A64_OFFSET_BASIS, FNV1A64_PRIME } from "./fnv1a64";
