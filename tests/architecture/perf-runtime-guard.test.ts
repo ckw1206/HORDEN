@@ -21,7 +21,12 @@
 // assertion below checks that reach for a non-`undefined` value; under the old
 // store both were reachable, so this test fails there.
 import { describe, expect, it } from "vitest";
-import { createPerfCounterChannel, type PerfCounterSink, type PerfCounters, type PerfCountersStore } from "@/core/perf";
+import {
+  createPerfCounterChannel,
+  type PerfCounterSink,
+  type PerfCounters,
+  type PerfCountersStore,
+} from "@/core/perf";
 import { createSim } from "@/sim";
 import type { SimDeps } from "@/sim";
 
