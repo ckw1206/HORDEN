@@ -1,6 +1,22 @@
 # M2 — Combat core: gate checklist
 
-**Branch `dev`, HEAD `f37edd1`.** Every number here is measured in this session.
+**Branch `dev`, HEAD `fa7dd6a`.** Every number here is measured in this session.
+
+> ## ⚠ THIS MILESTONE IS NOT AT ITS GATE
+>
+> **Blocking defect D2 / question Q-24** (`M2-blocking-driver-seam.md`, measured): `stepSimulation`
+> advances only the tick counter and the run timer — **it never executes the seven registered
+> systems**, and `REGISTRY.run` has **zero production callers**. Every green number below is green
+> **about modules**; `createSim` + `stepSimulation` produce a world in which combat never happens.
+>
+> **Delete all seven systems and this entire suite still passes.** That is `AGENTS.md` §4/§6's
+> vacuity defect in its largest form, and it is why the §11.3 feel-check harness cannot be built
+> without a sim-side change M2's brief forbade.
+>
+> `15` §5's M2 goal requires combat be *"visible to a human in the §11.3 feel-check harness, which is
+> this milestone's own evidence."* **That evidence does not exist and cannot exist until D2 is fixed.**
+> The coverage/determinism rows below are real measurements of real work — they are simply not
+> sufficient for the gate they are filed under.
 
 ## `15` §5's gate, condition by condition
 
@@ -9,6 +25,8 @@
 ```
 
 | Condition (`15` §5, as revised) | Measured |
+|---|---|
+| **Combat is actually executed by the sim** | **NOT MET — D2/Q-24: zero production callers of `REGISTRY.run`** |
 |---|---|
 | **Rule coverage, measurable** — every `R-5.*`/`R-6.*`/`R-7.*`/`R-8.*` ID resolves to ≥1 test whose name contains that ID, and the suite fails if any has zero | **44 / 51** — see below |
 | **Non-vacuity, measurable** — deleting a pool's `release` body must make the round-trip test **fail**; two runs, the second red | **VERIFIED** for projectiles (2 tests red) and health (`R-7.7`) |
