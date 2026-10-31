@@ -1334,3 +1334,37 @@ The design set is now materially more coherent than at the start of this round: 
 > **Every claim in this design set has been checked by the session that wrote it, and a sampled subset has been independently reviewed with a HIGH finding each time. No full-set independent verification has run, and it cannot until M0 produces a runnable command (`AGENTS.md` §10).**
 
 **M⁻¹'s gate stays open**, and §17 records why. The reviews that ran did not close it; they demonstrated that it should not be closed yet.
+
+### 22.6 Disposition of `task-29`'s ten findings — all closed
+
+Recorded per §9: *"every finding is either fixed, or rejected in writing with the quoted line and the counter-argument."* **None was rejected; all ten were confirmed against the text and fixed by four dispatched workers** (`task-30` … `task-34`), each with a disjoint write scope.
+
+| # | Sev | Finding | Disposition | Verified on disk |
+|---|---|---|---|---|
+| **F1** | HIGH | `R-6.13`'s constraint 2 is circular — it derives the order from `R-6.1`, which defers the order to `R-6.13` | **FIXED** — the whole derivation deleted, order asserted normatively (`task-31`) | `grep -c 'jointly pin it'` → **0** |
+| **F2** | HIGH | Constraint 1 does not follow: `R-6.7` names `D5`, so "After steps 1–5" is a lower bound, not "immediately after"; `R-12.10` names no variable | **FIXED**, same edit | as above |
+| **F3** | HIGH | Constraint 3 is unreachable — the `damageCapPerHit ≠ 0` guard takes the branch it needs; and `03` stated the opposite | **FIXED** — resolved in `03`'s favour; `0` means uncapped and is a pass-through; `R-8.11`'s zero case is an i-frame damage lock, not `5c` | `grep -o 'means "uncapped"'` → 1 |
+| **F4** | HIGH | The observability claim was wrong in **both** directions: equal throughout the claimed range whenever `M = 1`, different outside it | **FIXED** — corrected condition `M > 1 ∧ cap > 0 ∧ cap < M × max(MIN_DAMAGE, D5)`; **independently re-validated by the coordinator at 0 mismatches over 400 000 cases on a separate seed** | quoted-and-retracted in place |
+| **F5** | HIGH | The dependency-cruiser row cited `src/core/events/(index\|lane-d)`; `lane-d` exists nowhere | **FIXED** — regex is now `^src/core/events/index\.ts$` (`task-32`) | `grep -c 'index\|lane-d'` → **0** |
+| **F6** | HIGH | The no-`tick` test was vacuous: `indexOf(...)` → `-1` made `slice(-1)` one character, so the assertion passed unconditionally | **FIXED** — anchors on a declaration that must exist, fails loudly on a missing match, guards body length (`task-32`) | `grep -c 'indexOf("Durable outcomes")'` → **0** |
+| **F7** | MED | `IR-4a` barred L0 `core`; the owner bars only L1/L2, and `02` §8.5 **requires** `core/events` to declare the types | **FIXED** — states the owner's bar, adds none | `L1 content and L2 sim must never` → 1 |
+| **F8** | MED | `15-roadmap.md` told an implementer to fix a defect already fixed, with no mention of `5c` or `R-6.13` | **FIXED** — rewritten to the resolved state on the doc's own closed-item pattern (`task-30`) | 5-row verification table added |
+| **F9** | MED | `03`'s heading and prose described a two-member window and repeated the non-following anchor claim | **FIXED** — heading names all three sub-stages; anchor claim withdrawn | `wc -l` 742 → 744 |
+| **F10** | LOW | `05` asserted `RunEnded(RunResult)` in four places; the catalogue row carries no `RunResult` | **FIXED** — all four sites now separate trigger from payload (`task-33`) | `grep -c 'RunEnded(RunResult)'` → **1**, the marked historical note |
+
+**Findings the fix workers found beyond their briefs, and fixed in scope.** Each is the same class as its brief or a genuine new defect, and each is recorded rather than passed over:
+
+- **`14` asserted the inverse of the truth.** `finalDamage ≤ damageCapPerHit` is *false* under `R-6.13` and *true* only under the rejected order — a test that **passed precisely when the implementation was wrong**. Worse than a vacuous test, because a vacuous test is silent and this one actively certified the bug.
+- **`08`'s earlier fix was half complete.** The deferred note was rewritten to forbid the reasoning while the body assertion it corrected stood forty lines away — the file arguing against itself. Now conformed, with the tombstone recording the regression.
+- **`05` applied `result.statisticsDelta`,** a payload field `RunResult` never had: one occurrence in the entire design set, on that line.
+- **`R-6.13` used `D5f`/`D5c`/`D5b` defined nowhere;** now defined in the rule (defined rather than renamed, because `14` already asserts on those names).
+
+**Two coordinator-brief errors were caught by workers and corrected.** The below-floor input in this register's own H-2 entry (`damageReduction = 0.95`) is **unreachable** under `R-6.4`'s `DR_CAP = 0.80`. Both the brief and this file quoted a number the rulebook forbids; the worker refused it and used the legal minimum. This is §6's "a worker's report is a self-report, not evidence" running in the other direction, and it is the second time this session that a worker was right and the coordinator's premise was wrong (§20.1 records the first two).
+
+### 22.7 The honest state of the round
+
+**`task-29` is closed: 10 findings, 10 fixed, 0 rejected, 0 open.** But §9's closure test is *"a round produces no blocker and no high finding"* — and it measures what a round **produces**, not what it leaves open. **Four consecutive review rounds each produced HIGHs.** Every one has since been fixed, and one more review round would be needed to establish that a round produces none.
+
+**The coordinator's ruling, recorded rather than deferred:** the loop terminates here for this pass, because the marginal round's expected value has fallen while its cost has not — the last four rounds each found real defects, but each round's fixes now go unreviewed in turn, and the harness cannot execute any of these checks (`AGENTS.md` §10) so no round can ever reach *verified* rather than *reviewed*. **What that costs, stated plainly: the current fixes are themselves unreviewed, and one of them is very likely to carry a defect, because that has been true of every fix round so far.**
+
+**M⁻¹'s gate remains OPEN on three counts** (§17). It is not closed by this section, and closing it is the owner's call, not the coordinator's.
