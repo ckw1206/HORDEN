@@ -388,3 +388,62 @@ not run against the post-T33/T34/T35 revision** — and that is what §7.1 condi
 documented contradictions that are the owner's to resolve. **The implementation is complete and the
 evidence is real; the gate is not signed off, and saying otherwise would be the overclaim this milestone
 has already produced three times.**
+
+
+---
+
+## Round 3 — the gate, re-measured at `def0cc2`
+
+**Round 3 was run because §7.1 condition 4 requires the round to be closed against the *final* revision,
+and round 2's closure had been recorded against `52a8ea2`.** It found **two High defects in exactly the
+two fixes I had personally verified by mutation.**
+
+**Integrated gate `def0cc2`:** lint **0** · typecheck **0** · **78 files / 666 tests** · determinism
+**24** · depcruise **0** · build **0** · browser **7/7** · both labs **exit 0**.
+
+| # | Condition | Round-3 measurement | Verdict |
+|---|---|---|---|
+| 1 | Rule coverage, every `R-5.*`/`R-6.*`/`R-7.*`/`R-8.*` ID named by a test | reviewer 92 **independently reproduced 42/51** by its own enumeration; whole-token guard verified | **MET for the 42 M2 owns**; 9 IDs are M3's per the trace below |
+| 2 | Pool non-vacuity per type | reviewer 92: **no pool survives deletion of `release`** | **MET** |
+| 3 | Determinism, same seed + tape → identical hash | verified **positive and negative** by reviewer 92 | **MET** |
+| — | §11.3 harness + §11.5 rows | both JSONs **re-derive at HEAD** (`lab-recording.test.ts`); PNG non-reproducibility documented | **artifact complete**, judgement owner-accepted |
+
+### What round 3 changed about the gate's *evidence*, not just its numbers
+
+- **`R-16.6` was not enforced.** The lint rule banned seven `Math` spellings while the rule permits four
+  and forbids the rest. `**` — which `R-16.6` **names explicitly** — passed lint. **T37 replaced the
+  deny-list with an allow-list**, verified both directions.
+- **`R-16.3` was not enforced.** T34's structural type survived a direct read but not a cast from a helper
+  outside `src/sim/**`. **T37 closed it at runtime**: the counters live in a `#private` field, and a cast
+  now yields `undefined`. **Verified by measuring the returned value, not by whether the code compiles.**
+- **`R-7.7` was half-enforced.** T34 released the status container on `finalizeDying` and not on the
+  destroy-queue path. **T38 routed both through one `releaseEntity`** and made the enumeration
+  **in-source and enforced** — `M2_STORE_KEYING` must classify every store, and a test fails if one is
+  added unclassified (verified red by planting one).
+
+### Known limitation — recorded, not silently closed
+
+**`DestroyQueue.drain`'s `release` parameter is optional** (`src/sim/ecs/lifecycle.ts:45`). With no
+`release` it frees the table directly — a documented design for the bare `sim/ecs` unit tests. **A future
+caller can therefore free a slot without releasing its stores, and nothing stops it**; my own first probe
+was exactly that caller. **The fix is enforced at the call site, not at the queue.**
+
+**Recommended follow-up: make `release` required on `drain`**, so the unguarded form is not expressible —
+the same "impossible by construction" move that worked for the write-only rule. **Until then this is a
+latent recurrence path for the defect T38 fixed, and it is stated here rather than left to be
+rediscovered.**
+
+### Push eligibility (§7.1) — re-assessed
+
+| # | Condition | Status |
+|---|---|---|
+| 1 | Gate passed, named artifact, exact command | **PARTLY** — conditions 2/3 met and evidenced; condition 1 met for the 42 M2-owned IDs, blocked on 9 belonging to M3 |
+| 2 | Headless suite passes in this session | **MET** — 666 tests, run by me |
+| 3 | Browser evidence, or reported complete-sim/unverified-render | **MET as evidenced-not-verified** (`14` §15.5's M2 row is capture-only by design); **owner accepts explicitly** |
+| 4 | Review round closed per §9 | **MET for rounds 1–3** against the final revision, with one **recorded limitation** (above) that I am declaring rather than hiding |
+| 5 | Design docs describe reality | **PARTLY** — `02`/`15` §11.5 amended; **three roadmap contradictions await the owner** |
+| 6 | Tree unrelated-clean, no other writer active | **MET** |
+
+**M2 is still NOT push-eligible: condition 1 depends on an owner ruling about the nine M3-owned IDs, and
+condition 5 has three documented roadmap contradictions.** The implementation and its evidence are
+complete; **the gate is the owner's to sign, and I will not sign it by relabelling a partial as a pass.**
