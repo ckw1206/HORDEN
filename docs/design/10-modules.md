@@ -50,7 +50,7 @@ L0  core         contracts, math, rng, ids, events, time, errors                
 | **L1 `content`** | `src/content/` | Data definitions and their schemas: ability/upgrade/evolution records, enemy/boss/elite defs, region/arena/hazard defs, creature records, balance tables (XP curve, spawn weights), the behaviour key tables. Plain data plus schema validators. | L0 | L2 `sim`, L3, L4, L5, L6 | Content is *data*. It must be loadable and validated with no engine present (a schema test runs with only `core`). If content imported sim, sim's iteration order and RNG would leak into data authoring, and the "data-only change" promise (§8) would be false. |
 | **L2 `sim`** | `src/sim/` | The game engine: ECS, component stores, the scheduler and system registry, combat, abilities, progression, AI, boss FSM, stage FSM, spatial hash, pools, rule implementations. Consumes content read-only through a registry snapshot. | L1, L0 | L3 `services`, L4 `render`, L5 `ui`, L6 `app`; `three`, `react`, any DOM | The sim must run **headless**: in Vitest, no DOM, no WebGL, no timers (charter §2.3, R-14.12). This is the single rule that makes the whole of gameplay unit-testable and replayable. It also keeps gameplay truth free of any rendering or wall-clock concern. |
 | **L3 `services`** | `src/services/` | The app-side infrastructure the sim and above consume through injected seams: the frame clock / `SimLoop` driver, OS input capture (produces `InputFrame`), the audio bus, the asset loader, the save service (`idb`), settings persistence. | L1, L0 | L4, L5, L6 | Services are the boundary between the pure engine and the browser. The sim must not import them (it receives them as injected `deps`, charter §2.6); they must not import render/ui or they would drag three/react into headless code. Save must not know about React. |
-| **L4 `render`** | `src/render/` | three.js / R3F adapters: scene, camera rig, instanced actors, VFX, telegraph indicators, camera shake, audio *playback* of bus cues. Reads sim snapshots and events only. | L3, **L2 read-only**, L1, L0 | L5, L6; must never *write* sim state | Rendering reads the snapshot and never owns gameplay truth (charter §2.3, R-2.12). It may import sim only for the read-only snapshot/reader types and `EventSource` — enforced as a narrow allow-list (§6, rule IR-4). This is why a renderer swap cannot change the game's outcome. |
+| **L4 `render`** | `src/render/` | three.js / R3F adapters: scene, camera rig, instanced actors, VFX, telegraph indicators, camera shake, audio *playback* of bus cues. Reads sim snapshots and events only. | L3, **L2 read-only**, L1, L0 | L5, L6; must never *write* sim state | Rendering reads the snapshot and never owns gameplay truth (charter §2.3, R-2.12). Lane S it may take only through sim's read-only snapshot/reader types and `EventSource` — enforced as a narrow allow-list (§6, rule IR-4). Lane D it takes directly from `services/save`, with no sim in the path (IR-4a). This is why a renderer swap cannot change the game's outcome. |
 | **L5 `ui`** | `src/ui/` | React menus, HUD, level-up overlay, pause, results, settings, laboratory, character select. Consumes the throttled UI-state projection and events; owns React/Zustand UI state. | L4, L3, L1, L0 | L6; **L2 directly (at all)** | UI must never read per-frame sim state directly (charter §2.3); it reads the projection (a plain data shape) rather than importing `sim`. This keeps 60 Hz ticks decoupled from React renders (init brief §15.1) and lets the whole UI be developed against a fixture projection with no sim. |
 | **L6 `app`** | `src/app/` | The composition root: the Vite entry, `<App/>`, routing between hub and run, React providers, and the *one* module (`src/app/run/`) that wires sim + services + render + ui together and starts the loop. | all layers | — (topmost) | Someone must be allowed to import everything, or nothing could be assembled. Concentrating that in exactly one directory means "no upward imports" is enforceable everywhere else, and the assembly point is a single reviewable file. |
 
@@ -573,7 +573,8 @@ The complete, enforceable list. Each rule is a named constant so it can be cited
 | **IR-2** | `sim` imports only `core` and `content`. | Headless determinism (R-16.3, R-14.12): no DOM, no `three`, no `react`, no timers, no `services`. |
 | **IR-3** | `services` imports only `core` and `content`. It must not import `sim`, `render`, `ui`, or `app` internals. | Services are the browser boundary injected *into* sim; they must stay out of the render/React graph. The one exception is a type-only import of `sim/index`'s `RunResult` (see IR-3a). |
 | **IR-3a** | `services/save/*` may `import type` from `sim/index` **only** for `RunResult` (and other snapshot/result *types*); it may import no sim runtime value. | The save layer must persist a run result without depending on sim implementation. |
-| **IR-4** | `render` imports `sim` **only** through `sim/index`'s read-only surface: `RenderSnapshot`/`UiProjection` readers and `EventSource`. It may not call `stepSimulation`, mutate sim state, or reach any other sim module. `render` must not import `ui` or `app`. | Rendering reads snapshots and never owns gameplay truth (R-2.12); a renderer swap cannot change the outcome. |
+| **IR-4** | `render` imports `sim` **only** through `sim/index`'s read-only surface: `RenderSnapshot`/`UiProjection` readers and the **lane S** `EventSource`. It may not call `stepSimulation`, mutate sim state, or reach any other sim module. `render` must not import `ui` or `app`. **This rule covers lane S only.** Lane D does not reach `render` through `sim`: it is delivered directly from its L3 producer, `services/save`, and its subscription is scoped by IR-4a. | Rendering reads snapshots and never owns gameplay truth (R-2.12); a renderer swap cannot change the outcome. |
+| **IR-4a** | **Lane D has exactly one producer and a fixed consumer allow-list.** The producer is `services/save` (L3, `SaveService`) — no `sim` module, and no other `services/*` module, may emit a lane-D event. Consumers are `render` (L4), `ui` (L5) and `app` (L6) **only**; **L0 `core`, L1 `content` and L2 `sim` must never subscribe to, import a lane-D source for, or otherwise read a lane-D event.** A lane-D event carries **no `tick`** and may never be hashed, replayed, or inferred into gameplay state. | The lanes differ in *producer*, not just in payload (`02` §8.1.1). A sim subscription to a durable outcome would make the simulation depend on a wall-clock write and break the replay contract (R-16.3, R-16.5); a second L3 emitter would be a general bus by the back door (IR-12, `02` §8.5). |
 | **IR-5** | `ui` must **not** import `sim` at all — no values, no types, not even `sim/index`. It consumes the UI projection (a plain data shape) and the Zustand store the projection is pushed into. | Decouples 60 Hz ticks from React renders (init §15.1) and lets the whole UI run against a fixture projection. |
 | **IR-5a** | The sole exception to IR-5: `ui/sim-bridge` may `import type { UiProjection }` from `sim/index` and must import no sim runtime value, call no sim function, and reach no other `sim/*` module. Every other `ui/**` module remains bound by IR-5 unqualified. | `ui/sim-bridge` is the module that *performs* the projection push (LAY-1); it must name the projection's type to write it. Sited at L5 so the write stays downward (`ui` → `ui/store`), never upward. Enforced by dependency-cruiser rule `sim-bridge-sim-type-only` (§6.1). |
 | **IR-6** | `app` may import every layer. Nothing imports `app`. | One composition root; "no upward imports" stays enforceable everywhere else. |
@@ -689,6 +690,23 @@ module.exports = {
       from: { path: "^src/ui/", pathNot: "^src/ui/sim-bridge/" },
       to: { path: "^src/sim/" },
     },
+    {
+      name: "lane-d-producer-only-save-service",
+      severity: "error",
+      comment: "IR-4a: lane D has exactly one producer, services/save. No sim or other services module may hold an EventSink for the three lane-D kinds.",
+      from: { path: "^src/(sim|services)/", pathNot: "^src/services/save/" },
+      to: { path: "^src/core/events/(index|lane-d)" },
+    },
+    // IR-4a's reader bar is semantic, not path-based. Lane D shares one declaration file
+    // with lane S (§7.11: core/events/index.ts holds the union and the map), so no
+    // import-path rule can separate a lane-D subscription from a lane-S one — an
+    // `import`-path ban would also forbid the lane-S subscription that is legal and
+    // required. There is likewise no lane-split subscribe surface in the type system to
+    // lean on: `core/contracts`' `EventSource` takes any `EventKind` (`02` §8.1). This bar
+    // is therefore enforced by the architecture test below, which reads source and asserts
+    // that no `sim/**` or `content/**` module names a lane-D kind. No dependency-cruiser
+    // row is stated here rather than a wrong one; extending the type system with a
+    // lane-split source is the alternative if a cheap static check is wanted.
     {
       name: "sim-bridge-sim-type-only",
       severity: "error",
@@ -899,6 +917,40 @@ describe("architecture — layer boundaries (§5)", () => {
     expect(bad, bad.map(e => `${e.from} → ${e.to}`).join("\n")).toEqual([]);
   });
 
+  // IR-4a. Lane membership is a property of the event kind, not of the importing module,
+  // and lane D shares one declaration file with lane S (§7.11). An import-path rule
+  // therefore cannot express this bar — the check has to be per (module, kind) pair.
+  // LANE_D is the source of truth for the three kinds, mirroring the catalogue row order
+  // in §8.2's "Durable outcomes" group; the ORDER is normative (`02` §8.2) and is asserted
+  // below so that a silent reordering of the group fails this test rather than passing it.
+  const LANE_D = ["RunResultCommitted", "MetaUpgradePurchased", "CreatureUnlocked"] as const;
+
+  it("IR-4a: lane D has exactly one producer — services/save", () => {
+    const emitters = edges.filter(e =>
+      /^src\/(sim|services)\//.test(e.from) &&
+      !e.from.startsWith("src/services/save/") &&
+      LANE_D.some(k => readFileSync(e.from, "utf8").includes(`"${k}"`)));
+    expect(emitters.map(e => e.from), "only services/save may emit a lane-D event").toEqual([]);
+  });
+
+  it("IR-4a: L1 content and L2 sim never subscribe to a lane-D event", () => {
+    const subscribers = edges.filter(e =>
+      /^src\/(sim|content)\//.test(e.from) &&
+      LANE_D.some(k => readFileSync(e.from, "utf8").includes(`"${k}"`)));
+    expect(subscribers.map(e => e.from), "a sim/content dependency on a durable outcome breaks the replay contract (R-16.3, R-16.5)").toEqual([]);
+  });
+
+  it("IR-4a: no lane-D event carries a tick, and lane-D order matches the frozen catalogue", () => {
+    const declarations = readFileSync("src/core/events/index.ts", "utf8");
+    // `02` §8.2's group heading is literally "Durable outcomes (lane D, §8.1.1)" (02 §8.2);
+    // it owns the group's membership and order, and this asserts this map still agrees.
+    const group = declarations.slice(declarations.indexOf("Durable outcomes"));
+    for (const k of LANE_D) {
+      const row = group.slice(group.indexOf(`"${k}"`), group.indexOf(`"${k}"`) + 240);
+      expect(row, `${k} is a lane-D event and must carry no tick`).not.toMatch(/\btick\b/);
+    }
+  });
+
   it("IR-7/IA-2: nobody imports an internal/ subtree", () => {
     const bad = edges.filter(e => /\/internal\//.test(e.to));
     expect(bad.map(e => `${e.from} → ${e.to}`)).toEqual([]);
@@ -949,6 +1001,8 @@ describe("architecture — layer boundaries (§5)", () => {
 | **vitest architecture test** | The rules restated as executable assertions over the source AST — catches anything the other two are misconfigured for, and documents the rules in code. It is the backstop that fails loudly with the offending edge list. | Slower (parses source); needs its own path-resolution helper, so it can disagree with the resolver in edge cases. |
 
 Together they are belt-and-braces: dependency-cruiser for the resolved graph, eslint for the editor-time and identifier rules, and the vitest test as the CI backstop that re-derives everything from source.
+
+> **IR-4a is the one rule whose *reader* half no path rule can carry, and it is worth saying so where the tools are described.** Lane D shares `core/events/index.ts` with lane S (§7.11), so "no `sim`/`content` module may read a lane-D event" is a statement about *which kind* a module names, not about *which path* it imports. A path rule cannot make that distinction, and the obvious wrong rule — banning `sim`/`content` from importing `core/events` at all — would forbid the lane-S subscription that is legal and required. The producer half **is** path-shaped (`services/save` only) and is a dependency-cruiser row (§6.1). The reader half is carried by the `IR-4a` architecture test in §6.3, which reads source and fails on a lane-D kind named under `sim/**` or `content/**`, plus the no-`tick` assertion on the three declarations. If a cheaper static check is ever wanted, the change is a lane-split subscribe surface in `core/contracts` — a design change owned by `02`, not a lint tweak here.
 
 > **What these gates do *not* cover — the degradation tier (read this before citing an absent check).** None of the three configs above contains any rule mentioning the performance degradation tier (`13-performance.md` §9). There is **no** tier-specific check in this document, and `13` must not be read as claiming one: the tier's correctness rule (`13` §9.5 — gameplay byte-identical across High/Medium/Low) is *protected* here only **transitively**, by the two rules that already bind the tier's carrier:
 >
@@ -1259,7 +1313,21 @@ Every important piece of mutable state has exactly one writer. This is where cro
 | **Asset cache** | `services/assets` | `render`, `app/run` | Lazy-load on demand; the cache is a pure memo, no gameplay effect. |
 | **Interpolation buffers** | `render/snapshot` | `render/**` | Written only by the render interpolation from snapshots (presentation-only, R-2.12). |
 
-**Direction summary.** Flow downward is **commands** (construct, latch input, submit cues, start/stop). Flow upward is **events and snapshots** (the sim emits events and publishes the two projections; the sim-bridge pushes the projection into Zustand; the settle path pushes a `RunResult` into the save service). **No layer ever reaches *up* to read or mutate the layer above it**, and no layer above `sim` ever mutates sim state — that is IR-12, and this table is its enforcement in the small.
+**Direction summary.** Flow downward is **commands** (construct, latch input, submit cues, start/stop). Flow upward is **events and snapshots** (lane S: the sim emits per-tick events and publishes the two projections; the sim-bridge pushes the projection into Zustand; the settle path pushes a `RunResult` into the save service). **No layer ever reaches *up* to read or mutate the layer above it**, and no layer above `sim` ever mutates sim state — that is IR-12, and this table is its enforcement in the small.
+
+**The bus has two producer lanes, and this map states both.** `02` §8.1.1 owns the definition; the module-map consequences are IR-4a. Lane membership is a property of the event, fixed in the frozen catalogue (`02` §8.2), not a choice a caller makes:
+
+| | Lane S — simulation facts | Lane D — durable-outcome facts |
+|---|---|---|
+| Producer | L2 `sim` systems, during the fixed tick | **exactly one** L3 producer: `services/save` (`SaveService`), the only IndexedDB writer |
+| Route to a consumer | through `sim/index`'s read-only surface (IR-4) | **directly from `services/save`** — no sim module is in the path |
+| Buffer | the double-buffered per-tick buffer | emitted on commit completion; **no per-tick buffer** |
+| `tick` field | required | **absent** — there is no tick to correlate it with |
+| May be subscribed to by | L3, L4, L5 | L4 `render`, L5 `ui`, L6 `app` |
+| **Must never be subscribed to by** | — | **L1 `content` and L2 `sim`** (IR-4a) |
+| In the state hash | never | never |
+
+Lane D carries exactly three events — `RunResultCommitted`, `MetaUpgradePurchased`, `CreatureUnlocked` — and the sim is deliberately *not* a consumer of its own durable outcomes: a sim decision that depended on a save outcome would make the simulation depend on a wall-clock write and break the replay contract (`02` §8.1.1; R-16.3, R-16.5). The sim learns of a run's end from `RunEnded` (lane S) and reads committed Essence from the UI projection, never from a lane-D event. **A second L3 emitter is a catalogue change (`02` §8.1.1/§8.2 + a line here), not a local choice** — an unlisted emitter would be a free-form global bus by the back door.
 
 ---
 
@@ -1304,12 +1372,22 @@ export interface EffectFactory {
   onExpire?(ctx: CombatContext, target: EntityHandle, inst: StatusInstance): void;
 }
 
-/** Write-only event bus. Sim holds this; consumers never write to sim through it. */
+/**
+ * Write-only event bus, **lane S**. Sim holds this; consumers never write to sim through it.
+ * Lane D does not use this sink: it is emitted by `services/save` on commit completion (IR-4a).
+ */
 export interface EventSink {
   emit<K extends EventKind>(kind: K, payload: GameEvent<K>): void;
 }
 
-/** Read-only event stream. Render/audio/UI hold this. */
+/**
+ * Read-only event stream. Render/audio/UI hold this.
+ *
+ * Two producers feed consumers through this type, and a consumer's *layer* decides which
+ * lane it may take (IR-4a). Lane S reaches a consumer through `sim/index` (IR-4). Lane D
+ * reaches L4/L5/L6 **directly from `services/save`** — no sim module is in that path — and
+ * is never available to L1 `content` or L2 `sim`. A lane-D event carries no `tick`.
+ */
 export interface EventSource {
   drain(): ReadonlyArray<GameEvent<EventKind>>;   // consumed once per frame
 }

@@ -501,7 +501,7 @@ type EventSink = { emit<K extends EventKind>(e: GameEvent<K>): void };       // 
 type EventSource = { subscribe<K extends EventKind>(k: K, fn: (e: GameEvent<K>) => void): Unsubscribe }; // consumer side (read)
 ```
 
-- **Typed only.** The sink's `emit` is parameterised by the `EventKind` union; there is no string-keyed `emit(anything)`. A new event = one file in `core/events/` + one union entry.
+- **Typed only.** The sink's `emit` is parameterised by the `EventKind` union; there is no string-keyed `emit(anything)`. A new event = one file in `core/events/` + one union entry + **one row in §8.2's catalogue**. All three are one change: §8.2 owns the catalogue (`AGENTS.md` §1) and *"appending an event is the only way to add one"* (§8.2), so a new event that skips the §8.2 row is a defect even though it type-checks — the row is what makes the event visible to consumers and what assigns it a lane (§8.1.1).
 - **Versioned.** The event catalogue carries a version; a mismatch between a recorded replay's version and the running build is surfaced (paired with R-16.8's content version in the hash seed).
 
 #### 8.1.1 Two producer lanes, and the boundary between them
@@ -511,7 +511,7 @@ The catalogue has **two producer lanes**. Lane membership is a property of the e
 - **Lane S (simulation facts).** Produced by L2 `sim` systems during the fixed tick, into the per-tick buffer (§8.3). Lane S is the overwhelming majority of the catalogue.
 - **Lane D (durable-outcome facts).** Produced by exactly **one** named L3 producer — the `SaveService` of `services/save` (`12-save.md`), the only writer of IndexedDB. Lane D exists because durable state changes are *committed outcomes* that only L3 can observe: whether an Essence commit landed, whether a permanent upgrade was bought, whether a creature unlock was written. No sim system can emit them, because at the tick the sim computes a `RunResult` the write has not happened yet (R-18.8, R-15.4). Lane D carries exactly **three** events, enumerated in §8.2.
 
-**The lane rule.** A lane-D event may be subscribed to by L4 `render`, L5 `ui` and L6 `app` — layers *above* L3, so delivery is downward-only and legal under charter §2.3. A lane-D event may **not** be subscribed to by L2 `sim` or L1 `content`, because a sim decision that depends on a save outcome would make the simulation depend on a wall-clock write and break the replay contract (R-16.4, R-16.5). This is why the sim is *not* a consumer of its own durable outcomes: the sim's knowledge of a run's end comes from `RunEnded` (lane S), and the committed Essence it later displays comes from the UI projection (§9.2), never from a lane-D event.
+**The lane rule.** A lane-D event may be subscribed to by L4 `render`, L5 `ui` and L6 `app` — layers *above* L3, so delivery is downward-only and legal under charter §2.3. A lane-D event may **not** be subscribed to by L2 `sim` or L1 `content`, because a sim decision that depends on a save outcome would make the simulation depend on a wall-clock write and break the replay contract (R-16.3, R-16.5). This is why the sim is *not* a consumer of its own durable outcomes: the sim's knowledge of a run's end comes from `RunEnded` (lane S), and the committed Essence it later displays comes from the UI projection (§9.2), never from a lane-D event.
 
 **Lane D is not a second bus.** There is still exactly one `EventKind` union and one declaration site in `core/events` (charter §2.4, §8.5) — that is what keeps a lane-D event type-checked and prevents a rival event vocabulary (which is `08-ui-ux.md`'s stated concern). What differs between the lanes is the **producer**, the **buffer discipline** and the **delivery timing**:
 
@@ -784,7 +784,7 @@ The exact, exhaustive list of places where new content or behaviour plugs in **w
 | 11 | **A new boss** | one archetype record + a phase/move script + telegraph defs, FSM driven by data | boss system FSM shell (R-12) |
 | 12 | **A new status effect** | one entry in the status roster + its stacking/tick behaviour via the status registry | status system shell (R-8.3, R-8.4) |
 | 13 | **A new targeting strategy** | one entry in the targeting-strategy registry | targeting system (R-5.6) |
-| 14 | **A new event** | one file in `core/events` + one union entry (§8.1) | any consumer that does not subscribe to it |
+| 14 | **A new event** | one file in `core/events` + one union entry + one §8.2 catalogue row (§8.1) | any consumer that does not subscribe to it |
 | 15 | **A new RNG stream** | one entry in the stream layout (§7.1) — *discouraged*; only if a genuinely new consumer class appears | existing stream indices (R-16.1, R-16.2) |
 
 Every row is a **registry line or a data record**, never an edited branch (charter §2.4: "No `switch` on content kind anywhere outside the registry itself").
