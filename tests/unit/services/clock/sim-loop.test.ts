@@ -96,6 +96,14 @@ describe("services/clock/sim-loop — accumulator (R-14.1, R-14.2)", () => {
     expect(loop.alpha).toBeGreaterThanOrEqual(0);
     expect(loop.alpha).toBeLessThan(1);
     expect(loop.alpha).toBeCloseTo(0.5, 12);
+
+    // Across many frames of varied length the invariant must always hold,
+    // including the clamped frames where the accumulator is reset to 0.
+    for (let i = 0; i < 500; i += 1) {
+      loop.frame((i % 7) * TICK_DURATION * 0.7, frame());
+      expect(loop.alpha).toBeGreaterThanOrEqual(0);
+      expect(loop.alpha).toBeLessThan(1);
+    }
   });
 });
 
