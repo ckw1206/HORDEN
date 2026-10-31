@@ -274,7 +274,7 @@ describe("R-7.6 death timing, pinned at both boundaries", () => {
     expect(harness.sim.world.handles.isAlive(handle)).toBe(false);
   });
 
-  it("R-7.6: applying lethal damage again in the DYING window does not double-fire EntityDied", () => {
+  it("R-7.6: applying lethal damage again in the DYING window does not double-fire EntityDied or re-grant rewards", () => {
     const harness = simFor();
     const { handle, store } = spawnWithHealth(harness, (r) => {
       r.maxHealth = 100;
@@ -294,8 +294,20 @@ describe("R-7.6 death timing, pinned at both boundaries", () => {
     instance.ignoresAttackerPools = true;
     harness.sim.world.queues.damage.enqueue(instance);
     REGISTRY.run(harness.sim, harness.sim.world.input, "RUN_ACTIVE");
+    // No second death: EntityDied (the reward trigger, R-5.14) does not re-fire,
+    // and the window is not re-armed (would extend the DYING clock).
     expect(count(harness, "EntityDied")).toBe(0);
     expect(store.peek(handle)!.dyingUntilTick).toBe(DEATH_DURATION_TICKS);
+
+    // Run out the window and drain everything: the death path grants no reward
+    // a second time — the latch is the once-only EntityDied emission.
+    for (let t = 2; t <= DEATH_DURATION_TICKS; t += 1) {
+      harness.sim.world.tick = t;
+      REGISTRY.run(harness.sim, harness.sim.world.input, "RUN_ACTIVE");
+    }
+    const events = harness.drainEvents();
+    expect(events.filter((e) => e.kind === "EntityDied")).toHaveLength(0);
+    expect(events.filter((e) => e.kind === "RewardGranted")).toHaveLength(0);
   });
 });
 
