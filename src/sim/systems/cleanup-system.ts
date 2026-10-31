@@ -22,7 +22,9 @@
  * registry of component resets grows with the components later tasks add, and
  * this system applies each one it is given. The generation bump that makes a
  * stale handle safe is `EntityTable.free`'s (`R-16.7`), invoked by the destroy
- * drain.
+ * drain. The per-entity **status container** is released here too (`StatusStore.remove`):
+ * a status is scoped to an entity (`R-8.1`), so a recycled slot must not inherit
+ * the dead entity's Burn/Poison/Slow (T34 finding).
  *
  * **Determinism (`AGENTS.md` §4).** The store walks ascending entity index
  * (`R-2.11`); the destroy queue drains in FIFO request order (`02` §4.3). No
@@ -34,6 +36,7 @@ import type { EntityHandle } from "@/core/ecs";
 import { deathWindowElapsed, resetHealth } from "../combat";
 import type { Sim } from "../bootstrap";
 import { healthStoreFor } from "./health-system";
+import { statusStoreFor } from "./status-effect-system";
 import { phaseMask, type SystemDef } from "./system-def";
 
 /**
@@ -46,6 +49,7 @@ import { phaseMask, type SystemDef } from "./system-def";
 export function finalizeDying(sim: Sim): EntityHandle[] {
   const { world } = sim;
   const store = healthStoreFor(world);
+  const statuses = statusStoreFor(world);
   const nowTick = world.tick;
   const despawned: EntityHandle[] = [];
 
@@ -60,6 +64,11 @@ export function finalizeDying(sim: Sim): EntityHandle[] {
     // R-7.7: reset the component before the slot is reused.
     resetHealth(record);
     store.remove(handle);
+    // R-7.7/R-8.1: release the status container too. Without this, entity A's
+    // Burn/Poison/Slow survive despawn and the next entity in A's slot inherits
+    // them — a cross-entity leak invisible to `stateHash` while `StatusEffects`
+    // is unfolded (Q-26). Every per-entity store releases on this boundary.
+    statuses.remove(handle);
     if (world.handles.free(handle)) {
       despawned.push(handle);
     }

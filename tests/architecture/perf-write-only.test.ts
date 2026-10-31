@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { relative } from "node:path";
 import { sourceFiles } from "./import-graph";
-import { detectCounterReads } from "./perf-write-only";
+import { detectCounterReads, detectReadSideEscapes } from "./perf-write-only";
 
 /**
  * The `PerfCounters` write-only rule (`13` §11.2/§11.4, `R-16.3`; `AGENTS.md`
@@ -65,5 +65,36 @@ describe("PerfCounters write-only (13 §11.2, R-16.3)", () => {
     const text = readFileSync(file!, "utf8");
     // The write side is present (assignments to counters) and reads none.
     expect(detectCounterReads(relative(".", file!), text)).toEqual([]);
+  });
+
+  // T34 Fix 3: the structural guarantee is the type (`Sim.perf` is a
+  // `PerfCounterSink`); this is the backstop for the one residual class — an
+  // explicit cast or a direct import of the read-capable shape.
+  it("no src/sim source reaches the profiler's read side", () => {
+    const escapes = sourceFiles("src")
+      .filter((f) => f.startsWith("src/sim/"))
+      .flatMap((f) => detectReadSideEscapes(f, readFileSync(f, "utf8")));
+    expect(
+      escapes.map((e) => `${e.file}:${e.line} ${e.text}`),
+      "sim code writes through the sink; it never reaches the read side (13 §11.4)",
+    ).toEqual([]);
+  });
+
+  it("finds a read-side escape in the backstop scan (the red direction)", () => {
+    const source = `
+      const snap = (sim.perf as unknown as PerfCountersStore).snapshot();
+      if (snap.activeEntities > 0) return 60;
+    `;
+    const escapes = detectReadSideEscapes("src/sim/systems/planted.ts", source);
+    expect(escapes.length).toBeGreaterThan(0);
+  });
+
+  it("does not flag the legal write surface in the backstop scan", () => {
+    const source = `
+      import { createPerfCountersStore, type PerfCounterSink } from "@/core/perf";
+      const sink: PerfCounterSink = createPerfCountersStore();
+      sink.setActiveEntities(3);
+    `;
+    expect(detectReadSideEscapes("src/sim/bootstrap.ts", source)).toEqual([]);
   });
 });

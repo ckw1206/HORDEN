@@ -162,10 +162,10 @@ function refreshPerfCounters(sim: Sim): void {
   const stores = sim.world.stores.byName;
 
   const health = stores.get("Health") as { size?: number } | undefined;
-  perf.activeEntities = health?.size ?? 0;
+  perf.setActiveEntities(health?.size ?? 0);
 
   const projectile = stores.get("Projectile") as
     { liveCount?: number; droppedSpawnCount?: number } | undefined;
-  perf.activeProjectiles = projectile?.liveCount ?? 0;
-  perf.projectileDroppedSpawns = projectile?.droppedSpawnCount ?? 0;
+  perf.setActiveProjectiles(projectile?.liveCount ?? 0);
+  perf.setProjectileDroppedSpawns(projectile?.droppedSpawnCount ?? 0);
 }

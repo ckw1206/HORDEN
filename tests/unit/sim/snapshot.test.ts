@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { publishRenderSnapshot } from "@/sim/snapshot";
-import { createPerfCounters } from "@/core/perf";
+import { createPerfCountersStore } from "@/core/perf";
 import { allocHandle, NULL_HANDLE } from "@/core/ecs";
 import type { RenderSnapshot } from "@/core/contracts";
 
@@ -48,7 +48,7 @@ function simWith(stores: Map<string, unknown>, tick: number) {
     liveHandles: () => [] as number[],
     isAlive: () => true,
   };
-  return { world: { tick, stores: { byName: stores }, handles }, perf: createPerfCounters() };
+  return { world: { tick, stores: { byName: stores }, handles }, perf: createPerfCountersStore() };
 }
 
 describe("sim/snapshot publishRenderSnapshot — 02 §9.1", () => {
@@ -104,9 +104,11 @@ describe("sim/snapshot publishRenderSnapshot — 02 §9.1", () => {
   });
 
   it("does not mutate the counters bag when publishing", () => {
-    const counters = createPerfCounters();
-    const snapshot: RenderSnapshot = publishRenderSnapshot(simWith(new Map(), 1) as never, 0);
-    expect(counters.activeEntities).toBe(0);
+    const sim = simWith(new Map(), 1);
+    const snapshot: RenderSnapshot = publishRenderSnapshot(sim as never, 0);
+    // Publishing refresh the counters from (empty) stores; it must not touch the
+    // published snapshot's tick or invent an entity count.
+    expect(sim.perf.snapshot().activeEntities).toBe(0);
     expect(snapshot.tick).toBe(1);
   });
 
@@ -119,8 +121,9 @@ describe("sim/snapshot publishRenderSnapshot — 02 §9.1", () => {
     stores.set("Projectile", { liveCount: 3, droppedSpawnCount: 2 });
     const sim = simWith(stores, 5);
     publishRenderSnapshot(sim as never, 0);
-    expect(sim.perf.activeEntities).toBe(7);
-    expect(sim.perf.activeProjectiles).toBe(3);
-    expect(sim.perf.projectileDroppedSpawns).toBe(2);
+    const counters = sim.perf.snapshot();
+    expect(counters.activeEntities).toBe(7);
+    expect(counters.activeProjectiles).toBe(3);
+    expect(counters.projectileDroppedSpawns).toBe(2);
   });
 });

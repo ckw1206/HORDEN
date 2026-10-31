@@ -12,7 +12,7 @@
         { "kind": "Shock", "count": 3 },
         { "kind": "Poison", "count": 2 }
       ],
-      "ticks": 35
+      "ticks": 65
     }
   ]
 }
