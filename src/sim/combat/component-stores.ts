@@ -30,6 +30,35 @@ import { ProjectileStore } from "./projectile-store";
 import { StatusStore } from "./status-store";
 
 /**
+ * How a store in `world.stores.byName` is keyed, which decides whether freeing
+ * an entity slot must release it (T38 Fix 2's per-store enumeration).
+ *
+ * - `"entity-index"` — keyed by entity **slot index**. A freed slot is recycled
+ *   to the next occupant at the same index, so the store **must** be released on
+ *   every slot-freeing path; an entity-index store that is not is a cross-entity
+ *   leak (`R-7.7`, `R-8.1`).
+ * - `"pool-slot"` — keyed by a pool slot (projectile/zone/instance), released on
+ *   that object's own despawn path, not on entity-slot freeing.
+ * - `"transient"` — rebuilt or emptied within the tick; holds no per-entity state
+ *   across a slot free.
+ *
+ * Every key of {@link createM2ComponentStores} must appear here, and the
+ * `"entity-index"` entries must equal `PER_ENTITY_STORES` in
+ * `sim/systems/cleanup-system` (checked by
+ * `tests/unit/combat/status-despawn-lifecycle.test.ts`). Adding a store to the
+ * world therefore forces a conscious classification — the "path added later
+ * without a release" this task exists to catch.
+ */
+export type StoreKeying = "entity-index" | "pool-slot" | "transient";
+
+/** The keying of every store the M2 world builds (see {@link StoreKeying}). */
+export const M2_STORE_KEYING = {
+  Health: "entity-index",
+  StatusEffects: "entity-index",
+  Projectile: "pool-slot",
+} as const satisfies Record<string, StoreKeying>;
+
+/**
  * Build the M2 component stores keyed by their `02` §4.4 name. The systems read
  * these instances through `world.stores.byName` and the `R-16.5` fold reads the
  * same instances, so no component store is invisible to the hash (task 28;

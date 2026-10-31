@@ -122,11 +122,18 @@ labs are visually distinct, not the same capture twice.
 ## Which artifacts are reproducible, measured
 
 The two `.json` and two `.txt` files are **byte-stable across runs** — verified by repeated runs
-(`diff` on consecutive outputs is empty).
+(`diff` on consecutive outputs is empty, and `shasum` is equal across them).
+
+The `.txt`'s **last lines were once not byte-stable**: it embedded the PNG's run-specific byte
+size (`png: … (14901 bytes)`), so the file differed every run while this README claimed otherwise.
+**That line no longer carries a size** (`tools/feel-lab.mjs` writes just the path), so the `.txt`
+now has the byte-stability this section claims. A size is not reproducibility evidence: the PNG it
+described is deliberately not byte-reproducible, so a size could never be stable.
 
 **The `.png` files are not byte-reproducible**, and that is expected: they are captures of a
 headless-Chromium canvas rasterisation, not sim output. Measured over three consecutive runs of
-`pnpm feel --lab status`, two produced different bytes.
+`pnpm feel --lab status`, two produced different bytes — which is exactly why the `.txt` cannot
+carry the PNG's size and stay stable.
 
 **Do not add a byte-hash comparison on the PNGs.** It would fail intermittently and the tempting fix —
 re-recording the expected hash — would make it pass while proving nothing. The PNG's role is the

@@ -32,11 +32,21 @@ export class DestroyQueue {
    * Drain the queue in FIFO order, freeing each still-live slot in the table
    * (`02` §4.3). Returns the handles actually despawned, in request order. A
    * handle already dead is skipped, so a slot is never freed twice.
+   *
+   * **`release` — the single release point.** When supplied, the caller's
+   * `release(handle)` owns freeing the slot; it must release the handle's
+   * per-entity stores *and* free the slot, and return whether the slot was
+   * freed. `CleanupSystem` passes its one shared `releaseEntity`, so the
+   * destroy-queue path and the `finalizeDying` path cannot drift apart when a
+   * new per-entity store is added (T38: the previous fix released on only one
+   * of the two paths). With no `release`, the queue frees the table directly —
+   * the bare lifecycle behaviour the `sim/ecs` unit tests exercise.
    */
-  drain(table: EntityTable): EntityHandle[] {
+  drain(table: EntityTable, release?: (handle: EntityHandle) => boolean): EntityHandle[] {
+    const free = release ?? ((handle: EntityHandle): boolean => table.free(handle));
     const despawned: EntityHandle[] = [];
     for (const handle of this.queue) {
-      if (table.free(handle)) despawned.push(handle);
+      if (free(handle)) despawned.push(handle);
     }
     this.queue.length = 0;
     return despawned;

@@ -54,7 +54,8 @@ export {
 export { HealthPool } from "./health";
 export type { HealthRecord } from "./health";
 export { HealthStore } from "./health-store";
-export { createM2ComponentStores } from "./component-stores";
+export { createM2ComponentStores, M2_STORE_KEYING } from "./component-stores";
+export type { StoreKeying } from "./component-stores";
 
 export {
   MIN_DAMAGE,

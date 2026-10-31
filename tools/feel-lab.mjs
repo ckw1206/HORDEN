@@ -157,7 +157,10 @@ async function main() {
     const text = [
       body,
       ``,
-      `png: ${relative(REPO, png)} (${size} bytes)`,
+      // No byte size here: the PNG's rasterisation is not byte-reproducible
+      // (docs/evidence/M2/README.md), so a size on this line would make the
+      // .txt vary run to run and break its byte-stability claim (T38 Fix 3).
+      `png: ${relative(REPO, png)}`,
       `json: ${relative(REPO, json)} (tapeId=${recording.tapeId} seed=${recording.seed} checkpoints=${recording.checkpoints.length})`,
       `produced by: pnpm feel --lab ${lab}`,
     ].join("\n");
