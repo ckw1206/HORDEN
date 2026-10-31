@@ -300,29 +300,44 @@ _Why: minimal-MVP choice; friendly fire adds a targeting/relations layer the bri
 
 **R-6.12 — Damage event payload.** `DamageDealt { sourceHandle, targetHandle, amount: float, overkill: float, element, wasCrit: bool, abilityId, tick }`. This is the only damage signal the UI, audio, and effects layers consume.
 
-**R-6.13 — Sub-stages between steps 5 and 6.** `R-6.1`'s table names the pipeline's numbered stages; three operations mandated elsewhere in this section and in §8 and §12 sit **between** its steps 5 and 6 and therefore carry no step number. This rule fixes their order and their names, so that every document can cite them instead of restating the sequence. The three sub-stages are:
+**R-6.13 — Sub-stages between steps 5 and 6.** `R-6.1`'s table names the pipeline's numbered stages; three operations mandated elsewhere in this section and in §8 and §12 sit **between** its steps 5 and 6 and therefore carry no step number. This rule fixes their order and their names, so that every document can cite them instead of restating the sequence. Write `D5` for step 5's output, then:
 
 | Sub-stage | Name | Arithmetic | Source |
 |---|---|---|---|
-| `5f` | floor | if `D5 < MIN_DAMAGE` then `D5 = MIN_DAMAGE` | `R-6.7` |
-| `5c` | per-hit cap | if `damageCapPerHit ≠ 0` then `D5c = min(D5f, damageCapPerHit)`, else `D5c = D5f` | `R-12.10` |
+| `5f` | floor | `D5f = max(D5, MIN_DAMAGE)` | `R-6.7` |
+| `5c` | per-hit cap | `D5c = D5f` if `damageCapPerHit = 0`, else `D5c = min(D5f, damageCapPerHit)` | `R-12.10` |
 | `5b` | incoming amplifier | `D5b = D5c × M` where `M = 1 + SHOCK_DAMAGE_TAKEN_PCT × shockStacks + VULN_DAMAGE_TAKEN_PCT × vulnStacks` | `R-8.7` |
 
-**The order is fixed: step 5 (defender resistance) → `5f` (floor) → `5c` (per-hit cap) → `5b` (amplifier) → step 6 (shield absorb).** The floor applies to the post-resistance value, the cap to the floored value, and **the amplifier to the capped value**, so a fully-resisted instance is floored to `MIN_DAMAGE`, capped, and *then* amplified by `M`. This ordering is normative and is not derivable from any one of the three rules alone: `R-6.7` states its own application point ("after steps 1–5"), `R-12.10` states only that it is "before step 6", and `R-8.7` states only "between pipeline steps 5 and 6". No single rule yields the sequence above.
+`D5f`, `D5c` and `D5b` are the sub-stage outputs, named here and nowhere else. `D5f` is step 5's output after the floor, `D5c` is that value after the cap, and `D5b` is `finalDamage`. `damageCapPerHit` is a boss record field whose default is `BOSS_DAMAGE_CAP_PER_HIT = 0` (`R-12.10`); **a value of `0` means "uncapped", so `5c` is a pass-through and is not a cap of zero** — see the note on `R-8.11` below.
 
-**Why this order and not another.** Three constraints, each from a rule, jointly pin it:
+**The order is fixed: step 5 (defender resistance) → `5f` (floor) → `5c` (per-hit cap) → `5b` (amplifier) → step 6 (shield absorb).** The floor applies to the post-resistance value, the cap to the floored value, and the amplifier to the capped value, so a fully-resisted instance is floored to `MIN_DAMAGE`, capped, and *then* amplified by `M`.
 
-1. **`5f` is first in the window.** `R-6.7` anchors the floor to *"After steps 1–5"*. The cap and the amplifier are themselves after step 5, so if either ran first the floor would no longer be the operation immediately following step 5, and `R-6.7`'s anchor would be false.
-2. **`5c` precedes `5b`.** `R-12.10` says a capped instance is clamped "before step 6"; `R-6.13` (this rule) requires `finalDamage` to be set once, at the end of the window, and never rewritten. If the cap ran *after* the amplifier it would reduce an already-set `finalDamage` — contradicting that requirement, and making `R-6.1`'s "set at the last sub-stage" false for every capped instance. Capping first and amplifying second satisfies both: `finalDamage = min(cap, D5f) × M`, computed once.
-3. **The zero-cap clause survives.** `R-8.11` requires that *"an instance capped to 0 deals no damage and applies no status"*. With the cap before the amplifier, a cap of 0 yields `D5c = 0` and then `0 × M = 0` — the clause holds. Had the amplifier run first, a cap of 0 would still zero the result, but constraint 2 would be violated.
+**This ordering is normative, and this rule does not derive it.** It is fixed here because it must be fixed somewhere: `R-6.7` states only its own application point (*"After steps 1–5"*), `R-12.10` states only that its clamp happens *"before step 6"*, and `R-8.7` states only *"between pipeline steps 5 and 6"*. Those three anchors place all three operations inside the window and do **not** order them, because none of the three rules names the others' outputs — `R-12.10` in particular introduces no variable for its result. A reader looking for a proof will not find one, and should not: the sequence is a rulebook decision, not a consequence of the surrounding text. What *is* checkable is that the choice is observable rather than arbitrary, which the paragraph below establishes.
 
-This order is also the only one under which all three source rules are simultaneously satisfiable; the alternative (`5f` → `5b` → `5c`) is arithmetically different whenever `0 < damageCapPerHit < MIN_DAMAGE`, so the choice is observable and is not a don't-care.
+**The alternative order is observable, so this is not a don't-care.** The rejected sequence is `5f` → `5b` → `5c` (floor, then amplifier, then cap). Writing `f = max(MIN_DAMAGE, D5)` for the floored value, the two orders give
+
+- adopted (`5f`→`5c`→`5b`): `A = M × min(damageCapPerHit, f)` — or `M × f` when `damageCapPerHit = 0`;
+- rejected (`5f`→`5b`→`5c`): `B = min(damageCapPerHit, M × f)` — or `M × f` when `damageCapPerHit = 0`.
+
+**They differ if and only if `M > 1` and `damageCapPerHit > 0` and `damageCapPerHit < M × max(MIN_DAMAGE, D5)`.** When `M = 1` (no Shock or Vulnerability stacks) the two agree for every cap — the amplifier is the identity, so capping before or after it is the same. When `damageCapPerHit = 0` the cap is absent and the two agree trivially. When the cap is at or above `M × f` it does not bind in either order, and they agree again. Cases on both sides:
+
+| `D5` | `damageCapPerHit` | `M` | adopted `A` | rejected `B` | differ? |
+|---|---|---|---|---|---|
+| `0.005` | `0.25` | `1.0` | `0.25` | `0.25` | no — `M = 1` |
+| `0.005` | `0` | `2.2` | `2.2` | `2.2` | no — uncapped |
+| `0.005` | `10.0` | `2.2` | `2.2` | `2.2` | no — cap never binds (`10.0 ≥ 2.2`) |
+| `0.005` | `1.0` | `2.2` | `2.2` | `1.0` | **yes** |
+| `5.0` | `2.0` | `2.2` | `4.4` | `2.0` | **yes** |
+
+The earlier statement that the orders differ *"whenever `0 < damageCapPerHit < MIN_DAMAGE`"* was wrong in both directions: false inside that range when `M = 1`, and false outside it when the cap still binds above the floor. The condition above replaces it.
+
+**`R-8.11`'s zero case is not reached through `5c`.** `R-8.11` requires that *"an instance that is capped to 0 deals no damage and applies no status"*. That is a statement about an instance whose damage resolves to `0` — a phase-wide damage lock, which `R-12.10` expresses through the i-frame path (`R-12.5`, `R-7.5`), not by declaring `damageCapPerHit = 0` (which means uncapped). `5c` therefore has no zero-clamp branch, and the two rules do not conflict: `5c` never produces a `0` from a `0` cap, and an instance that reaches `5c` with `D5f` already `0` stays `0` under both the cap and the amplifier.
 
 > The three labels are ordered by **sequence, not alphabetically**: `5f` (floor) executes *before* `5c` (cap), which executes *before* `5b` (amplifier). The mnemonics are `f` = floor, `c` = cap, `b` = bonus taken. These are sub-stage labels, not step numbers — steps `0`–`9` in `R-6.1` are unchanged and nothing is renumbered.
 
 **`finalDamage` is set once, at the end of `5b`** — after the floor and after the last multiplier — and is never rewritten by steps 6–9. Steps 6–9 consume it: step 6 (shield absorb) splits `finalDamage` into `absorbed` and `applied` health damage; step 7 records overkill against it (`R-6.9`); step 8 publishes it as `DamageDealt.amount` (`R-6.12`). It is therefore `D5b`, and it satisfies `finalDamage ≥ MIN_DAMAGE` as `R-6.1` requires. A hazard tick, which skips steps 1–3 (`R-2.6`), enters at step 4 and passes through all three sub-stages identically — `R-6.7`'s "shields and hazard ticks are subject to the same floor" is unaffected.
 
-This rule introduces no new value and changes no existing one: `MIN_DAMAGE` (`R-6.7`), `SHOCK_DAMAGE_TAKEN_PCT` and `VULN_DAMAGE_TAKEN_PCT` (`R-8.3`), and `damageCapPerHit` / `BOSS_DAMAGE_CAP_PER_HIT` (`R-12.10`) are consumed exactly as their owning rules state them. It names an ordering that the existing arithmetic already implies.
+This rule introduces no new value and changes no existing one: `MIN_DAMAGE` (`R-6.7`), `SHOCK_DAMAGE_TAKEN_PCT` and `VULN_DAMAGE_TAKEN_PCT` (`R-8.3`), and `damageCapPerHit` / `BOSS_DAMAGE_CAP_PER_HIT` (`R-12.10`) are consumed exactly as their owning rules state them. It fixes an ordering and names three intermediate values; it does not restate any of those rules' numbers.
 
 ---
 
