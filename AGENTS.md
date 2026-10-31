@@ -1,0 +1,289 @@
+# AGENTS.md
+
+Operating rules for **HORDEN** — a browser-first, original-IP 3D action roguelite /
+survivor game. This file is loaded into every agent session in this repo. Read it before
+touching anything.
+
+**Authority.** This file binds every session here, coordinator and worker alike. System,
+developer and direct user instructions outrank it; it outranks a subagent's own
+convenience. **The coordinator is accountable for §3–§6 being enforced** — by dispatch
+spec, by test, or by review — and names in its report which mechanism enforced which
+rule. If a direct instruction conflicts with a rule here, follow the instruction and say
+in one line which rule it overrode. Amending this file is reviewed like any other change.
+
+---
+
+## 1. Source of truth
+
+The design is already written. Work from it; do not re-invent it.
+
+| What | Where |
+|---|---|
+| Why the rules are these rules (assembly contract for authors) | `docs/design/DESIGN-CHARTER.md` |
+| **The rulebook — every number, formula and state machine** | `docs/design/01-core-rules.md` |
+| Subsystem designs | `docs/design/02-simulation.md` … `14-testing.md` |
+| The original intent | `docs/horden_spec_and_development_plan_init.md` |
+
+**Reading order before any task: the charter, then `01-core-rules.md`, then the doc for
+your subsystem.**
+
+**Precedence — the relation is total; there are no ties to adjudicate:**
+
+1. **The rulebook wins on every number, wherever else that number appears** — including
+   the charter, a subsystem doc, and the init brief.
+2. **The charter wins over a subsystem doc** on anything that is not a number.
+3. **The init brief governs scope** — what gets built. The rulebook governs behaviour —
+   how it works. A numeric scope limit in the brief is a scope rule, not a behaviour rule.
+
+**Every rule in `01-core-rules.md` has a stable ID of the form `R-<section>.<n>`.**
+Design prose cites IDs; it never restates a number — look up the ID, do not copy the
+value. This binds **design documents**, not content data records: a record in `content/`
+is the definition site of that content's values, and a value that appears only there is
+not a restatement. If prose needs a value that has no ID, that is a rulebook gap — raise
+it, do not inline the number.
+
+**IDs are permanent.** A rule ID is never reused and never renumbered. A retired ID keeps
+a tombstone pointing at its replacement, so that an old citation always resolves to
+something. **New rules append to the end of their section** — inserting one mid-section
+renumbers everything after it and silently breaks every citation to them.
+
+**Shared artifacts have exactly one owner.** Some things are not numbers but are still
+copied between documents: the event catalogue, registry shapes, schemas, type
+declarations. Each has one owning document or module, declared where it lives — for
+example, the event catalogue is owned by `02-simulation.md` §8.2 and is frozen there.
+When two documents disagree about a shared artifact, **the owner wins and the consumers
+conform**: fix the consumer, never compromise by editing both, and never widen the owned
+artifact just to satisfy one consumer. This class of conflict is resolved in one pass
+through the owner, so that every consumer is corrected against the same source.
+
+---
+
+## 2. How work gets done here
+
+The main session is a **coordinator, not a keyboard**. It plans, dispatches, and
+adjudicates. It does not implement.
+
+- **Work is done by delegated workers, never in the coordinator's session.** In a harness
+  with fresh subagents, delegate to them. In a harness without them, or where delegation
+  depth is exhausted, the work goes to a named session with an explicit write scope
+  recorded before it starts. The coordinator still does not hold the keyboard for its own
+  work — the mechanism is flexible; the separation is not.
+- **One change is authored once and reviewed once by a session that did not author it.**
+  Verification and testing belong to the authoring worker, and are delegated separately
+  only when the change touches determinism, pooling, or load-time validation.
+- **Sequencing:** core rules first, then subsystems. Nothing is built on a rulebook that
+  is still moving.
+- **Reviewer independence.** A reviewer is a **fresh** session — never a fork of the
+  author's, and never one that has seen the author's rationale, report or self-assessment.
+  It receives exactly three inputs: the diff or document, the rule IDs it must hold the
+  change to, and the acceptance criteria. It returns a verdict on each criterion **and at
+  least one finding**; a null result is legal only as "no findings because I checked X, Y
+  and Z — here is the command and output for each." A reviewer that cannot say what it
+  checked has not reviewed.
+- **Adjudicate review findings against the actual code or text — never relay them.** Every
+  finding has two halves: the line cited *and* the consequence claimed. Verify both. If the
+  claim is wrong, say so with evidence and reject it; a false finding that gets "fixed" is
+  worse than no review. **A rejected finding is rejected in writing**, with the quoted line
+  and the counter-argument — never by silence, and never by "we disagree". A finding the
+  coordinator cannot settle by inspection goes to the owner, not to the bin.
+- **Fix rounds go back to a fresh worker**, with specific, actionable feedback (file, line,
+  why, what good looks like) — not a vague "this is off".
+- **Concurrency cap: at most 4 delegated workers in flight**, counting every delegation
+  mechanism toward the same limit. Queue the rest and release the next one as a slot frees.
+  If the harness allows fewer, the harness wins — report the reduction rather than
+  exceeding it.
+- **A dispatch that produces an artifact states how that artifact is written.** Large
+  documents are written in chunks — an opening write, then appended sections — because one
+  oversized write can stall mid-call and produce nothing at all. The dispatch requires the
+  worker to report a **measured** size for what it wrote (a line count read back from
+  disk), never an estimate.
+
+---
+
+## 3. Modularity: the reason this project survives
+
+The design goal is blunt: **changing one file must not break the game.**
+
+- **Downward-only imports**, in this order: `core` → `content` → `sim` → `services` →
+  `render` → `ui` → `app`. A module imports only from layers below it, and only through
+  that module's public entrypoint. Deep imports are forbidden.
+- **Types shared across a layer boundary are declared at or below the lowest layer that
+  produces them.** Snapshot and view-model types live in `core`; higher layers import them
+  downward. This is what makes "rendering reads snapshots" legal — `render` sits *above*
+  `sim`, so the snapshot must be defined low and imported down, never upward.
+- **`sim` never imports `render`, `ui`, `app`, `three` or `react`.** Rendering *reads*
+  snapshots; it never writes gameplay state.
+- **UI reads a render-layer view-model published at most once per frame — never the sim
+  directly.** A snapshot is one such view-model. "Per-frame simulation state" means live
+  sim objects and per-tick mutable arrays; the HUD's legal channel is the view-model.
+- **Behaviour is data-driven and registry-keyed.** Abilities, enemies, upgrades,
+  evolutions, regions and bosses are data records, not code branches. Adding one is a new
+  file plus a registry entry — it must never require editing an existing system. A
+  **registry** is the single file that owns a content `kind`'s union type and its lookup.
+- **No `switch` on a content `kind` outside its registry.**
+- **One file, one job.** If a change forces edits scattered across unrelated modules, the
+  boundary is wrong — fix the boundary, not the call sites.
+
+**A rule with no check is a rule that will be dropped silently.** The layer rules here and
+the determinism rules in §4 are enforced by lint and test, not by review. The tools live
+with the module design (`docs/design/10-modules.md`); **if a check does not exist yet,
+writing it is part of the change that needs it.** Keep them passing.
+
+---
+
+## 4. Engineering rules — non-negotiable
+
+- **The simulation is deterministic and headless.** Fixed 1/60 s timestep, seeded RNG
+  streams. In sim code: no `Math.random`, no `Date.now`, no wall-clock, no
+  `performance.now()` or rAF timestamps, no iteration-order dependence of any kind
+  (including plain-object key order — `Map`/`Set` and object-key order are both banned),
+  and no reliance on transcendentals or `Array.sort` for gameplay-affecting results.
+  **That list is illustrative, not exhaustive: any value that differs between two runs of
+  the same seed is a defect.** The sim must run and be tested with no WebGL context and no
+  browser. Determinism is a property of the simulation; the renderer may interpolate, but
+  never in a way that can feed back into sim state.
+- **No per-frame React state.** React owns menus, HUD and screens. It does not own
+  entities or positions. HUD values arrive via §3's view-model.
+- **Use the physics engine only where it earns its cost** — the player character and
+  environment. Not per enemy, per projectile or per pickup. Use custom collision and
+  spatial-hash queries for large populations.
+- **Pool anything high-churn** (enemies, projectiles, orbs, damage numbers, particles)
+  with explicit capacities and a safe full reset on release. **A hot path is any code
+  reached from the fixed-timestep update or the render loop**; no allocation there. Enforce
+  with pool-invariant tests: allocate, release everything, assert pool length and zero live
+  objects.
+- **Respect the caps.** Enemy, projectile, effect and pool limits are set in the design. Do
+  not raise them in code to make a feature work. **If a cap genuinely makes the game
+  unplayable, that is a rulebook change:** cite the rule's ID, propose the new value with a
+  measured reason, and get the owner's approval. The path exists; taking it silently does
+  not.
+- **Data is validated at load, then trusted.** Content is schema-checked before a run
+  starts; the sim assumes valid input and does not paper over bad data at runtime. A
+  validation failure names the content file, the field, and the rule ID it violates — a
+  crash without that is a diagnostics defect, not a content defect.
+- **Tests protect rules, not lines.** Gameplay rules are unit-testable without a browser.
+  **A test that asserts nothing is a defect — operationally, a test that still passes when
+  the implementation body is deleted.** When you change behaviour, change the test in the
+  same change — and say why.
+
+---
+
+## 5. Change discipline
+
+- **The MVP scope in the init brief is the ceiling.** Do not add capabilities nobody asked
+  for — no alerting, telemetry, accounts, monetisation, social features, or extra content
+  "while we're here". Scope creep is a defect and gets removed whole (code, tests, docs).
+- **Do not implement later phases early.** Work in roadmap order, one phase at a time, and
+  do not start the next phase until the current one actually works.
+- **Do not create placeholder modules for the future.** Build files when a phase needs them.
+- **Original intellectual property only.** No Pokémon, Nintendo, or any other franchise's
+  names, designs, sounds, maps or lore — and nothing recognizably derivative. All content
+  is original.
+- **No fake functionality.** Never add a button, screen or flag that appears to work but
+  does not, and never describe unfinished work as finished. **The legal partial state:**
+  an unfinished surface ships visibly disabled and labelled "not in this phase", or it does
+  not ship. A control that renders but does nothing is fake functionality; a control that
+  is visibly disabled and labelled is not.
+- **When a deliberate architectural decision changes, update the design doc in the same
+  change.** The docs are the contract; a code-only change that contradicts them is a bug.
+  The doc amendment belongs to the change that caused it — the coordinator assigns the doc
+  edit to a worker rather than deferring it, and a change that discovers a design conflict
+  mid-implementation is not done until the doc reflects reality.
+
+---
+
+## 6. Verification and honesty
+
+- **Evidence over claims.** Run it. Run the tests. Show the output. "It should work" is not
+  a result.
+- **Never fabricate output** — no invented test results, no synthesised data, no
+  described-but-not-run verification. If something is blocked, say so plainly and say why.
+- **Verification has two halves.** A tool call that returned success is not a verified
+  effect. Read back what you wrote; check the actual branch, HEAD and test output.
+- **A worker's report is a self-report, not evidence — including "completed".** After any
+  dispatch that produces an artifact, the coordinator confirms the artifact exists and
+  reads it before believing the summary. A run that reports success while having written
+  nothing does happen, has happened here, and produces a summary indistinguishable in tone
+  from a real one. A stalled or truncated worker is a failed worker, whatever status it
+  returned.
+- **Report honestly:** what works, what is incomplete, what you could not verify, and what
+  you assume. Known limitations stated up front beat discovered later.
+- **A phase is not complete until the sim's headless test suite passes in this session and
+  the user-facing flow is evidenced.** The evidence is a named artifact — a screenshot or
+  short capture of the flow listed in the phase's acceptance criteria, with the exact
+  command that produced it. **A phase that cannot produce that in a headless session is
+  "complete-sim / unverified-render": state it in those words and leave it to the owner to
+  accept — never call it done.**
+
+---
+
+## 7. Git, approvals and scope of action
+
+The **owner** is the human who owns this repo and its hardware; sessions reach the owner
+only through the coordinator (§2). Do not assume an answer — ask.
+
+- **Do not commit or push unless asked.** The owner runs git operations.
+- **Never start implementation work directly on `main`.**
+- **Building and testing inside the repo or a worktree needs no check-in.** Go ahead.
+- **Anything landing on a live system needs the coordinator to get the owner's explicit
+  approval first** — installs, cron, config changes, a first production run, deploying.
+  **"Live" means any host the owner does not own, or any shared environment.**
+
+---
+
+## 8. When the design is silent, or wrong
+
+The two most common real failures, and the file's only guidance on them.
+
+- **When the design is silent:** choose the smallest reversible option, implement it behind
+  the existing registry or interface, and **amend the design doc in the same change** to
+  say what you chose and why. Silence is a design-doc amendment, not a licence.
+- **When the design is wrong:** stop. Quote the design line, state the implementation
+  reality, propose the correction, and raise it as a design-doc amendment (§5). Never
+  silently diverge, and never ship the divergence as a code comment.
+- **Workers cannot reach the owner.** A worker that hits either case stops and returns it
+  as an open question; the coordinator escalates. If the owner does not answer before the
+  task's next dependency, the coordinator takes the minimal option and records it as the
+  owner's call in the report.
+- **Escalation threshold:** two failed attempts at the same fix, or one hour on the same
+  error, is the point to report blocked — with the command, the error, and the hypothesis
+  you tested.
+
+---
+
+## 9. Definition of done
+
+A change is done when:
+
+- it matches the design and the roadmap phase it belongs to;
+- it respects the layer rules and the type-ownership rule (§3);
+- tests cover the rules it touches, they pass, and you ran them;
+- the app runs and the user-facing flow was exercised and evidenced (§6), **or** the
+  change is explicitly reported as complete-sim / unverified-render for the owner to accept;
+- **every review finding is either fixed, or rejected in writing with the quoted line and
+  the counter-argument** — never outstanding by silence;
+- the design docs still describe reality; and
+- the report distinguishes clearly between what is verified and what is assumed.
+
+**A review round ends when a round produces no blocker and no high finding.** Round count
+is not a quality measure; "no findings are outstanding" is satisfied by disposition, not
+by exhaustion.
+
+---
+
+## 10. Running things
+
+<!-- Replace the placeholders with the real commands once the repo exists.
+     Until then this table is a TODO, not a working surface (§5: no fake functionality). -->
+
+| Task | Command |
+|---|---|
+| Install dependencies | `<package manager> install` |
+| Run the app | `<command>` |
+| Run the full test suite | `<command>` |
+| Run one test file | `<command>` |
+| Lint / typecheck / format | `<command>` |
+| Determinism check | `<command>` (fixed seed, replay, compare state hash) |
+
+**Run lint and typecheck before reporting, not at final acceptance** — otherwise every task
+passes its own tests and the linter first runs on everyone's code at the end.

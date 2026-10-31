@@ -1,0 +1,1329 @@
+# 10 — Modules, layers, and separability
+
+**Status:** authoritative for separability; complete for MVP.
+**Owner layer(s):** all (L0 `core` … L6 `app`). This document governs every layer; it does not own the internals of any module, only their boundaries.
+**Depends on:** `DESIGN-CHARTER.md` §2.3 (the layer model), §2.4 (the extensibility contract), §2.2 (entity identity), §2.6 (determinism seams), §3 (house style); `01-core-rules.md` (all `R-*` cited, never restated); `docs/horden_spec_and_development_plan_init.md` v1.1 (§14 stack, §15 runtime architecture, §16 performance, §19 suggested structure, §20 MVP scope, §23 development rules).
+**Referenced by:** every document in `docs/design/`. The sibling docs' traceability tables name *proposed* owning modules; those proposals become binding here. `11-content-schemas.md`, `12-save.md`, `13-performance.md`, and `14-testing.md` all place their artefacts into the tree this document fixes.
+**Rule IDs owned:** none new. This document implements the architectural rules of the charter and the module-facing consequences of `R-1.2`, `R-16.*` (determinism, caps, hashing) and the caps that systems must respect (`R-11.14`, `R-18.17`). It cites those IDs and restates no number.
+
+> **This supersedes init brief §19.** The `src/game/**` sketch in init brief §19 is a *suggestion* (it says so itself). The tree in §3 of this document is the authoritative project structure. Where this document deviates from §19, the deviation is listed with its reason in §3.4. A sibling doc's traceability table that names a file not in this tree is a bug in that table and is corrected here (§3.3, "Conflicts resolved").
+
+---
+
+## 1. Purpose and the three mechanisms
+
+**The goal, in the user's words: changing one file must not break the whole game.**
+
+Concretely, that means a developer who adds a status effect, tunes an enemy, or swaps a renderer must be able to do it by touching a bounded, declared set of files — and must be *forbidden by the build* from accidentally reaching into the rest. The requirement is not documentation discipline; it is enforced by three mechanisms that together make the codebase a set of replaceable parts rather than a web of imports.
+
+| # | Mechanism | What it delivers | Where specified |
+|---|---|---|---|
+| (a) | **The layer model with downward-only imports** | A module can be changed without knowing anything above it, because nothing above it is importable from it. The sim cannot break render by changing because it cannot name render. | §2 |
+| (b) | **Public entrypoints hiding internals** | A module's surface is exactly its exported names. Everything unexported is free to change; two modules can both evolve internally as long as their entrypoints hold. | §4, §5 |
+| (c) | **Data-driven registries that make extensions additive** | A new ability, enemy, effect, system, or event is *added to a table*, never *branched into an existing one*. The classic "one giant `switch` grows forever" failure mode is structurally impossible. | §7, §8, §9 |
+
+Everything below elaborates these three. Mechanism (a) is the load-bearing one: §5 states the import rules as enforceable constraints, and §6 states the three tools that enforce them, all of which must pass. Mechanisms (b) and (c) are what make the rules *ergonomic* rather than merely restrictive — an author who wants to add content has a clean, documented path (§7) that touches no existing file they do not expect to touch.
+
+The payoff section is §7, **Extension recipes**: a file-by-file checklist per extension, each stating explicitly which files are *not* touched. If a recipe ever requires editing a file it does not list, the design is wrong — that is the falsifiable test of this whole document.
+
+---
+
+## 2. The layer model
+
+Strict downward-only dependencies (charter §2.3). A module may import **only** from layers strictly below it, and only through that module's public entrypoint (§5). This is the separability spine: a change in a lower layer can break the layers above it, but a change in an upper layer can never break a lower one, because the lower layer does not know the upper one exists.
+
+```
+L6  app          composition root (Vite entry, providers, routing, the one place layers meet)   → all
+L5  ui           React: menus, HUD, overlays, settings                                         → L4,L3,L1,L0
+L4  render       three.js / R3F adapters, VFX, camera, audio playback                          → L3,L2(read-only),L1,L0
+L3  services     save, asset loading, input capture, audio bus, clock, sim driver              → L1,L0
+L2  sim          engine: ecs, systems, rules, spawn, combat, progression, ai, boss, stage      → L1,L0
+L1  content      data definitions + schemas + validation, balance tables                       → L0
+L0  core         contracts, math, rng, ids, events, time, errors                               → nothing
+```
+
+### 2.1 The layer table
+
+| Layer | Directory | Responsibility | May depend on | May **not** depend on | Why |
+|---|---|---|---|---|---|
+| **L0 `core`** | `src/core/` | Pure contracts and primitives that every layer may use: the entity handle, the math library, RNG streams, the tick/time helpers, the event type declarations, error types, the packed id allocator. No game rules, no content. | nothing (leaf) | every other layer | It is the shared vocabulary. If it depended on anything, every layer would transitively depend on that thing and the model would collapse. It must be dependency-free so it can be imported anywhere, including inside a unit test with no other layer present. |
+| **L1 `content`** | `src/content/` | Data definitions and their schemas: ability/upgrade/evolution records, enemy/boss/elite defs, region/arena/hazard defs, creature records, balance tables (XP curve, spawn weights), the behaviour key tables. Plain data plus schema validators. | L0 | L2 `sim`, L3, L4, L5, L6 | Content is *data*. It must be loadable and validated with no engine present (a schema test runs with only `core`). If content imported sim, sim's iteration order and RNG would leak into data authoring, and the "data-only change" promise (§8) would be false. |
+| **L2 `sim`** | `src/sim/` | The game engine: ECS, component stores, the scheduler and system registry, combat, abilities, progression, AI, boss FSM, stage FSM, spatial hash, pools, rule implementations. Consumes content read-only through a registry snapshot. | L1, L0 | L3 `services`, L4 `render`, L5 `ui`, L6 `app`; `three`, `react`, any DOM | The sim must run **headless**: in Vitest, no DOM, no WebGL, no timers (charter §2.3, R-14.12). This is the single rule that makes the whole of gameplay unit-testable and replayable. It also keeps gameplay truth free of any rendering or wall-clock concern. |
+| **L3 `services`** | `src/services/` | The app-side infrastructure the sim and above consume through injected seams: the frame clock / `SimLoop` driver, OS input capture (produces `InputFrame`), the audio bus, the asset loader, the save service (`idb`), settings persistence. | L1, L0 | L4, L5, L6 | Services are the boundary between the pure engine and the browser. The sim must not import them (it receives them as injected `deps`, charter §2.6); they must not import render/ui or they would drag three/react into headless code. Save must not know about React. |
+| **L4 `render`** | `src/render/` | three.js / R3F adapters: scene, camera rig, instanced actors, VFX, telegraph indicators, camera shake, audio *playback* of bus cues. Reads sim snapshots and events only. | L3, **L2 read-only**, L1, L0 | L5, L6; must never *write* sim state | Rendering reads the snapshot and never owns gameplay truth (charter §2.3, R-2.12). It may import sim only for the read-only snapshot/reader types and `EventSource` — enforced as a narrow allow-list (§6, rule IR-4). This is why a renderer swap cannot change the game's outcome. |
+| **L5 `ui`** | `src/ui/` | React menus, HUD, level-up overlay, pause, results, settings, laboratory, character select. Consumes the throttled UI-state projection and events; owns React/Zustand UI state. | L4, L3, L1, L0 | L6; **L2 directly (at all)** | UI must never read per-frame sim state directly (charter §2.3); it reads the projection (a plain data shape) rather than importing `sim`. This keeps 60 Hz ticks decoupled from React renders (init brief §15.1) and lets the whole UI be developed against a fixture projection with no sim. |
+| **L6 `app`** | `src/app/` | The composition root: the Vite entry, `<App/>`, routing between hub and run, React providers, and the *one* module (`src/app/run/`) that wires sim + services + render + ui together and starts the loop. | all layers | — (topmost) | Someone must be allowed to import everything, or nothing could be assembled. Concentrating that in exactly one directory means "no upward imports" is enforceable everywhere else, and the assembly point is a single reviewable file. |
+
+### 2.2 Why downward-only, in one line each
+
+- **Headless testability.** Nothing below a layer can reach up into it, so the sim and content can be exercised by Vitest with no browser (R-14.12; §12).
+- **Replaceability.** A layer can be rewritten as long as it keeps its entrypoint (§5); the layers above see only the entrypoint.
+- **Blast radius.** A change's possible breakage is bounded above by its layer, never below and never sideways outside declared pushes.
+- **Determinism containment.** Every rule that touches wall-clock or unordered iteration (R-16.3) is confined to `sim`, `core`, and `content` by construction, so lint and the architecture test have a small surface to police.
+
+### 2.3 Per-layer contents
+
+The concrete modules and directories of each layer. Full annotation (exports, sibling imports, owning doc) is in §3.
+
+**L0 `core`** — `core/contracts/` (cross-layer type sketches: `System`, `EventSink`, `SnapshotReader`, `ContentReader`, `SaveBoundary`; §11), `core/ecs/` (handle packing, free-list allocator, `SparseSet`), `core/math/` (Vec2/Vec3, `moveTowards`, clamps, `EPS_NORM`, capsule/AABB primitives), `core/rng/` (the 5 named streams, SplitMix64, seeding), `core/time/` (`TICKS_PER_SECOND`, `secondsToTicks`, `SimClock` type), `core/events/` (the event kind union and every payload type), `core/errors/` (typed error classes), `core/ids/` (id brands, `NULL_HANDLE`).
+
+**L1 `content`** — `content/schemas/` (Zod/JSON-schema validators per record type), `content/abilities/`, `content/upgrades/`, `content/evolutions/`, `content/passives/`, `content/enemies/` (roster + `EnemyDef` types), `content/bosses/`, `content/elites/`, `content/creatures/`, `content/maps/verdant_wilds/` (region JSON + generated colliders), `content/hazards/`, `content/meta/` (permanent upgrades, unlocks), `content/balance/` (XP curve, spawn weight tables, difficulty constants mirroring `01-core-rules.md`), `content/registry/` (the assembled `ContentRegistry` + version string), `content/keys/` (the behaviour/effect/system key tables — the *declared* string unions and their registry maps, §8).
+
+**L2 `sim`** — `sim/ecs/` (component stores, `World`, lifecycle, pools), `sim/systems/` (one file per system + `registry.ts`), `sim/combat/` (damage pipeline, health, status, targeting, collision, projectiles, zones, triggers), `sim/abilities/` (instance factory, behaviour factories + registry, ability system), `sim/upgrades/` (offer generator, eligibility, slot manager, apply, evolution resolver), `sim/progression/` (XP, level-up FSM, derived stats, essence ledger, run result), `sim/ai/` (enemy AI system, steering, behaviour modules + registry, attack executor), `sim/spawn/` (spawn director, wave controller, placement, scaling, elite promotion), `sim/boss/` (boss FSM, move scheduler, arena mechanics, damage rules, rewards), `sim/stage/` (stage FSM, portal, transition, region static), `sim/world/` (ground query, bounds, static geometry grid), `sim/spatial/` (dynamic + static grids), `sim/physics/` (Rapier bridge for player/env only), `sim/hash/` (state hash), `sim/snapshot/` (render + UI projections), `sim/session/` (run session FSM), `sim/bootstrap.ts`, `sim/index.ts` (public surface).
+
+**L3 `services`** — `services/clock/` (`SimLoop`, accumulator, visibilitychange), `services/input/` (keyboard/pointer capture → `InputFrame`), `services/audio/` (bus, cue playback), `services/assets/` (GLB/texture/audio loader), `services/save/` (`SaveService`, settle, meta purchase, unlocks, stats, migrations), `services/settings/` (settings store), `services/simBridge/` (pushes sim projections into Zustand).
+
+**L4 `render`** — `render/scene/` (canvas, root scene), `render/camera/` (follow rig, lock-on, push-in, boss framing), `render/actors/` (instanced enemy/player/orb renderers), `render/effects/` (VFX pools, damage numbers, hit flashes), `render/telegraphs/`, `render/shake/`, `render/audio/` (cues → audio bus), `render/snapshot/` (interpolation buffers, snapshot consumers).
+
+**L5 `ui`** — `ui/hub/` (main menu, character select, laboratory, statistics), `ui/hud/`, `ui/overlays/` (level-up, pause, results, boss bar), `ui/components/`, `ui/store/` (Zustand stores — UI-only), `ui/theme/` (Tailwind tokens).
+
+**L6 `app`** — `app/main.tsx` (Vite entry), `app/App.tsx` (providers + routing), `app/routes/` (hub route, run route), `app/run/` (the run assembly: builds `SimDeps`, starts `SimLoop`, binds render/ui/services).
+
+---
+
+## 3. The module map
+
+This is the definitive directory tree for the project. Every module named in a sibling doc's traceability table appears here **exactly once**; where a sibling named the same concept differently, §3.3 records the resolution.
+
+**Naming convention (binding):** directories and files are **lower-kebab-case** (`damage-pipeline.ts`, `offer-generator.ts`, `boss-fsm.ts`). Exported symbols are PascalCase (`DamageSystem`, `BossFsm`). A system's `SystemDef.id` (`"PlayerMovementSystem"`) is a stable PascalCase **string**, independent of its file name. Sibling tables written in `camelCase` or `PascalCase` normalise onto this convention as listed in §3.4.
+
+### 3.1 Directory tree
+
+```text
+public/
+└── assets/                        # GLB, textures, audio, effects, generated colliders (presentation + data, not code)
+
+src/
+├── core/                          # L0 — contracts, math, rng, ids, events, time, errors
+│   ├── contracts/                 # cross-layer interface sketches (§11): system, factories, sinks, readers
+│   ├── ecs/                       # entity handle packing, free-list allocator, SparseSet
+│   ├── math/                      # Vec2/Vec3, moveTowards, clamps, capsule + AABB primitives, EPS_NORM
+│   ├── rng/                       # 5 named streams, SplitMix64, seeding, RngFactory
+│   ├── time/                      # TICKS_PER_SECOND, secondsToTicks, SimClock type
+│   ├── events/                    # the EventKind union + every payload type (single declaration site)
+│   ├── input/                     # the InputFrame type only (produced by services, consumed by sim)
+│   ├── ids/                       # branded id types, NULL_HANDLE
+│   └── errors/                    # typed error classes
+│
+├── content/                       # L1 — data definitions, schemas, balance, key tables, registry
+│   ├── schemas/                   # validator per record type (Zod/JSON-schema)
+│   ├── keys/                      # declared string-key unions + registry maps (behaviour/effect/system keys)
+│   ├── abilities/                 # AbilityDef records (8 standard + 3 ultimates)
+│   ├── passives/                  # passive records (5)
+│   ├── upgrades/                  # UpgradeDef records (categories, rarity, eligibility)
+│   ├── evolutions/                # EvolutionDef recipes
+│   ├── creatures/                 # creature records (emberling, aquafin, thornback)
+│   ├── enemies/                   # EnemyDef + EliteDef records, roster, types
+│   ├── bosses/                    # BossDef records + phase/move scripts (guardian_rootbeast, finalboss_rootheart)
+│   ├── hazards/                   # HazardDef records
+│   ├── maps/verdant_wilds/        # region JSON (gameplay-authoritative) + generated *.colliders.json
+│   ├── meta/                      # permanent upgrades, unlock definitions
+│   ├── balance/                   # XP curve table, spawn weight tables, difficulty constants
+│   └── registry/                  # assembled ContentRegistry + version string
+│
+├── sim/                           # L2 — the engine (headless; imports only content + core)
+│   ├── ecs/                       # World, component stores, lifecycle, pools
+│   │   ├── entity.ts              # packed handle + free-list (R-16.7)
+│   │   ├── lifecycle.ts           # deferred destroy, DYING window, reset()
+│   │   ├── stores/                # SoA/AoS component stores
+│   │   └── pools/                 # PoolRegistry + enemy/projectile/orb/zone/instance pools
+│   ├── systems/                   # one file per registered system + registry.ts
+│   │   ├── registry.ts            # SystemRegistry table (the only place systems are listed)
+│   │   ├── input-system.ts
+│   │   ├── run-timer.ts
+│   │   ├── player-movement-system.ts
+│   │   ├── enemy-ai-system.ts
+│   │   ├── spawn-system.ts
+│   │   ├── targeting-system.ts
+│   │   ├── ability-system.ts
+│   │   ├── projectile-system.ts
+│   │   ├── collision-system.ts
+│   │   ├── damage-system.ts
+│   │   ├── status-effect-system.ts
+│   │   ├── experience-system.ts
+│   │   ├── upgrade-system.ts
+│   │   ├── boss-system.ts
+│   │   ├── stage-system.ts
+│   │   └── cleanup-system.ts
+│   ├── combat/                    # damage, health, status, targeting, collision, projectiles, zones, triggers
+│   │   ├── damage-instance.ts     # the DamageInstance record + pool
+│   │   ├── damage-pipeline.ts     # the only writer of pipeline working fields
+│   │   ├── stats.ts               # StatBlock + StatModifier model (assembly for combat)
+│   │   ├── health.ts              # the closed health/shield/invuln mutation set
+│   │   ├── death.ts               # death sequencing + rewards hook
+│   │   ├── status.ts              # status instance container, apply/tick/expire
+│   │   ├── status-effects/         # per-effect modules + registry.ts (the effect dispatch table)
+│   │   ├── targeting.ts           # 7-strategy targeting service over the spatial hash
+│   │   ├── los.ts                 # line-of-sight ray vs static grid
+│   │   ├── projectiles.ts         # projectile lifecycle + per-projectile hit set
+│   │   ├── zones.ts               # area effects + persistent zones
+│   │   ├── summons.ts             # summon spawn/ownership (R-5.16)
+│   │   ├── triggers.ts            # on_hit/on_kill/on_damaged/on_death dispatch (next-tick queue)
+│   │   ├── drops.ts               # reward step: orb/essence/heal drops (R-5.14, R-9.3)
+│   │   ├── content-refs.ts        # typed accessors into the ContentRegistry
+│   │   ├── system-order.ts        # the combat slice of the tick order (documentation constant)
+│   │   └── collision/             # shapes.ts, layers.ts, narrow.ts, broad.ts
+│   ├── abilities/                 # ability instances, behaviour factories, ability system support
+│   │   ├── behaviors/             # behavior factories + registry.ts (the ability dispatch table)
+│   │   ├── instance-factory.ts    # AbilityInstance creation + slot assignment
+│   │   ├── cooldowns.ts           # per-ability cooldown/interval anchors
+│   │   ├── fire-order.ts          # R-5.5 slot/def-id firing order
+│   │   └── emission.ts            # spread/fan emission (R-5.10)
+│   ├── upgrades/                  # offer generation, eligibility, slots, apply, evolution
+│   │   ├── offer-generator.ts     # R-9.9/R-10.5 pure draw function
+│   │   ├── eligibility.ts         # R-10.6/R-10.10 predicates
+│   │   ├── rarity.ts              # R-10.3/R-10.4 weights + fortune
+│   │   ├── slot-manager.ts        # R-5.1/R-10.9 slot accounting
+│   │   ├── level-cap.ts           # R-10.8 caps
+│   │   ├── apply.ts               # applyUpgrade per category (R-10.7, R-10.11)
+│   │   ├── effect-handlers.ts     # SIM_EFFECT_HANDLERS registry: EffectKind → apply handler
+│   │   └── evolution-resolver.ts  # R-10.12 recipe arming + application
+│   ├── progression/               # XP, level-up FSM, derived stats, ledger, run result
+│   │   ├── experience.ts          # R-9.6/R-9.7 XP award + threshold loop
+│   │   ├── xp-orb.ts              # orb component, magnet, pickup (R-9.2, R-9.4)
+│   │   ├── level-up.ts            # the level-up sub-FSM (R-9.8) nested in the session FSM
+│   │   ├── choice-gen.ts          # trigger + fallback ladder wrapper around offer-generator
+│   │   ├── derived-stats.ts       # run-level recompute orchestration + meta pool (R-15.9)
+│   │   ├── essence-ledger.ts      # run-scoped Essence award ledger (R-15.4)
+│   │   └── run-result.ts          # immutable RunResult payload (R-1.11, R-1.13)
+│   ├── ai/                        # enemy AI: system, steering, behaviour modules, attack executor
+│   │   ├── behaviours/            # enemy behaviour modules + registry.ts
+│   │   ├── steering.ts            # seek/arrive/flee/separation/avoidance primitives (R-11.8)
+│   │   ├── enemy-movement-system.ts   # applies BehaviourIntent through steering
+│   │   ├── enemy-attack-executor.ts   # resolves attack requests via the offense model
+│   │   └── enemy-damage-reaction.ts   # stagger/hit reaction (R-11.11)
+│   ├── spawn/                     # the spawn director and its data-driven tables
+│   │   ├── spawn-director.ts      # budget accumulator + spend loop (R-11.12)
+│   │   ├── wave-controller.ts     # wave clock + budget throttle (R-1.6, R-11.17)
+│   │   ├── placement.ts           # ring/anchor spawn placement (R-11.15)
+│   │   ├── archetype-table.ts     # weighted archetype selection (R-11.16)
+│   │   ├── difficulty.ts          # the D scalar (R-11.5)
+│   │   ├── scaling.ts             # per-stat enemy scaling (R-11.6)
+│   │   ├── elite-promotion.ts     # elite promotion + modifier roll (R-11.18)
+│   │   └── caps.ts                # concurrency/pool cap guards (R-11.14, R-18.4)
+│   ├── boss/                      # boss framework
+│   │   ├── boss-fsm.ts            # DORMANT→INTRO→ACTIVE⇄PHASE_TRANSITION→DEAD (R-12.2)
+│   │   ├── boss-move-scheduler.ts # deterministic move selection + windup/active/recovery (R-12.4, R-12.6)
+│   │   ├── arena-mechanics.ts     # slamZone/bossRift placement + ticks (R-12.8)
+│   │   ├── boss-damage-rules.ts   # CC immunity + damageCapPerHit (R-12.10)
+│   │   ├── boss-scaling.ts        # boss HP/damage scaling (R-12.11)
+│   │   ├── boss-summons.ts        # add summoning + cap (R-12.12)
+│   │   └── boss-rewards.ts        # gate open + tier rewards + unlock (R-12.13)
+│   ├── stage/                     # region progression, portals, transitions, static world
+│   │   ├── stage-fsm.ts           # the stage state machine (§8 of 07)
+│   │   ├── portal.ts              # portal spawn/charge/activate (R-13.4, R-1.9)
+│   │   ├── transition.ts          # region teardown + place + forced level-up (R-13.5)
+│   │   └── final-boss-gate.ts     # final-region trigger radius (R-13.6)
+│   ├── world/                     # static geometry queries
+│   │   ├── ground.ts              # sampleGroundHeight (R-2.5)
+│   │   ├── bounds.ts              # arena bounds clamp + walls (R-2.4)
+│   │   ├── static.ts              # the static AABB set + static grid (R-2.7)
+│   │   ├── hazards.ts             # hazard AABB overlap + tick timer (R-2.6)
+│   │   └── hazards/               # per-kind hazard tick modules + registry.ts
+│   ├── player/                    # player kinematics primitives (R-3.1–R-3.14)
+│   │   └── kinematics.ts          # accel/decel, jump, dash, ground snap helpers
+│   ├── spatial/                   # uniform spatial hash (R-2.10)
+│   │   └── spatial-hash.ts        # dynamic grid rebuild + radius queries
+│   ├── physics/                   # Rapier bridge for player + environment only (R-2.9)
+│   │   └── bridge.ts              # sim-tick-driven Rapier step, capsule/env colliders
+│   ├── snapshot/                  # the two read-only projections (R-2.12)
+│   │   ├── render-snapshot.ts     # double-buffered packed entity block + alpha
+│   │   └── ui-projection.ts       # throttled HUD/level-up projection
+│   ├── session/                   # the run session FSM (R-1.14)
+│   │   └── session-fsm.ts         # BOOTSTRAP…RUN_RESULTS transitions + phase masks
+│   ├── hash/                      # replay state hash (R-16.5)
+│   │   └── state-hash.ts          # FNV-1a/xxHash64 over hashed fields + content version
+│   ├── bootstrap.ts               # builds the initial World from SimDeps
+│   └── index.ts                   # PUBLIC SURFACE: createSim, stepSimulation, snapshot types
+│
+├── services/                      # L3 — browser/infra boundary, injected into sim
+│   ├── clock/                     # SimLoop: accumulator, sub-step clamp, visibilitychange (R-14.1)
+│   │   └── sim-loop.ts            # PUBLIC SURFACE
+│   ├── input/                     # OS capture → InputFrame (R-14.6)
+│   ├── audio/                     # audio bus + cue playback
+│   ├── assets/                    # GLB/texture/audio loader
+│   ├── save/                      # SaveService + settle + meta + unlocks + stats + migrations
+│   │   ├── save-service.ts        # PUBLIC SURFACE: the only IndexedDB writer (R-18.8)
+│   │   ├── settle.ts              # run settle transaction (R-15.4)
+│   │   ├── meta.ts                # permanent-upgrade purchase (R-15.5)
+│   │   ├── unlocks.ts             # unlock evaluation (R-15.7)
+│   │   └── stats.ts               # durable statistics accumulation (R-15.1)
+│   ├── settings/                  # settings store (camSensitivity, difficulty, reduceMotion)
+│   └── sim-bridge/                # pushes sim projections into Zustand (L3→L5 seam)
+│
+├── render/                        # L4 — three.js / R3F; reads snapshots + events only
+│   ├── scene/                     # canvas + root scene graph
+│   ├── camera/                    # follow rig, lock-on, push-in, boss framing (R-4)
+│   ├── actors/                    # instanced player/enemy/orb/boss renderers
+│   ├── effects/                   # VFX pools, damage numbers, hit flashes
+│   ├── telegraphs/                # telegraph indicators (R-12.6)
+│   ├── shake/                     # screen shake (R-4.5)
+│   ├── audio/                     # consumes events → audio bus
+│   └── snapshot/                  # interpolation buffers + snapshot consumers
+│
+├── ui/                            # L5 — React menus, HUD, overlays (no direct sim import)
+│   ├── hub/                       # main menu, character select, laboratory, statistics
+│   ├── hud/                       # HP/XP/ability/ultimate/region/objective widgets
+│   ├── overlays/                  # level-up, pause, results, boss bar
+│   ├── components/                # shared React components
+│   ├── store/                     # Zustand UI stores (UI-only state)
+│   └── theme/                     # Tailwind tokens
+│
+└── app/                           # L6 — composition root (the only place all layers meet)
+    ├── main.tsx                   # Vite entry
+    ├── App.tsx                    # providers + routing
+    ├── routes/                    # hub route, run route
+    └── run/                       # builds SimDeps, starts SimLoop, binds sim+render+ui+services
+```
+
+### 3.2 Annotated module table
+
+Each module: its layer, its one-line responsibility, its **public exports** (the entire cross-module surface — §5), the sibling modules it may import, and the doc that specifies it. "imports" lists *allowed* sibling modules only; anything not listed is forbidden.
+
+**L0 `core`**
+
+| Module | Responsibility | Public exports | May import | Spec |
+|---|---|---|---|---|
+| `core/contracts` | Cross-layer type sketches (interfaces only, no logic) | `System`, `BehaviorFactory`, `EffectFactory`, `EventSink`, `EventSource`, `SnapshotReader`, `ContentReader`, `SaveBoundary` | `core/*` | this doc §11, `02` §2.1 |
+| `core/ecs` | Handle packing, free-list allocator, `SparseSet` | `EntityHandle`, `NULL_HANDLE`, `idx`, `gen`, `allocHandle`, `freeHandle` | `core/math`, `core/ids` | `02` §4.1–4.2 |
+| `core/math` | Vector/scalar math, clamps, capsule/AABB primitives | `Vec2`, `Vec3`, `moveTowards`, `clamp`, `normalize`, `EPS_NORM` | `core/errors` | `02`, `03` |
+| `core/rng` | The 5 named streams, seeding, `RngFactory` | `RngStream`, `RngStreams`, `RngFactory`, `SplitMix64`, stream names | `core/ids`, `core/errors` | `02` §7, `01` R-16.1 |
+| `core/time` | Tick constants and conversion | `TICKS_PER_SECOND`, `secondsToTicks`, `SimClock` | — | `02` §3, `01` R-1.1 |
+| `core/events` | The event kind union + every payload type | `EventKind`, `GameEvent<K>`, all payload interfaces | `core/ecs`, `core/math` | `02` §8, `01` R-6.12 |
+| `core/input` | The `InputFrame` type only | `InputFrame`, `INPUT_BUTTON` | `core/math` | `02` §3.5, `01` R-14.6 |
+| `core/ids` | Branded id types | `EntityHandle`, `AbilityDefId`, `EnemyDefId`, `UpgradeDefId`, `RegionId`, `CreatureId` | — | `02`, `11` |
+| `core/errors` | Typed errors | `ContentValidationError`, `SimInvariantError` | — | `02` §10.2 |
+
+**L1 `content`** (all modules may import only `core`)
+
+| Module | Responsibility | Public exports | Spec |
+|---|---|---|---|
+| `content/schemas` | A validator per record type; rejects malformed records at load | `validateAbility`, `validateUpgrade`, `validateEnemy`, `validateBoss`, `validateRegion`, `validateEvolution`, `validateHazard`, `validateCreature`, `validateMeta` | `11`, `02` §10.2 |
+| `content/keys` | The declared string-key unions and their registry maps (behaviour keys, effect keys, hazard keys, unlock keys) — the *vocabulary*, so sim and content agree on legal kinds | `BehaviorKey`, `EffectKind`, `HazardKind`, `EVOLUTION_OVERRIDE_KEYS` | `11`, `04` §4, `06` |
+| `content/abilities` | `AbilityDef` records: 8 standard + 3 ultimates | `ABILITY_DEFS` | `04` §2–3 |
+| `content/passives` | 5 passive records | `PASSIVE_DEFS` | `04` §7.6 |
+| `content/upgrades` | `UpgradeDef` records + the attribute/ability-upgrade/fallback set | `UPGRADE_DEFS` | `04` §7 |
+| `content/evolutions` | `EvolutionDef` recipes (`evo_inferno_maelstrom`) | `EVOLUTION_DEFS` | `04` §9 |
+| `content/creatures` | Creature records binding starting ability + ultimate + passive | `CREATURE_DEFS` | `01` R-15.8, `04` |
+| `content/enemies` | `EnemyDef`/`EliteDef` records, roster, types | `ENEMY_DEFS`, `ELITE_DEFS`, `EnemyDef`, `EliteDef` | `06` §2, §6 |
+| `content/bosses` | `BossDef` records + phase scripts (`guardian_rootbeast`, `finalboss_rootheart`) | `BOSS_DEFS`, `BossDef`, `BossPhaseDef`, `BossMoveDef` | `06` §9–10 |
+| `content/hazards` | `HazardDef` records | `HazardDef`, `HAZARD_KINDS` | `07` §6 |
+| `content/maps/verdant_wilds` | Region JSON + generated colliders; map def | `MAP_DEF`, region JSON loaders, `colliders/*.json` | `07` §2–3 |
+| `content/meta` | Permanent-upgrade defs + unlock defs | `META_UPGRADE_DEFS`, `UNLOCK_DEFS` | `05` §9–10 |
+| `content/balance` | XP curve table, spawn weight tables, difficulty constants | `XP_CURVE`, `SPAWN_WEIGHTS`, `DIFFICULTY_TABLE` | `05` §2.6, `06` §7 |
+| `content/registry` | Assembles all of the above into one frozen `ContentRegistry` + version | `ContentRegistry`, `buildContentRegistry`, `CONTENT_VERSION` | `02` §2.3, `11` |
+
+**L2 `sim` — system layer** (all may import `content/*`, `core/*`, and the sim modules listed)
+
+| Module | Layer | Responsibility | Public exports | May import (sim siblings) | Spec |
+|---|---|---|---|---|---|
+| `sim/systems/registry` | L2 | The `SystemRegistry` table; ordering keys, phase masks | `REGISTRY`, `SystemDef`, `SystemId` | `sim/session`, all system modules | `02` §5.1 |
+| `sim/systems/input-system` | L2 | Consume the latched `InputFrame`; edge consumption | `InputSystem` | `core/input` | `01` R-14.6, R-18.2 |
+| `sim/systems/run-timer` | L2 | Advance `runTimeS` in active phases | `RunTimer` | `sim/session` | `01` R-1.15 |
+| `sim/systems/player-movement-system` | L2 | Resolve player desire vector + integration order | `PlayerMovementSystem` | `sim/player`, `sim/world`, `sim/physics`, `sim/ecs` | `01` R-3.14 |
+| `sim/systems/enemy-ai-system` | L2 | Staggered enemy think; drive behaviour modules | `EnemyAISystem` | `sim/ai`, `sim/spatial`, `sim/ecs` | `06` §3, `01` R-11.7 |
+| `sim/systems/spawn-system` | L2 | Run the spawn director | `SpawnSystem` | `sim/spawn`, `sim/ecs/pools` | `06` §7 |
+| `sim/systems/targeting-system` | L2 | Resolve target sets from the spatial hash | `TargetingSystem` | `sim/combat/targeting` | `01` R-5.6 |
+| `sim/systems/ability-system` | L2 | Interval/cooldown/manual triggers; fire in slot order | `AbilitySystem` | `sim/abilities`, `sim/combat` | `04` §4–6 |
+| `sim/systems/projectile-system` | L2 | Homing steer, integrate, lifetime, queue hits | `ProjectileSystem` | `sim/combat/projectiles` | `01` R-5.8 |
+| `sim/systems/collision-system` | L2 | Capsule/AABB resolution, layer tests, hazard overlap | `CollisionSystem` | `sim/combat/collision`, `sim/world` | `01` R-2.4, R-2.8 |
+| `sim/systems/damage-system` | L2 | Drain damage queue through the pipeline | `DamageSystem` | `sim/combat` | `03` |
+| `sim/systems/status-effect-system` | L2 | Apply/tick/expire statuses; zones | `StatusEffectSystem` | `sim/combat/status`, `sim/combat/zones` | `01` R-8 |
+| `sim/systems/experience-system` | L2 | Magnet, orb collection, XP thresholds | `ExperienceSystem` | `sim/progression`, `sim/ecs/pools` | `05` §2 |
+| `sim/systems/upgrade-system` | L2 | Generate offers; apply a selection | `UpgradeSystem` | `sim/upgrades`, `sim/progression` | `04`, `05` §4–5 |
+| `sim/systems/boss-system` | L2 | Advance the boss FSM + arena mechanics | `BossSystem` | `sim/boss` | `06` §9 |
+| `sim/systems/stage-system` | L2 | Wave progression, gate, portal, transition | `StageSystem` | `sim/stage`, `sim/spawn` | `07` §8 |
+| `sim/systems/cleanup-system` | L2 | Drain destroy queue; finalise `DYING`; expire buffs | `CleanupSystem` | `sim/ecs/lifecycle`, `sim/ecs/pools` | `02` §4.3, `03` |
+
+**L2 `sim` — engine, data, and infrastructure modules**
+
+| Module | Responsibility | Public exports | May import (sim siblings) | Spec |
+|---|---|---|---|---|
+| `sim/ecs/entity` | Packed handle alloc/free; generation bump | `alloc`, `free`, `isAlive` | — | `02` §4.1 |
+| `sim/ecs/lifecycle` | Deferred destroy queue, `DYING` window, `reset()` | `destroy`, `drainDestroyQueue`, `resetWorld` | `sim/ecs/entity`, `sim/ecs/pools`, `sim/ecs/stores` | `02` §4.3 |
+| `sim/ecs/stores` | SoA/AoS component stores | component store interfaces | `sim/ecs/entity` | `02` §2 |
+| `sim/ecs/pools` | `PoolRegistry`, per-type pools | `PoolRegistry`, `enemyPool`, `projectilePool`, `zonePool`, `orbPool` | `sim/ecs/entity` | `02` §6, `06` §7.3 |
+| `sim/combat/damage-instance` | `DamageInstance` record + pool | `DamageInstance`, `acquire`, `release` | `core/combat` | `03` §2 |
+| `sim/combat/damage-pipeline` | The sole writer of pipeline working fields | `runPipeline`, pipeline field accessors | `sim/combat/damage-instance`, `sim/combat/health`, `sim/combat/triggers` | `03` §3 |
+| `sim/combat/stats` | `StatBlock` + `StatModifier` model (combat assembly) | `StatBlock`, `StatModifier`, `recomputeStatBlock` | `core/combat`, `content/` | `03` §4, `01` R-15.9 (seam) |
+| `sim/combat/health` | Closed health/shield/invuln mutation set | `applyDamage`, `heal`, `setInvuln` | `sim/combat/stats`, `sim/combat/death` | `03` §5 |
+| `sim/combat/death` | Death sequencing + reward hook | `markDead`, `onDeath` | `sim/combat/health`, `sim/combat/drops` | `03` §9 |
+| `sim/combat/status` | Status instance container, apply/tick/expire | `StatusSet`, `applyStatus`, `tickStatuses` | `sim/combat/stats`, `core/combat` | `01` R-8, `03` §6 |
+| `sim/combat/targeting` | 7-strategy targeting over the spatial hash | `selectTargets`, `TargetingStrategy` | `sim/spatial`, `sim/world` | `01` R-5.6, `03` §4 |
+| `sim/combat/los` | LOS ray vs static grid | `hasLineOfSight` | `sim/world/static`, `core/math` | `01` R-5.6 |
+| `sim/combat/projectiles` | Projectile lifecycle + per-projectile hit set | `spawnProjectile`, `stepProjectiles` | `sim/spatial`, `sim/combat/collision`, `sim/ecs/pools` | `01` R-5.8, `03` |
+| `sim/combat/zones` | Area effects + persistent zones | `spawnZone`, `tickZones` | `sim/spatial`, `sim/combat/damage-instance` | `01` R-5.9 |
+| `sim/combat/summons` | Summon spawn/ownership/expiry | `spawnSummon`, `expireSummons` | `sim/ecs/pools`, `sim/combat/stats` | `01` R-5.16 |
+| `sim/combat/triggers` | Trigger dispatch (next-tick queue) | `queueTrigger`, `drainTriggers` | `sim/combat/damage-pipeline`, `sim/abilities/behaviors` | `01` R-7 |
+| `sim/combat/drops` | Reward step: orb/essence/heal drops | `resolveDrops` | `sim/ecs/pools`, `sim/combat/death` | `05` §2.4, `01` R-5.14 |
+| `sim/combat/content-refs` | Typed accessors into the `ContentRegistry` | `defFor(handle)`, `enemyDef(id)` | `core/contracts` | `03`, `02` §2.3 |
+| `sim/combat/collision` | Shapes, layers, broad+narrow phase | `Capsule`, `Aabb`, `COLLISION_LAYER`, `narrowPhase` | `sim/spatial`, `core/math` | `01` R-2.8, `07` §4 |
+| `sim/combat/system-order` | Documentation constant of the combat tick order | `COMBAT_SYSTEM_ORDER` | — | `02` §5, `03` |
+| `sim/abilities/behaviors` | Behaviour **factories** + registry (the ability dispatch table) | `BEHAVIOR_REGISTRY`, `BehaviorFactory`, `BehaviorKey` | `sim/combat/*`, `core/contracts` | `04` §4 |
+| `sim/abilities/instance-factory` | `AbilityInstance` creation + slot assignment | `createInstance`, `AbilityInstance` | `content/`, `core/ids` | `04` §5 |
+| `sim/abilities/cooldowns` | Per-ability cooldown/interval anchors | `tickCooldowns`, `readyAt` | `core/time` | `01` R-5.2 |
+| `sim/abilities/fire-order` | Slot/def-id firing order | `orderedFirable` | `core/ids` | `01` R-5.5 |
+| `sim/abilities/emission` | Spread/fan emission | `emitSpread` | `core/math`, `sim/combat/projectiles` | `01` R-5.10 |
+| `sim/upgrades/offer-generator` | Pure multi-level offer draw | `generateOffers` | `content/`, `core/rng` | `01` R-9.9, R-10.5 |
+| `sim/upgrades/eligibility` | Eligibility predicates | `isEligible` | `content/`, `sim/upgrades/slot-manager` | `01` R-10.6, R-10.10 |
+| `sim/upgrades/rarity` | Rarity weights + fortune | `rollRarity` | `core/rng`, `content/balance` | `01` R-10.3, R-10.4 |
+| `sim/upgrades/slot-manager` | Slot accounting + stacking | `slotCount`, `canStack` | `sim/upgrades/level-cap` | `01` R-5.1, R-10.9 |
+| `sim/upgrades/level-cap` | Ability/upgrade-level caps | `atLevelCap` | `content/` | `01` R-10.8 |
+| `sim/upgrades/apply` | `applyUpgrade` per category | `applyUpgrade` | `sim/combat/stats`, `sim/abilities`, `sim/progression/derived-stats` | `01` R-10.7, R-10.11 |
+| `sim/upgrades/evolution-resolver` | Recipe arming + application | `resolveEvolutions` | `content/evolutions`, `sim/combat/stats` | `01` R-10.12 |
+| `sim/progression/experience` | XP award + threshold loop | `awardXp`, `checkThresholds` | `content/balance`, `sim/progression/level-up` | `01` R-9.6, R-9.7 |
+| `sim/progression/xp-orb` | Orb component, magnet, pickup | `tickOrbs`, `collectOrb` | `sim/ecs/pools`, `core/math` | `01` R-9.2, R-9.4 |
+| `sim/progression/level-up` | The level-up **sub-FSM** (nested in the session FSM) | `LevelUpFsm`, `enterLevelUp` | `sim/systems/upgrade-system`, `sim/session` | `01` R-9.8 |
+| `sim/progression/choice-gen` | Trigger + fallback ladder wrapper | `openChoice`, `fallbackChoice` | `sim/upgrades/offer-generator` | `05` §4 |
+| `sim/progression/derived-stats` | Run-level recompute orchestration + meta pool | `recomputeDerived`, `DerivedStats` | `sim/combat/stats`, `content/meta` | `01` R-15.9 |
+| `sim/progression/essence-ledger` | Run-scoped Essence award ledger | `EssenceLedger` | `content/` | `01` R-15.4 |
+| `sim/progression/run-result` | Immutable `RunResult` payload | `RunResult`, `buildRunResult` | `sim/progression/essence-ledger` | `01` R-1.11, R-1.13 |
+| `sim/ai/behaviours` | Enemy behaviour **modules** + registry | `ENEMY_BEHAVIOUR_REGISTRY`, `EnemyBehaviour`, `EnemyBehaviourId` | `sim/ai/steering`, `sim/combat/targeting` | `06` §3 |
+| `sim/ai/steering` | Seek/arrive/flee/separation/avoidance primitives | `seek`, `arrive`, `separate`, `avoid` | `core/math`, `sim/spatial` | `01` R-11.8 |
+| `sim/ai/enemy-movement-system` | Applies `BehaviourIntent` through steering | `EnemyMovementSystem` | `sim/ai/steering`, `sim/world` | `06` §3.4 |
+| `sim/ai/enemy-attack-executor` | Resolves attack requests via the offense model | `executeAttacks` | `sim/combat/damage-instance`, `sim/combat/targeting` | `06` §3.5 |
+| `sim/ai/enemy-damage-reaction` | Stagger / hit reaction | `tickReactions` | `sim/combat/status`, `sim/ai/steering` | `01` R-11.11 |
+| `sim/spawn/spawn-director` | Budget accumulator + spend loop | `SpawnDirector` | `sim/spawn/*` | `01` R-11.12 |
+| `sim/spawn/wave-controller` | Wave clock + budget throttle | `WaveController` | `sim/spawn/difficulty` | `01` R-1.6, R-11.17 |
+| `sim/spawn/placement` | Ring/anchor spawn placement | `placeSpawn` | `sim/world`, `core/rng` | `01` R-11.15 |
+| `sim/spawn/archetype-table` | Weighted archetype selection | `pickArchetype` | `content/enemies`, `core/rng` | `01` R-11.16 |
+| `sim/spawn/difficulty` | The `D` scalar | `difficultyScalar` | `content/balance` | `01` R-11.5 |
+| `sim/spawn/scaling` | Per-stat enemy scaling | `scaleEnemy` | `sim/spawn/difficulty`, `content/balance` | `01` R-11.6 |
+| `sim/spawn/elite-promotion` | Elite promotion + modifier roll | `promoteElites` | `content/enemies`, `core/rng` | `01` R-11.18 |
+| `sim/spawn/caps` | Concurrency/pool cap guards | `withinCaps`, `CapsConfig` | `content/balance` | `01` R-11.14, R-18.4 |
+| `sim/boss/boss-fsm` | `DORMANT→INTRO→ACTIVE⇄PHASE_TRANSITION→DEAD` | `BossFsm`, `BossPhase` | `content/bosses`, `core/ids` | `01` R-12.2 |
+| `sim/boss/boss-move-scheduler` | Deterministic move selection + windup/active/recovery | `BossMoveScheduler` | `content/bosses`, `core/rng` | `01` R-12.4, R-12.6 |
+| `sim/boss/arena-mechanics` | `slamZone`/`bossRift` placement + ticks | `tickArenaMechanics` | `sim/combat/zones`, `content/bosses` | `01` R-12.8 |
+| `sim/boss/boss-damage-rules` | CC immunity + `damageCapPerHit` | `applyBossDamageRules` | `sim/combat/damage-pipeline` | `01` R-12.10 |
+| `sim/boss/boss-scaling` | Boss HP/damage scaling | `scaleBoss` | `sim/spawn/difficulty` | `01` R-12.11 |
+| `sim/boss/boss-summons` | Add summoning + cap | `tickBossSummons` | `sim/combat/summons`, `content/bosses` | `01` R-12.12 |
+| `sim/boss/boss-rewards` | Gate open + tier rewards + unlock | `grantBossRewards` | `content/meta`, `sim/ecs/pools` | `01` R-12.13 |
+| `sim/stage/stage-fsm` | The stage state machine | `StageFsm`, `StageState` | `sim/spawn/wave-controller`, `sim/stage/portal` | `07` §8 |
+| `sim/stage/portal` | Portal spawn/charge/activate | `tickPortal` | `sim/world`, `content/maps` | `01` R-13.4, R-1.9 |
+| `sim/stage/transition` | Region teardown + place + forced level-up | `transitionRegion` | `sim/stage/final-boss-gate`, `sim/ecs/lifecycle` | `01` R-13.5 |
+| `sim/stage/final-boss-gate` | Final-region trigger radius | `tickFinalGate` | `content/maps`, `sim/boss/boss-fsm` | `01` R-13.6 |
+| `sim/world/ground` | `sampleGroundHeight` | `sampleGroundHeight` | `content/maps` | `01` R-2.5 |
+| `sim/world/bounds` | Arena bounds clamp + walls | `clampToBounds` | `content/maps` | `01` R-2.4 |
+| `sim/world/static` | Static AABB set + static grid | `StaticSet`, `queryStatic` | `content/maps` | `01` R-2.7 |
+| `sim/world/hazards` | Hazard AABB overlap + tick timer | `tickHazards` | `sim/combat/damage-instance`, `content/hazards` | `01` R-2.6 |
+| `sim/player/kinematics` | Player accel/decel, jump, dash, ground-snap helpers | `stepKinematics`, `KinematicState` | `sim/world`, `core/math` | `01` R-3.1–R-3.14 |
+| `sim/spatial/spatial-hash` | Dynamic grid rebuild + radius queries | `SpatialHash`, `insert`, `queryRadius` | `core/math` | `01` R-2.10 |
+| `sim/physics/bridge` | Sim-tick-driven Rapier step; capsule/env colliders | `PhysicsBridge`, `stepPhysics` | `core/contracts` (only — Rapier is injected) | `01` R-2.9, `02` §7 |
+| `sim/snapshot/render-snapshot` | Double-buffered packed entity block + alpha | `RenderSnapshot`, `writeRenderSnapshot` | `sim/ecs/stores` | `01` R-2.12 |
+| `sim/snapshot/ui-projection` | Throttled HUD/level-up projection | `UiProjection`, `writeUiProjection` | `sim/progression/*`, `sim/session` | `02` §9, `05` §7 |
+| `sim/session/session-fsm` | Run session FSM + phase masks | `SessionFsm`, `SessionPhase` | `sim/progression/level-up`, `sim/stage` | `01` R-1.14 |
+| `sim/hash/state-hash` | FNV-1a/xxHash64 over hashed fields + content version | `hashState` | `sim/ecs/stores` | `01` R-16.5 |
+| `sim/bootstrap` | Builds the initial `World` from `SimDeps` | `bootstrapSim` | `content/`, `sim/session` | `02` §2.4 |
+| `sim/index` | **Public surface**: `createSim`, `stepSimulation`, snapshot types | `createSim`, `stepSimulation`, `RenderSnapshot`, `UiProjection` | all `sim/*` | this doc §4 |
+
+> **`sim/combat/stats` vs `sim/progression/derived-stats`.** These two touch the same data from opposite ends and the sibling docs (`03` §4, `05` §5) each claimed the stat recompute. Resolution: `sim/combat/stats` **owns** the `StatBlock`/`StatModifier` data model and the pure `recomputeStatBlock` fold; `sim/progression/derived-stats` **orchestrates** *when* recompute happens (on upgrade application, region transition, meta entry) and supplies the meta pool. Neither imports the other's internals; `derived-stats` calls `stats`' public `recomputeStatBlock`. Recorded in §3.3.
+
+**L3 `services`, L4 `render`, L5 `ui`, L6 `app`**
+
+| Module | Layer | Responsibility | Public exports | May import | Spec |
+|---|---|---|---|---|---|
+| `services/clock/sim-loop` | L3 | Fixed-step accumulator, sub-step clamp, visibilitychange | `SimLoop`, `SimLoopOptions` | `core/time` | `01` R-14.1 |
+| `services/input` | L3 | OS keyboard/pointer capture → latched `InputFrame` | `InputCapture`, `captureFrame` | `core/input` | `01` R-14.6, R-18.2 |
+| `services/audio` | L3 | Audio bus + cue playback | `AudioBus`, `playCue` | `core/events` | `02` §11 |
+| `services/assets` | L3 | GLB/texture/audio loader + cache | `AssetLoader`, `loadAsset` | `core/errors` | `07` §3 |
+| `services/save/save-service` | L3 | The only IndexedDB writer; load/save/migrate the profile | `SaveService`, `loadProfile`, `saveProfile` | `core/errors`, `content/meta` (types) | `05` §8, `01` R-18.8 |
+| `services/save/settle` | L3 | Run settle transaction (Essence) | `settleRun` | `sim/index` (RunResult type) | `01` R-15.4 |
+| `services/save/meta` | L3 | Permanent-upgrade purchase + validation | `purchaseMeta` | `content/meta` | `01` R-15.5 |
+| `services/save/unlocks` | L3 | Unlock evaluation | `evaluateUnlocks` | `content/meta` | `01` R-15.7 |
+| `services/save/stats` | L3 | Durable statistics accumulation | `recordStats` | `core/errors` | `01` R-15.1 |
+| `services/settings` | L3 | Settings store (`camSensitivity`, `difficulty`, `reduceMotion`) | `SettingsStore`, `loadSettings` | `core/errors` | `01` R-17 |
+| `services/sim-bridge` | L3 | Pushes sim projections into Zustand — the L3→L5 seam | `bindProjection` | `sim/index` (read-only), `ui/store` | `02` §9 |
+| `render/scene` | L4 | Canvas + root scene graph | `SceneRoot` | `render/*`, R3F | `07` §3 |
+| `render/camera` | L4 | Follow rig, lock-on, push-in, boss framing | `CameraRig` | `sim/index` (snapshot), `render/scene` | `01` R-4 |
+| `render/actors` | L4 | Instanced player/enemy/orb/boss renderers | `ActorPool`, `syncActors` | `sim/index` (snapshot), `render/snapshot` | `02` §9 |
+| `render/effects` | L4 | VFX pools, damage numbers, hit flashes | `EffectsLayer` | `sim/index` (events), `render/actors` | `03` §11 |
+| `render/telegraphs` | L4 | Telegraph indicators | `TelegraphLayer` | `sim/index` (snapshot) | `01` R-12.6 |
+| `render/shake` | L4 | Screen shake | `ShakeController` | `sim/index` (events) | `01` R-4.5 |
+| `render/audio` | L4 | Consumes sim events → audio bus | `bindAudio` | `sim/index` (events), `services/audio` | `02` §11 |
+| `render/snapshot` | L4 | Interpolation buffers + snapshot consumers | `InterpolationBuffer` | `sim/index` (snapshot types) | `01` R-2.13 |
+| `ui/hub` | L5 | Main menu, character select, laboratory, statistics | `HubScreen`, sub-screens | `ui/store`, `ui/components`, `services/save` | `05` §9–10 |
+| `ui/hud` | L5 | HP/XP/ability/ultimate/region/objective widgets | `Hud`, widgets | `ui/store`, `ui/theme` | `05` §7 |
+| `ui/overlays` | L5 | Level-up, pause, results, boss bar | `LevelUpOverlay`, `PauseOverlay`, `ResultsOverlay` | `ui/store`, `ui/components` | `05` §4–6 |
+| `ui/components` | L5 | Shared React components | component library | `ui/theme` | `03` house style |
+| `ui/store` | L5 | Zustand UI stores (UI-only state) | `useUiStore`, selectors | `core/events` (types) | `02` §9 |
+| `ui/theme` | L5 | Tailwind tokens | theme constants | — | `03` house style |
+| `app/main.tsx` | L6 | Vite entry | — | `app/App` | `02` §1 |
+| `app/App.tsx` | L6 | Providers + routing | `App` | `app/routes`, all | `02` §1 |
+| `app/routes` | L6 | Hub route, run route | `HubRoute`, `RunRoute` | `ui/*`, `app/run` | `02` §1 |
+| `app/run` | L6 | Builds `SimDeps`, starts `SimLoop`, binds sim+render+ui+services | `startRun` | **all layers** | `02` §1, this doc §10 |
+
+### 3.3 Conflicts resolved
+
+The sibling traceability tables disagreed on ownership or naming in the following places. Each is resolved here; the resolution is binding.
+
+| # | Conflict | Sibling claims | **Resolution** |
+|---|---|---|---|
+| C1 | Stat recompute ownership | `03` §4 → `sim/combat/stats.ts`; `05` §5 → `sim/progression/derivedStats.ts` | Split by role: `sim/combat/stats` owns the `StatBlock`/`StatModifier` *model* + pure fold; `sim/progression/derived-stats` owns *orchestration* + meta pool. See the callout in §3.2. |
+| C2 | Run/session FSM module name | `02` → `sim/session`; `07` → `sim/run` | Canonical `sim/session/session-fsm.ts`. `sim/run` never exists. |
+| C3 | Run timer location | `02` → `sim/systems/RunTimer.ts`; `05` → `sim/time/runTimer.ts` | Canonical `sim/systems/run-timer.ts` (it is a registered system). `sim/time/` is not a sim directory. |
+| C4 | Replay hash location | `02` → `sim/hash`; `05` → `sim/replay/hash.ts` | Canonical `sim/hash/state-hash.ts`. `sim/replay/` is deferred (§15). |
+| C5 | Spatial hash location | `02` → `sim/spatial/SpatialHash.ts`; `03` → `sim/combat/spatial-hash.ts` | Single owner `sim/spatial/spatial-hash.ts`. `03`'s path is corrected; combat *reads* it through `sim/spatial`. |
+| C6 | Physics bridge location | `02`/`07` → `sim/physics`; `03` → `sim/combat/physics-bridge.ts` | Canonical `sim/physics/bridge.ts`. Combat never imports Rapier. |
+| C7 | Targeting module | `03` → `sim/combat/targeting.ts` (strategies); `04` → `sim/abilities/targeting.ts` | Canonical `sim/combat/targeting.ts` owns the 7 strategies *and* the service; the ability system calls it. `04`'s path is corrected. |
+| C8 | Pools location | `02` → `sim/pools/PoolRegistry.ts`; `06` → `sim/ecs/pools/enemyPool.ts` | Canonical `sim/ecs/pools/` with `PoolRegistry` + per-type pools. |
+| C9 | `content/keys` vs sim-local key unions | `04` declares `BehaviorKey`; `06` declares behaviour keys in `sim/ai` | Keys are declared once in **L1 `content/keys`**; sim registries import them. |
+| C10 | Enemy behaviour registry file | `06` → `sim/ai/behaviourRegistry.ts` **and** `sim/ai/behaviours/*` | One module: `sim/ai/behaviours/` containing `registry.ts` + module files. |
+| C11 | Ability behaviour registry file | `04` → `sim/abilities/behaviors/registry.ts` (US) vs `sim/abilities/behaviours/*` (UK) in prose | One module `sim/abilities/behaviors/`; **directory spelling is fixed**: `behaviors` for ability factories, `behaviours` for enemy modules, matching each sibling's dominant usage; both documented here so neither drifts. |
+| C12 | `05` upgrade module casing | `05` → `sim/upgrade/*` (`choiceGen.ts`, `apply.ts`, `evolution.ts`) | Canonical `sim/upgrades/` with kebab files: `choice-gen.ts` (path corrected from `sim/upgrade/choiceGen.ts`), `apply.ts`, `evolution-resolver.ts`. |
+| C13 | XP table ownership | `02` → `sim/content` (XP table); `05` → `content/balance/xpCurve.ts` | Canonical `content/balance/xp-curve` (`XP_CURVE`). Sim reads it; sim never ships tables. |
+| C14 | Scaling module | `07` → `sim/scaling`; `06` → `sim/spawn/scaling.ts` + `sim/spawn/difficulty.ts` | Canonical `sim/spawn/difficulty.ts` + `sim/spawn/scaling.ts`. `sim/scaling` never exists. |
+| C15 | Player movement module | `07` → `sim/player/movement`; `02` → `sim/systems/PlayerMovementSystem.ts` | Both exist with distinct roles: registered system `sim/systems/player-movement-system.ts`; kinematics primitives `sim/player/kinematics.ts`. |
+| C16 | Boss rewards file casing | `05` → `sim/boss/rewards.ts`; `06` → `sim/boss/BossRewards.ts` | Canonical kebab `sim/boss/boss-rewards.ts`. |
+| C17 | Hazard ownership | `07` → `sim/hazards` module; no `03` claim | Canonical `sim/world/hazards.ts` (tick) + `content/hazards/` (data). |
+| C18 | Where the level-up FSM lives | `05` → `sim/progression/levelUp.ts`; `02` → the session FSM owns all phases | The level-up FSM is a **sub-FSM nested inside** the session FSM: `sim/progression/level-up.ts`, entered/left by `sim/session/session-fsm.ts`. Both docs are satisfied. |
+
+### 3.4 Deviations from init brief §19
+
+The init brief §19 sketch (`src/game/{core,ecs,systems,render,ui,...}`) is explicitly a suggestion. Deviations, each with its reason:
+
+| §19 sketch | This document | Why |
+|---|---|---|
+| Single `src/game/` root | `src/{core,content,sim,services,render,ui,app}` | The brief's nesting hides the layer boundary; a top-level layer split makes the dependency rules (§6) directly expressible as path rules. |
+| `sim` and `content` intermixed | Separate `content/` (L1) and `sim/` (L2) | Keeps content data-only and importable without an engine, so schema validation and content load are testable and so balance edits never touch code. |
+| `physics` treated as core | `sim/physics/bridge.ts`, Rapier injected | Rapier is a dependency; injecting it keeps sim deterministic (R-16.3) and headless. |
+| No `services/` layer named | `src/services/` | The browser boundary (clock, input, save, audio, assets) needs a named owner so sim can receive it by injection and so save/React never meet. |
+| Single `ui/` for HUD + menus | `ui/{hub,hud,overlays,store,components,theme}` | Separates the "no direct sim import" projection consumers from the shared component library. |
+| camelCase / mixed file names | lower-kebab-case | One convention; symbols stay PascalCase. Normalisations: `RunTimer.ts`→`run-timer.ts`, `PlayerMovementSystem.ts`→`player-movement-system.ts`, `SpatialHash.ts`→`spatial-hash.ts`, `PoolRegistry.ts`→`ecs/pools/registry.ts` (re-exported as `PoolRegistry`), `SaveService.ts`→`services/save/save-service.ts`, `SimLoop.ts`→`services/clock/sim-loop.ts`, `BossFsm.ts`→`boss-fsm.ts`, `SpawnDirector.ts`→`spawn-director.ts`, `essenceLedger.ts`→`essence-ledger.ts`, `choiceGen.ts`→`choice-gen.ts`, `archetypeTable.ts`→`archetype-table.ts`, `stateHash.ts`→`state-hash.ts`. The **symbol** names (`SimLoop`, `SpawnDirector`, …) are unchanged; `SystemDef.id` strings stay PascalCase. |
+
+---
+
+## 4. Public-API (barrel) policy
+
+A module's **entire** surface is its barrel. Nothing else crosses a module boundary.
+
+### 4.1 How the surface is declared
+
+- Every module directory has exactly one `index.ts` barrel. A module's public surface = the set of names re-exported from that barrel. No other file in the directory is importable from outside the module.
+- Barrels re-export **by name**, explicitly: `export { DamageSystem } from "./damage-system";` **never** `export * from "…"`. Wildcard re-exports are banned because they make the surface implicit and let internals leak silently.
+- A barrel may not contain logic — only `export` statements and `export type` statements. A barrel with a `const`, a function body, or a side effect is a bug.
+- Module *entrypoint* means the directory root (`sim/index.ts`, `sim/upgrades/index.ts`, `content/enemies/index.ts`, …). A directory without a barrel is not a module and cannot be imported from outside its parent; treat it as internal (e.g. `sim/combat/collision/` may be reached only through `sim/combat`'s barrel).
+
+### 4.2 Deep imports are forbidden
+
+**Rule IA-1 (deep-import ban):** an import path may terminate at a module's barrel only. `import { runPipeline } from "@/sim/combat/damage-pipeline"` is a **build error**; the correct form is `import { runPipeline } from "@/sim/combat"`. This is enforced by dependency-cruiser (§6, rule `no-deep-import`) and by the vitest architecture test (§6.3).
+
+Rationale: the barrel *is* the contract. If internals were importable, a caller could depend on a file the owner never intended to support, and the owner could no longer refactor freely (defeating mechanism (b)).
+
+### 4.3 What counts as a public export
+
+A name is public iff it is re-exported from a module barrel. Everything else — every symbol in a module directory not named in the barrel — is **internal**. The bar for promoting a symbol to the barrel:
+
+1. Another module needs it (a caller exists), **or** it is a type that appears in another module's barrel signature.
+2. It is specified somewhere in `docs/design/` (a doc names it), **or** it is a `core/contracts` type.
+3. Its promotion is reviewed as an API change, not a code change.
+
+If a symbol satisfies none of these, it stays internal.
+
+### 4.4 How internals are marked
+
+We choose **an `internal/` subtree** over a naming convention (a `_` prefix or `@internal` JSDoc) because subtrees are visible in the file tree and are expressible as a path rule, whereas prefixes require every author to remember a convention. Concretely:
+
+- Within a large module (`sim/`, `content/`, `services/`, `render/`, `ui/`), any file the module owner does *not* want imported by peers lives under a sibling `internal/` directory (`sim/combat/internal/…`) **or** is simply not re-exported from the barrel (the default, and preferred). The `internal/` subtree is reserved for helpers that are shared *within* the module but are too numerous to keep flat; it is used sparingly.
+- **Rule IA-2:** no module may import another module's `internal/` subtree, at any depth (dependency-cruiser, §6).
+- `@internal` JSDoc tags are used only as documentation and are **not** the enforcement mechanism.
+
+### 4.5 Deprecation and the freedom rule
+
+**Rule IA-3 (freedom rule):** anything not exported from a barrel may change, be renamed, or be deleted at will, by anyone, in any PR, with no notice. This is the concrete payoff of mechanisms (a) and (b): the change surface is exactly the barrel, so the set of things you must be careful about is small and declared.
+
+Corollary — **Rule IA-4 (deprecation):** removing or changing a name that *is* in a barrel is a breaking change and must go through the migration path: keep the old export as a `@deprecated` re-export for one release, update all call sites (found by lint, §6), then delete. A barrel name is removed only when `rg`/lint finds zero callers outside the owning module.
+
+---
+
+## 5. Import rules
+
+The complete, enforceable list. Each rule is a named constant so it can be cited by tests, PR review, and dependency-cruiser config. "Import" below means a static ES `import`; dynamic `import()` obeys the same rules.
+
+| ID | Rule | One-line reason |
+|---|---|---|
+| **IR-0** | `core` imports nothing from the project. It may use only the standard library and its own files. | The shared vocabulary must not create cycles or drag any layer under every other. |
+| **IR-1** | `content` imports only `core`. | Content is data; a schema test must run with no engine present. |
+| **IR-2** | `sim` imports only `core` and `content`. | Headless determinism (R-16.3, R-14.12): no DOM, no `three`, no `react`, no timers, no `services`. |
+| **IR-3** | `services` imports only `core` and `content`. It must not import `sim`, `render`, `ui`, or `app` internals. | Services are the browser boundary injected *into* sim; they must stay out of the render/React graph. The one exception is a type-only import of `sim/index`'s `RunResult` (see IR-3a). |
+| **IR-3a** | `services/save/*` may `import type` from `sim/index` **only** for `RunResult` (and other snapshot/result *types*); it may import no sim runtime value. | The save layer must persist a run result without depending on sim implementation. |
+| **IR-4** | `render` imports `sim` **only** through `sim/index`'s read-only surface: `RenderSnapshot`/`UiProjection` readers and `EventSource`. It may not call `stepSimulation`, mutate sim state, or reach any other sim module. `render` must not import `ui` or `app`. | Rendering reads snapshots and never owns gameplay truth (R-2.12); a renderer swap cannot change the outcome. |
+| **IR-5** | `ui` must **not** import `sim` at all — no values, no types, not even `sim/index`. It consumes the UI projection (a plain data shape) and the Zustand store the projection is pushed into. | Decouples 60 Hz ticks from React renders (init §15.1) and lets the whole UI run against a fixture projection. |
+| **IR-6** | `app` may import every layer. Nothing imports `app`. | One composition root; "no upward imports" stays enforceable everywhere else. |
+| **IR-7** | No module imports another module's `internal/` subtree (IA-2). | Internals are not a public contract; keeping them unreachable preserves the freedom rule. |
+| **IR-8** | No circular dependencies, at any granularity (module or file). | Cycles make the dependency graph unnavigable and defeat blast-radius reasoning. Enforced by dependency-cruiser `no-circular`. |
+| **IR-9** | No side-effectful top-level code in `sim/**` or `content/**`: no top-level `Math.random`, `Date.now`, `performance.now`, `setTimeout`/`setInterval`, `new Audio`, DOM access, or registry mutation that depends on import order. Registries are populated by explicit `register…()` calls from the module barrel or by declarative data, never by import side effects. | Any of these makes sim non-deterministic (R-16.1–R-16.3) or makes test order significant. |
+| **IR-10** | No module outside `core` and `content` may import `three`, `@react-three/*`, `react`, `zustand`, `idb`, or `@dimforge/rapier3d` **except**: `render`/`ui`/`app` (three/react/zustand), `services/save` (`idb`), and `sim/physics` via **injected** Rapier (it accepts the module as a parameter, never `import`s it directly). | Keeps the sim/graphics/IO dependency sets disjoint; the only hard edges are the sanctioned ones. |
+| **IR-11** | `content/**` may not import from any `sim/`, `render/`, `ui/`, `services/`, or `app/` module. | Content is authored data; the direction is always content → sim, never back. |
+| **IR-12** | Cross-layer communication is **commands down, events/snapshots up** (§10): a lower layer never calls an upper layer; an upper layer never mutates lower-layer state except through the layer's declared command API. | This is the rule that makes state ownership (§10) hold; everything else about layers is about *imports*, this one is about *writes*. |
+
+> Rules IR-0…IR-8 are path/import-shape constraints and are mechanically enforced (§6). IR-9 and IR-12 are behavioural and are enforced partly by lint (banned identifiers, §6.2) and partly by review; the architecture test asserts the visible half (no `Math.random`/`Date.now` tokens in `sim`/`content`).
+
+---
+
+## 6. Enforcement
+
+Three independent layers of enforcement. **All three must pass in CI** (§6.4); each catches something the others miss, and none is sufficient alone.
+
+### 6.1 dependency-cruiser — the import-graph rules
+
+`dependency-cruiser` owns the *path-shaped* truth: which directory may import which, no deep imports, no cycles. Paste-ready `.dependency-cruiser.cjs`:
+
+```js
+/** @type {import('dependency-cruiser').IConfiguration} */
+module.exports = {
+  forbidden: [
+    {
+      name: "no-circular",
+      severity: "error",
+      comment: "IR-8: no cycles at any granularity.",
+      from: {},
+      to: { circular: true },
+    },
+    {
+      name: "core-imports-nothing",
+      severity: "error",
+      comment: "IR-0: core is the leaf; it imports only itself + stdlib.",
+      from: { path: "^src/core/" },
+      to: { pathNot: "^src/core/", dependencyTypesNot: ["core", "npm", "type-only", "type-import"] },
+    },
+    {
+      name: "content-imports-only-core",
+      severity: "error",
+      comment: "IR-1/IR-11: content is data + schemas over core.",
+      from: { path: "^src/content/" },
+      to: { pathNot: "^src/(core|content)/", dependencyTypesNot: ["core", "npm"] },
+    },
+    {
+      name: "sim-no-upward",
+      severity: "error",
+      comment: "IR-2: sim imports only core + content.",
+      from: { path: "^src/sim/" },
+      to: { pathNot: "^src/(core|content|sim)/", dependencyTypesNot: ["core", "npm"] },
+    },
+    {
+      name: "sim-no-browser-libs",
+      severity: "error",
+      comment: "IR-10: sim must stay headless (three/react/zustand/idb/rapier direct).",
+      from: { path: "^src/sim/" },
+      to: {
+        path: "node_modules/(three|@react-three|react|react-dom|zustand|idb|@dimforge/rapier3d)",
+      },
+    },
+    {
+      name: "services-no-upward",
+      severity: "error",
+      comment: "IR-3: services import only core + content (+ type-only sim RunResult).",
+      from: { path: "^src/services/" },
+      to: { pathNot: "^src/(core|content|services)/", dependencyTypesNot: ["core", "npm"] },
+    },
+    {
+      name: "services-sim-type-only",
+      severity: "error",
+      comment: "IR-3a: services may reach sim only as type-only, from sim/index.",
+      from: { path: "^src/services/" },
+      to: {
+        path: "^src/sim/",
+        dependencyTypesNot: ["type-only"],
+      },
+    },
+    {
+      name: "services-no-render-ui-app",
+      severity: "error",
+      comment: "IR-3: no render/ui/app into services.",
+      from: { path: "^src/services/" },
+      to: { path: "^src/(render|ui|app)/" },
+    },
+    {
+      name: "render-sim-surface-only",
+      severity: "error",
+      comment: "IR-4: render reads sim only via sim/index (snapshot/event types).",
+      from: { path: "^src/render/" },
+      to: { path: "^src/sim/", pathNot: "^src/sim/index\\.ts$" },
+    },
+    {
+      name: "render-no-ui-app",
+      severity: "error",
+      comment: "IR-4: render does not import ui or app.",
+      from: { path: "^src/render/" },
+      to: { path: "^src/(ui|app)/" },
+    },
+    {
+      name: "ui-no-sim",
+      severity: "error",
+      comment: "IR-5: ui must not import sim at all.",
+      from: { path: "^src/ui/" },
+      to: { path: "^src/sim/" },
+    },
+    {
+      name: "ui-no-app",
+      severity: "error",
+      comment: "ui is imported by app, never the reverse.",
+      from: { path: "^src/ui/" },
+      to: { path: "^src/app/" },
+    },
+    {
+      name: "app-no-importers",
+      severity: "error",
+      comment: "IR-6: nothing imports app.",
+      from: { pathNot: "^src/app/" },
+      to: { path: "^src/app/" },
+    },
+    {
+      name: "no-internal-subtree",
+      severity: "error",
+      comment: "IR-7/IA-2: internal/ is private to its module.",
+      from: {},
+      to: { path: "/internal/" },
+    },
+    {
+      name: "no-deep-import",
+      severity: "error",
+      comment: "IA-1: imports terminate at a module barrel (index.ts), not a leaf file.",
+      from: { path: "^src/" },
+      to: {
+        path: "^src/",
+        pathNot: "^src/[^/]+(?:\\.(ts|tsx))?$",  // no files at src/ root
+        dependencyTypesNot: ["local"],
+      },
+    },
+  ],
+  options: {
+    doNotFollow: { path: "node_modules" },
+    tsConfig: { fileName: "tsconfig.json" },
+    enhancedResolveOptions: { exportsFields: ["exports"], conditionNames: ["import", "require", "node", "default"] },
+    reporterOptions: { dot: {} },
+  },
+};
+```
+
+> The `no-deep-import` rule above is deliberately written as "any `src/**` → `src/**/leaffile.ts`" is forbidden *except* `src/<module>/index.ts`. In practice it is expressed by allowing only paths ending in `/index.ts` (plus the top-level entry files `src/app/main.tsx`); the shipped config enumerates that allow-list explicitly. **Anything not in the allow-list is a violation.**
+
+### 6.2 eslint — the boundary and behavioural rules
+
+ESLint owns what dependency-cruiser cannot see: *which identifiers* appear inside a file, and intra-module structure.
+
+```js
+// eslint.config.js (flat) — boundary + determinism rules
+import boundaries from "eslint-plugin-boundaries";
+import noRestricted from "eslint-plugin-no-restricted-imports";
+
+export default [
+  {
+    files: ["src/**/*.{ts,tsx}"],
+    plugins: { boundaries },
+    settings: {
+      "boundaries/elements": [
+        { type: "core",     pattern: "src/core/*" },
+        { type: "content",  pattern: "src/content/*" },
+        { type: "sim",      pattern: "src/sim/*" },
+        { type: "services", pattern: "src/services/*" },
+        { type: "render",   pattern: "src/render/*" },
+        { type: "ui",       pattern: "src/ui/*" },
+        { type: "app",      pattern: "src/app/*" },
+      ],
+      "boundaries/ignore": ["**/*.test.ts"],
+    },
+    rules: {
+      "boundaries/element-types": ["error", {
+        default: "disallow",
+        rules: [
+          { from: "core",     allow: ["core"] },
+          { from: "content",  allow: ["core", "content"] },
+          { from: "sim",      allow: ["core", "content", "sim"] },
+          { from: "services", allow: ["core", "content", "services", "sim"] }, // sim = type-only, checked by dep-cruiser
+          { from: "render",   allow: ["core", "content", "services", "render", "sim"] },
+          { from: "ui",       allow: ["core", "content", "services", "render", "ui"] },
+          { from: "app",      allow: ["core", "content", "sim", "services", "render", "ui", "app"] },
+        ],
+      }],
+      // No wildcard re-exports (§4.1)
+      "no-restricted-syntax": ["error",
+        { selector: "ExportAllDeclaration", message: "IR: no `export *`; barrels re-export by name (§4.1)." },
+        { selector: "TSExportAssignment", message: "IR: no `export =`." },
+      ],
+    },
+  },
+  {
+    // IR-9: determinism guard — banned globals in sim/content
+    files: ["src/sim/**/*.{ts,tsx}", "src/content/**/*.{ts,tsx}"],
+    rules: {
+      "no-restricted-globals": ["error",
+        { name: "Date", message: "IR-9: sim/content must use core/time, not wall-clock Date." },
+        { name: "performance", message: "IR-9: no wall-clock in sim/content." },
+      ],
+      "no-restricted-properties": ["error",
+        { object: "Math", property: "random", message: "IR-9/R-16.1: use core/rng streams." },
+        { object: "Date", property: "now", message: "IR-9: no wall-clock in sim/content." },
+        { object: "performance", property: "now", message: "IR-9." },
+      ],
+      "no-restricted-syntax": ["error",
+        { selector: "NewExpression[callee.name='Audio']", message: "IR-9: no DOM audio in sim/content." },
+        { selector: "NewExpression[callee.name='Image']", message: "IR-9: no DOM in sim/content." },
+        { selector: "CallExpression[callee.name='setTimeout']", message: "IR-9: no timers in sim/content." },
+        { selector: "CallExpression[callee.name='setInterval']", message: "IR-9: no timers in sim/content." },
+        { selector: "MemberExpression[object.name='window']", message: "IR-9: no DOM globals in sim/content." },
+        { selector: "MemberExpression[object.name='document']", message: "IR-9: no DOM globals in sim/content." },
+      ],
+    },
+  },
+];
+```
+
+ESLint also flags deprecated barrel names (IA-4) via `no-deprecated-import`-style rules once `@deprecated` tags exist.
+
+### 6.3 vitest — the architecture test
+
+A test that parses the *import graph* from source (not the bundler) and asserts the same rules. It exists so the constraints are enforced by the test suite even if a runner forgets to wire dependency-cruiser, and so a violation fails a named test with a readable message rather than an opaque crũiser report.
+
+```ts
+// src/app/__arch__/architecture.test.ts
+import { describe, it, expect } from "vitest";
+import { readFileSync } from "node:fs";
+import { globSync } from "glob";
+import { parse } from "@typescript-eslint/typescript-estree";
+
+type Edge = { from: string; to: string };
+const LAYER: Array<[RegExp, string]> = [
+  [/^src\/core\//, "core"], [/^src\/content\//, "content"], [/^src\/sim\//, "sim"],
+  [/^src\/services\//, "services"], [/^src\/render\//, "render"],
+  [/^src\/ui\//, "ui"], [/^src\/app\//, "app"],
+];
+const ALLOWED: Record<string, Set<string>> = {
+  core: new Set(["core"]),
+  content: new Set(["core", "content"]),
+  sim: new Set(["core", "content", "sim"]),
+  services: new Set(["core", "content", "services", "sim"]), // sim type-only
+  render: new Set(["core", "content", "services", "render", "sim"]),
+  ui: new Set(["core", "content", "services", "render", "ui"]),
+  app: new Set(["core", "content", "sim", "services", "render", "ui", "app"]),
+};
+
+function layerOf(p: string) { return LAYER.find(([re]) => re.test(p))?.[1] ?? "app"; }
+
+function importEdges(): Edge[] {
+  const files = globSync("src/**/*.{ts,tsx}", { ignore: ["src/**/*.test.ts", "src/app/__arch__/**"] });
+  const edges: Edge[] = [];
+  for (const f of files) {
+    const ast = parse(readFileSync(f, "utf8"), { loc: true, jsx: f.endsWith(".tsx") });
+    for (const node of walk(ast)) {
+      if (node.type !== "ImportDeclaration") continue;
+      const spec = String(node.source.value);
+      if (!spec.startsWith("@/") && !spec.startsWith(".")) continue;
+      edges.push({ from: f, to: resolveSpec(f, spec) });  // "@/x" → "src/x"; "./y" → joined
+    }
+  }
+  return edges;
+}
+
+describe("architecture — layer boundaries (§5)", () => {
+  const edges = importEdges();
+
+  it("IR-0…IR-6: every edge respects the layer allow-list", () => {
+    const bad = edges.filter(e => !ALLOWED[layerOf(e.from)].has(layerOf(e.to)));
+    expect(bad, bad.map(e => `${e.from} → ${e.to}`).join("\n")).toEqual([]);
+  });
+
+  it("IR-7/IA-2: nobody imports an internal/ subtree", () => {
+    const bad = edges.filter(e => /\/internal\//.test(e.to));
+    expect(bad.map(e => `${e.from} → ${e.to}`)).toEqual([]);
+  });
+
+  it("IA-1: every cross-module import terminates at a barrel (…/index.ts)", () => {
+    const bad = edges.filter(e =>
+      layerOf(e.from) !== layerOf(e.to) && !/\/index\.ts$/.test(e.to) && !/^src\/app\/(main\.tsx|App\.tsx)$/.test(e.to));
+    expect(bad.map(e => `${e.from} → ${e.to}`)).toEqual([]);
+  });
+
+  it("IR-8: the import graph is acyclic", () => {
+    expect(findCycle(edges)).toBeNull();
+  });
+
+  it("IR-9: sim/content contain no banned tokens", () => {
+    const offenders = globSync("src/{sim,content}/**/*.ts")
+      .filter(f => /Math\.random|Date\.now|performance\.now|setTimeout|setInterval/.test(readFileSync(f, "utf8")));
+    expect(offenders).toEqual([]);
+  });
+
+  it("§4.1: no wildcard re-exports in any barrel", () => {
+    const offenders = globSync("src/**/index.ts")
+      .filter(f => /export\s+\*\s+from/.test(readFileSync(f, "utf8")));
+    expect(offenders).toEqual([]);
+  });
+});
+```
+
+`walk`, `resolveSpec`, and `findCycle` are small local helpers (a DFS over the edge list). The test needs **no DOM, no WebGL, no bundler** — it reads source text.
+
+### 6.4 What each layer of enforcement catches that the others miss
+
+| Layer | Catches | Misses |
+|---|---|---|
+| **dependency-cruiser** | The real resolved graph including `node_modules` edges, re-exports, and dynamic imports; path-shaped rules; cycles. Runs fastest and gives the cleanest graph picture. | Identifier-level rules (it cannot see a `Math.random()` call); it will not notice a rule that is *legal to import* but *wrong to call*. |
+| **eslint (boundaries + syntax)** | Inside-file structure: banned globals/identifiers (IR-9), wildcard exports, deep-import *specifiers* before resolution; runs in the editor, so a developer sees violations as they type. | It reasons about specifiers and elements, not the fully resolved graph, so aliasing tricks and transitive re-exports can slip; it cannot prove acyclicity. |
+| **vitest architecture test** | The rules restated as executable assertions over the source AST — catches anything the other two are misconfigured for, and documents the rules in code. It is the backstop that fails loudly with the offending edge list. | Slower (parses source); needs its own path-resolution helper, so it can disagree with the resolver in edge cases. |
+
+Together they are belt-and-braces: dependency-cruiser for the resolved graph, eslint for the editor-time and identifier rules, and the vitest test as the CI backstop that re-derives everything from source.
+
+### 6.5 The CI gate and what a developer sees
+
+`npm run verify` runs, in order, and **all must exit 0**:
+
+```jsonc
+{
+  "scripts": {
+    "arch":      "depcruise src --config .dependency-cruiser.cjs",
+    "lint":      "eslint .",
+    "test:arch": "vitest run src/app/__arch__/architecture.test.ts",
+    "verify":    "npm run typecheck && npm run arch && npm run lint && npm run test:arch && npm run test && npm run build"
+  }
+}
+```
+
+`npm run verify` is the required CI job; a PR may not merge red. Failure output:
+
+- **dependency-cruiser:** a table naming the rule (`no-deep-import`), the `from`→`to` edge, and the comment (the IR-ID). Exit 1.
+- **eslint:** `error  IR-9/R-16.1: use core/rng streams  no-restricted-properties` with file:line:col; the editor underlines the same.
+- **vitest:** `AssertionError: expected [] to equal [ … ]` with the offending `from → to` edge list formatted, e.g.:
+  ```
+  sim/combat/targeting.ts → render/actors/index.ts
+  ```
+  The test name itself cites the rule (`IR-0…IR-6: every edge respects the layer allow-list`).
+
+Because the three tools cite the same IR-IDs, a developer who trips a rule gets the same rule identity regardless of which gate caught it — they can look up the reason in §5 and the sanctioned fix (usually "move the call up a layer" or "add a barrel export").
+
+---
+
+## 7. Extension recipes
+
+The payoff of this document. Each recipe is a file-by-file checklist. **"Not touched" is load-bearing:** if completing a recipe requires editing a file it does not list, the design has failed and the fix is to add a registry entry, not to branch an existing system (§9). File creation is listed first; *modification* of an existing file is always exactly one registry/index line and is called out separately.
+
+### 7.1 Add a new ability (data + behaviour)
+
+An ability is a **`AbilityDef` record** (L1) plus, if its behaviour is new, one **behaviour factory** (L2).
+
+| Step | Create / modify | Path | What |
+|---|---|---|---|
+| 1 | create | `src/content/abilities/<ability-id>.ts` | The `AbilityDef` record: id, name, targeting strategy, cooldown/interval, damage shape, slot rules, tags. |
+| 2 | modify (1 line) | `src/content/abilities/index.ts` | Add the def to `ABILITY_DEFS`. |
+| 3 | create *(only if new behaviour)* | `src/sim/abilities/behaviors/<behavior-key>.ts` | The `BehaviorFactory` — spawns projectiles/zones/etc. via the public combat API. |
+| 4 | modify (1 line) *(only if new behaviour)* | `src/sim/abilities/behaviors/registry.ts` | Add the factory under its `BehaviorKey`. |
+| 5 | modify (1 line) *(only if new behaviour)* | `src/content/keys/index.ts` | Add the new key to the `BehaviorKey` union. |
+| 6 | create *(tests)* | `src/sim/abilities/behaviors/__tests__/<behavior-key>.test.ts` | Headless unit test. |
+
+**Not touched:** `sim/systems/ability-system.ts`, `sim/systems/registry.ts`, `sim/combat/*`, any renderer, any UI file, any other ability. The ability system fires *whatever the def says* by looking the behaviour up in the registry — it never names an ability. If the behaviour key already exists (a projectile/zone/aura variant), steps 3–5 are omitted entirely and the change is **pure data, two files**.
+
+### 7.2 Add a new enemy archetype
+
+| Step | Create / modify | Path | What |
+|---|---|---|---|
+| 1 | create | `src/content/enemies/<archetype-id>.ts` | The `EnemyDef`: hp/speed/damage base, behaviour id, spawn weight, body shape, elite-eligibility. |
+| 2 | modify (1 line) | `src/content/enemies/index.ts` | Add to `ENEMY_DEFS`. |
+| 3 | modify (1 line) | `src/content/balance/spawn-weights.ts` | Add the weight to `SPAWN_WEIGHTS`. |
+| 4 | create *(only if new behaviour)* | `src/sim/ai/behaviours/<behavior-id>.ts` | The `EnemyBehaviour` module (think + emit intent/attack requests). |
+| 5 | modify (1 line) *(only if new behaviour)* | `src/sim/ai/behaviours/registry.ts` | Register the behaviour. |
+| 6 | create *(visuals, optional)* | `src/render/actors/<archetype>.ts` | A renderer registered in the actor table. |
+
+**Not touched:** `sim/spawn/spawn-director.ts`, `wave-controller.ts`, `placement.ts`, `archetype-table.ts`, `sim/ai/enemy-attack-executor.ts`, `EnemyAiSystem`. The spawn director picks archetypes by weight from the table; the AI system dispatches by behaviour id. A *pure data* enemy (existing behaviour) is steps 1–3 only.
+
+### 7.3 Add a new elite modifier
+
+An elite modifier is a **record** that contributes a `StatModifier` set and optional tags; elites are promoted by `sim/spawn/elite-promotion.ts` from `ELITE_DEFS`.
+
+| Step | Create / modify | Path | What |
+|---|---|---|---|
+| 1 | create | `src/content/enemies/elites/<modifier-id>.ts` | The `EliteDef`: stat multipliers, visual tint, optional behaviour overlay id, roll weight. |
+| 2 | modify (1 line) | `src/content/enemies/elites/index.ts` | Add to `ELITE_DEFS`. |
+| 3 | modify (1 line) | `src/content/keys/index.ts` | Add the modifier id to the `EliteModifierId` union. |
+| 4 | create *(only if it adds behaviour)* | `src/sim/ai/behaviours/<overlay-id>.ts` | The overlay behaviour module. |
+| 5 | modify (1 line) | `src/sim/ai/behaviours/registry.ts` | Register the overlay. |
+
+**Not touched:** `sim/spawn/elite-promotion.ts` (it rolls from the table), any system. Modifiers that only change stats are **pure data, three files**.
+
+### 7.4 Add a new upgrade
+
+| Step | Create / modify | Path | What |
+|---|---|---|---|
+| 1 | create | `src/content/upgrades/<upgrade-id>.ts` | The `UpgradeDef`: category (`attribute` / `ability_upgrade` / `fallback`), rarity, eligibility predicate id, effect list, level cap. |
+| 2 | modify (1 line) | `src/content/upgrades/index.ts` | Add to `UPGRADE_DEFS`. |
+| 3 | create *(only if a new effect kind)* | `src/content/keys/index.ts` + `src/sim/upgrades/apply.ts` handler | — see §7.4a |
+
+**Not touched:** `sim/upgrades/offer-generator.ts`, `rarity.ts`, `eligibility.ts`, `slot-manager.ts`, `level-cap.ts`, `UpgradeSystem`, the level-up overlay. The generator draws from `UPGRADE_DEFS` weighted by rarity and filtered by eligibility; the overlay renders whatever offers arrive. **A stat-only upgrade is pure data, two files.**
+
+#### 7.4a The one exception: a genuinely new *effect kind*
+
+Most upgrades only push `StatModifier`s or reference an existing ability. If an upgrade needs a new *effect kind*, that kind must exist in `content/keys`' `EffectKind` union and have a handler in the apply dispatch. This is the single place a recipe touches an existing sim file, and it is by design: the apply dispatch is a **registry** (§9), so adding a kind is *adding a table entry* in `SIM_EFFECT_HANDLERS`, not editing a `switch`. Files: `src/content/keys/index.ts` (+1 union member), `src/sim/upgrades/effect-handlers.ts` (+1 registry entry, this file only), and the def. No other file changes — because every upgrade of that kind references the kind by string.
+
+### 7.5 Add an evolution recipe
+
+| Step | Create / modify | Path | What |
+|---|---|---|---|
+| 1 | create | `src/content/evolutions/<evolution-id>.ts` | The `EvolutionDef`: base ability id, required upgrade ids/levels, resulting ability overrides (stat deltas, behaviour override key or none). |
+| 2 | modify (1 line) | `src/content/evolutions/index.ts` | Add to `EVOLUTION_DEFS`. |
+| 3 | create *(only if the evolved form is a new behaviour)* | `src/sim/abilities/behaviors/<key>.ts` + `registry.ts` + `content/keys` | As in §7.1 steps 3–5. |
+| 4 | create *(test)* | `src/sim/upgrades/__tests__/<evolution-id>.test.ts` | Headless arming + application test. |
+
+**Not touched:** `sim/upgrades/evolution-resolver.ts`, `UpgradeSystem`, the offer generator. The resolver checks `EVOLUTION_DEFS` against the run's owned abilities/upgrades each offer pass; a recipe that references *existing* abilities and only changes stats is **pure data, two files**.
+
+### 7.6 Add a status effect
+
+| Step | Create / modify | Path | What |
+|---|---|---|---|
+| 1 | create | `src/sim/combat/status-effects/<effect-id>.ts` | The effect module: `apply`/`onTick`/`onExpire`, stack policy, the `EffectKind` it registers under. |
+| 2 | modify (1 line) | `src/sim/combat/status-effects/registry.ts` | Add to `STATUS_EFFECT_REGISTRY`. |
+| 3 | modify (1 line) | `src/content/keys/index.ts` | Add the kind to `EffectKind`. |
+| 4 | create *(test)* | `src/sim/combat/status-effects/__tests__/<effect-id>.test.ts` | Deterministic apply/tick/expire test. |
+
+**Not touched:** `sim/combat/status.ts` (the container only stores and ticks instances by kind), `StatusEffectSystem`, the damage pipeline, any renderer (new statuses reuse the VFX-kind mapping, which is a render-side registry an author *may* extend as a display-only change). No system branches on an effect id.
+
+### 7.7 Add a new map region
+
+The MVP scope is one region family (`verdant_wilds`); the recipe is written so a second region is additive (R-13.1–R-13.3).
+
+| Step | Create / modify | Path | What |
+|---|---|---|---|
+| 1 | create | `src/content/maps/<region-set>/<region-id>.json` | The region: bounds, spawn rings, ground heightfield descriptors, portal anchors, hazard placements, budget curve pointers. |
+| 2 | create *(generated)* | `src/content/maps/<region-set>/<region-id>.colliders.json` | Colliders + ground samples produced by the map build step (asset pipeline output, checked in). |
+| 3 | modify (1 line) | `src/content/maps/<region-set>/index.ts` | Add to the region lookup table. |
+| 4 | modify (1 line) *(if it introduces a new hazard kind)* | `src/content/keys/index.ts` | Add to `HazardKind`. |
+| 5 | create *(only if a new hazard kind)* | `src/sim/world/hazards/<kind>.ts` + `src/sim/world/hazards/registry.ts` | The hazard tick module. |
+| 6 | create *(optional, presentation)* | `public/assets/...` + `src/render/scene/<region-set>.ts` | Environment meshes for the region. |
+
+**Not touched:** `sim/stage/*`, `sim/world/{ground,bounds,static}.ts`, `sim/spawn/*`, any system. Regions are *loaded* by `sim/stage/transition.ts` through the map lookup; the world queries (ground/bounds/static) read whatever the loaded region supplies. A region reusing existing hazard kinds is **pure data, three files**.
+
+### 7.8 Add a new permanent upgrade
+
+| Step | Create / modify | Path | What |
+|---|---|---|---|
+| 1 | create | `src/content/meta/upgrades/<meta-upgrade-id>.ts` | The permanent-upgrade def: tier ladder, cost per tier, the `StatModifier`/flag it grants, unlock-prerequisite id. |
+| 2 | modify (1 line) | `src/content/meta/upgrades/index.ts` | Add to `META_UPGRADE_DEFS`. |
+| 3 | create *(test)* | `src/sim/progression/__tests__/<meta-upgrade-id>.test.ts` | Asserts the modifier pool reaches the run at bootstrap. |
+
+**Not touched:** `services/save/meta.ts` (it purchases from the table), `sim/progression/derived-stats.ts` (it folds whatever the meta pool supplies at run start), `ui/hub` (the laboratory renders the table). **Pure data, two files.** No save-schema change: the purchased tier is stored as `{id, tier}`, keyed by the def id, so a new id needs no migration (`12-save.md` owns the schema).
+
+### 7.9 Add a new UI screen
+
+| Step | Create / modify | Path | What |
+|---|---|---|---|
+| 1 | create | `src/ui/<area>/<screen>.tsx` | The screen component, reading **only** `ui/store` + the UI projection. |
+| 2 | create *(if it needs new UI state)* | `src/ui/store/<screen>-store.ts` | A Zustand store for this screen's UI-only state. |
+| 3 | modify (1 line) | `src/app/routes/index.tsx` | Add the route. |
+| 4 | create *(test)* | `src/ui/<area>/__tests__/<screen>.test.tsx` | Renders against a **fixture** `UiProjection`; needs no sim. |
+
+**Not touched:** any `sim/`, `services/`, or `render/` file; the sim-bridge (unless the screen needs a new projection field, in which case the underlying sim doc owns the projection change and this recipe adds one field read). The screen cannot accidentally couple to sim because **IR-5 forbids importing it at all** — the boundary rule is what makes this recipe safe.
+
+### 7.10 Add a new event type
+
+Events are declared once in `core/events` (the payload union) and consumed by whoever subscribes.
+
+| Step | Create / modify | Path | What |
+|---|---|---|---|
+| 1 | modify (1 line in the union + 1 in the map) | `src/core/events/index.ts` | Add the payload interface and the `EventKind` member. |
+| 2 | modify (1 line) | emitting site's own module | The owning system emits the event where the fact occurs. |
+| 3 | modify (1 line) | `src/render/<consumer>` or `src/services/audio` or `src/ui/store` | Optional subscriber (render FX, audio cue, HUD toast). |
+
+**Not touched:** any module that does not care about the event; the event bus; any other events. Subscribers are additive — a new event type adds a case to *no* existing `switch` because the sim writes it into the event buffer and consumers iterate the buffer by kind via their own dispatch table. `core/events` is the **single declaration site**; no module declares its own event union.
+
+### 7.11 Add a new system to the scheduler
+
+| Step | Create / modify | Path | What |
+|---|---|---|---|
+| 1 | create | `src/sim/systems/<my-system>.ts` | The system module exporting a `SystemDef` (id, phase/order key, `run(ctx)`). |
+| 2 | modify (1 line) | `src/sim/systems/registry.ts` | Add the `SystemDef` to `REGISTRY` with its order key. |
+| 3 | create *(test)* | `src/sim/systems/__tests__/<my-system>.test.ts` | Headless step test over a fixture world. |
+
+**Not touched:** `sim/session/session-fsm.ts` (it runs *whatever is registered*, by phase mask), every other system, the loop. The scheduler iterates `REGISTRY` sorted by order key; a system declares which session phases it runs in via its phase mask. A system that needs a new *phase* is a rare, deliberate change owned by `02-simulation.md`; ordinary systems never require one.
+
+---
+
+## 8. Registry tables
+
+The canonical list of every registry in the codebase. A **registry** is a data structure mapping a stable string key to a value (a factory, a handler, or a record), read by exactly one consumer family and written only at module-load/assembly time. If you find yourself writing a `switch` over a discriminated value, the value should be a registry key instead (§9).
+
+| # | Registry | Location | Key type | Entry shape | Who reads it | Rule to add an entry |
+|---|---|---|---|---|---|---|
+| R1 | **Ability behaviour** | `src/sim/abilities/behaviors/registry.ts` | `BehaviorKey` (from `content/keys`) | `BehaviorFactory` — `(ctx, instance, params) => void` | `sim/systems/ability-system.ts` | Create a factory file, add one line to the map, add the key to `content/keys`. Nothing else. |
+| R2 | **Enemy behaviour modules** | `src/sim/ai/behaviours/registry.ts` | `EnemyBehaviourId` | `EnemyBehaviour` — `{ think(ctx, enemy) => { intent, attacks } }` | `sim/systems/enemy-ai-system.ts` | Create a module file, add one line; add the id to the union. |
+| R3 | **Status effect** | `src/sim/combat/status-effects/registry.ts` | `EffectKind` | `StatusEffectDef` — `{ apply, onTick?, onExpire?, stackPolicy }` | `sim/systems/status-effect-system.ts`, `sim/combat/status.ts` | Create the effect module, add one line, add the kind to `content/keys`. |
+| R4 | **Upgrade effect handlers** | `src/sim/upgrades/effect-handlers.ts` | `EffectKind` | `(run, mod: UpgradeEffect) => void` | `sim/upgrades/apply.ts` | Add one map entry; no other file. (§7.4a) |
+| R5 | **Event definitions** | `src/core/events/index.ts` | `EventKind` | payload interface + map entry | every emitter/subscriber | Add the payload type and one union member; consumers opt in. (§7.10) |
+| R6 | **System registry** | `src/sim/systems/registry.ts` | `SystemId` | `SystemDef` — `{ id, orderKey, phaseMask, run }` | `sim/session/session-fsm.ts` | Create the system file, add one line with its order key. (§7.11) |
+| R7 | **Content registry** | `src/content/registry/index.ts` | content ids (`AbilityDefId`, `EnemyDefId`, …) | frozen `ContentRegistry` (all `*_DEFS` maps) | `sim/combat/content-refs.ts` and every system | Add the def to its `*_DEFS` index; the registry assembles automatically. |
+| R8 | **Upgrade definitions** | `src/content/upgrades/index.ts` | `UpgradeDefId` | `UpgradeDef` | `sim/upgrades/offer-generator.ts`, `eligibility.ts` | Create the def file, add one line. (§7.4) |
+| R9 | **Evolution recipes** | `src/content/evolutions/index.ts` | `EvolutionDefId` | `EvolutionDef` | `sim/upgrades/evolution-resolver.ts` | Create the recipe file, add one line. (§7.5) |
+| R10 | **Hazard kinds** | `src/sim/world/hazards/registry.ts` | `HazardKind` | hazard tick module `(ctx, hazard) => void` | `sim/world/hazards.ts`, `CollisionSystem` | Create the module, add one line, add the kind to `content/keys`. (§7.7) |
+| R11 | **Elite modifiers** | `src/content/enemies/elites/index.ts` | `EliteModifierId` | `EliteDef` | `sim/spawn/elite-promotion.ts` | Create the def, add one line. (§7.3) |
+| R12 | **Spawn weights** | `src/content/balance/spawn-weights.ts` | `EnemyDefId` | `{ weight, ring, unlockGate }` | `sim/spawn/archetype-table.ts` | Add one row. (§7.2) |
+| R13 | **Targeting strategies** | `src/sim/combat/targeting.ts` | `TargetingStrategy` | `(ctx, params) => EntityHandle[]` | `sim/systems/targeting-system.ts` | Add one map entry beside the existing strategies. |
+| R14 | **Actor renderers** (L4) | `src/render/actors/table.ts` | `EnemyDefId` / visual key | renderer factory | `render/actors`, `syncActors` | Add one entry; **presentation only** — never affects sim. |
+| R15 | **Audio cues** (L3/L4) | `src/services/audio/cues.ts` | `EventKind` / cue key | cue descriptor | `render/audio`, `services/audio` | Add one entry; **presentation only**. |
+| R16 | **Meta upgrades** | `src/content/meta/upgrades/index.ts` | `MetaUpgradeId` | `MetaUpgradeDef` | `services/save/meta.ts`, `sim/progression/derived-stats.ts` | Create the def, add one line. (§7.8) |
+| R17 | **Unlocks** | `src/content/meta/unlocks/index.ts` | `UnlockId` | `UnlockDef` | `services/save/unlocks.ts` | Create the def, add one line. |
+
+**Registries R1–R13 and R16–R17 affect gameplay and live below the render boundary. R14–R15 are presentation registries and are inert with respect to the simulation** — adding to them can change what a player *sees* but never what the sim *computes* (this is the concrete meaning of R-2.12).
+
+---
+
+## 9. The no-switch rule
+
+**NS-1 (the rule):** no code outside a registry's own entry may branch on a content `kind` / `type` discriminator. A `switch (def.kind)`, an `if (effect.kind === "burn")`, a `def.type === "elite"` comparison — any of these, outside the registry that owns that discriminator, is a violation.
+
+**Why:** a new content kind must **never** require editing an existing system. If a system branches on `kind`, then adding a kind means editing the system, which is exactly the "changing one file breaks the game" failure this document exists to prevent. Registries invert it: the system calls `REGISTRY[def.kind](...)`, so a new kind is a new table entry and zero edits to the system.
+
+**Mechanically checked?** Partially:
+
+- **dependency-cruiser / eslint** cannot detect a `switch` semantically. eslint *can* flag the syntactic shapes: a `no-restricted-syntax` rule bans `SwitchStatement` and `switch` on a member expression whose property is `kind` or `type` **outside** the files listed as registry owners:
+
+  ```js
+  {
+    files: ["src/sim/**/*.ts"],
+    ignores: [
+      "src/sim/**/registry.ts",
+      "src/sim/upgrades/effect-handlers.ts",
+      "src/sim/combat/targeting.ts",
+      "src/sim/ai/behaviours/*.ts",   // behaviour modules may branch on their own private state
+    ],
+    rules: {
+      "no-restricted-syntax": ["error", {
+        selector: "SwitchStatement > MemberExpression[property.name='kind']",
+        message: "NS-1: branch on kind only via a registry lookup (§9).",
+      }],
+    },
+  }
+  ```
+- **the architecture test** asserts that the file that *defines* each key union (in `content/keys`) has exactly one consumer map (its registry) — i.e. that no second module imports the union for the purpose of exhaustive branching. This is a heuristic, not a proof.
+- **review** is the final gate: `CODEOWNERS`/reviewer attention on any new `kind`/`type` comparison.
+
+**Sanctioned exceptions** (the only places a discriminator branch is allowed):
+
+| # | Exception | Why it is allowed |
+|---|---|---|
+| E1 | The **registry's own factory dispatch** (`BEHAVIOR_REGISTRY[key]`, `STATUS_EFFECT_REGISTRY[kind]`, `SIM_EFFECT_HANDLERS[kind]`, `ELITE_DEFS[...]`) | This *is* the indirection the rule demands; there is exactly one, and it is a table, not a chain. |
+| E2 | **Exhaustive TS discriminated-union handling at a boundary** — a `switch` over a union that the compiler proves exhaustive (`assertNever` in the default) in a *boundary* module (e.g. `sim/snapshot/ui-projection.ts` projecting each entity kind to a DTO, or `content/schemas` narrowing a raw literal). | The switch is exhaustive and the compiler *fails the build* when a new member appears, so adding a kind forces a compile error at a single, known place rather than silent misbehaviour. This is additive-safe (the author is told exactly what to handle) and is permitted **only** where the union is closed and the module is the declaration's boundary. |
+| E3 | **`content/keys`' own declaration modules** | The union and its registry map are defined together; that is their purpose. |
+| E4 | **Presentation registries** (R14/R15) branching on `EventKind` to pick a cue/VFX | Inert with respect to the sim (R-2.12); a missing case is a cosmetic gap, not a gameplay divergence. Prefer a registry, but a presentation `switch` does not violate separability. |
+
+**Not sanctioned** (the common mistakes): branching on `ability.slot`, on `enemy.archetype`, on `upgrade.category`, or on any def field outside a registry; `instanceof` checks in lieu of a kind key; a `default:` that silently no-ops instead of `assertNever` in an exhaustive boundary switch (that turns E2 into an E2-abuse).
+
+---
+
+## 10. State ownership
+
+Every important piece of mutable state has exactly one writer. This is where cross-layer bugs die: a piece of state with two writers has no owner, and the second writer is always a bug waiting to happen.
+
+| State | Single owner (writer) | Readers | Communication direction |
+|---|---|---|---|
+| **Sim run state** — the `World`: entity stores, component data, the run's RNG streams, the session/level-up/stage FSMs, `runTimeS`, spawn budget, boss state | `sim/**` (only the sim steps its own state) | `sim` reads/writes freely; **no other layer writes it** | **Commands down:** L6 `app/run` constructs it; input arrives as a latched `InputFrame`; the sim does everything else itself. Nothing outside `sim` mutates it. |
+| **Render snapshot** (`RenderSnapshot`) | `sim/snapshot/render-snapshot.ts` writes; it is **read-only** to everyone else | `render/**` reads it; `services/sim-bridge` reads the UI projection (not this) | **Snapshot up:** the sim publishes it; `render` consumes. `render` never writes back. |
+| **UI projection** (`UiProjection`) | `sim/snapshot/ui-projection.ts` writes | `services/sim-bridge` copies fields into Zustand; `ui/**` reads Zustand | **Snapshot up → projection:** sim → `sim-bridge` → Zustand → React. |
+| **UI / Zustand state** — selected run mode, menu panes, hover, modal open/closed, settings-in-view, tooltip | `ui/store` (the stores themselves) | `ui/**` components | UI state is written only by UI. The sim-bridge is the **only** non-UI writer, and it writes only projection-derived fields (HP, XP, offer list) — never menu/local state. |
+| **Settings** (`camSensitivity`, `difficulty`, `reduceMotion`) | `services/settings` | `app/run` (reads at assembly), `render/camera`, `ui` | **Commands down:** settings are read once at run start; a change during a run applies at the next assembly or via an explicit command. |
+| **Input** (`InputFrame`) | `services/input` latches the frame | `sim` reads it via the latched seam (R-18.2); nothing else | **Command down:** input → sim, one direction, latched so a frame is never half-read. |
+| **Durable save state** — profile, Essence, unlocks, meta tiers, statistics, settings | `services/save/save-service.ts` — **the only IndexedDB writer** (R-18.8) | `ui/hub`, `services/sim-bridge` read via the service's sync API | **Transaction up:** a run ends → `RunResult` → `settleRun` → one write. No other module opens IndexedDB. |
+| **Audio playback state** | `services/audio` | `render/audio` submits cues | **Command down:** render submits cues; audio owns its own playhead state. |
+| **Asset cache** | `services/assets` | `render`, `app/run` | Lazy-load on demand; the cache is a pure memo, no gameplay effect. |
+| **Interpolation buffers** | `render/snapshot` | `render/**` | Written only by the render interpolation from snapshots (presentation-only, R-2.13). |
+
+**Direction summary.** Flow downward is **commands** (construct, latch input, submit cues, start/stop). Flow upward is **events and snapshots** (the sim emits events and publishes the two projections; the sim-bridge pushes the projection into Zustand; the settle path pushes a `RunResult` into the save service). **No layer ever reaches *up* to read or mutate the layer above it**, and no layer above `sim` ever mutates sim state — that is IR-12, and this table is its enforcement in the small.
+
+---
+
+## 11. Interface-first contracts
+
+These are the cross-layer interfaces every implementation must honour. They live in **L0 `core/contracts`** (and the read-only snapshot/event types in `core/events`) — they are **the only types that cross a layer boundary**. No module may define a competing shape for any of these; a caller that needs one of these behaviours imports the `core/contracts` type, not a concrete class.
+
+```ts
+// ─────────────────────────────────────────────────────────── core/contracts
+
+/** The unit the scheduler runs. Every system implements this. */
+export interface System {
+  readonly id: SystemId;                 // stable, PascalCase string
+  readonly orderKey: number;             // sort key within its phase
+  readonly phaseMask: SessionPhaseMask;  // which session phases tick it
+  run(ctx: SystemContext): void;
+}
+
+/** What a system receives each tick (structural injection — no globals). */
+export interface SystemContext {
+  readonly world: World;                 // sim-internal; not exported past sim/index
+  readonly content: ContentReader;
+  readonly events: EventSink;            // write-only outbound
+  readonly input: Readonly<InputFrame>;  // latched command
+  readonly dtTicks: number;              // always FIXED (R-16.2)
+  readonly clock: Readonly<SimClock>;
+}
+
+/** A behaviour factory: how an ability instance produces its effect. */
+export interface BehaviorFactory {
+  readonly key: BehaviorKey;
+  spawn(ctx: AbilityContext, instance: AbilityInstance): void;
+  tick?(ctx: AbilityContext, instance: AbilityInstance): void;
+}
+
+/** A status-effect factory. */
+export interface EffectFactory {
+  readonly kind: EffectKind;
+  readonly stackPolicy: "refresh" | "stack" | "ignore";
+  apply(ctx: CombatContext, target: EntityHandle, inst: StatusInstance): void;
+  onTick?(ctx: CombatContext, target: EntityHandle, inst: StatusInstance): void;
+  onExpire?(ctx: CombatContext, target: EntityHandle, inst: StatusInstance): void;
+}
+
+/** Write-only event bus. Sim holds this; consumers never write to sim through it. */
+export interface EventSink {
+  emit<K extends EventKind>(kind: K, payload: GameEvent<K>): void;
+}
+
+/** Read-only event stream. Render/audio/UI hold this. */
+export interface EventSource {
+  drain(): ReadonlyArray<GameEvent<EventKind>>;   // consumed once per frame
+}
+
+/** Read-only view of the run for the renderer. Double-buffered; never mutated by readers. */
+export interface SnapshotReader {
+  readonly frame: Readonly<RenderSnapshot>;
+  readonly alpha: number;                // interpolation factor in [0,1)
+}
+
+/** Read-only, throttled view for the UI. A plain data shape — no sim types leak. */
+export interface UiProjectionReader {
+  readonly state: Readonly<UiProjection>;
+}
+
+/** Read-only content access; the engine never writes content. */
+export interface ContentReader {
+  ability(id: AbilityDefId): Readonly<AbilityDef>;
+  enemy(id: EnemyDefId): Readonly<EnemyDef>;
+  upgrade(id: UpgradeDefId): Readonly<UpgradeDef>;
+  region(id: RegionId): Readonly<RegionDef>;
+  readonly version: string;              // CONTENT_VERSION (R-16.6)
+}
+
+/** The save boundary: the sim sees only this, never IndexedDB, never React. */
+export interface SaveBoundary {
+  loadProfile(): Promise<Profile | null>;
+  saveProfile(p: Profile): Promise<void>;         // called ONLY by services/save
+  settleRun(result: RunResult): Promise<SettleResult>;
+}
+```
+
+**Hard rules for these types:**
+
+1. **Location:** they live in `core/contracts` (or `core/events` for event payloads). If an interface here needs a concrete type that lives in a higher layer, the design is wrong — hoist the *type* down to `core` or split the interface.
+2. **`World` is not a cross-layer type.** `SystemContext.world` is `World`, but `World` is **not** exported from `sim/index` to render/ui — only `sim/snapshot`'s read-only `RenderSnapshot`/`UiProjection` cross the boundary (IR-4, IR-5). `World` crosses from `sim` only to other `sim` modules.
+3. **No implementation may add a field to a cross-layer interface out of band.** Widening `SnapshotReader` is a change to this document's contract and to `02-simulation.md`, reviewed as such.
+4. **Directions are in the type.** `EventSink` has only `emit`; `EventSource` has only `drain`; `SnapshotReader` is all `readonly`. The type system, not convention, prevents a reader from writing.
+5. **The contracts are the seam at which fakes are injected.** A test fakes `ContentReader`, `EventSink`, and `SaveBoundary` — never a concrete system.
+
+---
+
+## 12. Testability as a structural property
+
+Separability is not only about not breaking things; it is about being able to *prove* nothing is broken, cheaply. The layer model makes the sim testable headlessly by construction.
+
+**Why the sim is headless-testable.**
+
+- `sim` imports only `core` + `content` (IR-2). It cannot reach `three`, `react`, `document`, `window`, or a real clock. So there is nothing to mock: a test constructs a `World`, injects a fake `ContentReader` (or the real `content/registry`), injects a `SimLoop`-free tick, and calls `stepSimulation`.
+- Time is a **tick count**, not wall-clock (R-16.2). A test advances N ticks deterministically; there is no `await`, no fake timers, no flakiness.
+- RNG is the 5 seeded streams (R-16.1); a test seeds them and gets identical output every run.
+- Rapier is injected (`sim/physics/bridge.ts` takes the module as a parameter), so a physics-free test passes a stub bridge or none.
+- The session FSM exposes phase masks, so a test can drive the run from `BOOTSTRAP` to `RUN_RESULTS` in pure ticks.
+
+**The canonical test harness (a structural seam for tests only):**
+
+```ts
+// src/sim/testing/harness.ts  — PART OF THE sim MODULE, used by sim tests
+export function makeTestRun(opts?: {
+  seed?: number;
+  content?: ContentReader;        // defaults to the real content/registry
+  deps?: Partial<SimDeps>;        // fake clock/input/events; no browser needed
+}): { world: World; step(n?: number): void; events: GameEvent[]; snapshot(): RenderSnapshot };
+```
+
+`sim/testing/harness.ts` is exported from `sim/index` **for tests only**; it is exempt from the layer rules (it may construct anything within sim) but lives inside sim, so it never lets a test reach into render/ui.
+
+**Seams that exist purely for tests** (declare them; do not accidentally couple to them):
+
+| Seam | Purpose | Owner |
+|---|---|---|
+| `SimDeps` injection | Swap clock, input source, event sink, physics module, content reader | `sim/bootstrap.ts` |
+| `sim/testing/harness.ts` | One-line world + fake-content + step loop | `sim` |
+| Deterministic seed parameter on `createSim` | Reproducible runs and golden hashes (R-16.5) | `sim/bootstrap.ts` |
+| `hashState` | Assert two runs are identical / a run matches a golden hash | `sim/hash` |
+| Fixture `UiProjection` / `RenderSnapshot` builders | Test `ui/**` and `render/**` with no sim | `sim/snapshot` (builders); consumed by `ui`/`render` tests |
+| `SaveBoundary` fake | Test the settle path with no IndexedDB | `core/contracts` |
+
+**The rule that makes it hold:**
+
+> **T-1:** no test for `sim/**` or `content/**` logic may require a WebGL context, a DOM, a browser, a real timer, or a network. Such a test may exist only for `render/**` or `ui/**`, and even there the *sim-side* logic it touches must already have a headless test.
+
+Consequently the test pyramid is: many headless `sim`/`content` unit tests (fast, deterministic, no environment), a smaller set of `ui` component tests against fixture projections, and a handful of Playwright end-to-end tests that exist to prove the *wiring* in `app/run` — not to test gameplay rules, which are already covered headlessly. If a gameplay rule can only be tested in Playwright, a seam is missing.
+
+---
+
+## 13. Traceability
+
+Each in-scope R-ID (the architectural rules this document implements, plus the determinism rules and the caps that modules must enforce) mapped to the section that implements it and the module that owns it. Rulebook numbers are never restated here; this table only says *where in this document the rule lands and who owns it.*
+
+| R-ID | Rule's subject | Section here | Owning module |
+|---|---|---|---|
+| R-1.1 | Fixed timestep / tick base | §2 (layer model), §12 | `core/time` |
+| R-1.2 | Deterministic simulation core | §1, §5 (IR-2), §6 | `sim/**` (all) |
+| R-1.11 / R-1.13 | Run result payload & integrity | §3.2, §10 | `sim/progression/run-result` |
+| R-1.14 | Run session FSM | §3.2, §3.3 (C2), §10 | `sim/session/session-fsm` |
+| R-1.15 | Run timer | §3.2, §3.3 (C3) | `sim/systems/run-timer` |
+| R-2.9 | Rapier for player + environment only, injected | §3.2, §3.4, §5 (IR-10) | `sim/physics/bridge` |
+| R-2.10 | Spatial hash | §3.2, §3.3 (C5) | `sim/spatial/spatial-hash` |
+| R-2.12 | Render is presentation, never truth | §2.1 (L4), §5 (IR-4), §10 | `render/**`, `sim/snapshot/*` |
+| R-2.13 | Interpolation buffers, presentation-only | §3.2, §10 | `render/snapshot` |
+| R-5.5 | Ability fire order | §3.2 | `sim/abilities/fire-order` |
+| R-9.8 | Level-up state machine | §3.2, §3.3 (C18) | `sim/progression/level-up` |
+| R-10.5 / R-10.7 / R-10.12 | Offer draw, apply, evolutions | §3.2, §7.4, §7.5 | `sim/upgrades/*` |
+| R-11.14 | Enemy concurrency cap | §8 (R12), §13 cap list | `sim/spawn/caps` |
+| R-11.18 | Elite promotion | §3.2, §7.3 | `sim/spawn/elite-promotion` |
+| R-12.2 | Boss FSM | §3.2 | `sim/boss/boss-fsm` |
+| R-13.5 | Region transition | §3.2, §7.7 | `sim/stage/transition` |
+| R-14.1 | Frame loop / accumulator | §2.1 (L3), §6 | `services/clock/sim-loop` |
+| R-14.6 | Input latching | §5 (IR-12), §10 | `services/input` |
+| R-14.12 | Headless sim testability | §12 | `sim/**`, `sim/testing/harness` |
+| R-15.4 | Run settle transaction | §10, §7.8 | `services/save/settle` |
+| R-15.9 | Derived-stat recompute | §3.2, §3.3 (C1) | `sim/combat/stats` + `sim/progression/derived-stats` |
+| R-16.1 | Seeded RNG streams | §3.2, §5 (IR-9), §12 | `core/rng` |
+| R-16.2 | Fixed-dt only | §11 (`dtTicks`), §12 | `core/time`, `sim/**` |
+| R-16.3 | No wall-clock / unordered iteration in sim | §5 (IR-9), §6.2 | `sim/**`, `content/**` |
+| R-16.5 | State hash for replay verification | §3.2, §12 | `sim/hash/state-hash` |
+| R-16.6 | Content version participates in hashing | §11 (`ContentReader.version`) | `content/registry` |
+| R-16.7 | Entity handle packing + generation | §3.2 | `core/ecs`, `sim/ecs/entity` |
+| R-18.4 | Pool / object caps | §8 (R12), §13 cap list | `sim/ecs/pools`, `sim/spawn/caps` |
+| R-18.8 | Single IndexedDB writer | §5 (IR-3), §10 | `services/save/save-service` |
+| R-18.17 | Bounded tick cost / iteration caps | §9, §13 cap list | `sim/**` (all systems) |
+
+**Caps modules must enforce** (the cap-bearing rules, enforced at module level): enemy concurrency and pool caps (R-11.14, R-18.4) in `sim/spawn/caps` + `sim/ecs/pools`; per-tick iteration/queue bounds (R-18.17) across `sim/combat/*` and `sim/systems/*`; boss-add caps (R-12.12) in `sim/boss/boss-summons`; offer/candidate caps in `sim/upgrades/offer-generator`.
+
+---
+
+## 14. What this document does not own
+
+This document owns **module decomposition, layer boundaries, import rules, registry locations, state ownership, and cross-layer contracts.** It does **not** own:
+
+- **Any module's internal behaviour.** The damage pipeline's stages, the FSM transition tables, the offer algorithm, the spawn director's math — all specified in their own docs (`03`–`07`) and, where cross-cutting, in `02-simulation.md`. This document says *where* those live and *who may import them*, never *what they compute*.
+- **Content schemas.** The record shapes (`AbilityDef`, `EnemyDef`, …) belong to `11-content-schemas.md`. This document names the modules that hold them and the `content/keys` vocabulary, not the fields.
+- **The save format and migrations.** `12-save.md` owns the durable schema; this document only asserts that `services/save/save-service.ts` is its single writer.
+- **Performance budgets.** `13-performance.md` owns the numbers; this document owns the *caps as modules* and the separation that keeps budgets enforceable.
+- **The test plan.** `14-testing.md` owns test strategy; this document owns the *structural* testability seams (§12) and rule T-1.
+- **The rulebook's numbers.** Every `R-*` is cited; its content lives in `01-core-rules.md`. Where this document and the rulebook disagree, the rulebook wins and this document is corrected.
+- **Rule IDs.** This document introduces none. Its local IDs (`IR-*`, `IA-*`, `NS-*`, `T-1`, `R1–R17`, `C1–C18`, `E1–E4`) are internal to this document and to the architecture test; they are not rulebook rules.
+
+---
+
+## 15. Deferred (needs a decision)
+
+| # | Open question | Why it matters | Leaning |
+|---|---|---|---|
+| D1 | **Replay recording format** (`sim/replay/`) — deferred in C4 as out of MVP scope. The hash seam (`sim/hash/state-hash`) exists; the *recorder/player* module does not. | Replay/ghost features need input-log recording and a stable content version; the hash is the prerequisite and is in place. | Add `sim/replay/` post-MVP; it imports only `sim/index` + `core`. |
+| D2 | **Exact `internal/` usage policy** — when a module *must* use an `internal/` subtree vs. simply not exporting. Currently "sparingly, preferred not to." | Determines whether the `no-internal-subtree` dependency-cruiser rule is ever exercised. | Keep as is; revisit if any module accumulates > ~15 internal helpers. |
+| D3 | **Whether `content` should be one directory or per-family packages** as content grows past ~200 records. | Affects import fan-out and the no-deep-import rule's ergonomics. | Keep single `content/` for MVP; split only if the bundle size (`13`) demands it. |
+| D4 | **Event bus transport**: an array-drain buffer vs. a typed emitter. `02-simulation.md` sketches the drain model. | Determines whether `EventSource.drain()` returns a reused buffer (zero-alloc) or a fresh array. | Drain-with-reused-buffer, pending `13`'s allocation budget. |
+| D5 | **`app/run` splitting** — one assembly file vs. a small directory of per-concern wiring (`wire-sim.ts`, `wire-render.ts`). | A single `startRun` is simplest now; it may grow. | Start single-file; split only when it exceeds ~200 lines. |
+| D6 | **Co-op / multi-run seams.** MVP is single-run, single-player. | The layering already isolates a second player to `sim` components; the projection/save shapes would need a second slot. | Note the seam (`ui/store` keys by player id; `World` holds a player *set*); do not build it. |
+| D7 | **Accounts / cloud saves.** Out of MVP (init §20). | `SaveBoundary` is the seam: a remote implementation could satisfy it later without any module change. | Leave `SaveBoundary` local-only; no code for remote. |
+| D8 | **`ui` importing `sim` types via a codegen'd projection DTO** vs. hand-written — currently hand-written in `sim/snapshot/ui-projection.ts`. | If the projection grows, drift between sim and UI is possible. | Keep hand-written; consider generating the DTO from the sim type if it exceeds ~40 fields. |

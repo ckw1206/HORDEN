@@ -39,7 +39,7 @@ _Why: single authoritative conversion point keeps balance numbers readable and r
 
 **R-1.9 — Portal.** On a region's gate clear (or wave-region completion for region 1), a portal spawns at the region's `portalAnchor` (R-13.4). A portal is activated by the player standing within `PORTAL_ACTIVATION_RADIUS_M = 3.0` m of its centre for `PORTAL_CHARGE_TIME_S = 1.5` s continuously (charge resets to zero if the player leaves the radius). On activation the run transitions to `REGION_TRANSITION` and the next region loads.
 
-**R-1.10 — Between-region reward.** On each portal entry the player is granted a **region clear reward**: a level-up choice (R-9.8) is forced, and `ESSENCE_REGION_CLEAR = 20` Essence is banked (R-15.3). Regions 2 and 3 additionally apply their difficulty step (R-13.6).
+**R-1.10 — Between-region reward.** On each portal entry the player is granted a **region clear reward**: a level-up choice (R-9.8) is forced, and `ESSENCE_REGION_CLEAR = 20` Essence is banked (R-15.3). Regions 2 and 3 additionally apply their difficulty step (R-13.6). The region clear reward is granted once per portal entry, so a Classic run grants it exactly twice (region 1 to region 2, and region 2 to region 3); the third region is the final-boss region and is rewarded by the run-completion reward (R-15.3), not by a third region-clear award.
 
 **R-1.11 — Classic run end conditions.** A Classic run ends (state `RUN_RESULTS`) when any of:
 (a) the final boss dies → **victory**;
