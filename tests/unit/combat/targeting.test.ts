@@ -19,6 +19,7 @@ import { SpatialHashGrid, createCandidateBuffer } from "@/sim/spatial";
 import {
   DIRECTIONAL_CONE_DEG,
   RANGE_EPSILON_M,
+  buildCandidates,
   createTargetResult,
   selectTargets,
   type TargetFilter,
@@ -82,19 +83,6 @@ function query(over: Partial<TargetingQuery> = {}): TargetingQuery {
 
 const pickIndex = (result: { handle: EntityHandle | null }): number | null =>
   result.handle === null ? null : idx(result.handle);
-
-/** Read the candidate array a query would see, in order (R-2.11 evidence). */
-function candidateIds(world: TargetingWorld, q: TargetingQuery): number[] {
-  const out: number[] = [];
-  const buffer = world.grid.queryRadius(
-    q.origin.x,
-    q.origin.z,
-    q.rangeM + RANGE_EPSILON_M,
-    world.buffer,
-  );
-  for (let i = 0; i < buffer.length; i += 1) out.push(idx(buffer.entries[i]!.handle));
-  return out;
-}
 
 describe("targeting tie-breaks with constructed ties (R-5.6)", () => {
   it("R-5.6: nearest breaks an exact distance tie to the lowest id (tied at d2=25: ids 9 and 3)", () => {
@@ -361,13 +349,19 @@ describe("R-5.7: range epsilon and the filter chain", () => {
 });
 
 describe("R-5.6 random_valid reproducibility", () => {
-  it("R-5.6: the candidate array is ascending by id (read out, not asserted in prose)", () => {
+  it("R-5.6: the filtered candidate array is ascending by id (read out, not asserted in prose)", () => {
+    // Mix in a wrong-faction and an out-of-range candidate so the filter chain
+    // actually removes rows; the survivors must still be ascending by id, which
+    // is the array `random_valid` indexes.
     const { world } = makeWorld([
       { index: 9, x: 1, z: 0, faction: "enemy", health: 10 },
+      { index: 4, x: 1, z: 0, faction: "player", health: 10 }, // filtered: faction
       { index: 3, x: 1, z: 0, faction: "enemy", health: 10 },
-      { index: 6, x: 1, z: 0, faction: "enemy", health: 10 },
+      { index: 6, x: 999, z: 0, faction: "enemy", health: 10 }, // filtered: range
     ]);
-    expect(candidateIds(world, query())).toEqual([3, 6, 9]);
+    const buffer = buildCandidates(world, query({ rangeM: 10 }));
+    const ids = buffer.entries.slice(0, buffer.length).map((e) => idx(e.handle));
+    expect(ids).toEqual([3, 9]);
   });
 
   it("R-5.6: random_valid with the same STREAM_COMBAT state + same candidate set picks the same entity", () => {
