@@ -1597,12 +1597,49 @@ Each in-scope rule ID → the section of this document that implements it → th
 | R-10.11 | application | §6.3, §7.3 | `sim/upgrades/upgrade-system.ts` |
 | R-10.12 | evolution system | §9 | `sim/upgrades/evolution-resolver.ts` |
 | R-10.13 | build archetypes / tags | §10, §10.4.1, §10.4.2, §11, §11A, §11B, §11C.3 | `sim/upgrades/offer-generator.ts` (weighting) |
-| R-10.6 | character compatibility (per-creature pools) | §11A.1, §11A.3 (P-1…P-3), §11B, §11C.3, §11D | `sim/upgrades/eligibility.ts` |
 | R-10.14 | data-driven requirement | §1, §4.4 | `sim/abilities/behaviors/registry.ts` (enforcement) |
 | R-16.1/16.2 | RNG streams | §12 | `core/rng` (owned elsewhere; consumed here) |
 | R-16.4/16.5 | iteration order / hash | §12 | `sim/` state hash (owned by `02-simulation.md`) |
 
-Coverage: **17 of 17 R-5.* rules**, **4 of the in-scope R-9.* rules** (9.6, 9.8, 9.9, 9.10, 9.11 — 5), and **14 of 14 R-10.* rules**. Every row names a file; no rule is unimplemented by this document.
+> **Retired row: a duplicate `R-10.6` entry (removed 2026-10-30).** This table previously carried a
+> **second** `R-10.6` row — `| R-10.6 | character compatibility (per-creature pools) | §11A.1, §11A.3 (P-1…P-3), §11B, §11C.3, §11D | sim/upgrades/eligibility.ts |` —
+> sitting between `R-10.13` and `R-10.14`, with a subject label that disagreed with the real one. **It
+> was a duplicate, not a rulebook gap**, and it is deleted rather than renumbered (`AGENTS.md` §1: a
+> rule ID is never reused and never renumbered).
+>
+> **Evidence for the decision (duplicate row, not a missing rule).** The audit flagged this as needing
+> a decision because `01` §10 has no *standalone* per-creature-compatibility rule. It does not need
+> one: per-creature compatibility is **already inside `R-10.6`'s body**. `01:452`–`458` defines
+> `R-10.6` as *"Eligibility predicates. An upgrade is eligible iff **all** hold:"* followed by six
+> bullets, the last of which is *"it is `characterCompatible` with the current creature
+> (`compatibleTags` intersects the creature's tags or is `["any"]`)"* (`01:458`). So the concept the
+> duplicate row named is **defined**, by the same rule ID it duplicated — which is precisely why the
+> two rows collided on one ID. The correct row at `04:1592` (*"`R-10.6` | eligibility predicates |
+> §8.2 step 1, §7.5"*) already points at `§7.5`, the section that specifies the compatibility
+> predicate in this document; `§11A.3`'s P-1…P-3 and `§11B` **refine** that predicate's authoring
+> without adding a rule. Two rows, one ID, one subject: a duplicate.
+>
+> **Why the row is not evidence of a gap.** A rulebook gap is *silence* (`AGENTS.md` §8). Here `01` §10
+> is **not** silent — it names `characterCompatible` and `compatibleTags` and makes compatibility a
+> hard gate inside `R-10.6`. What that gate cannot express is *element* identity across three
+> creatures, and **that** gap is already escalated, in the right place, as **§11A.4 E1** and
+> **§11E.4 E5** (which requests only that `01` state the relation between `R-6.5`'s `Element` enum and
+> `R-10.13`'s `synergyTags`). **No new `R-*` ID is proposed here and none is needed.** Deleting the
+> duplicate loses nothing: every section it cited (`§11A.1`, `§11A.3`, `§11B`, `§11C.3`, `§11D`) is
+> still reachable from this document's own §11 headings, and the surviving `R-10.6` row keeps
+> `sim/upgrades/eligibility.ts` as the owning module.
+>
+> **The defect class, recorded where it happened.** The duplicate survived because a second row was
+> **appended with the wrong subject** rather than merged into the first — and because a count that
+> says *"14 of 14"* over a table that happens to hold 15 physical rows never fails a *grep*. A
+> duplicate row is invisible to ID-coverage counting (the ID resolves) and visible only to a
+> **row-count-vs-distinct-ID** check, which is why the fix above states both figures.
+
+Coverage: **17 of 17 R-5.\* rules**, **5 of the in-scope R-9.\* rules** (9.6, 9.8, 9.9, 9.10, 9.11), and **14 of the 15 R-10.\* rules** (`R-10.1`–`R-10.14`). Every row names a file; no rule this document claims is unimplemented by it.
+
+**`R-10.15` (MVP content counts) is covered in prose, not by a row — deliberately.** `01` §10 defines **15** `R-10.*` rules as of 2026-10-30; this table carries **14** distinct rows. The missing one is `R-10.15` — *"**MVP content counts.** The MVP ships exactly `MVP_STANDARD_ABILITY_COUNT = 8` standard abilities and `MVP_PASSIVE_UPGRADE_COUNT = 5` passive upgrades"* (`01:481`). That rule is a **scope ceiling, not behaviour** (`01:481`: *"These are **scope ceilings, not behaviour**"*), so it has no implementation site in this document's two layers and correctly has no row here: the counts it bounds are the content-authoring budget §7.6's checklist consumes, and the catalogue size it fixes is checked at the Phase-2/3 exit gates, not in a module. If those counts are ever enforced in code, the owning module is `content/` validation (`11-content-schemas.md`), not `sim/`.
+
+> **Why this line was stale — the defect class, recorded where it happened.** The earlier revision of this sentence read *"**14 of 14** R-10.\* rules"* and *"**4** of the in-scope R-9.\* rules (9.6, 9.8, 9.9, 9.10, 9.11 — **5**)"*. Both figures were wrong, and both failed **silently**. `R-10.15` was **appended to `01` §10 after this document was written** — `AGENTS.md` §1 requires new rules to append (*"New rules append to the end of their section"*), so appending never breaks a *citation*, but it does invalidate a **hard-coded count** that a consumer keeps. The `R-9.*` figure contradicted its own enumerated list **on the same line**. And the sentence closed with *"no rule is unimplemented by this document"* — it **self-certified**, which is exactly why no reader re-checked it by inspection. Two lessons, both applied here: a count of another document's rules is a **derived** figure that must be re-measured whenever the owner changes, and a completeness claim must never be stated in a form that discourages the check that would falsify it (`07-ARCHITECTURE-REVIEW.md` §3a: cite by ID, never by a number you copied).
 
 ---
 

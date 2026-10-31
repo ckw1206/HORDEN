@@ -306,17 +306,40 @@ by exhaustion.
 
 ## 10. Running things
 
-<!-- Replace the placeholders with the real commands once the repo exists.
-     Until then this table is a TODO, not a working surface (§5: no fake functionality). -->
+<!-- THIS TABLE IS A DECLARED TODO, NOT A WORKING SURFACE.
+
+     The repo exists — `package.json`, `package-lock.json`, `node_modules/` and
+     `tools/webgl-probe.js` are all on disk. What does not exist is any runnable command.
+
+     Measured state (read from `package.json`): the only script is
+       "test": "echo \"Error: no test specified\" && exit 1"
+     — the npm-init default, which deliberately fails. There is no `build`, `dev`, `lint`,
+     `typecheck` or determinism script, and there is no `src/` tree.
+
+     So this table CANNOT be filled yet, and inventing values for it would be fake
+     functionality (§5). The commands arrive with M0 ("Boundary and contract freeze"), whose
+     write scope includes `package.json` and whose exit gate is "the canvas shell boots in a
+     browser — `<pm> run dev` + captured empty canvas" (`15-roadmap.md` §5 M0, §3.1).
+
+     Until M0 lands this table, NOTHING IN THIS REPO CAN BE RUN — including the tests §9
+     requires. That is a known, dated gap, not an oversight. Two policies are waiting on it:
+     `19-client-security.md` §8 item 1 ("This document therefore cannot cite a single real
+     command") and `docs/deploy.md` §1.2, which reports no `build`, no `dev` and no real
+     `test` script. Both cite this table by name.
+-->
 
 | Task | Command |
 |---|---|
-| Install dependencies | `<package manager> install` |
-| Run the app | `<command>` |
-| Run the full test suite | `<command>` |
-| Run one test file | `<command>` |
-| Lint / typecheck / format | `<command>` |
-| Determinism check | `<command>` (fixed seed, replay, compare state hash) |
+| Install dependencies | `<package manager> install` — **TODO (M0)** |
+| Run the app | `<command>` — **TODO (M0)**; `15` §5 M0 names it `<pm> run dev` |
+| Run the full test suite | `<command>` — **TODO (M0)**; today's `test` script is the failing npm-init stub |
+| Run one test file | `<command>` — **TODO (M0)** |
+| Lint / typecheck / format | `<command>` — **TODO (M0)**; M0's scope adds `.eslintrc*` and `tsconfig*.json` |
+| Determinism check | `<command>` (fixed seed, replay, compare state hash) — **TODO (M1)**; `15` §5 M1 owns `tests/determinism/**` |
+
+**Do not guess a command to fill a row.** A command that was never run is fabricated evidence
+(§6). If a task needs one of these before M0 has landed, report it as blocked rather than
+substituting an approximation, and say which row is missing.
 
 **Run lint and typecheck before reporting, not at final acceptance** — otherwise every task
 passes its own tests and the linter first runs on everyone's code at the end.

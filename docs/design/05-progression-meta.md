@@ -379,7 +379,7 @@ interface RunResult {
 
 ### 6.1 Run-defeat path (failure / abandoned)
 
-- Entered on player death (R-7.8) after `PLAYER_DEATH_LOCKOUT_S`, or on "Exit run" from the pause menu (R-1.11c).
+- Entered on player death (R-7.8) after `PLAYER_DEATH_LOCKOUT_S`, or on "Exit run" from the pause menu (`R-1.11`'s abandonment clause (c)).
 - `outcome = 'failure'` (death) or `'abandoned'` (exit). Both count as a run for statistics (R-15.1).
 - `regionsCleared` is the number of portal entries actually made.
 - `score = 0` (Classic has no scoreboard).
@@ -388,7 +388,7 @@ interface RunResult {
 
 ### 6.2 Run-completion path (victory)
 
-- Entered when `finalboss_rootheart` dies (R-1.11a, R-12.13).
+- Entered when `finalboss_rootheart` dies (`R-1.11`'s victory clause (a), R-12.13).
 - `outcome = 'victory'`.
 - `regionsCleared = 3` (all Classic regions cleared on a victory). R-1.10/R-15.3 — the portal-entry 20 is earned on entries 1 and 2; the completion bonus (R-15.3) is computed at results.
 - `score = 0`.
@@ -691,7 +691,7 @@ function evaluateUnlocks(result: RunResult, defs: UnlockDef[], owned: Set<Creatu
 `matches`:
 
 - `bossDefeat`: the run's kill set contains `bossId` (guardian or final boss, per R-12.13).
-- `stageCompletion`: `result.mode` is the required mode and `result.outcome === 'victory'` (R-1.11a).
+- `stageCompletion`: `result.mode` is the required mode and `result.outcome === 'victory'` (`R-1.11`'s victory clause (a), R-1.12).
 
 ### 10.4 How a new unlock is surfaced
 
@@ -726,7 +726,7 @@ interface PersistentStats {
   totalRuns: number;
   totalKills: number;
   bossesDefeated: number;
-  stagesCompleted: number;       // Classic victories (R-1.11a)
+  stagesCompleted: number;       // Classic victories (`R-1.11`'s victory clause (a))
   creaturesUnlocked: number;
   totalPlaytimeS: number;
   bestSurvivalTimeS: number;
@@ -1184,9 +1184,26 @@ strictlyBetter(result, v):
 
 **This must be stated in the document and in the surface that shows it.** It is stated here in full.
 
-`12-save.md:250` is the governing sentence, quoted exactly:
+`12` §4.2 is the governing section, quoted exactly:
 
 > *"**Authenticity or tamper-resistance.** A local single-player save can be edited by the player; the checksum is not a signature and there is no secret key. MVP has no accounts, no leaderboards, no PvP (brief §20), so a tampered save harms only its owner. **This is acceptable and stated deliberately** (charter §6 honesty)."*
+
+> **Citation and fidelity note.** This quoted paragraph is the first bold clause of `12` §4.2's
+> *"It does not buy, and must not be described as buying:"* list, and it appears there **verbatim**.
+> The citation is **by section, not by line number**: the earlier revision cited `12-save.md:250`,
+> but `12` §3.3's D8 store decision has since moved the sentence, and `12`'s own **E-12.6**
+> records the same staleness for `17`'s copies of it (see `12` §12's **E-12.6**, which re-aims them
+> to `12` §4.2 and §12.3). `07-ARCHITECTURE-REVIEW.md` §3a's rule — *cite by section or rule ID, never
+> by a bare line number* — is the fix for this whole class, and it is applied here.
+> **Fidelity check (2026-10-30): the quote is faithful but not complete.** The sentence continues in
+> `12` §4.2 with a further bold clause that the block-quote above omits:
+> *"**Applied to D8 (§5.5.3): the local rank is a personal record, this argument holds while the rank
+> stays personal, and `17` §7.3 states the exact trigger at which it stops holding. The client-side
+> rank must never be described as an anti-cheat mechanism.**"*
+> That clause **reinforces** §17.7's argument rather than qualifying it — it is `12`'s own
+> application of the same reasoning to the same rank, and it agrees that the argument is bounded by
+> the rank staying personal. It is quoted here so the reader has the whole clause in front of them,
+> and because §17.7's scope rule below is exactly the "while the rank stays personal" boundary.
 
 **That reasoning is load-bearing, and it is load-bearing *only* in the form it has.** The clause that carries the whole argument is *"a tampered save harms only its owner"*. So:
 
@@ -1273,7 +1290,7 @@ The situation: `unlocks.ownedCreatureIds` (`12` §2.3) is a set, and R-15.7 make
 | R-18.15 (meta frozen at run start) | 16.3, 16.4.1 | constraint: nothing in T-C feeds `recomputeDerivedStats` |
 | Owner decision (a): local ranking now, server later | 17 | `17` §7 owns the server half |
 | Owner decision (b): per-character durable tier | 15, 16 | `services/save`; schema `12` |
-| `12-save.md:250` (checksum is not a signature) | 17.7 | honesty constraint on any ranking surface |
+| `12` §4.2 (checksum is not a signature) | 17.7 | honesty constraint on any ranking surface |
 
 ---
 

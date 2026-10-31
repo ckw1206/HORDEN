@@ -13,9 +13,13 @@ silent, this charter or a numbered rule decides, and the decision is recorded.
 
 ## 1. Document set and ownership
 
+**This table is derived from disk, not from intent.** Every numbered file below was verified to
+exist with `ls -1 docs/design/*.md` at the time of writing (20 numbered documents, 26 `.md` files
+in total). If you add or rename a document, re-derive this table rather than editing it from
+memory — a table that names a nonexistent file is the exact defect this revision corrected.
+
 | File | Scope | Authority |
 |---|---|---|
-| `00-overview.md` | Vision, pillars, goals / non-goals / anti-goals, glossary, reading order | derived |
 | `01-core-rules.md` | **The rulebook.** Run structure, all numbers, all formulas, all state machines. | **authoritative** |
 | `02-simulation.md` | Sim architecture: fixed timestep, ECS, determinism, IDs, sim/render boundary, events | authoritative for mechanics-of-sim |
 | `03-combat.md` | Damage pipeline, status effects, targeting, projectiles, collision | authoritative for combat |
@@ -23,6 +27,7 @@ silent, this charter or a numbered rule decides, and the decision is recorded.
 | `05-progression-meta.md` | XP/level, run rewards, Essence, permanent upgrades, unlocks, statistics | authoritative for meta |
 | `06-enemies-bosses.md` | Enemy archetypes, AI behavior modules, spawn budgets, elites, bosses, phases | authoritative for enemies |
 | `07-world-stages.md` | Regions, arena composition, hazards, portals, stage state machine | authoritative for world |
+| `07-ARCHITECTURE-REVIEW.md` | The standing **review role** and its method — three lenses (performance, isolation, security), run per *document* | owner: the coordinator |
 | `08-ui-ux.md` | Screens, HUD, level-up UI, pause, results, settings, input map, a11y | authoritative for UI |
 | `09-presentation.md` | Rendering strategy, instancing, VFX, camera feel, audio, art direction, asset pipeline | authoritative for presentation |
 | `10-modules.md` | **Module map, layer rules, public-API/barrel policy, extension points, boundary enforcement** | **authoritative for separability** |
@@ -31,12 +36,45 @@ silent, this charter or a numbered rule decides, and the decision is recorded.
 | `13-performance.md` | Budgets (frame, entity, draw calls), pooling, spatial hash, degradation tiers, profiling | authoritative for perf |
 | `14-testing.md` | Test seams, unit/integration/browser/perf test lists, determinism tests, CI gates | authoritative for testing |
 | `15-roadmap.md` | Phases, per-phase tasks + acceptance criteria, exit gates | authoritative for sequencing |
-| `adr/NNNN-*.md` | One decision each, with alternatives rejected | decision record |
-| `RISKS.md` | Risk register with mitigation + trigger | derived |
-| `OPEN-QUESTIONS.md` | Unanswered questions, each with the minimal-default taken | derived |
-| `DECISIONS-REGISTER.md` | Every call I (the orchestrator) made that the init brief did not specify | derived |
+| `16-object-specs.md` | Per-object asset specs (models, placeholders, intake gates) | authoritative for the per-object asset spec |
+| `17-backend-and-services.md` | POST-MVP backend topology. **NOT BUILT, not scheduled, not authorised** | post-MVP design; owns no layer |
+| `18-milestone-review.md` | The standing **review team** and its method — run per *milestone* | owner: the coordinator |
+| `19-client-security.md` | Client security posture: threat model, browser policy, dependency pinning | owns the client's security posture |
 
-`README.md` indexes all of the above with a reading order and a status column.
+**Non-design documents in the same directory**, listed so the reading order is not guesswork:
+
+| File | What it is | Authority |
+|---|---|---|
+| `REVIEW-FINDINGS.md` | The adjudicated defect register from the first independent adversarial review (64 findings) | authoritative defect register; supersedes defect counts in `FOLLOW-UP-TASKS.md` |
+| `OWNER-REQUIREMENTS.md` | Traceability: every direct owner request, verbatim, with where it landed | authoritative for *what the owner asked for* |
+| `FOLLOW-UP-TASKS.md` | The outstanding **task** queue for the design pass | task queue, not a defect queue |
+| `HANDOFF-16-to-11.md` | A cross-document reference-repair note: `16` → the owner of `11` | hand-off note; not a design |
+| `staleness-01-core.md` | A staleness audit of the core documents, method `07` §3a Lens T | audit output; read-only record |
+
+**Planned but not yet written.** The following are named as intended documents, and **none exists
+on disk**: an overview (`00-overview.md`), a risk register (`RISKS.md`), an open-questions log
+(`OPEN-QUESTIONS.md`), a decisions register (`DECISIONS-REGISTER.md`), a directory index
+(`README.md`), and `adr/NNNN-*.md` decision records. They are **kept here, explicitly marked as
+not-yet-written**, and are not fabricated.
+
+*Disposition and reasoning.* `AGENTS.md` §5 — *"Do not create placeholder modules for the future.
+Build files when a phase needs them"* — and §6 — *"never describe unfinished work as finished"* —
+settle this. **This charter is not a code artifact, so §5's placeholder-module rule applies to it
+by analogy, not literally:** the rule forbids shipping an empty *file* that pretends to be a
+surface, and it does not forbid *naming* a document that a later wave will write. The two legal
+options were therefore (a) delete the four names, or (b) keep them labelled. **(b) was chosen**,
+in the same spirit as §5's *"an unfinished surface ships visibly disabled and labelled 'not in
+this phase'"*: these four are load-bearing targets — §3 below instructs authors to write
+undecided items to `OPEN-QUESTIONS.md` and to record scope calls in `DECISIONS-REGISTER.md`, and
+§4 Wave C assigns `00-overview.md` and `RISKS.md` to their authors. **Deleting the names would
+have deleted those live rules' destinations and left charter §3 and §4 pointing nowhere.** Keeping them
+unlabelled is the §6 violation, because a reader would `ls` for a file that does not exist;
+keeping them **labelled "not yet written"** is the §5-compliant partial state. The label is the
+fix, and it is why this block is prose rather than table rows: a row in the table above would
+read as an existing document.
+
+`README.md` indexes all of the above with a reading order and a status column. **It does not
+exist yet** — see the planned block above.
 
 **Cross-reference rule:** `01-core-rules.md` numbers its rules `R-<section>.<n>`
 (e.g. `R-4.3.2`). Every other doc that depends on a rule cites the ID, e.g.
@@ -128,9 +166,13 @@ No alpha/experimental framework versions. Exact versions are pinned in
   `**Referenced by:**`, `**Rule IDs owned:**` (if any).
 - Numbers always carry units and are stated once, in `01-core-rules.md`, then cited.
 - Anything not yet decided: write it in `OPEN-QUESTIONS.md` and use the minimal option
-  inline, marked `[DEFAULT — see OPEN-QUESTIONS Q-n]`.
+  inline, marked `[DEFAULT — see OPEN-QUESTIONS Q-n]`. **`OPEN-QUESTIONS.md` does not exist
+  yet (§1);** until it does, the inline `[DEFAULT — …]` marker still carries the rule, and the
+  open question is raised to the coordinator rather than filed in a file that is not there.
 - No invented features. If the init brief doesn't ask for it, it does not get designed in.
   Scope creep is a defect, and the register in `DECISIONS-REGISTER.md` is the audit trail.
+  **`DECISIONS-REGISTER.md` does not exist yet (§1);** the audit trail lives in
+  `OWNER-REQUIREMENTS.md` and `REVIEW-FINDINGS.md` until it is written.
 - No copyrighted or derivative-franchise names, silhouettes, or terms (init brief §1.2).
   All creature/enemy/region names are original.
 - Concrete over vague: give formulas, tables, and state machines, not adjectives.
@@ -144,8 +186,9 @@ No alpha/experimental framework versions. Exact versions are pinned in
 - **Wave B** — parallel authors for `02`,`03`,`04`,`05`,`06`,`07` (each reads the charter +
   `01-core-rules.md`).
 - **Wave B2** — parallel authors for `08`,`09`,`10`,`11`,`12`,`13`,`14`.
-- **Wave C** — `00-overview.md`, `15-roadmap.md`, `RISKS.md`, `README.md`, ADRs
-  (synthesised from all of the above).
+- **Wave C** — `15-roadmap.md` (synthesised from all of the above). The Wave C targets
+  `00-overview.md`, `RISKS.md`, `README.md` and the ADRs are **planned and not yet written**
+  (see §1); until they exist, do not cite them as present.
 - **Review gates** — after each wave, an independent reviewer subagent checks each doc
   against the charter, the init brief, and the wave's siblings; findings are adjudicated,
   not relayed.

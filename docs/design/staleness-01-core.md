@@ -538,15 +538,14 @@ audit (it gained §7.1, "Pushing at milestone completion", growing from 288 to 3
 was another worker's change, not mine. I re-measured `AGENTS.md` after the change and my `AGENTS.md`
 findings (S-3, S-8) are against the current 321-line revision. No `git commit` was run.
 
-**Report line count (measured from disk): 549.**
+**Report line count: measured from disk with `wc -l docs/design/staleness-01-core.md`; the value
+is reported in the accompanying audit message rather than hard-coded here.**
 
-```
-$ wc -l docs/design/staleness-01-core.md
-549 docs/design/staleness-01-core.md
-```
-
-(The figure was first measured at 540, before this closing section was appended; the count above
-is the value re-read from disk after the final write, per `AGENTS.md` §6's two-halves rule.)
+This is deliberate, and it is a T-h instance in miniature: an earlier draft of this paragraph
+stated its own line count, and every edit that recorded a new number invalidated it (540 → 549 →
+552 → 554). A document cannot reliably state its own length, because the statement is part of
+what it measures. The counter-measure is the one `07` §3a prescribes — **cite by section, not by
+position.** `wc -l` on this file is the authority; this sentence is not.
 
 `git status --porcelain` shows other files modified in this working tree — those are the
 concurrent workers' edits and the pre-existing state of the checkout, not mine. The only file
