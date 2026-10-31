@@ -574,7 +574,7 @@ The complete, enforceable list. Each rule is a named constant so it can be cited
 | **IR-3** | `services` imports only `core` and `content`. It must not import `sim`, `render`, `ui`, or `app` internals. | Services are the browser boundary injected *into* sim; they must stay out of the render/React graph. The one exception is a type-only import of `sim/index`'s `RunResult` (see IR-3a). |
 | **IR-3a** | `services/save/*` may `import type` from `sim/index` **only** for `RunResult` (and other snapshot/result *types*); it may import no sim runtime value. | The save layer must persist a run result without depending on sim implementation. |
 | **IR-4** | `render` imports `sim` **only** through `sim/index`'s read-only surface: `RenderSnapshot`/`UiProjection` readers and the **lane S** `EventSource`. It may not call `stepSimulation`, mutate sim state, or reach any other sim module. `render` must not import `ui` or `app`. **This rule covers lane S only.** Lane D does not reach `render` through `sim`: it is delivered directly from its L3 producer, `services/save`, and its subscription is scoped by IR-4a. | Rendering reads snapshots and never owns gameplay truth (R-2.12); a renderer swap cannot change the outcome. |
-| **IR-4a** | **Lane D has exactly one producer and a fixed consumer allow-list.** The producer is `services/save` (L3, `SaveService`) — no `sim` module, and no other `services/*` module, may emit a lane-D event. Consumers are `render` (L4), `ui` (L5) and `app` (L6) **only**; **L0 `core`, L1 `content` and L2 `sim` must never subscribe to, import a lane-D source for, or otherwise read a lane-D event.** A lane-D event carries **no `tick`** and may never be hashed, replayed, or inferred into gameplay state. | The lanes differ in *producer*, not just in payload (`02` §8.1.1). A sim subscription to a durable outcome would make the simulation depend on a wall-clock write and break the replay contract (R-16.3, R-16.5); a second L3 emitter would be a general bus by the back door (IR-12, `02` §8.5). |
+| **IR-4a** | **Lane D has exactly one producer and a fixed consumer scope.** The producer is `services/save` (L3, `SaveService`) — no `sim` module, and no other `services/*` module, may emit a lane-D event. It may be subscribed to by `render` (L4), `ui` (L5) and `app` (L6); **L1 `content` and L2 `sim` must never subscribe to it or read it** (`02` §8.1.1 states exactly this bar — L1/L2, and neither more nor less). **L0 is not barred:** `core/events` is where §8.5 requires the lane-D kinds to be *declared*, so `core` declaring them is mandated, not forbidden; what is forbidden is a *sim-layer* read, because that is the one that would make the simulation depend on a durable outcome. A lane-D event carries **no `tick`** and may never be hashed, replayed, or inferred into gameplay state. | The lanes differ in *producer*, not just in payload (`02` §8.1.1). A sim subscription to a durable outcome would make the simulation depend on a wall-clock write and break the replay contract (R-16.3, R-16.5); a second L3 emitter would be a general bus by the back door (IR-12, `02` §8.5). This row states the owner's bar and adds none of its own. |
 | **IR-5** | `ui` must **not** import `sim` at all — no values, no types, not even `sim/index`. It consumes the UI projection (a plain data shape) and the Zustand store the projection is pushed into. | Decouples 60 Hz ticks from React renders (init §15.1) and lets the whole UI run against a fixture projection. |
 | **IR-5a** | The sole exception to IR-5: `ui/sim-bridge` may `import type { UiProjection }` from `sim/index` and must import no sim runtime value, call no sim function, and reach no other `sim/*` module. Every other `ui/**` module remains bound by IR-5 unqualified. | `ui/sim-bridge` is the module that *performs* the projection push (LAY-1); it must name the projection's type to write it. Sited at L5 so the write stays downward (`ui` → `ui/store`), never upward. Enforced by dependency-cruiser rule `sim-bridge-sim-type-only` (§6.1). |
 | **IR-6** | `app` may import every layer. Nothing imports `app`. | One composition root; "no upward imports" stays enforceable everywhere else. |
@@ -695,7 +695,7 @@ module.exports = {
       severity: "error",
       comment: "IR-4a: lane D has exactly one producer, services/save. No sim or other services module may hold an EventSink for the three lane-D kinds.",
       from: { path: "^src/(sim|services)/", pathNot: "^src/services/save/" },
-      to: { path: "^src/core/events/(index|lane-d)" },
+      to: { path: "^src/core/events/index\\.ts$" },
     },
     // IR-4a's reader bar is semantic, not path-based. Lane D shares one declaration file
     // with lane S (§7.11: core/events/index.ts holds the union and the map), so no
@@ -920,9 +920,10 @@ describe("architecture — layer boundaries (§5)", () => {
   // IR-4a. Lane membership is a property of the event kind, not of the importing module,
   // and lane D shares one declaration file with lane S (§7.11). An import-path rule
   // therefore cannot express this bar — the check has to be per (module, kind) pair.
-  // LANE_D is the source of truth for the three kinds, mirroring the catalogue row order
-  // in §8.2's "Durable outcomes" group; the ORDER is normative (`02` §8.2) and is asserted
-  // below so that a silent reordering of the group fails this test rather than passing it.
+  // LANE_D is the three kinds `02` §8.2 lists under its "Durable outcomes" group. `02` owns
+  // that membership; this list mirrors it, and the test below fails if any of the three is
+  // not declared in `core/events/index.ts`. (`02` §8.2's heading text is a Markdown
+  // artefact and is deliberately NOT used as a marker in TypeScript source.)
   const LANE_D = ["RunResultCommitted", "MetaUpgradePurchased", "CreatureUnlocked"] as const;
 
   it("IR-4a: lane D has exactly one producer — services/save", () => {
@@ -940,14 +941,35 @@ describe("architecture — layer boundaries (§5)", () => {
     expect(subscribers.map(e => e.from), "a sim/content dependency on a durable outcome breaks the replay contract (R-16.3, R-16.5)").toEqual([]);
   });
 
-  it("IR-4a: no lane-D event carries a tick, and lane-D order matches the frozen catalogue", () => {
+  it("IR-4a: every lane-D payload is declared and carries no tick", () => {
     const declarations = readFileSync("src/core/events/index.ts", "utf8");
-    // `02` §8.2's group heading is literally "Durable outcomes (lane D, §8.1.1)" (02 §8.2);
-    // it owns the group's membership and order, and this asserts this map still agrees.
-    const group = declarations.slice(declarations.indexOf("Durable outcomes"));
+
+    // Locate each kind by its PAYLOAD DECLARATION, not by a group heading and not by a
+    // fixed-width window from the first textual occurrence. The first `"KindName"` in the
+    // file may be the union member, which carries no fields at all — asserting on that
+    // would be as vacuous as the bug this test replaces. §7.11 and `02` §8.1 put every
+    // payload interface in this one file, so an interface/type declaration is the anchor
+    // that must exist.
     for (const k of LANE_D) {
-      const row = group.slice(group.indexOf(`"${k}"`), group.indexOf(`"${k}"`) + 240);
-      expect(row, `${k} is a lane-D event and must carry no tick`).not.toMatch(/\btick\b/);
+      const declRe = new RegExp(
+        String.raw`(?:export\s+)?(?:interface|type)\s+${k}\b[^;{]*\{?[\s\S]*?(?=\n(?:export\s+)?(?:interface|type|const|function|enum)\s|\z)`
+      );
+      const m = declarations.match(declRe);
+
+      // FAIL LOUDLY when the declaration is absent. This is the guard whose absence made
+      // the previous revision vacuous: `indexOf(...)` → -1 made `slice(-1)` a
+      // one-character string, which then satisfied `not.toMatch(/\btick\b/)` no matter
+      // what the implementation did. A missing anchor is now a failure, not a pass.
+      expect(m, `${k} has no interface/type declaration in src/core/events/index.ts — `
+        + `IR-4a cannot be verified against a payload that is not declared there`).not.toBeNull();
+
+      const body = m![0];
+      // Guard the guard: a matched declaration must be substantive. One stray character,
+      // or a match that stops at the name, can never satisfy the no-`tick` assertion.
+      expect(body.length, `${k}'s declaration matched only ${body.length} chars — the `
+        + `anchor is wrong, so the no-\`tick\` assertion below would be vacuous`).toBeGreaterThan(20);
+
+      expect(body, `${k} is a lane-D event and must carry no \`tick\` (02 §8.1.1)`).not.toMatch(/\btick\b/);
     }
   });
 
