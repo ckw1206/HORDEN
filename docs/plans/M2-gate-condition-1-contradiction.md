@@ -134,3 +134,63 @@ list) still goes to the owner — but it is now a **nine-ID** question, not an e
 **This is the second time in this milestone that a number I measured was wrong because I measured
 around the rule instead of through it.** The first was the `golden.bin` hash; the pattern is the same:
 *a measurement is only as good as its agreement with the definition it claims to apply.*
+
+
+---
+
+# The nine remaining IDs — where they land, and the contradiction, stated precisely
+
+I traced all nine (`R-5.1`–`R-5.5`, `R-5.12`, `R-5.15`–`R-5.17`) through every milestone, because "M3 owns
+them" turned out to be only partly true.
+
+## What the roadmap says, in three places that disagree
+
+| Source | M2 | M3 | M4 | M6 |
+|---|---|---|---|---|
+| **§3.1's table, Read column** | `R-5–R-8` | `R-9–R-10` | **`R-5`** | **`R-5`** |
+| **The milestone's prose `Read.` line** | `R-3/R-5/R-6/R-7/R-8/R-18` | `R-9/R-10/R-16` | `R-11` | `09`, `13` §7/§9, `02` §9.1 |
+| **Write scope** | `src/sim/combat/**`, `src/sim/systems/**` | `src/sim/abilities/**` (line 395) | — | `src/render/**` |
+
+**Three observations, each verified:**
+
+1. **§3.1's table gives `R-5` to M4 and M6, but neither milestone's prose `Read.` line mentions `R-5`.**
+   The table and the prose contradict each other inside `15`.
+2. **M3 — the milestone that actually builds `sim/abilities/**` — is not given `R-5` anywhere.** Its
+   table row says `R-9–R-10`; its prose says `R-9/R-10/R-16`. **The milestone that implements the ability
+   system is not asked to read the ability rules.**
+3. **M2's table row says `R-5–R-8` and its prose says the same**, and line 712's gate consequently demands
+   every `R-5.*` have a naming test **in M2** — while M2's own scope paragraph excludes the ability
+   instances those rules govern.
+
+## So the honest statement of the gate's condition 1
+
+- **M2 owns and covers 42 of the 51 IDs it is gated on.** Every `R-6.*`, `R-7.*`, `R-8.*` rule, plus
+  `R-5.6`–`R-5.11`, `R-5.13`, `R-5.14` — the combat rules the milestone's *goal* names.
+- **Nine IDs govern ability instances, cooldowns, slots, multi-hit and evolutions.** The code is
+  `sim/abilities/**`, which `15` line 395 assigns to **M3** and which **does not exist yet**.
+- **No milestone is both asked to read `R-5` and scoped to implement it.** M2 is asked and not scoped;
+  M3 is scoped and not asked; M4/M6 are listed in the table but not in their own prose.
+
+**This is not M2 failing. It is the roadmap assigning a rule set to a milestone that does not build it,
+and not assigning it to the milestone that does.**
+
+## Proposed correction (NOT applied — the roadmap's gate is the owner's)
+
+1. **`15` §3.1's M2 row**: `Read` becomes `01` **R-6–R-8**, plus the `R-5.*` combat rules M2 does
+   implement (`R-5.6`–`R-5.11`, `R-5.13`, `R-5.14`).
+2. **`15` §3.1's M3 row**: `Read` gains **`R-5`** — it builds `sim/abilities/**` and must cover the rules
+   that govern it.
+3. **Line 712's gate text**: *"every `R-6.*`, `R-7.*` and `R-8.*` ID, plus the `R-5.*` IDs in the
+   milestone Read list"* — once (1) narrows that list, the gate becomes satisfiable **and** stops
+   silently excluding the nine.
+4. **The nine IDs are then explicitly M3's**, and M3's own gate covers them.
+
+**Until that lands, condition 1 is MET for the 42 IDs M2 owns and NOT MET for 9 it cannot own.** I report
+it in exactly those words rather than quoting 42/51 as though the gate were satisfied.
+
+## The lesson worth keeping
+
+**A gate that cannot be satisfied by the milestone it gates is a defect in the gate** — and this one has
+been quietly unsatisfiable since the roadmap was written. **It was found by measuring, not by reading the
+gate and assuming it was achievable.** The same shape as `R-16.6` having no check and `15` §11.3 assuming
+artifacts existed: **a document asserting a property is not evidence the property holds.**
