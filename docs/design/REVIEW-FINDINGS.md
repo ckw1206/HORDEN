@@ -11,10 +11,14 @@ claim below by inspection before recording it. A finding is listed only if both 
 checked out — the line cited, and the consequence claimed. Where a reviewer was wrong, it is
 rejected **in writing** with the counter-evidence (`AGENTS.md` §2).
 
-**Result: 6 Blocker, 20 High, 25 Medium, 13 Low = 64 findings across the seven reviewers'
-clusters.** *[The `20 High` figure is the round's own cluster tally — **11 of the 20 are
+**Result: ~~6 Blocker, 20 High~~, 25 Medium, 13 Low = 64 findings across the seven reviewers'
+clusters.** *[Corrected 2026-10-31 — §21.]* The `20 High` figure is the round's own cluster tally — **11 of the 20 are
 enumerated with their own severity**; see §15, which fixes the authoritative High set at 11 and
-explains why 20 was never derivable. Read the disposition set from §14.2, not from this line.]*
+explains why 20 was never derivable. `6 Blocker` is likewise superseded: §16 rules the count is **7**.
+**The corrected set this pass must disposition is 7 Blocker + 11 High = 18**, against the
+`25 Medium + 13 Low` left as reported. The corrected full total is therefore **7 + 11 + 25 + 13 = 56**,
+not 64 — and 56 is stated here because it is stated nowhere else in this file.
+**Do not read this line for any count.** Read the dispositions from §14.1 (7 Blockers) and §14.2 (11 High).
 
 > **Correction (post-verification).** This register was itself verified by an independent
 > session (`AGENTS.md` §2). Its findings were confirmed real — 21 of 21 spot-checked quotes
@@ -828,6 +832,8 @@ table and is therefore out of this section's scope.** Verified: §2.1–§2.7 ar
 G1, S1, LAY-1, G2, G3 — **no `R2` subsection exists in §2**, so §2 already holds exactly the
 6 blockers and the "7 subsections" note in §10 refers to a pre-correction revision.
 
+> **[CORRECTED 2026-10-31 — §21.]** The paragraph above asserts, in four consecutive sentences, that the count is 7, that a 7th member exists which is not a blocker, that the 7th is `R2`, that no `R2` subsection exists in §2, and that §2 therefore holds **6**. Those cannot all be true. **§16's ruling governs: the count is 7**, and `R2`'s downgrade belongs to a different, earlier list. The seven rows below were always right — 7 rows, 7 FIXED — and it is this paragraph, not the tally, that was stale. It was written before §16 and not propagated to afterwards.
+
 ### 14.2 High findings
 
 **The register claims 20 High and does not enumerate them in one place** (§10's summary
@@ -845,13 +851,13 @@ what the file's own text supports.
 | **A4** | Damage-number overflow policy — `08` mandated accumulate, `13` owns drop-newest | **FIXED** | `08` | `08` §7.2: *"the overflow policy is owned by `13`, not by the UI… `13` §3 row 8 mandates 'newest dropped + counted'"*; §3 row 8 reads *"At cap: **newest dropped + counted**"*. `08` retains aggregation **below** the cap, as §3 A4 requires |
 | **A5** | Persisted settings field set — `08` declares 11 persisted, `12`'s `SettingsDoc` has 3 | **CLOSED-AS-DESIGN-INTENT** | `12` | `grep -c RunResultCommitted docs/design/12-save.md` → 2; `SettingsDoc` still declared at `12` §4. **Worker active in `12`** | **CLOSED 2026-10-31 — no field was owed.** `08` had already conformed down to `12`. Verified: `12`'s `SettingsDoc` stays at **3** fields, and `08`'s twelve setting rows reconcile as 3 persisted + 7 session-only + 1 lossy + 1 static. The register's "8-field gap" was stale.
 | **A6** | `UiState` projection fields — `08` read a "build summary" that begins nowhere | **CLOSED-AS-DESIGN-INTENT** | `08` | `08` §8.1 states *"`UiState` carries **no** 'build summary' field and this document does not ask `02` for one"*, and reduces `UpgradeApplied` + `AbilityEvolved` UI-side. `08` Deferred item 11 records all three fields with a concrete resolution |
-| **A11** | Lock-on target handle — render pushed a render-derived yaw into `InputFrame` | **FIXED** | `09` | `09` §5.3: *"Lock-on no longer needs it: the **sim owns target selection and publishes its result**"*; §13 records the seam as *"**Closed, not open**"*. `02` §9.1 publishes `lockOnHandle` as sim-owned truth, explicitly *"not a lane of the packed `entities` block"* |
+| **A11** | Lock-on target handle — render pushed a render-derived yaw into `InputFrame` | **FIXED** | `09` | `09` §5.3: *"Lock-on no longer needs it: the **sim owns target selection and publishes its result**"*; §13 records the seam as *"**Closed, not open**"*. `02` §9.1 publishes `lockOnHandle` as publish-only sim truth — its own words: *"a single field, deliberately **not** a lane of the packed `entities` block"*; `09` §13 describes the same field as *"a single optional field, not a lane of the packed `entities` block"* *[Corrected 2026-10-31 — §21. This row previously quoted the fragment "not a lane of the packed `entities` block" and attributed it to `02` §9.1. That fragment is verbatim from neither: `02` says "a single field, deliberately **not** a lane…" and `09` says "a single optional field, not a lane…". The register's text was `09`'s wording carrying `02`'s attribution. Both sources are now quoted accurately and separately.]* |
 | **R1** | `HOMING_TURN_RATE_RAD_PER_S` used in `R-5.8` and valued nowhere | **FIXED** | `01-core-rules.md` | `grep -n '^| \`HOMING_TURN_RATE_RAD_PER_S\`' docs/design/01-core-rules.md` → **1** §17 row: `3.0 \| rad/s \| R-5.8` (was 0) |
 | **R3** | §17 claims "every named constant" but 8 rule-defined constants are missing | **FIXED** | `01-core-rules.md` | All 8 now have §17 rows: `LAYER_WORLD`, `LAYER_PLAYER`, `LAYER_ENEMY`, `LAYER_PROJECTILE_PLAYER`, `LAYER_PROJECTILE_ENEMY`, `LAYER_PICKUP`, `LAYER_TRIGGER`, `SKIP_REFUND_XP` → each `grep -c '^\| \`<CONST>\`'` = **1** (was 0 for all 8) |
 | **S3** | `03` attributes five restrictions to `R-16.3`, which names three | **FIXED** | `03-combat.md` | `03` §Determinism still reads *"(lint-enforced, R-16.3): `Math.random`, `Date.now`, `performance.now`, `Map`/`Set` iteration… and any order-dependent fold"* — **5 items**. `01` `R-16.3` names **3** (`Math.random`, `Date.now`, `performance.now`). Two additions remain attributed to a rule that does not carry them | **FIXED 2026-10-31.** `03` now reads *"Three sources, per `R-16.3`"* and *"Two further restrictions, per `R-16.4`"*. Re-cited, not deleted — the two bans are real and deleting them would have removed two genuine determinism rules.
 | **B7** | `03` inserts pipeline stage `5b` *after* `5f`, so `finalDamage` is set before the incoming multiplier | **FIXED** | `03-combat.md` | **Verified by reading the table, not a grep count.** `03` §Stage table now lists **`5f` → `5b`** in that order, and the worked example (§Worked numeric example) also runs 5f then 5b. `03` §(the sub-stage note) justifies the order as: *"`R-6.7` says the floor applies 'After steps 1–5' and `R-8.7` says the amplifier is 'applied between pipeline steps 5 and 6 as a distinct stage'. **Read together**, `01` fixes the order as step 5 → floor → amplifier → step 6."* The old contradiction — table, ordering diagram and §Status describing the arithmetic three incompatible ways — is gone. **[CORRECTED 2026-10-31 — §18.]** This row previously presented, as a verbatim quotation from `03`, the sentence *"Stage 5f sits between 5 and 5b because R-6.7 states the floor is applied 'after steps 1–5'."* **That sentence is in no document but this row.** Measured: `grep -rn "sits between 5 and 5b" docs/design/` → one hit, this line. The disposition's *conclusion* was correct — the table does read `5f` → `5b` — but it attributed to `03` a stronger normative claim than `03` makes. `03` said the order follows from reading two rules **together**, which is a weaker and different claim, and one that `R-6.13` has since made normative. Quoted text in this register is now re-read from source before being called verbatim (§18.3). |
 
-**High tally: 11 identified, of which 6 FIXED, 4 OPEN, 1 CLOSED-AS-DESIGN-INTENT.**
+**High tally: 11 identified, of which ~~6 FIXED, 4 OPEN, 1 CLOSED-AS-DESIGN-INTENT~~ **9 FIXED** (A1, A2, A3, A4, A11, R1, R3, S3, B7), **0 OPEN**, **2 CLOSED-AS-DESIGN-INTENT** (A5, A6).** *[Corrected 2026-10-31 — §21. The previous figures misdistributed all 11 of their own rows: they claimed 6 FIXED and 4 OPEN when the rows give 9 and 0, and miscounted the closed set. This is the fourth instance of the summary-contradicts-its-entries failure mode §16.3 named, and it sat inside the section §16.3 cites as its evidence base.]*
 
 **S3 deserves the note the register gives A11.** It is a *false-attribution* defect, not a
 wrong-list defect: the two extra items (`Map`/`Set` iteration, order-dependent folds) are
@@ -861,6 +867,8 @@ does, not to delete the restrictions. Leaving it OPEN is the honest status; dele
 list would lose two real determinism rules.
 
 ### 14.3 The 9 High findings that cannot be located
+
+> **[SUPERSEDED 2026-10-31 — §15.2, §21.]** This heading names a set as a category. §15.2 rules that the 9 *cannot be recovered from this file* and that the honest reading is *"§10's High row is the defect, not that nine findings went missing."* §15.3 discharges §14.6 item 4 on that basis. **The heading is retained for lineage** — it is what the section was called when written — but the "9" is a count of a set §15 declares non-existent, so this section must not be read alone as evidence that nine findings exist somewhere.
 
 **This is a defect in this register, stated plainly as the task requires.** §10 asserts
 **20 High**; the file's own text yields **11 identifiable IDs**. The remaining **9** are
@@ -1091,6 +1099,16 @@ quoting its figure is the error this rule exists to prevent.
 **Recorded 2026-10-31. This section exists so that §14's status table and §16's ruling cannot be
 read as a verdict.**
 
+> **[PARTIALLY SUPERSEDED 2026-10-31 — §19, §21.]** This section was written *before* any independent review
+> of the fixes had run, and its central claim — that none had — is no longer true. **Two have since run
+> and both are recorded in §19** (`task-23` reviewed `01`/`03`; `task-24` reviewed `02`), and a third
+> audited this register (§21). So §17.2 items 1 and 3 are **discharged as descriptions of the position when
+> written, not as live obligations** — the reviews exist. **What survives and is still owed:** §17.2 item 2,
+> the review of *this register's own* §15–§17 corrections — §21 is that review, and it found the register's
+> disease four more times. And the conclusion still stands, for a stronger reason than §17 gave: the reviews
+> that did run **returned three HIGH findings**, so M⁻¹'s gate is open on the merits, not merely on
+> independence. §19.2 and §21 govern. The paragraph below is retained as the state of play when written.
+
 Every Blocker and High finding in this register now carries a disposition (§14.2), the five
 discharge conditions in §14.6 are met, and §16 fixes the Blocker count at 7. **None of that
 satisfies M⁻¹'s gate**, because the gate has two clauses and only the first is discharged.
@@ -1165,7 +1183,7 @@ Every other finding in this pass was a stale number, a wrong ID, a missing row, 
 
 **Quoted text in this register is re-read from its source before it is called verbatim.** Where a paraphrase is what is meant, it is marked as a paraphrase. A quotation is the one form of statement in this file that a reader cannot check by reading the file — it points outward by construction, so it is also the easiest to fake, deliberately or by drift, and the most expensive when unverified.
 
-**Applied to the other quotation-bearing rows in §14.2:** every one was re-read from source during this pass. No further fabricated quotation was found. That is a statement about the rows checked, not a guarantee about future ones, and the check is cheap enough to repeat per round.
+**Applied to the other quotation-bearing rows in §14.2:** every one was re-read from source during this pass. **[NARROWED 2026-10-31 — §21.]** This originally read *"No further fabricated quotation was found"*, which was **false as stated**. An independent audit (§21) found no second wholly-invented sentence — the B7 defect remains unique in that respect — but it did find **one quotation carrying the wrong document's attribution and matching neither source verbatim** (A11), plus **two quotations that silently elide or reword their source** (A11, A4). The honest scope of what was checked is therefore: *no further quotation was found that is absent from every document in the design set.* That is a weaker and different claim, and the difference is exactly the kind this section exists to expose. **Three of §14.2's eleven quotation-bearing rows were affected**, so the check is cheap but was not sufficient on one pass.
 
 ### 18.4 Attribution
 
@@ -1198,7 +1216,7 @@ This section exists because the reviews were commissioned to check the *fixes*, 
 Both reviewers re-derived from the artifact rather than accepting the authors' inline `FIXED` notes, and both reproduced the underlying claims independently:
 
 - **Append-only held, verified from git blobs by the reviewer, not taken from the commit message:** `01` 219 → 220 IDs with the removed-set **empty** and the added-set exactly `{R-6.13}`; `02`'s catalogue 35 → 40 with removed-set **empty** and added-set exactly the five named events. No renames, no duplicates.
-- **No number moved.** `01`'s 227-row constants appendix diffed before/after: 0 added, 0 removed, 0 changed. `MIN_DAMAGE`, `SHOCK_DAMAGE_TAKEN_PCT`, `VULN_DAMAGE_TAKEN_PCT`, `BOSS_DEBUFF_MULT`, `BOSS_DAMAGE_CAP_PER_HIT` all identical.
+- **No number moved.** `01`'s constants appendix diffed before/after: 0 added, 0 removed, 0 changed. *[Corrected 2026-10-31 — §21: this read "227-row". Measured, §17's appendix is **220** constant rows (`awk '/^## 17\./,/^## 18\./' | grep -cE '^\| `[A-Z][A-Z0-9_]+`'` → 220). The substantive claim — the clean before/after diff — reproduces regardless; only the row count was wrong.]* `MIN_DAMAGE`, `SHOCK_DAMAGE_TAKEN_PCT`, `VULN_DAMAGE_TAKEN_PCT`, `BOSS_DEBUFF_MULT`, `BOSS_DAMAGE_CAP_PER_HIT` all identical.
 - **`finalDamage` is written once**, at `5b`, and every consumer (`R-6.8`, `R-6.9`, `R-6.10`, `R-7.3`) reads after it.
 - **`R-6.13` was necessary** — no pre-existing rule ordered floor against amplifier, and F2's arithmetic proves the order is observable, which is what earns the rule its place.
 - **All five determinism bans survived** the `03` re-attribution: present before and after, none dropped.
@@ -1228,3 +1246,49 @@ Recorded because `AGENTS.md` §6 asks for what was assumed to be stated, and the
 
 1. **`10-modules.md` does not carry the frame and phase budget tables.** A brief warned a worker not to disturb them there; they are in `13`. Harmless — no edit was made on the false premise — but the premise was wrong.
 2. **`10`'s highest defined `IR-` identifier is `IR-12`.** A worker's own first draft cited `IR-13`; it caught and corrected this itself. Worth recording because it is the same defect class as `R-2.13`/`R-8.15`, found inside the fix for that class.
+
+---
+
+## 21. Audit of this register's own §14–§19 — the disease was not cured
+
+**Recorded 2026-10-31. Source: `task-28`, an independent audit of §14–§19 by a session that authored none of them.**
+
+§17.2 item 2 recorded this obligation: *"A review of this register's own corrections. §15, §16 and §17 were authored by the coordinator, which is the session that also wrote the briefs containing the errors listed above. The same independence requirement applies, and it is the one place this register cannot audit itself."* §21 is that review, and it is the most valuable single artifact this round produced.
+
+### 21.1 The two rulings the register stakes its credibility on: both CONFIRMED
+
+- **§15's High set of 11 is correct.** Every severity marker in the file was enumerated: exactly 11 exist, and they are precisely A1–A6, A11, R1, R3, S3, B7. None missing, none extra. §15.2's table is accurate.
+- **§16's Blocker ruling of 7 is correct.** §2 has 7 subsections with 7 distinct IDs, and §16.1's own command reproduces (`grep -cE '^### 2\.[0-9]+ .*R2'` → 0).
+
+§18's retraction was called *"accurate and well-argued"*; §19's table *"complete and honest"* about distinguishing "dispatched" from "fixed". **The rulings stand.**
+
+### 21.2 The register's own disease, found four more times
+
+The audit's summary is the sentence worth keeping:
+
+> **"This register corrects the count it is looking at and leaves the copies of that count elsewhere."**
+
+| ID | Sev | Finding | Status |
+|---|---|---|---|
+| **21-F1** | HIGH | §14.1's Blocker tally asserted, in four consecutive sentences, that the count is 7, that a 7th member exists that is not a blocker, that the 7th is `R2`, that no `R2` subsection exists in §2, **and that §2 holds 6**. §16 exists to rule this out and corrected §10's cell — but not this paragraph, the first one a reader reaches. | **FIXED** — dated correction block added, §16 governs |
+| **21-F2** | HIGH | §18.3's claim *"No further fabricated quotation was found"* was **false as stated**. A11 quoted the fragment *"not a lane of the packed `entities` block"* and attributed it to `02` §9.1 — but `02` says *"a single field, deliberately **not** a lane…"* and `09` says *"a single optional field, not a lane…"*. The register's text matched **neither**; it was `09`'s wording with `02`'s attribution. Two further rows present elided or reworded text under quotation marks (A11, A4). | **FIXED** — both sources now quoted separately and accurately; §18.3 narrowed to what was actually checked |
+| **21-F3** | MEDIUM | §14.2's High tally read *"6 FIXED, 4 OPEN, 1 CLOSED-AS-DESIGN-INTENT"*; the rows give **9 FIXED, 0 OPEN, 2 CLOSED**. The prose below it also called S3 *"OPEN"* while S3's own row reads `FIXED`. **The fourth instance of the failure mode §16.3 named — inside the section §16.3 cites as its evidence base.** | **FIXED** — tally corrected to the derived figures |
+| **21-F4** | MEDIUM | §17's constants appendix was described as **227** rows (§19.1) and **203** (R3). Measured: **220**. §19.1's substantive claim — a clean before/after diff — reproduces regardless; only the count was wrong, in the list labelled "confirmed clean". | **FIXED** — corrected to 220 with the command |
+| **21-F5** | MEDIUM | The §1 headline still read `6 Blocker`, and the corrected total **56** appeared nowhere in the file. | **FIXED** — headline tombstoned, 56 written, and the line now says plainly: do not read it for any count |
+| **21-F6** | LOW | §14.3's heading (*"The 9 High findings that cannot be located"*) names as a category a set §15.2 declares non-recoverable. | **FIXED** — supersession marker added, heading retained for lineage |
+
+### 21.3 The generalisable lesson, stated better than §16.3 stated it
+
+§16.3 named the pattern as *"a summary figure contradicting the entries it summarises"* and called it a counting failure. **The audit sharpened it, and the sharper version is correct: it is a propagation failure, not a counting failure.** The register corrected the count *it was looking at* and left every copy of that count elsewhere — §10's cell was fixed, §14.1's paragraph, §1's headline and §10's closing paragraph were not.
+
+**And the audit noticed the symmetry that makes this the round's real finding:**
+
+> *"That is the same class §19.2 identifies in the fixes it reviews. The register diagnoses that failure mode in documents it reviews while exhibiting it in itself."*
+
+§19.2 says a fix *"is not complete when the edited document stops contradicting itself; it is complete when its consumers stop contradicting it."* **Apply that to this register and it fails its own test** — §10, §14.1, §14.2's tally and §1's headline are all its consumers, and all four were left carrying superseded figures. The rule was written and not applied to the writer.
+
+### 21.4 What the audit could not verify, and one thing it declined to do
+
+It ran no build, lint or test (`AGENTS.md` §10: nothing in this repo is runnable). It did not re-derive the Medium/Low counts of 25 and 13, and **did not assert they are wrong** — their standing is exactly as §10 describes, reported but not re-derived. It declined to confirm or refute the existence of §15.2's unrecoverable 9. And it treated §19's `FIX DISPATCHED` rows as *not* evidence of closure, which is the distinction §19's own vocabulary was built to preserve.
+
+**It also offered its recommendation explicitly as a reviewer rather than implementing it:** that §17 receive the dated supersession marker §14.6 has. That has now been done.
