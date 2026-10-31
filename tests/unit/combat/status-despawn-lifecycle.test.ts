@@ -19,7 +19,7 @@ import { createSim, type SimDeps } from "@/sim";
 import type { EventKind, GameEvent } from "@/core/events";
 import type { EventSink } from "@/core/contracts";
 import { idx } from "@/core/ecs";
-import { enterDying } from "@/sim/combat";
+import { enterDying, M2_STORE_KEYING } from "@/sim/combat";
 import { REGISTRY } from "@/sim/systems/registry";
 import { statusStoreFor } from "@/sim/systems/status-effect-system";
 import { healthStoreFor } from "@/sim/systems/health-system";
@@ -201,30 +201,39 @@ describe("status container lifecycle on despawn (R-8.1, R-7.7)", () => {
     expect(statuses.size).toBe(0);
   });
 
-  it("PER_ENTITY_STORES names every released store and covers every byName store with remove()", () => {
+  it("PER_ENTITY_STORES exactly covers the entity-index-keyed stores in byName", () => {
     // Structural guard (T38 Fix 2): the release enumeration and the world's
-    // store set must agree. A per-entity store added to `byName` that exposes a
-    // `remove(handle)` (i.e. is index/handle-keyed and can be released) but is
-    // NOT named in `PER_ENTITY_STORES` fails here — that is the "path added
-    // later without a release" this task exists to catch.
+    // store set must agree, driven by the keying classification so that a store
+    // added to `createM2ComponentStores` MUST be classified. Two ways to fail:
+    //   - a new store with no `M2_STORE_KEYING` row → "every byName key is
+    //     classified" fails;
+    //   - a store classified "entity-index" but missing from PER_ENTITY_STORES
+    //     → the keying-vs-release equality fails.
+    // That is the "path added later without a release" this task exists to catch.
     const sim = createSim(deps());
-    const names = new Set(PER_ENTITY_STORES.map((s) => s.name));
+    const released = new Set(PER_ENTITY_STORES.map((s) => s.name));
+    const entityIndexKeyed = new Set(
+      Object.entries(M2_STORE_KEYING)
+        .filter(([, keying]) => keying === "entity-index")
+        .map(([name]) => name),
+    );
 
-    for (const [storeName, store] of sim.world.stores.byName) {
-      const hasRemove = typeof (store as { remove?: unknown }).remove === "function";
-      if (hasRemove) {
-        expect(names.has(storeName)).toBe(true);
-      }
+    // (1) Every store the world builds is classified.
+    for (const storeName of sim.world.stores.byName.keys()) {
+      expect(Object.prototype.hasOwnProperty.call(M2_STORE_KEYING, storeName)).toBe(true);
     }
 
-    // And the reverse: every named store is actually reachable in `byName`, so
-    // a row cannot silently drift to a wrong key.
-    for (const name of names) {
+    // (2) The release list is exactly the entity-index-keyed subset.
+    expect(released).toEqual(entityIndexKeyed);
+
+    // (3) Each released store is reachable and its classification key matches.
+    for (const name of released) {
       expect(sim.world.stores.byName.has(name)).toBe(true);
+      expect(M2_STORE_KEYING[name as keyof typeof M2_STORE_KEYING]).toBe("entity-index");
     }
 
-    // The two stores T38 is about are present.
-    expect(names.has("Health")).toBe(true);
-    expect(names.has("StatusEffects")).toBe(true);
+    // The two stores T38 is about are present and classified entity-index.
+    expect(released.has("Health")).toBe(true);
+    expect(released.has("StatusEffects")).toBe(true);
   });
 });
