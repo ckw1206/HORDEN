@@ -40,7 +40,7 @@ import type { Vec3 } from "@/core/math";
 import type { SimClock } from "@/core/time";
 import { EntityTable } from "./ecs/entity";
 import { DestroyQueue } from "./ecs/lifecycle";
-import { DamageQueue, HealthStore, ProjectileStore, StatusStore } from "./combat";
+import { DamageQueue, createM2ComponentStores } from "./combat";
 import { SpatialHashGrid } from "./spatial";
 
 /**
@@ -272,20 +272,6 @@ function emptyInputFrame(): InputFrame {
 }
 
 /**
- * Build the component stores the M2 world owns, keyed by their `02` §4.4 store
- * name (`sim/combat/component-stores`). The systems read these instances through
- * `world.stores.byName` and the `R-16.5` fold reads the same instances, so no
- * component store is invisible to the hash (task 28; `02` line 745).
- */
-function buildStores(): ReadonlyMap<string, unknown> {
-  return new Map<string, unknown>([
-    ["Health", new HealthStore()],
-    ["Projectile", new ProjectileStore()],
-    ["StatusEffects", new StatusStore()],
-  ]);
-}
-
-/**
  * Build the initial `World` from `SimDeps` (10-modules.md §3.2's `sim/bootstrap`
  * export). Pure in its `deps`: the same `deps` build the same world, because no
  * ambient state is read (`02` §2.1). The five streams are built from
@@ -304,7 +290,7 @@ export function bootstrapSim(deps: SimDeps): World {
       runSeed: config.runSeed,
       regionIndex: 0,
     },
-    stores: { byName: buildStores() },
+    stores: { byName: createM2ComponentStores() },
     handles: new EntityTable(),
     rng: rng.create(config.runSeed),
     spatialHash: new SpatialHashGrid(),
