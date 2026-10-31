@@ -1,0 +1,19 @@
+lab: status
+R-8.4 stacking per kind:
+  Burn: applied=2 stacks=2
+  Shock: applied=3 stacks=3
+  Poison: applied=2 stacks=2
+remaining ticks (countdown, 7 live instances):
+  Burn: 205 ticks left
+  Burn: 205 ticks left
+  Shock: 145 ticks left
+  Shock: 145 ticks left
+  Shock: 145 ticks left
+  Poison: 325 ticks left
+  Poison: 325 ticks left
+periodic ticks (R-8.5) — who received each:
+  tick=30 kind=Poison targetIndex=10 amount=5
+  tick=30 kind=Poison targetIndex=10 amount=5
+
+png: /Users/kylewang/projects/HORDEN.wt/m2-task-30/docs/evidence/M2/M2-status-lab.png (14475 bytes)
+produced by: pnpm feel --lab status

@@ -1,0 +1,9 @@
+lab: damage
+R-6.13 hit — inputs: baseDamage=12 crit=false element=Physical
+  dealt: amount=12 overkill=0
+  target health 100 -> 100 (delta 0)
+  target shield 30 -> 18 (delta -12)
+frame: quads=3 damageNumbers=1 flashedQuads=1
+
+png: /Users/kylewang/projects/HORDEN.wt/m2-task-30/docs/evidence/M2/M2-damage-lab.png (15197 bytes)
+produced by: pnpm feel --lab damage

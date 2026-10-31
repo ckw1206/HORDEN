@@ -70,8 +70,12 @@ const DAMAGE_LAB_TARGETS: readonly LabTarget[] = [
   { index: 12, x: 3, z: 0, tint: 4 },
 ];
 
-/** The status lab places the same targets. */
-const STATUS_LAB_TARGETS: readonly LabTarget[] = DAMAGE_LAB_TARGETS;
+/** The status lab places the same targets, tinted as the Shock/yellow palette lane. */
+const STATUS_LAB_TARGETS: readonly LabTarget[] = [
+  { index: 10, x: -3, z: 0, tint: 4 },
+  { index: 11, x: 0, z: 0, tint: 4 },
+  { index: 12, x: 3, z: 0, tint: 4 },
+];
 
 /** The manual clock the lab injects (R-14.12); whole ticks leave accumulator 0. */
 function createLabClock(): SimClock {
@@ -233,6 +237,20 @@ export function mountFeelHarness(
   (surface as { __dispose?: () => void }).__dispose = (): void => {
     if (frameHandle !== null) cancelAnimationFrame(frameHandle);
     renderer.dispose();
+  };
+
+  // A vacuity control for the pixel-derived browser assertion (`14` §15.2,
+  // `AGENTS.md` §6). It cancels the loop and draws one empty frame, so the
+  // canvas becomes a single flat clear colour — the metric the assertion reads
+  // collapses to one colour and zero non-background pixels. A test that drives
+  // it and still passes the normal thresholds would be the vacuous check this
+  // exists to rule out.
+  (surface as { __renderEmpty?: () => void }).__renderEmpty = (): void => {
+    if (frameHandle !== null) {
+      cancelAnimationFrame(frameHandle);
+      frameHandle = null;
+    }
+    renderer.draw({ quads: [], numbers: [] });
   };
 
   return true;

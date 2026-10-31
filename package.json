@@ -10,7 +10,8 @@
   },
   "scripts": {
     "dev": "vite",
-    "feel": "sh -c 'lab=damage; while [ $# -gt 0 ]; do case \"$1\" in --lab) lab=\"$2\"; shift 2 ;; *) shift ;; esac; done; exec vite --open \"/?feel=1&lab=$lab\"' sh",
+    "feel": "node tools/feel-lab.mjs",
+    "feel:serve": "sh -c 'lab=damage; while [ $# -gt 0 ]; do case \"$1\" in --lab) lab=\"$2\"; shift 2 ;; *) shift ;; esac; done; exec vite --open \"/?feel=1&lab=$lab\"' sh",
     "build": "vite build",
     "lint": "eslint --no-error-on-unmatched-pattern src tests *.config.ts *.config.cjs .eslintrc.cjs && pnpm run depcruise && prettier --check .",
     "depcruise": "sh -c 'if [ -d src ]; then depcruise --config dependency-cruiser.config.cjs src; else echo \"depcruise: src/ does not exist yet (Task 2 creates it); boundary check skipped\"; fi'",
