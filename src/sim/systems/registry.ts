@@ -26,6 +26,7 @@ import type { SessionPhase } from "@/core/content-enums";
 import type { InputFrame } from "@/core/input";
 import type { Sim } from "../bootstrap";
 import { DamageSystem } from "./damage-system";
+import { StatusEffectSystem } from "./status-effect-system";
 import { maskIncludes, type SystemDef, type SystemId } from "./system-def";
 
 // The descriptor vocabulary lives in the `system-def` leaf so a system file can
@@ -124,15 +125,15 @@ export function createSystemRegistry(defs: readonly SystemDef[]): SystemRegistry
 }
 
 /**
- * M1's registered systems. M2 appends the `DamageSystem` (`02` §5.3 row 10);
- * the remaining M2 systems (`TargetingSystem`, `AbilitySystem`,
- * `ProjectileSystem`, `CollisionSystem`, `StatusEffectSystem`) land with their
+ * M1's registered systems. M2 appends the `DamageSystem` (`02` §5.3 row 10) and
+ * the `StatusEffectSystem` (row 11); the remaining M2 systems (`TargetingSystem`,
+ * `AbilitySystem`, `ProjectileSystem`, `CollisionSystem`) land with their
  * own tasks. `AGENTS.md` §5 forbids placeholder modules for later milestones, so
- * only the system this change delivers is listed. This is the table `02` §5.6's
+ * only the systems this change delivers are listed. This is the table `02` §5.6's
  * one-line registration appends to; it is materialised through
  * `createSystemRegistry` so the load-time validation runs over what it holds.
  */
-const REGISTRY_DEFS: readonly SystemDef[] = [DamageSystem];
+const REGISTRY_DEFS: readonly SystemDef[] = [DamageSystem, StatusEffectSystem];
 
 /** The validated, ordered registry the sim runs (`02` §5.1). */
 export const REGISTRY: SystemRegistry = createSystemRegistry(REGISTRY_DEFS);
