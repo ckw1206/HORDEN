@@ -11,9 +11,12 @@ scopes it, `15` §5's M2 write-scope row amends it in, and `15` §3.2 gives M2 a
 the path list (`AGENTS.md` §1: a shared artifact has one owner). `10` §3.1's `src/render/` row lists
 `scene/ camera/ actors/ effects/ telegraphs/ shake/ audio/ snapshot/` and no `harness/`. **Same class as
 M0's intake findings.** Fixed in **T20** (a doc-only change), not by a worker inventing a path.
+**RESOLVED (T20):** `10` §2.3's L4 row, §3.1's tree and §3.2's table now list `render/harness/`
+(kebab, as a child of the existing L4 `src/render/`), citing `15` §11.3 as owner and its M6
+deletion per §11.3.5.
 
-**PW-2 — M2's write scope does not include `src/sim/systems/**`, but `10` §3.3 assigns M2 three
-systems to that directory.** `10` §3.3 rows: `sim/systems/targeting-system`, `ability-system`,
+**PW-2 — M2's write scope does not include `src/sim/systems/**`, but `10` §3.2 assigns M2 three
+systems to that directory.** `10` §3.2 rows: `sim/systems/targeting-system`, `ability-system`,
 `projectile-system`, `collision-system` each name `sim/combat/*` as their implementation. `15` §5's M2
 scope lists `src/sim/combat/**`, `src/content/keys/**`, `tests/unit/combat/**`,
 `src/render/harness/**`. **`src/sim/systems/**` is where the SystemDefs live** (`sim/systems/registry.ts`
@@ -21,6 +24,12 @@ is M1's). **Resolution: the system *files* are `sim/combat/**`'s job per `10` §
 per system + `registry.ts`" is `sim/systems/`), so **M2 registers its systems by adding to
 `REGISTRY_DEFS`**, which is `sim/systems/**`. **This is a real scope conflict between two design docs**
 and is recorded in T20 as a doc amendment rather than silently crossed.
+**RESOLVED (T20):** `10` is the path-list owner (`AGENTS.md` §1), and its §2.3/§3.1/§3.2 place one
+SystemDef file per system at `sim/systems/` with the logic at `sim/combat/`. **`15` §5 was the wrong
+side**, so its M2 scope now includes `src/sim/systems/**` (the six files
+`targeting-system.ts`, `ability-system.ts`, `projectile-system.ts`, `collision-system.ts`,
+`damage-system.ts`, `status-effect-system.ts`); `10` §3.3 records the resolution as **C22**.
+`content/keys` is untouched (§5 row 3).
 
 **PW-3 — `Q-21` blocks only the *first entity-destroying system*, not M2 as a whole.** `EntityTable.
 generations` is not hashed; a generation can diverge without moving a store row. M2's status/health
