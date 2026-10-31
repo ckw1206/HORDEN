@@ -170,8 +170,25 @@ describe("hash-diff view — localises a corrupted field to the right field and 
     const run = buildFixtureSim(fixtureByName("golden"));
     // Give the world a store so a store field can diverge (not just the tick),
     // which is what makes this a *field and system* localisation test.
-    const store = new SoAStore(["health", "maxHealth", "shield", "shieldMax", "regen"]);
-    store.set(3, { health: 100, maxHealth: 100, shield: 0, shieldMax: 0, regen: 0 });
+    const store = new SoAStore([
+      "health",
+      "maxHealth",
+      "shield",
+      "shieldMax",
+      "regen",
+      "invulnerableUntilTick",
+      "dyingUntilTick",
+    ]);
+    const healthyRow = {
+      health: 100,
+      maxHealth: 100,
+      shield: 0,
+      shieldMax: 0,
+      regen: 0,
+      invulnerableUntilTick: -1,
+      dyingUntilTick: -1,
+    };
+    store.set(3, { ...healthyRow });
     run.sim.world.stores = { byName: new Map([["Health", store]]) };
 
     const base = buildDebugViewModel(run.sim, null);
@@ -179,7 +196,7 @@ describe("hash-diff view — localises a corrupted field to the right field and 
     expect(base.hashedFields.some((f) => f.path === "store.Health[3].health")).toBe(true);
 
     // Corrupt the field and diff against the baseline trace.
-    store.set(3, { health: 90, maxHealth: 100, shield: 0, shieldMax: 0, regen: 0 });
+    store.set(3, { ...healthyRow, health: 90 });
     const corrupted = buildDebugViewModel(run.sim, base.hashedFields);
 
     expect(corrupted.diff).not.toBeNull();

@@ -235,7 +235,7 @@ Criterion: a component is SoA if a system iterates *all* its rows every tick and
 |---|---|---|
 | `Transform` (pos, prevPos, rotY, prevRotY) | **SoA** | Swept by movement, collision, spatial-hash rebuild, and interpolation every tick; fixed 5 floats. |
 | `Velocity` (vx, vy, vz, grounded) | **SoA** | Fixed small vector, swept by movement/gravity for all movers. |
-| `Health` (health, maxHealth, shield, shieldMax, regen) | **SoA** | Fixed 5-float row, read by damage/regen/UI projection for all damageables. |
+| `Health` (health, maxHealth, shield, shieldMax, regen, invulnerableUntilTick, dyingUntilTick) | **SoA** | Fixed row, read by damage/regen/UI projection for all damageables. `regen` is the regen-per-second scalar; the two tick fields are the `R-7.5` i-frame clock and the `R-7.6` death clock. |
 | `Player` (controllerState, dashState, coyote, buffer) | **SoA** | Exactly one live instance but hot every tick; a fixed row keeps hot fields contiguous with `Transform`. |
 | `Enemy` (archetypeId, faction, spawnAnchorIdx, tier) | **SoA** | Nullable row on many entities, swept by AI/spawn/cull; small fixed set. |
 | `Boss` (phaseFsm state, phaseIndex, moveIndex, telegraphPhase) | **AoS** | ≤2 live instances, large heterogeneous state, accessed by handle never swept. |
@@ -415,7 +415,7 @@ Per R-16.5, `stateHash` is a 64-bit FNV-1a (or xxHash64) over, **in this order**
 |---|---|---|
 | `Transform` | **Yes** — `pos`, `rotY` | Drives movement, collision and targeting; `prevPos`/`prevRotY` are interpolation-only (R-2.12). |
 | `Velocity` | **Yes** | Integrated into `Transform` on the next tick. |
-| `Health` | **Yes** — all fields | `health`/`shield`/`regen` are read by the damage and regen gates every tick. |
+| `Health` | **Yes** — all fields | `health`/`shield`/`regen` are read by the damage and regen gates every tick; `invulnerableUntilTick` (`R-7.5`) and `dyingUntilTick` (`R-7.6`) each decide a future tick (i-frame eligibility, despawn timing), so "all fields" includes them. |
 | `Player` | **Yes** | Controller and dash state gate movement and i-frames on future ticks. |
 | `Enemy` | **Yes** — `archetypeId`, `faction`, `spawnAnchorIdx`, `tier` | All four are read by AI, targeting and cull on future ticks. |
 | `Boss` | **Yes** — FSM state, `phaseIndex`, `moveIndex`, `telegraphPhase` | The FSM selects the next move and damage window (R-12.9). |
@@ -448,6 +448,21 @@ Per R-16.5, `stateHash` is a 64-bit FNV-1a (or xxHash64) over, **in this order**
 A store added to §4.4 **must** be given a row here in the same change — an unclassified
 store is a hash blind spot by default, which is the defect this subsection exists to
 prevent. The `=hashed` marking mechanism itself is Deferred item 1.
+
+**Which `=hashed` stores the fold actually reads today (M2).** *[amended 2026-10-31, M2.5]* The
+table above is the **intended** `=hashed` set, and it stands as the rule for every milestone. At
+M2 the fold in `sim/hash/state-hash` reads a store only when it exposes the `{ slots(), get() }`
+shape (`asHashableStore`), and of the three M2 stores published in `world.stores.byName` —
+`Health`, `Projectile`, `StatusEffects` — **only `Health`** is folded today. `Projectile` and
+`StatusEffects` are still declared `=hashed` above and **remain owed**, not cancelled: their
+absence from the fold is a named, checked gap, asserted by
+`tests/determinism/combat-state-hash.test.ts` ("records which M2 stores the fold hashes"), so it
+cannot widen unnoticed. The reason they are not yet folded is mechanical, not a scope decision —
+`Projectile`'s `pos`/`vel` are `Vec3` objects and the projectile rows come from a `Pool` whose
+slots have no index read, and `StatusEffects` rows are inline instance arrays; folding either
+needs a slot-indexed accessor the M2 store set does not yet expose, which lands with those
+stores' milestones. This note records reality so the document does not claim a store is hashed
+while the fold skips it (`AGENTS.md` §5); it does **not** weaken the `=hashed` intent.
 
 **Float tolerance.** Per R-16.6, only IEEE-754 basic ops (`+ - * / sqrt`) and the specified transcendentals are used in sim; the XP curve (`Math.pow`, R-9.5) is replaced by a precomputed integer table at content load so the curve is exact. On the **same engine**, two runs of the same input tape must produce **identical** hashes (zero tolerance). **Cross-engine** equality is required only to the extent basic ops are exact; the regression test asserts exact equality on the pinned CI engine and does not assert cross-engine bit-equality.
 
