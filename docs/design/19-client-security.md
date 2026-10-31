@@ -116,7 +116,7 @@ security consequence, and it is fixed by writing the policies, not by adding mac
 **What is genuinely load-bearing today** is exactly two things:
 
 1. **The trust base** — third-party runtime code the client executes. `10-modules.md` §5 **IR-10**
-   names the set: `three`, `@react-three/*`, `react`, `zustand`, `idb`, `@dimforge/rapier3d`. A
+   names the set: `three`, `@react-three/*`, `react`, `zustand`, `idb`, `@dimforge/rapier3d-deterministic`. A
    bundle is only as trustworthy as the least-trustworthy package in it, and none of these has a
    stated version policy (§5).
 2. **Content records interpreted at runtime.** `11-content-schemas.md` §2 defines the load-time
@@ -131,7 +131,7 @@ in §2.3 so that it stops being re-litigated.
 | # | Threat | Why it is in scope | Where the position is | Honest severity today |
 |---|---|---|---|---|
 | **S1** | **Third-party runtime code is an unpinned, unaudited trust base.** A compromised or merely-changed package version executes with full page privileges — it can read the save, the DOM and any in-memory state, and can exfiltrate over any allowed origin. | `10` §5 IR-10 fixes *which* packages may be imported but says nothing about *which versions*. | §5 (pinning), §3.1–§3.3 (CSP/SRI bound what third-party code can reach) | **Highest real finding in this document.** Not because an attack is known, but because the policy that bounds the blast radius does not exist. |
-| **S2** | **A floating dependency silently changes behaviour.** An unpinned `three` or `@dimforge/rapier3d` can change floating-point results between a dev machine and CI. | Determinism is a *correctness* property here, not just a security one: `01` **R-16.5**'s state hash is computed over sim state including physics-derived positions. | §5 — **this is the argument that leads §5.** | **Highest real finding in this document**, and it is the same row as S1 seen from the other side. |
+| **S2** | **A floating dependency silently changes behaviour.** An unpinned `three`, or `@dimforge/rapier3d-deterministic` at a floating version, can change floating-point results between a dev machine and CI — and for the physics artifact the *package name* carries the feature configuration, so naming the plain `@dimforge/rapier3d` is the same failure with no version change (§4.1). | Determinism is a *correctness* property here, not just a security one: `01` **R-16.5**'s state hash is computed over sim state including physics-derived positions. | §5 — **this is the argument that leads §5.** | **Highest real finding in this document**, and it is the same row as S1 seen from the other side. |
 | **S3** | **Content records are interpreted as instructions.** A record selects a behaviour key; the registry maps it to code. A record that names a key the registry does not resolve is a load failure, not an exploit — but the *boundary* is unstated. | `11` §2 validates content, and §6.6 freezes it. Neither says validation is not a security control. | §6 | **Low, bounded by construction.** Content ships in the build. |
 | **S4** | **Save tampering.** A player edits their own IndexedDB profile. | It is a real capability, and the design's answer to it is a deliberate, argued position rather than an oversight. | §2.2a below (cite `12` §4.2; do not restate) | **Acceptable, by explicit design.** |
 | **S5** | **Injection through rendered text.** A displayed string containing markup executes if it is ever written as markup. | The *rule* is unstated anywhere, even though the surface is currently empty. | §6 | **Low today; unbounded tomorrow.** Stating the rule is the valuable part — see §6.1. |
@@ -345,7 +345,7 @@ Three headers, and they are not one policy:
 COOP and COEP are, together, what a browser requires in order to grant a page **cross-origin
 isolation** — and cross-origin isolation is the precondition for `SharedArrayBuffer`. That
 matters here because a future **multi-threaded simulation** or **WASM threading** would want
-`SharedArrayBuffer`, and `@dimforge/rapier3d` is a WASM physics engine that could plausibly be
+`SharedArrayBuffer`, and `@dimforge/rapier3d-deterministic` is a WASM physics engine that could plausibly be
 run threaded. So there is a real, forward-looking argument for enabling COOP+COEP now.
 
 Against that: **enabling COEP breaks cross-origin resource loading.** With COEP on, every
@@ -474,15 +474,15 @@ in order, the tick counter, every component store in ascending entity-index orde
 enum, the player level and XP, and the four gameplay RNG stream states. **Entity positions are
 component-store fields.** Positions are produced, in part, by the physics engine.
 
-`10-modules.md` §5 **IR-10** sanctions `@dimforge/rapier3d` as the physics dependency, injected
-into `sim/physics` rather than imported directly. **Rapier is a floating-point solver.** A change
+`10-modules.md` §5 **IR-10** sanctions `@dimforge/rapier3d-deterministic` as the physics dependency, injected
+into `sim/physics` rather than imported directly (the artifact name is load-bearing: see §4.2 and **`01` R-16.5**'s
+physics artifact constraint). **Rapier is a floating-point solver.** A change
 in its solver — a different integration order, a different broadphase threshold, a different
 clamp, a change in how a resting contact is resolved — changes floats, which changes positions,
 which changes the component store, which changes **the hash**.
 
-**The same failure arrives from build configuration, not only from version drift — and this
-document now records the constraint `01` R-16.5 places on the artifact.** Rapier's determinism is
-an **opt-in build variant**, not a property of the name `@dimforge/rapier3d`. Upstream builds its
+**The same failure arrives from build configuration, not only from version drift.** Rapier's determinism is
+an **opt-in build variant**, not a property of any package name. Upstream builds its
 published WASM in separate variants from one template: `bindings/typescript/builds/prepare_builds/
 prepare_all_projects.sh` iterates `features=(non-deterministic deterministic simd)`, and
 `.../src/main.rs` maps the **non-deterministic** variant to *no* `enhanced-determinism` feature and
@@ -514,11 +514,27 @@ R-16.6.
 Now the failure mode, which is the whole argument:
 
 > **An unpinned physics engine can change the state hash without anyone changing a line of game
-> code.** A `^` range on `@dimforge/rapier3d` means a dev machine and CI can resolve *different
-> patch or minor versions of the same declared dependency*. `14-testing.md` §15.2 states the
-> consequence of exactly this shape for the browser — *"a green run today and a red run tomorrow
+> code.** A `^` range on `@dimforge/rapier3d-deterministic` means a dev machine and CI can resolve
+> *different patch or minor versions of the same declared dependency*. `14-testing.md` §15.2 states
+> the consequence of exactly this shape for the browser — *"a green run today and a red run tomorrow
 > would report a browser change as a code regression"* — and the physics engine is a strictly
 > worse case, because its output is *hashed gameplay state*, not a capability report.
+
+**The risk is not version drift alone — and for this dependency the two are the same thing.**
+Stating the pin as "exact versions" is necessary but **not sufficient**, because the *feature
+configuration* of the physics build is selected by **which package is depended on**, not by a flag
+in this repo's code. A correctly version-pinned `^`-free install of the **wrong** package resolves a
+build with no `enhanced-determinism` feature, and `R-16.5`'s hash moves with **no version change at
+all**. So the pin has two halves that must both hold, and either alone is inert:
+
+- **(a) the package name** — the dependency must be the determinism-bearing artifact, `@dimforge/rapier3d-deterministic` (§4.2); and
+- **(b) the exact version** — no `^`, no `~`, plus a committed lockfile (§4.2).
+
+**Pinning the version alone does not buy determinism if the wrong package is pinned; naming the
+right package alone does not buy it if the version floats.** This is why §4.1 states the artifact
+constraint rather than leaving the name to a reader's inference: the name *is* the feature
+configuration. `01` **R-16.5**'s physics artifact constraint is the rule that makes this
+load-bearing, and `10` §5 IR-10 carries the same name and the same warning.
 
 `14` §6 already classifies a hash mismatch on the pinned engine as a **hard failure, not a flake**,
 and `AGENTS.md` §4 states the rule this protects: *"any value that differs between two runs of the
@@ -571,6 +587,30 @@ pattern. It reads `package.json`, needs no bundle, no browser and no network, an
 assertable from M0** — the milestone at which `AGENTS.md`, `charter` §2 and `10` are the governing
 documents and the tooling lands (`15` §5).
 
+**Two assertions, not one — and the second is the one that would otherwise be missing.** A
+specifier regex over the dependency set proves **(a)** the version is exact; it does **not** prove
+**(b)** the physics entry names the determinism-bearing package. Since §4.1 establishes that the
+package name *is* the feature configuration, a manifest that pins the plain `@dimforge/rapier3d` to
+an exact version **passes a version-only assertion and is still a determinism defect**. So the
+assertion set is:
+
+1. **Exact-specifier assertion** — every entry in IR-10's dependency set matches an exact-version
+   pattern (no `^`, no `~`, no range, no `latest`, no git/tarball URL).
+2. **Artifact-name assertion** — the physics dependency's **key** in `package.json` is exactly
+   `@dimforge/rapier3d-deterministic`. This is a **manifest** check, not an import-graph check, and
+   it must **anchor to the whole key**, not a prefix: `@dimforge/rapier3d` is a **prefix substring**
+   of `@dimforge/rapier3d-deterministic`, so an unanchored match is satisfied by the wrong entry.
+
+**Hand-off — where this check is written, and why it is not written here (`10` §6.3, `14` §10).**
+`10` §6.3 currently specifies an architecture test over the **import graph** and asserts import
+*shape*; that test parses source and **cannot see `package.json` at all** — no import-graph
+iteration can observe a manifest key. The manifest assertion therefore needs a home in `10` §6.3's
+test file alongside the import-graph assertions (the same file, a different reader), and the
+milestone item that requires it is `15` §5's. **This document specifies the requirement and the two
+assertions; it does not write the test, and it does not edit `10` §6.3 or `14` §10.** Recorded as
+hand-off **H8** (§9) with `10` §6.3 named as the section. The same note applies to IR-10's lint
+pattern, whose trailing `/` is load-bearing for exactly the prefix-substring reason above.
+
 ### 4.4 What happens on an upgrade — who reviews it and what is re-verified
 
 **The rule: a pin bump is a reviewed change with a stated re-verification, never a routine
@@ -578,8 +618,8 @@ documents and the tooling lands (`15` §5).
 
 | Step | What happens | Why |
 |---|---|---|
-| **1. Scope the bump** | Name the package, the from-version, the to-version, and whether it is patch, minor or major. | An unreviewable "updated deps" change is how S1 goes unnoticed. |
-| **2. Review** | Reviewed like any other change, by a session that did not author it (`AGENTS.md` §2). A major bump of `three`, `react` or `@dimforge/rapier3d` is a *substantive* change, not a chore. | `10` §5 IR-10 makes these the trust base; changing the trust base is architecture. |
+| **1. Scope the bump** | Name the package, the from-version, the to-version, and whether it is patch, minor or major. **For the physics artifact, also confirm the package name is the determinism-bearing one** — a "bump" that silently moves to the plain `@dimforge/rapier3d` is not a version change and would not be caught by a version comparison (§4.1, `01` R-16.5). | An unreviewable "updated deps" change is how S1 goes unnoticed; for physics, a *name* change is a determinism change wearing no version number. |
+| **2. Review** | Reviewed like any other change, by a session that did not author it (`AGENTS.md` §2). A major bump of `three`, `react` or `@dimforge/rapier3d-deterministic` is a *substantive* change, not a chore. | `10` §5 IR-10 makes these the trust base; changing the trust base is architecture. |
 | **3. Re-run the determinism suite** | The taped replay from `01` R-16.5 / `14` §6 must reproduce its recorded hash, **exact equality on the pinned CI engine**, zero tolerance. | **A physics bump that changes the hash is a gameplay change wearing a version number.** This is the step that earns the policy. |
 | **4. If the hash changed** | That is not a flake and not a test to update. It is a deliberate behaviour change: it requires the recorded hash to be updated **as part of the same change, with the diff explained**, and it invalidates old replay tapes by design. | `14` §6's handling rule already governs; `01` R-16.8 does the same thing for content, deliberately rather than silently. |
 | **5. Re-run the browser smoke gate** | `pnpm build && pnpm test:browser` (`14` §12 stage 6). | A render-side dependency bump is only observable in a browser. |
@@ -857,10 +897,11 @@ artifact has one owner and this document is not taking any of these over.
 | **H5** | `17-backend-and-services.md` | **§13.7 / §3.2** | Confirmation that no credential, signing key or API secret enters the client bundle (§7), and that a third-party API key requirement is a server-side question. | §7 cites `17` §3.2 and §13.7 rather than restating or extending them. The hand-off is a **cross-reference in the other direction**, so a reader arriving at `17` first finds §7. |
 | **H6** | `17-backend-and-services.md` | **§7.3** | No change requested. Recorded because §2.2b adopts T3 as its expiry trigger and this document should be discoverable from the trigger's own section. | — |
 | **H7** | `12-save.md` | **§4.2**, register **E-12.6** | No change requested to the position. §2.2a confirms **E-12.6's recommendation** (cite by section, not line) is followed here and that the line count moved as recorded (`375:` on disk, verified this session). | `12`'s register already asks for this; this document is a second consumer adopting the fix. Recorded so `12`'s owner knows the recommendation has a taker. |
-| **H8** | `10-modules.md` | **§5 IR-10** (and its lint pattern) | **The pin now names `@dimforge/rapier3d-deterministic`, not `@dimforge/rapier3d`** (§4.1/§4.2). IR-10's row and the module-boundary lint's dependency pattern still name the plain package. IR-10 remains correct in *substance* — Rapier is still injected into `sim/physics`, never imported directly — but the package name it sanctions is now the non-deterministic one, and §4.3's enforcement parses the import graph, so the two would disagree. | **`10` is not mine to edit** (§1: a shared artifact has one owner). Raised because a stale sanctioned name in the *owner* of the import boundary is exactly the kind of silent divergence the pin exists to prevent. |
+| **H8** | `10-modules.md` | **§5 IR-10** (and its lint pattern) | **The pin names `@dimforge/rapier3d-deterministic`, not `@dimforge/rapier3d`** (§4.1/§4.2). IR-10 remains correct in *substance* — Rapier is still injected into `sim/physics`, never imported directly — but a reader arriving at the *owner* of the import boundary must find the same name the pin uses, or the two would disagree. **Status: the artifact name is now corrected at `10` §5 IR-10 and its dependency-cruiser pattern gained the load-bearing trailing `/`; this hand-off is discharged and recorded as closed.** | **`10` is not mine to edit** (§1: a shared artifact has one owner). Raised because a stale sanctioned name in the *owner* of the import boundary is exactly the kind of silent divergence the pin exists to prevent. **Re-verified on disk this session; the correction landed.** |
+| **H8b** | `10-modules.md` **§6.3**, with `14-testing.md` **§10** | **§6.3** (the architecture test) | **A second assertion, over the *manifest* rather than the import graph.** §4.3 specifies two assertions: (1) every specifier in IR-10's dependency set is an exact version; (2) the physics dependency's **key** in `package.json` is exactly `@dimforge/rapier3d-deterministic`, **anchored to the whole key** because `@dimforge/rapier3d` is a prefix substring of it. §6.3's existing test parses the *import graph from source* and **cannot see `package.json`** — it asserts import **shape** only, so assertion (2) has no home in it today. | **`10` §6.3 and `14` §10 are not mine to edit.** §4.3 supplies the requirement; the test that reads the manifest belongs with the existing architecture test, and the milestone item requiring it is `15` §5's (**H9**). **This is the hand-off the `10`-modules worker asked to be made precisely** — `19` ~§4.3 named the check but no document actually writes it. |
+| **H10** | `12-save.md` | **§1.3 durability goal / §8.5** | Research **E-9**: `12` was silent on `navigator.storage.persist()` (`grep -c 'persist()' docs/design/12-save.md` → **0**), while durable data is **best-effort and evictable by default**, and `12` §1.3 framed durability entirely around crash, partial write and corruption. **Status: DISCHARGED — `12` §8.5 now states the request-and-handle rule and the per-outcome durability promise, §1.3.1 scopes the crash guarantee, §8.6 separates eviction from corruption, and §8.7 records the quota non-issue. Re-measured on disk this session: `persist()` → 11 hits.** | **Not a security fix** — recorded here so it was not lost. **`12`'s owner took it; this row can be closed against `12` §8.5.** `12` §15 hand-off **H-12.b** carries the reciprocal note. |
 | **H9** | `docs/deploy.md` | **§1.2 / the security-headers section** | The origin must set, at minimum: `Content-Security-Policy` including `script-src 'self' 'wasm-unsafe-eval'` and `frame-ancestors 'none'`. **`X-Frame-Options` is optional** (§3.4). If the deploy doc's header list is expressed as "both framing headers", correct it to the single sufficient one. | This is the **same requirement as H4** seen from the deployment side, and `docs/deploy.md` is where a person actually writes the header. Named separately because H4 only reaches `17` §13.7's hosting verdict, and the header is set by whoever writes the deploy config. |
-| **H10** | `12-save.md` | **§1.3 durability goal** | Research **E-9**: `12` is silent on `navigator.storage.persist()` (`grep -c 'persist()' docs/design/12-save.md` → **0**), while durable data is **best-effort and evictable by default**. `12` §1.3 frames durability entirely around crash, partial write and corruption. | **Not this document's file, and not a security fix** — recorded here only because this document's author read the research escalation while landing E-5 and is flagging it so it is not lost. `12`'s owner should take it. |
-| **H8** | `14-testing.md` | **§10** / **§15.2** | The exact-pin **enforcement assertion** (§4.3) is an extension of §15.2's existing one-line assertion in the same architecture test. | `14` owns the harness and the browser pin's enforcement. `10` §6.3 is the test's home. **Whichever owner extends it, the assertion is one more iteration over a package list** and reuses an existing mechanism. |
+| **H8** | `14-testing.md` | **§10** / **§15.2** | The exact-pin **enforcement assertion** (§4.3) is an extension of §15.2's existing one-line assertion in the same architecture test. **The manifest half of it (assertion 2, §4.3) is new work, not an extension** — §15.2's existing assertion is version-shaped and cannot see the physics *package key*. | `14` owns the harness and the browser pin's enforcement. `10` §6.3 is the test's home. **Whichever owner extends it, the version assertion is one more iteration over a package list** — but the artifact-name assertion needs a manifest reader, which the import-graph test does not have. |
 | **H9** | `15-roadmap.md` | **§5** (M0 and M6 rows) | Two new M0/M6 acceptance items: (a) a production build boots under a **report-only** CSP with the violations recorded; (b) the architecture test asserts exact specifiers for the IR-10 dependency set. | `15` owns the milestone contract format and its acceptance criteria. **A milestone with no gate is not a milestone** (`15` §...). Both items are cheap at M0 and expensive to retrofit. |
 | **H10** | **Owner** (escalation, `AGENTS.md` §7) | — | The **build-environment supply-chain** class (§2.3): CI runner and registry-account credential management. Real, but infrastructure, not client design. | Live system / `AGENTS.md` §7. **Named as out of scope with a destination rather than silently excluded.** |
 
@@ -886,12 +927,12 @@ nothing).
 | Cross-Origin position and the COOP/COEP tension | §3.3 | **Tradeoff stated; decision DEFERRED with a named trigger** (D3). |
 | Framing position | §3.4 | **Complete** — never framed; `frame-ancestors 'none'` is the sufficient control, `X-Frame-Options` is named as optional belt-and-braces, and why `sandbox` does not apply. |
 | Where headers are set, and the `<meta>` consequence | §3.5 | **Complete and spec-verified**, including the header-only `frame-ancestors` consequence and the no-`default-src`-fallback caveat. |
-| Pinning policy, led by determinism | §4.1–§4.4 | **Complete.** `R-16.5` cited, including its physics-artifact constraint; the **determinism-bearing artifact is named** (`@dimforge/rapier3d-deterministic`, §4.1/§4.2); the pin *mechanism* decided, values deferred (D7). |
+| Pinning policy, led by determinism | §4.1–§4.4 | **Complete.** `R-16.5` cited by ID (its physics artifact constraint is the rule, not restated here); the **determinism-bearing artifact is named** (`@dimforge/rapier3d-deterministic`, §4.1/§4.2/§4.3); §4.1 now states the risk as **artifact choice *and* version**, because the package name carries the feature configuration; §4.3 specifies **two** enforcement assertions (exact specifier **and** the manifest key, anchored to the whole key); the pin *mechanism* decided, values deferred (D7). |
 | Content-as-data boundary and its trigger | §5 | **Complete.** `11` §2.5's rule cited and extended with the security half. |
 | Text-rendering rule, escape hatch named | §6 | **Complete.** `dangerouslySetInnerHTML` named as the grep target; revisit triggers named. |
 | Client-side secrets rule | §7 | **Complete.** Cites `17` §3.2/§13.7 and designs none of it. |
 | Uncertainties flagged | §3.1, §3.2, §3.3, §3.5, D1–D9 | **Complete.** The inline WASM uncertainty note in §3.1 is **resolved** (2026-10-31); the remaining inline notes stand. Nine deferred items remain listed, each with a trigger — of these **D2 is closed** and **D1 is narrowed** to the bundler-emitted half. |
-| Escalations and hand-offs | §9 | **Complete.** Ten hand-offs; no other document edited. |
+| Escalations and hand-offs | §9 | **Complete.** Hand-offs to `AGENTS.md`, `17`, `12`, `10`, `14`, `15`, `docs/deploy.md` and the owner; no other document edited. **H8 (artifact name in `10` §5 IR-10) is discharged**; **H8b is new** — the manifest assertion §4.3 specifies has no home in the import-graph test and is handed to `10` §6.3 / `14` §10; **H10 (the `12` `persist()` silence) is discharged** against `12` §8.5. |
 
 **Citations used, and the one discipline applied throughout:** every number, format and rule ID
 belongs to another document and is **cited, never restated** — `01` R-16.5/R-16.8, `10` IR-10,

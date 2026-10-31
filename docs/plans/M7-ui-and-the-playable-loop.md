@@ -49,17 +49,17 @@ substance of this section.
 | **User-facing evidence** | `AGENTS.md` §6's named artifact: a screenshot or short capture of **each** named flow — one Classic run and one Survival run, start to results — with the exact command that produced it. | `15` §5 M7 |
 | **Subjective** | `15` §11.5's M7 row: `artifacts/playtest/M7-run.webm` **and** `artifacts/playtest/M7-verdict.md`. | **Owner-accepted, not machine-verified** |
 
-### 3.1 ⚠️ KNOWN LIVE DEFECT — `15` says "five §8 scenarios, five PNGs"; the answer is SIX
+### 3.1 The "five vs six" count — DEFECT, now RESOLVED by `15`'s owner; ONE RESIDUE REMAINS
 
-**This plan uses SIX and cites `14` §8.** The defect is live in `15` at **two occurrences**:
+**M7's instruction is unchanged and remains: implement SIX §8 scenarios and SIX PNGs, and cite
+`14` §8 as the definition site.** What follows records the defect, the correction, and the one
+occurrence that was **not** swept.
 
-| Occurrence | Text |
-|---|---|
-| **`docs/design/15-roadmap.md:1005`** (in §5 M7's playtest-row paragraph) | *"`14` §15.5's M7 row unchanged** (five §8 scenarios, five PNGs, a trace, zero console errors)."* |
-| **`docs/design/15-roadmap.md:1624`** (in §11.5's M7 table row) | *"…the five §8 scenarios, five PNGs, a trace."* — and in the same row's Artifact cell, *"`14` §15.5's five `artifacts/browser/M7-<scenario>.png`"* |
-
-**What is actually true:** `14` §8 declares **six** scenarios and `14` §15.5's M7 row requires
-**six** PNGs. `14` §15.5's own correction note spells out both the count and the consequences:
+**The defect as it stood.** `15` said *"five §8 scenarios, five PNGs"* for M7 at **two**
+occurrences — `docs/design/15-roadmap.md:1005` (§5 M7's playtest-row paragraph) and
+`docs/design/15-roadmap.md:1624` (§11.5's M7 table row, which also read *"`14` §15.5's five
+`artifacts/browser/M7-<scenario>.png`"*). **`14` §8 declares six scenarios** and `14` §15.5's M7
+row requires **six** PNGs. `14` §15.5's own correction note explains why the count matters:
 
 > *"[corrected 2026-10-30] The M7 artifact cell said "5 named PNGs, one per §8 row" and its gate said
 > "all five PNGs exist". Measured against the table it cites, §8 declares **six** scenarios —
@@ -68,20 +68,38 @@ substance of this section.
 > §8's persistence scenario was added**, and the gate would have passed on a run that had produced no
 > screenshot for persistence at all."*
 
-And `14` §15.5's gate condition now reads: ***"PASS** iff every §8 scenario's assertions hold **and**
-all six PNGs exist. **FAIL** on any scenario assertion, any console error, or a missing artifact — a
-scenario with no screenshot is not evidenced (`AGENTS.md` §6)."*
+`14` §15.5's gate condition reads: ***"PASS** iff every §8 scenario's assertions hold **and** all
+six PNGs exist. **FAIL** on any scenario assertion, any console error, or a missing artifact — a
+scenario with no screenshot is not evidenced (`AGENTS.md` §6)."* `14:1017` had recorded the
+mismatch as a hand-off to `15`'s owner (tracked as `14` §Deferred item 15).
 
-**This is an open hand-off, not M7's to fix.** `14-testing.md:1017` records it as a hand-off to
-`15`'s owner: *"`15` §11.5's M7 row and its §5 M7 text both read **"five §8 scenarios, five PNGs"**.
-`14` §8 declares **six** scenarios and §15.5's M7 row now requires **six** PNGs … **`15`'s owner
-should re-derive the number from `14` §8's row count and correct both occurrences.**"* It is tracked
-as `14` §Deferred item 15.
+**Resolution — verified in this session, not assumed.** *[recorded 2026-10-31]* `15`'s owner
+corrected both textual sites. Re-measured:
 
-**M7's instruction: use SIX, cite `14` §8.** A worker who implements the gate from `15`'s text ships
-a gate that **passes with the persistence screenshot missing** — which is exactly the failure `14`
-predicted. **Do not propagate "five".** The correction of `15` is `15`'s owner's work, not M7's
-(`AGENTS.md` §1: one owner per artifact).
+- `docs/design/15-roadmap.md:1005` now reads *"(`six` §8 scenarios, six PNGs, a trace, zero console
+  errors)"*.
+- `docs/design/15-roadmap.md:1625` (the §11.5 M7 row) now reads *"the **six** §8 scenarios, six
+  PNGs, a trace"*, and carries a **correction note** immediately below the table:
+  *"[corrected 2026-10-31] Both M7 sites in this document said 'five §8 scenarios, five PNGs' …
+  Re-derived from `14` §8's row count, not adjusted by one."*
+- `grep -n 'five §8\|five PNGs' docs/design/15-roadmap.md` now returns **only that correction note
+  itself** — no live claim.
+
+**⚠️ The residue: one artifact path inside `15`'s corrected M7 row still says "five".**
+In `15` §11.5's M7 row, the **Artifact cell** was not fully swept. It still reads
+***"`14` §15.5's five `artifacts/browser/M7-<scenario>.png`"*** while the same row's *observation*
+cell and the §5 M7 paragraph both now say six. **This is a single stale word in one cell of the
+corrected row** (`docs/design/15-roadmap.md:1625`). It is **not** M7's to fix (`AGENTS.md` §1: one
+owner per artifact — `15` owns its own text), and it is recorded here as a **finding with its
+line**, not as a citation. **It does not change M7's instruction: six PNGs.**
+
+**Why the instruction is unchanged even though `15` now agrees.** A worker implementing the gate
+must count scenarios from **`14` §8's row list**, which is the definition site — not from a prose
+count in a milestone narrative, which is what decayed here. `14` §15.5's note states the standing
+lesson: *"Two stale copies of one count in two documents is the same defect class §15.6's note
+records."* A gate that **passes with the persistence screenshot missing** is precisely the failure
+`14` predicted, and it is the most likely way M7's gate goes green while asserting less than it
+reads.
 
 **Playwright DOES apply to M7** — this is a real browser gate, the second of three (`14` §15.5's
 M6/M7/M8 rows). **Contrast with M2–M5, which must NOT ship a Playwright assertion.**
@@ -102,7 +120,8 @@ the set of `error`-level messages is empty** (`14` §8's console-error gate) —
 error fails the scenario."*
 
 **Artifacts:** `artifacts/browser/M7-<scenario>.png` per scenario — **6 named PNGs, one per §8 row**
-— plus `artifacts/browser/M7-trace.zip`. **Where `15:1624` says "five", it is wrong** (§3.1).
+— plus `artifacts/browser/M7-trace.zip`. **Count them from `14` §8's rows, not from `15`'s prose.**
+`15`'s two narrative sites now say "six"; **one artifact cell still says "five"** — see §3.1.
 
 ### 3.3 The `window.__horden` surface the specs assert on
 
@@ -318,9 +337,11 @@ by *entity count*, and that UI never becomes a second simulation.**
 
 ## 10. Traps and known risks
 
-**Trap: the "five vs six" defect.** See §3.1. **Implement SIX; cite `14` §8.** Two occurrences in
-`15` (`15:1005`, `15:1624`) say five. **This is the single most likely way M7's gate passes
-vacuously.**
+**Trap: the "five vs six" count.** See §3.1. **Implement SIX; cite `14` §8.** `15`'s owner corrected
+both narrative sites on 2026-10-31, but **one artifact cell in `15` §11.5's M7 row still says
+"five"** — the residue is at `docs/design/15-roadmap.md:1625`. **This is the single most likely way
+M7's gate passes vacuously**, because a worker who counts from that cell ships a gate that passes
+with the persistence screenshot missing.
 
 **Trap: A4, A5 and A6 are all CLOSED — they are deliverables, not defects.** `15` §5 M7's table
 verifies each against its owner document and finds each conformed. **M7's job is to consume the
