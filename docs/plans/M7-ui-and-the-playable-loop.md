@@ -49,7 +49,7 @@ substance of this section.
 | **User-facing evidence** | `AGENTS.md` §6's named artifact: a screenshot or short capture of **each** named flow — one Classic run and one Survival run, start to results — with the exact command that produced it. | `15` §5 M7 |
 | **Subjective** | `15` §11.5's M7 row: `artifacts/playtest/M7-run.webm` **and** `artifacts/playtest/M7-verdict.md`. | **Owner-accepted, not machine-verified** |
 
-### 3.1 The "five vs six" count — DEFECT, now RESOLVED by `15`'s owner; ONE RESIDUE REMAINS
+### 3.1 The "five vs six" count — DEFECT, now fully RESOLVED in `15` (all three sites)
 
 **M7's instruction is unchanged and remains: implement SIX §8 scenarios and SIX PNGs, and cite
 `14` §8 as the definition site.** What follows records the defect, the correction, and the one
@@ -85,13 +85,18 @@ corrected both textual sites. Re-measured:
 - `grep -n 'five §8\|five PNGs' docs/design/15-roadmap.md` now returns **only that correction note
   itself** — no live claim.
 
-**⚠️ The residue: one artifact path inside `15`'s corrected M7 row still says "five".**
-In `15` §11.5's M7 row, the **Artifact cell** was not fully swept. It still reads
+**✅ The residue is now CLOSED — re-verified 2026-10-31 by a later pass.**
+In `15` §11.5's M7 row, the **Artifact cell** had been missed by the first correction and still read
 ***"`14` §15.5's five `artifacts/browser/M7-<scenario>.png`"*** while the same row's *observation*
-cell and the §5 M7 paragraph both now say six. **This is a single stale word in one cell of the
-corrected row** (`docs/design/15-roadmap.md:1625`). It is **not** M7's to fix (`AGENTS.md` §1: one
-owner per artifact — `15` owns its own text), and it is recorded here as a **finding with its
-line**, not as a citation. **It does not change M7's instruction: six PNGs.**
+cell and the §5 M7 paragraph both said six. **That cell has since been corrected to six.**
+Re-measured after the fix: `grep -n 'five' docs/design/15-roadmap.md` returns **only** the correction
+note (a tombstone, which is correct) and the phrase *"the five questions"* — the observer's playtest
+questions, of which the row genuinely lists five. **No live count claim in `15` says "five" any
+more.**
+
+The sequence is worth keeping, because it is the lesson: the first correction swept the two sites a
+report had named, and the miss was a **cell inside one of those very sites**. A targeted fix has to
+re-measure the whole row, not just the strings a report pointed at.
 
 **Why the instruction is unchanged even though `15` now agrees.** A worker implementing the gate
 must count scenarios from **`14` §8's row list**, which is the definition site — not from a prose
