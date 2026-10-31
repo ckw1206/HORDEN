@@ -48,3 +48,50 @@ reset fields. Prove it by deleting `despawn`'s release and pasting the **red** r
 back. Then re-run the mutation for **every** pooled M2 type and paste a per-type table.
 
 **Gate condition 2 is NOT MET until that lands.** Reported as not met, not as met-with-a-caveat.
+
+
+---
+
+# CONDITION 2 — **MET** (T31, merged `84df52d`)
+
+The fix landed as a `ProjectileStore` round-trip test that drives the **store's own production surface**
+(`spawn` → `despawn` → `spawn`) rather than the leaf `ProjectilePool`.
+
+**I re-ran the exact mutation that previously left 588/588 green** — deleting
+`this.pool.release(projectile)` from `ProjectileStore.despawn` (line 111, source read back):
+
+```
+     × 14 §9: spawn → despawn → spawn returns the pool to its start count and reuses the same slot
+     × 14 §9: a store at capacity drops after despawn still releases (reusable capacity)
+⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+```
+
+**Green → red, by name.** Condition 2 is met.
+
+## T31's per-pool audit — every pooled M2 type, measured
+
+| Pooled type | Mutation | Catches it? |
+|---|---|---|
+| `Pool<T>` mechanism | release body | yes |
+| `ProjectilePool` | release body | yes |
+| **`ProjectileStore.despawn`** | release removed | **was NO — now yes** (Fix 1) |
+| `ZonePool` | release body | yes |
+| `DamageInstancePool` | release body | yes (T29's fix) |
+| `HealthPool` | release body | yes |
+| `HealthStore` / `StatusStore` | — | array-backed stores, **no pool, no release** — n/a |
+
+**`ProjectileStore.despawn` was the only type whose invariant missed its mutation** — confirmed
+independently by T31's audit, which reached the same conclusion I did from the other direction.
+
+## Fix 3 — the wrapper-layer audit, including the "none"
+
+T31 checked `src/sim/combat/**` and `src/sim/ecs/**` for **a public method delegating to a tested
+primitive with no test driving the public method** — the generalisation of this finding. Result:
+
+> *"`ProjectileStore.spawn`/`despawn` was the sole untested wrapper, now driven. Every other pool wrapper
+> (`ZonePool`, `DamageInstancePool`, `HealthPool`) already has its own round-trip test."*
+
+**So the class was searched for and found exactly once.** That matters more than the count: the audit was
+asked to report "none" where applicable, and it reported a specific, bounded answer instead.
+
+**Suite `588 → 590` tests; integrated gate `84df52d`: lint 0 · typecheck 0 · 590/590 · determinism 19.**
