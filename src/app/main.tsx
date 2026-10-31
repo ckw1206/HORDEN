@@ -6,9 +6,23 @@
  * The mounting logic lives in a pure `mount(root)` function rather than inline at
  * module scope, so a second, dev-gated entry (`src/app/dev/**`, owned by M1) can
  * call the same function. The top-level call below is only a bootstrap that
- * invokes it for the shipping page; it is not where the logic lives. No dev
- * overlay or dev entry is created here — that is M1's (15 §3.2).
+ * invokes it for the shipping page; it is not where the logic lives.
+ *
+ * **M1 adds exactly one mount** (`15` §6's `src/app` partition): the dev overlay,
+ * behind the build-time flag and a URL parameter (`DECISIONS-REGISTER.md` `D-11`).
+ * The dev module is reached through a **dynamic** `import()` inside an
+ * `import.meta.env.DEV` guard: Vite replaces the flag with `false` in a
+ * production build, so the guarded block is dead code and the whole
+ * `src/app/dev/**` graph — including the overlay's marker string — is dropped
+ * from the bundle (`15` §5 M1: absent "tree-shaken, not merely hidden"). No
+ * Vite input is added (`D-11`).
+ *
+ * The triple-slash reference pulls in `vite/client`'s ambient types for the
+ * `import.meta.env` read below; `tsconfig.json` sets `types: ["node"]`, which
+ * suppresses their automatic inclusion. It is kept here rather than in a new
+ * ambient file so this mount stays inside `main.tsx`.
  */
+/// <reference types="vite/client" />
 import { mountCanvas } from "@/render/scene";
 
 /**
@@ -22,4 +36,14 @@ export function mount(root: HTMLElement): void {
 const rootElement = document.getElementById("app");
 if (rootElement !== null) {
   mount(rootElement);
+
+  // The dev overlay mount (M1). The dynamic import is what keeps the dev graph
+  // out of a production bundle: with the flag `false`, the branch is removed and
+  // the import target is never referenced. The URL parameter decides whether it
+  // actually renders in dev (`D-11`).
+  if (import.meta.env.DEV) {
+    void import("./dev").then(({ mountDevOverlay }) => {
+      mountDevOverlay(rootElement, import.meta.env.DEV, new URLSearchParams(location.search));
+    });
+  }
 }
