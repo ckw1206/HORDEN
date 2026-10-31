@@ -50,6 +50,17 @@ describe("TargetingSystem / CollisionSystem registration (02 §5.3)", () => {
     const orders = REGISTRY.defs.map((d) => d.order);
     expect(new Set(orders).size).toBe(orders.length);
   });
+
+  it("R-5.8: ProjectileSystem is registered at order 800, after abilities and before CollisionSystem", () => {
+    // 02 §5.3 numbers ProjectileSystem 8: after abilities (7) so the tick's new
+    // projectiles exist, before collision (9) so the grid sees their new position.
+    const projectile = REGISTRY.defs.find((d) => d.id === "ProjectileSystem");
+    const collision = REGISTRY.defs.find((d) => d.id === "CollisionSystem");
+    expect(projectile).toBeDefined();
+    expect(projectile!.order).toBe(800);
+    expect(projectile!.phaseMask).not.toBe(0);
+    expect(projectile!.order).toBeLessThan(collision!.order);
+  });
 });
 
 describe("system behaviour (R-2.10, R-5.6)", () => {
