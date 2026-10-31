@@ -5,8 +5,8 @@
 **Sibling of:** `07-ARCHITECTURE-REVIEW.md` — that file defines the **architecture review role**
 and runs it per **document** through three lenses (performance, isolation, security). This file
 defines the **team that reviews a milestone** and runs it per **milestone**. The two are
-complements, not competitors: `07` reviews a document in isolation; this file reviews the
-*artifacts and evidence a milestone leaves behind*. **`07` is not restated here.** Its three
+complements, not competitors: `07-ARCHITECTURE-REVIEW.md` reviews a document in isolation; this file reviews the
+*artifacts and evidence a milestone leaves behind*. **`07-ARCHITECTURE-REVIEW.md` is not restated here.** Its three
 lenses, its output contract, its independence rule and its known limitations are cited by
 section, and the reader is expected to have read it.
 **Scope:** the roles, the per-milestone gate, the round protocol, the independence mechanics,
@@ -26,8 +26,8 @@ escalated, not filled — see §10.
 `AGENTS.md` §2 defines one reviewer shape: a **fresh** session, **exactly three inputs** (the
 diff or document, the rule IDs, the acceptance criteria), a verdict per criterion **and at least
 one finding**, and a null result legal only as *"no findings because I checked X, Y and Z — here
-is the command and output for each."* `07` §1 records what that shape already caught (a false
-frame-budget claim, a nonexistent charging path, an unsatisfiable elite count) and §1 of `07`
+is the command and output for each."* `07-ARCHITECTURE-REVIEW.md` §1 records what that shape already caught (a false
+frame-budget claim, a nonexistent charging path, an unsatisfiable elite count) and §1 of `07-ARCHITECTURE-REVIEW.md`
 also states what it does **not** cover: cross-cutting quality.
 
 **A milestone exit gate is a different object from a document,** and it bundles verification
@@ -36,12 +36,12 @@ needs that one fresh reviewer cannot honestly cover at once:
 | Need | What it is | Where it is owned |
 |---|---|---|
 | **Scope conformance** | Does what was built match the milestone's declared deliverables and non-goals? | `15` §4 (the eight-field contract), §5 (per-milestone) |
-| **Cross-cutting quality** | Performance, isolation, security — three lenses that belong to no single subsystem doc. | `07` §3 |
+| **Cross-cutting quality** | Performance, isolation, security — three lenses that belong to no single subsystem doc. | `07-ARCHITECTURE-REVIEW.md` §3 |
 | **Machine evidence** | The headless suite and the browser command actually *ran*, and the named artifact exists on disk. | `AGENTS.md` §6; `14` §12, §15 |
 | **Human evidence** | A person felt the thing and said so in their own words. | `15` §11.5 |
 
 These are four different jobs with four different failure modes. Collapsing them into one
-"reviewer" produces the exact defect `07` §1 measured: a correctness reviewer asked to also be
+"reviewer" produces the exact defect `07-ARCHITECTURE-REVIEW.md` §1 measured: a correctness reviewer asked to also be
 a performance reviewer is a reviewer who does none of the three well, and whose report cannot be
 audited because the lenses are indistinguishable in the prose.
 
@@ -80,7 +80,7 @@ fix nor the register."*
 **Not responsible for:**
 - **Not the three lenses.** Performance, isolation and security belong to R2. A correctness
   reviewer that raises a performance finding is duplicating R2 and spending the independence
-  budget twice on one question (`07` §2 says the same of itself in reverse).
+  budget twice on one question (`07-ARCHITECTURE-REVIEW.md` §2 says the same of itself in reverse).
 - **Not the evidence.** It does not run the suite and does not produce the artifact; it reads
   the artifact R3 produced and checks that it exists and says what it claims (§7.1).
 - **Not adjudication.** It returns findings; the coordinator adjudicates (`AGENTS.md` §2).
@@ -89,38 +89,38 @@ fix nor the register."*
 
 ### 2.2 R2 — Architecture reviewer
 
-**Does.** The three lenses defined in `07` §3 — **P** (performance), **I** (isolation), **S**
-(security) — against the milestone's artifacts, using `07` §4's method and returning `07` §4's
+**Does.** The three lenses defined in `07-ARCHITECTURE-REVIEW.md` §3 — **P** (performance), **I** (isolation), **S**
+(security) — against the milestone's artifacts, using `07-ARCHITECTURE-REVIEW.md` §4's method and returning `07-ARCHITECTURE-REVIEW.md` §4's
 output contract.
 
 **Relationship to the milestone gate — stated plainly, because this is where the two files
-meet.** `07` §2 says the role **is not a gate**: *"It does not block a milestone by itself. It
+meet.** `07-ARCHITECTURE-REVIEW.md` §2 says the role **is not a gate**: *"It does not block a milestone by itself. It
 produces findings; the coordinator adjudicates them per `AGENTS.md` §2."* That remains true.
 What this file adds is a **routing rule**, not a new power:
 
-- R2 runs **per document**, in `07` §5's waves — that is `07`'s cadence and this file does not
+- R2 runs **per document**, in `07-ARCHITECTURE-REVIEW.md` §5's waves — that is `07-ARCHITECTURE-REVIEW.md`'s cadence and this file does not
   change it.
 - **At a milestone gate, R2 is invoked over the documents and artifacts that milestone
-  produced or amended** — not over the whole design set, which would be a re-run of `07` §5.
+  produced or amended** — not over the whole design set, which would be a re-run of `07-ARCHITECTURE-REVIEW.md` §5.
 - **Its findings enter the milestone's disposition list on the same terms as R1's** (§5.4): each
   is fixed, or rejected in writing with the quoted line and the counter-argument. A `CONCERN`
   is a finding and is dispositioned; it does not silently become a pass.
-- **A `blocker`/`high` finding from R2 therefore does block** — not because `07` §2 was wrong,
+- **A `blocker`/`high` finding from R2 therefore does block** — not because `07-ARCHITECTURE-REVIEW.md` §2 was wrong,
   but because `AGENTS.md` §9's closure rule is stated **by severity, not by source**: *"A review
   round ends when a round produces no blocker and no high finding."* A high finding is a high
   finding regardless of which role raised it. This reconciles the two rules rather than
   overriding either.
 
-**Inputs — `07` §4's three and nothing else:** (1) the document under review, (2)
-`07-ARCHITECTURE-REVIEW.md` itself, (3) the acceptance criteria. **`07` §4 already states what it
+**Inputs — `07-ARCHITECTURE-REVIEW.md` §4's three and nothing else:** (1) the document under review, (2)
+`07-ARCHITECTURE-REVIEW.md` itself, (3) the acceptance criteria. **`07-ARCHITECTURE-REVIEW.md` §4 already states what it
 does not receive — the author's report, the coordinator's opinion, any other reviewer's
 findings — and that is cited, not restated.**
 
 **Not responsible for:**
-- **Not a second correctness reviewer** (`07` §2, verbatim intent): it does not re-check
+- **Not a second correctness reviewer** (`07-ARCHITECTURE-REVIEW.md` §2, verbatim intent): it does not re-check
   citations, numbering, ownership or arithmetic.
-- **Not an author** (`07` §2): it produces findings, not edits.
-- **Not a licence to add scope** (`07` §2, `AGENTS.md` §5).
+- **Not an author** (`07-ARCHITECTURE-REVIEW.md` §2): it produces findings, not edits.
+- **Not a licence to add scope** (`07-ARCHITECTURE-REVIEW.md` §2, `AGENTS.md` §5).
 - **Not the runner.** It reads evidence; it does not produce it.
 
 ### 2.3 R3 — Verification runner
@@ -203,7 +203,7 @@ soften it.
 Each role's non-responsibility list above is an intersection with another role's job. Remove
 any one and the gap is concrete:
 
-- **Drop R2** → the three lenses have no owner at the milestone level. `07` §1 measured the
+- **Drop R2** → the three lenses have no owner at the milestone level. `07-ARCHITECTURE-REVIEW.md` §1 measured the
   result of that: performance is owned well by `13`, isolation is *"architectural only"*, and
   the client has **no security owner at all**.
 - **Drop R3** → evidence has no producer, and the reviewer defaults to reviewing the author's
@@ -246,7 +246,7 @@ cap. Justification, in order:
    **2** (S2 ∥ S3), and 3 is the team size across the whole round.
 2. **S2 and S3 are genuinely independent**, which is why they may run together rather than
    being serialized to save a slot. Their inputs differ (§6), their outputs do not merge, and
-   `07` §7's last point already concedes the cost: *"A fresh session per document per wave is
+   `07-ARCHITECTURE-REVIEW.md` §7's last point already concedes the cost: *"A fresh session per document per wave is
    expensive in context. The executor decides how many to run concurrently; the coordinator's
    cap is `AGENTS.md` §2's, or the harness's, whichever is lower."*
 3. **Peak 2 of 4 leaves two slots for the fix round.** A round that produces findings needs
@@ -258,7 +258,7 @@ cap. Justification, in order:
 
 **Is a team of 3 enough? It is enough for the roles above, and not enough for the roles that
 were correctly excluded.** R2 at a milestone gate reviews only the documents that milestone
-produced or amended — not `07` §5's full four-wave set. If a milestone amends many documents,
+produced or amended — not `07-ARCHITECTURE-REVIEW.md` §5's full four-wave set. If a milestone amends many documents,
 R2 is **queued per document**, not widened into parallel sessions: `AGENTS.md` §2's cap holds,
 and `15` §8's rule 3 — *"A milestone's write scope is declared before it starts"* — keeps the
 amended set small enough to review.
@@ -324,16 +324,16 @@ reviewed through §2's roles — not a second definition of it.
 
 | M | Roles | Criteria (failable) | Artifact + command | Fails if | Surface |
 |---|---|---|---|---|---|
-| **M⁻¹** | R1, R2 | **R1:** every one of `15` §5 M⁻¹'s 6 blockers and its High findings is either fixed or rejected in writing; each fix carries a before/after quote; the reviewer authored neither the fix nor `REVIEW-FINDINGS.md` (`15` §5 M⁻¹). **R2:** the amended rulebook sections and the amended `04`/`06` surfaces respect `07` §3's three lenses — specifically that a fix did not introduce a security or isolation regression while correcting a correctness defect. | **No browser artifact** (`14` §15.6: docs-only, no source tree). Evidence is the before/after quotes in the fix records plus the reviewer's written verdict. | Any blocker left outstanding; any finding closed by silence rather than by fix or written rejection (`AGENTS.md` §9); a fix reviewed by a session that authored it or authored the register. | **Headless** (documents) |
+| **M⁻¹** | R1, R2 | **R1:** every one of `15` §5 M⁻¹'s **7** blockers and its High findings is either fixed or rejected in writing; each fix carries a before/after quote; the reviewer authored neither the fix nor `REVIEW-FINDINGS.md` (`15` §5 M⁻¹). *[Corrected 2026-10-31: this criterion read "6 blockers", a stale count inherited from `REVIEW-FINDINGS` §10's summary row; `15` §5 M⁻¹ was corrected to **7** with a dated tombstone and `REVIEW-FINDINGS` §16 rules 7 authoritative. The owner is `15`; if the count changes there again, this criterion conforms. Note `15` §5's gate is open on three counts (independence, closure test, and the count) — see `15`'s tombstone before reading this as satisfiable.]* **R2:** the amended rulebook sections and the amended `04`/`06` surfaces respect `07-ARCHITECTURE-REVIEW.md` §3's three lenses — specifically that a fix did not introduce a security or isolation regression while correcting a correctness defect. | **No browser artifact** (`14` §15.6: docs-only, no source tree). Evidence is the before/after quotes in the fix records plus the reviewer's written verdict. | Any blocker left outstanding; any finding closed by silence rather than by fix or written rejection (`AGENTS.md` §9); a fix reviewed by a session that authored it or authored the register. | **Headless** (documents) |
 | **M0** | R1, R2, R3 | **R1:** scope matches `15` §5 M0's `Write scope`, and M0's non-goals hold — `14` §15.5's M0 row requires **no HUD, no menu, no interactive control**. **R2:** the boundary is enforce*able* — the lint and arch test exist and the negative import test actually fails the build when an upward import is introduced. **R3:** the browser row runs and its artifact exists. | `artifacts/browser/M0-canvas.png` (full-page screenshot taken **after** the `webgl2` assertion resolves) + `artifacts/browser/M0-console.log`; commands `pnpm dev`, `pnpm test:browser -- --grep "@M0"` (`14` §15.5). | The `webgl2` context is null; the canvas has zero area; any `error`-level console message or `pageerror`; **any game UI present** (M0 built ahead of its milestone — `AGENTS.md` §5); the artifact does not exist. | **Browser** |
 | **M1** | R1, R2, R3 (**independent** — determinism) | **R1:** scope matches `15` §5 M1; the dev overlay is absent from the production build, asserted by grepping the built output (`15` §3.2's exit gate). **R2:** isolation — the overlay reads `sim` **only** through the same L5 view-model every other UI surface uses, never by importing sim internals. **R3:** a seeded headless run replays to an identical state hash, **twice**. | Headless suite output (`14` §12 stages 1–5, plus §6's determinism suite and stage 7 for timing/allocations); hash-diff view localising a deliberately corrupted tick to the right field and system (`15` §3.2). **No browser artifact** (`14` §15.5, `15` §3.1). | Either replay hash differs; the overlay is reachable in the production bundle; the overlay imports sim internals; the hash-diff view cannot localise a corruption. | **Headless** |
 | **M2** | R1, R2, R3 (**independent** — pooling), **R4** | **R1:** scope matches `15` §5 M2's re-derived scope; pools round-trip and the caps hold. **R2:** allocation discipline — no allocation on the fixed-timestep path (`AGENTS.md` §4). **R3:** damage/status/targeting unit tests pass headless; pool-invariant test asserts pool length and zero live objects after full release. **R4:** `15` §11.5's two M2 rows, verbatim. | Headless suite; **plus** `artifacts/playtest/M2-damage-lab.png` + `M2-damage-lab.json` (`pnpm feel --lab damage`) and `artifacts/playtest/M2-status-lab.png` (`pnpm feel --lab status`) (`15` §11.5). | Any pool-invariant failure; any allocation on the hot path; **R4's named failure** — the observer cannot say whether the last number was a crit, or whether the target died or merely stopped being drawn; two of burn/shock/slow read as "the target looks wrong". | **Headless** (browser evidence does not apply — `14` §15.5/§15.6); the §11.5 rows are **capture-only, owner-accepted** |
 | **M3** | R1, R2, R3, **R4** | **R1:** an upgrade offer is generated, applied, persisted in-run, and replays to the same hash (`15` §5 M3). **R2:** the offer path does not restate a cap or a count that `01` owns. **R3:** the M3 headless gate runs. **R4:** `15` §11.5's M3 row, verbatim. | Headless suite; **plus** `artifacts/playtest/M3-choice.png` + `M3-choice.json` (`pnpm feel --lab choice`) (`15` §11.5). | Hash mismatch; the offer set diverges from the `(runSeed, drawsSoFar)` triple recorded in the JSON; **R4's named failure** — the observer must open a design doc to know what an option does, or two of three options are the same choice in different words. | **Headless**; §11.5 rows **owner-accepted** |
 | **M4** | R1, R2, R3 (**independent** — pooling/caps), **R4** | **R1:** the director holds the caps under the stress scene; boss FSM steps deterministically (`15` §5 M4). **R2:** caps are cited from `01` and **not raised in code to make a feature work** (`AGENTS.md` §4). **R3:** the stress-scene run holds caps and the FSM hash is stable. **R4:** `15` §11.5's two M4 rows, verbatim. | Headless suite; **plus** `artifacts/playtest/M4-fight-30s.webm` + `M4-caps.json` (`pnpm feel --fight`) and `artifacts/playtest/M4-stress.png` + the counter sample (`pnpm feel --stress`) (`15` §11.5). | An FSM step is non-deterministic; a cap is exceeded or silently raised; the 30-second capture is not continuous (which is what makes "in the first 30 seconds" checkable); the load proof is absent, i.e. the capture was not taken at a stated load; **R4's named failure** — the observer cannot name the archetype dealing the damage, or cannot tell what hit them at the cap. | **Headless**; §11.5 rows **owner-accepted** |
-| **M5** | R1, R2, R3, **R4** | **R1:** a Classic run advances region 1→2→3 **and** a Survival run reaches its first boss, headlessly (`15` §5 M5). **R2:** isolation — determinism reaches nothing outside the sim for a value (`07` §3 Lens I). **R3:** both runs execute headless with stable hashes. **R4:** `15` §11.5's two M5 rows, verbatim. | Headless suite; **plus** `artifacts/playtest/M5-classic.png` (at each region transition) + the three state hashes (`pnpm feel --run classic`) and `artifacts/playtest/M5-survival.webm` (`pnpm feel --run survival`) (`15` §11.5). | Either run fails to reach its stated end state; a hash diverges; **R4's named failure** — the observer reports a stretch with nothing to decide, cannot say when the run stopped being interesting, or cannot tell whether difficulty is still rising. | **Headless**; §11.5 rows **owner-accepted** |
+| **M5** | R1, R2, R3, **R4** | **R1:** a Classic run advances region 1→2→3 **and** a Survival run reaches its first boss, headlessly (`15` §5 M5). **R2:** isolation — determinism reaches nothing outside the sim for a value (`07-ARCHITECTURE-REVIEW.md` §3 Lens I). **R3:** both runs execute headless with stable hashes. **R4:** `15` §11.5's two M5 rows, verbatim. | Headless suite; **plus** `artifacts/playtest/M5-classic.png` (at each region transition) + the three state hashes (`pnpm feel --run classic`) and `artifacts/playtest/M5-survival.webm` (`pnpm feel --run survival`) (`15` §11.5). | Either run fails to reach its stated end state; a hash diverges; **R4's named failure** — the observer reports a stretch with nothing to decide, cannot say when the run stopped being interesting, or cannot tell whether difficulty is still rising. | **Headless**; §11.5 rows **owner-accepted** |
 | **M6** | R1, R2, R3 (**independent** — pooling), **R4** | **R1:** the M1 replay renders; budgets are measured on the stress scene at all three tiers (`15` §5 M6). **R2:** lenses P and I at the measured load — `13` §7.1/§7.2's budgets are the owner and are cited, not restated. **R3:** the counter gate runs **at stress load**, with `calls > 0` and `triangles > 0` asserted **in the same sample** (`14` §15.3's two non-fake conditions). **R4:** `15` §11.5's M6 subjective half. | `artifacts/browser/M6-replay.png` + `M6-counters.json` (`pnpm dev`; `pnpm test:browser -- --grep "@M6"`); **plus** `artifacts/playtest/M6-camera.webm` (`15` §11.5). | Counters are zero (nothing rendered); a counter exceeds `13` §7.1/§7.2; the tier-equivalence hash check fails; any console error; the stress load is not asserted in the same sample; **R4's named failure** — the observer loses the player, or cannot see a telegraph the sim emitted. | **Browser** (mechanical half machine-verified per `14` §15.5; subjective half **owner-accepted**) |
-| **M7** | R1, R2, R3, **R4** | **R1:** a human plays a full Classic run **and** a Survival run; flow evidenced (`15` §5 M7). **R2:** the client-surface lenses — injection and escaping on rendered text, and the `window.__horden` test surface being dev-guarded (`07` §3 Lens S). **R3:** all five `14` §8 scenarios run. **R4:** `15` §11.5's M7 row — **the row §11 exists for**. | Five `artifacts/browser/M7-<scenario>.png` + `artifacts/browser/M7-trace.zip` (`pnpm dev`; `pnpm test:browser -- --grep "@M7"`); **plus** `artifacts/playtest/M7-run.webm` (one continuous full Classic run) + `artifacts/playtest/M7-verdict.md`, written **before** discussion (`15` §11.5). | Any §8 scenario assertion fails; any console error; **any of the five PNGs is missing** — a scenario with no screenshot is not evidenced (`AGENTS.md` §6); **R4's named failure** — the observer cannot name the ability that killed them, or does not want a second run. | **Browser** |
-| **M8** | R1, R2, R3 (**independent** — load-time validation), **R4** | **R1:** Essence survives reload; a v1 fixture migrates forward to the current version (`15` §5 M8). **R2:** lens S on save integrity — `12`'s checksum-is-not-a-signature reasoning and whether its expiry is recorded (`07` §3 Lens S). **R3:** the reload scenario runs with **no double-credit**. **R4:** `15` §11.5's single M8 observation. | `artifacts/browser/M8-before-reload.png`, `M8-after-reload.png`, `M8-saved-before.json`, `M8-saved-after.json` (`pnpm dev`; `pnpm test:browser -- --grep "@M8"`); **plus** `artifacts/playtest/M8-results.png` (`15` §11.5). | Any field mismatch between before/after JSON; a doubled credit (`R-15.4`, `R-18.8`); more than one durable write for a discrete event; a missing PNG; the migration fixture does not migrate forward. | **Browser** |
+| **M7** | R1, R2, R3, **R4** | **R1:** a human plays a full Classic run **and** a Survival run; flow evidenced (`15` §5 M7). **R2:** the client-surface lenses — injection and escaping on rendered text, and the `window.__horden` test surface being dev-guarded (`07-ARCHITECTURE-REVIEW.md` §3 Lens S). **R3:** all five `14` §8 scenarios run. **R4:** `15` §11.5's M7 row — **the row §11 exists for**. | Five `artifacts/browser/M7-<scenario>.png` + `artifacts/browser/M7-trace.zip` (`pnpm dev`; `pnpm test:browser -- --grep "@M7"`); **plus** `artifacts/playtest/M7-run.webm` (one continuous full Classic run) + `artifacts/playtest/M7-verdict.md`, written **before** discussion (`15` §11.5). | Any §8 scenario assertion fails; any console error; **any of the five PNGs is missing** — a scenario with no screenshot is not evidenced (`AGENTS.md` §6); **R4's named failure** — the observer cannot name the ability that killed them, or does not want a second run. | **Browser** |
+| **M8** | R1, R2, R3 (**independent** — load-time validation), **R4** | **R1:** Essence survives reload; a v1 fixture migrates forward to the current version (`15` §5 M8). **R2:** lens S on save integrity — `12`'s checksum-is-not-a-signature reasoning and whether its expiry is recorded (`07-ARCHITECTURE-REVIEW.md` §3 Lens S). **R3:** the reload scenario runs with **no double-credit**. **R4:** `15` §11.5's single M8 observation. | `artifacts/browser/M8-before-reload.png`, `M8-after-reload.png`, `M8-saved-before.json`, `M8-saved-after.json` (`pnpm dev`; `pnpm test:browser -- --grep "@M8"`); **plus** `artifacts/playtest/M8-results.png` (`15` §11.5). | Any field mismatch between before/after JSON; a doubled credit (`R-15.4`, `R-18.8`); more than one durable write for a discrete event; a missing PNG; the migration fixture does not migrate forward. | **Browser** |
 
 ### 4.3 What the table deliberately does not do
 
@@ -381,7 +381,7 @@ It is not run mid-milestone as a progress check — §9.1 explains why that woul
 |---|---|---|
 | **1. Produce evidence** | R3 | A reviewer cannot review without the artifact. `AGENTS.md` §6 requires a named artifact **with the exact command**; without it, step 2 degenerates into reviewing a summary (§7.1). |
 | **2a. Check scope and criteria** | R1 | Reads the artifact from disk against `15` §5's scope, non-goals and exit gate. |
-| **2b. Run the three lenses** | R2 | Reads the same documents against `07` §3. Independent of 2a (§6). |
+| **2b. Run the three lenses** | R2 | Reads the same documents against `07-ARCHITECTURE-REVIEW.md` §3. Independent of 2a (§6). |
 | **3. Observe** | R4 | Runs the `15` §11.5 row and records the verdict in their own words. May run before or during step 2 — it is a human schedule, not a machine one — but its artifact must exist before step 4. |
 | **4. Adjudicate and disposition** | Coordinator | Verifies each finding against the text (`AGENTS.md` §2), then fixes, routes, or rejects it in writing. |
 
@@ -408,9 +408,9 @@ Two consequences the team is bound by:
 
 ### 5.4 What a reviewer must return
 
-**The `07` §4 output contract, referenced and not restated.** For R2, that contract applies
-verbatim, per lens: verdict, what I checked, findings, severity, suggested owner, plus `07` §4's
-minimum-output rule. **For R1, the same contract applies with `07` §4's three lenses replaced by
+**The `07-ARCHITECTURE-REVIEW.md` §4 output contract, referenced and not restated.** For R2, that contract applies
+verbatim, per lens: verdict, what I checked, findings, severity, suggested owner, plus `07-ARCHITECTURE-REVIEW.md` §4's
+minimum-output rule. **For R1, the same contract applies with `07-ARCHITECTURE-REVIEW.md` §4's three lenses replaced by
 the milestone's acceptance criteria** — one verdict per criterion rather than one per lens.
 
 **`AGENTS.md` §2's minimum holds for both:** at least one finding, or a null result expressed
@@ -449,24 +449,24 @@ experience**, and it is settled by inspection like any other.
 | Role | Inputs | Explicitly does **not** receive |
 |---|---|---|
 | **R1 — correctness** | (1) the diff or document paths; (2) the rule IDs the milestone must hold to; (3) the acceptance criteria (`AGENTS.md` §2) | the author's report or self-assessment; the coordinator's opinion; **R2's findings**; R4's verdict; any other reviewer's output |
-| **R2 — architecture** | (1) the document under review (a path — it reads the file itself); (2) **`07-ARCHITECTURE-REVIEW.md` itself**; (3) the acceptance criteria (`07` §4) | the author's report; the coordinator's opinion of the document; **the findings of any other reviewer** (`07` §4) |
+| **R2 — architecture** | (1) the document under review (a path — it reads the file itself); (2) **`07-ARCHITECTURE-REVIEW.md` itself**; (3) the acceptance criteria (`07-ARCHITECTURE-REVIEW.md` §4) | the author's report; the coordinator's opinion of the document; **the findings of any other reviewer** (`07-ARCHITECTURE-REVIEW.md` §4) |
 | **R3 — verification runner** | the milestone's exit-gate command and evidence format (`15` §7 item 4: *"Paste the measured output"*) | **No acceptance criteria and no rule IDs** — it is not reviewing, so it is not owed the inputs a reviewer gets. It is not independent by design (§2.3). |
 | **R4 — playtest observer** | `15` §11.5's row: the command, the observation, the named artifact — and the build | the headless suite result, the reviewers' findings, **and any other person's opinion of the capture before they have written theirs** (`15` §11.5 rule 3) |
 
 **Two rules that make the table real rather than aspirational:**
 
 1. **Reviewers do not see each other's findings before returning their own.** R1 and R2 run
-   concurrently on different inputs precisely so that neither anchors the other. `07` §4 imposes
+   concurrently on different inputs precisely so that neither anchors the other. `07-ARCHITECTURE-REVIEW.md` §4 imposes
    this on R2; this file extends the same prohibition to R1, and it is the reason §5.2 merges
    their outputs only at adjudication.
 2. **The coordinator's opinion is not an input.** `AGENTS.md` §2's independence rule exists
    because a reviewer who knows what answer is wanted produces it. A coordinator who "just
-   mentions" that a document is believed fine has destroyed the review it paid for — and `07` §4
+   mentions" that a document is believed fine has destroyed the review it paid for — and `07-ARCHITECTURE-REVIEW.md` §4
    named this explicitly in its own input list.
 
-**`07` §4 already states the independence requirement for the architecture role and is cited,
+**`07-ARCHITECTURE-REVIEW.md` §4 already states the independence requirement for the architecture role and is cited,
 not restated.** What this section adds is the **same mechanical statement for the other three
-roles**, which `07` does not cover because it defines one role.
+roles**, which `07-ARCHITECTURE-REVIEW.md` does not cover because it defines one role.
 
 ---
 
@@ -483,7 +483,7 @@ and produces a summary indistinguishable in tone from a real one."*
 **As a hard rule of this team:**
 
 1. **A milestone is never reviewed on the basis of a summary.** R1 and R2 receive **paths**, not
-   prose about paths, and read the file themselves (`07` §4 makes this the architecture
+   prose about paths, and read the file themselves (`07-ARCHITECTURE-REVIEW.md` §4 makes this the architecture
    reviewer's input shape; this file applies it to both reviewers).
 2. **R3's output is read back, not believed.** R3 reports; the coordinator confirms the artifact
    exists and reads it before the round proceeds — `15` §8 rule 4: *"The coordinator verifies the
@@ -539,7 +539,7 @@ verdict this team issues**:
 > **"A reviewer that cannot say what it checked has not reviewed."**
 
 Operationally, for this team: a verdict without a "what I checked" block — the commands run and
-the lines read (`07` §4) — is **returned, not adjudicated**. There is nothing to verify: a
+the lines read (`07-ARCHITECTURE-REVIEW.md` §4) — is **returned, not adjudicated**. There is nothing to verify: a
 finding whose line cannot be located and a null result with no command behind it are the same
 defect from opposite directions, and neither can be dispositioned under §5.5 because neither has
 two halves to check.
@@ -552,7 +552,7 @@ Stated up front, per `AGENTS.md` §6.
 
 1. **No code exists, so a milestone review verifies documents and evidence — not implementation
    quality.** There is no `src/` tree. A finding here is *"this is unspecified or unsound on
-   paper"*, never *"this is broken"* — `07` §7 says exactly this of its own role, and the same
+   paper"*, never *"this is broken"* — `07-ARCHITECTURE-REVIEW.md` §7 says exactly this of its own role, and the same
    ceiling applies to R1 and R3 until a source tree exists. **At M0 that ceiling lifts for the
    first time, and only for what M0 actually builds.**
 
@@ -571,16 +571,16 @@ Stated up front, per `AGENTS.md` §6.
    does not manufacture a browser gate to make the milestone look verified** (`14` §15.6:
    a future reader *"should not 'close the gap' by adding one"*).
 
-4. **The team cannot verify a claim about third-party technology.** `07` §7: if a lens depends
+4. **The team cannot verify a claim about third-party technology.** `07-ARCHITECTURE-REVIEW.md` §7: if a lens depends
    on browser behaviour, the reviewer *"should state what it is confident of and flag the rest
    rather than asserting."* This bounds Lens S particularly hard — a design document cannot be
-   penetration-tested (`07` §7).
+   penetration-tested (`07-ARCHITECTURE-REVIEW.md` §7).
 
 5. **The team cannot make a milestone fun, and cannot gate it.** `15` §11.6: *"Fun is a human
    verdict, and no document can render one."* No role here holds that power, and §4.2 contains no
    such criterion.
 
-6. **The team cannot substitute for the harness's own limits.** `07` §7's last point stands: the
+6. **The team cannot substitute for the harness's own limits.** `07-ARCHITECTURE-REVIEW.md` §7's last point stands: the
    cap is `AGENTS.md` §2's or the harness's, **whichever is lower** — and this file is sized to
    the lower one (§3.2).
 
@@ -679,8 +679,8 @@ verdict that exists only as a quote is the weakest evidence class this team hand
 ### E3 — No rule defines the threshold at which a finding stops being "high"
 
 **The gap, stated precisely.** `AGENTS.md` §9's closure rule is *"A review round ends when a
-round produces no blocker and no high finding."* `07` §4 requires each lens finding to carry a
-**severity** — blocker / high / medium / low — and `07` §4's table is the only place that
+round produces no blocker and no high finding."* `07-ARCHITECTURE-REVIEW.md` §4 requires each lens finding to carry a
+**severity** — blocker / high / medium / low — and `07-ARCHITECTURE-REVIEW.md` §4's table is the only place that
 enumeration appears. Nothing in the rulebook or the design set defines **what makes a finding
 high rather than medium.**
 
@@ -690,7 +690,7 @@ rule is only as sharp as the severity assignment, and two reviewers can assign t
 to either side of the line with equal confidence.
 
 **Escalated to: the coordinator, and if unsettled, the owner.** *Proposed, not authored here:* a
-severity rubric owned by `07` — the natural home, since `07` §4 already owns the enumeration —
+severity rubric owned by `07-ARCHITECTURE-REVIEW.md` — the natural home, since `07-ARCHITECTURE-REVIEW.md` §4 already owns the enumeration —
 with one testable line per level. **This document's interim position:** severity is assigned by
 the reviewer and **verified by the coordinator at adjudication**, on the same two-halves basis as
 the finding itself; a severity the coordinator cannot settle by inspection **does not close the
@@ -722,7 +722,7 @@ What is verified, and how:
 
 | Claim | How it was checked |
 |---|---|
-| The cited sections exist and say what is quoted | Read from disk in this session: `07` §1–§7; `AGENTS.md` §2, §4, §5, §6, §8, §9; `14` §12, §15.1–§15.7 and its Deferred items 12–14; `15` §3.1, §4, §4.1, §5 (M⁻¹, M0), §6, §7, §8, §11.5–§11.8 and its Deferred items 10–11 |
+| The cited sections exist and say what is quoted | **Corrected 2026-10-31.** This row previously asserted a read of "`07` §1–§7" and was **false as written**: that read was of `07-world-stages.md` §1–§7 — the wrong document — which contains no lenses at all, and a check of the criteria against it would have surfaced the wrong-target defect immediately (`07-world-stages.md` §3 is "Arena construction and authoring", not "The three lenses"). What is verified **now**, by direct read from disk: `07-ARCHITECTURE-REVIEW.md` §1 (§1 measurement), §2 (YAML front matter), §3 (the three lenses), §4 (the output contract and its minimum-output rule), §5 (coverage), §7 (known limitations); `AGENTS.md` §2, §4, §5, §6, §8, §9; `14` §12, §15.1–§15.7 and its Deferred items 12–14; `15` §3.1, §4, §4.1, §5 (M⁻¹, M0), §6, §7, §8, §11.5–§11.8 and its Deferred items 10–11. **`07-world-stages.md` is not cited by this document at all** — every `07` reference here is to `07-ARCHITECTURE-REVIEW.md`, now spelled in full so the ambiguity cannot recur. |
 | No number owned by `01`, `13`, `14`, `15` or `12` is restated | Every budget, cap and count appears as a citation (`13` §7.1/§7.2, `01`'s `R-*`, `14` §12) and none as a value |
 | No new `R-*` ID is created | This document cites only IDs already defined in `01-core-rules.md`, and proposes no new one (§10 E3 is a process gap, not a rulebook number) |
 | No new module or file path is created | Every path cited is a `14` §15.5 or `15` §11.5 artifact path, or a `15` §5 write-scope prefix |
@@ -754,8 +754,8 @@ document that owns it.
 3. **The retention and location of R4's verdicts.** Owned by `15` Deferred item 10; stated and
    escalated as **E2** above. This document conforms to `15`'s default and does not decide it.
 4. **The severity rubric behind `AGENTS.md` §9's closure rule.** Stated and escalated as
-   **E3** above. **Needs a decision by `07`'s owner** (the natural home) or the coordinator
-   if `07` declines it; the interim position is in E3.
+   **E3** above. **Needs a decision by `07-ARCHITECTURE-REVIEW.md`'s owner** (the natural home) or the coordinator
+   if `07-ARCHITECTURE-REVIEW.md` declines it; the interim position is in E3.
 5. **The standing of `15` §8's unratified 7-reviewer override.** Stated and escalated as **E1**
    above. **Needs the owner's ratification or rejection.** No part of this document is gated on
    it.

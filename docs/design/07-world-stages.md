@@ -249,7 +249,7 @@ Enemies do not jump (`R-11.8` gives steering + local avoidance only; no airborne
 
 **MVP rule: every walkable surface in the MVP is enemy-reachable.** The authoring constraint is that any platform whose top is higher than the adjacent ground by more than `MAX_STEP_HEIGHT_M` (`R-2.5`) must be connected to the ground by at least one `isRamp` platform whose slope is within the walkable limit (§5.3). There are therefore no enemy-unreachable surfaces in the three MVP regions — the player cannot cheese the spawn director by standing somewhere enemies cannot follow.
 
-The `PlatformDef.enemyReachable` flag exists so a future region can declare an exception, with this rule attached: if a surface is flagged `enemyReachable = false`, then (a) no `spawnAnchor` and no ring-spawn candidate may resolve onto or adjacent to it in a way that fails placement (`R-11.15`, `R-18.3`); (b) while the player is on such a surface, the spawn director biases `ranged_spitter` and `explosive_bloom` (the two archetypes that can threaten without full traversal); and (c) a surface may remain `enemyReachable = false` for at most `PLAYER_ONLY_SURFACE_MAX_DWELL_S = 20.0` s of continuous player occupancy before the bias applies. `PLAYER_ONLY_SURFACE_MAX_DWELL_S` is a world-layer default introduced here because the rulebook has no equivalent; it is a `[DEFAULT — see OPEN-QUESTIONS Q-W1]`. In the MVP it is never exercised because the flag is never false.
+The `PlatformDef.enemyReachable` flag exists so a future region can declare an exception, with this rule attached: if a surface is flagged `enemyReachable = false`, then (a) no `spawnAnchor` and no ring-spawn candidate may resolve onto or adjacent to it in a way that fails placement (`R-11.15`, `R-18.3`); (b) while the player is on such a surface, the spawn director biases `ranged_spitter` and `explosive_bloom` (the two archetypes that can threaten without full traversal); and (c) a surface may remain `enemyReachable = false` for at most `PLAYER_ONLY_SURFACE_MAX_DWELL_S = 20.0` s of continuous player occupancy before the bias applies. `PLAYER_ONLY_SURFACE_MAX_DWELL_S` is a world-layer default introduced here because the rulebook has no equivalent; it is a `[DEFAULT — see §Deferred item 1]`. In the MVP it is never exercised because the flag is never false.
 
 ### 4.5 Elevation budget per region
 
@@ -293,7 +293,7 @@ The sim never reads a mesh; the render layer never writes an AABB.
 ### 5.3 Movement collision and steering
 
 - Player: Rapier resolves the capsule against static colliders; penetration is pushed out along the surface normal with velocity sliding (`R-3.10`). Walls clamp position per `R-2.4`.
-- Enemies: custom collision (`R-2.9`). The steering model (`R-11.8`) samples a forward probe of `AVOID_PROBE_M` against `LAYER_WORLD`; the probe queries the static grid (§3.3). If blocked, a tangential component toward the freer side is added. Walkable ramps have a slope limit of `MAX_WALKABLE_SLOPE_DEG = 40°` `[DEFAULT — see OPEN-QUESTIONS Q-W2]`; the generator rejects ramps steeper than this so enemies and the player can both ascend them without special logic.
+- Enemies: custom collision (`R-2.9`). The steering model (`R-11.8`) samples a forward probe of `AVOID_PROBE_M` against `LAYER_WORLD`; the probe queries the static grid (§3.3). If blocked, a tangential component toward the freer side is added. Walkable ramps have a slope limit of `MAX_WALKABLE_SLOPE_DEG = 40°` `[DEFAULT — see §Deferred item 2]`; the generator rejects ramps steeper than this so enemies and the player can both ascend them without special logic.
 - Enemy-vs-enemy separation (`R-11.8`) is unaffected by obstacles; only the world probe is.
 
 ### 5.4 Line of sight
@@ -538,12 +538,12 @@ Per `R-13.5` and `R-18.12`, on region teardown:
 | Item | Fate | Rule |
 |---|---|---|
 | Alive enemies | despawned (region-scoped state reset), no reward | `R-13.5` |
-| Summons | despawned (region-scoped entities) | `R-13.5`, `R-5.16`, `[DEFAULT — see OPEN-QUESTIONS Q-W3]` |
+| Summons | despawned (region-scoped entities) | `R-13.5`, `R-5.16`, `[DEFAULT — see §Deferred item 3]` |
 | Uncollected XP orbs | despawned with the region; **their XP is lost** | `R-18.12` |
 | Already-collected / banked XP | kept; banked XP is never lost | `R-9.7` |
 | Essence from kills | already banked at kill time, kept | `R-9.3`, `R-15.4` |
-| Uncollected heal globes | despawned (a pickup, like orbs) | `R-18.12` by analogy, `[DEFAULT — see OPEN-QUESTIONS Q-W3]` |
-| Active player status effects | cleared at the boundary (tied to the dead region's combat state) | `[DEFAULT — see OPEN-QUESTIONS Q-W4]` |
+| Uncollected heal globes | despawned (a pickup, like orbs) | `R-18.12` by analogy, `[DEFAULT — see §Deferred item 3]` |
+| Active player status effects | cleared at the boundary (tied to the dead region's combat state) | `[DEFAULT — see §Deferred item 4]` |
 | Obstacles/hazards of the old region | torn down with the arena | `R-13.5` |
 
 Note the deliberate asymmetry the rulebook already fixes: **uncollected orbs are lost, banked progress is not** (`R-18.12` vs `R-9.7`). The player is therefore incentivised to sweep orbs during the `INTER_WAVE_PAUSE_S` gap (`R-11.17`) and before portal activation, which is the intended pickup-hygiene beat.
@@ -566,7 +566,7 @@ Note the deliberate asymmetry the rulebook already fixes: **uncollected orbs are
 | 6 | Apply region difficulty step for regions 2 and 3 (`R-1.10`) | 0 | sim (`D` recomputed, `R-11.5`) |
 | 7 | Emit `RegionTransitionCompleted`; session → `RUN_ACTIVE`; new `REGION_ENTER` | 0 | sim event |
 
-An optional `REGION_TRANSITION_FADE_S = 1.0` s visual fade brackets steps 3–6; it is presentation-only and never gates sim progress (the sim does not wait on render). `[DEFAULT — see OPEN-QUESTIONS Q-W5]`.
+An optional `REGION_TRANSITION_FADE_S = 1.0` s visual fade brackets steps 3–6; it is presentation-only and never gates sim progress (the sim does not wait on render). `[DEFAULT — see §Deferred item 5]`.
 
 ### 10.2 What is preserved, what resets
 
@@ -579,7 +579,7 @@ Per `R-13.5`, the boundary is a strict split:
 | Essence banked so far (`R-13.5`, `R-15.4`) | Region hazards and obstacles |
 | Owned abilities, passives, ultimate, their levels, evolution state (`R-13.5`) | Boss FSM (`R-13.5`) |
 | Per-ability cooldowns and cooldown-in-progress (`R-5.17`, `R-13.5`) | Summons (`R-13.5`) |
-| Ultimate cooldown state (`R-5.17`) | Active player status effects (`[DEFAULT — see OPEN-QUESTIONS Q-W4]`) |
+| Ultimate cooldown state (`R-5.17`) | Active player status effects (`[DEFAULT — see §Deferred item 4]`) |
 | Pending level-up banked XP (`R-9.7`) | Uncollected orbs and pickups (`R-18.12`) |
 | Permanent-upgrade-derived stats (frozen at run start, `R-18.15`) | Static geometry of the old region (`R-13.5`) |
 
@@ -724,11 +724,13 @@ R-IDs in `01-core-rules.md` that touch the world but are **owned elsewhere** and
 
 ## Deferred (needs a decision)
 
-1. **`PLAYER_ONLY_SURFACE_MAX_DWELL_S` (§4.4).** Introduced here at `20.0` s to bound anti-cheese on an `enemyReachable = false` surface. The MVP never sets the flag false, so the value is inert. Minimal default: `20.0` s; promote to `01-core-rules.md` only if a future region uses the flag. `[DEFAULT — see OPEN-QUESTIONS Q-W1]`
-2. **`MAX_WALKABLE_SLOPE_DEG` (§5.3).** Introduced at `40°` so both the player capsule (Rapier) and enemy steering can ascend ramps without special logic. Needs a decision if a region wants steeper traversal (would require an enemy climb behavior module). `[DEFAULT — see OPEN-QUESTIONS Q-W2]`
-3. **Summon and heal-globe fate at a region boundary (§9.6).** `R-13.5` lists "alive enemies" as reset but does not name summons or pickups. Minimal default: summons despawn (region-scoped, `R-5.16`) and uncollected heal globes despawn like orbs (`R-18.12` by analogy). Needs a decision if the design wants summons to persist across regions. `[DEFAULT — see OPEN-QUESTIONS Q-W3]`
-4. **Player status-effect persistence across a region boundary (§10.2).** `R-13.5` names "build, level, XP, Essence, cooldowns" as preserved and "alive enemies, hazards, wave index, boss FSM" as reset; it is silent on the player's live status effects. Minimal default: clear all player status instances at the boundary (they originate from the dead region's combat). Needs a decision if DoT builds should carry debuffs forward (unlikely, since the player is the debuffer). `[DEFAULT — see OPEN-QUESTIONS Q-W4]`
-5. **`REGION_TRANSITION_FADE_S` (§10.1).** Introduced at `1.0` s as a presentation-only fade bracket. It never gates sim progress. Minimal default: `1.0` s, owned by `09-presentation.md`; not a sim constant. `[DEFAULT — see OPEN-QUESTIONS Q-W5]`
+> **Pointer defect, corrected 2026-10-31.** Items 1–5 were previously marked `[DEFAULT — see OPEN-QUESTIONS Q-W1]` … `Q-W5`, naming a file that does not contain them: `OPEN-QUESTIONS.md` defines only `Q-1`–`Q-16`, and `Q-W1`–`Q-W5` appeared nowhere in the design set outside these citations. The `Q-W*` form also matched neither the charter's `Q-n` convention (`DESIGN-CHARTER.md` §3) nor any bare form, so the reader could neither follow the pointer nor grep the ID. **The decisions themselves were never missing** — they are the items below, each with its default and rationale. Only the pointer was broken, and it now resolves to this section. If any of these should become global rather than document-local, the correct move is to mint a `Q-n` entry in `OPEN-QUESTIONS.md`; that file is owned elsewhere and no ID has been minted for these five.
+
+1. **`PLAYER_ONLY_SURFACE_MAX_DWELL_S` (§4.4).** Introduced here at `20.0` s to bound anti-cheese on an `enemyReachable = false` surface. The MVP never sets the flag false, so the value is inert. Minimal default: `20.0` s; promote to `01-core-rules.md` only if a future region uses the flag. *Decision recorded here; the earlier `Q-W1` pointer was unresolvable and is withdrawn (§Deferred heading note).*
+2. **`MAX_WALKABLE_SLOPE_DEG` (§5.3).** Introduced at `40°` so both the player capsule (Rapier) and enemy steering can ascend ramps without special logic. Needs a decision if a region wants steeper traversal (would require an enemy climb behavior module). `[DEFAULT — see §Deferred item 2]`
+3. **Summon and heal-globe fate at a region boundary (§9.6).** `R-13.5` lists "alive enemies" as reset but does not name summons or pickups. Minimal default: summons despawn (region-scoped, `R-5.16`) and uncollected heal globes despawn like orbs (`R-18.12` by analogy). Needs a decision if the design wants summons to persist across regions. `[DEFAULT — see §Deferred item 3]`
+4. **Player status-effect persistence across a region boundary (§10.2).** `R-13.5` names "build, level, XP, Essence, cooldowns" as preserved and "alive enemies, hazards, wave index, boss FSM" as reset; it is silent on the player's live status effects. Minimal default: clear all player status instances at the boundary (they originate from the dead region's combat). Needs a decision if DoT builds should carry debuffs forward (unlikely, since the player is the debuffer). `[DEFAULT — see §Deferred item 4]`
+5. **`REGION_TRANSITION_FADE_S` (§10.1).** Introduced at `1.0` s as a presentation-only fade bracket. It never gates sim progress. Minimal default: `1.0` s, owned by `09-presentation.md`; not a sim constant. `[DEFAULT — see §Deferred item 5]`
 6. **Hazard `movementEffect` (§6.1).** The field is reserved and unused; the MVP's two hazards deal damage only (`R-2.6`). A movement-affecting hazard (slippery ice, sticky bog) needs a rule in `01-core-rules.md` before the field is defined. Deferred.
 7. **Decorative interactives that mutate run state (§2.3, §6.6).** The MVP's interactives are pure landmarks. Any future interactive object with a gameplay effect (a lever, a shrine) must become gameplay-authoritative and cite a rule; none exists in the MVP. Deferred.
 8. **Per-region camera biases (§2.2 `cameraBiases`).** Only `R-4.6`'s boss framing is defined. Region-specific camera hints (e.g. opening a vista on entry) are undecided and default to none. Deferred.
