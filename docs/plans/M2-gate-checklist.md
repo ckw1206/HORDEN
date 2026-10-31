@@ -131,3 +131,42 @@ table; health/death/DYING pooling."*
    through a separate collision-layer test, because the collision system's world geometry is not built.
 6. **Nothing is pushed.** M2 is not push-eligible: condition 3 (browser evidence) is unmet and the
    review round has not run.
+
+
+---
+
+## The §11.3 harness — what is now measured, and what is still owed
+
+**Built (T30, `oc/task-30`, not yet merged):** `src/sim/snapshot/` (`publishRenderSnapshot`, the
+`02` §9.1 producer `02` §3.1's accumulator loop calls), `src/core/perf` (the write-only `PerfCounters`
+`13` §11.2 puts in L0), `src/render/harness/`, and the L6 sim-driving composition at
+`src/app/dev/feel-harness.ts`. Suite **549 → 580 tests / 62 files**.
+
+**The render is real, and I measured it rather than inferring it.** T30 could not view its own
+screenshots (no image input); **neither can I**, so I decoded the PNGs to raw pixels:
+
+| | damage lab | status lab |
+|---|---|---|
+| distinct colours | **179** | **179** |
+| non-background pixels | `(255,255,255)` × 87,918 on `(13,15,23)` | `(255,255,255)` × 86,714 **+ `(224,209,87)` × 1,400** |
+
+**A blank canvas yields 1 distinct colour.** These yield 179 with tens of thousands of lit pixels, and
+**the yellow status tint appears only in the status lab** — so the two labs render genuinely different
+things rather than the same frame twice. **The harness's rendering half is verified.**
+
+**Still owed before this row can be called met:**
+
+1. **`pnpm feel --lab …` must exit 0.** Measured: **exit 124 (timeout)** — it launches a blocking Vite
+   dev server. T30b fixes the entry point.
+2. **The `PerfCounters` write-only rule has no check.** I proved it: a sim system reading and branching
+   on a counter leaves **all 24 architecture tests passing**. `AGENTS.md` §3 makes writing that check
+   part of the change. T30b.
+3. **The evidence must be committed.** The PNGs are in gitignored `artifacts/playtest/`; they move to
+   `docs/evidence/M2/`.
+4. **The browser spec's vacuity check must be able to fail.** Its assertion is `size > 0`, which a
+   **blank** 14 KB PNG passes. It becomes a pixel-derived metric with a control that changes it.
+
+**The judged thing stays owner-accepted.** `14` §15.5's M2 row is capture-only by design — *does a hit
+read?* is not machine-checkable. **Even with every fix above, M2's browser evidence is
+"captured and pixel-verified", not "verified to feel right."** The gate wording says that and does not
+imply more.
