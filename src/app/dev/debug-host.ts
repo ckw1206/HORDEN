@@ -21,6 +21,7 @@ import { POOL_CAPACITIES } from "@/sim/ecs/pools";
 import { RNG_STREAM_NAMES, type RngStreamSet } from "@/core/rng";
 import type { InputFrame } from "@/core/input";
 import {
+  firstDivergence,
   hex64,
   type DebugEntityCount,
   type DebugHashDiff,
@@ -65,7 +66,8 @@ export function buildDebugViewModel(
   baselineTrace: readonly DebugHashedField[] | null = null,
 ): DebugViewModel {
   const trace = buildHashedFieldTrace(sim.world, DEV_PROGRESSION);
-  const diff = baselineTrace === null ? null : firstDiff(baselineTrace, trace);
+  const diff: DebugHashDiff | null =
+    baselineTrace === null ? null : firstDivergence(baselineTrace, trace);
 
   const streams = sim.world.rng as unknown as Pick<RngStreamSet, "peekState">;
   const streamStates: DebugStreamState[] = RNG_STREAM_NAMES.map((name) => ({
@@ -100,32 +102,6 @@ export function buildDebugViewModel(
     hashedFields: trace,
     diff,
   };
-}
-
-/** Find the first divergence between two traces, naming path, system and both values. */
-function firstDiff(
-  a: readonly DebugHashedField[],
-  b: readonly DebugHashedField[],
-): DebugHashDiff | null {
-  const len = Math.min(a.length, b.length);
-  for (let i = 0; i < len; i += 1) {
-    const fa = a[i]!;
-    const fb = b[i]!;
-    if (fa.path !== fb.path || fa.value !== fb.value) {
-      return { path: fa.path, system: fa.system, a: fa.value, b: fb.value };
-    }
-  }
-  if (a.length !== b.length) {
-    const longer = a.length > b.length ? a : b;
-    const extra = longer[len]!;
-    return {
-      path: extra.path,
-      system: extra.system,
-      a: a.length > b.length ? extra.value : "—",
-      b: b.length > a.length ? extra.value : "—",
-    };
-  }
-  return null;
 }
 
 /** The host plus the dev-only extras the tests and the diff view need. */

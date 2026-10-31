@@ -269,12 +269,14 @@ src/
 │   ├── components/                # shared React components
 │   ├── store/                     # Zustand UI stores (UI-only state)
 │   ├── sim-bridge/                # publishes the UI projection into ui/store (L2→L5 seam, LAY-1)
+│   ├── debug/                     # dev overlay: read-only DOM/HTML panel over the L5 view-model (M1)
 │   └── theme/                     # Tailwind tokens
 │
 └── app/                           # L6 — composition root (the only place all layers meet)
     ├── main.tsx                   # Vite entry
     ├── App.tsx                    # providers + routing
     ├── routes/                    # hub route, run route
+    ├── dev/                       # dev entry: fixture loader + debug host + step/pause controls (M1)
     └── run/                       # builds SimDeps, starts SimLoop, binds sim+render+ui+services
 ```
 
@@ -449,10 +451,12 @@ Each module: its layer, its one-line responsibility, its **public exports** (the
 | `ui/overlays` | L5 | Level-up, pause, results, boss bar | `LevelUpOverlay`, `PauseOverlay`, `ResultsOverlay` | `ui/store`, `ui/components` | `05` §4–6 |
 | `ui/components` | L5 | Shared React components | component library | `ui/theme` | `03` house style |
 | `ui/store` | L5 | Zustand UI stores (UI-only state) | `useUiStore`, selectors | `core/events` (types) | `02` §9 |
+| `ui/debug` | L5 | Dev overlay: read-only DOM/HTML panel + hash-diff view over the L5 view-model (never the sim) | `renderDebugOverlay`, `firstDivergence`, `DebugViewModel`, `DebugHost` | — (its own module; no `sim`, per IR-5) | `15` §3.2, §5 M1 |
 | `ui/theme` | L5 | Tailwind tokens | theme constants | — | `03` house style |
 | `app/main.tsx` | L6 | Vite entry | — | `app/App` | `02` §1 |
 | `app/App.tsx` | L6 | Providers + routing | `App` | `app/routes`, all | `02` §1 |
 | `app/routes` | L6 | Hub route, run route | `HubRoute`, `RunRoute` | `ui/*`, `app/run` | `02` §1 |
+| `app/dev` | L6 | Dev entry: fixture loader, debug host (drives `stepSimulation`), step/pause/advance controls, dev-flag gate | `createDebugHost`, `mountDevOverlay`, `buildFixtureSim` | `sim/index`, `sim/hash`, `sim/ecs/pools`, `ui/debug`, `core/*` | `15` §3.2, §5 M1 |
 | `app/run` | L6 | Builds `SimDeps`, starts `SimLoop`, binds sim+render+ui+services | `startRun` | **all layers** | `02` §1, this doc §10 |
 
 > **LAY-1 — the projection push is at L5, not L3.** The table above originally sited `services/sim-bridge` at L3 while listing `ui/store` among its imports. Both halves cannot hold: L3 may not import L5, and this document's own `services-no-render-ui-app` rule (§6.1) rejects it as `severity: "error"`. The push is therefore **`ui/sim-bridge` (L5)**, recorded as **C19** in §3.3. Its reach into `sim` is a *type-only* import of `UiProjection` from `sim/index`, sanctioned by the appended **IR-5a** (§5); the sim publishes the projection unchanged and is unaware of the bridge. `02` §9.2 ("L3/L5") and `08` §1.1 ("`services/sim-bridge`") are the stale side and conform to this document.
@@ -483,6 +487,7 @@ The sibling traceability tables disagreed on ownership or naming in the followin
 | C18 | Where the level-up FSM lives | `05` → `sim/progression/levelUp.ts`; `02` → the session FSM owns all phases | The level-up FSM is a **sub-FSM nested inside** the session FSM: `sim/progression/level-up.ts`, entered/left by `sim/session/session-fsm.ts`. Both docs are satisfied. |
 | C19 | **Where the projection push lives** (LAY-1) | `02` §9.2 → "a dedicated `simBridge` in **L3/L5**"; `08:4,26` → `services/sim-bridge` (L3); this doc §2.3 → `services/simBridge/` | Canonical **`ui/sim-bridge` (L5)**, `src/ui/sim-bridge/`. A module that writes `ui/store` must *be* at or above `ui`; sited at L3 it is an upward import against IR-3 and this doc's own `services-no-render-ui-app` rule (§6.1). `services/sim-bridge` never exists. The bridge imports `sim/index` **types only** (`UiProjection`, via the new IR-5a). `02`, `08` and §2.3 are the stale side. |
 | C20 | **The start screen's home** | `08` §2.5 → `ui/start` (mounted by `app/App.tsx`, **outside `RouterProvider`**); no claim in this doc | Canonical **`ui/start` (L5)**, `src/ui/start/`. This doc's `ui/` subtree (§3.1) previously listed seven children and omitted it, so a sibling doc named a module this map did not declare. (a) is taken over (b): `Start` is not a hub screen — it renders **before any route** and is not a member of the `HubScreen` union, so the §3.1 rule "*Each directory … has one job*" would be broken by folding it into `ui/hub`, whose one job is the *routed* hub stack. The tree (§3.1) and the annotated table (§3.2) are amended in the same change; IR-5's `ui-no-sim` rule already binds `^src/ui/` unqualified, so the new directory needs no new dependency-cruiser rule. |
+| C21 | **The dev overlay's two paths** (`OPEN-QUESTIONS` `Q-18`) | `15` §3.1/§3.2/§5 M1 → `src/ui/debug/**` (L5) and `src/app/dev/**` (L6); **no claim in this doc** (its §3.1 listed neither) | Canonical **`ui/debug` (L5)** and **`app/dev` (L6)**, as ordinary children of the existing paths. `15` M1 named both write scopes while this doc's tree omitted them — the same defect class C20 closed. The **smallest reversible option** is taken (`AGENTS.md` §8; `Q-18`'s recorded default): both are ordinary children, they change **no layer and no boundary rule**, and the existing `ui-no-sim` (`^src/ui/`) and `app-*` rules already bind them unqualified, so no new dependency-cruiser row is added. The overlay is **DOM/HTML reading the L5 view-model, never `sim`** (`15` §3.2), which is exactly why it belongs at L5 and not at a layer that may reach sim. The tree (§3.1) and the annotated table (§3.2) are amended in the same change. |
 
 > **Stale-reference audit of C1–C19 (measured, not estimated).** Resolutions C1–C19 are binding, but the losing sibling's text was never corrected. Re-derived against this document's canonical spellings, **51 sites in 7 documents** still named the old path or casing — none of them are in this document. **8 of those 51 were corrected in the same change that was already editing the offending sentence for other reasons** (`13`'s C8 sites, below); the remaining **43 sites in 6 documents** are *not* corrected here, because each consumes a path this document owns and the correction belongs to one pass over the siblings, not to nineteen scattered edits. Per-document count, keyed by resolution ID:
 >
