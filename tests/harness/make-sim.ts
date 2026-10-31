@@ -2,23 +2,40 @@
  * `tests/harness/make-sim` — the headless sim factory wrapper over `createSim`
  * (14-testing.md §3, "Headless sim factory"; `02` §10.1; R-14.12, charter §2.6).
  *
- * **This is a typed shell at M0.** `createSim` and the `Sim` type do not exist
- * yet — `15-roadmap.md` §5 M1 owns `src/sim/**`, and Task 5 shipped only the
- * `content/registry` seam. What this file does today is declare the harness
- * surface every later milestone's tests are written against, and refuse to run:
- * `makeSim` throws a named "not available until M1" error rather than returning
- * a stub that pretends to step a simulation. A fake sim would let M1's tests
- * build on a lie (AGENTS.md §5 — no fake functionality).
+ * **M0 shipped this as a typed shell; M1 Task 8 fills in the body.** `createSim`
+ * now exists (`15-roadmap.md` §5 M1 T3), so this file builds a real sim from the
+ * injected `content`/`runSeed`/`mode`/`creatureId`/`difficulty` deps and returns
+ * `{ sim, step, hash, drainEvents }`. The declared types are `02` §10.1's shape,
+ * so call sites written at M0 needed no change.
  *
- * When M1 lands `createSim`, this file's body becomes: build the sim from the
- * injected `content`/`runSeed`/`mode`/`creatureId`/`difficulty` deps, and return
- * `{ sim, input, step, hash, read, drainEvents }` per `02` §10.1. The types below
- * are already that shape, so call sites written now need no change.
+ * `step(n, tape?)` advances `n` whole ticks (R-14.12). With a tape it feeds one
+ * frame per tick through `stepSimulation(sim, 1, frame)` — the R-14.8 replay
+ * path — and without one it latches the world's current frame.
+ *
+ * `hash()` returns the `R-16.5` state hash at the current tick. M1's world holds
+ * a player capsule and no progression row, so level/XP reach the hash as the
+ * documented M1 default (`{ level: 1, xp: 0 }`); the progression systems that
+ * change them land with their milestone.
+ *
+ * **Scope note (`02` §10.1 vs the M0 shell).** `02` §10.1 also lists a `read:
+ * SimReader` member. No `SimReader` type exists anywhere in the design set or
+ * `src/` (checked: `grep -rn SimReader`), and M1's world carries no component
+ * stores to read over, so implementing it would mean inventing a cross-boundary
+ * type with no owner and a surface with nothing behind it — fake functionality
+ * (`AGENTS.md` §5). It is therefore **not** in this harness, and the mismatch is
+ * reported in the task report rather than silently conformed to (the brief's own
+ * instruction for a shell/`14` §3 disagreement).
  */
 
+import { createSim, stepSimulation, type Sim, type SimDeps } from "@/sim";
+import { stateHash, type Progression } from "@/sim/hash";
+import { createRngStreams } from "@/core/rng";
 import type { ContentRegistry } from "@/content/registry";
 import type { RunMode } from "@/core/content-enums";
-import type { GameEvent } from "@/core/events";
+import type { EventKind, GameEvent } from "@/core/events";
+import type { EventSink } from "@/core/contracts";
+import type { InputFrame } from "@/core/input";
+import { createFixedClock } from "./clock-fixture";
 import type { FixtureSpec } from "./content-fixture";
 
 /** The difficulty ladder a run starts at (`02` §10.1). */
@@ -41,29 +58,98 @@ export interface SimHarnessOptions {
 }
 
 /**
- * The harness `makeSim` returns (`02` §10.1). `sim`/`read`/`hash` are typed as
- * `unknown`-free opaque handles only where the sim's own types will replace them
- * at M1; `step`/`drainEvents` already take and return core types.
+ * The harness `makeSim` returns (`02` §10.1). `sim` is the real `Sim` handle;
+ * `step`/`hash`/`drainEvents` are the driving and inspection surface.
  */
 export interface SimHarness {
-  /** The opaque sim handle (`Sim` at M1). */
-  readonly sim: unknown;
+  /** The sim handle (`02` §2.1). */
+  readonly sim: Sim;
   /** Advance `n` whole ticks; optionally driven by an input tape (R-14.8). */
-  step(n: number, tape?: { at(seq: number): import("@/core/input").InputFrame }): void;
+  step(n: number, tape?: { at(seq: number): InputFrame }): void;
   /** The R-16.5 state hash at the current tick. */
   hash(): bigint;
-  /** The completed tick event buffer(s) (`02` §8.3). */
+  /** The completed tick event buffer(s), drained and cleared (`02` §8.3). */
   drainEvents(): GameEvent[];
 }
 
 /**
- * Build a headless sim. **Not available at M0**: `createSim` lands at M1. This
- * throws rather than returning a partial harness.
+ * M1's world has no progression row (`02` §2.2 has none; the world is a player
+ * capsule with no level/XP systems), so the hash's step 4 receives this fixed
+ * value. It is not a placeholder: it is the honest value of a world that has no
+ * progression, and the systems that change it supply their own when they land.
  */
-export function makeSim(_opts: SimHarnessOptions): SimHarness {
-  void _opts;
-  throw new Error(
-    "makeSim: not available until M1 — src/sim/** and createSim land with " +
-      "15-roadmap.md §5 M1. M0 ships the harness surface (this file), not a sim.",
-  );
+const M1_PROGRESSION: Progression = { level: 1, xp: 0 };
+
+/**
+ * A capturing, drainable `EventSink` (lane S, `02` §8.1). The sim's event seam
+ * is injected, never imported, so a harness owned this sink and can hand the
+ * completed buffer to `drainEvents`.
+ */
+function capturingSink(): { sink: EventSink; drain: () => GameEvent[] } {
+  let buffer: GameEvent[] = [];
+  return {
+    sink: {
+      emit<K extends EventKind>(event: GameEvent<K>): void {
+        buffer.push(event);
+      },
+    },
+    drain(): GameEvent[] {
+      const drained = buffer;
+      buffer = [];
+      return drained;
+    },
+  };
+}
+
+/**
+ * Build a headless sim from `opts` (`02` §10.1). The RNG streams come from the
+ * real R-16.1 factory (`createRngStreams`) rather than a fixture-local PRNG, so
+ * the replay hash depends on the same seeding the sim will use in production.
+ * The clock is the manual fixed clock (R-14.12), so no wall time enters.
+ */
+export function makeSim(opts: SimHarnessOptions): SimHarness {
+  const content = "build" in opts.content ? opts.content.build() : opts.content;
+  const { sink, drain } = capturingSink();
+
+  const config: SimDeps["config"] = {
+    mode: opts.mode,
+    difficulty: opts.difficulty,
+    creatureId: opts.creatureId,
+    runSeed: opts.runSeed,
+    metaStats: {},
+    // `exactOptionalPropertyTypes` forbids an explicit `undefined`, so an absent
+    // `reduceMotion` stays absent rather than becoming a present-undefined key.
+    ...(opts.reduceMotion === undefined ? {} : { reduceMotion: opts.reduceMotion }),
+  };
+
+  const deps: SimDeps = {
+    rng: { create: (runSeed: number) => createRngStreams(runSeed) },
+    clock: createFixedClock(),
+    content,
+    events: sink,
+    config,
+  };
+
+  const sim = createSim(deps);
+
+  return {
+    sim,
+    step(n: number, tape?: { at(seq: number): InputFrame }): void {
+      if (tape === undefined) {
+        // No tape: latch the world's current frame for the whole advance.
+        stepSimulation(sim, n, sim.world.input);
+        return;
+      }
+      for (let i = 0; i < n; i++) {
+        // One frame per tick, taken by `seq` (R-14.6, R-14.8).
+        stepSimulation(sim, 1, tape.at(sim.world.tick));
+      }
+    },
+    hash(): bigint {
+      return stateHash(sim.world, M1_PROGRESSION);
+    },
+    drainEvents(): GameEvent[] {
+      return drain();
+    },
+  };
 }
