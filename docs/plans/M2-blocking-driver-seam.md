@@ -246,3 +246,63 @@ mechanism will be in place for them.
 report instead of explaining away, and by my then asking *"why can't the hash move?"* rather than
 *"is the hash green?"* **The question that finds this class of defect is never "does the check pass" but
 "what would have to be true for this check to be able to fail?"**
+
+
+---
+
+## D3 FIXED — verified (T28, merged `cd19a1f`)
+
+| Check | Before | After |
+|---|---|---|
+| `world.stores.byName.size` in a real `createSim` world | **0** | **3** |
+| per-`World` `WeakMap`s in `src/sim/systems/**` | 3 | **0** |
+| stores the `R-16.5` fold can actually read | **none** | `Health` |
+| golden tape `R-16.5` hash | `353564766270783595` | **`17164223037213931960`** — the hash **moved** |
+| `pnpm run test:determinism` | 13 | **17** |
+
+**Coordinator verification, by the mutation that matters:** removing `["Health", …]` from
+`createM2ComponentStores()` (`src/sim/combat/component-stores.ts:40`) fails **4 tests**, including *"a
+damaged world and an undamaged world at the same tick hash differently."* The fold is load-bearing.
+
+**The golden hash moving is the evidence that matters most** — it is the first time the tape has been
+able to reach component state at all, and T27's byte-identical regeneration was the red flag that led
+here.
+
+## The one gap T28 named instead of forcing (requirement 10), and it is the right call
+
+`Projectile` and `StatusEffects` are now **in** `byName` and shared by their systems (no WeakMap), but
+**the fold does not yet hash them.** T28's reasons, which I verified as sound:
+
+- `Projectile.pos`/`vel` are `Vec3` objects and `foldValue` throws on a nested non-array object.
+- `StatusEffects.instances` is an array of 9-field records — effectively a schema decision.
+- `ProjectileStore` wraps `sim/ecs/pools`' `Pool`, which exposes `forEachLive` but **no slot index or
+  `get(index)`**, so a store-level read needs a Pool surface change.
+
+**It declined to invent a lossy `pos`/`vel` scalar projection, explicitly because a lossy projection
+would let two divergent runs collide** — which is the correct instinct: a hash that cannot distinguish
+two different states is worse than a known gap.
+
+**The gap is checked, not silent.** `tests/determinism/combat-state-hash.test.ts` asserts the folded M2
+set is **exactly `["Health"]`** and fails if it changes in either direction — so it cannot widen quietly,
+and it will fail loudly when a later task folds the other two. That is `02` line 412's *"no silent
+omissions"* satisfied by a test.
+
+**Follow-up filed (Q-26):** fold `Projectile` and `StatusEffects` — needs `foldValue` to handle nested
+objects and `Pool` to expose a slot-indexed read. **Not M2's to fix; it is a hash-layer and pool-layer
+change.** Left open and visible.
+
+## M2 gate position after D2 + D3
+
+| `15` §5 requirement | State |
+|---|---|
+| Combat executes via the public sim API | **met** (T27, non-vacuous) |
+| Combat state deterministic **and hashed** | **met for `Health`; `Projectile`/`StatusEffects` still unfolded (Q-26)** |
+| Rules obey the rulebook headlessly | met for the 44 M2 owns, each mutation-verified |
+| Visible in the §11.3 harness | **NOT met — not built** (T26 blocked; see below) |
+| §11.5 playtest rows, owner-accepted | not produced |
+
+**The harness (T26) is now the last M2 blocker, and T28 unblocked part of it.** T26's four blocking
+claims, re-checked after T28: the driver seam **is** fixed; the combat stores **are** now reachable
+through `world.stores.byName`; but there is still **no `RenderSnapshot` producer** and **no
+`PerfCounters` struct**. Those two remain, and they are roadmap-ownership questions (`Q-27`), not
+implementation details.
