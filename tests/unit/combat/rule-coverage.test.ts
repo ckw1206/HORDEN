@@ -148,4 +148,17 @@ describe("rule-coverage checker (15 §5)", () => {
     expect(report.uncovered, `uncovered R-8 IDs: ${report.uncovered.join(", ")}`).toEqual([]);
     expect(report.covered).toHaveLength(11);
   });
+
+  it("R-5.8/R-5.9/R-5.10/R-5.11 (T25): the projectile scope is fully covered against the real test tree", () => {
+    // Task 25 extends the existing checker (it does not fork it): the four R-5
+    // IDs projectile motion, lifetime, spread and pierce own must each have a
+    // naming test. `report` is the same code path the standalone gate uses.
+    const report = reportFromDisk(repoRoot, {
+      scope: (id) => id === "R-5.8" || id === "R-5.9" || id === "R-5.10" || id === "R-5.11",
+    });
+    expect(report.uncovered, `uncovered projectile IDs: ${report.uncovered.join(", ")}`).toEqual(
+      [],
+    );
+    expect(report.covered).toEqual(["R-5.8", "R-5.9", "R-5.10", "R-5.11"]);
+  });
 });

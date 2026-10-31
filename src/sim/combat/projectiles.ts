@@ -1,0 +1,462 @@
+/**
+ * `sim/combat/projectiles` — the projectile record, its pool, the `R-5.8` motion
+ * order, the `R-5.9` lifetime/hard cap, the `R-5.10` spread fan and the `R-5.11`
+ * collision/pierce bookkeeping (`03-combat.md` §6–§7, `10-modules.md` §3.3's
+ * `sim/combat/projectiles` row; task 25).
+ *
+ * **One file, one job.** This module owns projectile lifecycle and the
+ * per-projectile hit set. It reads the broad phase through `sim/spatial` (never
+ * modifies it) and uses the narrow-phase sphere test `sim/combat/collision`
+ * already owns; it never imports `sim/systems`, `render`, `ui` or `three`
+ * (`AGENTS.md` §3, `sim` never imports those).
+ *
+ * **Motion order is normative (`R-5.8`).** Per tick, in this exact order:
+ * (1) homing steer, (2) integrate `position += velocity × dt`, (3) resolve
+ * collision, (4) decrement `lifetimeTicks` and despawn at zero. Steering
+ * **before** integration means a projectile cannot turn and move in the same
+ * tick using the post-move position — the order is pinned by a discriminating
+ * test (`tests/unit/combat/projectiles.test.ts` asserts both values). Gravity
+ * applies only when `ballistic` is true (`GRAVITY_MPSS`, `R-3.5`).
+ *
+ * **Determinism (`AGENTS.md` §4, R-2.11, R-16.4).**
+ * - The hit set is a plain array of packed handles kept **ascending**, iterated
+ *   in that order; no `Set`/`Map`/object-key iteration decides a result.
+ * - Spread jitter is drawn from `STREAM_COMBAT` in ascending projectile-index
+ *   order, so a count-`n` fan consumes exactly `n` draws in a fixed sequence.
+ * - Nothing here reads wall-clock time or a non-seeded random source.
+ *
+ * **No hot-path allocation (`AGENTS.md` §4).** `ProjectilePool.acquire` pops off
+ * a reused free-list of preallocated records, and the motion step mutates the
+ * record in place. The narrow-phase candidate list is a caller-owned buffer the
+ * caller reuses; the step allocates nothing per tick.
+ */
+
+import type { AbilityDefId, EntityHandle } from "@/core/ids";
+import type { Element } from "@/core/content-enums";
+import type { Rng } from "@/core/rng";
+import type { Vec3 } from "@/core/math";
+import { EPS_NORM } from "@/core/math";
+import { TICKS_PER_SECOND } from "@/core/time";
+import type { BehaviorKey } from "@/content/keys";
+import { Pool } from "../ecs/pools/pool";
+import { COLLISION_LAYER, sphereOverlapsCapsuleXZ, type CapsuleXZ } from "./collision";
+
+/** `R-5.8` — the homing turn rate, in radians per second. */
+export const HOMING_TURN_RATE_RAD_PER_S = 3.0;
+
+/** `R-5.9` — the default `lifetimeS` when an ability omits it. */
+export const DEFAULT_PROJECTILE_LIFETIME_S = 3.0;
+
+/** `R-5.9` — the hard maximum lifetime; past this a projectile is despawned. */
+export const DEFAULT_PROJECTILE_MAX_LIFETIME_S = 8.0;
+
+/** `R-5.10` — the fan angle added per extra projectile, in degrees. */
+export const SPREAD_PER_EXTRA_PROJECTILE_DEG = 8;
+
+/** `R-5.10` — the per-projectile jitter bound, in degrees. */
+export const SPREAD_JITTER_DEG = 2;
+
+/** `R-3.5` — gravity, m/s², applied to a ballistic projectile each tick. */
+export const GRAVITY_MPSS = -22.0;
+
+/**
+ * `R-2.7` — the sphere probe radius every projectile uses for its narrow phase.
+ */
+export const PROJECTILE_PROBE_RADIUS_M = 0.15;
+
+/** `R-11.14` — the live-projectile cap; the pool's capacity is this bound. */
+export const MAX_PROJECTILES_ALIVE = 900;
+
+/** Degrees-to-radians, kept local so no transcendental enters a *decision*. */
+const DEG_TO_RAD = Math.PI / 180;
+
+/** One fixed timestep in seconds (`R-1.1`, `TICKS_PER_SECOND = 60`). */
+const DT_S = 1 / TICKS_PER_SECOND;
+
+/** The projectile lifecycle state (`03` §7). */
+export type ProjectileState = "active" | "despawning";
+
+/**
+ * The damage packet a projectile carries (`03` §2's construction-only carries,
+ * minus the defender fields the pipeline resolves). A hit constructs one
+ * `DamageInstance` from these values (`R-6`).
+ */
+export interface ProjectileDamage {
+  /** Step-1 input to the pipeline (`R-6.1`). */
+  baseDamage: number;
+  /** Exactly one element (`R-6.6`). */
+  element: Element;
+  /** `R-6.3` eligible-ness; false for a hazard-like deliverer. */
+  critEligible: boolean;
+  /** `R-7.3`; true for a damage-over-time deliverer. */
+  bypassShield: boolean;
+}
+
+/**
+ * One projectile record (`03` §7's `Projectile`). Field groups trace to `R-5.8`'s
+ * required stores (`position`, `velocity`, `lifetimeTicks`, `pierceRemaining`,
+ * `homingTarget`, `behaviorKind`) plus the packet and hit set `R-5.11`/`R-18.1`
+ * need. `behaviorKind` is a `BehaviorKey` (`content/keys`), never a stringly
+ * branch in another module (`AGENTS.md` §3).
+ */
+export interface Projectile {
+  /** Owning entity, for provenance and cap accounting (`R-11.14`). */
+  ownerHandle: EntityHandle;
+  /** Which faction this projectile damages (`R-2.8`). */
+  ownerFaction: "player" | "enemy";
+  /** The ability that emitted it; `null` for a test/unknown emitter. */
+  abilityId: AbilityDefId | null;
+  /** `R-5.8`'s registry key. */
+  behaviorKind: BehaviorKey;
+  /** World position, metres. Mutated in place by the integrate step. */
+  position: Vec3;
+  /** World velocity, m/s. Mutated in place by steer/integrate. */
+  velocity: Vec3;
+  /** `R-2.7`'s probe radius. */
+  probeRadius: number;
+  /** Ticks left before the soft despawn (`R-5.9`). */
+  lifetimeTicks: number;
+  /** Ticks lived so far, for the `R-5.9` hard cap. */
+  ageTicks: number;
+  /** `R-5.11`: unit hits still allowed. Init = the ability's `piercing`. */
+  pierceRemaining: number;
+  /** `R-5.8`: the entity to steer toward, or `null` for straight/ballistic. */
+  homingTarget: EntityHandle | null;
+  /** True when gravity applies (`R-5.8`). */
+  ballistic: boolean;
+  /** `R-5.11`/`R-18.1`: packed handles already damaged, **ascending**. */
+  hitHandles: EntityHandle[];
+  /** The damage packet this projectile lands (`R-6`). */
+  damage: ProjectileDamage;
+  /** Lifecycle state (`03` §7). Not a gameplay input; a pool reset clears it. */
+  state: ProjectileState;
+}
+
+/**
+ * The `R-5.9` hard-cap tick count: a projectile past this many ticks is
+ * hard-despawned regardless of its authored `lifetimeS`. Derived from the rule's
+ * seconds so the number lives once.
+ */
+export const HARD_MAX_LIFETIME_TICKS = Math.round(
+  DEFAULT_PROJECTILE_MAX_LIFETIME_S * TICKS_PER_SECOND,
+);
+
+/** Convert an authored `lifetimeS` into whole ticks (`R-1.1`). */
+export function lifetimeSecondsToTicks(seconds: number): number {
+  return Math.round(seconds * TICKS_PER_SECOND);
+}
+
+/**
+ * The projectile factory the `sim/spatial` grid hands back. Builds a
+ * fully-defaulted record; the pool calls this at construction, never per tick
+ * (`13` §5.4).
+ */
+export function createProjectile(): Projectile {
+  const projectile: Projectile = {
+    ownerHandle: 0 as EntityHandle,
+    ownerFaction: "player",
+    abilityId: null,
+    behaviorKind: "straight",
+    position: { x: 0, y: 0, z: 0 },
+    velocity: { x: 0, y: 0, z: 0 },
+    probeRadius: PROJECTILE_PROBE_RADIUS_M,
+    lifetimeTicks: 0,
+    ageTicks: 0,
+    pierceRemaining: 0,
+    homingTarget: null,
+    ballistic: false,
+    hitHandles: [],
+    damage: { baseDamage: 0, element: "Physical", critEligible: true, bypassShield: false },
+    state: "active",
+  };
+  resetProjectile(projectile);
+  return projectile;
+}
+
+/**
+ * Assign **every** working field of `projectile` its default (`13` §5.2). The
+ * pool calls this on `acquire`, so a recycled slot never leaks a previous life's
+ * steering target, hit set or pierce count. Totality is what the round-trip test
+ * (`14` §9) asserts; a missing line here is the defect that test catches.
+ */
+export function resetProjectile(projectile: Projectile): void {
+  projectile.ownerHandle = 0 as EntityHandle;
+  projectile.ownerFaction = "player";
+  projectile.abilityId = null;
+  projectile.behaviorKind = "straight";
+  projectile.position.x = 0;
+  projectile.position.y = 0;
+  projectile.position.z = 0;
+  projectile.velocity.x = 0;
+  projectile.velocity.y = 0;
+  projectile.velocity.z = 0;
+  projectile.probeRadius = PROJECTILE_PROBE_RADIUS_M;
+  projectile.lifetimeTicks = 0;
+  projectile.ageTicks = 0;
+  projectile.pierceRemaining = 0;
+  projectile.homingTarget = null;
+  projectile.ballistic = false;
+  projectile.hitHandles.length = 0;
+  projectile.damage.baseDamage = 0;
+  projectile.damage.element = "Physical";
+  projectile.damage.critEligible = true;
+  projectile.damage.bypassShield = false;
+  projectile.state = "active";
+}
+
+/**
+ * The projectile pool (`R-11.14`, `R-18.17`). Capacity is the hard cap, so the
+ * pool can never hand out more live projectiles than `MAX_PROJECTILES_ALIVE`;
+ * `acquire` at capacity returns `null` and the caller applies the drop policy.
+ */
+export class ProjectilePool {
+  private readonly pool: Pool<Projectile>;
+
+  constructor(capacity: number = MAX_PROJECTILES_ALIVE) {
+    this.pool = new Pool<Projectile>({
+      capacity,
+      create: createProjectile,
+      reset: resetProjectile,
+    });
+  }
+
+  /** Fixed capacity (`R-11.14`). */
+  get capacity(): number {
+    return this.pool.capacity;
+  }
+
+  /** Live count, the value `R-11.14` compares against the cap. */
+  get liveCount(): number {
+    return this.pool.liveCount;
+  }
+
+  /** Take a reset slot, or `null` at capacity (the drop case). */
+  acquire(): Projectile | null {
+    return this.pool.acquire();
+  }
+
+  /** Return a despawned slot for reuse. */
+  release(projectile: Projectile): void {
+    this.pool.release(projectile);
+  }
+
+  /**
+   * Visit every live slot in ascending slot index (R-2.11). Ascending index is
+   * the deterministic iteration order the update step relies on; no `Map`/`Set`
+   * or key order is consulted (`R-16.4`).
+   */
+  forEachLive(visitor: (projectile: Projectile) => void): void {
+    this.pool.forEachLive(visitor);
+  }
+}
+
+/** The mutable per-tick context a projectile step reads (`R-5.8`, `R-5.11`). */
+export interface ProjectileStepContext {
+  /**
+   * Resolve the capsule-centre of `handle` for a homing steer, or `null` when
+   * the target is dead/despawned (`03` §7: a lost target clears homing and
+   * continues straight). Supplied by the caller so this module never reaches a
+   * component store directly.
+   */
+  readonly capsuleCentreOf: (handle: EntityHandle) => Vec3 | null;
+  /**
+   * The units the sphere probe overlaps this tick, in ascending entity-index
+   * order (`R-2.11`). Gathered by the caller from `sim/spatial`.
+   */
+  readonly unitsInProbe: readonly { readonly handle: EntityHandle; readonly capsule: CapsuleXZ }[];
+  /** Whether the probe overlaps a `LAYER_WORLD` blocker this tick (`R-5.11`). */
+  readonly worldHit: boolean;
+  /** Queue one damage instance against a unit hit (`R-6`). */
+  readonly applyDamage: (projectile: Projectile, target: EntityHandle) => void;
+}
+
+/** Why a projectile stopped; the caller decides pool release. */
+export type ProjectileDespawn = "lifetime" | "hard-cap" | "world" | "pierce" | null;
+
+/**
+ * The `R-5.8` per-tick update, in the rule's written order. Returns the despawn
+ * reason (`null` when the projectile lives on). This is a **pure step over one
+ * record**: it does not iterate the pool, so the caller pins the order and this
+ * function stays unit-testable without a world.
+ *
+ * Order (normative): (1) homing steer, (2) integrate, (3) collide, (4) decrement
+ * lifetime. Gravity is added to `velocity.y` during integration and only when
+ * `ballistic` (`R-5.8`).
+ */
+export function stepProjectile(
+  projectile: Projectile,
+  ctx: ProjectileStepContext,
+): ProjectileDespawn {
+  // (1) Homing steer — rotate velocity toward the target's capsule-centre by at
+  //     most HOMING_TURN_RATE_RAD_PER_S × dt. Done BEFORE integrating, so the
+  //     turn uses the pre-move position and the projectile cannot turn and move
+  //     in the same tick on the post-move position (R-5.8).
+  if (projectile.homingTarget !== null) {
+    steerToward(projectile, ctx.capsuleCentreOf(projectile.homingTarget));
+  }
+
+  // (2) Integrate.
+  if (projectile.ballistic) {
+    projectile.velocity.y += GRAVITY_MPSS * DT_S;
+  }
+  projectile.position.x += projectile.velocity.x * DT_S;
+  projectile.position.y += projectile.velocity.y * DT_S;
+  projectile.position.z += projectile.velocity.z * DT_S;
+
+  // (3) Resolve collision (R-5.11). World hit despawns; unit hit damages once,
+  //     decrements pierce and despawns when it goes negative.
+  if (ctx.worldHit) return "world";
+  const pierceReason = resolveUnitHits(projectile, ctx);
+  if (pierceReason !== null) return pierceReason;
+
+  // (4) Lifetime. R-5.9's hard cap is checked first and wins over the soft
+  //     lifetime: a projectile past DEFAULT_PROJECTILE_MAX_LIFETIME_S is gone
+  //     regardless of its authored lifetimeS.
+  projectile.ageTicks += 1;
+  if (projectile.ageTicks >= HARD_MAX_LIFETIME_TICKS) return "hard-cap";
+  projectile.lifetimeTicks -= 1;
+  if (projectile.lifetimeTicks <= 0) return "lifetime";
+  return null;
+}
+
+/**
+ * Rotate `projectile.velocity` toward `target` by at most the turn rate × dt
+ * (`R-5.8`). A `null` target (lost/dead) clears homing and leaves velocity
+ * straight; a degenerate direction also leaves velocity unchanged rather than
+ * producing NaN (`R-18.18`, `EPS_NORM`).
+ */
+function steerToward(projectile: Projectile, target: Vec3 | null): void {
+  if (target === null) {
+    projectile.homingTarget = null;
+    return;
+  }
+  const toX = target.x - projectile.position.x;
+  const toY = target.y - projectile.position.y;
+  const toZ = target.z - projectile.position.z;
+  const toLen = Math.hypot(toX, toY, toZ);
+  const vLen = Math.hypot(projectile.velocity.x, projectile.velocity.y, projectile.velocity.z);
+  if (toLen < EPS_NORM || vLen < EPS_NORM) return;
+  const desiredX = toX / toLen;
+  const desiredY = toY / toLen;
+  const desiredZ = toZ / toLen;
+  const dot =
+    (projectile.velocity.x / vLen) * desiredX +
+    (projectile.velocity.y / vLen) * desiredY +
+    (projectile.velocity.z / vLen) * desiredZ;
+  // Angle from current heading to the desired heading, clamped to [0, π].
+  const angle = Math.acos(Math.max(-1, Math.min(1, dot)));
+  const maxTurn = HOMING_TURN_RATE_RAD_PER_S * DT_S;
+  if (angle <= maxTurn || angle < EPS_NORM) {
+    projectile.velocity.x = desiredX * vLen;
+    projectile.velocity.y = desiredY * vLen;
+    projectile.velocity.z = desiredZ * vLen;
+    return;
+  }
+  // Move the unit direction along the great circle from current to desired by
+  // the clamped fraction. This is a slerp; no gameplay result depends on a
+  // transcendental *key*, only on the resulting direction.
+  const t = maxTurn / angle;
+  const denom = Math.sin(angle);
+  const s0 = Math.sin((1 - t) * angle) / denom;
+  const s1 = Math.sin(t * angle) / denom;
+  const cx = projectile.velocity.x / vLen;
+  const cy = projectile.velocity.y / vLen;
+  const cz = projectile.velocity.z / vLen;
+  const nx = s0 * cx + s1 * desiredX;
+  const ny = s0 * cy + s1 * desiredY;
+  const nz = s0 * cz + s1 * desiredZ;
+  const nLen = Math.hypot(nx, ny, nz);
+  if (nLen < EPS_NORM) return;
+  projectile.velocity.x = (nx / nLen) * vLen;
+  projectile.velocity.y = (ny / nLen) * vLen;
+  projectile.velocity.z = (nz / nLen) * vLen;
+}
+
+/**
+ * Apply the `R-5.11` unit hits for this tick. A unit whose handle is already in
+ * the hit set is skipped (a single projectile instance damages a given unit at
+ * most once, `R-18.1`); a new hit applies damage, records the handle ascending,
+ * and decrements `pierceRemaining`. Returns `"pierce"` when pierce goes
+ * negative (despawn), else `null`.
+ *
+ * `unitsInProbe` is caller-ordered ascending by handle (`R-2.11`), and the
+ * hit-set insertion keeps the array ascending, so iteration never depends on a
+ * `Map`/`Set` or insertion order (`R-16.4`).
+ */
+function resolveUnitHits(projectile: Projectile, ctx: ProjectileStepContext): ProjectileDespawn {
+  for (const unit of ctx.unitsInProbe) {
+    if (containsHandle(projectile.hitHandles, unit.handle)) continue;
+    if (
+      !sphereOverlapsCapsuleXZ(
+        projectile.position.x,
+        projectile.position.z,
+        projectile.probeRadius,
+        unit.capsule,
+      )
+    ) {
+      continue;
+    }
+    ctx.applyDamage(projectile, unit.handle);
+    insertHandleAscending(projectile.hitHandles, unit.handle);
+    projectile.pierceRemaining -= 1;
+    if (projectile.pierceRemaining < 0) return "pierce";
+  }
+  return null;
+}
+
+/** Whether `handles` (ascending) contains `handle`, by binary search. */
+function containsHandle(handles: readonly EntityHandle[], handle: EntityHandle): boolean {
+  let lo = 0;
+  let hi = handles.length - 1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    const at = handles[mid]!;
+    if (at === handle) return true;
+    if (at < handle) lo = mid + 1;
+    else hi = mid - 1;
+  }
+  return false;
+}
+
+/** Insert `handle` into the ascending `handles` array, keeping it sorted. */
+function insertHandleAscending(handles: EntityHandle[], handle: EntityHandle): void {
+  let at = handles.length;
+  while (at > 0 && handles[at - 1]! > handle) {
+    handles[at] = handles[at - 1]!;
+    at -= 1;
+  }
+  handles[at] = handle;
+}
+
+/**
+ * Compute the `R-5.10` fan angles for a `projectileCount`-projectile emission,
+ * centred on `aimRad`, writing them into `out` in **ascending projectile index**
+ * order. Jitter of up to `SPREAD_JITTER_DEG` per projectile is drawn from
+ * `stream` (the `STREAM_COMBAT` RNG) in that same ascending order, so a count-`n`
+ * fan consumes exactly `n` draws in a fixed sequence (determinism, `AGENTS.md`
+ * §4). Returns how many angles were written (== `count` when `count ≤ out.length`).
+ *
+ * For `count = 5` the outermost projectiles sit at `aim ± 2 × 8° = ±16°`, and
+ * every projectile's angle stays within the fan span plus the ±2° jitter bound.
+ */
+export function emitSpread(aimRad: number, count: number, stream: Rng, out: number[]): number {
+  out.length = 0;
+  if (count <= 0) return 0;
+  const halfSpan = ((count - 1) * SPREAD_PER_EXTRA_PROJECTILE_DEG * DEG_TO_RAD) / 2;
+  const step = SPREAD_PER_EXTRA_PROJECTILE_DEG * DEG_TO_RAD;
+  const jitterSpan = SPREAD_JITTER_DEG * DEG_TO_RAD;
+  for (let index = 0; index < count; index += 1) {
+    // Fan offset by ascending index: index 0 is the most-negative angle, the
+    // last index the most-positive (03 §7: emission order by ascending index).
+    const fan = -halfSpan + index * step;
+    // nextFloat ∈ [0, 1) → jitter ∈ [-jitterSpan, +jitterSpan).
+    const jitter = (stream.nextFloat() * 2 - 1) * jitterSpan;
+    out.push(aimRad + fan + jitter);
+  }
+  return count;
+}
+
+/** `R-2.8`'s layer a projectile of `faction` belongs to (for broad-phase setup). */
+export function projectileLayer(owner: "player" | "enemy"): number {
+  return owner === "player" ? COLLISION_LAYER.PROJECTILE_PLAYER : COLLISION_LAYER.PROJECTILE_ENEMY;
+}
