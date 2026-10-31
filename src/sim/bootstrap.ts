@@ -1,7 +1,11 @@
 /**
  * `sim/bootstrap` — the sim's construction entry point (10-modules.md §3.2,
  * spec `02` §2; `15` §5 M1 T3). It builds the initial `World` from the injected
- * `SimDeps` and exposes the two charter §2.6 entry points:
+ * `SimDeps` and exposes `createSim` (`02` §2.1). Its sibling `sim/step` owns the
+ * other charter §2.6 entry point, `stepSimulation`, and drives the registered
+ * systems; it is separate because driving them needs the `systems/registry`
+ * value, which `sim/bootstrap` may not import (`10` §3.2's dependency table and
+ * the `IR-8` cycle that would follow). Both are re-exported from `sim/index`.
  *
  * ```ts
  * export function createSim(deps: SimDeps): Sim;
@@ -22,8 +26,9 @@
  * randomness source appears in sim code (R-16.3).
  *
  * Scope (`15` §5 M1): the world holds a player capsule and nothing else — no
- * combat, no enemies, no content. `stepSimulation` advances whole ticks only;
- * the fractional accumulator is L3's and is **not** sim state (`02` §3.1).
+ * combat, no enemies, no content. `stepSimulation` (`sim/step`) advances whole
+ * ticks only; the fractional accumulator is L3's and is **not** sim state
+ * (`02` §3.1).
  */
 
 import type { ContentRegistry } from "@/content/registry";
@@ -32,7 +37,7 @@ import type { EventSink } from "@/core/contracts";
 import type { InputFrame } from "@/core/input";
 import type { RngFactory, RngStreams } from "@/core/rng";
 import type { Vec3 } from "@/core/math";
-import { TICKS_PER_SECOND, type SimClock } from "@/core/time";
+import type { SimClock } from "@/core/time";
 import { EntityTable } from "./ecs/entity";
 import { DestroyQueue } from "./ecs/lifecycle";
 import { DamageQueue } from "./combat";
@@ -252,11 +257,6 @@ export interface SimDeps {
 /** The session phase a fresh run starts in (R-1.14). */
 const INITIAL_PHASE: SessionPhase = "RUN_ACTIVE";
 
-/** The phase set in which `runTimeS` advances (R-1.15). */
-function runTimerAdvances(phase: SessionPhase): boolean {
-  return phase === "RUN_ACTIVE" || phase === "BOSS_INTRO";
-}
-
 /**
  * The neutral `InputFrame` a world holds before the first latched frame arrives
  * (`02` §2.2's `input` row). It is a real value, not a placeholder: zero
@@ -309,36 +309,4 @@ export function createSim(deps: SimDeps): Sim {
     events: deps.events,
     targetRequests: [],
   };
-}
-
-/**
- * Advance the sim by `dtTicks` **whole ticks** (charter §2.6, `02` §2.1,
- * R-14.12). `dtTicks` is a tick count, never seconds; the fractional accumulator
- * is L3's and is not sim state (`02` §3.1). A `dtTicks` of 0 is a no-op. A
- * fractional or negative count is rejected rather than rounded, so a caller that
- * passed seconds where ticks are required fails loudly instead of drifting.
- *
- * M1's world holds a player capsule and nothing else, so one tick advances the
- * tick counter, advances the run timer in live phases (R-1.15) and latches the
- * frame (R-14.6). The systems that consume the latched input register later
- * (M1 T4 onward); this entry point is the one they are called from.
- */
-export function stepSimulation(sim: Sim, dtTicks: number, input: InputFrame): void {
-  if (!Number.isInteger(dtTicks) || dtTicks < 0) {
-    throw new RangeError(
-      `stepSimulation: dtTicks must be a whole non-negative tick count, got ${dtTicks}`,
-    );
-  }
-  if (dtTicks === 0) return;
-
-  const { world } = sim;
-  world.input = input;
-
-  for (let i = 0; i < dtTicks; i += 1) {
-    world.tick += 1;
-    // The run timer advances only in the phases R-1.15 allows.
-    if (runTimerAdvances(world.run.phase)) {
-      world.run.runTimeS += 1 / TICKS_PER_SECOND;
-    }
-  }
 }

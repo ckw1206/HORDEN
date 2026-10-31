@@ -12,7 +12,8 @@
 //
 // A barrel re-exports by name only — never `export *` (`10` §4.1) — and carries
 // no logic.
-export { bootstrapSim, createSim, stepSimulation } from "./bootstrap";
+export { bootstrapSim, createSim } from "./bootstrap";
+export { stepSimulation } from "./step";
 export type {
   ComponentStores,
   DeferredQueues,
