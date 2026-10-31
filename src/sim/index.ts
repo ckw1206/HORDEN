@@ -14,6 +14,9 @@
 // no logic.
 export { bootstrapSim, createSim } from "./bootstrap";
 export { stepSimulation } from "./step";
+// The render-snapshot producer (`02` §9.1, §3.1; `15` §11.3). `render` (L4) reads
+// the snapshot it publishes; the harness's driver calls it after a tick batch.
+export { publishRenderSnapshot } from "./snapshot";
 export type {
   ComponentStores,
   DeferredQueues,
