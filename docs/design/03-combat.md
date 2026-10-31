@@ -49,6 +49,11 @@ interface DamageInstance {
   critEligible: boolean;               // R-6.3: false for hazard + DoT ticks
   bypassShield: boolean;               // R-7.3: true for damage-over-time only
   ignoresAttackerPools: boolean;       // R-2.6: true for hazard ticks (no attacker)
+  friendlyFire: boolean;               // R-6.11: true when the relations layer marks source and
+                                       // target as friendly or self. Stage 0 rejects the instance
+                                       // outright — no stages run, no DamageDealt is emitted, and
+                                       // finalDamage stays 0 (R-6.7's floor applies only to an
+                                       // instance "eligible to deal damage at all")
 
   // --- working value (mutated only by pipeline stages) ---
   working: number;                     // the running Dn value, through every stage up to and including 5b
@@ -80,6 +85,19 @@ Justification: instance churn is the highest-frequency allocation in the sim. A 
 The pool is a flat array of preallocated records plus a free-list; `acquire()` pops, `release()` clears all working fields and pushes. Because the pipeline is synchronous and non-recursive (R-18.6 forbids nested damage), the live count at any instant is bounded by the number of hits resolved in the current tick, not by trigger chains. **The exact capacity is a performance tunable owned by `13-performance.md`; this document fixes the mechanism, not the number.** Unlike spawn pools (R-18.4) and the projectile cap (R-11.14), a damage instance is **never silently dropped** on exhaustion — dropping it would lose real damage. On pool exhaustion the system processes the instance from a small overflow arena and counts a profiling event; the pool size is chosen so this never happens in the stress scene (`14-testing.md`).
 
 ---
+
+
+*[amended 2026-10-31]* **`friendlyFire` is the field `R-6.11` requires and this interface previously lacked.**
+`R-6.11` states that *"the player cannot damage the player or their summons. Player-owned summons
+cannot damage each other or the player. Enemy-vs-enemy friendly fire is **off** in the MVP"* — a
+behaviour with no carrier in the interface above, whose flags were described only as
+"crit-eligible, etc." The relations/targeting layer is not this milestone's to build, so the seam is
+the **smallest reversible** one (§8): the layer that resolves relations sets the flag, and **stage 0
+rejects the instance outright** rather than letting it run the pipeline and clamp afterwards. The
+distinction is observable — a rejected instance also emits no `DamageDealt`, which `R-6.6`/`R-6.12`
+require — and rejection is the only reading consistent with `R-6.7`, whose floor applies *"only if the
+instance was eligible to deal damage at all."* Because `finalDamage` stays `0` under rejection, that
+sentence and this field are the same decision stated twice.
 
 ## 3. Damage pipeline
 
