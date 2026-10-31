@@ -455,6 +455,78 @@ describe("sim/hash: the run group's sub-fields agree with 02 §7.4 (F-3)", () =>
 });
 
 /**
+ * `R-16.5` and `02` §7.4's RNG-stream list, **transcribed by hand** from the
+ * design, not derived from `WORLD_FIELD_PLACEMENT.rng.paths`. G-H1 (round 5):
+ * `rng` was the last hashed member with no design transcription — the required
+ * set came from the manifest's own `paths`, so dropping `["STREAM_CHOICE"]` and
+ * its mutator removed both the fold and the requirement in one step, and the RNG
+ * stream state silently stopped being hashed with the tests green. A set derived
+ * from the checked source cannot police it (the F-2 shape); this literal is the
+ * design's list and the manifest must conform to it.
+ *
+ * The design states the list in two places, cited here:
+ *   - `01-core-rules.md` `R-16.5`: "the four gameplay RNG stream states
+ *     (indices 0–3). `STREAM_COSMETIC` is excluded (R-16.1)."
+ *   - `02-simulation.md` §7.4 step 5: "the four gameplay RNG stream states
+ *     (`STREAM_SIM`, `STREAM_COMBAT`, `STREAM_LOOT`, `STREAM_CHOICE`)."
+ * Ordered by `R-16.1` index (0–3), the fold order the design fixes.
+ */
+const DESIGN_RNG_STREAMS: readonly string[] = [
+  "STREAM_SIM",
+  "STREAM_COMBAT",
+  "STREAM_LOOT",
+  "STREAM_CHOICE",
+];
+
+describe("sim/hash: WORLD_FIELD_PLACEMENT.rng agrees with R-16.5 / 02 §7.4 (G-H1)", () => {
+  it("rng.paths lists exactly the design's four gameplay streams", () => {
+    // The direction that catches un-folding (G-H1): drop `["STREAM_CHOICE"]` from
+    // the manifest and this fails, because the design's literal still names it —
+    // the manifest cannot satisfy both the design and the coverage derivation.
+    const paths = WORLD_FIELD_PLACEMENT.rng.paths.map((path) => path[path.length - 1]);
+    expect([...paths].sort()).toEqual([...DESIGN_RNG_STREAMS].sort());
+  });
+
+  it("rng's reader reads only its declared stream paths (the overlap-check skip is safe)", () => {
+    // Requirement 4: the "no two hashed members fold the same location" check
+    // skips entries with a `reader`. That skip is justified **only if** `rng`'s
+    // reader cannot reach another member's data — i.e. it reads `peekState` for
+    // exactly its declared paths and nothing else. Record what it asks for and
+    // assert it is precisely the declared set: a reader that read `budget` or
+    // `run` (or an undeclared stream) would break the premise, and this fails.
+    const world = freshWorld();
+    const asked: string[] = [];
+    const rng = world.rng as unknown as {
+      peekState(name: string): bigint;
+    };
+    const original = rng.peekState.bind(rng);
+    rng.peekState = (name: string): bigint => {
+      asked.push(name);
+      return original(name);
+    };
+
+    const placement = WORLD_FIELD_PLACEMENT.rng;
+    if (!placement.hashed || placement.reader === undefined) {
+      throw new Error("rng must be hashed with a reader");
+    }
+    for (const path of placement.paths) placement.reader(world, path);
+
+    expect(asked).toEqual(placement.paths.map((path) => path[path.length - 1]));
+  });
+
+  it("STREAM_COSMETIC is absent from the fold (R-16.1, R-16.5)", () => {
+    // Requirement 2: the exclusion must be *asserted*, not merely implied by the
+    // manifest happening to omit it. The design side names it in two places; the
+    // manifest side must not fold it and its `paths` must not name it.
+    expect(DESIGN_RNG_STREAMS).not.toContain("STREAM_COSMETIC");
+    const folded = WORLD_FIELD_PLACEMENT.rng.paths.map((path) => path[path.length - 1]);
+    expect(folded, "the cosmetic stream must not be folded (R-16.1)").not.toContain(
+      "STREAM_COSMETIC",
+    );
+  });
+});
+
+/**
  * `02` §2.2's `World` member list, **transcribed by hand** from the design
  * table. F-1: the reviewer's attack added a brand-new `World` member (`probeTop`)
  * and paired it with a mutator moving an already-folded field (`tick`), so the
@@ -493,6 +565,17 @@ describe("sim/hash: WORLD_FIELD_PLACEMENT agrees with 02 §2.2 (F-1)", () => {
     // dishonest path, the F-1 attack's structural form) would make two members
     // fold one location and leave the declared one unfolded. Distinct declared
     // paths rule that out by construction.
+    //
+    // **Why `reader` entries are skipped (requirement 4).** For a plain path the
+    // string IS the world location, so two equal strings are one location. A
+    // `reader` path is a *name the reader resolves*, not a world location: `rng`
+    // declares `["STREAM_SIM"]`, which is not a `world` property at all, so
+    // including it would compare a stream name against `tick`/`run.*` and never
+    // overlap anyway. The skip is safe **because `rng`'s reader reads only
+    // `peekState(path[0])`** — it cannot name another member's data. That premise
+    // is asserted by the "rng's reader reads only its declared stream paths" test
+    // above; if a future reader read elsewhere, that test fails and this skip
+    // would no longer be justified.
     const locations: string[] = [];
     for (const field of Object.keys(WORLD_FIELD_PLACEMENT) as ClassifiedWorldField[]) {
       const placement = WORLD_FIELD_PLACEMENT[field] as WorldMemberPlacement;
