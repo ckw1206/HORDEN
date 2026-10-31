@@ -205,3 +205,70 @@ input from git diff"*. I had copied it before dispatching — so either the copy
 worktree was recreated. **Reviewer 93 recovering the input itself, and saying so, is the behaviour that
 made its review usable**; a reviewer that silently reviewed nothing would have returned a clean verdict
 on an empty range.
+
+---
+
+# Round 2 fix status — `7f7717f`
+
+| Finding | Fix | My independent re-verification |
+|---|---|---|
+| 92-1 coverage 40/51; `R-5.13`/`R-5.14` M2's | **T33** — AoE + trigger ordering implemented | coverage by test name **42/51**, nine remaining all M3's |
+| 92-2 status container survives despawn | **T34** — `StatusStore.remove` called beside the health unlink | dropping `statuses.remove(handle)` fails *"releases a dead entity's statuses so a recycled slot starts clean"* |
+| 92-3 `R-5.14` ordering unimplemented | **T33** — `src/sim/combat/triggers.ts` added | file exists; tests name the rule |
+| 92-4 `Q-23` workaround diverges from the owner | **open** | owner call |
+| 92-5 checklist numbers not reproducible | **fixed** in the checklist itself | 40/51 → 42/51 recorded with the reason |
+| 91-4 `runTimerAdvances` negative direction | **open** (T36 candidate) | — |
+| 91-5 / 93-4 evadable write-only check | **T34** — enforced **structurally** | see below |
+| 91-6 status lab mislabels tick kind | **T34** | see below |
+| 93-1 `RenderSnapshot` non-conformance | **T35 dispatched** | — |
+| 93-6 evidence not byte-reproducible | **T32** (JSON half) + regenerated | JSON re-derivation test, proven non-vacuous |
+| 93-8 per-frame allocation, unstable buffer identity | **T35** | — |
+
+## The two fixes I checked hardest, because both were "fixed" before and were not
+
+### The write-only rule: T34 changed the approach, and that is why it works
+
+T30 shipped **no check**; T30b added a **text scan**; reviewers 91 and 93 independently showed the scan is
+**evadable**; I reproduced it. **T34 stopped patching the scan and made a read impossible by
+construction**: `Sim.perf` is now a `PerfCounterSink` whose only members are **void-returning setters**.
+
+**Verified against the real type**, which is the only test that means anything:
+
+```
+src/sim/combat/health.ts(279,19): error TS2551: Property 'activeEntities' does not exist on type
+  'PerfCounterSink'. Did you mean 'setActiveEntities'?
+```
+
+**This is the third attempt at this rule and the first that holds** — and the reason is that the first two
+enforced it **syntactically** while the rule is **semantic**. A scan enumerates spellings; a type
+enumerates *reachability*. **Worth recording as the general lesson:** when a rule keeps being evaded,
+check whether the enforcement mechanism is at the right level, rather than closing the next spelling.
+
+**One honest caveat:** my *first* mutation test of T34's fix **passed** — because I hand-wrote a fake
+`{ perf: { activeEntities: number } }` annotation instead of using the real `Sim`. **The fake type
+defeated the structural check**, exactly as a fake fixture defeats any test. Re-run against the real
+`Sim`, it fails as it should. *Fifth time this milestone that a mutation needed verifying before its
+result could be believed.*
+
+### The status lab: the fix is visible in the artifact
+
+Before T34 the committed evidence read `tick=30 kind=Poison` twice; the tick at 30 **cannot** be Poison
+(Poison's interval is 60). Measured after:
+
+```
+  tick=30 kind=Burn   targetIndex=10 amount=5      <- Burn's interval IS 30
+  tick=60 kind=Burn   targetIndex=10 amount=5
+  tick=60 kind=Poison targetIndex=10 amount=3      <- both fire at 60, as the intervals predict
+```
+
+**Two statuses with different intervals, each attributed to the right one at the right tick** — and the
+tape was widened to 65 ticks so both actually fire. **The artefact now corroborates the rule instead of
+contradicting it.**
+
+## Round 2 is still NOT closed
+
+`93-1` (`RenderSnapshot` handle + double buffer) is **T35, dispatched**; `91-4` and `92-4` remain open.
+**Per §9 the round ends when a round produces no blocker and no high finding** — so M2 stays
+**not gate-passed**, and the checklist says so.
+
+**Integrated gate `7f7717f`:** lint 0 · typecheck 0 · **72 files / 632 tests** · determinism **24**.
