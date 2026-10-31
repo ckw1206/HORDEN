@@ -19,7 +19,7 @@ import {
 // Validation is a load-time check that names the offending id on failure.
 
 /** A no-op run body; the registry tests never inspect sim state. */
-const noopRun = (_sim: Sim, _input: InputFrame): void => {};
+const noopRun = (): void => {};
 
 /** Build a minimal SystemDef for a test. */
 function def(id: string, order: number, phaseMaskValue: number): SystemDef {
