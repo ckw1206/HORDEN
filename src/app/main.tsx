@@ -16,7 +16,13 @@
  * `src/app/dev/**` graph — including the overlay's marker string — is dropped
  * from the bundle (`15` §5 M1: absent "tree-shaken, not merely hidden"). No
  * Vite input is added (`D-11`).
+ *
+ * The triple-slash reference pulls in `vite/client`'s ambient types for the
+ * `import.meta.env` read below; `tsconfig.json` sets `types: ["node"]`, which
+ * suppresses their automatic inclusion. It is kept here rather than in a new
+ * ambient file so this mount stays inside `main.tsx`.
  */
+/// <reference types="vite/client" />
 import { mountCanvas } from "@/render/scene";
 
 /**

@@ -71,7 +71,12 @@ function panel(root: DebugDomRoot, title: string, rows: readonly string[]): Debu
   const heading = doc.createElement("h3");
   heading.textContent = title;
   section.appendChild(heading);
-  for (const row of rows) {
+  // An empty list gets an explicit note row rather than a bare header, so an
+  // affordance with nothing behind it is *labelled*, not silently blank
+  // (AGENTS.md §5). M1 registers no gameplay systems, so this is the systems
+  // panel's normal state — not an error.
+  const lines = rows.length === 0 ? ["(none)"] : rows;
+  for (const row of lines) {
     const line = doc.createElement("div");
     line.textContent = row;
     section.appendChild(line);

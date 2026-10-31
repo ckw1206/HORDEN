@@ -110,6 +110,15 @@ describe("renderDebugOverlay — the dev overlay's real render path", () => {
     expect(root.childNodes[0]!.text().join("\n")).toContain("no divergence");
   });
 
+  it("labels an empty panel rather than leaving it blank (AGENTS.md §5)", () => {
+    const root = fakeRoot();
+    // M1 registers no gameplay systems; the systems panel is empty by design.
+    renderDebugOverlay(root, { ...viewModel(), systems: [] });
+    const text = root.childNodes[0]!.text().join("\n");
+    expect(text).toContain("systems vs budget (13 §2.1)");
+    expect(text).toContain("(none)");
+  });
+
   it("replaces previous contents on re-render (never accumulates panels)", () => {
     const root = fakeRoot();
     renderDebugOverlay(root, viewModel());
