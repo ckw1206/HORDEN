@@ -75,3 +75,41 @@ missing coverage; it is the batch gate's instrument and runs over all 51 at M2's
 5. **T23's reported dependency gaps**, honestly disclosed: targeting/collision read stores other tasks
    own, so the systems are real drivers that are **idle until a store is installed**; LoS and
    ground-clamping are injected predicates stubbed as "unobstructed ray" / `floorY = 0` pending `07`.
+
+---
+
+## A real `R-16.6` violation reached `dev` through a green gate — found while checking T23
+
+**Found by the coordinator inspecting merged code, not by a worker's report.** `R-16.6` states the
+permitted transcendental set is *exactly* `sin`, `cos`, `atan2`, `sqrt`, and that
+*"`Math.pow`/`**`, `exp`, `log`, `tan`, `asin`, `acos`, and `hypot` are **forbidden in sim**."*
+
+`src/sim/combat/targeting.ts` used **`Math.hypot` at two sites** (lines 267 and 281 before the fix).
+T23's report disclosed the dependency but characterised it as *"comparison-derived (in-cone/out), which
+`R-16.6` permits"* — **that reading is wrong, and I rejected it.** `R-16.6` does not carve out
+comparison-derived uses; it names `hypot` as forbidden outright, and the permitted set is closed
+("Nothing else"). A comparison whose inputs differ across engines is still a divergent comparison.
+
+**Why the gate did not catch it — the part worth recording.** The repo *already had* an IR-9 determinism
+guard in `.eslintrc.cjs` (`IR9_PROPERTIES`) banning `Math.random`, `Date.now` and `performance.now`. It
+did **not** include any `R-16.6` entry. So the situation was exactly the one `AGENTS.md` §3 predicts:
+
+> *"A rule with no check is a rule that will be dropped silently."*
+
+`R-16.6` was cited by name in the code, in design docs and in review — **and had no check**. It survived
+four M2 dispatches, a merge, and my own mutation testing, because I was mutation-testing the *behaviour*
+rules and never asked what was checking the *float policy*.
+
+**Fix, in two halves:**
+1. **The violation** — both sites became `Math.sqrt(x*x + z*z)`, the form `R-16.6`'s own wording names
+   for normalisation and distance. All 478 tests still pass, so the substitution is
+   behaviour-preserving on the tested paths.
+2. **The check** — all seven forbidden transcendentals added to `IR9_PROPERTIES`. **Verified both
+   directions**: each of the seven fails lint with its `R-16.6` message when introduced, and `sqrt`
+   still passes. A one-directional test could not have shown that the guard rejects legal code.
+
+**The generalisable lesson, and it is the third instance of this shape in two milestones:** M1's guard
+failures were all *a check that did not check what it claimed*. This one is different and easier to
+miss — **a rule that is correct, well-cited, universally agreed on, and simply not enforced anywhere.**
+Citations are not enforcement. When a milestone's Read list names a rule, the question to ask is not
+"do we comply?" but **"what fails if we do not?"**
