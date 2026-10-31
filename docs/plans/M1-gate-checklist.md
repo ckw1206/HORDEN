@@ -246,3 +246,50 @@ this needed measuring rather than eyeballing.
 | `pnpm run test:determinism` | **0** — 3 files / 13 tests |
 | `pnpm run build` + `grep dist/` | **absent (exit 1) -> PASS** |
 | dev-flagged build + `grep dist/` | **present (exit 0) -> PASS** |
+
+
+---
+
+# REVIEW ROUNDS 5–7 AND THE GUARD LINEAGE — state @ `19f8ecf`
+
+## What rounds 3–7 actually found, and why it kept finding things
+
+Five successive rounds each found a **High** finding in the same guard, and **none was a false
+positive** — I reproduced the High ones myself. The sequence is instructive:
+
+| Attempt | Guard design | Defeated by |
+|---|---|---|
+| 1 | type-level `satisfies Record<keyof World, …>` | the fold never read the manifest — classify-and-unfold compiled clean |
+| 2 | behavioural mutator registry | a dishonest mutator; removing a field from **both** manifest and registry |
+| 3 | the fold **consumes** the manifest | `rng`'s paths had no design transcription |
+| 4 | hand-typed `DESIGN_*` literals | **the literal can be edited with the thing it transcribes** |
+| 5 | a design reader for **3** lists | **2 of 5 lists were still hand-typed** |
+| 6 | a design reader for **all 6** lists | *round 8 is testing this now* |
+
+**The lesson worth carrying into every later milestone:** the durable guard is the one whose reference
+is **not authored by the party being checked**. Guards 1–4 all added a parallel data structure; each
+new structure was the next hole. **Guard 5 was the first to read  from disk**, and it is
+the first that an adversarial reviewer could not crack — the failure moved from *"the guard is fake"* to
+*"the guard's coverage is incomplete"*, which is a much smaller and more tractable class.
+
+## Every attack ever used, re-run on merged `dev` @ `19f8ecf`
+
+| # | Attack | Result |
+|---|---|---|
+| 1 | classify a `World` member hashed, never fold it | **4 typecheck errors** |
+| 2 | remove `Health.health` from the manifest | **3 failed** |
+| 3 | drop `["STREAM_CHOICE"]` from `rng.paths` | **3 failed** |
+| 4 | delete the store fold | **6 failed** (of 13) |
+| 5 | `regen` attack — manifest + transcription + mutator | **2 failed** |
+| 6 | remove a `World` member from the manifest | **3 failed** |
+
+**All six fail.** Also verified: removing a `02` §2.2 row from the **design** and the manifest together
+is *not* a defect (both trace to the design, correctly); the case that matters — **manifest disagreeing
+with the design** — fails as it should.
+
+## T19's honest scoping
+
+The one hand-maintained element left is a **single documented alias** (`RUN_PHASE_ALIAS`: `R-1.14` →
+`phase`), because `02` §7.4 step 3 names the phase enum **by its rule ID, not by the field name**.
+That is reported rather than hidden, and it is the same alias treatment §7.4.1's prose already needed.
+**If the design later backticks the field name directly, the alias becomes redundant but stays correct.**
