@@ -25,28 +25,27 @@ module.exports = {
   parserOptions: { ecmaVersion: 2022, sourceType: "module" },
   plugins: ["@typescript-eslint", "boundaries"],
   extends: ["eslint:recommended", "plugin:@typescript-eslint/recommended", "prettier"],
-  ignorePatterns: [
-    "node_modules/",
-    "dist/",
-    "coverage/",
-    "playwright-report/",
-    "test-results/",
-    "*.cjs",
-  ],
+  ignorePatterns: ["node_modules/", "dist/", "coverage/", "playwright-report/", "test-results/"],
   settings: {
     "boundaries/elements": [
       // Most-specific first: `ui/sim-bridge` is its own element type so the
       // IR-5a exception can be expressed (the plugin assigns the first match).
-      { type: "sim-bridge", pattern: "src/ui/sim-bridge/*" },
-      { type: "core", pattern: "src/core/*" },
-      { type: "content", pattern: "src/content/*" },
-      { type: "sim", pattern: "src/sim/*" },
-      { type: "services", pattern: "src/services/*" },
-      { type: "render", pattern: "src/render/*" },
-      { type: "ui", pattern: "src/ui/*" },
-      { type: "app", pattern: "src/app/*" },
+      // No trailing `/*`: the plugin appends `/**/*`, so `src/core/*` would become
+      // `src/core/*/**/*` and never match the layer barrel `src/core/index.ts`.
+      { type: "sim-bridge", pattern: "src/ui/sim-bridge" },
+      { type: "core", pattern: "src/core" },
+      { type: "content", pattern: "src/content" },
+      { type: "sim", pattern: "src/sim" },
+      { type: "services", pattern: "src/services" },
+      { type: "render", pattern: "src/render" },
+      { type: "ui", pattern: "src/ui" },
+      { type: "app", pattern: "src/app" },
     ],
     "boundaries/ignore": ["**/*.test.ts", "**/*.spec.ts"],
+    // The plugin resolves through eslint-module-utils/resolve, whose Node resolver
+    // does not try `.ts` by default. Adding the TypeScript extensions here lets it
+    // resolve extensionless/relative TS specifiers without adding a resolver package.
+    "import/resolver": { node: { extensions: [".ts", ".tsx", ".js", ".jsx"] } },
   },
   rules: {
     "boundaries/element-types": [
