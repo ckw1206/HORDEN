@@ -76,3 +76,61 @@ edits the roadmap's gate and that is the owner's call):
 
 **I am not calling M2 gate-passed on this.** A gate that cannot be satisfied by the milestone it gates is
 a defect in the gate, and the honest report says so rather than quoting 42/51 as if it were 51/51.
+
+
+---
+
+# CORRECTION — the number was wrong, and one part of my reasoning with it
+
+**Reviewer 92 (round 2) disputed my measurement. It was right, and I have corrected the record.**
+
+I reported **42/51**. The committed checker's own semantics — *"test names are pulled from the
+`it("…")` / `test("…")` first argument"* (`tests/unit/combat/rule-coverage.ts:92`) — measure **40/51**.
+My ad-hoc node script counted an ID appearing **anywhere in a test file**, including **comments**. Two
+IDs were credited by a comment and nothing else:
+
+```
+tests/unit/combat/zones.test.ts:2      * ... §8, `R-5.13`). Zones are ...        <- a file header comment
+tests/unit/combat/health.test.ts:297   // No second death: EntityDied (the reward trigger, R-5.14) ...
+```
+
+**Measured by test name, both are uncovered.** The honest figure is **40/51 with 11 uncovered**, and
+**reviewer 92's number is the one to quote.** A checker's semantics are part of the rule; measuring
+around them is how a wrong number gets reported confidently.
+
+## And the correction changes the argument, not just the number
+
+I claimed *"every uncovered ID is an ability rule whose code M3 owns."* **That is false for two of
+them.**
+
+- **`R-5.13` — Area of effect.** Governs AoE shapes and *"every unit whose capsule intersects the shape
+  takes one damage instance per tick"*.
+- **`R-5.14` — On-hit / on-kill trigger ordering.** Governs the ordered emission after every damage
+  instance — **the damage pipeline itself**.
+
+Both are `src/sim/combat/**` code, and `15` line 654 puts them in **M2's scope by name**: *"`src/sim/combat/**`
+(includes `combat/status-effects/**`, the effect dispatch table, and `combat/collision/**`)"*, with line
+674 listing **"zones, triggers"** among the systems M2 delivers. `zones.ts` exists in the tree; the
+damage pipeline is M2's headline deliverable.
+
+**So M2 has two genuinely uncovered rules in its own code** — not a roadmap seam. My condition-1
+disposition was too generous to M2, and it was too generous **because I did not check the checker's
+definition of "covered" before using my own.**
+
+## Revised position
+
+| | Count | Owner |
+|---|---|---|
+| Uncovered, **ability/loadout rules** (`R-5.1`–`R-5.5`, `R-5.12`, `R-5.15`–`R-5.17`) | **9** | **M3's** `sim/abilities/**` — the roadmap-seam argument holds for these |
+| Uncovered, **M2's own combat rules** (`R-5.13`, `R-5.14`) | **2** | **M2 — a real gap** |
+
+**Gate condition 1 is therefore NOT merely "partially met for a reason outside M2's authority". It is
+NOT MET, and two of the eleven are M2's own defect.** The seam argument survives for nine IDs; it does
+not cover the other two, and I will not let it cover them by association.
+
+**Fix dispatched as T33.** The seam question (`R-5` read by M2, implemented by M3, in neither's Read
+list) still goes to the owner — but it is now a **nine-ID** question, not an eleven-ID one.
+
+**This is the second time in this milestone that a number I measured was wrong because I measured
+around the rule instead of through it.** The first was the `golden.bin` hash; the pattern is the same:
+*a measurement is only as good as its agreement with the definition it claims to apply.*
