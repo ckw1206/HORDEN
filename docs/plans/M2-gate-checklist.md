@@ -421,17 +421,33 @@ two fixes I had personally verified by mutation.**
   **in-source and enforced** — `M2_STORE_KEYING` must classify every store, and a test fails if one is
   added unclassified (verified red by planting one).
 
-### Known limitation — recorded, not silently closed
+### Known limitation — what remains after T39
 
-**`DestroyQueue.drain`'s `release` parameter is optional** (`src/sim/ecs/lifecycle.ts:45`). With no
-`release` it frees the table directly — a documented design for the bare `sim/ecs` unit tests. **A future
-caller can therefore free a slot without releasing its stores, and nothing stops it**; my own first probe
-was exactly that caller. **The fix is enforced at the call site, not at the queue.**
+**T39 closed the recorder's recurrence path.** `DestroyQueue.drain`'s `release` parameter is now
+**required** (`src/sim/ecs/lifecycle.ts`), so `drain(table)` no longer compiles (verified: `tsc` error
+`TS2554`), while `drain(table, RELEASE_NOTHING)` and `drain(table, (h) => releaseEntity(sim, h))` do. A
+caller that wants the bare free must name it with the exported `RELEASE_NOTHING` — a deliberate,
+reviewable act — rather than omit an argument. The bare `sim/ecs` unit tests pass `RELEASE_NOTHING`
+explicitly and keep testing the bare lifecycle. **The forgotten-release case is closed by the compiler.**
 
-**Recommended follow-up: make `release` required on `drain`**, so the unguarded form is not expressible —
-the same "impossible by construction" move that worked for the write-only rule. **Until then this is a
-latent recurrence path for the defect T38 fixed, and it is stated here rather than left to be
-rediscovered.**
+**What T39 does NOT prevent, and whether a check exists:**
+
+1. **A release that is itself incomplete.** If a caller passes a release that frees the slot but not
+   every per-entity store, nothing at the `drain` signature catches it. **Check: partial** —
+   `PER_ENTITY_STORES` (`src/sim/systems/cleanup-system.ts:78`) plus the
+   `M2_STORE_KEYING`-vs-release equality test (`status-despawn-lifecycle.test.ts`) force a *new
+   entity-index-keyed store* to be a row in the enumeration, so the shared `releaseEntity` covers it;
+   but a bespoke release that bypasses `releaseEntity` is not checked.
+2. **A direct `EntityTable.free` call, bypassing the queue.** `sim.world.handles` is a public
+   `EntityTable` (`src/sim/bootstrap.ts:203`), so any `sim` code can call `world.handles.free(handle)`
+   and leak that slot's stores. **This is the next hole.** **Check: none** — there is no lint or test
+   that forbids `.free(` on `world.handles` outside `releaseEntity`. Enumerated in T39's report;
+   `sim/systems/cleanup-system.ts` is the only in-`src` caller today.
+3. **Handle-keyed state** (`TriggerBus.byOwner`) is generation-safe and needs no release; a recycled
+   slot cannot read the dead entity's row, so it is not a leak path.
+4. **A per-entity store added without a `M2_STORE_KEYING` row.** **Check: yes** — the store-set-vs-
+   keying test fails ("every `byName` key is classified"), verified red by planting an unclassified
+   store (T38).
 
 ### Push eligibility (§7.1) — re-assessed
 
