@@ -152,4 +152,9 @@ export {
 export type { AoeShape, Capsule3, Zone, ZoneShape } from "./zones";
 
 export { TriggerBus, runTriggerOrder } from "./triggers";
-export type { TriggerHandler, TriggerKind, TriggerOrderContext, TriggerRegistration } from "./triggers";
+export type {
+  TriggerHandler,
+  TriggerKind,
+  TriggerOrderContext,
+  TriggerRegistration,
+} from "./triggers";

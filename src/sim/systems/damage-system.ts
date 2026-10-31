@@ -122,8 +122,7 @@ export const DamageSystem: SystemDef = {
       runPipeline(instance, world.rng.STREAM_COMBAT);
       if (record !== undefined) applyDamageInstance(record, instance);
 
-      const defenderReachedZero =
-        record !== undefined && shouldEnterDying(record, nowTick);
+      const defenderReachedZero = record !== undefined && shouldEnterDying(record, nowTick);
       const ctx: TriggerOrderContext = {
         bus,
         attackerHandle: instance.sourceHandle,

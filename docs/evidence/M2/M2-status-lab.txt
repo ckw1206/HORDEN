@@ -15,5 +15,5 @@ periodic ticks (R-8.5) — who received each:
   tick=30 kind=Poison targetIndex=10 amount=5
   tick=30 kind=Poison targetIndex=10 amount=5
 
-png: /Users/kylewang/projects/HORDEN.wt/m2-task-33/docs/evidence/M2/M2-status-lab.png (14475 bytes)
+png: /Users/kylewang/projects/HORDEN.wt/m2-task-33/docs/evidence/M2/M2-status-lab.png (14783 bytes)
 produced by: pnpm feel --lab status

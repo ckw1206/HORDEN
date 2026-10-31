@@ -109,7 +109,15 @@ describe("R-5.14 trigger ordering", () => {
     const ctx = recordingContext(seq, { kill: false });
     runTriggerOrder(instance(), ctx);
 
-    expect(seq).toEqual(["damage_dealt", "on_damaged", "on_hit", "status", "entity_died", "on_death", "drops"]);
+    expect(seq).toEqual([
+      "damage_dealt",
+      "on_damaged",
+      "on_hit",
+      "status",
+      "entity_died",
+      "on_death",
+      "drops",
+    ]);
     expect(seq).not.toContain("on_kill");
   });
 
