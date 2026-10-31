@@ -62,7 +62,8 @@ export function sliceSection(doc: string, startPattern: RegExp): string | null {
   if (start === -1) return null;
   const level = /^#+/.exec(lines[start]!)?.[0].length ?? 0;
   const end = lines.findIndex(
-    (line, index) => index > start && /^#+ /.test(line) && (/^#+/.exec(line)?.[0].length ?? 0) <= level,
+    (line, index) =>
+      index > start && /^#+ /.test(line) && (/^#+/.exec(line)?.[0].length ?? 0) <= level,
   );
   return lines.slice(start, end === -1 ? lines.length : end).join("\n");
 }
@@ -73,11 +74,11 @@ export function sliceSection(doc: string, startPattern: RegExp): string | null {
  */
 export function sliceRule(doc: string, id: string): string | null {
   const lines = doc.split("\n");
-  const start = lines.findIndex((line) => line.startsWith(`**${id} `) || line.startsWith(`**${id}—`));
-  if (start === -1) return null;
-  const end = lines.findIndex(
-    (line, index) => index > start && /^\*\*R-\d+\.\d+ /.test(line),
+  const start = lines.findIndex(
+    (line) => line.startsWith(`**${id} `) || line.startsWith(`**${id}—`),
   );
+  if (start === -1) return null;
+  const end = lines.findIndex((line, index) => index > start && /^\*\*R-\d+\.\d+ /.test(line));
   return lines.slice(start, end === -1 ? lines.length : end).join("\n");
 }
 
@@ -230,7 +231,9 @@ export function parseR165StreamList(coreDoc: string): string[] | null {
 export function parseStepFiveStreams(simDoc: string): string[] | null {
   const section = sliceSection(simDoc, /^### 7\.4 /);
   if (section === null) return null;
-  const line = section.split("\n").find((l) => /^5\.\s+the four gameplay RNG stream states/.test(l));
+  const line = section
+    .split("\n")
+    .find((l) => /^5\.\s+the four gameplay RNG stream states/.test(l));
   if (line === undefined) return null;
   const names = [...line.matchAll(/`(STREAM_[A-Z]+)`/g)].map((match) => match[1]!);
   return names.length > 0 ? names : null;
