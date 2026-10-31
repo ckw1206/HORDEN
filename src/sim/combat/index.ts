@@ -10,6 +10,8 @@ export {
 } from "./damage-instance";
 export type { DamageInstance } from "./damage-instance";
 
+export { DamageQueue } from "./damage-queue";
+
 export {
   MIN_DAMAGE,
   SHOCK_DAMAGE_TAKEN_PCT,

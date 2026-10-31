@@ -21,10 +21,9 @@
  * order.
  */
 
-import type { InputFrame } from "@/core/input";
 import type { Sim } from "../bootstrap";
-import { runPipeline } from "../combat/damage-pipeline";
-import { phaseMask, type SystemDef } from "./registry";
+import { runPipeline } from "../combat";
+import { phaseMask, type SystemDef } from "./system-def";
 
 /**
  * The `DamageSystem` descriptor (`02` §5.1/§5.3). Its `run` drains
@@ -36,7 +35,7 @@ export const DamageSystem: SystemDef = {
   order: 1000,
   phaseMask: phaseMask("RUN_ACTIVE"), // 02 §5.4: RUN_ACTIVE only
   needsRender: false,
-  run(sim: Sim, _input: InputFrame): void {
+  run(sim: Sim): void {
     const { world } = sim;
     world.queues.damage.drain((instance) => {
       runPipeline(instance, world.rng.STREAM_COMBAT, sim.events);

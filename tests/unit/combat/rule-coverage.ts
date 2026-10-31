@@ -104,13 +104,35 @@ export function testNamesIn(fileContents: string): string[] {
   return names;
 }
 
-/** Which of `ids` appear in at least one test name. */
+/** Which of `ids` appear in at least one test name, as a whole token. */
 export function coveredIds(ids: readonly RuleId[], testNames: readonly string[]): Set<RuleId> {
   const covered = new Set<RuleId>();
   for (const id of ids) {
-    if (testNames.some((name) => name.includes(id))) covered.add(id);
+    if (testNames.some((name) => nameContainsId(name, id))) covered.add(id);
   }
   return covered;
+}
+
+/**
+ * Whether `name` contains `id` as a whole rule ID. A plain `includes` is wrong:
+ * `R-6.1` is a prefix of `R-6.13`, so a name citing only `R-6.13` would falsely
+ * cover `R-6.1` and make the gate vacuous. The ID must not be followed by a
+ * digit (`R-6.1` followed by `3` is `R-6.13`, a different ID); a trailing word
+ * character is fine (`R-6.1:`). The end-of-name case is accepted.
+ */
+export function nameContainsId(name: string, id: RuleId): boolean {
+  let from = 0;
+  for (;;) {
+    const at = name.indexOf(id, from);
+    if (at === -1) return false;
+    const after = name[at + id.length];
+    if (after === undefined || !isDigit(after)) return true;
+    from = at + 1;
+  }
+}
+
+function isDigit(ch: string): boolean {
+  return ch >= "0" && ch <= "9";
 }
 
 /** The result the checker reports. */
@@ -128,7 +150,10 @@ export interface CoverageReport {
  * can feed it a synthetic universe and assert the enumeration and failure
  * behaviour without touching the filesystem.
  */
-export function coverageReport(ids: readonly RuleId[], testNames: readonly string[]): CoverageReport {
+export function coverageReport(
+  ids: readonly RuleId[],
+  testNames: readonly string[],
+): CoverageReport {
   const sorted = [...ids].sort(compareRuleIds);
   const covered = coveredIds(sorted, testNames);
   return {
@@ -155,4 +180,28 @@ export function reportFromDisk(
     names.push(...testNamesIn(readFileSync(file, "utf8")));
   }
   return coverageReport(ids, names);
+}
+
+/**
+ * The standalone gate a human runs (`pnpm exec vitest run` runs the unit test;
+ * this is the script form). Prints the measured coverage and exits non-zero when
+ * any in-scope ID is uncovered, so CI can gate on it. `--scope=R-6.` restricts
+ * the failing set to one section (the T21 gate); the default is all 51 IDs.
+ */
+export function runCli(argv: readonly string[], root: string): number {
+  const scopeArg = argv.find((a) => a.startsWith("--scope="));
+  const prefix = scopeArg === undefined ? "" : scopeArg.slice("--scope=".length);
+  const scope = prefix === "" ? undefined : (id: RuleId) => id.startsWith(prefix);
+
+  const report = reportFromDisk(root, scope === undefined ? {} : { scope });
+  const total = report.ids.length;
+  const covered = report.covered.length;
+  // eslint-disable-next-line no-console
+  console.log(`rule-coverage: ${covered}/${total} covered${prefix ? ` (scope ${prefix})` : ""}`);
+  if (report.uncovered.length > 0) {
+    // eslint-disable-next-line no-console
+    console.log(`uncovered: ${report.uncovered.join(", ")}`);
+    return 1;
+  }
+  return 0;
 }

@@ -34,7 +34,7 @@ import type { RngFactory, RngStreams } from "@/core/rng";
 import { TICKS_PER_SECOND, type SimClock } from "@/core/time";
 import { EntityTable } from "./ecs/entity";
 import { DestroyQueue } from "./ecs/lifecycle";
-import { DamageQueue } from "./combat/damage-queue";
+import { DamageQueue } from "./combat";
 
 /**
  * The per-run configuration `createSim` receives (`02` §2.1). These fields are

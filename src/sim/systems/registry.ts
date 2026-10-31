@@ -14,90 +14,26 @@
  * between two neighbours without renumbering, and a tie on `order` is broken on
  * ascending `id` lexicographic (`02` §5.2) — encoded, never left partial.
  *
- * Scope (`15` §5 M1, `AGENTS.md` §5). M1's world holds a player capsule and
- * nothing else; no gameplay system file exists yet, so `REGISTRY` is empty. The
- * infrastructure below is what a system's one-line registration uses. The
- * `02` §5.3 rows M1 does **not** register are listed in the task report, each
- * with the milestone that owns it; scaffolding them here would be the placeholder
- * modules `AGENTS.md` §5 forbids.
+ * Scope (`15` §5 M2, `AGENTS.md` §5). The descriptor vocabulary lives in the
+ * `system-def` leaf (below) so a system file can name `SystemDef`/`phaseMask`
+ * without importing this table. `REGISTRY` lists the systems landed so far — M2
+ * T21 registers `DamageSystem`; the remaining `02` §5.3 rows land with their own
+ * tasks, and scaffolding them here would be the placeholder modules `AGENTS.md`
+ * §5 forbids.
  */
 
 import type { SessionPhase } from "@/core/content-enums";
 import type { InputFrame } from "@/core/input";
 import type { Sim } from "../bootstrap";
 import { DamageSystem } from "./damage-system";
+import { maskIncludes, type SystemDef, type SystemId } from "./system-def";
 
-/**
- * A stable string identifying a system (`02` §5.1, e.g. `"PlayerMovementSystem"`).
- * It is the `id` field of `SystemDef`, not a content-enum union: the registry is
- * keyed by a plain string so a new system is a new file, not an edit to a union.
- */
-export type SystemId = string;
-
-/**
- * Which session phases a system runs in, as a bitmask (`02` §5.1's `phaseMask`,
- * R-14.3). Build one with `phaseMask(...)` rather than OR-ing raw bits, so the
- * mask is derived from the phase set and never a hand-counted literal.
- */
-export type SessionPhaseMask = number;
-
-/**
- * The `SystemDef` descriptor (`02` §5.1). Every field is here for a reason:
- * `id` and `order` drive the total order; `phaseMask` is the R-14.3 gate;
- * `needsRender` is `false` for every sim system because the sim never renders
- * (charter §2.3); `run` is the system body.
- */
-export interface SystemDef {
-  /** Stable string id (R-16.4's tie-break key). */
-  readonly id: SystemId;
-  /** Integer ordering key; spaced by `ORDER_GAP` (`02` §5.2). */
-  readonly order: number;
-  /** The R-14.3 phase gate. */
-  readonly phaseMask: SessionPhaseMask;
-  /** Sim-side systems never render (charter §2.3). */
-  readonly needsRender: false;
-  /** The system body, called once per fixed step it is enabled. */
-  run(sim: Sim, input: InputFrame): void;
-}
-
-/**
- * The integer gap between successive order keys (`02` §5.2): keys are spaced by
- * **100** so an insertion between two systems (`order: 350`) renumbers nothing.
- * A later system may use an off-gap key when it must sit between two others.
- */
-export const ORDER_GAP = 100;
-
-/**
- * One bit per `SessionPhase` (R-1.14), in declaration order. `BOOTSTRAP` gets a
- * bit because it is a phase; R-14.3 gives it no column, so no system sets its
- * bit — that is what makes "no system runs during bootstrap" explicit.
- */
-export const SESSION_PHASE_BIT: Readonly<Record<SessionPhase, number>> = Object.freeze({
-  BOOTSTRAP: 1 << 0,
-  RUN_ACTIVE: 1 << 1,
-  LEVEL_UP: 1 << 2,
-  PAUSED: 1 << 3,
-  BOSS_INTRO: 1 << 4,
-  REGION_TRANSITION: 1 << 5,
-  RUN_RESULTS: 1 << 6,
-});
-
-/** OR the bits of the named phases into a `SessionPhaseMask` (R-14.3). */
-export function phaseMask(...phases: readonly SessionPhase[]): SessionPhaseMask {
-  let mask = 0;
-  for (const phase of phases) {
-    mask |= SESSION_PHASE_BIT[phase];
-  }
-  return mask;
-}
-
-/**
- * Whether a mask enables the given phase (R-14.3). The scheduler's single gate;
- * no system id appears in it, so no system is special-cased.
- */
-export function maskIncludes(mask: SessionPhaseMask, phase: SessionPhase): boolean {
-  return (mask & SESSION_PHASE_BIT[phase]) !== 0;
-}
+// The descriptor vocabulary lives in the `system-def` leaf so a system file can
+// name `SystemDef`/`phaseMask` without importing this table (which imports the
+// system file to list it — an `IR-8` cycle). Re-exported here so the registry's
+// public path is unchanged for every existing consumer.
+export { SESSION_PHASE_BIT, ORDER_GAP, phaseMask, maskIncludes } from "./system-def";
+export type { SessionPhaseMask, SystemDef, SystemId } from "./system-def";
 
 /**
  * Sort descriptors by ascending `order`, tie-broken on ascending `id`

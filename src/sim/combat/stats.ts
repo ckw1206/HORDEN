@@ -223,10 +223,7 @@ function poolFor(
  * cannot change the arithmetic for distinct ids, and equal ids keep their
  * relative order (a stable sort on a monotonic key).
  */
-export function recomputeStatBlock(
-  base: StatBase,
-  modifiers: readonly StatModifier[],
-): StatBlock {
+export function recomputeStatBlock(base: StatBase, modifiers: readonly StatModifier[]): StatBlock {
   const ordered = [...modifiers].sort((a, b) => a.id - b.id);
 
   const maxHealthFlat =
@@ -250,9 +247,7 @@ export function recomputeStatBlock(
   const resistance = {} as Record<Element, number>;
   for (const element of ELEMENTS) {
     elementPctPool[element] =
-      1 +
-      (base.elementPct?.[element] ?? 0) +
-      poolFor(ordered, "elementPct", element, "pctAdd");
+      1 + (base.elementPct?.[element] ?? 0) + poolFor(ordered, "elementPct", element, "pctAdd");
     resistance[element] = clamp(
       (base.resistance?.[element] ?? 0) + poolFor(ordered, "resistance", element, "flat"),
       RESIST_FLOOR,
@@ -290,16 +285,14 @@ export function recomputeStatBlock(
       DR_CAP,
     ),
     resistance,
-    moveSpeedPct:
-      (base.moveSpeedPct ?? 0) + poolFor(ordered, "moveSpeedPct", undefined, "pctAdd"),
+    moveSpeedPct: (base.moveSpeedPct ?? 0) + poolFor(ordered, "moveSpeedPct", undefined, "pctAdd"),
     pickupRadiusPct:
       (base.pickupRadiusPct ?? 0) + poolFor(ordered, "pickupRadiusPct", undefined, "pctAdd"),
     fortune: (base.fortune ?? 0) + poolFor(ordered, "fortune", undefined, "flat"),
     healingEffectiveness:
       (base.healingEffectiveness ?? 0) +
       poolFor(ordered, "healingEffectiveness", undefined, "pctAdd"),
-    statusResist:
-      (base.statusResist ?? 0) + poolFor(ordered, "statusResist", undefined, "pctAdd"),
+    statusResist: (base.statusResist ?? 0) + poolFor(ordered, "statusResist", undefined, "pctAdd"),
     poise: (base.poise ?? 0) + poolFor(ordered, "poise", undefined, "flat"),
   };
 }

@@ -36,13 +36,7 @@
 import type { EventSink } from "@/core/contracts";
 import type { Rng } from "@/core/rng";
 import type { DamageInstance } from "./damage-instance";
-import {
-  CRIT_CHANCE_CAP,
-  CRIT_MULT_CAP,
-  DR_CAP,
-  RESIST_CAP,
-  RESIST_FLOOR,
-} from "./stats";
+import { CRIT_CHANCE_CAP, CRIT_MULT_CAP, DR_CAP, RESIST_CAP, RESIST_FLOOR } from "./stats";
 
 /**
  * `R-6.7` — `MIN_DAMAGE = 1.0`. The floor's constant, cited not restated.
@@ -86,6 +80,20 @@ export function runPipeline(
   events?: Pick<EventSink, "emit">,
 ): DamageInstance {
   // --- stage 0: resolve (already populated by the constructor) ---
+  // R-6.11: a friendly/self instance is not eligible to deal damage. It is
+  // rejected outright — no stages run, no event publishes, and finalDamage stays
+  // 0 (R-6.7's floor applies only to an instance "eligible to deal damage at
+  // all").
+  if (instance.friendlyFire) {
+    instance.finalDamage = 0;
+    instance.working = 0;
+    instance.absorbed = 0;
+    instance.healthDamage = 0;
+    instance.overkill = 0;
+    instance.applied = true;
+    return instance;
+  }
+
   let working = instance.baseDamage;
 
   // --- stages 1–3 are skipped for hazard ticks (R-2.6) ---

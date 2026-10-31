@@ -91,6 +91,14 @@ export interface DamageInstance {
   bypassShield: boolean;
   /** `R-2.6`: true for hazard ticks (no attacker). */
   ignoresAttackerPools: boolean;
+  /**
+   * `R-6.11`: true when source and target are friendly (player↔player/summons,
+   * summon↔summon, enemy↔enemy). A friendly instance is rejected at stage 0 —
+   * it deals no damage and publishes no `DamageDealt`. Resolved by the caller's
+   * targeting/relations layer; the pipeline is the one place the rejection takes
+   * effect.
+   */
+  friendlyFire: boolean;
 
   // --- working value (mutated only by pipeline stages) ---
   /** The running `Dn` value, through every stage up to and including `5b`. */
@@ -131,6 +139,7 @@ export function resetDamageInstance(instance: DamageInstance): void {
   instance.critEligible = false;
   instance.bypassShield = false;
   instance.ignoresAttackerPools = false;
+  instance.friendlyFire = false;
   instance.working = 0;
   instance.wasCrit = false;
   instance.finalDamage = 0;
