@@ -302,3 +302,53 @@ Every check I ran was correct and **three of them were structurally blind to D2*
 the two halves were never connected?** A suite that tests each half in isolation cannot answer it — and
 that is the fourth instance of this shape in this project, after M1's unenforced `R-16.6`, M0's
 one-axis probes, and the `R-7.6` boundary duplicated in an untested copy.
+
+---
+
+## The review dispatch failed twice, the same way — recorded as a mechanism fix
+
+**Attempt 1 (silent, worse):** I built the three reviewer plans with `# M2 review — slice N: …` as the
+top-level heading and **no `## Task 9N:` heading**. `task-brief` extracts by task heading, found none, and
+`oc-dispatch` exited **0** having dispatched nothing:
+
+```
+task 91 not found in /tmp/M2-rev-91.md (no heading matching 'Task 91')
+```
+
+**Exit code 0 on a dispatch that did nothing.** I only caught it because I went looking for the findings
+and the worktrees did not exist. *The general lesson, and it applies to every delegation tool: a
+dispatcher's success status is not evidence that work started — verify the artifact exists.*
+
+**Attempt 2 (loud, better):** with headings fixed, reviewer 92 returned **BLOCKED** and diagnosed the
+second bug precisely, before I had noticed it:
+
+> `.sdd/task-92-brief.md` is 7 lines (a title + 3 global constraints) with no request … the diff is
+> outside the worktree and unreadable … `.sdd/` is gitignored so the request is in no git ref … base
+> `4486045` equals both worktree HEAD and the main repo HEAD, so the change-under-review range is
+> unidentified … **This is the exact failure recorded for the previous task-92 reviewer
+> (`M1-dispatch-log.md:196-237`), which correctly returned BLOCKED rather than guess.**
+
+**Two distinct causes for the 7-line brief**, both now understood:
+
+1. **My headings were the wrong shape** — fixed by inserting `## Task 9N:` (the M2-tasks trap, again).
+2. **`task-brief` copies the task section *plus* `Global Constraints`, and a section ends at the next
+   heading of the same-or-higher level** (`task-brief` lines 4-6, 33-35). With `### Global Constraints`
+   placed *after* my task body, the task section **terminated at it** and only the heading line printed.
+   **Fix: put `Global Constraints` first**, then the task heading and body. Verified — the brief now
+   renders 60-69 lines with the full body.
+
+**Reviewer 92 was right to refuse**, and its 85-line route enumeration found a real third problem I had
+not considered: **`.sdd/` is gitignored**, so a reviewer cannot reach the request through git, and the
+diff must be **copied into the reviewer's own worktree**. That is now the setup:
+
+```
+reviewer 91: diff=532958 B  brief=62 lines  nm=yes
+reviewer 92: diff=532958 B  brief=60 lines  nm=yes
+reviewer 93: diff=532958 B  brief=69 lines  nm=yes
+```
+
+**Cleanup detail worth recording:** `oc/task-93` was already held by an **M1** review worktree
+(`m1-review-3`). I checked `git rev-list --count dev..oc/task-93` → **0**, confirmed M1's findings are
+preserved in `docs/plans/M1-review-round-8-adjudication.md`, then reclaimed the branch. Reviewer 92's
+attempt-1 diagnosis is preserved at `.sdd/reviews/batch-m2-1/reviewer-92-BLOCKED-attempt1.md` — a
+BLOCKED report is evidence, not waste.
