@@ -27,10 +27,13 @@ interface HealthEntry {
 
 /**
  * The `Health` store row as `02` §4.4 declares it: the five scalars the design
- * names for the store (`health, maxHealth, shield, shieldMax, regen`) and which
- * `02` §7.4.1 marks `=hashed`. The record's `healthRegenPerSecond` is the
- * `regen` field here, so the row carries the design's field names and the
- * `R-16.5` fold can read them by name.
+ * names for the store (`health, maxHealth, shield, shieldMax, regen`) plus the
+ * two tick fields the `HealthRecord` carries and which decide a **future** tick
+ * — `invulnerableUntilTick` (`R-7.5`'s i-frame window) and `dyingUntilTick`
+ * (`R-7.6`'s despawn clock). `02` §7.4.1 marks `Health` "Yes — all fields", and
+ * both tick fields are read by `isDying`/`deathWindowElapsed` each tick, so the
+ * row exposes them by name for the `R-16.5` fold (review finding 91-2: a death
+ * or i-frame timing divergence was invisible to the hash).
  */
 export interface HealthRow {
   readonly health: number;
@@ -38,6 +41,8 @@ export interface HealthRow {
   readonly shield: number;
   readonly shieldMax: number;
   readonly regen: number;
+  readonly invulnerableUntilTick: number;
+  readonly dyingUntilTick: number;
 }
 
 /**
@@ -91,8 +96,9 @@ export class HealthStore {
   /**
    * The `02` §4.4 `Health` row for entity slot `index`, or `undefined` if the
    * slot is unoccupied. The row carries the design's declared field names
-   * (`regen` for the record's `healthRegenPerSecond`), so `R-16.5`'s fold reads
-   * the store by the names `02` §7.4.1 declares `=hashed`.
+   * (`regen` for the record's `healthRegenPerSecond`), and the two tick fields
+   * that decide a future tick, so `R-16.5`'s fold reads the store by the names
+   * `02` §7.4.1 declares `=hashed`.
    */
   get(index: number): HealthRow | undefined {
     const record = this.recordAt(index);
@@ -103,6 +109,8 @@ export class HealthStore {
       shield: record.shield,
       shieldMax: record.shieldMax,
       regen: record.healthRegenPerSecond,
+      invulnerableUntilTick: record.invulnerableUntilTick,
+      dyingUntilTick: record.dyingUntilTick,
     };
   }
 

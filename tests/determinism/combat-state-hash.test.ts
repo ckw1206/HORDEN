@@ -124,6 +124,30 @@ describe("determinism gate — a combat state change through stepSimulation move
     expect(after).not.toBe(before);
   });
 
+  it("a differing dyingUntilTick hashes differently — Health hashes all fields (finding 91-2)", () => {
+    // Two worlds identical except the death clock. `isDying`/`deathWindowElapsed`
+    // read `dyingUntilTick` every tick, so a divergence here changes a future
+    // tick — exactly what R-16.5 must catch (`02` line 412). Before the fix the
+    // fold read only the five scalars and the two hashes coincided.
+    const a = simWithTarget(100);
+    const b = simWithTarget(100);
+    healthStoreFor(a.harness.sim.world).recordFor(a.target).dyingUntilTick = 50;
+    expect(healthStoreFor(b.harness.sim.world).recordFor(b.target).dyingUntilTick).toBe(-1);
+    expect(stateHash(a.harness.sim.world, PROGRESSION)).not.toBe(
+      stateHash(b.harness.sim.world, PROGRESSION),
+    );
+  });
+
+  it("a differing invulnerableUntilTick hashes differently — Health hashes all fields (finding 91-2)", () => {
+    const a = simWithTarget(100);
+    const b = simWithTarget(100);
+    healthStoreFor(a.harness.sim.world).recordFor(a.target).invulnerableUntilTick = 30;
+    expect(healthStoreFor(b.harness.sim.world).recordFor(b.target).invulnerableUntilTick).toBe(-1);
+    expect(stateHash(a.harness.sim.world, PROGRESSION)).not.toBe(
+      stateHash(b.harness.sim.world, PROGRESSION),
+    );
+  });
+
   it("records which M2 stores the fold hashes, so an unfolded store is a checked gap", () => {
     // The `R-16.5` fold reads a store only if it exposes `{ slots(), get() }`
     // (`asHashableStore`). `Health` does (task 28). `Projectile` and
