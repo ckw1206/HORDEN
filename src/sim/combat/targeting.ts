@@ -264,7 +264,10 @@ const directional: Resolver = (_world, query, candidates, _rng, out) => {
     out.handle = null;
     return;
   }
-  const aimLen = Math.hypot(aim.x, aim.z);
+  // R-16.6: `Math.hypot` is forbidden in sim — the permitted transcendental set is
+  // exactly `sin`, `cos`, `atan2`, `sqrt`. `sqrt(dx*dx + dz*dz)` is the sanctioned
+  // form for normalisation and distance, and it is what the rule's own wording names.
+  const aimLen = Math.sqrt(aim.x * aim.x + aim.z * aim.z);
   if (aimLen === 0) {
     out.handle = null;
     return;
@@ -278,7 +281,7 @@ const directional: Resolver = (_world, query, candidates, _rng, out) => {
     const entry = candidates.entries[i]!;
     const dx = entry.x - query.origin.x;
     const dz = entry.z - query.origin.z;
-    const len = Math.hypot(dx, dz);
+    const len = Math.sqrt(dx * dx + dz * dz); // R-16.6: sqrt, not hypot
     if (len === 0) continue;
     const cos = (dx * ax + dz * az) / len;
     if (cos < cosHalf) continue;

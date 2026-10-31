@@ -37,6 +37,21 @@ const IR9_PROPERTIES = [
   { object: "Math", property: "random", message: "IR-9/R-16.1: use core/rng streams." },
   { object: "Date", property: "now", message: "IR-9: no wall-clock in sim/content." },
   { object: "performance", property: "now", message: "IR-9." },
+  // R-16.6 float policy -- the permitted transcendental set is exactly
+  // `sin`, `cos`, `atan2`, `sqrt`, and nothing else. These four were absent from
+  // this guard until 2026-10-31, and a `Math.hypot` in `src/sim/combat/targeting.ts`
+  // reached `dev` through a green gate as a result: the rule existed, cited
+  // R-16.6 by name, and had no check, which is precisely the failure mode
+  // AGENTS.md §3 names. `Math.pow` additionally has a legitimate content-load use
+  // (R-16.6's precomputed XP table), so it is banned here only in sim, which is
+  // per-tick code; the content-load exemption is the `src/content` override.
+  { object: "Math", property: "hypot", message: "R-16.6: forbidden in sim; use sqrt(x*x + z*z)." },
+  { object: "Math", property: "pow", message: "R-16.6: no Math.pow in sim; precompute a table." },
+  { object: "Math", property: "exp", message: "R-16.6: forbidden in sim." },
+  { object: "Math", property: "log", message: "R-16.6: forbidden in sim." },
+  { object: "Math", property: "tan", message: "R-16.6: forbidden in sim (sin/cos/atan2 only)." },
+  { object: "Math", property: "asin", message: "R-16.6: forbidden in sim (sin/cos/atan2 only)." },
+  { object: "Math", property: "acos", message: "R-16.6: forbidden in sim (sin/cos/atan2 only)." },
 ];
 const IR9_SYNTAX = [
   { selector: "NewExpression[callee.name='Audio']", message: "IR-9: no DOM audio in sim/content." },
