@@ -30,6 +30,14 @@
 >
 > The coverage/determinism rows below are real measurements of real work. They are not sufficient for
 > the gate they are filed under, and I am not reporting M2 as gate-passed.
+>
+> **Review round 1 has now run** (`M2-review-round-1-adjudication.md`): three independent reviewers on
+> one frozen revision produced **four High findings, all four reproduced by me** — `Health` missing two
+> fields that decide future ticks from the fold; status periodic damage dealt to the **applier** instead
+> of the status owner; a `DamageInstancePool` invariant that survives its own `release` being neutered;
+> and an unfolded-stores gap the design doc still denies. **The round is NOT closed** (§9) and the fixes
+> are dispatched as **M2.5 T29**. **The round's good news is equally real:** every rule constant matches
+> the rulebook, and a five-mutation vacuity sweep over the core rule guards found every one load-bearing.
 
 ## `15` §5's gate, condition by condition
 
