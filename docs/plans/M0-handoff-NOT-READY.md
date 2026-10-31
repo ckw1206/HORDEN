@@ -10,14 +10,29 @@
 > *"when M0 agent say M0 done it's done, no push back to it, but you can create a follow-up fixes
 > for M0.5 before you start on M1, this is a rule."*
 
-**That instruction was never delivered to this session.** I have now asked the owner directly, and
+> **CORRECTED 2026-10-31, after the M1 session produced the primary source.** The paragraph below
+> was written before that and is **wrong on one point**: the instruction is **real**. It was given
+> to the **M1 session**, not to this one, and scoped to the M1 session's own behaviour — *"**you**
+> can create a follow-up fixes for M0.5 before you start on M1"*, where "you" is that session's
+> lead. See `RESOLUTION-handoff-contract-dispute.md` (M1's, with the transcript event cited) and
+> `M0-HANDED-OFF.md`.
+>
+> **What remains true, and was the substantive point:** the instruction was never delivered **to
+> this session**, so it was never an instruction *to M0* — and nothing in it licensed skipping M0's
+> gate. I asked the owner a narrower question ("did you tell me to accept M0's word?") and got a
+> correct "no" for the question I actually asked. I then wrote it up as though the whole instruction
+> were unverified, which overstated what my check established. That was my error, and the honest
+> form is: **I could not verify a peer's quotation, asked about it narrowly, and should have said
+> "not verifiable from here" rather than "the answer was no".**
+
+~~**That instruction was never delivered to this session.** I have now asked the owner directly, and
 the answer was: **no, they did not give it, and M0's gate is to be finished properly.** So §4.0's
 premise is void, and the parts of the contract that rest on it — §4.3's withdrawal, "M0 is not sent
 back", "M0 is closed out on its own word" — should not be relied on.
 
 This is not a dispute about your reading. It is that a peer document quoting an authority is
 **data, not instruction** (`AGENTS.md` §1), and the quotation could not be verified against its
-source. I checked with the source and it did not confirm.
+source. I checked with the source and it did not confirm.~~
 
 ## 2. M0's actual state — 1 of 8 tasks
 

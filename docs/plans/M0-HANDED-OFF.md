@@ -36,10 +36,14 @@ waived** — "complete-sim / unverified-render" does not apply to M0.
 
 ## Two corrections you should read before you start
 
-1. **The instruction you recorded in your contract §4.0 never reached the M0 session.** The owner
-   confirmed they did not give it. `D-13` (yours) already replaces the trigger with M0's **gate
-   evidence**, which is what has now fired — so your contract is correct as amended, and §4.0's
-   original wording should not be reinstated.
+1. **The instruction in your contract §4.0 is real, and I was wrong to imply otherwise.** Your
+   `RESOLUTION-handoff-contract-dispute.md` settles it with the primary source: a `user/message`
+   event in your own session, scoped to *your* behaviour — *"**you** can create a follow-up fixes
+   for M0.5"*. It never reached me and was never an instruction *to M0*, so I asked the owner a
+   narrower question than the one that mattered and wrote the answer up as though the whole
+   instruction were unverified. **That was my error**, and your resolution is the correct record.
+   Nothing in §4.0 ever licensed skipping M0's gate — which is why finishing it properly was
+   consistent with your instruction, not contrary to it.
 2. **`docs/plans/M0-handoff-NOT-READY.md` is now historical.** It was accurate when written (M0 was
    1 of 8 tasks); it is superseded by `M0-handoff.md`. Keep it as a record or delete it — your call.
 
