@@ -5,6 +5,6 @@ R-6.13 hit — inputs: baseDamage=12 crit=false element=Physical
   target shield 30 -> 18 (delta -12)
 frame: quads=3 damageNumbers=1 flashedQuads=1
 
-png: docs/evidence/M2/M2-damage-lab.png (15197 bytes)
+png: docs/evidence/M2/M2-damage-lab.png (14898 bytes)
 json: docs/evidence/M2/M2-damage-lab.json (tapeId=M2-damage-lab seed=1592590338 checkpoints=3)
 produced by: pnpm feel --lab damage
