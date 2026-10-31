@@ -62,13 +62,18 @@ module.exports = {
           { from: "sim", allow: ["core", "content", "sim"] },
           { from: "services", allow: ["core", "content", "services", "sim"] },
           { from: "render", allow: ["core", "content", "services", "render", "sim"] },
-          { from: "ui", allow: ["core", "content", "services", "render", "ui"] },
+          // `sim-bridge` is a ui module (§3.2), so ui peers may import it.
+          { from: "ui", allow: ["core", "content", "services", "render", "ui", "sim-bridge"] },
           // IR-5a: the one ui element that may name sim (type-only, checked by dep-cruiser).
           {
             from: "sim-bridge",
-            allow: ["core", "content", "services", "render", "ui", "sim"],
+            allow: ["core", "content", "services", "render", "ui", "sim-bridge", "sim"],
           },
-          { from: "app", allow: ["core", "content", "sim", "services", "render", "ui", "app"] },
+          // IR-6: the composition root imports every layer, including the ui projection seam.
+          {
+            from: "app",
+            allow: ["core", "content", "sim", "services", "render", "ui", "sim-bridge", "app"],
+          },
         ],
       },
     ],
