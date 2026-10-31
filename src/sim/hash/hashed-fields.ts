@@ -74,15 +74,7 @@ export const HASHED_FIELDS = {
   Target: ["targetHandle", "lockedAt"],
   Movement: ["desiredDir"],
   AbilityInstance: ["cooldownLeft", "triggerKind"],
-  Projectile: [
-    "pos",
-    "vel",
-    "lifetime",
-    "pierceRem",
-    "homingTarget",
-    "behaviorKind",
-    "ballistic",
-  ],
+  Projectile: ["pos", "vel", "lifetime", "pierceRem", "homingTarget", "behaviorKind", "ballistic"],
   Lifetime: ["remainingTicks"],
   ExperiencePickup: ["xpValue"],
   // `StatusEffects` hashes the inline instance array and its count (02 §7.4).

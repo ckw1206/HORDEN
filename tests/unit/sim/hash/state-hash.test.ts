@@ -80,7 +80,12 @@ function installTransform(world: World, index: number, pos: number, prevPos: num
 }
 
 /** Install a `Target` SoA store; `lastThinkTick` is a non-hashed watermark. */
-function installTarget(world: World, index: number, targetHandle: number, lastThinkTick: number): void {
+function installTarget(
+  world: World,
+  index: number,
+  targetHandle: number,
+  lastThinkTick: number,
+): void {
   const store = new SoAStore(["targetHandle", "lockedAt", "lastThinkTick"]);
   store.set(index, { targetHandle, lockedAt: 10, lastThinkTick });
   setStore(world, "Target", store);
@@ -97,7 +102,7 @@ function setStore(world: World, name: string, store: unknown): void {
   // `ComponentStores.byName` is a ReadonlyMap of the world; the tests replace
   // it wholesale with a fresh map so no test mutates another's world.
   (world.stores as { byName: ReadonlyMap<string, unknown> }).byName = new Map(
-    (world.stores.byName as ReadonlyMap<string, unknown>),
+    world.stores.byName as ReadonlyMap<string, unknown>,
   ).set(name, store);
 }
 

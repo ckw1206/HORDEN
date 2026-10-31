@@ -78,9 +78,7 @@ describe("core/rng named streams (R-16.1, R-16.2)", () => {
     // R-16.5 hashes the gameplay stream states in index order; 02 §7.4 lists
     // indices 0-3. `RNG_STREAM_NAMES` is that order and the only sanctioned one.
     const streams = createRngStreams(RUN_SEED);
-    expect(RNG_STREAM_NAMES.map((n) => streams.peekState(n))).toHaveLength(
-      RNG_STREAM_NAMES.length,
-    );
+    expect(RNG_STREAM_NAMES.map((n) => streams.peekState(n))).toHaveLength(RNG_STREAM_NAMES.length);
   });
 
   it("pins the seed formula's state for a fixed runSeed (golden value)", () => {

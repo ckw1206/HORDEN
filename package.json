@@ -11,7 +11,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "lint": "eslint --no-error-on-unmatched-pattern src tests *.config.ts *.config.cjs .eslintrc.cjs && pnpm run depcruise",
+    "lint": "eslint --no-error-on-unmatched-pattern src tests *.config.ts *.config.cjs .eslintrc.cjs && pnpm run depcruise && prettier --check .",
     "depcruise": "sh -c 'if [ -d src ]; then depcruise --config dependency-cruiser.config.cjs src; else echo \"depcruise: src/ does not exist yet (Task 2 creates it); boundary check skipped\"; fi'",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
