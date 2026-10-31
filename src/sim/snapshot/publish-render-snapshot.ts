@@ -222,9 +222,10 @@ const PLAYER_SLOT_INDEX = 1;
 
 /**
  * The full packed handle for a slot: index plus the slot's current generation
- * (`R-16.7`), read from the handle table's non-allocating accessor. A slot with
- * no live handle (including the reserved index 0) packs at generation 0 — the
- * honest value of an unallocated slot.
+ * (`R-16.7`), read from the handle table's non-allocating `handleAt`. The table
+ * returns `NULL_HANDLE` for a dead or reserved slot. A `sim` shim without a
+ * handle table (the unit-test stubs) falls back to the bare index at generation
+ * 0, the honest value when no generation is available.
  */
 function handleAt(handles: HandlesReadStore | undefined, index: number): number {
   return handles?.handleAt?.(index) ?? index >>> 0;
