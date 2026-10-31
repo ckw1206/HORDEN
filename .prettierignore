@@ -1,0 +1,13 @@
+node_modules/
+dist/
+coverage/
+playwright-report/
+test-results/
+pnpm-lock.yaml
+package-lock.json
+docs/
+.sdd/
+AGENTS.md
+README.md
+# tools/ is a standalone pre-existing probe script outside Task 1's file scope.
+tools/

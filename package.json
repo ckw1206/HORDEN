@@ -2,12 +2,20 @@
   "name": "horden",
   "version": "1.0.0",
   "description": "",
+  "private": true,
+  "type": "module",
   "main": "index.js",
   "directories": {
     "doc": "docs"
   },
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "dev": "vite",
+    "build": "vite build",
+    "lint": "eslint --no-error-on-unmatched-pattern src tests *.config.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:browser": "playwright test",
+    "format": "prettier --check ."
   },
   "repository": {
     "type": "git",
@@ -16,13 +24,23 @@
   "keywords": [],
   "author": "",
   "license": "ISC",
-  "type": "commonjs",
   "bugs": {
     "url": "https://github.com/ckw1206/HORDEN/issues"
   },
   "homepage": "https://github.com/ckw1206/HORDEN#readme",
   "devDependencies": {
-    "@playwright/test": "^1.64.1",
-    "playwright": "^1.64.1"
-  }
+    "@playwright/test": "1.64.1",
+    "@types/node": "24.7.0",
+    "@typescript-eslint/eslint-plugin": "8.72.1",
+    "@typescript-eslint/parser": "8.72.1",
+    "dependency-cruiser": "17.4.3",
+    "eslint": "8.57.1",
+    "eslint-config-prettier": "9.1.0",
+    "eslint-plugin-boundaries": "4.2.2",
+    "prettier": "3.9.10",
+    "typescript": "5.9.3",
+    "vite": "8.3.5",
+    "vitest": "5.0.5"
+  },
+  "packageManager": "pnpm@10.33.0"
 }

@@ -1,0 +1,156 @@
+/**
+ * Path-shaped import-graph rules (10-modules.md §6.1, IR-0..IR-8).
+ * ESLint carries the identifier-level rules (`.eslintrc.cjs`); this config
+ * carries what a path can express: which directory may import which, no deep
+ * imports, no cycles.
+ *
+ * @type {import('dependency-cruiser').IConfiguration}
+ */
+module.exports = {
+  forbidden: [
+    {
+      name: "no-circular",
+      severity: "error",
+      comment: "IR-8: no cycles at any granularity.",
+      from: {},
+      to: { circular: true },
+    },
+    {
+      name: "core-imports-nothing",
+      severity: "error",
+      comment: "IR-0: core is the leaf; it imports only itself + stdlib.",
+      from: { path: "^src/core/" },
+      to: {
+        pathNot: "^src/core/",
+        dependencyTypesNot: ["core", "npm", "type-only", "type-import"],
+      },
+    },
+    {
+      name: "content-imports-only-core",
+      severity: "error",
+      comment: "IR-1/IR-11: content is data + schemas over core.",
+      from: { path: "^src/content/" },
+      to: { pathNot: "^src/(core|content)/", dependencyTypesNot: ["core", "npm"] },
+    },
+    {
+      name: "sim-no-upward",
+      severity: "error",
+      comment: "IR-2: sim imports only core + content.",
+      from: { path: "^src/sim/" },
+      to: { pathNot: "^src/(core|content|sim)/", dependencyTypesNot: ["core", "npm"] },
+    },
+    {
+      name: "sim-no-browser-libs",
+      severity: "error",
+      comment: "IR-10: sim must stay headless (three/react/zustand/idb/rapier direct).",
+      from: { path: "^src/sim/" },
+      to: {
+        path: "node_modules/(three|@react-three|react|react-dom|zustand|idb|@dimforge/rapier3d-deterministic/)",
+      },
+    },
+    {
+      name: "services-no-upward",
+      severity: "error",
+      comment: "IR-3: services import only core + content (+ type-only sim RunResult).",
+      from: { path: "^src/services/" },
+      to: { pathNot: "^src/(core|content|services)/", dependencyTypesNot: ["core", "npm"] },
+    },
+    {
+      name: "services-sim-type-only",
+      severity: "error",
+      comment: "IR-3a: services may reach sim only as type-only, from sim/index.",
+      from: { path: "^src/services/" },
+      to: { path: "^src/sim/", dependencyTypesNot: ["type-only"] },
+    },
+    {
+      name: "services-no-render-ui-app",
+      severity: "error",
+      comment: "IR-3: no render/ui/app into services.",
+      from: { path: "^src/services/" },
+      to: { path: "^src/(render|ui|app)/" },
+    },
+    {
+      name: "render-sim-surface-only",
+      severity: "error",
+      comment: "IR-4: render reads sim only via sim/index (snapshot/event types).",
+      from: { path: "^src/render/" },
+      to: { path: "^src/sim/", pathNot: "^src/sim/index\\.ts$" },
+    },
+    {
+      name: "render-no-ui-app",
+      severity: "error",
+      comment: "IR-4: render does not import ui or app.",
+      from: { path: "^src/render/" },
+      to: { path: "^src/(ui|app)/" },
+    },
+    {
+      name: "ui-no-sim",
+      severity: "error",
+      comment: "IR-5: ui must not import sim at all (except the sim-bridge exception).",
+      from: { path: "^src/ui/", pathNot: "^src/ui/sim-bridge/" },
+      to: { path: "^src/sim/" },
+    },
+    {
+      name: "lane-d-producer-only-save-service",
+      severity: "error",
+      comment: "IR-4a: lane D has exactly one producer, services/save.",
+      from: { path: "^src/(sim|services)/", pathNot: "^src/services/save/" },
+      to: { path: "^src/core/events/index\\.ts$" },
+    },
+    {
+      name: "sim-bridge-sim-type-only",
+      severity: "error",
+      comment: "IR-5a: only ui/sim-bridge may reach sim, and only from sim/index.",
+      from: { path: "^src/ui/sim-bridge/" },
+      to: { path: "^src/sim/", pathNot: "^src/sim/index\\.ts$" },
+    },
+    {
+      name: "sim-bridge-type-only",
+      severity: "error",
+      comment: "IR-5a: ui/sim-bridge imports no sim runtime value.",
+      from: { path: "^src/ui/sim-bridge/" },
+      to: { path: "^src/sim/", dependencyTypesNot: ["type-only"] },
+    },
+    {
+      name: "ui-no-app",
+      severity: "error",
+      comment: "ui is imported by app, never the reverse.",
+      from: { path: "^src/ui/" },
+      to: { path: "^src/app/" },
+    },
+    {
+      name: "app-no-importers",
+      severity: "error",
+      comment: "IR-6: nothing imports app.",
+      from: { pathNot: "^src/app/" },
+      to: { path: "^src/app/" },
+    },
+    {
+      name: "no-internal-subtree",
+      severity: "error",
+      comment: "IR-7/IA-2: internal/ is private to its module.",
+      from: {},
+      to: { path: "/internal/" },
+    },
+    {
+      name: "no-deep-import",
+      severity: "error",
+      comment: "IA-1: imports terminate at a module barrel (index.ts), not a leaf file.",
+      from: { path: "^src/" },
+      to: {
+        path: "^src/",
+        pathNot: "^src/[^/]+(?:\\.(ts|tsx))?$",
+        dependencyTypesNot: ["local"],
+      },
+    },
+  ],
+  options: {
+    doNotFollow: { path: "node_modules" },
+    tsConfig: { fileName: "tsconfig.json" },
+    enhancedResolveOptions: {
+      exportsFields: ["exports"],
+      conditionNames: ["import", "require", "node", "default"],
+    },
+    reporterOptions: { dot: {} },
+  },
+};
