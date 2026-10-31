@@ -93,6 +93,13 @@ export type EventKind =
  * The payload fields each event carries, exactly as `02` §8.2 lists them. The
  * `tick` field is added by `GameEvent`, not repeated here; lane-D payloads carry
  * no `tick` and are therefore keyed by the same map without one.
+ *
+ * Four payloads name their discriminator-adjacent field explicitly rather than
+ * `kind` (`entityKind`, `statusKind`, `telegraphKind`): `GameEvent` intersects the
+ * envelope's discriminant `kind` with the payload, so a payload that also declared
+ * `kind` either failed to compile or — for `EntitySpawned`/`TelegraphStarted` —
+ * silently widened the discriminant, defeating narrowing (`02` §8.2, amended
+ * 2026-10-31, task 36).
  */
 export interface EventPayload {
   // Run lifecycle
@@ -100,7 +107,7 @@ export interface EventPayload {
   SessionPhaseChanged: { from: SessionPhase; to: SessionPhase };
   RunEnded: { outcome: "victory" | "failure" | "abandoned"; runTimeS: number };
   // Entity lifecycle
-  EntitySpawned: { handle: EntityHandle; kind: EntityKind };
+  EntitySpawned: { handle: EntityHandle; entityKind: EntityKind };
   EntityDied: { handle: EntityHandle; sourceHandle: EntityHandle };
   EntityDespawned: { handle: EntityHandle };
   // Combat
@@ -116,11 +123,11 @@ export interface EventPayload {
   KnockbackApplied: { targetHandle: EntityHandle; sourceHandle: EntityHandle; impulse: number };
   StatusApplied: {
     targetHandle: EntityHandle;
-    kind: StatusKind;
+    statusKind: StatusKind;
     stacks: number;
     sourceHandle: EntityHandle;
   };
-  StatusExpired: { targetHandle: EntityHandle; kind: StatusKind };
+  StatusExpired: { targetHandle: EntityHandle; statusKind: StatusKind };
   InvulnerabilityConsumed: { handle: EntityHandle; reason: string };
   // Abilities
   AbilityFired: {
@@ -155,7 +162,7 @@ export interface EventPayload {
   RegionTransitionCompleted: { regionIndex: number };
   // Boss
   BossIntroStarted: { handle: EntityHandle };
-  TelegraphStarted: { handle: EntityHandle; kind: string; windupTicks: number };
+  TelegraphStarted: { handle: EntityHandle; telegraphKind: string; windupTicks: number };
   BossPhaseChanged: { handle: EntityHandle; phaseIndex: number };
   BossEnraged: { handle: EntityHandle };
   BossDefeated: { handle: EntityHandle; tier: EnemyTier };

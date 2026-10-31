@@ -1,10 +1,11 @@
 /**
  * `StatusEffectSystem`'s application sink test (`R-8.2`, task 24b). This
  * exercises `applyStatusToEntity` end to end through a real `Sim`, capturing the
- * `StatusApplied` event it emits — so the D1 workaround in that emit is covered
- * by a test rather than being dead, untested code (`AGENTS.md` §6). The event
- * carries the payload's status kind under `statusKind` (the provisional D1
- * field, `docs/plans/M2-blocking-D1-event-kind-collision.md`).
+ * `StatusApplied` event it emits — so that emit is covered by a test rather than
+ * being dead, untested code (`AGENTS.md` §6). The event carries the payload's
+ * status kind under `statusKind` (`02` §8.2 as amended 2026-10-31, task 36: the
+ * field was renamed from `kind` to avoid colliding with the envelope's
+ * discriminant).
  */
 import { describe, expect, it } from "vitest";
 import { createSim, type SimDeps } from "@/sim";
@@ -92,7 +93,7 @@ function deps(sink: EventSink): SimDeps {
 }
 
 describe("StatusEffectSystem.applyStatusToEntity (R-8.2)", () => {
-  it("R-8.2: emits StatusApplied carrying the status kind under statusKind (D1 workaround)", () => {
+  it("R-8.2: emits StatusApplied carrying the status kind under statusKind", () => {
     const { sink, events: captured } = capturingSink();
     const sim = createSim(deps(sink));
 
@@ -115,7 +116,7 @@ describe("StatusEffectSystem.applyStatusToEntity (R-8.2)", () => {
       stacks: number;
     };
     expect(event.kind).toBe("StatusApplied"); // the envelope discriminant
-    expect(event.statusKind).toBe("Burn"); // the payload's status kind (D1 field)
+    expect(event.statusKind).toBe("Burn"); // the payload's status kind
     expect(event.targetHandle).toBe(TARGET);
     expect(event.stacks).toBe(1);
   });
