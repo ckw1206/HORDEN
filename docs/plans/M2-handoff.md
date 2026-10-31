@@ -195,3 +195,28 @@ evidence-path question are decisions the roadmap reserves to the owner.
 
 **The question to carry forward, earned five times in this milestone: not "does the check pass?" but
 "what would have to be true for this check to be able to fail?"**
+
+---
+
+## 6. Handoff signal
+
+```
+HANDOFF-COMPLETE: M2
+END-OF-HANDOFF: M2
+```
+
+**What that signal means here, precisely:** M2's **implementation and evidence are complete and verified
+at `d08c51d`** — lint 0, typecheck 0, **78 files / 666 tests**, determinism **24**, depcruise 0, build 0,
+browser 7/7, both labs exit 0. Three review rounds ran and **every finding is fixed or rejected in
+writing**.
+
+**What it does NOT mean:** **M2 is not gate-passed and not push-eligible.** Condition 1 is MET for the 42
+rule IDs M2 owns and **NOT MET** for nine that belong to M3's unimplemented `sim/abilities/**`, and the
+roadmap contradicts itself about who reads `R-5` (§4.1). §4.2 is an unreconciled evidence path. **§4.3
+is a push decision reserved to the owner.**
+
+**§3.3's follow-up is named, reproduced, and open:** `sim.world.handles.free(handle)` bypasses the store
+release with no check.
+
+**The coordinator did not sign the gate**, because the two things blocking it are the owner's to decide,
+and relabelling a partial as a pass is the specific overclaim this milestone already produced three times.
