@@ -94,59 +94,144 @@ export const HASHED_FIELDS = {
 export type HashedStoreName = keyof typeof HASHED_FIELDS;
 
 /**
- * How a non-store `World` member reaches the `R-16.5` hash, or why it does not.
- * `"seed"` is folded first per `R-16.8`; a numeric step name folds at that
- * `R-16.5` step; `"stores"` folds through the per-store manifest; `"stream"`
- * folds as one of the four gameplay RNG stream states.
+ * One value the hash folds for a `World` member: the leaf's absolute path from
+ * the world root, e.g. `["run", "runTimeS"]`. The fold **walks the path**, so
+ * declaring a path *is* folding it — there is no separate fold code that could
+ * disagree with the declaration.
  */
-export type WorldFieldPlacement =
-  | "seed"
-  | "stores"
-  | "after-stores"
-  | "stream"
-  | "step1-tick"
-  | "step3-run"
-  | { readonly excluded: string };
+export type WorldFieldPath = readonly string[];
 
 /**
- * The classification of every `World` member (`02` §2.2). This is the *reach*
- * extension requirement 2 asks for: `satisfies Record<keyof World, ...>` makes
- * a **new `World` field without a decision a type error**, exactly as
- * `satisfies StoreName` does for stores. Store-only had no home for non-store
- * `World` state, so `runTimeS`, `regionIndex`, `outcome` and `budget` were
- * silent blind spots; here they are named.
+ * A `World` member's contribution to `R-16.5`, or its exclusion. This is the
+ * manifest the fold **consumes**: `stateHash` walks `WORLD_FIELD_PLACEMENT`,
+ * and for every entry with `hashed: true` folds each declared `paths` entry,
+ * invoking `reader` for the one member (`rng`) whose leaf is not a plain
+ * property. A member that is `hashed` cannot be unfolded, because the fold has
+ * no other source of truth — classification and folding are the same object
+ * (`AGENTS.md` §3: "the check here should be construction, not verification").
+ */
+export type WorldMemberPlacement =
+  | {
+      readonly hashed: true;
+      /** The `R-16.5` step this member folds at; see `WORLD_FOLD_STEP_ORDER`. */
+      readonly step: WorldFoldStep;
+      /**
+       * The absolute world paths folded for this member, in fold order. A
+       * group member (`run`) names its sub-fields here, so a sub-field is
+       * folded iff it is declared — the property F-3 asks for.
+       */
+      readonly paths: readonly WorldFieldPath[];
+      /**
+       * Optional leaf reader for a path. Used by `rng`, whose hash leaf is
+       * `peekState(name)` (a method), not a plain property. Defaults to a
+       * property walk over `paths`.
+       */
+      readonly reader?: (world: World, path: WorldFieldPath) => unknown;
+    }
+  | {
+      readonly hashed: false;
+      readonly excluded: string;
+    };
+
+/**
+ * The `R-16.5` fold steps, in the order the hash folds them. `R-16.8` folds the
+ * content version as the hash *seed* first; the stores block is step 2; the
+ * budget accumulator has no home in the run-state enum so folds immediately
+ * after the store block (step 2b, `02` §7.4); the run FSM state folds at step 3
+ * (`R-16.5` step 3's enum plus the fields `02` §7.4 lists beside it); the four
+ * gameplay stream states fold last (step 5). The player level/XP is
+ * `stateHash`'s explicit argument, not a `World` member, so it has no step
+ * here.
+ */
+export const WORLD_FOLD_STEP_ORDER: readonly WorldFoldStep[] = [
+  "seed",
+  "step1-tick",
+  "stores",
+  "after-stores",
+  "step3-run",
+  "stream",
+];
+
+/** A step name in the `R-16.5` fold order (`WORLD_FOLD_STEP_ORDER`). */
+export type WorldFoldStep =
+  "seed" | "step1-tick" | "stores" | "after-stores" | "step3-run" | "stream";
+
+/**
+ * The classification of every `World` member (`02` §2.2), **and** the fold's
+ * input. This is the *reach* extension requirement 2 asks for:
+ * `satisfies Record<keyof World, ...>` makes a **new `World` field without a
+ * decision a type error**, exactly as `satisfies StoreName` does for stores,
+ * and `stateHash` walks this map to fold — it names no `World` member itself.
+ * Store-only had no home for non-store `World` state, so `runTimeS`,
+ * `regionIndex`, `outcome` and `budget` were silent blind spots; here they are
+ * named *and folded*.
  *
- * `"step3-run"` is the placement for the run-state group: `R-16.5` step 3 is
- * "the run state enum", and `02` §7.4 lists `runTimeS` and the region index
- * alongside it. The enum, elapsed time, outcome and region index are the run
- * FSM's state, so they fold together at step 3. `budget.budget` feeds spawn
- * cadence (`R-11.12`) and is world state with no other home, so it folds
- * immediately after the stores (`"after-stores"`) — the same category of
- * per-tick world state as the component rows.
+ * `run` is the run-state group: `R-16.5` step 3 is "the run state enum", and
+ * `02` §7.4 lists `runTimeS`, `outcome` and `regionIndex` alongside it, so the
+ * four fold together at `"step3-run"`. `budget.budget` feeds spawn cadence
+ * (`R-11.12`) and folds at `"after-stores"` (`02` §7.4 step 2b).
  */
 export const WORLD_FIELD_PLACEMENT = {
-  tick: "step1-tick",
-  run: "step3-run",
-  stores: "stores",
+  tick: { hashed: true, step: "step1-tick", paths: [["tick"]] },
+  run: {
+    hashed: true,
+    step: "step3-run",
+    paths: [
+      ["run", "phase"],
+      ["run", "runTimeS"],
+      ["run", "outcome"],
+      ["run", "regionIndex"],
+    ],
+  },
+  stores: { hashed: true, step: "stores", paths: [] },
   handles: {
+    hashed: false,
     excluded:
       "handle index/generation table; the store fold covers each occupied row's slot index, " +
       "so entity placement diverges through the store rows — but EntityTable.generations is " +
       "NOT folded (D-M1: see the report's residual blind spot)",
   },
-  rng: "stream",
+  rng: {
+    hashed: true,
+    step: "stream",
+    // The four gameplay stream states (indices 0-3); STREAM_COSMETIC (index 4)
+    // is excluded (R-16.1). RNG_STREAM_NAMES is the R-16.1 ordered list.
+    paths: [["STREAM_SIM"], ["STREAM_COMBAT"], ["STREAM_LOOT"], ["STREAM_CHOICE"]],
+    reader: (world, path) =>
+      (world.rng as unknown as { peekState(name: string): bigint }).peekState(path[0]!),
+  },
   spatialHash: {
+    hashed: false,
     excluded: "rebuilt from positions every tick (R-2.10); derived, not authoritative",
   },
-  pools: { excluded: "pool registry: allocation bookkeeping, never read by gameplay logic" },
-  budget: "after-stores",
-  input: { excluded: "latched frame; a replay re-feeds it from the tape (R-14.6)" },
-  queues: { excluded: "per-tick deferred work queues, drained within the tick (02 4.3)" },
-  contentVersion: "seed",
-} as const satisfies Record<keyof World, WorldFieldPlacement>;
+  pools: {
+    hashed: false,
+    excluded: "pool registry: allocation bookkeeping, never read by gameplay logic",
+  },
+  budget: { hashed: true, step: "after-stores", paths: [["budget", "budget"]] },
+  input: { hashed: false, excluded: "latched frame; a replay re-feeds it from the tape (R-14.6)" },
+  queues: {
+    hashed: false,
+    excluded: "per-tick deferred work queues, drained within the tick (02 4.3)",
+  },
+  contentVersion: { hashed: true, step: "seed", paths: [["contentVersion"]] },
+} as const satisfies Record<keyof World, WorldMemberPlacement>;
 
 /** The `World` member names this classification covers. Exhaustive over `World`. */
 export type ClassifiedWorldField = keyof typeof WORLD_FIELD_PLACEMENT;
+
+/**
+ * Every `World` member classified `hashed`, exhaustively. `stateHash` uses the
+ * whole map, not this list; the list exists so the coverage test can derive the
+ * required mutation set without re-implementing the `hashed: true` filter.
+ */
+export type HashedWorldField = {
+  [K in keyof typeof WORLD_FIELD_PLACEMENT]: (typeof WORLD_FIELD_PLACEMENT)[K] extends {
+    readonly hashed: true;
+  }
+    ? K
+    : never;
+}[keyof typeof WORLD_FIELD_PLACEMENT];
 
 /**
  * The field names that must be `=hashed` for a store, or `undefined` if the
