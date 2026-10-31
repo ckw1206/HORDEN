@@ -3,35 +3,32 @@
  * determinism gate (`14-testing.md` §6; `02` §2.2's `stores` row, §4.4, §7.4).
  *
  * **Why this exists.** `R-16.5` step 2 folds every component store into the
- * state hash, but M1 registers no gameplay systems (`AGENTS.md` §5) and spawns
- * no entities, so the golden world was empty and the store clause — most of the
- * rule — was not exercised by the gate at all. This module makes the fold
- * *load-bearing*: a test drives a world that really has entities in real
- * `SoAStore` instances when the hash is taken, so deleting the fold changes the
- * hash and the gate fails.
+ * state hash. Production now builds the M2 stores into `world.stores.byName` at
+ * construction (task 28), so a replay's world already carries them; this harness
+ * makes the fold *load-bearing* by writing literal rows into those same stores.
+ *
+ * **Task 28 change (the previous shape was the D3 defect's test-side twin).**
+ * Before task 28, production left `byName` empty, so this module *installed its
+ * own* `SoAStore` into `byName` — a foreign store the systems never read. Once
+ * the systems read `world.stores.byName` (task 28), installing a foreign store
+ * for `Health` would hand the systems a store without their API and hide the real
+ * one. So `Health` is now seeded **through the world's own `HealthStore`**
+ * (`recordFor` + field assignment), and only a store the world does not yet own
+ * (`Lifetime`) is installed as a plain `SoAStore`. The seed therefore drives the
+ * same store instances the systems and the fold use — the point of the task.
  *
  * **Not fake functionality (`AGENTS.md` §5).** The stores are the sim's own
- * `SoAStore` mechanism and the rows are literal, fully-specified test data, not
- * a stand-in that "appears to work". Nothing here is registered as a gameplay
- * system and no user-facing surface pretends to function. It is exactly the
- * "populate stores through the existing sim seam" option `14` §6's mutation test
- * needs, and the shape `tests/harness/entity-builders` already anticipates for
- * M1 ("the inputs a test hands to the sim at M1").
+ * stores and the rows are literal, fully-specified test data. Nothing here is
+ * registered as a gameplay system.
  *
  * **Determinism (`14` §3).** Every value is a literal in source; nothing reads a
- * clock, unseeded RNG or object-key order. Field lists and per-row values are
- * parallel literal arrays, so the store a caller builds is reproducible from
- * source alone.
- *
- * **The world seam.** `World.stores.byName` is `ReadonlyMap` (`02` §2.2): the
- * map is the sim's published channel for component stores, and M1 provides no
- * spawn API that would create one, so the harness writes the store instance into
- * it directly. `EntityTable.alloc()` (R-16.7) reserves the matching entity slots
- * so the seeded stores address real entities, not orphan indices.
+ * clock, unseeded RNG or object-key order.
  */
 
 import { SoAStore } from "@/sim/ecs";
+import type { EntityHandle } from "@/core/ecs";
 import type { World } from "@/sim";
+import { HealthStore } from "@/sim/combat";
 
 /** One store's seeded rows: its field names, then a value row per entity index. */
 export interface StoreSeedStore {
@@ -60,8 +57,9 @@ export interface StoreSeed {
 /**
  * The default seed the determinism harness drives its worlds with. Two entities
  * live in `Health` and `Lifetime` — both SoA stores with scalar `=hashed` fields
- * (`02` §7.4.1), so the fold contributes numbers with no nested-object ambiguity
- * while M1 has no concrete component row shape yet.
+ * (`02` §7.4.1). `Health` is the world's real store (task 28); `Lifetime` is not
+ * an M2 store, so it is installed as a plain `SoAStore` to exercise the fold over
+ * a second store.
  */
 export const DEFAULT_STORE_SEED: StoreSeed = {
   stores: [
@@ -118,9 +116,35 @@ export function withStoreField(
 }
 
 /**
- * Create the seed's `SoAStore`s in `world.stores.byName` and reserve the entity
- * slots they address. A `null` seed leaves the world empty, which is the vacuity
- * control for the store fold (a world with no stores has nothing to fold).
+ * The `HealthStore` row field name → the `HealthRecord` property it maps to. The
+ * seed's `Health` fields are the design's `02` §4.4 names; the record's storage
+ * name for `regen` differs, so the mapping is explicit rather than positional.
+ */
+const HEALTH_FIELD_TO_RECORD = {
+  health: "health",
+  maxHealth: "maxHealth",
+  shield: "shield",
+  shieldMax: "shieldMax",
+  regen: "healthRegenPerSecond",
+} as const;
+
+/** Write one `Health` seed row through the world's own `HealthStore`. */
+function seedHealthRow(store: HealthStore, fields: readonly string[], row: StoreSeedRow): void {
+  const record = store.recordFor(row.index as EntityHandle);
+  for (let f = 0; f < fields.length; f += 1) {
+    const recordField = HEALTH_FIELD_TO_RECORD[fields[f] as keyof typeof HEALTH_FIELD_TO_RECORD];
+    if (recordField === undefined) {
+      throw new Error(`component-seed: Health has no record field for "${fields[f]}"`);
+    }
+    record[recordField] = row.values[f] ?? 0;
+  }
+}
+
+/**
+ * Populate the seed's stores for `world` and reserve the entity slots they
+ * address. `Health` is written through the world's own store (task 28); a store
+ * the world does not own is installed as a plain `SoAStore`. A `null` seed leaves
+ * the world as constructed, which is the vacuity control for the store fold.
  */
 export function seedComponentStores(world: World, seed: StoreSeed | null): void {
   if (seed === null) return;
@@ -136,6 +160,11 @@ export function seedComponentStores(world: World, seed: StoreSeed | null): void 
   for (let i = 0; i < maxIndex; i++) world.handles.alloc();
 
   for (const store of seed.stores) {
+    const existing = byName.get(store.store);
+    if (store.store === "Health" && existing instanceof HealthStore) {
+      for (const row of store.rows) seedHealthRow(existing, store.fields, row);
+      continue;
+    }
     const soa = new SoAStore(store.fields);
     for (const row of store.rows) {
       const soaRow: Record<string, number> = {};

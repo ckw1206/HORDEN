@@ -15,10 +15,12 @@
  * **Phase.** Regen and death observation are gameplay; `RUN_ACTIVE` only
  * (`02` §5.4's combat slice).
  *
- * **Per-world state.** Health records are per-world, so the system caches one
- * `HealthStore` per `World` in a `WeakMap` (never an ambient module singleton,
- * `02` §2.3). `damage-system` and `cleanup-system` reach the same store through
- * `healthStoreFor`, so the three systems share one record set per world.
+ * **Per-world state.** Health records live in the world's own `Health` store
+ * (`world.stores.byName.get("Health")`, built by `sim/bootstrap`; `02` line 745),
+ * so `targeting-system`, `damage-system`, `collision-system` and `cleanup-system`
+ * all reach **the same** store the `R-16.5` fold hashes. There is no per-system
+ * `WeakMap`: one store set per world is what makes "the systems' health" and "the
+ * hashed health" the same value instead of a split brain (task 28, D3).
  *
  * **Determinism (`AGENTS.md` §4).** The store's traversal is ascending entity
  * index (`R-2.11`). Regen is arithmetic over floats — no transcendental
@@ -32,17 +34,13 @@ import type { Sim, World } from "../bootstrap";
 import { HealthStore, applyRegen, enterDying, isActive, shouldEnterDying } from "../combat";
 import { phaseMask, type SystemDef } from "./system-def";
 
-/** Per-world health stores, keyed by the world so no two sims share state. */
-const STORES = new WeakMap<World, HealthStore>();
-
-/** The health store for `world`, created on first use. */
+/** The health store for `world`, read from the world's own store set. */
 export function healthStoreFor(world: World): HealthStore {
-  let store = STORES.get(world);
+  const store = world.stores.byName.get("Health");
   if (store === undefined) {
-    store = new HealthStore();
-    STORES.set(world, store);
+    throw new Error('sim: world.stores.byName has no "Health" store (sim/bootstrap buildStores)');
   }
-  return store;
+  return store as HealthStore;
 }
 
 /**

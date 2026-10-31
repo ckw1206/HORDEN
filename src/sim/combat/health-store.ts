@@ -26,6 +26,21 @@ interface HealthEntry {
 }
 
 /**
+ * The `Health` store row as `02` §4.4 declares it: the five scalars the design
+ * names for the store (`health, maxHealth, shield, shieldMax, regen`) and which
+ * `02` §7.4.1 marks `=hashed`. The record's `healthRegenPerSecond` is the
+ * `regen` field here, so the row carries the design's field names and the
+ * `R-16.5` fold can read them by name.
+ */
+export interface HealthRow {
+  readonly health: number;
+  readonly maxHealth: number;
+  readonly shield: number;
+  readonly shieldMax: number;
+  readonly regen: number;
+}
+
+/**
  * The per-world health records (`R-7.1`). One instance per world; the health
  * systems own it.
  */
@@ -50,6 +65,45 @@ export class HealthStore {
   peek(handle: EntityHandle): HealthRecord | undefined {
     const at = this.findIndex(idx(handle));
     return at >= 0 ? this.entries[at]!.record : undefined;
+  }
+
+  /** The record for entity slot `index`, or `undefined` if unoccupied. */
+  recordAt(index: number): HealthRecord | undefined {
+    const at = this.findIndex(index);
+    return at >= 0 ? this.entries[at]!.record : undefined;
+  }
+
+  /** Whether entity slot `index` carries a health record. */
+  has(index: number): boolean {
+    return this.findIndex(index) >= 0;
+  }
+
+  /**
+   * Occupied entity slot indices in ascending order (`R-2.11`, R-16.4). This is
+   * the `{ slots(), get() }` shape the `R-16.5` fold reads (`sim/hash/state-hash`
+   * `asHashableStore`), so the health the systems write is the health the hash
+   * folds — one store, no split.
+   */
+  *slots(): Iterable<number> {
+    for (let i = 0; i < this.entries.length; i += 1) yield this.entries[i]!.index;
+  }
+
+  /**
+   * The `02` §4.4 `Health` row for entity slot `index`, or `undefined` if the
+   * slot is unoccupied. The row carries the design's declared field names
+   * (`regen` for the record's `healthRegenPerSecond`), so `R-16.5`'s fold reads
+   * the store by the names `02` §7.4.1 declares `=hashed`.
+   */
+  get(index: number): HealthRow | undefined {
+    const record = this.recordAt(index);
+    if (record === undefined) return undefined;
+    return {
+      health: record.health,
+      maxHealth: record.maxHealth,
+      shield: record.shield,
+      shieldMax: record.shieldMax,
+      regen: record.healthRegenPerSecond,
+    };
   }
 
   /** Remove an entity's record entirely (after despawn). */
