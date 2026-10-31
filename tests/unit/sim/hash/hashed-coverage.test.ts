@@ -49,7 +49,7 @@ import {
   WORLD_FIELD_PLACEMENT,
   stateHash,
   type ClassifiedWorldField,
-  type WorldFieldPlacement,
+  type WorldMemberPlacement,
 } from "@/sim/hash";
 
 const NEUTRAL_INPUT: InputFrame = {
@@ -194,29 +194,28 @@ const STORE_FIELD_MUTATIONS: Readonly<Record<string, FieldMutation>> = {
  */
 type WorldMutation = (world: World) => void;
 
-/**
- * A `"{parent}.{child}"` sub-field list for the `World` members whose placement
- * is a group. `run` is the only one: `02` §7.4 lists the phase enum, `runTimeS`,
- * `outcome` and `regionIndex` beside each other and folds them together at the
- * enum's step.
- */
-const WORLD_GROUP_SUBFIELDS: Readonly<Record<string, readonly string[]>> = {
-  run: ["phase", "runTimeS", "outcome", "regionIndex"],
-};
-
 /** The mutations for the hash-reaching `World` members and their sub-fields. */
 const WORLD_MUTATIONS: Readonly<Record<string, WorldMutation>> = {
   tick: (world) => {
     world.tick += 1;
   },
-  budget: (world) => {
+  "budget.budget": (world) => {
     world.budget.budget += 1;
   },
   contentVersion: (world) => {
     world.contentVersion = `${world.contentVersion}-mutated`;
   },
-  rng: (world) => {
+  "rng.STREAM_SIM": (world) => {
     (world.rng as RngStreams).STREAM_SIM.nextU32();
+  },
+  "rng.STREAM_COMBAT": (world) => {
+    (world.rng as RngStreams).STREAM_COMBAT.nextU32();
+  },
+  "rng.STREAM_LOOT": (world) => {
+    (world.rng as RngStreams).STREAM_LOOT.nextU32();
+  },
+  "rng.STREAM_CHOICE": (world) => {
+    (world.rng as RngStreams).STREAM_CHOICE.nextU32();
   },
   "run.phase": (world) => {
     world.run.phase = "PAUSED";
@@ -280,22 +279,22 @@ const REQUIRED_STORE_FIELDS: readonly string[] = HASH_STORE_NAMES.flatMap((store
   HASHED_FIELDS[store].map((field) => `${store}.${field}`),
 );
 
-/** Whether a `World` member's placement means the hash must change under it. */
-function placementReachesHash(placement: WorldFieldPlacement): boolean {
-  return typeof placement === "string" && placement !== "stores";
-}
-
 /**
- * Every `World` key the mutator registry must cover: a hash-reaching member, or
- * each sub-field of a hash-reaching group member.
+ * Every `World` key the mutator registry must cover, derived from the manifest's
+ * declared `paths`: a member whose single path is itself keys by member name; a
+ * group member (`run`) keys per sub-field by the path's tail; a member with a
+ * custom reader (`rng`) keys per leaf path. Derived from the manifest, so a
+ * newly clasified path is automatically required to have a mutator.
  */
 const REQUIRED_WORLD_KEYS: readonly string[] = (
   Object.keys(WORLD_FIELD_PLACEMENT) as ClassifiedWorldField[]
 ).flatMap((field) => {
-  if (!placementReachesHash(WORLD_FIELD_PLACEMENT[field])) return [];
-  const subfields = WORLD_GROUP_SUBFIELDS[field];
-  if (subfields === undefined) return [field];
-  return subfields.map((sub) => `${field}.${sub}`);
+  const placement = WORLD_FIELD_PLACEMENT[field] as WorldMemberPlacement;
+  if (!placement.hashed || placement.paths.length === 0) return [];
+  return placement.paths.map((path) => {
+    if (path.length === 1 && path[0] === field) return field;
+    return `${field}.${path[path.length - 1]}`;
+  });
 });
 
 describe("sim/hash: every field classified =hashed is actually folded (D-H1)", () => {
@@ -369,5 +368,87 @@ describe("sim/hash: every field classified =hashed is actually folded (D-H1)", (
     world.input = { ...NEUTRAL_INPUT, seq: 99 };
     (world.pools as { kinds: readonly string[] }).kinds = ["mutated"];
     expect(stateHash(world, PROGRESSION)).toBe(h0);
+  });
+});
+
+/**
+ * `02` §7.4.1's declared `=hashed` field list, **transcribed by hand** from the
+ * design table, store by store. This is a literal, not an expression over
+ * `HASHED_FIELDS`: a set derived from the manifest cannot police the manifest
+ * (that was F-2 — the expected sets were derived from the very thing under
+ * test, so un-classifying `health` stayed green). Comparing the manifest against
+ * this literal is what ties it to the design (`AGENTS.md` §1: `02` §7.4.1 owns
+ * this list; the manifest conforms).
+ *
+ * Field names are the ones `02` §4.4 declares for each store's row; a store the
+ * design marks **No** (`RenderReference`, `SpawnAnchorRef`) transcribes as the
+ * empty list. Order is `HASH_STORE_ORDER`'s declaration order and is compared as
+ * a set (order within a store's field list is not a design claim).
+ */
+const DESIGN_HASHED_FIELDS: Readonly<Record<string, readonly string[]>> = {
+  Transform: ["pos", "rotY"], // 02 §7.4.1: pos, rotY (not prevPos)
+  Velocity: ["vx", "vy", "vz", "grounded"], // "Velocity" — Yes
+  Health: ["health", "maxHealth", "shield", "shieldMax", "regen"], // "all fields"
+  Player: ["controllerState", "dashState", "coyote", "buffer"], // controller/dash state
+  Enemy: ["archetypeId", "faction", "spawnAnchorIdx", "tier"],
+  Boss: ["phaseFsmState", "phaseIndex", "moveIndex", "telegraphPhase"],
+  Target: ["targetHandle", "lockedAt"], // not lastThinkTick (cadence watermark)
+  Movement: ["desiredDir"],
+  AbilityInstance: ["cooldownLeft", "triggerKind"], // cooldown/trigger phase
+  Projectile: ["pos", "vel", "lifetime", "pierceRem", "homingTarget", "behaviorKind", "ballistic"], // "all fields"
+  Lifetime: ["remainingTicks"],
+  ExperiencePickup: ["xpValue"], // not magnetTarget (re-derived each tick)
+  StatusEffects: ["instances", "count"], // the instance array and count
+  Invulnerability: ["untilTick"],
+  KnockbackState: ["immunityUntilTick"],
+  HazardVolume: ["tickTimer"], // not aabb/kind (static arena data)
+  Portal: ["chargeTicks"], // not activationRadius (content, not state)
+  Summon: ["ownerHandle", "purpose"],
+  RewardTag: ["essenceValue", "xpValue", "tier"],
+  RenderReference: [], // 02 §7.4.1: No
+  SpawnAnchorRef: [], // 02 §7.4.1: No
+};
+
+describe("sim/hash: the manifest agrees with 02 §7.4.1 (F-2 — a design transcription)", () => {
+  it("every store's =hashed field set equals the design's transcribed list", () => {
+    // The direction that catches un-classification (F-2): remove `health` from
+    // `HASHED_FIELDS.Health` and this fails, because the design's literal still
+    // names it. A set derived from the manifest could not do this.
+    for (const store of HASH_STORE_NAMES) {
+      const expected = DESIGN_HASHED_FIELDS[store];
+      expect(expected, `${store} has no transcribed 02 §7.4.1 entry`).toBeDefined();
+      expect(
+        [...HASHED_FIELDS[store]].sort(),
+        `${store}'s manifest fields diverge from 02 §7.4.1`,
+      ).toEqual([...expected!].sort());
+    }
+  });
+
+  it("the transcription names exactly the 21 02 §7.4.1 store rows, no extras", () => {
+    // The other direction (`AGENTS.md` §6): a store in the manifest with no
+    // design row is an unclassifiable decision, and a design row with no store
+    // is a stale transcription.
+    expect([...Object.keys(DESIGN_HASHED_FIELDS)].sort()).toEqual([...HASH_STORE_NAMES].sort());
+  });
+});
+
+/**
+ * `02` §7.4's `run`-group field list, transcribed by hand: the run-state enum
+ * (`R-1.14`, the fold's step-3 anchor), `runTimeS` (`R-1.15`), `outcome`
+ * (`R-1.11`) and `regionIndex` (`R-13`) — the four `02` §7.4 names beside the
+ * enum and folds together at step 3. F-3: these sub-fields were hand-listed in
+ * test-only code and unvalidated against the design; here the design's list is
+ * the expectation and the fold consumes the manifest's `paths`, so a sub-field
+ * dropped from the manifest is neither folded nor transcribed.
+ */
+const DESIGN_RUN_SUBFIELDS: readonly string[] = ["phase", "runTimeS", "outcome", "regionIndex"];
+
+describe("sim/hash: the run group's sub-fields agree with 02 §7.4 (F-3)", () => {
+  it("WORLD_FIELD_PLACEMENT.run.paths lists exactly the design's four run fields", () => {
+    // The construction: these paths ARE the fold (state-hash walks them), so a
+    // design field missing here is unfolded. Drop `run.regionIndex` and this
+    // fails — and so does the hash's coverage of regionIndex.
+    const paths = WORLD_FIELD_PLACEMENT.run.paths.map((path) => path[path.length - 1]);
+    expect([...paths].sort()).toEqual([...DESIGN_RUN_SUBFIELDS].sort());
   });
 });

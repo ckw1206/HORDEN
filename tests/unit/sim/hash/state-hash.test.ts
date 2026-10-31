@@ -314,8 +314,8 @@ describe("sim/hash world-field classification is exhaustive over World (02 §2.2
   });
 
   it("the four fields are classified as hashed, not excluded", () => {
-    expect(WORLD_FIELD_PLACEMENT.run).toBe("step3-run");
-    expect(WORLD_FIELD_PLACEMENT.budget).toBe("after-stores");
+    expect(WORLD_FIELD_PLACEMENT.run).toMatchObject({ hashed: true, step: "step3-run" });
+    expect(WORLD_FIELD_PLACEMENT.budget).toMatchObject({ hashed: true, step: "after-stores" });
   });
 
   it("the handles exclusion states what protects, not the false 'folded via stores' claim (D-M1)", () => {

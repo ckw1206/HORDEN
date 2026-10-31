@@ -1,20 +1,29 @@
 /**
  * `sim/hash/state-hash` — the `R-16.5` replay state hash. This module owns the
  * *domain* and its *order*; `sim/hash/fnv1a64` owns the fold primitive and
- * `sim/hash/hashed-fields` owns the per-store `=hashed` manifest.
+ * `sim/hash/hashed-fields` owns both the per-store `=hashed` manifest and the
+ * per-`World`-member manifest, `WORLD_FIELD_PLACEMENT`.
  *
- * `R-16.5`'s order, folded literally:
+ * **The fold consumes `WORLD_FIELD_PLACEMENT`.** `stateHash` names no `World`
+ * member: it walks the manifest in `WORLD_FOLD_STEP_ORDER`, and for every member
+ * classified `hashed` folds the paths that member declares. This module is the
+ * fold's *step order* and the reading of declared paths; whether a member reaches
+ * the hash is the manifest's decision, not this file's. It is therefore
+ * structurally impossible to classify a `World` member `hashed` and have it
+ * unfolded (`AGENTS.md` §3: the check is construction, not verification).
  *
- * 1. the tick counter (`world.tick`);
+ * `R-16.5`'s order, folded via the manifest:
+ *
+ * 1. the tick counter (`WORLD_FIELD_PLACEMENT.tick`, path `["tick"]`);
  * 2. every component store, in `02` §4.4 order and ascending entity-index order
  *    inside each store, hashing **only** fields declared `=hashed`;
- * 2.5. `world.budget.budget` — the spawn accumulator (`R-11.12`), world state
+ * 2b. `world.budget.budget` — the spawn accumulator (`R-11.12`), world state
  *    feeding the next tick's spawn cadence, so it folds immediately after the
- *    store block (`WORLD_FIELD_PLACEMENT.budget === "after-stores"`);
+ *    store block (`WORLD_FIELD_PLACEMENT.budget.step === "after-stores"`);
  * 3. the run state: the session phase enum (`R-1.14`) followed by `runTimeS`
- *    (`R-1.15`), `outcome` (`R-1.11`) and `regionIndex` (`R-13`) — the fields
- *    `02` §7.4 lists beside the enum;
- * 4. the player level and XP;
+ *    (`R-1.15`), `outcome` (`R-1.11`) and `regionIndex` (`R-13`) — the four
+ *    `run` paths the manifest declares at `"step3-run"`;
+ * 4. the player level and XP (an explicit argument, not a `World` member);
  * 5. the four gameplay RNG stream states (`STREAM_SIM`, `STREAM_COMBAT`,
  *    `STREAM_LOOT`, `STREAM_CHOICE`, indices 0–3). `STREAM_COSMETIC` (index 4)
  *    is excluded (`R-16.1`).
@@ -25,14 +34,24 @@
  *
  * Determinism (`AGENTS.md` §4): no wall-clock or unseeded-randomness source
  * (R-16.3), no `Array.sort`, and no order-sensitive iteration of object keys,
- * `Map`s or `Set`s. Store order is the literal `HASH_STORE_ORDER` array; entity
- * order is the stores' own ascending-index iterators (R-2.11, R-16.4).
+ * `Map`s or `Set`s. Store order is the literal `HASH_STORE_ORDER` array and
+ * member order is the literal `WORLD_FOLD_STEP_ORDER` array; within a step the
+ * manifest's own declaration order is fixed (a compile-time constant object,
+ * not runtime-inserted keys); entity order is the stores' own ascending-index
+ * iterators (R-2.11, R-16.4).
  */
 
 import type { World } from "@/sim/bootstrap";
-import { RNG_STREAM_NAMES, type RngStreamSet } from "@/core/rng";
 import { FNV1A64_OFFSET_BASIS, fnv1a64Number, fnv1a64String, fnv1a64U64 } from "./fnv1a64";
-import { HASH_STORE_ORDER, hashedFieldsFor } from "./hashed-fields";
+import {
+  HASH_STORE_ORDER,
+  WORLD_FIELD_PLACEMENT,
+  WORLD_FOLD_STEP_ORDER,
+  hashedFieldsFor,
+  type ClassifiedWorldField,
+  type WorldFieldPath,
+  type WorldFoldStep,
+} from "./hashed-fields";
 
 /**
  * The player progression `R-16.5` step 4 hashes. `World` has no progression row
@@ -124,55 +143,91 @@ function foldStore(hash: bigint, store: HashableStore, fields: readonly string[]
 }
 
 /**
+ * Walk an absolute world path (`["run", "runTimeS"]`) to its leaf value. The
+ * walk is a property lookup per segment; a missing segment is a loud failure
+ * (the manifest names a path that is not there), never a silent zero.
+ */
+function readPath(world: World, path: WorldFieldPath): unknown {
+  let value: unknown = world;
+  for (const key of path) {
+    if (typeof value !== "object" || value === null) {
+      throw new TypeError(`stateHash: path "${path.join(".")}" descends through a non-object`);
+    }
+    if (!Object.prototype.hasOwnProperty.call(value, key)) {
+      throw new TypeError(`stateHash: path "${path.join(".")}" is missing key "${key}"`);
+    }
+    value = (value as Record<string, unknown>)[key];
+  }
+  return value;
+}
+
+/**
+ * Fold every `World` member the manifest classifies `hashed` for one
+ * `R-16.5` step, in the manifest's declared order. `stateHash` names no
+ * `World` member: it walks `WORLD_FIELD_PLACEMENT`, so a member classified
+ * `hashed` **cannot** be unfolded — the fold is the classification.
+ *
+ * `stores` is the one step the per-store block owns (`HASH_STORE_ORDER` plus
+ * `hashedFieldsFor`); its entry carries no paths.
+ */
+function foldWorldStep(hash: bigint, world: World, step: WorldFoldStep): bigint {
+  let h = hash;
+  for (const field of Object.keys(WORLD_FIELD_PLACEMENT) as ClassifiedWorldField[]) {
+    const placement = WORLD_FIELD_PLACEMENT[field];
+    if (!placement.hashed || placement.step !== step) continue;
+    if (step === "stores") continue; // folded by the store block below
+    for (const path of placement.paths) {
+      const reader = (placement as { reader?: (w: World, p: WorldFieldPath) => unknown }).reader;
+      const value = reader ? reader(world, path) : readPath(world, path);
+      h = fnv1a64String(h, `${field}.${path.join(".")}`);
+      h = foldValue(h, value);
+    }
+  }
+  return h;
+}
+
+/**
  * The `R-16.5` state hash of a world. Pure: the same world and progression hash
  * identically, and nothing is mutated.
  *
- * @throws TypeError if a store row is not an object or is missing a field the
- * manifest declares `=hashed` — a hash that quietly skipped an expected field
- * would be a constant, which is the vacuity `14` §6's mutation test exists to
- * catch.
+ * The fold is driven by `WORLD_FIELD_PLACEMENT` (`hashed-fields`): `stateHash`
+ * iterates the `R-16.5` steps in order and, for each, folds every `World` member
+ * the manifest classifies `hashed`. A member classified `hashed` is therefore
+ * unfolded only if the manifest omits it, which `HASHED_FIELDS`/
+ * `WORLD_FIELD_PLACEMENT`'s `satisfies` typing turns into a compile error.
+ *
+ * @throws TypeError if a declared path is missing from the world, or a store
+ * row is not an object or lacks a field the manifest declares `=hashed` — a
+ * hash that quietly skipped an expected field would be a constant, the vacuity
+ * `14` §6's mutation test exists to catch.
  */
 export function stateHash(world: World, progression: Progression): bigint {
   // R-16.8: the content version is folded into the hash *seed* first.
-  let hash = fnv1a64String(FNV1A64_OFFSET_BASIS, world.contentVersion);
+  let hash = FNV1A64_OFFSET_BASIS;
 
-  // 1. the tick counter.
-  hash = fnv1a64U64(hash, BigInt(world.tick));
-
-  // 2. every component store, in 02 §4.4 order, ascending entity index inside.
-  for (const storeName of HASH_STORE_ORDER) {
-    const store = asHashableStore(world.stores.byName.get(storeName));
-    if (store === undefined) continue;
-    hash = fnv1a64String(hash, storeName);
-    hash = foldStore(hash, store, hashedFieldsFor(storeName));
+  // 1. the tick counter, 2.5/3 the non-store World members, 5 the streams — all
+  // driven by the manifest, in WORLD_FOLD_STEP_ORDER. The store block ("stores")
+  // is folded inside the loop below so the two are interleaved in R-16.5 order.
+  for (const step of WORLD_FOLD_STEP_ORDER) {
+    if (step === "stores") {
+      // 2. every component store, in 02 §4.4 order, ascending entity index
+      // inside, hashing only fields the per-store manifest declares =hashed.
+      for (const storeName of HASH_STORE_ORDER) {
+        const store = asHashableStore(world.stores.byName.get(storeName));
+        if (store === undefined) continue;
+        hash = fnv1a64String(hash, storeName);
+        hash = foldStore(hash, store, hashedFieldsFor(storeName));
+      }
+      continue;
+    }
+    hash = foldWorldStep(hash, world, step);
   }
 
-  // 2.5. the spawn budget accumulator (R-11.12): world state that feeds the
-  // next tick's spawn cadence, folded immediately after the store block.
-  // `WORLD_FIELD_PLACEMENT.budget === "after-stores"` pins this placement.
-  hash = fnv1a64Number(hash, world.budget.budget);
-
-  // 3. the run state: the enum (R-1.14) then the rest of the run FSM's state —
-  // `runTimeS` (R-1.15), `outcome` (R-1.11) and `regionIndex` (R-13) — the
-  // fields `02` §7.4 lists beside the enum. `runSeed` (R-1.2) is an input, not
-  // state, and reaches the hash through the stream states it seeds, so it is
-  // not folded here.
-  hash = fnv1a64String(hash, world.run.phase);
-  hash = fnv1a64Number(hash, world.run.runTimeS);
-  hash = fnv1a64String(hash, world.run.outcome ?? "unresolved");
-  hash = fnv1a64U64(hash, BigInt(world.run.regionIndex));
-
-  // 4. the player level and XP.
+  // 4. the player level and XP. Progression reaches the hash as an explicit
+  // argument, not a World member (`02` §2.2's world table has no progression
+  // row and M1's world has no progression systems), so it has no placement.
   hash = fnv1a64U64(hash, BigInt(progression.level));
   hash = fnv1a64Number(hash, progression.xp);
-
-  // 5. the four gameplay stream states, indices 0-3. RNG_STREAM_NAMES is the
-  // R-16.1 ordered list; slice(0, 4) drops STREAM_COSMETIC, which is excluded.
-  // `peekState` is the R-16.5 state surface Task 5 added to the stream set.
-  const streams = world.rng as unknown as Pick<RngStreamSet, "peekState">;
-  for (const name of RNG_STREAM_NAMES.slice(0, 4)) {
-    hash = fnv1a64U64(hash, streams.peekState(name));
-  }
 
   return hash;
 }

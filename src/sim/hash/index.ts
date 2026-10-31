@@ -8,9 +8,13 @@ export {
   HASH_STORE_ORDER,
   HASHED_FIELDS,
   WORLD_FIELD_PLACEMENT,
+  WORLD_FOLD_STEP_ORDER,
   hashedFieldsFor,
   type HashedStoreName,
+  type HashedWorldField,
   type ClassifiedWorldField,
-  type WorldFieldPlacement,
+  type WorldMemberPlacement,
+  type WorldFieldPath,
+  type WorldFoldStep,
 } from "./hashed-fields";
 export { FNV1A64_OFFSET_BASIS, FNV1A64_PRIME } from "./fnv1a64";
