@@ -1,0 +1,77 @@
+# M2 — Combat core: status and evidence
+
+**Branch `dev`, HEAD `7d02843`.** All numbers below are measured in this session, not estimated.
+
+## Landed
+
+| Task | Deliverable | Evidence | State |
+|---|---|---|---|
+| T20 | `10` §3.1/§3.2 reconciled with `15` §11.3/§5 (PW-1, PW-2, C22) | doc-only; `grep -c render/harness docs/design/10-modules.md` → 3 | **merged** |
+| T21 | `R-6.13`'s damage pipeline; stats recompute; rule-coverage checker | stage order read at `damage-pipeline.ts:126-134`; **mutating to the rejected order fails 4 tests** | **merged** |
+| T23 | `R-5.6`'s seven strategies; collision; `R-2.10` spatial hash | **`d2 < bestD2` → `<=` fails the constructed-tie test** | **merged** |
+| T24 | `R-8.*` statuses; `R-8.4` stacking; effect registry | **Burn evicting the oldest fails the eviction test**; 11/11 `R-8.*` covered | **merged** |
+
+**Gate at `7d02843`:** lint **0** · typecheck **0** · `test` **51 files / 478 tests** ·
+`test:determinism` **13/13**.
+
+## Coordinator verification of worker claims (every one reproduced)
+
+- **T21's stage order** — read the source and mutated it to `5f`→`5b`→`5c`: 4 tests red. The order
+  guard is real, not decorative.
+- **T23's tie-break** — mutated first-wins to last-wins: the constructed-tie test red. Ties are built
+  with **equal keys inserted in descending id order**, so a last-wins implementation cannot pass.
+- **T24's eviction** — mutated Burn to evict the **oldest**: the "least remaining ticks" test red.
+- **T24b's D1 fix** — no `as never` cast remains anywhere in `src/` or `tests/`.
+
+## Blocking defect D1 — `GameEvent`'s discriminant collides with four `02` §8.2 payloads
+
+**Full analysis: `M2-blocking-D1-event-kind-collision.md`; owner question `Q-23`.**
+
+Reproduced with `tsc`: `GameEvent<"StatusApplied">["kind"]` resolves to **`never`**. `EntitySpawned`,
+`StatusApplied`, `StatusExpired` and `TelegraphStarted` cannot be constructed type-safely;
+`TelegraphStarted` fails **silently**. The catalogue is owned and frozen by `02` §8.2 and the generated
+TypeScript is a faithful transcription, so **the defect is in the owner's artifact**, not the code.
+
+**A local workaround is in place**, documented at `status-effect-system.ts:96-107`: the payload's status
+kind is emitted as `statusKind`, with a narrow `as GameEvent<"StatusApplied">` assertion that records the
+one known collision instead of the previous `as never` that hid it. The worker **declined to claim a
+cast-free fix** and said why — the honest report I want.
+
+**Recommended fix: Option A** — rename the payload field in the four colliding rows
+(`statusKind`/`entityKind`/`telegraphKind`). Confined, reversible, and removes the class. **Per §8, if
+unanswered when T25 needs to emit a status event, I will take Option A and record it as the owner's
+call.**
+
+## How the defect surfaced, and why it is worth recording
+
+T24's first worker was **truncated by a context limit** (`"reason":"length"` in its event log) mid-fix,
+leaving a duplicate `kind` property and an `as never` cast. **That is §2's "a stalled or truncated worker
+is a failed worker."** I kept its code — 45 files / 419 tests passing, lint clean, the six statuses and
+`R-8.4` correct — and dispatched T24b as a **resume in the same worktree** rather than re-running from
+scratch, because the truncation had exposed something a clean re-run would have papered over.
+
+**The lesson: an `as never` cast is one keyword long, and it silences exactly the compiler error that
+identifies a design defect.** The workaround is cheaper than the diagnosis, which is why this class of
+defect survives review.
+
+## Rule coverage (measured, not estimated)
+
+| Scope | Covered |
+|---|---|
+| `R-8.*` (T24's own section) | **11 / 11** |
+| Whole M2 51-ID set (`R-5.*`, `R-6.*`, `R-7.*`, `R-8.*`) | **25 / 51** |
+| Remaining | `R-5.1`–`R-5.5`, `R-5.8`–`R-5.17` (abilities/projectiles, T25) · `R-7.1`–`R-7.10` (health/death, **T22 — blocked on `Q-21`**) · `R-6.*` partially |
+
+**The checker is deliberately not wired into `pnpm run test`**, so no task is blocked by a sibling's
+missing coverage; it is the batch gate's instrument and runs over all 51 at M2's exit.
+
+## Open, in priority order
+
+1. **`Q-23` (D1)** — blocks T25's status emission. Option A recommended.
+2. **`Q-21`** — blocks **T22** (health/death/pooling). `EntityTable.generations` is not hashed and M2's
+   death path frees handles.
+3. **`Q-20`** — `R-16.5`'s five inputs vs `02` §7.4's six. Blocks M1 push and freezes the fold order.
+4. **T25** (projectiles/zones) and **T26** (the `§11.3` feel-check harness) — not started.
+5. **T23's reported dependency gaps**, honestly disclosed: targeting/collision read stores other tasks
+   own, so the systems are real drivers that are **idle until a store is installed**; LoS and
+   ground-clamping are injected predicates stubbed as "unobstructed ray" / `floorY = 0` pending `07`.
