@@ -158,3 +158,33 @@ the file I had open.**
 the path went unexercised"*, the mutation test is **not sufficient**. The fix must ship with an
 **enumeration of the paths** and a per-path verdict. **T38's brief requires exactly that**, and it is the
 reason the round-2 fix failed.
+
+---
+
+## Which mechanism enforces which rule (`AGENTS.md` §2)
+
+The coordinator is accountable for naming this. Measured at `eb57cfb` by running each command with the
+rule violated.
+
+| Rule | Enforcing mechanism | Status |
+|---|---|---|
+| §3 downward-only imports | `pnpm run depcruise` (+ lint) | **enforced** — reviewer 93 verified **both directions** (illegal imports → 4 errors; legal `render→sim/index`, `app→sim/combat` → clean) |
+| §4 no `Math.random`/`Date.now`/`performance.now` in sim | ESLint `no-restricted-properties` | **enforced** |
+| `R-16.6` transcendentals in sim | ESLint deny-list of **7 spellings** | **NOT enforced as written** — `**`, `log2`, `tanh`, `cbrt`, `expm1`, `atanh` all pass (93-F1) → T37 |
+| `R-16.3` `PerfCounters` is write-only | nominal type `PerfCounterSink` + a text scan over `src/sim/**` | **NOT enforced** — evadable by a cast from a helper outside `src/sim/**`, and by an `__`-prefixed filename (91-1) → T37 |
+| §4 no allocation in the render loop | **none** — no check exists | **NOT enforced** (93-F2) → T37 |
+| `R-7.7` generation reuse correctness | tests, per store | **partly** — the status/health release missed the destroy-queue path (91-2) → T38 |
+| `R-1.15` run-timer phase gate | `tests/unit/sim/step-seam.test.ts`, both directions | **enforced** (T36, verified red) |
+| Rule-ID coverage | `tests/unit/combat/rule-coverage.ts`, test names, whole-token | **enforced** — reviewer 92 independently reproduced 42/51 |
+| Pool non-vacuity | per-type round-trip tests with `release` deleted | **enforced** — reviewer 92 confirmed no pool survives |
+| Determinism (same seed+tape → same hash) | `pnpm run test:determinism`, positive **and** negative | **enforced** |
+| Event catalogue discriminant | `tests/unit/core/event-kind-collision.test.ts` **via typecheck only** | **enforced, but only by `typecheck`** (91-3) |
+| Layer-rule *negative* direction (`perf` may not cross out of sim) | **none** | **NOT enforced** → T37 |
+
+**Three rules are enforced only by `pnpm run typecheck` and not by `pnpm run test`** — the event
+discriminant, the cast evasions, and the perf sink. **A session that runs only the test suite would see
+green on all three.** `AGENTS.md` §10 requires lint *and* typecheck before reporting; this table is why.
+
+**Four rules in this table are enforced by an enumerated list rather than by the rule they cite.** That is
+the milestone's dominant failure shape, now with four independent instances: the write-only scan, the
+`R-16.6` deny-list, the `sourceFiles()` `__` exclusion, and — from M1 — the `R-7.6` duplicate boundary.
