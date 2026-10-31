@@ -17,6 +17,7 @@ import {
   collectSourceFiles,
   coverageReport,
   enumerateRulebookIds,
+  exitCodeFor,
   reportFromDisk,
   testNamesIn,
 } from "./rule-coverage";
@@ -72,17 +73,26 @@ describe("rule-coverage checker (15 §5)", () => {
   });
 
   it("15 §5: parses test names from the it/test call sites in a source file", () => {
+    // Deliberately uses IDs outside the 51-set (`R-99.*`) so this fixture cannot
+    // masquerade as real rule coverage when the checker scans the test tree: a
+    // fixture citing `R-6.7` would falsely mark `R-6.7` covered.
     const source = [
-      'it("R-6.7: floors to MIN_DAMAGE", () => {});',
-      "test('R-6.13: rejects the other order', () => {});",
-      "it(`R-6.10: deterministic`, () => {});",
+      'it("R-99.1: floors to MIN_DAMAGE", () => {});',
+      "test('R-99.13: rejects the other order', () => {});",
+      "it(`R-99.10: deterministic`, () => {});",
       "const x = it; // not a call, must not parse",
     ].join("\n");
     expect(testNamesIn(source)).toEqual([
-      "R-6.7: floors to MIN_DAMAGE",
-      "R-6.13: rejects the other order",
-      "R-6.10: deterministic",
+      "R-99.1: floors to MIN_DAMAGE",
+      "R-99.13: rejects the other order",
+      "R-99.10: deterministic",
     ]);
+  });
+
+  it("15 §5: the gate's exit code is 1 iff an ID is uncovered, 0 otherwise", () => {
+    // The failure half of the gate, isolated from I/O so it is asserted directly.
+    expect(exitCodeFor(coverageReport(["R-6.1"], []))).toBe(1);
+    expect(exitCodeFor(coverageReport(["R-6.1"], ["R-6.1 does the thing"]))).toBe(0);
   });
 
   it("15 §5: the checker's own collector walks the test tree and finds TypeScript files", () => {

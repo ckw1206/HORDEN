@@ -183,6 +183,14 @@ export function reportFromDisk(
 }
 
 /**
+ * The gate's pass/fail decision, separate from I/O so it is unit-testable: exit
+ * 1 iff any in-scope ID is uncovered.
+ */
+export function exitCodeFor(report: CoverageReport): number {
+  return report.uncovered.length > 0 ? 1 : 0;
+}
+
+/**
  * The standalone gate a human runs (`pnpm exec vitest run` runs the unit test;
  * this is the script form). Prints the measured coverage and exits non-zero when
  * any in-scope ID is uncovered, so CI can gate on it. `--scope=R-6.` restricts
@@ -198,10 +206,10 @@ export function runCli(argv: readonly string[], root: string): number {
   const covered = report.covered.length;
   // eslint-disable-next-line no-console
   console.log(`rule-coverage: ${covered}/${total} covered${prefix ? ` (scope ${prefix})` : ""}`);
-  if (report.uncovered.length > 0) {
+  const code = exitCodeFor(report);
+  if (code !== 0) {
     // eslint-disable-next-line no-console
     console.log(`uncovered: ${report.uncovered.join(", ")}`);
-    return 1;
   }
-  return 0;
+  return code;
 }
