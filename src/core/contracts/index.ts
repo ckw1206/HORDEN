@@ -47,8 +47,31 @@ export interface RenderSnapshot {
   tick: number;
   /** Render-only interpolation factor in `[0, 1)` (R-2.12). */
   alpha: number;
-  /** Packed `[handle, x, y, z, rotY, meshKind, tint]` per row, ascending index (R-2.11). */
+  /**
+   * The camera lives in `render` (`02` §9.1, `09` §5): the sim never publishes
+   * one. Declared `never` so a producer that tries to add a camera field fails
+   * to type-check — the interface's own guarantee (`02` §9.1 line: "render owns
+   * the camera; sim never publishes one"; `AGENTS.md` §3: rendering reads the
+   * snapshot, it never writes gameplay state and the sim never owns the camera).
+   */
+  camera?: never;
+  /**
+   * Packed `[index, x, y, z, rotY, meshKind, tint]` per row, ascending index
+   * (`R-2.11`). Lane 0 is the **slot index only** — a binary32 lane has 24 bits
+   * of exact integer mantissa and cannot carry an `R-16.7` handle's generation.
+   * Use {@link RenderSnapshot.entityHandles} for the lossless handle.
+   */
   entities: Float32Array;
+  /**
+   * The full packed `R-16.7` handle per row, aligned 1:1 with `entities`
+   * (`entityHandles[i]` is the handle of `entities` row `i`), ascending index
+   * (`R-2.11`). A `Float64Array` holds the 48-bit handle (`generation << 32 |
+   * index`) exactly, so render can compare handles and detect a recycled slot —
+   * entity 7 gen 3 and entity 7 gen 4 are distinguishable, so a recycled slot is
+   * never interpolated as the same entity (`02` §9.1 "Packed, not
+   * object-per-entity"; `09` §3.2 matching by the packed `handle` lane; `R-16.7`).
+   */
+  entityHandles: Float64Array;
   player: {
     handle: EntityHandle;
     x: number;
