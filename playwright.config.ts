@@ -26,8 +26,9 @@ export default defineConfig({
   ],
   webServer: {
     command: "pnpm run dev",
-    // Vite prints `➜  Local:   http://localhost:<port>/`. Capture only the port.
-    wait: { stdout: /Local:\s+http:\/\/localhost:(?<my_server_port>\d+)/ },
+    // Vite prints `➜  Local:   http://localhost:<port>/` (or `http://127.0.0.1:<port>/`
+    // with `--host`). Capture only the port, from either host form.
+    wait: { stdout: /Local:\s+http:\/\/(?:localhost|127\.0\.0\.1):(?<my_server_port>\d+)/ },
     timeout: 120 * 1000,
     reuseExistingServer: !process.env.CI,
   },

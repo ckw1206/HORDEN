@@ -306,7 +306,7 @@ by exhaustion.
 
 ## 10. Running things
 
-<!-- HistORICAL RECORD — how this table came to exist. Superseded by the table below.
+<!-- HISTORICAL RECORD — how this table came to exist. Superseded by the table below.
 
      As measured at `cb4a819` (historical, before Task 1), NOT a description of the repo
      now: the repo had `package.json`, `package-lock.json`, `node_modules/` and
