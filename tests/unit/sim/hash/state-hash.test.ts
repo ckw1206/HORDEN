@@ -20,8 +20,8 @@ import { createRngStreams, type RngFactory, type RngStreams } from "@/core/rng";
 import type { EventKind, GameEvent } from "@/core/events";
 import type { EventSink } from "@/core/contracts";
 import type { InputFrame } from "@/core/input";
-import { SoAStore, AoSStore } from "@/sim/ecs";
-import { stateHash, type Progression } from "@/sim/hash";
+import { SoAStore, AoSStore, STORE_STORAGE_SIDE } from "@/sim/ecs";
+import { HASHED_FIELDS, HASH_STORE_ORDER, stateHash, type Progression } from "@/sim/hash";
 
 const NEUTRAL_INPUT: InputFrame = {
   move: { x: 0, y: 0 },
@@ -102,6 +102,20 @@ function setStore(world: World, name: string, store: unknown): void {
 }
 
 describe("sim/hash stateHash over R-16.5's domain", () => {
+  it("store order is fixed by the manifest, not by byName insertion order (R-16.4)", () => {
+    // Transform first, then Portal.
+    const a = freshWorld();
+    installTransform(a, 0, 3, 1);
+    installPortal(a, 0, 2);
+
+    // Same stores, installed in the reverse order into `byName`.
+    const b = freshWorld();
+    installPortal(b, 0, 2);
+    installTransform(b, 0, 3, 1);
+
+    expect(stateHash(a, ZERO_PROGRESSION)).toBe(stateHash(b, ZERO_PROGRESSION));
+  });
+
   it("two identical sims hash identically (R-16.5, R-14.8)", () => {
     const a = freshWorld(7);
     const b = freshWorld(7);
@@ -215,5 +229,40 @@ describe("sim/hash stateHash over R-16.5's domain", () => {
     stepSimulation(a, 30, NEUTRAL_INPUT);
     stepSimulation(b, 30, NEUTRAL_INPUT);
     expect(stateHash(a.world, ZERO_PROGRESSION)).toBe(stateHash(b.world, ZERO_PROGRESSION));
+  });
+});
+
+describe("sim/hash hashedFields manifest covers every 02 §4.4 store (02 §7.4.1)", () => {
+  it("classifies all 21 stores, none unclassified — an unclassified store is a blind spot", () => {
+    const declared = Object.keys(STORE_STORAGE_SIDE);
+    const classified = Object.keys(HASHED_FIELDS);
+    // Every declared store has a manifest row...
+    for (const store of declared) {
+      expect(classified, `${store} has no =hashed decision in HASHED_FIELDS`).toContain(store);
+    }
+    // ...and the manifest names no store 02 §4.4 does not declare.
+    for (const store of classified) {
+      expect(declared, `${store} is classified but is not a 02 §4.4 store`).toContain(store);
+    }
+  });
+
+  it("HASH_STORE_ORDER is exactly the 21 store names, no extras and no duplicates", () => {
+    const declared = [...Object.keys(STORE_STORAGE_SIDE)].sort();
+    const ordered = [...HASH_STORE_ORDER].sort();
+    expect(ordered).toEqual(declared);
+    expect(new Set(HASH_STORE_ORDER).size).toBe(HASH_STORE_ORDER.length);
+  });
+
+  it("02 §7.4's deliberately-excluded stores hash nothing", () => {
+    // RenderReference and SpawnAnchorRef are the two 'No' rows in §7.4.1.
+    expect(HASHED_FIELDS.RenderReference).toEqual([]);
+    expect(HASHED_FIELDS.SpawnAnchorRef).toEqual([]);
+  });
+
+  it("02 §7.4's excluded fields are absent from their stores' manifests", () => {
+    // Transform.prevPos (interpolation) and Target.lastThinkTick (cadence).
+    expect(HASHED_FIELDS.Transform).not.toContain("prevPos");
+    expect(HASHED_FIELDS.Transform).not.toContain("prevRotY");
+    expect(HASHED_FIELDS.Target).not.toContain("lastThinkTick");
   });
 });
