@@ -32,8 +32,9 @@ import {
   type TargetingQuery,
   type TargetingWorld,
 } from "../combat/targeting";
-import { createCandidateBuffer, SpatialHashGrid } from "../spatial";
+import { createCandidateBuffer } from "../spatial";
 import type { Sim, TargetRequest } from "../bootstrap";
+import { rebuildSpatialHash } from "./collision-system";
 import { phaseMask, type SystemDef } from "./system-def";
 
 export type { TargetRequest };
@@ -52,10 +53,12 @@ export const TargetingSystem: SystemDef = {
     const requests = sim.targetRequests;
     if (requests.length === 0) return;
 
-    const grid = rebuildGrid(sim);
+    // Both targeting (row 6) and collision (row 9) query the one world grid
+    // (R-2.10); rebuild it here so this row reads the tick's current positions.
+    rebuildSpatialHash(sim);
     const buffer = createCandidateBuffer();
     const out = createTargetResult();
-    const world = targetingWorld(sim, grid, buffer);
+    const world = targetingWorld(sim, buffer);
 
     for (let i = 0; i < requests.length; i += 1) {
       const request = requests[i]!;
@@ -74,28 +77,9 @@ export const TargetingSystem: SystemDef = {
   },
 };
 
-/**
- * Rebuild the `R-2.10` grid from the `Transform` store, ascending slot index
- * (R-2.11). The `Transform` row carries an XZ position; the two fields the grid
- * reads are its collision-consumed `x`/`z` (the store owner lands the fuller row
- * at T3). A missing store rebuilds an empty grid, which is the honest state of a
- * world with no positioned entities.
- */
-function rebuildGrid(sim: Sim): SpatialHashGrid {
-  const grid = new SpatialHashGrid();
-  const transform = sim.world.stores.byName.get("Transform") as
-    { forEachRow(fn: (index: number, row: Record<string, number>) => void): void } | undefined;
-  if (transform === undefined) return grid;
-  transform.forEachRow((index, row) => {
-    grid.insert(index as EntityHandle, row.x ?? 0, row.z ?? 0);
-  });
-  return grid;
-}
-
-/** Build the injected `TargetingWorld` over the sim's stores. */
+/** Build the injected `TargetingWorld` over the sim's shared grid and stores. */
 function targetingWorld(
   sim: Sim,
-  grid: SpatialHashGrid,
   buffer: ReturnType<typeof createCandidateBuffer>,
 ): TargetingWorld {
   const enemy = sim.world.stores.byName.get("Enemy") as
@@ -104,7 +88,7 @@ function targetingWorld(
     { get(index: number): Record<string, number> | undefined } | undefined;
 
   return {
-    grid,
+    grid: sim.world.spatialHash,
     buffer,
     isAlive: (handle) => sim.world.handles.isAlive(handle),
     matchesFilter: (handle, filter) => {
