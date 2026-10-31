@@ -733,8 +733,8 @@ mechanic tags: crit, summon, sustain, mobility, area, dot, multiElement
 as six tag names. They are not: `R-6.5` owns resistance, `R-10.13` owns `synergyTags`, and the two
 sets have different cardinality and different membership. Only `element:fire` crosses between them.
 `element:water`, `element:earth`, `element:lightning` and `element:shadow` are **not members of
-`R-10.13`** and may not be authored: `11` §4.6 (`11:131`) closes the set (`element:*` + the seven
-mechanics), and `11:199` makes a `tags` member outside that closed vocabulary a **load error** on
+`R-10.13`** and may not be authored: `11` §4.6 (*"Tag arrays"*) closes the set (`element:*` + the seven
+mechanics), and `11` §5.1's validation rules make a `tags` member outside that closed vocabulary a **load error** on
 `CharacterDef`. An `element:*` tag is therefore **not** how this document expresses per-creature build
 identity; §10.4.1 states what it uses instead, and §11E.4 E5 raises the rulebook gap that creates.
 
@@ -806,7 +806,7 @@ authoring rules make that checkable rather than hopeful:
 
 | Rule | Statement | Basis |
 |---|---|---|
-| **T-1** | Every creature tag set is drawn **only** from `R-10.13`'s eight members. | `01:477`, `11:131` |
+| **T-1** | Every creature tag set is drawn **only** from `R-10.13`'s eight members. | `R-10.13`, `11` §4.6 |
 | **T-2** | Every creature tag is carried by **≥ 1 MVP record**, so no creature holds a tag that matches nothing. | `R-10.6`, `01:458` |
 | **T-3** | Each creature's primary identity tag is fed by a **creature-bound** record (its ultimate and/or trait), so the tag is reachable even before any pool upgrade is drawn. | §11E.2, §11E.3 |
 | **T-4** | The three sets are **pairwise distinct** on their first two tags. | §11C.1, §11C.3 |
@@ -852,7 +852,7 @@ none of its seven axes is a tag.
 > `compatibleTags` intersects the creature's `tags`. `R-10.9` (`01:464`) builds the offered pool from
 > the eligible set. So a creature whose identity tag matched zero records could **never** be offered
 > an element-keyed upgrade: the identity the earlier revision was written to create was **inert**, and
-> `11:199` would additionally have failed the record at **load** (`tags` member outside the closed
+> `11` §5.1's validation rules would additionally have failed the record at **load** (`tags` member outside the closed
 > vocabulary). Both halves are now fixed: §10.4's table and §11B's identity sets author only
 > `R-10.13` members, and §10.4.1 states the identity model that replaces the element-keyed one.
 >
@@ -898,7 +898,7 @@ Archetypes 1 and 8 overlap on Fire; the distinguishing axis is *instant burst vs
 | # | Question | Rule / line read | Verdict |
 |---|---|---|---|
 | 1 | Does an upgrade gate on the creature? | `R-10.6` (`01:458`): *"it is `characterCompatible` with the current creature (`compatibleTags` intersects the creature's tags or is `["any"]`)"* | **Yes — it is a hard gate**, one of seven conjunctive predicates |
-| 2 | Where does the creature's tag set come from? | `11` §5.1 (`11:162`): *"`tags: string[];` — the creature's own tag set; the universe compatibleTags resolve against"* | One `tags` array per creature |
+| 2 | Where does the creature's tag set come from? | `11` §5.1: *"`tags: string[];` — the creature's own tag set; the universe compatibleTags resolve against"* | One `tags` array per creature |
 | 3 | What is the closed membership? | `R-10.13` (`01:477`) + `11:163`: `element:*` + `crit｜summon｜sustain｜mobility｜area｜dot｜multiElement` | Eleven-member vocabulary |
 | 4 | Do tags *gate* or only *weight*? | `R-10.13` (`01:477`): *"Synergy tags drive eligibility weighting … **Tags do not gate eligibility**."* | `synergyTags` weight only; **`compatibleTags` is the gate** |
 | 5 | Is the filter coarse? | `R-9.9` (`01:417`) builds from *"all upgrades where `isEligible(playerState)` holds (R-10.6)"* | The gate is applied **before** the draw, so it really partitions the pool |
@@ -920,24 +920,24 @@ MVP catalogue authors `compatibleTags` per record, and the dominant authored val
 - `04` §7.6 requires **8 standard abilities, 5 passives, 1 `AbilityUpgrade` per ability, 5 attribute
   upgrades, ≥1 `Special` evolution, and the fallback pair** — and §7.6's own *first* line for
   attributes reads *"Attribute upgrades for the five base stats"*.
-- `11` §5.4's worked records write `compatibleTags: ["any"]` for the attribute row (`11:447`), the
-  `AbilityUpgrade` row (`11:439`), and the fallback row (`11:470`); `04` §7.6 does not contradict it.
+- `11` §5.4's worked records write `compatibleTags: ["any"]` for the attribute row (`up_attr_damage`), the
+  `AbilityUpgrade` row (`up_cinder_bolt`), and the fallback row (`fallback_heal`); `04` §7.6 does not contradict it.
 - Nothing in `01` or `11` requires any record to carry a *narrow* `compatibleTags`. `["any"]` passes
-  every validator (`11:474` rejects only *"a `compatibleTags` entry outside the vocabulary or `"any"`
+  every validator (`11` §5.4 rejects only *"a `compatibleTags` entry outside the vocabulary or `"any"`
   mixed with other members"*), so a fully-`["any"]` catalogue is **legal and indistinguishable
   between creatures**.
 
 So the mechanism is correct but **inert unless the catalogue is authored to use it**. The partition
 model in §11A.3 is what makes it bite; the hand-off in §19.H1 is what makes `11` enforce it.
 
-A second, independent defect sits in the *same* predicate's vocabulary. Taking `11:125` literally —
+A second, independent defect sits in the *same* predicate's vocabulary. Taking `11` §4.6 literally —
 *"`compatibleTags: string[]` — the character-compatibility vocabulary … Validated for membership
 against the creature tag set declared in §5.1"* — the members of `compatibleTags` and of
 `CharacterDef.tags` are **one and the same vocabulary**. Under that reading `compatibleTags` is
 merely *a second copy of the creature's own tag set*, and the predicate degenerates to
 "does the creature carry a tag that this upgrade also names". That is a usable partition (§11A.3),
 but it collides with the tag's *other* job: `voltaic_arc` is `synergyTags: ["multiElement","dot"]`
-(`04:232`), and an upgrade whose `compatibleTags` is `["dot"]` is then offered to **every** creature
+(§3.1 entry 6), and an upgrade whose `compatibleTags` is `["dot"]` is then offered to **every** creature
 that runs a DoT build, not to the creature it was authored for. The two arrays are
 **semantically crossed** and the design needs one bit more: see §11A.4.
 
@@ -948,8 +948,8 @@ of existing content, not new capability:
 
 | Rule | Statement | Basis |
 |---|---|---|
-| **P-1** | A creature's `tags` are its **identity set**, authored to describe the creature — not copied from its starter ability. | `11:162` |
-| **P-2** | An upgrade that is meant to be exclusive to one creature authors a `compatibleTags` containing **that creature's identity tag**; the attribute/fallback tier stays `["any"]`. | `R-10.6`, `11:474` |
+| **P-1** | A creature's `tags` are its **identity set**, authored to describe the creature — not copied from its starter ability. | `11` §5.1 |
+| **P-2** | An upgrade that is meant to be exclusive to one creature authors a `compatibleTags` containing **that creature's identity tag**; the attribute/fallback tier stays `["any"]`. | `R-10.6`, `11` §5.4 |
 | **P-3** | A creature's **pool** = the records whose `compatibleTags` intersects its `tags`, plus the `["any"]` tier. **Every creature always keeps the `["any"]` tier.** | `R-10.6` |
 
 **P-3 is the load-bearing one, and it is why the exclusions in §11B are *lossy* rather than total.**
@@ -959,7 +959,7 @@ in the intersection, and the attribute tier is the common floor every creature s
 
 ### 11A.4 Escalation E1 — the two tag arrays are semantically crossed
 
-**What was found.** `compatibleTags` and `synergyTags` draw on the same vocabulary (`11:131` vs
+**What was found.** `compatibleTags` and `synergyTags` draw on the same vocabulary (`11` §4.6 vs
 `01:477`), so a tag cannot mean "this creature's identity" and "this build's theme"
 at the same time. `04` §10.4 already authors `voltaic_arc` as `multiElement`, `umbral_darts` as
 `multiElement`+`crit`, and `broodroot` as `summon`, while `11`'s creature example
@@ -973,7 +973,7 @@ were that set, but `R-10.13` has only one of them (§10.4.1). Identity therefore
 inherited: §10.4.2's T-1…T-4 rules are that construction.
 
 **Escalation to `01`'s owner (rulebook gap — no new `R-*` ID proposed here).** Per `AGENTS.md` §8 and
-this document's rule-ownership note (`04:7` — *"Rule IDs owned: none"*), this document does not
+this document's rule-ownership note (preamble — *"Rule IDs owned: none"*), this document does not
 invent a rule to fix it. Three candidate resolutions, all requiring an owner decision:
 
 - **(a)** Keep one vocabulary and express creature identity with the **eight mechanic tags only**
@@ -1037,7 +1037,7 @@ hit — do the killing, so positioning is about *clumping enemies* rather than a
 
 - **Starting ability** — `cinder_bolt` (§3.1 #1: Fire projectile, interval, Burn). *Unchanged*;
   this is the record the owner's design already fixed.
-- **Passive trait** — `ember_attunement` (`11:188` names it; no record exists). Authored in §11B.6.
+- **Passive trait** — `ember_attunement` (`11` §5.1's example names it; no record exists). Authored in §11B.6.
 - **Ultimate** — `pyre_cataclysm` (§3.2: three spaced Fire waves, each applies Burn).
 - **Why it is different.** Emberling is the **only** creature whose pool contains both a
   `projectileCount`-scaling line and an `area` line, so it is the only one that can reach the
@@ -1118,7 +1118,7 @@ the player's own swing is a deterrent rather than a kill.
   **The tag gap, re-stated.** The earlier revision read this as *"Thornback's theme is `element:earth`,
   so no Earth-keyed record could be offered to it"*, and closed it by tagging the new Thornback
   records `element:earth`. **That tag does not exist** (§10.4.1): `element:earth` is not an `R-10.13`
-  member, so it would have matched **zero** records and `11:199` would have rejected the record at
+  member, so it would have matched **zero** records and `11` §5.1's validation rules would have rejected the record at
   load. Thornback's identity tag is now `summon`, fed by `broodroot` and by the two creature-bound
   records in §11B.6 — legal vocabulary, real feeders, and no dependence on a rulebook change.
   `bramble_sweep` keeps `synergyTags: ["area","sustain"]` and its **damage element Physical**
@@ -1182,7 +1182,7 @@ and radius values are authored in content within the `R-10.8`/`R-15.8` caps.
 
 | id | kind | `element` (damage, `R-6.5`) | `synergyTags` | `compatibleTags` | Design intent |
 |---|---|---|---|---|---|
-| `up_ember_attunement` | `Passive` (trait) | Fire | `element:fire`, `dot` | `element:fire`, `dot` | Emberling's slot −1 trait: Fire damage% + Burn-on-hit seed (`11:188`'s comment, authored as a record) |
+| `up_ember_attunement` | `Passive` (trait) | Fire | `element:fire`, `dot` | `element:fire`, `dot` | Emberling's slot −1 trait: Fire damage% + Burn-on-hit seed (`11` §5.1's example comment, authored as a record) |
 | `up_tide_attunement` | `Passive` (trait) | Water | `multiElement`, `sustain` | `multiElement`, `sustain` | Aquafin's trait: DR or regen floor + Slow magnitude on hit |
 | `up_root_attunement` | `Passive` (trait) | Earth | `summon` | `summon` | Thornback's trait: summon lifetime/damage% + player max-HP |
 | `ember_spread` | `AbilityDef` | Fire | `element:fire`, `area`, `dot` | — (granted via `up_ember_spread`) | multi-instance burning projectile line; `projectileCount > 1` |
@@ -1340,7 +1340,7 @@ before any level-up).
 when its `compatibleTags` *"intersects the creature's tags **or is `["any"]`**"* — the disjunction is
 explicit, so a `["any"]` record is eligible for **every** creature. `04` §7.6 requires the attribute
 upgrades and the `R-9.11` fallback pair to exist, and `11` §5.4's worked rows author them
-`compatibleTags: ["any"]` (`11:447`, `11:470`). Counting them is therefore not an optimistic
+`compatibleTags: ["any"]` (`up_attr_damage`, `fallback_heal` in `11` §5.4). Counting them is therefore not an optimistic
 assumption; it is what the predicate says. **P-3 restates it deliberately.**
 
 **The measurement, stated honestly.** The counts above are **≥** counts, not exact ones, because
@@ -1364,7 +1364,7 @@ creature, and the earlier revision did not check for it: a creature whose identi
 vocabulary at all**. `element:water` and `element:earth` match **zero** records
 (`grep -c 'element:water' docs/design/11-content-schemas.md` → `0`; same for `element:earth`), so
 Aquafin's and Thornback's distinctive pools were **0**, not 2 and 4 — and the record would have failed
-`11:199`'s membership check at load before any of it mattered. The P-3 `["any"]` floor would still have
+`11` §5.1's membership check at load before any of it mattered. The P-3 `["any"]` floor would still have
 prevented `R-9.11` domination, which is why this defect was **invisible in the fallback arithmetic**:
 the numbers looked healthy (`≥ 19`) while the identity was empty. **A pool-size check alone cannot
 detect an inert tag** — §10.4.2's **T-2** (every creature tag is carried by ≥ 1 MVP record) is the
@@ -1382,47 +1382,47 @@ check that can, and it is now an authoring rule rather than an unstated hope.
    `Passive` category **may** author `["any"]`, but the registry reports a **content warning** when
    *every* non-attribute, non-fallback record is `["any"]`, because that state makes `R-10.6`'s
    `characterCompatible` predicate inert and the three creatures indistinguishable (§11A.2). This
-   mirrors the existing warning style at `11:382` (*"this is not a hard error but is reported as a
+   mirrors the existing warning style at `11` §5.3 (*"this is not a hard error but is reported as a
    content warning"*).
-2. **The creature-tag universe assertion already exists** (`11:197`: *"every `compatibleTags` entry
+2. **The creature-tag universe assertion already exists** (`11` §5.1 — *"every `compatibleTags` entry
    across the whole registry must be a member of some character's `tags` (or `"any"`)"*) — it must be
    run against the **authored** tag sets in `11E.2`, or a tag authored here with no creature carrying
    it becomes a load error.
-3. **`11:199`'s closed-vocabulary check must be run on `synergyTags` too, not only on `tags`.**
-   `11:199` currently fails a `CharacterDef` whose `tags` contain *"a member outside the closed
-   R-10.13 vocabulary"*, and `11:131` states the closure for `synergyTags` — but §11B.6's corrections
+3. **`11` §5.1's closed-vocabulary check must be run on `synergyTags` too, not only on `tags`.**
+   `11` §5.1 currently fails a `CharacterDef` whose `tags` contain *"a member outside the closed
+   R-10.13 vocabulary"*, and `11` §4.6 states the closure for `synergyTags` — but §11B.6's corrections
    show the failure mode landed in **both** arrays (`tide_lance`'s and `frost_shard`'s `synergyTags`
-   carried the invented `element:water`). `11:131` should assert the same membership check on
+   carried the invented `element:water`). `11` §4.6 should assert the same membership check on
    `AbilityDef.synergyTags` and `UpgradeDef.synergyTags` as a **load error**, so a non-member tag
    cannot be authored here again. This is the check that would have caught this defect at load time;
    without it the defect is only catchable by reading, which is how it survived a review round.
 
 ### 11E.2 Hand-off to `11` — the three `CharacterDef` records
 
-`11` §5.1 owns the record shape. **Add these three records** (`content/characters/data/`); only the
+`11` §5.1 owns the record shape. **Add these three records** (`content/creatures/data/`); only the
 fields `04` owns are given here. `baseMaxHealth`, `baseMoveSpeedMult` and `statModifiers` are
 **`01`-owned numbers this document must not invent** — they are left to `11`/`01` (§11E.4, E2).
 
 | Field (`11` §5.1) | `emberling` | `aquafin` | `thornback` |
 |---|---|---|---|
-| `id` | `emberling` *(exists, `11:180`)* | `aquafin` | `thornback` |
+| `id` | `emberling` *(exists, `11` §5.1's example record)* | `aquafin` | `thornback` |
 | `tags` | `["element:fire","dot","area"]` | `["multiElement","sustain","mobility"]` | `["summon","area","dot"]` |
 | `startingAbilityId` | `cinder_bolt` *(exists)* | `tide_lance` *(exists)* | `bramble_sweep` *(exists)* |
-| `passiveTraitId` | `ember_attunement` *(exists as a name, `11:188` — record missing)* | `tide_attunement` | `root_attunement` |
+| `passiveTraitId` | `ember_attunement` *(exists as a name, `11` §5.1's example — record missing)* | `tide_attunement` | `root_attunement` |
 | `ultimateId` | `pyre_cataclysm` *(exists)* | `bulwark_tide` *(exists)* | `verdant_maw` *(exists)* |
 | `unlockRequirementId` | `unlock_emberling` *(exists)* | `unlock_aquafin` | `unlock_thornback` |
-| `modelId` | `mdl_emberling` *(exists, `11:183`)* | **`16`'s call** (`16:264-266` marks it `TBD`) | **`16`'s call** |
+| `modelId` | `mdl_emberling` *(exists, `11` §5.1.1's example record)* | **`16`'s call** (`16` §4.1 marks it `TBD`) | **`16`'s call** |
 
-> **Note for `11`:** `11:188` currently sets `passiveTraitId: "ember_attunement"` on the Emberling
+> **Note for `11`:** `11` §5.1's example currently sets `passiveTraitId: "ember_attunement"` on the Emberling
 > example, but **no `UpgradeDef` of category `Passive` with that id exists in any document**
-> (`grep -rn "ember_attunement" docs/design/` → `11:188` only). `11:197` requires
+> (`grep -rn "ember_attunement" docs/design/` → `11` §5.1's example only). `11` §5.1 requires
 > *"`passiveTraitId` → an `UpgradeDef` of category `Passive`"*, so the existing example **does not
 > load**. §11B.6 authors the record.
 
 > **Note for `11` — the `tags` row is the corrected one.** Every member above is an `R-10.13` tag
 > (`01:477`). The previous values — `element:water` and `element:earth` — are **not** `R-10.13`
 > members, would have matched **zero** records under `R-10.6`'s intersection gate, and would have
-> failed `11:199`'s closed-vocabulary check at load. `11:197`'s universe assertion must be run against
+> failed `11` §5.1's closed-vocabulary check at load. `11` §5.1's universe assertion must be run against
 > **these** sets: see §11E.1 item 3, and note that the assertion is bidirectional — a creature tag no
 > record carries is now a design error (**T-2**, §10.4.2), not merely a dead entry.
 
@@ -1433,7 +1433,7 @@ fields `04` owns are given here. `baseMaxHealth`, `baseMoveSpeedMult` and `statM
 | `up_ember_spread` | `NewAbility` | `["element:fire","area","dot"]` | `["element:fire","area"]` | `04` §11B.2 | the `UpgradeDef` row + its `AbilityDef` |
 | `up_aqua_current` | `NewAbility` | `["multiElement","sustain"]` | `["multiElement","sustain"]` | `04` §11B.3 | idem |
 | `up_thorn_quagmire` | `NewAbility` | `["area","summon"]` | `["area","summon"]` | `04` §11B.4 | idem |
-| `up_ember_attunement` | `Passive` | `["element:fire","dot"]` | `["element:fire","dot"]` | `04` §11B.2, §11B.6 | idem (satisfies `11:188`) |
+| `up_ember_attunement` | `Passive` | `["element:fire","dot"]` | `["element:fire","dot"]` | `04` §11B.2, §11B.6 | idem (satisfies `11` §5.1's example) |
 | `up_tide_attunement` | `Passive` | `["multiElement","sustain"]` | `["multiElement","sustain"]` | `04` §11B.3, §11B.6 | idem |
 | `up_root_attunement` | `Passive` | `["summon"]` | `["summon"]` | `04` §11B.4, §11B.6 | idem |
 
@@ -1449,7 +1449,7 @@ The three evolution `Special` carriers and `EvolutionDef` records (`evo_cinderst
 
 **E1 — `compatibleTags` and `synergyTags` share one vocabulary.** Full statement in §11A.4.
 Quoted line: `01:477` *"The upgrade pool must support the eight archetypes in init brief §5.5 via
-`synergyTags` on upgrades (`element:fire`, `crit`, `summon`, …)"* against `11:131`
+`synergyTags` on upgrades (`element:fire`, `crit`, `summon`, …)"* against `11` §4.6
 *"`synergyTags: string[]` — the `04` §10 offer-weighting vocabulary. Closed set (`element:*` +
 `crit|summon|sustain|mobility|area|dot|multiElement`, R-10.13)."* Two arrays, one token space.
 **Design proceeds on resolution (a)** — mechanic tags as the identity key; see E5, which is the
@@ -1457,17 +1457,17 @@ sharper form of the same gap.
 
 **E2 — no `01`-owned number exists for the three creatures' base stats.** `R-15.8` (`01:756`) fixes
 the *shape* and the cap (`CREATURE_STAT_MULT_MAX`, `01:1025`) but the per-creature values are content.
-`11:185-186` authors Emberling's as *example* values (`baseMaxHealth: 100`,
+`11` §5.1 authors Emberling's as *example* values (`baseMaxHealth: 100`,
 `baseMoveSpeedMult: 1.05`). §11B deliberately **inlines no number** for `aquafin`/`thornback`.
 **Requested of `01`:** confirm whether `11`'s Emberling values are normative or illustrative, and
 whether Aquafin/Thornback base stats are `01`'s numbers or free content within `R-15.8`'s cap.
 
-**E3 — `passiveTraitId` has no definition site for any creature.** `11:197` requires
-*"`passiveTraitId` → an `UpgradeDef` of category `Passive`"*; `11:188` names `ember_attunement`;
+**E3 — `passiveTraitId` has no definition site for any creature.** `11` §5.1 requires
+*"`passiveTraitId` → an `UpgradeDef` of category `Passive`"*; `11` §5.1's example names `ember_attunement`;
 no such record exists (`grep` above). §11B.6 authors the **design**; `11` must author the **record**
 (`11E.3`). Flagged rather than papered over.
 
-**E4 — `UnlockDef` ids for `aquafin`/`thornback`.** `05` §10.6 (`05:705-707`) fixes the
+**E4 — `UnlockDef` ids for `aquafin`/`thornback`.** `05` §10.6 fixes the
 unlock *triggers* (`bossDefeat guardian_rootbeast`, `stageCompletion classic`) but the `UnlockDef`
 **ids** are `05`'s/`11` §5.16's. §11E.2 uses `unlock_aquafin`/`unlock_thornback` as placeholders
 pending `05`'s confirmation.
@@ -1481,7 +1481,7 @@ the vocabulary).
 `summon`, `sustain`, `mobility`, `area`, `dot`, `multiElement`. `element:` occurs **once** in the
 whole rulebook, and it is `element:fire`. `R-6.5` (`01:286`) declares **six** damage elements
 (`Physical`, `Fire`, `Water`, `Lightning`, `Earth`, `Shadow`), and the brief requires **three**
-creatures (`R-15.7`, `01:756`) with distinct build identities. A one-member element vocabulary cannot
+creatures (`R-15.7`) with distinct build identities. A one-member element vocabulary cannot
 name three distinct element identities, and `R-10.6` (`01:458`) makes `characterCompatible` a **hard
 gate** built from those tags — so a creature declaring an element tag outside the eight matches
 **zero** records (`R-10.9`, `01:464`) and can **never** be offered an element-keyed upgrade.
@@ -1490,9 +1490,9 @@ gate** built from those tags — so a creature declaring an element tag outside 
 earlier revision of this document. `grep -c 'element:water' docs/design/11-content-schemas.md` → **0**;
 same for `element:earth`; `grep -rn 'element:lightning\|element:shadow' docs/design/` → this document
 and `OWNER-REQUIREMENTS.md` only, **no content record anywhere**. Their distinctive pools were empty
-and `11:199` would have rejected the records at load.
+and `11` §5.1's validation rules would have rejected the records at load.
 
-*Why this is `01`'s decision and not this document's.* This document owns no rule ID (`04:7`:
+*Why this is `01`'s decision and not this document's.* This document owns no rule ID (preamble:
 *"Rule IDs owned: none"*) and may not enlarge a closed vocabulary. `AGENTS.md` §1's rule for a missing
 **number** — *"If prose needs a value that has no ID, that is a rulebook gap — raise it"* — applies
 identically to a missing **term**.
@@ -1516,14 +1516,14 @@ check that must be updated with them.
 > a plausible inference, since both are closed sets of element names in the same rulebook, and the
 > only signal against it is that `R-10.13`'s list happens not to contain them. Nothing in `01` states
 > the relation between the two sets. **Requested of `01`, alongside the options above: state the
-> relation explicitly** — that `R-6.5`'s `Element` enum (`11:127`) is a *damage* type and `R-10.13`'s
+> relation explicitly** — that `R-6.5`'s `Element` enum (`11` §4.5) is a *damage* type and `R-10.13`'s
 > `synergyTags` is a *build-archetype* vocabulary, and that `element:fire` is a coincidental
 > one-member overlap rather than a naming convention. That sentence, wherever `01` chooses to put it,
 > is what makes this class of error a load failure (`11E.1` item 3) instead of a design surprise.
 
 ### 11E.5 Escalation that already exists and now blocks §11B.5 — the evolution output gap
 
-`04` §9.6 (`04:715`) already raises that `recipe.outputAbilityDefId: "inferno_maelstrom"` has **no
+`04` §9.6 already raises that `recipe.outputAbilityDefId: "inferno_maelstrom"` has **no
 `AbilityDef` definition site** and that the MVP evolution therefore **cannot load**. That escalation
 now blocks **three** evolutions instead of one: §11B.5's `evo_cinderstorm`, `evo_deep_current` and
 `evo_rootnetwork` each need an output `AbilityDef` that no document defines. **Re-raised with the
@@ -1614,7 +1614,7 @@ Each in-scope rule ID → the section of this document that implements it → th
 > bullets, the last of which is *"it is `characterCompatible` with the current creature
 > (`compatibleTags` intersects the creature's tags or is `["any"]`)"* (`01:458`). So the concept the
 > duplicate row named is **defined**, by the same rule ID it duplicated — which is precisely why the
-> two rows collided on one ID. The correct row at `04:1592` (*"`R-10.6` | eligibility predicates |
+> two rows collided on one ID. The correct row in §13 (*"`R-10.6` | eligibility predicates |
 > §8.2 step 1, §7.5"*) already points at `§7.5`, the section that specifies the compatibility
 > predicate in this document; `§11A.3`'s P-1…P-3 and `§11B` **refine** that predicate's authoring
 > without adding a rule. Two rows, one ID, one subject: a duplicate.

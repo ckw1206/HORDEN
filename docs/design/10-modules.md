@@ -262,6 +262,7 @@ src/
 │   └── snapshot/                  # interpolation buffers + snapshot consumers
 │
 ├── ui/                            # L5 — React menus, HUD, overlays (no direct sim import)
+│   ├── start/                     # pre-route entry gate: the three-option start screen (outside the router)
 │   ├── hub/                       # main menu, character select, laboratory, statistics
 │   ├── hud/                       # HP/XP/ability/ultimate/region/objective widgets
 │   ├── overlays/                  # level-up, pause, results, boss bar
@@ -442,6 +443,7 @@ Each module: its layer, its one-line responsibility, its **public exports** (the
 | `render/shake` | L4 | Screen shake | `ShakeController` | `sim/index` (events) | `01` R-4.5 |
 | `render/audio` | L4 | Consumes sim events → audio bus | `bindAudio` | `sim/index` (events), `services/audio` | `02` §11 |
 | `render/snapshot` | L4 | Interpolation buffers + snapshot consumers | `InterpolationBuffer` | `sim/index` (snapshot types) | `01` R-2.12 |
+| `ui/start` | L5 | Pre-route entry gate; owns the start screen's UI-only screen state | `StartGate`, screen store | `ui/store`, `ui/components`, `ui/theme` | `08` §2.5, §3.1a |
 | `ui/hub` | L5 | Main menu, character select, laboratory, statistics | `HubScreen`, sub-screens | `ui/store`, `ui/components`, `services/save` | `05` §9–10 |
 | `ui/hud` | L5 | HP/XP/ability/ultimate/region/objective widgets | `Hud`, widgets | `ui/store`, `ui/theme` | `05` §7 |
 | `ui/overlays` | L5 | Level-up, pause, results, boss bar | `LevelUpOverlay`, `PauseOverlay`, `ResultsOverlay` | `ui/store`, `ui/components` | `05` §4–6 |
@@ -480,6 +482,7 @@ The sibling traceability tables disagreed on ownership or naming in the followin
 | C17 | Hazard ownership | `07` → `sim/hazards` module; no `03` claim | Canonical `sim/world/hazards.ts` (tick) + `content/hazards/` (data). |
 | C18 | Where the level-up FSM lives | `05` → `sim/progression/levelUp.ts`; `02` → the session FSM owns all phases | The level-up FSM is a **sub-FSM nested inside** the session FSM: `sim/progression/level-up.ts`, entered/left by `sim/session/session-fsm.ts`. Both docs are satisfied. |
 | C19 | **Where the projection push lives** (LAY-1) | `02` §9.2 → "a dedicated `simBridge` in **L3/L5**"; `08:4,26` → `services/sim-bridge` (L3); this doc §2.3 → `services/simBridge/` | Canonical **`ui/sim-bridge` (L5)**, `src/ui/sim-bridge/`. A module that writes `ui/store` must *be* at or above `ui`; sited at L3 it is an upward import against IR-3 and this doc's own `services-no-render-ui-app` rule (§6.1). `services/sim-bridge` never exists. The bridge imports `sim/index` **types only** (`UiProjection`, via the new IR-5a). `02`, `08` and §2.3 are the stale side. |
+| C20 | **The start screen's home** | `08` §2.5 → `ui/start` (mounted by `app/App.tsx`, **outside `RouterProvider`**); no claim in this doc | Canonical **`ui/start` (L5)**, `src/ui/start/`. This doc's `ui/` subtree (§3.1) previously listed seven children and omitted it, so a sibling doc named a module this map did not declare. (a) is taken over (b): `Start` is not a hub screen — it renders **before any route** and is not a member of the `HubScreen` union, so the §3.1 rule "*Each directory … has one job*" would be broken by folding it into `ui/hub`, whose one job is the *routed* hub stack. The tree (§3.1) and the annotated table (§3.2) are amended in the same change; IR-5's `ui-no-sim` rule already binds `^src/ui/` unqualified, so the new directory needs no new dependency-cruiser rule. |
 
 > **Stale-reference audit of C1–C19 (measured, not estimated).** Resolutions C1–C19 are binding, but the losing sibling's text was never corrected. Re-derived against this document's canonical spellings, **51 sites in 7 documents** still named the old path or casing — none of them are in this document. **8 of those 51 were corrected in the same change that was already editing the offending sentence for other reasons** (`13`'s C8 sites, below); the remaining **43 sites in 6 documents** are *not* corrected here, because each consumes a path this document owns and the correction belongs to one pass over the siblings, not to nineteen scattered edits. Per-document count, keyed by resolution ID:
 >
