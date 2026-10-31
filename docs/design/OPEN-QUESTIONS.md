@@ -349,6 +349,42 @@ appears** · the **date raised** · the **trigger** that forces an answer.
 
 ---
 
+### Q-18 — `15` §5 M1 writes `src/ui/debug/**` and `src/app/dev/**`, but neither subtree exists in `10` §3.1, the authoritative path source
+
+| Field | Value |
+|---|---|
+| **ID** | `Q-18` |
+| **Who owns the answer** | **`10-modules.md`'s owner** — `10` §3.1 is the directory tree every milestone's `Write scope` is derived from (`15` §4.1: *"All ten scopes are re-derived below, and the derivation is the table, not the claim."*). `15` owns its own scope wording; the two must be reconciled by whichever document the project rules as canonical for paths, which is `10`. |
+| **What is blocked** | **M1's write scope is not verifiable against the module map**, and M1 is a serialization point: it holds `src/ui/debug/**` and `src/app/dev/**` (`15` §5 M1, §6). A worker dispatched to build the dev overlay cannot perform this plan's own mandated check — *"a worker must verify each one against `10` §3.1 before creating it. An invented path prefix is a defect: it makes a real overlap invisible"* (`15` §6) — because the prefix is absent from `10` §3.1. **The work itself is not blocked:** `15` §3.2 designs the dev mode and FIX 8 makes M1's gate mechanism-independent. What is blocked is the *verification*, which is the check that exists to catch an invented path. |
+| **The measured gap** | `grep -n "ui/debug\|app/dev" docs/design/10-modules.md` → **no matches** (exit 1). `10` §3.1's `ui/` subtree lists `start/`, `hub/`, `hud/`, `overlays/`, `components/`, `store/`, `sim-bridge/`, `theme/` — **no `debug/`**. Its `app/` subtree lists `main.tsx`, `App.tsx`, `routes/`, `run/` — **no `dev/`**. By contrast `15` §5 M1 names both, and `15` §3.2's milestone table row assigns the overlay to *"**`ui` (L5)**, the fixture loader … **`app/dev` (L6)**"* with a `*[revised]*` note. |
+| **`[DEFAULT — …]` in force** | **The paths as `15` names them**, because `15` is authoritative for sequencing and M1's scope, and because the alternative — dropping them — would remove a deliverable `15` §3.2 designs in detail and whose absence `15` §5 M1's exit gate would then fail (`"the dev overlay works and is absent from the production build"`). **This is the smallest reversible option** (`AGENTS.md` §8): M1 creates the two subtrees as ordinary children of existing L5 `ui/` and L6 `app/` paths, which changes no layer and no boundary rule. |
+| **Where the marker appears** | No `[DEFAULT — OPEN-QUESTIONS]` marker is in force for this question; it is raised by the M1 session's pre-dispatch path check, not inherited from a marker. The affected sites are `15` §5 M1's `Write scope`, `15` §3.2's Layer row, `15` §6's `src/app` partition table, and `docs/plans/M1-tasks.md` T9. |
+| **Date raised** | 2026-10-31, by the M1 session, while drafting `docs/plans/M1-tasks.md` and checking each declared path against `10` §3.1 as `15` §6 requires. |
+| **Trigger** | **Before M1's Task 9 (the dev overlay) is dispatched.** Tasks 1–8 do not touch either path, so this does not block M1's start. |
+| **Evidence** | `10:90-285` (§3.1's tree, read in full this session); `grep -n "debug\|dev/" docs/design/10-modules.md` → no matches; `15:538-539` (M1's `Write scope`); `15:238` (the dev mode's Layer row); `15:1173` (§6's `src/app` partition assigning `src/app/dev/**` to M1); `15:50` (§4.1's re-derivation table, which **FIXED** three invented paths at M2/M3/M5 and **AMENDED** M1 for `services/clock` — but did not check M1's `ui/debug` or `app/dev`, so this is a fourth instance of the class §4.1 was written to close). |
+| **Note on the class of defect** | `15` §4.1 states the failure precisely: *"The earlier verifier checked that the **cited sections existed** and demanded a `Write scope` field — then never validated that field against the module map it claimed to derive from. That is how an invented path survives a review: each half is checked alone, and the relation between them is not."* M1's two paths are checked against `15` (they exist there) and were never checked against `10` (they do not exist there). The relation is what was missed. |
+| **Status** | **OPEN — `10`'s owner decision requested.** M1 proceeds on the default above and records the divergence in `docs/plans/M1-tasks.md` T9, so the choice is visible rather than silent (`AGENTS.md` §8). |
+
+---
+
+### Q-19 — `10` §11 declares `ContentReader` at L0, but its parameter types are L1 records; `10` §3.2 and `02` §2.1 name a different seam, `ContentRegistry`
+
+| Field | Value |
+|---|---|
+| **ID** | `Q-19` |
+| **Who owns the answer** | **`10-modules.md`'s owner** — the conflict is `10` §11 against `10` §3.2, inside one document, and `10` §11 supplies the rule that settles it (§11 "Hard rules for these types", rule 1). `02` §2.1 is the owner of `createSim`'s signature and already names the answer, so `02` needs no change. |
+| **What is blocked** | **M1 Task 3 (`createSim(deps)`), which must name the exact type of `deps.content`.** Not blocked before then: M0 Task 5's module compiles, is unused by M0's own code, and is a strict subset of either eventual shape. |
+| **The measured gap** | `10:1429` declares `export interface ContentReader { ability(id: AbilityDefId): Readonly<AbilityDef>; enemy(...); upgrade(...); region(...); readonly version: string }` and `10:289` lists it as an **L0 `core/contracts`** export. Its four methods take `Readonly<AbilityDef>` / `EnemyDef` / `UpgradeDef` / `RegionDef` — **L1 `content` record types**. Measured in the committed tree: `grep -rn "AbilityDefId\|AbilityDef\b" src/core/` → the `*Id` **brands** exist (`src/core/ids/index.ts:15`) but the **record types do not exist at all**. Meanwhile `10:243` declares `content/registry` at **L1** exporting `ContentRegistry`, `buildContentRegistry`, `CONTENT_VERSION`, and `02:67` — the owner of `createSim` — states `content: ContentRegistry;   // frozen content, versioned (R-16.8)`, naming `ContentRegistry` four times (`02:67`, `02:98`, `02:720`, `02:746`). |
+| **`[DEFAULT — …]` in force** | **`ContentRegistry` is the seam.** `createSim(deps).content: ContentRegistry`, exactly as `02` §2.1 states; `ContentReader` is retired from `core/contracts` with a tombstone, or hoisted to L1 as a narrow read-only view over `ContentRegistry` by the milestone that first has record types. **This is the smallest reversible option** (`AGENTS.md` §8) and it is also what `10` §11's own rule 1 requires — rule 1: *"If an interface here needs a concrete type that lives in a higher layer, the design is wrong — hoist the *type* down to `core` or split the interface."* `ContentReader` as written is that case, and `ContentRegistry` is the split. **`CONTENT_VERSION` is not authored at M0** (no content set exists; a constant would be fake functionality, `AGENTS.md` §5) — the registry carries `version` per instance. |
+| **Where the marker appears** | No `[DEFAULT — OPEN-QUESTIONS]` marker is in force for this question; it is raised by M0 Task 5's implementer report (concern 1) and independently adjudicated by the M1 session. The affected sites are `10` §11 (`ContentReader`'s declaration and its sketch on the `World` seam, `10:1374`), `10` §3.2's `content/registry` export column (`CONTENT_VERSION`), and `10` §11's rule-1 application to itself. |
+| **Date raised** | 2026-10-31, by M0 Task 5's implementer, in its `DONE_WITH_CONCERNS` report; adjudicated the same day by the M1 session against the design set (`docs/plans/ADJUDICATION-contentreader-vs-contentregistry.md`). |
+| **Trigger** | **Before M1 Task 3 is dispatched.** M0 proceeds unchanged: no rework is asked of Task 5, whose generic keyed lookup is a strict subset of both eventual shapes. |
+| **Evidence** | `10:289` (the `core/contracts` export row listing `ContentReader`), `10:1429-1435` (the interface body), `10:1374` and `10:1473` (`content: ContentReader` on the `World`/`createSim` seam), `10:243` (the `content/registry` row), `10:1451` (*"A test fakes `ContentReader`…"*), `10:1530` (the `R-16.6` row naming `content/registry` as its module); `02:67`, `02:98`, `02:720`, `02:746` (`content: ContentRegistry`, four sites); `grep -rn "AbilityDefId" src/core/` (brands present, records absent). |
+| **Note on the class of defect** | This is `10` contradicting itself rather than contradicting another document, so `AGENTS.md` §1's owner-wins rule resolves it in one pass through `10`. **The tell is the same class `15` §4.1 records:** each half was checked alone and the relation between them was not — `ContentReader` is checked as a *contract* (it is declared, it is listed) and `ContentRegistry` as a *module* (it is in the tree, `02` names it), and nobody asked whether they are the same seam. `10` §11 rule 1 is exactly the check that would have caught it. |
+| **Status** | **OPEN — `10`'s owner decision requested.** M1 proceeds on the default above; `D-13` is reserved for the answer if taken before M1 Task 3. M0 Task 5's concern is **upheld**, and its implementation is **accepted unchanged**. |
+
+---
+
 ## 3. Answering a question
 
 When a question is answered, **the entry is not deleted and its `Q-n` is not reused.** It receives a
@@ -359,7 +395,7 @@ tombstone, and the answer becomes a `D-n` in `DECISIONS-REGISTER.md`:
 
 This mirrors `AGENTS.md` §1's ID discipline and `DECISIONS-REGISTER.md` §3.1: a reader who finds
 `Q-4` cited in an old document must always be able to resolve it to something. **No tombstones
-yet** — all fifteen questions are open.
+yet** — all nineteen questions are open.
 
 ---
 

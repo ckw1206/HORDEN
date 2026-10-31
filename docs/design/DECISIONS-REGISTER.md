@@ -392,11 +392,20 @@ which is exactly the state this register exists to surface.
 
 ---
 
-### D-12 — The M0→M1 handoff trigger is M0's gate evidence, not M0's word; gaps become M0.5 fix tasks, never push-back
+### D-13 — The M0→M1 handoff trigger is M0's gate evidence, not M0's word; gaps become M0.5 fix tasks, never push-back
+
+> **Renumbered `D-12` → `D-13` on 2026-10-31.** `D-12` was allocated twice: this entry, and M0's
+> `02` §4.1 `gen(h)` correction (the next section, `D-12 — 02 §4.1's gen(h) accessor corrected`),
+> added later the same day from the M0 session. **`AGENTS.md` §1: "IDs are permanent. A rule ID is
+> never reused and never renumbered."** The narrowest correction is applied: **the later, more
+> specific entry keeps `D-12`** — it is cited by `02-simulation.md` and by M0's task reports — and
+> **this earlier entry moves**, because it had no citations outside `docs/plans/` yet. This is a
+> **collision correction, not a renumbering of a settled ID**, and it is recorded here rather than
+> performed silently. **Next free ID after this change: `D-14`.**
 
 | Field | Value |
 |---|---|
-| **ID** | `D-12` |
+| **ID** | `D-13` |
 | **Date + time** | 2026-10-31, America/Denver |
 | **Decided by** | The coordinator (M1 session), adjudicating `docs/plans/M0-handoff-NOT-READY.md` §1 against the primary source |
 | **Status** | `PROVISIONAL` |
@@ -463,7 +472,7 @@ in the same change, quoting the old text:
 ---
 
 **This file is append-only.** New decisions append below the last entry, with the next unused
-`D-n` — currently **`D-13`**. Existing entries are never rewritten; a change of mind gets a new
+`D-n` — currently **`D-14`**. Existing entries are never rewritten; a change of mind gets a new
 entry and a tombstone.
 ---
 
