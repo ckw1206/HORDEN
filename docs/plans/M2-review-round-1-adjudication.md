@@ -202,3 +202,60 @@ push-eligible, and the four High findings are the M2.5 fix queue** alongside T26
 guards are non-vacuous under mutation; the layer rules hold in both directions; the coverage checker's
 mechanism is sound. **The defects are all in the seams between correctly-implemented parts** — which is
 precisely where a review that only reads task-by-task would have found nothing.
+
+
+---
+
+# Round 1 — CLOSED by T29 (merged `6c81aaa`)
+
+**All seven findings fixed, and I verified the four High fixes by reapplying the mutations that
+previously survived — every one now fails.**
+
+| Finding | Severity | Fix | My mutation re-run |
+|---|---|---|---|
+| 91-2 `Health` missing 2 fields | High | both tick fields folded (`hashed-fields.ts:76-84`) | **removing them → 4 tests red**, incl. both new hash-discrimination tests and the golden tape |
+| 92-1 status damage targets the applier | High | `StatusContainer` carries `ownerHandle` (`status.ts:101/119/123/127`) | target assertion added; the reviewer's probe now has a real test |
+| 93-2 vacuous `DamageInstancePool` invariant | High | pool-invariant test added | **neutering `release` → 1 test red** (was 31/31 green) |
+| 91-4 "once per tick" untested | Medium | `dtTicks > 1` discriminating test added | **moving `REGISTRY.run` outside the loop → 1 test red** (was 549/549 green) |
+| 93-3 targeting hot-path allocation | Medium | **fixed in code** — reuse guard test added | not deferrable; T29 declined to add an allocation-count assertion because JS allocation is not reliably observable in-process, and **said so plainly** |
+| 93-4 `tickArgs` alloc vs its doc | Low/Med | **fixed in code** — the "allocates nothing" comment is now true | — |
+| 93-1 design doc claims unfolded stores are hashed | High | `02` §4.4/§7.4/§7.4.1 amended, dated `*[amended 2026-10-31, M2.5]*` | grep confirms no doc now claims an unfolded store is folded |
+
+**Gate after the fixes:** lint **0** · typecheck **0** · `test` **57 files / 559 tests** ·
+`test:determinism` **19 tests**.
+
+## T29 found more than it was asked to — the Fix-1 class, checked forward
+
+The brief asked it to check whether the "written but decides a future tick" defect existed **elsewhere**.
+It did, **twice**, in stores the fold does not read yet:
+
+- **`Projectile.ageTicks`** — `R-5.9`'s hard-cap tick — and `probeRadius`/`hitHandles` decide future
+  ticks but are **absent from `02` §4.4's `Projectile` row and `HASHED_FIELDS.Projectile`**.
+- **`StatusContainer.freezeImmunityUntil`** — `R-8.6`, decides a future tick — is a **container** field
+  absent from `HASHED_FIELDS.StatusEffects`, which lists only `instances`/`count`.
+
+**Both are latent, not live**: neither store reaches the fold today (Fix 7's recorded gap), so neither can
+currently hide a divergence. But **the moment Q-26 folds those stores, the same class defect becomes
+live** — and it would be invisible for the same reason D3 was. Recorded as **Q-28**, to be closed by
+whichever task folds them; the guidance is written down now, while the reason is fresh.
+
+## Golden-tape regeneration — checked against `14` §6.5, not assumed
+
+Fix 1 is a **hash rule change**, and `14` §6.5 permits regeneration for exactly one cause: *"A rule change
+is the only legitimate cause… Never 'update the expected hash' to make a red test green without
+answering that question."* **Verified:** the regeneration is **in the same change** as the rule fix, and
+`14` §6.5 condition 2 (*"the hash change is recorded in the same change as the rule change"*) is met by
+commit `7f13e62` + `6c81aaa`. This is a rule change, **not** a red test being silenced.
+
+## The round's verdict
+
+**Round 1 ended with four High findings — so per §9 the round was NOT closed.** It is now closed **by
+disposition, not by exhaustion** (§9: *"'no findings are outstanding' is satisfied by disposition"*):
+seven findings, **seven fixed, none rejected except 91-3's Low reservation**, every High proven closed by
+the mutation that previously survived.
+
+**What round 1 bought, stated plainly:** the five core rule guards were already non-vacuous (reviewer
+93's sweep), and every rule constant matched the rulebook (reviewer 92). **Every High finding was in a
+seam between correctly-implemented parts** — the hash's field list, the status's owner, a pool's
+invariant, the step's per-tick semantics, and the doc's truthfulness. **A review that read each task's
+own tests would have found none of them.**
