@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { NULL_HANDLE, allocHandle, freeHandle, gen, idx } from "./index";
+import { NULL_HANDLE, allocHandle, freeHandle, gen, idx } from "@/core/ecs";
 
 // charter §2.2 / R-16.7: handle = (generation << 32) | index,
 // index = uint32 (low 32 bits), generation = uint16 (high bits).

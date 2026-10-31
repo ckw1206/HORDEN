@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { TICKS_PER_SECOND, secondsToTicks } from "./index";
+import { TICKS_PER_SECOND, secondsToTicks } from "@/core/time";
 
 // R-1.1: one tick = 1/60 s; TICKS_PER_SECOND = 60; secondsToTicks(s) = round(s * 60).
 describe("core/time", () => {

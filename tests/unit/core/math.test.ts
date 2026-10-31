@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EPS_NORM, clamp, moveTowards, normalize } from "./index";
+import { EPS_NORM, clamp, moveTowards, normalize } from "@/core/math";
 
 describe("core/math", () => {
   describe("clamp", () => {

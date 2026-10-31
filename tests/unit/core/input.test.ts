@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { INPUT_BUTTON } from "./index";
+import { INPUT_BUTTON } from "@/core/input";
 
 // R-14.6 / 02 §3.5: buttons and pressed are u16 bitfields with the fixed layout
 // JUMP=1, DASH=2, ULTIMATE=4, LOCK_ON=8, INTERACT=16 (one bit position each).
