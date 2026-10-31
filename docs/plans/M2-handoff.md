@@ -135,8 +135,11 @@ All three by sessions that were not told to look for them:
    applying a status from the damage pipeline — has no production caller yet**: statuses are applied by
    the harness and by tests. **This will need wiring when M3 lands abilities.** Stated plainly because
    "the ordering is implemented" and "the ordering runs in a real game" are different claims.
-3. **`DestroyQueue.drain`'s unguarded form is being closed by T39** at the time of writing; **verify it
-   landed** before treating this line as satisfied.
+3. **`DestroyQueue.drain`'s unguarded form is CLOSED by T39** — `release` is now required, verified by
+   `TS2554: Expected 2 arguments, but got 1`. **But the hole moved rather than closed:**
+   `sim.world.handles.free(handle)` is a public `EntityTable` method that bypasses the queue and leaks
+   silently, **and no check catches it** — reproduced (`expected 1 to be +0`). **This is the next
+   follow-up**, and it is the same "guard at the call site, not the mechanism" shape for the third time.
 4. **The `.png` artifacts are not byte-reproducible**, by nature. The reproducible evidence is the `.json`
    and `.txt`.
 5. **`15` §11.5 names `artifacts/playtest/`** as the evidence path; the labs write `docs/evidence/M2/`.
