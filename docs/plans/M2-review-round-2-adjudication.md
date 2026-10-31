@@ -272,3 +272,81 @@ contradicting it.**
 **not gate-passed**, and the checklist says so.
 
 **Integrated gate `7f7717f`:** lint 0 · typecheck 0 · **72 files / 632 tests** · determinism **24**.
+
+
+---
+
+# Round 2 CLOSED — `52a8ea2`
+
+**Every finding is now fixed or rejected in writing with the quoted line** (`AGENTS.md` §9). T36 landed
+the last two.
+
+## The event-catalogue collision (D1/Q-23) — resolved by amending the **owner**, not by escalating
+
+I had escalated this to the owner. **That was wrong, and tracing it showed why:** the two halves of the
+contradiction are **both in `02-simulation.md`** — the envelope at line 523 (`kind: K`) and the four
+catalogue rows in §8.2 that each declare their own `kind`. **A single owning document contradicting
+itself is not an owner-versus-consumer dispute**, and `AGENTS.md` §1's *"fix the consumer"* rule does not
+apply where the consumer is right and the owner is internally inconsistent.
+
+**What I measured changed the severity assessment.** Not all four rows behaved alike:
+
+| Row | `"<Event>"` ∩ payload | Behaviour |
+|---|---|---|
+| `StatusApplied`, `StatusExpired` | ∩ `StatusKind` = **`never`** | **hard `TS2322`** — fails loudly |
+| `EntitySpawned` | ∩ `EntityKind` (branded `string`) | **compiled** — silently meant two things |
+| `TelegraphStarted` | ∩ untyped → `"TelegraphStarted" & string` | **compiled** — silently wrong |
+
+**Two rows fail loudly and two fail silently**, and the silent pair blocked M4 and M6 respectively. That
+asymmetry is why the original finding read as "mostly cosmetic" — the loud half made it look handled.
+
+**T36 applied Option A** — payload renames (`entityKind`, `statusKind`, `statusKind`, `telegraphKind`) —
+amending `02` §8.2 in the **same change** as the code (§5), and removing M2's `as GameEvent<"StatusApplied">`
+workaround. **M2's local workaround had been the honest half of Option A all along**, with a comment
+naming the collision and citing the plan; it is now unnecessary.
+
+**Non-vacuity, verified by me:** restoring `kind` on `EntitySpawned` produces
+
+```
+error TS2339: Property 'entityKind' does not exist on type 'GameEvent<"EntitySpawned">'
+error TS2322: Type '"EntitySpawned"' is not assignable to type '"EntitySpawned" & { readonly __brand: "EntityKind" }'
+```
+
+**And a caveat worth recording:** with that regression in place the **runtime test file still passed
+4/4**. The check lives in **`typecheck`, not the vitest suite** — so a future session that runs only
+`pnpm run test` will not see it. **Typecheck is load-bearing here, and `AGENTS.md` §10 already says to
+run lint and typecheck before reporting**; this is the first concrete case in M2 where a rule is enforced
+**only** there.
+
+## `runTimerAdvances` — the negative direction is pinned
+
+T36 added *"advances runTimeS in the phases R-1.15 allows (RUN_ACTIVE, BOSS_INTRO)"* and *"does NOT
+advance runTimeS in the phases R-1.15 excludes"*. **Verified by mutation** — forcing the gate to
+`return true` now yields:
+
+```
+× does NOT advance runTimeS in the phases R-1.15 excludes
+```
+
+**Reviewer 91's finding is closed**: the round-1-era mutation that left 392 tests green now fails.
+
+## Final disposition — every round-2 finding
+
+| Finding | Severity | Disposition |
+|---|---|---|
+| 92-1 coverage 40/51; `R-5.13`/`R-5.14` M2's | High | **FIXED** (T33) — 42/51 |
+| 92-2 status container survives despawn | High | **FIXED** (T34) — verified red under mutation |
+| 92-3 `R-5.14` ordering unimplemented | High | **FIXED** (T33) — `sim/combat/triggers.ts` |
+| 92-4 `Q-23` diverges from the frozen owner | Medium | **FIXED** (T36) — owner amended |
+| 92-5 checklist numbers not reproducible | Medium | **FIXED** — corrected in place |
+| 91-4 `runTimerAdvances` negative direction | Medium | **FIXED** (T36) — verified red |
+| 91-5 / 93-4 evadable write-only check | High | **FIXED** (T34) — structural, verified by typecheck |
+| 91-6 status lab mislabels tick kind | High | **FIXED** (T34) — evidence regenerated correctly |
+| 93-1 `RenderSnapshot` non-conformance | High | **FIXED** (T35) — verified red twice |
+| 93-6 / F-4 evidence not byte-reproducible | Medium | **FIXED as documented** — `.json`/`.txt` reproducible, PNG not, and the README says so |
+| 93-8 per-frame allocation, buffer identity | Medium | **FIXED** (T35) |
+
+**No blocker and no high finding remains outstanding. Round 2 is closed by §9's test.**
+
+**Integrated gate `52a8ea2`:** lint **0** · typecheck **0** · **75 files / 646 tests** · determinism
+**24** · build **0** · `pnpm feel --lab damage` **exit 0**.
