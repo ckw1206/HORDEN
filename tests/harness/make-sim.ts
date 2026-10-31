@@ -111,19 +111,23 @@ export function makeSim(opts: SimHarnessOptions): SimHarness {
   const content = "build" in opts.content ? opts.content.build() : opts.content;
   const { sink, drain } = capturingSink();
 
+  const config: SimDeps["config"] = {
+    mode: opts.mode,
+    difficulty: opts.difficulty,
+    creatureId: opts.creatureId,
+    runSeed: opts.runSeed,
+    metaStats: {},
+    // `exactOptionalPropertyTypes` forbids an explicit `undefined`, so an absent
+    // `reduceMotion` stays absent rather than becoming a present-undefined key.
+    ...(opts.reduceMotion === undefined ? {} : { reduceMotion: opts.reduceMotion }),
+  };
+
   const deps: SimDeps = {
     rng: { create: (runSeed: number) => createRngStreams(runSeed) },
     clock: createFixedClock(),
     content,
     events: sink,
-    config: {
-      mode: opts.mode,
-      difficulty: opts.difficulty,
-      creatureId: opts.creatureId,
-      runSeed: opts.runSeed,
-      metaStats: {},
-      reduceMotion: opts.reduceMotion,
-    },
+    config,
   };
 
   const sim = createSim(deps);
