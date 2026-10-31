@@ -59,7 +59,12 @@ function makeWorld(candidates: readonly Candidate[]): {
     matchesFilter: (handle, filter) => byIndex.get(idx(handle))?.faction === filter,
     healthOf: (handle) => byIndex.get(idx(handle))?.health ?? 0,
     hasLineOfSight: () => true,
-    clampToGround: (point) => point,
+    losTo: { x: 0, y: 0, z: 0 },
+    clampToGround: (x, y, z, out) => {
+      out.x = x;
+      out.y = y;
+      out.z = z;
+    },
   };
   return { world, grid };
 }
@@ -311,7 +316,12 @@ describe("R-5.7: range epsilon and the filter chain", () => {
       matchesFilter: () => true,
       healthOf: () => 10,
       hasLineOfSight: () => true,
-      clampToGround: (p) => p,
+      losTo: { x: 0, y: 0, z: 0 },
+      clampToGround: (x, y, z, out) => {
+        out.x = x;
+        out.y = y;
+        out.z = z;
+      },
     };
     const out = selectTargets(
       world,
@@ -333,7 +343,12 @@ describe("R-5.7: range epsilon and the filter chain", () => {
       matchesFilter: () => true,
       healthOf: () => 10,
       hasLineOfSight: (_from, to) => to.x >= 2, // id 1's ray is blocked
-      clampToGround: (p) => p,
+      losTo: { x: 0, y: 0, z: 0 },
+      clampToGround: (x, y, z, out) => {
+        out.x = x;
+        out.y = y;
+        out.z = z;
+      },
     };
     const out = selectTargets(
       world,
@@ -431,5 +446,44 @@ describe("AGENTS.md §4: targeting allocates nothing per call", () => {
     }
     expect(world.buffer).toBe(bufferRef);
     expect(world.buffer.entries).toBe(entriesRef);
+  });
+
+  it("R-5.7: a line-of-sight pass hands every candidate the SAME scratch Vec3 (no per-candidate allocation)", () => {
+    // Capture the `to` object identity on each predicate call. If the service
+    // allocated a fresh Vec3 per candidate, the captured references would differ
+    // — so this discriminates the reuse rather than asserting it in prose.
+    const grid = new SpatialHashGrid();
+    grid.insert(h(3), 1, 0);
+    grid.insert(h(6), 2, 0);
+    grid.insert(h(9), 3, 0);
+    const seen: unknown[] = [];
+    const scratch = { x: 0, y: 0, z: 0 };
+    const world: TargetingWorld = {
+      grid,
+      buffer: createCandidateBuffer(),
+      isAlive: () => true,
+      matchesFilter: () => true,
+      healthOf: () => 10,
+      hasLineOfSight: (_from, to) => {
+        seen.push(to);
+        return true;
+      },
+      losTo: scratch,
+      clampToGround: (x, y, z, out) => {
+        out.x = x;
+        out.y = y;
+        out.z = z;
+      },
+    };
+    const out = createTargetResult();
+    selectTargets(
+      world,
+      query({ strategy: "nearest", requireLineOfSight: true }),
+      createRngStreams(1).STREAM_COMBAT,
+      out,
+    );
+
+    expect(seen.length).toBe(3); // one call per candidate
+    for (const ref of seen) expect(ref).toBe(scratch);
   });
 });

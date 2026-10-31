@@ -115,10 +115,18 @@ function targetingWorld(
       return filter === "enemy" ? isEnemyFaction : !isEnemyFaction;
     },
     healthOf: (handle) => health?.get(handle as unknown as number)?.health ?? 0,
-    // LoS and ground clamping are owned by world geometry (`07` §4/§5); until
-    // that lands, an unobstructed ray is the honest default for an empty world.
+    // LoS against `LAYER_WORLD` geometry is owned by the world module (`07`
+    // §4/§5). Until it lands, an unobstructed ray is the honest default for a
+    // world with no static geometry.
     hasLineOfSight: () => true,
-    clampToGround: (point) => point,
+    losTo: { x: 0, y: 0, z: 0 },
+    // Ground is `floorY = 0` in the MVP (R-2.5): a ground point resolves to the
+    // floor plane. Platform/elevation queries arrive with the world module.
+    clampToGround: (_x, _y, z, out) => {
+      out.x = _x;
+      out.y = 0;
+      out.z = z;
+    },
   };
 }
 

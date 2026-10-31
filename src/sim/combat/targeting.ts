@@ -92,10 +92,21 @@ export interface TargetingWorld {
   matchesFilter(handle: EntityHandle, filter: TargetFilter): boolean;
   /** Current HP of `handle` (`R-5.6` strategies 2/3). */
   healthOf(handle: EntityHandle): number;
-  /** Whether the segment `from`→`to` is unobstructed by `LAYER_WORLD` (`R-5.7`). */
+  /**
+   * Whether the segment `from`→`to` is unobstructed by `LAYER_WORLD` (`R-5.7`).
+   * `to` is the caller's own scratch vector (`losTo`), rewritten per candidate,
+   * so a line-of-sight pass allocates nothing (`AGENTS.md` §4). A predicate must
+   * not retain it past the call.
+   */
   hasLineOfSight(from: Vec3, to: Vec3): boolean;
-  /** Clamp a point to legal ground (`R-5.6` strategy 6). */
-  clampToGround(point: Vec3): Vec3;
+  /** Caller-owned scratch vector handed to `hasLineOfSight` (never retained). */
+  readonly losTo: Vec3;
+  /**
+   * Clamp a point to legal ground (`R-5.6` strategy 6), writing into `out` rather
+   * than returning a fresh vector, so the strategy allocates nothing on the hot
+   * path (`AGENTS.md` §4).
+   */
+  clampToGround(x: number, y: number, z: number, out: Vec3): void;
 }
 
 /** A scratch result so a hot-path caller allocates nothing (`AGENTS.md` §4). */
@@ -136,11 +147,13 @@ export function buildCandidates(world: TargetingWorld, query: TargetingQuery): C
     if (!world.matchesFilter(entry.handle, query.targetFilter)) continue;
     if (!world.isAlive(entry.handle)) continue;
     if (squaredDistance(origin.x, origin.z, entry.x, entry.z) > r2) continue;
-    if (
-      query.requireLineOfSight &&
-      !world.hasLineOfSight(origin, { x: entry.x, y: origin.y, z: entry.z })
-    )
-      continue;
+    if (query.requireLineOfSight) {
+      const to = world.losTo;
+      to.x = entry.x;
+      to.y = origin.y;
+      to.z = entry.z;
+      if (!world.hasLineOfSight(origin, to)) continue;
+    }
     entries[write] = entry;
     write += 1;
   }
@@ -309,9 +322,8 @@ const groundTargeted: Resolver = (world, query, candidates, _rng, out) => {
       bestD2 = d2;
     }
   }
-  const ground = world.clampToGround({ x: cx, y: query.origin.y, z: cz });
+  world.clampToGround(cx, query.origin.y, cz, out.point);
   out.handle = best.handle;
-  out.point = ground;
 };
 
 const selfCentered: Resolver = (_world, query, _candidates, _rng, out) => {
