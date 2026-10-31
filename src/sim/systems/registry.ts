@@ -29,6 +29,8 @@ import type { InputFrame } from "@/core/input";
 import type { Sim } from "../bootstrap";
 import { DamageSystem } from "./damage-system";
 import { CollisionSystem } from "./collision-system";
+import { CleanupSystem } from "./cleanup-system";
+import { HealthSystem } from "./health-system";
 import { ProjectileSystem } from "./projectile-system";
 import { StatusEffectSystem } from "./status-effect-system";
 import { TargetingSystem } from "./targeting-system";
@@ -144,7 +146,9 @@ const REGISTRY_DEFS: readonly SystemDef[] = [
   ProjectileSystem,
   CollisionSystem,
   DamageSystem,
+  HealthSystem,
   StatusEffectSystem,
+  CleanupSystem,
 ];
 
 /** The validated, ordered registry the sim runs (`02` §5.1). */

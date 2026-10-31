@@ -28,6 +28,34 @@ export { STATUS_EFFECT_REGISTRY, statusEffectDef } from "./status-effects/regist
 export type { StatusEffectDef } from "./status-effects/def";
 
 export {
+  DASH_IFRAME_WINDOW_S,
+  DASH_IFRAME_WINDOW_TICKS,
+  DEATH_DURATION_S,
+  DEATH_DURATION_TICKS,
+  NO_TICK,
+  PLAYER_BASE_REGEN_PER_S,
+  SPAWN_IFRAME_S,
+  SPAWN_IFRAME_TICKS,
+  absorbShield,
+  applyHeal,
+  applyRegen,
+  computeMaxHealth,
+  createHealth,
+  deathWindowElapsed,
+  enterDying,
+  grantShield,
+  isActive,
+  isDying,
+  isInvulnerable,
+  resetHealth,
+  setInvulnerable,
+  shouldEnterDying,
+} from "./health";
+export { HealthPool } from "./health";
+export type { HealthRecord } from "./health";
+export { HealthStore } from "./health-store";
+
+export {
   MIN_DAMAGE,
   SHOCK_DAMAGE_TAKEN_PCT,
   VULN_DAMAGE_TAKEN_PCT,
