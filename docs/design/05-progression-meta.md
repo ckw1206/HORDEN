@@ -43,7 +43,7 @@ The run's derived stats are frozen at run start except for in-run upgrades (R-18
 
 - **The sim (L2) owns run state.** `ExperienceSystem`, `UpgradeSystem`, `RunResultSystem`, and the `EssenceLedger` are sim systems; they run under `stepSimulation` and are reconstructible from `(runSeed, inputTape, contentVersion)`.
 - **The SaveService (L3) owns durable state.** It is the only writer to IndexedDB. It consumes `RunResult` payloads and `UpgradePurchaseRequest` commands and persists once per event (R-18.8).
-- **The only crossing is the run-result payload.** The sim emits `RunEnded(RunResult)`; the SaveService subscribes, computes and commits Essence and statistics, and emits `RunResultCommitted`. No other sim→save channel exists.
+- **The only crossing is the run-result payload.** The sim emits `RunEnded` — the lane-S catalogue event whose declared payload is `outcome, runTimeS, tick` (`02` §8.2), **not** a `RunResult` — and `RunResultSystem` computes and freezes the `RunResult` payload (§6.4) inside the producing tick. The SaveService is handed that frozen payload on the app side, computes and commits Essence and statistics, and emits `RunResultCommitted`. No other sim→save channel exists.
 
 ### 1.3 The two committed write events
 
@@ -51,7 +51,7 @@ Only these two flows mutate durable progression state:
 
 | Flow | Trigger | Write | Commit-completion event (lane D) |
 |---|---|---|---|
-| Run settle | `RunEnded(RunResult)` (lane S) | Add run Essence to balance, bump statistics, apply unlocks earned this run (one transaction, R-18.8) | `RunResultCommitted { runId, essenceAdded, newBalance }` |
+| Run settle | `RunEnded` (lane S; the frozen `RunResult` of §6 is read alongside it) | Add run Essence to balance, bump statistics, apply unlocks earned this run (one transaction, R-18.8) | `RunResultCommitted { runId, essenceAdded, newBalance }` |
 | Meta purchase | `UpgradePurchaseRequest` from the laboratory (hub only, R-18.15) | Deduct Essence, persist permanent-upgrade level | `MetaUpgradePurchased { upgradeDefId, newLevel, cost, newBalance }` |
 
 Creature unlocks earned by a run are written in the run-settle transaction, not a second write.
@@ -61,6 +61,7 @@ Creature unlocks earned by a run are written in the run-settle transaction, not 
 - **Lane-D events carry no `tick`.** They are emitted outside the per-tick buffer, on commit completion, so `02` §8.1.1's table gives them `no tick order` and states *"a lane-D event's emission instant depends on an IndexedDB transaction completing … there is no tick to correlate it with."* A `tick` field here would be a fabricated ordering claim. The payloads above therefore carry none, and this document must not add one.
 - **The "Trigger" column names the *cause*, not the event.** The previous revision of this table listed `MetaUpgradePurchased { id, newLevel, cost }` in the Trigger column, which read the *outcome* as the *input* — the purchase is driven by `UpgradePurchaseRequest` (§9.2) and `MetaUpgradePurchased` is what the `SaveService` emits once the write lands. The two are now separated, which is what makes R-18.8's one-write-per-event claim checkable.
 - **The sim is not a consumer of lane D.** `02` §8.1.1 forbids L1/L2 subscription: *"a sim decision that depends on a save outcome would make the simulation depend on a wall-clock write and break the replay contract (R-16.4, R-16.5)."* So §11.2's statistics counters, which the `SaveService` itself increments on `RunResultCommitted`, are durable-state bookkeeping — not sim state — and must not be read back into a run.
+- **`RunEnded` does not carry the `RunResult` — it is the *trigger* for reading it.** The catalogue's row is `RunEnded | outcome: 'victory'|'failure'|'abandoned', runTimeS, tick` (`02` §8.2), and **no catalogue row carries a `RunResult` field**, because `RunResult` is the payload **type** this document owns (§6), produced by `RunResultSystem` in-tick (§6.4) and frozen there — not an event field. `RunEnded` is the lane-S catalogue event that *marks* the run's end; the frozen payload is read alongside it. Earlier revisions of this document wrote `RunEnded(RunResult)`, which read as a parameterised payload the catalogue does not declare; the same correction was applied to `08-ui-ux.md`, and this is its counterpart in `05`. §8.2's step 1 and §17.5's code block state the same relationship.
 
 `MetaUpgradePurchased`'s field is `upgradeDefId`, not `id`, matching `02` §8.2 and R-15.5's `MetaUpgradeDef` id space; the purchase path in §9.4 uses the same name.
 
@@ -471,7 +472,7 @@ type EssenceSource =
   | 'skip' | 'xp_cap' | 'run_complete' | 'survival_score';
 
 interface EssenceLedger {
-  runId: number;                                   // == runSeed
+  runId: number;                                   // == runSeed; uint32 per R-1.2 (lane-D events type it `u32`, `02` §8.2)
   bySource: Record<EssenceSource, number>;         // ints
   events: { source: EssenceSource; amount: number; tick: number }[]; // audit trail
   total(): number;                                 // Σ bySource
@@ -557,11 +558,11 @@ During a run Essence lives **only** in the run's `EssenceLedger` (sim, memory). 
 
 At `RUN_RESULTS`, the SaveService:
 
-1. Receives `RunEnded(RunResult)`.
+1. Receives `RunEnded` (`02` §8.2: `outcome, runTimeS, tick`) as the run-end **trigger**, and is handed the frozen `RunResult` payload (§6.4) — a read of the in-memory payload, not an event field, since no catalogue row carries a `RunResult`.
 2. Reads `result.essenceEarned` and `result.essenceBySource`.
 3. Adds `essenceEarned` to the durable balance.
 4. Applies `result.unlocksEarned` to the durable unlock set.
-5. Applies `result.statisticsDelta` to durable statistics (section 11).
+5. Applies the run's counters to durable statistics (section 11), field by field from the frozen payload — §11.2 is the authoritative list of which field feeds which counter. **Note:** an earlier revision named a single `result.statisticsDelta` here; the `RunResult` interface (§6) has no such field and never had one, so the step now points at §11.2 rather than inventing a field.
 6. Persists **once** (a single IndexedDB transaction).
 7. Emits `RunResultCommitted { runId, essenceAdded, newBalance }`.
 
@@ -575,7 +576,7 @@ A run ending twice (double `RUN_RESULTS` entry, a race between the death path an
 type CommitState = 'UNSETTLED' | 'SETTLING' | 'SETTLED';
 
 interface RunSettlement {
-  runId: number;               // == runSeed, unique per run
+  runId: number;               // == runSeed (uint32, R-1.2), unique per run
   state: CommitState;
   result?: RunResult;
 }
@@ -1168,7 +1169,7 @@ interface LadderUpdate {
 The ladder is updated **once per run, at settle**, in the same single transaction as §8.2's steps — never mid-run, never per-tick:
 
 ```
-on RunEnded(RunResult):
+on RunEnded:                              // the lane-S trigger (§1.3); `result` is the frozen §6 payload
     steps 1–7 of §8.2 unchanged, one transaction
     T-C write, same transaction:
         key  = (creatureId used by the run, mode, difficulty)
