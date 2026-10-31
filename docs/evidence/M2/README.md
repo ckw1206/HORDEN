@@ -118,3 +118,24 @@ capture carries **~179 distinct colours** and **~90,360 non-background pixels**
 **1,400 px of the Shock/yellow lane `(224,209,87)`** (`lab-renderer.ts` palette
 lane 4, tinted on its fixture targets) that the damage lab does not — the two
 labs are visually distinct, not the same capture twice.
+
+## Which artifacts are reproducible, measured
+
+The two `.json` and two `.txt` files are **byte-stable across runs** — verified by repeated runs
+(`diff` on consecutive outputs is empty).
+
+**The `.png` files are not byte-reproducible**, and that is expected: they are captures of a
+headless-Chromium canvas rasterisation, not sim output. Measured over three consecutive runs of
+`pnpm feel --lab status`, two produced different bytes.
+
+**Do not add a byte-hash comparison on the PNGs.** It would fail intermittently and the tempting fix —
+re-recording the expected hash — would make it pass while proving nothing. The PNG's role is the
+human-viewable artifact for `14` §15.5's capture-only M2 row, whose judgement is owner-accepted.
+
+**The mechanical, reproducible half is the `.json`** (tape id, seed, 60-tick checkpoint hashes), and it is
+verified by a test that **re-derives every recorded checkpoint hash** from the tape and seed —
+`tests/unit/sim/…` / the lab-tape fixture test. That test was proven non-vacuous by corrupting one
+recorded hash and observing it fail.
+
+The sim-side numbers in each `.txt` are deterministic, which is what `AGENTS.md` §4 scopes determinism
+to. A varying pixel cannot feed back into sim state.
