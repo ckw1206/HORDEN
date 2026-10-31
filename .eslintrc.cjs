@@ -22,6 +22,50 @@
  * `@types/eslint` is not a Task 1 dependency; the file is still lint- and
  * type-checked as plain JS.)
  */
+
+// IR-9 determinism guards (banned globals/properties/constructs in sim/content,
+// R-16.1, R-16.3). Defined once: two overrides both need the syntax list, and
+// ESLint's `no-restricted-syntax` is a single rule whose LAST matching override
+// wins, so every matching override must carry the complete selector list.
+const IR9_GLOBALS = [
+  "error",
+  { name: "Date", message: "IR-9: sim/content must use core/time, not wall-clock Date." },
+  { name: "performance", message: "IR-9: no wall-clock in sim/content." },
+];
+const IR9_PROPERTIES = [
+  "error",
+  { object: "Math", property: "random", message: "IR-9/R-16.1: use core/rng streams." },
+  { object: "Date", property: "now", message: "IR-9: no wall-clock in sim/content." },
+  { object: "performance", property: "now", message: "IR-9." },
+];
+const IR9_SYNTAX = [
+  { selector: "NewExpression[callee.name='Audio']", message: "IR-9: no DOM audio in sim/content." },
+  { selector: "NewExpression[callee.name='Image']", message: "IR-9: no DOM in sim/content." },
+  { selector: "CallExpression[callee.name='setTimeout']", message: "IR-9: no timers in sim/content." },
+  { selector: "CallExpression[callee.name='setInterval']", message: "IR-9: no timers in sim/content." },
+  {
+    selector: "MemberExpression[object.name='window']",
+    message: "IR-9: no DOM globals in sim/content.",
+  },
+  {
+    selector: "MemberExpression[object.name='document']",
+    message: "IR-9: no DOM globals in sim/content.",
+  },
+];
+// NS-1: no branch on a content `kind`/`type` discriminator outside the registry
+// that owns it (10-modules.md §9). eslint catches the syntactic shape; the
+// architecture test's AST check is the companion, and review is the final gate.
+const NS1_SYNTAX = [
+  {
+    selector: "SwitchStatement > MemberExpression[property.name='kind']",
+    message: "NS-1: branch on kind only via a registry lookup (10-modules.md §9).",
+  },
+  {
+    selector: "SwitchStatement > MemberExpression[property.name='type']",
+    message: "NS-1: branch on type only via a registry lookup (10-modules.md §9).",
+  },
+];
+
 module.exports = {
   root: true,
   env: { node: true, es2022: true },
@@ -89,47 +133,36 @@ module.exports = {
   },
   overrides: [
     {
-      // IR-9: determinism guard -- banned globals in sim/content (R-16.1, R-16.3).
-      files: ["src/sim/**/*.{ts,tsx}", "src/content/**/*.{ts,tsx}"],
+      // src/sim: IR-9 determinism guards + NS-1, except the registry owners and
+      // internal helpers. `no-restricted-syntax` must list BOTH sets here: this
+      // is the override with the widest match in `src/sim`, and a later override
+      // matching the same file would clobber it.
+      files: ["src/sim/**/*.ts"],
+      excludedFiles: ["src/sim/**/registry.ts", "src/sim/**/internal/**"],
       rules: {
-        "no-restricted-globals": [
-          "error",
-          { name: "Date", message: "IR-9: sim/content must use core/time, not wall-clock Date." },
-          { name: "performance", message: "IR-9: no wall-clock in sim/content." },
-        ],
-        "no-restricted-properties": [
-          "error",
-          { object: "Math", property: "random", message: "IR-9/R-16.1: use core/rng streams." },
-          { object: "Date", property: "now", message: "IR-9: no wall-clock in sim/content." },
-          { object: "performance", property: "now", message: "IR-9." },
-        ],
-        "no-restricted-syntax": [
-          "error",
-          {
-            selector: "NewExpression[callee.name='Audio']",
-            message: "IR-9: no DOM audio in sim/content.",
-          },
-          {
-            selector: "NewExpression[callee.name='Image']",
-            message: "IR-9: no DOM in sim/content.",
-          },
-          {
-            selector: "CallExpression[callee.name='setTimeout']",
-            message: "IR-9: no timers in sim/content.",
-          },
-          {
-            selector: "CallExpression[callee.name='setInterval']",
-            message: "IR-9: no timers in sim/content.",
-          },
-          {
-            selector: "MemberExpression[object.name='window']",
-            message: "IR-9: no DOM globals in sim/content.",
-          },
-          {
-            selector: "MemberExpression[object.name='document']",
-            message: "IR-9: no DOM globals in sim/content.",
-          },
-        ],
+        "no-restricted-globals": IR9_GLOBALS,
+        "no-restricted-properties": IR9_PROPERTIES,
+        "no-restricted-syntax": ["error", ...IR9_SYNTAX, ...NS1_SYNTAX],
+      },
+    },
+    {
+      // Registry owners and internal helpers: still sim, so IR-9 applies; but
+      // NS-1 does not -- a registry's own dispatch IS the permitted indirection
+      // (10 §9 E1/E3).
+      files: ["src/sim/**/registry.ts", "src/sim/**/internal/**/*.ts"],
+      rules: {
+        "no-restricted-globals": IR9_GLOBALS,
+        "no-restricted-properties": IR9_PROPERTIES,
+        "no-restricted-syntax": ["error", ...IR9_SYNTAX],
+      },
+    },
+    {
+      // IR-9 determinism guard -- banned globals in content (R-16.1, R-16.3).
+      files: ["src/content/**/*.{ts,tsx}"],
+      rules: {
+        "no-restricted-globals": IR9_GLOBALS,
+        "no-restricted-properties": IR9_PROPERTIES,
+        "no-restricted-syntax": ["error", ...IR9_SYNTAX],
       },
     },
   ],

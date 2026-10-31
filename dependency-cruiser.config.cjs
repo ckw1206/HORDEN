@@ -70,6 +70,31 @@ module.exports = {
       },
     },
     {
+      // IR-10, the services half: the ban is stated for every module outside
+      // `core`/`content`. `sim` is covered by `sim-no-browser-libs` above;
+      // this rule covers `services`. IR-10's exceptions for `services/save`
+      // (`idb`, handled by `idb-only-in-save`) and `sim/physics` (injected
+      // Rapier, never a direct import -- so no exception is needed or granted
+      // here) are the only carve-outs. `render`/`ui`/`app` (three/react/zustand)
+      // are outside this rule's `from`, so the sanctioned edges are untouched.
+      name: "services-no-browser-libs",
+      severity: "error",
+      comment: "IR-10: services must not import three/react/zustand/rapier-direct (idb only in save).",
+      from: { path: "^src/services/" },
+      to: {
+        path: "node_modules/(three|@react-three|react|react-dom|zustand|@dimforge/rapier3d-deterministic/)",
+      },
+    },
+    {
+      // IR-10: `idb` is sanctioned ONLY in `services/save` (the one IndexedDB
+      // writer). Anywhere else that imports it is a violation.
+      name: "idb-only-in-save",
+      severity: "error",
+      comment: "IR-10: idb is sanctioned only in services/save.",
+      from: { path: "^src/", pathNot: "^src/services/save/" },
+      to: { path: "node_modules/idb/" },
+    },
+    {
       name: "services-no-upward",
       severity: "error",
       comment: "IR-3: services import only core + content (+ type-only sim RunResult).",
