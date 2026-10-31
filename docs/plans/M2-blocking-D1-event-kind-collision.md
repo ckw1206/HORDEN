@@ -96,3 +96,86 @@ owner's call **when the owner does not answer before the task's next dependency.
 yet met — T24's statuses work today behind the cast, and the next consumer is T25. **If the owner has not
 answered by the time T25 needs to emit a status event, I will take Option A and record it as the owner's
 call**, per §8, rather than stalling the milestone.
+
+
+---
+
+# D1 / Q-23 — RESOLVED by the coordinator: the owner's artifact is **internally** contradictory
+
+I previously escalated this as an owner question. **It is not one** — the contradiction is inside a
+**single owning document**, and `AGENTS.md` §1 tells me how to settle that.
+
+## The two halves are both `02-simulation.md`
+
+**The envelope, `02` line 523** (in §8.1's TypeScript block):
+
+```ts
+type GameEvent<K extends EventKind = EventKind> = { kind: K; tick: number } & EventPayload<K>;
+```
+
+**The catalogue rows, `02` §8.2** — four rows, exactly as the original finding said:
+
+| Row | Payload |
+|---|---|
+| `EntitySpawned` | `handle, kind: EntityKind, tick` |
+| `StatusApplied` | `targetHandle, kind: StatusKind, stacks: u8, sourceHandle, tick` |
+| `StatusExpired` | `targetHandle, kind: StatusKind, tick` |
+| `TelegraphStarted` | `handle, kind, windupTicks: u32, tick` |
+
+**Both halves are the same document**, so there is no owner-versus-consumer conflict to escalate. `02`
+§8.2 contradicts `02` §8.1, and the resolution is to amend the **owner** so it stops contradicting itself.
+
+## Measured severity, per row — they are not all the same
+
+`StatusKind = "Burn" | "Slow" | "Shock" | "Poison" | "Freeze" | "Vulnerability"`
+(`src/core/content-enums/index.ts:38`), and `EntityKind = string & { readonly __brand: "EntityKind" }`
+(line 58).
+
+| Row | `kind: K` ∩ payload `kind` | Consequence |
+|---|---|---|
+| **`StatusApplied`** | `"StatusApplied"` ∩ `StatusKind` | **`never`** — unconstructible. A **hard** type error (`TS2322`), so it fails loudly. |
+| **`StatusExpired`** | `"StatusExpired"` ∩ `StatusKind` | **`never`** — same |
+| **`EntitySpawned`** | `"EntitySpawned"` ∩ `EntityKind` | **satisfiable** — a branded `string` absorbs the literal. **Compiles, and the field silently means two different things.** |
+| **`TelegraphStarted`** | `"TelegraphStarted"` ∩ (no type given) | **widens to `"TelegraphStarted" & string`** — satisfiable, compiles, **silently wrong** |
+
+**So two rows fail loudly and two fail silently.** `EntitySpawned` and `TelegraphStarted` are the
+dangerous pair: `AGENTS.md` §6's pattern — a defect whose check cannot distinguish the two hypotheses.
+`EntitySpawned` blocks **M4**; `TelegraphStarted` blocks **M6**.
+
+## The ruling
+
+**Option A — rename the payload field. Adopted, and `02` is amended.**
+
+- `EntitySpawned`: `kind` → **`entityKind`**
+- `StatusApplied`: `kind` → **`statusKind`**
+- `StatusExpired`: `kind` → **`statusKind`**
+- `TelegraphStarted`: `kind` → **`telegraphKind`**
+
+**Why A and not the alternatives:**
+
+- **The envelope's `kind` is not the weaker side.** It is the **discriminant** — what
+  `subscribe(kind, fn)` narrows on, what a consumer switches on. Renaming it (option B) would change
+  every event in the catalogue and every subscriber, to fix four rows.
+- **Nesting (option C) is rejected** — it changes the payload shape for every consumer of those four
+  events, and `AGENTS.md` §1 forbids widening an owned artifact to satisfy a consumer.
+- **A is four payload fields in one table**, it touches no envelope, no consumer, and no other event.
+
+**`AGENTS.md` §1 authorises this**: *"fix the consumer, never compromise by editing both"* — but here the
+**owner is the one at fault**, and §8's *"when the design is wrong: stop, quote the line, state the
+implementation reality, propose the correction"* is the applicable path. **The correction is to the
+owner, in one pass, so every consumer is corrected against the same source.**
+
+## What this changes about M2
+
+**M2's workaround was already half of Option A**, and it was disclosed honestly — the comment at
+`src/sim/systems/status-effect-system.ts:97-106` names the collision, cites this plan, says the catalogue
+is the owner's to amend, and explains why the previous `as never` hid the defect. **That is the right way
+to record a design conflict.**
+
+**It is still a divergence, and it is now closed by amending the owner rather than by leaving the code
+and the doc disagreeing.** The `02` §8.2 rows are edited in the same change that removes the local
+`as GameEvent<"StatusApplied">` assertion, so the code, the doc, and the event type agree for the first
+time.
+
+**Dispatched as T36.** No other milestone is unblocked by this until M4/M6, but the divergence is a live
+`§5` violation until it lands, and leaving it would mean M4 inherits a catalogue it cannot construct.
