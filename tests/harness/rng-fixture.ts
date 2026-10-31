@@ -85,7 +85,11 @@ function mix64(state: RngState): { next: RngState; value: bigint } {
  * Build one independent stream from a fixed state. Two fixtures built from the
  * same state draw the same sequence; streams never share the `mix64` closure.
  */
-function makeStream(initial: RngState): { stream: Rng; peek: () => RngState; set: (s: RngState) => void } {
+function makeStream(initial: RngState): {
+  stream: Rng;
+  peek: () => RngState;
+  set: (s: RngState) => void;
+} {
   let state = initial;
   const stream: Rng = {
     nextU32(): number {

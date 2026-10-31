@@ -27,7 +27,10 @@ import { buildContentRegistry, type ContentRegistry, type ContentStore } from "@
 export const FIX_VERSION = "fixture-v0";
 
 /** Build a keyed `ContentStore` over a fixed record map. */
-function storeOf<TRecord>(kind: string, records: Readonly<Record<string, TRecord>>): ContentStore<unknown> {
+function storeOf<TRecord>(
+  kind: string,
+  records: Readonly<Record<string, TRecord>>,
+): ContentStore<unknown> {
   return {
     kind,
     get: (id: string) => records[id] as unknown,
@@ -55,11 +58,13 @@ export interface FixtureSpec {
 export function createFixtureSpec(): FixtureSpec {
   const byKind = new Map<string, Record<string, unknown>>();
 
-  const declare = (kind: string) => (id: string, record: unknown): FixtureSpec => {
-    const existing = byKind.get(kind) ?? {};
-    byKind.set(kind, { ...existing, [id]: record });
-    return spec;
-  };
+  const declare =
+    (kind: string) =>
+    (id: string, record: unknown): FixtureSpec => {
+      const existing = byKind.get(kind) ?? {};
+      byKind.set(kind, { ...existing, [id]: record });
+      return spec;
+    };
 
   const spec: FixtureSpec = {
     creature: declare("creature"),

@@ -32,13 +32,13 @@ describe("harness/clock-fixture", () => {
 
     it("rejects a fractional tick advance rather than rounding it", () => {
       const clock = createFixedClock();
-      expect(() => clock.step(0.5)).toThrow();
+      expect(() => clock.step(0.5)).toThrow(RangeError);
       expect(clock.tick).toBe(0);
     });
 
     it("rejects a negative tick advance", () => {
       const clock = createFixedClock();
-      expect(() => clock.step(-1)).toThrow();
+      expect(() => clock.step(-1)).toThrow(RangeError);
     });
   });
 

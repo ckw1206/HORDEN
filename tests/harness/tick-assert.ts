@@ -40,7 +40,7 @@ export function secondsToTickConst(seconds: number): number {
 export function expectTicksUntil(
   stepper: TickStepper,
   predicate: () => boolean,
-  maxTicks: number
+  maxTicks: number,
 ): number {
   for (let elapsed = 0; elapsed <= maxTicks; elapsed++) {
     if (predicate()) {
@@ -62,7 +62,7 @@ export function expectPhaseForTicks<P extends string>(
   stepper: TickStepper,
   reader: PhaseReader<P>,
   phase: P,
-  n: number
+  n: number,
 ): void {
   for (let elapsed = 0; elapsed < n; elapsed++) {
     if (reader.phase !== phase) {

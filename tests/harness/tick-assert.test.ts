@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { secondsToTicks } from "@/core/time";
 import type { GameEvent } from "@/core/events";
-import { countEvents, expectPhaseForTicks, expectTicksUntil, secondsToTickConst } from "./tick-assert";
+import {
+  countEvents,
+  expectPhaseForTicks,
+  expectTicksUntil,
+  secondsToTickConst,
+} from "./tick-assert";
 
 // 14 §3 "Tick-count assertion helper" (R-1.1, R-14.3): boundary assertions are
 // written in ticks, in `secondsToTicks()` units, never in wall time.
@@ -32,7 +37,11 @@ describe("harness/tick-assert", () => {
       let phase = "playing";
       let ticks = 0;
       const stepper = { step: (n: number) => void (ticks += n) };
-      const reader = { get phase() { return phase; } };
+      const reader = {
+        get phase() {
+          return phase;
+        },
+      };
       // The phase holds for the whole window -- passes.
       expect(() => expectPhaseForTicks(stepper, reader, "playing", 3)).not.toThrow();
       phase = "paused";
@@ -43,7 +52,11 @@ describe("harness/tick-assert", () => {
       const phases = ["playing", "playing", "paused"];
       let i = 0;
       const stepper = { step: () => void i++ };
-      const reader = { get phase() { return phases[Math.min(i, phases.length - 1)]; } };
+      const reader = {
+        get phase() {
+          return phases[Math.min(i, phases.length - 1)]!;
+        },
+      };
       expect(() => expectPhaseForTicks(stepper, reader, "playing", 3)).toThrow();
     });
   });

@@ -54,9 +54,11 @@ describe("harness/rng-fixture", () => {
     expect(replay.nextFloat()).toBe(createRngFixture(PINNED_STATE).nextFloat());
   });
 
-  it("rejects an out-of-range stream index rather than inventing a stream", () => {
+  it("rejects an out-of-range stream index with a RangeError, not a generic crash", () => {
     const rng = createRngFixture(PINNED_STATE);
-    expect(() => rng.peekState(99)).toThrow();
-    expect(() => rng.setState(99, PINNED_STATE)).toThrow();
+    // RangeError specifically: a bare TypeError from `undefined.peek()` would
+    // pass a plain `toThrow()`, hiding a broken bound check.
+    expect(() => rng.peekState(99)).toThrow(RangeError);
+    expect(() => rng.setState(99, PINNED_STATE)).toThrow(RangeError);
   });
 });
