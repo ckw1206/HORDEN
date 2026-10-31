@@ -1516,6 +1516,27 @@ absorbed:
   human feels at M2 is whether a hit reads, whether a status is visible, whether a number is
   legible — the feedback channel. Pacing is M4's and M5's, and §11.5 gates it there.
 
+> **Two corrections measured while building the harness, both stated rather than absorbed
+> (`AGENTS.md` §5/§8).** *[revised 2026-10-31]*
+>
+> 1. **The harness is split across two layers, and the *driver* is L6, not L4.** §11.3.1's
+>    "the harness is `src/render/harness/**`" is the **render** half, and it stays there: the
+>    snapshot→draw-rows mapping, the feedback bookkeeping and the WebGL2 uploader. But §11.3.2
+>    point 2 also requires the harness to **build a sim and drive `stepSimulation`**, which means
+>    seeding component stores and enqueuing damage through `sim/combat` and `sim/ecs` internals —
+>    and `10` §6.1's **IR-4 forbids `render` from importing any sim module but `sim/index`**. So
+>    the sim-driving composition (`app/dev/feel-harness.ts`) is **L6**, the same layer as M1's
+>    `app/dev/debug-host` that already drives the sim for the dev overlay. M2's layer list is
+>    therefore **L2, L4, L6**, not L2/L4. No new path is invented: the `app/dev` mount is M1's.
+> 2. **The harness draws with raw WebGL2, not shared `three` InstancedMesh code.** §11.3.1's
+>    point 5 ("the same `InstancedMesh`/`SkinnedMesh` decision `09` §3.1 specifies") **cannot
+>    hold at M2**: `three` is not a project dependency (`package.json` has no `three`), and
+>    pulling it forward is the M6 work `15` §11.3's option (c) rejects. The harness therefore
+>    draws flat placeholder quads over the **same raw-`WebGL2RenderingContext` path M0's canvas
+>    host already uses** (`render/scene/canvas-host.ts`), which is the existing code path at M2
+>    rather than a new debug path. This is the §11.3.2 point-1 concern — "not a second renderer"
+>    — kept true by drawing no more than geometry, damage numbers and hit flashes.
+
 #### 11.3.4 What the human can actually judge at each milestone — the `--feel` ladder
 
 The honest content of a feel-check is different at every milestone, because that is all the
