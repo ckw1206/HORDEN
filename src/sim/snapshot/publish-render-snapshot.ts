@@ -165,8 +165,7 @@ function refreshPerfCounters(sim: Sim): void {
   perf.activeEntities = health?.size ?? 0;
 
   const projectile = stores.get("Projectile") as
-    | { liveCount?: number; droppedSpawnCount?: number }
-    | undefined;
+    { liveCount?: number; droppedSpawnCount?: number } | undefined;
   perf.activeProjectiles = projectile?.liveCount ?? 0;
   perf.projectileDroppedSpawns = projectile?.droppedSpawnCount ?? 0;
 }

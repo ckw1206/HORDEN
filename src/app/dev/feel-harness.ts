@@ -1,0 +1,239 @@
+/**
+ * `app/dev/feel-harness` — the §11.3 feel-check harness's driver and mount
+ * (`15` §11.3.1/§11.3.2, `D-11`). L6, the composition root.
+ *
+ * **Why the driver is L6 and not L4.** `15` §11.3.3 scopes the harness's
+ * *rendering* to `src/render/harness/**` (L4). But the harness must also **build a
+ * sim and drive it** (`15` §11.3.2 point 2: it drives `stepSimulation` exactly as
+ * M1's dev controls do), and that means seeding component stores and enqueuing
+ * damage through the sim's own queues — reaching `sim/combat` and `sim/ecs`
+ * internals, which `10` §6.1's IR-4 forbids `render` from importing (`render`
+ * reads sim only through `sim/index`). M1's dev controls solve the same problem by
+ * living at `src/app/dev/**`, where every layer is importable (IR-6). This file
+ * follows that precedent: the pure render/mapping modules stay at L4, and the
+ * sim-driving composition lives here.
+ *
+ * **What it drives.** The real sim, through `stepSimulation`. The damage lab is a
+ * **seeded setup** (`15` §3.2's fixture rule): it gives fixture target entities a
+ * `Health` row and a `Transform`/`RenderReference` row, then enqueues real
+ * `DamageInstance`s through `world.queues.damage` — the sim's own damage path,
+ * which `DamageSystem` (`02` §5.3 row 10) drains. Every number and flash the lab
+ * shows comes from a real `DamageDealt` the `DamageSystem` published.
+ */
+
+import { createSim, publishRenderSnapshot, stepSimulation, type Sim, type SimDeps } from "@/sim";
+import { createDamageInstance, HealthStore } from "@/sim/combat";
+import { SoAStore } from "@/sim/ecs";
+import { allocHandle } from "@/core/ecs";
+import type { AbilityDefId } from "@/core/ids";
+import { createRngStreams } from "@/core/rng";
+import { buildContentRegistry } from "@/content/registry";
+import type { EventSink } from "@/core/contracts";
+import type { EventKind, GameEvent } from "@/core/events";
+import type { InputFrame } from "@/core/input";
+import type { SimClock } from "@/core/time";
+import {
+  buildDamageLabFrame,
+  decayFlashWindow,
+  HIT_FLASH_S,
+  watchDamageFeedback,
+  HARNESS_MARKER,
+  buildAllowsHarness,
+  urlRequestsHarness,
+  createLabRenderer,
+  type LabKind,
+  type LabRenderer,
+} from "@/render/harness";
+
+/** The neutral frame the lab latches — it owns no input rules (`15` §11.3.2). */
+export const LAB_NEUTRAL_INPUT: InputFrame = {
+  move: { x: 0, y: 0 },
+  aimYaw: 0,
+  aimPitch: 0,
+  buttons: 0,
+  pressed: 0,
+  seq: 0,
+};
+
+/** One fixture target the lab places: a slot index and its world position. */
+interface LabTarget {
+  readonly index: number;
+  readonly x: number;
+  readonly z: number;
+  readonly tint: number;
+}
+
+/** The fixture targets the damage lab places, at fixed positions (a seeded setup). */
+const DAMAGE_LAB_TARGETS: readonly LabTarget[] = [
+  { index: 10, x: -3, z: 0, tint: 1 },
+  { index: 11, x: 0, z: 0, tint: 3 },
+  { index: 12, x: 3, z: 0, tint: 4 },
+];
+
+/** The status lab places the same targets. */
+const STATUS_LAB_TARGETS: readonly LabTarget[] = DAMAGE_LAB_TARGETS;
+
+/** The manual clock the lab injects (R-14.12); whole ticks leave accumulator 0. */
+function createLabClock(): SimClock {
+  return { tick: 0, accumulator: 0 };
+}
+
+/**
+ * Build the lab sim: a real `createSim` whose `Transform` and `RenderReference`
+ * stores the lab seeds from its fixture targets. The `Health` store is the sim's
+ * own (`createSim` builds it), so damage the lab drives reaches the same store the
+ * systems and the hash use.
+ */
+export function buildLabSim(lab: LabKind): { sim: Sim; drain: () => GameEvent[] } {
+  const events: GameEvent[] = [];
+  const sink: EventSink = {
+    emit<K extends EventKind>(event: GameEvent<K>): void {
+      events.push(event);
+    },
+  };
+  const deps: SimDeps = {
+    rng: { create: (runSeed: number) => createRngStreams(runSeed) },
+    clock: createLabClock(),
+    content: buildContentRegistry({ contentVersion: "feel-harness-m2", stores: {} }),
+    events: sink,
+    config: {
+      mode: "classic",
+      difficulty: "Normal",
+      creatureId: "lab_dummy",
+      runSeed: 0x5eed0002,
+      metaStats: {},
+    },
+  };
+  const sim = createSim(deps);
+
+  const targets = lab === "status" ? STATUS_LAB_TARGETS : DAMAGE_LAB_TARGETS;
+  seedTargets(sim, targets);
+
+  return {
+    sim,
+    drain: (): GameEvent[] => {
+      const drained = events.slice();
+      events.length = 0;
+      return drained;
+    },
+  };
+}
+
+/**
+ * Seed the lab's fixture targets into the sim's stores: a `Health` record (so the
+ * pipeline and health system act on them), a `Transform` row (position) and a
+ * `RenderReference` row (tint). A **seeded setup**, the same class of fixture
+ * `15` §3.2 permits ("spawning a specific elite by fixture is legal"), not a
+ * rule-skipping cheat.
+ */
+function seedTargets(sim: Sim, targets: readonly LabTarget[]): void {
+  const stores = sim.world.stores.byName as Map<string, unknown>;
+  const health = stores.get("Health") as HealthStore;
+
+  const transform = new SoAStore(["x", "y", "z", "rotY", "prevX", "prevZ"]);
+  const renderRef = new SoAStore(["meshKind", "tint"]);
+
+  for (const target of targets) {
+    const handle = allocHandle(target.index, 0);
+    const record = health.recordFor(handle);
+    // R-7.1: a fixture target starts at full health, so a hit is read as a hit.
+    record.maxHealth = 100;
+    record.health = 100;
+    transform.set(target.index, { x: target.x, y: 0, z: target.z, rotY: 0, prevX: 0, prevZ: 0 });
+    renderRef.set(target.index, { meshKind: 1, tint: target.tint });
+  }
+
+  stores.set("Transform", transform);
+  stores.set("RenderReference", renderRef);
+}
+
+/**
+ * Drive one damage hit onto a fixture target through the sim's own damage queue
+ * (`world.queues.damage`), then advance one tick so `DamageSystem` processes it.
+ * Not a shortcut: `DamageSystem` drains exactly this queue, and the `DamageDealt`
+ * it publishes is the real event (`R-6.12`).
+ */
+export function driveHit(sim: Sim, targetIndex: number, amount: number, wasCrit: boolean): void {
+  const instance = createDamageInstance();
+  instance.sourceHandle = allocHandle(1, 0);
+  instance.targetHandle = allocHandle(targetIndex, 0);
+  // R-6.12: the pipeline publishes `DamageDealt` only for an ability-sourced hit,
+  // so the lab's hits carry a fixture ability id; a hit with no ability is a
+  // hazard tick (R-2.6) and publishes nothing.
+  instance.abilityId = "lab_hit" as AbilityDefId;
+  instance.element = "Physical";
+  instance.baseDamage = amount;
+  instance.pctPool = 1;
+  instance.critChance = wasCrit ? 1 : 0;
+  instance.critMultiplier = 1;
+  instance.critEligible = wasCrit;
+  instance.tick = sim.world.tick;
+  instance.seq = sim.world.queues.damage.length;
+  sim.world.queues.damage.enqueue(instance);
+  stepSimulation(sim, 1, LAB_NEUTRAL_INPUT);
+}
+
+/**
+ * Mount the feel-check harness when both gates pass; otherwise do nothing.
+ * Returns `true` when the harness mounted, so a caller (or a test) can assert the
+ * gate's decision without inspecting the DOM (`AGENTS.md` §6: both directions).
+ */
+export function mountFeelHarness(
+  root: HTMLElement,
+  isDev: boolean | undefined,
+  search: URLSearchParams,
+): boolean {
+  if (!buildAllowsHarness(isDev) || !urlRequestsHarness(search)) return false;
+
+  const lab: LabKind = search.get("lab") === "status" ? "status" : "damage";
+  const doc = root.ownerDocument;
+
+  const surface = doc.createElement("div");
+  surface.className = HARNESS_MARKER;
+  surface.setAttribute("data-harness-marker", HARNESS_MARKER);
+  root.appendChild(surface);
+
+  const label = doc.createElement("div");
+  label.className = `${HARNESS_MARKER}__label`;
+  label.textContent = `prototype art — §11.3 feel-check harness (${lab} lab)`;
+  surface.appendChild(label);
+
+  const numberLayer = doc.createElement("div");
+  numberLayer.className = `${HARNESS_MARKER}__numbers`;
+  surface.appendChild(numberLayer);
+
+  const renderer: LabRenderer = createLabRenderer(surface, numberLayer);
+  const { sim, drain } = buildLabSim(lab);
+
+  let feedback = new Map<number, number>();
+  let frameHandle: number | null = null;
+  let hitCounter = 0;
+
+  const renderOnce = (): void => {
+    const events = drain();
+    feedback = watchDamageFeedback(events, feedback);
+    const snapshot = publishRenderSnapshot(sim, 0);
+    renderer.draw(buildDamageLabFrame(snapshot, events, { flashUntil: feedback }, HIT_FLASH_S));
+  };
+
+  const loop = (): void => {
+    hitCounter += 1;
+    // A steady stream of lab hits so both feedback channels stay observable.
+    const target = DAMAGE_LAB_TARGETS[hitCounter % DAMAGE_LAB_TARGETS.length]!;
+    driveHit(sim, target.index, hitCounter % 5 === 0 ? 24 : 9, hitCounter % 5 === 0);
+    renderOnce();
+    // Decay the flash window by one rendered frame, floored at zero (09 §7.3).
+    feedback = decayFlashWindow(feedback, HIT_FLASH_S);
+    frameHandle = requestAnimationFrame(loop);
+  };
+
+  renderOnce();
+  frameHandle = requestAnimationFrame(loop);
+
+  (surface as { __dispose?: () => void }).__dispose = (): void => {
+    if (frameHandle !== null) cancelAnimationFrame(frameHandle);
+    renderer.dispose();
+  };
+
+  return true;
+}

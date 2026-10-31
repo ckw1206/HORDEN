@@ -42,8 +42,14 @@ if (rootElement !== null) {
   // the import target is never referenced. The URL parameter decides whether it
   // actually renders in dev (`D-11`).
   if (import.meta.env.DEV) {
-    void import("./dev").then(({ mountDevOverlay }) => {
+    void import("./dev").then(({ mountDevOverlay, mountFeelHarness }) => {
       mountDevOverlay(rootElement, import.meta.env.DEV, new URLSearchParams(location.search));
+      // The §11.3 feel-check harness mount (`15` §11.3.1, M2's own evidence). A
+      // second dev-gated mount, added the same way M1 added the overlay; its own
+      // gate (`?feel=1`) decides whether it renders, and the dynamic import keeps
+      // its graph out of a production bundle. The harness is not reachable from
+      // the shipping entry point (`15` §11.3.1): this block is DEV-only.
+      mountFeelHarness(rootElement, import.meta.env.DEV, new URLSearchParams(location.search));
     });
   }
 }
