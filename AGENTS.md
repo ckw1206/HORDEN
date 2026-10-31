@@ -368,13 +368,14 @@ by exhaustion.
 | Determinism check | `pnpm run test:determinism` — Vitest over `tests/determinism/**` (fixed seed, replay, compare state hash); `15` §5 M1 owns that suite |
 
 **Do not guess a command to fill a row.** A command that was never run is fabricated evidence
-(§6). Every row above is measured — the determinism row was filled by M1 Task 1, which added the
-`test:determinism` script. **The command exists and was run; the suite it runs does not yet.** As
-of M1 Task 1, `tests/determinism/**` is still empty — Task 8 lands the harness (`15` §5 M1 owns
-that directory), so the measured state of `pnpm run test:determinism` today is
-*"No test files found, exiting with code 0"*, not a green determinism run. Until Task 8 lands,
-treat the row as wired-but-unproven, and say so rather than reporting it green; if a task needs a
-proven determinism check before Task 8, report it as blocked and name this row.
+(§6). Every row above is measured. **The determinism row is now live and proven:** M1 Task 8
+landed the suite (`tests/determinism/replay.test.ts`, `golden-tape.test.ts`, `replay-harness.ts`)
+and the golden tape (`tests/fixtures/replays/golden.bin`, 370 bytes), and the measured output of
+`pnpm run test:determinism` is **2 files / 8 tests passing**. The gate loads the committed tape,
+replays it twice and compares the `R-16.5` hash across both runs, then runs the vacuity control —
+a third replay with a mutated tick whose hash must **differ** (`14` §6) — plus a control that a
+run which never drives `stepSimulation` cannot hash like a real replay. M1 Task 1 added only the
+`test:determinism` script; the script's own state is no longer "wired-but-unproven".
 
 ### 10.1 Research before deciding (owner instruction, 2026-10-30)
 
