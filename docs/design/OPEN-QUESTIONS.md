@@ -66,7 +66,7 @@ appears** · the **date raised** · the **trigger** that forces an answer.
 
 ## 2. The questions
 
-### Q-1 — `inferno_maelstrom` has no `AbilityDef` definition site; is M3's exit gate reachable?
+### Q-1 — RESOLVED 2026-10-31: `inferno_maelstrom` is authored in `04` §9.5.1; M3's exit gate is reachable
 
 | Field | Value |
 |---|---|
@@ -79,7 +79,7 @@ appears** · the **date raised** · the **trigger** that forces an answer.
 | **Trigger** | **The M3 milestone dispatch.** Any worker starting M3 hits the unresolvable `outputAbilityDefId` on the first registry load. |
 | **Evidence** | `04:676` `id: "evo_inferno_maelstrom"`; `04:680` `outputAbilityDefId: "inferno_maelstrom"`. Re-measured this session: `grep -rn 'inferno_maelstrom' docs/design/` returns **26 hits**, and every one is a **reference**, never an `AbilityDef` definition — `04:676/680`, `04:1026/1049/1059/1167/1172`, `11:105/426/551/555/576/592/604/608/612/624/635`, `10:307`, plus the escalation text itself (`04:715`, `04:1526`, `11:2261`, `OWNER-REQUIREMENTS.md:225`, `REVIEW-FINDINGS.md:542`). `11:635`: *"**no document defines it as an `AbilityDef` record** — every occurrence is a reference … the single required MVP evolution does not currently load."* |
 | **Options already stated (not chosen)** | **(a)** author `inferno_maelstrom` as a real evolution-exclusive `AbilityDef` in `content/abilities/` — **`04` §9.6 marks this preferred**, because `overrides` is only a *delta* over a base def and an absent base leaves `areaDurationS`/`areaTickIntervalS`/`targetStrategy` with no definition site. **(b)** let the evolution output be a synthetic instance built from the ingredient's base def plus `overrides` alone — which then requires §9.3 step 3 to say so and a stated default for every omitted field. |
-| **Status** | **OPEN.** `11:2261` ends *"**Still open — blocks MVP content authoring.**"* |
+| **Status** | **CLOSED 2026-10-31.** Option **(a)** was taken: `04` §9.5.1 authors `inferno_maelstrom` as an evolution-exclusive `AbilityDef`, so `recipe.outputAbilityDefId` resolves (`11` §5.5 `Must resolve`) and the one required MVP evolution (init brief §20.1, `R-10.12`) loads. **Verified:** `grep -rnE 'id:\s*"?inferno_maelstrom' docs/` → `04-abilities-upgrades.md:721`. **Not a scope addition** — `10` §3.1 already declares `content/abilities/` holds these records, and §9.5 already named this one as the output; the record existed on paper and had never been written. Every field derives from one of three sources (the ingredient `cinder_bolt`'s inherited value, one of §9.5's five overrides, or a schema default), with the source stated per field. **`11`'s retained evidence is now historical and should be re-read that way** — `11`'s own open-question blockquote still asserts the gap, and that is `11`'s file to correct. **Residual, not a blocker:** three Phase-3 evolutions (`evo_cinderstorm`, `evo_deep_current`, `evo_rootnetwork`) have designs but no records, which `04` §14 defers and `R-10.15` excludes from the MVP counts. **One rulebook gap remains open from this finding:** no `R-*` owns an evolution-*exclusive* output's damage, so `04` authored `baseDamagePerTick` as content and said so; that is `01`'s call, not a value to inline here. |
 
 ---
 

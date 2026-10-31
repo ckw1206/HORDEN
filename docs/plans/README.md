@@ -2,12 +2,15 @@
 
 **Status:** in progress. **Owner:** the coordinator. **Derives from:** `docs/design/15-roadmap.md` §3, §4, §5.
 
-> **This directory is shared by two workers.** M0–M2 and this file's M0–M2 rows were written by
-> one; **M3–M8 and their rows are a sibling worker's.** The table below is the interface between
-> them. **Rows M3–M8 are marked `*(sibling worker)*` and the table's shape is stable** — the
-> sibling's edit is **additive**: fill the `Plan` cell, the layers, the visibility columns and
-> the gate cell for their rows. **Do not restructure the table, renumber its middle column, or
-> reorder its rows** — the milestone order is `15` §3's and is not this file's to change.
+> **This directory was written by two workers, and both halves have landed.** M0–M2 came from
+> one; **M3–M8 and their rows came from a sibling.** The table below was the interface between
+> them, the split is now complete, and **§3's table and §5's dev-mode table are fully filled.**
+> `[CORRECTED 2026-10-31 — this note previously described the coordination as in progress and told
+> the sibling to fill `*(sibling worker)*` cells. Both workers finished, every row is filled, and
+> that instruction was stale text addressed to a worker who was no longer running.]`
+> **What is still owed is the `M⁻¹` row in §3** — that rung has no plan, and the row is left in
+> place rather than deleted, per §3's own note. **Do not restructure the table, renumber its middle
+> column, or reorder its rows** — the milestone order is `15` §3's and is not this file's to change.
 
 ## 1. What a plan in this directory is, and what it is not
 
@@ -57,7 +60,7 @@ overlap between two workers invisible (`15` §6, `15` §4.1).
 
 | M | Name | Layers (`15` §3) | Plan | Opens in a browser? (`15` §3.1) | Playable? (`15` §3.1) | Exit gate (`15` §3) |
 |---|---|---|---|---|---|---|
-| **M⁻¹** | Defect fix round | n/a (docs) | *(sibling worker)* | No — docs only | No | All 6 blockers closed; each fix reviewed by a session that authored neither it nor the register |
+| **M⁻¹** | Defect fix round | n/a (docs) | **No plan document — see §8.** `15` §3's owning doc is `REVIEW-FINDINGS` | No — docs only | No | All 6 blockers closed; each fix reviewed by a session that authored neither it nor the register |
 | **M0** | Boundary and contract freeze | L0, L1, L4, L6, tooling | [`M0-boundary-and-contract-freeze.md`](M0-boundary-and-contract-freeze.md) | **Yes — a blank canvas** | No | Lint + arch test enforce the layer model; `core` **and** `content` compile; negative import test fails the build; **canvas shell boots** |
 | **M1** | Headless deterministic engine | L0, L1, L2, L3, L5, L6 | [`M1-headless-deterministic-engine.md`](M1-headless-deterministic-engine.md) | **No** — M0's shell still opens, empty canvas | No | A seeded headless run replays to an identical state hash, twice; **dev overlay works and is absent from the production build** |
 | **M2** | Combat core | L2, L4 | [`M2-combat-core.md`](M2-combat-core.md) | **Yes — the feel-check harness** | **No — a lab, not a game** | Damage/status/targeting rules pass headless unit tests; pools round-trip; **plus the §11.3 harness and §11.5 playtest rows** |
@@ -194,10 +197,8 @@ arbitrated** (M0 entry, M1 dev, M7 routes).
 
 ## 8. Status of this directory
 
-**Written:** the plans for M0–M8 and this index. **M3–M8's rows in §3's table and §5's dev-mode
-table are filled by the sibling worker additively** — M0–M2's rows were not touched.
-**Not written:** the plan for M⁻¹ — the row is left in place rather than deleted, per §3's note.
-The `plan-index` cell for M⁻¹ remains `*(sibling worker)*`.
+**Written:** the plans for M0–M8 and this index. **§3's table is complete** — M0–M2's rows were written by one worker, M3–M8's by a sibling, and both halves landed without touching each other.
+**Not written:** the plan for M⁻¹ — the row is left in place rather than deleted, per §3's note. **That is the only incomplete cell in this directory**, and it is deliberate: M⁻¹ is a defect-fix round over the design set, not a build milestone, so a plan document for it may not be the right artifact. Deciding that is the coordinator's, and it is recorded as owed rather than silently dropped.
 
 **Nothing in this directory has been executed.** No milestone has been built; there is no `src/`
 tree, and `AGENTS.md` §10's command table is a declared TODO. **Every command a plan names is
