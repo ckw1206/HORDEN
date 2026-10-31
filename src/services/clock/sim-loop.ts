@@ -41,13 +41,14 @@ export type SimLoopStep = (dtTicks: number, input: Readonly<InputFrame>) => void
 
 /**
  * The session-state seam the visibilitychange policy needs (R-14.5, R-18.10).
- * The loop never writes sim state itself: it reads `phase`, and it asks the
- * session to apply the `02` §3.3 table. The accumulator half is the loop's.
+ * The driver owns which phases force a pause (`02` §3.3); the session only
+ * reports its phase and performs the pause when asked. The driver never writes
+ * sim state itself — it asks the session to.
  */
 export interface SessionControl {
   readonly phase: SessionPhase;
-  /** Apply the `02` §3.3 visibility table for a visibility change. */
-  onVisibilityChange(hidden: boolean): void;
+  /** Force the session into `PAUSED`. Only legal from a live phase (R-14.5). */
+  forcePause(): void;
 }
 
 export interface SimLoopOptions {
@@ -146,34 +147,19 @@ export function createSimLoop(opts: SimLoopOptions): SimLoop {
 
     onVisibilityChange(hidden: boolean): void {
       if (disposed) return;
-      // The session applies the phase half of `02` §3.3 (R-14.5, R-18.10); the
-      // loop clears the accumulator on BOTH edges so no real time banked while
-      // hidden is ever converted into ticks (R-14.5, R-14.9, R-18.9).
-      session?.onVisibilityChange(hidden);
+      // `02` §3.3 / R-14.5: hidden from a live phase force-enters PAUSED; a
+      // LEVEL_UP stays LEVEL_UP (R-18.10) and the other phases are unchanged.
+      if (hidden && session && VISIBILITY_FORCES_PAUSE.has(session.phase)) {
+        session.forcePause();
+      }
+      // Either edge clears the accumulator, so no real time banked while hidden
+      // is ever converted into ticks (R-14.5, R-14.9, R-18.9).
       resetAccumulator();
     },
 
     dispose(): void {
       disposed = true;
       resetAccumulator();
-    },
-  };
-}
-
-/**
- * A minimal `SessionControl` holding only the phase. The real run session FSM
- * (`sim/session`) replaces this at its milestone; this exists so the loop's
- * visibility policy (R-14.5, R-18.10) is exercisable headlessly now, and so an
- * app can adopt it directly until then.
- */
-export function createSessionControl(initial: SessionPhase): SessionControl {
-  let phase = initial;
-  return {
-    get phase(): SessionPhase {
-      return phase;
-    },
-    onVisibilityChange(hidden: boolean): void {
-      if (hidden && VISIBILITY_FORCES_PAUSE.has(phase)) phase = "PAUSED";
     },
   };
 }

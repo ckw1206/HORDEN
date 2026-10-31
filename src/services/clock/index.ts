@@ -9,9 +9,4 @@ export type {
   SimLoopStep,
   SimLoopStepInput,
 } from "@/services/clock/sim-loop";
-export {
-  MAX_SUB_STEPS,
-  TICK_DURATION,
-  createSessionControl,
-  createSimLoop,
-} from "@/services/clock/sim-loop";
+export { MAX_SUB_STEPS, TICK_DURATION, createSimLoop } from "@/services/clock/sim-loop";

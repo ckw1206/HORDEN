@@ -5,7 +5,7 @@ import type { SessionPhase } from "@/core/content-enums";
 import {
   MAX_SUB_STEPS,
   createSimLoop,
-  createSessionControl,
+  type SessionControl,
   type SimLoopStepInput,
 } from "@/services/clock/index";
 
@@ -20,8 +20,25 @@ function frame(seq = 0): InputFrame {
   return { move: { x: 0, y: 0 }, aimYaw: 0, aimPitch: 0, buttons: 0, pressed: 0, seq };
 }
 
+/**
+ * A test double for the session seam (R-14.5, R-18.10). It records the phase
+ * and whether `forcePause` was called; the real FSM is `sim/session`'s, and the
+ * driver's obligation is only to call `forcePause` for the live phases.
+ */
+function stubSession(initial: SessionPhase): SessionControl & { paused: boolean } {
+  const s = {
+    phase: initial,
+    paused: false,
+    forcePause(): void {
+      s.paused = true;
+      s.phase = "PAUSED";
+    },
+  };
+  return s;
+}
+
 /** Build a loop whose step callback records the input it was handed each tick. */
-function recordingLoop(session?: ReturnType<typeof createSessionControl>) {
+function recordingLoop(session?: ReturnType<typeof stubSession>) {
   const seen: SimLoopStepInput[] = [];
   const loop = createSimLoop({
     step: (dtTicks, input) => seen.push({ dtTicks, input }),
@@ -98,41 +115,46 @@ describe("services/clock/sim-loop — input latch (R-14.6)", () => {
 
 describe("services/clock/sim-loop — visibilitychange (R-14.5, R-18.10, R-18.9)", () => {
   it("force-enters PAUSED from RUN_ACTIVE while hidden and stays PAUSED on return", () => {
-    const session = createSessionControl("RUN_ACTIVE");
+    const session = stubSession("RUN_ACTIVE");
     const { loop } = recordingLoop(session);
     loop.frame(TICK_DURATION, frame()); // some accumulator residue
     loop.onVisibilityChange(true);
     expect(session.phase).toBe("PAUSED");
+    expect(session.paused).toBe(true);
     loop.onVisibilityChange(false);
     expect(session.phase).toBe("PAUSED"); // user must resume (02 §3.3)
     // On return the accumulator is reset to 0 — no banked real time (R-14.5).
     expect(loop.accumulator).toBe(0);
   });
 
-  it("stays LEVEL_UP when hidden mid-level-up (R-18.10)", () => {
-    const session = createSessionControl("LEVEL_UP");
+  it("stays LEVEL_UP and does not force a pause when hidden mid-level-up (R-18.10)", () => {
+    const session = stubSession("LEVEL_UP");
     const { loop } = recordingLoop(session);
     loop.frame(TICK_DURATION * 1.5, frame());
     loop.onVisibilityChange(true);
     expect(session.phase).toBe("LEVEL_UP");
+    expect(session.paused).toBe(false);
     loop.onVisibilityChange(false);
     expect(loop.accumulator).toBe(0);
   });
 
   it("forces PAUSED from BOSS_INTRO and leaves PAUSED/RUN_RESULTS unchanged", () => {
-    const boss = createSessionControl("BOSS_INTRO");
-    boss.onVisibilityChange(true);
+    const boss = stubSession("BOSS_INTRO");
+    const { loop: bossLoop } = recordingLoop(boss);
+    bossLoop.onVisibilityChange(true);
     expect(boss.phase).toBe("PAUSED");
 
     for (const phase of ["PAUSED", "RUN_RESULTS"] as const) {
-      const s = createSessionControl(phase);
-      s.onVisibilityChange(true);
+      const s = stubSession(phase);
+      const { loop } = recordingLoop(s);
+      loop.onVisibilityChange(true);
       expect(s.phase).toBe(phase);
+      expect(s.paused).toBe(false);
     }
   });
 
   it("clears the accumulator when the session leaves RUN_ACTIVE (R-18.9)", () => {
-    const session = createSessionControl("RUN_ACTIVE");
+    const session = stubSession("RUN_ACTIVE");
     const { loop } = recordingLoop(session);
     loop.frame(TICK_DURATION * 1.5, frame());
     expect(loop.accumulator).toBeGreaterThan(0);
