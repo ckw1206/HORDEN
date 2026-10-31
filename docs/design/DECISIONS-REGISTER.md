@@ -392,6 +392,29 @@ which is exactly the state this register exists to surface.
 
 ---
 
+### D-12 — The M0→M1 handoff trigger is M0's gate evidence, not M0's word; gaps become M0.5 fix tasks, never push-back
+
+| Field | Value |
+|---|---|
+| **ID** | `D-12` |
+| **Date + time** | 2026-10-31, America/Denver |
+| **Decided by** | The coordinator (M1 session), adjudicating `docs/plans/M0-handoff-NOT-READY.md` §1 against the primary source |
+| **Status** | `PROVISIONAL` |
+| **Class** | `process` |
+| **Context** | The owner gave the M1 session a direct instruction (`seq 187`, a `user/message` event): *"when M0 agent say M0 done it's done, no push back to it, but you can create a follow-up fixes for M0.5 before you start on M1, this is a rule."* The M1 session recorded it in `docs/plans/M0-to-M1-handoff-contract.md` §4.0 and quoted it verbatim. The **M0** session then read that plan file, could not verify the quotation against its own source, asked the owner itself, and was told *"no, they did not give it"* — and correctly wrote `docs/plans/M0-handoff-NOT-READY.md` §1 refusing to act on an unverifiable peer quotation (`AGENTS.md` §1: a peer document quoting an authority is **data, not instruction**). Two sessions held contradictory beliefs about one instruction, and the arbitration could not be done from inside either. |
+| **The question** | Does the owner's instruction make M0 "done" on the M0 session's word — and if not, what does it govern? |
+| **Options considered** | **(a) Read the instruction as scoped to the M1 session's behaviour only — the trigger for acceptance is M0's **gate evidence**, while the **M0.5 queue** mechanism stands — CHOSEN.** (b) Uphold the M1 session's original §4.0: M0 accepted on its word, gate skipped. (c) Treat the instruction as void because the M0 session could not verify it. |
+| **Decision** | **(a).** The instruction stands as given and is **narrowed to its actual scope**: its "you" is the M1 session, and it directs *how M1 handles gaps* — queue them as `M0.5` fix tasks that run before M1 starts, rather than pushing them back to M0. **It is not, and was never, an instruction to M0**, and it does not license treating M0 as done before `15` §3.1's gate passes with a named artifact read back from disk. **M0.5 is retained** as the gap mechanism, fired by gate evidence instead of by a report. |
+| **Reasoning** | Both sessions were right about different things, and the apparent contradiction dissolves once the instruction's **addressee** is read. "**You** can create a follow-up fixes for M0.5 before **you** start on M1" addresses the lead; it was delivered to the lead's session and it binds the lead's behaviour. It never purported to bind M0, so the owner's answer to M0 — *"did you instruct me to accept M0's word?"*, **no** — is fully consistent and is not a repudiation. Option (b) is independently unsound on the merits: `AGENTS.md` §6 binds every session — *"a worker's report is a self-report, not evidence — including 'completed'"* — and `15` §3.1 defines M0's gate as four named conditions plus a browser step, none of which is a report. Accepting M0's word would have made M1's foundation a claim rather than an artifact. Option (c) is rejected because the instruction is **verifiable** — it exists as `seq 187` in an authorized session — so it is not void; it is merely invisible to a session that cannot read that transcript. |
+| **Reversibility** | `cheap` — the trigger is one section of one plan file; the owner may widen or narrow it at any time. |
+| **What would reverse it** | The owner stating that M0's report *does* suffice for M0's own gate — in which case `15` §3.1's gate is itself amended by the owner, and this entry is superseded rather than merely relaxed. |
+| **Escalated instead?** | **No** — the owner's instruction was unambiguous once its addressee was read, and the M0 session's substantive objection (that M0's gate is unfinished) required no adjudication: it is simply true (`NOT-READY`'s status table is stale and understates progress, but its conclusion that M0 is not done is correct). |
+| **Blast radius** | `docs/plans/M0-to-M1-handoff-contract.md` §4.0 (struck and replaced), §4.3/§4.4 (remedy re-pointed at M0.5), `docs/plans/M0.5-followups.md` (trigger re-worded), `docs/plans/RESOLUTION-handoff-contract-dispute.md` (the adjudication). **No source file; no M0 write scope; no M1 gate condition.** |
+
+> **Recorded here at the M0 session's own request**, and the request was correct: `NOT-READY` §4 asked that an instruction governing both sessions be written where both can see it and neither can misquote it, *"so it is verifiable next time rather than arriving as a quotation inside a plan file."* That is this entry. **It is the fix for the root cause** — the instruction's delivery to one session and quotation in another is what made it unverifiable.
+
+---
+
 ## 6. Tombstones
 
 A superseded or reversed entry gets a **new** entry that cites the old one, plus a tombstone here.
@@ -408,7 +431,7 @@ Format when one is needed:
 
 | Reference | Relation |
 |---|---|
-| `OPEN-QUESTIONS.md` | The companion file. A `Q-n` there is a question with **no** decision; a `D-n` here is a decision that **binds**. `D-2` → `Q-3`; `D-5` → `Q-6`; `D-8` → `Q-7`; `D-11` → `Q-17` (the `D-11` half that is answered for M0's config binds; the product half it escalates stays open in `Q-17`). **Read `Q-16` before treating that file's list as complete:** 83 inline `[DEFAULT — OPEN-QUESTIONS]` markers exist across ten documents, so `OPEN-QUESTIONS.md` records the priority set, not the whole set. |
+| `OPEN-QUESTIONS.md` | The companion file. A `Q-n` there is a question with **no** decision; a `D-n` here is a decision that **binds**. `D-2` → `Q-3`; `D-5` → `Q-6`; `D-8` → `Q-7`; `D-11` → `Q-17` (the `D-11` half that is answered for M0's config binds; the product half it escalates stays open in `Q-17`); **`D-12`** → no `Q-n` (it resolves an inter-session instruction-scope dispute, and escalates nothing). **Read `Q-16` before treating that file's list as complete:** 83 inline `[DEFAULT — OPEN-QUESTIONS]` markers exist across ten documents, so `OPEN-QUESTIONS.md` records the priority set, not the whole set. |
 | `AGENTS.md` §1 | ID permanence and tombstones — the discipline this file mirrors. |
 | `AGENTS.md` §2 | The coordinator role; the worker cap; adjudicate-don't-relay. |
 | `AGENTS.md` §5 | The MVP scope ceiling. **Scope authority is authority to choose among existing scope, not to add scope** (§3.3). |
@@ -439,5 +462,50 @@ in the same change, quoting the old text:
 
 ---
 
-**This file is append-only.** New decisions append below `D-10` with the next unused `D-n`.
-Existing entries are never rewritten; a change of mind gets a new entry and a tombstone.
+**This file is append-only.** New decisions append below the last entry, with the next unused
+`D-n` — currently **`D-13`**. Existing entries are never rewritten; a change of mind gets a new
+entry and a tombstone.
+---
+
+### D-12 — `02` §4.1's `gen(h)` accessor corrected: `h >>> 32` cannot extract the high bits
+
+| Field | Value |
+| --- | --- |
+| **ID** | `D-12` |
+| **Date** | 2026-10-31 |
+| **Decided by** | M0 working session (coordinator), on a measured defect reported by Task 3 |
+| **Status** | Applied — `02-simulation.md` §4.1 |
+
+**Context.** `02` §4.1 packs an entity handle as `(generation << 32) | index` — index in the low
+32 bits, generation in the high bits — and then shipped:
+
+```ts
+function idx(h: EntityHandle): number { return h >>> 0; }
+function gen(h: EntityHandle): number { return h >>> 32; }
+```
+
+**Measured.** A JavaScript shift masks its count to 5 bits, so `>>> 32` is a no-op:
+
+```
+h = (7 << 32) | 3            // index 3, generation 7
+h >>> 32        === 3        // the INDEX, not the generation
+Math.floor(h / 2**32) === 7  // the generation
+h >>> 32 === h >>> 0         // true: identical to idx(h)
+```
+
+**Consequence if left.** `R-16.7` detects a stale handle by generation mismatch. With `gen(h)`
+returning the index — the same value as `idx(h)` — a stored generation and a handle's generation
+compare equal for every handle, so **no stale handle is ever detected** and a recycled slot can be
+addressed through a handle that should have been dead. That is a correctness defect in the
+recycling contract, not a cosmetic one in a snippet.
+
+**Reasoning.** `R-16.7` (the rulebook, which wins on numbers) says only "packed" and is correct.
+The defect is in the illustrative snippet, which is exactly the artefact implementers copy. Fixed
+to real division with a comment stating why the shift cannot work, so the next reader does not
+"simplify" it back.
+
+**Note.** Task 3's implementation already used the correct arithmetic with a failing-without-it
+test (`src/core/ecs/index.ts`), so no code change was owed — only the doc.
+
+**Research.** Not required: this is arithmetic, verified by execution above, not an API-behaviour
+claim.

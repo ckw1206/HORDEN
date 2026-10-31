@@ -192,7 +192,11 @@ handle = (generation << 32) | index     // index: u32 (low 32 bits), generation:
 type EntityHandle = number;      // opaque packed u32-index/u16-generation
 const NULL_HANDLE: EntityHandle = 0;
 function idx(h: EntityHandle): number { return h >>> 0; }
-function gen(h: EntityHandle): number { return h >>> 32; }
+// `gen` extracts the HIGH bits. `h >>> 32` does NOT work: a JavaScript shift masks
+// the count to 5 bits, so `>>> 32` is a no-op returning the low 32 bits -- the
+// index, identical to `idx(h)`. That would make every generation comparison match
+// and no stale handle would ever be caught (R-16.7). Use division.
+function gen(h: EntityHandle): number { return Math.floor(h / 2 ** 32); }
 ```
 
 ### 4.2 Free-list allocator
