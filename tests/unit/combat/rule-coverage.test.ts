@@ -107,4 +107,37 @@ describe("rule-coverage checker (15 §5)", () => {
     expect(report.uncovered, `uncovered R-6 IDs: ${report.uncovered.join(", ")}`).toEqual([]);
     expect(report.covered).toHaveLength(13);
   });
+
+  it("R-5.6/R-5.7 (T23): the targeting scope is fully covered against the real test tree", () => {
+    // Task 23 extends the existing checker (it does not fork it): the two R-5
+    // IDs targeting owns must each have a naming test. `report` is the same
+    // code path the standalone gate uses.
+    const report = reportFromDisk(repoRoot, {
+      scope: (id) => id === "R-5.6" || id === "R-5.7",
+    });
+    expect(report.uncovered, `uncovered targeting IDs: ${report.uncovered.join(", ")}`).toEqual([]);
+    expect(report.covered).toEqual(["R-5.6", "R-5.7"]);
+  });
+
+  it("R-5.6: each of the seven strategies has a test naming R-5.6 and a discriminating case", () => {
+    // Requirement 4b, checked mechanically: for every strategy token, the
+    // targeting test file must contain a test whose NAME carries the strategy
+    // and `R-5.6`, so a missing strategy cannot pass by being present only in
+    // prose. Reading the source is the same disk-read the checker uses.
+    const source = readFileSync(join(repoRoot, "tests/unit/combat/targeting.test.ts"), "utf8");
+    const names = testNamesIn(source);
+    const strategies = [
+      "nearest",
+      "lowest_health",
+      "highest_health",
+      "random_valid",
+      "directional",
+      "ground_targeted",
+      "self_centered",
+    ];
+    for (const strategy of strategies) {
+      const named = names.some((n) => n.includes(strategy) && n.includes("R-5.6"));
+      expect(named, `no test name carrying ${strategy} and R-5.6`).toBe(true);
+    }
+  });
 });

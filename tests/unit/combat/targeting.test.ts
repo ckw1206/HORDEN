@@ -81,7 +81,12 @@ const pickIndex = (result: { handle: EntityHandle | null }): number | null =>
 /** Read the candidate array a query would see, in order (R-2.11 evidence). */
 function candidateIds(world: TargetingWorld, q: TargetingQuery): number[] {
   const out: number[] = [];
-  const buffer = world.grid.queryRadius(q.origin.x, q.origin.z, q.rangeM + RANGE_EPSILON_M, world.buffer);
+  const buffer = world.grid.queryRadius(
+    q.origin.x,
+    q.origin.z,
+    q.rangeM + RANGE_EPSILON_M,
+    world.buffer,
+  );
   for (let i = 0; i < buffer.length; i += 1) out.push(idx(buffer.entries[i]!.handle));
   return out;
 }
@@ -94,7 +99,12 @@ describe("targeting tie-breaks with constructed ties (R-5.6)", () => {
       { index: 9, x: 3, z: 4, faction: "enemy", health: 10 },
       { index: 3, x: 3, z: 4, faction: "enemy", health: 10 },
     ]);
-    const out = selectTargets(world, query({ strategy: "nearest" }), createRngStreams(1).STREAM_COMBAT, createTargetResult());
+    const out = selectTargets(
+      world,
+      query({ strategy: "nearest" }),
+      createRngStreams(1).STREAM_COMBAT,
+      createTargetResult(),
+    );
     expect(pickIndex(out)).toBe(3);
   });
 
@@ -104,7 +114,12 @@ describe("targeting tie-breaks with constructed ties (R-5.6)", () => {
       { index: 3, x: 2, z: 0, faction: "enemy", health: 10 },
       { index: 9, x: 1, z: 0, faction: "enemy", health: 10 },
     ]);
-    const out = selectTargets(world, query({ strategy: "nearest" }), createRngStreams(1).STREAM_COMBAT, createTargetResult());
+    const out = selectTargets(
+      world,
+      query({ strategy: "nearest" }),
+      createRngStreams(1).STREAM_COMBAT,
+      createTargetResult(),
+    );
     expect(pickIndex(out)).toBe(9);
   });
 
@@ -113,7 +128,12 @@ describe("targeting tie-breaks with constructed ties (R-5.6)", () => {
       { index: 9, x: 1, z: 0, faction: "enemy", health: 50 },
       { index: 3, x: 2, z: 0, faction: "enemy", health: 50 },
     ]);
-    const out = selectTargets(world, query({ strategy: "lowest_health" }), createRngStreams(1).STREAM_COMBAT, createTargetResult());
+    const out = selectTargets(
+      world,
+      query({ strategy: "lowest_health" }),
+      createRngStreams(1).STREAM_COMBAT,
+      createTargetResult(),
+    );
     expect(pickIndex(out)).toBe(3);
   });
 
@@ -123,7 +143,12 @@ describe("targeting tie-breaks with constructed ties (R-5.6)", () => {
       { index: 3, x: 1, z: 0, faction: "enemy", health: 50 },
       { index: 9, x: 2, z: 0, faction: "enemy", health: 10 },
     ]);
-    const out = selectTargets(world, query({ strategy: "lowest_health" }), createRngStreams(1).STREAM_COMBAT, createTargetResult());
+    const out = selectTargets(
+      world,
+      query({ strategy: "lowest_health" }),
+      createRngStreams(1).STREAM_COMBAT,
+      createTargetResult(),
+    );
     expect(pickIndex(out)).toBe(9);
   });
 
@@ -132,7 +157,12 @@ describe("targeting tie-breaks with constructed ties (R-5.6)", () => {
       { index: 9, x: 1, z: 0, faction: "enemy", health: 80 },
       { index: 3, x: 2, z: 0, faction: "enemy", health: 80 },
     ]);
-    const out = selectTargets(world, query({ strategy: "highest_health" }), createRngStreams(1).STREAM_COMBAT, createTargetResult());
+    const out = selectTargets(
+      world,
+      query({ strategy: "highest_health" }),
+      createRngStreams(1).STREAM_COMBAT,
+      createTargetResult(),
+    );
     expect(pickIndex(out)).toBe(3);
   });
 
@@ -141,7 +171,12 @@ describe("targeting tie-breaks with constructed ties (R-5.6)", () => {
       { index: 3, x: 1, z: 0, faction: "enemy", health: 20 },
       { index: 9, x: 2, z: 0, faction: "enemy", health: 90 },
     ]);
-    const out = selectTargets(world, query({ strategy: "highest_health" }), createRngStreams(1).STREAM_COMBAT, createTargetResult());
+    const out = selectTargets(
+      world,
+      query({ strategy: "highest_health" }),
+      createRngStreams(1).STREAM_COMBAT,
+      createTargetResult(),
+    );
     expect(pickIndex(out)).toBe(9);
   });
 
@@ -200,7 +235,12 @@ describe("targeting tie-breaks with constructed ties (R-5.6)", () => {
       { index: 9, x: 2, z: 0, faction: "enemy", health: 10 },
       { index: 3, x: -2, z: 0, faction: "enemy", health: 10 },
     ]);
-    const out = selectTargets(world, query({ strategy: "ground_targeted" }), createRngStreams(1).STREAM_COMBAT, createTargetResult());
+    const out = selectTargets(
+      world,
+      query({ strategy: "ground_targeted" }),
+      createRngStreams(1).STREAM_COMBAT,
+      createTargetResult(),
+    );
     expect(pickIndex(out)).toBe(3);
     // The detonation point is the centroid, not a candidate position.
     expect(out.point.x).toBeCloseTo(0, 12);
@@ -226,13 +266,23 @@ describe("R-5.7: range epsilon and the filter chain", () => {
     // epsilon. Without the epsilon the candidate would be dropped.
     expect(RANGE_EPSILON_M).toBe(0.05);
     const { world } = makeWorld([{ index: 1, x: 10.02, z: 0, faction: "enemy", health: 10 }]);
-    const out = selectTargets(world, query({ strategy: "nearest", rangeM: 10 }), createRngStreams(1).STREAM_COMBAT, createTargetResult());
+    const out = selectTargets(
+      world,
+      query({ strategy: "nearest", rangeM: 10 }),
+      createRngStreams(1).STREAM_COMBAT,
+      createTargetResult(),
+    );
     expect(pickIndex(out)).toBe(1);
   });
 
   it("R-5.7: a candidate beyond range+epsilon is excluded", () => {
     const { world } = makeWorld([{ index: 1, x: 10.2, z: 0, faction: "enemy", health: 10 }]);
-    const out = selectTargets(world, query({ strategy: "nearest", rangeM: 10 }), createRngStreams(1).STREAM_COMBAT, createTargetResult());
+    const out = selectTargets(
+      world,
+      query({ strategy: "nearest", rangeM: 10 }),
+      createRngStreams(1).STREAM_COMBAT,
+      createTargetResult(),
+    );
     expect(pickIndex(out)).toBeNull();
   });
 
@@ -263,7 +313,12 @@ describe("R-5.7: range epsilon and the filter chain", () => {
       hasLineOfSight: () => true,
       clampToGround: (p) => p,
     };
-    const out = selectTargets(world, query({ strategy: "nearest" }), createRngStreams(1).STREAM_COMBAT, createTargetResult());
+    const out = selectTargets(
+      world,
+      query({ strategy: "nearest" }),
+      createRngStreams(1).STREAM_COMBAT,
+      createTargetResult(),
+    );
     expect(pickIndex(out)).toBe(2);
   });
 
@@ -300,7 +355,7 @@ describe("R-5.6 random_valid reproducibility", () => {
     expect(candidateIds(world, query())).toEqual([3, 6, 9]);
   });
 
-  it("R-5.6: same STREAM_COMBAT state + same candidate set picks the same entity", () => {
+  it("R-5.6: random_valid with the same STREAM_COMBAT state + same candidate set picks the same entity", () => {
     const candidates: Candidate[] = [
       { index: 3, x: 1, z: 0, faction: "enemy", health: 10 },
       { index: 6, x: 1, z: 0, faction: "enemy", health: 10 },
@@ -314,15 +369,23 @@ describe("R-5.6 random_valid reproducibility", () => {
     const idsA: number[] = [];
     const idsB: number[] = [];
     for (let i = 0; i < 8; i += 1) {
-      idsA.push(pickIndex(selectTargets(a, query({ strategy: "random_valid" }), rngA, createTargetResult()))!);
-      idsB.push(pickIndex(selectTargets(b, query({ strategy: "random_valid" }), rngB, createTargetResult()))!);
+      idsA.push(
+        pickIndex(
+          selectTargets(a, query({ strategy: "random_valid" }), rngA, createTargetResult()),
+        )!,
+      );
+      idsB.push(
+        pickIndex(
+          selectTargets(b, query({ strategy: "random_valid" }), rngB, createTargetResult()),
+        )!,
+      );
     }
     expect(idsA).toEqual(idsB);
     // The pick genuinely varies across draws — not a constant index.
     expect(new Set(idsA).size).toBeGreaterThan(1);
   });
 
-  it("R-5.6: a different STREAM_COMBAT state produces a different pick at least once", () => {
+  it("R-5.6: random_valid with a different STREAM_COMBAT state produces a different pick at least once", () => {
     const candidates: Candidate[] = [
       { index: 3, x: 1, z: 0, faction: "enemy", health: 10 },
       { index: 6, x: 1, z: 0, faction: "enemy", health: 10 },
@@ -334,8 +397,16 @@ describe("R-5.6 random_valid reproducibility", () => {
     const a: number[] = [];
     const b: number[] = [];
     for (let i = 0; i < 12; i += 1) {
-      a.push(pickIndex(selectTargets(world, query({ strategy: "random_valid" }), rngA, createTargetResult()))!);
-      b.push(pickIndex(selectTargets(world, query({ strategy: "random_valid" }), rngB, createTargetResult()))!);
+      a.push(
+        pickIndex(
+          selectTargets(world, query({ strategy: "random_valid" }), rngA, createTargetResult()),
+        )!,
+      );
+      b.push(
+        pickIndex(
+          selectTargets(world, query({ strategy: "random_valid" }), rngB, createTargetResult()),
+        )!,
+      );
     }
     expect(a).not.toEqual(b);
     // The two runs use the same candidate array, so the picks must be drawable

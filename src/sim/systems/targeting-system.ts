@@ -84,8 +84,7 @@ export const TargetingSystem: SystemDef = {
 function rebuildGrid(sim: Sim): SpatialHashGrid {
   const grid = new SpatialHashGrid();
   const transform = sim.world.stores.byName.get("Transform") as
-    | { forEachRow(fn: (index: number, row: Record<string, number>) => void): void }
-    | undefined;
+    { forEachRow(fn: (index: number, row: Record<string, number>) => void): void } | undefined;
   if (transform === undefined) return grid;
   transform.forEachRow((index, row) => {
     grid.insert(index as EntityHandle, row.x ?? 0, row.z ?? 0);
@@ -100,11 +99,9 @@ function targetingWorld(
   buffer: ReturnType<typeof createCandidateBuffer>,
 ): TargetingWorld {
   const enemy = sim.world.stores.byName.get("Enemy") as
-    | { get(index: number): Record<string, number> | undefined }
-    | undefined;
+    { get(index: number): Record<string, number> | undefined } | undefined;
   const health = sim.world.stores.byName.get("Health") as
-    | { get(index: number): Record<string, number> | undefined }
-    | undefined;
+    { get(index: number): Record<string, number> | undefined } | undefined;
 
   return {
     grid,
@@ -128,9 +125,15 @@ function targetingWorld(
 /** Write the resolved handle into the `Target` store's row for `index`. */
 function writeTarget(sim: Sim, index: number, handle: EntityHandle | null): void {
   const target = sim.world.stores.byName.get("Target") as
-    | { get(i: number): Record<string, number> | undefined }
+    | {
+        get(i: number): Record<string, number> | undefined;
+        set(i: number, row: Record<string, number>): void;
+      }
     | undefined;
-  const row = target?.get(index);
+  if (target === undefined) return;
+  const row = target.get(index);
   if (row === undefined) return;
-  row.targetHandle = handle ?? 0;
+  // `SoAStore.get` returns a fresh object, so a mutation would be lost: write a
+  // full row back, merging the resolved handle over the existing fields.
+  target.set(index, { ...row, targetHandle: handle ?? 0 });
 }

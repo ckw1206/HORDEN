@@ -122,10 +122,7 @@ function squaredDistance(x: number, z: number, ex: number, ez: number): number {
  * then drops non-candidates without ever reordering the survivors, so the
  * result is still ascending by index (R-2.11). Returns `world.buffer`.
  */
-export function buildCandidates(
-  world: TargetingWorld,
-  query: TargetingQuery,
-): CandidateBuffer {
+export function buildCandidates(world: TargetingWorld, query: TargetingQuery): CandidateBuffer {
   const { origin } = query;
   const radius = query.rangeM + RANGE_EPSILON_M;
   const buffer = world.grid.queryRadius(origin.x, origin.z, radius, world.buffer);
@@ -139,7 +136,10 @@ export function buildCandidates(
     if (!world.matchesFilter(entry.handle, query.targetFilter)) continue;
     if (!world.isAlive(entry.handle)) continue;
     if (squaredDistance(origin.x, origin.z, entry.x, entry.z) > r2) continue;
-    if (query.requireLineOfSight && !world.hasLineOfSight(origin, { x: entry.x, y: origin.y, z: entry.z }))
+    if (
+      query.requireLineOfSight &&
+      !world.hasLineOfSight(origin, { x: entry.x, y: origin.y, z: entry.z })
+    )
       continue;
     entries[write] = entry;
     write += 1;

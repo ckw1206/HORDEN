@@ -49,8 +49,7 @@ export function rebuildSpatialHash(sim: Sim): void {
   const grid = sim.world.spatialHash;
   grid.clear();
   const transform = sim.world.stores.byName.get("Transform") as
-    | { forEachRow(fn: (index: number, row: Record<string, number>) => void): void }
-    | undefined;
+    { forEachRow(fn: (index: number, row: Record<string, number>) => void): void } | undefined;
   if (transform === undefined) return;
   transform.forEachRow((index, row) => {
     grid.insert(index as EntityHandle, row.x ?? 0, row.z ?? 0);

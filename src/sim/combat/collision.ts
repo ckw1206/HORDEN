@@ -14,8 +14,8 @@
  * arena.
  *
  * **Determinism (`AGENTS.md` §4).** Every test here is integer/float comparison
- * of squares and products: no `Math.random`, no `Array.sort`, no transcendentals
- * decided by a gameplay result.
+ * of squares and products: no non-deterministic randomness source, no
+ * `Array.sort`, no transcendentals decided by a gameplay result.
  */
 
 import { clamp, type Vec3 } from "@/core/math";
@@ -54,8 +54,7 @@ export const ENEMY_MOVEMENT_MASK =
  * tests the player.
  */
 export function projectileHitMask(owner: "player" | "enemy"): number {
-  const targetLayer =
-    owner === "player" ? COLLISION_LAYER.ENEMY : COLLISION_LAYER.PLAYER;
+  const targetLayer = owner === "player" ? COLLISION_LAYER.ENEMY : COLLISION_LAYER.PLAYER;
   return targetLayer | COLLISION_LAYER.WORLD;
 }
 
@@ -147,12 +146,7 @@ export interface AabbXZ {
  * the circle centre, hit when within `radius` (`R-2.7`). Used for pickup
  * collection radii and obstacle overlap.
  */
-export function circleOverlapsAabbXZ(
-  x: number,
-  z: number,
-  radius: number,
-  box: AabbXZ,
-): boolean {
+export function circleOverlapsAabbXZ(x: number, z: number, radius: number, box: AabbXZ): boolean {
   const cx = clamp(x, box.minX, box.maxX);
   const cz = clamp(z, box.minZ, box.maxZ);
   const dx = x - cx;
