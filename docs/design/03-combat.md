@@ -652,7 +652,7 @@ Every place combat touches randomness or iteration order, and what makes it dete
 | Status expiry/tick order | status pass | ascending instance creation id (R-8.1) |
 | Pool recycling | all pools | generation-checked handles; deterministic free-list order (R-16.7) |
 
-**Forbidden in combat code** (lint-enforced, R-16.3): `Math.random`, `Date.now`, `performance.now`, `Map`/`Set` iteration for any sim-outcome-affecting decision, and any order-dependent fold not fixed above.
+**Forbidden in combat code** (lint-enforced). **Three sources, per `R-16.3`:** `Math.random`, `Date.now`, `performance.now`. **Two further restrictions, per `R-16.4`:** `Map`/`Set` iteration for any sim-outcome-affecting decision, and any order-dependent fold not fixed above. **[CORRECTED 2026-10-31 — this line previously attributed all five to `R-16.3`, which names three. The two additions are substantively correct but belong to `R-16.4`, whose subject is iteration-order guarantees; `AGENTS.md` §4 states both bans. Re-cited rather than deleted: the restrictions are real, only the attribution was wrong.]**
 
 ---
 
