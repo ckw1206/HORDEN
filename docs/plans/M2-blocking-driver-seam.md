@@ -193,3 +193,56 @@ Named as **Q-25 / D3** and left for the owner, because the two candidate fixes a
 **M2's honest gate position, final:** the rules are implemented and independently verified; the seam is
 now live and non-vacuous (deleting it fails 4 tests); **but combat state is not hashed, so no replay or
 golden tape actually validates combat determinism.**
+
+---
+
+## D3, fully characterised: the hash folds an empty Map
+
+While preparing the fix I measured one level deeper, and the defect is larger than "split-brain":
+
+```ts
+// src/sim/bootstrap.ts:288
+stores: { byName: new Map() },
+```
+
+**`world.stores.byName` is constructed empty and nothing in production ever populates it:**
+
+```
+$ grep -rn "byName.set" src/ --include=*.ts | grep -v "\.test\."
+                                    <- ZERO production writers
+
+byName.set callers, by file:
+  tests/unit/combat/systems.test.ts
+  tests/unit/combat/health.test.ts
+  tests/harness/component-seed.ts     <- test-only
+```
+
+So the chain is:
+
+1. `R-16.5`'s fold iterates `HASH_STORE_ORDER` and reads `world.stores.byName.get(storeName)`
+   (`state-hash.ts:215-219`).
+2. `byName` is **empty in every production world**.
+3. The 21 stores `02` §4.4 declares are therefore **all unhashed in practice** — not just combat's.
+4. The combat systems keep their state in per-`World` `WeakMap`s (`health-system.ts:36`,
+   `projectile-system.ts:49`, `status-effect-system.ts:39`) which the fold never consults.
+
+**`stateHash` currently folds the tick counter, the run state, level/XP and the RNG streams — and no
+component state at all.** `tests/harness/component-seed.ts` seeds `byName` so the determinism tests see
+a non-empty store set; production does not.
+
+**This explains every observation at once**: why T27's regenerated golden tape was byte-identical (no
+system write reaches a folded field, because no field is folded); why `test:determinism`'s 13/13 is
+green (two runs of a tick counter always agree); and why the M1 `R-16.5` work could be correct in every
+particular and still not hash the game.
+
+**The fix is now unambiguous and larger than combat.** `bootstrap` must build the 21 SoA/AoS stores into
+`byName` at world construction, and the systems must read and write those stores rather than private
+WeakMaps. `02` line 745 already requires exactly this (*"the same SoA stores the systems use"*).
+Dispatched as **M2.5 T28**, scoped to the three component sets M2 owns (`Health`, `Projectile`,
+`StatusEffects`) plus the bootstrap store construction — the remaining 18 are later milestones' and the
+mechanism will be in place for them.
+
+**A note on how this was found.** Not by a test: by a worker (T27) reporting a red flag it was told to
+report instead of explaining away, and by my then asking *"why can't the hash move?"* rather than
+*"is the hash green?"* **The question that finds this class of defect is never "does the check pass" but
+"what would have to be true for this check to be able to fail?"**
