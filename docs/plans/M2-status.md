@@ -113,3 +113,49 @@ failures were all *a check that did not check what it claimed*. This one is diff
 miss — **a rule that is correct, well-cited, universally agreed on, and simply not enforced anywhere.**
 Citations are not enforcement. When a milestone's Read list names a rule, the question to ask is not
 "do we comply?" but **"what fails if we do not?"**
+
+
+---
+
+## The `R-16.6` guard's first catch: four more violations, in T25's brand-new code
+
+Adding the guard was not a formality. The moment `Math.hypot`/`acos` became lint errors, **T25's merge
+failed lint with 4 violations it had written minutes earlier** — before the guard existed:
+
+```
+src/sim/combat/projectiles.ts
+  336:17  error  'Math.hypot' is restricted from being used. R-16.6
+  337:16  error  'Math.hypot' is restricted from being used. R-16.6
+  347:17  error  'Math.acos'  is restricted from being used. R-16.6
+  368:16  error  'Math.hypot' is restricted from being used. R-16.6
+```
+
+**Two different dispatches independently reached for the forbidden functions** — which is the evidence
+that this was a *systematic* gap, not one worker's slip. T21's, T23's and T25's workers all wrote
+`Math.hypot` where `sqrt(x*x + z*z)` was required, because nothing ever told them not to.
+
+**The fixes:**
+- `Math.hypot` ×3 → `Math.sqrt` (the form `R-16.6` names for normalisation and distance).
+- **`Math.acos` → `Math.atan2(‖a×b‖, a·b)`** — `R-16.6`'s *"atan2 covers vector-to-angle conversion"*.
+  This one needed thought, because the obvious `acos(dot)` is the textbook homing-steer and the rule
+  forbids it outright.
+
+**Measured, because "equivalent" is a claim:** the two forms are **not bit-identical**. Over 181 sampled
+angles:
+
+```
+EXACTLY EQUAL: 126/181     WORST DIFFERENCE: 1.7763568394002505e-15 rad
+```
+
+So I am **not** claiming the substitution is transparent. It is within ~1.8e-15 rad of the forbidden
+form on the tested sweep, and all 505 tests pass, but a per-tick steer can accumulate a difference over
+many ticks. **This is a deliberate, rule-mandated change of arithmetic, not a no-op refactor**, and it is
+recorded here so that a future hash change is not misattributed to an unrelated cause. `R-16.6` requires
+exactness only on the pinned engine, and the permitted set is closed, so using `acos` was not an option.
+
+## Gate @ `38b4c00` + the R-16.6 follow-up
+
+lint **0** · typecheck **0** · `test` **54 files / 505 tests** · `test:determinism` **13/13**
+
+Registered systems, ascending and unique: **600** (targeting) · **800** (projectile) · **900**
+(collision) · **1000** (damage) · **1100** (status-effect).
