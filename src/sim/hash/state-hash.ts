@@ -167,15 +167,15 @@ function readPath(world: World, path: WorldFieldPath): unknown {
  * `World` member: it walks `WORLD_FIELD_PLACEMENT`, so a member classified
  * `hashed` **cannot** be unfolded — the fold is the classification.
  *
- * `stores` is the one step the per-store block owns (`HASH_STORE_ORDER` plus
- * `hashedFieldsFor`); its entry carries no paths.
+ * `stateHash` calls this only for the non-`stores` steps: the `stores` entry is
+ * declared in the manifest but folded by `stateHash`'s own store block
+ * (`HASH_STORE_ORDER` plus `hashedFieldsFor`), so it carries no paths.
  */
 function foldWorldStep(hash: bigint, world: World, step: WorldFoldStep): bigint {
   let h = hash;
   for (const field of Object.keys(WORLD_FIELD_PLACEMENT) as ClassifiedWorldField[]) {
     const placement = WORLD_FIELD_PLACEMENT[field];
     if (!placement.hashed || placement.step !== step) continue;
-    if (step === "stores") continue; // folded by the store block below
     for (const path of placement.paths) {
       const reader = (placement as { reader?: (w: World, p: WorldFieldPath) => unknown }).reader;
       const value = reader ? reader(world, path) : readPath(world, path);

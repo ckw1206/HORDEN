@@ -47,6 +47,7 @@ import { AoSStore } from "@/sim/ecs";
 import {
   HASHED_FIELDS,
   WORLD_FIELD_PLACEMENT,
+  WORLD_FOLD_STEP_ORDER,
   stateHash,
   type ClassifiedWorldField,
   type WorldMemberPlacement,
@@ -499,5 +500,23 @@ describe("sim/hash: WORLD_FIELD_PLACEMENT agrees with 02 §2.2 (F-1)", () => {
       for (const path of placement.paths) locations.push(path.join("."));
     }
     expect(new Set(locations).size).toBe(locations.length);
+  });
+
+  it("every step a hashed member declares is in the fold's step order", () => {
+    // `stateHash` folds a member only when its `step` is visited by
+    // WORLD_FOLD_STEP_ORDER. A hashed member whose step is missing from that
+    // order would be classified but never folded — the exact silent blind spot
+    // this task closes. This is the runtime check that the two agree; the
+    // `WorldFoldStep` type keeps the values honest at compile time.
+    const steps = new Set<string>(WORLD_FOLD_STEP_ORDER);
+    expect(new Set(WORLD_FOLD_STEP_ORDER).size).toBe(WORLD_FOLD_STEP_ORDER.length);
+    for (const field of Object.keys(WORLD_FIELD_PLACEMENT) as ClassifiedWorldField[]) {
+      const placement = WORLD_FIELD_PLACEMENT[field] as WorldMemberPlacement;
+      if (!placement.hashed) continue;
+      expect(
+        steps,
+        `${field} folds at step "${placement.step}", absent from WORLD_FOLD_STEP_ORDER`,
+      ).toContain(placement.step);
+    }
   });
 });
