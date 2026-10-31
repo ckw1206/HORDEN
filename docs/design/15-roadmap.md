@@ -711,11 +711,42 @@ a §5 violation and the harness is explicitly not a licence for it.
 
 **Blocks.** M3, M4.
 
-**Known defect to close here.** `REVIEW-FINDINGS` B7 — `03`'s pipeline places stage **5b after
-5f**, so `finalDamage` is set before the incoming-damage multiplier runs, and the same document
-describes this arithmetic three incompatible ways. The worked example passes only because it
-happens to evaluate them in the written order. **Fix the stage order before writing the
-pipeline**, or the implementation will encode whichever reading the worker picks.
+**Known defect — B7 is CLOSED; what remains is a rulebook item, not this milestone's work.** *[revised]* The first
+version told M2 to close `REVIEW-FINDINGS` B7 — "`03`'s pipeline places stage **5b after 5f**, so
+`finalDamage` is set before the incoming-damage multiplier runs, and the same document describes
+this arithmetic three incompatible ways". **That defect no longer exists**, verified against the
+normative rule on 2026-10-31:
+
+| Claim | Verified site | Verdict |
+|---|---|---|
+| The window's order is normative and named | `01` `R-6.13` — *"The order is fixed: step 5 (defender resistance) → `5f` (floor) → `5c` (per-hit cap) → `5b` (amplifier) → step 6 (shield absorb)."* | **Closed** |
+| The window now has **three** sub-stages, not two | `01` `R-6.13`'s table — `5f` (floor, `R-6.7`), `5c` (per-hit cap, `R-12.10`), `5b` (amplifier, `R-8.7`) | **Closed** |
+| `finalDamage` is set once, at the end of the window | `01` `R-6.1` — *"set at the **last** of those sub-stages and never rewritten afterwards"* | **Closed** |
+| `5c`'s position is not a don't-care | `01` `R-6.13` — *"the alternative (`5f` → `5b` → `5c`) is arithmetically different whenever `0 < damageCapPerHit < MIN_DAMAGE`, so the choice is observable"* | **Closed** |
+| The order is pinned by three independent rule constraints, not asserted | `01` `R-6.13`'s three numbered constraints, drawn from `R-6.7`, `R-12.10` and `R-8.11` | **Closed** |
+
+So **M2 has no stage-order fix to perform**, and the instruction to "fix the stage order before
+writing the pipeline" is withdrawn: implementing `R-6.13` as written *is* the fix. `03` and `14`
+both conform to `R-6.13` — `14`'s pipeline-window row is discriminating (below-floor and capped
+pairs that fail under the rejected order), which is what `REVIEW-FINDINGS` §20's **H-2** asked
+for; H-2 is therefore closed by that row.
+
+**The condition that is actually outstanding at this gate is `REVIEW-FINDINGS` §20's H-1, and it
+is not M2's to close.** H-1 records that `R-6.9`'s overkill formula (`max(0, finalDamage −
+healthBefore)`) contradicts `R-7.3`'s shield-before-health ordering whenever `absorbed > 0` — the
+two diverge by exactly the absorbed amount. That is a **rulebook** discrepancy in `01` §6/§7 and
+its resolution is the **owner's call, not a worker's** (`AGENTS.md` §8: escalation, not silent
+divergence). M2's obligation is narrower and mechanical: implement whichever formula the rulebook
+carries at the time, and **do not encode the absorbing-before-health reading into `03`'s worked
+example without the owner's ruling**. If the owner rules before M2 starts, the ruling lands in
+`01`/`03` and M2 reads it; if not, M2 implements `R-6.9` as written and the overkill row of `14`
+is asserted against that. **This is a hand-off, not a blocker: it does not gate M2's start.**
+
+**What M2 must in fact get right about the window** (this is the live work item, and it is
+implementable today because `R-6.13` settles it): apply the floor to the post-resistance value,
+the cap to the floored value, and the amplifier to the capped value; set `finalDamage` once at the
+end of `5b`; and preserve `R-8.11`'s zero-cap clause (a cap of `0` yields `0 × M = 0`, so a capped
+instance deals no damage and applies no status). `14`'s window row covers all three positions.
 
 ---
 
