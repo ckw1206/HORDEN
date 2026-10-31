@@ -129,7 +129,10 @@ export const WORLD_FIELD_PLACEMENT = {
   run: "step3-run",
   stores: "stores",
   handles: {
-    excluded: "handle index/generation table; entity identity is folded via the stores' rows",
+    excluded:
+      "handle index/generation table; the store fold covers each occupied row's slot index, " +
+      "so entity placement diverges through the store rows — but EntityTable.generations is " +
+      "NOT folded (D-M1: see the report's residual blind spot)",
   },
   rng: "stream",
   spatialHash: {
