@@ -35,6 +35,7 @@ import type { RunMode } from "@/core/content-enums";
 import { FIX_VERSION, createFixtureSpec } from "../harness/content-fixture";
 import { createFixedClock } from "../harness/clock-fixture";
 import { decodeTape, encodeTape, type InputTape, type TapeHeader } from "../harness/tape";
+import { DEFAULT_STORE_SEED, seedComponentStores, type StoreSeed } from "../harness/component-seed";
 
 /** The run-start config `02` §7.3 requires a tape to carry (R-14.11, R-11.5). */
 export interface RunStartConfig {
@@ -166,6 +167,13 @@ export interface ReplayOptions {
   readonly content?: ContentRegistry;
   /** The progression the hash covers (R-16.5 step 4). */
   readonly progression?: Progression;
+  /**
+   * The component-store seed the replayed world carries when the hash is taken.
+   * Defaults to {@link DEFAULT_STORE_SEED}, so the gate exercises `R-16.5`
+   * step 2's store fold. `null` leaves the world empty — the fold's vacuity
+   * control (a world with no stores has nothing to fold).
+   */
+  readonly seed?: StoreSeed | null;
 }
 
 /** The result of one replay: the R-16.5 hash and how many ticks were stepped. */
@@ -220,6 +228,10 @@ export function replayTape(fixture: ReplayFixture, opts: ReplayOptions = {}): Re
   const content = opts.content ?? createFixtureSpec().build();
   const progression = opts.progression ?? INITIAL_PROGRESSION;
   const sim = simForReplay(fixture, content);
+  // R-16.5 step 2: the store fold only contributes if the world actually holds
+  // entities in component stores. M1 ships no spawn system, so the harness seeds
+  // literal rows through the world's `stores.byName` seam before stepping.
+  seedComponentStores(sim.world, opts.seed === undefined ? DEFAULT_STORE_SEED : opts.seed);
 
   const tapeTicks = Math.max(0, Math.min(fixture.tape.frames.length, opts.maxTicks ?? Infinity));
   const total = tapeTicks + (opts.extraTicks ?? 0);
@@ -232,6 +244,14 @@ export function replayTape(fixture: ReplayFixture, opts: ReplayOptions = {}): Re
 
 /** The content version every stub fixture folds in (R-16.8). */
 export { FIX_VERSION };
+
+/**
+ * The deterministic component-store seed the replayed world carries (R-16.5
+ * step 2), and the one-cell mutation helper — re-exported here so a determinism
+ * test has one import surface for the gate's world contents.
+ */
+export { DEFAULT_STORE_SEED, withStoreField } from "../harness/component-seed";
+export type { StoreSeed, StoreSeedStore, StoreSeedRow } from "../harness/component-seed";
 
 /** The seed the golden tape is recorded under (a literal, not a random draw). */
 export const GOLDEN_RUN_SEED = 0x5eed0001;
