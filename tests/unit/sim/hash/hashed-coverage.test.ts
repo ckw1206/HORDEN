@@ -452,3 +452,52 @@ describe("sim/hash: the run group's sub-fields agree with 02 §7.4 (F-3)", () =>
     expect([...paths].sort()).toEqual([...DESIGN_RUN_SUBFIELDS].sort());
   });
 });
+
+/**
+ * `02` §2.2's `World` member list, **transcribed by hand** from the design
+ * table. F-1: the reviewer's attack added a brand-new `World` member (`probeTop`)
+ * and paired it with a mutator moving an already-folded field (`tick`), so the
+ * coverage test passed for the wrong reason. Under the manifest-consuming fold
+ * the mutator is no longer the guarantee, and this transcription is what makes
+ * the attack fail: a `World` member that is not one of `02` §2.2's eleven
+ * declared fields cannot be classified at all.
+ */
+const DESIGN_WORLD_MEMBERS: readonly string[] = [
+  "tick",
+  "run",
+  "stores",
+  "handles",
+  "rng",
+  "spatialHash",
+  "pools",
+  "budget",
+  "input",
+  "queues",
+  "contentVersion",
+];
+
+describe("sim/hash: WORLD_FIELD_PLACEMENT agrees with 02 §2.2 (F-1)", () => {
+  it("classifies exactly the 02 §2.2 World members, no extras", () => {
+    // A new `World` member the design does not declare — the F-1 attack — makes
+    // this fail. The other direction (a design member with no decision) is the
+    // `satisfies Record<keyof World, ...>` compile error plus the runtime check
+    // in state-hash.test.ts.
+    expect([...Object.keys(WORLD_FIELD_PLACEMENT)].sort()).toEqual(
+      [...DESIGN_WORLD_MEMBERS].sort(),
+    );
+  });
+
+  it("no two hashed members fold the same world location", () => {
+    // A member declared hashed with a path to *another* member's data (a
+    // dishonest path, the F-1 attack's structural form) would make two members
+    // fold one location and leave the declared one unfolded. Distinct declared
+    // paths rule that out by construction.
+    const locations: string[] = [];
+    for (const field of Object.keys(WORLD_FIELD_PLACEMENT) as ClassifiedWorldField[]) {
+      const placement = WORLD_FIELD_PLACEMENT[field] as WorldMemberPlacement;
+      if (!placement.hashed || placement.reader !== undefined) continue;
+      for (const path of placement.paths) locations.push(path.join("."));
+    }
+    expect(new Set(locations).size).toBe(locations.length);
+  });
+});
