@@ -907,7 +907,7 @@ Stated rather than resolved. None of these is inferred into a clean status.
 | `REVIEW-FINDINGS.md` (this file) | **AUTHORITATIVE**, with the §14.3 gap | The defect register. §14 is the disposition layer; §14.3 records the one place it cannot discharge its own duty |
 | `handoff.md` | **AUTHORITY LAPSED — historical record** | It is a *design-phase handoff*, whose own §6 now names six claims it got wrong. It was corrected in the T2 round and its counts were right *then*; it is not a live status source and §11.1's drift applies to it as much as to any other document. **Read it as the design phase's closing statement, not as current state.** Its §1 table already carries a tombstone for its own `~13,700` figure |
 | `FOLLOW-UP-TASKS.md` | **Task queue only** | Its own header now says it is *"no longer the defect queue"* and that this register supersedes its counts. That is correct and should stay |
-| `15-roadmap.md` | **Binding for sequencing** | Gates M0 behind **M⁻¹**, the defect-fix round whose exit condition is *"all 6 blockers closed"* |
+| `15-roadmap.md` | **Binding for sequencing** | Gates M0 behind **M⁻¹**, the defect-fix round whose exit condition is *"all **7** blockers closed"* (`15` §3's M⁻¹ gate; the `6` it previously read was a stale inheritance from §10's summary row — see §16). **The gate is not yet met:** the blocker count is satisfied (§14.1), but the gate's *second* clause requires *"each fix reviewed by a session that authored neither it nor the register"*, and **no such review has run.** See §17. |
 
 ### 14.6 What must happen before this round can close
 
@@ -1083,3 +1083,57 @@ written generally rather than as a fix for one number.
 **Standing rule, restated because §16 is where a reader will look:** *a count in this register is
 derivable from the entries it counts, or it is marked unverified.* Reading the summary and
 quoting its figure is the error this rule exists to prevent.
+
+---
+
+## 17. What is still owed — the independence half of M⁻¹'s gate
+
+**Recorded 2026-10-31. This section exists so that §14's status table and §16's ruling cannot be
+read as a verdict.**
+
+Every Blocker and High finding in this register now carries a disposition (§14.2), the five
+discharge conditions in §14.6 are met, and §16 fixes the Blocker count at 7. **None of that
+satisfies M⁻¹'s gate**, because the gate has two clauses and only the first is discharged.
+
+`15-roadmap.md` §3's M⁻¹ row reads: *"All 7 blockers closed; **each fix reviewed by a session that
+authored neither it nor the register**."* And `AGENTS.md` §2: *"One change is authored once and
+reviewed once by a session that did not author it."*
+
+**The second clause is not met, and this register cannot meet it by itself.** The statuses in
+§14.2 were assigned by the sessions that *performed* the fixes. That is precisely the self-report
+`AGENTS.md` §6 warns about:
+
+> *"A worker's report is a self-report, not evidence — including 'completed'."*
+
+### 17.1 Why this is stated rather than quietly satisfied
+
+There is a real temptation to read a table full of `FIXED` as the review. It is not. A disposition
+records that an author believes a defect is closed and names the command that shows it; a **review**
+is an independent session re-deriving that from the artifact, with the authority to disagree. Those
+are different acts, and collapsing them is the failure mode this whole register was written to
+catch — it is how the original `13` frame-budget figure survived as `9.63` long after it was wrong.
+
+**The specific risk is not hypothetical.** Every fix in this pass was authored by a session that
+then wrote its own success note into the document it had just edited. Four of those sessions
+reported a correction to the coordinator's own brief (the event count was 35 not 36; the stale-site
+count was 28 not 23; `R-6.11` was already taken; and the `B7` diagnosis was wrong about the
+ordering). That is evidence the workers were careful — **and it is also evidence that the
+coordinator's briefs contained errors.** A review that is independent of *both* is the only thing
+that closes the loop.
+
+### 17.2 What is owed, concretely
+
+1. **An independent review of the fixes**, by sessions that authored neither the documents nor
+   this register, per `AGENTS.md` §2. Not a re-read of §14.2 — a re-derivation from the artifacts.
+2. **A review of this register's own corrections.** §15, §16 and §17 were authored by the
+   coordinator, which is the session that also wrote the briefs containing the errors listed above.
+   The same independence requirement applies, and it is the one place this register cannot audit
+   itself.
+3. **M⁻¹'s gate is therefore OPEN**, and M0 remains gated behind it (`15` §3). **Do not read §14's
+   `FIXED` column, §15's closure reading, or §16's count ruling as satisfying it.**
+
+**What has changed**, so the position is not overstated in either direction: the *counting* defect
+that made §9's test unevaluable is fixed (§15, §16), every finding has a disposition, and the five
+§14.6 conditions are met. **What has not changed:** no independent review of any fix has run, and
+until one does, `AGENTS.md` §9's definition of done — *"every review finding is either fixed, or
+rejected in writing"* — is satisfied on paper and unverified in fact.
