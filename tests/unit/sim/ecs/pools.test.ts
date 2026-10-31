@@ -167,6 +167,59 @@ describe("sim/ecs/pools PoolRegistry", () => {
     expect(registry.get("enemy")!.liveCount).toBe(0);
     expect(registry.get("projectile")!.liveCount).toBe(0);
   });
+
+  it("kinds returns a frozen copy, so a consumer cannot mutate registry state", () => {
+    const registry = new PoolRegistry();
+    registry.register("enemy", makePool(2));
+
+    const kinds = registry.kinds;
+    // Frozen, like the sibling registry (sim/systems/registry freezes `defs`).
+    expect(Object.isFrozen(kinds)).toBe(true);
+    // A write attempt must not reach the registry's internal list. Without the
+    // frozen copy, `push` mutates the live array and the registry's kinds grow.
+    expect(() => (kinds as string[]).push("injected")).toThrow();
+    expect(registry.kinds).toEqual(["enemy"]);
+
+    // A copy, not the live array: registering later is visible, and a stale
+    // snapshot does not alias the registry.
+    registry.register("projectile", makePool(2));
+    expect(registry.kinds).toEqual(["enemy", "projectile"]);
+    expect(kinds).toEqual(["enemy"]);
+  });
+});
+
+describe("sim/ecs/pools Pool<T>.release — identity index (13 §6.1)", () => {
+  // release() maps an item back to its slot through a construction-time index
+  // rather than a linear scan. These assertions hold the index correct where a
+  // broken index would diverge from the scan it replaced.
+  it("releases each slot by identity across a large pool and re-acquires them all", () => {
+    const pool = makePool(POOL_CAPACITIES.enemy);
+    const live: Array<TestRecord> = [];
+    for (let i = 0; i < POOL_CAPACITIES.enemy; i++) live.push(pool.acquire()!);
+    expect(pool.liveCount).toBe(POOL_CAPACITIES.enemy);
+
+    // Release in an order unrelated to acquisition so a positional shortcut
+    // would be caught: interleave from both ends.
+    for (let i = 0; i < live.length; i += 2) pool.release(live[i]!);
+    for (let i = 1; i < live.length; i += 2) pool.release(live[i]!);
+
+    expect(pool.liveCount).toBe(0);
+    for (let i = 0; i < POOL_CAPACITIES.enemy; i++) expect(pool.acquire()).not.toBeNull();
+  });
+
+  it("ignores an item that is not one of the pool's slots", () => {
+    const pool = makePool(2);
+    const item = pool.acquire()!;
+    // A foreign object has no slot index; releasing it must not corrupt the
+    // free-list or the live count.
+    pool.release(pristine() as TestRecord);
+    expect(pool.liveCount).toBe(1);
+    pool.release(item);
+    expect(pool.liveCount).toBe(0);
+    expect(pool.acquire()).toBe(item);
+    expect(pool.acquire()).not.toBeNull();
+    expect(pool.acquire()).toBeNull();
+  });
 });
 
 describe("sim/ecs/pools POOL_CAPACITIES — each capacity traces to 13 §5.5", () => {
