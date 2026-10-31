@@ -1,49 +1,36 @@
 /**
  * `core/rng` — the named streams, seeding and `RngFactory` (10-modules.md §3.2).
  *
- * Declarations only: the stream *set* and its seeding are the rulebook's
- * (R-16.1). This module owns the stream *vocabulary* — the names and their
- * count — and the types the factory returns; it does not implement a PRNG.
- * `TDD is M1's` for the algorithmic bodies (see the task brief, requirement 8).
- *
- * The stream names below are this module's definition site (§3.2 lists
- * "stream names" as core/rng's public exports), so they are declared here
- * rather than restated from R-16.1's table; the rulebook remains the source.
+ * The stream *set* and its seeding are the rulebook's (R-16.1). This barrel
+ * owns the stream *vocabulary* — the names and their count — the `Rng` type M0
+ * froze, and the types the factory returns. The R-16.1 implementation
+ * (`SplitMix64` plus one independent stateful stream per name) is landed in
+ * `./streams` and `./splitmix64` and re-exported here, so `@/core/rng` remains
+ * the single public entrypoint. The names are declared in the leaf `./names`
+ * and `Rng` in the leaf `./types` so the implementation avoids an
+ * `index → streams → index` cycle (the architecture test's IR-8 is a cycle
+ * check over every edge, type-only imports included).
  */
 
-/** One independent PRNG instance with its own state (R-16.1). */
-export interface Rng {
-  /** Draw the next unsigned 32-bit value. */
-  nextU32(): number;
-  /** Draw a float in `[0, 1)`. */
-  nextFloat(): number;
-}
+import type { RngStreamName } from "./names";
+import type { Rng } from "./types";
 
-/** Alias for a single named stream; `core/rng`'s "RngStream" export. */
-export type RngStream = Rng;
+// The `Rng` contract M0 froze lives in `./types`, a leaf, so `./streams` can
+// import it without a barrel cycle. Re-exported here unchanged (no second
+// declaration — task brief requirement 6).
+export { type Rng, type RngStream } from "./types";
 
-/** Stream name for spawn placement, AI think jitter and arena mechanics (R-16.1, index 0). */
-export const STREAM_SIM = "STREAM_SIM";
-/** Stream name for crit rolls, status-proc rolls and projectile jitter (R-16.1, index 1). */
-export const STREAM_COMBAT = "STREAM_COMBAT";
-/** Stream name for drop counts, essence/heal drops and orb value variation (R-16.1, index 2). */
-export const STREAM_LOOT = "STREAM_LOOT";
-/** Stream name for upgrade draw, rarity walking and rerolls (R-16.1, index 3). */
-export const STREAM_CHOICE = "STREAM_CHOICE";
-/** Stream name for VFX/audio jitter, excluded from the state hash (R-16.1, index 4). */
-export const STREAM_COSMETIC = "STREAM_COSMETIC";
-
-/**
- * The gameplay stream names, in R-16.1 index order. A fixed tuple rather than a
- * numerically-sized array: the count is the rulebook's (`RNG_STREAM_COUNT`,
- * `01` R-16.1) and is not restated as a literal here.
- */
-export type RngStreamName =
-  | typeof STREAM_SIM
-  | typeof STREAM_COMBAT
-  | typeof STREAM_LOOT
-  | typeof STREAM_CHOICE
-  | typeof STREAM_COSMETIC;
+// The R-16.1 stream names and their union live in `./names`, a leaf module, so
+// that `./streams` (the seeding implementation) can import the constants without
+// a cycle through this barrel. This file stays their public re-export site.
+export {
+  STREAM_SIM,
+  STREAM_COMBAT,
+  STREAM_LOOT,
+  STREAM_CHOICE,
+  STREAM_COSMETIC,
+  type RngStreamName,
+} from "./names";
 
 /** The seeded stream set, one independent `Rng` per stream name (R-16.1). */
 export type RngStreams = {
@@ -61,3 +48,16 @@ export interface RngFactory {
 
 /** The seeding PRNG function type (R-16.1). Implementation is M1's. */
 export type SplitMix64 = (seed: number) => number;
+
+// The R-16.1 implementation: `SplitMix64` seeded per the rule's formula, one
+// independent stateful stream per name (M1 Task 5). `createRngStreams` is the
+// concrete factory; `RngStreamSet` adds the per-stream state surface R-16.5's
+// hash (Task 6) and the dev overlay (Task 9) address.
+export { createRngStreams, RNG_STREAM_NAMES, type RngStreamSet } from "./streams";
+export {
+  SPLITMIX64_GAMMA,
+  STREAM_SEED_CONSTANT,
+  streamSeed,
+  splitmix64Next,
+  type SplitMix64State,
+} from "./splitmix64";
