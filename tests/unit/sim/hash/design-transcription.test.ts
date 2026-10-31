@@ -31,8 +31,10 @@ import { HASHED_FIELDS, WORLD_FIELD_PLACEMENT } from "@/sim/hash";
 import {
   parseDesignHashedStores,
   parseR165StreamList,
+  parseRunSubfields,
   parseStepFiveStreams,
   parseStoreFieldDeclarations,
+  parseWorldMembers,
   readDesignDoc,
 } from "./design-hash-transcription";
 
@@ -118,5 +120,39 @@ describe("design transcription: the RNG stream list (H-1, G-H1)", () => {
     const step5 = parseStepFiveStreams(SIM_DOC);
     expect([...MANIFEST_RNG_STREAMS].sort()).toEqual([...r165!].sort());
     expect([...MANIFEST_RNG_STREAMS].sort()).toEqual([...step5!].sort());
+  });
+});
+
+describe("design transcription: 02 §2.2 World members (T19, F-I1)", () => {
+  it("extracts exactly the eleven §2.2 rows (non-vacuous)", () => {
+    const rows = parseWorldMembers(SIM_DOC);
+    // Anti-vacuity: a regex that matched no §2.2 row would make the comparison
+    // below trivially pass. This asserts the parser found 11 members, so a
+    // zero-match parser fails here.
+    expect(rows, "02 §2.2 heading could not be parsed").not.toBeNull();
+    expect(rows!.length, "02 §2.2 must declare 11 World members").toBe(11);
+    expect(rows!.map((row) => row.field)).toContain("tick");
+  });
+
+  it("WORLD_FIELD_PLACEMENT classifies exactly the design's §2.2 members", () => {
+    const design = (parseWorldMembers(SIM_DOC) ?? []).map((row) => row.field).sort();
+    // The check fails when the manifest disagrees with the design — a manifest
+    // key not in §2.2 (`probeTop`, the F-1 attack) or a dropped §2.2 member —
+    // and passes on the correct tree.
+    expect([...Object.keys(WORLD_FIELD_PLACEMENT)].sort()).toEqual(design);
+  });
+});
+
+describe("design transcription: 02 §7.4 step 3 run sub-fields (T19, F-I1)", () => {
+  it("extracts the four step-3 run sub-fields (non-vacuous)", () => {
+    const fields = parseRunSubfields(SIM_DOC);
+    expect(fields, "02 §7.4 step 3 could not be parsed").not.toBeNull();
+    expect(fields!.sort()).toEqual(["outcome", "phase", "regionIndex", "runTimeS"]);
+  });
+
+  it("WORLD_FIELD_PLACEMENT.run.paths matches the design's step-3 list", () => {
+    const design = parseRunSubfields(SIM_DOC)!;
+    const paths = WORLD_FIELD_PLACEMENT.run.paths.map((path) => path[path.length - 1]!);
+    expect([...paths].sort()).toEqual([...design].sort());
   });
 });
