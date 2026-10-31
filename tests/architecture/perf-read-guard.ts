@@ -53,11 +53,11 @@ export function compileEvasion(source: string): { ok: boolean; output: string } 
     };
     writeFileSync(join(dir, "tsconfig.json"), JSON.stringify(tsconfig), "utf8");
     try {
-      const output = execFileSync(
-        "pnpm",
-        ["exec", "tsc", "-p", join(dir, "tsconfig.json")],
-        { cwd: REPO, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
-      );
+      const output = execFileSync("pnpm", ["exec", "tsc", "-p", join(dir, "tsconfig.json")], {
+        cwd: REPO,
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "pipe"],
+      });
       return { ok: true, output };
     } catch (err) {
       const e = err as { stdout?: string; stderr?: string };
