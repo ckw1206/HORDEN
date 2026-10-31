@@ -655,7 +655,7 @@ input" and then relied on as a security control it was never designed to be.
   the load loudly rather than falling back to a default; and that the sim may then **assume its
   inputs are already valid** rather than re-checking them per tick.
 - `11` **§6.6** makes the registry deep-frozen and read-only after load.
-- `11` **§2.5** is the boundary rule that matters most here: **no content is read at runtime that
+- `11` **11.2.5** is the boundary rule that matters most here: **no content is read at runtime that
   was not validated** — a record may not be loaded lazily after the run begins.
 
 **The security reading of those facts, which is what this document adds:**
@@ -679,7 +679,7 @@ input" and then relied on as a security control it was never designed to be.
 > build-shipped content and this section's trust reasoning does not apply to it.** That feature is
 > a new mechanism with its own validation, its own versioning and its own security review.
 
-`11` **§2.5** already says the first half of this in its own words (*"If a future feature needs
+`11` **11.2.5** already says the first half of this in its own words (*"If a future feature needs
 runtime-supplied data … it is a different mechanism with its own validation and versioning, and it
 must not enter `ContentRegistry` un-validated"*). **This document adds the second half, which is
 the security half:** that a runtime-fetched content mechanism also requires a re-evaluation of
@@ -848,13 +848,21 @@ document resolves to a document that owns it:
 **Two things this document observed but does not fix, recorded so they are not lost:**
 
 1. **`AGENTS.md` §10's command table is still placeholder.** It reads `<package manager> install`,
-   `<command>`, and so on, with a comment stating it is a TODO until the repo exists. **This
-   document therefore cannot cite a single real command**, which is why §3.1's validation steps
-   are described as procedures to be run at M0/M6 rather than as commands run here. That is an
-   honest limitation, not an omission — and the table being a placeholder is correct per
-   `AGENTS.md` §5 (no fake functionality), so it is not a defect. It is recorded because **§4.3's
-   enforcement and §3.1's validation both become runnable only once that table is real**, and the
-   table's owner should know that two policies are waiting on it.
+   `<command>`, and so on, and its own comment declares the table *"a DECLARED TODO, NOT A
+   WORKING SURFACE"*: *"The repo exists — `package.json`, `package-lock.json`, `node_modules/` and
+   `tools/webgl-probe.js` are all on disk. What does not exist is any runnable command."* It
+   records the measured state as *"`"test": "echo \"Error: no test specified\" && exit 1"` — the
+   npm-init default, which deliberately fails"*, and states that *"Until M0 lands this table,
+   NOTHING IN THIS REPO CAN BE RUN."* **This document therefore cannot cite a single real
+   command**, which is why §3.1's validation steps are described as procedures to be run at M0/M6
+   rather than as commands run here. That is an honest limitation, not an omission — and the table
+   being a placeholder is correct per `AGENTS.md` §5 (no fake functionality), so it is not a
+   defect. It is recorded because **§4.3's enforcement and §3.1's validation both become runnable
+   only once that table is real**, and the table's owner should know that two policies are waiting
+   on it. *(Quotation refreshed 2026-10-30: §10 was amended after this item was written — it
+   previously carried no `The repo exists` sentence, so the premise quoted here then was that the
+   table was a TODO "until the repo exists". The amendment does not change this item's conclusion,
+   and `AGENTS.md` §10 now names this very item as one of the two policies waiting on it.)*
 2. **`charter` §2.5 says exact versions are pinned at Phase 0 and are "not decided in this design
    pass."** That is consistent with §4 above: the **mechanism** (exact specifiers + committed
    lockfile + the enforcement assertion) is decided here, and the **values** are decided at Phase 0
@@ -928,7 +936,7 @@ nothing).
 | Framing position | §3.4 | **Complete** — never framed; `frame-ancestors 'none'` is the sufficient control, `X-Frame-Options` is named as optional belt-and-braces, and why `sandbox` does not apply. |
 | Where headers are set, and the `<meta>` consequence | §3.5 | **Complete and spec-verified**, including the header-only `frame-ancestors` consequence and the no-`default-src`-fallback caveat. |
 | Pinning policy, led by determinism | §4.1–§4.4 | **Complete.** `R-16.5` cited by ID (its physics artifact constraint is the rule, not restated here); the **determinism-bearing artifact is named** (`@dimforge/rapier3d-deterministic`, §4.1/§4.2/§4.3); §4.1 now states the risk as **artifact choice *and* version**, because the package name carries the feature configuration; §4.3 specifies **two** enforcement assertions (exact specifier **and** the manifest key, anchored to the whole key); the pin *mechanism* decided, values deferred (D7). |
-| Content-as-data boundary and its trigger | §5 | **Complete.** `11` §2.5's rule cited and extended with the security half. |
+| Content-as-data boundary and its trigger | §5 | **Complete.** `11` **11.2.5**'s rule cited and extended with the security half. |
 | Text-rendering rule, escape hatch named | §6 | **Complete.** `dangerouslySetInnerHTML` named as the grep target; revisit triggers named. |
 | Client-side secrets rule | §7 | **Complete.** Cites `17` §3.2/§13.7 and designs none of it. |
 | Uncertainties flagged | §3.1, §3.2, §3.3, §3.5, D1–D9 | **Complete.** The inline WASM uncertainty note in §3.1 is **resolved** (2026-10-31); the remaining inline notes stand. Nine deferred items remain listed, each with a trigger — of these **D2 is closed** and **D1 is narrowed** to the bundler-emitted half. |
