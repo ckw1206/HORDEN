@@ -1,0 +1,99 @@
+// The `PerfCounters` write-only detector (`13-performance.md` §11.2/§11.4,
+// `R-16.3`; `14` §10, `AGENTS.md` §3).
+//
+// `13` §11.2: sim systems *"increment plain counters… they never read a metric,
+// never branch on frame time, never let measured cost change behaviour."* The
+// rule had no check — T30's review inserted a function that read a counter and
+// branched on it, and every architecture test still passed. This detector is
+// that missing check.
+//
+// It uses the `typescript` compiler API (already a dev dependency) rather than a
+// regex, so it classifies a member access by its **syntactic position**: a
+// counter member is a **write** when it is the target of an assignment or a
+// `++`/`--`, and a **read** otherwise. A read is a violation. The detector is a
+// heuristic — a cast or an aliased copy could slip past — but it is the check
+// `AGENTS.md` §3 requires and is proven non-vacuous in both directions by
+// `perf-write-only.test.ts`.
+import ts from "typescript";
+
+/** The counter member names (`core/perf/perf-counters.ts` `PERF_COUNTER_KEYS`). */
+export const PERF_COUNTER_KEYS: readonly string[] = [
+  "activeEntities",
+  "activeProjectiles",
+  "projectileDroppedSpawns",
+  "poolGrowthEvents",
+  "hotPathAllocs",
+];
+
+/** Assignment and update operators that make a member a **write** target. */
+const WRITE_OPERATORS = new Set<ts.SyntaxKind>([
+  ts.SyntaxKind.EqualsToken,
+  ts.SyntaxKind.PlusEqualsToken,
+  ts.SyntaxKind.MinusEqualsToken,
+  ts.SyntaxKind.AsteriskEqualsToken,
+  ts.SyntaxKind.SlashEqualsToken,
+]);
+
+/** A counter read found in a sim source file. */
+export interface CounterRead {
+  readonly file: string;
+  readonly line: number;
+  /** The full member expression, e.g. `perf.activeEntities`. */
+  readonly text: string;
+}
+
+const KEYS = new Set(PERF_COUNTER_KEYS);
+
+/** The counter member name a property/element access names, or `null`. */
+function counterMember(node: ts.Node): string | null {
+  if (ts.isPropertyAccessExpression(node) && KEYS.has(node.name.text)) return node.name.text;
+  if (
+    ts.isElementAccessExpression(node) &&
+    node.argumentExpression !== undefined &&
+    ts.isStringLiteralLike(node.argumentExpression) &&
+    KEYS.has(node.argumentExpression.text)
+  ) {
+    return node.argumentExpression.text;
+  }
+  return null;
+}
+
+/**
+ * Whether a counter member access is a **write**: the direct target of an
+ * assignment (`perf.x = …`, `perf.x += …`) or of a `++`/`--`. A call such as
+ * `recordPerf(perf)` names the object, not a member, so it is out of scope here.
+ */
+function isWriteTarget(node: ts.PropertyAccessExpression | ts.ElementAccessExpression): boolean {
+  const parent = node.parent;
+  if (ts.isBinaryExpression(parent)) {
+    return parent.left === node && WRITE_OPERATORS.has(parent.operatorToken.kind);
+  }
+  if (ts.isPrefixUnaryExpression(parent) || ts.isPostfixUnaryExpression(parent)) {
+    return (
+      parent.operand === node &&
+      (parent.operator === ts.SyntaxKind.PlusPlusToken ||
+        parent.operator === ts.SyntaxKind.MinusMinusToken)
+    );
+  }
+  return false;
+}
+
+/**
+ * Detect reads of a `PerfCounters` member in one source file's text. Returns one
+ * entry per read; `file` is a display path only.
+ */
+export function detectCounterReads(file: string, source: string): CounterRead[] {
+  const sourceFile = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
+  const found: CounterRead[] = [];
+  const visit = (node: ts.Node): void => {
+    if (ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node)) {
+      if (counterMember(node) !== null && !isWriteTarget(node)) {
+        const { line } = sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile));
+        found.push({ file, line: line + 1, text: node.getText(sourceFile) });
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(sourceFile);
+  return found;
+}
