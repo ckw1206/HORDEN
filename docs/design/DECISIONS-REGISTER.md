@@ -371,6 +371,27 @@ which is exactly the state this register exists to surface.
 
 ---
 
+### D-11 — `15` Deferred 8(b)/(c) answered for M0's config; the shipped-build half left to the owner as `Q-17`
+
+| Field | Value |
+|---|---|
+| **ID** | `D-11` |
+| **Date + time** | 2026-10-31, America/Denver |
+| **Decided by** | The coordinator, for M0's build config — the **product** half is escalated, not decided |
+| **Status** | `PROVISIONAL` |
+| **Class** | `technical` |
+| **Context** | `15` §3.2's **Gating mechanism** row carried `[DEFAULT — OPEN-QUESTIONS]`, and `15` Deferred item 8 held **(b)** *"whether a production build ships any dev surface at all"* and **(c)** *"whether the team wants a separate `dev` entry point (a second Vite input) rather than a flag"* open — *"to be decided at M0's pinning step at the earliest"* (`15:1834`). `15` §3.2's **FIX 8** settles that these are **build-config / product** questions that *"change no deliverable below and are off M1's critical path"*, and §9 makes M0's pinning step the owner of the build config. The build config has since landed: `vite.config.ts` declares **one** Vite input, `index.html` is a single entry, and `package.json`'s `dev` script is plain `vite` — measured this session. |
+| **The question** | For M0's config, does a second `dev` entry point exist, and does the M0 build ship any dev surface? |
+| **Options considered** | **(a) Record the answers *for M0's config*, name the owner of the remaining product half, and escalate that half — CHOSEN.** (b) Declare both fully decided for all future builds. (c) Invent a product decision the owner has not given. |
+| **Decision** | **(c) — answered for M0's config: there is no separate `dev` entry point.** The mechanism is the single-input default already in force — the build-time flag for heavy instrumentation plus a narrow read-only overlay behind a URL parameter (`15` §3.2 gating row). A second Vite input is **not** added; adding one later is an additive build-config edit, not a protocol change. **(b) — deferred, not decided.** Whether a *shipped* build carries any dev surface at all is a **product** decision (`15:1820`: *"a visible dev panel in a shipped build is still a product decision, not mine"*), so it is recorded as `OPEN-QUESTIONS.md` **`Q-17`**, owner **the owner**, trigger **the first build that ships to a non-developer**. **No source change is required by either answer.** |
+| **Reasoning** | M0 owns the build config (`15` §9), and its config already embodies (c): a single Vite input, measured, with `dev` = `vite`. Stating that is a **measurement of the config that shipped**, not a preference imposed. (b) is cut differently: `AGENTS.md` §5's fake-functionality rule is about *broken* controls, but a dev panel in a shipped artifact is a product call the coordinator **cannot** make (`15:1820`), and inventing one is the §8 *"when the design is silent"* failure in the other direction. FIX 8's own reason for scoping M1 to a *"narrow, mechanism-independent shape"* is that M1's write scope and exit gate are **identical under all three mechanisms** — so committing anything beyond M0's config would gain nothing and would manufacture a decision the owner has not given. Scope is therefore stated exactly: these are the answers **for M0's config**, not for every future build. |
+| **Reversibility** | `cheap` — (c) reverses with a build-config edit plus a `vite.config.ts` input; (b) is already a live question the owner answers once. |
+| **What would reverse it** | (c): the owner electing a separate `dev` entry point before a non-developer build — then a second input is added and this entry is superseded. (b): the owner's answer to `Q-17`. Neither reopens M1: FIX 8 fixes M1's scope and gate as mechanism-independent. |
+| **Escalated instead?** | **Yes — the (b) half.** Whether a *shipped* build carries dev surface is filed as `OPEN-QUESTIONS.md` **`Q-17`**, owner: the owner. The (c) half was **answered for M0's config**; the *product* residue of both halves lives in `Q-17`. |
+| **Blast radius** | `15` §3.2 gating row (marker now cites `Q-17`), `OPEN-QUESTIONS.md` `Q-17`. **No source file, no milestone, no M1 gate.** `15` Deferred item 8's remaining half has an owner and a trigger. |
+
+---
+
 ## 6. Tombstones
 
 A superseded or reversed entry gets a **new** entry that cites the old one, plus a tombstone here.
@@ -387,7 +408,7 @@ Format when one is needed:
 
 | Reference | Relation |
 |---|---|
-| `OPEN-QUESTIONS.md` | The companion file. A `Q-n` there is a question with **no** decision; a `D-n` here is a decision that **binds**. `D-2` → `Q-3`; `D-5` → `Q-6`; `D-8` → `Q-7`. **Read `Q-16` before treating that file's list as complete:** 83 inline `[DEFAULT — OPEN-QUESTIONS]` markers exist across ten documents, so `OPEN-QUESTIONS.md` records the priority set, not the whole set. |
+| `OPEN-QUESTIONS.md` | The companion file. A `Q-n` there is a question with **no** decision; a `D-n` here is a decision that **binds**. `D-2` → `Q-3`; `D-5` → `Q-6`; `D-8` → `Q-7`; `D-11` → `Q-17` (the `D-11` half that is answered for M0's config binds; the product half it escalates stays open in `Q-17`). **Read `Q-16` before treating that file's list as complete:** 83 inline `[DEFAULT — OPEN-QUESTIONS]` markers exist across ten documents, so `OPEN-QUESTIONS.md` records the priority set, not the whole set. |
 | `AGENTS.md` §1 | ID permanence and tombstones — the discipline this file mirrors. |
 | `AGENTS.md` §2 | The coordinator role; the worker cap; adjudicate-don't-relay. |
 | `AGENTS.md` §5 | The MVP scope ceiling. **Scope authority is authority to choose among existing scope, not to add scope** (§3.3). |
