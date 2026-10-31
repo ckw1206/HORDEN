@@ -69,7 +69,15 @@ agree; PW-2's resolution is stated in one of the two docs with a citation; **no 
 
 ---
 
-## Task 21: the damage pipeline, in `R-6.13`'s fixed stage order
+## Task 21: the damage pipeline, in `R-6.13`'s fixed stage order — **MERGED @ `2543d21`**
+
+**Verified by the coordinator:** stage order reads `5f`→`5c`→`5b` at
+`src/sim/combat/damage-pipeline.ts:126-134`, matching `R-6.13` verbatim. **The order guard is real** —
+mutating the code to the rejected `5f`→`5b`→`5c` fails **4 tests**. The coverage checker's own
+substring bug (`R-6.1` matching inside `R-6.13`) was self-caught and fixed with a whole-token match.
+`friendlyFire` is real, used at stage 0, and tested **in both directions**. Doc amendment for
+`R-6.11` landed in `03` §2 in the same change.
+**Merged state:** 43 files / 402 tests · determinism 13/13 · lint 0 · typecheck 0.
 
 **Write scope:** `src/sim/combat/**` (damage pipeline, stats/modifier recompute), `src/content/keys/**`
 (append only), `tests/unit/combat/**`.
@@ -79,6 +87,29 @@ agree; PW-2's resolution is stated in one of the two docs with a citation; **no 
 resistance) → `5f` (floor) → `5c` (per-hit cap) → `5b` (amplifier) → step 6 (shield absorb)"* — with
 `finalDamage` set at the **last** sub-stage and never rewritten (`R-6.1`). Stat and modifier recompute.
 `DamageDealt` emitted per `02` §8.2.
+
+### Rulebook values, transcribed for the dispatcher's use
+
+- `MIN_DAMAGE = 1.0` (`R-6.7`).
+- `5c`: `damageCapPerHit = 0` means **uncapped / pass-through**, *not* a cap of zero (`R-6.13`).
+- `5b`: `M = 1 + SHOCK_DAMAGE_TAKEN_PCT × shockStacks + VULN_DAMAGE_TAKEN_PCT × vulnStacks`, with
+  `SHOCK_DAMAGE_TAKEN_PCT = 0.15` and `VULN_DAMAGE_TAKEN_PCT = 0.25` (`R-8.7`).
+- `R-6.13`'s own worked table — **adopted `A = M × min(cap, f)`** vs **rejected `B = min(cap, M × f)`**,
+  `f = max(MIN_DAMAGE, D5)`:
+
+  | `D5` | `damageCapPerHit` | `M` | adopted `A` | rejected `B` | differ? |
+  |---|---|---|---|---|---|
+  | 0.005 | 0.25 | 1.0 | 0.25 | 0.25 | no |
+  | 0.005 | 0 | 2.2 | 2.2 | 2.2 | no |
+  | 0.005 | 10.0 | 2.2 | 2.2 | 2.2 | no |
+  | 0.005 | 1.0 | 2.2 | **2.2** | **1.0** | **yes** |
+  | 5.0 | 2.0 | 2.2 | **4.4** | **2.0** | **yes** |
+
+  Use these five rows as the discriminating test cases. **Rows 4 and 5 are the ones that prove the
+  order**; rows 1–3 must agree, and asserting that they agree is the control that shows the test is
+  measuring the ordering rather than a constant.
+- `R-8.11`'s "capped to 0" is a **phase-wide damage lock via the i-frame path** (`R-12.5`, `R-7.5`),
+  **not** `damageCapPerHit = 0`. `5c` has no zero-clamp branch.
 
 **Critical:** implement `R-6.13` **as written** — `15` §5 records that the old B7 stage-order defect is
 **closed** and that *"implementing `R-6.13` as written **is** the fix."* Do not reorder.
