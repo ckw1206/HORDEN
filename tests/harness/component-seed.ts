@@ -129,11 +129,7 @@ const HEALTH_FIELD_TO_RECORD = {
 } as const;
 
 /** Write one `Health` seed row through the world's own `HealthStore`. */
-function seedHealthRow(
-  store: HealthStore,
-  fields: readonly string[],
-  row: StoreSeedRow,
-): void {
+function seedHealthRow(store: HealthStore, fields: readonly string[], row: StoreSeedRow): void {
   const record = store.recordFor(row.index as EntityHandle);
   for (let f = 0; f < fields.length; f += 1) {
     const recordField = HEALTH_FIELD_TO_RECORD[fields[f] as keyof typeof HEALTH_FIELD_TO_RECORD];
