@@ -327,7 +327,7 @@ reviewed through §2's roles — not a second definition of it.
 | **M⁻¹** | R1, R2 | **R1:** every one of `15` §5 M⁻¹'s **7** blockers and its High findings is either fixed or rejected in writing; each fix carries a before/after quote; the reviewer authored neither the fix nor `REVIEW-FINDINGS.md` (`15` §5 M⁻¹). *[Corrected 2026-10-31: this criterion read "6 blockers", a stale count inherited from `REVIEW-FINDINGS` §10's summary row; `15` §5 M⁻¹ was corrected to **7** with a dated tombstone and `REVIEW-FINDINGS` §16 rules 7 authoritative. The owner is `15`; if the count changes there again, this criterion conforms. Note `15` §5's gate is open on three counts (independence, closure test, and the count) — see `15`'s tombstone before reading this as satisfiable.]* **R2:** the amended rulebook sections and the amended `04`/`06` surfaces respect `07-ARCHITECTURE-REVIEW.md` §3's three lenses — specifically that a fix did not introduce a security or isolation regression while correcting a correctness defect. | **No browser artifact** (`14` §15.6: docs-only, no source tree). Evidence is the before/after quotes in the fix records plus the reviewer's written verdict. | Any blocker left outstanding; any finding closed by silence rather than by fix or written rejection (`AGENTS.md` §9); a fix reviewed by a session that authored it or authored the register. | **Headless** (documents) |
 | **M0** | R1, R2, R3 | **R1:** scope matches `15` §5 M0's `Write scope`, and M0's non-goals hold — `14` §15.5's M0 row requires **no HUD, no menu, no interactive control**. **R2:** the boundary is enforce*able* — the lint and arch test exist and the negative import test actually fails the build when an upward import is introduced. **R3:** the browser row runs and its artifact exists. | `artifacts/browser/M0-canvas.png` (full-page screenshot taken **after** the `webgl2` assertion resolves) + `artifacts/browser/M0-console.log`; commands `pnpm dev`, `pnpm test:browser -- --grep "@M0"` (`14` §15.5). | The `webgl2` context is null; the canvas has zero area; any `error`-level console message or `pageerror`; **any game UI present** (M0 built ahead of its milestone — `AGENTS.md` §5); the artifact does not exist. | **Browser** |
 | **M1** | R1, R2, R3 (**independent** — determinism) | **R1:** scope matches `15` §5 M1; the dev overlay is absent from the production build, asserted by grepping the built output (`15` §3.2's exit gate). **R2:** isolation — the overlay reads `sim` **only** through the same L5 view-model every other UI surface uses, never by importing sim internals. **R3:** a seeded headless run replays to an identical state hash, **twice**. | Headless suite output (`14` §12 stages 1–5, plus §6's determinism suite and stage 7 for timing/allocations); hash-diff view localising a deliberately corrupted tick to the right field and system (`15` §3.2). **No browser artifact** (`14` §15.5, `15` §3.1). | Either replay hash differs; the overlay is reachable in the production bundle; the overlay imports sim internals; the hash-diff view cannot localise a corruption. | **Headless** |
-| **M2** | R1, R2, R3 (**independent** — pooling), **R4** | **R1:** scope matches `15` §5 M2's re-derived scope; pools round-trip and the caps hold. **R2:** allocation discipline — no allocation on the fixed-timestep path (`AGENTS.md` §4). **R3:** damage/status/targeting unit tests pass headless; pool-invariant test asserts pool length and zero live objects after full release. **R4:** `15` §11.5's two M2 rows, verbatim. | Headless suite; **plus** `artifacts/playtest/M2-damage-lab.png` + `M2-damage-lab.json` (`pnpm feel --lab damage`) and `artifacts/playtest/M2-status-lab.png` (`pnpm feel --lab status`) (`15` §11.5). | Any pool-invariant failure; any allocation on the hot path; **R4's named failure** — the observer cannot say whether the last number was a crit, or whether the target died or merely stopped being drawn; two of burn/shock/slow read as "the target looks wrong". | **Headless** (browser evidence does not apply — `14` §15.5/§15.6); the §11.5 rows are **capture-only, owner-accepted** |
+| **M2** | R1, R2, R3 (**independent** — pooling), **R4** | **R1:** scope matches `15` §5 M2's re-derived scope; pools round-trip and the caps hold. **R2:** allocation discipline — no allocation on the fixed-timestep path (`AGENTS.md` §4). **R3:** damage/status/targeting unit tests pass headless; pool-invariant test asserts pool length and zero live objects after full release. **R4:** `15` §11.5's two M2 rows, verbatim. | Headless suite; **plus** `artifacts/playtest/M2-damage-lab.png` + `M2-damage-lab.json` (`pnpm feel --lab damage`) and `artifacts/playtest/M2-status-lab.png` (`pnpm feel --lab status`) (`15` §11.5). | Any pool-invariant failure; any allocation on the hot path; **R4's named failure** — the observer cannot say whether the last number was a crit, or whether the target died or merely stopped being drawn; two of burn/shock/slow read as "the target looks wrong". | **Headless** on the mechanical axis (no machine browser gate exists for M2 — `14` §15.5's M2–M5 row carries *"None — no Playwright assertion"*); the §11.5 rows are **capture-only, owner-accepted** on the human axis |
 | **M3** | R1, R2, R3, **R4** | **R1:** an upgrade offer is generated, applied, persisted in-run, and replays to the same hash (`15` §5 M3). **R2:** the offer path does not restate a cap or a count that `01` owns. **R3:** the M3 headless gate runs. **R4:** `15` §11.5's M3 row, verbatim. | Headless suite; **plus** `artifacts/playtest/M3-choice.png` + `M3-choice.json` (`pnpm feel --lab choice`) (`15` §11.5). | Hash mismatch; the offer set diverges from the `(runSeed, drawsSoFar)` triple recorded in the JSON; **R4's named failure** — the observer must open a design doc to know what an option does, or two of three options are the same choice in different words. | **Headless**; §11.5 rows **owner-accepted** |
 | **M4** | R1, R2, R3 (**independent** — pooling/caps), **R4** | **R1:** the director holds the caps under the stress scene; boss FSM steps deterministically (`15` §5 M4). **R2:** caps are cited from `01` and **not raised in code to make a feature work** (`AGENTS.md` §4). **R3:** the stress-scene run holds caps and the FSM hash is stable. **R4:** `15` §11.5's two M4 rows, verbatim. | Headless suite; **plus** `artifacts/playtest/M4-fight-30s.webm` + `M4-caps.json` (`pnpm feel --fight`) and `artifacts/playtest/M4-stress.png` + the counter sample (`pnpm feel --stress`) (`15` §11.5). | An FSM step is non-deterministic; a cap is exceeded or silently raised; the 30-second capture is not continuous (which is what makes "in the first 30 seconds" checkable); the load proof is absent, i.e. the capture was not taken at a stated load; **R4's named failure** — the observer cannot name the archetype dealing the damage, or cannot tell what hit them at the cap. | **Headless**; §11.5 rows **owner-accepted** |
 | **M5** | R1, R2, R3, **R4** | **R1:** a Classic run advances region 1→2→3 **and** a Survival run reaches its first boss, headlessly (`15` §5 M5). **R2:** isolation — determinism reaches nothing outside the sim for a value (`07-ARCHITECTURE-REVIEW.md` §3 Lens I). **R3:** both runs execute headless with stable hashes. **R4:** `15` §11.5's two M5 rows, verbatim. | Headless suite; **plus** `artifacts/playtest/M5-classic.png` (at each region transition) + the three state hashes (`pnpm feel --run classic`) and `artifacts/playtest/M5-survival.webm` (`pnpm feel --run survival`) (`15` §11.5). | Either run fails to reach its stated end state; a hash diverges; **R4's named failure** — the observer reports a stretch with nothing to decide, cannot say when the run stopped being interesting, or cannot tell whether difficulty is still rising. | **Headless**; §11.5 rows **owner-accepted** |
@@ -337,22 +337,39 @@ reviewed through §2's roles — not a second definition of it.
 
 ### 4.3 What the table deliberately does not do
 
-1. **No milestone has a gate invented for it.** M1–M5's rows carry **headless** surfaces because
-   `14` §15.5 records them as *"No browser evidence. Does not apply"* and `15` §3.1 says the
-   browser build does not mount them. `14` §15.5's §15.6 is explicit: *"This section
-   deliberately invents no browser gate for M1–M5, and a future reader should not 'close the gap'
+1. **No milestone has a gate invented for it.** **M1**'s row carries a **headless** surface because
+   `14` §15.5 records **M1** — and M1 alone — as *"No browser evidence. Does not apply"*, and
+   `15` §3.1 says the browser build does not mount M1. `14` §15.6 is explicit: *"This section
+   deliberately invents no browser gate for M1, and a future reader should not 'close the gap'
    by adding one."* **This file conforms to that instruction rather than repeating the mistake.**
+   *[Corrected 2026-10-31: this item read `M1–M5` in both the attribution and the quotation. `14`
+   §15.6 states the boundary is **M1 alone** — *"exactly **one** milestone has no browser surface:
+   **M1**"* and *"**M2–M5 are not in this section**"* — and it carries a tombstone retracting the
+   `M1–M5` form: *"previously read '**M1–M5** add nothing on screen', which was the **pre-harness**
+   form of `15` §3.1." The old text quoted retracted wording back at the document that retracted
+   it, in the one direction that document is explicit is wrong. `15` §3.1 agrees: M2–M5's row is
+   *"Yes — the feel-check harness (§11.3)"*, and only M1 reads "No". The M2–M5 half is §4.3 item 4's
+   subject, not this item's.]*
 2. **No criterion restates a number.** Where a criterion needs a budget, a cap or a cap-count it
    names the owner (`13` §7.1/§7.2, `01`'s `R-*`) and cites it (`AGENTS.md` §1).
 3. **No gate is claimed to have run.** Nothing in this table has been executed; §8 states the
    honest status of this document.
 4. **M2–M5's browser rows are `15` §11.5's, not `14` §15.5's.** The two are different gates
-   with different owners: `14` §15.5 says M2–M5 have no browser evidence, while `15` §11.5 gives
-   M2–M5 **capture-only, owner-accepted** playtest rows. Both are true because they assert
-   different things — a *machine* browser gate and a *human* observation. The table above marks
-   the M2–M5 rows `Headless` on the mechanical axis and carries §11.5's rows on the human axis.
-   `15` §11.8's **P3** hand-off records that `14`'s owner may need a capture-only row for M2–M5
-   to make this visible in `14`; this file does not edit `14`.
+   with different owners. `14` §15.5 gives M2–M5 a **capture-only, owner-accepted** row carrying
+   *"None — no Playwright assertion"*, while `15` §11.5 gives them its own **capture-only,
+   owner-accepted** playtest rows naming the per-milestone `--lab`/`--fight`/`--run` command. Both
+   are true because they assert different things — a *machine* gate that is deliberately absent
+   and a *human* observation that is required. The table above marks the M2–M5 rows `Headless` on
+   the **mechanical** axis (no machine browser gate exists for them) and carries §11.5's rows on
+   the **human** axis. `15` §11.8's **P3** hand-off records the residual: `14`'s M2–M5 row is
+   capture-only, so a reader looking for a *command* finds none; this file does not edit `14`.
+   *[Corrected 2026-10-31: this item read "`14` §15.5 says M2–M5 have no browser evidence", which
+   contradicted §4.2's own M2–M5 rows in the same section and was false against the owner. `14`
+   §15.5's M2–M5 row is headed **"the §11.3 feel-check harness is the surface"** and is
+   capture-only; `14` §15.6 states *"**M2–M5 are not in this section**"*; and `14`'s own §15.2
+   audit row says *"**M1 is the only milestone with no browser surface at all**"*. `15` §3.1 and
+   `15` §11.5 agree. The defect was this document's alone — see §4.3 item 1, corrected the same
+   way.]*
 
 ### 4.4 Order within a milestone
 
@@ -566,10 +583,14 @@ Stated up front, per `AGENTS.md` §6.
 3. **A milestone with no browser surface cannot produce browser evidence — and that is a state
    the owner accepts, not a failure.** `AGENTS.md` §6's word for it is **"complete-sim /
    unverified-render"**, and `14` §15.1 generalises it to every row of `14` §15.5. `14` §15.6
-   sharpens it further for M1–M5: their *render is not claimed*, so the honest statement is
-   **complete-sim with no render claim**. **This team does not treat that as a gap to close, and
-   does not manufacture a browser gate to make the milestone look verified** (`14` §15.6:
-   a future reader *"should not 'close the gap' by adding one"*).
+   sharpens it further for **M1**, the one milestone in that section: its *render is not claimed*,
+   so the honest statement is **complete-sim with no render claim**. **This team does not treat
+   that as a gap to close, and does not manufacture a browser gate to make the milestone look
+   verified** (`14` §15.6: a future reader *"should not 'close the gap' by adding one"*).
+   *[Corrected 2026-10-31: this item read `M1–M5`, applying to five milestones a statement `14`
+   §15.6 scopes to one — *"The boundary this section draws is M1, and it is the only milestone in
+   it."* M2–M5 are a separate case with a surface and a capture requirement, covered by §4.3 item 4
+   and §4.2's M2–M5 rows; conflating them here obscured the one milestone the point is about.]*
 
 4. **The team cannot verify a claim about third-party technology.** `07-ARCHITECTURE-REVIEW.md` §7: if a lens depends
    on browser behaviour, the reviewer *"should state what it is confident of and flag the rest
@@ -698,17 +719,26 @@ round**, because §5.3's exit condition is defined in terms of it.
 
 ### E4 — `15` §11.8/P3: this file's Surface column for M2–M5 tracks an open `14` hand-off
 
-`15` §11.8 lists **P3** as a hand-off to **`14`'s owner**: `14` §15.5 records M1–M5 as *"does not
-apply"*, while from M2 there is a surface (`15` §11.3's harness). `15` §11.5 carries the rows
-interim.
+`15` §11.8 lists **P3** as a hand-off to **`14`'s owner**: `14` §15.5 attaches *"No browser
+evidence. Does not apply"* to its **M1** row, while from M2 there is a surface (`15` §11.3's
+harness) with no *machine* gate behind it. `15` §11.5 carries the rows interim.
 
 **This document does not edit `14`.** §4.2 therefore carries M2–M5 as `Headless` on the
 mechanical axis while carrying `15` §11.5's capture-only rows on the human axis, and §4.3
-states why both are true. **If `14` gains capture-only rows for M2–M5, §4.2's Surface column and
-§4.3's note are corrected in the same change** — `AGENTS.md` §1: the owner wins and the consumer
-conforms.
+states why both are true.
 
-**Hand-off to: `14`'s owner.** *Not a blocker for this document.*
+*[Corrected 2026-10-31, and the correction narrows this finding.]* The premise above was read
+against the owner and is **partly stale in the other direction**: `14` §15.5's M2–M5 row already
+**is** the capture-only row P3 asks for — headed *"the §11.3 feel-check harness is the surface"*,
+carrying *"None — no Playwright assertion"* and *"**Capture-only, owner-accepted**"*. So the
+residual is narrower than "P3 is open": **no *machine* gate exists for M2–M5, and that absence is
+deliberate** (`14` §15.5: a spec asserting only that it booted *"would be a **fake gate**"*).
+What remains for `14`'s owner is only whether its M2–M5 row should also name `15` §11.5's per-row
+commands. **Hand-off to: `15`'s owner** — `15` §11.8's own **P3 row still reads *"records M1–M5 as
+'does not apply'"***, which is now false against `14` §15.5 and is the stale side; `15` also owns
+§11.3.5's fuller statement of it. **This document does not edit `15` either.**
+
+**Hand-off to: `14`'s owner (narrowed) and `15`'s owner (new).** *Not a blocker for this document.*
 
 ---
 
