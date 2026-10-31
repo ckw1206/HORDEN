@@ -26,6 +26,7 @@ import { describe, expect, it } from "vitest";
 import { createDamageInstance } from "@/sim/combat";
 import { stateHash, type Progression } from "@/sim/hash";
 import { healthStoreFor } from "@/sim/systems/health-system";
+import type { EntityHandle } from "@/core/ecs";
 import { makeSim, type SimHarness } from "../harness/make-sim";
 import { createFixtureSpec } from "../harness/content-fixture";
 
@@ -43,7 +44,7 @@ function simForCombat(): SimHarness {
 }
 
 /** Build the sim, allocate one target, and give it a full-health record. */
-function simWithTarget(health: number): { harness: SimHarness; target: number } {
+function simWithTarget(health: number): { harness: SimHarness; target: EntityHandle } {
   const harness = simForCombat();
   const target = harness.sim.world.handles.alloc();
   const record = healthStoreFor(harness.sim.world).recordFor(target);
@@ -108,5 +109,18 @@ describe("determinism gate — a combat state change through stepSimulation move
       maxHealth: 100,
       regen: 0,
     });
+  });
+
+  it("removing Health from byName changes the hash — the fold reads the store set", () => {
+    // Non-vacuity: the fold must actually look the store up in `byName`. Delete
+    // the one store and the digest changes, so a store the world owns cannot be
+    // silently unfolded (`02` §7.4's "no silent omissions").
+    const { harness } = simWithTarget(100);
+    const before = stateHash(harness.sim.world, PROGRESSION);
+
+    (harness.sim.world.stores.byName as Map<string, unknown>).delete("Health");
+
+    const after = stateHash(harness.sim.world, PROGRESSION);
+    expect(after).not.toBe(before);
   });
 });
