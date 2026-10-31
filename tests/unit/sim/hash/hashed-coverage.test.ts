@@ -52,6 +52,18 @@ import {
   type ClassifiedWorldField,
   type WorldMemberPlacement,
 } from "@/sim/hash";
+import {
+  READER_COVERAGE,
+  parseDesignHashedStores,
+  parseR165StreamList,
+  parseRunSubfields,
+  parseStepFiveStreams,
+  parseStoreFieldDeclarations,
+  parseWorldMembers,
+  readDesignDoc,
+} from "./design-hash-transcription";
+
+const SIM_DOC = readDesignDoc("02-simulation.md");
 
 const NEUTRAL_INPUT: InputFrame = {
   move: { x: 0, y: 0 },
@@ -434,17 +446,23 @@ describe("sim/hash: the manifest agrees with 02 §7.4.1 (F-2 — a design transc
 });
 
 /**
- * `02` §7.4's `run`-group field list, transcribed by hand: the run-state enum
- * (`R-1.14`, the fold's step-3 anchor), `runTimeS` (`R-1.15`), `outcome`
- * (`R-1.11`) and `regionIndex` (`R-13`) — the four `02` §7.4 names beside the
- * enum and folds together at step 3. F-3: these sub-fields were hand-listed in
- * test-only code and unvalidated against the design; here the design's list is
- * the expectation and the fold consumes the manifest's `paths`, so a sub-field
- * dropped from the manifest is neither folded nor transcribed.
+ * `02` §7.4's `run`-group field list, **machine-read from the design** by
+ * `parseRunSubfields` (T19 requirement 2): the run-state enum (`R-1.14`, the
+ * fold's step-3 anchor), `runTimeS` (`R-1.15`), `outcome` (`R-1.11`) and
+ * `regionIndex` (`R-13`) — the four `02` §7.4 step 3 names. F-3 previously
+ * hand-listed these in test-only code; the reference is now the design text on
+ * disk, which the party being checked does not author.
  */
-const DESIGN_RUN_SUBFIELDS: readonly string[] = ["phase", "runTimeS", "outcome", "regionIndex"];
+const DESIGN_RUN_SUBFIELDS: readonly string[] = parseRunSubfields(SIM_DOC) ?? [];
 
 describe("sim/hash: the run group's sub-fields agree with 02 §7.4 (F-3)", () => {
+  it("02 §7.4 step 3 parses the four run sub-fields (non-vacuous)", () => {
+    // Anti-vacuity: if the step-3 line were reworded so the parser extracted
+    // nothing, `?? []` would make the comparison below trivially pass. Assert the
+    // count directly so the parser matching zero fields fails here.
+    expect(DESIGN_RUN_SUBFIELDS, "02 §7.4 step 3 must name four run sub-fields").toHaveLength(4);
+  });
+
   it("WORLD_FIELD_PLACEMENT.run.paths lists exactly the design's four run fields", () => {
     // The construction: these paths ARE the fold (state-hash walks them), so a
     // design field missing here is unfolded. Drop `run.regionIndex` and this
@@ -527,29 +545,28 @@ describe("sim/hash: WORLD_FIELD_PLACEMENT.rng agrees with R-16.5 / 02 §7.4 (G-H
 });
 
 /**
- * `02` §2.2's `World` member list, **transcribed by hand** from the design
- * table. F-1: the reviewer's attack added a brand-new `World` member (`probeTop`)
- * and paired it with a mutator moving an already-folded field (`tick`), so the
- * coverage test passed for the wrong reason. Under the manifest-consuming fold
- * the mutator is no longer the guarantee, and this transcription is what makes
- * the attack fail: a `World` member that is not one of `02` §2.2's eleven
- * declared fields cannot be classified at all.
+ * `02` §2.2's `World` member list, **machine-read from the design** by
+ * `parseWorldMembers` (T19 requirement 1) — the §2.2 table is the same row shape
+ * the module already parses for §4.4. F-1: the reviewer's attack added a
+ * brand-new `World` member (`probeTop`) and paired it with a mutator moving an
+ * already-folded field (`tick`), so the coverage test passed for the wrong
+ * reason. Under the manifest-consuming fold the mutator is no longer the
+ * guarantee, and this list — from disk, not hand-typed — is what makes the
+ * attack fail: a `World` member that is not one of `02` §2.2's declared fields
+ * cannot be classified at all.
  */
-const DESIGN_WORLD_MEMBERS: readonly string[] = [
-  "tick",
-  "run",
-  "stores",
-  "handles",
-  "rng",
-  "spatialHash",
-  "pools",
-  "budget",
-  "input",
-  "queues",
-  "contentVersion",
-];
+const DESIGN_WORLD_MEMBERS: readonly string[] = (parseWorldMembers(SIM_DOC) ?? []).map(
+  (row) => row.field,
+);
 
 describe("sim/hash: WORLD_FIELD_PLACEMENT agrees with 02 §2.2 (F-1)", () => {
+  it("02 §2.2 parses its eleven World members (non-vacuous)", () => {
+    // Anti-vacuity (requirement 3): a parser matching zero rows would make the
+    // comparison below trivially pass (both sides empty after `?? []`). Assert
+    // the count so a zero-match parser fails here.
+    expect(DESIGN_WORLD_MEMBERS, "02 §2.2 must declare 11 World members").toHaveLength(11);
+  });
+
   it("classifies exactly the 02 §2.2 World members, no extras", () => {
     // A new `World` member the design does not declare — the F-1 attack — makes
     // this fail. The other direction (a design member with no decision) is the
@@ -600,6 +617,44 @@ describe("sim/hash: WORLD_FIELD_PLACEMENT agrees with 02 §2.2 (F-1)", () => {
         steps,
         `${field} folds at step "${placement.step}", absent from WORLD_FOLD_STEP_ORDER`,
       ).toContain(placement.step);
+    }
+  });
+});
+
+/**
+ * T19 requirement 3: the reader's **coverage** is asserted, not commented. The
+ * design lists this module machine-reads are recorded in `READER_COVERAGE`; this
+ * test binds each recorded parser to a real exported function of that name, so a
+ * list cannot silently drop out of coverage (a comment is not a check,
+ * `AGENTS.md` §3), and asserts every list the task names is present.
+ */
+describe("sim/hash: the design reader's coverage is declared, not commented (T19)", () => {
+  it("declares a parser for every design list the task requires", () => {
+    const lists = READER_COVERAGE.map((entry) => entry.list);
+    expect(lists).toContain("02 §2.2 World members");
+    expect(lists).toContain("02 §7.4 step 3 run sub-fields");
+    expect(lists).toContain("02 §4.4 store field declarations");
+    expect(lists).toContain("02 §7.4.1 per-store =hashed decisions");
+    expect(lists).toContain("R-16.5 stream range (via R-16.1)");
+    expect(lists).toContain("02 §7.4 step 5 stream names");
+  });
+
+  it("every recorded parser is the exported function it names", () => {
+    // Binding by identity: the reader module exports each parser under its
+    // recorded name. A rename or removal breaks this, so coverage cannot drift.
+    const readers = {
+      parseStoreFieldDeclarations,
+      parseDesignHashedStores,
+      parseR165StreamList,
+      parseStepFiveStreams,
+      parseWorldMembers,
+      parseRunSubfields,
+    } as const;
+    for (const entry of READER_COVERAGE) {
+      expect(
+        readers[entry.parses as keyof typeof readers],
+        `READER_COVERAGE names "${entry.parses}", which is not an exported parser`,
+      ).toBeTypeOf("function");
     }
   });
 });
