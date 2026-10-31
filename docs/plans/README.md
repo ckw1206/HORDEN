@@ -61,12 +61,12 @@ overlap between two workers invisible (`15` §6, `15` §4.1).
 | **M0** | Boundary and contract freeze | L0, L1, L4, L6, tooling | [`M0-boundary-and-contract-freeze.md`](M0-boundary-and-contract-freeze.md) | **Yes — a blank canvas** | No | Lint + arch test enforce the layer model; `core` **and** `content` compile; negative import test fails the build; **canvas shell boots** |
 | **M1** | Headless deterministic engine | L0, L1, L2, L3, L5, L6 | [`M1-headless-deterministic-engine.md`](M1-headless-deterministic-engine.md) | **No** — M0's shell still opens, empty canvas | No | A seeded headless run replays to an identical state hash, twice; **dev overlay works and is absent from the production build** |
 | **M2** | Combat core | L2, L4 | [`M2-combat-core.md`](M2-combat-core.md) | **Yes — the feel-check harness** | **No — a lab, not a game** | Damage/status/targeting rules pass headless unit tests; pools round-trip; **plus the §11.3 harness and §11.5 playtest rows** |
-| **M3** | Build system | L1, L2 | *(sibling worker)* | *(sibling worker)* | *(sibling worker)* | An upgrade offer is generated, applied, persisted in-run, and replayed to the same hash |
-| **M4** | Enemies and spawning | L1, L2 | *(sibling worker)* | *(sibling worker)* | *(sibling worker)* | The director holds the caps under the stress scene; boss FSM steps deterministically |
-| **M5** | World, stages and Survival | L1, L2 | *(sibling worker)* | *(sibling worker)* | *(sibling worker)* | A Classic run advances region 1→2→3 **and a Survival run reaches its first boss**, headlessly |
-| **M6** | Render and presentation | L4, L2, L3, L5 | *(sibling worker)* | *(sibling worker)* | *(sibling worker)* | The M1 replay renders; budgets measured on the stress scene at all three tiers |
-| **M7** | UI and the playable loop | L5, L6, L3 | *(sibling worker)* | *(sibling worker)* | *(sibling worker)* | A human plays a full Classic run **and a Survival run** in the browser; flow evidenced per §6 |
-| **M8** | Persistence and meta | L3, L1 | *(sibling worker)* | *(sibling worker)* | *(sibling worker)* | Essence survives reload; a v1 fixture migrates forward to the current version |
+| **M3** | Build system | L1, L2 | [`M3-build-system.md`](M3-build-system.md) | **Yes — the feel-check harness** | **No — a lab, not a game** | An upgrade offer is generated, applied, persisted in-run, and replayed to the same hash |
+| **M4** | Enemies and spawning | L1, L2 | [`M4-enemies-and-spawning.md`](M4-enemies-and-spawning.md) | **Yes — the feel-check harness** | **No — a lab, not a game** | The director holds the caps under the stress scene; boss FSM steps deterministically |
+| **M5** | World, stages and Survival | L1, L2 | [`M5-world-stages-and-survival.md`](M5-world-stages-and-survival.md) | **Yes — the feel-check harness** | **No — a lab, not a game** | A Classic run advances region 1→2→3 **and a Survival run reaches its first boss**, headlessly |
+| **M6** | Render and presentation | L4, L2, L3, L5 | [`M6-render-and-presentation.md`](M6-render-and-presentation.md) | **Yes — moving 3D** | **Almost** | The M1 replay renders; budgets measured on the stress scene at all three tiers |
+| **M7** | UI and the playable loop | L5, L6, L3 | [`M7-ui-and-the-playable-loop.md`](M7-ui-and-the-playable-loop.md) | **Yes — the game** | **Yes — first playable** | A human plays a full Classic run **and a Survival run** in the browser; flow evidenced per §6 |
+| **M8** | Persistence and meta | L3, L1 | [`M8-persistence-and-meta.md`](M8-persistence-and-meta.md) | **Yes** | **Yes + persistence** | Essence survives reload; a v1 fixture migrates forward to the current version |
 
 **Notes on the columns, so the sibling's edit is additive and unambiguous.**
 
@@ -120,9 +120,12 @@ must not design a new dev system**; it says what its milestone adds to the exist
 | **M0** | **None.** M0 ships the *host* — the page and canvas M1's overlay mounts into | `15` §3.2 |
 | **M1** | The core half: tick counter, state hash, the `R-16.1` stream states, per-system timing vs `13` §3, entity/pool counts vs caps, **the hash-diff view**, fixture loader, step/pause/advance controls | `15` §3.2, `15` §5 M1 |
 | **M2** | The damage breakdown | `15` §3.2 |
-| **M3–M5** | *(sibling worker)* — per the pattern below | `15` §3.2 |
-| **M4** | The spawn-director cap view | `15` §3.2, `15` Deferred item 9 |
-| **M6** | The frame-time breakdown per `13` §7 | `15` §3.2 |
+| **M3** | The offer-set view on M1's overlay (`(runSeed, drawsSoFar)` + the drawn set); the harness gains the real level-up offer | `15` §3.2, §11.3.1 |
+| **M4** | The spawn-director cap view — **blocked on `15` Deferred item 9** (what the overlay may show of enemy/spawn internals) | `15` §3.2, `15` Deferred item 9 |
+| **M5** | The run/stage view (current region, portal charge, Survival cadence timers), through the same channel M4 established | `15` §3.2 |
+| **M6** | The frame-time breakdown per `13` §7 — `13` §11.3's overlay, `F3` / `?perf=1`, off by default, excluded from shipping builds | `15` §3.2, `13` §11.3 |
+| **M7** | **None new.** Consumes M1's overlay, M6's perf overlay and `14` §8's `window.__horden` test API; keeps all dev surfaces compiled out of production | `14` §8, `13` §11.3 |
+| **M8** | **None.** `15` §3.2's extension list names M2, M4 and M6 only — M8 adds no dev affordance | `15` §3.2 |
 
 **The hard constraint, because a dev overlay is the most tempting place to break the
 architecture** (`15` §3.2): it must **not** be a back door into `sim` (debug reads go through the
@@ -191,9 +194,10 @@ arbitrated** (M0 entry, M1 dev, M7 routes).
 
 ## 8. Status of this directory
 
-**Written:** the three plans for M0, M1, M2, and this index.
-**Not written:** the plans for M⁻¹ and M3–M8 — one sibling worker owns M3–M8 and the M3–M8 rows
-of §3's table.
+**Written:** the plans for M0–M8 and this index. **M3–M8's rows in §3's table and §5's dev-mode
+table are filled by the sibling worker additively** — M0–M2's rows were not touched.
+**Not written:** the plan for M⁻¹ — the row is left in place rather than deleted, per §3's note.
+The `plan-index` cell for M⁻¹ remains `*(sibling worker)*`.
 
 **Nothing in this directory has been executed.** No milestone has been built; there is no `src/`
 tree, and `AGENTS.md` §10's command table is a declared TODO. **Every command a plan names is

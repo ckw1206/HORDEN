@@ -696,6 +696,106 @@ Exactly one evolution is required for the MVP (init brief §20.1 "basic ability 
 
 This satisfies R-10.12's worked example pattern (`fireball + flame_core + fireball@5 → inferno_storm`): one ingredient ability at level 5, one required passive, an output that changes delivery/targeting/area/status. Additional recipes are content and deferred (§14).
 
+### 9.5.1 The evolution-exclusive output `inferno_maelstrom` (added 2026-10-30, G4)
+
+§9.5's `recipe.outputAbilityDefId` must resolve to an `AbilityDef` (`11` §5.5, `Must resolve`); no
+document defined one, so the MVP evolution could not load (§9.6, `11` §5.5's open question). This
+subsection authors that record. It is **not new scope**: the design already asserts the record
+exists — §9.5 names it as the output, and `10` §3.1's directory tree declares `content/abilities/`
+holds the `AbilityDef` records. What was missing was the record itself, not the decision to have
+one.
+
+**Category: an evolution-exclusive output ability** — neither one of §3.1's eight standard
+abilities nor one of §3.2's three ultimates. It is not offered as a `NewAbility`; it exists only as
+an evolution result (R-10.12 step 2). Its `isUltimate` is therefore `false` and it carries no
+`trigger: "manual"`.
+
+**How every field derives.** The recipe's `overrides` (§9.5) is a `Partial<AbilityDef>` that
+`11` §5.5's `EvolutionDef` applies *over* a base def (§9.3 step 3 merges over the base), so the
+output's full record is `cinder_bolt` (§3.1 #1, quoted verbatim in `11` §5.2's example) with the
+five authored overrides applied. Nothing below is invented: each field is either the ingredient's
+inherited value, one of §9.5's five overrides, or a field the schema defaults.
+
+```ts
+{
+  id: "inferno_maelstrom", name: "Inferno Maelstrom",
+  description: "A whirling storm of fire that follows you and scorches everything near it.",
+  iconId: "ico_inferno_maelstrom",
+  element: "Fire",                   // inherited from cinder_bolt (§3.1 #1); R-6.5's damage type
+  category: "aoe",                   // overrides' deliveryKind="aura" is a persistent zone (§4.1)
+  synergyTags: ["element:fire", "area", "dot"],   // R-10.13 members only (§10.1)
+  rarity: "Legendary",               // matches its evolution (R-10.2); §9.5 rarity: "Legendary"
+
+  trigger: "interval", attackIntervalS: 1.10,     // inherited from cinder_bolt (§3.1 #1)
+  castTimeS: 0, charges: 1,
+
+  targetStrategy: "self_centered",   // override (§9.5); origin = caster, no target id (R-5.6)
+  targetFilter: "enemy", range: 5.0, // range = the aura radius below; R-5.6/R-5.7
+  requireLineOfSight: false, aimInherit: false,
+
+  shape: "circle", radiusM: 5.0,     // override (§9.5); circle radius on XZ (R-5.13)
+  angleDeg: 45,                      // schema default DIRECTIONAL_CONE_DEG; unused by "circle"
+  areaDurationS: 4.0, areaTickIntervalS: 0.5,     // override (§9.5); R-5.13 zone cadence
+
+  deliveryKind: "aura",              // override (§9.5); §4.1's aura = persistent self-centered zone
+  motion: "straight", homingTurnRateRadPerS: 0, ballistic: false,
+  projectileSpeed: 0, lifetimeS: 0,  // aura delivery emits no projectile (R-5.9 is projectile-only)
+
+  baseDamage: 0, baseDamagePerTick: 7,   // zone-tick input (`11` §5.2 [NEW]); mirrors
+                                         // stone_eruption's per-tick shape (§3.1 #7)
+  critEligible: true, critChanceBonus: 0, critMultOverride: null,
+  damageScalingPerLevel: [1, 1, 1, 1, 1, 1],
+
+  statusApplications: [{ kind: "Burn", chance: 1.0 }],   // override (§9.5); kind → StatusDef (R-8.3)
+  multiHitTicks: 1, multiHitIntervalS: 0, piercing: 0, projectileCount: 1,
+  spreadJitterDeg: 0, bounceCount: 0, knockback: 0, stunChance: 0, chainCount: 0, chainRangeM: 0,
+  summon: null,
+  levelDescriptions: [],
+  upgradeTrack: [
+    { level: 2, baseDamageMult: 1.20, effectText: "Inferno Maelstrom damage +20%." },
+    { level: 3, radiusAdd: 1.0, effectText: "Storm radius +1.0 m." },
+    { level: 4, baseDamageMult: 1.20, effectText: "Inferno Maelstrom damage +20%." },
+    { level: 5, baseDamageMult: 1.35, effectText: "Inferno Maelstrom damage +35%." },
+    { level: 6, radiusAdd: 1.0, effectText: "Storm radius +1.0 m." },
+  ],
+  levelMax: 6,                       // ABILITY_LEVEL_MAX_EVOLVED (R-10.12 step 3; R-10.8)
+  evolutionIngredientOf: [],         // derived at load (§5.2); an output is nobody's ingredient
+  isUltimate: false,                 // an evolution output, not an ultimate (§3.2, R-5.15)
+}
+```
+
+**Field-by-field derivation, against §9.5's `overrides`.**
+
+| Field | Source | Derivation |
+|---|---|---|
+| `deliveryKind: "aura"` | override | §9.5 `deliveryKind: "aura", // was projectile -> orbiting persistent fire storm`. Registered key per §4.1. |
+| `shape: "circle"` | override | §9.5 `shape: "circle", radiusM: 5.0`. |
+| `radiusM: 5.0` | override | same line. R-5.13's circle radius. |
+| `areaDurationS: 4.0` | override | §9.5 `areaDurationS: 4.0, areaTickIntervalS: 0.5`. |
+| `areaTickIntervalS: 0.5` | override | same line; also the schema default. |
+| `statusApplications` | override | §9.5 `statusApplications: [{ kind: "Burn", chance: 1.0 }]` — guaranteed Burn; `kind` resolves to a `StatusDef` (`11` §5.2 `Must resolve`, R-8.3). |
+| `targetStrategy: "self_centered"` | override | §9.5 `targetStrategy: "self_centered"`; R-5.6 strategy 7. |
+| `range: 5.0` | derived | An aura is self-centered with no target search; `range` is a required field (`11` §5.2) and the only coherent value is the zone's own reach, so it equals `radiusM`. §3.2's `bulwark_tide` is the same delivery+shape. |
+| `trigger`, `attackIntervalS`, `castTimeS`, `charges` | inherited | From `cinder_bolt` (§3.1 #1); §9.5 changes targeting/area/status, not cadence. |
+| `element: "Fire"` | inherited | §3.1 #1; R-6.5/R-6.6. Consistent with §11B.5's Emberling row. |
+| `category: "aoe"` | derived | `aura` is a persistent zone, which is `aoe` in the §2.1 taxonomy; §3.2's `bulwark_tide` (also `aura`) is rowed as an AoE-style self state. |
+| `synergyTags` | derived | Must contain only R-10.13 members (§10.1). `element:fire` from the element, `dot` from Burn, `area` from the zone. |
+| `rarity: "Legendary"` | inherited | §9.5 `rarity: "Legendary"` (R-10.2). |
+| `levelMax: 6` | rule | R-10.12 step 3 — `evolved = true` unlocks `ABILITY_LEVEL_MAX_EVOLVED`; the value lives in `01` (R-10.8/R-10.12). |
+| `upgradeTrack` levels 2–6 | derived | Required field (`11` §5.2). Levels 2–5 mirror `cinder_bolt`'s own track (§3.1 #1) as damage/radius deltas; level 6 exists because `levelMax` is 6 and `upgradeTrack[].level` must lie in `2..levelMax`. Magnitudes are content within the R-10.8 cap. |
+| `baseDamagePerTick: 7`, `baseDamage: 0` | **rulebook gap — flagged** | No `R-*` ID fixes an evolution output's per-tick damage. See the gap note below. |
+| `projectileSpeed: 0`, `lifetimeS: 0` | derived | `aura` spawns no projectile entity; R-5.9 governs projectiles only, so both are inert. Setting them avoids `11` §5.2's `projectileSpeed`-absent-while-`deliveryKind="projectile"` failure case. |
+
+**Rulebook gap — the output's damage numbers have no ID.** `R-6.1` fixes the damage *pipeline* and
+`R-5.13` fixes how zone ticks *resolve*, but no `R-*` ID fixes what an evolution-exclusive output's
+`baseDamagePerTick` (or its per-level multipliers) must be. §3.1's eight standard abilities inline
+their own damage as content, and `11` §5.2 treats damage as a per-record authored value, so this
+record does the same — but the *evolution* case is worth stating because §9.5 gives the overrides
+**no damage value at all**, and §9.3 step 3 merges the overrides over a base def. What supplies
+`baseDamagePerTick` is therefore a design gap, not a formatting one: §9.5 named the output's
+behaviour but never its damage. Flagged rather than silently resolved — the values above are
+authored as content, consistent with §3.1, and are **not** proposed as a rulebook number.
+
 ### 9.6 M3 implementability of each recipe field (added 2026-10-30, G1)
 
 Appended, not inserted (`AGENTS.md` §1). For every field of §9.1, the answer to "can the M3 build-system milestone (`15-roadmap.md` §M3) actually implement it?", checked against M3's deliverable `evolution resolution` and its exit gate `offer-generation reproducibility from (runSeed, drawsSoFar)`.
@@ -712,7 +812,17 @@ Appended, not inserted (`AGENTS.md` §1). For every field of §9.1, the answer t
 | `description`, `iconId` | **Implementable — keep.** | Load-time data for the reveal (`09-presentation.md`); no runtime cost. |
 | `rarity` | **Implementable — keep.** | Consumed by the ordinary rarity walk (§8.1); an evolution is offered through the same path (§9.2). |
 
-**Output-ability identity gap (raised here, not silently fixed).** `outputAbilityDefId: "inferno_maelstrom"` (§9.5) names an ability that **no document defines as an `AbilityDef` record**: `grep -rn "inferno_maelstrom" docs/design/` returns this section, `11:105/336/461/465/484/490/514/518/525` and `10:306` — all of them *references*, none a definition. §9.1's own sentence anticipates the case (`must reference an ability that either already exists or is an evolution-exclusive output`), so the shape is not violated, but the MVP is **not authorable as written**: M3's registry load would fail `Must resolve` (`11` §5.5) with no `AbilityDef` to resolve to. Two ways to close it, and this document does not presume the owner's choice: (a) author `inferno_maelstrom` as a real evolution-exclusive `AbilityDef` in `content/abilities/` — preferred, because `overrides` is only a *delta* over a base def (§9.3 step 3 merges over the base) and an absent base leaves `areaDurationS`/`areaTickIntervalS`/`targetStrategy` without a definition site; or (b) let the evolution output be a synthetic instance built from the ingredient's base def plus `overrides` alone, in which case §9.3 step 3 must say so and every field the overrides omit needs a stated default. **Escalated as an open question** (`AGENTS.md` §8 — a worker that hits silence stops and returns it), because it is an MVP-reachability defect, not a formatting one: as it stands the single required evolution cannot be loaded.
+**Output-ability identity gap — CLOSED 2026-10-30 (G4) by §9.5.1.** The record now has a definition
+site: §9.5.1 authors `inferno_maelstrom` as an evolution-exclusive `AbilityDef` (`id:
+"inferno_maelstrom"`), which is §9.6's option **(a)** — the option this section already marked
+preferred, for the reason it gave (`overrides` is only a delta over a base def, so option (b) would
+leave `areaDurationS`/`areaTickIntervalS`/`targetStrategy` with no definition site). The text below
+is retained as the record of the defect; the defect itself no longer stands, and `11` §5.5's
+`Must resolve` row for `recipe.outputAbilityDefId` is now satisfiable. **What was escalated, and
+why the escalation was correct at the time:** `outputAbilityDefId: "inferno_maelstrom"` (§9.5)
+named an ability that **no document defined as an `AbilityDef` record**: `grep -rn
+"inferno_maelstrom" docs/design/` returned this section, `11:105/336/461/465/484/490/514/518/525`
+and `10:306` — all of them *references*, none a definition. §9.1's own sentence anticipates the case (`must reference an ability that either already exists or is an evolution-exclusive output`), so the shape is not violated, but the MVP was **not authorable as written**: M3's registry load would fail `Must resolve` (`11` §5.5) with no `AbilityDef` to resolve to. Two ways to close it were stated, and this document did not presume the owner's choice: **(a)** author `inferno_maelstrom` as a real evolution-exclusive `AbilityDef` in `content/abilities/` — preferred, because `overrides` is only a *delta* over a base def (§9.3 step 3 merges over the base) and an absent base leaves `areaDurationS`/`areaTickIntervalS`/`targetStrategy` without a definition site; or (b) let the evolution output be a synthetic instance built from the ingredient's base def plus `overrides` alone, in which case §9.3 step 3 must say so and every field the overrides omit needs a stated default. **Escalated as an open question** (`AGENTS.md` §8 — a worker that hits silence stops and returns it), because it is an MVP-reachability defect, not a formatting one: as it stood the single required evolution could not be loaded. **Resolution (G4): option (a), authored in §9.5.1.** It was not a scope addition — `10` already declares `content/abilities/` holds these records and §9.5 already named this one as the output, so the design had committed to the record and only the record was missing. Option (a) was chosen over (b) on this section's own stated reason: it gives every overridden field a definition site rather than requiring a stated default for each omitted field.
 
 ---
 
@@ -1169,9 +1279,12 @@ without any creature-specific system branch.
 | Aquafin | `evo_deep_current` | `tide_lance @ 5` | `up_tide_attunement` | `projectile → aura`, Slow magnitude up + Freeze, `piercing → 0`, `self_centered` |
 | Thornback | `evo_rootnetwork` | `bramble_sweep @ 5` | `up_root_attunement` | `melee_arc → ground_zone`, `summon` rider, Earth element |
 
-`evo_inferno_maelstrom` is the **only** entry that exists today (§9.5); the other three are specified
-here and blocked by §11E.5. Each satisfies `R-10.12`'s shape (ingredients with `minLevel`, a required
-passive, non-empty behaviour `overrides`), and each changes `deliveryKind`, so none is a
+`evo_inferno_maelstrom` is the **only** entry that exists today (§9.5), and it is now **fully
+loadable**: its output ability is authored in §9.5.1, so its `recipe.outputAbilityDefId` resolves
+(`11` §5.5). The other three are specified here, each still needs an output `AbilityDef` no document
+defines, and they remain design-only per §11E.5. Each satisfies `R-10.12`'s shape (ingredients with
+`minLevel`, a required passive, non-empty behaviour `overrides`), and each changes `deliveryKind`,
+so none is a
 numbers-only evolution — the `11` §5.5 validator rule (*"`changedDimensions` empty (a magnitude-only
 evolution violates R-10.12)"*) is satisfiable for all four.
 
@@ -1524,11 +1637,17 @@ check that must be updated with them.
 ### 11E.5 Escalation that already exists and now blocks §11B.5 — the evolution output gap
 
 `04` §9.6 already raises that `recipe.outputAbilityDefId: "inferno_maelstrom"` has **no
-`AbilityDef` definition site** and that the MVP evolution therefore **cannot load**. That escalation
-now blocks **three** evolutions instead of one: §11B.5's `evo_cinderstorm`, `evo_deep_current` and
-`evo_rootnetwork` each need an output `AbilityDef` that no document defines. **Re-raised with the
-wider blast radius.** Until the owner rules on §9.6's options (a)/(b), **no creature's evolution path
-is authorable**, and §11B.5's recipes are design-only.
+`AbilityDef` definition site** and that the MVP evolution therefore **cannot load**.
+
+**Resolved for the MVP entry, still open for the other three (G4, 2026-10-30).** §9.5.1 now authors
+`inferno_maelstrom` as an evolution-exclusive `AbilityDef`, so the **one required MVP evolution**
+(§9.5, init brief §20.1) loads and M3's `Must resolve` (`11` §5.5) is satisfiable. That closes the
+MVP-reachability half of this escalation and **only** that half: §11B.5's `evo_cinderstorm`,
+`evo_deep_current` and `evo_rootnetwork` each still name an output `AbilityDef` that no document
+defines, and §11B.5 already marks them design-only pending §11E.5 and defer them as Phase-3 content
+(§14). Authoring those three outputs now would be **new scope** (`R-10.15` bounds the MVP's ability
+count and §11B.5 defers them), so this document does not author them; the escalation stands for
+them, narrowed to Phase-3 recipes.
 
 ---
 
