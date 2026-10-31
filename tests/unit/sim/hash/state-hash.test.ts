@@ -317,6 +317,21 @@ describe("sim/hash world-field classification is exhaustive over World (02 §2.2
     expect(WORLD_FIELD_PLACEMENT.run).toBe("step3-run");
     expect(WORLD_FIELD_PLACEMENT.budget).toBe("after-stores");
   });
+
+  it("the handles exclusion states what protects, not the false 'folded via stores' claim (D-M1)", () => {
+    // D-M1: the reason used to claim handle identity "is folded via the stores'
+    // rows". It is not — the store fold folds the occupied slot index and the
+    // `=hashed` field values, never `EntityTable.generations`. The reason must
+    // say the slot index is covered and that generations is not, so the residual
+    // blind spot is visible rather than a wrong justification under a
+    // type-enforced `excluded` classification.
+    const placement = WORLD_FIELD_PLACEMENT.handles;
+    expect(typeof placement).toBe("object");
+    const reason = (placement as { readonly excluded: string }).excluded;
+    expect(reason).toContain("slot index");
+    expect(reason).toContain("generations");
+    expect(reason).not.toContain("folded via the stores' rows");
+  });
 });
 
 describe("sim/hash hashedFields manifest covers every 02 §4.4 store (02 §7.4.1)", () => {
