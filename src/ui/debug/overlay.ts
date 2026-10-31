@@ -122,7 +122,9 @@ export function renderDebugOverlay(root: DebugDomRoot, vm: DebugViewModel): Debu
     panel(
       root,
       "entities vs caps (13 §3)",
-      vm.entities.map((e) => `${e.kind} ${e.count}/${e.cap}`),
+      vm.entities.map((e) =>
+        e.cap > 0 ? `${e.kind} ${e.count}/${e.cap}` : `${e.kind} ${e.count}`,
+      ),
     ),
   );
 

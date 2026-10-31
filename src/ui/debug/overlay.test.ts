@@ -119,6 +119,17 @@ describe("renderDebugOverlay — the dev overlay's real render path", () => {
     expect(text).toContain("(none)");
   });
 
+  it("renders an uncapped count without a misleading `/0`", () => {
+    const root = fakeRoot();
+    renderDebugOverlay(root, {
+      ...viewModel(),
+      entities: [{ kind: "entities", count: 3, cap: 0 }],
+    });
+    const text = root.childNodes[0]!.text().join("\n");
+    expect(text).toContain("entities 3");
+    expect(text).not.toContain("entities 3/0");
+  });
+
   it("replaces previous contents on re-render (never accumulates panels)", () => {
     const root = fakeRoot();
     renderDebugOverlay(root, viewModel());
