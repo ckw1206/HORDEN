@@ -161,4 +161,24 @@ describe("rule-coverage checker (15 §5)", () => {
     );
     expect(report.covered).toEqual(["R-5.8", "R-5.9", "R-5.10", "R-5.11"]);
   });
+
+  it("R-7.1–R-7.10 (T22): the health/death scope is fully covered against the real test tree", () => {
+    // Task 22 extends the existing checker (it does not fork it): all ten R-7
+    // IDs this task owns must each have a naming test. `report` is the same code
+    // path the standalone gate uses.
+    const report = reportFromDisk(repoRoot, { scope: (id) => id.startsWith("R-7.") });
+    expect(report.uncovered, `uncovered R-7 IDs: ${report.uncovered.join(", ")}`).toEqual([]);
+    expect(report.covered).toEqual([
+      "R-7.1",
+      "R-7.2",
+      "R-7.3",
+      "R-7.4",
+      "R-7.5",
+      "R-7.6",
+      "R-7.7",
+      "R-7.8",
+      "R-7.9",
+      "R-7.10",
+    ]);
+  });
 });

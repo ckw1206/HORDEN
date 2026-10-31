@@ -23,6 +23,7 @@
  */
 
 import { secondsToTicks } from "@/core/time";
+import { Pool } from "../ecs/pools/pool";
 
 /**
  * `R-5.14`'s "death rewards granted once" latch, `R-7.6`'s `DYING` window and
@@ -111,6 +112,46 @@ export function createHealth(): HealthRecord {
 }
 
 /**
+ * The health-record pool (`R-7.7`: "the `DYING` entity ... is pooled. Pooled
+ * entities have all components reset through the component's declared `reset()`").
+ * It reuses `sim/ecs/pools`' `Pool<T>` mechanism with `resetHealth` as the
+ * declared reset, so a slot handed back on despawn carries no stale health into
+ * its next user. Capacity is a `13` §5.5 tunable; a caller reads its size from
+ * there and passes it in.
+ */
+export class HealthPool {
+  private readonly pool: Pool<HealthRecord>;
+
+  constructor(capacity: number) {
+    this.pool = new Pool<HealthRecord>({
+      capacity,
+      create: createHealth,
+      reset: resetHealth,
+    });
+  }
+
+  /** Fixed capacity (`13` §5.5). */
+  get capacity(): number {
+    return this.pool.capacity;
+  }
+
+  /** Slots currently held (`13` §11.1). */
+  get liveCount(): number {
+    return this.pool.liveCount;
+  }
+
+  /** Take a reset record, or `null` at capacity (`13` §5.3). */
+  acquire(): HealthRecord | null {
+    return this.pool.acquire();
+  }
+
+  /** Return a despawned entity's record for reuse (`R-7.7`). */
+  release(record: HealthRecord): void {
+    this.pool.release(record);
+  }
+}
+
+/**
  * `R-7.5`: set the entity invulnerable until `untilTick` (exclusive). Used by the
  * dash, post-hit i-frames, spawn i-frames and boss phase i-frames; the caller
  * resolves `untilTick = nowTick + windowTicks`.
@@ -173,7 +214,11 @@ export function enterDying(record: HealthRecord, nowTick: number): void {
  * DoT (`bypassShield`) bypasses shields (`R-7.3`); the caller passes the flag so
  * a DoT instance absorbs nothing here and hits health directly.
  */
-export function absorbShield(record: HealthRecord, finalDamage: number, bypassShield: boolean): number {
+export function absorbShield(
+  record: HealthRecord,
+  finalDamage: number,
+  bypassShield: boolean,
+): number {
   if (bypassShield) return 0;
   const absorbed = Math.min(record.shield, finalDamage);
   record.shield -= absorbed;

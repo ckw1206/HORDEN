@@ -21,7 +21,9 @@
  */
 
 import type { EntityHandle } from "@/core/ecs";
+import { isActive } from "../combat";
 import type { Sim } from "../bootstrap";
+import { healthStoreFor } from "./health-system";
 import { phaseMask, type SystemDef } from "./system-def";
 
 /**
@@ -51,7 +53,14 @@ export function rebuildSpatialHash(sim: Sim): void {
   const transform = sim.world.stores.byName.get("Transform") as
     { forEachRow(fn: (index: number, row: Record<string, number>) => void): void } | undefined;
   if (transform === undefined) return;
+  const store = healthStoreFor(sim.world);
+  const nowTick = sim.world.tick;
   transform.forEachRow((index, row) => {
+    // R-7.6: a DYING (or invulnerable) entity is excluded from collision and its
+    // collider is disabled — it is not inserted into the broad phase, so no
+    // narrow-phase test can find it.
+    const record = store.peek(index as EntityHandle);
+    if (record !== undefined && !isActive(record, nowTick)) return;
     grid.insert(index as EntityHandle, row.x ?? 0, row.z ?? 0);
   });
 }

@@ -51,6 +51,7 @@ export {
   setInvulnerable,
   shouldEnterDying,
 } from "./health";
+export { HealthPool } from "./health";
 export type { HealthRecord } from "./health";
 export { HealthStore } from "./health-store";
 

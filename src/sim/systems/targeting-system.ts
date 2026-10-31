@@ -32,9 +32,11 @@ import {
   type TargetingQuery,
   type TargetingWorld,
 } from "../combat/targeting";
+import { isActive } from "../combat";
 import { createCandidateBuffer } from "../spatial";
 import type { Sim, TargetRequest } from "../bootstrap";
 import { rebuildSpatialHash } from "./collision-system";
+import { healthStoreFor } from "./health-system";
 import { phaseMask, type SystemDef } from "./system-def";
 
 export type { TargetRequest };
@@ -86,11 +88,18 @@ function targetingWorld(
     { get(index: number): Record<string, number> | undefined } | undefined;
   const health = sim.world.stores.byName.get("Health") as
     { get(index: number): Record<string, number> | undefined } | undefined;
+  const store = healthStoreFor(sim.world);
 
   return {
     grid: sim.world.spatialHash,
     buffer,
-    isAlive: (handle) => sim.world.handles.isAlive(handle),
+    // R-7.6: a DYING entity is excluded from targeting. `isAlive` is the hook the
+    // targeting service consults per candidate, so the exclusion lives here.
+    isAlive: (handle) => {
+      if (!sim.world.handles.isAlive(handle)) return false;
+      const record = store.peek(handle);
+      return record === undefined || isActive(record, sim.world.tick);
+    },
     matchesFilter: (handle, filter) => {
       const row = enemy?.get(handle as unknown as number);
       if (row === undefined) return false;

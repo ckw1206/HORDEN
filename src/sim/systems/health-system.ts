@@ -29,7 +29,7 @@ import type { GameEvent } from "@/core/events";
 import type { EntityHandle } from "@/core/ecs";
 import { TICKS_PER_SECOND } from "@/core/time";
 import type { Sim, World } from "../bootstrap";
-import { HealthStore, applyRegen, enterDying, shouldEnterDying } from "../combat";
+import { HealthStore, applyRegen, enterDying, isActive, shouldEnterDying } from "../combat";
 import { phaseMask, type SystemDef } from "./system-def";
 
 /** Per-world health stores, keyed by the world so no two sims share state. */
@@ -57,8 +57,9 @@ export function stepHealth(sim: Sim, dt: number): void {
   const store = healthStoreFor(world);
   const nowTick = world.tick;
   store.forEachAscending((handle, record) => {
-    // R-7.2: regen applies once per tick and never revives a dead entity.
-    applyRegen(record, dt);
+    // R-7.6: a DYING (or invulnerable) entity stops acting — it is excluded
+    // from the acting pass, so its regen does not run.
+    if (isActive(record, nowTick)) applyRegen(record, dt);
     // R-7.6: the tick health ≤ 0 is first observed, EntityDied fires and the
     // DYING clock starts. A later lethal hit in the window changes nothing.
     if (shouldEnterDying(record, nowTick)) {
