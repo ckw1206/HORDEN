@@ -50,7 +50,7 @@ class FakeElement implements DebugOverlayElement {
 }
 
 /** A DOM root whose `ownerDocument.createElement` mints a fresh FakeElement. */
-function fakeRoot(): DebugDomRoot & DebugOverlayElement {
+function fakeRoot(): FakeElement & { ownerDocument: DebugDomRoot["ownerDocument"] } {
   const root = new FakeElement();
   const ownerDocument = { createElement: (): DebugOverlayElement => new FakeElement() };
   return Object.assign(root, { ownerDocument });

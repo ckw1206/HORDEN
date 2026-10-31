@@ -6,11 +6,7 @@
 // non-vacuity half: a diff that returns a constant "no divergence" satisfies no
 // test, so the corruption case below must name a path — not merely be non-null.
 import { describe, expect, it } from "vitest";
-import {
-  firstDivergence,
-  hex64,
-  type DebugHashedField,
-} from "@/ui/debug/debug-view-model";
+import { firstDivergence, hex64, type DebugHashedField } from "@/ui/debug/debug-view-model";
 
 function trace(): DebugHashedField[] {
   return [
@@ -55,7 +51,11 @@ describe("firstDivergence — the hash-diff view (15 §3.2, 14 §6)", () => {
 
   it("reports a path whose value is unchanged but whose path moved", () => {
     const reordered = trace();
-    reordered[1] = { path: "store.Transform[3].pos.y", value: "1.5", system: "PlayerMovementSystem" };
+    reordered[1] = {
+      path: "store.Transform[3].pos.y",
+      value: "1.5",
+      system: "PlayerMovementSystem",
+    };
     const diff = firstDivergence(trace(), reordered);
     expect(diff?.path).toBe("store.Transform[3].pos.x");
   });

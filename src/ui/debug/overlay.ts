@@ -64,11 +64,7 @@ function fixed2(n: number): string {
 }
 
 /** Build a `<section>` with a heading and one line per row. */
-function panel(
-  root: DebugDomRoot,
-  title: string,
-  rows: readonly string[],
-): DebugOverlayElement {
+function panel(root: DebugDomRoot, title: string, rows: readonly string[]): DebugOverlayElement {
   const doc = root.ownerDocument;
   const section = doc.createElement("section");
   section.className = `${DEV_OVERLAY_MARKER}__panel`;
@@ -93,21 +89,13 @@ function panel(
  * is visible rather than silent (`AGENTS.md` §5: an unfinished affordance is
  * labelled, not hidden).
  */
-export function renderDebugOverlay(
-  root: DebugDomRoot,
-  vm: DebugViewModel,
-): DebugOverlayElement {
+export function renderDebugOverlay(root: DebugDomRoot, vm: DebugViewModel): DebugOverlayElement {
   const doc = root.ownerDocument;
   const container = doc.createElement("div");
   container.className = DEV_OVERLAY_MARKER;
   container.setAttribute("data-horden-dev-overlay", "true");
 
-  container.appendChild(
-    panel(root, "tick / hash", [
-      `tick ${vm.tick}`,
-      `hash ${vm.stateHash}`,
-    ]),
-  );
+  container.appendChild(panel(root, "tick / hash", [`tick ${vm.tick}`, `hash ${vm.stateHash}`]));
 
   container.appendChild(
     panel(
