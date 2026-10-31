@@ -45,6 +45,20 @@ describe("SpatialHashGrid (R-2.10)", () => {
     expect(got).not.toContain(2);
   });
 
+  it("R-2.10: an entry in an overlapping cell but outside the radius is excluded by the distance test", () => {
+    // (3, 3) floors into cell (0, 0), which the query rectangle for radius 1 at
+    // the origin overlaps — so the cell walk alone would return it. Only the
+    // squared-distance check removes it. This is the discriminating case for the
+    // radius predicate (a cell-only test would pass without it).
+    const grid = new SpatialHashGrid();
+    grid.insert(h(1), 0, 0);
+    grid.insert(h(2), 3, 3); // distance² = 18 > 1, same cell as the query origin
+
+    const out = grid.queryRadius(0, 0, 1, createCandidateBuffer());
+    const got = out.entries.slice(0, out.length).map((e) => idx(e.handle));
+    expect(got).toEqual([1]);
+  });
+
   it("R-2.11: query results are in ascending entity index regardless of insertion order", () => {
     const grid = new SpatialHashGrid();
     // Insert descending so a naive append would return them out of order.
