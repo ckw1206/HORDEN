@@ -32,28 +32,80 @@ const IR9_GLOBALS = [
   { name: "Date", message: "IR-9: sim/content must use core/time, not wall-clock Date." },
   { name: "performance", message: "IR-9: no wall-clock in sim/content." },
 ];
+// R-16.6 float policy, enforced as an ALLOW-LIST. The previous guard banned
+// seven literal `Math.<name>` spellings, which is a deny-list: `**`, `Math.log2`,
+// `Math.tanh`, `Math.cbrt`, `Math.expm1`, `Math.atanh` and every future member
+// passed it (measured 2026-10-31). R-16.6 is the inverse shape -- exactly
+// `sin`/`cos`/`atan2`/`sqrt` and the IEEE-754 basic operations are permitted,
+// everything else is not -- so the rule below flags **any** `Math.<name>` whose
+// name is not on the permitted list. A new `Math` member therefore fails by
+// default, which is the only direction that closes the class.
+//
+// The permitted list is R-16.6's permitted transcendentals plus the *exact*
+// operations and constants it leaves in scope: basic integer/compare/rounding
+// ops (`abs`, `floor`, `ceil`, `round`, `trunc`, `sign`, `min`, `max`) and the
+// constants (`PI`, `E`, `LN2`, `LN10`, `LOG2E`, `LOG10E`, `SQRT2`, `SQRT1_2`).
+// These are not transcendentals and R-16.6 does not forbid them; `src/sim`
+// legitimately uses `Math.min`/`Math.max`/`Math.floor`/`Math.round`/`Math.PI` on
+// per-tick paths today. Anything else -- `pow`, `exp`, `log`, `log2`, `log10`,
+// `log1p`, `expm1`, `tan`, `atan`, `asin`, `acos`, `sinh`/`cosh`/`tanh`,
+// `asinh`/`acosh`/`atanh`, `cbrt`, `hypot`, `fround`, `imul`, `clz32`,
+// `random` -- is rejected. `**` is rejected by its own selector below.
+const R166_ALLOWED_MATH = [
+  // R-16.6 permitted transcendentals.
+  "sin",
+  "cos",
+  "atan2",
+  "sqrt",
+  // Exact integer / compare / rounding operations.
+  "abs",
+  "floor",
+  "ceil",
+  "round",
+  "trunc",
+  "sign",
+  "min",
+  "max",
+  // Exact constants.
+  "PI",
+  "E",
+  "LN2",
+  "LN10",
+  "LOG2E",
+  "LOG10E",
+  "SQRT2",
+  "SQRT1_2",
+];
+const R166_ALLOWED_MATH_RE = R166_ALLOWED_MATH.join("|");
 const IR9_PROPERTIES = [
   "error",
+  // R-16.1: seeded RNG streams only. Kept here (and named again in IR9_SYNTAX)
+  // so the specific rule is reported with its own message; the R-16.6 allow-list
+  // also rejects it.
   { object: "Math", property: "random", message: "IR-9/R-16.1: use core/rng streams." },
   { object: "Date", property: "now", message: "IR-9: no wall-clock in sim/content." },
   { object: "performance", property: "now", message: "IR-9." },
-  // R-16.6 float policy -- the permitted transcendental set is exactly
-  // `sin`, `cos`, `atan2`, `sqrt`, and nothing else. These four were absent from
-  // this guard until 2026-10-31, and a `Math.hypot` in `src/sim/combat/targeting.ts`
-  // reached `dev` through a green gate as a result: the rule existed, cited
-  // R-16.6 by name, and had no check, which is precisely the failure mode
-  // AGENTS.md §3 names. `Math.pow` additionally has a legitimate content-load use
-  // (R-16.6's precomputed XP table), so it is banned here only in sim, which is
-  // per-tick code; the content-load exemption is the `src/content` override.
-  { object: "Math", property: "hypot", message: "R-16.6: forbidden in sim; use sqrt(x*x + z*z)." },
-  { object: "Math", property: "pow", message: "R-16.6: no Math.pow in sim; precompute a table." },
-  { object: "Math", property: "exp", message: "R-16.6: forbidden in sim." },
-  { object: "Math", property: "log", message: "R-16.6: forbidden in sim." },
-  { object: "Math", property: "tan", message: "R-16.6: forbidden in sim (sin/cos/atan2 only)." },
-  { object: "Math", property: "asin", message: "R-16.6: forbidden in sim (sin/cos/atan2 only)." },
-  { object: "Math", property: "acos", message: "R-16.6: forbidden in sim (sin/cos/atan2 only)." },
 ];
 const IR9_SYNTAX = [
+  // R-16.1: seeded RNG streams, never `Math.random` (its own message; the
+  // R-16.6 allow-list below also rejects it, but this names the rule).
+  {
+    selector: "MemberExpression[object.name='Math'][property.name='random']",
+    message: "IR-9/R-16.1: use core/rng streams, never Math.random.",
+  },
+  // R-16.6 as an allow-list: any `Math.<name>` not on the permitted list fails.
+  // A regex attribute selector is used so a *new* `Math` member is rejected by
+  // default rather than needing a new deny entry.
+  {
+    selector: `MemberExpression[object.name='Math'][property.name=/^(?!(${R166_ALLOWED_MATH_RE})$).*/]`,
+    message:
+      "R-16.6: only sin/cos/atan2/sqrt and exact ops/constants are permitted in sim; this Math member is not on the allow-list.",
+  },
+  // R-16.6: the `**` operator is `Math.pow` in disguise and is forbidden in sim.
+  {
+    selector: "BinaryExpression[operator='**']",
+    message: "R-16.6: `**` is forbidden in sim (same as Math.pow); precompute a table.",
+  },
   { selector: "NewExpression[callee.name='Audio']", message: "IR-9: no DOM audio in sim/content." },
   { selector: "NewExpression[callee.name='Image']", message: "IR-9: no DOM in sim/content." },
   {

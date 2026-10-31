@@ -62,8 +62,10 @@ export function cellIndex(coord: number): number {
 function cellKey(cellX: number, cellZ: number): number {
   // Cell coordinates are small integers; 2**20 per axis is far beyond any arena
   // (ARENA_EXTENT_MAIN is tens of metres). Packing keeps the key numeric so the
-  // Map is lookup-only and never iterated for a result.
-  return cellZ * 2 ** 20 + cellX;
+  // Map is lookup-only and never iterated for a result. `1 << 20` is the same
+  // exact integer as `2 ** 20`, written as a shift so it is plainly not the
+  // `**`/`Math.pow` form R-16.6 forbids in sim (value unchanged: 1048576).
+  return cellZ * (1 << 20) + cellX;
 }
 
 /**
