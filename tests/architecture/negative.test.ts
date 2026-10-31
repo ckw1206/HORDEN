@@ -10,7 +10,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { spawnSync } from "node:child_process";
 import { rmSync, writeFileSync } from "node:fs";
-import { importEdges, layerOf, type Edge, type Layer } from "./import-graph";
+import { importEdges, layerOf, sourceFiles, type Edge, type Layer } from "./import-graph";
 
 const PLANTED = "src/sim/__negative-check__.ts";
 const DEPCRUISE = "node_modules/.bin/depcruise";
@@ -50,9 +50,11 @@ describe("negative control -- a planted sim -> render import must fail", () => {
     const before = layerViolations(importEdges());
     expect(before, "an unmodified src/ tree must be violation-free").toEqual([]);
 
-    // Plant the forbidden edge and recompute the graph.
+    // Plant the forbidden edge and recompute the graph. `sourceFiles` skips
+// `__`-prefixed fixtures (so a plant cannot race an ordinary test run), so the
+// planted file is added to the file list explicitly.
     writeFileSync(PLANTED, 'import "@/render/scene";\nexport {};\n');
-    const after = layerViolations(importEdges());
+    const after = layerViolations(importEdges([...sourceFiles(), PLANTED]));
     expect(
       after.map((e) => `${e.from} -> ${e.to}`),
       "sim importing render is an IR-2 upward import and must be flagged",

@@ -48,13 +48,18 @@ function toPosix(p: string): string {
 }
 
 // Every TypeScript source file under `src`, repo-relative POSIX, sorted for determinism.
+// Files whose basename starts with `__` are negatives planted by the negative
+// control (or by a developer) and are excluded from the graph, so a planted
+// fixture can never race an ordinary test run that reads the tree.
 export function sourceFiles(root = "src"): string[] {
   const out: string[] = [];
   const walk = (dir: string): void => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       const full = join(dir, entry.name);
       if (entry.isDirectory()) walk(full);
-      else if (/\.tsx?$/.test(entry.name)) out.push(toPosix(relative(".", full)));
+      else if (/\.tsx?$/.test(entry.name) && !entry.name.startsWith("__")) {
+        out.push(toPosix(relative(".", full)));
+      }
     }
   };
   walk(root);
