@@ -34,6 +34,8 @@ export class SoAStore<F extends string> {
   private readonly columns: Map<F, Float64Array>;
   private occupancy: Uint8Array = new Uint8Array(0);
   private highWater = 0;
+  /** Single reusable row object handed to `forEachRow`, allocated once. */
+  private readonly scratch = {} as SoAFields<F>;
 
   constructor(fields: readonly F[]) {
     this.fields = fields;
@@ -74,6 +76,22 @@ export class SoAStore<F extends string> {
   *slots(): Iterable<number> {
     for (let index = 0; index < this.highWater; index++) {
       if (this.occupancy[index] === 1) yield index;
+    }
+  }
+
+  /**
+   * Sweep every occupied row in ascending slot-index order, allocating nothing
+   * (13-performance.md §5.4; AGENTS.md §4). `fn` receives the slot index and a
+   * single row object that is rewritten and re-handed for each row — do not
+   * retain it past the callback. This is the hot-path read; use `get` for a
+   * one-off object read on a cold path.
+   */
+  forEachRow(fn: (index: number, row: SoAFields<F>) => void): void {
+    const row = this.scratch;
+    for (let index = 0; index < this.highWater; index++) {
+      if (this.occupancy[index] !== 1) continue;
+      for (const field of this.fields) row[field] = this.columns.get(field)![index] ?? 0;
+      fn(index, row);
     }
   }
 

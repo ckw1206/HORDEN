@@ -33,6 +33,36 @@ describe("sim/ecs SoAStore", () => {
     expect([...store.slots()]).toEqual([]);
   });
 
+  // U1 (M1 Task 2 review): a per-tick sweep of 250 enemies + 900 projectiles
+  // must not allocate ~1000 short-lived JS objects. 13-performance.md §5.4 and
+  // AGENTS.md §4 require the SoA sweep path to be allocation-free.
+  //
+  // Technique chosen: capture the identity of the row handed to the visitor and
+  // assert every visit receives the *same* object. A per-row allocating sweep
+  // (the old `rows()`/`get()` path) hands out a fresh object per row, so the
+  // identity set has one entry per occupied row; an allocation-free sweep reuses
+  // one row object, so the identity set has exactly one entry. `performance.memory`
+  // was rejected: it is non-standard in the Node/V8 test runner and reports a
+  // coarse, GC-schedule-dependent number that cannot distinguish 1000 objects.
+  it("sweeps every occupied row without a per-row allocation (U1)", () => {
+    const store = new SoAStore(["v", "w"] as const);
+    for (let i = 0; i < 250; i++) store.set(i, { v: i, w: i * 2 });
+
+    const indices: number[] = [];
+    const rowIdentities = new Set<object>();
+    const values: number[] = [];
+    store.forEachRow((index, row) => {
+      indices.push(index);
+      rowIdentities.add(row);
+      values.push(row.v);
+      expect(row.w).toBe(index * 2);
+    });
+
+    expect(indices).toEqual(Array.from({ length: 250 }, (_, i) => i));
+    expect(values).toEqual(Array.from({ length: 250 }, (_, i) => i));
+    expect(rowIdentities.size).toBe(1);
+  });
+
   it("overwrites a slot in place without allocating a new row", () => {
     const store = new SoAStore(["v"] as const);
     store.set(1, { v: 1 });
