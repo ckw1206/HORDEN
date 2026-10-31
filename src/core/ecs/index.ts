@@ -1,7 +1,8 @@
 /**
  * `core/ecs` — entity handle packing, free-list allocator, `SparseSet`
- * (10-modules.md §3.2). Handle widths come from charter §2.2 / R-16.7:
- * `{ index: uint32, generation: uint16 }`, packed.
+ * (10-modules.md §3.2). The `EntityHandle` brand itself is owned by `core/ids`
+ * and re-exported here; its packed widths come from charter §2.2 / R-16.7:
+ * `{ index: uint32, generation: uint16 }`.
  *
  * Packing is `generation * 2**32 + index`. The high part is recovered with
  * arithmetic (`Math.floor(h / 2**32)`), not `h >>> 32`: JS bitwise operators
@@ -13,8 +14,9 @@
  * can never match a recycled slot.
  */
 
-/** Opaque packed entity handle: 32-bit index in the low bits, 16-bit generation above. */
-export type EntityHandle = number & { readonly __brand: "EntityHandle" };
+import type { EntityHandle } from "@/core/ids";
+
+export type { EntityHandle };
 
 /** The reserved handle meaning "no entity". Index 0, generation 0. */
 export const NULL_HANDLE: EntityHandle = 0 as EntityHandle;
