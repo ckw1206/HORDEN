@@ -61,6 +61,7 @@ export const ShockEffect: StatusEffectDef = {
   baseDurationTicks: SHOCK_DURATION_TICKS,
   tickIntervalTicks: null,
   tickFraction: 0,
+  defaultMagnitude: 0,
   stackInto: shockStackInto,
   onApply: shockOnApply,
 };

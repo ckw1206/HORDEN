@@ -51,6 +51,7 @@ export const PoisonEffect: StatusEffectDef = {
   baseDurationTicks: POISON_DURATION_TICKS,
   tickIntervalTicks: POISON_TICK_INTERVAL_TICKS,
   tickFraction: POISON_TICK_FRACTION,
+  defaultMagnitude: 0,
   stackInto: poisonStackInto,
   onTick: poisonOnTick,
 };

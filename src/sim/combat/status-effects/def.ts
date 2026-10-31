@@ -79,6 +79,12 @@ export interface StatusEffectDef {
    */
   readonly tickFraction: number;
   /**
+   * `R-8.3`'s default magnitude for a kind whose magnitude matters (Slow's
+   * `SLOW_DEFAULT_MAGNITUDE = 0.30`); `0` for every other kind. Data-driven so
+   * the container defaults a magnitude without branching on a kind.
+   */
+  readonly defaultMagnitude: number;
+  /**
    * `R-8.4` for this kind: given the instances of this kind already on the
    * target, resolve the incoming application. Implementations push/replace/evict
    * in `existing` and may return a *different* kind to apply (Freeze's immunity

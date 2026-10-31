@@ -202,7 +202,7 @@ export class StatusContainer {
       element: def.element ?? source.element,
       remainingTicks: def.baseDurationTicks,
       nextTickAt: def.tickIntervalTicks === null ? -1 : source.nowTick + def.tickIntervalTicks,
-      magnitude: source.magnitude ?? 0,
+      magnitude: source.magnitude ?? def.defaultMagnitude,
     };
     this.nextId += 1;
     return instance;
