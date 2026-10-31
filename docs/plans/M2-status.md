@@ -159,3 +159,64 @@ lint **0** · typecheck **0** · `test` **54 files / 505 tests** · `test:determ
 
 Registered systems, ascending and unique: **600** (targeting) · **800** (projectile) · **900**
 (collision) · **1000** (damage) · **1100** (status-effect).
+
+---
+
+## T22's worker never reported — so I verified its output myself, and found a second defect class
+
+T22's first worker wrote two commits and **stopped without reporting** (`reason: "stop"` in its event
+log — not a context limit, just a stop). `AGENTS.md` §2 is explicit: *"a stalled or truncated worker is
+a failed worker, whatever status it returned."* So I verified the artifact rather than its (absent)
+summary.
+
+**What was genuinely good.** lint **0**, typecheck **0**, **55 files / 536 tests**, and all ten `R-7.*`
+IDs have naming tests. `R-7.6`'s boundary test really does tick to `DEATH_DURATION_TICKS - 1` and assert
+alive, then to `DEATH_DURATION_TICKS` and assert gone — a real both-sides boundary test.
+
+**The defect I found by mutation.** I mutated the exported `deathWindowElapsed` helper's `>=` to `>`:
+
+```
+Tests  30 passed (30)      <- NOTHING FAILED
+```
+
+Then I mutated the **inline copy** in `cleanup-system.ts` (`nowTick < record.dyingUntilTick` → `<=`):
+
+```
+× R-7.6: the entity is NOT despawned at the death tick but exactly at DEATH_DURATION_TICKS
+```
+
+**So `R-7.6`'s boundary is pinned — but only in the duplicate.** `health.ts` exports `isDying` and
+`deathWindowElapsed` with the same rule; **no system calls either and no test references either**
+(grepped `src/` and `tests/`). The consequence is the worst kind of silent one: **a future edit to
+`health.ts` — the file a reader would naturally change — changes nothing at all.**
+
+That is simultaneously `AGENTS.md` §3's *"one file, one job"* and §4's *"a test that still passes when
+the implementation body is deleted is a defect"*, in the same artifact. **Dispatched as T22b** with the
+measurement above as its evidence.
+
+## A dead-export audit, and why most of it is NOT the same defect
+
+The T22 finding prompted a sweep of every exported `src/sim/combat/**` function that no other `src/`
+file calls — 18 of them. **Most are legitimate**, and the distinction matters:
+
+| Helper | Other `src/` callers | Test references | Verdict |
+|---|---|---|---|
+| `deathWindowElapsed`, `isDying` | **0** | **0** | **dead code + duplicated rule — the defect** |
+| `recomputeStatBlock` | 0 | **14** | legitimate: tested API whose consumer is M3's ability system |
+| `buildCandidates`, `emitSpread`, `clampToBounds`, … | 0 | several | legitimate: pure functions exercised directly by tests |
+
+**The rule I extracted: a zero-caller export is fine when a test calls it; it is a defect when the rule
+also exists a second time in a caller.** `recomputeStatBlock` will be consumed in M3; `deathWindowElapsed`
+was *already* duplicated by the only code that needed it.
+
+## Corrected state — worker self-reports vs my measurements
+
+**T22's report does not exist, so this table is entirely my own measurement:**
+
+| Claim | Measured |
+|---|---|
+| lint / typecheck | **0 / 0** |
+| `pnpm run test` | **55 files / 536 tests** |
+| `R-7.*` (all ten) covered | **yes** |
+| `R-7.6` boundary pinned | **yes — in `cleanup-system.ts`'s inline copy only** |
+| `health.ts`'s exported boundary helpers | **dead; unpinned; duplicated** → T22b |
