@@ -544,3 +544,35 @@ that failed narrowed a hole. The write-only rule took **four** attempts and only
 runtime**. `drain` took **two** and only held when the parameter became **required**. **And each time, the
 next hole was one step further out — from "the rule has no check", to "the check enumerates spellings", to
 "the guard is at the call site, not the mechanism".** Fix #2 above is that same step again.
+### The leak chain — CLOSED at `6765c6f`
+
+**Four attempts, each finding the hole one step further out.** Recorded in full because the *sequence* is
+the useful artifact:
+
+| Attempt | What it did | What the next round found |
+|---|---|---|
+| Round 2 | `StatusStore.remove` at the `finalizeDying` call site | the **destroy-queue** path frees slots too |
+| T38 | one shared `releaseEntity` for both paths + an enforced store enumeration | `drain`'s `release` was **optional** |
+| T39 | `release` **required**; bare free must be named `RELEASE_NOTHING` | `sim.world.handles.free(h)` bypassed the queue entirely |
+| **T40** | **`EntityTable.free` now *runs the release*** — freeing **is** releasing | — |
+
+**T40 chose option (b): make the wrong thing impossible rather than unreachable.** `EntityTable` is
+constructed with a required store-release callback, so a raw `free` releases the health and status stores
+*before* the slot is recycled. There is no longer a form of `free` that leaks.
+
+**Verified by me:**
+
+```
+$ sim.world.handles.free(h)  from sim code   -> does not compile
+$ a live handle freed via CleanupSystem's drain -> next occupant sees no statuses   (PASS)
+```
+
+### My own probe was wrong again — the third time, and the same shape
+
+My first probe against T40 reported the leak still present (`expected 1 to be +0`). **It was invalid:**
+it built a handle with `allocHandle(11, 0)` for a slot the table had **never allocated**, so
+`EntityTable.free`'s guard (`if (!this.isAlive(handle)) return false`) correctly refused it and nothing ran.
+
+**With a genuinely live handle from `handles.alloc()`, the probe passes.** The fix was never broken; my
+experiment could not distinguish the two hypotheses — **which is exactly `AGENTS.md` §6's control-variable
+rule, and the third time in M2 that my own verification instrument, not the code, was the defect.**
