@@ -64,16 +64,34 @@ export function setAbilitySlots(world: World, slots: AbilitySlots): void {
 }
 
 /**
+ * A per-instance target-existence answer (`R-5.6`). Injected rather than hard-
+ * wired so the firing path's `R-5.3` "while a valid target exists" clause has one
+ * source that the targeting pipeline can supply once it writes per-slot targets.
+ */
+export type TargetOracle = (instance: AbilityInstance) => boolean;
+
+/** Per-world target oracles. Absent means "read the tick's `Target` store". */
+const targetOracleByWorld = new WeakMap<object, TargetOracle>();
+
+/**
+ * Publish the target-existence oracle for `world`. The targeting wiring calls
+ * this once a per-slot `Target` store is the source; until then the default
+ * reads that store directly.
+ */
+export function setAbilityTargetOracle(world: World, oracle: TargetOracle): void {
+  targetOracleByWorld.set(world, oracle);
+}
+
+/**
  * The `AbilitySystem` descriptor (`02` §5.1/§5.3). Its `run` advances every
  * instance's cooldown while the run timer advances (`R-14.3`), then fires the
  * ready instances in `R-5.5` order — all of them on the same tick, because
  * `R-5.4` fixes no global cooldown.
  *
- * The target predicate is deliberately permissive here: a valid target exists
- * when the tick's targeting pass wrote a non-zero handle for the instance's slot
- * (`sim.targetRequests` → the `Target` store, `R-5.6`). With no targets in the
- * world the predicate is false and nothing fires — the honest `R-5.3` behaviour
- * ("while a valid target exists"), not a fabricated fire.
+ * The target predicate is the world's {@link TargetOracle} if one is published;
+ * otherwise it reads the tick's `Target` store for the instance's slot (`R-5.6`).
+ * With no targets the predicate is false and nothing fires — the honest `R-5.3`
+ * behaviour ("while a valid target exists"), not a fabricated fire.
  */
 export const AbilitySystem: SystemDef = {
   id: "AbilitySystem",
@@ -89,8 +107,12 @@ export const AbilitySystem: SystemDef = {
     tickAbilityCooldowns(slots, sim.world.run.phase, runTimerAdvances);
 
     // R-5.6: a valid target is a resolved handle for the instance's slot. The
-    // targeting pass (order 6) writes it before this system runs.
-    const firing = planFires(slots, (instance) => hasResolvedTarget(sim, instance));
+    // targeting pass (order 6) writes it before this system runs; when no
+    // per-slot Target store exists yet, the world's oracle (absent by default)
+    // decides. Both are read-side only — this classifies, it does not select.
+    const oracle = targetOracleByWorld.get(sim.world);
+    const hasTarget = oracle ?? ((instance: AbilityInstance) => hasResolvedTarget(sim, instance));
+    const firing = planFires(slots, hasTarget);
 
     // R-5.4/R-5.5: fire every ready instance this tick, in the order `planFires`
     // returned. `R-5.3`'s "since its last fire" anchor is re-set here.
