@@ -136,3 +136,171 @@ export type TargetStrategy =
   | "directional"
   | "ground_targeted"
   | "self_centered";
+
+/**
+ * The **upgrade effect** key union (`04` §7.3, `R-10.14`). Each member is one
+ * arm of the `UpgradeEffect` tagged union; the union itself lives in
+ * `content/upgrades` because each arm carries a different payload, and this
+ * list is the enumerable form a test iterates to prove the validator covers
+ * every arm.
+ *
+ * **Append-only** (`15` §5, `15` §6). A new effect kind appends a member here
+ * and an arm to `UpgradeEffect` — never an edit to an existing effect's payload.
+ */
+export type UpgradeEffectKind =
+  | "statModifier"
+  | "abilityUpgrade"
+  | "grantAbility"
+  | "grantPassive"
+  | "behaviourOverride"
+  | "grantTrigger"
+  | "evolution";
+
+/** The upgrade effect kinds as a runtime list, in `04` §7.3's table order. */
+export const UPGRADE_EFFECT_KINDS: readonly UpgradeEffectKind[] = [
+  "statModifier",
+  "abilityUpgrade",
+  "grantAbility",
+  "grantPassive",
+  "behaviourOverride",
+  "grantTrigger",
+  "evolution",
+];
+
+/**
+ * The **`grantTrigger` hook** union (`04` §7.3, `R-5.14`). A passive/upgrade
+ * attaches a `TriggerEffect` to one of these gameplay hooks; the sim resolves
+ * each hook at its `R-5.14` step. The member strings are the rulebook's own
+ * hook names, not new vocabulary.
+ */
+export type TriggerOn = "onHit" | "onKill" | "onDamaged" | "onLevelUp";
+
+/** The trigger hooks as a runtime list, in the order `04` §7.3 names them. */
+export const TRIGGER_HOOKS: readonly TriggerOn[] = ["onHit", "onKill", "onDamaged", "onLevelUp"];
+
+/**
+ * The **`statModifier.stat` key** union (`03` §4's stat-key table, `R-6.2`).
+ * The member strings are the exact `03` §4 keys a `StatModifier` feeds.
+ *
+ * **Design note — a duplicated declaration, recorded as a concern.** The same
+ * closed set is declared as `StatKey` in `sim/combat/stats.ts` (L2). A
+ * `content` record may not import L2 (`AGENTS.md` §3: downward-only), so the
+ * upgrade record's `statModifier.stat` cannot use that declaration, and this is
+ * the L1 declaration it types against. Two declarations of one closed set is
+ * the duplication `11` §11.4.5 warns about; reconciling them (moving the owner
+ * to `core`) is out of this task's write scope. T41 recorded the identical
+ * concern for `TargetStrategy`, and this task's report carries it forward.
+ */
+export type UpgradeStatKey =
+  | "maxHealthFlat"
+  | "maxHealthPct"
+  | "healthRegenPerSecond"
+  | "shieldMax"
+  | "shieldRegenPerSecond"
+  | "damageFlat"
+  | "damagePct"
+  | "elementPct"
+  | "abilityPct"
+  | "evolutionPct"
+  | "critChance"
+  | "critMultiplier"
+  | "damageReduction"
+  | "resistance"
+  | "moveSpeedPct"
+  | "pickupRadiusPct"
+  | "fortune"
+  | "healingEffectiveness"
+  | "statusResist"
+  | "poise";
+
+/** The `StatModifier` stat keys as a runtime list, in `03` §4's table order. */
+export const UPGRADE_STAT_KEYS: readonly UpgradeStatKey[] = [
+  "maxHealthFlat",
+  "maxHealthPct",
+  "healthRegenPerSecond",
+  "shieldMax",
+  "shieldRegenPerSecond",
+  "damageFlat",
+  "damagePct",
+  "elementPct",
+  "abilityPct",
+  "evolutionPct",
+  "critChance",
+  "critMultiplier",
+  "damageReduction",
+  "resistance",
+  "moveSpeedPct",
+  "pickupRadiusPct",
+  "fortune",
+  "healingEffectiveness",
+  "statusResist",
+  "poise",
+];
+
+/**
+ * The **evolution override dimension** union (`04` §9, `R-10.12`'s *"not simply
+ * damage"* rule). `11` §5.5's `changedDimensions` field machine-checks that an
+ * evolution overrides at least one of these behavioural dimensions — an
+ * evolution that changes only `baseDamage` is rejected. The members are `11`
+ * §5.5's own list.
+ */
+export type EvolutionDimension =
+  | "deliveryKind"
+  | "shape"
+  | "motion"
+  | "status"
+  | "projectileCount"
+  | "area"
+  | "trigger"
+  | "summon"
+  | "element";
+
+/** The evolution dimensions as a runtime list, in `11` §5.5's order. */
+export const EVOLUTION_DIMENSIONS: readonly EvolutionDimension[] = [
+  "deliveryKind",
+  "shape",
+  "motion",
+  "status",
+  "projectileCount",
+  "area",
+  "trigger",
+  "summon",
+  "element",
+];
+
+/**
+ * The **synergy tag** vocabulary (`R-10.13`, `04` §10.1). The eight build
+ * archetypes' tags; `synergyTags` on an upgrade must be a subset of these (or
+ * empty), and they weight an offer without ever gating eligibility.
+ */
+export type SynergyTag =
+  | "element:fire"
+  | "element:water"
+  | "element:lightning"
+  | "element:earth"
+  | "element:shadow"
+  | "element:physical"
+  | "crit"
+  | "summon"
+  | "sustain"
+  | "mobility"
+  | "area"
+  | "dot"
+  | "multiElement";
+
+/** The synergy tags as a runtime list, in `04` §10.1's order. */
+export const SYNERGY_TAGS: readonly SynergyTag[] = [
+  "element:fire",
+  "element:water",
+  "element:lightning",
+  "element:earth",
+  "element:shadow",
+  "element:physical",
+  "crit",
+  "summon",
+  "sustain",
+  "mobility",
+  "area",
+  "dot",
+  "multiElement",
+];
