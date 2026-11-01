@@ -37,6 +37,7 @@ export type {
 export {
   compareBySlotThenDefId,
   isTriggerReady,
+  isUltimateUsable,
   multiHitTickOffsets,
   orderActiveInstances,
   planFires,
@@ -57,3 +58,12 @@ export {
   setAbilityTargetOracle,
 } from "./ability-system";
 export type { TargetOracle } from "./ability-system";
+
+export { SUMMON_FACTION, SummonRegistry, expireSummons, summonRegistryFor } from "./summon";
+export type {
+  SummonDestroySink,
+  SummonFaction,
+  SummonSpec,
+  SummonState,
+  SummonTargetFilter,
+} from "./summon";

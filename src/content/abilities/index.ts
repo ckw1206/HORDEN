@@ -45,6 +45,8 @@ export {
   SLOTS_PASSIVE_MAX,
   SLOTS_ULTIMATE,
   ULTIMATE_COOLDOWN_S,
+  ULTIMATE_KEY,
+  SUMMON_MAX_ACTIVE,
 } from "./constants";
 
 // The individual records, so a consumer (or a test) can name a def directly.

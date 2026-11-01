@@ -39,6 +39,7 @@
 import type { Sim, World } from "../bootstrap";
 import { phaseMask, runTimerAdvances, type SystemDef } from "../systems/system-def";
 import { planFires, tickAbilityCooldowns } from "./firing";
+import { expireSummons, summonRegistryFor } from "./summon";
 import type { AbilityInstance } from "./instance";
 import type { AbilitySlots } from "./slots";
 
@@ -101,6 +102,13 @@ export const AbilitySystem: SystemDef = {
   phaseMask: phaseMask("RUN_ACTIVE"), // 02 §5.4: RUN_ACTIVE only
   needsRender: false,
   run(sim: Sim): void {
+    // R-5.16: advance every summon's lifetime and queue the expired ones for the
+    // CleanupSystem drain (the normal free path). This runs whether or not a
+    // loadout exists, so a summon already spawned is never stranded. No new
+    // system: the summon lifetime is swept here, as 02 §4.4 says ("swept by
+    // ability/AI").
+    expireSummons(summonRegistryFor(sim.world), sim.world.queues.destroy);
+
     const slots = abilitySlotsFor(sim.world);
     if (slots === null) return;
 

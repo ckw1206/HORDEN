@@ -28,3 +28,18 @@ export const ABILITY_LEVEL_MAX_EVOLVED = 6;
 
 /** `R-5.15` — the MVP reference ultimate cooldown, in seconds. */
 export const ULTIMATE_COOLDOWN_S = 30.0;
+
+/**
+ * `R-5.15` — the default key that triggers the ultimate. The rule fixes the
+ * default as `R`; the L3 input service (not yet built) binds a key to the
+ * `INPUT_BUTTON.ULTIMATE` action (`core/input`) and this constant is the one
+ * declaration of the default, so a rebind UI has a single site to read.
+ */
+export const ULTIMATE_KEY = "R";
+
+/**
+ * `R-5.16` — the global cap on simultaneous summons. Spawning beyond the cap
+ * replaces the oldest summon (`R-5.16`); summons do not count toward the enemy
+ * concurrency cap (`R-11.14`) and do not drop loot.
+ */
+export const SUMMON_MAX_ACTIVE = 6;
