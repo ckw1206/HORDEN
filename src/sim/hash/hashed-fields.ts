@@ -27,6 +27,8 @@ import type { StoreName } from "@/sim/ecs";
 import type { World } from "@/sim/bootstrap";
 import type { RunProgression } from "@/sim/progression";
 import type { AbilitySlots } from "@/sim/abilities";
+import { foldRecordFields } from "./record-fold";
+import { APPLIED_COUNT_FOLD, ORB_FOLD, STAT_MODIFIER_FOLD } from "./record-folds";
 
 export { HASH_STORE_ORDER } from "./store-order";
 export type { HashStoreName } from "./store-order";
@@ -356,26 +358,23 @@ export const RUN_PROGRESSION_PLACEMENT = {
   },
   appliedCounts: {
     hashed: true,
-    // Flat primitive array: id, count, id, count, … in list order (R-2.11).
-    reader: (run: RunProgression) => run.appliedCounts.flatMap((entry) => [entry.id, entry.count]),
+    // Field-wise from APPLIED_COUNT_FOLD, keyed by AppliedUpgradeCount, so a new
+    // field on the entry is a compile error until classified (task 55, Fix 2).
+    reader: (run: RunProgression) =>
+      run.appliedCounts.flatMap((entry) => foldRecordFields(entry, APPLIED_COUNT_FOLD)),
   },
+  // Verdict (Fix 2 enumeration): `appliedSelections` is a `number[]` — a
+  // primitive array, not a record folded field-by-field. There is no inner field
+  // to add, so no manifest is needed; the array is folded directly (step 4).
   appliedSelections: { hashed: true, reader: (run: RunProgression) => run.appliedSelections },
   modifiers: {
     hashed: true,
-    // Each modifier flattened in its declared field order (03 §4); optional
-    // fields fold a null marker so adding one cannot be invisible.
+    // Field-wise from STAT_MODIFIER_FOLD, keyed by StatModifier. The fold order
+    // is the manifest's explicit tuple, not a hand-written list — a field added
+    // to StatModifier is a compile error until classified (task 55, Fix 2; the
+    // defect reviewer 98 found: probe98a was invisible to the old list).
     reader: (run: RunProgression) =>
-      run.modifiers.flatMap((m) => [
-        m.id,
-        m.sourceKind,
-        m.sourceId,
-        m.stat,
-        m.element ?? null,
-        m.op,
-        m.value,
-        m.stackGroup ?? null,
-        m.expiresAtTick ?? null,
-      ]),
+      run.modifiers.flatMap((m) => foldRecordFields(m, STAT_MODIFIER_FOLD)),
   },
   nextModifierId: { hashed: true, reader: (run: RunProgression) => run.nextModifierId },
   banished: { hashed: true, reader: (run: RunProgression) => run.banished },
@@ -384,9 +383,8 @@ export const RUN_PROGRESSION_PLACEMENT = {
   essenceEarned: { hashed: true, reader: (run: RunProgression) => run.essenceEarned },
   orbs: {
     hashed: true,
-    // Each orb flattened in its declared field order (R-9.2).
-    reader: (run: RunProgression) =>
-      run.orbs.flatMap((orb) => [orb.value, orb.magnetState, orb.x, orb.y, orb.z]),
+    // Field-wise from ORB_FOLD, keyed by OrbState (task 55, Fix 2).
+    reader: (run: RunProgression) => run.orbs.flatMap((orb) => foldRecordFields(orb, ORB_FOLD)),
   },
   playerX: { hashed: true, reader: (run: RunProgression) => run.playerX },
   playerY: { hashed: true, reader: (run: RunProgression) => run.playerY },
