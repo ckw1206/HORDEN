@@ -41,7 +41,7 @@ import type { Vec3 } from "@/core/math";
 import type { SimClock } from "@/core/time";
 import { EntityTable } from "./ecs/entity";
 import { DestroyQueue } from "./ecs/lifecycle";
-import { DamageQueue, createM2ComponentStores } from "./combat";
+import { DamageQueue, createM2ComponentStores, storeReleaseForWorld } from "./combat";
 import { SpatialHashGrid } from "./spatial";
 
 /**
@@ -93,6 +93,12 @@ export interface RunState {
  * The `SparseSet<EntityMeta>` of `02` §2.2's `handles` row — index/generation
  * and the free-list (R-16.7). T2 shipped this as `EntityTable`; bootstrap
  * consumes it, it does not redeclare it.
+ *
+ * **A free is a release (T40).** `bootstrapSim` constructs the table with
+ * `storeReleaseForWorld`, so `world.handles.free(handle)` releases the handle's
+ * per-entity stores before the slot is recycled (`R-7.7`, `R-8.1`) — there is no
+ * reachable free that skips the release. Before T40 the world's table was a bare
+ * `new EntityTable()`, and `world.handles.free(handle)` leaked silently.
  */
 export type EntityHandles = EntityTable;
 
@@ -199,7 +205,7 @@ export interface World {
   run: RunState;
   /** The SoA/AoS component stores (§4.4). */
   stores: ComponentStores;
-  /** Index/generation + free-list (R-16.7). */
+  /** Index/generation + free-list; a free is a store release (T40, R-16.7). */
   handles: EntityHandles;
   /** The five named stream states (R-16.1). */
   rng: RngStreams;
@@ -296,7 +302,7 @@ function emptyInputFrame(): InputFrame {
 export function bootstrapSim(deps: SimDeps): World {
   const { rng, content, config } = deps;
 
-  return {
+  const world: World = {
     tick: 0,
     run: {
       phase: INITIAL_PHASE,
@@ -306,7 +312,10 @@ export function bootstrapSim(deps: SimDeps): World {
       regionIndex: 0,
     },
     stores: { byName: createM2ComponentStores() },
-    handles: new EntityTable(),
+    // The table frees through the world's store release (T40): `free` releases
+    // the handle's per-entity stores before the slot is recycled, so a direct
+    // `world.handles.free(handle)` releases rather than leaks.
+    handles: new EntityTable(storeReleaseForWorld(() => world)),
     rng: rng.create(config.runSeed),
     spatialHash: new SpatialHashGrid(),
     pools: { kinds: [] },
@@ -315,6 +324,7 @@ export function bootstrapSim(deps: SimDeps): World {
     input: emptyInputFrame(),
     contentVersion: content.contentVersion,
   };
+  return world;
 }
 
 /**

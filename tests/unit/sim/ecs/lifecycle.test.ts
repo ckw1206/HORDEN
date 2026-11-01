@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EntityTable } from "@/sim/ecs";
+import { EntityTable, RELEASE_NO_STORES } from "@/sim/ecs";
 import { DestroyQueue, RELEASE_NOTHING } from "@/sim/ecs";
 
 // 02 §4.3: despawn is two-phase. `destroy(handle)` queues; `drain(...)` applies
@@ -12,7 +12,7 @@ import { DestroyQueue, RELEASE_NOTHING } from "@/sim/ecs";
 // argument. Production passes `releaseEntity`.
 describe("sim/ecs DestroyQueue", () => {
   it("queues a handle without freeing its slot mid-tick", () => {
-    const table = new EntityTable();
+    const table = new EntityTable(RELEASE_NO_STORES);
     const queue = new DestroyQueue();
     const h = table.alloc();
     queue.destroy(h);
@@ -22,7 +22,7 @@ describe("sim/ecs DestroyQueue", () => {
   });
 
   it("frees slots only when drained — the documented point", () => {
-    const table = new EntityTable();
+    const table = new EntityTable(RELEASE_NO_STORES);
     const queue = new DestroyQueue();
     const h = table.alloc();
     queue.destroy(h);
@@ -33,7 +33,7 @@ describe("sim/ecs DestroyQueue", () => {
   });
 
   it("drains in FIFO queue order so the apply order is the request order", () => {
-    const table = new EntityTable();
+    const table = new EntityTable(RELEASE_NO_STORES);
     const queue = new DestroyQueue();
     const a = table.alloc();
     const b = table.alloc();
@@ -45,7 +45,7 @@ describe("sim/ecs DestroyQueue", () => {
   });
 
   it("ignores a stale queued handle rather than double-freeing the slot", () => {
-    const table = new EntityTable();
+    const table = new EntityTable(RELEASE_NO_STORES);
     const queue = new DestroyQueue();
     const stale = table.alloc();
     // Queue the SAME handle twice in one drain: the second free must be a no-op,
@@ -61,7 +61,7 @@ describe("sim/ecs DestroyQueue", () => {
   });
 
   it("does not grow the free list across repeated destroy/alloc cycles", () => {
-    const table = new EntityTable();
+    const table = new EntityTable(RELEASE_NO_STORES);
     const queue = new DestroyQueue();
     for (let i = 0; i < 500; i++) {
       const h = table.alloc();
