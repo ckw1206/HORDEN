@@ -661,3 +661,55 @@ running the **whole** command set rather than the subset a change appears to tou
 
 **It is also the fifth time in this session that my own instrument — not the code — was the defect:** three
 invalid probes, and now a cleanup that silently disabled three of the six gate commands.
+
+
+---
+
+## Round 1 closed at `d3619cf` — every finding fixed, and I verified each fix
+
+**Integrated gate:** lint **0** · typecheck **0** · **109 files / 909 tests** · determinism **36** ·
+depcruise **0** · build **0**.
+
+| Finding | Severity | Disposition | Verified by |
+|---|---|---|---|
+| F1 `applyUpgrade` unreachable | **blocker** | **fixed** T51 | restoring the pre-fix no-op **fails 3 tests** |
+| F2 XP banked at the cap | medium | **fixed** T52 | cap-crossing cases tested |
+| F3 `R-10.8` guard had no failing test | low | **fixed** T52 | removing the guard **fails 2 tests** |
+| F4 `R-9.13` keys on an unset phase | medium | **documented** | O-4; `05` §3.5 amended |
+| F91-1 synergy weighted twice | medium | **upheld → C-8** | `04` §8.2 step 2 amended |
+| F91-2 `streamAfter` divergence | low | **upheld** | recorded |
+| F91-3 offer draw not replayed | low | **upheld** | see round 2 |
+| F91's correction to my C-5 premise | — | **upheld, my error** | corrected in the adjudication |
+
+**No finding was rejected.** That is unusual and worth noting: **every round-1 finding was real**, including
+one that falsified a premise in my own adjudication.
+
+### T52 fixed `R-9.7` the right way
+
+**It did not invent a currency.** The excess converts through the **existing** `RunProgression.essenceEarned`
+field that the pre-existing `R-9.6` at-cap branch already wrote. **It then stated the remaining gap
+precisely:** there is still no Essence *spend* sink, and `R-9.11`'s `essence` effect member remains
+undefined — **out of scope, and owned by whichever milestone first spends Essence.**
+
+**That is the distinction the brief asked for: a stated partial is a finding; a fabricated currency is a
+defect.**
+
+### What I verified myself, rather than accepting
+
+- **F1:** restored `applySelection: () => {}` (the pre-fix no-op) → **3 tests fail**, including the exact
+  regression T51 wrote. The fix is real and the test would have caught the original defect.
+- **F3:** `if (false && appliedCountOf(state, def.id) >= def.maxLevel)` → **2 tests fail.** The guard is now
+  protected.
+- **Both my mutation attempts failed to apply at first** (a guard pattern that did not match, a manifest
+  shape I assumed). **I read the source back and corrected the pattern** rather than trusting the green run —
+  which is exactly the trap that produced five false "confirmed" results in M2.
+
+### Round 2 is running
+
+Three reviewers dispatched as a batch against one frozen revision, on the slices round 1 did not reach:
+**the round-1 fixes themselves (adversarially)**, **the production seam end-to-end**, and **the
+offer/determinism seam**.
+
+**Round 2's first slice is the fixes.** §9 does not exempt a fix from review — and in M2 the round-2 closure
+was premature precisely because I had personally verified the two fixes that round 3 then broke. **My
+verification is not a substitute for an independent reviewer's.**
