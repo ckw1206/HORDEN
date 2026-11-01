@@ -25,6 +25,16 @@
  * closed by `WORLD_FIELD_PLACEMENT`'s own `satisfies Record<keyof World, …>`, so a
  * new member is a compile error there rather than a row here.
  *
+ * **What remains open (named, not hidden).** The checks close the set of **named
+ * sites** and tie the manifest-bearing ones to the fold's imports. They do **not**
+ * close a projection that reads named fields inside a file the fold never routes
+ * through a manifest and that no exception row names — the compiler cannot see
+ * "some code reads named fields", and only the store design list and the fold's
+ * own imports are independently enumerated. A projection added inside a reader
+ * (for example a sub-projection computed in `RUN_PROGRESSION_PLACEMENT`'s reader)
+ * is therefore visible to review, not to the build unless it is given a manifest
+ * or an exception row. This is the residual `AGENTS.md` §6 requires be stated.
+ *
  * **Why the store rows are mostly exceptions.** 19 of the 21 `02` §4.4 store rows
  * have **no interface in the codebase** at M3 (the stores are not built);
  * declaring them would be a placeholder module for the future (`AGENTS.md` §5).

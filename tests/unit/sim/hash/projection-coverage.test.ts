@@ -10,14 +10,26 @@
  * **This file.** It ties `projection-sites.ts` to the design's own lists — the 21
  * `02` §4.4 store rows and the 13 `02` §2.2 `World` members, read from disk
  * through the existing `design-hash-transcription` parsers, which are not authored
- * by the party being checked. A store or member the design names but the
- * enumeration omits (or vice versa) fails here, so the enumeration cannot silently
- * fall behind the class. It also asserts every `"typed"` verdict names a real,
- * loaded manifest and every `"exception"` carries a non-empty reason, so no site
- * is a bare name.
+ * by the party being checked. A store the design names but the enumeration omits
+ * (or vice versa) fails the store test here; a `World` member is closed instead by
+ * `WORLD_FIELD_PLACEMENT`'s `satisfies Record<keyof World, …>`, and this file
+ * checks that the `worldMembers` row exists and is non-vacuous. It also asserts
+ * every `"typed"` verdict names a real, loaded manifest and every `"exception"`
+ * carries a non-empty reason, so no site is a bare name.
+ *
+ * **Task 57.** The non-store site set is now a closed union
+ * (`Record<ProjectionSiteName, …>`), and this file adds the second half: it scans
+ * the fold's own modules (`hashed-fields.ts`, `state-hash.ts`) for the
+ * `*_FOLD`/`*_PLACEMENT` identifiers the code names and asserts set equality with
+ * `PROJECTION_MANIFESTS`, both directions, so a manifest the fold imports but the
+ * enumeration never recorded fails a test. It also pins `"typed"` verdicts to
+ * `PROJECTION_MANIFESTS` (Fix 4). See the file docstring of `projection-sites.ts`
+ * for what stays open (a projection that never becomes a manifest or an exception
+ * row).
  *
  * Non-vacuity (`AGENTS.md` §6) is asserted, not assumed: the parsers' counts (21,
- * 13) are checked, and the tests fail if a count collapses.
+ * 13) are checked, the manifest scan must find exactly 8, and the tests fail if a
+ * count collapses.
  */
 
 import { describe, expect, it } from "vitest";
