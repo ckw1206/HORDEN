@@ -11,9 +11,11 @@
  *
  * Determinism (AGENTS.md §4). No `Map`/`Set`/object-key iteration decides a
  * gameplay result: modifiers are iterated from the input **array** in ascending
- * `id`, and the two strongest-wins groups are resolved with an explicit
- * array scan, never by `Object.keys` order. No allocation happens on a read path
- * beyond the block a caller asked for.
+ * `id` (the caller's responsibility, R-16.4, enforced by
+ * `assertModifiersAscending`), and the two strongest-wins groups are resolved
+ * with an explicit array scan, never by `Object.keys` order. No allocation
+ * happens on a read path beyond the block a caller asked for — in particular the
+ * fold no longer copies and sorts the modifier list.
  */
 
 import type { Element } from "@/core/content-enums";
@@ -212,6 +214,30 @@ function poolFor(
 }
 
 /**
+ * `R-16.4` — the precondition the fold relies on instead of sorting: `modifiers`
+ * must be in **ascending `id`** order, which is the fixed accumulation order.
+ * `addStatModifier` (`sim/upgrades/apply`) upholds it by assigning ids from the
+ * run's monotonic `nextModifierId` as it pushes, so production callers satisfy
+ * it by construction.
+ *
+ * The check is O(n), allocates nothing, and throws on the first out-of-order
+ * pair. Without it a caller handing over an unsorted list would get a different
+ * float-accumulation order — a silent `R-16.5` hash divergence rather than a
+ * loud failure. It runs inside {@link recomputeStatBlock} so the guarantee is
+ * enforced where it is consumed, not merely documented.
+ */
+export function assertModifiersAscending(modifiers: readonly StatModifier[]): void {
+  for (let i = 1; i < modifiers.length; i += 1) {
+    if (modifiers[i - 1]!.id > modifiers[i]!.id) {
+      throw new RangeError(
+        `recomputeStatBlock: modifiers must be in ascending id order (R-16.4); ` +
+          `index ${i - 1} has id ${modifiers[i - 1]!.id} after id ${modifiers[i]!.id}`,
+      );
+    }
+  }
+}
+
+/**
  * Assemble a `StatBlock` from a base and an ordered modifier list
  * (`03` §4 assembly order). The fold order — content base → run upgrades → meta
  * pool — is expressed by the caller's `id` assignment (`R-15.9`, `R-18.15`);
@@ -219,12 +245,22 @@ function poolFor(
  * clamp the stage inputs exactly as `R-6.3`/`R-6.4`/`R-6.5` require.
  *
  * Purity (R-6.10): the same `(base, modifiers)` yields a bit-identical block.
- * Modifiers are copied and sorted by `id` first, so the caller's array order
- * cannot change the arithmetic for distinct ids, and equal ids keep their
- * relative order (a stable sort on a monotonic key).
+ *
+ * **No copy and no sort (R-16.4, `AGENTS.md` §4 — no allocation on the update
+ * hot path).** `modifiers` is **required to be in ascending `id` order**, which
+ * `R-16.4` fixes as the accumulation order and `addStatModifier`
+ * (`sim/upgrades/apply`) upholds by assigning `nextModifierId` monotonically as
+ * it pushes. The fold therefore iterates the caller's array directly. The
+ * previous `[...modifiers].sort(...)` copied and sorted the list **on every
+ * call** — including one per tick while an orb exists, from
+ * `ExperienceSystem` → `derivedStatBlock` — which was a per-tick allocation on
+ * the update hot path. The order guarantee moved to the one insertion site.
+ * `assertModifiersAscending` (below) makes a violation loud rather than a silent
+ * float-accumulation divergence.
  */
 export function recomputeStatBlock(base: StatBase, modifiers: readonly StatModifier[]): StatBlock {
-  const ordered = [...modifiers].sort((a, b) => a.id - b.id);
+  assertModifiersAscending(modifiers);
+  const ordered = modifiers;
 
   const maxHealthFlat =
     (base.maxHealthFlat ?? 0) + poolFor(ordered, "maxHealthFlat", undefined, "flat");

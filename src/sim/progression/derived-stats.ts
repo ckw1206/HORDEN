@@ -19,10 +19,12 @@
  * no caller changes.
  *
  * Determinism (`AGENTS.md` §4): `recomputeStatBlock` folds modifiers in
- * ascending `id` over the run's array — no `Map`/`Set`, no key order, no
- * allocation beyond the block. This is an **on-demand** read (assembled when a
- * screen is built or the collection step runs), not a per-tick recompute, so it
- * allocates off the per-tick hot path.
+ * ascending `id` order over the run's array — no `Map`/`Set`, no key order, no
+ * copy and no sort (the list is already ascending by construction, R-16.4). The
+ * only allocation is the returned `StatBlock` literal. This is reached per tick
+ * by `ExperienceSystem` while an orb exists (the collection step reads the
+ * effective pickup radius), so it must stay allocation-free apart from that
+ * block.
  *
  * Layer: L2 (`sim`), importing `sim/combat` (`recomputeStatBlock`, `StatBase`)
  * downward only.
