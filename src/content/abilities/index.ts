@@ -20,6 +20,7 @@ import { bulwarkTide } from "./bulwark-tide";
 import { cinderBolt } from "./cinder-bolt";
 import { flameNova } from "./flame-nova";
 import { frostShard } from "./frost-shard";
+import { infernoMaelstrom } from "./inferno-maelstrom";
 import { pyreCataclysm } from "./pyre-cataclysm";
 import { stoneEruption } from "./stone-eruption";
 import { tideLance } from "./tide-lance";
@@ -52,6 +53,7 @@ export { bulwarkTide } from "./bulwark-tide";
 export { cinderBolt } from "./cinder-bolt";
 export { flameNova } from "./flame-nova";
 export { frostShard } from "./frost-shard";
+export { infernoMaelstrom } from "./inferno-maelstrom";
 export { pyreCataclysm } from "./pyre-cataclysm";
 export { stoneEruption } from "./stone-eruption";
 export { tideLance } from "./tide-lance";
@@ -59,7 +61,12 @@ export { umbralDarts } from "./umbral-darts";
 export { verdantMaw } from "./verdant-maw";
 export { voltaicArc } from "./voltaic-arc";
 
-/** Every authored ability record, in declaration order. */
+/**
+ * Every authored ability record, in declaration order. Includes the three
+ * ultimates (`04` §3.2) and the evolution-exclusive output `inferno_maelstrom`
+ * (`04` §9.5.1); the MVP *standard* count (`R-10.15`) is measured over the
+ * catalogue by the count test, not hardcoded here.
+ */
 export const ABILITY_DEFS: readonly AbilityDef[] = [
   cinderBolt,
   tideLance,
@@ -72,6 +79,7 @@ export const ABILITY_DEFS: readonly AbilityDef[] = [
   pyreCataclysm,
   bulwarkTide,
   verdantMaw,
+  infernoMaelstrom,
 ];
 
 /**

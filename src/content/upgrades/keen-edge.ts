@@ -1,0 +1,26 @@
+/**
+ * `keen_edge` — the crit passive (`04` §7.6). One of the five MVP passives
+ * (`R-10.15`). It adds crit chance and crit multiplier through the R-6.3 path.
+ */
+
+import type { UpgradeDef } from "./types";
+
+export const keenEdge: UpgradeDef = {
+  id: "keen_edge" as UpgradeDef["id"],
+  name: "Keen Edge",
+  description: "Critical strikes land more often and bite deeper.",
+  iconId: "ico_keen_edge",
+  category: "Passive",
+  rarity: "Rare",
+  maxLevel: 8,
+  compatibleTags: ["any"],
+  synergyTags: ["crit"],
+  prerequisites: [],
+  excludes: [],
+  uniquePerRun: false,
+  effects: [
+    { kind: "statModifier", stat: "critChance", mode: "flat", value: 0.05 },
+    { kind: "statModifier", stat: "critMultiplier", mode: "flat", value: 0.1 },
+  ],
+  fallback: false,
+};
