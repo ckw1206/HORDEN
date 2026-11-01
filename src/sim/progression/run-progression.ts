@@ -25,6 +25,7 @@
  */
 
 import type { GameEvent } from "@/core/events";
+import type { StatModifier } from "@/sim/combat";
 import { PLAYER_LEVEL_CAP, XP_ORB_VALUE_TO_ESSENCE } from "./constants";
 import { xpToNext } from "./xp-curve";
 import { dropCountFor, orbValueAtSpawn, stepOrbMagnetAndPickup, type OrbState } from "./xp-orb";
@@ -50,6 +51,25 @@ export interface AppliedUpgradeCount {
 /** `R-9.8` — the level-up sub-FSM's state (`05` §3.1). */
 export type LevelUpState = "LU_IDLE" | "LU_GRACE" | "LU_PRESENT" | "LU_APPLY" | "LU_EXIT";
 
+/**
+ * The outcome of one level-up, as the `R-9.8` FSM's required `applySelection`
+ * seam (`level-up.ts`) sees it (`R-9.8`, `R-9.10`, `R-9.13`):
+ *
+ * - `apply` — a candidate was selected; `R-10.11`'s `applyUpgrade` runs.
+ * - `skip` — `R-9.10`'s skip; the level is consumed with no upgrade (the Essence
+ *   award itself is a later milestone).
+ * - `discard` — `R-9.13`: death ended the level-up before a selection.
+ *
+ * Declared here (not in `level-up.ts`) with `RunProgression` because it is the
+ * shape of {@link RunProgression.pendingLevelUpSelection}, following the
+ * `AppliedUpgradeCount` precedent: the state module declares it, so the FSM
+ * imports it downward and there is no cycle.
+ */
+export type LevelUpSelection =
+  | { readonly kind: "apply"; readonly upgradeDefId: string }
+  | { readonly kind: "skip" }
+  | { readonly kind: "discard" };
+
 /** The optional event sink {@link awardXp} publishes through (`02` §8.2). */
 export type EmitEvent = (event: GameEvent) => void;
 
@@ -68,8 +88,29 @@ export interface RunProgression {
   levelUpState: LevelUpState;
   /** `R-9.8` — ticks elapsed in `LU_GRACE` (`LEVEL_UP_GRACE_TICKS`). */
   graceTicksElapsed: number;
+  /**
+   * `R-9.8` — the selection delivered to the open `LU_PRESENT` overlay, read by
+   * the FSM at `LU_APPLY` and cleared there. This is the explicit, named
+   * selection source (`deliverLevelUpSelection`); no input path reaches the FSM
+   * yet, so the seam is written by a caller (a test, or a later milestone's L3
+   * input service) rather than fabricated here.
+   */
+  pendingLevelUpSelection: LevelUpSelection | null;
   /** `R-10.11` — per-run applied counts keyed by `upgradeDefId`. */
   appliedCounts: AppliedUpgradeCount[];
+  /**
+   * `R-10.11` — the selection ids already applied this run (the idempotence
+   * guard's key; `sim/upgrades/apply`'s `appliedSelections`).
+   */
+  appliedSelections: number[];
+  /**
+   * `R-10.11`/`R-10.7` — the run's in-run stat modifiers in application order,
+   * the input `recomputeStatBlock` (`03` §4) folds. Persisted on the run so two
+   * applications accumulate rather than each starting from an empty list.
+   */
+  modifiers: StatModifier[];
+  /** `R-16.4` — the next monotonic modifier id (`03` §4 fold order). */
+  nextModifierId: number;
   /** `R-9.10` — upgrade ids banished this run. */
   banished: string[];
   /** `R-9.10` — rerolls remaining this run. */
@@ -94,7 +135,11 @@ export function createRunProgression(): RunProgression {
     pendingLevelCount: 0,
     levelUpState: "LU_IDLE",
     graceTicksElapsed: 0,
+    pendingLevelUpSelection: null,
     appliedCounts: [],
+    appliedSelections: [],
+    modifiers: [],
+    nextModifierId: 1,
     banished: [],
     rerollsRemaining: 0,
     banishesRemaining: 0,
@@ -156,11 +201,42 @@ function emitXpAwarded(
  * level-up is **discarded**. The queue is cleared, the FSM returns to `LU_IDLE`
  * and the banked XP toward an unearned level is not applied (it dies with the
  * run, R-9.7). The caller then advances the session to `RUN_RESULTS`.
+ *
+ * **Reachability (task 51, honest statement).** `R-9.13` keys on `RUN_RESULTS`,
+ * and **nothing in `src/` sets that phase yet** — verified by `grep -rn
+ * "RUN_RESULTS" src`: every hit is a type member, a mask bit, or a comment; no
+ * assignment exists. The run-ending transition (health reaching zero →
+ * `RUN_RESULTS`) is the M5 death/results milestone's. So this discard is
+ * unit-testable but **unreachable in production until M5 lands**. It is not
+ * "working"; it is wired and waiting. The `LevelUpSystem` observes the discard
+ * the tick the phase is `RUN_RESULTS`, so M5 needs only to set the phase.
  */
 export function discardLevelUp(run: RunProgression): void {
   run.pendingLevelCount = 0;
   run.levelUpState = "LU_IDLE";
   run.graceTicksElapsed = 0;
+  run.pendingLevelUpSelection = null;
+}
+
+/**
+ * `R-9.8`/`05` §3.2 — deliver the player's selection to the open level-up
+ * overlay: `LU_PRESENT --candidate selected--> LU_APPLY`. This is the explicit,
+ * named selection source the FSM's `applySelection` seam reads at `LU_APPLY`
+ * (task 51). It is a no-op unless the FSM is in `LU_PRESENT`, so a stray call
+ * cannot reopen or re-apply a level-up.
+ *
+ * **No input path reaches this yet.** The L3 input service and `R-9.10`'s
+ * reroll/banish/skip are later milestones; until one lands, this function *is*
+ * the seam — the projection/UI (or a test) calls it with the chosen candidate.
+ * It is deliberately not an input system (`R-9.8` and `05` §3.4 own the
+ * contract; the UI never mutates sim state directly).
+ */
+export function deliverLevelUpSelection(run: RunProgression, selection: LevelUpSelection): void {
+  if (run.levelUpState !== "LU_PRESENT") return;
+  run.pendingLevelUpSelection = selection;
+  // 05 §3.2: the selection moves LU_PRESENT -> LU_APPLY; the effect applies at
+  // the start of the next tick's LU_APPLY step.
+  run.levelUpState = "LU_APPLY";
 }
 
 /**
