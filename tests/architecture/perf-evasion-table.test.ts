@@ -11,7 +11,7 @@
 // (`4242`) is reachable from the evasion's result. The runtime rows run against a
 // **real `createSim().perf`**, so the property under test is production's.
 import { describe, expect, it } from "vitest";
-import { compileEvasion } from "./perf-read-guard";
+import { compileEvasion, COMPILER_TEST_TIMEOUT_MS } from "./perf-read-guard";
 import { createSim, type Sim } from "@/sim";
 import type { SimDeps } from "@/sim";
 
@@ -188,5 +188,5 @@ describe("R-16.3 evasion table — typecheck verdict and runtime leak (T37 Fix 1
       }
     `);
     expect(computed.ok, "the real sink rejects a computed non-literal key").toBe(false);
-  }, 30_000);
+  }, COMPILER_TEST_TIMEOUT_MS);
 });

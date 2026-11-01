@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compileEvasion, type Evasion } from "./perf-read-guard";
+import { COMPILER_TEST_TIMEOUT_MS, compileEvasion, type Evasion } from "./perf-read-guard";
 
 /**
  * The `PerfCounters` write-only rule, enforced **structurally** (`13` §11.2/§11.4,
@@ -112,13 +112,13 @@ describe("PerfCounters write-only — structural enforcement (13 §11.2, R-16.3)
         result.ok,
         `evasion "${evasion.name}" compiled clean — the sink did not stop it:\n${result.output}`,
       ).toBe(false);
-    });
+    }, COMPILER_TEST_TIMEOUT_MS);
   }
 
   it("does not reject the legitimate write path (the over-broad direction)", () => {
     const result = compileEvasion(LEGAL_WRITE.source);
     expect(result.ok, `a legal write was rejected:\n${result.output}`).toBe(true);
-  });
+  }, COMPILER_TEST_TIMEOUT_MS);
 
   it("pins the real Sim.perf to the write-only sink (the type Sim actually exposes)", () => {
     // `Sim["perf"]` is the sink, so a read through a real `Sim` is a type error —
@@ -141,5 +141,5 @@ describe("PerfCounters write-only — structural enforcement (13 §11.2, R-16.3)
       }
     `);
     expect(write.ok, `Sim.perf rejected a legal write:\n${write.output}`).toBe(true);
-  });
+  }, COMPILER_TEST_TIMEOUT_MS);
 });
