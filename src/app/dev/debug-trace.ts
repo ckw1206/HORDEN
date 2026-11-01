@@ -5,9 +5,10 @@
  * The hash itself is opaque: two diverging runs produce two different 64-bit
  * digests and nothing more. `15` §3.2's hash-diff view exists to make a
  * divergence *nameable* — "names the first diverging field between two tapes".
- * This module walks the **same domain, in the same order** `sim/hash/state-hash`
- * folds, and emits one `{ path, value, system }` entry per field, so two traces
- * can be compared field-by-field.
+ * This module walks the **same domain** `sim/hash/state-hash` folds, and emits
+ * one `{ path, value, system }` entry per field, so two traces can be compared
+ * field-by-field. Its order is the fold's own manifest order (the one nuance in
+ * the seed position is noted below).
  *
  * **Single owner of the order.** The order and domain are not restated here:
  * this module imports `HASH_STORE_ORDER`/`hashedFieldsFor` (per-store), and
@@ -97,10 +98,15 @@ function readWorldPath(world: World, path: WorldFieldPath): unknown {
 }
 
 /**
- * Build the ordered `R-16.5` trace of a world at one tick. The order mirrors
- * `stateHash`: content seed, tick, each store (ascending entity index, each
- * `=hashed` field), the remaining `World` members the manifest folds (run state,
- * budget), the progression row, the ability slots, then the RNG streams.
+ * Build the ordered `R-16.5` trace of a world at one tick. The domain is the
+ * same as `stateHash`'s: every `World` member the manifest folds (tick, the run
+ * state, the budget, the content version, the RNG streams), each store at
+ * ascending entity index with its `=hashed` fields, the progression row, then the
+ * ability slots. The order is the manifest's own (`WORLD_FIELD_FOLD_ORDER` for the
+ * `World` members, then stores, progression, slots), so `contentVersion` — which
+ * `stateHash` folds as the *seed*, before the tick — is emitted where the manifest
+ * declares it; the diff view compares path sets and per-path values, not the seed
+ * offset.
  *
  * **The domain is the fold's own manifests, walked — not a hand-written list
  * here** (task 57, Fix 3). Before task 57 this function hand-listed the paths it
