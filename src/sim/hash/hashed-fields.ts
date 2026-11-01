@@ -315,7 +315,10 @@ export const RUN_STATE_PLACEMENT = {
   phase: { hashed: true, path: "phase" },
   runTimeS: { hashed: true, path: "runTimeS" },
   outcome: { hashed: true, path: "outcome" },
-  runSeed: { hashed: false, excluded: "R-1.2 seed: the RNG origin, re-fed from the tape, not state" },
+  runSeed: {
+    hashed: false,
+    excluded: "R-1.2 seed: the RNG origin, re-fed from the tape, not state",
+  },
   regionIndex: { hashed: true, path: "regionIndex" },
 } as const satisfies Record<keyof RunState, RunStateFieldPlacement>;
 
@@ -346,12 +349,11 @@ type RunStatePathTail = PathTail<(typeof WORLD_FIELD_PLACEMENT)["run"]["paths"][
  * hashed, or a path added to `run.paths`, makes one side differ and this resolves
  * to `never`, so the binding below fails to compile.
  */
-type RunStatePlacementAgreesWithFold =
-  HashedRunStateField extends RunStatePathTail
-    ? RunStatePathTail extends HashedRunStateField
-      ? true
-      : never
-    : never;
+type RunStatePlacementAgreesWithFold = HashedRunStateField extends RunStatePathTail
+  ? RunStatePathTail extends HashedRunStateField
+    ? true
+    : never
+  : never;
 
 /**
  * A consumed binding making the `RunState` check load-bearing: `true` only while

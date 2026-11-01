@@ -51,3 +51,5 @@ export {
   SUMMON_ROW_FULLY_CLASSIFIED,
 } from "./store-row-coverage";
 export { FNV1A64_OFFSET_BASIS, FNV1A64_PRIME } from "./fnv1a64";
+export { NON_STORE_PROJECTION_SITES, STORE_ROW_SITES } from "./projection-sites";
+export type { ProjectionVerdict } from "./projection-sites";
