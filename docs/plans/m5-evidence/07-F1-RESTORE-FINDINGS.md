@@ -361,3 +361,63 @@ Every match was a **doc comment naming the token to record its absence** — whi
 The second row is the one that matters: without it, "the check passes now" would be indistinguishable from "the check stopped working." The probe was appended to a file I then restored from a `.bak`, and `git diff` confirms the restoration.
 
 **Note the shape this shares with §6:** I have now fixed this same class five times. The pattern is not carelessness at one site — it is that **prose and checks are written by different authors at different times, and nothing keeps them in sync**. §7.1's comment *justified* a violation; §7.2's comments *described* compliance and were punished for it. Both would have been prevented by the check reading the code rather than the text.
+
+---
+
+## 8. Two rulebook constants have no L1 declaration site (found by M5-T3, verified)
+
+`m5-stage` flagged this rather than silently absorbing it, which is the right call and the reason it is recorded here.
+
+**Measured:**
+
+| constant | rulebook | `export const` in `src/` | L1 (`content/balance`) site? |
+|---|---|---|---|
+| `PORTAL_CHARGE_TIME_S = 1.5` | `01-core-rules.md:864` (table), `:40` (R-1.9) | **0** → created by M5-T3 at the L2 site | **no** |
+| `ESSENCE_REGION_CLEAR = 20` | `01-core-rules.md:693` (R-13.7), `:42` (R-1.10) | 1 (M5-T3's) | **no** |
+| `REGION_CLEAR_AWARD_COUNT = 2` | — (**0** doc references) | 1 (M5-T3's) | n/a |
+
+**The first two are a genuine gap; the third is not.** `REGION_CLEAR_AWARD_COUNT` is derived from `R-1.10`'s *prose* ("exactly twice"), not from a named rulebook constant — so declaring it at the use site is correct, and it is that constant's definition site. Naming it is the right move: it makes `R-1.10`'s arithmetic assertable by name instead of by magic `2`.
+
+**The first two belong in `content/balance` and are a relocation candidate.** `PORTAL_CHARGE_TIME_S` is in the rulebook's constant table at `:864` alongside values that *do* have L1 homes, so its absence is an inconsistency in the existing layout rather than a judgement M5 made. It currently lives in `sim/stage/stage-fsm.ts`, which is L2 — so a second consumer would have to import upward or copy it, which is the `ARENA_WALL_HEIGHT_M` failure mode waiting to happen again.
+
+**Not fixed, and why.** `src/content/**` was outside M5-T3's write scope, and by the time I had the finding the content worker had been retired. Moving it is a small change but it is **not reversible-free**: it edits a module whose tests another worker had just verified, and §8 prefers the smallest reversible option *at the time the choice is made*. The honest disposition is: **recorded as a required follow-up with the measured evidence, flagged in the handoff as an open item the coordinator can close at M6 or accept knowingly.** It is not a gate blocker — `R-1.9`'s value is correct and asserted; only its *address* is wrong.
+
+**The generalisation.** This is the same shape as §6 and §7.1, from the opposite direction: §7.1 was a constant declared *twice*, this is a constant declared at the *wrong layer*. Both come from the same missing check — nothing resolves "every named rulebook constant has exactly one declaration site, at the layer that owns it." That is precisely what `AR-1` (task-13) is being written to make mechanical, and this table is evidence for why it is worth having: **the name-based AR-1 would NOT catch this case**, because `PORTAL_CHARGE_TIME_S` is declared exactly once. Catching it needs a *second* check keyed on the rulebook's constant table rather than on the code. Recording that bound now, so AR-1 is not later cited as covering it.
+
+---
+
+## 9. Adjudications (2026-11-01 09:00)
+
+Two decisions raised by workers, resolved against the design rather than by preference.
+
+### 9.1 `m5-survival`: leave the M4 director's two dead fields, or wire them?
+
+**Decision: leave them. No M4 edit. The cadence is driven from above.**
+
+`m5-survival` found that `spawn-director.ts` **declares** `nextSurvivalBossAtS` and `bossCycleIndex` (`06` §7.8) but M4's frozen body **advances neither** — verified at `a5f7f1f`, where the only occurrences are the interface declaration (`:91`, `:93`) and the initialiser (`:212`, `:213`). No reader, no writer. `SURVIVAL_BOSS_PERIOD_S` was imported nowhere in `sim/`. So `R-1.12`'s periodic boss and its cycle order were **declared state with no behaviour**.
+
+The worker filled the gap in a **new file** (`survival-cadence.ts`) and seeded `createSurvivalCadenceState(director?)` from the director's own fields, so `06` §7.8 remains the shape's owner (§1: owner wins, consumer conforms). It then stopped rather than adding a call inside M4's frozen per-tick body, and offered (a) drive from the session/stage layer, or (b) a dedicated M4 review round.
+
+**Why (a).** `15-roadmap.md` §6's M5 write scope reads:
+
+> `src/sim/spawn/**` **(the Survival cadence only — see the serialization note in §6)**
+
+and its Deliverables row reads *"**Survival mode's cadence** — `SURVIVAL_ELITE_PERIOD_S`, `SURVIVAL_BOSS_PERIOD_S` and the Survival spawn-budget multipliers of `01` R-1.12 — with its own run-termination condition."* The narrowing is explicit, `stepSurvivalBossCadence` is exported as a standalone step function, and `M5-KICKOFF.md` §3 makes any rewrite of `src/sim/spawn/**` a serialization-point breach requiring a review round **on M4's code**. Option (b) buys nothing M5 needs and spends a review round to get it.
+
+**Implementation consequence, so it is not lost:** the director's two fields stay dead *inside the director* while a parallel owner computes the same cadence. That is a real smell and it is recorded rather than smoothed over. The wiring belongs to `task-7` (M5-T6), which already owns the tick-loop integration: it must call `stepSurvivalBossCadence` alongside `stepSpawnDirector` in the `RUN_ACTIVE` path for `mode === "survival"`, and **not** edit the director's body. If a later milestone wants the fields to be live in the director, that is an M4-review matter with its own round.
+
+### 9.2 `m5-stage`: `PORTAL_CHARGE_TIME_S` / `ESSENCE_REGION_CLEAR` have no L1 site
+
+**Decision: accepted as a recorded gap, not fixed in M5.** Full evidence in §8. `R-1.9`'s value is correct and asserted; only its *address* is wrong (L2 instead of L1). Moving it edits a module another worker had just verified, and the two rulebook constants are a small, self-contained relocation that M6 can take with the constant-table check. **This does not block M5's gate.**
+
+### 9.3 `m5-session`: a second writer of `world.run.phase`
+
+**Decision: accepted as a finding; it belongs to task-7, not to a new task.**
+
+`src/sim/systems/level-up-system.ts:232` writes `sim.world.run.phase` directly (`setPhase: (phase) => { sim.world.run.phase = phase; }`), so a `SessionFsm` constructed before that write holds a stale `currentPhase`. The worker **did not hide this and did not claim a sync that does not exist** — it wrote a test that *pins* the stale behaviour and documents it, which is the right disposition for a defect in a file it does not own.
+
+`task-7` already owns `registry.ts`/`step.ts`/`bootstrap.ts` and is the integration point where `SessionFsm` meets a real `World`. Making the FSM the single writer of `run.phase` is part of that integration, not a separate task. **Added to task-7's brief.**
+
+### 9.4 The pattern across all three
+
+Each of these is the same question — *who owns this state?* — asked at a different site: a declared-but-unadvanced field (§9.1), a value at the wrong layer (§9.2), and a second writer of one field (§9.3). All three were **found by workers running checks, reported rather than absorbed, and adjudicated against the design.** None was smoothed over. That is `AGENTS.md` §8 working as intended, and it is worth noting because the milestone's earlier defects were all the *opposite*: a claim written without checking, at a site that did not own the thing claimed.

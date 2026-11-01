@@ -72,3 +72,23 @@ export {
   Promotion,
 } from "./elite-promotion";
 export type { PromotionCode } from "./elite-promotion";
+
+// `R-1.12`'s **Survival cadence** — the periodic boss and its cycle order. M5's
+// claim on this module is narrowed to this slice by `15` §6's serialization note,
+// so it lives in its own file and `spawn-director.ts` (M4, frozen) is unedited.
+export {
+  createSurvivalBossAdvance,
+  createSurvivalCadenceState,
+  stepSurvivalBossCadence,
+  stepSurvivalEliteCadence,
+  survivalBossDue,
+  survivalBossEnrageAfterS,
+  survivalBossForCycleIndex,
+  survivalBossOrderHead,
+  survivalEliteCadenceConstants,
+} from "./survival-cadence";
+export type {
+  SurvivalBossAdvance,
+  SurvivalBossCycleId,
+  SurvivalCadenceState,
+} from "./survival-cadence";
