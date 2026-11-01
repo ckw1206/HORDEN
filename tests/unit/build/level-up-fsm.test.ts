@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   advanceLevelUpFsm,
   createRunProgression,
+  deliverLevelUpSelection,
   LEVEL_UP_GRACE_TICKS,
   type LevelUpContext,
+  type LevelUpSelection,
 } from "@/sim/progression";
 import type { LevelUpState } from "@/sim/progression";
 
@@ -28,6 +30,7 @@ interface Harness {
     | "RUN_RESULTS";
   offeredLevels: number[];
   offered: number;
+  applied: LevelUpSelection[];
 }
 
 function makeCtx(): Harness {
@@ -35,6 +38,7 @@ function makeCtx(): Harness {
     phase: "RUN_ACTIVE",
     offeredLevels: [],
     offered: 0,
+    applied: [],
     ctx: null as unknown as LevelUpContext,
   };
   h.ctx = {
@@ -46,6 +50,11 @@ function makeCtx(): Harness {
       h.offered += 1;
       h.offeredLevels.push(0);
       return [];
+    },
+    // Required (task 51): the context cannot be built without it, so this test
+    // records every outcome the FSM routes here.
+    applySelection: (_run, selection) => {
+      h.applied.push(selection);
     },
   };
   return h;
@@ -93,10 +102,13 @@ describe("sim/progression level-up FSM", () => {
     for (let i = 0; i < LEVEL_UP_GRACE_TICKS + 1; i += 1) advanceLevelUpFsm(run, h.ctx);
     expect(run.levelUpState).toBe<LevelUpState>("LU_PRESENT");
 
-    // A selection advances LU_PRESENT -> LU_APPLY -> LU_EXIT -> LU_PRESENT.
-    run.levelUpState = "LU_APPLY";
+    // R-9.8/05 §3.2: the delivered selection moves LU_PRESENT -> LU_APPLY.
+    deliverLevelUpSelection(run, { kind: "apply", upgradeDefId: "up_attr_damage" });
+    expect(run.levelUpState).toBe<LevelUpState>("LU_APPLY");
     advanceLevelUpFsm(run, h.ctx); // applies, -> LU_EXIT
     expect(run.levelUpState).toBe<LevelUpState>("LU_EXIT");
+    // The required seam received exactly the delivered selection.
+    expect(h.applied).toEqual([{ kind: "apply", upgradeDefId: "up_attr_damage" }]);
     advanceLevelUpFsm(run, h.ctx); // queue remains (1) -> LU_PRESENT directly
     expect(run.levelUpState).toBe<LevelUpState>("LU_PRESENT");
     expect(run.pendingLevelCount).toBe(1);
@@ -104,12 +116,25 @@ describe("sim/progression level-up FSM", () => {
     expect(h.offered).toBe(2);
   });
 
+  it("R-9.8/R-9.13: a level-up left in LU_APPLY with no delivered selection is a discard, not a silent no-op", () => {
+    // The production path always delivers a selection or discards at
+    // RUN_RESULTS; this asserts the FSM's fallback if a caller does neither:
+    // the required seam is still called (so it cannot be skipped), with the
+    // honest R-9.13 discard.
+    const h = makeCtx();
+    const run = createRunProgression();
+    run.pendingLevelCount = 1;
+    run.levelUpState = "LU_APPLY";
+    advanceLevelUpFsm(run, h.ctx);
+    expect(h.applied).toEqual([{ kind: "discard" }]);
+  });
+
   it("R-9.8: the last unspent level returns the session to RUN_ACTIVE", () => {
     const h = makeCtx();
     const run = createRunProgression();
     run.pendingLevelCount = 1;
     for (let i = 0; i < LEVEL_UP_GRACE_TICKS + 1; i += 1) advanceLevelUpFsm(run, h.ctx);
-    run.levelUpState = "LU_APPLY";
+    deliverLevelUpSelection(run, { kind: "apply", upgradeDefId: "up_attr_damage" });
     advanceLevelUpFsm(run, h.ctx); // -> LU_EXIT
     advanceLevelUpFsm(run, h.ctx); // queue empty -> LU_IDLE, RUN_ACTIVE
     expect(run.levelUpState).toBe<LevelUpState>("LU_IDLE");
@@ -126,5 +151,22 @@ describe("sim/progression level-up FSM", () => {
     advanceLevelUpFsm(run, h.ctx);
     expect(h.phase).toBe("LEVEL_UP");
     expect(run.levelUpState).toBe<LevelUpState>("LU_GRACE");
+  });
+
+  it("R-9.8: deliverLevelUpSelection is a no-op unless the FSM is in LU_PRESENT", () => {
+    const h = makeCtx();
+    const run = createRunProgression();
+    run.pendingLevelCount = 1;
+
+    // LU_IDLE: nothing to select.
+    deliverLevelUpSelection(run, { kind: "apply", upgradeDefId: "up_attr_damage" });
+    expect(run.levelUpState).toBe<LevelUpState>("LU_IDLE");
+    expect(run.pendingLevelUpSelection).toBeNull();
+
+    // LU_GRACE: still open, not yet presenting.
+    advanceLevelUpFsm(run, h.ctx);
+    deliverLevelUpSelection(run, { kind: "apply", upgradeDefId: "up_attr_damage" });
+    expect(run.levelUpState).toBe<LevelUpState>("LU_GRACE");
+    expect(run.pendingLevelUpSelection).toBeNull();
   });
 });

@@ -12,13 +12,14 @@ export { XP_CURVE, xpToNext } from "./xp-curve";
 export {
   awardXp,
   createRunProgression,
+  deliverLevelUpSelection,
   discardLevelUp,
   spawnXpOrbs,
   stepOrbCollection,
 } from "./run-progression";
-export type { EmitEvent, LevelUpState, RunProgression } from "./run-progression";
+export type { EmitEvent, LevelUpSelection, LevelUpState, RunProgression } from "./run-progression";
 export { advanceLevelUpFsm } from "./level-up";
-export type { LevelUpContext } from "./level-up";
+export type { LevelUpContext, SessionPhase } from "./level-up";
 export { startRunLoadout } from "./loadout";
 export { ensureProgression, progressionFor } from "./world-progression";
 export {

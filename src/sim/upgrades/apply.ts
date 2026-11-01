@@ -88,6 +88,15 @@ export interface UpgradeApplicationState {
 export interface UpgradeApplicationInit {
   readonly slots: AbilitySlots;
   readonly appliedCounts?: AppliedUpgradeCount[];
+  /**
+   * Selection ids already applied this run (the idempotence guard). Passed in by
+   * the production seam so the guard survives across ticks; defaults to empty.
+   */
+  readonly appliedSelections?: number[];
+  /** The run's accumulated stat modifiers (`R-10.7`); defaults to empty. */
+  readonly modifiers?: StatModifier[];
+  /** The next monotonic modifier id (`R-16.4`); defaults to 1. */
+  readonly nextModifierId?: number;
   readonly base?: StatBase;
   /** A flat base max health folded in when `base` does not set one. */
   readonly baseMaxHealth?: number;
@@ -105,14 +114,15 @@ export function createUpgradeApplicationState(
     init.baseMaxHealth === undefined
       ? { ...init.base }
       : { maxHealthFlat: init.baseMaxHealth, ...init.base };
+  const modifiers = init.modifiers ?? [];
   return {
     slots: init.slots,
     appliedCounts: init.appliedCounts ?? [],
-    appliedSelections: [],
-    modifiers: [],
+    appliedSelections: init.appliedSelections ?? [],
+    modifiers,
     base,
-    statBlock: recomputeStatBlock(base, []),
-    nextModifierId: 1,
+    statBlock: recomputeStatBlock(base, modifiers),
+    nextModifierId: init.nextModifierId ?? 1,
     emit: init.emit,
     abilityDef: init.abilityDef,
     evolutionDef: init.evolutionDef,

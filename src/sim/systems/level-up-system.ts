@@ -30,12 +30,27 @@ import {
   discardLevelUp,
   ensureProgression,
   type LevelUpContext,
+  type LevelUpSelection,
   type RunProgression,
 } from "../progression";
 import { generateChoiceScreen } from "../progression/choice-gen";
 import type { OfferInput, OwnedAbility } from "../upgrades";
-import type { UpgradeDef } from "@/content/upgrades";
+import { applyUpgrade, createUpgradeApplicationState } from "../upgrades";
+import { ABILITY_DEFS, abilityDefsById, type AbilityDef } from "@/content/abilities";
+import { EVOLUTION_DEFS, evolutionsById, type EvolutionDef } from "@/content/evolutions";
+import { UPGRADE_DEFS, upgradesById, type UpgradeDef } from "@/content/upgrades";
 import type { UpgradeDefId } from "@/core/ids";
+
+/**
+ * The content these seams resolve defs from. `R-16.8`'s content registry seam is
+ * injected into `SimDeps` but is **not carried on `World`** (the same gap
+ * `damage-system.ts` records), so the catalogue is read from the loaded content
+ * module. A def absent here is a no-op rather than a fabricated result
+ * (`AGENTS.md` §4: the loader validated the def set before the run started).
+ */
+const UPGRADE_BY_ID: ReadonlyMap<string, UpgradeDef> = upgradesById(UPGRADE_DEFS);
+const ABILITY_BY_ID: ReadonlyMap<string, AbilityDef> = abilityDefsById(ABILITY_DEFS);
+const EVOLUTION_BY_ID: ReadonlyMap<string, EvolutionDef> = evolutionsById(EVOLUTION_DEFS);
 
 /** `R-9.9` — the owned abilities an offer screen sees, read from the loadout. */
 function ownedAbilities(slots: AbilitySlots | null): OwnedAbility[] {
@@ -90,11 +105,81 @@ function emitLevelUpOffered(sim: Sim, run: RunProgression, defs: readonly Upgrad
 }
 
 /**
+ * `R-10.11`/`R-9.10`/`R-9.13` — the production application seam: route one
+ * level-up outcome to its rule owner.
+ *
+ * - `apply` resolves the selected `UpgradeDef` and runs `R-10.11`'s
+ *   `applyUpgrade` on a state built from the run's **persistent** core
+ *   (`appliedCounts`, `appliedSelections`, `modifiers`, `nextModifierId`), so
+ *   two applications accumulate and the idempotence guard survives the tick.
+ * - `skip` (`R-9.10`) is the declared no-op of this milestone: the Essence award
+ *   is a later milestone, and the level is still consumed by the FSM's `LU_EXIT`.
+ * - `discard` (`R-9.13`) clears the queue and returns the sub-FSM to idle.
+ *
+ * An unresolvable def id is a no-op, not a fabricated effect (`AGENTS.md` §4: the
+ * loader validated the def set). The `base` stat block is empty because the
+ * creature base (`R-15.8`) is not wired into the run yet — a separate,
+ * outstanding task; the applied-count map and `UpgradeApplied` are unaffected.
+ */
+export function applyLevelUpSelection(
+  sim: Sim,
+  run: RunProgression,
+  selection: LevelUpSelection,
+): void {
+  if (selection.kind === "discard") {
+    discardLevelUp(run);
+    return;
+  }
+  if (selection.kind === "skip") {
+    // R-9.10: the skip Essence award is a later milestone; the level is consumed
+    // regardless. Declared no-op, not a silent one.
+    return;
+  }
+
+  const def = UPGRADE_BY_ID.get(selection.upgradeDefId);
+  if (def === undefined) return;
+  const slots = abilitySlotsFor(sim.world);
+  if (slots === null) return;
+
+  const state = createUpgradeApplicationState({
+    slots,
+    appliedCounts: run.appliedCounts,
+    appliedSelections: run.appliedSelections,
+    modifiers: run.modifiers,
+    nextModifierId: run.nextModifierId,
+    base: {},
+    emit: (event) => sim.events.emit(event),
+    abilityDef: (id) => ABILITY_BY_ID.get(id),
+    evolutionDef: (id) => EVOLUTION_BY_ID.get(id),
+  });
+
+  applyUpgrade(state, def, { upgradeDefId: def.id, selectionId: nextLevelUpSelectionId(sim) });
+
+  // The state's live arrays are the run's arrays (passed by reference above);
+  // copy the scalars back so the run's persistent core matches what applied.
+  run.nextModifierId = state.nextModifierId;
+}
+
+/**
+ * A per-run unique selection id for the `R-10.11` idempotence guard. It is
+ * monotonic per world, derived from the count of selections already applied plus
+ * `nextModifierId`-style bookkeeping held on the run — so a replay of the same
+ * tape yields the same ids (`R-16.5`). It is not folded by the hash directly;
+ * its observable, the applied-count map, is.
+ */
+function nextLevelUpSelectionId(sim: Sim): number {
+  return sim.world.progression.appliedSelections.length + 1;
+}
+
+/**
  * The `LevelUpSystem` descriptor (`02` §5.1). Its body advances the FSM one tick
- * and, at the end of grace, generates the offer screen from `STREAM_CHOICE`.
+ * and, at the end of grace, generates the offer screen from `STREAM_CHOICE`;
+ * `R-10.11`'s application runs through the required `applySelection` seam.
  *
  * `RUN_RESULTS` is in the mask so the `R-9.13` discard is observed on the tick
- * the run has ended: a queued level-up is dropped rather than presented.
+ * the run has ended: a queued level-up is dropped rather than presented. The
+ * discard is routed through the same required seam, so there is exactly one way
+ * a level-up can end.
  */
 export const LevelUpSystem: SystemDef = {
   id: "LevelUpSystem",
@@ -103,14 +188,6 @@ export const LevelUpSystem: SystemDef = {
   needsRender: false,
   run(sim: Sim): void {
     const run = ensureProgression(sim.world);
-
-    // R-9.13/R-18.7: the player died while a level-up was queued or open. The
-    // run has advanced to RUN_RESULTS, so the queued level-up is discarded and
-    // the banked XP toward an unearned level is not applied.
-    if (sim.world.run.phase === "RUN_RESULTS") {
-      discardLevelUp(run);
-      return;
-    }
 
     const ctx: LevelUpContext = {
       getPhase: () => sim.world.run.phase,
@@ -124,7 +201,19 @@ export const LevelUpSystem: SystemDef = {
         emitLevelUpOffered(sim, state, result.offers);
         return result.offers;
       },
+      // R-10.11/R-9.10/R-9.13: the one required application seam.
+      applySelection: (state, selection) => applyLevelUpSelection(sim, state, selection),
     };
+
+    // R-9.13/R-18.7: the player died while a level-up was queued or open. The
+    // run has advanced to RUN_RESULTS, so the queued level-up is discarded and
+    // the banked XP toward an unearned level is not applied. Routed through the
+    // required seam so no end-of-level-up path bypasses it.
+    if (sim.world.run.phase === "RUN_RESULTS") {
+      ctx.applySelection(run, { kind: "discard" });
+      return;
+    }
+
     advanceLevelUpFsm(run, ctx);
   },
 };
