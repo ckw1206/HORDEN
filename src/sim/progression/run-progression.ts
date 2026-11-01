@@ -8,12 +8,11 @@
  * (R-9.10), the run's Essence ledger and the live orb list. All of it is
  * destroyed at run end; nothing here is durable.
  *
- * **Where it lives.** The landed `World` carries no progression row (`02` §2.2),
- * and `sim/bootstrap` is outside this task's write scope, so the state is held
- * per-world in a `WeakMap` (the same accessor shape `sim/abilities`'s
- * `slotsByWorld` uses) and reached through {@link progressionFor}. When a
- * `World.progression` row lands, this moves into it without changing the rule
- * functions. Raised as a concern in the task report.
+ * **Where it lives.** The run's progression is the `world.progression` row
+ * (`02` §2.2; task 48), read through {@link progressionFor}. (This module's
+ * earlier per-world `WeakMap` was removed by task 48; `sim/abilities`'s slot
+ * `WeakMap` was removed the same way by task 49, so neither side-channel
+ * survives.)
  *
  * **Events.** {@link awardXp} takes an optional `emit` sink so the event contract
  * (`XpAwarded`, `LevelReached`) is exercised without a `Sim` in a unit test. The

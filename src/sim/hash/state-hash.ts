@@ -26,6 +26,8 @@
  * 4. the run's progression (`world.progression`, `02` §7.4 step 4): the player
  *    level (`R-9.6`), the banked XP (`R-9.7`) and the `R-10.11` per-run
  *    applied-count map (`04` §1672);
+ * 4b. the run's ability slot arrays (`world.slots`, `04` §1672), folded at the
+ *    step-4 tail: `04` §1672 groups the slot arrays with the applied-count map;
  * 5. the four gameplay RNG stream states (`STREAM_SIM`, `STREAM_COMBAT`,
  *    `STREAM_LOOT`, `STREAM_CHOICE`, indices 0–3). `STREAM_COSMETIC` (index 4)
  *    is excluded (`R-16.1`).
@@ -44,6 +46,7 @@
  */
 
 import type { World } from "@/sim/bootstrap";
+import type { AbilityInstance } from "@/sim/abilities/instance";
 import { FNV1A64_OFFSET_BASIS, fnv1a64Number, fnv1a64String, fnv1a64U64 } from "./fnv1a64";
 import {
   HASH_STORE_ORDER,
@@ -189,12 +192,47 @@ function foldWorldStep(hash: bigint, world: World, step: WorldFoldStep): bigint 
 }
 
 /**
+ * Fold one ability slot's instance into the hash (`04` §1672): the `AbilityDef`
+ * id, the slot index, the level (`R-10.8`), the evolved flag (`R-10.12`) and the
+ * persisted cooldown (`R-5.17`) — each is state a future tick can depend on, and
+ * an empty slot folds a `0` marker so its presence/absence is visible. Fields are
+ * folded in a fixed order, never key order. `#`-private cooldown/level/evolved are
+ * read through their public getters; this allocates nothing.
+ */
+function foldSlot(hash: bigint, instance: AbilityInstance | null): bigint {
+  if (instance === null) return fnv1a64U64(hash, 0n);
+  let h = fnv1a64U64(hash, 1n);
+  h = fnv1a64String(h, instance.defId);
+  h = fnv1a64U64(h, BigInt(instance.slotIndex));
+  h = fnv1a64U64(h, BigInt(instance.level));
+  h = fnv1a64U64(h, instance.evolved ? 1n : 0n);
+  h = fnv1a64U64(h, BigInt(instance.cooldownRemainingTicks));
+  return h;
+}
+
+/**
+ * Fold a slot array (active or passive) into the hash in ascending array index —
+ * the layout's own addressing order (`R-5.5`), never `Array.sort` and never any
+ * key order. No allocation.
+ */
+function foldSlotArray(hash: bigint, array: readonly (AbilityInstance | null)[]): bigint {
+  let h = fnv1a64U64(hash, BigInt(array.length));
+  for (let i = 0; i < array.length; i += 1) {
+    h = fnv1a64U64(h, BigInt(i));
+    h = foldSlot(h, array[i]!);
+  }
+  return h;
+}
+
+/**
  * The `R-16.5` state hash of a world. Pure: the same world hashes identically,
  * and nothing is mutated. **It takes no progression argument** — the run's
  * progression is `world.progression` (`02` §2.2), read here, so a caller cannot
  * hash a run without its progression by forgetting to pass one (the defect task
  * 48 closes: both dev callers passed a hardcoded `{ level: 1, xp: 0 }` and a run
- * could level up 49 times without the hash moving).
+ * could level up 49 times without the hash moving). The run's ability layout is
+ * likewise read from `world.slots` (task 49: it lived in a `WeakMap` the hash
+ * could not see, so the build's ability state was not in the replay hash).
  *
  * The fold is driven by `WORLD_FIELD_PLACEMENT` (`hashed-fields`): `stateHash`
  * iterates the `R-16.5` steps in order and, for each, folds every `World` member
@@ -239,6 +277,28 @@ export function stateHash(world: World): bigint {
       for (const entry of run.appliedCounts) {
         hash = fnv1a64String(hash, entry.id);
         hash = fnv1a64U64(hash, BigInt(entry.count));
+      }
+      continue;
+    }
+    if (step === "step4-abilities") {
+      // 4 (tail). the run's ability slot arrays (`world.slots`, 04 §1672). R-16.5
+      // names no ability-slot step; 04 §1672 groups the slot arrays with the
+      // per-run applied-count map, which is part of step 4's progression, so they
+      // fold immediately after it. Fold in the layout's own addressing order —
+      // active, passive, ultimate — which is total by construction: the active
+      // array's position IS the slot index (`R-5.5`), and the passive/ultimate
+      // regions are singletons whose `slotIndex` is a constant, so a sort on
+      // `slotIndex` alone would not be a total order. `null` slots (and a `null`
+      // layout before run start) fold a 0 marker so an added/removed ability moves
+      // the digest. No allocation; no `Array.sort`; no key order.
+      const slots = world.slots;
+      if (slots === null) {
+        hash = fnv1a64U64(hash, 0n);
+      } else {
+        hash = fnv1a64U64(hash, 1n);
+        hash = foldSlotArray(hash, slots.active);
+        hash = foldSlotArray(hash, slots.passive);
+        hash = foldSlot(hash, slots.ultimate);
       }
       continue;
     }
