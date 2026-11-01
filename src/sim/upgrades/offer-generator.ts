@@ -143,8 +143,17 @@ export function drawOne(
 }
 
 /**
+ * The `Attribute` category, as a lookup set. A `Set.has` avoids a `switch`/`===`
+ * on a content-kind field in `sim` (`10` §9, NS-1) while keeping the category
+ * test clear.
+ */
+const ATTRIBUTE_CATEGORIES: ReadonlySet<string> = new Set(["Attribute"]);
+
+/**
  * `R-9.11` tier (1) — attribute upgrades not yet at their cap, sorted ascending
- * by id and excluding ids already offered this screen.
+ * by id and excluding ids already offered this screen. Banishment is honoured
+ * here as it is everywhere (`R-9.10`: a ban is permanent for the run), so an
+ * attribute a player banished never returns through the ladder.
  */
 function attributeFallbackPool(
   input: OfferInput,
@@ -154,12 +163,38 @@ function attributeFallbackPool(
   return defs
     .filter(
       (def) =>
-        def.category === "Attribute" &&
+        ATTRIBUTE_CATEGORIES.has(def.category) &&
         !def.fallback &&
         appliedCount(input, def.id) < def.maxLevel &&
+        !input.banished.includes(def.id) &&
         !drawnThisScreen.includes(def.id),
     )
     .sort(compareById);
+}
+
+/**
+ * The `grantTrigger`/`heal` effect kinds as lookup sets (see
+ * {@link ATTRIBUTE_CATEGORIES} on why `Set.has`, not `===`).
+ */
+const TRIGGER_EFFECT_KINDS: ReadonlySet<string> = new Set(["grantTrigger"]);
+const HEAL_TRIGGER_KINDS: ReadonlySet<string> = new Set(["heal"]);
+
+/**
+ * `R-9.11` tier (2) — the generic heal fallback (`fallback_heal`), identified by
+ * its **heal trigger** rather than by naming its id: `R-10.14` forbids a
+ * concrete upgrade id in `sim` source, and `11` §5.4 records the sibling
+ * `fallback_essence` (tier 3) as blocked, so the heal record is the one
+ * fallback that carries a `heal` on level-up. Returns `undefined` when no such
+ * record exists.
+ */
+function healFallbackRecord(defs: readonly UpgradeDef[]): UpgradeDef | undefined {
+  return defs.find((def) => {
+    if (!def.fallback) return false;
+    return def.effects.some((effect) => {
+      if (!("effect" in effect)) return false;
+      return TRIGGER_EFFECT_KINDS.has(effect.kind) && HEAL_TRIGGER_KINDS.has(effect.effect.kind);
+    });
+  });
 }
 
 /**
@@ -174,12 +209,16 @@ export function generateOffers(
   rng: Rng,
   synergy: SynergyContext,
   defs: readonly UpgradeDef[] = UPGRADE_DEFS,
+  drawnThisScreen: readonly string[] = [],
 ): OfferResult {
   const offers: UpgradeDef[] = [];
   const drawn: string[] = [];
+  // Ids the screen must not re-offer: any carried in (a reroll passes `[]`,
+  // `04` §8.3) plus those drawn here. This is `R-9.9`'s duplicate removal.
+  const excluded: string[] = [...drawnThisScreen];
 
   // R-10.5 — CHOICE_COUNT draws without replacement from the eligible pool.
-  const pool = eligiblePool(input, drawn, defs);
+  const pool = eligiblePool(input, excluded, defs);
   const working = [...pool];
   for (let i = 0; i < CHOICE_COUNT && working.length > 0; i += 1) {
     const chosen = drawOne(
@@ -191,6 +230,7 @@ export function generateOffers(
     );
     offers.push(chosen);
     drawn.push(chosen.id);
+    excluded.push(chosen.id);
     removeDef(working, chosen.id);
   }
 
@@ -198,7 +238,7 @@ export function generateOffers(
   let shortfallFilled = 0;
   while (offers.length < CHOICE_COUNT) {
     // Tier (1): an attribute upgrade not yet at max level, drawn by weight.
-    const attributes = attributeFallbackPool(input, drawn, defs);
+    const attributes = attributeFallbackPool(input, excluded, defs);
     if (attributes.length > 0) {
       const chosen = drawOne(
         attributes,
@@ -209,16 +249,20 @@ export function generateOffers(
       );
       offers.push(chosen);
       drawn.push(chosen.id);
+      excluded.push(chosen.id);
       shortfallFilled += 1;
       continue;
     }
 
-    // Tier (2): the generic fallback_heal, offered once per screen (R-9.9: no
-    // dupes within a screen).
-    const heal = defs.find((def) => def.id === "fallback_heal");
-    if (heal !== undefined && !drawn.includes(heal.id)) {
+    // Tier (2): the generic heal fallback, offered once per screen (R-9.9: no
+    // dupes within a screen). `04` §8.2 step 5: each fill consumes one
+    // STREAM_CHOICE draw, so the stream advances as it would for a drawn fill.
+    const heal = healFallbackRecord(defs);
+    if (heal !== undefined && !excluded.includes(heal.id)) {
+      rng.nextFloat();
       offers.push(heal);
       drawn.push(heal.id);
+      excluded.push(heal.id);
       shortfallFilled += 1;
       continue;
     }

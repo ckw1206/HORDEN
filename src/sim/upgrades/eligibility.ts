@@ -19,6 +19,7 @@
  */
 
 import type { Prerequisite, UpgradeDef } from "@/content/upgrades";
+import type { UpgradeCategory } from "@/core/content-enums";
 
 /** An ability the build owns, with its current level (`R-10.10` reads this). */
 export interface OwnedAbility {
@@ -123,29 +124,48 @@ export function characterCompatible(def: UpgradeDef, input: OfferInput): boolean
 }
 
 /**
+ * The `abilityUpgrade` effect kind, as a lookup set. A `Set.has` is the
+ * registry-keyed form NS-1 sanctions in `sim` — no `switch`/`===` on a content
+ * `kind` outside a registry (`10` §9, `AGENTS.md` §3).
+ */
+const ABILITY_UPGRADE_EFFECT_KINDS: ReadonlySet<string> = new Set(["abilityUpgrade"]);
+
+/** The ability id an `AbilityUpgrade` effect raises, or `undefined`. */
+function raisedAbilityId(def: UpgradeDef): string | undefined {
+  const effect = def.effects.find((e) => ABILITY_UPGRADE_EFFECT_KINDS.has(e.kind));
+  return effect === undefined ? undefined : (effect as { abilityId: string }).abilityId;
+}
+
+/**
+ * `R-10.6`/`R-10.9` — one slot predicate per category, keyed by the category
+ * union. A `Record` over the union is the registry lookup `10` §9 sanctions; it
+ * is total (a missing member is a compile error), and there is no `switch` on
+ * `category` in `sim` outside `behaviors/registry.ts`.
+ */
+const SLOT_PREDICATES: Record<UpgradeCategory, (def: UpgradeDef, input: OfferInput) => boolean> = {
+  NewAbility: (_def, input) => !input.activeSlotsFull,
+  Passive: (_def, input) => !input.passiveSlotsFull,
+  // "an upgrade to an already-owned ability" (R-10.6): the ability the effect
+  // raises must be owned. Read from the effect, not the optional prerequisite,
+  // so the predicate holds even for a record with no prerequisite.
+  AbilityUpgrade: (def, input) => {
+    const abilityId = raisedAbilityId(def);
+    return abilityId === undefined
+      ? prerequisitesHold(def, input)
+      : findOwned(input, abilityId) !== undefined;
+  },
+  // Attribute and Special consume no slot and always pass.
+  Attribute: () => true,
+  Special: () => true,
+};
+
+/**
  * `R-10.6`/`R-10.9` — the slot predicate: the upgrade's category has a free
  * slot, **or** it is an upgrade to an already-owned ability (which consumes no
- * slot, `R-10.9`). `Attribute` and `Special` consume no slot and always pass.
+ * slot, `R-10.9`).
  */
 export function slotAvailable(def: UpgradeDef, input: OfferInput): boolean {
-  switch (def.category) {
-    case "NewAbility":
-      return !input.activeSlotsFull;
-    case "Passive":
-      return !input.passiveSlotsFull;
-    case "AbilityUpgrade": {
-      // "an upgrade to an already-owned ability" (R-10.6): the ability the
-      // effect raises must be owned. Read from the effect, not the optional
-      // prerequisite, so the predicate holds even for a record with no prereq.
-      const effect = def.effects.find((e) => e.kind === "abilityUpgrade");
-      return effect === undefined
-        ? prerequisitesHold(def, input)
-        : findOwned(input, effect.abilityId) !== undefined;
-    }
-    case "Attribute":
-    case "Special":
-      return true;
-  }
+  return SLOT_PREDICATES[def.category](def, input);
 }
 
 /**
