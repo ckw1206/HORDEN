@@ -547,9 +547,45 @@ that works only while someone is looking. **The check converts "notice it" into 
 | ability slots | `WeakMap` → `World` | ✅ | T49 |
 | summons | handle-keyed registry → `stores.byName` | ✅ | **T50** |
 | `targetOracleByWorld` | `WeakMap`, holds a **function** | n/a — not state | correct as-is |
-| `Projectile`, `StatusEffects` | `stores.byName` | ❌ **not hashable** | **open — `02` §4.4 lists both as `=hashed`** |
+| `Projectile`, `StatusEffects` | `stores.byName` | ❌ not folded | **OWED AND CHECKED — see below** |
 
-**That last row is the fourth instance, and T50 found it while writing the check** — it noted
-*"Projectile/StatusEffects remain non-hashable open items."* **The check T50 added does not yet cover them,
-because they lack the `{slots(), get()}` shape the fold requires.** This is the next task, and the check is
-what surfaced it.
+### The last row is NOT a fourth instance, and I checked before claiming it was
+
+**I nearly recorded `Projectile`/`StatusEffects` as a silent fourth instance of the same defect. It is
+not** — and reading the design before writing the claim is what caught it.
+
+`02` §4.4 line 411 was **amended** (`*[amended 2026-10-31, M2.5]*`) to say, in the design's own words:
+
+> *"This is the **intended** `=hashed` set and it stands as the rule. The fold implemented at M2 reads a
+> subset of it: **only `Health`** among the M2 stores is folded today; `Projectile` and `StatusEffects` are
+> declared here but not yet read, and **that gap is checked, not silent**."*
+
+And lines 464–472 give the mechanical reason and the guarantee:
+
+> *"they **remain owed**, not cancelled: their absence from the fold is a named, checked gap, asserted by
+> `tests/determinism/combat-state-hash.test.ts` ("records which M2 stores the fold hashes"), so **it cannot
+> widen unnoticed**. The reason they are not yet folded is mechanical, not a scope decision —
+> `Projectile`'s `pos`/`vel` are `Vec3` objects and the projectile rows come from a `Pool` whose slots have
+> no index read… which **lands with those stores' milestones**."*
+
+**So M2.5 did exactly what this process asks for: it recorded reality, asserted it with a test, and did not
+weaken the intent.** A deferred gap that is *named, checked, and owned by a later milestone* is not a silent
+defect — **it is the honest partial state** (`AGENTS.md` §5).
+
+**The distinction is the whole point of this section:**
+
+| | Silent gap | Checked, owed gap |
+|---|---|---|
+| Recorded in the design? | no | **yes** (`02` §4.4 line 411) |
+| Asserted by a test? | no | **yes** — the store-hashable set test |
+| Can it widen unnoticed? | **yes** | **no** |
+| Owner / milestone? | nobody | **named in the doc** |
+
+**This is the one row of the five that was already handled correctly, and it is the model the other three
+should have followed.** T48, T49 and T50 were each real defects because their state was in a side channel
+**that nothing recorded or checked.** `Projectile`/`StatusEffects` are simply not built yet — and the design
+says so, in a line that names the test that proves it.
+
+**The lesson inverts my earlier framing:** the repository does not lack a check for "is this supposed to be
+hashed?" — **it lacked one for *state held outside the store set*.** T50 added precisely that, and this row
+shows the store-set gap was already covered.
