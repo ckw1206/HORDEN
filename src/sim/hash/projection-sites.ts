@@ -17,11 +17,13 @@
  * why). It is deliberately **not** a mechanism that derives the set of projections
  * from code — a compiler cannot see "a field list I did not write a manifest for".
  * The store set *is* closed structurally ({@link STORE_ROW_SITES} is `satisfies
- * Record<StoreName, …>`, so a new store forces a verdict), and completeness of the
- * whole enumeration is anchored to the design's own lists — the 21 `02` §4.4
- * stores and the 13 `02` §2.2 `World` members — by
- * `tests/unit/sim/hash/projection-coverage.test.ts`, so a new store or member
- * cannot pass unclassified.
+ * Record<StoreName, …>`, so a new store forces a verdict), and the non-store set
+ * is closed as a **named union** (`satisfies Record<ProjectionSiteName, …>`, task
+ * 57) whose manifest-bearing entries are pinned to the identifiers the fold
+ * imports by {@link PROJECTION_MANIFESTS} and a source-scan test
+ * (`projection-coverage.test.ts`, task 57). The `02` §2.2 `World` members are
+ * closed by `WORLD_FIELD_PLACEMENT`'s own `satisfies Record<keyof World, …>`, so a
+ * new member is a compile error there rather than a row here.
  *
  * **Why the store rows are mostly exceptions.** 19 of the 21 `02` §4.4 store rows
  * have **no interface in the codebase** at M3 (the stores are not built);
@@ -166,10 +168,38 @@ export const STORE_ROW_SITES = {
 } as const satisfies Record<StoreName, ProjectionVerdict>;
 
 /**
- * The non-store field-wise projections the fold performs, keyed by a stable name.
- * A projection absent here and absent from {@link STORE_ROW_SITES} is the omission
- * this file exists to surface; the coverage test asserts this set is exactly the
- * manifests the fold consumes.
+ * The **closed name set** of {@link NON_STORE_PROJECTION_SITES} (task 57, Fix 1).
+ *
+ * `Record<string, …>` accepts any key, so before task 57 a row could be deleted
+ * or invented with `typecheck` green — the fourth attempt (`T54`, `T55`, `T56`)
+ * at closing the class "a field-wise projection was added and nothing noticed".
+ * Naming the sites as a **union** makes the map exhaustive: deleting a row is a
+ * compile error (a required key is missing) and a row for a name not in the union
+ * is a compile error (an excess property). That is a *closed list*, not a class
+ * closure — the compiler cannot derive "some code reads named fields" — so the
+ * set is additionally pinned to the manifests the fold actually consumes by
+ * {@link PROJECTION_MANIFESTS} and the source-scan test in
+ * `projection-coverage.test.ts` (see the file docstring for what stays open).
+ */
+export type ProjectionSiteName =
+  | "statModifier"
+  | "appliedCount"
+  | "orb"
+  | "abilityInstance"
+  | "runState"
+  | "worldMembers"
+  | "runProgression"
+  | "abilitySlots"
+  | "levelUpSelection"
+  | "appliedSelections"
+  | "banished";
+
+/**
+ * The non-store field-wise projections the fold performs, keyed by
+ * {@link ProjectionSiteName} — **exhaustive over the union** (`satisfies`), so a
+ * row deleted, or added under a name not in the union, fails to compile. A site
+ * that claims a manifest maps to it in {@link PROJECTION_MANIFESTS}; a site with
+ * no manifest carries an `"exception"` verdict with its reason.
  */
 export const NON_STORE_PROJECTION_SITES = {
   statModifier: {
@@ -229,4 +259,62 @@ export const NON_STORE_PROJECTION_SITES = {
     description: "RunProgression.banished (string[])",
     detail: "a primitive array: no inner record field to classify, so no manifest applies",
   },
-} as const satisfies Record<string, ProjectionVerdict>;
+} as const satisfies Record<ProjectionSiteName, ProjectionVerdict>;
+
+/**
+ * The manifest that closes each **manifest-bearing** site: the site name mapped
+ * to the exported manifest identifier `hashed-fields.ts`/`state-hash.ts` folds.
+ * This is the bridge between the site names (stable strings) and the identifiers
+ * the fold actually imports (task 57, Fix 1).
+ *
+ * It is deliberately keyed by {@link ProjectionSiteName}, so a row here for a
+ * site that does not exist is a compile error. The **other** direction — a
+ * manifest that exists in the fold but has no site row — is the hole `satisfies`
+ * cannot see, and is closed by the source-scan test: it reads the manifests the
+ * fold's own modules name on disk and asserts set equality with this map's values
+ * (`projection-coverage.test.ts`).
+ *
+ * A `"typed"` verdict with no entry here is a compile error
+ * ({@link TYPED_SITES_HAVE_MANIFESTS}); a `"typed"` row therefore names a real
+ * manifest, never a bare claim (task 57, Fix 4).
+ */
+export const PROJECTION_MANIFESTS = {
+  statModifier: "STAT_MODIFIER_FOLD",
+  appliedCount: "APPLIED_COUNT_FOLD",
+  orb: "ORB_FOLD",
+  abilityInstance: "ABILITY_INSTANCE_FOLD",
+  runState: "RUN_STATE_PLACEMENT",
+  worldMembers: "WORLD_FIELD_PLACEMENT",
+  runProgression: "RUN_PROGRESSION_PLACEMENT",
+  abilitySlots: "ABILITY_SLOTS_PLACEMENT",
+} as const satisfies Partial<Record<ProjectionSiteName, string>>;
+
+/** The sites that claim a typed manifest (`keyof PROJECTION_MANIFESTS`). */
+export type ManifestProjectionSite = keyof typeof PROJECTION_MANIFESTS;
+
+/**
+ * The sites whose `verdict` is `"typed"`, derived from the map. Fix 4: a
+ * `"typed"` row must be a {@link ManifestProjectionSite}; the binding below
+ * asserts the two sets are equal both ways, so a verdict the code does not
+ * support (`"typed"` with no manifest, or a manifest with an `"exception"`
+ * verdict) is a compile error.
+ */
+type TypedProjectionSite = {
+  [K in ProjectionSiteName]: (typeof NON_STORE_PROJECTION_SITES)[K]["verdict"] extends "typed"
+    ? K
+    : never;
+}[ProjectionSiteName];
+
+/** `true` only while the `"typed"` verdicts are exactly the manifest-bearing sites. */
+type TypedSitesHaveManifests = TypedProjectionSite extends ManifestProjectionSite
+  ? ManifestProjectionSite extends TypedProjectionSite
+    ? true
+    : never
+  : never;
+
+/**
+ * A consumed binding making {@link TypedSitesHaveManifests} load-bearing: it
+ * fails to compile if a site is marked `"typed"` without a manifest, or has a
+ * manifest but is marked `"exception"`.
+ */
+export const TYPED_SITES_HAVE_MANIFESTS: TypedSitesHaveManifests = true;

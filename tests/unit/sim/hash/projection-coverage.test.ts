@@ -21,14 +21,18 @@
  */
 
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import {
   ABILITY_INSTANCE_FOLD,
   APPLIED_COUNT_FOLD,
   HASHED_FIELDS,
   NON_STORE_PROJECTION_SITES,
   ORB_FOLD,
+  PROJECTION_MANIFESTS,
   STORE_ROW_SITES,
   STAT_MODIFIER_FOLD,
+  TYPED_SITES_HAVE_MANIFESTS,
 } from "@/sim/hash";
 import {
   parseStoreFieldDeclarations,
@@ -37,6 +41,37 @@ import {
 } from "./design-hash-transcription";
 
 const SIM_DOC = readDesignDoc("02-simulation.md");
+
+/**
+ * Read one source module of the fold, comment-stripped, so a manifest identifier
+ * is only counted where the **code** names it — a name in prose is not a manifest
+ * (task 57: the reference must not be editable in lockstep with the check).
+ */
+function readFoldModule(relative: string): string {
+  const path = fileURLToPath(new URL(`../../../../src/sim/hash/${relative}`, import.meta.url));
+  return readFileSync(path, "utf8")
+    .replace(/\/\*[\s\S]*?\*\//g, "") // block comments / docstrings
+    .split("\n")
+    .filter((line) => !/^\s*\/\//.test(line)) // whole-line comments
+    .join("\n");
+}
+
+/**
+ * The manifest identifiers the fold's own modules name — `*_FOLD` (record folds)
+ * and `*_PLACEMENT` (`World`/record row manifests) — scanned from source. This is
+ * the independent reference `PROJECTION_MANIFESTS` is checked against: adding a
+ * manifest the fold imports but the enumeration never recorded makes the two sets
+ * differ, so the omission fails a test rather than a later review.
+ */
+function manifestsInFoldSource(): string[] {
+  const found = new Set<string>();
+  for (const module of ["hashed-fields.ts", "state-hash.ts"]) {
+    for (const match of readFoldModule(module).matchAll(/\b[A-Z][A-Z0-9_]*_(?:FOLD|PLACEMENT)\b/g)) {
+      found.add(match[0]);
+    }
+  }
+  return [...found].sort();
+}
 
 describe("R-16.5: the projection enumeration is complete and anchored to the design (task 56)", () => {
   it("R-16.5: every 02 §4.4 store has a verdict (the store set is closed)", () => {
@@ -91,5 +126,47 @@ describe("R-16.5: the projection enumeration is complete and anchored to the des
     // recorded as typed, so a future reader sees they are guarded and how.
     expect(NON_STORE_PROJECTION_SITES.abilityInstance.verdict).toBe("typed");
     expect(NON_STORE_PROJECTION_SITES.runState.verdict).toBe("typed");
+  });
+});
+
+describe("R-16.5: the non-store site set is closed and its typed verdicts are real (task 57)", () => {
+  it("R-16.5: every site the fold's modules name has a row, and every row names a site (both directions)", () => {
+    // The independent reference: the `*_FOLD`/`*_PLACEMENT` identifiers the fold's
+    // own two modules name on disk. `PROJECTION_MANIFESTS` is the enumeration's
+    // claim about which manifests exist; if a manifest the fold imports has no row
+    // (the fourth-attempt hole), or a row names a manifest that no longer exists,
+    // these two sets differ and this fails.
+    const inFold = manifestsInFoldSource();
+    // Non-vacuity (AGENTS.md §6): the scan must find the 8 known manifests; a scan
+    // that silently matched nothing would make the comparison trivially pass.
+    expect(inFold.length, "the fold names 8 manifests (4 folds, 4 placements)").toBe(8);
+    expect([...Object.values(PROJECTION_MANIFESTS)].sort()).toEqual(inFold);
+  });
+
+  it("R-16.5: a manifest-bearing site is exactly a site whose verdict is typed (Fix 4)", () => {
+    // The compile-time binding TYPED_SITES_HAVE_MANIFESTS asserts this; asserting
+    // it here makes the import load-bearing, so a `"typed"` verdict with no real
+    // manifest (or a manifest with an `"exception"` verdict) breaks the build.
+    expect(TYPED_SITES_HAVE_MANIFESTS).toBe(true);
+    const typed = Object.entries(NON_STORE_PROJECTION_SITES)
+      .filter(([, site]) => site.verdict === "typed")
+      .map(([name]) => name)
+      .sort();
+    expect(typed).toEqual(Object.keys(PROJECTION_MANIFESTS).sort());
+  });
+
+  it("R-16.5: every manifest named in PROJECTION_MANIFESTS is imported by the fold, not merely declared", () => {
+    // A row naming a manifest string that the fold never imports would be a claim
+    // the code does not support. The scan above already proves the values equal
+    // the fold's own identifiers; this pins that each is a real, non-empty fold.
+    const live = new Set([
+      STAT_MODIFIER_FOLD.order.length > 0 ? "STAT_MODIFIER_FOLD" : "",
+      APPLIED_COUNT_FOLD.order.length > 0 ? "APPLIED_COUNT_FOLD" : "",
+      ORB_FOLD.order.length > 0 ? "ORB_FOLD" : "",
+      ABILITY_INSTANCE_FOLD.order.length > 0 ? "ABILITY_INSTANCE_FOLD" : "",
+    ]);
+    for (const fold of ["STAT_MODIFIER_FOLD", "APPLIED_COUNT_FOLD", "ORB_FOLD", "ABILITY_INSTANCE_FOLD"]) {
+      expect(live.has(fold), `${fold} is a loaded, non-empty manifest`).toBe(true);
+    }
   });
 });
