@@ -105,6 +105,13 @@ interface SummonEntry {
 }
 
 /**
+ * The shared empty result `tickLifetimes` returns when no summon is live — a
+ * module-level frozen array, so the common summonless tick allocates nothing
+ * (`AGENTS.md` §4). Frozen so a caller cannot mutate the shared instance.
+ */
+const NO_EXPIRED_SUMMONS: readonly EntityHandle[] = Object.freeze([]) as readonly EntityHandle[];
+
+/**
  * The per-world summon state (`R-5.16`). One instance per world, published as
  * `world.stores.byName.get("Summon")`; the ability system and the `R-16.5` fold
  * read the same instance.
@@ -173,8 +180,15 @@ export class SummonStore {
    * handles whose lifetime just reached zero, **in spawn order** (oldest first).
    * The returned handles are released by the caller once their entities are
    * destroyed, so the store never holds an expired summon.
+   *
+   * **No allocation on the hot path (`AGENTS.md` §4).** `AbilitySystem` sweeps
+   * summons every tick; a world with no summons (the common tick) must not
+   * allocate. When nothing is live this returns {@link NO_EXPIRED_SUMMONS}, a
+   * module-level frozen array, so the empty case allocates nothing — proven by
+   * reference identity in `summon.test.ts`.
    */
-  tickLifetimes(): EntityHandle[] {
+  tickLifetimes(): readonly EntityHandle[] {
+    if (this.spawnOrder.length === 0) return NO_EXPIRED_SUMMONS;
     const expired: EntityHandle[] = [];
     for (let i = 0; i < this.spawnOrder.length; i += 1) {
       const handle = this.spawnOrder[i]!;
@@ -254,7 +268,10 @@ export interface SummonDestroySink {
  *
  * Returns the handles queued for destruction, in spawn order (oldest first).
  */
-export function expireSummons(store: SummonStore, sink: SummonDestroySink): EntityHandle[] {
+export function expireSummons(
+  store: SummonStore,
+  sink: SummonDestroySink,
+): readonly EntityHandle[] {
   const expired = store.tickLifetimes();
   for (let i = 0; i < expired.length; i += 1) {
     store.remove(expired[i]!);

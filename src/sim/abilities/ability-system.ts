@@ -106,7 +106,9 @@ export const AbilitySystem: SystemDef = {
     // CleanupSystem drain (the normal free path). This runs whether or not a
     // loadout exists, so a summon already spawned is never stranded. No new
     // system: the summon lifetime is swept here, as 02 §4.4 says ("swept by
-    // ability/AI").
+    // ability/AI"). `expireSummons` allocates nothing when there are no live
+    // summons (the store's `tickLifetimes` returns a shared empty array), so a
+    // summonless tick adds no allocation to the hot path (AGENTS.md §4).
     expireSummons(summonStoreFor(sim.world), sim.world.queues.destroy);
 
     const slots = abilitySlotsFor(sim.world);
