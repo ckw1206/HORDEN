@@ -142,4 +142,33 @@ describe("ExperienceSystem — the XP → level-up chain runs in the production 
     expect(run.orbs).toHaveLength(1);
     expect(run.xpTotal).toBe(0);
   });
+
+  it("R-9.8/R-10.11: without a loadout the chain reaches the offer but the application is inert", () => {
+    // The stated M3 gap (N-5): `startRunLoadout` needs creature records
+    // (`R-15.8`) that do not exist, so a production run has no slots
+    // (`abilitySlotsFor(world)` is null) and `applySelectedUpgrade` early-returns
+    // (`level-up-system.ts`). The XP → offer half is wired and works without a
+    // loadout; only the final `R-10.11` application is inert until `R-15.8`
+    // lands. This test pins that behaviour rather than leaving it implicit.
+    const harness = simForFix();
+    // No `startRunLoadout` — the null-slots path a real run currently takes.
+    expect(harness.sim.world.slots).toBeNull();
+    seedOrbOnPlayer(harness, "elite");
+
+    harness.step(1);
+    const run = ensureProgression(harness.sim.world);
+    harness.step(LEVEL_UP_GRACE_TICKS);
+    expect(run.levelUpState).toBe("LU_PRESENT");
+    const offered = harness.drainEvents().filter((e) => e.kind === "LevelUpOffered");
+    expect(offered).toHaveLength(1);
+
+    deliverLevelUpSelection(run, { kind: "apply", upgradeDefId: attrMaxHealth.id });
+    harness.step(2);
+
+    // The queue is spent (the FSM ran) but nothing was applied: R-10.11 is inert
+    // without slots (R-15.8 outstanding).
+    expect(run.levelUpState).toBe("LU_IDLE");
+    expect(run.appliedCounts).toHaveLength(0);
+    expect(run.modifiers).toHaveLength(0);
+  });
 });
