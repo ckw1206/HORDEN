@@ -24,7 +24,7 @@
  * an omission.
  */
 
-import type { HealthRow, SummonRow } from "@/sim/combat";
+import type { HealthRow, SummonRow, PlayerRow } from "@/sim/combat";
 import { HASHED_FIELDS } from "./hashed-fields";
 
 /**
@@ -61,6 +61,7 @@ type RowFullyClassified<Row, HashedUnion extends string, ExclusionKeys extends s
 type HealthHashed = (typeof HASHED_FIELDS)["Health"][number];
 type SummonHashed = (typeof HASHED_FIELDS)["Summon"][number];
 type SummonExcluded = keyof (typeof STORE_ROW_EXCLUSIONS)["Summon"];
+type PlayerHashed = (typeof HASHED_FIELDS)["Player"][number];
 
 /**
  * `Health`'s row is fully hashed (`02` §7.4.1: "all fields"). Exported so the
@@ -78,3 +79,12 @@ export const SUMMON_ROW_FULLY_CLASSIFIED: RowFullyClassified<
   SummonHashed,
   SummonExcluded
 > = true;
+
+/**
+ * M6-CAPABILITY: `Player`'s row is fully hashed. `02` §4.4 declares the row as
+ * `(controllerState, dashState, coyote, buffer)` and §7.4.1 lists exactly those
+ * four as `=hashed` ("Player controller/dash state" — *"this is the state that,
+ * if it diverged, would change a future tick"*). No exclusion is needed, and
+ * adding a fifth column without classifying it is a compile error here.
+ */
+export const PLAYER_ROW_FULLY_HASHED: RowFullyClassified<PlayerRow, PlayerHashed, never> = true;

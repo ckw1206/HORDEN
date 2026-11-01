@@ -94,6 +94,14 @@ export const STORE_STATUS = {
   // from owed to built by the register's own rule: build the store, add it to
   // `createM2ComponentStores`, flip this entry, delete the `OWED_STORES` row.
   Enemy: "built",
+  // M6-CAPABILITY: the `Player` store. `02` §4.4 declares it SoA and §7.4.1
+  // marks it `=hashed` ("Player controller/dash state"), and `HASHED_FIELDS.Player`
+  // already named its four fields — but no store existed and no writer existed
+  // either, so the row read `owed` with "entity system — no writer yet". The
+  // player-entity bootstrap (`sim/player/player-entity`) is that writer, so the
+  // row moves by the register's own rule: build the store, add it to
+  // `createM2ComponentStores`, flip this entry, delete the `OWED_STORES` row.
+  Player: "built",
 
   // --- owed: declared =hashed by `02` §7.4.1, not foldable today -------------
   // Each is a real, named gap. `OWED_STORES` below records why and who owes it.
@@ -111,7 +119,6 @@ export const STORE_STATUS = {
 
   Transform: "owed",
   Velocity: "owed",
-  Player: "owed",
   Target: "owed",
   Movement: "owed",
   AbilityInstance: "owed",
@@ -162,7 +169,6 @@ export const OWED_STORES: Readonly<Record<string, string>> = {
   // (M5-KICKOFF §6A F2).
   Transform: "entity system — no writer yet",
   Velocity: "entity system — no writer yet",
-  Player: "entity system — no writer yet",
   Movement: "entity system — no writer yet",
   Target: "AI think cadence — no writer yet",
   AbilityInstance: "ability instance store — not yet built",

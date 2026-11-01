@@ -38,7 +38,11 @@ export type RuleId = string;
 export const EXPECTED_M2_IDS: readonly RuleId[] = [
   ...range("R-5", 1, 17),
   ...range("R-6", 1, 13),
-  ...range("R-7", 1, 10),
+  // M6-CAPABILITY appends `R-7.11` (the player's base health,
+  // `PLAYER_BASE_HEALTH`). `R-7.9` was already "Enemy despawn by distance", so the
+  // new rule appends past it rather than reusing or renumbering a permanent ID
+  // (`AGENTS.md` §1).
+  ...range("R-7", 1, 11),
   ...range("R-8", 1, 11),
 ];
 

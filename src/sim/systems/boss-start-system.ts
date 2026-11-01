@@ -51,6 +51,11 @@
 import { bossEncountersFor, startBossEncounter } from "@/sim/boss";
 import type { BossEncounter } from "@/sim/boss";
 import { NULL_HANDLE } from "@/core/ecs";
+// M6-CAPABILITY: the player's handle, resolved from `02` §4.4's `Player` store —
+// the design's own seat for "which entity is the player". `sim/player` imports
+// only `sim/combat` and `content`, never `sim/systems`, so this edge closes no
+// `IR-8` cycle with the registry.
+import { playerHandleOf } from "@/sim/player";
 import { requireRegion } from "@/content/maps/verdant_wilds";
 import { difficulty } from "../spawn";
 import { bossToStart, gateBossForKind } from "../spawn/boss-invocation";
@@ -146,14 +151,22 @@ export const BossStartSystem: SystemDef = {
     // `R-12.1`/`R-16.7`: the boss is an entity and its handle comes from the one
     // allocator, so a boss is never bound to an index another live entity holds.
     const bossHandle = sim.world.handles.alloc();
-    // The encounter's `playerHandle`. There is no player **entity** in a live run
-    // today: `bootstrapSim` allocates no handle for the player (the `Player`
-    // component store is a named, `owed` gap in `sim/hash/store-construction`),
-    // and the player's position lives on `world.progression` where
-    // `PlayerMovementSystem@100` writes it. `NULL_HANDLE` is therefore the honest
-    // value — and it is the reserved index no entity ever occupies, so it cannot
-    // be mistaken for a real entity. Passing an invented index would bind the
-    // encounter to whatever entity later claimed that slot.
-    startBossEncounter(sim.world, def, bossDifficulty(sim), NULL_HANDLE, bossHandle);
+    // The encounter's `playerHandle` (M6-CAPABILITY). This used to be
+    // `NULL_HANDLE`, with a comment recording that no player **entity** existed —
+    // true then, false now. `bootstrapSim` allocates the player at tick 0 with a
+    // `Health` row from `R-7.11` and a `Player` row, so the handle resolves from
+    // `02` §4.4's `Player` store and the encounter binds to the real entity.
+    //
+    // The player's **position** still lives on `world.progression.playerX/Y/Z`,
+    // where `PlayerMovementSystem@100` is its only writer — the handle names the
+    // entity, it does not duplicate the position. Two things read this handle and
+    // both need a real one: `R-11.10`'s melee resolution uses it as a
+    // `targetHandle`, and `R-12`'s encounter FSM targets the player through it.
+    //
+    // A `NULL_HANDLE` fallback is the honest value only when no player row exists
+    // — a world built without `bootstrapSim` (a bare test world). It is the
+    // reserved index no entity occupies, so it cannot be mistaken for a real one.
+    const playerHandle = playerHandleOf(sim.world) ?? NULL_HANDLE;
+    startBossEncounter(sim.world, def, bossDifficulty(sim), playerHandle, bossHandle);
   },
 };

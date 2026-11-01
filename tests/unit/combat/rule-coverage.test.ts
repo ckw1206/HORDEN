@@ -25,18 +25,20 @@ import {
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "../../..");
 
 describe("rule-coverage checker (15 §5)", () => {
-  it("15 §5: enumerates exactly the 51 M2 rule IDs from the rulebook, matching the brief's baseline", () => {
+  it("15 §5: enumerates exactly the M2 rule IDs from the rulebook, matching the brief's baseline", () => {
     const rulebook = readFileSync(join(repoRoot, "docs/design/01-core-rules.md"), "utf8");
     const ids = enumerateRulebookIds(rulebook);
 
     // The measured baseline is an assertion, not a comment: a rulebook change
     // that adds/drops/renumbers an ID fails here rather than passing with a
-    // shifted denominator.
+    // shifted denominator. M6-CAPABILITY raises the R-7 count from 10 to 11 by
+    // appending `R-7.11` (the player's base health); the other three sections are
+    // untouched, which this still asserts individually.
     expect(ids).toEqual([...EXPECTED_M2_IDS]);
-    expect(ids).toHaveLength(51);
+    expect(ids).toHaveLength(52);
     expect(ids.filter((id) => id.startsWith("R-5."))).toHaveLength(17);
     expect(ids.filter((id) => id.startsWith("R-6."))).toHaveLength(13);
-    expect(ids.filter((id) => id.startsWith("R-7."))).toHaveLength(10);
+    expect(ids.filter((id) => id.startsWith("R-7."))).toHaveLength(11);
     expect(ids.filter((id) => id.startsWith("R-8."))).toHaveLength(11);
   });
 
@@ -162,10 +164,17 @@ describe("rule-coverage checker (15 §5)", () => {
     expect(report.covered).toEqual(["R-5.8", "R-5.9", "R-5.10", "R-5.11"]);
   });
 
-  it("R-7.1–R-7.10 (T22): the health/death scope is fully covered against the real test tree", () => {
-    // Task 22 extends the existing checker (it does not fork it): all ten R-7
-    // IDs this task owns must each have a naming test. `report` is the same code
+  it("R-7.1–R-7.11 (T22, M6-CAPABILITY): the health/death scope is fully covered against the real test tree", () => {
+    // Task 22 extends the existing checker (it does not fork it): every R-7 ID
+    // this scope owns must each have a naming test. `report` is the same code
     // path the standalone gate uses.
+    //
+    // M6-CAPABILITY appends `R-7.11` (the player's base health, `PLAYER_BASE_HEALTH`).
+    // The expected array stays an EXACT ordered list — extended, never relaxed to a
+    // subset check — so a future R-7 rule that lands without a naming test still
+    // fails here rather than sliding past a weaker assertion. Note `R-7.11` sorts
+    // after `R-7.10` lexicographically as well as numerically, so the checker's
+    // ordering is unaffected by the two-digit suffix.
     const report = reportFromDisk(repoRoot, { scope: (id) => id.startsWith("R-7.") });
     expect(report.uncovered, `uncovered R-7 IDs: ${report.uncovered.join(", ")}`).toEqual([]);
     expect(report.covered).toEqual([
@@ -179,6 +188,7 @@ describe("rule-coverage checker (15 §5)", () => {
       "R-7.8",
       "R-7.9",
       "R-7.10",
+      "R-7.11",
     ]);
   });
 });

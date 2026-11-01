@@ -41,6 +41,10 @@ import { BossStore } from "../boss/boss-store";
 // this subtree owns; its writer is `sim/spawn`'s drain, which imports the store
 // through `world.stores.byName` rather than through this module.
 import { EnemyStore } from "./enemy-store";
+// M6-CAPABILITY: the `Player` store `02` §4.4 declares. Declared beside the other
+// stores this subtree owns; its writer is `sim/player/player-entity`, which reads
+// the store through `world.stores.byName` rather than through this module.
+import { PlayerStore } from "./player-store";
 import { idx, type EntityHandle } from "@/core/ecs";
 import type { StoreRelease } from "../ecs/entity";
 import type { HashStoreName } from "../hash/store-order";
@@ -80,6 +84,10 @@ export const M2_STORE_KEYING = {
   // Entity-index keyed, so a freed slot must release it or a recycled slot
   // inherits the dead enemy's archetype/tier and the AI steers the wrong creature.
   Enemy: "entity-index",
+  // M6-CAPABILITY: the `Player` store `02` §4.4 declares and §7.4.1 marks
+  // `=hashed`. Entity-index keyed for the same mechanism reason as `Enemy`: a
+  // recycled slot must not inherit the player's controller/dash state.
+  Player: "entity-index",
 } as const satisfies Record<string, StoreKeying>;
 
 /**
@@ -184,6 +192,16 @@ export const PER_ENTITY_STORES: readonly PerEntityStore[] = [
       (host.stores.byName.get("Enemy") as EnemyStore | undefined)?.remove(idx(handle));
     },
   },
+  {
+    // M6-CAPABILITY: the `Player` row is entity-index keyed, so a recycled slot
+    // would inherit the player's controller/dash state. The player's own slot is
+    // never freed in a live run; the row exists because the mechanism — not the
+    // current caller — is what makes a freed slot safe (`R-7.7`, `R-8.1`).
+    name: "Player",
+    remove: (host, handle) => {
+      (host.stores.byName.get("Player") as PlayerStore | undefined)?.remove(idx(handle));
+    },
+  },
 ];
 
 /**
@@ -232,5 +250,12 @@ export function createM2ComponentStores(): Map<string, unknown> {
     // store built, the fold covers the archetype, faction, anchor and tier the AI,
     // targeting and cull rows read on future ticks.
     ["Enemy", new EnemyStore()],
+    // M6-CAPABILITY: the `Player` store. Before this, `Player` was declared
+    // `=hashed` in `HASHED_FIELDS` and named in `HASH_STORE_ORDER` while **no
+    // store existed** and no writer existed either (`store-construction.ts`
+    // classified it `owed` with "entity system — no writer yet"). The player
+    // entity bootstrap is that writer; with the store built, the fold covers the
+    // controller/dash/coyote/buffer state the movement path reads on future ticks.
+    ["Player", new PlayerStore()],
   ]);
 }

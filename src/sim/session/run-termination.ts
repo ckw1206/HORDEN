@@ -243,7 +243,11 @@ export function playerIsDead(world: RunWorld, latch?: DeathLatch): boolean {
  * Reads the `Player` store's row set — the same accessor
  * `enemy-movement-system`'s `playerHandleOf` uses, and for the same reason: the
  * `Player` store is the design's own seat for "which entity is the player"
- * (`02` §4.4), and it is classified `"owed"` because no writer exists yet. One
+ * (`02` §4.4). **It is classified `"built"` as of M6-CAPABILITY and a writer does
+ * exist** (`sim/player/player-entity`'s `allocatePlayerEntity`, called from
+ * `bootstrapSim`), so in a live run this returns a REAL handle rather than the
+ * `undefined` it returned for every run before that change — which is what lets
+ * `R-7.8`'s death path address the player at all. One
  * player in the MVP (`10` §16 S1/S5), so "the first row" is the whole answer and
  * no iteration order decides anything.
  */

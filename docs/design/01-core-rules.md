@@ -370,6 +370,9 @@ _Why: bounds memory when the player sprints across a 140 m arena._
 
 **R-7.10 — Healing.** Instant heals apply immediately (`health = min(maxHealth, health + amount)`) and are clamped; they never overflow to shields. Healing effectiveness is scaled by the `healingEffectiveness` stat (default 1.0, raised by the Recovery permanent upgrade, R-15.5). A pending heal on an entity that dies the same tick is discarded (R-18.5).
 
+**R-7.11 — Player base health.** The player's `baseMaxHealth` is `PLAYER_BASE_HEALTH = 100.0` HP. It is the `baseMaxHealth` term of R-7.1's model — `maxHealth = PLAYER_BASE_HEALTH × (1 + ΣmaxHealthPct) + ΣmaxHealthFlat` — with the stat sums supplied by upgrades and meta progression; with no upgrades the player's `maxHealth` is exactly `PLAYER_BASE_HEALTH`. The player begins a run at full health, and this is the value R-7.8's death rule is evaluated against.
+_Why: R-7.8 specifies what happens at zero health and R-7.2 declares the player's base regen, but no rule declared where the player's health starts — so R-7.8 was unimplementable and every `maxHealthPct` upgrade in `content/upgrades` scaled a base that did not exist. `100.0` is sized from the rulebook's own numbers, not from playtest: against R-11.2's `basic_crawler` (6 damage) it is ~16 hits and against `tank_bulwark` (12 damage) ~5, and under R-11.5's ramp with R-11.6's scaling it survives the first elite wave (t = 60 s) and the first periodic boss (t = 180 s) while death stays reachable — a lower base would make the first early pull terminal regardless of skill, contradicting the learning window R-11.5's `D = 1.0` at t = 0 exists to create, and a higher one would make death unreachable, leaving R-1.12's Survival with no failure mode. It matches the rulebook's round-constant register (`PLAYER_MAX_SPEED_MPS = 6.0`, `PLAYER_CAPSULE_HEIGHT_M = 1.7`, `PLAYER_LEVEL_CAP = 50`), and it makes the existing `maxHealthPct` records meaningful immediately (`+8%` → +8 HP). It is a reasoned default with a named assumption, not a measured result, and is revisitable by a one-line amendment once playtest data exists._
+
 ---
 
 ## 8. Status effects
@@ -963,6 +966,7 @@ Every named constant introduced above. Value, unit, owning rule.
 | `DEATH_DURATION_S` | 0.4 | s | R-7.6 |
 | `PLAYER_DEATH_LOCKOUT_S` | 1.2 | s | R-7.8 |
 | `ENEMY_CULL_DISTANCE_M` | 120.0 | m | R-7.9 |
+| `PLAYER_BASE_HEALTH` | 100.0 | HP | R-7.11 |
 | `STATUS_MAX_INSTANCES` | 12 | count | R-8.1 |
 | `BURN_TICK_FRACTION` | 0.05 | fraction | R-8.5 |
 | `POISON_TICK_FRACTION` | 0.03 | fraction | R-8.5 |

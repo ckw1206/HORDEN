@@ -54,6 +54,35 @@ export const DASH_IFRAME_WINDOW_TICKS = secondsToTicks(DASH_IFRAME_WINDOW_S);
 /** `R-7.2`: the player's base regen, `PLAYER_BASE_REGEN_PER_S = 0.0` HP/s. */
 export const PLAYER_BASE_REGEN_PER_S = 0.0;
 
+/**
+ * `R-7.11`: the player's base health, `PLAYER_BASE_HEALTH = 100.0` HP.
+ *
+ * **The literal is declared in `content/player/base-stats` (`AGENTS.md` §3's
+ * legal `sim` L2 → `content` L1 direction, the same pattern `R-2.4`'s
+ * `ARENA_WALL_HEIGHT_M` uses) and re-exported here** because this module is where
+ * `R-7.x`'s health constants are read from (`PLAYER_BASE_REGEN_PER_S` above,
+ * `SPAWN_IFRAME_S`). Re-exporting rather than re-typing keeps one literal, so the
+ * rulebook value and the code value cannot drift.
+ *
+ * It is the `baseMaxHealth` term of R-7.1's model
+ * (`maxHealth = baseMaxHealth × (1 + ΣmaxHealthPct) + ΣmaxHealthFlat`).
+ *
+ * **Why 100.0, and what it is not.** It is sized from the rulebook's own
+ * numbers, not from playtest (M6 has no playtest evidence). Against `R-11.2`'s
+ * `basic_crawler` (6 damage) it is ~16 hits and against `tank_bulwark`
+ * (12 damage) ~5; under `R-11.5`'s ramp with `R-11.6`'s scaling it survives the
+ * first elite wave (t = 60 s) and the first periodic boss (t = 180 s) while
+ * death stays reachable. It is a reasoned default with a named assumption,
+ * revisitable once playtest data exists; the derivation is recorded in
+ * `docs/plans/m6-evidence/10-PLAYER-HEALTH-AMENDMENT.md` §3.
+ *
+ * **What it does not do.** It is only the *base*: `maxHealth` is still derived
+ * through {@link computeMaxHealth}, so an upgrade's `maxHealthPct` scales a real
+ * number. Before this constant existed, `content/upgrades`' `maxHealthPct`
+ * records (+8%, +5%) multiplied a base declared nowhere.
+ */
+export { PLAYER_BASE_HEALTH } from "@/content/player";
+
 /** The tick sentinel meaning "no timer set" for the death and i-frame clocks. */
 export const NO_TICK = -1;
 

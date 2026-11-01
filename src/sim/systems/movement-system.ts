@@ -18,8 +18,9 @@
  *
  * `AGENTS.md` §8's smallest reversible option. The mirror is already the
  * canonical player position: it is hashed, it has three live consumers, and
- * `sim/hash/store-construction.ts` classifies the `Transform`/`Player` stores
- * `"owed"` because no entity system exists to populate them. Inventing a second
+ * `sim/hash/store-construction.ts` classifies the `Transform` store `"owed"`
+ * because no entity system exists to populate it (`Player`, by contrast, is
+ * `"built"` as of M6-CAPABILITY). Inventing a second
  * source of truth beside a hashed field, or building a `Transform` store with one
  * ad-hoc writer, would each be worse than adding the missing writer. So this
  * system writes `world.progression.playerX/Y/Z` and **nothing else** — which is
@@ -65,7 +66,9 @@
  * (R-3.8), stun/freeze gating (R-3.14 steps 2 and 3) and obstacle blocking
  * (R-3.10's slide). Each is a rule with its own status/store dependency that M6
  * does not carry (`RunProgression` has no airborne flag and no `Velocity` row, and
- * `Transform`/`Player` are owed). The player is treated as grounded, which is the
+ * `Transform` is still owed — `Player` is **no longer owed**: M6-CAPABILITY built
+ * it as a real store with a writer, `sim/player/player-entity`). The player is
+ * treated as grounded, which is the
  * honest reading of a world whose `R-2.5` floor is flat at `y = 0` and whose
  * region-1 content authors no airborne transition. This is `AGENTS.md` §5's legal
  * partial state, named here rather than implied.

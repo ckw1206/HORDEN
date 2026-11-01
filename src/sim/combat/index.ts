@@ -33,6 +33,7 @@ export {
   DEATH_DURATION_S,
   DEATH_DURATION_TICKS,
   NO_TICK,
+  PLAYER_BASE_HEALTH,
   PLAYER_BASE_REGEN_PER_S,
   SPAWN_IFRAME_S,
   SPAWN_IFRAME_TICKS,
@@ -55,6 +56,9 @@ export { HealthPool } from "./health";
 export type { HealthRecord } from "./health";
 export { HealthStore } from "./health-store";
 export type { HealthRow } from "./health-store";
+// M6-CAPABILITY: the `Player` store `02` §4.4 declares and §7.4.1 marks `=hashed`.
+export { PLAYER_STORE_FIELDS, PlayerStore } from "./player-store";
+export type { PlayerRow } from "./player-store";
 export { createM2ComponentStores, M2_STORE_KEYING } from "./component-stores";
 export { BUILT_STORES_ARE_FOLD_ORDERED } from "./component-stores";
 export { PER_ENTITY_STORES, releaseEntityStores, storeReleaseForWorld } from "./component-stores";

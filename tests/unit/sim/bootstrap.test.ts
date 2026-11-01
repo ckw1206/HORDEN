@@ -160,8 +160,17 @@ describe("sim/bootstrap createSim + stepSimulation", () => {
     expect(a.world.queues.destroy).not.toBe(b.world.queues.destroy);
 
     a.world.handles.alloc();
-    expect(a.world.handles.liveCount).toBe(1);
-    expect(b.world.handles.liveCount).toBe(0);
+    // M6-CAPABILITY: a fresh world now allocates the PLAYER entity inside
+    // `bootstrapSim`, so slot 1 is already taken before this test allocates
+    // anything — `alloc()` here is the second live entity, not the first. The
+    // count is asserted exactly rather than as `> 0`, because the exact number is
+    // what proves each sim owns its own handles table: a shared global would make
+    // `b` read 2 as well.
+    expect(a.world.handles.liveCount).toBe(2);
+    expect(b.world.handles.liveCount).toBe(1);
+    // The per-sim independence claim, stated directly: the allocation above moved
+    // only `a`.
+    expect(a.world.handles.liveCount).not.toBe(b.world.handles.liveCount);
   });
 
   it("advances runTimeS at the fixed step rate in RUN_ACTIVE (R-1.15, R-1.1)", () => {

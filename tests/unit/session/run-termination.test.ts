@@ -188,18 +188,28 @@ describe("R-7.8 — the death lockout constant and the death predicate", () => {
     expect(PLAYER_DEATH_LOCKOUT_TICKS).toBe(72);
   });
 
-  it("R-7.8 — THE OTHER DIRECTION: with no player health the predicate is false, NOT true", () => {
-    // This is the honest half. Measured on a live fixture run:
+  it("R-7.8 — THE OTHER DIRECTION: a live run has a real, alive player that nothing damages, so the predicate is false", () => {
+    // M6-CAPABILITY changed this test's **control variable**, and that change is
+    // the honest part. It previously measured the absence of a `Player` store:
     //   stores.byName keys: ['Health','Projectile','StatusEffects','Summon','Boss','Enemy']
     //   -> no `Player` store at all; liveCount at t0 = 0; DamageDealt after
     //      6000 ticks = 0.
-    // So `playerDeathTick` returns `null` and `playerIsDead` is `false`. A
-    // predicate that returned a truthy "cannot prove alive" answer would kill
-    // every run on tick 0; a predicate that returned `true` would do the same.
-    // The control variable is the absence of a player entity, and it is real.
+    // That control is gone: the `Player` store exists and the player entity is
+    // allocated at tick 0. The remaining half is **stronger, not weaker** — the
+    // player is REAL, is ALLOCATED and is ALIVE, so `R-7.8`'s predicate must be
+    // false because the player's health is above 0, not because there is no player
+    // to ask about. A predicate returning a truthy "cannot prove alive" answer
+    // would kill every run on tick 0; one returning `true` would do the same.
+    // DamageDealt stays 0 for the reason measured in `11-CAPABILITY-REPORT.md`:
+    // `Transform` gates `EnemyAISystem`, so no attack in the tree can fire.
     const h = liveRun(0);
     const names = [...(h.sim.world.stores.byName as Map<string, unknown>).keys()];
-    expect(names).not.toContain("Player");
+    expect(names).toContain("Player");
+    // The player row exists, so the `false` below is about health, not absence.
+    const playerSlots = [
+      ...(h.sim.world.stores.byName.get("Player") as { slots(): Iterable<number> }).slots(),
+    ];
+    expect(playerSlots).toHaveLength(1);
     expect(playerDeathTick(h.sim.world, h.sim.terminationScratch)).toBeNull();
     expect(playerIsDead(h.sim.world, h.sim.terminationScratch)).toBe(false);
     expect(h.sim.world.run.outcome).toBeNull();

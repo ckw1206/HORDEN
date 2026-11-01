@@ -59,6 +59,7 @@ export { defineRecordFold, foldRecordFields, recordFoldFor } from "./record-fold
 export type { RecordFieldFold, RecordFold } from "./record-fold";
 export {
   HEALTH_ROW_FULLY_HASHED,
+  PLAYER_ROW_FULLY_HASHED,
   STORE_ROW_EXCLUSIONS,
   SUMMON_ROW_FULLY_CLASSIFIED,
 } from "./store-row-coverage";

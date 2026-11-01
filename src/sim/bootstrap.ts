@@ -42,6 +42,10 @@ import type { SimClock } from "@/core/time";
 import { EntityTable } from "./ecs/entity";
 import { DestroyQueue } from "./ecs/lifecycle";
 import { DamageQueue, createM2ComponentStores, storeReleaseForWorld } from "./combat";
+// M6-CAPABILITY: the player entity's allocation writer. `sim/player` imports
+// `sim/combat` and `content` only, never `bootstrap`, so this edge closes no
+// `IR-8` cycle — the same one-directional shape `sim/spawn` and `sim/stage` use.
+import { allocatePlayerEntity } from "./player";
 import { SpatialHashGrid } from "./spatial";
 import { createRunProgression, type RunProgression } from "./progression/run-progression";
 import type { AbilitySlots } from "./abilities/slots";
@@ -500,6 +504,30 @@ export function bootstrapSim(deps: SimDeps): World {
     slots: null,
     contentVersion: content.contentVersion,
   };
+
+  // M6-CAPABILITY: the player is an entity from tick 0, with a `Health` row
+  // initialised from `R-7.11`'s base health and a `Player` row (`02` §4.4). It is
+  // allocated after the aggregate exists because the writer needs
+  // `world.handles` and `world.stores.byName`; allocating first would require the
+  // callback to capture a half-built world.
+  //
+  // **The handle is deliberately NOT stored on `World`.** `02` §4.4's `Player`
+  // store is the design's own seat for "which entity is the player", and two
+  // modules already answer that question from it — `sim/ai/enemy-movement-system`'s
+  // `playerHandleOf` and `sim/session/run-termination`'s `playerHandle`. A
+  // `world.playerHandle` member would be a second, driftable answer to the same
+  // question (`AGENTS.md` §1's two-sources-of-truth class, which this milestone
+  // has already closed twice — `RunState.regionIndex` and `sim/abilities`' slot
+  // `WeakMap`). The store row IS the handle's home.
+  //
+  // `metaStats` is `R-18.15`'s permanent-upgrade carrier. It holds no
+  // `maxHealthPct`/`maxHealthFlat` today (a fresh profile is empty, and the
+  // permanent-upgrade layer is not built), so the sums stay `0` and `maxHealth`
+  // is exactly `PLAYER_BASE_HEALTH`. The parameterised call is deliberate: it is
+  // the seam a later milestone passes real sums through, rather than a constant
+  // this line would have to be revisited to change.
+  allocatePlayerEntity(world);
+
   return world;
 }
 
