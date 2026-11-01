@@ -27,6 +27,19 @@ export { drawOne, eligiblePool, generateOffers } from "./offer-generator";
 export type { OfferResult, SynergyContext } from "./offer-generator";
 
 export {
+  appliedCountOf,
+  applyUpgrade,
+  createUpgradeApplicationState,
+  recomputeDerivedStats,
+} from "./apply";
+export type {
+  EmitUpgradeEvent,
+  UpgradeApplicationInit,
+  UpgradeApplicationState,
+  UpgradeChoice,
+} from "./apply";
+
+export {
   CHOICE_COUNT,
   FORTUNE_WEIGHT_COEF,
   RARITY_BASE_COMMON,
