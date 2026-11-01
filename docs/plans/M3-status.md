@@ -713,3 +713,33 @@ offer/determinism seam**.
 **Round 2's first slice is the fixes.** §9 does not exempt a fix from review — and in M2 the round-2 closure
 was premature precisely because I had personally verified the two fixes that round 3 then broke. **My
 verification is not a substitute for an independent reviewer's.**
+
+
+---
+
+## A tooling defect I fixed in my own dispatch path
+
+**`oc-dispatch` reported `status DONE but no commits in <base>..<head>` for every review-only task** — and
+**threw away the report**, so a reviewer that had done 71 steps of real work and written an 18 KB review
+looked like a failure.
+
+**The cause** (`oc-dispatch:241`): the status check required **commits** for `DONE`/`DONE_WITH_CONCERNS`:
+
+```sh
+DONE | DONE_WITH_CONCERNS) [ "$commits" -gt 0 ] || fail "status $status but no commits in $base..$head" ;;
+```
+
+**But a reviewer's write scope is `.sdd/reviews/**` and it is explicitly forbidden from modifying `src/**`**
+— so **committing nothing is the correct behaviour**, and the check punished it.
+
+**Why this matters beyond the annoyance:** the first round-5 dispatch reported `ERROR`, and I nearly
+re-dispatched without reading the artifact. **The review was on disk the whole time, with a HIGH finding I
+would have lost.** That is `AGENTS.md` §6's *"a worker's report is a self-report"* running in reverse — **a
+failure report is also a self-report, and I checked the disk instead of believing the status.**
+
+**Patched:** a review plan (detected by `.sdd/reviews` in its write scope) now passes if **a review artifact
+exists on disk**, and still fails if there is neither a commit nor an artifact. `bash -n` clean.
+
+**This is the second tool failure in this milestone that only showed up because something else broke** — the
+first was the `node_modules` symlinks into a deleted worktree, which silently disabled `lint`, `typecheck`
+and `depcruise` while `test`, `determinism` and `build` stayed green.
