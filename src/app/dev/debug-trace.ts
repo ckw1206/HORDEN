@@ -29,7 +29,7 @@
  */
 
 import type { World } from "@/sim";
-import { HASH_STORE_ORDER, hashedFieldsFor, type Progression } from "@/sim/hash";
+import { HASH_STORE_ORDER, hashedFieldsFor } from "@/sim/hash";
 import { RNG_STREAM_NAMES, type RngStreamSet } from "@/core/rng";
 import type { DebugHashedField } from "@/ui/debug";
 
@@ -63,10 +63,10 @@ function renderValue(value: unknown): string {
  * `stateHash`: content seed, tick, each store (ascending entity index, each
  * `=hashed` field), the run phase, progression, then the four gameplay streams.
  *
- * The `progression` argument is the same explicit level/XP pair `stateHash`
- * takes (`02` §2.2 has no progression row; `sim/hash` documents the choice).
+ * The progression is `world.progression` (`02` §2.2), the same row `stateHash`
+ * reads — the trace takes no separate progression argument to drift from it.
  */
-export function buildHashedFieldTrace(world: World, progression: Progression): DebugHashedField[] {
+export function buildHashedFieldTrace(world: World): DebugHashedField[] {
   const trace: DebugHashedField[] = [];
   const push = (path: string, value: unknown, system: string): void => {
     trace.push({ path, value: renderValue(value), system });
@@ -103,9 +103,12 @@ export function buildHashedFieldTrace(world: World, progression: Progression): D
   // 3. the run-state enum (session phase, R-1.14).
   push("run.phase", world.run.phase, "run-state");
 
-  // 4. the player level and XP.
-  push("progression.level", progression.level, "progression");
-  push("progression.xp", progression.xp, "progression");
+  // 4. the run's progression (level, XP, applied-count map).
+  push("progression.level", world.progression.level, "progression");
+  push("progression.xpTotal", world.progression.xpTotal, "progression");
+  for (const entry of world.progression.appliedCounts) {
+    push(`progression.appliedCounts.${entry.id}`, entry.count, "progression");
+  }
 
   // 5. the four gameplay stream states (indices 0-3; STREAM_COSMETIC excluded).
   const streams = world.rng as unknown as Pick<RngStreamSet, "peekState">;

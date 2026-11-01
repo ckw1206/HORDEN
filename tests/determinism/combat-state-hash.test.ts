@@ -24,13 +24,11 @@
 
 import { describe, expect, it } from "vitest";
 import { createDamageInstance } from "@/sim/combat";
-import { stateHash, type Progression } from "@/sim/hash";
+import { stateHash } from "@/sim/hash";
 import { healthStoreFor } from "@/sim/systems/health-system";
 import type { EntityHandle } from "@/core/ecs";
 import { makeSim, type SimHarness } from "../harness/make-sim";
 import { createFixtureSpec } from "../harness/content-fixture";
-
-const PROGRESSION: Progression = { level: 1, xp: 0 };
 
 /** A headless sim at RUN_ACTIVE, seeded so combat draws are reproducible. */
 function simForCombat(): SimHarness {
@@ -91,9 +89,7 @@ describe("determinism gate — a combat state change through stepSimulation move
       100,
       12,
     );
-    expect(stateHash(damaged.harness.sim.world, PROGRESSION)).not.toBe(
-      stateHash(control.harness.sim.world, PROGRESSION),
-    );
+    expect(stateHash(damaged.harness.sim.world)).not.toBe(stateHash(control.harness.sim.world));
   });
 
   it("the world's Health store is the one the systems and the fold share", () => {
@@ -116,11 +112,11 @@ describe("determinism gate — a combat state change through stepSimulation move
     // the one store and the digest changes, so a store the world owns cannot be
     // silently unfolded (`02` §7.4's "no silent omissions").
     const { harness } = simWithTarget(100);
-    const before = stateHash(harness.sim.world, PROGRESSION);
+    const before = stateHash(harness.sim.world);
 
     (harness.sim.world.stores.byName as Map<string, unknown>).delete("Health");
 
-    const after = stateHash(harness.sim.world, PROGRESSION);
+    const after = stateHash(harness.sim.world);
     expect(after).not.toBe(before);
   });
 
@@ -133,9 +129,7 @@ describe("determinism gate — a combat state change through stepSimulation move
     const b = simWithTarget(100);
     healthStoreFor(a.harness.sim.world).recordFor(a.target).dyingUntilTick = 50;
     expect(healthStoreFor(b.harness.sim.world).recordFor(b.target).dyingUntilTick).toBe(-1);
-    expect(stateHash(a.harness.sim.world, PROGRESSION)).not.toBe(
-      stateHash(b.harness.sim.world, PROGRESSION),
-    );
+    expect(stateHash(a.harness.sim.world)).not.toBe(stateHash(b.harness.sim.world));
   });
 
   it("a differing invulnerableUntilTick hashes differently — Health hashes all fields (finding 91-2)", () => {
@@ -143,9 +137,7 @@ describe("determinism gate — a combat state change through stepSimulation move
     const b = simWithTarget(100);
     healthStoreFor(a.harness.sim.world).recordFor(a.target).invulnerableUntilTick = 30;
     expect(healthStoreFor(b.harness.sim.world).recordFor(b.target).invulnerableUntilTick).toBe(-1);
-    expect(stateHash(a.harness.sim.world, PROGRESSION)).not.toBe(
-      stateHash(b.harness.sim.world, PROGRESSION),
-    );
+    expect(stateHash(a.harness.sim.world)).not.toBe(stateHash(b.harness.sim.world));
   });
 
   it("records which M2 stores the fold hashes, so an unfolded store is a checked gap", () => {

@@ -106,8 +106,6 @@ function freshWorld(runSeed = 4242): World {
   return createSim(deps(runSeed)).world;
 }
 
-const PROGRESSION = { level: 1, xp: 0 };
-
 /**
  * A per-field mutation: the value the field holds in the base world, and a value
  * with a different bit pattern in the mutated world. `unknown` because a store
@@ -340,11 +338,11 @@ describe("sim/hash: every field classified =hashed is actually folded (D-H1)", (
     // is blind to a field the manifest claims it sees.
     const base = freshWorld();
     installStore(base, storeName, manifestRow(storeName, field, mutation.base));
-    const h0 = stateHash(base, PROGRESSION);
+    const h0 = stateHash(base);
 
     const mutated = freshWorld();
     installStore(mutated, storeName, manifestRow(storeName, field, mutation.mutated));
-    const h1 = stateHash(mutated, PROGRESSION);
+    const h1 = stateHash(mutated);
 
     expect(h1, `${key} is classified =hashed but does not change the hash`).not.toBe(h0);
   });
@@ -352,9 +350,9 @@ describe("sim/hash: every field classified =hashed is actually folded (D-H1)", (
   it.each(REQUIRED_WORLD_KEYS)("mutating %s changes the R-16.5 hash", (key) => {
     const mutation = WORLD_MUTATIONS[key]!;
     const world = freshWorld();
-    const h0 = stateHash(world, PROGRESSION);
+    const h0 = stateHash(world);
     mutation(world);
-    const h1 = stateHash(world, PROGRESSION);
+    const h1 = stateHash(world);
     expect(h1, `${key} reaches the hash but mutating it does not change it`).not.toBe(h0);
   });
 
@@ -381,10 +379,10 @@ describe("sim/hash: every field classified =hashed is actually folded (D-H1)", (
     // The excluded members must not reach the hash: mutating one and re-hashing
     // must be a no-op, so they are not silently folded through another path.
     const world = freshWorld();
-    const h0 = stateHash(world, PROGRESSION);
+    const h0 = stateHash(world);
     world.input = { ...NEUTRAL_INPUT, seq: 99 };
     (world.pools as { kinds: readonly string[] }).kinds = ["mutated"];
-    expect(stateHash(world, PROGRESSION)).toBe(h0);
+    expect(stateHash(world)).toBe(h0);
   });
 });
 
@@ -572,11 +570,11 @@ const DESIGN_WORLD_MEMBERS: readonly string[] = (parseWorldMembers(SIM_DOC) ?? [
 );
 
 describe("sim/hash: WORLD_FIELD_PLACEMENT agrees with 02 §2.2 (F-1)", () => {
-  it("02 §2.2 parses its eleven World members (non-vacuous)", () => {
+  it("02 §2.2 parses its twelve World members (non-vacuous)", () => {
     // Anti-vacuity (requirement 3): a parser matching zero rows would make the
     // comparison below trivially pass (both sides empty after `?? []`). Assert
-    // the count so a zero-match parser fails here.
-    expect(DESIGN_WORLD_MEMBERS, "02 §2.2 must declare 11 World members").toHaveLength(11);
+    // the count so a zero-match parser fails here. Task 48 added `progression`.
+    expect(DESIGN_WORLD_MEMBERS, "02 §2.2 must declare 12 World members").toHaveLength(12);
   });
 
   it("classifies exactly the 02 §2.2 World members, no extras", () => {

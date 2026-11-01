@@ -16,7 +16,7 @@
  */
 
 import { stepSimulation, type Sim } from "@/sim";
-import { stateHash, type Progression } from "@/sim/hash";
+import { stateHash } from "@/sim/hash";
 import { POOL_CAPACITIES } from "@/sim/ecs/pools";
 import { RNG_STREAM_NAMES, type RngStreamSet } from "@/core/rng";
 import type { InputFrame } from "@/core/input";
@@ -33,9 +33,6 @@ import {
 } from "@/ui/debug";
 import { buildFixtureSim, fixtureByName, type DevFixture, type FixtureRun } from "./fixture-loader";
 import { buildHashedFieldTrace } from "./debug-trace";
-
-/** M1's world has no progression row; the dev surface shows the documented default. */
-const DEV_PROGRESSION: Progression = { level: 1, xp: 0 };
 
 /** The neutral input the dev stepping latches (`02` §2.2's `input` row). */
 export const DEV_NEUTRAL_INPUT: InputFrame = {
@@ -65,7 +62,7 @@ export function buildDebugViewModel(
   sim: Sim,
   baselineTrace: readonly DebugHashedField[] | null = null,
 ): DebugViewModel {
-  const trace = buildHashedFieldTrace(sim.world, DEV_PROGRESSION);
+  const trace = buildHashedFieldTrace(sim.world);
   const diff: DebugHashDiff | null =
     baselineTrace === null ? null : firstDivergence(baselineTrace, trace);
 
@@ -90,7 +87,7 @@ export function buildDebugViewModel(
 
   return {
     tick: sim.world.tick,
-    stateHash: hex64(stateHash(sim.world, DEV_PROGRESSION)),
+    stateHash: hex64(stateHash(sim.world)),
     streamStates,
     // M1 registers no gameplay systems (`sim/systems/registry`'s REGISTRY is
     // empty), so the systems panel is empty and the overlay labels it. The
@@ -130,8 +127,7 @@ export function createDebugHost(options: DebugHostOptions = {}): DevDebugHost {
   let baseline: DebugHashedField[] | null = null;
   let autoStep = false;
 
-  const currentTrace = (): DebugHashedField[] =>
-    buildHashedFieldTrace(run.sim.world, DEV_PROGRESSION);
+  const currentTrace = (): DebugHashedField[] => buildHashedFieldTrace(run.sim.world);
   const view = (): DebugViewModel => buildDebugViewModel(run.sim, baseline);
 
   const host: DevDebugHost = {

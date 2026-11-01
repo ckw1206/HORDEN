@@ -50,7 +50,7 @@ export interface LabRecording {
    * hash taken against different content means a different run.
    */
   readonly contentVersion: string;
-  /** The progression the hash covers: level 1, no XP (`R-9.5`), the lab default. */
+  /** The run's progression the hash covered, read from the world (`R-16.5` step 4). */
   readonly progression: Progression;
   /** Checkpoint cadence in ticks — `14` line 979's `[DEFAULT]` of 60. */
   readonly checkpointIntervalTicks: number;
@@ -58,11 +58,13 @@ export interface LabRecording {
   readonly checkpoints: readonly LabCheckpoint[];
 }
 
-/** The `R-16.5` step-4 progression the lab hashes under, matching M1's default. */
-const LAB_PROGRESSION: Progression = { level: 1, xp: 0 };
-
 /** `14` line 979: the checkpoint cadence default, every 60 ticks. */
 export const CHECKPOINT_INTERVAL_TICKS = 60;
+
+/** The `R-16.5` step-4 progression view of a run, as the recording serialises it. */
+function progressionView(sim: ReturnType<typeof buildLabSim>["sim"]): Progression {
+  return { level: sim.world.progression.level, xp: sim.world.progression.xpTotal };
+}
 
 /** A sink that records every periodic tick the status container fires (`R-8.5`). */
 function recordingStatusHooks(): StatusWorldHooks {
@@ -143,7 +145,7 @@ export function recordLabRun(lab: LabKind, tape: LabTape = labTapeFor(lab)): Lab
 
   // Tick 0 is a checkpoint: the world as the tape builds it, before any step.
   const checkpoints: LabCheckpoint[] = [
-    { tick: world.sim.world.tick, hash: hex64(stateHash(world.sim.world, LAB_PROGRESSION)) },
+    { tick: world.sim.world.tick, hash: hex64(stateHash(world.sim.world)) },
   ];
   applyScript(world, tape);
   let nextCheckpoint = CHECKPOINT_INTERVAL_TICKS;
@@ -153,7 +155,7 @@ export function recordLabRun(lab: LabKind, tape: LabTape = labTapeFor(lab)): Lab
     if (world.sim.world.tick >= nextCheckpoint) {
       checkpoints.push({
         tick: world.sim.world.tick,
-        hash: hex64(stateHash(world.sim.world, LAB_PROGRESSION)),
+        hash: hex64(stateHash(world.sim.world)),
       });
       nextCheckpoint += CHECKPOINT_INTERVAL_TICKS;
     }
@@ -163,7 +165,7 @@ export function recordLabRun(lab: LabKind, tape: LabTape = labTapeFor(lab)): Lab
     tapeId: tape.tapeId,
     seed: tape.runSeed,
     contentVersion: tape.contentVersion,
-    progression: LAB_PROGRESSION,
+    progression: progressionView(world.sim),
     checkpointIntervalTicks: CHECKPOINT_INTERVAL_TICKS,
     checkpoints,
   };

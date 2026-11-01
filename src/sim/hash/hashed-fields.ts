@@ -151,10 +151,9 @@ export type WorldMemberPlacement =
  * content version as the hash *seed* first; the stores block is step 2; the
  * budget accumulator has no home in the run-state enum so folds immediately
  * after the store block (step 2b, `02` §7.4); the run FSM state folds at step 3
- * (`R-16.5` step 3's enum plus the fields `02` §7.4 lists beside it); the four
- * gameplay stream states fold last (step 5). The player level/XP is
- * `stateHash`'s explicit argument, not a `World` member, so it has no step
- * here.
+ * (`R-16.5` step 3's enum plus the fields `02` §7.4 lists beside it); the run's
+ * progression (`world.progression`) folds at step 4 (`R-16.5` step 4); the four
+ * gameplay stream states fold last (step 5).
  */
 export const WORLD_FOLD_STEP_ORDER: readonly WorldFoldStep[] = [
   "seed",
@@ -162,12 +161,13 @@ export const WORLD_FOLD_STEP_ORDER: readonly WorldFoldStep[] = [
   "stores",
   "after-stores",
   "step3-run",
+  "step4-progression",
   "stream",
 ];
 
 /** A step name in the `R-16.5` fold order (`WORLD_FOLD_STEP_ORDER`). */
 export type WorldFoldStep =
-  "seed" | "step1-tick" | "stores" | "after-stores" | "step3-run" | "stream";
+  "seed" | "step1-tick" | "stores" | "after-stores" | "step3-run" | "step4-progression" | "stream";
 
 /**
  * The classification of every `World` member (`02` §2.2), **and** the fold's
@@ -232,6 +232,14 @@ export const WORLD_FIELD_PLACEMENT = {
     excluded: "pool registry: allocation bookkeeping, never read by gameplay logic",
   },
   budget: { hashed: true, step: "after-stores", paths: [["budget", "budget"]] },
+  progression: {
+    hashed: true,
+    step: "step4-progression",
+    // Folded by `stateHash`'s own step-4 block, not by `foldWorldStep` (the row
+    // is a `RunProgression` whose hashed leaves are `level`, `xpTotal` and the
+    // `appliedCounts` map — `04` §1672). No declared paths, mirroring `stores`.
+    paths: [],
+  },
   input: { hashed: false, excluded: "latched frame; a replay re-feeds it from the tape (R-14.6)" },
   queues: {
     hashed: false,

@@ -28,7 +28,7 @@
  */
 
 import { createSim, stepSimulation, type Sim, type SimDeps } from "@/sim";
-import { stateHash, type Progression } from "@/sim/hash";
+import { stateHash } from "@/sim/hash";
 import { createRngStreams } from "@/core/rng";
 import type { ContentRegistry } from "@/content/registry";
 import type { RunMode } from "@/core/content-enums";
@@ -73,12 +73,6 @@ export interface SimHarness {
 }
 
 /**
- * M1's world has no progression row (`02` §2.2 has none; the world is a player
- * capsule with no level/XP systems), so the hash's step 4 receives this fixed
- * value. It is not a placeholder: it is the honest value of a world that has no
- * progression, and the systems that change it supply their own when they land.
- */
-const M1_PROGRESSION: Progression = { level: 1, xp: 0 };
 
 /**
  * A capturing, drainable `EventSink` (lane S, `02` §8.1). The sim's event seam
@@ -146,7 +140,7 @@ export function makeSim(opts: SimHarnessOptions): SimHarness {
       }
     },
     hash(): bigint {
-      return stateHash(sim.world, M1_PROGRESSION);
+      return stateHash(sim.world);
     },
     drainEvents(): GameEvent[] {
       return drain();

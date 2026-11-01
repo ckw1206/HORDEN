@@ -1669,7 +1669,7 @@ All randomness in this document draws from **named streams** of R-16.1, never a 
 Determinism guarantees this document must uphold:
 - `generateOffers` is a pure function of `(input, STREAM_CHOICE copy, content)`; it returns the advanced stream state (§8.2 step 7).
 - Slot assignment, evolution resolution, and upgrade application are RNG-free and iterate in ascending id order (R-16.4).
-- The replay hash covers `AbilityInstance` deterministic fields, the slot arrays, and the per-run applied-count map (R-16.5).
+- The replay hash covers `AbilityInstance` deterministic fields, the slot arrays, and the per-run applied-count map (`world.progression.appliedCounts`, `R-16.5` step 4).
 - Content version is folded into the hash seed (R-16.8), so a catalogue change invalidates old replays deliberately.
 
 ---
