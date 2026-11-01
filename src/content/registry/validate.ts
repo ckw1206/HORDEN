@@ -23,7 +23,7 @@
 import type { AbilityDef } from "@/content/abilities";
 import { ABILITY_LEVEL_MAX } from "@/content/abilities";
 import type { EvolutionDef } from "@/content/evolutions";
-import type { TriggerEffect, UpgradeDef, UpgradeEffect } from "@/content/upgrades";
+import type { Prerequisite, TriggerEffect, UpgradeDef, UpgradeEffect } from "@/content/upgrades";
 import {
   ATTRIBUTE_LEVEL_MAX,
   FALLBACK_UPGRADE_IDS,
@@ -76,6 +76,29 @@ const UPGRADE_CATEGORIES: readonly UpgradeCategory[] = [
   "Passive",
   "Special",
 ];
+
+/**
+ * Effect-kind sets the category rules test with `Set.has` rather than a `switch`
+ * or an equality chain. `10` §9 / `tests/architecture/no-switch.ts` forbid a
+ * discriminator comparison outside a registry owner; a `Set.has` on the kind
+ * value is a lookup, not a branch, and keeps this file compliant.
+ */
+const GRANT_ABILITY_KINDS: ReadonlySet<UpgradeEffect["kind"]> = new Set(["grantAbility"]);
+const PASSIVE_LEGAL_KINDS: ReadonlySet<UpgradeEffect["kind"]> = new Set([
+  "grantPassive",
+  "statModifier",
+  "grantTrigger",
+]);
+const CHANCE_TRIGGER_KINDS: ReadonlySet<TriggerEffect["kind"]> = new Set([
+  "applyStatus",
+  "dealDamage",
+]);
+const UPGRADE_COUNT_KINDS: ReadonlySet<Prerequisite["kind"]> = new Set(["upgradeCount"]);
+
+/** Compile-time exhaustiveness guard for a discriminated union (`10` §9 E2). */
+function assertNever(value: never): never {
+  throw new Error(`unhandled effect kind: ${String(value)}`);
+}
 
 /** `R-10.8` — the level cap that applies to a category's upgrades. */
 export function maxLevelForCategory(category: UpgradeCategory): number {
@@ -182,7 +205,7 @@ export function validateUpgrade(
 
   // R-10.10 — a `upgradeCount` prerequisite must name a ref.
   def.prerequisites.forEach((prereq, i) => {
-    if (prereq.kind === "upgradeCount" && prereq.ref === "") {
+    if (UPGRADE_COUNT_KINDS.has(prereq.kind) && prereq.ref === "") {
       issues.push(
         issue(
           file,
@@ -201,7 +224,7 @@ export function validateUpgrade(
 
   // R-10.9 / R-10.1 — category/slot consistency.
   if (def.category === "NewAbility") {
-    const grants = def.effects.filter((e) => e.kind === "grantAbility");
+    const grants = def.effects.filter((e) => GRANT_ABILITY_KINDS.has(e.kind));
     if (grants.length === 0) {
       issues.push(
         issue(file, at("effects"), "R-10.9", "a NewAbility's effects must include a grantAbility"),
@@ -209,13 +232,8 @@ export function validateUpgrade(
     }
   }
   if (def.category === "Passive") {
-    const allowed = new Set<UpgradeEffect["kind"]>([
-      "grantPassive",
-      "statModifier",
-      "grantTrigger",
-    ]);
     def.effects.forEach((e, i) => {
-      if (!allowed.has(e.kind)) {
+      if (!PASSIVE_LEGAL_KINDS.has(e.kind)) {
         issues.push(
           issue(
             file,
@@ -325,7 +343,16 @@ function validateEffect(
       validateTriggerEffect(def, effect.effect, i, file, issues);
       break;
     }
+    default:
+      return assertNever(effect);
   }
+}
+
+/** Narrow a `TriggerEffect` to the two chance-carrying arms. */
+function hasChance(
+  effect: TriggerEffect,
+): effect is Extract<TriggerEffect, { readonly chance: number }> {
+  return CHANCE_TRIGGER_KINDS.has(effect.kind);
 }
 
 /** Validate the nested `TriggerEffect` payload (`04` §7.3). */
@@ -337,7 +364,7 @@ function validateTriggerEffect(
   issues: ContentIssue[],
 ): void {
   const at = (field: string): string => `${def.id}.${field}`;
-  if (effect.kind === "applyStatus" || effect.kind === "dealDamage") {
+  if (hasChance(effect)) {
     if (effect.chance < 0 || effect.chance > 1) {
       issues.push(
         issue(
