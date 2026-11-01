@@ -66,7 +66,9 @@ function readFoldModule(relative: string): string {
 function manifestsInFoldSource(): string[] {
   const found = new Set<string>();
   for (const module of ["hashed-fields.ts", "state-hash.ts"]) {
-    for (const match of readFoldModule(module).matchAll(/\b[A-Z][A-Z0-9_]*_(?:FOLD|PLACEMENT)\b/g)) {
+    for (const match of readFoldModule(module).matchAll(
+      /\b[A-Z][A-Z0-9_]*_(?:FOLD|PLACEMENT)\b/g,
+    )) {
       found.add(match[0]);
     }
   }
@@ -165,7 +167,12 @@ describe("R-16.5: the non-store site set is closed and its typed verdicts are re
       ORB_FOLD.order.length > 0 ? "ORB_FOLD" : "",
       ABILITY_INSTANCE_FOLD.order.length > 0 ? "ABILITY_INSTANCE_FOLD" : "",
     ]);
-    for (const fold of ["STAT_MODIFIER_FOLD", "APPLIED_COUNT_FOLD", "ORB_FOLD", "ABILITY_INSTANCE_FOLD"]) {
+    for (const fold of [
+      "STAT_MODIFIER_FOLD",
+      "APPLIED_COUNT_FOLD",
+      "ORB_FOLD",
+      "ABILITY_INSTANCE_FOLD",
+    ]) {
       expect(live.has(fold), `${fold} is a loaded, non-empty manifest`).toBe(true);
     }
   });

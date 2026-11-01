@@ -57,4 +57,8 @@ export {
   STORE_ROW_SITES,
   TYPED_SITES_HAVE_MANIFESTS,
 } from "./projection-sites";
-export type { ManifestProjectionSite, ProjectionSiteName, ProjectionVerdict } from "./projection-sites";
+export type {
+  ManifestProjectionSite,
+  ProjectionSiteName,
+  ProjectionVerdict,
+} from "./projection-sites";
