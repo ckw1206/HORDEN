@@ -24,10 +24,14 @@
  *    (`R-1.15`), `outcome` (`R-1.11`) and `regionIndex` (`R-13`) — the four
  *    `run` paths the manifest declares at `"step3-run"`;
  * 4. the run's progression (`world.progression`, `02` §7.4 step 4): the player
- *    level (`R-9.6`), the banked XP (`R-9.7`) and the `R-10.11` per-run
- *    applied-count map (`04` §1672);
+ *    level (`R-9.6`), the banked XP (`R-9.7`), the `R-10.11` per-run
+ *    applied-count map, the `R-10.7`/`R-16.4` modifier list and its next-id, the
+ *    `R-9.10` banished set and budgets, the `R-9.8` level-up FSM state, and the
+ *    `R-9.2` orb list — every field the row does not classify excluded-with-a-reason
+ *    in `RUN_PROGRESSION_PLACEMENT` (`04` §1672 groups the row with step 4; task 54);
  * 4b. the run's ability slot arrays (`world.slots`, `04` §1672), folded at the
  *    step-4 tail: `04` §1672 groups the slot arrays with the applied-count map;
+ *    every `AbilitySlots` field is folded, driven by `ABILITY_SLOTS_PLACEMENT`;
  * 5. the four gameplay RNG stream states (`STREAM_SIM`, `STREAM_COMBAT`,
  *    `STREAM_LOOT`, `STREAM_CHOICE`, indices 0–3). `STREAM_COSMETIC` (index 4)
  *    is excluded (`R-16.1`).

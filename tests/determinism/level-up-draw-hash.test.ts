@@ -24,12 +24,18 @@
  *    levelled world's `STREAM_CHOICE` state differs from a same-seed world that
  *    did not level up. If the draw never consumed the stream, (3) below would be
  *    vacuous.
- * 3. **The same-seed level-up-vs-not control, isolated to the stream.** Two worlds
- *    are made identical in *every* field of the `R-16.5` fold except the
- *    `STREAM_CHOICE` state: the control's progression and run phase are copied
- *    from the levelled world, so the only remaining difference is the stream the
- *    level-up advanced. The hashes must then differ — which is exactly the claim
- *    that the level-up-driven stream advance is folded.
+ * 3. **The stream advance is folded, isolated to one variable in one world.** A
+ *    same-seed level-up-vs-not control shows the two runs diverge (the gate's
+ *    condition 4), but that difference is not *attributable* to the stream — the
+ *    level-up changes progression, the run phase and which systems run. So the
+ *    isolating case takes **one** world at the offer screen, hashes it, rewinds
+ *    only `STREAM_CHOICE` to its pre-draw value, and re-hashes: every other fold
+ *    field is byte-identical, so a digest that moves proves the stream is read. A
+ *    positive control restores the advanced state and asserts the digest returns.
+ *    (A first version of this test copied a control world's progression and phase
+ *    from the levelled one and still passed with `STREAM_CHOICE` un-folded — the
+ *    worlds diverged elsewhere. The single-world rewind is what makes the control
+ *    variable actually vary; `AGENTS.md` §6, and the brief's trap 4.)
  *
  * **Reproducibility scope (honest statement).** The two runs are separate `Sim`
  * objects built from a seeded factory in this process, not two OS processes.
@@ -102,6 +108,20 @@ function choiceState(sim: Sim): bigint {
 }
 
 /**
+ * Set a world's `STREAM_CHOICE` state back to a captured value. Used by the
+ * isolation test to rewind exactly one fold input while every other field stays
+ * byte-identical — the control that proves a STREAM_CHOICE-only difference is
+ * what the hash reacts to. `setState` is the stream set's own restore seam
+ * (`sim/rng/streams`), so no re-seeding or world rebuild is involved.
+ */
+function setChoiceState(sim: Sim, state: bigint): void {
+  const rng = sim.world.rng as unknown as {
+    setState(name: string, s: bigint): void;
+  };
+  rng.setState(STREAM_CHOICE, state);
+}
+
+/**
  * Drive a sim to the open offer screen through the registered `LevelUpSystem`: a
  * queued level enters grace, and at the end of grace the system draws the offers
  * from `STREAM_CHOICE` (`R-9.9`). Reaching `LU_PRESENT` is the point at which the
@@ -153,35 +173,58 @@ describe("determinism gate — the level-up draw is reproducible and folded (R-1
     }
   });
 
-  it("R-16.5: the level-up-driven STREAM_CHOICE advance is folded — isolated by a same-seed control", () => {
+  it("R-16.5: the level-up-driven STREAM_CHOICE advance is folded — isolated by a single-world rewind", () => {
+    for (const seed of SEEDS) {
+      const sim = createSim(deps(seed));
+      const before = choiceState(sim);
+
+      // Drive the registered LevelUpSystem to the open offer screen: the draw
+      // consumes STREAM_CHOICE exactly here (`R-9.9`).
+      driveToOfferScreen(sim);
+      const after = choiceState(sim);
+      // The control variable moves: the draw really advanced the stream. Without
+      // this the rewind below would be comparing two identical stream states and
+      // the hash assertion would be vacuous (`AGENTS.md` §6).
+      expect(after, `seed ${seed}: the level-up draw did not advance STREAM_CHOICE`).not.toBe(
+        before,
+      );
+
+      // The hash with the advanced stream.
+      const hAdvanced = stateHash(sim.world);
+
+      // Rewind ONLY the choice stream to its pre-draw state and re-hash. Every
+      // other fold field — the progression row, the stores, the run phase, the
+      // other three streams — is byte-identical, because it is the same world.
+      // A fold that ignores STREAM_CHOICE would give the same digest here; a fold
+      // that reads it must differ. This is the isolation: one variable, one world.
+      setChoiceState(sim, before);
+      expect(choiceState(sim)).toBe(before);
+      const hRewound = stateHash(sim.world);
+
+      expect(
+        hRewound,
+        `seed ${seed}: a STREAM_CHOICE-only difference did not move the hash`,
+      ).not.toBe(hAdvanced);
+
+      // Positive control for the rewind itself: restoring the advanced state must
+      // bring the digest back, so the test distinguishes the two hypotheses rather
+      // than reporting a difference the rewind introduced (`AGENTS.md` §6).
+      setChoiceState(sim, after);
+      expect(stateHash(sim.world)).toBe(hAdvanced);
+    }
+  });
+
+  it("R-16.5: the same-seed level-up-vs-not control moves the hash (the gate's condition 4)", () => {
     for (const seed of SEEDS) {
       const levelled = createSim(deps(seed));
       const control = createSim(deps(seed));
       driveToOfferScreen(levelled);
       stepSimulation(control, LEVEL_UP_GRACE_TICKS + 1, NEUTRAL_INPUT);
 
-      // Make the control identical to the levelled world in every `R-16.5` fold
-      // field EXCEPT the stream the draw advanced: copy the progression row and
-      // the run phase (the only other fields that diverged), leaving the control's
-      // `STREAM_CHOICE` untouched. Tick, stores and the other three streams are
-      // already equal (same seed, same tick count).
-      Object.assign(control.world.progression, levelled.world.progression);
-      control.world.run.phase = levelled.world.run.phase;
-
-      // Positive control that the isolation is real: the ONLY remaining
-      // difference is the choice stream.
-      expect(
+      expect(choiceState(levelled), `seed ${seed}: the draw must advance the stream`).not.toBe(
         choiceState(control),
-        `seed ${seed}: the isolated control must differ from the levelled run only in STREAM_CHOICE`,
-      ).not.toBe(choiceState(levelled));
-      expect(control.world.progression.levelUpState).toBe(levelled.world.progression.levelUpState);
-
-      // If `STREAM_CHOICE` were not folded, these two worlds — identical in every
-      // other fold field — would hash the same. They must not.
-      expect(
-        stateHash(control.world),
-        `seed ${seed}: a STREAM_CHOICE-only difference did not move the hash`,
-      ).not.toBe(stateHash(levelled.world));
+      );
+      expect(stateHash(levelled.world), `seed ${seed}`).not.toBe(stateHash(control.world));
     }
   });
 });

@@ -221,9 +221,10 @@ export const WORLD_FIELD_PLACEMENT = {
   progression: {
     hashed: true,
     step: "step4-progression",
-    // Folded by `stateHash`'s own step-4 block, not by `foldWorldStep` (the row
-    // is a `RunProgression` whose hashed leaves are `level`, `xpTotal` and the
-    // `appliedCounts` map — `04` §1672). No declared paths, mirroring `stores`.
+    // Folded by `stateHash`'s own step-4 block, not by `foldWorldStep`: the row
+    // is a `RunProgression`, whose hashed leaves are enumerated and folded through
+    // `RUN_PROGRESSION_PLACEMENT` (`04` §1672; task 54). No declared paths here,
+    // mirroring `stores` — the sub-fields' own manifest is the fold input.
     paths: [],
   },
   slots: {
