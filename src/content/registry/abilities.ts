@@ -25,7 +25,9 @@ export const ABILITY_STORE_KIND = "ability";
  * get keyed by the record's `id` — a keyed lookup, never a linear scan or an
  * iteration-order-dependent find (`AGENTS.md` §4).
  */
-export function createAbilityStore(defs: readonly AbilityDef[] = ABILITY_DEFS): ContentStore<AbilityDef> {
+export function createAbilityStore(
+  defs: readonly AbilityDef[] = ABILITY_DEFS,
+): ContentStore<AbilityDef> {
   const byId = abilityDefsById(defs);
   return {
     kind: ABILITY_STORE_KIND,

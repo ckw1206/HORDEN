@@ -22,12 +22,7 @@
 
 import type { AbilityDefId, EnemyDefId } from "@/core/ids";
 import type { Element, Rarity, StatusKind } from "@/core/content-enums";
-import type {
-  AbilityCategory,
-  AbilityTrigger,
-  DeliveryKind,
-  TargetStrategy,
-} from "@/content/keys";
+import type { AbilityCategory, AbilityTrigger, DeliveryKind, TargetStrategy } from "@/content/keys";
 
 /** The two targeting factions of `R-5.6`. */
 export type TargetFilter = "enemy" | "player";

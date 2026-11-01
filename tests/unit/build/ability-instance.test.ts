@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { cinderBolt, flameNova, pyreCataclysm } from "@/content/abilities";
-import {
-  ABILITY_LEVEL_MAX,
-  ABILITY_LEVEL_MAX_EVOLVED,
-} from "@/content/abilities";
+import { ABILITY_LEVEL_MAX, ABILITY_LEVEL_MAX_EVOLVED } from "@/content/abilities";
 import { TICKS_PER_SECOND, secondsToTicks } from "@/core/time";
 import { cadenceTicksFor, createAbilityInstance } from "@/sim/abilities";
 

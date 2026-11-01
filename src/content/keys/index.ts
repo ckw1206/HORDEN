@@ -84,13 +84,7 @@ export const BEHAVIOR_KEYS: readonly BehaviorKey[] = ["straight", "homing", "bal
  * owns, so the declaration lands here. Recorded as a concern in the task report.
  */
 export type DeliveryKind =
-  | "projectile"
-  | "melee_arc"
-  | "aoe_burst"
-  | "aura"
-  | "ground_zone"
-  | "chain"
-  | "summon";
+  "projectile" | "melee_arc" | "aoe_burst" | "aura" | "ground_zone" | "chain" | "summon";
 
 /**
  * The delivery keys as a runtime list, in `04` §4.1's table order. The

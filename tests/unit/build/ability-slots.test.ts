@@ -3,7 +3,6 @@ import { cinderBolt, pyreCataclysm } from "@/content/abilities";
 import {
   assignActiveSlot,
   assignPassiveSlot,
-  cadenceTicksFor,
   createAbilityInstance,
   createStartingLoadout,
   isStartingSlot,
@@ -56,8 +55,11 @@ describe("sim/abilities slots", () => {
   });
 
   it("fills the lowest free passive slot (R-10.9)", () => {
-    const slots = createStartingLoadout(cinderBolt, pyreCataclysm);
+    // The run's starting passive occupies passive slot 0 (R-5.2), so the first
+    // free passive slot is index 1.
+    const slots = createStartingLoadout(cinderBolt, pyreCataclysm, cinderBolt);
 
+    expect(slots.passive[0]?.defId).toBe("cinder_bolt");
     expect(assignPassiveSlot(slots, createAbilityInstance(cinderBolt, PASSIVE_SLOT, 1))).toBe(1);
   });
 

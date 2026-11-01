@@ -79,7 +79,9 @@ export const ABILITY_DEFS: readonly AbilityDef[] = [
  * record's own `id` (not by array position) is what makes a lookup independent
  * of iteration order (`AGENTS.md` §4).
  */
-export function abilityDefsById(defs: readonly AbilityDef[] = ABILITY_DEFS): Map<string, AbilityDef> {
+export function abilityDefsById(
+  defs: readonly AbilityDef[] = ABILITY_DEFS,
+): Map<string, AbilityDef> {
   const byId = new Map<string, AbilityDef>();
   for (const def of defs) {
     byId.set(def.id, def);

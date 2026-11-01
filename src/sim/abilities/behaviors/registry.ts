@@ -27,7 +27,7 @@
  */
 
 import { DELIVERY_KINDS, type DeliveryKind } from "@/content/keys";
-import type { Behavior, BehaviorFactory } from "./behavior";
+import type { BehaviorFactory } from "./behavior";
 
 /** The registered factories, one per {@link DeliveryKind}. */
 export type BehaviorFactoryTable = Readonly<Record<DeliveryKind, BehaviorFactory>>;
@@ -74,7 +74,10 @@ export function createBehaviorRegistry(table: BehaviorFactoryTable): BehaviorReg
  * that holds a {@link BehaviorRegistry} uses this instead of indexing a table
  * directly, so a missing kind is a diagnostic rather than a silent `undefined`.
  */
-export function behaviorFactoryFor(registry: BehaviorRegistry, kind: DeliveryKind): BehaviorFactory {
+export function behaviorFactoryFor(
+  registry: BehaviorRegistry,
+  kind: DeliveryKind,
+): BehaviorFactory {
   return registry.factoryFor(kind);
 }
 

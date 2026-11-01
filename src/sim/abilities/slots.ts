@@ -23,12 +23,7 @@
 
 import type { AbilityDef } from "@/content/abilities";
 import { SLOTS_ACTIVE_MAX, SLOTS_PASSIVE_MAX } from "@/content/abilities";
-import {
-  AbilityInstance,
-  createAbilityInstance,
-  PASSIVE_SLOT,
-  ULTIMATE_SLOT,
-} from "./instance";
+import { AbilityInstance, createAbilityInstance, PASSIVE_SLOT, ULTIMATE_SLOT } from "./instance";
 
 /** The run's slot layout: fixed-length, holds live instances by reference. */
 export interface AbilitySlots {

@@ -15,10 +15,10 @@
  * factories land in M3 T42 with the firing path; this task ships the contract and
  * the registry seam, and proves the registry property with a test (`04` §4.5).
  *
- * Determinism (`AGENTS.md` §4). A behaviour never reads a wall clock or
- * `Math.random`: every random draw names a `core/rng` stream (`04` §4.3 rule 4).
- * Behaviour methods are called from the fixed-timestep path, so they allocate
- * nothing.
+ * Determinism (`AGENTS.md` §4). A behaviour never reads a wall clock or the
+ * engine's unseeded random source: every random draw names a `core/rng` stream
+ * (`04` §4.3 rule 4). Behaviour methods are called from the fixed-timestep path,
+ * so they allocate nothing.
  */
 
 import type { AbilityInstance } from "../instance";

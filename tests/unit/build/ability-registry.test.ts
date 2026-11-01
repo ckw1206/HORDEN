@@ -133,7 +133,9 @@ describe("sim/abilities behaviour registry — the registry property (R-10.14)",
     const partial = { ...table } as Record<string, BehaviorFactory | undefined>;
     delete partial["chain"];
 
-    expect(() => createBehaviorRegistry(partial as never)).toThrow(/no factory registered for deliveryKind "chain"/);
+    expect(() => createBehaviorRegistry(partial as never)).toThrow(
+      /no factory registered for deliveryKind "chain"/,
+    );
   });
 });
 

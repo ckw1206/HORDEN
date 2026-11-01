@@ -5,9 +5,15 @@
  * the reproducible form of the gate the brief requires, so no future session has
  * to re-derive the number by hand.
  *
- * It is also a gate: the uncovered set must be **exactly** the nine M3 ability /
- * loadout IDs (`R-5.1`–`R-5.5`, `R-5.12`, `R-5.15`–`R-5.17`), whose scope is
- * declared in `15-roadmap.md` (M3 write scope includes `src/sim/abilities/**`).
+ * It is also a gate: the uncovered set must be **exactly** the M3 ability /
+ * loadout IDs whose rule tests M3 has not yet landed. Task 41c landed the
+ * foundation (`R-5.1`, `R-5.2`, `R-5.3`, `R-5.15`, `R-5.17` are now named by a
+ * test), so the remaining uncovered set is the four whose behaviour arrives with
+ * the firing path / upgrade path (`R-5.4`, `R-5.5`, `R-5.12`, `R-5.16`). M3's
+ * write scope includes `src/sim/abilities/**` and this update is the deliberate
+ * one the doc below describes ("if an M3 rule gains a test, it fails too, and
+ * the expectation is updated deliberately").
+ *
  * If a new M2 rule loses its test, this fails; if an M3 rule gains a test, it
  * fails too, and the expectation is updated deliberately.
  *
@@ -20,21 +26,11 @@ import { reportFromDisk } from "./rule-coverage";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "../../..");
 
-/** The nine uncovered IDs are M3's ability/loadout rules, not M2's. */
-const M3_UNCOVERED = [
-  "R-5.1",
-  "R-5.2",
-  "R-5.3",
-  "R-5.4",
-  "R-5.5",
-  "R-5.12",
-  "R-5.15",
-  "R-5.16",
-  "R-5.17",
-];
+/** The M3 ability/loadout rules with no test yet (not M2's). */
+const M3_UNCOVERED = ["R-5.4", "R-5.5", "R-5.12", "R-5.16"];
 
 describe("M2 rule coverage report (15 §5)", () => {
-  it("R-5.13/R-5.14: prints the measured coverage and leaves exactly the nine M3 IDs uncovered", () => {
+  it("R-5.13/R-5.14: prints the measured coverage and leaves exactly the four unlanded M3 IDs uncovered", () => {
     const report = reportFromDisk(repoRoot);
     const covered = report.covered.length;
     const total = report.ids.length;
