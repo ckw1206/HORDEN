@@ -1,11 +1,16 @@
 /**
  * `sim/hash/record-folds` — the concrete {@link RecordFold} specs for every
- * record the `R-16.5` fold projects field-wise (task 55, Fix 2).
+ * record the `R-16.5` fold projects field-wise (task 55, Fix 2; extended by
+ * task 56).
  *
- * Three records are folded this way, all nested inside `world.progression`
+ * Five records are folded this way. Three are nested inside `world.progression`
  * (`RUN_PROGRESSION_PLACEMENT`): `StatModifier` (`run.modifiers`),
- * `AppliedUpgradeCount` (`run.appliedCounts`) and `OrbState` (`run.orbs`). Each
- * previously used a hand-written field list, so a field added to the record was
+ * `AppliedUpgradeCount` (`run.appliedCounts`) and `OrbState` (`run.orbs`); task
+ * 55 gave them manifests. Task 56 added the fourth and fifth: the runtime
+ * `AbilityInstance` class folded by the slot path (`ABILITY_INSTANCE_FOLD`) and —
+ * through `hashed-fields`' `RUN_STATE_PLACEMENT` — the `world.run` member. Each
+ * previously used a hand-written field list (or, for `AbilityInstance`, a
+ * hand-written sequence of property reads), so a field added to the record was
  * invisible to both the fold and the build. Each now has a manifest keyed by its
  * record type: adding a field to the record is a **compile error** until it is
  * classified (`defineRecordFold`'s exhaustiveness check) and, once classified
@@ -13,8 +18,8 @@
  *
  * The `order` tuple reproduces the projection the old hand-written lists
  * produced — same fields, same order — so the fold's contribution for existing
- * state is byte-identical (`R-16.5`; the golden tape is unchanged by this task's
- * Fix 2).
+ * state is byte-identical (`R-16.5`; the golden tape is unchanged by tasks 55 and
+ * 56).
  */
 
 import type { AbilityInstance } from "@/sim/abilities";
