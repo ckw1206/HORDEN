@@ -277,9 +277,8 @@ export const WORLD_FIELD_FOLD_ORDER = [
  * The ordered list is exhaustive over the manifest's keys (see
  * {@link RUN_PROGRESSION_ORDER_COMPLETE} for the mechanism).
  */
-type WorldFieldOrderIsComplete = ClassifiedWorldField extends (typeof WORLD_FIELD_FOLD_ORDER)[number]
-  ? true
-  : never;
+type WorldFieldOrderIsComplete =
+  ClassifiedWorldField extends (typeof WORLD_FIELD_FOLD_ORDER)[number] ? true : never;
 
 /** A consumed binding making the `WORLD_FIELD_FOLD_ORDER` completeness check live. */
 export const WORLD_FIELD_ORDER_COMPLETE: WorldFieldOrderIsComplete = true;
@@ -550,9 +549,8 @@ export const ABILITY_SLOTS_FOLD_ORDER = ["active", "passive", "ultimate"] as con
  * The ordered list is exhaustive over the manifest's keys (see
  * {@link RUN_PROGRESSION_ORDER_COMPLETE} for the mechanism).
  */
-type AbilitySlotsOrderIsComplete = ClassifiedAbilitySlotsField extends (typeof ABILITY_SLOTS_FOLD_ORDER)[number]
-  ? true
-  : never;
+type AbilitySlotsOrderIsComplete =
+  ClassifiedAbilitySlotsField extends (typeof ABILITY_SLOTS_FOLD_ORDER)[number] ? true : never;
 
 /** A consumed binding making the `ABILITY_SLOTS_FOLD_ORDER` completeness check live. */
 export const ABILITY_SLOTS_ORDER_COMPLETE: AbilitySlotsOrderIsComplete = true;

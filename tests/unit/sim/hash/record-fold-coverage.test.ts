@@ -120,13 +120,7 @@ describe("R-16.5: record folds are keyed by the record type (task 55 Fix 2)", ()
 
   it("appliedCounts and orbs folds cover every key of their records", () => {
     expect(Object.keys(APPLIED_COUNT_FOLD.fields).sort()).toEqual(["count", "id"]);
-    expect(Object.keys(ORB_FOLD.fields).sort()).toEqual([
-      "magnetState",
-      "value",
-      "x",
-      "y",
-      "z",
-    ]);
+    expect(Object.keys(ORB_FOLD.fields).sort()).toEqual(["magnetState", "value", "x", "y", "z"]);
   });
 
   it("the Summon row's hashed fields equal 02 §7.4.1's transcription (the exclusion is the difference)", () => {
@@ -163,6 +157,8 @@ describe("R-16.5: the fold order is an explicit list, never Object.keys (task 55
 
   it("WORLD_FIELD_FOLD_ORDER and ABILITY_SLOTS_FOLD_ORDER cover their manifests", () => {
     expect([...WORLD_FIELD_FOLD_ORDER].sort()).toEqual(Object.keys(WORLD_FIELD_PLACEMENT).sort());
-    expect([...ABILITY_SLOTS_FOLD_ORDER].sort()).toEqual(Object.keys(ABILITY_SLOTS_PLACEMENT).sort());
+    expect([...ABILITY_SLOTS_FOLD_ORDER].sort()).toEqual(
+      Object.keys(ABILITY_SLOTS_PLACEMENT).sort(),
+    );
   });
 });

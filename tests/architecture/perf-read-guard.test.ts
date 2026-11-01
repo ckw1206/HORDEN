@@ -106,40 +106,52 @@ const LEGAL_WRITE: Evasion = {
 
 describe("PerfCounters write-only — structural enforcement (13 §11.2, R-16.3)", () => {
   for (const evasion of SIX_EVASIONS) {
-    it(`rejects the evasion: ${evasion.name}`, () => {
-      const result = compileEvasion(evasion.source);
-      expect(
-        result.ok,
-        `evasion "${evasion.name}" compiled clean — the sink did not stop it:\n${result.output}`,
-      ).toBe(false);
-    }, COMPILER_TEST_TIMEOUT_MS);
+    it(
+      `rejects the evasion: ${evasion.name}`,
+      () => {
+        const result = compileEvasion(evasion.source);
+        expect(
+          result.ok,
+          `evasion "${evasion.name}" compiled clean — the sink did not stop it:\n${result.output}`,
+        ).toBe(false);
+      },
+      COMPILER_TEST_TIMEOUT_MS,
+    );
   }
 
-  it("does not reject the legitimate write path (the over-broad direction)", () => {
-    const result = compileEvasion(LEGAL_WRITE.source);
-    expect(result.ok, `a legal write was rejected:\n${result.output}`).toBe(true);
-  }, COMPILER_TEST_TIMEOUT_MS);
+  it(
+    "does not reject the legitimate write path (the over-broad direction)",
+    () => {
+      const result = compileEvasion(LEGAL_WRITE.source);
+      expect(result.ok, `a legal write was rejected:\n${result.output}`).toBe(true);
+    },
+    COMPILER_TEST_TIMEOUT_MS,
+  );
 
-  it("pins the real Sim.perf to the write-only sink (the type Sim actually exposes)", () => {
-    // `Sim["perf"]` is the sink, so a read through a real `Sim` is a type error —
-    // this is the wiring check, not just the interface in isolation.
-    const read = compileEvasion(`
+  it(
+    "pins the real Sim.perf to the write-only sink (the type Sim actually exposes)",
+    () => {
+      // `Sim["perf"]` is the sink, so a read through a real `Sim` is a type error —
+      // this is the wiring check, not just the interface in isolation.
+      const read = compileEvasion(`
       import type { Sim } from "@/sim";
       declare const sim: Sim;
       export function tune(): number {
         return sim.perf.activeEntities > 0 ? 60 : 30;
       }
     `);
-    expect(read.ok, `Sim.perf allowed a read:\n${read.output}`).toBe(false);
+      expect(read.ok, `Sim.perf allowed a read:\n${read.output}`).toBe(false);
 
-    // And the legitimate write through a real Sim compiles.
-    const write = compileEvasion(`
+      // And the legitimate write through a real Sim compiles.
+      const write = compileEvasion(`
       import type { Sim } from "@/sim";
       declare const sim: Sim;
       export function record(live: number): void {
         sim.perf.setActiveEntities(live);
       }
     `);
-    expect(write.ok, `Sim.perf rejected a legal write:\n${write.output}`).toBe(true);
-  }, COMPILER_TEST_TIMEOUT_MS);
+      expect(write.ok, `Sim.perf rejected a legal write:\n${write.output}`).toBe(true);
+    },
+    COMPILER_TEST_TIMEOUT_MS,
+  );
 });

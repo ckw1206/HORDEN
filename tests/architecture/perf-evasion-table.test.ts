@@ -157,20 +157,22 @@ describe("R-16.3 evasion table — typecheck verdict and runtime leak (T37 Fix 1
     });
   }
 
-  it("the compiler rejects a direct read through the real sink type", () => {
-    // The sink's own type has no counter member, so a read without a cast is a
-    // type error — the compile half. The *cast* half (rows 6-10) is not a type
-    // error by construction, which is why the runtime assertions above carry it.
-    const member = compileEvasion(`
+  it(
+    "the compiler rejects a direct read through the real sink type",
+    () => {
+      // The sink's own type has no counter member, so a read without a cast is a
+      // type error — the compile half. The *cast* half (rows 6-10) is not a type
+      // error by construction, which is why the runtime assertions above carry it.
+      const member = compileEvasion(`
       import type { Sim } from "@/sim";
       declare const sim: Sim;
       export function read(): number {
         return sim.perf.activeEntities;
       }
     `);
-    expect(member.ok, "the real sink still rejects a direct member read").toBe(false);
+      expect(member.ok, "the real sink still rejects a direct member read").toBe(false);
 
-    const destructure = compileEvasion(`
+      const destructure = compileEvasion(`
       import type { Sim } from "@/sim";
       declare const sim: Sim;
       export function read(): number {
@@ -178,15 +180,17 @@ describe("R-16.3 evasion table — typecheck verdict and runtime leak (T37 Fix 1
         return activeEntities;
       }
     `);
-    expect(destructure.ok, "the real sink rejects destructuring a counter").toBe(false);
+      expect(destructure.ok, "the real sink rejects destructuring a counter").toBe(false);
 
-    const computed = compileEvasion(`
+      const computed = compileEvasion(`
       import type { Sim } from "@/sim";
       declare const sim: Sim;
       export function read(key: string): unknown {
         return sim.perf[key];
       }
     `);
-    expect(computed.ok, "the real sink rejects a computed non-literal key").toBe(false);
-  }, COMPILER_TEST_TIMEOUT_MS);
+      expect(computed.ok, "the real sink rejects a computed non-literal key").toBe(false);
+    },
+    COMPILER_TEST_TIMEOUT_MS,
+  );
 });
