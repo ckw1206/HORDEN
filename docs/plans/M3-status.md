@@ -45,8 +45,9 @@ replayed to the same hash."*
 | **T42** | Firing path: cooldowns, interval vs cooldown, GCD, fire ordering, multi-hit | **DONE — merged `57a735c`** |
 | **T43** | Content loader + validator + registry for abilities/upgrades/evolutions | **DONE — merged `b35df2d`** |
 | **T44** | Offer generation: eligibility, rarity walk, draw algorithm, fallbacks | **DONE — merged `93db479`** |
-| **T45** | Application: level-up state machine, XP/orbs, stat recompute, slot accounting | **dispatched** |
-| T46 | Evolutions; ultimate; summons | pending T45 |
+| **T45** | Application: level-up state machine, XP/orbs, stat recompute, slot accounting | **DONE — merged `d9d71f0`** |
+| **T46** | Evolutions; ultimate; summons | pending |
+| **T48** | Connect the run's progression to the `R-16.5` hash (gate condition 4) | **dispatched** |
 | T47 | In-run persistence + replay to the same hash; the gate artifact | pending T46 |
 
 ---
@@ -314,3 +315,68 @@ scalar, not plain-uniform as *"uniformly"* alone suggests — because **a plain 
 **Three claims, one deferred design member.** **T44 could have closed all three by inventing an `essence`
 effect. It did not** — it implemented two tiers, returned the shortfall honestly in `OfferResult.unfilled`,
 and reported the rule as **PARTIALLY implemented**. That is the correct behaviour.
+
+
+---
+
+## T45 landed at `d9d71f0` — all 37 M3 rule IDs are now named by tests
+
+**Integrated gate:** lint **0** · typecheck **0** · **101 files / 843 tests** · determinism **24** ·
+depcruise **0**.
+
+**Every one of M3's 37 owned rule IDs has a test naming it**: all 13 `R-9.*`, all 15 `R-10.*`, and all 9
+`R-5.*` that M2 could not own. **M3's condition 1 is MET** — the coverage condition, measured by test name
+through `reportFromDisk`.
+
+T45 delivered the level-up FSM (`LU_IDLE`/`LU_GRACE`/`LU_PRESENT`/`LU_APPLY`/`LU_EXIT`), XP orbs with
+magnet, `applyUpgrade` with its idempotence guard, the `R-9.5` XP curve **materialised as a load-time table
+to respect `R-16.6`'s no-runtime-`pow` rule**, and `startRunLoadout` — **proven by a stepped-sim test in
+which the registered `AbilitySystem` actually fires.**
+
+**That last one closes the gap T42 disclosed.** T42 said the firing path was complete but *"in production the
+`AbilitySystem` sees no slots (idle)"*. It now has a loadout and fires.
+
+---
+
+## I found a real gate blocker, and then corrected my own diagnosis of it
+
+`docs/plans/M3-gate-condition-4-hash.md` records the full account. The short version:
+
+**M3's gate condition 4 — *"replayed to the same hash"* — is not actually exercised.** Every real caller of
+`stateHash` passes a hardcoded constant:
+
+```ts
+const LAB_PROGRESSION: Progression = { level: 1, xp: 0 };   // lab-recording.ts:62
+const DEV_PROGRESSION: Progression = { level: 1, xp: 0 };   // debug-host.ts:38
+```
+
+**A run can level up 49 times and the replay hash does not move.** The determinism gate passes — because it
+hashes a constant, always to the same value.
+
+### My first published version of this finding was wrong, and I caught it
+
+I wrote that **the fold itself was not load-bearing** — that `R-16.5` step 4 wasn't really mixing
+progression. **That fit the recurring defect shape so well that I believed it.** One probe:
+
+```
+stateHash(world, { level: 1,  xp: 0    }) -> 2960073830139788481n
+stateHash(world, { level: 40, xp: 9999 }) -> 13933051065903678462n
+```
+
+**Different progression → different hash. The fold is correct.** The defect is one layer out: **nothing feeds
+it the run's real progression.** I corrected the document and committed the correction.
+
+**The mechanism that made the wrong diagnosis feel right is the same one that has produced every overclaim in
+this milestone** — a pattern that recurs six times becomes an expectation, and the expectation outran the
+evidence. **What caught it was running the one-second probe instead of publishing the read.**
+
+### T45 reported this honestly before I found it
+
+Its concerns list led with it: *"Its fields are therefore **NOT folded into the `R-16.5` state hash**…
+that integration is outstanding and outside this task."* **T45's write scope excluded `sim/hash/**` and
+`sim/bootstrap.ts`, so it could not fix it — and it said so rather than leaving it for the gate.**
+
+What T45 could not have flagged is that **the gate's own test is unfalsifiable**, which is the coordinator's
+read. That is now T48, dispatched, with one unusual acceptance criterion: **its new test must FAIL against
+the pre-fix code, pasted before the fix.** A test written after the fix proves nothing about whether it would
+have caught the defect.
