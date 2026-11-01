@@ -174,9 +174,7 @@ describe("determinism gate — the level-up draw is reproducible and folded (R-1
         choiceState(control),
         `seed ${seed}: the isolated control must differ from the levelled run only in STREAM_CHOICE`,
       ).not.toBe(choiceState(levelled));
-      expect(control.world.progression.levelUpState).toBe(
-        levelled.world.progression.levelUpState,
-      );
+      expect(control.world.progression.levelUpState).toBe(levelled.world.progression.levelUpState);
 
       // If `STREAM_CHOICE` were not folded, these two worlds — identical in every
       // other fold field — would hash the same. They must not.

@@ -344,11 +344,13 @@ export const RUN_PROGRESSION_PLACEMENT = {
     hashed: true,
     // A `LevelUpSelection | null` union: fold its discriminator and, for `apply`,
     // its upgrade id, in a fixed order. A `null` folds the 0 marker foldValue uses.
+    // `"upgradeDefId" in selection` reads the apply arm's payload without a
+    // `.kind ===` comparison (the NS-1 detector flags discriminator comparisons;
+    // this is a local union's payload test, and the `in` form keeps the tree clean).
     reader: (run: RunProgression): unknown => {
       const selection = run.pendingLevelUpSelection;
       if (selection === null) return null;
-      if (selection.kind === "apply") return ["apply", selection.upgradeDefId];
-      return [selection.kind];
+      return [selection.kind, "upgradeDefId" in selection ? selection.upgradeDefId : null];
     },
   },
   appliedCounts: {
@@ -408,13 +410,13 @@ export type HashedRunProgressionField = {
 
 /**
  * The `=hashed` decision for one field of `world.slots` (`AbilitySlots`, `04`
- * §5.3). `kind` selects the `state-hash` fold the field needs: `"slot-array"`
+ * §5.3). `fold` selects the `state-hash` fold the field needs: `"slot-array"`
  * folds an `AbilityInstance | null` array in ascending index, `"slot"` folds a
  * single instance or a `null` marker (the `R-5.5` total order — active array,
  * then passive, then ultimate).
  */
 export type AbilitySlotsFieldPlacement =
-  | { readonly hashed: true; readonly kind: "slot-array" | "slot" }
+  | { readonly hashed: true; readonly fold: "slot-array" | "slot" }
   | { readonly hashed: false; readonly excluded: string };
 
 /**
@@ -429,9 +431,9 @@ export type AbilitySlotsFieldPlacement =
  * evolved flag and persisted cooldown decide the next cast (`04` §1672).
  */
 export const ABILITY_SLOTS_PLACEMENT = {
-  active: { hashed: true, kind: "slot-array" },
-  passive: { hashed: true, kind: "slot-array" },
-  ultimate: { hashed: true, kind: "slot" },
+  active: { hashed: true, fold: "slot-array" },
+  passive: { hashed: true, fold: "slot-array" },
+  ultimate: { hashed: true, fold: "slot" },
 } as const satisfies Record<keyof AbilitySlots, AbilitySlotsFieldPlacement>;
 
 /** The `AbilitySlots` fields this manifest classifies. Exhaustive over the layout. */

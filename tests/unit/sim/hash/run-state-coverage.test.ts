@@ -41,7 +41,12 @@ import { createRngStreams, type RngFactory, type RngStreams } from "@/core/rng";
 import type { EventKind, GameEvent } from "@/core/events";
 import type { EventSink } from "@/core/contracts";
 import { createRunProgression, type RunProgression } from "@/sim/progression";
-import { createAbilityInstance, createStartingLoadout, PASSIVE_SLOT, type AbilitySlots } from "@/sim/abilities";
+import {
+  createAbilityInstance,
+  createStartingLoadout,
+  PASSIVE_SLOT,
+  type AbilitySlots,
+} from "@/sim/abilities";
 import { cinderBolt } from "@/content/abilities";
 import type { StatModifier } from "@/sim/combat";
 import {
@@ -246,9 +251,10 @@ describe("sim/hash: every field classified =hashed in a world-resident row is fo
     const missing = REQUIRED_RUN_PROGRESSION_KEYS.filter(
       (key) => RUN_PROGRESSION_MUTATIONS[key] === undefined,
     );
-    expect(missing, `=hashed RunProgression fields with no mutation: ${missing.join(", ")}`).toEqual(
-      [],
-    );
+    expect(
+      missing,
+      `=hashed RunProgression fields with no mutation: ${missing.join(", ")}`,
+    ).toEqual([]);
   });
 
   it("every hashed AbilitySlots field has a mutation proving the hash sees it", () => {
@@ -270,20 +276,26 @@ describe("sim/hash: every field classified =hashed in a world-resident row is fo
       const h0 = stateHash(base);
       RUN_PROGRESSION_MUTATIONS[key]!(base.progression);
       const h1 = stateHash(base);
-      expect(h1, `RunProgression.${key} is classified =hashed but does not change the hash`).not.toBe(
+      expect(
+        h1,
+        `RunProgression.${key} is classified =hashed but does not change the hash`,
+      ).not.toBe(h0);
+    },
+  );
+
+  it.each(REQUIRED_ABILITY_SLOTS_KEYS)(
+    "mutating AbilitySlots.%s changes the R-16.5 hash",
+    (key) => {
+      const base = freshWorld();
+      base.slots = realSlots();
+      const h0 = stateHash(base);
+      ABILITY_SLOTS_MUTATIONS[key]!(base.slots);
+      const h1 = stateHash(base);
+      expect(h1, `AbilitySlots.${key} is classified =hashed but does not change the hash`).not.toBe(
         h0,
       );
     },
   );
-
-  it.each(REQUIRED_ABILITY_SLOTS_KEYS)("mutating AbilitySlots.%s changes the R-16.5 hash", (key) => {
-    const base = freshWorld();
-    base.slots = realSlots();
-    const h0 = stateHash(base);
-    ABILITY_SLOTS_MUTATIONS[key]!(base.slots);
-    const h1 = stateHash(base);
-    expect(h1, `AbilitySlots.${key} is classified =hashed but does not change the hash`).not.toBe(h0);
-  });
 
   it("the mutation set covers exactly the hashed classifications, no extras", () => {
     // The other direction (`AGENTS.md` §6): a mutator for a field the manifest

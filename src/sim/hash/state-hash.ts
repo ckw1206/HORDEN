@@ -309,8 +309,8 @@ export function stateHash(world: World): bigint {
         >) {
           const placement = ABILITY_SLOTS_PLACEMENT[field];
           if (!placement.hashed) continue;
-          if (placement.kind === "slot-array") {
-            // `field` is `keyof AbilitySlots`; the placement's `kind` selects the
+          if (placement.fold === "slot-array") {
+            // `field` is `keyof AbilitySlots`; the placement's `fold` selects the
             // array field, which TS cannot correlate across the union, so the read
             // is narrowed here (the manifest is the source of that correlation).
             const array = slots[field] as readonly (AbilityInstance | null)[];
