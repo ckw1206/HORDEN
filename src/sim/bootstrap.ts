@@ -45,6 +45,15 @@ import { DamageQueue, createM2ComponentStores, storeReleaseForWorld } from "./co
 import { SpatialHashGrid } from "./spatial";
 import { createRunProgression, type RunProgression } from "./progression/run-progression";
 import type { AbilitySlots } from "./abilities/slots";
+// A **value** import, and `IR-8`-safe: `sim/spawn` imports only `core`/`content`
+// leaves and never `bootstrap`, so there is no cycle. It is what makes the world
+// member a real director state at tick 0 rather than a lagged number (task 10).
+import {
+  createSpawnDirectorScratch,
+  createSpawnDirectorState,
+  type SpawnDirectorScratch,
+  type SpawnDirectorState,
+} from "./spawn";
 
 /**
  * The per-run configuration `createSim` receives (`02` §2.1). These fields are
@@ -140,14 +149,29 @@ export interface PoolRegistry {
 }
 
 /**
- * The spawn accumulator state of `02` §2.2's `budget` row (R-11.12, R-11.13).
- * `sim/spawn/spawn-director` owns the full director; the world carries only the
- * accumulator, seeded to zero at run start.
+ * The `World`'s spawn-director member type (`02` §2.2's `budget` row; task 10).
+ *
+ * **This is an alias, not a second declaration.** The full `R-11.12` director
+ * state is owned by `sim/spawn/spawn-director` — `SpawnDirectorState` is the
+ * single declaration site (`AGENTS.md` §1). This name exists because the member
+ * is spelled `budget` for the `R-16.5` manifest, and because `sim/index.ts`'s
+ * public surface has exported `SpawnBudgetState` since M1; both are consumers of
+ * the director's type, not owners of a rival shape.
+ *
+ * **Why `bootstrap` may import it.** `sim/spawn` imports only `core`/`content`
+ * leaves and never `bootstrap`, so this import creates no `IR-8` cycle —
+ * verified by `grep -rn bootstrap src/sim/spawn/*.ts`, which matches only prose.
+ * The earlier structural stub existed because that was believed to be a cycle
+ * risk; it is not, and the stub was the reason `world.budget` could not be
+ * handed to `stepSpawnDirector` without a cast.
+ *
+ * **`accumulator` is the field name, not `budget`.** The pre-M4 placeholder
+ * reused `budget` for both the member and its field, so the manifest path read
+ * `["budget", "budget"]` — two names for one value. It is now the director's own
+ * `accumulator`. The manifest **key** stays `budget` and its fold-order position
+ * is unchanged, so no digest's ordering moves.
  */
-export interface SpawnBudgetState {
-  /** Banked spawn budget in points, spent by the director (R-11.12). */
-  budget: number;
-}
+export type SpawnBudgetState = SpawnDirectorState;
 
 /**
  * The per-tick deferred queues of `02` §2.2's `queues` row (§4.3, §5.4, §9):
@@ -215,7 +239,16 @@ export interface World {
   spatialHash: SpatialHash;
   /** The enemy/projectile/orb/effect pools (R-18.17). */
   pools: PoolRegistry;
-  /** The spawn accumulator (R-11.12, R-11.13). */
+  /**
+   * The spawn director's `R-11.12` accumulator — the **single** owner of the
+   * spawn budget, spent by `SpawnSystem` each tick (task 10).
+   *
+   * Named `budget` because `02` §2.2's row is named that and the `R-16.5`
+   * manifest keys on it; the **value** it holds is the director's own state
+   * object, so there is no second accumulator anywhere. It is a `World` member
+   * (not `Sim`) because it is gameplay state a future tick depends on, which is
+   * exactly what `R-16.5` hashes.
+   */
   budget: SpawnBudgetState;
   /** The latched frame for this frame's ticks (R-14.6). */
   input: InputFrame;
@@ -263,6 +296,21 @@ export interface Sim {
    * such row, and the state hash folds the world, not the sim).
    */
   readonly targetRequests: TargetRequest[];
+  /**
+   * The spawn director's reusable per-tick scratch (task 10): the throttle, the
+   * archetype draw and the `SpawnRequestBuffer` the director fills.
+   *
+   * **On `Sim`, not `World`, and that is deliberate.** It is *allocation
+   * bookkeeping*, not gameplay state — the buffers are allocated once and
+   * refilled every tick, and their contents are re-derived from `World.budget`
+   * plus the tick's draws. Putting it on `World` would force `R-16.5` to
+   * classify it, and hashing a scratch buffer whose contents are per-tick
+   * byproducts would either duplicate the accumulator's information or make the
+   * digest depend on buffer padding (`AGENTS.md` §4: no allocation on the hot
+   * path; the scratch exists precisely so the hot path does not allocate).
+   * The same reasoning as `targetRequests` above and `perf` below.
+   */
+  readonly spawnScratch: SpawnDirectorScratch;
   /**
    * The write-only profiler counters (`13` §11.4, `core/perf`). Occupies `Sim`
    * rather than `World` because it is **not gameplay state** and must never be
@@ -318,6 +366,13 @@ function emptyInputFrame(): InputFrame {
  * ambient state is read (`02` §2.1). The five streams are built from
  * `config.runSeed` via the injected `RngFactory` (R-16.1); the world starts at
  * tick 0 with a zeroed spawn budget and an empty spatial hash.
+ *
+ * **The spawn director state is seeded here, not lagged** (task 10).
+ * `createSpawnDirectorState("classic", 0)` builds the director's `R-11.12`
+ * accumulator and `R-1.6` wave clock at their initial values, so the member is
+ * a real director state from tick 0 rather than a bare number that
+ * `SpawnSystem` would have to upgrade on first run. `SpawnSystem` reads
+ * `world.budget` and never rebuilds it.
  */
 export function bootstrapSim(deps: SimDeps): World {
   const { rng, content, config } = deps;
@@ -339,7 +394,10 @@ export function bootstrapSim(deps: SimDeps): World {
     rng: rng.create(config.runSeed),
     spatialHash: new SpatialHashGrid(),
     pools: { kinds: [] },
-    budget: { budget: 0 },
+    // The director state IS the accumulator (task 10): one field, one truth.
+    // `R-1.3`'s mode comes from the run config, so a Survival run starts with
+    // Survival's wave/elite cadence rather than Classic's.
+    budget: createSpawnDirectorState(config.mode, 0),
     queues: { destroy: new DestroyQueue(), damage: new DamageQueue() },
     input: emptyInputFrame(),
     progression: createRunProgression(),
@@ -360,6 +418,8 @@ export function createSim(deps: SimDeps): Sim {
     clock: deps.clock,
     events: deps.events,
     targetRequests: [],
+    // Allocated once per run, never on the hot path (`AGENTS.md` §4).
+    spawnScratch: createSpawnDirectorScratch(),
     perf: createPerfCounterChannel().sink,
   };
 }

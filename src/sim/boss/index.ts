@@ -1,0 +1,99 @@
+/**
+ * `sim/boss` — the boss subtree barrel (`10` §2.3's L2 split, `10` §3.2's
+ * `sim/boss` row, `15` §5 M4's T13/T14; `06` §9, §10).
+ *
+ * **The split.** `sim/boss/**` holds the boss logic; the single registered
+ * `SystemDef` is re-exported from the module that owns it, and
+ * `sim/systems/registry` imports `BossSystem` from here. That mirrors
+ * `sim/combat`, whose systems import their logic from the subtree rather than
+ * growing a copy in `sim/systems/**` (`AGENTS.md` §3's one-file-one-job rule).
+ *
+ * **What a consumer needs.** A caller that starts an encounter needs
+ * {@link startBossEncounter}; the registry needs {@link BossSystem}; a test needs
+ * the FSM functions and the narrow {@link BossWorldView}. Everything else is
+ * exported for the tests that hold each `R-12` rule to its implementation.
+ */
+
+export {
+  BOSS_STATES,
+  BOSS_TRANSITION_TICKS,
+  advancePhaseAtMostOne,
+  createBossFsmState,
+  enrageIntervalMult,
+  enrageSpeedMult,
+  introTicksFor,
+  isInvulnerable,
+  isTargetable,
+  moveWindows,
+  phaseAt,
+  stepBoss,
+  targetPhaseIndex,
+} from "./boss-fsm";
+export type {
+  BossFsmState,
+  BossState,
+  BossStepResult,
+  BossWorldView,
+  MovePhase,
+  MoveWindows,
+} from "./boss-fsm";
+
+export { drawMove, eligibleMoves, stepMoveScheduler } from "./boss-move-scheduler";
+export type { MoveCandidate, SchedulerStep } from "./boss-move-scheduler";
+
+export {
+  BOSS_HALVED_STATUSES,
+  BOSS_IMMUNE_STATUSES,
+  BOSS_POISE,
+  applyBossHalving,
+  bossDamageProfile,
+  damageCapPerHitFor,
+  debuffMultiplierFor,
+  effectiveShockPct,
+  effectiveVulnPct,
+  incomingMultiplierFor,
+  isDamageLocked,
+  isKnockbackImmune,
+  isStatusRefused,
+  isStunImmune,
+} from "./boss-damage-rules";
+export type { BossDamageProfile, BossFsmStateLike } from "./boss-damage-rules";
+
+export { bossDamageMult, bossHealthMult, scaleBossStats } from "./boss-scaling";
+export type { ScaledBossStats } from "./boss-scaling";
+
+export {
+  armBossRift,
+  createArenaState,
+  raisePhaseHazards,
+  raiseSlamZone,
+  stepArena,
+} from "./arena-mechanics";
+export type { ActiveHazard, ArenaState, ArenaStepResult, RiftEmission } from "./arena-mechanics";
+
+export { clampBudgetToCap, isBudgetWithinCap, resolveSummon, summonHeadroom } from "./boss-summons";
+export type { SummonRequest, SummonResolution } from "./boss-summons";
+
+export {
+  createBossRewardState,
+  emitBossDefeated,
+  emitBossDied,
+  resolveBossRewards,
+} from "./boss-rewards";
+export type { BossRewardResult, BossRewardState, BossRunOutcome } from "./boss-rewards";
+
+export {
+  BOSS_SYSTEM_ORDER,
+  BOSS_SYSTEM_PHASE_MASK,
+  BossSystem,
+  armEncounterMechanics,
+  bossDefById,
+  bossEncountersFor,
+  bossWorldViewFor,
+  raiseSummonBurst,
+  reapSummonLedger,
+  startBossEncounter,
+  stepBossEncounters,
+  worldEnemiesAliveFor,
+} from "./boss-system";
+export type { BossEncounter, BossSummonLedger } from "./boss-system";

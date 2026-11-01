@@ -38,6 +38,10 @@ import { ProjectileSystem } from "./projectile-system";
 import { StatusEffectSystem } from "./status-effect-system";
 import { TargetingSystem } from "./targeting-system";
 import { LevelUpSystem } from "./level-up-system";
+import { EnemyAISystem } from "../ai/enemy-movement-system";
+import { BossSystem } from "../boss/boss-system";
+import { SpawnSystem } from "./spawn-system";
+import { RewardSystem } from "./reward-system";
 import { maskIncludes, type SystemDef, type SystemId } from "./system-def";
 
 // The descriptor vocabulary lives in the `system-def` leaf so a system file can
@@ -146,6 +150,12 @@ export function createSystemRegistry(defs: readonly SystemDef[]): SystemRegistry
  * runs over what it holds.
  */
 const REGISTRY_DEFS: readonly SystemDef[] = [
+  EnemyAISystem,
+  // `02` §5.3 row 5 (key 300): after the AI row so a fresh spawn is not steered
+  // against stale neighbours, before the targeting row so it can be targeted the
+  // same tick (task 10).
+  SpawnSystem,
+  RewardSystem,
   TargetingSystem,
   AbilitySystem,
   ProjectileSystem,
@@ -155,6 +165,7 @@ const REGISTRY_DEFS: readonly SystemDef[] = [
   LevelUpSystem,
   StatusEffectSystem,
   ExperienceSystem,
+  BossSystem,
   CleanupSystem,
 ];
 

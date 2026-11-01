@@ -114,7 +114,16 @@ export const STATUS_LAB_TAPE: LabTape = {
   ],
 };
 
-/** The committed tape for a lab kind. */
-export function labTapeFor(lab: LabKind): LabTape {
+/**
+ * The committed tape for an M2 lab kind.
+ *
+ * Narrowed to the two kinds that **have** a committed tape. M4's `fight`/`stress`
+ * scenes are driven by `app/dev/fight-lab` through the real director and have no
+ * tape of this shape, and the type says so rather than letting them fall through
+ * to `damage` — the silent-fallback shape `M4-GATE-INPUT` §3 records. A caller
+ * with a widened `LabKind` must narrow before calling, and the compiler enforces
+ * it (`AGENTS.md` §6: the honest failure is a compile error, not a wrong artifact).
+ */
+export function labTapeFor(lab: Extract<LabKind, "damage" | "status">): LabTape {
   return lab === "status" ? STATUS_LAB_TAPE : DAMAGE_LAB_TAPE;
 }

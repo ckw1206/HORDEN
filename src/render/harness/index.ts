@@ -21,5 +21,8 @@ export { createLabRenderer, LAB_VIEW_HEIGHT_M } from "./lab-renderer";
 export type { LabRenderer } from "./lab-renderer";
 export { HARNESS_LAB_PARAM, HARNESS_MARKER, urlRequestsHarness, buildAllowsHarness } from "./gate";
 
-/** The two labs §11.5's M2 rows name: the damage lab and the status lab. */
-export type LabKind = "damage" | "status";
+/**
+ * The labs §11.5's rows name. M2 owns `damage` and `status`; M4 adds `fight`
+ * (`15` §1698, the 30 s capture) and `stress` (§1699, the still at the cap).
+ */
+export type LabKind = "damage" | "status" | "fight" | "stress";

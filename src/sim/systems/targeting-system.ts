@@ -20,9 +20,25 @@
  * invented here. An empty list is an idle tick, not a placeholder: the system
  * owns resolve-and-write, and there is simply nothing pending.
  *
- * **Hot-path discipline (`AGENTS.md` §4).** The body allocates only the grid
- * rebuild's pooled entries; targeting itself writes into a caller-owned
- * `CandidateBuffer` and result. Store walks are ascending slot index (R-2.11).
+ * **Hot-path discipline (`AGENTS.md` §4).** Two facts, stated precisely because
+ * this comment previously claimed "targeting itself writes into a caller-owned
+ * `CandidateBuffer` and result" while the body allocated both of them per tick —
+ * a claim the code did not support, and the kind of comment a future auditor
+ * would trust (B3, `task-17`).
+ *
+ *  1. The **per-request** path allocates nothing: one `TargetingQuery` and one
+ *     `CandidateBuffer`/result pair are created for the tick and then reused
+ *     across every request, fields overwritten in place.
+ *  2. The **per-tick** path does allocate: `createCandidateBuffer()` and
+ *     `createTargetResult()` (lines below) construct two objects on each tick
+ *     that has at least one request, and the `TargetingWorld` wraps the buffer.
+ *     The buffer and result are **caller-owned by `run`**, not by the caller of
+ *     `run` — the local is named `world` because that is what it is.
+ *
+ * Fact 2 is a known, measured allocation, not an oversight: hoisting the pair to
+ * module scope would make the system stateful across sims and is deliberately
+ * not done here. It is recorded rather than hidden so the next reader does not
+ * have to re-derive it. Store walks are ascending slot index (R-2.11).
  */
 
 import type { EntityHandle } from "@/core/ecs";

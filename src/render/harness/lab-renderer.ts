@@ -29,8 +29,20 @@ export interface LabRenderer {
   dispose(): void;
 }
 
-/** A flat prototype palette: one tint lane value maps to one RGB hue. */
-const PALETTE: readonly (readonly [number, number, number])[] = [
+/**
+ * A flat prototype palette: one tint lane value maps to one RGB hue.
+ *
+ * **This is the palette's single declaration site** (`AGENTS.md` §1). The
+ * read-back tool `tools/read-playtest-artifacts.py` verifies a capture against
+ * these exact values, and it **parses this declaration** rather than restating
+ * the numbers — a second copy in the tool drifted by one on lane 2
+ * (`0.3 × 255 = 76.5`) and was absorbed only by the tool's match tolerance,
+ * which is precisely the silent divergence a duplicated table produces.
+ * Renaming or reshaping this literal therefore requires updating
+ * `_palette_from_source` in that tool, and the tool fails loudly if it cannot
+ * parse rather than falling back to a stale copy.
+ */
+export const PALETTE: readonly (readonly [number, number, number])[] = [
   [0.75, 0.75, 0.78], // 0 — unspecified / grey
   [0.86, 0.42, 0.26], // 1 — ember/orange
   [0.3, 0.62, 0.86], // 2 — aqua

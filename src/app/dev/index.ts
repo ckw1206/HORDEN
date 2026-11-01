@@ -26,10 +26,25 @@ export {
   buildLabSim,
   driveHit,
   mountFeelHarness,
+  labKindFrom,
+  readFightCounters,
   LAB_NEUTRAL_INPUT,
   LAB_RUN_SEED,
   LAB_CONTENT_VERSION,
 } from "./feel-harness";
+// The M4 fight/stress scene: the real archetypes under the real spawn director,
+// held at the concurrency cap (15 §11.3.4's M4 row, 13 §10, 15 §11.5's M4 rows).
+export {
+  buildFightLab,
+  publishFightSnapshot,
+  seededMix,
+  FIGHT_SCENES,
+  FIGHT_RUN_SEED,
+  FIGHT_CONTENT_VERSION,
+  type FightLab,
+  type FightCounters,
+  type FightScene,
+} from "./fight-lab";
 export { buildLabObservation } from "./lab-observation";
 // The committed lab tapes and the reproducible half of the evidence (15 §11.5).
 export {

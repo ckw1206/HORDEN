@@ -304,3 +304,130 @@ export const SYNERGY_TAGS: readonly SynergyTag[] = [
   "dot",
   "multiElement",
 ];
+
+// ---------------------------------------------------------------------------
+// M4 — enemies, AI and spawning (`06` §2, §3; `01` R-11).
+//
+// APPENDED (`15` §5, `15` §6). `content/keys` is shared M2 → M3 → M4 and is
+// serialized, so M4 adds its unions **below** the committed ones and moves
+// nothing above them. Touching an existing union here would silently break
+// landed M2/M3 work.
+// ---------------------------------------------------------------------------
+
+/**
+ * The enemy **behaviour-module** key union (`06` §3.2, `R-11.3`, `R-18.16`).
+ * This is the `behaviours[].key` vocabulary: the dispatch key the behaviour
+ * registry in `sim/ai/behaviours/registry.ts` is keyed on, declared here in the
+ * vocabulary module (`10` §3.2) so a content record types its behaviour stack
+ * without importing L2 (`AGENTS.md` §3: downward-only imports).
+ *
+ * **Membership is exactly the four modules `R-11.3` names**, and nothing more:
+ * - `pursue_melee`, `kite_ranged`, `rush_detonate` — implemented at M4; each has
+ *   a live consumer among the five basic archetypes (`06` §2.3).
+ * - `pattern_scripted` — **declared but deliberately unregistered.** `R-11.3`
+ *   and `R-11.19` scope it to mini-bosses, and no MVP encounter spawns a
+ *   mini-boss, so M4 ships no factory for it. A record naming it therefore fails
+ *   content validation **by name** at load (`R-18.16`), which is the required
+ *   behaviour — not a runtime branch, and not a silent no-op.
+ *
+ * The other ids `06` §3.2 sketches (`charge`, `strafe`, `flee_low_hp`,
+ * `summoner`) are **not declared here**: no MVP archetype consumes them, and
+ * declaring a module nobody consumes is the placeholder scaffolding `AGENTS.md`
+ * §5 forbids. They append to this union when a record first references them —
+ * which, per `06` §3.5, is one new file plus one registry line and no edit to
+ * any existing system.
+ */
+export type EnemyBehaviourId =
+  "pursue_melee" | "kite_ranged" | "rush_detonate" | "pattern_scripted";
+
+/**
+ * The behaviour keys as a runtime list, in `R-11.3`'s order (the three MVP
+ * modules first, the post-MVP `pattern_scripted` last). This is the enumerable
+ * form a test iterates to prove the registry's coverage, and it is deliberately
+ * **not** the registry's key set — `pattern_scripted` appears here while having
+ * no registered factory, which is the asymmetry the load-time check reports.
+ */
+export const ENEMY_BEHAVIOUR_IDS: readonly EnemyBehaviourId[] = [
+  "pursue_melee",
+  "kite_ranged",
+  "rush_detonate",
+  "pattern_scripted",
+];
+
+/**
+ * The **region weight-column** key union (`R-11.16`'s table columns, `06` §2.1's
+ * `spawnWeight` field). The five columns are the four Classic region rows plus
+ * the Survival row; a record's `spawnWeight` is a `Record<RegionWeightKey, number>`
+ * so the table's totality is a type, not a hope (a missing column is a compile
+ * error).
+ *
+ * **This union is a column *address*, not the weight data.** `R-11.16`'s numbers
+ * are owned by `src/content/balance/spawn-weights.ts` (`10` §8's R12 registry
+ * row), with `sim/spawn/archetype-table.ts` as their consumer. Keys live here
+ * because this module owns vocabulary; values do not, and M4's `sim` never
+ * carries a copy (`AGENTS.md` §1, §3).
+ */
+export type RegionWeightKey = "region1" | "region2" | "region3" | "survival";
+
+/**
+ * The region weight keys as a runtime list, in `R-11.16`'s column order (the
+ * three Classic region rows, then Survival). The **declaration order is not a
+ * gameplay order** — archetype selection draws from the keyed column, never from
+ * iteration over this list.
+ */
+export const REGION_WEIGHT_KEYS: readonly RegionWeightKey[] = [
+  "region1",
+  "region2",
+  "region3",
+  "survival",
+];
+
+/**
+ * The **crowd-control profile** union (`06` §2.1's `flags.ccImmune`, `R-12.10`).
+ * It records how much of the CC ruleset an entity is subject to: `"none"` for
+ * ordinary trash, `"elite"` for promoted elites (which additionally carry the
+ * `R-11.18` freeze immunity), and `"boss"` for the `R-12.10` windows a boss
+ * obeys.
+ *
+ * The members are `06` §2.1's own three values. This is a closed set whose
+ * membership is fixed by rule, so it is declared once here and imported.
+ */
+export type CcProfile = "none" | "elite" | "boss";
+
+/** The CC profiles as a runtime list, in `06` §2.1's order. */
+export const CC_PROFILES: readonly CcProfile[] = ["none", "elite", "boss"];
+
+/**
+ * The **attack-kind** discriminator union (`06` §2.1's `attack` field). Each
+ * member names a distinct resolution path in `R-11.10` — melee is instantaneous,
+ * ranged spawns a projectile per `R-5.8`, and detonate runs the `rush_detonate`
+ * explosive resolution — so this is a genuine closed set and not a presentation
+ * detail.
+ *
+ * `06` §2.1 carries each member's payload as a discriminated union; this type is
+ * the discriminant alone, so a consumer can key a resolution table on it without
+ * restating the payload shape.
+ */
+export type EnemyAttackKind = "melee" | "ranged" | "detonate";
+
+/** The attack kinds as a runtime list, in `06` §2.1's order. */
+export const ENEMY_ATTACK_KINDS: readonly EnemyAttackKind[] = ["melee", "ranged", "detonate"];
+
+/**
+ * The **elite modifier** key union (`06` §6.2, `R-11.3`, `R-11.20`). An elite is
+ * `base archetype behaviour + exactly one EliteModifier`; this union is the
+ * `modifierId` vocabulary those records reference.
+ *
+ * **Declared empty-by-construction at M4.** `06` §6.2 owns the pool and no M4
+ * deliverable authors an `EliteDef`, so there is no member yet — an elite
+ * record cannot be written against a modifier id that does not exist, which is
+ * the correct failure. The union is declared now because `10` §8's R11 row names
+ * it as an owned key and the elite records (`06` §2.3's second elite,
+ * `elite_stormshell`) are the next consumer; declaring it is what lets those
+ * records append members without a shared-union restructure.
+ *
+ * A union with no members would make `string`-typed fields vacuously correct, so
+ * it is modelled as a branded `string` until `06` §6.2's pool is authored — an
+ * unbranded alias would silently accept any string and hide a typo.
+ */
+export type EliteModifierId = string & { readonly __brand: "EliteModifierId" };

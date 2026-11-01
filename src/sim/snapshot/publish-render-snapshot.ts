@@ -77,6 +77,27 @@ interface TransformRow {
   readonly rotY?: number;
 }
 
+/**
+ * One scout slot: the **copied** transform fields for a single row.
+ *
+ * **Why a copy and not the row itself.** `SoAStore.forEachRow` hands the *same*
+ * scratch object to every callback and documents "do not retain it past the
+ * callback" (`ecs/stores`). Retaining that reference makes every published row
+ * alias one object, so the whole snapshot collapses onto the last row's
+ * position. A scout slot is therefore a *destination* the callback copies into,
+ * never a place a store-owned row is stored.
+ *
+ * It is mutable and reused in place: `collectRows` writes the four fields into
+ * the slot it already holds, so a steady population allocates nothing per frame
+ * (`AGENTS.md` §4, `13` §5.4).
+ */
+interface ScoutRow {
+  x: number;
+  y: number;
+  z: number;
+  rotY: number;
+}
+
 /** The store shapes this producer reads, structurally (never a concrete class). */
 interface TransformReadStore {
   forEachRow?(fn: (index: number, row: TransformRow) => void): void;
@@ -128,10 +149,18 @@ export interface RenderSnapshotState {
 /** Per-sim publisher state. `WeakMap` keeps it off `World`/`Sim` and unhashed (R-16.5). */
 const STATE = new WeakMap<object, RenderSnapshotState>();
 
-/** Per-sim row scratch, reused so filling the block allocates nothing. */
+/**
+ * Per-sim row scratch, reused so filling the block allocates nothing.
+ *
+ * `rows` is a **preallocated** array of per-slot copies kept in lockstep with
+ * `indices`; every entry is created once by {@link growScout} and only its
+ * fields are written afterwards. `collectRows` copies into these slots instead
+ * of retaining the store's reused scratch row — the defect this type exists to
+ * prevent.
+ */
 interface Scout {
   indices: Int32Array;
-  readonly rows: (TransformRow | undefined)[];
+  rows: ScoutRow[];
 }
 
 const SCOUTS = new WeakMap<object, Scout>();
@@ -163,14 +192,16 @@ export function publishRenderSnapshot(sim: Sim, alpha: number): RenderSnapshot {
 
   for (let i = 0; i < count; i += 1) {
     const index = scout.indices[i]!;
-    const row = scout.rows[i];
+    // A preallocated per-slot copy: distinct per row, never the store's reused
+    // scratch object (`collectRows`).
+    const row = scout.rows[i]!;
     const ref = renderRef?.get?.(index);
     const base = i * LANES_PER_ENTITY;
     entities[base + 0] = index;
-    entities[base + 1] = row?.x ?? 0;
-    entities[base + 2] = row?.y ?? 0;
-    entities[base + 3] = row?.z ?? 0;
-    entities[base + 4] = row?.rotY ?? 0;
+    entities[base + 1] = row.x;
+    entities[base + 2] = row.y;
+    entities[base + 3] = row.z;
+    entities[base + 4] = row.rotY;
     entities[base + 5] = ref?.meshKind ?? 0;
     entities[base + 6] = ref?.tint ?? 0;
     // Lossless `R-16.7` handle: index (low 32) plus the slot's generation, read
@@ -298,28 +329,56 @@ export function renderSnapshotState(sim: Sim): RenderSnapshotState {
 function scoutFor(sim: Sim): Scout {
   let scout = SCOUTS.get(sim);
   if (scout === undefined) {
-    scout = { indices: new Int32Array(DEFAULT_SNAPSHOT_CAPACITY), rows: [] };
+    // Preallocate `indices` **and** the matching per-slot rows through the same
+    // grow path, so the two stay in lockstep from the first capacity upward.
+    scout = { indices: new Int32Array(0), rows: [] };
+    growScout(scout, DEFAULT_SNAPSHOT_CAPACITY, 0);
     SCOUTS.set(sim, scout);
   }
   return scout;
 }
 
 /**
- * Fill the scout with the current rows in the order `forEachRow` yields
- * (ascending index, `R-2.11`) and return the row count. Reuses the scratch
- * arrays; the only allocation is when the row count exceeds the scratch capacity.
+ * Grow the scout to hold `capacity` rows: a larger `indices` array and a matching
+ * array of fresh {@link ScoutRow} destinations. Existing slots and their values
+ * are kept; only the newly added tails are allocated.
+ *
+ * `from` is the number of slots already populated — the caller passes the old
+ * capacity, because `indices` may already have been replaced before this runs.
+ * A row's field values are **copied into** its slot by {@link collectRows}, so
+ * growing keeps whatever was already copied: the slots are destinations, not
+ * aliases of a store-owned row.
+ */
+function growScout(scout: Scout, capacity: number, from: number): void {
+  if (capacity <= from) return;
+  const indices = new Int32Array(capacity);
+  indices.set(scout.indices.subarray(0, from));
+  scout.indices = indices;
+  for (let i = from; i < capacity; i += 1) scout.rows[i] = { x: 0, y: 0, z: 0, rotY: 0 };
+}
+
+/**
+ * Fill the scout with a **copy** of the current rows in the order `forEachRow`
+ * yields (ascending index, `R-2.11`) and return the row count.
+ *
+ * The store hands the same scratch object to every callback and documents that
+ * it must not be retained past the callback, so each row's fields are copied
+ * into the scout's own preallocated slot (`AGENTS.md` §1: the store contract is
+ * correct, the consumer conforms to it). Only the four lanes the read site packs
+ * are copied. Reuses the scratch arrays; the only allocation is when the row
+ * count exceeds the scratch capacity, reported through `growthEvents`.
  */
 function collectRows(transform: TransformReadStore | undefined, scout: Scout): number {
   let count = 0;
   if (transform?.forEachRow !== undefined) {
     transform.forEachRow((index, row) => {
-      if (count >= scout.indices.length) {
-        const grown = new Int32Array(scout.indices.length * 2);
-        grown.set(scout.indices);
-        scout.indices = grown;
-      }
+      if (count >= scout.indices.length) growScout(scout, scout.indices.length * 2, count);
       scout.indices[count] = index;
-      scout.rows[count] = row;
+      const slot = scout.rows[count]!;
+      slot.x = row.x ?? 0;
+      slot.y = row.y ?? 0;
+      slot.z = row.z ?? 0;
+      slot.rotY = row.rotY ?? 0;
       count += 1;
     });
   }

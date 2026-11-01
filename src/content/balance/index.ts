@@ -1,0 +1,96 @@
+/**
+ * `content/balance` — the L1 balance-constants barrel (`10` §3.2's L1 table:
+ * *"`content/balance` | XP curve table, spawn weight tables, difficulty
+ * constants"*). Re-exports by name only, never `export *` (`10` §4.1), and
+ * carries no logic.
+ *
+ * **Why this module exists at all.** `IA-1` requires every cross-layer import to
+ * terminate at a barrel (`…/index.ts`), and `AGENTS.md` §3 makes it a rule: *"A
+ * module imports only from layers below it, and only through that module's public
+ * entrypoint. Deep imports are forbidden."* So `sim/spawn` must import
+ * `@/content/balance`, never `@/content/balance/spawn-weights`. The architecture
+ * test enforces this, which is why every consumer in `src/sim/spawn/**` imports
+ * from here.
+ *
+ * **One owner per value, and this barrel is not an owner.** Each constant below
+ * is declared exactly once in the leaf module named in its group comment; the
+ * barrel is a re-export site only, so there is still exactly one declaration site
+ * per rulebook number (`AGENTS.md` §1).
+ *
+ * **Contents are grouped by owning rule**, so a reader looking for a number can
+ * find its leaf without guessing:
+ * - `R-11.13` spawn budget → `./budget-constants`
+ * - `R-11.14` hard caps → `./caps`
+ * - `R-11.5` difficulty → `./difficulty-constants`
+ * - `R-11.6` scaling caps → `./enemy-scaling`
+ * - `R-11.18`/`R-11.20` elites → `./elite-constants`
+ * - `R-11.15` placement → `./placement-constants`
+ * - `R-11.16` spawn weights → `./spawn-weights`
+ * - `R-1.6`/`R-1.7`/`R-1.12`/`R-11.17` waves → `./wave-constants`
+ */
+
+// `R-11.13` — the spawn budget rate and the accumulator's clamp.
+export { SPAWN_BASE_RATE, SPAWN_BUDGET_BACKLOG_MAX } from "./budget-constants";
+
+// `R-11.14` — the hard caps. Read from their owner, never re-declared in `sim/`.
+export { MAX_ENEMIES_ALIVE, POOL_ENEMY_CAPACITY, MAX_PROJECTILES_ALIVE } from "./caps";
+
+// `R-11.5` — the difficulty constants `D`'s formula reads.
+export {
+  SPAWN_RAMP_TIME_S,
+  DIFFICULTY_SETTING_MULT_EASY,
+  DIFFICULTY_SETTING_MULT_NORMAL,
+  DIFFICULTY_SETTING_MULT_HARD,
+  DIFFICULTY_MIN,
+  DIFFICULTY_MAX,
+  DIFFICULTY_SETTINGS,
+} from "./difficulty-constants";
+export type { DifficultySetting } from "./difficulty-constants";
+
+// `R-11.6` — the scaling caps.
+export { ENEMY_SPEED_CAP_MPS, ENEMY_ATTACK_INTERVAL_FLOOR_S } from "./enemy-scaling";
+
+// `R-11.18`/`R-11.20` — the elite constants and the ascending-id type walk order.
+export {
+  ELITE_RANDOM_CHANCE,
+  ELITE_STAT_MULT,
+  FREEZE_IMMUNITY_ELITE_S,
+  ELITE_TYPE_COUNT_MVP,
+  ELITE_ALPHA_WEIGHT,
+  ELITE_STORMSHELL_WEIGHT,
+  ELITE_TYPE_IDS,
+} from "./elite-constants";
+export type { EliteTypeId } from "./elite-constants";
+
+// `R-11.15` — the placement ring, try budget, anchor range and hard floor.
+export {
+  SPAWN_RING_MIN_M,
+  SPAWN_RING_MAX_M,
+  SPAWN_MIN_PLAYER_DIST_M,
+  SPAWN_PLACEMENT_MAX_TRIES,
+  SPAWN_ANCHOR_MAX_M,
+} from "./placement-constants";
+
+// `R-11.16` — the spawn-weight table and its ascending-id walk order.
+export {
+  SPAWN_WEIGHTS,
+  SPAWN_WEIGHT_ARCHETYPE_IDS,
+  spawnWeightFor,
+  spawnWeightTotal,
+} from "./spawn-weights";
+export type { SpawnWeightRow } from "./spawn-weights";
+
+// `R-1.6`/`R-1.7`/`R-1.12`/`R-11.17` — the wave clock and the throttle.
+export {
+  WAVES_PER_WAVE_REGION,
+  WAVE_DURATION_S,
+  ELITE_WAVE_BUDGET_MULT,
+  ELITE_WAVE_GUARANTEED_ELITES,
+  INTER_WAVE_PAUSE_S,
+  SURVIVAL_ELITE_PERIOD_S,
+  SURVIVAL_ELITE_BUDGET_MULT,
+  SURVIVAL_ELITE_WINDOW_S,
+  SURVIVAL_BOSS_PERIOD_S,
+  SURVIVAL_BOSS_CYCLE,
+} from "./wave-constants";
+export type { SurvivalBossId } from "./wave-constants";

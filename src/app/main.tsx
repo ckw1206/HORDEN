@@ -43,30 +43,43 @@ if (rootElement !== null) {
   // actually renders in dev (`D-11`).
   if (import.meta.env.DEV) {
     void import("./dev").then(
-      ({ mountDevOverlay, mountFeelHarness, buildLabObservation, recordLabRun }) => {
+      ({
+        mountDevOverlay,
+        mountFeelHarness,
+        buildLabObservation,
+        recordLabRun,
+        labKindFrom,
+        readFightCounters,
+      }) => {
         mountDevOverlay(rootElement, import.meta.env.DEV, new URLSearchParams(location.search));
         // The §11.3 feel-check harness mount (`15` §11.3.1, M2's own evidence). A
         // second dev-gated mount, added the same way M1 added the overlay; its own
         // gate (`?feel=1`) decides whether it renders, and the dynamic import keeps
         // its graph out of a production bundle. The harness is not reachable from
         // the shipping entry point (`15` §11.3.1): this block is DEV-only.
-        const mounted = mountFeelHarness(
-          rootElement,
-          import.meta.env.DEV,
-          new URLSearchParams(location.search),
-        );
+        const search = new URLSearchParams(location.search);
+        const mounted = mountFeelHarness(rootElement, import.meta.env.DEV, search);
         // The headless `pnpm feel` driver (tools/feel-lab.mjs) reads the lab's
-        // measured numbers from this hook. Dev-gated like the mount above, and set
-        // only when the harness actually mounted, so a page without the lab
-        // publishes nothing.
-        if (mounted) {
-          const lab =
-            new URLSearchParams(location.search).get("lab") === "status" ? "status" : "damage";
-          (window as { __feelObservation?: unknown }).__feelObservation = buildLabObservation(lab);
-          // The reproducible half of the §11.5 evidence (`15` §11.5: the JSON is
-          // what makes the capture reproducible). The `feel` driver reads this hook
-          // and writes `docs/evidence/M2/M2-<lab>-lab.json` beside the PNG.
-          (window as { __feelRecording?: unknown }).__feelRecording = recordLabRun(lab);
+        // measured numbers from these hooks. Dev-gated like the mount above, and set
+        // only when the harness actually mounted — so a page without the lab, or a
+        // page asked for an unknown lab, publishes nothing rather than defaulting to
+        // `damage` (the silent-fallback defect `M4-GATE-INPUT` §3 records).
+        const lab = labKindFrom(search);
+        if (mounted && lab !== undefined) {
+          if (lab === "fight" || lab === "stress") {
+            // M4's mechanical half (`15` §1698): the entity/pool counts `13` §11.1
+            // names, read from the live scene by the driver so `M4-caps.json` and
+            // the capture describe one run.
+            (window as { __feelFightCounters?: unknown }).__feelFightCounters = () =>
+              readFightCounters();
+          } else {
+            (window as { __feelObservation?: unknown }).__feelObservation =
+              buildLabObservation(lab);
+            // The reproducible half of the §11.5 evidence (`15` §11.5: the JSON is
+            // what makes the capture reproducible). The `feel` driver reads this hook
+            // and writes `docs/evidence/M2/M2-<lab>-lab.json` beside the PNG.
+            (window as { __feelRecording?: unknown }).__feelRecording = recordLabRun(lab);
+          }
         }
       },
     );

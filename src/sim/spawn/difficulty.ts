@@ -1,0 +1,160 @@
+/**
+ * `sim/spawn/difficulty` — the **single declaration site** for `D` (`R-11.5`)
+ * and the per-stat scaling it drives (`R-11.6`).
+ *
+ * **There is exactly one `D` in the repo.** `R-13.3` is explicit: *"No other
+ * per-region hidden multiplier exists — all region scaling lives in those two
+ * formulas"* (`R-11.5`'s `regionMult`, `R-9.1`'s XP multiplier). `06` §13 records
+ * that a second copy of the difficulty formula was the defect this codebase
+ * actually hit, so **callers import `difficulty()` from here and never
+ * re-derive it** — a test must assert against this function, not a private
+ * re-implementation of it.
+ *
+ * `D` is a **pure function of run state**: elapsed run time, region index, player
+ * level and the difficulty setting. It reads no ambient input — no clock, no
+ * global, no world handle — which is what makes it step-testable in isolation
+ * (`06` §7.8) and impossible to desynchronise from a replay.
+ *
+ * **Units.** `t` is `runTimeS` in seconds (`R-1.15`), which advances only in
+ * `RUN_ACTIVE`/`BOSS_INTRO`, so `D`'s time term does not advance while frozen
+ * (`06` §7.7).
+ */
+
+import {
+  DIFFICULTY_MAX,
+  DIFFICULTY_MIN,
+  DIFFICULTY_SETTING_MULT_EASY,
+  DIFFICULTY_SETTING_MULT_HARD,
+  DIFFICULTY_SETTING_MULT_NORMAL,
+  ENEMY_ATTACK_INTERVAL_FLOOR_S,
+  ENEMY_SPEED_CAP_MPS,
+  SPAWN_RAMP_TIME_S,
+  type DifficultySetting,
+} from "@/content/balance";
+
+/**
+ * The four inputs `R-11.5`'s formula reads. Passed as one struct so a caller
+ * cannot forget a factor and silently get a different `D`.
+ *
+ * Every field is **run state**, never ambient: a struct built from the world is
+ * a pure function of the world, so two runs of one seed agree.
+ */
+export interface DifficultyInputs {
+  /** `t` — elapsed gameplay seconds (`R-1.15`). */
+  readonly runTimeS: number;
+  /** The current region index (`R-13.1`); `0` in Survival. */
+  readonly regionIndex: number;
+  /** The player's current level (`R-9.6`); `1` at run start. */
+  readonly playerLevel: number;
+  /** The `R-11.5` difficulty setting. */
+  readonly setting: DifficultySetting;
+}
+
+/**
+ * The `R-11.5` region factor: `1 + 0.25 × (regionIndex - 1)` in Classic, and
+ * exactly `1.0` in Survival.
+ *
+ * Region index `0` is `06` §8.3's Survival marker (`regionIndex = 0`, no region
+ * term), so the formula's `(regionIndex - 1)` would otherwise yield `0.75` and
+ * silently make Survival *easier* than region 1; the explicit branch is what
+ * `R-11.5`'s table requires and is why this is a named function rather than an
+ * inlined expression.
+ *
+ * A negative index is clamped to Survival's `1.0` rather than producing a
+ * sub-`1.0` factor: no legal run has one, and clamping keeps the function total
+ * without inventing a value.
+ */
+export function regionMult(regionIndex: number): number {
+  if (regionIndex <= 0) return 1.0;
+  return 1 + 0.25 * (regionIndex - 1);
+}
+
+/** The `R-11.5` player-level factor: `1 + 0.02 × (playerLevel - 1)`. */
+export function levelMult(playerLevel: number): number {
+  return 1 + 0.02 * (playerLevel - 1);
+}
+
+/** The `R-11.5` setting factor, from its three declared constants. */
+export function settingMult(setting: DifficultySetting): number {
+  switch (setting) {
+    case "easy":
+      return DIFFICULTY_SETTING_MULT_EASY;
+    case "normal":
+      return DIFFICULTY_SETTING_MULT_NORMAL;
+    case "hard":
+      return DIFFICULTY_SETTING_MULT_HARD;
+  }
+}
+
+/**
+ * `R-11.5` — the difficulty scalar.
+ *
+ * `D = (1 + t / SPAWN_RAMP_TIME_S) × regionMult × levelMult × difficultySetting`,
+ * clamped to `[DIFFICULTY_MIN, DIFFICULTY_MAX]`.
+ *
+ * The clamp is `R-18.19`'s: it is what makes a very long Survival run plateau
+ * rather than diverge numerically.
+ */
+export function difficulty(inputs: DifficultyInputs): number {
+  const timeRamp = 1 + inputs.runTimeS / SPAWN_RAMP_TIME_S;
+  const raw =
+    timeRamp *
+    regionMult(inputs.regionIndex) *
+    levelMult(inputs.playerLevel) *
+    settingMult(inputs.setting);
+  if (raw < DIFFICULTY_MIN) return DIFFICULTY_MIN;
+  if (raw > DIFFICULTY_MAX) return DIFFICULTY_MAX;
+  return raw;
+}
+
+/**
+ * `R-11.6` — scales one base stat row by `D`.
+ *
+ * Returns a **new object**, so this is a load/spawn-time helper and **not** a
+ * hot-path function: it is called when an enemy is spawned (or in a test), not
+ * once per tick per live enemy. The director's per-tick path reads precomputed
+ * values and calls none of this.
+ *
+ * The four rules are `R-11.6`'s verbatim:
+ * - health `× (1 + 0.6 × (D - 1))`;
+ * - damage `× (1 + 0.35 × (D - 1))`;
+ * - speed `× (1 + 0.05 × (D - 1))`, capped at `ENEMY_SPEED_CAP_MPS`;
+ * - attack interval never scales below `ENEMY_ATTACK_INTERVAL_FLOOR_S`.
+ *
+ * The interval floor is a **floor on the interval**, not a multiplier: `R-11.6`
+ * says intervals *"do not scale below"* that value, so the returned interval is
+ * `max(base, floor)`. `R-11.6` fixes no interval *multiplier*, so none is
+ * invented here.
+ */
+export function scaleStatsByD<T extends ScaledStatRow>(base: T, d: number): T {
+  const over = d - 1;
+  const speed = base.moveSpeed * (1 + 0.05 * over);
+  const interval =
+    base.attackIntervalS === null
+      ? null
+      : Math.max(base.attackIntervalS, ENEMY_ATTACK_INTERVAL_FLOOR_S);
+  return {
+    ...base,
+    maxHealth: base.maxHealth * (1 + 0.6 * over),
+    damage: base.damage * (1 + 0.35 * over),
+    moveSpeed: speed > ENEMY_SPEED_CAP_MPS ? ENEMY_SPEED_CAP_MPS : speed,
+    attackIntervalS: interval,
+  };
+}
+
+/**
+ * The minimal row {@link scaleStatsByD} needs. Structural rather than a named
+ * import of `content/enemies`' `ArchetypeStatRow`, so this module stays a leaf
+ * and a caller can pass that row unchanged — the fields it reads are exactly the
+ * four `R-11.6` scales.
+ */
+export interface ScaledStatRow {
+  /** Base HP (`R-11.2`). */
+  readonly maxHealth: number;
+  /** Base damage per hit (`R-11.2`). */
+  readonly damage: number;
+  /** Base speed in m/s (`R-11.2`). */
+  readonly moveSpeed: number;
+  /** Base attack interval in seconds; `null` where the row has none (`R-11.2`). */
+  readonly attackIntervalS: number | null;
+}

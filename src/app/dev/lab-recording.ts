@@ -109,7 +109,7 @@ interface ReplayWorld {
 }
 
 /** Build the tape's lab world. Pure: the same tape builds the same world. */
-function buildReplayWorld(lab: LabKind, tape: LabTape): ReplayWorld {
+function buildReplayWorld(lab: Extract<LabKind, "damage" | "status">, tape: LabTape): ReplayWorld {
   const { sim } = buildLabSim(lab, { runSeed: tape.runSeed, contentVersion: tape.contentVersion });
   const store = (sim.world.stores.byName as Map<string, unknown>).get(
     "StatusEffects",
@@ -139,8 +139,15 @@ function applyScript(world: ReplayWorld, tape: LabTape): void {
  * window, and take the real `R-16.5` hash at tick 0 and every 60 ticks after it.
  * The returned object is the `.json` `pnpm feel` writes, and the one a test
  * re-derives.
+ *
+ * Narrowed to the two tape-driven M2 kinds for the same reason `labTapeFor` is:
+ * M4's `fight`/`stress` scenes have no `LabTape` and must not silently replay the
+ * `damage` one.
  */
-export function recordLabRun(lab: LabKind, tape: LabTape = labTapeFor(lab)): LabRecording {
+export function recordLabRun(
+  lab: Extract<LabKind, "damage" | "status">,
+  tape: LabTape = labTapeFor(lab),
+): LabRecording {
   const world = buildReplayWorld(lab, tape);
 
   // Tick 0 is a checkpoint: the world as the tape builds it, before any step.

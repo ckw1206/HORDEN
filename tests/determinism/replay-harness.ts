@@ -223,8 +223,21 @@ export function replayTape(fixture: ReplayFixture, opts: ReplayOptions = {}): Re
   const content = opts.content ?? createFixtureSpec().build();
   const sim = simForReplay(fixture, content);
   // R-16.5 step 2: the store fold only contributes if the world actually holds
-  // entities in component stores. M1 ships no spawn system, so the harness seeds
-  // literal rows through the world's `stores.byName` seam before stepping.
+  // entities in component stores, so the harness seeds literal rows through the
+  // world's `stores.byName` seam before stepping.
+  //
+  // **The seed is still required, and this comment previously gave the wrong
+  // reason for it** (D1, `task-17`). It said "M1 ships no spawn system" — false
+  // since M4 registered `SpawnSystem`, and a maintainer trusting that line would
+  // delete the seed as obsolete and **silently gut R-16.5 step 2's fold
+  // coverage**: the replay would still hash and still compare equal across two
+  // runs, so nothing would fail — the fold would simply stop covering anything.
+  //
+  // The real reason is independent of which spawn system exists: a replay is a
+  // recorded **input tape**, not a population. The tape drives *player input*
+  // (`02` §10.3), so a replay with no live spawn pressure leaves the component
+  // stores empty, and an empty fold contributes nothing to the hash. Seeding
+  // rows here is what makes step 2's fold non-vacuous regardless of M4+ content.
   seedComponentStores(sim.world, opts.seed === undefined ? DEFAULT_STORE_SEED : opts.seed);
 
   const tapeTicks = Math.max(0, Math.min(fixture.tape.frames.length, opts.maxTicks ?? Infinity));

@@ -44,6 +44,7 @@ import {
   type LabKind,
   type LabRenderer,
 } from "@/render/harness";
+import { buildFightLab, type FightCounters, type FightLab } from "./fight-lab";
 
 /** The neutral frame the lab latches — it owns no input rules (`15` §11.3.2). */
 export const LAB_NEUTRAL_INPUT: InputFrame = {
@@ -54,6 +55,24 @@ export const LAB_NEUTRAL_INPUT: InputFrame = {
   pressed: 0,
   seq: 0,
 };
+
+/**
+ * The lab a `?lab=` value names, or `undefined` for a value no lab claims.
+ *
+ * A **total lookup that reports failure** rather than a fallback to `damage`: the
+ * defect this replaces was a `--lab`-shaped argument silently defaulting, which
+ * turned a typo into a green exit code and the wrong milestone's artifact
+ * (`docs/plans/M4-GATE-INPUT-playtest-harness-gap.md` §3). A page asked for an
+ * unknown lab now mounts nothing and says so, and the driver that launched it
+ * exits non-zero.
+ */
+export function labKindFrom(search: URLSearchParams): LabKind | undefined {
+  const value = search.get("lab");
+  if (value === "damage" || value === "status" || value === "fight" || value === "stress") {
+    return value;
+  }
+  return undefined;
+}
 
 /** One fixture target the lab places: a slot index and its world position. */
 interface LabTarget {
@@ -99,9 +118,14 @@ export interface LabSimOptions {
  * systems and the hash use. The seed and content version default to the lab
  * tape's (`lab-tapes`); a caller replaying a tape passes them explicitly so the
  * recording is reproducible from the tape's own fields (`15` §11.5).
+ *
+ * Narrowed to the two **tape-driven** M2 kinds. M4's `fight`/`stress` scenes are
+ * built by `fight-lab.ts` from the real spawned director, not from a fixture
+ * target list, so passing one here would build the wrong world — the type makes
+ * that a compile error rather than a silently-mismatched artifact.
  */
 export function buildLabSim(
-  lab: LabKind,
+  lab: Extract<LabKind, "damage" | "status">,
   options: LabSimOptions = {},
 ): { sim: Sim; drain: () => GameEvent[] } {
   const events: GameEvent[] = [];
@@ -243,6 +267,34 @@ export function driveHit(sim: Sim, targetIndex: number, amount: number, wasCrit:
 }
 
 /**
+ * The live M4 fight scene, or `null` when an M2 lab is mounted.
+ *
+ * A module-local rather than a `window` global: the page publishes
+ * `window.__feelFightCounters` as the read-only accessor, and the scene itself
+ * never leaves this module (`15` §11.3.2 point 2 — the harness is not a gameplay
+ * path, so nothing outside it may mutate the scene).
+ */
+let liveFight: FightLab | null = null;
+
+/**
+ * The entity/pool counts `13` §11.1 names for the mounted M4 scene, as the
+ * `pnpm feel` driver reads them (`15` §1698's `M4-caps.json`).
+ *
+ * Throws when no M4 scene is mounted, rather than returning zeros: a JSON full of
+ * zeroes looks exactly like a real artifact taken at zero load, which is the
+ * "fake evidence" shape `AGENTS.md` §5/§6 forbid. A driver that asked for counters
+ * on the wrong lab fails loudly instead.
+ */
+export function readFightCounters(): FightCounters {
+  if (liveFight === null) {
+    throw new Error(
+      "feel: no fight/stress scene is mounted — __feelFightCounters is only published by the M4 labs",
+    );
+  }
+  return liveFight.counters();
+}
+
+/**
  * Mount the feel-check harness when both gates pass; otherwise do nothing.
  * Returns `true` when the harness mounted, so a caller (or a test) can assert the
  * gate's decision without inspecting the DOM (`AGENTS.md` §6: both directions).
@@ -254,7 +306,11 @@ export function mountFeelHarness(
 ): boolean {
   if (!buildAllowsHarness(isDev) || !urlRequestsHarness(search)) return false;
 
-  const lab: LabKind = search.get("lab") === "status" ? "status" : "damage";
+  const lab = labKindFrom(search);
+  // An unknown `?lab=` mounts nothing rather than falling back to `damage`: the
+  // silent fallback is the defect that made `pnpm feel --fight` produce an M2
+  // artifact under a green exit code (M4-GATE-INPUT §3).
+  if (lab === undefined) return false;
   const doc = root.ownerDocument;
 
   const surface = doc.createElement("div");
@@ -272,7 +328,29 @@ export function mountFeelHarness(
   surface.appendChild(numberLayer);
 
   const renderer: LabRenderer = createLabRenderer(surface, numberLayer);
-  const { sim, drain } = buildLabSim(lab);
+
+  // The M4 labs drive the real director and the real archetypes; M2's two drive
+  // the fixture-target damage lab. Both render through the same `LabRenderer`, so
+  // the M4 scene is not a second renderer (`15` §11.3.2 point 1).
+  //
+  // The two branches are written as an explicit `if/else` on the narrowed kind
+  // rather than as a `buildFightLab(lab) ?? buildLabSim(lab)` fallback: a fallback
+  // would let a new `LabKind` member silently take the M2 path, which is the
+  // silent-fallback defect this task exists to close. Here the compiler proves
+  // each branch's argument type, so adding a fifth kind is a compile error at
+  // exactly this spot.
+  let fight: FightLab | null = null;
+  let labSim: { sim: Sim; drain: () => GameEvent[] };
+  if (lab === "fight" || lab === "stress") {
+    fight = buildFightLab(lab);
+    labSim = fight;
+  } else {
+    labSim = buildLabSim(lab);
+  }
+  const { sim, drain } = labSim;
+  // The live M4 scene, held so `readFightCounters` can hand the driver the same
+  // run's numbers. `null` for M2's labs, which publish their own observation hook.
+  liveFight = fight;
 
   let feedback = new Map<number, number>();
   let frameHandle: number | null = null;
@@ -287,9 +365,15 @@ export function mountFeelHarness(
 
   const loop = (): void => {
     hitCounter += 1;
-    // A steady stream of lab hits so both feedback channels stay observable.
-    const target = DAMAGE_LAB_TARGETS[hitCounter % DAMAGE_LAB_TARGETS.length]!;
-    driveHit(sim, target.index, hitCounter % 5 === 0 ? 24 : 9, hitCounter % 5 === 0);
+    if (fight !== null) {
+      // The M4 scene advances the real sim by one tick per frame; the director
+      // decides every spawn, and at the cap it defers (`R-11.14`, `R-18.4`).
+      fight.advance(1);
+    } else {
+      // A steady stream of lab hits so both feedback channels stay observable.
+      const target = DAMAGE_LAB_TARGETS[hitCounter % DAMAGE_LAB_TARGETS.length]!;
+      driveHit(sim, target.index, hitCounter % 5 === 0 ? 24 : 9, hitCounter % 5 === 0);
+    }
     renderOnce();
     // Decay the flash window by one rendered frame, floored at zero (09 §7.3).
     feedback = decayFlashWindow(feedback, HIT_FLASH_S);
