@@ -28,11 +28,23 @@ Matches `M0-handoff.md`, `M2-handoff.md`, `M3-handoff.md`, `M4-handoff.md`. Do n
 
 ## 2. The completeness signal — machine-checkable
 
-M5's handoff is **complete** if and only if `docs/plans/M5-handoff.md` exists **and**:
+> **CORRECTED 2026-11-01, after M5.** The original signal below was a **two-state marker that could
+> only say "complete."** `HANDOFF-COMPLETE: M5` was required of a handoff whose honest status was
+> *not* complete, so M5 faced a choice between obeying the contract and telling the truth. It did
+> both — carried the marker the contract demanded, and wrote `Status: NOT COMPLETE` on line 5 — and
+> **a reader following the mechanical check would have concluded the opposite of the truth.** That
+> is a defect in this contract, not in M5's handoff. The signal is now **three-state**, and the
+> **status line is authoritative over the marker** (§2.1).
+
+M5's handoff is **complete as a document** if and only if `docs/plans/M5-handoff.md` exists **and**:
 
 - its **first non-blank line of content** is exactly:
   ```
   HANDOFF-COMPLETE: M5
+  ```
+- its **first body line after the title** is a **status line** of exactly this form:
+  ```
+  **Status: COMPLETE** | **Status: BLOCKED** | **Status: PARTIAL**
   ```
 - its **last non-blank line** is exactly:
   ```
@@ -40,8 +52,42 @@ M5's handoff is **complete** if and only if `docs/plans/M5-handoff.md` exists **
   ```
 - it has been **stable across two polls** (no writer active on it)
 
-**The coordinator checks these three mechanically.** A handoff without them is not read as complete,
-whatever its content says. *(`M4-handoff.md` carried both — the mechanism works.)*
+**The coordinator checks these mechanically.** A handoff without them is not read as complete,
+whatever its content says. *(`M4-handoff.md` carried both — the mechanism works for the affirmative
+case.)*
+
+### 2.1 The status line is authoritative, and the three values mean this
+
+**`HANDOFF-COMPLETE: M5` means only "this handoff document is finished and can be read."** It is
+**not** a claim that the milestone passed. The **status line** carries the milestone's status:
+
+| Status line | Means | Coordinator's action |
+|---|---|---|
+| **`**Status: COMPLETE**`** | Every gate condition met; closure review may run | Verify the gate itself, then closure per `AGENTS.md` §9 |
+| **`**Status: BLOCKED**`** | A named, measured blocker prevents the gate; §5 names it | **A green gate is not required.** Verify the blocker is **real and measured**, verify no M6 work started, and adjudicate the milestone as **blocked-and-documented**. **Blocked is a legal, honest terminal state — it is not a failure to report.** |
+| **`**Status: PARTIAL**`** | Some conditions met, some open, no single blocker | Verify each condition's own verdict; close only what is genuinely closed |
+
+**Why `BLOCKED` had to become legal.** The original contract made the only acceptable signal
+affirmative, which pressures an honest session toward either a false marker or a delayed handoff.
+`AGENTS.md` §5 forbids describing unfinished work as finished, and §6 forbids fabricated evidence —
+**so a contract that cannot express "blocked" pushes its reader toward both.** M5 refused, and was
+right to. The three-state signal removes the pressure rather than relying on each future session to
+resist it.
+
+### 2.2 A blocked handoff must still carry measured evidence
+
+`Status: BLOCKED` is **not** a way to hand back an unmeasured milestone. It obliges the handoff to
+carry:
+
+1. **the gate command, run, with its real output** — including the red;
+2. **each blocker verified by the author with the command shown**, not relayed from a worker;
+3. **the arithmetic or mechanism that makes the blocker fatal** — e.g. *"the portal needs the player
+   within 3.0 m of an anchor 35.36 m away; nothing writes the player position"*;
+4. **an explicit statement of which gate conditions DO pass**, each with its own command and — where
+   the property is falsifiable — a **discriminating control**;
+5. **what was not verified**, named as not verified.
+
+*M5's handoff met all five. This subsection exists so the next one need not rediscover the shape.*
 
 ---
 

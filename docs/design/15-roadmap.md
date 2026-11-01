@@ -913,6 +913,41 @@ stated, and the condition is measurable: two mode fixtures exist by name, each a
 `RunResult` against the `R-1.11` outcome it should carry, and each **fails** if the run does not
 reach its terminal state within its tick budget. Paste both run logs and both final hashes.
 
+> **SPLIT 2026-11-01 — this gate named capability outside its own write scope, and could not
+> pass.** The gate as written requires a Classic run that *reaches the final boss*. **No item in
+> M5's write scope can produce that**, and the scope is not at fault: the world, the stage machine,
+> the session FSM, the Survival cadence, the map and the harness are all M5's and all landed.
+> What the gate needs additionally is (i) a **player position that moves** — nothing in `src/sim`
+> writes `playerX/Y/Z`, and `Player`/`Transform` are classified `"owed"` in the store register;
+> (ii) a **boss-encounter start path in a live run** — `startBossEncounter`'s only non-test caller
+> is the dev lab at `src/app/dev/fight-lab.ts:366`; (iii) a **Survival termination path** —
+> `01` R-1.12 gives Survival no victory state and nothing writes `"lost"`. Measured consequence:
+> a Classic run reaches `REGION_COMPLETE` at tick **9900** and `PORTAL_SPAWNED` one tick later, then
+> advances **30,099 further ticks with no state change**, because the region-1 portal needs the
+> player within `PORTAL_ACTIVATION_RADIUS_M = 3.0` m of anchor `{25,0,-25}` and the player is
+> **35.36 m** away at the origin, permanently.
+>
+> **(i), (ii) and (iii) are carried to M6 as its first work**, not dropped: M6 renders this run, so
+> a run that cannot terminate is M6's problem first. **M5's gate is therefore split** — the part it
+> could always have satisfied, and the terminal-run part that is M6's precondition:
+>
+> **M5's gate (as amended).** `pnpm run test -- headless` is green over M5's own deliverable set:
+> the stage machine reaches `PORTAL_SPAWNED` in region 1 at the measured tick; the `R-1.10`
+> region-clear arithmetic holds **in both directions** (two awards granted, a third refused citing
+> `R-1.10`, with a control proving the sequential-order refusal is a *different* error); the replay
+> hash is stable across a whole run **paired with a vacuity control**; the determinism suite passes.
+> The two terminal-state fixtures ship **as explicit expected-failure markers naming (i)–(iii)**,
+> so the gap is tracked rather than deleted — **a fixture asserting the stall instead would make
+> the gate green and the green false** (`AGENTS.md` §5, §6).
+>
+> **M6's gate gains (i)–(iii) as its first deliverable.** Until they land, no run in this tree
+> reaches a terminal `RunResult`, and **M6 cannot render a replay of a run that does not exist.**
+>
+> *Why this is an amendment and not a lowered bar:* the original gate measured a **milestone-end
+> state** that the same section's deliverable list did not contain. That is a contract
+> inconsistency, and the correction records it as one rather than leaving a permanent red that a
+> later reader would learn to ignore.
+
 **Non-goals.** Region 4+. Challenge Mode. Co-op. All are out of MVP (`01` R-1.3).
 
 **Blocks.** M6, M7, M8.
