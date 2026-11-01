@@ -17,7 +17,13 @@ export {
   spawnXpOrbs,
   stepOrbCollection,
 } from "./run-progression";
-export type { EmitEvent, LevelUpSelection, LevelUpState, RunProgression } from "./run-progression";
+export type {
+  AppliedUpgradeCount,
+  EmitEvent,
+  LevelUpSelection,
+  LevelUpState,
+  RunProgression,
+} from "./run-progression";
 export { advanceLevelUpFsm } from "./level-up";
 export type { LevelUpContext, SessionPhase } from "./level-up";
 export { derivedStatBlock } from "./derived-stats";

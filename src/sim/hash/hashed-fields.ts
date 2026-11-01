@@ -27,6 +27,8 @@ import type { StoreName } from "@/sim/ecs";
 import type { World } from "@/sim/bootstrap";
 import type { RunProgression } from "@/sim/progression";
 import type { AbilitySlots } from "@/sim/abilities";
+import { foldRecordFields } from "./record-fold";
+import { APPLIED_COUNT_FOLD, ORB_FOLD, STAT_MODIFIER_FOLD } from "./record-folds";
 
 export { HASH_STORE_ORDER } from "./store-order";
 export type { HashStoreName } from "./store-order";
@@ -250,6 +252,38 @@ export const WORLD_FIELD_PLACEMENT = {
 export type ClassifiedWorldField = keyof typeof WORLD_FIELD_PLACEMENT;
 
 /**
+ * The explicit fold order for `WORLD_FIELD_PLACEMENT`: the `World` member names
+ * `foldWorldStep` visits, **as a literal array, never
+ * `Object.keys(WORLD_FIELD_PLACEMENT)`** (task 55, Fix 3; `AGENTS.md` §4). It
+ * reproduces the manifest's declaration order, so hashes are unchanged.
+ */
+export const WORLD_FIELD_FOLD_ORDER = [
+  "tick",
+  "run",
+  "stores",
+  "handles",
+  "rng",
+  "spatialHash",
+  "pools",
+  "budget",
+  "progression",
+  "slots",
+  "input",
+  "queues",
+  "contentVersion",
+] as const satisfies readonly ClassifiedWorldField[];
+
+/**
+ * The ordered list is exhaustive over the manifest's keys (see
+ * {@link RUN_PROGRESSION_ORDER_COMPLETE} for the mechanism).
+ */
+type WorldFieldOrderIsComplete =
+  ClassifiedWorldField extends (typeof WORLD_FIELD_FOLD_ORDER)[number] ? true : never;
+
+/** A consumed binding making the `WORLD_FIELD_FOLD_ORDER` completeness check live. */
+export const WORLD_FIELD_ORDER_COMPLETE: WorldFieldOrderIsComplete = true;
+
+/**
  * Every `World` member classified `hashed`, exhaustively. `stateHash` uses the
  * whole map, not this list; the list exists so the coverage test can derive the
  * required mutation set without re-implementing the `hashed: true` filter.
@@ -356,26 +390,23 @@ export const RUN_PROGRESSION_PLACEMENT = {
   },
   appliedCounts: {
     hashed: true,
-    // Flat primitive array: id, count, id, count, … in list order (R-2.11).
-    reader: (run: RunProgression) => run.appliedCounts.flatMap((entry) => [entry.id, entry.count]),
+    // Field-wise from APPLIED_COUNT_FOLD, keyed by AppliedUpgradeCount, so a new
+    // field on the entry is a compile error until classified (task 55, Fix 2).
+    reader: (run: RunProgression) =>
+      run.appliedCounts.flatMap((entry) => foldRecordFields(entry, APPLIED_COUNT_FOLD)),
   },
+  // Verdict (Fix 2 enumeration): `appliedSelections` is a `number[]` — a
+  // primitive array, not a record folded field-by-field. There is no inner field
+  // to add, so no manifest is needed; the array is folded directly (step 4).
   appliedSelections: { hashed: true, reader: (run: RunProgression) => run.appliedSelections },
   modifiers: {
     hashed: true,
-    // Each modifier flattened in its declared field order (03 §4); optional
-    // fields fold a null marker so adding one cannot be invisible.
+    // Field-wise from STAT_MODIFIER_FOLD, keyed by StatModifier. The fold order
+    // is the manifest's explicit tuple, not a hand-written list — a field added
+    // to StatModifier is a compile error until classified (task 55, Fix 2; the
+    // defect reviewer 98 found: probe98a was invisible to the old list).
     reader: (run: RunProgression) =>
-      run.modifiers.flatMap((m) => [
-        m.id,
-        m.sourceKind,
-        m.sourceId,
-        m.stat,
-        m.element ?? null,
-        m.op,
-        m.value,
-        m.stackGroup ?? null,
-        m.expiresAtTick ?? null,
-      ]),
+      run.modifiers.flatMap((m) => foldRecordFields(m, STAT_MODIFIER_FOLD)),
   },
   nextModifierId: { hashed: true, reader: (run: RunProgression) => run.nextModifierId },
   banished: { hashed: true, reader: (run: RunProgression) => run.banished },
@@ -384,9 +415,8 @@ export const RUN_PROGRESSION_PLACEMENT = {
   essenceEarned: { hashed: true, reader: (run: RunProgression) => run.essenceEarned },
   orbs: {
     hashed: true,
-    // Each orb flattened in its declared field order (R-9.2).
-    reader: (run: RunProgression) =>
-      run.orbs.flatMap((orb) => [orb.value, orb.magnetState, orb.x, orb.y, orb.z]),
+    // Field-wise from ORB_FOLD, keyed by OrbState (task 55, Fix 2).
+    reader: (run: RunProgression) => run.orbs.flatMap((orb) => foldRecordFields(orb, ORB_FOLD)),
   },
   playerX: { hashed: true, reader: (run: RunProgression) => run.playerX },
   playerY: { hashed: true, reader: (run: RunProgression) => run.playerY },
@@ -408,6 +438,60 @@ export type HashedRunProgressionField = {
     ? K
     : never;
 }[ClassifiedRunProgressionField];
+
+/**
+ * The explicit fold order for `world.progression`: the field names
+ * `stateHash`'s step-4 block folds, **as a literal array, never
+ * `Object.keys(RUN_PROGRESSION_PLACEMENT)`** (task 55, Fix 3; `AGENTS.md` §4 bans
+ * object-key order as a gameplay input). The previous fold iterated the manifest's
+ * own key order — stable only because the manifest is a module-level literal
+ * written in order, which is a property of *how the file is written*, not of the
+ * code. This array is the order, and it is frozen by `RUN_PROGRESSION_ORDER_COMPLETE`.
+ *
+ * The order is the design's fold order (level, XP, the level-up FSM, the
+ * applied/modifier state, the banished set and budgets, the orbs, the player
+ * mirror). It reproduces the manifest's declaration order, so the existing
+ * `R-16.5` hash values are unchanged by this task (golden tape stable).
+ */
+export const RUN_PROGRESSION_FOLD_ORDER = [
+  "level",
+  "xpTotal",
+  "pendingLevelCount",
+  "levelUpState",
+  "graceTicksElapsed",
+  "pendingLevelUpSelection",
+  "appliedCounts",
+  "appliedSelections",
+  "modifiers",
+  "nextModifierId",
+  "banished",
+  "rerollsRemaining",
+  "banishesRemaining",
+  "essenceEarned",
+  "orbs",
+  "playerX",
+  "playerY",
+  "playerZ",
+] as const;
+
+/** The element union of {@link RUN_PROGRESSION_FOLD_ORDER}. */
+export type RunProgressionFoldField = (typeof RUN_PROGRESSION_FOLD_ORDER)[number];
+
+/**
+ * The ordered list is exhaustive over the manifest's keys: a field added to
+ * `RUN_PROGRESSION_PLACEMENT` but not listed here would never be folded, the very
+ * blind spot this closes. `never` when the order is incomplete, so the binding
+ * below fails to compile.
+ */
+type RunProgressionOrderIsComplete = ClassifiedRunProgressionField extends RunProgressionFoldField
+  ? true
+  : never;
+
+/**
+ * A consumed binding making the completeness check load-bearing: it is `true`
+ * only while {@link RUN_PROGRESSION_FOLD_ORDER} names every classified field.
+ */
+export const RUN_PROGRESSION_ORDER_COMPLETE: RunProgressionOrderIsComplete = true;
 
 /**
  * The `=hashed` decision for one field of `world.slots` (`AbilitySlots`, `04`
@@ -451,6 +535,25 @@ export type HashedAbilitySlotsField = {
     ? K
     : never;
 }[ClassifiedAbilitySlotsField];
+
+/**
+ * The explicit fold order for `ABILITY_SLOTS_PLACEMENT`: the slot-layout field
+ * names the step-4-abilities block folds, **as a literal array, never
+ * `Object.keys(ABILITY_SLOTS_PLACEMENT)`** (task 55, Fix 3; `AGENTS.md` §4). It
+ * reproduces the manifest's declaration order (active, passive, ultimate), so
+ * hashes are unchanged.
+ */
+export const ABILITY_SLOTS_FOLD_ORDER = ["active", "passive", "ultimate"] as const;
+
+/**
+ * The ordered list is exhaustive over the manifest's keys (see
+ * {@link RUN_PROGRESSION_ORDER_COMPLETE} for the mechanism).
+ */
+type AbilitySlotsOrderIsComplete =
+  ClassifiedAbilitySlotsField extends (typeof ABILITY_SLOTS_FOLD_ORDER)[number] ? true : never;
+
+/** A consumed binding making the `ABILITY_SLOTS_FOLD_ORDER` completeness check live. */
+export const ABILITY_SLOTS_ORDER_COMPLETE: AbilitySlotsOrderIsComplete = true;
 
 /**
  * The field names that must be `=hashed` for a store, or `undefined` if the

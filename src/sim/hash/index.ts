@@ -11,6 +11,12 @@ export {
   WORLD_FOLD_STEP_ORDER,
   RUN_PROGRESSION_PLACEMENT,
   ABILITY_SLOTS_PLACEMENT,
+  ABILITY_SLOTS_FOLD_ORDER,
+  ABILITY_SLOTS_ORDER_COMPLETE,
+  RUN_PROGRESSION_FOLD_ORDER,
+  RUN_PROGRESSION_ORDER_COMPLETE,
+  WORLD_FIELD_FOLD_ORDER,
+  WORLD_FIELD_ORDER_COMPLETE,
   hashedFieldsFor,
   type HashedStoreName,
   type HashedWorldField,
@@ -19,10 +25,19 @@ export {
   type ClassifiedWorldField,
   type ClassifiedRunProgressionField,
   type ClassifiedAbilitySlotsField,
+  type RunProgressionFoldField,
   type RunProgressionFieldPlacement,
   type AbilitySlotsFieldPlacement,
   type WorldMemberPlacement,
   type WorldFieldPath,
   type WorldFoldStep,
 } from "./hashed-fields";
+export { APPLIED_COUNT_FOLD, ORB_FOLD, STAT_MODIFIER_FOLD } from "./record-folds";
+export { defineRecordFold, foldRecordFields, recordFoldFor } from "./record-fold";
+export type { RecordFieldFold, RecordFold } from "./record-fold";
+export {
+  HEALTH_ROW_FULLY_HASHED,
+  STORE_ROW_EXCLUSIONS,
+  SUMMON_ROW_FULLY_CLASSIFIED,
+} from "./store-row-coverage";
 export { FNV1A64_OFFSET_BASIS, FNV1A64_PRIME } from "./fnv1a64";

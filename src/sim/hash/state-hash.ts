@@ -42,11 +42,13 @@
  *
  * Determinism (`AGENTS.md` §4): no wall-clock or unseeded-randomness source
  * (R-16.3), no `Array.sort`, and no order-sensitive iteration of object keys,
- * `Map`s or `Set`s. Store order is the literal `HASH_STORE_ORDER` array and
- * member order is the literal `WORLD_FOLD_STEP_ORDER` array; within a step the
- * manifest's own declaration order is fixed (a compile-time constant object,
- * not runtime-inserted keys); entity order is the stores' own ascending-index
- * iterators (R-2.11, R-16.4).
+ * `Map`s or `Set`s. Every fold order is an **explicit literal array** —
+ * `HASH_STORE_ORDER`, `WORLD_FOLD_STEP_ORDER`, `WORLD_FIELD_FOLD_ORDER`,
+ * `RUN_PROGRESSION_FOLD_ORDER`, `ABILITY_SLOTS_FOLD_ORDER` — never
+ * `Object.keys(manifest)` (task 55, Fix 3: the fold previously iterated the
+ * manifests' own key order, stable only because the literals are written in
+ * order). Entity order is the stores' own ascending-index iterators (R-2.11,
+ * R-16.4).
  */
 
 import type { World } from "@/sim/bootstrap";
@@ -55,8 +57,11 @@ import { FNV1A64_OFFSET_BASIS, fnv1a64Number, fnv1a64String, fnv1a64U64 } from "
 import {
   HASH_STORE_ORDER,
   ABILITY_SLOTS_PLACEMENT,
+  ABILITY_SLOTS_FOLD_ORDER,
   RUN_PROGRESSION_PLACEMENT,
+  RUN_PROGRESSION_FOLD_ORDER,
   WORLD_FIELD_PLACEMENT,
+  WORLD_FIELD_FOLD_ORDER,
   WORLD_FOLD_STEP_ORDER,
   hashedFieldsFor,
   type ClassifiedWorldField,
@@ -184,7 +189,7 @@ function readPath(world: World, path: WorldFieldPath): unknown {
  */
 function foldWorldStep(hash: bigint, world: World, step: WorldFoldStep): bigint {
   let h = hash;
-  for (const field of Object.keys(WORLD_FIELD_PLACEMENT) as ClassifiedWorldField[]) {
+  for (const field of WORLD_FIELD_FOLD_ORDER as readonly ClassifiedWorldField[]) {
     const placement = WORLD_FIELD_PLACEMENT[field];
     if (!placement.hashed || placement.step !== step) continue;
     for (const path of placement.paths) {
@@ -280,9 +285,7 @@ export function stateHash(world: World): bigint {
       // (a projection for the record arrays), folded after the field's name; the
       // map's own declaration order is the fixed fold order.
       const run = world.progression;
-      for (const field of Object.keys(RUN_PROGRESSION_PLACEMENT) as Array<
-        keyof typeof RUN_PROGRESSION_PLACEMENT
-      >) {
+      for (const field of RUN_PROGRESSION_FOLD_ORDER) {
         const placement = RUN_PROGRESSION_PLACEMENT[field];
         if (!placement.hashed) continue;
         hash = fnv1a64String(hash, field);
@@ -308,9 +311,7 @@ export function stateHash(world: World): bigint {
         hash = fnv1a64U64(hash, 0n);
       } else {
         hash = fnv1a64U64(hash, 1n);
-        for (const field of Object.keys(ABILITY_SLOTS_PLACEMENT) as Array<
-          keyof typeof ABILITY_SLOTS_PLACEMENT
-        >) {
+        for (const field of ABILITY_SLOTS_FOLD_ORDER) {
           const placement = ABILITY_SLOTS_PLACEMENT[field];
           if (!placement.hashed) continue;
           if (placement.fold === "slot-array") {

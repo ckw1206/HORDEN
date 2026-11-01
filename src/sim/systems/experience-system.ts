@@ -60,10 +60,12 @@ export const ExperienceSystem: SystemDef = {
   needsRender: false,
   run(sim: Sim): void {
     const run = ensureProgression(sim.world);
-    // No orbs, no work — and, crucially, no per-tick allocation: the stat block
-    // assembly below copies and sorts the modifier list, so it runs only on the
-    // ticks that actually have an orb to move or collect (`AGENTS.md` §4: no
-    // allocation on the update hot path).
+    // No orbs, no work — the early return skips the stat-block assembly below on
+    // the ticks that have nothing to move or collect (`AGENTS.md` §4). The
+    // assembly itself allocates nothing on the hot path: `recomputeStatBlock`
+    // folds the run's modifier list in place (the list is kept in ascending
+    // `id` order at insertion, R-16.4) and allocates only the `StatBlock`
+    // literal it returns. It is reached per tick only when an orb exists.
     if (run.orbs.length === 0) return;
     const pickupRadiusPct = derivedStatBlock(run).pickupRadiusPct;
     stepOrbCollection(run, pickupRadiusPct, DT_SECONDS, (event) => sim.events.emit(event));
