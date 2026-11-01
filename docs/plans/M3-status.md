@@ -46,7 +46,7 @@ replayed to the same hash."*
 | **T43** | Content loader + validator + registry for abilities/upgrades/evolutions | **DONE — merged `b35df2d`** |
 | **T44** | Offer generation: eligibility, rarity walk, draw algorithm, fallbacks | **DONE — merged `93db479`** |
 | **T45** | Application: level-up state machine, XP/orbs, stat recompute, slot accounting | **DONE — merged `d9d71f0`** |
-| **T46** | Evolutions; ultimate; summons | **dispatched** |
+| **T46** | Evolutions; ultimate; summons | **DONE — merged `0d766d7`** |
 | **T48** | Connect the run's progression to the `R-16.5` hash | **DONE — merged `2eb14d2`** |
 | **T49** | Fold the ability slot arrays into the hash (`04` §1672 remainder) | **DONE — merged `6bc4860`** |
 | T47 | In-run persistence + replay to the same hash; the gate artifact | pending T46 |
@@ -428,3 +428,70 @@ remember to run.**
 `targetOracleByWorld` still exists. **I checked what it holds: a function** (`TargetOracle = (instance) =>
 boolean`), not sim state, so it is not hash-relevant. **A `WeakMap` is not automatically a defect — a
 `WeakMap` holding state the hash must see is.** Recorded so the next reader does not re-derive it.
+
+
+---
+
+## T46 landed at `0d766d7` — and it disclosed a *new* hash gap in its own work
+
+**Integrated gate:** lint **0** · typecheck **0** · **107 files / 888 tests** · determinism **36** ·
+depcruise **0**.
+
+**M3's rule coverage is now 51/51** — the coverage gate reports `M3_UNCOVERED = []`.
+
+I verified the trap I flagged: **removing `output.resetCooldown()` from `evolution.ts:165` fails exactly the
+`R-5.17` test.** The test seeds the output with a **non-zero** cooldown, so it can distinguish the two
+hypotheses.
+
+### The disclosure that matters
+
+T46 implemented summons as a **handle-keyed registry** (`src/sim/abilities/summon.ts`) because the design's
+`Summon` store is **entity-index-keyed in `world.stores.byName`**, and `src/sim/combat/**` was outside its
+write scope. **It then reported the consequence of its own scope decision:**
+
+> *"this handle-keyed state is **NOT folded by the `R-16.5` hash** (only `world.stores.byName` is), so a
+> future divergence in summon state would not move the replay digest until the design's `Summon` SoA store
+> is built…"
+
+**I verified it against the design:**
+
+- `02` §4.4 line 255: `| Summon (ownerHandle, purpose) | SoA | … swept by ability/AI (R-5.16) |`
+- `02` line 409 — the **`=hashed` field list** — includes **`Summon (ownerHandle, purpose)`**.
+- `02` line 440 states why: *"a divergence changes AI and ability resolution — the same reason `Enemy` is
+  hashed."*
+
+**So the design requires summon state in the hash and it is not there.** This is **the third instance of the
+same defect in M3** — after progression (T48) and the slot arrays (T49) — and **the same `WeakMap` shape
+each time.**
+
+### Why T46 is not at fault, and what it did right
+
+**The correct fix requires editing `sim/combat/component-stores`** (to add the `Summon` store and its
+`PER_ENTITY_STORES` row) and `sim/bootstrap` — **both explicitly outside T46's write scope**, the same
+boundary that made T45's limitation honest.
+
+**T46 had three options and took the right one:**
+
+1. Edit another worker's owned artifact — **violates §1.**
+2. Invent a summon store in its own scope — **would create a second source of truth**, the exact defect M2
+   spent four rounds removing.
+3. Use the existing generation-safe handle-keyed pattern **and say plainly that it is not hashed.**
+
+**It chose (3) and documented the cost.** That is §8's *"smallest reversible option"* plus §6's honesty
+requirement, and it is worth more than a fix that silently diverged.
+
+### The pattern, now named properly
+
+**Three M3 tasks each found the same defect: sim state the design requires in the hash, held in a side
+channel the hash cannot see.**
+
+| Task | State | Side channel | Closed by |
+|---|---|---|---|
+| T48 | progression | `WeakMap` | **T48** — moved onto `World` |
+| T49 | ability slots | `WeakMap` | **T49** — moved onto `World` |
+| T46 | summons | handle-keyed registry | **OPEN — T50** |
+
+**The lesson is not "WeakMaps are bad"** — `targetOracleByWorld` holds a *function* and is correctly
+excluded. **The lesson is that this repository has no check for "is this state supposed to be hashed?"**,
+so it is found by hand, one instance per milestone. **T50 both closes the summon instance and adds that
+check**: a test that every `=hashed` field in `02`'s list is reachable from `stateHash`.
