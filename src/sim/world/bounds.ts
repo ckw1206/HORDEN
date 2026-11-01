@@ -33,11 +33,15 @@ import { clamp, type Vec3 } from "@/core/math";
 /**
  * `R-2.4`'s wall height in metres — the boundary is a hard wall this tall.
  *
- * The rulebook owns the value; this is its declaration in this module. It is
- * re-exported so a consumer that has the region's bounds also has the wall height
- * it is bounded by, rather than deep-importing `sim/combat`.
+ * **Re-exported, not re-declared (`AGENTS.md` §1).** The declaration site is
+ * `@/content/hazards`. This module previously declared its own copy with the
+ * comment *"the rulebook owns the value; this is its declaration in this
+ * module"* — but "the rulebook owns it" is what makes a **second** site wrong,
+ * not what licenses one, and `sim` (L2) imports downward from `content` (L1) so
+ * there was never a reason to copy. Re-exported so a consumer holding a region's
+ * bounds also has the wall height it is bounded by.
  */
-export const ARENA_WALL_HEIGHT_M = 6.0;
+export { ARENA_WALL_HEIGHT_M } from "@/content/hazards";
 
 /**
  * An axis-aligned rectangular arena footprint (`R-2.2`, `R-2.4`).

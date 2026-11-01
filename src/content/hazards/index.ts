@@ -57,6 +57,16 @@ export {
   spikeCluster6,
 } from "./spike-cluster";
 
+// `R-13.8`'s per-kind collections. Exported because the region records reference
+// them **by collection** rather than by re-authoring the individual AABBs:
+// `region_verdant_deep.hazards` is `LAVA_PATCHES` and
+// `region_rootheart_sanctum.hazards` is `SPIKE_CLUSTERS`, so the region-to-hazard
+// mapping is expressed once, at the hazard records' own declaration site
+// (`AGENTS.md` §1). Without these two exports the regions would have to restate
+// eleven AABBs, which is exactly the duplication the rule forbids.
+export { LAVA_PATCHES } from "./lava-patch";
+export { SPIKE_CLUSTERS } from "./spike-cluster";
+
 /**
  * Every authored hazard record, in declaration order — `R-13.8`'s eleven: the
  * five `lava` patches region 2 places and the six `spikes` clusters region 3

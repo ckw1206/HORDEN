@@ -732,82 +732,56 @@ An elite modifier **composes** onto a base `EnemyDef`; elites are not authored a
 
 ### 5.8a Elite (`elites/`)
 
-Owned by `06` §6 (R-11.1 elite types, R-11.3 one-modifier composition, R-11.18 elite tuning). Two elite **types** exist in the MVP (R-11.1): the promoted kind and the fixed kind. §5.7 forbids a `tier` of `elite` on an `EnemyDef` and §5.8's modifier is `06` §6.2's `{ id, kind, params }`, whose `kind` values (`stat|aura|onDeath|behaviourOverride`) adjust a base archetype relative to itself, so neither schema can express an elite whose identity is **absolute** stats — the fixed elite (`06` §6.3, `elite_stormshell`). `EliteDef` is that missing record: it names a base archetype, applies exactly one active `EliteModifierDef` where the type is promoted, and binds the type's own stat identity.
+**Owned by `06` §6.1.** `06` §6.1 is the definition site of the `EliteDef` record: its identity (`id: EliteDefId`, `displayName`), its promotion flags (`promotionOnly`, `statMultiplier`), its absolute-stat escape (`baseStatOverride?: Partial<Stats>`), its elite guarantees (`poise: 1`, `freezeImmunitySOverride?`), its `modifierPool` and its `rewardPremium`. Per `AGENTS.md` §1 ("shared artifacts have exactly one owner… the owner wins and the consumers conform"), this section does not restate that shape in a second, drifting copy — the record is **cited**. **Read `06` §6.1 for the field set.**
 
-The two MVP kinds differ in exactly one respect — where the numbers come from — and that difference is carried by `statMode`, not by two record types. A **promoted** elite derives its stats from the base archetype scaled by its modifier (R-11.18); a **fixed** elite declares them absolutely in `baseStatOverride` (R-11.18) and needs no modifier.
+Two elite **types** exist in the MVP (R-11.1, R-11.20): the promoted kind and the fixed kind. Both are **elite records, not base archetypes** (R-11.20) and both compose as *base archetype behaviour + exactly one `EliteModifier`* (R-11.3). The two kinds differ in **where their numbers come from**, and `06` §6.1 already carries that difference without a discriminator field: a **promoted** elite sets `statMultiplier` to `ELITE_STAT_MULT` (R-11.18) and leaves `baseStatOverride` absent; a **fixed** elite declares absolute stats in `baseStatOverride` (`06` §6.3, `elite_stormshell`). By R-11.20 both MVP elites are defined exhaustively, so absence of `baseStatOverride` is unambiguous — it is a promotion carrier, not "zero stats".
 
-```ts
-interface EliteDef {
-  id: string;                        // slug; "elite_alpha" | "elite_stormshell" (R-11.1)
-  displayName: string;               // UI: the elite's own name, not the modifier prefix
-  baseEnemyDefId: EnemyDefId;        // the archetype this elite composes onto (§5.7)
-  statMode: "promoted" | "fixed";    // R-11.18: derived-from-modifier vs absolute
+§1 of this document still applies its four jobs to `elites/` (validation, loading, registry, versioning), and where this section must name a field it uses the name and type `06` §6.1 declares — never a rename and never a parallel field with the same meaning.
 
-  // statMode="fixed" only — absolute stats (06 §6.3). Required iff statMode="fixed".
-  baseStatOverride?: {
-    maxHealth: number;               // absolute, not a multiplier (R-11.18)
-    contactDamage: number;           // absolute (R-11.18)
-    moveSpeed: number;               // absolute; 06 §6.3 fixes elite speed at ×1.0
-    radiusM?: number;                // m; default = base archetype's
-    mass?: number;                   // default = base archetype's
-  };
-
-  // statMode="promoted" only — the design-time intent. Required iff statMode="promoted".
-  // At run time the ACTIVE modifier is drawn from the eligible pool (06 §6.2, R-16.4);
-  // this field is the authored expectation, not the drawn result.
-  expectedModifierId?: string;       // → EliteModifierDef (R-11.3); MVP authors one per type
-
-  // Both modes.
-  behaviours: BehaviourRef[];        // default []; appended to the base archetype's stack
-  dropEscalation: {                  // R-12.4 / R-9.3 reward bump; elite tier rows (R-9.1)
-    xpMultiplier: number;            // × ; default ELITE_XP_MULT
-    essenceMultiplier: number;       // × ; default ELITE_ESSENCE_MULT
-    guaranteedDropTableId: DropTableId | null;   // default null
-  };
-  presentation: {                    // 06 §6.4 — an elite that reads as a normal enemy is a defect
-    scale: number;                   // default ELITE_SCALE_MULT; consumed by 09-presentation
-    hitFlashColor: string;           // MUST differ from the base archetype's
-    outlineId: string;               // MUST differ from the base archetype's
-  };
-  isElite: true;                     // discriminator: this is an elite type, never an EnemyDef
-}
-```
-
-**Example record** — `elites/data/elite_stormshell.ts` (the fixed elite, `06` §6.3):
+**Example record** — `elites/data/elite_alpha.ts`, the promotion carrier (`06` §2.3, R-11.20). Field names and types are `06` §6.1's; `ELITE_STAT_MULT` and `FREEZE_IMMUNITY_ELITE_S` are R-11.18 values read from their single declaration site and never restated:
 
 ```ts
 {
-  id: "elite_stormshell", displayName: "Stormshell",
-  baseEnemyDefId: "shellback_brute", statMode: "fixed",
-  baseStatOverride: { maxHealth: 260, contactDamage: 22, moveSpeed: 2.4 },
-  behaviours: [{ key: "storm_nova", params: { radiusM: 6.0 } }],
-  dropEscalation: { xpMultiplier: 4, essenceMultiplier: 3,
-                    guaranteedDropTableId: "dt_elite_common" },
-  presentation: { scale: 1.5, hitFlashColor: "tint_storm", outlineId: "ol_elite_storm" },
-  isElite: true,
+  id: "elite_alpha" as EliteDefId,
+  displayName: "Alpha Groveller",
+  promotionOnly: true,               // never in the R-11.16 spawn-weight table
+  statMultiplier: ELITE_STAT_MULT,   // = ELITE_STAT_MULT for promotion (R-11.18)
+  poise: 1,                          // R-11.11 / R-11.18 — stagger-immune
+  freezeImmunitySOverride: FREEZE_IMMUNITY_ELITE_S,   // R-11.18
+  modifierPool: [                    // 06 §6.2's pool; exactly one rolled per spawn (R-11.3)
+    "mod_volatile" as EliteModifierId,
+    "mod_warded" as EliteModifierId,
+    "mod_frenzied" as EliteModifierId,
+  ],
+  rewardPremium: { healGlobeChance: ELITE_HEAL_GLOBE_CHANCE },   // R-9.3
 }
 ```
 
-**Example record** — `elites/data/elite_alpha.ts` (the promoted elite):
+**Example record** — `elites/data/elite_stormshell.ts`, the fixed-stat elite (`06` §6.3, R-11.20). The promoted/fixed difference is carried by `baseStatOverride`, which `06` §6.1 declares optional for exactly this reason:
 
 ```ts
 {
-  id: "elite_alpha", displayName: "Alpha",
-  baseEnemyDefId: "grunt_melee", statMode: "promoted",
-  expectedModifierId: "mod_volatile",
-  behaviours: [],
-  dropEscalation: { xpMultiplier: 3, essenceMultiplier: 2,
-                    guaranteedDropTableId: "dt_elite_common" },
-  presentation: { scale: 1.35, hitFlashColor: "tint_alpha", outlineId: "ol_elite_alpha" },
-  isElite: true,
+  id: "elite_stormshell" as EliteDefId,
+  displayName: "Stormhusk",
+  promotionOnly: false,
+  statMultiplier: ELITE_STAT_MULT,   // 06 §6.1 declares it non-optional
+  baseStatOverride: { maxHealth: 260, damage: 22, moveSpeed: 2.4 },  // absolute, then × D per R-11.6
+  poise: 1,
+  freezeImmunitySOverride: FREEZE_IMMUNITY_ELITE_S,
+  modifierPool: ["mod_volatile" as EliteModifierId, "mod_warded" as EliteModifierId],
+  rewardPremium: { healGlobeChance: ELITE_HEAL_GLOBE_CHANCE },
 }
 ```
 
-**Validation rules that must fail.** `isElite` not `true`; `baseEnemyDefId` naming a def whose `tier` is not `basic` (an elite composes onto a base archetype, never onto another elite, boss or guardian); `statMode="fixed"` without `baseStatOverride` (and the converse: `statMode="promoted"` carrying one); any `baseStatOverride` value `≤ 0`; `statMode="promoted"` without `expectedModifierId`; `expectedModifierId` naming an id absent from the `06` §6.2 pool (`MVP_ELITE_MODIFIERS`); an unknown `behaviours[].key` (R-18.16); a `behaviours[]` entry whose `params` fail that module's schema; `dropEscalation.xpMultiplier < 1` or `essenceMultiplier < 1`; `presentation.scale ≤ 0`; a `presentation.hitFlashColor` or `outlineId` equal to the base archetype's (R-11.1 readability — "an elite that reads as a normal enemy is a defect", `06` §6.4); **more than one active modifier**, which is the R-11.3 constraint — a record that tries to compose two modifiers fails here rather than at run time.
+> **Two fields the shipped implementation carries that `06` §6.1 does not declare: `tier` and `freezeImmunityS`.** `src/content/enemies/elites/types.ts` types the id as `EnemyDefId` (not `EliteDefId`), adds `readonly tier: EnemyTier` (*"the R-9.1 tier row this elite scores against"*) and names the freeze field `freezeImmunityS` where `06` §6.1 declares `freezeImmunitySOverride`. These are **not** restated here as schema — this section cites `06` §6.1, and the divergence between the shipped code and its owner is a separate finding against `06`/`src`, not something `11` may paper over. Recorded as **Deferred item 35**.
 
-**Must resolve.** `baseEnemyDefId` → an `EnemyDef` (§5.7); `expectedModifierId` → an `EliteModifierDef` (§5.8); `behaviours[].key` → a behaviour module; `dropEscalation.guaranteedDropTableId` → a `DropTable` (§5.14); every elite id → the spawn director's elite pool (`06` §7) and the statistics/unlock records that count elite kills. The registry asserts the R-11.1 minimum: **at least two distinct `EliteDef` records**, at least one of each `statMode`, so the MVP's two elite types are both authorable and neither kind is reachable only by accident.
+**Validation rules that must fail.** A record missing any field `06` §6.1 declares; `poise` not `1` (R-11.11/R-11.18 — elites are stagger-immune, so `0` must not compile); `statMultiplier ≤ 0` and not equal to `ELITE_STAT_MULT` where `06` §6.1's comment fixes it (R-11.18); any `baseStatOverride` value `≤ 0`; `baseStatOverride` present together with a `modifierPool` draw that `06` §6.3 assigns to promoted elites only — reported as an error, since `06` §6.1 gives a fixed elite absolute stats and no promoted derivation; a `modifierPool` empty or holding an id absent from `06` §6.2's `MVP_ELITE_MODIFIERS`; a `modifierPool` of length > 1 asserted as an authored *active* modifier (R-11.3 — exactly one is **rolled**, ascending by id per R-16.4); a `rewardPremium.healGlobeChance` outside `[0, 1]`; an `id` whose prefix is not `elite_`.
 
-> **Why `expectedModifierId` is not `modifierId`.** `06` §6.2 makes the active modifier a *run-time* draw from the eligible pool using `STREAM_SIM` (R-16.4), not a property of the type. Naming the field for the drawn result would invite a validator to reject a legal run. The authored field records which modifier the type is *expected* to surface, and the run-time draw remains authoritative.
+**Must resolve.** Every `modifierPool` member → an `EliteModifierDef` in `06` §6.2's pool (§5.8); every elite id → the spawn director's elite pool (`06` §7) and the statistics/unlock records that count elite kills (`EliteDefId` is also a `ContentKindRef` member, §5.18.2); `presentation.modelId`-bearing records → an `ObjectSpec` (§5.18.4) where the elite authors its own model. The registry asserts the R-11.1/R-11.20 minimum: **at least two distinct `EliteDef` records**, `elite_alpha` and `elite_stormshell`, so both MVP elite types are authorable and neither is reachable only by accident.
+
+> **Why this section carries no `statMode`.** An earlier revision of this section invented a `statMode: "promoted" | "fixed"` discriminator to carry the promoted/fixed distinction. `06` §6.1 already carries it — `statMultiplier` present and `baseStatOverride` absent is a promotion carrier; `baseStatOverride` present is a fixed elite. A second field encoding the same distinction is the duplicate-definition defect `AGENTS.md` §1 forbids, and it would have to be kept consistent with `06` by hand. The distinction is now read from the owner's fields and nothing is restated here.
+
+> **Why no `expectedModifierId`.** An earlier revision also invented `expectedModifierId` to record which modifier a promoted type is expected to surface. `06` §6.2 makes the active modifier a *run-time* draw from `modifierPool` using `STREAM_SIM` (R-16.4), not a property of the type, so the authored expectation has no owner field and no validator could hold it to anything: the drawn result is authoritative and legitimately differs between runs. The pool is cited from `06` §6.1; the draw is `06` §6.2's.
 
 ### 5.9 Boss (`bosses/`)
 
@@ -2213,5 +2187,7 @@ Each item below is a field or type this document had to name because a sibling d
 32. **Type name vs directory name: should `CharacterDef`/`CharacterId` be renamed `CreatureDef`/`CreatureId`?** (added 2026-10-30, G4.) §5.1.1 fixes the **directory** to `creatures/` (conforming to `10`:70/`10`:115, the module-map owner per `AGENTS.md` §1) while deliberately **keeping the type name `CharacterDef`**, on the ground that a directory and a type are different artifacts with different owners — `10` owns the directory, this document owns the type declaration — and that they already differ elsewhere (`content/enemies/` holds `EnemyDef`, `content/elites/` holds `EliteDef`). R-15.8 names the *record* a "creature record" but names **no type**, so the rulebook does not compel the rename. **The reason this is escalated rather than done:** `CharacterDef`/`CharacterId`/`CharacterDefId` are cited **by name in six other documents** — `04` (`04:848`, `04:908`, `04:1176`), `05` (`05:972`, `05:1003`, `05:1037`, `05:1205`, `05:1217`), `12` (`12` §3.3.1, §3.3.3, §5.1 and §5.4 — cited by section; `12`'s line numbers shifted when it grew this session), `16` (`16:5`, `16:77`, `16:134`, `16:260`, `16:268`, `16:272`) — none of which this document may edit. A rename is therefore a **six-document coordinated change**, i.e. **different blast radius from the directory fix**, and doing it in `11` alone would leave the other six stale — the exact consumer/owner divergence `AGENTS.md` §1 exists to prevent. **Decision needed:** keep the historic type name (this document's recommendation — the concept is a creature, the type keeps its name), or authorise the coordinated rename across all six documents in one pass. **Owner: the owner, via the coordinator.** **Still open — `11` conforms on the directory and does not rename the type.**
 33. **Does `10`'s module map need to record that a creature directory may contain abilities?** (added 2026-10-30, G4 — **hand-off H-1**.) §5.1.1's `creatures/data/<id>/abilities/` places creature-exclusive `AbilityDef` records *beneath* `content/creatures/`, while `10`:115 lists `content/abilities/` as the ability home. **These do not contradict:** the nested files are an *addition beneath an already-declared directory*, and `content/abilities/` **remains** the shared pool (§5.1.2) — so no `10` amendment is *required*, and none was made. The open question is narrower: `10`'s tree is described as "the definitive directory tree … every module named in a sibling doc's traceability table appears here **exactly once**", so an ability living under `creatures/` is a path `10`'s tree does not currently show. **Decision needed:** `10` adds one clarifying line to its `content/creatures/` entry (e.g. *"creature records + each creature's exclusive abilities/passive/ultimate/evolutions"*), or `10` rules the nested kit out and every ability stays top-level. **Owner: `10`** (`AGENTS.md` §1 — this document does not edit it). **Still open — recorded as a hand-off, not fixed here.**
 34. **Should the collection be a build-time directory scan instead of a static array?** (added 2026-10-30, G4 — **hand-off H-2**.) §5.1.4 states honestly that adding a creature requires **one new directory plus one line in `creatures/data/index.ts`**, because §3.2's collection is a **static array** and the build has no directory-scanning step. The owner's phrasing — *"adding a 4th creature is one directory, zero edits elsewhere"* — is therefore satisfied for **systems and other content**, but **not literally for the build**: the index line is an edit to an existing file. A literally zero-edit addition requires a build-time scan (e.g. Vite `import.meta.glob`) to replace the static array. **Decision needed:** keep the static array (deterministic, explicit, tree-shakeable — and the same one line every content kind already needs, `10` §7.1 step 2 / §7.2 step 2), or adopt a build-time scan and state its determinism story, since `11.2.5` forbids content that was not validated and `AGENTS.md` §4 forbids iteration-order dependence — a scan's order must be sorted, which §6.4 already does after collection. **This is a build-mechanism decision, owned by `10`**, not a schema decision owned here, which is why it is escalated rather than adopted. **Owner: `10`.** **Still open — flagged because the difference between "one directory + one line" and "one directory, zero edits" is exactly the kind of claim that must not be overstated.**
+
+35. **The shipped `EliteDef` carries two fields `06` §6.1 does not declare, and types its id differently** (added 2026-11-01, M5-T12 — found while conforming §5.8a to its owner). `src/content/enemies/elites/types.ts:41-96` is the implementation of `06` §6.1's record and follows that field set for seven of its nine fields, but diverges three ways: **(a)** it adds `readonly tier: EnemyTier` (*"the `R-9.1` tier row this elite scores against; `"elite"` for both MVP elites"*), which `06` §6.1 does not declare and which duplicates the tier a promoted elite inherits from its base archetype; **(b)** it names the freeze field `freezeImmunityS: number` (**required**) where `06:386` declares `freezeImmunitySOverride?: number` (**optional**, a `= FREEZE_IMMUNITY_ELITE_S` override); **(c)** it types the id `readonly id: EnemyDefId` where `06:380` declares `id: EliteDefId` — and `EliteDefId` is declared **nowhere in `src/`** (`grep -rn 'type EliteDefId' src/` → 0 matches), because `10` §8's R11 row leaves it to the elite kind. This is **not** a §5.8a defect and `11` does not paper over it: §5.8a now cites `06` §6.1, so the divergence is between the **owner and the code**, which `11` may not resolve by inventing a field. **Decision needed:** either `06` §6.1 is amended to declare `tier` and to make the freeze field required (with `EliteDefId` published as a real branded id in `src/core/ids`), or the implementation drops `tier`, restores the optional override name, and adopts whatever id type `10`/`06` settle on. **Owner: `06`** (shape) with `10`/the implementer (the id type and the code change). **Still open — raised, not fixed.**
 
 <!-- END-OF-DOCUMENT -->

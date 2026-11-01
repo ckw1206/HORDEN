@@ -125,20 +125,20 @@ export const ARENA_CENTER_M = 0;
 /**
  * `R-2.4` — `ARENA_WALL_HEIGHT_M`, the hard boundary wall's height in metres.
  *
- * **Declared here because L1 cannot read L2.** `sim/combat/collision.ts` also
- * exports an `ARENA_WALL_HEIGHT_M`, and that export is what `sim`'s boundary
- * clamp uses. A content record's `wallHeightM` field cannot import it: `content`
- * is L1 and `sim` is L2, so the import would be upward (`AGENTS.md` §3).
- * Declaring the L1 value here is the same resolution `content/bosses/constants.ts`
- * documents for `BOSS_WINDUP_DEFAULT_S`.
+ * **This is the single declaration site (`AGENTS.md` §1).** The value is declared
+ * here because a `content` record's `wallHeightM` field names it and `content`
+ * (L1) cannot import upward from `sim` (L2).
  *
- * **This is a duplication, and it is reported as one.** Two exports of one
- * rulebook value is exactly what `AGENTS.md` §1 forbids; the fix is to delete
- * `sim/combat/collision.ts`'s copy and have it import this one (a `sim` edit,
- * outside this task's scope), or to move the value to `core` (L0), which both
- * layers may import. Raised to the coordinator as a required follow-up with the
- * measured `grep` in the report. It is called out here rather than hidden,
- * because a silent second site is the defect the rule names.
+ * `sim/combat/collision.ts` and `sim/world/bounds.ts` both previously declared
+ * their own copies of this constant — three sites for one rulebook value, which
+ * is exactly what §1 forbids. Both are L2 and import downward, so both now
+ * **re-export this declaration** rather than restating it. Measured after the
+ * fix: `grep -rn 'export const ARENA_WALL_HEIGHT_M = ' src/` returns exactly one
+ * line, this one.
+ *
+ * The earlier note here reported the duplication as an outstanding follow-up. It
+ * is resolved; kept as a correction so a reader who saw the old text knows which
+ * is current.
  */
 export const ARENA_WALL_HEIGHT_M = 6.0;
 

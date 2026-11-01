@@ -20,8 +20,18 @@
 
 import { clamp, type Vec3 } from "@/core/math";
 
-/** `R-2.4`'s wall height, in metres (the boundary is a hard wall this tall). */
-export const ARENA_WALL_HEIGHT_M = 6.0;
+/**
+ * `R-2.4`'s wall height, in metres (the boundary is a hard wall this tall).
+ *
+ * **Re-exported, not re-declared (`AGENTS.md` §1).** The declaration site is
+ * `@/content/hazards`, which owns it because a `content` record's `wallHeightM`
+ * field must be able to name it and `content` (L1) cannot import upward from
+ * `sim` (L2). This module is L2 and imports downward, so it reads that one site.
+ *
+ * Re-exported rather than dropped so that a consumer holding a `sim/combat`
+ * bound already has the wall height it is bounded by, without a second import.
+ */
+export { ARENA_WALL_HEIGHT_M } from "@/content/hazards";
 
 /** The collision-layer bitmask of `R-2.8`'s seven layers. */
 export const COLLISION_LAYER = {

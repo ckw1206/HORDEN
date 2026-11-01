@@ -281,16 +281,24 @@ export function validateHazardCatalog(sources: readonly HazardSource[]): HazardC
     validateHazard(source, issues);
   }
 
-  // `R-13.8` — the authored count per kind. Counted by walking the array (an
-  // index walk over a plain array, which R-16.4 permits) rather than by
-  // iterating a Map.
+  // `R-13.8` — the authored count per kind, tallied into a keyed map rather than
+  // counted with a per-kind comparison. `10` §9 NS-1 forbids branching on a
+  // content `kind` outside its registry; grouping by kind through a `Map` keyed
+  // by the record's own kind is data, not a branch, and it stays exhaustive
+  // because the key space is `HazardKind`.
+  const tally = new Map<HazardKind, number>();
+  for (const kind of HAZARD_KINDS) {
+    tally.set(kind, 0);
+  }
+  for (const source of sources) {
+    const seen = tally.get(source.def.kind);
+    if (seen !== undefined) tally.set(source.def.kind, seen + 1);
+  }
+
   for (const kind of HAZARD_KINDS) {
     const expected = HAZARD_KIND_COUNTS.get(kind);
     if (expected === undefined) continue;
-    let actual = 0;
-    for (const source of sources) {
-      if (source.def.kind === kind) actual += 1;
-    }
+    const actual = tally.get(kind) ?? 0;
     if (actual !== expected) {
       issues.push({
         file: "content/hazards/index.ts",

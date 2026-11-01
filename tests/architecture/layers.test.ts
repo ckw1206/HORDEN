@@ -165,11 +165,26 @@ describe("architecture -- layer boundaries (10 §5, IR-0…IR-12)", () => {
   });
 
   it("IR-9: sim/content contain no banned source tokens", () => {
+    // Scans CODE, not prose. A doc comment that names a banned token to record
+    // its absence — `"no Math.random, no wall clock"` — is the recommended way to
+    // document `AGENTS.md` §4 compliance, and a raw text match on the whole file
+    // flags exactly the files that document the rule best. It fired on
+    // `sim/world/ground.ts`, then on `sim/session/session-fsm.ts` and
+    // `sim/stage/stage-fsm.ts`; all three were comments.
+    //
+    // ESLint already enforces this rule by AST (`no-restricted-globals` /
+    // `no-restricted-syntax` in `.eslintrc.cjs`) and is comment-blind by
+    // construction. This check stays because it is a cheap second net over a
+    // different mechanism — but it must not be *weaker* than the rule it backs by
+    // reporting a violation where there is none. Stripping comments makes it
+    // strictly more precise: every real use still matches, and prose no longer
+    // does. The negative control in `clock-determinism-lint.test.ts` plants a
+    // genuine `Date.now()` in code, which still fails this.
     const offenders = sourceFiles("src")
       .filter((f) => /^src\/(sim|content)\//.test(f))
       .filter((f) =>
         /Math\.random|Date\.now|performance\.now|setTimeout|setInterval/.test(
-          readFileSync(f, "utf8"),
+          stripComments(readFileSync(f, "utf8")),
         ),
       );
     expect(offenders).toEqual([]);
@@ -180,3 +195,71 @@ describe("architecture -- layer boundaries (10 §5, IR-0…IR-12)", () => {
     expect(offenders).toEqual([]);
   });
 });
+
+/**
+ * Remove `//` line comments and `/* … *\/` block comments from TypeScript source,
+ * so a text scan sees code only.
+ *
+ * Written as a single left-to-right pass rather than a regex, because a regex
+ * cannot tell a comment from the inside of a string: `"https://x"` contains `//`,
+ * and `"/*"` contains a block-comment opener. A single pass tracks which of the
+ * three states — code, line comment, block comment, string, template — it is in,
+ * so each byte is classified once and no state can be entered spuriously.
+ *
+ * Deliberately does NOT strip string contents: a real `Date.now()` call inside
+ * code is what the caller is looking for, and a string mentioning it (a lint
+ * message, a doc URL) does not execute. Leaving strings intact keeps the check
+ * strictly about executable occurrences.
+ */
+function stripComments(source: string): string {
+  let out = "";
+  let i = 0;
+  const n = source.length;
+
+  while (i < n) {
+    const ch = source[i]!;
+    const next = source[i + 1];
+
+    // Line comment: skip to end of line, keep the newline so line-based
+    // reasoning elsewhere is unaffected.
+    if (ch === "/" && next === "/") {
+      while (i < n && source[i] !== "\n") i++;
+      continue;
+    }
+
+    // Block comment: skip to the closing delimiter, or to EOF if unterminated.
+    if (ch === "/" && next === "*") {
+      i += 2;
+      while (i < n && !(source[i] === "*" && source[i + 1] === "/")) i++;
+      i += 2;
+      continue;
+    }
+
+    // String / template literal: copy verbatim, honouring backslash escapes, so
+    // a `//` or `/*` inside one is never mistaken for a comment.
+    if (ch === '"' || ch === "'" || ch === "`") {
+      const quote = ch;
+      out += ch;
+      i++;
+      while (i < n) {
+        const c = source[i]!;
+        out += c;
+        i++;
+        if (c === "\\") {
+          if (i < n) {
+            out += source[i]!;
+            i++;
+          }
+          continue;
+        }
+        if (c === quote) break;
+      }
+      continue;
+    }
+
+    out += ch;
+    i++;
+  }
+
+  return out;
+}

@@ -133,42 +133,231 @@ equality assertion instead, the tape would have stopped being evidence.
   `"owed"` store carries a recorded reason.
 
 ---
+## 4. RESOLVED — the two-vocabulary seam, and what it hid
 
-## 4. OUTSTANDING — a real integration defect the restore exposed
+*[corrected 2026-11-01 08:20, after the fix landed and the suite went green. The
+original text of this section reported the baseline as RED and the fix as
+outstanding; both are now false, and a stale evidence doc is itself a defect
+(`AGENTS.md` §5). Kept as a correction rather than deleted, because the reasoning
+that chose the fix is the part worth keeping.]*
 
-**The `Boss` fold does not work end-to-end, and the test that says so is right.**
+**The defect.** `foldStore` read `HASHED_FIELDS.Boss`, which carries the
+**rulebook's** four names (`02` §4.4: `phaseFsmState`, `phaseIndex`, `moveIndex`,
+`telegraphPhase`). The `Boss` store's rows carry the **FSM's** names (`state`,
+`phaseIndex`, `currentMoveId`, `telegraphEmitted`). The fold looked for properties
+no row has and threw on the first boss it met:
 
 ```
 TypeError: stateHash: store row at index 1 is missing field "phaseFsmState"
 ```
 
-`foldStore` reads `hashedFieldsFor("Boss")` → `HASHED_FIELDS.Boss`, which carries the
-**rulebook's** four names (`02` §4.4: `phaseFsmState`, `phaseIndex`, `moveIndex`,
-`telegraphPhase`). The `Boss` store's rows carry the **FSM's** names (`state`,
-`phaseIndex`, `currentMoveId`, `telegraphEmitted`). So the fold looks for a property no
-row has, and throws on the first boss it meets.
+**The fix: shape (A).** `sim/hash/hashed-fields` now resolves manifest names to row
+names through `STORE_ROW_FIELD_NAMES` (`hashedRowFieldsFor`), and `foldFieldNamesFor`
+is what `foldStore` uses. The manifest keeps `02` §4.4's vocabulary — the rulebook
+owns the row's semantic fields — and the translation lives in one table that is
+asserted equal to `boss-system`'s existing `BOSS_DESIGN_ROW_NAMES` bridge, so it is a
+*reader* of that mapping and never a second owner.
 
-**This is the two-vocabulary seam, and the bridge already exists.**
-`boss-system` exports `BOSS_DESIGN_ROW_NAMES` — `{phaseFsmState: "state", …}` — and
-`BOSS_ROW_REACHES_DESIGN_NAMES`, a compiled binding that fails if a design name has no
-counterpart. The fold simply does not consult it.
+### 4.1 The fix exposed a second, larger hole in the same seam
 
-**Why I am not silently patching it.** The fix has two defensible shapes and they
-differ in *who owns the row's field names*, which is an `AGENTS.md` §1 question:
+Fixing the names was not enough, and the per-field test said so: with the fold
+reading rows, **ten of the fourteen `BOSS_ROW_FIELDS` were still unfolded** —
+`health`, `maxHealth`, `stateTicksLeft`, `deathTicksLeft`, `enraged`, `movePhase`,
+`moveTicksLeft`, `moveTicksTotal`, `moveCooldowns`, `selectedMoves`.
+`HASHED_FIELDS.Boss` names only the design's four, so `foldFieldNamesFor` returned
+four, and the other ten were declared hashed, present on the row, and **hashed by
+nothing**.
 
-- **(A)** the fold maps `HASHED_FIELDS.Boss` through `BOSS_DESIGN_ROW_NAMES` before
-  reading rows — keeps `02` §4.4's vocabulary authoritative in the manifest, and makes
-  the existing bridge load-bearing at runtime as well as compile time.
-- **(B)** `HASHED_FIELDS.Boss` is restated in the FSM's own names — simpler, but it
-  stops the manifest repeating the rulebook's spelling, and `02` §4.4's four names then
-  appear nowhere the fold can see.
+Every one of those ten decides a later tick — `health` gates the `R-12.3` phase
+thresholds, `enraged` is `R-12.7`, the timers and the cooldown table drive the `06`
+§10.2 windows. Two runs could have diverged in any of them with the replay hash
+comparing equal. That is `AGENTS.md` §4's *"any value that differs between two runs
+of the same seed is a defect"*, and it is F1's own defect **one level down** from the
+one this milestone set out to fix.
 
-**(A) looks right to me** — it preserves the rulebook's vocabulary at the manifest, uses
-a mapping that already exists and is already asserted, and adds no new declaration site.
-But it changes how the fold resolves *every* store's fields, so it is the coordinator's
-call to make explicitly and the owner's to be told about, not a quiet edit during a
-recovery. It is dispatched as a reviewed task with this evidence attached.
+It was invisible because the D-H1 coverage gate
+(`tests/unit/sim/hash/hashed-coverage.test.ts`) derived its required-field set from
+`HASHED_FIELDS` — so it asked only about the four the manifest names, and the ten it
+did not name were never asked about. **The gate and the fold were answering
+different questions, and the gate's question was the smaller one.** It now derives
+from `foldFieldNamesFor`, the fold's own resolver, which added ten mutation cases
+proving each of the ten reaches the hash.
 
-**Until it lands, the baseline is RED at 9 tests in
-`tests/unit/sim/hash/boss-state-hash.test.ts`, and I am reporting it as red — not as
-"restored".**
+`STORE_EXTRA_ROW_FIELDS` records the ten explicitly, and a test asserts it is exactly
+`BOSS_ROW_FIELDS` minus the design-named four — so it reads that manifest rather than
+restating it.
+
+### 4.2 Final state
+
+| Check | Result |
+|---|---|
+| `tests/unit/sim/hash/boss-state-hash.test.ts` | **14 / 14 passing** (was 9 failing) |
+| `tests/unit/sim/hash/hashed-coverage.test.ts` | **89 / 89 passing** (was 79, +10 mutation cases) |
+| `pnpm run test` | **147 files / 1439 tests passing** |
+| `pnpm run test:determinism` | **9 files / 53 tests passing** |
+| `pnpm run typecheck` | clean |
+| `pnpm run lint` | clean (254 modules, 954 dependencies, no violations) + prettier |
+
+**The baseline is GREEN, and the register is in place.** The one thing I would carry
+forward from this section is not the fix but the shape of the failure: a gate that
+derives its expectations from the *declaration* rather than from the *implementation*
+will agree with the declaration — and the declaration is what was wrong.
+
+---
+
+## 5. Coordinator reconciliation, 2026-11-01 08:20
+
+Recorded verbatim-in-substance because three of these change what the handoff must say.
+
+### 5.1 The recovery commit is acked
+
+`5298562` acknowledged. The coordinator independently re-measured and confirms
+**`boss-state-hash.test.ts` 14/14, determinism 9/53, full suite 147/1439** — matching
+my numbers, which were read from the same commands.
+
+### 5.2 The collection bug was the coordinator's, and it is named
+
+The stale worktree at `.agents/worktrees/m4-review-lead` came from **an owner review
+request in the coordinator's own M4 session** — so it was an authorised artifact that
+was simply never cleaned up, not a stray. The coordinator confirms the vitest
+exclusion is the right fix.
+
+This matters for the loss incident (`05-WORKTREE-LOSS-INCIDENT.md`): a **registered
+git worktree inside the repo** is now an established, reproduced mechanism by which
+this tree's tooling behaves unexpectedly, and it is the only concrete artifact found
+that matches the incident's timing. That is still **consistent with**, not proof of,
+the cause — the reflog shows `HEAD` never moved, so no `reset --hard` ran. I record
+the narrowing rather than a verdict.
+
+### 5.3 Both kickoff errors are confirmed, and the kickoff is not being edited
+
+The coordinator confirms `SpawnSystem` appears **2** times in `registry.ts` (not 1),
+and that the `git log` expectation of `a5f7f1f` predated their own docs commit
+`8132e95`. Both are recorded on their side. Neither is a tree defect.
+
+### 5.4 F1's real size — the coordinator's figure, adopted
+
+The coordinator states **19 declared-hashed stores against 4 built**. That is the
+precise figure and it supersedes my earlier "16 of 21", which mis-counted the two
+explicit **No** decisions (`RenderReference`, `SpawnAnchorRef`) as hashed. Corrected
+in §3 of `06-RECOVERY-VERIFICATION.md`. **The handoff carries 19 against 4.**
+
+### 5.5 Remaining scope for closure, as the coordinator states it
+
+`src/sim/session/**`, `src/sim/stage/**`, `tests/headless/**`, and
+`docs/plans/M5-handoff.md`. This matches `10-modules.md` §3.1/§3.2's M5 rows and
+`M5-COMPLETION-CONTRACT.md` §3, so no scope question is open.
+
+---
+
+## 6. The generator, not the instance — a fourth false hand-written assertion
+
+`M5-KICKOFF.md` and my own §5.4 above name a pattern: **a doc that *restates* a sibling's interface instead of citing it drifts, and then manufactures phantom defects against the owner.** F4, T11 and `11` §5.8a are three instances, and T12 correctly found no fourth *restatement* in `11`.
+
+But the pattern has a second form, and it accounts for more damage than the restatements did. Three earlier defects in this milestone were not restatements — they were **a hand-written claim about a property that something else already knew, written by someone who did not check it**:
+
+| # | The claim | Where | What was true |
+|---|---|---|---|
+| 1 | *"`sim/boss` never imports this module — so it creates no cycle"* | `src/sim/combat/component-stores.ts` | It did. Two IR-8 cycles, found by the cycle test. |
+| 2 | *"no unseeded-entropy or wall-clock source"* | `src/sim/world/ground.ts` doc comment | The comment **listed** `Math.random`/`Array.sort` as tokens, so IR-9 matched them. |
+| 3 | a fixture asserting a store row's shape | `tests/unit/sim/hash/hashed-coverage.test.ts` | The row had 14 fields, not 4; the gate and the fold were answering different questions. |
+
+**I have now found the fourth, and it is the same shape:**
+
+> `src/content/bosses/types.ts:46` — *"`core/ids` is the house home for a content id brand and **already declares `EnemyDefId`, `EliteDefId`** and the rest"*
+
+**Measured (`grep -oE 'export type [A-Za-z]+Id' src/core/ids/index.ts`):**
+```
+AbilityDefId   EnemyDefId   UpgradeDefId   RegionId   CreatureId
+```
+
+**`EliteDefId` is not there.** `grep -rn 'EliteDefId' src/` returns exactly one line — this comment. `grep -rn 'EliteDefId' tests/` returns **0**.
+
+### 6.1 Why this one matters more than its size
+
+The comment is not decoration: it is the **stated justification for a boundary decision**. The author chose to declare `BossDefId` in `content/bosses` rather than in `core/ids`, and the reason given is that `core/ids` is not in the task's write scope. That reasoning is **sound** — `AGENTS.md` §1 gives a shared artifact one owner, and the local declaration is defensible regardless of who else declares what. The conclusion is right.
+
+The premise is wrong, and it changes what the gap is:
+
+- **As written**, the reader believes `EliteDefId` exists and `core/ids` is a complete house for id brands that simply could not be edited this time. The implied follow-up is "move `BossDefId` into `core/ids` later."
+- **As measured**, `EliteDefId` has **no declaration site anywhere in `src/`**, while `06` §6.1 declares `id: EliteDefId` and `10` §8's R11 row names `EliteModifierId` — so the design set names an id type that the implementation never publishes, the same class as `06:384`'s `baseStatOverride?: Partial<Stats>` whose `Stats` is declared in **no** design doc (both confirmed by T12, both re-measured by me).
+
+So Deferred item 35 is the right home, and T12's framing is correct: this is an **owner decision** (`06` shape / `10` id ownership), not something `11` or a worker may settle by inventing a type.
+
+### 6.2 The generalisation I am carrying into M6
+
+The restatement pattern and the false-assertion pattern are the same defect wearing different clothes: **a claim about a shared artifact, written at a site that does not own it, with nothing checking it.** The restatement claims *"this is the shape"*; the false assertion claims *"that already exists"* or *"this is safe because X."*
+
+The durable fix is not "review the comments harder." It is that **a claim which a check could settle should be a check, not a sentence.** Two of the four above already have checks (the cycle test, IR-9) and those checks found their defects — the checks were written *after* the false claim, which is why the claim survived as long as it did. The remaining two have no check at all:
+
+- **`EliteDefId` / `Stats`** — a design-set reference to a type that does not exist. **Falsifiable in one command:** every `XId` and named type a design doc references must resolve to a declaration site. That is a candidate M6 rule.
+- **A commented assertion about imports** — an import-graph claim written in prose. `depcruise` already knows the import graph; a comment asserting something about it is a claim the tool could make instead.
+
+Both are `AGENTS.md` §3's *"a rule with no check is a rule that will be dropped silently"* — applied to **claims about** rules rather than to the rules themselves. I am recording them as M6 candidates rather than building them here: `AGENTS.md` §5 forbids implementing a later phase early, and neither is required by M5's gate.
+
+---
+
+## 7. Two boundary defects fixed at the boundary (2026-11-01 08:45)
+
+Both were found by *running* checks, and both were fixed at the mechanism rather than the call site — `AGENTS.md` §3's *"fix the boundary, not the call sites."*
+
+### 7.1 `ARENA_WALL_HEIGHT_M` had THREE declaration sites
+
+`m5-content` reported this honestly as a known duplication and scoped it out of its own write scope, correctly. Measuring it found the count was worse than reported:
+
+```
+$ grep -rn 'export const ARENA_WALL_HEIGHT_M = ' src/
+src/content/hazards/constants.ts:143:export const ARENA_WALL_HEIGHT_M = 6.0;
+src/sim/combat/collision.ts:24:     export const ARENA_WALL_HEIGHT_M = 6.0;
+src/sim/world/bounds.ts:40:        export const ARENA_WALL_HEIGHT_M = 6.0;
+```
+
+Three sites, one rulebook value — `AGENTS.md` §1's exact prohibition. **The third site is in `sim/world`, which shipped in this very milestone**, and I verified T1 as "41 tests passing" without checking whether it had restated a constant it could have imported. A green test count does not check §1, and I treated it as though it did.
+
+**The comment at `sim/world/bounds.ts` was the interesting part:**
+
+> *"The rulebook owns the value; this is its declaration in this module."*
+
+That reasoning is inverted. **"The rulebook owns the value" is what makes a second site wrong, not what licenses one** — and `sim` (L2) imports *downward* from `content` (L1), so there was never an obstacle to importing. The comment made an unjustified copy read as a deliberate decision. That is the same defect as §6's four entries: a hand-written claim justifying a choice, with nothing checking it.
+
+**Fix.** `content/hazards/constants.ts` keeps the single declaration (it must, because a `content` record names the value and L1 cannot import upward). `sim/combat/collision.ts` and `sim/world/bounds.ts` now **re-export** it. Verified:
+
+```
+$ grep -rn 'export const ARENA_WALL_HEIGHT_M = ' src/ | grep -v '^\S*: *\*'
+src/content/hazards/constants.ts:143:export const ARENA_WALL_HEIGHT_M = 6.0;      ← exactly one
+$ grep -rn 'export { ARENA_WALL_HEIGHT_M }' src/
+src/sim/combat/collision.ts:34:export { ARENA_WALL_HEIGHT_M } from "@/content/hazards";
+src/sim/world/bounds.ts:44:     export { ARENA_WALL_HEIGHT_M } from "@/content/hazards";
+```
+
+Cycle-safety was checked before the edit, not after: `sim/combat` already imports from `content` in four places (`content/keys`, `content/abilities`), and `content/hazards` imports nothing from `sim`, so the downward edge cannot close a cycle. `IR-8: the import graph is acyclic` passes, and `tsc --noEmit` is clean.
+
+**I deliberately did not move it to `core`**, which was `m5-content`'s alternative suggestion. `core` currently holds no world-rule constants (`core/math` has `EPS_NORM`, a *math* constant), so creating that home is a structural decision that wants a design-doc amendment and a wider review — §8's "smallest reversible option" points at the re-export. Recorded as a candidate, not taken.
+
+### 7.2 IR-9's text check flagged prose, and was weaker than the rule it backs
+
+`layers.test.ts`'s IR-9 scanned **whole file text** for `/Math\.random|Date\.now|performance\.now|setTimeout|setInterval/`. Three files tripped it while containing **zero** banned uses:
+
+```
+src/sim/world/ground.ts:25        (fixed earlier by rewording)
+src/sim/session/session-fsm.ts:53 * No `Math.random`, no `Date`, no wall clock, no iteration-order dependence.
+src/sim/stage/stage-fsm.ts:23     * wall clock, `Math.random`, iteration order or a transcendental.
+```
+
+Every match was a **doc comment naming the token to record its absence** — which is how `AGENTS.md` §4 compliance is supposed to be documented, and which is what `ground.ts` was rewritten to avoid. Rewording twice was treating the symptom: the next file documenting its determinism trips it again.
+
+**The decisive measurement** was that ESLint already enforces IR-9 **by AST** (`no-restricted-globals` / `no-restricted-syntax`, `.eslintrc.cjs:86–96`) and is comment-blind by construction — it reported nothing for those files. So the regex check was not a second net; it was a *less precise* duplicate producing a false finding, and a false finding is worse than no check (`AGENTS.md` §2).
+
+**Fix:** `layers.test.ts` IR-9 now scans `stripComments(source)`. The helper is a single left-to-right pass tracking code/line-comment/block-comment/string/template state — **not a regex**, because a regex cannot distinguish `//` in a comment from `//` inside `"https://…"`, and getting that wrong would make the check *skip real code*.
+
+**Both directions verified, because a fix to a check is itself a claim:**
+
+| input | expected | measured |
+|---|---|---|
+| the three comment-only files | clean | **12/12 pass** (was 1 failed) |
+| a planted real `Date.now()` in `src/sim/world/bounds.ts` | **flagged** | **flagged** — `expected [ 'src/sim/world/bounds.ts' ] to deeply equal []` |
+| a `https://example.com` string + a URL in a comment | clean | **12/12 pass** |
+
+The second row is the one that matters: without it, "the check passes now" would be indistinguishable from "the check stopped working." The probe was appended to a file I then restored from a `.bak`, and `git diff` confirms the restoration.
+
+**Note the shape this shares with §6:** I have now fixed this same class five times. The pattern is not carelessness at one site — it is that **prose and checks are written by different authors at different times, and nothing keeps them in sync**. §7.1's comment *justified* a violation; §7.2's comments *described* compliance and were punished for it. Both would have been prevented by the check reading the code rather than the text.

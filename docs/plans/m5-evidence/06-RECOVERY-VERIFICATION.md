@@ -77,7 +77,13 @@ createM2ComponentStores builds:  5  (Health, Projectile, StatusEffects, Summon, 
 | 20 | `KnockbackState` | ✗ | ✗ |
 | 21 | `RewardTag` | ✗ | ✗ |
 
-**16 of 21 declared-hashed stores have never been folded.** M4's `M1` work built the manifest and
+**19 of 21 stores are declared `=hashed` by `02` §7.4.1 and the world built 4** — so 15 hashed
+stores have never been folded. *[corrected 2026-11-01 08:20: an earlier revision of this file said
+"16 of 21 declared-hashed"; that counted the two explicit **No** decisions
+(`RenderReference`, `SpawnAnchorRef`) as hashed. The coordinator's figure — 19 against 4 — is the
+correct one, and it is the one M5-handoff.md carries.]*
+
+M4's `M1` work built the manifest and
 the store machinery, then built only the stores the M1–M4 systems happened to need, and the silent
 `continue` in `state-hash.ts:284` **concealed the entire remainder**. F1 was not one missing store —
 it was a fold that had been silently covering ~24 % of its declared domain for four milestones.
