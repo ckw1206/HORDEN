@@ -249,6 +249,10 @@ export function applyUpgrade(
   choice: UpgradeChoice,
 ): void {
   if (state.appliedSelections.includes(choice.selectionId)) return;
+  // R-10.8/R-10.6: a def already at its authored cap is ineligible; applying it
+  // would exceed the cap the load-time validator checked. The guard is at the
+  // mutation, so no path can bypass it.
+  if (appliedCountOf(state, def.id) >= def.maxLevel) return;
   state.appliedSelections.push(choice.selectionId);
 
   // R-10.11: every effect record is applied (a def may carry several).
