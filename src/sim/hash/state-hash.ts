@@ -230,7 +230,9 @@ function foldSlotArray(hash: bigint, array: readonly (AbilityInstance | null)[])
  * progression is `world.progression` (`02` §2.2), read here, so a caller cannot
  * hash a run without its progression by forgetting to pass one (the defect task
  * 48 closes: both dev callers passed a hardcoded `{ level: 1, xp: 0 }` and a run
- * could level up 49 times without the hash moving).
+ * could level up 49 times without the hash moving). The run's ability layout is
+ * likewise read from `world.slots` (task 49: it lived in a `WeakMap` the hash
+ * could not see, so the build's ability state was not in the replay hash).
  *
  * The fold is driven by `WORLD_FIELD_PLACEMENT` (`hashed-fields`): `stateHash`
  * iterates the `R-16.5` steps in order and, for each, folds every `World` member
