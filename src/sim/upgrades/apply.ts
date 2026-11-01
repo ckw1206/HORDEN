@@ -26,13 +26,16 @@
  */
 
 import type { AbilityDef } from "@/content/abilities";
+import type { EvolutionDef } from "@/content/evolutions";
 import type { UpgradeCategory } from "@/core/content-enums";
+import type { AbilityDefId } from "@/core/ids";
 import type { UpgradeDef, UpgradeEffect } from "@/content/upgrades";
 import type { GameEvent } from "@/core/events";
 import type { StatBase, StatBlock, StatModifier } from "@/sim/combat";
 import { recomputeStatBlock } from "@/sim/combat";
 import type { AbilitySlots } from "@/sim/abilities";
 import { createAbilityInstance, assignActiveSlot, assignPassiveSlot } from "@/sim/abilities";
+import { applyEvolution } from "./evolution";
 import type { AppliedUpgradeCount } from "./eligibility";
 
 /** A selection the FSM presents and the player picks (`R-10.11`'s `choice`). */
@@ -73,6 +76,12 @@ export interface UpgradeApplicationState {
   emit: EmitUpgradeEvent;
   /** Resolve an ability def by id (NewAbility / AbilityUpgrade paths). */
   abilityDef: (id: string) => AbilityDef | undefined;
+  /**
+   * Resolve an evolution def by id (`R-10.12`). Absent when a caller does not
+   * apply evolutions; the `evolution` effect handler then does nothing rather
+   * than fabricating a result it cannot resolve.
+   */
+  evolutionDef: ((id: string) => EvolutionDef | undefined) | undefined;
 }
 
 /** The mutable shape {@link createUpgradeApplicationState} takes. */
@@ -84,6 +93,8 @@ export interface UpgradeApplicationInit {
   readonly baseMaxHealth?: number;
   readonly emit: EmitUpgradeEvent;
   readonly abilityDef: (id: string) => AbilityDef | undefined;
+  /** Resolve an evolution def by id (`R-10.12`); `undefined` for pure-apply tests. */
+  readonly evolutionDef?: ((id: string) => EvolutionDef | undefined) | undefined;
 }
 
 /** Build a fresh application state for a run (`R-10.11`'s per-run maps). */
@@ -104,6 +115,7 @@ export function createUpgradeApplicationState(
     nextModifierId: 1,
     emit: init.emit,
     abilityDef: init.abilityDef,
+    evolutionDef: init.evolutionDef,
   };
 }
 
@@ -180,13 +192,37 @@ const EFFECT_HANDLERS: Record<UpgradeEffect["kind"], EffectHandler> = {
     const passiveId = (effect as { passiveId: string }).passiveId;
     grantAbility(state, passiveId, true);
   },
-  // Behaviour overrides, triggers and evolutions are other tasks' (T46 for
-  // evolutions, `04` §7.3 for the rest); the handler exists so the union is
-  // exhausted, and it deliberately mutates nothing this task owns.
+  // Behaviour overrides and triggers are other tasks' (`04` §7.3); the handler
+  // exists so the union is exhausted, and it deliberately mutates nothing this
+  // task owns.
   behaviourOverride: () => {},
   grantTrigger: () => {},
-  evolution: () => {},
+  evolution: (state, _def, effect) => {
+    applyEvolutionEffect(state, (effect as { evolutionId: string }).evolutionId);
+  },
 };
+
+/**
+ * `R-10.12`/`04` §9.3 — the `evolution` effect's apply path. Resolves the
+ * evolution def, runs {@link applyEvolution} (consume ingredients, place the
+ * evolved output, reset its cooldown) and emits `AbilityEvolved` so the reveal
+ * VFX/audio can react (`04` §9.3 step 5). An unresolvable id is a no-op: the
+ * loader rejects a carrier naming no evolution (`11` §5.4), so this trusts its
+ * input (`AGENTS.md` §4) and does not fabricate a result.
+ */
+function applyEvolutionEffect(state: UpgradeApplicationState, evolutionId: string): void {
+  const def = state.evolutionDef?.(evolutionId);
+  if (def === undefined) return;
+  const output = applyEvolution(state.slots, def, state.abilityDef);
+  if (output === null) return;
+  state.emit({
+    kind: "AbilityEvolved",
+    tick: 0,
+    abilityDefId: output.defId as AbilityDefId,
+    ingredientIds: def.recipe.ingredients.map((i) => i.abilityDefId as string),
+    outputId: def.recipe.outputAbilityDefId,
+  });
+}
 
 /** `R-10.9` — place a newly granted ability in the lowest free slot. */
 function grantAbility(state: UpgradeApplicationState, abilityId: string, passive = false): void {

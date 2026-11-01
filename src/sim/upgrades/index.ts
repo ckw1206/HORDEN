@@ -39,6 +39,9 @@ export type {
   UpgradeChoice,
 } from "./apply";
 
+export { applyEvolution, armedEvolutions, isEvolutionEligible } from "./evolution";
+export type { EvolutionBuild } from "./evolution";
+
 export {
   CHOICE_COUNT,
   FORTUNE_WEIGHT_COEF,
