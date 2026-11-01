@@ -60,6 +60,11 @@ export const ExperienceSystem: SystemDef = {
   needsRender: false,
   run(sim: Sim): void {
     const run = ensureProgression(sim.world);
+    // No orbs, no work — and, crucially, no per-tick allocation: the stat block
+    // assembly below copies and sorts the modifier list, so it runs only on the
+    // ticks that actually have an orb to move or collect (`AGENTS.md` §4: no
+    // allocation on the update hot path).
+    if (run.orbs.length === 0) return;
     const pickupRadiusPct = derivedStatBlock(run).pickupRadiusPct;
     stepOrbCollection(run, pickupRadiusPct, DT_SECONDS, (event) => sim.events.emit(event));
   },

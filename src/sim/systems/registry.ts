@@ -21,7 +21,8 @@
  * `TargetingSystem` (600) and `CollisionSystem` (900); M2 T25 registers
  * `ProjectileSystem` (800); the remaining `02` §5.3
  * rows land with their own tasks, and scaffolding them here would be the
- * placeholder modules `AGENTS.md` §5 forbids.
+ * placeholder modules `AGENTS.md` §5 forbids. M3 T53 appends the
+ * `ExperienceSystem` (order 1125, row 12) — the production XP path.
  */
 
 import type { SessionPhase } from "@/core/content-enums";
