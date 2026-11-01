@@ -32,7 +32,12 @@ export {
   type WorldFieldPath,
   type WorldFoldStep,
 } from "./hashed-fields";
-export { APPLIED_COUNT_FOLD, ORB_FOLD, STAT_MODIFIER_FOLD } from "./record-folds";
+export {
+  ABILITY_INSTANCE_FOLD,
+  APPLIED_COUNT_FOLD,
+  ORB_FOLD,
+  STAT_MODIFIER_FOLD,
+} from "./record-folds";
 export { defineRecordFold, foldRecordFields, recordFoldFor } from "./record-fold";
 export type { RecordFieldFold, RecordFold } from "./record-fold";
 export {

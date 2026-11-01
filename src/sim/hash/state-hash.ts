@@ -54,6 +54,7 @@
 import type { World } from "@/sim/bootstrap";
 import type { AbilityInstance } from "@/sim/abilities/instance";
 import { FNV1A64_OFFSET_BASIS, fnv1a64Number, fnv1a64String, fnv1a64U64 } from "./fnv1a64";
+import { ABILITY_INSTANCE_FOLD } from "./record-folds";
 import {
   HASH_STORE_ORDER,
   ABILITY_SLOTS_PLACEMENT,
@@ -209,15 +210,26 @@ function foldWorldStep(hash: bigint, world: World, step: WorldFoldStep): bigint 
  * an empty slot folds a `0` marker so its presence/absence is visible. Fields are
  * folded in a fixed order, never key order. `#`-private cooldown/level/evolved are
  * read through their public getters; this allocates nothing.
+ *
+ * **The projection is `ABILITY_INSTANCE_FOLD`** (task 56): the field list is the
+ * manifest's `order`, keyed by the `AbilityInstance` class, so a field added to
+ * the class is a compile error until it is classified — before this the field
+ * list was hand-written here and a new class field was silently unfolded. The
+ * per-field fold primitive is unchanged (string → `fnv1a64String`; boolean →
+ * `fnv1a64U64` 1/0; number → `fnv1a64U64` of `BigInt(value)`), so the fold's
+ * contribution for existing state is byte-identical.
  */
 function foldSlot(hash: bigint, instance: AbilityInstance | null): bigint {
   if (instance === null) return fnv1a64U64(hash, 0n);
   let h = fnv1a64U64(hash, 1n);
-  h = fnv1a64String(h, instance.defId);
-  h = fnv1a64U64(h, BigInt(instance.slotIndex));
-  h = fnv1a64U64(h, BigInt(instance.level));
-  h = fnv1a64U64(h, instance.evolved ? 1n : 0n);
-  h = fnv1a64U64(h, BigInt(instance.cooldownRemainingTicks));
+  for (const field of ABILITY_INSTANCE_FOLD.order) {
+    const placement = ABILITY_INSTANCE_FOLD.fields[field];
+    if (!placement.hashed) continue;
+    const value = placement.read(instance);
+    if (typeof value === "string") h = fnv1a64String(h, value);
+    else if (typeof value === "boolean") h = fnv1a64U64(h, value ? 1n : 0n);
+    else h = fnv1a64U64(h, BigInt(value as number));
+  }
   return h;
 }
 

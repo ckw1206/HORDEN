@@ -17,6 +17,7 @@
  * Fix 2).
  */
 
+import type { AbilityInstance } from "@/sim/abilities";
 import type { StatModifier } from "@/sim/combat";
 import type { AppliedUpgradeCount, OrbState } from "@/sim/progression";
 import { recordFoldFor } from "./record-fold";
@@ -64,3 +65,70 @@ export const ORB_FOLD = recordFoldFor<OrbState>()(["value", "magnetState", "x", 
   y: { hashed: true, read: (orb: OrbState) => orb.y },
   z: { hashed: true, read: (orb: OrbState) => orb.z },
 });
+
+/**
+ * The `AbilityInstance` fold (`04` §1672, `R-16.5` step 4b): the `AbilityDef` id,
+ * the slot index, the level (`R-10.8`), the evolved flag (`R-10.12`) and the
+ * persisted cooldown (`R-5.17`), in that order — the fields `stateHash`'s
+ * `foldSlot` reads by hand today. Keyed by the runtime class `AbilityInstance`,
+ * so a field added to the class is a **compile error** until it is classified
+ * (task 56; the class projection reviewer 99's search found — before this, a
+ * public field added to `AbilityInstance` produced no typecheck error at all).
+ *
+ * Each read goes through the class's public surface: `defId`/`slotIndex` are
+ * `readonly` fields, `level`/`evolved`/`cooldownRemainingTicks` are getters over
+ * `#`-private state. `foldSlot` folds the resulting values in `order`, so the
+ * projection is byte-identical to the old hand-written reads.
+ *
+ * **Every key of the class is classified** (`keyof AbilityInstance` includes its
+ * methods, so they carry an exclusion with a reason rather than being silently
+ * absent). The four def-derived fields (`trigger`, `firesAutomatically`,
+ * `cadenceTicks`, `levelMax`) are fixed at creation from the immutable `AbilityDef`
+ * (which `defId` + the `R-16.8` content-version seed already cover), so they hold
+ * no independent run state and are excluded; the five mutating methods
+ * (`tickCooldown`, `startCooldown`, `resetCooldown`, `applyLevel`, `markEvolved`)
+ * are operations on the `#`-private state folded above, not state themselves.
+ */
+export const ABILITY_INSTANCE_FOLD = recordFoldFor<AbilityInstance>()(
+  [
+    "defId",
+    "slotIndex",
+    "level",
+    "evolved",
+    "cooldownRemainingTicks",
+    "trigger",
+    "firesAutomatically",
+    "cadenceTicks",
+    "levelMax",
+    "tickCooldown",
+    "startCooldown",
+    "resetCooldown",
+    "applyLevel",
+    "markEvolved",
+  ],
+  {
+    defId: { hashed: true, read: (instance: AbilityInstance) => instance.defId },
+    slotIndex: { hashed: true, read: (instance: AbilityInstance) => instance.slotIndex },
+    level: { hashed: true, read: (instance: AbilityInstance) => instance.level },
+    evolved: { hashed: true, read: (instance: AbilityInstance) => instance.evolved },
+    cooldownRemainingTicks: {
+      hashed: true,
+      read: (instance: AbilityInstance) => instance.cooldownRemainingTicks,
+    },
+    trigger: { hashed: false, excluded: "def-derived: fixed at creation from the immutable def" },
+    firesAutomatically: {
+      hashed: false,
+      excluded: "def-derived: fixed at creation from the def's trigger",
+    },
+    cadenceTicks: {
+      hashed: false,
+      excluded: "def-derived: derived from the def at creation (R-5.3/R-5.15)",
+    },
+    levelMax: { hashed: false, excluded: "def-derived: the def's level cap (R-10.8)" },
+    tickCooldown: { hashed: false, excluded: "method: mutates the folded cooldown (R-5.17)" },
+    startCooldown: { hashed: false, excluded: "method: sets the folded cooldown (R-5.17)" },
+    resetCooldown: { hashed: false, excluded: "method: sets the folded cooldown (R-5.17)" },
+    applyLevel: { hashed: false, excluded: "method: sets the folded level (R-10.8)" },
+    markEvolved: { hashed: false, excluded: "method: sets the folded evolved flag (R-10.12)" },
+  },
+);
