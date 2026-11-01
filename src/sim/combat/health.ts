@@ -31,10 +31,15 @@ import { Pool } from "../ecs/pools/pool";
  * record carries no `Map` of per-entity flags.
  */
 
-/** `R-7.6`: `DEATH_DURATION_S = 0.4` s, as whole ticks (24 at 60 Hz). */
-export const DEATH_DURATION_S = 0.4;
-/** `R-7.6`: the `DYING` window in ticks (`DEATH_DURATION_S × TICKS_PER_SECOND`). */
-export const DEATH_DURATION_TICKS = secondsToTicks(DEATH_DURATION_S);
+// `R-7.6`'s death window is declared once, in `sim/lifecycle`, because
+// `sim/boss`'s FSM needs the same value and importing it from this file closed
+// an IR-8 cycle (`sim/boss` is reached from `component-stores`, which this
+// subtree owns). Re-exported here so every existing import path still works and
+// the number is never restated.
+export { DEATH_DURATION_S, DEATH_DURATION_TICKS } from "@/sim/lifecycle";
+// Locally imported too, for this file's own use below: a re-export does not bind
+// the name in module scope.
+import { DEATH_DURATION_TICKS } from "@/sim/lifecycle";
 
 /** `R-7.5`: `SPAWN_IFRAME_S = 0.25` s, as whole ticks (15 at 60 Hz). */
 export const SPAWN_IFRAME_S = 0.25;

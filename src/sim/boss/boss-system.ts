@@ -26,6 +26,7 @@
  */
 
 import { STREAM_SIM } from "@/core/rng";
+import type { EntityHandle } from "@/core/ecs";
 import type { Sim } from "../bootstrap";
 import { phaseMask, type SystemDef, type SessionPhaseMask } from "./../systems/system-def";
 import {
@@ -34,7 +35,11 @@ import {
   type ArenaMechanicKind,
   type BossDef,
 } from "@/content/bosses";
-import { createBossFsmState, stepBoss, type BossFsmState, type BossWorldView } from "./boss-fsm";
+import { createBossFsmState, stepBoss, type BossWorldView } from "./boss-fsm";
+import { BossStore } from "./boss-store";
+// Locally imported (not only re-exported) because this file uses these names in
+// its own signatures; a bare `export type {...} from` does not bind them here.
+import type { BossEncounter, BossRowField, BossStoreHost } from "./boss-encounter";
 import { stepMoveScheduler } from "./boss-move-scheduler";
 import {
   armBossRift,
@@ -43,57 +48,24 @@ import {
   stepArena,
   type ArenaState,
 } from "./arena-mechanics";
-import { createBossRewardState, resolveBossRewards, type BossRewardState } from "./boss-rewards";
+import { createBossRewardState, resolveBossRewards } from "./boss-rewards";
 import { scaleBossStats } from "./boss-scaling";
 import { clampBudgetToCap, resolveSummon, type SummonResolution } from "./boss-summons";
 
 /**
- * One live encounter, as this system tracks it. Everything here is per-encounter
- * mutable state; the `BossDef` is content and is never mutated.
+ * The encounter record and its row manifest now live in `boss-encounter`, a layer
+ * below this system, because `boss-store` reads both and this system constructs
+ * the store — importing them from here closed an IR-8 cycle. They are re-exported
+ * so every existing consumer keeps its import site (`sim/boss/index.ts` is the
+ * public entrypoint; nothing outside this subsystem should import this file).
  */
-export interface BossEncounter {
-  /** The content record this encounter runs (`06` §9.1). */
-  readonly def: BossDef;
-  /** The `R-12.2` FSM state (`06` §9.2). */
-  readonly fsm: BossFsmState;
-  /** The `R-12.8` arena-mechanic state. */
-  readonly arena: ArenaState;
-  /** The `R-5.14` reward latch and event guards. */
-  readonly rewards: BossRewardState;
-  /** The player handle the encounter is fought by, once known. */
-  readonly playerHandle: number;
-  /**
-   * `R-12.12` — the adds this encounter has raised and not yet had reaped.
-   *
-   * This is the boss's **own** ledger, and it is the only count source that
-   * genuinely exists in the tree today: the boss is what authors the bursts, so
-   * it is the authority on how many it has asked for. It is deliberately *not*
-   * derived from `world.handles.liveCount`, which counts every entity in the
-   * world (player, projectiles, orbs) and would therefore fabricate a boss-adds
-   * number from an unrelated one (`AGENTS.md` §6).
-   *
-   * Incremented when a burst is granted and decremented when a reap is observed
-   * (see {@link reapSummonLedger}), so it tracks *living* adds rather than a
-   * lifetime total.
-   */
-  readonly summons: BossSummonLedger;
-}
-
-/**
- * `R-12.12` — one encounter's add ledger.
- *
- * **This is the honest half of the summon wiring.** The other half — the global
- * `R-11.14` world count — has **no legitimate source in the tree** and is
- * labelled rather than invented; see {@link worldEnemiesAliveFor}.
- */
-export interface BossSummonLedger {
-  /** Adds this encounter believes are alive right now (`R-12.12`'s `livingBossAdds`). */
-  livingAdds: number;
-  /** Bursts granted so far, for a test and a diagnostic. */
-  burstsGranted: number;
-  /** Adds granted since the encounter began, never decremented. */
-  totalGranted: number;
-}
+export type {
+  BossEncounter,
+  BossSummonLedger,
+  BossRowField,
+  BossStoreHost,
+} from "./boss-encounter";
+export { BOSS_ROW_FIELDS } from "./boss-encounter";
 
 /** Order key for `BossSystem` (`02` §5.3 row 14). */
 export const BOSS_SYSTEM_ORDER = 1300;
@@ -215,34 +187,99 @@ export function reapSummonLedger(encounter: BossEncounter, reaped: number): void
 }
 
 /**
- * The per-world boss state. It hangs off the `Sim`'s world through a weakly-keyed
- * side table **only where the `World` has no declared row for it**: `02` §2.2's
- * `World` table lists no boss row (a boss is an entity with a component, not a
- * world member), so M4 cannot add one without amending `02` — a design change
- * outside this task's scope. The encounters are therefore held in a per-world
- * store keyed by the world object, which keeps two sims in one process
- * independent (`02` §2.3) without a module-global array.
-
- * Reported as a placement finding: the clean home is a `World.boss` row or a
- * `BossPhase` component store, and `02` §2.2 would need a one-line amendment.
+ * The design's four `02` §4.4 `Boss` row names, mapped to the FSM fields that
+ * carry them. `02` §4.4 spells the row in design vocabulary (`phaseFsm state`,
+ * `moveIndex`, `telegraphPhase`) while `boss-fsm`'s record uses its own; this map
+ * is the one place the two vocabularies are tied together, so a manifest that
+ * silently dropped one of the design's four names cannot compile.
+ *
+ * **The mapping is a naming difference, not a content difference**, and it is
+ * recorded rather than silently absorbed (`AGENTS.md` §8's "when the design is
+ * silent" case). `02` §4.4's `moveIndex` names the move the boss is executing;
+ * `boss-fsm` stores it as `currentMoveId` (the move's id — the content record's
+ * stable key) beside `moveCooldowns`, the per-move table `moveIndex` would have
+ * been an index into. `telegraphPhase` names the telegraph's state; the FSM
+ * stores it as `telegraphEmitted`, the flag that is true exactly while the
+ * wind-up's indicator is up. Declaring the design's four names as *literal
+ * fields* would require inventing three fields the FSM does not have and would
+ * fold their constant values — the "hash a constant" vacuity this task's whole
+ * point is to avoid. `02` §4.4 is a *store-row* table (a one-line justification
+ * per component), not a hashed-field manifest; `02` §7.4.1 is the manifest, and
+ * it names the same four design words without giving them a storage layout.
  */
-const ENCOUNTERS_BY_WORLD = new WeakMap<object, BossEncounter[]>();
+export const BOSS_DESIGN_ROW_NAMES = {
+  phaseFsmState: "state",
+  phaseIndex: "phaseIndex",
+  moveIndex: "currentMoveId",
+  telegraphPhase: "telegraphEmitted",
+} as const satisfies Record<string, BossRowField>;
 
 /**
- * The encounter list for a world, creating it on first use. **Empty at M4** —
- * see {@link startBossEncounter}: the encounter is started by a caller that knows
- * the arena and the player, and M4's own boss *invocation* path is the spawn
- * director's (M5's Survival cadence) and the region gate's (`R-1.8`, `07`'s).
- * This is not a placeholder: it is the storage the system reads, and a world with
- * no encounter started legitimately has none.
+ * `true` only while every design name in {@link BOSS_DESIGN_ROW_NAMES} resolves
+ * to a field {@link BOSS_ROW_FIELDS} actually declares — a consumed binding, so
+ * the check is load-bearing rather than an unused type.
  */
-export function bossEncountersFor(world: object): BossEncounter[] {
-  let list = ENCOUNTERS_BY_WORLD.get(world);
-  if (list === undefined) {
-    list = [];
-    ENCOUNTERS_BY_WORLD.set(world, list);
+export const BOSS_ROW_REACHES_DESIGN_NAMES: (typeof BOSS_DESIGN_ROW_NAMES)[keyof typeof BOSS_DESIGN_ROW_NAMES] extends BossRowField
+  ? true
+  : never = true;
+
+/**
+ * The per-world `Boss` component store, read off the world (`02` §4.4's `Boss`
+ * row). This **replaced** M4's module-level `WeakMap<object, BossEncounter[]>`
+ * (M5-T8, inherited finding F1): the `WeakMap` was invisible to `stateHash`, and
+ * the fold skipped the declared-but-unbuilt `Boss` store in silence, so a
+ * whole-run `R-16.5` hash covered none of the boss FSM.
+ *
+ * The narrow structural host is deliberate — `sim/bootstrap` imports this module
+ * (`sim/systems/registry` → `sim/boss`), so importing `World` back would create
+ * an import cycle (`dependency-cruiser` `no-circular`). `sim/combat`'s
+ * `PER_ENTITY_STORES` uses the same shape for the same reason. It is declared in
+ * `boss-encounter` so `boss-store` can name it without importing this file.
+ */
+
+/**
+ * The world's `Boss` store, or a loud failure.
+ *
+ * **This is the second half of M5-T8's fix, and it is the half that matters for
+ * the next store.** Half 1 (the store) would be narrowed by the next
+ * declared-but-unbuilt store; this accessor is what makes the condition
+ * impossible to pass silently. A world whose `stores.byName` has no `Boss` entry
+ * cannot reach its encounters at all, so the boss's state is unfolded **and the
+ * caller is told** — rather than the fold computing a hash that quietly omits it.
+ *
+ * @throws Error naming the store if the world has no `Boss` store. The message is
+ * deliberately the same shape `stateHash`'s declared-store check reports
+ * (`sim/hash/state-hash`), so one grep finds both sites.
+ */
+export function bossStoreFor(world: BossStoreHost): BossStore {
+  const store = world.stores.byName.get("Boss");
+  if (store instanceof BossStore) return store;
+  throw new Error(
+    store === undefined
+      ? 'sim/boss: world.stores.byName has no "Boss" store — the R-16.5 fold would ' +
+          "silently skip every boss field (02 §4.4/§7.4.1, sim/hash/state-hash's declared-store check)"
+      : 'sim/boss: world.stores.byName["Boss"] is not a BossStore',
+  );
+}
+
+/**
+ * Every live encounter for a world, in ascending entity-slot order. **Empty is a
+ * legitimate answer** — a world with no encounter started has none — which is why
+ * this returns a list rather than throwing; the *store* is mandatory
+ * ({@link bossStoreFor}), the *encounters* are not.
+ *
+ * The returned array is freshly allocated per call from the store's ascending
+ * slot walk, so callers cannot reorder the store's own state by mutating it. It
+ * is read once per system tick, not per entity.
+ */
+export function bossEncountersFor(world: BossStoreHost): BossEncounter[] {
+  const store = bossStoreFor(world);
+  const out: BossEncounter[] = [];
+  for (const index of store.slots()) {
+    const row = store.peek(index as EntityHandle);
+    if (row !== undefined) out.push(row);
   }
-  return list;
+  return out;
 }
 
 /**
@@ -250,14 +287,24 @@ export function bossEncountersFor(world: object): BossEncounter[] {
  * (`R-12.11`). Pure construction: it computes the scaled stats, builds the FSM at
  * full HP and arms the record's arena mechanics.
  *
+ * **The encounter is bound into the world's `Boss` store**, which is what makes
+ * its state reachable by the `R-16.5` fold. There is no second path: the store's
+ * `bind` is the only way an encounter becomes live, so an encounter the system
+ * steps is an encounter the hash folds.
+ *
  * `D` is an argument rather than computed here: `sim/spawn/difficulty` owns it
  * (`R-11.5`) and `R-13.3` forbids a second per-region multiplier.
+ *
+ * @param bossHandle the boss entity's packed handle (`R-12.1`, `R-16.7`). The
+ * caller allocates it — `sim/spawn` owns boss invocation (`R-1.8`, `R-13.6`) —
+ * so the store is keyed by the entity the rest of the sim knows the boss by.
  */
 export function startBossEncounter(
-  world: object,
+  world: BossStoreHost,
   def: BossDef,
   d: number,
   playerHandle: number,
+  bossHandle: EntityHandle,
 ): BossEncounter {
   const scaled = scaleBossStats(def.baseMaxHealth, def.baseDamage, d);
   const encounter: BossEncounter = {
@@ -268,9 +315,12 @@ export function startBossEncounter(
     playerHandle,
     summons: { livingAdds: 0, burstsGranted: 0, totalGranted: 0 },
   };
-  bossEncountersFor(world).push(encounter);
+  bossStoreFor(world).bind(bossHandle, encounter);
   return encounter;
 }
+
+/** Re-exported so `sim/boss`'s consumers need no second import for the row shape. */
+export type { BossRow } from "./boss-store";
 
 /**
  * Resolve a boss record by id from the authored catalogue. A `Map` lookup, so it
@@ -338,11 +388,16 @@ const REDUCE_MOTION_FROM_WORLD = false;
  * 5. `stepArena` — the mechanics' own timers (`R-12.8`).
  */
 export function stepBossEncounters(sim: Sim, dtTicks: number): void {
-  const encounters = bossEncountersFor(sim.world);
-  if (encounters.length === 0) return;
+  const store = bossStoreFor(sim.world);
+  if (store.size === 0) return;
 
-  for (let i = 0; i < encounters.length; i += 1) {
-    const encounter = encounters[i]!;
+  // The live slot indices, ascending (R-2.11). A snapshot of the indices, not of
+  // the store's own array: an encounter that despawns this tick must not shift
+  // the iteration under us, and the store must not be mutated while we walk it.
+  const claimed = claimsOf(store);
+
+  for (let i = 0; i < claimed.length; i += 1) {
+    const encounter = claimed[i]!;
     const { def, fsm } = encounter;
 
     // The view is rebuilt per tick from live world state.
@@ -382,14 +437,39 @@ export function stepBossEncounters(sim: Sim, dtTicks: number): void {
       stepArena(encounter.arena, dtTicks);
     }
 
-    // A resolved despawn is the encounter's end. Compacting in place keeps the
-    // array allocation-free on the hot path.
-    if (result.despawnNow) {
-      encounters.splice(i, 1);
-      i -= 1;
-    }
+    // A resolved despawn is the encounter's end: it is unbound from the store, so
+    // the state leaves the R-16.5 fold in the same tick the sim stops stepping it.
+    // `take` is generation-checked, so a freed slot's stale index cannot unbind a
+    // different, live encounter.
+    if (result.despawnNow) store.take(claimedHandles[i]!);
   }
 }
+
+/**
+ * The live encounters of a store plus the handles they are bound at, both in the
+ * store's ascending slot order. One array allocation per system tick, not per
+ * entity, and the two arrays stay index-parallel by construction so
+ * {@link stepBossEncounters} cannot unbind one encounter by another's handle.
+ */
+function claimsOf(store: BossStore): readonly BossEncounter[] {
+  const out: BossEncounter[] = [];
+  claimedHandles.length = 0;
+  for (const index of store.slots()) {
+    const encounter = store.peek(index as EntityHandle);
+    if (encounter === undefined) continue;
+    out.push(encounter);
+    claimedHandles.push(index as EntityHandle);
+  }
+  return out;
+}
+
+/**
+ * The handles parallel to {@link claimsOf}'s most recent result. A module-level
+ * scratch buffer, not per-world state: it is fully rewritten at the top of every
+ * `claimsOf` call and read only within the same tick, so it carries no state
+ * between ticks and cannot leak between two sims in one process (`02` §2.3).
+ */
+const claimedHandles: EntityHandle[] = [];
 
 /**
  * The arena-mechanic lookup for a record, as a closure over its `arenaMechanics`.

@@ -642,3 +642,121 @@ export const ABILITY_SLOTS_ORDER_COMPLETE: AbilitySlotsOrderIsComplete = true;
 export function hashedFieldsFor(store: StoreName): readonly string[] {
   return HASHED_FIELDS[store];
 }
+
+/**
+ * A store whose manifest spells its field names in the **rulebook's** vocabulary
+ * while the store's own rows use implementation names, plus the one mapping
+ * between them (`AGENTS.md` §1: the owner wins, the consumer conforms).
+ *
+ * **Why this exists (M5-T8, F1 end-to-end).** `02` §4.4 declares the `Boss` row's
+ * hash-relevant members as *"`phaseFsm` state, `phaseIndex`, `moveIndex`,
+ * `telegraphPhase`"* — design words — and `HASHED_FIELDS.Boss` repeats them,
+ * because `02` owns that spelling and the manifest must not paraphrase it.
+ * `boss-fsm`'s record carries the same four under its own names (`state`,
+ * `phaseIndex`, `currentMoveId`, `telegraphEmitted`). Fold the manifest's names
+ * directly against a row and it looks for four properties **no row has**:
+ *
+ * ```
+ * TypeError: stateHash: store row at index 1 is missing field "phaseFsmState"
+ * ```
+ *
+ * `boss-system` already exports the mapping (`BOSS_DESIGN_ROW_NAMES`) and a
+ * compiled binding that fails if a design name loses its counterpart
+ * (`BOSS_ROW_REACHES_DESIGN_NAMES`), but the fold never consulted it, so the two
+ * vocabularies met for the first time at runtime and threw.
+ *
+ * **The direction of the fix is `AGENTS.md` §1's.** The rulebook owns the row's
+ * *semantic* fields, so the manifest keeps the design's names and this map
+ * translates them to the names the store actually writes. The alternative —
+ * restating `HASHED_FIELDS.Boss` in FSM words — would drop `02` §4.4's vocabulary
+ * out of the fold entirely and give the design's four names no site the hash can
+ * see, which is how a doc and its implementation drift apart.
+ *
+ * **Only stores with a two-vocabulary row appear here.** A store whose manifest
+ * names are already its row's names needs no entry, so this table stays empty for
+ * every store that has no such seam — and an empty entry is not required, because
+ * absence means "the names are already the row's".
+ */
+export const STORE_ROW_FIELD_NAMES: Partial<Record<StoreName, Readonly<Record<string, string>>>> = {
+  // `02` §4.4's four names → `boss-fsm`'s spellings. Kept in step with
+  // `BOSS_DESIGN_ROW_NAMES` (`sim/boss/boss-system`) by
+  // `tests/unit/sim/hash/boss-state-hash.test.ts`, which asserts the two maps are
+  // equal — so this is a second *reader* of the bridge, never a second owner.
+  Boss: {
+    phaseFsmState: "state",
+    phaseIndex: "phaseIndex",
+    moveIndex: "currentMoveId",
+    telegraphPhase: "telegraphEmitted",
+  },
+};
+
+/**
+ * The **row property names** the fold must read for a store, resolved from the
+ * manifest's declared names through {@link STORE_ROW_FIELD_NAMES}.
+ *
+ * This is what `foldStore` uses. `hashedFieldsFor` still returns the manifest's
+ * declared names — the ones `02` §7.4.1 owns — and this translates them to the
+ * names the store's rows carry. For every store without a two-vocabulary seam the
+ * two are identical.
+ */
+export function hashedRowFieldsFor(store: StoreName): readonly string[] {
+  const declared = HASHED_FIELDS[store];
+  const mapping = STORE_ROW_FIELD_NAMES[store];
+  if (mapping === undefined) return declared;
+  return declared.map((name) => mapping[name] ?? name);
+}
+
+/**
+ * The **rows the fold must read for a store that admits extra fields beyond the
+ * manifest's design-named four**.
+ *
+ * **Why this is not the same as {@link hashedRowFieldsFor}.** `02` §4.4 names four
+ * hash-relevant `Boss` members, and `HASHED_FIELDS.Boss` repeats those four — but
+ * `BOSS_ROW_FIELDS` declares **fourteen**, because `06` §10.3 requires the whole
+ * FSM state for a reproducible replay (*"its state (current move, phase of move,
+ * remaining windows, per-move cooldowns) is hashed (R-16.5)"*). The extra ten
+ * (`health`, `maxHealth`, `stateTicksLeft`, `deathTicksLeft`, `enraged`,
+ * `movePhase`, `moveTicksLeft`, `moveTicksTotal`, `moveCooldowns`,
+ * `selectedMoves`) each decide a later tick.
+ *
+ * Folding only the manifest's four leaves those ten **unhashed**, which is F1's
+ * own defect one level down: two runs could diverge in the boss's health, enrage
+ * flag, timers or cooldown table while the replay hash still compared equal. The
+ * row builder emits all fourteen precisely so the fold *can* read them; a
+ * manifest-vs-row field-count mismatch is what
+ * `tests/unit/sim/hash/boss-state-hash.test.ts`'s per-field test measures, and it
+ * failed on exactly these ten before this function existed.
+ *
+ * A store that is not listed in {@link STORE_EXTRA_ROW_FIELDS} folds exactly its
+ * manifest fields; only a store whose design row is a **subset** of its
+ * implementation row appears here.
+ */
+export const STORE_EXTRA_ROW_FIELDS: Partial<Record<StoreName, readonly string[]>> = {
+  // The ten FSM fields `BOSS_ROW_FIELDS` declares beyond `02` §4.4's four. Kept in
+  // step with `BOSS_ROW_FIELDS` (`sim/boss/boss-encounter`) by a test that asserts
+  // this list is exactly `BOSS_ROW_FIELDS` minus the design-named four — so it is
+  // a *reader* of that manifest, never a second owner.
+  Boss: [
+    "health",
+    "maxHealth",
+    "stateTicksLeft",
+    "deathTicksLeft",
+    "enraged",
+    "movePhase",
+    "moveTicksLeft",
+    "moveTicksTotal",
+    "moveCooldowns",
+    "selectedMoves",
+  ],
+};
+
+/**
+ * Every row field the fold reads for a store: the manifest's declared names
+ * (translated to row vocabulary) **plus** any extra row fields the store's own
+ * manifest declares beyond them, in a fixed order.
+ */
+export function foldFieldNamesFor(store: StoreName): readonly string[] {
+  const base = hashedRowFieldsFor(store);
+  const extra = STORE_EXTRA_ROW_FIELDS[store];
+  return extra === undefined ? base : [...base, ...extra];
+}

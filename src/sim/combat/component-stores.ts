@@ -32,6 +32,11 @@ import { HealthStore } from "./health-store";
 import { ProjectileStore } from "./projectile-store";
 import { StatusStore } from "./status-store";
 import { SummonStore } from "./summon-store";
+// `sim/boss` is a sibling L2 subtree, and `sim/combat` already imports across
+// subtrees (`sim/systems/**` imports both). The dependency is one-directional —
+// `sim/boss` never imports this module — so it creates no cycle; `BossStore`
+// itself imports only `sim/boss/*` and `core/ecs` leaves.
+import { BossStore } from "../boss/boss-store";
 import type { EntityHandle } from "@/core/ecs";
 import type { StoreRelease } from "../ecs/entity";
 import type { HashStoreName } from "../hash/store-order";
@@ -63,6 +68,10 @@ export const M2_STORE_KEYING = {
   StatusEffects: "entity-index",
   Projectile: "pool-slot",
   Summon: "entity-index",
+  // M5-T8 (F1): the `Boss` store `02` §4.4 declares and §7.4.1 marks `=hashed`.
+  // Handle-keyed by design (AoS), which is why its release compares the handle
+  // generation (`BossStore.remove`) rather than a bare slot index.
+  Boss: "entity-index",
 } as const satisfies Record<string, StoreKeying>;
 
 /**
@@ -149,6 +158,15 @@ export const PER_ENTITY_STORES: readonly PerEntityStore[] = [
       (host.stores.byName.get("Summon") as SummonStore | undefined)?.remove(handle);
     },
   },
+  {
+    // M5-T8 (F1): the boss encounter bound to a slot must be released when the
+    // slot frees, or a recycled slot inherits the dead boss's FSM and the hash
+    // reports a boss that is no longer there.
+    name: "Boss",
+    remove: (host, handle) => {
+      (host.stores.byName.get("Boss") as BossStore | undefined)?.remove(handle);
+    },
+  },
 ];
 
 /**
@@ -184,5 +202,11 @@ export function createM2ComponentStores(): Map<string, unknown> {
     ["Projectile", new ProjectileStore()],
     ["StatusEffects", new StatusStore()],
     ["Summon", new SummonStore()],
+    // M5-T8 (F1): the `Boss` store. Before this, `Boss` was declared `=hashed`
+    // in `HASHED_FIELDS` and named in `HASH_STORE_ORDER` while **no store
+    // existed**, and `stateHash` skipped the missing store silently — so a
+    // whole-run `R-16.5` hash covered none of the boss FSM, and an M5 Classic run
+    // (which ends at the final boss) hashed as if the boss were not there.
+    ["Boss", new BossStore()],
   ]);
 }

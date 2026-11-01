@@ -24,7 +24,7 @@
 
 import { describe, expect, it } from "vitest";
 import { createDamageInstance } from "@/sim/combat";
-import { stateHash } from "@/sim/hash";
+import { stateHash, STORE_STATUS, OWED_STORES } from "@/sim/hash";
 import { healthStoreFor } from "@/sim/systems/health-system";
 import type { EntityHandle } from "@/core/ecs";
 import { makeSim, type SimHarness } from "../harness/make-sim";
@@ -107,17 +107,19 @@ describe("determinism gate — a combat state change through stepSimulation move
     });
   });
 
-  it("removing Health from byName changes the hash — the fold reads the store set", () => {
-    // Non-vacuity: the fold must actually look the store up in `byName`. Delete
-    // the one store and the digest changes, so a store the world owns cannot be
-    // silently unfolded (`02` §7.4's "no silent omissions").
+  it("removing Health from byName THROWS — a built store cannot be silently unfolded", () => {
+    // Non-vacuity, strengthened by M5-T8 (F1). This test previously asserted
+    // that deleting `Health` *changed the digest*, which held only because the
+    // fold skipped a store it could not find — the same silent-skip defect F1 is
+    // about, asserted as if it were a feature. `Health` is classified `"built"`
+    // in `STORE_STATUS`, so the fold now refuses to produce a hash that omits it:
+    // a hash covering less than it claims is worse than no hash.
     const { harness } = simWithTarget(100);
-    const before = stateHash(harness.sim.world);
 
     (harness.sim.world.stores.byName as Map<string, unknown>).delete("Health");
 
-    const after = stateHash(harness.sim.world);
-    expect(after).not.toBe(before);
+    expect(() => stateHash(harness.sim.world)).toThrowError(/store "Health"/);
+    expect(() => stateHash(harness.sim.world)).toThrowError(/classified "built" in STORE_STATUS/);
   });
 
   it("a differing dyingUntilTick hashes differently — Health hashes all fields (finding 91-2)", () => {
@@ -140,23 +142,43 @@ describe("determinism gate — a combat state change through stepSimulation move
     expect(stateHash(a.harness.sim.world)).not.toBe(stateHash(b.harness.sim.world));
   });
 
-  it("records which M2 stores the fold hashes, so an unfolded store is a checked gap", () => {
+  it("the foldable store set is exactly the stores STORE_STATUS calls built", () => {
     // The `R-16.5` fold reads a store only if it exposes `{ slots(), get() }`
-    // (`asHashableStore`). `Health` does (task 28), and as of task 50 the `Summon`
-    // store does too (`sim/combat/summon-store`) — its state moved off a
-    // handle-keyed registry the hash could not see. `Projectile` and
-    // `StatusEffects` are registered in `byName` for the systems but their row
-    // shapes (`pos`/`vel` Vec3, `instances` an object array) and the pool's lack
-    // of an index read are an open item — named here rather than left as a silent
-    // omission (`02` §7.4). This test fails if the set changes in either
-    // direction, so the gap cannot widen unnoticed.
+    // (`asHashableStore`). M5-T8 (F1) replaced the previous hardcoded list
+    // (`["Health", "Summon"]`) with a comparison against
+    // `sim/hash/store-construction`'s register, because a hardcoded list is a
+    // second declaration site that drifts: it did not know about `Boss` and could
+    // not tell a *newly built* store from a *silently skipped* one — the exact
+    // defect F1 is about.
+    //
+    // The assertion is two-directional, so it fails if the set changes either way:
+    // every store the register calls `"built"` must expose the fold surface, and
+    // no store may expose it while the register calls it `"owed"` (which would
+    // mean a store is being folded without the register — and the owed-store
+    // reason — being updated).
     const { harness } = simWithTarget(100);
-    const hashed = [...(harness.sim.world.stores.byName as Map<string, unknown>)]
+    const foldable = [...(harness.sim.world.stores.byName as Map<string, unknown>)]
       .filter(([, store]) => {
         const s = store as { slots?: unknown; get?: unknown };
         return typeof s.slots === "function" && typeof s.get === "function";
       })
-      .map(([name]) => name);
-    expect(hashed).toEqual(["Health", "Summon"]);
+      .map(([name]) => name)
+      .sort();
+
+    const declaredBuilt = Object.entries(STORE_STATUS)
+      .filter(([, status]) => status === "built")
+      .map(([name]) => name)
+      .sort();
+
+    expect(foldable).toEqual(declaredBuilt);
+
+    // And every `"owed"` store carries a reason — the "named" half of `02`
+    // §7.4.1's "named, checked gap". A gap with no reason is a silent skip
+    // wearing a register's clothes.
+    for (const [name, status] of Object.entries(STORE_STATUS)) {
+      if (status === "owed") {
+        expect(OWED_STORES[name], `owed store "${name}" has no recorded reason`).toBeTruthy();
+      }
+    }
   });
 });

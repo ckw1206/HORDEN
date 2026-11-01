@@ -41,7 +41,10 @@
  */
 
 import { secondsToTicks } from "@/core/time";
-import { DEATH_DURATION_TICKS } from "@/sim/combat";
+// Imported from `sim/lifecycle`, not the `sim/combat` barrel: this subtree is
+// reached from `sim/combat/component-stores` (it constructs the `Boss` store),
+// so reaching back up into `sim/combat` closed an IR-8 cycle.
+import { DEATH_DURATION_TICKS } from "@/sim/lifecycle";
 import type { BossDef, BossPhaseDef } from "@/content/bosses";
 import {
   BOSS_INTRO_S,

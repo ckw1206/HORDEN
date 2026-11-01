@@ -357,7 +357,13 @@ export function buildFightLab(kind: Extract<LabKind, "fight" | "stress">): Fight
       if (!bossStarted && runTimeS >= BOSS_INVOKE_S) {
         const def = BOSS_DEFS[0];
         if (def !== undefined) {
-          startBossEncounter(sim.world, def, 1, allocHandle(PLAYER_INDEX, 0));
+          // The boss entity's own handle (`R-12.1`, `R-16.7`). The lab reserves
+          // the slot beside the player's, so the encounter is bound into the
+          // world's `Boss` store under a real entity — and therefore folded by
+          // `R-16.5` rather than held off to the side (M5-T8, F1).
+          const bossHandle = allocHandle(PLAYER_INDEX + 1, 0);
+          sim.world.handles.alloc();
+          startBossEncounter(sim.world, def, 1, allocHandle(PLAYER_INDEX, 0), bossHandle);
           stepBossEncounters(sim, 1);
         }
         bossStarted = true;

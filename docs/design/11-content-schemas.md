@@ -678,126 +678,61 @@ interface StatusDef {
 
 ### 5.7 Enemy (`enemies/`)
 
-The authoritative field set is `06` §2.1 (identity, statistics, behaviour module stack, attack, reward, presentation tags). Behaviour is a **stack of named modules** resolved from the behaviour registry (`04` §4.1 / R-18.16); the record never carries logic.
+**Owned by `06` §2.1.** `06` §2.1 is the definition site of the `EnemyDef` record: its identity, presentation, `stats` block, behaviour stack, attack, `drops`, `spawn` block, and `flags`. Per `AGENTS.md` §1 ("shared artifacts have exactly one owner… the owner wins and the consumers conform"), this section does not restate that shape in a second, drifting copy — the field set is **cited**. §1 of this document still applies its four jobs to `enemies/` (validation, loading, registry, versioning) and, where a field must be named here, its rule holds: *"where a sibling doc names a field, this document uses the same name and type; it never renames and never silently drops a field."* **Read `06` §2.1 for the record's shape.**
 
-```ts
-interface EnemyDef {
-  id: string;
-  name: string;
-  modelId: string;                   // presentation key (09-presentation)
-  tier: EnemyTier;                   // R-9.1: basic|fast|tank|ranged|explosive|elite|miniboss|guardian|finalboss
-
-  // --- statistics (06 §2.1; defaults are the 06 §3.3 advisory table unless noted) ---
-  maxHealth: number;                 // HP; required
-  moveSpeed: number;                 // m/s; required (R-3.2 base move elsewhere for the player)
-  contactDamage: number;             // damage; contact hit per R-3.12; default 0 for non-melee
-  radiusM: number;                   // m; collision radius; required (R-3.4)
-  mass: number;                      // arbitrary unit; knockback resistance (R-3.12)
-
-  // --- behaviour module stack (06 §2.2 / behaviour registry) ---
-  behaviours: BehaviourModule[];     // order is deterministic; each resolved by key at load
-  // --- attack (present iff the enemy attacks) ---
-  attack: EnemyAttack | null;        // default null
-
-  // --- reward and drops (R-9.3) ---
-  xpValue: number;                   // XP; R-9.3
-  essenceValue: number;              // Essence; R-9.4 (no Essence drop when 0)
-  dropTableId: DropTableId | null;   // default null (uses the region default); §5.14
-
-  // --- presentation / classification ---
-  element: Element;                  // default "Physical" (R-6.6)
-  tags: string[];                    // e.g. ["undead","flier"], read by target filters (R-5.6)
-  isFlier: boolean;                  // default false; R-5.6 target filter "flier" reads it
-  eliteTierGate?: EnemyTier;         // [NEW] the min tier at which this def may be elite-promoted (§5.8)
-  spawnWeight: number;               // default 1.0; the spawn director's weighting input (06 §7)
-}
-
-interface BehaviourModule {          // keys resolve to the behaviour registry (R-18.16)
-  key: string;                       // e.g. "seek_player", "ranged_kite", "explode_on_death"
-  params: Record<string, number | string | boolean>;   // module-specific; validated by the module's schema
-}
-
-interface EnemyAttack {
-  kind: "melee" | "projectile" | "aoe" | "explosive";
-  damage: number;                    // damage
-  cadence: number;                   // s; seconds between attacks (06 §2.4)
-  rangeM: number;                    // m
-  projectileSpeed?: number;          // m/s; required for kind="projectile"
-  telegraphS: number;                // s; default 0; windup before the hit resolves (R-3.13)
-  knockback: number;                 // m/s; default 0
-  statusApplications: StatusApplication[];   // default []
-}
-```
+The record's `behaviours` entries resolve to the behaviour registry (`04` §4.1 / R-18.16) and are validated here; the record itself never carries logic. Where this section needs to name a field, it names the field `06` §2.1 declares — never a rename and never a parallel field with the same meaning. In particular, the attack shape is **`06` §2.1's** inline intersection (`kind: "melee" | "ranged" | "detonate"`, with `windupS` / `activeS?` / `recoveryS?` / `requiresTelegraph`); the validator below checks *that* shape and there is no second `EnemyAttack` declaration in this document.
 
 **Example record** — `enemies/data/grunt_melee.ts` (from `06` §3.x example):
 
 ```ts
 {
-  id: "grunt_melee", name: "Husk", modelId: "mdl_husk", tier: "basic",
-  maxHealth: 24, moveSpeed: 3.0, contactDamage: 6, radiusM: 0.4, mass: 1.0,
+  id: "basic_crawler", displayName: "Groveller", tier: "basic",
+  presentation: { modelId: "mdl_groveller", scale: 1, hitFlashColor: "#ffffff" },
+  stats: {
+    maxHealth: 24, damage: 6, moveSpeed: 3.0,
+    capsule: { radius: 0.4, height: 1.2 },
+    armorDR: 0, resistances: {}, poise: 0, knockbackResist: 0,
+  },
   behaviours: [
-    { key: "seek_player", params: {} },
-    { key: "contact_damage", params: { cooldownS: 0.8 } },
+    { key: "pursue_melee", params: {} },
   ],
-  attack: null,
-  xpValue: 3, essenceValue: 1, dropTableId: null,
-  element: "Physical", tags: ["ground"], isFlier: false, spawnWeight: 1.0,
+  attack: { kind: "melee", windupS: 0.35, requiresTelegraph: false },
+  drops: { xpOrbCount: 1, essenceDropChance: 1.0 },
+  xpValue: 3, essenceValue: 1,
+  spawn: { spawnCost: 1, spawnWeight: {}, unlockAtRunTimeS: 0 },
+  flags: {
+    contactDamage: false, selfDetonates: false, elitePromotable: true,
+    countsTowardConcurrency: true, isBoss: false, ccImmune: "none",
+  },
 }
 ```
 
-**Validation rules that must fail.** Missing required stats; `maxHealth ≤ 0`; `moveSpeed < 0`; `radiusM ≤ 0`; an unknown `behaviours[].key` (R-18.16); a `behaviours[]` entry whose `params` fail that module's own schema; `attack` present with `cadence ≤ 0` or `rangeM ≤ 0`; `attack.kind="projectile"` without `projectileSpeed`; `attack` absent while a `contact_damage` module is present *and* `contactDamage` is 0 (a contact module that can never deal damage); `tier="elite"|"guardian"|"finalboss"` on an `EnemyDef` (those tiers are produced by §5.8/§5.8a/§5.9, not authored here — the record's tier is its **base** tier); `mass < 0`.
+**Validation rules that must fail.** A record missing any field `06` §2.1 declares; `stats.maxHealth ≤ 0`; `stats.moveSpeed < 0`; `stats.capsule.radius ≤ 0`; `stats.knockbackResist` outside `[0, 0.9]`; `stats.poise < 0`; an unknown `behaviours[].key` (R-18.16); a `behaviours[]` entry whose `params` fail that module's own schema; `attack.windupS < 0`; `attack.kind="ranged"` without `projectile` (resolved via R-5.8); `attack.kind="detonate"` without `fuseS`/`radius`; `attack` absent while a `pursue_melee`/`rush_detonate` module is present (an attacking module that can never deal damage); `flags.contactDamage` true on a `tier` other than `explosive` (R-3.10); `flags.selfDetonates` true on a `tier` other than `explosive` (R-11.10); `tier` of `"elite"|"guardian"|"finalboss"` on an authored `EnemyDef` (those tiers are produced by §5.8/§5.8a/§5.9, not authored here — the record's `tier` is its **base** tier); an `xpValue`/`essenceValue` pair that disagrees with the R-9.1 row for `tier`; a `spawn.spawnWeight` key that is not an R-11.16 region column.
 
-**Must resolve.** Every `behaviours[].key` → a registered behaviour module; `dropTableId` → a `DropTable` (§5.14); `attack.statusApplications[].kind` → a `StatusDef` (§5.6); the enemy id → every reference in `SummonDef.summonEnemyDefId` (§5.2) and every spawn-director pool (§5.12 / `06` §7).
+**Must resolve.** Every `behaviours[].key` → a registered behaviour module; `drops.lootTableId` → a `DropTable` (§5.14); `attack.projectile` → an `AbilityDef` (§5.2); the enemy id → every reference in `SummonDef.summonEnemyDefId` (§5.2) and every spawn-director pool (§5.12 / `06` §7); `presentation.modelId` → an `ObjectSpec` (§5.18.4).
 
 ### 5.8 EliteModifier (`elite-modifiers/`)
 
-Owned by `06` §6 (R-12.3 elite promotion, R-12.4 elite modifiers). An elite modifier **composes** onto a base `EnemyDef`; elites are not authored as enemy records — they are authored as `EliteDef` records (§5.8a), which reference both the base archetype and this modifier. The modifier is a stat multiplier plus an optional added behaviour and drop escalation.
+**Owned by `06` §6.2.** `06` §6.2 is the definition site of the `EliteModifierDef` record and of the MVP modifier pool (`MVP_ELITE_MODIFIERS`): the record is `{ id, kind, params }`, where `kind` is `"stat" | "aura" | "onDeath" | "behaviourOverride"` and `params` is the modifier-type-specific bag (`Record<string, number | string>`) the generic applier reads. Per `AGENTS.md` §1 ("shared artifacts have exactly one owner… the owner wins and the consumers conform"), this section does not restate that shape in a second, drifting copy — the record is **cited**. **Read `06` §6.2 for the field set, the `kind` union and the pool.**
 
-```ts
-interface EliteModifierDef {
-  id: string;                        // e.g. "elite_swift", "elite_armored", "elite_volatile"
-  name: string;                      // UI: the prefix shown on the elite's name
-  modelTintOverride: string | null;  // presentation; default null
-  scaleMult: number;                 // default 1.15; presentation size (10-presentation)
-  statMultipliers: {                 // applied to the base def's stats (R-12.3)
-    maxHealth?: number;              // × ; default ELITE_HEALTH_MULT
-    moveSpeed?: number;              // × ; default 1
-    contactDamage?: number;          // × ; default ELITE_DAMAGE_MULT
-    mass?: number;                   // × ; default 1
-  };
-  addedBehaviours: BehaviourModule[];// default []; appended to the base stack
-  addedStatusApplications: StatusApplication[];  // default []; e.g. shock on hit
-  dropEscalation: {                  // R-12.4 / R-9.3 reward bump
-    xpMultiplier: number;            // × ; default ELITE_XP_MULT
-    essenceMultiplier: number;       // × ; default ELITE_ESSENCE_MULT
-    guaranteedDropTableId: DropTableId | null;   // default null
-  };
-  minSpawnTier: EnemyTier;           // the earliest tier a modifier may appear on (06 §6.3)
-  exclusiveTags: string[];           // modifiers that cannot co-occur (pairwise exclusion) (06 §6.4)
-}
-```
+An elite modifier **composes** onto a base `EnemyDef`; elites are not authored as enemy records — they are authored as `EliteDef` records (§5.8a), which reference both the base archetype and this modifier. §1 of this document still applies its four jobs to `elite-modifiers/` (validation, loading, registry, versioning), and where this section must name a field it uses the name and type `06` §6.2 declares — never a rename and never a parallel field with the same meaning.
 
-**Example record** — `elite-modifiers/data/elite_volatile.ts`:
+**Example record** — `elite-modifiers/data/mod_volatile.ts`, the `06` §6.2 pool entry `mod_volatile` verbatim (the id namespace is `mod_*`, not `elite_*` — the id *is* the modifier, and an `elite_*` prefix would collide with the §5.8a type namespace):
 
 ```ts
 {
-  id: "elite_volatile", name: "Volatile", modelTintOverride: "tint_ember",
-  scaleMult: 1.2,
-  statMultipliers: { maxHealth: 2.5, moveSpeed: 1.05, contactDamage: 1.4, mass: 1.3 },
-  addedBehaviours: [{ key: "explode_on_death", params: { radiusM: 2.5, damage: 18 } }],
-  addedStatusApplications: [],
-  dropEscalation: { xpMultiplier: 3, essenceMultiplier: 2, guaranteedDropTableId: "dt_elite_common" },
-  minSpawnTier: "basic", exclusiveTags: ["elite_static"],
+  id: "mod_volatile", kind: "onDeath",
+  params: { radiusM: 3.5, damageFrac: 0.5, element: "Fire" },
 }
 ```
 
-**Validation rules that must fail.** Any `statMultipliers` value `≤ 0`; `scaleMult ≤ 0`; an unknown `addedBehaviours[].key`; `dropEscalation.xpMultiplier < 1`; `minSpawnTier` one of the spawn-only tiers `elite|guardian|finalboss` (a modifier cannot require a tier that only modifiers produce); a modifier whose `exclusiveTags` names itself.
+**Validation rules that must fail.** A record missing any field `06` §6.2 declares; a `kind` outside the four-member union `stat|aura|onDeath|behaviourOverride`; a `params` value whose type is not `number | string`; a `params` bag that does not satisfy the schema of its own `kind` (e.g. `kind="stat"` with no recognised stat key); an id already claimed by an `EliteDef` (§5.8a) or an `EnemyDef` (§5.7) — one id namespace, one kind.
 
-**Must resolve.** `addedBehaviours[].key` → a behaviour module; `guaranteedDropTableId` → a `DropTable`; `addedStatusApplications[].kind` → a `StatusDef`; every `exclusiveTags` member → another `EliteModifierDef`; the spawn director (`06` §7) asserts at least one modifier whose `minSpawnTier` permits the region's first elite.
+**Must resolve.** Every `id` in the `06` §6.2 pool → the `EliteDef.modifierPool` (§5.8a) and `RegionDef.eliteModifierPool` (§5.16) entries that draw it; every `params.element` → an `Element`; the spawn director (`06` §7) asserts the active region's eligible pool is non-empty (R-16.4, `06` §6.2 selection).
 
 ### 5.8a Elite (`elites/`)
 
-Owned by `06` §6 (R-11.1 elite types, R-11.3 one-modifier composition, R-11.18 elite tuning). Two elite **types** exist in the MVP (R-11.1): the promoted kind and the fixed kind. §5.7 forbids a `tier` of `elite` on an `EnemyDef` and §5.8's modifier carries only *multipliers*, so neither schema can express an elite whose identity is **absolute** stats — the fixed elite (`06` §6.3, `elite_stormshell`). `EliteDef` is that missing record: it names a base archetype, applies exactly one active `EliteModifierDef` where the type is promoted, and binds the type's own stat identity.
+Owned by `06` §6 (R-11.1 elite types, R-11.3 one-modifier composition, R-11.18 elite tuning). Two elite **types** exist in the MVP (R-11.1): the promoted kind and the fixed kind. §5.7 forbids a `tier` of `elite` on an `EnemyDef` and §5.8's modifier is `06` §6.2's `{ id, kind, params }`, whose `kind` values (`stat|aura|onDeath|behaviourOverride`) adjust a base archetype relative to itself, so neither schema can express an elite whose identity is **absolute** stats — the fixed elite (`06` §6.3, `elite_stormshell`). `EliteDef` is that missing record: it names a base archetype, applies exactly one active `EliteModifierDef` where the type is promoted, and binds the type's own stat identity.
 
 The two MVP kinds differ in exactly one respect — where the numbers come from — and that difference is carried by `statMode`, not by two record types. A **promoted** elite derives its stats from the base archetype scaled by its modifier (R-11.18); a **fixed** elite declares them absolutely in `baseStatOverride` (R-11.18) and needs no modifier.
 
@@ -823,7 +758,7 @@ interface EliteDef {
   expectedModifierId?: string;       // → EliteModifierDef (R-11.3); MVP authors one per type
 
   // Both modes.
-  behaviours: BehaviourModule[];     // default []; appended to the base archetype's stack
+  behaviours: BehaviourRef[];        // default []; appended to the base archetype's stack
   dropEscalation: {                  // R-12.4 / R-9.3 reward bump; elite tier rows (R-9.1)
     xpMultiplier: number;            // × ; default ELITE_XP_MULT
     essenceMultiplier: number;       // × ; default ELITE_ESSENCE_MULT
@@ -859,7 +794,7 @@ interface EliteDef {
 {
   id: "elite_alpha", displayName: "Alpha",
   baseEnemyDefId: "grunt_melee", statMode: "promoted",
-  expectedModifierId: "elite_volatile",
+  expectedModifierId: "mod_volatile",
   behaviours: [],
   dropEscalation: { xpMultiplier: 3, essenceMultiplier: 2,
                     guaranteedDropTableId: "dt_elite_common" },
@@ -868,7 +803,7 @@ interface EliteDef {
 }
 ```
 
-**Validation rules that must fail.** `isElite` not `true`; `baseEnemyDefId` naming a def whose `tier` is not `basic` (an elite composes onto a base archetype, never onto another elite, boss or guardian); `statMode="fixed"` without `baseStatOverride` (and the converse: `statMode="promoted"` carrying one); any `baseStatOverride` value `≤ 0`; `statMode="promoted"` without `expectedModifierId`; `expectedModifierId` naming a modifier whose `minSpawnTier` is one of the spawn-only tiers `elite|guardian|finalboss`; an unknown `behaviours[].key` (R-18.16); a `behaviours[]` entry whose `params` fail that module's schema; `dropEscalation.xpMultiplier < 1` or `essenceMultiplier < 1`; `presentation.scale ≤ 0`; a `presentation.hitFlashColor` or `outlineId` equal to the base archetype's (R-11.1 readability — "an elite that reads as a normal enemy is a defect", `06` §6.4); **more than one active modifier**, which is the R-11.3 constraint — a record that tries to compose two modifiers fails here rather than at run time.
+**Validation rules that must fail.** `isElite` not `true`; `baseEnemyDefId` naming a def whose `tier` is not `basic` (an elite composes onto a base archetype, never onto another elite, boss or guardian); `statMode="fixed"` without `baseStatOverride` (and the converse: `statMode="promoted"` carrying one); any `baseStatOverride` value `≤ 0`; `statMode="promoted"` without `expectedModifierId`; `expectedModifierId` naming an id absent from the `06` §6.2 pool (`MVP_ELITE_MODIFIERS`); an unknown `behaviours[].key` (R-18.16); a `behaviours[]` entry whose `params` fail that module's schema; `dropEscalation.xpMultiplier < 1` or `essenceMultiplier < 1`; `presentation.scale ≤ 0`; a `presentation.hitFlashColor` or `outlineId` equal to the base archetype's (R-11.1 readability — "an elite that reads as a normal enemy is a defect", `06` §6.4); **more than one active modifier**, which is the R-11.3 constraint — a record that tries to compose two modifiers fails here rather than at run time.
 
 **Must resolve.** `baseEnemyDefId` → an `EnemyDef` (§5.7); `expectedModifierId` → an `EliteModifierDef` (§5.8); `behaviours[].key` → a behaviour module; `dropEscalation.guaranteedDropTableId` → a `DropTable` (§5.14); every elite id → the spawn director's elite pool (`06` §7) and the statistics/unlock records that count elite kills. The registry asserts the R-11.1 minimum: **at least two distinct `EliteDef` records**, at least one of each `statMode`, so the MVP's two elite types are both authorable and neither kind is reachable only by accident.
 
@@ -1062,7 +997,7 @@ interface RegionDef {
     { enemyDefId: "grunt_melee", weight: 3 },
     { enemyDefId: "ranged_spitter", weight: 1 },
   ],
-  eliteModifierPool: ["elite_swift", "elite_volatile"],
+  eliteModifierPool: ["mod_volatile", "mod_warded"],
   hazardIds: ["hazard_thorn_patch"],
   dropTableId: "dt_region_verdant",
   gate: { kind: "boss", bossId: "guardian_verdant", nextRegionId: null },
@@ -1218,7 +1153,7 @@ interface DropEntry {
 
 **Validation rules that must fail.** Empty `entries`; `rollCount < 1`; `emptyWeight < 0`; any `weight ≤ 0`; `amount ≤ 0`; an `item` entry without a `rarity` outside the four; `emptyWeight` present alongside `guaranteed` (a guaranteed table with a "nothing" weight is contradictory — reported as an error).
 
-**Must resolve.** The table id → every `EnemyDef.dropTableId`, `EliteModifierDef.dropEscalation.guaranteedDropTableId`, `BossDef.dropTableId`, `RegionDef.dropTableId`. Every `item` rarity → the four-member set; a drop table is reachable iff at least one record references it (an orphan table is a warning).
+**Must resolve.** The table id → every `EnemyDef.drops.lootTableId`, `EliteModifierDef.dropEscalation.guaranteedDropTableId`, `BossDef.dropTableId`, `RegionDef.dropTableId`. Every `item` rarity → the four-member set; a drop table is reachable iff at least one record references it (an orphan table is a warning).
 
 ### 5.15 PermanentUpgrade (`meta-upgrades/`)
 
@@ -2244,7 +2179,7 @@ Each item below is a field or type this document had to name because a sibling d
 4. **`UpgradeEffect.essence`** (a dedicated effect member) — the R-9.11 `fallback_essence` upgrade grants Essence, which the current `04` §7.3 union cannot express without overloading `heal`. **Owner: `04`.** **Still open — re-verified:** `04:478-486`'s union has no `essence` member, while `04:547,597` name `fallback_essence`.
 5. ~~**`AbilityDef.charges`** — `04` §2.2/Deferred discusses charges; this document makes it a field with default 1. **Owner: `04`.**~~ **WITHDRAWN 2026-10-30 — FALSE DEFECT.** `04` **does** declare the field, as a field-table row with the identical default: `04:60` reads ``| `charges` | integer | count | `1` | charged-cooldown abilities `[DEFAULT]` (minimal; MVP uses 1) |``. The claim "the sibling's field table never named it" is false. Had this been actioned, `04` would have gained a second `charges` declaration — a duplicate field under a second owner. No action for any worker. (`REVIEW-FINDINGS.md` §5.2 records the same rejection independently.)
 6. **`UltimateDef.bossCcImmuneSafe`** — R-5.15 requires an ultimate to declare its boss-CC interaction, but no field expresses it. **Owner: `01`/`04`.** **Still open — re-verified:** `grep -rn 'bossCcImmuneSafe' docs/design/` returns hits **only in this document** (356, 378, 382), so neither `01` nor `04` declares it.
-7. **`EnemyDef.eliteTierGate`** — `06` §6 permits elite promotion per tier but the `EnemyDef` field that gates it is unnamed. **Owner: `06`.** **Still open — re-verified:** `grep -n 'eliteTierGate\|eliteTier' docs/design/06-enemies-bosses.md` → 0 matches.
+7. **`EnemyDef.eliteTierGate` — WITHDRAWN 2026-11-01 (M5-T10 / F4).** This entry previously recorded the field as an open gap whose owner was `06`. It was not a gap: `06` §2.1 is the owner of the `EnemyDef` field set and has **never** declared an `eliteTierGate` (re-verified: `grep -n 'eliteTierGate\|eliteTier' docs/design/06-enemies-bosses.md` → 0 matches). The field existed **only in this document's §5.7 restatement** — i.e. the consumer invented a field and then filed the owner as being behind on it. `AGENTS.md` §1 forbids exactly this ("never widen the owned artifact just to satisfy one consumer"), so §5.7's restatement was deleted and `eliteTierGate` with it. Elite tier-gating is `06` §6's to declare if it wants one; if it does, `06` §2.1 gains the field and this document cites it. No action for any worker; no owner is behind.
 8. ~~**`BossMoveDef.spawnsHazardId`** — `06` §9.2's moves can drop environmental hazards (boss summons the arena's hazard) but no field carries it. **Owner: `06`.**~~ **WITHDRAWN 2026-10-30 — FALSE DEFECT, restated as a naming divergence.** The sentence "no field carries it" is false: `06:657` declares `spawnsHazard?: HazardHook;        // e.g. slamZone (R-12.8)` — the capability **is** carried. The genuine defect is a **name and type divergence**, not an absence: this document declares `spawnsHazardId?: HazardId | null` (§5.10) while `06` declares `spawnsHazard?: HazardHook`. `HazardHook` and `HazardId` are different types — this document itself uses `HazardHook` for `WaveDef.hazardHooks`. **Reopened as item 18 below** with the correct framing; the fix is a reconciliation between `06` and this document, not the addition of a second field.
 9. **`DropTableDef` / `DropEntry`** — `01` §9 and `06` name drop behaviour but never name the *table* type; `dropTableId`/`dropEscalation` fields on enemies/elites/bosses/regions need a target. **Owner: `01`/`06`.** Also decide whether XP/Essence values stay on the enemy record (this document's assumption) or move into the drop table — they are currently duplicated conceptually. **Still open — re-verified:** `grep -rn 'DropTableDef\|DropEntry' docs/design/01-core-rules.md docs/design/06-enemies-bosses.md` → 0 matches.
 10. **`RegionDef.entryProfile.enemyStatScale` / `playerLevelTarget`** — R-15.6 requires per-region scaling; `07` §2 names the region fields but not the scaling sub-object. **Owner: `07`.** **Still open — re-verified:** `grep -n 'enemyStatScale\|playerLevelTarget\|entryProfile' docs/design/07-world-stages.md` → 0 matches.

@@ -64,11 +64,12 @@ import {
   WORLD_FIELD_PLACEMENT,
   WORLD_FIELD_FOLD_ORDER,
   WORLD_FOLD_STEP_ORDER,
-  hashedFieldsFor,
+  foldFieldNamesFor,
   type ClassifiedWorldField,
   type WorldFieldPath,
   type WorldFoldStep,
 } from "./hashed-fields";
+import { STORE_STATUS } from "./store-construction";
 
 /**
  * The player progression view `R-16.5` step 4 hashes, and the shape the lab
@@ -102,6 +103,18 @@ function asHashableStore(value: unknown): HashableStore | undefined {
     return undefined;
   }
   return candidate as HashableStore;
+}
+
+/**
+ * Say *why* a declared store is missing, so the failure above is actionable: an
+ * absent entry and a present-but-unhashable one are different bugs with different
+ * fixes, and a message that named only the first would send a reader looking in
+ * the wrong place.
+ */
+function describeMissing(storeName: string, raw: unknown): string {
+  if (raw === undefined) return `"${storeName}" is not in world.stores.byName`;
+  if (raw === null) return `"${storeName}" is null, not a store`;
+  return `"${storeName}" is present but exposes no { slots(), get() } pair`;
 }
 
 /**
@@ -279,11 +292,58 @@ export function stateHash(world: World): bigint {
     if (step === "stores") {
       // 2. every component store, in 02 §4.4 order, ascending entity index
       // inside, hashing only fields the per-store manifest declares =hashed.
+      //
+      // **The loop distinguishes a REQUIRED store from an OWED one (M5-T8, F1).**
+      // It previously read
+      //     if (store === undefined) continue;
+      // and that single line was the defect: `02` §7.4.1 declares 21 of 21 stores
+      // and marks 19 `=hashed`, but only four were ever constructed, so the fold
+      // silently covered a quarter of its declared domain. `Boss` was the
+      // instance M5's gate exposed; the defect was the silent skip.
+      //
+      // `STORE_STATUS` (`sim/hash/store-construction`) classifies every
+      // `HASH_STORE_ORDER` entry as `"built"` or `"owed"`, and its
+      // `satisfies Record<StoreName, …>` makes a new store a compile error until
+      // it is classified — so the set cannot widen unnoticed:
+      //
+      // - **`"built"`** — the world must construct it. An absent or malformed
+      //   store **throws**. This is F1's defect class closed loudly: a store
+      //   declared hashed and expected to exist can no longer vanish in silence.
+      // - **`"owed"`** — declared `=hashed` by `02` §7.4.1 but not yet built,
+      //   because the system that would populate it is a later milestone's. The
+      //   skip is **deliberate and visible**, and `OWED_STORES` names the
+      //   milestone that owes it — `02` §7.4.1's own requirement that the gap be
+      //   *"named, checked"* rather than silent.
+      //
+      // `STORE_STATUS` decides only what a **missing** store means. A store that
+      // is present and foldable is always folded, whatever its classification:
+      // `"built"` says the world must have it, `"owed"` says the world need not
+      // (yet) have it — neither says "do not fold it if it is there". That
+      // distinction matters for the D-H1 coverage gate
+      // (`tests/unit/sim/hash/hashed-coverage.test.ts`), which installs a
+      // synthetic store for every `=hashed` manifest field — including fields
+      // whose real store is still owed — to prove the manifest and the fold
+      // agree. Skipping a *present* owed store would make that gate unsatisfiable
+      // and would also mean a milestone that built the store early got no hash
+      // coverage for it.
       for (const storeName of HASH_STORE_ORDER) {
-        const store = asHashableStore(world.stores.byName.get(storeName));
-        if (store === undefined) continue;
+        const raw = world.stores.byName.get(storeName);
+        const store = asHashableStore(raw);
+        if (store === undefined) {
+          if (STORE_STATUS[storeName] === "owed") continue; // declared gap, see OWED_STORES
+          throw new TypeError(
+            `stateHash: store "${storeName}" is classified "built" in STORE_STATUS ` +
+              `(sim/hash/store-construction) and declared =hashed in HASHED_FIELDS ` +
+              `(02 §7.4.1), but the world has no such store — the fold would ` +
+              `silently skip it (${describeMissing(storeName, raw)}). ` +
+              `Build it in createM2ComponentStores, or — if the system that would ` +
+              `populate it is a later milestone's — classify it "owed" in ` +
+              `STORE_STATUS and name the owning milestone in OWED_STORES, so the ` +
+              `gap is declared rather than silent.`,
+          );
+        }
         hash = fnv1a64String(hash, storeName);
-        hash = foldStore(hash, store, hashedFieldsFor(storeName));
+        hash = foldStore(hash, store, foldFieldNamesFor(storeName));
       }
       continue;
     }

@@ -85,10 +85,14 @@ export type { BossRewardResult, BossRewardState, BossRunOutcome } from "./boss-r
 export {
   BOSS_SYSTEM_ORDER,
   BOSS_SYSTEM_PHASE_MASK,
+  BOSS_ROW_FIELDS,
+  BOSS_DESIGN_ROW_NAMES,
+  BOSS_ROW_REACHES_DESIGN_NAMES,
   BossSystem,
   armEncounterMechanics,
   bossDefById,
   bossEncountersFor,
+  bossStoreFor,
   bossWorldViewFor,
   raiseSummonBurst,
   reapSummonLedger,
@@ -96,4 +100,7 @@ export {
   stepBossEncounters,
   worldEnemiesAliveFor,
 } from "./boss-system";
-export type { BossEncounter, BossSummonLedger } from "./boss-system";
+export type { BossEncounter, BossSummonLedger, BossRowField, BossStoreHost } from "./boss-system";
+
+export { BossStore } from "./boss-store";
+export type { BossRow } from "./boss-store";

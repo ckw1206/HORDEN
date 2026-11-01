@@ -25,6 +25,14 @@ artifacts/
 .sdd/
 .work/
 .opencode/
+# `.agents/` — agent worktrees and scratch. A git worktree placed here is a second
+# checkout of the repo *inside* the repo: without this line `git status` shows its
+# whole tree as untracked and `pnpm run test` runs its suite as well as this one.
+# Measured during M5, after a leftover M4 review worktree at
+# `.agents/worktrees/m4-review-lead` (commit a5f7f1f) did exactly that: 147 test
+# files became 443, 1428 tests became 4175. The vitest `exclude` below is the
+# second half of the guard.
+.agents/
 
 # secrets and local env
 .env

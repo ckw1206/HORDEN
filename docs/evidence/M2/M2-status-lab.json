@@ -10,15 +10,15 @@
   "checkpoints": [
     {
       "tick": 0,
-      "hash": "0x1a8410bb444c4dc5"
+      "hash": "0x11a7ec2798b482b8"
     },
     {
       "tick": 60,
-      "hash": "0x4c765ec4322785ab"
+      "hash": "0x2ff43bdf2aebe30a"
     },
     {
       "tick": 120,
-      "hash": "0xbb02890d2773eb8a"
+      "hash": "0xa59acc4b7af177d3"
     }
   ]
 }

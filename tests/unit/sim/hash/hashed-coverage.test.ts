@@ -46,8 +46,11 @@ import type { InputFrame } from "@/core/input";
 import { AoSStore } from "@/sim/ecs";
 import {
   HASHED_FIELDS,
+  STORE_EXTRA_ROW_FIELDS,
+  STORE_ROW_FIELD_NAMES,
   WORLD_FIELD_PLACEMENT,
   WORLD_FOLD_STEP_ORDER,
+  foldFieldNamesFor,
   stateHash,
   type ClassifiedWorldField,
   type WorldMemberPlacement,
@@ -164,6 +167,22 @@ const STORE_FIELD_MUTATIONS: Readonly<Record<string, FieldMutation>> = {
   "Boss.phaseIndex": { base: 1, mutated: 2 },
   "Boss.moveIndex": { base: 1, mutated: 2 },
   "Boss.telegraphPhase": { base: 1, mutated: 2 },
+  // The ten FSM fields `BOSS_ROW_FIELDS` declares beyond `02` §4.4's four. The
+  // fold reads all fourteen (they each decide a later tick: `06` §10.3 requires
+  // the whole FSM state for a reproducible replay), so the coverage gate must
+  // mutate all fourteen — otherwise the ten extra are declared hashed and read by
+  // the fold with nothing proving the hash actually sees them. These are keyed by
+  // their ROW names, matching `STORE_EXTRA_ROW_FIELDS`.
+  "Boss.health": { base: 1, mutated: 2 },
+  "Boss.maxHealth": { base: 1, mutated: 2 },
+  "Boss.stateTicksLeft": { base: 1, mutated: 2 },
+  "Boss.deathTicksLeft": { base: 1, mutated: 2 },
+  "Boss.enraged": { base: false, mutated: true },
+  "Boss.movePhase": { base: 1, mutated: 2 },
+  "Boss.moveTicksLeft": { base: 1, mutated: 2 },
+  "Boss.moveTicksTotal": { base: 1, mutated: 2 },
+  "Boss.moveCooldowns": { base: [1], mutated: [2] },
+  "Boss.selectedMoves": { base: ["a"], mutated: ["b"] },
 
   "Target.targetHandle": { base: 1, mutated: 2 },
   "Target.lockedAt": { base: 1, mutated: 2 },
@@ -259,11 +278,25 @@ function installStore(world: World, storeName: string, row: Record<string, unkno
 }
 
 /**
- * The row a store's fold needs: every manifest field for that store, drawn from
- * `STORE_FIELD_MUTATIONS`'s `base` value — except `overrideField`, which takes
- * `overrideValue`. Building the row from the manifest (not a hand-written list)
- * means a field added to `HASHED_FIELDS` is present here automatically, and its
- * missing mutator is caught by the coverage assertion below.
+ * The row a store's fold needs: every field the fold reads for that store, drawn
+ * from `STORE_FIELD_MUTATIONS`'s `base` value — except `overrideField`, which
+ * takes `overrideValue`. Building the row from the resolver (not a hand-written
+ * list) means a field added to `HASHED_FIELDS` is present here automatically, and
+ * its missing mutator is caught by the coverage assertion below.
+ *
+ * **`foldFieldNamesFor`, not `HASHED_FIELDS` directly.** A store's manifest may
+ * spell its field names in the rulebook's vocabulary while the store's rows carry
+ * implementation names — `Boss` is the case: `02` §4.4 names the row's four
+ * members `phaseFsmState`/`moveIndex`/`telegraphPhase`, `boss-fsm` carries
+ * `state`/`currentMoveId`/`telegraphEmitted`, and `BOSS_ROW_FIELDS` declares ten
+ * more that decide later ticks. `foldFieldNamesFor` is the resolver the fold
+ * itself uses, so a fixture built from it is the row the fold actually reads.
+ * Building rows from `HASHED_FIELDS` instead made this test assert that the fold
+ * reads names **no production row has** — the fixture disagreed with the store it
+ * stood in for.
+ *
+ * `overrideKey` is a `"Store.field"` mutator-registry key; the row property it
+ * sets is that key's field name resolved to row vocabulary.
  */
 function manifestRow(
   storeName: keyof typeof HASHED_FIELDS,
@@ -271,27 +304,81 @@ function manifestRow(
   overrideValue: unknown,
 ): Record<string, unknown> {
   const row: Record<string, unknown> = {};
-  for (const field of HASHED_FIELDS[storeName]) {
-    if (field === overrideField) {
+  // Walk the fold's own resolver, so the row this fixture builds is exactly the
+  // row `stateHash` will read: `foldFieldNamesFor` returns row-vocabulary names
+  // (manifest names translated through the store's mapping, plus any extra row
+  // fields the store's own manifest declares).
+  const rowFields = foldFieldNamesFor(storeName);
+  // The mutator registry is keyed by the MANIFEST's declared names (its
+  // `REQUIRED_STORE_FIELDS` set is derived from `HASHED_FIELDS`), so a
+  // design-named field and an extra row field are looked up under different keys.
+  // `bossRowFieldToRegistryKey` maps a row field back to the key that covers it.
+  for (const field of rowFields) {
+    const key = registryKeyFor(storeName, field);
+    // `overrideField` arrives from the caller as a BARE field name (the `it.each`
+    // key is `"Store.field"` and the caller slices the `"Store."` prefix off),
+    // while `key` here is the full `"Store.field"` registry key. Comparing the two
+    // directly never matched, so the override was silently dropped and both worlds
+    // were built with identical rows — the test then reported "the hash did not
+    // change" for a field it had never actually mutated. Compare the key's field
+    // half, and resolve through the ROW name so a two-vocabulary store still
+    // matches: for `Boss` the registry says `phaseFsmState` and the row says
+    // `state`.
+    const keyField = key.slice(key.indexOf(".") + 1);
+    if (keyField === overrideField || field === overrideField) {
       row[field] = overrideValue;
       continue;
     }
-    const entry = STORE_FIELD_MUTATIONS[`${storeName}.${field}`];
+    const entry = STORE_FIELD_MUTATIONS[key];
     if (entry === undefined) continue; // the coverage assertion flags this
     row[field] = entry.base;
   }
   return row;
 }
 
+/**
+ * The `"Store.field"` mutator-registry key that covers a given **row** field.
+ *
+ * A row field is either an extra row field the store's manifest declares (which
+ * the registry keys by its own name) or a manifest field translated into row
+ * vocabulary (which the registry keys by the manifest's name — the design's
+ * spelling). Resolving in this one place keeps `manifestRow` and
+ * `REQUIRED_STORE_FIELDS` talking about the same key set.
+ */
+function registryKeyFor(storeName: keyof typeof HASHED_FIELDS, rowField: string): string {
+  const extra = STORE_EXTRA_ROW_FIELDS[storeName];
+  if (extra !== undefined && extra.includes(rowField)) return `${storeName}.${rowField}`;
+  const declared = HASHED_FIELDS[storeName];
+  if ((declared as readonly string[]).includes(rowField)) return `${storeName}.${rowField}`;
+  const mapping = STORE_ROW_FIELD_NAMES[storeName];
+  const designName = mapping
+    ? Object.keys(mapping).find((design) => mapping[design] === rowField)
+    : undefined;
+  return `${storeName}.${designName ?? rowField}`;
+}
+
 const HASH_STORE_NAMES = Object.keys(HASHED_FIELDS) as (keyof typeof HASHED_FIELDS)[];
 
 /**
- * Every `"Store.field"` the manifest classifies as hashed — the set the mutator
- * registry must cover. Derived from `HASHED_FIELDS`, so adding a field to the
- * manifest adds it here with no test edit.
+ * Every `"Store.field"` the fold actually READS — the set the mutator registry
+ * must cover, and the set the `it.each` mutation cases drive.
+ *
+ * Derived from `foldFieldNamesFor`, the fold's own resolver, and keyed through
+ * `registryKeyFor`. Two derivations were possible and they differ for a
+ * two-vocabulary store:
+ *
+ * - from `HASHED_FIELDS`: covers only the names `02` §7.4.1 declares — for
+ *   `Boss`, `02` §4.4's four. It does **not** cover the ten FSM fields
+ *   `BOSS_ROW_FIELDS` adds, which the fold reads and which each decide a later
+ *   tick.
+ * - from `foldFieldNamesFor`: covers exactly what the fold reads.
+ *
+ * This uses the second, so a field the fold reads cannot go unmutated. That is
+ * the property `AGENTS.md` §4 states as *"any value that differs between two runs
+ * of the same seed is a defect"* — an unfolded field is precisely such a value.
  */
 const REQUIRED_STORE_FIELDS: readonly string[] = HASH_STORE_NAMES.flatMap((store) =>
-  HASHED_FIELDS[store].map((field) => `${store}.${field}`),
+  foldFieldNamesFor(store).map((rowField) => registryKeyFor(store, rowField)),
 );
 
 /**
@@ -356,11 +443,10 @@ describe("sim/hash: every field classified =hashed is actually folded (D-H1)", (
     expect(h1, `${key} reaches the hash but mutating it does not change it`).not.toBe(h0);
   });
 
-  it("the mutation set covers exactly the hashed classifications, no extras", () => {
-    // Guards the other direction (`AGENTS.md` §6): a mutator for a field the
-    // manifest does not classify hashed would be a stale artifact, and a
-    // `=hashed` field that is somehow not in the required set would be a hole in
-    // the derivation above.
+  it("the mutation set covers exactly the fields the fold reads, no extras", () => {
+    // Guards the other direction (`AGENTS.md` §6): a mutator for a field the fold
+    // does not read would be a stale artifact, and a field the fold reads with no
+    // mutator would be a hole in the derivation above.
     const storeKeys = Object.keys(STORE_FIELD_MUTATIONS).sort();
     expect(storeKeys).toEqual([...REQUIRED_STORE_FIELDS].sort());
     const worldKeys = Object.keys(WORLD_MUTATIONS).sort();

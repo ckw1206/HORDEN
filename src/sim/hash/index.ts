@@ -5,6 +5,14 @@
  */
 export { stateHash, type Progression } from "./state-hash";
 export {
+  STORE_STATUS,
+  OWED_STORES,
+  requiredStores,
+  owedStores,
+  type StoreStatus,
+  type ClassifiedStoreName,
+} from "./store-construction";
+export {
   HASH_STORE_ORDER,
   HASHED_FIELDS,
   WORLD_FIELD_PLACEMENT,
@@ -20,6 +28,10 @@ export {
   RUN_STATE_PLACEMENT,
   RUN_STATE_PLACEMENT_COMPLETE,
   hashedFieldsFor,
+  hashedRowFieldsFor,
+  foldFieldNamesFor,
+  STORE_ROW_FIELD_NAMES,
+  STORE_EXTRA_ROW_FIELDS,
   type HashedStoreName,
   type HashedWorldField,
   type HashedRunProgressionField,

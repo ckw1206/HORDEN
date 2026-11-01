@@ -23,7 +23,7 @@ import type { SessionPhase } from "@/core/content-enums";
 import type { InputFrame } from "@/core/input";
 import type { Sim } from "@/sim";
 import { ORDER_GAP, REGISTRY, maskIncludes } from "@/sim/systems/registry";
-import { BOSS_SYSTEM_ORDER, BOSS_SYSTEM_PHASE_MASK, BossSystem } from "@/sim/boss";
+import { BOSS_SYSTEM_ORDER, BOSS_SYSTEM_PHASE_MASK, BossStore, BossSystem } from "@/sim/boss";
 
 /** Find a registered descriptor by id from the live table. */
 function defById(id: string) {
@@ -128,12 +128,43 @@ describe("BossSystem's body is wired to the encounter step", () => {
     expect(BossSystem.needsRender).toBe(false);
   });
 
-  it("running it on a world with no encounter is a no-op, not a throw", () => {
-    // The system reads a per-world encounter list and returns when empty, so a
-    // run before any boss encounter exists is legitimate (see bossEncountersFor).
+  it("running it on a world with no ENCOUNTER is a no-op, not a throw", () => {
+    // The system reads a per-world encounter list and returns when that list is
+    // empty, so a run before any boss encounter exists is legitimate (see
+    // bossEncountersFor).
+    //
+    // The world must still carry a `Boss` STORE, though, and that is M5-T8's
+    // whole point: before the fix, `BossSystem`'s encounters lived in a
+    // module-level `WeakMap` keyed by the world object, so this fake world worked
+    // — and so did a real world whose boss state the `R-16.5` fold could not see.
+    // The state now lives in a store the fold reads, so a world without one is a
+    // loud failure rather than a silently unfolded boss (`sim/boss/boss-store`,
+    // `sim/hash/store-construction`). The *empty encounter list* is still the
+    // legitimate no-op this test is about.
     const fakeSim = {
-      world: { tick: 0, run: { phase: "RUN_ACTIVE", runTimeS: 0 }, rng: {} },
+      world: {
+        tick: 0,
+        run: { phase: "RUN_ACTIVE", runTimeS: 0 },
+        rng: {},
+        stores: { byName: new Map<string, unknown>([["Boss", new BossStore()]]) },
+      },
     } as unknown as Sim;
     expect(() => BossSystem.run(fakeSim, {} as InputFrame)).not.toThrow();
+  });
+
+  it("running it on a world with no Boss STORE throws — the store is mandatory", () => {
+    // The other direction (`AGENTS.md` §6): the no-op above must hold because the
+    // encounter list is empty, NOT because a missing store is tolerated. A world
+    // whose boss state cannot be reached must fail loudly, or an M5 Classic run
+    // would hash as if the boss it ends on were not there.
+    const fakeSim = {
+      world: {
+        tick: 0,
+        run: { phase: "RUN_ACTIVE", runTimeS: 0 },
+        rng: {},
+        stores: { byName: new Map<string, unknown>() },
+      },
+    } as unknown as Sim;
+    expect(() => BossSystem.run(fakeSim, {} as InputFrame)).toThrowError(/Boss/);
   });
 });

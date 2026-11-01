@@ -35,6 +35,7 @@
 import { describe, expect, it } from "vitest";
 import { BOSS_DEFS, BOSS_SUMMON_CAP, type BossDef, type BossPhaseDef } from "@/content/bosses";
 import {
+  BossStore,
   bossEncountersFor,
   raiseSummonBurst,
   reapSummonLedger,
@@ -44,6 +45,7 @@ import {
   type BossEncounter,
 } from "@/sim/boss";
 import { MAX_ENEMIES_ALIVE } from "@/content/balance";
+import { allocHandle } from "@/core/ecs";
 import type { Sim } from "@/sim";
 
 /**
@@ -75,12 +77,23 @@ function testBossDef(bursts: readonly (number | undefined)[]): BossDef {
   } as unknown as BossDef;
 }
 
-/** A minimal `Sim` whose `world` the boss system can read. */
+/**
+ * A minimal `Sim` whose `world` the boss system can read.
+ *
+ * **M5-T8 (F1) update.** The world must now carry a real `Boss` store, because
+ * the encounter lives in it — `startBossEncounter` binds into
+ * `world.stores.byName.get("Boss")`, and `bossStoreFor` **fails loudly** when a
+ * world does not build a store the `R-16.5` manifest declares (the same condition
+ * this file's `stores: { byName: new Map() }` used to satisfy silently). Building
+ * the store here is not test scaffolding around a bug: it is the world shape the
+ * production `createM2ComponentStores()` builds, and a bare world without it is
+ * exactly the declared-but-unbuilt defect M5-T8 closes.
+ */
 function simFor(def: BossDef): { sim: Sim; encounter: BossEncounter } {
   const world = {
     tick: 0,
     run: { phase: "RUN_ACTIVE", runTimeS: 0, outcome: null, runSeed: 1, regionIndex: 0 },
-    stores: { byName: new Map<string, unknown>() },
+    stores: { byName: new Map<string, unknown>([["Boss", new BossStore()]]) },
     rng: { STREAM_SIM: { nextU32: () => 1, nextFloat: () => 0.5 } },
     handles: {
       liveCount: 0,
@@ -89,7 +102,8 @@ function simFor(def: BossDef): { sim: Sim; encounter: BossEncounter } {
     },
   };
   const sim = { world } as unknown as Sim;
-  const encounter = startBossEncounter(world, def, 1, 7);
+  // The boss entity's handle (`R-12.1`, `R-16.7`); the store is handle-keyed.
+  const encounter = startBossEncounter(world, def, 1, 7, allocHandle(1, 0));
   return { sim, encounter };
 }
 
@@ -270,7 +284,14 @@ describe("R-12.12 — the summon burst is executed on a real phase transition", 
     // The defect's other half: the content was authored and validated while
     // nothing read it. This asserts the real records still carry bursts, so the
     // wiring above is not connected to nothing.
-    const withBursts = bossEncountersFor({}).length;
+    // M5-T8 (F1): a fresh world is one that BUILT its `Boss` store and has no
+    // encounter bound in it — `bossEncountersFor` now reads the store rather than
+    // a module-level `WeakMap`, and a world without the store is a loud failure
+    // (the declared-but-unbuilt condition), so `{}` is no longer a legal world.
+    const freshWorld = {
+      stores: { byName: new Map<string, unknown>([["Boss", new BossStore()]]) },
+    };
+    const withBursts = bossEncountersFor(freshWorld).length;
     expect(withBursts).toBe(0); // a fresh world has no encounter (not a placeholder)
 
     const bursts = BOSS_DEFS.flatMap((d) => d.phases.map((p) => p.summonBurstOnEnter)).filter(

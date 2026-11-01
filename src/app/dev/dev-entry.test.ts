@@ -11,6 +11,7 @@
 import { describe, expect, it } from "vitest";
 import { DEV_OVERLAY_MARKER } from "@/ui/debug";
 import { SoAStore } from "@/sim/ecs";
+import { createM2ComponentStores } from "@/sim/combat";
 import {
   buildAllowsOverlay,
   createDebugHost,
@@ -189,7 +190,15 @@ describe("hash-diff view — localises a corrupted field to the right field and 
       dyingUntilTick: -1,
     };
     store.set(3, { ...healthyRow });
-    run.sim.world.stores = { byName: new Map([["Health", store]]) };
+    // Keep every store the real world builds and swap in this hand-made `Health`
+    // store. Replacing the map wholesale with `[["Health", store]]` used to work
+    // because the fold skipped a missing store silently — M5-T8 (F1) made that a
+    // loud failure, so a fixture world must carry the stores a real one does
+    // (`sim/hash/store-construction`). `createM2ComponentStores` is the single
+    // declaration site, so this stays correct as stores are added.
+    const byName = createM2ComponentStores();
+    byName.set("Health", store);
+    run.sim.world.stores = { byName };
 
     const base = buildDebugViewModel(run.sim, null);
     expect(base.diff).toBeNull();
