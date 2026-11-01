@@ -64,7 +64,12 @@ import {
 // constructed **over** the world so `run.phase` has exactly one writer
 // (`R-1.14`: transitions are the only way state changes).
 import { createStageFsm, type StageFsm } from "./stage";
-import { createWorldSessionFsm, type WorldSessionFsm } from "./session";
+import {
+  createTerminationScratch,
+  createWorldSessionFsm,
+  type TerminationScratch,
+  type WorldSessionFsm,
+} from "./session";
 import { VERDANT_REGION_ORDER } from "@/content/maps/verdant_wilds";
 
 /**
@@ -382,6 +387,24 @@ export interface Sim {
    */
   readonly spawnDrainScratch: SpawnDrainScratch;
   /**
+   * The run-termination system's reusable per-tick record (M6 B3): whether the
+   * run has already ended, the outcome it ended with, the frozen `RunResult`, and
+   * the `R-1.11(c)` manual-exit latch.
+   *
+   * **On `Sim`, not `World`, for the same reason as {@link spawnScratch}.** It is
+   * per-tick bookkeeping plus a command latch, not gameplay state: the payload is
+   * `Object.freeze`d and read thereafter (`05` §6.4), and hashing it would put a
+   * `RunResult` object inside the `R-16.5` fold — a value whose contents are
+   * *derived from* fields the fold already reads (`run.runTimeS`, `run.outcome`,
+   * `progression.level`, `stage.regionClearAwards`), so folding it would duplicate
+   * them and make the digest depend on object construction order.
+   *
+   * The `R-7.8` lockout itself is **not** here: it is derived from the player's
+   * `Health` record's `dyingUntilTick`, which the fold already hashes, so a
+   * divergence in the lockout is already visible to the hash.
+   */
+  readonly terminationScratch: TerminationScratch;
+  /**
    * The write-only profiler counters (`13` §11.4, `core/perf`). Occupies `Sim`
    * rather than `World` because it is **not gameplay state** and must never be
    * hashed (`R-16.5` folds the world; a counter that moved the state hash would
@@ -506,6 +529,8 @@ export function createSim(deps: SimDeps): Sim {
     // Allocated once per run, never on the hot path (`AGENTS.md` §4).
     spawnScratch: createSpawnDirectorScratch(),
     spawnDrainScratch: createSpawnDrainScratch(),
+    // M6 B3 — the termination system's scratch, allocated once per run.
+    terminationScratch: createTerminationScratch(),
     perf: createPerfCounterChannel().sink,
   };
 }

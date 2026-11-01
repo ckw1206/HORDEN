@@ -41,6 +41,7 @@ export {
   PORTAL_MIN_ENEMY_CLEAR_M,
   BOSS_TRIGGER_RADIUS_M,
   PORTAL_ACTIVATION_RADIUS_M,
+  PLAYER_DEATH_LOCKOUT_S,
 } from "./constants";
 
 export { validateHazard, validateHazardCatalog, assertValidHazardCatalog } from "./validate";

@@ -32,3 +32,28 @@ export {
 } from "./session-fsm";
 
 export type { SessionWorldAccess, TransitionRefusal, WorldSessionFsm } from "./session-fsm";
+
+// M6 B3 — the run's terminal transition (`R-1.11`, `R-1.12`, `R-7.8`, `R-1.14`).
+// This module owns the **decision**; `sim/systems/run-termination-system` is the
+// registered SystemDef that composes it with `sim/progression`'s payload builder.
+// The split is deliberate and load-bearing: `10:420` gives `sim/session` a
+// dependency set that excludes `sim/progression`, and importing it here would
+// close the `IR-8` cycle `sim/session → sim/progression → sim/bootstrap →
+// sim/session` (measured by `tests/architecture/layers.test.ts`).
+export {
+  PLAYER_DEATH_LOCKOUT_TICKS,
+  createTerminationScratch,
+  endRunManually,
+  playerDeathTick,
+  playerIsDead,
+  stepRunTermination,
+  survivalHasNoVictory,
+} from "./run-termination";
+export type {
+  DeathLatch,
+  RunResultBuilder,
+  RunWorld,
+  TerminationHost,
+  TerminationOutcome,
+  TerminationScratch,
+} from "./run-termination";

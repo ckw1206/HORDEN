@@ -199,3 +199,28 @@ export const BOSS_TRIGGER_RADIUS_M = 25.0;
  * `07` §9.2's reachability preconditions are authored against it.
  */
 export const PORTAL_ACTIVATION_RADIUS_M = 3.0;
+
+/**
+ * `R-7.8` — `PLAYER_DEATH_LOCKOUT_S`: the death-animation window between the
+ * player's health reaching 0 and the run entering `RUN_RESULTS`.
+ *
+ * **Declared here because the tree had no site for it, and reported as such.**
+ * `01-core-rules.md:366` owns the value (*"after a `PLAYER_DEATH_LOCKOUT_S = 1.2` s
+ * death animation"*) and `01-core-rules.md:963`'s table repeats it against
+ * `R-7.8`; before this change `grep -rn 'PLAYER_DEATH_LOCKOUT_S' src/` matched
+ * nothing, so the number had **no declaration site in code**. Its first consumer
+ * is `sim/session/run-termination`'s `R-7.8` lockout.
+ *
+ * It sits in this file alongside `R-1.9`'s `PORTAL_ACTIVATION_RADIUS_M` and
+ * `R-13.6`'s `BOSS_TRIGGER_RADIUS_M` for the same reason those are here: they are
+ * sim-facing durations and distances that content authoring and the region
+ * validator also read, and this is their single home. Raised as a concern in this
+ * change's report — the eventual home of `R-7.x`'s combat timing constants may be
+ * a `content/combat` module, which does not exist.
+ *
+ * Note the deliberate contrast with `DEATH_DURATION_S = 0.4` (`R-7.6`), which is
+ * **not** this value and already lives in `sim/lifecycle`: the lockout is longer
+ * than the death clock, and `run-termination` reads both by name so the two
+ * cannot be confused for one another.
+ */
+export const PLAYER_DEATH_LOCKOUT_S = 1.2;

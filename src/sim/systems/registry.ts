@@ -56,6 +56,13 @@ import { PlayerMovementSystem } from "./movement-system";
 // `R-11.5`'s staleness rule and *above* `EnemyAISystem`'s 200 so a fresh enemy is
 // not steered against last tick's grid.
 import { BossStartSystem } from "./boss-start-system";
+// M6 B3: the run's terminal transition into `RUN_RESULTS` (`R-1.11`, `R-1.12`,
+// `R-7.8`, `R-1.14`). The decision lives in `sim/session/run-termination` and
+// this file is the composition root that supplies `sim/progression`'s payload
+// builder — the split that keeps `sim/session`'s dependency set at `10:420`'s
+// and the `IR-8` graph acyclic. Imported from the system file, never from
+// `sim/session`, so `registry`'s edge lands on a `sim/systems` sibling.
+import { RunTerminationSystem } from "./run-termination-system";
 import { maskIncludes, type SystemDef, type SystemId } from "./system-def";
 
 // The descriptor vocabulary lives in the `system-def` leaf so a system file can
@@ -210,6 +217,17 @@ const REGISTRY_DEFS: readonly SystemDef[] = [
   // `startBossEncounter`'s only caller was the dev lab and `bossEncountersFor`
   // returned `[]` in every real run.
   BossStartSystem,
+  // --- M6 B3 appends (append-only: no existing entry's order or phaseMask moved).
+  // Key 1500: the run's terminal `R-1.14` transition into `RUN_RESULTS` — the
+  // `R-1.11(b)` player-death failure and the `R-1.11(c)` manual exit — plus the
+  // `02` §8.2 `RunEnded` emit and the frozen `RunResult`. It sits strictly above
+  // `RewardSystem` (1400) so every gameplay row that could still move the state
+  // the payload reads has run, and strictly below `CleanupSystem` (1600), which
+  // `R-14.10` requires to be the last thing to run after `RUN_RESULTS`. Before
+  // this system existed, `run.outcome`'s only writer was `StageSystem`'s victory
+  // and nothing wrote `"lost"`, so `R-1.12`'s Survival end condition was
+  // unreachable and a Survival run could not end at all.
+  RunTerminationSystem,
 ];
 
 /** The validated, ordered registry the sim runs (`02` §5.1). */

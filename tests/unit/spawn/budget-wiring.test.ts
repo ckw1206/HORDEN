@@ -115,8 +115,10 @@ describe("R-11.12 the spawn director runs in a live fixed-timestep tick", () => 
     // Grown from 13 to 14 by task-6's `RewardSystem@1400`, and from 14 to 16 by
     // M5 T7's `RunTimer@50` and `StageSystem@1350`. M6 B1's
     // `PlayerMovementSystem@100` makes it 17. M6 B2's `BossStartSystem@250` — the
-    // spawn drain and the `R-1.8` gate starter — makes it 18.
-    expect(orders.length).toBe(18);
+    // spawn drain and the `R-1.8` gate starter — makes it 18. M6 B3's
+    // `RunTerminationSystem@1500` — the run's terminal `RUN_RESULTS` transition —
+    // makes it 19.
+    expect(orders.length).toBe(19);
     // Pairwise, so no indexed read is needed (`noUncheckedIndexedAccess` is on).
     const ascending = orders.every((order, i) => i === 0 || order > (orders[i - 1] ?? order));
     expect(ascending, `orders must strictly ascend: ${orders.join(", ")}`).toBe(true);

@@ -24,29 +24,50 @@
  * *"the run ends only on player death or manual exit"*, and neither exists in
  * this tree, so Survival has no terminal state to reach. That is blocker **B3**.
  *
- * ## The measured facts
+ * ## The measured facts — updated by M6 B3
  *
  * The cadence itself **works**: driving 12000 ticks advances
  * `world.budget.nextSurvivalBossAtS` from 180 to 360, i.e. the first boss's
  * period was crossed at exactly tick **10800** and the second period was then
  * armed. `stepSurvivalBossCadence` is step-size independent and is wired at
- * `src/sim/systems/stage-system.ts`'s `stepSurvivalCadence`. What is missing is
- * everything *after* the advance:
+ * `src/sim/systems/stage-system.ts`'s `stepSurvivalCadence`.
  *
- * - the advance records the boss in the hashed cadence state and **does not
- *   create an encounter** — the system's own header records this: *"The spawned
- *   boss is not yet realised as an encounter"*, because no enemy/boss entity
- *   allocation path exists in the tree (`SpawnSystem`'s director fills a request
- *   buffer no drain step consumes). So `bossEncountersFor(world)` stays `[]`.
- * - **nothing writes `"lost"`.** Grepping `src/` for `"lost"` finds a comment and
- *   the type declaration and no writer (`src/sim/systems/stage-system.ts:506`,
- *   `src/sim/bootstrap.ts:117`). `R-1.12`'s two termination conditions — player
- *   death, manual exit — are both unimplemented.
- * - `sim/progression/run-result` and `buildRunResult`, which `10-modules.md:386`
- *   names as the `RunResult` owner, **do not exist in the tree**. So a
- *   rulebook-shaped `RunResult` (`05` §6: `outcome: 'victory' | 'failure' |
- *   'abandoned'`) cannot even be constructed here; only the world's own
- *   `run.outcome` mirror is observable, and it stays `null`.
+ * **M6 B3 closed two of the three gaps this header used to record.** The
+ * original text said *"nothing writes `"lost"`"* and *"`sim/progression/run-result`
+ * and `buildRunResult` … do not exist in the tree"*. Both are now **false**, and
+ * are corrected here rather than left standing (`AGENTS.md` §5: the docs are the
+ * contract; a stale claim in a test header is a claim a reader will act on):
+ *
+ * - **A `"lost"` writer now exists.** `src/sim/session/run-termination.ts:397`
+ *   writes `world.run.outcome = "lost"` for both `R-1.11(b)` (death) and
+ *   `R-1.11(c)` (manual exit), and `RunTerminationSystem@1500` drives it through
+ *   `R-1.14`'s legal `RUN_ACTIVE → RUN_RESULTS` transition. Verified:
+ *   `grep -rn '"lost"' src/` now returns a writer, not only a comment and a type.
+ * - **`sim/progression/run-result.ts` now exists** (474 lines), owning
+ *   `RunResult`/`buildRunResult` per `10-modules.md:386`, with `R-1.11`'s
+ *   `victory`/`failure`/`abandoned` vocabulary applied at the payload boundary.
+ *
+ * **What is STILL missing, and why this test is still red.** `R-1.12`'s two
+ * termination conditions need a *trigger*; B3 built the path, not the trigger.
+ * Measured on a live fixture Survival run:
+ *
+ * - **There is no player entity.** `world.stores.byName` keys are
+ *   `['Health','Projectile','StatusEffects','Summon','Boss','Enemy']` — no
+ *   `Player` store — and `world.handles.liveCount` is **0** at tick 0. Every
+ *   `handles.alloc()` call site is a spawned enemy (`sim/spawn/spawn-drain.ts:280`)
+ *   or a boss (`sim/systems/boss-start-system.ts:148`).
+ * - **Nothing damages the player.** `R-11.10`'s `resolveMeleeAttack`
+ *   (`sim/ai/enemy-attack-executor.ts`) has **no production caller** — the AI
+ *   stores `record.intent.attack` and nothing reads it. Measured: **0**
+ *   `DamageDealt` events across 6000 live Survival ticks.
+ * - **No test or UI path requests a manual exit** in this fixture's tape.
+ *
+ * So `R-1.12`'s end condition cannot be *reached by this tape*, and this test
+ * stays red — which is the honest state. It is **not** green and must not be made
+ * green by asserting something weaker; `M5-COMPLETION-CONTRACT.md:186` names
+ * "a fixture that passes without reaching its terminal state" a defect.
+ * `docs/plans/m6-evidence/08-B3-REPORT.md` §6 reports B3 as **PARTIAL** with these
+ * measurements.
  *
  * Determinism (`AGENTS.md` §4): the stub registry is fixed-version, the clock is
  * manual, the RNG is the real seeded factory, and the tape is a pure function of
@@ -58,6 +79,9 @@ import type { InputFrame } from "@/core/input";
 import { SURVIVAL_BOSS_PERIOD_S } from "@/content/balance";
 import { secondsToTicks } from "@/core/time";
 import { bossEncountersFor } from "@/sim/boss";
+// M6 B3 — the termination trigger (`R-1.11(c)`) and `R-1.12`'s no-victory
+// predicate, from `sim/session`'s barrel (never a deep import).
+import { endRunManually, survivalHasNoVictory } from "@/sim/session";
 import { createFixtureSpec } from "../harness/content-fixture";
 import { makeSim, type SimHarness } from "../harness/make-sim";
 
@@ -216,33 +240,41 @@ describe("headless/Survival run reaches its terminal RunResult (15 §M5 exit gat
         `    bossEncounters       = ${final.bossEncounters}          (the advance records a boss; it creates no encounter)`,
         `    runTimeS             = ${final.runTimeS}`,
         "",
-        "  WHY (blocker B3, verified by command in",
-        "  docs/plans/m5-evidence/07-F1-RESTORE-FINDINGS.md §12):",
+        "  WHY (blocker B3, re-measured by M6 B3):",
         "",
-        "  B3  Survival has NO termination path. R-1.12 says 'the run ends only on",
-        "      player death or manual exit' and NEITHER EXISTS. Grepping src/ for",
-        '      "lost" finds only a comment (src/sim/systems/stage-system.ts:506) and the',
-        "      type declaration (src/sim/bootstrap.ts:117) — no writer. So run.outcome",
-        "      can never become non-null in Survival.",
+        "  B3  The termination PATH now exists but this tape cannot TRIGGER it.",
+        "      R-1.12 says 'the run ends only on player death or manual exit'. M6 B3",
+        "      built both: src/sim/session/run-termination.ts:397 writes",
+        '      world.run.outcome = "lost" and RunTerminationSystem@1500 takes',
+        "      R-1.14's RUN_ACTIVE -> RUN_RESULTS transition. But neither condition",
+        "      can FIRE in a live run, for two independent measured reasons:",
         "",
-        "  Three further facts, each measured:",
-        "    1. The advance creates no encounter. stepSurvivalBossCadence returns the",
-        "       boss id and D(t); turning that into a live BossEncounter needs an entity",
-        "       handle, and NO enemy/boss entity allocation path exists in the tree.",
-        "       src/sim/spawn's director fills a request buffer that no drain step",
-        "       consumes. bossEncountersFor(world) stays [] — see bossEncounters above.",
-        "    2. sim/progression/run-result and buildRunResult, which 10-modules.md:386",
-        "       names as the RunResult owner, DO NOT EXIST in the tree. A rulebook-shaped",
-        "       RunResult (05 §6: outcome 'victory' | 'failure' | 'abandoned') cannot be",
-        "       constructed here at all.",
-        "    3. There is also no R-1.11 vocabulary agreement: the tree's run.outcome is",
-        "       'won' | 'lost' | null (src/sim/bootstrap.ts:117) while R-1.11 and the",
-        "       RunEnded event both say 'victory' | 'failure' | 'abandoned'.",
+        "    1. There is NO PLAYER ENTITY. world.stores.byName keys are",
+        "       ['Health','Projectile','StatusEffects','Summon','Boss','Enemy'] — no",
+        "       'Player' store — and world.handles.liveCount is 0 at tick 0. Every",
+        "       handles.alloc() call site is a spawned enemy (sim/spawn/spawn-drain.ts:280)",
+        "       or a boss (sim/systems/boss-start-system.ts:148). The player exists",
+        "       only as the world.progression.playerX/Y/Z mirror, which carries no",
+        "       health.",
+        "    2. NOTHING DAMAGES THE PLAYER. R-11.10's resolveMeleeAttack",
+        "       (sim/ai/enemy-attack-executor.ts) has NO production caller: the AI",
+        "       stores record.intent.attack and nothing reads it. Measured: ZERO",
+        "       DamageDealt events across 6000 live Survival ticks.",
+        "    Neither does this fixture's tape request a manual exit.",
+        "",
+        "    3. The advance creates no encounter either. stepSurvivalBossCadence",
+        "       returns the boss id and D(t); bossEncountersFor(world) stays [].",
+        "",
+        "  Two facts this message used to assert are NO LONGER TRUE and were",
+        "  corrected rather than left standing: a 'lost' writer now exists, and",
+        "  sim/progression/run-result.ts now exists (474 lines). What remains is the",
+        "  TRIGGER, which is a separate unbuilt capability — not a fixture problem.",
         "",
         "  The run does not hang and does not throw: it advances forever. That is why",
         "  this assertion exists — M5-COMPLETION-CONTRACT.md:186 names 'a fixture that",
         "  passes without reaching its terminal state' a defect. This red is the",
-        "  measured statement that M5 is not done; it is not a test-suite problem.",
+        "  measured statement that Survival's end condition is not yet reachable.",
+        "  docs/plans/m6-evidence/08-B3-REPORT.md §6 reports B3 as PARTIAL.",
       ].join("\n"),
     ).toBe(true);
 
@@ -297,5 +329,75 @@ describe("headless/Survival run reaches its terminal RunResult (15 §M5 exit gat
     // fixture's first test reports.
     expect(h.sim.world.run.phase).toBe("RUN_ACTIVE");
     expect(h.sim.world.run.outcome).toBeNull();
+  });
+
+  it("R-1.12 — THE PATH IS BUILT: a manual exit DOES terminate, and yields an R-1.11 payload", () => {
+    // M6 B3's positive half on the *real* content path. This is the assertion
+    // that separates the two hypotheses the first test cannot distinguish:
+    //
+    //   H1 "Survival has no termination path at all" — this test FAILS.
+    //   H2 "Survival's path exists but this tape cannot trigger it" — this test
+    //      PASSES while the first still fails.
+    //
+    // Before M6 B3 the answer was H1: `grep -rn '"lost"' src/` found no writer and
+    // `run.outcome` could never become non-null. It is now H2, and the two tests
+    // together are what say so. `R-1.12`'s end condition is "player death OR
+    // manual exit"; this exercises the manual-exit half end to end, on the
+    // fixture's own content and mode, through the registered system and the real
+    // `buildRunResult`.
+    const h = makeSim({
+      content: createFixtureSpec().build(),
+      runSeed: RUN_SEED,
+      mode: "survival",
+      creatureId: "fix_creature",
+      difficulty: "Normal",
+    });
+
+    h.step(FIRST_BOSS_AT_TICKS + 10, TAPE);
+    expect(h.sim.world.run.phase).toBe("RUN_ACTIVE");
+    expect(h.sim.world.run.outcome).toBeNull();
+
+    // The trigger. `R-1.11(c)` — the pause menu's "Exit run", latched and consumed
+    // by `RunTerminationSystem@1500` on the next tick.
+    endRunManually(h.sim.terminationScratch);
+    h.step(1, TAPE);
+
+    // `R-1.14` — the terminal phase, reached through the session FSM.
+    expect(h.sim.world.run.phase).toBe("RUN_RESULTS");
+    // The world's stored word (`bootstrap.ts:124`'s `"won" | "lost" | null`).
+    expect(h.sim.world.run.outcome).toBe("lost");
+
+    // `02` §8.2 — the event, in the catalogue's own vocabulary.
+    const ended = h.drainEvents().filter((e) => e.kind === "RunEnded");
+    expect(ended).toHaveLength(1);
+    expect(ended[0]).toMatchObject({ outcome: "abandoned" });
+
+    // `05` §6 — the payload, with `R-1.11`'s vocabulary and `R-1.13`'s score.
+    const result = h.sim.terminationScratch.result as {
+      outcome: string;
+      mode: string;
+      survivalSeconds: number;
+      score: number;
+    } | null;
+    expect(result).not.toBeNull();
+    expect(result?.outcome).toBe("abandoned");
+    expect(result?.mode).toBe("survival");
+    // `05` §6.3 — Survival's outcome is only `failure` or `abandoned`; `R-1.12`
+    // gives it no victory. Asserted as a NEGATIVE, which is the rule's shape.
+    expect(result?.outcome).not.toBe("victory");
+    // Driven past 180 s, so `R-1.13`'s time term is non-zero and the score cannot
+    // be a constant that happens to match.
+    expect(result?.score).toBeGreaterThan(0);
+  });
+
+  it("R-1.12 — Survival cannot end in victory, even if asked (both directions)", () => {
+    // The other direction for the same rule, at the level a fixture can hold it:
+    // `R-1.12` is a NEGATIVE ("There is no victory state"), so an implementation
+    // that let a Survival run report `victory` would pass a test that only
+    // asserted "Survival can end". `survivalHasNoVictory` is the rule as a
+    // predicate; both directions are asserted so neither constant passes.
+    expect(survivalHasNoVictory("failure")).toBe(true);
+    expect(survivalHasNoVictory("abandoned")).toBe(true);
+    expect(survivalHasNoVictory("victory")).toBe(false);
   });
 });

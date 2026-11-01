@@ -29,6 +29,23 @@ export type { LevelUpContext, SessionPhase } from "./level-up";
 export { derivedStatBlock } from "./derived-stats";
 export { startRunLoadout } from "./loadout";
 export { ensureProgression, progressionFor } from "./world-progression";
+// `10-modules.md:386` — the immutable `RunResult` payload (`R-1.11`, `R-1.13`,
+// `R-15.4`). Added by M6 B3; the module did not exist before it, so nothing in
+// the tree could build the terminal payload a replay ends with.
+export {
+  KILLS_NOT_TALLIED,
+  RULEBOOK_OUTCOME,
+  RUN_OUTCOMES,
+  buildRunResult,
+  runOutcomeFor,
+} from "./run-result";
+export type {
+  BuildRunResultInput,
+  EssenceBySource,
+  RunOutcome,
+  RunResult,
+  StoredRunOutcome,
+} from "./run-result";
 export {
   dropCountFor,
   effectivePickupRadius,
@@ -50,6 +67,7 @@ export {
   PLAYER_LEVEL_CAP,
   REROLLS_BASE,
   SKIP_ESSENCE,
+  SURVIVAL_SCORE_PER_SECOND,
   XP_BASE,
   XP_EXPONENT,
   XP_LINEAR,

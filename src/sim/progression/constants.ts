@@ -72,6 +72,26 @@ export const SKIP_ESSENCE = 2;
 /** `R-9.10` — the base reroll budget for a run. */
 export const REROLLS_BASE = 0;
 
+/**
+ * `R-1.13` — the Survival scoreboard's points per elapsed second, `10` pts/s.
+ *
+ * **Declared here for the same reason every `R-9.x` number above is, and
+ * reported the same way.** `01-core-rules.md:870` owns the value and names no
+ * module path; `content/balance` does not carry it — `wave-constants.ts` holds
+ * `R-1.12`'s four cadence constants, and this is `R-1.13`'s. Its first consumer
+ * is `sim/progression/run-result`'s scoring path, so it is declared exactly once
+ * here with its rule ID rather than restated at the use site (`AGENTS.md` §1).
+ * Raised as a concern in this change's report: the eventual home is
+ * `content/balance`, alongside `R-15.x`'s economy constants.
+ *
+ * It is **not** one of `R-1.12`'s `SURVIVAL_*` cadence constants that
+ * `wave-constants.ts:42-58` already declares — those are the elite period, the
+ * elite budget multiplier, the elite window and the boss period. This change
+ * adds and restates none of them; `stage-system` already wires the boss cadence
+ * and `spawn-director` already advances the elite window.
+ */
+export const SURVIVAL_SCORE_PER_SECOND = 10;
+
 /** `R-9.10` — the base banish budget for a run. */
 export const BANISHES_BASE = 0;
 

@@ -65,6 +65,8 @@ import { describe, expect, it } from "vitest";
 import type { InputFrame } from "@/core/input";
 import { WAVES_PER_WAVE_REGION } from "@/content/balance";
 import { bossEncountersFor } from "@/sim/boss";
+// M6 B3 — the termination trigger (`R-1.11(c)`), from `sim/session`'s barrel.
+import { endRunManually } from "@/sim/session";
 import { createFixtureSpec } from "../harness/content-fixture";
 import { makeSim, type SimHarness } from "../harness/make-sim";
 
@@ -291,5 +293,57 @@ describe("headless/Classic run reaches its terminal RunResult (15 §M5 exit gate
     // The waves really did run to their end, so the portal that spawns next is the
     // one R-1.9 says the player must charge.
     expect(h.sim.world.stage.waveIndex).toBe(WAVES_PER_WAVE_REGION);
+  });
+
+  it("R-1.11(b)/(c) — THE TERMINATION PATH IS BUILT: Classic terminates with an R-1.11 payload", () => {
+    // M6 B3's positive half. Before this change `run.outcome` had exactly ONE
+    // writer — `StageSystem`'s final-boss victory (`stage-system.ts:551`) — and
+    // NO writer of `"lost"`, so `R-1.11(b)` (death) and `R-1.11(c)` (manual exit)
+    // were both unreachable and a Classic run that could not kill the final boss
+    // had no terminal state at all. This test separates the two hypotheses the
+    // first test cannot:
+    //
+    //   H1 "Classic has no non-victory termination path" — this test FAILS.
+    //   H2 "the path exists; THIS TAPE cannot reach a region-3 final-boss kill"
+    //      — this test PASSES while the first still fails.
+    //
+    // The `move: {x: 0, y: 0}` tape is `task-12`'s and is deliberately untouched
+    // here; the manual-exit trigger exercises the path independently of it.
+    const h = makeSim({
+      content: createFixtureSpec().build(),
+      runSeed: RUN_SEED,
+      mode: "classic",
+      creatureId: "fix_creature",
+      difficulty: "Normal",
+    });
+    h.step(600, TAPE);
+    expect(h.sim.world.run.phase).toBe("RUN_ACTIVE");
+    expect(h.sim.world.run.outcome).toBeNull();
+
+    endRunManually(h.sim.terminationScratch);
+    h.step(1, TAPE);
+
+    // `R-1.14` — the terminal phase, through the session FSM.
+    expect(h.sim.world.run.phase).toBe("RUN_RESULTS");
+    // The stored word (`bootstrap.ts:124`).
+    expect(h.sim.world.run.outcome).toBe("lost");
+
+    // `02` §8.2 — the event carries `R-1.11(c)`'s vocabulary.
+    const ended = h.drainEvents().filter((e) => e.kind === "RunEnded");
+    expect(ended).toHaveLength(1);
+    expect(ended[0]).toMatchObject({ outcome: "abandoned" });
+
+    // `05` §6 — the payload, with `R-1.11`'s vocabulary at the boundary.
+    const result = h.sim.terminationScratch.result as {
+      outcome: string;
+      mode: string;
+    } | null;
+    expect(result).not.toBeNull();
+    expect(result?.outcome).toBe("abandoned");
+    expect(result?.mode).toBe("classic");
+    // `R-1.11(c)` — an abandoned Classic run counts as a failure for statistics
+    // (`R-15.1`), but its own vocabulary is `abandoned`, NOT `failure`. Asserted
+    // so a translation that collapsed (c) into (b) is caught.
+    expect(result?.outcome).not.toBe("failure");
   });
 });
