@@ -99,7 +99,7 @@ export function parseStoreFieldDeclarations(simDoc: string): Map<string, string[
   const section = sliceSection(simDoc, /^### 4\.4 /);
   if (section === null) throw new Error("02 §4.4 heading not found");
   const declarations = new Map<string, string[]>();
-  const row = /^\|\s*`([A-Za-z]+)`(?:\s*\(([^)]*)\))?\s*\|/gm;
+  const row = /^\|\s*`([A-Za-z0-9_]+)`(?:\s*\(([^)]*)\))?\s*\|/gm;
   for (const match of section.matchAll(row)) {
     const store = match[1]!;
     const fields = (match[2] ?? "")
@@ -125,7 +125,7 @@ export function parseStoreHashDecisions(simDoc: string): StoreHashDecision[] {
   const section = sliceSection(simDoc, /^#### 7\.4\.1 /);
   if (section === null) throw new Error("02 §7.4.1 heading not found");
   const rows: StoreHashDecision[] = [];
-  const row = /^\|\s*`([A-Za-z]+)`\s*\|\s*(.+?)\s*\|/gm;
+  const row = /^\|\s*`([A-Za-z0-9_]+)`\s*\|\s*(.+?)\s*\|/gm;
   for (const match of section.matchAll(row)) {
     rows.push({ store: match[1]!, hashedCell: match[2]! });
   }
@@ -172,7 +172,7 @@ export function resolveHashedCell(
   for (const alias of Object.keys(HASHED_CELL_ALIASES)) {
     if (spec.includes(alias)) resolved.push(...HASHED_CELL_ALIASES[alias]!);
   }
-  for (const match of spec.matchAll(/`([A-Za-z]+)`/g)) resolved.push(match[1]!);
+  for (const match of spec.matchAll(/`([A-Za-z0-9_]+)`/g)) resolved.push(match[1]!);
   return resolved;
 }
 
@@ -281,7 +281,7 @@ export function parseWorldMembers(simDoc: string): WorldMemberRow[] | null {
   const section = sliceSection(simDoc, /^### 2\.2 /);
   if (section === null) return null;
   const rows: WorldMemberRow[] = [];
-  const row = /^\|\s*`([A-Za-z]+)`\s*\|\s*`([A-Za-z0-9<>]+)`\s*\|/gm;
+  const row = /^\|\s*`([A-Za-z0-9_]+)`\s*\|\s*`([A-Za-z0-9<>]+)`\s*\|/gm;
   for (const match of section.matchAll(row)) {
     rows.push({ field: match[1]!, type: match[2]! });
   }
@@ -323,6 +323,6 @@ export function parseRunSubfields(simDoc: string): string[] | null {
     if (new RegExp(`\\(${alias}\\)`).test(line)) fields.push(field);
   }
   // The backticked field identifiers (`runTimeS`, `outcome`, `regionIndex`).
-  for (const match of line.matchAll(/`([A-Za-z]+)`/g)) fields.push(match[1]!);
+  for (const match of line.matchAll(/`([A-Za-z0-9_]+)`/g)) fields.push(match[1]!);
   return fields.length > 0 ? fields : null;
 }
