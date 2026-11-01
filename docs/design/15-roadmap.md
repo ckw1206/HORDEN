@@ -163,7 +163,7 @@ evidenced** in the session that claims it (`AGENTS.md` §6, §9).
 | **M2** | Combat core | L2, **L4** | `03`, `01` R-5–R-8, **`16` §5, `13` §11.1, `02` §9.1** | Damage/status/targeting rules pass headless unit tests; pools round-trip; **plus the §11.3 feel-check harness and its §11.5 playtest rows** |
 | **M3** | Build system | L1, L2 | `04`, `11`, `01` R-9–R-10 | An upgrade offer is generated, applied, persisted in-run, and replayed to the same hash |
 | **M4** | Enemies and spawning | L1, L2 | `06`, `01` R-11 | The director holds the caps under the stress scene; boss FSM steps deterministically |
-| **M5** | World, stages and Survival | L1, L2 | `07`, `01` R-1/R-13 | A Classic run advances region 1→2→3 **and a Survival run reaches its first boss**, headlessly |
+| **M5** | World, stages and Survival | L1, L2 | `07`, `01` R-1/R-13 | A Classic run advances region 1→2→3 **and a Survival run reaches its first boss**, headlessly — **as amended 2026-11-01: the terminal-run half of this row is M6's first deliverable, not M5's; see §5 M5's SPLIT note.** *[Corrected 2026-11-01, M6 review round finding D4: this one-line gate still assigned the terminal-run requirement to M5 after §5 M5's gate was split, which is the inter-document staleness class `14` §957 records this project getting burned by.]* |
 | **M6** | Render and presentation | L4, L2, L3, L5 | `09`, `13` §7/§9, `02` §9.1 | The M1 replay renders; budgets measured on the stress scene at all three tiers |
 | **M7** | UI and the playable loop | L5, L6, L3 | `08`, `05`, `02` §9.2 | A human plays a full Classic run **and a Survival run** in the browser; flow evidenced per §6 |
 | **M8** | Persistence and meta | L3, **L1** | `12`, `05`, `01` R-15 | Essence survives reload; a v1 fixture migrates forward to the current version |
@@ -931,17 +931,35 @@ reach its terminal state within its tick budget. Paste both run logs and both fi
 > a run that cannot terminate is M6's problem first. **M5's gate is therefore split** — the part it
 > could always have satisfied, and the terminal-run part that is M6's precondition:
 >
-> **M5's gate (as amended).** `pnpm run test -- headless` is green over M5's own deliverable set:
-> the stage machine reaches `PORTAL_SPAWNED` in region 1 at the measured tick; the `R-1.10`
-> region-clear arithmetic holds **in both directions** (two awards granted, a third refused citing
-> `R-1.10`, with a control proving the sequential-order refusal is a *different* error); the replay
-> hash is stable across a whole run **paired with a vacuity control**; the determinism suite passes.
-> The two terminal-state fixtures ship **as explicit expected-failure markers naming (i)–(iii)**,
-> so the gap is tracked rather than deleted — **a fixture asserting the stall instead would make
-> the gate green and the green false** (`AGENTS.md` §5, §6).
+> **M5's gate (as amended).** `pnpm run test -- headless` is **RED, on exactly two fixtures**, and
+> that red is the honest and required state — it is not a pass. Measured at `6fcfcd2`:
+> `Test Files 2 failed | 157 passed (159)` / `Tests 2 failed | 1667 passed (1669)`, the two failures
+> being the two terminal-state fixtures, each of which prints the measured stall in its own failure
+> message and names (i)–(iii). Everything else in M5's own deliverable set is **green**: the stage
+> machine reaches `PORTAL_SPAWNED` in region 1 at the measured tick; the `R-1.10` region-clear
+> arithmetic holds **in both directions** (two awards granted, a third refused citing `R-1.10`, with a
+> control proving the sequential-order refusal is a *different* error); the replay hash is stable
+> across a whole run **paired with a vacuity control**; the determinism suite passes.
 >
-> **M6's gate gains (i)–(iii) as its first deliverable.** Until they land, no run in this tree
-> reaches a terminal `RunResult`, and **M6 cannot render a replay of a run that does not exist.**
+> **The two fixtures are ordinary failing tests, NOT expected-failure markers.** *[Corrected
+> 2026-11-01, M6 review round finding D2: this sentence previously read "The two terminal-state
+> fixtures ship **as explicit expected-failure markers naming (i)–(iii)**". No such marker exists:
+> `grep -rn 'it\.fails\|\.fails(\|TODO\|skip' tests/headless/` returns one prose comment, and the
+> suite reports `2 failed`, which is what an **unmarked** failure produces. Vitest 4.1.12 supports
+> `it.fails`; it was not used. The correction is deliberate and the distinction is load-bearing: an
+> unmarked red gate is visibly red, whereas the claimed marker would have described the gate as
+> deliberately satisfied while nothing marked it.]* The gap is tracked by the red itself, in the
+> gate's own command — **a fixture asserting the stall instead would make the gate green and the
+> green false** (`AGENTS.md` §5, §6), which is refused.
+>
+> **M6's gate gains (i)–(iii) as its first deliverable — and it is now recorded where the gate of
+> record lives.** *[Corrected 2026-11-01, M6 review round finding D3: this paragraph previously
+> asserted the carry while `15` §M6's own **Exit gate** was never edited — `git diff 6fcfcd2 HEAD --
+> docs/design/15-roadmap.md` showed one hunk, `@@ -913,6 +913,41 @@`, entirely inside M5's section —
+> so the claim's antecedent existed in no gate at all. That is M5's named defect class, committed by
+> the amendment that exists to record the carry. The M6 Exit gate below now carries it explicitly, and
+> this paragraph points at it rather than restating it.]* Until they land, no run in this tree reaches
+> a terminal `RunResult`, and **M6 cannot render a replay of a run that does not exist.**
 >
 > *Why this is an amendment and not a lowered bar:* the original gate measured a **milestone-end
 > state** that the same section's deliverable list did not contain. That is a contract
@@ -1011,7 +1029,18 @@ it** — the deliverable and the scope disagreed. The reconciliation: `09` §11.
 *contract the converter enforces*; **M6 owns the converter and the loader that implement it**,
 at `services/assets`. Neither document is edited by the other (`AGENTS.md` §1).
 
-**Exit gate.** The stress scene measured against `13` §7 at High/Med/Low, with the profiler
+**Exit gate.** *[Amended 2026-11-01 — the `(i)–(iii)` precondition.]* **First, the three blockers
+carried from M5, which are this milestone's first deliverable and are NOT optional:** (i) a **player
+position that moves**; (ii) a **boss-encounter start path in a live run**; (iii) a **Survival
+termination path**. Until they land, **no run in this tree reaches a terminal `RunResult`**, and the
+rest of this gate cannot be met — a renderer over a run that does not terminate is a lab, not a
+replay. The evidence is `pnpm run test -- headless` **green**, where at `6fcfcd2` it is
+`2 failed | 1667 passed (1669)` and those two failures are precisely these blockers. *This block was
+added by the M6 review round (finding D3): the carry was previously asserted in §5 M5's SPLIT note
+only, while **this** gate — the gate of record — was never edited, so the claim's antecedent existed
+in no gate at all. See §5 M5.*
+
+**Then the milestone's own gate.** The stress scene measured against `13` §7 at High/Med/Low, with the profiler
 output pasted. Tier changes must not alter a single gameplay outcome — rerun the M1 replay at
 each tier and confirm an **identical hash**. Plus, for §3.3: **every MVP object in
 `16-object-specs.md` resolves to a real asset or a labelled placeholder**, and the intake step
