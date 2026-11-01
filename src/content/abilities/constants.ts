@@ -36,3 +36,10 @@ export const ULTIMATE_COOLDOWN_S = 30.0;
  * declaration of the default, so a rebind UI has a single site to read.
  */
 export const ULTIMATE_KEY = "R";
+
+/**
+ * `R-5.16` — the global cap on simultaneous summons. Spawning beyond the cap
+ * replaces the oldest summon (`R-5.16`); summons do not count toward the enemy
+ * concurrency cap (`R-11.14`) and do not drop loot.
+ */
+export const SUMMON_MAX_ACTIVE = 6;
