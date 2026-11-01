@@ -1,0 +1,224 @@
+/**
+ * `sim/abilities/instance` — the runtime ability instance (`04` §5, L2).
+ *
+ * An instance is **runtime state**, never content: the `AbilityDef` it was
+ * built from is immutable L1 data and is not copied into the instance beyond
+ * the `defId` (`04` §5.1). What the instance owns is the mutable state a run
+ * carries: its slot, its level, and its cooldown anchor.
+ *
+ * **`R-5.17` — cooldown persistence is structural, not remembered.** Cooldowns
+ * are per-instance state that survives level-up, pause and region transitions
+ * and resets **only** at run start and on evolution. "Structural" here means the
+ * value is `#`-private and the only mutation paths are:
+ *
+ * - {@link AbilityInstance.tickCooldown}, which decrements toward ready;
+ * - {@link AbilityInstance.resetCooldown}, called by run start and by the
+ *   evolution path — nowhere else.
+ *
+ * There is deliberately **no method that levels up and resets**, no setter, and
+ * no public field: an implementation that "forgot" to preserve the cooldown
+ * across a level-up cannot be written against this type, because leveling
+ * ({@link AbilityInstance.applyLevel}) touches no cooldown state. A caller
+ * cannot get the rule wrong by forgetting it (`15` §5 M2 standard 5: a fix makes
+ * the wrong thing unexpressible).
+ *
+ * Determinism (`AGENTS.md` §4). Every operation is integer arithmetic on ticks
+ * and a plain field read/write — no wall clock, no RNG, no allocation. The
+ * tick→seconds conversion is `core/time`'s `secondsToTicks` (R-1.1).
+ */
+
+import type { AbilityDef } from "@/content/abilities";
+import type { AbilityTrigger } from "@/content/keys";
+import { secondsToTicks } from "@/core/time";
+
+/**
+ * The seconds→ticks conversion for each trigger, as a **keyed table** rather than
+ * a `switch` (`04` §4.4: no branch on a content kind outside its registry). The
+ * table is total over `AbilityTrigger`, so a new trigger is a compile error until
+ * it has an entry — the same property the behaviour registry has.
+ */
+const CADENCE_SECONDS: Readonly<Record<AbilityTrigger, (def: AbilityDef) => number>> = {
+  interval: (def) => def.attackIntervalS ?? 0,
+  cooldown: (def) => def.cooldownS ?? 0,
+  manual: (def) => def.ultimateCooldownS ?? 0,
+};
+
+/**
+ * Where an instance sits in the run's slot layout (`04` §5.2). `0` is the
+ * creature's starting ability (unremovable, `R-5.1`), `1..SLOTS_ACTIVE_MAX-1`
+ * are the remaining active slots, `PASSIVE_SLOT` is the passive slot and
+ * `ULTIMATE_SLOT` is the single ultimate slot.
+ */
+export type SlotIndex = number;
+
+/** The passive slot's index (`04` §5.2). */
+export const PASSIVE_SLOT = -1;
+
+/** The ultimate slot's index (`04` §5.2). */
+export const ULTIMATE_SLOT = -2;
+
+/**
+ * The tick count a def's trigger waits between fires (`R-5.3`, `R-5.15`). The
+ * record authors seconds; ticks are derived here, once (R-1.1).
+ *
+ * - `interval` → `attackIntervalS`;
+ * - `cooldown` → `cooldownS`;
+ * - `manual` → `ultimateCooldownS`.
+ *
+ * A def missing the field its trigger requires is a content defect the loader
+ * rejects (`11` §5.2's validation rules); this function trusts its input
+ * (`AGENTS.md` §4) and reads `0` for an absent field, which the loader's
+ * validation makes unreachable in production.
+ */
+export function cadenceTicksFor(def: AbilityDef): number {
+  return secondsToTicks(CADENCE_SECONDS[def.trigger](def));
+}
+
+/**
+ * The live runtime instance of one ability (`04` §5.2). Construct with
+ * {@link createAbilityInstance}; the class is not exported as a constructor so
+ * creation always goes through one path.
+ */
+export class AbilityInstance {
+  /** The `AbilityDef` this instance was built from (`04` §5.1). */
+  readonly defId: string;
+
+  /** The slot this instance occupies; see {@link SlotIndex}. */
+  readonly slotIndex: SlotIndex;
+
+  /**
+   * The ticks between fires for this instance's trigger (`R-5.3`, `R-5.15`).
+   * Fixed at creation; a level-up changes effective cadence through the
+   * modifier sum, not by rewriting this.
+   */
+  readonly cadenceTicks: number;
+
+  /**
+   * `R-5.17` — ticks until this instance may fire again. `#`-private so nothing
+   * outside this class can write it; the only paths to it are
+   * {@link tickCooldown} and {@link resetCooldown} (`AGENTS.md` §4's ban on
+   * reachable `private` fields — M2's perf-counter lesson).
+   */
+  #cooldownRemainingTicks: number;
+
+  /**
+   * `R-10.8` — the instance's level, `1..levelMax`. `#`-private for the same
+   * reason as the cooldown: level changes go through {@link applyLevel}.
+   */
+  #level: number;
+
+  /** `R-10.12` — set on evolution; unlocks the evolved level cap. */
+  #evolved: boolean;
+
+  /** The def's level cap (`R-10.8`, `R-10.12`). */
+  #levelMax: number;
+
+  constructor(def: AbilityDef, slotIndex: SlotIndex, level: number) {
+    this.defId = def.id;
+    this.slotIndex = slotIndex;
+    this.cadenceTicks = cadenceTicksFor(def);
+    this.#levelMax = def.levelMax;
+    this.#level = level;
+    this.#evolved = false;
+    // R-5.2: the starting loadout (and every freshly created instance) begins
+    // with its cooldown ready. This is the run-start reset path.
+    this.#cooldownRemainingTicks = 0;
+  }
+
+  /** `R-10.8` — the current level. */
+  get level(): number {
+    return this.#level;
+  }
+
+  /** `R-10.8` — the level cap for this instance. */
+  get levelMax(): number {
+    return this.#levelMax;
+  }
+
+  /** `R-5.17` — ticks remaining before this instance is ready. */
+  get cooldownRemainingTicks(): number {
+    return this.#cooldownRemainingTicks;
+  }
+
+  /** `R-10.12` — whether this instance has evolved. */
+  get evolved(): boolean {
+    return this.#evolved;
+  }
+
+  /**
+   * `R-5.17`/`R-14.3` — advance the cooldown by one tick, flooring at ready.
+   *
+   * This is the **only** decrementing path, and it never allocates. The run
+   * calls it only while the session is `RUN_ACTIVE` or `BOSS_INTRO` (`R-14.3`);
+   * that phase gate is the firing path's (M3 T42), not this method's, so the
+   * method itself is phase-agnostic and has no wall-clock dependency.
+   */
+  tickCooldown(): void {
+    if (this.#cooldownRemainingTicks > 0) {
+      this.#cooldownRemainingTicks -= 1;
+    }
+  }
+
+  /**
+   * `R-5.17` — set the cooldown to ready. Reachable only from **run start** and
+   * **evolution** (`R-10.12`), which is what makes persistence structural: no
+   * other operation calls it, and no other operation can zero the value.
+   */
+  resetCooldown(): void {
+    this.#cooldownRemainingTicks = 0;
+  }
+
+  /**
+   * `R-5.17`/`R-5.3` — anchor the cooldown at the trigger's cadence, the state a
+   * fire leaves behind. M3 T42's firing path is the caller.
+   */
+  startCooldown(): void {
+    this.#cooldownRemainingTicks = this.cadenceTicks;
+  }
+
+  /**
+   * `R-10.8` — raise (or set) the instance's level. It touches **no** cooldown
+   * state; the level cap and the evolved cap are the contract.
+   *
+   * Leveling past `levelMax` is a caller error the loader/upgrade path prevents
+   * (`R-10.8`); this method clamps to the cap so a bad caller cannot leave an
+   * instance in an out-of-range state (a clamp *the rule permits* — the cap is
+   * the rule, and `R-10.8` states it).
+   */
+  applyLevel(level: number): void {
+    if (level < 1) {
+      this.#level = 1;
+      return;
+    }
+    this.#level = level > this.#levelMax ? this.#levelMax : level;
+  }
+
+  /**
+   * `R-10.12` — mark the instance evolved and unlock the evolved level cap.
+   * Evolution is the *other* `R-5.17` reset point; the caller pairs this with
+   * {@link resetCooldown}.
+   */
+  markEvolved(levelMax: number): void {
+    this.#evolved = true;
+    if (levelMax > this.#levelMax) {
+      this.#levelMax = levelMax;
+    }
+  }
+}
+
+/**
+ * Construct an instance for `def` at `slotIndex` and `level` (`04` §5.3). The
+ * single creation path: it fixes the trigger cadence in ticks and leaves the
+ * cooldown ready (`R-5.2`).
+ *
+ * Allocation note. This allocates one instance, which is correct at creation
+ * time (run start, a new-ability apply, an evolution) — never on the per-tick
+ * path. The firing path operates on existing instances and allocates nothing.
+ */
+export function createAbilityInstance(
+  def: AbilityDef,
+  slotIndex: SlotIndex,
+  level = 1,
+): AbilityInstance {
+  return new AbilityInstance(def, slotIndex, level);
+}

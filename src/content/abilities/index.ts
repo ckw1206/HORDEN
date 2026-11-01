@@ -1,0 +1,88 @@
+/**
+ * `content/abilities` — the `AbilityDef` catalogue barrel (`04` §3, `11` §5.2,
+ * L1). It re-exports the record type, the rulebook constants and the loaded
+ * catalogue list, and owns the one `id → AbilityDef` lookup.
+ *
+ * **Adding an ability is a data-only change** (`04` §1, `R-10.14`): one new
+ * record file plus one import and one array element here. Nothing in `sim` is
+ * touched — a system reads abilities only through this list and the behaviour
+ * registry its `deliveryKind` names.
+ *
+ * The catalogue is the MVP set (`R-10.15` `MVP_STANDARD_ABILITY_COUNT = 8`
+ * standard abilities; `04` §3.2 the three ultimates). The list order is
+ * **declaration order** and is not a gameplay order — fire ordering is `R-5.5`'s
+ * (ascending slot index, then ascending id) and lives in the sim, not here.
+ */
+
+import type { AbilityDef } from "./types";
+import { brambleSweep } from "./bramble-sweep";
+import { bulwarkTide } from "./bulwark-tide";
+import { cinderBolt } from "./cinder-bolt";
+import { flameNova } from "./flame-nova";
+import { frostShard } from "./frost-shard";
+import { pyreCataclysm } from "./pyre-cataclysm";
+import { stoneEruption } from "./stone-eruption";
+import { tideLance } from "./tide-lance";
+import { umbralDarts } from "./umbral-darts";
+import { verdantMaw } from "./verdant-maw";
+import { voltaicArc } from "./voltaic-arc";
+
+export type {
+  AbilityDef,
+  AbilityShape,
+  ProjectileMotion,
+  StatusApplication,
+  SummonDef,
+  TargetFilter,
+  UpgradeTrackEntry,
+} from "./types";
+
+export {
+  ABILITY_LEVEL_MAX,
+  ABILITY_LEVEL_MAX_EVOLVED,
+  SLOTS_ACTIVE_MAX,
+  SLOTS_PASSIVE_MAX,
+  SLOTS_ULTIMATE,
+  ULTIMATE_COOLDOWN_S,
+} from "./constants";
+
+// The individual records, so a consumer (or a test) can name a def directly.
+export { brambleSweep } from "./bramble-sweep";
+export { bulwarkTide } from "./bulwark-tide";
+export { cinderBolt } from "./cinder-bolt";
+export { flameNova } from "./flame-nova";
+export { frostShard } from "./frost-shard";
+export { pyreCataclysm } from "./pyre-cataclysm";
+export { stoneEruption } from "./stone-eruption";
+export { tideLance } from "./tide-lance";
+export { umbralDarts } from "./umbral-darts";
+export { verdantMaw } from "./verdant-maw";
+export { voltaicArc } from "./voltaic-arc";
+
+/** Every authored ability record, in declaration order. */
+export const ABILITY_DEFS: readonly AbilityDef[] = [
+  cinderBolt,
+  tideLance,
+  brambleSweep,
+  flameNova,
+  frostShard,
+  voltaicArc,
+  stoneEruption,
+  umbralDarts,
+  pyreCataclysm,
+  bulwarkTide,
+  verdantMaw,
+];
+
+/**
+ * Build the `id → AbilityDef` map the content registry stores. Keying by the
+ * record's own `id` (not by array position) is what makes a lookup independent
+ * of iteration order (`AGENTS.md` §4).
+ */
+export function abilityDefsById(defs: readonly AbilityDef[] = ABILITY_DEFS): Map<string, AbilityDef> {
+  const byId = new Map<string, AbilityDef>();
+  for (const def of defs) {
+    byId.set(def.id, def);
+  }
+  return byId;
+}
