@@ -21,7 +21,8 @@
  * `TargetingSystem` (600) and `CollisionSystem` (900); M2 T25 registers
  * `ProjectileSystem` (800); the remaining `02` §5.3
  * rows land with their own tasks, and scaffolding them here would be the
- * placeholder modules `AGENTS.md` §5 forbids.
+ * placeholder modules `AGENTS.md` §5 forbids. M3 T53 appends the
+ * `ExperienceSystem` (order 1125, row 12) — the production XP path.
  */
 
 import type { SessionPhase } from "@/core/content-enums";
@@ -31,6 +32,7 @@ import { AbilitySystem } from "../abilities/ability-system";
 import { DamageSystem } from "./damage-system";
 import { CollisionSystem } from "./collision-system";
 import { CleanupSystem } from "./cleanup-system";
+import { ExperienceSystem } from "./experience-system";
 import { HealthSystem } from "./health-system";
 import { ProjectileSystem } from "./projectile-system";
 import { StatusEffectSystem } from "./status-effect-system";
@@ -152,6 +154,7 @@ const REGISTRY_DEFS: readonly SystemDef[] = [
   HealthSystem,
   LevelUpSystem,
   StatusEffectSystem,
+  ExperienceSystem,
   CleanupSystem,
 ];
 
