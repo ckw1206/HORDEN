@@ -150,3 +150,54 @@ not a type guarantee."* **Two reviewers reached the same conclusion from differe
 | T54's fold is real; `nextModifierId` not vacuous | — | **CONFIRMED SOUND** by both reviewers |
 
 **Round 3 produced high findings, so §9's round is not closed.** **A round 4 reviews T55.**
+
+
+---
+
+## T55 landed at `2559792` — and Fix 2 is the strongest mechanism this milestone produced
+
+**Integrated gate:** lint **0** · typecheck **0** · **114 files / 959 tests** · determinism **40** ·
+depcruise **0** · build **0**.
+
+### Fix 1 — the allocation is gone, and the comment is now true
+
+`stats.ts` no longer copies and sorts. The modifier list is **kept in ascending `id` order at insertion**
+(`R-16.4`'s own accumulation order), so `recomputeStatBlock` folds **in place**. The comment now describes
+what the code does instead of what the author intended.
+
+**I verified the sort is gone** (`grep '[...modifiers]'` finds only the doc comment explaining its removal).
+
+### Fix 2 — the class is closed, not the instance. I verified it.
+
+T55 created `record-folds.ts` with three manifests — **`StatModifier`, `AppliedUpgradeCount`, `OrbState`** —
+each built by `recordFoldFor<T>()(...)` with an **exhaustiveness check**.
+
+**I proved it works** by adding a field to `StatModifier`:
+
+```ts
+readonly probe55Field?: number;
+```
+
+```
+src/sim/hash/record-folds.ts(33,3): error TS2345:
+  Argument of type 'string[]' is not assignable to parameter of type 'never'.
+```
+
+**Adding a field to a folded record is now a compile error.** That is T49's mechanism applied one level
+deeper, and it is the difference between H4 being *fixed* and being *narrowed*.
+
+**T55 also kept the projection byte-identical** — the `order` tuple reproduces the old hand-written list
+exactly, so the golden tape is unchanged by Fix 2. **A fix that changed every hash while claiming to be a
+refactor would have been the harder thing to spot.**
+
+### The arc of this one defect, across four tasks
+
+| Task | What it did | Did it close the class? |
+|---|---|---|
+| T48/T49/T50 | moved state onto `World` and folded it | **no** — per instance |
+| T54 | added a `satisfies` guard + coverage test | **no** — caught top-level fields only |
+| **T55** | **`recordFoldFor<T>` exhaustiveness over each record's keys** | **yes** — verified by compile error |
+
+**Three attempts narrowed the hole. The fourth removed the expressibility.** That is the milestone's central
+lesson, and it took an independent reviewer falsifying T54's check to get there — *"the fix caught new
+top-level fields and not the nested class"* was the finding that mattered.
