@@ -1,0 +1,118 @@
+/**
+ * `sim/abilities/status-application` — `R-5.14` step 3: deciding and applying an
+ * ability's statuses when its damage instance resolves (`R-5.14`, `R-8`;
+ * `03` §11).
+ *
+ * M2 implemented `R-5.14`'s trigger ordering in `sim/combat/triggers` and left
+ * step 3 (`applyStatuses`) as a documented no-op seam, because *which* statuses
+ * an instance applies is ability content (`04` §2.7) that had not landed. This
+ * module is the content side of that seam: given a resolved `DamageInstance`
+ * whose `abilityId` names an ability, it rolls each `statusApplications[i]`
+ * chance from `STREAM_COMBAT` (`R-8`, `R-16.1`) and applies the ones that hit.
+ *
+ * **The apply sink is injected.** Resolving the defender's eligibility flags and
+ * writing the status container live in `sim/systems/status-effect-system`
+ * (`applyStatusToEntity`) and the health store; this module declares the one
+ * callback it needs so `sim/abilities` imports no `sim/systems` file. That keeps
+ * the dependency direction the design's table fixes (`sim/systems/ability-system`
+ * → `sim/abilities`/`sim/combat`, never the reverse — `10` §3.2).
+ *
+ * **Determinism (`AGENTS.md` §4).** Every roll is a draw from `STREAM_COMBAT`,
+ * and the applications are walked in **record order** (`statusApplications`'
+ * array index) — never a `Map`/`Set`/object-key order. A draw happens only for
+ * an application whose chance is strictly between `0` and `1`, so the stream
+ * advances identically on two runs of the same seed.
+ *
+ * **Not a second damage path.** This module applies statuses; it never resolves
+ * damage. Periodic status damage is the status container's job (`R-8.5`), and
+ * status-proc damage a handler enqueues goes to the next-tick queue (`R-18.6`).
+ */
+
+import type { AbilityDef } from "@/content/abilities";
+import type { Element } from "@/core/content-enums";
+import type { EntityHandle } from "@/core/ids";
+import type { Rng } from "@/core/rng";
+import type { EffectKind } from "@/content/keys";
+import type { DamageInstance } from "../combat";
+
+/**
+ * A wall-clock-free lookup from an ability id to its def, so the module needs no
+ * content-registry import and no `switch` on a kind (`R-10.14`).
+ */
+export type AbilityDefLookup = (defId: string) => AbilityDef | undefined;
+
+/**
+ * The single sink this module writes statuses through. Implemented in
+ * `sim/systems/status-effect-system` by `applyStatusToEntity`; injected so the
+ * abilities layer carries no systems dependency.
+ */
+export type ApplyStatusSink = (
+  target: EntityHandle,
+  kind: EffectKind,
+  source: {
+    sourceHandle: EntityHandle | null;
+    sourceDamage: number;
+    nowTick: number;
+    element: Element;
+    magnitude?: number;
+  },
+) => void;
+
+/** Everything one `R-5.14` step-3 pass needs that is not on the instance. */
+export interface StatusApplicationContext {
+  /** The ability lookup (`R-10.14`). */
+  readonly lookup: AbilityDefLookup;
+  /** The `STREAM_COMBAT` stream status-proc rolls draw from (`R-8`, `R-16.1`). */
+  readonly rng: Rng;
+  /** The tick the application happens on. */
+  readonly nowTick: number;
+  /** The sink that resolves eligibility and writes the container. */
+  readonly applyStatus: ApplyStatusSink;
+}
+
+/**
+ * `R-5.14` step 3 — apply `instance`'s source ability's status effect
+ * applications to the defender, on behalf of the ability content (`04` §2.7).
+ *
+ * Only instances with an `abilityId` that resolves to a def with a non-empty
+ * `statusApplications` do anything; a hazard or DoT tick (`abilityId === null`)
+ * applies none, which is the honest behaviour of a source-less instance.
+ *
+ * Returns the number of applications made, so a caller (or a test) can observe
+ * that the pass ran and how much it applied without re-reading the container.
+ */
+export function applyAbilityStatuses(
+  instance: DamageInstance,
+  ctx: StatusApplicationContext,
+): number {
+  if (instance.abilityId === null) return 0;
+  const def = ctx.lookup(instance.abilityId);
+  if (def === undefined) return 0;
+  const applications = def.statusApplications;
+  if (applications.length === 0) return 0;
+
+  let applied = 0;
+  // Ascending array order — the record order, never a key order (AGENTS.md §4).
+  for (let i = 0; i < applications.length; i += 1) {
+    const application = applications[i]!;
+    // A chance of 1 applies unconditionally (no draw); a chance in (0,1) rolls
+    // from STREAM_COMBAT (R-8, R-16.1); a chance of 0 never applies.
+    if (application.chance <= 0) continue;
+    if (application.chance < 1) {
+      const roll = ctx.rng.nextFloat();
+      if (roll >= application.chance) continue;
+    }
+    const magnitude =
+      application.magnitudeOverride === undefined ? undefined : application.magnitudeOverride;
+    ctx.applyStatus(instance.targetHandle, application.kind as EffectKind, {
+      sourceHandle: instance.sourceHandle,
+      // R-8.5's `S`: the applying instance's post-mitigation damage.
+      sourceDamage: instance.finalDamage,
+      nowTick: ctx.nowTick,
+      element: instance.element,
+      ...(magnitude === undefined ? {} : { magnitude }),
+    });
+    applied += 1;
+  }
+  return applied;
+}

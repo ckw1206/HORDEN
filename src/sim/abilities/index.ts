@@ -2,9 +2,10 @@
  * `sim/abilities` — the runtime ability layer (L2): the instance, the slot
  * layout and the behaviour-registry seam. Re-exports by name only (`10` §4.1).
  *
- * The firing path (cooldowns, interval/cooldown triggers, fire ordering) is M3
- * T42 and lives in `sim/systems/ability-system.ts`; this task ships the state
- * that path mutates.
+ * The firing path (cooldowns, interval/cooldown triggers, fire ordering,
+ * multi-hit, `R-5.14` step-3 status application) is M3 T42 and lives in this
+ * module's `firing`, `status-application` and `ability-system` files; the
+ * registered system is listed in `sim/systems/registry`.
  */
 
 export {
@@ -32,3 +33,27 @@ export type {
   BehaviorFactoryTable,
   BehaviorRegistry,
 } from "./behaviors/registry";
+
+export {
+  compareBySlotThenDefId,
+  isTriggerReady,
+  multiHitTickOffsets,
+  orderActiveInstances,
+  planFires,
+  tickAbilityCooldowns,
+} from "./firing";
+
+export { applyAbilityStatuses } from "./status-application";
+export type {
+  AbilityDefLookup,
+  ApplyStatusSink,
+  StatusApplicationContext,
+} from "./status-application";
+
+export {
+  AbilitySystem,
+  abilitySlotsFor,
+  setAbilitySlots,
+  setAbilityTargetOracle,
+} from "./ability-system";
+export type { TargetOracle } from "./ability-system";

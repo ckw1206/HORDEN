@@ -27,6 +27,7 @@
 import type { SessionPhase } from "@/core/content-enums";
 import type { InputFrame } from "@/core/input";
 import type { Sim } from "../bootstrap";
+import { AbilitySystem } from "../abilities/ability-system";
 import { DamageSystem } from "./damage-system";
 import { CollisionSystem } from "./collision-system";
 import { CleanupSystem } from "./cleanup-system";
@@ -134,15 +135,16 @@ export function createSystemRegistry(defs: readonly SystemDef[]): SystemRegistry
 /**
  * The registered systems, ascending by `order`. M2 appends the `DamageSystem`
  * (T21, `02` §5.3 row 10), the `TargetingSystem` and `CollisionSystem` (T23) and
- * the `StatusEffectSystem` (row 11); the remaining M2 systems (`AbilitySystem`)
- * land with their own tasks. `AGENTS.md` §5 forbids
- * placeholder modules for later milestones, so only the systems landed are
- * listed. This is the table `02` §5.6's one-line registration appends to; it is
- * materialised through `createSystemRegistry` so the load-time validation runs
- * over what it holds.
+ * the `StatusEffectSystem` (row 11); M3 T42 appends the `AbilitySystem` (row 7,
+ * `04` §4–6). The remaining systems land with their own tasks. `AGENTS.md` §5
+ * forbids placeholder modules for later milestones, so only the systems landed
+ * are listed. This is the table `02` §5.6's one-line registration appends to; it
+ * is materialised through `createSystemRegistry` so the load-time validation
+ * runs over what it holds.
  */
 const REGISTRY_DEFS: readonly SystemDef[] = [
   TargetingSystem,
+  AbilitySystem,
   ProjectileSystem,
   CollisionSystem,
   DamageSystem,

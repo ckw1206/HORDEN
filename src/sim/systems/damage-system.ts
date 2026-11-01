@@ -32,7 +32,10 @@ import {
   shouldEnterDying,
 } from "../combat";
 import type { DamageInstance, TriggerOrderContext } from "../combat";
+import { applyAbilityStatuses } from "../abilities/status-application";
+import { ABILITY_DEFS, abilityDefsById, type AbilityDef } from "@/content/abilities";
 import { healthStoreFor } from "./health-system";
+import { applyStatusToEntity } from "./status-effect-system";
 import { phaseMask, type SystemDef } from "./system-def";
 
 /**
@@ -71,6 +74,42 @@ export function triggerBusFor(world: object): TriggerBus {
     triggerBuses.set(world, bus);
   }
   return bus;
+}
+
+/**
+ * The loaded ability catalogue, keyed by id (`R-10.14`'s lookup). Built once;
+ * the content is frozen at load, so this is a stable read-only table. The
+ * content-registry seam (`R-16.8`) is injected into `SimDeps` but is not carried
+ * on the `Sim` the systems see, so the catalogue is the loaded set reachable
+ * here — the same records `createAbilityStore` would serve.
+ */
+const ABILITY_BY_ID: ReadonlyMap<string, AbilityDef> = abilityDefsById(ABILITY_DEFS);
+
+/**
+ * The `R-5.14` step-3 context for `sim`: the ability lookup and the status sink.
+ * The sink resolves the defender's eligibility flags and writes through
+ * `applyStatusToEntity`, the one place the R-8 gate and the `StatusApplied`
+ * emit live.
+ */
+function statusApplicationContext(sim: Sim) {
+  return {
+    lookup: (defId: string): AbilityDef | undefined => ABILITY_BY_ID.get(defId),
+    rng: sim.world.rng.STREAM_COMBAT,
+    nowTick: sim.world.tick,
+    applyStatus: (
+      target: DamageInstance["targetHandle"],
+      kind: Parameters<typeof applyStatusToEntity>[2],
+      source: Parameters<typeof applyStatusToEntity>[3],
+    ) => {
+      const record = healthStoreFor(sim.world).peek(target);
+      const invulnerable = record !== undefined && isInvulnerable(record, sim.world.tick);
+      applyStatusToEntity(sim, target, kind, source, {
+        alive: true,
+        invulnerable,
+        cappedToZero: false,
+      });
+    },
+  };
 }
 
 /**
@@ -129,9 +168,11 @@ export const DamageSystem: SystemDef = {
         defenderHandle: instance.targetHandle,
         defenderReachedZero,
         emitDamageDealt: (inst) => emitDamageDealt(sim, inst),
-        // Seam (M3 content): an instance carries no status list yet, so nothing
-        // applies. The ordering still visits this step in position.
-        applyStatuses: () => {},
+        // Step 3 (R-5.14, R-8) is now POPULATED: an ability's status
+        // applications are resolved from its content record and applied here,
+        // in the rule's position. M3 T42 wires the cross-milestone seam M2 left
+        // open (`sim/abilities/status-application`).
+        applyStatuses: (inst) => applyAbilityStatuses(inst, statusApplicationContext(sim)),
         emitEntityDied: (inst) => {
           if (record !== undefined) enterDying(record, nowTick);
           emitEntityDied(sim, inst);
