@@ -123,8 +123,40 @@ milestone.** Ask whether any of the six is still uncorrected, and whether a seve
 **The owner's standing requirement, verbatim:** *"we'll always need a solid team with clean context
 when reviewing everything."*
 
-**Match M4's bar** (`M4-handoff.md` §3.1): **7** `spawn_teammate`, **19** `team_task_create`, **12**
+> **CORRECTED 2026-11-01 by the coordinator, during M6's closure — this section set a bar the
+> harness makes partly unmeetable, and the error was the coordinator's.** It read *"match M4's bar:
+> **7** `spawn_teammate`"*. **The team roster is capped at 8 members ever-created, including failed
+> ones.** At that cap **no milestone can hold 8 live members plus the Lead**, so M6 — holding four
+> reviewers plus four workers — **filled the roster before job 3 could be dispatched** and had to
+> re-task capability work onto an existing member. It then reported the resulting "shortfall"
+> honestly, and diagnosed why the target itself was partly impossible. **That was M6 absorbing a
+> coordinator error as a personal shortfall.** The constraint was already on disk and unread:
+> `M5-handoff.md:128` records two spawns **refused** with `Team member limit 8 reached`.
+>
+> **Corrected framing: count the ROSTER, not the spawn calls.** The measures below are diagnostics of
+> team *shape*, not quotas to hit.
+
+**Match M4's shape** (`M4-handoff.md` §3.1): **7** `spawn_teammate`, **19** `team_task_create`, **12**
 `wait_agent`, **8** reviewers against a frozen revision.
+
+| What | M4 | M5 | M6 |
+|---|---|---|---|
+| `spawn_teammate` | 7 | 8 succeeded / 10 attempted (**2 refused: `Team member limit 8 reached`**) | 8 — roster filled |
+| `team_task_create` | 19 | — | 15 |
+| reviewers vs a frozen revision | 8 | **0** | 4 |
+| `wait_agent` | 12 | long waits, not many | — |
+
+**Read the table as shape, not as a score.** Three facts the numbers alone do not carry:
+
+1. **The roster cap binds before the spawn count can.** Plan for **at most 8 members in total**,
+   including any that fail. If a task needs a ninth, **re-task an existing member** rather than
+   attempting a spawn that will be refused.
+2. **The reviewer bar is a target, not a quota.** `AGENTS.md` §9 closes a round on *"no blocker and no
+   high finding"* — **disposition, not exhaustion.** Four reviewers on narrow slices against one
+   frozen revision found three HIGHs in M6; spending four more to reach eight would have been
+   padding. **Report the count you used and why; a padded count is a §6 violation.**
+3. **A shortfall is reportable.** M5 came in at 5 with its cause; M6 at 4 reviewers with its
+   reasoning. **Both were accepted. An invented number would not have been.**
 
 **M5 came in at 5 `spawn_teammate` and 0 reviewers, and reported the shortfall with its cause**
 (~40 minutes lost to a working-tree incident — `05-WORKTREE-LOSS-INCIDENT.md`). **The coordinator

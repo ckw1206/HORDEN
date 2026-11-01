@@ -101,10 +101,18 @@ condition gets its own verdict, its command, and its named artifact path.** Anyt
 
 | Measure | M4 (the bar) | M5 (measured) | **M6 (yours)** |
 |---|---|---|---|
-| `spawn_teammate` | 7 | 5 — short, cause reported | ? |
+| `spawn_teammate` | 7 | 8 succeeded / **2 refused** | ? |
 | `team_task_create` | 19 | measured at close | ? |
 | `wait_agent` | 12 | long waits, not many | ? |
 | reviewers against a **frozen revision** | 8 | **0 — M6's job 2** | ? |
+
+> **CORRECTED 2026-11-01.** This table previously read *"`spawn_teammate` | 7 | 5 — short, cause
+> reported | ?"*, implying 7 was reachable. **It is not: the roster is capped at 8 members
+> ever-created, including failed ones**, so a milestone holding 7 workers **plus** reviewers
+> **plus** the Lead cannot exist. M5 measured the cap directly — `M5-handoff.md:128` records two
+> spawns refused with `Team member limit 8 reached`. **Report the roster you actually held and the
+> count you actually used; the reviewer row is a target, not a quota** (§9 closes a round on
+> disposition, not exhaustion).
 
 **M5's reviewer count is 0 and M6's job 2 is to fix that.** An honest shortfall is acceptable **with
 its cause**; **an invented number is a §6 violation.**
