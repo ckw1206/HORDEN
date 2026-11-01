@@ -49,6 +49,16 @@ afterEach(() => {
 // the suite: the whole-project `depcruise src` below reads the *whole* tree, so
 // it must not run while another worker's fixture is present (or mid-delete, the
 // `ENOENT` race M0.5-7 fixed). The lock also covers `clock-determinism-lint`.
+//
+// Timeout: the 5000 ms default is the *harness* budget, and this test now waits
+// on the lock. Measured 2026-10-31 with `PLANT_LOCK_DEBUG` instrumentation over a
+// full `pnpm run test` run, the serialised wait hit **6102 ms** -- the whole-project
+// tools (`eslint src/`, `depcruise src`) and `importEdges()` stretch under full-suite
+// CPU load, and the three planting controls share one lock. That wait is bounded
+// and deliberate (the property under test -- "the tool rejects a violation" -- is
+// independent of parallelism), not a race, so the budget is raised deliberately.
+const PLANT_TEST_TIMEOUT_MS = 30_000;
+
 describe("negative control -- a planted sim -> render import must fail", () => {
   it("architecture layer check flags the planted violation, and is clean without it", async () => {
     await withPlantLock(() => {
@@ -66,7 +76,7 @@ describe("negative control -- a planted sim -> render import must fail", () => {
         "sim importing render is an IR-2 upward import and must be flagged",
       ).toContain("src/sim/__negative-check__.ts -> src/render/scene/index.ts");
     });
-  });
+  }, PLANT_TEST_TIMEOUT_MS);
 
   it("dependency-cruiser rejects the planted violation, and is clean without it", async () => {
     await withPlantLock(() => {
@@ -78,5 +88,5 @@ describe("negative control -- a planted sim -> render import must fail", () => {
         "the sim-no-upward rule must fail on a planted sim->render",
       ).not.toBe(0);
     });
-  });
+  }, PLANT_TEST_TIMEOUT_MS);
 });

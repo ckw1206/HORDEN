@@ -32,6 +32,15 @@ afterEach(() => {
 // below lints the *whole* `src/` tree, so it must not overlap another worker's
 // fixture (M0.5-7's `ENOENT` race). Both planting controls now scope their clean
 // run to all of `src/` -- the asymmetry the brief called out is gone.
+//
+// Timeout: the whole-project `eslint src/` was measured at ~1.1 s warm, but this
+// test also waits on the shared plant lock. Measured 2026-10-31 with
+// `PLANT_LOCK_DEBUG` instrumentation over a full `pnpm run test` run, the
+// serialised wait reached **6102 ms** -- past the 5000 ms default. The wait is
+// deliberate and bounded (the rule property is independent of parallelism), so
+// the budget is raised rather than left to flake.
+const PLANT_TEST_TIMEOUT_MS = 30_000;
+
 describe("negative control -- a planted wall-clock read in services/clock must fail", () => {
   it("eslint flags the planted IR-9 source under src/services/clock, and is clean without it", async () => {
     await withPlantLock(() => {
@@ -45,9 +54,5 @@ describe("negative control -- a planted wall-clock read in services/clock must f
       expect(after.status, "a wall-clock read in services/clock must fail lint").not.toBe(0);
       expect(after.stdout, "the planted Date.now must be reported").toContain("no-restricted");
     });
-    // The full-project lint of `src/` was measured (M0.5-7, on this machine) at
-    // ~1.5 s wall -- well under the 5 s default, so no timeout override is needed.
-    // The plant run is a single-file lint, and the whole-project run happens once
-    // here rather than per-row.
-  }, 30_000);
+  }, PLANT_TEST_TIMEOUT_MS);
 });
