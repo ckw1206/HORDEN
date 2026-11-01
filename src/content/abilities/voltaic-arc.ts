@@ -1,0 +1,72 @@
+/**
+ * `voltaic_arc` — pool ability, chain (`04` §3.1 #6). Lightning · chain ·
+ * interval.
+ */
+
+import type { AbilityDef } from "./types";
+import { ABILITY_LEVEL_MAX } from "./constants";
+
+export const voltaicArc: AbilityDef = {
+  id: "voltaic_arc" as AbilityDef["id"],
+  name: "Voltaic Arc",
+  description: "Leaps between nearby foes in a crackling chain.",
+  iconId: "ico_voltaic_arc",
+  element: "Lightning",
+  category: "aoe",
+  synergyTags: ["multiElement", "dot"],
+  rarity: "Common",
+
+  trigger: "interval",
+  attackIntervalS: 1.8,
+  castTimeS: 0,
+  charges: 1,
+
+  targetStrategy: "nearest",
+  targetFilter: "enemy",
+  range: 13,
+  requireLineOfSight: false,
+  aimInherit: false,
+
+  shape: "point",
+  radiusM: 0,
+  angleDeg: 45,
+  areaDurationS: 0,
+  areaTickIntervalS: 0.5,
+
+  deliveryKind: "chain",
+  motion: "straight",
+  homingTurnRateRadPerS: 0,
+  ballistic: false,
+  projectileSpeed: 0,
+  lifetimeS: 3.0,
+
+  baseDamage: 13,
+  critEligible: true,
+  critChanceBonus: 0,
+  critMultOverride: null,
+  damageScalingPerLevel: [1, 1.2, 1.2, 1.2, 1.62],
+
+  statusApplications: [{ kind: "Shock", chance: 0.5 }],
+  multiHitTicks: 1,
+  multiHitIntervalS: 0,
+  piercing: 0,
+  projectileCount: 1,
+  spreadJitterDeg: 2,
+  bounceCount: 0,
+  knockback: 0,
+  stunChance: 0,
+  chainCount: 3,
+  chainRangeM: 5.0,
+
+  summon: null,
+
+  levelDescriptions: [],
+  upgradeTrack: [
+    { level: 2, baseDamageMult: 1.2, effectText: "Voltaic Arc damage +20%." },
+    { level: 4, effectText: "Chains to one more foe." },
+    { level: 5, baseDamageMult: 1.35, effectText: "Voltaic Arc damage +35%." },
+  ],
+  levelMax: ABILITY_LEVEL_MAX,
+  evolutionIngredientOf: [],
+  isUltimate: false,
+};

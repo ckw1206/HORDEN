@@ -64,3 +64,75 @@ export type BehaviorKey = "straight" | "homing" | "ballistic";
  * test can iterate.
  */
 export const BEHAVIOR_KEYS: readonly BehaviorKey[] = ["straight", "homing", "ballistic"];
+
+/**
+ * The **ability delivery** key union (`04` §4.1, `R-10.14`, `R-18.16`). This is
+ * the `deliveryKind` field's vocabulary: the seven MVP behaviour-registry keys,
+ * each of which resolves to a `BehaviorFactory` in
+ * `sim/abilities/behaviors/registry.ts`. The union is declared here, in the
+ * vocabulary module (`10` §3.2: *"the declared string-key unions … the
+ * vocabulary, so sim and content agree on legal kinds"*), so the `AbilityDef`
+ * record in `content/abilities` types its dispatch key without importing L2.
+ *
+ * **Append-only** (`15` §5, `15` §6). A new delivery kind appends a member here,
+ * adds one factory file and one registry line — never an edit to an existing
+ * system.
+ *
+ * Design note. `11` §11.4.5 lists `DeliveryKind` among the sets it wants declared
+ * in `core/content-enums` (L0); this task's write scope is `content/keys/**`, not
+ * `core`, and the member strings are the registry keys `content/keys` already
+ * owns, so the declaration lands here. Recorded as a concern in the task report.
+ */
+export type DeliveryKind =
+  "projectile" | "melee_arc" | "aoe_burst" | "aura" | "ground_zone" | "chain" | "summon";
+
+/**
+ * The delivery keys as a runtime list, in `04` §4.1's table order. The
+ * `Record<DeliveryKind, …>` key set is what makes the behaviour registry total
+ * (a missing member is a compile error, `10` §9 E2), and this list is the
+ * enumerable form a test iterates to prove the registry is complete.
+ */
+export const DELIVERY_KINDS: readonly DeliveryKind[] = [
+  "projectile",
+  "melee_arc",
+  "aoe_burst",
+  "aura",
+  "ground_zone",
+  "chain",
+  "summon",
+];
+
+/**
+ * The ability **trigger** union (`R-5.3`, `R-5.15`): exactly one of `interval`,
+ * `cooldown` or `manual` per ability. Interval and cooldown are both authored in
+ * seconds and converted to ticks at load; `manual` is the creature ultimate.
+ */
+export type AbilityTrigger = "interval" | "cooldown" | "manual";
+
+/**
+ * The ability **category** union (init brief §4.2, `11` §5.2's `category`). It
+ * is the authoring classification, distinct from `deliveryKind` (the dispatch
+ * key): two abilities may share a category and differ in delivery.
+ */
+export type AbilityCategory = "projectile" | "aoe" | "summon" | "melee" | "defensive";
+
+/**
+ * The seven targeting strategies of `R-5.6` — the `targetStrategy` field's
+ * vocabulary. `sim/combat/targeting` holds the resolver for each; this is the
+ * L1 declaration the `AbilityDef` record types against, so `content/abilities`
+ * does not import L2.
+ *
+ * Design note. The resolver module at `sim/combat/targeting.ts` declares the
+ * same seven members as a local union (it predates this task and is outside T41's
+ * write scope). Two declarations of one closed set is the duplication `11`
+ * §11.4.5 warns about; reconciling them is a later task (T43's loader) and is
+ * recorded as a concern rather than edited here.
+ */
+export type TargetStrategy =
+  | "nearest"
+  | "lowest_health"
+  | "highest_health"
+  | "random_valid"
+  | "directional"
+  | "ground_targeted"
+  | "self_centered";

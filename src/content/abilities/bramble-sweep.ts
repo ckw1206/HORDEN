@@ -1,0 +1,72 @@
+/**
+ * `bramble_sweep` — the Thornback starting ability (`04` §3.1 #3, `R-5.2`).
+ * Physical · melee · interval.
+ */
+
+import type { AbilityDef } from "./types";
+import { ABILITY_LEVEL_MAX } from "./constants";
+
+export const brambleSweep: AbilityDef = {
+  id: "bramble_sweep" as AbilityDef["id"],
+  name: "Bramble Sweep",
+  description: "Sweeps a thorny arc before the caster.",
+  iconId: "ico_bramble_sweep",
+  element: "Physical",
+  category: "melee",
+  synergyTags: ["area", "sustain"],
+  rarity: "Common",
+
+  trigger: "interval",
+  attackIntervalS: 1.4,
+  castTimeS: 0,
+  charges: 1,
+
+  targetStrategy: "directional",
+  targetFilter: "enemy",
+  range: 2.6,
+  requireLineOfSight: false,
+  aimInherit: true,
+
+  shape: "arc",
+  radiusM: 0,
+  angleDeg: 70,
+  areaDurationS: 0,
+  areaTickIntervalS: 0.5,
+
+  deliveryKind: "melee_arc",
+  motion: "straight",
+  homingTurnRateRadPerS: 0,
+  ballistic: false,
+  projectileSpeed: 0,
+  lifetimeS: 3.0,
+
+  baseDamage: 18,
+  critEligible: true,
+  critChanceBonus: 0,
+  critMultOverride: null,
+  damageScalingPerLevel: [1, 1.25, 1.25, 1.25, 1.75],
+
+  statusApplications: [],
+  multiHitTicks: 1,
+  multiHitIntervalS: 0,
+  piercing: 0,
+  projectileCount: 1,
+  spreadJitterDeg: 2,
+  bounceCount: 0,
+  knockback: 6.0,
+  stunChance: 0.25,
+  chainCount: 0,
+  chainRangeM: 0,
+
+  summon: null,
+
+  levelDescriptions: [],
+  upgradeTrack: [
+    { level: 2, baseDamageMult: 1.25, effectText: "Bramble Sweep damage +25%." },
+    { level: 4, effectText: "Wider arc." },
+    { level: 5, baseDamageMult: 1.4, effectText: "Bramble Sweep damage +40%." },
+  ],
+  levelMax: ABILITY_LEVEL_MAX,
+  evolutionIngredientOf: [],
+  isUltimate: false,
+};
