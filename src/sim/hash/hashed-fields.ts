@@ -152,8 +152,10 @@ export type WorldMemberPlacement =
  * budget accumulator has no home in the run-state enum so folds immediately
  * after the store block (step 2b, `02` §7.4); the run FSM state folds at step 3
  * (`R-16.5` step 3's enum plus the fields `02` §7.4 lists beside it); the run's
- * progression (`world.progression`) folds at step 4 (`R-16.5` step 4); the four
- * gameplay stream states fold last (step 5).
+ * progression (`world.progression`) folds at step 4 (`R-16.5` step 4); the run's
+ * ability slot arrays (`world.slots`) fold immediately after, at the step-4 tail
+ * (`04` §1672 groups the slot arrays with the applied-count map, which is part of
+ * step 4's progression); the four gameplay stream states fold last (step 5).
  */
 export const WORLD_FOLD_STEP_ORDER: readonly WorldFoldStep[] = [
   "seed",
@@ -162,12 +164,20 @@ export const WORLD_FOLD_STEP_ORDER: readonly WorldFoldStep[] = [
   "after-stores",
   "step3-run",
   "step4-progression",
+  "step4-abilities",
   "stream",
 ];
 
 /** A step name in the `R-16.5` fold order (`WORLD_FOLD_STEP_ORDER`). */
 export type WorldFoldStep =
-  "seed" | "step1-tick" | "stores" | "after-stores" | "step3-run" | "step4-progression" | "stream";
+  | "seed"
+  | "step1-tick"
+  | "stores"
+  | "after-stores"
+  | "step3-run"
+  | "step4-progression"
+  | "step4-abilities"
+  | "stream";
 
 /**
  * The classification of every `World` member (`02` §2.2), **and** the fold's
@@ -238,6 +248,17 @@ export const WORLD_FIELD_PLACEMENT = {
     // Folded by `stateHash`'s own step-4 block, not by `foldWorldStep` (the row
     // is a `RunProgression` whose hashed leaves are `level`, `xpTotal` and the
     // `appliedCounts` map — `04` §1672). No declared paths, mirroring `stores`.
+    paths: [],
+  },
+  slots: {
+    hashed: true,
+    step: "step4-abilities",
+    // The run's ability slot arrays (`world.slots`, `04` §5.3). Folded by
+    // `stateHash`'s own step-4-abilities block, not by `foldWorldStep`: the row is
+    // an `AbilitySlots | null`, and `04` §1672 groups the slot arrays with the
+    // applied-count map (folded at step 4), so this folds at the step-4 tail. The
+    // slots themselves are `AbilityInstance`s, whose slot-index order (`R-5.5`)
+    // the fold walks explicitly. No declared paths, mirroring `progression`.
     paths: [],
   },
   input: { hashed: false, excluded: "latched frame; a replay re-feeds it from the tape (R-14.6)" },

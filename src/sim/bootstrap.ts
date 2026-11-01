@@ -44,6 +44,7 @@ import { DestroyQueue } from "./ecs/lifecycle";
 import { DamageQueue, createM2ComponentStores, storeReleaseForWorld } from "./combat";
 import { SpatialHashGrid } from "./spatial";
 import { createRunProgression, type RunProgression } from "./progression/run-progression";
+import type { AbilitySlots } from "./abilities/slots";
 
 /**
  * The per-run configuration `createSim` receives (`02` §2.1). These fields are
@@ -228,6 +229,16 @@ export interface World {
    * this row and `02` §7.4 step 4 folds it).
    */
   progression: RunProgression;
+  /**
+   * The run's ability slot layout (`04` §5.3, `R-5.1`/`R-5.2`): the active,
+   * passive and ultimate instance arrays. **A `World` member so the `R-16.5`
+   * hash reads the run's real ability layout with no side-channel** (task 49;
+   * this replaces the per-world `WeakMap` T42 held in `sim/abilities`, which the
+   * hash could not see, so a run could gain/level/evolve an ability without the
+   * replay hash moving). `null` until the run-start loadout is built (`R-5.2`),
+   * which is the honest "no loadout yet" state the `AbilitySystem` reads as idle.
+   */
+  slots: AbilitySlots | null;
   /** The content fingerprint, folded into the hash seed (R-16.8). */
   contentVersion: string;
 }
@@ -332,6 +343,7 @@ export function bootstrapSim(deps: SimDeps): World {
     queues: { destroy: new DestroyQueue(), damage: new DamageQueue() },
     input: emptyInputFrame(),
     progression: createRunProgression(),
+    slots: null,
     contentVersion: content.contentVersion,
   };
   return world;

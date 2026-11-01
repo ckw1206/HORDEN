@@ -14,13 +14,14 @@
  *
  * **Phase.** `02` §5.4 gives it `RUN_ACTIVE` only.
  *
- * **Where slots live.** The run's {@link AbilitySlots} are per-world state held
- * by this module in a `WeakMap` (the same accessor shape `sim/systems`'s
- * `triggerBusFor`/`healthStoreFor` use), because the landed `World` carries no
- * ability row yet and `sim/world`'s component store for instances is a later
- * task. `setAbilitySlots` is the run-start/apply path (`R-5.2`, `R-10.9`); absent
- * slots mean an idle system — there is simply nothing to fire, which is the
- * honest state of a world whose loadout has not been built.
+ * **Where slots live.** The run's {@link AbilitySlots} are the `world.slots`
+ * member (`02` §2.2), a **`World` row** rather than the per-world `WeakMap` this
+ * module held before task 49: the `R-16.5` hash folds the world, so a side
+ * channel it cannot see would let a run gain/level/evolve an ability without the
+ * replay hash moving. {@link setAbilitySlots} is the run-start/apply path
+ * (`R-5.2`, `R-10.9`, `R-10.12`); `null` slots mean an idle system — there is
+ * simply nothing to fire, which is the honest state of a world whose loadout has
+ * not been built.
  *
  * **Determinism (`AGENTS.md` §4, `R-16.4`).** The body allocates nothing on the
  * hot path: it reads the slots, ticks the existing instances' cooldowns and
@@ -41,26 +42,27 @@ import { planFires, tickAbilityCooldowns } from "./firing";
 import type { AbilityInstance } from "./instance";
 import type { AbilitySlots } from "./slots";
 
-/** Per-world slot layouts. A `WeakMap` keyed by the world object (not hashed). */
-const slotsByWorld = new WeakMap<object, AbilitySlots>();
-
 /**
  * The run's ability slots for `world`, or `null` when no loadout has been built
  * (run start has not run). A `null` result is an idle system, not a placeholder:
  * the slots are built by the loadout path (`R-5.2`) and there is nothing to fire
- * before that.
+ * before that. Reads the `world.slots` row (`02` §2.2) — a `World` member, so the
+ * `R-16.5` hash folds the run's real ability layout (task 49).
  */
 export function abilitySlotsFor(world: World): AbilitySlots | null {
-  return slotsByWorld.get(world) ?? null;
+  return world.slots;
 }
 
 /**
  * Set the run's ability slots for `world` (`R-5.2` run start, `R-10.9` on a
  * new-ability apply, `R-10.12` on evolution). The loadout owns the slots object;
- * this just publishes it to the firing path.
+ * this just publishes it to the `world.slots` row the firing path and the hash
+ * read. The row is the **only** home for the layout (task 49 removed the T42
+ * `WeakMap`): a second source of truth for one value is the defect task 49
+ * closes.
  */
 export function setAbilitySlots(world: World, slots: AbilitySlots): void {
-  slotsByWorld.set(world, slots);
+  world.slots = slots;
 }
 
 /**
