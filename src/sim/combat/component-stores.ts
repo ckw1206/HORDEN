@@ -13,11 +13,14 @@
  * replay test still passes"). Here the world owns the one store set and every
  * system reaches the same instances through it.
  *
- * **Scope.** Only the stores M2 owns are built — `Health` (task 22),
- * `Projectile` (task 25) and `StatusEffects` (task 24). The remaining 18 stores
- * belong to later milestones; they are added by extending this map, without
- * changing the mechanism (`AGENTS.md` §5: do not implement later phases early).
- * The keys are `02` §4.4's store names, which are also `HASH_STORE_ORDER`'s.
+ * **Scope.** The stores M2 owns are built here — `Health` (task 22),
+ * `Projectile` (task 25) and `StatusEffects` (task 24) — plus `Summon`, added by
+ * M3 task 50 (`R-5.16`; `02` §4.4 declares it here rather than in `sim/abilities`,
+ * so its state is in `world.stores.byName` and the `R-16.5` hash folds it). The
+ * remaining 17 stores belong to later milestones; they are added by extending
+ * this map, without changing the mechanism (`AGENTS.md` §5: do not implement
+ * later phases early). The keys are `02` §4.4's store names, which are also
+ * `HASH_STORE_ORDER`'s.
  *
  * **Determinism (`AGENTS.md` §4).** The `R-16.5` fold reads stores in the fixed
  * `HASH_STORE_ORDER`, not this map's insertion order; each store iterates

@@ -262,9 +262,9 @@ export interface SummonDestroySink {
  *
  * No second free path is added: the entity is freed by `CleanupSystem`'s drain
  * exactly as any other entity, and `EntityTable.free` releases the index-keyed
- * `Summon` store through `PER_ENTITY_STORES`. `tickLifetimes` already drops each
- * expired row before it is returned, so a slot recycled mid-drain cannot read a
- * stale summon.
+ * `Summon` store through `PER_ENTITY_STORES`. This function also drops each
+ * expired row immediately (via `remove`) before queueing the destroy, so a slot
+ * recycled mid-drain cannot read a stale summon.
  *
  * Returns the handles queued for destruction, in spawn order (oldest first).
  */
