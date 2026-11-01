@@ -10,6 +10,14 @@
 
 export { XP_CURVE, xpToNext } from "./xp-curve";
 export {
+  dropCountFor,
+  effectivePickupRadius,
+  magnetRadius,
+  orbValueAtSpawn,
+  stepOrbMagnetAndPickup,
+} from "./xp-orb";
+export type { MagnetState, OrbState } from "./xp-orb";
+export {
   BANISHES_BASE,
   CHOICE_COUNT,
   DEFAULT_DROP_COUNT,
