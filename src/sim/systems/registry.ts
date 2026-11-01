@@ -42,6 +42,11 @@ import { EnemyAISystem } from "../ai/enemy-movement-system";
 import { BossSystem } from "../boss/boss-system";
 import { SpawnSystem } from "./spawn-system";
 import { RewardSystem } from "./reward-system";
+// `02` §5.3 rows 2 and 15 (`10` §3.2's `sim/systems/run-timer` and
+// `sim/systems/stage-system` rows). Both import `SystemDef` from the
+// `system-def` leaf, never from this file, so neither closes an `IR-8` cycle.
+import { RunTimer } from "./run-timer";
+import { StageSystem } from "./stage-system";
 import { maskIncludes, type SystemDef, type SystemId } from "./system-def";
 
 // The descriptor vocabulary lives in the `system-def` leaf so a system file can
@@ -167,6 +172,18 @@ const REGISTRY_DEFS: readonly SystemDef[] = [
   ExperienceSystem,
   BossSystem,
   CleanupSystem,
+  // --- M5 T7 appends (append-only: no existing entry's order or phaseMask moved).
+  // `02` §5.3 row 2 (key 50): the R-1.15 run timer. It was previously advanced
+  // inline in `sim/step`, outside the registry; registering it makes the
+  // predicate have one production caller and keeps `runTimeS`'s write inside the
+  // scheduler. Key 50 is strictly below the lowest occupied key (200), which is
+  // what rank 2 requires and what preserves the inline advance's observable
+  // ordering — every system still sees the current tick's `runTimeS`.
+  RunTimer,
+  // `02` §5.3 row 15 (key 1350): after `BossSystem` (1300) so the stage machine
+  // reads this tick's boss death, and before `RewardSystem` (1400) so the reward
+  // row reads the stage state the machine just moved.
+  StageSystem,
 ];
 
 /** The validated, ordered registry the sim runs (`02` §5.1). */

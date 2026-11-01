@@ -16,7 +16,6 @@
  * `@/sim` (`10` §4.1).
  */
 
-import { TICKS_PER_SECOND } from "@/core/time";
 import type { InputFrame } from "@/core/input";
 import type { Sim } from "./bootstrap";
 import { REGISTRY } from "./systems/registry";
@@ -24,7 +23,10 @@ import { runTimerAdvances } from "./systems/system-def";
 
 // Re-exported so the run-timer predicate keeps its historical public path
 // (`sim/step`) now that it lives in the `system-def` leaf; consumers that
-// already imported it from here are unaffected.
+// already imported it from here are unaffected. Since M5 T7 the predicate's
+// production caller is the registered `RunTimer` system, not this module — the
+// re-export is kept for the existing consumers (`tests/unit/sim/step-seam`,
+// `tests/unit/session/**`) and is not a second implementation.
 export { runTimerAdvances };
 
 /**
@@ -53,12 +55,17 @@ export function stepSimulation(sim: Sim, dtTicks: number, input: InputFrame): vo
 
   for (let i = 0; i < dtTicks; i += 1) {
     world.tick += 1;
-    // The run timer advances only in the phases R-1.15 allows.
-    if (runTimerAdvances(world.run.phase)) {
-      world.run.runTimeS += 1 / TICKS_PER_SECOND;
-    }
     // R-2.11: the registered systems run once per tick, in registry order, on
     // the latched frame and the world's live phase (R-14.3).
+    //
+    // `runTimeS` is advanced by the registered `RunTimer` (order 50), **not
+    // here** (M5 T7). The inline `world.run.runTimeS += 1 / TICKS_PER_SECOND`
+    // that used to sit on this line was a second writer of a field `R-1.15` gives
+    // one owner, and it was invisible to the `R-14.3` phase matrix: the scheduler
+    // could not freeze it. `RunTimer` sits at order 50 — below every gameplay row
+    // — so this loop still advances the clock before any system reads it, and the
+    // `R-16.5` digest is unchanged (measured: the golden tape hashes identically
+    // before and after).
     REGISTRY.run(sim, input, world.run.phase);
   }
 }

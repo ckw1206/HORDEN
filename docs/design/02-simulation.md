@@ -78,7 +78,8 @@ The `World` is a plain data aggregate. It holds:
 | Field | Type | Holds |
 |---|---|---|
 | `tick` | `u32` | monotonic tick counter (R-1.1) |
-| `run` | `RunState` | session phase, `runTimeS` basis (R-1.15), outcome (R-1.11), `runSeed` (R-1.2), region index |
+| `run` | `RunState` | session phase, `runTimeS` basis (R-1.15), outcome (R-1.11), `runSeed` (R-1.2) |
+| `stage` | `StageFsm` | the `07` §8 world-progression state machine (`R-1.5`, `R-1.6`, `R-1.10`, `R-1.12`, `R-13`): the stage state, the region index and id, the wave clock, the `R-1.10` award counter and the `R-1.9` portal charge. Hashed at `R-16.5` step 3 beside the run state (§7.4). **The single owner of `R-13`'s region index** |
 | `stores` | `ComponentStores` | the SoA/AoS stores of §5 |
 | `handles` | `SparseSet<EntityMeta>` | index/generation + free-list (R-16.7) |
 | `rng` | `RngStreams` | the 5 stream states (R-16.1) |
@@ -290,26 +291,37 @@ const REGISTRY: SystemDef[] = [
 
 ### 5.3 Documented execution order, one tick
 
-Every system in ascending `order`, with its rulebook responsibility. This is the canonical order; §5.4 lists which are skipped per phase.
+Every system in ascending `order`, with its rulebook responsibility. The `#` column is the **rank** — the order relation this table is authoritative for. This is the canonical order; §5.4 lists which are skipped per phase.
 
-| # | System | Rulebook responsibility |
-|---|---|---|
-| 1 | `InputSystem` | Consume the latched `InputFrame`; latch `pressed` edges and clear after first read (R-14.6, R-18.2). |
-| 2 | `RunTimer` | Advance `runTimeS` only when phase ∈ {`RUN_ACTIVE`,`BOSS_INTRO`} (R-1.15); feed spawn scaling (R-11.5). |
-| 3 | `PlayerMovementSystem` | Resolve the player desire vector and integration order: stun/freeze gate → dash state → accel/decel → gravity → move-and-collide → ground snap (R-3.14, R-3.2, R-3.5). |
-| 4 | `EnemyAISystem` | Steering, separation, local avoidance, staggered think every `AI_THINK_INTERVAL_TICKS` (R-11.7, R-11.8); stagger/windup (R-11.10, R-11.11). |
-| 5 | `SpawnSystem` | Budget accumulator, rate `spawnBudgetRate(t)`, placement, archetype pick, elite promotion, cull-by-distance (R-11.12–R-11.15, R-11.18, R-7.9). |
-| 6 | `TargetingSystem` | Build candidate sets from the spatial hash; resolve the 7 strategies with lowest-id tie-break (R-5.6, R-5.7). |
-| 7 | `AbilitySystem` | Interval/cooldown/manual triggers; resolve in slot order then def-id (R-5.3, R-5.5, R-5.15); emit projectiles/AoE (R-5.10, R-5.13). |
-| 8 | `ProjectileSystem` | Homing steer, integrate, lifetime, hard-despawn; queue hits (R-5.8, R-5.9). |
-| 9 | `CollisionSystem` | Capsule/AABB resolution, layer tests, arena clamp, hazard overlap (R-2.4, R-2.8, R-2.9); broad-phase via spatial hash (R-2.10). |
-| 10 | `DamageSystem` | Drain the damage queue through pipeline steps 0–9 (R-6.1); enforce §5.5 deferred-trigger rule (R-18.6). |
-| 11 | `StatusEffectSystem` | Apply/tick/expire status instances in ascending creation order; freeze immunity (R-8.1, R-8.2, R-8.6). |
-| 12 | `ExperienceSystem` | Magnet pull, orb collection, XP thresholds, level-up entry (R-9.2, R-9.4, R-9.5, R-9.8). |
-| 13 | `UpgradeSystem` | Generate candidates (R-9.9), apply a selection, run evolutions (R-10.11, R-10.12). |
-| 14 | `BossSystem` | Boss FSM: intro framing gate, phases, telegraph windows, enrage, arena mechanics (R-12). |
-| 15 | `StageSystem` | Wave progression, gate detection, portal spawn/charge, region transition (R-1.6, R-1.9, R-13.5, R-13.6). |
-| 16 | `CleanupSystem` | Drain destroy queue, finalise `DYING`, free slots, emit `EntityDespawned` (R-7.6, R-7.7). |
+**The `order` integer each landed system carries.** The rulebook names the *rank*; it does not name an integer, and `ORDER_GAP = 100` (§5.2) is the spacing the rank order permits, not a required key value. Two rows cannot take their arithmetic key, so **the integers are recorded here** (`AGENTS.md` §8: a silent design gap is an amendment, not a licence) and the two exceptions are justified beneath the table.
+
+| # | System | `order` | Rulebook responsibility |
+|---|---|---|---|
+| 1 | `InputSystem` | *(unlanded)* | Consume the latched `InputFrame`; latch `pressed` edges and clear after first read (R-14.6, R-18.2). |
+| 2 | `RunTimer` | **50** | Advance `runTimeS` only when phase ∈ {`RUN_ACTIVE`,`BOSS_INTRO`} (R-1.15); feed spawn scaling (R-11.5). |
+| 3 | `PlayerMovementSystem` | *(unlanded)* | Resolve the player desire vector and integration order: stun/freeze gate → dash state → accel/decel → gravity → move-and-collide → ground snap (R-3.14, R-3.2, R-3.5). |
+| 4 | `EnemyAISystem` | 200 | Steering, separation, local avoidance, staggered think every `AI_THINK_INTERVAL_TICKS` (R-11.7, R-11.8); stagger/windup (R-11.10, R-11.11). |
+| 5 | `SpawnSystem` | 300 | Budget accumulator, rate `spawnBudgetRate(t)`, placement, archetype pick, elite promotion, cull-by-distance (R-11.12–R-11.15, R-11.18, R-7.9). |
+| 6 | `TargetingSystem` | 600 | Build candidate sets from the spatial hash; resolve the 7 strategies with lowest-id tie-break (R-5.6, R-5.7). |
+| 7 | `AbilitySystem` | 700 | Interval/cooldown/manual triggers; resolve in slot order then def-id (R-5.3, R-5.5, R-5.15); emit projectiles/AoE (R-5.10, R-5.13). |
+| 8 | `ProjectileSystem` | 800 | Homing steer, integrate, lifetime, hard-despawn; queue hits (R-5.8, R-5.9). |
+| 9 | `CollisionSystem` | 900 | Capsule/AABB resolution, layer tests, arena clamp, hazard overlap (R-2.4, R-2.8, R-2.9); broad-phase via spatial hash (R-2.10). |
+| 10 | `DamageSystem` | 1000 | Drain the damage queue through pipeline steps 0–9 (R-6.1); enforce §5.5 deferred-trigger rule (R-18.6). |
+| 11 | `StatusEffectSystem` | 1100 | Apply/tick/expire status instances in ascending creation order; freeze immunity (R-8.1, R-8.2, R-8.6). |
+| 12 | `ExperienceSystem` | 1125 | Magnet pull, orb collection, XP thresholds, level-up entry (R-9.2, R-9.4, R-9.5, R-9.8). |
+| — | `LevelUpSystem` | 1150 | The `R-9.8` level-up FSM observer (`05` §3): grace, offer generation, the `R-9.13` discard. Not a separate rank in this table; it sits between XP (12) and upgrades (13) because the offer screen is generated after the threshold is crossed and before a selection is applied. |
+| 13 | `UpgradeSystem` | *(unlanded)* | Generate candidates (R-9.9), apply a selection, run evolutions (R-10.11, R-10.12). |
+| 14 | `BossSystem` | 1300 | Boss FSM: intro framing gate, phases, telegraph windows, enrage, arena mechanics (R-12). |
+| 15 | `StageSystem` | **1350** | Wave progression, gate detection, portal spawn/charge, region transition (R-1.6, R-1.9, R-13.5, R-13.6). |
+| — | `RewardSystem` | 1400 | The `R-5.14`/`R-15.7` reward step: Essence and XP payloads on a death. Not a separate rank in this table; it runs after the stage machine so it reads the stage state that machine just moved. |
+| 16 | `CleanupSystem` | 1600 | Drain destroy queue, finalise `DYING`, free slots, emit `EntityDespawned` (R-7.6, R-7.7). |
+
+**The two off-gap keys, and why** — the only rows where `ORDER_GAP` is not the key:
+
+- **`RunTimer` = 50.** Rank 2 requires a key strictly below the lowest occupied key, `EnemyAISystem`'s 200. The arithmetic key 100 would fit, but it would leave no room between itself and 200 for the ranks the table places before `EnemyAISystem` (Input at 1, PlayerMovement at 3) still to land. 50 is a multiple of `ORDER_GAP / 2`, collides with no occupied key, and keeps 50..150 free.
+- **`StageSystem` = 1350.** The table places rank 15 between `BossSystem` (14, key 1300) and `CleanupSystem` (16, key 1600), and `RewardSystem` already holds 1400. 1350 is `ORDER_GAP / 2`, sits strictly inside the 1300–1400 window, and collides with nothing. The position is **load-bearing**, not cosmetic: after `BossSystem` so the stage machine reads *this tick's* boss death, and before the reward row so the reward step reads the stage state the machine just moved.
+
+The other twelve keys are the `ORDER_GAP` multiples their ranks imply, except `ExperienceSystem` (1125) and `HealthSystem` — the latter is a registered system with no `02` §5.3 rank of its own, ordered 1050 so the death check reads after damage (1000) and before any observer of `DYING`.
 
 **Ordering rationale.** Input → timer → player → enemies → spawn → target → abilities → projectiles → collision → damage → status → XP → upgrades → boss → stage → cleanup. Effects resolve after their causes within a single tick (projectiles move before they are collided; damage drains after collisions queue it; status ticks after damage applies). `CleanupSystem` is always last so nothing observes a freed slot mid-tick.
 
@@ -402,6 +414,7 @@ Per R-16.5, `stateHash` is a 64-bit FNV-1a (or xxHash64) over, **in this order**
 2. every component store, in ascending entity-index order (R-2.11), hashing **only fields declared `=hashed`**;
 2b. `world.budget.budget` — the spawn accumulator (R-11.12), per-tick world state feeding the next tick's spawn cadence, folded immediately after the store block;
 3. the run state: the session-phase enum (R-1.14) followed by `runTimeS` (R-1.15), `outcome` (R-1.11) and `regionIndex` (R-13) — all four are the run FSM's state, so they fold together at the enum's step, not as separate steps (R-16.5 step 3);
+3b. the stage machine (`world.stage`, §2.2's row): the `07` §8 stage state, its `regionIndex` (`R-13` — the fourth step-3 sub-field above, and the **only** copy of that number: `RunState` no longer carries one), and the machine's live fields (region id, mode, wave index and clock, inter-wave pause, the `R-1.10` award counter, the `R-13.6` gate latch and the `R-1.9` portal's liveness and charge). It folds at the same step as the run state and **not** as a seventh step, because §7.4's placement note already places the wave/boss/stage FSM state with the run state at steps 2–3; folding it twice would hash one number twice;
 4. the run's progression (`world.progression`, §2.2's row): the player level (R-9.6), the banked XP (R-9.7) and the per-run applied-count map (`04` §1672, R-10.11);
 4b. the run's ability slot arrays (`world.slots`, §2.2's row, `04` §1672): the active, passive and ultimate `AbilityInstance`s, folded in the layout's own addressing order (active, then passive, then ultimate), each instance's `defId`, slot index, level (R-10.8), evolved flag (R-10.12) and persisted cooldown (R-5.17);
 5. the four gameplay RNG stream states (`STREAM_SIM`, `STREAM_COMBAT`, `STREAM_LOOT`, `STREAM_CHOICE`).

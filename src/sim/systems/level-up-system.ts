@@ -23,6 +23,7 @@
  */
 
 import type { Sim } from "../bootstrap";
+import type { SessionPhase } from "@/core/content-enums";
 import { phaseMask, type SystemDef } from "./system-def";
 import { abilitySlotsFor, type AbilitySlots } from "../abilities";
 import {
@@ -209,6 +210,42 @@ function nextLevelUpSelectionId(sim: Sim): number {
 }
 
 /**
+ * `R-1.14` — perform the level-up FSM's phase move through the session seam.
+ *
+ * The level-up FSM asks for exactly two moves, `RUN_ACTIVE → LEVEL_UP` (on
+ * entering grace, `R-9.8`) and `LEVEL_UP → RUN_ACTIVE` (on selection), and both
+ * are edges `R-1.14`'s table lists. Routing them through
+ * {@link WorldSessionFsm} means the table is **consulted**: the seam refuses an
+ * edge the table does not list, so this writer can no longer put the run in a
+ * state its own FSM says is unreachable. Before M5 T7 the write was a bare
+ * assignment and the table was advisory.
+ *
+ * **There is deliberately no fallback path.** An earlier draft of this function
+ * wrote `sim.world.run.phase` directly when `sim.session` was absent, to keep
+ * hand-built test worlds compiling. That fallback is a *second writer* — the
+ * exact defect this change exists to remove — and it would have made the phase
+ * movable by an unchecked route in precisely the worlds least likely to be
+ * reviewed. A `Sim` without a session seam is a malformed `Sim`: the seam is a
+ * required member of the type, `createSim` always builds it, and a fixture that
+ * omits it is a fixture bug to fix at the fixture, not a case to accommodate
+ * here. The absence is a `TypeError` with the reason attached.
+ */
+function setSessionPhase(sim: Sim, phase: SessionPhase): void {
+  const session = sim.session;
+  if (session === undefined) {
+    throw new TypeError(
+      "sim/systems/level-up-system: this Sim has no `session` seam, so the R-1.14 " +
+        "phase move cannot be performed. `Sim.session` is required (bootstrap.ts) and " +
+        "is the phase's single writer; a world built without it is a malformed Sim. " +
+        "Build the world with `createSim`/`makeSim` rather than casting a literal to `Sim`.",
+    );
+  }
+  // The seam's `transition` throws on an illegal edge, which is the R-1.14
+  // contract working rather than a failure to paper over.
+  session.transition(phase);
+}
+
+/**
  * The `LevelUpSystem` descriptor (`02` §5.1). Its body advances the FSM one tick
  * and, at the end of grace, generates the offer screen from `STREAM_CHOICE`;
  * `R-10.11`'s application runs through the required `applySelection` seam.
@@ -228,8 +265,17 @@ export const LevelUpSystem: SystemDef = {
 
     const ctx: LevelUpContext = {
       getPhase: () => sim.world.run.phase,
+      // `R-1.14`: transitions are the only way session state changes. This write
+      // is routed through the `WorldSessionFsm` seam, which holds the
+      // legal-transition table and refuses an edge the table does not list — so
+      // `RUN_ACTIVE -> LEVEL_UP` and `LEVEL_UP -> RUN_ACTIVE` are *checked*, not
+      // merely performed. Before M5 T7 this was a bare
+      // `sim.world.run.phase = phase`, the only direct assignment to the phase in
+      // `src/`, which made the FSM's table advisory: an illegal move would have
+      // been invisible. `tests/unit/session/world-session-fsm.test.ts` used to pin
+      // that gap as stale behaviour; it now asserts the opposite.
       setPhase: (phase) => {
-        sim.world.run.phase = phase;
+        setSessionPhase(sim, phase);
       },
       generateOffers: (state) => {
         const input = buildOfferInput(state, abilitySlotsFor(sim.world));

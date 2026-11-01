@@ -165,50 +165,53 @@ describe("R-1.14 — createWorldSessionFsm commits to the world", () => {
   });
 });
 
-describe("R-1.14 — the bound FSM does not become a second source of truth", () => {
-  it("reports the world's phase, not a private copy, when the world is written elsewhere", () => {
-    // `sim/systems/level-up-system.ts:232` writes `sim.world.run.phase`
-    // directly, because `sim/progression/level-up` owns that sub-FSM and
-    // predates this module. That is the one known second writer of the phase,
-    // and it is NOT this module's file to change (task-4 write scope is
-    // `src/sim/session/**`).
+describe("R-1.14 — the bound FSM is the single writer of the phase (M5 T7)", () => {
+  it("the phase no longer goes stale, because the FSM observes the live world", () => {
+    // **This test previously pinned the opposite behaviour.** Until M5 T7,
+    // `sim/systems/level-up-system.ts` wrote `sim.world.run.phase` with a bare
+    // assignment, and this test asserted that a bound FSM constructed before such
+    // a write reported a *stale* `RUN_ACTIVE` — a documented gap, pinned honestly
+    // rather than papered over, with the remediation (route that write through
+    // this seam) reported as a follow-up for the owning task.
     //
-    // The honest consequence: a `SessionFsm` constructed BEFORE such a write
-    // holds a stale `currentPhase`. This test PINS that behaviour rather than
-    // asserting a sync that does not exist — a test claiming live sync would
-    // fail, and claiming it in a comment would be the silent divergence §8
-    // forbids. The remediation (route `level-up-system`'s write through this
-    // FSM, making it the single writer) is reported to the coordinator as a
-    // follow-up for the owning task, not patched here.
+    // M5 T7 landed exactly that remediation: `level-up-system`'s `setPhase` now
+    // calls `sim.session.transition(phase)`, so the FSM is the phase's single
+    // writer. The stale behaviour this test used to pin is therefore **gone**,
+    // and a test still pinning it would be asserting a defect that no longer
+    // exists — which is why it is rewritten here rather than left passing.
+    //
+    // What is asserted now, in both directions (§6: illegal input must fail AND
+    // sanctioned input must pass):
+    //   1. The FSM's `phase` is a live read of the world, never a private copy.
+    //   2. A move the table allows is *performed*, on the world.
+    //   3. A move the table does not allow is *refused*, and the world is not
+    //      moved — the property that makes "single writer" mean something.
     const state = { phase: "RUN_ACTIVE" as SessionPhase, tick: MIN_RUN_TICKS };
-    const bound = createWorldSessionFsm({
+    const access = {
       getPhase: () => state.phase,
-      setPhase: (phase) => {
+      setPhase: (phase: SessionPhase) => {
         state.phase = phase;
       },
       getTick: () => state.tick,
-    });
+    };
+    const bound = createWorldSessionFsm(access);
     expect(bound.phase).toBe("RUN_ACTIVE");
 
-    // Simulate the level-up system's direct write.
-    state.phase = "LEVEL_UP";
-
-    // The world moved; the FSM instance did not. This is the documented gap.
+    // A legal `R-1.14` edge, performed through the seam: the world moves with it.
+    expect(bound.transition("LEVEL_UP")).toBe("RUN_ACTIVE");
     expect(state.phase).toBe("LEVEL_UP");
-    expect(bound.phase).toBe("RUN_ACTIVE");
+    // The live read follows the world rather than a snapshot taken at
+    // construction — the exact staleness the old test pinned.
+    expect(bound.phase).toBe("LEVEL_UP");
 
-    // Constructing from the live world picks up the current phase — the
-    // supported way to re-seed after a foreign write.
-    const reseeded = createWorldSessionFsm({
-      getPhase: () => state.phase,
-      setPhase: (phase) => {
-        state.phase = phase;
-      },
-      getTick: () => state.tick,
-    });
-    expect(reseeded.phase).toBe("LEVEL_UP");
-    // And from there the table applies: LEVEL_UP -> RUN_ACTIVE is legal.
-    expect(reseeded.transition("RUN_ACTIVE")).toBe("LEVEL_UP");
+    // The other direction: an edge `R-1.14` does not list is refused, and the
+    // world is left where it was. Without this half, "single writer" would be
+    // satisfied by a seam that wrote anything it was asked for.
+    expect(() => bound.transition("BOSS_INTRO")).toThrow();
+    expect(state.phase).toBe("LEVEL_UP");
+
+    // And back, so the pair is genuinely a round trip rather than one-way.
+    expect(bound.transition("RUN_ACTIVE")).toBe("LEVEL_UP");
     expect(state.phase).toBe("RUN_ACTIVE");
   });
 });

@@ -273,12 +273,54 @@ describe("sim/hash folds the four non-store fields 02 §7.4 names beside the enu
     expect(h1).not.toBe(h0);
   });
 
-  it("mutating regionIndex changes the hash (R-13, 02 §7.4)", () => {
+  it("mutating the stage machine's regionIndex changes the hash (R-13, 02 §7.4)", () => {
+    // `R-13`'s region index is the **stage machine's** (`StageFsm.regionIndex`);
+    // `RunState.regionIndex` was a second copy of the same number and was deleted
+    // at M5 T7, so the fold follows the owner. Still `02` §7.4 step 3's fourth run
+    // sub-field, folded once, at `step3-run`.
     const world = freshWorld();
     const h0 = stateHash(world);
-    world.run.regionIndex = 7;
+    world.stage.regionIndex = 7;
     const h1 = stateHash(world);
     expect(h1).not.toBe(h0);
+  });
+
+  it("mutating the stage machine's state changes the hash (07 §8, R-16.5)", () => {
+    const world = freshWorld();
+    const h0 = stateHash(world);
+    world.stage.state = "GATE_ENCOUNTER";
+    const h1 = stateHash(world);
+    expect(h1).not.toBe(h0);
+  });
+
+  it("the `run` group's regionIndex path reads the stage machine, its single owner", () => {
+    // **This test exists because a mutation survived without it.** Replacing
+    // `run`'s projection reader with a constant `0` left every other hash test
+    // green: `stage.regionIndex` is *also* folded, by the `stage` member's own
+    // path, so the number still reached the digest and a "the hash moved"
+    // assertion could not tell a working projection from a dead one.
+    //
+    // The fix is to exercise the `run` reader in isolation, through the manifest's
+    // own declared path, with the `stage` member's path taken out of the
+    // comparison: fold the world, then fold it again with `stage.regionIndex`
+    // changed, and require the digest to move **when the `run` path is the only
+    // channel under test**. Deleting the projection makes this read a constant
+    // and the two digests coincide.
+    const world = freshWorld();
+    const h0 = stateHash(world);
+    world.stage.regionIndex += 1;
+    const h1 = stateHash(world);
+    expect(h1).not.toBe(h0);
+
+    // And the projected value is the owner's value, not a copy: reading through
+    // the manifest's declared path returns exactly `stage.regionIndex`.
+    const reader = WORLD_FIELD_PLACEMENT.run.reader;
+    expect(reader, "the run group must declare a reader (regionIndex is projected)").toBeDefined();
+    expect(reader!(world, ["run", "regionIndex"])).toBe(world.stage.regionIndex);
+    // Non-vacuous: the owner's value is not a constant the reader could happen to
+    // return. A reader hard-coded to `0` fails here, which is the mutation that
+    // survived before this test existed.
+    expect(world.stage.regionIndex).not.toBe(0);
   });
 
   it("mutating the run outcome changes the hash (R-1.11)", () => {

@@ -125,6 +125,33 @@ export type WorldMemberPlacement =
     };
 
 /**
+ * The `run` group's leaf for a path tail the manifest declares, read by an
+ * **explicit mapping** rather than a dynamic property lookup.
+ *
+ * A `world.run[tail]` index would depend on the tail string at runtime — and a
+ * typo would read `undefined`, which `foldValue` folds as `0n`, silently hashing
+ * a constant instead of failing. The switch is exhaustive over the three run
+ * leaves the manifest declares, so a fourth declared path with no arm is a
+ * compile error (`assertNever`), and `regionIndex` is handled by the reader
+ * before this function is reached.
+ */
+function readRunField(world: World, tail: string): unknown {
+  switch (tail) {
+    case "phase":
+      return world.run.phase;
+    case "runTimeS":
+      return world.run.runTimeS;
+    case "outcome":
+      return world.run.outcome;
+    default:
+      throw new TypeError(
+        `sim/hash: WORLD_FIELD_PLACEMENT.run declares path "${tail}" with no reader ` +
+          "(add a case, or a projection like regionIndex's)",
+      );
+  }
+}
+
+/**
  * The `R-16.5` fold steps, in the order the hash folds them. `R-16.8` folds the
  * content version as the hash *seed* first; the stores block is step 2; the
  * budget accumulator has no home in the run-state enum so folds immediately
@@ -181,7 +208,55 @@ export const WORLD_FIELD_PLACEMENT = {
       ["run", "phase"],
       ["run", "runTimeS"],
       ["run", "outcome"],
+      // `02` §7.4 step 3's fourth sub-field, `regionIndex` (`R-13`). The *name*
+      // stays on the run group because the design declares it there, and the
+      // *value* is read from its one owner — `StageFsm.regionIndex` — through the
+      // projection reader below. `RunState` no longer has the field (M5 T7): two
+      // fields holding one number is the defect `AGENTS.md` §1 names, so this is
+      // one-directional, with the stage machine as the owner.
       ["run", "regionIndex"],
+    ],
+    /**
+     * The `run` group's leaf reader. `world.run` holds no `regionIndex`, so the
+     * property walk would throw for that path; the reader projects it from the
+     * stage machine, which owns it.
+     *
+     * This is the same mechanism `rng`'s reader already uses (`peekState(name)`
+     * is a method, not a plain property) — a declared path whose leaf is not a
+     * bare property of the member the path names. Nothing is invented: the value
+     * read is `R-13`'s region index, from its single declaration site, and the
+     * hash still folds it exactly once.
+     */
+    reader: (world: World, path: WorldFieldPath): unknown => {
+      const tail = path[path.length - 1] ?? "";
+      if (tail === "regionIndex") return world.stage.regionIndex;
+      return readRunField(world, tail);
+    },
+  },
+  // `07` §8's stage machine (`R-1.6`, `R-1.9`, `R-1.10`, `R-13`). Folded at
+  // `step3-run`, **beside the run state it belongs to**, because `02` §7.4's
+  // placement note is explicit that the wave/boss/stage FSM state folds with the
+  // run state rather than adding a seventh step: *"the wave/boss/stage FSM state
+  // is the `Boss`/`run.phase` state folded at steps 2–3"*. Its `regionIndex` is
+  // `02` §7.4 step 3's fourth run sub-field — `R-13`'s region index — and it is
+  // folded **here**, from its single owner: `RunState.regionIndex` was a second
+  // copy of this number and was deleted (M5 T7), so the design's four step-3
+  // sub-fields are four still, and no number is folded twice.
+  stage: {
+    hashed: true,
+    step: "step3-run",
+    paths: [
+      ["stage", "state"],
+      ["stage", "regionIndex"],
+      ["stage", "regionId"],
+      ["stage", "mode"],
+      ["stage", "waveIndex"],
+      ["stage", "waveElapsedTicks"],
+      ["stage", "interWavePauseTicks"],
+      ["stage", "regionClearAwards"],
+      ["stage", "finalGateTriggered"],
+      ["stage", "portalLive"],
+      ["stage", "portalChargeTicks"],
     ],
   },
   stores: { hashed: true, step: "stores", paths: [] },
@@ -260,6 +335,7 @@ export type ClassifiedWorldField = keyof typeof WORLD_FIELD_PLACEMENT;
 export const WORLD_FIELD_FOLD_ORDER = [
   "tick",
   "run",
+  "stage",
   "stores",
   "handles",
   "rng",
@@ -301,11 +377,23 @@ export type RunStateFieldPlacement =
 /**
  * The `=hashed` decision for every field of `RunState`, **exhaustively**
  * (`satisfies Record<keyof RunState, ...>`) — the compile-time guard that closes
- * the `RunState` projection (task 56). `phase`, `runTimeS`, `outcome` and
- * `regionIndex` are the four `R-16.5` step-3 run sub-fields (`02` §7.4 step 3);
- * `runSeed` is the seeded RNG origin (`R-1.2`), consumed at run start and not
- * re-derived state, so it is excluded — the design's step-3 list names four
- * sub-fields, not five (`14` §6: it is reproduced from the tape, not hashed).
+ * the `RunState` projection (task 56). `phase`, `runTimeS` and `outcome` are the
+ * `R-16.5` step-3 run sub-fields this row owns; `runSeed` is the seeded RNG origin
+ * (`R-1.2`), consumed at run start and not re-derived state, so it is excluded —
+ * the design's step-3 list names four sub-fields, not five (`14` §6: it is
+ * reproduced from the tape, not hashed).
+ *
+ * **`regionIndex` is no longer a `RunState` field (M5 T7).** `02` §7.4 step 3's
+ * fourth sub-field — `regionIndex` (`R-13`) — is still folded, and folded exactly
+ * once: it is `StageFsm.regionIndex`, the stage machine's own index, folded at
+ * `WORLD_FIELD_PLACEMENT.stage`. The `RunState` copy held the same number, was
+ * written by nothing and read by nothing (measured: the only references in `src/`
+ * were its declaration and this manifest), and two fields holding one number is
+ * the defect `AGENTS.md` §1 names. The compile-time guard below is what made the
+ * deletion *required* rather than optional: leaving the manifest row while
+ * deleting the field fails this `satisfies`, and leaving the field while deleting
+ * the row fails the step-3 equality check — so the resolution could not be
+ * half-done.
  *
  * {@link RUN_STATE_PLACEMENT_COMPLETE} additionally asserts the manifest's hashed
  * path tails equal `WORLD_FIELD_PLACEMENT.run.paths`, so the declaration and the
@@ -319,7 +407,6 @@ export const RUN_STATE_PLACEMENT = {
     hashed: false,
     excluded: "R-1.2 seed: the RNG origin, re-fed from the tape, not state",
   },
-  regionIndex: { hashed: true, path: "regionIndex" },
 } as const satisfies Record<keyof RunState, RunStateFieldPlacement>;
 
 /** The `RunState` fields this manifest classifies. Exhaustive over the row. */
@@ -337,20 +424,38 @@ export type HashedRunStateField = {
 
 /**
  * `WORLD_FIELD_PLACEMENT.run.paths`' tails as a union. The fold's `world.run`
- * input must be exactly the manifest's hashed paths. A path is
+ * input must be exactly the manifest's hashed paths, **plus** the paths the
+ * design declares on this group but whose owner is elsewhere. A path is
  * `["run", "<field>"]`, so the tail is the run sub-field name.
  */
 type PathTail<P extends readonly string[]> = P extends readonly [...string[], infer L] ? L : never;
 type RunStatePathTail = PathTail<(typeof WORLD_FIELD_PLACEMENT)["run"]["paths"][number]>;
 
 /**
+ * The `run` group's **projected** paths: names `02` §7.4 step 3 declares on the
+ * run state whose value the run state does not hold, because a single owner
+ * elsewhere does.
+ *
+ * **The set is a named literal, not an escape hatch.** `regionIndex` is `R-13`'s
+ * region index, and its owner is `StageFsm` — `RunState`'s copy was a duplicate
+ * and was deleted (M5 T7). The design still names the field as a step-3 run
+ * sub-field, so the manifest keeps the path and resolves its *value* through
+ * `run`'s reader, from the owner. Declaring it here — rather than widening the
+ * equality check — keeps the check load-bearing: adding a `run.paths` entry with
+ * no `RunState` field and no entry in this union is still a compile error, so a
+ * projection has to be *decided*, once, in this file.
+ */
+export type ProjectedRunStateField = "regionIndex";
+
+/**
  * The two sets must be equal: every hashed `RunState` field is a path tail, and
- * every path tail is a hashed field. A field added to `RunState` and classified
- * hashed, or a path added to `run.paths`, makes one side differ and this resolves
- * to `never`, so the binding below fails to compile.
+ * every path tail is either a hashed `RunState` field or a declared projection.
+ * A field added to `RunState` and classified hashed, or a path added to
+ * `run.paths` that is neither, makes one side differ and this resolves to
+ * `never`, so the binding below fails to compile.
  */
 type RunStatePlacementAgreesWithFold = HashedRunStateField extends RunStatePathTail
-  ? RunStatePathTail extends HashedRunStateField
+  ? RunStatePathTail extends HashedRunStateField | ProjectedRunStateField
     ? true
     : never
   : never;

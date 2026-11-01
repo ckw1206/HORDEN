@@ -260,8 +260,49 @@ const WORLD_MUTATIONS: Readonly<Record<string, WorldMutation>> = {
   "run.outcome": (world) => {
     world.run.outcome = "lost";
   },
+  // `02` §7.4 step 3's fourth run sub-field. The design declares it on the run
+  // group, and `RunState` no longer carries it: the stage machine is `R-13`'s
+  // single owner (M5 T7) and the fold projects the value from there. Both
+  // manifest paths therefore move **one** field, which is what makes the
+  // projection assertion real rather than a declared path that reads nothing.
   "run.regionIndex": (world) => {
-    world.run.regionIndex += 1;
+    world.stage.regionIndex += 1;
+  },
+  "stage.regionIndex": (world) => {
+    world.stage.regionIndex += 1;
+  },
+  "stage.state": (world) => {
+    // A legal `07` §8 state distinct from a classic run's opening `REGION_ENTER` /
+    // a survival run's `WAVE_ACTIVE`, so a fold that missed the state would hash
+    // identically.
+    world.stage.state = "GATE_ENCOUNTER";
+  },
+  "stage.regionId": (world) => {
+    world.stage.regionId = "region_verdant_deep";
+  },
+  "stage.mode": (world) => {
+    world.stage.mode = "survival";
+  },
+  "stage.waveIndex": (world) => {
+    world.stage.waveIndex += 1;
+  },
+  "stage.waveElapsedTicks": (world) => {
+    world.stage.waveElapsedTicks += 1;
+  },
+  "stage.interWavePauseTicks": (world) => {
+    world.stage.interWavePauseTicks += 1;
+  },
+  "stage.regionClearAwards": (world) => {
+    world.stage.regionClearAwards += 1;
+  },
+  "stage.finalGateTriggered": (world) => {
+    world.stage.finalGateTriggered = !world.stage.finalGateTriggered;
+  },
+  "stage.portalLive": (world) => {
+    world.stage.portalLive = !world.stage.portalLive;
+  },
+  "stage.portalChargeTicks": (world) => {
+    world.stage.portalChargeTicks += 1;
   },
 };
 
@@ -457,7 +498,7 @@ describe("sim/hash: every field classified =hashed is actually folded (D-H1)", (
     // The whole `run` object hashes through its members; the registry keys them
     // individually so a divergence in any one is caught by name.
     expect(REQUIRED_WORLD_KEYS).toEqual(
-      expect.arrayContaining(["run.phase", "run.runTimeS", "run.outcome", "run.regionIndex"]),
+      expect.arrayContaining(["run.phase", "run.runTimeS", "run.outcome", "stage.regionIndex"]),
     );
   });
 
@@ -656,12 +697,12 @@ const DESIGN_WORLD_MEMBERS: readonly string[] = (parseWorldMembers(SIM_DOC) ?? [
 );
 
 describe("sim/hash: WORLD_FIELD_PLACEMENT agrees with 02 §2.2 (F-1)", () => {
-  it("02 §2.2 parses its thirteen World members (non-vacuous)", () => {
+  it("02 §2.2 parses its fourteen World members (non-vacuous)", () => {
     // Anti-vacuity (requirement 3): a parser matching zero rows would make the
     // comparison below trivially pass (both sides empty after `?? []`). Assert
     // the count so a zero-match parser fails here. Task 48 added `progression`;
     // task 49 added `slots`.
-    expect(DESIGN_WORLD_MEMBERS, "02 §2.2 must declare 13 World members").toHaveLength(13);
+    expect(DESIGN_WORLD_MEMBERS, "02 §2.2 must declare 14 World members").toHaveLength(14);
   });
 
   it("classifies exactly the 02 §2.2 World members, no extras", () => {

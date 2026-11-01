@@ -54,6 +54,16 @@ import {
   type SpawnDirectorScratch,
   type SpawnDirectorState,
 } from "./spawn";
+// `sim/stage` and `sim/session` are value-imported for the same `IR-8`-safe
+// reason as `sim/spawn` above: neither imports `bootstrap` (measured —
+// `sim/session` imports zero sim siblings; `sim/stage` imports only itself and
+// `core`/`content`), so there is no cycle. The world member is a real
+// `StageFsm` at tick 0 rather than a lagged number, and the session FSM is
+// constructed **over** the world so `run.phase` has exactly one writer
+// (`R-1.14`: transitions are the only way state changes).
+import { createStageFsm, type StageFsm } from "./stage";
+import { createWorldSessionFsm, type WorldSessionFsm } from "./session";
+import { VERDANT_REGION_ORDER } from "@/content/maps/verdant_wilds";
 
 /**
  * The per-run configuration `createSim` receives (`02` §2.1). These fields are
@@ -84,8 +94,19 @@ export interface RunConfig {
 
 /**
  * The session phase and outcome the `World` carries (`02` §2.2's `run` row):
- * the FSM state (R-1.14), the `runTimeS` basis (R-1.15), the outcome (R-1.11),
- * the `runSeed` (R-1.2) and the region index (R-13).
+ * the FSM state (R-1.14), the `runTimeS` basis (R-1.15), the outcome (R-1.11)
+ * and the `runSeed` (R-1.2).
+ *
+ * **`regionIndex` is gone, and `world.stage.regionIndex` is its one owner.**
+ * The field used to live here as a second copy of the number the stage machine
+ * carries, with nothing writing either (measured: the only `run.regionIndex`
+ * references in `src/` were this declaration and the hash manifest — no reader,
+ * no writer). Two fields holding the same number is the two-sources-of-truth
+ * defect class `AGENTS.md` §1 names, so the duplicate was deleted rather than
+ * projected: `R-13`'s region index is **the stage machine's**, because the
+ * machine is what advances it (`transitionRegion`). The `R-16.5` fold follows
+ * the same decision — `02` §7.4 step 3's fourth run sub-field is the *stage*
+ * FSM's region index, folded once, through `world.stage`.
  */
 export interface RunState {
   /** The session FSM phase (R-1.14). */
@@ -96,8 +117,6 @@ export interface RunState {
   outcome: "won" | "lost" | null;
   /** The run's deterministic seed (R-1.2). */
   readonly runSeed: number;
-  /** The current region index (R-13). */
-  regionIndex: number;
 }
 
 /**
@@ -227,8 +246,25 @@ export interface TargetRequest {
 export interface World {
   /** Monotonic tick counter (R-1.1). */
   tick: number;
-  /** Session phase, `runTimeS` basis, outcome, seed, region index (R-1.2, R-1.11, R-1.14, R-1.15). */
+  /** The session phase, `runTimeS` basis, outcome, seed (R-1.2, R-1.11, R-1.14, R-1.15). */
   run: RunState;
+  /**
+   * The run's world-progression state machine (`07` §8; `R-1.5`, `R-1.6`,
+   * `R-1.10`, `R-1.12`, `R-13`).
+   *
+   * **A `World` member, and the single owner of `R-13`'s region index.** The
+   * machine is the thing that advances region index, region id, the wave clock
+   * and the `R-1.10` award counter, so it is gameplay state a future tick depends
+   * on — which is exactly what `R-16.5` hashes. `RunState.regionIndex` used to
+   * duplicate the machine's index; it was deleted rather than projected so the
+   * number has one home (`AGENTS.md` §1).
+   *
+   * Seeded in `bootstrapSim` from `RunConfig.mode`, so a Classic run starts in
+   * `REGION_ENTER` at region 1 and a Survival run starts in `WAVE_ACTIVE` with no
+   * region (`R-1.12`) — a real machine at tick 0, not a placeholder a system would
+   * upgrade on first run.
+   */
+  stage: StageFsm;
   /** The SoA/AoS component stores (§4.4). */
   stores: ComponentStores;
   /** Index/generation + free-list; a free is a store release (T40, R-16.7). */
@@ -284,6 +320,25 @@ export interface World {
 export interface Sim {
   /** The mutable world aggregate. */
   readonly world: World;
+  /**
+   * The run session FSM bound to this world's `run.phase` (`R-1.14`).
+   *
+   * **The single writer of `world.run.phase`.** `R-1.14` says *"transitions are
+   * the only way state changes"*, and this seam is how that is executable: it
+   * holds the legal-transition table and commits to the world only after the
+   * table accepts. Before M5 T7 the only production writer was a direct
+   * assignment in `sim/systems/level-up-system.ts` — the table was consulted by
+   * nothing, so an illegal phase change would have been invisible. Both writers
+   * (level-up and the stage transition) now go through here.
+   *
+   * **Why it is on `Sim`, not `World`.** It is a *seam over* the world, not a
+   * second copy of the phase: its `phase` getter reads the FSM it was seeded from,
+   * and every write goes through `access.setPhase`. Putting it on `World` would
+   * make it a hash input — and `R-16.5` folds the phase itself, once
+   * (`RUN_STATE_PLACEMENT.phase`), so folding the seam too would fold the same
+   * state twice. Same reasoning as `spawnScratch` and `targetRequests`.
+   */
+  readonly session: WorldSessionFsm;
   /** The injected tick source; advanceable by hand in tests (R-14.12). */
   readonly clock: SimClock;
   /** The typed, append-only per-tick event sink (R-14.3, `02` §9). */
@@ -384,8 +439,11 @@ export function bootstrapSim(deps: SimDeps): World {
       runTimeS: 0,
       outcome: null,
       runSeed: config.runSeed,
-      regionIndex: 0,
     },
+    // `R-1.4`/`R-1.12`: Classic starts in region 1 and its wave graph; Survival
+    // starts in the endless arena's `WAVE_ACTIVE` and never leaves it. The start
+    // region is the map's `regionOrder[0]`, its declaration site's own head.
+    stage: createStageFsm(config.mode, VERDANT_REGION_ORDER[0]!),
     stores: { byName: createM2ComponentStores() },
     // The table frees through the world's store release (T40): `free` releases
     // the handle's per-entity stores before the slot is recycled, so a direct
@@ -413,8 +471,20 @@ export function bootstrapSim(deps: SimDeps): World {
  * one process never interfere (`02` §2.3).
  */
 export function createSim(deps: SimDeps): Sim {
+  const world = bootstrapSim(deps);
   return {
-    world: bootstrapSim(deps),
+    world,
+    // The FSM is seeded **from** the world's current phase, so constructing it
+    // never changes the world; it only takes over the writes. `getTick` reads the
+    // live tick at call time (never cached), which is what makes the `R-1.16`
+    // guard decide against the tick the run is actually on.
+    session: createWorldSessionFsm({
+      getPhase: () => world.run.phase,
+      setPhase: (phase) => {
+        world.run.phase = phase;
+      },
+      getTick: () => world.tick,
+    }),
     clock: deps.clock,
     events: deps.events,
     targetRequests: [],

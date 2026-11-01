@@ -102,7 +102,7 @@ describe("R-16.5: the projection enumeration is complete and anchored to the des
   it("R-16.5: every 02 §2.2 World member has a verdict row", () => {
     const members = parseWorldMembers(SIM_DOC);
     expect(members, "02 §2.2 heading could not be parsed").not.toBeNull();
-    expect(members!.length, "02 §2.2 must declare 13 World members").toBe(13);
+    expect(members!.length, "02 §2.2 must declare 14 World members").toBe(14);
     // `worldMembers` is a `satisfies Record<keyof World, …>` manifest, so the
     // compile-time half is the guard; this asserts the enumeration names it and it
     // is non-vacuous.

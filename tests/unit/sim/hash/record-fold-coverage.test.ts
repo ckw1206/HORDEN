@@ -138,16 +138,31 @@ describe("R-16.5: record folds are keyed by the record type (task 55 Fix 2)", ()
     ).toEqual(["defId", "slotIndex", "level", "evolved", "cooldownRemainingTicks"]);
   });
 
-  it("R-16.5: RUN_STATE_PLACEMENT's hashed fields equal WORLD_FIELD_PLACEMENT.run.paths' tails", () => {
+  it("R-16.5: RUN_STATE_PLACEMENT's hashed fields plus the declared projections equal WORLD_FIELD_PLACEMENT.run.paths' tails", () => {
     // The compile-time binding RUN_STATE_PLACEMENT_COMPLETE asserts this; the
     // runtime half pins it to the fold's actual input. A hashed field the run fold
-    // does not name (or a path with no hashed field) fails here.
+    // does not name (or a path that is neither a hashed `RunState` field nor a
+    // declared projection) fails here.
+    //
+    // `regionIndex` is the one projected path (M5 T7): `02` §7.4 step 3 names it
+    // on the run group, and its owner is `StageFsm` — `RunState`'s duplicate was
+    // deleted, so the fold reads the owner through `run`'s reader. The projection
+    // set is a named literal, not a wildcard: a path added here without either a
+    // `RunState` field or an entry in the union is still a compile error.
     const hashed = Object.entries(RUN_STATE_PLACEMENT)
       .filter(([, placement]) => placement.hashed)
       .map(([field]) => field)
       .sort();
-    const pathTails = WORLD_FIELD_PLACEMENT.run.paths.map((path) => path[path.length - 1]!).sort();
+    const pathTails = WORLD_FIELD_PLACEMENT.run.paths
+      .map((path) => path[path.length - 1]!)
+      .filter((tail) => tail !== "regionIndex")
+      .sort();
     expect(hashed).toEqual(pathTails);
+    // And the projection itself is named in the manifest, so the check above
+    // cannot pass by the path having silently disappeared.
+    expect(WORLD_FIELD_PLACEMENT.run.paths.map((path) => path[path.length - 1])).toContain(
+      "regionIndex",
+    );
     expect(RUN_STATE_PLACEMENT_COMPLETE).toBe(true);
   });
 
