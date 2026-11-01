@@ -128,8 +128,9 @@ import { phaseMask, type SystemDef } from "./system-def";
  * The per-world scratch this system needs but which is **not** gameplay state.
  *
  * Three of these are the caller-owned result records `sim/stage`'s functions
- * refill in place (`AGENTS.md` §4: no allocation on the tick path), and the
- * fourth is the live `PortalState` the stage machine spawned.
+ * refill in place (`AGENTS.md` §4: no allocation on the tick path), the fourth is
+ * the live `PortalState` the stage machine spawned, and the fifth is the player
+ * position `R-1.9`/`R-13.6` measure against.
  *
  * **On a side table, not on `World`.** Each of these is either fully re-derived
  * every tick (`PortalTickResult`, `FinalGateResult`, `SurvivalBossAdvance` — every
@@ -163,6 +164,28 @@ interface StageScratch {
    * observable. It is cleared in the same tick the portal is consumed.
    */
   portal: PortalState | null;
+  /**
+   * The player's position, refilled in place by {@link playerPositionFor} and
+   * handed to `tickPortal`/`tickFinalGate` (`R-1.9`, `R-13.6`).
+   *
+   * **Why this is scratch and not a fresh literal per call.** It was a fresh
+   * object literal until M6 B1's review, and that was a real `AGENTS.md` §4
+   * violation on the fixed-timestep path: the portal and gate steps run every
+   * tick of `PORTAL_SPAWNED`/`PORTAL_CHARGING`/`FINAL_REGION`, so "one literal per
+   * call" is one allocation per tick. The old docstring defended it as *"at most
+   * twice per tick"*; that is the wrong test, because per-tick is per-tick.
+   *
+   * **The path was dead until B1 was fixed**, which is precisely why the
+   * allocation survived: with no writer for `playerX/playerZ` the portal never
+   * charged, so `stepPortal` and `stepFinalRegion` never ran on a live tick and
+   * the counter read zero. Fixing the position lit it up, so the hoist belongs in
+   * the same change rather than after it.
+   *
+   * Every field is overwritten before any reader, so the record is never gameplay
+   * state and is deliberately not on `World` — the same argument the three result
+   * records above carry.
+   */
+  readonly playerPos: { x: number; y: number; z: number };
 }
 
 /** The per-world scratch table (see {@link StageScratch}). */
@@ -224,6 +247,9 @@ function scratchFor(sim: Sim): StageScratch {
       // cannot start from two different cycle positions.
       survival: createSurvivalCadenceState(sim.world.budget),
       portal: null,
+      // Refilled in place every tick `playerPositionFor` is called, so the gate
+      // and portal steps allocate nothing (`AGENTS.md` §4).
+      playerPos: { x: 0, y: 0, z: 0 },
     };
     scratchByWorld.set(sim.world, scratch);
   }
@@ -237,15 +263,29 @@ function scratchFor(sim: Sim): StageScratch {
  * that is the only player position the sim carries, and why reading a `Transform`
  * store would be reading a store that does not exist.
  *
- * The returned literal is a **fresh allocation per call**, and the caller does not
- * keep it: the portal and gate steps are called at most twice per tick (once for
- * the portal, once for the gate, and never both — a region has one or the other),
- * not per entity. The three scalars are copied out of the world so the callee
- * cannot reach the world through the vector.
+ * **It writes into the caller's scratch and returns it, allocating nothing**
+ * (`AGENTS.md` §4). It previously returned a fresh `{ x, y, z }` literal, which
+ * the caller discarded — one allocation per tick on the fixed-timestep path,
+ * because the portal and gate steps run every tick of their states. The three
+ * scalars are still copied out of the world, so the callee cannot reach the world
+ * through the vector; only the record's *storage* is reused.
+ *
+ * The same three writes are what `M6 B1`'s `PlayerMovementSystem` produces — this
+ * function is the read side of that seam, and it stays the single place a caller
+ * asks "where is the player".
  */
 function playerPositionFor(sim: Sim): Vec3 {
   const run = sim.world.progression;
-  return { x: run.playerX, y: run.playerY, z: run.playerZ };
+  // The scratch field is declared structurally mutable (`{ x, y, z }`) rather
+  // than as `Vec3`, because `content/maps`'s `Vec3` marks all three members
+  // `readonly` — correct for the authored records it types, and unusable for a
+  // record this function refills in place. The return type stays `Vec3`, which a
+  // mutable record satisfies structurally, so every call site is unchanged.
+  const out: { x: number; y: number; z: number } = scratchFor(sim).playerPos;
+  out.x = run.playerX;
+  out.y = run.playerY;
+  out.z = run.playerZ;
+  return out;
 }
 
 /**

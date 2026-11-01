@@ -109,8 +109,9 @@ describe("R-11.12 the spawn director runs in a live fixed-timestep tick", () => 
     // Pinned to the actual count, not relaxed to `>= 13`: an assertion that
     // tolerates any count stops protecting the invariant it was written for.
     // Grown from 13 to 14 by task-6's `RewardSystem@1400`, and from 14 to 16 by
-    // M5 T7's `RunTimer@50` and `StageSystem@1350`.
-    expect(orders.length).toBe(16);
+    // M5 T7's `RunTimer@50` and `StageSystem@1350`. M6 B1's
+    // `PlayerMovementSystem@100` makes it 17.
+    expect(orders.length).toBe(17);
     // Pairwise, so no indexed read is needed (`noUncheckedIndexedAccess` is on).
     const ascending = orders.every((order, i) => i === 0 || order > (orders[i - 1] ?? order));
     expect(ascending, `orders must strictly ascend: ${orders.join(", ")}`).toBe(true);

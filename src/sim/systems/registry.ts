@@ -47,6 +47,10 @@ import { RewardSystem } from "./reward-system";
 // `system-def` leaf, never from this file, so neither closes an `IR-8` cycle.
 import { RunTimer } from "./run-timer";
 import { StageSystem } from "./stage-system";
+// `02` §5.3 row 3 (`10` §3.2's `sim/systems/movement-system` row). M6 B1: the
+// player position's only writer. Imported from the `system-def` leaf, never from
+// this file, so it closes no `IR-8` cycle.
+import { PlayerMovementSystem } from "./movement-system";
 import { maskIncludes, type SystemDef, type SystemId } from "./system-def";
 
 // The descriptor vocabulary lives in the `system-def` leaf so a system file can
@@ -180,6 +184,12 @@ const REGISTRY_DEFS: readonly SystemDef[] = [
   // what rank 2 requires and what preserves the inline advance's observable
   // ordering — every system still sees the current tick's `runTimeS`.
   RunTimer,
+  // `02` §5.3 row 3 (key 100): the player movement system, M6 B1's only writer of
+  // `RunProgression.playerX/Y/Z`. Strictly above `RunTimer` (50) and strictly
+  // below `EnemyAISystem` (200) — the two neighbours measured in this table — so
+  // the tick's input is read and the player moved before the AI steers against a
+  // position and before the stage machine measures any gate this tick.
+  PlayerMovementSystem,
   // `02` §5.3 row 15 (key 1350): after `BossSystem` (1300) so the stage machine
   // reads this tick's boss death, and before `RewardSystem` (1400) so the reward
   // row reads the stage state the machine just moved.
