@@ -43,8 +43,8 @@ replayed to the same hash."*
 |---|---|---|
 | **T41** | Ability definitions as data + registry; the runtime instance; slots and starting loadout | **DONE — merged `68a23b3`** |
 | **T42** | Firing path: cooldowns, interval vs cooldown, GCD, fire ordering, multi-hit | **DONE — merged `57a735c`** |
-| **T43** | Content loader + validator + registry for abilities/upgrades/evolutions | **dispatched** |
-| T44 | Offer generation: eligibility, rarity walk, draw algorithm, fallbacks | pending T43 |
+| **T43** | Content loader + validator + registry for abilities/upgrades/evolutions | **DONE — merged `b35df2d`** |
+| **T44** | Offer generation: eligibility, rarity walk, draw algorithm, fallbacks | **dispatched** |
 | T45 | Application: level-up state machine, XP/orbs, stat recompute, slot accounting | pending T44 |
 | T46 | Evolutions; ultimate; summons | pending T45 |
 | T47 | In-run persistence + replay to the same hash; the gate artifact | pending T46 |
@@ -199,3 +199,63 @@ re-exporting, so the public path is unchanged) to break an **IR-8 import cycle**
 `sim/abilities → sim/step → sim/systems/registry → sim/abilities`. **One implementation of `R-14.3` is
 preserved and consumed by both callers** — the alternative would have been a second copy of the phase rule,
 which is the exact defect shape M2 spent four rounds removing.
+
+
+---
+
+## T43 landed at `b35df2d` — content is now data with a validator that names its failures
+
+**Integrated gate:** lint **0** · typecheck **0** · **89 files / 764 tests** · determinism **24** ·
+depcruise **0**.
+
+**Twenty M3 rule IDs are now named by build tests** (`R-5.1`–`R-5.5`, `R-5.12`, `R-5.14`, `R-5.15`,
+`R-5.17`, `R-9.11`, `R-10.1`, `R-10.2`, `R-10.6`, `R-10.8`–`R-10.10`, `R-10.12`–`R-10.15`).
+
+### The validator's diagnostic is tested on its text, which is the actual requirement
+
+`AGENTS.md` §4 says a validation failure must **name the content file, the field, and the rule ID it
+violates** — *"a crash without that is a diagnostics defect, not a content defect."* T43 asserted all three
+literally:
+
+```ts
+expect(text).toContain("content/upgrades/attributes.ts");
+expect(text).toContain("up_attr_damage.maxLevel");
+expect(text).toContain("[R-10.8]");
+```
+
+**I verified it can fail.** Neutering the cap comparison (`const cap = Number.POSITIVE_INFINITY`):
+
+```
+× names the content file, the field and the rule ID in the message (R-10.8)
+Tests  1 failed | 3 passed (4)
+```
+
+### My first two mutation attempts were invalid, and that is worth recording
+
+Attempt 1 replaced `if (!def.fallback && def.maxLevel > cap)` with `if (false)` and **left the opening
+brace**, producing `Tests no tests` — a syntax error, not a result. Attempt 2 produced the same thing.
+**Only the third attempt — neutering the value rather than the condition — was a valid experiment.**
+
+**That is the third time in this session my instrument, not the code, was the defect.** The first two
+"results" looked like information and were noise.
+
+### T43 found two real design contradictions, both of which I verified
+
+`docs/plans/M3-design-conflicts.md` records four. The two that matter:
+
+- **`11` §5.4 contradicts its own examples.** Line 125 says a universal record authors `["any"]`; lines
+  522, 543 and 553 all author `["element:fire", "any"]`. **Neither validator choice is "correct" — the
+  design has to pick.**
+- **`R-9.11` requires a cap exemption `R-10.8` does not state.** `fallback_heal` is authored with
+  `maxLevel: 999` as an `Attribute` record, whose cap is 10. T43 exempts `fallback: true` records and says
+  so. **Correct: `R-9.11`'s guarantee has a stated consequence, so it wins.**
+
+### The gap that matters for the gate
+
+**`fallback_essence` does not exist and cannot be authored** — `11` §5.4 marks its `essence` effect member
+`[NEW — see Deferred]`. **T43's instinct was right: it authored only `fallback_heal` rather than inventing a
+shape the design has not fixed.**
+
+**Consequence: `R-9.11`'s third fallback tier is unimplemented.** T44 is dispatched with this stated
+explicitly and forbidden from claiming `R-9.11` complete. **A deferred design member is a legitimate reason
+for an unimplemented rule; a fabricated `essence` effect would not be.**
