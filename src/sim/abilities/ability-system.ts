@@ -1,0 +1,115 @@
+/**
+ * `sim/abilities/ability-system` — the registered `AbilitySystem` (`02` §5.3
+ * row 7; `10-modules.md` §3.2's `sim/systems/ability-system` row; M3 T42).
+ *
+ * One `SystemDef` whose body walks the run's ability slots each tick and decides
+ * which abilities fire. The decision logic lives in `sim/abilities/firing` and
+ * is pure; this file is only the per-tick driver, so the firing rules have one
+ * implementation and a test can exercise them without a whole sim.
+ *
+ * **Order.** `02` §5.3 numbers it 7 — after `TargetingSystem` (6) and before
+ * `ProjectileSystem` (8), so a cast sees the tick's resolved target and its
+ * projectiles are integrated the same tick. With `ORDER_GAP = 100` the key is
+ * `700`.
+ *
+ * **Phase.** `02` §5.4 gives it `RUN_ACTIVE` only.
+ *
+ * **Where slots live.** The run's {@link AbilitySlots} are per-world state held
+ * by this module in a `WeakMap` (the same accessor shape `sim/systems`'s
+ * `triggerBusFor`/`healthStoreFor` use), because the landed `World` carries no
+ * ability row yet and `sim/world`'s component store for instances is a later
+ * task. `setAbilitySlots` is the run-start/apply path (`R-5.2`, `R-10.9`); absent
+ * slots mean an idle system — there is simply nothing to fire, which is the
+ * honest state of a world whose loadout has not been built.
+ *
+ * **Determinism (`AGENTS.md` §4, `R-16.4`).** The body allocates nothing on the
+ * hot path: it reads the slots, ticks the existing instances' cooldowns and
+ * re-anchors the ready ones. No unseeded random source, no wall clock, no key
+ * order. The fire order is `R-5.5`'s, computed in `firing`.
+ *
+ * **Scope (`15` §5 M3 T42, `AGENTS.md` §5).** This task ships the trigger
+ * decision, the fire ordering, the multi-hit schedule and the `R-5.14` step-3
+ * status wiring. The seven behaviour *implementations* (projectile/AoE emission)
+ * and the loadout construction are their own tasks; firing here re-anchors the
+ * instance cooldown, which is the `R-5.3` state a fire leaves behind, and does
+ * not fabricate an effect it cannot produce.
+ */
+
+import type { Sim, World } from "../bootstrap";
+import { phaseMask, runTimerAdvances, type SystemDef } from "../systems/system-def";
+import { planFires, tickAbilityCooldowns } from "./firing";
+import type { AbilityInstance } from "./instance";
+import type { AbilitySlots } from "./slots";
+
+/** Per-world slot layouts. A `WeakMap` keyed by the world object (not hashed). */
+const slotsByWorld = new WeakMap<object, AbilitySlots>();
+
+/**
+ * The run's ability slots for `world`, or `null` when no loadout has been built
+ * (run start has not run). A `null` result is an idle system, not a placeholder:
+ * the slots are built by the loadout path (`R-5.2`) and there is nothing to fire
+ * before that.
+ */
+export function abilitySlotsFor(world: World): AbilitySlots | null {
+  return slotsByWorld.get(world) ?? null;
+}
+
+/**
+ * Set the run's ability slots for `world` (`R-5.2` run start, `R-10.9` on a
+ * new-ability apply, `R-10.12` on evolution). The loadout owns the slots object;
+ * this just publishes it to the firing path.
+ */
+export function setAbilitySlots(world: World, slots: AbilitySlots): void {
+  slotsByWorld.set(world, slots);
+}
+
+/**
+ * The `AbilitySystem` descriptor (`02` §5.1/§5.3). Its `run` advances every
+ * instance's cooldown while the run timer advances (`R-14.3`), then fires the
+ * ready instances in `R-5.5` order — all of them on the same tick, because
+ * `R-5.4` fixes no global cooldown.
+ *
+ * The target predicate is deliberately permissive here: a valid target exists
+ * when the tick's targeting pass wrote a non-zero handle for the instance's slot
+ * (`sim.targetRequests` → the `Target` store, `R-5.6`). With no targets in the
+ * world the predicate is false and nothing fires — the honest `R-5.3` behaviour
+ * ("while a valid target exists"), not a fabricated fire.
+ */
+export const AbilitySystem: SystemDef = {
+  id: "AbilitySystem",
+  order: 700,
+  phaseMask: phaseMask("RUN_ACTIVE"), // 02 §5.4: RUN_ACTIVE only
+  needsRender: false,
+  run(sim: Sim): void {
+    const slots = abilitySlotsFor(sim.world);
+    if (slots === null) return;
+
+    // R-14.3: cooldowns tick only while the run timer advances, via the one
+    // predicate that owns the rule (`sim/step`).
+    tickAbilityCooldowns(slots, sim.world.run.phase, runTimerAdvances);
+
+    // R-5.6: a valid target is a resolved handle for the instance's slot. The
+    // targeting pass (order 6) writes it before this system runs.
+    const firing = planFires(slots, (instance) => hasResolvedTarget(sim, instance));
+
+    // R-5.4/R-5.5: fire every ready instance this tick, in the order `planFires`
+    // returned. `R-5.3`'s "since its last fire" anchor is re-set here.
+    for (let i = 0; i < firing.length; i += 1) {
+      firing[i]!.startCooldown();
+    }
+  },
+};
+
+/**
+ * Whether the instance's slot has a resolved target (`R-5.6`). Reads the `Target`
+ * store row the targeting pass wrote; a missing store, row or zero handle means
+ * no target. A hot-path read that allocates nothing.
+ */
+function hasResolvedTarget(sim: Sim, instance: AbilityInstance): boolean {
+  const store = sim.world.stores.byName.get("Target") as
+    | { get(index: number): { targetHandle: number } | undefined }
+    | undefined;
+  if (store === undefined) return false;
+  const row = store.get(instance.slotIndex);
+  return row !== undefined && row.targetHandle !== 0;
+}

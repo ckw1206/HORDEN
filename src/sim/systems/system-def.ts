@@ -95,3 +95,17 @@ export function phaseMask(...phases: readonly SessionPhase[]): SessionPhaseMask 
 export function maskIncludes(mask: SessionPhaseMask, phase: SessionPhase): boolean {
   return (mask & SESSION_PHASE_BIT[phase]) !== 0;
 }
+
+/**
+ * The session phase set in which the run timer (R-1.15) — and therefore every
+ * ability cooldown (R-14.3/R-5.17) — advances: `RUN_ACTIVE` or `BOSS_INTRO`.
+ *
+ * This is the **one** implementation of that predicate. `sim/step` uses it to
+ * gate `runTimeS`, and `sim/abilities/ability-system` uses it to gate cooldowns,
+ * so the rule has a single owner rather than a copy per consumer (the M3 T42
+ * brief's "do not re-derive it"). It lives in this leaf module — which imports
+ * only `core` — so both callers reach it without an import cycle.
+ */
+export function runTimerAdvances(phase: SessionPhase): boolean {
+  return phase === "RUN_ACTIVE" || phase === "BOSS_INTRO";
+}

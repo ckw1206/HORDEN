@@ -27,6 +27,7 @@
 import type { SessionPhase } from "@/core/content-enums";
 import type { InputFrame } from "@/core/input";
 import type { Sim } from "../bootstrap";
+import { AbilitySystem } from "../abilities/ability-system";
 import { DamageSystem } from "./damage-system";
 import { CollisionSystem } from "./collision-system";
 import { CleanupSystem } from "./cleanup-system";
@@ -143,6 +144,7 @@ export function createSystemRegistry(defs: readonly SystemDef[]): SystemRegistry
  */
 const REGISTRY_DEFS: readonly SystemDef[] = [
   TargetingSystem,
+  AbilitySystem,
   ProjectileSystem,
   CollisionSystem,
   DamageSystem,

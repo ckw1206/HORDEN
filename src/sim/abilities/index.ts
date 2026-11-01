@@ -32,3 +32,21 @@ export type {
   BehaviorFactoryTable,
   BehaviorRegistry,
 } from "./behaviors/registry";
+
+export {
+  compareBySlotThenDefId,
+  isTriggerReady,
+  multiHitTickOffsets,
+  orderActiveInstances,
+  planFires,
+  tickAbilityCooldowns,
+} from "./firing";
+
+export { applyAbilityStatuses } from "./status-application";
+export type {
+  AbilityDefLookup,
+  ApplyStatusSink,
+  StatusApplicationContext,
+} from "./status-application";
+
+export { AbilitySystem, abilitySlotsFor, setAbilitySlots } from "./ability-system";

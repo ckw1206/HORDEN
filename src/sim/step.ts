@@ -18,14 +18,14 @@
 
 import { TICKS_PER_SECOND } from "@/core/time";
 import type { InputFrame } from "@/core/input";
-import type { SessionPhase } from "@/core/content-enums";
 import type { Sim } from "./bootstrap";
 import { REGISTRY } from "./systems/registry";
+import { runTimerAdvances } from "./systems/system-def";
 
-/** The session phase set in which `runTimeS` advances (R-1.15). */
-function runTimerAdvances(phase: SessionPhase): boolean {
-  return phase === "RUN_ACTIVE" || phase === "BOSS_INTRO";
-}
+// Re-exported so the run-timer predicate keeps its historical public path
+// (`sim/step`) now that it lives in the `system-def` leaf; consumers that
+// already imported it from here are unaffected.
+export { runTimerAdvances };
 
 /**
  * Advance the sim by `dtTicks` **whole ticks** (charter §2.6, `02` §2.1,

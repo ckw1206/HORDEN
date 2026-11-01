@@ -44,6 +44,20 @@ const CADENCE_SECONDS: Readonly<Record<AbilityTrigger, (def: AbilityDef) => numb
 };
 
 /**
+ * Whether a trigger fires from the automatic per-tick path, as a **keyed table**
+ * rather than a comparison (`04` §4.4: no module branches on a content-kind
+ * string outside its registry). `interval` and `cooldown` fire automatically
+ * (`R-5.3`); `manual` is caller-driven — the ultimate (`R-5.15`). The table is
+ * total over `AbilityTrigger`, so a new trigger is a compile error until it has
+ * an entry, and `firing` reads the boolean instead of comparing a kind string.
+ */
+const FIRES_AUTOMATICALLY: Readonly<Record<AbilityTrigger, boolean>> = {
+  interval: true,
+  cooldown: true,
+  manual: false,
+};
+
+/**
  * Where an instance sits in the run's slot layout (`04` §5.2). `0` is the
  * creature's starting ability (unremovable, `R-5.1`), `1..SLOTS_ACTIVE_MAX-1`
  * are the remaining active slots, `PASSIVE_SLOT` is the passive slot and
@@ -87,6 +101,22 @@ export class AbilityInstance {
   readonly slotIndex: SlotIndex;
 
   /**
+   * The trigger semantic this instance fires under (`R-5.3`, `R-5.15`). Stored
+   * at creation so the firing path (`sim/abilities/firing`) can report it
+   * without re-reading the content record.
+   */
+  readonly trigger: AbilityTrigger;
+
+  /**
+   * Whether this instance fires from the automatic per-tick path (`R-5.3`): true
+   * for `interval` and `cooldown`, false for the caller-driven `manual` ultimate
+   * (`R-5.15`). Derived from the trigger through a keyed table at creation, so
+   * the firing path compares a boolean instead of a content-kind string
+   * (`04` §4.4).
+   */
+  readonly firesAutomatically: boolean;
+
+  /**
    * The ticks between fires for this instance's trigger (`R-5.3`, `R-5.15`).
    * Fixed at creation; a level-up changes effective cadence through the
    * modifier sum, not by rewriting this.
@@ -116,6 +146,8 @@ export class AbilityInstance {
   constructor(def: AbilityDef, slotIndex: SlotIndex, level: number) {
     this.defId = def.id;
     this.slotIndex = slotIndex;
+    this.trigger = def.trigger;
+    this.firesAutomatically = FIRES_AUTOMATICALLY[def.trigger];
     this.cadenceTicks = cadenceTicksFor(def);
     this.#levelMax = def.levelMax;
     this.#level = level;
