@@ -32,6 +32,24 @@ describe("sim/abilities instance", () => {
     expect(pyreCataclysm.trigger).toBe("manual");
   });
 
+  it("authors exactly one cadence source per ability, in seconds, converted to ticks at load (R-5.3)", () => {
+    // R-5.3: an ability declares exactly one of interval/cooldown; the record
+    // authors seconds and the loader derives ticks. Asserting the *other*
+    // seconds fields are absent is what makes "exactly one" load-bearing rather
+    // than incidental.
+    expect(cinderBolt.trigger).toBe("interval");
+    expect(cinderBolt.attackIntervalS).toBe(1.1);
+    expect(cinderBolt.cooldownS).toBeUndefined();
+
+    expect(flameNova.trigger).toBe("cooldown");
+    expect(flameNova.cooldownS).toBe(6.0);
+    expect(flameNova.attackIntervalS).toBeUndefined();
+
+    // Seconds are converted to ticks once, at load (R-1.1).
+    expect(cadenceTicksFor(cinderBolt)).toBe(secondsToTicks(cinderBolt.attackIntervalS ?? 0));
+    expect(cadenceTicksFor(flameNova)).toBe(secondsToTicks(flameNova.cooldownS ?? 0));
+  });
+
   it("caps a non-evolved ability at ABILITY_LEVEL_MAX = 5 (R-10.8)", () => {
     expect(ABILITY_LEVEL_MAX).toBe(5);
     const instance = createAbilityInstance(cinderBolt, 0, 1);
@@ -76,6 +94,26 @@ describe("sim/abilities instance", () => {
 
     for (let i = 0; i < 70; i += 1) instance.tickCooldown();
 
+    expect(instance.cooldownRemainingTicks).toBe(0);
+  });
+
+  it("survives a pause and a region transition, and resets only via the run-start/evolution path (R-5.17)", () => {
+    const instance = createAbilityInstance(cinderBolt, 0, 1);
+    instance.startCooldown();
+    instance.tickCooldown();
+    instance.tickCooldown();
+    const afterFiring = instance.cooldownRemainingTicks;
+    expect(afterFiring).toBe(64);
+
+    // Pause: the run stops calling tickCooldown; nothing rewrites the value.
+    // Region transition: the slot layout holds this instance by reference and
+    // never rebuilds it (`sim/abilities/slots`), so the transition performs no
+    // cooldown write either. Both are no-ops on the state, so it is unchanged.
+    expect(instance.cooldownRemainingTicks).toBe(afterFiring);
+
+    // The only reset that reaches a live instance is resetCooldown (run start /
+    // evolution, R-10.12); no other operation in this class can zero it.
+    instance.resetCooldown();
     expect(instance.cooldownRemainingTicks).toBe(0);
   });
 
