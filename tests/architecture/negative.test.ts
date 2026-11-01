@@ -60,33 +60,41 @@ afterEach(() => {
 const PLANT_TEST_TIMEOUT_MS = 30_000;
 
 describe("negative control -- a planted sim -> render import must fail", () => {
-  it("architecture layer check flags the planted violation, and is clean without it", async () => {
-    await withPlantLock(() => {
-      // Clean first: the sanctioned tree passes the layer allow-list.
-      const before = layerViolations(importEdges());
-      expect(before, "an unmodified src/ tree must be violation-free").toEqual([]);
+  it(
+    "architecture layer check flags the planted violation, and is clean without it",
+    async () => {
+      await withPlantLock(() => {
+        // Clean first: the sanctioned tree passes the layer allow-list.
+        const before = layerViolations(importEdges());
+        expect(before, "an unmodified src/ tree must be violation-free").toEqual([]);
 
-      // Plant the forbidden edge and recompute the graph. `sourceFiles` skips
-      // `__`-prefixed fixtures (so a plant cannot race an ordinary test run), so the
-      // planted file is added to the file list explicitly.
-      writeFileSync(PLANTED, 'import "@/render/scene";\nexport {};\n');
-      const after = layerViolations(importEdges([...sourceFiles(), PLANTED]));
-      expect(
-        after.map((e) => `${e.from} -> ${e.to}`),
-        "sim importing render is an IR-2 upward import and must be flagged",
-      ).toContain("src/sim/__negative-check__.ts -> src/render/scene/index.ts");
-    });
-  }, PLANT_TEST_TIMEOUT_MS);
+        // Plant the forbidden edge and recompute the graph. `sourceFiles` skips
+        // `__`-prefixed fixtures (so a plant cannot race an ordinary test run), so the
+        // planted file is added to the file list explicitly.
+        writeFileSync(PLANTED, 'import "@/render/scene";\nexport {};\n');
+        const after = layerViolations(importEdges([...sourceFiles(), PLANTED]));
+        expect(
+          after.map((e) => `${e.from} -> ${e.to}`),
+          "sim importing render is an IR-2 upward import and must be flagged",
+        ).toContain("src/sim/__negative-check__.ts -> src/render/scene/index.ts");
+      });
+    },
+    PLANT_TEST_TIMEOUT_MS,
+  );
 
-  it("dependency-cruiser rejects the planted violation, and is clean without it", async () => {
-    await withPlantLock(() => {
-      expect(depcruiseExit("src"), "an unmodified src/ tree must pass depcruise").toBe(0);
+  it(
+    "dependency-cruiser rejects the planted violation, and is clean without it",
+    async () => {
+      await withPlantLock(() => {
+        expect(depcruiseExit("src"), "an unmodified src/ tree must pass depcruise").toBe(0);
 
-      writeFileSync(PLANTED, 'import "@/render/scene";\nexport {};\n');
-      expect(
-        depcruiseExit(PLANTED),
-        "the sim-no-upward rule must fail on a planted sim->render",
-      ).not.toBe(0);
-    });
-  }, PLANT_TEST_TIMEOUT_MS);
+        writeFileSync(PLANTED, 'import "@/render/scene";\nexport {};\n');
+        expect(
+          depcruiseExit(PLANTED),
+          "the sim-no-upward rule must fail on a planted sim->render",
+        ).not.toBe(0);
+      });
+    },
+    PLANT_TEST_TIMEOUT_MS,
+  );
 });

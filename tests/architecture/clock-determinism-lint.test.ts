@@ -42,17 +42,21 @@ afterEach(() => {
 const PLANT_TEST_TIMEOUT_MS = 30_000;
 
 describe("negative control -- a planted wall-clock read in services/clock must fail", () => {
-  it("eslint flags the planted IR-9 source under src/services/clock, and is clean without it", async () => {
-    await withPlantLock(() => {
-      // Clean first: the sanctioned tree passes (the legal case, `sim-loop.ts`).
-      const before = eslint("src/");
-      expect(before.status, `sanctioned src/ must lint clean:\n${before.stdout}`).toBe(0);
+  it(
+    "eslint flags the planted IR-9 source under src/services/clock, and is clean without it",
+    async () => {
+      await withPlantLock(() => {
+        // Clean first: the sanctioned tree passes (the legal case, `sim-loop.ts`).
+        const before = eslint("src/");
+        expect(before.status, `sanctioned src/ must lint clean:\n${before.stdout}`).toBe(0);
 
-      // Plant a banned property and a banned global; both must be reported.
-      writeFileSync(PLANTED, "export const t = Date.now();\nexport const r = Math.random();\n");
-      const after = eslint(PLANTED);
-      expect(after.status, "a wall-clock read in services/clock must fail lint").not.toBe(0);
-      expect(after.stdout, "the planted Date.now must be reported").toContain("no-restricted");
-    });
-  }, PLANT_TEST_TIMEOUT_MS);
+        // Plant a banned property and a banned global; both must be reported.
+        writeFileSync(PLANTED, "export const t = Date.now();\nexport const r = Math.random();\n");
+        const after = eslint(PLANTED);
+        expect(after.status, "a wall-clock read in services/clock must fail lint").not.toBe(0);
+        expect(after.stdout, "the planted Date.now must be reported").toContain("no-restricted");
+      });
+    },
+    PLANT_TEST_TIMEOUT_MS,
+  );
 });
