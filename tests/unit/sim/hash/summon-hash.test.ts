@@ -141,4 +141,22 @@ describe("R-16.5: summon state the design marks =hashed is folded (task 50)", ()
     store.remove(handle);
     expect(stateHash(withSummon)).toBe(neverHash);
   });
+
+  it("R-5.16: freeing a summon's slot releases its store row through EntityTable.free", () => {
+    // The store is entity-index-keyed, so a freed slot is recycled to the next
+    // occupant at the same index. `EntityTable.free` runs the PER_ENTITY_STORES
+    // release (M2 T40); the Summon row must be gone before the slot is reused, or
+    // the next occupant inherits the dead summon's ownerHandle/purpose.
+    const world = freshWorld();
+    const store = summonStore(world);
+    const handle = spawnSummon(store, world, "verdant_maw" as AbilityDefId);
+    expect(store.has(handle)).toBe(true);
+
+    world.handles.free(handle);
+    expect(store.has(handle)).toBe(false);
+
+    // The slot is recycled; the new occupant sees no summon state.
+    const reused = world.handles.alloc();
+    expect(store.peek(reused)).toBeUndefined();
+  });
 });
