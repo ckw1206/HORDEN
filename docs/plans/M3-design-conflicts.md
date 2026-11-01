@@ -157,3 +157,65 @@ degenerate result differs from `05` §4.6's unconditional claim.**
 
 **The chain terminates in one deferred design member.** **Owner action: define the `essence` effect member**
 — that single decision unblocks all three.
+
+
+---
+
+## C-8 — `04` §8.2 weights synergy **twice**, in two different steps
+
+**Raised by reviewer 91 in M3's round-1 review. I verified it, and it is a gap in my own C-5 adjudication.**
+
+**The two steps, verbatim:**
+
+- **Step 2 — *"Apply synergy weighting (before normalisation).** For each eligible upgrade… multiply its
+  **tier weight contribution** by `SYNERGY_WEIGHT_MULT` (R-10.13)."*
+- **Step 4c — *"within the chosen tier, build its eligible members sorted by ascending `upgradeDefId`,
+  weight each by `s(u)` (default 1), draw uniformly over that sub-vector…"*
+
+**These are two different distributions.** Step 2 multiplies the weight that determines the **tier**
+probability `p(t)` — which step 3 then normalises. Step 4c weights **within** the chosen tier, after the
+tier is already picked. **Applying both means a synergy-tagged upgrade is multiplied twice**, at two
+different levels of the draw.
+
+**The implementation follows step 4c only.** Reviewer 91 demonstrated an **observable card divergence at
+`u = 0.96`** — so this is not a pedantic distinction; the two readings produce different screens.
+
+### Why my C-5 adjudication did not catch this
+
+**C-5 settled the *walk order* and stopped.** Having resolved the ordering contradiction, I treated §8.2 as
+internally consistent and did not re-read its other steps against each other. **The defect was in the
+document I had just finished adjudicating, four lines away from the sentence I fixed.**
+
+**That is the same failure I made in M2's round-2 closure** — I verified the fix in front of me and did not
+ask *where else this applies*. **A review round found it both times.**
+
+### Which reading is right
+
+**Step 4c, for these reasons:**
+
+1. **`R-10.13` states the mechanism once:** *"an upgrade whose tag matches an already-owned upgrade's tag
+   receives `SYNERGY_WEIGHT_MULT = 1.5` **on its weight**, applied before normalization."* **"Its weight" is
+   the upgrade's weight** — and an upgrade's weight lives in the within-tier draw.
+2. **Step 2's *"tier weight contribution"* is a phrase that appears nowhere else** in either document,
+   whereas `s(u)` is *defined* in step 4c's own terms.
+3. **A tier-level multiplier would change the rarity distribution** — making synergy luckier *rarity* — while
+   `R-10.13` frames it as *"synergy weighting"* on the upgrade. **`R-10.4` already owns rarity shifting, and
+   it is fortune's job, not synergy's.** Two separate rules for one effect is the defect.
+4. **`R-10.13`'s last sentence — *"Tags do not gate eligibility"* —** concerns eligibility, so it does not
+   settle this; but it does confirm the rule is about weighting, not tier probability.
+
+**T44 implemented 4c and cited it in code. That was correct.** But **it did not flag that step 2 says
+something different**, and C-5 should have.
+
+### Owner action
+
+**Amend `04` §8.2 step 2** to remove the tier-level multiplication (or state explicitly that it is
+descriptive of 4c and not a second application). **As written, a literal implementation weights synergy
+twice.**
+
+### The general lesson, stated once more
+
+**Adjudicating one contradiction in a document does not make the rest of the document consistent.** C-5 was
+a correct adjudication of the walk order that left the reader — me — with false confidence in §8.2 as a
+whole. **Reviewer 91 read the same section with no such confidence and found the next contradiction
+immediately.**
