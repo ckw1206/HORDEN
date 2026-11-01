@@ -156,3 +156,31 @@ describe("design transcription: 02 §7.4 step 3 run sub-fields (T19, F-I1)", () 
     expect([...paths].sort()).toEqual([...design].sort());
   });
 });
+
+describe("design transcription: the parsers see digit/underscore names (task 57, Fix 5)", () => {
+  // The parsers matched only `[A-Za-z]+`, so a design store or `World` member
+  // named with a digit or underscore was invisible to a mechanism whose whole job
+  // is completeness. Latent today (no such name exists), so this pins the widened
+  // shape against synthetic documents rather than waiting for the defect.
+  it("R-16.5: a store name with a digit or underscore is parsed", () => {
+    const doc = [
+      "### 4.4 Store rows",
+      "| `Store1` (a, b) | **SoA** | x |",
+      "| `snake_case` (c) | **AoS** | y |",
+    ].join("\n");
+    const declarations = parseStoreFieldDeclarations(doc);
+    expect([...declarations.keys()].sort()).toEqual(["Store1", "snake_case"]);
+    expect(declarations.get("Store1")).toEqual(["a", "b"]);
+  });
+
+  it("R-16.5: a World member name with a digit or underscore is parsed", () => {
+    const doc = [
+      "### 2.2 World members",
+      "| `member2` | `u32` | counter |",
+      "| `snake_member` | `u32` | counter |",
+    ].join("\n");
+    const members = parseWorldMembers(doc);
+    expect(members).not.toBeNull();
+    expect(members!.map((row) => row.field).sort()).toEqual(["member2", "snake_member"]);
+  });
+});
