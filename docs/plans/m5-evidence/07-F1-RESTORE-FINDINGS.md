@@ -473,3 +473,129 @@ Therefore: **M5-T6 wires `stepSurvivalBossCadence` only** — the boss cycle, wh
 ### 10.7 What is common to all six
 
 Every one is **a value or a shape that two places believe they own**: an order key no doc declares, a `World` field with two completeness lists, a phase with two writers, a timer with three predicate sites, a cadence with two state representations, a store declared-but-unbuilt. That is §1's question asked six more times in one subsystem, and it is the same question §7.1, §8 and §9 asked. **The milestone's dominant defect class is not wrong code — it is unowned state.** Worth carrying into M6 as a single named pattern rather than six separate findings.
+
+---
+
+## 11. The golden-tape regeneration, adjudicated (2026-11-01 09:20)
+
+Coordinator raised this and its cautions were right. Recording the reasoning before acting, because this rewrites committed evidence and the distinction between the five failures matters.
+
+### 11.1 What actually failed, measured
+
+`pnpm run test:determinism` → **5 failed / 48 passed**. All five are **one** digest change, in four files:
+
+| file | assertion |
+|---|---|
+| `tests/determinism/golden-tape.test.ts` | committed `golden.bin` byte-identical to a fresh build |
+| `tests/determinism/replay.test.ts` | replaying the tape reproduces its recorded `expectedHash` |
+| `tests/determinism/store-fold.test.ts` | the golden tape's `expectedHash` encodes the store fold |
+| `tests/determinism/lab-recording.test.ts` ×2 | damage + status: every recorded checkpoint hash re-derives |
+
+**`golden.bin` is byte-identical on disk** (`git status tests/fixtures/replays/` empty). So the tape's *inputs* did not change; only the **recorded digest** is stale. That is the expected consequence of adding a folded `World` member — a new field in the fold changes every digest by construction.
+
+**Measured before/after** (worker): `0x4d613aa2bd282afe` → `0xc2131d6476473485`. The worker reported it as **not decomposed** rather than presenting a partial-revert number as "the stage contribution", because `WORLD_FIELD_FOLD_ORDER` is **positional** — every partial revert changes a *different* thing and yields a different digest, so a partial revert is not a controlled experiment. That is the right call (§6: verify your control varies what it claims to vary).
+
+### 11.2 The three consumers are NOT the same kind of thing
+
+This is the distinction the coordinator's caution turns on, and it is decisive:
+
+**(a) `golden.bin` — a regeneration.** It is produced by a documented, runnable path: `WRITE_GOLDEN=1 pnpm exec vitest run tests/determinism/golden-tape.test.ts`. It encodes a *derived* value, so regenerating is correct and the before/after hashes are the record. Precedent: this is the same procedure used when `Boss` entered the fold at `5298562`.
+
+**(b) `docs/evidence/M2/M2-<lab>-lab.json` — NOT a regeneration, and the coordinator is right to flag it.** Measured: `lab-recording.test.ts` has **no `writeFileSync` and no `WRITE` path** — deliberately, because the README at `docs/evidence/M2/README.md:38` calls these files *"the reproducible half"* produced by the runnable command `pnpm feel --lab damage`. They are **M2's committed historical evidence**, and the hashes in them are *"the real `R-16.5` `stateHash`"* (README `:66`).
+
+**Adjudication: regenerate them, and record it as an M2-evidence revision, not as an M5 fixture bless.** Reasoning, and it is the honest reading rather than the convenient one:
+- The README's own contract is that a reader *"rebuilds the world from `seed`/`tapeId`, steps to each recorded tick and compares the hash"*. Once `World` gains a folded member, that contract **cannot** be satisfied by the old numbers — they describe a `World` shape that no longer exists. Leaving them would make the M2 evidence **permanently unre-derivable**, which is worse than a dated revision.
+- The tape inputs (`tests/fixtures/replays/M2-*-lab.tape.json`) are unmodified: they are hand-authored scenario parameters (`targetIndex: 10`, `amount: 12`, `shield: 30`), and `git status` confirms both are byte-identical to HEAD. **The inputs are still M2's. Only the derived digest moves.**
+- Measured before/after for damage: `0x11a7ec2798b482b8`/`0xcbd6e9bee0b7624e`/`0x813ccd0b3d4071d4` → `0xa92805c1e926558f`/`0x8eef1010dcd71bc5`/`0xcbeca2fe9fb0c534`.
+- `M2-damage-lab.png` and `.txt` are **untouched** — this is a digest revision, not a re-capture of the lab.
+- **The regenerated file must say it was revised by M5 and why.** A silently rewritten evidence file is indistinguishable from a fabricated one.
+
+The cost is real and should be named: **M5 is editing a previous milestone's evidence artifact.** That is legitimate only because the artifact is *derived* and the derivation is *documented and runnable*, and it must be labelled in the file itself. It is not legitimate for the hand-authored tapes, and those are not being touched.
+
+### 11.3 The caution that governs both: do not loosen an assertion to go green
+
+The coordinator's sharpest point. A test that gets its expected value weakened to match the implementation stops being evidence. So the rule for this regeneration:
+
+**Only the recorded *values* change. No assertion's *shape* may.** Specifically — no tolerance may be added, no equality may become a range or a truthiness check, no `toBe` may become `toMatchObject`, and no control may be removed. If a failure does not resolve by updating a recorded digest, that is a **finding**, not a fixture problem, and it stops the regeneration.
+
+### 11.4 Order of operations, and the guard
+
+1. WIP commit first (done: `2cd1e9b`) — the coordinator's item 4, and the reason is that the next step rewrites committed digests.
+2. Regenerate `golden.bin` through the documented path only.
+3. Revise the two M2 lab JSONs, each carrying a note that M5 revised it and why.
+4. Re-run the full suite. **Any remaining failure is a finding** — do not touch a fixture to clear it.
+5. Record every before/after hash in this document.
+
+---
+
+## 12. DECISIVE FINDING: the M5 gate cannot pass — no run reaches terminal state
+
+**Recorded 2026-11-01 09:35. This is the milestone's blocking finding and it is not a test-suite problem.**
+
+The completion contract (`M5-COMPLETION-CONTRACT.md:66-68`) requires each mode fixture to *"assert a terminal `RunResult` against the `R-1.11` outcome it should carry, and **each fails if the run does not reach its terminal state within its tick budget**."* Line 186 names the alternative a defect: *"A fixture that passes without reaching its terminal state — a vacuous test."*
+
+**No run in this tree can reach terminal state.** Three independent blockers, each verified by me with the command shown, not relayed from a worker's report.
+
+### B1 — the player position is a constant at the origin, so no portal can ever charge
+
+```bash
+$ grep -rn 'playerX' src/sim/progression/run-progression.ts
+125:  playerX: number;
+148:    playerX: 0,                      ← the only value in the tree
+296:    const collected = stepOrbMagnetAndPickup(orb, run.playerX, ...);   ← a read
+
+$ grep -rn 'playerX *=\|playerY *=\|playerZ *=' src/sim/ | grep -v run-progression.ts
+  (no matches)
+```
+
+**Nothing in `src/sim` ever writes the player mirror.** `stage-system.ts:246-249` reads it as *the* player position, and the `Player`/`Transform` stores are classified `"owed"`. Consequence, against the authored map:
+
+| gate | needs | actual distance | outcome |
+|---|---|---|---|
+| region 1 portal | within `PORTAL_ACTIVATION_RADIUS_M = 3.0` m of anchor `{25,0,-25}` | **35.36 m** | never charges |
+| region 2 portal | within 3.0 m of anchor `{-52,0,-52}` | **73.54 m** | never charges |
+| region 3 gate | pass `BOSS_TRIGGER_RADIUS_M = 25.0` m from `playerStart {0,0,0}` | **0 m** | never triggers |
+
+A Classic run stalls **permanently at `PORTAL_SPAWNED` in region 1**, `portalChargeTicks === 0`, `regionClearAwards === 0`. It does not hang or throw — it silently loops, which is exactly why a fixture without a termination assertion would pass forever.
+
+### B2 — no boss encounter is ever started in a run
+
+```bash
+$ grep -rn 'run\.outcome *=' src/
+src/sim/systems/stage-system.ts:511:  sim.world.run.outcome = "won";     ← the ONLY writer, and unreachable
+
+$ grep -rn 'startBossEncounter' src/ | grep -v 'boss-system|boss-encounter|index.ts'
+src/app/dev/fight-lab.ts:366:  startBossEncounter(...)                ← a DEV LAB, not a run
+```
+
+`sim/spawn`'s director fills a request buffer **that no drain step consumes**. So `bossEncountersFor(world)` returns `[]` forever and `stepFinalRegion` returns early on every tick. Even with B1 fixed, victory is unreachable.
+
+### B3 — Survival has no termination path at all
+
+```bash
+$ grep -rn '"lost"' src/
+src/sim/systems/stage-system.ts:506:   ← a comment
+src/sim/bootstrap.ts:117:             ← the type declaration
+```
+
+**Nothing writes `"lost"`.** `R-1.12` says Survival *"ends only on player death or manual exit"*; neither is implemented. So Survival cannot reach terminal state either — it advances the cadence and runs forever.
+
+### The missing module the design names
+
+`10-modules.md:386` names **`sim/progression/run-result`** exporting `RunResult`/`buildRunResult`. **It does not exist.** Nor does `sim/progression/essence-ledger` (`:385`) — `stage-system.ts:389-395` records that gap and carries `essenceBanked` unspent rather than inventing a ledger.
+
+### A fourth finding: two outcome vocabularies, and the tree's contradicts the rulebook
+
+- Rulebook `R-1.11` (`01-core-rules.md:44-47`) and `RunResult` (`05:365-370`): **`victory` / `failure` / `abandoned`**
+- The event catalogue `RunEnded` (`src/core/events/index.ts:108`): **`victory` / `failure` / `abandoned`** — agrees with the rulebook
+- The tree's `RunState.outcome` (`bootstrap.ts:117`): **`won` / `lost` / `null`**
+
+Under §1 the rulebook wins and the consumer conforms. `stage-system.ts:506-510` **acknowledges the mismatch in a comment and writes the tree's vocabulary anyway**, which is the §8 *"never ship the divergence as a code comment"* case. Recorded, not silently reconciled — it is a design-doc amendment decision.
+
+### Verdict on M5's gate
+
+**The gate command `pnpm run test -- headless` cannot be made to pass honestly.** `tests/headless/**` does not exist, and a fixture that asserted the required terminal `RunResult` **must fail** — because the state it asserts is unreachable. A fixture that asserted the *stall* instead would pass while violating `M5-COMPLETION-CONTRACT.md:66-68` and line 186's explicit prohibition.
+
+**M5 is therefore NOT complete, and cannot be completed** without production work that is outside M5's declared write scope: a player position that moves, a boss-encounter start path in a real run, and a Survival termination path. Those are M6-scale.
+
+**I am reporting this rather than manufacturing a green gate.** The available honest moves were: (a) write fixtures that fail, and say so — the gate is red and the red is *true*; (b) write fixtures asserting the stall — the gate is green and the green is *false*. (a) is correct. `AGENTS.md` §5 forbids describing unfinished work as finished, and §6 forbids fabricated evidence; the contract itself anticipates this by demanding each fixture *fail* when terminal state is not reached.

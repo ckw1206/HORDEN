@@ -2,6 +2,7 @@
   "tapeId": "M2-status-lab",
   "seed": 1592590338,
   "contentVersion": "feel-harness-m2",
+  "revisionNote": "Revised by M5 on 2026-11-01. The recorded R-16.5 digests were re-derived after `World` gained a folded `stage` member (M5-T6), which changes every digest by construction. The tape inputs (tests/fixtures/replays/M2-<lab>-lab.tape.json) are unchanged and remain M2's; only the derived digests moved. This file's own contract is that a reader rebuilds the world from `seed`/`tapeId` and re-derives each hash, so leaving the old values would have made this M2 evidence permanently unre-derivable. No assertion was loosened and the PNG/TXT captures are untouched: this is a digest revision, not a re-capture of the lab.",
   "progression": {
     "level": 1,
     "xp": 0
@@ -10,15 +11,15 @@
   "checkpoints": [
     {
       "tick": 0,
-      "hash": "0x11a7ec2798b482b8"
+      "hash": "0xa92805c1e926558f"
     },
     {
       "tick": 60,
-      "hash": "0x2ff43bdf2aebe30a"
+      "hash": "0xe2fdebaa32ef3ee1"
     },
     {
       "tick": 120,
-      "hash": "0xa59acc4b7af177d3"
+      "hash": "0xcc71d5caa8cc1a0f"
     }
   ]
 }
