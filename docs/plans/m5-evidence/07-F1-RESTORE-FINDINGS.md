@@ -421,3 +421,55 @@ and its Deliverables row reads *"**Survival mode's cadence** — `SURVIVAL_ELITE
 ### 9.4 The pattern across all three
 
 Each of these is the same question — *who owns this state?* — asked at a different site: a declared-but-unadvanced field (§9.1), a value at the wrong layer (§9.2), and a second writer of one field (§9.3). All three were **found by workers running checks, reported rather than absorbed, and adjudicated against the design.** None was smoothed over. That is `AGENTS.md` §8 working as intended, and it is worth noting because the milestone's earlier defects were all the *opposite*: a claim written without checking, at a site that did not own the thing claimed.
+
+---
+
+## 10. M5-T6 reconnaissance: six design gaps, adjudicated (2026-11-01 09:15)
+
+A reconnaissance pass over the wiring surfaces (registry, bootstrap, step, both landed barrels, `02` §5, `01` R-14.3, the harness) returned six items that are **design decisions, not implementation details**. Verified independently before adjudication.
+
+### 10.1 Order keys for `StageSystem` and `RunTimer` — the doc names no integer
+
+**Measured.** `02-simulation.md` §5.3 gives *ordinal ranks* (`RunTimer` row 2, `StageSystem` row 15) and §5.1/§5.2 give the *scheme* (gaps of 100, tie-break on id), but **no integer key**. `grep -n 'order:' docs/design/02-simulation.md` → 3 matches, none a key: `:271` is the `order: number` type field, `:287` is the scheme prose, `:299` is the word "order" in an unrelated sentence. `10-modules.md:328`/`:341` give module rows with spec citations and no keys. Widened per the recon's own caveat to `docs/DECISIONS-REGISTER.md` and all of `docs/design/*.md` — still nothing.
+
+**Decision (§8, smallest reversible + amend the doc in the same change).** Rank order is the only correctness requirement; the values are free within their windows. `RunTimer` must sort **before** `EnemyAISystem` (200), `StageSystem` **between** `BossSystem` (1300) and `RewardSystem` (1400). Occupied keys are 200, 300, 600, 700, 800, 900, 1000, 1050, 1100, 1125, 1150, 1300, 1400, 1600. **`02` §5.3 must be amended in the same change to record whatever integers are chosen** — otherwise the next reader re-derives them, which is exactly the class of defect this milestone keeps finding (a value with no declaration site).
+
+### 10.2 Adding a `World` member is a compile error until classified — **the highest-risk part**
+
+**Measured.** `hashed-fields.ts:184` — `WORLD_FIELD_PLACEMENT` is `satisfies Record<keyof World, …>`, and `:243-255` requires a *separate* literal array `WORLD_FIELD_FOLD_ORDER` with its own completeness check at `:262-265`. So a new `World` field costs three edits, and if it is hashed it needs a fold step.
+
+**`World` has neither a `stage` nor a `session` member today**, and **no `StageFsm` or `SessionFsm` instance is constructed anywhere in `src/`** — verified: the only `src/` hits for `createStageFsm`/`createWorldSessionFsm` are their own barrels' export lines. Both modules are landed, tested, and uninstantiated. That is the substance of this task.
+
+**Decision.** `StageFsm` folds as hashed state (`stage-fsm.ts:126-128` says it *is* "hashed as part of the run's world state" — the module's own contract). The `RunState.regionIndex` / `StageFsm.regionIndex` duplication is resolved **one-directionally**: `StageFsm` is the owner (it is the state machine that advances it), and `RunState.regionIndex` becomes a projection of it rather than a second writer — or is deleted if nothing reads it. **Do not leave two fields holding the same number**; that is the `ARENA_WALL_HEIGHT_M` shape (§7.1) with a mutable field instead of a constant.
+
+### 10.3 `level-up-system.ts:232` — the second writer, now confirmed as the only one
+
+**Measured, and this corrects the count I gave in §9.3.** `grep -rn 'run\.phase *=' src/` returns exactly **one** assignment — `level-up-system.ts:232`. Line `:249` is a *read* (`=== "RUN_RESULTS"`). So the second-writer problem is bounded to a single call site, which is what makes it fixable without a wider seam.
+
+`session-fsm.ts:316-319` claims the FSM is *"the **only** thing that changes it"* — **that claim is false today**, and `world-session-fsm.test.ts:170` already carries a comment acknowledging it. `createWorldSessionFsm`'s `commit` (`session-fsm.ts:465-467`) has **no production caller**.
+
+**Decision.** Rewire `LevelUpContext.setPhase` through the `WorldSessionFsm` seam so `R-1.14`'s transition table actually guards the write, as §9.3 already directed. A comment asserting exclusivity that the code contradicts is the same class as the six instances in §6 — **a claim a check could settle, written as a sentence.**
+
+### 10.4 `RunTimer`: a registered system, or the inline advance in `step.ts:57`?
+
+**Measured.** `step.ts:57-59` advances `runTimeS` **inline**, not via a system, using `runTimerAdvances` from `system-def.ts:109`. So the R-1.15 predicate has **three** implementation sites: `step.ts:57`, `system-def.ts:109`, and `session-fsm.ts:167`/`RunTimer.tick` (`session-fsm.ts:301`). `session-fsm.ts:136-142` records that two of them are kept honest by a test; **`step.ts:57` is not named there.**
+
+**Decision.** `02` §5.3 and `01` R-14.3 both name `RunTimer` as a **system**, and `10-modules.md:328` gives it a module row — so it is registered, and the inline advance at `step.ts:57` is **deleted** rather than left as a second path. Two writers of `runTimeS` is the §10.3 problem again in a different field. The ordering matters and is load-bearing: `step.ts:62` reads `world.run.phase` **once per tick before any system runs**, so a system that writes the phase mid-tick does not change that tick's gate. Delete the inline advance only after confirming nothing depends on it happening before `REGISTRY.run`.
+
+### 10.5 Two parallel Survival-cadence state representations
+
+**Measured.** `spawn-director.ts:66-98` already carries `survivalEliteWindow`, `survivalElitePeriodS`, `nextSurvivalBossAtS`, `bossCycleIndex` and calls `stepSurvivalEliteWindow` directly (`:278-280`) — while `survival-cadence.ts` defines a standalone `SurvivalCadenceState`, and `stepSurvivalBossCadence`/`stepSurvivalEliteCadence` have **no production caller** (only their own file, the barrel, and their test).
+
+**Decision — this is a real conflict and I am not resolving it by picking one silently.** §9.1 established that the director's body must not be edited (`15` §6 narrows M5's spawn claim to the cadence only). But §9.1 assumed the director's fields were *dead*; this recon shows the elite path **is** wired (`:278-280`) while the **boss** path is not. So the accurate statement is narrower than §9.1's: *the director advances the elite window but not the boss cycle.*
+
+Therefore: **M5-T6 wires `stepSurvivalBossCadence` only** — the boss cycle, which is the genuinely unadvanced half — and does **not** wire `stepSurvivalEliteCadence`, because the director already advances that and a second advance would double-count. `createSurvivalCadenceState(director?)` already seeds from the director's `bossCycleIndex`, so the boss path adopts the director's declared shape without editing it. **The elite-path duplication is recorded as an M6 item**, not fixed here: unifying the two representations means editing the director, which is the M4 review round §9.1 declined to spend.
+
+### 10.6 `Portal` store is classified `"owed"`
+
+**Measured.** `store-construction.ts:152` records `Portal` as `"owed"` with the note *"M5 (`sim/stage/portal` writes `chargeTicks`; R-13.4)"* — i.e. the register already anticipates a hash-input store appearing with this work.
+
+**Decision.** Out of scope for M5-T6. `m5-stage` deliberately made portal activation a **distance test over pure state** with no physics handle (`portal.ts`), and its own test asserts the portal state has no engine handle to regress into. Adding a `Portal` store is a hash-surface change that would need its own falsification test, and §10.2 is already the highest-risk item in this task. **Recorded as an M6 candidate alongside the `Projectile`/`StatusEffects` stores**, not silently added — and not silently dropped, which is why it is written down here.
+
+### 10.7 What is common to all six
+
+Every one is **a value or a shape that two places believe they own**: an order key no doc declares, a `World` field with two completeness lists, a phase with two writers, a timer with three predicate sites, a cadence with two state representations, a store declared-but-unbuilt. That is §1's question asked six more times in one subsystem, and it is the same question §7.1, §8 and §9 asked. **The milestone's dominant defect class is not wrong code — it is unowned state.** Worth carrying into M6 as a single named pattern rather than six separate findings.
