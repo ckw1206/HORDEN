@@ -19,6 +19,7 @@
 import { describe, expect, it } from "vitest";
 import type { StatModifier } from "@/sim/combat";
 import {
+  ABILITY_INSTANCE_FOLD,
   ABILITY_SLOTS_FOLD_ORDER,
   ABILITY_SLOTS_ORDER_COMPLETE,
   ABILITY_SLOTS_PLACEMENT,
@@ -29,6 +30,8 @@ import {
   RUN_PROGRESSION_FOLD_ORDER,
   RUN_PROGRESSION_ORDER_COMPLETE,
   RUN_PROGRESSION_PLACEMENT,
+  RUN_STATE_PLACEMENT,
+  RUN_STATE_PLACEMENT_COMPLETE,
   STAT_MODIFIER_FOLD,
   STORE_ROW_EXCLUSIONS,
   SUMMON_ROW_FULLY_CLASSIFIED,
@@ -121,6 +124,31 @@ describe("R-16.5: record folds are keyed by the record type (task 55 Fix 2)", ()
   it("R-16.5: appliedCounts and orbs folds cover every key of their records", () => {
     expect(Object.keys(APPLIED_COUNT_FOLD.fields).sort()).toEqual(["count", "id"]);
     expect(Object.keys(ORB_FOLD.fields).sort()).toEqual(["magnetState", "value", "x", "y", "z"]);
+  });
+
+  it("R-16.5: ABILITY_INSTANCE_FOLD classifies every key of the AbilityInstance class", () => {
+    // The class fold (task 56): every key of the runtime class, including its
+    // methods, is classified; the hashed fields are exactly the five the old
+    // hand-written foldSlot read, in the same order, so the fold is unchanged.
+    expect(Object.keys(ABILITY_INSTANCE_FOLD.fields).sort()).toEqual(
+      [...ABILITY_INSTANCE_FOLD.order].sort(),
+    );
+    expect(
+      ABILITY_INSTANCE_FOLD.order.filter((f) => ABILITY_INSTANCE_FOLD.fields[f].hashed),
+    ).toEqual(["defId", "slotIndex", "level", "evolved", "cooldownRemainingTicks"]);
+  });
+
+  it("R-16.5: RUN_STATE_PLACEMENT's hashed fields equal WORLD_FIELD_PLACEMENT.run.paths' tails", () => {
+    // The compile-time binding RUN_STATE_PLACEMENT_COMPLETE asserts this; the
+    // runtime half pins it to the fold's actual input. A hashed field the run fold
+    // does not name (or a path with no hashed field) fails here.
+    const hashed = Object.entries(RUN_STATE_PLACEMENT)
+      .filter(([, placement]) => placement.hashed)
+      .map(([field]) => field)
+      .sort();
+    const pathTails = WORLD_FIELD_PLACEMENT.run.paths.map((path) => path[path.length - 1]!).sort();
+    expect(hashed).toEqual(pathTails);
+    expect(RUN_STATE_PLACEMENT_COMPLETE).toBe(true);
   });
 
   it("R-16.5: the Summon row's hashed fields equal 02 §7.4.1's transcription (the exclusion is the difference)", () => {

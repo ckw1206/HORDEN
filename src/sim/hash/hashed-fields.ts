@@ -24,7 +24,7 @@
  */
 
 import type { StoreName } from "@/sim/ecs";
-import type { World } from "@/sim/bootstrap";
+import type { RunState, World } from "@/sim/bootstrap";
 import type { RunProgression } from "@/sim/progression";
 import type { AbilitySlots } from "@/sim/abilities";
 import { foldRecordFields } from "./record-fold";
@@ -282,6 +282,85 @@ type WorldFieldOrderIsComplete =
 
 /** A consumed binding making the `WORLD_FIELD_FOLD_ORDER` completeness check live. */
 export const WORLD_FIELD_ORDER_COMPLETE: WorldFieldOrderIsComplete = true;
+
+/**
+ * The `=hashed` decision for one field of the run-state row (`RunState`,
+ * `02` §2.2's `run` member): the path tail the fold reads, or an explicit
+ * exclusion with its reason. The `world.run` member is folded by the path list in
+ * {@link WORLD_FIELD_PLACEMENT}.`run.paths`, which is a set of **path strings** —
+ * so before task 56 a field added to `RunState` was invisible to both the fold and
+ * the build (the second falsification: reviewer 99 added a public field to
+ * `RunState` and neither `typecheck` nor the coverage test moved). This manifest
+ * keys each field by the record type, so a new field is a **compile error** until
+ * it is classified.
+ */
+export type RunStateFieldPlacement =
+  | { readonly hashed: true; readonly path: string }
+  | { readonly hashed: false; readonly excluded: string };
+
+/**
+ * The `=hashed` decision for every field of `RunState`, **exhaustively**
+ * (`satisfies Record<keyof RunState, ...>`) — the compile-time guard that closes
+ * the `RunState` projection (task 56). `phase`, `runTimeS`, `outcome` and
+ * `regionIndex` are the four `R-16.5` step-3 run sub-fields (`02` §7.4 step 3);
+ * `runSeed` is the seeded RNG origin (`R-1.2`), consumed at run start and not
+ * re-derived state, so it is excluded — the design's step-3 list names four
+ * sub-fields, not five (`14` §6: it is reproduced from the tape, not hashed).
+ *
+ * {@link RUN_STATE_PLACEMENT_COMPLETE} additionally asserts the manifest's hashed
+ * path tails equal `WORLD_FIELD_PLACEMENT.run.paths`, so the declaration and the
+ * fold input cannot drift: the two are checked against each other at compile time.
+ */
+export const RUN_STATE_PLACEMENT = {
+  phase: { hashed: true, path: "phase" },
+  runTimeS: { hashed: true, path: "runTimeS" },
+  outcome: { hashed: true, path: "outcome" },
+  runSeed: {
+    hashed: false,
+    excluded: "R-1.2 seed: the RNG origin, re-fed from the tape, not state",
+  },
+  regionIndex: { hashed: true, path: "regionIndex" },
+} as const satisfies Record<keyof RunState, RunStateFieldPlacement>;
+
+/** The `RunState` fields this manifest classifies. Exhaustive over the row. */
+export type ClassifiedRunStateField = keyof typeof RUN_STATE_PLACEMENT;
+
+/**
+ * Every `RunState` field classified `hashed`, exhaustively — the path tails the
+ * `world.run` fold must name.
+ */
+export type HashedRunStateField = {
+  [K in ClassifiedRunStateField]: (typeof RUN_STATE_PLACEMENT)[K] extends { readonly hashed: true }
+    ? K
+    : never;
+}[ClassifiedRunStateField];
+
+/**
+ * `WORLD_FIELD_PLACEMENT.run.paths`' tails as a union. The fold's `world.run`
+ * input must be exactly the manifest's hashed paths. A path is
+ * `["run", "<field>"]`, so the tail is the run sub-field name.
+ */
+type PathTail<P extends readonly string[]> = P extends readonly [...string[], infer L] ? L : never;
+type RunStatePathTail = PathTail<(typeof WORLD_FIELD_PLACEMENT)["run"]["paths"][number]>;
+
+/**
+ * The two sets must be equal: every hashed `RunState` field is a path tail, and
+ * every path tail is a hashed field. A field added to `RunState` and classified
+ * hashed, or a path added to `run.paths`, makes one side differ and this resolves
+ * to `never`, so the binding below fails to compile.
+ */
+type RunStatePlacementAgreesWithFold = HashedRunStateField extends RunStatePathTail
+  ? RunStatePathTail extends HashedRunStateField
+    ? true
+    : never
+  : never;
+
+/**
+ * A consumed binding making the `RunState` check load-bearing: `true` only while
+ * `RUN_STATE_PLACEMENT`'s hashed fields and `WORLD_FIELD_PLACEMENT.run.paths`
+ * agree exactly.
+ */
+export const RUN_STATE_PLACEMENT_COMPLETE: RunStatePlacementAgreesWithFold = true;
 
 /**
  * Every `World` member classified `hashed`, exhaustively. `stateHash` uses the

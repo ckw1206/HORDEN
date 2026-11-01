@@ -17,22 +17,32 @@ export {
   RUN_PROGRESSION_ORDER_COMPLETE,
   WORLD_FIELD_FOLD_ORDER,
   WORLD_FIELD_ORDER_COMPLETE,
+  RUN_STATE_PLACEMENT,
+  RUN_STATE_PLACEMENT_COMPLETE,
   hashedFieldsFor,
   type HashedStoreName,
   type HashedWorldField,
   type HashedRunProgressionField,
   type HashedAbilitySlotsField,
+  type HashedRunStateField,
   type ClassifiedWorldField,
   type ClassifiedRunProgressionField,
   type ClassifiedAbilitySlotsField,
+  type ClassifiedRunStateField,
   type RunProgressionFoldField,
   type RunProgressionFieldPlacement,
   type AbilitySlotsFieldPlacement,
+  type RunStateFieldPlacement,
   type WorldMemberPlacement,
   type WorldFieldPath,
   type WorldFoldStep,
 } from "./hashed-fields";
-export { APPLIED_COUNT_FOLD, ORB_FOLD, STAT_MODIFIER_FOLD } from "./record-folds";
+export {
+  ABILITY_INSTANCE_FOLD,
+  APPLIED_COUNT_FOLD,
+  ORB_FOLD,
+  STAT_MODIFIER_FOLD,
+} from "./record-folds";
 export { defineRecordFold, foldRecordFields, recordFoldFor } from "./record-fold";
 export type { RecordFieldFold, RecordFold } from "./record-fold";
 export {
@@ -41,3 +51,5 @@ export {
   SUMMON_ROW_FULLY_CLASSIFIED,
 } from "./store-row-coverage";
 export { FNV1A64_OFFSET_BASIS, FNV1A64_PRIME } from "./fnv1a64";
+export { NON_STORE_PROJECTION_SITES, STORE_ROW_SITES } from "./projection-sites";
+export type { ProjectionVerdict } from "./projection-sites";
