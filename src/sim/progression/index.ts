@@ -9,6 +9,8 @@
  */
 
 export { XP_CURVE, xpToNext } from "./xp-curve";
+export { awardXp, createRunProgression, discardLevelUp } from "./run-progression";
+export type { EmitEvent, LevelUpState, RunProgression } from "./run-progression";
 export {
   dropCountFor,
   effectivePickupRadius,
