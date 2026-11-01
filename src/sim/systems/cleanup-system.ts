@@ -41,54 +41,19 @@
 import type { GameEvent } from "@/core/events";
 import type { EntityHandle } from "@/core/ecs";
 import { deathWindowElapsed, resetHealth } from "../combat";
-import type { Sim, World } from "../bootstrap";
+import { PER_ENTITY_STORES, releaseEntityStores, type PerEntityStore } from "../combat";
+import type { Sim } from "../bootstrap";
 import { healthStoreFor } from "./health-system";
-import { statusStoreFor } from "./status-effect-system";
 import { phaseMask, type SystemDef } from "./system-def";
 
 /**
- * One per-entity (index-keyed) store, its `02` §4.4 name, and how to release a
- * handle from it. The list is the **enumeration** Fix 2 requires: every store a
- * freed slot must be released from is a row here, and {@link releaseEntityStores}
- * walks it, so adding a per-entity store means adding one row — not finding and
- * editing every slot-freeing path.
+ * The per-entity release enumeration (T40: it lives in `sim/combat`, with the
+ * store keying it must agree with, so `sim/bootstrap` can build the world's
+ * `EntityTable` release without importing `sim/systems`). Re-exported here for
+ * the callers and tests that read it alongside `CleanupSystem`.
  */
-interface PerEntityStore {
-  /** The `02` §4.4 store name (matches `world.stores.byName`'s key). */
-  readonly name: string;
-  /** Release `handle` from the store for `world`. */
-  readonly remove: (world: World, handle: EntityHandle) => void;
-}
-
-/**
- * Every per-entity store released when a slot frees. These are the stores keyed
- * by entity **index**, which the generation bump in `EntityTable.free` cannot
- * protect (only handle-keyed state is generation-safe).
- *
- * - `Health` (`HealthStore`, `R-7.1`): index-keyed; a recycled slot would
- *   inherit the dead entity's health/shield/i-frame/death clocks.
- * - `StatusEffects` (`StatusStore`, `R-8.1`): index-keyed; T34's leak — a
- *   recycled slot inherited Burn/Poison/Slow.
- *
- * `Projectile` is **not** here: it is keyed by projectile-pool slot, not entity
- * index, and is released through `ProjectileStore.despawn` on the projectile's
- * own despawn path. Handle-keyed state (`TriggerBus.byOwner`) is generation-safe
- * and needs no release on this boundary.
- */
-export const PER_ENTITY_STORES: readonly PerEntityStore[] = [
-  { name: "Health", remove: (world, handle) => healthStoreFor(world).remove(handle) },
-  { name: "StatusEffects", remove: (world, handle) => statusStoreFor(world).remove(handle) },
-];
-
-/**
- * Release `handle` from **every** per-entity store ({@link PER_ENTITY_STORES}).
- * Idempotent: a store with no record for the handle is a no-op.
- */
-export function releaseEntityStores(world: World, handle: EntityHandle): void {
-  for (let i = 0; i < PER_ENTITY_STORES.length; i += 1) {
-    PER_ENTITY_STORES[i]!.remove(world, handle);
-  }
-}
+export { PER_ENTITY_STORES, releaseEntityStores };
+export type { PerEntityStore };
 
 /**
  * **The single slot-freeing path.** Release `handle` from every per-entity store
@@ -104,7 +69,9 @@ export function releaseEntityStores(world: World, handle: EntityHandle): void {
  * hand is exactly the fix that failed.
  */
 export function releaseEntity(sim: Sim, handle: EntityHandle): boolean {
-  releaseEntityStores(sim.world, handle);
+  // The table's `free` releases the per-entity stores (it was constructed with
+  // `storeReleaseForWorld`), so releasing and freeing are one act — a caller
+  // cannot free without releasing (T40).
   return sim.world.handles.free(handle);
 }
 

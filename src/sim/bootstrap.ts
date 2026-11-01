@@ -41,7 +41,7 @@ import type { Vec3 } from "@/core/math";
 import type { SimClock } from "@/core/time";
 import { EntityTable } from "./ecs/entity";
 import { DestroyQueue } from "./ecs/lifecycle";
-import { DamageQueue, createM2ComponentStores } from "./combat";
+import { DamageQueue, createM2ComponentStores, storeReleaseForWorld } from "./combat";
 import { SpatialHashGrid } from "./spatial";
 
 /**
@@ -296,7 +296,7 @@ function emptyInputFrame(): InputFrame {
 export function bootstrapSim(deps: SimDeps): World {
   const { rng, content, config } = deps;
 
-  return {
+  const world: World = {
     tick: 0,
     run: {
       phase: INITIAL_PHASE,
@@ -306,7 +306,10 @@ export function bootstrapSim(deps: SimDeps): World {
       regionIndex: 0,
     },
     stores: { byName: createM2ComponentStores() },
-    handles: new EntityTable(),
+    // The table frees through the world's store release (T40): `free` releases
+    // the handle's per-entity stores before the slot is recycled, so a direct
+    // `world.handles.free(handle)` releases rather than leaks.
+    handles: new EntityTable(storeReleaseForWorld(() => world)),
     rng: rng.create(config.runSeed),
     spatialHash: new SpatialHashGrid(),
     pools: { kinds: [] },
@@ -315,6 +318,7 @@ export function bootstrapSim(deps: SimDeps): World {
     input: emptyInputFrame(),
     contentVersion: content.contentVersion,
   };
+  return world;
 }
 
 /**

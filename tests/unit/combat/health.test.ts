@@ -8,7 +8,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { SoAStore } from "@/sim/ecs";
-import { EntityTable } from "@/sim/ecs";
+import { EntityTable, RELEASE_NO_STORES } from "@/sim/ecs";
 import { REGISTRY } from "@/sim/systems/registry";
 import {
   DEATH_DURATION_TICKS,
@@ -564,7 +564,7 @@ describe("R-7.7 pooling round-trip and the generation invariant", () => {
   });
 
   it("R-7.7: generation increments on reclaim, so a stale handle cannot address the slot", () => {
-    const table = new EntityTable();
+    const table = new EntityTable(RELEASE_NO_STORES);
     const first = table.alloc();
     const firstGen = gen(first);
     table.free(first);

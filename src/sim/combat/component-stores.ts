@@ -28,6 +28,8 @@
 import { HealthStore } from "./health-store";
 import { ProjectileStore } from "./projectile-store";
 import { StatusStore } from "./status-store";
+import type { EntityHandle } from "@/core/ecs";
+import type { StoreRelease } from "../ecs/entity";
 
 /**
  * How a store in `world.stores.byName` is keyed, which decides whether freeing
@@ -43,8 +45,7 @@ import { StatusStore } from "./status-store";
  *   across a slot free.
  *
  * Every key of {@link createM2ComponentStores} must appear here, and the
- * `"entity-index"` entries must equal `PER_ENTITY_STORES` in
- * `sim/systems/cleanup-system` (checked by
+ * `"entity-index"` entries must equal {@link PER_ENTITY_STORES} (checked by
  * `tests/unit/combat/status-despawn-lifecycle.test.ts`). Adding a store to the
  * world therefore forces a conscious classification — the "path added later
  * without a release" this task exists to catch.
@@ -57,6 +58,82 @@ export const M2_STORE_KEYING = {
   StatusEffects: "entity-index",
   Projectile: "pool-slot",
 } as const satisfies Record<string, StoreKeying>;
+
+/**
+ * The minimal world shape {@link PER_ENTITY_STORES} needs: the store set by
+ * `02` §4.4 name. Structural, and deliberately **not** `World` — `sim/bootstrap`
+ * imports this module, so importing `World` back would create an import cycle
+ * (`dependency-cruiser` `no-circular`).
+ */
+export interface StoreHost {
+  /** The world's component stores, keyed by `02` §4.4 name. */
+  readonly stores: { readonly byName: ReadonlyMap<string, unknown> };
+}
+
+/**
+ * One per-entity (entity-index-keyed) store and how to release a handle from it.
+ * The list is the **enumeration** T38 requires: every store a freed slot must be
+ * released from is a row here, and {@link releaseEntityStores} walks it, so
+ * adding a per-entity store means adding one row — not finding and editing every
+ * slot-freeing path.
+ */
+export interface PerEntityStore {
+  /** The `02` §4.4 store name (matches `world.stores.byName`'s key). */
+  readonly name: string;
+  /** Release `handle` from the store for `host`. */
+  readonly remove: (host: StoreHost, handle: EntityHandle) => void;
+}
+
+/**
+ * Every per-entity store released when a slot frees. These are the stores keyed
+ * by entity **index**, which the generation bump in `EntityTable.free` cannot
+ * protect (only handle-keyed state is generation-safe).
+ *
+ * - `Health` (`HealthStore`, `R-7.1`): index-keyed; a recycled slot would
+ *   inherit the dead entity's health/shield/i-frame/death clocks.
+ * - `StatusEffects` (`StatusStore`, `R-8.1`): index-keyed; T34's leak — a
+ *   recycled slot inherited Burn/Poison/Slow.
+ *
+ * `Projectile` is **not** here: it is keyed by projectile-pool slot, not entity
+ * index, and is released through `ProjectileStore.despawn` on the projectile's
+ * own despawn path. Handle-keyed state (`TriggerBus.byOwner`) is generation-safe
+ * and needs no release on this boundary.
+ */
+export const PER_ENTITY_STORES: readonly PerEntityStore[] = [
+  {
+    name: "Health",
+    remove: (host, handle) => {
+      (host.stores.byName.get("Health") as HealthStore | undefined)?.remove(handle);
+    },
+  },
+  {
+    name: "StatusEffects",
+    remove: (host, handle) => {
+      (host.stores.byName.get("StatusEffects") as StatusStore | undefined)?.remove(handle);
+    },
+  },
+];
+
+/**
+ * Release `handle` from **every** per-entity store ({@link PER_ENTITY_STORES}).
+ * Idempotent: a store with no record for the handle is a no-op.
+ */
+export function releaseEntityStores(host: StoreHost, handle: EntityHandle): void {
+  for (let i = 0; i < PER_ENTITY_STORES.length; i += 1) {
+    PER_ENTITY_STORES[i]!.remove(host, handle);
+  }
+}
+
+/**
+ * The {@link StoreRelease} a world's `EntityTable` is constructed with (T40): it
+ * releases every per-entity store ({@link releaseEntityStores}) and is run by
+ * `EntityTable.free` itself, so freeing a slot **is** releasing. The world is
+ * read lazily — the table is built while the world is still being assembled, but
+ * the release runs only later, during a tick.
+ */
+export function storeReleaseForWorld(getWorld: () => StoreHost): StoreRelease {
+  return (handle: EntityHandle) => releaseEntityStores(getWorld(), handle);
+}
 
 /**
  * Build the M2 component stores keyed by their `02` §4.4 name. The systems read
