@@ -33,6 +33,28 @@ export type {
   SpawnRequestBuffer,
 } from "./spawn-director";
 
+// M6 B2: the **drain step** the request buffer was missing, its `Enemy` store row
+// shape, and the `R-11.14` counter derived from that store. Separated from
+// `spawn-director` so M4's frozen director body is never edited to add a consumer
+// (the precedent M5 set with `survival-cadence`).
+export {
+  createSpawnDrainScratch,
+  drainSpawnRequests,
+  enemiesAlive,
+  livePooledEnemies,
+} from "./spawn-drain";
+export type { SpawnDrainScratch } from "./spawn-drain";
+
+// M6 B2: **which boss a live run must start, and when** (`R-1.8`, `R-13.6`). The
+// decision is pure and keyed; the system that acts on it is
+// `sim/systems/boss-start-system`.
+export {
+  atGateEncounter,
+  bossToStart,
+  gateBossForKind,
+  bossDifficultyFrom,
+} from "./boss-invocation";
+
 export {
   stepWaveClock,
   stepSurvivalEliteWindow,

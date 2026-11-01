@@ -88,6 +88,12 @@ export const STORE_STATUS = {
   // the fold covered none of the boss FSM while M5's gate requires a whole-run
   // hash over a run that ends at the final boss.
   Boss: "built",
+  // M6 B2: the `Enemy` store. `02` §4.4 declares it SoA and §7.4.1 marks it
+  // `=hashed` ("All four are read by AI, targeting and cull on future ticks").
+  // The spawn drain (`sim/spawn/spawn-drain`) is its writer, so the row moves
+  // from owed to built by the register's own rule: build the store, add it to
+  // `createM2ComponentStores`, flip this entry, delete the `OWED_STORES` row.
+  Enemy: "built",
 
   // --- owed: declared =hashed by `02` §7.4.1, not foldable today -------------
   // Each is a real, named gap. `OWED_STORES` below records why and who owes it.
@@ -106,7 +112,6 @@ export const STORE_STATUS = {
   Transform: "owed",
   Velocity: "owed",
   Player: "owed",
-  Enemy: "owed",
   Target: "owed",
   Movement: "owed",
   AbilityInstance: "owed",
@@ -158,7 +163,6 @@ export const OWED_STORES: Readonly<Record<string, string>> = {
   Transform: "entity system — no writer yet",
   Velocity: "entity system — no writer yet",
   Player: "entity system — no writer yet",
-  Enemy: "entity system — no writer yet (R-11.14 unreachable, F2)",
   Movement: "entity system — no writer yet",
   Target: "AI think cadence — no writer yet",
   AbilityInstance: "ability instance store — not yet built",

@@ -51,6 +51,11 @@ import { StageSystem } from "./stage-system";
 // player position's only writer. Imported from the `system-def` leaf, never from
 // this file, so it closes no `IR-8` cycle.
 import { PlayerMovementSystem } from "./movement-system";
+// M6 B2: the spawn **drain step** and the `R-1.8`/`R-13.6` gate-encounter starter.
+// It writes the `Enemy` store, so it must run *below* `SpawnSystem`'s 300 for
+// `R-11.5`'s staleness rule and *above* `EnemyAISystem`'s 200 so a fresh enemy is
+// not steered against last tick's grid.
+import { BossStartSystem } from "./boss-start-system";
 import { maskIncludes, type SystemDef, type SystemId } from "./system-def";
 
 // The descriptor vocabulary lives in the `system-def` leaf so a system file can
@@ -194,6 +199,17 @@ const REGISTRY_DEFS: readonly SystemDef[] = [
   // reads this tick's boss death, and before `RewardSystem` (1400) so the reward
   // row reads the stage state the machine just moved.
   StageSystem,
+  // --- M6 B2 appends (append-only: no existing entry's order or phaseMask moved).
+  // Key 250: the drainage of `SpawnSystem`'s request buffer into `Enemy` entities,
+  // plus the `R-1.8`/`R-13.6` gate-encounter start. It sits strictly above
+  // `EnemyAISystem` (200) and strictly below `SpawnSystem` (300), which is the
+  // whole point: it is the `Enemy` store's only writer, and `SpawnSystem@300` reads
+  // that population for `R-11.14`'s guard, so the drain must have run first or the
+  // director would enforce the cap on last tick's count (the `R-11.5` staleness
+  // constraint `spawn-system.ts` states in full). Before this system existed,
+  // `startBossEncounter`'s only caller was the dev lab and `bossEncountersFor`
+  // returned `[]` in every real run.
+  BossStartSystem,
 ];
 
 /** The validated, ordered registry the sim runs (`02` §5.1). */

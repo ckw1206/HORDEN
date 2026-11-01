@@ -37,7 +37,11 @@ import { SummonStore } from "./summon-store";
 // `sim/boss` never imports this module — so it creates no cycle; `BossStore`
 // itself imports only `sim/boss/*` and `core/ecs` leaves.
 import { BossStore } from "../boss/boss-store";
-import type { EntityHandle } from "@/core/ecs";
+// M6 B2: the `Enemy` store `02` §4.4 declares. Declared beside the other stores
+// this subtree owns; its writer is `sim/spawn`'s drain, which imports the store
+// through `world.stores.byName` rather than through this module.
+import { EnemyStore } from "./enemy-store";
+import { idx, type EntityHandle } from "@/core/ecs";
 import type { StoreRelease } from "../ecs/entity";
 import type { HashStoreName } from "../hash/store-order";
 
@@ -72,6 +76,10 @@ export const M2_STORE_KEYING = {
   // Handle-keyed by design (AoS), which is why its release compares the handle
   // generation (`BossStore.remove`) rather than a bare slot index.
   Boss: "entity-index",
+  // M6 B2: the `Enemy` store `02` §4.4 declares and §7.4.1 marks `=hashed`.
+  // Entity-index keyed, so a freed slot must release it or a recycled slot
+  // inherits the dead enemy's archetype/tier and the AI steers the wrong creature.
+  Enemy: "entity-index",
 } as const satisfies Record<string, StoreKeying>;
 
 /**
@@ -167,6 +175,15 @@ export const PER_ENTITY_STORES: readonly PerEntityStore[] = [
       (host.stores.byName.get("Boss") as BossStore | undefined)?.remove(handle);
     },
   },
+  {
+    // M6 B2: the `Enemy` row is entity-index keyed, so a recycled slot would
+    // inherit the dead enemy's archetype, faction, anchor and tier — and the AI
+    // and targeting rows would then steer and target the wrong creature.
+    name: "Enemy",
+    remove: (host, handle) => {
+      (host.stores.byName.get("Enemy") as EnemyStore | undefined)?.remove(idx(handle));
+    },
+  },
 ];
 
 /**
@@ -208,5 +225,12 @@ export function createM2ComponentStores(): Map<string, unknown> {
     // whole-run `R-16.5` hash covered none of the boss FSM, and an M5 Classic run
     // (which ends at the final boss) hashed as if the boss were not there.
     ["Boss", new BossStore()],
+    // M6 B2: the `Enemy` store. Before this, `Enemy` was declared `=hashed` in
+    // `HASHED_FIELDS` and named in `HASH_STORE_ORDER` while **no store existed**
+    // and no writer existed either (`store-construction.ts` classified it `owed`
+    // with "R-11.14 unreachable, F2"). The spawn drain is that writer; with the
+    // store built, the fold covers the archetype, faction, anchor and tier the AI,
+    // targeting and cull rows read on future ticks.
+    ["Enemy", new EnemyStore()],
   ]);
 }

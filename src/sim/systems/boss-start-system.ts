@@ -1,0 +1,159 @@
+/**
+ * `sim/systems/boss-start-system` — the **gate-encounter start** step (`R-1.8`,
+ * `R-13.6`; B2's production caller).
+ *
+ * **The defect this closes.** Before this system, `startBossEncounter`
+ * (`sim/boss/boss-system.ts:302`) had exactly **one** caller in `src/` —
+ * `src/app/dev/fight-lab.ts:366`, a dev lab. `bossEncountersFor(world)` therefore
+ * returned `[]` in every real run, which made `stage-system`'s `gateBossDefeated`
+ * permanently false, `run.outcome`'s only writer unreachable, and a Classic run
+ * stall in `GATE_ENCOUNTER` (region 2) or `FINAL_REGION` (region 3) with nothing
+ * to fight. M4-handoff §5.2 named the missing step; this is it.
+ *
+ * **Order: 250.** The position is load-bearing, twice over:
+ *
+ * 1. **Strictly below 300, so `R-11.5`'s staleness rule holds.** `SpawnSystem@300`
+ *    reads the enemy population (`worldView.concurrentEnemiesAlive`). This system
+ *    is what *writes* the `Enemy` store, so running it at 250 means the population
+ *    the director reads is **this tick's**, not last tick's — the constraint
+ *    `spawn-system.ts:176-180` states in full (review finding R1-2).
+ * 2. **Strictly above `EnemyAISystem` (200).** A freshly drained enemy is not
+ *    steered this tick against last tick's grid — the same argument
+ *    `SpawnSystem@300`'s doc makes for sitting after the AI row.
+ *
+ * The system also reads `world.stage.state`, which `StageSystem@1350` writes, so
+ * its view of the gate is one tick behind. That lag is deliberately accepted and
+ * is the smaller cost: the gate state persists for the whole fight, so a one-tick
+ * delay starting the encounter changes nothing, whereas a stale *population* would
+ * make the cap enforce on last tick's count. The binding constraint is therefore
+ * the counter's ordering, and 250 satisfies it.
+ *
+ * **What it does, in order.**
+ * 1. **Drain** this tick's `SpawnRequestBuffer` into entities (`sim/spawn/spawn-drain`).
+ * 2. **Start** a gate encounter if one is due (`sim/spawn/boss-invocation`'s
+ *    `bossToStart`), allocating the boss handle through the same
+ *    `world.handles.alloc()` the drain uses.
+ *
+ * **Phase mask.** `RUN_ACTIVE` and `BOSS_INTRO` — the pair `BossSystem` and
+ * `SpawnSystem` carry. Both are gameplay and must not run while the session is
+ * frozen in `LEVEL_UP`, `PAUSED` or `RUN_RESULTS` (`R-14.3`). `BOSS_INTRO` is
+ * included because the gate start happens inside the intro's framing (`07` §8.1)
+ * and the survival ramp must not stall there (`R-1.15`).
+ *
+ * **Determinism (`AGENTS.md` §4).** The drain walks ascending request indices; the
+ * gate lookup is a keyed table read; the idempotence guard is an ascending scan of
+ * the boss store. No RNG is drawn here — the boss's move selection is
+ * `BossSystem`'s and comes from `STREAM_SIM` through the scheduler. The boss's
+ * handle is allocated on exactly one tick per gate, because the store is the
+ * guard.
+ */
+
+import { bossEncountersFor, startBossEncounter } from "@/sim/boss";
+import type { BossEncounter } from "@/sim/boss";
+import { NULL_HANDLE } from "@/core/ecs";
+import { requireRegion } from "@/content/maps/verdant_wilds";
+import { difficulty } from "../spawn";
+import { bossToStart, gateBossForKind } from "../spawn/boss-invocation";
+import { drainSpawnRequests } from "../spawn/spawn-drain";
+import type { Sim } from "../bootstrap";
+import { phaseMask, type SystemDef } from "./system-def";
+
+/** Order key for `BossStartSystem` — strictly below `SpawnSystem`'s 300. */
+export const BOSS_START_SYSTEM_ORDER = 250;
+
+/**
+ * `R-11.5` — the difficulty scalar `D` an encounter starts at, from the director's
+ * own formula.
+ *
+ * `startBossEncounter` takes `D` as an argument precisely so this path cannot
+ * invent a second per-region multiplier (`R-13.3`;
+ * `boss-system.ts:295-296`: *"`D` is an argument rather than computed here"*).
+ * The inputs are the ones the run is actually using, so the boss and the spawns
+ * beside it scale from one formula — a divergence between them would be a
+ * `R-13.3` violation with no other symptom.
+ */
+function bossDifficulty(sim: Sim): number {
+  return difficulty({
+    runTimeS: sim.world.run.runTimeS,
+    regionIndex: sim.world.stage.regionIndex,
+    // `R-11.5`'s level term. `world.progression.level` is written by
+    // `ExperienceSystem@1125`, so at order 250 this reads the previous tick's
+    // level — the same one-tick lag `spawn-system.ts` documents for the director,
+    // and harmless for the same reason: a level taken one tick late shifts `D` by
+    // at most one level-up and never changes *whether* the gate starts.
+    playerLevel: sim.world.progression.level,
+    // `World` carries no difficulty setting (the seam `spawn-system.ts` reports at
+    // length); the neutral multiplier is used here for exactly the same reason,
+    // rather than re-deriving it differently from the spawn path.
+    setting: "normal",
+  });
+}
+
+/**
+ * Whether the world already holds a live encounter for `defId`.
+ *
+ * **The idempotence guard, read from the one truth.** The store is the single
+ * statement of whether an encounter exists (`R-12.1`), so a guard reading it
+ * cannot drift from the encounter's own lifetime — unlike a `started` boolean,
+ * which would be a second declaration and would outlive a despawned encounter.
+ * An encounter reaped through `BossStore.take` therefore does not block a restart,
+ * and one merely `DEAD` but still bound does.
+ *
+ * `bossEncountersFor` allocates one array per call; this runs once per tick, not
+ * per entity.
+ */
+function encounterLiveFor(sim: Sim, defId: string): boolean {
+  const encounters: BossEncounter[] = bossEncountersFor(sim.world);
+  for (let i = 0; i < encounters.length; i += 1) {
+    if (encounters[i]!.def.id === defId) return true;
+  }
+  return false;
+}
+
+/**
+ * The registered `BossStartSystem`. Thin by design: the *decision* is
+ * `sim/spawn/boss-invocation`'s (pure, unit-testable with no world) and the
+ * *realisation* is `sim/spawn/spawn-drain`'s and `sim/boss`'s.
+ */
+export const BossStartSystem: SystemDef = {
+  id: "BossStartSystem",
+  order: BOSS_START_SYSTEM_ORDER,
+  phaseMask: phaseMask("RUN_ACTIVE", "BOSS_INTRO"),
+  needsRender: false,
+  run(sim: Sim): void {
+    // --- Step 1: realise this tick's spawn requests as entities. --------------
+    // This is what makes the `R-11.14` counter real: the population anything
+    // running later this tick (SpawnSystem@300) reads is the one just written.
+    drainSpawnRequests(sim.world, sim.spawnScratch.requests, sim.spawnDrainScratch);
+
+    // --- Step 2: start the region's gate encounter, once. ---------------------
+    // Survival has no regions and no gates (`R-1.12`); its periodic bosses are the
+    // `R-1.12` cadence's, not this path's.
+    if (sim.world.stage.mode === "survival") return;
+
+    const region = requireRegion(sim.world.stage.regionId);
+    // The guard is evaluated against the id `bossToStart` would return for this
+    // region kind, so "is one live?" and "which one is due?" cannot disagree about
+    // which record they mean — both come from `gateBossForKind`'s one keyed table.
+    const dueId = gateBossForKind(region.kind)?.id ?? "";
+    const def = bossToStart(
+      sim.world.stage,
+      region.kind,
+      dueId !== "" && encounterLiveFor(sim, dueId),
+    );
+    if (def === undefined) return;
+
+    // `R-12.1`/`R-16.7`: the boss is an entity and its handle comes from the one
+    // allocator, so a boss is never bound to an index another live entity holds.
+    const bossHandle = sim.world.handles.alloc();
+    // The encounter's `playerHandle`. There is no player **entity** in a live run
+    // today: `bootstrapSim` allocates no handle for the player (the `Player`
+    // component store is a named, `owed` gap in `sim/hash/store-construction`),
+    // and the player's position lives on `world.progression` where
+    // `PlayerMovementSystem@100` writes it. `NULL_HANDLE` is therefore the honest
+    // value — and it is the reserved index no entity ever occupies, so it cannot
+    // be mistaken for a real entity. Passing an invented index would bind the
+    // encounter to whatever entity later claimed that slot.
+    startBossEncounter(sim.world, def, bossDifficulty(sim), NULL_HANDLE, bossHandle);
+  },
+};

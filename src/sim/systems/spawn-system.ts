@@ -37,20 +37,17 @@
  * allocation and builds no temporary collections.
  *
  * **Scope — what this system does NOT do.** It fills `SpawnRequestBuffer` with
- * the requests the director produced and leaves them for a drain step to consume
- * into live enemies. **No enemy pool, enemy store, or spawn-drain step exists in
- * the tree**, so the requests are not yet realised as entities. That is a real,
- * reported seam (task 10; `15` §5's M4 gate names `POOL_ENEMY_CAPACITY` but M4's
- * write scope contains no pool path), not a silent gap: this system deliberately
- * does not invent a pool to appear complete (`AGENTS.md` §5).
+ * the requests the director produced and leaves them for the drain step to consume
+ * into live enemies. **M6 B2 landed that drain** (`sim/spawn/spawn-drain`, called
+ * by `BossStartSystem@250`), so the requests are now realised as entities and
+ * `R-11.14`'s counter is real — see {@link concurrentEnemiesAlive}. The drain is
+ * deliberately **not** called from this system: it must run *below* 300 so this
+ * system reads this tick's population rather than last tick's.
  *
- * **Consequence for `R-11.14`: the cap is not exercised on this path.** With no
- * population to count, both guard counts are `0` and neither the concurrency cap
- * nor the pool guard can fire — see {@link concurrentEnemiesAlive}. The director's
- * deferral logic is correct and proven at the unit level;
- * **"the director holds the caps under the stress scene" is therefore
- * unit-proven only, and NOT yet measurable end-to-end.** Recorded here rather
- * than left for a reader to rediscover from two functions returning `0`.
+ * **Consequence for `R-11.14`: the cap is now exercised on this path.** With a
+ * real population behind both guard counts, the concurrency cap and the pool guard
+ * both fire — see `tests/unit/spawn/spawn-cap-reachable.test.ts`, which drives the
+ * live path to the cap in both directions.
  */
 
 import { ENEMY_DEFS } from "@/content/enemies";
@@ -58,6 +55,7 @@ import { ELITE_DEFS } from "@/content/enemies/elites";
 import type { EnemyDefId } from "@/core/ids";
 import type { ArchetypeCandidate, DifficultyInputs } from "../spawn";
 import { stepSpawnDirector } from "../spawn";
+import { enemiesAlive, livePooledEnemies } from "../spawn/spawn-drain";
 import type { Sim } from "../bootstrap";
 import { phaseMask, type SystemDef } from "./system-def";
 
@@ -152,54 +150,59 @@ const DIFFICULTY_SETTING_DEFAULT: DifficultyInputs["setting"] = "normal";
 /**
  * Live, non-summon, non-boss enemies — the `R-11.14` concurrency count.
  *
- * # NOT IN THIS PHASE — `R-11.14`'s cap is NOT EXERCISED on the live path
+ * # THIS IS NOW A REAL COUNT — and the ORDER below 300 is what makes it current
  *
- * **This returns `0`, so `canSpawnUnderConcurrencyCap(0)` is unconditionally
- * true and the `SpawnGuard.AtConcurrencyCap` branch in `stepSpawnDirector` never
- * executes on a live tick.** `R-11.14`'s deferral behaviour is therefore
- * **implemented but unreachable from `stepSimulation` today**. The guard
- * arithmetic is correct and unit-proven; **the concurrency path is not exercised
- * by the shipped sim, because no enemy population exists to count.**
+ * **M6 B2 replaced the hard-coded `0`.** The obstacle was never the arithmetic:
+ * it was that no enemy population existed to count, because no spawn-drain step
+ * consumed the director's request buffer. `BossStartSystem@**250**` is that drain
+ * (and the gate-encounter starter), and it writes the `Enemy` store through
+ * `drainSpawnRequests`. This system then reads the population off that same store
+ * ({@link enemiesAlive}), one tick layer *after* the drain — so the number the
+ * director enforces `R-11.14` against is **this tick's**, not last tick's.
  *
- * This is `AGENTS.md` §5's legal partial state, stated at the consuming surface
- * so a reader of `SpawnSystem.run` cannot mistake the cap for exercised. It is
- * **not** fake functionality: `spawnGuard` genuinely defers whenever it fires,
- * and the constants are honest rather than plausible-looking.
+ * **The `R-11.5` staleness constraint (review finding R1-2) is satisfied by the
+ * drain's order, not by this one.** The previous doc here said *"a concurrency
+ * counter must be maintained by a system ordered below 300"*; that is exactly what
+ * `BossStartSystem@250` is, and `tests/unit/spawn/spawn-ordering.test.ts` should
+ * pin the pair so moving either system fails a test rather than shifting the
+ * count's staleness silently.
  *
- * **Why it is not wired.** There is no `Enemy` component store and no enemy pool
- * in the tree (`createM2ComponentStores()` = Health, Projectile, StatusEffects,
- * Summon — task 10's Finding A), and no spawn-drain step consumes the request
- * buffer into entities. **Reading a store that does not exist would be
- * fabricating the appearance of a count** — worse than the honest constant — so
- * this deliberately does not. A real counter is a separate change.
+ * **The count is derived, not maintained.** It is read off the store on each tick
+ * rather than kept as a parallel scalar, so it cannot drift from the population it
+ * counts — M4's carried finding R2-2 named the failure mode of a pin on a
+ * constant: *"it tells an author the number moved, not that the branch works."*
  *
- * **Constraint on whoever wires it** (`R-11.5` staleness, review finding R1-2):
- * this system runs at order **300**, and `world.progression.level` it also reads
- * is written by `ExperienceSystem` at order **1125** — one tick *after*. **A
- * concurrency counter must be maintained by a system ordered below 300**, or the
- * guard reads it stale and enforces the cap on last tick's population.
+ * **`alive <= MAX_ENEMIES_ALIVE` remains emergent, not enforced.** The guard stops
+ * spawning; it never forces the count down, so an already-over-cap world stays
+ * over until entities die. That is `R-11.14`-conformant (nothing spawns) and is
+ * stated here rather than implied by "holds the cap".
  *
- * **`alive <= MAX_ENEMIES_ALIVE` is emergent, not enforced.** Measured at an
- * injected count of 251: the guard stops spawning but never forces the count
- * down, so an already-over-cap world stays over until entities die. That is
- * `R-11.14`-conformant (nothing spawns) but weaker than "holds the cap" implies.
+ * **What this counter does NOT include**, per the rule's own qualifier
+ * (`content/balance/caps.ts:34`): **bosses and summons**. A boss is `Boss`-stored
+ * (`R-12.1`) and a summon is `Summon`-stored (`R-5.16`), so neither is a row in
+ * the `Enemy` store and neither can be counted here — structural, not a filter
+ * that could be forgotten.
  */
-function concurrentEnemiesAlive(): number {
-  return 0;
+function concurrentEnemiesAlive(sim: Sim): number {
+  return enemiesAlive(sim.world);
 }
 
 /**
  * Live pooled enemies versus `POOL_ENEMY_CAPACITY` (`R-18.17`).
  *
- * **NOT IN THIS PHASE** — returns `0` for the same reason as
- * {@link concurrentEnemiesAlive}: no enemy pool exists, so
- * `SpawnGuard.PoolExhausted` is likewise unreachable on the live path. This is
- * the *drop* outcome, deliberately distinct from the cap's *defer*
- * (`caps.ts` — conflating them would let a pool-exhausted spawn consume budget
- * it never spent).
+ * **M6 B2 replaced the hard-coded `0` with the live population.** The pool object
+ * itself still does not exist (M4-handoff §5.2 item 5), so the honest value is the
+ * population, which is the pool's lower bound: every live enemy occupies capacity
+ * the pool would have had. That makes `SpawnGuard.PoolExhausted` reachable at
+ * `POOL_ENEMY_CAPACITY` rather than never, and it is strictly more truthful than
+ * asserting an empty pool while enemies were being spawned.
+ *
+ * Stated plainly so it is not mistaken for more: **this is not a pool.** Its own
+ * object is still owed by the pooling task, and that task replaces this function
+ * rather than re-plumbing it.
  */
-function livePooledEnemies(): number {
-  return 0;
+function livePooledEnemiesFor(sim: Sim): number {
+  return livePooledEnemies(sim.world);
 }
 
 /**
@@ -233,13 +236,12 @@ export const SpawnSystem: SystemDef = {
     worldView.playerLevel = world.progression.level;
     worldView.difficultySetting = DIFFICULTY_SETTING_DEFAULT;
 
-    // Both counts are `0`, so the `R-11.14` cap and the `R-18.17` pool guard are
-    // UNREACHABLE here — see the two functions' docs. Not a stub to be "finished"
-    // later by guessing: a real count needs an enemy population that does not
-    // exist yet (`AGENTS.md` §5), and any counter must be written by a system
-    // ordered below 300 to avoid reading `R-11.5` state a tick stale.
-    worldView.concurrentEnemiesAlive = concurrentEnemiesAlive();
-    worldView.livePooledEnemies = livePooledEnemies();
+    // `R-11.14`'s concurrency count and `R-18.17`'s pool count are now REAL, read
+    // off the `Enemy` store that `BossStartSystem@250` populated earlier this tick
+    // — see both functions' docs for the ordering argument and for what the rule's
+    // qualifier excludes.
+    worldView.concurrentEnemiesAlive = concurrentEnemiesAlive(sim);
+    worldView.livePooledEnemies = livePooledEnemiesFor(sim);
 
     stepSpawnDirector(
       state,

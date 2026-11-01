@@ -51,8 +51,10 @@ import type { AbilitySlots } from "./abilities/slots";
 import {
   createSpawnDirectorScratch,
   createSpawnDirectorState,
+  createSpawnDrainScratch,
   type SpawnDirectorScratch,
   type SpawnDirectorState,
+  type SpawnDrainScratch,
 } from "./spawn";
 // `sim/stage` and `sim/session` are value-imported for the same `IR-8`-safe
 // reason as `sim/spawn` above: neither imports `bootstrap` (measured —
@@ -367,6 +369,19 @@ export interface Sim {
    */
   readonly spawnScratch: SpawnDirectorScratch;
   /**
+   * The spawn **drain's** reusable per-tick scratch (M6 B2): the reusable `Enemy`
+   * row the drain writes per request, plus its two refusal diagnostics.
+   *
+   * **On `Sim`, not `World`, for the same reason as {@link spawnScratch}.** It is
+   * allocation bookkeeping, not gameplay state: the row is allocated once and
+   * overwritten in place, so the drain allocates nothing per request. Putting it
+   * on `World` would force `R-16.5` to classify a buffer whose contents are a
+   * per-tick byproduct of state already hashed (`Enemy` rows live in the store the
+   * fold reads), which would either duplicate that information or make the digest
+   * depend on stale row padding.
+   */
+  readonly spawnDrainScratch: SpawnDrainScratch;
+  /**
    * The write-only profiler counters (`13` §11.4, `core/perf`). Occupies `Sim`
    * rather than `World` because it is **not gameplay state** and must never be
    * hashed (`R-16.5` folds the world; a counter that moved the state hash would
@@ -490,6 +505,7 @@ export function createSim(deps: SimDeps): Sim {
     targetRequests: [],
     // Allocated once per run, never on the hot path (`AGENTS.md` §4).
     spawnScratch: createSpawnDirectorScratch(),
+    spawnDrainScratch: createSpawnDrainScratch(),
     perf: createPerfCounterChannel().sink,
   };
 }

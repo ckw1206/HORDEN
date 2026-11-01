@@ -35,11 +35,15 @@ import { createFixedClock } from "../../harness/clock-fixture";
  * and the first test asserts the delta is non-zero.
  *
  * **Scope — what is deliberately NOT asserted.** These tests do **not** claim
- * enemies reach a pool. No enemy pool, enemy store or spawn-drain step exists in
- * the tree (measured), so the director's `SpawnRequestBuffer` is filled and not
- * yet consumed. Asserting entity creation would require inventing a pool, which
- * is `AGENTS.md` §5's fake-functionality defect. The missing drain half is
- * reported as an open seam instead.
+ * enemies reach a pool. **That changed at M6 B2.** The `Enemy` store, the spawn
+ * drain and the `R-11.14` counter now exist (`sim/combat/enemy-store`,
+ * `sim/spawn/spawn-drain`, wired by `BossStartSystem@250`), so the requests ARE
+ * consumed into entities and the cap IS reachable from a live tick. The
+ * disclosure test below was inverted deliberately when that landed — its own
+ * comment had recorded that intent. The `Enemy` store is still not a **pool**:
+ * `POOL_ENEMY_CAPACITY`'s own object is owed by the pooling task, and
+ * `livePooledEnemies` reports the population as the pool's lower bound and says
+ * so.
  */
 
 function rngFactory(): RngFactory {
@@ -110,8 +114,9 @@ describe("R-11.12 the spawn director runs in a live fixed-timestep tick", () => 
     // tolerates any count stops protecting the invariant it was written for.
     // Grown from 13 to 14 by task-6's `RewardSystem@1400`, and from 14 to 16 by
     // M5 T7's `RunTimer@50` and `StageSystem@1350`. M6 B1's
-    // `PlayerMovementSystem@100` makes it 17.
-    expect(orders.length).toBe(17);
+    // `PlayerMovementSystem@100` makes it 17. M6 B2's `BossStartSystem@250` — the
+    // spawn drain and the `R-1.8` gate starter — makes it 18.
+    expect(orders.length).toBe(18);
     // Pairwise, so no indexed read is needed (`noUncheckedIndexedAccess` is on).
     const ascending = orders.every((order, i) => i === 0 || order > (orders[i - 1] ?? order));
     expect(ascending, `orders must strictly ascend: ${orders.join(", ")}`).toBe(true);
@@ -314,24 +319,49 @@ describe("R-11.13 the clamp bound holds in a live tick (R-11.14 is NOT exercised
     expect(sim.world.budget.budget).toBeLessThanOrEqual(SPAWN_BUDGET_BACKLOG_MAX);
   });
 
-  it("R-11.14: the live path CANNOT exercise the concurrency cap — counts are 0", () => {
-    // The disclosure test. R1 Blocker B1: the cap branch is unreachable in
-    // production because both guard inputs are hard-coded `0`. This asserts that
-    // reachability gap directly through the live path, so the limitation is
-    // pinned by a test rather than only by a comment — and so that wiring a real
-    // counter later makes this test fail loudly and be updated deliberately,
-    // instead of the cap silently becoming reachable with no evidence.
+  it("R-11.14: the live path NOW exercises the concurrency cap — the count is real", () => {
+    // **This test is the disclosure test INVERTED, and the inversion is the point.**
+    //
+    // It previously asserted the opposite — `budget < SPAWN_BUDGET_BACKLOG_MAX`,
+    // "a live run spends down rather than saturating" — and pinned that as the
+    // measured evidence that R-11.14 was unreachable because both guard inputs
+    // were hard-coded `0` (R1 Blocker B1 / M4-handoff §5.2 item 1, F2). Its own
+    // comment recorded the intent: *"wiring a real counter later makes this test
+    // fail loudly and be updated deliberately, instead of the cap silently
+    // becoming reachable with no evidence."*
+    //
+    // M6 B2 landed that counter (`BossStartSystem@250` drains the request buffer
+    // into `Enemy` entities; `SpawnSystem@300` reads the population off that
+    // store). The test failed exactly as designed, and this is the deliberate
+    // update: the same live run now SATURATES instead of spending down.
+    //
+    // Both halves of `R-11.14` are asserted, because either alone is ambiguous:
+    // a population pinned at the cap is what shows the guard is holding, and an
+    // accumulator held at its clamp is what the rule says the consequence is. A
+    // run that never spawned would also clamp, which is why the population
+    // assertion carries the discrimination.
     const sim = liveSim("survival");
-    step(sim, 60 * 400);
+    step(sim, 60 * 400); // 400 s — past the ramp, so the cap is reached
 
-    // A live run spends down rather than saturating: the clamp never engages, and
-    // nothing is dropped. Both confirm no guard branch fired.
     const state = sim.world.budget;
+    // The concurrency cap used to be the reason nothing dropped; the pool guard
+    // is the drop path (`R-18.17`) and `livePooledEnemies` is now the population,
+    // which stays under `POOL_ENEMY_CAPACITY = 320` at the cap of 250 — so a
+    // dropped spawn would mean the pool guard fired first, which it must not.
     expect(state.droppedByCap).toBe(0);
-    expect(state.budget).toBeLessThan(SPAWN_BUDGET_BACKLOG_MAX);
+    // `R-11.14`: at the cap the accumulator HOLDS, clamped. It no longer spends
+    // down, because there is nothing left it is permitted to spend on.
+    expect(state.budget).toBe(SPAWN_BUDGET_BACKLOG_MAX);
 
-    // The cap predicates themselves are correct and DO fire under a real count —
-    // proven at this level so the guard is not left unevidenced entirely.
+    // The population really is at the cap — read through the same production
+    // accessor `SpawnSystem@300` uses, not from the director's own accounting.
+    const store = sim.world.stores.byName.get("Enemy") as { slots(): Iterable<number> };
+    const iterator = store.slots()[Symbol.iterator]();
+    let alive = 0;
+    while (!iterator.next().done) alive += 1;
+    expect(alive).toBe(MAX_ENEMIES_ALIVE);
+
+    // And the guard predicates still draw the boundary where the rule puts it.
     expect(canSpawnUnderConcurrencyCap(MAX_ENEMIES_ALIVE)).toBe(false);
     expect(canSpawnUnderConcurrencyCap(MAX_ENEMIES_ALIVE - 1)).toBe(true);
   });

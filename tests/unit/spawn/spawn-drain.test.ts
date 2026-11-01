@@ -1,0 +1,186 @@
+/**
+ * `spawn-drain` — the drain step that realises `SpawnSystem`'s request buffer as
+ * entities, and the `R-11.14` counter derived from the store it writes (M6 B2).
+ *
+ * **The defect these tests exist to catch.** Before the drain,
+ * `stepSpawnDirector` filled `SpawnRequestBuffer` and **nothing consumed it**:
+ * `bossEncountersFor(world)` returned `[]` in every run and both `R-11.14` guard
+ * inputs were hard-coded `0`, so the cap could never fire. A test that drove the
+ * director directly passed throughout, because the arithmetic was never the broken
+ * part — the *drain* was missing. Every test here therefore drives
+ * **`stepSimulation`**, the only live per-tick harness.
+ *
+ * **Both directions, per `AGENTS.md` §6.** The consumption test asserts the buffer
+ * is empty after a live tick **and** that the production drain empties a buffer
+ * that is genuinely non-empty — because "it is empty" alone is also true of a
+ * director that never writes anything, so an empty-buffer assertion on its own
+ * cannot distinguish a working drain from an inert director.
+ */
+
+import { describe, expect, it } from "vitest";
+import type { InputFrame } from "@/core/input";
+import { MAX_ENEMIES_ALIVE, SPAWN_BUDGET_BACKLOG_MAX } from "@/content/balance";
+import { drainSpawnRequests } from "@/sim/spawn";
+import { createFixtureSpec } from "../../harness/content-fixture";
+import { makeSim, type SimHarness } from "../../harness/make-sim";
+
+/** One frame, taken by `seq` (`R-14.6`, `R-14.8`). */
+function frame(seq: number): InputFrame {
+  return { move: { x: 0, y: 0 }, aimYaw: 0, aimPitch: 0, buttons: 0, pressed: 0, seq };
+}
+
+const TAPE = { at: frame };
+
+/** A live Classic sim, driven through the real `stepSimulation` path. */
+function liveSim(seed = 0xc1a5_51c0): SimHarness {
+  return makeSim({
+    content: createFixtureSpec().build(),
+    runSeed: seed,
+    mode: "classic",
+    creatureId: "fix_creature",
+    difficulty: "Normal",
+  });
+}
+
+/** The `Enemy` store's live population, read through the store the drain writes. */
+function enemyCount(harness: SimHarness): number {
+  const store = harness.sim.world.stores.byName.get("Enemy") as
+    { slots(): Iterable<number> } | undefined;
+  if (store === undefined) return 0;
+  const iterator = store.slots()[Symbol.iterator]();
+  let count = 0;
+  while (!iterator.next().done) count += 1;
+  return count;
+}
+
+describe("M6 B2 — the spawn drain realises requests as entities", () => {
+  it("the Enemy store exists in a live world and exposes the fold surface", () => {
+    // `02` §4.4 declares the store and §7.4.1 marks it `=hashed`. Before B2 the
+    // register classified it `owed` with "no writer yet (R-11.14 unreachable,
+    // F2)"; this asserts the migration actually happened rather than only being
+    // written down. The `{ slots(), get() }` pair is what `asHashableStore`
+    // (and `tests/determinism/combat-state-hash.test.ts`) requires of a `built`
+    // store, so its absence would make STORE_STATUS a false claim.
+    const h = liveSim();
+    const store = h.sim.world.stores.byName.get("Enemy") as
+      { slots?: unknown; get?: unknown } | undefined;
+    expect(store, "createM2ComponentStores must construct the Enemy store").toBeDefined();
+    expect(typeof store?.slots).toBe("function");
+    expect(typeof store?.get).toBe("function");
+  });
+
+  it("the drain consumes the buffer — and the counterfactual shows it was non-empty", () => {
+    // The discriminating experiment, both directions in ONE test so the two halves
+    // cannot be satisfied by different setups.
+    //
+    //   HYPOTHESIS A (the drain exists and consumes): a live tick leaves
+    //     `requests.count === 0` AND the requests became entities.
+    //   HYPOTHESIS B (no drain): `requests.count` holds the director's output and
+    //     no entities exist. Expected value under B is a POSITIVE count, so it
+    //     cannot coincide with A's 0.
+    //
+    // The control is the second half below: the production drain is handed a
+    // buffer that is genuinely non-empty and must empty it. Without that control,
+    // `count === 0` would also hold on a world whose director never spawned.
+
+    // --- Direction 1: the live path drains, and entities appear. --------------
+    const live = liveSim();
+    let sawEnemy = false;
+    for (let i = 0; i < 400 && !sawEnemy; i += 1) {
+      live.step(1, TAPE);
+      if (enemyCount(live) > 0) sawEnemy = true;
+    }
+    expect(sawEnemy, "the drain must realise entities within 400 live ticks").toBe(true);
+    // Hypothesis A: the buffer the director filled is empty at the tick boundary —
+    // it was consumed in the same tick it was filled.
+    expect(live.sim.spawnScratch.requests.count).toBe(0);
+
+    // --- Direction 2 (the control): a NON-EMPTY buffer is emptied by the drain.
+    // Same world, same production function, but the buffer is filled by hand so
+    // the input to the drain is provably non-empty. Under hypothesis B this count
+    // would survive; under A it is zeroed.
+    const control = liveSim();
+    const requests = control.sim.spawnScratch.requests;
+    requests.count = 2;
+    requests.archetypeIds[0] = "basic_crawler" as never;
+    requests.xs[0] = 1;
+    requests.ys[0] = 0;
+    requests.zs[0] = 1;
+    requests.costs[0] = 1;
+    requests.promotions[0] = 0;
+    requests.usedAnchor[0] = false;
+    requests.archetypeIds[1] = "basic_crawler" as never;
+    requests.xs[1] = 2;
+    requests.ys[1] = 0;
+    requests.zs[1] = 2;
+    requests.costs[1] = 1;
+    requests.promotions[1] = 0;
+    requests.usedAnchor[1] = false;
+
+    // Prove the input really is non-empty before draining — the control variable
+    // varies the thing it claims to vary.
+    expect(requests.count).toBe(2);
+    const before = enemyCount(control);
+
+    const realised = drainSpawnRequests(control.sim.world, requests, control.sim.spawnDrainScratch);
+
+    expect(realised, "both hand-filled requests must be realised").toBe(2);
+    expect(requests.count, "the drain must consume the buffer").toBe(0);
+    expect(enemyCount(control) - before, "two requests must become two entities").toBe(2);
+  });
+
+  it("the drain is idempotent within a tick — a second drain realises nothing", () => {
+    // Guards the shape of the consumption: `count` is zeroed, so a second call in
+    // the same tick cannot double-realise the same requests into four entities.
+    const h = liveSim();
+    const requests = h.sim.spawnScratch.requests;
+    requests.count = 1;
+    requests.archetypeIds[0] = "basic_crawler" as never;
+    requests.xs[0] = 0;
+    requests.ys[0] = 0;
+    requests.zs[0] = 0;
+    requests.costs[0] = 1;
+    requests.promotions[0] = 0;
+    requests.usedAnchor[0] = false;
+
+    const first = drainSpawnRequests(h.sim.world, requests, h.sim.spawnDrainScratch);
+    const second = drainSpawnRequests(h.sim.world, requests, h.sim.spawnDrainScratch);
+    expect(first).toBe(1);
+    expect(second, "the second drain must find an empty buffer").toBe(0);
+  });
+
+  it("R-11.14: the live population climbs across a run and never exceeds the cap", () => {
+    // The counter is REAL, not a constant: before the drain it was hard-coded `0`
+    // and could not move at all. Movement plus the bound, because a counter that
+    // merely moved would not prove the rule is reachable.
+    const h = liveSim();
+    const counts: number[] = [];
+    for (const target of [600, 1800, 3600]) {
+      while (h.sim.world.tick < target) h.step(1, TAPE);
+      counts.push(enemyCount(h));
+    }
+
+    expect(counts[1]).toBeGreaterThan(counts[0]!);
+    expect(counts[2]).toBeGreaterThan(counts[1]!);
+    for (const count of counts) {
+      expect(count).toBeLessThanOrEqual(MAX_ENEMIES_ALIVE);
+    }
+  });
+
+  it("R-11.14: the cap is REACHED in a live run and the accumulator holds clamped there", () => {
+    // The end-to-end statement that `R-11.14` is *exercised*, not merely
+    // implemented. At the cap the rule says *"no spawns occur and the accumulator
+    // holds (clamped)"* — at `SPAWN_BUDGET_BACKLOG_MAX`. Both observable
+    // consequences are asserted together because either alone is ambiguous:
+    // a budget at its clamp is ALSO what a run that never spawns produces, so the
+    // population sitting at exactly the cap is what shows the clamp is a
+    // consequence of the cap rather than of an inert director.
+    const h = liveSim();
+    while (h.sim.world.tick < 9900) h.step(1, TAPE);
+
+    expect(enemyCount(h), "the population must reach R-11.14's cap in a live run").toBe(
+      MAX_ENEMIES_ALIVE,
+    );
+    expect(h.sim.world.budget.budget).toBe(SPAWN_BUDGET_BACKLOG_MAX);
+  });
+});
