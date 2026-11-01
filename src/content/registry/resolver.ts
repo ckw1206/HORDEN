@@ -1,0 +1,84 @@
+/**
+ * `content/registry/resolver` — the content load seam (`11` §6.3, `11` §2):
+ * validate the authored catalogue, then expose it through the read-only
+ * `ContentRegistry` the sim receives (`02` §2.3).
+ *
+ * **Validate, then trust** (`AGENTS.md` §4). {@link loadContent} runs the
+ * schema/reference validation of `11` §5.4/§5.5 over the full catalogue and
+ * **throws** with a diagnostic naming the file, the field and the rule ID if any
+ * record is invalid. Only on a clean report does it build the registry, so no
+ * invalid record ever reaches a run.
+ *
+ * The resolver answers the cross-record references the validator's
+ * `Must resolve` clauses name; it is `Map`-keyed so a lookup never depends on
+ * iteration order (`AGENTS.md` §4).
+ */
+
+import type { AbilityDef } from "@/content/abilities";
+import { ABILITY_DEFS, abilityDefsById } from "@/content/abilities";
+import type { EvolutionDef } from "@/content/evolutions";
+import { EVOLUTION_DEFS, evolutionsById } from "@/content/evolutions";
+import type { UpgradeDef } from "@/content/upgrades";
+import { UPGRADE_DEFS, UPGRADE_SOURCES, upgradesById } from "@/content/upgrades";
+import { buildContentRegistry, type ContentRegistry } from "./registry";
+import { createAbilityStore } from "./abilities";
+import { createEvolutionStore, EVOLUTION_STORE_KIND } from "./evolutions";
+import { createUpgradeStore, UPGRADE_STORE_KIND } from "./upgrades";
+import {
+  assertValid,
+  type ContentResolver,
+  validateEvolutionCatalog,
+  validateUpgradeCatalog,
+} from "./validate";
+
+/** A resolver over an explicit catalogue set; production uses the authored one. */
+export function createContentResolver(
+  abilities: readonly AbilityDef[] = ABILITY_DEFS,
+  upgrades: readonly UpgradeDef[] = UPGRADE_DEFS,
+  evolutions: readonly EvolutionDef[] = EVOLUTION_DEFS,
+): ContentResolver {
+  const abilitiesById = abilityDefsById(abilities);
+  const upgradesById_ = upgradesById(upgrades);
+  const evolutionsById_ = evolutionsById(evolutions);
+  return {
+    hasAbility: (id) => abilitiesById.has(id),
+    ability: (id) => abilitiesById.get(id),
+    hasUpgrade: (id) => upgradesById_.has(id),
+    upgrade: (id) => upgradesById_.get(id),
+    hasEvolution: (id) => evolutionsById_.has(id),
+  };
+}
+
+/** The evolutions catalogue paired with its authored files, for diagnostics. */
+const EVOLUTION_SOURCES: readonly { readonly file: string; readonly def: EvolutionDef }[] =
+  EVOLUTION_DEFS.map((def) => ({ file: `content/evolutions/${def.id}.ts`, def }));
+
+/**
+ * Validate the authored upgrades and evolutions against the schema and resolve
+ * their references; throw a file/field/rule diagnostic on any failure. Returns
+ * `void` — validation is a gate, not a transform.
+ */
+export function validateAuthoredContent(): void {
+  const resolver = createContentResolver();
+  assertValid(validateUpgradeCatalog(UPGRADE_SOURCES, resolver));
+  assertValid(validateEvolutionCatalog(EVOLUTION_SOURCES, resolver));
+}
+
+/** The content fingerprint for the authored catalogue (`R-16.8`). */
+export const CONTENT_VERSION = "m3-1";
+
+/**
+ * Load the authored content: validate it, then build the read-only registry.
+ * Throws on invalid content; never returns a partly-valid registry.
+ */
+export function loadContent(): ContentRegistry {
+  validateAuthoredContent();
+  return buildContentRegistry({
+    contentVersion: CONTENT_VERSION,
+    stores: {
+      ability: createAbilityStore(ABILITY_DEFS),
+      [UPGRADE_STORE_KIND]: createUpgradeStore(UPGRADE_DEFS),
+      [EVOLUTION_STORE_KIND]: createEvolutionStore(EVOLUTION_DEFS),
+    },
+  });
+}

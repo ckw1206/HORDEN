@@ -21,7 +21,11 @@ export const flameCore: UpgradeDef = {
   uniquePerRun: false,
   effects: [
     { kind: "statModifier", stat: "elementPct", mode: "pct", value: 0.08 },
-    { kind: "grantTrigger", on: "onHit", effect: { kind: "applyStatus", statusKind: "Burn", chance: 0.2 } },
+    {
+      kind: "grantTrigger",
+      on: "onHit",
+      effect: { kind: "applyStatus", statusKind: "Burn", chance: 0.2 },
+    },
   ],
   fallback: false,
 };

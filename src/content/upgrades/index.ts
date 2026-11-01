@@ -101,12 +101,29 @@ export const UPGRADE_DEFS: readonly UpgradeDef[] = [
  * record's own `id` (not by array position) is what makes a lookup independent
  * of iteration order (`AGENTS.md` §4: no `Map`/object-key order dependence).
  */
-export function upgradesById(
-  defs: readonly UpgradeDef[] = UPGRADE_DEFS,
-): Map<string, UpgradeDef> {
+export function upgradesById(defs: readonly UpgradeDef[] = UPGRADE_DEFS): Map<string, UpgradeDef> {
   const byId = new Map<string, UpgradeDef>();
   for (const def of defs) {
     byId.set(def.id, def);
   }
   return byId;
+}
+
+/**
+ * Each record paired with the content file it was authored in, so the load-time
+ * validator can name **the content file** in a diagnostic (`AGENTS.md` §4).
+ * Records are grouped by kind in a few files, so the file is not derivable from
+ * the id and is stated here instead.
+ */
+export const UPGRADE_SOURCES: readonly { readonly file: string; readonly def: UpgradeDef }[] =
+  UPGRADE_DEFS.map((def) => ({ file: `content/upgrades/${sourceSlug(def)}.ts`, def }));
+
+/** The authored file a record lives in, by catalogue group. */
+function sourceSlug(def: UpgradeDef): string {
+  if (ATTRIBUTE_UPGRADES.includes(def)) return "attributes";
+  if (ABILITY_UPGRADES.includes(def)) return "ability-upgrades";
+  if (NEW_ABILITY_UPGRADES.includes(def)) return "new-abilities";
+  if (SPECIAL_UPGRADES.includes(def)) return "specials";
+  if (FALLBACK_UPGRADES.includes(def)) return "fallbacks";
+  return def.id as string;
 }

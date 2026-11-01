@@ -11,11 +11,7 @@
 import type { EvolutionDef } from "./types";
 import { evoInfernoMaelstrom } from "./evo-inferno-maelstrom";
 
-export type {
-  EvolutionDef,
-  EvolutionIngredient,
-  EvolutionRecipe,
-} from "./types";
+export type { EvolutionDef, EvolutionIngredient, EvolutionRecipe } from "./types";
 
 export { evoInfernoMaelstrom } from "./evo-inferno-maelstrom";
 
