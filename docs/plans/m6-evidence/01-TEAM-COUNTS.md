@@ -141,6 +141,21 @@ The bar is M4's (`M6-KICKOFF.md` §4): **7 `spawn_teammate`, 19 `team_task_creat
 | `wait_agent` | 12 | 8 | *pending* |
 | reviewers against a **frozen revision** | 8 | **0** | *pending* |
 
+### 5.1 Roster retirements (recorded, because the harness caps the roster at 8)
+
+The harness enforces **at most 8 members**. The M4 bar measures **spawns**, not concurrent members,
+so retiring a finished member preserves the count while freeing a slot. Retirements are recorded
+here so the roster is auditable rather than silently trimmed:
+
+| Retired | When | Why it was safe |
+|---|---|---|
+| `m6-r1`, `m6-r2`, `m6-r3`, `m6-r4` | after job 2 closed | All four reported against the frozen `6fcfcd2`; every finding is adjudicated in `04-M5-REVIEW-ADJUDICATION.md` and their reports are committed. Nothing is pending from them, and a reviewer cannot be re-used for a later revision without ceasing to be fresh (`AGENTS.md` §2). |
+
+**This is a real constraint on the M4 bar and it is reported rather than worked around:** with a
+8-member cap, a milestone that keeps every reviewer alive cannot also run its implementation waves.
+The bar's *spawn* count is still fully attainable; the *concurrent* roster is not, and no milestone
+at this cap could have held 8 live members plus the Lead.
+
 **The measurement method, fixed before the numbers exist so it cannot be chosen to suit them:**
 count real tool invocations from the harness session record
 (`session_event_search { query: "spawn_teammate", event_types: ["tool/call"] }` and the same for
