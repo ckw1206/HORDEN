@@ -29,6 +29,12 @@ import type { EntityTable } from "./entity";
  * without its stores released hands the dead entity's health/statuses to the
  * next occupant (T34/T38's defect).
  *
+ * **T40.** Since `EntityTable.free` now runs the release it was constructed with
+ * ({@link EntityTable}), this constant and the production `releaseEntity` are the
+ * same code on different tables: on a bare table it releases nothing, on the
+ * world's table it releases the stores. It remains exported so the `drain`
+ * signature is explicit and the `sim/ecs` tests name the bare release.
+ *
  * `drain`'s `release` parameter is **required** precisely so that choosing this
  * is a deliberate, memorable act a reviewer can see — not a forgotten argument
  * that silently compiles. See {@link DestroyQueue.drain}.

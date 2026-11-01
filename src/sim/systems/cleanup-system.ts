@@ -25,13 +25,16 @@
  *
  * **One slot-freeing path.** `02` §4.3 frees a slot in two places — the
  * `finalizeDying` boundary above and the destroy queue's drain. Both call
- * {@link releaseEntity}, which releases every per-entity store (the
- * {@link PER_ENTITY_STORES} enumeration) and then frees the slot, so a new
- * per-entity store is released on both paths by adding one row to that list.
- * T38's defect was released on `finalizeDying` only: `StatusStore.remove` was a
- * second call site kept in step by hand, and it was not (a recycled slot
- * inherited Burn/Poison/Slow, `R-8.1`; a `HealthStore` record survived too). The
- * single point is the fix that does not fail the same way.
+ * {@link releaseEntity}, which frees the slot; and freeing **is** releasing,
+ * because the world's `EntityTable` is constructed with the
+ * {@link PER_ENTITY_STORES} release, so `EntityTable.free` runs it before the slot
+ * is recycled (T40). A new per-entity store is released on every path by adding
+ * one row to that list. T38's defect was released on `finalizeDying` only:
+ * `StatusStore.remove` was a second call site kept in step by hand, and it was
+ * not (a recycled slot inherited Burn/Poison/Slow, `R-8.1`; a `HealthStore`
+ * record survived too). T40 closed the last variant of that defect — a free that
+ * bypassed the release entirely (`world.handles.free`) — by making the release
+ * inseparable from the free.
  *
  * **Determinism (`AGENTS.md` §4).** The store walks ascending entity index
  * (`R-2.11`); the destroy queue drains in FIFO request order (`02` §4.3). No

@@ -423,6 +423,11 @@ two fixes I had personally verified by mutation.**
 
 ### Known limitation — what remains after T39
 
+> **Superseded by T40 for item 2 (below).** T40 fused the per-entity store release into
+> `EntityTable.free`, so `world.handles.free(handle)` **releases** — the direct leak is closed. The
+> section is kept as the historical record of what T39 left open; see "Known limitation — updated by
+> T40" below for the current state and the surviving residual.
+
 **T39 closed the recorder's recurrence path.** `DestroyQueue.drain`'s `release` parameter is now
 **required** (`src/sim/ecs/lifecycle.ts`), so `drain(table)` no longer compiles (verified: `tsc` error
 `TS2554`), while `drain(table, RELEASE_NOTHING)` and `drain(table, (h) => releaseEntity(sim, h))` do. A
@@ -463,7 +468,40 @@ explicitly and keep testing the bare lifecycle. **The forgotten-release case is 
 **M2 is still NOT push-eligible: condition 1 depends on an owner ruling about the nine M3-owned IDs, and
 condition 5 has three documented roadmap contradictions.** The implementation and its evidence are
 complete; **the gate is the owner's to sign, and I will not sign it by relabelling a partial as a pass.**
-### Known limitation — updated by T39, and the *next* hole named
+### Known limitation — updated by T40, and the residual stated
+
+**T40 closed the hole T39 named.** `sim.world.handles.free(handle)` no longer leaks, because there is
+no longer a free that skips the release: `EntityTable` is constructed with the per-entity store release
+(`storeReleaseForWorld`, built over `PER_ENTITY_STORES`) and `EntityTable.free` **runs it before the slot
+is recycled**. Freeing and releasing are one act, so the unguarded free is not expressible.
+
+**Verified with the compiler and at runtime:**
+
+- `sim.world.handles.free(h)` (a sim system) — compiles and **releases** (acceptance row 1's "resolves
+  to a form that releases" branch), because the world's table is bound to the store release.
+- the production release point (`releaseEntity`) freeing a slot — compiles, releases every store.
+- `drain(table, release)` — compiles.
+
+**Verified the release is not vacuous:** with the world's table reverted to `new EntityTable(RELEASE_NO_STORES)`
+(the pre-T40 binding), `tests/unit/combat/entity-table-release.test.ts` fails both cases —
+`AssertionError: expected true to be false` at `health.has(slot)`.
+
+**The surviving gap, stated honestly.** The release is fused into `free`, so the leak is closed — **but
+only for a table constructed with the world's store release.** Two things remain that no check prevents:
+
+1. **A release that is itself incomplete.** `PER_ENTITY_STORES` (`src/sim/combat/component-stores.ts`)
+   plus the `M2_STORE_KEYING`-vs-release equality test force a *new entity-index-keyed store* to be a row
+   there, so the shared release covers it. **Check: partial** — a store mistyped as `"pool-slot"` while
+   it is really entity-index-keyed would be released by neither.
+2. **A bare `new EntityTable(RELEASE_NO_STORES)` used where stores exist.** Construction sites must name
+   their release; only `bootstrapSim` constructs the world's table, and it names the store release. A
+   *future* world-building path that constructs a table with `RELEASE_NO_STORES` would reintroduce the
+   leak. **Check: none** — a construction-site scan is not enforced by a test.
+
+Handle-keyed state (`TriggerBus.byOwner`) remains generation-safe and needs no release; a per-entity
+store added without a `M2_STORE_KEYING` row is still caught red by planting one (T38).
+
+### Known limitation — superseded: what remained after T39
 
 **T39 closed the hole I found in round 3.** `DestroyQueue.drain`'s `release` parameter is now
 **required**, so the forgotten-release form does not compile. **Verified with the compiler:**

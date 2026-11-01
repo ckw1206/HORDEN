@@ -93,6 +93,12 @@ export interface RunState {
  * The `SparseSet<EntityMeta>` of `02` §2.2's `handles` row — index/generation
  * and the free-list (R-16.7). T2 shipped this as `EntityTable`; bootstrap
  * consumes it, it does not redeclare it.
+ *
+ * **A free is a release (T40).** `bootstrapSim` constructs the table with
+ * `storeReleaseForWorld`, so `world.handles.free(handle)` releases the handle's
+ * per-entity stores before the slot is recycled (`R-7.7`, `R-8.1`) — there is no
+ * reachable free that skips the release. Before T40 the world's table was a bare
+ * `new EntityTable()`, and `world.handles.free(handle)` leaked silently.
  */
 export type EntityHandles = EntityTable;
 
@@ -199,7 +205,7 @@ export interface World {
   run: RunState;
   /** The SoA/AoS component stores (§4.4). */
   stores: ComponentStores;
-  /** Index/generation + free-list (R-16.7). */
+  /** Index/generation + free-list; a free is a store release (T40, R-16.7). */
   handles: EntityHandles;
   /** The five named stream states (R-16.1). */
   rng: RngStreams;
