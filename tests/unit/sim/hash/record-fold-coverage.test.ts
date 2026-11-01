@@ -19,13 +19,22 @@
 import { describe, expect, it } from "vitest";
 import type { StatModifier } from "@/sim/combat";
 import {
+  ABILITY_SLOTS_FOLD_ORDER,
+  ABILITY_SLOTS_ORDER_COMPLETE,
+  ABILITY_SLOTS_PLACEMENT,
   APPLIED_COUNT_FOLD,
   HASHED_FIELDS,
   HEALTH_ROW_FULLY_HASHED,
   ORB_FOLD,
+  RUN_PROGRESSION_FOLD_ORDER,
+  RUN_PROGRESSION_ORDER_COMPLETE,
+  RUN_PROGRESSION_PLACEMENT,
   STAT_MODIFIER_FOLD,
   STORE_ROW_EXCLUSIONS,
   SUMMON_ROW_FULLY_CLASSIFIED,
+  WORLD_FIELD_FOLD_ORDER,
+  WORLD_FIELD_ORDER_COMPLETE,
+  WORLD_FIELD_PLACEMENT,
   foldRecordFields,
 } from "@/sim/hash";
 
@@ -126,5 +135,34 @@ describe("R-16.5: record folds are keyed by the record type (task 55 Fix 2)", ()
     // lifetimeRemainingTicks, so no other row field is silently excluded.
     expect(Object.keys(STORE_ROW_EXCLUSIONS.Summon)).toEqual(["lifetimeRemainingTicks"]);
     expect([...HASHED_FIELDS.Summon]).toEqual(["ownerHandle", "purpose"]);
+  });
+});
+
+describe("R-16.5: the fold order is an explicit list, never Object.keys (task 55 Fix 3)", () => {
+  it("the completeness guards are live bindings (removing a field from the order breaks the build)", () => {
+    // Each `*_ORDER_COMPLETE` is `true` only while its ordered list names every
+    // key of the manifest. Importing and asserting them makes the compile-time
+    // guard load-bearing: drop a field from `RUN_PROGRESSION_FOLD_ORDER` and the
+    // build fails here.
+    expect(RUN_PROGRESSION_ORDER_COMPLETE).toBe(true);
+    expect(WORLD_FIELD_ORDER_COMPLETE).toBe(true);
+    expect(ABILITY_SLOTS_ORDER_COMPLETE).toBe(true);
+  });
+
+  it("RUN_PROGRESSION_FOLD_ORDER names every classified field, order preserved", () => {
+    // Set equality with the manifest keys (a field the order omits would be
+    // unfolded); the tuple's own order is the fold order.
+    expect([...RUN_PROGRESSION_FOLD_ORDER].sort()).toEqual(
+      Object.keys(RUN_PROGRESSION_PLACEMENT).sort(),
+    );
+    // The first and last entries pin the tuple as a literal in declaration order,
+    // so a reordering that changed every hash is a deliberate, visible edit.
+    expect(RUN_PROGRESSION_FOLD_ORDER[0]).toBe("level");
+    expect(RUN_PROGRESSION_FOLD_ORDER[RUN_PROGRESSION_FOLD_ORDER.length - 1]).toBe("playerZ");
+  });
+
+  it("WORLD_FIELD_FOLD_ORDER and ABILITY_SLOTS_FOLD_ORDER cover their manifests", () => {
+    expect([...WORLD_FIELD_FOLD_ORDER].sort()).toEqual(Object.keys(WORLD_FIELD_PLACEMENT).sort());
+    expect([...ABILITY_SLOTS_FOLD_ORDER].sort()).toEqual(Object.keys(ABILITY_SLOTS_PLACEMENT).sort());
   });
 });
