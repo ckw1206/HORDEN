@@ -98,7 +98,14 @@ describe("R-10.12 evolution apply", () => {
 
   it("R-5.17: evolution resets the output's cooldown to ready (the evolution reset point)", () => {
     const slots = createStartingLoadout(cinderBolt, null);
-    const output = applyEvolution(slots, evoInfernoMaelstrom, abilityDef)!;
+    // The output is created with a NON-zero cooldown, as an ingredient consumed
+    // mid-cycle would be. Without the R-5.17 reset the cooldown would persist, so
+    // this test fails if the reset is removed (a check that can fail).
+    const output = applyEvolution(slots, evoInfernoMaelstrom, abilityDef, (d, slot, level) => {
+      const instance = createAbilityInstance(d, slot, level);
+      instance.startCooldown();
+      return instance;
+    })!;
     expect(output.cooldownRemainingTicks).toBe(0);
   });
 

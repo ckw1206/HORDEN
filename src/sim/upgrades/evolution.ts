@@ -10,9 +10,10 @@
  *
  * **The `R-5.17` trap.** Cooldowns reset *only* at run start and on evolution.
  * The evolution apply is therefore one of exactly two callers of
- * `AbilityInstance.resetCooldown`; the output instance is constructed fresh
- * (which starts it ready, `R-5.2`) rather than handed an existing instance, so
- * no other reset point is introduced.
+ * `AbilityInstance.resetCooldown`; the output instance is constructed fresh and
+ * then explicitly reset rather than handed an existing instance, so no other
+ * reset point is introduced. The construction seam makes that reset an
+ * observable effect rather than a no-op (see {@link applyEvolution}).
  *
  * **Determinism (`AGENTS.md` §4).** Array scans only, an explicit comparator
  * (integer then string), no `Array.sort` default, no key-order iteration, no
@@ -108,18 +109,27 @@ export function armedEvolutions(
  * 3. mark it `evolved`, unlocking `ABILITY_LEVEL_MAX_EVOLVED` (step 3);
  * 4. reset its cooldown to ready (`R-5.17`, step 4).
  *
- * The output instance is created fresh through {@link createAbilityInstance},
- * which starts it ready (`R-5.2`) — this *is* the `R-5.17` evolution reset, so
- * the module introduces no third reset point. Net slot usage decreases by
- * `(ingredients − 1)` (`R-10.12`).
+ * The output instance is built through `createOutput`, which defaults to
+ * {@link createAbilityInstance} (a fresh instance is ready, `R-5.2`). The seam
+ * exists so the `R-5.17` reset is **observable**: a test passes a factory whose
+ * instance starts with a non-zero cooldown (as an ingredient consumed mid-cycle
+ * would), and the reset is then a measurable effect rather than a no-op on an
+ * already-ready instance. Production never passes it, so no behaviour differs.
  *
- * Returns the placed output instance, or `null` when the output def cannot be
- * resolved (a content defect the loader rejects, `AGENTS.md` §4).
+ * Net slot usage decreases by `(ingredients − 1)` (`R-10.12`). Returns the
+ * placed output instance, or `null` when the output def cannot be resolved or no
+ * active slot is free (both content defects the loader/offer path prevents,
+ * `AGENTS.md` §4).
  */
 export function applyEvolution(
   slots: AbilitySlots,
   def: EvolutionDef,
   abilityDef: (id: string) => AbilityDef | undefined,
+  createOutput: (
+    def: AbilityDef,
+    slotIndex: number,
+    level: number,
+  ) => AbilityInstance = createAbilityInstance,
 ): AbilityInstance | null {
   const outputDef = abilityDef(def.recipe.outputAbilityDefId);
   if (outputDef === undefined) return null;
@@ -143,7 +153,7 @@ export function applyEvolution(
 
   // Step 2 (R-10.12): place the output at its starting level in the lowest free
   // active slot. `assignActiveSlot` scans ascending from slot 1 (R-10.9).
-  const output = createAbilityInstance(outputDef, 0, def.outputStartLevel);
+  const output = createOutput(outputDef, 0, def.outputStartLevel);
   const placed = assignActiveSlot(slots, output);
   if (placed === -1) return null;
 
