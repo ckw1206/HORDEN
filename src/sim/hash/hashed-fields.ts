@@ -25,6 +25,8 @@
 
 import type { StoreName } from "@/sim/ecs";
 import type { World } from "@/sim/bootstrap";
+import type { RunProgression } from "@/sim/progression";
+import type { AbilitySlots } from "@/sim/abilities";
 
 export { HASH_STORE_ORDER } from "./store-order";
 export type { HashStoreName } from "./store-order";
@@ -258,6 +260,194 @@ export type HashedWorldField = {
     ? K
     : never;
 }[keyof typeof WORLD_FIELD_PLACEMENT];
+
+/**
+ * The `=hashed` decision for one field of `world.progression`
+ * (`RunProgression`, `05` §1.1): either the leaf value the hash folds, via a
+ * `reader`, or an explicit exclusion with its reason.
+ *
+ * The reader exists because two of the fields are **arrays of records**
+ * (`appliedCounts`, `modifiers`, `orbs`): `state-hash`'s `foldValue` refuses a
+ * nested object (a plain-object key order is banned for an order-sensitive
+ * result, `AGENTS.md` §4), so the reader projects the record array into a flat
+ * primitive array whose element order is fixed by the reader itself. A scalar or
+ * primitive-array field's reader is the identity on its property — the exact
+ * shape `WORLD_FIELD_PLACEMENT.rng`'s reader has, so this is the same mechanism,
+ * not a second one.
+ */
+export type RunProgressionFieldPlacement =
+  | { readonly hashed: true; readonly reader: (run: RunProgression) => unknown }
+  | { readonly hashed: false; readonly excluded: string };
+
+/**
+ * The `=hashed` decision for every `RunProgression` field, **exhaustively**
+ * (`satisfies Record<keyof RunProgression, ...>`). This is Half 2's compile-time
+ * guard for the progression row: a field added to `RunProgression` without a
+ * decision here is a **type error**, and `stateHash` folds by walking this map,
+ * so a `hashed: true` entry cannot be left unfolded — classification and folding
+ * are the same object (task 54, the `WORLD_FIELD_PLACEMENT` pattern applied one
+ * level down; `04` §1672 groups this row with the fold's step 4).
+ *
+ * **Why these fields are hashed (`AGENTS.md` §4: "any value that differs between
+ * two runs of the same seed is a defect").** `level`, `xpTotal`, `appliedCounts`
+ * were folded by task 48. Task 51 then added `modifiers`, `appliedSelections`
+ * and `nextModifierId` to this row, and the hash could not see them — the fourth
+ * instance of the side-channel defect (T48, T49, T50, then this). Every field
+ * below is run state that decides a future tick, so every one is folded:
+ *
+ * - `level` (`R-9.6`) — the threshold table is indexed by it.
+ * - `xpTotal` (`R-9.7`) — progress toward the next threshold.
+ * - `pendingLevelCount` (`R-9.8`) — the queue depth that gates LU_IDLE→LU_GRACE
+ *   and LU_EXIT→LU_PRESENT on a future tick.
+ * - `levelUpState` (`R-9.8`) — the level-up FSM's state; it selects the next tick's
+ *   transition.
+ * - `graceTicksElapsed` (`R-9.8`) — the counter whose value crossing
+ *   `LEVEL_UP_GRACE_TICKS` decides when the offer screen opens.
+ * - `pendingLevelUpSelection` (`R-9.8`) — read at LU_APPLY to decide which upgrade is
+ *   applied, so its divergence changes the build on the next tick.
+ * - `appliedCounts` (`R-10.11`) — the per-run applied-count map whose caps gate
+ *   future offers (folded by task 48).
+ * - `appliedSelections` (`R-10.11`) — the idempotence key: it decides which
+ *   selection ids are rejected, so it changes which upgrades can be applied.
+ * - `modifiers` (`R-10.7`) — the in-run stat modifiers `recomputeStatBlock` folds
+ *   (`03` §4); they decide the next damage resolution.
+ * - `nextModifierId` (`R-16.4`) — folded, **not** treated as a pure derivation.
+ *   Today `addStatModifier` (`sim/upgrades/apply`) couples it 1:1 with
+ *   `modifiers.length`, but that is an invariant of one call site, not a type
+ *   guarantee, and the id is the accumulation order (`03` §4, modifiers in
+ *   ascending id). Folding eight bytes removes the need to trust the invariant —
+ *   exactly the reasoning `Health.invulnerableUntilTick` was folded under.
+ * - `banished` (`R-9.10`) — removes ids from the eligible set, so it changes the
+ *   next draw's candidate pool.
+ * - `rerollsRemaining` / `banishesRemaining` (`R-9.10`) — budgets that gate future
+ *   reroll/banish actions.
+ * - `essenceEarned` (`R-15.4`) — the run's Essence ledger; folded as run outcome
+ *   state that differs between runs (`AGENTS.md` §4), cheap insurance.
+ * - `orbs` (`R-9.2`) — the live orb list `stepOrbCollection` advances each tick;
+ *   its contents decide the next tick's collection.
+ * - `playerX`/`playerY`/`playerZ` — the mirror `stepOrbCollection` reads as the
+ *   magnet origin; a divergence that left the player `Transform` unchanged would
+ *   still change collection, so the mirror is folded.
+ *
+ * There is no `hashed: false` row: every field of this row is a future-tick input
+ * or run outcome state. The union's exclusion arm exists so a future field that
+ * genuinely is derived (a recomputable cache) has a compile-checked home — the
+ * alternative, omitting it, is the blind spot this map closes.
+ */
+export const RUN_PROGRESSION_PLACEMENT = {
+  level: { hashed: true, reader: (run: RunProgression) => run.level },
+  xpTotal: { hashed: true, reader: (run: RunProgression) => run.xpTotal },
+  pendingLevelCount: { hashed: true, reader: (run: RunProgression) => run.pendingLevelCount },
+  levelUpState: { hashed: true, reader: (run: RunProgression) => run.levelUpState },
+  graceTicksElapsed: { hashed: true, reader: (run: RunProgression) => run.graceTicksElapsed },
+  pendingLevelUpSelection: {
+    hashed: true,
+    // A `LevelUpSelection | null` union: fold its discriminator and, for `apply`,
+    // its upgrade id, in a fixed order. A `null` folds the 0 marker foldValue uses.
+    reader: (run: RunProgression): unknown => {
+      const selection = run.pendingLevelUpSelection;
+      if (selection === null) return null;
+      if (selection.kind === "apply") return ["apply", selection.upgradeDefId];
+      return [selection.kind];
+    },
+  },
+  appliedCounts: {
+    hashed: true,
+    // Flat primitive array: id, count, id, count, … in list order (R-2.11).
+    reader: (run: RunProgression) => run.appliedCounts.flatMap((entry) => [entry.id, entry.count]),
+  },
+  appliedSelections: { hashed: true, reader: (run: RunProgression) => run.appliedSelections },
+  modifiers: {
+    hashed: true,
+    // Each modifier flattened in its declared field order (03 §4); optional
+    // fields fold a null marker so adding one cannot be invisible.
+    reader: (run: RunProgression) =>
+      run.modifiers.flatMap((m) => [
+        m.id,
+        m.sourceKind,
+        m.sourceId,
+        m.stat,
+        m.element ?? null,
+        m.op,
+        m.value,
+        m.stackGroup ?? null,
+        m.expiresAtTick ?? null,
+      ]),
+  },
+  nextModifierId: { hashed: true, reader: (run: RunProgression) => run.nextModifierId },
+  banished: { hashed: true, reader: (run: RunProgression) => run.banished },
+  rerollsRemaining: { hashed: true, reader: (run: RunProgression) => run.rerollsRemaining },
+  banishesRemaining: { hashed: true, reader: (run: RunProgression) => run.banishesRemaining },
+  essenceEarned: { hashed: true, reader: (run: RunProgression) => run.essenceEarned },
+  orbs: {
+    hashed: true,
+    // Each orb flattened in its declared field order (R-9.2).
+    reader: (run: RunProgression) =>
+      run.orbs.flatMap((orb) => [orb.value, orb.magnetState, orb.x, orb.y, orb.z]),
+  },
+  playerX: { hashed: true, reader: (run: RunProgression) => run.playerX },
+  playerY: { hashed: true, reader: (run: RunProgression) => run.playerY },
+  playerZ: { hashed: true, reader: (run: RunProgression) => run.playerZ },
+} as const satisfies Record<keyof RunProgression, RunProgressionFieldPlacement>;
+
+/** The `RunProgression` fields this manifest classifies. Exhaustive over the row. */
+export type ClassifiedRunProgressionField = keyof typeof RUN_PROGRESSION_PLACEMENT;
+
+/**
+ * Every `RunProgression` field classified `hashed`, exhaustively — the required
+ * mutation set for the coverage test, derived from the manifest (the same shape
+ * as `HashedWorldField`).
+ */
+export type HashedRunProgressionField = {
+  [K in ClassifiedRunProgressionField]: (typeof RUN_PROGRESSION_PLACEMENT)[K] extends {
+    readonly hashed: true;
+  }
+    ? K
+    : never;
+}[ClassifiedRunProgressionField];
+
+/**
+ * The `=hashed` decision for one field of `world.slots` (`AbilitySlots`, `04`
+ * §5.3). `kind` selects the `state-hash` fold the field needs: `"slot-array"`
+ * folds an `AbilityInstance | null` array in ascending index, `"slot"` folds a
+ * single instance or a `null` marker (the `R-5.5` total order — active array,
+ * then passive, then ultimate).
+ */
+export type AbilitySlotsFieldPlacement =
+  | { readonly hashed: true; readonly kind: "slot-array" | "slot" }
+  | { readonly hashed: false; readonly excluded: string };
+
+/**
+ * The `=hashed` decision for every `AbilitySlots` field, **exhaustively**
+ * (`satisfies Record<keyof AbilitySlots, ...>`) — Half 2's compile-time guard for
+ * the slot layout, paired with `RUN_PROGRESSION_PLACEMENT` for the progression
+ * row. A field added to `AbilitySlots` without a decision here is a type error,
+ * and `stateHash` folds by walking this map, so a `hashed: true` entry cannot be
+ * left unfolded.
+ *
+ * All three are folded: each holds live `AbilityInstance`s whose level,
+ * evolved flag and persisted cooldown decide the next cast (`04` §1672).
+ */
+export const ABILITY_SLOTS_PLACEMENT = {
+  active: { hashed: true, kind: "slot-array" },
+  passive: { hashed: true, kind: "slot-array" },
+  ultimate: { hashed: true, kind: "slot" },
+} as const satisfies Record<keyof AbilitySlots, AbilitySlotsFieldPlacement>;
+
+/** The `AbilitySlots` fields this manifest classifies. Exhaustive over the layout. */
+export type ClassifiedAbilitySlotsField = keyof typeof ABILITY_SLOTS_PLACEMENT;
+
+/**
+ * Every `AbilitySlots` field classified `hashed`, exhaustively — the required
+ * mutation set for the coverage test.
+ */
+export type HashedAbilitySlotsField = {
+  [K in ClassifiedAbilitySlotsField]: (typeof ABILITY_SLOTS_PLACEMENT)[K] extends {
+    readonly hashed: true;
+  }
+    ? K
+    : never;
+}[ClassifiedAbilitySlotsField];
 
 /**
  * The field names that must be `=hashed` for a store, or `undefined` if the

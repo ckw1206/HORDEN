@@ -50,6 +50,8 @@ import type { AbilityInstance } from "@/sim/abilities/instance";
 import { FNV1A64_OFFSET_BASIS, fnv1a64Number, fnv1a64String, fnv1a64U64 } from "./fnv1a64";
 import {
   HASH_STORE_ORDER,
+  ABILITY_SLOTS_PLACEMENT,
+  RUN_PROGRESSION_PLACEMENT,
   WORLD_FIELD_PLACEMENT,
   WORLD_FOLD_STEP_ORDER,
   hashedFieldsFor,
@@ -265,18 +267,22 @@ export function stateHash(world: World): bigint {
       continue;
     }
     if (step === "step4-progression") {
-      // 4. the run's progression, read off the world (R-16.5 step 4). Level and
-      // XP (R-9.6/R-9.7), then the R-10.11 applied-count map (04 §1672). The map
-      // is an array visited in list order (R-2.11); each entry folds its id and
-      // count. `foldValue` handles the array, but the entries' key order would
-      // be undefined, so the id/count are folded explicitly in a fixed order.
+      // 4. the run's progression, read off the world (R-16.5 step 4), folded by
+      // walking RUN_PROGRESSION_PLACEMENT — the row's own classification map, so
+      // a field classified `hashed` there cannot be unfolded. Level and XP
+      // (R-9.6/R-9.7) and the R-10.11 applied-count map were task 48's; task 51
+      // added `modifiers`/`appliedSelections`/`nextModifierId`, which the hash
+      // could not see (task 54). Each field's `reader` produces a foldable value
+      // (a projection for the record arrays), folded after the field's name; the
+      // map's own declaration order is the fixed fold order.
       const run = world.progression;
-      hash = fnv1a64U64(hash, BigInt(run.level));
-      hash = fnv1a64Number(hash, run.xpTotal);
-      hash = fnv1a64U64(hash, BigInt(run.appliedCounts.length));
-      for (const entry of run.appliedCounts) {
-        hash = fnv1a64String(hash, entry.id);
-        hash = fnv1a64U64(hash, BigInt(entry.count));
+      for (const field of Object.keys(RUN_PROGRESSION_PLACEMENT) as Array<
+        keyof typeof RUN_PROGRESSION_PLACEMENT
+      >) {
+        const placement = RUN_PROGRESSION_PLACEMENT[field];
+        if (!placement.hashed) continue;
+        hash = fnv1a64String(hash, field);
+        hash = foldValue(hash, placement.reader(run));
       }
       continue;
     }
@@ -284,21 +290,35 @@ export function stateHash(world: World): bigint {
       // 4 (tail). the run's ability slot arrays (`world.slots`, 04 §1672). R-16.5
       // names no ability-slot step; 04 §1672 groups the slot arrays with the
       // per-run applied-count map, which is part of step 4's progression, so they
-      // fold immediately after it. Fold in the layout's own addressing order —
-      // active, passive, ultimate — which is total by construction: the active
-      // array's position IS the slot index (`R-5.5`), and the passive/ultimate
-      // regions are singletons whose `slotIndex` is a constant, so a sort on
-      // `slotIndex` alone would not be a total order. `null` slots (and a `null`
-      // layout before run start) fold a 0 marker so an added/removed ability moves
-      // the digest. No allocation; no `Array.sort`; no key order.
+      // fold immediately after it. Folded by walking ABILITY_SLOTS_PLACEMENT, so a
+      // field classified `hashed` there cannot be unfolded. Fold in the layout's
+      // own addressing order — active, passive, ultimate — which is total by
+      // construction: the active array's position IS the slot index (`R-5.5`), and
+      // the passive/ultimate regions are singletons whose `slotIndex` is a
+      // constant, so a sort on `slotIndex` alone would not be a total order.
+      // `null` slots (and a `null` layout before run start) fold a 0 marker so an
+      // added/removed ability moves the digest. No allocation; no `Array.sort`; no
+      // key order.
       const slots = world.slots;
       if (slots === null) {
         hash = fnv1a64U64(hash, 0n);
       } else {
         hash = fnv1a64U64(hash, 1n);
-        hash = foldSlotArray(hash, slots.active);
-        hash = foldSlotArray(hash, slots.passive);
-        hash = foldSlot(hash, slots.ultimate);
+        for (const field of Object.keys(ABILITY_SLOTS_PLACEMENT) as Array<
+          keyof typeof ABILITY_SLOTS_PLACEMENT
+        >) {
+          const placement = ABILITY_SLOTS_PLACEMENT[field];
+          if (!placement.hashed) continue;
+          if (placement.kind === "slot-array") {
+            // `field` is `keyof AbilitySlots`; the placement's `kind` selects the
+            // array field, which TS cannot correlate across the union, so the read
+            // is narrowed here (the manifest is the source of that correlation).
+            const array = slots[field] as readonly (AbilityInstance | null)[];
+            hash = foldSlotArray(hash, array);
+          } else {
+            hash = foldSlot(hash, slots[field] as AbilityInstance | null);
+          }
+        }
       }
       continue;
     }
