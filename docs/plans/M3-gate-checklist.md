@@ -25,11 +25,32 @@ reproducible = true          # same seed -> identical screen
 `fallback_essence`'s `essence` effect member is `[NEW — see Deferred]` in `11` §5.4. With the shipped
 catalogue the shortfall cannot occur. See `M3-design-conflicts.md` C-7.
 
-## Condition 2 — APPLIED to the run: **MET**
+## Condition 2 — APPLIED to the run: **NOT MET** (was wrongly recorded as MET)
 
-`applyUpgrade(state, def, choice)` mutates the relevant slot/stat, **emits `UpgradeApplied`**, recomputes
-derived stats, and is **idempotent-guarded by a per-run applied-count map** (`R-10.11`). Guards sit **at the
-mutation**, so no call path can bypass them.
+**Corrected after review round 1.** I recorded this as MET; **it is not**, and reviewer 93 found why.
+
+`applyUpgrade(state, def, choice)` **is** implemented correctly — it mutates the relevant slot/stat, emits
+`UpgradeApplied`, recomputes derived stats, and is idempotent-guarded at the mutation. **But nothing calls
+it in production:**
+
+```
+$ grep -rn "applyUpgrade" src/ --include=*.ts | grep -v "apply.ts:"
+src/sim/upgrades/index.ts:31:  applyUpgrade,      # a barrel re-export, not a call
+```
+
+**The registered `LevelUpSystem` builds its `LevelUpContext` without `applySelection`**
+(`level-up-system.ts:115`), and the FSM calls it as `ctx.applySelection?.(run)` — **an optional hook means
+an absent callback is a silent no-op.**
+
+**So a selection at `LU_APPLY` applies nothing.** `applyUpgrade` is reachable only from unit tests.
+
+**My checklist call this MET because the code and its tests are correct.** They are — **and the capability is
+unreachable**, which is what the gate actually asks about. **The defect is in my reading, not in the
+worker's report**, and it is the same shape as T42's disclosure that I recorded and T45 then fixed: *the
+logic is right and nothing connects it.*
+
+**Fix dispatched (T51). It must make the hook contract mandatory, not merely supply the missing callback** —
+otherwise the next context that forgets is silent again.
 
 ## Condition 3 — PERSISTED in-run: **MET**
 
