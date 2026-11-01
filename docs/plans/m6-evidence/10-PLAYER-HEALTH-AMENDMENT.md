@@ -1,7 +1,21 @@
 # `A-M6-1` — the player's base health: recommendation and reasoning
 
+> **CORRECTION (2026-11-01, caught by `m6-golden` before it landed).** This document originally
+> specified the new rule as **`R-7.9`**. That ID is **already taken** — `R-7.9` is *"Enemy despawn by
+> distance"* (`01-core-rules.md:368`), cited in **19 tracked files**. §7 runs `R-7.1`…`R-7.10` with
+> **no gaps**, so writing the health rule at `R-7.9` would have forced either **reusing a permanent
+> ID** or **renumbering** an existing rule — both forbidden by `AGENTS.md` §1.
+>
+> **The error and how it happened are worth recording**, because it is the same class this milestone's
+> review round has been hunting: the ID was derived from `grep -rn "PLAYER_BASE_HEALTH|PLAYER_MAX_HEALTH"`
+> returning no matches. That proves the **constant** is new; it does **not** prove the **ID** is free.
+> No one enumerated §7's existing IDs. *A grep for the thing you are adding cannot tell you whether the
+> name you are adding it to is already in use.*
+>
+> **The rule is `R-7.11`.** The number (`PLAYER_BASE_HEALTH = 100.0`) is unchanged.
+
 **Question put to the owner:** which value is better management and makes sense?
-**Answer:** **`PLAYER_BASE_HEALTH = 100.0`**, declared as a new rule `R-7.9` in
+**Answer:** **`PLAYER_BASE_HEALTH = 100.0`**, declared as a new rule **`R-7.11`** in
 `docs/design/01-core-rules.md` §7 and given a content record. Reasoning below; the recommendation
 is derived from the rulebook's own numbers rather than chosen for feel.
 
@@ -96,7 +110,7 @@ owner's direction.
 ## 4. What will be implemented, and what will not
 
 **In scope for the capability task:**
-- `R-7.9` appended to §7 of `01-core-rules.md` (new IDs append; existing IDs are never renumbered —
+- `R-7.11` appended to §7 of `01-core-rules.md` (new IDs append; existing IDs are never renumbered —
   `AGENTS.md` §1) declaring `PLAYER_BASE_HEALTH = 100.0` and its constant-table row.
 - A player content/base-stats record — the values have exactly one declaration site, and per §1 a
   `content/` record is a definition site, not a restatement.
