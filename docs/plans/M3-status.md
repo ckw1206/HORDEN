@@ -41,7 +41,7 @@ replayed to the same hash."*
 
 | # | Task | Status |
 |---|---|---|
-| **T41** | Ability definitions as data + registry; the runtime instance; slots and starting loadout | **dispatched** |
+| **T41** | Ability definitions as data + registry; the runtime instance; slots and starting loadout | **DONE — merged `68a23b3`** |
 | T42 | Firing path: cooldowns, interval vs cooldown, GCD, fire ordering, multi-hit | pending T41 |
 | T43 | Content loader + validator + registry for abilities/upgrades/evolutions | pending T41 |
 | T44 | Offer generation: eligibility, rarity walk, draw algorithm, fallbacks | pending T43 |
@@ -67,3 +67,75 @@ boundary.**
 built a handle the table had never allocated, so `free` correctly refused it and my experiment could not
 distinguish "leak" from "invalid setup". **Verify the instrument before believing its reading**, not just
 after.
+
+
+---
+
+## T41 landed at `68a23b3` — and it took four worker runs
+
+**Integrated gate:** lint **0** · typecheck **0** · **82 files / 693 tests** · determinism **24** ·
+depcruise **0**.
+
+### Three runs truncated mid-tool-call, and the diagnosis matters
+
+Runs 1, 2 and 3 all ended with `no report written`, and the captured `last_text` was literally
+`"Now remove the unused import in the slots test.\n\n<parameter name=\"edit\">"` — **an output-length
+truncation, not a logic failure.** The worker was producing correct work and being cut off mid-write.
+
+**What I did, in order:**
+
+1. **Did not discard the work.** The first run had created 2,117 lines across 25 files.
+2. **Committed it myself as `b5ce9c1`** so four runs of effort could not be lost, labelled `(WIP)` with the
+   truncation cause in the message.
+3. **Diagnosed the truncation** from the event log rather than assuming the worker was confused.
+4. **Resumed the same session twice** with progressively narrower briefs — *"one edit per response"*. **The
+   session truncated again in 5 seconds / 2 steps**: a poisoned context keeps failing, so resuming it was
+   the wrong tool.
+5. **Dispatched a fresh session seeded from the WIP commit.** It finished, committed three times, and
+   returned `DONE_WITH_CONCERNS`.
+
+**The lesson: a stalled worker's *work* is worth recovering even though its *run* is a failure (`§2`).**
+Re-running from scratch would have burned four runs of output; the fresh session needed six minutes.
+
+### What T41 delivered
+
+- **12 ability records** as data (`src/content/abilities/**`), plus `R-10.14`'s registry.
+- **A kind-keyed behaviour registry** (`src/sim/abilities/behaviors/`), with a test proving a **new
+  ability needs no edit to an existing system** — the `AGENTS.md` §3 property, now checked.
+- **The runtime instance** carrying slot, level and cooldown anchor, with `R-5.17`'s persistence modelled
+  **structurally**: there is deliberately no method that levels up *and* resets.
+- **Slots**: `R-5.1` (4 active with slot 1 pinned, 6 passive, 1 ultimate) and `R-5.2`'s starting loadout.
+
+**Rule IDs now named by build tests:** `R-5.1`, `R-5.2`, `R-5.3`, `R-5.15`, `R-5.17`, `R-10.8`,
+`R-10.9`, `R-10.12`, `R-10.14`.
+
+### I verified the central claim myself, not from the report
+
+Mutating `applyLevel` to call `resetCooldown()` — breaking the structural persistence `R-5.17` protects:
+
+```
+× survives a level-up with its cooldown state intact (R-5.17)
+Tests  1 failed | 11 passed (12)
+```
+
+**So the guarantee is real and its test can fail.**
+
+### One scope deviation, disclosed and reviewed
+
+T41c edited `tests/unit/combat/coverage-report.test.ts`, **outside its stated write scope**. Its reason,
+which I checked: the M2 coverage gate **hardcoded all nine `R-5` IDs as uncovered**, and once T41's tests
+named five of them, **that gate failed** — so `pnpm run test` could not exit 0 without the update. The
+gate's own doc anticipates this: *"if an M3 rule gains a test, it fails too, and the expectation is
+updated deliberately."* **Accepted as correct and disclosed rather than hidden.**
+
+### The best thing in T41c's report
+
+It discarded one of its own mutation proofs:
+
+> *"mutating `assignActiveSlot`'s loop bound from `i = 1` to `i = 0` kept the suite green, because active
+> slot 0 is always pre-filled by the starting loadout, so the test could not distinguish the two
+> hypotheses. I discarded it and used the `isStartingSlot` mutation instead."*
+
+**That is `AGENTS.md` §6 applied by a worker unprompted** — *"before trusting a null result, verify your
+control variable actually varies the thing it claims to vary."* It is the exact error I made three times
+in M2 on my own probes. **A worker catching it in itself is the behaviour this process exists to produce.**
