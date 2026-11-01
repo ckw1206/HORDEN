@@ -215,6 +215,8 @@ Entry condition: `pendingLevelCount > 0` while `sessionState === RUN_ACTIVE`. Th
 
 ### 3.4 If the level-up UI is dismissed
 
+**Implementation status at M3 (`AGENTS.md` §5).** The **sim side** of `R-9.10` is built and tested: the FSM's skip transition consumes the level and banks `SKIP_ESSENCE`, and the generator's exclusion list accepts banish/reroll input (`OfferInput.banished`, `drawnThisScreen`). **The *player-facing* side is not, and is not M3's:** nothing in `src/` mutates `run.banished` or the reroll/banish budgets, because the reroll/banish/skip **input surface** belongs to the L3 input service (M7) — the same boundary M3 records for the ultimate's key binding. So the exclusions are correct and **inert**, and the generator's *"a reroll passes `[]`"* comment describes a caller that does not exist yet. **A checked, named, owed gap — not a silent one.** *[Recorded M3, review round 2.]* **Note the `streamAfter` dependency:** a reroll must be able to *discard* a draw, which is why `04` §8.2 step 7 specifies the copy-and-return contract; restoring it belongs to whichever milestone lands the reroll.
+
 There is no "close" action. The overlay can only be left by **selecting** a candidate or by **Skip** (R-9.10). Skip is always available: it banks `SKIP_ESSENCE` Essence into the run ledger and consumes the level with no upgrade (R-9.10). If a UI-side error leaves the sim in `LU_PRESENT` with no selection, the sim does nothing — it stays frozen until the projection delivers a selection; there is no timeout that would silently drop a level. If the tab is hidden while `LEVEL_UP` is open, the session stays in `LEVEL_UP` (R-18.10) and the overlay is unchanged on return.
 
 ### 3.5 Level-up vs death on the same tick
