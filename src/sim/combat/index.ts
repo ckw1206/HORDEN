@@ -55,8 +55,18 @@ export { HealthPool } from "./health";
 export type { HealthRecord } from "./health";
 export { HealthStore } from "./health-store";
 export { createM2ComponentStores, M2_STORE_KEYING } from "./component-stores";
+export { BUILT_STORES_ARE_FOLD_ORDERED } from "./component-stores";
 export { PER_ENTITY_STORES, releaseEntityStores, storeReleaseForWorld } from "./component-stores";
 export type { PerEntityStore, StoreHost, StoreKeying } from "./component-stores";
+
+export { SUMMON_FACTION, SUMMON_TARGET_FILTER, SummonStore, expireSummons } from "./summon-store";
+export type {
+  SummonDestroySink,
+  SummonFaction,
+  SummonRow,
+  SummonSpec,
+  SummonTargetFilter,
+} from "./summon-store";
 
 export {
   MIN_DAMAGE,
