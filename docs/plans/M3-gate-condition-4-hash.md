@@ -97,7 +97,61 @@ unfalsifiable.** That is the coordinator's read, and it is now recorded.
    that test, the fix is unverified — and the current suite proves exactly why: **every existing
    determinism test passes against a constant.**
 
-**This is dispatched as T48, and M3's gate is NOT signed until it lands.** Condition 4 is the condition the
-milestone exists to demonstrate.
+## CLOSED by T48 at `2eb14d2`
+
+**T48 chose option (a) — the strongest of the three.** `World` now carries a `progression` row and
+**`stateHash(world)` takes no progression argument at all**:
+
+```ts
+export function stateHash(world: World): bigint      // state-hash.ts:210
+```
+
+**There is nothing left to forget.** All three dev call sites now pass only the world. The previous
+signature let a caller omit the run's progression; that form no longer exists, which is the
+*"unexpressible, not merely discouraged"* standard M2 reached after four attempts.
+
+### The evidence that matters: the test reproduces the defect
+
+T48's test mutates the row directly:
+
+```ts
+world.progression.level = 2;              expect(stateHash(world)).not.toBe(h0);
+world.progression.xpTotal = 5;            expect(stateHash(world)).not.toBe(h0);
+world.progression.appliedCounts.push(...); expect(stateHash(world)).not.toBe(h0);   // 04 §1672
+```
+
+**I verified it catches the defect by re-introducing it** — replacing `const run = world.progression` with
+a constant, which is exactly the pre-fix situation:
+
+```
+× level, XP and the applied-count map are hashed from world.progression (R-16.5 step 4)
+Tests  1 failed | 25 passed
+```
+
+**So the fix is real and the test would have caught the original defect.** That was the acceptance criterion
+I set, and it is met.
+
+### T48 also corrected the fold ORDER to match the rule
+
+`R-16.5` reads: *"…the run state enum; **the player level and XP; and the four gameplay RNG stream states**"*.
+Progression previously folded **after** the streams. T48 inserted a `step4-progression` step **between**
+them — **the order the rule states** — and regenerated `tests/fixtures/replays/golden.bin` and the two
+`docs/evidence/M2/*.json` hashes, per `14` §6.5 (a rule change regenerates the tape in the same change).
+
+**That is not moving the goalposts to make a red test green** — the *encoded expected hash* changed because
+the **fold's domain and order changed by rule**. The rule was already written before the fix; the code
+conformed to it. **I checked the rule text myself rather than accepting the claim.**
+
+### What remains unfolded — reported, not dropped
+
+`04` §1672 requires **the slot arrays (ability levels)** in the hash too. They are **not reachable in T48**:
+the ability layout lives in a per-world `WeakMap` (`slotsByWorld`, `ability-system.ts:45`) and
+`src/sim/abilities/**` was outside its write scope.
+
+**So `04` §1672 is PARTIALLY met**: applied-count map ✅, slot arrays ❌. **Same change shape as the
+progression row** — and the same `WeakMap` side-channel the hash cannot see. **Dispatched as T49.**
+
+**M3's gate condition 4 is now exercised for progression.** It is **not** yet complete for the build's
+ability levels, which is what `04` §1672 also asks for.
 """
 git add docs/plans/ && git commit -q -m "M3 gate condition 4 NOT MET: stateHash takes a Progression argument but every real caller passes a hardcoded constant, so the replay test is unfalsifiable; found by me, honestly pre-reported by T45" && echo recorded
