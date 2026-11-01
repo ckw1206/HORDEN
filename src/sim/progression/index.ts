@@ -13,6 +13,7 @@ export { awardXp, createRunProgression, discardLevelUp } from "./run-progression
 export type { EmitEvent, LevelUpState, RunProgression } from "./run-progression";
 export { advanceLevelUpFsm } from "./level-up";
 export type { LevelUpContext } from "./level-up";
+export { startRunLoadout } from "./loadout";
 export {
   dropCountFor,
   effectivePickupRadius,
