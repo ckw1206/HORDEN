@@ -44,8 +44,8 @@ replayed to the same hash."*
 | **T41** | Ability definitions as data + registry; the runtime instance; slots and starting loadout | **DONE — merged `68a23b3`** |
 | **T42** | Firing path: cooldowns, interval vs cooldown, GCD, fire ordering, multi-hit | **DONE — merged `57a735c`** |
 | **T43** | Content loader + validator + registry for abilities/upgrades/evolutions | **DONE — merged `b35df2d`** |
-| **T44** | Offer generation: eligibility, rarity walk, draw algorithm, fallbacks | **dispatched** |
-| T45 | Application: level-up state machine, XP/orbs, stat recompute, slot accounting | pending T44 |
+| **T44** | Offer generation: eligibility, rarity walk, draw algorithm, fallbacks | **DONE — merged `93db479`** |
+| **T45** | Application: level-up state machine, XP/orbs, stat recompute, slot accounting | **dispatched** |
 | T46 | Evolutions; ultimate; summons | pending T45 |
 | T47 | In-run persistence + replay to the same hash; the gate artifact | pending T46 |
 
@@ -259,3 +259,58 @@ shape the design has not fixed.**
 **Consequence: `R-9.11`'s third fallback tier is unimplemented.** T44 is dispatched with this stated
 explicitly and forbidden from claiming `R-9.11` complete. **A deferred design member is a legitimate reason
 for an unimplemented rule; a fabricated `essence` effect would not be.**
+
+
+---
+
+## T44 landed at `93db479` — the gate's first condition is now real
+
+**Integrated gate:** lint **0** · typecheck **0** · **92 files / 802 tests** · determinism **24** ·
+depcruise **0**.
+
+**Twenty-five M3 rule IDs are named by build tests.** The gate's first condition — *"an upgrade offer is
+generated from a seeded stream"* — now has an implementation and tests: `R-10.6` eligibility,
+`R-10.3`/`R-10.4` weights, the `04` §8.2 draw walk, `R-9.9` duplicate exclusion, `R-9.11` fallbacks, and
+`R-10.13` synergy.
+
+**I verified the draw ordering is protected.** Reversing the ascending-`id` comparator:
+
+```
+× R-10.5 walks within-tier members in ascending upgradeDefId order
+× R-9.9 excludes ids already offered this screen from the pool
+× R-10.13 weights a synergy-tagged upgrade without changing eligibility
+Tests  3 failed | 131 passed
+```
+
+### T44 found a rulebook sentence that contradicts itself — and asked rather than guessing
+
+`R-10.5` says: *"walk the cumulative distribution **in ascending `upgradeDefId`**, take the first **tier**
+whose cumulative ≥ u."* **A cumulative distribution over `upgradeDefId` has no tiers in it.** The sentence
+attaches one walk's ordering to the other walk, and then states the within-tier ordering *again* in its next
+clause — twice for one walk, never for the other.
+
+T44 implemented **`04` §8.2** instead, whose step 4b is unambiguous (*"ascending tier order
+(Common→Rare→Epic→Legendary)"*), and **flagged the reading for confirmation rather than deciding silently.**
+
+**Confirmed, and the adjudication is in `M3-design-conflicts.md` C-5.** `04` §8.2 **owns the `generateOffers`
+algorithm** — §1 says *"the owner wins and the consumers conform"*, and `R-10.5` is a consumer here. It is
+**not a number**, so *"the rulebook wins on every number"* does not reach it. **And `R-10.5` read literally
+cannot be implemented at all.**
+
+**T44 also caught the second-order consequence:** the within-tier draw is weighted by `R-10.13`'s synergy
+scalar, not plain-uniform as *"uniformly"* alone suggests — because **a plain uniform draw would make
+`R-10.13` unobservable.** It found the reading that keeps every rule meaningful.
+
+### The gap is now a chain, and it terminates in one decision
+
+`M3-design-conflicts.md` C-7 traces it:
+
+| Claim | Depends on | Status |
+|---|---|---|
+| `R-9.11`'s three-tier ladder | `fallback_essence` | **tier 3 unimplemented** |
+| `05` §4.6's "always `CHOICE_COUNT` entries" | `fallback_essence` | **not guaranteed in the degenerate case** |
+| `11` §5.4's `essence` effect member | a design decision | **`[NEW — see Deferred]`** |
+
+**Three claims, one deferred design member.** **T44 could have closed all three by inventing an `essence`
+effect. It did not** — it implemented two tiers, returned the shortfall honestly in `OfferResult.unfilled`,
+and reported the rule as **PARTIALLY implemented**. That is the correct behaviour.
