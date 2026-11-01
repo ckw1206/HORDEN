@@ -1,0 +1,253 @@
+/**
+ * `sim/upgrades/offer-generator` — the `R-9.9`/`R-10.5`/`R-13.11` offer screen:
+ * the rarity walk, the without-replacement draws and the `R-9.11` shortfall
+ * ladder. A **pure function of `(input, rng, defs)`** (`04` §8.2): it reads no
+ * module state and draws from exactly one stream, so two calls with the same
+ * seed produce the same offers on the same screen (`R-16.5`'s replay guarantee).
+ *
+ * **The draw (`R-10.5`, `04` §8.2 step 4).** For each of `CHOICE_COUNT` draws:
+ *
+ * 1. normalize the tier weights over the tiers that still have an eligible
+ *    member (`./rarity`);
+ * 2. draw `u ∈ [0,1)` from `STREAM_CHOICE`, walk the tiers in `TIER_ORDER`
+ *    accumulating `p(t)`, take the first whose cumulative ≥ `u`;
+ * 3. within that tier, order members **ascending by `upgradeDefId`** and walk
+ *    their synergy-weighted CDF with the next `STREAM_CHOICE` value;
+ * 4. remove the drawn upgrade and repeat.
+ *
+ * **The ordering clauses are the rule, not an implementation detail.** Both the
+ * tier vector and each tier's member list are built from `TIER_ORDER` and an
+ * explicit ascending-id sort; catalogue order, `Map` order and insertion order
+ * are never consulted (`AGENTS.md` §4).
+ *
+ * **`R-9.11` is partially implemented.** The ladder runs tiers (1) attribute
+ * upgrades below `ATTRIBUTE_LEVEL_MAX` and (2) `fallback_heal`; tier (3)
+ * `fallback_essence` is **blocked** — `11` §5.4 records its `essence` effect
+ * member as `[NEW — see Deferred]`, so no valid record exists and inventing an
+ * effect would be fabricating content shape the design has not fixed
+ * (`AGENTS.md` §8). {@link OfferResult.unfilled} reports the slots tier (3)
+ * would have filled, rather than faking them.
+ *
+ * Layer: L2 (`sim`), importing `core`/`content` downward only.
+ */
+
+import type { UpgradeDef } from "@/content/upgrades";
+import { UPGRADE_DEFS } from "@/content/upgrades";
+import type { Rng } from "@/core/rng";
+import type { Rarity } from "@/core/content-enums";
+import { appliedCount, isEligible, type OfferInput } from "./eligibility";
+import { normalizeTierWeights, synergyMultiplier } from "./rarity";
+import { CHOICE_COUNT } from "./constants";
+
+/** The result of one screen's generation (`04` §8.2's `OfferResult`). */
+export interface OfferResult {
+  /** The offered records, in **ascending drawn index** (`R-9.9`); the UI list order. */
+  readonly offers: readonly UpgradeDef[];
+  /** The offered ids, in draw order — the reproducible screen (`R-16.5`). */
+  readonly drawn: readonly string[];
+  /** How many slots the `R-9.11` ladder filled (tiers 1 and 2). */
+  readonly shortfallFilled: number;
+  /**
+   * Slots the ladder could not fill because `R-9.11` tier (3)
+   * (`fallback_essence`) is blocked on a deferred design member. `0` on a
+   * normal full screen; non-zero only in the degenerate all-maxed case.
+   */
+  readonly unfilled: number;
+}
+
+/** The tags already present on the build, for `R-10.13` synergy weighting. */
+export interface SynergyContext {
+  /** The multiset of `synergyTags` on owned abilities/upgrades, as a lookup set. */
+  readonly ownedTags: ReadonlySet<string>;
+}
+
+/**
+ * `R-9.9` — the candidate pool: every upgrade where `isEligible` holds
+ * (`R-10.6`), **excluding `R-9.11` fallback records** (they are the ladder's,
+ * never the normal eligible pool — `04` §7.6 lists them separately), and
+ * **excluding ids already offered this screen** (`drawnThisScreen`). The result
+ * is sorted ascending by `upgradeDefId`, the one ordering the draw consumes.
+ */
+export function eligiblePool(
+  input: OfferInput,
+  drawnThisScreen: readonly string[],
+  defs: readonly UpgradeDef[] = UPGRADE_DEFS,
+): readonly UpgradeDef[] {
+  return defs
+    .filter((def) => !def.fallback && !drawnThisScreen.includes(def.id) && isEligible(def, input))
+    .sort(compareById);
+}
+
+/** Ascending `upgradeDefId` — the `R-9.9`/`R-10.5` tie-break and walk order. */
+function compareById(a: UpgradeDef, b: UpgradeDef): number {
+  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+}
+
+/** Group `pool` by rarity; only tiers with ≥1 member appear in the return. */
+function tiersPresent(pool: readonly UpgradeDef[]): ReadonlySet<Rarity> {
+  const present = new Set<Rarity>();
+  for (const def of pool) present.add(def.rarity);
+  return present;
+}
+
+/**
+ * `R-10.5` — draw one upgrade from `pool` (`04` §8.2 step 4), consuming at most
+ * two `rng` values: one for the tier walk, one for the within-tier walk. The
+ * pool must be non-empty. Returns the chosen record.
+ */
+export function drawOne(
+  pool: readonly UpgradeDef[],
+  rng: Rng,
+  level: number,
+  fortune: number,
+  ownedTags: ReadonlySet<string>,
+): UpgradeDef {
+  const probabilities = normalizeTierWeights(tiersPresent(pool), level, fortune);
+
+  // R-10.5 step b: walk TIER_ORDER accumulating p(t); take the first tier whose
+  // cumulative ≥ u. A tier contributing 0 width is skipped (empty → p = 0).
+  const u = rng.nextFloat();
+  let cumulative = 0;
+  let chosenTier: Rarity | null = null;
+  for (const { tier, p } of probabilities) {
+    cumulative += p;
+    if (cumulative >= u) {
+      chosenTier = tier;
+      break;
+    }
+  }
+  // Floating-point guard: u may land just past the final cumulative. Fall back
+  // to the last tier with a member, never to a tier with p = 0.
+  if (chosenTier === null) {
+    for (let i = probabilities.length - 1; i >= 0; i -= 1) {
+      if (probabilities[i]!.p > 0) {
+        chosenTier = probabilities[i]!.tier;
+        break;
+      }
+    }
+  }
+
+  // R-10.5 step c: within the chosen tier, ascending id, synergy-weighted CDF.
+  const members = pool.filter((def) => def.rarity === chosenTier).sort(compareById);
+  const weights = members.map((def) => synergyMultiplier(def.synergyTags, ownedTags));
+  const total = weights.reduce((sum, w) => sum + w, 0);
+  const within = rng.nextFloat();
+  if (total <= 0) return members[0]!;
+
+  let acc = 0;
+  for (let i = 0; i < members.length; i += 1) {
+    acc += weights[i]! / total;
+    if (acc >= within) return members[i]!;
+  }
+  return members[members.length - 1]!;
+}
+
+/**
+ * `R-9.11` tier (1) — attribute upgrades not yet at their cap, sorted ascending
+ * by id and excluding ids already offered this screen.
+ */
+function attributeFallbackPool(
+  input: OfferInput,
+  drawnThisScreen: readonly string[],
+  defs: readonly UpgradeDef[],
+): readonly UpgradeDef[] {
+  return defs
+    .filter(
+      (def) =>
+        def.category === "Attribute" &&
+        !def.fallback &&
+        appliedCount(input, def.id) < def.maxLevel &&
+        !drawnThisScreen.includes(def.id),
+    )
+    .sort(compareById);
+}
+
+/**
+ * Generate the offer screen (`R-9.9`, `R-10.5`, `R-10.13`, `R-9.11`).
+ *
+ * `rng` is a copy of the run's `STREAM_CHOICE` (`04` §8.2: `generateOffers`
+ * draws only from that stream, `R-16.1`/`R-16.2`). The caller (`05`'s level-up
+ * FSM, T45) passes the copy and commits the advanced state back.
+ */
+export function generateOffers(
+  input: OfferInput,
+  rng: Rng,
+  synergy: SynergyContext,
+  defs: readonly UpgradeDef[] = UPGRADE_DEFS,
+): OfferResult {
+  const offers: UpgradeDef[] = [];
+  const drawn: string[] = [];
+
+  // R-10.5 — CHOICE_COUNT draws without replacement from the eligible pool.
+  const pool = eligiblePool(input, drawn, defs);
+  const working = [...pool];
+  for (let i = 0; i < CHOICE_COUNT && working.length > 0; i += 1) {
+    const chosen = drawOne(
+      working,
+      rng,
+      input.playerLevel,
+      currentFortune(input),
+      synergy.ownedTags,
+    );
+    offers.push(chosen);
+    drawn.push(chosen.id);
+    removeDef(working, chosen.id);
+  }
+
+  // R-9.11 — fill the shortfall from the ladder, in strict order.
+  let shortfallFilled = 0;
+  while (offers.length < CHOICE_COUNT) {
+    // Tier (1): an attribute upgrade not yet at max level, drawn by weight.
+    const attributes = attributeFallbackPool(input, drawn, defs);
+    if (attributes.length > 0) {
+      const chosen = drawOne(
+        attributes,
+        rng,
+        input.playerLevel,
+        currentFortune(input),
+        synergy.ownedTags,
+      );
+      offers.push(chosen);
+      drawn.push(chosen.id);
+      shortfallFilled += 1;
+      continue;
+    }
+
+    // Tier (2): the generic fallback_heal, offered once per screen (R-9.9: no
+    // dupes within a screen).
+    const heal = defs.find((def) => def.id === "fallback_heal");
+    if (heal !== undefined && !drawn.includes(heal.id)) {
+      offers.push(heal);
+      drawn.push(heal.id);
+      shortfallFilled += 1;
+      continue;
+    }
+
+    // Tier (3) fallback_essence is blocked (see the module doc): stop rather
+    // than fabricate an offer, and report the unfilled slots.
+    break;
+  }
+
+  return {
+    offers,
+    drawn,
+    shortfallFilled,
+    unfilled: CHOICE_COUNT - offers.length,
+  };
+}
+
+/** In-place removal of `id` from `pool` (the draw is without replacement). */
+function removeDef(pool: UpgradeDef[], id: string): void {
+  const index = pool.findIndex((def) => def.id === id);
+  if (index >= 0) pool.splice(index, 1);
+}
+
+/**
+ * The `fortune` stat for this screen. `R-10.4` reads the stat and `05` §5.4
+ * owns its computation; T44 has no run-state stat block, so the value is passed
+ * through {@link OfferInput} as an optional field and defaults to 0 (the
+ * `R-10.4` default) when absent. Carried as a concern: T45 wires the real stat.
+ */
+function currentFortune(input: OfferInput): number {
+  return input.fortune ?? 0;
+}
