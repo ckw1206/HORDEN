@@ -8,11 +8,12 @@
  * It is also a gate: the uncovered set must be **exactly** the M3 ability /
  * loadout IDs whose rule tests M3 has not yet landed. Task 41c landed the
  * foundation (`R-5.1`, `R-5.2`, `R-5.3`, `R-5.15`, `R-5.17` are named by a
- * test), and M3 T42 landed the firing path (`R-5.4`, `R-5.5`, `R-5.12` are now
- * named), so the remaining uncovered set is the one whose behaviour arrives with
- * the summon path (`R-5.16`). M3's write scope includes `src/sim/abilities/**`
- * and this update is the deliberate one the doc below describes ("if an M3 rule
- * gains a test, it fails too, and the expectation is updated deliberately").
+ * test), M3 T42 landed the firing path (`R-5.4`, `R-5.5`, `R-5.12`), and **M3
+ * T46 landed the summon path (`R-5.16`)** plus the evolution/ultimate rules
+ * (`R-10.12`, `R-10.8`), so the M3 ability/loadout uncovered set is now EMPTY.
+ * M3's write scope includes `src/sim/abilities/**` and this update is the
+ * deliberate one the doc below describes ("if an M3 rule gains a test, it fails
+ * too, and the expectation is updated deliberately").
  *
  * If a new M2 rule loses its test, this fails; if an M3 rule gains a test, it
  * fails too, and the expectation is updated deliberately.
@@ -26,8 +27,8 @@ import { reportFromDisk } from "./rule-coverage";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "../../..");
 
-/** The M3 ability/loadout rules with no test yet (not M2's). */
-const M3_UNCOVERED = ["R-5.16"];
+/** The M3 ability/loadout rules with no test yet (not M2's). Empty since T46. */
+const M3_UNCOVERED: string[] = [];
 
 describe("M2 rule coverage report (15 §5)", () => {
   it("R-5.13/R-5.14: prints the measured coverage and leaves exactly the unlanded M3 ID uncovered", () => {
