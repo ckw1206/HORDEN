@@ -107,8 +107,7 @@ export const AbilitySystem: SystemDef = {
  */
 function hasResolvedTarget(sim: Sim, instance: AbilityInstance): boolean {
   const store = sim.world.stores.byName.get("Target") as
-    | { get(index: number): { targetHandle: number } | undefined }
-    | undefined;
+    { get(index: number): { targetHandle: number } | undefined } | undefined;
   if (store === undefined) return false;
   const row = store.get(instance.slotIndex);
   return row !== undefined && row.targetHandle !== 0;

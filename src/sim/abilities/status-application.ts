@@ -49,7 +49,13 @@ export type AbilityDefLookup = (defId: string) => AbilityDef | undefined;
 export type ApplyStatusSink = (
   target: EntityHandle,
   kind: EffectKind,
-  source: { sourceHandle: EntityHandle | null; sourceDamage: number; nowTick: number; element: Element; magnitude?: number },
+  source: {
+    sourceHandle: EntityHandle | null;
+    sourceDamage: number;
+    nowTick: number;
+    element: Element;
+    magnitude?: number;
+  },
 ) => void;
 
 /** Everything one `R-5.14` step-3 pass needs that is not on the instance. */

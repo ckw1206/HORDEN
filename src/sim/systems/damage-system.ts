@@ -96,7 +96,11 @@ function statusApplicationContext(sim: Sim) {
     lookup: (defId: string): AbilityDef | undefined => ABILITY_BY_ID.get(defId),
     rng: sim.world.rng.STREAM_COMBAT,
     nowTick: sim.world.tick,
-    applyStatus: (target: DamageInstance["targetHandle"], kind: Parameters<typeof applyStatusToEntity>[2], source: Parameters<typeof applyStatusToEntity>[3]) => {
+    applyStatus: (
+      target: DamageInstance["targetHandle"],
+      kind: Parameters<typeof applyStatusToEntity>[2],
+      source: Parameters<typeof applyStatusToEntity>[3],
+    ) => {
       const record = healthStoreFor(sim.world).peek(target);
       const invulnerable = record !== undefined && isInvulnerable(record, sim.world.tick);
       applyStatusToEntity(sim, target, kind, source, {
