@@ -35,6 +35,7 @@ import { HealthSystem } from "./health-system";
 import { ProjectileSystem } from "./projectile-system";
 import { StatusEffectSystem } from "./status-effect-system";
 import { TargetingSystem } from "./targeting-system";
+import { LevelUpSystem } from "./level-up-system";
 import { maskIncludes, type SystemDef, type SystemId } from "./system-def";
 
 // The descriptor vocabulary lives in the `system-def` leaf so a system file can
@@ -149,6 +150,7 @@ const REGISTRY_DEFS: readonly SystemDef[] = [
   CollisionSystem,
   DamageSystem,
   HealthSystem,
+  LevelUpSystem,
   StatusEffectSystem,
   CleanupSystem,
 ];

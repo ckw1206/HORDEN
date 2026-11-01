@@ -20,7 +20,6 @@
  */
 
 import { moveTowards, type Vec3 } from "@/core/math";
-import { TICKS_PER_SECOND } from "@/core/time";
 import {
   MAGNET_PULL_SPEED_MPS,
   MAGNET_RADIUS_MULT,

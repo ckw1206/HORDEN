@@ -14,6 +14,7 @@ export type { EmitEvent, LevelUpState, RunProgression } from "./run-progression"
 export { advanceLevelUpFsm } from "./level-up";
 export type { LevelUpContext } from "./level-up";
 export { startRunLoadout } from "./loadout";
+export { ensureProgression, progressionFor } from "./world-progression";
 export {
   dropCountFor,
   effectivePickupRadius,

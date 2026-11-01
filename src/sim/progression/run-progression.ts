@@ -105,12 +105,12 @@ export function awardXp(run: RunProgression, amount: number, emit?: EmitEvent): 
     // R-9.6: at the cap XP still counts, as Essence; no threshold is crossed.
     const converted = amount * XP_ORB_VALUE_TO_ESSENCE;
     run.essenceEarned += converted;
-    emitXpAwarded(run, amount, converted, emit);
+    emitXpAwarded(amount, converted, emit);
     return;
   }
 
   run.xpTotal += amount;
-  emitXpAwarded(run, amount, 0, emit);
+  emitXpAwarded(amount, 0, emit);
 
   // R-9.7/R-9.8 step 5: one tick can cross several thresholds; carry the excess.
   while (run.level < PLAYER_LEVEL_CAP && run.xpTotal >= xpToNext(run.level)) {
@@ -123,7 +123,6 @@ export function awardXp(run: RunProgression, amount: number, emit?: EmitEvent): 
 
 /** `02` §8.2 — `XpAwarded`; `convertedToEssence` is non-zero only at the cap. */
 function emitXpAwarded(
-  run: RunProgression,
   amount: number,
   convertedToEssence: number,
   emit: EmitEvent | undefined,

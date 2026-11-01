@@ -90,10 +90,8 @@ export interface UpgradeApplicationInit {
 export function createUpgradeApplicationState(
   init: UpgradeApplicationInit,
 ): UpgradeApplicationState {
-  const base: StatBase = {
-    maxHealthFlat: init.baseMaxHealth,
-    ...init.base,
-  };
+  const base: StatBase =
+    init.baseMaxHealth === undefined ? { ...init.base } : { maxHealthFlat: init.baseMaxHealth, ...init.base };
   return {
     slots: init.slots,
     appliedCounts: init.appliedCounts ?? [],
@@ -205,7 +203,7 @@ function raiseOwnedAbilityLevel(state: UpgradeApplicationState, abilityId: strin
   const active = state.slots.active as (ReturnType<typeof createAbilityInstance> | null)[];
   for (let i = 0; i < active.length; i += 1) {
     const instance = active[i];
-    if (instance !== null && instance.defId === abilityId) {
+    if (instance != null && instance.defId === abilityId) {
       instance.applyLevel(instance.level + 1);
       return;
     }
@@ -213,7 +211,7 @@ function raiseOwnedAbilityLevel(state: UpgradeApplicationState, abilityId: strin
   const passive = state.slots.passive as (ReturnType<typeof createAbilityInstance> | null)[];
   for (let i = 0; i < passive.length; i += 1) {
     const instance = passive[i];
-    if (instance !== null && instance.defId === abilityId) {
+    if (instance != null && instance.defId === abilityId) {
       instance.applyLevel(instance.level + 1);
       return;
     }

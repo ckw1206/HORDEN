@@ -17,8 +17,8 @@ import type { LevelUpState } from "@/sim/progression";
  */
 
 interface Harness {
-  readonly ctx: LevelUpContext;
-  phase: "RUN_ACTIVE" | "LEVEL_UP" | "RUN_RESULTS";
+  ctx: LevelUpContext;
+  phase: "BOOTSTRAP" | "RUN_ACTIVE" | "LEVEL_UP" | "PAUSED" | "BOSS_INTRO" | "REGION_TRANSITION" | "RUN_RESULTS";
   offeredLevels: number[];
   offered: number;
 }
@@ -28,14 +28,13 @@ function makeCtx(): Harness {
     phase: "RUN_ACTIVE",
     offeredLevels: [],
     offered: 0,
-    ctx: undefined as unknown as LevelUpContext,
+    ctx: null as unknown as LevelUpContext,
   };
   h.ctx = {
     getPhase: () => h.phase,
     setPhase: (p) => {
       h.phase = p;
     },
-    emit: () => {},
     generateOffers: () => {
       h.offered += 1;
       h.offeredLevels.push(0);
