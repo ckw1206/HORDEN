@@ -231,6 +231,100 @@ dispatch, re-checked at report time.** Declare the revision, then stop writing t
 
 ---
 
+## 4B. PRIORITISATION — read this before planning M7's shape
+
+**The coordinator expects M7 to land `PARTIAL`, and says so up front so that outcome is planned for
+rather than discovered.** This section says what to build first when the budget runs short, and it is
+**ordering advice, not a reduction of the gate.**
+
+### 4B.1 What M7 has actually inherited
+
+**Corrected before dispatch: the coordinator's first draft of this section said M6 "built none" of its
+render scope. That is FALSE, and it would have misled you.** Measured:
+
+| Path | State | Built by |
+|---|---|---|
+| `src/render/**` | **8 files exist** — `scene/canvas-host.ts` (M0), `harness/**` (M2) | M0, M2, M4 |
+| `src/sim/snapshot/**` | **2 files** — `publish-render-snapshot.ts` | M4 |
+| `tests/perf/**` | exists, **empty** | — |
+| `src/ui/sim-bridge/**` | **absent** | — |
+
+**So you inherit a canvas host, a snapshot publisher, and a lab renderer — but no game renderer.**
+
+**What exists is explicitly a LAB, and its own docstring says so** (`render/harness/lab-renderer.ts`):
+*"a **renderer with a small scene**, not a debug renderer… The harness is **deleted at M6**
+(`15` §11.3.5), **which is when the real renderer arrives**."* Its only two production consumers are
+the dev labs `src/app/dev/feel-harness.ts:362` and `src/app/dev/fight-lab.ts:449`.
+
+**Two consequences that shape your work:**
+
+1. **`15` §11.3.5 says the harness is deleted at M6 — and M6 did not delete it**, because M6 built no
+   replacement. **Deciding the harness's fate is part of your job.** You cannot simply delete it:
+   `tests/browser/m2-feel-harness.spec.ts` and the `pnpm feel` path depend on it. Either the game
+   renderer subsumes it, or its deletion is carried with the reason stated.
+2. **The snapshot publisher is real and M4-hardened** — `publish-render-snapshot.ts` was rewritten in
+   M4 after an adversarial reviewer found it **retained the reused scratch row from `SoAStore.forEachRow`**,
+   so every entity took the last row's values (251 rows all at one position, ~1,558 non-background
+   pixels instead of ~210k). **That is fixed, but it is the precedent for this layer: a snapshot bug
+   is invisible in the sim's tests and obvious only in pixels.** Budget for looking at pixels.
+
+**So M7's row says *"UI and the playable loop"*, but its actual work is: turn a lab renderer into a
+game renderer, *and* build the UI, *and* build the playable loop.** That is why `PARTIAL` is the
+expected shape and not a disappointment.
+
+### 4B.2 The order that matters — the gate is a FLOW, not a screen count
+
+**M7's gate has no partial credit.** It requires *"a screenshot or short capture of each named flow —
+one Classic run and one Survival run, **start to results**."* That single flow needs the renderer, the
+run terminating, the HUD, and the results screen **all working at once.** Any one missing and the gate
+produces **nothing**, no matter how many other screens exist.
+
+**Therefore build in this order, and stop wherever the budget ends:**
+
+1. **Jobs 1 and 2** — `task-15`'s three seams and M6's review round. **Always first.**
+2. **The minimum path to ONE honest capture: a Classic run, start to results.** Renderer, snapshot,
+   sim-bridge, HUD, results screen — the narrowest set that photographs.
+3. **The Survival flow** second, because it shares almost all of step 2 and adds only the
+   enemy→player damage end of Seam 3.
+4. **Everything else in `08` §2** — settings, pause, level-up overlay refinement, the full screen set.
+
+> **A single evidenced flow beats six screens that cannot be photographed.** If step 2 is the last
+> thing you finish, M7 is a **successful `PARTIAL`**: the gate's *first* named flow is real and
+> evidenced, and the rest is a named carry.
+
+### 4B.3 What "done" can and cannot mean for M7 — the owner's call, not the seat's
+
+**Two parts of M7's gate no session can close alone. State this plainly in the handoff; do not paper
+over it:**
+
+1. **The browser evidence.** `15` §M7: *"If this cannot be produced in a headless session, the
+   milestone is reported **`complete-sim / unverified-render`** in those words and left to the owner —
+   never called done."* **Every session in this project so far has been headless.** M7's gate is the
+   first that **inherently** requires browser evidence.
+2. **The §11.5 playtest row.** Its mechanical half (`14` §15.5's M7 row) is checkable. Its
+   **subjective half is failable by design** — *"the player can name the ability that killed them"*,
+   *"each of the three playable creatures feels mechanically distinct in its first 30 seconds"*, *"the
+   observer wants a second run"* — and it is **owner-accepted, not machine-verified.** Its artifacts
+   are `artifacts/playtest/M7-run.webm` and `artifacts/playtest/M7-verdict.md`, **and a capture
+   without a verdict does not satisfy the row.**
+
+**So M7's real completion is the owner's decision, on evidence the seat produces.** Produce the
+evidence; do not claim the verdict.
+
+### 4B.4 If step 1 consumes most of the milestone
+
+**That is a legitimate outcome, and it has a consequence the owner should decide — not the seat, and
+not by widening scope.** If `task-15` plus the review round is most of M7, then M7 lands as
+**renderer + one evidenced flow, `PARTIAL`**, and the remaining screens carry into M8 — **which is
+persistence.** That would put UI work inside M8's scope.
+
+**Raise it as an open question in the handoff** (`AGENTS.md` §8: workers cannot reach the owner; the
+coordinator escalates). **Do not resolve it by widening M7's scope, and do not resolve it by calling
+unfinished screens done.** The legal options are: carry them to M8 with the owner's agreement, or
+re-scope — and the coordinator will put it to the owner with your measurements.
+
+---
+
 ## 5. M7's own contract (`15` §M7)
 
 **Goal.** A human plays a **complete Classic run and a complete Survival run** in a browser, and both

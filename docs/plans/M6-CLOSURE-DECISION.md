@@ -329,7 +329,7 @@ count.**
 |---|---|
 | 1 — gate passed | **NOT MET** — 2 terminal fixtures red, honestly |
 | 2 — headless suite passes | **NOT MET** — and **non-deterministic** (§7.4) |
-| 3 — browser evidence | **NOT MET** — no renderer exists |
+| 3 — browser evidence | **NOT MET** — **no game renderer exists.** (Corrected: an earlier draft of this row said "no renderer exists" flatly. M0–M4 built `src/render/scene/canvas-host.ts`, the M2 `render/harness/**` lab renderer and M4's `src/sim/snapshot/publish-render-snapshot.ts` — **a lab, explicitly deleted-at-M6 by `15` §11.3.5, not a game renderer.** M6 built no replacement and did not delete it.) |
 | 4 — review round closed | **MET** — job 2 ran; three HIGHs fixed; one finding rejected in writing |
 | 5 — docs describe reality | **MET** — including the coordinator's three amendment corrections |
 | 6 — tree clean, no other writer | **MET** — clean |
