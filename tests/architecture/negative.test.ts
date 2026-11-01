@@ -11,6 +11,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { spawnSync } from "node:child_process";
 import { rmSync, writeFileSync } from "node:fs";
 import { importEdges, layerOf, sourceFiles, type Edge, type Layer } from "./import-graph";
+import { withPlantLock } from "./plant-lock";
 
 const PLANTED = "src/sim/__negative-check__.ts";
 const DEPCRUISE = "node_modules/.bin/depcruise";
@@ -44,30 +45,56 @@ afterEach(() => {
   rmSync(PLANTED, { force: true });
 });
 
+// `withPlantLock` serialises this file against every other planting control in
+// the suite: the whole-project `depcruise src` below reads the *whole* tree, so
+// it must not run while another worker's fixture is present (or mid-delete, the
+// `ENOENT` race M0.5-7 fixed). The lock also covers `clock-determinism-lint`.
+//
+// Timeout: the 5000 ms default is the *harness* budget, and this test now waits
+// on the lock. Measured 2026-10-31 with `PLANT_LOCK_DEBUG` instrumentation over a
+// full `pnpm run test` run, the serialised wait hit **6102 ms** -- the whole-project
+// tools (`eslint src/`, `depcruise src`) and `importEdges()` stretch under full-suite
+// CPU load, and the three planting controls share one lock. That wait is bounded
+// and deliberate (the property under test -- "the tool rejects a violation" -- is
+// independent of parallelism), not a race, so the budget is raised deliberately.
+const PLANT_TEST_TIMEOUT_MS = 30_000;
+
 describe("negative control -- a planted sim -> render import must fail", () => {
-  it("architecture layer check flags the planted violation, and is clean without it", () => {
-    // Clean first: the sanctioned tree passes the layer allow-list.
-    const before = layerViolations(importEdges());
-    expect(before, "an unmodified src/ tree must be violation-free").toEqual([]);
+  it(
+    "architecture layer check flags the planted violation, and is clean without it",
+    async () => {
+      await withPlantLock(() => {
+        // Clean first: the sanctioned tree passes the layer allow-list.
+        const before = layerViolations(importEdges());
+        expect(before, "an unmodified src/ tree must be violation-free").toEqual([]);
 
-    // Plant the forbidden edge and recompute the graph. `sourceFiles` skips
-    // `__`-prefixed fixtures (so a plant cannot race an ordinary test run), so the
-    // planted file is added to the file list explicitly.
-    writeFileSync(PLANTED, 'import "@/render/scene";\nexport {};\n');
-    const after = layerViolations(importEdges([...sourceFiles(), PLANTED]));
-    expect(
-      after.map((e) => `${e.from} -> ${e.to}`),
-      "sim importing render is an IR-2 upward import and must be flagged",
-    ).toContain("src/sim/__negative-check__.ts -> src/render/scene/index.ts");
-  });
+        // Plant the forbidden edge and recompute the graph. `sourceFiles` skips
+        // `__`-prefixed fixtures (so a plant cannot race an ordinary test run), so the
+        // planted file is added to the file list explicitly.
+        writeFileSync(PLANTED, 'import "@/render/scene";\nexport {};\n');
+        const after = layerViolations(importEdges([...sourceFiles(), PLANTED]));
+        expect(
+          after.map((e) => `${e.from} -> ${e.to}`),
+          "sim importing render is an IR-2 upward import and must be flagged",
+        ).toContain("src/sim/__negative-check__.ts -> src/render/scene/index.ts");
+      });
+    },
+    PLANT_TEST_TIMEOUT_MS,
+  );
 
-  it("dependency-cruiser rejects the planted violation, and is clean without it", () => {
-    expect(depcruiseExit("src"), "an unmodified src/ tree must pass depcruise").toBe(0);
+  it(
+    "dependency-cruiser rejects the planted violation, and is clean without it",
+    async () => {
+      await withPlantLock(() => {
+        expect(depcruiseExit("src"), "an unmodified src/ tree must pass depcruise").toBe(0);
 
-    writeFileSync(PLANTED, 'import "@/render/scene";\nexport {};\n');
-    expect(
-      depcruiseExit(PLANTED),
-      "the sim-no-upward rule must fail on a planted sim->render",
-    ).not.toBe(0);
-  });
+        writeFileSync(PLANTED, 'import "@/render/scene";\nexport {};\n');
+        expect(
+          depcruiseExit(PLANTED),
+          "the sim-no-upward rule must fail on a planted sim->render",
+        ).not.toBe(0);
+      });
+    },
+    PLANT_TEST_TIMEOUT_MS,
+  );
 });

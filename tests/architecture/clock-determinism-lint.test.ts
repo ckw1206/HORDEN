@@ -12,6 +12,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { spawnSync } from "node:child_process";
 import { rmSync, writeFileSync } from "node:fs";
+import { withPlantLock } from "./plant-lock";
 
 const ESLINT = "node_modules/.bin/eslint";
 const PLANTED = "src/services/clock/__ir9-check__.ts";
@@ -27,21 +28,35 @@ afterEach(() => {
   rmSync(PLANTED, { force: true });
 });
 
-describe("negative control -- a planted wall-clock read in services/clock must fail", () => {
-  it("eslint flags the planted IR-9 source under src/services/clock, and is clean without it", () => {
-    // Clean first: the sanctioned clock tree passes (the legal case, `sim-loop.ts`).
-    const before = eslint("src/services/clock/");
-    expect(before.status, `sanctioned src/services/clock/ must lint clean:\n${before.stdout}`).toBe(
-      0,
-    );
+// `withPlantLock` serialises this file against `negative.test.ts`: the clean run
+// below lints the *whole* `src/` tree, so it must not overlap another worker's
+// fixture (M0.5-7's `ENOENT` race). Both planting controls now scope their clean
+// run to all of `src/` -- the asymmetry the brief called out is gone.
+//
+// Timeout: the whole-project `eslint src/` was measured at ~1.1 s warm, but this
+// test also waits on the shared plant lock. Measured 2026-10-31 with
+// `PLANT_LOCK_DEBUG` instrumentation over a full `pnpm run test` run, the
+// serialised wait reached **6102 ms** -- past the 5000 ms default. The wait is
+// deliberate and bounded (the rule property is independent of parallelism), so
+// the budget is raised rather than left to flake.
+const PLANT_TEST_TIMEOUT_MS = 30_000;
 
-    // Plant a banned property and a banned global; both must be reported.
-    writeFileSync(PLANTED, "export const t = Date.now();\nexport const r = Math.random();\n");
-    const after = eslint(PLANTED);
-    expect(after.status, "a wall-clock read in services/clock must fail lint").not.toBe(0);
-    expect(after.stdout, "the planted Date.now must be reported").toContain("no-restricted");
-    // The test spawns two `eslint` processes; under a full parallel run that
-    // exceeds the 5 s default. The budget is raised so a slow-but-correct lint is
-    // not reported as a failure (the assertions are unchanged).
-  }, 30_000);
+describe("negative control -- a planted wall-clock read in services/clock must fail", () => {
+  it(
+    "eslint flags the planted IR-9 source under src/services/clock, and is clean without it",
+    async () => {
+      await withPlantLock(() => {
+        // Clean first: the sanctioned tree passes (the legal case, `sim-loop.ts`).
+        const before = eslint("src/");
+        expect(before.status, `sanctioned src/ must lint clean:\n${before.stdout}`).toBe(0);
+
+        // Plant a banned property and a banned global; both must be reported.
+        writeFileSync(PLANTED, "export const t = Date.now();\nexport const r = Math.random();\n");
+        const after = eslint(PLANTED);
+        expect(after.status, "a wall-clock read in services/clock must fail lint").not.toBe(0);
+        expect(after.stdout, "the planted Date.now must be reported").toContain("no-restricted");
+      });
+    },
+    PLANT_TEST_TIMEOUT_MS,
+  );
 });
