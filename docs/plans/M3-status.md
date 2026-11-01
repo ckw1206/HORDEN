@@ -46,8 +46,9 @@ replayed to the same hash."*
 | **T43** | Content loader + validator + registry for abilities/upgrades/evolutions | **DONE — merged `b35df2d`** |
 | **T44** | Offer generation: eligibility, rarity walk, draw algorithm, fallbacks | **DONE — merged `93db479`** |
 | **T45** | Application: level-up state machine, XP/orbs, stat recompute, slot accounting | **DONE — merged `d9d71f0`** |
-| **T46** | Evolutions; ultimate; summons | pending |
-| **T48** | Connect the run's progression to the `R-16.5` hash (gate condition 4) | **dispatched** |
+| **T46** | Evolutions; ultimate; summons | **dispatched** |
+| **T48** | Connect the run's progression to the `R-16.5` hash | **DONE — merged `2eb14d2`** |
+| **T49** | Fold the ability slot arrays into the hash (`04` §1672 remainder) | **DONE — merged `6bc4860`** |
 | T47 | In-run persistence + replay to the same hash; the gate artifact | pending T46 |
 
 ---
@@ -380,3 +381,50 @@ What T45 could not have flagged is that **the gate's own test is unfalsifiable**
 read. That is now T48, dispatched, with one unusual acceptance criterion: **its new test must FAIL against
 the pre-fix code, pasted before the fix.** A test written after the fix proves nothing about whether it would
 have caught the defect.
+
+
+---
+
+## T48 + T49 landed — M3's gate condition 4 is now genuinely exercised
+
+**Integrated gate @ `6bc4860`:** lint **0** · typecheck **0** · **103 files / 855 tests** · determinism
+**36** · depcruise **0** · build **0**.
+
+### The same defect, twice, one layer apart — and the second was found by asking where else it applied
+
+T48 moved `RunProgression` off a `WeakMap` onto `World` and made `stateHash(world)` take **no progression
+argument**: *"so a caller cannot hash a run without its progression by forgetting to pass one."*
+
+**Then I asked the question that M2 taught: *where else does this rule apply?*** `04` §1672 requires the hash
+to cover **"the slot arrays, and the per-run applied-count map."** T48 did the map. **The slot arrays were
+also in a `WeakMap`** (`slotsByWorld`), and `src/sim/abilities/**` was outside T48's scope.
+
+**So T49 existed because a fix reported as complete had a second instance waiting** — the exact failure shape
+of M2's leak chain. **The difference this time is that it was found by enumeration before a review round, not
+by one after.**
+
+### Both folds verified by breaking them
+
+| Fix | Mutation | Result |
+|---|---|---|
+| T48 progression | restore `const run = {level:1,xpTotal:0,…}` | **1 test fails** — the pre-fix defect reproduced exactly |
+| T49 slot arrays | `if (false && step === "step4-abilities")` | **4 tests fail** — ability added, level, evolution, empty-vs-loaded |
+
+**Each test catches precisely the defect it was written for.** `04` §1672 is now **fully met**.
+
+### T49's fold is manifest-driven, which is why the guard cannot drift
+
+`WORLD_FIELD_PLACEMENT` classifies every `World` member, and `stateHash` walks the `R-16.5` steps folding
+whatever the manifest marks `hashed`. **A member marked `hashed` but omitted from the manifest is a compile
+error** (`satisfies` typing) — *"a hash that quietly skipped an expected field would be a constant, the
+vacuity `14` §6's mutation test exists to catch."*
+
+**That is the "unexpressible, not merely discouraged" standard applied to the hash itself**, and it is the
+strongest form this repository has reached: **the guard is the type system, not a check someone must
+remember to run.**
+
+### The remaining WeakMap is not a leak
+
+`targetOracleByWorld` still exists. **I checked what it holds: a function** (`TargetOracle = (instance) =>
+boolean`), not sim state, so it is not hash-relevant. **A `WeakMap` is not automatically a defect — a
+`WeakMap` holding state the hash must see is.** Recorded so the next reader does not re-derive it.
