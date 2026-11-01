@@ -1,8 +1,8 @@
 # M3 → M4 handoff
 
 **Milestone:** M3 — Build system (`15-roadmap.md` §3.1).
-**Revision:** `2559792` (plus T56, in flight).
-**Integrated gate:** lint **0** · typecheck **0** · **114 files / 959 tests** · determinism **40** ·
+**Revision:** `30c1711`.
+**Integrated gate:** lint **0** · typecheck **0** · **116 files / 975 tests** · determinism **40** ·
 depcruise **0** · build **0**.
 **Gate status: NOT SIGNED.** See §2 — one condition is `complete-sim / unverified-in-production`, and that is
 §6's named category, which **only the owner can accept.**
@@ -57,7 +57,7 @@ sign it, and I am not building M4's content to make the gate green.** **Owner ca
 
 ## 3. What three review rounds found — and what that says about M3
 
-**Four rounds ran. They produced 1 blocker + 4 high + 9 medium/low, and I rejected none.**
+**Six rounds ran. They produced 3 blockers + 5 high + 14 medium/low, and I rejected none.**
 
 **The pattern, with ten instances:**
 
@@ -74,6 +74,7 @@ sign it, and I am not building M4's content to make the gate green.** **Owner ca
 | 8 | T51 **introduced** hash-blind state *while fixing #6* | review round 2 |
 | 9 | T54's check missed nested fields | review round 3 |
 | 10 | T55's fix covered 3 of 5+ record folds | review round 4 |
+| 11 | T56's site map was an **open `Record`** — deleting a row was silent | review round 5 |
 
 **Two things follow, and they are the milestone's real output:**
 
@@ -82,9 +83,33 @@ sign it, and I am not building M4's content to make the gate green.** **Owner ca
    instances; T54 guarded top-level fields; T55 added exhaustiveness to three records; the class still is not
    closed, because **nothing enumerates the projections** — T56.
 
-**And: independently, twice, a reviewer caught the coordinator recording a gate condition as MET when it was
-not.** §2's own history — F1, then G1 — plus round 3's H2. **I was looking at the artifact. They were looking
-at the chain.**
+**And: independently, three times, a reviewer caught the coordinator recording a gate condition as MET when
+it was not.** §2's history — F1, then G1 — plus round 3's H2. **I was looking at the artifact. They were
+looking at the chain.**
+
+### The other lesson: it took FIVE attempts to close one class
+
+**T54, T55, T56 each claimed to close "a hash-relevant projection added and nothing noticed". Each was
+falsified by the next reviewer with the same experiment — mutate a row or field, watch the build stay
+green:**
+
+| Task | Mechanism | What it lacked |
+|---|---|---|
+| T54 | `satisfies Record<keyof RunProgression, …>` | **depth** — a field nested in `StatModifier` was invisible |
+| T55 | `recordFoldFor<T>` on 3 records | **breadth** — `AbilityInstance`/`RunState` unguarded |
+| T56 | an enumeration of sites | **closedness** — `Record<string, …>` accepts any key |
+| **T57** | **a named union** `ProjectionSiteName` + manifest enumeration | **all three** |
+
+**Two of the three failures were an *open type accepting anything*.** And **I merged T56 having personally
+verified it** — deleting a row stayed green, and I had not run that experiment.
+
+**Round 6 re-ran all four falsifying experiments: every one now fails correctly.** That is the only reason I
+call this closed, and the evidence is in `M3-review-round-6-adjudication.md`.
+
+**The transferable rule: when a check is meant to close a class, the acceptance test is "run the exact
+experiment that falsified the last three attempts."** I did not do that until round 6. **T57's brief was the
+first that named the previous failures and required their experiments as its acceptance test** — and it is
+the only one that held.
 
 ---
 
@@ -133,7 +158,11 @@ silent** — the two that are *checked and owed* (`Projectile`/`StatusEffects`, 
 ## 6. The handoff signal
 
 **`HANDOFF-COMPLETE: M3` is DEFINED PRECISELY as: M3's implementation, evidence and review rounds are
-complete at `2559792`+; the milestone is NOT gate-passed and NOT push-eligible, pending O-2.**
+complete at `30c1711`; the milestone is NOT gate-passed and NOT push-eligible, pending O-2.**
+
+**The review rounds are CLOSED under §9** — round 6 produced no blocker and no high finding, and its two low
+findings are upheld and recorded as known limitations (a `slots*` test exemption T57 disclosed itself, and
+one inaccurate `detail` string). **Nothing is outstanding by silence.**
 
 **`END-OF-HANDOFF: M3`**
 
