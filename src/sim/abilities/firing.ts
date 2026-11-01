@@ -98,6 +98,46 @@ export function compareBySlotThenDefId(a: AbilityInstance, b: AbilityInstance): 
 }
 
 /**
+ * `R-5.15` — the phases in which the ultimate is **blocked**, as a keyed set
+ * rather than a chain of `===` on a content kind (`04` §4.4). `RUN_ACTIVE` and
+ * `REGION_TRANSITION` are the usable phases; `BOSS_INTRO`, `LEVEL_UP`, `PAUSED`
+ * and the terminal `BOOTSTRAP`/`RUN_RESULTS` block the ultimate (`R-5.15`,
+ * `R-14.3`).
+ *
+ * A `ReadonlySet` is used with `.has` only, never iterated (`AGENTS.md` §4's
+ * ban on iteration-order dependence): membership is decided by value, not by
+ * enumeration order.
+ */
+const ULTIMATE_BLOCKING_PHASES: ReadonlySet<SessionPhase> = new Set<SessionPhase>([
+  "BOOTSTRAP",
+  "BOSS_INTRO",
+  "LEVEL_UP",
+  "PAUSED",
+  "RUN_RESULTS",
+]);
+
+/**
+ * `R-5.15` — whether an instance's ultimate can be triggered this tick: it is a
+ * `manual` trigger (never the automatic path), the session phase is not one
+ * that blocks it, and the owner is not frozen.
+ *
+ * This is the sim half of `R-5.15`; the L3 input service supplies the `manual`
+ * fire request and the default key binding (`content/abilities` `ULTIMATE_KEY`),
+ * and the cooldown-readiness half is the instance's own `cooldownRemainingTicks`
+ * with {@link isTriggerReady}. The blocking phase set and the frozen flag are
+ * read here so the decision has one implementation.
+ */
+export function isUltimateUsable(
+  instance: AbilityInstance,
+  phase: SessionPhase,
+  frozen: boolean,
+): boolean {
+  if (instance.firesAutomatically) return false;
+  if (frozen) return false;
+  return !ULTIMATE_BLOCKING_PHASES.has(phase);
+}
+
+/**
  * `R-5.3` — whether `instance`'s trigger is met on this tick.
  *
  * - `interval` / `cooldown`: the anchor has reached zero **and** a valid target

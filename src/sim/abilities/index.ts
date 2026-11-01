@@ -37,6 +37,7 @@ export type {
 export {
   compareBySlotThenDefId,
   isTriggerReady,
+  isUltimateUsable,
   multiHitTickOffsets,
   orderActiveInstances,
   planFires,
