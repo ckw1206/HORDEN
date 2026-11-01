@@ -91,7 +91,9 @@ export function createUpgradeApplicationState(
   init: UpgradeApplicationInit,
 ): UpgradeApplicationState {
   const base: StatBase =
-    init.baseMaxHealth === undefined ? { ...init.base } : { maxHealthFlat: init.baseMaxHealth, ...init.base };
+    init.baseMaxHealth === undefined
+      ? { ...init.base }
+      : { maxHealthFlat: init.baseMaxHealth, ...init.base };
   return {
     slots: init.slots,
     appliedCounts: init.appliedCounts ?? [],

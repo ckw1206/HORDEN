@@ -18,7 +18,14 @@ import type { LevelUpState } from "@/sim/progression";
 
 interface Harness {
   ctx: LevelUpContext;
-  phase: "BOOTSTRAP" | "RUN_ACTIVE" | "LEVEL_UP" | "PAUSED" | "BOSS_INTRO" | "REGION_TRANSITION" | "RUN_RESULTS";
+  phase:
+    | "BOOTSTRAP"
+    | "RUN_ACTIVE"
+    | "LEVEL_UP"
+    | "PAUSED"
+    | "BOSS_INTRO"
+    | "REGION_TRANSITION"
+    | "RUN_RESULTS";
   offeredLevels: number[];
   offered: number;
 }

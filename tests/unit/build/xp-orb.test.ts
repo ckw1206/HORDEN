@@ -66,7 +66,13 @@ describe("sim/progression xp-orb", () => {
   it("R-9.4: an orb inside the magnet radius is pulled at MAGNET_PULL_SPEED_MPS per tick", () => {
     const player = { x: 0, y: 0, z: 0 };
     // An orb just inside the magnet radius (2.5 m), on +x.
-    const orb: OrbState = { value: 3, magnetState: "idle", x: PICKUP_RADIUS_BASE_M - 0.1, y: 0, z: 0 };
+    const orb: OrbState = {
+      value: 3,
+      magnetState: "idle",
+      x: PICKUP_RADIUS_BASE_M - 0.1,
+      y: 0,
+      z: 0,
+    };
     const result = stepOrbMagnetAndPickup(orb, player.x, player.z, 0, DT);
     expect(orb.magnetState).toBe("pulled");
     expect(orb.x).toBeCloseTo(PICKUP_RADIUS_BASE_M - 0.1 - MAGNET_PULL_SPEED_MPS * DT);
@@ -80,7 +86,13 @@ describe("sim/progression xp-orb", () => {
     // OUTSIDE the pickup radius but INSIDE the magnet radius. A single pull
     // step (14/60 ≈ 0.233 m) carries it inside the collection radius, so it is
     // collected the SAME tick. Under "test collection first" it would not be.
-    const orb: OrbState = { value: 3, magnetState: "idle", x: PICKUP_RADIUS_BASE_M + 0.1, y: 0, z: 0 };
+    const orb: OrbState = {
+      value: 3,
+      magnetState: "idle",
+      x: PICKUP_RADIUS_BASE_M + 0.1,
+      y: 0,
+      z: 0,
+    };
     const collected = stepOrbMagnetAndPickup(orb, player.x, player.z, 0, DT, 1.5);
     expect(orb.magnetState).toBe("pulled");
     expect(orb.x).toBeLessThan(PICKUP_RADIUS_BASE_M);
@@ -89,7 +101,13 @@ describe("sim/progression xp-orb", () => {
 
   it("R-9.4: an orb outside the magnet radius is not pulled and not collected", () => {
     const player = { x: 0, y: 0, z: 0 };
-    const orb: OrbState = { value: 3, magnetState: "idle", x: PICKUP_RADIUS_BASE_M + 5, y: 0, z: 0 };
+    const orb: OrbState = {
+      value: 3,
+      magnetState: "idle",
+      x: PICKUP_RADIUS_BASE_M + 5,
+      y: 0,
+      z: 0,
+    };
     const collected = stepOrbMagnetAndPickup(orb, player.x, player.z, 0, DT);
     expect(orb.magnetState).toBe("idle");
     expect(orb.x).toBe(PICKUP_RADIUS_BASE_M + 5);

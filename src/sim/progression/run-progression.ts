@@ -186,13 +186,7 @@ export function stepOrbCollection(
   const orbs = run.orbs;
   for (let i = 0; i < orbs.length; i += 1) {
     const orb = orbs[i]!;
-    const collected = stepOrbMagnetAndPickup(
-      orb,
-      run.playerX,
-      run.playerZ,
-      pickupRadiusPct,
-      dt,
-    );
+    const collected = stepOrbMagnetAndPickup(orb, run.playerX, run.playerZ, pickupRadiusPct, dt);
     if (collected) {
       collectedXp += orb.value;
     } else {

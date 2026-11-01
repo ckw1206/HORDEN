@@ -74,3 +74,22 @@ export const REROLLS_BASE = 0;
 
 /** `R-9.10` — the base banish budget for a run. */
 export const BANISHES_BASE = 0;
+
+/**
+ * `R-9.5` — the XP threshold table, **materialised at load** (`05` §2.6: "a
+ * precomputed integer table at content load — `Math.pow` is not called at
+ * runtime, R-16.6"). Index `L` is the XP required to advance from level `L` to
+ * `L+1`; index 0 is unused and the last row (`PLAYER_LEVEL_CAP`) is never
+ * consulted (`R-9.6`).
+ *
+ * The values are `floor(8 × L^1.55 + 5 × L)` for `L = 1..50`, computed once here
+ * rather than at runtime, because `sim` may not call `Math.pow` (R-16.6's lint
+ * allow-list). The formula is cited, not restated: this array **is** the
+ * materialised table `05` §2.6 describes. Raised as a concern: its eventual home
+ * is `content/balance`, which does not exist yet.
+ */
+export const XP_CURVE: readonly number[] = Object.freeze([
+  0, 13, 33, 58, 88, 121, 158, 198, 240, 286, 333, 384, 436, 491, 548, 607, 668, 731, 795, 862, 931,
+  1001, 1073, 1147, 1222, 1299, 1378, 1458, 1540, 1623, 1708, 1794, 1882, 1971, 2061, 2153, 2247,
+  2341, 2437, 2535, 2633, 2733, 2834, 2937, 3041, 3146, 3252, 3359, 3468, 3578, 3689,
+]);

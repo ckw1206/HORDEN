@@ -40,7 +40,14 @@ import { LEVEL_UP_GRACE_TICKS } from "./constants";
  */
 export interface LevelUpContext {
   /** Read the current session phase (R-1.14). */
-  getPhase(): "BOOTSTRAP" | "RUN_ACTIVE" | "LEVEL_UP" | "PAUSED" | "BOSS_INTRO" | "REGION_TRANSITION" | "RUN_RESULTS";
+  getPhase():
+    | "BOOTSTRAP"
+    | "RUN_ACTIVE"
+    | "LEVEL_UP"
+    | "PAUSED"
+    | "BOSS_INTRO"
+    | "REGION_TRANSITION"
+    | "RUN_RESULTS";
   /** Set the session phase (R-1.14). */
   setPhase(
     phase:

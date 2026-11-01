@@ -5,11 +5,7 @@ import {
   PASSIVE_LEVEL_MAX,
   SPECIAL_LEVEL_MAX,
 } from "@/content/upgrades";
-import {
-  ABILITY_LEVEL_MAX,
-  ABILITY_LEVEL_MAX_EVOLVED,
-  cinderBolt,
-} from "@/content/abilities";
+import { ABILITY_LEVEL_MAX, ABILITY_LEVEL_MAX_EVOLVED, cinderBolt } from "@/content/abilities";
 import { maxLevelForCategory } from "@/content/registry";
 import { createStartingLoadout } from "@/sim/abilities";
 import { applyUpgrade, createUpgradeApplicationState } from "@/sim/upgrades";
@@ -50,12 +46,18 @@ describe("R-10.8 level caps", () => {
     });
     // Apply the attribute up to its cap.
     for (let i = 0; i < ATTRIBUTE_LEVEL_MAX; i += 1) {
-      applyUpgrade(state, attrMaxHealth, { upgradeDefId: attrMaxHealth.id, selectionId: selection++ });
+      applyUpgrade(state, attrMaxHealth, {
+        upgradeDefId: attrMaxHealth.id,
+        selectionId: selection++,
+      });
     }
     expect(state.modifiers).toHaveLength(ATTRIBUTE_LEVEL_MAX);
 
     // The next application is at the cap: a no-op (R-10.8, R-10.6).
-    applyUpgrade(state, attrMaxHealth, { upgradeDefId: attrMaxHealth.id, selectionId: selection++ });
+    applyUpgrade(state, attrMaxHealth, {
+      upgradeDefId: attrMaxHealth.id,
+      selectionId: selection++,
+    });
     expect(state.modifiers).toHaveLength(ATTRIBUTE_LEVEL_MAX);
   });
 });

@@ -1,10 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  createRunProgression,
-  spawnXpOrbs,
-  stepOrbCollection,
-  xpToNext,
-} from "@/sim/progression";
+import { createRunProgression, spawnXpOrbs, stepOrbCollection, xpToNext } from "@/sim/progression";
 import { PICKUP_RADIUS_BASE_M } from "@/sim/progression";
 import { TICKS_PER_SECOND } from "@/core/time";
 
