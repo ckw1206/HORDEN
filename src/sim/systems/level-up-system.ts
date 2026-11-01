@@ -108,6 +108,11 @@ function emitLevelUpOffered(sim: Sim, run: RunProgression, defs: readonly Upgrad
  * `R-10.11`/`R-9.10`/`R-9.13` — the production application seam: route one
  * level-up outcome to its rule owner.
  *
+ * Every outcome is a member of {@link LevelUpSelection}, and each has one
+ * handler in {@link LEVEL_UP_OUTCOME_HANDLERS} — a total `Record` over the
+ * union's own `kind`, not a `switch`/comparison chain (the NS-1 pattern from
+ * `sim/upgrades/apply.ts`: a missing member is a compile error).
+ *
  * - `apply` resolves the selected `UpgradeDef` and runs `R-10.11`'s
  *   `applyUpgrade` on a state built from the run's **persistent** core
  *   (`appliedCounts`, `appliedSelections`, `modifiers`, `nextModifierId`), so
@@ -126,16 +131,15 @@ export function applyLevelUpSelection(
   run: RunProgression,
   selection: LevelUpSelection,
 ): void {
-  if (selection.kind === "discard") {
-    discardLevelUp(run);
-    return;
-  }
-  if (selection.kind === "skip") {
-    // R-9.10: the skip Essence award is a later milestone; the level is consumed
-    // regardless. Declared no-op, not a silent one.
-    return;
-  }
+  LEVEL_UP_OUTCOME_HANDLERS[selection.kind](sim, run, selection);
+}
 
+/** Apply `R-10.11`: resolve the def and mutate the run's persistent core. */
+function applySelectedUpgrade(
+  sim: Sim,
+  run: RunProgression,
+  selection: { readonly kind: "apply"; readonly upgradeDefId: string },
+): void {
   const def = UPGRADE_BY_ID.get(selection.upgradeDefId);
   if (def === undefined) return;
   const slots = abilitySlotsFor(sim.world);
@@ -156,9 +160,33 @@ export function applyLevelUpSelection(
   applyUpgrade(state, def, { upgradeDefId: def.id, selectionId: nextLevelUpSelectionId(sim) });
 
   // The state's live arrays are the run's arrays (passed by reference above);
-  // copy the scalars back so the run's persistent core matches what applied.
+  // copy the scalar back so the run's persistent core matches what applied.
   run.nextModifierId = state.nextModifierId;
 }
+
+/**
+ * The outcome dispatch, keyed by `LevelUpSelection["kind"]` (the union's own
+ * discriminator, so a missing member is a compile error). `skip` is the declared
+ * `R-9.10` no-op of this milestone.
+ */
+const LEVEL_UP_OUTCOME_HANDLERS: Record<
+  LevelUpSelection["kind"],
+  (sim: Sim, run: RunProgression, selection: LevelUpSelection) => void
+> = {
+  apply: (sim, run, selection) =>
+    applySelectedUpgrade(
+      sim,
+      run,
+      selection as { readonly kind: "apply"; readonly upgradeDefId: string },
+    ),
+  skip: () => {
+    // R-9.10: the skip Essence award is a later milestone; the level is consumed
+    // regardless. A declared no-op, not a silent one.
+  },
+  discard: (_sim, run) => {
+    discardLevelUp(run);
+  },
+};
 
 /**
  * A per-run unique selection id for the `R-10.11` idempotence guard. It is

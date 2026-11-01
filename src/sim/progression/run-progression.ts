@@ -201,6 +201,15 @@ function emitXpAwarded(
  * level-up is **discarded**. The queue is cleared, the FSM returns to `LU_IDLE`
  * and the banked XP toward an unearned level is not applied (it dies with the
  * run, R-9.7). The caller then advances the session to `RUN_RESULTS`.
+ *
+ * **Reachability (task 51, honest statement).** `R-9.13` keys on `RUN_RESULTS`,
+ * and **nothing in `src/` sets that phase yet** — verified by `grep -rn
+ * "RUN_RESULTS" src`: every hit is a type member, a mask bit, or a comment; no
+ * assignment exists. The run-ending transition (health reaching zero →
+ * `RUN_RESULTS`) is the M5 death/results milestone's. So this discard is
+ * unit-testable but **unreachable in production until M5 lands**. It is not
+ * "working"; it is wired and waiting. The `LevelUpSystem` observes the discard
+ * the tick the phase is `RUN_RESULTS`, so M5 needs only to set the phase.
  */
 export function discardLevelUp(run: RunProgression): void {
   run.pendingLevelCount = 0;
