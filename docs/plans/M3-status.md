@@ -589,3 +589,75 @@ says so, in a line that names the test that proves it.
 **The lesson inverts my earlier framing:** the repository does not lack a check for "is this supposed to be
 hashed?" — **it lacked one for *state held outside the store set*.** T50 added precisely that, and this row
 shows the store-set gap was already covered.
+
+---
+
+## T51 landed at `7270534` — the blocker is closed and verified
+
+**Integrated gate:** lint **0** · typecheck **0** · **109 files / 904 tests** · determinism **36** ·
+depcruise **0** · build **0**.
+
+### The fix is structural, not a patch
+
+Reviewer 93's blocker was that `applyUpgrade` was unreachable: `LevelUpContext.applySelection` was
+**optional** and the production context omitted it, so `LU_APPLY` — *a state whose entire meaning is "apply
+the selection"* — was a silent no-op.
+
+**T51 made `applySelection` REQUIRED** (`applySelection(run, selection): void`, no `?`) and supplied it in the
+production context (`level-up-system.ts:233`). **A future context cannot omit it and still compile.**
+
+**I verified it the way this milestone requires** — by restoring the pre-fix no-op:
+
+```
+applySelection: () => {},   // MUTATED: the pre-fix no-op
+× R-9.13: a level-up queued while the run has ended is discarded
+× R-10.11/R-9.8: a selection delivered to the registered system applies the upgrade to the run
+× R-10.11: two distinct selections through the system accumulate on the run
+Tests  3 failed
+```
+
+**The regression test fails against the exact defect it was written for.** That is the acceptance criterion I
+set, and it is met.
+
+### T51 handled `R-9.13` the right way
+
+It found that `R-9.13`'s discard keys on `RUN_RESULTS` **and nothing in `src/` sets that phase**, then:
+
+- **documented the unreachability in `discardLevelUp`'s doc rather than implying it works**;
+- **did not invent the run-ending transition**, because the `health <= 0 → RUN_RESULTS` edge is **M5's**;
+- **flagged that `05` §3.5 should carry the same note**, and that the doc is outside its write scope.
+
+**That is §8's escalation path used correctly** — smallest reversible option, plus naming the doc amendment it
+could not make.
+
+---
+
+## An operational incident I caused, and how it was found
+
+**After merging T51 the gate went red: `lint=1`, `typecheck=1`, `depcruise=1` — with
+`Cannot find module '…/node_modules/eslint/bin/eslint.js'`.**
+
+**The cause was my own cleanup.** To clear a branch-name collision I removed the old M2 review worktrees
+(`HORDEN.wt/m2-review-3-91/…`). **The main checkout's `node_modules` symlinks pointed *into* that worktree** —
+pnpm had linked them there — so deleting it broke eight packages: `eslint`, `typescript`, `vite`, `vitest`,
+`prettier`, `dependency-cruiser`, and two eslint plugins.
+
+```
+BROKEN: node_modules/eslint -> ../../HORDEN.wt/m2-review-3-91/node_modules/.pnpm/eslint@8.57.1/...
+```
+
+**Fixed** with `CI=true pnpm install --frozen-lockfile` (the `CI=true` is required — pnpm aborts a modules
+purge without a TTY).
+
+### Why this is worth recording
+
+**The failure was invisible until a command ran.** `git merge` reported success; the code was correct; and
+**`test`, `determinism` and `build` all still exit 0** — only `lint`, `typecheck` and `depcruise` broke,
+because only *their* binaries lived in the removed worktree.
+
+**If I had verified with `pnpm run test` alone, I would have merged a broken toolchain and never known.**
+That is `AGENTS.md` §6's *"a tool call that returned success is not a verified effect"* and §9's reason for
+running the **whole** command set rather than the subset a change appears to touch.
+
+**It is also the fifth time in this session that my own instrument — not the code — was the defect:** three
+invalid probes, and now a cleanup that silently disabled three of the six gate commands.
