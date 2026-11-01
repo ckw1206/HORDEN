@@ -19,7 +19,7 @@
  * allocation on the hot path, no key-order dependence.
  */
 
-import { moveTowards, type Vec3 } from "@/core/math";
+import { moveTowards } from "@/core/math";
 import {
   MAGNET_PULL_SPEED_MPS,
   MAGNET_RADIUS_MULT,
@@ -91,29 +91,33 @@ function distanceXZ(ax: number, az: number, bx: number, bz: number): number {
  * `1 / TICKS_PER_SECOND`).
  *
  * The pull is a straight line at `MAGNET_PULL_SPEED_MPS`, with no orbit and no
- * deceleration (`R-9.4`). The collection test uses the distance **after** the
- * pull, which is what makes an orb pulled onto the player collect the same tick.
+ * deceleration (`R-9.4`). Collection is on the XZ plane (`R-9.2`), so only the
+ * player's XZ position is needed — passed as scalars so no `Vec3` is allocated
+ * on the per-tick path (`AGENTS.md` §4). The collection test uses the distance
+ * **after** the pull, which is what makes an orb pulled onto the player collect
+ * the same tick.
  */
 export function stepOrbMagnetAndPickup(
   orb: OrbState,
-  player: Vec3,
+  playerX: number,
+  playerZ: number,
   pickupRadiusPct: number,
   dt: number,
   magnetRadiusMult: number = MAGNET_RADIUS_MULT,
 ): boolean {
   const magnet = effectivePickupRadius(pickupRadiusPct) * magnetRadiusMult;
-  const beforeDistance = distanceXZ(orb.x, orb.z, player.x, player.z);
+  const beforeDistance = distanceXZ(orb.x, orb.z, playerX, playerZ);
 
   // R-9.4: pull first, when the orb is inside the magnet radius.
   if (beforeDistance <= magnet) {
     const step = MAGNET_PULL_SPEED_MPS * dt;
-    orb.x = moveTowards(orb.x, player.x, step);
-    orb.z = moveTowards(orb.z, player.z, step);
+    orb.x = moveTowards(orb.x, playerX, step);
+    orb.z = moveTowards(orb.z, playerZ, step);
     orb.magnetState = "pulled";
   }
 
   // R-9.4: the collection test runs AFTER the pull, on the post-pull distance.
   const pickup = effectivePickupRadius(pickupRadiusPct);
-  const afterDistance = distanceXZ(orb.x, orb.z, player.x, player.z);
+  const afterDistance = distanceXZ(orb.x, orb.z, playerX, playerZ);
   return afterDistance <= pickup;
 }

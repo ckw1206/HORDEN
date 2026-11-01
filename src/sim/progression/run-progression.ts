@@ -29,7 +29,7 @@ import type { GameEvent } from "@/core/events";
 import type { AppliedUpgradeCount } from "@/sim/upgrades";
 import { PLAYER_LEVEL_CAP, XP_ORB_VALUE_TO_ESSENCE } from "./constants";
 import { xpToNext } from "./xp-curve";
-import type { OrbState } from "./xp-orb";
+import { dropCountFor, orbValueAtSpawn, stepOrbMagnetAndPickup, type OrbState } from "./xp-orb";
 
 /** `R-9.8` — the level-up sub-FSM's state (`05` §3.1). */
 export type LevelUpState = "LU_IDLE" | "LU_GRACE" | "LU_PRESENT" | "LU_APPLY" | "LU_EXIT";
@@ -145,4 +145,62 @@ export function discardLevelUp(run: RunProgression): void {
   run.pendingLevelCount = 0;
   run.levelUpState = "LU_IDLE";
   run.graceTicksElapsed = 0;
+}
+
+/**
+ * `R-9.1`/`R-9.3` — create `dropCount` XP orbs for a death at (`x`,`z`). Each
+ * orb's value is the tier's base multiplied by the region multiplier at spawn
+ * (`R-9.1`). `dropCount` defaults to 1 (`R-9.3`). The orbs are appended to the
+ * run's list; the caller (the reward step, `R-5.14` step 4) is the death path.
+ */
+export function spawnXpOrbs(
+  run: RunProgression,
+  tier: string,
+  regionIndex: number,
+  dropCount: number | undefined,
+  x: number,
+  z: number,
+): void {
+  const value = orbValueAtSpawn(tier, regionIndex);
+  const count = dropCountFor(dropCount);
+  for (let i = 0; i < count; i += 1) {
+    run.orbs.push({ value, magnetState: "idle", x, y: 0, z });
+  }
+}
+
+/**
+ * `R-9.4`/`R-9.7` — advance one tick of orb movement and collection (`05` §2.3,
+ * §2.4). Each orb is visited in **ascending list index** (`R-2.11`); the magnet
+ * is evaluated before the collection test (`R-9.4`); collected orbs are removed
+ * and their values summed into **one** award for the tick (`05` §2.4 step 4), so
+ * a multi-orb tick crosses at most the thresholds the summed XP warrants.
+ */
+export function stepOrbCollection(
+  run: RunProgression,
+  pickupRadiusPct: number,
+  dt: number,
+  emit?: EmitEvent,
+): void {
+  let collectedXp = 0;
+  let write = 0;
+  const orbs = run.orbs;
+  for (let i = 0; i < orbs.length; i += 1) {
+    const orb = orbs[i]!;
+    const collected = stepOrbMagnetAndPickup(
+      orb,
+      run.playerX,
+      run.playerZ,
+      pickupRadiusPct,
+      dt,
+    );
+    if (collected) {
+      collectedXp += orb.value;
+    } else {
+      orbs[write] = orb;
+      write += 1;
+    }
+  }
+  orbs.length = write;
+
+  if (collectedXp > 0) awardXp(run, collectedXp, emit);
 }

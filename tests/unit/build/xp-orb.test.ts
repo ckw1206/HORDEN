@@ -67,7 +67,7 @@ describe("sim/progression xp-orb", () => {
     const player = { x: 0, y: 0, z: 0 };
     // An orb just inside the magnet radius (2.5 m), on +x.
     const orb: OrbState = { value: 3, magnetState: "idle", x: PICKUP_RADIUS_BASE_M - 0.1, y: 0, z: 0 };
-    const result = stepOrbMagnetAndPickup(orb, player, 0, DT);
+    const result = stepOrbMagnetAndPickup(orb, player.x, player.z, 0, DT);
     expect(orb.magnetState).toBe("pulled");
     expect(orb.x).toBeCloseTo(PICKUP_RADIUS_BASE_M - 0.1 - MAGNET_PULL_SPEED_MPS * DT);
     // One step inward from 2.4 ends at 2.167, inside the pickup radius (2.5).
@@ -81,7 +81,7 @@ describe("sim/progression xp-orb", () => {
     // step (14/60 ≈ 0.233 m) carries it inside the collection radius, so it is
     // collected the SAME tick. Under "test collection first" it would not be.
     const orb: OrbState = { value: 3, magnetState: "idle", x: PICKUP_RADIUS_BASE_M + 0.1, y: 0, z: 0 };
-    const collected = stepOrbMagnetAndPickup(orb, player, 0, DT, 1.5);
+    const collected = stepOrbMagnetAndPickup(orb, player.x, player.z, 0, DT, 1.5);
     expect(orb.magnetState).toBe("pulled");
     expect(orb.x).toBeLessThan(PICKUP_RADIUS_BASE_M);
     expect(collected).toBe(true);
@@ -90,7 +90,7 @@ describe("sim/progression xp-orb", () => {
   it("R-9.4: an orb outside the magnet radius is not pulled and not collected", () => {
     const player = { x: 0, y: 0, z: 0 };
     const orb: OrbState = { value: 3, magnetState: "idle", x: PICKUP_RADIUS_BASE_M + 5, y: 0, z: 0 };
-    const collected = stepOrbMagnetAndPickup(orb, player, 0, DT);
+    const collected = stepOrbMagnetAndPickup(orb, player.x, player.z, 0, DT);
     expect(orb.magnetState).toBe("idle");
     expect(orb.x).toBe(PICKUP_RADIUS_BASE_M + 5);
     expect(collected).toBe(false);
@@ -99,7 +99,7 @@ describe("sim/progression xp-orb", () => {
   it("R-9.2: an orb already within pickupRadius is collected", () => {
     const player = { x: 0, y: 0, z: 0 };
     const orb: OrbState = { value: 3, magnetState: "idle", x: 1, y: 0, z: 0 };
-    const collected = stepOrbMagnetAndPickup(orb, player, 0, DT);
+    const collected = stepOrbMagnetAndPickup(orb, player.x, player.z, 0, DT);
     expect(collected).toBe(true);
   });
 
