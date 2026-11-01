@@ -49,6 +49,7 @@ replayed to the same hash."*
 | **T46** | Evolutions; ultimate; summons | **DONE — merged `0d766d7`** |
 | **T48** | Connect the run's progression to the `R-16.5` hash | **DONE — merged `2eb14d2`** |
 | **T49** | Fold the ability slot arrays into the hash (`04` §1672 remainder) | **DONE — merged `6bc4860`** |
+| **T50** | Fold the `Summon` store + the design-vs-fold agreement check | **DONE — merged `4dc66de`** |
 | T47 | In-run persistence + replay to the same hash; the gate artifact | pending T46 |
 
 ---
@@ -495,3 +496,60 @@ channel the hash cannot see.**
 excluded. **The lesson is that this repository has no check for "is this state supposed to be hashed?"**,
 so it is found by hand, one instance per milestone. **T50 both closes the summon instance and adds that
 check**: a test that every `=hashed` field in `02`'s list is reachable from `stateHash`.
+
+
+---
+
+## T50 landed at `4dc66de` — the third instance closed, and the check that finds the fourth
+
+**Integrated gate:** lint **0** · typecheck **0** · **109 files / 900 tests** · determinism **36** ·
+depcruise **0** · build **0**.
+
+### The check is the deliverable
+
+T50 delivered **two** things: the `Summon` store at `world.stores.byName` (entity-index-keyed, migrated off
+T46's handle-keyed registry), **and** the check that would have found all three instances without a human
+noticing:
+
+```
+R-16.5: every store the design marks =hashed is in the fold order
+R-16.5: no store is folded that the design does not declare in 02 §4.4
+R-16.5: every store the world builds is fold-ordered and present in stores.byName
+```
+
+**I verified the check can fail** by removing `"Summon"` from the fold order — **5 tests go red, three of
+them the new agreement check**, plus the golden tape and its replay. **That is the difference between fixing
+an instance and fixing the class.**
+
+### Why this matters more than the fix
+
+**Three instances were found by hand, one per task, each by a different worker noticing.** That is a process
+that works only while someone is looking. **The check converts "notice it" into "it fails the build"** —
+`AGENTS.md` §3's *"a rule with no check is a rule that will be dropped silently"* applied to the hash itself.
+
+### What T50 disclosed honestly
+
+- **`02` §4.4's `Summon` row is `(ownerHandle, purpose)`, but the implementation also carries
+  `lifetimeRemainingTicks`** — which the design assigns to a **`Lifetime` store that is not built.** T50
+  did **not** amend the design (outside its scope) and **did not hash the extra field** (the design hashes
+  only the two named). **Recorded for the doc owner**, and it is the same shape as C-7: a design member
+  that does not exist, so an implementer must either invent it or leave the rule partly unmet.
+- **It regenerated `golden.bin` and the two M2 evidence JSONs**, per `14` §6.5, and **reviewed the diff** to
+  confirm only `hash` values changed. It also offered the alternative — re-running `pnpm feel --lab` in a
+  browser — if I preferred the evidence be rewritten only by the browser tool. **Adding a store to the fold
+  changes every hash; that is the rule change's observable effect, not convenience.**
+
+### The side-channel audit, now on record
+
+| State | Where it lived | In the hash? | Status |
+|---|---|---|---|
+| run progression | `WeakMap` → `World` | ✅ | T48 |
+| ability slots | `WeakMap` → `World` | ✅ | T49 |
+| summons | handle-keyed registry → `stores.byName` | ✅ | **T50** |
+| `targetOracleByWorld` | `WeakMap`, holds a **function** | n/a — not state | correct as-is |
+| `Projectile`, `StatusEffects` | `stores.byName` | ❌ **not hashable** | **open — `02` §4.4 lists both as `=hashed`** |
+
+**That last row is the fourth instance, and T50 found it while writing the check** — it noted
+*"Projectile/StatusEffects remain non-hashable open items."* **The check T50 added does not yet cover them,
+because they lack the `{slots(), get()}` shape the fold requires.** This is the next task, and the check is
+what surfaced it.
