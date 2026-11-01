@@ -81,3 +81,79 @@ across a layer boundary are declared at or below the lowest layer that produces 
 the closed sets to `core` so there is one declaration, not two that can drift. **A duplicated closed set is
 exactly the "two copies of one rule" defect that cost M2 four rounds** — today both copies agree, and nothing
 checks that they still do.
+
+
+---
+
+## C-5 — `R-10.5`'s sentence is ambiguous; `04` §8.2 is the owner and settles it
+
+**Raised by T44, adjudicated by me against both texts. T44's reading is CONFIRMED.**
+
+**The two texts:**
+
+- **`R-10.5` (rulebook):** *"…draw uniform `u ∈ [0,1)` from `STREAM_CHOICE`, **walk the cumulative
+  distribution in ascending `upgradeDefId`**, take the first tier whose cumulative ≥ u, then within that
+  tier draw uniformly among its eligible upgrades by ascending id."*
+- **`04` §8.2 step 4b (the algorithm's declared owner):** *"walk **tiers in ascending tier order**
+  (Common→Rare→Epic→Legendary) accumulating `p(t)` until cumulative ≥ `u`"*, and **step 4c**: *"within the
+  chosen tier, build its eligible members **sorted by ascending `upgradeDefId`**."*
+
+**The defect in `R-10.5`:** it says *"walk the cumulative distribution in ascending `upgradeDefId`"* and then
+*"take the first **tier**"*. **A cumulative distribution over `upgradeDefId` has no tiers in it** — the two
+clauses describe different walks. The phrase *"in ascending `upgradeDefId`"* has been attached to the wrong
+step; it belongs to 4c, where `R-10.5`'s own next clause puts it again (*"by ascending id"*), stating it
+twice for the within-tier walk and never once for the tier walk.
+
+**Adjudication: T44's implementation is correct.** Reasons, in precedence order (`§1`):
+
+1. **`04` §8.2 is the declared owner of the `generateOffers` algorithm**, and its step 4b is **unambiguous**
+   (*"ascending tier order (Common→Rare→Epic→Legendary)"*). §1's rule is *"the owner wins and the consumers
+   conform"*, and `R-10.5` is here a **consumer** of an algorithm `04` owns.
+2. **`R-10.5` read literally is not implementable** — the walk it names cannot produce a tier.
+3. **This is not a number**, so §1's *"the rulebook wins on every number"* does not reach it. `R-10.5`'s
+   numbers (uniform `u`, remove-and-repeat) are all honoured exactly.
+
+**T44 also resolved a second `R-10.5` reading correctly:** within-tier, the draw is weighted by the `R-10.13`
+synergy scalar `s(u) ∈ {1, 1.5}` (4c), not plain-uniform as the word *"uniformly"* alone suggests. **A plain
+uniform draw would make `R-10.13` unobservable** — the synergy multiplier could never affect an outcome —
+so `04` §8.2 is the only self-consistent reading.
+
+**Both orderings are protected by separate mutation-proving tests.** **Owner action:** amend `R-10.5` to
+match `04` §8.2 — move *"in ascending `upgradeDefId`"* from the tier walk to the within-tier walk, and state
+the tier order.
+
+---
+
+## C-6 — the balance constants have no declared home
+
+**Raised by T44.** `R-10.3`'s weights, `FORTUNE_WEIGHT_COEF`, `SYNERGY_WEIGHT_MULT` and `CHOICE_COUNT` have
+**no existing declaration site**, and `content/upgrades/constants.ts`'s own note says balance constants belong
+in **`content/balance`** — which **does not exist.**
+
+**T44's resolution, which I accept:** declare them once in `src/sim/upgrades/constants.ts`, **each cited to
+its rule ID, with no number restated at a use site.** **The eventual home is `content/balance`; moving them
+is a separate change** — creating that directory inside this task would be §5 scope creep.
+
+**Owner action:** decide whether `content/balance` is created (and by which milestone).
+
+---
+
+## C-7 — `R-9.11` tier (3) is blocked, and `05` §4.6 claims it always succeeds
+
+**Raised by T44, extending C-3.** `05` §4.6 claims the offer screen **always** has `CHOICE_COUNT` entries.
+**That claim depends on `fallback_essence`, which does not exist.**
+
+T44 implements tiers (1) and (2) and reports the remainder in `OfferResult.unfilled`. **With the shipped
+catalogue the shortfall cannot occur** — uncapped attributes exist from run start — **but the honest
+degenerate result differs from `05` §4.6's unconditional claim.**
+
+**This is now a three-way dependency, and I am recording it as a gate-relevant gap:**
+
+| Claim | Depends on | Status |
+|---|---|---|
+| `R-9.11`'s three-tier ladder | `fallback_essence` | **tier 3 unimplemented** |
+| `05` §4.6's "always `CHOICE_COUNT`" | `fallback_essence` | **not guaranteed in the degenerate case** |
+| `11` §5.4's `essence` effect member | a design decision | **`[NEW — see Deferred]`** |
+
+**The chain terminates in one deferred design member.** **Owner action: define the `essence` effect member**
+— that single decision unblocks all three.
