@@ -14,7 +14,7 @@ export const flameCore: UpgradeDef = {
   category: "Passive",
   rarity: "Epic",
   maxLevel: 8,
-  compatibleTags: ["element:fire", "any"],
+  compatibleTags: ["any"],
   synergyTags: ["element:fire", "dot"],
   prerequisites: [],
   excludes: [],

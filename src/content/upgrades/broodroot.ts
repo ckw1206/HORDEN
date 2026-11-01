@@ -15,7 +15,7 @@ export const broodroot: UpgradeDef = {
   category: "Passive",
   rarity: "Epic",
   maxLevel: 8,
-  compatibleTags: ["element:earth", "any"],
+  compatibleTags: ["any"],
   synergyTags: ["summon", "sustain"],
   prerequisites: [],
   excludes: [],

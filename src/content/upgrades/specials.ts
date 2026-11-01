@@ -16,7 +16,7 @@ export const evoInfernoMaelstromUpgrade: UpgradeDef = {
   category: "Special",
   rarity: "Legendary",
   maxLevel: 1,
-  compatibleTags: ["element:fire", "any"],
+  compatibleTags: ["any"],
   synergyTags: ["element:fire", "area", "dot"],
   prerequisites: [],
   excludes: [],
