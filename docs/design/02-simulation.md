@@ -87,6 +87,7 @@ The `World` is a plain data aggregate. It holds:
 | `budget` | `SpawnBudgetState` | spawn accumulator (R-11.12, R-11.13) |
 | `input` | `InputFrame` | the latched frame for this frame's ticks (R-14.6) |
 | `queues` | `DeferredQueues` | damage, spawn, destroy, event queues (§5.4, §9) |
+| `progression` | `RunProgression` | the run-scoped progression state (`05` §1.1): level (R-9.6), XP (R-9.7), the level-up queue/FSM (R-9.8), the `R-10.11` applied-count map, the live XP orbs (R-9.2). Hashed at `R-16.5` step 4 (§7.4) |
 | `contentVersion` | `string` | folded into the hash seed (R-16.8) |
 
 ### 2.3 Dependency-injection seams, and why each is injected rather than global
@@ -400,14 +401,14 @@ Per R-16.5, `stateHash` is a 64-bit FNV-1a (or xxHash64) over, **in this order**
 2. every component store, in ascending entity-index order (R-2.11), hashing **only fields declared `=hashed`**;
 2b. `world.budget.budget` — the spawn accumulator (R-11.12), per-tick world state feeding the next tick's spawn cadence, folded immediately after the store block;
 3. the run state: the session-phase enum (R-1.14) followed by `runTimeS` (R-1.15), `outcome` (R-1.11) and `regionIndex` (R-13) — all four are the run FSM's state, so they fold together at the enum's step, not as separate steps (R-16.5 step 3);
-4. the player level and XP;
+4. the run's progression (`world.progression`, §2.2's row): the player level (R-9.6), the banked XP (R-9.7) and the per-run applied-count map (`04` §1672, R-10.11);
 5. the four gameplay RNG stream states (`STREAM_SIM`, `STREAM_COMBAT`, `STREAM_LOOT`, `STREAM_CHOICE`).
 
 **Fields that must be `=hashed`** (this is the state that, if it diverged, would change a future tick): `Transform.pos/rotY` (not `prevPos`), `Velocity`, `Health` (all), `Player` controller/dash state, `Enemy` archetype/faction/tier, `Boss` FSM state/phaseIndex/`moveIndex`/`telegraphPhase`, `Target` `targetHandle`/`lockedAt`, `Movement.desiredDir`, `AbilityInstance` cooldown/trigger, all `Projectile` fields, `Lifetime`, `ExperiencePickup.xpValue`, `StatusEffects` instances, `Summon` (`ownerHandle`, `purpose`), `RewardTag` (`essenceValue`, `xpValue`, `tier`), `Invulnerability.untilTick`, `KnockbackState.immunityUntilTick`, `HazardVolume.tickTimer`, `Portal.chargeTicks`, spawn budget accumulator, `runTimeS`, wave/boss/stage FSM state, region index.
 
 *[amended 2026-10-31, M2.5]* This is the **intended** `=hashed` set and it stands as the rule. The fold implemented at M2 reads a subset of it: **only `Health`** among the M2 stores is folded today; `Projectile` and `StatusEffects` are declared here but not yet read, and that gap is checked, not silent (§7.4.1's closing note; `tests/determinism/combat-state-hash.test.ts`). The `=hashed` intent for those stores is retained, owed, and unweakened.
 
-*(Placement.)* R-16.5 names five ordered hash inputs and folds "the run state enum" at step 3; the non-store `World` state above is not a sixth step. `runTimeS`, `outcome` and `regionIndex` are members of that run state and fold **with** the phase enum at step 3; the wave/boss/stage FSM state is the `Boss`/`run.phase` state folded at steps 2–3. The spawn budget accumulator is the one field with no home in the enum, so it folds immediately after the store block (step 2b) — the earliest point at which it is world state rather than run FSM state. `WORLD_FIELD_PLACEMENT` in `sim/hash/hashed-fields` records each `World` member's step, and its `satisfies Record<keyof World, ...>` makes a new unclassified `World` field a type error, so the fold can never silently omit one again.
+*(Placement.)* R-16.5 names five ordered hash inputs and folds "the run state enum" at step 3; the non-store `World` state above is not a sixth step. `runTimeS`, `outcome` and `regionIndex` are members of that run state and fold **with** the phase enum at step 3; the wave/boss/stage FSM state is the `Boss`/`run.phase` state folded at steps 2–3. The spawn budget accumulator is the one field with no home in the enum, so it folds immediately after the store block (step 2b) — the earliest point at which it is world state rather than run FSM state. `world.progression` (§2.2) is `R-16.5` step 4's input; because it is a `World` member, the hash reads the run's real progression and **takes no caller-supplied progression argument** — a caller cannot hash a run without its progression by forgetting to pass one (task 48: both dev callers previously passed a hardcoded `{ level: 1, xp: 0 }`, so a run could level up 49 times without the hash moving). `WORLD_FIELD_PLACEMENT` in `sim/hash/hashed-fields` records each `World` member's step, and its `satisfies Record<keyof World, ...>` makes a new unclassified `World` field a type error, so the fold can never silently omit one again.
 
 #### 7.4.1 Store-by-store hash decision, against the §4.4 table
 

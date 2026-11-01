@@ -21,13 +21,7 @@ import type { EventKind, GameEvent } from "@/core/events";
 import type { EventSink } from "@/core/contracts";
 import type { InputFrame } from "@/core/input";
 import { SoAStore, AoSStore, STORE_STORAGE_SIDE } from "@/sim/ecs";
-import {
-  HASHED_FIELDS,
-  HASH_STORE_ORDER,
-  WORLD_FIELD_PLACEMENT,
-  stateHash,
-  type Progression,
-} from "@/sim/hash";
+import { HASHED_FIELDS, HASH_STORE_ORDER, WORLD_FIELD_PLACEMENT, stateHash } from "@/sim/hash";
 
 const NEUTRAL_INPUT: InputFrame = {
   move: { x: 0, y: 0 },
@@ -68,8 +62,11 @@ function deps(runSeed = 4242): SimDeps {
   };
 }
 
-const ZERO_PROGRESSION: Progression = { level: 1, xp: 0 };
-
+/**
+ * Task 48: `stateHash` takes no progression argument — the run's progression is
+ * the `world.progression` row (`02` §2.2). A fresh world starts at level 1 with
+ * no XP, so the hash covers that state without a caller-supplied constant.
+ */
 function freshWorld(runSeed = 4242): World {
   const sim = createSim(deps(runSeed));
   return sim.world;
@@ -124,7 +121,7 @@ describe("sim/hash stateHash over R-16.5's domain", () => {
     installPortal(b, 0, 2);
     installTransform(b, 0, 3, 1);
 
-    expect(stateHash(a, ZERO_PROGRESSION)).toBe(stateHash(b, ZERO_PROGRESSION));
+    expect(stateHash(a)).toBe(stateHash(b));
   });
 
   it("a store row missing a =hashed field is a loud failure, not a silent zero", () => {
@@ -135,7 +132,7 @@ describe("sim/hash stateHash over R-16.5's domain", () => {
     const store = new SoAStore(["pos"]);
     store.set(0, { pos: 3 });
     setStore(world, "Transform", store);
-    expect(() => stateHash(world, ZERO_PROGRESSION)).toThrow(/rotY/);
+    expect(() => stateHash(world)).toThrow(/rotY/);
   });
 
   it("two identical sims hash identically (R-16.5, R-14.8)", () => {
@@ -143,53 +140,53 @@ describe("sim/hash stateHash over R-16.5's domain", () => {
     const b = freshWorld(7);
     installTransform(a, 0, 3, 1);
     installTransform(b, 0, 3, 1);
-    expect(stateHash(a, ZERO_PROGRESSION)).toBe(stateHash(b, ZERO_PROGRESSION));
+    expect(stateHash(a)).toBe(stateHash(b));
   });
 
   it("the hash is not a constant: mutating the tick changes it", () => {
     const world = freshWorld();
-    const h0 = stateHash(world, ZERO_PROGRESSION);
+    const h0 = stateHash(world);
     world.tick += 1;
-    const h1 = stateHash(world, ZERO_PROGRESSION);
+    const h1 = stateHash(world);
     expect(h1).not.toBe(h0);
   });
 
   it("mutating a =hashed field changes the hash (R-16.5)", () => {
     const world = freshWorld();
     installTransform(world, 0, 3, 1);
-    const h0 = stateHash(world, ZERO_PROGRESSION);
+    const h0 = stateHash(world);
     const store = world.stores.byName.get("Transform") as SoAStore<string>;
     store.set(0, { pos: 99, prevPos: 1, rotY: 0, prevRotY: 0 });
-    const h1 = stateHash(world, ZERO_PROGRESSION);
+    const h1 = stateHash(world);
     expect(h1).not.toBe(h0);
   });
 
   it("mutating a non-hashed field (Transform.prevPos) does NOT change the hash", () => {
     const world = freshWorld();
     installTransform(world, 0, 3, 1);
-    const h0 = stateHash(world, ZERO_PROGRESSION);
+    const h0 = stateHash(world);
     const store = world.stores.byName.get("Transform") as SoAStore<string>;
     store.set(0, { pos: 3, prevPos: 5000, rotY: 0, prevRotY: 0 });
-    const h1 = stateHash(world, ZERO_PROGRESSION);
+    const h1 = stateHash(world);
     expect(h1).toBe(h0);
   });
 
   it("mutating a non-hashed field (Target.lastThinkTick) does NOT change the hash", () => {
     const world = freshWorld();
     installTarget(world, 0, 42, 5);
-    const h0 = stateHash(world, ZERO_PROGRESSION);
+    const h0 = stateHash(world);
     const store = world.stores.byName.get("Target") as SoAStore<string>;
     store.set(0, { targetHandle: 42, lockedAt: 10, lastThinkTick: 9999 });
-    const h1 = stateHash(world, ZERO_PROGRESSION);
+    const h1 = stateHash(world);
     expect(h1).toBe(h0);
   });
 
   it("hashes Portal.chargeTicks — the S8 store the old list omitted", () => {
     const world = freshWorld();
     installPortal(world, 0, 3);
-    const h0 = stateHash(world, ZERO_PROGRESSION);
+    const h0 = stateHash(world);
     installPortal(world, 0, 4);
-    const h1 = stateHash(world, ZERO_PROGRESSION);
+    const h1 = stateHash(world);
     expect(h1).not.toBe(h0);
   });
 
@@ -207,42 +204,55 @@ describe("sim/hash stateHash over R-16.5's domain", () => {
     descendingStore.set(0, { pos: 1, prevPos: 0, rotY: 0, prevRotY: 0 });
     setStore(descending, "Transform", descendingStore);
 
-    expect(stateHash(ascending, ZERO_PROGRESSION)).toBe(stateHash(descending, ZERO_PROGRESSION));
+    expect(stateHash(ascending)).toBe(stateHash(descending));
   });
 
-  it("level and XP are hashed (R-16.5 step 4)", () => {
+  it("level, XP and the applied-count map are hashed from world.progression (R-16.5 step 4)", () => {
+    // Task 48: the progression reaches the hash through `world.progression`, not
+    // a caller argument — mutating the row is the only way to move it.
     const world = freshWorld();
-    const h0 = stateHash(world, { level: 1, xp: 0 });
-    expect(stateHash(world, { level: 1, xp: 0 })).toBe(h0);
-    expect(stateHash(world, { level: 2, xp: 0 })).not.toBe(h0);
-    expect(stateHash(world, { level: 1, xp: 5 })).not.toBe(h0);
+    const h0 = stateHash(world);
+    expect(stateHash(world)).toBe(h0);
+
+    world.progression.level = 2;
+    expect(stateHash(world)).not.toBe(h0);
+    world.progression.level = 1;
+
+    world.progression.xpTotal = 5;
+    expect(stateHash(world)).not.toBe(h0);
+    world.progression.xpTotal = 0;
+
+    // `04` §1672: the per-run applied-count map is in the hash.
+    world.progression.appliedCounts.push({ id: "fix_upgrade", count: 1 });
+    expect(stateHash(world)).not.toBe(h0);
+    expect(h0).toBe(stateHash(freshWorld()));
   });
 
   it("the run-state enum is hashed (R-16.5 step 3)", () => {
     const world = freshWorld();
-    const h0 = stateHash(world, ZERO_PROGRESSION);
+    const h0 = stateHash(world);
     world.run.phase = "PAUSED";
-    expect(stateHash(world, ZERO_PROGRESSION)).not.toBe(h0);
+    expect(stateHash(world)).not.toBe(h0);
   });
 
   it("the four gameplay stream states are hashed; STREAM_COSMETIC is not (R-16.1)", () => {
     const world = freshWorld();
-    const h0 = stateHash(world, ZERO_PROGRESSION);
+    const h0 = stateHash(world);
 
     // Advancing the cosmetic stream may not change the hash.
     (world.rng as RngStreams).STREAM_COSMETIC.nextU32();
-    expect(stateHash(world, ZERO_PROGRESSION)).toBe(h0);
+    expect(stateHash(world)).toBe(h0);
 
     // Advancing a gameplay stream must.
     (world.rng as RngStreams).STREAM_SIM.nextU32();
-    expect(stateHash(world, ZERO_PROGRESSION)).not.toBe(h0);
+    expect(stateHash(world)).not.toBe(h0);
   });
 
   it("the content version is folded into the hash seed (R-16.8)", () => {
     const a = freshWorld();
     const b = freshWorld();
     b.contentVersion = `${a.contentVersion}-different`;
-    expect(stateHash(a, ZERO_PROGRESSION)).not.toBe(stateHash(b, ZERO_PROGRESSION));
+    expect(stateHash(a)).not.toBe(stateHash(b));
   });
 
   it("stepping the real sim twice from one seed hashes identically", () => {
@@ -250,40 +260,40 @@ describe("sim/hash stateHash over R-16.5's domain", () => {
     const b = createSim(deps(99));
     stepSimulation(a, 30, NEUTRAL_INPUT);
     stepSimulation(b, 30, NEUTRAL_INPUT);
-    expect(stateHash(a.world, ZERO_PROGRESSION)).toBe(stateHash(b.world, ZERO_PROGRESSION));
+    expect(stateHash(a.world)).toBe(stateHash(b.world));
   });
 });
 
 describe("sim/hash folds the four non-store fields 02 §7.4 names beside the enum", () => {
   it("mutating runTimeS changes the hash (R-1.15, 02 §7.4)", () => {
     const world = freshWorld();
-    const h0 = stateHash(world, ZERO_PROGRESSION);
+    const h0 = stateHash(world);
     world.run.runTimeS = 999;
-    const h1 = stateHash(world, ZERO_PROGRESSION);
+    const h1 = stateHash(world);
     expect(h1).not.toBe(h0);
   });
 
   it("mutating regionIndex changes the hash (R-13, 02 §7.4)", () => {
     const world = freshWorld();
-    const h0 = stateHash(world, ZERO_PROGRESSION);
+    const h0 = stateHash(world);
     world.run.regionIndex = 7;
-    const h1 = stateHash(world, ZERO_PROGRESSION);
+    const h1 = stateHash(world);
     expect(h1).not.toBe(h0);
   });
 
   it("mutating the run outcome changes the hash (R-1.11)", () => {
     const world = freshWorld();
-    const h0 = stateHash(world, ZERO_PROGRESSION);
+    const h0 = stateHash(world);
     world.run.outcome = "lost";
-    const h1 = stateHash(world, ZERO_PROGRESSION);
+    const h1 = stateHash(world);
     expect(h1).not.toBe(h0);
   });
 
   it("mutating the spawn budget accumulator changes the hash (R-11.12)", () => {
     const world = freshWorld();
-    const h0 = stateHash(world, ZERO_PROGRESSION);
+    const h0 = stateHash(world);
     world.budget.budget = 4242;
-    const h1 = stateHash(world, ZERO_PROGRESSION);
+    const h1 = stateHash(world);
     expect(h1).not.toBe(h0);
   });
 
@@ -292,9 +302,9 @@ describe("sim/hash folds the four non-store fields 02 §7.4 names beside the enu
     // recorded seed (with streams and content pinned) must not diverge by that
     // field alone. The seed reaches the hash through the stream states.
     const world = freshWorld();
-    const h0 = stateHash(world, ZERO_PROGRESSION);
+    const h0 = stateHash(world);
     (world.run as { runSeed: number }).runSeed = 999999;
-    expect(stateHash(world, ZERO_PROGRESSION)).toBe(h0);
+    expect(stateHash(world)).toBe(h0);
   });
 });
 

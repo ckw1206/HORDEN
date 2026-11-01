@@ -20,17 +20,19 @@
 
 import type { Prerequisite, UpgradeDef } from "@/content/upgrades";
 import type { UpgradeCategory } from "@/core/content-enums";
+import type { AppliedUpgradeCount } from "../progression/run-progression";
+
+/**
+ * One upgrade's per-run applied count (`R-10.11`'s `appliedCount` map entry).
+ * Declared with the run state (`sim/progression/run-progression`, task 48) and
+ * re-exported here so `@/sim/upgrades` remains the consumer-facing name.
+ */
+export type { AppliedUpgradeCount } from "../progression/run-progression";
 
 /** An ability the build owns, with its current level (`R-10.10` reads this). */
 export interface OwnedAbility {
   readonly id: string;
   readonly level: number;
-}
-
-/** One upgrade's per-run applied count (`R-10.11`'s `appliedCount` map entry). */
-export interface AppliedUpgradeCount {
-  readonly id: string;
-  readonly count: number;
 }
 
 /**

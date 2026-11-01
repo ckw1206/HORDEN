@@ -26,10 +26,27 @@
  */
 
 import type { GameEvent } from "@/core/events";
-import type { AppliedUpgradeCount } from "@/sim/upgrades";
 import { PLAYER_LEVEL_CAP, XP_ORB_VALUE_TO_ESSENCE } from "./constants";
 import { xpToNext } from "./xp-curve";
 import { dropCountFor, orbValueAtSpawn, stepOrbMagnetAndPickup, type OrbState } from "./xp-orb";
+
+/**
+ * One upgrade's per-run applied count (`R-10.11`'s `appliedCount` map entry).
+ *
+ * **Declared here, not in `sim/upgrades` (task 48).** It is the shape of
+ * `RunProgression.appliedCounts`, and `sim/bootstrap` now builds that row — so
+ * the type must be reachable from `run-progression` without importing the
+ * `sim/upgrades` barrel, which would close an `IR-8` cycle
+ * (`bootstrap → run-progression → upgrades → abilities → bootstrap`).
+ * `sim/upgrades/eligibility` re-exports it, so every existing consumer keeps
+ * importing it from `@/sim/upgrades`.
+ */
+export interface AppliedUpgradeCount {
+  /** The `upgradeDefId` applied (`R-10.11`). */
+  readonly id: string;
+  /** How many times it has been applied this run (`R-10.11`). */
+  readonly count: number;
+}
 
 /** `R-9.8` — the level-up sub-FSM's state (`05` §3.1). */
 export type LevelUpState = "LU_IDLE" | "LU_GRACE" | "LU_PRESENT" | "LU_APPLY" | "LU_EXIT";

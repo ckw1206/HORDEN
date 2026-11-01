@@ -23,7 +23,9 @@
  * 3. the run state: the session phase enum (`R-1.14`) followed by `runTimeS`
  *    (`R-1.15`), `outcome` (`R-1.11`) and `regionIndex` (`R-13`) — the four
  *    `run` paths the manifest declares at `"step3-run"`;
- * 4. the player level and XP (an explicit argument, not a `World` member);
+ * 4. the run's progression (`world.progression`, `02` §7.4 step 4): the player
+ *    level (`R-9.6`), the banked XP (`R-9.7`) and the `R-10.11` per-run
+ *    applied-count map (`04` §1672);
  * 5. the four gameplay RNG stream states (`STREAM_SIM`, `STREAM_COMBAT`,
  *    `STREAM_LOOT`, `STREAM_CHOICE`, indices 0–3). `STREAM_COSMETIC` (index 4)
  *    is excluded (`R-16.1`).
@@ -54,16 +56,16 @@ import {
 } from "./hashed-fields";
 
 /**
- * The player progression `R-16.5` step 4 hashes. `World` has no progression row
- * yet (`02` §2.2's world table has none, and M1's world is a player capsule with
- * no progression systems), so the level and XP reach the hash as an explicit
- * argument — the smallest reversible option (`AGENTS.md` §8) that keeps the hash
- * a pure function of its named domain.
+ * The player progression view `R-16.5` step 4 hashes, and the shape the lab
+ * recording serialises. It is the **projection** of `world.progression` (the
+ * `RunProgression` row, `02` §2.2): the hash reads the row off the world, so
+ * there is no argument a caller can forget (task 48). This type remains for the
+ * recording's JSON, which stores the level/XP pair it hashed under.
  */
 export interface Progression {
-  /** The player's current level (R-9.5). */
+  /** The player's current level (R-9.6, `RunProgression.level`). */
   readonly level: number;
-  /** The player's accumulated XP within the level (R-9.5). */
+  /** The player's accumulated XP (R-9.7, `RunProgression.xpTotal`). */
   readonly xp: number;
 }
 
@@ -187,8 +189,12 @@ function foldWorldStep(hash: bigint, world: World, step: WorldFoldStep): bigint 
 }
 
 /**
- * The `R-16.5` state hash of a world. Pure: the same world and progression hash
- * identically, and nothing is mutated.
+ * The `R-16.5` state hash of a world. Pure: the same world hashes identically,
+ * and nothing is mutated. **It takes no progression argument** — the run's
+ * progression is `world.progression` (`02` §2.2), read here, so a caller cannot
+ * hash a run without its progression by forgetting to pass one (the defect task
+ * 48 closes: both dev callers passed a hardcoded `{ level: 1, xp: 0 }` and a run
+ * could level up 49 times without the hash moving).
  *
  * The fold is driven by `WORLD_FIELD_PLACEMENT` (`hashed-fields`): `stateHash`
  * iterates the `R-16.5` steps in order and, for each, folds every `World` member
@@ -201,7 +207,7 @@ function foldWorldStep(hash: bigint, world: World, step: WorldFoldStep): bigint 
  * hash that quietly skipped an expected field would be a constant, the vacuity
  * `14` §6's mutation test exists to catch.
  */
-export function stateHash(world: World, progression: Progression): bigint {
+export function stateHash(world: World): bigint {
   // R-16.8: the content version is folded into the hash *seed* first.
   let hash = FNV1A64_OFFSET_BASIS;
 
@@ -220,14 +226,24 @@ export function stateHash(world: World, progression: Progression): bigint {
       }
       continue;
     }
+    if (step === "step4-progression") {
+      // 4. the run's progression, read off the world (R-16.5 step 4). Level and
+      // XP (R-9.6/R-9.7), then the R-10.11 applied-count map (04 §1672). The map
+      // is an array visited in list order (R-2.11); each entry folds its id and
+      // count. `foldValue` handles the array, but the entries' key order would
+      // be undefined, so the id/count are folded explicitly in a fixed order.
+      const run = world.progression;
+      hash = fnv1a64U64(hash, BigInt(run.level));
+      hash = fnv1a64Number(hash, run.xpTotal);
+      hash = fnv1a64U64(hash, BigInt(run.appliedCounts.length));
+      for (const entry of run.appliedCounts) {
+        hash = fnv1a64String(hash, entry.id);
+        hash = fnv1a64U64(hash, BigInt(entry.count));
+      }
+      continue;
+    }
     hash = foldWorldStep(hash, world, step);
   }
-
-  // 4. the player level and XP. Progression reaches the hash as an explicit
-  // argument, not a World member (`02` §2.2's world table has no progression
-  // row and M1's world has no progression systems), so it has no placement.
-  hash = fnv1a64U64(hash, BigInt(progression.level));
-  hash = fnv1a64Number(hash, progression.xp);
 
   return hash;
 }

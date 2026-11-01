@@ -26,7 +26,7 @@
  */
 
 import { createSim, stepSimulation, type SimDeps } from "@/sim";
-import { stateHash, type Progression } from "@/sim/hash";
+import { stateHash } from "@/sim/hash";
 import { createRngStreams, type RngStreams } from "@/core/rng";
 import type { EventSink } from "@/core/contracts";
 import type { ContentRegistry } from "@/content/registry";
@@ -68,9 +68,6 @@ export const NEUTRAL_INPUT: InputFrame = {
   pressed: 0,
   seq: 0,
 };
-
-/** The default progression a replay hashes under: level 1, no XP (R-9.5). */
-export const INITIAL_PROGRESSION: Progression = { level: 1, xp: 0 };
 
 /** Prologue field tags, so a mode/difficulty rename is a one-line change. */
 const MODE_CODES: Readonly<Record<RunMode, number>> = { classic: 0, survival: 1 };
@@ -165,8 +162,6 @@ export interface ReplayOptions {
   readonly maxTicks?: number;
   /** The content registry; the fixed-version stub by default. */
   readonly content?: ContentRegistry;
-  /** The progression the hash covers (R-16.5 step 4). */
-  readonly progression?: Progression;
   /**
    * The component-store seed the replayed world carries when the hash is taken.
    * Defaults to {@link DEFAULT_STORE_SEED}, so the gate exercises `R-16.5`
@@ -226,7 +221,6 @@ function simForReplay(fixture: ReplayFixture, content: ContentRegistry) {
  */
 export function replayTape(fixture: ReplayFixture, opts: ReplayOptions = {}): ReplayResult {
   const content = opts.content ?? createFixtureSpec().build();
-  const progression = opts.progression ?? INITIAL_PROGRESSION;
   const sim = simForReplay(fixture, content);
   // R-16.5 step 2: the store fold only contributes if the world actually holds
   // entities in component stores. M1 ships no spawn system, so the harness seeds
@@ -239,7 +233,7 @@ export function replayTape(fixture: ReplayFixture, opts: ReplayOptions = {}): Re
     stepSimulation(sim, 1, fixture.tape.at(tick));
   }
 
-  return { hash: stateHash(sim.world, progression), ticks: total };
+  return { hash: stateHash(sim.world), ticks: total };
 }
 
 /** The content version every stub fixture folds in (R-16.8). */

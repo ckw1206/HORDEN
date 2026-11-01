@@ -43,6 +43,7 @@ import { EntityTable } from "./ecs/entity";
 import { DestroyQueue } from "./ecs/lifecycle";
 import { DamageQueue, createM2ComponentStores, storeReleaseForWorld } from "./combat";
 import { SpatialHashGrid } from "./spatial";
+import { createRunProgression, type RunProgression } from "./progression/run-progression";
 
 /**
  * The per-run configuration `createSim` receives (`02` §2.1). These fields are
@@ -219,6 +220,14 @@ export interface World {
   input: InputFrame;
   /** The damage, spawn, destroy and event queues (§4.3, §5.4, §9). */
   queues: DeferredQueues;
+  /**
+   * The run-scoped progression state (`05` §1.1): level (R-9.6), XP (R-9.7), the
+   * level-up queue/FSM (R-9.8), the `R-10.11` applied-count map and the live XP
+   * orbs (R-9.2). **A `World` member so the `R-16.5` hash reads the run's real
+   * progression with no argument to forget** (task 48; the `02` §2.2 table lists
+   * this row and `02` §7.4 step 4 folds it).
+   */
+  progression: RunProgression;
   /** The content fingerprint, folded into the hash seed (R-16.8). */
   contentVersion: string;
 }
@@ -322,6 +331,7 @@ export function bootstrapSim(deps: SimDeps): World {
     budget: { budget: 0 },
     queues: { destroy: new DestroyQueue(), damage: new DamageQueue() },
     input: emptyInputFrame(),
+    progression: createRunProgression(),
     contentVersion: content.contentVersion,
   };
   return world;
