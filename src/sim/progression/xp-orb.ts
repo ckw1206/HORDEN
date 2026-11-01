@@ -1,0 +1,123 @@
+/**
+ * `sim/progression/xp-orb` — the `R-9.1`–`R-9.4` XP orb rules (`05` §2.1–§2.4).
+ *
+ * An orb is an entity on `LAYER_PICKUP` with sphere radius `ORB_RADIUS_M`
+ * (`R-9.2`); its XP value is fixed at spawn (`R-9.1`, region multiplier applied
+ * there) and never changes. The magnet (`R-9.4`) pulls an orb inside the magnet
+ * radius toward the player at `MAGNET_PULL_SPEED_MPS`, and **the pull is
+ * evaluated before the collection test on the same tick** — an orb pulled onto
+ * the player is collected that tick. The ordering is the rule, so it is encoded
+ * in {@link stepOrbMagnetAndPickup} rather than left to a caller.
+ *
+ * **Position.** These helpers take explicit positions rather than reading a
+ * `Transform` store, because the world's `Transform` store and the player entity
+ * are later tasks and are outside this task's write scope. The progression state
+ * (`./run-progression`) holds the orb list and the player position; this module
+ * owns only the pure rule. Raised as a concern in the task report.
+ *
+ * Determinism (`AGENTS.md` §4): plain float arithmetic, no transcendental, no
+ * allocation on the hot path, no key-order dependence.
+ */
+
+import { moveTowards } from "@/core/math";
+import {
+  MAGNET_PULL_SPEED_MPS,
+  MAGNET_RADIUS_MULT,
+  PICKUP_RADIUS_BASE_M,
+  XP_PER_TIER,
+  XP_REGION_MULTIPLIER_SLOPE,
+} from "./constants";
+
+/** `R-9.4` — whether an orb has been pulled (`pulled`) or not (`idle`). */
+export type MagnetState = "idle" | "pulled";
+
+/**
+ * The mutable runtime state of one orb (`05` §2.1's `OrbComponent` plus the
+ * position this task holds as interim state). `value` is fixed at spawn.
+ */
+export interface OrbState {
+  /** XP awarded on collection (`R-9.1`), fixed at spawn. */
+  readonly value: number;
+  /** `R-9.4` — pulled or idle. */
+  magnetState: MagnetState;
+  /** Orb centre, metres (XZ is the collection plane, `R-9.2`). */
+  x: number;
+  y: number;
+  z: number;
+}
+
+/**
+ * `R-9.1` — an orb's XP value at spawn: the tier's base `xpValue` multiplied by
+ * the region XP multiplier `1 + 0.15 × (regionIndex - 1)`. A float; no rounding
+ * (`05` §2.2). An unknown tier reads 0 rather than NaN (the loader validates
+ * tier membership; this trusts valid input, `AGENTS.md` §4).
+ */
+export function orbValueAtSpawn(tier: string, regionIndex: number): number {
+  const base = XP_PER_TIER[tier] ?? 0;
+  return base * (1 + XP_REGION_MULTIPLIER_SLOPE * (regionIndex - 1));
+}
+
+/** `R-9.3` — the orb count a death creates (`dropCount`), defaulting to 1. */
+export function dropCountFor(dropCount: number | undefined): number {
+  return dropCount === undefined ? 1 : dropCount;
+}
+
+/**
+ * `R-9.2` — the effective pickup radius: `PICKUP_RADIUS_BASE_M × (1 + Σpct)`.
+ * `pickupRadiusPct` is the already-summed percentage bonus (the caller's stat
+ * block supplies Σ; `05` §5.4).
+ */
+export function effectivePickupRadius(pickupRadiusPct: number): number {
+  return PICKUP_RADIUS_BASE_M * (1 + pickupRadiusPct);
+}
+
+/**
+ * `R-9.4` — the magnet radius: `pickupRadius × MAGNET_RADIUS_MULT`. Equal to the
+ * pickup radius unless a future upgrade raises the mult.
+ */
+export function magnetRadius(pickupRadiusPct: number): number {
+  return effectivePickupRadius(pickupRadiusPct) * MAGNET_RADIUS_MULT;
+}
+
+/** The XZ-plane distance between two points (`R-9.2`: collection is XZ). */
+function distanceXZ(ax: number, az: number, bx: number, bz: number): number {
+  return Math.sqrt((ax - bx) * (ax - bx) + (az - bz) * (az - bz));
+}
+
+/**
+ * `R-9.4`/`R-9.2` — advance one orb by one tick against the player: **pull
+ * first** (when inside the magnet radius), **then test collection**, and return
+ * whether the orb is now collected. `dt` is seconds (one tick is
+ * `1 / TICKS_PER_SECOND`).
+ *
+ * The pull is a straight line at `MAGNET_PULL_SPEED_MPS`, with no orbit and no
+ * deceleration (`R-9.4`). Collection is on the XZ plane (`R-9.2`), so only the
+ * player's XZ position is needed — passed as scalars so no `Vec3` is allocated
+ * on the per-tick path (`AGENTS.md` §4). The collection test uses the distance
+ * **after** the pull, which is what makes an orb pulled onto the player collect
+ * the same tick.
+ */
+export function stepOrbMagnetAndPickup(
+  orb: OrbState,
+  playerX: number,
+  playerZ: number,
+  pickupRadiusPct: number,
+  dt: number,
+  magnetRadiusMult: number = MAGNET_RADIUS_MULT,
+): boolean {
+  const magnet = effectivePickupRadius(pickupRadiusPct) * magnetRadiusMult;
+  const beforeDistance = distanceXZ(orb.x, orb.z, playerX, playerZ);
+
+  // R-9.4: pull first, when the orb is inside the magnet radius.
+  if (beforeDistance <= magnet) {
+    const step = MAGNET_PULL_SPEED_MPS * dt;
+    orb.x = moveTowards(orb.x, playerX, step);
+    orb.z = moveTowards(orb.z, playerZ, step);
+    orb.magnetState = "pulled";
+  }
+
+  // R-9.4: the collection test runs AFTER the pull, on the post-pull distance.
+  const pickup = effectivePickupRadius(pickupRadiusPct);
+  const afterDistance = distanceXZ(orb.x, orb.z, playerX, playerZ);
+  return afterDistance <= pickup;
+}

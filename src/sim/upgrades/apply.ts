@@ -1,0 +1,275 @@
+/**
+ * `sim/upgrades/apply` — `R-10.11`'s `applyUpgrade`: the per-category mutation,
+ * the derived-stat recompute (`R-10.7`) and the idempotence guard.
+ *
+ * `05` §5.1 splits this work: `04` owns the per-category mutation and the
+ * atomic-effect semantics (R-10.7, R-10.11); `05` owns the recompute/invalidation
+ * step and the event contract. This module implements both halves against an
+ * explicit {@link UpgradeApplicationState}, so a unit test exercises each
+ * category's path without a whole sim.
+ *
+ * **Every application path is enumerated (the M3 T45 trap).** A `Record` over
+ * `UpgradeCategory` gives each category one handler and makes a missing member a
+ * compile error; the effect union is dispatched through a second `Record` over
+ * `UpgradeEffect["kind"]`. There is no `switch` on a content kind here
+ * (`AGENTS.md` §3, `10` §9).
+ *
+ * **Idempotence (R-10.11, `14` §"Upgrade application").** The guard is keyed on
+ * the **selection** (`UpgradeChoice.selectionId`), and its observable is
+ * `14`'s: applying the same selection twice increments the run applied-count
+ * once. The applied-count map (`appliedCounts`) is still the per-run
+ * `R-10.11`/R-10.6 bookkeeping; a repeatable upgrade stacks through distinct
+ * selections up to its `R-10.8` cap.
+ *
+ * Determinism (`AGENTS.md` §4): array scans only, monotonic modifier ids, no
+ * key-order iteration, no unseeded randomness.
+ */
+
+import type { AbilityDef } from "@/content/abilities";
+import type { UpgradeCategory } from "@/core/content-enums";
+import type { UpgradeDef, UpgradeEffect } from "@/content/upgrades";
+import type { GameEvent } from "@/core/events";
+import type { StatBase, StatBlock, StatModifier } from "@/sim/combat";
+import { recomputeStatBlock } from "@/sim/combat";
+import type { AbilitySlots } from "@/sim/abilities";
+import { createAbilityInstance, assignActiveSlot, assignPassiveSlot } from "@/sim/abilities";
+import type { AppliedUpgradeCount } from "./eligibility";
+
+/** A selection the FSM presents and the player picks (`R-10.11`'s `choice`). */
+export interface UpgradeChoice {
+  /** The def being applied. */
+  readonly upgradeDefId: string;
+  /**
+   * A per-run unique id for this selection event. The idempotence guard keys on
+   * it, so re-applying the same selection is a no-op while a distinct selection
+   * of the same def stacks (R-10.11, `14` §"Upgrade application").
+   */
+  readonly selectionId: number;
+}
+
+/** Publishes an event through the sim's sink (structural; avoids a `Sim` import). */
+export type EmitUpgradeEvent = (event: GameEvent) => void;
+
+/**
+ * The mutable state `applyUpgrade` mutates. Held by the run's progression state;
+ * declared structurally so this module needs no `Sim`/`World` import.
+ */
+export interface UpgradeApplicationState {
+  /** The run's ability slots (`R-5.1`, `R-10.9`). */
+  slots: AbilitySlots;
+  /** Per-run applied counts (`R-10.11` idempotency map, `R-10.6`). */
+  appliedCounts: AppliedUpgradeCount[];
+  /** Selection ids already applied this run (the idempotence guard). */
+  appliedSelections: number[];
+  /** The run's in-run stat modifiers, in application order. */
+  modifiers: StatModifier[];
+  /** The creature/content base the modifiers fold onto (`03` §4). */
+  base: StatBase;
+  /** The recomputed derived-stat block (`R-10.7`, `05` §5.4). */
+  statBlock: StatBlock;
+  /** Monotonic modifier id (`R-16.4` accumulation order). */
+  nextModifierId: number;
+  /** The event sink (`R-10.11`: emit `UpgradeApplied`). */
+  emit: EmitUpgradeEvent;
+  /** Resolve an ability def by id (NewAbility / AbilityUpgrade paths). */
+  abilityDef: (id: string) => AbilityDef | undefined;
+}
+
+/** The mutable shape {@link createUpgradeApplicationState} takes. */
+export interface UpgradeApplicationInit {
+  readonly slots: AbilitySlots;
+  readonly appliedCounts?: AppliedUpgradeCount[];
+  readonly base?: StatBase;
+  /** A flat base max health folded in when `base` does not set one. */
+  readonly baseMaxHealth?: number;
+  readonly emit: EmitUpgradeEvent;
+  readonly abilityDef: (id: string) => AbilityDef | undefined;
+}
+
+/** Build a fresh application state for a run (`R-10.11`'s per-run maps). */
+export function createUpgradeApplicationState(
+  init: UpgradeApplicationInit,
+): UpgradeApplicationState {
+  const base: StatBase =
+    init.baseMaxHealth === undefined
+      ? { ...init.base }
+      : { maxHealthFlat: init.baseMaxHealth, ...init.base };
+  return {
+    slots: init.slots,
+    appliedCounts: init.appliedCounts ?? [],
+    appliedSelections: [],
+    modifiers: [],
+    base,
+    statBlock: recomputeStatBlock(base, []),
+    nextModifierId: 1,
+    emit: init.emit,
+    abilityDef: init.abilityDef,
+  };
+}
+
+/** `R-10.11`/`R-10.6` — how many times `id` has been applied this run. */
+export function appliedCountOf(state: UpgradeApplicationState, id: string): number {
+  const entry = state.appliedCounts.find((c) => c.id === id);
+  return entry === undefined ? 0 : entry.count;
+}
+
+/** Increment the run's applied count for `id` (`R-10.11`). */
+function bumpAppliedCount(state: UpgradeApplicationState, id: string): number {
+  const entry = state.appliedCounts.find((c) => c.id === id);
+  if (entry === undefined) {
+    state.appliedCounts.push({ id, count: 1 });
+    return 1;
+  }
+  (entry as { count: number }).count += 1;
+  return entry.count;
+}
+
+/** The `statModifier` mode → `StatModifier.op` map (`03` §4). */
+const STAT_OP: Readonly<Record<string, "flat" | "pctAdd">> = {
+  flat: "flat",
+  pct: "pctAdd",
+};
+
+/** The stat key an upgrade's `statModifier` names is a `StatKey` (`03` §4). */
+function addStatModifier(
+  state: UpgradeApplicationState,
+  def: UpgradeDef,
+  effect: { stat: string; mode: string; value: number },
+): void {
+  state.modifiers.push({
+    id: state.nextModifierId,
+    sourceKind: "runUpgrade",
+    sourceId: def.id,
+    stat: effect.stat as StatModifier["stat"],
+    op: STAT_OP[effect.mode] ?? "flat",
+    value: effect.value,
+  });
+  state.nextModifierId += 1;
+}
+
+/**
+ * `R-10.11`/`R-10.7` — recompute derived stats from the current modifier list.
+ * `recomputeStatBlock` (`03` §4) produces max health, the damage pools, crit, DR
+ * and move speed in the rulebook's fixed order, so the next damage resolution
+ * reads the new build.
+ */
+export function recomputeDerivedStats(state: UpgradeApplicationState): void {
+  state.statBlock = recomputeStatBlock(state.base, state.modifiers);
+}
+
+/** The effect dispatch, keyed by the union's own member (`04` §7.3). */
+type EffectHandler = (
+  state: UpgradeApplicationState,
+  def: UpgradeDef,
+  effect: UpgradeEffect,
+) => void;
+
+const EFFECT_HANDLERS: Record<UpgradeEffect["kind"], EffectHandler> = {
+  statModifier: (state, def, effect) => {
+    addStatModifier(state, def, effect as { stat: string; mode: string; value: number });
+  },
+  abilityUpgrade: (state, _def, effect) => {
+    const abilityId = (effect as { abilityId: string }).abilityId;
+    raiseOwnedAbilityLevel(state, abilityId);
+  },
+  grantAbility: (state, _def, effect) => {
+    const abilityId = (effect as { abilityId: string }).abilityId;
+    grantAbility(state, abilityId);
+  },
+  grantPassive: (state, _def, effect) => {
+    const passiveId = (effect as { passiveId: string }).passiveId;
+    grantAbility(state, passiveId, true);
+  },
+  // Behaviour overrides, triggers and evolutions are other tasks' (T46 for
+  // evolutions, `04` §7.3 for the rest); the handler exists so the union is
+  // exhausted, and it deliberately mutates nothing this task owns.
+  behaviourOverride: () => {},
+  grantTrigger: () => {},
+  evolution: () => {},
+};
+
+/** `R-10.9` — place a newly granted ability in the lowest free slot. */
+function grantAbility(state: UpgradeApplicationState, abilityId: string, passive = false): void {
+  const def = state.abilityDef(abilityId);
+  if (def === undefined) return;
+  const instance = createAbilityInstance(def, 0, 1);
+  if (passive) {
+    assignPassiveSlot(state.slots, instance);
+  } else {
+    assignActiveSlot(state.slots, instance);
+  }
+}
+
+/** `R-10.8` — raise an owned ability's level by one, clamped to its cap. */
+function raiseOwnedAbilityLevel(state: UpgradeApplicationState, abilityId: string): void {
+  const active = state.slots.active as (ReturnType<typeof createAbilityInstance> | null)[];
+  for (let i = 0; i < active.length; i += 1) {
+    const instance = active[i];
+    if (instance != null && instance.defId === abilityId) {
+      instance.applyLevel(instance.level + 1);
+      return;
+    }
+  }
+  const passive = state.slots.passive as (ReturnType<typeof createAbilityInstance> | null)[];
+  for (let i = 0; i < passive.length; i += 1) {
+    const instance = passive[i];
+    if (instance != null && instance.defId === abilityId) {
+      instance.applyLevel(instance.level + 1);
+      return;
+    }
+  }
+}
+
+/**
+ * `R-10.11` — the per-category dispatch. Each category has one handler; a
+ * missing member is a compile error (the `Record` is total over
+ * `UpgradeCategory`). The handler mutates the relevant slot/stat; the recompute
+ * and the event are done once, after it, so every category is treated alike.
+ */
+const CATEGORY_HANDLERS: Record<UpgradeCategory, EffectHandler> = {
+  NewAbility: (state, def, effect) => EFFECT_HANDLERS[effect.kind](state, def, effect),
+  AbilityUpgrade: (state, def, effect) => EFFECT_HANDLERS[effect.kind](state, def, effect),
+  Attribute: (state, def, effect) => EFFECT_HANDLERS[effect.kind](state, def, effect),
+  Passive: (state, def, effect) => EFFECT_HANDLERS[effect.kind](state, def, effect),
+  Special: (state, def, effect) => EFFECT_HANDLERS[effect.kind](state, def, effect),
+};
+
+/**
+ * `R-10.11` — apply `def` for `choice`: mutate the relevant slot/stat, recompute
+ * derived stats, increment the run applied count and emit `UpgradeApplied`. The
+ * whole effect is atomic (R-10.7): the modifier list, the slots, the count and
+ * the recompute all happen before this call returns.
+ *
+ * **Idempotence.** If `choice.selectionId` was already applied, this is a no-op
+ * — the same selection applied twice increments the run applied-count once.
+ */
+export function applyUpgrade(
+  state: UpgradeApplicationState,
+  def: UpgradeDef,
+  choice: UpgradeChoice,
+): void {
+  if (state.appliedSelections.includes(choice.selectionId)) return;
+  // R-10.8/R-10.6: a def already at its authored cap is ineligible; applying it
+  // would exceed the cap the load-time validator checked. The guard is at the
+  // mutation, so no path can bypass it.
+  if (appliedCountOf(state, def.id) >= def.maxLevel) return;
+  state.appliedSelections.push(choice.selectionId);
+
+  // R-10.11: every effect record is applied (a def may carry several).
+  for (let i = 0; i < def.effects.length; i += 1) {
+    const effect = def.effects[i]!;
+    CATEGORY_HANDLERS[def.category](state, def, effect);
+  }
+
+  // R-10.7: derived stats recomputed before the next damage resolution.
+  recomputeDerivedStats(state);
+
+  const newLevel = bumpAppliedCount(state, def.id);
+  state.emit({
+    kind: "UpgradeApplied",
+    tick: 0,
+    upgradeDefId: def.id,
+    newLevel,
+    category: def.category,
+  });
+}
