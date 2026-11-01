@@ -19,12 +19,7 @@
 import type { World } from "../bootstrap";
 import { SummonStore } from "../combat";
 
-export {
-  SUMMON_FACTION,
-  SUMMON_TARGET_FILTER,
-  SummonStore,
-  expireSummons,
-} from "../combat";
+export { SUMMON_FACTION, SUMMON_TARGET_FILTER, SummonStore, expireSummons } from "../combat";
 export type {
   SummonDestroySink,
   SummonFaction,

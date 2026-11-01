@@ -74,9 +74,7 @@ export const M2_STORE_KEYING = {
  * initialiser `true` no longer satisfies `never`, so the build fails. This is
  * the T49 mechanism (make the omission a type error) applied to the store set.
  */
-type BuiltStoresAreFoldOrdered = keyof typeof M2_STORE_KEYING extends HashStoreName
-  ? true
-  : never;
+type BuiltStoresAreFoldOrdered = keyof typeof M2_STORE_KEYING extends HashStoreName ? true : never;
 
 /**
  * The value of the check above, exported so the compile-time assertion is a
