@@ -190,10 +190,10 @@ const LEVEL_UP_OUTCOME_HANDLERS: Record<
 
 /**
  * A per-run unique selection id for the `R-10.11` idempotence guard. It is
- * monotonic per world, derived from the count of selections already applied plus
- * `nextModifierId`-style bookkeeping held on the run — so a replay of the same
- * tape yields the same ids (`R-16.5`). It is not folded by the hash directly;
- * its observable, the applied-count map, is.
+ * monotonic per world, derived from the number of selections already applied
+ * (`run.appliedSelections.length`) — a deterministic value, so a replay of the
+ * same tape yields the same ids (`R-16.5`). It is not folded by the hash
+ * directly; its observable, the applied-count map, is.
  */
 function nextLevelUpSelectionId(sim: Sim): number {
   return sim.world.progression.appliedSelections.length + 1;
