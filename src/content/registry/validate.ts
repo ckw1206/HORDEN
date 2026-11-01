@@ -124,7 +124,7 @@ export function validateUpgrade(
 
   // R-10.8 — maxLevel must not exceed the category's cap. A fallback record is
   // exempt: R-9.11 requires at least one **uncapped** Attribute-category
-  // fallback (`fallback_heal`, `11` §5.4 authors `maxLevel: 999`).
+  // fallback (the heal fallback, which `11` §5.4 authors with `maxLevel: 999`).
   const cap = maxLevelForCategory(def.category);
   if (!def.fallback && def.maxLevel > cap) {
     issues.push(
