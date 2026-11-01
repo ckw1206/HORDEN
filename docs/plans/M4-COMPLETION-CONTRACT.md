@@ -83,6 +83,43 @@ those words** — that is §6's category, and it is left for the owner to accept
 - every finding from every round, with its disposition: **FIXED**, or **REJECTED IN WRITING with the
   quoted line and the counter-argument**
 - **a finding left outstanding is the one thing that blocks closure**
+- **the reviewer roster**, and for each reviewer: the **frozen revision it reviewed**, the **slice**
+  it was given (one file set, or one adversarial question), and whether it was a **fresh session that
+  did not author** the change. A reviewer that is a fork of the author's session is not a reviewer
+  (`AGENTS.md` §2). Each round must have reviewed the **current** revision, fix-ups included — not
+  only the original artifact.
+
+### §3.1 — The measured agent-team counts (`AGENTS.md` §2, and the M1 post-mortem)
+
+**Paste the counts, measured, not estimated** — the same standard §2 of this file applies to gate
+numbers. A `pnpm` gate number and a team count are both evidence; neither is a claim.
+
+| Measure | M1 (the counter-example) | M4 (report yours) |
+|---|---|---|
+| `spawn_teammate` calls | **0** | ? |
+| `team_task_create` tasks, each with a write scope | **0** | ? |
+| `wait_agent` waits | **0** | ? |
+| `bash` calls | 1698 | ? |
+| reviewers run against a **frozen revision** | 0 | ? |
+
+**Why this is a required section and not a formality.** M1 delivered M1–M3 with **0** on all three
+team tools — everything through the `oc-dispatch` shell script and polling `sleep` loops. That
+produced working milestones, so nothing failed loudly. What it produced instead was **two tooling
+failures that only surfaced because something else broke** — the worst being a reviewer whose status
+was reported `ERROR` while its **18 KB review, containing a HIGH finding, sat on disk unnoticed**.
+
+`AGENTS.md` §2 says work is done by delegated workers and that review is by a fresh session. **A rule
+with no check is a rule that will be dropped silently** (§3). The check is these counts.
+
+**Report the count by running the count**, not from recollection:
+
+```
+$ grep -c 'spawn_teammate' <your session transcript>   # or the equivalent for your harness
+```
+
+State the command you used. If your harness cannot count them, **say so plainly** — an honest
+"cannot measure" is acceptable and is itself a finding for the coordinator; an invented number is a
+§6 violation.
 
 ### §4 — The gate evidence, as named artifacts on disk
 `AGENTS.md` §6/§7.1: evidence is a **named artifact produced by the exact command in the milestone
@@ -108,11 +145,15 @@ is verified** (§6 — the report must distinguish them).
 2. **Read `docs/plans/M4-handoff.md` from disk** and check the three markers in §2.
 3. **Read the closing round's review document from disk** and confirm its **frozen revision matches**
    the revision reviewed. A review of a different revision does not close a round.
-4. **Enumerate every finding** across all rounds and confirm each is **fixed or rejected in writing**.
-5. **Confirm each gate condition has a named artifact on disk** — existence, not description.
-6. **Confirm no M5 work has started** — no `M5-*` plan docs beyond the brief, no M5 worktrees, no M5
+4. **Confirm the review actually happened with a real team** — §3's roster and §3.1's measured
+   counts. For each reviewer: a fresh session that did not author, given a narrow slice, against a
+   frozen revision. **A milestone with 0 reviewers and a clean-looking handoff is the M1 failure
+   mode, and it is not a pass.**
+5. **Enumerate every finding** across all rounds and confirm each is **fixed or rejected in writing**.
+6. **Confirm each gate condition has a named artifact on disk** — existence, not description.
+7. **Confirm no M5 work has started** — no `M5-*` plan docs beyond the brief, no M5 worktrees, no M5
    commits on `dev`.
-7. **Falsify the central claim, not just check it.** For M3 the coordinator replayed the *exact
+8. **Falsify the central claim, not just check it.** For M3 the coordinator replayed the *exact
    mutation the previous round proved silent* and required it to fail. M4 should expect the same:
    **name the invariant the milestone turns on, and expect it to be independently broken and
    re-verified.**
@@ -143,4 +184,7 @@ Stated explicitly, so M4 does not over-engineer past the gate:
 - **A closing round that produced a blocker or a HIGH** (§9: that round has not closed).
 - **A gate condition with no named artifact on disk** — including one described but never produced.
 - **A frozen revision that moved during review**, or a review whose recorded revision does not match.
+- **A review round with no independent reviewer** — 0 `spawn_teammate` reviewers, a reviewer that
+  authored the change, or a reviewer that is a fork of the author's session. `AGENTS.md` §2 makes
+  reviewer independence a requirement, not a preference; §3.1's counts are how it is checked.
 - **M5 work already started** — one phase at a time (`AGENTS.md` §5).

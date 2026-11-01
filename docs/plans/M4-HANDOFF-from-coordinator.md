@@ -26,9 +26,15 @@
 deterministically."*
 
 **Write scope:** `src/sim/spawn/**`, `src/sim/ai/**`, `src/content/enemies/**`,
-`src/content/elites/**`, `tests/unit/spawn/**` — plus **`src/sim/boss/**`** (the FSMs it delivers),
-`src/sim/combat/drops.ts`, `src/content/keys/**`, and elite records at `content/enemies/elites/**`
-per `10` §7.3's worked example.
+`tests/unit/spawn/**` — plus **`src/sim/boss/**`** (the FSMs it delivers),
+`src/sim/combat/drops.ts`, `src/content/keys/**`, and elite records at
+**`src/content/enemies/elites/<modifier-id>.ts`** per `10` §7.3's worked example.
+
+> **Path correction (coordinator, this revision).** An earlier revision of this document said
+> `src/content/elites/**`. That path **does not exist in `10`** and is wrong. `10` §7.3 is the
+> owner of the elites path and gives `src/content/enemies/elites/`. Use that. `15-roadmap.md`
+> §M4's scope line is the one place the two differ; `10` §7.3 wins on the path
+> (`AGENTS.md` §1: the owning document wins and consumers conform).
 
 **Layers:** L1, L2. **Docs it owns:** `06`, `01` R-11.
 
@@ -42,6 +48,32 @@ per `10` §7.3's worked example.
 **Browser evidence:** M4 is a **M2–M5 capture-only** row (`14` §15.5) — the §11.3 harness, dev-gated,
 **no Playwright assertion** and no §15.4 vacuity control (a gate on an unreadable harness would be a
 fake gate). **There is no menu, no HUD, no results screen and no win condition** — those are M7's.
+
+### ⚠ Those two commands do not exist yet — and today they fail SILENTLY
+
+**Verified by the coordinator on `dev` @ `87831ba`** — full evidence in
+`M4-GATE-INPUT-playtest-harness-gap.md`:
+
+```
+$ pnpm feel --fight
+lab: damage                                   <-- NOT "fight"
+png: docs/evidence/M2/M2-damage-lab.png       <-- an M2 artifact
+exit=0
+```
+
+`tools/feel-lab.mjs:31` accepts **one** flag, `--lab damage|status`. `--fight` and `--stress` are
+**not recognised and not rejected** — `parseLab` only looks for `--lab`, so an unknown flag falls through
+to the `damage` default, **exit 0**. Output is hard-wired to `docs/evidence/M2/`, and no `.webm` is
+produced at all.
+
+**This is expected:** `15-roadmap.md:869` says the §11.3 harness **grows** in M4 — the real archetypes
+and the real spawn director are yours to build, and building them is exactly what makes §11.3.4's
+questions answerable. **Do not build them early to green an earlier gate.**
+
+**But it is a naming trap at your own gate.** For your R4 rows to have named artifacts on disk, you must
+make `pnpm feel --fight` and `--stress` real, write to `artifacts/playtest/` with the exact filenames
+`15` §1698/§1699 names, and — recommendation — **make unknown flags an error**. The silent fallback is
+what would turn a missing feature into a false gate pass.
 
 ---
 
@@ -71,6 +103,12 @@ accurate.
 
 Plus the two **residual class openings** M3's round 6 named honestly: a projection computed inside a
 reader; a manifest in an unscanned module (`record-folds.ts`).
+
+**And one gate-infrastructure defect, already owned elsewhere.** `tests/architecture/negative.test.ts`
+intermittently reports red under parallel execution. The M1 session diagnosed it and dispatched it as
+**`M0.5-7`** (`docs/plans/M3-flaky-negative-control.md`) — **the fix is M0.5-7's, not M4's.** M4 needs
+one thing from this: if `M0.5-7` has not landed by the time M4 gates, **a red `negative.test.ts` is not
+M4's regression.**
 
 ---
 
@@ -102,6 +140,64 @@ task), `send_message` to steer, `wait_agent` to wait.** M0's roster for referenc
 cap and `15` §8's queued-rest rule do not constrain you. What replaced the cap in M0, and what is
 worth copying: reviewers **batched against one frozen revision**, each on a **narrow slice** — one
 file set, or one adversarial question. That found defects a single deep review missed, twice.
+
+### 4.1 The reviewer brief — hand this text to every reviewer verbatim
+
+`18` §3.2 decides **who** reviews and against **which frozen revision**. The text below decides **how**
+each reviewer interrogates the artifact. Copy it into the reviewer's `team_task_create` description;
+do not point them at a skill, because **the reviewers may not have it loaded**. The technique is
+adapted from the `grill-me` skill (v2.0.0, Hermes marketplace — *adversarial plan interview / diff
+interrogation*), which is **not in every session's skill catalog**. This text is the self-contained
+version.
+
+> **You are a reviewer. You are READ-ONLY. You return findings, not questions.**
+>
+> **Inputs — you receive exactly three, per `AGENTS.md` §2:** the diff or artifact, the rule IDs you
+> must hold it to, and the acceptance criteria. You have not seen the author's rationale, report or
+> self-assessment. Do not ask for them.
+>
+> **Model the artifact as a design tree.** Every decision it embeds branches into the decisions that
+> hang off it. Interrogate the **frontier**: the claims you can test *now* without first resolving a
+> claim you have not yet checked. A question that depends on an unresolved question is a guess
+> wearing a question mark — hold it for a later round, do not silently assume it.
+>
+> **Findings, not questions.** For each finding give:
+> 1. the affected **`file:line`**;
+> 2. **what the artifact claims**;
+> 3. **what the repo actually does** — with the command you ran and its output;
+> 4. the **concrete fix**;
+> 5. a **severity**: blocker / high / medium / low.
+>
+> Close with an explicit **merge / don't-merge-as-is verdict.**
+>
+> **Two defect classes to check BY HAND, not by eye** — they recur:
+> - **A claim whose antecedent does not exist.** A scope statement, a comment or a doc line naming a
+>   file, directory, flag, variable or rule ID that **nobody introduced**. `grep` for it. (Live
+>   example: an M4 handoff named `src/content/elites/**`; `10` §7.3 owns that path and gives
+>   `src/content/enemies/elites/`. The named directory does not exist in the design.)
+> - **A rule stated in one place but contradicted elsewhere in the artifact.** Read the whole
+>   artifact, not the changed hunks.
+>
+> **Review the CURRENT diff, including the previous round's fixes.** Findings cluster in the fix-up
+> edits: a sweep that renames, re-scopes or tightens prose introduces fresh defects, and a review
+> still reading the pre-fix version cannot see them. Every round re-reads the current revision.
+>
+> **A null result is legal only in this form:** *"no findings because I checked X, Y and Z — here is
+> the command and output for each."* A reviewer that cannot say what it checked has not reviewed.
+>
+> **Test both directions.** Illegal input must fail **and** sanctioned input must pass. A
+> one-directional test cannot find a rule that **rejects legal input**.
+>
+> **Vary axes against each other, not sequentially.** M0's bypass lived where a specifier style
+> (`@/` alias) crossed an import form (`import type`) — each axis was clean alone.
+>
+> **Before reporting a null, verify your control varies the thing it claims to vary** — and pick an
+> expected value that cannot coincide with the buggy one. A probe that "proved" a port-capture bug
+> with a command that did not change the port produced a confident **false finding** against correct
+> code.
+
+**This is the composition, not a replacement.** `07-ARCHITECTURE-REVIEW.md`'s three lenses still
+define what the architecture reviewer looks *at*; this text defines how it *reports*.
 
 ---
 
