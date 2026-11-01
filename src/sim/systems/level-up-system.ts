@@ -34,6 +34,7 @@ import {
   type RunProgression,
 } from "../progression";
 import { generateChoiceScreen } from "../progression/choice-gen";
+import { derivedStatBlock } from "../progression/derived-stats";
 import type { OfferInput, OwnedAbility } from "../upgrades";
 import { applyUpgrade, createUpgradeApplicationState } from "../upgrades";
 import { ABILITY_DEFS, abilityDefsById, type AbilityDef } from "@/content/abilities";
@@ -75,6 +76,13 @@ function ownedAbilities(slots: AbilitySlots | null): OwnedAbility[] {
  * creature record that would supply real tags does not exist yet (`R-15.8`); the
  * `R-10.6` character-compatibility predicate treats `["any"]` as compatible with
  * everything, so this does not silently exclude a legal upgrade.
+ *
+ * **`fortune` (`R-10.4`).** The run's fortune stat is read from its derived stat
+ * block (`05` §5.4: `fortune` ≤ the in-run modifier list, `R-15.8` base
+ * outstanding) and carried on the input, so `normalizeTierWeights(…, fortune)`
+ * reads the real stat rather than its `?? 0` default. Before this, fortune was
+ * never set here, so `R-10.4` was inert in production and a fortune modifier
+ * produced a byte-identical screen.
  */
 export function buildOfferInput(run: RunProgression, slots: AbilitySlots | null): OfferInput {
   const active = slots?.active ?? [];
@@ -87,6 +95,7 @@ export function buildOfferInput(run: RunProgression, slots: AbilitySlots | null)
     appliedCounts: run.appliedCounts,
     banished: run.banished,
     playerLevel: run.level,
+    fortune: derivedStatBlock(run).fortune,
   };
 }
 

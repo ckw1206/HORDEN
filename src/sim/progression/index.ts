@@ -20,6 +20,7 @@ export {
 export type { EmitEvent, LevelUpSelection, LevelUpState, RunProgression } from "./run-progression";
 export { advanceLevelUpFsm } from "./level-up";
 export type { LevelUpContext, SessionPhase } from "./level-up";
+export { derivedStatBlock } from "./derived-stats";
 export { startRunLoadout } from "./loadout";
 export { ensureProgression, progressionFor } from "./world-progression";
 export {

@@ -31,6 +31,7 @@ import { AbilitySystem } from "../abilities/ability-system";
 import { DamageSystem } from "./damage-system";
 import { CollisionSystem } from "./collision-system";
 import { CleanupSystem } from "./cleanup-system";
+import { ExperienceSystem } from "./experience-system";
 import { HealthSystem } from "./health-system";
 import { ProjectileSystem } from "./projectile-system";
 import { StatusEffectSystem } from "./status-effect-system";
@@ -152,6 +153,7 @@ const REGISTRY_DEFS: readonly SystemDef[] = [
   HealthSystem,
   LevelUpSystem,
   StatusEffectSystem,
+  ExperienceSystem,
   CleanupSystem,
 ];
 
