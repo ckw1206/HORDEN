@@ -26,34 +26,8 @@
 import type { StoreName } from "@/sim/ecs";
 import type { World } from "@/sim/bootstrap";
 
-/**
- * The store order the hash folds in: `02` §4.4's declaration order, top to
- * bottom. A literal array rather than a map's key order, because plain-object
- * key order is banned for order-sensitive results (`AGENTS.md` §4).
- */
-export const HASH_STORE_ORDER: readonly StoreName[] = [
-  "Transform",
-  "Velocity",
-  "Health",
-  "Player",
-  "Enemy",
-  "Boss",
-  "Target",
-  "Movement",
-  "AbilityInstance",
-  "Projectile",
-  "Lifetime",
-  "ExperiencePickup",
-  "StatusEffects",
-  "RenderReference",
-  "SpawnAnchorRef",
-  "HazardVolume",
-  "Portal",
-  "Summon",
-  "Invulnerability",
-  "KnockbackState",
-  "RewardTag",
-];
+export { HASH_STORE_ORDER } from "./store-order";
+export type { HashStoreName } from "./store-order";
 
 /**
  * The `=hashed` field list per store, from `02` §7.4.1. An empty array is a

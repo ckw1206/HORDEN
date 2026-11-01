@@ -59,6 +59,20 @@ export { PER_ENTITY_STORES, releaseEntityStores, storeReleaseForWorld } from "./
 export type { PerEntityStore, StoreHost, StoreKeying } from "./component-stores";
 
 export {
+  SUMMON_FACTION,
+  SUMMON_TARGET_FILTER,
+  SummonStore,
+  expireSummons,
+} from "./summon-store";
+export type {
+  SummonDestroySink,
+  SummonFaction,
+  SummonRow,
+  SummonSpec,
+  SummonTargetFilter,
+} from "./summon-store";
+
+export {
   MIN_DAMAGE,
   SHOCK_DAMAGE_TAKEN_PCT,
   VULN_DAMAGE_TAKEN_PCT,

@@ -28,8 +28,10 @@
 import { HealthStore } from "./health-store";
 import { ProjectileStore } from "./projectile-store";
 import { StatusStore } from "./status-store";
+import { SummonStore } from "./summon-store";
 import type { EntityHandle } from "@/core/ecs";
 import type { StoreRelease } from "../ecs/entity";
+import type { HashStoreName } from "../hash/store-order";
 
 /**
  * How a store in `world.stores.byName` is keyed, which decides whether freeing
@@ -57,7 +59,32 @@ export const M2_STORE_KEYING = {
   Health: "entity-index",
   StatusEffects: "entity-index",
   Projectile: "pool-slot",
+  Summon: "entity-index",
 } as const satisfies Record<string, StoreKeying>;
+
+/**
+ * **Task 50 Part 2 — the omission is a compile error, not a test failure.** A
+ * store built into `world.stores.byName` but absent from `HASH_STORE_ORDER`
+ * would never be looked up by the `R-16.5` fold (`stateHash` walks
+ * `HASH_STORE_ORDER`), so its `=hashed` state would be a hash blind spot — the
+ * third instance of the M3 side-channel defect this task closes. The conditional
+ * below resolves to `true` only while **every** key of {@link M2_STORE_KEYING}
+ * is a member of the fold order's element union ({@link HashStoreName}); add a
+ * store to `M2_STORE_KEYING` that is not in `HASH_STORE_ORDER` and the
+ * initialiser `true` no longer satisfies `never`, so the build fails. This is
+ * the T49 mechanism (make the omission a type error) applied to the store set.
+ */
+type BuiltStoresAreFoldOrdered = keyof typeof M2_STORE_KEYING extends HashStoreName
+  ? true
+  : never;
+
+/**
+ * The value of the check above, exported so the compile-time assertion is a
+ * consumed binding (a private one would be an unused-local error). It is `true`
+ * only because {@link BuiltStoresAreFoldOrdered} resolved to `true`; it carries
+ * no runtime meaning.
+ */
+export const BUILT_STORES_ARE_FOLD_ORDERED: BuiltStoresAreFoldOrdered = true;
 
 /**
  * The minimal world shape {@link PER_ENTITY_STORES} needs: the store set by
@@ -93,6 +120,9 @@ export interface PerEntityStore {
  *   inherit the dead entity's health/shield/i-frame/death clocks.
  * - `StatusEffects` (`StatusStore`, `R-8.1`): index-keyed; T34's leak — a
  *   recycled slot inherited Burn/Poison/Slow.
+ * - `Summon` (`SummonStore`, `R-5.16`): index-keyed; a recycled slot would
+ *   inherit the dead summon's `ownerHandle`/`purpose`/lifetime (task 50 — the
+ *   third instance of the M3 side-channel defect, closed).
  *
  * `Projectile` is **not** here: it is keyed by projectile-pool slot, not entity
  * index, and is released through `ProjectileStore.despawn` on the projectile's
@@ -110,6 +140,12 @@ export const PER_ENTITY_STORES: readonly PerEntityStore[] = [
     name: "StatusEffects",
     remove: (host, handle) => {
       (host.stores.byName.get("StatusEffects") as StatusStore | undefined)?.remove(handle);
+    },
+  },
+  {
+    name: "Summon",
+    remove: (host, handle) => {
+      (host.stores.byName.get("Summon") as SummonStore | undefined)?.remove(handle);
     },
   },
 ];
@@ -146,5 +182,6 @@ export function createM2ComponentStores(): Map<string, unknown> {
     ["Health", new HealthStore()],
     ["Projectile", new ProjectileStore()],
     ["StatusEffects", new StatusStore()],
+    ["Summon", new SummonStore()],
   ]);
 }

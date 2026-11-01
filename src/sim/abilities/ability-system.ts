@@ -39,7 +39,7 @@
 import type { Sim, World } from "../bootstrap";
 import { phaseMask, runTimerAdvances, type SystemDef } from "../systems/system-def";
 import { planFires, tickAbilityCooldowns } from "./firing";
-import { expireSummons, summonRegistryFor } from "./summon";
+import { expireSummons, summonStoreFor } from "./summon";
 import type { AbilityInstance } from "./instance";
 import type { AbilitySlots } from "./slots";
 
@@ -107,7 +107,7 @@ export const AbilitySystem: SystemDef = {
     // loadout exists, so a summon already spawned is never stranded. No new
     // system: the summon lifetime is swept here, as 02 §4.4 says ("swept by
     // ability/AI").
-    expireSummons(summonRegistryFor(sim.world), sim.world.queues.destroy);
+    expireSummons(summonStoreFor(sim.world), sim.world.queues.destroy);
 
     const slots = abilitySlotsFor(sim.world);
     if (slots === null) return;

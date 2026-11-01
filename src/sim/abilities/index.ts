@@ -59,11 +59,17 @@ export {
 } from "./ability-system";
 export type { TargetOracle } from "./ability-system";
 
-export { SUMMON_FACTION, SummonRegistry, expireSummons, summonRegistryFor } from "./summon";
+export {
+  SUMMON_FACTION,
+  SUMMON_TARGET_FILTER,
+  SummonStore,
+  expireSummons,
+  summonStoreFor,
+} from "./summon";
 export type {
   SummonDestroySink,
   SummonFaction,
+  SummonRow,
   SummonSpec,
-  SummonState,
   SummonTargetFilter,
 } from "./summon";
