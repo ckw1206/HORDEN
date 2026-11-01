@@ -7,7 +7,18 @@ to the same hash**."*
 
 ---
 
-## The defect
+## The defect — stated precisely, after correcting my own first version
+
+**My first draft of this document said the fold was not load-bearing. That was wrong, and I measured it
+before publishing the claim.**
+
+```ts
+stateHash(world, { level: 1, xp: 0 })     -> 2960073830139788481n
+stateHash(world, { level: 40, xp: 9999 }) -> 13933051065903678462n
+```
+
+**Different progression → different hash. `R-16.5` step 4's fold is implemented correctly** and it does mix
+the value it is given. **The defect is not in the fold; it is in what feeds it.**
 
 **`stateHash` accepts a `Progression` argument. Every real caller passes a hardcoded constant.**
 
@@ -27,8 +38,14 @@ literal that no run ever mutates.
 ## Why this is worse than a missing feature
 
 **The gate's replay test would PASS.** Same seed → same tape → same hash, every time — because the
-progression input is a constant that cannot vary. **The condition that `R-16.5` exists to guarantee would
-report success while the state M3 adds is absent from the hash entirely.**
+progression input is a constant that cannot vary. **The replay passes for a reason unrelated to whether M3's
+progression state is hashed: the constant is hashed, always to the same value.**
+
+**So M3's own state is genuinely absent from the replay hash** — not because the fold drops it, but because
+**no caller ever hands it the run's real level and XP.** `grep` for the progression accessor across
+`sim/hash/**` and `sim/step.ts` returns nothing; the only two callers are dev-lab paths passing literals.
+
+**A run can level up 49 times and the replay hash will not move by one bit.**
 
 This is the exact defect shape that has now recurred in this repository **six times**:
 
@@ -44,6 +61,12 @@ This is the exact defect shape that has now recurred in this repository **six ti
 **A determinism test whose only variable cannot vary is not evidence of determinism.** It is the
 `AGENTS.md` §6 control-variable rule applied to the gate itself: *"Before trusting a null result, verify your
 control variable actually varies the thing it claims to vary."*
+
+**And this correction is itself the lesson.** I wrote "the fold is not load-bearing" from reading two call
+sites — a conclusion that *felt* like the same defect shape as the previous six, which is exactly why I
+believed it. **One probe falsified it in under a second.** The real defect was one layer out, and the
+pattern-matching that made the wrong diagnosis feel right is the same mechanism that has produced every
+overclaim in this milestone.
 
 ## What T45 said, and why it is not a failure
 
