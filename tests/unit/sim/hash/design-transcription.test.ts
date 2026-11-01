@@ -124,13 +124,13 @@ describe("design transcription: the RNG stream list (H-1, G-H1)", () => {
 });
 
 describe("design transcription: 02 §2.2 World members (T19, F-I1)", () => {
-  it("extracts exactly the twelve §2.2 rows (non-vacuous)", () => {
+  it("extracts exactly the thirteen §2.2 rows (non-vacuous)", () => {
     const rows = parseWorldMembers(SIM_DOC);
     // Anti-vacuity: a regex that matched no §2.2 row would make the comparison
-    // below trivially pass. This asserts the parser found 12 members (task 48
-    // added `progression`), so a zero-match parser fails here.
+    // below trivially pass. This asserts the parser found 13 members (task 48
+    // added `progression`; task 49 added `slots`), so a zero-match parser fails.
     expect(rows, "02 §2.2 heading could not be parsed").not.toBeNull();
-    expect(rows!.length, "02 §2.2 must declare 12 World members").toBe(12);
+    expect(rows!.length, "02 §2.2 must declare 13 World members").toBe(13);
     expect(rows!.map((row) => row.field)).toContain("tick");
   });
 
