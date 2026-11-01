@@ -1,0 +1,31 @@
+/**
+ * `sim/progression` — the run's progression layer (L2): the `R-9.x` XP/orb rules,
+ * the `R-9.8` level-up state machine, the run-start loadout wiring and the
+ * `R-10.11` application seam. Re-exports by name only (`10` §4.1).
+ *
+ * `05-progression-meta.md` owns the run-scoped progression state; this module is
+ * its sim implementation. The offer *generation* it calls lives in
+ * `sim/upgrades` (T44) and the per-category mutation in `sim/upgrades/apply`.
+ */
+
+export { XP_CURVE, xpToNext } from "./xp-curve";
+export {
+  BANISHES_BASE,
+  CHOICE_COUNT,
+  DEFAULT_DROP_COUNT,
+  DEFAULT_ESSENCE_DROP_CHANCE,
+  LEVEL_UP_GRACE_TICKS,
+  MAGNET_PULL_SPEED_MPS,
+  MAGNET_RADIUS_MULT,
+  ORB_RADIUS_M,
+  PICKUP_RADIUS_BASE_M,
+  PLAYER_LEVEL_CAP,
+  REROLLS_BASE,
+  SKIP_ESSENCE,
+  XP_BASE,
+  XP_EXPONENT,
+  XP_LINEAR,
+  XP_ORB_VALUE_TO_ESSENCE,
+  XP_PER_TIER,
+  XP_REGION_MULTIPLIER_SLOPE,
+} from "./constants";
