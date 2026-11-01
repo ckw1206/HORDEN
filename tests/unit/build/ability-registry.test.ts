@@ -172,3 +172,43 @@ function collectTs(dir: string): string[] {
   }
   return out;
 }
+
+/**
+ * The registry property, demonstrated structurally (`AGENTS.md` §3): adding an
+ * ability is a new file plus a registry entry, never an edit to an existing
+ * system. Two facts together are what make that true, and each is checked here:
+ *
+ * - **Every content record resolves through the registry** — no ability id is
+ *   reachable only from an import list.
+ * - **No sim file names a concrete ability id** — a system cannot special-case
+ *   an ability, because it has no id to compare against.
+ */
+describe("sim/abilities registry property — structural (AGENTS.md §3, R-10.14)", () => {
+  it("every content record resolves by id through the registry, not by import order (R-10.14)", () => {
+    const registry = buildContentRegistry({
+      contentVersion: "test-1",
+      stores: { ability: createAbilityStore(ABILITY_DEFS) },
+    });
+
+    for (const def of ABILITY_DEFS) {
+      const result = registry.lookup<AbilityDef>("ability", def.id);
+      expect(result.found, `ability "${def.id}" not resolvable through the registry`).toBe(true);
+      if (result.found) expect(result.record).toBe(def);
+    }
+  });
+
+  it("no sim or registry source names a concrete ability id (R-10.14)", () => {
+    const roots = [join(process.cwd(), "src/sim"), join(process.cwd(), "src/content/registry")];
+    const concreteIds = ABILITY_DEFS.map((d) => d.id as string);
+    const offenders: string[] = [];
+    for (const root of roots) {
+      for (const file of collectTs(root)) {
+        const src = readFileSync(file, "utf8");
+        for (const id of concreteIds) {
+          if (src.includes(id)) offenders.push(`${file}: names "${id}"`);
+        }
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
+});
