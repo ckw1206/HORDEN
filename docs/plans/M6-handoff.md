@@ -20,7 +20,10 @@ this tree reaches a terminal `RunResult`**, and `15` §M5 states the consequence
 
 **The milestone's most important result is not a green gate. It is that two workers independently
 refused a false green, an hour apart, and the M6 seat confirmed both refusals were correct.** The
-root cause they found is a single missing store that gates every damage path in the game.
+root cause they found is a **short chain of three unconnected seams** — a missing `Transform` store, an
+`attachEnemy` with no production caller, and an empty behaviour factory set — that gates every damage
+path in the game. *(An earlier version of this summary called it "a single missing store"; the
+coordinator refuted that by experiment — see §3.)*
 
 ---
 
@@ -96,42 +99,61 @@ because no live trigger existed.
 
 ---
 
-## 3. The root finding — `Transform` gates every damage path
+## 3. The root finding — three unconnected seams gate every damage path
+
+> **CORRECTED 2026-11-01, after the coordinator refuted this section's original headline by
+> experiment.** It previously read *"`Transform` gates every damage path"* — the **single-root** claim.
+> **That is false:** injecting a working `Transform` store into a live world **still gives 0 AI records
+> with 10 live enemies.** The binding seam is one level up. This is the coordinator's own correction,
+> and it is recorded here because M7's acceptance test would otherwise read `0` after building
+> `Transform` and the task would look like a failure when it was an **under-specification**.
 
 Acting on B3's escalation, the owner directed that the missing capability be closed. It was scoped,
 worked, and **stopped at a boundary the M6 seat's own ruling had mis-drawn**.
 
-**`Transform` is `"owed"` with no writer** (`store-construction.ts:120`, note at `:170`). Nothing
-under `src/sim` writes a `Transform` row; **the only two writers in `src/` are the dev labs**
-(`feel-harness.ts:239`, `fight-lab.ts:242`). The consequence is at
-`src/sim/ai/enemy-movement-system.ts:238`:
+**Three seams must all close, and no single one of them is the root.** In dependency order:
+
+| # | Seam | Evidence |
+|---|---|---|
+| 1 | **`Transform` is `"owed"`** with no writer | `store-construction.ts:120`, note `:170`; the only two writers in `src/` are the dev labs (`feel-harness.ts:239`, `fight-lab.ts:242`) |
+| 2 | **`attachEnemy` has no production caller** — the only path to `createAiRecord` | definition at `enemy-movement-system.ts:143`; `grep -rn 'attachEnemy' src/ tests/` → **every other hit is `tests/unit/spawn/enemy-movement.test.ts`** |
+| 3 | **`src/sim/abilities/behaviors/` has zero factories** | holds `behavior.ts` + `registry.ts` only |
+
+Seam 1's consequence is real and was independently verified at `src/sim/ai/enemy-movement-system.ts:238`:
 
 ```ts
 const transform = transformStoreOf(world);
 const velocity = velocityStoreOf(world);
-if (transform === undefined) return;      // <-- the whole AI returns here, before :259
+if (transform === undefined) return;      // <-- the AI returns here, before :259
 ```
+
+**But correcting it removes one gate and leaves two standing.** That is the correction: a confirmed
+mechanism was promoted to the sole cause **without enumerating what else gates the same path** — one
+enumeration, called complete (`AGENTS.md` §6).
 
 **Measured, 400 Survival ticks, 10 live enemies:**
 
 ```
-AI records allocated:     0
+AI records allocated:     0        ← and still 0 with Transform injected
 Enemy slots:              [2,3,4,5,6,7,8,9,10,11]
 Transform store present:  false
 ```
 
-**Ten enemies exist and not one AI record was ever created.** So `EnemyAISystem` is a complete no-op,
-and **one missing store gates both damage directions**: the player cannot damage anything (which is
-why the guardian's health stays pinned at `2700.2083…` and the Classic fixture cannot terminate), and
-nothing damages the player (`R-11.9`'s gate is `distanceTo`-based and a distance needs two positions).
+**So both damage directions need the same three seams closed** — not "one store gates everything", but
+"**the same short chain gates everything, and no single link is sufficient.**" The player cannot
+damage anything (which is why the guardian's health stays pinned at `2700.2083…` and the Classic
+fixture cannot terminate), and nothing damages the player (`R-11.9`'s gate is `distanceTo`-based, and
+no AI record exists to decide to attack at all).
 
-**The M6 seat initially ruled that enemy→player could be wired in isolation, on the reading that
-`R-11.10`'s melee is "instantaneous" and needs no positions. That was true of the damage *instance*
-and false of the attack *gate*.** The worker measured the difference, stopped instead of complying,
-and declined to write a driver that treats every enemy as in-range — which would have made a fixture
-green for a fabricated reason. **That is the Milestone's second refusal of a false green.**
+**The M6 seat also ruled that enemy→player could be wired in isolation, reading `R-11.10`'s melee as
+"instantaneous" and therefore position-free. That was true of the damage *instance* and false of the
+attack *gate*.** The worker measured the difference, stopped instead of complying, and declined to
+write a driver that treats every enemy as in-range — which would have made a fixture green for a
+fabricated reason. **That is the milestone's second refusal of a false green.**
 
-Full detail, with the spec for the capability, is in `12-TRANSFORM-ROOT-FINDING.md`.
+**Seam 2 is the one the M6 seat's spec missed, and it is why the handoff to M7 matters:** even a
+complete `Transform` implementation leaves `createAiRecord` unreached, because nothing production-side
+ever calls `attachEnemy`.
 
 ### 3.1 What the capability closure *did* land
 
@@ -230,17 +252,24 @@ different things, and at this cap no milestone could hold 8 live members plus th
 
 ---
 
-## 7. Handoff to M7 — the one thing that unblocks everything
+## 7. Handoff to M7 — the three seams that unblock everything
 
-**`task-15` is on the board and is M7's first deliverable:** build the `Transform` store and give
-enemies positions.
+**`task-15` is on the board and is M7's first deliverable: close the three seams in §3**, in this
+dependency order — **not** the single-store task an earlier version of this handoff specified:
 
-It is **specified, not described**: `12-TRANSFORM-ROOT-FINDING.md` §6 and `11-CAPABILITY-REPORT.md` §6
-give the dependency order, the field list is **already settled in two agreeing places** (`02` §4.4:239
-declares `(pos, prevPos, rotY, prevRotY)`; `HASHED_FIELDS.Transform` is already `["pos","rotY"]`), the
-acceptance test **already exists** (`AI records allocated` must equal the live enemy count — it is `0`
-today), and the store migration has **two reviewed precedents** in this milestone (`Enemy`, then
-`Player`).
+1. **Build the `Transform` store** (`owed`→`built`). The field list is **already settled in two
+   agreeing places**: `02` §4.4:239 declares `(pos, prevPos, rotY, prevRotY)`; `HASHED_FIELDS.Transform`
+   is already `["pos","rotY"]`. Two reviewed precedents exist in this milestone (`Enemy`, then `Player`).
+2. **Give `attachEnemy` a production caller** — from the spawn drain, which already computes each
+   enemy's placement. **This is the seam the earlier spec missed, and it is the one that actually
+   creates AI records.**
+3. **Give enemies a `Transform` row** from that same placement, then the attack driver, then `Target` +
+   loadout + the behaviour factories for the player→enemy direction.
+
+**The acceptance test already exists** (`AI records allocated` must equal the live enemy count — it is
+`0` today) — **but it will still read `0` after step 1 alone.** That is precisely why the correction
+matters: a task specified as "build `Transform`" would have been marked a failure for being
+under-specified.
 
 **Also carried, each with its evidence:**
 
@@ -250,7 +279,8 @@ today), and the store migration has **two reviewed precedents** in this mileston
 | `A-M6-1` — `R-7.11` is a **reasoned default, not a measured result**; revisit when playtest exists | `10-PLAYER-HEALTH-AMENDMENT.md` §3 |
 | `R-2.9` deviation — kinematic capsule, Rapier not used | `03-B1-REPORT.md` §5 |
 | `PLAYER_MAX_SPEED_MPS`/accel/decel/friction have **no L1 declaration site** | `03-B1-REPORT.md` |
-| The parallel-run flake (`stage-wiring.test.ts:525`, a 5 s default timeout against ~34,860 ticks) | `13-PARALLEL-RUN-FLAKE.md` |
+| The parallel-run flake — **two** sites: `stage-wiring.test.ts:525` (**67,260** ticks) and `spawn-caps.test.ts:53` (**200,000**-tick loop), against a 5 s default | `13-PARALLEL-RUN-FLAKE.md` |
+| The M2 lab JSONs are a **hand-write, not a regeneration** — `pnpm feel --lab` rewrites the PNG/TXT captures too | `14-GOLDEN2-REPORT.md` |
 
 ### 7.1 The flake, now confirmed by a second independent observer
 
@@ -260,18 +290,26 @@ fixtures**. The signature is exact:
 
 ```
 Error: Test timed out in 5000ms
-  tests/unit/sim/stage-wiring.test.ts:525   (stepping 181 * 60 at :527)
+  tests/unit/sim/stage-wiring.test.ts:525   (67,260 ticks: 181*60 + 400*60 + 540*60)
 ```
 
+**There are two such sites, not one** — the second is `tests/unit/spawn/spawn-caps.test.ts:53`, a bare
+**200,000-tick** loop. Neither declares its own timeout, and `vitest.config.ts` declares no
+`testTimeout`, so both run against Vitest's 5,000 ms default.
+
 **Every variable failure passes in isolation** — `stage-wiring` 37 passed across 4/4 runs,
-`budget-wiring` 19 passed across 4/4, plus `spawn-caps`, `float-policy-lint` and `negative` green. No
-timeout was raised, no test was retried until green, and nothing was skipped.
+`budget-wiring` 19 across 4/4, plus `spawn-caps`, `float-policy-lint` and `negative` green. No timeout
+was raised, no test was retried until green, and nothing was skipped.
 
 **The recommended fix is narrow, not global:** give the long-stepping live-run tests an explicit
-per-test budget in proportion to the ticks they step, and leave Vitest's global default alone so a
-genuinely hung test still fails fast. **And the discriminator that keeps any such change honest: run
-the suite at least three times and compare the failing *set*, not the count** — a count can match while
-the set differs, which is exactly how this stayed invisible through a "stable across 5 runs" claim.
+per-test budget in proportion to the ticks they step, and leave Vitest's global default alone.
+**The concrete reason the global raise is wrong here:** `spawn-caps`' 200,000-tick loop is the largest
+in the suite, so a global `testTimeout` generous enough for it would have to be large enough to **mask
+a genuinely hung test anywhere else in the repo**.
+
+**And the discriminator that keeps any such change honest: run the suite at least three times and
+compare the failing *set*, not the count** — a count can match while the set differs, which is exactly
+how this stayed invisible through a "stable across 5 runs" claim.
 | Two register-doc defects: its recipe implies a one-file change but names `createM2ComponentStores`; it cites `tests/determinism/store-construction.test.ts`, **which does not exist** | `11-CAPABILITY-REPORT.md` |
 | `R-11.6` spawn scaling not applied to drained entities; no cull path exercised | `06-B2-REPORT.md` |
 | The sixth/eighth instance of the "claim at a site that no longer owns it" class | `04-M5-REVIEW-ADJUDICATION.md` |
@@ -360,7 +398,8 @@ Because `AGENTS.md` §6 makes a report a self-report and not evidence:
   command was not run, for the capture-rewriting reason above. The test that would detect a divergence
   is `lab-recording.test.ts`, which passes.
 - **The flake's absolute rate is characterised by observation, not a statistical sample.** Its
-  mechanism (a 5000 ms default against ~34,860 ticks) is confirmed from the error text.
+  mechanism (Vitest's 5,000 ms default against 67,260- and 200,000-tick loops) is confirmed from the
+  error text, but no statistical sample establishes how often it fires.
 
 ---
 
@@ -389,13 +428,27 @@ Recorded because a handoff that lists only successes is not a handoff.
    said regeneration would "bless whatever state the tree is in". The worker found the sharper fact:
    `pnpm feel --lab` would also rewrite the **PNG and TXT captures**, which is the concrete laundering
    risk.
+7. **The flake figures were wrong in two ways.** The seat published **~34,860 ticks** for
+   `stage-wiring.test.ts:525`, having read two of its three `step()` calls; the real total is
+   **67,260** (`181*60 + 400*60 + 540*60`). And it named **one** flaky site when there are **two** —
+   `spawn-caps.test.ts:53` runs a **200,000-tick** bare loop. Caught by the coordinator. It did not
+   read the whole test body, and did not ask whether a second test had the same shape.
+8. **The headline root-cause finding was false, and this is the milestone's largest error.** The
+   *"single missing store gates every damage direction"* claim in §3 and
+   `12-TRANSFORM-ROOT-FINDING.md` was **refuted by experiment** — a working `Transform` injected into a
+   live world still yields **0 AI records**. `attachEnemy` has no production caller and is the only
+   path to `createAiRecord`. **A confirmed mechanism was promoted to the sole cause without
+   enumerating what else gates the same path**, and the seat then ratified it as the milestone's
+   terminal finding. Caught by the coordinator, against its own instruction — which is the correction
+   working, one level above the workers.
 
-**The pattern across all six:** in every case the correction came from **enumerating or measuring the
+**The pattern across all eight:** in every case the correction came from **enumerating or measuring the
 actual thing** — the ID space, the code path, the construct rather than the instance, the failing set
-rather than the count, each fold stage rather than the net movement. The seat's errors were all of one
-kind: **inferring a fact from a probe that could not establish it.** That is `AGENTS.md` §6's
-earned-four-times lesson, and M6 added six more instances of it, four of them against the seat that
-was enforcing it.
+rather than the count, each fold stage rather than the net movement, the whole test body rather than
+the lines first read, **and what else gates the same path rather than the first gate found**. The
+seat's errors were all of one kind: **inferring a fact from a probe that could not establish it.**
+That is `AGENTS.md` §6's earned-four-times lesson, and **M6 added eight more instances of it, five of
+them against the seat that was enforcing it.**
 
 ---
 
@@ -409,9 +462,17 @@ was enforcing it.
 | 2 — M5's review round | **COMPLETE** — 4 reviewers vs frozen `6fcfcd2`, every finding fixed or rejected in writing |
 | 3 — renderer + budgets + artifacts | **NOT STARTED** — no terminal run exists to render (`15` §M5) |
 
-**M6 delivered a named, measured root cause for the gap that has now survived three milestones:**
-`Transform` is missing, and its absence silently disables the entire enemy AI, which is why no run in
-this tree has ever reached a terminal state. That is a better artifact than a green gate would have
-been, and it is handed forward specified rather than as an open question.
+**M6 delivered a named, measured account of the gap that has now survived three milestones: three
+unconnected seams — a missing `Transform` store, an `attachEnemy` with no production caller, and an
+empty behaviour factory set — together mean no AI record is ever created, which is why no run in this
+tree has ever reached a terminal state.** Each is measured, each is handed forward with its own
+acceptance test, and the dependency order is recorded so the next owner does not mark a correct step
+as a failure. That is a better artifact than a green gate would have been.
+
+**And the correction to this document's own headline is part of the deliverable.** The original
+single-root claim was plausible, independently confirmed in one direction, and **false** — refuted by
+an experiment that asked what *else* gates the same path. The coordinator caught it against its own
+instruction, and the M6 seat recorded it rather than quietly amending the text. **A finding is only as
+strong as the enumeration behind it, including the finding this milestone was proudest of.**
 
 END-OF-HANDOFF: M6
