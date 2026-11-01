@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { cinderBolt, tideLance } from "@/content/abilities";
-import { attrCrit, attrDamage, attrMaxHealth, abilityUpgradeCinderBolt } from "@/content/upgrades";
+import {
+  attrCrit,
+  attrDamage,
+  attrMaxHealth,
+  abilityUpgradeCinderBolt,
+  ATTRIBUTE_LEVEL_MAX,
+} from "@/content/upgrades";
 import { createStartingLoadout } from "@/sim/abilities";
 import type { AbilitySlots } from "@/sim/abilities";
 import {
@@ -102,5 +108,28 @@ describe("sim/upgrades applyUpgrade", () => {
     // critChance recomputed immediately (+3% flat), so the next damage the
     // pipeline resolves reads the new block, not a stale one.
     expect(state.statBlock.critChance).toBeCloseTo(0.03);
+  });
+
+  it("R-10.8: a def already at its authored cap cannot be applied again", () => {
+    const { state, events } = makeState();
+    // Drive the def to its cap through distinct selections (R-10.6: a repeatable
+    // upgrade stacks through distinct selection ids). This reaches the guard via
+    // the mutation path directly, not through the offer generator (which filters
+    // ineligible defs and would mask the guard).
+    for (let i = 0; i < ATTRIBUTE_LEVEL_MAX; i += 1) {
+      applyUpgrade(state, attrMaxHealth, choice(attrMaxHealth.id));
+    }
+    expect(appliedCountOf(state, attrMaxHealth.id)).toBe(ATTRIBUTE_LEVEL_MAX);
+    expect(attrMaxHealth.maxLevel).toBe(ATTRIBUTE_LEVEL_MAX); // precondition: we are at the cap
+
+    const modifiersAtCap = state.modifiers.length;
+    const eventsAtCap = events.filter((e) => e.kind === "UpgradeApplied").length;
+
+    // A distinct selection for the same capped def: the R-10.8 guard rejects it.
+    applyUpgrade(state, attrMaxHealth, choice(attrMaxHealth.id));
+
+    expect(appliedCountOf(state, attrMaxHealth.id)).toBe(ATTRIBUTE_LEVEL_MAX);
+    expect(state.modifiers).toHaveLength(modifiersAtCap);
+    expect(events.filter((e) => e.kind === "UpgradeApplied")).toHaveLength(eventsAtCap);
   });
 });

@@ -156,8 +156,10 @@ export function createRunProgression(): RunProgression {
  * award converts to Essence at `XP_ORB_VALUE_TO_ESSENCE` and no level-up occurs
  * (R-9.6). Otherwise the XP is banked and the threshold loop runs: each crossed
  * threshold subtracts its cost, raises the level, increments the queue depth and
- * emits `LevelReached`; the excess carries forward (R-9.7). One `XpAwarded`
- * per call (`02` §8.2: one award per tick, summed by the caller).
+ * emits `LevelReached`; the excess carries forward (R-9.7). An award that raises
+ * the level *to* the cap converts its remaining excess to Essence at the cap
+ * rate (R-9.6) rather than banking it. One `XpAwarded` per call (`02` §8.2: one
+ * award per tick, summed by the caller), carrying the converted amount.
  *
  * `emit` is optional so a unit test can exercise the rule without a sim.
  */
@@ -171,7 +173,6 @@ export function awardXp(run: RunProgression, amount: number, emit?: EmitEvent): 
   }
 
   run.xpTotal += amount;
-  emitXpAwarded(amount, 0, emit);
 
   // R-9.7/R-9.8 step 5: one tick can cross several thresholds; carry the excess.
   while (run.level < PLAYER_LEVEL_CAP && run.xpTotal >= xpToNext(run.level)) {
@@ -180,6 +181,20 @@ export function awardXp(run: RunProgression, amount: number, emit?: EmitEvent): 
     run.pendingLevelCount += 1;
     emit?.({ kind: "LevelReached", tick: 0, level: run.level });
   }
+
+  // R-9.6/R-9.7: an award that raised the level *to* the cap leaves an excess
+  // the loop above can no longer consume. At the cap XP is not banked — it is
+  // collected as Essence (R-9.6) and never lost (R-9.7).
+  let converted = 0;
+  if (run.level >= PLAYER_LEVEL_CAP && run.xpTotal > 0) {
+    converted = run.xpTotal * XP_ORB_VALUE_TO_ESSENCE;
+    run.essenceEarned += converted;
+    run.xpTotal = 0;
+  }
+
+  // R-9.8/`02` §8.2: exactly one `XpAwarded` per call, the conversion reported
+  // on it (`convertedToEssence` is non-zero only at the cap).
+  emitXpAwarded(amount, converted, emit);
 }
 
 /** `02` §8.2 — `XpAwarded`; `convertedToEssence` is non-zero only at the cap. */
