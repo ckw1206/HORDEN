@@ -28,7 +28,7 @@ blocked** because `fallback_essence` needs the `essence` effect member that `11`
 `[NEW — see Deferred]`. `OfferResult.unfilled` **reports the shortfall rather than fabricating a card.** The
 degenerate case cannot occur with the shipped catalogue. **Owner decision O-1 unblocks it.**
 
-## Condition 2 — APPLIED to the run: **MET IN THE SIM, WITH ONE NAMED GAP**
+## Condition 2 — APPLIED to the run: **NOT MET — complete-sim / unverified-in-production**
 
 **This condition was false twice, and both times an independent reviewer found it.**
 
@@ -41,22 +41,35 @@ not exist**, so a real run never earned XP, never queued a level-up and never ge
 the symptom; G1 was the disease.** **T53 built and registered `ExperienceSystem`** (`02` §5.3 row 12,
 order 1125).
 
-**Now true:** `ExperienceSystem` collects an orb, banks XP, crosses the threshold and queues a level-up;
-`LevelUpSystem` generates the screen; a delivered selection reaches the **required** `applySelection` seam
-and runs `applySelectedUpgrade`.
+**Now true in the sim:** `ExperienceSystem` collects an orb, banks XP, crosses the threshold and queues a
+level-up; `LevelUpSystem` generates the screen; a delivered selection reaches the **required** `applySelection`
+seam and runs `applySelectedUpgrade`.
 
-### The named gap — `R-10.11`'s application is inert without a loadout
+### But round 3 showed it holds **only through test-only entry points**
 
-`applySelectedUpgrade` early-returns when `abilitySlotsFor(world)` is `null`
-(`level-up-system.ts:154-155`), and **`startRunLoadout` has no production caller** because it needs the
-**`R-15.8` creature records that do not exist** (`04` §11B; `content/creature` has no record type).
+**Reviewer 97, with a control arm:**
 
-**So the chain reaches the offer, and the application step is inert in a real run today.** T53 pinned this
-with a test named for it rather than hiding it, and stated the dependency rather than inventing creature
-records — which is exactly right, since authoring that content is M4's work (§5's scope ceiling).
+> *"`applySelectedUpgrade` early-returns on null slots; in production no loadout is ever built
+> (`startRunLoadout` has no caller) so nothing is applied; **control with a loadout applies
+> (`appliedCounts` 0→1)**. Gate condition 2 'applied to the run' **holds ONLY through test-only entry
+> points** (`startRunLoadout` + `deliverLevelUpSelection`, both callerless in `src/`)."*
 
-**Owner decision:** wire the loadout when M4 lands creature records, **or** accept M3's gate on the sim-side
-chain.
+**And the XP chain's input never occurs in a real run:** *"a natural run earns 0 XP over 600 ticks; a seeded
+orb gives xp=12/level=2 (control)."*
+
+**So condition 2's verbs — "applied to the run" — are satisfied in the sim and not in a run.**
+`startRunLoadout` needs the `R-15.8` creature records that do not exist (`04` §11B), and the orb source is
+the enemy-death reward step, which `15-roadmap.md:845` assigns to **M4**.
+
+**Both dependencies are M4's scope, so building them here would be §5 scope creep.** **The honest status is
+`complete-sim / unverified-in-production`, which is §6's named category.**
+
+**Owner decision required:** accept M3's gate as `complete-sim / unverified-in-production` (§6's named
+category, which the owner must accept explicitly), **or** hold the gate until M4 lands `R-15.8` creature
+records and the orb source.
+
+**I will not sign condition 2 as MET.** I recorded it MET twice before and both times a reviewer found it
+false; the third time it was caught again, and the pattern is clear enough that I am not repeating it.
 
 ## Condition 3 — PERSISTED in-run: **MET**
 
@@ -115,7 +128,7 @@ running only `pnpm run test` would see green on all of them. Recorded, not assum
   boolean are implemented and tested; the STUNNED mapping is not authored. **Not papered over.**
 - **N-3** The ultimate's key binding is a constant; the L3 input service is **M7**.
 - **N-4** A summon's own ability does not fire; `R-5.12`'s multi-hit-with-summons is **NOT tested.**
-- **N-5** **`startRunLoadout` has no production caller** (needs `R-15.8` creature records, M4). Consequence:
+- **N-5 (now load-bearing for condition 2)** **`startRunLoadout` has no production caller** (needs `R-15.8` creature records, M4). Consequence:
   **`R-10.11`'s application is inert in a real run**, and the base stat block is empty so `fortune` and
   `pickupRadiusPct` reflect in-run upgrades only. The **orb source** is also unbuilt (`spawnXpOrbs`' caller is
   the enemy-death reward step), so `ExperienceSystem` finds no orbs in a real run **yet**.
