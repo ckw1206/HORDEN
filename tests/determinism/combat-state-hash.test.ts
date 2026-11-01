@@ -142,7 +142,9 @@ describe("determinism gate — a combat state change through stepSimulation move
 
   it("records which M2 stores the fold hashes, so an unfolded store is a checked gap", () => {
     // The `R-16.5` fold reads a store only if it exposes `{ slots(), get() }`
-    // (`asHashableStore`). `Health` does (task 28). `Projectile` and
+    // (`asHashableStore`). `Health` does (task 28), and as of task 50 the `Summon`
+    // store does too (`sim/combat/summon-store`) — its state moved off a
+    // handle-keyed registry the hash could not see. `Projectile` and
     // `StatusEffects` are registered in `byName` for the systems but their row
     // shapes (`pos`/`vel` Vec3, `instances` an object array) and the pool's lack
     // of an index read are an open item — named here rather than left as a silent
@@ -155,6 +157,6 @@ describe("determinism gate — a combat state change through stepSimulation move
         return typeof s.slots === "function" && typeof s.get === "function";
       })
       .map(([name]) => name);
-    expect(hashed).toEqual(["Health"]);
+    expect(hashed).toEqual(["Health", "Summon"]);
   });
 });
