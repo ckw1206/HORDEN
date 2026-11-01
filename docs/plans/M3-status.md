@@ -42,8 +42,8 @@ replayed to the same hash."*
 | # | Task | Status |
 |---|---|---|
 | **T41** | Ability definitions as data + registry; the runtime instance; slots and starting loadout | **DONE — merged `68a23b3`** |
-| T42 | Firing path: cooldowns, interval vs cooldown, GCD, fire ordering, multi-hit | pending T41 |
-| T43 | Content loader + validator + registry for abilities/upgrades/evolutions | pending T41 |
+| **T42** | Firing path: cooldowns, interval vs cooldown, GCD, fire ordering, multi-hit | **DONE — merged `57a735c`** |
+| **T43** | Content loader + validator + registry for abilities/upgrades/evolutions | **dispatched** |
 | T44 | Offer generation: eligibility, rarity walk, draw algorithm, fallbacks | pending T43 |
 | T45 | Application: level-up state machine, XP/orbs, stat recompute, slot accounting | pending T44 |
 | T46 | Evolutions; ultimate; summons | pending T45 |
@@ -139,3 +139,63 @@ It discarded one of its own mutation proofs:
 **That is `AGENTS.md` §6 applied by a worker unprompted** — *"before trusting a null result, verify your
 control variable actually varies the thing it claims to vary."* It is the exact error I made three times
 in M2 on my own probes. **A worker catching it in itself is the behaviour this process exists to produce.**
+
+
+---
+
+## T42 landed at `57a735c` — and it filled the seam M2 left open
+
+**Integrated gate:** lint **0** · typecheck **0** · **85 files / 716 tests** · determinism **24** ·
+depcruise **0**.
+
+`R-5.3` (interval vs cooldown), `R-5.4` (no global cooldown), `R-5.5` (explicit ordering),
+`R-5.12` (multi-hit) and **`R-5.14` step 3** now have tests. **Ten `R-5` IDs are named by build tests.**
+
+### The `R-5.5` ordering test is a real test, and I verified it fails
+
+M2's most expensive lesson was that a test can pass while testing nothing. An ordering test with **one**
+ability ready is exactly that shape. T42's test **forces the tie-break with two abilities sharing a
+`slotIndex`** — `aaa_def` and `zzz_def` — so both ordering axes are exercised.
+
+**I reversed the comparator myself:**
+
+```
+× R-5.4: two ready abilities both fire on the same tick (no global cooldown)
+× R-5.5: several ready abilities resolve ascending slotIndex then ascending defId
+× R-5.5: orderActiveInstances sorts by slotIndex ascending regardless of slot population order
+Tests  3 failed
+```
+
+**Three tests fail when the order is reversed.** The ordering is genuinely protected.
+
+### T42 filled the deferral M2 documented — and asked before assuming it was allowed
+
+It flagged a scope reading it wanted confirmed: the brief said `src/sim/systems/**` was for
+**"registration only"**, but also required `R-5.14` step 3 to reach the damage pipeline in production.
+**I checked its justification against the source and it holds:**
+
+- `triggers.ts:32` says verbatim *"the ordering is complete here and **M3 fills the**…"* hooks.
+- `damage-system.ts:134`'s `applyStatuses: () => {}` was a **documented no-op seam**, not working code.
+- `src/sim/combat/**` — the artifact another worker owns — **is untouched** (`git diff` empty).
+
+**Accepted.** Filling an explicitly deferred one-line seam in a file inside the permitted scope is the
+smallest option (`§8`), and it flagged the interpretation rather than assuming it.
+
+### T42 reported the most important thing plainly
+
+> *"The firing path is complete and exercised, but no loadout and no per-slot Target store exist yet (both
+> are later tasks). In production the `AbilitySystem` therefore sees no slots (idle)… Its tests inject slots
+> + a target oracle to drive the registered system end-to-end. **This is reported honestly rather than
+> papered over with a fabricated fire.**"*
+
+**That is exactly the report I want.** The firing path is real and tested; it is not yet *reachable* in a
+running game until T44/T45 build the loadout. **A worker that had said "abilities fire" would have been
+describing a system nothing calls.**
+
+### And it caught a determinism-relevant cycle honestly
+
+`runTimerAdvances` moved from `sim/step.ts` into the `sim/systems/system-def` leaf (with `step.ts`
+re-exporting, so the public path is unchanged) to break an **IR-8 import cycle**:
+`sim/abilities → sim/step → sim/systems/registry → sim/abilities`. **One implementation of `R-14.3` is
+preserved and consumed by both callers** — the alternative would have been a second copy of the phase rule,
+which is the exact defect shape M2 spent four rounds removing.
