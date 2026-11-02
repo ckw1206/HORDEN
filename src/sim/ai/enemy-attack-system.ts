@@ -1,0 +1,358 @@
+/**
+ * `sim/ai/enemy-attack-system` — the registered `EnemyAttackSystem`: the **attack
+ * driver** `task-15`'s Seam 3 was missing (`06` §5, `R-11.9`, `R-11.10`; L2).
+ *
+ * **The defect this closes.** `06` §5.1 specifies four steps — gate, commit,
+ * active, recovery — and every one of them was already implemented:
+ * `enemy-ai-core` owns the committed-attack timers and the `R-11.9` gate halves,
+ * `enemy-attack-executor` owns `tryBeginAttack` and the resolvers, and
+ * `enemy-movement-system` already ticks the timers. What did not exist was the
+ * **caller**. Measured at M7's base `08a3db8`:
+ *
+ * ```
+ * $ grep -rn "resolveMeleeAttack" src/ --include=*.ts | grep -v enemy-attack-executor.ts
+ * src/sim/systems/run-termination-system.ts:83: * a boss (`sim/systems/boss-start-system:148`); `R-11.10`'s `resolveMeleeAttack`
+ * src/sim/session/run-termination.ts:90: *     $ grep -rn 'resolveMeleeAttack' src/ | grep -v enemy-attack-executor.ts
+ * ```
+ *
+ * Both hits are **prose** describing the absence. So no enemy attack ever
+ * resolved, nothing damaged the player, and `R-7.8`'s failure path — one of the
+ * two ways a run reaches a terminal `RunResult` — was unreachable. This module is
+ * the production caller, and it is the same seam shape as Seam 2's `attachEnemy`:
+ * complete machinery, absent caller.
+ *
+ * **It is a DRIVER, not new mechanics.** Nothing here computes damage, re-derives
+ * a range test, or invents a window. It reads the AI record the behaviour module
+ * filled, asks the **existing** `tryBeginAttack` gate, and at wind-up end calls
+ * the **existing** resolver. Every number comes from an artifact that owns it:
+ * the range, damage and interval are `R-11.2`'s row for the archetype, and the
+ * wind-up is `ENEMY_MELEE_WINDUP_S` (`R-11.10`) via the record's `attack.windupS`.
+ *
+ * **Order: 210 — strictly above `EnemyAISystem` (200).** The position is
+ * load-bearing, and is why this is its own system rather than more lines in the
+ * movement system:
+ *
+ * 1. **Above 200.** `EnemyAISystem` runs this tick's think and stores the
+ *    resulting `intent` — including the `attack` request this system consumes —
+ *    and it advances every attack timer (`enemy-movement-system.ts:265`).
+ *    Resolving before it ran would consume the *previous* tick's intent with the
+ *    window one tick out of phase.
+ * 2. **Below `BossStartSystem` (250).** A wind-up resolving here can damage the
+ *    player this tick; the damage queue is drained by `DamageSystem` and the
+ *    health read by `HealthSystem`/`RunTerminationSystem` (1500) later in the same
+ *    tick, so ordering below 250 keeps the whole chain inside one tick.
+ *
+ * **The gate is NOT "every enemy is in range."** `06` §5.1 step 1 is enforced in
+ * full by two existing functions — `isInAttackRange(distanceToPlayer,
+ * attackRangeM)` and `canStartAttack(record)`, the latter owning `R-11.9`'s state
+ * and cooldown halves. An out-of-range enemy therefore does nothing. A driver
+ * that skipped the range test is the over-reach an earlier worker was overruled
+ * for, and it is not what `06` §5.1 says.
+ *
+ * **Determinism (`AGENTS.md` §4`).** Ascending entity index (`R-2.11`) over the
+ * AI registry's sparse array, integer tick arithmetic, squared distance for the
+ * range comparison, no clock, no RNG (the crit roll belongs to the damage
+ * pipeline, `R-6.3`), no `Map`/`Set` iteration, no `Array.sort`. Two runs of one
+ * seed resolve the same attacks in the same order.
+ *
+ * **No hot-path allocation.** The damage instance is built by the pipeline's own
+ * `createDamageInstance` (pooled), and this module's per-tick walk builds no
+ * array, literal or closure. The position and stat lookups read stores the world
+ * already owns.
+ *
+ * ---
+ *
+ * **The inherited open question (`AGENTS.md` §8; `M7-KICKOFF` §6 style).** `06`
+ * §5.1 step 4 says *"Recovery — a short commit tail, then the cooldown starts"*,
+ * and **no value for that tail exists anywhere in the rulebook for a non-boss
+ * enemy.** `R-11.10` makes melee *"instantaneous"*, so it has no active frame
+ * either; `activeS`/`recoveryS` defaults exist only in `R-12.6`, whose table is
+ * explicitly *"every **boss** attack"* (`BOSS_ACTIVE_DEFAULT_S = 0.30`,
+ * `BOSS_RECOVERY_DEFAULT_S = 0.70`); and all five MVP archetype records omit both
+ * optional fields. **The reversible default taken here is "absent means zero
+ * ticks"**, which needs no amendment because `06` §2.1 marks the field optional.
+ * This is not a silent divergence: the cadence is already fully determined by
+ * `R-11.9`'s cooldown supplied from `R-11.2`'s `attackIntervalS`, and a
+ * fabricated tail would silently shorten every archetype's effective attack rate
+ * below its own rulebook row — a worse outcome than zero, because it is a
+ * *silent* gameplay change. **A non-zero tail would need a new `R-11.x` ID**; it
+ * is named here rather than invented.
+ */
+
+import { idx } from "@/core/ecs";
+import type { EntityHandle } from "@/core/ecs";
+import { ARCHETYPE_STATS, ENEMY_DEFS } from "@/content/enemies";
+import type { EnemyAttack, EnemyDef } from "@/content/enemies";
+import type { Sim } from "../bootstrap";
+import { isActive, type HealthRecord } from "../combat";
+import { secondsToTicks, type EnemyAiRecord } from "./enemy-ai-core";
+import { aiRecordsFor, behaviourInstancesFor } from "./enemy-movement-system";
+import { attackResolverFor, tryBeginAttack } from "./enemy-attack-executor";
+import { phaseMask, type SystemDef } from "../systems/system-def";
+
+/** Order key for `EnemyAttackSystem` — strictly above `EnemyAISystem`'s 200. */
+export const ENEMY_ATTACK_SYSTEM_ORDER = 210;
+
+/**
+ * The registered `EnemyAttackSystem`. Thin by design: the *decision* is the
+ * executor's (`tryBeginAttack`) and the *resolution* is the executor's resolvers;
+ * this system owns only the per-tick walk and the step-3 dispatch.
+ */
+export const EnemyAttackSystem: SystemDef = {
+  id: "EnemyAttackSystem",
+  order: ENEMY_ATTACK_SYSTEM_ORDER,
+  // `02` §5.4: gameplay only, like every other AI row.
+  phaseMask: phaseMask("RUN_ACTIVE"),
+  needsRender: false,
+  run(sim: Sim): void {
+    runEnemyAttacks(sim);
+  },
+};
+
+/**
+ * The `R-11.2` columns this driver's gate and resolution need, projected **once
+ * at module load** so the per-tick path does no lookup and no allocation.
+ *
+ * Indexed by the catalogue's own declaration order — the same `code` the drain
+ * writes into the `Enemy` store's `archetypeId` column
+ * (`sim/spawn/spawn-drain`) — so the projection and the store agree by
+ * construction rather than by a second lookup.
+ */
+interface AttackRow {
+  /** `R-11.2` `attackRange`, metres — the `R-11.9` gate's range half. */
+  readonly attackRangeM: number;
+  /** `R-11.2` `attackInterval`, seconds — the `R-11.9` cooldown (`R-5.3`). */
+  readonly attackIntervalS: number;
+  /** `R-11.2` `damage`, per hit. */
+  readonly damage: number;
+  /** `R-11.2` `element` (`R-6.5`). */
+  readonly element: string;
+  /** The record's attack block, or `null` for an archetype that never attacks. */
+  readonly attack: EnemyAttack | null;
+}
+
+const ATTACK_ROWS: readonly AttackRow[] = ENEMY_DEFS.map((def) => {
+  const stat = ARCHETYPE_STATS.get(def.id);
+  return {
+    // `R-11.2` is the single declaration site for all four columns. A def with no
+    // row cannot be authored (`archetypeStatRow` throws at load), so these
+    // fallbacks are unreachable for a catalogue that passed load validation; they
+    // exist to keep the projection total rather than to supply a plausible value.
+    attackRangeM: stat?.attackRangeM ?? 0,
+    attackIntervalS: stat?.attackIntervalS ?? 0,
+    damage: stat?.damage ?? 0,
+    element: stat?.element ?? "Physical",
+    attack: def.attack,
+  };
+});
+
+/**
+ * The `Enemy` store's `archetypeId` column for a slot — the catalogue index the
+ * drain wrote.
+ *
+ * Read from the store rather than stored on the AI record, because the `Enemy`
+ * store is already that value's one home and a second copy would be exactly the
+ * duplicate-truth defect `AGENTS.md` §1 forbids.
+ */
+function archetypeCodeOf(sim: Sim, slot: number): number {
+  const store = sim.world.stores.byName.get("Enemy") as
+    | { get(index: number): Record<string, number> | undefined }
+    | undefined;
+  return store?.get(slot)?.["archetypeId"] ?? -1;
+}
+
+/** The `Health` record for `handle`, or `undefined` when the world has none. */
+function healthRecordOf(sim: Sim, handle: EntityHandle): HealthRecord | undefined {
+  const store = sim.world.stores.byName.get("Health") as
+    | { peek(index: EntityHandle): HealthRecord | undefined }
+    | undefined;
+  return store?.peek(handle);
+}
+
+/**
+ * The player's handle, resolved from `02` §4.4's `Player` store — the design's
+ * own seat for "which entity is the player" (`sim/combat/player-store`).
+ *
+ * One player in the MVP, so "the first row" is the whole answer and no iteration
+ * order decides anything.
+ */
+function playerHandleOf(sim: Sim): EntityHandle | undefined {
+  const store = sim.world.stores.byName.get("Player") as
+    | { forEachRow(fn: (index: number, row: Record<string, number>) => void): void }
+    | undefined;
+  if (store === undefined) return undefined;
+  let found: EntityHandle | undefined;
+  store.forEachRow((index) => {
+    if (found === undefined) found = index as EntityHandle;
+  });
+  return found;
+}
+
+/**
+ * The XZ position of `handle`, read from the `Transform` row.
+ *
+ * The authoritative position is the transform, which is what the AI steers
+ * against and what the spatial hash holds; `world.progression.playerX/Z` is the
+ * same value mirrored for the HUD and for orb magnetism. Reading the transform
+ * keeps `R-11.9`'s gate and the movement system on one source.
+ */
+function positionOf(sim: Sim, handle: EntityHandle): { x: number; z: number } {
+  const store = sim.world.stores.byName.get("Transform") as
+    | { get(index: number): Record<string, number> | undefined }
+    | undefined;
+  const row = store?.get(idx(handle));
+  return {
+    x: row?.["x"] ?? sim.world.progression.playerX,
+    z: row?.["z"] ?? sim.world.progression.playerZ,
+  };
+}
+
+/**
+ * `06` §5.1's four steps, walked once per tick over every enemy that has an AI
+ * record, in ascending slot index (`R-2.11`).
+ *
+ * Per enemy:
+ * 1. **Skip** a stale record (`R-16.7`), a dying or dead one (`R-7.6`), one whose
+ *    archetype declares no attack, or one with no behaviour instance — a record
+ *    whose module is unregistered cannot produce an attack request, and refusing
+ *    here is what keeps an unregistered behaviour a **load-time** validation
+ *    failure (`R-18.16`, `validateBehaviourRefs`) rather than a runtime branch.
+ * 2. **Active** (`06` §5.1 step 3): when the wind-up is on its final tick,
+ *    resolve. Melee is `R-11.10`'s **instantaneous** path — the only kind the MVP
+ *    non-boss roster reaches — and the record's own `attack.kind` discriminator
+ *    selects the resolution through the keyed dispatch below, never a `switch`
+ *    here (`AGENTS.md` §3).
+ * 3. **Gate, then commit** (`06` §5.1 steps 1–2) via the executor's
+ *    `tryBeginAttack`, which enforces range **and** `canStartAttack`'s state and
+ *    cooldown halves together. On success the cooldown is anchored.
+ *
+ * **Why resolution keys off the wind-up reaching its final tick, not off
+ * `activeTicksLeft`.** `R-11.10` makes melee instantaneous, so it has no active
+ * window: the damage resolves on the tick the wind-up completes. A record that
+ * declared `activeS` would use `activeTicksLeft`, which `beginWindup` and
+ * `tickAttackTimers` already maintain; no MVP record declares one.
+ *
+ * **Why the cooldown is anchored at the wind-up's start.** `R-11.9`'s cooldown is
+ * `R-11.2`'s `attackInterval`. Measuring it from the attack's *start* is what
+ * makes the cadence the interval the rulebook authored; anchoring it at the
+ * damage instead would add the wind-up to every cycle and make the cadence depend
+ * on the telegraph's length.
+ */
+function runEnemyAttacks(sim: Sim): void {
+  const world = sim.world;
+  const records = aiRecordsFor(world);
+  const instances = behaviourInstancesFor(world);
+
+  // The target must exist and be damageable, or nothing below can land. Resolved
+  // once per tick, not per enemy (`R-7.6`: a dying or invulnerable target is not
+  // an active one).
+  const target = playerHandleOf(sim);
+  if (target === undefined) return;
+  const targetRecord = healthRecordOf(sim, target);
+  if (targetRecord === undefined || !isActive(targetRecord, world.tick)) return;
+  const targetPos = positionOf(sim, target);
+
+  for (let slot = 0; slot < records.length; slot += 1) {
+    const record = records[slot];
+    if (record === undefined) continue;
+    // A stale record whose slot was recycled must not act for a different entity
+    // (`R-16.7`): the slot must still carry the record that names it.
+    if (idx(record.handle) !== slot) continue;
+
+    // `R-7.6`: a dying entity stops acting, and death is where a behaviour module
+    // is told to release its per-entity state (`06` §3.1's `exit`).
+    const selfRecord = healthRecordOf(sim, record.handle);
+    if (selfRecord !== undefined && !isActive(selfRecord, world.tick)) {
+      if (selfRecord.health <= 0) instances[slot]?.exit(record.handle, "death");
+      continue;
+    }
+
+    const row = ATTACK_ROWS[archetypeCodeOf(sim, slot)];
+    if (row === undefined || row.attack === null) continue;
+    // No behaviour instance means the module that authors the attack request is
+    // absent, so there is nothing to gate. See step 1's note.
+    if (instances[slot] === undefined) continue;
+
+    const self = positionOf(sim, record.handle);
+    const dx = targetPos.x - self.x;
+    const dz = targetPos.z - self.z;
+    const distanceSq = dx * dx + dz * dz;
+    const distance = Math.sqrt(distanceSq);
+
+    // --- `06` §5.1 step 3: the active frame. --------------------------------
+    if (record.windupTicksLeft === 1) {
+      resolveActiveFrame(sim, record, row, target);
+      continue;
+    }
+
+    // --- `06` §5.1 steps 1–2: gate, then commit. ----------------------------
+    // Already mid-wind-up (`windupTicksLeft > 1`): the attack is committed and
+    // `tryBeginAttack` would refuse via `canStartAttack`'s `isCommitted` check, so
+    // this is a skip rather than a second gate.
+    if (record.windupTicksLeft > 0) continue;
+
+    const started = tryBeginAttack(record, row.attack, distance, row.attackRangeM);
+    if (started <= 0) continue;
+    // `R-11.9` via `R-5.3`'s interval trigger, valued from `R-11.2`'s
+    // `attackInterval`. An interval of `null` — the explosive archetype, whose
+    // cadence is its one-shot fuse (`R-11.10`) — converts to `0`, which is passed
+    // through rather than floored to an invented minimum.
+    record.cooldownTicksLeft = secondsToTicks(row.attackIntervalS);
+  }
+}
+
+/**
+ * `06` §5.1 step 3 for one enemy: resolve the committed attack.
+ *
+ * The kind is resolved through a **keyed dispatch**, not a `switch`: `AGENTS.md`
+ * §3 forbids branching on a content `kind` outside the registry that owns it, and
+ * the executor owns the resolvers. Adding an attack kind is a row here plus its
+ * resolver, never a new branch in the walk above.
+ *
+ * Only `melee` is reachable on the MVP non-boss path (`06` §2.3) and it is the
+ * instantaneous resolution `R-11.10` describes. `ranged` reads its own payload
+ * (the projectile ability id) and `detonate` its radius, so both are dispatched
+ * to held resolver state rather than silently treated as melee — but neither is
+ * driven to completion here, because doing so needs the player-faction targeting
+ * and detonation target set that Seam 3's enemy→player scope does not own.
+ * **Stated rather than faked (`AGENTS.md` §5):** the timers are consumed so a
+ * record declaring one cannot stall committed forever, and the record returns to
+ * `CHASE`; no damage is fabricated for a path with no target set.
+ */
+function resolveActiveFrame(
+  sim: Sim,
+  record: EnemyAiRecord,
+  row: AttackRow,
+  target: EntityHandle,
+): void {
+  const attack = row.attack;
+  if (attack === null) return;
+
+  // The kind is resolved through the executor's **kind-keyed resolver table**,
+  // never a comparison here. `AGENTS.md` §3 forbids naming a content `kind`
+  // outside the registry that owns it — `tests/architecture/no-switch.test.ts`
+  // enforces it on the real tree (`14-testing.md` NS-1 covers comparisons, not
+  // just `switch`), and an earlier `attack.kind === "melee"` in this file was
+  // rejected by it. Adding an attack kind is now a row in that table, not a
+  // branch here (`10` §7.2).
+  const resolve = attackResolverFor(attack.kind);
+
+  if (resolve !== null) {
+    // `R-11.10`: one **instantaneous** damage instance to the player, no
+    // projectile. Damage and element come from the archetype's own `R-11.2` row,
+    // read at module load — never re-derived here, so the pipeline's `R-6`
+    // multipliers remain the only damage arithmetic in the tree.
+    resolve(sim.world, record.handle, target, row.damage, row.element);
+  }
+
+  // Back to the engaged state so the next interval can re-gate (`R-11.9`
+  // requires `CHASE`/`ATTACK`; the FSM re-derives it next think). Applied for
+  // both paths: a kind with no resolver still consumed its commit, and leaving
+  // the record in `ATTACK` would strand it somewhere it cannot re-gate.
+  record.aggro = "CHASE";
+}
+
+/** The `EnemyDef` for a catalogue code, or `undefined` at an out-of-range code. */
+export function enemyDefForCode(code: number): EnemyDef | undefined {
+  return ENEMY_DEFS[code];
+}

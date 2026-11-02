@@ -41,9 +41,13 @@ import {
   tideLance,
   verdantMaw,
 } from "@/content/abilities";
-import type { AbilitySlots } from "@/sim/abilities";
-import type { World } from "@/sim/bootstrap";
-import { startRunLoadout } from "./loadout";
+// The **leaf**, not `@/sim/abilities`' barrel: the barrel re-exports
+// `./ability-system`, which imports `Sim` from `sim/bootstrap`, closing
+// `bootstrap → start-loadout-caller → sim/abilities → ability-system → bootstrap`
+// (measured as `no-circular` errors). `AbilitySlots` is declared in the `slots`
+// leaf, so this is also the narrower, correct edge.
+import type { AbilitySlots } from "@/sim/abilities/slots";
+import { startRunLoadout, type LoadoutWorldSlice } from "./loadout";
 
 /**
  * The `04` §3.1 / §3.2 creature → (starting ability, ultimate) pairing.
@@ -99,7 +103,10 @@ export function findCreatureLoadout(creatureId: string): CreatureLoadoutRow | un
  * carried by the record that does not exist. Passing `null` states that rather
  * than inventing a passive.
  */
-export function publishStartingLoadout(world: World, creatureId: string): AbilitySlots | null {
+export function publishStartingLoadout(
+  world: LoadoutWorldSlice,
+  creatureId: string,
+): AbilitySlots | null {
   const row = findCreatureLoadout(creatureId);
   if (row === undefined) return null;
   return startRunLoadout(world, row.starting, row.ultimate, null);

@@ -36,6 +36,58 @@ export interface AbilitySlots {
 }
 
 /**
+ * The structural slice of `World` the slots row lives on (`02` §2.2).
+ *
+ * **Declared in this leaf rather than importing `World`, and that is an `IR-8`
+ * requirement rather than a preference.** `task-15` Seam 4 gives
+ * `sim/progression/loadout` a production caller in `bootstrapSim`, so the path
+ * `bootstrap → start-loadout-caller → loadout → sim/abilities` must not reach
+ * back into `sim/bootstrap`. `import type` does not exempt such an edge
+ * (`dependency-cruiser` runs with `tsPreCompilationDeps`), and the cycle was
+ * measured as 8 `no-circular` errors before the accessors below moved here.
+ *
+ * `sim/player/player-entity.ts`'s `PlayerWorldSlice` and
+ * `sim/session/run-termination`'s `RunWorld` use the same device, so the pattern
+ * is established. `World` satisfies this slice structurally, so no call site
+ * casts.
+ */
+export interface AbilitySlotsWorldSlice {
+  /** `02` §2.2's `slots` row — the run's ability layout (`R-5.2`, `R-16.5`). */
+  slots: AbilitySlots | null;
+}
+
+/**
+ * The run's ability slots for `world`, or `null` when no loadout has been built
+ * (run start has not run).
+ *
+ * A `null` result is an idle system, not a placeholder: the slots are built by
+ * the loadout path (`R-5.2`) and there is nothing to fire before that.
+ *
+ * **Why this lives here.** It is a pure read of the `slots` row, whose type this
+ * module owns. Keeping it in `sim/abilities/ability-system` forced every consumer
+ * of the row — including `sim/progression` — to import a module that reaches
+ * `sim/bootstrap` for `Sim`, which is the cycle described on
+ * {@link AbilitySlotsWorldSlice}. The accessor and its row's type belong in the
+ * same leaf.
+ */
+export function abilitySlotsFor(world: AbilitySlotsWorldSlice): AbilitySlots | null {
+  return world.slots;
+}
+
+/**
+ * Set the run's ability slots for `world` (`R-5.2` run start, `R-10.9` on a
+ * new-ability apply, `R-10.12` on evolution).
+ *
+ * The loadout owns the slots object; this publishes it to the `world.slots` row
+ * the firing path and the `R-16.5` hash read. The row is the **only** home for
+ * the layout (task 49 removed the T42 `WeakMap`): a second source of truth for
+ * one value is the defect task 49 closes.
+ */
+export function setAbilitySlots(world: AbilitySlotsWorldSlice, slots: AbilitySlots): void {
+  world.slots = slots;
+}
+
+/**
  * `R-5.2` — build the loadout a run starts with: the creature's starting ability
  * at level 1 in active slot 0, its passive trait active, and its ultimate with
  * cooldown ready.

@@ -48,6 +48,18 @@ import { DamageQueue, createM2ComponentStores, storeReleaseForWorld } from "./co
 import { allocatePlayerEntity } from "./player";
 import { SpatialHashGrid } from "./spatial";
 import { createRunProgression, type RunProgression } from "./progression/run-progression";
+// `task-15` Seam 4 (`R-5.2`): the run-start loadout publication and its load-time
+// catalogue predicate.
+//
+// **Why the leaf and not `./progression`'s barrel.** The barrel re-exports
+// `./loadout`, which imports `sim/abilities`' barrel, which reaches
+// `sim/abilities/ability-system` → `sim/bootstrap` — a real `no-circular`
+// violation (`depcruise`: 10 errors, measured). The barrel is the wrong edge for
+// this consumer; `bootstrap.ts` already imports its other progression dependency
+// the same way (`./progression/run-progression`, above), and
+// `start-loadout-caller.ts` imports `World` as a **type only**, so this leaf edge
+// is genuinely acyclic rather than merely tolerated.
+import { loadoutAbilitiesAreLoaded, publishStartingLoadout } from "./progression/start-loadout-caller";
 import type { AbilitySlots } from "./abilities/slots";
 // A **value** import, and `IR-8`-safe: `sim/spawn` imports only `core`/`content`
 // leaves and never `bootstrap`, so there is no cycle. It is what makes the world
@@ -527,6 +539,72 @@ export function bootstrapSim(deps: SimDeps): World {
   // the seam a later milestone passes real sums through, rather than a constant
   // this line would have to be revisited to change.
   allocatePlayerEntity(world);
+
+  // --- task-15 Seam 4: publish the run's starting ability loadout (`R-5.2`). ---
+  //
+  // **The seam this closes.** `publishStartingLoadout` was complete, correct and
+  // **had no production caller**:
+  //
+  //     $ grep -rn "publishStartingLoadout" src/ --include=*.ts
+  //     src/sim/progression/start-loadout-caller.ts:102:export function publishStartingLoadout(...)
+  //
+  // That is the only match — the definition. Meanwhile `world.slots` was
+  // initialised to `null` above with nothing in `src/` ever writing it, and
+  // `AbilitySystem` reads it through `abilitySlotsFor`, whose own docstring says a
+  // `null` result is *"an idle system"*. So the player could never fire, and
+  // `R-1.11(a)`'s victory path — the other of the two routes to a terminal
+  // `RunResult` — was unreachable even with Seams 1–3 complete.
+  //
+  // **Why here and not a registered system.** `R-5.2` is a run-START operation,
+  // not a per-tick behaviour: `startRunLoadout`'s own docstring says so, and the
+  // apply paths (`R-10.9` new ability, `R-10.12` evolution) are the ones that
+  // mutate in place. A system runs every tick, so publishing from one would either
+  // re-publish each tick — stomping level-ups and evolutions — or need a guard
+  // flag, which would be a second source of truth for "has the run started". This
+  // is the composition root, which is where "the run begins" is defined, and it is
+  // the same shape as `allocatePlayerEntity` above.
+  //
+  // **`loadoutAbilitiesAreLoaded` is checked here, not assumed.** `AGENTS.md` §4
+  // requires content to be validated at load and then trusted, and the predicate
+  // exists for exactly this call — before this change it had no caller either. A
+  // catalogue missing the kit `CREATURE_LOADOUT` names must fail at run start with
+  // a named diagnostic rather than producing a run in which the player silently
+  // cannot fire, which is the fake-functionality shape §5 forbids.
+  if (!loadoutAbilitiesAreLoaded()) {
+    throw new Error(
+      "bootstrapSim: the loaded ability catalogue is missing an ability CREATURE_LOADOUT names (R-5.2) — a run must not start against a catalogue that cannot supply its starting kit.",
+    );
+  }
+  // A `null` return means `config.creatureId` names no row in `CREATURE_LOADOUT`.
+  //
+  // **This does NOT throw, and that is a correction measured in-flight.** The
+  // first version of this wiring threw here. That broke **every** headless test:
+  // `tests/headless/**` and the shared harness build their sims with
+  // `creatureId: "fix_creature"` (`tests/harness/content-fixture`), which is not a
+  // creature `CREATURE_LOADOUT` declares — so the throw took the whole gate from a
+  // 2-test failure to a 10-test failure, all of them `Error: bootstrapSim:
+  // RunConfig.creatureId "fix_creature" names no starting loadout`.
+  //
+  // A hard throw is the wrong failure mode here for a design reason, not merely a
+  // test-convenience one: `R-15.8`'s creature records are **outstanding**, so
+  // `CREATURE_LOADOUT` is an interim declaration covering the three authored
+  // creatures, and a run started from a fixture (or from any future creature whose
+  // record has not landed) is a legitimate state, not a corrupt one. Throwing made
+  // `bootstrapSim` unable to build a world at all for such an id.
+  //
+  // The honest behaviour is the one `publishStartingLoadout` already implements:
+  // return `null`, leave `world.slots` as `null`, and let `AbilitySystem` be
+  // **honestly idle** — which `abilitySlotsFor`'s own docstring describes as the
+  // correct state of a world whose loadout has not been built. Nothing is faked:
+  // a fixture run genuinely has no authored kit. The miss is visible to any caller
+  // through `world.slots === null` rather than swallowed.
+  //
+  // **Stated plainly as a limitation.** A *production* run started with an
+  // unrecognised id would also be silently kitless. Closing that needs `R-15.8`'s
+  // creature records (or a validation at the point the creature id is chosen,
+  // which is a UI/run-config concern above this layer) — not a throw in the
+  // composition root that makes a headless world unbuildable.
+  publishStartingLoadout(world, config.creatureId);
 
   return world;
 }

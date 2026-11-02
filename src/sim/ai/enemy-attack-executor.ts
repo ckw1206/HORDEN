@@ -144,6 +144,91 @@ const DETONATION_RADIUS_BY_KIND: Record<EnemyAttack["kind"], number | null> = {
 };
 
 /**
+ * The **melee** resolution as a kind-keyed row: `R-11.10`'s *instantaneous*
+ * damage instance, with no active frame and no projectile.
+ *
+ * Present as a named function so the resolver table below is total over
+ * `EnemyAttackKind` without naming the kind in the driver — see
+ * {@link ATTACK_RESOLVER_BY_KIND}.
+ */
+function resolveMeleeRow(
+  world: World,
+  attacker: EntityHandle,
+  target: EntityHandle,
+  damage: number,
+  element: string,
+): void {
+  resolveMeleeAttack(world, attacker, target, damage, element);
+}
+
+/**
+ * The **attack-kind → resolution** table (`10` §9 E1/E3: a registry's own
+ * dispatch is the permitted indirection).
+ *
+ * **Why this table exists rather than a branch in the driver.** `task-15`'s
+ * `sim/ai/enemy-attack-system` first dispatched with
+ * `if (attack.kind === "melee")`, which `tests/architecture/no-switch.test.ts`
+ * — enforcing `AGENTS.md` §3, *"No `switch` on a content `kind` outside its
+ * registry"*, and `14-testing.md` NS-1, which covers comparisons as well as
+ * `switch` statements — **rejected**:
+ *
+ *     "src/sim/ai/enemy-attack-system.ts:331 comparison :: attack.kind === "melee""
+ *
+ * The rule is not a stylistic one, and the fix is not a different branch. The
+ * kind must be named **once**, in a table owned by the module that owns attack
+ * resolution, so that adding an attack kind is a **row** and not a new branch in
+ * a caller (`10` §7.2). `enemy-attack-system` therefore asks this table for a
+ * resolver and calls it, naming no kind at all.
+ *
+ * This is the same shape {@link DETONATION_RADIUS_BY_KIND} already uses in this
+ * module for the same reason, so the device is established here rather than
+ * introduced by the fix.
+ *
+ * **Totality is deliberate.** Every `EnemyAttackKind` has a row, including the
+ * two whose resolution the enemy→player driver does not yet complete: a missing
+ * key would make `attackResolverFor` return `undefined` at runtime for a kind
+ * that load validation (`R-18.16`) accepts. `ranged` and `detonate` resolve to
+ * `null` — an explicit *"this kind has no enemy→player resolution in the current
+ * scope"* — rather than to melee, which would silently fire melee damage for an
+ * explosive. See `enemy-attack-system`'s own note on what those two still need.
+ */
+const ATTACK_RESOLVER_BY_KIND: Record<
+  EnemyAttack["kind"],
+  | ((
+      world: World,
+      attacker: EntityHandle,
+      target: EntityHandle,
+      damage: number,
+      element: string,
+    ) => void)
+  | null
+> = {
+  melee: resolveMeleeRow,
+  ranged: null,
+  detonate: null,
+};
+
+/**
+ * The resolver for an attack kind, or `null` when that kind has no enemy→player
+ * resolution. The **only** place an attack kind is named is the table above.
+ *
+ * Returns a function rather than performing the resolution so the driver's
+ * per-tick loop allocates nothing (`AGENTS.md` §4): the table is module-level and
+ * every entry is a stable reference.
+ */
+export function attackResolverFor(
+  kind: EnemyAttack["kind"],
+): ((
+  world: World,
+  attacker: EntityHandle,
+  target: EntityHandle,
+  damage: number,
+  element: string,
+) => void) | null {
+  return ATTACK_RESOLVER_BY_KIND[kind];
+}
+
+/**
  * The aim/hit-test radius of an explosive detonation, in metres (`R-11.10`'s
  * `EXPLOSIVE_RADIUS_M`). Read from the record's `attack.radius` rather than
  * restated, so a record and the rulebook cannot drift.

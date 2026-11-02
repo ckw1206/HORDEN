@@ -39,6 +39,11 @@ import { StatusEffectSystem } from "./status-effect-system";
 import { TargetingSystem } from "./targeting-system";
 import { LevelUpSystem } from "./level-up-system";
 import { EnemyAISystem } from "../ai/enemy-movement-system";
+// `task-15` Seam 3: the attack driver (`06` §5, `R-11.9`, `R-11.10`). Key 210,
+// strictly above `EnemyAISystem`'s 200 so it consumes this tick's stored intent
+// and the timers that system just advanced. Imported from the `system-def` leaf,
+// never from this file, so it closes no `IR-8` cycle.
+import { EnemyAttackSystem } from "../ai/enemy-attack-system";
 import { BossSystem } from "../boss/boss-system";
 import { SpawnSystem } from "./spawn-system";
 import { RewardSystem } from "./reward-system";
@@ -228,6 +233,16 @@ const REGISTRY_DEFS: readonly SystemDef[] = [
   // and nothing wrote `"lost"`, so `R-1.12`'s Survival end condition was
   // unreachable and a Survival run could not end at all.
   RunTerminationSystem,
+  // --- task-15 Seam 3 append (append-only: no existing entry's order or
+  // phaseMask moved). Key 210: `06` §5.1's attack driver. It sits strictly above
+  // `EnemyAISystem` (200), whose think produced this tick's stored `intent` and
+  // whose body advanced the committed-attack timers, and strictly below
+  // `BossStartSystem` (250), so a wind-up that resolves this tick feeds the
+  // damage queue before `SpawnSystem` reads the population. Before this system
+  // existed, `R-11.10`'s `resolveMeleeAttack` had no production caller: nothing
+  // damaged the player, so `R-7.8`'s failure path — one of the two routes to a
+  // terminal `RunResult` — was unreachable.
+  EnemyAttackSystem,
 ];
 
 /** The validated, ordered registry the sim runs (`02` §5.1). */

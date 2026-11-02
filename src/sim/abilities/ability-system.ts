@@ -41,30 +41,17 @@ import { phaseMask, runTimerAdvances, type SystemDef } from "../systems/system-d
 import { planFires, tickAbilityCooldowns } from "./firing";
 import { expireSummons, summonStoreFor } from "./summon";
 import type { AbilityInstance } from "./instance";
-import type { AbilitySlots } from "./slots";
+import { abilitySlotsFor } from "./slots";
 
-/**
- * The run's ability slots for `world`, or `null` when no loadout has been built
- * (run start has not run). A `null` result is an idle system, not a placeholder:
- * the slots are built by the loadout path (`R-5.2`) and there is nothing to fire
- * before that. Reads the `world.slots` row (`02` §2.2) — a `World` member, so the
- * `R-16.5` hash folds the run's real ability layout (task 49).
- */
-export function abilitySlotsFor(world: World): AbilitySlots | null {
-  return world.slots;
-}
-
-/**
- * Set the run's ability slots for `world` (`R-5.2` run start, `R-10.9` on a
- * new-ability apply, `R-10.12` on evolution). The loadout owns the slots object;
- * this just publishes it to the `world.slots` row the firing path and the hash
- * read. The row is the **only** home for the layout (task 49 removed the T42
- * `WeakMap`): a second source of truth for one value is the defect task 49
- * closes.
- */
-export function setAbilitySlots(world: World, slots: AbilitySlots): void {
-  world.slots = slots;
-}
+// `task-15` Seam 4 moved the two `slots`-row accessors into `./slots`, the leaf
+// that owns the row's type. They are re-exported here so every existing consumer
+// of this module keeps working unchanged (`10` §4.1: the public entrypoint is
+// stable). The move is what breaks the `bootstrap → start-loadout-caller →
+// loadout → sim/abilities/ability-system → sim/bootstrap` cycle: this module
+// imports `Sim`, so a consumer of the accessor that must not reach `bootstrap`
+// cannot import it from here.
+export { abilitySlotsFor, setAbilitySlots } from "./slots";
+export type { AbilitySlotsWorldSlice } from "./slots";
 
 /**
  * A per-instance target-existence answer (`R-5.6`). Injected rather than hard-

@@ -22,8 +22,37 @@
  */
 
 import type { AbilityDef } from "@/content/abilities";
-import type { World } from "../bootstrap";
-import { createStartingLoadout, setAbilitySlots, type AbilitySlots } from "../abilities";
+// The **leaf**, not `../abilities`' barrel. The barrel re-exports
+// `./ability-system`, which imports `Sim` from `sim/bootstrap`; importing it here
+// would close `bootstrap → start-loadout-caller → loadout → sim/abilities →
+// ability-system → bootstrap` — measured as `no-circular` errors before this
+// leaf import was used. `slots.ts` is the leaf that owns `AbilitySlots` and the
+// two row accessors, so it is also the correct home for the dependency.
+import {
+  createStartingLoadout,
+  setAbilitySlots,
+  type AbilitySlots,
+  type AbilitySlotsWorldSlice,
+} from "../abilities/slots";
+
+/**
+ * The structural slice of `World` this module needs: the one row `R-5.2`'s
+ * publication writes. Aliased to the leaf's own declaration rather than
+ * re-declared, so the row's shape has **one** home (`AGENTS.md` §1) and a
+ * widening of the row cannot leave two copies to drift.
+ *
+ * **Why a slice at all, rather than importing `World`.** `task-15` Seam 4 gives
+ * this module a production caller in `bootstrapSim`, so a
+ * `sim/progression → sim/bootstrap` edge closes a real `no-circular` violation —
+ * `dependency-cruiser` reported it at exactly this pair
+ * (`bootstrap → start-loadout-caller → loadout → bootstrap`), and with
+ * `tsPreCompilationDeps` on, `import type` does **not** exempt it. The device is
+ * the one `sim/player/player-entity.ts`'s `PlayerWorldSlice` and
+ * `sim/session/run-termination`'s `RunWorld` already use, so it is established
+ * rather than invented. `World` satisfies the slice structurally, so `bootstrap`
+ * passes its own object with no cast.
+ */
+export type LoadoutWorldSlice = AbilitySlotsWorldSlice;
 
 /**
  * `R-5.2` — build and publish the run's starting loadout: the creature's starting
@@ -37,7 +66,7 @@ import { createStartingLoadout, setAbilitySlots, type AbilitySlots } from "../ab
  * slots in place.
  */
 export function startRunLoadout(
-  world: World,
+  world: LoadoutWorldSlice,
   startingDef: AbilityDef,
   ultimateDef: AbilityDef | null = null,
   passiveDef: AbilityDef | null = null,
