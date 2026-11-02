@@ -10,7 +10,7 @@
 // `src/sim/`). A cast is erased at runtime, so no nominal type can stop it.
 //
 // T37 Fix 1 closes the class at runtime instead: `Sim.perf` is a bare sink
-// **facade** (five `void` setters, no counter field, no `snapshot`, no store
+// **facade** (four `void` setters, no counter field, no `snapshot`, no store
 // reference) and the counters live in a separate `#`-private store. This test
 // asserts that no cast over the sim-reachable sink yields a counter — the
 // property a cast cannot evade, because the data is not on the object.
@@ -30,16 +30,15 @@ import {
 import { createSim } from "@/sim";
 import type { SimDeps } from "@/sim";
 
-/** The five counter field names (`core/perf` `PERF_COUNTER_KEYS`). */
+/** The four counter field names (`core/perf` `PERF_COUNTER_KEYS`). */
 const COUNTER_KEYS = [
   "activeEntities",
   "activeProjectiles",
   "projectileDroppedSpawns",
   "poolGrowthEvents",
-  "hotPathAllocs",
 ] as const;
 
-/** Any own value on `obj` that is a live counter number for one of the five keys. */
+/** Any own value on `obj` that is a live counter number for one of the four keys. */
 function reachableCounters(obj: unknown): unknown[] {
   const found: unknown[] = [];
   if (obj === null || (typeof obj !== "object" && typeof obj !== "function")) return found;
@@ -78,7 +77,6 @@ describe("PerfCounters write-only — runtime enforcement (13 §11.4, R-16.3)", 
     expect(Object.keys(channel.sink).sort()).toEqual([
       "setActiveEntities",
       "setActiveProjectiles",
-      "setHotPathAllocs",
       "setPoolGrowthEvents",
       "setProjectileDroppedSpawns",
     ]);

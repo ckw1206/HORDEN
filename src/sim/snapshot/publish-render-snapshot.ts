@@ -289,9 +289,15 @@ function readLockOnHandle(stores: ReadonlyMap<string, unknown>): EntityHandle | 
  * `activeEntities` is the health store's record count: every damageable entity
  * carries a `Health` row (`R-7.1`), so it is the honest live-entity measure at
  * M2. `activeProjectiles` and the drop count come from the projectile store,
- * which owns both (`R-11.14`, `R-18.4`). `poolGrowthEvents` and `hotPathAllocs`
- * stay at their construction value (`0`) — no pool grows (gate A10) and the hot
- * path allocates nothing (gate A9); they are reported, not invented.
+ * which owns both (`R-11.14`, `R-18.4`). `poolGrowthEvents` stays at its
+ * construction value (`0`) — no pool grows (gate A10); it is reported, not
+ * invented.
+ *
+ * **`hotPathAllocs` was removed here by M7.5 Job 3** (`AGENTS.md` §5). It was
+ * declared, initialised to `0` and never incremented anywhere in `src/`, so this
+ * function was reporting a constant as though it were a measurement — a number
+ * that reads as evidence. Gate A9 is now asserted at the primitive by the
+ * per-surface allocation guards (`13` §6.3), not by a counter on this path.
  */
 function refreshPerfCounters(sim: Sim): void {
   const perf = sim.perf;

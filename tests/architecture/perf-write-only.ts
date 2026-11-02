@@ -15,15 +15,21 @@
 // `AGENTS.md` §3 requires and is proven non-vacuous in both directions by
 // `perf-write-only.test.ts`.
 import ts from "typescript";
+import { PERF_COUNTER_KEYS as CORE_PERF_COUNTER_KEYS } from "@/core/perf";
 
-/** The counter member names (`core/perf/perf-counters.ts` `PERF_COUNTER_KEYS`). */
-export const PERF_COUNTER_KEYS: readonly string[] = [
-  "activeEntities",
-  "activeProjectiles",
-  "projectileDroppedSpawns",
-  "poolGrowthEvents",
-  "hotPathAllocs",
-];
+/**
+ * The counter member names, **derived from the owner** rather than hand-copied.
+ *
+ * This list used to be a second, hand-maintained copy of
+ * `core/perf/perf-counters.ts`'s `PERF_COUNTER_KEYS`, and the copy is how
+ * `hotPathAllocs` survived as a policed name long after nothing wrote it: the
+ * detector would have kept flagging reads of a counter that could not exist,
+ * while the real drift (a declared counter with no writer) sat outside every
+ * check. `AGENTS.md` §1 gives the shared artifact one owner; a copy is a
+ * divergence waiting to happen. Importing the owner means a counter added or
+ * removed there is policed here in the same change, with no second edit.
+ */
+export const PERF_COUNTER_KEYS: readonly string[] = [...CORE_PERF_COUNTER_KEYS];
 
 /** Assignment and update operators that make a member a **write** target. */
 const WRITE_OPERATORS = new Set<ts.SyntaxKind>([

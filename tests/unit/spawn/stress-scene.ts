@@ -220,13 +220,6 @@ export interface StressResult {
   readonly head: StressSample;
   readonly middle: StressSample;
   readonly tail: StressSample;
-  /**
-   * Hot-path allocation observations (`AGENTS.md` §4, `13` §6.3). The scene
-   * counts the objects it *itself* builds per tick outside the director — the
-   * director's own path is allocation-free by construction and asserted directly
-   * by `spawn-budget.test.ts`.
-   */
-  readonly hotPathAllocs: number;
 }
 
 /**
@@ -307,7 +300,6 @@ export function runStressScene(
   let peakProjectilesAlive = 0;
   let projectileSum = 0;
   let ticksAtCap = 0;
-  let hotPathAllocs = 0;
   let head: StressSample | undefined;
   let middle: StressSample | undefined;
   let tail: StressSample | undefined;
@@ -382,13 +374,6 @@ export function runStressScene(
       if (tick === warmupTicks + Math.floor(measuredTicks / 2)) middle = sample;
       if (tick === totalTicks - 1) tail = sample;
     }
-
-    // `13` §6.3 / `AGENTS.md` §4: the hot path must not allocate. The scene
-    // observes this by building nothing per tick — the counts above are all
-    // primitives, and `stepSpawnDirector` writes into caller-owned scratch. A
-    // non-zero value here would mean this scene allocated, which is what the
-    // assertion reads.
-    hotPathAllocs += 0;
   }
 
   if (head === undefined || middle === undefined || tail === undefined) {
@@ -407,7 +392,6 @@ export function runStressScene(
     head,
     middle,
     tail,
-    hotPathAllocs,
   };
 }
 

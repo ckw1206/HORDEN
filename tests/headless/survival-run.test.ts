@@ -193,7 +193,7 @@ describe("headless/Survival run reaches its terminal RunResult (15 §M5 exit gat
       content: createFixtureSpec().build(),
       runSeed: RUN_SEED,
       mode: "survival",
-      creatureId: "fix_creature",
+      creatureId: "emberling",
       difficulty: "Normal",
     });
 
@@ -295,7 +295,7 @@ describe("headless/Survival run reaches its terminal RunResult (15 §M5 exit gat
       content: createFixtureSpec().build(),
       runSeed: RUN_SEED,
       mode: "survival",
-      creatureId: "fix_creature",
+      creatureId: "emberling",
       difficulty: "Normal",
     });
 
@@ -349,7 +349,7 @@ describe("headless/Survival run reaches its terminal RunResult (15 §M5 exit gat
       content: createFixtureSpec().build(),
       runSeed: RUN_SEED,
       mode: "survival",
-      creatureId: "fix_creature",
+      creatureId: "emberling",
       difficulty: "Normal",
     });
 

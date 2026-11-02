@@ -134,22 +134,41 @@ describe("13 §10 the representative stress scene — M4's exit gate", () => {
     );
   });
 
-  it("AGENTS.md §4 / 13 §6.3: zero allocations on the hot path over the measured window", () => {
+  // **M7.5 Job 3 — what this test used to be, and why it changed.**
+  //
+  // As written, this test read `r.hotPathAllocs` and asserted it was `0`. That
+  // field was never incremented: `stress-scene.ts` set it with `hotPathAllocs += 0`
+  // and returned it, so the assertion reported a clean hot path while measuring
+  // nothing. Measured both directions to establish exactly what it proved:
+  //
+  //   as written (`+= 0`)  -> this file PASSED
+  //   changed to `+= 3`    -> FAILED, `expected 23400 to be +0`
+  //                           (7800 loop ticks at `stress-scene.ts:316` x 3)
+  //   the `+= 0` deleted   -> this file STILL PASSED
+  //
+  // The third row is `AGENTS.md` §4's vacuity shape: the assertion stayed green
+  // when the implementation was deleted. It could see a *changed number*; it
+  // could not distinguish a clean hot path from an unmeasured one. The counter is
+  // deleted (`src/core/perf/perf-counters.ts`), and the allocation claim is now
+  // carried by instruments that are wired to real code:
+  // `hot-path-allocation.test.ts`, `target-store-no-alloc.test.ts` and
+  // `targeting-no-alloc.test.ts` — each of which BITES in both directions.
+  //
+  // What survives here is the half that was never vacuous: the window provably
+  // ran, so any figure taken over it is a property of an executed hot path rather
+  // than of a loop that did not run (`AGENTS.md` §6).
+  it("13 §10: the measured window actually ran (non-vacuity control)", () => {
     const r = runStressScene();
 
-    // The director writes into caller-owned scratch and builds nothing per tick
-    // (`sim/spawn/spawn-director.ts`'s stated contract, asserted directly by
-    // `spawn-budget.test.ts`). This scene's per-tick path is primitives only, so
-    // the two together produce the zero the gate reads.
-    expect(r.hotPathAllocs).toBe(0);
-
-    // The measurement is not vacuous: the window actually ran its ticks, so a
-    // "zero allocations" figure is a property of a hot path that executed, not of
-    // a loop that did not run (`AGENTS.md` §6's vacuity rule).
     expect(r.measuredTicks).toBe(STRESS_MEASURED_TICKS);
     expect(r.measuredTicks).toBeGreaterThan(0);
     expect(r.head.tick).toBe(0);
     expect(r.tail.tick).toBe(r.measuredTicks - 1);
+    // The window carries a live population, not a degenerate empty one: a "zero
+    // allocations" style reading over an idle scene would be worthless, and this
+    // is the assertion that would notice.
+    expect(r.head.enemiesAlive).toBeGreaterThan(0);
+    expect(r.peakProjectilesAlive).toBeGreaterThan(0);
   });
 
   it("R-16.5: the stress scene is reproducible — two runs of runSeed=1 agree", () => {

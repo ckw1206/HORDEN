@@ -32,7 +32,7 @@ const SIX_EVASIONS: readonly Evasion[] = [
     source: `
       import type { PerfCounterSink } from "@/core/perf";
       export function tune(perf: PerfCounterSink, key: string): number {
-        const byLiteral = perf["hotPathAllocs"];
+        const byLiteral = perf["poolGrowthEvents"];
         const byVariable = perf[key];
         return byLiteral > 0 || byVariable > 0 ? 60 : 30;
       }
@@ -45,7 +45,7 @@ const SIX_EVASIONS: readonly Evasion[] = [
       import type { PerfCounterSink } from "@/core/perf";
       export function tune(perf: PerfCounterSink): number {
         const copy = { ...perf };
-        return copy.hotPathAllocs > 0 ? 60 : 30;
+        return copy.poolGrowthEvents > 0 ? 60 : 30;
       }
     `,
   },
@@ -80,7 +80,7 @@ const SIX_EVASIONS: readonly Evasion[] = [
       import type { PerfCounterSink } from "@/core/perf";
       // A helper in another file, typed to the sink — it can only call methods.
       function readCount(perf: PerfCounterSink): number {
-        return perf.hotPathAllocs;
+        return perf.poolGrowthEvents;
       }
       export function tune(perf: PerfCounterSink): number {
         return readCount(perf) > 0 ? 60 : 30;
@@ -99,7 +99,6 @@ const LEGAL_WRITE: Evasion = {
       perf.setActiveProjectiles(0);
       perf.setProjectileDroppedSpawns(1);
       perf.setPoolGrowthEvents(0);
-      perf.setHotPathAllocs(0);
     }
   `,
 };

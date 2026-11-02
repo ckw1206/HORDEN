@@ -187,7 +187,7 @@ describe("headless/Classic run reaches its terminal RunResult (15 §M5 exit gate
       content: createFixtureSpec().build(),
       runSeed: RUN_SEED,
       mode: "classic",
-      creatureId: "fix_creature",
+      creatureId: "emberling",
       difficulty: "Normal",
     });
 
@@ -272,7 +272,7 @@ describe("headless/Classic run reaches its terminal RunResult (15 §M5 exit gate
       content: createFixtureSpec().build(),
       runSeed: RUN_SEED,
       mode: "classic",
-      creatureId: "fix_creature",
+      creatureId: "emberling",
       difficulty: "Normal",
     });
     // Region 1 completes its waves and pauses, then reports REGION_COMPLETE.
@@ -313,7 +313,7 @@ describe("headless/Classic run reaches its terminal RunResult (15 §M5 exit gate
       content: createFixtureSpec().build(),
       runSeed: RUN_SEED,
       mode: "classic",
-      creatureId: "fix_creature",
+      creatureId: "emberling",
       difficulty: "Normal",
     });
     h.step(600, TAPE);

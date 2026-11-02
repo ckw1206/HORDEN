@@ -253,7 +253,8 @@ Allocation is permitted **only outside the hot path**:
 ### 6.3 How a violation is caught
 
 1. **A test, not a code review.** `14-testing.md` includes an **allocation-guard test**: run the §10 stress scene headless for N ticks with the sim's allocation surface instrumented (a dev-only counter around the object-creation paths under test), and assert zero hot-path allocations. The test is deterministic (the scene is a fixed input tape) so it is a CI gate, not a flaky probe.
-2. **A profiler counter.** The §11 profiler exposes `sim.hotPathAllocs` (should be a constant 0) and the `pool.grow` counter (should stay 0, §5.3). Either being non-zero in the stress scene fails §12.
+2. **A profiler counter.** The §11 profiler exposes the `pool.grow` counter (should stay 0, §5.3). Being non-zero in the stress scene fails §12.
+   > **Amendment (M7.5 Job 3, 2026-11-02).** This clause previously named a second counter, `sim.hotPathAllocs`, as *"should be a constant 0"*. **That counter was deleted** (`AGENTS.md` §5): it was declared, initialised to `0`, exposed through a setter, and **never incremented anywhere in `src/`** — it read `0` structurally, so it was a number that could not distinguish a clean hot path from an unmeasured one. It is deleted rather than repaired because no guard can observe a counter that is never written. **A9 is consequently no longer asserted by a counter.** It is asserted **at the primitive** by the allocation-guard tests named in clause 1 — `target-store-no-alloc.test.ts`, `targeting-no-alloc.test.ts` and the store-class guard — **each of which states its own coverage boundary in the test file**. **No test asserts A9 across the whole sim, and this document does not claim one does.**
 3. **The long-session leak gate (§13)** catches the *effect* of leakage (monotonic heap growth) even if a specific allocation escapes the guard.
 
 ---
@@ -442,7 +443,7 @@ Per int brief §16.5, plus what this document needs:
 | Pool utilisation | `liveCount / capacity` per pool (§5.1) | `sim/ecs/pools`, `render` pools |
 | Grid query cost | `grid.queryMs` aggregate (queries only, §4.4) | §4.5 |
 | Grid rebuild cost | `grid.rebuildMs` aggregate (the per-tick bucket rebuild, §4.3) — reported, **not gated**; the rebuild is headroom-funded until `02` §12.1 gives it a row | §4.3 |
-| Overflow counters | drops per cap, `pool.grow`, `sim.hotPathAllocs` | §3, §5.3, §6.3 |
+| Overflow counters | drops per cap, `pool.grow` | §3, §5.3, §6.3 |
 
 ### 11.2 Collecting without perturbing
 
@@ -478,7 +479,7 @@ These are the numeric gates `14-testing.md` automates against the §10 stress sc
 | A6 | Rapier step | **≤ 0.30 ms**/tick (§8.5) |
 | A7 | Draw calls | **≤ 150** (§7.1, High) |
 | A8 | Triangles | **≤ 1,500,000** (§7.2, High) |
-| A9 | Hot-path allocations | **= 0** (`sim.hotPathAllocs`, §6.3) |
+| A9 | Hot-path allocations | **= 0** (asserted at the primitive by the allocation-guard tests, §6.3) |
 | A10 | Pool growth events | **= 0** (`pool.grow`, §5.3) |
 | A11 | Overflow counters | reported non-negative, and **no correctness-breaking drop** (damage instances never dropped, §5.3) |
 | A12 | Hold duration | A1–A11 hold for the **entire 120 s window**, and across **3 consecutive runs** of the scene (no run-to-run regression beyond noise) |
@@ -506,7 +507,7 @@ A failed L-gate blocks release; a failed A-gate blocks the phase it gates in `15
 | R3 | **Damage numbers** — hundreds of floating labels. | Pooled + capped at 64 live (§3 row 8); batched/instanced text; older numbers age out; low tier cuts to 16. | `PERF_DAMAGE_NUMBERS_LIVE_MAX` eviction count; render-submit ms; gate A9. |
 | R4 | **Effect spam / overdraw** — AoE + explosion VFX stacking additively. | Global particle cap 4096 + per-effect 64 (§3 rows 9–10); overdraw ≤ 2.5× (§7.3); effect-density multiplier per tier (§9.2). | GPU frame ms + active-particle count; gate A2/A3. |
 | R5 | **Boss summons** — a phase spawning 12 adds on top of 250. | `BOSS_SUMMON_CAP = 12` (R-12.12) bounded by the global cap (R-11.14); spawn deferred, never bursts past the cap. | Enemy-count spike + sim ms around summon ticks; gate A5. |
-| R6 | **GC pauses from hot-path allocation.** | Allocation discipline §6; all pools preallocated §5.4; event ring buffer §6.1. | `sim.hotPathAllocs` = 0 (gate A9); heap-growth trend (gate L1); long-task observation. |
+| R6 | **GC pauses from hot-path allocation.** | Allocation discipline §6; all pools preallocated §5.4; event ring buffer §6.1. | The primitive allocation-guard tests (§6.3, gate A9); heap-growth trend (gate L1); long-task observation. |
 | R7 | **Overdraw from large telegraph fills.** | Telegraphs bounded in area/alpha (§7.3); `reduceMotion` halves framing (R-4.6) and shake is pure render (R-4.5). | GPU frame ms; gate A3. |
 | R8 | **Frame hitches crossing region transitions** (arena rebuild). | Pools retained (R-13.5); static grid built at load; the transition is a discrete state (R-1.14), not a steady frame. | Region-transition frame-time spike in the profiler; gate L3. |
 

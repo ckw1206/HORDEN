@@ -17,7 +17,7 @@
  * — and so did a nominal type, because a cast is erased at runtime. A helper in
  * `src/core/**` that took a `PerfCounterSink` and cast it to the counters could
  * read a live value (T37, measured). So the read is closed at **runtime**: the
- * value `Sim.perf` names is a bare {@link PerfCounterSink} facade — five
+ * value `Sim.perf` names is a bare {@link PerfCounterSink} facade — four
  * `void` setters and **no counter field, no `snapshot`, no store reference** —
  * built by {@link createPerfCounterChannel}. Casting it to `PerfCounters`,
  * `PerfCountersStore` or `any` yields `undefined` for a counter, `undefined` for
@@ -34,6 +34,19 @@
  * cannot fail is a defect). A gate over any of them belongs to the milestone that
  * owns the budget they live inside.
  *
+ * **M7.5 Job 3 removed `hotPathAllocs` (`AGENTS.md` §5).** It was declared here,
+ * initialised to `0`, carried a `setHotPathAllocs` setter — and **no code in the
+ * tree ever called that setter**, so the field was structurally always zero. A
+ * number that is always `0` because nothing writes it is worse than no number:
+ * it reads as evidence that the hot path was measured and found clean, when in
+ * fact nothing measured it. `13` §6.3's real gate
+ * (`tests/perf/allocation-guard.test.ts`, named by `14` §680) was never built.
+ * Every hot-path allocation actually found in this project — `writeTarget` F1,
+ * `TransformStore.moveTo`, `stage-system.ts`'s `playerPositionFor` — was found
+ * and closed **at the primitive**, by a real instrument
+ * (`target-store-no-alloc.test.ts`, `hot-path-allocation.test.ts`), never
+ * through this counter. Those instruments remain; the counter is gone.
+ *
  * **Determinism (`AGENTS.md` §4).** The fields are plain integers on a fixed-key
  * object built by a literal — no `Map`, no key-order dependence, no wall clock.
  * A count is derived from sim state (live records, drop counters), so two runs of
@@ -44,11 +57,11 @@
  * The counters M2's systems increment, named from `13` §11.1's table. Every field
  * is a non-negative integer. The set is deliberately the subset `13` §11.1 names
  * that M2 can actually produce — *"Active entities"*, *"Active projectiles"* and
- * the *"Overflow counters"* (`13` §3, §5.3, §6.3: drops per cap, `pool.grow`,
- * `sim.hotPathAllocs`). Frame-time and draw-call metrics are `M6`'s render-side
- * metrics and are **not** declared here, because a sim struct that carried a
- * metric the sim cannot write would be a field with nothing behind it
- * (`AGENTS.md` §5).
+ * the *"Overflow counters"* (`13` §3, §5.3). Frame-time and draw-call metrics are
+ * `M6`'s render-side metrics and are **not** declared here, because a sim struct
+ * that carried a metric the sim cannot write would be a field with nothing behind
+ * it (`AGENTS.md` §5). `sim.hotPathAllocs` was removed by M7.5 Job 3 for exactly
+ * that reason — see the file header.
  *
  * This is the **data** shape. `sim` never names it; it writes through
  * {@link PerfCounterSink} and the overlay reads a frozen copy.
@@ -62,8 +75,6 @@ export interface PerfCounters {
   projectileDroppedSpawns: number;
   /** `13` §5.3: pool growth events — must be `0` (gate A10). */
   poolGrowthEvents: number;
-  /** `13` §6.3: hot-path allocations — must be `0` (gate A9). */
-  hotPathAllocs: number;
 }
 
 /**
@@ -81,8 +92,6 @@ export interface PerfCounterSink {
   setProjectileDroppedSpawns(value: number): void;
   /** `13` §5.3: set the pool-growth-event count (gate A10). */
   setPoolGrowthEvents(value: number): void;
-  /** `13` §6.3: set the hot-path allocation count (gate A9). */
-  setHotPathAllocs(value: number): void;
 }
 
 /** The counter field names, in declaration order, for a reader that iterates them. */
@@ -91,7 +100,6 @@ export const PERF_COUNTER_KEYS = [
   "activeProjectiles",
   "projectileDroppedSpawns",
   "poolGrowthEvents",
-  "hotPathAllocs",
 ] as const satisfies readonly (keyof PerfCounters)[];
 
 /**
@@ -115,7 +123,6 @@ export class PerfCountersStore implements PerfCounterSink {
     activeProjectiles: 0,
     projectileDroppedSpawns: 0,
     poolGrowthEvents: 0,
-    hotPathAllocs: 0,
   };
 
   setActiveEntities(value: number): void {
@@ -130,9 +137,6 @@ export class PerfCountersStore implements PerfCounterSink {
   setPoolGrowthEvents(value: number): void {
     this.#counters.poolGrowthEvents = value;
   }
-  setHotPathAllocs(value: number): void {
-    this.#counters.hotPathAllocs = value;
-  }
 
   /**
    * The read side: a frozen copy for the overlay or a test (`13` §11.4). Copying
@@ -146,7 +150,6 @@ export class PerfCountersStore implements PerfCounterSink {
       activeProjectiles: this.#counters.activeProjectiles,
       projectileDroppedSpawns: this.#counters.projectileDroppedSpawns,
       poolGrowthEvents: this.#counters.poolGrowthEvents,
-      hotPathAllocs: this.#counters.hotPathAllocs,
     });
   }
 }
@@ -156,7 +159,7 @@ export class PerfCountersStore implements PerfCounterSink {
  * and the **read-capable store** held by the read side (the overlay or a test).
  *
  * This split is what closes the cast class at runtime. `Sim.perf` is
- * {@link sink} — a plain object carrying exactly the five `void` setters and
+ * {@link sink} — a plain object carrying exactly the four `void` setters and
  * **no counter value and no read method**. A cast is erased at runtime, so
  * `(sim.perf as unknown as PerfCounters).activeEntities`,
  * `(sim.perf as any).counters`, `(sim.perf as any).snapshot` and
@@ -165,7 +168,7 @@ export class PerfCountersStore implements PerfCounterSink {
  * references.
  */
 export interface PerfCounterChannel {
-  /** The write-only surface sim code holds (`R-16.3`): five `void` setters, no data. */
+  /** The write-only surface sim code holds (`R-16.3`): four `void` setters, no data. */
   readonly sink: PerfCounterSink;
   /** The read side. Must not be placed on `Sim` or any sim-reachable object. */
   readonly store: PerfCountersStore;
@@ -180,7 +183,7 @@ export interface PerfCounterChannel {
  */
 export function createPerfCounterChannel(): PerfCounterChannel {
   const store = new PerfCountersStore();
-  // A bare sink facade: only the five setters, each delegating to `store`. No
+  // A bare sink facade: only the four setters, each delegating to `store`. No
   // counter field, no `snapshot`, no reference to `store` as a property.
   const sink: PerfCounterSink = {
     setActiveEntities(value: number): void {
@@ -194,9 +197,6 @@ export function createPerfCounterChannel(): PerfCounterChannel {
     },
     setPoolGrowthEvents(value: number): void {
       store.setPoolGrowthEvents(value);
-    },
-    setHotPathAllocs(value: number): void {
-      store.setHotPathAllocs(value);
     },
   };
   return { sink, store };
@@ -214,7 +214,6 @@ export function createPerfCounters(): PerfCounters {
     activeProjectiles: 0,
     projectileDroppedSpawns: 0,
     poolGrowthEvents: 0,
-    hotPathAllocs: 0,
   };
 }
 
@@ -229,6 +228,5 @@ export function snapshotPerfCounters(counters: Readonly<PerfCounters>): Readonly
     activeProjectiles: counters.activeProjectiles,
     projectileDroppedSpawns: counters.projectileDroppedSpawns,
     poolGrowthEvents: counters.poolGrowthEvents,
-    hotPathAllocs: counters.hotPathAllocs,
   });
 }

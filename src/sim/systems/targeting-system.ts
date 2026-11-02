@@ -173,6 +173,11 @@ export function buildTargetingWorld(
  * The reviewer also established that **no gate catches this**: `hotPathAllocs += 0`
  * is hardcoded and the stress scene never runs the targeting path, so the rule was
  * unenforced here. That is why it is fixed at the primitive rather than by comment.
+ * **That counter has since been deleted (M7.5 Job 3, `AGENTS.md` §5), which
+ * strengthens rather than weakens this history: the rule had no enforcement then,
+ * and the enforcement that exists now is the per-surface guard, not a counter.**
+ * This sentence is left in the past tense deliberately — it is a provable
+ * quotation, not a live claim.
  *
  * **THE BUG THIS FUNCTION SHIPPED WITH, AND WHY IT WAS INVISIBLE.** The first
  * version did the read and the write *inside* `forEachRow`:

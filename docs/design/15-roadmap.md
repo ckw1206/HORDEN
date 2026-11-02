@@ -1216,6 +1216,15 @@ rather than by another instance fix.
   `+= 0` and `stress-scene.test.ts:144` asserts `toBe(0)` against it — a test that cannot fail
   while line 391 reads `+= 0`**), so `AGENTS.md` §4 has **no enforcement anywhere in this
   project**.
+  > ***[resolved 2026-11-02]* DELETED by M7.5 Job 3, under `AGENTS.md` §5.** The second legal
+  > outcome was chosen, because the setter had **no production caller** and the gate designed to
+  > drive the counter (`tests/perf/allocation-guard.test.ts`, named at `14-testing.md:680`) **was
+  > never built**. A counter that reads `0` structurally is fake functionality: it reads as
+  > evidence. What replaces it is real — the per-surface allocation-guard tests, each stating its
+  > own coverage boundary. **The claim above that §4 had "no enforcement anywhere" is now
+  > partially repaired, not fully: A9's coverage is per-surface, and a whole-sim instrument is
+  > open work (`13` §6.3 clause 1).** `13` §6.3/§12, `14-testing.md` and `09-presentation.md` were
+  > amended in the same change.***
 - **The enumeration:** the class's costumes, their live instances, and the count of false *"no
   remaining instances"* claims — **three, in M7 alone**.
 

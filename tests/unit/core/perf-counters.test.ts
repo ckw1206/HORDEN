@@ -20,12 +20,22 @@ describe("core/perf PerfCounters — 13 §11.4", () => {
 
   it("names the counters 13 §11.1 measures that M2 can produce", () => {
     // Active entities/projectiles and the overflow counters 13 §11.1 lists
-    // (`§3`/`§5.3`/`§6.3`): no gate is invented here, only the write side.
-    expect(PERF_COUNTER_KEYS).toContain("activeEntities");
-    expect(PERF_COUNTER_KEYS).toContain("activeProjectiles");
-    expect(PERF_COUNTER_KEYS).toContain("projectileDroppedSpawns");
-    expect(PERF_COUNTER_KEYS).toContain("poolGrowthEvents");
-    expect(PERF_COUNTER_KEYS).toContain("hotPathAllocs");
+    // (`§3`/`§5.3`): no gate is invented here, only the write side.
+    //
+    // **An exact set, not a `toContain` list (M7.5 Job 3).** The previous form
+    // asserted four keys were *present* and could not see a fifth that should not
+    // be — which is how `hotPathAllocs` stayed in the struct while no code wrote
+    // it. A counter that is declared, named here, and never incremented reads as
+    // evidence of a measurement that never happened (`AGENTS.md` §5), so the set
+    // is closed: a key added or left behind fails this test.
+    expect([...PERF_COUNTER_KEYS]).toEqual([
+      "activeEntities",
+      "activeProjectiles",
+      "projectileDroppedSpawns",
+      "poolGrowthEvents",
+    ]);
+    // The deleted counter must not reappear — the regression this closes.
+    expect(PERF_COUNTER_KEYS).not.toContain("hotPathAllocs");
   });
 
   it("accepts a write and reports it back (the sim's only allowed use)", () => {

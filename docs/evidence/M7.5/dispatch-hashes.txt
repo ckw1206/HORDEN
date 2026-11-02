@@ -1,0 +1,7 @@
+5c1f9c8b643c65b3d50ddbfa3cae195cc7f23940d8420a1e97e7b7e1551c1a78  tests/headless/classic-run.test.ts
+e331dc66f3db53ca31ec58296ea043151810e127fe26bbc9694ce7f5488301f6  tests/headless/survival-run.test.ts
+20fc905c65840c51c1073100a6573bf4973bf4892a23f4934eaee5baa68e70c6  src/sim/systems/movement-system.ts
+502311c165c938e30af1729da9ff960a4d6778b99d01b4e1216f60272be63528  src/sim/systems/stage-system.ts
+7f0434aa5c543133b10460cbdc501f2cbd9755e10e46b1e4d03980f612c27436  src/core/perf/perf-counters.ts
+2436b346aef31b35ee094a6ded6990af3af45df0b129864f6135e18176568e34  src/sim/ecs/stores.ts
+7938db128dc9e2f6691700e579652b72eaec85ca9a7d5e2d51e5674a4b9b57ba  tests/unit/spawn/stress-scene.ts
