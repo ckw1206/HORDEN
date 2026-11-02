@@ -1195,11 +1195,16 @@ rather than by another instance fix.
   fixture.** B1: a writer exists (`movement-system.ts:396`, from `80486e9`) **but the fixture's
   input tape is identically zero** (`classic-run.test.ts:93-95`), so it writes `0` over `0` and
   **`portalChargeTicks` is still `0` after 9901 ticks** — B1's symptom, unchanged. **B1 is live in
-  this fixture.** B2's sub-claims are each — there are **two** `run.outcome` writers (neither at the cited `:511`), and
+  this fixture.** B2's three sub-claims are each false: there are **two** `run.outcome` writers (neither at the cited `:511`), and
   `BossStartSystem` **is** registered in the production registry (`registry.ts:63,224`, order
   250, from `f1678e4`) and **does** consume the drain (`boss-start-system.ts:132`). The fixture
-  message was last written at **`4e0f468` (11-01 10:30)** — **after both fixes landed** — and
-  reflects neither. **So `BLK-C` ("enemies are never spawned") is not established either; only
+  prose was authored at **`7be4fd4` (11-01 09:15)** — **before** `80486e9` (10:00) and
+  `f1678e4` (10:12) — and was never revised. **`4e0f468` (10:30) only *touched* the file**: it
+  appended 54 lines of a new test and deleted nothing. ***[corrected 2026-11-02]* This line said
+  the message "was last written at `4e0f468`... **after** both fixes landed". **That is false, and
+  it is the same error the M7.5 kickoff and contract both corrected — it survived here, in the
+  canonical ladder other documents read from.** The staleness argument is stronger stated
+  correctly: the prose was accurate when written and rotted under two later commits.*** **So `BLK-C` ("enemies are never spawned") is not established either; only
   the symptom is — and the likeliest binding blocker is that the fixture drives no input at all.** Job 1 re-measures the cause at `ed930c7` from scratch, and the inherited
   diagnosis is the fifth stale enumeration in this project.**
 - **The class guard:** a green test over the store surface that **bites in both directions** and

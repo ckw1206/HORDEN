@@ -170,9 +170,15 @@ spawn that will be refused.**
 
 **Known harness fact, measured:** **the shared task board is NOT a repository file.** It is
 per-session state and `task-N` ids **collide across sessions** (`M6-KICKOFF.md:166-168`,
-`m5-evidence/08-BOARD-VISIBILITY.md`). ***[corrected 2026-11-02]* This line cited "`M6-handoff.md`
-§3.1"; **that section does not exist** — `M6-handoff.md:158`'s §3.1 is "What the capability
-closure did land". The M7.5 kickoff inherited the error and is corrected in the same change.*** **Record your dependency graph and write scopes in a committed
+`m5-evidence/08-BOARD-VISIBILITY.md`). ***[corrected 2026-11-02]* This line cited
+"`M6-handoff.md` §3.1" for the task-board fact. **`M6-handoff.md` §3.1 EXISTS — at `:158`, and it is
+"What the capability closure *did* land". It is the wrong SUBJECT, not a missing section:** that
+section is about M6's capability closure and says nothing about the task board. The fact is sourced
+at `M6-KICKOFF.md:166-168` with the original evidence at `m5-evidence/08-BOARD-VISIBILITY.md`. The
+M7.5 kickoff inherited the error, and both are corrected in the same change. **Note the shape,
+because it is the harder of the two citation failures: a link that resolves to a real section which
+does not support the claim attached to it passes any check that only asks whether the target
+exists.*** **Record your dependency graph and write scopes in a committed
 file** — *"a dependency edge that lives only in per-session memory is not a serialization guarantee."*
 
 **Mechanism:** `spawn_teammate` to create, `team_task_create` to brief, `send_message` to steer,
