@@ -1137,12 +1137,17 @@ residual-risk note).
 **Non-goals.** Achievements, accounts, monetisation, social — all are defects if they appear
 (`AGENTS.md` §5). Reroll/Banish ship visibly disabled because `REROLLS_BASE` is 0.
 
-**Blocks.** Nothing. M7 is the last milestone before persistence.
+**Blocks.** Nothing. M7 is the last **content** milestone before persistence.
 
 ***[revised 2026-11-02]* M7 did not reach this gate and is open at `PARTIAL`. M7.5
 (inserted above) must make a run reach a terminal `RunResult` before this milestone's gate can
-be evidenced at all. M7's
-deliverables are unchanged; what changed is that a milestone now sits between it and them.***
+be evidenced at all. M7's deliverables are unchanged; what changed is that a milestone now sits
+between it and them. **This line previously read "M7 is the last milestone before persistence",
+which the M7.5 insertion makes false as written** — M7 is the last *content* milestone; M7.5 is
+an inserted enabler that sits between M7 and M8. **The two documents that quote this line
+(`docs/plans/M7-KICKOFF.md:363`, `docs/plans/M7-ui-and-the-playable-loop.md:213`) are corrected
+in the same change**, because a stale quotation of this sentence is the defect class this
+document's own headers keep recording.***
 
 **Known defects — A4, A5 and A6 are all CLOSED; none is work for M7.** *[revised]* The first
 version listed all three as defects "to close here". Each was verified against its owner document

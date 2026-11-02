@@ -360,7 +360,11 @@ behaviour, not re-adjudicate it.** Do not re-litigate three verified closures.
 **Reroll/Banish ship visibly disabled** because `REROLLS_BASE` is 0 — and per §5's legal partial state
 that means **visibly disabled and labelled**, not a control that renders and does nothing.
 
-**Blocks.** Nothing. M7 is the last milestone before persistence.
+**Blocks.** Nothing. M7 is the last **content** milestone before persistence.
+
+***[revised 2026-11-02]* `15` §M7 now reads "last **content** milestone", because **M7.5 was
+inserted between M7 and M8** (`docs/plans/M7.5-KICKOFF.md`). M7.5 makes this milestone's gate
+reachable; it does not close M7.***
 
 ---
 

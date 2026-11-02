@@ -210,7 +210,10 @@ Three ordering claims, each with its reason:
    without T9 and T16 there is nothing to assert, and a spec written early would assert something
    vacuous (`AGENTS.md` §4).
 
-**What M7 blocks.** `15` §5 M7: **nothing.** *"M7 is the last milestone before persistence."*
+**What M7 blocks.** `15` §5 M7: **nothing.** *"M7 is the last **content** milestone before
+persistence."* ***[revised 2026-11-02]* `15` §M7's line now reads "content", because **M7.5 was
+inserted between M7 and M8** (`docs/plans/M7.5-KICKOFF.md`). M7.5 is an inserted enabler that
+makes M7's gate reachable; it does not close M7 and does not change M7's deliverables.***
 
 **Concurrency.** `AGENTS.md` §2 caps workers at **4 in flight**. M7 is serialized against M6
 (`15` §6). Within M7, T3 ∥ T6 ∥ T13 ∥ T14 are disjoint prefixes and are the widest safe fan-out.
