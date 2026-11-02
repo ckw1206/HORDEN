@@ -133,9 +133,14 @@ interface FieldMutation {
  * the field must move the digest, and `foldValue` folds whatever shape it is.
  */
 const STORE_FIELD_MUTATIONS: Readonly<Record<string, FieldMutation>> = {
-  // Transform: `pos`/`rotY` are vectors/scalars; the exact shape is the
-  // component owner's, and a distinct number is enough to move the digest.
-  "Transform.pos": { base: 1, mutated: 2 },
+  // Transform: the four folded columns (`02` §7.4.1, amended at M7 — `task-15`
+  // Seam 1). These were `Transform.pos`/`Transform.rotY`; `pos` is a 3-vector and
+  // `stateHash`'s fold throws on a nested object field, so the manifest names the
+  // sub-fields instead. `prevX`/`prevZ`/`prevRotY` are deliberately absent — they
+  // are `R-2.12` interpolation-only and excluded by rule, not by omission.
+  "Transform.x": { base: 1, mutated: 2 },
+  "Transform.y": { base: 1, mutated: 2 },
+  "Transform.z": { base: 1, mutated: 2 },
   "Transform.rotY": { base: 1, mutated: 2 },
 
   "Velocity.vx": { base: 1, mutated: 2 },
@@ -528,7 +533,10 @@ describe("sim/hash: every field classified =hashed is actually folded (D-H1)", (
  * a set (order within a store's field list is not a design claim).
  */
 const DESIGN_HASHED_FIELDS: Readonly<Record<string, readonly string[]>> = {
-  Transform: ["pos", "rotY"], // 02 §7.4.1: pos, rotY (not prevPos)
+  // 02 §7.4.1: `pos`, `rotY` (not `prevPos`), amended at M7 to `02` §7.4.1's
+  // `Transform` row — `pos` must be declared as its sub-fields because the fold
+  // throws on a nested object field.
+  Transform: ["x", "y", "z", "rotY"],
   Velocity: ["vx", "vy", "vz", "grounded"], // "Velocity" — Yes
   Health: [
     "health",

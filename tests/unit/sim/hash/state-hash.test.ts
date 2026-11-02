@@ -73,12 +73,17 @@ function freshWorld(runSeed = 4242): World {
 }
 
 /**
- * Install a `Transform` SoA store on a world. `prevPos` is a non-hashed
- * interpolation field (`02` §7.4); `pos`/`rotY` are hashed.
+ * Install a `Transform` SoA store on a world. `prevX`/`prevZ` are non-hashed
+ * interpolation fields (`R-2.12`, `02` §7.4.1); `x`/`y`/`z`/`rotY` are hashed.
+ *
+ * The columns are the flat ones the real store owns (`sim/combat/transform-store`).
+ * This fixture previously declared a `pos` column, which the fold cannot hash:
+ * `stateHash` throws on a nested object field, so a 3-vector must be declared as
+ * its sub-fields (`02` §7.4.1, amended at M7).
  */
-function installTransform(world: World, index: number, pos: number, prevPos: number): void {
-  const store = new SoAStore(["pos", "prevPos", "rotY", "prevRotY"]);
-  store.set(index, { pos, prevPos, rotY: 0, prevRotY: 0 });
+function installTransform(world: World, index: number, x: number, prevX: number): void {
+  const store = new SoAStore(["x", "y", "z", "rotY", "prevX", "prevZ", "prevRotY"]);
+  store.set(index, { x, y: 0, z: 0, rotY: 0, prevX, prevZ: 0, prevRotY: 0 });
   setStore(world, "Transform", store);
 }
 
@@ -126,13 +131,20 @@ describe("sim/hash stateHash over R-16.5's domain", () => {
 
   it("a store row missing a =hashed field is a loud failure, not a silent zero", () => {
     const world = freshWorld();
-    // A Transform row without `rotY`: the manifest declares it =hashed, so the
-    // hash must refuse rather than fold a silent zero (a silent zero is a hash
-    // blind spot — the exact vacuity this task exists to prevent).
-    const store = new SoAStore(["pos"]);
-    store.set(0, { pos: 3 });
+    // A Transform row carrying only `x`: the manifest declares `x`/`y`/`z`/`rotY`
+    // =hashed, so the hash must refuse rather than fold a silent zero (a silent
+    // zero is a hash blind spot — the exact vacuity this task exists to prevent).
+    //
+    // Asserted on the message *shape*, not on one field name. The fold reports the
+    // first missing field it meets, so pinning `rotY` made this a claim about
+    // declaration order — it passed only while `rotY` was reached first, and broke
+    // when the manifest legitimately gained `y`/`z` as folded columns (M7,
+    // `task-15` Seam 1). The rule requires the failure to be loud and to name the
+    // missing field; which one is named first is not a design claim.
+    const store = new SoAStore(["x"]);
+    store.set(0, { x: 3 });
     setStore(world, "Transform", store);
-    expect(() => stateHash(world)).toThrow(/rotY/);
+    expect(() => stateHash(world)).toThrow(/store row at index 0 is missing field "(y|z|rotY)"/);
   });
 
   it("two identical sims hash identically (R-16.5, R-14.8)", () => {
@@ -156,17 +168,17 @@ describe("sim/hash stateHash over R-16.5's domain", () => {
     installTransform(world, 0, 3, 1);
     const h0 = stateHash(world);
     const store = world.stores.byName.get("Transform") as SoAStore<string>;
-    store.set(0, { pos: 99, prevPos: 1, rotY: 0, prevRotY: 0 });
+    store.set(0, { x: 99, y: 0, z: 0, rotY: 0, prevX: 1, prevZ: 0, prevRotY: 0 });
     const h1 = stateHash(world);
     expect(h1).not.toBe(h0);
   });
 
-  it("mutating a non-hashed field (Transform.prevPos) does NOT change the hash", () => {
+  it("mutating a non-hashed field (Transform.prevX) does NOT change the hash", () => {
     const world = freshWorld();
     installTransform(world, 0, 3, 1);
     const h0 = stateHash(world);
     const store = world.stores.byName.get("Transform") as SoAStore<string>;
-    store.set(0, { pos: 3, prevPos: 5000, rotY: 0, prevRotY: 0 });
+    store.set(0, { x: 3, y: 0, z: 0, rotY: 0, prevX: 5000, prevZ: 0, prevRotY: 0 });
     const h1 = stateHash(world);
     expect(h1).toBe(h0);
   });
@@ -192,16 +204,16 @@ describe("sim/hash stateHash over R-16.5's domain", () => {
 
   it("iteration is ascending entity-index, not insertion order (R-2.11, R-16.4)", () => {
     const ascending = freshWorld();
-    const ascendingStore = new SoAStore(["pos", "prevPos", "rotY", "prevRotY"]);
-    ascendingStore.set(0, { pos: 1, prevPos: 0, rotY: 0, prevRotY: 0 });
-    ascendingStore.set(5, { pos: 2, prevPos: 0, rotY: 0, prevRotY: 0 });
+    const ascendingStore = new SoAStore(["x", "y", "z", "rotY", "prevX", "prevZ", "prevRotY"]);
+    ascendingStore.set(0, { x: 1, y: 0, z: 0, rotY: 0, prevX: 0, prevZ: 0, prevRotY: 0 });
+    ascendingStore.set(5, { x: 2, y: 0, z: 0, rotY: 0, prevX: 0, prevZ: 0, prevRotY: 0 });
     setStore(ascending, "Transform", ascendingStore);
 
     const descending = freshWorld();
-    const descendingStore = new SoAStore(["pos", "prevPos", "rotY", "prevRotY"]);
+    const descendingStore = new SoAStore(["x", "y", "z", "rotY", "prevX", "prevZ", "prevRotY"]);
     // Same data, inserted high-index first: the hash must agree.
-    descendingStore.set(5, { pos: 2, prevPos: 0, rotY: 0, prevRotY: 0 });
-    descendingStore.set(0, { pos: 1, prevPos: 0, rotY: 0, prevRotY: 0 });
+    descendingStore.set(5, { x: 2, y: 0, z: 0, rotY: 0, prevX: 0, prevZ: 0, prevRotY: 0 });
+    descendingStore.set(0, { x: 1, y: 0, z: 0, rotY: 0, prevX: 0, prevZ: 0, prevRotY: 0 });
     setStore(descending, "Transform", descendingStore);
 
     expect(stateHash(ascending)).toBe(stateHash(descending));
@@ -415,7 +427,7 @@ describe("sim/hash hashedFields manifest covers every 02 §4.4 store (02 §7.4.1
 
   it("02 §7.4's excluded fields are absent from their stores' manifests", () => {
     // Transform.prevPos (interpolation) and Target.lastThinkTick (cadence).
-    expect(HASHED_FIELDS.Transform).not.toContain("prevPos");
+    expect(HASHED_FIELDS.Transform).not.toContain("prevX");
     expect(HASHED_FIELDS.Transform).not.toContain("prevRotY");
     expect(HASHED_FIELDS.Target).not.toContain("lastThinkTick");
   });
