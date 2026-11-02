@@ -182,6 +182,7 @@ because "the design is progressing" and "there is something to open" are differe
 | **M2–M5** | **Yes — the feel-check harness (§11.3)** | **No — a lab, not a game** | The **§11.3 harness**: the milestone's own behaviour, drawn through `16` §5's placeholders, with damage numbers and hit flashes from `02` §8.2's `DamageDealt`. M2 shows the damage lab, M3 adds a real level-up offer, M4 the real archetypes and spawn director, M5 the run. **There is no menu, no HUD, no results screen and no win condition** — those are `08`'s and land at M7. A visitor is not shown it: it is dev-gated. |
 | **M6** | **Yes — moving 3D** | **Almost** | The M5 replay *renders*: rooms, enemies, VFX, damage numbers, camera. It is a **replay, not a game** — input is not wired to a controllable character yet. |
 | **M7** | **Yes — the game** | **Yes — first playable** | The real thing: menus, character select, HUD, level-up overlay, pause, results. **This is the first milestone a human can play end to end.** |
+| **M7.5** | **No change** | **No change — still not playable** | **Nothing new for a visitor.** M7.5 changes no surface: it makes a run reach a **terminal `RunResult`** (the fixtures name three blockers — B1 portal charge, B2 boss encounter, B3 Survival termination) and closes one defect class, so that **M7's gate becomes reachable**. **It is the milestone that makes M7 possible, not the one that delivers it** — a visitor sees exactly what they saw before, which is nothing, because M7 has not built its screens yet. |
 | **M8** | Yes | Yes + persistence | Adds Essence, permanent upgrades, unlocks, statistics that survive a reload. |
 
 *[revised 2026-10-30]* **The table above is amended from M2 onward by §11.3's feel-check
@@ -1138,6 +1139,11 @@ residual-risk note).
 
 **Blocks.** Nothing. M7 is the last milestone before persistence.
 
+***[revised 2026-11-02]* M7 did not reach this gate and is open at `PARTIAL`. M7.5
+(inserted above) must make a run reach a terminal `RunResult` before this milestone's gate can
+be evidenced at all. M7's
+deliverables are unchanged; what changed is that a milestone now sits between it and them.***
+
 **Known defects — A4, A5 and A6 are all CLOSED; none is work for M7.** *[revised]* The first
 version listed all three as defects "to close here". Each was verified against its owner document
 on 2026-10-30 and each has already been conformed. **M7's job is to consume the conformed
@@ -1155,6 +1161,93 @@ seven session-only settings with their "not saved between sessions (not in this 
 text A5 requires (`AGENTS.md` §5's legal partial state), and the two UI-side reducers A6 requires,
 each reset at `Run` mount. **If M7 finds any of these three still contradictory at
 implementation time, that is a new finding** with a new line number, not a re-opening of A4/A5/A6.
+
+***[inserted 2026-11-02]* M7 was opened, ran seven review rounds, and did not reach its gate. It
+is still open at `**Status: PARTIAL**`. M7.5 below was inserted between M7 and M8 to make M7's
+gate reachable. M7.5 is not a step in the ladder's own numbering — it is inserted, it is bounded,
+and it is removed from the critical path the moment its gate is met.***
+
+---
+
+### M7.5 — The gate-blocker and the class
+
+**Goal.** M7's exit gate becomes **reachable**, and one defect class is closed **by mechanism**
+rather than by another instance fix.
+
+**Read.** `AGENTS.md`; `docs/plans/M7-handoff.md`; `docs/plans/M7-rereview-read-half.md` §7 and
+§9; `02` §9.2; `06`; `13` §6.1; `14` §15.5.
+
+**Write scope.** `src/sim/spawn/**`, `src/sim/ecs/**`, `src/core/perf/**`, `tests/unit/**`,
+`tests/headless/**`.
+
+**Deliverables.**
+
+- **A run reaches a terminal `RunResult`.** The two terminal fixtures are **deliberate
+  self-documenting reds** that name **three** blockers — **B1** the portal never accrues a charge
+  tick; **B2** no boss encounter is ever started; **B3** Survival has no termination path — and
+  their own words are *"The run does not hang and does not throw: it SILENTLY LOOPS."*
+  **All three statements are STALE, and the coordinator verified it.** B1 was **fixed by
+  `80486e9`** (`movement-system.ts:396` writes `run.playerX`; `stage-system.ts:179`: *"The path
+  was dead until B1 was fixed... Fixing the position lit it up"*). B2's three sub-claims are each
+  false — there are **two** `run.outcome` writers (neither at the cited `:511`), and
+  `BossStartSystem` **is** registered in the production registry (`registry.ts:63,224`, order
+  250, from `f1678e4`) and **does** consume the drain (`boss-start-system.ts:132`). The fixture
+  message was last written at **`4e0f468` (11-01 10:30)** — **after both fixes landed** — and
+  reflects neither. **So `BLK-C` ("enemies are never spawned") is not established either; only
+  the symptom is. Job 1 re-measures the cause at `ed930c7` from scratch, and the inherited
+  diagnosis is the fifth stale enumeration in this project.**
+- **The class guard:** a green test over the store surface that **bites in both directions** and
+  **states its coverage boundary**.
+- **`sim.hotPathAllocs` made real or deleted.** It is declared, initialised to `0`, and **never
+  incremented — there is no `+=`, no `++` and no `set()` call anywhere in `src/`**
+  (`src/core/perf/perf-counters.ts:66,94,118,134,149,217,232` are the only non-comment mentions),
+  so `AGENTS.md` §4 has **no enforcement anywhere in this project**.
+- **The enumeration:** the class's costumes, their live instances, and the count of false *"no
+  remaining instances"* claims — **three, in M7 alone**.
+
+**Exit gate.** `G1` a Classic run reaching a terminal `RunResult`, with the command and its
+output; `G2` the class guard shown RED against a reverted instance and GREEN on the tree;
+`G3` `sim.hotPathAllocs` real or deleted, with line numbers; `G4` the enumeration's **coverage
+stated and defended, with its exclusions named**.
+
+**Why G4 is a gate condition.** *"No remaining instances"* was claimed wrongly **three times in
+M7** — the third time about a seam M7 had declared **CLOSED in round 1**, and which round 7 found
+live. **A coverage claim that does not name its exclusions is not a coverage claim** (§6: *"a
+verification claim is only as strong as the enumeration behind it"*). **And a count must carry
+the revision it was measured at** — the coordinator measured the same surface at 133 and 131 on
+two revisions and initially cited a third number without either.
+
+**Why this milestone exists — the measurement.** M7 ran **seven review rounds** and the gate did
+not move. Each fix introduced the next defect: round 4's optimisation introduced round 5's
+BLOCKER; round 5's blocker fix introduced round 6's HIGH; round 6's read-half fix left round 7's
+HIGH in a different file. **The class was enumerated per-fix instead of once, at the class
+level.** M7.5 enumerates it once.
+
+**The class, stated once, because it has been written four times under four names:**
+
+| # | Costume | Live instance |
+|---|---|---|
+| 1 | a write that silently lands nowhere | frozen enemies — `src/sim/ecs/stores.ts:58` |
+| 2 | a write that cannot create its row | `Target`/N1 — a `set()` trapped inside `forEachRow`, which visits occupied slots only |
+| 3 | a read that allocates | `writeTarget` F1 — `SoAStore.get` builds a fresh `{}` |
+| 4 | a read that allocates inside a write method | `TransformStore.moveTo`/`setFacing` |
+| 5 | a declared-but-absent store | `Boss` → `Enemy` → `Player` → `Transform` → `Target` → `Velocity` — **six instances** |
+| 6 | a silent failure indistinguishable from a legal state | `getField` validating a field name only for occupied slots |
+
+**Costume 5's mechanism, which is why it is invisible:** **`stateHash` skips a missing store
+silently.** A declared-but-absent store is invisible to every test that reads hashes; **it
+surfaces only when something tries to WRITE it.**
+
+**Non-goals.** **Every screen in `08` §2** — HUD, level-up, pause, results, settings, mode
+selector, the `src/app/**` run mount — **stays in M7**. M7.5 does not build UI. **Any M8 work.**
+**Rebuilding the `Target` store**, which M7 verified correct in both directions.
+
+**Blocks.** M7 — its gate cannot be evidenced until a run reaches a terminal `RunResult`.
+**M7.5 does not close M7,
+and M7.5's gate is not M7's gate.**
+
+**Contract.** `docs/plans/M7.5-COMPLETION-CONTRACT.md`. **Kickoff.**
+`docs/plans/M7.5-KICKOFF.md`.
 
 ---
 
