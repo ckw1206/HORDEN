@@ -157,10 +157,22 @@ export function buildTargetingWorld(
 /**
  * Write the resolved handle into the `Target` store's row for `index`.
  *
- * **Hot path (`AGENTS.md` §4, finding 93-3).** `SoAStore.get` allocates a fresh
- * row object, so the previous `set(index, { ...row, targetHandle })` allocated
- * one object per request per tick. This reads the store's hot-path scratch row and
- * writes it straight back, so no per-request allocation.
+ * **Hot path (`AGENTS.md` §4, finding 93-3).** `SoAStore.get` allocates a fresh row
+ * object, so `set(index, { ...row, targetHandle })` allocated one object per request
+ * per tick. This uses `TargetStore.setTarget`, which writes the two fields through
+ * `SoAStore.setField` — **no row object is built at all.**
+ *
+ * That last point is load-bearing and was WRONG once. An intermediate version of
+ * this function separated the read from an unconditional `set(index, { … })`, which
+ * fixed the blocker below but **reintroduced the per-request allocation the original
+ * code existed to avoid**, while leaving a docstring above it claiming "no
+ * per-request allocation". Measured by the M7 re-review: **1.00 fresh object per
+ * resolving request per tick** (10 `set` calls, 10 distinct objects). The docstring
+ * asserting otherwise is what made it a defect rather than a trade-off — a comment
+ * that describes a guarantee the code no longer provides is worse than no comment.
+ * The reviewer also established that **no gate catches this**: `hotPathAllocs += 0`
+ * is hardcoded and the stress scene never runs the targeting path, so the rule was
+ * unenforced here. That is why it is fixed at the primitive rather than by comment.
  *
  * **THE BUG THIS FUNCTION SHIPPED WITH, AND WHY IT WAS INVISIBLE.** The first
  * version did the read and the write *inside* `forEachRow`:
@@ -195,7 +207,7 @@ function writeTarget(sim: Sim, index: number, handle: EntityHandle | null): void
   const target = sim.world.stores.byName.get("Target") as
     | {
         get(i: number): Record<string, number> | undefined;
-        set(i: number, row: Record<string, number>): void;
+        setTarget(i: number, targetHandle: number, lockedAt: number): void;
       }
     | undefined;
   if (target === undefined) return;
@@ -209,5 +221,5 @@ function writeTarget(sim: Sim, index: number, handle: EntityHandle | null): void
     existing !== undefined && existing.targetHandle === resolved && previousLock !== undefined
       ? previousLock
       : sim.world.tick;
-  target.set(index, { targetHandle: resolved, lockedAt });
+  target.setTarget(index, resolved, lockedAt);
 }

@@ -52,6 +52,37 @@ export class SoAStore<F extends string> {
     if (index + 1 > this.highWater) this.highWater = index + 1;
   }
 
+  /**
+   * Write **one** field for a slot, growing the columns as needed, without
+   * allocating a row object.
+   *
+   * `set` takes a row, so a caller with computed field values has to build one —
+   * and on a hot path that is one object per call (`AGENTS.md` §4, `13` §6.1
+   * rule 1). This is the non-allocating form for the "write these columns" case,
+   * and it creates the row as well as updating it (occupancy is stamped exactly as
+   * `set` stamps it), so it is not update-only.
+   *
+   * Prefer `set` on a cold path — it is the clearer statement of "write this whole
+   * row". Reach for this when the caller is inside the fixed-timestep update.
+   */
+  setField(index: number, field: F, value: number): void {
+    this.ensure(index + 1);
+    const column = this.columns.get(field);
+    // A field outside the manifest cannot be written: the fold walks `fields`, so
+    // an unlisted column would be a hash blind spot. Fail loudly rather than
+    // dropping the write silently — that is the whole defect class this store set
+    // has produced five times (see `target-store.ts`).
+    if (column === undefined) {
+      throw new Error(
+        `SoAStore.setField: "${field}" is not a declared field of this store ` +
+          `(declared: ${this.fields.join(", ")})`,
+      );
+    }
+    column[index] = value;
+    this.occupancy[index] = 1;
+    if (index + 1 > this.highWater) this.highWater = index + 1;
+  }
+
   /** Read a row for a slot, or `undefined` if the slot is not occupied. */
   get(index: number): SoAFields<F> | undefined {
     if (!this.has(index)) return undefined;

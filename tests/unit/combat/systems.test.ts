@@ -5,6 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { REGISTRY } from "@/sim/systems/registry";
 import { SoAStore } from "@/sim/ecs";
+import { TargetStore } from "@/sim/combat";
 import { idx } from "@/core/ecs";
 import { makeSim, type SimHarness } from "../../harness/make-sim";
 import { createFixtureSpec } from "../../harness/content-fixture";
@@ -109,7 +110,10 @@ describe("system behaviour (R-2.10, R-5.6)", () => {
     // `AGENTS.md` §4's "still passes when the implementation body is deleted" defect
     // (M7 re-review N1). Installing the store empty is what makes the test able to
     // fail: `writeTarget` must now CREATE the row, not merely update one.
-    const target = new SoAStore(["targetHandle", "lockedAt"]);
+    // The PRODUCTION store, not a bare `SoAStore`: a second implementation of the
+    // same row is a second owner of it (`AGENTS.md` §1), and it would let this test
+    // keep passing against a store production does not use.
+    const target = new TargetStore();
     (harness.sim.world.stores as { byName: Map<string, unknown> }).byName.set("Target", target);
 
     harness.sim.targetRequests.push({
@@ -145,9 +149,11 @@ describe("system behaviour (R-2.10, R-5.6)", () => {
     enemy.set(idx(left), { faction: 0 });
     enemy.set(idx(right), { faction: 0 });
     (harness.sim.world.stores as { byName: Map<string, unknown> }).byName.set("Enemy", enemy);
-    const target = new SoAStore(["targetHandle"]);
-    target.set(0, { targetHandle: 0 });
-    target.set(1, { targetHandle: 0 });
+    // Installed EMPTY and the production type, for the same reason as the test
+    // above: the previous version hand-created both rows (`target.set(0/1, …)`),
+    // so it asserted against state it had written itself rather than against what
+    // `writeTarget` produced (`AGENTS.md` §4).
+    const target = new TargetStore();
     (harness.sim.world.stores as { byName: Map<string, unknown> }).byName.set("Target", target);
 
     harness.sim.targetRequests.push({

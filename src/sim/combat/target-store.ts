@@ -70,6 +70,25 @@ export class TargetStore {
     return this.store.get(index);
   }
 
+  /**
+   * Write a resolved target for slot `index` **without allocating a row object**.
+   *
+   * This is the hot-path write: `writeTarget` runs inside the fixed-timestep update
+   * for every resolving targeting request, so building a `TargetRow` literal per
+   * call is one allocation per request per tick (`AGENTS.md` §4, `13` §6.1 rule 1).
+   *
+   * It **creates** the row when the slot has none — occupancy is stamped by
+   * `SoAStore.setField`, exactly as `set` stamps it. That distinction is the whole
+   * N1 blocker: the previous implementation wrote through `forEachRow`, which visits
+   * occupied slots only, so a write trapped inside it could only ever *update* a row
+   * and **no row was ever created**. A store nobody can create a row in is a store
+   * that silently discards everything written to it.
+   */
+  setTarget(index: number, targetHandle: number, lockedAt: number): void {
+    this.store.setField(index, "targetHandle", targetHandle);
+    this.store.setField(index, "lockedAt", lockedAt);
+  }
+
   /** Whether entity slot `index` carries a `Target` row. */
   has(index: number): boolean {
     return this.store.has(index);
