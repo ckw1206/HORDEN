@@ -83,6 +83,31 @@ export class SoAStore<F extends string> {
     if (index + 1 > this.highWater) this.highWater = index + 1;
   }
 
+  /**
+   * Read **one** field for a slot, or `undefined` when the slot has no row,
+   * without allocating a row object.
+   *
+   * `get` builds a fresh `{}` and fills every field, which on a hot path is one
+   * object per call (`AGENTS.md` §4, `13` §6.1 rule 1). Use this when the caller
+   * needs a single column — the hot-path form, and the read-side counterpart to
+   * {@link setField}.
+   *
+   * Returns `undefined` for an unoccupied slot and for a declared field that has
+   * never been written, which is the same "absent" value `get()?.field` produces.
+   * Callers that must distinguish those two cases want `has` first.
+   */
+  getField(index: number, field: F): number | undefined {
+    if (!this.has(index)) return undefined;
+    const column = this.columns.get(field);
+    if (column === undefined) {
+      throw new Error(
+        `SoAStore.getField: "${field}" is not a declared field of this store ` +
+          `(declared: ${this.fields.join(", ")})`,
+      );
+    }
+    return column[index];
+  }
+
   /** Read a row for a slot, or `undefined` if the slot is not occupied. */
   get(index: number): SoAFields<F> | undefined {
     if (!this.has(index)) return undefined;

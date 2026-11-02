@@ -89,6 +89,19 @@ export class TargetStore {
     this.store.setField(index, "lockedAt", lockedAt);
   }
 
+  /**
+   * Read **one** field of a slot's row without allocating a row object, or
+   * `undefined` when the slot carries no row.
+   *
+   * The read-side counterpart to {@link setTarget}. `get` builds a fresh row, which
+   * on the hot path is one object per call — the reason `writeTarget` allocated
+   * ~1 object per resolving request per tick even after the write half was fixed
+   * (M7 round 6, F1).
+   */
+  field(index: number, name: (typeof TARGET_STORE_FIELDS)[number]): number | undefined {
+    return this.store.getField(index, name);
+  }
+
   /** Whether entity slot `index` carries a `Target` row. */
   has(index: number): boolean {
     return this.store.has(index);

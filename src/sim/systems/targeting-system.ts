@@ -206,19 +206,26 @@ export function buildTargetingWorld(
 function writeTarget(sim: Sim, index: number, handle: EntityHandle | null): void {
   const target = sim.world.stores.byName.get("Target") as
     | {
-        get(i: number): Record<string, number> | undefined;
+        has(i: number): boolean;
+        field(i: number, name: "targetHandle" | "lockedAt"): number | undefined;
         setTarget(i: number, targetHandle: number, lockedAt: number): void;
       }
     | undefined;
   if (target === undefined) return;
 
   const resolved = handle ?? 0;
-  const existing = target.get(index);
+  // **Read single fields, never a whole row.** `get` builds a fresh object and
+  // fills every column, so `target.get(index)` was one allocation per resolving
+  // request per tick on this very line — it survived the first fix of the *write*
+  // half, and the round-6 counterfactual showed the guard test staying GREEN while
+  // it happened (M7 round 6, F1). Both halves must be allocation-free or neither is.
+  const occupied = target.has(index);
+  const previousHandle = occupied ? target.field(index, "targetHandle") : undefined;
+  const previousLock = occupied ? target.field(index, "lockedAt") : undefined;
   // A changed target restarts the `R-4.4` lock watermark; an unchanged one keeps
   // it, so `lockedAt` is a real timestamp rather than "the tick we last looked".
-  const previousLock = existing?.lockedAt;
   const lockedAt =
-    existing !== undefined && existing.targetHandle === resolved && previousLock !== undefined
+    previousHandle !== undefined && previousLock !== undefined && previousHandle === resolved
       ? previousLock
       : sim.world.tick;
   target.setTarget(index, resolved, lockedAt);

@@ -29,11 +29,6 @@
 import { idx, type EntityHandle } from "@/core/ecs";
 import type { Sim } from "../bootstrap";
 
-/** The `Target` store's row, as this module reads it. */
-interface TargetRow {
-  targetHandle: number;
-}
-
 /** A resolved muzzle and aim for one ability instance's fire. */
 export interface FireAim {
   /** The caster's handle — the projectile's `ownerHandle`. */
@@ -129,14 +124,22 @@ export function resolveFireAim(sim: Sim, slotIndex: number, out: FireAim): boole
  *
  * A zero handle is the store's "no target" encoding — `TargetingSystem` writes
  * `handle ?? 0` — so it is treated as no target rather than as entity 0.
+ *
+ * **Hot path (`AGENTS.md` §4, `13` §6.1 rule 1).** The `AbilitySystem`'s target
+ * oracle calls this once per ability instance per tick, so it must not allocate.
+ * The first version read the whole row through `TargetStore.get`, which builds a
+ * fresh object every call — measured by the M7 round-6 review as ~1 allocation per
+ * tick on the live path (`targeting-side.ts:136`). It reads the single field
+ * instead, via the store's non-allocating `field` accessor.
  */
 export function targetHandleFor(sim: Sim, slotIndex: number): EntityHandle | null {
   const store = sim.world.stores.byName.get("Target") as
-    { get(index: number): TargetRow | undefined } | undefined;
-  const row = store?.get(slotIndex);
-  if (row === undefined) return null;
-  const handle = row.targetHandle;
-  return handle === 0 ? null : (handle as EntityHandle);
+    { field(index: number, name: "targetHandle"): number | undefined } | undefined;
+  const handle = store?.field(slotIndex, "targetHandle");
+  // `undefined` is "no row"; `0` is the store's encoded "no target". Both mean no
+  // target, and neither may be confused with a real handle.
+  if (handle === undefined || handle === 0) return null;
+  return handle as EntityHandle;
 }
 
 /**
