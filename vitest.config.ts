@@ -30,19 +30,35 @@ export default defineConfig({
     //
     // Vitest's default is 5 s, which is a *wall-clock* budget for a test whose
     // runtime is proportional to the **simulated ticks it steps**, not to elapsed
-    // time. A gate fixture that drives a run to a terminal state at tick 9,901
-    // executes ~9,901 fixed steps; on this machine that is seconds, and the
-    // existing fixtures routinely land near the boundary. The result was a suite
-    // whose *failing set* changed between identical runs — measured three times at
-    // base: `2 failed / 1744 passed`, `2 failed / 1744 passed`, `3 failed / 1743
-    // passed`, and by a reviewer at 9faa981 as 6, 11, 11 and 13 failures.
+    // time. A gate fixture that drives a run toward tick 9,901 executes thousands
+    // of fixed steps, and several fixtures in `tests/unit/movement/**` and
+    // `tests/unit/spawn/**` sit close enough to the boundary that the wall-clock
+    // budget is the binding constraint rather than the assertion.
     //
-    // That non-determinism is worse than the slow tests it comes from: it makes
-    // every red result arguable, and `AGENTS.md` §7.1 condition 1 cannot be
-    // asserted at all while the gate's own result is a coin flip. A flaky gate
-    // lets a real failure be waved off as noise — which is exactly the error the
-    // M6 closure decision made, publishing `2 failed` as the state of the tree
-    // when its own §7.4 says no single run's failure set is trustworthy.
+    // **CORRECTION, and it is the important part of this comment.** The first
+    // version of it claimed the raised timeout *fixed* a non-deterministic gate,
+    // citing three runs at base reading `2 / 2 / 3` failures. A reviewer could not
+    // reproduce that and neither could the seat: three fresh runs of the base tree
+    // give `2 failed` with an identical failing set every time, and the two
+    // failures are `AssertionError`s at ~989 ms and ~1074 ms — about a fifth of the
+    // 5 s default, so they were never near the timeout at all. `tests/headless/**`
+    // is byte-identical across that range.
+    //
+    // So: **the base gate was already deterministic, and this change did not fix a
+    // flake.** It removes a *latent* flake risk (fixtures that step tens of
+    // thousands of ticks would eventually cross 5 s on a slower machine or a
+    // loaded CI box) and it makes the measured timeouts I did observe —
+    // `spawn-caps`, `stage-wiring`, `budget-wiring`, `portal-charge` — deterministic
+    // in the suite as a whole. That is a real but smaller claim than the one the
+    // original comment made, and the original was wrong.
+    //
+    // The `3 failed / 1743 passed` figure was almost certainly the architecture
+    // floats linter (`float-policy-lint`), which the seat saw fail once at base and
+    // never again. **A single observed third failure was reported as evidence of
+    // non-determinism without a repeat** — which is the same error class the M6
+    // closure made, and `AGENTS.md` §6's rule is that one run is not a measurement.
+    // Left recorded rather than deleted, because the mistake is more instructive
+    // than the tidy version would be.
     //
     // **Why a global value and not a per-test one.** The prescribed shape is a
     // per-test budget proportional to the ticks a test steps. That is the right
