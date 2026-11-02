@@ -117,8 +117,10 @@ describe("R-11.12 the spawn director runs in a live fixed-timestep tick", () => 
     // `PlayerMovementSystem@100` makes it 17. M6 B2's `BossStartSystem@250` — the
     // spawn drain and the `R-1.8` gate starter — makes it 18. M6 B3's
     // `RunTerminationSystem@1500` — the run's terminal `RUN_RESULTS` transition —
-    // makes it 19.
-    expect(orders.length).toBe(19);
+    // makes it 19. M7's `EnemyAttackSystem@210` — `task-15` Seam 3's driver,
+    // which gives `tryBeginAttack`/`resolveMeleeAttack` their production caller
+    // and so opens `R-7.8`'s failure path — makes it 20.
+    expect(orders.length).toBe(20);
     // Pairwise, so no indexed read is needed (`noUncheckedIndexedAccess` is on).
     const ascending = orders.every((order, i) => i === 0 || order > (orders[i - 1] ?? order));
     expect(ascending, `orders must strictly ascend: ${orders.join(", ")}`).toBe(true);
