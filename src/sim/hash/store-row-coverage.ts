@@ -24,7 +24,7 @@
  * an omission.
  */
 
-import type { HealthRow, SummonRow, PlayerRow } from "@/sim/combat";
+import type { HealthRow, SummonRow, PlayerRow, TransformRow } from "@/sim/combat";
 import { HASHED_FIELDS } from "./hashed-fields";
 
 /**
@@ -38,6 +38,30 @@ export const STORE_ROW_EXCLUSIONS = {
       "lifetime is lifecycle state whose long-term home is the Lifetime store " +
       "(02 §4.4 line 248), which is not built yet; it rides on the row but is not " +
       "folded, per the design.",
+  },
+  // task-15 Seam 1: `Transform`. Five of the nine columns are deliberately not
+  // folded, each with the rule that excludes it.
+  //
+  // The `R-2.12` interpolation buffers: `02` §7.4.1 states the reason itself —
+  // *"`prevPos`/`prevRotY` are interpolation-only (R-2.12)"* — and the fold's own
+  // doc repeats it. They exist so a snapshot can carry enough for the renderer to
+  // interpolate; they never feed a future tick.
+  //
+  // `facingX`/`facingZ`: the `R-11.7` intent facing the AI mirrors onto the row
+  // "for the renderer's read-only snapshot" (`enemy-movement-system.ts:470-474`).
+  // The authoritative state is `EnemyAiRecord.intent.facing`, which the sim owns
+  // and the fold already reaches; folding the mirror as well would hash the same
+  // state twice and would make the digest depend on a rendering convenience.
+  Transform: {
+    facingX:
+      "R-11.7 intent facing mirrored onto the row for the renderer; the sim's own " +
+      "EnemyAiRecord.intent.facing is the state that changes a future tick.",
+    facingZ:
+      "R-11.7 intent facing mirrored onto the row for the renderer; the sim's own " +
+      "EnemyAiRecord.intent.facing is the state that changes a future tick.",
+    prevX: "02 §7.4.1: Transform.prevPos is interpolation-only (R-2.12), not =hashed.",
+    prevZ: "02 §7.4.1: Transform.prevPos is interpolation-only (R-2.12), not =hashed.",
+    prevRotY: "02 §7.4.1: Transform.prevRotY is interpolation-only (R-2.12), not =hashed.",
   },
 } as const;
 
@@ -62,6 +86,8 @@ type HealthHashed = (typeof HASHED_FIELDS)["Health"][number];
 type SummonHashed = (typeof HASHED_FIELDS)["Summon"][number];
 type SummonExcluded = keyof (typeof STORE_ROW_EXCLUSIONS)["Summon"];
 type PlayerHashed = (typeof HASHED_FIELDS)["Player"][number];
+type TransformHashed = (typeof HASHED_FIELDS)["Transform"][number];
+type TransformExcluded = keyof (typeof STORE_ROW_EXCLUSIONS)["Transform"];
 
 /**
  * `Health`'s row is fully hashed (`02` §7.4.1: "all fields"). Exported so the
@@ -88,3 +114,19 @@ export const SUMMON_ROW_FULLY_CLASSIFIED: RowFullyClassified<
  * adding a fifth column without classifying it is a compile error here.
  */
 export const PLAYER_ROW_FULLY_HASHED: RowFullyClassified<PlayerRow, PlayerHashed, never> = true;
+
+/**
+ * task-15 Seam 1: `Transform`'s row is covered by `posX`/`posZ`/`rotY` (hashed)
+ * plus the three explicitly-excluded `R-2.12` interpolation buffers. `02` §7.4.1
+ * marks the store `=hashed` for `pos`/`rotY` only, so this is the design's own
+ * classification rather than one invented here.
+ *
+ * Adding a seventh column without classifying it is a compile error at this
+ * initialiser — the same guard `HEALTH_ROW_FULLY_HASHED` and
+ * `PLAYER_ROW_FULLY_HASHED` provide.
+ */
+export const TRANSFORM_ROW_FULLY_CLASSIFIED: RowFullyClassified<
+  TransformRow,
+  TransformHashed,
+  TransformExcluded
+> = true;

@@ -59,6 +59,11 @@ export type { HealthRow } from "./health-store";
 // M6-CAPABILITY: the `Player` store `02` §4.4 declares and §7.4.1 marks `=hashed`.
 export { PLAYER_STORE_FIELDS, PlayerStore } from "./player-store";
 export type { PlayerRow } from "./player-store";
+// task-15 Seam 1: the `Transform` store `02` §4.4 declares and §7.4.1 marks
+// `=hashed`. Its row is flat (`posX`/`posZ`/`rotY`, plus the `R-2.12` buffers)
+// because the `R-16.5` fold throws on a nested object field.
+export { TRANSFORM_STORE_FIELDS, TransformStore } from "./transform-store";
+export type { TransformPosition, TransformRow } from "./transform-store";
 export { createM2ComponentStores, M2_STORE_KEYING } from "./component-stores";
 export { BUILT_STORES_ARE_FOLD_ORDERED } from "./component-stores";
 export { PER_ENTITY_STORES, releaseEntityStores, storeReleaseForWorld } from "./component-stores";

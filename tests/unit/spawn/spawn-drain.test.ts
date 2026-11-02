@@ -21,6 +21,7 @@ import { describe, expect, it } from "vitest";
 import type { InputFrame } from "@/core/input";
 import { MAX_ENEMIES_ALIVE, SPAWN_BUDGET_BACKLOG_MAX } from "@/content/balance";
 import { drainSpawnRequests } from "@/sim/spawn";
+import { aiRecordsFor } from "@/sim/ai/enemy-movement-system";
 import { createFixtureSpec } from "../../harness/content-fixture";
 import { makeSim, type SimHarness } from "../../harness/make-sim";
 
@@ -182,5 +183,85 @@ describe("M6 B2 — the spawn drain realises requests as entities", () => {
       MAX_ENEMIES_ALIVE,
     );
     expect(h.sim.world.budget.budget).toBe(SPAWN_BUDGET_BACKLOG_MAX);
+  });
+
+  // --- task-15 Seam 2: the refusal paths must still refuse (`AGENTS.md` §6). ---
+  //
+  // Seam 2 added two side effects to the per-request body, which used to end at
+  // the `Health` row: a `Transform` row and an `attachEnemy` call. A refusal that
+  // still wrote either would be a worse defect than the seam it closed — an
+  // entity that does not exist leaving an AI record, or a position, behind.
+  // These assert the refusals did NOT acquire those side effects.
+
+  it("task-15 Seam 2: an unknown archetype is refused and leaves no AI record", () => {
+    const h = liveSim();
+    const requests = h.sim.spawnScratch.requests;
+    requests.count = 2;
+    // A catalogue id this content does not declare, then a real one, so the
+    // refusal and the success are distinguishable in one drain call.
+    requests.archetypeIds[0] = "no_such_archetype" as never;
+    requests.xs[0] = 10;
+    requests.ys[0] = 0;
+    requests.zs[0] = 10;
+    requests.costs[0] = 1;
+    requests.promotions[0] = 0;
+    requests.usedAnchor[0] = false;
+    requests.archetypeIds[1] = "basic_crawler" as never;
+    requests.xs[1] = 11;
+    requests.ys[1] = 0;
+    requests.zs[1] = 11;
+    requests.costs[1] = 1;
+    requests.promotions[1] = 0;
+    requests.usedAnchor[1] = false;
+
+    const before = enemyCount(h);
+    const recordsBefore = aiRecordsFor(h.sim.world).filter(Boolean).length;
+
+    const realised = drainSpawnRequests(h.sim.world, requests, h.sim.spawnDrainScratch);
+
+    expect(realised, "only the known archetype may be realised").toBe(1);
+    expect(h.sim.spawnDrainScratch.refusedUnknownArchetype, "the refusal is counted").toBe(1);
+    // One entity, one record — the refused request contributed neither.
+    expect(enemyCount(h) - before).toBe(1);
+    expect(
+      aiRecordsFor(h.sim.world).filter(Boolean).length - recordsBefore,
+      "the refused request must leave no AI record behind",
+    ).toBe(1);
+  });
+
+  it("task-15 Seam 2: a world with no Enemy store realises nothing and creates no records", () => {
+    // The other refusal: the store whose absence is a named register state, not a
+    // per-tick fault. The drain must realise nothing *and* must not reach
+    // `attachEnemy` on the way — an AI record for an entity that was never created
+    // would be invisible to every other test in this file.
+    const h = liveSim();
+    const requests = h.sim.spawnScratch.requests;
+    requests.count = 1;
+    requests.archetypeIds[0] = "basic_crawler" as never;
+    requests.xs[0] = 0;
+    requests.ys[0] = 0;
+    requests.zs[0] = 0;
+    requests.costs[0] = 1;
+    requests.promotions[0] = 0;
+    requests.usedAnchor[0] = false;
+
+    // A host that exposes the store map but no store at all — the structural shape
+    // `SpawnDrainWorld` allows, so this exercises the drain's own guard rather than
+    // a type error.
+    const stripped = {
+      handles: h.sim.world.handles,
+      stores: { byName: { get: (): unknown => undefined } },
+      tick: h.sim.world.tick,
+    };
+    const recordsBefore = aiRecordsFor(h.sim.world).filter(Boolean).length;
+
+    const realised = drainSpawnRequests(stripped, requests, h.sim.spawnDrainScratch);
+
+    expect(realised, "no Enemy store means nothing is realised").toBe(0);
+    expect(requests.count, "the buffer is still consumed").toBe(0);
+    expect(
+      aiRecordsFor(h.sim.world).filter(Boolean).length,
+      "no entity was created, so no AI record may exist",
+    ).toBe(recordsBefore);
   });
 });

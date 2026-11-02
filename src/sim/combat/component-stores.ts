@@ -45,6 +45,11 @@ import { EnemyStore } from "./enemy-store";
 // stores this subtree owns; its writer is `sim/player/player-entity`, which reads
 // the store through `world.stores.byName` rather than through this module.
 import { PlayerStore } from "./player-store";
+// task-15 Seam 1: the `Transform` store `02` §4.4 declares and §7.4.1 marks
+// `=hashed`. Declared beside the other stores this subtree owns; its writers are
+// `sim/spawn`'s drain and `sim/player/player-entity`, both of which read the store
+// through `world.stores.byName` rather than through this module.
+import { TransformStore } from "./transform-store";
 import { idx, type EntityHandle } from "@/core/ecs";
 import type { StoreRelease } from "../ecs/entity";
 import type { HashStoreName } from "../hash/store-order";
@@ -88,6 +93,11 @@ export const M2_STORE_KEYING = {
   // `=hashed`. Entity-index keyed for the same mechanism reason as `Enemy`: a
   // recycled slot must not inherit the player's controller/dash state.
   Player: "entity-index",
+  // task-15 Seam 1: the `Transform` store `02` §4.4 declares and §7.4.1 marks
+  // `=hashed`. Entity-index keyed for the same mechanism reason as `Enemy` and
+  // `Player`: a recycled slot must not inherit the dead entity's position, or the
+  // AI steers and the `R-16.5` fold hashes a creature that is not there.
+  Transform: "entity-index",
 } as const satisfies Record<string, StoreKeying>;
 
 /**
@@ -202,6 +212,16 @@ export const PER_ENTITY_STORES: readonly PerEntityStore[] = [
       (host.stores.byName.get("Player") as PlayerStore | undefined)?.remove(idx(handle));
     },
   },
+  {
+    // task-15 Seam 1: the `Transform` row is entity-index keyed, so a recycled
+    // slot would inherit the dead entity's position and rotation. Unlike the
+    // `Player` row this is reached in a live run — every enemy death frees a slot
+    // the next spawn recycles (`R-7.7`, `R-8.1`).
+    name: "Transform",
+    remove: (host, handle) => {
+      (host.stores.byName.get("Transform") as TransformStore | undefined)?.remove(idx(handle));
+    },
+  },
 ];
 
 /**
@@ -257,5 +277,17 @@ export function createM2ComponentStores(): Map<string, unknown> {
     // entity bootstrap is that writer; with the store built, the fold covers the
     // controller/dash/coyote/buffer state the movement path reads on future ticks.
     ["Player", new PlayerStore()],
+    // task-15 Seam 1: the `Transform` store. Before this, `Transform` was declared
+    // `=hashed` in `HASHED_FIELDS` (`["pos","rotY"]`) and named in
+    // `HASH_STORE_ORDER` while **no store existed** and no writer existed either
+    // (`store-construction.ts` classified it `owed` with "entity system — no writer
+    // yet"). The spawn drain and the player bootstrap are those writers; with the
+    // store built, the fold covers the position and rotation that drive movement,
+    // collision and targeting on future ticks (`02` §7.4.1's `=hashed` reason).
+    //
+    // Seam 1 of three: with this store present the AI-record count is **still 0**,
+    // because `attachEnemy` has no production caller. This comment does not claim
+    // otherwise (`M7-KICKOFF` §2).
+    ["Transform", new TransformStore()],
   ]);
 }

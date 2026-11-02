@@ -102,6 +102,22 @@ export const STORE_STATUS = {
   // row moves by the register's own rule: build the store, add it to
   // `createM2ComponentStores`, flip this entry, delete the `OWED_STORES` row.
   Player: "built",
+  // task-15 Seam 1: the `Transform` store. `02` §4.4 declares it SoA and §7.4.1
+  // marks it `=hashed` ("`pos`, `rotY`" — *"Drives movement, collision and
+  // targeting; `prevPos`/`prevRotY` are interpolation-only (R-2.12)"*), and
+  // `HASHED_FIELDS.Transform` already named `["pos","rotY"]`. No store existed, so
+  // this row read `owed` with "entity system — no writer yet" — and
+  // `enemy-movement-system.ts:239` returns early without it. The spawn drain and
+  // the player bootstrap are the writers, so the row moves by the register's own
+  // rule: build the store, add it to `createM2ComponentStores`, flip this entry,
+  // delete the `OWED_STORES` row.
+  //
+  // **Seam 1 of three, and not sufficient alone.** Building this store does not by
+  // itself create an AI record: `attachEnemy` still has no production caller, so a
+  // live world yields 0 AI records with 10 live enemies even with this store
+  // present. That counterfactual is recorded in `M6-CLOSURE-DECISION.md` §3.1, and
+  // it is why the seams are ordered.
+  Transform: "built",
 
   // --- owed: declared =hashed by `02` §7.4.1, not foldable today -------------
   // Each is a real, named gap. `OWED_STORES` below records why and who owes it.
@@ -117,7 +133,6 @@ export const STORE_STATUS = {
   Projectile: "owed",
   StatusEffects: "owed",
 
-  Transform: "owed",
   Velocity: "owed",
   Target: "owed",
   Movement: "owed",
@@ -167,7 +182,9 @@ export const OWED_STORES: Readonly<Record<string, string>> = {
   // Entity/movement stores — the system that would populate them does not exist.
   // `R-11.14`'s concurrency counter is still the documented `0` for this reason
   // (M5-KICKOFF §6A F2).
-  Transform: "entity system — no writer yet",
+  //
+  // `Transform` is no longer here: task-15 Seam 1 built it (see the `built` entry
+  // above), so its row moved out of this table by the register's own rule.
   Velocity: "entity system — no writer yet",
   Movement: "entity system — no writer yet",
   Target: "AI think cadence — no writer yet",

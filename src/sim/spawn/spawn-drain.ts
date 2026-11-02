@@ -20,8 +20,33 @@
  *    second allocator: `world.handles` is `02` §2.2's `handles` row and it owns
  *    `R-16.7`'s packed handle;
  * 2. writes the `Enemy` row (`archetypeId`, `faction`, `spawnAnchorIdx`, `tier`)
- *    into the `Enemy` SoA store (`02` §4.4, `02` §7.4.1 `=hashed`); and
- * 3. writes the `Health` row so the new entity is damageable and mortal.
+ *    into the `Enemy` SoA store (`02` §4.4, `02` §7.4.1 `=hashed`);
+ * 3. writes the `Health` row so the new entity is damageable and mortal;
+ * 4. writes the `Transform` row at the request's **placement** (`requests.xs[i]`,
+ *    `requests.zs[i]`), so the entity has a position the AI, collision and the
+ *    `R-16.5` fold can read — the same placement `R-11.15` computed, never a
+ *    re-derived one; and
+ * 5. **attaches the enemy to the AI** (`attachEnemy`, `sim/ai`), which is the
+ *    only path to `createAiRecord`.
+ *
+ * **`task-15` Seam 2: step 5 is the seam this module was missing.** Measured at
+ * M7's base `08a3db8`, `grep -rn "attachEnemy" src/ --include=*.ts` matched only
+ * the definition: every enemy the drain realised was **live, damageable and
+ * immobile**, because no production caller ever created its AI record. The
+ * `Enemy` store's population and the AI-record count therefore disagreed by the
+ * whole population — `aiRecordsFor(world).filter(Boolean).length === 0` against
+ * ten live enemies, measured. Steps 4 and 5 are appended at this module's
+ * **existing** write site, from the placement the request buffer already carries:
+ * **M4's director is not edited and needs no edit**
+ * (`M7-DEPENDENCY-GRAPH` §2.1).
+ *
+ * **Why `Transform` is written here rather than by the AI system.** `R-11.15`'s
+ * placement is the drain's own input, and `enemy-movement-system.ts:267` skips any
+ * record whose slot has no `Transform` row — so an entity the drain realises
+ * without one is an AI record the system can never move. Writing the row at the
+ * moment of realisation keeps "an enemy exists" and "an enemy has a position" the
+ * same event, and it is what makes the two acceptance counts agree rather than
+ * merely co-exist.
  *
  * **Determinism (`AGENTS.md` §4, `R-16.4`).** Iteration is a `for` loop over the
  * buffer's `count` with integer indices — no `Map`/`Set` **iteration**, no
@@ -50,6 +75,19 @@ import type { EnemyDefId } from "@/core/ids";
 import type { EnemyTier } from "@/core/content-enums";
 import { ENEMY_DEFS } from "@/content/enemies";
 import { ENEMY_FACTION_HOSTILE, type EnemyRow } from "@/sim/combat/enemy-store";
+// `sim/ai/enemy-ai-registry`, **not** `sim/ai/enemy-movement-system`: the latter
+// imports `Sim` (`bootstrap`) and `SystemDef`, so importing it here closes an
+// `IR-8` cycle —
+// `enemy-movement-system → system-def → bootstrap → sim/spawn/index →
+// spawn-drain → enemy-movement-system` — reported by `pnpm run depcruise` as two
+// `no-circular` errors. The registry leaf carries no `Sim`/`SystemDef` dependency.
+// The fix is at the **boundary**, not the call site (`AGENTS.md` §3) — the same
+// remedy this module's own `SpawnDrainWorld` already applies in the other
+// direction — and `sim/ai/enemy-movement-system` re-exports the same functions, so
+// no consumer's behaviour changes.
+import { attachEnemy } from "@/sim/ai/enemy-ai-registry";
+import type { BehaviourFactory, BehaviourSpawnCtx } from "@/sim/ai/behaviours/behaviour";
+import { BEHAVIOURS } from "@/sim/ai/behaviours/registry";
 import type { SpawnRequestBuffer } from "./spawn-director";
 
 /**
@@ -79,7 +117,45 @@ export interface SpawnDrainWorld {
       get(name: string): unknown;
     };
   };
+  /** The world's current tick (`R-16.3`), for the spawn context's `world.tick`. */
+  readonly tick: number;
 }
+
+/**
+ * The `Transform` store view the drain writes and reads (`02` §4.4 Seam 1).
+ *
+ * Declared structurally, like every other store view in this module: the drain
+ * reaches the store through `world.stores.byName`, never by importing the class,
+ * so this module does not depend on `sim/combat`'s internals and a world without
+ * the store is the honest "not built yet" case rather than a crash.
+ */
+interface TransformStoreView {
+  place(index: number, position: { readonly x: number; readonly z: number }, rotY: number): void;
+  get(index: number): Record<string, number> | undefined;
+}
+
+function transformStoreOf(world: object | undefined): TransformStoreView | undefined {
+  if (world === undefined) return undefined;
+  return (world as SpawnDrainWorld).stores.byName.get("Transform") as
+    | TransformStoreView
+    | undefined;
+}
+
+/**
+ * The placeholder `def` the reusable spawn context is initialised with. It is
+ * **never read**: a factory is only reached through `attachEnemy`, which this
+ * module always calls after overwriting `def` with the real archetype record. It
+ * exists so the context object can be built once and mutated, rather than
+ * allocated per request (`AGENTS.md` §4).
+ */
+const EMPTY_SPAWN_CTX_DEF = {
+  behaviours: [],
+  stats: { moveSpeed: 0 },
+  attack: null,
+} as unknown as BehaviourSpawnCtx["def"];
+
+/** The placeholder params; overwritten per request, never read as-is. */
+const EMPTY_PARAMS: BehaviourSpawnCtx["params"] = Object.freeze({});
 
 /**
  * The `EnemyTier` → numeric column encoding, exhaustive over the closed union
@@ -118,6 +194,19 @@ interface ArchetypeRow {
   readonly tier: number;
   /** `R-11.2` base max health, read from the record that owns it. */
   readonly maxHealth: number;
+  /**
+   * `R-11.2` base `moveSpeed`, m/s — the value `attachEnemy` seeds the AI record
+   * with. `06` §2.1's record carries it and `R-11.6`'s per-spawn scaling is not
+   * applied here for the same reason `maxHealth` is not: the director's request
+   * carries placement, not scaled stats.
+   */
+  readonly moveSpeed: number;
+  /**
+   * The behaviour key the record declares (`06` §3.2, `R-18.16`), or `undefined`
+   * when it declares none. The **factory is resolved from this key by the
+   * caller** — `attachEnemy` itself never branches on a behaviour kind.
+   */
+  readonly behaviourKey: string | undefined;
 }
 
 const ARCHETYPE_ROWS: readonly ArchetypeRow[] = ENEMY_DEFS.map((def, code) => ({
@@ -125,6 +214,11 @@ const ARCHETYPE_ROWS: readonly ArchetypeRow[] = ENEMY_DEFS.map((def, code) => ({
   code,
   tier: ENEMY_TIER_CODES[def.tier],
   maxHealth: def.stats.maxHealth,
+  moveSpeed: def.stats.moveSpeed,
+  // `06` §3.3: modules compose by priority order and the **first** entry is the
+  // module that owns the velocity intent for every MVP archetype (each record in
+  // `06` §2.3 declares exactly one). Read at module load, never per tick.
+  behaviourKey: def.behaviours.length > 0 ? def.behaviours[0]!.key : undefined,
 }));
 
 /** The catalogue row for `id`, or `undefined` when the catalogue does not declare it. */
@@ -134,6 +228,45 @@ function archetypeRowFor(id: EnemyDefId): ArchetypeRow | undefined {
     if (row.id === id) return row;
   }
   return undefined;
+}
+
+/**
+ * The `EnemyDef` record for `id`, or `undefined`.
+ *
+ * A linear scan over the frozen catalogue, for the same reason
+ * {@link archetypeRowFor} uses one: no `Map`/`Set` iteration and no plain-object
+ * key order is consulted, which is the strongest form of `AGENTS.md` §4's ban
+ * (`R-16.4`). It is reached **once per realised spawn**, not per tick — the
+ * catalogue is five records and a spawn is already a store write — so the scan is
+ * not a hot-path cost and does not need pre-projecting onto {@link ArchetypeRow}
+ * (which carries only the scalars the stores need, not the record a factory's
+ * `ctx.def` requires).
+ */
+function enemyDefById(id: EnemyDefId): BehaviourSpawnCtx["def"] | undefined {
+  for (let i = 0; i < ENEMY_DEFS.length; i += 1) {
+    const def = ENEMY_DEFS[i] as BehaviourSpawnCtx["def"];
+    if (def.id === id) return def;
+  }
+  return undefined;
+}
+
+/**
+ * Resolve the behaviour factory for a record's declared key, or `undefined`.
+ *
+ * The registry is the **only** place a behaviour key is bound to a factory
+ * (`06` §3.2, `R-18.16`), so this function does not compare a key itself — it
+ * asks the registry and passes the answer on. An unregistered key (a record
+ * naming something `sim/ai/behaviours/registry` does not implement) yields
+ * `undefined`, and the caller attaches the enemy with no instance rather than
+ * refusing to create the AI record: `R-18.16` makes an unregistered key a
+ * **load-time** validation failure, and the drain must not become a second,
+ * silent validator (`AGENTS.md` §4: content is validated at load, then trusted).
+ */
+function resolveBehaviourFactory(key: string | undefined): BehaviourFactory | undefined {
+  if (key === undefined) return undefined;
+  return BEHAVIOURS.factoryFor(key as Parameters<typeof BEHAVIOURS.factoryFor>[0]) as
+    | BehaviourFactory
+    | undefined;
 }
 
 /**
@@ -154,10 +287,87 @@ export interface SpawnDrainScratch {
   refusedUnknownArchetype: number;
   /** The `Enemy` row written per entity — reused, never allocated per request. */
   readonly enemyRow: EnemyRow;
+  /**
+   * Requests whose archetype declares a behaviour **and** for which a factory was
+   * resolved. A request realised without one is counted here, so "the enemy has no
+   * behaviour module" is a readable diagnostic rather than an invisible absence.
+   */
+  attachedBehaviours: number;
+  /**
+   * The reusable behaviour-spawn context handed to `attachEnemy` (`06` §3.1).
+   *
+   * **Why one object, mutated per request.** A factory is called once per spawn
+   * and reads `def`/`params` at that moment, so the context only has to be
+   * correct *during* the call. Allocating a fresh literal per request would be an
+   * allocation on the fixed-timestep path (`AGENTS.md` §4, and this module's own
+   * "allocates nothing per request" contract), so the two fields a factory reads
+   * are overwritten in place.
+   *
+   * **`world` and `rng` are deliberately inert.** Measured over the three MVP
+   * factories in `sim/ai/behaviours/`, none reads `ctx.world` or `ctx.rng`: they
+   * read `ctx.params` and `ctx.def` only (a factory that draws in its constructor
+   * would make the spawn stream's position depend on how many enemies the drain
+   * realised, coupling it to the director's draws — `R-16.2`). The `world` members
+   * are therefore the honest "not consulted here" values rather than a live world
+   * handle the drain cannot legally hold: this module's host is deliberately the
+   * narrow {@link SpawnDrainWorld}, not `Sim`.
+   */
+  readonly spawnCtx: BehaviourSpawnCtx;
 }
 
-/** Builds the drain scratch. Called once per run, like the director's scratch. */
-export function createSpawnDrainScratch(): SpawnDrainScratch {
+/**
+ * The mutable view of {@link SpawnDrainScratch.spawnCtx} the drain writes through.
+ *
+ * `def` and `params` are the only members a factory reads at spawn time, and both
+ * are overwritten per request; the rest of the context is fixed for the run.
+ */
+interface MutableSpawnCtx {
+  def: BehaviourSpawnCtx["def"];
+  params: BehaviourSpawnCtx["params"];
+}
+
+/**
+ * Builds the drain scratch. Called once per run, like the director's scratch.
+ *
+ * Takes the world the scratch will be used with, so the spawn context's `world`
+ * view reads **this** world rather than a module global — two sims in one process
+ * must not interfere (`02` §2.3), and a module-level mutable handle would be
+ * exactly that defect.
+ *
+ * Signature note: the previous parameter list was empty and
+ * `sim/bootstrap.ts` called it that way. The world is **optional** so the
+ * existing call site keeps working unchanged and `Sim`'s construction order
+ * (`spawnDrainScratch` is built before `world` is fully populated) is not
+ * disturbed; the `world` view falls back to the honest empty answers when absent,
+ * which is also what a step test that drives the drain standalone sees.
+ */
+export function createSpawnDrainScratch(world?: SpawnDrainWorld): SpawnDrainScratch {
+  const host = world;
+  const spawnCtx: BehaviourSpawnCtx = {
+    // Overwritten before every factory call; the initial value is never read
+    // because a factory is only ever reached from `attachEnemy`, which this
+    // module calls with a real `def` set.
+    def: EMPTY_SPAWN_CTX_DEF,
+    params: EMPTY_PARAMS,
+    world: {
+      // A freshly drained entity is alive by construction: its `Health` row was
+      // written full in this same request. A store lookup would ask a question
+      // the drain itself just answered.
+      isAlive: () => true,
+      positionOf: (handle: EntityHandle) => {
+        const row = transformStoreOf(host)?.get(idx(handle));
+        return { x: row?.["posX"] ?? 0, y: 0, z: row?.["posZ"] ?? 0 };
+      },
+      get tick(): number {
+        return host?.tick ?? 0;
+      },
+    },
+    // A constant draw. See the interface doc: no MVP factory reads this at spawn,
+    // and a real stream draw here would make the spawn stream's position depend on
+    // the drain's work (`R-16.2`).
+    rng: { nextFloat: () => 0.5 },
+  };
+
   return {
     spawnedThisTick: 0,
     refusedUnknownArchetype: 0,
@@ -167,6 +377,8 @@ export function createSpawnDrainScratch(): SpawnDrainScratch {
       spawnAnchorIdx: 0,
       tier: 0,
     },
+    attachedBehaviours: 0,
+    spawnCtx,
   };
 }
 
@@ -258,6 +470,10 @@ export function drainSpawnRequests(
     { set(index: number, row: EnemyRow): void } | undefined;
   const healthStore = sim.stores.byName.get("Health") as
     { recordFor(handle: EntityHandle): { health: number; maxHealth: number } } | undefined;
+  // `02` §4.4's `Transform` store. Optional for the same reason as the rest: a
+  // world built without `createM2ComponentStores` has none, and the drain's
+  // contract is to realise what it can rather than to crash on a missing store.
+  const transformStore = transformStoreOf(sim);
 
   // A world with no `Enemy` store cannot realise spawns. That absence is a named
   // register state (`sim/hash/store-construction`), not a per-tick fault, so the
@@ -299,6 +515,73 @@ export function drainSpawnRequests(
       const record = healthStore.recordFor(handle);
       record.maxHealth = archetype.maxHealth;
       record.health = archetype.maxHealth;
+    }
+
+    // --- Step 4 (`task-15` Seam 2): the `Transform` row, at the request's own
+    // placement. ------------------------------------------------------------
+    // `R-11.15`'s placement is the director's, recorded in the request buffer; it
+    // is read here, never re-derived. `enemy-movement-system.ts:267` skips any AI
+    // record whose slot carries no `Transform` row, so an entity realised without
+    // one would be an AI record the system can never move — which is why this is
+    // part of "the enemy exists" and not a later step.
+    //
+    // `rotY` starts at 0: `R-11.7`'s facing is written by the movement system from
+    // the behaviour's intent on the first think tick, and a spawn has no chosen
+    // facing before it thinks. Zero is the honest initial value rather than a
+    // value derived from the placement, which would be inventing intent.
+    if (transformStore !== undefined) {
+      transformStore.place(slot, { x: requests.xs[i] as number, z: requests.zs[i] as number }, 0);
+    }
+
+    // --- Step 5 (`task-15` Seam 2): attach the enemy to the AI. --------------
+    // **This is the production caller `attachEnemy` never had.** Measured at M7's
+    // base `08a3db8`: `grep -rn "attachEnemy" src/ --include=*.ts` matched only the
+    // definition, so `createAiRecord` — reachable only through `attachEnemy` — was
+    // never called in a run and `aiRecordsFor(world)` stayed empty while enemies
+    // spawned, took damage and died without ever moving.
+    //
+    // The factory is resolved **here, by the caller**, from `BEHAVIOURS` keyed on
+    // the record's own `behaviours[0].key` (`06` §3.2, `R-18.16`) — `attachEnemy`
+    // never branches on a behaviour kind, so adding a behaviour stays a registry
+    // line rather than an edit to the AI system (`10` §7.2). An archetype that
+    // declares no behaviour passes `undefined` for both arguments, and the AI
+    // record is still created (`enemy-movement-system.ts:157`): **an AI record must
+    // exist for every live enemy even with no behaviour instance**, which is what
+    // makes the acceptance count equality the whole population rather than a
+    // subset.
+    const def = enemyDefById(archetypeId);
+    const factory = resolveBehaviourFactory(archetype.behaviourKey);
+    if (def !== undefined && factory !== undefined) {
+      // The reusable context is overwritten in place — no per-request allocation
+      // (`AGENTS.md` §4). The factory reads `def`/`params` at this moment and
+      // keeps no reference to the context itself, so reusing the object across
+      // requests cannot alias one enemy's parameters onto another's.
+      const mutable = scratch.spawnCtx as unknown as MutableSpawnCtx;
+      mutable.def = def;
+      mutable.params = def.behaviours[0]?.params ?? EMPTY_PARAMS;
+      attachEnemy(
+        sim,
+        handle,
+        requests.xs[i] as number,
+        requests.zs[i] as number,
+        archetype.moveSpeed,
+        factory,
+        scratch.spawnCtx,
+      );
+      scratch.attachedBehaviours += 1;
+    } else {
+      // No behaviour module, or no catalogue record behind the key: attach with no
+      // instance. The record is still created, so the enemy is AI-addressable and
+      // the acceptance count still equals the population.
+      attachEnemy(
+        sim,
+        handle,
+        requests.xs[i] as number,
+        requests.zs[i] as number,
+        archetype.moveSpeed,
+        undefined,
+        undefined,
+      );
     }
 
     realised += 1;

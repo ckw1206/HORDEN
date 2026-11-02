@@ -49,11 +49,16 @@ import { TICKS_PER_SECOND } from "@/core/time";
 import type { Sim } from "../bootstrap";
 import { createCandidateBuffer } from "../spatial";
 import { isActive, type HealthRecord } from "../combat";
-import type { BehaviourFactory, BehaviourInput, BehaviourInstance } from "./behaviours/behaviour";
+import type { BehaviourInput, BehaviourInstance } from "./behaviours/behaviour";
+// The AI record registry and its attach/detach lifecycle live in a leaf module so
+// `sim/spawn`'s drain can reach `attachEnemy` without closing an `IR-8` cycle
+// through `bootstrap` (`AGENTS.md` §3). Only what this module's own body *calls*
+// is imported here; the full surface is re-exported below, so this module's public
+// API is unchanged and no existing consumer needs an edit.
+import { aiRecordsFor, behaviourInstancesFor } from "./enemy-ai-registry";
 import {
   AI_THINK_INTERVAL_TICKS,
   advanceAggro,
-  createAiRecord,
   motionIntentXZ,
   shouldThinkThisTick,
   tickAttackTimers,
@@ -91,107 +96,22 @@ export const EnemyAISystem: SystemDef = {
 };
 
 /**
- * The per-world AI registry: one `EnemyAiRecord` per living enemy, addressed by
- * entity **index** so iteration is ascending (`R-2.11`) and no `Map`/`Set`
- * ordering is involved (`AGENTS.md` §4).
+ * **Re-exported unchanged**, so every existing consumer of this module's public
+ * surface keeps working: the registry functions moved to `./enemy-ai-registry`
+ * for the boundary reason given at their import above, and this module remains
+ * the name the AI system is reached by (`sim/ai`'s public entrypoint).
  *
- * Held per world in a `WeakMap` for the same reason `sim/systems/health-system`
- * holds its store that way: the AI record is a parallel array keyed by the
- * entity table's index, and a module global would let two sims in one process
- * interfere (`02` §2.3). Unlike the hashed component stores this is not part of
- * the `R-16.5` fold — `02` §4.4 owns the hashed store set and an AI record is
- * registered there when its store row lands; until then it is the honest
- * "AI bookkeeping exists but is not yet a declared store" state.
+ * `sim/spawn/spawn-drain` deliberately imports the **leaf** rather than this
+ * module — importing here would re-close the `IR-8` cycle the split exists to
+ * break.
  */
-const aiRecords = new WeakMap<object, (EnemyAiRecord | undefined)[]>();
-
-/** The AI records for `world`, creating the array on first use. */
-export function aiRecordsFor(world: object): (EnemyAiRecord | undefined)[] {
-  let records = aiRecords.get(world);
-  if (records === undefined) {
-    records = [];
-    aiRecords.set(world, records);
-  }
-  return records;
-}
-
-/**
- * The behaviour instance attached to an entity, or `undefined`. A parallel array
- * again, so the pairing with `EnemyAiRecord` is by index and never by a map key.
- */
-const behaviourInstances = new WeakMap<object, (BehaviourInstance | undefined)[]>();
-
-/** The behaviour instances for `world`, creating the array on first use. */
-export function behaviourInstancesFor(world: object): (BehaviourInstance | undefined)[] {
-  let instances = behaviourInstances.get(world);
-  if (instances === undefined) {
-    instances = [];
-    behaviourInstances.set(world, instances);
-  }
-  return instances;
-}
-
-/**
- * Attach a spawned enemy to the AI (called by the spawn director when an enemy
- * is created, `R-11.15`'s placement provides the anchor).
- *
- * `factory` is resolved by the **caller** from the behaviour registry keyed on
- * the record's `behaviours[].key` (`06` §3.2, `R-18.16`) — this system never
- * branches on a behaviour kind, so adding a behaviour is a registry line and not
- * an edit here (`10` §7.2).
- */
-export function attachEnemy(
-  world: object,
-  handle: EntityHandle,
-  x: number,
-  z: number,
-  moveSpeed: number,
-  factory: BehaviourFactory | undefined,
-  spawnCtx: Parameters<BehaviourFactory>[0] | undefined,
-): EnemyAiRecord {
-  const records = aiRecordsFor(world);
-  const record = createAiRecord(handle, x, z, moveSpeed);
-  records[idx(handle)] = record;
-
-  const instances = behaviourInstancesFor(world);
-  const instance = factory !== undefined && spawnCtx !== undefined ? factory(spawnCtx) : undefined;
-  if (instance !== undefined) instance.init(handle);
-  instances[idx(handle)] = instance;
-
-  return record;
-}
-
-/**
- * Detach an enemy from the AI on despawn or death (`06` §3.1's `exit`). The
- * behaviour instance is told why, so a module holding per-entity state releases
- * it (`AGENTS.md` §4: pool-invariant discipline).
- */
-export function detachEnemy(
-  world: object,
-  handle: EntityHandle,
-  reason: "despawn" | "death" | "detonate",
-): void {
-  const index = idx(handle);
-  const instances = behaviourInstancesFor(world);
-  const instance = instances[index];
-  if (instance !== undefined) {
-    instance.exit(handle, reason);
-    instances[index] = undefined;
-  }
-  // The record itself is cleared by slot so a recycled index cannot inherit the
-  // previous occupant's aggro state.
-  const records = aiRecordsFor(world);
-  const record = records[index];
-  if (record !== undefined && record.handle === handle) records[index] = undefined;
-}
-
-/** The AI record for `handle`, or `undefined` when it has none. */
-export function aiRecordFor(world: object, handle: EntityHandle): EnemyAiRecord | undefined {
-  const record = aiRecordsFor(world)[idx(handle)];
-  // A recycled slot must not answer for the previous generation (R-16.7).
-  if (record === undefined || record.handle !== handle) return undefined;
-  return record;
-}
+export {
+  aiRecordFor,
+  aiRecordsFor,
+  attachEnemy,
+  behaviourInstancesFor,
+  detachEnemy,
+} from "./enemy-ai-registry";
 
 // ---------------------------------------------------------------------------
 // The per-tick body.

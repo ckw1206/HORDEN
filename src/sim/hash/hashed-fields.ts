@@ -44,7 +44,20 @@ export type { HashStoreName } from "./store-order";
  * are excluded by `02` §7.4 and therefore absent below.
  */
 export const HASHED_FIELDS = {
-  Transform: ["pos", "rotY"],
+  // `02` §7.4.1: *"`Transform` | **Yes** — `pos`, `rotY` | Drives movement,
+  // collision and targeting; `prevPos`/`prevRotY` are interpolation-only
+  // (R-2.12)."* The row is **flat** (`sim/combat/transform-store`), because the
+  // fold throws on a nested object field — so the design's `pos` vector is the
+  // scalar columns `x`, `y`, `z`, which is how the row's two existing M4
+  // consumers already read and write it (`enemy-movement-system.ts:269,467,528`;
+  // `publish-render-snapshot.ts:381`). The interpolation buffers are unfolded, as
+  // the rule requires.
+  //
+  // `facingX`/`facingZ` are **not** folded: they are the `R-11.7` intent facing
+  // mirrored onto the row for the renderer, and `EnemyAiRecord.intent.facing` —
+  // which the sim owns — is the state that would change a future tick. Folding
+  // the mirror would hash the same state twice.
+  Transform: ["x", "y", "z", "rotY"],
   Velocity: ["vx", "vy", "vz", "grounded"],
   // `02` §7.4.1 declares `Health` "Yes — all fields". The five scalars alone are
   // not all fields: `invulnerableUntilTick` (`R-7.5`) and `dyingUntilTick`

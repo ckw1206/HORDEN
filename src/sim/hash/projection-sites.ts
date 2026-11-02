@@ -64,9 +64,14 @@ export interface ProjectionVerdict {
  */
 export const STORE_ROW_SITES = {
   Transform: {
-    verdict: "exception",
-    description: "02 §4.4 Transform row (pos, prevPos, rotY, prevRotY)",
-    detail: "no TransformRow interface exists at M3 (store not built)",
+    verdict: "typed",
+    description:
+      "02 §4.4 Transform row, flat (x, y, z, rotY, facingX, facingZ, prevX, prevZ, prevRotY)",
+    detail:
+      "TransformRow's hashed fields (x/y/z/rotY) are proven classified against " +
+      "HASHED_FIELDS.Transform by TRANSFORM_ROW_FULLY_CLASSIFIED, with the R-2.12 " +
+      "interpolation buffers and the R-11.7 facing mirror as declared exclusions " +
+      "(store-row-coverage)",
   },
   Velocity: {
     verdict: "exception",
