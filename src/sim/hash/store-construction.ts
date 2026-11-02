@@ -134,7 +134,7 @@ export const STORE_STATUS = {
   StatusEffects: "owed",
 
   Velocity: "owed",
-  Target: "owed",
+  Target: "built",
   Movement: "owed",
   AbilityInstance: "owed",
   Lifetime: "owed",
@@ -187,7 +187,7 @@ export const OWED_STORES: Readonly<Record<string, string>> = {
   // above), so its row moved out of this table by the register's own rule.
   Velocity: "entity system — no writer yet",
   Movement: "entity system — no writer yet",
-  Target: "AI think cadence — no writer yet",
+  Target: "targeting pass writes it (order 600); sim/abilities fills sim.targetRequests — M7",
   AbilityInstance: "ability instance store — not yet built",
   Lifetime: "entity system — no writer yet",
   ExperiencePickup: "pickup store — not yet built",

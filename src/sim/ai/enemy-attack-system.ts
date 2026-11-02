@@ -156,16 +156,14 @@ const ATTACK_ROWS: readonly AttackRow[] = ENEMY_DEFS.map((def) => {
  */
 function archetypeCodeOf(sim: Sim, slot: number): number {
   const store = sim.world.stores.byName.get("Enemy") as
-    | { get(index: number): Record<string, number> | undefined }
-    | undefined;
+    { get(index: number): Record<string, number> | undefined } | undefined;
   return store?.get(slot)?.["archetypeId"] ?? -1;
 }
 
 /** The `Health` record for `handle`, or `undefined` when the world has none. */
 function healthRecordOf(sim: Sim, handle: EntityHandle): HealthRecord | undefined {
   const store = sim.world.stores.byName.get("Health") as
-    | { peek(index: EntityHandle): HealthRecord | undefined }
-    | undefined;
+    { peek(index: EntityHandle): HealthRecord | undefined } | undefined;
   return store?.peek(handle);
 }
 
@@ -178,8 +176,7 @@ function healthRecordOf(sim: Sim, handle: EntityHandle): HealthRecord | undefine
  */
 function playerHandleOf(sim: Sim): EntityHandle | undefined {
   const store = sim.world.stores.byName.get("Player") as
-    | { forEachRow(fn: (index: number, row: Record<string, number>) => void): void }
-    | undefined;
+    { forEachRow(fn: (index: number, row: Record<string, number>) => void): void } | undefined;
   if (store === undefined) return undefined;
   let found: EntityHandle | undefined;
   store.forEachRow((index) => {
@@ -198,8 +195,7 @@ function playerHandleOf(sim: Sim): EntityHandle | undefined {
  */
 function positionOf(sim: Sim, handle: EntityHandle): { x: number; z: number } {
   const store = sim.world.stores.byName.get("Transform") as
-    | { get(index: number): Record<string, number> | undefined }
-    | undefined;
+    { get(index: number): Record<string, number> | undefined } | undefined;
   const row = store?.get(idx(handle));
   return {
     x: row?.["x"] ?? sim.world.progression.playerX,

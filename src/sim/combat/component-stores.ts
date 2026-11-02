@@ -45,6 +45,7 @@ import { EnemyStore } from "./enemy-store";
 // stores this subtree owns; its writer is `sim/player/player-entity`, which reads
 // the store through `world.stores.byName` rather than through this module.
 import { PlayerStore } from "./player-store";
+import { TargetStore } from "./target-store";
 // task-15 Seam 1: the `Transform` store `02` §4.4 declares and §7.4.1 marks
 // `=hashed`. Declared beside the other stores this subtree owns; its writers are
 // `sim/spawn`'s drain and `sim/player/player-entity`, both of which read the store
@@ -98,6 +99,12 @@ export const M2_STORE_KEYING = {
   // `Player`: a recycled slot must not inherit the dead entity's position, or the
   // AI steers and the `R-16.5` fold hashes a creature that is not there.
   Transform: "entity-index",
+  // M7: the `Target` store `02` §4.4 declares and §7.4.1 marks `=hashed`
+  // (`targetHandle`, `lockedAt`). Keyed by the **requester's** slot, so a recycled
+  // slot must not inherit a stale target — otherwise an ability fires at whatever
+  // now occupies that index, or at a handle whose generation has moved on
+  // (`R-16.7`).
+  Target: "entity-index",
 } as const satisfies Record<string, StoreKeying>;
 
 /**
@@ -222,6 +229,21 @@ export const PER_ENTITY_STORES: readonly PerEntityStore[] = [
       (host.stores.byName.get("Transform") as TransformStore | undefined)?.remove(idx(handle));
     },
   },
+  {
+    // M7: the `Target` row is keyed by the *requester's* slot, so a recycled slot
+    // would inherit a stale `targetHandle` and an ability would fire at whatever now
+    // occupies that index — or at a handle whose generation has moved on (`R-16.7`).
+    // Reached in a live run for the same reason `Transform` is: every enemy death
+    // frees a slot the next spawn recycles (`R-7.7`, `R-8.1`).
+    //
+    // This is the release half of the defect `target-store.ts` documents: a declared
+    // store that nobody built is invisible to the hash, and a built store that
+    // nobody releases is worse — it outlives the entity it describes.
+    name: "Target",
+    remove: (host, handle) => {
+      (host.stores.byName.get("Target") as TargetStore | undefined)?.remove(idx(handle));
+    },
+  },
 ];
 
 /**
@@ -270,6 +292,18 @@ export function createM2ComponentStores(): Map<string, unknown> {
     // store built, the fold covers the archetype, faction, anchor and tier the AI,
     // targeting and cull rows read on future ticks.
     ["Enemy", new EnemyStore()],
+    // M7: the `Target` store. Before this, `Target` was declared `=hashed` in
+    // `HASHED_FIELDS` and named in `HASH_STORE_ORDER` while **no store existed** —
+    // `store-construction.ts` classified it `owed` with "AI think cadence — no
+    // writer yet", and `stateHash` **skips a missing store silently**, so nothing
+    // failed. The reason had expired: `TargetingSystem` (order 600) writes it and
+    // `sim/abilities` fills the `sim.targetRequests` channel it drains. Without the
+    // store, `writeTarget` returned early on `undefined`, so the targeting pass
+    // computed a correct target and **discarded it every tick**, and
+    // `AbilitySystem`'s `hasResolvedTarget` reported no target forever. Measured:
+    // `targetRequests.length` 0 → 1 with zero projectiles spawned, because the
+    // answer was thrown away between the two.
+    ["Target", new TargetStore()],
     // M6-CAPABILITY: the `Player` store. Before this, `Player` was declared
     // `=hashed` in `HASHED_FIELDS` and named in `HASH_STORE_ORDER` while **no
     // store existed** and no writer existed either (`store-construction.ts`

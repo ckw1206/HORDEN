@@ -59,7 +59,10 @@ import { createRunProgression, type RunProgression } from "./progression/run-pro
 // the same way (`./progression/run-progression`, above), and
 // `start-loadout-caller.ts` imports `World` as a **type only**, so this leaf edge
 // is genuinely acyclic rather than merely tolerated.
-import { loadoutAbilitiesAreLoaded, publishStartingLoadout } from "./progression/start-loadout-caller";
+import {
+  loadoutAbilitiesAreLoaded,
+  publishStartingLoadout,
+} from "./progression/start-loadout-caller";
 import type { AbilitySlots } from "./abilities/slots";
 // A **value** import, and `IR-8`-safe: `sim/spawn` imports only `core`/`content`
 // leaves and never `bootstrap`, so there is no cycle. It is what makes the world

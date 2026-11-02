@@ -218,13 +218,15 @@ const ATTACK_RESOLVER_BY_KIND: Record<
  */
 export function attackResolverFor(
   kind: EnemyAttack["kind"],
-): ((
-  world: World,
-  attacker: EntityHandle,
-  target: EntityHandle,
-  damage: number,
-  element: string,
-) => void) | null {
+):
+  | ((
+      world: World,
+      attacker: EntityHandle,
+      target: EntityHandle,
+      damage: number,
+      element: string,
+    ) => void)
+  | null {
   return ATTACK_RESOLVER_BY_KIND[kind];
 }
 

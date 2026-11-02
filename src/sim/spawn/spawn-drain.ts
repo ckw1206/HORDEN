@@ -137,8 +137,7 @@ interface TransformStoreView {
 function transformStoreOf(world: object | undefined): TransformStoreView | undefined {
   if (world === undefined) return undefined;
   return (world as SpawnDrainWorld).stores.byName.get("Transform") as
-    | TransformStoreView
-    | undefined;
+    TransformStoreView | undefined;
 }
 
 /**
@@ -265,8 +264,7 @@ function enemyDefById(id: EnemyDefId): BehaviourSpawnCtx["def"] | undefined {
 function resolveBehaviourFactory(key: string | undefined): BehaviourFactory | undefined {
   if (key === undefined) return undefined;
   return BEHAVIOURS.factoryFor(key as Parameters<typeof BEHAVIOURS.factoryFor>[0]) as
-    | BehaviourFactory
-    | undefined;
+    BehaviourFactory | undefined;
 }
 
 /**

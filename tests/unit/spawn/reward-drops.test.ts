@@ -446,7 +446,6 @@ describe("R-5.2 the starting-loadout production caller", () => {
 
 import { abilitySlotsFor } from "@/sim/abilities";
 
-
 function abilitySlotsOf(sim: Sim): ReturnType<typeof abilitySlotsFor> {
   return abilitySlotsFor(sim.world);
 }

@@ -113,8 +113,7 @@ describe("task-15 Seam 2 — every live enemy has an AI record", () => {
     for (let i = 0; i < 400; i += 1) h.step(1, TAPE);
 
     const store = h.sim.world.stores.byName.get("Enemy") as
-      | { slots(): Iterable<number> }
-      | undefined;
+      { slots(): Iterable<number> } | undefined;
     expect(store, "the Enemy store must exist").toBeDefined();
 
     const iterator = store!.slots()[Symbol.iterator]();
@@ -132,9 +131,10 @@ describe("task-15 Seam 2 — every live enemy has an AI record", () => {
       // The placement the drain wrote is the director's `R-11.15` position, not a
       // default. A record with `moveSpeed === 0` would be an enemy the AI can never
       // move — the failure mode that made the missing `Transform` row invisible.
-      expect(record!.moveSpeed, `slot ${slot} must carry the archetype's R-11.2 speed`).toBeGreaterThan(
-        0,
-      );
+      expect(
+        record!.moveSpeed,
+        `slot ${slot} must carry the archetype's R-11.2 speed`,
+      ).toBeGreaterThan(0);
       checked += 1;
       next = iterator.next();
     }
