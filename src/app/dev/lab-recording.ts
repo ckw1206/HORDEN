@@ -50,6 +50,28 @@ export interface LabRecording {
    * hash taken against different content means a different run.
    */
   readonly contentVersion: string;
+  /**
+   * Why this file's digests differ from the ones committed before it, or `null`
+   * when this is the capture's first recording.
+   *
+   * **Why this field exists.** These lab JSON captures are re-derived by
+   * `tests/determinism/lab-recording.test.ts`, so any change to a folded store
+   * moves every digest and the file must be regenerated. M5 did that once and
+   * **hand-added** a `revisionNote` explaining why — a 1,390-character provenance
+   * paragraph recording that the tape inputs were unchanged and only the derived
+   * digests moved. Because `LabRecording` had no field for it, the *next*
+   * regeneration deleted it silently: M7's run through `tools/feel-lab.mjs` dropped
+   * it, and nothing failed, because a generator writes exactly the fields its type
+   * declares. Caught by the M7 closing review (F4).
+   *
+   * The loss is invisible precisely when it matters most: a reader comparing two
+   * revisions of this file sees the digests change with no statement of why, which
+   * is indistinguishable from the evidence having been rewritten to match a bug.
+   * **Provenance a generator cannot carry is provenance that will be lost on the
+   * next run** — so it is declared here rather than left to whoever regenerates
+   * next to remember.
+   */
+  readonly revisionNote: string | null;
   /** The run's progression the hash covered, read from the world (`R-16.5` step 4). */
   readonly progression: Progression;
   /** Checkpoint cadence in ticks — `14` line 979's `[DEFAULT]` of 60. */
@@ -147,6 +169,13 @@ function applyScript(world: ReplayWorld, tape: LabTape): void {
 export function recordLabRun(
   lab: Extract<LabKind, "damage" | "status">,
   tape: LabTape = labTapeFor(lab),
+  /**
+   * Why this revision's digests moved, or `null` for an unchanged capture. Passed
+   * in rather than derived: only the change that caused a re-derivation knows the
+   * reason, and a default of `null` keeps a routine regeneration honest instead of
+   * inventing a justification.
+   */
+  revisionNote: string | null = null,
 ): LabRecording {
   const world = buildReplayWorld(lab, tape);
 
@@ -172,6 +201,11 @@ export function recordLabRun(
     tapeId: tape.tapeId,
     seed: tape.runSeed,
     contentVersion: tape.contentVersion,
+    // Carried explicitly, not dropped. `recordLab` cannot know *why* a revision
+    // happened, so the caller states it (see `LabRecording.revisionNote`); `null`
+    // is the honest "first recording, nothing changed" value and is written as
+    // `null` rather than omitted, so the key always exists in the JSON.
+    revisionNote,
     progression: progressionView(world.sim),
     checkpointIntervalTicks: CHECKPOINT_INTERVAL_TICKS,
     checkpoints,

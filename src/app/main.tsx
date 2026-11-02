@@ -78,7 +78,19 @@ if (rootElement !== null) {
             // The reproducible half of the §11.5 evidence (`15` §11.5: the JSON is
             // what makes the capture reproducible). The `feel` driver reads this hook
             // and writes `docs/evidence/M2/M2-<lab>-lab.json` beside the PNG.
-            (window as { __feelRecording?: unknown }).__feelRecording = recordLabRun(lab);
+            //
+            // `?revisionNote=` carries *why* a re-derivation happened, from the
+            // command that caused it, into the committed JSON. M5 hand-added such a
+            // note and the next regeneration deleted it silently, because
+            // `LabRecording` had no field for it (M7 closing review F4). Reading it
+            // from the query string makes the provenance part of the generator's own
+            // input rather than something a person must remember to re-add after the
+            // tool has already overwritten the file.
+            (window as { __feelRecording?: unknown }).__feelRecording = recordLabRun(
+              lab,
+              undefined,
+              search.get("revisionNote"),
+            );
           }
         }
       },

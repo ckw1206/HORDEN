@@ -75,6 +75,7 @@ const LABS = new Set(["damage", "status"]);
 function parseArgs(argv) {
   let kind;
   let lab;
+  let revisionNote;
   let i = 0;
   while (i < argv.length) {
     const token = argv[i];
@@ -91,6 +92,20 @@ function parseArgs(argv) {
       }
       kind = "lab";
       lab = value;
+      i += 2;
+      continue;
+    }
+    if (token === "--revision-note") {
+      // Why this re-derivation moved the digests. Carried into the committed JSON
+      // through the page's `?revisionNote=` query param, so provenance is part of
+      // the generator's input instead of something a person re-adds by hand after
+      // the tool has overwritten the file (M7 closing review F4 - M5 hand-added
+      // such a note and the next regeneration deleted it silently).
+      const value = argv[i + 1];
+      if (value === undefined || value.startsWith("--")) {
+        throw new Error("feel: --revision-note requires a value");
+      }
+      revisionNote = value;
       i += 2;
       continue;
     }
@@ -112,7 +127,7 @@ function parseArgs(argv) {
   if (kind === undefined) {
     throw new Error("feel: no subcommand given (expected --lab damage|status, --fight, or --stress)");
   }
-  return { kind, lab };
+  return { kind, lab, revisionNote };
 }
 
 /**
@@ -266,8 +281,14 @@ function printFightCounters(c) {
  * Unchanged from the pre-M4 behaviour on purpose — M2's and M3's committed
  * evidence names these files, and this task must not move them.
  */
-async function runLegacyLab(page, lab, consoleErrors) {
-  await page.goto(`http://127.0.0.1:${page.__port}/?feel=1&lab=${lab}`, { waitUntil: "load" });
+async function runLegacyLab(page, lab, consoleErrors, revisionNote) {
+  // The revision note rides in the URL so the page's `recordLabRun` writes it into
+  // the committed recording rather than the driver patching the file afterwards.
+  const noteQuery =
+    revisionNote === undefined ? "" : `&revisionNote=${encodeURIComponent(revisionNote)}`;
+  await page.goto(`http://127.0.0.1:${page.__port}/?feel=1&lab=${lab}${noteQuery}`, {
+    waitUntil: "load",
+  });
   await page.locator("[data-harness-marker]").waitFor({ state: "attached" });
   // Let the rAF loop draw and the window hook populate.
   await page.waitForFunction(() => window.__feelObservation !== undefined, null, {
@@ -489,7 +510,7 @@ async function runFight(page, context, consoleErrors) {
 }
 
 async function main() {
-  const { kind, lab } = parseArgs(process.argv.slice(2));
+  const { kind, lab, revisionNote } = parseArgs(process.argv.slice(2));
   const { child, port } = await startDevServer();
   let browser;
   let context;
@@ -517,7 +538,7 @@ async function main() {
     } else if (kind === "stress") {
       await runStress(page, consoleErrors);
     } else {
-      await runLegacyLab(page, lab, consoleErrors);
+      await runLegacyLab(page, lab, consoleErrors, revisionNote);
     }
   } finally {
     if (context) await context.close().catch(() => {});

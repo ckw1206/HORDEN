@@ -2,6 +2,7 @@
   "tapeId": "M2-damage-lab",
   "seed": 1592590338,
   "contentVersion": "feel-harness-m2",
+  "revisionNote": "Revised by M7 on 2026-11-02. The recorded R-16.5 digests were re-derived after World gained a folded Target store (BLK-D, M7) and after the Transform store's manifest changed from pos/rotY to x/y/z/rotY (task-15 Seam 1) - both change every digest by construction. The tape inputs (tests/fixtures/replays/M2-<lab>-lab.tape.json) are unchanged and remain M2's; only the derived digests moved. This file's own contract is that a reader rebuilds the world from seed/tapeId and re-derives each hash, so leaving the old values would have made this M2 evidence permanently unre-derivable. No assertion was loosened and the PNG/TXT captures are untouched: this is a digest revision, not a re-capture of the lab. This note was deleted once already by a regeneration that had no field to carry it; it is now a declared field of LabRecording and a flag of the generator.",
   "progression": {
     "level": 1,
     "xp": 0

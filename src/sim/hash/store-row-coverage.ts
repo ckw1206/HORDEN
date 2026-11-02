@@ -116,10 +116,19 @@ export const SUMMON_ROW_FULLY_CLASSIFIED: RowFullyClassified<
 export const PLAYER_ROW_FULLY_HASHED: RowFullyClassified<PlayerRow, PlayerHashed, never> = true;
 
 /**
- * task-15 Seam 1: `Transform`'s row is covered by `posX`/`posZ`/`rotY` (hashed)
- * plus the three explicitly-excluded `R-2.12` interpolation buffers. `02` §7.4.1
- * marks the store `=hashed` for `pos`/`rotY` only, so this is the design's own
- * classification rather than one invented here.
+ * task-15 Seam 1: `Transform`'s row is covered by `x`/`y`/`z`/`rotY` (hashed)
+ * plus the three explicitly-excluded `R-2.12` interpolation buffers
+ * (`prevX`/`prevZ`/`prevRotY`) and the two `R-11.7` facing mirrors. `02` §7.4.1
+ * marks the store `=hashed` for `pos`/`rotY`; `pos` is a 3-vector and the `R-16.5`
+ * fold **throws on a nested object field**, so the manifest names its sub-fields
+ * rather than carrying one `pos` column — the design's own classification, not one
+ * invented here. `02` §7.4.1 was amended at M7 to record that.
+ *
+ * **An earlier version of this comment named `posX`/`posZ`.** Those columns never
+ * existed; the real ones are `x`/`y`/`z`. Caught by the M7 closing review (F5).
+ * The names matter here because this constant's whole job is to make an
+ * unclassified column a compile error, so a comment that lists the wrong columns
+ * describes a guard it does not actually mirror.
  *
  * Adding a seventh column without classifying it is a compile error at this
  * initialiser — the same guard `HEALTH_ROW_FULLY_HASHED` and
