@@ -263,8 +263,7 @@ function casterOrigin(sim: Sim): { x: number; y: number; z: number } {
   const caster = casterHandleFor(sim);
   if (caster === null) return NO_ORIGIN;
   const transform = sim.world.stores.byName.get("Transform") as
-    | { get(index: number): Record<string, number> | undefined }
-    | undefined;
+    { get(index: number): Record<string, number> | undefined } | undefined;
   const row = transform?.get(idx(caster));
   if (row === undefined) {
     return { x: sim.world.progression.playerX, y: 0, z: sim.world.progression.playerZ };
