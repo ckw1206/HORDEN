@@ -137,6 +137,68 @@ export class TransformStore {
     this.store.set(index, row);
   }
 
+  /**
+   * Write back an integrated position without touching the interpolation buffer
+   * — the AI's movement write (`R-11.8`).
+   *
+   * **Why this method has to exist, and why the bug it fixes was invisible.**
+   * `SoAStore.get()` builds a **fresh copy** of the row on every call
+   * (`ecs/stores.ts:58`: `const row = {} as SoAFields<F>`), so a caller that
+   * mutates the returned object is writing into a throwaway. The AI did exactly
+   * that at `enemy-movement-system.ts:387` — `row["x"] = selfX + nextVX * DT_S` —
+   * so **every enemy's movement integration was discarded and no enemy ever
+   * moved**, while `record.intent` (held on the AI record, not the row) stayed
+   * correct and pointing at the player. Measured: `nearestEnemyDist` was frozen
+   * at 18.05 m at both 2,000 and 12,000 ticks, with `stuckSinceTick = 72` — the
+   * AI correctly *believed* it was stuck because it never actually moved.
+   *
+   * That is the M4 precedent's shape again: a store-mutation bug is invisible to
+   * the sim's own tests if nothing asserts that a transform actually *changed*,
+   * and obvious the moment you look at pixels or at two ticks' distance.
+   *
+   * `prevX`/`prevZ`/`prevRotY` are deliberately left alone: the AI integrates
+   * position continuously, and `R-2.12`'s interpolation buffer is maintained by
+   * {@link place} at spawn. Re-deriving it here would make the renderer
+   * interpolate against the *current* tick rather than the previous one.
+   */
+  moveTo(index: number, x: number, z: number): void {
+    const previous = this.store.get(index);
+    if (previous === undefined) return;
+    const row = this.rowScratch;
+    row.x = x;
+    row.z = z;
+    row.y = previous.y;
+    row.rotY = previous.rotY;
+    row.facingX = previous.facingX;
+    row.facingZ = previous.facingZ;
+    row.prevX = previous.prevX;
+    row.prevZ = previous.prevZ;
+    row.prevRotY = previous.prevRotY;
+    this.store.set(index, row);
+  }
+
+  /**
+   * Write the `R-11.7` intent facing the AI mirrors for the renderer, preserving
+   * every other column. The same copy-vs-live hazard {@link moveTo} documents
+   * applies to the AI's `row["facingX"]` write, which was discarded for the same
+   * reason.
+   */
+  setFacing(index: number, facingX: number, facingZ: number): void {
+    const previous = this.store.get(index);
+    if (previous === undefined) return;
+    const row = this.rowScratch;
+    row.x = previous.x;
+    row.z = previous.z;
+    row.y = previous.y;
+    row.rotY = previous.rotY;
+    row.facingX = facingX;
+    row.facingZ = facingZ;
+    row.prevX = previous.prevX;
+    row.prevZ = previous.prevZ;
+    row.prevRotY = previous.prevRotY;
+    this.store.set(index, row);
+  }
+
   /** The row for entity slot `index`, or `undefined` if the slot carries none. */
   get(index: number): TransformRow | undefined {
     return this.store.get(index);

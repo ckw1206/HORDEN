@@ -382,21 +382,26 @@ function applyMovement(
   nextVX += scratchNudge.x;
   nextVZ += scratchNudge.z;
 
-  const row = transform.get(index);
-  if (row !== undefined) {
-    row["x"] = selfX + nextVX * DT_S;
-    row["z"] = selfZ + nextVZ * DT_S;
-    // `R-11.7`'s aggro state is mirrored onto the transform row for the
-    // renderer's read-only snapshot. This is a *write of state the sim owns*,
-    // never a behaviour module writing a transform (06.3.1): the module's
-    // output was the intent consumed above.
-    row["facingX"] = record.intent.facing.x;
-    row["facingZ"] = record.intent.facing.z;
-  }
+  // **The write must go through the store, not through the row `get()` returned.**
+  // `SoAStore.get()` builds a fresh copy on every call (`ecs/stores.ts:58`), so the
+  // previous form of this code — `const row = transform.get(index); row["x"] = …` —
+  // wrote into a throwaway object and **discarded every enemy's movement
+  // integration**. No enemy ever moved; `record.intent` stayed correct because it
+  // lives on the AI record rather than the row, so the AI believed it was stuck
+  // (`stuckSinceTick = 72`) while `nearestEnemyDist` stayed frozen at 18.05 m
+  // between ticks 2,000 and 12,000. `moveTo`/`setFacing` are the store's own
+  // `set`-back write path, which is the only way a write reaches a column.
+  transform.moveTo?.(index, selfX + nextVX * DT_S, selfZ + nextVZ * DT_S);
+  // `R-11.7`'s aggro state is mirrored onto the transform row for the renderer's
+  // read-only snapshot. This is a *write of state the sim owns*, never a behaviour
+  // module writing a transform (06.3.1): the module's output was the intent
+  // consumed above.
+  transform.setFacing?.(index, record.intent.facing.x, record.intent.facing.z);
 
   if (velRow !== undefined) {
-    velRow["x"] = nextVX;
-    velRow["z"] = nextVZ;
+    // Same copy-vs-live hazard: `VelStore.set` is the write path, so the row
+    // `get()` returned is a destination to copy from, never one to mutate.
+    velocity?.set?.(index, { x: nextVX, z: nextVZ });
   }
 }
 
@@ -406,10 +411,25 @@ function applyMovement(
 // than a crash (`02` §5.3's systems land incrementally).
 // ---------------------------------------------------------------------------
 
-/** The minimal SoA view this system needs. */
+/**
+ * The minimal store view this system needs.
+ *
+ * **`moveTo`/`setFacing`/`set` are not decoration — they are the write path.**
+ * A store row read through `get()` is a **copy** (`sim/ecs`'s `SoAStore.get`
+ * builds a fresh object per call), so mutating it is a silent no-op. This
+ * interface declares the store's own mutation surface so the integration below
+ * cannot fall back into that trap, and the methods are optional only because a
+ * world without the store is the honest "not built yet" case.
+ */
 interface StoreView {
   get(index: number): Record<string, number> | undefined;
   forEachRow(fn: (index: number, row: Record<string, number>) => void): void;
+  /** Write an integrated position back through the store (`R-11.8`). */
+  moveTo?(index: number, x: number, z: number): void;
+  /** Write the `R-11.7` intent facing mirror back through the store. */
+  setFacing?(index: number, facingX: number, facingZ: number): void;
+  /** Write a velocity row back through the store. */
+  set?(index: number, row: Record<string, number>): void;
 }
 
 function transformStoreOf(world: object): StoreView | undefined {
