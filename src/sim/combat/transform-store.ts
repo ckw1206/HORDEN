@@ -305,11 +305,31 @@ export class TransformStore {
    * an unrelated position.
    */
   settle(index: number): void {
-    const row = this.store.get(index);
-    if (row === undefined) return;
-    row.prevX = row.x;
-    row.prevZ = row.z;
-    row.prevRotY = row.rotY;
+    // **This was the same bug as `moveTo`'s, in this same file.** The first
+    // version read `const row = this.store.get(index)` and assigned
+    // `row.prevX = row.x` — but `SoAStore.get()` hands back a fresh copy
+    // (`ecs/stores.ts:58`), so the assignment was discarded and `settle` was a
+    // no-op. Found by a reviewer who grepped this file for the pattern rather than
+    // trusting that one fix had swept the class; measured with a working control,
+    // `prevX` stayed 10 where it should have become 99.
+    //
+    // The lesson is the one `moveTo`'s docstring states and this method then
+    // violated: reading a row and writing a row are *different operations*, and
+    // only `set` writes. A fix that repairs one instance of a general bug is a
+    // partial fix — so this is written against the scratch row, through `set`.
+    const previous = this.store.get(index);
+    if (previous === undefined) return;
+    const row = this.rowScratch;
+    row.x = previous.x;
+    row.z = previous.z;
+    row.y = previous.y;
+    row.rotY = previous.rotY;
+    row.facingX = previous.facingX;
+    row.facingZ = previous.facingZ;
+    row.prevX = previous.x;
+    row.prevZ = previous.z;
+    row.prevRotY = previous.rotY;
+    this.store.set(index, row);
   }
 
   // Reused write/read scratch, so no hot-path call allocates. `place` hands the

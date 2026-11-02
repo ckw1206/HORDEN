@@ -156,8 +156,8 @@ export type {
   ProjectileStepContext,
 } from "./projectiles";
 
-export { ProjectileStore } from "./projectile-store";
-export type { ProjectileSpawn } from "./projectile-store";
+export { ProjectileStore, createSpawnTemplate } from "./projectile-store";
+export type { MutableProjectileSpawn, ProjectileSpawn } from "./projectile-store";
 
 export {
   AO_EPSILON_M,

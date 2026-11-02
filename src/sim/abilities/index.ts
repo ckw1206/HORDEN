@@ -34,6 +34,26 @@ export type {
   BehaviorRegistry,
 } from "./behaviors/registry";
 
+// The production table (the seven `04` §4.1 rows) and the per-tick dispatch that
+// invokes them. `projectile` is implemented; the other six throw a named error.
+export {
+  IMPLEMENTED_DELIVERY_KINDS,
+  PRODUCTION_BEHAVIOR_TABLE,
+  deliveryKindIsImplemented,
+} from "./behaviors/table";
+export {
+  createFireScratch,
+  fireInstance,
+  fireScratchFor,
+  productionBehaviorRegistry,
+  setFireScratch,
+} from "./behaviors/dispatch";
+export type { FireScratch } from "./behaviors/dispatch";
+export { homingTargetForMotion, projectileBehaviorFactory } from "./behaviors/projectile";
+export type { ProjectileBehaviorContext, ProjectileEmission } from "./behaviors/projectile";
+export { casterHandleFor, resolveFireAim, slotHasTarget, targetHandleFor } from "./targeting-side";
+export type { FireAim } from "./targeting-side";
+
 export {
   compareBySlotThenDefId,
   isTriggerReady,

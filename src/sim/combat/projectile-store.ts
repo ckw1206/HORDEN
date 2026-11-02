@@ -17,6 +17,7 @@
  */
 
 import type { EntityHandle } from "@/core/ids";
+import { NULL_HANDLE } from "@/core/ecs";
 import type { BehaviorKey } from "@/content/keys";
 import type { Vec3 } from "@/core/math";
 import {
@@ -41,6 +42,60 @@ export interface ProjectileSpawn {
   readonly homingTarget: EntityHandle | null;
   readonly ballistic: boolean;
   readonly damage: ProjectileDamage;
+}
+
+/**
+ * A **mutable** {@link ProjectileSpawn}: the caller-owned template an emitter
+ * reuses across a `R-5.10` fan so a fire allocates nothing
+ * (`AGENTS.md` §4's hot-path rule).
+ *
+ * **Why this is declared here rather than at the emitter.** `spawn` copies every
+ * field it needs into a pooled record and **retains no reference** to the spec —
+ * that is what makes reusing one template safe — but `ProjectileSpawn`'s fields
+ * are `readonly`, so a caller cannot legally fill one in place. Widening the
+ * spawn surface itself to mutable would be wrong: a caller building a one-shot
+ * spec should not be handed a mutable type it never needs. So the mutable form is
+ * declared next to the immutable one it mirrors, in the module that owns the
+ * spawn surface, and the two are kept in step by construction
+ * ({@link createSpawnTemplate} is the only factory, and the `satisfies` below
+ * fails to compile if a field is added to one and not the other).
+ *
+ * The store never reads a template after `spawn` returns, so one template may be
+ * reused for every projectile of every fire, and across fires.
+ */
+export interface MutableProjectileSpawn {
+  ownerHandle: EntityHandle;
+  ownerFaction: "player" | "enemy";
+  behaviorKind: BehaviorKey;
+  position: Vec3;
+  velocity: Vec3;
+  lifetimeTicks: number;
+  pierceRemaining: number;
+  homingTarget: EntityHandle | null;
+  ballistic: boolean;
+  damage: ProjectileDamage;
+}
+
+/**
+ * Create one reusable, zeroed {@link MutableProjectileSpawn} template. Called
+ * once per emitter (run start / system construction), never per tick.
+ *
+ * The returned object is structurally a `ProjectileSpawn`, so it passes to
+ * `spawn` with no cast.
+ */
+export function createSpawnTemplate(): MutableProjectileSpawn {
+  return {
+    ownerHandle: NULL_HANDLE,
+    ownerFaction: "player",
+    behaviorKind: "straight",
+    position: { x: 0, y: 0, z: 0 },
+    velocity: { x: 0, y: 0, z: 0 },
+    lifetimeTicks: 0,
+    pierceRemaining: 0,
+    homingTarget: null,
+    ballistic: false,
+    damage: { baseDamage: 0, element: "Physical", critEligible: false, bypassShield: false },
+  } satisfies ProjectileSpawn & MutableProjectileSpawn;
 }
 
 /**

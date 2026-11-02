@@ -36,12 +36,31 @@
  * not fabricate an effect it cannot produce.
  */
 
+import type { AbilityDef } from "@/content/abilities";
+import { ABILITY_DEFS, abilityDefsById } from "@/content/abilities";
 import type { Sim, World } from "../bootstrap";
+import { projectileStoreFor } from "../systems/projectile-system";
 import { phaseMask, runTimerAdvances, type SystemDef } from "../systems/system-def";
 import { planFires, tickAbilityCooldowns } from "./firing";
 import { expireSummons, summonStoreFor } from "./summon";
 import type { AbilityInstance } from "./instance";
-import { abilitySlotsFor } from "./slots";
+import { abilitySlotsFor, type AbilitySlots } from "./slots";
+import { fireInstance, fireScratchFor } from "./behaviors/dispatch";
+import { homingTargetForMotion } from "./behaviors/projectile";
+import { casterHandleFor, resolveFireAim, slotHasTarget } from "./targeting-side";
+import { idx } from "@/core/ecs";
+
+/**
+ * The loaded ability catalogue, keyed by id — the one lookup the firing path
+ * needs to resolve an instance's `defId` to its immutable record (`04` §5.1: the
+ * instance carries the id, never a copy of the def). Built once at module load;
+ * the catalogue is frozen content (`R-16.8`), so this map is never stale.
+ *
+ * The pattern is `sim/systems/damage-system`'s and `level-up-system`'s; the map
+ * is only ever read by key, never iterated, so no key order decides a result
+ * (`AGENTS.md` §4).
+ */
+const ABILITY_BY_ID: ReadonlyMap<string, AbilityDef> = abilityDefsById(ABILITY_DEFS);
 
 // `task-15` Seam 4 moved the two `slots`-row accessors into `./slots`, the leaf
 // that owns the row's type. They are re-exported here so every existing consumer
@@ -105,6 +124,21 @@ export const AbilitySystem: SystemDef = {
     // predicate that owns the rule (`sim/step`).
     tickAbilityCooldowns(slots, sim.world.run.phase, runTimerAdvances);
 
+    // R-5.6: enqueue this tick's targeting request per active instance, so the
+    // targeting pass (order 6) can resolve a handle and write it into the `Target`
+    // store this system reads on the NEXT tick. The request channel is
+    // `sim.targetRequests` — `02` §5.3 rows 6/7 and `targeting-system`'s own
+    // docstring name this system as its filler, and before this change **nothing
+    // pushed a request and no `Target` store existed**, so `R-5.6` could never
+    // resolve and `planFires` saw no target on any tick.
+    //
+    // Note the ordering consequence, which is `02` §5.3's and not a defect: this
+    // system runs at 700, *after* targeting at 600, so a request enqueued here is
+    // drained on the next tick. That is the design's own row order, and it costs
+    // one tick of latency per target refresh — the same shape `R-5.3`'s interval
+    // triggers already assume.
+    enqueueTargetRequests(sim, slots);
+
     // R-5.6: a valid target is a resolved handle for the instance's slot. The
     // targeting pass (order 6) writes it before this system runs; when no
     // per-slot Target store exists yet, the world's oracle (absent by default)
@@ -114,22 +148,126 @@ export const AbilitySystem: SystemDef = {
     const firing = planFires(slots, hasTarget);
 
     // R-5.4/R-5.5: fire every ready instance this tick, in the order `planFires`
-    // returned. `R-5.3`'s "since its last fire" anchor is re-set here.
+    // returned. This is the half that was missing: before it, the loop below
+    // called `startCooldown()` on each ready instance and **produced nothing**, so
+    // the player could not damage anything and `R-1.11(a)`'s victory path was
+    // unreachable.
+    //
+    // Per instance: resolve the muzzle/aim (`R-5.6` via the `Target` row the
+    // targeting pass wrote), invoke the def's behaviour through the registry
+    // (`R-5.8`), and anchor the cooldown to the value the behaviour reports
+    // (`R-5.3`). Every scratch object is per-world and reused, so this allocates
+    // nothing on the hot path (`AGENTS.md` §4).
+    if (firing.length === 0) return;
+    const scratch = fireScratchFor(sim.world, ABILITY_DEFS);
+    const emission = scratch.emission;
+    emission.store = projectileStoreFor(sim.world);
+    emission.stream = sim.world.rng.STREAM_COMBAT;
+    const aim = scratch.aim;
+
     for (let i = 0; i < firing.length; i += 1) {
-      firing[i]!.startCooldown();
+      const instance = firing[i]!;
+      const def = ABILITY_BY_ID.get(instance.defId);
+      // An unknown def id is a content defect the loader rejects (`11` §5.2); it
+      // is skipped here rather than throwing mid-tick, and the instance is left
+      // unanchored so the miss stays visible instead of being credited a cadence.
+      if (def === undefined) continue;
+
+      // `R-5.6`: the muzzle and the already-selected target for this slot.
+      if (!resolveFireAim(sim, instance.slotIndex, aim) || aim.ownerHandle === null) continue;
+      emission.ownerHandle = aim.ownerHandle;
+      emission.originX = aim.originX;
+      emission.originY = aim.originY;
+      emission.originZ = aim.originZ;
+      emission.aimRad = aim.aimRad;
+      // `R-5.8`: only a homing projectile carries a target to steer toward.
+      emission.homingTarget = homingTargetForMotion(def.motion, aim.homingTarget);
+
+      fireInstance(instance, def, scratch);
+      // `R-5.3`: "since its last fire". Anchored after the fire, from the
+      // instance's own cadence — the one place that value is read.
+      instance.startCooldown();
     }
   },
 };
 
 /**
  * Whether the instance's slot has a resolved target (`R-5.6`). Reads the `Target`
- * store row the targeting pass wrote; a missing store, row or zero handle means
- * no target. A hot-path read that allocates nothing.
+ * store row the targeting pass wrote; a missing store, row or zero handle means no
+ * target. Delegates to `./targeting-side`, so the read rules have one home.
  */
 function hasResolvedTarget(sim: Sim, instance: AbilityInstance): boolean {
-  const store = sim.world.stores.byName.get("Target") as
-    { get(index: number): { targetHandle: number } | undefined } | undefined;
-  if (store === undefined) return false;
-  const row = store.get(instance.slotIndex);
-  return row !== undefined && row.targetHandle !== 0;
+  return slotHasTarget(sim, instance.slotIndex);
+}
+
+/**
+ * `R-5.6` — enqueue one targeting request per active instance that can fire,
+ * filling the `sim.targetRequests` channel `TargetingSystem` (order 600) drains.
+ *
+ * **Why the ability system is the filler.** `targeting-system`'s own docstring
+ * names it: *"the requests a tick accumulates live in `sim.targetRequests`, a flat
+ * append-only list the ability system (T25) fills"*. Before this change nothing in
+ * `src/` pushed a request, so `TargetingSystem` returned early on every tick and no
+ * `Target` row was ever written.
+ *
+ * **Which instances request.** Those that fire automatically (`interval` /
+ * `cooldown`); a `manual` ultimate is caller-driven (`R-5.15`) and asks for a
+ * target when it is triggered, not on every tick. A passive has no trigger.
+ *
+ * **The origin is the caster's muzzle**, read through the same transform the fire
+ * path uses, so selection and emission agree on where the ability is.
+ *
+ * Requests are plain objects appended to a per-tick list that is emptied within the
+ * tick (`targeting-system` sets `requests.length = 0`), so this is not gameplay
+ * state and not part of the `R-16.5` fold. It does allocate one small object per
+ * requesting instance per tick: that is the channel's declared shape — the list is
+ * `Sim`'s, deliberately not `World`'s, exactly because its contents are a per-tick
+ * work item rather than hashed state. Building a pool for it is a separate
+ * optimisation with its own measurement, and is not attempted here.
+ */
+function enqueueTargetRequests(sim: Sim, slots: AbilitySlots): void {
+  const requests = sim.targetRequests;
+  const origin = casterOrigin(sim);
+  const active = slots.active;
+  for (let i = 0; i < active.length; i += 1) {
+    const instance = active[i];
+    if (instance === null || instance === undefined) continue;
+    if (!instance.firesAutomatically) continue;
+    const def = ABILITY_BY_ID.get(instance.defId);
+    if (def === undefined) continue;
+    requests.push({
+      requesterIndex: instance.slotIndex,
+      origin: { x: origin.x, y: origin.y, z: origin.z },
+      // `R-5.7`: the service adds `RANGE_EPSILON_M` itself.
+      rangeM: def.range,
+      targetFilter: def.targetFilter,
+      requireLineOfSight: def.requireLineOfSight,
+      strategy: def.targetStrategy,
+    });
+  }
+}
+
+/**
+ * The caster's muzzle position for a targeting request (`R-5.6`'s "ability
+ * origin"). Read from the caster's `Transform` row, with the `progression`
+ * mirror as the fallback the movement system keeps in step — the same source the
+ * fire path reads, so selection and emission cannot disagree about the origin.
+ *
+ * Returns a shared zeroed record when there is no caster: a request against a
+ * missing origin resolves to no candidate, which is the honest outcome rather
+ * than a fabricated position.
+ */
+const NO_ORIGIN = { x: 0, y: 0, z: 0 };
+
+function casterOrigin(sim: Sim): { x: number; y: number; z: number } {
+  const caster = casterHandleFor(sim);
+  if (caster === null) return NO_ORIGIN;
+  const transform = sim.world.stores.byName.get("Transform") as
+    | { get(index: number): Record<string, number> | undefined }
+    | undefined;
+  const row = transform?.get(idx(caster));
+  if (row === undefined) {
+    return { x: sim.world.progression.playerX, y: 0, z: sim.world.progression.playerZ };
+  }
+  return { x: row["x"] ?? 0, y: row["y"] ?? 0, z: row["z"] ?? 0 };
 }

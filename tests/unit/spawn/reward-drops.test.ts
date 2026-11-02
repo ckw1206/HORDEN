@@ -36,7 +36,6 @@ import {
 } from "@/sim/combat/drops";
 import { HealthStore, shouldEnterDying } from "@/sim/combat";
 import { progressionFor, spawnXpOrbs, type RunProgression } from "@/sim/progression";
-import { publishStartingLoadout } from "@/sim/progression/start-loadout-caller";
 
 import { createFixtureSpec } from "../../harness/content-fixture";
 import { createFixedClock } from "../../harness/clock-fixture";
@@ -407,14 +406,37 @@ describe("R-5.2 the starting-loadout production caller", () => {
     // M3 closed `complete-sim / unverified-in-production` partly because a
     // natural run stayed `slots == null` (`R-5.2`). This asserts the caller
     // publishes real slots from the ability catalogue.
+    //
+    // **This test used to call `publishStartingLoadout` itself** — with a
+    // hardcoded `"emberling"` — and then assert its own return value. A reviewer
+    // caught that it would still pass with the *production* caller in
+    // `bootstrap.ts` deleted, which is the `AGENTS.md` §4 defect stated exactly:
+    // "a test that still passes when the implementation body is deleted". It
+    // tested the function, not the wiring — and the wiring was the entire point
+    // of the seam.
+    //
+    // It now asserts the **composition root's** effect: `createSim` →
+    // `bootstrapSim` → the run-start publication, through no helper that could
+    // stand in for a missing call. Delete the caller in `bootstrap.ts` and this
+    // fails.
     const sim = liveSim();
-    const published = publishStartingLoadoutFor(sim);
-    expect(published).toBe(true);
 
     const slots = abilitySlotsOf(sim);
     expect(slots).not.toBeNull();
     // `R-5.1`: the active slot 0 holds the creature's starting ability.
     expect(slots!.active[0]!.defId).toBe("cinder_bolt");
+  });
+
+  it("R-5.2: an undeclared creature id publishes nothing, never another kit", () => {
+    // The other direction (`AGENTS.md` §6, "test both directions"). The fixture
+    // id is not in `CREATURE_LOADOUT`, and the correct behaviour is an honest
+    // `null` — not a silent fallback to another creature's abilities, which would
+    // be fake functionality (§5). Both terminal gate fixtures run as
+    // `fix_creature`, so this is the state the gate actually executes in, and it
+    // is why seam 5 alone cannot flip it.
+    const base = deps();
+    const sim = createSim({ ...base, config: { ...base.config, creatureId: "no_such_creature" } });
+    expect(abilitySlotsOf(sim)).toBeNull();
   });
 });
 
@@ -424,9 +446,6 @@ describe("R-5.2 the starting-loadout production caller", () => {
 
 import { abilitySlotsFor } from "@/sim/abilities";
 
-function publishStartingLoadoutFor(sim: Sim): boolean {
-  return publishStartingLoadout(sim.world, "emberling") !== null;
-}
 
 function abilitySlotsOf(sim: Sim): ReturnType<typeof abilitySlotsFor> {
   return abilitySlotsFor(sim.world);

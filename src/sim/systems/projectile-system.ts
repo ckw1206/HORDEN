@@ -24,24 +24,49 @@
  * the store the system writes (task 28; `02` line 745). There is no per-system
  * `WeakMap`.
  *
- * **M2 scope.** The world holds no enemy `Transform`/capsule store yet, so the
- * unit-overlap resolver returns an empty list and the world-hit resolver returns
- * `false` — the honest state of a world with no units and no static geometry,
- * not a placeholder. The motion, pierce, hit-set, lifetime and cap rules are all
- * live and exercised by the unit tests. The systems that populate the capsule
- * store and the world AABB list (M4) supply these resolvers without editing this
- * body, exactly as targeting's `hasLineOfSight` seam is shaped.
+ * **M2 scope, and its amendment.** This module's docstring previously said *"the
+ * world holds no enemy `Transform`/capsule store yet, so the unit-overlap resolver
+ * returns an empty list and the world-hit resolver returns `false` — the honest
+ * state of a world with no units and no static geometry, not a placeholder… The
+ * systems that populate the capsule store and the world AABB list (M4) supply
+ * these resolvers without editing this body."*
+ *
+ * **The precondition became false and the supplier was never written.** M4 landed
+ * the `Enemy` store and the `Transform` store, so the world *did* hold units, while
+ * `unitsInProbe` stayed a literal `[]` taking no parameters — it could not depend
+ * on world state at all. Measured consequence: `resolveUnitHits` iterated an empty
+ * list every tick, so `applyDamage` was never called and **a projectile passed
+ * through every enemy, including the final boss**; the player's firing path could
+ * damage nothing. This change supplies the unit-overlap resolver from `R-2.10`'s
+ * grid (`fillProbeUnits`) — the seam itself is unchanged and still injected
+ * exactly as the contract above declares.
+ *
+ * `worldHit` **remains `false`**, and that half is still honest: no static
+ * `LAYER_WORLD` AABB store exists in the tree (measured: `world.stores.byName`
+ * holds `Health`, `Projectile`, `StatusEffects`, `Summon`, `Boss`, `Enemy`,
+ * `Player`, `Transform`, `Target` — no obstacle geometry). A projectile therefore
+ * does not yet collide with terrain; supplying that is the world module's task
+ * (`07` §4/§5), and inventing geometry here would be fake functionality
+ * (`AGENTS.md` §5).
  *
  * **Hot-path discipline (`AGENTS.md` §4).** The body reuses one caller-owned
- * `CandidateBuffer` per tick and allocates nothing else on the hot path; the
- * store's `forEachLive` walks preallocated slots in ascending index.
+ * `CandidateBuffer` and one `ProbeUnit` list — both refilled in place per
+ * projectile — and allocates nothing else on the hot path; the store's
+ * `forEachLive` walks preallocated slots in ascending index.
  */
 
-import type { EntityHandle } from "@/core/ecs";
+import { ARCHETYPE_STATS, ENEMY_DEFS } from "@/content/enemies";
+import { idx, type EntityHandle } from "@/core/ecs";
 import type { World } from "../bootstrap";
 import type { Sim } from "../bootstrap";
-import { createDamageInstance, ProjectileStore, stepProjectile } from "../combat";
-import type { CapsuleXZ, ProjectileStepContext } from "../combat";
+import {
+  PROJECTILE_PROBE_RADIUS_M,
+  createDamageInstance,
+  ProjectileStore,
+  stepProjectile,
+} from "../combat";
+import type { CapsuleXZ, Projectile, ProjectileStepContext } from "../combat";
+import { createCandidateBuffer } from "../spatial";
 import { rebuildSpatialHash } from "./collision-system";
 import { phaseMask, type SystemDef } from "./system-def";
 
@@ -83,8 +108,15 @@ export const ProjectileSystem: SystemDef = {
     // despawns is released immediately: the store walks slots in ascending
     // index and release only clears the slot already passed, so the walk stays
     // correct and no per-tick scratch array is grown.
+    //
+    // The context's `unitsInProbe` array is refilled in place before each
+    // projectile's step, because the probe is centred on the *current*
+    // projectile's position: one list cached for the whole walk would be the
+    // first projectile's neighbours applied to every other (the exact class of
+    // stale-scratch defect M4 found in the snapshot publisher).
     const ctx = stepContext(sim);
     store.forEachLive((projectile) => {
+      fillProbeUnits(sim, projectile);
       const reason = stepProjectile(projectile, ctx);
       if (reason !== null) store.despawn(projectile);
     });
@@ -92,16 +124,37 @@ export const ProjectileSystem: SystemDef = {
 };
 
 /**
- * Build the `R-5.8` step context for one projectile. The unit list and the
- * world-hit test read the world's stores, both absent at M2 (see the module
- * note), so they resolve to the honest empty/false values.
+ * Build the `R-5.8` step context for one projectile.
+ *
+ * **What changed, and why (BLK-A).** This function previously returned
+ * `unitsInProbe: []` and `worldHit: false` as *literals*, on the stated
+ * precondition that the world held no enemy `Transform`/capsule store and no
+ * static geometry ("M2 scope… the honest state of a world with no units"). M4
+ * then landed the `Enemy` store and the `Transform` store, so that precondition
+ * became **false while the body stayed the same** — the seam's supplier was never
+ * written. The measured consequence: a projectile's `resolveUnitHits` iterated an
+ * empty list on every tick, so `applyDamage` was never called and **a projectile
+ * passed through every enemy in the game**, including the final boss. The player
+ * firing path could not damage anything.
+ *
+ * The resolver seam itself is unchanged and still supplied from here, which is the
+ * shape the module docstring declares: the body holds the seam, this function is
+ * the supplier.
+ *
+ * **The probe ordering is `R-2.11`'s.** `unitsInProbe` is built from the grid's
+ * `queryRadius`, which returns handles **deduplicated and ascending by entity
+ * index**, and `resolveUnitHits` relies on that order for its ascending hit-set
+ * insertion. Nothing here reorders or sorts for a gameplay result.
  */
 function stepContext(sim: Sim): ProjectileStepContext {
-  const units = unitsInProbe();
   return {
     capsuleCentreOf: (handle) => capsuleCentreOf(sim, handle),
-    unitsInProbe: units,
-    worldHit: worldHit(),
+    // Filled in place by `fillProbeUnits` immediately before each projectile's
+    // step: the probe is centred on that projectile, so the list is a per-fire
+    // value rather than a per-tick one. The array is stable, so the step reads it
+    // with no further allocation (`AGENTS.md` §4).
+    unitsInProbe: probeUnits,
+    worldHit: false,
     applyDamage: (projectile, target) => {
       const instance = createDamageInstance();
       instance.sourceHandle = projectile.ownerHandle;
@@ -119,16 +172,118 @@ function stepContext(sim: Sim): ProjectileStepContext {
 }
 
 /**
- * The units a projectile's probe could overlap this tick, ascending by entity
- * index (`R-2.11`). At M2 there is no enemy capsule store (`Transform` +
- * `Enemy`), so there are no unit entries to gather and the list is empty — the
- * honest state of a world with no units. When M4 lands the capsule store, this
- * resolver filters the grid's `queryRadius` result by faction; the projectile
- * body itself does not change.
+ * The probe list the step context carries, allocated **once for the module** and
+ * refilled in place for every projectile.
+ *
+ * A module-level array rather than per-context state because the context is built
+ * once per tick while this list is written once per projectile: making it a field
+ * of a per-tick context would still be one shared list, and hoisting it here just
+ * states that plainly. It holds only `{handle, capsule}` values that are fully
+ * overwritten each fill, so nothing stale can survive a refill
+ * (`AGENTS.md` §4's safe-reset rule for reused scratch).
  */
-function unitsInProbe(): ProbeUnit[] {
-  return [];
+const probeUnits: ProbeUnit[] = [];
+
+/** The reusable broad-phase buffer the probe query fills. */
+const probeBuffer = createCandidateBuffer();
+
+/**
+ * Refill `probeUnits` with the units whose capsule may overlap `projectile`'s
+ * probe this tick, ascending by entity index (`R-2.11`, `R-5.11`, `R-2.10`).
+ *
+ * **The broad phase is `R-2.10`'s grid**, not a full-store scan: one
+ * `queryRadius` around the projectile's XZ position with radius
+ * `probeRadius + maxCapsuleRadius`, which returns candidates deduplicated and
+ * ascending by index. The narrow phase (`sphereOverlapsCapsuleXZ`) then runs on
+ * those candidates only, inside `stepProjectile`'s `resolveUnitHits`.
+ *
+ * **Which units are candidates.** Only entities with an `Enemy` row whose faction
+ * opposes the projectile's owner (`R-2.8`), matching `R-6.11`: a player
+ * projectile damages enemies, an enemy projectile damages the player. The player,
+ * pickups and terrain are not unit targets of a projectile.
+ *
+ * **Living units only (`R-7.6`).** `rebuildSpatialHash` already excludes a DYING
+ * or invulnerable entity from the grid — its collider is disabled — so a corpse in
+ * its death window cannot be hit a second time, and it is not re-checked here.
+ *
+ * **What this cannot supply, stated rather than faked.** `worldHit` stays `false`:
+ * the static `LAYER_WORLD` AABB set is owned by the world module (`07` §4/§5) and
+ * no such store exists in the tree (measured: `world.stores.byName` holds
+ * `Health`, `Projectile`, `StatusEffects`, `Summon`, `Boss`, `Enemy`, `Player`,
+ * `Transform`, `Target` — no obstacle geometry). A projectile therefore does not
+ * yet collide with terrain. Supplying that is the world module's task, not
+ * something this resolver may invent without fabricating geometry (`AGENTS.md`
+ * §5).
+ */
+function fillProbeUnits(sim: Sim, projectile: Projectile): void {
+  probeUnits.length = 0;
+  const enemy = sim.world.stores.byName.get("Enemy") as
+    { get(index: number): Record<string, number> | undefined } | undefined;
+  if (enemy === undefined) return;
+  const transform = sim.world.stores.byName.get("Transform") as
+    { get(index: number): Record<string, number> | undefined } | undefined;
+  if (transform === undefined) return;
+
+  // The widest capsule any archetype declares bounds the broad phase, so a large
+  // enemy is found by the same query that finds a small one; the narrow phase
+  // then rejects the ones the projectile does not actually reach.
+  sim.world.spatialHash.queryRadius(
+    projectile.position.x,
+    projectile.position.z,
+    projectile.probeRadius + WIDEST_CAPSULE_RADIUS,
+    probeBuffer,
+  );
+
+  const entries = probeBuffer.entries;
+  const targetsPlayer = projectile.ownerFaction === "enemy";
+  for (let i = 0; i < probeBuffer.length; i += 1) {
+    const entry = entries[i]!;
+    const row = enemy.get(idx(entry.handle));
+    if (row === undefined) continue;
+    // `R-2.8`/`R-6.11`: only units of the faction this projectile opposes.
+    // `Enemy.faction`: 0 = enemy, 1 = player-aligned (02 §4.4).
+    const isEnemyFaction = (row["faction"] ?? 0) === 0;
+    if (isEnemyFaction === targetsPlayer) continue;
+    const transformRow = transform.get(idx(entry.handle));
+    probeUnits.push({
+      handle: entry.handle,
+      capsule: {
+        x: transformRow?.["x"] ?? entry.x,
+        z: transformRow?.["z"] ?? entry.z,
+        radius: archetypeCapsuleRadius(row["archetypeId"] ?? -1),
+      },
+    });
+  }
 }
+
+/**
+ * `R-11.2`'s capsule radius for the catalogue index the `Enemy` store's
+ * `archetypeId` names, from a table computed once at module load so the hot path
+ * is an array index.
+ *
+ * An unknown index falls back to the projectile probe radius rather than to an
+ * invented enemy size. It keeps the projection total; a genuinely missing row is
+ * already a load-time content error (`11` §5.2, `archetypeStatRow`'s diagnostic).
+ */
+function archetypeCapsuleRadius(archetypeId: number): number {
+  const cached = ARCHETYPE_CAPSULE_RADII[archetypeId];
+  return cached === undefined ? PROJECTILE_PROBE_RADIUS_M : cached;
+}
+
+/** `R-11.2`'s capsule radius per catalogue index, in `ENEMY_DEFS` order. */
+const ARCHETYPE_CAPSULE_RADII: readonly number[] = ENEMY_DEFS.map((def) => {
+  const stat = ARCHETYPE_STATS.get(def.id);
+  return stat?.capsule.radius ?? PROJECTILE_PROBE_RADIUS_M;
+});
+
+/**
+ * The widest `R-11.2` capsule radius in the catalogue. The broad-phase query uses
+ * it so no enemy is missed by a query sized to a narrower archetype.
+ */
+const WIDEST_CAPSULE_RADIUS: number = ARCHETYPE_CAPSULE_RADII.reduce(
+  (widest, radius) => (radius > widest ? radius : widest),
+  PROJECTILE_PROBE_RADIUS_M,
+);
 
 /** The capsule-centre of `handle` for a homing steer, or `null` if unknown. */
 function capsuleCentreOf(
@@ -140,14 +295,4 @@ function capsuleCentreOf(
   const row = transform?.get(handle as unknown as number);
   if (row === undefined) return null;
   return { x: row.x ?? 0, y: row.y ?? 0, z: row.z ?? 0 };
-}
-
-/**
- * Whether the projectile overlaps `LAYER_WORLD` geometry this tick (`R-5.11`).
- * The static obstacle AABB grid is owned by the world module (`07` §4/§5) and
- * absent at M2, so a world with no static geometry reports no world hit — the
- * honest value, matching targeting's `hasLineOfSight` seam.
- */
-function worldHit(): boolean {
-  return false;
 }
