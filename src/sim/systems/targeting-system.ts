@@ -159,22 +159,55 @@ export function buildTargetingWorld(
  *
  * **Hot path (`AGENTS.md` §4, finding 93-3).** `SoAStore.get` allocates a fresh
  * row object, so the previous `set(index, { ...row, targetHandle })` allocated
- * one object per request per tick. This uses the store's own hot-path read,
- * `forEachRow`, which hands back a single reusable scratch row written in place;
- * the resolved handle is merged into that scratch row and written straight back.
- * No per-request allocation.
+ * one object per request per tick. This reads the store's hot-path scratch row and
+ * writes it straight back, so no per-request allocation.
+ *
+ * **THE BUG THIS FUNCTION SHIPPED WITH, AND WHY IT WAS INVISIBLE.** The first
+ * version did the read and the write *inside* `forEachRow`:
+ *
+ * ```ts
+ * target.forEachRow((i, row) => { if (i !== index) return; row.targetHandle = …; target.set(i, row); });
+ * ```
+ *
+ * `forEachRow` visits **occupied slots only** (`SoAStore.forEachRow` iterates to
+ * `highWater` and skips `occupancy[index] !== 1`), so on a slot with no row the
+ * callback never runs, and **a `set` trapped inside that callback can never create
+ * the row it is trying to write.** Nothing else in `src/` created a `Target` row
+ * either — `PER_ENTITY_STORES` declares only a `remove` — so the store stayed
+ * permanently empty, every resolved target was discarded, and `hasResolvedTarget`
+ * reported "no target" forever. Measured: requests produced at 1/tick, store
+ * present, **zero rows ever**.
+ *
+ * It is the frozen-enemy defect (`5fc6147`) in a third costume: **a write that
+ * appears to happen and does not.** The hot-path optimisation is what broke it —
+ * rewriting a read-modify-write as "sweep, mutate in place" silently converted
+ * "create or update" into "update only".
+ *
+ * **So the read and the write are now separate steps**, and the write is
+ * unconditional. That is the point: writing a target row for a slot that has none
+ * is a *creation*, and `set` is the operation that both creates and updates.
+ *
+ * `lockedAt` is preserved when the row already exists and set to `tick` when the
+ * target actually changes, so the field records when the current lock began
+ * (`R-4.4`) rather than being rewritten every tick.
  */
 function writeTarget(sim: Sim, index: number, handle: EntityHandle | null): void {
   const target = sim.world.stores.byName.get("Target") as
     | {
-        forEachRow(fn: (i: number, row: Record<string, number>) => void): void;
+        get(i: number): Record<string, number> | undefined;
         set(i: number, row: Record<string, number>): void;
       }
     | undefined;
   if (target === undefined) return;
-  target.forEachRow((i, row) => {
-    if (i !== index) return;
-    row.targetHandle = handle ?? 0;
-    target.set(i, row);
-  });
+
+  const resolved = handle ?? 0;
+  const existing = target.get(index);
+  // A changed target restarts the `R-4.4` lock watermark; an unchanged one keeps
+  // it, so `lockedAt` is a real timestamp rather than "the tick we last looked".
+  const previousLock = existing?.lockedAt;
+  const lockedAt =
+    existing !== undefined && existing.targetHandle === resolved && previousLock !== undefined
+      ? previousLock
+      : sim.world.tick;
+  target.set(index, { targetHandle: resolved, lockedAt });
 }

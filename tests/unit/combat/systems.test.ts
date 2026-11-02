@@ -101,8 +101,15 @@ describe("system behaviour (R-2.10, R-5.6)", () => {
     enemy.set(idx(near), { faction: 0 });
     enemy.set(idx(far), { faction: 0 });
     (harness.sim.world.stores as { byName: Map<string, unknown> }).byName.set("Enemy", enemy);
-    const target = new SoAStore(["targetHandle"]);
-    target.set(0, { targetHandle: 0 });
+    // The `Target` store is installed EMPTY, and deliberately not pre-seeded.
+    //
+    // The previous version did `target.set(0, { targetHandle: 0 })` right here — it
+    // hand-created the very row the assertion then read, so this test passed while
+    // production created no row at all and discarded every resolved target. That is
+    // `AGENTS.md` §4's "still passes when the implementation body is deleted" defect
+    // (M7 re-review N1). Installing the store empty is what makes the test able to
+    // fail: `writeTarget` must now CREATE the row, not merely update one.
+    const target = new SoAStore(["targetHandle", "lockedAt"]);
     (harness.sim.world.stores as { byName: Map<string, unknown> }).byName.set("Target", target);
 
     harness.sim.targetRequests.push({

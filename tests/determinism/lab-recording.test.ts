@@ -112,4 +112,30 @@ describe("M2 lab recording — the committed JSON re-derives from its own tape",
     // produce a different tick-0 hash. A check insensitive to this is vacuous.
     expect(replayedOther.checkpoints[0]!.hash).not.toBe(recorded.checkpoints[0]!.hash);
   });
+
+  // M7 re-review N4. `revisionNote` is provenance: it records *why* these digests
+  // differ from the ones committed before them. It was deleted once already by a
+  // regeneration that had no field to carry it (closing review F4), and the fix for
+  // that left the class open — a run without `--revision-note` still wrote `null`
+  // over a note sitting on disk, and no test noticed.
+  //
+  // This asserts the committed evidence still CARRIES a note, so a silent deletion
+  // shows up as a failure rather than as an unexplained digest change. It cannot
+  // assert the generator's preserve-or-refuse logic directly (`tools/feel-lab.mjs`
+  // is a Node script outside the Vitest graph); what it can do is fail loudly if the
+  // committed artifact loses its provenance, which is the outcome that matters.
+  it("the committed evidence carries its revision provenance (M7 re-review N4)", () => {
+    for (const lab of ["damage", "status"] as const) {
+      const recorded = readJson<LabRecording>(evidenceUrl(lab));
+      expect(
+        recorded.revisionNote,
+        `${lab}: revisionNote is null/absent — a regeneration dropped the provenance ` +
+          `explaining why these digests moved. Regenerate with --revision-note "<why>".`,
+      ).toBeTruthy();
+      // A note that does not say why is not provenance. This is a weak but real
+      // guard against a placeholder being pasted in to satisfy the assertion above.
+      expect(recorded.revisionNote!.length).toBeGreaterThan(80);
+      expect(recorded.revisionNote!.toLowerCase()).toContain("revised by");
+    }
+  });
 });

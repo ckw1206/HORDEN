@@ -281,6 +281,25 @@ function printFightCounters(c) {
  * Unchanged from the pre-M4 behaviour on purpose — M2's and M3's committed
  * evidence names these files, and this task must not move them.
  */
+/**
+ * The `revisionNote` already committed beside a lab capture, or `null` if there is
+ * none (no file yet, unparseable, or the field absent).
+ *
+ * Read before overwriting so an existing provenance note survives a regeneration
+ * that was not told about it — see the call site. Never throws: a missing or
+ * malformed file is the "no prior note" case, because this function's job is to
+ * *preserve*, and failing the run here would be worse than writing a fresh file.
+ */
+function readPriorRevisionNote(jsonPath) {
+  try {
+    const prior = JSON.parse(readFileSync(jsonPath, "utf8"));
+    const note = prior?.revisionNote;
+    return typeof note === "string" && note.length > 0 ? note : null;
+  } catch {
+    return null;
+  }
+}
+
 async function runLegacyLab(page, lab, consoleErrors, revisionNote) {
   // The revision note rides in the URL so the page's `recordLabRun` writes it into
   // the committed recording rather than the driver patching the file afterwards.
@@ -314,7 +333,35 @@ async function runLegacyLab(page, lab, consoleErrors, revisionNote) {
   if (size === 0) throw new Error(`feel: wrote a zero-byte PNG at ${png}`);
 
   const json = resolve(LEGACY_EVIDENCE, `M2-${lab}-lab.json`);
-  writeFileSync(json, `${JSON.stringify(recording, null, 2)}\n`, "utf8");
+  // PROVENANCE IS CARRIED FORWARD OR THE WRITE IS REFUSED - never silently dropped.
+  //
+  // M5 hand-added a 1,390-char `revisionNote` explaining why the digests moved, and
+  // the next regeneration deleted it because `LabRecording` had no field for it
+  // (M7 closing review F4). Adding the field fixed *that* instance, but not the
+  // class: a regeneration run WITHOUT `--revision-note` still wrote `null` over it,
+  // because the generator had no idea a note was there. The guarding test stayed
+  // green with the note nulled (re-review N4). A field that a routine command
+  // silently empties is not provenance.
+  //
+  // So: if the file on disk has a note and this run was not told a new one, keep the
+  // existing note and say so. Replacing a note requires passing `--revision-note`
+  // deliberately.
+  const priorNote = readPriorRevisionNote(json);
+  const noteToWrite = revisionNote ?? priorNote;
+  if (revisionNote === undefined && priorNote !== null) {
+    console.log(
+      `feel: preserving the existing revisionNote (${priorNote.length} chars) — ` +
+        `pass --revision-note "<why>" to replace it deliberately`,
+    );
+  }
+  writeFileSync(
+    json,
+    `${JSON.stringify({ ...recording, revisionNote: noteToWrite }, null, 2)}\n`,
+    "utf8",
+  );
+  if (noteToWrite === null) {
+    console.log("feel: this recording has no revisionNote (first capture, or none supplied)");
+  }
 
   if (consoleErrors.length > 0) {
     throw new Error(`feel: page errors: ${consoleErrors.join("; ")}`);
