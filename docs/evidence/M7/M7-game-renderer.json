@@ -1,0 +1,74 @@
+{
+  "stats": {
+    "drawCalls": 1,
+    "rowsTotal": 41,
+    "rowsDrawn": 41,
+    "rowsCulledByDistance": 0,
+    "snapshotRows": 41,
+    "tick": 1,
+    "alpha": 1,
+    "spawnedRows": 0,
+    "despawnedRows": 0
+  },
+  "populated": {
+    "distinct": 31,
+    "nonBg": 22128
+  },
+  "blank": {
+    "distinct": 1,
+    "nonBg": 0
+  },
+  "despawnStats": {
+    "drawCalls": 1,
+    "rowsTotal": 41,
+    "rowsDrawn": 41,
+    "rowsCulledByDistance": 0,
+    "snapshotRows": 0,
+    "tick": 2,
+    "alpha": 1,
+    "spawnedRows": 0,
+    "despawnedRows": 41
+  },
+  "despawnedNonBg": 22128,
+  "alphaDiffers": true,
+  "alphaCounts": {
+    "zero": 22128,
+    "one": 21273
+  },
+  "cullStats": {
+    "drawCalls": 1,
+    "rowsTotal": 41,
+    "rowsDrawn": 1,
+    "rowsCulledByDistance": 40,
+    "snapshotRows": 41,
+    "tick": 5,
+    "alpha": 1,
+    "spawnedRows": 0,
+    "despawnedRows": 0
+  },
+  "markerPresent": true,
+  "captured": {
+    "stats": {
+      "drawCalls": 1,
+      "rowsTotal": 41,
+      "rowsDrawn": 41,
+      "rowsCulledByDistance": 0,
+      "snapshotRows": 41,
+      "tick": 9,
+      "alpha": 1,
+      "spawnedRows": 0,
+      "despawnedRows": 0
+    },
+    "distinct": 31,
+    "nonBg": 22128,
+    "width": 1280,
+    "height": 720
+  },
+  "decodedPng": {
+    "width": 1280,
+    "height": 720,
+    "distinctColours": 31,
+    "nonBackgroundPixels": 22128
+  },
+  "png": "/Users/kylewang/projects/HORDEN/docs/evidence/M7/M7-game-renderer.png"
+}

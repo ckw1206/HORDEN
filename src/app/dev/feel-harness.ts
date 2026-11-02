@@ -22,7 +22,7 @@
  */
 
 import { createSim, publishRenderSnapshot, stepSimulation, type Sim, type SimDeps } from "@/sim";
-import { createDamageInstance, HealthStore } from "@/sim/combat";
+import { createDamageInstance, HealthStore, TransformStore } from "@/sim/combat";
 import { SoAStore } from "@/sim/ecs";
 import { allocHandle } from "@/core/ecs";
 import type { AbilityDefId } from "@/core/ids";
@@ -166,51 +166,32 @@ export function buildLabSim(
 }
 
 /**
- * The lab's `Transform` fixture store. `02` §4.4 declares `Transform` as a SoA
- * store whose `=hashed` fields are `pos` and `rotY` (`02` §7.4), while the render
- * snapshot reads the flat `x`/`y`/`z`/`rotY` lanes it publishes (`02` §9.1). A
- * plain `SoAStore` holds one number per field name, so it cannot present `pos` as
- * the 3-vector the hash manifest names; this store keeps the SoA columns and
- * derives the `pos` vector from them, so both consumers read **one** fixture
- * entity's real values — no field is invented for either side.
+ * The lab seeds its fixture targets into **the world's own `Transform` store**.
  *
- * The recording (`lab-recording.ts`) folds this store's `pos`/`rotY` through the
- * real `R-16.5` hash; without the derived `pos`, `stateHash` would throw on the
- * missing manifest field (the defect that surfaced when the JSON half was added).
+ * **This used to be a private `LabTransformStore` class, and removing it is a
+ * fix for two defects at once (`task-15` Seam 1).**
+ *
+ * *Defect 1 — a second owner of a shared artifact (`AGENTS.md` §1).* The class
+ * duplicated `02` §4.4's `Transform` row with its own column list (`x, y, z,
+ * rotY, prevX, prevZ`) and its own derived `pos` vector, so the lab and
+ * production each held a rival declaration of the same store's shape. Two
+ * definitions of one artifact is the class this milestone exists to close; the
+ * owner wins and consumers conform.
+ *
+ * *Defect 2 — a live integration break.* The shim existed only because
+ * `HASHED_FIELDS.Transform` named `"pos"`, a 3-vector a flat `SoAStore` cannot
+ * present; the class derived it so `stateHash` would not throw. Seam 1 replaced
+ * that manifest entry with the real flat columns (`x`, `y`, `z`, `rotY`), so the
+ * derivation became obsolete — and the shim then broke the M2 labs, because
+ * `sim/spawn/spawn-drain` now calls `place()` on the world's `Transform` store and
+ * the shim had no such method. Measured: `pnpm run test:browser` failed both
+ * `m2-feel-harness.spec.ts` labs with `transformStore.place is not a function`.
+ *
+ * **So the fixture writes through the production store**, which is strictly
+ * better for the labs' own claim: their `R-16.5` hashes now fold the *real*
+ * store rather than a lab-local look-alike. `place()` maintains the `R-2.12`
+ * interpolation buffer, which is what the store's own contract requires.
  */
-class LabTransformStore {
-  private readonly soa = new SoAStore(["x", "y", "z", "rotY", "prevX", "prevZ"]);
-  private readonly scratch = { x: 0, y: 0, z: 0, rotY: 0, prevX: 0, prevZ: 0, pos: [0, 0, 0] };
-
-  set(index: number, row: { x: number; y: number; z: number; rotY: number }): void {
-    this.soa.set(index, { ...row, prevX: 0, prevZ: 0 });
-  }
-
-  /** The row the hash folds: the SoA columns plus the `02` §4.4 `pos` vector. */
-  get(index: number): Record<string, unknown> | undefined {
-    const row = this.soa.get(index);
-    if (row === undefined) return undefined;
-    return { ...row, pos: [row.x, row.y, row.z] };
-  }
-
-  /** The row the snapshot sweeps: the flat lanes `render` reads (`02` §9.1). */
-  forEachRow(fn: (index: number, row: typeof this.scratch) => void): void {
-    this.soa.forEachRow((index, row) => {
-      this.scratch.x = row.x;
-      this.scratch.y = row.y;
-      this.scratch.z = row.z;
-      this.scratch.rotY = row.rotY;
-      this.scratch.prevX = row.prevX;
-      this.scratch.prevZ = row.prevZ;
-      this.scratch.pos = [row.x, row.y, row.z];
-      fn(index, this.scratch);
-    });
-  }
-
-  *slots(): Iterable<number> {
-    yield* this.soa.slots();
-  }
-}
 
 /**
  * Seed the lab's fixture targets into the sim's stores: a `Health` record (so the
@@ -223,7 +204,11 @@ function seedTargets(sim: Sim, targets: readonly LabTarget[]): void {
   const stores = sim.world.stores.byName as Map<string, unknown>;
   const health = stores.get("Health") as HealthStore;
 
-  const transform = new LabTransformStore();
+  // The world's own `Transform` store (`task-15` Seam 1) — not a lab-local
+  // look-alike. `place()` is the store's declared write path: it sets `x`/`z`/
+  // `rotY` and maintains the `R-2.12` interpolation buffer in the same call,
+  // which is exactly what a seeded fixture position needs.
+  const transform = stores.get("Transform") as TransformStore;
   const renderRef = new SoAStore(["meshKind", "tint"]);
 
   for (const target of targets) {
@@ -232,11 +217,14 @@ function seedTargets(sim: Sim, targets: readonly LabTarget[]): void {
     // R-7.1: a fixture target starts at full health, so a hit is read as a hit.
     record.maxHealth = 100;
     record.health = 100;
-    transform.set(target.index, { x: target.x, y: 0, z: target.z, rotY: 0 });
+    transform.place(target.index, { x: target.x, z: target.z }, 0);
     renderRef.set(target.index, { meshKind: 1, tint: target.tint });
   }
 
-  stores.set("Transform", transform);
+  // `Transform` is NOT re-set here: the world already owns the real store, and
+  // overwriting it with a lab-local one is what broke the M2 labs once the drain
+  // began calling `place()` on it. Only `RenderReference` is lab-local, because
+  // no production module builds it yet.
   stores.set("RenderReference", renderRef);
 }
 
