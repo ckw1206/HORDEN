@@ -1191,22 +1191,26 @@ rather than by another instance fix.
   self-documenting reds** that name **three** blockers — **B1** the portal never accrues a charge
   tick; **B2** no boss encounter is ever started; **B3** Survival has no termination path — and
   their own words are *"The run does not hang and does not throw: it SILENTLY LOOPS."*
-  **All three statements are STALE, and the coordinator verified it.** B1 was **fixed by
-  `80486e9`** (`movement-system.ts:396` writes `run.playerX`; `stage-system.ts:179`: *"The path
-  was dead until B1 was fixed... Fixing the position lit it up"*). B2's three sub-claims are each
-  false — there are **two** `run.outcome` writers (neither at the cited `:511`), and
+  **B2's three sub-claims are each false, and B1's mechanism exists but DOES NOT FIRE under this
+  fixture.** B1: a writer exists (`movement-system.ts:396`, from `80486e9`) **but the fixture's
+  input tape is identically zero** (`classic-run.test.ts:93-95`), so it writes `0` over `0` and
+  **`portalChargeTicks` is still `0` after 9901 ticks** — B1's symptom, unchanged. **B1 is live in
+  this fixture.** B2's sub-claims are each — there are **two** `run.outcome` writers (neither at the cited `:511`), and
   `BossStartSystem` **is** registered in the production registry (`registry.ts:63,224`, order
   250, from `f1678e4`) and **does** consume the drain (`boss-start-system.ts:132`). The fixture
   message was last written at **`4e0f468` (11-01 10:30)** — **after both fixes landed** — and
   reflects neither. **So `BLK-C` ("enemies are never spawned") is not established either; only
-  the symptom is. Job 1 re-measures the cause at `ed930c7` from scratch, and the inherited
+  the symptom is — and the likeliest binding blocker is that the fixture drives no input at all.** Job 1 re-measures the cause at `ed930c7` from scratch, and the inherited
   diagnosis is the fifth stale enumeration in this project.**
 - **The class guard:** a green test over the store surface that **bites in both directions** and
   **states its coverage boundary**.
 - **`sim.hotPathAllocs` made real or deleted.** It is declared, initialised to `0`, and **never
   incremented — there is no `+=`, no `++` and no `set()` call anywhere in `src/`**
-  (`src/core/perf/perf-counters.ts:66,94,118,134,149,217,232` are the only non-comment mentions),
-  so `AGENTS.md` §4 has **no enforcement anywhere in this project**.
+  (`src/core/perf/perf-counters.ts:66,94,118,134,149,217,232` are the only non-comment mentions
+  **within `src/`**; **outside it, `tests/unit/spawn/stress-scene.ts:391` is an executable
+  `+= 0` and `stress-scene.test.ts:144` asserts `toBe(0)` against it — a test that cannot fail
+  while line 391 reads `+= 0`**), so `AGENTS.md` §4 has **no enforcement anywhere in this
+  project**.
 - **The enumeration:** the class's costumes, their live instances, and the count of false *"no
   remaining instances"* claims — **three, in M7 alone**.
 
