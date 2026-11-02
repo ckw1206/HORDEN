@@ -93,6 +93,18 @@ describe("writeTarget allocates nothing on the hot path (§4, 13 §6.1 rule 1)",
     expect(target.get(0)!.targetHandle).toBeGreaterThan(0);
   });
 
+  // **What this guard does and does not cover — measured, because the round-7
+  // review reported a read-half gap and the boundary matters.**
+  //
+  // COVERED: calling the store's public `get()` from `writeTarget` — the realistic
+  // revert — is caught. Verified: reverting to `target.get(index)` gives
+  // `expected 1 to be +0`, RED, then GREEN on restore.
+  //
+  // NOT COVERED: a revert that reaches a *different* store object than the one
+  // instrumented here (e.g. swapping in a raw `SoAStore` via a cast). That is not
+  // expressible in production code and no production path does it, so the residual
+  // gap is theoretical rather than live — but it is stated rather than left implied,
+  // because "the guard cannot fail" was this milestone's most expensive lesson.
   it("the counters detect the allocation (non-vacuous control)", () => {
     const { target, counters } = armedSim();
     // The shape that was live at `742bb0f`: `get` for the watermark, `set` for the
@@ -101,6 +113,31 @@ describe("writeTarget allocates nothing on the hot path (§4, 13 §6.1 rule 1)",
     void before;
     expect(counters.getCalls()).toBe(1);
     expect(counters.setCalls()).toBe(0);
+  });
+
+  // §6's "test both directions", applied to the accessor pair the fix introduced.
+  // The first version of `getField` checked occupancy BEFORE the field name, so a
+  // typo'd field returned `undefined` on an unoccupied slot while `setField` threw
+  // on the same mistake. The silent half is the dangerous one on this store: a
+  // mistyped "targetHandle" reads as "no target", and "no target" is a legal state,
+  // so nothing downstream can tell the mistake from the truth.
+  it("getField and setField are symmetric: BOTH throw on an undeclared field", () => {
+    const store = new SoAStore(["a"] as const);
+    const read = store as unknown as { getField(i: number, f: string): number | undefined };
+    const write = store as unknown as { setField(i: number, f: string, v: number): void };
+
+    // Unoccupied slot — the case where the ordering bug hid.
+    expect(() => read.getField(0, "nope")).toThrow(/not a declared field/);
+    expect(() => write.setField(0, "nope", 1)).toThrow(/not a declared field/);
+
+    // Occupied slot — both must still throw.
+    write.setField(0, "a", 1);
+    expect(() => read.getField(0, "nope")).toThrow(/not a declared field/);
+    expect(() => write.setField(0, "nope", 2)).toThrow(/not a declared field/);
+
+    // ...while a DECLARED field stays honest: absent is `undefined`, not a throw.
+    expect(read.getField(1, "a")).toBeUndefined();
+    expect(read.getField(0, "a")).toBe(1);
   });
 
   it("lockedAt still restarts on a target change and holds when unchanged (R-4.4)", () => {

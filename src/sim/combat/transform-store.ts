@@ -162,19 +162,20 @@ export class TransformStore {
    * interpolate against the *current* tick rather than the previous one.
    */
   moveTo(index: number, x: number, z: number): void {
-    const previous = this.store.get(index);
-    if (previous === undefined) return;
-    const row = this.rowScratch;
-    row.x = x;
-    row.z = z;
-    row.y = previous.y;
-    row.rotY = previous.rotY;
-    row.facingX = previous.facingX;
-    row.facingZ = previous.facingZ;
-    row.prevX = previous.prevX;
-    row.prevZ = previous.prevZ;
-    row.prevRotY = previous.prevRotY;
-    this.store.set(index, row);
+    // **Allocation-free, and that is the second fix to this method.** The first
+    // version discarded the AI's write (the frozen enemies, `5fc6147`); the version
+    // that fixed it read the previous row with `get()` to carry the unwritten
+    // columns forward — and `SoAStore.get` builds a fresh object per call. These run
+    // **per enemy per tick**, twice, so that was ~2 allocations per enemy per tick
+    // on the fixed-timestep hot path (`AGENTS.md` §4, `13` §6.1 rule 1), scaling with
+    // the enemy population. Measured by the M7 round-7 review: 817 allocations in 50
+    // ticks at 5 enemies, and still 87 with the ability path disarmed.
+    //
+    // `setField` writes one column with no row object, so the fix and the rule are
+    // now the same shape rather than two things that happen to coexist.
+    if (!this.store.has(index)) return;
+    this.store.setField(index, "x", x);
+    this.store.setField(index, "z", z);
   }
 
   /**
@@ -184,19 +185,9 @@ export class TransformStore {
    * reason.
    */
   setFacing(index: number, facingX: number, facingZ: number): void {
-    const previous = this.store.get(index);
-    if (previous === undefined) return;
-    const row = this.rowScratch;
-    row.x = previous.x;
-    row.z = previous.z;
-    row.y = previous.y;
-    row.rotY = previous.rotY;
-    row.facingX = facingX;
-    row.facingZ = facingZ;
-    row.prevX = previous.prevX;
-    row.prevZ = previous.prevZ;
-    row.prevRotY = previous.prevRotY;
-    this.store.set(index, row);
+    if (!this.store.has(index)) return;
+    this.store.setField(index, "facingX", facingX);
+    this.store.setField(index, "facingZ", facingZ);
   }
 
   /** The row for entity slot `index`, or `undefined` if the slot carries none. */

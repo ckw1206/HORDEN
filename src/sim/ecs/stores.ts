@@ -97,7 +97,17 @@ export class SoAStore<F extends string> {
    * Callers that must distinguish those two cases want `has` first.
    */
   getField(index: number, field: F): number | undefined {
-    if (!this.has(index)) return undefined;
+    // **The field check comes FIRST, and that ordering is the fix.** An earlier
+    // version tested `has(index)` first and returned `undefined` for an unoccupied
+    // slot — so `getField(0, "nonexistent")` on an empty store returned `undefined`
+    // instead of throwing, while `setField` threw on the same mistake. A typo'd field
+    // name was therefore a silent `undefined` on every read path and a loud error on
+    // the write path: the asymmetry is the defect, because the silent half is the one
+    // that produces a wrong number rather than a stack trace.
+    //
+    // The `Target` store is the reason this matters more than usual — a mistyped
+    // `"targetHandle"` reads as "no target", and "no target" is a legal state, so
+    // nothing downstream can tell the mistake from the truth.
     const column = this.columns.get(field);
     if (column === undefined) {
       throw new Error(
@@ -105,6 +115,7 @@ export class SoAStore<F extends string> {
           `(declared: ${this.fields.join(", ")})`,
       );
     }
+    if (!this.has(index)) return undefined;
     return column[index];
   }
 
