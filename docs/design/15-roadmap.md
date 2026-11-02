@@ -182,7 +182,7 @@ because "the design is progressing" and "there is something to open" are differe
 | **M2–M5** | **Yes — the feel-check harness (§11.3)** | **No — a lab, not a game** | The **§11.3 harness**: the milestone's own behaviour, drawn through `16` §5's placeholders, with damage numbers and hit flashes from `02` §8.2's `DamageDealt`. M2 shows the damage lab, M3 adds a real level-up offer, M4 the real archetypes and spawn director, M5 the run. **There is no menu, no HUD, no results screen and no win condition** — those are `08`'s and land at M7. A visitor is not shown it: it is dev-gated. |
 | **M6** | **Yes — moving 3D** | **Almost** | The M5 replay *renders*: rooms, enemies, VFX, damage numbers, camera. It is a **replay, not a game** — input is not wired to a controllable character yet. |
 | **M7** | **Yes — the game** | **Yes — first playable** | The real thing: menus, character select, HUD, level-up overlay, pause, results. **This is the first milestone a human can play end to end.** |
-| **M7.5** | **No change** | **No change — still not playable** | **Nothing new for a visitor.** M7.5 changes no surface: it makes a run reach a **terminal `RunResult`** (the fixtures name three blockers — B1 portal charge, B2 boss encounter, B3 Survival termination) and closes one defect class, so that **M7's gate becomes reachable**. **It is the milestone that makes M7 possible, not the one that delivers it** — a visitor sees exactly what they saw before, which is nothing, because M7 has not built its screens yet. |
+| **M7.5** | **No change** | **No change — still not playable** | **Nothing new for a visitor.** M7.5 changes no surface: it makes a run reach a **terminal `RunResult`** (the fixture's self-diagnosis names three blockers — B1 portal charge, B2 boss encounter, B3 Survival termination — **and all three are stale; see the §M7.5 deliverables**) and closes one defect class, so that **M7's gate becomes reachable**. **It is the milestone that makes M7 possible, not the one that delivers it.** ***[corrected 2026-11-02]* An earlier draft of this cell said "a visitor sees exactly what they saw before, **which is nothing**" — which contradicts the **M6 row immediately above**, where a visitor sees the M5 replay render: rooms, enemies, VFX, damage numbers, camera. The honest statement is that **M7.5 adds no surface on top of M6's**: a visitor sees exactly what they saw at M6 — the replay — and nothing more.*** |
 | **M8** | Yes | Yes + persistence | Adds Essence, permanent upgrades, unlocks, statistics that survive a reload. |
 
 *[revised 2026-10-30]* **The table above is amended from M2 onward by §11.3's feel-check
@@ -1322,12 +1322,17 @@ Two section citations were also wrong and are corrected: the fixture requirement
 ## 6. Dependency map and parallelism
 
 ```
-M⁻¹ ──► M0 ──► M1 ──┬──► M2 ──┬──► M3 ──┬──► M7 ──► (M7 exit)
+M⁻¹ ──► M0 ──► M1 ──┬──► M2 ──┬──► M3 ──┬──► M7 ──► M7.5 ──► (M7 exit)
                      │         │         └──► M4 ──► M5 ──┬──► M6
                      │         │                          └──► M8
                      │         └──► M5 ◄── M4 ────────────┘
                      └─────────────────────────► M5
 ```
+
+***[revised 2026-11-02]* `M7.5` is inserted on the `M3 → M7` branch, between M7 and M7's exit
+gate. It is a **bounded enabler, not a rung**: it makes M7's gate reachable and does not pass it,
+and it sits on no other branch. M7's own exit remains the `M7 ──► (M7 exit)` edge. This map was
+stale against §3.1's new row until this revision.***
 
 **Serialization points (a milestone that cannot start early):** M⁻¹, **M0 → M1**, and **M5 →
 M6/M7/M8**.
@@ -1518,13 +1523,22 @@ renumbered or reworded by this addition.**
 
 ### 11.1 The measured problem — seven milestones of unfelt work
 
-**Measured from this document, not asserted.** The ladder in §3.1 has ten rows — `M⁻¹`, `M0`
-… `M8` — and exactly **three** of them are playable by a human:
+**Measured from this document, not asserted.** The ladder in §3.1 covers **eleven milestones** —
+`M⁻¹`, `M0` … `M8` — in **eight table rows** (`M2–M5` is one combined row), and **exactly three**
+of them are playable by a human:
 
 ```
 M⁻¹  No       M0  No       M1  No    M2  No    M3  No
 M4   No       M5  No       M6  Almost  M7  YES   M8  YES + persistence
 ```
+
+***[corrected 2026-11-02]* This block said "§3.1 has **ten** rows — `M⁻¹`, `M0` … `M8`" and then
+enumerated eleven milestones, because `M2–M5` is a combined row and the sentence counted neither
+table rows nor milestones consistently. **It is corrected here rather than left, because
+`15` §M7.5's insertion added an eleventh row to §3.1 and a reader checking this self-count against
+the table would now find eight rows where it claims ten.** The distinction that matters is stated
+explicitly: **eleven milestones, eight table rows.** M7.5 is a milestone and a row, and its own
+§3.1 entry records that it changes nothing a visitor sees.***
 
 **Counting the gap: `M⁻¹`, `M0`, `M1`, `M2`, `M3`, `M4`, `M5` — seven milestones — precede the
 first human-playable moment at M7.** §3.1's own prose says it plainly ("a stakeholder opening
