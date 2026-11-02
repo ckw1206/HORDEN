@@ -84,7 +84,7 @@ overlap between two workers invisible (`15` §6, `15` §4.1).
   docs-only with no source tree and no browser evidence. If the sibling owns the M⁻¹ plan, this
   row's `Plan` cell is theirs to fill; **if no M⁻¹ plan is written, leave the cell reading
   `*(sibling worker)*` rather than deleting the row** — a missing ladder rung reads as an
-  oversight, and `15` §3's ladder has ten rows.
+  oversight, and `15` §3's ladder covers **eleven milestones** (`M⁻¹`, `M0`…`M8`) in **eight table rows**, `M2–M5` being one combined row. ***[corrected 2026-11-02]* This said "has ten rows", a count `15` §11.1 itself carried until it was corrected; **`M7.5`'s insertion added an eleventh milestone and an eighth row** (`M⁻¹`, `M0`, `M1`, `M2–M5`, `M6`, `M7`, `M7.5`, `M8` — `M2–M5` is combined). The milestone count and the row count are different numbers and this line had neither.***
 
 ## 4. Browser evidence — which milestones assert, and which capture
 
