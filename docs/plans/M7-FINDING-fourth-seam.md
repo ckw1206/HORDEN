@@ -110,3 +110,89 @@ one-line shape as Seam 2.
 
 **If the coordinator disagrees, the correct response is a review round on this finding, not a
 silent widening of M7's scope.**
+---
+
+## Addendum — the enumeration was short by more than one (measured at `8b8a384`)
+
+`task-15`'s three seams became four in the section above. Measured by a worker
+probing a live 600-tick Classic fixture, and independently confirmed by the seat,
+**there are five**, and the three that remain are mutually independent: closing any
+one of them alone flips nothing.
+
+| # | Seam | State |
+|---|---|---|
+| 1 | `Transform` store built | **landed** (`8e2f2f3`) |
+| 2 | `attachEnemy` production caller | **landed** (`8e2f2f3`) |
+| 3 | enemy attack driver | **landed** (`4d77a73`) |
+| 4 | `publishStartingLoadout` run-start caller | **landed** (`4d77a73`) |
+| 5 | the player's own firing path | in flight |
+| 6 | `unitsInProbe` returns a hardcoded `[]` | **not started** |
+| 7 | enemies are never spawned in the run | **not started** |
+
+### Seam 6 — the projectile probe cannot see anything
+
+`src/sim/systems/projectile-system.ts:130`:
+
+```ts
+function unitsInProbe(): ProbeUnit[] { return []; }
+```
+
+It takes **no parameters**, so it cannot depend on world state at all. Its
+docstring gives the precondition explicitly — *"At M2 there is no enemy capsule
+store (`Transform` + `Enemy`), so there are no unit entries to gather… **When M4
+lands the capsule store**, this resolver filters the grid's `queryRadius` result by
+faction"* — and **M4 landed**. The stated precondition is now false while the body
+is unchanged, so `stepProjectile` → `resolveUnitHits` iterates an empty list,
+`applyDamage` is never called, and **a player projectile passes through every enemy
+even when one is fired**. `worldHit()` at `:152` is likewise a bare `return false`.
+
+This is the same shape as seams 4 and 5: **a module that was complete against a
+milestone that has since arrived, and is now silently stale in the direction that
+makes the game not work.** It is also the reason "the projectile system exists"
+was true and useless at the same time.
+
+### Seam 7 — the run contains no enemies
+
+Measured on a live 600-tick Classic fixture: **0 enemies spawned**, no `Target`
+store present in `world.stores.byName`, and `bossEncountersFor(world).length === 0`.
+`tests/headless/classic-run.test.ts`'s own failure text records the same thing.
+
+### The fixture cannot fire, by construction
+
+Both terminal fixtures pass `creatureId: "fix_creature"`
+(`classic-run.test.ts:190,275,316`; `survival-run.test.ts:196,298,352`).
+`CREATURE_LOADOUT` declares `emberling`/`aquafin`/`thornback` only, so
+`publishStartingLoadout` correctly returns `null`, `world.slots` stays `null`, and
+`AbilitySystem` returns at its `slots === null` guard **before `planFires` is ever
+reached** — measured `world.slots = NULL`.
+
+**So a flawless firing path still fires zero times in both fixtures.** This is not
+a defect in seam 5; it is the fixture and the production content table disagreeing
+about which creatures exist. The `null` return is *correct* behaviour —
+`start-loadout-caller.ts`'s docstring explains that falling back to another
+creature's kit would be fake functionality (`AGENTS.md` §5) — and `bootstrap.ts`
+deliberately does not throw, because a throw made a headless world unbuildable.
+
+**Do not fix this by adding `fix_creature` to `CREATURE_LOADOUT`.** That is a
+test-only creature in a production content table, which is the same §5 violation
+from the other side. The fixture declares its own records (`creature()`,
+`ability()` in `tests/harness/content-fixture.ts`), so the loadout pairing belongs
+in the fixture's own content — or the fixtures should name a declared creature.
+**Either way it is an owner-facing decision and is raised, not silently taken.**
+
+### The generalisable finding
+
+**Four times in this milestone an enumeration was incomplete in the same
+direction** — the list of "what is missing" was shorter than the list of things
+that do not work, and each time the missing item was found only by *running the
+thing and measuring*, never by reading the plan:
+
+1. M6's headline: *"one missing store gates both damage directions."*
+2. `task-15`'s three seams: short by seam 4.
+3. The four-seam list: short by seams 5–7.
+4. The kickoff's Seam 3 note: conflated `src/sim/abilities/behaviors/` (zero
+   factories) with `src/sim/ai/behaviours/` (factories exist).
+
+A plan enumerates what was *noticed*. The measurement enumerates what is *true*.
+**Budget for the measurement, and treat any claim of the form "N seams remain" as
+a hypothesis with a counterexample waiting.**
