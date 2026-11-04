@@ -28,13 +28,30 @@
  */
 
 /**
- * `R-11.14` — the hard cap on **non-summon, non-boss** enemies alive at once.
+ * `R-11.14` — the hard cap on enemies alive at once, counted over the rows of
+ * the `Enemy` store.
  *
- * Counted by the `Enemy` component's `countsTowardConcurrency` flag (`06` §2.1):
- * player summons and bosses are outside it. At this cap the director spawns
- * nothing and its accumulator holds, clamped (`R-11.14`, `R-18.4`) — the
- * director defers; it does not queue past the backlog cap and does not drop
- * pending points.
+ * **How the count is actually produced** (`enemiesAlive`, `sim/spawn/spawn-drain`):
+ * it counts every row in the `Enemy` store. Summons stay outside it structurally —
+ * the `Summon` store is their only home (`R-5.16`) and no writer puts a summon
+ * into the `Enemy` store. **A materialised boss is no longer outside it:** since
+ * `R-12.1`'s materialisation gives a started boss its `Enemy` row
+ * (`sim/spawn/boss-materialisation`), a live gate boss is inside this count, so
+ * while one is alive the director may spawn one fewer enemy than the rule's
+ * qualifier allows. `AGENTS.md` §8: this is a design conflict, not a code fix to
+ * land silently — the options are recorded in
+ * `docs/evidence/M7.5/JOB2-F1-SENTINEL-AND-TEST-ADEQUACY.md` (F-6).
+ *
+ * **The `countsTowardConcurrency` flag is not the mechanism.** It is authored on
+ * every `EnemyDef` (`content/enemies/types.ts`, `true` for all five archetypes),
+ * but no counter reads it — `sim/spawn/caps.ts` documents that filtering is the
+ * **caller's** obligation and takes the count as a parameter. So the flag is
+ * authored-but-unconsumed data, and naming it as if it were enforced here would
+ * describe machinery that does not run (`AGENTS.md` §5).
+ *
+ * At this cap the director spawns nothing and its accumulator holds, clamped
+ * (`R-11.14`, `R-18.4`) — the director defers; it does not queue past the backlog
+ * cap and does not drop pending points.
  */
 export const MAX_ENEMIES_ALIVE = 250;
 

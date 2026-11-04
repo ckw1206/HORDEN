@@ -95,17 +95,20 @@
  * (`enemy-ai-core`'s `record.intent.attack`) that nothing reads. `DamageDealt`
  * events in a live 10000-tick Survival run: measured **0**.
  *
- * **So {@link playerIsDead} is correct, wired, and cannot fire in a live run
- * today.** It reads the player's `Health` row when one exists; none does, and the
- * function's answer is therefore `false` forever. That is reported as **PARTIAL**
- * in `docs/plans/m6-evidence/08-B3-REPORT.md`, not papered over: the module that
- * *decides* a run has ended is complete and tested both directions, and the
- * **damage source that would make it fire is a separate, unbuilt capability**
- * (`R-11.10`'s attack execution against a player entity that does not exist).
- * Inventing one here — spawning a player Health row with an invented maximum, or
- * wiring melee against a `NULL_HANDLE` — would be fake functionality
- * (`AGENTS.md` §5) and would make a run die for reasons the rulebook does not
- * describe.
+ * **At the time of that measurement {@link playerIsDead} was correct, wired, and
+ * could not fire.** Two changes since then, neither in this module: M6-CAPABILITY
+ * gave the run a real player entity (`sim/player/player-entity`), and M7.5 Job 1
+ * wired the damage→FSM bridge that lets enemies actually hit it — so the death
+ * path is now exercised by live driving (measured in
+ * `docs/evidence/M7.5/JOB1-DRIVING-TEST.md` §3: `EntityDied handle=1` at tick
+ * 6467). What that report's measurement then exposed was a **read-ordering**
+ * fault inside {@link playerDeathTick} — the row guard ran before the latch, so
+ * the `Player` row's despawn silenced the predicate 48 ticks before the `R-7.8`
+ * lockout expired, and no run could ever die. That ordering is fixed here (the
+ * latch is read first; see {@link playerDeathTick}); no rulebook value moved and
+ * no other module was touched. The `PARTIAL` note in
+ * `docs/plans/m6-evidence/08-B3-REPORT.md` describes the tree as M6-B3 measured
+ * it; it is kept for the record and is superseded by the two changes above.
  *
  * ## Determinism (`AGENTS.md` §4, R-18.9)
  *
@@ -170,40 +173,62 @@ export const PLAYER_DEATH_LOCKOUT_TICKS = Math.round(PLAYER_DEATH_LOCKOUT_S * TI
  * `R-7.8` — the tick by which a run in which the player has died must be in
  * `RUN_RESULTS`, or `null` when the player is alive (or has no health record).
  *
- * **Reads the `Health` store by the player's own handle.** There is no player
- * entity today (see the module header), so the handle lookup returns `undefined`
- * and this returns `null` — the honest "cannot have died" answer rather than a
- * `false` that happens to be right for the wrong reason. When the player entity
- * lands, this function needs no change: it already reads the store by handle.
+ * **When a latch is available it is read FIRST.** A death that has already been
+ * recorded is answered from the record, never from a handle: the `Player` row is
+ * despawned `R-7.6`'s `DEATH_DURATION_S = 0.4` s (24 ticks) after death, but the
+ * lockout runs `R-7.8`'s `PLAYER_DEATH_LOCKOUT_S = 1.2` s (72 ticks), so the row
+ * vanishes **48 ticks before** the predicate is allowed to answer `true`. A read
+ * ordered after the row guard discards the latch at the one moment it is
+ * load-bearing — the defect `docs/evidence/M7.5/JOB1-DRIVING-TEST.md` §3 measured,
+ * where every death left the run `RUN_ACTIVE`/`outcome=null` forever.
+ *
+ * The row guard stays exactly where the rule needs it — consult it only when no
+ * death has been recorded, where it answers the question it is for ("this world
+ * has no player **yet**") and not the different question "has the player died
+ * **already**". A world that never had a player never arms the latch, so it still
+ * answers `null` in both directions.
  *
  * @param world the world to read. Never mutated.
- * @returns the tick `RUN_RESULTS` becomes legal, or `null` if the player lives.
+ * @param latch the caller's {@link DeathLatch}, when it has one (production passes
+ *   `sim.terminationScratch`; a latchless call is a pure read only correct while
+ *   the row is alive).
+ * @returns the tick `RUN_RESULTS` becomes legal, or `null` if no death is known.
  */
 export function playerDeathTick(world: RunWorld, latch?: DeathLatch): number | null {
-  const handle = playerHandle(world);
-  if (handle === undefined) return null;
-
-  const record = healthRecordFor(world, handle);
-  if (record === undefined) return null;
-
-  // `R-7.8` reads "the player's health reaches 0".
-  const reachedZero = record.health <= 0;
-
   if (latch !== undefined) {
-    // `R-7.6`: "The same tick `health ≤ 0` is first observed, `EntityDied` fires."
-    // That word **first** is why the origin must be latched and not re-derived:
-    // `dyingUntilTick` is re-armed by `HealthSystem` on every tick the entity
-    // stays at ≤ 0 past its window (measured: it advanced 224 → 299 across 75
-    // ticks in a live fixture run), so deriving the lockout from it makes the
-    // deadline wander and the run never ends.
-    if (reachedZero && latch.diedAtTick < 0) latch.diedAtTick = world.tick;
-    if (latch.diedAtTick < 0) return null;
-    return latch.diedAtTick + PLAYER_DEATH_LOCKOUT_TICKS;
+    // First: the record, if death has been observed at all. This is what survives
+    // the despawn.
+    if (latch.diedAtTick >= 0) return latch.diedAtTick + PLAYER_DEATH_LOCKOUT_TICKS;
+
+    // Nothing recorded yet, so the row guard is the right gate — the world may
+    // genuinely have no player to observe yet, which must not read as a death.
+    const handle = playerHandle(world);
+    if (handle === undefined) return null;
+    const record = healthRecordFor(world, handle);
+    if (record === undefined) return null;
+
+    // `R-7.8` reads "the player's health reaches 0".
+    if (record.health <= 0) {
+      // `R-7.6`: "The same tick `health ≤ 0` is **first** observed, `EntityDied`
+      // fires." That word *first* is why the origin is latched here and never
+      // re-derived: `dyingUntilTick` is re-armed by `HealthSystem` every tick the
+      // entity sits at ≤ 0 past its window (measured: 224 → 299 across 75 ticks),
+      // and deriving the lockout from it makes the deadline wander.
+      latch.diedAtTick = world.tick;
+      return latch.diedAtTick + PLAYER_DEATH_LOCKOUT_TICKS;
+    }
+    return null;
   }
 
-  // No latch available (a pure read). Fall back to `R-7.6`'s `DYING` clock, which
-  // is only correct while the window is still armed and before it is re-armed.
-  if (!reachedZero) return null;
+  // No latch available (a pure read). The row must be alive for this path to
+  // answer at all; fall back to `R-7.6`'s `DYING` clock, which is only correct
+  // while the window is still armed and before it is re-armed.
+  const handle = playerHandle(world);
+  if (handle === undefined) return null;
+  const record = healthRecordFor(world, handle);
+  if (record === undefined) return null;
+  if (record.health > 0) return null;
+
   const dyingUntil = record.dyingUntilTick;
   if (dyingUntil < 0) return world.tick + PLAYER_DEATH_LOCKOUT_TICKS;
   return dyingUntil - DEATH_DURATION_TICKS + PLAYER_DEATH_LOCKOUT_TICKS;

@@ -101,7 +101,7 @@ export interface FightCounters {
   readonly runTimeS: number;
   /** Whole ticks stepped. */
   readonly tick: number;
-  /** `R-11.14`: non-summon, non-boss enemies alive. */
+  /** `R-11.14`: enemy rows alive (summons out per `R-5.16`, materialised boss in per `R-12.1`). */
   readonly enemiesAlive: number;
   /** `R-11.14`: `MAX_ENEMIES_ALIVE`, the cap the count is held at. */
   readonly maxEnemiesAlive: number;
@@ -207,8 +207,9 @@ export function seededMix(
  * Build the fight scene: a real `createSim`, a real director, and a seeded arena
  * holding `13` §10's mix at `MAX_ENEMIES_ALIVE`.
  *
- * **Seeded setup, not a shortcut.** The enemies are ordinary non-summon, non-boss
- * entities carrying a `Transform` and a `RenderReference`, exactly the fixture
+ * **Seeded setup, not a shortcut.** The enemies are ordinary `Enemy`-row entities
+ * — not summons (`R-5.16` keeps them in the `Summon` store) and no materialised
+ * boss — carrying a `Transform` and a `RenderReference`, exactly the fixture
  * class `15` §3.2 permits (*"spawning a specific elite by fixture is legal"*). The
  * director is asked to spawn into the saturated arena on every tick, so the scene
  * exercises `R-11.14`'s deferral path rather than bypassing it.

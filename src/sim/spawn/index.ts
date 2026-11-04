@@ -55,6 +55,19 @@ export {
   bossDifficultyFrom,
 } from "./boss-invocation";
 
+// M7.5 Job 1: **the missing caller that materialises a started boss as an
+// entity** (`R-12.1`, `R-16.7`). The wave-enemy path (`./spawn-drain`) already
+// wrote `Enemy`/`Transform`/`Health` rows for director spawns and no equivalent
+// step ever ran for the boss handle, so the gate boss had no rows, was not in the
+// spatial grid, could not be targeted and could not be damaged. This is the same
+// materialisation, for the boss handle — not a second entity-allocation path.
+// `bossArchetypeCode` was deleted in the F-1 fix round: it returned a `BOSS_DEFS`
+// index, which is a different catalogue's namespace from the one the `Enemy`
+// store's `archetypeId` column is resolved against. The boss now writes the
+// store's own `NO_ARCHETYPE_CODE` sentinel.
+export { bossSpawnAnchorFor, materialiseBossEntity } from "./boss-materialisation";
+export type { BossMaterialisationResult, BossMaterialisationWorld } from "./boss-materialisation";
+
 export {
   stepWaveClock,
   stepSurvivalEliteWindow,

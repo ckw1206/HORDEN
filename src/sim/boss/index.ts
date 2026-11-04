@@ -59,6 +59,12 @@ export {
 } from "./boss-damage-rules";
 export type { BossDamageProfile, BossFsmStateLike } from "./boss-damage-rules";
 
+// M7.5 Job 1's boss bridge (`R-12.1`, `R-12.2`, `R-12.10`, `R-8.11`). The write
+// that makes `gateBossDefeated` reachable, reusing the pipeline rather than
+// adding a second damage path.
+export { applyBossDamagePolicy, recordBossDamage } from "./boss-target-damage";
+export type { BossTargetEncounter, BossTargetInstance } from "./boss-target-damage";
+
 export { bossDamageMult, bossHealthMult, scaleBossStats } from "./boss-scaling";
 export type { ScaledBossStats } from "./boss-scaling";
 

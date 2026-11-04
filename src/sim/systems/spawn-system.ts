@@ -148,7 +148,8 @@ const worldView = {
 const DIFFICULTY_SETTING_DEFAULT: DifficultyInputs["setting"] = "normal";
 
 /**
- * Live, non-summon, non-boss enemies — the `R-11.14` concurrency count.
+ * Live enemies — the `R-11.14` concurrency count, read as `Enemy`-store rows
+ * (summons structurally out, `R-5.16`; a materialised boss in, `R-12.1`).
  *
  * # THIS IS NOW A REAL COUNT — and the ORDER below 300 is what makes it current
  *
@@ -177,11 +178,22 @@ const DIFFICULTY_SETTING_DEFAULT: DifficultyInputs["setting"] = "normal";
  * over until entities die. That is `R-11.14`-conformant (nothing spawns) and is
  * stated here rather than implied by "holds the cap".
  *
- * **What this counter does NOT include**, per the rule's own qualifier
- * (`content/balance/caps.ts:34`): **bosses and summons**. A boss is `Boss`-stored
- * (`R-12.1`) and a summon is `Summon`-stored (`R-5.16`), so neither is a row in
- * the `Enemy` store and neither can be counted here — structural, not a filter
- * that could be forgotten.
+ * **What this counter does, stated as the code does it.** It is the number of
+ * rows in the `Enemy` store (`enemiesAlive`), so **summons are excluded
+ * structurally** — a summon lives only in the `Summon` store (`R-5.16`) and no
+ * writer gives it an `Enemy` row — while **a materialised boss is included**:
+ * `R-12.1`'s materialisation (`sim/spawn/boss-materialisation`, M7.5 Job 1) writes
+ * the started boss the same rows a wave enemy gets, so from the gate tick the boss
+ * occupies one slot of `MAX_ENEMIES_ALIVE`'s 250.
+ *
+ * The earlier wording here said the opposite — *"neither is a row in the `Enemy`
+ * store … structural, not a filter that could be forgotten."* That held while a
+ * boss had no `Enemy` row, which is precisely the structure M7.5's materialisation
+ * removed, so it is corrected rather than kept (`AGENTS.md` §5: a code change that
+ * contradicts the prose is a bug, and the prose amendment belongs to the change
+ * that caused it). What it costs, and the two ways it could be closed, are
+ * recorded in `docs/evidence/M7.5/JOB2-F1-SENTINEL-AND-TEST-ADEQUACY.md` (F-6).
+ * Choosing between them is an owner call, not this module's (§8).
  */
 function concurrentEnemiesAlive(sim: Sim): number {
   return enemiesAlive(sim.world);

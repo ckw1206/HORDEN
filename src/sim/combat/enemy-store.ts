@@ -71,6 +71,45 @@ export type EnemyRow = Record<(typeof ENEMY_STORE_FIELDS)[number], number>;
 export const ENEMY_FACTION_HOSTILE = 0;
 
 /**
+ * The `Enemy` store's `archetypeId` column value for **"this entity has no enemy
+ * archetype"** — declared here because this module owns the row shape
+ * ({@link ENEMY_STORE_FIELDS}), so a sentinel for one of its columns belongs to
+ * the owner and not to whichever writer needed it (`AGENTS.md` §1).
+ *
+ * **Why `-1`, not invented.** Both consumers of the column already use it as
+ * their own "nothing here" value before ever consulting a table:
+ * `projectile-system.ts:253` (`row["archetypeId"] ?? -1`) and
+ * `enemy-attack-system.ts:160` (`store?.get(slot)?.["archetypeId"] ?? -1`). The
+ * value therefore already means "no archetype code" on both read paths; naming it
+ * here gives that existing meaning one declaration site instead of two literals.
+ *
+ * **What it does to each consumer, and why that is the intended outcome.** It is
+ * outside `ENEMY_DEFS`' index range, so a table lookup yields `undefined` and each
+ * consumer falls into the fallback it already documents:
+ * - `archetypeCapsuleRadius` (`projectile-system.ts:268-271`) takes its
+ *   *"unknown index falls back to the projectile probe radius rather than to an
+ *   invented enemy size"* branch;
+ * - `ATTACK_ROWS[archetypeCodeOf(...)]` (`enemy-attack-system.ts:266-267`) takes
+ *   its `row === undefined` branch and skips the slot.
+ *
+ * **Who writes it.** A materialised boss (`sim/spawn/boss-materialisation`). A
+ * boss is authored in `BOSS_DEFS`, not `ENEMY_DEFS`, so no `ENEMY_DEFS` index can
+ * name it; writing a `BOSS_DEFS` index here would alias an unrelated enemy — a
+ * Guardian at index 0 would read as `basic_crawler`, whose capsule radius is 0.4 m
+ * against the Guardian's authored 1.6 m. `R-12.1` gives the boss its rows without
+ * giving it an enemy archetype, and this value is what says so truthfully.
+ *
+ * **Do not conflate it with `NULL_ARCHETYPE_ID` (`sim/spawn/null-archetype`).**
+ * That is a content-level `EnemyDefId` — a *string* — naming a draw that found
+ * nothing eligible, and it belongs to the spawn director's namespace; this is a
+ * **numeric column value** meaning "this entity has no enemy archetype", and it
+ * belongs to the row shape declared here. Different type, different owner,
+ * different question; merging them would make a numeric store column carry a
+ * string id.
+ */
+export const NO_ARCHETYPE_CODE = -1;
+
+/**
  * The `Enemy` store (`02` §4.4). One instance per world, built into
  * `world.stores.byName` by {@link createM2ComponentStores}, so the spawn drain
  * and the `R-16.5` fold read **the same** instance — no component store is

@@ -61,13 +61,20 @@
  * `Health` store's own record is created by its `recordFor` and mutated through
  * the component's declared fields.
  *
- * **`R-11.14` — what the count includes, and why that is structural.** The
- * counter counts **non-summon, non-boss** enemies, which is the rule's own
- * qualifier (`content/balance/caps.ts:34`: *"player summons and bosses are outside
- * it"*). This is not a filter that could be forgotten: summons live in the
- * `Summon` store (`R-5.16`) and bosses in the `Boss` store (`R-12.1`), so
- * {@link enemiesAlive} cannot see either. Counting them would report a population
- * larger than the cap governs and stop the director early.
+ * **`R-11.14` — what the count includes.** It is the `Enemy` store's row count, so
+ * summons are outside it structurally: they live in the `Summon` store (`R-5.16`)
+ * and nothing in this tree gives one an `Enemy` row, which is the part of the
+ * rule's *non-summon, non-boss* qualifier that remains a property of the store set
+ * rather than of a filter. **A boss is no longer outside it.** M7.5 Job 1 gave a
+ * started boss its `Enemy` row (`sim/spawn/boss-materialisation`), so while a gate
+ * boss is alive `enemiesAlive` includes it and the director may spawn one fewer
+ * enemy than the qualifier allows — a one-unit divergence against a cap of 250,
+ * stated rather than measured away. The earlier sentence here claimed bosses were
+ * invisible to the counter "structural[ly]", which was true only while a boss had
+ * no row; §5 makes that claim the materialisation's to retire, so it is retired
+ * here instead. Both ways to close it (honour the authored `countsTowardConcurrency`
+ * flag in the count, or accept the boss inside it) are owner calls, logged in
+ * `docs/evidence/M7.5/JOB2-F1-SENTINEL-AND-TEST-ADEQUACY.md` (F-6).
  */
 
 import { idx, type EntityHandle } from "@/core/ecs";
@@ -381,8 +388,17 @@ export function createSpawnDrainScratch(world?: SpawnDrainWorld): SpawnDrainScra
 }
 
 /**
- * `R-11.14` — the world's live **non-summon, non-boss** enemy count, read off the
- * `Enemy` store.
+ * `R-11.14` — the world's live `Enemy`-store population, counted as one per row.
+ *
+ * **Read it as the row count it is.** `R-11.14`'s qualifier says *non-summon,
+ * non-boss*, and for summons that is still structural: nothing this tree writes
+ * puts a summon in the `Enemy` store (`R-5.16` keeps them in `Summon`). For
+ * bosses it is **no longer** structural — since M7.5 Job 1 a started boss gets an
+ * `Enemy` row from `boss-materialisation`, so a live gate boss is inside this
+ * number. The wording here previously claimed both exclusions were structural;
+ * that claim was retired with the row it described, and the divergence is logged
+ * for the owner in `docs/evidence/M7.5/JOB2-F1-SENTINEL-AND-TEST-ADEQUACY.md`
+ * (F-6) rather than papered over here.
  *
  * A world with no `Enemy` store reads `0`, which is the honest answer ("no enemy
  * population") rather than a fabricated number.

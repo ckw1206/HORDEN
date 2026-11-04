@@ -59,6 +59,11 @@ import { playerHandleOf } from "@/sim/player";
 import { requireRegion } from "@/content/maps/verdant_wilds";
 import { difficulty } from "../spawn";
 import { bossToStart, gateBossForKind } from "../spawn/boss-invocation";
+// M7.5 Job 1: the boss's entity materialisation (`R-12.1`, `R-16.7`). Imported
+// from its own module, not the `sim/spawn` barrel: `sim/spawn/index.ts` is the
+// spawn director's public entrypoint and this system already reaches its two
+// siblings directly, so the barrel would add an edge this file does not need.
+import { materialiseBossEntity } from "../spawn/boss-materialisation";
 import { drainSpawnRequests } from "../spawn/spawn-drain";
 import type { Sim } from "../bootstrap";
 import { phaseMask, type SystemDef } from "./system-def";
@@ -167,6 +172,46 @@ export const BossStartSystem: SystemDef = {
     // — a world built without `bootstrapSim` (a bare test world). It is the
     // reserved index no entity occupies, so it cannot be mistaken for a real one.
     const playerHandle = playerHandleOf(sim.world) ?? NULL_HANDLE;
-    startBossEncounter(sim.world, def, bossDifficulty(sim), playerHandle, bossHandle);
+    const encounter = startBossEncounter(
+      sim.world,
+      def,
+      bossDifficulty(sim),
+      playerHandle,
+      bossHandle,
+    );
+
+    // --- Step 3 (M7.5 Job 1): materialise the boss as a REAL ENTITY. ----------
+    // **This is the caller that was missing.** `startBossEncounter` binds the
+    // encounter into the `Boss` store and writes nothing else; without the three
+    // entity rows below the boss is absent from the spatial grid (no `Transform`),
+    // dropped by `TargetingSystem`'s `Enemy`-store filter, and undamageable
+    // (`DamageSystem` applies through `Health`). Measured at the gate before this
+    // step existed: `healthRow=undefined transformRow=undefined enemyRow=undefined`,
+    // `grid within cinderBolt range 16: 0 entries`, `fsmHealth` frozen at
+    // `6844.375000000001` for 20,000 ticks. See `sim/spawn/boss-materialisation`.
+    //
+    // It runs **here, after** `startBossEncounter`, because the `Health` row is
+    // seeded from the encounter's own `R-12.11`-scaled `maxHealth` — the scaled
+    // number does not exist until the encounter has been constructed, and reading
+    // `def.baseMaxHealth` instead would be a second, unscaled declaration of the
+    // boss's HP that disagrees with the FSM on the first tick.
+    //
+    // The handle is the one allocated above (`R-16.7`): materialisation writes
+    // rows at that slot and never allocates, so one index holds one boss.
+    //
+    // The position is `R-11.15`'s own anchor fallback (`sim/spawn/boss-materialisation`),
+    // so it is placed against the region's authored `spawnAnchors` from the
+    // player's position — read here from `world.progression.playerX/Z`, the same
+    // mirror `stage-system`'s `playerPositionFor` reads and the only writer of
+    // which is `PlayerMovementSystem@100`.
+    materialiseBossEntity(
+      sim.world,
+      bossHandle,
+      def,
+      encounter,
+      region,
+      sim.world.progression.playerX,
+      sim.world.progression.playerZ,
+    );
   },
 };

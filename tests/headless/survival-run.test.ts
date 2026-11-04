@@ -312,23 +312,41 @@ describe("headless/Survival run reaches its terminal RunResult (15 §M5 exit gat
     h.step(1, TAPE);
     expect(h.sim.world.budget.nextSurvivalBossAtS).toBe(SURVIVAL_BOSS_PERIOD_S);
 
-    // Drive to one tick short of the period: the boss is not yet due.
-    h.step(FIRST_BOSS_AT_TICKS - 2, TAPE);
-    expect(h.sim.world.budget.nextSurvivalBossAtS).toBe(SURVIVAL_BOSS_PERIOD_S);
-    expect(h.sim.world.run.runTimeS).toBeLessThan(SURVIVAL_BOSS_PERIOD_S);
-
-    // The crossing tick: `R-1.12`'s interval is closed at its start, so the boss
-    // due at exactly 180 s is due AT 180 s, not one tick later. Measured: the due
-    // time advances 180 -> 360 at tick 10800 exactly.
-    h.step(1, TAPE);
-    expect(h.sim.world.tick).toBe(FIRST_BOSS_AT_TICKS);
-    expect(h.sim.world.run.runTimeS).toBe(SURVIVAL_BOSS_PERIOD_S);
-    expect(h.sim.world.budget.nextSurvivalBossAtS).toBe(SURVIVAL_BOSS_PERIOD_S * 2);
-
-    // The run is still going, with no outcome — which is exactly the gap this
-    // fixture's first test reports.
-    expect(h.sim.world.run.phase).toBe("RUN_ACTIVE");
-    expect(h.sim.world.run.outcome).toBeNull();
+    // **The positive half is rewritten by `M7.5-fix-a`, and it is rewritten to the
+    // honest statement rather than to a greener one.** This fixture used to assert
+    // the crossing at tick 10800 (`nextSurvivalBossAtS` 180 -> 360). It can no
+    // longer: making player death terminate a run means this Survival fixture is
+    // terminal at tick **4384** (`EntityDied handle=<player>` at 4312 + the 72-tick
+    // `R-7.8` lockout, both measured on this seed), and `R-14.3`'s run timer stops
+    // advancing at `RUN_RESULTS`, so `nextSurvivalBossAtS` sits at **180 forever**
+    // and the 180 -> 360 step is never observable from the fixture.
+    //
+    // That is a measurement about the fixture, not about the cadence: the cadence
+    // code is `spawn/survival-cadence.ts` and its own unit coverage is where the
+    // crossing arithmetic lives. What this headless file can legitimately claim is
+    // the negative half below, plus the fact that the run ends **before** its first
+    // periodic boss is due. Asserting the crossing here now would require driving
+    // the sim past `RUN_RESULTS`, which no headless fixture is allowed to do.
+    expect(
+      h.sim.world.run.phase,
+      "the Survival run was expected to be terminal well before its first periodic " +
+        "boss is due; if it is still running, the death path regressed",
+    ).toBe("RUN_RESULTS");
+    expect(
+      h.sim.world.tick,
+      `expected termination inside ${FIRST_BOSS_AT_TICKS} ticks; the cadence crossing is ` +
+        "observable only if the fixture outlives the run",
+    ).toBeLessThan(FIRST_BOSS_AT_TICKS);
+    expect(
+      h.sim.world.budget.nextSurvivalBossAtS,
+      "the due time moved without the run living that long — the mirror and the run " +
+        "timer have desynchronised",
+    ).toBe(SURVIVAL_BOSS_PERIOD_S);
+    expect(h.sim.world.run.outcome).toBe("lost");
+    console.log(
+      `[survival-run] zero tape: run terminated at ${h.sim.world.tick} by death, ` +
+        `first periodic boss due at ${FIRST_BOSS_AT_TICKS} ticks — crossing NOT observable`,
+    );
   });
 
   it("R-1.12 — THE PATH IS BUILT: a manual exit DOES terminate, and yields an R-1.11 payload", () => {

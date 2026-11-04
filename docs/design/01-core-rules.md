@@ -597,7 +597,9 @@ _Why: staggering avoids a single-tick think spike with 250 enemies alive._
 **R-11.13 — Spawn rate formula.** `spawnBudgetRate(t) = SPAWN_BASE_RATE × D` with `SPAWN_BASE_RATE = 1.5` points/s (so at `D = 1`, 1.5 points/s ≈ one basic enemy per 0.67 s). `D` is R-11.5. The accumulator is clamped to `SPAWN_BUDGET_BACKLOG_MAX = 20` points; excess is discarded (never banked past the cap).
 _Why: backlog cap bounds a post-pause burst; it is the spawn analogue of the accumulator clamp in R-14.2._
 
-**R-11.14 — Hard caps.** `MAX_ENEMIES_ALIVE = 250` (non-summon, non-boss). When at cap, no spawns occur and the accumulator holds (clamped). Pool capacity `POOL_ENEMY_CAPACITY = 320`. `MAX_PROJECTILES_ALIVE = 900`; at cap, new projectile spawns are dropped (oldest player-faction projectile is not recycled — new spawn is simply dropped) and the event is counted for profiling.
+**R-11.14 — Hard caps.** `MAX_ENEMIES_ALIVE = 250`, counted over the rows of the `Enemy` store: summons stay outside it (`R-5.16` excludes them and they take no `Enemy` row), while a materialised boss is inside it — the moment `R-1.8`'s gate encounter is materialised the boss takes an `Enemy` row of its own, so `R-12.1`'s single-entity encounter occupies one of the 250. When at cap, no spawns occur and the accumulator holds (clamped). Pool capacity `POOL_ENEMY_CAPACITY = 320`. `MAX_PROJECTILES_ALIVE = 900`; at cap, new projectile spawns are dropped (oldest player-faction projectile is not recycled — new spawn is simply dropped) and the event is counted for profiling.
+_Why this reads as a count and not as a qualifier: the parenthetical this replaced read *"non-summon, non-boss"*. That was true of the count only while a boss had no `Enemy` row, and M7.5 Job 1 gave a started boss one (`sim/spawn/boss-materialisation`), which is exactly the case `AGENTS.md` §5 describes — a code change that contradicts the docs. This line is that change's doc amendment, landed on the change that caused it. **No value here moves**: the ID is unchanged, the cap is still 250, the pool is still 320, the projectile cap is still 900, and the summons exclusion is untouched. What changed is the boss's half of the qualifier._
+_The alternative reading — a count that honours the `countsTowardConcurrency` flag authored on every `EnemyDef`, which would put the boss back outside the 250 — is a design change, not a wording one: no counter reads that flag today, so honouring it means changing the count's own module and re-deriving `R-16.5`'s state hash. It is recorded as an **open gap for the owner**, not silently adopted, in `docs/evidence/M7.5/JOB2-F1-SENTINEL-AND-TEST-ADEQUACY.md` (F-6)._
 
 **R-11.15 — Spawn placement.** A spawn picks a `spawnAnchor` or a ring position:
 - **Ring spawn** (default): a point at distance `SPAWN_RING_MIN_M = 18.0` to `SPAWN_RING_MAX_M = 30.0` m from the player, uniformly random in angle (stream `STREAM_SIM`), rejected if inside an obstacle or outside arena bounds; up to `SPAWN_PLACEMENT_MAX_TRIES = 8` tries, after which the anchor list is used.
@@ -633,6 +635,21 @@ Elite type selection is deterministic and total:
 | `elite_stormshell` | fixed-stat elite | absolute values in its record's `baseStatOverride`, then scaled by `D` (R-11.6) | `ELITE_STORMSHELL_WEIGHT = 40` |
 
 _Why: R-11.1 counts two elite **types** while R-11.3 constrains how an elite **composes**; those are orthogonal and were never in conflict. What was missing is this rule — the selection path that makes the count reachable. The rulebook previously asserted the count without any rule able to produce the second type._
+
+**R-11.21 — Anchor placement for a one-shot spawn.** `R-11.15`'s anchor branch names the *nearest* ranked `spawnAnchor` to the player within `SPAWN_ANCHOR_MAX_M`, gives the floor as unconditional (*"Never spawn within `SPAWN_MIN_PLAYER_DIST_M = 15.0` m of the player"*), and gives the recovery as *"the spawn is skipped this tick (R-18.3)"*. **That recovery assumes a spawn that retries**: the director's spawn runs every tick, so a skipped placement is retried on the next one.
+
+**A one-shot spawn has no next tick.** A gate boss is materialised on exactly one tick — `R-1.8` gives one gate one encounter, and the encounter store is the guard that makes the start once per encounter. When such a spawn's nearest eligible anchor falls inside the floor, "skip this tick" does not defer the placement; it **cancels** it, and the boss is materialised with no position: absent from the spatial grid, unreachable by the player, and `R-1.8`'s gate can never open.
+
+This rule fixes that case. For a spawn that will not be retried, the anchor search **continues past a floor-violating anchor** and selects the nearest remaining anchor that:
+
+- lies within `SPAWN_ANCHOR_MAX_M` of the player (`R-11.15`'s own window, unchanged); and
+- clears `SPAWN_MIN_PLAYER_DIST_M` (`R-11.15`'s floor, **unchanged and never waived**).
+
+If no anchor satisfies both, the placement still fails and the spawn is skipped as `R-11.15` states — the search continues, but the floor is never crossed to satisfy it. Selection remains the *nearest* qualifying anchor, with an exact tie resolving to the lower-ranked one, so the choice is a pure function of the authored anchor set and the player's position with no RNG and no sort.
+
+_Why: this is a rulebook silence, not a contradiction (`AGENTS.md` §8). Measured at region 2's gate, the player stands at `(23.379, −23.379)`, whose **nearest** anchor `(30, −10)` is `14.92` m away — inside the 15 m floor. Under a strict nearest-only reading the Guardian would be materialised with no `Transform` row and the run would stall in `GATE_ENCOUNTER` forever. The departure from the director path is exactly one step — the search does not stop at the first rejected anchor — which is precisely the retry a one-shot caller cannot perform. No constant changes, no cap is raised, and the floor is absolute in both readings._
+
+_This rule adds no new constant and does not restate any existing value. It applies to any spawn the design does not retry; today that is `R-1.8`'s gate-boss materialisation, and the director's own `R-11.15` path is unchanged by it._
 
 ---
 

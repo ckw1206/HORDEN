@@ -253,6 +253,78 @@ describe("R-7.8 — the death lockout constant and the death predicate", () => {
     );
   });
 
+  it("R-7.8/R-1.11(b) — a DESPAWNED, previously-dead player still terminates the run at the lockout tick", () => {
+    // M7.5-fix-a's positive direction. The defect: `R-7.6` despawns the player's
+    // `Player` row `DEATH_DURATION_S = 0.4` s (24 ticks) after death, while
+    // `R-7.8`'s lockout runs `PLAYER_DEATH_LOCKOUT_S = 1.2` s (72 ticks). The old
+    // read order consulted the row BEFORE the latch, so for 48 ticks the predicate
+    // answered `null` although the record said death — and `R-1.11(b)` could never
+    // fire (measured: `phase=RUN_ACTIVE`, `outcome=null` past 140,000 ticks;
+    // `docs/evidence/M7.5/JOB1-DRIVING-TEST.md` §3). The baseline produces no
+    // `RUN_RESULTS` here at all, so every assertion below is unreachable before
+    // the fix.
+    const h = liveRun(200);
+    const row = installSyntheticPlayer(h);
+    row.health = 0;
+    row.dyingUntilTick = h.sim.world.tick + 24;
+
+    // First observation is the very next tick's pass — the latched origin.
+    const observedAt = h.sim.world.tick + 1;
+    h.step(1);
+    expect(h.sim.terminationScratch.diedAtTick).toBe(observedAt);
+    expect(h.sim.world.run.phase).toBe("RUN_ACTIVE");
+
+    // `R-7.6`'s despawn, simulated where this harness can: the `Player` store
+    // drops to zero rows. (The real run does exactly this at death+24 — measured
+    // `EntityDespawned handle=1` in the driving trace.) From here the handle is
+    // GONE, and this is the window the old guard answered `null` in.
+    (h.sim.world.stores.byName as Map<string, unknown>).set("Player", {
+      forEachRow: () => {},
+    });
+    // The predicate answers from the RECORD now, not from a handle: the deadline
+    // is still exactly `observedAt + 72`, and the conjunction's other half says
+    // NOT dead yet.
+    expect(playerDeathTick(h.sim.world, h.sim.terminationScratch)).toBe(
+      observedAt + PLAYER_DEATH_LOCKOUT_TICKS,
+    );
+    expect(playerIsDead(h.sim.world, h.sim.terminationScratch)).toBe(false);
+
+    // NOT BEFORE the lockout: step to observedAt + 71 with the row still gone.
+    const nowTick = h.sim.world.tick;
+    h.step(observedAt + PLAYER_DEATH_LOCKOUT_TICKS - 1 - nowTick);
+    expect(h.sim.world.tick).toBe(observedAt + PLAYER_DEATH_LOCKOUT_TICKS - 1);
+    expect(h.sim.world.run.phase).toBe("RUN_ACTIVE");
+    expect(h.sim.world.run.outcome).toBeNull();
+    expect(h.drainEvents().filter((e) => e.kind === "RunEnded")).toHaveLength(0);
+
+    // AT the lockout tick: death is answered from the record and the run ends.
+    h.step(1);
+    expect(h.sim.world.tick).toBe(observedAt + PLAYER_DEATH_LOCKOUT_TICKS);
+    expect(h.sim.world.run.phase).toBe("RUN_RESULTS");
+    expect(h.sim.world.run.outcome).toBe("lost");
+    const ended = h.drainEvents().filter((e) => e.kind === "RunEnded");
+    expect(ended).toHaveLength(1);
+    expect(ended[0]).toMatchObject({ outcome: "failure" });
+  });
+
+  it("R-1.11(b) — THE OTHER DIRECTION: a world that never had a player never reports a death", () => {
+    // A bare fixture world never had a player and never latched one, so the latch
+    // must stay at -1 and the row guard (kept for exactly this question) must keep
+    // answering `null` — "no player YET" is not "died ALREADY". Without this
+    // direction, a latch-first read that simply ignored the guard would pass the
+    // test above and kill every not-yet-spawned run.
+    const h = liveRun(200);
+    (h.sim.world.stores.byName as Map<string, unknown>).delete("Player");
+    expect(playerDeathTick(h.sim.world, h.sim.terminationScratch)).toBeNull();
+    expect(playerIsDead(h.sim.world, h.sim.terminationScratch)).toBe(false);
+    expect(h.sim.terminationScratch.diedAtTick).toBe(-1);
+    const out = stepRunTermination(h.sim, h.sim.terminationScratch, () => ({ marker: "x" }));
+    expect(out.ended).toBe(false);
+    expect(out.outcome).toBeNull();
+    expect(h.sim.world.run.phase).toBe("RUN_ACTIVE");
+    expect(h.sim.world.run.outcome).toBeNull();
+  });
+
   it("R-7.8 — the lockout defers the transition, and the run ends once it elapses", () => {
     // The end-to-end positive direction for the death path: with a synthetic
     // player Health row at 0 and the lockout elapsed, the tick enters RUN_RESULTS

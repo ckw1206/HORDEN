@@ -96,7 +96,7 @@ Consequences this document owns:
 
 | # | Cap | Value | Source | Backing pool | Overflow policy |
 |---:|---|---|---|---|---|
-| 1 | Enemies alive (non-summon, non-boss) | 250 | **R-11.14** `MAX_ENEMIES_ALIVE` | `POOL_ENEMY_CAPACITY` = 320 (R-11.14) | At cap: **spawns pause, budget accumulator holds (clamped)** — the director defers, drops nothing (R-11.14, R-18.4). |
+| 1 | Enemies alive (`Enemy`-store rows; summons structurally out (`R-5.16`), materialised boss in (`R-12.1`)) | 250 | **R-11.14** `MAX_ENEMIES_ALIVE` | `POOL_ENEMY_CAPACITY` = 320 (R-11.14) | At cap: **spawns pause, budget accumulator holds (clamped)** — the director defers, drops nothing (R-11.14, R-18.4). |
 | 2 | Enemy pool capacity | 320 | **R-11.14** `POOL_ENEMY_CAPACITY` | — | Pool exhaustion: request **dropped + counted** (R-18.17). Room above 250 covers summons + boss adds. |
 | 3 | Summons (player-owned) | 6 | **R-5.16** `SUMMON_MAX_ACTIVE` | shares `POOL_ENEMY_CAPACITY` | Beyond cap: **replace the oldest summon** (R-5.16). |
 | 4 | Boss adds living | 12 | **R-12.12** `BOSS_SUMMON_CAP` | shares `POOL_ENEMY_CAPACITY` | Additionally bounded by cap #1 (R-12.12); at the global cap the summon is deferred. |

@@ -105,7 +105,7 @@ export interface SpawnDirectorWorld {
   readonly playerLevel: number;
   /** The `R-11.5` difficulty setting. */
   readonly difficultySetting: DifficultyInputs["setting"];
-  /** Non-summon, non-boss enemies alive (`R-11.14`). */
+  /** Enemy rows alive (`R-11.14`; summons out per `R-5.16`, materialised boss in per `R-12.1`). */
   readonly concurrentEnemiesAlive: number;
   /** Live pooled enemies, versus `POOL_ENEMY_CAPACITY` (`R-18.17`). */
   readonly livePooledEnemies: number;

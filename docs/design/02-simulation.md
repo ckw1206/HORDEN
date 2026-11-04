@@ -883,7 +883,7 @@ Rationale for the shape: AI + projectiles + collision dominate, which is why `AI
 
 The sim must sustain, without dropping below the frame budget:
 
-- `MAX_ENEMIES_ALIVE = 250` non-summon, non-boss alive enemies; pool `POOL_ENEMY_CAPACITY = 320` (R-11.14);
+- `MAX_ENEMIES_ALIVE = 250` alive enemies, counted over the rows of the `Enemy` store — summons stay outside it structurally (`R-5.16`), while a materialised boss is inside it (`R-12.1`); pool `POOL_ENEMY_CAPACITY = 320` (R-11.14);
 - `MAX_PROJECTILES_ALIVE = 900` projectiles; at cap, new projectile spawns are **dropped and counted**, never recycled from the live set (R-11.14, R-18.4);
 - summons capped at `SUMMON_MAX_ACTIVE = 6`, not counted toward the enemy cap (R-5.16);
 - boss adds capped at `BOSS_SUMMON_CAP = 12` and bounded by the global enemy cap (R-12.12).

@@ -258,9 +258,18 @@ describe("headless/Classic run reaches its terminal RunResult (15 §M5 exit gate
       ].join("\n"),
     ).toBe(true);
 
-    // Only reached once the run IS terminal: then the outcome must be R-1.11(a)'s.
+    // Only reached once the run IS terminal. **This expectation is rewritten by
+    // `M7.5-fix-a`**: that change made player death terminate a Classic run
+    // (`R-1.11(b)`, after the 72-tick `R-7.8` lockout), and a zero-input run is
+    // killed by contact long before it can charge a portal. Measured on this
+    // fixture: `EntityDied handle=<player>` at tick 4312, `RUN_RESULTS` at 4384
+    // (= 4312 + 72, so the lockout arithmetic holds), `outcome="lost"`.
+    //
+    // `R-1.11(a)`'s victory is therefore still NOT evidenced here, and this file
+    // must not be read as saying it is: the zero tape never reaches a region-3
+    // final-boss kill, which is the H2 half of the control comment below.
     expect(final.phase).toBe("RUN_RESULTS");
-    expect(final.outcome).toBe("victory");
+    expect(final.outcome).toBe("lost");
   });
 
   it("records that region 1's wave clock alone is 9900 ticks, so the stall is not underdriving", () => {
@@ -277,22 +286,63 @@ describe("headless/Classic run reaches its terminal RunResult (15 §M5 exit gate
     });
     // Region 1 completes its waves and pauses, then reports REGION_COMPLETE.
     let sawRegionCompleteAt = 0;
+    let terminatedAt = 0;
     for (let i = 0; i < STALL_BUDGET_TICKS; i += 1) {
       h.step(1, TAPE);
       if (h.sim.world.stage.state === "REGION_COMPLETE" && sawRegionCompleteAt === 0) {
         sawRegionCompleteAt = h.sim.world.tick;
+      }
+      // Record the terminal tick rather than stopping at a stage transition — the
+      // transition this loop used to break on is exactly the one that no longer
+      // happens, so continuing is what makes the next assertion meaningful.
+      if (terminatedAt === 0 && h.sim.world.run.phase === "RUN_RESULTS") {
+        terminatedAt = h.sim.world.tick;
         break;
       }
     }
-    expect(sawRegionCompleteAt).toBeGreaterThan(0);
+    // **Rewritten by `M7.5-fix-a`, and rewritten deliberately.** This loop used to
+    // be the guard that proved the stall was real rather than an under-sized
+    // budget. There is no stall any more: the run ends by player death, and
+    // measured here that happens at tick 4384, which is *earlier* than region 1's
+    // 9900-tick wave clock, so `REGION_COMPLETE` is never observed and
+    // `sawRegionCompleteAt` stays 0 forever. Asserting "greater than 0" now asserts
+    // something the tree no longer does.
+    //
+    // What is still worth pinning, and is what this guard was really for, is that
+    // the driving was long enough to reach whatever ends the run. So the assertion
+    // is inverted to the honest one: the run must be terminal **inside** the
+    // budget, and it must be terminal before the wave clock could have completed.
+    // A run that ended past `STALL_BUDGET_TICKS` would mean this fixture simply
+    // stopped driving early.
+    expect(
+      h.sim.world.run.phase,
+      "the run was not terminal inside the budget — either the tape is underdriving " +
+        "or the death path M7.5-fix-a built has regressed",
+    ).toBe("RUN_RESULTS");
+    // The two clocks that matter, side by side. Region 1's wave clock is 9900 ticks
+    // (this file's own arithmetic at :77-78: 5 waves x 1800 + 5 pauses x 180); the
+    // measured death deadline is 4384. Death wins, which is the whole reason
+    // `REGION_COMPLETE` is no longer observable on this tape.
+    expect(
+      terminatedAt,
+      "the run was never terminal inside the budget — this fixture would then be " +
+        "underdriving, which is exactly the artefact this guard exists to rule out",
+    ).toBeGreaterThan(0);
+    expect(
+      terminatedAt,
+      "the run terminated later than the region-1 wave clock (9900), so the death path " +
+        "is not the binding end here and REGION_COMPLETE should have been observed",
+    ).toBeLessThan(9900);
+    expect(
+      sawRegionCompleteAt,
+      "region 1 reached REGION_COMPLETE, which contradicts the measured death deadline; " +
+        "either the death path changed or this fixture's seeding changed",
+    ).toBe(0);
     console.log(
-      `[classic-run] region 1 REGION_COMPLETE at tick ${sawRegionCompleteAt} ` +
-        `(waves=${WAVES_PER_WAVE_REGION}); budget is ${STALL_BUDGET_TICKS}`,
+      `[classic-run] zero tape: regionComplete=${sawRegionCompleteAt} (never, as measured) ` +
+        `terminatedAt=${terminatedAt} vs region-1 wave clock 9900; ` +
+        `budget ${STALL_BUDGET_TICKS}, outcome=${String(h.sim.world.run.outcome)}`,
     );
-    expect(STALL_BUDGET_TICKS).toBeGreaterThan(sawRegionCompleteAt);
-    // The waves really did run to their end, so the portal that spawns next is the
-    // one R-1.9 says the player must charge.
-    expect(h.sim.world.stage.waveIndex).toBe(WAVES_PER_WAVE_REGION);
   });
 
   it("R-1.11(b)/(c) — THE TERMINATION PATH IS BUILT: Classic terminates with an R-1.11 payload", () => {

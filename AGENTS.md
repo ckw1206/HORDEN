@@ -88,18 +88,19 @@ adjudicates. It does not implement.
   coordinator cannot settle by inspection goes to the owner, not to the bin.
 - **Fix rounds go back to a fresh worker**, with specific, actionable feedback (file, line,
   why, what good looks like) — not a vague "this is off".
-- **Concurrency cap: at most 4 delegated workers in flight**, counting every delegation
+- **Concurrency cap: at most 2 delegated working sessions in flight**, counting every delegation
   mechanism toward the same limit. Queue the rest and release the next one as a slot frees.
   If the harness allows fewer, the harness wins — report the reduction rather than
   exceeding it.
-  **Suspended in the M0 session (owner instruction, 2026-10-31).** The owner lifted the cap
-  explicitly, on the reasoning that review throughput was the bottleneck. It is **suspended,
-  not revoked** — a new session inherits the cap unless the owner lifts it again. What
-  replaced it, and what is worth copying: reviewers were dispatched as a **batch against one
-  frozen revision**, each on a **narrow slice** — one file set, or one adversarial question —
-  rather than one reviewer reading everything. That found defects a single deep review missed,
-  twice: the second Critical (ESLint element patterns) and the third (a rule that rejected
-  legal imports) each came from a reviewer looking at one thing closely.
+  **Lowered (owner instruction, 2026-11-04).** The cap is **2 working sessions in flight** in
+  force in every session. History: it was **lifted in the M0 session (owner instruction,
+  2026-10-31)**, on the reasoning that review throughput was the bottleneck, **reinstated at 4
+  on 2026-11-03** (owner instruction), and **lowered to 2 on 2026-11-04** (owner instruction). The method that replaced the lift is worth keeping, and the cap does not
+  forbid it: dispatch reviewers as a **batch against one frozen revision**, each on a **narrow
+  slice** — one file set, or one adversarial question — rather than one reviewer reading
+  everything. That found defects a single deep review missed, twice: the second Critical (ESLint
+  element patterns) and the third (a rule that rejected legal imports) each came from a reviewer
+  looking at one thing closely. **Batching is how the cap is spent well, not a way around it.**
 - **A dispatch that produces an artifact states how that artifact is written.** Large
   documents are written in chunks — an opening write, then appended sections — because one
   oversized write can stall mid-call and produce nothing at all. The dispatch requires the

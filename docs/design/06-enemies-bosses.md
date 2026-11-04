@@ -461,7 +461,7 @@ The director ticks every simulation tick while `SpawnSystem` is enabled (R-14.3)
 
 ### 7.5 Concurrency caps and saturation
 
-- Hard cap: `MAX_ENEMIES_ALIVE` non-summon, non-boss enemies (R-11.14). At cap, **no spawns occur and the accumulator holds (clamped)** — the director **defers**, it does not queue beyond the backlog cap and does not drop pending points (R-11.14, R-18.4).
+- Hard cap: `MAX_ENEMIES_ALIVE`, counted over the rows of the `Enemy` store — summons stay outside it structurally (`R-5.16`), while a materialised boss is inside it: the moment `R-1.8`'s gate encounter is materialised the boss takes an `Enemy` row of its own (`R-12.1`) and occupies one of the count (R-11.14). At cap, **no spawns occur and the accumulator holds (clamped)** — the director **defers**, it does not queue beyond the backlog cap and does not drop pending points (R-11.14, R-18.4).
 - Pool capacity `POOL_ENEMY_CAPACITY` (R-11.14); pool exhaustion drops the request and counts it (R-18.17).
 - Projectiles: at `MAX_PROJECTILES_ALIVE` new projectile spawns are dropped and counted, never recycled (R-11.14, R-18.4).
 - When the arena is saturated, the director's only effect is to keep the accumulator clamped; no error state (R-18.4).
