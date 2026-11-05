@@ -1,0 +1,243 @@
+/**
+ * Shared harness for `tests/save/service/**` — NOT a test file. Seeds real
+ * envelope text (integrity computed by the PRODUCTION canonical+digest
+ * functions, so a digest regression reds these tests too), swaps in a fresh
+ * `IDBFactory` per test via db-env's helper (imported, not duplicated), and
+ * installs prototype-level spies that observe what actually hit the database
+ * — the §6.8 "clean load writes nothing" family of assertions must count
+ * store operations, not trust the service's own bookkeeping.
+ */
+
+import "fake-indexeddb/auto";
+import { canonicalPayload } from "@/services/save/canonical";
+import { fnv1a64Hex } from "@/services/save/integrity";
+import { writeRecord, type RecordStore } from "@/services/save/storage";
+import type { ProfileDoc } from "@/services/save/types";
+import v10Fixture from "@/services/save/__fixtures__/profile_v1_0.json";
+import v11Fixture from "@/services/save/__fixtures__/profile_v1_1.json";
+
+export { freshIndexedDb } from "../storage/db-env";
+export { clone, deepFreeze, makeProfile, makeResult } from "../meta/fixtures";
+
+/** The v1.0 fixture envelope (legacy `…Unlocked` booleans — the chain's honest input). */
+export const V10_ENVELOPE = v10Fixture as unknown as Record<string, unknown>;
+/** The golden v1.1 envelope, parsed (its digest is `53ad3e1f8885690b`, pinned by the schema suite). */
+export const V11_ENVELOPE = v11Fixture as unknown as Record<string, unknown>;
+export const V11_PAYLOAD = V11_ENVELOPE["payload"] as ProfileDoc;
+
+/** The golden envelope EXACTLY as the fixture holds it (byte-stable text for byte-identity asserts). */
+export function goldenText(): string {
+  return JSON.stringify(V11_ENVELOPE);
+}
+
+export interface PlantOptions {
+  readonly saveVersion?: string;
+  readonly contentVersion?: string;
+  readonly createdAt?: number;
+  readonly updatedAt?: number;
+  /** Override the digest WITHOUT recomputing — for integrity-mismatch plants. */
+  readonly integrityValue?: string;
+  readonly algo?: string;
+}
+
+/** A complete envelope text whose integrity is the REAL digest of `payload` unless overridden. */
+export function envelopeText(payload: unknown, over: PlantOptions = {}): string {
+  return JSON.stringify({
+    saveVersion: over.saveVersion ?? "1.1",
+    domainSchemas: {
+      currency: "1.0",
+      metaUpgrades: "1.0",
+      unlocks: "1.1",
+      statistics: "1.0",
+      progress: "1.0",
+      achievements: "1.0",
+    },
+    contentVersion: over.contentVersion ?? "c7a1f0e2",
+    createdAt: over.createdAt ?? 1793040000000,
+    updatedAt: over.updatedAt ?? 1793040000000,
+    integrity: {
+      algo: over.algo ?? "fnv1a64",
+      value: over.integrityValue ?? fnv1a64Hex(canonicalPayload(payload)),
+    },
+    payload,
+  });
+}
+
+export function plant(store: RecordStore, key: string, text: string): Promise<void> {
+  return writeRecord(store, key, text);
+}
+
+/**
+ * Hand the service's write QUEUE its turns, so a job that was enqueued behind
+ * an awaited call has actually reached the store door before the caller
+ * measures it.
+ *
+ * WHY THIS EXISTS (M8 fix round, P4): `SaveService` chains its record writes on
+ * promises (`requestWrite` → the per-store tail), and it exposes a flush only
+ * for the debounced settings queue. So `await service.load()` proves the load
+ * returned — not that nothing was queued behind it. A test that counts puts
+ * immediately after an awaited call is therefore measuring "nothing had
+ * reached the door YET", which is a weaker claim than the one the F4/F5
+ * non-overwrite law makes. Three macrotask turns (each one drains the
+ * microtask queue first) is more than the chain's depth: enqueue → issue →
+ * request completion.
+ *
+ * It is a YIELD, not a promise of emptiness: it cannot prove a queue holds
+ * nothing, only that anything already enqueued has had its turns. Tests use it
+ * BEFORE the put-count assertions, never as the assertion itself.
+ */
+export async function drainWriteQueue(turns = 3): Promise<void> {
+  for (let turn = 0; turn < turns; turn += 1) {
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+  }
+}
+
+/* ------------------------------------------------------------------ *
+ * observation spies — what actually reaches the database               *
+ * ------------------------------------------------------------------ */
+
+interface Puttable {
+  put(value: unknown, key?: IDBValidKey): IDBRequest;
+}
+
+type SpyStore = { name: string };
+
+/**
+ * Counts `put`/`add` calls per store and records their ORDER of arrival.
+ * Install AFTER seeding. `throwNextPutTo(store)` forces the next put to that
+ * store to raise — the forced-abort lever for §8.4's rollback tests (the
+ * throw happens inside the transaction body, which is exactly where a real
+ * mid-write failure aborts the commit).
+ */
+export interface WriteSpy {
+  putsByStore(): ReadonlyMap<string, number>;
+  putsTo(store: string): number;
+  order(): readonly string[];
+  reset(): void;
+  throwNextPutTo(store: string): void;
+  /**
+   * Arm: the NEXT `put`/`add` attempt against `store` fires `cb`
+   * SYNCHRONOUSLY at the attempt point — inside the transaction body,
+   * before the request exists — so a test can fold a second trigger into a
+   * write that is genuinely mid-flight (the REV3-01 interleaving, a case no
+   * timer-tick test can hit deterministically). Fires BEFORE
+   * `throwNextPutTo`'s raise, so arm both to fail the holding write.
+   */
+  onNextPutTo(store: string, cb: () => void): void;
+  restore(): void;
+}
+
+export function installWriteSpy(): WriteSpy {
+  const proto = (globalThis as unknown as { IDBObjectStore: { prototype: Puttable } })
+    .IDBObjectStore.prototype;
+  const originalPut = proto.put;
+  const originalAdd = (proto as unknown as { add: Puttable["put"] }).add;
+  const counts = new Map<string, number>();
+  const seq: string[] = [];
+  const throwStores = new Set<string>();
+  const attemptHooks = new Map<string, () => void>();
+
+  const wrap = (kind: "put" | "add", original: Puttable["put"]) =>
+    function (this: SpyStore, value: unknown, key?: IDBValidKey): IDBRequest {
+      const name = this.name;
+      const tag = `${kind}:${name}`;
+      seq.push(tag);
+      counts.set(name, (counts.get(name) ?? 0) + 1);
+      const hook = attemptHooks.get(name);
+      if (hook !== undefined) {
+        attemptHooks.delete(name);
+        hook();
+      }
+      if (kind === "put" && throwStores.has(name)) {
+        throwStores.delete(name);
+        throw new Error("forced-write-failure(test)");
+      }
+      return key === undefined ? original.call(this, value) : original.call(this, value, key);
+    };
+
+  proto.put = wrap("put", originalPut);
+  (proto as unknown as { add: Puttable["put"] }).add = wrap("add", originalAdd);
+
+  return {
+    putsByStore: () => counts,
+    putsTo: (store) => counts.get(store) ?? 0,
+    order: () => seq,
+    reset: () => {
+      counts.clear();
+      seq.length = 0;
+      // REV5-03 — reset means behavior-clean, not just observation-clean:
+      // an ARMED attempt hook or a pending forced-throw that never fired
+      // must not leak into the next test's writes (a surviving hook would
+      // fire on an unrelated store put mid-test; a surviving throw would
+      // abort an unrelated write).
+      attemptHooks.clear();
+      throwStores.clear();
+    },
+    throwNextPutTo: (store) => {
+      throwStores.add(store);
+    },
+    onNextPutTo: (store, cb) => {
+      attemptHooks.set(store, cb);
+    },
+    restore: () => {
+      proto.put = originalPut;
+      (proto as unknown as { add: Puttable["put"] }).add = originalAdd;
+    },
+  };
+}
+
+/**
+ * Tracks READWRITE transactions per store and the maximum OVERLAP observed —
+ * the §8.4 serial-mutex assertion ("two writes never hold concurrent
+ * transactions against the same store"). Install AFTER seeding.
+ */
+export interface TxSpy {
+  commits(store: string): number;
+  maxConcurrent(store: string): number;
+  restore(): void;
+}
+
+export function installTxSpy(): TxSpy {
+  type TxFn = (
+    this: IDBDatabase,
+    storeNames: string | string[],
+    mode?: IDBTransactionMode,
+  ) => IDBTransaction;
+  const dbProto = (globalThis as unknown as { IDBDatabase: { prototype: Record<string, unknown> } })
+    .IDBDatabase.prototype;
+  const original = dbProto["transaction"] as TxFn;
+  const active = new Map<string, number>();
+  const max = new Map<string, number>();
+  const commits = new Map<string, number>();
+
+  dbProto["transaction"] = function (
+    this: IDBDatabase,
+    storeNames: string | string[],
+    mode?: IDBTransactionMode,
+  ): IDBTransaction {
+    const tx = original.call(this, storeNames, mode);
+    if (mode !== "readwrite") return tx;
+    const names = typeof storeNames === "string" ? [storeNames] : [...storeNames];
+    for (const name of names) active.set(name, (active.get(name) ?? 0) + 1);
+    for (const name of names) max.set(name, Math.max(max.get(name) ?? 0, active.get(name) ?? 0));
+    let done = false;
+    const settle = (committed: boolean): void => {
+      if (done) return;
+      done = true;
+      for (const name of names) active.set(name, (active.get(name) ?? 1) - 1);
+      if (committed) for (const name of names) commits.set(name, (commits.get(name) ?? 0) + 1);
+    };
+    tx.addEventListener("complete", () => settle(true));
+    tx.addEventListener("abort", () => settle(false));
+    tx.addEventListener("error", () => settle(false));
+    return tx;
+  } satisfies TxFn;
+
+  return {
+    commits: (store) => commits.get(store) ?? 0,
+    maxConcurrent: (store) => max.get(store) ?? 0,
+    restore: () => {
+      dbProto["transaction"] = original;
+    },
+  };
+}

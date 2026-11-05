@@ -1,0 +1,43 @@
+/**
+ * `services/save/index.ts` — the public barrel for the save subtree
+ * (AGENTS §3: layers import a module through its public entrypoint; IR: no
+ * `export *`). Public surface only: the service, its boundary and outcome
+ * types, the player-facing §7.3 lines (the SURFACE that displays them is
+ * `08`'s — H-12.a), and the doc types consumers read. `idb`/`storage`
+ * internals are deliberately NOT re-exported (the §13.1 seam: "Nothing above
+ * services/save imports `idb` directly"; F-3).
+ */
+
+export {
+  CONTENT_ID_MIGRATIONS,
+  NOTICE_F1_STORE,
+  NOTICE_F2_RECOVERED,
+  NOTICE_F4_NEWER,
+  NOTICE_F5_MIGRATION,
+  NOTICE_F6_UNREADABLE,
+  NOTICE_CHARACTER_RECOVERED,
+  NOTICE_CHARACTER_RESET,
+  SaveService,
+  SETTINGS_DEBOUNCE_MS,
+  rewriteCharacterKeys,
+  type ContentIdMigration,
+  type LaneDEventKind,
+  type LoadOutcome,
+  type LoadResult,
+  type SaveBoundary,
+  type SaveContentResolver,
+  type SaveServiceOptions,
+  type SettleResult,
+} from "./save-service";
+
+export { QUARANTINE_REASONS, type QuarantineReason } from "./quarantine";
+
+export type {
+  CharacterDoc,
+  MetaUpgradeId,
+  ProfileDoc,
+  SaveEnvelope,
+  SaveVersion,
+  SettingsDoc,
+} from "./types";
+export type { PurchaseResult } from "./meta";

@@ -1,0 +1,36 @@
+{
+  "saveVersion": "1.1",
+  "domainSchemas": {
+    "currency": "1.0",
+    "metaUpgrades": "1.0",
+    "unlocks": "1.1",
+    "statistics": "1.0",
+    "progress": "1.0",
+    "achievements": "1.0"
+  },
+  "contentVersion": "c7a1f0e2",
+  "createdAt": 1793040000000,
+  "updatedAt": 1793040000000,
+  "integrity": { "algo": "fnv1a64", "value": "53ad3e1f8885690b" },
+  "payload": {
+    "currency": { "essenceBalance": 742 },
+    "metaUpgrades": {
+      "levels": { "vitality": 3, "power": 2, "agility": 1, "precision": 0, "recovery": 0 }
+    },
+    "unlocks": { "ownedCreatureIds": ["aquafin", "emberling"] },
+    "statistics": {
+      "totalRuns": 14,
+      "totalKills": 4210,
+      "bossesDefeated": 3,
+      "stagesCompleted": 0,
+      "creaturesUnlocked": 2,
+      "totalPlaytimeS": 5210.4,
+      "bestSurvivalTimeS": 612,
+      "bestRunScore": 9800,
+      "totalEssenceEarned": 3140
+    },
+    "progress": { "stages": {} },
+    "achievements": {},
+    "lastSettledRunId": 2884109021
+  }
+}

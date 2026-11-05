@@ -36,3 +36,4 @@ export type {
   UiProjection,
   UiProjectionReader,
 } from "@/core/contracts";
+export type { RunResult } from "./progression/run-result";

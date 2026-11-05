@@ -43,8 +43,8 @@ for D8 by S6.10. Eviction is **not** an F-class: it presents as a missing record
 **Anti-double-commit** (§11.1): `runSeed` is the settle key; `lastSettledRunId` is written inside the
 same transaction; a matching id is a no-op that emits nothing.
 
-**Fixtures** (§13.3 `12-save.md:1196-1200`): `services/save/__fixtures__/profile_v<major>_<minor>.json`,
-real historical shapes, frozen once retired — never under `tests/fixtures/` (14:80-82, 14:410 agree).
+**Fixtures** (§13.3 `12-save.md:1196-1200`): `services/save/__fixtures__/profile_v<major>_<minor>.json`, frozen once retired — never under `tests/fixtures/` (14:80-82, 14:410 agree).
+**Provenance, corrected in the M8 fix round (this paragraph was the intake's own over-claim):** the two committed fixtures are **spec-derived, not captured**. `profile_v1_0.json` is §6.5's worked example transcribed into the 1.0 shape (its `emberlingUnlocked`-style booleans are §6.5's `:712-715`); `profile_v1_1.json` is the §13.2 chain golden, i.e. the current-version expectation. §13.3's phrase "a literal record as that version actually wrote it" is satisfied in SHAPE only: M8 is the first persistence milestone, so no build ever shipped that wrote a save, and `15-roadmap.md:1326-1330` says the same of the gate in its own words — "on the day it lands there is no v2 to migrate to and **no v1 record on disk to migrate from**". Nothing downstream may read "historical" out of this file: what is real and verified here is the DIGEST PAIR, recomputed from the committed bytes by `tests/save/gate/migration.test.ts`, not the bytes' pedigree.
 
 ## 2. Schema placement — what `10` actually says, and three candidate homes
 

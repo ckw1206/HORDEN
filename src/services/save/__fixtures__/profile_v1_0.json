@@ -1,0 +1,25 @@
+{
+  "saveVersion": "1.0",
+  "contentVersion": "c7a1f0e2",
+  "updatedAt": 1793040000000,
+  "integrity": { "algo": "fnv1a64", "value": "fc0473c27696cea2" },
+  "payload": {
+    "currency": { "essenceBalance": 742 },
+    "metaUpgrades": {
+      "levels": { "vitality": 3, "power": 2, "agility": 1, "precision": 0, "recovery": 0 }
+    },
+    "unlocks": { "emberlingUnlocked": true, "aquafinUnlocked": true, "thornbackUnlocked": false },
+    "statistics": {
+      "totalRuns": 14,
+      "totalKills": 4210,
+      "bossesDefeated": 3,
+      "stagesCompleted": 1,
+      "creaturesUnlocked": 2,
+      "totalPlaytimeS": 5210.4,
+      "bestSurvivalTimeS": 612,
+      "bestRunScore": 9800,
+      "totalEssenceEarned": 3140
+    },
+    "lastSettledRunId": 2884109021
+  }
+}
