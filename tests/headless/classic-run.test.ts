@@ -1,9 +1,14 @@
 /**
  * `tests/headless/classic-run` — `15-roadmap.md` §M5's **Classic** gate fixture.
  *
- * **This file FAILS today, and that failure is the CORRECT and REQUIRED
- * outcome.** It is the mechanical proof of the M5 blocking finding recorded in
- * `docs/plans/m5-evidence/07-F1-RESTORE-FINDINGS.md` §12.
+ * **This file is GREEN by design in the merged M7.5 tree.** The "fails today,
+ * and that failure is the correct outcome" state it documented — the mechanical
+ * proof of the M5 blocker in `docs/plans/m5-evidence/07-F1-RESTORE-FINDINGS.md`
+ * §12 — is closed, and the old B1/B2/B3 blocker prose that used to sit under the
+ * header is removed rather than restated: in this tree `bootstrapSim` allocates
+ * the player (M6-CAPABILITY), M7.5 Job 1 wired the melee damage→FSM bridge, and
+ * gate encounters are started by `BossStartSystem` and materialised as real
+ * entities (`sim/spawn/boss-materialisation`).
  *
  * ## What the contract requires of this fixture
  *
@@ -11,50 +16,28 @@
  * *"assert a terminal `RunResult` against the `R-1.11` outcome it should carry,
  * and each **fails** if the run does not reach its terminal state within its tick
  * budget."* Line 186 names the alternative a defect: *"A fixture that passes
- * without reaching its terminal state — a vacuous test is a defect."*
+ * without reaching its terminal state — a vacuous test is a defect."* So this
+ * fixture drives a real Classic run and asserts it **reaches a terminal state**
+ * inside its tick budget. What that terminal state *is* on the zero-input tape
+ * is a measured fact stated by the assertions themselves (`RUN_RESULTS`,
+ * `outcome="lost"` — the run is killed by contact; `R-1.16`'s guard applies on
+ * the way there, as everywhere).
  *
- * So this fixture drives a real Classic run, and asserts:
- * - the run **reaches a terminal state** within its tick budget; and
- * - the terminal state carries `R-1.11(a)`'s outcome — the final boss dies →
- *   **victory** (`RUN_RESULTS`, `run.outcome` resolved).
+ * **What this fixture therefore does NOT evidence.** `R-1.11(a)`'s *victory*
+ * outcome is not this tape's claim: a zero-input run never charges a portal,
+ * never enters region 2 or 3, and never reaches the final-boss kill that
+ * `R-1.11(a)` names. Victory's driving evidence lives in the driven fixtures
+ * (`tests/headless/**` with the seeking/control tapes), not here.
  *
- * It **does not** assert the stall. A green gate over an unreachable requirement
- * is the exact failure mode this milestone has spent its length hunting; the red
- * below is *true*, it is the measured statement that M5 is not done, and it
- * flips to green the day the blockers are fixed.
+ * ## The tick budget
  *
- * ## Why the run cannot reach terminal state — the three blockers, measured
- *
- * **B1 — the player position is a constant at the origin, so no portal ever
- * charges.** Nothing in `src/sim` writes `RunProgression.playerX/playerZ`; the
- * only value in the tree is the initialiser `0,0,0`
- * (`src/sim/progression/run-progression.ts:148`), and `StageSystem` reads it as
- * *the* player position (`src/sim/systems/stage-system.ts:246-249`). Against the
- * authored map that puts the player **35.36 m** from region 1's portal anchor
- * `{25, 0, -25}` (`src/content/maps/verdant_wilds/region-verdant-outer.ts:309`)
- * while `R-1.9` needs within `PORTAL_ACTIVATION_RADIUS_M = 3.0` m. The portal
- * therefore never accrues a single charge tick.
- *
- * **B2 — no boss encounter is ever started in a run.** `run.outcome` has exactly
- * one writer, `src/sim/systems/stage-system.ts:511`, and it is unreachable
- * because it sits behind `gateBossDefeated`. `startBossEncounter`'s only
- * non-test caller is `src/app/dev/fight-lab.ts:366`, a **dev lab**;
- * `src/sim/spawn`'s director fills a request buffer that no drain step consumes.
- * `bossEncountersFor(world)` returns `[]` forever.
- *
- * **B3 — Survival has no termination path** (see `survival-run.test.ts`); it does
- * not bear on Classic but is part of the same milestone verdict.
- *
- * The run does not hang and does not throw — it **silently loops**, which is
- * precisely why a fixture without a termination assertion would pass forever.
- * This one has the assertion, so it fails, loudly, naming what it measured.
- *
- * ## The tick budget is MEASURED, not derived
- *
- * The observed stall is at tick **9901**, and the failure message reports the
- * measured value rather than a hard-coded expectation, so the day a blocker is
- * fixed the message changes with it. `STALL_BUDGET_TICKS` below is the budget
- * this fixture drives before concluding the run never terminated.
+ * `STALL_BUDGET_TICKS` (below) is the budget this fixture drives before
+ * concluding the run never terminated. It is set generously past region 1's wave
+ * clock (`5 × 1800 + 5 × 180 = 9900` ticks), so a run that ended *later* than
+ * that clock would mean the death path is not the binding end here — an
+ * assertion pair the live test states exactly. (The header used to report a
+ * "stall at tick 9901"; there is no stall in this tree — the run is death-bound
+ * and long-inside the budget.)
  *
  * Determinism (`AGENTS.md` §4): the stub registry is fixed-version, the clock is
  * manual, the RNG is the real seeded factory, and the tape is a pure function of
@@ -63,7 +46,9 @@
 
 import { describe, expect, it } from "vitest";
 import type { InputFrame } from "@/core/input";
-import { WAVES_PER_WAVE_REGION } from "@/content/balance";
+// Note (fix round): the `WAVES_PER_WAVE_REGION` import that used to sit here was
+// removed unused — it had no code use left at HEAD (pre-existing TS6133); the
+// wave-clock arithmetic it named is stated in words under the budget constant.
 import { bossEncountersFor } from "@/sim/boss";
 // M6 B3 — the termination trigger (`R-1.11(c)`), from `sim/session`'s barrel.
 import { endRunManually } from "@/sim/session";

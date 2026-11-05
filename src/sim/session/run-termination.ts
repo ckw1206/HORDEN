@@ -113,8 +113,15 @@
  * ## Determinism (`AGENTS.md` §4, R-18.9)
  *
  * Integer tick arithmetic and keyed store reads; no clock, no RNG, no iteration
- * order consulted for a result. The lockout is a field on the run state, so it is
- * folded by `R-16.5` and a divergence in it is visible to the hash.
+ * order consulted for a result. The death deadline is a function of two folded
+ * world fields (`Health.health`, `Health.dyingUntilTick`) and `world.tick`, plus
+ * the `diedAtTick` latch, which lives on `Sim.terminationScratch` and is **not**
+ * in `stateHash(world)`'s hashed domain. The latch's absence from the hash is not
+ * a determinism gap: it is recomputed from those folded inputs the same way every
+ * run, so two runs of one seed answer identically whether or not the field is
+ * folded. (An earlier note here claimed a divergence in the latch would be
+ * "visible to the hash"; adjudication **S1-F5** rejected that consequence in
+ * writing, so the claim is dropped rather than restated.)
  */
 
 import type { EntityHandle } from "@/core/ecs";

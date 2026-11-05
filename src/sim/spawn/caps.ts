@@ -19,16 +19,24 @@ import { MAX_ENEMIES_ALIVE, POOL_ENEMY_CAPACITY } from "@/content/balance";
 /**
  * Whether a concurrency-limited spawn may proceed (`R-11.14`).
  *
- * `aliveEnemies` counts only enemies whose `countsTowardConcurrency` flag is set
- * (`06` §2.1): player summons and bosses are outside `MAX_ENEMIES_ALIVE`. At the
- * cap the answer is `false`, and the director then **defers** — its accumulator
- * holds, clamped (`R-11.14`, `R-18.4`). It must not queue past the backlog cap
- * and must not drop pending points.
+ * The count fed to this predicate is `enemiesAlive` (`sim/spawn/spawn-drain`):
+ * **every row of the `Enemy` store** (`R-11.14`, amended). Player summons stay
+ * outside it structurally — the `Summon` store is their only home (`R-5.16`) —
+ * but a materialised boss is **inside** it: `R-12.1`'s materialisation
+ * (`sim/spawn/boss-materialisation`) gives a started boss its `Enemy` row, so a
+ * live gate boss occupies one of `MAX_ENEMIES_ALIVE`'s 250 slots. The flag
+ * named here historically — `countsTowardConcurrency` on each `EnemyDef` — is
+ * **authored-but-unconsumed data**: `content/balance/caps.ts` records that no
+ * counter reads it, and describing it as filtering this count would name
+ * machinery that does not run (`AGENTS.md` §5).
  *
- * `countsTowardConcurrency` is the caller's obligation, not this predicate's: a
- * caller that passes a total including summons would under-spawn silently, which
- * is why the parameter is named for what it must be rather than for the raw
- * entity count.
+ * At the cap the answer is `false`, and the director then **defers** — its
+ * accumulator holds, clamped (`R-11.14`, `R-18.4`). It must not queue past the
+ * backlog cap and must not drop pending points.
+ *
+ * The caller's obligation is unchanged: pass the count `R-11.14` itself counts
+ * with, not an arbitrary live-entity tally — which is why the parameter is named
+ * for what it must be.
  */
 export function canSpawnUnderConcurrencyCap(concurrentAlive: number): boolean {
   return concurrentAlive < MAX_ENEMIES_ALIVE;

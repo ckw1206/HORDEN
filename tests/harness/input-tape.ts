@@ -53,16 +53,24 @@
  * The frame is `{ move, aimYaw, aimPitch, buttons, pressed, seq }`, exactly
  * `InputFrame`'s shape and nothing more. `seq` is the sim's own tick, so the tape
  * is replayable; two replays of one seed produce byte-identical input. The
- * arithmetic is `+ - * /` only, and **not one `Math.*` call is executed** — the
- * arrival test compares `dx*dx + dz*dz` against a pre-squared radius, so no
- * `sqrt` is needed and none is taken. (All three `Math.` tokens in this file sit
- * inside comments.) `Math.sign` is likewise avoided in favour of explicit
- * comparisons, so the steer is an exact `-1`/`0`/`1` with no `-0` or `NaN` case.
- * **This is stronger than `R-16.6` asks for**, which is the safe side to be on;
- * the earlier wording here claimed *"one `Math.sqrt` for the arrival test"* and
- * thereby **understated** the file's own conformance — corrected rather than
- * left, because a claim that invites a reader to look for a call that does not
- * exist is the defect class this milestone keeps finding.
+ * arithmetic is `+ - * /`, plus one use of `**` on an **integer** operand (the
+ * arrival radius squared once, at tape construction) — and **not one `Math.*`
+ * call is executed**: the arrival test compares `dx*dx + dz*dz` against the
+ * pre-squared radius, so no `sqrt` is needed and none is taken. (All three
+ * `Math.` tokens in this file sit inside comments.) `Math.sign` is likewise
+ * avoided in favour of explicit comparisons, so the steer is an exact
+ * `-1`/`0`/`1` with no `-0` or `NaN` case.
+ *
+ * **Where this file sits.** It is harness, not `src/sim`: `R-16.6`'s
+ * transcendental ban is a *sim* rule and does not bind this module (that is why
+ * the integer `**` raises no rulebook question here). It holds the sim's
+ * discipline voluntarily anyway, because this tape steers the fixtures whose
+ * replays the determinism gate hashes. The earlier wording — *"the arithmetic is
+ * `+ - * /` only"* and *"one `Math.sqrt` for the arrival test"* — was inaccurate
+ * about its own file in both directions, and is corrected rather than kept,
+ * because a claim that invites a reader to look for a call that does not exist
+ * (or to not look for one that does) is the defect class this milestone keeps
+ * finding.
  *
  * ## The four commands this module's behaviour is evidenced by
  *

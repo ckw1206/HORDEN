@@ -409,10 +409,13 @@ export function createSpawnDrainScratch(world?: SpawnDrainWorld): SpawnDrainScra
 export function enemiesAlive(world: SpawnDrainWorld): number {
   const store = world.stores.byName.get("Enemy") as { slots(): Iterable<number> } | undefined;
   if (store === undefined) return 0;
-  // Counted through the iterator protocol rather than a `for…of` binding, so no
-  // loop variable is declared and no array is built (`AGENTS.md` §4: the hot path
-  // allocates nothing). `slots()` yields ascending indices (`R-16.4`); a count is
-  // order-independent either way.
+  // Counted through the iterator protocol rather than a `for…of` binding: no
+  // array is built and no loop variable is declared, but this is not
+  // "allocates nothing" — each call creates the store's generator object and its
+  // iterator (one small object per call, GC-trivial). It is deterministic in
+  // every way that binds (`AGENTS.md` §4 protects gameplay-affecting results;
+  // this count varies none — adjudication S1-F6). `slots()` yields ascending
+  // indices (`R-16.4`); a count is order-independent either way.
   const iterator = store.slots()[Symbol.iterator]();
   let count = 0;
   while (!iterator.next().done) count += 1;

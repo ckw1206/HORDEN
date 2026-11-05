@@ -286,3 +286,31 @@ FSM write cannot outrun the row write. No commits.
 *This file's own measured size, read back from disk after the final append:
 288 lines — the count of this paragraph's command (`wc -l` on the completed
 file), stated here and verifiable with one command.*
+
+---
+
+## Correction note — fix round, 2026-11-04 (appended per adjudication S2-F4; §6.2 above is NOT rewritten)
+
+1. **§6.2's death tick is stale in the current tree.** The `2991` figure is not
+   reproduced. A seed-pinned probe (`scratch/fixround/death-probe.test.ts`,
+   zero tape, `runSeed 0x5a2b1a1c`, run twice with identical results) measures
+   the player's first death observation at tick **4408** and the terminal
+   `RUN_RESULTS` at **4480** (= 4408 + `R-7.8`'s 72-tick lockout). Command:
+   `pnpm exec vitest run scratch/fixround/death-probe.test.ts`.
+2. **§6.2's "fixtures fail / I did not touch" is stale at `dad3b31`.** Both
+   fixtures named there (`classic-run.test.ts`, `survival-run.test.ts`) were
+   new-in-diff and rewritten by other work at that revision, and they pass by
+   design in the fix round's tree: survival 4/4, classic 3/3, measured 11-04
+   (`pnpm exec vitest run tests/headless/survival-run.test.ts
+   tests/headless/classic-run.test.ts`). The "must be rewritten by their owners
+   against a player that can actually die" instruction is therefore spent: the
+   rewrites landed, and this round's fix worker re-driven them to green.
+3. This note corrects the two factual claims adjudication S2-F4 named — nothing
+   else in this file is edited. Sections 1–5 above stand as fix-a measured them.
+
+**2026-11-04 — base-revision note (tape-fix worker, append-only).** This file was
+measured against the `8c33a26` lineage base; the current base is `3587df1` plus the
+working-tree fixes (gate-tick hang fix — `boss-materialisation` `idx(handle)` write and
+`BossStore.entryAt` read side — and the tape re-clock), and
+`docs/evidence/M7.5/GATE-HANG-FIX.md` **supersedes §6.2's fixture-failure states**
+(campaign-driving is 4/4 there, §3.6).

@@ -87,15 +87,33 @@ import type { InputFrame } from "@/core/input";
 import type { Sim } from "@/sim";
 import { requireRegion } from "@/content/maps/verdant_wilds";
 
-/** Ticks spent closing on the nearest hostile in each cycle. */
-export const DRIVE_FIGHT_TICKS = 11800;
+/**
+ * Ticks spent closing on the nearest hostile in each cycle.
+ *
+ * **M7.5 tape re-clock (`docs/evidence/M7.5/TAPE-RECLOCK.md`).** This was
+ * 11,800, so in *cycle 1* the first ANCHOR leg began at tick 11,800 — after
+ * region 1's wave clock expires (9,901) and after the player's measured death
+ * in the unrepaired fixture (6,467). It is now 7,000: the FIGHT/ANCHOR split is
+ * anchor-heavy because the measured killer is the *approach pattern* (the
+ * player walks the swarm for 11.8k ticks and dies of melee at 6,467 even while
+ * its automatic fire kills ~58 enemies). Holding an anchor instead lets the
+ * automatic fire kill what comes to it (proven survivable by the SEEKING
+ * control tape, 12k ticks alive at 2.29 m). The first ANCHOR leg (7,001–12,000)
+ * still straddles the 9,901 spawn inside cycle 1. The branch stays pure
+ * `seq % CYCLE` geometry — no sim state is read. The 7,000 also keeps the whole
+ * measured death window (ticks ≤ 9,000 in `classic-death-driving`'s fixture)
+ * inside FIGHT/hold behaviour that reproduces that file's 6,467 death, whose
+ * FIGHT portion (ticks 1–7,000) is bit-identical to the original tape.
+ */
+export const DRIVE_FIGHT_TICKS = 7000;
 
 /**
  * Ticks spent on the portal anchor each cycle. `PORTAL_CHARGE_TICKS_REQUIRED`
- * is 90, so this is ~5× the charge: enough that a leg that is a little short,
- * or a tick where the anchor is still being relocated, still charges.
+ * is 90, so this is ~55× the charge: the leg must be long enough to (a) walk
+ * the ~35 m to the anchor after mid-map FIGHT-leg displacement and (b) hold in
+ * the radius while the automatic fire defends the position.
  */
-export const DRIVE_ANCHOR_TICKS = 500;
+export const DRIVE_ANCHOR_TICKS = 5000;
 
 /** One fight/anchor period. A region's wave clock is 9900 ticks (`R-11.1`). */
 export const DRIVE_CYCLE_TICKS = DRIVE_FIGHT_TICKS + DRIVE_ANCHOR_TICKS;

@@ -14,13 +14,22 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { makeSim } from "../../harness/make-sim";
+import { makeSim, type SimHarness } from "../../harness/make-sim";
 import { createFixtureSpec } from "../../harness/content-fixture";
 import { runTimerAdvances, type SystemId } from "@/sim/systems/system-def";
 import { REGISTRY, maskIncludes } from "@/sim/systems/registry";
 import { RunTimer } from "@/sim/systems/run-timer";
 import { StageSystem } from "@/sim/systems/stage-system";
 import type { SessionPhase } from "@/sim/session";
+// Fix 5 (S1-F1): the victory write lives in `stepFinalRegion`, so the refusal
+// test needs one scripted DEAD final-boss encounter, started through the
+// production `startBossEncounter` — never a store literal.
+import { startBossEncounter } from "@/sim/boss";
+import { BOSS_DEFS } from "@/content/bosses";
+import { NULL_HANDLE } from "@/core/ecs";
+import { setInvulnerable } from "@/sim/combat";
+import { healthStoreFor } from "@/sim/systems/health-system";
+import { playerHandleOf } from "@/sim/player";
 
 /**
  * The phases `01-core-rules.md` R-14.3's matrix columns name, in the table's own
@@ -59,12 +68,34 @@ function survival() {
   });
 }
 
+/**
+ * Script the fixture condition the stage-machine windows below need (fix
+ * round, 11-04 — review finding S2-F2's family; see `survival-run.test.ts`'s
+ * header for the measurement). Since M7.5 Job 1 wired the player entity, the
+ * melee path reaches it in any zero-tape run, and the run turns terminal at
+ * the death deadline — `R-7.8`'s lockout plus the observation tick. From that
+ * tick `R-14.3`'s mask freezes `StageSystem`, and this file's windows that
+ * live past the deadline (region 1's wave clock alone is 9900 ticks; the
+ * Survival cadence's first crossing 10801) stop advancing. The stage machine,
+ * not the death path, is these fixtures' subject: the fixture scripts `R-7.5`
+ * invulnerability through the production setter — one deterministic integer
+ * store write, seed-pinned, no clock — so the run stays `RUN_ACTIVE` across
+ * the window under test. Death itself is owned by `survival-run.test.ts` and
+ * `classic-death-driving.test.ts`; nothing in those fixtures depends on this
+ * script, so keeping these fixtures alive cannot hide it.
+ */
+function keepStageWindowAlive(h: SimHarness): void {
+  const player = playerHandleOf(h.sim.world);
+  if (player !== undefined) setInvulnerable(healthStoreFor(h.sim.world).recordFor(player), 1e12);
+}
+
 describe("acceptance 1 — a headless run ACTUALLY advances stage state, observable from the world", () => {
   it("a classic run walks region 1's five waves and opens the portal", () => {
     // The core falsifier. Before M5 T7, `world.stage` did not exist and this test
     // could not be written at all; after, a run that never advances the machine
     // leaves it at `REGION_ENTER` forever and this fails on the first assertion.
     const h = classic();
+    keepStageWindowAlive(h);
     const stage = h.sim.world.stage;
 
     // `07` §8's opening state for a classic run: region 1, no wave yet. Asserted
@@ -494,6 +525,7 @@ describe("adjudication 2.5 — the Survival BOSS cadence is wired, and the ELITE
     // at `SURVIVAL_BOSS_PERIOD_S = 180` s and the cycle at two bosses, so the
     // expectations below are the rule's own arithmetic.
     const h = survival();
+    keepStageWindowAlive(h);
     const budget = h.sim.world.budget;
 
     // One tick: the `R-1.12` cadence is seeded and mirrored onto the director
@@ -524,6 +556,7 @@ describe("adjudication 2.5 — the Survival BOSS cadence is wired, and the ELITE
 
   it("the survival cadence is NOT advanced once the phase freezes the system (R-14.3, both directions)", () => {
     const h = survival();
+    keepStageWindowAlive(h);
     h.step(181 * 60);
     const nextAt = h.sim.world.budget.nextSurvivalBossAtS;
     const cycle = h.sim.world.budget.bossCycleIndex;
@@ -602,6 +635,7 @@ describe("adjudication 2.7 — StageSystem is the caller that completes the stag
     // The positive half of the pair above: the system, running in the registry,
     // does reach the state the clock alone cannot.
     const h = classic();
+    keepStageWindowAlive(h);
     let guard = 0;
     while (!h.sim.world.stage.portalLive) {
       h.step(1);
@@ -610,5 +644,61 @@ describe("adjudication 2.7 — StageSystem is the caller that completes the stag
     }
     expect(h.sim.world.stage.portalLive).toBe(true);
     expect(h.sim.world.stage.state).toBe("PORTAL_SPAWNED");
+  });
+});
+
+describe("fix 5 (S1-F1) — the R-1.11(a) victory is offered, not forced", () => {
+  it("a REFUSED R-1.16 transition leaves outcome, stage state and phase untouched — then the offer succeeds", () => {
+    // The scripted setup for the one case static reading called unreachable:
+    // the final boss is already dead inside `MIN_RUN_TICKS = 60`. `stepFinalRegion`
+    // used to write `run.outcome = "won"` BEFORE asking the session FSM, so the
+    // refusal at tick < 60 left a torn world: outcome "won" with phase still
+    // `RUN_ACTIVE`. `tryTransition` first closes that (mirrors `stepRunTermination`).
+    const h = makeSim({
+      content: createFixtureSpec().build(),
+      runSeed: 0x5eed05f1,
+      mode: "classic",
+      creatureId: "fix_creature",
+      difficulty: "Normal",
+    });
+    const world = h.sim.world;
+
+    // One live tick first: systems registered, tick 1 < R-1.16's window.
+    h.step(1);
+
+    // Script the endgame: machine parked in region 3's `FINAL_REGION`, its gate
+    // boss dead. Both halves of the victory conjunction are then true at tick 1.
+    world.stage.regionId = "region_rootheart_sanctum";
+    world.stage.state = "FINAL_REGION";
+    const finalBoss = BOSS_DEFS.find((def) => def.isFinal);
+    if (finalBoss === undefined) throw new Error("fixture lost the final boss record");
+    const bossHandle = world.handles.alloc();
+    const encounter = startBossEncounter(world, finalBoss, 1, NULL_HANDLE, bossHandle);
+    encounter.fsm.health = 0; // `gateBossDefeated`'s own predicate.
+
+    // **The refusal half.** The offer is made and turned down; NOTHING is written.
+    // (`SystemDef.run`'s declared arity is `(sim, input)` — `registry.ts:161`
+    // calls it that way; `StageSystem` ignores the frame, so a neutral zero
+    // frame stands in for this system's silent tick.)
+    StageSystem.run(h.sim, {
+      move: { x: 0, y: 0 },
+      aimYaw: 0,
+      aimPitch: 0,
+      buttons: 0,
+      pressed: 0,
+      seq: world.tick,
+    });
+    expect(world.run.phase, "R-1.16 refuses RUN_RESULTS before tick 60").toBe("RUN_ACTIVE");
+    expect(world.run.outcome, "a refused transition must not pre-write the outcome").toBeNull();
+    expect(world.stage.state, "the stage machine must not claim RUN_COMPLETE either").toBe(
+      "FINAL_REGION",
+    );
+
+    // **The success half:** the same offer, made again once the window has closed,
+    // lands — outcome written, phase moved, machine complete, in that order.
+    h.step(60);
+    expect(world.run.outcome).toBe("won");
+    expect(world.run.phase).toBe("RUN_RESULTS");
+    expect(world.stage.state).toBe("RUN_COMPLETE");
   });
 });

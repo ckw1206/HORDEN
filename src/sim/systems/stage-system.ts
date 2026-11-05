@@ -539,17 +539,29 @@ function stepFinalRegion(sim: Sim, scratch: StageScratch, region: RegionDef): vo
 
   // R-1.11(a): the final boss is dead, so the run is won. `RUN_COMPLETE` is the
   // stage machine's own terminal state (07 §8.1) and `RUN_RESULTS` is the
-  // session's (R-1.14); both are set, in that order, so the machine and the
-  // session never disagree about whether the run is over.
-  fsm.state = "RUN_COMPLETE";
+  // session's (R-1.14); the session accepts `RUN_RESULTS` first, and the
+  // machine's `RUN_COMPLETE` plus the outcome land only on an accepted tick.
   const session = requireSession(sim, "record the R-1.11 run outcome");
+  // `R-1.16` + `R-1.14` mirror the death path (`sim/session/run-termination.ts`
+  // `stepRunTermination`): the session FSM **asks first**, and nothing is written
+  // until it accepts. `transition()` throws on an `R-1.16` refusal, and the old
+  // order wrote `outcome = "won"` before asking — inside the `MIN_RUN_TICKS`
+  // window that left the world reporting a won run while the session was still
+  // `RUN_ACTIVE` (review finding S1-F1). Refused here is deferred, exactly as a
+  // death inside the window is: the victory is re-offered on the next tick.
+  if (session.phase !== "RUN_RESULTS" && session.tryTransition("RUN_RESULTS") !== null) {
+    return;
+  }
+  // `RUN_COMPLETE` and the outcome land only on a tick where the session accepted
+  // `RUN_RESULTS`, so the machine and the session never disagree about whether
+  // the run is over.
+  fsm.state = "RUN_COMPLETE";
   // `RunState.outcome`'s own vocabulary is `"won" | "lost" | null`, which is what
   // `R-1.11`'s *victory* is called on this field (the event catalogue's
   // `RunEnded.outcome` spells it `"victory"`; the two vocabularies are the
   // existing tree's and reconciling them is not this change's scope). Declared
   // rather than silently translated.
   sim.world.run.outcome = "won";
-  if (session.phase !== "RUN_RESULTS") session.transition("RUN_RESULTS");
 }
 
 /**

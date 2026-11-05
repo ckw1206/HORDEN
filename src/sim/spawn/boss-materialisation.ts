@@ -120,7 +120,7 @@
  * `Enemy` row is composed from the record's own fields at the one call site.
  */
 
-import type { EntityHandle } from "@/core/ecs";
+import { idx, type EntityHandle } from "@/core/ecs";
 import type { RegionDef } from "@/content/maps/verdant_wilds";
 import type { BossDef } from "@/content/bosses";
 import { SPAWN_ANCHOR_MAX_M, SPAWN_MIN_PLAYER_DIST_M } from "@/content/balance";
@@ -441,7 +441,11 @@ export function materialiseBossEntity(
   playerX: number,
   playerZ: number,
 ): BossMaterialisationResult {
-  const slot = hero as unknown as number;
+  // `idx(hero)` — the row index is the handle's slot, never the packed handle.
+  // Writing rows at the raw handle (`gen·2³² + index`) grows the SoA columns to
+  // the packed value, stamping `highWater` at ≈4.3·10⁹ on a recycled slot and
+  // making every per-tick sweep unbounded (the gate-tick hang, `scratch/gate-hang/DIAGNOSIS.md` §1).
+  const slot = idx(hero);
 
   const enemyStore = world.stores.byName.get("Enemy") as EnemyStoreView | undefined;
   const transformStore = world.stores.byName.get("Transform") as TransformStoreView | undefined;

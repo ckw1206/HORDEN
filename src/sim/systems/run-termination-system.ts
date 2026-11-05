@@ -76,16 +76,19 @@
  * order consulted for a result. The scratch record is allocated once per run, on
  * `Sim`, so the hot path allocates nothing.
  *
- * ## The measured limitation — carried from `sim/session/run-termination`
+ * ## The limitation this file used to report — superseded; the sibling owns the note
  *
- * **Nothing in this tree damages the player and there is no player entity.** Every
- * `handles.alloc()` call site is a spawned enemy (`sim/spawn/spawn-drain:280`) or
- * a boss (`sim/systems/boss-start-system:148`); `R-11.10`'s `resolveMeleeAttack`
- * has no production caller, so the AI's stored attack intent is read by nothing.
- * The death path in this system is therefore **correct, wired, and cannot fire in
- * a live run today**. That is reported as **PARTIAL** in
- * `docs/plans/m6-evidence/08-B3-REPORT.md` §6 rather than papered over; inventing a
- * damage source here would be fake functionality (`AGENTS.md` §5).
+ * The M6-B3-era claim that *"nothing in this tree damages the player and there is
+ * no player entity"* is **superseded in full**, and the authoritative account of
+ * why lives in the sibling module's own note (`sim/session/run-termination`'s
+ * "measured limitation" section) — this file does not restate it. In short:
+ * `bootstrapSim` now allocates the player at tick 0 (M6-CAPABILITY gave the run
+ * a real `Player`-store entity with a `Health` row), and M7.5 Job 1 wired the
+ * `R-11.10` melee damage→FSM bridge, so the death path this system composes
+ * **does fire in a live run** — measured in
+ * `docs/evidence/M7.5/JOB1-DRIVING-TEST.md` §3. The `PARTIAL` line in
+ * `docs/plans/m6-evidence/08-B3-REPORT.md` §6 describes the tree as M6-B3
+ * measured it and is kept for the record only.
  */
 
 import type { Sim } from "../bootstrap";

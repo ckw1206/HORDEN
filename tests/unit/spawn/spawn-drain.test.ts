@@ -22,6 +22,9 @@ import type { InputFrame } from "@/core/input";
 import { MAX_ENEMIES_ALIVE, SPAWN_BUDGET_BACKLOG_MAX } from "@/content/balance";
 import { drainSpawnRequests } from "@/sim/spawn";
 import { aiRecordsFor } from "@/sim/ai/enemy-movement-system";
+import { setInvulnerable } from "@/sim/combat";
+import { healthStoreFor } from "@/sim/systems/health-system";
+import { playerHandleOf } from "@/sim/player";
 import { createFixtureSpec } from "../../harness/content-fixture";
 import { makeSim, type SimHarness } from "../../harness/make-sim";
 
@@ -177,6 +180,20 @@ describe("M6 B2 — the spawn drain realises requests as entities", () => {
     // population sitting at exactly the cap is what shows the clamp is a
     // consequence of the cap rather than of an inert director.
     const h = liveSim();
+    // Fixture condition (fix round, 11-04; S2-F2's family — see the note in
+    // `tests/unit/sim/stage-wiring.test.ts`'s `keepStageWindowAlive`): since
+    // M7.5 Job 1 wired the player entity, a zero-tape run dies at the measured
+    // death deadline (~tick 4408, terminal at 4480 after `R-7.8`'s lockout),
+    // and from `RUN_RESULTS` `R-14.3`'s mask freezes the spawn systems — the
+    // population this window measures stops at 78 on its way to the cap. The
+    // cap, not survival, is this test's subject, so the fixture scripts `R-7.5`
+    // invulnerability through the production setter (one deterministic integer
+    // write) and keeps every assertion below exactly as it was: measured at
+    // 9900 ticks, the population reaches `MAX_ENEMIES_ALIVE` (250) at tick
+    // 7216 — 78 was the cap test cut short by death, not a director that never
+    // spawns — and the banked budget sits clamped at `SPAWN_BUDGET_BACKLOG_MAX`.
+    const player = playerHandleOf(h.sim.world);
+    if (player !== undefined) setInvulnerable(healthStoreFor(h.sim.world).recordFor(player), 1e12);
     while (h.sim.world.tick < 9900) h.step(1, TAPE);
 
     expect(enemyCount(h), "the population must reach R-11.14's cap in a live run").toBe(

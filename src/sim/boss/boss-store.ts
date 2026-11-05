@@ -150,6 +150,29 @@ export class BossStore {
   }
 
   /**
+   * The bound `(handle, encounter)` pair at entity slot `index`, or `undefined`
+   * if no boss occupies it.
+   *
+   * **Index-keyed on purpose.** {@link slots} yields bare slot indices, and the
+   * two index-walking system sites (`bossEncountersFor`, `claimsOf` in
+   * `boss-system.ts`) must reach the live encounter **and the handle it is bound
+   * at** without holding a handle — casting the index into a handle to ask
+   * {@link peek} misses any entry bound at gen ≥ 1, which is what a recycled
+   * slot carries (the gate-tick ghost-boss bug, `scratch/gate-hang/DIAGNOSIS.md`
+   * §1 Bug B). Generation is deliberately not compared here because no handle is
+   * in scope; it remains compared by {@link peek}, {@link take} and
+   * {@link remove}, the handle-based callers that own the `R-16.7` stale-handle
+   * guarantee. The fold path (`slots()` + `get()`) is untouched, and no state is
+   * added: this reads the same `entries` array.
+   */
+  entryAt(index: number): { readonly handle: EntityHandle; readonly encounter: BossEncounter } | undefined {
+    const at = this.findIndex(index);
+    if (at < 0) return undefined;
+    const entry = this.entries[at]!;
+    return { handle: entry.handle, encounter: entry.encounter };
+  }
+
+  /**
    * Occupied entity slot indices in **ascending** order (`R-2.11`, `R-16.4`) —
    * the iteration order `R-16.5` step 2 requires.
    */

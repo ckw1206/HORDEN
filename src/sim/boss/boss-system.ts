@@ -276,8 +276,8 @@ export function bossEncountersFor(world: BossStoreHost): BossEncounter[] {
   const store = bossStoreFor(world);
   const out: BossEncounter[] = [];
   for (const index of store.slots()) {
-    const row = store.peek(index as EntityHandle);
-    if (row !== undefined) out.push(row);
+    const entry = store.entryAt(index);
+    if (entry !== undefined) out.push(entry.encounter);
   }
   return out;
 }
@@ -455,10 +455,10 @@ function claimsOf(store: BossStore): readonly BossEncounter[] {
   const out: BossEncounter[] = [];
   claimedHandles.length = 0;
   for (const index of store.slots()) {
-    const encounter = store.peek(index as EntityHandle);
-    if (encounter === undefined) continue;
-    out.push(encounter);
-    claimedHandles.push(index as EntityHandle);
+    const entry = store.entryAt(index);
+    if (entry === undefined) continue;
+    out.push(entry.encounter);
+    claimedHandles.push(entry.handle);
   }
   return out;
 }

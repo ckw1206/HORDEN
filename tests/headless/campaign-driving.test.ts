@@ -20,35 +20,48 @@
  * ## What is asserted, and the measured state of the goal
  *
  * The task asked for a driving test that reaches a **terminal `RunResult`** from
- * real gameplay. **It does not reach one, and this file does not pretend
- * otherwise.** Measured, and reproduced across four independent probe runs:
+ * real gameplay. **It does today.** Test 4 measures one end to end from ordinary
+ * driven gameplay on the `DEATH_SEED` basis: natural death at tick 6,467, then
+ * `RUN_RESULTS` with outcome `"lost"` at 6,539 — death + 72, `R-7.8`'s lockout
+ * (`classic-death-driving.test.ts` pins the same replay independently, and
+ * `GATE-HANG-FIX.md` §3.2 re-verified it byte-stable after the gate-tick fix).
+ * Test 1 measures the campaign end: region 2 by tick ≤ 10,000 and a live
+ * `GATE_ENCOUNTER` entered at tick 19,892 (`TAPE-RECLOCK.md` E6/E8; the fix's
+ * 4/4 run is `GATE-HANG-FIX.md` §3.6).
  *
- * | tick | observation |
+ * ### HISTORICAL — the state at drafting time (before `M7.5-fix-a` and the tape re-clock)
+ *
+ * When this file was written, a driven run could die and still never terminate.
+ * Measured then, reproduced across four independent probe runs — the trace below
+ * is the pre-fix state, **not** the state today:
+ *
+ * | tick | observation (pre-fix, historical) |
  * |---|---|
  * | 0–6455 | the player lives; a target resolves on 12,651 of 13,000 ticks |
  * | 6467 | `EntityDied handle=1` — **the player entity itself** |
  * | 6491 | `EntityDespawned handle=1` — the `Player` store drops to **0 rows** |
- * | 6491 → 140,000+ | `phase=RUN_ACTIVE`, `outcome=null`, forever |
+ * | 6491 → 140,000+ | `phase=RUN_ACTIVE`, `outcome=null`, forever — pre-fix; the latch read is fixed now and the run ends at 6,539 |
  *
- * The consequence is why this is the blocker and not a detail. Firing is attributed
- * to a caster, and `casterHandleFor` reads the `Player` store. Once that store is
- * empty it returns `null`, `resolveFireAim` fails, and the fire loop hits `continue`
- * (`sim/abilities/ability-system.ts:166`) — **silently**, with no event, no log and
- * no error. Measured over a driven run: `planFires`'s conditions held for **5,664
- * ticks**, the projectile pool reported `live=0` **and** `dropped=0`, and no
- * `DamageDealt` was emitted at all. Nothing the player owns can fire again, so no
- * wave clears, no gate boss takes damage, and no run can terminate.
+ * The consequence is why this *was* the blocker, not a detail. Firing is
+ * attributed to a caster, and `casterHandleFor` reads the `Player` store. Once
+ * that store was empty it returned `null`, `resolveFireAim` failed, and the fire
+ * loop hit `continue` (`sim/abilities/ability-system.ts:166`) — **silently**,
+ * with no event, no log and no error. Measured over a driven run at drafting:
+ * `planFires`'s conditions held for **5,664 ticks**, the projectile pool reported
+ * `live=0` **and** `dropped=0`, and no `DamageDealt` was emitted at all. Nothing
+ * the player owned could fire again, so no wave cleared, no gate boss took
+ * damage, and no run could terminate.
  *
- * ### The cause is a guard ordering, not a missing wire (corrected)
+ * ### The cause was a guard ordering, not a missing wire (corrected)
  *
  * An earlier draft of this file said *"player death is not wired to `RunEnded`."*
  * **That was false and it is corrected here.** `RunTerminationSystem` is
  * registered (`sim/systems/registry.ts:235`, order 1500) and calls the predicate.
- * What fails is the order of two statements inside `playerDeathTick`
+ * What failed was the order of two statements inside `playerDeathTick`
  * (`sim/session/run-termination.ts:182-185`), where
- * `if (handle === undefined) return null` guards on the very `Player` row the
- * despawn removes — and it runs *before* the latch that exists to survive exactly
- * this. Measured from this fixture, with the latch passed in:
+ * `if (handle === undefined) return null` guarded on the very `Player` row the
+ * despawn removes — and it ran *before* the latch that exists to survive exactly
+ * this. Measured from this fixture at drafting, with the latch passed in:
  *
  * ```text
  * t=6467  handle=1    predicateTick=6539(+72)  isDead=false  latch=6467
@@ -58,21 +71,21 @@
  *
  * `6491 − 6467 = 24` is `R-7.6`'s `DEATH_DURATION_S = 0.4 s` (`0.4 × 60`).
  * `6539 − 6467 = 72` is `R-7.8`'s `PLAYER_DEATH_LOCKOUT_S = 1.2 s` (`1.2 × 60`).
- * So the row disappears **48 ticks** before the predicate is allowed to answer
- * `true`, for every death and every seed, and `outcome` stays `null` forever.
- * The latch itself works (`latch=6467` persists) — only its read is gated out.
+ * So the row disappeared **48 ticks** before the predicate was allowed to answer
+ * `true` — for every death and every seed **at drafting**, and `outcome` stayed
+ * `null`. The latch itself worked (`latch=6467` persisted); only its read was
+ * gated out, and `M7.5-fix-a` moved that read ahead of the row guard.
  *
- * `src/sim/session/run-termination.ts` belongs to the M6-B3 lineage and is being
- * changed under the owner's authorisation by `M7.5-fix-a`; it is not this task's
- * to patch (§5, and the dispatch's `src/**` exclusion). See
- * `docs/evidence/M7.5/JOB1-DRIVING-TEST.md` §3 for the full measurement.
+ * The patch lived in `src/sim/session/run-termination.ts` (M6-B3 lineage) and
+ * landed under the owner's authorisation as `M7.5-fix-a` — it was never this
+ * task's to patch (§5, and the dispatch's `src/**` exclusion). The full
+ * measurement is `docs/evidence/M7.5/JOB1-DRIVING-TEST.md` §3.
  *
- * So the assertions below are the ones this tree can honestly support today. The
- * defect itself is pinned by test 4, written as the **rule** it violates and marked
- * `it.fails` the way `classic-run.test.ts` carries a known-failing H1 marker — that
- * marker has now fired and been removed, since `M7.5-fix-a` landed the fix. The
- * moment player death terminates a run, test 4 flips to *"expected to fail"* and
- * the marker must be removed — a known-broken state cannot rot into permanent green.
+ * The assertions below are what this tree supports today. Test 4 pins the
+ * **closed** state as the rule it violated: it was carried `it.fails` while the
+ * defect was open, the marker fired and was removed when `M7.5-fix-a` landed —
+ * exactly the self-removal discipline `classic-run.test.ts`'s H1 marker follows,
+ * so a known-broken state could not rot into permanent green.
  *
  * ## Non-vacuity
  *
@@ -94,17 +107,43 @@ import type { InputFrame } from "@/core/input";
  * One seed. **Not** presented as replication (§6: two runs of one seed are a
  * determinism check, not a second measurement) — only as the deterministic basis
  * for the assertions below.
+ *
+ * **Tape re-clock (`docs/evidence/M7.5/TAPE-RECLOCK.md`):** this fixture's
+ * survival concession is a seed choice — `0x0f0f0f0f` **survives the whole driven
+ * window** under the final 7,000/5,000 tape: alive at tick 15,000 (E6) and past
+ * tick 19,500 into the region-2 gate (E8). (The earlier "death at 10,566" figure
+ * was measured on the intermediate 9,600/500 tape in E4 and is superseded.) On
+ * `DEATH_SEED` the same tape's first 7,000 FIGHT ticks are bit-identical to the
+ * old one, so that seed's melee death at 6,467 stands unchanged. The concession
+ * is the smallest legal and fully reversible: run-config level, no gameplay rule
+ * reads, no production change. `classic-death-driving` keeps `0xc1a551c0` and is
+ * unaffected.
  */
-const SEED = 0xc1a5_51c0;
+const SEED = 0x0f0f_0f0f;
 
 /**
- * Three full tape cycles. Measured, region 1's wave clock expires at tick 9900 and
- * the gate opens near tick 29,900, so three cycles are the shortest span that both
- * leaves region 1 and stands inside a gate.
+ * The death-basis seed, used only by test 4. It is `classic-death-driving`'s
+ * basis: under the re-clocked tape the first 7,000 FIGHT ticks are bit-identical
+ * to the old tape for this seed, so its measured natural death (6,467; run ends
+ * 6,539) is still what the death-termination rule is watched against
+ * (`docs/evidence/M7.5/TAPE-RECLOCK.md` E5/E6).
  */
-const DRIVE_TICKS = DRIVE_CYCLE_TICKS * 3;
+const DEATH_SEED = 0xc1a5_51c0;
 
-/** Ticks driven by test 4, chosen to clear the measured death window (6467). */
+/**
+ * Four full tape cycles (48,000 ticks). Measured, post tape re-clock: region 1's
+ * wave clock expires at tick 9,901, the run enters region 2 by tick ≤ 10,000
+ * (`TAPE-RECLOCK.md` E6) and enters `GATE_ENCOUNTER` at tick 19,892 (E8; the
+ * fix's live-encounter trace is `GATE-HANG-FIX.md` §1 bug B). Two cycles (24,000)
+ * would be the shortest span those numbers cite — four is kept as deliberate
+ * headroom: both signals latch on first sight, so the extra cycles buy tolerance
+ * to any future leg re-timing at the cost of wall time only (test 1 measures
+ * 18,686 ms for the full drive, `GATE-HANG-FIX.md` §3.6).
+ */
+const DRIVE_TICKS = DRIVE_CYCLE_TICKS * 4;
+
+/** Ticks driven by test 4, chosen to clear the measured death window (6,467)
+ * of its `DEATH_SEED` basis. */
 const DEATH_WATCH_TICKS = 9000;
 
 /** An identically-zero tape, for the control direction only. */
@@ -125,6 +164,22 @@ function driven(): SimHarness {
   return makeSim({
     content: createFixtureSpec().build(),
     runSeed: SEED,
+    mode: "classic",
+    creatureId: "emberling",
+    difficulty: "Normal",
+  });
+}
+
+/**
+ * The death-basis fixture for test 4: `DEATH_SEED` at Normal, where the player
+ * is killed by ordinary enemy contact inside `DEATH_WATCH_TICKS`. Tests 1–3 use
+ * the survival seed; test 4 pins the termination rule, so it watches the seed
+ * whose death is measured and short.
+ */
+function drivenDeath(): SimHarness {
+  return makeSim({
+    content: createFixtureSpec().build(),
+    runSeed: DEATH_SEED,
     mode: "classic",
     creatureId: "emberling",
     difficulty: "Normal",
@@ -210,22 +265,22 @@ describe("headless campaign driving (task-8)", () => {
   }, 900_000);
 
   /**
-   * **The rule this pins, and the defect it marks.**
+   * **The rule this pins — and the defect it marks CLOSED.**
    *
-   * `R-1.11(b)/(c)` require a Classic run to terminate. It does not, because of
-   * the guard-ordering race documented in this file's header: the `Player` row is
-   * despawned 24 ticks after death (`R-7.6`) and the lockout expires 72 ticks
-   * after death (`R-7.8`), so for 48 ticks the predicate is handed no handle and
-   * answers `null` while the latch still holds the truth. The run therefore never
-   * enters `RUN_RESULTS` — and, because firing needs a caster, it can never win
-   * either.
-   *
-   * Written as the rule, not the symptom, so the marker is self-removing: once
-   * `M7.5-fix-a` moves the latch read ahead of the row guard, this test passes and
-   * Vitest reports *"expected to fail"*, which is the cue to delete the marker.
+   * `R-1.11(b)/(c)` require a Classic run to terminate on player death. It once
+   * did not, because of the guard-ordering race the HISTORICAL section above
+   * measures: the `Player` row despawns 24 ticks after death (`R-7.6`) and the
+   * lockout expires 72 ticks after death (`R-7.8`), so for 48 ticks the predicate
+   * was handed no handle and answered `null` while the latch still held the truth.
+   * `M7.5-fix-a` moved the latch read ahead of the row guard, and this test
+   * measures the closed state end to end: a natural death inside the watch
+   * window, `RUN_RESULTS`, outcome `"lost"`, and termination no earlier than
+   * death + 72. That last assertion is the falsifier — a termination that ignored
+   * `R-7.8`'s lockout fails here even though the run "ends", and a run that never
+   * ends fails the `RUN_RESULTS` read.
    */
   it("4 — player death terminates a Classic run (`R-1.11(b)/(c)`)", () => {
-    const h = driven();
+    const h = drivenDeath();
     const player = playerHandleOf(h.sim.world);
     expect(player, "the fixture has no player entity to drive").toBeDefined();
 
