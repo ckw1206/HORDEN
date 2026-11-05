@@ -299,3 +299,9 @@ reality in-M8's change (12 §4.2/§7.4 amended delta-zero; deferred cross-owner 
 writer). → Push executes on owner's acceptance word, scoped milestone commit, `dev` only.
 
 
+
+## 14. Closure
+
+Owner accepted condition 3 (complete-sim / unverified-render, 14 §15.1:858 route) 2026-11-05 15:11 MST.
+Pushed under §7.1 as commit 5319976 (62 files, in-scope only; scratch excluded). Next round:
+docs/plans/M8.1-HANDOFF.md. All workers stood down; this coordinator holds.
