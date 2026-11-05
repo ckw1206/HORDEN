@@ -40,6 +40,9 @@ import {
 } from "@/sim/spawn";
 import { createFixtureSpec } from "../../harness/content-fixture";
 import { makeSim } from "../../harness/make-sim";
+import { setInvulnerable } from "@/sim/combat";
+import { healthStoreFor } from "@/sim/systems/health-system";
+import { playerHandleOf } from "@/sim/player";
 
 /**
  * The `R-11.16` candidate list, in ascending id order (`R-16.4`). Two 1-point
@@ -132,6 +135,21 @@ describe("R-11.14 — the concurrency guard is exercised end-to-end (M6 B2)", ()
       creatureId: "fix_creature",
       difficulty: "Normal",
     });
+    // Fixture condition (fix round, 11-04 — the same family as
+    // `keepStageWindowAlive` in `tests/unit/sim/stage-wiring.test.ts` and the
+    // spawn-drain cap test's script). Since M7.5 fix-a the run is no longer
+    // immortal: the melee path reaches the player (Job 1 wired it) and the run
+    // terminates at death + `R-7.8`'s 72-tick lockout — measured endings 6,539
+    // and 4,480 (`docs/evidence/M7.5/FIXA-EVIDENCE.md`). From `RUN_RESULTS`,
+    // `R-14.3`'s mask freezes the spawn systems, so this window's population
+    // pinned at 78 on its way up. The cap, not survival, is this test's
+    // subject, so the fixture scripts `R-7.5` invulnerability through the
+    // production setter (one deterministic integer store write, no clock) and
+    // every assertion below stays exactly as written — the cap is still
+    // reached by the director's own spawns, measured at tick 7,216
+    // (M6-B2 evidence; re-measured this round, see the fix log).
+    const player = playerHandleOf(h.sim.world);
+    if (player !== undefined) setInvulnerable(healthStoreFor(h.sim.world).recordFor(player), 1e12);
     while (h.sim.world.tick < 9900) h.step(1, { at: frame });
 
     expect(enemiesAlive(h.sim.world), "a live Classic run must reach R-11.14's cap").toBe(

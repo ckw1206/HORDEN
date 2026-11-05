@@ -6,6 +6,9 @@ import type { EventSink } from "@/core/contracts";
 import { createRngStreams, type RngFactory } from "@/core/rng";
 import { REGISTRY } from "@/sim/systems/registry";
 import { SpawnSystem } from "@/sim/systems/spawn-system";
+import { setInvulnerable } from "@/sim/combat";
+import { healthStoreFor } from "@/sim/systems/health-system";
+import { playerHandleOf } from "@/sim/player";
 import { canSpawnUnderConcurrencyCap, createSpawnDirectorState } from "@/sim/spawn";
 import {
   MAX_ENEMIES_ALIVE,
@@ -345,6 +348,18 @@ describe("R-11.13 the clamp bound holds in a live tick (R-11.14 is NOT exercised
     // run that never spawned would also clamp, which is why the population
     // assertion carries the discrimination.
     const sim = liveSim("survival");
+    // Fixture condition (fix round, 11-04; same pattern as `keepStageWindowAlive`
+    // in `tests/unit/sim/stage-wiring.test.ts`). Since M7.5 fix-a the run is no
+    // longer immortal — the melee path reaches the player and the run ends at
+    // death + `R-7.8`'s 72-tick lockout (measured endings 6,539 and 4,480,
+    // `docs/evidence/M7.5/FIXA-EVIDENCE.md`); from `RUN_RESULTS` `R-14.3`'s mask
+    // freezes the spawn director, so the budget pinned at 0.506 instead of
+    // holding the 20 clamp this far window. The clamp, not survival, is this
+    // test's subject: one `R-7.5` write through the production setter keeps the
+    // run live, and the assertions below stay untouched — the director must
+    // still earn the clamp by saturating the cap itself.
+    const player = playerHandleOf(sim.world);
+    if (player !== undefined) setInvulnerable(healthStoreFor(sim.world).recordFor(player), 1e12);
     step(sim, 60 * 400); // 400 s — past the ramp, so the cap is reached
 
     const state = sim.world.budget;
