@@ -30,7 +30,7 @@
  *
  * **Purchase validation order is the doc's** (05 §9.4 "validated in
  * this order (first failure returns)"): MAX_LEVEL before INSUFFICIENT
- * (R-15.5, R-15.11) — a maxed upgrade refuses `maxed` even at
+ * (R-15.5; 05 §9.4) — a maxed upgrade refuses `maxed` even at
  * zero balance, asserted both directions in `meta.test.ts`. Prerequisites:
  * none in MVP (`05` §9.4, Q-5.E). No prerequisite check appears here
  * because none exists to check.
@@ -113,7 +113,7 @@ export interface PurchaseResult {
  *     cost computed (R-15.5; cap imported from `validate.ts`).
  *  2. `cost = priceOf(upgradeId, currentLevel)`.
  *  3. `balance < cost` → `insufficient`, input unchanged, cost reported
- *     (R-15.11 via 05 — the check is STRICT `<`, so balance exactly
+ *     (05 §9.4 `canPurchase`, price per R-15.5 — the check is STRICT `<`, so balance exactly
  *     equal to the price SUCCEEDS; asserted at that boundary in the tests).
  *  4. otherwise → `ok`: D1 debited by `cost` (`12-save.md` "decreases via a
  *     meta purchase (05 §9.4)"), D2 `levels[upgradeId]` incremented

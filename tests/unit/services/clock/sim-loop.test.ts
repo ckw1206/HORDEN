@@ -55,7 +55,7 @@ describe("services/clock/sim-loop — accumulator (R-14.1, R-14.2)", () => {
     expect(loop.accumulator).toBeCloseTo(TICK_DURATION * 0.5, 12);
   });
 
-  it("runs exactly n = floor(accumulator / tickDuration) whole ticks", () => {
+  it("R-14.1: runs exactly n = floor(accumulator / tickDuration) whole ticks", () => {
     const { loop, seen } = recordingLoop();
     loop.frame(TICK_DURATION * 3, frame());
     expect(seen).toHaveLength(3);
@@ -64,7 +64,7 @@ describe("services/clock/sim-loop — accumulator (R-14.1, R-14.2)", () => {
     expect(loop.accumulator).toBeLessThan(TICK_DURATION);
   });
 
-  it("clamps an over-long frame to exactly MAX_SUB_STEPS ticks and DISCARDS the excess", () => {
+  it("R-14.2: clamps an over-long frame to exactly MAX_SUB_STEPS ticks and DISCARDS the excess", () => {
     const { loop, seen } = recordingLoop();
     loop.frame(TICK_DURATION * 100, frame());
     expect(seen).toHaveLength(MAX_SUB_STEPS);
@@ -72,7 +72,7 @@ describe("services/clock/sim-loop — accumulator (R-14.1, R-14.2)", () => {
     expect(loop.accumulator).toBe(0);
   });
 
-  it("does not let the NEXT frame inherit clamped debt (a fresh frame starts clean)", () => {
+  it("R-14.2: does not let the NEXT frame inherit clamped debt (a fresh frame starts clean)", () => {
     const { loop, seen } = recordingLoop();
     loop.frame(TICK_DURATION * 100, frame()); // clamped, excess discarded
     seen.length = 0;
@@ -80,6 +80,19 @@ describe("services/clock/sim-loop — accumulator (R-14.1, R-14.2)", () => {
     loop.frame(TICK_DURATION * 0.5, frame());
     expect(seen).toHaveLength(0);
     expect(loop.accumulator).toBeCloseTo(TICK_DURATION * 0.5, 12);
+  });
+
+  it("R-14.2: a frame of exactly MAX_SUB_STEPS ticks plus a fraction is NOT clamped; one tick more is", () => {
+    const within = recordingLoop();
+    within.loop.frame(TICK_DURATION * (MAX_SUB_STEPS + 0.5), frame());
+    expect(within.seen).toHaveLength(MAX_SUB_STEPS);
+    // n == MAX_SUB_STEPS is legal, so its sub-tick remainder is carried, not discarded.
+    expect(within.loop.accumulator).toBeCloseTo(TICK_DURATION * 0.5, 12);
+
+    const beyond = recordingLoop();
+    beyond.loop.frame(TICK_DURATION * (MAX_SUB_STEPS + 1.5), frame());
+    expect(beyond.seen).toHaveLength(MAX_SUB_STEPS);
+    expect(beyond.loop.accumulator).toBe(0);
   });
 
   it("recomputes n per frame with no per-frame state beyond the accumulator", () => {
@@ -122,7 +135,7 @@ describe("services/clock/sim-loop — input latch (R-14.6)", () => {
 });
 
 describe("services/clock/sim-loop — visibilitychange (R-14.5, R-18.10, R-18.9)", () => {
-  it("force-enters PAUSED from RUN_ACTIVE while hidden and stays PAUSED on return", () => {
+  it("R-14.5: force-enters PAUSED from RUN_ACTIVE while hidden and stays PAUSED on return", () => {
     const session = stubSession("RUN_ACTIVE");
     const { loop } = recordingLoop(session);
     loop.frame(TICK_DURATION, frame()); // some accumulator residue
@@ -167,6 +180,33 @@ describe("services/clock/sim-loop — visibilitychange (R-14.5, R-18.10, R-18.9)
     loop.frame(TICK_DURATION * 1.5, frame());
     expect(loop.accumulator).toBeGreaterThan(0);
     loop.onVisibilityChange(true);
+    expect(loop.accumulator).toBe(0);
+  });
+});
+
+describe("services/clock/sim-loop — pause (R-14.9)", () => {
+  it("R-14.9: resuming after a pause banks no paused time, so the first frame runs only its own ticks", () => {
+    const session = stubSession("RUN_ACTIVE");
+    const { loop, seen } = recordingLoop(session);
+    loop.frame(TICK_DURATION * 1.5, frame()); // one tick, 0.5 tick of residue
+    seen.length = 0;
+
+    loop.onVisibilityChange(true); // pause
+    loop.onVisibilityChange(false); // resume
+    expect(loop.accumulator).toBe(0);
+
+    // 0.6 tick: with the 0.5-tick residue banked this would be 1.1 ticks and run one.
+    loop.frame(TICK_DURATION * 0.6, frame());
+    expect(seen).toHaveLength(0);
+  });
+
+  it("R-14.9: a long wall-clock gap spent paused never becomes more than MAX_SUB_STEPS catch-up ticks", () => {
+    const session = stubSession("RUN_ACTIVE");
+    const { loop, seen } = recordingLoop(session);
+    loop.onVisibilityChange(true);
+    loop.onVisibilityChange(false);
+    loop.frame(60, frame()); // a minute of wall time arrives as one frame delta
+    expect(seen).toHaveLength(MAX_SUB_STEPS);
     expect(loop.accumulator).toBe(0);
   });
 });

@@ -14,10 +14,18 @@
 // comment followed by a declaration on a known line, so the test costs one subprocess.
 import { describe, expect, it } from "vitest";
 import { spawnSync } from "node:child_process";
+import { realpathSync } from "node:fs";
+import { createRequire } from "node:module";
 import { resolve } from "node:path";
 
 const REPO = resolve(import.meta.dirname, "../..");
 const RULE = "horden/no-history-comments";
+
+/** The in-tree plugin source, loaded directly for the `findHistory` assertions. */
+const PLUGIN_DIR = resolve(REPO, "tools/eslint-plugin-horden");
+const plugin = createRequire(import.meta.url)(PLUGIN_DIR) as {
+  findHistory(text: string): { id: string; match: string; index: number } | null;
+};
 
 /** One sample comment text and the comment style to wrap it in. */
 type Style = "line" | "block" | "jsdoc" | "wrapped";
@@ -55,12 +63,18 @@ const BANNED: readonly { readonly family: string; readonly text: string }[] = [
   { family: "round", text: "the round-7 counterfactual" },
   { family: "round", text: "rewritten in the fix round" },
   { family: "round", text: "nothing in the suite did this before this round" },
+  { family: "round", text: "settled in the grill round" },
+  { family: "round", text: "grill-rounds found it" },
+  { family: "round", text: "as decided in the last round" },
+  { family: "round", text: "reverted in the previous round" },
+  { family: "round", text: "grill round 3 caught it" },
   { family: "review-finding", text: "closes the review finding about aliasing" },
   { family: "review-finding", text: "the REV-03 supplement" },
   { family: "review-finding", text: "REV3 says so" },
   { family: "owner-decision", text: "per the owner decision" },
   { family: "owner-decision", text: "owner-approved shape" },
   { family: "owner-decision", text: "on the owner instruction" },
+  { family: "owner-decision", text: "the owner ruling stands" },
   { family: "coordinator", text: "reported to the coordinator" },
   { family: "coordinator", text: "the Coordinator's ruling" },
   { family: "date", text: "measured 2026-10-31" },
@@ -74,6 +88,9 @@ const BANNED: readonly { readonly family: string; readonly text: string }[] = [
   { family: "file-line", text: "per 02 line 745" },
   { family: "file-line", text: "mirrors fight-lab.ts line 243" },
   { family: "file-line", text: "see `lab-tapes.tsx` line 19" },
+  { family: "file-line", text: "see feel-lab.mjs:88 for the call" },
+  { family: "file-line", text: "see eslintrc.cjs:12 for the wiring" },
+  { family: "file-line", text: "mirrors feel-lab.mjs line 88" },
 ];
 
 /** Sanctioned forms and look-alikes the rule must leave alone. */
@@ -102,6 +119,11 @@ const ALLOWED: readonly string[] = [
   "round 2 of the loop runs the retry",
   "line 12 of the file is blank",
   "a 1.02 line 5 chars wide",
+  "world coordinates and the coordinate frame",
+  "the owner field of the handle table",
+  "the owner of a pooled slot releases it",
+  "a code review tool, and the review step of a pipeline",
+  "peer review of the data, not of the history",
 ];
 
 /** Banned text in code (a string, an identifier) is not a comment and must pass. */
@@ -195,5 +217,63 @@ describe("horden/no-history-comments — sanctioned citation forms pass in every
 
   it("banned text in code (not a comment) is not flagged", () => {
     expect(lint(`${CODE_ONLY.join("\n")}\n`).size).toBe(0);
+  });
+});
+
+describe("horden/no-history-comments — reported location (per-line and joined-fallback paths)", () => {
+  /** Lint one source and return every rule hit as `[line, column]`. */
+  function hitsOf(source: string): [number, number][] {
+    const res = spawnSync(
+      "node_modules/.bin/eslint",
+      ["--stdin", "--stdin-filename", "src/sim/probe.ts", "-f", "json"],
+      { cwd: REPO, input: source, encoding: "utf8" },
+    );
+    if (res.error) throw res.error;
+    const parsed = JSON.parse(res.stdout) as {
+      messages: { ruleId: string | null; line: number; column: number }[];
+    }[];
+    return (parsed[0]?.messages ?? [])
+      .filter((m) => m.ruleId === RULE)
+      .map((m) => [m.line, m.column]);
+  }
+
+  it("a single-line hit inside a block comment is reported on that line, at the match", () => {
+    const source = "/*\n * clean prose\n * closes the review finding\n */\nexport const a = 1;\n";
+    expect(hitsOf(source)).toEqual([[3, 15]]);
+  });
+
+  it("a hit on a comment's first line is reported at its source column", () => {
+    expect(hitsOf("  // see T34 here\nexport const a = 1;\n")).toEqual([[1, 10]]);
+    expect(hitsOf("export const a = 1; /* the T34 id */\n")).toEqual([[1, 28]]);
+  });
+
+  it("every offending line of one block comment is reported separately", () => {
+    const source = "/*\n * T34 here\n * fine\n * and Fix 3 there\n */\nexport const a = 1;\n";
+    expect(hitsOf(source).map(([line]) => line)).toEqual([2, 4]);
+  });
+
+  it("a phrase wrapped across two lines is reported once, at the comment's first line", () => {
+    const source = "\n/**\n * the owner\n * decision was\n */\nexport const a = 1;\n";
+    expect(plugin.findHistory(" * the owner")).toBeNull();
+    expect(plugin.findHistory(" * decision was")).toBeNull();
+    expect(hitsOf(source)).toEqual([[2, 1]]);
+  });
+});
+
+describe("horden/no-history-comments — findHistory families", () => {
+  it.each(BANNED.map((b) => [b.family, b.text] as const))("classifies %s: %s", (family, text) => {
+    expect(plugin.findHistory(text)?.id).toBe(family);
+  });
+
+  it.each(ALLOWED)("returns null for: %s", (text) => {
+    expect(plugin.findHistory(text)).toBeNull();
+  });
+});
+
+describe("horden/no-history-comments — the plugin under test is the in-tree one", () => {
+  it("node_modules/eslint-plugin-horden resolves to tools/eslint-plugin-horden", () => {
+    expect(realpathSync(resolve(REPO, "node_modules/eslint-plugin-horden"))).toBe(
+      realpathSync(PLUGIN_DIR),
+    );
   });
 });

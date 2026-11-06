@@ -29,10 +29,12 @@ import {
   envelopeText,
   freshIndexedDb,
   goldenText,
+  installReadFault,
   installWriteSpy,
   makeProfile,
   makeResult,
   plant,
+  quietService,
 } from "./env";
 
 const BACKUP_TEXT = envelopeText(V11_PAYLOAD, {
@@ -40,35 +42,11 @@ const BACKUP_TEXT = envelopeText(V11_PAYLOAD, {
   updatedAt: 1793000000001,
 });
 
-interface Gettable {
-  get(query: IDBValidKey | IDBKeyRange): IDBRequest;
-}
-
-/** Every `get` against `store` raises inside the transaction: the §7.1 step 1 read failure. */
-function installReadFault(store: string): { restore(): void } {
-  const proto = (globalThis as unknown as { IDBObjectStore: { prototype: Gettable } })
-    .IDBObjectStore.prototype;
-  const original = proto.get;
-  proto.get = function (this: { name: string }, query: IDBValidKey | IDBKeyRange): IDBRequest {
-    if (this.name === store) throw new Error(`forced-read-failure(test):${store}`);
-    return original.call(this, query);
-  };
-  return {
-    restore: () => {
-      proto.get = original;
-    },
-  };
-}
-
 interface Scenario {
   readonly name: string;
   readonly expectedClass: string;
   /** Plants the stored record(s) and returns the service after its refused load. */
   readonly arrange: () => Promise<{ service: SaveService; primary: string }>;
-}
-
-function quietService(): SaveService {
-  return new SaveService({ log: () => undefined });
 }
 
 const SCENARIOS: readonly Scenario[] = [

@@ -22,13 +22,10 @@ import {
   installWriteSpy,
   makeProfile,
   plant,
+  quietService,
 } from "./env";
 import { parseEnvelope } from "@/services/save/envelope";
 import { SAVE_LOCAL_KEY, readRecord } from "@/services/save/storage";
-
-function quietService(): SaveService {
-  return new SaveService({ log: () => undefined });
-}
 
 async function seeded(): Promise<SaveService> {
   await plant("profile", SAVE_LOCAL_KEY, goldenText());

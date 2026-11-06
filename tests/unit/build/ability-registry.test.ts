@@ -87,6 +87,11 @@ const noopFactory: BehaviorFactory = (): Behavior => ({
   tick: () => {},
 });
 
+/** Remove `/* … *\/` and `// …` comments so only executable text is scanned. */
+function stripComments(source: string): string {
+  return source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:"'`])\/\/.*$/gm, "$1");
+}
+
 describe("sim/abilities behaviour registry — the registry property (R-10.14)", () => {
   it("resolves a NEW ability through the content registry with no existing-system edit (R-10.14)", () => {
     // The only production calls are the generic store and registry; the new def
@@ -203,9 +208,13 @@ describe("sim/abilities registry property — structural (AGENTS.md §3, R-10.14
     const offenders: string[] = [];
     for (const root of roots) {
       for (const file of collectTs(root)) {
-        const src = readFileSync(file, "utf8");
+        const code = stripComments(readFileSync(file, "utf8"));
         for (const id of concreteIds) {
-          if (src.includes(id)) offenders.push(`${file}: names "${id}"`);
+          // A concrete id is only a branch on content when it appears as a string
+          // literal; prose in comments and substrings of identifiers do not count.
+          if (new RegExp(`["'\`]${id}["'\`]`).test(code)) {
+            offenders.push(`${file}: names "${id}"`);
+          }
         }
       }
     }

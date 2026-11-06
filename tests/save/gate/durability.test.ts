@@ -28,7 +28,6 @@ import { canonicalPayload } from "@/services/save/canonical";
 import { defaultProfile } from "@/services/save/defaults";
 import { parseEnvelope } from "@/services/save/envelope";
 import { fnv1a64Hex } from "@/services/save/integrity";
-import { SaveService } from "@/services/save/save-service";
 import { SAVE_LOCAL_KEY, quarantineList, readRaw } from "@/services/save/storage";
 import type { ProfileDoc } from "@/services/save/types";
 import {
@@ -40,11 +39,8 @@ import {
   installWriteSpy,
   makeResult,
   plant,
+  quietService,
 } from "../service/env";
-
-function quietService(): SaveService {
-  return new SaveService({ log: () => undefined });
-}
 
 describe("M8 gate — Essence survives reload", () => {
   beforeEach(() => {

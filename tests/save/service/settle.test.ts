@@ -12,13 +12,17 @@ import { applySettle } from "@/services/save/settle";
 import { SaveService } from "@/services/save/save-service";
 import { SAVE_LOCAL_KEY, quarantineList, readRecord } from "@/services/save/storage";
 import type { GameEvent } from "@/core/events";
-import { V11_PAYLOAD, freshIndexedDb, goldenText, installWriteSpy, makeResult, plant } from "./env";
+import {
+  V11_PAYLOAD,
+  freshIndexedDb,
+  goldenText,
+  installWriteSpy,
+  makeResult,
+  plant,
+  quietService,
+} from "./env";
 import { parseEnvelope } from "@/services/save/envelope";
 import type { ProfileDoc } from "@/services/save/types";
-
-function quietService(): SaveService {
-  return new SaveService({ log: () => undefined });
-}
 
 async function seeded(): Promise<SaveService> {
   await plant("profile", SAVE_LOCAL_KEY, goldenText());

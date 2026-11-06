@@ -24,12 +24,9 @@ import {
   installWriteSpy,
   makeResult,
   plant,
+  quietService,
   type TxSpy,
 } from "./env";
-
-function quietService(): SaveService {
-  return new SaveService({ log: () => undefined });
-}
 
 async function seeded(): Promise<SaveService> {
   await plant("profile", SAVE_LOCAL_KEY, goldenText());

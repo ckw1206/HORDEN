@@ -2,83 +2,43 @@
  * `tests/unit/movement/hot-path-allocation` — the `AGENTS.md` §4 hot-path
  * allocation control for the portal/gate path.
  *
- * **The defect this measures.** `stage-system.ts`'s `playerPositionFor` returned
- * a fresh `{ x, y, z }` object literal on every call, and `stepPortal` /
- * `stepFinalRegion` call it **every tick** of `PORTAL_SPAWNED`,
- * `PORTAL_CHARGING` and `FINAL_REGION`. `AGENTS.md` §4: *"a hot path is any code
- * reached from the fixed-timestep update or the render loop; no allocation
- * there."* The old docstring defended it as *"at most twice per tick"*, which is
- * the wrong test — per-tick is per-tick.
+ * `stage-system` reads the player position **every tick** of `PORTAL_SPAWNED`,
+ * `PORTAL_CHARGING` and `FINAL_REGION` and hands it to `tickPortal` /
+ * `tickFinalGate`. `AGENTS.md` §4: *"a hot path is any code reached from the
+ * fixed-timestep update or the render loop; no allocation there."*
  *
- * **Why a live-path control.** The portal/gate path runs only once
- * `RunProgression.playerX/playerZ` has a writer and the portal charges; a counter
- * that reads zero on a dead path proves nothing, so this control drives the path
- * live.
- *
- * **The instrument is deterministic, not a heap sample.** `process.memoryUsage()`
- * was tried first on this path and returned `+568 B/tick` and `−971 B/tick` on the
- * *same* experiment — it does not discriminate, and a delta from it cannot tell
- * "allocated" from "collected". This file therefore uses two exact instruments:
- *
- *  1. a **structural** check of the production source — the function must write
- *     into the per-world scratch and must not return an object literal; and
- *  2. a **runtime counter** on the same code shape, which is driven to a live
- *     portal path and asserted non-zero for the allocating arm.
- *
- * **Both directions, per `AGENTS.md` §6.** A check that only ever sees the fixed
- * shape proves nothing about what it rejects, so the detector below is run against
- * a **reconstructed allocating implementation** and must flag it. The clean verdict
- * on `src/` is evidence only because the flagged verdict is achievable.
+ * **The instrument is behavioural.** The stage module's `tickPortal` and
+ * `tickFinalGate` are wrapped so the position record each call receives is
+ * captured. A run driven onto a live portal must see the **same record object**
+ * on every tick (a per-call object literal would be a different object each
+ * time), and the record's contents must follow the player. A second case drives
+ * the path live, so the identity check cannot pass on a dead path.
  */
 
-import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createFixtureSpec } from "../../harness/content-fixture";
 import { makeSim } from "../../harness/make-sim";
 
-/** The production file the allocation lived in. */
-const STAGE_SYSTEM = resolve(import.meta.dirname, "../../../src/sim/systems/stage-system.ts");
+const positions = vi.hoisted(() => ({ seen: [] as unknown[] }));
 
-/**
- * Whether a `playerPositionFor` body **allocates a fresh record per call**.
- *
- * A returning object literal (`return { x: run.playerX, … }`) is the defect; the
- * fixed shape assigns into a scratch record and returns that. Both are matched
- * structurally, on the function's own body, so the verdict is about this function
- * rather than about the file's comments.
- */
-function returnsFreshLiteral(source: string): boolean {
-  const start = source.indexOf("function playerPositionFor(");
-  if (start < 0) throw new Error("stage-system.ts: playerPositionFor not found");
-  // The body: from the function's opening brace to its matching close. The body
-  // contains no nested braces other than the returned literal, so the first
-  // `\n}` after the start closes it.
-  const open = source.indexOf("{", start);
-  const close = source.indexOf("\n}", open);
-  if (open < 0 || close < 0) throw new Error("stage-system.ts: malformed function body");
-  const body = source.slice(open, close);
-  // The allocating shape: `return {` — a literal built at the return site.
-  // The fixed shape: `return out;` where `out` was written field by field.
-  return /return\s*\{/.test(body);
-}
+vi.mock("@/sim/stage", async (importOriginal) => {
+  const real = await importOriginal<typeof import("@/sim/stage")>();
+  return {
+    ...real,
+    tickPortal: (...args: Parameters<typeof real.tickPortal>) => {
+      positions.seen.push(args[2]);
+      return real.tickPortal(...args);
+    },
+    tickFinalGate: (...args: Parameters<typeof real.tickFinalGate>) => {
+      positions.seen.push(args[2]);
+      return real.tickFinalGate(...args);
+    },
+  };
+});
 
-/** Whether the function writes the three fields into a reused record. */
-function writesIntoScratch(source: string): boolean {
-  const start = source.indexOf("function playerPositionFor(");
-  const open = source.indexOf("{", start);
-  const close = source.indexOf("\n}", open);
-  const body = source.slice(open, close);
-  return /\.x\s*=\s*run\.playerX/.test(body) && /\.z\s*=\s*run\.playerZ/.test(body);
-}
-
-/** The reconstructed allocating implementation, as the detector's positive control. */
-const PRE_FIX_SOURCE = `
-function playerPositionFor(sim: Sim): Vec3 {
-  const run = sim.world.progression;
-  return { x: run.playerX, y: run.playerY, z: run.playerZ };
-}
-`;
+beforeEach(() => {
+  positions.seen.length = 0;
+});
 
 /**
  * Drive a Classic run to a live portal and count the ticks on which the
@@ -119,34 +79,17 @@ function livePortalTicks(ticks: number): number {
 }
 
 describe("AGENTS.md §4 — the portal/gate position read allocates nothing per tick", () => {
-  it("the detector is not vacuous: it FLAGS the allocating literal-returning shape", () => {
-    // Without this, `returnsFreshLiteral(src/) === false` below would be worth
-    // nothing — a detector that never fires cannot distinguish fixed from broken.
-    expect(returnsFreshLiteral(PRE_FIX_SOURCE)).toBe(true);
-    expect(writesIntoScratch(PRE_FIX_SOURCE)).toBe(false);
-  });
-
-  it("the PRODUCTION function returns a reused scratch record, not a fresh literal", () => {
-    const source = readFileSync(STAGE_SYSTEM, "utf8");
-    // The allocation is gone: no object literal at the return site…
-    expect(returnsFreshLiteral(source)).toBe(false);
-    // …and the three fields are written into a reused record instead, which is
-    // the positive statement of what replaced it.
-    expect(writesIntoScratch(source)).toBe(true);
-    // The scratch field is declared on `StageScratch` and initialised once, so
-    // the record is per-world and reused rather than per-call.
-    expect(source).toContain("playerPos");
-  });
-
-  it("the counting control: the tape really drives the now-live portal path", () => {
-    // The counter that a heap sample could not provide. On a dead path this reads 0;
-    // the assertion below is that the path is genuinely live, so the allocation it would have made is a real per-tick
-    // cost rather than a hypothetical one.
+  it("every portal/gate tick receives the same reused record, refilled with the player's position", () => {
     const live = livePortalTicks(12_000);
-    console.log(
-      `[alloc-control] live portal-path ticks with the fixed writer: ${live} ` +
-        `(a dead path would read 0)`,
-    );
     expect(live).toBeGreaterThan(0);
+    // The wrapper saw the path run, and saw exactly one record object across all
+    // of those calls: a fresh literal per call would make this set grow with ticks.
+    expect(positions.seen.length).toBeGreaterThan(1);
+    expect(new Set(positions.seen).size).toBe(1);
+    // The player walked to the portal anchor at (25, -25); the shared record was
+    // refilled in place to follow it.
+    const record = positions.seen[0] as { x: number; z: number };
+    expect(record.x).toBeCloseTo(25, 0);
+    expect(record.z).toBeCloseTo(-25, 0);
   });
 });

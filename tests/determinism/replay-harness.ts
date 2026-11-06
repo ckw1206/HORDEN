@@ -24,7 +24,7 @@
  * unseeded RNG.
  */
 
-import { createSim, stepSimulation, type SimDeps } from "@/sim";
+import { createSim, stepSimulation, type Sim, type SimDeps } from "@/sim";
 import { stateHash } from "@/sim/hash";
 import { createRngStreams, type RngStreams } from "@/core/rng";
 import type { EventSink } from "@/core/contracts";
@@ -153,6 +153,19 @@ export function loadReplayFixture(bytes: Uint8Array): ReplayFixture {
   return { header, tape, config };
 }
 
+/**
+ * One scripted scenario step: `apply` runs against the live sim immediately before
+ * `tick` is stepped. A step edits the world only through production entry points
+ * (the same idioms the unit suites use to reach a state the input tape cannot), so a
+ * replay is a pure function of the tape, the seed and this script.
+ */
+export interface ScriptStep {
+  /** The tick this step runs before; steps must be listed in ascending tick order. */
+  readonly tick: number;
+  /** The world edit. */
+  readonly apply: (sim: Sim) => void;
+}
+
 /** Options for one replay (`02` §10.1 driven by the harness). */
 export interface ReplayOptions {
   /** Step this many ticks past the tape's frames — the vacuity control's mutation. */
@@ -168,6 +181,16 @@ export interface ReplayOptions {
    * control (a world with no stores has nothing to fold).
    */
   readonly seed?: StoreSeed | null;
+  /** Scripted world edits applied between ticks; see {@link ScriptStep}. */
+  readonly script?: readonly ScriptStep[];
+  /**
+   * Derive each tick's frame from the live sim instead of reading the tape. Used only
+   * to record a tape: the derived frames are handed to `onFrame` and the recording is
+   * what gets committed and replayed.
+   */
+  readonly frameFor?: (sim: Sim, tick: number) => InputFrame;
+  /** Receives every frame stepped, in order. */
+  readonly onFrame?: (frame: InputFrame) => void;
 }
 
 /** The result of one replay: the R-16.5 hash and how many ticks were stepped. */
@@ -238,8 +261,16 @@ export function replayTape(fixture: ReplayFixture, opts: ReplayOptions = {}): Re
 
   const tapeTicks = Math.max(0, Math.min(fixture.tape.frames.length, opts.maxTicks ?? Infinity));
   const total = tapeTicks + (opts.extraTicks ?? 0);
+  const script = opts.script ?? [];
+  let nextStep = 0;
   for (let tick = 0; tick < total; tick++) {
-    stepSimulation(sim, 1, fixture.tape.at(tick));
+    while (nextStep < script.length && script[nextStep]!.tick <= tick) {
+      script[nextStep]!.apply(sim);
+      nextStep += 1;
+    }
+    const frame = opts.frameFor === undefined ? fixture.tape.at(tick) : opts.frameFor(sim, tick);
+    opts.onFrame?.(frame);
+    stepSimulation(sim, 1, frame);
   }
 
   return { hash: stateHash(sim.world), ticks: total };

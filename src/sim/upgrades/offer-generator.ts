@@ -1,5 +1,5 @@
 /**
- * `sim/upgrades/offer-generator` — the `R-9.9`/`R-10.5`/`R-13.11` offer screen:
+ * `sim/upgrades/offer-generator` — the `R-9.9`/`R-10.5` offer screen:
  * the rarity walk, the without-replacement draws and the `R-9.11` shortfall
  * ladder. A **pure function of `(input, rng, defs)`** (`04` §8.2): it reads no
  * module state and draws from exactly one stream, so two calls with the same

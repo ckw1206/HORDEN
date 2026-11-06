@@ -32,9 +32,13 @@ import {
   envelopeText,
   freshIndexedDb,
   goldenText,
+  installAddFaultOnce,
+  installReadFault,
   installWriteSpy,
   makeResult,
   plant,
+  quietService,
+  track,
 } from "./env";
 
 const PROFILE_BACKUP = envelopeText(V11_PAYLOAD, {
@@ -48,63 +52,6 @@ const SETTINGS_BACKUP = envelopeText(
 const SETTINGS_GOOD = envelopeText({ ...defaultSettings(), camSensitivity: 0.4 });
 /** Not JSON: the F2 "decode" detector fires on it. */
 const GARBAGE = "{ this is not an envelope";
-
-interface Gettable {
-  get(query: IDBValidKey | IDBKeyRange): IDBRequest;
-}
-
-/** Every `get` against `store` raises inside the transaction (§7.1 step 1 read failure). */
-function installReadFault(store: string): { restore(): void } {
-  const proto = (globalThis as unknown as { IDBObjectStore: { prototype: Gettable } })
-    .IDBObjectStore.prototype;
-  const original = proto.get;
-  proto.get = function (this: { name: string }, query: IDBValidKey | IDBKeyRange): IDBRequest {
-    if (this.name === store) throw new Error(`forced-read-failure(test):${store}`);
-    return original.call(this, query);
-  };
-  return {
-    restore: () => {
-      proto.get = original;
-    },
-  };
-}
-
-/** The next `add` against `store` raises inside the transaction (`quarantineAdd` uses `add`, not `put`). */
-function installAddFaultOnce(store: string): { restore(): void } {
-  const proto = (
-    globalThis as unknown as {
-      IDBObjectStore: { prototype: { add(v: unknown, k?: IDBValidKey): IDBRequest } };
-    }
-  ).IDBObjectStore.prototype;
-  const original = proto.add;
-  let armed = true;
-  proto.add = function (this: { name: string }, value: unknown, key?: IDBValidKey): IDBRequest {
-    if (armed && this.name === store) {
-      armed = false;
-      throw new Error(`forced-add-failure(test):${store}`);
-    }
-    return key === undefined ? original.call(this, value) : original.call(this, value, key);
-  };
-  return {
-    restore: () => {
-      proto.add = original;
-    },
-  };
-}
-
-function quietService(): SaveService {
-  return new SaveService({ log: () => undefined });
-}
-
-/** Record the moment a promise settles, so a probe can prove it ran INSIDE the reload window. */
-function track<T>(p: Promise<T>): { done: () => boolean } {
-  let done = false;
-  const settle = (): void => {
-    done = true;
-  };
-  p.then(settle, settle);
-  return { done: () => done };
-}
 
 /* ------------------------------------------------------------------ *
  * Reload window                                                       *
@@ -394,5 +341,40 @@ describe("F2 with a backup read that throws is not F6 (the backup was never read
       );
       await issueWrite(service, kind, 913);
     });
+  }
+});
+
+/* ------------------------------------------------------------------ *
+ * F6: both slots READ and bad — the refusal is lifted                  *
+ * ------------------------------------------------------------------ */
+
+describe("F6 (both slots read and bad) lifts the write refusal", () => {
+  beforeEach(() => {
+    freshIndexedDb();
+  });
+
+  for (const kind of ["profile", "settings"] as const) {
+    const primaryStore = kind;
+    const backupStore = `${kind}_backup` as const;
+    for (const backupState of ["garbage", "absent"] as const) {
+      it(`${kind}: garbage primary + ${backupState} backup: load is F6 and a write succeeds, changing the stored bytes`, async () => {
+        await plant(primaryStore, SAVE_LOCAL_KEY, GARBAGE);
+        if (backupState === "garbage") {
+          await plant(backupStore, SAVE_LOCAL_KEY, "{ also not an envelope");
+        }
+        const service = quietService();
+        expect(await firstLoad(service, kind)).toBe("F6-fresh");
+        await drainWriteQueue();
+        const afterLoad = await readRaw(primaryStore, SAVE_LOCAL_KEY);
+
+        // A refusal here would reject with ProfileWriteRefusedError / SettingsWriteRefusedError.
+        await expect(issueWrite(service, kind, 920)).resolves.toBeDefined();
+        await drainWriteQueue();
+        const afterWrite = await readRaw(primaryStore, SAVE_LOCAL_KEY);
+        expect(typeof afterWrite).toBe("string");
+        expect(afterWrite).not.toBe(GARBAGE);
+        expect(afterWrite).not.toBe(afterLoad);
+      });
+    }
   }
 });

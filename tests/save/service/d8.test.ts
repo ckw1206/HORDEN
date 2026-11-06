@@ -13,7 +13,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { defaultCharacter } from "@/services/save/defaults";
 import { parseEnvelope } from "@/services/save/envelope";
-import { SaveService } from "@/services/save/save-service";
 import { SAVE_LOCAL_KEY, quarantineList, readRaw, readRecord } from "@/services/save/storage";
 import type { CharacterDoc } from "@/services/save/types";
 import {
@@ -23,11 +22,8 @@ import {
   installTxSpy,
   installWriteSpy,
   plant,
+  quietService,
 } from "./env";
-
-function quietService(): SaveService {
-  return new SaveService({ log: () => undefined });
-}
 
 const GOOD_CHAR: CharacterDoc = {
   bestRunScore: 1500,

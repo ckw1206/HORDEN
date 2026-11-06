@@ -59,10 +59,12 @@ import {
   envelopeText,
   freshIndexedDb,
   goldenText,
+  installReadFault,
   installTxSpy,
   installWriteSpy,
   makeResult,
   plant,
+  quietService,
 } from "./env";
 
 /** A good rank record, planted as real envelope text (env.ts's helper). */
@@ -74,10 +76,6 @@ const GOOD_CHAR: CharacterDoc = {
 };
 
 const LANE_D_KINDS = ["RunResultCommitted", "MetaUpgradePurchased", "CreatureUnlocked"] as const;
-
-function quietService(): SaveService {
-  return new SaveService({ log: () => undefined });
-}
 
 /** A lane-D + profile-change recorder, attached AFTER `load()` so the load's own
  * notifications cannot be mistaken for the write's. */
@@ -115,42 +113,6 @@ async function storedPayload<T>(store: "characters" | "characters_backup", id: s
  * re-measure. */
 const STORE_UNAVAILABLE_DETAIL =
   "base read of the record failed — disk content unconfirmed, nothing written";
-
-interface Gettable {
-  get(query: IDBValidKey | IDBKeyRange): IDBRequest;
-}
-
-type FaultedStore = { name: string };
-
-/**
- * The store-unavailable fault: every `get` against `store` raises INSIDE the
- * transaction body, which is exactly where a real read failure kills a readonly
- * transaction — `runTx` (`storage.ts`) catches, aborts and re-raises, so
- * `readRecord(store, key)` rejects and `getCharacter` swallows that into
- * `F1-fresh` + `storeError` (`save-service.ts`), the premise of the
- * port's `store-unavailable` arm.
- *
- * This is the read-side twin of `installWriteSpy().throwNextPutTo` (same
- * mechanism, same place in the transaction, same `(this: {name})` scoping), and
- * it is deliberately narrower than every other fault this tree carries: it
- * touches ONE store and ONE method, leaving `put`/`add` and the other six stores
- * working. The arm below measures that liveness rather than assuming it — an
- * unfalsifiable fault would make the refusal worth nothing (`AGENTS.md` §6).
- */
-function installReadFault(store: string): { restore(): void } {
-  const proto = (globalThis as unknown as { IDBObjectStore: { prototype: Gettable } })
-    .IDBObjectStore.prototype;
-  const original = proto.get;
-  proto.get = function (this: FaultedStore, query: IDBValidKey | IDBKeyRange): IDBRequest {
-    if (this.name === store) throw new Error(`forced-read-failure(test):${store}`);
-    return original.call(this, query);
-  };
-  return {
-    restore: () => {
-      proto.get = original;
-    },
-  };
-}
 
 describe("S8.1 T5 — settleCharacterRank, the characters-only rank write", () => {
   beforeEach(() => {

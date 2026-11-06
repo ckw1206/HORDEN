@@ -214,9 +214,9 @@ Entry condition: `pendingLevelCount > 0` while `sessionState === RUN_ACTIVE`. Th
 
 ### 3.4 If the level-up UI is dismissed
 
-**Implementation status (`AGENTS.md` §5).** The **sim side** of `R-9.10` is built and tested: the FSM's skip transition consumes the level and banks `SKIP_ESSENCE`, and the generator's exclusion list accepts banish/reroll input (`OfferInput.banished`, `drawnThisScreen`). **The *player-facing* side is not, and is not M3's:** nothing in `src/` mutates `run.banished` or the reroll/banish budgets, because the reroll/banish/skip **input surface** belongs to the L3 input service (planned) — the same boundary M3 records for the ultimate's key binding. So the exclusions are correct and **inert**, and the generator's *"a reroll passes `[]`"* comment describes a caller that does not exist yet. **A checked, named, owed gap — not a silent one.** **Note the `streamAfter` dependency:** a reroll must be able to *discard* a draw, which is why `04` §8.2 step 7 specifies the copy-and-return contract; restoring it belongs to whichever milestone lands the reroll.
+**Implementation status (`AGENTS.md` §5).** The **sim side** of `R-9.10` is partly built: banish-exclusion is tested (`offer-eligibility`, `offer-generator`), skip-Essence is untested because it is unbuilt, and reroll is unbuilt: the FSM's skip transition consumes the level with no upgrade, but **the skip Essence award (`SKIP_ESSENCE`) is planned, not implemented** (no constant or banking code exists in `src/`), and the generator's exclusion list accepts banish/reroll input (`OfferInput.banished`, `drawnThisScreen`). **The *player-facing* side is not, and is not M3's:** nothing in `src/` mutates `run.banished` or the reroll/banish budgets, because the reroll/banish/skip **input surface** belongs to the L3 input service (planned) — the same boundary M3 records for the ultimate's key binding. So the exclusions are correct and **inert**, and the generator's *"a reroll passes `[]`"* comment describes a caller that does not exist yet. **A checked, named, owed gap — not a silent one.** **Note the `streamAfter` dependency:** a reroll must be able to *discard* a draw, which is why `04` §8.2 step 7 specifies the copy-and-return contract; restoring it belongs to whichever milestone lands the reroll.
 
-There is no "close" action. The overlay can only be left by **selecting** a candidate or by **Skip** (R-9.10). Skip is always available: it banks `SKIP_ESSENCE` Essence into the run ledger and consumes the level with no upgrade (R-9.10). If a UI-side error leaves the sim in `LU_PRESENT` with no selection, the sim does nothing — it stays frozen until the projection delivers a selection; there is no timeout that would silently drop a level. If the tab is hidden while `LEVEL_UP` is open, the session stays in `LEVEL_UP` (R-18.10) and the overlay is unchanged on return.
+There is no "close" action. The overlay can only be left by **selecting** a candidate or by **Skip** (R-9.10). Skip is always available: it consumes the level with no upgrade (R-9.10), and (planned, not implemented) banks `SKIP_ESSENCE` Essence into the run ledger. If a UI-side error leaves the sim in `LU_PRESENT` with no selection, the sim does nothing — it stays frozen until the projection delivers a selection; there is no timeout that would silently drop a level. If the tab is hidden while `LEVEL_UP` is open, the session stays in `LEVEL_UP` (R-18.10) and the overlay is unchanged on return.
 
 ### 3.5 Level-up vs death on the same tick
 
@@ -272,7 +272,7 @@ All offer generation, rerolls, and banishes draw from `STREAM_CHOICE` (R-16.1 in
 |---|---|---|---|---|
 | Reroll | `REROLLS_BASE` (R-9.10) | Fortune skill line (post-MVP; see Deferred) | per use | fresh draw excluding nothing already seen this screen (R-9.10) — a second `generateOffers` call with `drawnThisScreen = []` and the current stream state (`04` §8.3) |
 | Banish | `BANISHES_BASE` (R-9.10) | (mechanic present, no MVP earner) | per use | permanently removes one offered upgrade from this run's pool for all future screens (R-9.10) |
-| Skip | unlimited | n/a | per level | banks `SKIP_ESSENCE` Essence, no upgrade (R-9.10) |
+| Skip | unlimited | n/a | per level | no upgrade; banks `SKIP_ESSENCE` Essence (planned, not implemented) (R-9.10) |
 
 Budgets are **per run** and live in run state (they are not durable). A reroll used when no eligible upgrade remains is refunded and the screen falls back to the shortfall ladder (R-18.20). Reroll/banish counts are sim state and therefore hashed (R-16.5 covers player level and XP; the run's reroll/banish counters are additional hashed scalars `[DEFAULT — see §Deferred Q-5.B]`).
 
@@ -443,7 +443,7 @@ Essence has two faces:
 on run start        : ledger = new EssenceLedger(runId = runSeed)
 on enemy death      : ledger.bank('kill', tierEssence(tier))            // R-9.1, R-9.3
 on portal entry     : ledger.bank('region_clear', ESSENCE_REGION_CLEAR) // R-1.10
-on level-up Skip    : ledger.bank('skip', SKIP_ESSENCE)                 // R-9.10
+on level-up Skip    : ledger.bank('skip', SKIP_ESSENCE)                 // R-9.10  [planned, not implemented]
 on XP award @ cap   : ledger.bank('xp_cap', amount × XP_ORB_VALUE_TO_ESSENCE) // R-9.6
 on RunEnded         :
     if outcome == 'victory':
@@ -641,7 +641,7 @@ Purchases are hub-only (R-18.15) and validated in this order (first failure retu
 function canPurchase(meta: MetaUpgradeDef, currentLevel: number, balance: number): PurchaseCheck {
   if (currentLevel >= meta.levelMax) return { ok: false, reason: 'MAX_LEVEL' };       // R-15.5
   const cost = meta.cost(currentLevel);
-  if (balance < cost) return { ok: false, reason: 'INSUFFICIENT_ESSENCE' };            // R-15.11
+  if (balance < cost) return { ok: false, reason: 'INSUFFICIENT_ESSENCE' };            // R-15.5, this section
   // R-15.5 defines no prerequisites between the five upgrades; none exist in MVP.
   return { ok: true, cost };
 }

@@ -62,15 +62,6 @@ export const XP_ORB_VALUE_TO_ESSENCE = 0.1;
 /** `R-9.8` — the grace ticks allowed after a threshold crossing (R-14.4). */
 export const LEVEL_UP_GRACE_TICKS = 6;
 
-/** `R-9.8` — the number of candidate cards a screen presents. */
-export const CHOICE_COUNT = 3;
-
-/** `R-9.10` — Essence banked by a Skip. */
-export const SKIP_ESSENCE = 2;
-
-/** `R-9.10` — the base reroll budget for a run. */
-export const REROLLS_BASE = 0;
-
 /**
  * `R-1.13` — the Survival scoreboard's points per elapsed second, `10` pts/s.
  *

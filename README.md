@@ -31,8 +31,9 @@ Package manager: pnpm 10.33.0 (if `pnpm` is not on PATH, use `npx -y pnpm@10.33.
 | Dev server | `pnpm run dev` (`http://localhost:5173/`) |
 | Production build | `pnpm run build` (→ `dist/`) |
 | Headless tests | `pnpm run test` (Vitest; excludes `tests/browser/**`) |
+| Fast headless subset | `pnpm run test:fast` (skips `tests/headless/**` and the tick-heavy stage, spawn and movement files; use `pnpm run test` before reporting) |
 | One test file | `pnpm exec vitest run <path>` (not `pnpm run test -- <path>`, which runs the whole suite) |
-| Determinism gate | `pnpm run test:determinism` (replays `tests/fixtures/replays/golden.bin` twice, compares the `R-16.5` hash, plus a mutated-tick control) |
+| Determinism gate | `pnpm run test:determinism` (replays `tests/fixtures/replays/golden.bin` and the long `rich.bin` run twice each, compares the `R-16.5` hash, plus mutated-tick controls) |
 | Feel-harness exit test | `pnpm run test:feel` (needs headless Chromium) |
 | Browser tests | `pnpm run test:browser` (Playwright; starts `pnpm run dev` itself); one milestone: `pnpm exec playwright test --grep "@M8"` |
 | Typecheck | `pnpm run typecheck` |

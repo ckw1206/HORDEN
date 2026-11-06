@@ -39,11 +39,8 @@ import {
   installTxSpy,
   installWriteSpy,
   plant,
+  quietService,
 } from "./env";
-
-function quietService(): SaveService {
-  return new SaveService({ log: () => undefined });
-}
 
 describe("F1 — missing profile", () => {
   beforeEach(() => {

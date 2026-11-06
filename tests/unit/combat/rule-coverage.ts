@@ -1,29 +1,22 @@
 /**
- * Rule-coverage checker (`15` §5's measurable gate, `AGENTS.md` §3: *"a rule
- * with no check is a rule that will be dropped silently"*).
+ * Rule-coverage checker (`AGENTS.md` §3: *"a rule with no check is a rule that
+ * will be dropped silently"*).
  *
- * The M2 gate requires that **every `R-5.*`, `R-6.*`, `R-7.*` and `R-8.*` ID**
- * in `01-core-rules.md` resolves to at least one test whose name contains that
- * ID, and that the suite fails if any listed ID has zero. This module is that
- * check: it enumerates the IDs from the rulebook itself (not a hand-copied
- * list), scans the test tree for test names, and reports which IDs are
- * uncovered.
+ * Every rule ID in `01-core-rules.md`, in every section, must resolve to at
+ * least one test whose name contains that ID. This module enumerates the IDs from
+ * the rulebook itself (nothing is hand-copied, so a rule added to the rulebook
+ * enters the denominator at once), scans the test tree for test names, and
+ * reports which IDs are uncovered.
  *
- * **How the 51-ID set was derived (requirement 3).** The checker does not trust
- * a literal list. It parses `docs/design/01-core-rules.md` for rule headers of
- * the form `**R-<section>.<n> — …` (`AGENTS.md` §1: every rule carries a stable
- * ID of that form) restricted to sections 5–8, the four sections `15` §5's M2
- * Read list names (`01` R-5/R-6/R-7/R-8). The measured result is **51** IDs:
- * `R-5.1`–`R-5.17` (17), `R-6.1`–`R-6.13` (13), `R-7.1`–`R-7.10` (10),
- * `R-8.1`–`R-8.11` (11) — the baseline the brief states. `EXPECTED_M2_IDS`
- * below records that baseline as an **assertion** about the parse, so a change
- * to the rulebook that silently adds, drops or renumbers an ID fails the
- * checker instead of passing with a shifted denominator.
+ * A rule header has the form `**R-<section>.<n> — …` (`AGENTS.md` §1); the em
+ * dash after the ID is what distinguishes the definition site from an in-prose
+ * mention. Rules whose tests have not yet landed are named in an explicit list
+ * in `coverage-report.test.ts`, and {@link gateVerdict} fails both when a rule is
+ * uncovered and unlisted and when a listed rule has become covered.
  *
- * The checker is a library plus a standalone entry point (`node --import tsx …`
- * / vitest), not a gate of its own: `coverage-report.test.ts` runs it against the
- * real tree, and the unit test next to this file exercises its pure functions
- * directly.
+ * The checker is a library plus a standalone entry point, not a gate of its own:
+ * `coverage-report.test.ts` runs it against the real tree, and the unit test next
+ * to this file exercises its pure functions directly.
  */
 
 import { readFileSync, readdirSync, statSync } from "node:fs";
@@ -32,33 +25,15 @@ import { join } from "node:path";
 /** A rule ID such as `R-6.13`. */
 export type RuleId = string;
 
-/** The baseline the brief states, asserted against the rulebook parse. */
-export const EXPECTED_M2_IDS: readonly RuleId[] = [
-  ...range("R-5", 1, 17),
-  ...range("R-6", 1, 13),
-  // `R-7.11` is appended (the player's base health,
-  // `PLAYER_BASE_HEALTH`). `R-7.9` was already "Enemy despawn by distance", so the
-  // new rule appends past it rather than reusing or renumbering a permanent ID
-  // (`AGENTS.md` §1).
-  ...range("R-7", 1, 11),
-  ...range("R-8", 1, 11),
-];
-
-function range(section: string, from: number, to: number): RuleId[] {
-  const ids: RuleId[] = [];
-  for (let n = from; n <= to; n += 1) ids.push(`${section}.${n}`);
-  return ids;
-}
-
 /**
- * Parse the rulebook for the M2-sections' rule IDs. A rule header is
- * `**R-<section>.<n> — …` — the em dash after the ID is what makes it a header
- * (`01`'s authorship convention), so an in-prose mention of a rule ID is not
- * mistaken for its definition site.
+ * Parse the rulebook for every rule ID. A rule header is `**R-<section>.<n> — …`
+ * — the em dash after the ID is what makes it a header (`01`'s authorship
+ * convention), so an in-prose mention of a rule ID is not mistaken for its
+ * definition site.
  */
 export function enumerateRulebookIds(rulebookMarkdown: string): RuleId[] {
   const found = new Set<RuleId>();
-  const header = /\*\*(R-([5-8])\.(\d+)) — /g;
+  const header = /\*\*(R-(\d+)\.(\d+)) — /g;
   let match = header.exec(rulebookMarkdown);
   while (match !== null) {
     found.add(match[1]!);
@@ -91,16 +66,24 @@ export function collectSourceFiles(dir: string): string[] {
 
 /**
  * A rule ID is *naming-tested* when at least one test name contains it. Test
- * names are pulled from the `it("…")` / `test("…")` first argument; the check
- * is textual and exact-substring, which is what the gate specifies ("a test
- * whose name contains that ID").
+ * names are pulled from the first string argument of `it(…)` / `test(…)`, with
+ * the `.fails` / `.skip` / `.only` / `.concurrent` modifiers and the
+ * `it.each(table)(title, …)` form accepted; the check is textual and
+ * exact-substring ("a test whose name contains that ID"). An `it.each` title is
+ * the template, so an ID written literally in it covers the rule once.
+ *
+ * An `it.fails` title is not coverage: that test passes while the rule is
+ * violated, so it documents a gap rather than checking the rule, and its title is
+ * skipped.
  */
 export function testNamesIn(fileContents: string): string[] {
   const names: string[] = [];
-  const pattern = /\b(?:it|test)\s*\(\s*(?:"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)'|`([^`]*)`)/g;
+  const pattern =
+    /\b(?:it|test)((?:\.\w+)*)\s*(?:\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)\s*)?\(\s*(?:"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)'|`([^`]*)`)/g;
   let match = pattern.exec(fileContents);
   while (match !== null) {
-    names.push(match[1] ?? match[2] ?? match[3] ?? "");
+    const expectedToFail = (match[1] ?? "").split(".").includes("fails");
+    if (!expectedToFail) names.push(match[2] ?? match[3] ?? match[4] ?? "");
     match = pattern.exec(fileContents);
   }
   return names;
@@ -168,7 +151,7 @@ export function coverageReport(
 /**
  * Read the rulebook and the test tree from a working directory and report. The
  * `scope` is an optional predicate restricting which IDs count; the default
- * counts all 51 M2 IDs.
+ * counts every rule ID in the rulebook.
  */
 export function reportFromDisk(
   root: string,
@@ -192,11 +175,42 @@ export function exitCodeFor(report: CoverageReport): number {
   return report.uncovered.length > 0 ? 1 : 0;
 }
 
+/** How a report compares with the reviewed list of rules known to be uncovered. */
+export interface GateVerdict {
+  /** Uncovered and not on the list: a rule that lost (or never had) its test. */
+  readonly newlyUncovered: readonly RuleId[];
+  /** On the list but now covered: the list must shrink. */
+  readonly nowCovered: readonly RuleId[];
+  /** On the list but absent from the rulebook: a stale or mistyped entry. */
+  readonly unknownListed: readonly RuleId[];
+}
+
+/**
+ * Compare a report with the reviewed `knownUncovered` list. Pure, so both
+ * failure directions are testable on a synthetic universe. The gate passes
+ * exactly when all three arrays are empty.
+ */
+export function gateVerdict(
+  report: CoverageReport,
+  knownUncovered: readonly RuleId[],
+): GateVerdict {
+  const listed = new Set(knownUncovered);
+  const inRulebook = new Set(report.ids);
+  const uncovered = new Set(report.uncovered);
+  return {
+    newlyUncovered: report.uncovered.filter((id) => !listed.has(id)),
+    nowCovered: [...listed]
+      .filter((id) => inRulebook.has(id) && !uncovered.has(id))
+      .sort(compareRuleIds),
+    unknownListed: [...listed].filter((id) => !inRulebook.has(id)).sort(compareRuleIds),
+  };
+}
+
 /**
  * The standalone gate a human runs (`pnpm exec vitest run` runs the unit test;
  * this is the script form). Prints the measured coverage and exits non-zero when
  * any in-scope ID is uncovered, so CI can gate on it. `--scope=R-6.` restricts
- * the failing set to one section (the gate); the default is all 51 IDs.
+ * the failing set to one section (the gate); the default is every ID in the rulebook.
  */
 export function runCli(argv: readonly string[], root: string): number {
   const scopeArg = argv.find((a) => a.startsWith("--scope="));

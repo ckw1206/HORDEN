@@ -32,7 +32,6 @@ import { canonicalPayload } from "@/services/save/canonical";
 import { defaultSettings } from "@/services/save/defaults";
 import { parseEnvelope } from "@/services/save/envelope";
 import { fnv1a64Hex } from "@/services/save/integrity";
-import { SaveService } from "@/services/save/save-service";
 import { SAVE_LOCAL_KEY, readRaw, readRecord } from "@/services/save/storage";
 import type { ProfileDoc, SettingsDoc } from "@/services/save/types";
 import {
@@ -47,6 +46,7 @@ import {
   installWriteSpy,
   makeResult,
   plant,
+  quietService,
 } from "../service/env";
 
 /**
@@ -67,10 +67,6 @@ const GOLDEN_V11_PAYLOAD_DIGEST = "53ad3e1f8885690b";
  * hand computation.
  */
 const SETTLED_61002_PAYLOAD_DIGEST = "ffccc86aefde1158";
-
-function quietService(): SaveService {
-  return new SaveService({ log: () => undefined });
-}
 
 describe("M8 gate — round-trip field equality (whole-record, schema-covered)", () => {
   beforeEach(() => {

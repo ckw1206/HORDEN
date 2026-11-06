@@ -11,6 +11,7 @@
 import "fake-indexeddb/auto";
 import { canonicalPayload } from "@/services/save/canonical";
 import { fnv1a64Hex } from "@/services/save/integrity";
+import { SaveService } from "@/services/save/save-service";
 import { writeRecord, type RecordStore } from "@/services/save/storage";
 import type { ProfileDoc } from "@/services/save/types";
 import v10Fixture from "@/services/save/__fixtures__/profile_v1_0.json";
@@ -240,4 +241,70 @@ export function installTxSpy(): TxSpy {
       dbProto["transaction"] = original;
     },
   };
+}
+
+/* ------------------------------------------------------------------ *
+ * shared fixtures for the save-service suites                          *
+ * ------------------------------------------------------------------ */
+
+/** A service whose diagnostics log is discarded. */
+export function quietService(): SaveService {
+  return new SaveService({ log: () => undefined });
+}
+
+interface Gettable {
+  get(query: IDBValidKey | IDBKeyRange): IDBRequest;
+}
+
+/**
+ * Every `get` against `store` raises inside the transaction body, which is where
+ * a real read failure kills a readonly transaction, so `readRecord` rejects. It
+ * touches ONE store and ONE method; `put`/`add` and the other stores keep working.
+ */
+export function installReadFault(store: string): { restore(): void } {
+  const proto = (globalThis as unknown as { IDBObjectStore: { prototype: Gettable } })
+    .IDBObjectStore.prototype;
+  const original = proto.get;
+  proto.get = function (this: { name: string }, query: IDBValidKey | IDBKeyRange): IDBRequest {
+    if (this.name === store) throw new Error(`forced-read-failure(test):${store}`);
+    return original.call(this, query);
+  };
+  return {
+    restore: () => {
+      proto.get = original;
+    },
+  };
+}
+
+/** The next `add` against `store` raises inside the transaction (`quarantineAdd` uses `add`, not `put`). */
+export function installAddFaultOnce(store: string): { restore(): void } {
+  const proto = (
+    globalThis as unknown as {
+      IDBObjectStore: { prototype: { add(v: unknown, k?: IDBValidKey): IDBRequest } };
+    }
+  ).IDBObjectStore.prototype;
+  const original = proto.add;
+  let armed = true;
+  proto.add = function (this: { name: string }, value: unknown, key?: IDBValidKey): IDBRequest {
+    if (armed && this.name === store) {
+      armed = false;
+      throw new Error(`forced-add-failure(test):${store}`);
+    }
+    return key === undefined ? original.call(this, value) : original.call(this, value, key);
+  };
+  return {
+    restore: () => {
+      proto.add = original;
+    },
+  };
+}
+
+/** Record the moment a promise settles, so a probe can prove it ran inside a window. */
+export function track<T>(p: Promise<T>): { done: () => boolean } {
+  let done = false;
+  const settle = (): void => {
+    done = true;
+  };
+  p.then(settle, settle);
+  return { done: () => done };
 }

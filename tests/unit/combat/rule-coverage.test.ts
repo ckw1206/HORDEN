@@ -1,22 +1,23 @@
 /**
- * Tests for the rule-coverage checker (`15` §5's measurable gate).
+ * Tests for the rule-coverage checker.
  *
  * These are tests **about the checker**, not rule tests: a test name here cites
  * the gate (`15` §5) rather than an `R-*` ID, because the checker is the thing
- * that verifies rule tests exist. The gate itself — every `R-5/6/7/8` ID naming
- * at least one test — is enforced by the checker's own report, pasted in the
- * task report; a synthetic universe below exercises both of its directions.
+ * that verifies rule tests exist. The gate itself — every rulebook ID naming at
+ * least one test, or sitting on the reviewed known-uncovered list — is enforced
+ * by `coverage-report.test.ts`; a synthetic universe below exercises both of its
+ * directions.
  */
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import {
-  EXPECTED_M2_IDS,
   collectSourceFiles,
   coverageReport,
   enumerateRulebookIds,
   exitCodeFor,
+  gateVerdict,
   reportFromDisk,
   testNamesIn,
 } from "./rule-coverage";
@@ -24,21 +25,50 @@ import {
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "../../..");
 
 describe("rule-coverage checker (15 §5)", () => {
-  it("15 §5: enumerates exactly the M2 rule IDs from the rulebook, matching the brief's baseline", () => {
+  it("15 §5: enumerates every rule header in the rulebook, in every section", () => {
     const rulebook = readFileSync(join(repoRoot, "docs/design/01-core-rules.md"), "utf8");
     const ids = enumerateRulebookIds(rulebook);
 
-    // The measured baseline is an assertion, not a comment: a rulebook change
-    // that adds/drops/renumbers an ID fails here rather than passing with a
-    // shifted denominator. The R-7 count is 11 because
-    // `R-7.11` is appended (the player's base health); the other three sections are
-    // untouched, which this still asserts individually.
-    expect(ids).toEqual([...EXPECTED_M2_IDS]);
-    expect(ids).toHaveLength(52);
-    expect(ids.filter((id) => id.startsWith("R-5."))).toHaveLength(17);
-    expect(ids.filter((id) => id.startsWith("R-6."))).toHaveLength(13);
-    expect(ids.filter((id) => id.startsWith("R-7."))).toHaveLength(11);
-    expect(ids.filter((id) => id.startsWith("R-8."))).toHaveLength(11);
+    // An independent count of the rule header lines: the parse may not drop one,
+    // and may not invent one from an in-prose mention.
+    const headerLines = rulebook.split("\n").filter((l) => /^\*\*R-\d+\.\d+ — /.test(l));
+    expect(ids).toHaveLength(headerLines.length);
+    expect(ids).toHaveLength(new Set(ids).size);
+    const sections = new Set(ids.map((id) => id.slice(2).split(".")[0]));
+    // Sections 1..18 own rules, except 17 (the constants appendix); the gate once saw only 5-8.
+    for (let n = 1; n <= 18; n += 1) {
+      if (n !== 17) expect(sections.has(String(n)), `section ${n}`).toBe(true);
+    }
+  });
+
+  it("15 §5: the enumeration reads rule headers only, not in-prose mentions", () => {
+    const md = [
+      "**R-2.1 — A rule.** Text citing R-2.2 and **R-2.3** in bold.",
+      "**R-2.4 — Another.**",
+    ].join("\n");
+    expect(enumerateRulebookIds(md)).toEqual(["R-2.1", "R-2.4"]);
+  });
+
+  it("15 §5: gateVerdict fails on a new uncovered rule and on a listed rule that became covered", () => {
+    const report = coverageReport(["R-1.1", "R-1.2", "R-1.3"], ["R-1.1 works"]);
+    // R-1.2 and R-1.3 uncovered; only R-1.3 is listed.
+    expect(gateVerdict(report, ["R-1.3"])).toEqual({
+      newlyUncovered: ["R-1.2"],
+      nowCovered: [],
+      unknownListed: [],
+    });
+    // R-1.1 is covered but listed: the list must shrink. R-9.9 is not in the rulebook.
+    expect(gateVerdict(report, ["R-1.1", "R-1.2", "R-1.3", "R-9.9"])).toEqual({
+      newlyUncovered: [],
+      nowCovered: ["R-1.1"],
+      unknownListed: ["R-9.9"],
+    });
+    // The sanctioned direction: the list is exactly the uncovered set.
+    expect(gateVerdict(report, ["R-1.2", "R-1.3"])).toEqual({
+      newlyUncovered: [],
+      nowCovered: [],
+      unknownListed: [],
+    });
   });
 
   it("15 §5: flags every ID with no test naming it (a synthetic universe missing one ID fails)", () => {
@@ -74,7 +104,7 @@ describe("rule-coverage checker (15 §5)", () => {
   });
 
   it("15 §5: parses test names from the it/test call sites in a source file", () => {
-    // Deliberately uses IDs outside the 51-set (`R-99.*`) so this fixture cannot
+    // Deliberately uses IDs outside the rulebook (`R-99.*`) so this fixture cannot
     // masquerade as real rule coverage when the checker scans the test tree: a
     // fixture citing `R-6.7` would falsely mark `R-6.7` covered.
     const source = [
@@ -82,12 +112,34 @@ describe("rule-coverage checker (15 §5)", () => {
       "test('R-99.13: rejects the other order', () => {});",
       "it(`R-99.10: deterministic`, () => {});",
       "const x = it; // not a call, must not parse",
+      'it.skip("R-99.2: modifier form", () => {});',
+      'it.each([[1, 2]])("R-99.3: table form %s", () => {});',
+      'it.each([[fn(1), (2)]])("R-99.4: nested parens in the table", () => {});',
     ].join("\n");
     expect(testNamesIn(source)).toEqual([
       "R-99.1: floors to MIN_DAMAGE",
       "R-99.13: rejects the other order",
       "R-99.10: deterministic",
+      "R-99.2: modifier form",
+      "R-99.3: table form %s",
+      "R-99.4: nested parens in the table",
     ]);
+  });
+
+  it("15 §5: an it.fails title is not coverage, in any modifier position", () => {
+    // `it.fails` passes while the rule is violated, so naming a rule there must not
+    // count; a plain test and a different modifier alongside it still do.
+    const source = [
+      'it.fails("R-99.5: expected to fail", () => {});',
+      'it.fails.each([[1]])("R-99.6: fails with a table %s", () => {});',
+      'test.fails("R-99.7: test form", () => {});',
+      'it("R-99.8: a real check", () => {});',
+      'it.concurrent("R-99.9: other modifier", () => {});',
+    ].join("\n");
+    const names = testNamesIn(source);
+    expect(names).toEqual(["R-99.8: a real check", "R-99.9: other modifier"]);
+    const ids = ["R-99.5", "R-99.6", "R-99.7", "R-99.8", "R-99.9"];
+    expect(coverageReport(ids, names).uncovered).toEqual(["R-99.5", "R-99.6", "R-99.7"]);
   });
 
   it("15 §5: the gate's exit code is 1 iff an ID is uncovered, 0 otherwise", () => {

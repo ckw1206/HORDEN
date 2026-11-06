@@ -10,13 +10,16 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { defaultSettings } from "@/services/save/defaults";
-import { SaveService, SETTINGS_DEBOUNCE_MS } from "@/services/save/save-service";
+import { SETTINGS_DEBOUNCE_MS } from "@/services/save/save-service";
 import { SAVE_LOCAL_KEY, readRecord } from "@/services/save/storage";
-import { envelopeText, freshIndexedDb, goldenText, installWriteSpy, plant } from "./env";
-
-function quietService(): SaveService {
-  return new SaveService({ log: () => undefined });
-}
+import {
+  envelopeText,
+  freshIndexedDb,
+  goldenText,
+  installWriteSpy,
+  plant,
+  quietService,
+} from "./env";
 
 describe("debounce — §8.2 one write per window, LAST value wins", () => {
   beforeEach(() => {

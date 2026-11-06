@@ -16,11 +16,7 @@ import { SaveService, type LaneDEventKind } from "@/services/save/save-service";
 import { SAVE_LOCAL_KEY, readRecord } from "@/services/save/storage";
 import { parseEnvelope } from "@/services/save/envelope";
 import type { ProfileDoc } from "@/services/save/types";
-import { freshIndexedDb, goldenText, makeResult, plant } from "./env";
-
-function quietService(): SaveService {
-  return new SaveService({ log: () => undefined });
-}
+import { freshIndexedDb, goldenText, makeResult, plant, quietService } from "./env";
 
 async function seeded(): Promise<SaveService> {
   await plant("profile", SAVE_LOCAL_KEY, goldenText());

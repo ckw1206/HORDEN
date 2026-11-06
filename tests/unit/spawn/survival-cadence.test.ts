@@ -294,7 +294,6 @@ describe("R-1.12 Survival boss scaling and enrage", () => {
   it("R-1.12: SURVIVAL_BOSS_ENRAGE_AFTER_S is imported, not re-typed", () => {
     // The enrage timer is content's value (`src/content/bosses/constants.ts`).
     // The sim reads it downward; it declares no copy of it.
-    expect(SURVIVAL_BOSS_ENRAGE_AFTER_S).toBe(240);
     expect(survivalBossEnrageAfterS()).toBe(SURVIVAL_BOSS_ENRAGE_AFTER_S);
 
     // Declared once: `sim/**` must contain no second declaration of any
@@ -304,9 +303,10 @@ describe("R-1.12 Survival boss scaling and enrage", () => {
     const source = readFileSync(SURVIVAL_CADENCE_SRC, "utf8");
     const declarations = source.match(/export const SURVIVAL_[A-Z_]+\s*=/g) ?? [];
     expect(declarations).toEqual([]);
-    // And no bare numeric literal of the rule's own values appears as a constant.
-    expect(source).not.toMatch(/=\s*240\b/);
-    expect(source).not.toMatch(/=\s*180\b/);
+    // And no bare numeric literal of the rule's own values appears as a constant
+    // (the values themselves are pinned to the rulebook in `tests/unit/rule-values.test.ts`).
+    expect(source).not.toMatch(new RegExp(`=\\s*${SURVIVAL_BOSS_ENRAGE_AFTER_S}\\b`));
+    expect(source).not.toMatch(new RegExp(`=\\s*${SURVIVAL_BOSS_PERIOD_S}\\b`));
   });
 
   it("R-1.12: bosses award no region Essence", () => {

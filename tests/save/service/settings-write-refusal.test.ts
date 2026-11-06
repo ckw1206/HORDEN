@@ -29,37 +29,21 @@ import {
   SettingsWriteRefusedError,
 } from "@/services/save/save-service";
 import { SAVE_LOCAL_KEY, readRaw } from "@/services/save/storage";
-import { drainWriteQueue, envelopeText, freshIndexedDb, installWriteSpy, plant } from "./env";
+import {
+  drainWriteQueue,
+  envelopeText,
+  freshIndexedDb,
+  installReadFault,
+  installWriteSpy,
+  plant,
+  quietService,
+} from "./env";
 
 const BACKUP_TEXT = envelopeText(
   { ...defaultSettings(), camSensitivity: 0.7 },
   { createdAt: 1793000000000, updatedAt: 1793000000001 },
 );
 const CLEAN_TEXT = envelopeText({ ...defaultSettings(), camSensitivity: 0.4 });
-
-interface Gettable {
-  get(query: IDBValidKey | IDBKeyRange): IDBRequest;
-}
-
-/** Every `get` against `store` raises inside the transaction: the §7.1 step 1 read failure. */
-function installReadFault(store: string): { restore(): void } {
-  const proto = (globalThis as unknown as { IDBObjectStore: { prototype: Gettable } })
-    .IDBObjectStore.prototype;
-  const original = proto.get;
-  proto.get = function (this: { name: string }, query: IDBValidKey | IDBKeyRange): IDBRequest {
-    if (this.name === store) throw new Error(`forced-read-failure(test):${store}`);
-    return original.call(this, query);
-  };
-  return {
-    restore: () => {
-      proto.get = original;
-    },
-  };
-}
-
-function quietService(): SaveService {
-  return new SaveService({ log: () => undefined });
-}
 
 interface Scenario {
   readonly name: string;

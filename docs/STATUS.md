@@ -32,16 +32,16 @@ M8 Complete-sim, owner-accepted 2026-11-05; M8.1 DONE; M8.2 (run and results UI)
 - **Production build is a blank canvas** (`src/app/main.tsx` mounts only the canvas shell).
 - **`src/ui` is debug-only:** no menus, HUD, level-up overlay or results screen;
   `deliverLevelUpSelection` (`src/sim/progression/run-progression.ts`) has no UI caller.
-- **Renderer is an interim raw-WebGL2 renderer** (`src/render/game/renderer.ts`), mounted only by a
-  test; three.js replaces it in P1 (charter §2.5).
+- **Interim raw-WebGL2 renderer** (`src/render/game/`), mounted only by a test; three.js in P1.
 - **Meta upgrades are inert:** every caller passes `metaStats: {}`; no essence ledger; region-clear,
   completion and Survival Essence are dropped (`src/sim/systems/stage-system.ts`).
-- **Hot-path allocation:** `spawnXpOrbs` allocates per orb.
-- **F2 recovery loses the good backup:** the next write after an F2 load from backup promotes the
-  corrupt primary into `profile_backup` (`writeRecordWithRotation`, `save-service.ts`).
-- **Spatial-hash `cells` map only grows** (`src/sim/spatial/spatial-hash.ts`): bounded by the
-  distinct cells ever occupied.
-- `src/render/harness/**` outlived M6 (`15` §11.3.5). No audio module.
+- **Kills award no XP:** nothing writes `RewardSystem`'s `pending.claims`, so no orbs or level-ups.
+- **Rule defects pinned by `it.fails` tests:** `DamageQueue.drain` drops damage enqueued during the
+  drain (R-18.6); `JUMP_APEX_HEIGHT_M` is 1.2, not R-3.6's 1.80.
+- **Not wired:** Shock amplifies only boss targets; the Shock arc hook is stubbed to `null`;
+  `enrageSpeedMult()` has no caller; R-18.2 input edges reach every tick of a frame; R-18.5 unbuilt.
+- **Smaller:** `spawnXpOrbs` allocates per orb; F2 recovery's next write promotes the corrupt
+  primary into `profile_backup`; spatial-hash `cells` only grows; no audio module.
 
 ## Design gaps found by the review (owner decisions)
 

@@ -33,10 +33,13 @@ import {
   envelopeText,
   freshIndexedDb,
   goldenText,
+  installAddFaultOnce,
   installWriteSpy,
   makeProfile,
   makeResult,
   plant,
+  quietService,
+  track,
 } from "./env";
 
 const PROFILE_BACKUP = envelopeText(V11_PAYLOAD, {
@@ -67,42 +70,6 @@ function newerRecord(kind: Kind, saveVersion: string): string {
 
 function realRecord(kind: Kind): string {
   return kind === "profile" ? goldenText() : SETTINGS_GOOD;
-}
-
-/** The next `add` against `store` raises inside the transaction (`quarantineAdd` uses `add`). */
-function installAddFaultOnce(store: string): { restore(): void } {
-  const proto = (
-    globalThis as unknown as {
-      IDBObjectStore: { prototype: { add(v: unknown, k?: IDBValidKey): IDBRequest } };
-    }
-  ).IDBObjectStore.prototype;
-  const original = proto.add;
-  let armed = true;
-  proto.add = function (this: { name: string }, value: unknown, key?: IDBValidKey): IDBRequest {
-    if (armed && this.name === store) {
-      armed = false;
-      throw new Error(`forced-add-failure(test):${store}`);
-    }
-    return key === undefined ? original.call(this, value) : original.call(this, value, key);
-  };
-  return {
-    restore: () => {
-      proto.add = original;
-    },
-  };
-}
-
-function quietService(): SaveService {
-  return new SaveService({ log: () => undefined });
-}
-
-function track<T>(p: Promise<T>): { done: () => boolean } {
-  let done = false;
-  const settle = (): void => {
-    done = true;
-  };
-  p.then(settle, settle);
-  return { done: () => done };
 }
 
 async function plantPair(kind: Kind, primary: string): Promise<void> {
