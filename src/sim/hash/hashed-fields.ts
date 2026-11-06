@@ -605,6 +605,14 @@ export const RUN_PROGRESSION_PLACEMENT = {
     // Field-wise from ORB_FOLD, keyed by OrbState.
     reader: (run: RunProgression) => run.orbs.flatMap((orb) => foldRecordFields(orb, ORB_FOLD)),
   },
+  // Allocation bookkeeping, not gameplay state: reusable `OrbState` storage and
+  // its exhaustion counter. Every live orb is listed in `orbs` above and folded
+  // field by field, and the spawn path writes every field of the slot it takes,
+  // so which slot is reused changes no hashed value.
+  orbPool: {
+    hashed: false,
+    excluded: "orb allocation storage; every live orb is folded through `orbs` (R-9.2)",
+  },
   playerX: { hashed: true, reader: (run: RunProgression) => run.playerX },
   playerY: { hashed: true, reader: (run: RunProgression) => run.playerY },
   playerZ: { hashed: true, reader: (run: RunProgression) => run.playerZ },
@@ -655,6 +663,7 @@ export const RUN_PROGRESSION_FOLD_ORDER = [
   "banishesRemaining",
   "essenceEarned",
   "orbs",
+  "orbPool",
   "playerX",
   "playerY",
   "playerZ",

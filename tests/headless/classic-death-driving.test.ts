@@ -7,9 +7,9 @@
  *
  * | tick | event |
  * |---|---|
- * | 6467 | `EntityDied handle=1` — the player |
- * | 6491 | `EntityDespawned handle=1` — the `Player` store drops to **0 rows** |
- * | 6491 → 140,000+ | `phase=RUN_ACTIVE`, `outcome=null`, forever |
+ * | death | `EntityDied handle=1` — the player |
+ * | death + 24 | `EntityDespawned handle=1` — the `Player` store drops to **0 rows** |
+ * | death + 24 onward | `phase=RUN_ACTIVE`, `outcome=null`, forever |
  *
  * `R-7.6`'s despawn (24 ticks) lands **48 ticks before** `R-7.8`'s lockout (72
  * ticks) expires, and the predicate consulted the row before the latch — so every
@@ -52,7 +52,7 @@ const SEED = 0xc1a5_51c0;
 
 /**
  * Watch window for the natural death. Measured on this seed/tape/content: the
- * player dies at tick 6467; 9,000 is the window the
+ * player dies at tick 5136; 9,000 is the window the
  * existing `DEATH_WATCH_TICKS` already uses.
  */
 const DEATH_WATCH_TICKS = 9000;
@@ -67,8 +67,16 @@ function driven(): SimHarness {
     mode: "classic",
     creatureId: "emberling",
     difficulty: "Normal",
+    answerLevelUps: true,
   });
 }
+
+/**
+ * The session phases of a run that has not ended (`R-1.14`): live play, and the
+ * level-up screen a kill can open (`R-9.8`). `answerLevelUps` answers each screen
+ * with a skip, standing in for the level-up UI the sim does not have yet.
+ */
+const LIVE_PHASES: readonly string[] = ["RUN_ACTIVE", "LEVEL_UP"];
 
 /** The tape reads the live world, so it closes over its own harness. */
 function tapeFor(h: SimHarness): { at(seq: number): InputFrame } {
@@ -97,7 +105,7 @@ describe("M7.5-fix-a — player death terminates a driven Classic run (R-1.11(b)
             deathTick = e.tick;
           }
         }
-        expect(h.sim.world.run.phase, "run ended before the player died").toBe("RUN_ACTIVE");
+        expect(LIVE_PHASES, "run ended before the player died").toContain(h.sim.world.run.phase);
       }
       expect(deathTick, "the player never died inside the watch window").toBeGreaterThan(0);
 
@@ -108,8 +116,8 @@ describe("M7.5-fix-a — player death terminates a driven Classic run (R-1.11(b)
       while (h.sim.world.tick < deathTick + PLAYER_DEATH_LOCKOUT_TICKS - 1) {
         h.step(1, tape);
         h.drainEvents();
-        expect(h.sim.world.run.phase, `terminated before tick ${deathTick + 72}`).toBe(
-          "RUN_ACTIVE",
+        expect(LIVE_PHASES, `terminated before tick ${deathTick + 72}`).toContain(
+          h.sim.world.run.phase,
         );
         expect(h.sim.world.run.outcome).toBeNull();
       }
@@ -128,7 +136,7 @@ describe("M7.5-fix-a — player death terminates a driven Classic run (R-1.11(b)
       while (h.sim.world.tick < deadline) {
         h.step(1, tape);
         h.drainEvents();
-        if (h.sim.world.run.phase !== "RUN_ACTIVE") {
+        if (h.sim.world.run.phase === "RUN_RESULTS") {
           endTick = h.sim.world.tick;
           break;
         }

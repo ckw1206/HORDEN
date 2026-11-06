@@ -4,13 +4,13 @@
  * and a short scripted scenario, long enough to exercise combat damage, spawning,
  * XP collection with level-ups, and a gate boss encounter inside one `R-16.5` hash.
  *
- * Why a script as well as a tape. An input tape cannot reach every state: kills do
- * not yet drop orbs in a live run (nothing fills `RewardSystem`'s claims), and
- * walking to the region-2 gate takes ~20,000 ticks. The script reaches both through
- * the production entry points the unit suites use (`spawnXpOrbs`, and the stage
- * machine's `GATE_ENCOUNTER` state, which `BossStartSystem` then reacts to). The
- * script is a function of the tick alone, so the replay stays a pure function of
- * seed + tape + script.
+ * Why a script as well as a tape. The script drops orbs at fixed ticks so that
+ * collection and level-ups land at known points regardless of where the tape's
+ * kills drop theirs, and walking to the region-2 gate takes ~20,000 ticks. The
+ * script reaches both through the production entry points the unit suites use
+ * (`spawnXpOrbs`, and the stage machine's `GATE_ENCOUNTER` state, which
+ * `BossStartSystem` then reacts to). The script is a function of the tick alone,
+ * so the replay stays a pure function of seed + tape + script.
  *
  * The gate edit writes `stage.state = "GATE_ENCOUNTER"` directly, which skips the stage
  * machine's own gate-entry transition (the walk that would have put it there); that is
@@ -47,6 +47,7 @@ import { UPGRADE_DEFS } from "@/content/upgrades";
 import type { InputFrame } from "@/core/input";
 import { FIX_VERSION } from "../harness/content-fixture";
 import { campaignTape } from "../harness/driving-tape";
+import { answerOpenLevelUp } from "../harness/level-up-responder";
 import {
   replayTape,
   type ReplayFixture,
@@ -237,8 +238,35 @@ function answerLevelUp(selection: LevelUpSelection): ScriptStep["apply"] {
 /** An attribute upgrade, so the apply path (R-10.11) runs and alters derived stats. */
 const ATTRIBUTE_UPGRADE_ID = UPGRADE_DEFS.find((def) => def.category === "Attribute")!.id;
 
-/** The scripted scenario, in ascending tick order. */
-export const RICH_SCRIPT: readonly ScriptStep[] = [
+/**
+ * Answers every `KILL_LEVEL_UP_PERIOD` ticks for the level-ups the run's own kills
+ * open (`R-9.3`), through the harness's level-up responder, which stands in for
+ * the level-up UI the sim does not have yet. Without them a kill's level-up
+ * screen stays open and suspends the boss work below. They stop before the 2800
+ * orb drop, whose level-ups the explicit answers at 3000–3020 close, and resume
+ * after them. An answer does nothing unless a screen is open.
+ *
+ * The responder skips rather than picking an offer: the offered candidates reach
+ * the outside only on the `LevelUpOffered` event, and the replay harness's event
+ * sink discards every event, so a script step cannot see them. The tick-1000 step
+ * still exercises the apply path (`R-10.11`).
+ */
+const KILL_LEVEL_UP_PERIOD = 10;
+function killLevelUpAnswers(fromTick: number, toTick: number): ScriptStep[] {
+  const steps: ScriptStep[] = [];
+  for (let tick = fromTick; tick < toTick; tick += KILL_LEVEL_UP_PERIOD) {
+    steps.push({
+      tick,
+      apply: (sim: Sim): void => {
+        answerOpenLevelUp(sim);
+      },
+    });
+  }
+  return steps;
+}
+
+/** The scenario's explicit steps, in ascending tick order. */
+const SCENARIO_STEPS: readonly ScriptStep[] = [
   { tick: 300, apply: dropOrbs("basic", 4, 1) },
   { tick: 600, apply: dropOrbs("basic", 3, 3) },
   { tick: 900, apply: dropOrbs("elite", 3, 1) },
@@ -273,6 +301,16 @@ export const RICH_SCRIPT: readonly ScriptStep[] = [
   // A late Shock with an arc victim in range: by now other enemies are alive near the boss.
   { tick: 3500, apply: hitFirstEnemy(30, 1, true) },
 ];
+
+/**
+ * The scripted scenario, in ascending tick order. The stable sort keeps an explicit
+ * step ahead of a kill level-up answer on the same tick.
+ */
+export const RICH_SCRIPT: readonly ScriptStep[] = [
+  ...SCENARIO_STEPS,
+  ...killLevelUpAnswers(1020, 2800),
+  ...killLevelUpAnswers(3030, RICH_TICKS),
+].sort((a, b) => a.tick - b.tick);
 
 /** The options every rich replay and the recorder share. */
 export const RICH_OPTIONS: ReplayOptions = { seed: null, script: RICH_SCRIPT };

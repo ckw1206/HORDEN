@@ -2,19 +2,11 @@
  * `tests/unit/spawn/reward-drops.test.ts` — the kill → reward step (`R-5.14` step
  * 4, `R-9.3`, `R-7.9`), and the `R-5.2` starting-loadout caller.
  *
- * **What is genuinely exercised.** The real `HealthStore` on a real `World`, the
- * real `R-7.6` death predicate (`shouldEnterDying`), the real latch, the real
- * `spawnXpOrbs`, the real Essence bank, and the reward step registered in the
- * real `REGISTRY` — so `stepSimulation` drives it.
- *
- * **What is NOT, stated up front because it is the whole point of the task's
- * honesty clause.** There is no enemy pool and no enemy component store
- * (measured: `createM2ComponentStores` registers only `Health`, `Projectile`,
- * `StatusEffects`, `Summon`), so a **natural spawn → death run cannot exist**.
- * The enemy *health row* is seeded through `world.stores.byName` — the
- * codebase's own sanctioned seam (`tests/determinism/replay-harness.ts`)
- * — and everything downstream of it is real. **No fake enemy source, no pool,
- * and no invented tier is used anywhere in this file.**
+ * The reward step runs in the real `REGISTRY` under `stepSimulation`, against the
+ * world's own `Health`, `Enemy` and `Transform` stores. Each enemy is seeded the
+ * way the spawn drain realises one: an `Enemy` row naming its `ENEMY_DEFS`
+ * index, a `Transform` row and a `Health` row. A natural spawn → kill → orb run
+ * is `tests/headless/kill-xp-rewards.test.ts`.
  */
 
 import { describe, expect, it } from "vitest";
@@ -22,11 +14,11 @@ import { describe, expect, it } from "vitest";
 import type { EventKind, GameEvent } from "@/core/events";
 import type { EventSink } from "@/core/contracts";
 import { createRngStreams, type RngFactory } from "@/core/rng";
-import type { EntityHandle } from "@/core/ecs";
+import { gen, idx, type EntityHandle } from "@/core/ecs";
+import { ENEMY_DEFS, basicCrawler, tankBulwark, type EnemyDef } from "@/content/enemies";
 import { createSim, stepSimulation, type Sim, type SimDeps } from "@/sim";
 import { REGISTRY } from "@/sim/systems/registry";
-import { RewardSystem } from "@/sim/systems/reward-system";
-import { rewardStateFor } from "@/sim/systems/reward-system";
+import { RewardSystem, rewardStateFor, xpRegionIndex } from "@/sim/systems/reward-system";
 import {
   createRewardLedger,
   grantKillRewards,
@@ -34,7 +26,12 @@ import {
   type KillRewardClaim,
   type RewardLedger,
 } from "@/sim/combat/drops";
-import { HealthStore, shouldEnterDying } from "@/sim/combat";
+import { HealthStore, shouldEnterDying, type TransformStore } from "@/sim/combat";
+import {
+  ENEMY_FACTION_HOSTILE,
+  NO_ARCHETYPE_CODE,
+  type EnemyStore,
+} from "@/sim/combat/enemy-store";
 import { progressionFor, spawnXpOrbs, type RunProgression } from "@/sim/progression";
 
 import { createFixtureSpec } from "../../harness/content-fixture";
@@ -96,6 +93,32 @@ function seedEnemyHealth(sim: Sim, handle: EntityHandle, health: number): Health
   record.health = health;
   record.maxHealth = 100;
   return store;
+}
+
+/**
+ * Seed one enemy as the spawn drain realises it: its `Enemy` row naming `def`'s
+ * catalogue index (or `NO_ARCHETYPE_CODE`, as a materialised boss writes, when
+ * `def` is `undefined`), its `Transform` row at (`x`,`z`), and its `Health` row.
+ */
+function seedEnemy(
+  sim: Sim,
+  handle: EntityHandle,
+  def: EnemyDef | undefined,
+  health: number,
+  x: number,
+  z: number,
+): HealthStore {
+  const slot = idx(handle);
+  const enemies = sim.world.stores.byName.get("Enemy") as EnemyStore;
+  enemies.set(slot, {
+    archetypeId: def === undefined ? NO_ARCHETYPE_CODE : ENEMY_DEFS.indexOf(def),
+    faction: ENEMY_FACTION_HOSTILE,
+    spawnAnchorIdx: 0,
+    tier: 0,
+  });
+  const transforms = sim.world.stores.byName.get("Transform") as TransformStore;
+  transforms.place(slot, { x, z }, 0);
+  return seedEnemyHealth(sim, handle, health);
 }
 
 /** A `R-9.3` claim for a basic-tier kill. Values are the `R-9.1` basic row. */
@@ -339,38 +362,123 @@ describe("R-5.14 the reward step in a live tick", () => {
   it("R-5.14: rewards are granted ONCE — later ticks in the dying window grant nothing more", () => {
     const sim = liveSim();
     const handle = sim.world.handles.alloc();
-    seedEnemyHealth(sim, handle, 0);
+    // Placed outside `R-9.2`'s `PICKUP_RADIUS_BASE_M` from the player at the
+    // origin, so the orb stays on the ground while the later ticks run.
+    seedEnemy(sim, handle, basicCrawler, 0, 30, 40);
 
-    const { ledger, pending } = rewardStateFor(sim);
-    // Placed **outside** `R-9.2`'s `PICKUP_RADIUS_BASE_M` from the player at the
-    // origin, so the orb is still live when the later ticks run. Measured: a
-    // drop at distance < 2.5 is collected on the next collection pass and its XP
-    // is absorbed, which would make `orbs.length` fall for the *right* reason and
-    // this test read as a spurious failure.
-    pending.claims.set(handle, basicClaim({ x: 30, z: 40 }));
-
+    const { ledger } = rewardStateFor(sim);
     stepSimulation(sim, 1, NEUTRAL_INPUT);
     const run = progressionFor(sim.world);
     expect(run.orbs.length).toBe(1);
+    // `R-9.1` basic row: 3 XP per orb, 1 Essence per kill; region 1.
+    expect(run.orbs[0]!.value).toBe(3);
+    expect(run.orbs[0]!.x).toBe(30);
+    expect(run.orbs[0]!.z).toBe(40);
     expect(run.essenceEarned).toBe(1);
     expect(ledger.grantedCount).toBe(1);
 
-    // Run WELL past `DEATH_DURATION_S` (0.4 s = 24 ticks at 1/60) so the entity
-    // leaves `DYING` and would be reaped. Still exactly one grant: no second orb,
-    // no second Essence, and the latch count is unchanged.
+    // Well past `DEATH_DURATION_S`, so the entity leaves `DYING` and is reaped.
+    // Still exactly one grant.
     stepSimulation(sim, 120, NEUTRAL_INPUT);
     expect(run.orbs.length).toBe(1);
     expect(run.essenceEarned).toBe(1);
     expect(ledger.grantedCount).toBe(1);
   });
 
-  it("R-5.14: an entity with no prepared claim latches but grants nothing", () => {
-    // With no enemy component store the tier is unrecoverable, so the step
-    // invents nothing. This is the honest-gap behaviour, asserted so it cannot
-    // silently become a fabricated reward later.
+  it("R-5.14: a live enemy is not latched, so its later death still grants", () => {
     const sim = liveSim();
     const handle = sim.world.handles.alloc();
-    seedEnemyHealth(sim, handle, 0);
+    const store = seedEnemy(sim, handle, basicCrawler, 50, 30, 40);
+
+    stepSimulation(sim, 10, NEUTRAL_INPUT);
+    const run = progressionFor(sim.world);
+    expect(run.orbs.length).toBe(0);
+
+    store.recordFor(handle).health = 0;
+    stepSimulation(sim, 1, NEUTRAL_INPUT);
+    expect(run.orbs.length).toBe(1);
+    expect(run.essenceEarned).toBe(1);
+  });
+
+  it("R-9.3: an enemy on a recycled slot (generation 1 or more) still grants its claim", () => {
+    const sim = liveSim();
+    // Free a handle so the next allocation reuses its slot with a bumped
+    // generation: the packed handle then differs from the slot index the
+    // `Enemy` and `Transform` rows are keyed by.
+    const first = sim.world.handles.alloc();
+    expect(sim.world.handles.free(first)).toBe(true);
+    const recycled = sim.world.handles.alloc();
+    expect(idx(recycled)).toBe(idx(first));
+    expect(gen(recycled)).toBeGreaterThanOrEqual(1);
+    expect(recycled).not.toBe(idx(recycled));
+
+    seedEnemy(sim, recycled, tankBulwark, 0, 30, 40);
+    stepSimulation(sim, 1, NEUTRAL_INPUT);
+
+    const run = progressionFor(sim.world);
+    // `R-9.1` tank row: 6 XP per orb, 2 Essence per kill, at the row's position.
+    expect(run.orbs.length).toBe(1);
+    expect(run.orbs[0]!.value).toBe(6);
+    expect(run.orbs[0]!.x).toBe(30);
+    expect(run.orbs[0]!.z).toBe(40);
+    expect(run.essenceEarned).toBe(2);
+  });
+
+  it("R-5.14: a slot's earlier occupant's latch does not block its next occupant", () => {
+    const sim = liveSim();
+    const first = sim.world.handles.alloc();
+    seedEnemy(sim, first, basicCrawler, 0, 30, 40);
+    stepSimulation(sim, 1, NEUTRAL_INPUT);
+    const run = progressionFor(sim.world);
+    expect(run.essenceEarned).toBe(1);
+
+    expect(sim.world.handles.free(first)).toBe(true);
+    const next = sim.world.handles.alloc();
+    expect(idx(next)).toBe(idx(first));
+    seedEnemy(sim, next, tankBulwark, 0, 30, 40);
+    stepSimulation(sim, 1, NEUTRAL_INPUT);
+
+    // Both deaths granted: basic 1 + tank 2 Essence.
+    expect(run.essenceEarned).toBe(3);
+    expect(rewardStateFor(sim).ledger.grantedCount).toBe(2);
+  });
+
+  it("R-9.1/R-9.3: the tier, Essence and drops are the dying enemy's own record's", () => {
+    const sim = liveSim();
+    const handle = sim.world.handles.alloc();
+    seedEnemy(sim, handle, tankBulwark, 0, 30, 40);
+
+    stepSimulation(sim, 1, NEUTRAL_INPUT);
+    const run = progressionFor(sim.world);
+    // `R-9.1` tank row: 6 XP per orb, 2 Essence per kill.
+    expect(run.orbs.length).toBe(tankBulwark.drops.xpOrbCount);
+    expect(run.orbs[0]!.value).toBe(6);
+    expect(run.essenceEarned).toBe(2);
+  });
+
+  it("R-9.1: the orb value scales by the stage machine's region index", () => {
+    const sim = liveSim();
+    sim.world.stage.regionIndex = 3;
+    const handle = sim.world.handles.alloc();
+    seedEnemy(sim, handle, basicCrawler, 0, 30, 40);
+
+    stepSimulation(sim, 1, NEUTRAL_INPUT);
+    // `R-9.1`: 3 × (1 + 0.15 × (3 - 1)) = 3.9.
+    expect(progressionFor(sim.world).orbs[0]!.value).toBeCloseTo(3.9, 12);
+  });
+
+  it("R-9.1: Survival's region index 0 reads as region 1", () => {
+    expect(xpRegionIndex(0)).toBe(1);
+    expect(xpRegionIndex(1)).toBe(1);
+    expect(xpRegionIndex(3)).toBe(3);
+  });
+
+  it("R-5.14: a death with no enemy record (no Enemy row, or a boss row) grants nothing", () => {
+    const sim = liveSim();
+    const bare = sim.world.handles.alloc();
+    seedEnemyHealth(sim, bare, 0);
+    const boss = sim.world.handles.alloc();
+    seedEnemy(sim, boss, undefined, 0, 30, 40);
 
     const { ledger } = rewardStateFor(sim);
     stepSimulation(sim, 1, NEUTRAL_INPUT);
@@ -378,16 +486,14 @@ describe("R-5.14 the reward step in a live tick", () => {
     const run = progressionFor(sim.world);
     expect(run.orbs.length).toBe(0);
     expect(run.essenceEarned).toBe(0);
-    // Latched, so the sweep does not re-examine it each tick of the window.
-    expect(ledger.granted.has(handle)).toBe(true);
+    expect(ledger.grantedCount).toBe(0);
   });
 
   it("R-5.14: the step is a no-op outside the live phase", () => {
     const sim = createSim(deps());
     sim.world.run.phase = "PAUSED";
     const handle = sim.world.handles.alloc();
-    seedEnemyHealth(sim, handle, 0);
-    rewardStateFor(sim).pending.claims.set(handle, basicClaim());
+    seedEnemy(sim, handle, basicCrawler, 0, 30, 40);
 
     stepSimulation(sim, 60, NEUTRAL_INPUT);
 

@@ -131,6 +131,16 @@ export class EnemyStore {
     return this.store.get(index);
   }
 
+  /**
+   * The `archetypeId` column for entity slot `index`, or `undefined` when the slot
+   * carries no row. Reads one column without building a row object, so the
+   * reward step (`R-5.14` step 4) can resolve a dying enemy's record on the tick
+   * path without allocating (`AGENTS.md` §4); {@link get} builds a fresh copy.
+   */
+  archetypeCodeAt(index: number): number | undefined {
+    return this.store.getField(index, "archetypeId");
+  }
+
   /** Whether entity slot `index` carries an `Enemy` row. */
   has(index: number): boolean {
     return this.store.has(index);

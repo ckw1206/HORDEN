@@ -32,17 +32,35 @@ export type MagnetState = "idle" | "pulled";
 
 /**
  * The mutable runtime state of one orb (`05` §2.1's `OrbComponent` plus the
- * position this module holds). `value` is fixed at spawn.
+ * position this module holds). `value` is fixed at spawn: only the spawn path
+ * writes it, onto a pooled object ({@link resetOrb}).
  */
 export interface OrbState {
   /** XP awarded on collection (`R-9.1`), fixed at spawn. */
-  readonly value: number;
+  value: number;
   /** `R-9.4` — pulled or idle. */
   magnetState: MagnetState;
   /** Orb centre, metres (XZ is the collection plane, `R-9.2`). */
   x: number;
   y: number;
   z: number;
+}
+
+/** Build one orb slot for the run's orb pool. Called only at pool construction. */
+export function createOrb(): OrbState {
+  return { value: 0, magnetState: "idle", x: 0, y: 0, z: 0 };
+}
+
+/**
+ * Assign every {@link OrbState} field its default, so a reused slot carries
+ * nothing of its previous orb (`13` §5.2's reset-on-acquire).
+ */
+export function resetOrb(orb: OrbState): void {
+  orb.value = 0;
+  orb.magnetState = "idle";
+  orb.x = 0;
+  orb.y = 0;
+  orb.z = 0;
 }
 
 /**

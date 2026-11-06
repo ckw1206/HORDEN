@@ -3,6 +3,7 @@ import { createFixtureSpec } from "./content-fixture";
 import { makeSim, type SimHarnessOptions } from "./make-sim";
 import { record } from "./tape";
 import type { InputFrame } from "@/core/input";
+import { spawnXpOrbs } from "@/sim/progression";
 
 // 14 §3: makeSim(opts) is the "Headless sim factory". M0 shipped it as a typed
 // `createSim` builds a real sim, so this suite asserts the contract:
@@ -75,5 +76,34 @@ describe("harness/make-sim", () => {
     expect(h.drainEvents()).toEqual([]);
     h.step(3);
     expect(h.drainEvents()).toEqual([]);
+  });
+  describe("answerLevelUps (R-9.8, R-9.10)", () => {
+    /** Drop enough XP on the player to cross the first threshold, then open the screen. */
+    function openLevelUp(answer: boolean): ReturnType<typeof makeSim> {
+      const h = makeSim({ ...opts, content: createFixtureSpec().build(), answerLevelUps: answer });
+      h.sim.world.run.phase = "RUN_ACTIVE";
+      const run = h.sim.world.progression;
+      spawnXpOrbs(run, "elite", 1, 1, run.playerX, run.playerZ);
+      return h;
+    }
+
+    it("off: an open level-up screen waits in LU_PRESENT", () => {
+      const h = openLevelUp(false);
+      h.step(30);
+      expect(h.sim.world.progression.levelUpState).toBe("LU_PRESENT");
+      expect(h.sim.world.run.phase).toBe("LEVEL_UP");
+    });
+
+    it("on: the screen is answered with a skip and the run returns to RUN_ACTIVE", () => {
+      const h = openLevelUp(true);
+      h.step(30);
+      const run = h.sim.world.progression;
+      expect(run.level).toBeGreaterThan(1);
+      expect(run.levelUpState).toBe("LU_IDLE");
+      expect(run.pendingLevelCount).toBe(0);
+      // `R-9.10`'s skip applies no upgrade.
+      expect(run.appliedCounts).toEqual([]);
+      expect(h.sim.world.run.phase).toBe("RUN_ACTIVE");
+    });
   });
 });

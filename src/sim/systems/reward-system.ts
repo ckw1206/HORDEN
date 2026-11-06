@@ -1,74 +1,82 @@
 /**
  * `sim/systems/reward-system` — the registered reward step (`R-5.14` step 4,
- * `R-9.3`), and `spawnXpOrbs`' production caller.
+ * `R-7.6`, `R-9.1`, `R-9.3`).
  *
- * **Why this system exists.** Before it, `spawnXpOrbs` had no production caller
- * at all — measured: its only references were its own definition and the barrel
- * re-export — so a natural run could never produce an orb, and M3 closed
- * `complete-sim / unverified-in-production` partly for that reason. This step is
- * the caller `15-roadmap.md` assigns to M4.
+ * Each tick it sweeps the `Health` store for entities in their `R-7.6` `DYING`
+ * window whose rewards are not yet latched, latches them, and grants each dying
+ * **enemy** its rewards through `grantKillRewards` (`sim/combat/drops`).
  *
- * **Order 1400, and the position is load-bearing.** `R-7.6` resolves rewards on
- * the tick `health ≤ 0` is *first observed* — not at despawn — so this step must
- * run after `HealthSystem` (1050), which observes the transition and arms the
- * `DYING` clock, and before `CleanupSystem` (1600), which reaps. 1400 sits
- * between them, and no other row claims it.
+ * **Where a claim comes from.** The dying entity's `Enemy` row names its
+ * archetype in the `archetypeId` column, written by the spawn drain
+ * (`sim/spawn/spawn-drain`). `enemyDefForArchetypeCode` resolves that code to the
+ * `ENEMY_DEFS` record, and the claim's tier, `essenceValue` and `drops` are read
+ * from that record (`R-9.1`, `R-9.3`); the orb position is the entity's
+ * `Transform` row. Nothing is invented: an entity with no `Enemy` row (the
+ * player, a summon) or whose code names no record (a materialised boss, which
+ * writes `NO_ARCHETYPE_CODE`) is latched and grants nothing here. A boss's
+ * rewards are `R-12.13`'s and resolved by `sim/boss`.
  *
- * **The death predicate is the codebase's own.** `shouldEnterDying` (`sim/combat`)
- * is documented as *"the exact predicate for 'first observed this tick', which is
- * the tick `EntityDied` fires and rewards resolve"*. Reading that instead of
- * re-deriving `health <= 0` is deliberate: a hand-rolled re-check would be a
- * **second, divergent death detector**, which is the defect class this milestone
- * has hit repeatedly. `R-5.14`'s "granted once" latch is correspondingly the same
- * transition `HealthSystem` acts on, backed by the ledger's handle set.
+ * **Region.** The orb value's `R-9.1` multiplier reads the stage machine's
+ * `regionIndex` ({@link xpRegionIndex}).
  *
- * **`R-7.9` — a distance-culled enemy grants no reward.** The reward rule honours
- * a cull marker, and the cull that would set one **does not exist**: implementing
- * it needs live enemy positions and there is no enemy component store (measured —
- * `createM2ComponentStores` registers only `Health`, `Projectile`, `StatusEffects`,
- * `Summon`). That is reported as a gap, never simulated here.
+ * **Order 1400.** `R-7.6` resolves rewards on the tick `health ≤ 0` is first
+ * observed, not at despawn: this step runs after `HealthSystem` (1050), which
+ * arms the `DYING` clock on that tick, and before `CleanupSystem` (1600), which
+ * releases the slot and its `Enemy` row when the window ends.
  *
- * **No hot-path allocation** (`AGENTS.md` §4): the ledger is created once per run
- * and reused; the orb rows appended by `spawnXpOrbs` are its defined behaviour.
+ * **`R-7.9`.** A distance-culled enemy grants nothing; `grantKillRewards` honours
+ * the claim's cull marker. No system performs the cull, so the marker is never
+ * set here.
  *
- * Imports are downward and terminate at barrels (`IA-1`): this is `sim` reading
- * `sim` and `core` only.
+ * **No hot-path allocation** (`AGENTS.md` §4): the ledger, the claim and the sweep
+ * callback are created once per sim and reused. `TransformStore.positionOf`
+ * copies the row internally, once per death.
  */
 
 import { STREAM_SIM } from "@/core/rng";
-import type { EntityHandle } from "@/core/ecs";
+import { idx, type EntityHandle } from "@/core/ecs";
 import type { Sim, World } from "../bootstrap";
-import { HealthStore, shouldEnterDying } from "../combat";
+import { HealthStore, isDying, type HealthRecord, type TransformStore } from "../combat";
+import type { EnemyStore } from "../combat/enemy-store";
 import {
+  createKillRewardClaim,
   createRewardLedger,
   grantKillRewards,
-  type KillRewardClaim,
+  latchReward,
+  rewardLatched,
   type RewardLedger,
+  type WritableKillRewardClaim,
 } from "../combat/drops";
 import { progressionFor, spawnXpOrbs } from "../progression";
+import { enemyDefForArchetypeCode } from "../spawn";
 import { phaseMask, type SystemDef } from "./system-def";
 
-/** The `R-11.5` region index the orb value is scaled by (`R-9.1`). */
-const DEFAULT_REGION_INDEX = 1;
-
 /**
- * `R-5.14`/`R-9.3` — the claim a death path supplies for an entity it has
- * observed dying, keyed by handle. A caller that knows the enemy's record fills
- * this before the reward step runs; the step consumes and clears it.
+ * `R-9.1` — the region index an orb's value is scaled by, from the stage
+ * machine's `regionIndex` (`R-13.1`).
  *
- * **This indirection is the honest shape of the gap, not a workaround.** With no
- * enemy component store there is nowhere on the entity to read the tier,
- * `essenceValue` or `drops` from, so the record must be handed in. When such a
- * store lands, this map collapses to a read and the step's logic is unchanged.
+ * Survival's stage index is `0` (`06` §8.3: no regions). `R-9.1`'s
+ * `1 + 0.15 × (regionIndex - 1)` names no Survival case; `R-1.12` gives Survival
+ * no region term, so `0` reads as region 1 (multiplier 1.0), the same treatment
+ * `R-11.5`'s region factor gives it (`sim/spawn/difficulty` `regionMult`).
  */
-export interface PendingRewards {
-  readonly claims: Map<EntityHandle, KillRewardClaim>;
+export function xpRegionIndex(stageRegionIndex: number): number {
+  return stageRegionIndex < 1 ? 1 : stageRegionIndex;
 }
 
 /** The reward bookkeeping held on a `Sim`, created once and reused. */
 interface RewardState {
   readonly ledger: RewardLedger;
-  readonly pending: PendingRewards;
+  /** The claim overwritten for each kill. */
+  readonly claim: WritableKillRewardClaim;
+  /** The sim the current sweep reads; set at the top of each `run`. */
+  sim: Sim | null;
+  /** The `Enemy` store of the current sweep, or `null` when the world has none. */
+  enemies: EnemyStore | null;
+  /** The `Transform` store of the current sweep, or `null` when the world has none. */
+  transforms: TransformStore | null;
+  /** The `Health` sweep callback, bound once to this state. */
+  readonly visit: (handle: EntityHandle, record: HealthRecord) => void;
 }
 
 const REWARD_STATE_KEY = "__rewardState";
@@ -76,20 +84,26 @@ const REWARD_STATE_KEY = "__rewardState";
 /**
  * The reward bookkeeping for `sim`, created on first use and thereafter reused,
  * so the fixed-timestep path allocates nothing (`AGENTS.md` §4). Held off the
- * `World` because it is allocation bookkeeping whose contents are a per-tick
- * byproduct, not gameplay state the `R-16.5` hash folds — the same reasoning as
- * the spawn director's scratch.
+ * `World` because it is a per-tick latch and scratch, not gameplay state the
+ * `R-16.5` hash folds: the latch only mirrors the `DYING` window the `Health`
+ * store already folds.
  */
 export function rewardStateFor(sim: Sim): RewardState {
   const host = sim as unknown as Record<string, RewardState | undefined>;
   const existing = host[REWARD_STATE_KEY];
   if (existing !== undefined) return existing;
-  const created: RewardState = {
+  const state: RewardState = {
     ledger: createRewardLedger(),
-    pending: { claims: new Map<EntityHandle, KillRewardClaim>() },
+    claim: createKillRewardClaim(),
+    sim: null,
+    enemies: null,
+    transforms: null,
+    visit: (handle: EntityHandle, record: HealthRecord): void => {
+      visitDying(state, handle, record);
+    },
   };
-  host[REWARD_STATE_KEY] = created;
-  return created;
+  host[REWARD_STATE_KEY] = state;
+  return state;
 }
 
 /**
@@ -107,12 +121,52 @@ export function rewardHealthStore(world: World): HealthStore {
 }
 
 /**
+ * One `Health` row of the sweep. Only an entity inside its `R-7.6` `DYING` window
+ * is considered, and only once (`R-5.14`); a live entity is neither latched nor
+ * granted, so its later death still grants.
+ */
+function visitDying(state: RewardState, handle: EntityHandle, record: HealthRecord): void {
+  const sim = state.sim;
+  if (sim === null) return;
+  if (!isDying(record, sim.world.tick)) return;
+
+  const slot = idx(handle);
+  if (rewardLatched(state.ledger, slot, handle)) return;
+  latchReward(state.ledger, slot, handle);
+
+  const code = state.enemies?.archetypeCodeAt(slot);
+  if (code === undefined) return;
+  const def = enemyDefForArchetypeCode(code);
+  if (def === undefined) return;
+  const position = state.transforms?.positionOf(slot);
+  if (position === undefined) return;
+
+  // `R-9.1`/`R-9.3`: every value is the dying enemy's own record's.
+  const claim = state.claim;
+  claim.tier = def.tier;
+  claim.xpOrbCount = def.drops.xpOrbCount;
+  claim.essenceValue = def.essenceValue;
+  claim.essenceDropChance = def.drops.essenceDropChance;
+  claim.isElite = def.tier === "elite";
+  claim.lootTableId = def.drops.lootTableId;
+  claim.x = position.x;
+  claim.z = position.z;
+  claim.culled = false;
+
+  grantKillRewards(
+    claim,
+    progressionFor(sim.world),
+    xpRegionIndex(sim.world.stage.regionIndex),
+    state.ledger,
+    sim.world.rng[STREAM_SIM],
+    spawnXpOrbs,
+  );
+}
+
+/**
  * `R-5.14` step 4 / `R-9.3` — the reward step's `SystemDef` (`02` §5.1).
- *
- * Sweeps the `Health` store for entities whose `DYING` clock has armed and grants
- * each one's rewards exactly once. An entity with no prepared claim is latched but
- * grants nothing: with no enemy store the tier is unrecoverable, and inventing a
- * tier would fabricate a value the record owns (`AGENTS.md` §5).
+ * Sweeps the `Health` store in ascending entity index (`R-2.11`), so two runs of
+ * one seed grant, and draw from `STREAM_SIM`, in the same order.
  */
 export const RewardSystem: SystemDef = {
   id: "RewardSystem",
@@ -120,39 +174,12 @@ export const RewardSystem: SystemDef = {
   phaseMask: phaseMask("RUN_ACTIVE"),
   needsRender: false,
   run(sim: Sim): void {
-    const { ledger, pending } = rewardStateFor(sim);
-    const store = rewardHealthStore(sim.world);
-    const nowTick = sim.world.tick;
-    const run = progressionFor(sim.world);
-
-    store.forEachAscending((handle: EntityHandle, record): void => {
-      // `R-7.6`: the entity is in its `DYING` window (the clock is armed) and is
-      // therefore past the "first observed" tick. `shouldEnterDying` is false for
-      // such a record, which is what distinguishes "already dying" from "dying
-      // just now, still awaiting its rewards".
-      if (shouldEnterDying(record, nowTick)) return;
-
-      // `R-5.14`: granted once. A later tick in the same window stops here.
-      if (ledger.granted.has(handle)) return;
-
-      const claim = pending.claims.get(handle);
-      if (claim === undefined) {
-        // Latched so the sweep does not re-examine it every tick of the window.
-        ledger.granted.add(handle);
-        return;
-      }
-
-      ledger.granted.add(handle);
-      pending.claims.delete(handle);
-
-      grantKillRewards(
-        claim,
-        run,
-        DEFAULT_REGION_INDEX,
-        ledger,
-        sim.world.rng[STREAM_SIM],
-        spawnXpOrbs,
-      );
-    });
+    const state = rewardStateFor(sim);
+    const byName = sim.world.stores.byName;
+    state.sim = sim;
+    state.enemies = (byName.get("Enemy") as EnemyStore | undefined) ?? null;
+    state.transforms = (byName.get("Transform") as TransformStore | undefined) ?? null;
+    rewardHealthStore(sim.world).forEachAscending(state.visit);
+    state.sim = null;
   },
 };

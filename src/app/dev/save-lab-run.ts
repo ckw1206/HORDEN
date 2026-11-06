@@ -17,18 +17,16 @@
  * frozen").
  *
  * **How the run ends, stated plainly.** The dev lab's registry is empty
- * (`fixture-loader`'s `emptyContent()`, the M1/M2/M4 dev-lab precedent — the
- * shipped `content/` tree has no registry to load: `src/content/index.ts` is
- * `export {}` and `tests/harness`'s `loadRealRegistry()` throws). An empty
- * registry spawns nothing, so nothing damages the player and a Survival run
- * never dies on its own. The lab therefore ends the run through
- * `endRunManually` — `R-11.11(c)`, the pause menu's "Exit run", a real
- * production exit path — and the payload's `outcome` is `abandoned`
- * consequently. Two consequences are recorded rather than hidden:
- * `essenceEarned` is `0` (no XP source exists in an empty registry), and
- * `totalKills`/`damageDealt`/`bossesDefeated` carry `KILLS_NOT_TALLIED`. Both
- * are measured in `save-lab-run.test.ts` and quoted in the evidence file;
- * neither is worked around.
+ * (`fixture-loader`'s `emptyContent()`; the shipped `content/` tree has no
+ * registry to load: `src/content/index.ts` is `export {}` and `tests/harness`'s
+ * `loadRealRegistry()` throws). The spawn drain realises enemies from the
+ * `ENEMY_DEFS` catalogue regardless, and the starting kit kills some of them,
+ * but nothing kills the player within {@link SAVE_LAB_TICKS}. The lab therefore
+ * ends the run through `endRunManually` — `R-11.11(c)`, the pause menu's "Exit
+ * run", a real production exit path — and the payload's `outcome` is
+ * `abandoned` consequently. `essenceEarned` is the `R-9.3` Essence those kills
+ * banked, and `totalKills`/`damageDealt`/`bossesDefeated` carry
+ * `KILLS_NOT_TALLIED`. Both are measured in `save-lab-run.test.ts`.
  *
  * **Determinism (`AGENTS.md` §4).** Fixed seed, fixed tick count, the shared
  * zero-input lab frame (`LAB_NEUTRAL_INPUT`), and `fixture-loader`'s manual

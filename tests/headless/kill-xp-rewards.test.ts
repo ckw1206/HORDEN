@@ -1,0 +1,122 @@
+/**
+ * `tests/headless/kill-xp-rewards` — a natural seeded run turns enemy kills into
+ * XP orbs, Essence and a level-up through the registered system order
+ * (`R-5.14` step 4, `R-7.6`, `R-9.1`, `R-9.3`, `R-9.7`, `R-9.8`).
+ *
+ * Nothing here seeds a claim, an orb or a health row: enemies come from the spawn
+ * director and drain, die to the player's starting kit, and every reward is read
+ * back from the sim's own state and event stream. The expected values are
+ * recomputed per death from the dying enemy's `ENEMY_DEFS` record, reached through
+ * its `Enemy` row's `archetypeId` column.
+ *
+ * Non-vacuity: the run must produce enemy deaths (asserted first), so a zero orb
+ * total cannot pass by the run never killing anything.
+ */
+
+import { describe, expect, it } from "vitest";
+
+import { ENEMY_DEFS } from "@/content/enemies";
+import type { GameEvent } from "@/core/events";
+import { idx } from "@/core/ecs";
+import type { EnemyStore } from "@/sim/combat/enemy-store";
+import { XP_REGION_MULTIPLIER_SLOPE } from "@/sim/progression/constants";
+
+import { createFixtureSpec } from "../harness/content-fixture";
+import { makeSim, type SimHarness } from "../harness/make-sim";
+
+/** The survival seed `campaign-driving.test.ts` measures; the player lives past the window. */
+const SEED = 0x0f0f_0f0f;
+
+/** Ticks driven. The first enemy death on this seed lands near tick 600. */
+const WATCH_TICKS = 6000;
+
+function harness(): SimHarness {
+  return makeSim({
+    content: createFixtureSpec().build(),
+    runSeed: SEED,
+    mode: "classic",
+    creatureId: "emberling",
+    difficulty: "Normal",
+  });
+}
+
+interface Observed {
+  enemyDeaths: number;
+  expectedXp: number;
+  expectedEssence: number;
+  awardedXp: number;
+  levelReached: number;
+}
+
+/**
+ * Drive the zero-input tape one tick at a time and account every enemy death and
+ * every XP award. The `Enemy` row is read on the death tick, while the entity is
+ * still in its `R-7.6` `DYING` window and before cleanup releases the slot.
+ */
+function observe(h: SimHarness, ticks: number): Observed {
+  const enemies = h.sim.world.stores.byName.get("Enemy") as EnemyStore;
+  const out: Observed = {
+    enemyDeaths: 0,
+    expectedXp: 0,
+    expectedEssence: 0,
+    awardedXp: 0,
+    levelReached: 0,
+  };
+  for (let t = 0; t < ticks; t += 1) {
+    h.step(1);
+    const events: GameEvent[] = h.drainEvents();
+    for (const e of events) {
+      if (e.kind === "EntityDied") {
+        const row = enemies.get(idx((e as GameEvent<"EntityDied">).handle));
+        if (row === undefined) continue;
+        const def = ENEMY_DEFS[row.archetypeId];
+        if (def === undefined) continue;
+        out.enemyDeaths += 1;
+        // `R-9.1`: per-orb value × `xpOrbCount`, scaled by the region at spawn.
+        const regionMult = 1 + XP_REGION_MULTIPLIER_SLOPE * (h.sim.world.stage.regionIndex - 1);
+        out.expectedXp += def.xpValue * def.drops.xpOrbCount * regionMult;
+        // `R-9.3`: every MVP record's `essenceDropChance` is 1.0, so each kill banks.
+        out.expectedEssence += def.essenceValue;
+      } else if (e.kind === "XpAwarded") {
+        out.awardedXp += (e as GameEvent<"XpAwarded">).amount;
+      } else if (e.kind === "LevelReached") {
+        out.levelReached += 1;
+      }
+    }
+    if (h.sim.world.run.phase !== "RUN_ACTIVE") break;
+  }
+  return out;
+}
+
+/** XP still lying on the ground as uncollected orbs. */
+function orbXp(h: SimHarness): number {
+  let sum = 0;
+  for (const orb of h.sim.world.progression.orbs) sum += orb.value;
+  return sum;
+}
+
+describe("R-5.14/R-9.3 kills award XP in a natural run", () => {
+  it("R-9.1/R-9.3: every enemy death drops its record's XP and banks its Essence", () => {
+    const h = harness();
+    const seen = observe(h, WATCH_TICKS);
+
+    expect(seen.enemyDeaths, "the run killed no enemy; the check would be vacuous").toBeGreaterThan(
+      0,
+    );
+    // Every orb a death dropped is either collected (an `XpAwarded`) or still on
+    // the ground. Their sum is the XP the dying records declare.
+    expect(seen.awardedXp + orbXp(h)).toBeCloseTo(seen.expectedXp, 9);
+    expect(seen.expectedXp).toBeGreaterThan(0);
+    // `R-9.3`: the Essence award is banked directly per kill.
+    expect(h.sim.world.progression.essenceEarned).toBeCloseTo(seen.expectedEssence, 9);
+  });
+
+  it("R-9.7/R-9.8: collected kill XP reaches the player and queues a level-up", () => {
+    const h = harness();
+    const seen = observe(h, WATCH_TICKS);
+
+    expect(seen.awardedXp, "no orb was ever collected").toBeGreaterThan(0);
+    expect(seen.levelReached, "no level threshold was crossed").toBeGreaterThan(0);
+    expect(h.sim.world.progression.level).toBeGreaterThan(1);
+  });
+});

@@ -41,6 +41,7 @@ export {
   drainSpawnRequests,
   enemiesAlive,
   livePooledEnemies,
+  enemyDefForArchetypeCode,
 } from "./spawn-drain";
 export type { SpawnDrainScratch } from "./spawn-drain";
 

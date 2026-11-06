@@ -21,14 +21,18 @@
  *
  * A driving test that reaches a **terminal `RunResult`** from real gameplay.
  * Test 4 measures one end to end from ordinary driven gameplay on the
- * `DEATH_SEED` basis: natural death at tick 6,467, then `RUN_RESULTS` with
- * outcome `"lost"` at 6,539 — death + 72, `R-7.8`'s lockout
+ * `DEATH_SEED` basis: natural death at tick 5,136, then `RUN_RESULTS` with
+ * outcome `"lost"` at 5,208 — death + 72, `R-7.8`'s lockout
  * (`classic-death-driving.test.ts` pins the same replay independently).
- * Test 1 measures the campaign end: region 2 by tick ≤ 10,000 and a live
- * `GATE_ENCOUNTER` entered at tick 19,892.
+ * Test 1 measures the campaign end: region 2 at tick 10,015 and a live
+ * `GATE_ENCOUNTER` entered at tick 19,916.
  *
- * `6491 − 6467 = 24` is `R-7.6`'s `DEATH_DURATION_S = 0.4 s` (`0.4 × 60`): the
- * `Player` row despawns then. `6539 − 6467 = 72` is `R-7.8`'s
+ * Every run here answers each level-up screen a kill opens with a skip
+ * (`makeSim`'s `answerLevelUps`), standing in for the level-up UI the sim does
+ * not have yet; without it the run would wait in `LEVEL_UP` (`R-9.8`).
+ *
+ * `5160 − 5136 = 24` is `R-7.6`'s `DEATH_DURATION_S = 0.4 s` (`0.4 × 60`): the
+ * `Player` row despawns then. `5208 − 5136 = 72` is `R-7.8`'s
  * `PLAYER_DEATH_LOCKOUT_S = 1.2 s` (`1.2 × 60`). So the row disappears **48
  * ticks** before the predicate may answer `true`, which is why
  * `playerDeathTick` (`sim/session/run-termination.ts`) must read the `diedAtTick`
@@ -69,23 +73,21 @@ const SEED = 0x0f0f_0f0f;
 
 /**
  * The death-basis seed, used only by test 4. It is `classic-death-driving`'s
- * basis: its measured natural death (6,467; run ends 6,539) is what the
+ * basis: its measured natural death (5,136; run ends 5,208) is what the
  * death-termination rule is watched against.
  */
 const DEATH_SEED = 0xc1a5_51c0;
 
 /**
- * Four full tape cycles (48,000 ticks). Measured: region 1's
- * wave clock expires at tick 9,901, the run enters region 2 by tick ≤ 10,000
- * and enters `GATE_ENCOUNTER` at tick 19,892. Two cycles (24,000)
+ * Four full tape cycles (48,000 ticks). Measured: the run enters region 2 at
+ * tick 10,015 and enters `GATE_ENCOUNTER` at tick 19,916. Two cycles (24,000)
  * would be the shortest span those numbers cite — four is kept as deliberate
  * headroom: both signals latch on first sight, so the extra cycles buy tolerance
- * to any future leg re-timing at the cost of wall time only (test 1 measures
- * 18,686 ms for the full drive).
+ * to any future leg re-timing at the cost of wall time only.
  */
 const DRIVE_TICKS = DRIVE_CYCLE_TICKS * 4;
 
-/** Ticks driven by test 4, chosen to clear the measured death window (6,467)
+/** Ticks driven by test 4, chosen to clear the measured death window (5,136)
  * of its `DEATH_SEED` basis. */
 const DEATH_WATCH_TICKS = 9000;
 
@@ -110,6 +112,7 @@ function driven(): SimHarness {
     mode: "classic",
     creatureId: "emberling",
     difficulty: "Normal",
+    answerLevelUps: true,
   });
 }
 
@@ -126,6 +129,7 @@ function drivenDeath(): SimHarness {
     mode: "classic",
     creatureId: "emberling",
     difficulty: "Normal",
+    answerLevelUps: true,
   });
 }
 
@@ -173,7 +177,7 @@ describe("headless campaign driving (task-8)", () => {
       const w = h.sim.world;
       if (w.stage.regionIndex > reachedRegion) reachedRegion = w.stage.regionIndex;
       if (w.stage.state === "GATE_ENCOUNTER") sawGate = true;
-      if (w.run.phase !== "RUN_ACTIVE") break;
+      if (w.run.phase === "RUN_RESULTS") break;
     }
     // A portal charges only while the player stands inside
     // PORTAL_ACTIVATION_RADIUS_M, so region advance is attributable to the tape

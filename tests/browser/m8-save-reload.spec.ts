@@ -88,11 +88,11 @@ import { decodePngStats, type PngStats } from "./png-decode";
  * `0`) (levels all `0`) (`[STARTER_CREATURE_ID]` = `["emberling"]`,
  * `unlocks.ts`):
  *
- * - `currency.essenceBalance` — **discriminates** (250 ≠ 0). Nothing credits essence
- *   on this path (both lab runs earn 0 in an empty content registry, a
- *   known property of the lab), so what must survive the reload is the fixture's 250; a load that
- *   dropped D1 reads 0 and fails on both the exact-value assert and the explicit
- *   `not.toBe(fresh default)`.
+ * - `currency.essenceBalance` — **discriminates** (250 ≠ 0). Each banked lab run
+ *   credits the `R-9.3` Essence its kills earned ({@link labKillEssenceInPage}),
+ *   so what must survive the reload is the fixture's 250 plus
+ *   run a's Essence; a load that dropped D1 reads 0 and fails on both the
+ *   exact-value assert and the explicit `not.toBe(fresh default)`.
  * - `metaUpgrades.levels` — **discriminates** (3/2/1/4/2 ≠ all-zero). Every level is
  *   inside R-15.5's `0 … META_UPGRADE_LEVEL_MAX` (`validate.ts`), so the
  *   grammar accepts it unchanged and no repair fires.
@@ -660,6 +660,27 @@ const RUN_TIME_S = 10.016666666666666;
 /** Measured `RunResult.score` — R-1.13's Survival time term only (no content
  * registry exists in the dev lab, so nothing tallies a kill). */
 const RUN_SCORE = 100;
+/** What `tests/harness/lab-kill-essence` returns, named structurally. */
+interface LabKillEssence {
+  readonly essence: number;
+  readonly kills: number;
+  readonly allDropsCertain: boolean;
+}
+
+/**
+ * `R-9.3` — the Essence lab run `key`'s kills bank, derived independently of the
+ * lab's payload: `tests/harness/lab-kill-essence` re-drives the same fixture and
+ * sums every dying enemy's record `essenceValue`. It runs in the page, imported by
+ * URL through the dev server like `readCharacterStoreKeys`' `idb.ts`, because the
+ * sim's module graph is built by Vite, not by the spec's own transform.
+ */
+async function labKillEssenceInPage(page: Page, key: "a" | "b"): Promise<LabKillEssence> {
+  return (await page.evaluate(async (runKey: "a" | "b") => {
+    const helperUrl = "/tests/harness/lab-kill-essence.ts";
+    const helper = await import(/* @vite-ignore */ helperUrl);
+    return helper.labKillEssence(runKey);
+  }, key)) as LabKillEssence;
+}
 
 /* ------------------------------------------------------------------ *
  * structural types for the page-side instruments                      *
@@ -1104,6 +1125,14 @@ const PROFILE_FOLD_FIELDS = [
   "statistics.totalRuns",
 ].sort();
 
+/** The fields a settle moves when its run banked Essence (R-15.4, `05` §11.2). */
+const ESSENCE_FOLD_FIELDS = ["currency.essenceBalance", "statistics.totalEssenceEarned"];
+
+/** `fields` plus the Essence fields when the banked run earned any, sorted. */
+function withEssenceFields(fields: readonly string[], essence: number): string[] {
+  return [...fields, ...(essence > 0 ? ESSENCE_FOLD_FIELDS : [])].sort();
+}
+
 /* ------------------------------------------------------------------ *
  * the gate                                                             *
  * ------------------------------------------------------------------ */
@@ -1285,6 +1314,18 @@ test.describe("[M8] save and reload (14 §8's scenario, §15.5's M8 row)", () =>
       // service's whole load pipeline, so this is not a trivial claim.
       expect((await journalOf(page)).readwriteTxStarted, "saved() must not write").toBe(0);
 
+      // `R-9.3`: the Essence each lab run's kills bank, derived before any run is
+      // driven. Only a certain drop chance has a value derivable without the run's
+      // random stream, so that is asserted, not assumed.
+      const killA = await labKillEssenceInPage(page, "a");
+      const killB = await labKillEssenceInPage(page, "b");
+      expect(killA.allDropsCertain && killB.allDropsCertain).toBe(true);
+      const ESSENCE_A = killA.essence;
+      const ESSENCE_B = killB.essence;
+      // Non-vacuity: run a must bank Essence, or a re-credit of it would add 0 and
+      // the double-credit control below could not see it.
+      expect(ESSENCE_A, "run a's kills bank no Essence").toBeGreaterThan(0);
+
       // ==================================================================
       // 1. Settle a short run — the guest settle, `12` §8.1.2's T5-alone case.
       // ==================================================================
@@ -1300,7 +1341,7 @@ test.describe("[M8] save and reload (14 §8's scenario, §15.5's M8 row)", () =>
       expect(runFacts?.runTimeS).toBe(RUN_TIME_S);
       expect(runFacts?.survivalSeconds).toBe(RUN_TIME_S);
       expect(runFacts?.score).toBe(RUN_SCORE);
-      expect(runFacts?.essenceEarned, "an empty dev registry has no XP source").toBe(0);
+      expect(runFacts?.essenceEarned, "R-9.3: the Essence run a's kills banked").toBe(ESSENCE_A);
       expect(runFacts?.totalKills, "nothing tallied kills").toBe(-1);
 
       const afterGuest = await readSaved(page);
@@ -1405,7 +1446,14 @@ test.describe("[M8] save and reload (14 §8's scenario, §15.5's M8 row)", () =>
       // Precisely the fold fields moved — no more (a stray write would show up),
       // no less (a no-op settle would show nothing, which is the R-15.4 defect).
       expect(changedPaths(preRun.view.profile, afterConvert.profile).sort()).toEqual(
-        PROFILE_FOLD_FIELDS,
+        withEssenceFields(PROFILE_FOLD_FIELDS, ESSENCE_A),
+      );
+      // R-15.4: the run's whole `R-9.3` Essence lands on the balance and the total.
+      expect(afterConvert.profile?.currency.essenceBalance).toBe(
+        FIXTURE_ESSENCE_BALANCE + ESSENCE_A,
+      );
+      expect(afterConvert.profile?.statistics.totalEssenceEarned).toBe(
+        (FIXTURE_STATISTICS["totalEssenceEarned"] ?? 0) + ESSENCE_A,
       );
       expect(afterConvert.profile?.lastSettledRunId).toBe(SEED_A);
       expect(afterConvert.profile?.statistics.totalRuns).toBe(1);
@@ -1560,8 +1608,8 @@ test.describe("[M8] save and reload (14 §8's scenario, §15.5's M8 row)", () =>
       // document deep-equal above stays exactly where it was.
       expect(
         afterReload.profile?.currency.essenceBalance,
-        "essence: the §15.5 group carries the seeded balance across the reload",
-      ).toBe(FIXTURE_ESSENCE_BALANCE);
+        "essence: the §15.5 group carries the seeded balance plus run a's banked Essence across the reload",
+      ).toBe(FIXTURE_ESSENCE_BALANCE + ESSENCE_A);
       expect(
         afterReload.profile?.currency.essenceBalance,
         "essence: a dropped-and-re-defaulted D1 would read the fresh default 0",
@@ -1854,20 +1902,23 @@ test.describe("[M8] save and reload (14 §8's scenario, §15.5's M8 row)", () =>
       expect(credited.profile?.statistics.totalPlaytimeS).toBeCloseTo(2 * RUN_TIME_S, 9);
       expect(
         credited.profile?.currency.essenceBalance,
-        "the essence lane is still a zero-delta fold: both lab runs earn 0 essence (no XP " +
-          "source in an empty registry), so the value must be EXACTLY what the fixture " +
-          "seeded, unchanged across two banks and a reload. Before this round's fixture " +
-          "this asserted 0, which a dropped-and-re-defaulted D1 also produced — that is " +
-          "why the expected value is now the seeded 250 (finding F1).",
-      ).toBe(FIXTURE_ESSENCE_BALANCE);
+        "the essence lane credits each banked run's R-9.3 Essence exactly once: the seeded " +
+          "balance plus run a's and run b's, across two banks and a reload. A re-credited " +
+          "run a would add its Essence twice; a dropped-and-re-defaulted D1 would read 0.",
+      ).toBe(FIXTURE_ESSENCE_BALANCE + ESSENCE_A + ESSENCE_B);
       expect(
         credited.profile?.currency.essenceBalance,
         "and still not the fresh default, two banks and one reload later",
       ).not.toBe(F1_FRESH_ESSENCE_BALANCE);
       expect(
         changedPaths(afterReload.profile, credited.profile).sort(),
-        "the second bank moved exactly the counter fields",
-      ).toEqual(["lastSettledRunId", "statistics.totalPlaytimeS", "statistics.totalRuns"].sort());
+        "the second bank moved exactly the counter fields, and the Essence fields when run b banked any",
+      ).toEqual(
+        withEssenceFields(
+          ["lastSettledRunId", "statistics.totalPlaytimeS", "statistics.totalRuns"],
+          ESSENCE_B,
+        ),
+      );
 
       // ==================================================================
       // 6. Both §15.5-named PNGs exist and are non-empty (§15.5's PASS half,
