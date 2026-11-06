@@ -397,6 +397,7 @@ describe("§7.4 — saveSettings: the repaired input is logged, the rejection is
 
   it("a clamped input is repaired into the record AND names itself on the port", async () => {
     const { entries, service } = capturing();
+    await service.loadSettings(); // a write needs a load that read the record (§7.3)
     service.saveSettings({ ...defaultSettings(), camSensitivity: 99 } as SettingsDoc);
     await service.flushSettings();
     const f3 = fLines(entries, "F3");
@@ -408,6 +409,7 @@ describe("§7.4 — saveSettings: the repaired input is logged, the rejection is
 
   it("control: a legal settings document logs no F3 line", async () => {
     const { entries, service } = capturing();
+    await service.loadSettings(); // a write needs a load that read the record (§7.3)
     service.saveSettings({ ...defaultSettings(), reduceMotion: true });
     await service.flushSettings();
     expect(fLines(entries, "F3")).toStrictEqual([]);
@@ -432,6 +434,7 @@ describe("§7.4 — saveSettings: the repaired input is logged, the rejection is
 
   it("control: a structurally valid input does NOT reject (the rule rejects only material)", async () => {
     const { service } = capturing();
+    await service.loadSettings(); // a write needs a load that read the record (§7.3)
     await service.saveSettings(defaultSettings());
     await service.flushSettings();
     expect(service.peekSettings()).toEqual(defaultSettings());

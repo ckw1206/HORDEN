@@ -17,9 +17,13 @@ M8 Complete-sim, owner-accepted 2026-11-05; M8.1 DONE; M8.2 (run and results UI)
   `tests/headless/**`. `pnpm run test:determinism`: 9 files / 54 tests pass (measured).
 - Layer rules enforced by eslint-boundaries + dependency-cruiser, tested both directions (review).
 - Save service on IndexedDB (`src/services/save/**`): envelope, digest, migration 1.0 → 1.1,
-  quarantine. Survives a reload in the dev save lab; `@M8` browser specs pass (review).
+  quarantine. Survives a reload in the dev save lab; `@M8` browser specs pass (review). Profile and
+  settings writes are refused from service start until a load that read the record installs, and
+  after an F1 read failure, F4, F5 or an F2 with an unreadable backup, until a later load reads it
+  (`12` §6.4, §7.3, §9.3). Unguarded: the F2 backup-loss bullet below, and character records.
 - Dev-only surfaces (absent from the production bundle): `?debug=1` overlay, `?feel=1&lab=damage`
-  and `lab=status` labs, `?save=1` save lab (review).
+  and `lab=status` labs, `?save=1` save lab (review). `lab=fight` and `lab=stress` boot and step
+  headless (`tests/unit/app/fight-lab.test.ts`); not yet seen in a browser.
 - Review: typecheck and lint clean; Vitest green except feel-exit (`pnpm run test:feel`); Playwright 11/11.
 
 ## Does not work
@@ -30,15 +34,13 @@ M8 Complete-sim, owner-accepted 2026-11-05; M8.1 DONE; M8.2 (run and results UI)
   `deliverLevelUpSelection` (`src/sim/progression/run-progression.ts`) has no UI caller.
 - **Renderer is an interim raw-WebGL2 renderer** (`src/render/game/renderer.ts`), mounted only by a
   test; three.js replaces it in P1 (charter §2.5).
-- **Fight and stress labs crash:** `src/app/dev/fight-lab.ts:243` replaces the sim's `Transform`
-  store with a fixture that has no `place`, which `src/sim/spawn/spawn-drain.ts` calls.
 - **Meta upgrades are inert:** every caller passes `metaStats: {}`; no essence ledger; region-clear,
   completion and Survival Essence are dropped (`src/sim/systems/stage-system.ts`).
-- **Save can overwrite the real profile:** after a failed or F4/F5 profile load, the next
-  `settleRun`/`purchase` overwrites it. The guard exists only on the character path
-  (`src/services/save/save-service.ts`). No test.
-- **Hot-path allocation:** `src/sim/spatial/spatial-hash.ts` reallocates buckets every tick;
-  `spawnXpOrbs` allocates per orb.
+- **Hot-path allocation:** `spawnXpOrbs` allocates per orb.
+- **F2 recovery loses the good backup:** the next write after an F2 load from backup promotes the
+  corrupt primary into `profile_backup` (`writeRecordWithRotation`, `save-service.ts`).
+- **Spatial-hash `cells` map only grows** (`src/sim/spatial/spatial-hash.ts`): bounded by the
+  distinct cells ever occupied.
 - `src/render/harness/**` outlived M6 (`15` §11.3.5). No audio module.
 
 ## Design gaps found by the review (owner decisions)

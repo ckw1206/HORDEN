@@ -48,6 +48,7 @@ import {
   type SpawnDirectorWorld,
 } from "@/sim/spawn";
 import { SoAStore } from "@/sim/ecs";
+import { TransformStore } from "@/sim/combat";
 import { startBossEncounter, stepBossEncounters } from "@/sim/boss";
 import type { LabKind } from "@/render/harness";
 
@@ -145,18 +146,13 @@ function createFightClock(): SimClock {
 }
 
 /**
- * The `RenderReference`/`Transform` fixture stores the snapshot reads.
- *
- * The snapshot sweeps whatever store the world holds under these two names
- * (`publish-render-snapshot`), so a scene that wants the harness to draw its
- * population must supply them. They are **render-only** stores — `02` §4.4's
- * `Transform` is the sim's own; this is the seeded fixture the lab publishes,
- * exactly as M2's damage lab supplies one for its three fixture targets.
+ * The `RenderReference` fixture store the snapshot reads. It is the lab's own
+ * because no production module builds it yet. `Transform` is not here: the world
+ * owns the real `TransformStore` and the spawn drain writes it through `place()`,
+ * so the lab seeds that instance instead of replacing it.
  */
-function buildFightStores(): { transform: SoAStore<string>; renderRef: SoAStore<string> } {
-  const transform = new SoAStore<string>(["x", "y", "z", "rotY", "prevX", "prevZ"]);
-  const renderRef = new SoAStore<string>(["meshKind", "tint"]);
-  return { transform, renderRef };
+function buildRenderRefStore(): SoAStore<string> {
+  return new SoAStore<string>(["meshKind", "tint"]);
 }
 
 /** The tint lane per archetype, so the capture carries distinguishable creatures. */
@@ -237,10 +233,11 @@ export function buildFightLab(kind: Extract<LabKind, "fight" | "stress">): Fight
   };
   const sim = createSim(deps);
 
-  // The render-only fixture stores the snapshot sweeps.
-  const { transform, renderRef } = buildFightStores();
+  // The world's own `Transform` store, plus the render-only `RenderReference`
+  // fixture the snapshot sweeps.
   const stores = sim.world.stores.byName as Map<string, unknown>;
-  stores.set("Transform", transform);
+  const transform = stores.get("Transform") as TransformStore;
+  const renderRef = buildRenderRefStore();
   stores.set("RenderReference", renderRef);
 
   // `13` §10 `Player build` / `Enemy mix and count`: seed the arena at the cap.
@@ -290,19 +287,14 @@ export function buildFightLab(kind: Extract<LabKind, "fight" | "stress">): Fight
     const angle = (slot * 2 * Math.PI) / mixTotal;
     const ring = slot % 3;
     const radius = ring === 0 ? 1.6 : ring === 1 ? 4.6 : 7.9;
-    transform.set(slot, {
-      x: Math.cos(angle) * radius,
-      y: 0,
-      z: Math.sin(angle) * radius,
-      rotY: 0,
-    });
+    transform.place(slot, { x: Math.cos(angle) * radius, z: Math.sin(angle) * radius }, 0);
     renderRef.set(slot, { meshKind: 1, tint });
     slot += 1;
   }
   const seededEnemies = slot - ENEMY_INDEX_BASE;
 
   // The player entity, so the scene has a subject at the arena's centre.
-  transform.set(PLAYER_INDEX, { x: 0, y: 0, z: 0, rotY: 0 });
+  transform.place(PLAYER_INDEX, { x: 0, z: 0 }, 0);
   renderRef.set(PLAYER_INDEX, { meshKind: 1, tint: 0 });
 
   const director = createSpawnDirectorState("survival", 0);
@@ -398,12 +390,7 @@ export function buildFightLab(kind: Extract<LabKind, "fight" | "stress">): Fight
         // Inside the harness's ±10 m lab view, for the reason the seeded layout
         // records above: a spawn placed outside it renders nothing.
         const angle = sim.world.tick * 0.05;
-        transform.set(index, {
-          x: Math.cos(angle) * 8.5,
-          y: 0,
-          z: Math.sin(angle) * 8.5,
-          rotY: 0,
-        });
+        transform.place(index, { x: Math.cos(angle) * 8.5, z: Math.sin(angle) * 8.5 }, 0);
         renderRef.set(index, {
           meshKind: 1,
           tint: TINT_BY_ID.get(scratch.requests.archetypeIds[0]!) ?? 1,

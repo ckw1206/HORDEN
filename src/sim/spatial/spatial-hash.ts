@@ -21,8 +21,8 @@
  *
  * **No hot-path allocation (`AGENTS.md` §4).** `queryRadius` writes into the
  * `out` buffer the caller owns and reuses; the grid allocates only when it
- * grows. A caller that keeps one buffer per query site allocates nothing per
- * tick.
+ * grows (a newly occupied cell, a larger population than ever before). A caller
+ * that keeps one buffer per query site allocates nothing per tick.
  */
 
 import { idx, type EntityHandle } from "@/core/ecs";
@@ -74,16 +74,28 @@ function cellKey(cellX: number, cellZ: number): number {
  * their position, so a query never touches the component stores.
  */
 export class SpatialHashGrid {
-  /** Cell key -> the entries whose XZ position floors into that cell. */
+  /**
+   * Cell key -> the entries whose XZ position floors into that cell. A bucket
+   * outlives `clear()`: it is emptied in place and refilled by the next rebuild,
+   * so a cell occupied on consecutive ticks costs no allocation. The map holds
+   * one bucket per cell ever occupied: nothing evicts a bucket, so it is
+   * unbounded in principle and bounded in practice only by where entities can
+   * be.
+   */
   private readonly cells = new Map<number, SpatialEntry[]>();
+  /** Keys of the buckets filled since the last `clear()`; `clear()` resets exactly these. */
+  private readonly occupied: number[] = [];
+  private occupiedCount = 0;
   /** Run-scoped scratch entries handed out by `insert`, borrowed per rebuild. */
   private readonly pooled: SpatialEntry[] = [];
   private used = 0;
 
   /** Empty the grid before a rebuild (`R-2.10`: rebuilt every tick). */
   clear(): void {
-    for (const bucket of this.cells.values()) bucket.length = 0;
-    this.cells.clear();
+    for (let i = 0; i < this.occupiedCount; i += 1) {
+      this.cells.get(this.occupied[i]!)!.length = 0;
+    }
+    this.occupiedCount = 0;
     this.used = 0;
   }
 
@@ -98,6 +110,11 @@ export class SpatialHashGrid {
     if (bucket === undefined) {
       bucket = [];
       this.cells.set(key, bucket);
+    }
+    if (bucket.length === 0) {
+      // First entry of this rebuild: record the key so `clear()` can reset it.
+      this.occupied[this.occupiedCount] = key;
+      this.occupiedCount += 1;
     }
     bucket.push(this.borrow(handle, x, z));
   }

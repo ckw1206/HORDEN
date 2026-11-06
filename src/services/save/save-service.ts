@@ -65,7 +65,14 @@
  * character records get no migration chain (§10.1 says "its own
  * (usually empty) chain" — an empty chain turns any older record into §7.3
  * F5's "no step bridges the gap"); F4/F5 never overwrite `profile`
- * (§6.4 "byte-for-byte untouched"), so §9.3's "fresh profile is
+ * (§6.4 "byte-for-byte untouched"; the service STARTS "not-loaded" and
+ * refuses every profile write until a load installs a result that READ the
+ * record (or found it genuinely absent) — so a write issued before or during
+ * the first load, or after a first load that threw before installing, is
+ * refused; a failed profile read, an F2 whose backup read failed, F4 and F5
+ * refuse writes the same way, through a reload in flight too — and `settings`
+ * is guarded the same way: {@link ProfileWriteRefusedError},
+ * {@link SettingsWriteRefusedError}), so §9.3's "fresh profile is
  * written … only after the quarantine copy is committed" sequence is applied
  * literally only to F6 (where both slots are quarantined copies and
  * overwrite-then-default is the class outcome); F1 with an ABSENT record is
@@ -268,6 +275,54 @@ export type LoadOutcome =
   // Profile F6 WRITES the fresh default (§9.3); settings F6 reads the
   // default without writing (module-header silence note) — hence boolean.
   | { readonly class: "F6-fresh"; readonly notice: string | null; readonly writeBack: boolean };
+
+/**
+ * Why a profile write was refused: no load has read the stored record yet
+ * (`"not-loaded"`: the service has not finished a first load, or its first load
+ * threw before installing), or the load that produced the cached profile did not
+ * read it (`12-save.md` §6.4, §7.3 F4/F5, §9.3, and §7.1 step 1 for a failed
+ * read). Either way the cache holds an in-memory default or nothing, so writing
+ * it would rotate over bytes this session never saw.
+ */
+export class ProfileWriteRefusedError extends Error {
+  constructor(
+    readonly reason: "not-loaded" | "read-failed" | "newer-than-build" | "migration-failed",
+  ) {
+    super(
+      reason === "not-loaded"
+        ? "SaveService: profile write refused (not-loaded) — no load has read the stored " +
+            "record yet, so it is left untouched; a successful load() lifts the refusal " +
+            "(12-save.md §6.4, §7.3, §9.3)"
+        : `SaveService: profile write refused (${reason}) — the stored record was not read by ` +
+            "this session's load and is left untouched; a successful load() lifts the refusal " +
+            "(12-save.md §6.4, §9.3)",
+    );
+    this.name = "ProfileWriteRefusedError";
+  }
+}
+
+/**
+ * The settings twin of {@link ProfileWriteRefusedError}: no `loadSettings()` has
+ * read the stored settings record yet (`"not-loaded"`), or `loadSettings()`
+ * installed an in-memory default without reading it (F1 read failure, F4, F5), so
+ * a settings write is refused rather than rotated over bytes this session never
+ * saw (`12-save.md` §6.4, §7.3, §9.3, §10.2). A later `loadSettings()` that reads
+ * the record lifts it.
+ */
+export class SettingsWriteRefusedError extends Error {
+  constructor(readonly reason: ProfileWriteRefusedError["reason"]) {
+    super(
+      reason === "not-loaded"
+        ? "SaveService: settings write refused (not-loaded) — no loadSettings() has read the " +
+            "stored record yet, so it is left untouched; a successful loadSettings() lifts " +
+            "the refusal (12-save.md §6.4, §7.3, §9.3)"
+        : `SaveService: settings write refused (${reason}) — the stored record was not read by ` +
+            "this session's loadSettings() and is left untouched; a successful loadSettings() " +
+            "lifts the refusal (12-save.md §6.4, §9.3)",
+    );
+    this.name = "SettingsWriteRefusedError";
+  }
+}
 
 /** What `loadProfile`/`loadSettings` hand the app: the document + its §7.1 outcome. */
 export interface LoadResult<T> {
@@ -600,9 +655,21 @@ export class SaveService implements SaveBoundary {
   private readonly log: (entry: Record<string, unknown>) => void;
 
   private profile: ProfileDoc | null = null;
+  /**
+   * Starts `"not-loaded"`: no load has read the stored record, so every profile
+   * write is refused ({@link ProfileWriteRefusedError}). Also set when a `load()`
+   * installs an in-memory default WITHOUT having read the record (F1 read failure,
+   * F2 whose backup read failed, F4, F5). Cleared only when a load installs a
+   * document it did read (or F1-absent, F6). Assigned solely by `installProfile`,
+   * so it holds before and during the first load, through a reload in flight, and
+   * after a load that threw before installing.
+   */
+  private profileWriteRefusal: ProfileWriteRefusedError["reason"] | null = "not-loaded";
   /** §8.4 — "restores the cached document from the last committed snapshot". */
   private lastCommittedProfile: ProfileDoc | null = null;
   private settingsDoc: SettingsDoc | null = null;
+  /** The settings twin of `profileWriteRefusal` (starts `"not-loaded"`); assigned solely by `installSettings`. */
+  private settingsWriteRefusal: SettingsWriteRefusedError["reason"] | null = "not-loaded";
   /**
    * the settings sibling of `lastCommittedProfile`: the last value
    * that actually lives on disk (set from the record `loadSettings` read and
@@ -683,6 +750,10 @@ export class SaveService implements SaveBoundary {
    * `SaveBoundary.loadProfile` below is the owner-signature delegate.
    */
   async load(): Promise<LoadResult<ProfileDoc>> {
+    // The write refusal is NOT touched here: it starts "not-loaded", holds through
+    // the whole read and is assigned only where a branch below installs its result
+    // (`installProfile`), so a write issued before or during the first load, mid-reload,
+    // or after a load that threw before installing, still sees it.
     let primary: string | undefined;
     let storeError = false;
     try {
@@ -702,26 +773,13 @@ export class SaveService implements SaveBoundary {
       // written. Absent is silent — absence and eviction are observational
       // twins at L3 (§8.6) and a true first launch must see NO line
       // ("On first launch: nothing"); a failed READ gets the plain line.
-      this.profile = defaultProfile();
-      this.lastCommittedProfile = this.profile;
-      this.savedContentVersion = undefined;
-      const load: LoadOutcome = {
-        class: "F1-fresh",
-        storeError,
-        notice: storeError ? NOTICE_F1_STORE : null,
-        writeBack: false,
-      };
-      await this.characterKeyPass();
-      this.notifyProfileChange();
-      return { doc: this.profile, load };
+      return this.startUnreadDefault(storeError);
     }
 
     const attempt = attemptRecord<ProfileDoc>(primary, this.profileAttemptOptions());
 
     if (attempt.ok) {
-      this.profile = attempt.doc;
-      this.lastCommittedProfile = attempt.doc;
-      this.savedContentVersion = attempt.envelope.contentVersion;
+      this.installProfile(attempt.doc, attempt.envelope.contentVersion, null);
       if (
         attempt.envelope.contentVersion !== undefined &&
         attempt.envelope.contentVersion !== CONTENT_VERSION
@@ -764,14 +822,13 @@ export class SaveService implements SaveBoundary {
       // record is NEVER overwritten (§6.4, proven by raw re-read in
       // tests), no backup attempt (the record is not corrupt, just newer).
       await copyToQuarantine(primary, NEWER_THAN_BUILD_REASON);
-      this.profile = defaultProfile();
-      this.lastCommittedProfile = this.profile;
-      this.savedContentVersion = undefined;
+      const fresh = defaultProfile();
+      this.installProfile(fresh, undefined, "newer-than-build");
       this.log({ where: "loadProfile", fClass: "F4", detail: attempt.detail });
       await this.characterKeyPass();
       this.notifyProfileChange();
       return {
-        doc: this.profile,
+        doc: fresh,
         load: {
           class: "F4-refused",
           saveVersion: attempt.saveVersion ?? "?",
@@ -788,14 +845,13 @@ export class SaveService implements SaveBoundary {
       // untouched" → NO write-back (§6.4, "A failed migration writes
       // nothing"), fresh default in memory only.
       await copyToQuarantine(primary, MIGRATION_FAILED_REASON);
-      this.profile = defaultProfile();
-      this.lastCommittedProfile = this.profile;
-      this.savedContentVersion = undefined;
+      const fresh = defaultProfile();
+      this.installProfile(fresh, undefined, "migration-failed");
       this.log({ where: "loadProfile", fClass: "F5", detail: attempt.detail });
       await this.characterKeyPass();
       this.notifyProfileChange();
       return {
-        doc: this.profile,
+        doc: fresh,
         load: {
           class: "F5-refused",
           detail: attempt.fail,
@@ -818,15 +874,16 @@ export class SaveService implements SaveBoundary {
     try {
       backup = await readRecord("profile_backup", SAVE_LOCAL_KEY);
     } catch (error) {
+      // A backup that could not be READ is not an absent backup: the slot may hold
+      // the only good copy. Fresh-writing now would rotate the unread primary over
+      // it, so the load installs an unwritable default instead (§7.3, §9.3).
       this.log({ where: "loadProfile", backupReadFailed: String(error) });
-      backup = undefined;
+      return this.startUnreadDefault(true);
     }
     if (backup !== undefined) {
       const backupAttempt = attemptRecord<ProfileDoc>(backup, this.profileAttemptOptions());
       if (backupAttempt.ok) {
-        this.profile = backupAttempt.doc;
-        this.lastCommittedProfile = backupAttempt.doc;
-        this.savedContentVersion = backupAttempt.envelope.contentVersion;
+        this.installProfile(backupAttempt.doc, backupAttempt.envelope.contentVersion, null);
         // "treat the primary as corrupt" (§7.3) — it stays in place
         // untouched; §9.3 quarantines only F2-WITH-BAD-BACKUP, so
         // NOTHING is quarantined and nothing written unless the backup
@@ -976,6 +1033,8 @@ export class SaveService implements SaveBoundary {
 
   /** The same §7.1 pipeline over `settings`; §10.2: EVERY failure class ends at `defaultSettings()`, and settings failures never touch `profile` (separate records — structural). Notices: null — "A settings loss is never reported as a progression problem"; the lines above are progression-worded, and inventing settings copy is 08's surface call (escalated). */
   async loadSettings(): Promise<LoadResult<SettingsDoc>> {
+    // As in `load()`: the refusal starts "not-loaded" and is assigned only by
+    // `installSettings`, never at entry.
     let raw: string | undefined;
     let storeError = false;
     try {
@@ -985,15 +1044,13 @@ export class SaveService implements SaveBoundary {
       this.log({ where: "loadSettings", readFailed: String(error) });
     }
     if (raw === undefined) {
-      this.settingsDoc = this.lastCommittedSettings = defaultSettings();
-      return {
-        doc: this.settingsDoc,
-        load: { class: "F1-fresh", storeError, notice: null, writeBack: false },
-      };
+      // A failed read means a record may exist that this load never saw (no
+      // bytes were obtained, so there is nothing to quarantine either).
+      return this.startUnreadSettings(storeError);
     }
     const attempt = attemptRecord<SettingsDoc>(raw, this.settingsAttemptOptions());
     if (attempt.ok) {
-      this.settingsDoc = this.lastCommittedSettings = attempt.doc;
+      this.installSettings(attempt.doc, null);
       const changed = attempt.migratedFrom !== null || attempt.repairs.length > 0;
       const load: LoadOutcome =
         attempt.migratedFrom !== null
@@ -1013,7 +1070,8 @@ export class SaveService implements SaveBoundary {
     }
     if (attempt.fail === "newer") {
       await copyToQuarantine(raw, NEWER_THAN_BUILD_REASON);
-      this.settingsDoc = this.lastCommittedSettings = defaultSettings();
+      const fresh = defaultSettings();
+      this.installSettings(fresh, "newer-than-build");
       // The settings reader names its refusals exactly as the profile reader
       // does, because §7.5 asks every load outcome for "the field path, the
       // class, and the outcome" on the log. The reader that RESETS YOUR CONTROLS
@@ -1023,7 +1081,7 @@ export class SaveService implements SaveBoundary {
       // `detail` — so one log filter finds refusals in every store.
       this.log({ where: "loadSettings", fClass: "F4", detail: attempt.detail });
       return {
-        doc: this.settingsDoc,
+        doc: fresh,
         load: {
           class: "F4-refused",
           saveVersion: attempt.saveVersion ?? "?",
@@ -1034,10 +1092,11 @@ export class SaveService implements SaveBoundary {
     }
     if (attempt.fail === "chain-gap" || attempt.fail === "step-threw") {
       await copyToQuarantine(raw, MIGRATION_FAILED_REASON);
-      this.settingsDoc = this.lastCommittedSettings = defaultSettings();
+      const fresh = defaultSettings();
+      this.installSettings(fresh, "migration-failed");
       this.log({ where: "loadSettings", fClass: "F5", detail: attempt.detail });
       return {
-        doc: this.settingsDoc,
+        doc: fresh,
         load: { class: "F5-refused", detail: attempt.fail, notice: null, writeBack: false },
       };
     }
@@ -1049,13 +1108,16 @@ export class SaveService implements SaveBoundary {
     let backup: string | undefined;
     try {
       backup = await readRecord("settings_backup", SAVE_LOCAL_KEY);
-    } catch {
-      backup = undefined;
+    } catch (error) {
+      // A backup that could not be READ is not an absent one (see `load()`): refuse
+      // writes and leave both slots alone rather than rotate over the unseen backup.
+      this.log({ where: "loadSettings", backupReadFailed: String(error) });
+      return this.startUnreadSettings(true);
     }
     if (backup !== undefined) {
       const backupAttempt = attemptRecord<SettingsDoc>(backup, this.settingsAttemptOptions());
       if (backupAttempt.ok) {
-        this.settingsDoc = this.lastCommittedSettings = backupAttempt.doc;
+        this.installSettings(backupAttempt.doc, null);
         const changed = backupAttempt.migratedFrom !== null || backupAttempt.repairs.length > 0;
         const load: LoadOutcome = changed
           ? {
@@ -1083,8 +1145,16 @@ export class SaveService implements SaveBoundary {
     // Settings F6: default READ, not written (§5.3 "Defaults are read, never
     // written"; §9.3's fresh-write sentence names the `profile` store only —
     // smallest reversible, escalated in the report).
-    this.settingsDoc = this.lastCommittedSettings = defaultSettings();
-    return { doc: this.settingsDoc, load: { class: "F6-fresh", notice: null, writeBack: false } };
+    const fresh = defaultSettings();
+    this.installSettings(fresh, null);
+    return { doc: fresh, load: { class: "F6-fresh", notice: null, writeBack: false } };
+  }
+
+  /** F1 for settings, and the F2 arm whose backup read threw; see `startUnreadDefault`. */
+  private startUnreadSettings(storeError: boolean): LoadResult<SettingsDoc> {
+    const doc = defaultSettings();
+    this.installSettings(doc, storeError ? "read-failed" : null);
+    return { doc, load: { class: "F1-fresh", storeError, notice: null, writeBack: false } };
   }
 
   /**
@@ -1513,6 +1583,59 @@ export class SaveService implements SaveBoundary {
     this.log({ where, fClass: "F3", via, repairs, ...extra });
   }
 
+  /* ================= private: installing a load's result ================= */
+
+  /**
+   * The ONLY place a profile load installs its document, and so the only place
+   * `profileWriteRefusal` is assigned: every outcome says explicitly whether the
+   * installed document may be written (`null`) or stands in for a record this load
+   * did not read (a reason). A load that throws before reaching an install leaves
+   * the refusal in force: the previous one, or "not-loaded" when this was the first.
+   */
+  private installProfile(
+    doc: ProfileDoc,
+    savedContentVersion: string | undefined,
+    refusal: ProfileWriteRefusedError["reason"] | null,
+  ): void {
+    this.profile = doc;
+    this.lastCommittedProfile = doc;
+    this.savedContentVersion = savedContentVersion;
+    this.profileWriteRefusal = refusal;
+  }
+
+  /**
+   * F1 for the profile, and the F2 arm whose backup read threw: a default that no read
+   * of the stored record produced. An ABSENT record is a first launch and stays
+   * writable; a read that FAILED may have hidden a record, so writes are refused
+   * until a later load reads it (§7.1 step 1, §7.3).
+   */
+  private async startUnreadDefault(storeError: boolean): Promise<LoadResult<ProfileDoc>> {
+    // F1: repair-with-defaults, nothing quarantined, nothing written. Absent is
+    // silent — absence and eviction are observational twins at L3 (§8.6) and a
+    // true first launch must see NO line; a failed READ gets the plain line.
+    const doc = defaultProfile();
+    this.installProfile(doc, undefined, storeError ? "read-failed" : null);
+    const load: LoadOutcome = {
+      class: "F1-fresh",
+      storeError,
+      notice: storeError ? NOTICE_F1_STORE : null,
+      writeBack: false,
+    };
+    await this.characterKeyPass();
+    this.notifyProfileChange();
+    return { doc, load };
+  }
+
+  /** The settings twin of {@link installProfile}: the only assignment site of `settingsWriteRefusal`. */
+  private installSettings(
+    doc: SettingsDoc,
+    refusal: SettingsWriteRefusedError["reason"] | null,
+  ): void {
+    this.settingsDoc = doc;
+    this.lastCommittedSettings = doc;
+    this.settingsWriteRefusal = refusal;
+  }
+
   /* ================= private: F6 fresh-start write (profile) ================= */
 
   private async startFreshF6(
@@ -1524,8 +1647,8 @@ export class SaveService implements SaveBoundary {
     // hardest — both slots unreadable, a fresh record written over the
     // quarantined pair — was the silent one.
     this.log({ where: "loadProfile", fClass: "F6", detail });
-    this.profile = freshDoc;
-    this.savedContentVersion = undefined;
+    // Both slots were READ and bad, so the fresh record may be written: clear the refusal.
+    this.installProfile(freshDoc, undefined, null);
     // §9.3 — the quarantine copies were awaited by the caller before
     // this call; only NOW is the fresh profile written. through the
     // profile tail — a double load must not open two fresh-write
@@ -1535,7 +1658,6 @@ export class SaveService implements SaveBoundary {
     await this.serializeOnTail("profile", () =>
       this.writeRecordWithRotation("profile", SAVE_LOCAL_KEY, freshDoc),
     ).catch((error) => this.log({ where: "loadProfile", f6FreshWriteFailed: String(error) }));
-    this.lastCommittedProfile = freshDoc;
     await this.characterKeyPass();
     this.notifyProfileChange();
     return {
@@ -1647,6 +1769,11 @@ export class SaveService implements SaveBoundary {
     const emitters = this.pendingEmits;
     this.pendingEmits = [];
     try {
+      // The refusal sits inside the try so a refused write takes the same
+      // rollback, log and no-emission path as a failed one (§8.4, §11.1).
+      if (this.profileWriteRefusal !== null) {
+        throw new ProfileWriteRefusedError(this.profileWriteRefusal);
+      }
       await this.writeRecordWithRotation("profile", SAVE_LOCAL_KEY, doc);
       this.lastCommittedProfile = doc;
       // AFTER COMMIT only (§3.5 step 7, 05), in statement order; a
@@ -1692,6 +1819,11 @@ export class SaveService implements SaveBoundary {
         "SaveService: settings write with no settings document — call loadSettings() first",
       );
     try {
+      // Inside the try: a refused write takes the same rollback and log path
+      // as a failed one, and rejects the caller's promise (§8.4).
+      if (this.settingsWriteRefusal !== null) {
+        throw new SettingsWriteRefusedError(this.settingsWriteRefusal);
+      }
       await this.writeRecordWithRotation("settings", SAVE_LOCAL_KEY, doc);
       this.lastCommittedSettings = doc; // on disk now — the cache may believe it
     } catch (error) {

@@ -126,6 +126,7 @@ describe("purchase — refusals write and emit NOTHING (both directions)", () =>
     // short by one:
     const poor = makeProfile({ balance: price - 1, levels: { power: 2 } });
     const service = quietService();
+    await service.load(); // a write needs a load that read the record (§7.3)
     await service.saveProfile(poor);
     const spy = installWriteSpy();
     const events: unknown[] = [];
@@ -138,6 +139,7 @@ describe("purchase — refusals write and emit NOTHING (both directions)", () =>
     // exact price: legal, commits (05 §9.4 — affordability is `balance >= cost`):
     const even = makeProfile({ balance: price, levels: { power: 2 } });
     const service2 = quietService();
+    await service2.load(); // a write needs a load that read the record (§7.3)
     await service2.saveProfile(even);
     const ok = await service2.purchase("power");
     expect(ok.outcome).toBe("ok");
