@@ -67,11 +67,7 @@ describe("R-18.6 no recursive damage", () => {
     expect(record.health).toBe(1000 - FIRST_HIT);
   });
 
-  // `DamageQueue.drain` ends with `items.length = 0`, which discards anything a
-  // handler enqueued during the drain instead of carrying it to the next tick.
-  // `it.fails` passes while that defect stands and fails once it is fixed, at which
-  // point it becomes a plain `it`.
-  it.fails("R-18.6: the handler's damage is deferred to the next tick, not dropped", () => {
+  it("R-18.6: the handler's damage is deferred to the next tick, not dropped", () => {
     const { sim, record, followUp } = chainWorld();
     REGISTRY.run(sim, sim.world.input, "RUN_ACTIVE");
     expect(sim.world.queues.damage.length).toBe(1);

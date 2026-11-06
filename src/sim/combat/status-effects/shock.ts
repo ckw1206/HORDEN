@@ -12,6 +12,9 @@
  * not by this module; the module only owns the roster row's arc.
  */
 
+import type { EntityHandle } from "@/core/ids";
+import type { CandidateBuffer } from "../../spatial";
+import { RANGE_EPSILON_M } from "../targeting";
 import type { StatusEffectDef, StatusStackArgs, StatusApplyArgs } from "./def";
 
 /** `R-8.3` — Shock's max stacks. */
@@ -38,6 +41,55 @@ function shockStackInto({ existing, incoming }: StatusStackArgs): void {
   }
   existing.splice(oldestIdx, 1);
   existing.push(incoming);
+}
+
+/** The `R-2.10` grid query the arc reads; `SpatialHashGrid` satisfies it. */
+export interface ShockArcGrid {
+  queryRadius(x: number, z: number, radius: number, out: CandidateBuffer): CandidateBuffer;
+}
+
+/**
+ * `R-8.3` — the Shock arc's target: the nearest eligible entity to `(x, z)`
+ * within `range` metres (the arc passes `SHOCK_ARC_RANGE_M`), other than
+ * `shocked` itself, or `null`.
+ *
+ * - Candidates come from one `R-2.10` radius query, ascending by entity index
+ *   (`R-2.11`). The query radius carries `RANGE_EPSILON_M` (`R-5.7`: *"added to
+ *   every range check"*).
+ * - Distance is squared XZ distance; no `sqrt` or other transcendental decides
+ *   the pick (`R-16.6`).
+ * - Ties go to the lowest entity index (`R-2.11`): the scan is ascending and only
+ *   a strictly nearer candidate replaces the current best.
+ * - No RNG is drawn, nothing is sorted, and no `Map`/`Set` is iterated.
+ *
+ * Allocates nothing: `buffer` is the caller's reusable `CandidateBuffer`.
+ * `isEligible` is the caller's faction and liveness test.
+ */
+export function selectShockArcTarget(
+  grid: ShockArcGrid,
+  buffer: CandidateBuffer,
+  x: number,
+  z: number,
+  range: number,
+  shocked: EntityHandle,
+  isEligible: (handle: EntityHandle) => boolean,
+): EntityHandle | null {
+  grid.queryRadius(x, z, range + RANGE_EPSILON_M, buffer);
+  let best: EntityHandle | null = null;
+  let bestD2 = 0;
+  for (let i = 0; i < buffer.length; i += 1) {
+    const entry = buffer.entries[i]!;
+    if (entry.handle === shocked) continue;
+    if (!isEligible(entry.handle)) continue;
+    const dx = entry.x - x;
+    const dz = entry.z - z;
+    const d2 = dx * dx + dz * dz;
+    if (best === null || d2 < bestD2) {
+      best = entry.handle;
+      bestD2 = d2;
+    }
+  }
+  return best;
 }
 
 /** `R-8.3` — on apply, arc to the nearest enemy in range for `0.5 × S` Lightning. */
