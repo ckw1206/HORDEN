@@ -1,5 +1,5 @@
 /**
- * `task-17` C1 — pin the `R-11.5` level-ordering fact so a future author who
+ * Pin the `R-11.5` level-ordering fact so a future author who
  * moves either system sees a failure rather than a silent one-tick shift.
  *
  * **The finding.** `SpawnSystem` runs at order 300 and copies
@@ -72,7 +72,7 @@ describe("C1 — R-11.5's level term is read one tick stale, and that ordering i
 
     // The consequence, asserted rather than described: because experience sorts
     // strictly after spawn, the value spawn reads in tick N was written in tick
-    // N-1. `ORDER_GAP` is not used here — the claim is about *ordering*, not about
+    // `ORDER_GAP` is not used here — the claim is about *ordering*, not about
     // how large the gap is.
     const spawnReadsBeforeLevelWrite = spawn.order < experience.order;
     expect(spawnReadsBeforeLevelWrite).toBe(true);

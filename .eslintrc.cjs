@@ -11,15 +11,15 @@
  * layer violations (measured: a root-level `core -> render` import exits 1 with
  * `boundaries/element-types`). It does NOT resolve tsconfig path aliases
  * (`@/render`), because the Node resolver does not read `paths`; catching the alias
- * form would need `eslint-import-resolver-typescript`, which is not in Task 1's
- * dependency scope and is deliberately not installed.
+ * form would need `eslint-import-resolver-typescript`, which is deliberately
+ * not a dependency of this repo.
  * `dependency-cruiser.config.cjs` is the half that resolves the alias form too
  * (it reads `tsconfig.json`), and it is wired into the gate via
  * `pnpm run lint` -> `pnpm run depcruise`. Between the two, every specifier form is
  * covered: relative/extensionless by both, path-alias by dependency-cruiser.
  *
  * (No `@type {import('eslint')...}` JSDoc: eslint 8 ships no types and
- * `@types/eslint` is not a Task 1 dependency; the file is still lint- and
+ * `@types/eslint` is not a dependency; the file is still lint- and
  * type-checked as plain JS.)
  */
 
@@ -35,7 +35,7 @@ const IR9_GLOBALS = [
 // R-16.6 float policy, enforced as an ALLOW-LIST. The previous guard banned
 // seven literal `Math.<name>` spellings, which is a deny-list: `**`, `Math.log2`,
 // `Math.tanh`, `Math.cbrt`, `Math.expm1`, `Math.atanh` and every future member
-// passed it (measured 2026-10-31). R-16.6 is the inverse shape -- exactly
+// passed it. R-16.6 is the inverse shape -- exactly
 // `sin`/`cos`/`atan2`/`sqrt` and the IEEE-754 basic operations are permitted,
 // everything else is not -- so the rule below flags **any** `Math.<name>` whose
 // name is not on the permitted list. A new `Math` member therefore fails by
@@ -144,7 +144,7 @@ module.exports = {
   env: { node: true, es2022: true },
   parser: "@typescript-eslint/parser",
   parserOptions: { ecmaVersion: 2022, sourceType: "module" },
-  plugins: ["@typescript-eslint", "boundaries"],
+  plugins: ["@typescript-eslint", "boundaries", "horden"],
   extends: ["eslint:recommended", "plugin:@typescript-eslint/recommended", "prettier"],
   ignorePatterns: ["node_modules/", "dist/", "coverage/", "playwright-report/", "test-results/"],
   settings: {
@@ -169,6 +169,9 @@ module.exports = {
     "import/resolver": { node: { extensions: [".ts", ".tsx", ".js", ".jsx"] } },
   },
   rules: {
+    // AGENTS.md §5: comments explain the code, not its history. The rule lives in
+    // tools/eslint-plugin-horden and is tested by tests/architecture/no-history-comments.test.ts.
+    "horden/no-history-comments": "error",
     "boundaries/element-types": [
       "error",
       {

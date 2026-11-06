@@ -33,10 +33,10 @@ describe("debounce — §8.2 one write per window, LAST value wins", () => {
       const p2 = service.saveSettings({ ...defaultSettings(), camSensitivity: 0.5 });
       vi.advanceTimersByTime(SETTINGS_DEBOUNCE_MS - 1);
       // the mid-window count is only a claim once microtasks have
-      // drained: the old synchronous read counted 0 even with the debounce
+      // drained: a synchronous read counts 0 even with the debounce
       // deleted (an immediate flush still needs its microtask chain to
-      // reach the spy — the assertion was VACUOUS: it could not fail). The
-      // async yield drains the chain; the window claim is now load-bearing
+      // reach the spy), so that assertion could not fail. The async yield
+      // drains the chain, which makes the window claim load-bearing
       // (break-demo: delete the debounce → this line goes RED).
       await vi.advanceTimersByTimeAsync(0);
       expect(spy.putsTo("settings")).toBe(0); // mid-window: still nothing (§8.2 "a burst … one write")
@@ -151,16 +151,15 @@ describe("failed settings write: cache never ahead of disk (§8.4, §10.2 per-re
     try {
       spy.throwNextPutTo("settings");
       const p = service.saveSettings({ ...defaultSettings(), camSensitivity: 0.3 });
-      // §8.4 "propagates the failure to its caller": an earlier version's
-      // flush resolved and only the deferred carried the error — a
-      // `pagehide` caller never saw it. Both halves owned here:
+      // §8.4 "propagates the failure to its caller": a flush that resolved
+      // while only the deferred carried the error would hide it from a
+      // `pagehide` caller. Both halves are asserted here:
       await expect(service.flushSettings()).rejects.toThrow("forced-write-failure(test)");
       await expect(p).rejects.toThrow("forced-write-failure(test)"); // the coalesced T3 caller
 
-      // "does not leave the cache ahead of the disk": an earlier version's
-      // cache carried 0.3 forever — the read path served bytes no store
-      // ever held, and a later `flushSettings()` found nothing pending
-      // (measured: 0 extra writes). Rollback is to the last committed value.
+      // "does not leave the cache ahead of the disk": a cache that kept 0.3
+      // would serve bytes no store ever held, and a later `flushSettings()` would
+      // find nothing pending (0 extra writes). Rollback is to the last committed value.
       expect(service.peekSettings()?.camSensitivity).toBe(committed);
 
       // "retries once on a subsequent trigger": the UI still holds the

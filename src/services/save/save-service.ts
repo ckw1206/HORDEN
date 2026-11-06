@@ -331,8 +331,7 @@ export interface LoadResult<T> {
 }
 
 /**
- * `10` §11's three members — the owner-approved boundary
- * (coordinator ruling 2026-11-04). It lives HERE, not in `core/contracts`,
+ * `10` §11's three members. It lives HERE, not in `core/contracts`,
  * because its signatures name `ProfileDoc` (L3) and `RunResult` (L2) and
  * core imports NOTHING from above L0 (core/contracts header records exactly
  * this and defers the boundary; the one appended comment line there points
@@ -341,7 +340,7 @@ export interface LoadResult<T> {
  * name for `12` §3.5 step 7's shape (`12-save.md`). Purchase/settings/
  * character reads are concrete `SaveService` methods, NOT boundary members —
  * no widening (`10` §11 hard rule 3); the 12 §12.1 six-member divergence
- * (F-3) stays recorded-not-fixed for `10`'s owner.
+ * stays recorded-not-fixed for `10`'s owner.
  */
 export interface SaveBoundary {
   loadProfile(): Promise<ProfileDoc | null>;
@@ -704,7 +703,7 @@ export class SaveService implements SaveBoundary {
    * this job's cached base was folded on top of that failed write — the
    * rollback already dropped its mutation from the cache, so running it
    * would COMMIT a document that is not what its callers were promised (and
-   * stay silent for it — as an earlier version did: a chained settle RESOLVED with a
+   * stay silent for it: a chained settle would RESOLVE with a
    * `newBalance` for bytes that never landed). Such a job SKIPS: no write,
    * no emission (§11.1 aborted ⇒ no emission), caller rejects, and
    * the §11.3 re-delivery contract re-banks cleanly (the
@@ -949,7 +948,7 @@ export class SaveService implements SaveBoundary {
    * the rolled-back `lastSettledRunId` makes a re-delivered settle of the
    * same run re-apply — "banked exactly once, or zero times — never twice"
    * (§11.3). The D8 half of §8.1's T1 row is E-12.1-blocked and
-   * excluded per the dispatch (module header).
+   * excluded (module header).
    */
   async settleRun(result: RunResult): Promise<SettleResult> {
     // Read-modify-write WITHOUT an interleaved await: the cache is read
@@ -1282,7 +1281,7 @@ export class SaveService implements SaveBoundary {
       // characters write (§8.4; the delete is the second byte-safe
       // half of the quarantine copy above).
       await this.serializeOnTail("characters", () => deleteRecord("characters", id));
-      // P14, per record: F4 and F5 name themselves with the character id —
+      // Per record: F4 and F5 name themselves with the character id —
       // §5.1 keeps the id OUT of the payload, so the log line is the
       // only place a per-record refusal is attributable to a creature at all.
       this.log({
@@ -1696,7 +1695,7 @@ export class SaveService implements SaveBoundary {
         // skipped cascading the failure): this job's base was folded on top
         // of it, and the cache has since been rolled back below that
         // mutation. Running would commit (and resolve for) bytes no caller
-        // was promised — as an earlier version did: a chained settle RESOLVED with a
+        // was promised: a chained settle would RESOLVE with a
         // `newBalance` for bytes that never landed. Skip honestly: NO write,
         // NO emission (§11.1 aborted ⇒ no emission), the caller
         // rejects and may re-trigger (§11.3 re-banks exactly once). A job
@@ -1846,7 +1845,7 @@ export class SaveService implements SaveBoundary {
    * put → commit (`12-save.md`, per-key for D8 §3.3.2) — with
    * `next.integrity` recomputed **inside** the transaction just before the
    * put (§8.3). `runTx` resolves only after `await tx.done`
-   * (storage.ts F-1 fix: resolve == COMMITTED, dispatch-verified).
+   * (storage.ts: resolve == COMMITTED).
    */
   private async writeRecordWithRotation(
     store: PrimaryStore,

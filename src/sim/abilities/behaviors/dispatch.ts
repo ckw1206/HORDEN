@@ -3,13 +3,10 @@
  * instances are ready" (`sim/abilities/firing`) into the effects the behaviour
  * registry produces (`04` §4.2/§4.4, `R-5.3`, `R-5.5`, `R-5.8`; L2).
  *
- * **What this closes.** `AbilitySystem` ticked cooldowns and called
- * `startCooldown()` on each ready instance, and that was the whole body: the
- * selection half (`planFires`) existed, the registry seam existed, and **no
- * behaviour was ever invoked**. Measured before this change: `store.spawn({`
- * appeared exactly once in the tree, in the *enemy's* executor. So the player
- * could not damage anything and `R-1.11(a)`'s victory path was unreachable. This
- * module is the missing half — it resolves each ready instance's def, supplies the
+ * **What this does.** `AbilitySystem` ticks cooldowns and selects ready
+ * instances (`planFires`); without a dispatcher no behaviour would ever be invoked,
+ * so the player could not damage anything and `R-1.11(a)`'s victory path would be
+ * unreachable. This module is that half — it resolves each ready instance's def, supplies the
  * factory context, invokes the behaviour, and returns the anchor that behaviour
  * reports.
  *

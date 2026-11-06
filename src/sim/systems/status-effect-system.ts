@@ -1,7 +1,6 @@
 /**
  * `sim/systems/status-effect-system` — the registered `StatusEffectSystem`
- * (`02` §5.3 row 11, §5.4; `10-modules.md` §3.2's `sim/systems/status-effect-system`
- * row).
+ * (`02` §5.3 row 11, §5.4; `10-modules.md` §3.1's `sim/systems`).
  *
  * One `SystemDef` that, once per fixed step, advances and expires every entity's
  * status container and ticks the periodic kinds (`R-8.1`, `R-8.2`, `R-8.5`,
@@ -17,7 +16,7 @@
  * **Per-world state.** The containers live in the world's own `StatusEffects`
  * store (`world.stores.byName.get("StatusEffects")`, built by `sim/bootstrap`),
  * so two sims in one process never share status state and the `R-16.5` fold reads
- * the store the system writes (`02` line 745). There is no per-system
+ * the store the system writes (`02` §7.4). There is no per-system
  * `WeakMap`. The store's traversal is ascending entity index (`R-16.4`).
  *
  * **Determinism (`AGENTS.md` §4).** The system allocates nothing per container
@@ -93,8 +92,7 @@ export function applyStatusToEntity(
   const container = store.containerFor(handle);
   const instance = container.applyStatus(kind, source, hooks);
   if (instance !== null) {
-    // `StatusApplied`'s payload names its status kind `statusKind` (02 §8.2 as
-    // amended 2026-10-31): the field was renamed from `kind` because `GameEvent`
+    // `StatusApplied`'s payload names its status kind `statusKind` (`02` §8.2): the field is not named `kind` because `GameEvent`
     // intersects the envelope's discriminant `kind` with the payload, collapsing
     // it to `never` for `StatusApplied`. The catalogue is the owner of the name and
     // now matches this emit, so no assertion is needed.

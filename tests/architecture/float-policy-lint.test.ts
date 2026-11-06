@@ -3,8 +3,8 @@
 //
 // The earlier guard was a **deny-list**: it banned seven
 // literal `Math.<name>` spellings, so `**`, `Math.log2`, `Math.tanh`,
-// `Math.cbrt`, `Math.expm1`, `Math.atanh` and every *future* member passed it
-// (measured 2026-10-31). R-16.6 is an allow-list — exactly
+// `Math.cbrt`, `Math.expm1`, `Math.atanh` and every *future* member passed it.
+// R-16.6 is an allow-list — exactly
 // `sin`/`cos`/`atan2`/`sqrt` plus the exact IEEE-754 basic operations, and
 // nothing else — so this test drives the **real linter** against a table of
 // expressions and asserts the verdicts. Every currently-unbanned member the
@@ -29,7 +29,7 @@ interface Row {
 
 /**
  * The table the acceptance criteria name: the four permitted calls, `**`, and
- * at least five members the old deny-list left unbanned.
+ * at least five members a deny-list of the usual spellings would leave unbanned.
  */
 const TABLE: readonly Row[] = [
   // R-16.6 permitted transcendentals — must pass.
@@ -46,7 +46,7 @@ const TABLE: readonly Row[] = [
   { expr: "Math.PI", mustFail: false },
   // `**` — R-16.6 names it explicitly.
   { expr: "2 ** 3", mustFail: true },
-  // Members the old deny-list left unbanned — all must now fail.
+  // Members a deny-list of the usual spellings would leave unbanned — all must fail.
   { expr: "Math.log2(2)", mustFail: true },
   { expr: "Math.tanh(1)", mustFail: true },
   { expr: "Math.cbrt(8)", mustFail: true },
@@ -54,7 +54,7 @@ const TABLE: readonly Row[] = [
   { expr: "Math.atanh(0.5)", mustFail: true },
   { expr: "Math.log10(100)", mustFail: true },
   { expr: "Math.sinh(1)", mustFail: true },
-  // Members the old deny-list already banned — still must fail.
+  // Members a deny-list would also ban — must fail.
   { expr: "Math.hypot(3, 4)", mustFail: true },
   { expr: "Math.pow(2, 3)", mustFail: true },
   { expr: "Math.log(2)", mustFail: true },

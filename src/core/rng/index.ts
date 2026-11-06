@@ -1,10 +1,10 @@
 /**
- * `core/rng` — the named streams, seeding and `RngFactory` (10-modules.md §3.2).
+ * `core/rng` — the named streams, seeding and `RngFactory` (10-modules.md §3.1).
  *
  * The stream *set* and its seeding are the rulebook's (R-16.1). This barrel
  * owns the stream *vocabulary* — the names and their count — the `Rng` type M0
  * froze, and the types the factory returns. The R-16.1 implementation
- * (`SplitMix64` plus one independent stateful stream per name) is landed in
+ * (`SplitMix64` plus one independent stateful stream per name) lives in
  * `./streams` and `./splitmix64` and re-exported here, so `@/core/rng` remains
  * the single public entrypoint. The names are declared in the leaf `./names`
  * and `Rng` in the leaf `./types` so the implementation avoids an

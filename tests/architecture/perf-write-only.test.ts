@@ -7,9 +7,9 @@ import { detectCounterReads, detectReadSideEscapes } from "./perf-write-only";
 /**
  * The `PerfCounters` write-only rule (`13` §11.2/§11.4, `R-16.3`; `AGENTS.md`
  * §3: *"if a check does not exist yet, writing it is part of the change that
- * needs it"*). T30's review proved the rule had no check by inserting a sim
- * function that **read** a counter and branched on it, with every architecture
- * test still green.
+ * needs it"*). Without this check, a sim
+ * function that **read** a counter and branched on it passed every architecture
+ * test.
  *
  * **Both directions are asserted** (`AGENTS.md` §6):
  *  - the real `src/sim/**` tree must contain **no** counter read (green);
@@ -72,7 +72,7 @@ describe("PerfCounters write-only (13 §11.2, R-16.3)", () => {
     expect(detectCounterReads(relative(".", file!), text)).toEqual([]);
   });
 
-  // T34 Fix 3: the structural guarantee is the type (`Sim.perf` is a
+  // The structural guarantee is the type (`Sim.perf` is a
   // `PerfCounterSink`); this is the backstop for the one residual class — an
   // explicit cast or a direct import of the read-capable shape.
   it("no src/sim source reaches the profiler's read side", () => {

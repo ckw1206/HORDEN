@@ -108,7 +108,7 @@ export interface TransformPosition {
  * The `Transform` store (`02` §4.4). One instance per world, built into
  * `world.stores.byName` by `createM2ComponentStores`, so every writer and the
  * `R-16.5` fold read **the same** instance — no component store is invisible to
- * the hash (`02` line 745).
+ * the hash (`02` §7.4).
  *
  * Entity-index keyed, so a freed slot must release it (`R-7.7`, `R-8.1`):
  * otherwise a recycled slot inherits the dead entity's position and the AI
@@ -142,17 +142,11 @@ export class TransformStore {
    * interpolate against the *current* tick rather than the previous one.
    */
   moveTo(index: number, x: number, z: number): void {
-    // **Allocation-free, and that is the second fix to this method.** The first
-    // version discarded the AI's write (the frozen enemies, `5fc6147`); the version
-    // that fixed it read the previous row with `get()` to carry the unwritten
-    // columns forward — and `SoAStore.get` builds a fresh object per call. These run
-    // **per enemy per tick**, twice, so that was ~2 allocations per enemy per tick
-    // on the fixed-timestep hot path (`AGENTS.md` §4, `13` §6.1 rule 1), scaling with
-    // the enemy population. Measured by the M7 round-7 review: 817 allocations in 50
-    // ticks at 5 enemies, and still 87 with the ability path disarmed.
-    //
-    // `setField` writes one column with no row object, so the fix and the rule are
-    // now the same shape rather than two things that happen to coexist.
+    // **Allocation-free.** These run **per enemy per tick**, twice, on the
+    // fixed-timestep hot path (`AGENTS.md` §4, `13` §6.1 rule 1). Carrying the
+    // unwritten columns forward with `get()` would allocate, because `SoAStore.get`
+    // builds a fresh object per call, scaling with the enemy population.
+    // `setField` writes one column with no row object.
     if (!this.store.has(index)) return;
     this.store.setField(index, "x", x);
     this.store.setField(index, "z", z);

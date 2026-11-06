@@ -53,9 +53,9 @@ describe("sim/progression awardXp", () => {
 
   // --- The cap boundary (R-9.6/R-9.7) -------------------------------
   // The property: at the cap, no XP is lost (R-9.7); any XP that reaches the cap
-  // is collected as Essence (R-9.6). The enumeration that falsifies the old
+  // is collected as Essence (R-9.6). The enumeration that falsifies a naive
   // shape is an award that raises the level *to* the cap and leaves an excess:
-  // the old loop exited on `level < PLAYER_LEVEL_CAP` and banked the excess in
+  // a loop that exits on `level < PLAYER_LEVEL_CAP` would bank the excess in
   // `xpTotal` forever. Cases 1–3 each assert the run is at the cap, so a test
   // that never reaches the boundary cannot pass them by accident.
 

@@ -507,7 +507,7 @@ export function createSaveLab(root: HTMLElement): SaveLab {
       // The guest settle. The base is the durable record (§6.8: a missing one
       // is a default READ, not a write), the fold is `foldCharacterRank`, and
       // the key is the creature THIS lab ran — see SAVE_LAB_CREATURE_ID's note
-      // on F-7, which is why the caller names it and the payload cannot.
+      // on why the caller names it and the payload cannot.
       knownCharacterIds.add(SAVE_LAB_CREATURE_ID);
       const base: LoadResult<CharacterDoc> = await service.getCharacter(SAVE_LAB_CREATURE_ID);
       const folded = foldCharacterRank(base.doc, result);

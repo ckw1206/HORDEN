@@ -24,7 +24,7 @@
  * - It does **not** publish the handle onto the `Sim`. The handle is a `World`
  *   member ({@link World.playerHandle}) because it is gameplay state a future
  *   tick depends on — `R-16.5` folds the world, and a per-world `WeakMap` would
- *   be a side channel the hash cannot see (`sim/abilities`' task-49 lesson).
+ *   be a side channel the hash cannot see (the same reason `sim/abilities` keeps its slots row on `World`).
  *
  * **Why the entity exists at all, if position lives elsewhere.** Because health,
  * targeting and damage all key on a handle: `R-7.8` needs a health record to
@@ -180,7 +180,7 @@ export function allocatePlayerEntity(
   record.health = maxHealth;
 
   // `02` §4.4's `Player` row. Written through the published store so the fold
-  // reads the same instance (`02` line 745).
+  // reads the same instance (`02` §7.4).
   const store = world.stores.byName.get("Player") as PlayerStore | undefined;
   if (store === undefined) {
     throw new Error('sim: world.stores.byName has no "Player" store (sim/bootstrap buildStores)');

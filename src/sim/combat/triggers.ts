@@ -1,7 +1,6 @@
 /**
  * `sim/combat/triggers` — the on-hit / on-kill dispatch and the `R-5.14`
- * ordering (`03-combat.md` §11, `10-modules.md` §3.2's `sim/combat/triggers`
- * row).
+ * ordering (`03-combat.md` §11, `10-modules.md` §3.1's `sim/combat`).
  *
  * `R-5.14`, verbatim: *"After every damage instance the pipeline emits, strictly
  * in this order: 1. `DamageDealt` (fires defender on-damaged triggers,

@@ -10,8 +10,8 @@
  * legal input (`AGENTS.md` §6's earned lesson).
  *
  * Imports go through the module barrel `@/sim/world` (IA-1: cross-module imports
- * terminate at a barrel), so these tests also hold the public surface to `10`
- * §3.2's export list.
+ * terminate at a barrel), so these tests also hold the public surface to the barrel's
+ * export list (`10` §4.1).
  */
 
 import { describe, expect, it } from "vitest";
@@ -72,7 +72,7 @@ function solid(
 
 describe("sim/world barrel surface (10-modules.md §3.2)", () => {
   it("exports exactly the four §3.2 names as callables/constructors", () => {
-    // §3.2's `sim/world/ground` row: sampleGroundHeight; `bounds`: clampToBounds;
+    // `sim/world/ground`: sampleGroundHeight; `bounds`: clampToBounds;
     // `static`: StaticSet, queryStatic. Asserting the kinds, not just presence, so
     // a name re-exported as a wrong-shaped thing fails.
     expect(typeof sampleGroundHeight).toBe("function");

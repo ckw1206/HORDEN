@@ -361,8 +361,8 @@ describe("S8.1 T5 — settleCharacterRank, the characters-only rank write", () =
     // DEFAULTED, so a caller that sends garbage for one field gets that field at
     // its D8 default — here the stored `runsCompleted: 9` is lowered to 0. The
     // repair line is the visible signal and the backup slot is the recovery, both
-    // existing mechanisms; nothing here hides it. Reported to the coordinator as a
-    // finding about the port's contract, and the reason the M8.1 lab's fold is
+    // existing mechanisms; nothing here hides it. This is a property of the
+    // port's contract, and the reason the dev lab's fold is
     // max-only and never echoes a `RunResult` field it has not read.
     const defaulted = await service.settleCharacterRank("emberling", {
       ...GOOD_CHAR,

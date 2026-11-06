@@ -1,7 +1,7 @@
 /**
  * `tests/save/storage/records.test.ts` — the opaque record surface for the
  * six record stores (read/write/has/delete, `readRaw`), the JSON-string
- * representation ruling (opaque strings survive untouched — including `"`
+ * representation (opaque strings survive untouched — including `"`
  * quoting, emoji and a lone `\uD800`), and BOTH directions per AGENTS §6:
  * sanctioned inputs pass, illegal inputs fail loudly with typed errors
  * (`SaveStorageError` kinds), and character-store keys are arbitrary strings

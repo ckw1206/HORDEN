@@ -1,7 +1,7 @@
 /**
  * `sim/combat/stats` — the combat `StatBlock` + `StatModifier` model and its
- * deterministic reassembly (`03-combat.md` §4, `10-modules.md` §3.3's
- * `sim/combat/stats` row).
+ * deterministic reassembly (`03-combat.md` §4, `10-modules.md` §3.1's
+ * `sim/combat`).
  *
  * Stats are assembled as an **ordered fold** so the float accumulation order is
  * fixed (R-16.4): modifiers are folded in ascending `id`, each percentage pool
@@ -15,7 +15,7 @@
  * `assertModifiersAscending`), and the two strongest-wins groups are resolved
  * with an explicit array scan, never by `Object.keys` order. No allocation
  * happens on a read path beyond the block a caller asked for — in particular the
- * fold no longer copies and sorts the modifier list.
+ * fold neither copies nor sorts the modifier list.
  */
 
 import type { Element } from "@/core/content-enums";

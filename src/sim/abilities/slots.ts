@@ -39,12 +39,12 @@ export interface AbilitySlots {
  * The structural slice of `World` the slots row lives on (`02` §2.2).
  *
  * **Declared in this leaf rather than importing `World`, and that is an `IR-8`
- * requirement rather than a preference.** `task-15` Seam 4 gives
- * `sim/progression/loadout` a production caller in `bootstrapSim`, so the path
+ * requirement rather than a preference.** `bootstrapSim` calls
+ * `sim/progression/loadout`, so the path
  * `bootstrap → start-loadout-caller → loadout → sim/abilities` must not reach
  * back into `sim/bootstrap`. `import type` does not exempt such an edge
- * (`dependency-cruiser` runs with `tsPreCompilationDeps`), and the cycle was
- * measured as 8 `no-circular` errors before the accessors below moved here.
+ * (`dependency-cruiser` runs with `tsPreCompilationDeps`), so the accessors below
+ * live here rather than beside `Sim`.
  *
  * `sim/player/player-entity.ts`'s `PlayerWorldSlice` and
  * `sim/session/run-termination`'s `RunWorld` use the same device, so the pattern

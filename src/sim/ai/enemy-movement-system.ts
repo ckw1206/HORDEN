@@ -1,6 +1,6 @@
 /**
  * `sim/ai/enemy-movement-system` — the registered `EnemyAISystem` (`02` §5.3
- * row 4; `10` §3.2's `sim/systems/enemy-ai-system.ts` row; `15` §5).
+ * row 4; `10` §3.1, L2; `15` §5).
  *
  * One `SystemDef` that owns the enemy think cadence (`R-11.7`), the aggro FSM,
  * and the **application** half of the `06` §3.4 split: it reads each enemy's
@@ -444,7 +444,7 @@ function transformStoreOf(world: object): StoreView | undefined {
  *
  * This mirrors `sim/systems/collision-system`'s rebuild. It is reproduced here
  * rather than imported because `sim/ai` sits beside `sim/systems` rather than
- * above it, and `10` §3.1's dependency table gives `sim/ai/steering` exactly
+ * above it, and `sim/ai/steering` takes exactly
  * `core/math` + `sim/spatial` — so the AI reaches the grid through
  * `sim/spatial`, never through another system's file (`AGENTS.md` §3's
  * downward-only rule). The **logic** is the same three lines; the alternative,

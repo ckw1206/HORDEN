@@ -7,7 +7,7 @@
  *
  * **The direction this module is allowed to read.** `09` §5.3: `render/camera`
  * **reads** `InputFrame.aimYaw`/`aimPitch` to orient the rig and **contributes
- * nothing back**. `09` §5.5's revision removed the old `setLockOnBias` seam for
+ * nothing back**. `09` §5.5 has no `setLockOnBias`-style seam for
  * exactly this reason (`09` §5.5): a render-derived yaw inside
  * `InputFrame.aimYaw` becomes gameplay aim through `R-14.7` and is hashed by
  * `R-14.8`, which would break the replay guarantee. So this rig has **no writer**

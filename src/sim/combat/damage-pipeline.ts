@@ -1,7 +1,7 @@
 /**
  * `sim/combat/damage-pipeline` — `R-6.1`'s numbered stages plus `R-6.13`'s three
  * named sub-stages, in the rulebook's fixed order
- * (`10-modules.md` §3.3's `sim/combat/damage-pipeline` row).
+ * (`10-modules.md` §3.1's `sim/combat`).
  *
  * `R-6.13`, verbatim: *"The order is fixed: step 5 (defender resistance) → `5f`
  * (floor) → `5c` (per-hit cap) → `5b` (amplifier) → step 6 (shield absorb)."*

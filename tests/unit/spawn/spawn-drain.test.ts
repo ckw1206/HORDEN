@@ -200,7 +200,7 @@ describe("the spawn drain realises requests as entities", () => {
     expect(h.sim.world.budget.budget).toBe(SPAWN_BUDGET_BACKLOG_MAX);
   });
 
-  // --- task-15 Seam 2: the refusal paths must still refuse (`AGENTS.md` §6). ---
+  // --- The refusal paths must still refuse (`AGENTS.md` §6). ---
   //
   // The per-request body has two side effects beyond the `Health` row: a
   // `Transform` row and an `attachEnemy` call. A refusal that

@@ -113,7 +113,7 @@ export interface SpawnDrainWorld {
 }
 
 /**
- * The `Transform` store view the drain writes and reads (`02` §4.4 Seam 1).
+ * The `Transform` store view the drain writes and reads (`02` §4.4).
  *
  * Declared structurally, like every other store view in this module: the drain
  * reaches the store through `world.stores.byName`, never by importing the class,
@@ -514,7 +514,7 @@ export function drainSpawnRequests(
       record.health = archetype.maxHealth;
     }
 
-    // --- Step 4 (`task-15` Seam 2): the `Transform` row, at the request's own
+    // --- Step 4: the `Transform` row, at the request's own
     // placement. ------------------------------------------------------------
     // `R-11.15`'s placement is the director's, recorded in the request buffer; it
     // is read here, never re-derived. `enemy-movement-system.ts` skips any AI
@@ -530,12 +530,11 @@ export function drainSpawnRequests(
       transformStore.place(slot, { x: requests.xs[i] as number, z: requests.zs[i] as number }, 0);
     }
 
-    // --- Step 5 (`task-15` Seam 2): attach the enemy to the AI. --------------
-    // **This is the production caller `attachEnemy` never had.** Measured at M7's
-    // base `08a3db8`: `grep -rn "attachEnemy" src/ --include=*.ts` matched only the
-    // definition, so `createAiRecord` — reachable only through `attachEnemy` — was
-    // never called in a run and `aiRecordsFor(world)` stayed empty while enemies
-    // spawned, took damage and died without ever moving.
+    // --- Step 5: attach the enemy to the AI. ---------------------------------
+    // **This is the production caller of `attachEnemy`.** `createAiRecord` is
+    // reachable only through `attachEnemy`, so without this step
+    // `aiRecordsFor(world)` stays empty while enemies spawn, take damage and die
+    // without ever moving.
     //
     // The factory is resolved **here, by the caller**, from `BEHAVIOURS` keyed on
     // the record's own `behaviours[0].key` (`06` §3.2, `R-18.16`) — `attachEnemy`

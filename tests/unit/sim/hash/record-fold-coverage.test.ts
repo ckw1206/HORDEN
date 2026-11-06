@@ -75,7 +75,7 @@ describe("R-16.5: record folds are keyed by the record type", () => {
   });
 
   it("R-16.5: STAT_MODIFIER_FOLD folds the same values, in the same order, as the old hand-written list", () => {
-    // The projection must be byte-identical to T54's flatMap list, or every hash
+    // The projection must be byte-identical to the hand-written `flatMap` list, or every hash
     // changes. This pins the exact values and order.
     const m: StatModifier = {
       id: 7,

@@ -61,11 +61,11 @@ export { PLAYER_STORE_FIELDS, PlayerStore } from "./player-store";
 export type { PlayerRow } from "./player-store";
 export { TARGET_STORE_FIELDS, TargetStore } from "./target-store";
 export type { TargetRow } from "./target-store";
-// task-15 Seam 1: the `Transform` store `02` §4.4 declares and §7.4.1 marks
+// The `Transform` store `02` §4.4 declares and §7.4.1 marks
 // `=hashed`. Its row is flat (`x`/`y`/`z`/`rotY`, plus the `R-2.12` `prev*`
 // buffers and the `R-11.7` facing mirrors) because the `R-16.5` fold throws on a
 // nested object field — which is why `pos` is declared as its sub-fields rather
-// than as one column (`02` §7.4.1, amended at M7).
+// than as one column (`02` §7.4.1).
 export { TRANSFORM_STORE_FIELDS, TransformStore } from "./transform-store";
 export type { TransformPosition, TransformRow } from "./transform-store";
 export { createM2ComponentStores, M2_STORE_KEYING } from "./component-stores";

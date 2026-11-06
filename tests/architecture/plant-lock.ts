@@ -1,6 +1,6 @@
 // A cross-process mutex for the architecture **negative controls** that plant a
 // deliberately-violating fixture under `src/` and then run a *whole-project*
-// tool over the tree (M0.5-7, `AGENTS.md` §3/§6).
+// tool over the tree (`AGENTS.md` §3/§6).
 //
 // `tests/architecture/negative.test.ts` and
 // `tests/architecture/clock-determinism-lint.test.ts` each write a `src/**`

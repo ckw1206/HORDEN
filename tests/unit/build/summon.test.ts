@@ -136,8 +136,7 @@ describe("R-5.16 summon lifetime releases its slot (trap 6)", () => {
   it("R-5.16: a summonless tick allocates nothing for the sweep (hot path, AGENTS.md §4)", () => {
     // AbilitySystem sweeps summons every tick. With no live summon the sweep must
     // not allocate a result array; `tickLifetimes` returns a shared frozen array,
-    // so two sweeps return the *same* reference. A per-call `[]` (the pre-task-50
-    // behaviour) would make these two references differ.
+    // so two sweeps return the *same* reference. A per-call `[]` would make these two references differ.
     const store = new SummonStore();
     const queue = new DestroyQueue();
     const first = store.tickLifetimes();

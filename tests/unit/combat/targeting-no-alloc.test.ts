@@ -9,12 +9,12 @@ import { createFixtureSpec } from "../../harness/content-fixture";
 /**
  * `AGENTS.md` §4 / `13` §6.1 rule 1 — **`writeTarget` must allocate nothing.**
  *
- * **Why this test replaces a guard that could not fail.** The earlier version
- * asserted on `TargetStore.setTarget` in isolation. A round-6 counterfactual
- * reverted `writeTarget` to its allocating form and the guard **stayed GREEN** —
- * because `writeTarget` still called `target.get(index)`, which builds a fresh row,
- * and no assertion touched the call site. It was §6's vacuity, live: a test passing
- * on both the fixed and the buggy implementation.
+ * **Why this test drives the call site rather than `TargetStore.setTarget` in
+ * isolation.** An isolated `setTarget` assertion stays **GREEN** if `writeTarget` is
+ * reverted to its allocating form, because `writeTarget` would still call
+ * `target.get(index)`, which builds a fresh row, and no assertion touches the call
+ * site. That is §6's vacuity: a test passing on both the correct and the buggy
+ * implementation.
  *
  * So this test drives the **real production path** — a live sim, a queued targeting
  * request, the registry running `TargetingSystem` — and counts object allocations
@@ -93,8 +93,8 @@ describe("writeTarget allocates nothing on the hot path (§4, 13 §6.1 rule 1)",
     expect(target.get(0)!.targetHandle).toBeGreaterThan(0);
   });
 
-  // **What this guard does and does not cover — measured, because the round-7
-  // review reported a read-half gap and the boundary matters.**
+  // **What this guard does and does not cover — measured, because the read-half
+  // boundary matters.**
   //
   // COVERED: calling the store's public `get()` from `writeTarget` — the realistic
   // revert — is caught. Verified: reverting to `target.get(index)` gives

@@ -1,6 +1,6 @@
 /**
  * `sim/combat/status` — the status-effect container: apply, stacking, tick and
- * expire (`03-combat.md` §9, `10-modules.md` §3.2's `sim/combat/status` row,
+ * expire (`03-combat.md` §9, `10-modules.md` §3.1's `sim/combat`,
  * §8 R3; `R-8.1`–`R-8.11`).
  *
  * **What this module owns.** One `StatusContainer` per entity holds at most
@@ -74,8 +74,8 @@ export interface StatusWorldHooks {
    * Queue a damage instance against `target` (the system's damage path, `R-8.5`).
    * `kind` is the `EffectKind` of the **instance that produced this damage**, so a
    * caller can attribute the hit to the status the sim actually ticked rather
-   * than infer it from a loop variable (the T34 finding: a shared `currentKind`
-   * mislabelled every periodic tick as the last-applied kind).
+   * than infer it from a loop variable, which would
+   * label every periodic tick with the last-applied kind.
    */
   readonly dealDamageTo: (
     target: EntityHandle,

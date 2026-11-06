@@ -191,8 +191,8 @@ describe("a failed write owns ONLY its own job (chained settles never phantom-re
     spy.onNextPutTo("profile", () => {
       // Synchronous injection at A's put attempt — INSIDE A's transaction
       // body, before the request exists. B folds onto A's UNCOMMITTED doc
-      // and chains behind A: the exact interleaving an earlier version lied
-      // about (B RESOLVED `{newBalance: 772}` while disk
+      // and chains behind A: the exact interleaving a naive service would lie
+      // about (B would RESOLVE `{newBalance: 772}` while disk
       // held 742 and zero events — a banked-zero-times settle reported
       // banked; §11.3 violated by the service itself).
       const pB = service.settleRun(

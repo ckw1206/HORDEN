@@ -27,7 +27,7 @@
  *             (RFC §1);
  *   - §3.2.2.2 note: a lone surrogate MUST cause an error — thrown below;
  *   - §3.2.2.3 note: NaN/±Infinity MUST cause an error — thrown below;
- *   - RFC §1 input constraint to the I-JSON/RFC 7493 subset + the ruling:
+ *   - RFC §1 input constraint to the I-JSON/RFC 7493 subset:
  *             values outside the JSON domain (undefined, function, symbol,
  *             BigInt) — including undefined-valued object properties and
  *             array holes, which JSON.stringify silently coerces — MUST
@@ -46,14 +46,14 @@
  *             NOT the sim's UTF-16 code-unit fold (`src/sim/hash/fnv1a64.ts`):
  *             "matches the hashing family already in `core`" (§4.2) is
  *             about the FNV-1a ALGORITHM (R-16.5), not the tape's string
- *             mapping — save is not the replay tape (12 §1.2; ruling).
+ *             mapping — save is not the replay tape (12 §1.2).
  *
  * Composition (§4.2 scope "…of `payload`"): the write path composes
  * `canonicalPayload(payload)` → `fnv1a64Hex` → `integrity.value` inside the
  * save transaction (12-save.md; §6.5 for write-back), and the loader
  * recomputes and compares at §7.1 step 2 (12-save.md). No dependency is
- * added: the npm `canonicalize` package (RFC Appendix G) was rejected by the
- * ruling — two approved deps only (12-save.md "carries no cryptographic
+ * added: the npm `canonicalize` package (RFC Appendix G) was rejected —
+ * two approved deps only (12-save.md "carries no cryptographic
  * dependency"); this file is the ~40-line canonicalizer of RFC
  * Appendix A plus the mandated error paths.
  */
@@ -73,7 +73,7 @@
  * present optional has value type `number | undefined` when extracted, and
  * "absent" is the ONLY legal state for an absent one (the docs grammar).
  * A PRESENT-but-undefined property is still out of the parsed-JSON domain and
- * throws at runtime (`serializeObject` below; RFC §1 + coordinator ruling).
+ * throws at runtime (`serializeObject` below; RFC 8785 §1).
  */
 export type JSONValue =
   | null
@@ -112,7 +112,7 @@ function assertNoLoneSurrogate(value: string, path: string): void {
  * exotic object keeps its content elsewhere (internal slots, private fields),
  * so serializing it by `Object.keys` would emit `{}` for all of them — two
  * different values sharing one §4.2 digest. Rejected loudly here, like every
- * other out-of-domain value (ruling; §7.4).
+ * other out-of-domain value (§7.4).
  *
  * `null` prototype is legal INPUT: `Object.create(null)` has no exotic
  * behaviour, only an absent `Object.prototype` — a legal JSON-domain value
@@ -164,7 +164,7 @@ function serialize(value: unknown, path: string): string {
       return serializeObject(value as { readonly [key: string]: JSONValue | undefined }, path);
     default:
       // undefined / function / symbol / bigint — outside the JSON domain
-      // (RFC 8785 §1 input constraint; coordinator ruling): throw, where
+      // (RFC 8785 §1 input constraint): throw, where
       // JSON.stringify would coerce (drop the property / emit null).
       throw new Error(`canonical JSON: ${path}: ${typeof value} is not a JSON value (RFC 8785 §1)`);
   }
@@ -174,7 +174,7 @@ function serializeArray(value: readonly JSONValue[], path: string): string {
   const parts: string[] = [];
   for (let i = 0; i < value.length; i += 1) {
     // Array holes are `undefined` in disguise; JSON.stringify would emit
-    // null for them — out of domain, so throw (ruling).
+    // null for them — out of domain, so throw.
     if (!(i in value)) {
       throw new Error(`canonical JSON: ${path}[${i}]: array hole (RFC 8785 §1)`);
     }

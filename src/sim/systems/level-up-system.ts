@@ -1,6 +1,6 @@
 /**
  * `sim/systems/level-up-system` — the registered `LevelUpSystem` (`02` §5.3 row
- * 9, `10-modules.md`'s `sim/progression/level-up.ts`): one `SystemDef` that
+ * 9, `10-modules.md` §3.1's `sim/progression`): one `SystemDef` that
  * drives the `R-9.8` level-up sub-FSM by one tick and calls the `R-9.9` offer
  * generator at the end of grace.
  *

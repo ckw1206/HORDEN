@@ -1,17 +1,16 @@
 /**
- * `entity-table-release` — the T40 guard that a slot free **is** a store
+ * `entity-table-release` — the guard that a slot free **is** a store
  * release, whichever way the slot is freed (`R-7.7`, `R-8.1`).
  *
  * **The defect this catches.** `EntityTable.free` was a public standalone free:
  * `sim.world.handles.free(handle)` freed the slot and released **nothing**, so
  * the next occupant inherited the dead entity's health record and statuses
- * (//'s leak, third instance). T40 fuses the release into `free` — the
- * world's table is constructed with `storeReleaseForWorld`, so any free releases.
+ * The release is fused into `free`: the world's table is constructed with
+ * `storeReleaseForWorld`, so any free releases.
  *
  * **This drives the path a running game uses**: the world's real table and its
  * real stores, through `createSim`, not a hand-built `EntityTable`. The direct
- * `world.handles.free(handle)` call below is the exact form the coordinator
- * reproduced against `dev` (`AssertionError: expected 1 to be +0`); the reverted
+ * `world.handles.free(handle)` call below is the form that leaked; the reverted
  * release (a table bound to `RELEASE_NO_STORES`) makes both cases fail.
  */
 
@@ -117,7 +116,7 @@ describe("a slot free releases its per-entity stores, however it is freed (R-7.7
     expect(health.has(slot)).toBe(true);
     expect(statuses.size).toBe(1);
 
-    // The previously-leaking form: a direct free on the world's table.
+    // The leak-prone form: a direct free on the world's table.
     expect(world.handles.free(a)).toBe(true);
 
     // The release ran as part of the free: nothing survives.

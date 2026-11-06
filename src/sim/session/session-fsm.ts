@@ -80,7 +80,7 @@ import type { SessionPhase } from "@/core/content-enums";
  * single declaration site for "what may follow what"; every other question
  * about a transition resolves through {@link LEGAL_TRANSITIONS}.
  *
- * Read it against the rulebook's own table (`01-core-rules.md` lines 64–70):
+ * Read it against the rulebook's own table (`R-1.14`):
  *
  * | From | Legal exits (R-1.14) |
  * |---|---|
@@ -134,8 +134,8 @@ export const SESSION_PHASES: readonly SessionPhase[] = Object.freeze([
  * This is the FSM's own statement of the rule. It is deliberately **not** a
  * re-export of `sim/systems/system-def`'s `runTimerAdvances`, for the layer
  * reason that module's own header gives: `system-def` is a `sim/systems` leaf
- * that `sim/session` is not listed to import (`10` §3.2), and `sim/systems`
- * depends on `sim/session`, not the reverse. The two are kept honest by test
+ * that `sim/session` does not import (`sim/systems`
+ * depends on `sim/session`, and the reverse edge would be an `IR-8` cycle, `10` §5). The two are kept honest by test
  * rather than by import — `tests/unit/session/session-fsm.test.ts` asserts this
  * set and `runTimerAdvances` agree on all seven phases, so the duplication
  * cannot drift silently. Where the two ever disagree, `sim/systems/system-def`
@@ -392,7 +392,7 @@ export class SessionFsm {
  * rather than two copies.
  *
  * Injected as a pair of functions rather than taken as a `World`, so this module
- * needs no import of `sim/bootstrap` — `10` §3.2 does not list it, and the FSM
+ * needs no import of `sim/bootstrap`, and the FSM
  * is testable against a bare object literal, which is what
  * `tests/unit/session/**` does.
  */

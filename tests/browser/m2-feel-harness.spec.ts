@@ -53,8 +53,8 @@ test.describe("[M2] §11.3 feel-check harness", () => {
       mkdirSync(EVIDENCE, { recursive: true });
       mkdirSync(SCRATCH, { recursive: true });
 
-      // The committed evidence is the full-page capture (1288×1500, the size the
-      // T30 brief records). `pnpm feel --lab <kind>` writes the same path with
+      // The committed evidence is the full-page capture (1288×1500).
+      // `pnpm feel --lab <kind>` writes the same path with
       // the same shape, so either producer yields a comparable artifact.
       const screenshot = resolve(EVIDENCE, `M2-${lab}-lab.png`);
       await page.screenshot({ path: screenshot, fullPage: true });

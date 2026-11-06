@@ -28,11 +28,10 @@
  * creation"), `12-save.md` (the default IS `["emberling"]`) — and the
  * §5.4 invariant adds it back when a stored doc lost it (`12-save.md`).
  * The merge therefore guarantees its presence the same way, so a merge can
- * never be the step that drops it. NOTE (single source since task-15): this
+ * never be the step that drops it. NOTE (single source): this
  * declaration is the ONLY code-level spelling of the id — `validate.ts`
  * imports it (that module's §5.4 repair pass consumes the binding) and
- * `defaults.ts` spells the starter array as `[STARTER_CREATURE_ID]`; the
- * unification landed in task-15, proved by a rename that reddened all suites.
+ * `defaults.ts` spells the starter array as `[STARTER_CREATURE_ID]`.
  *
  * Idempotence is structural: the merge is `sort(dedupe(owned ∪ earned ∪
  * {starter}))`, so `merge(merge(o, e), e) = merge(o, e)` and

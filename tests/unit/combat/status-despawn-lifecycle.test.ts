@@ -1,6 +1,6 @@
 /**
- * `status-despawn-lifecycle` — the cross-entity status leak guard (T34 Fix 2,
- * `R-8.1`, `R-7.7`).
+ * `status-despawn-lifecycle` — the cross-entity status leak guard
+ * (`R-8.1`, `R-7.7`).
  *
  * **The defect this catches.** `StatusStore` keys containers by entity index and
  * had no `remove`; `CleanupSystem.finalizeDying` unlinked only the health record.
@@ -232,7 +232,7 @@ describe("status container lifecycle on despawn (R-8.1, R-7.7)", () => {
       expect(M2_STORE_KEYING[name as keyof typeof M2_STORE_KEYING]).toBe("entity-index");
     }
 
-    // The two stores T38 is about are present and classified entity-index.
+    // The two stores this guards are present and classified entity-index.
     expect(released.has("Health")).toBe(true);
     expect(released.has("StatusEffects")).toBe(true);
   });

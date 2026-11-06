@@ -127,10 +127,9 @@ export function resolveFireAim(sim: Sim, slotIndex: number, out: FireAim): boole
  *
  * **Hot path (`AGENTS.md` §4, `13` §6.1 rule 1).** The `AbilitySystem`'s target
  * oracle calls this once per ability instance per tick, so it must not allocate.
- * The first version read the whole row through `TargetStore.get`, which builds a
- * fresh object every call — measured by the M7 round-6 review as ~1 allocation per
- * tick on the live path (`targeting-side.ts`). It reads the single field
- * instead, via the store's non-allocating `field` accessor.
+ * Reading the whole row through `TargetStore.get` would build a
+ * fresh object every call, so this reads the single field instead, via the
+ * store's non-allocating `field` accessor.
  */
 export function targetHandleFor(sim: Sim, slotIndex: number): EntityHandle | null {
   const store = sim.world.stores.byName.get("Target") as

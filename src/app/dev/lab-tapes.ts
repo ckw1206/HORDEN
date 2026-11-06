@@ -16,7 +16,7 @@
  * input (there is no spawn system or director yet, `15` §5 M2). The script is the
  * ordered sequence of those sim-facing steps; `recordLabRun` replays it against a
  * freshly built lab world and takes the real `R-16.5` state hash at each
- * checkpoint (`14` line 979's every-60-ticks default).
+ * checkpoint (`14` Deferred item 3's every-60-ticks default).
  *
  * **Determinism (`AGENTS.md` §4).** Every value here is a literal: no clock, no
  * unseeded RNG, no iteration-order dependence. Two runs from one tape hash
@@ -59,7 +59,7 @@ export interface LabTape {
   /**
    * How many extra whole ticks to advance through `stepSimulation` after the
    * scripted steps, so the recording spans at least one 60-tick checkpoint
-   * (`14` line 979). A real sim step: the registered systems run, the world's
+   * (`14` Deferred item 3). A real sim step: the registered systems run, the world's
    * tick advances and the hash evolves.
    */
   readonly warmupTicks: number;

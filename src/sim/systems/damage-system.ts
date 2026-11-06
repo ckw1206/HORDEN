@@ -1,6 +1,6 @@
 /**
  * `sim/systems/damage-system` — the registered `DamageSystem` (`02` §5.3 row 10;
- * `10-modules.md` §3.2's `sim/systems/damage-system` row).
+ * `10-modules.md` §3.1's `sim/systems`).
  *
  * One `SystemDef` that drains the world's damage queue through `R-6.1`'s
  * pipeline steps `0`–`9` with `R-6.13`'s sub-stages, in the rulebook's fixed

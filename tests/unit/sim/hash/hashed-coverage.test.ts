@@ -133,8 +133,7 @@ interface FieldMutation {
  * the field must move the digest, and `foldValue` folds whatever shape it is.
  */
 const STORE_FIELD_MUTATIONS: Readonly<Record<string, FieldMutation>> = {
-  // Transform: the four folded columns (`02` §7.4.1, amended at M7 — `task-15`
-  // Seam 1). These were `Transform.pos`/`Transform.rotY`; `pos` is a 3-vector and
+  // Transform: the four folded columns (`02` §7.4.1). `Transform.pos` is a 3-vector and
   // `stateHash`'s fold throws on a nested object field, so the manifest names the
   // sub-fields instead. `prevX`/`prevZ`/`prevRotY` are deliberately absent — they
   // are `R-2.12` interpolation-only and excluded by rule, not by omission.
@@ -522,8 +521,8 @@ describe("sim/hash: every field classified =hashed is actually folded (D-H1)", (
  * `02` §7.4.1's declared `=hashed` field list, **transcribed by hand** from the
  * design table, store by store. This is a literal, not an expression over
  * `HASHED_FIELDS`: a set derived from the manifest cannot police the manifest
- * (that was F-2 — the expected sets were derived from the very thing under
- * test, so un-classifying `health` stayed green). Comparing the manifest against
+ * (expected sets derived from the very thing under test would stay green
+ * when `health` is un-classified). Comparing the manifest against
  * this literal is what ties it to the design (`AGENTS.md` §1: `02` §7.4.1 owns
  * this list; the manifest conforms).
  *
@@ -546,7 +545,7 @@ const DESIGN_HASHED_FIELDS: Readonly<Record<string, readonly string[]>> = {
     "regen",
     "invulnerableUntilTick",
     "dyingUntilTick",
-  ], // "all fields" — §4.4 now declares the two tick fields too (amended 2026-10-31)
+  ], // "all fields" — §4.4 declares the two tick fields too
   Player: ["controllerState", "dashState", "coyote", "buffer"], // controller/dash state
   Enemy: ["archetypeId", "faction", "spawnAnchorIdx", "tier"],
   Boss: ["phaseFsmState", "phaseIndex", "moveIndex", "telegraphPhase"],
@@ -567,9 +566,9 @@ const DESIGN_HASHED_FIELDS: Readonly<Record<string, readonly string[]>> = {
   SpawnAnchorRef: [], // 02 §7.4.1: No
 };
 
-describe("sim/hash: the manifest agrees with 02 §7.4.1 (F-2 — a design transcription)", () => {
+describe("sim/hash: the manifest agrees with 02 §7.4.1 (a design transcription)", () => {
   it("every store's =hashed field set equals the design's transcribed list", () => {
-    // The direction that catches un-classification (F-2): remove `health` from
+    // The direction that catches un-classification: remove `health` from
     // `HASHED_FIELDS.Health` and this fails, because the design's literal still
     // names it. A set derived from the manifest could not do this.
     for (const store of HASH_STORE_NAMES) {
@@ -594,13 +593,12 @@ describe("sim/hash: the manifest agrees with 02 §7.4.1 (F-2 — a design transc
  * `02` §7.4's `run`-group field list, **machine-read from the design** by
  * `parseRunSubfields` (requirement 2): the run-state enum (`R-1.14`, the
  * fold's step-3 anchor), `runTimeS` (`R-1.15`), `outcome` (`R-1.11`) and
- * `regionIndex` (`R-13`) — the four `02` §7.4 step 3 names. F-3 previously
- * hand-listed these in test-only code; the reference is now the design text on
- * disk, which the party being checked does not author.
+ * `regionIndex` (`R-13`) — the four `02` §7.4 step 3 names. The reference is the
+ * design text on disk, which the party being checked does not author.
  */
 const DESIGN_RUN_SUBFIELDS: readonly string[] = parseRunSubfields(SIM_DOC) ?? [];
 
-describe("sim/hash: the run group's sub-fields agree with 02 §7.4 (F-3)", () => {
+describe("sim/hash: the run group's sub-fields agree with 02 §7.4", () => {
   it("02 §7.4 step 3 parses the four run sub-fields (non-vacuous)", () => {
     // Anti-vacuity: if the step-3 line were reworded so the parser extracted
     // nothing, `?? []` would make the comparison below trivially pass. Assert the
@@ -624,7 +622,7 @@ describe("sim/hash: the run group's sub-fields agree with 02 §7.4 (F-3)", () =>
  * set came from the manifest's own `paths`, so dropping `["STREAM_CHOICE"]` and
  * its mutator removed both the fold and the requirement in one step, and the RNG
  * stream state silently stopped being hashed with the tests green. A set derived
- * from the checked source cannot police it (the F-2 shape); this literal is the
+ * from the checked source cannot police it (the same shape); this literal is the
  * design's list and the manifest must conform to it.
  *
  * The design states the list in two places, cited here:
@@ -702,7 +700,7 @@ const DESIGN_WORLD_MEMBERS: readonly string[] = (parseWorldMembers(SIM_DOC) ?? [
   (row) => row.field,
 );
 
-describe("sim/hash: WORLD_FIELD_PLACEMENT agrees with 02 §2.2 (F-1)", () => {
+describe("sim/hash: WORLD_FIELD_PLACEMENT agrees with 02 §2.2", () => {
   it("02 §2.2 parses its fourteen World members (non-vacuous)", () => {
     // Anti-vacuity (requirement 3): a parser matching zero rows would make the
     // comparison below trivially pass (both sides empty after `?? []`). Assert
@@ -711,7 +709,7 @@ describe("sim/hash: WORLD_FIELD_PLACEMENT agrees with 02 §2.2 (F-1)", () => {
   });
 
   it("classifies exactly the 02 §2.2 World members, no extras", () => {
-    // A new `World` member the design does not declare — the F-1 attack — makes
+    // A new `World` member the design does not declare — an undeclared-member attack — makes
     // this fail. The other direction (a design member with no decision) is the
     // `satisfies Record<keyof World, ...>` compile error plus the runtime check
     // in state-hash.test.ts.
@@ -722,7 +720,7 @@ describe("sim/hash: WORLD_FIELD_PLACEMENT agrees with 02 §2.2 (F-1)", () => {
 
   it("no two hashed members fold the same world location", () => {
     // A member declared hashed with a path to *another* member's data (a
-    // dishonest path, the F-1 attack's structural form) would make two members
+    // dishonest path, the structural form of that attack) would make two members
     // fold one location and leave the declared one unfolded. Distinct declared
     // paths rule that out by construction.
     //
@@ -765,11 +763,11 @@ describe("sim/hash: WORLD_FIELD_PLACEMENT agrees with 02 §2.2 (F-1)", () => {
 });
 
 /**
- * T19 requirement 3: the reader's **coverage** is asserted, not commented. The
+ * The reader's **coverage** is asserted, not commented. The
  * design lists this module machine-reads are recorded in `READER_COVERAGE`; this
  * test binds each recorded parser to a real exported function of that name, so a
  * list cannot silently drop out of coverage (a comment is not a check,
- * `AGENTS.md` §3), and asserts every list the task names is present.
+ * `AGENTS.md` §3), and asserts every list the design names is present.
  */
 describe("sim/hash: the design reader's coverage is declared, not commented", () => {
   it("declares a parser for every design list the task requires", () => {

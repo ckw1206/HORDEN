@@ -2,7 +2,7 @@
  * `services/save/meta.ts` — the D2 permanent-upgrade purchase transform of
  * `12-save.md` §2.2 (`12-save.md`) and `05-progression-meta.md` §9. Pure:
  * (ProfileDoc, MetaUpgradeId) → the next ProfileDoc plus the decision. Zero
- * I/O, zero clock (R-16.3 spirit). The save service (task-4) wires the T2 write
+ * I/O, zero clock (R-16.3 spirit). The save service wires the T2 write
  * trigger (`12-save.md`) and the post-commit `MetaUpgradePurchased`
  * emission around it (`05` §9.4; `02` §8.1.1) — that wiring, and the
  * hub-only gate (R-18.15, `05` §9.4 "Purchases are hub-only"), belong
@@ -35,14 +35,14 @@
  * none in MVP (`05` §9.4, Q-5.E). No prerequisite check appears here
  * because none exists to check.
  *
- * **`event` is always `null` here, by dispatch.** `MetaUpgradePurchased
+ * **`event` is always `null` here.** `MetaUpgradePurchased
  * { upgradeDefId, newLevel, cost, newBalance }` (`core/events`)
  * is constructed and emitted by the SaveService after the transaction commits
  * (05 §9.4), and its first field names a content-side `UpgradeDefId`
  * vocabulary this layer does not own. The settle's `RunResultCommitted` value,
- * by contrast, IS constructed in `settle.ts` per the same dispatch. The shape
+ * by contrast, IS constructed in `settle.ts`. The shape
  * keeps an `event` slot so both transforms present one uniform result surface
- * to task-4. Anti-double-commit does NOT extend to purchases in the settle
+ * to the save service. Anti-double-commit does NOT extend to purchases in the settle
  * sense: "A purchase cannot double-charge because the second click sees the
  * already-debited cached balance" (`12-save.md` §11.4) — which is
  * exactly why the refusal paths below return the input document unchanged.

@@ -307,11 +307,11 @@ test.describe("[M7] game renderer", () => {
     // populated frame (the M0 spec records the same ordering rule).
     //
     // The capture renderer is built in its OWN fixed, full-viewport container, and
-    // the container is cleared of anything else first. Two measured reasons:
-    //   1. The earlier version mounted into `body` beside the other hosts, so the
-    //      element screenshot included the white page above the canvas (`ffffff`
-    //      was 696,320 of the PNG's pixels) and the canvas content occupied only a
-    //      band (y 137..719). An artifact whose majority pixels are the surrounding
+    // the container is cleared of anything else first. Two reasons:
+    //   1. Mounting into `body` beside the other hosts would make the element
+    //      screenshot include the white page above the canvas (measured: `ffffff`
+    //      was 696,320 of the PNG's pixels, with the canvas content in a band at
+    //      y 137..719). An artifact whose majority pixels are the surrounding
     //      page is not evidence about the renderer.
     //   2. `position: fixed; inset: 0` gives the canvas a deterministic 1280x720
     //      box at the viewport origin, so the screenshot is the canvas and nothing

@@ -1,5 +1,5 @@
 /**
- * M8 GATE SUITE (T6b) — round-trip arms of the roadmap exit gate.
+ * M8 GATE SUITE — round-trip arms of the roadmap exit gate.
  *
  * CONTRACT, verbatim (`15-roadmap.md` §5, "### M8 — Persistence and meta",
  * section): "Round-trip: write → reload → identical state."
@@ -22,10 +22,9 @@
  * compared bytes automatically. That is the falsifiable reading of the row
  * (a curated list is exactly the "silently skipped" failure it bans).
  *
- * Discrimination (§6): every headline assertion's harness-level break-demo
- * was RUN before capture (prototype monkey-patch of the idb door, like the
- * service env's spies — never a src edit); each test's footer names its
- * demo. See the T6b report for the RED/GREEN pairs.
+ * Discrimination (§6): every headline assertion has a harness-level break-demo
+ * (prototype monkey-patch of the idb door, like the service env's spies —
+ * never a src edit); each test's footer names its demo.
  */
 
 import { beforeEach, describe, expect, it } from "vitest";
@@ -63,11 +62,9 @@ const GOLDEN_V11_PAYLOAD_DIGEST = "53ad3e1f8885690b";
 /**
  * The digest of the record THIS file's settle writes (golden v1.1 + the
  * runSeed/essenceEarned pair used below), pinned as a literal for the same
- * reason. Provenance: MEASURED 2026-11-05 from the durable record's own
- * `integrity.value` for those exact inputs (`vitest run tests/save/gate/
- * round-trip.test.ts` RED tail: `expected 'ffccc86aefde1158' to be
- * '01c92c05a24e1f1d'` — the received side is the real pipeline's value, and it
- * is the same digest the T6b break-demo recorded for this settle).
+ * reason. Provenance: measured from the durable record's own
+ * `integrity.value` for those exact inputs — the real pipeline's value, not a
+ * hand computation.
  */
 const SETTLED_61002_PAYLOAD_DIGEST = "ffccc86aefde1158";
 
@@ -113,12 +110,12 @@ describe("M8 gate — round-trip field equality (whole-record, schema-covered)",
       expect(Object.keys(durable[domain] as object).sort()).toStrictEqual([...declared].sort());
       expect(Object.keys(wrote[domain] as object).sort()).toStrictEqual([...declared].sort());
     }
-    // BREAK-DEMO (harness-level, RUN 2026-11-05): a DEMO-only re-plant of the
-    // stored record with currency.essenceBalance DELETED and a VALID digest
-    // over the mutilated payload (integrity cannot catch a legal field loss)
-    // → THIS deep-equal went RED — `expected { currency: {}, …(6) } to
-    // strictly equal { …(7) }`, the diff naming essenceBalance; restored →
-    // GREEN. A field silently lost on the durable path cannot pass.
+    // Mutation check: re-planting the stored record with
+    // currency.essenceBalance DELETED and a VALID digest over the mutilated
+    // payload (integrity cannot catch a legal field loss) fails THIS
+    // deep-equal — `expected { currency: {}, …(6) } to strictly equal
+    // { …(7) }`, the diff naming essenceBalance. A field silently lost on the
+    // durable path cannot pass.
     // Break-demo (src level): deleting one key (`achievements`) from
     // `settle.ts`'s hand-written fold literal fails this arm on the DECLARED
     // pin, while the deep-equal above stays green (both faces of one truncated
@@ -146,10 +143,9 @@ describe("M8 gate — round-trip field equality (whole-record, schema-covered)",
       [...SETTINGS_DECLARED].sort(),
     );
     expect(Object.keys(written).sort()).toStrictEqual([...SETTINGS_DECLARED].sort());
-    // BREAK-DEMO (harness-level, RUN 2026-11-05): a DEMO-only re-plant of the
-    // settings record with reduceMotion: false under a valid digest (written
-    // true) → the whole-record deep-equal went RED (`expected {…} to strictly
-    // equal {…}`, the value diff); restored → GREEN.
+    // Mutation check: re-planting the settings record with reduceMotion:
+    // false under a valid digest (written true) fails the whole-record
+    // deep-equal (`expected {…} to strictly equal {…}`, the value diff).
   });
 
   it("gate — hash-level equality: the payload digest is byte-identical across write → reload", async () => {
@@ -195,12 +191,11 @@ describe("M8 gate — round-trip field equality (whole-record, schema-covered)",
     const raw2 = await readRaw("profile", SAVE_LOCAL_KEY);
     expect(raw2).toStrictEqual(raw1);
     expect(fnv1a64Hex(canonicalPayload(reloaded.doc))).toBe(digestWritten);
-    // BREAK-DEMO (harness-level, RUN 2026-11-05): a DEMO-only re-plant of a
-    // MUTATED payload (statistics.totalRuns + 1) under a recomputed-valid
-    // digest → the integrity/digest pins went RED — `expected
-    // 'dbfe27d499b8976b' to be 'ffccc86aefde1158'` — while the data stayed
-    // otherwise equal: only the hash-level check catches a mutated-in-flight
-    // record whose own integrity field was recomputed. Restored → GREEN.
+    // Mutation check: re-planting a MUTATED payload (statistics.totalRuns +
+    // 1) under a recomputed-valid digest fails the integrity/digest pins —
+    // `expected 'dbfe27d499b8976b' to be 'ffccc86aefde1158'` — while the data
+    // stays otherwise equal: only the hash-level check catches a
+    // mutated-in-flight record whose own integrity field was recomputed.
   });
 });
 

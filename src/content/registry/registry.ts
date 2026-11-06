@@ -1,32 +1,31 @@
 /**
  * `content/registry` — the minimal `ContentRegistry` interface and its lookup
- * (10-modules.md §3.1/§3.2, 15-roadmap.md §5 M0). Re-exported by the module
+ * (10-modules.md §3.1, 15-roadmap.md §5 M0). Re-exported by the module
  * barrel `./index.ts` (10-modules.md §4.1: a barrel carries only re-exports).
  *
- * Scope note. M0 ships **the interface and its lookup, not the content**
- * (15-roadmap.md §5 M0, "the single declared exception" to the no-scaffolding
- * rule). No ability/enemy/upgrade/region/creature record is declared here —
- * those are the `content/*` substores, created by the milestone that first needs
- * them. The `content/keys` string-key unions (10-modules.md §3.2, `14` §10's
- * "no switch outside the registry" row) also arrive later; the lookup is keyed
- * by a plain `string` until they do.
+ * Scope note. This module is **the interface and its lookup, not the content**.
+ * No ability/enemy/upgrade/region/creature record is declared here — those are
+ * the `content/*` substores. The lookup is keyed by a plain `string`; the
+ * `content/keys` string-key unions (10-modules.md §3.1, `14` §10's "no switch
+ * outside the registry" row) are what a substore's `kind` narrows to.
  *
  * Design derivation.
- * - `10` §3.1/§3.2 name this module and its exports: `ContentRegistry`,
- *   `buildContentRegistry`, `CONTENT_VERSION` (spec: `02` §2.3, `11`).
+ * - `10` §3.1 names this module (`ContentRegistry`, resolver, validation); its
+ *   exports are `ContentRegistry`, `buildContentRegistry`, `CONTENT_VERSION`
+ *   (spec: `02` §2.3, `11`).
  * - `charter` §2.6 and `02` §2.3 inject it as `createSim(deps).content` — a
  *   *versioned, stubbable* seam, so the interface must carry a version and be
  *   satisfiable by a minimal stub without the shipped catalogue.
  * - `11` §6.1 shapes the eventual registry as string-keyed maps of records and
  *   `11` §6.6 makes it read-only after load. Those two properties — keyed and
- *   read-only — are what M0 can honour today without the records.
+ *   read-only — are what this interface honours without declaring the records.
  * - `10` §11's `ContentReader` is the method-per-record-type view of the same
- *   seam; each of its methods takes a content record type that M0 must not
- *   declare, so it is left to the milestone that first has those types and this
- *   module instead exposes the generic keyed lookup it will specialise.
+ *   seam; each of its methods takes a content record type that this module must
+ *   not declare, so this module exposes the generic keyed lookup that each
+ *   substore specialises.
  *
- * `ContentRegistry` is generic over the record type so the seam compiles today
- * and each substore specialises it later **without changing the interface**.
+ * `ContentRegistry` is generic over the record type so the seam compiles without
+ * the records and each substore specialises it **without changing the interface**.
  */
 
 /**

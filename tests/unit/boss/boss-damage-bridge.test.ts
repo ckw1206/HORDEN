@@ -23,7 +23,7 @@
  *    every target — would pass direction 1 and silently break every other entity.
  *
  * **The `R-12.10` / `R-8.11` distinction is asserted, not conflated.**
- * `damageCapPerHit = 0` is **uncapped** (`01` line 316), so a boss with the
+ * `damageCapPerHit = 0` is **uncapped** (`R-6.13`), so a boss with the
  * shipped cap still takes full damage; the damage lock is the `R-12.5` i-frame
  * path, and a locked instance deals no damage *and* applies no status (`R-8.11`).
  * Both cases are measured against a live sim, not against the pure helpers — the
@@ -182,8 +182,8 @@ describe("M7.5 — the boss bridge: fsm.health is WRITTEN (R-12.1, R-12.2)", () 
       readings.push(bossFsm(h).health);
     }
 
-    // Strictly decreasing at every step — the observable `task-4` measured as
-    // frozen (`6844.375` twelve times over 24,000 ticks).
+    // Strictly decreasing at every step — a frozen reading (the same
+    // value repeated over thousands of ticks) is the failure this rules out.
     for (let i = 1; i < readings.length; i += 1) {
       expect(readings[i]!, `reading ${i} must be below reading ${i - 1}`).toBeLessThan(
         readings[i - 1]!,
@@ -276,7 +276,7 @@ describe("M7.5 — the R-12.10 cap and the R-8.11 lock, against a live boss", ()
   });
 
   it("R-12.10 / R-6.13 `5c`: a NON-ZERO cap clamps what reaches the FSM, not just the instance", () => {
-    // **F-7(a).** Every shipped boss declares `BOSS_DAMAGE_CAP_PER_HIT = 0`
+    // Every shipped boss declares `BOSS_DAMAGE_CAP_PER_HIT = 0`
     // (`guardian-rootbeast.ts`, `finalboss-rootheart.ts`), so every other
     // live-sim assertion in this file runs `5c` as a pass-through and the whole
     // point of the bridge — `cap → pipeline → FSM`, the chain that decides how

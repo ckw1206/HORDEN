@@ -20,12 +20,10 @@
  * to the rulebook that silently adds, drops or renumbers an ID fails the
  * checker instead of passing with a shifted denominator.
  *
- * The checker is deliberately **not** run from `pnpm run test`: at this point in
- * the M2 batch only the pipeline's own rules (`R-6.*`) have tests, and the
- * remaining IDs are `T23`/`T24`/`T25`'s to cover. `pnpm run test` must stay green
- * for `T21`, so the standalone entry point (`node --import tsx …` / vitest) is
- * the gate a human runs, and the unit test next to this file exercises its pure
- * functions directly.
+ * The checker is a library plus a standalone entry point (`node --import tsx …`
+ * / vitest), not a gate of its own: `coverage-report.test.ts` runs it against the
+ * real tree, and the unit test next to this file exercises its pure functions
+ * directly.
  */
 
 import { readFileSync, readdirSync, statSync } from "node:fs";

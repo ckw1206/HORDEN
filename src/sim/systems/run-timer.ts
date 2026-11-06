@@ -1,22 +1,20 @@
 /**
  * `sim/systems/run-timer` — the registered `RunTimer` (`02` §5.3 row 2, §5.4;
- * `10-modules.md` §3.2's `sim/systems/run-timer` row, §4.7's resolution **C3**:
- * *"Canonical `sim/systems/run-timer.ts` (it is a registered system)"*).
+ * `10-modules.md` §3.1's `sim/systems`: one file per registered system).
  *
  * One `SystemDef` whose body advances `world.run.runTimeS` under `R-1.15`'s
- * predicate. `10` §3.2 gives this module exactly one public export, `RunTimer`,
+ * predicate. This module's one public export is `RunTimer`,
  * and it is the `SystemDef` — the `SystemDef.id` string is `"RunTimer"` and the
  * symbol is the descriptor, exactly as `SpawnSystem`/`DamageSystem` name theirs.
  *
  * ## Why this file exists
  *
  * `02` §5.3 and `R-14.3` both list `RunTimer` as a system with its own order rank
- * (rank 2) and its own phase row, and `10` §3.2 gives it a module row — but it was
- * never registered, and the timer instead advanced **inline** in `sim/step.ts`,
- * outside the registry. That is the `R-1.15` predicate with **two writers**
+ * (rank 2) and its own phase row. A timer advanced **inline** in `sim/step.ts`,
+ * outside the registry, would be the `R-1.15` predicate with **two writers**
  * (`step.ts` and `sim/session/session-fsm.ts`), which is the same
  * two-sources-of-truth defect class `AGENTS.md` §1 names. Registering the system
- * and deleting the inline advance leaves the predicate one implementation
+ * leaves the predicate one implementation
  * (`sim/systems/system-def.ts`'s `runTimerAdvances`) and one production caller
  * (this system), reached the sanctioned way: through `REGISTRY.run`.
  *

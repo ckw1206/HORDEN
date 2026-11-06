@@ -21,10 +21,10 @@
  *
  * **THE `R-12.10` / `R-8.11` DISTINCTION — the reading this module is built on.**
  * The two rules are often conflated, and the conflation is a real defect because
- * it inverts a rulebook value. `01` line 316 is explicit: *"`damageCapPerHit` is a
+ * it inverts a rulebook value. `R-6.13`'s note is explicit: *"`damageCapPerHit` is a
  * boss record field whose default is `BOSS_DAMAGE_CAP_PER_HIT = 0`
  * (`R-12.10`); **a value of `0` means "uncapped", so `5c` is a pass-through and
- * is not a cap of zero**"*, and line 339 adds: *"**`R-8.11`'s zero case is not
+ * is not a cap of zero**"*, and the same section adds: *"**`R-8.11`'s zero case is not
  * reached through `5c`.** … That is a statement about an instance whose damage
  * resolves to `0` — a phase-wide damage lock, which `R-12.10` expresses through
  * the i-frame path (`R-12.5`, `R-7.5`), not by declaring
@@ -156,7 +156,7 @@ export function applyBossHalving(
 
 /**
  * `R-12.10` — the per-hit cap the pipeline's sub-stage `5c` must read for this
- * boss. **`0` means uncapped** (`01` line 316, `R-6.13`), which is why this
+ * boss. **`0` means uncapped** (`R-6.13`, `R-12.10`), which is why this
  * function returns the value verbatim: clamping or substituting here would be the
  * "cap of zero" misreading the rulebook explicitly warns against.
  */
@@ -168,7 +168,7 @@ export function damageCapPerHitFor(damageCapPerHit: number): number {
  * `R-8.11` — whether an instance reaching this boss deals no damage **and**
  * applies no status.
  *
- * `R-8.11` applies to *"an instance that is **capped to 0**"*, and `01` line 339
+ * `R-8.11` applies to *"an instance that is **capped to 0**"*, and `R-6.13`'s note
  * fixes what reaches that state: a **phase-wide damage lock**, expressed through
  * the i-frame path (`R-12.5`, `R-7.5`) — never through `damageCapPerHit = 0`.
  * The FSM states are exactly that i-frame window, so the predicate is

@@ -57,8 +57,7 @@ export interface ProjectionVerdict {
  * The verdict for every `02` §4.4 store row — **exhaustive over `StoreName`**
  * (`satisfies`), so a store added to §4.4/`STORE_STORAGE_SIDE` without a verdict
  * is a compile error. The store's field names remain in `HASHED_FIELDS`
- * (`02` §7.4.1's transcription); this map adds the per-row verdict the store set
- * previously lacked. The typed rows are guarded by `store-row-coverage.ts`.
+ * (`02` §7.4.1's transcription); this map adds the per-row verdict. The typed rows are guarded by `store-row-coverage.ts`.
  */
 export const STORE_ROW_SITES = {
   Transform: {
@@ -306,7 +305,7 @@ export const PROJECTION_MANIFESTS = {
 export type ManifestProjectionSite = keyof typeof PROJECTION_MANIFESTS;
 
 /**
- * The sites whose `verdict` is `"typed"`, derived from the map. Fix 4: a
+ * The sites whose `verdict` is `"typed"`, derived from the map. A
  * `"typed"` row must be a {@link ManifestProjectionSite}; the binding below
  * asserts the two sets are equal both ways, so a verdict the code does not
  * support (`"typed"` with no manifest, or a manifest with an `"exception"`

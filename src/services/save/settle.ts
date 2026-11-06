@@ -6,13 +6,13 @@
  * `Date.now` anywhere; envelope stamping is the service layer's,
  * `12-save.md` §4.1/§8.3).
  *
- * **The boundary (task-4's half, deliberately absent here).** This module is
+ * **The boundary (the save service's half, deliberately absent here).** This module is
  * the doc transform only. The seven-step commit splits: steps 2–5 (read the
  * payload, fold D1/D3/D4) live here; step 6 (the single transaction — the
  * same-transaction write of `lastSettledRunId` with the balance/unlocks/stats
  * it settles, `12-save.md`, §11.2) and step 7 (emission AFTER
  * commit, outside the tick buffer, `05`/, `12` §3.5 step 7) are the
- * SaveService's (task-4). The event VALUE is constructed here so the emitted
+ * SaveService's. The event VALUE is constructed here so the emitted
  * payload is exactly the settled numbers; the emission itself is not.
  *
  * **Anti-double-commit (`12-save.md` §11.1, rule R-15.4).** The run id is
@@ -75,7 +75,7 @@
  *   needs it"; 05 Deferred Q-5.O). No `CharacterDoc` transform exists in these
  *   four modules and none is attempted; consistent with `12-save.md` —
  *   "in the MVP's normal flow, T5 fires zero times" — and the D8 half of T1
- *   stays blocked on F-7. Task-4 must not synthesize a key here.
+ *   stays blocked on the missing creature id. The save service must not synthesize a key here.
  *
  * **Lane-D tick, stated plainly.** The design says a lane-D event "carries no
  * `tick`" (`05`, `02` §8.1.1 "there is no tick to correlate it

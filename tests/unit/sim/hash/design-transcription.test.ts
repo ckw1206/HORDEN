@@ -136,7 +136,7 @@ describe("design transcription: 02 §2.2 World members (F-I1)", () => {
   it("WORLD_FIELD_PLACEMENT classifies exactly the design's §2.2 members", () => {
     const design = (parseWorldMembers(SIM_DOC) ?? []).map((row) => row.field).sort();
     // The check fails when the manifest disagrees with the design — a manifest
-    // key not in §2.2 (`probeTop`, the F-1 attack) or a dropped §2.2 member —
+    // key not in §2.2 (e.g. `probeTop`) or a dropped §2.2 member —
     // and passes on the correct tree.
     expect([...Object.keys(WORLD_FIELD_PLACEMENT)].sort()).toEqual(design);
   });

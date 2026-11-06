@@ -28,16 +28,15 @@ export { advanceLevelUpFsm } from "./level-up";
 export type { LevelUpContext, SessionPhase } from "./level-up";
 export { derivedStatBlock } from "./derived-stats";
 export { startRunLoadout } from "./loadout";
-// `task-15` Seam 4's `publishStartingLoadout` / `loadoutAbilitiesAreLoaded` are
+// `publishStartingLoadout` / `loadoutAbilitiesAreLoaded` are
 // deliberately **NOT** re-exported here. Adding them to this barrel re-exports
 // `./start-loadout-caller` → `./loadout` → `sim/abilities`' barrel →
-// `ability-system` → `sim/bootstrap`, which is a real `no-circular` violation that
-// `depcruise` caught as 8 errors (measured; baseline is 0). The consumer is
+// `ability-system` → `sim/bootstrap`, which is a real `no-circular` violation. The consumer is
 // `sim/bootstrap` itself, and a barrel that reaches back into the module which
 // imports it cannot be the edge. `bootstrap.ts` imports the leaf directly, the
 // same way it already imports `./progression/run-progression`.
 export { ensureProgression, progressionFor } from "./world-progression";
-// `10-modules.md` — the immutable `RunResult` payload (`R-1.11`, `R-1.13`,
+// `10-modules.md` §3.1 — the immutable `RunResult` payload (`R-1.11`, `R-1.13`,
 // `R-15.4`) — the terminal payload a replay ends with.
 export {
   KILLS_NOT_TALLIED,

@@ -1,7 +1,7 @@
 /**
  * `sim/combat/component-stores` — the M2 component-store set, built once per
  * `World` and published through `world.stores.byName` at construction
- * (`02` §2.2's `stores` row, §4.4; `02` line 745: "`read` returns typed views
+ * (`02` §2.2's `stores` row, §4.4; `02` §10.1: "`read` returns typed views
  * over **the same SoA stores the systems use**").
  *
  * **Why this module exists.** Per-system `WeakMap`s would leave
@@ -44,7 +44,7 @@ import { EnemyStore } from "./enemy-store";
 // the store through `world.stores.byName` rather than through this module.
 import { PlayerStore } from "./player-store";
 import { TargetStore } from "./target-store";
-// task-15 Seam 1: the `Transform` store `02` §4.4 declares and §7.4.1 marks
+// The `Transform` store `02` §4.4 declares and §7.4.1 marks
 // `=hashed`. Declared beside the other stores this subtree owns; its writers are
 // `sim/spawn`'s drain and `sim/player/player-entity`, both of which read the store
 // through `world.stores.byName` rather than through this module.
@@ -92,7 +92,7 @@ export const M2_STORE_KEYING = {
   // `=hashed`. Entity-index keyed for the same mechanism reason as `Enemy`: a
   // recycled slot must not inherit the player's controller/dash state.
   Player: "entity-index",
-  // task-15 Seam 1: the `Transform` store `02` §4.4 declares and §7.4.1 marks
+  // The `Transform` store `02` §4.4 declares and §7.4.1 marks
   // `=hashed`. Entity-index keyed for the same mechanism reason as `Enemy` and
   // `Player`: a recycled slot must not inherit the dead entity's position, or the
   // AI steers and the `R-16.5` fold hashes a creature that is not there.
@@ -115,7 +115,7 @@ export const M2_STORE_KEYING = {
  * is a member of the fold order's element union ({@link HashStoreName}); add a
  * store to `M2_STORE_KEYING` that is not in `HASH_STORE_ORDER` and the
  * initialiser `true` no longer satisfies `never`, so the build fails. This is
- * the T49 mechanism (make the omission a type error) applied to the store set.
+ * the `satisfies`-driven "make the omission a type error" mechanism applied to the store set.
  */
 type BuiltStoresAreFoldOrdered = keyof typeof M2_STORE_KEYING extends HashStoreName ? true : never;
 
@@ -140,7 +140,7 @@ export interface StoreHost {
 
 /**
  * One per-entity (entity-index-keyed) store and how to release a handle from it.
- * The list is the **enumeration** T38 requires: every store a freed slot must be
+ * The list is the **enumeration** the release path walks: every store a freed slot must be
  * released from is a row here, and {@link releaseEntityStores} walks it, so
  * adding a per-entity store means adding one row — not finding and editing every
  * slot-freeing path.
@@ -159,8 +159,8 @@ export interface PerEntityStore {
  *
  * - `Health` (`HealthStore`, `R-7.1`): index-keyed; a recycled slot would
  *   inherit the dead entity's health/shield/i-frame/death clocks.
- * - `StatusEffects` (`StatusStore`, `R-8.1`): index-keyed; T34's leak — a
- *   recycled slot inherited Burn/Poison/Slow.
+ * - `StatusEffects` (`StatusStore`, `R-8.1`): index-keyed; a
+ *   recycled slot would inherit Burn/Poison/Slow.
  * - `Summon` (`SummonStore`, `R-5.16`): index-keyed; a recycled slot would
  *   inherit the dead summon's `ownerHandle`/`purpose`/lifetime.
  *
@@ -217,7 +217,7 @@ export const PER_ENTITY_STORES: readonly PerEntityStore[] = [
     },
   },
   {
-    // task-15 Seam 1: the `Transform` row is entity-index keyed, so a recycled
+    // The `Transform` row is entity-index keyed, so a recycled
     // slot would inherit the dead entity's position and rotation. Unlike the
     // `Player` row this is reached in a live run — every enemy death frees a slot
     // the next spawn recycles (`R-7.7`, `R-8.1`).
@@ -302,10 +302,6 @@ export function createM2ComponentStores(): Map<string, unknown> {
     // `HASH_STORE_ORDER`. The spawn drain and the player bootstrap are its
     // writers; the fold covers the position and rotation that drive movement,
     // collision and targeting on future ticks (`02` §7.4.1's `=hashed` reason).
-    //
-    // Seam 1 of three: with this store present the AI-record count is **still 0**,
-    // because `attachEnemy` has no production caller. This comment does not claim
-    // otherwise.
     ["Transform", new TransformStore()],
   ]);
 }

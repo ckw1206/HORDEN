@@ -3,10 +3,9 @@
  * ability's statuses when its damage instance resolves (`R-5.14`, `R-8`;
  * `03` §11).
  *
- * M2 implemented `R-5.14`'s trigger ordering in `sim/combat/triggers` and left
- * step 3 (`applyStatuses`) as a documented no-op seam, because *which* statuses
- * an instance applies is ability content (`04` §2.7) that had not landed. This
- * module is the content side of that seam: given a resolved `DamageInstance`
+ * `R-5.14`'s trigger ordering lives in `sim/combat/triggers`, whose step 3
+ * (`applyStatuses`) is a seam, because *which* statuses an instance applies is
+ * ability content (`04` §2.7). This module is the content side of that seam: given a resolved `DamageInstance`
  * whose `abilityId` names an ability, it rolls each `statusApplications[i]`
  * chance from `STREAM_COMBAT` (`R-8`, `R-16.1`) and applies the ones that hit.
  *
@@ -14,8 +13,9 @@
  * writing the status container live in `sim/systems/status-effect-system`
  * (`applyStatusToEntity`) and the health store; this module declares the one
  * callback it needs so `sim/abilities` imports no `sim/systems` file. That keeps
- * the dependency direction the design's table fixes (`sim/systems/ability-system`
- * → `sim/abilities`/`sim/combat`, never the reverse — `10` §3.2).
+ * the dependency direction `sim/systems/ability-system`
+ * → `sim/abilities`/`sim/combat`, never the reverse (the reverse edge would be a
+ * cycle, `10` §5 IR-8).
  *
  * **Determinism (`AGENTS.md` §4).** Every roll is a draw from `STREAM_COMBAT`,
  * and the applications are walked in **record order** (`statusApplications`'

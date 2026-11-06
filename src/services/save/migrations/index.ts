@@ -4,8 +4,7 @@
  * place steps are listed)"; "adding a version = one new file + one line here"). "Where migrations live: services/save/migrations/, one file per
  * step … Nothing outside services/save may import a migration" (§6.3).
  *
- * `SAVE_VERSION = "1.1"` lives here by the coordinator's ruling of
- * 2026-11-04: the build's current save version sits with the chain it gates
+ * `SAVE_VERSION = "1.1"` lives here: the build's current save version sits with the chain it gates
  * (§6.4's "the build's `SAVE_VERSION`", `12-save.md`). It is the save's
  * own number line — never a content `schemaVersion`, never interchangeable
  * (S6.1.2–S6.1.3, `12-save.md`).
@@ -34,7 +33,7 @@ export { migrate_1_0_to_1_1 };
 
 /**
  * The build's current save version (§4 `saveVersion`; S6.1 format
- * `12-save.md`). Ruled 2026-11-04, and unchanged by D8 per S6.7
+ * `12-save.md`). Unchanged by D8 per S6.7
  * (`12-save.md`).
  */
 export const SAVE_VERSION: SaveVersion = "1.1";

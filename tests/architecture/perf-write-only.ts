@@ -3,9 +3,8 @@
 //
 // `13` §11.2: sim systems *"increment plain counters… they never read a metric,
 // never branch on frame time, never let measured cost change behaviour."* The
-// rule had no check — T30's review inserted a function that read a counter and
-// branched on it, and every architecture test still passed. This detector is
-// that missing check.
+// rule needs a check: a function that read a counter and branched on it would
+// otherwise pass every architecture test. This detector is that check.
 //
 // It uses the `typescript` compiler API (already a dev dependency) rather than a
 // regex, so it classifies a member access by its **syntactic position**: a

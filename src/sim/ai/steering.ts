@@ -1,6 +1,6 @@
 /**
  * `sim/ai/steering` — the `R-11.8` movement model and the `06` §4.1 steering
- * primitives (L2, `10` §3.2's `sim/ai` row; `15` §5).
+ * primitives (L2, `10` §3.1; `15` §5).
  *
  * **What this module is.** `06` §4 opens by fixing the pipeline: *"Enemy movement
  * is exactly the pipeline of `R-11.8`: `normalize(desired + separation +

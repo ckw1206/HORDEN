@@ -1,8 +1,8 @@
 /**
  * `core/rng/names` — the R-16.1 stream vocabulary, a leaf module.
  *
- * These names are `core/rng`'s definition site (`10-modules.md` §3.2 lists
- * "stream names" as core/rng's public exports), so they are declared here and
+ * These names are `core/rng`'s definition site (`10-modules.md` §3.1: `core/rng` owns
+ * the named streams), so they are declared here and
  * re-exported by the barrel rather than restated from R-16.1's table; the
  * rulebook remains the source. Keeping them in a leaf module lets `./streams`
  * import the constants without a cycle through the `./index` barrel.

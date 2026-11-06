@@ -1,6 +1,6 @@
 /**
- * `sim/stage/portal` — portal spawn and charge (`10` §3.2's `sim/stage/portal`
- * row; `01` R-13.4, R-1.9; `07` §9). Public export: {@link tickPortal}.
+ * `sim/stage/portal` — portal spawn and charge (`10` §3.1's `sim/stage`;
+ * `01` R-13.4, R-1.9; `07` §9). Public export: {@link tickPortal}.
  *
  * **The two rules, quoted by ID and implemented, not paraphrased.**
  *

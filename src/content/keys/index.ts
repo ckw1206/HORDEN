@@ -1,6 +1,6 @@
 /**
  * `content/keys` — the declared string-key unions and their registry maps
- * (`10-modules.md` §3.2, §8; L1). This is the *vocabulary*: the set of legal
+ * (`10-modules.md` §3.1, §8; L1). This is the *vocabulary*: the set of legal
  * `kind`s the sim and content agree on, declared once here so that a dispatch
  * table can key on it without a `switch` on a `kind` field (`10` §9, `AGENTS.md`
  * §3: *"No `switch` on a content `kind` outside its registry"*).
@@ -70,8 +70,8 @@ export const BEHAVIOR_KEYS: readonly BehaviorKey[] = ["straight", "homing", "bal
  * the `deliveryKind` field's vocabulary: the seven MVP behaviour-registry keys,
  * each of which resolves to a `BehaviorFactory` in
  * `sim/abilities/behaviors/registry.ts`. The union is declared here, in the
- * vocabulary module (`10` §3.2: *"the declared string-key unions … the
- * vocabulary, so sim and content agree on legal kinds"*), so the `AbilityDef`
+ * vocabulary module (`10` §3.1: `content/keys` holds the closed key unions, so
+ * sim and content agree on legal kinds), so the `AbilityDef`
  * record in `content/abilities` types its dispatch key without importing L2.
  *
  * **Append-only** (`15` §5, `15` §6). A new delivery kind appends a member here,
@@ -305,17 +305,17 @@ export const SYNERGY_TAGS: readonly SynergyTag[] = [
 // ---------------------------------------------------------------------------
 // M4 — enemies, AI and spawning (`06` §2, §3; `01` R-11).
 //
-// APPENDED (`15` §5, `15` §6). `content/keys` is shared M2 → M3 → M4 and is
-// serialized, so M4 adds its unions **below** the committed ones and moves
-// nothing above them. Touching an existing union here would silently break
-// landed M2/M3 work.
+// APPENDED (`15` §5, `15` §6). `content/keys` is shared by M2, M3 and M4 and is
+// serialized, so M4's unions sit **below** the M2/M3 ones and nothing above them
+// moves. Touching an existing union here would silently break the M2/M3 code
+// that consumes it.
 // ---------------------------------------------------------------------------
 
 /**
  * The enemy **behaviour-module** key union (`06` §3.2, `R-11.3`, `R-18.16`).
  * This is the `behaviours[].key` vocabulary: the dispatch key the behaviour
  * registry in `sim/ai/behaviours/registry.ts` is keyed on, declared here in the
- * vocabulary module (`10` §3.2) so a content record types its behaviour stack
+ * vocabulary module (`10` §3.1) so a content record types its behaviour stack
  * without importing L2 (`AGENTS.md` §3: downward-only imports).
  *
  * **Membership is exactly the four modules `R-11.3` names**, and nothing more:

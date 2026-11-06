@@ -5,7 +5,7 @@
  * concrete system file. It exists so a system file can name `SystemDef` and
  * `phaseMask` without importing `registry`, which imports the system file to
  * list it — a cycle `IR-8` forbids (`dependency-cruiser` `no-circular`, no
- * type-only exemption; verified 2026-10-31).
+ * type-only exemption).
  *
  * Systems are **data-registered, not hardcoded in a loop** (charter §2.4): each
  * is a `SystemDef` descriptor carrying a stable `id`, an integer `order` key and

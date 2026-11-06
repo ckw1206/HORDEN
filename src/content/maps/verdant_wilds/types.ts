@@ -1,10 +1,10 @@
 /**
  * `content/maps/verdant_wilds/types` — the map and region content records
- * (`07` §2.1, §2.2, §2.4; `11` §5.11, §5.17; `10` §3.2's
- * `content/maps/verdant_wilds` row). L1.
+ * (`07` §2.1, §2.2, §2.4; `11` §5.11, §5.17; `10` §3.1's
+ * `content/maps/verdant_wilds`). L1.
  *
- * **Owner.** `10` §3.2 assigns this module *"Region JSON + generated colliders;
- * map def"* with spec `07` §2–3, and `07` §12's traceability row for `R-13.1` and
+ * **Owner.** This module owns the region records and the map def, with spec
+ * `07` §2–3, and `07` §12's traceability row for `R-13.1` and
  * `R-2.3` names `content/maps/verdant_wilds/map.json` as the owning file. So
  * `07` §2.1/§2.2/§2.4's interfaces are **transcribed here** and `11` §5.11/§5.17
  * are the consumers that conform (`AGENTS.md` §1: the owner wins and the
@@ -18,14 +18,13 @@
  * `waveSetId`, a `dropTableId` and a `gate`, and no geometry at all. They are
  * describing different halves of the same record.
  *
- * `10` §3.2 names `07` as the spec and `11` §5.11 as a *schema* consumer, so
+ * `07` is the spec and `11` §5.11 a *schema* consumer, so
  * **`07` §2.2's shape is the record** and the two halves are joined here rather
  * than chosen between: this interface carries `07`'s geometry fields (which the
  * sim reads to build the arena) and `11` §5.11's wave/gate/hazard fields (which
  * the loader resolves). Where the two docs name the same concept differently the
- * resolution is recorded on the field. This is reported to the coordinator as a
- * design-doc amendment: `11` §5.11 and `07` §2.2 should either be reconciled into
- * one interface or `11` §5.11 should state that it describes a *loader* view.
+ * resolution is recorded on the field. `11` §5.11 and `07` §2.2 should either be reconciled
+ * into one interface or `11` §5.11 should state that it describes a *loader* view.
  *
  * **Numbers live in `01`, cited by ID** (`AGENTS.md` §1) and are read from the
  * `@/content/hazards` constants module, which is the L1 declaration site for the

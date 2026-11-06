@@ -39,12 +39,11 @@ import {
  * re-declared, so the row's shape has **one** home (`AGENTS.md` §1) and a
  * widening of the row cannot leave two copies to drift.
  *
- * **Why a slice at all, rather than importing `World`.** `task-15` Seam 4 gives
- * this module a production caller in `bootstrapSim`, so a
- * `sim/progression → sim/bootstrap` edge closes a real `no-circular` violation —
- * `dependency-cruiser` reported it at exactly this pair
- * (`bootstrap → start-loadout-caller → loadout → bootstrap`), and with
- * `tsPreCompilationDeps` on, `import type` does **not** exempt it. The device is
+ * **Why a slice at all, rather than importing `World`.** `bootstrapSim` calls
+ * this module, so a `sim/progression → sim/bootstrap` edge closes a real
+ * `no-circular` violation (`bootstrap → start-loadout-caller → loadout →
+ * bootstrap`), and with `tsPreCompilationDeps` on, `import type` does **not**
+ * exempt it. The device is
  * the one `sim/player/player-entity.ts`'s `PlayerWorldSlice` and
  * `sim/session/run-termination`'s `RunWorld` already use, so it is established
  * rather than invented. `World` satisfies the slice structurally, so `bootstrap`

@@ -39,7 +39,7 @@
  * 6`. Nothing here clamps, floors or amplifies; `damageCapPerHitFor`'s returned
  * value is written **verbatim** onto the instance, and the pipeline's own
  * `instance.damageCapPerHit === 0 ? d5f : Math.min(d5f, cap)` does the rest. A
- * `0` cap is therefore **uncapped** (`R-12.10`, `01` line 316), never a lock of
+ * `0` cap is therefore **uncapped** (`R-12.10`, `R-6.13`), never a lock of
  * zero — the lock is the `R-8.11` predicate on the line above, driven by the
  * phase i-frame state, exactly as `boss-damage-rules.ts`'s two-row table states.
  *

@@ -423,7 +423,7 @@ describe("R-11.13 the clamp bound holds in a live tick (R-11.14 is NOT exercised
     // The counter is per-tick and this is the last tick's value, which must be
     // within the backlog bound; the property, not a specific count, is the point.
     //
-    // Only the upper bound is asserted. A lower bound of `>= 0` was removed: the
+    // Only the upper bound is asserted. A lower bound of `>= 0` is omitted: the
     // counter is reset to `0` each tick and only ever incremented, so it cannot be
     // negative and that assertion could not fail (`AGENTS.md` §4 — a test that
     // cannot fail is a defect). The upper bound is the one carrying weight: it can

@@ -4,7 +4,7 @@
  * it without closing an `IR-8` import cycle.
  *
  * **Why this module exists (the boundary fix, not a call-site fix).**
- * `task-15` Seam 2 requires the spawn drain to call `attachEnemy` — it is the only
+ * The spawn drain must call `attachEnemy` — it is the only
  * path to `createAiRecord`. Written naively, `sim/spawn/spawn-drain` importing
  * `sim/ai/enemy-movement-system` creates a cycle the linter reports as two
  * `no-circular` errors:
@@ -98,10 +98,10 @@ export function behaviourInstancesFor(world: object): (BehaviourInstance | undef
  * branches on a behaviour kind, so adding a behaviour is a registry line and not
  * an edit here (`10` §7.2).
  *
- * **This is the only path to {@link createAiRecord}.** Until `task-15` Seam 2 it
- * had no production caller at all, so every enemy the drain realised was live,
- * damageable and immobile, and `aiRecordsFor(world).filter(Boolean).length`
- * stayed `0` against a non-zero population.
+ * **This is the only path to {@link createAiRecord}.** An enemy the drain
+ * realises without it is live and damageable but immobile, and
+ * `aiRecordsFor(world).filter(Boolean).length` stays `0` against a non-zero
+ * population.
  */
 export function attachEnemy(
   world: object,

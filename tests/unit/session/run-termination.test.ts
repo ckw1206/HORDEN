@@ -1,22 +1,15 @@
 /**
  * `tests/unit/session/run-termination.test.ts` — the evidence for the run's
  * **terminal transition** (`01` R-1.11, R-1.12, R-1.14, R-1.16, R-7.8; `05` §6;
- * `10` §3.2's `sim/session` row).
+ * `10` §3.1's `sim/session`).
  *
  * ## The defect these tests exist to catch
  *
- * `run.outcome` had exactly **one** writer in the tree —
- * `src/sim/systems/stage-system.ts`, `sim.world.run.outcome = "won"` — and
- * nothing anywhere wrote `"lost"`. Measured before this change:
- *
- *     $ grep -rn '"lost"' src/
- *     src/sim/systems/stage-system.ts   (a comment)
- *     src/sim/bootstrap.ts              (the type declaration)
- *     -> NO WRITER.
- *
- * `R-1.12` gives Survival no victory state — *"the run ends only on player death or
- * manual exit"* — so with no `"lost"` writer a Survival run could never end, and
- * the gate fixture had no terminal state to assert.
+ * `src/sim/systems/stage-system.ts` writes `sim.world.run.outcome = "won"`; the
+ * run-termination module is the only writer of `"lost"`. Without a `"lost"` writer
+ * `R-1.12`'s Survival run — which has no victory state, *"the run ends only on
+ * player death or manual exit"* — could never end, and the gate fixture would have
+ * no terminal state to assert.
  *
  * ## How each test is written, and why
  *
@@ -94,10 +87,10 @@ function installSyntheticPlayer(h: ReturnType<typeof liveRun>) {
 
 describe("R-1.11/R-1.14 — the run's terminal transition", () => {
   it("R-1.11(c): a manual exit enters RUN_RESULTS, writes the stored outcome, and emits RunEnded", () => {
-    // The defect's positive direction: before this change NOTHING could move a run
-    // out of RUN_ACTIVE except `StageSystem`'s final-boss victory, so a Survival
-    // run at tick 120 was `RUN_ACTIVE`/`outcome === null` forever (measured out to
-    // tick 40000). `RUN_RESULTS` + `"lost"` is unreachable on the baseline.
+    // The defect's positive direction: with no run-termination writer NOTHING could
+    // move a run out of RUN_ACTIVE except `StageSystem`'s final-boss victory, so a
+    // Survival run at tick 120 would stay `RUN_ACTIVE`/`outcome === null` forever.
+    // `RUN_RESULTS` + `"lost"` is unreachable without it.
     const h = liveRun(120);
     expect(h.sim.world.run.phase).toBe("RUN_ACTIVE");
     expect(h.sim.world.run.outcome).toBeNull();
@@ -247,15 +240,13 @@ describe("R-7.8 — the death lockout constant and the death predicate", () => {
   });
 
   it("R-7.8/R-1.11(b) — a DESPAWNED, previously-dead player still terminates the run at the lockout tick", () => {
-    // M7.5-fix-a's positive direction. The defect: `R-7.6` despawns the player's
+    // The positive direction. The hazard: `R-7.6` despawns the player's
     // `Player` row `DEATH_DURATION_S = 0.4` s (24 ticks) after death, while
-    // `R-7.8`'s lockout runs `PLAYER_DEATH_LOCKOUT_S = 1.2` s (72 ticks). The old
-    // read order consulted the row BEFORE the latch, so for 48 ticks the predicate
-    // answered `null` although the record said death — and `R-1.11(b)` could never
-    // fire (measured: `phase=RUN_ACTIVE`, `outcome=null` past 140,000 ticks;
-    // live driving). The baseline produces no
-    // `RUN_RESULTS` here at all, so every assertion below is unreachable before
-    // the fix.
+    // `R-7.8`'s lockout runs `PLAYER_DEATH_LOCKOUT_S = 1.2` s (72 ticks). A
+    // read order that consults the row BEFORE the latch, so for 48 ticks the predicate
+    // would answer `null` although the record said death — and `R-1.11(b)` could
+    // never fire (`phase=RUN_ACTIVE`, `outcome=null` indefinitely in live driving). A row-first predicate produces no
+    // `RUN_RESULTS` here at all, so every assertion below would be unreachable.
     const h = liveRun(200);
     const row = installSyntheticPlayer(h);
     row.health = 0;
@@ -270,7 +261,7 @@ describe("R-7.8 — the death lockout constant and the death predicate", () => {
     // `R-7.6`'s despawn, simulated where this harness can: the `Player` store
     // drops to zero rows. (The real run does exactly this at death+24 — measured
     // `EntityDespawned handle=1` in the driving trace.) From here the handle is
-    // GONE, and this is the window the old guard answered `null` in.
+    // GONE, and this is the window a row-first guard answers `null` in.
     (h.sim.world.stores.byName as Map<string, unknown>).set("Player", {
       forEachRow: () => {},
     });

@@ -202,7 +202,7 @@ function healFallbackRecord(defs: readonly UpgradeDef[]): UpgradeDef | undefined
  *
  * `rng` is a copy of the run's `STREAM_CHOICE` (`04` §8.2: `generateOffers`
  * draws only from that stream, `R-16.1`/`R-16.2`). The caller (`05`'s level-up
- * FSM, T45) passes the copy and commits the advanced state back.
+ * FSM) passes the copy and commits the advanced state back.
  */
 export function generateOffers(
   input: OfferInput,
@@ -288,9 +288,9 @@ function removeDef(pool: UpgradeDef[], id: string): void {
 
 /**
  * The `fortune` stat for this screen. `R-10.4` reads the stat and `05` §5.4
- * owns its computation; T44 has no run-state stat block, so the value is passed
- * through {@link OfferInput} as an optional field and defaults to 0 (the
- * `R-10.4` default) when absent. Carried as a concern: T45 wires the real stat.
+ * owns its computation; the generator has no run-state stat block, so the value is
+ * passed through {@link OfferInput} as an optional field and defaults to 0 (the
+ * `R-10.4` default) when absent.
  */
 function currentFortune(input: OfferInput): number {
   return input.fortune ?? 0;

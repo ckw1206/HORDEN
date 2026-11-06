@@ -1,6 +1,6 @@
 /**
  * `sim/systems/targeting-system` — the registered `TargetingSystem` (`02` §5.3
- * row 6; 10-modules.md §3.2's `sim/systems/targeting-system` row).
+ * row 6; 10-modules.md §3.1's `sim/systems`).
  *
  * One `SystemDef` whose body drives the `R-5.6` targeting service: it rebuilds
  * the `R-2.10` grid for the tick, then resolves each pending target request
@@ -20,11 +20,7 @@
  * invented here. An empty list is an idle tick, not a placeholder: the system
  * owns resolve-and-write, and there is simply nothing pending.
  *
- * **Hot-path discipline (`AGENTS.md` §4).** Two facts, stated precisely because
- * this comment previously claimed "targeting itself writes into a caller-owned
- * `CandidateBuffer` and result" while the body allocated both of them per tick —
- * a claim the code did not support, and the kind of comment a future auditor
- * would trust.
+ * **Hot-path discipline (`AGENTS.md` §4).** Two facts, stated precisely.
  *
  *  1. The **per-request** path allocates nothing: one `TargetingQuery` and one
  *     `CandidateBuffer`/result pair are created for the tick and then reused
@@ -199,10 +195,8 @@ function writeTarget(sim: Sim, index: number, handle: EntityHandle | null): void
 
   const resolved = handle ?? 0;
   // **Read single fields, never a whole row.** `get` builds a fresh object and
-  // fills every column, so `target.get(index)` was one allocation per resolving
-  // request per tick on this very line — it survived the first fix of the *write*
-  // half, and the round-6 counterfactual showed the guard test staying GREEN while
-  // it happened. Both halves must be allocation-free or neither is.
+  // fills every column, so `target.get(index)` would be one allocation per resolving
+  // request per tick. Both the read and the write half must be allocation-free.
   const occupied = target.has(index);
   const previousHandle = occupied ? target.field(index, "targetHandle") : undefined;
   const previousLock = occupied ? target.field(index, "lockedAt") : undefined;

@@ -16,7 +16,7 @@
  * (`02` §5.4's combat slice).
  *
  * **Per-world state.** Health records live in the world's own `Health` store
- * (`world.stores.byName.get("Health")`, built by `sim/bootstrap`; `02` line 745),
+ * (`world.stores.byName.get("Health")`, built by `sim/bootstrap`; `02` §7.4),
  * so `targeting-system`, `damage-system`, `collision-system` and `cleanup-system`
  * all reach **the same** store the `R-16.5` fold hashes. There is no per-system
  * `WeakMap`: one store set per world is what makes "the systems' health" and "the

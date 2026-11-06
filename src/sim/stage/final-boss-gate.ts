@@ -1,6 +1,6 @@
 /**
- * `sim/stage/final-boss-gate` — the final-boss trigger (`10` §3.2's
- * `sim/stage/final-boss-gate` row; `01` R-13.6; `07` §8.1's `FINAL_REGION` row).
+ * `sim/stage/final-boss-gate` — the final-boss trigger (`10` §3.1's
+ * `sim/stage`; `01` R-13.6; `07` §8.1's `FINAL_REGION` row).
  * Public export: {@link tickFinalGate}.
  *
  * **`R-13.6`, quoted.** *"The final boss encounter triggers only after the

@@ -5,4 +5,4 @@
 // `services/save/**`). No `services/sim-bridge/` exists (10 §2.3, LAY-1): the
 // projection push is at L5 `ui/sim-bridge/`.
 export {};
-export { SaveService, type SaveBoundary, type SettleResult } from "./save"; // one-line append pointing at the reserved M8 subtree above (owner-approved 2026-11-05)
+export { SaveService, type SaveBoundary, type SettleResult } from "./save"; // the M8 `services/save/**` subtree named above

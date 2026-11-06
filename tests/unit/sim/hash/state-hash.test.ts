@@ -77,9 +77,9 @@ function freshWorld(runSeed = 4242): World {
  * interpolation fields (`R-2.12`, `02` §7.4.1); `x`/`y`/`z`/`rotY` are hashed.
  *
  * The columns are the flat ones the real store owns (`sim/combat/transform-store`).
- * This fixture previously declared a `pos` column, which the fold cannot hash:
+ * A `pos` column would not work: the fold cannot hash it —
  * `stateHash` throws on a nested object field, so a 3-vector must be declared as
- * its sub-fields (`02` §7.4.1, amended at M7).
+ * its sub-fields (`02` §7.4.1).
  */
 function installTransform(world: World, index: number, x: number, prevX: number): void {
   const store = new SoAStore(["x", "y", "z", "rotY", "prevX", "prevZ", "prevRotY"]);
@@ -138,8 +138,7 @@ describe("sim/hash stateHash over R-16.5's domain", () => {
     // Asserted on the message *shape*, not on one field name. The fold reports the
     // first missing field it meets, so pinning `rotY` made this a claim about
     // declaration order — it passed only while `rotY` was reached first, and broke
-    // when the manifest legitimately gained `y`/`z` as folded columns (M7,
-    // `task-15` Seam 1). The rule requires the failure to be loud and to name the
+    // when the manifest legitimately gained `y`/`z` as folded columns. The rule requires the failure to be loud and to name the
     // missing field; which one is named first is not a design claim.
     const store = new SoAStore(["x"]);
     store.set(0, { x: 3 });

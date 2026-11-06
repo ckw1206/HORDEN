@@ -1,7 +1,7 @@
 /**
  * `sim/combat/health` — the health model, regen, shields, healing, invulnerability
- * and the death clock (`03-combat.md` §10, `10-modules.md` §3.3's
- * `sim/combat/health` row; `R-7.1`–`R-7.7`, `R-7.10`).
+ * and the death clock (`03-combat.md` §10, `10-modules.md` §3.1's
+ * `sim/combat`; `R-7.1`–`R-7.7`, `R-7.10`).
  *
  * **What this module owns.** One component's worth of damageable state —
  * `{ health, maxHealth, shield, shieldMax }` (`R-7.1`) plus the per-entity

@@ -1,6 +1,6 @@
 /**
- * `sim/world/ground` — the walkable-surface query of `R-2.5` (10-modules.md §3.2's
- * `sim/world/ground` row, `07` §4.1). Public export: `sampleGroundHeight`.
+ * `sim/world/ground` — the walkable-surface query of `R-2.5` (10-modules.md §3.1's
+ * `sim/world`, `07` §4.1). Public export: `sampleGroundHeight`.
  *
  * **The rule (`R-2.5`, quoted by ID).** Static geometry is either **ground**
  * (`y = 0`), **platform** (flat top at a defined `y ∈ [0, MAX_ELEVATION_M]`), or

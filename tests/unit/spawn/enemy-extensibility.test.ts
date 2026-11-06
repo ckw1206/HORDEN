@@ -136,7 +136,7 @@ describe("adding a 6th archetype needs no edit to any system (charter §2.4, 10 
   });
 
   it("keeps the shipped catalogue at five records (AGENTS.md §5)", () => {
-    // The fixture above is test-local. Nothing was added to the shipped
+    // The fixture above is test-local. Nothing is added to the shipped
     // catalogue, so no unrequested content exists in the game.
     expect(ENEMY_DEFS).toHaveLength(5);
     expect(enemyDefsById().has("fixture_brute")).toBe(false);

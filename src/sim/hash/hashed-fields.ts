@@ -122,7 +122,7 @@ export type WorldMemberPlacement =
       /**
        * The absolute world paths folded for this member, in fold order. A
        * group member (`run`) names its sub-fields here, so a sub-field is
-       * folded iff it is declared — the property F-3 asks for.
+       * folded iff it is declared — the property `02` §7.4.1 asks for.
        */
       readonly paths: readonly WorldFieldPath[];
       /**
@@ -224,9 +224,9 @@ export const WORLD_FIELD_PLACEMENT = {
       // `02` §7.4 step 3's fourth sub-field, `regionIndex` (`R-13`). The *name*
       // stays on the run group because the design declares it there, and the
       // *value* is read from its one owner — `StageFsm.regionIndex` — through the
-      // projection reader below. `RunState` no longer has the field: two
-      // fields holding one number is the defect `AGENTS.md` §1 names, so this is
-      // one-directional, with the stage machine as the owner.
+      // projection reader below. `RunState` has no such field: two fields holding
+      // one number is the defect `AGENTS.md` §1 names, so the stage machine is the
+      // only owner.
       ["run", "regionIndex"],
     ],
     /**
@@ -394,17 +394,13 @@ export type RunStateFieldPlacement =
  * the design's step-3 list names four sub-fields, not five (`14` §6: it is
  * reproduced from the tape, not hashed).
  *
- * **`regionIndex` is no longer a `RunState` field.** `02` §7.4 step 3's
- * fourth sub-field — `regionIndex` (`R-13`) — is still folded, and folded exactly
- * once: it is `StageFsm.regionIndex`, the stage machine's own index, folded at
- * `WORLD_FIELD_PLACEMENT.stage`. The `RunState` copy held the same number, was
- * written by nothing and read by nothing (measured: the only references in `src/`
- * were its declaration and this manifest), and two fields holding one number is
- * the defect `AGENTS.md` §1 names. The compile-time guard below is what made the
- * deletion *required* rather than optional: leaving the manifest row while
- * deleting the field fails this `satisfies`, and leaving the field while deleting
- * the row fails the step-3 equality check — so the resolution could not be
- * half-done.
+ * **`regionIndex` is not a `RunState` field.** `02` §7.4 step 3's
+ * fourth sub-field — `regionIndex` (`R-13`) — is folded exactly once: it is
+ * `StageFsm.regionIndex`, the stage machine's own index, folded at
+ * `WORLD_FIELD_PLACEMENT.stage`. A `RunState` copy would hold the same number, and
+ * two fields holding one number is the defect `AGENTS.md` §1 names. The
+ * compile-time guard below enforces it: a manifest row without a field fails this
+ * `satisfies`, and a field without a row fails the step-3 equality check.
  *
  * {@link RUN_STATE_PLACEMENT_COMPLETE} additionally asserts the manifest's hashed
  * path tails equal `WORLD_FIELD_PLACEMENT.run.paths`, so the declaration and the
@@ -830,13 +826,12 @@ export function hashedRowFieldsFor(store: StoreName): readonly string[] {
  * `movePhase`, `moveTicksLeft`, `moveTicksTotal`, `moveCooldowns`,
  * `selectedMoves`) each decide a later tick.
  *
- * Folding only the manifest's four leaves those ten **unhashed**, which is F1's
- * own defect one level down: two runs could diverge in the boss's health, enrage
+ * Folding only the manifest's four leaves those ten **unhashed**, which is the same
+ * silent-omission defect one level down: two runs could diverge in the boss's health, enrage
  * flag, timers or cooldown table while the replay hash still compared equal. The
  * row builder emits all fourteen precisely so the fold *can* read them; a
  * manifest-vs-row field-count mismatch is what
- * `tests/unit/sim/hash/boss-state-hash.test.ts`'s per-field test measures, and it
- * failed on exactly these ten before this function existed.
+ * `tests/unit/sim/hash/boss-state-hash.test.ts`'s per-field test measures.
  *
  * A store that is not listed in {@link STORE_EXTRA_ROW_FIELDS} folds exactly its
  * manifest fields; only a store whose design row is a **subset** of its

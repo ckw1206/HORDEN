@@ -11,8 +11,8 @@
  * applies `ELITE_STAT_MULT` before `R-11.6`). One home, read downward.
  *
  * **Why `content/balance`.** A balance number belongs to L1 `content`, not to
- * `sim`: `10` §3.2's L1 table lists `content/balance` as the owner of balance
- * constants mirroring `01-core-rules.md`, and `content/enemies/constants.ts`
+ * `sim`: `10` §2.1 puts balance tables in L1 `content` (`content/balance`,
+ * `10` §3.1), and `content/enemies/constants.ts`
  * already routes the enemy-model constants of `R-11.10` the same way while
  * explicitly handing these elite values to this module. Declaring them in `sim`
  * would be the same layer violation the archived draft committed with the spawn

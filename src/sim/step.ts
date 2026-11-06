@@ -4,10 +4,9 @@
  *
  * It exists as its own module rather than in `sim/bootstrap` because driving the
  * systems requires the `REGISTRY` **value** from `sim/systems/registry`, and
- * `sim/bootstrap` may not import `sim/systems` (`10` §3.2's dependency table
- * gives `sim/bootstrap` only `content/` and `sim/session`; importing the registry
+ * `sim/bootstrap` must not import `sim/systems` (importing the registry
  * would close the `bootstrap → registry → systems → bootstrap` cycle `IR-8`
- * forbids). This module sits above both: it imports `type Sim` from `bootstrap`
+ * (`10` §5) forbids). This module sits above both: it imports `type Sim` from `bootstrap`
  * and `REGISTRY` from `systems/registry`, and nothing imports it but the
  * `sim/index` barrel — acyclic by construction.
  *

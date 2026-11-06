@@ -70,7 +70,7 @@ function aiRecordCount(h: SimHarness): number {
   return aiRecordsFor(h.sim.world).filter(Boolean).length;
 }
 
-describe("task-15 Seam 2 — every live enemy has an AI record", () => {
+describe("spawn drain — every live enemy has an AI record", () => {
   it("the acceptance test: AI records equal the live enemy count in a live run", () => {
     // Drive the real tick until the director has produced a population. 400 ticks
     // is the budget `spawn-drain.test.ts` already uses to reach a first spawn, and
@@ -163,12 +163,12 @@ describe("task-15 Seam 2 — every live enemy has an AI record", () => {
   });
 
   it("COUNTERFACTUAL: the drain is what creates the records, not the tick alone", () => {
-    // The discriminating experiment, and the reason this file is Seam 2's and not
-    // Seam 1's.
+    // The discriminating experiment: it separates "the drain attaches an AI record"
+    // from "entities merely exist".
     //
-    //   HYPOTHESIS A (Seam 2 landed): realising requests through the production
-    //     drain creates one AI record per entity.
-    //   HYPOTHESIS B (Seam 2 absent — the measured base `08a3db8` state): entities
+    //   HYPOTHESIS A (the drain calls `attachEnemy`): realising requests through the
+    //     production drain creates one AI record per entity.
+    //   HYPOTHESIS B (the drain omits the attach): entities
     //     appear with an `Enemy` row and NO AI record. Expected value under B is a
     //     positive live count with ZERO records, which cannot coincide with A's
     //     equality.
@@ -204,7 +204,7 @@ describe("task-15 Seam 2 — every live enemy has an AI record", () => {
     expect(liveEnemyCount(h) - before, "two requests must become two live enemies").toBe(2);
     expect(
       aiRecordCount(h) - recordsBefore,
-      "and the same drain call must create exactly two AI records — this is Seam 2",
+      "and the same drain call must create exactly two AI records — the drain's attach step",
     ).toBe(2);
   });
 });

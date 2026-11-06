@@ -13,8 +13,8 @@
  * §6's earned lesson).
  *
  * Imports go through the module barrel `@/sim/stage` (IA-1: cross-module imports
- * terminate at a barrel), so these tests also hold the public surface to `10`
- * §3.2's export list.
+ * terminate at a barrel), so these tests also hold the public surface to the barrel's
+ * export list (`10` §4.1).
  */
 
 import { describe, expect, it } from "vitest";

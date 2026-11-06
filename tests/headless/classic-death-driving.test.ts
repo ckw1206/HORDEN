@@ -1,8 +1,9 @@
 /**
- * Headless **Classic death driving** — `M7.5-fix-a`'s acceptance observable.
+ * Headless **Classic death driving** — the acceptance observable for `R-1.11(b)`.
  *
- * Live driving measured the defect this change
- * closes, in a real driven Classic run:
+ * Live driving of a real Classic run exposes the defect this test guards
+ * against, if the run-termination predicate consults the `Player` row before the
+ * latch:
  *
  * | tick | event |
  * |---|---|
@@ -12,11 +13,11 @@
  *
  * `R-7.6`'s despawn (24 ticks) lands **48 ticks before** `R-7.8`'s lockout (72
  * ticks) expires, and the predicate consulted the row before the latch — so every
- * death, every seed, left the run alive. The fix (`sim/session/run-termination`'s
- * `playerDeathTick`) reads the latch first, so the answer comes from the record,
+ * death, every seed, left the run alive. `sim/session/run-termination`'s
+ * `playerDeathTick` therefore reads the latch first, so the answer comes from the record,
  * not from a handle that no longer exists.
  *
- * ## What this file proves that the old suite could not
+ * ## What this file proves
  *
  * A **real driven Classic run** — fixture content, the sanctioned `campaignTape`
  * input seam (never a state write), seed `0xc1a5_51c0`, the same basis
@@ -31,13 +32,11 @@
  *
  * ## Non-vacuity
  *
- * The same mutation study applies: the fix
- * was re-mutated (row guard restored ahead of the latch read), the file was read
- * back from disk, and this test was re-run — see the `M7.5-fix-a` report. The
- * unit-level twin in `tests/unit/session/run-termination.test.ts` was shown to
- * fail under that mutation; before the fix this file's assertions were
- * unreachable on ANY seed (the trace above), which is the strongest negative
- * direction this tree can offer.
+ * The mutation that restores the row guard ahead of the
+ * latch read makes this test fail; the unit-level twin in
+ * `tests/unit/session/run-termination.test.ts` fails under it too. Under that
+ * mutation this file's assertions are unreachable on ANY seed (the trace above),
+ * which is the strongest negative direction this tree can offer.
  */
 
 import { describe, it, expect } from "vitest";
@@ -104,7 +103,7 @@ describe("M7.5-fix-a — player death terminates a driven Classic run (R-1.11(b)
 
       // --- phase 2: inside the lockout the run must still be running, EVERY tick,
       // right up to death + 71. The despawn (`Player` store → 0 rows at +24) lands
-      // inside this window: it is exactly the window the old guard answered `null`
+      // inside this window: it is exactly the window a row-first guard answers `null`
       // in, so the row must be gone here while the phase says RUNNING.
       while (h.sim.world.tick < deathTick + PLAYER_DEATH_LOCKOUT_TICKS - 1) {
         h.step(1, tape);

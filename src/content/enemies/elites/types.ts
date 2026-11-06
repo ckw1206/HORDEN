@@ -1,8 +1,8 @@
 /**
  * `content/enemies/elites/types` — the `EliteDef` record (`06` §6.1, `R-11.20`).
  *
- * **Why this type is declared here and not in `../types.ts`.** `10` §3.2 names
- * `content/enemies` the owner of *both* `EnemyDef` and `EliteDef`, and
+ * **Why this type is declared here and not in `../types.ts`.** `content/enemies`
+ * (`10` §3.1) owns *both* `EnemyDef` and `EliteDef`, and
  * `../index.ts` says the elite records live *"under `content/enemies/elites/`"*.
  * `../types.ts` declares `EnemyDef` and its nested
  * shapes and has its own owner, so appending `EliteDef` there would widen

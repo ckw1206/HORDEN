@@ -1,6 +1,6 @@
 /**
  * `tests/save/format/canonical.test.ts` — JCS per RFC 8785, the §4.2
- * canonical encoding per the coordinator's ruling of 2026-11-04.
+ * canonical encoding.
  *
  * Every expectation here is transcribed from the fetched RFC text
  * (https://www.rfc-editor.org/rfc/rfc8785.txt — §3.2.1–
@@ -249,7 +249,7 @@ describe("RFC 8785 Appendix B number serialization samples", () => {
   });
 
   it("the §4.2 'integers' property: integer-valued doubles render without a fraction", () => {
-    // Ruling on the §4.3 example: `12-save.md` shows display-form 612.0;
+    // The §4.3 example: `12-save.md` shows display-form 612.0;
     // its canonical serialization is 612 (verified here, not assumed).
     expect(canonicalJSONString(612.0)).toBe("612");
     expect(canonicalJSONString(0.0)).toBe("0");
@@ -259,7 +259,7 @@ describe("RFC 8785 Appendix B number serialization samples", () => {
 
 /* ------------------------------------------------------------------ *
  * 4. Mandated error paths — loud throws (§3.2.2.2/§3.2.2.3 notes,      *
- *    I-JSON input constraint per RFC §1, coordinator ruling)           *
+ *    I-JSON input constraint per RFC §1)                               *
  * ------------------------------------------------------------------ */
 
 /** A save-doc-shaped class instance: state in a field, no own enumerable… no
@@ -352,18 +352,16 @@ describe("canonical throws at every spec-mandated error path", () => {
     // not enough, because a mis-rooted path is a diagnostics defect that still
     // throws.
     //
-    // MEASURED, both breaks RUN on the src (restored + `diff -q` after):
-    //   • dropping the key from a child path (`serialize(child, path)`) → the
-    //     whole depth-1 error TABLE stayed GREEN (21 arms, every one passing)
-    //     while only the nested arms reddened — the finding stated: the table
-    //     cannot see a path defect, because at depth 1 the child's path and the
-    //     parent's differ only by the key it just lost.
+    // What each break of the path construction shows:
+    //   • dropping the key from a child path (`serialize(child, path)`) leaves
+    //     the whole depth-1 error TABLE green (every arm passing) while only the
+    //     nested arms go red: the table cannot see a path defect, because at
+    //     depth 1 the child's path and the parent's differ only by the key it
+    //     just lost.
     //   • dropping the index from an element path (`serialize(element, path)`)
-    //     → exactly ONE arm reddened, and it was this block's single arm. No
-    //     test in this file before this round could see an array-element path
-    //     defect at all. That is also why P15-h split the block: the break was
-    //     attributable to the block, not to the crossing — after the split the
-    //     same break was RE-RUN (see the arm comment in the array rows below).
+    //     reddens only the array-crossing arms. That is why the block is one
+    //     named arm per crossing: the break is attributable to the crossing,
+    //     not to the block (see the arm comment in the array rows below).
     const holeInNestedArray: unknown[] = [1];
     delete holeInNestedArray[0];
     // One NAMED arm per crossing: `it.each` makes each row its own test, so a
@@ -383,15 +381,14 @@ describe("canonical throws at every spec-mandated error path", () => {
         expectedPath: "$[0].\udc00 (property name)",
       },
       {
-        // RE-MEASURED after the split (2026-11-05, restored + `diff -q` after):
-        // dropping the index from an element path — `serialize(element,
+        // Dropping the index from an element path — `serialize(element,
         // \`${path}[${i}]\`) → `serialize(element, path)` at canonical.ts —
         // reddens **6 named arms** (every row whose path crosses an array: this
         // one, the surrogate-name-in-element row above it, and the three rows
         // below) and leaves the two pure-object rows GREEN, the control arm
         // GREEN, and the FULL-root-path arm GREEN: 6 failed | 72 passed (78).
-        // Before the split the same break could only say "the crossings block";
-        // the whole point of the split is that it now says which crossings.
+        // One arm per crossing means that break names which crossings failed,
+        // rather than reporting a single "crossings block" failure.
         name: "exotic Date as an array element",
         value: { stages: [new Date(1793000000000)] },
         expectedPath: "$.stages[0]",
@@ -624,12 +621,9 @@ describe("§4.2 gate: single-field mutation enumeration over the §5 grammar", (
       ],
       ["lastSettledRunId", (d) => (d.lastSettledRunId += 1)],
     ];
-    // 21, not the 19 pinned before this round: the progress/stages row moved
-    // from 1 to 3 (new map key + the two D5 leaves of `12-save.md`).
-    // SettingsDoc (3) and CharacterDoc (4) keep their pins — both are flat
-    // records whose every declared field already had its own mutator — and a
-    // grep over src/ and tests/ for this enumeration's count found no other
-    // aggregate citing 19 (only this test's own title and pin).
+    // 21: the progress/stages row covers 3 paths (new map key + the two D5
+    // leaves of `12-save.md`). SettingsDoc (3) and CharacterDoc (4) are flat
+    // records whose every declared field has its own mutator.
     expect(mutators).toHaveLength(21); // the §5.3 default profile has exactly 21 field paths
     enumeration(BASE_PROFILE, "ProfileDoc", mutators);
   });

@@ -1,5 +1,5 @@
 /**
- * M8 GATE SUITE (T6b) — the durability arms of the roadmap exit gate.
+ * M8 GATE SUITE — the durability arms of the roadmap exit gate.
  *
  * CONTRACT (`15-roadmap.md` §5 M8; table row VERBATIM): "**Essence
  * survives reload**; a v1 fixture migrates forward to the current version"
@@ -91,11 +91,10 @@ describe("M8 gate — Essence survives reload", () => {
     } finally {
       spy.restore();
     }
-    // BREAK-DEMO (harness-level, RUN 2026-11-05): a DEMO-only re-plant of the
-    // UNBANKED golden payload (valid digest) between the settle and the
-    // reload — the "essence did not survive the bytes" hypothesis → RED at
-    // `expected 742 to be 767` on the reloaded balance pin (the raw-bytes
-    // pin is the second net); restored → GREEN.
+    // Mutation check: re-planting the UNBANKED golden payload (valid digest)
+    // between the settle and the reload — the "essence did not survive the
+    // bytes" hypothesis — fails the reloaded balance pin with `expected 742 to
+    // be 767` (the raw-bytes pin is the second net).
   });
 });
 

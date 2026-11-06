@@ -61,8 +61,8 @@
  * totalRuns` — which a single-record validator cannot see; the F4
  * newer-refusal and F5 gap handling (the loader consumes `planSteps` from
  * `migrations/index.ts`). `CharacterDoc` is the four-field §5.1 shape
- * (`12-save.md`) per the coordinator's ruling; the F-1 dispute
- * recorded at `types.ts` stays open and is not re-opened here.
+ * (`12-save.md`); the open field-list question
+ * recorded at `CharacterDoc` in `types.ts` is not settled here.
  */
 
 import { defaultCharacter, defaultProfile, defaultSettings } from "./defaults";
@@ -867,9 +867,8 @@ export function validateSettingsDoc(raw: unknown): SaveValidationOutcome<Setting
 const CHARACTER_DECLARED = ["bestRunScore", "bestSurvivalTimeS", "runsCompleted", "tier"] as const;
 
 /**
- * D8 validator — per-record, the four-field §5.1 shape (`12-save.md`)
- * per the coordinator's ruling; the F-1 dispute lives in `types.ts`
- * and is not re-opened here. §6.10 scopes F3 for this store to "repair-with-
+ * D8 validator — per-record, the four-field §5.1 shape (`12-save.md`);
+ * the open field-list question lives at `CharacterDoc` in `types.ts` and is not settled here. §6.10 scopes F3 for this store to "repair-with-
  * defaults per field (§7.4): clamp, default, drop" and "a bad character
  * record does not take the account with it" : this validator
  * repairs field-by-field and rejects only a structurally-not-a-record

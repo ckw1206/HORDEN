@@ -1,15 +1,13 @@
 /**
  * `sim/progression/run-result` — the immutable terminal payload a run produces
- * (`10-modules.md`, `10` §3.2's `sim/progression/run-result` row: *"Immutable
- * `RunResult` payload"*, exports `RunResult`, `buildRunResult`; rule IDs
- * `01` R-1.11, R-1.13, R-1.15, R-15.4).
+ * (`10-modules.md` §3.1's `sim/progression`; exports `RunResult`,
+ * `buildRunResult`; rule IDs `01` R-1.11, R-1.13, R-1.15, R-15.4).
  *
- * **The gap this closes.** `10` §3.2 line 386 and the module tree at `10`
- * both name this file as the owner of `RunResult`/`buildRunResult`, and it did
- * not exist. `05-progression-meta.md` §6 declares the payload's shape in full,
+ * **What this file is for.** It owns `RunResult`/`buildRunResult`
+ * (`10` §3.1's `sim/progression`). `05-progression-meta.md` §6 declares the payload's shape in full,
  * `02` §8.2's `RunEnded` marks the run's end, and `12-save.md`'s settle
- * transaction consumes the payload — but nothing in the tree could construct one,
- * so a replay had nothing terminal to end with.
+ * transaction consumes the payload; this module is what constructs one, so a
+ * replay has something terminal to end with.
  *
  * ## The vocabulary question, and the option taken (i)
  *
@@ -44,15 +42,11 @@
  * members, so a fourth member added to the field is a compile error here rather
  * than a silent fallthrough.
  *
- * **The remaining divergence is recorded as a doc-amendment item, not shipped as
- * a code comment.** `RunState.outcome` still says `"won" | "lost"` while
- * `R-1.11` says `victory`/`failure`; the field's *type declaration* is the one
- * place the two disagree, and the amendment that reconciles it — retyping the
- * field to {@link RunOutcome} and deleting {@link RULEBOOK_OUTCOME} — belongs to
- * the coordinator, because `AGENTS.md` §1 gives the rulebook one owner and
- * `src/sim/bootstrap.ts` is not this change's to retype when a smaller
- * reversible option exists (`AGENTS.md` §8). It is recorded as
- * a doc-amendment item.
+ * **The remaining divergence is the field's type declaration.**
+ * `RunState.outcome` says `"won" | "lost"` while `R-1.11` says
+ * `victory`/`failure`. Retyping the field to {@link RunOutcome} and deleting
+ * {@link RULEBOOK_OUTCOME} would reconcile it; translating at the boundary is the
+ * smaller reversible option (`AGENTS.md` §8).
  *
  * `stage-system.ts` is the **anti-pattern this avoids**: it ships the
  * same divergence as a prose comment beside a `sim.world.run.outcome = "won"`
@@ -66,9 +60,8 @@
  *   returns a frozen payload; the run's end is the session FSM's
  *   (`R-1.14` — *"transitions are the only way state changes"*), driven by
  *   `sim/systems/run-termination-system`.
- * - **It does not invent an Essence ledger.** `10` names
- *   `sim/progression/essence-ledger` as `run-result`'s dependency and **that
- *   module does not exist**. §6's `essenceBySource`/`essenceEarned` are therefore
+ * - **It does not invent an Essence ledger.** There is no
+ *   `sim/progression/essence-ledger` module. §6's `essenceBySource`/`essenceEarned` are therefore
  *   reported as a **named seam**: the fields are present and typed, sourced from
  *   the one Essence value the tree actually banks (`RunProgression.essenceEarned`,
  *   `R-15.4`), and the per-source split is carried as a **single `run` row** with
@@ -192,9 +185,9 @@ export function runOutcomeFor(
  * `05` §7.2 names five sources: `kill`, `region_clear`, `skip`, `xp_cap`,
  * `run_complete`, plus Survival's `survival_score`. Only `run` is backed by a real
  * bank in this tree — `RunProgression.essenceEarned`, written by
- * `awardXp`'s cap conversion and by the `R-9.10` skip. `10` names
- * `sim/progression/essence-ledger` as the module that would carry the per-source
- * split, and **it does not exist**; `stage-system.ts` already carries
+ * `awardXp`'s cap conversion and by the `R-9.10` skip. No
+ * `sim/progression/essence-ledger` module carries the per-source
+ * split; `stage-system.ts` already carries
  * `outcome.essenceBanked` unspent rather than inventing a ledger, and that refusal
  * is correct.
  *
@@ -218,7 +211,7 @@ export interface EssenceBySource {
 }
 
 /**
- * `05` §6 / `10` — the immutable terminal payload of one run.
+ * `05` §6 / `10` §3.1 — the immutable terminal payload of one run.
  *
  * Field-for-field `05` §6's interface, with the three deviations that file cannot
  * see stated at their own fields rather than only here:

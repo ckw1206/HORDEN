@@ -1,5 +1,5 @@
 /**
- * `core/time` — tick constants and conversion (10-modules.md §3.2).
+ * `core/time` — tick constants and conversion (10-modules.md §3.1).
  * The tick rate is derived from R-1.1; the value lives here, never restated.
  */
 

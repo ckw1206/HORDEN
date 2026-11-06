@@ -1,6 +1,6 @@
 /**
  * `sim/systems/movement-system` — the registered `PlayerMovementSystem`
- * (`02` §5.3 row 3, §5.4; `10` §3.2's `sim/systems/movement-system` row).
+ * (`02` §5.3 row 3, §5.4; `10` §3.1's `sim/systems`).
  *
  * One `SystemDef` whose body is the **only writer of the player position** in the
  * tree. `RunProgression.playerX/playerY/playerZ` is initialised to the origin,

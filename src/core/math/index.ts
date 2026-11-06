@@ -1,15 +1,15 @@
 /**
  * `core/math` — vector/scalar math, clamps, capsule/AABB primitives
- * (10-modules.md §3.2). Pure helpers only; no gameplay.
+ * (10-modules.md §3.1). Pure helpers only; no gameplay.
  */
 
-/** 2-component vector (`10` §3.2 exports `Vec2`). */
+/** 2-component vector (`10` §3.1: `core/math` owns `Vec2`/`Vec3`). */
 export interface Vec2 {
   x: number;
   y: number;
 }
 
-/** 3-component vector (`10` §3.2 exports `Vec3`). */
+/** 3-component vector (`10` §3.1). */
 export interface Vec3 {
   x: number;
   y: number;

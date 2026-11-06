@@ -2,8 +2,8 @@
  * `sim/combat/status-store` — the per-world map from an entity handle to its
  * `StatusContainer` (`R-8.1`). It lives in `sim/combat/**` so the
  * `StatusEffectSystem` (`sim/systems/**`) stays a thin SystemDef, matching the
- * `10` §2.3 L2 split ("logic in `sim/combat/`, one registered-system file per
- * system in `sim/systems/`").
+ * layout of `10` §3.1 (logic in `sim/combat/`, one registered-system file per
+ * system in `sim/systems/`).
  *
  * **Determinism (`AGENTS.md` §4, R-16.4).** The store holds its containers in a
  * plain array kept in **ascending entity index order**, never a `Map`/`Set`
@@ -55,8 +55,8 @@ export class StatusStore {
 
   /**
    * Release an entity's container entirely, so a recycled slot starts clean
-   * (`R-7.7`, `R-8.1`; T34 finding: entity A's Burn/Poison/Slow survived
-   * despawn and were inherited by the next entity in A's slot). A no-op when the
+   * (`R-7.7`, `R-8.1`): otherwise one entity's Burn/Poison/Slow survives
+   * despawn and is inherited by the next entity in its slot. A no-op when the
    * entity carries no container. Called from the same place the health record is
    * unlinked — `CleanupSystem.finalizeDying` — so every per-entity store releases
    * on the same despawn boundary.

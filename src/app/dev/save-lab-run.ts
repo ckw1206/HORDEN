@@ -54,7 +54,7 @@ import { buildFixtureSim, type DevFixture } from "./fixture-loader";
  * The creature both lab runs start as, and the key the guest settle names for
  * D8 (`12-save.md` §2.9.1's `characters[charId]`).
  *
- * **Why the caller names it (`12` F-7, escalated).** `RunResult` carries no
+ * **Why the caller names it.** `RunResult` carries no
  * creature id — `05` §6's payload fields name none, and 05 Deferred Q-5.O
  * records that "the
  * settle path cannot yet name which creature a run used, and D8's key needs

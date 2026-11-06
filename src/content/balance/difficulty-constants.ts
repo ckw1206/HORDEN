@@ -6,8 +6,8 @@
  * setting multipliers, and the `[DIFFICULTY_MIN, DIFFICULTY_MAX]` clamp. The
  * formula that reads them lives in `sim/spawn/difficulty.ts` (`R-13.3`: there is
  * exactly one `D` in the repo), but the *weights* are balance data and belong to
- * L1 `content`, per `10` §3.2's L1 table listing `content/balance` as the owner
- * of balance constants mirroring `01-core-rules.md`. Keeping the values here is
+ * L1 `content` (`10` §2.1 puts balance tables in L1; `content/balance` is that
+ * module, `10` §3.1). Keeping the values here is
  * what lets `sim` read them downward without carrying content numbers
  * (`AGENTS.md` §3).
  *

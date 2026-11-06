@@ -1,6 +1,6 @@
 /**
  * `sim/abilities/ability-system` — the registered `AbilitySystem` (`02` §5.3
- * row 7; `10-modules.md` §3.2's `sim/systems/ability-system` row).
+ * row 7; `10-modules.md` §3.1, L2).
  *
  * One `SystemDef` whose body walks the run's ability slots each tick and decides
  * which abilities fire. The decision logic lives in `sim/abilities/firing` and
@@ -62,13 +62,12 @@ import { idx } from "@/core/ecs";
  */
 const ABILITY_BY_ID: ReadonlyMap<string, AbilityDef> = abilityDefsById(ABILITY_DEFS);
 
-// `task-15` Seam 4 moved the two `slots`-row accessors into `./slots`, the leaf
-// that owns the row's type. They are re-exported here so every existing consumer
-// of this module keeps working unchanged (`10` §4.1: the public entrypoint is
-// stable). The move is what breaks the `bootstrap → start-loadout-caller →
-// loadout → sim/abilities/ability-system → sim/bootstrap` cycle: this module
-// imports `Sim`, so a consumer of the accessor that must not reach `bootstrap`
-// cannot import it from here.
+// The two `slots`-row accessors live in `./slots`, the leaf that owns the row's
+// type, and are re-exported here so the public entrypoint stays stable (`10`
+// §4.1). The split is what keeps the `bootstrap → start-loadout-caller →
+// loadout → sim/abilities/ability-system → sim/bootstrap` path acyclic: this
+// module imports `Sim`, so a consumer of the accessor that must not reach
+// `bootstrap` cannot import it from here.
 export { abilitySlotsFor, setAbilitySlots } from "./slots";
 export type { AbilitySlotsWorldSlice } from "./slots";
 
@@ -128,9 +127,9 @@ export const AbilitySystem: SystemDef = {
     // targeting pass (order 6) can resolve a handle and write it into the `Target`
     // store this system reads on the NEXT tick. The request channel is
     // `sim.targetRequests` — `02` §5.3 rows 6/7 and `targeting-system`'s own
-    // docstring name this system as its filler, and before this change **nothing
-    // pushed a request and no `Target` store existed**, so `R-5.6` could never
-    // resolve and `planFires` saw no target on any tick.
+    // docstring name this system as its filler: without these pushes no request would
+    // reach the `Target` store, so `R-5.6` could never resolve and `planFires`
+    // would see no target on any tick.
     //
     // Note the ordering consequence, which is `02` §5.3's and not a defect: this
     // system runs at 700, *after* targeting at 600, so a request enqueued here is

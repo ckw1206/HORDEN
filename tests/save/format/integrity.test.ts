@@ -4,7 +4,7 @@
  * oracle (AGENTS §6: enumerations, both directions, no fabricated
  * expectations).
  *
- * **External vectors — primary sources (verified 2026-11-04, not relayed):**
+ * **External vectors — primary sources:**
  * - The FNV reference page — https://www.isthe.com/chongo/tech/comp/fnv/ —
  *   lists in its "FNV source" section: "test_fnv.c — (FNV test vectors) …
  *   The test_fnv.c file contains validated test vectors."
@@ -20,7 +20,7 @@
  * The vectors are defined over BYTE strings; `asciiBytes` builds exactly the
  * ASCII byte string each published text stands for, so no Unicode encoding
  * choice is smuggled in — the payload→bytes encoding is owned by
- * `canonical.ts`, whose byte form is RULED 2026-11-04 as RFC 8785 (JCS) — see
+ * `canonical.ts`, whose byte form is RFC 8785 (JCS) — see the
  * canonical.ts header; nothing in this test pre-decides it.
  *
  * `12` §4.3's example `integrity.value` strings ("9f2c41ab77de0031",

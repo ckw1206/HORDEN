@@ -12,8 +12,8 @@
  * derived from them.
  *
  * **Input contract: bytes, not payloads.** FNV-1a consumes octets; the
- * payload→octets decision is owned by `canonical.ts`, whose encoding was
- * RULED by the coordinator on 2026-11-04: **RFC 8785 (JCS)** — its §3.2.3
+ * payload→octets decision is owned by `canonical.ts`, whose encoding is
+ * **RFC 8785 (JCS)** — its §3.2.3
  * supplies the "deterministic key order" and its §3.2.2.3 the "integers
  * where integers are declared" that §4.2 (`12-save.md`) pins, and its
  * §3.2.4 fixes the byte form as UTF-8 (not the sim's UTF-16 fold). This
@@ -38,7 +38,7 @@
  * `Math.random`, no key-order iteration. The constants are public-domain
  * algorithm parameters, not gameplay numbers with an `R-*` owner.
  *
- * Algorithm parameters verified against primary sources (2026-11-04):
+ * Algorithm parameters, from primary sources:
  * - FNV-1a 64-bit offset basis `0xcbf29ce484222325` and prime
  *   `0x100000001b3`, and the FNV-1a octet order (XOR, then multiply):
  *   https://en.wikipedia.org/wiki/Fowler%E2%80%93Noll%E2%80%93Vo_hash_function

@@ -57,8 +57,8 @@ export const APPLIED_COUNT_FOLD = recordFoldFor<AppliedUpgradeCount>()(["id", "c
 });
 
 /**
- * The `OrbState` fold (`R-9.2`): `value`, `magnetState`, `x`, `y`, `z`, matching
- * the old hand-written list. The orb list decides the next tick's collection.
+ * The `OrbState` fold (`R-9.2`): `value`, `magnetState`, `x`, `y`, `z`, in that
+ * declared order. The orb list decides the next tick's collection.
  */
 export const ORB_FOLD = recordFoldFor<OrbState>()(["value", "magnetState", "x", "y", "z"], {
   value: { hashed: true, read: (orb: OrbState) => orb.value },
@@ -80,7 +80,7 @@ export const ORB_FOLD = recordFoldFor<OrbState>()(["value", "magnetState", "x", 
  * Each read goes through the class's public surface: `defId`/`slotIndex` are
  * `readonly` fields, `level`/`evolved`/`cooldownRemainingTicks` are getters over
  * `#`-private state. `foldSlot` folds the resulting values in `order`, so the
- * projection is byte-identical to the old hand-written reads.
+ * projection is byte-identical to reading each field directly.
  *
  * **Every key of the class is classified** (`keyof AbilityInstance` includes its
  * methods, so they carry an exclusion with a reason rather than being silently

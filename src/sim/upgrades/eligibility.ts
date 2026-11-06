@@ -63,8 +63,8 @@ export interface OfferInput {
   /**
    * The `fortune` stat (`R-10.4`), default 0. Optional because `OfferInput`'s
    * other fields are all `R-10.6` inputs and a caller that generates a screen
-   * without fortune ('s tests, or a future default) may omit it; `05` §5.4
-   * owns the stat's computation and T45 supplies it.
+   * without fortune (a test, or a default) may omit it; `05` §5.4
+   * owns the stat's computation.
    */
   readonly fortune?: number;
 }

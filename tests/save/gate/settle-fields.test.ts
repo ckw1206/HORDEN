@@ -24,7 +24,7 @@
  * fixture. Every sentinel value is distinct, so a fold that copies the right
  * NUMBER of keys but the wrong ones cannot pass either.
  *
- * Discrimination (§6), run 2026-11-05 — see the footer of each test.
+ * Discrimination (§6) — see the footer of each test.
  */
 
 import { describe, expect, it } from "vitest";
@@ -128,15 +128,14 @@ describe("M8 gate — the profile folds emit EXACTLY the declared field set", ()
     expect(doc.metaUpgrades.levels).toStrictEqual(profile.metaUpgrades.levels);
     expect(doc.progress.stages).toStrictEqual(profile.progress.stages);
     expect(doc.achievements).toStrictEqual({});
-    // BREAK-DEMO (SRC-level, RUN 2026-11-05): `achievements` DELETED from
-    // `settle.ts`'s fold literal (`settle.ts`) → this arm went RED —
+    // Source-level mutation check: deleting `achievements` from
+    // `settle.ts`'s fold literal fails this arm —
     // `settle: expected [ Array(6) ] to strictly equal [ 'achievements',
-    // 'currency', …(5) ]` — while the control arm and the purchase arm stayed
-    // GREEN. The same break also reddened `round-trip.test.ts` (the new
+    // 'currency', …(5) ]` — while the control arm and the purchase arm stay
+    // green. The same break also reddens `round-trip.test.ts` (the
     // PROFILE_DECLARED pin + the pinned digest) and `durability.test.ts` (the
     // reload reads `repaired`, not `loaded`) — but those catch it as
-    // AFTERTHEFT damage to the record; this arm names the fold. Restored from
-    // the per-item copy and byte-compared (`diff`) → GREEN, 12/12 gate.
+    // AFTERTHEFT damage to the record; this arm names the fold.
   });
 
   it("applyPurchase: the purchased document carries every declared field too (meta.ts fold)", () => {
@@ -152,11 +151,11 @@ describe("M8 gate — the profile folds emit EXACTLY the declared field set", ()
     expect(result.doc.metaUpgrades.levels.agility).toBe(4);
     expect(result.doc.unlocks.ownedCreatureIds).toStrictEqual(["aquafin", "emberling"]);
     expect(result.doc.progress.stages).toStrictEqual(profile.progress.stages);
-    // BREAK-DEMO (SRC-level, RUN 2026-11-05): the same deletion applied to
-    // `meta.ts`'s fold literal (`meta.ts`) instead → THIS arm went RED
+    // Source-level mutation check: the same deletion applied to
+    // `meta.ts`'s fold literal instead fails THIS arm
     // — `purchase: expected [ Array(6) ] to strictly equal [ 'achievements',
-    // 'currency', …(5) ]` — while the settle arm stayed GREEN (the two folds
+    // 'currency', …(5) ]` — while the settle arm stays green (the two folds
     // are covered independently, as they must be: one is not the other's
-    // regression net). Restored and byte-compared → GREEN.
+    // regression net).
   });
 });

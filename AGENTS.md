@@ -104,6 +104,7 @@ Changing one file must not break the game.
   change. Design docs state the current rule only, with no dated correction annotations.
 - **Comments explain the code, not its history:** no ticket, task, milestone or round narration
   and no line-number citations in comments; cite a rule ID or doc section. Git holds history.
+  Enforced by `horden/no-history-comments` in `pnpm run lint`.
   Runtime `rule:` strings asserted by tests are data and stay.
 
 ## 6. Verification and honesty

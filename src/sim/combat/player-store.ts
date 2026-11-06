@@ -63,7 +63,7 @@ export type PlayerRow = Record<(typeof PLAYER_STORE_FIELDS)[number], number>;
  * The `Player` store (`02` §4.4). One instance per world, built into
  * `world.stores.byName` by `createM2ComponentStores`, so the player bootstrap and
  * the `R-16.5` fold read **the same** instance — no component store is invisible
- * to the hash (`02` line 745).
+ * to the hash (`02` §7.4).
  *
  * Entity-index keyed, so a freed slot must release it (`R-7.7`, `R-8.1`):
  * otherwise a recycled slot inherits the player's controller/dash state. The

@@ -1,5 +1,5 @@
-// The determinism-lint negative control for `src/services/clock/**` (M0.5-6,
-// AGENTS.md §3 "a rule with no check is a rule that will be dropped silently").
+// The determinism-lint negative control for `src/services/clock/**`
+// (AGENTS.md §3 "a rule with no check is a rule that will be dropped silently").
 //
 // `src/services/clock/sim-loop.ts` is the L3 module that drives the simulation,
 // so it is the one place `R-16.3` most needs enforcing -- yet `.eslintrc.cjs`
@@ -30,11 +30,11 @@ afterEach(() => {
 
 // `withPlantLock` serialises this file against `negative.test.ts`: the clean run
 // below lints the *whole* `src/` tree, so it must not overlap another worker's
-// fixture (M0.5-7's `ENOENT` race). Both planting controls now scope their clean
-// run to all of `src/` -- the asymmetry the brief called out is gone.
+// fixture (an `ENOENT` race on a file another control planted). Both planting
+// controls scope their clean run to all of `src/`.
 //
 // Timeout: the whole-project `eslint src/` was measured at ~1.1 s warm, but this
-// test also waits on the shared plant lock. Measured 2026-10-31 with
+// test also waits on the shared plant lock. Measured with
 // `PLANT_LOCK_DEBUG` instrumentation over a full `pnpm run test` run, the
 // serialised wait reached **6102 ms** -- past the 5000 ms default. The wait is
 // deliberate and bounded (the rule property is independent of parallelism), so

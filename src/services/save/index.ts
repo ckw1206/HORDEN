@@ -5,7 +5,7 @@
  * types, the player-facing §7.3 lines (the SURFACE that displays them is
  * `08`'s — H-12.a), and the doc types consumers read. `idb`/`storage`
  * internals are deliberately NOT re-exported (the §13.1 seam: "Nothing above
- * services/save imports `idb` directly"; F-3).
+ * services/save imports `idb` directly").
  */
 
 export {

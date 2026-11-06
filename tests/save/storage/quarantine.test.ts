@@ -258,7 +258,7 @@ describe("quarantineList — per-axis refusal: ONE illegal field per planted ent
     // and the `got` diagnostic must say exactly that. Alone this
     // no-own-props variant cannot discriminate the clause, because with
     // that clause deleted the conjunction still refuses it on the field-type
-    // clauses (coordinator ruling, probe measured — the discriminating case
+    // clauses (the discriminating case
     // is the own-props fixture below).
     const { badKey } = await expectRefusal(
       [
@@ -282,7 +282,7 @@ describe("quarantineList — per-axis refusal: ONE illegal field per planted ent
     // storage.ts) except `!Array.isArray(value)` — with that clause deleted alone,
     // quarantineList RETURNS this entry as legal and this fixture goes RED.
     // The clause stays: load-bearing under fake-indexeddb, belt-and-braces
-    // under a spec-browser clone (coordinator ruling).
+    // under a spec-browser clone.
     const planted = Object.assign([{ decoy: 1 }], { record: "r", reason: "x", at: 1 });
     const { badKey } = await expectRefusal(planted, "is an array,");
     // Pin the premise through the raw door so the suite re-verifies the

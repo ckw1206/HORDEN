@@ -1,6 +1,6 @@
 /**
  * `core/events` — the `EventKind` union and every payload type (10-modules.md
- * §3.2). This is the **single declaration site** (`02` §8.1, §8.5): the catalogue
+ * §3.1). This is the **single declaration site** (`02` §8.1, §8.5): the catalogue
  * in `02` §8.2 is the owner-of-record and this file is its transcription; no
  * second catalogue exists anywhere.
  *
@@ -98,8 +98,7 @@ export type EventKind =
  * `kind` (`entityKind`, `statusKind`, `telegraphKind`): `GameEvent` intersects the
  * envelope's discriminant `kind` with the payload, so a payload that also declared
  * `kind` either failed to compile or — for `EntitySpawned`/`TelegraphStarted` —
- * silently widened the discriminant, defeating narrowing (`02` §8.2, amended
- * 2026-10-31).
+ * silently widened the discriminant, defeating narrowing (`02` §8.2).
  */
 export interface EventPayload {
   // Run lifecycle

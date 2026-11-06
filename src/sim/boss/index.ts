@@ -1,6 +1,6 @@
 /**
- * `sim/boss` — the boss subtree barrel (`10` §2.3's L2 split, `10` §3.2's
- * `sim/boss` row, `15` §5; `06` §9, §10).
+ * `sim/boss` — the boss subtree barrel (`10` §3.1's `sim/boss`,
+ * `10` §4.1, `15` §5; `06` §9, §10).
  *
  * **The split.** `sim/boss/**` holds the boss logic; the single registered
  * `SystemDef` is re-exported from the module that owns it, and

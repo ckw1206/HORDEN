@@ -6,7 +6,7 @@
  * anchor range and — critically — the hard floor `SPAWN_MIN_PLAYER_DIST_M`.
  * `sim/spawn/placement.ts` reads them all, and the floor is asserted by test, so
  * the values need one home rather than a literal per use site. Placement geometry
- * is balance data, so it belongs to L1 `content` (`10` §3.2), read downward by
+ * is balance data, so it belongs to L1 `content` (`10` §2.1, §3.1), read downward by
  * `sim` (`AGENTS.md` §3).
  *
  * **Names are the rulebook's own.** **Values are the rulebook's and must not be

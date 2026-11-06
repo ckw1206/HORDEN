@@ -143,8 +143,8 @@ describe("rule-coverage checker (15 §5)", () => {
   });
 
   it("15 §5: reports the R-8 (-owned status) scope fully covered against the real test tree", () => {
-    // T24's own section must be fully covered by its tests (the M2 gate runs the
-    // whole 51-ID set once every task has landed; this asserts T24's share now).
+    // The R-8 section must be fully covered by its tests (the M2 gate runs the
+    // whole 51-ID set; this asserts the R-8 share).
     const report = reportFromDisk(repoRoot, { scope: (id) => id.startsWith("R-8.") });
     expect(report.uncovered, `uncovered R-8 IDs: ${report.uncovered.join(", ")}`).toEqual([]);
     expect(report.covered).toHaveLength(11);

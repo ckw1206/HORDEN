@@ -18,15 +18,15 @@
  * `characters_backup` — not one store per domain.
  *
  * Record VALUES are opaque strings at this layer (`storage.ts` header carries
- * the representation ruling). This module owns names, version and key
+ * the representation). This module owns names, version and key
  * configuration only; it parses nothing.
  *
- * `[NEW — coordinator ruling]` DB name. `12` requires that a name exists and
+ * DB name. `12` requires that a name exists and
  * is stable — `12-save.md`: "The database name and the object-store names
  * are stable and independent of `contentVersion`; a content change never
  * renames a store" — but never names the database. `"horden-save"` is picked
- * here (smallest reversible, content-version-independent, flagged for the
- * coordinator). The version is NOT a ruling: `12-save.md` pins "A single
+ * here (smallest reversible, content-version-independent). The version is not a choice:
+ * `12-save.md` pins "A single
  * IndexedDB database, one version, created lazily on first write" — one
  * version means `1`.
  */
@@ -38,13 +38,13 @@ import { openDB, type IDBPDatabase, type IDBPTransaction } from "idb";
  * ------------------------------------------------------------------ */
 
 /**
- * The database name. `[NEW — coordinator ruling]` — see the header: `12`
+ * The database name — see the header: `12`
  * demands name-stability (`12-save.md`) but names no string. Stable and
  * independent of `contentVersion`, per the same line.
  */
 export const SAVE_DB_NAME = "horden-save";
 
-/** The one version (`12-save.md`). Not a ruling — the doc pins "one version". */
+/** The one version (`12-save.md`). The doc pins "one version". */
 export const SAVE_DB_VERSION = 1;
 
 /**

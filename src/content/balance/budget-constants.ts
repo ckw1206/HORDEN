@@ -5,7 +5,7 @@
  * **Why this file exists.** `R-11.13` fixes the base rate `SPAWN_BASE_RATE` and
  * the accumulator's clamp `SPAWN_BUDGET_BACKLOG_MAX`. The accumulator lives in
  * `sim/spawn/spawn-director.ts` (`R-11.12`: exactly one accumulator), but the
- * rate and the clamp are balance numbers and belong to L1 `content` (`10` §3.2),
+ * rate and the clamp are balance numbers and belong to L1 `content` (`10` §2.1, §3.1),
  * read downward by `sim` (`AGENTS.md` §3). They are also the reason the
  * `R-11.13` "over time" spreading works: `spawnBudgetRate(t) × D` means a basic
  * enemy costs its `R-11.2` `spawnCost` points, so time-to-spawn is

@@ -1,6 +1,6 @@
 /**
  * `sim/systems/spawn-system` — the registered `SpawnSystem` (`02` §5.3 row 5;
- * `10-modules.md`'s `sim/systems` rows).
+ * `10-modules.md` §3.1's `sim/systems`).
  *
  * One `SystemDef` whose body drives the `R-11.12`–`R-11.18` spawn director once
  * per fixed timestep. This file is **only the per-tick driver**: the budget
@@ -150,7 +150,7 @@ const DIFFICULTY_SETTING_DEFAULT: DifficultyInputs["setting"] = "normal";
  * Live enemies — the `R-11.14` concurrency count, read as `Enemy`-store rows
  * (summons structurally out, `R-5.16`; a materialised boss in, `R-12.1`).
  *
- * # THIS IS NOW A REAL COUNT — and the ORDER below 300 is what makes it current
+ * # THIS IS A REAL COUNT — and the ORDER below 300 is what makes it current
  *
  * **The population count is live, not a hard-coded `0`.** The spawn-drain step
  * consumes the director's request buffer: `BossStartSystem@**250**` is that drain
@@ -160,9 +160,8 @@ const DIFFICULTY_SETTING_DEFAULT: DifficultyInputs["setting"] = "normal";
  * director enforces `R-11.14` against is **this tick's**, not last tick's.
  *
  * **The `R-11.5` staleness constraint is satisfied by the
- * drain's order, not by this one.** The previous doc here said *"a concurrency
- * counter must be maintained by a system ordered below 300"*; that is exactly what
- * `BossStartSystem@250` is, and `tests/unit/spawn/spawn-ordering.test.ts` should
+ * drain's order, not by this one.** A concurrency counter must be maintained by a
+ * system ordered below 300; that is exactly what `BossStartSystem@250` is, and `tests/unit/spawn/spawn-ordering.test.ts` should
  * pin the pair so moving either system fails a test rather than shifting the
  * count's staleness silently.
  *
@@ -257,6 +256,6 @@ export const SpawnSystem: SystemDef = {
 
     // The director already gated each request on the accumulator and the caps.
     // Nothing is allocated here: the buffer is `sim.spawnScratch.requests`, and
-    // a drain step (not yet landed) consumes it in place.
+    // the drain step (`drainSpawnRequests`, run by `BossStartSystem@250`) consumes it in place.
   },
 };

@@ -12,8 +12,8 @@
  * **Why `content/balance` and not `sim/`.** A cap is a balance number, not sim
  * logic. Declaring it here keeps `sim` free of content data and lets every
  * consumer — the director's guard layer, the pool, and the stress scene — import
- * the same value downward (`AGENTS.md` §3). `10` §3.2's L1 table lists
- * `content/balance` as the owner of balance constants for exactly this reason.
+ * the same value downward (`AGENTS.md` §3). `10` §2.1 puts balance
+ * tables in L1 `content` (`content/balance`, `10` §3.1) for exactly this reason.
  *
  * **The names are the rulebook's own.** Each constant is named exactly as
  * `R-11.14` names it, so `grep -rn MAX_ENEMIES_ALIVE src/` finds the site, and
@@ -34,7 +34,7 @@
  * **How the count is actually produced** (`enemiesAlive`, `sim/spawn/spawn-drain`):
  * it counts every row in the `Enemy` store. Summons stay outside it structurally —
  * the `Summon` store is their only home (`R-5.16`) and no writer puts a summon
- * into the `Enemy` store. **A materialised boss is no longer outside it:** since
+ * into the `Enemy` store. **A materialised boss is inside it:**
  * `R-12.1`'s materialisation gives a started boss its `Enemy` row
  * (`sim/spawn/boss-materialisation`), a live gate boss is inside this count, so
  * while one is alive the director may spawn one fewer enemy than the rule's

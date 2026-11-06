@@ -6,8 +6,8 @@
  * speed cap `ENEMY_SPEED_CAP_MPS` and the attack-interval floor
  * `ENEMY_ATTACK_INTERVAL_FLOOR_S`. The formula that applies them is
  * `sim/spawn/difficulty.ts`'s `scaleStatsByD`, but the bounds are balance data
- * and belong to L1 `content` (`10` §3.2's L1 table: `content/balance` owns
- * balance constants mirroring `01-core-rules.md`), read downward by `sim`
+ * and belong to L1 `content` (`10` §2.1: balance tables are L1 `content`;
+ * `content/balance` is that module, `10` §3.1), read downward by `sim`
  * (`AGENTS.md` §3).
  *
  * **Scope.** Only `R-11.6`'s two **caps** are here — not its four multiplier

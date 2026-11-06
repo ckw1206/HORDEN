@@ -24,7 +24,7 @@ import { reportFromDisk } from "./rule-coverage";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "../../..");
 
-/** The M3 ability/loadout rules with no test yet (not M2's). Empty since T46. */
+/** The M3 ability/loadout rules with no test yet (not M2's). Empty: each has one. */
 const M3_UNCOVERED: string[] = [];
 
 describe("M2 rule coverage report (15 §5)", () => {

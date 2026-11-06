@@ -84,12 +84,10 @@ export default defineConfig({
     // (a 9,901-tick Classic gate run, plus a 40,000-tick stall probe) finishes
     // comfortably inside it while the whole suite stays ~110 s.
     testTimeout: 120_000,
-    // M0 had no behaviour suite; Task 1 set this so `pnpm run test` exits 0
-    // reporting no test files. **M0-scoped.** It must be reconsidered when M1
-    // lands its first real suite: at that point a run that finds no tests should
-    // be a failure again (a silently-empty suite hides a broken glob). Left in
-    // place for M0 because the harness (tests/harness/**) is infrastructure, not
-    // behaviour coverage, and 14 §3 requires no "zero tests found" guard.
+    // `pnpm run test` exits 0 when no test file matches. A silently-empty suite
+    // would hide a broken glob, so this is worth revisiting if a "zero tests
+    // found" guard is ever wanted; 14 §3 requires none, and the harness
+    // (tests/harness/**) is infrastructure, not behaviour coverage.
     passWithNoTests: true,
   },
 });

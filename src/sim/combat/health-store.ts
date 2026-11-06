@@ -2,8 +2,8 @@
  * `sim/combat/health-store` — the per-world collection of `HealthRecord`s keyed
  * by entity (`R-7.1`). It lives in `sim/combat/**` so the
  * `HealthSystem`/`CleanupSystem` (`sim/systems/**`) stay thin SystemDefs,
- * matching the `10` §2.3 L2 split ("logic in `sim/combat/`, one registered-system
- * file per system in `sim/systems/`").
+ * matching the layout of `10` §3.1 (logic in `sim/combat/`, one registered-system
+ * file per system in `sim/systems/`).
  *
  * **Determinism (`AGENTS.md` §4, R-16.4).** Records are held in a plain array
  * kept in **ascending entity index order**, never a `Map`/`Set` iterated for an

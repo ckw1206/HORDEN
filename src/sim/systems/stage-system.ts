@@ -1,7 +1,6 @@
 /**
  * `sim/systems/stage-system` — the registered `StageSystem` (`02` §5.3 row 15,
- * §5.4; `10-modules.md` §3.2's `sim/systems/stage-system` row: *"Wave progression,
- * gate, portal, transition"*, spec `07` §8).
+ * §5.4; `10-modules.md` §3.1's `sim/systems`; spec `07` §8).
  *
  * One `SystemDef` whose body is the **per-tick driver** of the `sim/stage`
  * subtree. Every rule it enforces lives in `sim/stage/**` — the state machine, the
@@ -16,8 +15,8 @@
  * `src/sim/stage/**` is pure machinery; something must hold a `StageFsm` on the
  * `World`, call `stepStageClock` and give `transitionRegion` a production caller,
  * or a Classic run could not advance a region. This system is that caller: it is the integration the
- * subtree's own header defers to (`10` §3.2: *"`sim/systems/stage-system` [owns]
- * the `SystemDef` that drives this subtree"*).
+ * subtree's own header defers to (`sim/systems/stage-system` owns
+ * the `SystemDef` that drives this subtree).
  *
  * ## The four things the body composes
  *
@@ -261,10 +260,9 @@ function scratchFor(sim: Sim): StageScratch {
  * store would be reading a store that does not exist.
  *
  * **It writes into the caller's scratch and returns it, allocating nothing**
- * (`AGENTS.md` §4). It previously returned a fresh `{ x, y, z }` literal, which
- * the caller discarded — one allocation per tick on the fixed-timestep path,
- * because the portal and gate steps run every tick of their states. The three
- * scalars are still copied out of the world, so the callee cannot reach the world
+ * (`AGENTS.md` §4). A fresh `{ x, y, z }` literal would cost one allocation
+ * per tick on the fixed-timestep path, because the portal and gate steps run
+ * every tick of their states. The three scalars are still copied out of the world, so the callee cannot reach the world
  * through the vector; only the record's *storage* is reused.
  *
  * The same three writes are what `PlayerMovementSystem` produces — this
@@ -606,18 +604,14 @@ function stepSurvivalCadence(sim: Sim, scratch: StageScratch): void {
   // `06` §7.8's two boss fields are mirrored onto the director state **every**
   // tick, not only on the tick a boss spawns.
   //
-  // The earlier version of this function wrote the mirror *after* the early
-  // `return` above, which made the world disagree with the cadence for the whole
-  // first period: `createSurvivalCadenceState` seeds `nextSurvivalBossAtS` at one
-  // full period (`R-1.12`'s 180 s) while `world.budget` kept the director's
-  // initial `0` until the first boss fired. The cadence was right and the
-  // observable was stale — and because both are hashed, the run's `R-16.5` digest
-  // carried the stale one. A mutation that deleted this whole call was invisible
-  // to a test reading `budget`, which is how the gap was found.
+  // The mirror is written unconditionally, not only after the first boss fires:
+  // otherwise the world would disagree with the cadence for the whole first period, because `createSurvivalCadenceState` seeds
+  // `nextSurvivalBossAtS` at one full period (`R-1.12`'s 180 s) while
+  // `world.budget` would keep the director's initial `0`. Both are hashed, so the
+  // run's `R-16.5` digest would carry the stale value.
   //
   // `bossesSpawned` has no director counterpart (`SpawnDirectorState` lives in
-  // `src/sim/spawn/**`, append-only, so this change may not add one) and stays on
-  // the cadence; it is not claimed to be a `world.budget` field.
+  // `src/sim/spawn/**`) and stays on the cadence; it is not claimed to be a `world.budget` field.
   world.budget.nextSurvivalBossAtS = scratch.survival.nextSurvivalBossAtS;
   world.budget.bossCycleIndex = scratch.survival.bossCycleIndex;
 }

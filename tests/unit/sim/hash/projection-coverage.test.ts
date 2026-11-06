@@ -147,7 +147,7 @@ describe("R-16.5: the non-store site set is closed and its typed verdicts are re
     // The independent reference: the `*_FOLD`/`*_PLACEMENT` identifiers the fold's
     // own two modules name on disk. `PROJECTION_MANIFESTS` is the enumeration's
     // claim about which manifests exist; if a manifest the fold imports has no row
-    // (the fourth-attempt hole), or a row names a manifest that no longer exists,
+    // (an unlisted manifest), or a row names a manifest that no longer exists,
     // these two sets differ and this fails.
     const inFold = manifestsInFoldSource();
     // Non-vacuity (AGENTS.md §6): the scan must find the 8 known manifests; a scan

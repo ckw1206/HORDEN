@@ -5,7 +5,7 @@
 //
 // The sim-driving composition (build a sim, seed fixture stores, drive hits,
 // mount) lives at `src/app/dev/feel-harness.ts` (L6) because it reaches
-// `sim/combat` and `sim/ecs` internals, which `10` §6.1's IR-4 forbids `render`
+// `sim/combat` and `sim/ecs` internals, which `10` §5's IR-4 forbids `render`
 // from importing. This barrel therefore exports no sim-internal use.
 //
 // Re-exports by name only, never `export *` (§4.1), and carries no logic.

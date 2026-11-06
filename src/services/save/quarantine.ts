@@ -2,7 +2,7 @@
  * `services/save/quarantine.ts` — the F-class → reason mapping and the
  * quarantine copy step (§9.3 step 3, `12-save.md`; §3.2 store shape
  * `12-save.md`; D8 scoping §9.6 `12-save.md`). L3; imports only
- * `./storage` (the task-3 primitives — `quarantineAdd` owns the cap and the
+ * `./storage` (the storage primitives — `quarantineAdd` owns the cap and the
  * auto-increment key, `12-save.md`) and its own declarations.
  *
  * **The reason vocabulary — what the doc NAMES vs what it is silent on.**
@@ -23,7 +23,7 @@
  * newer than the build"). They are **ESCALATION items**, not doc quotations —
  * if the doc owner names different literals, change ONLY `QUARANTINE_REASONS`
  * and `reasonFor()` here; nothing else in the save layer constructs one.
- * `storage.quarantineAdd` accepts any string reason (its F-4 header), so a
+ * `storage.quarantineAdd` accepts any string reason (see its header), so a
  * rename is a one-line, data-only change.
  *
  * **What gets quarantined, per the doc — the load-side table.** §9.3 step 3
@@ -100,8 +100,8 @@ export const NEWER_THAN_BUILD_REASON: QuarantineReason = "newer_than_build";
  * **Copy-dedupe.** Two loads of the same corrupt record (the F6
  * double-load) quarantine the SAME bytes twice; at the cap of 3 those
  * duplicate copies evict the legitimate older entries this store exists to
- * preserve (an earlier version lost it: a planted LEGIT entry gone after two
- * concurrent `load()`s, `["primary","backup","backup"]` retained). A copy
+ * preserve (a planted LEGIT entry would be gone after two
+ * concurrent `load()`s, with `["primary","backup","backup"]` retained). A copy
  * whose bytes are ALREADY retained therefore resolves to the existing
  * entry's key without adding (the ordering law is satisfied — a committed
  * copy of those bytes exists). The check is the cheapest honest one: a scan

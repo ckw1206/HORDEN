@@ -76,8 +76,7 @@ export interface TargetResult {
 
 /**
  * The inputs targeting reads besides the query itself. Injected rather than
- * reached through the store layout, so targeting is testable without a world
- * and T22's health store can land under its own task.
+ * reached through the store layout, so targeting is testable without a world.
  */
 export interface TargetingWorld {
   /** The `R-2.10` grid, already rebuilt for this tick. */

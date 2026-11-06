@@ -1,6 +1,6 @@
 /**
  * `sim/combat/collision` — collision layers, the arena boundary clamp and the
- * narrow-phase shape tests T23 owns (03-combat.md §6, `R-2.4`, `R-2.8`).
+ * narrow-phase shape tests (03-combat.md §6, `R-2.4`, `R-2.8`).
  *
  * **Layers (`R-2.8`).** The bitmask vocabulary and the two movement masks are
  * declared here once. A projectile tests only its target-faction layer plus

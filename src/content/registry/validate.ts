@@ -17,7 +17,7 @@
  *
  * Scope. This validates the **schema rules** of `11` §5.4/§5.5 and the
  * cross-record references their `Must resolve` clauses name. It does not
- * generate offers, apply upgrades, or resolve evolutions — that is T44/T45.
+ * generate offers, apply upgrades, or resolve evolutions — that belongs to the offer generator and evolution resolver in `sim/upgrades`.
  */
 
 import type { AbilityDef } from "@/content/abilities";

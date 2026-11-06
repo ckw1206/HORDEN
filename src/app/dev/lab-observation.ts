@@ -190,8 +190,8 @@ function runStatusTape(): StatusLabObservation {
     nearestEnemyWithin: () => null,
     // The tick's `kind` comes from the hook, which the container fills from the
     // due instance it actually ticked (`status.ts`). The lab does not infer the
-    // kind from a loop variable — the T34 finding showed a shared `currentKind`
-    // mislabelled every periodic tick as the last-applied kind.
+    // kind from a loop variable, which would label every periodic tick with the
+    // last-applied kind.
     dealDamageTo: (target: number, amount: number, _element, _bypass, kind): void => {
       received.push({ kind, tick: currentTick, targetIndex: target, amount });
     },

@@ -160,12 +160,12 @@ import { decodePngStats, type PngStats } from "./png-decode";
  *
  * **The PNG content metric measures the CANVAS REGION, and says what is in it.** The §15.5-named `M8-before-reload.png` and
  * `M8-after-reload.png` stay `fullPage` captures — they are the row's named files, and
- * they are still asserted non-empty. What they no longer carry is the content
+ * they are asserted non-empty. They carry no content
  * threshold: a `fullPage` capture of this page is 1288×900, of which 237,600 px are
  * the page background OUTSIDE the canvas, so the "> 5,000 non-background pixels"
  * budget could be paid with no lab mounted at all — while the §15.4 flat control was a
  * capture of the canvas alone. Two capture kinds against one threshold is the §6
- * control-variable trap. Both sides are now the SAME capture kind — an element-scoped
+ * control-variable trap. Both sides are the SAME capture kind — an element-scoped
  * capture of the canvas clipped to its bounding box (1280×720) — measured: the lab
  * region decodes to 374,879 non-background pixels / 626 colours before the reload and
  * 158,196 / 606 after it, while the same capture of the same canvas with no lab (the
@@ -269,7 +269,7 @@ function expectCanvasRegionNonTrivial(stats: PngStats, stage: string): void {
 /* ------------------------------------------------------------------ *
  * the seeded durable profile + settings                                *
  *                                                                      *
- * A §6 TEST FIXTURE, dated 2026-11-05. These values are invented for    *
+ * A §6 TEST FIXTURE. These values are invented for    *
  * this gate and mean nothing in the game: no player earned 250 Essence, *
  * no meta upgrade was purchased, no second creature was unlocked, no    *
  * stage was completed, and no player moved the camera slider or picked  *
@@ -337,7 +337,7 @@ const FIXTURE_STATISTICS: Readonly<Record<string, number>> = {
   totalEssenceEarned: 0,
 };
 /** D5 — `defaults.ts` is `{ stages: {} }`; this map is not empty, so a
- * dropped-and-re-defaulted D5 no longer coincides with what must survive the reload.
+ * dropped-and-re-defaulted D5 cannot coincide with what must survive the reload.
  * Three legality constraints, each verified against `validate.ts`'s D5 builder
  *  before this value was written down:
  *
@@ -346,7 +346,7 @@ const FIXTURE_STATISTICS: Readonly<Record<string, number>> = {
  *   `12-save.md` §2.5, recomputed at `validate.ts` — would otherwise force
  *   `statistics.stagesCompleted` off the fixture's frozen 0 (a `true` entry with the
  *   counter at 0 is a REPAIRED load; matching the counter would move the account-lane
- *   group, which this round's constraints forbid).
+ *   group, which the fixture must hold constant).
  * - **The optional `firstCompletedAt`** is legal per the §2.5 entry grammar
  *   (`Record<StageId, { completed: boolean; firstCompletedAt?: number }>`), which
  *   `validate.ts` checks only as `finite number ≥ 0`, with NO coupling to
@@ -2058,12 +2058,11 @@ test.describe("[M8] save and reload (14 §8's scenario, §15.5's M8 row)", () =>
     expect(probe.otherStoreCalls, "counted as a non-save store, not as a save write").toBe(1);
     expect(probe.puts, "and the save stores are still untouched").toEqual({});
 
-    // ---- the zero-console-errors clause, SHOWN ABLE TO FAIL. Until
-    // this round nothing anywhere in the suite injected a `console.error` or a
-    // `pageerror`, so `assertNoErrors` in the main scenario had never been
-    // demonstrated to observe anything it was written to observe, and whether its
-    // listeners survived a navigation was assumed rather than measured. Both halves
-    // are measured here, with the same collector the main scenario uses.
+    // ---- the zero-console-errors clause, SHOWN ABLE TO FAIL.
+    // The main scenario's `assertNoErrors` only proves something if it can observe an
+    // injected `console.error` or `pageerror`, and if its listeners survive a
+    // navigation. Both halves are measured here, with the same collector the main
+    // scenario uses.
     expect(diagnostics.errors, "nothing has errored on this page so far").toEqual([]);
     await page.evaluate((message: string) => console.error(message), ERROR_PROBE_CONSOLE);
     await page.evaluate(

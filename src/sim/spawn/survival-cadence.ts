@@ -9,8 +9,7 @@
  * *"a periodic boss spawns every `SURVIVAL_BOSS_PERIOD_S`"* has no implementation
  * behind it. That gap is exactly the slice `15` §6's serialization note leaves to
  * M5 — *"the Survival cadence only"* — so it is filled **here**, in a new file,
- * and the director's own body is untouched (`task-9`: append-only on
- * `src/sim/spawn/**`).
+ * and the director's own body is untouched.
  *
  * **The director is not modified, and must not be.** `spawn-director.ts`'s
  * behaviour is frozen; a change to its per-tick body would change every mode's

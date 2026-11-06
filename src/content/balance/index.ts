@@ -1,7 +1,6 @@
 /**
- * `content/balance` — the L1 balance-constants barrel (`10` §3.2's L1 table:
- * *"`content/balance` | XP curve table, spawn weight tables, difficulty
- * constants"*). Re-exports by name only, never `export *` (`10` §4.1), and
+ * `content/balance` — the L1 balance-constants barrel (`10` §3.1; `10` §2.1 lists
+ * balance tables such as the XP curve and spawn weights under L1). Re-exports by name only, never `export *` (`10` §4.1), and
  * carries no logic.
  *
  * **Why this module exists at all.** `IA-1` requires every cross-layer import to

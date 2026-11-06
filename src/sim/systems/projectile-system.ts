@@ -1,7 +1,7 @@
 /**
  * `sim/systems/projectile-system` — the registered `ProjectileSystem`
- * (`02` §5.3 row 8, §5.4; `10-modules.md` §3.2's `sim/systems/projectile-system`
- * row, §3.3's `sim/combat/projectiles` row).
+ * (`02` §5.3 row 8, §5.4; `10-modules.md` §3.1's `sim/systems`
+ * and `sim/combat`).
  *
  * One `SystemDef` whose body is the per-tick driver over the projectile store:
  * for each live projectile, in ascending slot index (`R-2.11`), it resolves the
@@ -21,27 +21,16 @@
  * **Per-world state.** The store is the world's own `Projectile` store
  * (`world.stores.byName.get("Projectile")`, built by `sim/bootstrap`), so two
  * sims in one process never share projectile state and the `R-16.5` fold reads
- * the store the system writes (`02` line 745). There is no per-system
+ * the store the system writes (`02` §7.4). There is no per-system
  * `WeakMap`.
  *
- * **M2 scope, and its amendment.** This module's docstring previously said *"the
- * world holds no enemy `Transform`/capsule store yet, so the unit-overlap resolver
- * returns an empty list and the world-hit resolver returns `false` — the honest
- * state of a world with no units and no static geometry, not a placeholder… The
- * systems that populate the capsule store and the world AABB list (M4) supply
- * these resolvers without editing this body."*
+ * **Resolver seams.** The step body holds two injected resolvers and this module
+ * supplies them from world state. The unit-overlap resolver is built from
+ * `R-2.10`'s grid (`fillProbeUnits`): a literal empty list would make
+ * `resolveUnitHits` iterate nothing, `applyDamage` would never be called, and
+ * **a projectile would pass through every enemy, including the final boss**.
  *
- * **The precondition became false and the supplier was never written.** M4 landed
- * the `Enemy` store and the `Transform` store, so the world *did* hold units, while
- * `unitsInProbe` stayed a literal `[]` taking no parameters — it could not depend
- * on world state at all. Measured consequence: `resolveUnitHits` iterated an empty
- * list every tick, so `applyDamage` was never called and **a projectile passed
- * through every enemy, including the final boss**; the player's firing path could
- * damage nothing. This change supplies the unit-overlap resolver from `R-2.10`'s
- * grid (`fillProbeUnits`) — the seam itself is unchanged and still injected
- * exactly as the contract above declares.
- *
- * `worldHit` **remains `false`**, and that half is still honest: no static
+ * `worldHit` is **`false`**, and that is honest: no static
  * `LAYER_WORLD` AABB store exists in the tree (measured: `world.stores.byName`
  * holds `Health`, `Projectile`, `StatusEffects`, `Summon`, `Boss`, `Enemy`,
  * `Player`, `Transform`, `Target` — no obstacle geometry). A projectile therefore
@@ -126,20 +115,14 @@ export const ProjectileSystem: SystemDef = {
 /**
  * Build the `R-5.8` step context for one projectile.
  *
- * **What changed, and why (BLK-A).** This function previously returned
- * `unitsInProbe: []` and `worldHit: false` as *literals*, on the stated
- * precondition that the world held no enemy `Transform`/capsule store and no
- * static geometry ("M2 scope… the honest state of a world with no units"). M4
- * then landed the `Enemy` store and the `Transform` store, so that precondition
- * became **false while the body stayed the same** — the seam's supplier was never
- * written. The measured consequence: a projectile's `resolveUnitHits` iterated an
- * empty list on every tick, so `applyDamage` was never called and **a projectile
- * passed through every enemy in the game**, including the final boss. The player
- * firing path could not damage anything.
+ * **Why `unitsInProbe` is a live list.** The world holds `Enemy` and `Transform`
+ * stores, so the probe list must reflect them: a literal `[]` would mean a
+ * projectile's `resolveUnitHits` iterated an empty list every tick, `applyDamage`
+ * would never be called, and **a projectile would pass through every enemy in the
+ * game**, including the final boss.
  *
- * The resolver seam itself is unchanged and still supplied from here, which is the
- * shape the module docstring declares: the body holds the seam, this function is
- * the supplier.
+ * The body holds the resolver seam and this function is the supplier, which is the
+ * shape the module docstring declares.
  *
  * **The probe ordering is `R-2.11`'s.** `unitsInProbe` is built from the grid's
  * `queryRadius`, which returns handles **deduplicated and ascending by entity

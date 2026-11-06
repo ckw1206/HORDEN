@@ -1,6 +1,6 @@
 /**
- * `sim/world` — the static world-query module barrel (10-modules.md §3.2's
- * `sim/world` rows; §4.1: a module's entrypoint is the `index.ts` at its
+ * `sim/world` — the static world-query module barrel (10-modules.md §3.1's
+ * `sim/world`; §4.1: a module's entrypoint is the `index.ts` at its
  * directory root, and cross-module imports terminate here).
  *
  * **What this module owns.** The queries every other sim module asks of the

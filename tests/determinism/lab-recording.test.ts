@@ -1,7 +1,7 @@
 /**
  * `tests/determinism/lab-recording` — the reproducibility half of the M2 feel-lab
  * evidence (`15` §11.5's "JSON half … tape id, seed, `14` checkpoint hashes";
- * `14` §15.5; `14` line 979's every-60-ticks default).
+ * `14` §15.5; `14` Deferred item 3's every-60-ticks default).
  *
  * **What this proves.** Each committed `tests/fixtures/evidence/M2-<lab>-lab.json`
  * records a `tapeId`, a `seed` and the `R-16.5` state hash at every checkpoint.
@@ -56,13 +56,13 @@ describe("M2 lab recording — the committed JSON re-derives from its own tape",
       expect(recorded.seed).toBe(tape.runSeed);
       expect(recorded.contentVersion).toBe(tape.contentVersion);
       // The tape fixture itself must name the file it lives in, so the recorded
-      // id is not pointing at a fixture that has since been renamed.
+      // id points at the fixture that exists, not at a stale name.
       expect(tape.tapeId).toBe(`M2-${lab}-lab`);
 
       const replayed = recordLabRun(lab, tape);
 
       // The recording must have real checkpoints: tick 0 plus at least one
-      // 60-tick boundary (`14` line 979).
+      // 60-tick boundary (`14` Deferred item 3).
       expect(recorded.checkpoints.length).toBeGreaterThan(1);
       expect(recorded.checkpoints[0]!.tick).toBe(0);
       expect(recorded.checkpoints[1]!.tick).toBe(recorded.checkpointIntervalTicks);

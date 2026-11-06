@@ -1,6 +1,6 @@
 /**
  * `sim/ecs/stores` — component-store mechanism and the per-store SoA/AoS split
- * (10-modules.md §3.2, L2; `02` §4.4).
+ * (10-modules.md §3.1, L2; `02` §4.4).
  *
  * Two storage shapes, matching `02` §4.4's criterion:
  *
@@ -13,8 +13,8 @@
  *   occupied slot, in an insertion-ordered `Map` keyed by slot index.
  *
  * `STORE_STORAGE_SIDE` records `02` §4.4's decision for each of its 21 named
- * stores, so the split is auditable and a test can hold it to the table. T2
- * owns the *side* of each store; the component *fields* (and their rules)
+ * stores, so the split is auditable and a test can hold it to the table. This
+ * module owns the *side* of each store; the component *fields* (and their rules)
  * belong to the tasks that own those rules, and are not declared here.
  */
 

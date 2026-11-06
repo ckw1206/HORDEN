@@ -3,8 +3,8 @@
  * each cited to the rulebook ID that owns it.
  *
  * **Why here, and why once.** `01-core-rules.md` owns these values and names no
- * module path; `10` §3.2 places "balance … mirroring `01-core-rules.md`" in
- * `content/balance`, which does not exist.
+ * module path. They are declared here rather than in L1 `content/balance`
+ * (`10` §2.1, §3.1).
  * Rather than restate a rulebook number at a use site (`AGENTS.md` §1: design
  * prose cites the ID; it never restates the number), each is declared exactly
  * once here. The eventual home is `content/balance`.

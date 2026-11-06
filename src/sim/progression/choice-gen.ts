@@ -2,8 +2,7 @@
  * `sim/progression/choice-gen` — the `R-9.9` screen entry: it assembles the
  * `OfferInput` an offer screen needs, supplies the `R-10.13` synergy context and
  * delegates to `sim/upgrades`' `generateOffers` (`04` §8.2 — the algorithm's
- * owner). `05` §4.2 records this as the seam `05`'s level-up FSM calls; the FSM
- * itself is T45.
+ * owner). `05` §4.2 records this as the seam `05`'s level-up FSM calls.
  *
  * **Why a separate module.** `05` §4.6 places the shortfall ladder *inside*
  * `generateOffers`, and `05` owns the *bookkeeping* around it (the banished set,
@@ -26,8 +25,8 @@ export type ChoiceScreenInput = OfferInput;
 
 /**
  * The synergy tags already present on the build (`R-10.13`). `05`/`04` derive
- * these from owned abilities' and upgrades' `synergyTags`; T44 receives them
- * pre-computed so the generator stays a pure function of its inputs.
+ * these from owned abilities' and upgrades' `synergyTags`; the generator receives
+ * them pre-computed so the generator stays a pure function of its inputs.
  */
 export type ChoiceSynergy = ReadonlySet<string>;
 

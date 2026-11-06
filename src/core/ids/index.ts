@@ -1,5 +1,5 @@
 /**
- * `core/ids` — branded id types (10-modules.md §3.2). The brand makes an id
+ * `core/ids` — branded id types (10-modules.md §3.1). The brand makes an id
  * nominal: a raw `string` or `number` is not assignable to it, so a handle can
  * never be passed where a def id is expected.
  *

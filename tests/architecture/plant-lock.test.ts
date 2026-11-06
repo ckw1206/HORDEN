@@ -1,4 +1,4 @@
-// The plant-lock's own negative control (M0.5-7, `AGENTS.md` §3/§6).
+// The plant-lock's own negative control (`AGENTS.md` §3/§6).
 //
 // The lock exists so two architecture tests cannot plant-and-lint `src/` at the
 // same time. This test proves the *mutual exclusion* property directly: the

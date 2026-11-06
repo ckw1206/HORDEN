@@ -1,24 +1,22 @@
 /**
- * `tests/unit/combat/damage-system-fsm-guard.test.ts` — F-7(b), the symmetric
- * guard on the boss-bridge write (`M7.5-fix-a`).
+ * `tests/unit/combat/damage-system-fsm-guard.test.ts` — the symmetric
+ * guard on the boss-bridge write.
  *
- * **The defect.** `DamageSystem` writes the target's `Health` row under
- * `record !== undefined` (damage-system.ts), but — before this change —
- * called `recordBossDamage(encounter, instance)` on `encounter !== undefined`
- * **alone** . An instance aimed at a bound encounter whose `Health` row
+ * **The defect guarded against.** `DamageSystem` writes the target's `Health` row
+ * under `record !== undefined` (damage-system.ts); calling
+ * `recordBossDamage(encounter, instance)` on `encounter !== undefined`
+ * **alone** would be asymmetric. An instance aimed at a bound encounter whose `Health` row
  * was gone could therefore move `encounter.fsm.health` with no damage applied to
  * any row: the two halves of "the FSM's HP and the health row move by the same
- * amount" became unconditional and conditional, in opposite directions.
+ * amount" would be unconditional on one side and conditional on the other.
  *
- * **The reachability claim, stated plainly (it was assessed, not assumed).** The
- * previous worker judged the defect production-**unreachable**, and this author
- * agrees: with materialisation in the tree, a live gate boss that occupies an
+ * **The reachability claim, stated plainly.** The defect is
+ * production-**unreachable**: with materialisation in the tree, a live gate boss that occupies an
  * `Enemy` slot also occupies a `Health` row, and the boss's own death path runs
  * through the row — the encounter cannot stay ACTIVE while its row is absent
  * long enough for a queued instance to arrive (the row's `R-7.6` DYING window is
  * where death resolution lives, and there the record is still present). The
- * guard lands anyway because it costs one condition, closes the asymmetry the
- * line-accurate reading found, and — per `AGENTS.md` §6 — pinning an unreachable
+ * guard exists anyway because it costs one condition, closes the asymmetry, and — per `AGENTS.md` §6 — pinning an unreachable
  * state with an unguarded write is a latent defect, not a non-defect.
  *
  * **Both directions, as a guard test must be written** (`AGENTS.md` §6): a test
@@ -115,7 +113,7 @@ function queueDamage(
   h.step(1, TAPE);
 }
 
-describe("F-7(b) — the FSM write is gated the same way the row write is (R-12.2)", () => {
+describe("DamageSystem FSM write — gated the same way the row write is (R-12.2)", () => {
   it("direction 1 — a bound encounter with NO Health row: fsm.health must not move", () => {
     // The defect's direction, and the discriminating one: before the guard this
     // assertion failed (the FSM advanced off an instance that hit no row), and
@@ -131,7 +129,7 @@ describe("F-7(b) — the FSM write is gated the same way the row write is (R-12.
       "the materialised boss starts with a Health row",
     ).toBeDefined();
 
-    // The precondition F-7(b) describes: encounter bound, row gone.
+    // The precondition: encounter bound, row gone.
     healthStoreFor(h.sim.world).remove(boss);
     expect(healthStoreFor(h.sim.world).peek(boss)).toBeUndefined();
 

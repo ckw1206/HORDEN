@@ -1,6 +1,6 @@
 /**
- * `sim/stage/stage-fsm` — the stage state machine (`07` §8, `10` §3.2's
- * `sim/stage/stage-fsm` row). Public exports: {@link StageFsm},
+ * `sim/stage/stage-fsm` — the stage state machine (`07` §8, `10` §3.1's
+ * `sim/stage`). Public exports: {@link StageFsm},
  * {@link StageState}.
  *
  * **What this module owns.** The ten `StageState` progression states of `07` §8,
@@ -9,7 +9,7 @@
  * teardown and no boss trigger — those are the sibling files
  * (`sim/stage/portal`, `sim/stage/transition`, `sim/stage/final-boss-gate`), and
  * this module calls into them through their public exports rather than
- * re-implementing them (`10` §3.2).
+ * re-implementing them (`10` §4.1: a module's surface is its exports).
  *
  * **The states are not session states (`07` §8).** `StageSystem`'s states are
  * *world-progression* states inside `RUN_ACTIVE`, plus the two transitions that
@@ -188,9 +188,9 @@ export interface StageFsm {
 /**
  * The number of contiguous in-radius ticks `R-1.9` requires.
  *
- * `PORTAL_CHARGE_TIME_S` has no declaration site in `src/` yet (it is `01`'s
- * number and `content/balance` has not grown it); `10` §3.2 assigns
- * `sim/stage/portal` the portal rules, so the conversion is made **once, here**,
+ * `PORTAL_CHARGE_TIME_S` has no declaration site in `src/` (it is `01`'s
+ * number, not a `content/balance` constant); `sim/stage/portal`
+ * owns the portal rules (`10` §3.1), so the conversion is made **once, here**,
  * from the `07` §9.3/R-1.9 duration via `secondsToTicks` rather than by writing
  * `90` anywhere. This is the single site `grep` finds.
  */
@@ -394,7 +394,7 @@ export function stepWaveClock(fsm: StageFsm, dtTicks: number): number {
  * **Scope.** This function handles `REGION_ENTER → WAVE_ACTIVE` and the wave
  * clock. It deliberately does **not** handle `GATE_ENCOUNTER`, `PORTAL_*`,
  * `REGION_TRANSITION` or `FINAL_REGION`: those depend on the portal, the boss and
- * the arena teardown, which are the sibling modules' jobs (`10` §3.2), and
+ * the arena teardown, which are the sibling modules' jobs, and
  * folding them in here would put four rules in one file (`AGENTS.md` §3).
  *
  * Survival never advances past `WAVE_ACTIVE`: it has no wave clock at all
@@ -463,9 +463,8 @@ export const REGION_CLEAR_AWARD_COUNT = 2;
 /**
  * `R-1.10` — the Essence banked per region-clear award.
  *
- * `ESSENCE_REGION_CLEAR` has no declaration site in `src/` yet; `01` owns the
- * value and `content/balance` has not grown it. Declared here, at the module
- * `10` §3.2 assigns `R-1.10`'s portal-entry accounting to, and derived nowhere
+ * `ESSENCE_REGION_CLEAR` is `01`'s value, not a `content/balance` constant. Declared here, at the module
+ * that owns `R-1.10`'s portal-entry accounting (`10` §3.1's `sim/stage`), and derived nowhere
  * else — this is the single `grep` site.
  */
 export const ESSENCE_REGION_CLEAR = 20;

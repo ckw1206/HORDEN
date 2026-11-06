@@ -3,8 +3,8 @@
  * records and the AI modules must both read (L1).
  *
  * **Why here.** `01-core-rules.md` owns these values and gives each a stable ID;
- * it names no module path. `10` §3.2's L1 table places "balance … mirroring
- * `01-core-rules.md`" in `content/balance`, which does not exist. These are
+ * it names no module path. `10` §2.1 places balance tables in L1 `content` (`content/balance`,
+ * `10` §3.1), but these are
  * *enemy-model* rules with two consumers —
  * the archetype records (which carry the timing fields `06` §2.1 requires) and
  * the behaviour/attack modules (`06` §5, `R-11.10`) — so they are declared once

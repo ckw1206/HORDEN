@@ -21,7 +21,7 @@ import { REGISTRY, maskIncludes } from "@/sim/systems/registry";
 import { RunTimer } from "@/sim/systems/run-timer";
 import { StageSystem } from "@/sim/systems/stage-system";
 import type { SessionPhase } from "@/sim/session";
-// Fix 5 (S1-F1): the victory write lives in `stepFinalRegion`, so the refusal
+// The victory write lives in `stepFinalRegion`, so the refusal
 // test needs one scripted DEAD final-boss encounter, started through the
 // production `startBossEncounter` — never a store literal.
 import { startBossEncounter } from "@/sim/boss";

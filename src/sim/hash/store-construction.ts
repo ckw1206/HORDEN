@@ -33,8 +33,8 @@
  * `HASH_STORE_ORDER` is either:
  *
  * - **`built`** — the world must construct it. `stateHash` **throws** if it is
- *   absent or malformed. This is the loud half: F1's defect class — a store
- *   declared hashed, *expected to exist*, and silently missing — cannot recur.
+ *   absent or malformed. This is the loud half: a store
+ *   declared hashed, *expected to exist*, and silently missing cannot occur.
  * - **`owed`** — declared `=hashed` by `02` §7.4.1 and **not yet built**, because
  *   the system that would populate it lands in a later milestone. The store is
  *   **skipped deliberately and visibly**, and `OWED_STORES` names the milestone
@@ -52,8 +52,8 @@
  * **Moving a store from `owed` to `built` is the whole migration.** Build the
  * store, add it to `createM2ComponentStores`, flip its entry here, delete its
  * row from `OWED_STORES`' expectation in the test. No other file changes, and the
- * fold begins covering it the moment it exists (`02` line 745: "no component
- * store is invisible to the hash").
+ * fold begins covering it the moment it exists (`02` §7.4: no component
+ * store may be invisible to the hash).
  */
 
 import type { StoreName } from "@/sim/ecs";
@@ -100,20 +100,12 @@ export const STORE_STATUS = {
   // row moves by the register's own rule: build the store, add it to
   // `createM2ComponentStores`, flip this entry, delete the `OWED_STORES` row.
   Player: "built",
-  // task-15 Seam 1: the `Transform` store. `02` §4.4 declares it SoA and §7.4.1
+  // The `Transform` store. `02` §4.4 declares it SoA and §7.4.1
   // marks it `=hashed` ("`pos`, `rotY`" — *"Drives movement, collision and
   // targeting; `prevPos`/`prevRotY` are interpolation-only (R-2.12)"*), and
-  // `HASHED_FIELDS.Transform` already named `["pos","rotY"]`. No store existed, so
-  // this row read `owed` with "entity system — no writer yet" — and
-  // `enemy-movement-system.ts` returns early without it. The spawn drain and
-  // the player bootstrap are the writers, so the row moves by the register's own
-  // rule: build the store, add it to `createM2ComponentStores`, flip this entry,
-  // delete the `OWED_STORES` row.
-  //
-  // **Seam 1 of three, and not sufficient alone.** Building this store does not by
-  // itself create an AI record: `attachEnemy` still has no production caller, so a
-  // live world yields 0 AI records with 10 live enemies even with this store
-  // present. That counterfactual is why the seams are ordered.
+  // `HASHED_FIELDS.Transform` names `["pos","rotY"]`. The spawn drain and the
+  // player bootstrap are its writers. Building it does not by itself create an AI
+  // record: that needs `attachEnemy` (`sim/ai/enemy-ai-registry`).
   Transform: "built",
 
   // --- owed: declared =hashed by `02` §7.4.1, not foldable today -------------
@@ -177,11 +169,9 @@ export const OWED_STORES: Readonly<Record<string, string>> = {
   HazardVolume: "M5 (`sim/world/hazards` writes `tickTimer`; R-2.6)",
 
   // Entity/movement stores — the system that would populate them does not exist.
-  // `R-11.14`'s concurrency counter is still the documented `0` for this reason
-  // (F2).
+  // `R-11.14`'s concurrency counter is still the documented `0` for this reason.
   //
-  // `Transform` is no longer here: task-15 Seam 1 built it (see the `built` entry
-  // above), so its row moved out of this table by the register's own rule.
+  // `Transform` is not here: it is built (see the `built` entry above).
   Velocity: "entity system — no writer yet",
   Movement: "entity system — no writer yet",
   Target: "targeting pass writes it (order 600); sim/abilities fills sim.targetRequests — M7",

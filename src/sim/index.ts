@@ -1,8 +1,8 @@
-// `sim` layer barrel (10-modules.md §3.2's `sim/index` row, §4.1). The single sim
+// `sim` layer barrel (10-modules.md §3.1, §4.1). The single sim
 // surface: `render` (IR-4) and `ui/sim-bridge` (IR-5a) may reach sim only through
 // this file, and only for the read-only snapshot/projection types.
 //
-// The public-exports column lists `createSim`, `stepSimulation`, `RenderSnapshot`
+// The surface is `createSim`, `stepSimulation`, `RenderSnapshot`
 // and `UiProjection`. `RenderSnapshot`/`UiProjection` are L0 types the sim merely
 // re-exposes; they are declared in `core/contracts` and imported downward, never
 // redeclared (AGENTS.md §3). `createSim`/`stepSimulation` come from

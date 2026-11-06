@@ -8,7 +8,7 @@
  * constants; `R-11.17` fixes `INTER_WAVE_PAUSE_S`. `sim/spawn/wave-controller.ts`
  * reads them to run the wave clock and the throttle, and `sim/spawn/spawn-director.ts`
  * reads the multiplier. The wave shape is balance data, so it belongs to L1
- * `content` (`10` §3.2), read downward by `sim` (`AGENTS.md` §3).
+ * `content` (`10` §2.1, §3.1), read downward by `sim` (`AGENTS.md` §3).
  *
  * **Names are the rulebook's own.** **Values are the rulebook's and must not be
  * changed** (`AGENTS.md` §4).

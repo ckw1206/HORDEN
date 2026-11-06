@@ -1,6 +1,6 @@
 /**
  * `sim/boss/boss-fsm` — the boss state machine (`06` §9.2, `R-12.2`–`R-12.5`,
- * `R-12.7`, `R-12.9`, `R-12.11`; L2, `10` §3.2's `sim/boss` row, `15` §5).
+ * `R-12.7`, `R-12.9`, `R-12.11`; L2, `10` §3.1's `sim/boss`, `15` §5).
  *
  * **The states** (`R-12.2`, `06` §9.2's table):
  *

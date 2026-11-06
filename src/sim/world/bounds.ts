@@ -1,6 +1,6 @@
 /**
- * `sim/world/bounds` — the arena boundary clamp of `R-2.4` (10-modules.md §3.2's
- * `sim/world/bounds` row). Public export: `clampToBounds`.
+ * `sim/world/bounds` — the arena boundary clamp of `R-2.4` (10-modules.md §3.1's
+ * `sim/world`). Public export: `clampToBounds`.
  *
  * **The rule (`R-2.4`, quoted by ID).** The arena edge is a hard wall
  * `ARENA_WALL_HEIGHT_M` tall. No unit may leave `bounds`; positions are clamped to
@@ -8,14 +8,12 @@
  * `y` is untouched — the boundary is a vertical wall, not a ceiling.
  *
  * **Why this module exists when `sim/combat/collision.ts` already implements the
- * same clamp (read this before "de-duplicating" it).** `10-modules.md` §3.2 sites
- * the `clampToBounds` export at **`sim/world/bounds`** — that row is the
- * authoritative module/path/export table and this file is what conforms to it.
- * `sim/combat/collision.ts` (M2/) predates this table row and carries a
+ * same clamp (read this before "de-duplicating" it).** `clampToBounds` is
+ * exported from **`sim/world/bounds`** (`10-modules.md` §3.1's `sim/world`).
+ * `sim/combat/collision.ts` carries a
  * same-named function. The two are **behaviourally identical by construction**
  * (same margin formula, same degenerate collapse, same `y`-untouched contract) and
- * are kept so deliberately, for the reason `06`/`10` give for the `sim/spawn`
- * precedent already in this repo: `AGENTS.md` §3 forbids a module reaching a
+ * are kept so deliberately: `AGENTS.md` §3 forbids a module reaching a
  * sibling's leaf file, and `sim/world` must not import `sim/combat`'s internals.
  * Consolidating on one declaration is a change to `sim/combat/**` plus a
  * `sim/index.ts` re-export — both owned elsewhere. **The duplication is an open
@@ -32,11 +30,9 @@ import { clamp, type Vec3 } from "@/core/math";
  * `R-2.4`'s wall height in metres — the boundary is a hard wall this tall.
  *
  * **Re-exported, not re-declared (`AGENTS.md` §1).** The declaration site is
- * `@/content/hazards`. This module previously declared its own copy with the
- * comment *"the rulebook owns the value; this is its declaration in this
- * module"* — but "the rulebook owns it" is what makes a **second** site wrong,
- * not what licenses one, and `sim` (L2) imports downward from `content` (L1) so
- * there was never a reason to copy. Re-exported so a consumer holding a region's
+ * `@/content/hazards`. "The rulebook owns the value" makes a **second** declaration
+ * site wrong, not licensed, and `sim` (L2) imports downward from `content` (L1),
+ * so there is no reason to copy. Re-exported so a consumer holding a region's
  * bounds also has the wall height it is bounded by.
  */
 export { ARENA_WALL_HEIGHT_M } from "@/content/hazards";

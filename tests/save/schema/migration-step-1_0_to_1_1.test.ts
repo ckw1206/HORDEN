@@ -57,7 +57,7 @@ function expected_1_1(): SaveEnvelope<unknown> {
       achievements: "1.0",
     },
     contentVersion: "c7a1f0e2", // carried verbatim
-    createdAt: 1793040000000, // back-filled from the INPUT envelope's updatedAt (ruling)
+    createdAt: 1793040000000, // back-filled from the INPUT envelope's updatedAt (§6.5 prose)
     updatedAt: 1793040000000, // verbatim
     integrity: { algo: "fnv1a64", value: clone(v10.integrity).value }, // STALE — the input's value, untouched
     payload: {

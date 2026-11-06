@@ -9,8 +9,8 @@
  * - **damage lock** (`R-8.11`, via `R-12.5`'s i-frames): an instance whose
  *   damage resolves to `0` deals no damage **and** applies no status.
  *
- * `01` line 316 is explicit that `damageCapPerHit = 0` means **uncapped**, and
- * line 339 that *"`R-8.11`'s zero case is not reached through `5c`"*. So the
+ * `R-6.13`'s note is explicit that `damageCapPerHit = 0` means **uncapped**, and
+ * the same note that *"`R-8.11`'s zero case is not reached through `5c`"*. So the
  * `R-12.10` cap test drives a **non-zero** cap, and the `R-8.11` test drives the
  * **phase-lock** path. Each is asserted separately, because a single test cannot
  * distinguish "the cap worked" from "the lock worked".

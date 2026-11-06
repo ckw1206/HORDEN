@@ -1,5 +1,5 @@
 /**
- * `core/errors` — the typed errors (10-modules.md §3.2). No gameplay; these are
+ * `core/errors` — the typed errors (10-modules.md §3.1). No gameplay; these are
  * structural error carriers.
  */
 

@@ -36,6 +36,9 @@ importers:
       eslint-plugin-boundaries:
         specifier: 4.2.2
         version: 4.2.2(@typescript-eslint/parser@8.72.1(eslint@8.57.1)(typescript@5.9.3))(eslint@8.57.1)
+      eslint-plugin-horden:
+        specifier: link:tools/eslint-plugin-horden
+        version: link:tools/eslint-plugin-horden
       fake-indexeddb:
         specifier: 6.2.7
         version: 6.2.7

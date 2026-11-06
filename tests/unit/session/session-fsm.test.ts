@@ -48,7 +48,7 @@ import { runTimerAdvances } from "@/sim/systems/system-def";
 
 /**
  * `R-1.14`'s table, transcribed **independently of the implementation** from
- * `01-core-rules.md` lines 64–70. This is the test's own copy on purpose: if
+ * `01-core-rules.md` `R-1.14`. This is the test's own copy on purpose: if
  * the test imported the implementation's table to compare against itself, the
  * assertion would hold for any table at all, including an empty one.
  *

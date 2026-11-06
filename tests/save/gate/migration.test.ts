@@ -1,5 +1,5 @@
 /**
- * M8 GATE SUITE (T6b) — the migration arms of the roadmap exit gate.
+ * M8 GATE SUITE — the migration arms of the roadmap exit gate.
  *
  * CONTRACT (`15-roadmap.md` §5 M8, section; table row): "a v1
  * fixture migrates forward to the current version"; the gate block: "A real
@@ -71,13 +71,13 @@ describe("M8 gate — the fixtures are what the gate says they are (spec-derived
         fnv1a64Hex(canonicalPayload(parsed.envelope.payload)),
       );
     }
-    // BREAK-DEMO (harness-level, RUN 2026-11-05): the pin recomputed over a
-    // payload with currency.essenceBalance + 1 → RED — `expected
-    // '25d06d07725b1e63' to be 'fc0473c27696cea2'`; restored → GREEN. A
+    // Mutation check: the pin recomputed over a payload with
+    // currency.essenceBalance + 1 fails — `expected '25d06d07725b1e63' to be
+    // 'fc0473c27696cea2'`. A
     // fixture re-serialized from mutated data (not the committed bytes the
     // gate names) cannot pass — its digest differs from the pin. The pin
     // verifies BYTES, not pedigree: it cannot tell a capture from a
-    // transcription, and this file does not claim otherwise (P10).
+    // transcription, and this file does not claim otherwise.
   });
 });
 
@@ -105,12 +105,11 @@ describe("M8 gate — forward-only migration, EXACTLY ONE step", () => {
     const gap = planSteps("0.9", SAVE_VERSION); // unbridgeable: refused too, never "backfilled"
     expect(gap.ok).toBe(false);
     if (!gap.ok) expect(gap.reason).toBe("chain-gap");
-    // BREAK-DEMO (harness-level, RUN 2026-11-05): CHAIN spliced EMPTY at
-    // runtime (a fabricated no-step world — the module's one exported array
-    // is `readonly` in type but mutable at runtime; the demo edited ONLY this
-    // test file) → `forward.ok` went RED (`expected false to be true`, the
-    // plan falls to chain-gap); restored → GREEN. The same splice bled into
-    // the next test in the same process — see its footer for the third RED.
+    // Mutation check: splicing CHAIN EMPTY at runtime (a no-step world — the
+    // module's one exported array is `readonly` in type but mutable at
+    // runtime) turns `forward.ok` false (`expected false to be true`; the
+    // plan falls to chain-gap). The module-level CHAIN is shared within a
+    // process, so the same splice also fails the next test — see its footer.
   });
 
   it("v1.0 fixture planted RAW → service.load migrates it forward; result.doc IS the golden v1.1 (digest pair)", async () => {
@@ -141,12 +140,10 @@ describe("M8 gate — forward-only migration, EXACTLY ONE step", () => {
     if (!stored.ok) return;
     expect(stored.envelope.saveVersion).toBe(SAVE_VERSION);
     expect(fnv1a64Hex(canonicalPayload(stored.envelope.payload))).toBe(V11_DIGEST);
-    // BREAK-DEMO (RUN 2026-11-05, harness-level): with the chain spliced
-    // empty by the previous test's demo (module-level CHAIN, same process —
-    // disclosed), the REAL service could not migrate the planted v1.0: this
-    // test went RED at `expected 'F5-refused' to be 'migrated'` — the pin
-    // pair (class + digest) cannot coincide with a no-migration world
+    // Mutation check: with the module-level CHAIN spliced empty (as in the
+    // previous test's check), the REAL service cannot migrate the planted
+    // v1.0 and this test fails at `expected 'F5-refused' to be 'migrated'` —
+    // the pin pair (class + digest) cannot coincide with a no-migration world
     // (AGENTS §6: expected value chosen so it differs from the buggy one).
-    // Restored → GREEN.
   });
 });

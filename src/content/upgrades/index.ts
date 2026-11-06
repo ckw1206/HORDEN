@@ -11,7 +11,7 @@
  * The catalogue covers all five of `R-10.1`'s categories and all four of
  * `R-10.2`'s rarities. The list order is declaration order and is not a
  * gameplay order; offer ordering is `R-10.5`'s (ascending `upgradeDefId`) and
- * lives in T44's generator, not here.
+ * lives in `sim/upgrades`' offer generator, not here.
  */
 
 import type { UpgradeDef } from "./types";

@@ -1,7 +1,7 @@
 /**
  * `app/dev/lab-recording` — the reproducible half of the §11.3 feel-lab evidence
  * (`15` §11.5; `14` §15.5's "JSON half … tape id, seed, `14` checkpoint hashes";
- * `14` line 979's every-60-ticks checkpoint default). L6, beside the harness.
+ * `14` Deferred item 3's every-60-ticks checkpoint default). L6, beside the harness.
  *
  * **What it produces.** Given a lab kind, it builds the lab world from the
  * committed tape's `runSeed`, replays the tape's ordered steps through the sim's
@@ -74,13 +74,13 @@ export interface LabRecording {
   readonly revisionNote: string | null;
   /** The run's progression the hash covered, read from the world (`R-16.5` step 4). */
   readonly progression: Progression;
-  /** Checkpoint cadence in ticks — `14` line 979's `[DEFAULT]` of 60. */
+  /** Checkpoint cadence in ticks — `14` Deferred item 3's `[DEFAULT]` of 60. */
   readonly checkpointIntervalTicks: number;
   /** A `{ tick, hash }` at every checkpoint up to the run's final tick. */
   readonly checkpoints: readonly LabCheckpoint[];
 }
 
-/** `14` line 979: the checkpoint cadence default, every 60 ticks. */
+/** `14` Deferred item 3: the checkpoint cadence default, every 60 ticks. */
 export const CHECKPOINT_INTERVAL_TICKS = 60;
 
 /** The `R-16.5` step-4 progression view of a run, as the recording serialises it. */

@@ -98,7 +98,7 @@ export function defaultSettings(): SettingsDoc {
  * `defaultCharacter()`" (`12-save.md` §5.3; §7.2; §7.3 F1 scoping for
  * one record).
  *
- * See `CharacterDoc` in `types.ts` for the open question F-1 (the `05`
+ * See `CharacterDoc` in `types.ts` for the open field-list question (the `05`
  * §16.5 field-list dispute) that attaches to this shape.
  */
 export function defaultCharacter(): CharacterDoc {

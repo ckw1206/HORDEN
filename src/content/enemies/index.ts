@@ -1,5 +1,5 @@
 /**
- * `content/enemies` — the `EnemyDef` catalogue barrel (`06` §2, `10` §3.2, L1).
+ * `content/enemies` — the `EnemyDef` catalogue barrel (`06` §2, `10` §3.1, L1).
  * It re-exports the record type, the `R-11.2`/`R-9.1` value modules and the
  * loaded catalogue list, and owns the one `id → EnemyDef` lookup.
  *

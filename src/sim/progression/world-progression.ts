@@ -3,10 +3,8 @@
  *
  * **Where it lives.** `RunProgression` is a row on `World`
  * (`world.progression`, `02` §2.2), not a side-channel: the `R-16.5` state hash
- * reads it directly, so there is no argument a caller can forget. T45 held it in
- * a per-world `WeakMap` as a stopgap while `sim/bootstrap` was outside that
- * task's write scope; a `WeakMap` is exactly the side-channel the hash cannot
- * see, so it is gone.
+ * reads it directly, so there is no argument a caller can forget. A per-world `WeakMap` would be exactly the side-channel the hash cannot
+ * see, so none is used.
  *
  * Layer: L2 (`sim`), importing its sibling `sim/bootstrap` type only.
  */

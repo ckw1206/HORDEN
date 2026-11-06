@@ -8,9 +8,6 @@
  * `EssenceReason`) are referenced by `02` §8.2's catalogue but defined nowhere in
  * the design set — they are declared here as opaque brands and raised as an open
  * question, never invented.
- *
- * Note: `10-modules.md` §3.2's `core` table does not list this module while
- * `11` §4 (11.4.5) declares it. Reported as a doc conflict in the task report.
  */
 
 /** Damage/status element set (R-6.5). */

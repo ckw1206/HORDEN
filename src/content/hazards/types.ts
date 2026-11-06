@@ -1,17 +1,17 @@
 /**
  * `content/hazards/types` — the `HazardDef` content record and its nested shapes
- * (`07` §6.1, `11` §5.13, `10` §3.2's `content/hazards` row, L1).
+ * (`07` §6.1, `11` §5.13, `10` §3.1's `content/hazards`, L1).
  *
- * **Owner, and the one conflict between two design sections.** `10` §3.2 assigns
- * this module `HazardDef` and `HAZARD_KINDS` with spec `07` §6, so `07` §6.1 is
+ * **Owner, and the one conflict between two design sections.** This module owns
+ * `HazardDef` and `HAZARD_KINDS` and its spec is `07` §6, so `07` §6.1 is
  * the shape's owner. `11` §5.13 declares a **different** `HazardDef`: it carries
  * `kind: "damage_zone" | "slow_field" | "moving_hazard" | "collapsing_ground"`,
  * a `shape` field, a `placement` field and a `statusApplied` field, whereas `07`
  * §6.1 carries `kind: "lava" | "spikes"`, an inline `aabb`, an `element` and a
  * `telegraph` block.
  *
- * Per `AGENTS.md` §1 the **owner wins and the consumer conforms**: `10` §3.2 names
- * `07` as this record's spec, so **`07` §6.1's shape is transcribed here** and
+ * Per `AGENTS.md` §1 the **owner wins and the consumer conforms**: `07` is
+ * this record's spec, so **`07` §6.1's shape is transcribed here** and
  * `11` §5.13 is the consumer that conforms. This is not a preference — it is the
  * documented resolution order for a shared artifact, and the same one
  * `content/bosses/types.ts` applied to `06` §9.1 vs `11` §5.9.
@@ -42,7 +42,7 @@ import type { Element } from "@/core/content-enums";
  * The **MVP hazard kind** union (`R-2.6`, `07` §6.2).
  *
  * `R-2.6` fixes exactly two MVP hazards — `lava` (Fire) and `spikes` (Physical) —
- * so this union has exactly two members. `10` §3.2 names `HAZARD_KINDS` one of
+ * so this union has exactly two members. `HAZARD_KINDS` is one of
  * this module's public exports and `10` §8's R10 row makes it the dispatch key
  * `sim/world/hazards/registry.ts` will be keyed on, so the union is the
  * vocabulary the registry's `Record<HazardKind, …>` is total over.
@@ -55,7 +55,7 @@ import type { Element } from "@/core/content-enums";
  *
  * **Append-only** (`15` §5): a future hazard appends a member here plus one
  * registry line in `sim/world/hazards/registry.ts`, and never edits an existing
- * hazard's record (`10` §7.7's add-a-hazard recipe).
+ * hazard's record (`10` §7.7 steps 4–5).
  */
 export type HazardKind = "lava" | "spikes";
 

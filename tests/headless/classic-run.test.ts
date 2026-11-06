@@ -260,29 +260,25 @@ describe("headless/Classic run reaches its terminal RunResult (15 §M5 exit gate
         break;
       }
     }
-    // **Rewritten by `M7.5-fix-a`, and rewritten deliberately.** This loop used to
-    // be the guard that proved the stall was real rather than an under-sized
-    // budget. There is no stall any more: the run ends by player death, and
-    // measured here that happens at tick 4384, which is *earlier* than region 1's
-    // 9900-tick wave clock, so `REGION_COMPLETE` is never observed and
-    // `sawRegionCompleteAt` stays 0 forever. Asserting "greater than 0" now asserts
-    // something the tree no longer does.
+    // The run ends by player death: measured here that happens at tick 4384,
+    // which is *earlier* than region 1's 9900-tick wave clock, so `REGION_COMPLETE`
+    // is never observed on this tape and `sawRegionCompleteAt` stays 0. Asserting
+    // "greater than 0" would assert something the tree does not do.
     //
-    // What is still worth pinning, and is what this guard was really for, is that
-    // the driving was long enough to reach whatever ends the run. So the assertion
-    // is inverted to the honest one: the run must be terminal **inside** the
+    // What is worth pinning is that the driving was long enough to reach whatever
+    // ends the run. So the assertion is: the run must be terminal **inside** the
     // budget, and it must be terminal before the wave clock could have completed.
     // A run that ended past `STALL_BUDGET_TICKS` would mean this fixture simply
     // stopped driving early.
     expect(
       h.sim.world.run.phase,
       "the run was not terminal inside the budget — either the tape is underdriving " +
-        "or the death path M7.5-fix-a built has regressed",
+        "or the player-death path has regressed",
     ).toBe("RUN_RESULTS");
     // The two clocks that matter, side by side. Region 1's wave clock is 9900 ticks
     // (this file's own arithmetic at: 5 waves x 1800 + 5 pauses x 180); the
     // measured death deadline is 4384. Death wins, which is the whole reason
-    // `REGION_COMPLETE` is no longer observable on this tape.
+    // `REGION_COMPLETE` is not observable on this tape.
     expect(
       terminatedAt,
       "the run was never terminal inside the budget — this fixture would then be " +
@@ -316,8 +312,8 @@ describe("headless/Classic run reaches its terminal RunResult (15 §M5 exit gate
     //   H2 "the path exists; THIS TAPE cannot reach a region-3 final-boss kill"
     //      — this test PASSES while the first still fails.
     //
-    // The `move: {x: 0, y: 0}` tape is `task-12`'s and is deliberately untouched
-    // here; the manual-exit trigger exercises the path independently of it.
+    // The `move: {x: 0, y: 0}` tape is deliberately left as it is here;
+    // the manual-exit trigger exercises the path independently of it.
     const h = makeSim({
       content: createFixtureSpec().build(),
       runSeed: RUN_SEED,

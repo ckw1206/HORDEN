@@ -177,8 +177,7 @@ describe("architecture -- layer boundaries (10 §5, IR-0…IR-12)", () => {
     // construction. This check stays because it is a cheap second net over a
     // different mechanism — but it must not be *weaker* than the rule it backs by
     // reporting a violation where there is none. Stripping comments makes it
-    // strictly more precise: every real use still matches, and prose no longer
-    // does. The negative control in `clock-determinism-lint.test.ts` plants a
+    // strictly more precise: every real use still matches, and prose does not. The negative control in `clock-determinism-lint.test.ts` plants a
     // genuine `Date.now()` in code, which still fails this.
     const offenders = sourceFiles("src")
       .filter((f) => /^src\/(sim|content)\//.test(f))

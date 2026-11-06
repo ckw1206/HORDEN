@@ -10,12 +10,13 @@ import { createFixtureSpec } from "../../harness/content-fixture";
  * `AGENTS.md` §4 (`13` §6.1 rule 1) and §3 ("a rule with no check is dropped
  * silently") — **the store defect class, enumerated once by mechanism.**
  *
- * **Why this file exists rather than a fifth instance fix.** M7 ran seven review
- * rounds. Each fix for one instance of this class introduced the next, and the
- * claim "no live instance of the class remains" was false three times. The class is not one bug; it is one *shape* that has
- * worn six costumes, each invisible to the check that existed at the time:
+ * **Why this file exists rather than a per-instance fix.** Fixing one instance
+ * of this class at a time introduced the next, and the claim "no live instance of
+ * the class remains" proved false repeatedly. The class is not one bug; it is one
+ * *shape* that wears six costumes, each invisible to the check written for the
+ * others:
  *
- * | # | Costume | Why the check of the day missed it |
+ * | # | Costume | Why a check for the others misses it |
  * |---|---|---|
  * | 1 | a write that silently lands nowhere | `get()` returns a copy, so mutating it writes a throwaway |
  * | 2 | a write that cannot create its row | `forEachRow` visits occupied slots only, so a `set` inside it is update-only |
@@ -25,33 +26,33 @@ import { createFixtureSpec } from "../../harness/content-fixture";
  * | 6 | a silent failure indistinguishable from a legal state | a typo'd field reads as "no target", and no-target is legal |
  *
  * **The gap this file closes, which is subtler than "the guard cannot fail".**
- * Both predecessors (`targeting-no-alloc.test.ts`, `target-store-no-alloc.test.ts`)
+ * The sibling guards (`targeting-no-alloc.test.ts`, `target-store-no-alloc.test.ts`)
  * have a **non-vacuity control that calls the instrumented primitive directly, in
  * its own `it()`, on a fresh object.** That proves the *instrument* can observe an
  * allocation. It does **not** prove the *zero-assertion test* would observe one
  * **originating from the production path** — a strictly weaker claim, and only the
- * weaker one was ever tested. That is the round-7 F2 gap, and it is why a revert
+ * weaker one was ever tested. That is the gap, and it is why a revert
  * could stay GREEN while claiming to cover the shape.
  *
  * So every control here **shares one run with the assertion it protects**: the
  * same instrument, the same production entry point, the same `it()`, and — the
- * part an earlier revision of *this* file got wrong — the control **plants** an
+ * part that makes a control discriminating — the control **plants** an
  * allocation rather than merely observing one. A control that only observes is
  * decorative: with `afterFirst` already in the assertion, a second observation
  * adds nothing, and deleting the control entirely would pass identically.
  *
- * **Two attachment-point errors an earlier revision of this file shipped, both
- * caught in review, both recorded because they are this class's own disease:**
+ * **Two attachment-point errors this file guards against, both of them this
+ * class's own disease:**
  *
  * 1. **The instrument was on the wrong object.** Costume 3 spied on the inner
  *    `SoAStore.get`, but `writeTarget` calls `has`/`field`/`setTarget` on the
  *    **wrapper** — and `TargetStore.field` delegates to `inner.getField`, never to
  *    `inner.get`. Measured on the production sequence:
  *    `{"get":0,"getField":2,"has":3,"setField":2,"set":0}`. A counter on a method
- *    production never calls proves nothing about production. The spy is now on the
+ *    production never calls proves nothing about production. The spy is on the
  *    wrapper (`spyOnProductionSurface`).
- * 2. **The control planted nothing.** It ran a second resolve and observed it,
- *    which is not a control. It now drives an allocating call through the same
+ * 2. **A control that plants nothing.** Running a second resolve and observing it
+ *    is not a control. The control drives an allocating call through the same
  *    wrapper and asserts the counter moves.
  *
  * ---
@@ -125,8 +126,7 @@ describe("store defect class — enumerated by mechanism, not by instance", () =
    * production caller actually reaches, counting the three methods `writeTarget`
    * calls on it.
    *
-   * **Why the wrapper and not the inner `SoAStore` — this was a live defect in an
-   * earlier revision of this file.** `writeTarget` (`targeting-system.ts`)
+   * **Why the wrapper and not the inner `SoAStore`.** `writeTarget` (`targeting-system.ts`)
    * resolves `sim.world.stores.byName.get("Target")` and calls `target.has`,
    * `target.field` and `target.setTarget` on the **wrapper**. `TargetStore.field`
    * delegates to `this.store.getField(index, name)` (`target-store.ts`) —
@@ -138,7 +138,7 @@ describe("store defect class — enumerated by mechanism, not by instance", () =
    *
    * So an instrument on `inner.get` measures a method the production read path
    * **never calls**; a RED there is produced by the test's own `target.get(0)`
-   * probe, not by the production path. That is the round-6/7 vice one level down —
+   * probe, not by the production path. That is the same vice one level down —
    * a guard proving itself on the primitive instead of on the caller. Counting the
    * wrapper's call surface is what makes the assertion a statement about
    * `writeTarget`.
@@ -216,21 +216,18 @@ describe("store defect class — enumerated by mechanism, not by instance", () =
     // FIRST the write, so the row EXISTS and the production read half is genuinely
     // reachable. On an unoccupied slot `writeTarget` short-circuits
     // (`occupied ? read : undefined`), so a "read-half revert" measured against an
-    // empty slot never executes its allocation at all. This ordering is the round-7
-    // F2 correction and it stays.
+    // empty slot never executes its allocation at all. This ordering is required.
     resolveOneRequest(h);
     resolveOneRequest(h);
 
     // THE ZERO, measured on the production call surface with rows present.
     //
     // **The metric is `get` — the allocating whole-row read — not a call count.**
-    // An earlier revision of this test asserted a *delta in `field` calls* across
-    // two resolves and read `{afterFirst: 2, delta: 5}`. That was measuring request
-    // volume, not allocation: `REGISTRY.run` drains the queued request *plus* the
-    // requests other systems enqueue, so the count grows 2 → 7 → 12 across
-    // successive runs and a "delta" of 5 says nothing about allocation. The
-    // costume is about a read that ALLOCATES, so the counted event must be the
-    // allocating read.
+    // A *delta in `field` calls* across two resolves would measure request volume,
+    // not allocation: `REGISTRY.run` drains the queued request *plus* the requests
+    // other systems enqueue, so the call count grows with every run and says
+    // nothing about allocation. The costume is about a read that ALLOCATES, so
+    // the counted event must be the allocating read.
     expect(spy.calls().get).toBe(0);
 
     // THE CONTROL — it PLANTS, it does not merely observe. This is costume 4's

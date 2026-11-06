@@ -298,7 +298,7 @@ function runEnemyAttacks(sim: Sim): void {
  * (the projectile ability id) and `detonate` its radius, so both are dispatched
  * to held resolver state rather than silently treated as melee — but neither is
  * driven to completion here, because doing so needs the player-faction targeting
- * and detonation target set that Seam 3's enemy→player scope does not own.
+ * and detonation target set that this enemy→player driver does not own.
  * **Stated rather than faked (`AGENTS.md` §5):** the timers are consumed so a
  * record declaring one cannot stall committed forever, and the record returns to
  * `CHASE`; no damage is fabricated for a path with no target set.
@@ -316,8 +316,8 @@ function resolveActiveFrame(
   // never a comparison here. `AGENTS.md` §3 forbids naming a content `kind`
   // outside the registry that owns it — `tests/architecture/no-switch.test.ts`
   // enforces it on the real tree (`14-testing.md` NS-1 covers comparisons, not
-  // just `switch`), and an earlier `attack.kind === "melee"` in this file was
-  // rejected by it. Adding an attack kind is now a row in that table, not a
+  // just `switch`), so an `attack.kind === "melee"` comparison in this file would be
+  // rejected by it. Adding an attack kind is a row in that table, not a
   // branch here (`10` §7.2).
   const resolve = attackResolverFor(attack.kind);
 

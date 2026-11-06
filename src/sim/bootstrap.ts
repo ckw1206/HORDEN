@@ -1,11 +1,11 @@
 /**
- * `sim/bootstrap` — the sim's construction entry point (10-modules.md §3.2,
+ * `sim/bootstrap` — the sim's construction entry point (10-modules.md §3.1,
  * spec `02` §2). It builds the initial `World` from the injected
  * `SimDeps` and exposes `createSim` (`02` §2.1). Its sibling `sim/step` owns the
  * other charter §2.6 entry point, `stepSimulation`, and drives the registered
  * systems; it is separate because driving them needs the `systems/registry`
- * value, which `sim/bootstrap` may not import (`10` §3.2's dependency table and
- * the `IR-8` cycle that would follow). Both are re-exported from `sim/index`.
+ * value, which `sim/bootstrap` must not import (the `IR-8` cycle that would
+ * follow, `10` §5). Both are re-exported from `sim/index`.
  *
  * ```ts
  * export function createSim(deps: SimDeps): Sim;
@@ -48,14 +48,13 @@ import { DamageQueue, createM2ComponentStores, storeReleaseForWorld } from "./co
 import { allocatePlayerEntity } from "./player";
 import { SpatialHashGrid } from "./spatial";
 import { createRunProgression, type RunProgression } from "./progression/run-progression";
-// `task-15` Seam 4 (`R-5.2`): the run-start loadout publication and its load-time
-// catalogue predicate.
+// The run-start loadout publication and its load-time catalogue predicate
+// (`R-5.2`).
 //
 // **Why the leaf and not `./progression`'s barrel.** The barrel re-exports
 // `./loadout`, which imports `sim/abilities`' barrel, which reaches
 // `sim/abilities/ability-system` → `sim/bootstrap` — a real `no-circular`
-// violation (`depcruise`: 10 errors, measured). The barrel is the wrong edge for
-// this consumer; `bootstrap.ts` already imports its other progression dependency
+// violation. The barrel is the wrong edge for this consumer; `bootstrap.ts` already imports its other progression dependency
 // the same way (`./progression/run-progression`, above), and
 // `start-loadout-caller.ts` imports `World` as a **type only**, so this leaf edge
 // is genuinely acyclic rather than merely tolerated.
@@ -144,19 +143,18 @@ export interface RunState {
 
 /**
  * The `SparseSet<EntityMeta>` of `02` §2.2's `handles` row — index/generation
- * and the free-list (R-16.7). T2 shipped this as `EntityTable`; bootstrap
+ * and the free-list (R-16.7). `EntityTable` is declared in `sim/ecs`; bootstrap
  * consumes it, it does not redeclare it.
  *
  * **A free is a release.** `bootstrapSim` constructs the table with
  * `storeReleaseForWorld`, so `world.handles.free(handle)` releases the handle's
  * per-entity stores before the slot is recycled (`R-7.7`, `R-8.1`) — there is no
- * reachable free that skips the release. Before T40 the world's table was a bare
- * `new EntityTable()`, and `world.handles.free(handle)` leaked silently.
+ * reachable free that skips the release.
  */
 export type EntityHandles = EntityTable;
 
 /**
- * The `ComponentStores` aggregate of `02` §2.2's `stores` row. T2 owns the store
+ * The `ComponentStores` aggregate of `02` §2.2's `stores` row. `sim/ecs` owns the store
  * *mechanism* (`SoAStore`/`AoSStore`) and the per-store side
  * (`STORE_STORAGE_SIDE`); the concrete component set lands with the systems that
  * write it.
@@ -164,7 +162,7 @@ export type EntityHandles = EntityTable;
  * **Populated at construction.** `createSim` builds the stores M2 owns
  * (`Health`, `Projectile`, `StatusEffects`; `sim/combat/component-stores`) into
  * `byName`, so the systems and the `R-16.5` fold (`sim/hash/state-hash`) read
- * **the same** store instances — `02` line 745's contract. A store that affects
+ * **the same** store instances — `02` §7.4's contract. A store that affects
  * a future tick is therefore hashed rather than invisibly held off to the side.
  */
 export interface ComponentStores {
@@ -207,18 +205,17 @@ export interface PoolRegistry {
  * risk; it is not, and the stub was the reason `world.budget` could not be
  * handed to `stepSpawnDirector` without a cast.
  *
- * **`accumulator` is the field name, not `budget`.** The pre-M4 placeholder
- * reused `budget` for both the member and its field, so the manifest path read
- * `["budget", "budget"]` — two names for one value. It is now the director's own
- * `accumulator`. The manifest **key** stays `budget` and its fold-order position
- * is unchanged, so no digest's ordering moves.
+ * **`accumulator` is the field name, not `budget`.** Reusing `budget` for both the
+ * member and its field would make the manifest path read `["budget", "budget"]` —
+ * two names for one value — so the field is the director's own `accumulator`.
+ * The manifest **key** is `budget`.
  */
 export type SpawnBudgetState = SpawnDirectorState;
 
 /**
  * The per-tick deferred queues of `02` §2.2's `queues` row (§4.3, §5.4, §9):
- * damage, spawn, destroy and event queues. T2 shipped the destroy queue as
- * `DestroyQueue`; the remaining queues land with the systems that drain them.
+ * damage, spawn, destroy and event queues. The destroy queue is
+ * `DestroyQueue` (`sim/ecs/lifecycle`).
  * Each queue is drained at a fixed point in the tick so nothing observes a
  * half-drained queue.
  */
@@ -446,7 +443,7 @@ export interface SimDeps {
   readonly rng: RngFactory;
   /** The injected tick source; in tests, manual (R-14.12). */
   readonly clock: SimClock;
-  /** Frozen, versioned content (R-16.8). The seam is `ContentRegistry` only (`10` §3.2, `02` §2.1). */
+  /** Frozen, versioned content (R-16.8). The seam is `ContentRegistry` only (`02` §2.1). */
   readonly content: ContentRegistry;
   /** The typed, append-only event sink (R-14.3, `02` §9). */
   readonly events: EventSink;
@@ -467,8 +464,8 @@ function emptyInputFrame(): InputFrame {
 }
 
 /**
- * Build the initial `World` from `SimDeps` (10-modules.md §3.2's `sim/bootstrap`
- * export). Pure in its `deps`: the same `deps` build the same world, because no
+ * Build the initial `World` from `SimDeps` (10-modules.md §3.1's `sim/bootstrap`
+ * `createSim`). Pure in its `deps`: the same `deps` build the same world, because no
  * ambient state is read (`02` §2.1). The five streams are built from
  * `config.runSeed` via the injected `RngFactory` (R-16.1); the world starts at
  * tick 0 with a zeroed spawn budget and an empty spatial hash.
@@ -573,7 +570,7 @@ export function bootstrapSim(deps: SimDeps): World {
   // every headless run. A hard throw is also the wrong failure mode by design: `R-15.8`'s creature records are **outstanding**, so
   // `CREATURE_LOADOUT` is an interim declaration covering the three authored
   // creatures, and a run started from a fixture (or from any future creature whose
-  // record has not landed) is a legitimate state, not a corrupt one. Throwing made
+  // record has not landed) is a legitimate state, not a corrupt one. Throwing would make
   // `bootstrapSim` unable to build a world at all for such an id.
   //
   // The honest behaviour is the one `publishStartingLoadout` already implements:

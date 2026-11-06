@@ -39,7 +39,7 @@ describe("sim/ecs SoAStore", () => {
   //
   // Technique chosen: capture the identity of the row handed to the visitor and
   // assert every visit receives the *same* object. A per-row allocating sweep
-  // (the old `rows()`/`get()` path) hands out a fresh object per row, so the
+  // (a `rows()`/`get()` path) hands out a fresh object per row, so the
   // identity set has one entry per occupied row; an allocation-free sweep reuses
   // one row object, so the identity set has exactly one entry. `performance.memory`
   // was rejected: it is non-standard in the Node/V8 test runner and reports a

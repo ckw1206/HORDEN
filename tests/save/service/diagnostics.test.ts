@@ -4,21 +4,20 @@
  * directions (AGENTS §6): a repair must name itself, and a clean load must
  * stay silent.
  *
- * This file exists because of an M8 fix-round finding. The §7.3/§7.5 rule was
- * implemented for F4 (`save-service.ts`) and F5 — the classes that
- * refuse — and for the write-failure paths, while the repairs themselves, the
- * F2 detection and the F6 escalation were silent: an operator reading the port
- * could not distinguish a load that rewrote a dozen fields from a clean one,
- * nor a corrupt primary recovered from a backup from a load that never
- * faltered. `LoadOutcome.repairs` carried the paths to the CALLER and the
- * diagnostics channel got nothing, which is the exact split §7.5 forbids.
+ * This file pins the §7.3/§7.5 rule for repairs, not only refusals. A port
+ * that heard only F4 (`save-service.ts`), F5 and the write-failure paths
+ * would leave the repairs themselves, the F2 detection and the F6
+ * escalation silent: an operator reading the port could not distinguish a
+ * load that rewrote a dozen fields from a clean one, nor a corrupt primary
+ * recovered from a backup from a load that never faltered.
+ * `LoadOutcome.repairs` carries the paths to the CALLER, so the diagnostics
+ * channel must carry them too — the split §7.5 forbids.
  *
  * Every arm pairs a presence assertion with its absence control, because a
  * logger that always fires passes a presence test for free (§6's
  * both-directions rule; the F1 arm below is the noise control).
  *
- * DISCRIMINATION (§6), all four breaks RUN on the SRC on 2026-11-05, each
- * restored from the per-item copy and byte-compared (`diff -q`) after:
+ * DISCRIMINATION (§6), four source-level breaks:
  *   • `logRepairs` body emptied           → 5 RED (every presence arm), the
  *     absence controls GREEN — the lines are load-bearing, not decoration.
  *   • `logRepairs`'s empty-list guard out → 2 RED, and exactly the ABSENCE
@@ -217,18 +216,17 @@ describe("§7.3 symmetry — F2 and F6 name themselves the way F4/F5 already did
 describe("the settings and character readers name their REFUSALS too (§7.5 symmetry)", () => {
   // WHY: §7.5's rule (`12-save.md`) covers every load outcome, in the doc's
   // own words — "Diagnostics go to the console/log, with the field path, the
-  // class, and the outcome" — yet until this round only the PROFILE reader
-  // obeyed it on refusals (F4, F5, F2, F6).
-  // The reader that resets a player's controls, and the per-character reader,
-  // refused in total silence: an operator searching the port for "loadSettings"
-  // or "getCharacter" found the write failures and nothing about the refusal
-  // that caused them. Same shape as the profile lines (`where` + `fClass` +
+  // class, and the outcome" — so the settings and character readers name
+  // their refusals as the PROFILE reader does (F4, F5, F2, F6).
+  // Without that, the reader that resets a player's controls, and the
+  // per-character reader, would refuse in total silence: an operator searching
+  // the port for "loadSettings" or "getCharacter" would find the write
+  // failures and nothing about the refusal that caused them. Same shape as the profile lines (`where` + `fClass` +
   // `detail`, plus `id` where the record is per-key), so ONE filter finds a
   // refusal in any store. Every arm keeps its absence control, and each class
   // is asserted not to fire on the neighbouring arm.
   //
-  // DISCRIMINATION (§6), five breaks RUN on the src, each restored from the
-  // per-item copy and `diff -q`-verified:
+  // DISCRIMINATION (§6), five source-level breaks:
   //   • settings F4+F5 lines out          → 2 RED, the settings F4/F5 arms
   //   • settings F2+F6 lines out          → 2 RED, the settings recovery arms
   //   • all four D8 lines out             → 2 RED, the two character arms

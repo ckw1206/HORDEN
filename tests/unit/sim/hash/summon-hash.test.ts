@@ -10,7 +10,7 @@
  * three milestones while summon state lived in a handle-keyed `WeakMap` registry
  * the hash could not see — the third instance of the M3 side-channel defect. This
  * file closes that gap: it drives the **same store instance** the ability system
- * and the fold share (`02` line 745: the systems and the hash read one instance),
+ * and the fold share (`02` §7.4: the systems and the hash read one instance),
  * so if the state is moved off `world.stores.byName` again, or the store is
  * dropped from `HASH_STORE_ORDER`/`createM2ComponentStores`, this goes red.
  *
@@ -89,7 +89,7 @@ function spawnSummon(
 describe("R-16.5: summon state the design marks =hashed is folded", () => {
   it("R-16.5: the production world builds the Summon store into stores.byName", () => {
     // The precondition every other test depends on: summon state is *there*, not
-    // in a side channel. Pre-task-50 this assertion failed — there was no store.
+    // in a side channel. Without the store this assertion fails.
     const world = freshWorld();
     expect(world.stores.byName.get("Summon")).toBeInstanceOf(SummonStore);
   });

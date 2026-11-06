@@ -15,8 +15,8 @@ import {
 // writes the phase through to `world.run.phase` (`02` §2.2's `run` row, which
 // R-16.5 hashes) and fires the `02` §8.2 `SessionPhaseChanged` hook. This suite
 // tests that seam against a bare accessor object rather than a real `World`,
-// because the FSM has no business knowing what a `World` is (`10` §3.2 does not
-// list `sim/bootstrap` for this module).
+// because the FSM has no business knowing what a `World` is (`sim/session` does not
+// import `sim/bootstrap`).
 //
 // The property under test, stated so it can be falsified: **a refused
 // transition mutates nothing, and an accepted one commits the new phase to the

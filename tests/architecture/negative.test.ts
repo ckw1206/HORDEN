@@ -48,10 +48,10 @@ afterEach(() => {
 // `withPlantLock` serialises this file against every other planting control in
 // the suite: the whole-project `depcruise src` below reads the *whole* tree, so
 // it must not run while another worker's fixture is present (or mid-delete, the
-// `ENOENT` race M0.5-7 fixed). The lock also covers `clock-determinism-lint`.
+// `ENOENT` race the lock exists to prevent). The lock also covers `clock-determinism-lint`.
 //
 // Timeout: the 5000 ms default is the *harness* budget, and this test now waits
-// on the lock. Measured 2026-10-31 with `PLANT_LOCK_DEBUG` instrumentation over a
+// on the lock. Measured with `PLANT_LOCK_DEBUG` instrumentation over a
 // full `pnpm run test` run, the serialised wait hit **6102 ms** -- the whole-project
 // tools (`eslint src/`, `depcruise src`) and `importEdges()` stretch under full-suite
 // CPU load, and the three planting controls share one lock. That wait is bounded

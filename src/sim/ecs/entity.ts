@@ -1,5 +1,5 @@
 /**
- * `sim/ecs/entity` — the per-world entity table (10-modules.md §3.2, L2).
+ * `sim/ecs/entity` — the per-world entity table (10-modules.md §3.1, L2).
  *
  * Owns allocation, the free-list and the generation check (`02` §4.1/§4.2,
  * charter §2.2, R-16.7). The packed handle primitives themselves are L0
@@ -35,7 +35,7 @@ export type StoreRelease = (handle: EntityHandle) => void;
 /**
  * The `StoreRelease` for a table that owns **no** per-entity stores — the bare
  * `sim/ecs` lifecycle. It releases nothing because there is nothing to release;
- * naming it is deliberate, and it is the analogue of T39's `RELEASE_NOTHING`.
+ * naming it is deliberate, and it is the analogue of `RELEASE_NOTHING` in `sim/ecs/lifecycle`.
  */
 export const RELEASE_NO_STORES: StoreRelease = () => {};
 
@@ -48,8 +48,7 @@ export const RELEASE_NO_STORES: StoreRelease = () => {};
  * caller's `releaseStores`, and {@link free} runs it before the slot is
  * recycled. There is therefore **no way to free a slot without releasing its
  * per-entity stores** — the unguarded `free` that leaked silently is not
- * expressible. Before T40, `EntityTable.free` was a public standalone free and
- * `sim.world.handles.free(handle)` released nothing (//'s leak).
+ * expressible.
  */
 export class EntityTable {
   /** Generation per slot index; `generations[0]` stays 0 (reserved). */

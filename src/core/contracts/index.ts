@@ -1,10 +1,10 @@
 /**
  * `core/contracts` — the cross-layer interface sketches and the L0 view-model
- * types (10-modules.md §3.2, §11). These are the only types that cross a layer
+ * types (10-modules.md §3.1, §11). These are the only types that cross a layer
  * boundary; a caller imports one of these, never a concrete class.
  *
- * Scope note: `10` §3.2 lists `System`, `BehaviorFactory`, `EffectFactory`,
- * `ContentReader` and `SaveBoundary` here too. Each of those takes an argument
+ * Scope note: `10` §11 sketches `System`, `BehaviorFactory`, `EffectFactory`,
+ * `ContentReader` and `SaveBoundary` as contracts too. Each of those takes an argument
  * that lives in a *higher* layer (`World`, `AbilityContext`, `AbilityDef`,
  * `Profile`, …), and `10` §11's own rules forbid hoisting those down (rule 2:
  * "`World` is not a cross-layer type") — declaring them at L0 would either invert
@@ -129,4 +129,4 @@ export interface UiProjection {
 export interface UiProjectionReader {
   readonly state: Readonly<UiProjection>;
 }
-// RESOLVED (owner-approved 2026-11-04/05): `SaveBoundary` — 10 §11 `10-modules.md`'s three members, verbatim — is declared in `services/save/save-service.ts`, not here: its signatures name `ProfileDoc` (L3) and `RunResult` (L2), which core may not import (this header's scope note), so the boundary lives with its producer per AGENTS §3; 12 §12.1's six-member echo (F-3) stays recorded-not-fixed for 10's owner.
+// `SaveBoundary` (`10` §11) is declared in `services/save/save-service.ts`, not here: its signatures name `ProfileDoc` (L3) and `RunResult` (L2), which core may not import (this header's scope note), so the boundary lives with its producer per AGENTS §3.

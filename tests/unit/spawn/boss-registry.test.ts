@@ -136,7 +136,7 @@ describe("BossSystem's body is wired to the encounter step", () => {
     // The world must still carry a `Boss` STORE, though: encounters held
     // in a module-level `WeakMap` keyed by the world object would let a fake world
     // work — and a real world whose boss state the `R-16.5` fold could not see.
-    // The state now lives in a store the fold reads, so a world without one is a
+    // The state lives in a store the fold reads, so a world without one is a
     // loud failure rather than a silently unfolded boss (`sim/boss/boss-store`,
     // `sim/hash/store-construction`). The *empty encounter list* is still the
     // legitimate no-op this test is about.

@@ -1,13 +1,13 @@
 /**
  * `content/enemies/types` — the `EnemyDef` content record and its nested shapes
- * (`06` §2.1, `10` §3.2's `content/enemies` row, L1). An enemy is **content, not
+ * (`06` §2.1, `10` §3.1's `content/enemies`, L1). An enemy is **content, not
  * code** (charter §2.4, `R-18.16`): one data record plus a stack of
  * behaviour-module references. No `switch` on enemy kind exists outside the
  * behaviour registry, and adding an archetype is a new file plus one catalogue
  * line (`10` §7.2) — never an edit to a system.
  *
- * **Owner.** `10` §3.2 names `content/enemies` the owner of `EnemyDef`/`EliteDef`
- * and cites `06` §2 as the owning design section, so this interface transcribes
+ * **Owner.** `content/enemies` (`10` §3.1) owns `EnemyDef`/`EliteDef`
+ * and `06` §2 is the owning design section, so this interface transcribes
  * **`06` §2.1**. `11` §5.7 restates the type and says so itself — *"the
  * authoritative field set is `06` §2.1"* — but its inline listing diverges from
  * that owner (`11` §5.7 models `behaviours[]` as `{key, params}` records and

@@ -111,7 +111,7 @@ export const NO_ARCHETYPE_CODE = -1;
  * The `Enemy` store (`02` §4.4). One instance per world, built into
  * `world.stores.byName` by {@link createM2ComponentStores}, so the spawn drain
  * and the `R-16.5` fold read **the same** instance — no component store is
- * invisible to the hash (`02` line 745).
+ * invisible to the hash (`02` §7.4).
  *
  * Entity-index keyed, so a freed slot must release it (`R-7.7`, `R-8.1`):
  * otherwise a recycled slot inherits the dead enemy's archetype and tier and the

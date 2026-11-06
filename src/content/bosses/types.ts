@@ -1,6 +1,6 @@
 /**
  * `content/bosses/types` — the `BossDef` content record and its nested shapes
- * (`06` §9.1, `06` §10.1, `10` §3.2's `content/bosses` row, L1).
+ * (`06` §9.1, `06` §10.1, `10` §3.1's `content/bosses`, L1).
  *
  * **Owner.** `06` §12's traceability table names `content/bosses/types.ts` the
  * owner of `BossDef` (`R-12.1`), so this file **transcribes `06` §9.1** and

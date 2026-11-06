@@ -1,6 +1,6 @@
 /**
  * `sim/combat/zones` — the persistent-zone record and its pool (`03-combat.md`
- * §8, `10-modules.md` §3.3's `sim/combat/zones` row, `R-5.13`).
+ * §8, `10-modules.md` §3.1's `sim/combat`, `R-5.13`).
  *
  * A zone is an entity that **re-applies on a cadence** (unlike an instantaneous
  * AoE, resolved within the tick it triggers). Zones are **not projectiles**: the

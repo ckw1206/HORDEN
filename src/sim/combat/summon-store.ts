@@ -20,9 +20,8 @@
  *
  * **`purpose`.** `02` §4.4 names the row `(ownerHandle, purpose)`. `purpose` is
  * the summon's behaviour branch — the ability it fires (`R-5.16`'s "its own
- * ability"). T46 modelled this as `abilityDefId` plus a `targetFilter`; the
- * target filter is a constant of the summon type (`R-5.16` fixes `enemy`) and so
- * lives in `SUMMON_TARGET_FILTER`, and the behaviour branch is the single
+ * ability"). The target filter is a constant of the summon type (`R-5.16` fixes `enemy`) and
+ * so lives in `SUMMON_TARGET_FILTER`, and the behaviour branch is the single
  * `purpose` field the design names. `lifetimeRemainingTicks` is the `R-5.16`
  * lifetime; `02` §4.4 line 248 gives `Lifetime` as its long-term home ("One
  * scalar swept every tick for projectiles/orbs/effects/summons"), but that store

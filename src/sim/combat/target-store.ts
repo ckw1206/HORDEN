@@ -39,7 +39,7 @@ export type TargetRow = Record<(typeof TARGET_STORE_FIELDS)[number], number>;
  * The `Target` store (`02` §4.4). One instance per world, built into
  * `world.stores.byName` by `createM2ComponentStores`, so `TargetingSystem` and the
  * `R-16.5` fold read **the same** instance — no component store is invisible to
- * the hash (`02` line 745).
+ * the hash (`02` §7.4).
  */
 export class TargetStore {
   private readonly store = new SoAStore<(typeof TARGET_STORE_FIELDS)[number]>(TARGET_STORE_FIELDS);

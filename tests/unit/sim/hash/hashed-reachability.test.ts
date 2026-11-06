@@ -28,8 +28,8 @@
  *    world: every store the design marks `=hashed` is in the fold order, every
  *    store the world builds is in the fold order and folds its design fields,
  *    and no store is folded that the design does not declare. This is the layer
- *    that would have flagged T50 while it was a registry: the Summon store was
- *    declared `=hashed` and was not in `world.stores.byName`.
+ *    that flags a store the design declares `=hashed` but the world does not
+ *    build into `world.stores.byName`.
  *
  * Every `it("…")` names its rule ID, whole-token (`15` §5 M3).
  */

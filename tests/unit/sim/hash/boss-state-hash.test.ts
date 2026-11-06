@@ -1,7 +1,7 @@
 /**
  * `tests/unit/sim/hash/boss-state-hash` — the
  * `Boss` store's FSM state reaches `R-16.5`, and a store the manifest declares but
- * the world does not build can no longer be skipped in silence.
+ * the world does not build cannot be skipped in silence.
  *
  * **The defect, stated once.** `02` §4.4 declares a `Boss` store; `02` §7.4.1
  * marks it `=hashed` (*"The FSM selects the next move and damage window
@@ -99,7 +99,7 @@ const TEST_BOSS_HANDLE: EntityHandle = allocHandle(1, 0);
  * **own** `Boss` store — the production path (`startBossEncounter`), not a store
  * a test installed beside it. That distinction is the point: a test that pushed
  * into a private store would prove the fold can read *a* store, not that it reads
- * the one the systems write (`02` line 745).
+ * the one the systems write (`02` §7.4).
  */
 function worldWithBoss(runSeed = 4242): { world: World; encounter: BossEncounter } {
   const world = freshWorld(runSeed);
@@ -167,7 +167,7 @@ describe("R-16.5 / 02 §7.4.1 — the Boss store is built and folded", () => {
   it("DIRECTION 1 — a boss FSM divergence changes the R-16.5 hash", () => {
     // Two worlds identical in every input (same seed, same tick, same RNG,
     // same stores) except one boss field. If the boss state does not reach the
-    // fold, these two digests are equal — which is precisely the old bug.
+    // fold, these two digests are equal — a silently unhashed store.
     const a = worldWithBoss();
     const b = worldWithBoss();
     // The world's OWN exposure of the divergence: the field is written through
@@ -252,10 +252,10 @@ describe("R-16.5 / 02 §7.4.1 — the Boss store is built and folded", () => {
   it("VACUITY CONTROL (§6) — the mutation above is expressible ONLY because the store exists", () => {
     // The whole point of Half 2, stated as an experiment. Take the same world,
     // remove the store the manifest declares, and try to express Direction 1's
-    // experiment on it. Under the OLD code this returned a hash that simply
-    // ignored the boss — the experiment was unexpressible and undetectable.
-    // Under the new code the condition is a loud failure, so the mutation can
-    // never be silently half-applied.
+    // experiment on it. A fold that skipped a missing store would return a hash that simply
+    // ignored the boss — the experiment would be unexpressible and undetectable.
+    // The condition is a loud failure, so the mutation can never be silently
+    // half-applied.
     const world = freshWorld();
     (world.stores as { byName: ReadonlyMap<string, unknown> }).byName = new Map(
       [...(world.stores.byName as ReadonlyMap<string, unknown>)].filter(([k]) => k !== "Boss"),
@@ -348,7 +348,7 @@ describe("R-16.5 / 02 §7.4.1 — a declared-but-unbuilt store cannot be skipped
   it("DIRECTION 2, the check is not satisfied by a wrong-shaped store", () => {
     // A store present under the right NAME but without the fold's surface is the
     // same blind spot wearing a different hat: `asHashableStore` would return
-    // `undefined` and the old code would skip it just as silently.
+    // `undefined` and a skip-on-undefined fold would skip it just as silently.
     const world = freshWorld();
     const byName = new Map<string, unknown>(world.stores.byName as ReadonlyMap<string, unknown>);
     byName.set("Boss", { notAStore: true });
@@ -378,7 +378,7 @@ describe("R-16.5 / 02 §7.4.1 — a declared-but-unbuilt store cannot be skipped
   });
 
   it("R-16.5 / R-7.7: freeing a boss slot releases its row, so a recycled slot does not inherit it", () => {
-    // The T34/Summon leak class, on the new store: a stale encounter surviving
+    // The recycled-slot leak class, on the Boss store: a stale encounter surviving
     // its entity would be hashed as a live boss.
     const world = freshWorld();
     const handle = world.handles.alloc();

@@ -123,7 +123,7 @@ describe("determinism gate — a combat state change through stepSimulation move
   it("a differing dyingUntilTick hashes differently — Health hashes all fields", () => {
     // Two worlds identical except the death clock. `isDying`/`deathWindowElapsed`
     // read `dyingUntilTick` every tick, so a divergence here changes a future
-    // tick — exactly what R-16.5 must catch (`02` line 412). Before the fix the
+    // tick — exactly what R-16.5 must catch (`02` §7.4). Before the fix the
     // fold read only the five scalars and the two hashes coincided.
     const a = simWithTarget(100);
     const b = simWithTarget(100);

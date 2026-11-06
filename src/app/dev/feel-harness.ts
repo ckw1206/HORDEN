@@ -7,7 +7,7 @@
  * sim and drive it** (`15` §11.3.2 point 2: it drives `stepSimulation` exactly as
  * M1's dev controls do), and that means seeding component stores and enqueuing
  * damage through the sim's own queues — reaching `sim/combat` and `sim/ecs`
- * internals, which `10` §6.1's IR-4 forbids `render` from importing (`render`
+ * internals, which `10` §5's IR-4 forbids `render` from importing (`render`
  * reads sim only through `sim/index`). M1's dev controls solve the same problem by
  * living at `src/app/dev/**`, where every layer is importable (IR-6). This file
  * follows that precedent: the pure render/mapping modules stay at L4, and the
@@ -189,7 +189,7 @@ function seedTargets(sim: Sim, targets: readonly LabTarget[]): void {
   const stores = sim.world.stores.byName as Map<string, unknown>;
   const health = stores.get("Health") as HealthStore;
 
-  // The world's own `Transform` store (`task-15` Seam 1) — not a lab-local
+  // The world's own `Transform` store — not a lab-local
   // look-alike. `place()` is the store's declared write path: it sets `x`/`z`/
   // `rotY` and maintains the `R-2.12` interpolation buffer in the same call,
   // which is exactly what a seeded fixture position needs.

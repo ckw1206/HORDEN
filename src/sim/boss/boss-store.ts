@@ -28,7 +28,7 @@
  * slot-index order and `get(index)` serves the fold while {@link peek} serves the
  * systems by handle. That is the same one-store-two-surfaces shape
  * `sim/combat/health-store` uses, and it is what makes the systems and the hash
- * read one store instead of two (`02` line 745).
+ * read one store instead of two (`02` §7.4).
  *
  * **A row is a projection of the encounter, not a validation gate.** `get(index)`
  * reads the manifest-declared row ({@link BOSS_ROW_FIELDS}) off the live

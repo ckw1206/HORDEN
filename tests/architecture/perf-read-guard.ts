@@ -1,7 +1,7 @@
 // The structural `PerfCounters` read guard (`13` §11.2/§11.4, `R-16.3`; `14`
 // §10, `AGENTS.md` §3).
 //
-// T34 Fix 3 replaced the syntactic scan with a **type-level** guarantee: `Sim`
+// The guarantee is **type-level**, not a syntactic scan: `Sim`
 // exposes `perf` as `PerfCounterSink` — `void`-returning set methods and no
 // readable field — so a sim read is a compile error. A syntactic scan kept
 // losing the argument (destructuring, a computed key, a spread, whole-object

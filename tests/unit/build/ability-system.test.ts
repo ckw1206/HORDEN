@@ -10,7 +10,7 @@ import { makeSim, type SimHarness } from "../../harness/make-sim";
 import { createFixtureSpec } from "../../harness/content-fixture";
 
 /**
- * The **registered** `AbilitySystem` (`02` §5.3 row 7, `10-modules.md` §3.2). The
+ * The **registered** `AbilitySystem` (`02` §5.3 row 7, `10-modules.md` §3.1). The
  * firing *decision* is unit-tested in `ability-firing.test.ts`; these tests prove
  * the decision is actually wired into the production tick — the system is in
  * `REGISTRY`, it re-anchors a fired instance's cooldown (`R-5.3`), it advances

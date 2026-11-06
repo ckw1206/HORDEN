@@ -1,9 +1,9 @@
 /**
  * `content/maps/verdant_wilds` — the map/region catalogue barrel (`07` §2–3,
- * `10` §3.2's `content/maps/verdant_wilds` row, L1).
+ * `10` §3.1's `content/maps/verdant_wilds`, L1).
  *
- * `10` §3.2 names this module's public exports: **`MAP_DEF`**, the **region JSON
- * loaders**, and **`colliders/*.json`**. This barrel provides all three — `MAP_DEF`,
+ * This module's public exports are **`MAP_DEF`**, the **region JSON
+ * loaders**, and **`colliders/*.json`** (`10` §4.1: the barrel is the surface). This barrel provides all three — `MAP_DEF`,
  * the region records with {@link regionsById} and {@link loadRegion} as the loader
  * seam, and {@link buildColliderSet} as the generator behind the `colliders/*.json`
  * artefacts — plus the load-time validators.
@@ -86,7 +86,7 @@ export const REGION_SOURCES: readonly RegionSource[] = VERDANT_REGIONS.map((def)
 type RegionSource = { readonly file: string; readonly def: RegionDef };
 
 /**
- * Load one region by id — the region-loader seam `10` §3.2 names.
+ * Load one region by id — the region-loader seam.
  *
  * Returns the record or `undefined`; it never falls back to a default region,
  * because `11` §2 (11.2.2) forbids continuing with a bad or missing record. A caller

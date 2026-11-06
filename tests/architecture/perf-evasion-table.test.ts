@@ -1,4 +1,4 @@
-// The T37 Fix 1 evasion table (`R-16.3`, `13` §11.4; `AGENTS.md` §6).
+// The evasion table (`R-16.3`, `13` §11.4; `AGENTS.md` §6).
 //
 // Ten evasions a syntactic guard could miss or that could still be tried. Each row here is checked **two ways**: what the real compiler says
 // (`compileEvasion`, the `tsc` harness), and whether a **live** counter escapes
@@ -41,9 +41,9 @@ function leaksLiveCounter(value: unknown): boolean {
 
 /**
  * Probe every read spelling an evader has: the flat field, the store's
- * `counters` bag, and `snapshot()`. Under the old design (where `sim.perf` WAS
- * the `PerfCountersStore`) one of these returned the live counter, so the row
- * fails; under the sink facade all are `undefined`.
+ * `counters` bag, and `snapshot()`. If `sim.perf` were the
+ * `PerfCountersStore` itself, one of these would return the live counter and the
+ * row would fail; behind the sink facade all are `undefined`.
  */
 function probeReadSpellings(perf: unknown): unknown {
   const p = perf as Record<string, unknown>;

@@ -1,7 +1,6 @@
 /**
  * `sim/session/run-termination` — the run's **terminal transition** (`01`
- * R-1.11, R-1.12, R-1.14, R-1.16, R-7.8; `05` §6.1; `10` §3.2's `sim/session`
- * row). Public export: {@link stepRunTermination}, {@link playerIsDead},
+ * R-1.11, R-1.12, R-1.14, R-1.16, R-7.8; `05` §6.1; `10` §3.1's `sim/session`). Public export: {@link stepRunTermination}, {@link playerIsDead},
  * {@link endRunManually}.
  *
  * ## Why it exists
@@ -30,8 +29,8 @@
  *
  * ## Why the payload builder is injected, and not imported
  *
- * `10-modules.md` gives `sim/bootstrap` exactly two dependencies:
- * `content/` and `sim/session`. `sim/progression/loadout.ts`,
+ * `sim/bootstrap` imports `sim/session`, and
+ * `sim/progression/loadout.ts`,
  * `run-result.ts` and `world-progression.ts` each `import type { World }` from
  * `../bootstrap`, so `sim/session → sim/progression → sim/bootstrap → sim/session`
  * is an **`IR-8` cycle** — measured, by `tests/architecture/layers.test.ts`'s
@@ -42,8 +41,8 @@
  * this module declares the **shape** it needs ({@link RunResultBuilder}) and
  * `sim/systems/run-termination-system` — which is allowed to import both
  * subtrees, exactly as `sim/systems/stage-system` imports `sim/stage` and
- * `sim/spawn` — supplies the real `buildRunResult`. `sim/session` therefore keeps
- * `10`'s dependency set and the graph stays acyclic.
+ * `sim/spawn` — supplies the real `buildRunResult`. `sim/session` therefore stays
+ * free of `sim/progression` and the graph stays acyclic (`10` §5 IR-8).
  *
  * This is the same shape `sim/boss`'s `BossStoreHost`, `sim/combat`'s `StoreHost`
  * and `sim/spawn`'s `SpawnDrainWorld` already use for the same reason — a fourth
@@ -91,7 +90,7 @@ import { DEATH_DURATION_TICKS } from "@/sim/lifecycle";
 import type { SessionPhase } from "@/core/content-enums";
 
 /**
- * `10` §3.2's rule-ID/`RunResult` seam, declared **structurally** so this module
+ * The `RunResult` seam, declared **structurally** so this module
  * needs no import of `sim/progression` (see the module header: that import is the
  * `IR-8` cycle).
  *
@@ -314,8 +313,8 @@ export function endRunManually<TResult>(scratch: TerminationScratch<TResult>): v
 
 /**
  * The two world members the transition needs, which `sim/bootstrap`'s `World`
- * satisfies structurally. Declared here rather than imported so this module keeps
- * `10`'s dependency set (see the module header on the `IR-8` cycle).
+ * satisfies structurally. Declared here rather than imported so this module
+ * stays acyclic (see the module header on the `IR-8` cycle).
  */
 export interface TerminationHost {
   /** `02` §2.2's world row. */

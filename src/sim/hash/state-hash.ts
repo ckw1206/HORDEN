@@ -263,9 +263,9 @@ function foldSlotArray(hash: bigint, array: readonly (AbilityInstance | null)[])
  * The `R-16.5` state hash of a world. Pure: the same world hashes identically,
  * and nothing is mutated. **It takes no progression argument** — the run's
  * progression is `world.progression` (`02` §2.2), read here, so a caller cannot
- * hash a run without its progression by forgetting to pass one (the defect task
- * 48 closes: both dev callers passed a hardcoded `{ level: 1, xp: 0 }` and a run
- * could level up 49 times without the hash moving). The run's ability layout is
+ * hash a run without its progression by forgetting to pass one (a hash that took one could be
+ * handed a stale or hardcoded value, and a run could level up without the hash
+ * moving). The run's ability layout is
  * likewise read from `world.slots` (a `WeakMap` would be invisible to the hash,
  * leaving the build's ability state out of the replay hash).
  *
@@ -293,12 +293,9 @@ export function stateHash(world: World): bigint {
       // inside, hashing only fields the per-store manifest declares =hashed.
       //
       // **The loop distinguishes a REQUIRED store from an OWED one.**
-      // It previously read
-      //     if (store === undefined) continue;
-      // and that single line was the defect: `02` §7.4.1 declares 21 of 21 stores
-      // and marks 19 `=hashed`, but only four were ever constructed, so the fold
-      // silently covered a quarter of its declared domain. `Boss` was the
-      // instance M5's gate exposed; the defect was the silent skip.
+      // A bare `if (store === undefined) continue;` would be a defect: `02` §7.4.1
+      // declares 21 of 21 stores and marks 19 `=hashed`, so a silent skip would let
+      // the fold quietly cover only part of its declared domain.
       //
       // `STORE_STATUS` (`sim/hash/store-construction`) classifies every
       // `HASH_STORE_ORDER` entry as `"built"` or `"owed"`, and its
@@ -306,7 +303,7 @@ export function stateHash(world: World): bigint {
       // it is classified — so the set cannot widen unnoticed:
       //
       // - **`"built"`** — the world must construct it. An absent or malformed
-      //   store **throws**. This is F1's defect class closed loudly: a store
+      //   store **throws**. This closes the silent-omission class loudly: a store
       //   declared hashed and expected to exist can no longer vanish in silence.
       // - **`"owed"`** — declared `=hashed` by `02` §7.4.1 but not yet built,
       //   because the system that would populate it is a later milestone's. The

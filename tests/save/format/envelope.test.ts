@@ -8,7 +8,7 @@
  *
  * Not asserted here (deliberately): any canonical-encoding byte string and
  * any payload→hash equality — byte-level determinism of the payload belongs
- * to `canonical.test.ts` (the encoding was RULED 2026-11-04 as RFC 8785 /
+ * to `canonical.test.ts` (the encoding is RFC 8785 /
  * JCS and is proven there; §4.2 `12-save.md`). The `integrity.value`
  * fixture below is a real FNV-1a-64 hex digest of a stand-in ASCII string so
  * the SHAPE is genuine; nothing claims that string is the canonical payload,
@@ -95,8 +95,8 @@ describe("constructEnvelope — legal current-shape records", () => {
   });
 
   it("accepts canonical major.minor stamps — the legal axis of the §8 ruling", () => {
-    // REV-03 made the BUILD side stricter (`/^(0|[1-9]\d*)\.(0|[1-9]\d*)$/`),
-    // so the legal axis must be re-pinned: a lone `0` is canonical (it is not
+    // The BUILD side is strict (`/^(0|[1-9]\d*)\.(0|[1-9]\d*)$/`),
+    // so the legal axis must be pinned: a lone `0` is canonical (it is not
     // a leading zero), multi-digit components are canonical, and both fields
     // that carry a stamp accept them.
     expect(constructEnvelope({ ...validInit(), saveVersion: "0.0" }).saveVersion).toBe("0.0");
@@ -104,7 +104,7 @@ describe("constructEnvelope — legal current-shape records", () => {
     expect(
       constructEnvelope({ ...validInit(), domainSchemas: { currency: "0.1" } }).domainSchemas,
     ).toEqual({ currency: "0.1" });
-    // The supplement's legal edge (task-10): the largest SAFE integer in BOTH
+    // The legal edge of the safe-integer bound: the largest SAFE integer in BOTH
     // components still constructs, in both fields — the rule is safe-integer,
     // not size. Control first: the template really spells the digits (no
     // exponent form), so the guard sees what this test says it sends.
@@ -131,18 +131,17 @@ describe("constructEnvelope — every declared field rejects illegal shapes", ()
     ["saveVersion", { saveVersion: "1.x" }],
     ["saveVersion", { saveVersion: " 1.0" }],
     ["saveVersion", { saveVersion: 1.0 }], // the number, not the string
-    // saveVersion/§6.1 in CANONICAL digit form — the coordinator's §8
-    // ruling (2026-11-05). The chain walks `entry.from`/`to` by STRING
-    // equality (migrations/index.ts) while compareSaveVersions is numeric
-    // so a padded stamp authored here would make the build's own
-    // save a chain gap → F5 refuse-and-start-fresh.
+    // saveVersion/§6.1 in CANONICAL digit form. The chain walks
+    // `entry.from`/`to` by STRING equality (migrations/index.ts) while
+    // compareSaveVersions is numeric, so a padded stamp authored here would
+    // make the build's own save a chain gap → F5 refuse-and-start-fresh.
     ["saveVersion", { saveVersion: "01.0" }],
     ["saveVersion", { saveVersion: "0.01" }],
     ["saveVersion", { saveVersion: "00.0" }],
     ["saveVersion", { saveVersion: ".5" }],
     ["domainSchemas.currency", { domainSchemas: { currency: "01.0" } }],
-    // REV-03 SUPPLEMENT (coordinator ruling, task-10): canonical DIGITS are
-    // not enough — each component must also stay exact under `Number()`.
+    // Canonical DIGITS are not enough — each component must also stay exact
+    // under `Number()`.
     // `parseSaveVersion` (migrations/index.ts) reads both components
     // with Number() and `compareSaveVersions` orders by them, and past
     // 2^53-1 two DIFFERENT literals collapse to ONE double (measured:
@@ -185,14 +184,14 @@ describe("constructEnvelope — every declared field rejects illegal shapes", ()
     ["integrity.value", { integrity: { algo: "fnv1a64" } }],
     ["integrity.value", { integrity: { algo: "fnv1a64", value: "abc" } }],
     ["integrity.value", { integrity: { algo: "fnv1a64", value: REAL_HEX_16 + "00" } }],
-    // REV-02: the build must only author what `fnv1a64Hex` can render. An
+    // The build must only author what `fnv1a64Hex` can render. An
     // uppercase digest is the right SHAPE (§4, parse-tolerant) but can
     // never be reproduced by the render the loader recomputes with
     // (§7.1 step 2), so it would be a guaranteed false F2 on a healthy
     // save. Loud here, recoverable there.
     ["integrity.value", { integrity: { algo: "fnv1a64", value: REAL_HEX_16.toUpperCase() } }],
     ["integrity.value", { integrity: { algo: "fnv1a64", value: "08985907B541D342" } }],
-    // createdAt/updatedAt — the write side demands a SAFE integer (REV-05):
+    // createdAt/updatedAt — the write side demands a SAFE integer:
     // past 2^53-1 the stored double cannot round-trip its own value.
     ["createdAt", { createdAt: 2 ** 53 }],
     ["createdAt", { createdAt: 2 ** 60 }],
@@ -297,8 +296,8 @@ describe("construct is stricter than parse — deliberately, on all three axes",
 
   it("REV-05 unsafe stamp: construct refuses it, parse still accepts it", () => {
     const unsafe = 2 ** 53; // MAX_SAFE_INTEGER + 1
-    // Control: the old rule (`Number.isInteger`) accepted this value and the
-    // new one (`Number.isSafeInteger`) does not — the axis really moves.
+    // Control: the weaker rule (`Number.isInteger`) accepts this value and the
+    // required one (`Number.isSafeInteger`) does not — the axis really moves.
     expect(Number.isInteger(unsafe)).toBe(true);
     expect(Number.isSafeInteger(unsafe)).toBe(false);
     expect(() => constructEnvelope({ ...validInit(), createdAt: unsafe })).toThrow(/createdAt/);
@@ -376,7 +375,7 @@ describe("parseEnvelope — recoverable on any garbage input, never a throw", ()
     // branches — hasOwn() resolves against the trap-less empty target and
     // answers false for every field (envelope.ts), so the required-field
     // return fires before any GET and the trap never runs; this case does
-    // NOT pin the outer catch-all. Measured (task-14, 2026-11-05): deleting
+    // NOT pin the outer catch-all. Deleting
     // only the outer catch leaves this suite green. The catch-all's own pin
     // is the throwing-getter fixture in section 7 below.
     const proxy = new Proxy({} as Record<string, unknown>, {
@@ -539,7 +538,7 @@ describe("parseEnvelope — encode→decode round-trip and byte stability", () =
     expect(Object.keys(a.envelope)).toEqual(Object.keys(b.envelope));
     // Deliberately NOT asserted: ONE byte string for the two payloads.
     // Byte-level key-order independence of a serialization is the CANONICAL
-    // encoding's property (§4.2) — owned by `canonical.ts` (ruled: RFC
+    // encoding's property (§4.2) — owned by `canonical.ts` (RFC
     // 8785 / JCS) and PROVEN in `canonical.test.ts`. Parse itself preserves
     // payload/map content verbatim (S6.3.3 forbids a step assuming
     // absent-field shapes; §7.4 "unknown fields preserved verbatim"
@@ -599,15 +598,15 @@ describe("parseEnvelope — own-key throwing getters reach the outer catch-all",
   // JSON catch (envelope.ts), non-objects die at asRecord,
   // and the hostile Proxy has no own keys, so hasOwn() answers false
   // (envelope.ts) and the required-field return fires before a trap can.
-  // Measured (task-14, 2026-11-05): deleting ONLY the outer catch of
-  // parseEnvelope left all 212 format tests green — the catch was unpinned.
+  // Deleting ONLY the outer catch of parseEnvelope leaves the suites above
+  // green, so the catch needs its own pin.
   // An own key whose GETTER THROWS is the smallest input whose read executes
   // hostile code INSIDE the probing: hasOwn true, then the saveVersion read
   // (envelope.ts) runs it. parseEnvelope must still return the typed
   // failure and NEVER throw — "a save validation failure is repaired, never
   // thrown" (`12-save.md`).
   //
-  // Measured probe order (own-accessor host, throwaway vitest run, same day):
+  // Measured probe order (own-accessor host, throwaway vitest run):
   // saveVersion → integrity → payload → domainSchemas → contentVersion →
   // createdAt → updatedAt, then the three required fields are read AGAIN
   // while building the success envelope. The first throw aborts

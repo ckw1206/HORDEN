@@ -28,8 +28,7 @@
  * thickness is the one number this module declares: a collision volume needs a
  * positive thickness for an AABB overlap test to be well-defined, `R-2.4` gives
  * no thickness (it describes a *plane*), and no site declares one. It is declared
- * once below with the reasoning, and reported to the coordinator as a
- * design-doc amendment candidate (`AGENTS.md` §8: smallest reversible option).
+ * once below with the reasoning (`AGENTS.md` §8: smallest reversible option).
  */
 
 import type { Aabb, ColliderEntry, ColliderSet, RegionDef, VerdantRegionId } from "./types";

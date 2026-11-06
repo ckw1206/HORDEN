@@ -354,13 +354,13 @@ describe("concurrent loads on an F6 store: the recovery write obeys the §8.4 mu
       expect(first.load.class).toBe("F6-fresh");
       expect(second.load.class).toBe("F6-fresh");
       // §8.4 "at most one transaction is open" — measured at the
-      // store, not from the code path. Pre-fix the F6 fresh write bypassed
-      // the tail: two loads ran two profile transactions at once (an earlier version
-      // reached maxConcurrent === 2).
+      // store, not from the code path. If the F6 fresh write bypassed
+      // the tail, two loads would run two profile transactions at once
+      // (maxConcurrent === 2).
       expect(txSpy.maxConcurrent("profile")).toBe(1);
       // Copy-dedupe: the second load's copies of the SAME bytes resolve to
-      // the existing entries instead of re-adding. An earlier version: four
-      // adds against the cap of 3 — the LEGIT entry was evicted
+      // the existing entries instead of re-adding. Without dedupe: four
+      // adds against the cap of 3 would evict the LEGIT entry
       // (`legitStillThere: false`, retained `[primary, backup, backup]`).
       const q = await quarantineList();
       expect(q.map((i) => i.entry.record)).toEqual([

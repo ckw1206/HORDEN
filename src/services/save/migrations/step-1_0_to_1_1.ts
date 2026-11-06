@@ -38,14 +38,12 @@
  * (`12-save.md`). The recomposition is `canonicalPayload` → `fnv1a64Hex`
  * inside the write transaction (§8.3) — never here.
  *
- * **Finding (recorded, ruled):** the §6.5 *prose*  and the
- * coordinator's ruling both say `createdAt` is back-filled **from the input
+ * **Doc divergence:** the §6.5 *prose* says `createdAt` is back-filled **from the input
  * envelope's `updatedAt`**, but the §6.5 after-JSON (`12-save.md`) shows
  * `createdAt: 1793000000000` ≠ that record's `updatedAt: 1793040000000`. The
- * prose + ruling win (the after-JSON's value is §4.3's example-profile stamp
- * copied across); the step implements the prose. Escalated to the lead for
- * the doc owner; see `tests/save/schema/chain.test.ts` for the golden that
- * follows the prose.
+ * prose wins (the after-JSON's value is §4.3's example-profile stamp
+ * copied across); the step implements the prose; see
+ * `tests/save/schema/chain.test.ts` for the golden that follows the prose.
  */
 
 import { defaultProfile } from "../defaults";

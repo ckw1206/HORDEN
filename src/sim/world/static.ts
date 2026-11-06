@@ -1,6 +1,6 @@
 /**
  * `sim/world/static` — the static AABB set and its build-once grid (10-modules.md
- * §3.2's `sim/world/static` row; `07` §3.2/§3.3; `13` §4.1/§4.2). Public exports:
+ * §3.1's `sim/world`; `07` §3.2/§3.3; `13` §4.1/§4.2). Public exports:
  * `StaticSet`, `queryStatic`.
  *
  * **What this is (`R-2.7`, `R-2.5`).** The sim's static set is exactly

@@ -1,12 +1,11 @@
 /**
  * `tests/unit/progression/run-result.test.ts` — the evidence for
- * `sim/progression/run-result` (`10-modules.md`, which names this module as
- * the owner of `RunResult`/`buildRunResult`; the file did not exist before this
- * change), holding the payload to `01` R-1.11, R-1.13 and `05` §6.
+ * `sim/progression/run-result` (`10-modules.md` §3.1's `sim/progression`, owner of
+ * `RunResult`/`buildRunResult`), holding the payload to `01` R-1.11, R-1.13 and `05` §6.
  *
  * ## The vocabulary defect this file pins
  *
- * `10` gives the module `R-1.11` and `R-1.13`. `R-1.11` (`01-core-rules.md`)
+ * The module's rule IDs are `R-1.11` and `R-1.13`. `R-1.11` (`01-core-rules.md`)
  * names the three Classic end conditions **`victory`**, **`failure`** and
  * **`abandoned`**, and `02` §8.2 owns `RunEnded`'s payload in that same vocabulary.
  * But `RunState.outcome` (`src/sim/bootstrap.ts`) is typed

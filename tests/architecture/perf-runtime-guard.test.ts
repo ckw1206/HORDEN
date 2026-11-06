@@ -9,17 +9,17 @@
 // (`tests/architecture/perf-write-only` scans source *text* and filters
 // `src/sim/`). A cast is erased at runtime, so no nominal type can stop it.
 //
-// T37 Fix 1 closes the class at runtime instead: `Sim.perf` is a bare sink
+// The class is closed at runtime instead: `Sim.perf` is a bare sink
 // **facade** (four `void` setters, no counter field, no `snapshot`, no store
 // reference) and the counters live in a separate `#`-private store. This test
 // asserts that no cast over the sim-reachable sink yields a counter — the
 // property a cast cannot evade, because the data is not on the object.
 //
-// **Why it would fail under the old code.** The old `Sim.perf` *was* the
-// `PerfCountersStore`: `(perf as any).counters.activeEntities` returned the live
-// `42` and `(perf as any).snapshot().activeEntities` returned it too. The first
-// assertion below checks that reach for a non-`undefined` value; under the old
-// store both were reachable, so this test fails there.
+// **Why it would fail against a store-backed `Sim.perf`.** If `Sim.perf` were the
+// `PerfCountersStore`, `(perf as any).counters.activeEntities` would return the live
+// `42` and `(perf as any).snapshot().activeEntities` would return it too. The first
+// assertion below checks that reach for a non-`undefined` value; with a store both
+// would be reachable, so this test would fail.
 import { describe, expect, it } from "vitest";
 import {
   createPerfCounterChannel,
@@ -113,9 +113,8 @@ describe("PerfCounters write-only — runtime enforcement (13 §11.4, R-16.3)", 
   });
 
   it("a helper outside src/sim that casts internally reads undefined, not a counter", () => {
-    // This is the T37 review's reproduction: a `core/**` helper takes the sink,
-    // casts it to the counters, and returns a field. Under the old store it
-    // returned the live value; here the field is not on the object.
+    // A `core/**` helper takes the sink, casts it to the counters, and returns a
+    // field. The field is not on the object, so the read is `undefined`.
     function readActiveEntities(perf: PerfCounterSink): number {
       return (perf as unknown as PerfCounters).activeEntities;
     }

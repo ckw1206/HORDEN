@@ -255,6 +255,7 @@ IR-4a's producer bar (lane D has one producer) is not a path rule, because lane-
 - **NS-1** (§9): `no-restricted-syntax` bans `switch` on a content `kind`/`type` outside registries, `effect-handlers` and listed behaviour modules.
 - No `export *` and no `export =` (barrels re-export by name, §4.1).
 - Perf rules for hot paths (`13-performance.md`).
+- **`horden/no-history-comments`** (`tools/eslint-plugin-horden`, everywhere): comments explain the code, not its history (`AGENTS.md` §5). It fails on task ids, review-round and ruling narration, ISO dates and `file.ts:123` citations in comments; rule IDs, `§` anchors, `D-11`/`Q-17`-style ids and `@M7` tags pass. `tests/architecture/no-history-comments.test.ts` pins both directions.
 
 ### 6.3 The architecture tests
 

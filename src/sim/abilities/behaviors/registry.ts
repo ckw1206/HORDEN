@@ -17,13 +17,11 @@
  * every member of `DELIVERY_KINDS` is present, naming any gap — a load-time
  * check in the spirit of `02` §5.2's registry validation.
  *
- * Scope. The seven MVP factory *implementations* land with the firing path (M3
- * T42), each as its own file plus one line in the table that builds this
- * registry. This task ships the contract ({@link Behavior}, {@link BehaviorFactory})
- * and this seam, and registers factories through injection so the registry can
- * be exercised without a whole combat stack — the same "interface + lookup,
- * implementations arrive with their milestone" shape M0 used for the content
- * registry.
+ * Scope. The seven MVP factory *implementations* are each their own file plus
+ * one line in the table that builds this registry. This module holds the contract
+ * ({@link Behavior}, {@link BehaviorFactory}) and the lookup seam, and registers
+ * factories through injection so the registry can be exercised without a whole
+ * combat stack — the same "interface + lookup" shape as the content registry.
  */
 
 import { DELIVERY_KINDS, type DeliveryKind } from "@/content/keys";

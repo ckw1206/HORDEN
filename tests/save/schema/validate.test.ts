@@ -172,7 +172,7 @@ describe("D1 currency repairs", () => {
     delete (path(doc, "currency") as Record<string, unknown>)["essenceBalance"];
     const { value, repairs } = expectRepaired(validateProfileDoc(doc));
     expect(repairs).toContainEqual(["currency.essenceBalance", "missing-field-default"]);
-    // P9: the restored value is READ FROM §5.3's constructor, and the value
+    // The restored value is READ FROM §5.3's constructor, and the value
     // that was deleted (742, asserted by `doc43()`'s control below) is NOT it.
     expect(path(value, "currency", "essenceBalance")).toBe(
       defaultProfile().currency.essenceBalance,
@@ -235,8 +235,8 @@ describe("D1 essenceBalance — the int grammar past the safe range, and signed 
     // cached document kept it. Canonical JSON renders `String(-0)` → `"0"`, so
     // the DURABLE record never carried the sign: the two faces of one load
     // disagreed under `Object.is`, which is exactly the comparison a round-trip
-    // gate performs. It is now a logged repair onto the declared bound
-    //  — every field this can reach declares `min: 0`, a positive
+    // gate performs. It is therefore a logged repair onto the declared bound
+    // — every field this can reach declares `min: 0`, a positive
     // bound clamps earlier because `-0 < min` is true.
     const doc = doc43();
     (path(doc, "currency") as Record<string, unknown>)["essenceBalance"] = -0;
@@ -342,13 +342,11 @@ describe("D3 unlocks repairs (§5.4)", () => {
   });
 
   it("the starter-restored repair PRODUCES defaultProfile()'s unlock set (§5.4 against §5.3)", () => {
-    // REWRITTEN IN THE FIX ROUND (P9). The previous body read
-    // `defaultProfile().unlocks.ownedCreatureIds` against a literal and called
-    // NO validator — deleting the `starter-restored` arm of `buildUnlocksDoc`
-    // wholesale left it GREEN, which is AGENTS §4's operational definition of a
-    // test that asserts nothing (measured both ways this round). The fact it
-    // meant to pin is still worth holding, so it is asserted — but as a
-    // CONSEQUENCE of running the repair, not beside it.
+    // The fact is asserted as a CONSEQUENCE of running the repair, not beside
+    // it: a body that read `defaultProfile().unlocks.ownedCreatureIds` against a
+    // literal and called NO validator would stay GREEN with the
+    // `starter-restored` arm of `buildUnlocksDoc` deleted wholesale, which is
+    // AGENTS §4's operational definition of a test that asserts nothing.
     const doc = doc43();
     (path(doc, "unlocks") as Record<string, unknown>)["ownedCreatureIds"] = [];
     const { value, repairs } = expectRepaired(validateProfileDoc(doc));
@@ -356,8 +354,8 @@ describe("D3 unlocks repairs (§5.4)", () => {
     expect(path(value, "unlocks", "ownedCreatureIds")).toStrictEqual(
       defaultProfile().unlocks.ownedCreatureIds,
     );
-    // …and the §5.3 default still spells the starter exactly once, sorted: the
-    // agreement the old test claimed, now downstream of the repair it ignored.
+    // …and the §5.3 default spells the starter exactly once, sorted: that
+    // agreement is downstream of the repair.
     expect(defaultProfile().unlocks.ownedCreatureIds).toEqual(["emberling"]);
   });
 });

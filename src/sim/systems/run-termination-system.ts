@@ -1,7 +1,6 @@
 /**
  * `sim/systems/run-termination-system` — the registered `RunTerminationSystem`
- * (`01` R-1.11, R-1.12, R-7.8, R-1.14, R-1.16; `10` §3.2's `sim/systems` row,
- * §3.2's dependency allowance for `sim/stage`-style rows).
+ * (`01` R-1.11, R-1.12, R-7.8, R-1.14, R-1.16; `10` §3.1's `sim/systems`).
  *
  * **Why it exists.** `StageSystem` writes `run.outcome = "won"` only through the
  * final-boss kill; this system is the writer of `"lost"`. `R-1.12` gives Survival
@@ -12,22 +11,22 @@
  *
  * **Why this file exists separately from `sim/session/run-termination`.** The
  * decision logic (the `R-7.8` death predicate, the `R-1.14` transition, the
- * `02` §8.2 emit) lives in `sim/session/run-termination`, which `10` gives a
- * dependency set that does **not** include `sim/progression`. This file is the
+ * `02` §8.2 emit) lives in `sim/session/run-termination`, which does **not**
+ * import `sim/progression`. This file is the
  * composition root that may import both: it supplies `sim/progression`'s
  * `buildRunResult` as the injected {@link RunResultBuilder}, which is what keeps
  * `sim/session → sim/progression → sim/bootstrap → sim/session` from closing an
  * `IR-8` cycle.
  *
- * **This is the same split `sim/systems/stage-system` uses** — `10` gives
- * that row `sim/stage` and `sim/spawn` as its dependencies, and it composes both
+ * **This is the same split `sim/systems/stage-system` uses** — it
+ * imports `sim/stage` and `sim/spawn`, and composes both
  * while `sim/stage` itself imports neither. A system file is where a cross-subtree
  * integration belongs (`AGENTS.md` §3: *"one file, one job"* — and the job here is
  * the composition).
  *
- * ## Order — `1500`, appended, renumbering nothing
+ * ## Order — `1500`
  *
- * The measured occupied keys before this change
+ * The other systems' occupied keys
  * (`grep -oE 'order: [A-Za-z_0-9]+' src/sim/systems/*.ts src/sim/ai/*.ts …`) are
  * `50` `RunTimer` · `100` `PlayerMovementSystem` · `200` `EnemyAISystem` · `250`
  * `BossStartSystem` · `300` `SpawnSystem` · `600` `TargetingSystem` · `700`

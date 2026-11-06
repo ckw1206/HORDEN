@@ -1,5 +1,5 @@
 /**
- * `sim/ecs/lifecycle` — deferred destruction (10-modules.md §3.2, L2).
+ * `sim/ecs/lifecycle` — deferred destruction (10-modules.md §3.1, L2).
  *
  * `02` §4.3: removal cannot happen mid-iteration. A system calls
  * `queue.destroy(handle)`, which appends to the destroy queue; the drain runs
@@ -27,9 +27,9 @@ import type { EntityTable } from "./entity";
  * the `sim/ecs` unit tests exercise. Any caller that **does** own stores must
  * pass a real release (production passes `releaseEntity`), because a slot freed
  * without its stores released hands the dead entity's health/statuses to the
- * next occupant (/'s defect).
+ * next occupant.
  *
- * **T40.** Since `EntityTable.free` now runs the release it was constructed with
+ * Since `EntityTable.free` runs the release it was constructed with
  * ({@link EntityTable}), this constant and the production `releaseEntity` are the
  * same code on different tables: on a bare table it releases nothing, on the
  * world's table it releases the stores. It remains exported so the `drain`

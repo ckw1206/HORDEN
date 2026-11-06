@@ -1,14 +1,14 @@
 /**
- * `content/hazards` — the `HazardDef` catalogue barrel (`07` §6, `10` §3.2's
- * `content/hazards` row, L1).
+ * `content/hazards` — the `HazardDef` catalogue barrel (`07` §6, `10` §3.1's
+ * `content/hazards`, L1).
  *
- * `10` §3.2 names this module's public exports exactly: **`HazardDef`** and
- * **`HAZARD_KINDS`**. It re-exports the record type, its `R-2.6` kind union and
+ * This module's public exports are **`HazardDef`** and
+ * **`HAZARD_KINDS`** (`10` §4.1: the barrel is the surface). It re-exports the record type, its `R-2.6` kind union and
  * runtime list, the rulebook constants the records cite, the load-time validator,
  * and the loaded catalogue — plus the one `id → HazardDef` lookup, which is the
- * "registry" half of `10` §3's *behaviour is data-driven and registry-keyed*.
+ * "registry" half of `AGENTS.md` §3's *behaviour is data-driven and registry-keyed*.
  *
- * **Adding a hazard is a data-only change** (`10` §7.7's add-a-hazard recipe,
+ * **Adding a hazard is a data-only change** (`10` §7.7 steps 4–5,
  * charter §2.4): one new record file, one import and one array element here, plus
  * — only for a *new kind* — one tick module and one registry line in
  * `sim/world/hazards/`. Nothing in `sim` branches on a `HazardDef.id`.

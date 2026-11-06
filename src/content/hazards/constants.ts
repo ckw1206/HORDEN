@@ -11,22 +11,19 @@
  * declaration site somewhere. Three candidate homes existed:
  *
  * 1. **`content/balance`** — the house owner of balance constants. **Not chosen**:
- *    the task that created this module is scoped to `content/hazards/**` and
- *    `content/maps/verdant_wilds/**`, and `content/balance/**` is under a
- *    concurrent writer's lock. Writing there would be an unowned edit to another
- *    worker's file, and would additionally have to extend that module's barrel.
- *    Reported to the coordinator as a **relocation candidate**, not silently
- *    decided: if the owner prefers `content/balance/hazard-constants.ts`, moving
- *    these six exports there is a one-file move plus a barrel line, and no record
- *    changes because every consumer imports them through `@/content/hazards`.
+ *    hazard numbers are consumed only by `content/hazards` and
+ *    `content/maps/verdant_wilds`, and declaring them in `content/balance` would
+ *    also have to extend that module's barrel. A relocation to
+ *    `content/balance/hazard-constants.ts` remains a one-file move plus a barrel
+ *    line, and no record changes because every consumer imports them through
+ *    `@/content/hazards`.
  * 2. **`content/keys`** — the vocabulary module. **Not chosen**: `content/keys`
  *    owns *unions*, never values (`content/keys/index.ts`: *"Keys live here
  *    because this module owns vocabulary; values do not"*), and these are values.
- * 3. **here** — the hazard content module, which is the one module `10` §3.2
- *    assigns `HazardDef` and which every consumer of a hazard number already
- *    imports. This is the same resolution `content/bosses/constants.ts` reached
- *    at M4 for the identical structural problem, and `content/enemies/constants.ts`
- *    before it.
+ * 3. **here** — the hazard content module, which is the one module that
+ *    owns `HazardDef` (`10` §3.1) and which every consumer of a hazard number already
+ *    imports. This is the same resolution `content/bosses/constants.ts` and
+ *    `content/enemies/constants.ts` reached for the identical structural problem.
  *
  * **One declaration site per value, and this file is it.** Each constant is named
  * exactly as `01-core-rules.md`'s §"the numbers" table names it, so
@@ -122,16 +119,11 @@ export const ARENA_CENTER_M = 0;
  * here because a `content` record's `wallHeightM` field names it and `content`
  * (L1) cannot import upward from `sim` (L2).
  *
- * `sim/combat/collision.ts` and `sim/world/bounds.ts` both previously declared
- * their own copies of this constant — three sites for one rulebook value, which
- * is exactly what §1 forbids. Both are L2 and import downward, so both now
- * **re-export this declaration** rather than restating it. Measured after the
- * fix: `grep -rn 'export const ARENA_WALL_HEIGHT_M = ' src/` returns exactly one
+ * `sim/combat/collision.ts` and `sim/world/bounds.ts` are both L2 and import
+ * downward, so both **re-export this declaration** rather than restating it: a
+ * rulebook value has one declaration site (§1).
+ * `grep -rn 'export const ARENA_WALL_HEIGHT_M = ' src/` returns exactly one
  * line, this one.
- *
- * The earlier note here reported the duplication as an outstanding follow-up. It
- * is resolved; kept as a correction so a reader who saw the old text knows which
- * is current.
  */
 export const ARENA_WALL_HEIGHT_M = 6.0;
 
@@ -197,11 +189,10 @@ export const PORTAL_ACTIVATION_RADIUS_M = 3.0;
  * `R-7.8` — `PLAYER_DEATH_LOCKOUT_S`: the death-animation window between the
  * player's health reaching 0 and the run entering `RUN_RESULTS`.
  *
- * **Declared here because the tree had no site for it, and reported as such.**
+ * **Declared here because the code needs one declaration site for it.**
  * `01-core-rules.md` owns the value (*"after a `PLAYER_DEATH_LOCKOUT_S = 1.2` s
  * death animation"*) and `01-core-rules.md`'s table repeats it against
- * `R-7.8`; before this change `grep -rn 'PLAYER_DEATH_LOCKOUT_S' src/` matched
- * nothing, so the number had **no declaration site in code**. Its first consumer
+ * `R-7.8`; this file is the number's only declaration site in code. Its consumer
  * is `sim/session/run-termination`'s `R-7.8` lockout.
  *
  * It sits in this file alongside `R-1.9`'s `PORTAL_ACTIVATION_RADIUS_M` and

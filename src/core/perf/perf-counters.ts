@@ -109,7 +109,7 @@ export class PerfCountersStore implements PerfCounterSink {
    * which is erased): at runtime it is not an own property of the store, so even
    * a cast — `(store as any).counters` — yields `undefined`. A `private` field
    * would be a normal property named `counters` at runtime and would hand a
-   * caster the live object (measured 2026-10-31).
+   * caster the live object.
    */
   #counters: PerfCounters = {
     activeEntities: 0,

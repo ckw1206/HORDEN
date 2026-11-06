@@ -1,5 +1,5 @@
 /**
- * `content/bosses` — the `BossDef` catalogue barrel (`06` §11, `10` §3.2, L1).
+ * `content/bosses` — the `BossDef` catalogue barrel (`06` §11, `10` §3.1, L1).
  * It re-exports the record type, the rulebook constants, the load-time validator
  * and the loaded catalogue list, and owns the one `id → BossDef` lookup.
  *

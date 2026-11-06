@@ -1,6 +1,6 @@
 /**
  * `sim/spatial/spatial-hash` — the uniform XZ grid of `R-2.10` (10-modules.md
- * §3.2's `sim/spatial` row, §3.3's `sim/spatial/spatial-hash` row). Owns the
+ * §3.1's `sim/spatial`). Owns the
  * dynamic broad-phase: `insert`, `queryRadius` and no more.
  *
  * **Why a grid (`R-2.10`).** "Targeting (R-5.6) and collision broad phase must

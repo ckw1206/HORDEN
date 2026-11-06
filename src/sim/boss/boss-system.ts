@@ -53,10 +53,10 @@ import { scaleBossStats } from "./boss-scaling";
 import { clampBudgetToCap, resolveSummon, type SummonResolution } from "./boss-summons";
 
 /**
- * The encounter record and its row manifest now live in `boss-encounter`, a layer
+ * The encounter record and its row manifest live in `boss-encounter`, a layer
  * below this system, because `boss-store` reads both and this system constructs
- * the store — importing them from here closed an IR-8 cycle. They are re-exported
- * so every existing consumer keeps its import site (`sim/boss/index.ts` is the
+ * the store — importing them from here would close an IR-8 cycle. They are re-exported
+ * so consumers keep this import site (`sim/boss/index.ts` is the
  * public entrypoint; nothing outside this subsystem should import this file).
  */
 export type {
@@ -528,9 +528,9 @@ export const BOSS_SYSTEM_PHASE_MASK: SessionPhaseMask = phaseMask("RUN_ACTIVE", 
 /**
  * The registered `BossSystem` (`02` §5.3 row 14, `02` §5.6's one-line
  * registration). Its body is deliberately thin — the logic lives in this
- * directory's modules, which is the `10` §2.3 L2 split (*"logic in `sim/boss/`,
- * one registered-system file per system in `sim/systems/`"*) applied to the boss
- * subtree the way `sim/combat` already does it.
+ * directory's modules, which is the layout of `10` §3.1 (logic in a subtree, the registered
+ * system a thin `SystemDef`) applied to the boss
+ * subtree the way `sim/combat` does it.
  */
 export const BossSystem: SystemDef = {
   id: "BossSystem",
@@ -540,7 +540,7 @@ export const BossSystem: SystemDef = {
   // `run` takes no `InputFrame`: `R-14.3` gives `BossSystem` no input phase, and a
   // boss acts from its authored script rather than from player input. Omitting the
   // parameter matches `CleanupSystem`/`HealthSystem` and is legal against
-  // `SystemDef.run` (`10` §2.3). A parameter that were declared and ignored would
+  // `SystemDef.run`. A parameter that were declared and ignored would
   // read as "this system consumes input" while consuming none.
   run(sim: Sim): void {
     stepBossEncounters(sim, 1);

@@ -1,6 +1,6 @@
 /**
  * `content/maps/verdant_wilds/map` — `MAP_DEF`, the one map (`07` §2.1, `R-13.1`,
- * `11` §5.17, `10` §3.2). L1.
+ * `11` §5.17, `10` §3.1). L1.
  *
  * `07` §1.1 fixes the MVP as *"ONE polished map containing THREE connected
  * encounter regions"*, played in Classic mode in a fixed order (`R-13.1`), and
@@ -15,9 +15,9 @@
  * — rather than a second hand-written list that could drift from it.
  *
  * **Why the map is a `.ts` module and not a `.json` file.** `07` §3.1's authoring
- * decision assumes a JSON layout file, and `10` §3.2's row says *"region JSON +
- * generated colliders"*. The M5 content here is authored as typed TypeScript
- * records instead, and that is a deliberate, reported deviation: `11` §3.1 chooses
+ * decision assumes a JSON layout file, and `10` §7.7's region recipe lists region JSON +
+ * generated colliders. The M5 content here is authored as typed TypeScript
+ * records instead, and that is a deliberate deviation: `11` §3.1 chooses
  * *"TypeScript types as the single source of truth, plus a hand-written runtime
  * validator per type"*, and every landed content module in this repo
  * (`content/enemies`, `content/bosses`, `content/abilities`) already follows that
@@ -25,8 +25,8 @@
  * and require a JSON→type loader that no other content kind has.
  * The **loader boundary** `07` §3.1 exists to protect is preserved exactly: the
  * gameplay-authoritative numbers live in this module and the GLB never supplies
- * collision (`07` §3.2). Raised to the coordinator as a design-doc amendment for
- * `07` §3.1 vs `11` §3.1.
+ * collision (`07` §3.2). `07` §3.1 and `11` §3.1 differ on this point; this module
+ * follows `11` §3.1.
  */
 
 import { ARENA_CENTER_M, ARENA_EXTENT_MAIN_M } from "@/content/hazards";
@@ -107,8 +107,8 @@ export const MAP_DEF: MapDef = {
    * **This field is therefore the one unresolved point in this module**, and it
    * is reported rather than guessed (`AGENTS.md` §8). The value written below is
    * `R-2.10`'s `SPATIAL_HASH_CELL_M`, because `07` §3.3 names that rule for the
-   * static grid and `07` outranks `11` on the world model (`10` §3.2 names `07`
-   * §2–3 as this module's spec). `SPATIAL_HASH_CELL_M` itself has its declaration
+   * static grid and `07` outranks `11` on the world model (`07` §2–3 is
+   * this module's spec). `SPATIAL_HASH_CELL_M` itself has its declaration
    * site in `sim/spatial/spatial-hash.ts`, which is L2 and therefore unimportable
    * from L1 (`AGENTS.md` §3), so the number is written once here and flagged: the
    * correct fix is to move it to L0 `core/math` and import it from both sites.

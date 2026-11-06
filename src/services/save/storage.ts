@@ -8,7 +8,7 @@
  * interface (open, get, put, `readwrite` transaction, delete), not on
  * `indexedDB` directly" (`12-save.md`); this module is that adapter.
  *
- * **Record value representation — `[NEW — coordinator ruling]`.** Every
+ * **Record value representation.** Every
  * record value crossing this seam is an opaque `string` — the envelope's JSON
  * text — in and out. The doc's text pins the read/decode split, not an
  * object store of structured records: §7.1 step 1 reads the raw record where
@@ -20,7 +20,7 @@
  * step and no byte vocabulary, so the text is followed as pinning a string.
  * This is the smallest reversible option (charter §8): raw re-read is a byte
  * comparison (`readRaw` below), and the layering never JSON-parses — the
- * values are opaque here. Flagged for coordinator confirmation.
+ * values are opaque here.
  *
  * **The non-overwrite contract (`12-save.md`, F4/F5 `12-save.md`,
  * §9.3 `12-save.md`).** Refusal is decided above this layer: F4/F5 mean
@@ -30,7 +30,7 @@
  * modified" (`12-save.md`), asserted by `readRaw` re-reads in
  * `tests/save/storage/transactions.test.ts`.
  *
- * **First-write rotation detail (not a ruling).** §8.3's illustrative order
+ * **First-write rotation detail.** §8.3's illustrative order
  * is get → `put(old)` into the backup → `put(next)` (`12-save.md`).
  * The literal `put(old)` on the very first write (no previous record) would
  * store `undefined` into the backup slot — a record holding no value. §9.2
@@ -193,7 +193,7 @@ function assertKeyFor(store: SaveStoreName, key: IDBValidKey): IDBValidKey {
   return key;
 }
 
-/** Record values are opaque strings in — the representation ruling's input side. */
+/** Record values are opaque strings in — the opaque-string representation's input side. */
 function assertRecordValue(value: string): string {
   if (typeof value !== "string") {
     throw new SaveStorageError(

@@ -1,5 +1,5 @@
 /**
- * `core/input` — the `InputFrame` type only (10-modules.md §3.2). Produced by
+ * `core/input` — the `InputFrame` type only (10-modules.md §3.1). Produced by
  * the L3 input service, consumed by the sim; declared at L0 so both may import
  * it downward (AGENTS.md §3). No sampling, no key handling — those are L3's.
  */

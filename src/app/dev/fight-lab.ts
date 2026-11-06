@@ -4,7 +4,7 @@
  * `13` §10's stress table, `15` §11.5's two M4 playtest rows). L6, the composition
  * root, beside `feel-harness.ts` and for the same reason: building a sim, seeding
  * component stores and stepping the director reaches `sim/spawn` and `sim/ecs`
- * past the `sim/index` surface, which `10` §6.1's IR-4 forbids `render` from
+ * past the `sim/index` surface, which `10` §5's IR-4 forbids `render` from
  * importing.
  *
  * **Why this exists.** `15` §11.3.4 reserves three questions for M4 — *"Do the

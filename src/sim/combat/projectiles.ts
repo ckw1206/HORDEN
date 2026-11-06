@@ -1,8 +1,8 @@
 /**
  * `sim/combat/projectiles` — the projectile record, its pool, the `R-5.8` motion
  * order, the `R-5.9` lifetime/hard cap, the `R-5.10` spread fan and the `R-5.11`
- * collision/pierce bookkeeping (`03-combat.md` §6–§7, `10-modules.md` §3.3's
- * `sim/combat/projectiles` row).
+ * collision/pierce bookkeeping (`03-combat.md` §6–§7, `10-modules.md` §3.1's
+ * `sim/combat`).
  *
  * **One file, one job.** This module owns projectile lifecycle and the
  * per-projectile hit set. It reads the broad phase through `sim/spatial` (never

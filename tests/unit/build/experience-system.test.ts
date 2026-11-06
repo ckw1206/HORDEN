@@ -144,7 +144,7 @@ describe("ExperienceSystem — the XP → level-up chain runs in the production 
   });
 
   it("R-9.8/R-10.11: without a loadout the chain reaches the offer but the application is inert", () => {
-    // The stated M3 gap (N-5): `startRunLoadout` needs creature records
+    // `startRunLoadout` needs creature records
     // (`R-15.8`) that do not exist, so a production run has no slots
     // (`abilitySlotsFor(world)` is null) and `applySelectedUpgrade` early-returns
     // (`level-up-system.ts`). The XP → offer half is wired and works without a

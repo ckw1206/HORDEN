@@ -1,6 +1,6 @@
 /**
- * `sim/stage/transition` — the between-region transition (`10` §3.2's
- * `sim/stage/transition` row; `01` R-13.5; `07` §10). Public export:
+ * `sim/stage/transition` — the between-region transition (`10` §3.1's
+ * `sim/stage`; `01` R-13.5; `07` §10). Public export:
  * {@link transitionRegion}.
  *
  * **`R-13.5`, quoted.** *"On activation the sim enters `REGION_TRANSITION`: the
@@ -220,7 +220,7 @@ export function regionDifficultyStep(regionIndex: number): number {
  * re-creating them at each boundary would be per-boundary allocation
  * (`AGENTS.md` §4's no-hot-path-allocation rule: a boundary is a tick). This
  * function returns the reset list rather than performing the despawn, because the
- * despawn is `sim/ecs/lifecycle`'s (`10` §3.2) and this module must not import a
+ * despawn is `sim/ecs/lifecycle`'s (`10` §3.1) and this module must not import a
  * sibling's internals.
  */
 export function tearDownRegion(region: RegionDef): readonly string[] {

@@ -38,7 +38,7 @@ import { StatusEffectSystem } from "./status-effect-system";
 import { TargetingSystem } from "./targeting-system";
 import { LevelUpSystem } from "./level-up-system";
 import { EnemyAISystem } from "../ai/enemy-movement-system";
-// `task-15` Seam 3: the attack driver (`06` §5, `R-11.9`, `R-11.10`). Key 210,
+// The attack driver (`06` §5, `R-11.9`, `R-11.10`). Key 210,
 // strictly above `EnemyAISystem`'s 200 so it consumes this tick's stored intent
 // and the timers that system just advanced. Imported from the `system-def` leaf,
 // never from this file, so it closes no `IR-8` cycle.
@@ -46,12 +46,11 @@ import { EnemyAttackSystem } from "../ai/enemy-attack-system";
 import { BossSystem } from "../boss/boss-system";
 import { SpawnSystem } from "./spawn-system";
 import { RewardSystem } from "./reward-system";
-// `02` §5.3 rows 2 and 15 (`10` §3.2's `sim/systems/run-timer` and
-// `sim/systems/stage-system` rows). Both import `SystemDef` from the
+// `02` §5.3 rows 2 and 15 (`10` §3.1's `sim/systems`). Both import `SystemDef` from the
 // `system-def` leaf, never from this file, so neither closes an `IR-8` cycle.
 import { RunTimer } from "./run-timer";
 import { StageSystem } from "./stage-system";
-// `02` §5.3 row 3 (`10` §3.2's `sim/systems/movement-system` row): the
+// `02` §5.3 row 3 (`10` §3.1's `sim/systems`): the
 // player position's only writer. Imported from the `system-def` leaf, never from
 // this file, so it closes no `IR-8` cycle.
 import { PlayerMovementSystem } from "./movement-system";
@@ -63,7 +62,7 @@ import { BossStartSystem } from "./boss-start-system";
 // The run's terminal transition into `RUN_RESULTS` (`R-1.11`, `R-1.12`,
 // `R-7.8`, `R-1.14`). The decision lives in `sim/session/run-termination` and
 // this file is the composition root that supplies `sim/progression`'s payload
-// builder — the split that keeps `sim/session`'s dependency set at `10`'s
+// builder — the split that keeps `sim/session` free of `sim/progression`
 // and the `IR-8` graph acyclic. Imported from the system file, never from
 // `sim/session`, so `registry`'s edge lands on a `sim/systems` sibling.
 import { RunTerminationSystem } from "./run-termination-system";
@@ -226,13 +225,12 @@ const REGISTRY_DEFS: readonly SystemDef[] = [
   // `02` §8.2 `RunEnded` emit and the frozen `RunResult`. It sits strictly above
   // `RewardSystem` (1400) so every gameplay row that could still move the state
   // the payload reads has run, and strictly below `CleanupSystem` (1600), which
-  // `R-14.10` requires to be the last thing to run after `RUN_RESULTS`. Before
-  // this system existed, `run.outcome`'s only writer was `StageSystem`'s victory
-  // and nothing wrote `"lost"`, so `R-1.12`'s Survival end condition was
-  // unreachable and a Survival run could not end at all.
+  // `R-14.10` requires to be the last thing to run after `RUN_RESULTS`. Without
+  // this system `run.outcome`'s only writer would be `StageSystem`'s victory and
+  // nothing would write `"lost"`, so `R-1.12`'s Survival end condition would be
+  // unreachable.
   RunTerminationSystem,
-  // --- task-15 Seam 3 append (append-only: no existing entry's order or
-  // phaseMask moved). Key 210: `06` §5.1's attack driver. It sits strictly above
+  // Key 210: `06` §5.1's attack driver. It sits strictly above
   // `EnemyAISystem` (200), whose think produced this tick's stored `intent` and
   // whose body advanced the committed-attack timers, and strictly below
   // `BossStartSystem` (250), so a wind-up that resolves this tick feeds the

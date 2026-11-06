@@ -17,7 +17,7 @@
  *   recomputed over next.payload **inside** this transaction, just before
  *   step 3" (`12-save.md`) and §6.5 repeats it for the write-back path
  *   (`12-save.md`) — the recomposition `canonical.ts` → `integrity.ts` is
- *   the write path's (§8.3); the canonical encoding was RULED 2026-11-04 as
+ *   the write path's (§8.3); the canonical encoding is
  *   RFC 8785 (JCS), implemented in `canonical.ts`. `contentVersion`
  *   is "a *reference*, not a copy" (§4.1, `12-save.md`) and the
  *   timestamps arrive from the write path: this module reads **no clock**
@@ -76,8 +76,8 @@ import type { SaveEnvelope, SaveIntegrity } from "./types";
  * triggers an unnecessary F2 — the ordering rule of `12-save.md` is the
  * pipeline's comparison step, not this pattern.
  *
- * PARSE SIDE ONLY — the coordinator's §8 ruling of 2026-11-05 keeps this
- * permissive reading for stored records verbatim (the recoverable side of
+ * PARSE SIDE ONLY — this permissive reading is kept for stored records
+ * verbatim (the recoverable side of
  * §7.4; S6.3.3, `12-save.md` — a step "may not assume fields the 1.0
  * schema did not require", and historical records may carry any `\d+\.\d+`
  * a past build wrote). The build side has its own stricter pattern below.
@@ -86,8 +86,7 @@ const MAJOR_MINOR = /^\d+\.\d+$/;
 
 /**
  * The **write-side** `major.minor`: the same "two non-negative integers and a
- * dot" (S6.1.1, `12-save.md`) in canonical digit form — no leading zeros
- * (coordinator §8 ruling, 2026-11-05).
+ * dot" (S6.1.1, `12-save.md`) in canonical digit form — no leading zeros.
  *
  * Why the build must not emit a padded stamp: the chain walks by **string**
  * equality (`entry.from` vs the running version, `migrations/index.ts`)
@@ -95,15 +94,14 @@ const MAJOR_MINOR = /^\d+\.\d+$/;
  * like `"01.0"` is numerically `1.0` but never string-equals the chain entry
  * `"1.0"`, so a build that authored one would turn its own save into a chain
  * gap → F5 refuse-and-start-fresh. Digit count alone is NOT bounded here —
- * the numeric bound that goes with it is `isSafeVersionComponents` below
- * (coordinator supplement ruling, same date).
+ * the numeric bound that goes with it is `isSafeVersionComponents` below.
  */
 const MAJOR_MINOR_WRITE = /^(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 
 /**
  * The **write-side** bound on the components of a canonical stamp: each must
- * survive `Number()` exactly (coordinator ruling of 2026-11-05, the REV-03
- * supplement to `MAJOR_MINOR_WRITE` above).
+ * survive `Number()` exactly (the companion bound to `MAJOR_MINOR_WRITE`
+ * above).
  *
  * Measured reason, not roundness: `parseSaveVersion`
  * (`migrations/index.ts`) converts both components with `Number()` and
@@ -144,7 +142,7 @@ function isEpochMs(value: unknown): boolean {
 /**
  * The **write-side** epoch-ms stamp: a `Number.isSafeInteger` ≥ 0
  * (§4 sketch, `12-save.md`). Stricter than `isEpochMs` above by the
- * same asymmetry the version pattern uses (coordinator §8 ruling): a build
+ * same asymmetry the version pattern uses: a build
  * that writes a stamp past `2^53-1` stores a double that cannot round-trip
  * its own value through `JSON.stringify`/structured clone, so it is a
  * programming error and fails loudly; a **stored** record carrying one stays
@@ -195,8 +193,7 @@ function constructionFailure(path: string, why: string, cite: string): never {
  * `isSafeVersionComponents`), safe-integer stamps (`isEpochMsWrite`). Each is
  * stricter than its parse-side counterpart on purpose: whatever construct
  * accepts must be re-derivable by this build's own render, or a healthy save
- * would fail its own checksum or its own migration chain (§7.4 loud side;
- * coordinator §8 rulings, 2026-11-05).
+ * would fail its own checksum or its own migration chain (§7.4 loud side).
  */
 export function constructEnvelope<T>(init: EnvelopeInit<T>): SaveEnvelope<T> {
   if (typeof init.saveVersion !== "string" || !MAJOR_MINOR_WRITE.test(init.saveVersion)) {

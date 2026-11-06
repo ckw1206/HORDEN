@@ -13,7 +13,7 @@
  * mirror.** `RUN_PROGRESSION_PLACEMENT` and `ABILITY_SLOTS_PLACEMENT`
  * (`sim/hash/hashed-fields`) are each typed
  * `satisfies Record<keyof RunProgression, …>` / `Record<keyof AbilitySlots, …>`, so
- * **omitting a field is a build failure** (T49's preferred form, `AGENTS.md` §3:
+ * **omitting a field is a build failure** (the preferred form, `AGENTS.md` §3:
  * construction, not verification). A field declared `hashed: true` cannot then be
  * left unfolded, because `stateHash` walks the same map — classification and
  * folding are one object. This file adds the runtime half: it constructs a real

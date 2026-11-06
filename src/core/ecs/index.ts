@@ -1,6 +1,6 @@
 /**
  * `core/ecs` — entity handle packing, free-list allocator, `SparseSet`
- * (10-modules.md §3.2). The `EntityHandle` brand itself is owned by `core/ids`
+ * (10-modules.md §3.1). The `EntityHandle` brand itself is owned by `core/ids`
  * and re-exported here; its packed widths come from charter §2.2 / R-16.7:
  * `{ index: uint32, generation: uint16 }`.
  *

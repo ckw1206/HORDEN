@@ -28,6 +28,8 @@
 //      keeps its historical path and its historical filenames unchanged,
 //      because M2's and M3's committed evidence depends on them.
 
+/* global window -- the page callbacks passed to `page.evaluate` / `waitForFunction` run in the browser. */
+
 import { spawn } from "node:child_process";
 import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { get as httpGet } from "node:http";

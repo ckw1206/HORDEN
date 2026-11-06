@@ -165,16 +165,13 @@ function resolveMeleeRow(
  * The **attack-kind → resolution** table (`10` §9 E1/E3: a registry's own
  * dispatch is the permitted indirection).
  *
- * **Why this table exists rather than a branch in the driver.** `task-15`'s
- * `sim/ai/enemy-attack-system` first dispatched with
- * `if (attack.kind === "melee")`, which `tests/architecture/no-switch.test.ts`
- * — enforcing `AGENTS.md` §3, *"No `switch` on a content `kind` outside its
- * registry"*, and `14-testing.md` NS-1, which covers comparisons as well as
- * `switch` statements — **rejected**:
+ * **Why this table exists rather than a branch in the driver.** An
+ * `if (attack.kind === "melee")` in `sim/ai/enemy-attack-system` is rejected by
+ * `tests/architecture/no-switch.test.ts` — enforcing `AGENTS.md` §3, *"No
+ * `switch` on a content `kind` outside its registry"*, and `14-testing.md` NS-1,
+ * which covers comparisons as well as `switch` statements.
  *
- *     "src/sim/ai/enemy-attack-system.ts comparison :: attack.kind === "melee""
- *
- * The rule is not a stylistic one, and the fix is not a different branch. The
+ * The rule is not a stylistic one, and the remedy is not a different branch. The
  * kind must be named **once**, in a table owned by the module that owns attack
  * resolution, so that adding an attack kind is a **row** and not a new branch in
  * a caller (`10` §7.2). `enemy-attack-system` therefore asks this table for a

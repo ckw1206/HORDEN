@@ -1,0 +1,7 @@
+{
+  "name": "eslint-plugin-horden",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Repo-local ESLint rules for HORDEN (AGENTS.md comment policy).",
+  "main": "index.cjs"
+}

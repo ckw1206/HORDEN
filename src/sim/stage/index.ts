@@ -1,5 +1,5 @@
 /**
- * `sim/stage` — the stage subtree barrel (`10` §3.2's four `sim/stage/*` rows,
+ * `sim/stage` — the stage subtree barrel (`10` §3.1's `sim/stage`,
  * `07` §8–§11, `01` R-1.9/R-1.10/R-13.4/R-13.5/R-13.6). L2.
  *
  * **What this module owns.** The world-progression state machine of a run:
@@ -13,9 +13,9 @@
  * `sim/ecs/lifecycle`'s. This module reads and returns; it does not reach into a
  * sibling's state (`10` §10, `AGENTS.md` §3).
  *
- * **The registered system is elsewhere.** `10` §3.2 gives `sim/systems/stage-system`
+ * **The registered system is elsewhere.** `sim/systems/stage-system` holds
  * the `SystemDef` that drives this subtree and `sim/systems/registry` the table
- * that lists it. This barrel exports the logic only, which keeps the registry a
+ * that lists it (`10` §8 R6). This barrel exports the logic only, which keeps the registry a
  * single owner of the system list.
  *
  * **Barrel discipline (`10` §4.1).** Re-exports by name only, never `export *`;

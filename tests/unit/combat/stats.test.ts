@@ -93,7 +93,7 @@ describe("stat recompute (03 §4)", () => {
   });
 
   it("R-16.4: the fold consumes the input array in ascending id, unsorted input is a loud failure", () => {
-    // The fold no longer copies and sorts the list (that was a per-tick
+    // The fold neither copies nor sorts the list (a sort would be a per-tick
     // allocation on the update hot path, AGENTS.md §4). R-16.4 fixes ascending
     // id as the accumulation order and the one insertion site
     // (`addStatModifier`) upholds it, so an out-of-order list is a caller defect

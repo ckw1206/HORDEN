@@ -237,7 +237,7 @@ describe("R-12.12 / R-12.10 — summon budgets and the damage cap on the records
   it("BOSS_DAMAGE_CAP_PER_HIT = 0 means UNCAPPED, not a cap of zero (R-12.10/R-6.13)", async () => {
     const { BOSS_DAMAGE_CAP_PER_HIT } = await import("@/content/bosses");
     expect(BOSS_DAMAGE_CAP_PER_HIT).toBe(0);
-    // `01` line 316: a value of 0 means uncapped, so `5c` is a pass-through.
+    // `R-6.13`: a value of 0 means uncapped, so `5c` is a pass-through.
     // Both records therefore declare an uncapped boss.
     for (const def of [guardianRootbeast, finalbossRootheart]) {
       expect(def.damageCapPerHit).toBe(0);

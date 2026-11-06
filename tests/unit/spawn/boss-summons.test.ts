@@ -1,6 +1,5 @@
 /**
- * `R-12.12`'s summon layer, **executed** — the wiring test (`06` §9.5, `15` §5 M4's
- * T13, task-16).
+ * `R-12.12`'s summon layer, **executed** — the wiring test (`06` §9.5, `15` §5 M4).
  *
  * **Why this file exists, in its own terms.** `boss-summons.ts` authored
  * `resolveSummon`, `summonHeadroom`, `isBudgetWithinCap` and `clampBudgetToCap`;

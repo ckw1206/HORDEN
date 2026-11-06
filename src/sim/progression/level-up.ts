@@ -62,8 +62,8 @@ export type SessionPhase =
  *
  * **Both rule hooks are REQUIRED.** An optional hook with a `?.` call
  * site cannot fail: a context that omits it compiles and the omission is a
- * silent no-op — which is exactly how `LU_APPLY` stopped applying upgrades
- * (M3's gate-condition-2 defect). A missing member here is now a compile error,
+ * silent no-op — which would stop `LU_APPLY` applying upgrades. A missing
+ * member here is a compile error,
  * so a future context cannot omit it and still compile.
  *
  * {@link LevelUpSelection} (the outcome union the application hook must decide

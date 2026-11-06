@@ -1,6 +1,6 @@
 /**
  * `sim/systems/collision-system` — the registered `CollisionSystem` (`02` §5.3
- * row 9; 10-modules.md §3.2's `sim/systems/collision-system` row).
+ * row 9; 10-modules.md §3.1's `sim/systems`).
  *
  * One `SystemDef` whose body owns the tick's **broad phase** (`R-2.10`): it
  * clears the world's uniform grid and re-inserts every entity that participates

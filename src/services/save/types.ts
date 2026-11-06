@@ -7,7 +7,7 @@
  * parse live in `envelope.ts`; defaults in `defaults.ts`; the integrity hash in
  * `integrity.ts`. No behaviour and no runtime import appears here at all.
  *
- * Layer: L3 `services` (10-modules §3.2; 12-save.md "`services/save/*`").
+ * Layer: L3 `services` (`10` §3.1; 12-save.md "`services/save/*`").
  * This file consumes no other layer — every type here is declared where the
  * save bytes are owned, and higher layers never export a save shape upward
  * (AGENTS §3's downward-only rule).
@@ -284,7 +284,7 @@ export interface SettingsDoc {
  * `tier` carries no cap here: "No cap declared here — 05 owns the tier
  * model and 01 owns the number (Escalation E-12.1)" (`12-save.md`).
  *
- * **OPEN QUESTION (F-1) — the field list is disputed between the two owning
+ * **OPEN QUESTION — the field list is disputed between the two owning
  * documents.** `12` §5.1 (`12-save.md`) tabulates the four fields
  * implemented here; `05-progression-meta.md` §16.5
  * (`05-progression-meta.md`) declares the adopted per-character
@@ -293,10 +293,10 @@ export interface SettingsDoc {
  * rejects a per-character copy of the R-15.1 statistics this shape's
  * `bestRunScore` / `bestSurvivalTimeS` / `runsCompleted` resemble. Under
  * AGENTS §1 ("the owner wins and the consumers conform") `12` owns the
- * durable wire bytes (`12-save.md`), so the coordinator ruled this change
- * implements the four-field §5.1 shape; the dispute is pending the owner's
- * decision. Validators, fixtures and the settle fold must
- * not treat either shape as final until the owner answers.
+ * durable wire bytes (`12-save.md`), so this module
+ * implements the four-field §5.1 shape; the dispute is unresolved.
+ * Validators, fixtures and the settle fold must
+ * not treat either shape as final until the owners settle it.
  */
 export interface CharacterDoc {
   /** int ≥ 0; personal record for THIS creature (`12-save.md`). */
