@@ -96,7 +96,7 @@ import { requireRegion } from "@/content/maps/verdant_wilds";
  * still straddles the 9,901 spawn inside cycle 1. The branch stays pure
  * `seq % CYCLE` geometry — no sim state is read. The 7,000 also keeps the whole
  * measured death window (ticks ≤ 9,000 in `classic-death-driving`'s fixture)
- * inside FIGHT/hold behaviour that reproduces that file's 6,467 death, whose
+ * inside FIGHT/hold behaviour that reproduces that file's 6,127 death, whose
  * FIGHT portion is ticks 1–7,000.
  */
 export const DRIVE_FIGHT_TICKS = 7000;
