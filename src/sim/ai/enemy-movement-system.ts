@@ -43,7 +43,7 @@
  */
 
 import type { EntityHandle } from "@/core/ecs";
-import { idx } from "@/core/ecs";
+import { idx, NULL_HANDLE } from "@/core/ecs";
 import type { Vec3 } from "@/core/math";
 import { TICKS_PER_SECOND } from "@/core/time";
 import type { Sim } from "../bootstrap";
@@ -462,8 +462,12 @@ function rebuildSpatialHash(world: object): void {
   if (transform === undefined) return;
   const health = healthStoreOf(world);
   const nowTick = (world as { tick: number }).tick;
+  const handles = (world as { handles: { handleAt(index: number): EntityHandle } }).handles;
   transform.forEachRow((index, row) => {
-    const handle = index as EntityHandle;
+    // The grid holds each slot's live packed handle (`R-16.7`), as
+    // `collision-system`'s rebuild does.
+    const handle = handles.handleAt(index);
+    if (handle === NULL_HANDLE) return;
     if (health !== undefined && !isEntityActive(health, handle, nowTick)) return;
     grid.insert(handle, row["x"] ?? 0, row["z"] ?? 0);
   });

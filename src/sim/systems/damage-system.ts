@@ -23,12 +23,11 @@
 
 import type { Sim } from "../bootstrap";
 import type { EntityHandle } from "@/core/ids";
-import type { Element } from "@/core/content-enums";
+import { idx } from "@/core/ecs";
 import {
   ENEMY_FACTION_HOSTILE,
   TriggerBus,
   absorbShield,
-  createDamageInstance,
   enterDying,
   isActive,
   isInvulnerable,
@@ -42,7 +41,7 @@ import { createCandidateBuffer } from "../spatial";
 import { applyAbilityStatuses } from "../abilities/status-application";
 import { ABILITY_DEFS, abilityDefsById, type AbilityDef } from "@/content/abilities";
 import { healthStoreFor } from "./health-system";
-import { applyStatusToEntity, statusStoreFor } from "./status-effect-system";
+import { applyStatusToEntity, queueStatusDamage, statusStoreFor } from "./status-effect-system";
 import { phaseMask, type SystemDef } from "./system-def";
 // The boss bridge. `bossStoreFor` resolves the live
 // encounter for a target handle; `applyBossDamagePolicy`/`recordBossDamage` are
@@ -141,12 +140,12 @@ function statusWorldHooksFor(sim: Sim): StatusWorldHooks {
     const record = health.peek(handle);
     if (record !== undefined && !isActive(record, world.tick)) return false;
     const enemy = world.stores.byName.get("Enemy") as ArcFactionView | undefined;
-    return enemy?.factionOf(handle as unknown as number) === ENEMY_FACTION_HOSTILE;
+    return enemy?.factionOf(idx(handle)) === ENEMY_FACTION_HOSTILE;
   };
   hooks = {
     nearestEnemyWithin: (shocked, range) => {
       const transform = world.stores.byName.get("Transform") as ArcPositionView | undefined;
-      if (transform === undefined || !transform.xzOf(shocked as unknown as number, at)) {
+      if (transform === undefined || !transform.xzOf(idx(shocked), at)) {
         return null;
       }
       return selectShockArcTarget(
@@ -159,37 +158,13 @@ function statusWorldHooksFor(sim: Sim): StatusWorldHooks {
         isArcEligible,
       );
     },
+    // The arc is status damage (`R-8.3`, `R-8.2`): no attacker pools, no crit,
+    // enqueued during the drain and resolved on the next tick (`R-18.6`).
     dealDamageTo: (target, amount, element, bypassShield) =>
-      queueArcDamage(sim, target, amount, element, bypassShield),
+      queueStatusDamage(world, target, amount, element, bypassShield),
   };
   statusWorldHooks.set(world, hooks);
   return hooks;
-}
-
-/**
- * Queue the arc's damage instance (`R-8.3`). It is status damage, so it skips
- * attacker pools and crit (`R-8.2`); it is enqueued during the drain and
- * therefore resolves on the next tick (`R-18.6`).
- */
-function queueArcDamage(
-  sim: Sim,
-  target: EntityHandle,
-  amount: number,
-  element: Element,
-  bypassShield: boolean,
-): void {
-  const instance = createDamageInstance();
-  instance.sourceHandle = null;
-  instance.targetHandle = target;
-  instance.abilityId = null;
-  instance.element = element;
-  instance.tick = sim.world.tick;
-  instance.baseDamage = amount;
-  instance.pctPool = 1;
-  instance.ignoresAttackerPools = true;
-  instance.critEligible = false;
-  instance.bypassShield = bypassShield;
-  sim.world.queues.damage.enqueue(instance);
 }
 
 /**

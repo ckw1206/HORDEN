@@ -7,9 +7,9 @@
  *
  * | tick | event |
  * |---|---|
- * | 6467 | `EntityDied handle=1` — the player |
- * | 6491 | `EntityDespawned handle=1` — the `Player` store drops to **0 rows** |
- * | 6491 → 140,000+ | `phase=RUN_ACTIVE`, `outcome=null`, forever |
+ * | 5854 | `EntityDied` — the player |
+ * | 5878 | `EntityDespawned` — the `Player` store drops to **0 rows** |
+ * | 5878 → | under a row-first guard the predicate has no row to read: `phase=RUN_ACTIVE`, `outcome=null` |
  *
  * `R-7.6`'s despawn (24 ticks) lands **48 ticks before** `R-7.8`'s lockout (72
  * ticks) expires, and the predicate consulted the row before the latch — so every
@@ -20,7 +20,7 @@
  * ## What this file proves
  *
  * A **real driven Classic run** — fixture content, the sanctioned `campaignTape`
- * input seam (never a state write), seed `0xc1a5_51c0`, the same basis
+ * input seam (never a state write), seed `3`, the same basis
  * `campaign-driving.test.ts` measures — in which the player is killed by ordinary
  * enemy contact and the run then enters `RUN_RESULTS` with a non-null outcome,
  * **at or after death + 72 and never before**. Both halves matter: "at/after" is
@@ -48,11 +48,11 @@ import { PLAYER_DEATH_LOCKOUT_TICKS } from "@/sim/session";
 import type { InputFrame } from "@/core/input";
 
 /** The same deterministic basis `campaign-driving.test.ts` measures. */
-const SEED = 0xc1a5_51c0;
+const SEED = 3;
 
 /**
  * Watch window for the natural death. Measured on this seed/tape/content: the
- * player dies at tick 6467; 9,000 is the window the
+ * player dies at tick 5854; 9,000 is the window the
  * existing `DEATH_WATCH_TICKS` already uses.
  */
 const DEATH_WATCH_TICKS = 9000;

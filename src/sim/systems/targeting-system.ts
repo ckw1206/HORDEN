@@ -37,7 +37,7 @@
  * have to re-derive it. Store walks are ascending slot index (R-2.11).
  */
 
-import type { EntityHandle } from "@/core/ecs";
+import { idx, type EntityHandle } from "@/core/ecs";
 import {
   createTargetResult,
   selectTargets,
@@ -128,13 +128,13 @@ export function buildTargetingWorld(
       return record === undefined || isActive(record, sim.world.tick);
     },
     matchesFilter: (handle, filter) => {
-      const row = enemy?.get(handle as unknown as number);
+      const row = enemy?.get(idx(handle));
       if (row === undefined) return false;
       // `Enemy.faction`: 0 = enemy, 1 = player-aligned (02 §4.4).
       const isEnemyFaction = (row.faction ?? 0) === 0;
       return filter === "enemy" ? isEnemyFaction : !isEnemyFaction;
     },
-    healthOf: (handle) => health?.get(handle as unknown as number)?.health ?? 0,
+    healthOf: (handle) => health?.get(idx(handle))?.health ?? 0,
     // LoS against `LAYER_WORLD` geometry is owned by the world module (`07`
     // §4/§5). Until it lands, an unobstructed ray is the honest default for a
     // world with no static geometry.

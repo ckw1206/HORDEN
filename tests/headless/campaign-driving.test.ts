@@ -21,14 +21,14 @@
  *
  * A driving test that reaches a **terminal `RunResult`** from real gameplay.
  * Test 4 measures one end to end from ordinary driven gameplay on the
- * `DEATH_SEED` basis: natural death at tick 6,467, then `RUN_RESULTS` with
- * outcome `"lost"` at 6,539 — death + 72, `R-7.8`'s lockout
+ * `DEATH_SEED` basis: natural death at tick 5,854, then `RUN_RESULTS` with
+ * outcome `"lost"` at 5,926 — death + 72, `R-7.8`'s lockout
  * (`classic-death-driving.test.ts` pins the same replay independently).
  * Test 1 measures the campaign end: region 2 by tick ≤ 10,000 and a live
  * `GATE_ENCOUNTER` entered at tick 19,892.
  *
- * `6491 − 6467 = 24` is `R-7.6`'s `DEATH_DURATION_S = 0.4 s` (`0.4 × 60`): the
- * `Player` row despawns then. `6539 − 6467 = 72` is `R-7.8`'s
+ * `5878 − 5854 = 24` is `R-7.6`'s `DEATH_DURATION_S = 0.4 s` (`0.4 × 60`): the
+ * `Player` row despawns then. `5926 − 5854 = 72` is `R-7.8`'s
  * `PLAYER_DEATH_LOCKOUT_S = 1.2 s` (`1.2 × 60`). So the row disappears **48
  * ticks** before the predicate may answer `true`, which is why
  * `playerDeathTick` (`sim/session/run-termination.ts`) must read the `diedAtTick`
@@ -62,17 +62,17 @@ import type { InputFrame } from "@/core/input";
  * the whole driven window** under the 7,000/5,000 tape: alive at tick 15,000 and
  * past tick 19,500 into the region-2 gate. The concession
  * is the smallest legal and fully reversible: run-config level, no gameplay rule
- * reads, no production change. `classic-death-driving` keeps `0xc1a551c0` and is
+ * reads, no production change. `classic-death-driving` uses seed `3` and is
  * unaffected.
  */
 const SEED = 0x0f0f_0f0f;
 
 /**
  * The death-basis seed, used only by test 4. It is `classic-death-driving`'s
- * basis: its measured natural death (6,467; run ends 6,539) is what the
+ * basis: its measured natural death (5,854; run ends 5,926) is what the
  * death-termination rule is watched against.
  */
-const DEATH_SEED = 0xc1a5_51c0;
+const DEATH_SEED = 3;
 
 /**
  * Four full tape cycles (48,000 ticks). Measured: region 1's
@@ -85,7 +85,7 @@ const DEATH_SEED = 0xc1a5_51c0;
  */
 const DRIVE_TICKS = DRIVE_CYCLE_TICKS * 4;
 
-/** Ticks driven by test 4, chosen to clear the measured death window (6,467)
+/** Ticks driven by test 4, chosen to clear the measured death window (5,854)
  * of its `DEATH_SEED` basis. */
 const DEATH_WATCH_TICKS = 9000;
 

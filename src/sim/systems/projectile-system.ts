@@ -275,7 +275,7 @@ function capsuleCentreOf(
 ): { x: number; y: number; z: number } | null {
   const transform = sim.world.stores.byName.get("Transform") as
     { get(index: number): Record<string, number> | undefined } | undefined;
-  const row = transform?.get(handle as unknown as number);
+  const row = transform?.get(idx(handle));
   if (row === undefined) return null;
   return { x: row.x ?? 0, y: row.y ?? 0, z: row.z ?? 0 };
 }

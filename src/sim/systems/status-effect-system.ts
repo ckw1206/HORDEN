@@ -50,7 +50,7 @@ export function statusStoreFor(world: World): StatusStore {
  * (`ignoresAttackerPools` / `critEligible` false) and bypasses shields only for
  * Poison (`R-7.3`), which the caller's `bypassShield` encodes.
  */
-function queueStatusDamage(
+export function queueStatusDamage(
   world: World,
   target: EntityHandle,
   amount: number,
