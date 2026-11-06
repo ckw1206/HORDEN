@@ -5,14 +5,14 @@
  *
  * Collision, projectiles and abilities **queue** a damage instance; the
  * `DamageSystem` drains the queue through `runPipeline` in FIFO order within the
- * tick. Damage triggered by a handler is written to the **next-tick** queue
- * (R-18.6): a hit can never cascade an unbounded chain within one tick. That
- * swap lives in `DamageSystem`, not here; this module owns the ordered buffer.
+ * tick. Damage a handler enqueues during the drain is carried to the **next
+ * tick** (R-18.6): `drain` resolves only what was queued when it began, so a hit
+ * can never cascade an unbounded chain within one tick, and nothing is lost.
  *
  * Determinism (`AGENTS.md` §4). The queue is a plain array used as a FIFO:
- * `enqueue` pushes, `drain` walks indices `0..length-1` ascending and then
- * clears. Order is arrival order, never `Map`/`Set`/key order. Drain visits
- * live slots ascending (R-2.11).
+ * `enqueue` pushes, `drain` walks the indices queued at its start ascending and
+ * then removes them. Order is arrival order, never `Map`/`Set`/key order. Drain
+ * visits live slots ascending (R-2.11).
  */
 
 import type { DamageInstance } from "./damage-instance";
@@ -36,21 +36,29 @@ export class DamageQueue {
   }
 
   /**
-   * Visit every queued instance in arrival order, then empty the queue. The
-   * visitor receives one instance at a time and the drain does not re-enter.
+   * Visit every instance queued **before the drain began**, in arrival order,
+   * then remove exactly those. The visitor receives one instance at a time and
+   * the drain does not re-enter.
    *
-   * **No hot-path allocation** (`AGENTS.md` §4): the queue is emptied in place
-   * (`length = 0`) rather than by swapping in a fresh array. This is safe because
-   * `02` §5.5 sends a handler's follow-up damage to the **next-tick** queue — a
-   * different `DamageQueue` swapped in by the tick loop — so nothing enqueues
-   * into *this* buffer during its own drain.
+   * `R-18.6`: damage a handler enqueues while the drain runs is *"queued to the
+   * next tick and never resolved within the current instance"*. Such instances
+   * land past the drain's starting length, so they are neither visited now nor
+   * discarded: they are shifted to the front, in their arrival order, and the
+   * next tick's drain resolves them.
+   *
+   * **No hot-path allocation** (`AGENTS.md` §4): the carried tail is compacted in
+   * place and the array is truncated, never replaced.
    */
   drain(visitor: (instance: DamageInstance) => void): void {
     const count = this.items.length;
     for (let i = 0; i < count; i += 1) {
       visitor(this.items[i]!);
     }
-    this.items.length = 0;
+    const total = this.items.length;
+    for (let i = count; i < total; i += 1) {
+      this.items[i - count] = this.items[i]!;
+    }
+    this.items.length = total - count;
   }
 
   /** Drop every queued instance (per-tick reset). */

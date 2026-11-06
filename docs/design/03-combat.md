@@ -322,7 +322,7 @@ The resulting array — call it `candidates` — is the canonical order for ever
 
 All tie-breaks resolve to the lowest entity index (R-5.6). Because `candidates` is sorted ascending by index, "first wins" in a stable argmin **is** the lowest-index tie-break; no secondary comparison is needed.
 
-**`random_valid` reproducibility (R-5.6):** the pick indexes into the ascending-index array, so a given `STREAM_COMBAT` state and a given candidate set always select the same entity. The array must be built by the exact steps above — if dedup order or grid traversal order leaked into the array, the pick would be irreproducible. Dedup therefore sorts by packed handle before the range/LoS filter, not after.
+**`random_valid` reproducibility (R-5.6):** the pick indexes into the ascending-index array, so a given `STREAM_COMBAT` state and a given candidate set always select the same entity. The array must be built by the exact steps above — if dedup order or grid traversal order leaked into the array, the pick would be irreproducible. Dedup therefore orders by entity index (R-2.11) before the range/LoS filter, not after; the packed handle is not the order key, because a recycled slot carries its generation in the high bits (R-16.7).
 
 ### Filter composition
 
@@ -685,7 +685,7 @@ Every place combat touches randomness or iteration order, and what makes it dete
 | Status proc rolls | status application | `STREAM_COMBAT` when content rolls; independent instances ordered by creation id (R-8.1) |
 | Bottled Shock arc target | status apply | nearest by distance, lowest-index tie-break (R-5.6 style) |
 | Entity iteration | every system | ascending entity-index order (R-2.11, R-16.4) |
-| Spatial-hash candidate lists | targeting, collision | deduped and sorted by packed handle before use (R-2.11, R-16.4) |
+| Spatial-hash candidate lists | targeting, collision | deduped and sorted by entity index before use (R-2.11, R-16.4) |
 | AoE target order | AoE/zone pass | ascending target id; ticks in ascending tick index (R-5.12) |
 | Trigger dispatch order | R-5.14 boundary | fixed sub-order; handlers by ascending registration id (R-5.14) |
 | Damage queue drain | next tick | FIFO, enqueue order deterministic (R-18.6) |

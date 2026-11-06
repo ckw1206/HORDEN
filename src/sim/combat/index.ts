@@ -26,6 +26,13 @@ export type { StatusInstance, StatusSource, StatusWorldHooks } from "./status";
 export { StatusStore } from "./status-store";
 export { STATUS_EFFECT_REGISTRY, statusEffectDef } from "./status-effects/registry";
 export type { StatusEffectDef } from "./status-effects/def";
+export {
+  SHOCK_ARC_DAMAGE_FRACTION,
+  SHOCK_ARC_RANGE_M,
+  selectShockArcTarget,
+} from "./status-effects/shock";
+export type { ShockArcGrid } from "./status-effects/shock";
+export { ENEMY_FACTION_HOSTILE } from "./enemy-store";
 
 export {
   DASH_IFRAME_WINDOW_S,

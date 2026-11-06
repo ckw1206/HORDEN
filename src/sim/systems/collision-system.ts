@@ -20,7 +20,7 @@
  * ascending slot index (R-2.11). Nothing is sorted for a gameplay result.
  */
 
-import type { EntityHandle } from "@/core/ecs";
+import { NULL_HANDLE } from "@/core/ecs";
 import { isActive } from "../combat";
 import type { Sim } from "../bootstrap";
 import { healthStoreFor } from "./health-system";
@@ -55,12 +55,17 @@ export function rebuildSpatialHash(sim: Sim): void {
   if (transform === undefined) return;
   const store = healthStoreFor(sim.world);
   const nowTick = sim.world.tick;
+  const handles = sim.world.handles;
   transform.forEachRow((index, row) => {
+    // The grid holds each slot's live packed handle (`R-16.7`), so a consumer's
+    // generation-checked `isAlive` accepts a recycled slot and rejects a stale one.
+    const handle = handles.handleAt(index);
+    if (handle === NULL_HANDLE) return;
     // R-7.6: a DYING (or invulnerable) entity is excluded from collision and its
     // collider is disabled — it is not inserted into the broad phase, so no
     // narrow-phase test can find it.
-    const record = store.peek(index as EntityHandle);
+    const record = store.peek(handle);
     if (record !== undefined && !isActive(record, nowTick)) return;
-    grid.insert(index as EntityHandle, row.x ?? 0, row.z ?? 0);
+    grid.insert(handle, row.x ?? 0, row.z ?? 0);
   });
 }

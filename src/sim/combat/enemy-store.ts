@@ -141,6 +141,15 @@ export class EnemyStore {
     return this.store.getField(index, "archetypeId");
   }
 
+  /**
+   * The `faction` column for entity slot `index`, or `undefined` if the slot
+   * carries no row. Reads one column and builds no row object, so a hot-path
+   * caller allocates nothing (`AGENTS.md` §4).
+   */
+  factionOf(index: number): number | undefined {
+    return this.store.getField(index, "faction");
+  }
+
   /** Whether entity slot `index` carries an `Enemy` row. */
   has(index: number): boolean {
     return this.store.has(index);

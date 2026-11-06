@@ -261,6 +261,19 @@ export class TransformStore {
   }
 
   /**
+   * Write entity `index`'s ground-plane position into the caller's `out` and
+   * return `true`, or return `false` and leave `out` untouched when the slot has
+   * no row. Reads two columns and builds no row object, so a hot-path caller
+   * that reuses `out` allocates nothing (`AGENTS.md` §4).
+   */
+  xzOf(index: number, out: { x: number; z: number }): boolean {
+    if (!this.store.has(index)) return false;
+    out.x = this.store.getField(index, "x") ?? 0;
+    out.z = this.store.getField(index, "z") ?? 0;
+    return true;
+  }
+
+  /**
    * Move the interpolation buffer to the current values without changing
    * `x`/`z`/`rotY` — the `R-2.12` "settle" used when an entity is placed for the
    * first time or teleported, so the renderer does not draw a one-tick slide from

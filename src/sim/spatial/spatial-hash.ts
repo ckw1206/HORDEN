@@ -186,7 +186,10 @@ export class SpatialHashGrid {
 }
 
 /**
- * Insert `entry` into `out` keeping `out.entries` ascending by packed handle.
+ * Insert `entry` into `out` keeping `out.entries` ascending by entity index
+ * (`R-2.11`). The key is the slot index, not the packed handle: a recycled slot
+ * carries its generation in the high bits, so packed order would put a low slot
+ * of a later generation after every generation-0 slot.
  * A stable linear insertion over a small local list: no `Array.sort` on
  * gameplay results (AGENTS.md §4) and no tie-break derived from a sort's
  * comparison stability. Duplicate handles cannot occur (one cell per entity),
@@ -194,7 +197,8 @@ export class SpatialHashGrid {
  */
 function insertAscending(out: CandidateBuffer, entry: SpatialEntry): void {
   let at = out.length;
-  while (at > 0 && out.entries[at - 1]!.handle > entry.handle) {
+  const key = idx(entry.handle);
+  while (at > 0 && idx(out.entries[at - 1]!.handle) > key) {
     out.entries[at] = out.entries[at - 1]!;
     at -= 1;
   }

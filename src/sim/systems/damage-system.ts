@@ -22,20 +22,26 @@
  */
 
 import type { Sim } from "../bootstrap";
+import type { EntityHandle } from "@/core/ids";
+import { idx } from "@/core/ecs";
 import {
+  ENEMY_FACTION_HOSTILE,
   TriggerBus,
   absorbShield,
   enterDying,
+  isActive,
   isInvulnerable,
   runPipeline,
   runTriggerOrder,
+  selectShockArcTarget,
   shouldEnterDying,
 } from "../combat";
-import type { DamageInstance, TriggerOrderContext } from "../combat";
+import type { DamageInstance, StatusWorldHooks, TriggerOrderContext } from "../combat";
+import { createCandidateBuffer } from "../spatial";
 import { applyAbilityStatuses } from "../abilities/status-application";
 import { ABILITY_DEFS, abilityDefsById, type AbilityDef } from "@/content/abilities";
 import { healthStoreFor } from "./health-system";
-import { applyStatusToEntity, statusStoreFor } from "./status-effect-system";
+import { applyStatusToEntity, queueStatusDamage, statusStoreFor } from "./status-effect-system";
 import { phaseMask, type SystemDef } from "./system-def";
 // The boss bridge. `bossStoreFor` resolves the live
 // encounter for a target handle; `applyBossDamagePolicy`/`recordBossDamage` are
@@ -100,6 +106,67 @@ export function triggerBusFor(world: object): TriggerBus {
  */
 const ABILITY_BY_ID: ReadonlyMap<string, AbilityDef> = abilityDefsById(ABILITY_DEFS);
 
+/** The `Transform` read the arc performs: the shocked entity's ground position. */
+interface ArcPositionView {
+  xzOf(index: number, out: { x: number; z: number }): boolean;
+}
+
+/** The `Enemy` read the arc performs: the candidate's faction column. */
+interface ArcFactionView {
+  factionOf(index: number): number | undefined;
+}
+
+/**
+ * Per-world on-apply hooks (`R-8.3`'s Shock arc). Built once per world and
+ * reused for every application, so an arc allocates no closure, query buffer or
+ * hook object. A `WeakMap` keyed by world holds only these callbacks; it is never
+ * iterated and carries no hashed state (`AGENTS.md` §4).
+ */
+const statusWorldHooks = new WeakMap<object, StatusWorldHooks>();
+
+/** The `R-8.3` on-apply hooks for `sim`, creating them on first use. */
+function statusWorldHooksFor(sim: Sim): StatusWorldHooks {
+  const { world } = sim;
+  let hooks = statusWorldHooks.get(world);
+  if (hooks !== undefined) return hooks;
+  const buffer = createCandidateBuffer();
+  const at = { x: 0, z: 0 };
+  const health = healthStoreFor(world);
+  // `R-8.3`'s "enemy": a live, non-DYING, non-invulnerable entity on the hostile
+  // faction (`02` §4.4's `Enemy.faction`), the same set the `R-5.6` "enemy"
+  // filter selects.
+  const isArcEligible = (handle: EntityHandle): boolean => {
+    if (!world.handles.isAlive(handle)) return false;
+    const record = health.peek(handle);
+    if (record !== undefined && !isActive(record, world.tick)) return false;
+    const enemy = world.stores.byName.get("Enemy") as ArcFactionView | undefined;
+    return enemy?.factionOf(idx(handle)) === ENEMY_FACTION_HOSTILE;
+  };
+  hooks = {
+    nearestEnemyWithin: (shocked, range) => {
+      const transform = world.stores.byName.get("Transform") as ArcPositionView | undefined;
+      if (transform === undefined || !transform.xzOf(idx(shocked), at)) {
+        return null;
+      }
+      return selectShockArcTarget(
+        world.spatialHash,
+        buffer,
+        at.x,
+        at.z,
+        range,
+        shocked,
+        isArcEligible,
+      );
+    },
+    // The arc is status damage (`R-8.3`, `R-8.2`): no attacker pools, no crit,
+    // enqueued during the drain and resolved on the next tick (`R-18.6`).
+    dealDamageTo: (target, amount, element, bypassShield) =>
+      queueStatusDamage(world, target, amount, element, bypassShield),
+  };
+  statusWorldHooks.set(world, hooks);
+  return hooks;
+}
+
 /**
  * The `R-5.14` step-3 context for `sim`: the ability lookup and the status sink.
  * The sink resolves the defender's eligibility flags and writes through
@@ -118,11 +185,14 @@ function statusApplicationContext(sim: Sim) {
     ) => {
       const record = healthStoreFor(sim.world).peek(target);
       const invulnerable = record !== undefined && isInvulnerable(record, sim.world.tick);
-      applyStatusToEntity(sim, target, kind, source, {
-        alive: true,
-        invulnerable,
-        cappedToZero: false,
-      });
+      applyStatusToEntity(
+        sim,
+        target,
+        kind,
+        source,
+        { alive: true, invulnerable, cappedToZero: false },
+        statusWorldHooksFor(sim),
+      );
     },
   };
 }
@@ -180,11 +250,16 @@ export const DamageSystem: SystemDef = {
       // (`03` §2: no second damage path). A locked instance returns here, before
       // step 1, so it deals no damage and — per `R-7.5`/`R-8.11` — applies no
       // status either.
+      // R-8.7: every defender's live Shock and Vulnerability stacks feed the
+      // pipeline's `5b` amplifier. A boss's counts are then rewritten halved by
+      // its policy (R-12.10); every other defender takes them as they are.
+      const container = statusStore.peek(instance.targetHandle);
+      const shock = container === undefined ? 0 : container.countOf("Shock");
+      const vuln = container === undefined ? 0 : container.countOf("Vulnerability");
+      instance.shockStacks = shock;
+      instance.vulnStacks = vuln;
       const encounter: BossEncounter | undefined = bossStore.peek(instance.targetHandle);
       if (encounter !== undefined) {
-        const container = statusStore.peek(instance.targetHandle);
-        const shock = container === undefined ? 0 : container.countOf("Shock");
-        const vuln = container === undefined ? 0 : container.countOf("Vulnerability");
         if (applyBossDamagePolicy(encounter, instance, shock, vuln)) {
           return;
         }
