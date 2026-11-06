@@ -805,7 +805,7 @@ InputFrame {
 | `agility` | `+2%` move speed | `50 × (level+1)` |
 | `precision` | `+1.5%` crit chance | `60 × (level+1)` |
 | `recovery` | `+5%` healing effectiveness | `40 × (level+1)` |
-Each upgrade's levels are bought individually; total cost to max one upgrade = `Σ_{l=0..8} base × (l+1)` = `base × 45`. `Fortune` and `Magnetism` (init brief §10.2) are **post-MVP** (see Deferred); the `fortune` stat exists in read paths and defaults to 0.
+Each upgrade's levels are bought individually; total cost to max one upgrade = `Σ_{l=0..9} base × (l+1)` = `base × 55`. *(Amended 2026-11-05, owner call O-3 — arithmetic, not renumbering: the rule ID is unchanged and the rule itself is unchanged. The sentence read* `Σ_{l=0..8} … = base × 45` *, which contradicted this rule's own cap (`META_UPGRADE_LEVEL_MAX = 10` ⇒ the legal purchase ladder is `l = 0…9`) and its own cost column immediately above, which sums to* `base × 55` *. The implementation follows the cost column — the 55 ladder is measured in code. The `× 45` arithmetic was the rulebook disagreeing with itself, and the owner's call fixes the stale half.)* `Fortune` and `Magnetism` (init brief §10.2) are **post-MVP** (see Deferred); the `fortune` stat exists in read paths and defaults to 0.
 
 **R-15.6 — Survival Essence.** Survival Essence is `floor(score / 100)` (R-15.3). It is awarded only at run end, never mid-run, to keep Survival from being a grind-at-death exploit.
 

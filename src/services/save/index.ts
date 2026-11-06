@@ -20,6 +20,7 @@ export {
   SaveService,
   SETTINGS_DEBOUNCE_MS,
   rewriteCharacterKeys,
+  type CharacterRankWrite,
   type ContentIdMigration,
   type LaneDEventKind,
   type LoadOutcome,

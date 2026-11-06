@@ -774,12 +774,14 @@ interface RunStats {              // run-scoped; folds into PersistentStats at s
 | `totalRuns` | settle, every outcome (R-1.11) | `RunEnded` |
 | `totalKills` | settle, `+= result.totalKills` | `RunEnded` |
 | `bossesDefeated` | settle, `+= result.bossesDefeated` | `RunEnded` |
-| `stagesCompleted` | settle, `+= 1` iff `outcome === 'victory'` | `RunEnded` |
+| `stagesCompleted` | **derived from D5** — the count of completed `progress.stages` entries; settle records the stage completion iff `outcome === 'victory'` (`R-1.11`'s victory clause (a)), and the count always follows **`12` §2.5/§5.4's** definition of it (owner of the definition; never an independently incremented counter) | `RunEnded` |
 | `creaturesUnlocked` | settle, `+= result.unlocksEarned.length` | `RunResultCommitted` |
 | `totalPlaytimeS` | settle, `+= result.runTimeS` | `RunEnded` |
 | `bestSurvivalTimeS` | settle, `max(current, result.survivalSeconds)` | `RunEnded` |
 | `bestRunScore` | settle, `max(current, result.score)` | `RunEnded` |
 | `totalEssenceEarned` | settle, `+= result.essenceEarned` | `RunResultCommitted` |
+
+> **Revision note (2026-11-05, owner call E-1 — owner-approved doc batch).** The `stagesCompleted` row above read, until this date: *"settle, `+= 1` iff `outcome === 'victory'`"*. **Voided as a counter definition:** `stagesCompleted` is **derived** — `12` §2.5 defines it as the count of D5 (`progress.stages`) completed entries and `12` §5.4 recomputes it from D5 at load, never the reverse; the migration chain's golden pins the derived behavior, and the owner's call is that **`12` §2.5/§5.4 wins**. What remains `05`'s rule is *when a stage entry is recorded* — `R-1.11`'s victory clause (a), unchanged; what was never `05`'s to state is an independent `+= 1` count, and the row above now cites `12` instead of restating it.
 
 Run-scoped counters (`RunStats`) are incremented **during** the run from sim events:
 
@@ -933,7 +935,7 @@ A tier is defined by three independent properties, and these are what keep the b
 
 1. **Lifetime.** T-A dies with the run; T-B and T-C die with the profile. This is the property §1.1 already fixed for T-A and T-B, and R-9.7 states it for run levels in particular: *"If the run ends with XP banked toward an unearned level, that XP does not persist (levels are per-run, not meta)."*
 2. **Binding.** T-B is bound to nothing — there is one of each field in the profile. **T-C is bound to one content id.** Two characters have two independent T-C records; there is no merge, no averaging, and no fallback from one to the other.
-3. **Blast radius on write.** A T-A change writes nothing (R-18.8; `12` §8.1 lists exactly four write triggers, none of them per-tick). A T-B or T-C change is durable and must ride one of those four triggers, in **one transaction** — a tier that needs a fifth trigger is a `12` change, not a `05` one.
+3. **Blast radius on write.** A T-A change writes nothing (R-18.8; the durable write triggers are **`12` §8.1's complete trigger list**, none of them per-tick). A T-B or T-C change is durable and must ride one of `12` §8.1's triggers, in the transaction shape `12` owns — a tier that needs a trigger the list does not carry is a `12` change, not a `05` one. *(Conformed by cite 2026-11-05, closing E-12.8 under the owner-approved doc batch: this item previously restated a count — "`12` §8.1 lists exactly four write triggers" — and spoke of "a fifth trigger"; both counts rotted as `12` §8.1 grew (T5, owner instruction 2026-10-30; T6, owner decision O-2, 2026-11-05). `05`'s own clause assigns the list to `12`, so `05` cites the section and restates no number it does not own.)*
 
 ### 15.3 Why the middle tier alone is insufficient — the argument for T-C
 
@@ -1093,6 +1095,8 @@ Everything T-C holds. This is the whole tier — if a reader finds a durable per
 
 Two fields. Nothing else. Both are read by surfaces that exist or are specified here: `characterLevel` by the character-select/collection read path (`08` §5.1, §4.5), and `personalBest` by §17.4's rating panel. **A third field may be added only by naming its distinct consumer in this table first.**
 
+> **Reconciliation (2026-11-05, owner answer F-1 — owner-approved doc batch, closing F-1(05)).** The **durable record's field set** is owned by **`12` §5.1** (`AGENTS.md` §1: a shared artifact has one owner; consumers conform, they do not compromise). This table is `05`'s design-side justification list for the T-C tier's *semantic* fields and stands as that; where it was read as a complete enumeration of the durable D8 record — the conflict the M8 grill round recorded as **F-1(05)** — the owner settled it for the code on 2026-11-05: **the shipped record takes `12` §5.1's field set**, and the implementation carries the reconciliation note at the D8 type declaration (coordinator-measured and stated here as recorded; this doc-only round reads no code). No field set is restated here — that count-restatement rot is exactly what E-12.8 died of; **look up `12` §5.1, never copy from this section.**
+
 ---
 
 ## 17. Local ranking (owner decision (a): local now, server later)
@@ -1170,7 +1174,9 @@ interface LadderUpdate {
 
 ### 17.5 Ladder update, at settle only
 
-The ladder is updated **once per run, at settle**, in the same single transaction as §8.2's steps — never mid-run, never per-tick:
+The ladder is updated **once per run, at settle** — never mid-run, never per-tick — on the trigger `12` §8.1's complete trigger list assigns it (§18.2, requirement 12-4), in the write shape `12` owns (§18.2 req 12-4 cites R-18.8; the transaction structure is `12`'s §6.9/§8.3, cited not restated):
+
+*(Conformed by cite 2026-11-05, closing E-12.8 under the owner-approved doc batch. This opener read: "in the same single transaction as §8.2's steps". Voided as over-specific: it held when every settle was one profile write; since `12` §6.9.2 fixed the two-transaction settle order and `12` §8.1.2 made a rank-only guest settle possible without any profile write, the transaction shape is `12`'s to own, and `05` cites it instead of restating it. "Never mid-run, never per-tick" stands untouched.)*
 
 ```
 on RunEnded:                              // the lane-S trigger (§1.3); `result` is the frozen §6 payload
@@ -1258,9 +1264,9 @@ strictlyBetter(result, v):
 | # | Requirement | Why it is `05`'s to state and `12`'s to satisfy |
 |---|---|---|
 | **12-1** | `ProfileDoc` gains **one** character-scoped domain. It is a **map keyed by `CharacterId`** to a per-character record; it is **not** a flat set of account-wide fields and **not** an array to be scanned. | §15.2's binding property: T-C is bound to one content id. A flat field cannot express "which creature", which is §15.3's entire argument. |
-| **12-2** | The per-character record holds exactly §16.5's two fields, plus a per-record `schemaVersion` if `12`'s envelope convention requires one. **`05` names no other field, and a third may not be added without a consumer named in §16.5.** | `AGENTS.md` §5: a durable per-character field with no distinct purpose is scope creep. The list is the ceiling. |
+| **12-2** | The per-character record's field set is **`12` §5.1's** — cited, not restated (one owner per shared artifact, `AGENTS.md` §1; §16.5's dated reconciliation, owner answer F-1, 2026-11-05, states the same for the shipped record — look up `12` §5.1, never copy from this document). **No field enters the durable record from `05` without its distinct consumer named in §16.5's table first**; `05`'s semantic-fields table stands as this requirement's **justification**, not as the durable record's enumeration. *(Conformed by cite 2026-11-05, closure round, mirroring this table's req 12-4 treatment; voided texts, quoted: "The per-character record holds exactly §16.5's two fields, plus a per-record `schemaVersion` if `12`'s envelope convention requires one. **`05` names no other field, and a third may not be added without a consumer named in §16.5.**" — that counting counted a field set this document does not own; `12` §5.1 owns it.)* | `AGENTS.md` §5: a durable per-character field with no distinct purpose is scope creep. §16.5's semantic list is the ceiling on what `05` may ask the durable record to hold; the shipped set itself is `12` §5.1's, cited not restated. *(Conformed by cite 2026-11-05; voided, quoted: "The list is the ceiling.")* |
 | **12-3** | The ladder map is keyed by §17.2's `LadderKey` (`mode` from R-1.3 × `difficulty` from R-11.5). A missing entry reads as **no record** ("no run yet"), never as a zero record. | An absent record and a record of zero are different facts; conflating them would show a "0" for a ladder never played, which §17.4's honesty rule forbids. |
-| **12-4** | **Write triggers: none new.** The domain is written **only** inside `12` §8.1's **T1** (run end), in the same single transaction as `settleRun`'s existing writes. There is no T5 and no per-run write of any kind. | R-18.8 (*"at most one save write per discrete event"*); §8.2's settle; §17.5. |
+| **12-4** | **Write triggers: none new.** The domain is written **only** inside a trigger on **`12` §8.1's complete trigger list** — the list is `12`'s, and `12` has grown it twice since this requirement was first written (T5's D8 case, owner instruction 2026-10-30; T6, owner decision O-2, 2026-11-05 — which writes the account half only and never this domain's records). No write of this domain exists outside `12` §8.1's triggers, and none may be added from `05`. *(Conformed by cite 2026-11-05, closing E-12.8; voided texts, quoted: "The domain is written **only** inside `12` §8.1's **T1** (run end), in the same single transaction as `settleRun`'s existing writes. There is no T5 and no per-run write of any kind." — T5 has existed since 2026-10-30, and the single-transaction framing was superseded by `12` §6.9.2.)* | R-18.8 (*"at most one save write per discrete event"*); §8.2's settle; §17.5. |
 | **12-5** | **Idempotency.** The write is covered by `12` §11.1's `lastSettledRunId` guard. A replayed `RunEnded` must not advance `characterLevel` or a ladder record a second time. | A second application of a **monotone** counter is unrecoverable — unlike Essence, which is at least additive-and-visible. |
 | **12-6** | **Load-time validation, in `12` §5.4's existing cross-domain style:** every key resolves to a `CharacterDef` in the running registry; every ladder key is drawn from R-1.3's modes × R-11.5's settings; `characterLevel` is an integer ≥ 0; `bestScore` and `sequenceNo` are integers ≥ 0; `elapsedTimeS` is a float ≥ 0. | `11` §7.2: a save holds **ids**, resolved against the running registry. This mirrors `12` §5.4's existing `metaUpgrades.levels` row, which is the precedent. |
 | **12-7** | **No new content record, no new schema.** T-C references existing content only (`CharacterDef`). This document requires **no** `ItemDef`, **no** `equipment/` collection, and **no** new content `kind`. | §16.2.1: equipment does not exist and is escalated rather than invented. If it arrives, it arrives in `11` first. |
@@ -1281,7 +1287,7 @@ The situation: `unlocks.ownedCreatureIds` (`12` §2.3) is a set, and R-15.7 make
 
 ### 18.4 What this hands to `12`, and what `12` still owns
 
-- **Handed over:** the tier exists (§15); it is keyed by `CharacterId` (12-1); it holds two fields (§16.5); it is written only at T1 (12-4); it defaults as §18.3 states.
+- **Handed over:** the tier exists (§15); it is keyed by `CharacterId` (12-1); the per-character record's field set is **`12` §5.1's** — cited, not restated, §16.5 standing as the semantic justification list (12-2) *(Conformed by cite 2026-11-05, mirroring §18.2's reqs 12-2 and 12-4 conformed the same day; voided, quoted: "it holds two fields (§16.5)" — a count-restatement of a field set `12` §5.1 owns; one owner per shared artifact, `AGENTS.md` §1)*; it is written only inside a trigger on **`12` §8.1's complete trigger list**, including `12` §8.1.1's **T5-alone case** — how a guest-session settle writes the D8 record, no T1 (`12` §8.1.2, owner decision O-2) (12-4) *(Conformed by cite 2026-11-05; voided, quoted: "it is written only at T1 (12-4)" — false for guest runs since owner decision O-2, 2026-11-05)*; it defaults as §18.3 states.
 - **Still `12`'s, entirely:** the field's name, its position in `ProfileDoc`, its `schemaVersion`, the envelope's `domainSchemas` entry, the migration step's shape (if `12` judges one necessary), JSON casing, the `defaultProfile()` value, the repair behaviour's wording in `12` §7.5's player-facing message, and whether the domain sits inside the single `profile` record per §3.1 (**S3.1**) or is split out. **`05` takes no position on any of these**, and `12` may reject any requirement above by stating the wire-format reason — the requirements are what `05` needs, not how `12` must encode it.
 
 ### 18.5 The `11` hand-off, stated separately because it is a different owner

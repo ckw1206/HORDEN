@@ -157,7 +157,8 @@ export type SaveValidationOutcome<T> =
  */
 export const META_UPGRADE_LEVEL_MAX = 10;
 
-/** The `u32` upper bound of `lastSettledRunId` (§5.1 sketch `12-save.md:485`; §11.1). */
+/** The `u32` upper bound of `lastSettledRunId` (§5.1's `lastSettledRunId` sketch
+ * line in `12-save.md` — "u32"; §11.1). */
 const U32_MAX = 4294967295;
 
 /** The closed difficulty set — §5.2 `12-save.md:508`; R-11.5. */
@@ -1071,8 +1072,8 @@ export function validateProfileDoc(raw: unknown): SaveValidationOutcome<ProfileD
       statistics = { ...profileDefaults.statistics };
     }
 
-    // §5.4 `:549`: "statistics.creaturesUnlocked == unlocks.ownedCreatureIds.length
-    // | recompute creaturesUnlocked from D3".
+    // §5.4's creaturesUnlocked row: "statistics.creaturesUnlocked ==
+    // unlocks.ownedCreatureIds.length | recompute creaturesUnlocked from D3".
     const creaturesUnlocked = unlocks.ownedCreatureIds.length;
     if (statistics["creaturesUnlocked"] !== creaturesUnlocked) {
       repairs.push({
@@ -1093,7 +1094,7 @@ export function validateProfileDoc(raw: unknown): SaveValidationOutcome<ProfileD
       repairs,
     );
 
-    // §5.4 `:550` / §2.5 `:125`: "the count of entries with completed: true"
+    // §5.4's stagesCompleted row / §2.5: "the count of entries with completed: true"
     // — repairs the counter from the set, never the reverse.
     const stagesCompleted = Object.values(progress.stages).filter(
       (stage) => stage.completed === true,

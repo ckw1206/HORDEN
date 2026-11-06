@@ -141,7 +141,7 @@ bulk*, after the systems that consume it are proven.
 
 ## 3. The milestone ladder
 
-Nine milestones. Each is a **mergeable, testable state of the repo**, not a time box. The
+**Eleven milestones** *(count corrected 2026-11-05, owner-approved doc batch: this line read* "Nine milestones," *stale since `M7.5`'s insertion; `15` §11.1's own measured self-count states* **"eleven milestones, eight table rows in §3.1"** *(scope restored in this citation, closure round 2026-11-05; voided fragment, quoted: "eight table rows" — unscoped it reads against §3's own ten-row ladder table (`M⁻¹`, `M0` … `M8` — no `M7.5` row there), while the §11.1 sentence that makes the count scopes it: "The ladder in §3.1 covers eleven milestones … in eight table rows")* — `M⁻¹`, `M0` … `M8` with `M2–M5` one combined row *)*. Each is a **mergeable, testable state of the repo**, not a time box. The
 ordering is strict: no milestone starts until its predecessor's exit gate has been **run and
 evidenced** in the session that claims it (`AGENTS.md` §6, §9).
 
@@ -1298,6 +1298,18 @@ only)**, `tests/save/**`.
 > map has one owner and this document does not edit it); if they do not, the flat directory is
 > correct and the dispatch names the files. Either way M8's scope is a real path, not an invented
 > one.
+>
+> **Validator-home amendment note (2026-11-05, owner-approved doc batch — closes the grill
+> ledger's deferred "15:1287 validator line").** The re-derivation above is kept verbatim as
+> the design-phase statement; reality landed elsewhere and is recorded here without editing
+> it: the save-record validators were implemented in **`src/services/save/`** (`validate.ts`
+> and its arms). Measured 2026-11-05: `src/services/save/validate.ts` exists, and **no
+> `src/content/schemas/` directory exists** — neither the flat tree nor a `save/` subtree was
+> ever created — so the dispatch-narrowing question above is moot as built, while the module
+> map remains `10`'s single-owner artifact and this document does not amend it. `11`'s
+> content-validation home is unaffected: what ships under `src/services/save/**` validates
+> *save records*, which is §11-content-schemas.md §2.4's declared boundary (content fails
+> loudly at load; saves repair) — cited, not restated.
 
 **Exit gate.**
 ```
@@ -1869,8 +1881,15 @@ the same test `11` states for forward edits.
 
 ### 11.5 Per-milestone playtest gates
 
-**Every row below is a *human* gate, and every row is recorded as owner-accepted rather than
-machine-verified.** `AGENTS.md` §6 requires a named artifact and the exact command that produced
+**The SUBJECTIVE half of every row below is a *human* gate, owner-accepted at closure, except
+where a dated note in the row records otherwise (M8's observation: deferred 2026-11-05; M6/M7:
+the machine-verified halves carry their own records).** *(Dated conform, 2026-11-06 — the
+umbrella is voided, quoted: "Every row below is a *human* gate, and every row is recorded as
+owner-accepted rather than machine-verified." It was stale twice over as a claim about every
+row's whole acceptance: the M8 row now records its single observation as **DEFERRED** by owner
+ruling 2026-11-05, not accepted, and the M6/M7 rows each carry a machine-verified mechanical
+half per `14` §15.5. The claim now scopes to the subjective half — the half these playtest rows
+are made of — and each row's own dated acceptance cell governs.)* `AGENTS.md` §6 requires a named artifact and the exact command that produced
 it; it does **not** require the artifact's judgement to be mechanical, and `14` §11 already
 concedes this class of coverage is "human playtest acceptance". The table below supplies what
 was missing: *which* human observation, *when*, and *what artifact*.
@@ -1895,7 +1914,7 @@ Playwright spec.
 | **M5** | `pnpm feel --run survival` | **Escalation**: Survival's cadence escalates visibly and the run's end is legible as an end (`01` R-1.12's periods; `01` R-1.11's outcome). **FAIL if** the observer cannot tell whether difficulty is still rising. | `artifacts/playtest/M5-survival.webm` | **Owner-accepted.** |
 | **M6** | `pnpm dev`, then `pnpm test:browser -- --grep "@M6"` (per `14` §15.5) | **The mechanical half is `14` §15.5's M6 row unchanged** — counters non-zero and within `13` §7.1/§7.2, tier-invariant hash. **The subjective half, added here:** the camera and VFX **serve** the fight rather than obscuring it — the observer can follow the player and see the telegraphs through the effects. **FAIL if** the observer loses the player, or cannot see a telegraph that the sim emitted. | `14` §15.5's `artifacts/browser/M6-replay.png` + `M6-counters.json`, **plus** `artifacts/playtest/M6-camera.webm` for the subjective half | **Mechanical half: machine-verified** (`14` §15.5 governs). **Subjective half: owner-accepted** — and it is the half that catches `09` §12's readability defect. |
 | **M7** | `pnpm dev`, then `pnpm test:browser -- --grep "@M7"` (per `14` §15.5) | **The mechanical half is `14` §15.5's M7 row unchanged** — the six §8 scenarios, six PNGs, a trace. **The subjective half, added here, and it is the row this whole section exists for:** a full Classic run completes; **the player can name the ability that killed them**; the level-up choice is understandable without reading the docs; **each of the three playable creatures feels mechanically distinct in its first 30 seconds** (brief §1.3 pillar 4); and the observer wants to start a second run. **FAIL if** the observer cannot name the ability that killed them, or does not want a second run. | `14` §15.5's six `artifacts/browser/M7-<scenario>.png` + `M7-trace.zip`, **plus** `artifacts/playtest/M7-run.webm` (one continuous full Classic run) + `artifacts/playtest/M7-verdict.md` (the observer's answers to the five questions, in their own words, written **before** discussing it with anyone) | **Mechanical half: machine-verified** (`14` §15.5). **Subjective half: owner-accepted**, recorded per Deferred item 10. |
-| **M8** | `pnpm dev`, then `pnpm test:browser -- --grep "@M8"` (per `14` §15.5) | **No new subjective gate.** M8 adds persistence, and `12` §1.1's boundary means it changes no moment of play. **The one observation worth recording:** the post-run Essence screen makes the failed run feel like it contributed (brief §1.3 pillar 6). | `14` §15.5's M8 artifacts, plus `artifacts/playtest/M8-results.png` | **Mechanical half: machine-verified.** The single observation: **owner-accepted.** |
+| **M8** | `pnpm dev`, then `pnpm test:browser -- --grep "@M8"` (per `14` §15.5) | **No new subjective gate.** M8 adds persistence, and `12` §1.1's boundary — run state is never saved; only the run's frozen result crosses into the profile — is why persistence should be invisible to play. *(Citation repaired 2026-11-05, owner call O-6: this row previously attributed to `12` §1.1 the sentence that the boundary "changes no moment of play"; `12` §1.1 draws the persistence boundary and says no such thing about surfaces — the expectation is this row's own, and `12` §1.1 is now cited only for the boundary it actually states.)* **The one observation worth recording:** the post-run Essence screen makes the failed run feel like it contributed (brief §1.3 pillar 6). | `14` §15.5's M8 artifacts, plus `artifacts/playtest/M8-results.png` — the named artifact deferred with the observation to the run/results-UI milestone, 2026-11-05 owner ruling (no such file on disk, measured 2026-11-06) | **Mechanical half: machine-verified.** The single observation: **DEFERRED by owner ruling 2026-11-05 to the run/results-UI milestone** — see the deferral note in this cell; the row's machine-verified half stands as accepted. *(Dated conform, closure round 2026-11-05 — voided, quoted: "**owner-accepted.**" That word stated an acceptance the owner never gave: the owner **deferred** this observation instead (`docs/evidence/M8.1/OWNER-DECISIONS.md`, the row marked "`15` §11.5 playtest row (closure round, 2026-11-05)"). Only the acceptance word was wrong; the deferral note below stands untouched and is what this cell now points to, and the machine-verified cells are unaltered.)* *(Dated deferral, closure round 2026-11-05 — owner ruling recorded in `docs/evidence/M8.1/OWNER-DECISIONS.md`: the subject of this row's single observation, a post-run Essence **screen**, does not exist in this build (the results/convert UI is M7's open scope, deferred further by O-2's own rulings), and the owner ruled the subjective observation **defers to the run/results-UI milestone**, recorded honestly — NOT satisfied by a dev-chrome or terminal stand-in, either of which would misrepresent what was observed. This row's machine-verified cells are untouched.)* |
 
 **Three rules that keep this table from decaying into a formality:**
 

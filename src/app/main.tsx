@@ -46,12 +46,22 @@ if (rootElement !== null) {
       ({
         mountDevOverlay,
         mountFeelHarness,
+        mountSaveLab,
         buildLabObservation,
         recordLabRun,
         labKindFrom,
         readFightCounters,
       }) => {
         mountDevOverlay(rootElement, import.meta.env.DEV, new URLSearchParams(location.search));
+        // The M8.1 dev save-lab mount (`docs/evidence/M8.1/MOUNT-RUN.md`, `14` §8's
+        // reload scenario, §15.5's M8 row). Added the way M1 added the overlay and M2
+        // added the feel harness: its own gate (`?save=1`) decides whether it renders,
+        // and the dynamic import keeps the whole `services/save` graph out of a
+        // production bundle with the rest of the dev surface. It is a DEV SURFACE, not
+        // a player screen — the shipping `/` route mounts no controls and publishes no
+        // test API, which is also what keeps `m0-canvas.assert.ts`'s "no UI on the bare
+        // route" control and §15.4's vacuity controls true.
+        mountSaveLab(rootElement, import.meta.env.DEV, new URLSearchParams(location.search));
         // The §11.3 feel-check harness mount (`15` §11.3.1, M2's own evidence). A
         // second dev-gated mount, added the same way M1 added the overlay; its own
         // gate (`?feel=1`) decides whether it renders, and the dynamic import keeps

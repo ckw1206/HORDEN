@@ -55,6 +55,28 @@
  * A T5-era character write path is E-12.1-blocked and NOT faked (§5 no fake
  * functionality).
  *
+ * > **Revision note (2026-11-05, owner decision O-2; M8.1 mount gap).** The
+ * > paragraph above stands as to **tier**: no threshold is minted (E-12.1), so
+ * > nothing here computes a tier crossing — {@link settleCharacterRank} carries
+ * > `tier` from the record it read and never invents one. It no longer stands
+ * > as to **there being no character write path at all**: owner decision O-2
+ * > (`12` §8.1's T6 row and §8.1.2 clauses 1–2 — "a settle that writes D8 with
+ * > no account-profile change is exactly §8.1.1's **T5-alone** case"; "the rank
+ * > lane persists without conversion") makes a D8-only write part of the normal
+ * > flow, the guest run's settle. §8.1.2 says that write "rides today's
+ * > T1-D8-portion write path"; measured at this revision **no such path existed**
+ * > (the paragraph above is why it was deliberately not built), so
+ * > {@link settleCharacterRank} is the minimal T5-shaped port that makes
+ * > clauses 1–2 testable, recorded as the mount gap it is in
+ * > `docs/evidence/M8.1/MOUNT-RUN.md` §4 together with the two escalations it
+ * > inherits (§8.1.2's "today's write path" wording, and F-7's key-naming
+ * > carve-out: the caller names `charId` because `RunResult` carries none —
+ * > `settle.ts`'s D8 note, INTAKE F-7, 05 Deferred Q-5.O). O-2 adds no trigger
+ * > (§8.1.1's case table already named this row) and touches no account byte:
+ * > the method writes `characters[charId]` only, **emits nothing** (O-2: "a
+ * > guest settle emits nothing"), and never moves `lastSettledRunId` (O-2: "if
+ * > it did, T6 would be a no-op for every run").
+ *
  * **Silences taken minimally (all escalated in the report):** settings/
  * character records get no migration chain (§10.1 `:1037` says "its own
  * (usually empty) chain" — an empty chain turns any older record into §7.3
@@ -170,6 +192,54 @@ export type SettleResult =
       readonly newBalance: number;
     }
   | { readonly alreadySettled: true };
+
+/**
+ * The result of {@link SaveService.settleCharacterRank} — the T5 D8-only write
+ * (`12-save.md` §8.1's T5 row, §8.1.1's case table, §8.1.2 clauses 1–2; owner
+ * decision O-2, 2026-11-05).
+ *
+ * `written` names what the caller can treat as durable: the promise resolves
+ * only after `runTx` resolved, and `runTx` resolves only after `tx.done`
+ * (`storage.ts` header, §8.3 step 4), so `written: true` means committed.
+ * `written: false` with `reason: "unchanged"` is the no-op arm — the record on
+ * disk already holds these values, and a durable write is an event, not a
+ * ceremony (§8.1's "a durable write happens on exactly six events").
+ * `written: false` with `reason: "rejected"` is the §7.4 `:874` arm: the
+ * document is structurally not a `CharacterDoc`, so nothing was written.
+ * `written: false` with `reason: "store-unavailable"` is the honest base-read
+ * arm: `getCharacter` swallows a store READ failure into `F1-fresh` +
+ * `storeError` (its S6.10 scoping, mirroring §7.1 step 1), so the record's
+ * disk content is UNKNOWN — `"unchanged"` would claim equality against bytes
+ * no read confirmed, and writing would risk a §9.6 promote that destroys
+ * unseen previous bytes (or writes a default, which §6.8 forbids). This
+ * module's read-failure philosophy is outcome-level, not a throw — `load`
+ * flags the same failure as `storeError` + `NOTICE_F1_STORE` inside its
+ * `LoadOutcome` — so this port flags it in the result value too.
+ *
+ * There is deliberately **no dedupe arm**: §6.9.3 states that "D8 adds no
+ * second idempotency key and no second guard", because on the local-profile
+ * path the D8 write rides the account settle's `lastSettledRunId` guard. A
+ * guest settle has no account write to ride, so the guard cannot cover it
+ * (§8.1.2 leaves it that way); the caller fires it once per run and
+ * `docs/evidence/M8.1/MOUNT-RUN.md` §4 records that the fold the lab uses is
+ * idempotent by construction (max-folds only) precisely because no durable
+ * per-run key exists in D8 to hold one.
+ */
+export type CharacterRankWrite =
+  | { readonly written: true; readonly charId: string; readonly doc: CharacterDoc }
+  | { readonly written: false; readonly charId: string; readonly reason: "unchanged" }
+  | {
+      readonly written: false;
+      readonly charId: string;
+      readonly reason: "rejected";
+      readonly detail: string;
+    }
+  | {
+      readonly written: false;
+      readonly charId: string;
+      readonly reason: "store-unavailable";
+      readonly detail: string;
+    };
 
 /** The §7.1/§7.3 load outcome, machine-readable (the player-facing lines are `notice`, verbatim §7.3/§9.6 strings; the SURFACE is `08`'s — H-12.a, `12-save.md:1303`). */
 export type LoadOutcome =
@@ -1228,6 +1298,108 @@ export class SaveService implements SaveBoundary {
     };
   }
 
+  /**
+   * T5 — the `characters[charId]`-only durable write (`12-save.md` §8.1's T5
+   * row, §8.1.1's case table "a D8 change with no accompanying account-profile
+   * change", §8.1.2 clauses 1–2; owner decision O-2, 2026-11-05). This is the
+   * guest run's settle: the rank lane persists, no account byte moves.
+   *
+   * **What it is not.** It is *not* `settleRun`. It opens no `profile` or
+   * `settings` transaction, does not read or write `lastSettledRunId`, takes no
+   * §11.1 `SETTLED` transition and **emits nothing** — O-2: "a guest settle
+   * emits nothing, and a converted run's first and only emission is its T6
+   * commit" (`12-save.md` §8.1.2, "The settle machine stays the arbiter").
+   * Moving `lastSettledRunId` here would make T6 a no-op for every run, which
+   * is the outcome that decision explicitly rules out.
+   *
+   * **Where the fold lives, and why it is not here.** `12` §2.9.2 makes D8 a
+   * fold of the frozen `RunResult`, and §6.9.2 frames that fold as happening
+   * inside the settle — but only ever for a settle that can *name* the
+   * creature, which the payload cannot (F-7: "the settle path cannot yet name
+   * which creature a run used, and D8's key needs it",
+   * `docs/evidence/M8/INTAKE.md:178`, 05 Deferred Q-5.O; recorded in
+   * `settle.ts`'s module header as the reason no `CharacterDoc` transform was
+   * attempted there). §8.1.2 did not close that gap, so the doc is **silent**
+   * on where a caller-named D8 fold belongs, and AGENTS §8's silence rule
+   * applies: the smallest reversible option, here the caller's fold plus this
+   * narrow port, recorded and escalated rather than silently diverged. The
+   * lab's fold is `src/app/dev/save-lab.ts`'s `foldCharacterRank`, and the
+   * fields it refuses to compute (`tier`, `runsCompleted`) are named there
+   * with their blockers (E-12.1's un-minted thresholds; the absent
+   * `runsCompleted` rule) — this service does not invent either.
+   *
+   * **Plumbing it reuses, unchanged:** the §8.4 per-store `characters` tail
+   * (`serializeOnTail`, REV3-03's "at most one transaction is open" law, so a
+   * rank write cannot interleave with a recovery write or a key-pass delete)
+   * and `writeRecordWithRotation` (§8.3's four steps, one-deep backup promote,
+   * integrity recomputed inside the transaction, §4.2/§8.3 `:944`). A clean
+   * base read writes nothing (§6.8's "defaults are read, never written").
+   *
+   * **Failure policy.** A rejected transaction propagates to the caller:
+   * §8.4's cache-rollback rule is written of the cached documents, and
+   * `characters` carries no cache (module header REV3-03), so there is no
+   * in-memory value here to roll back and the caller is the only place the
+   * failure can be surfaced (§8.4's "never a silent loss"). A failed base
+   * READ is NOT thrown — `getCharacter` has already decided (S6.10, mirroring
+   * `load`'s §7.1 step 1) to swallow a read failure into `F1-fresh` +
+   * `storeError` rather than raise, and this module's read-failure philosophy
+   * is an outcome value, not an exception; the port therefore reports that
+   * arm as `reason: "store-unavailable"` — no write, and no `"unchanged"`
+   * claim against disk content nothing read confirmed.
+   */
+  async settleCharacterRank(charId: string, doc: CharacterDoc): Promise<CharacterRankWrite> {
+    if (charId.length === 0) {
+      // D8 is keyed by a content id; an empty key would be a record no read
+      // path can name (§2.9.1's `characters[charId]`).
+      return { written: false, charId, reason: "rejected", detail: "empty character id" };
+    }
+    const validated = validateCharacterDoc(doc);
+    if (validated.status === "reject") {
+      this.log({ where: "settleCharacterRank", id: charId, inputRejected: validated.reason });
+      return { written: false, charId, reason: "rejected", detail: validated.reason };
+    }
+    if (validated.status === "repaired") {
+      // The T5 arm's own F3 line, spelled like `saveSettings`'s (§7.4 `:851`):
+      // a clamped field arriving from a caller is named, never echoed silently.
+      this.logRepairs("settleCharacterRank", validated.repairs, "primary", { id: charId });
+    }
+    const next = validated.value;
+
+    // The base read is a STORE read, not a cache read: §8.4's "reads are from
+    // the cache" law has no cache behind it for D8, and this port must not
+    // take a caller's word for what is on disk before deciding whether the
+    // event changed anything.
+    const current = await this.getCharacter(charId);
+    if (current.load.class === "F1-fresh" && current.load.storeError) {
+      // The read FAILED: `current.doc` is the default, not disk content, so
+      // neither decision below is available. `"unchanged"` would claim equality
+      // against bytes nothing read confirmed (default-equal input on an
+      // unreachable store would otherwise take that arm), and writing would
+      // rotate over previous bytes this port never saw — `writeRecordWithRotation`
+      // skips the backup promote precisely when it read no previous record, so a
+      // failed read would destroy the old primary with no backup — on top of
+      // §6.8's no-default-write rule when the input is default-equal. Refuse
+      // with a distinct reason instead: the same outcome-level honesty `load`
+      // applies to this exact read failure (§7.1 step 1's `storeError` flag).
+      this.log({ where: "settleCharacterRank", id: charId, storeUnavailable: true });
+      return {
+        written: false,
+        charId,
+        reason: "store-unavailable",
+        detail: "base read of the record failed — disk content unconfirmed, nothing written",
+      };
+    }
+    if (characterDocsEqual(current.doc, next)) {
+      return { written: false, charId, reason: "unchanged" };
+    }
+
+    await this.serializeOnTail("characters", () =>
+      this.writeRecordWithRotation("characters", charId, next),
+    );
+    this.log({ where: "settleCharacterRank", id: charId, t5: true });
+    return { written: true, charId, doc: next };
+  }
+
   /** Diagnostic read of the in-memory cache (§3.4 — the cache is the read path; this is its mirror for callers/diagnostics). */
   peekProfile(): ProfileDoc | null {
     return this.profile;
@@ -1828,14 +2000,23 @@ function isRecordLike(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function characterEqualsDefault(doc: CharacterDoc): boolean {
-  const d = defaultCharacter();
+/**
+ * Field-for-field equality of two `CharacterDoc`s — the four §2.9.1 fields and
+ * nothing else, so the comparison is the schema, not a structural guess. Used
+ * by `settleCharacterRank`'s no-op arm (§8.1: a durable write happens on an
+ * event, so an event that changes no value writes no bytes).
+ */
+function characterDocsEqual(a: CharacterDoc, b: CharacterDoc): boolean {
   return (
-    doc.bestRunScore === d.bestRunScore &&
-    doc.bestSurvivalTimeS === d.bestSurvivalTimeS &&
-    doc.runsCompleted === d.runsCompleted &&
-    doc.tier === d.tier
+    a.bestRunScore === b.bestRunScore &&
+    a.bestSurvivalTimeS === b.bestSurvivalTimeS &&
+    a.runsCompleted === b.runsCompleted &&
+    a.tier === b.tier
   );
+}
+
+function characterEqualsDefault(doc: CharacterDoc): boolean {
+  return characterDocsEqual(doc, defaultCharacter());
 }
 
 /** The §6.5/§6.2 domain map a profile record carries when it has none (unlocks `"1.1"` since the §6.5 step). */

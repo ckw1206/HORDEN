@@ -199,7 +199,7 @@ appears** · the **date raised** · the **trigger** that forces an answer.
 
 ---
 
-### Q-9 — Guest session-only mode: what is the discard policy, and who amends `12` §8?
+### Q-9 — RESOLVED 2026-11-05: guest conversion becomes save trigger **T6** in `12` §8.1; the rank lane persists unconverted; the discard is accepted against `12` §9.4
 
 | Field | Value |
 |---|---|
@@ -211,7 +211,7 @@ appears** · the **date raised** · the **trigger** that forces an answer.
 | **Date raised** | 2026-10-30 — the owner changed the answer to **(b) guest saves nothing**, which needs the `12` amendment + `SaveBoundary` change + a discard policy, and **has not been dispatched.** |
 | **Trigger** | **The next `12` or `08` dispatch**, or the first player-visible claim that guest play saves nothing. |
 | **Evidence** | `08:159` heading; `08:161`: *"The owner's phrase **'guest play (no saved)'** implies that guest play saves nothing. **In this MVP that is not what Play does and not what it can do**, and this document states the discrepancy rather than papering over it."* `08:165` cites `12` §12.3 (*"No accounts, no authentication, no session, no profile ids, no user table."*) to establish there is no second identity. **The question the owner must answer first is named at `08:177`:** *"**may a guest session's unlocks and Essence be discarded at exit**, and is that acceptable to a player who just beat the Guardian? `12` §9.4 draws an explicit acceptable-versus-unacceptable-loss line, and 'the whole run's progress' sits on the unacceptable side of it."* |
-| **Status** | **OPEN — owner's answer (b) received and `08`'s half landed; `12`'s half (H1–H3) not yet dispatched.** |
+| **Status** | **CLOSED 2026-11-05** — owner decision **O-2** (coordinator-clarified, owner-ratified). The owner's words, verbatim: *"guest data are only keep when it converts to an account after it ends the session"* and *"the rank can be keep, the rank board"*. **"Account" is the one local profile (`12` §3.2's `"local"` key)** — no real accounts, no server, no sign-in: `12` §12.3 and init brief §20 stand untouched. The answer now lives in **`12-save.md` §8.1** (trigger table: **T6** added; T1 carries the guest suppression), **§8.1.2** (guest settle writes the D8 rank lane only — §8.1.1's T5-alone case — and T6 folds the account half in at the results step, idempotent via §11/R-15.4), and **§9.4** (fourth acceptable-loss bullet — the discard the owner accepted against the loss line). `08` §2.5.2's (b) stands in essence; its interface conformance and the closing of its §2.5.5 **H1–H3** are `08`'s one-pass edit, pointed at by `12`'s hand-off **H-12.d**; the `SaveBoundary` method's name/signature remain `10` §11's to declare (`12` §12.1's ownership rule). Per this file's §3, the answer must also become a `D-n` in `DECISIONS-REGISTER.md` — that mapping is the coordinator's edit, not this tombstone's, and no `D-n` is invented here. **The `[DEFAULT — …]` recorded above is no longer in force.** **Residual, not blockers:** `12` **E-12.7** (two `12` §5.4 repair rules collide with guest-unconverted D8 entries — an owner-level repair call) and `12` **E-12.8** (`05` still cites the old four/five-trigger counts; `05`'s own clauses make the trigger list `12`'s, so it is stale, not conflicting). Prior status, kept verbatim per this file's rule 1: *"**OPEN — owner's answer (b) received and `08`'s half landed; `12`'s half (H1–H3) not yet dispatched.**"* |
 
 ---
 
@@ -394,8 +394,12 @@ tombstone, and the answer becomes a `D-n` in `DECISIONS-REGISTER.md`:
 > original text above is unaltered; the `[DEFAULT — …]` recorded in it is **no longer in force**.
 
 This mirrors `AGENTS.md` §1's ID discipline and `DECISIONS-REGISTER.md` §3.1: a reader who finds
-`Q-4` cited in an old document must always be able to resolve it to something. **No tombstones
-yet** — all nineteen questions are open.
+`Q-4` cited in an old document must always be able to resolve it to something.
+
+**Tombstones carried: two — Q-1 (closed 2026-10-31) and Q-9 (closed 2026-11-05); the other
+seventeen are open.** *(Revision note, 2026-11-05: this line read "**No tombstones yet** — all
+nineteen questions are open." — stale from the moment Q-1 was closed, and corrected here when Q-9
+was tombstoned; the count is measured, not estimated. No other entry's text was touched.)*
 
 ---
 

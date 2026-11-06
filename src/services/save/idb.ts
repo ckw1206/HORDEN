@@ -122,7 +122,8 @@ export function openSaveDb(): Promise<IDBPDatabase> {
   return openDB(SAVE_DB_NAME, SAVE_DB_VERSION, {
     upgrade(db, oldVersion) {
       if (oldVersion !== 0) {
-        // No 1→2 exists: the doc pins one version (`12-save.md:233`). A DB
+        // No 1→2 exists: the doc pins one version (`12-save.md` §3.2's opening
+        // note). A DB
         // already at ≥ 1 needs no work; a DB above 1 never reaches this
         // callback (the open itself fails, see the JSDoc).
         return;

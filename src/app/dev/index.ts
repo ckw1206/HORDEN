@@ -68,3 +68,33 @@ export type {
   LabStackObservation,
   LabPeriodicTick,
 } from "./lab-observation";
+// The M8.1 dev save lab: the run driver, the D8 fold/diff helpers, the gated
+// mount and the `window.__horden` test API (`14` §8, §15.5's M8 row;
+// `docs/evidence/M8.1/MOUNT-RUN.md`). Reached only from `main.tsx`'s DEV-guarded
+// dynamic import, like every other dev surface here (D-11).
+export {
+  SAVE_LAB_CREATURE_ID,
+  SAVE_LAB_FIXTURES,
+  SAVE_LAB_RUN_KEYS,
+  SAVE_LAB_TICKS,
+  SAVE_LAB_END_WAIT_TICKS,
+  driveSaveLabRun,
+  driveSaveLabRunTwiceIdentically,
+  type SaveLabRun,
+  type SaveLabRunKey,
+} from "./save-lab-run";
+export {
+  SAVE_LAB_MARKER,
+  SAVE_LAB_PARAM,
+  SAVE_LAB_BOOTED_ATTRIBUTE,
+  buildAllowsSaveLab,
+  createSaveLab,
+  foldCharacterRank,
+  mountSaveLab,
+  profileFieldDiff,
+  urlRequestsSaveLab,
+  type HordenTestApi,
+  type PersistedStateView,
+  type SaveLab,
+  type SaveLabWriteAccounting,
+} from "./save-lab";
