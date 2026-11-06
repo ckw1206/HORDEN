@@ -6,16 +6,16 @@
  * occupied-cell list, and hand out the same entry objects; a rebuild must never
  * change what a query returns (`R-2.11`).
  */
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { allocHandle, idx, type EntityHandle } from "@/core/ecs";
-import { SpatialHashGrid, cellIndex, createCandidateBuffer } from "@/sim/spatial";
+import { GRID_CELL_COUNT, SpatialHashGrid, cellIndex, createCandidateBuffer } from "@/sim/spatial";
 import type { SpatialEntry } from "@/sim/spatial";
 
 const h = (index: number): EntityHandle => allocHandle(index, 0);
 
-/** The grid's private cell map, read for identity checks only. */
-function cellsOf(grid: SpatialHashGrid): Map<number, unknown[]> {
-  return (grid as unknown as { cells: Map<number, unknown[]> }).cells;
+/** The grid's private bucket array, read for identity and size checks only. */
+function cellsOf(grid: SpatialHashGrid): unknown[][] {
+  return (grid as unknown as { cells: unknown[][] }).cells;
 }
 
 /** The grid's private entry pool and occupied-cell bookkeeping, read for bounds checks only. */
@@ -47,20 +47,16 @@ const POINTS: ReadonlyArray<readonly [number, number]> = [
 ];
 
 describe("SpatialHashGrid bucket reuse (AGENTS.md §4, R-2.10)", () => {
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
-
-  it("a rebuild over the same cells keeps every bucket array: identity is preserved across clear()", () => {
+  it("a rebuild keeps every bucket array: identity is preserved across clear()", () => {
     const grid = new SpatialHashGrid();
-    rebuild(grid, POINTS);
-    const before = new Map(cellsOf(grid)); // key -> bucket array identity
-    expect(before.size).toBeGreaterThan(0);
+    const before = [...cellsOf(grid)];
+    expect(before).toHaveLength(GRID_CELL_COUNT);
 
+    rebuild(grid, POINTS);
     rebuild(grid, POINTS);
     const after = cellsOf(grid);
-    expect(after.size).toBe(before.size);
-    for (const [key, bucket] of before) expect(after.get(key)).toBe(bucket);
+    expect(after).toHaveLength(GRID_CELL_COUNT);
+    for (let i = 0; i < before.length; i += 1) expect(after[i]).toBe(before[i]);
   });
 
   it("repeated rebuilds keep the entry pool bounded, reuse the same entry objects, and keep the occupied count at the distinct cell count", () => {
@@ -93,37 +89,65 @@ describe("SpatialHashGrid bucket reuse (AGENTS.md §4, R-2.10)", () => {
     expect(poolOf(grid)).toHaveLength(POINTS.length);
   });
 
-  it("a steady-state rebuild performs no map insertions (a fresh bucket per occupied cell would)", () => {
+  it("R-2.3: the stored cell count is fixed — entries far outside the arena add no bucket, and queries stay exact", () => {
     const grid = new SpatialHashGrid();
-    rebuild(grid, POINTS); // warm-up: the buckets are created here
-    const cells = cellsOf(grid);
-    const realSet = Map.prototype.set;
-    let setsOnCells = 0;
-    vi.spyOn(Map.prototype, "set").mockImplementation(function (
-      this: Map<unknown, unknown>,
-      key: unknown,
-      value: unknown,
-    ) {
-      if (this === cells) setsOnCells += 1;
-      return realSet.call(this, key, value);
-    });
+    const buckets = [...cellsOf(grid)];
+    // 400 entries on a deterministic spiral reaching ~1e6 m out in every direction.
+    const far: Array<readonly [number, number]> = [];
+    for (let i = 0; i < 400; i += 1) {
+      const r = i * 2500;
+      far.push([(i % 2 === 0 ? 1 : -1) * r, (i % 3 === 0 ? 1 : -1) * (r / 2)]);
+    }
+    const inside: ReadonlyArray<readonly [number, number]> = [
+      [0, 0],
+      [3, 3],
+      [69.9, 69.9],
+    ];
+    for (let tick = 0; tick < 3; tick += 1) rebuild(grid, [...inside, ...far]);
 
-    for (let tick = 0; tick < 5; tick += 1) rebuild(grid, POINTS);
-    expect(setsOnCells).toBe(0);
+    expect(cellsOf(grid)).toHaveLength(GRID_CELL_COUNT);
+    for (let i = 0; i < buckets.length; i += 1) expect(cellsOf(grid)[i]).toBe(buckets[i]);
+
+    // Exact against brute force at in-arena and out-of-arena query sites.
+    const all = [...inside, ...far];
+    for (const [qx, qz, r] of [
+      [0, 0, 5],
+      [69.9, 69.9, 2],
+      [70, 70, 200],
+      [far[10]![0], far[10]![1], 3],
+      [-1e7, 1e7, 4],
+    ] as const) {
+      const expected: number[] = [];
+      all.forEach(([x, z], i) => {
+        if ((x - qx) ** 2 + (z - qz) ** 2 <= r * r) expected.push(i + 1);
+      });
+      expect(query(grid, qx, qz, r)).toEqual(expected);
+    }
+  });
+
+  it("a non-finite position or query neither adds a bucket nor appears in another query's results", () => {
+    const grid = new SpatialHashGrid();
+    grid.clear();
+    grid.insert(h(1), Number.NaN, 0);
+    grid.insert(h(2), 0, 0);
+    expect(cellsOf(grid)).toHaveLength(GRID_CELL_COUNT);
+    expect(query(grid, 0, 0, 5)).toEqual([2]);
+    expect(query(grid, Number.NaN, 0, 5)).toEqual([]);
+    expect(query(grid, 0, 0, Number.POSITIVE_INFINITY)).toEqual([2]);
   });
 
   it("a cell that empties and refills reuses its own bucket, and a stale entry never leaks into a query", () => {
     const grid = new SpatialHashGrid();
     rebuild(grid, [[0, 0]]);
-    const key = [...cellsOf(grid).keys()][0]!;
-    const bucket = cellsOf(grid).get(key)!;
+    const slot = cellsOf(grid).findIndex((b) => b.length > 0);
+    const bucket = cellsOf(grid)[slot]!;
 
     rebuild(grid, [[50, 50]]); // the first cell is now empty
     expect(query(grid, 0, 0, 2)).toEqual([]);
     expect(query(grid, 50, 50, 2)).toEqual([1]);
 
     rebuild(grid, [[0, 0]]); // refilled
-    expect(cellsOf(grid).get(key)).toBe(bucket);
+    expect(cellsOf(grid)[slot]).toBe(bucket);
     expect(query(grid, 0, 0, 2)).toEqual([1]);
     expect(query(grid, 50, 50, 2)).toEqual([]);
   });

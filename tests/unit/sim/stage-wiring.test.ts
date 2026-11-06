@@ -568,14 +568,18 @@ describe("adjudication 2.5 — the Survival BOSS cadence is wired, and the ELITE
     expect(h.sim.world.budget.nextSurvivalBossAtS).toBe(nextAt);
     expect(h.sim.world.budget.bossCycleIndex).toBe(cycle);
 
-    // And it resumes, so the freeze is a gate rather than a one-way stop. Three
-    // more periods elapse, so the cadence must have advanced again (the modulo
-    // makes the index alone a weak signal, so the next-boss second is asserted
-    // too).
+    // And it resumes, so the freeze is a gate rather than a one-way stop. One
+    // more period (`SURVIVAL_BOSS_PERIOD_S`) elapses, which crosses exactly the
+    // next boundary: the next-boss second moves from 360 to 540 and the cycle
+    // index wraps back to 0. The next-boss second is asserted exactly, because
+    // the modulo makes the index alone a weak signal. The window is one period,
+    // not more: a simulated survival run costs more per tick the longer it runs,
+    // so a longer window only added time, not evidence.
     h.sim.world.run.phase = "RUN_ACTIVE";
-    h.step(540 * 60);
+    h.step(181 * 60);
     expect(h.sim.world.run.runTimeS).toBeGreaterThan(runTimeS);
-    expect(h.sim.world.budget.nextSurvivalBossAtS).toBeGreaterThan(nextAt);
+    expect(h.sim.world.budget.nextSurvivalBossAtS).toBe(540);
+    expect(h.sim.world.budget.bossCycleIndex).toBe(0);
   });
 
   it("`stepSurvivalEliteCadence` has NO caller in `src/` (the elite path is the director's)", async () => {

@@ -146,13 +146,15 @@ export const MAX_ELEVATION_M = 8.0;
 export const MAX_STEP_HEIGHT_M = 0.4;
 
 /**
- * `R-3.6` — `JUMP_APEX_HEIGHT_M`. Carried here for one reason: `07` §4.2 makes
- * `JUMP_APEX_HEIGHT_M + MAX_STEP_HEIGHT_M` the height above which a `blocking`
- * obstacle *cannot be crossed at all*, which is what gates a boss arena. The
- * region validator asserts that every blocking obstacle in region 3 is above that
- * sum, because `07` §7.3 requires the sanctum's rim to seal the arena.
+ * `R-3.6` — `JUMP_APEX_HEIGHT_M`, the apex of a base jump (`v²/(2|g|)`).
+ *
+ * `07` §4.2 makes `JUMP_APEX_HEIGHT_M + MAX_STEP_HEIGHT_M` the height above
+ * which a `blocking` obstacle cannot be crossed at all. Nothing in the content
+ * validator reads this value today: the `blocking`-vs-`step` classifier uses
+ * `MAX_STEP_HEIGHT_M` alone (`07` §5.1), so changing this constant changes no
+ * obstacle's classification.
  */
-export const JUMP_APEX_HEIGHT_M = 1.2;
+export const JUMP_APEX_HEIGHT_M = 1.8;
 
 // ---------------------------------------------------------------------------
 // `R-13.4`/`R-13.6` — the two anchor numbers.
