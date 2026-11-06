@@ -75,6 +75,23 @@ function frame(seq: number): InputFrame {
 
 const TAPE = { at: frame };
 
+/**
+ * The fixture's Classic run. It answers each level-up screen a kill opens with a
+ * skip (`makeSim`'s `answerLevelUps`), standing in for the level-up UI the sim
+ * does not have yet: without it the run's first threshold crossing leaves it
+ * waiting in `LEVEL_UP` (`R-9.8`) for good, which this file would read as a stall.
+ */
+function classicRun(): SimHarness {
+  return makeSim({
+    content: createFixtureSpec().build(),
+    runSeed: RUN_SEED,
+    mode: "classic",
+    creatureId: "emberling",
+    difficulty: "Normal",
+    answerLevelUps: true,
+  });
+}
+
 /** The observable terminal facts a Classic run must produce (`R-1.11`, `R-1.14`). */
 interface RunObservable {
   /** Whether the run reached an end state at all. */
@@ -162,13 +179,7 @@ function describeStallSignature(o: RunObservable): string {
 
 describe("headless/Classic run reaches its terminal RunResult (15 §M5 exit gate)", () => {
   it("drives a Classic run to a TERMINAL state and the R-1.11(a) victory outcome", () => {
-    const h = makeSim({
-      content: createFixtureSpec().build(),
-      runSeed: RUN_SEED,
-      mode: "classic",
-      creatureId: "emberling",
-      difficulty: "Normal",
-    });
+    const h = classicRun();
 
     // The run starts where `07` §8.2 says it starts: region 1, `REGION_ENTER`.
     expect(h.sim.world.stage.mode).toBe("classic");
@@ -222,8 +233,8 @@ describe("headless/Classic run reaches its terminal RunResult (15 §M5 exit gate
     // run**
     // (`R-1.11(b)`, after the 72-tick `R-7.8` lockout), and a zero-input run is
     // killed by contact long before it can charge a portal. Measured on this
-    // fixture: `EntityDied handle=<player>` at tick 4312, `RUN_RESULTS` at 4384
-    // (= 4312 + 72, so the lockout arithmetic holds), `outcome="lost"`.
+    // fixture: `EntityDied handle=<player>` at tick 4940, `RUN_RESULTS` at 5012
+    // (= 4940 + 72, so the lockout arithmetic holds), `outcome="lost"`.
     //
     // `R-1.11(a)`'s victory is therefore still NOT evidenced here, and this file
     // must not be read as saying it is: the zero tape never reaches a region-3
@@ -237,13 +248,7 @@ describe("headless/Classic run reaches its terminal RunResult (15 §M5 exit gate
     // merely because the budget was too small, the finding would be this fixture's
     // bug rather than the milestone's. This asserts the budget is generous
     // relative to the region-1 clock, measured in the same units the sim uses.
-    const h = makeSim({
-      content: createFixtureSpec().build(),
-      runSeed: RUN_SEED,
-      mode: "classic",
-      creatureId: "emberling",
-      difficulty: "Normal",
-    });
+    const h = classicRun();
     // Region 1 completes its waves and pauses, then reports REGION_COMPLETE.
     let sawRegionCompleteAt = 0;
     let terminatedAt = 0;
@@ -260,7 +265,7 @@ describe("headless/Classic run reaches its terminal RunResult (15 §M5 exit gate
         break;
       }
     }
-    // The run ends by player death: measured here that happens at tick 4384,
+    // The run ends by player death: measured here that happens at tick 5012,
     // which is *earlier* than region 1's 9900-tick wave clock, so `REGION_COMPLETE`
     // is never observed on this tape and `sawRegionCompleteAt` stays 0. Asserting
     // "greater than 0" would assert something the tree does not do.
@@ -277,7 +282,7 @@ describe("headless/Classic run reaches its terminal RunResult (15 §M5 exit gate
     ).toBe("RUN_RESULTS");
     // The two clocks that matter, side by side. Region 1's wave clock is 9900 ticks
     // (this file's own arithmetic at: 5 waves x 1800 + 5 pauses x 180); the
-    // measured death deadline is 4384. Death wins, which is the whole reason
+    // measured death deadline is 5012. Death wins, which is the whole reason
     // `REGION_COMPLETE` is not observable on this tape.
     expect(
       terminatedAt,
@@ -314,13 +319,7 @@ describe("headless/Classic run reaches its terminal RunResult (15 §M5 exit gate
     //
     // The `move: {x: 0, y: 0}` tape is deliberately left as it is here;
     // the manual-exit trigger exercises the path independently of it.
-    const h = makeSim({
-      content: createFixtureSpec().build(),
-      runSeed: RUN_SEED,
-      mode: "classic",
-      creatureId: "emberling",
-      difficulty: "Normal",
-    });
+    const h = classicRun();
     h.step(600, TAPE);
     expect(h.sim.world.run.phase).toBe("RUN_ACTIVE");
     expect(h.sim.world.run.outcome).toBeNull();

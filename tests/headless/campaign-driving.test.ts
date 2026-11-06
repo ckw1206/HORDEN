@@ -21,8 +21,8 @@
  *
  * A driving test that reaches a **terminal `RunResult`** from real gameplay.
  * Test 4 measures one end to end from ordinary driven gameplay on the
- * `DEATH_SEED` basis: natural death at tick 5,136, then `RUN_RESULTS` with
- * outcome `"lost"` at 5,208 — death + 72, `R-7.8`'s lockout
+ * `DEATH_SEED` basis: natural death at tick 6,127, then `RUN_RESULTS` with
+ * outcome `"lost"` at 6,199 — death + 72, `R-7.8`'s lockout
  * (`classic-death-driving.test.ts` pins the same replay independently).
  * Test 1 measures the campaign end: region 2 at tick 10,015 and a live
  * `GATE_ENCOUNTER` entered at tick 19,916.
@@ -31,8 +31,8 @@
  * (`makeSim`'s `answerLevelUps`), standing in for the level-up UI the sim does
  * not have yet; without it the run would wait in `LEVEL_UP` (`R-9.8`).
  *
- * `5160 − 5136 = 24` is `R-7.6`'s `DEATH_DURATION_S = 0.4 s` (`0.4 × 60`): the
- * `Player` row despawns then. `5208 − 5136 = 72` is `R-7.8`'s
+ * `6151 − 6127 = 24` is `R-7.6`'s `DEATH_DURATION_S = 0.4 s` (`0.4 × 60`): the
+ * `Player` row despawns then. `6199 − 6127 = 72` is `R-7.8`'s
  * `PLAYER_DEATH_LOCKOUT_S = 1.2 s` (`1.2 × 60`). So the row disappears **48
  * ticks** before the predicate may answer `true`, which is why
  * `playerDeathTick` (`sim/session/run-termination.ts`) must read the `diedAtTick`
@@ -62,18 +62,21 @@ import type { InputFrame } from "@/core/input";
  * determinism check, not a second measurement) — only as the deterministic basis
  * for the assertions below.
  *
- * This fixture's survival concession is a seed choice — `0x0f0f0f0f` **survives
- * the whole driven window** under the 7,000/5,000 tape: alive at tick 15,000 and
- * past tick 19,500 into the region-2 gate. The concession
+ * This fixture's survival concession is a seed choice — seed `2` **survives
+ * the whole driven window** under the 7,000/5,000 tape: region 2 at tick 10,015,
+ * `GATE_ENCOUNTER` at 19,916, and still alive at tick 48,000. Survival under this
+ * tape is seed-dependent: of seeds 1–12, seeds 3, 5, 9, 10 and 12 die in region 1
+ * (between ticks 6,071 and 7,126), and so does `0x0f0f0f0f` (death at 7,183), so
+ * the seed is a measured basis, not a property of the tape. The concession
  * is the smallest legal and fully reversible: run-config level, no gameplay rule
  * reads, no production change. `classic-death-driving` keeps `0xc1a551c0` and is
  * unaffected.
  */
-const SEED = 0x0f0f_0f0f;
+const SEED = 2;
 
 /**
  * The death-basis seed, used only by test 4. It is `classic-death-driving`'s
- * basis: its measured natural death (5,136; run ends 5,208) is what the
+ * basis: its measured natural death (6,127; run ends 6,199) is what the
  * death-termination rule is watched against.
  */
 const DEATH_SEED = 0xc1a5_51c0;
@@ -87,7 +90,7 @@ const DEATH_SEED = 0xc1a5_51c0;
  */
 const DRIVE_TICKS = DRIVE_CYCLE_TICKS * 4;
 
-/** Ticks driven by test 4, chosen to clear the measured death window (5,136)
+/** Ticks driven by test 4, chosen to clear the measured death window (6,127)
  * of its `DEATH_SEED` basis. */
 const DEATH_WATCH_TICKS = 9000;
 

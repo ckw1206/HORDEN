@@ -52,7 +52,7 @@ const SEED = 0xc1a5_51c0;
 
 /**
  * Watch window for the natural death. Measured on this seed/tape/content: the
- * player dies at tick 5136; 9,000 is the window the
+ * player dies at tick 6127; 9,000 is the window the
  * existing `DEATH_WATCH_TICKS` already uses.
  */
 const DEATH_WATCH_TICKS = 9000;

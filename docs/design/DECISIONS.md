@@ -45,3 +45,12 @@
 - **Decision:** Plans, evidence write-ups, review registers, handoffs and open-question ledgers are not kept in the tree. History is read with `git show <rev>:<path>`. Still-open items live in `docs/STATUS.md`; `Q-n` identifiers cited in design docs and source comments stay permanent: open ones are listed in `docs/STATUS.md`; resolved ones live in git history (`dev` before 2026-11-07), and code states the resolved fact directly.
 - **Why:** The design set describes the current contract; history belongs in version control.
 
+
+## D-17 — Survival reads region index 0 as region 1 for the R-9.1 XP multiplier (provisional)
+
+- **Date:** 2026-11-07.
+- **Status:** provisional; the owner is to confirm or replace it.
+- **Decision:** `xpRegionIndex` in `src/sim/systems/reward-system.ts` maps the stage machine's `regionIndex` to the index R-9.1's region XP multiplier is computed from. Survival's stage index is `0` (it has no regions), and `xpRegionIndex` reads it as region 1, so a Survival orb carries the region-1 multiplier (no region scaling). Classic indices 1–3 pass through unchanged.
+- **Why:** The rulebook is silent. R-9.1's multiplier is written over `regionIndex − 1` and names no Survival case; taken literally, index `0` gives a multiplier below the region-1 value, which shrinks every Survival orb. R-11.5's Survival value of `1.0` covers only the difficulty scalar's region factor, not R-9.1, so it does not settle this either. Reading `0` as region 1 is the smallest reversible option (`AGENTS.md` §8): one clamp in one function, no schema or rulebook change.
+- **Open:** whether R-9.1 should state a Survival case (and which value). Until the owner rules, the clamp stands and is the only place to change.
+- **Reversal:** an R-9.1 amendment naming Survival's multiplier; `xpRegionIndex` then follows it.
