@@ -2,7 +2,7 @@
 
 **Status:** policy for a static, single-player, local-only client. Controls marked "not yet enforced" are rules without a check (`AGENTS.md` §3); adding the check is part of the change that needs it.
 **Owner:** the repo owner. Owns no layer or module; states constraints the other documents conform to.
-**Depends on:** `01-core-rules.md` (`R-16.5`, `R-16.6`), `10-modules.md`, `11-content-schemas.md` §2, `12-save.md` §4 and §7, `AGENTS.md` §3, §4, §10.1.
+**Depends on:** `01-core-rules.md` (`R-16.5`, `R-16.6`), `10-modules.md`, `11-content-schemas.md` §2, `12-save.md` §4 and §7, `AGENTS.md` §3, §4, §10; `DESIGN-CHARTER.md` §6.
 
 ## 1. Scope and threat model
 

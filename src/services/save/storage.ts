@@ -18,7 +18,7 @@
  * non-overwrite contract speaks of the on-disk record "left **byte-for-byte**
  * untouched" (`12-save.md`). A structured-cloned object needs no parse
  * step and no byte vocabulary, so the text is followed as pinning a string.
- * This is the smallest reversible option (charter §8): raw re-read is a byte
+ * This is the smallest reversible option (`AGENTS.md` §8): raw re-read is a byte
  * comparison (`readRaw` below), and the layering never JSON-parses — the
  * values are opaque here.
  *

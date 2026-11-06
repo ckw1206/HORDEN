@@ -56,11 +56,11 @@ All of those are **class-level or file-level**. None of them names a concrete ob
 
 **Recommendation: the object spec record is owned by `09-presentation.md`, not by this document, and this document is its frozen MVP instance.**
 
-Why, under `AGENTS.md` §1: the record is a shared artifact consumed by `11` (which names the key), `09` (which resolves it) and the intake gate (which enforces it). §1 says a shared artifact has exactly one owner declared where it lives, and that "when two documents disagree about a shared artifact, the owner wins and the consumers conform".
+Why, under `AGENTS.md` §1 (shared artifacts): the record is a shared artifact consumed by `11` (which names the key), `09` (which resolves it) and the intake gate (which enforces it). §1 says a shared artifact has exactly one owner declared where it lives, and that "when two documents disagree about a shared artifact, the owner wins and the consumers conform".
 
 The cleanest arrangement is that `09` §11.3 gains a short **§11.3a "the object spec record"** declaring the field set, and this document owns the **roster and the values**. That keeps the *contract* (a schema, which `09` already owns) separate from the *content* (one row per object, which is data).
 
-**This document does not make that edit** — `09` is not mine to widen, and per `AGENTS.md` §2 a design-doc amendment goes to the owning doc's author in the change that needs it. Until the owner rules, this document is the **de facto** definition site, and §2.3 records plainly which fields would move to `09` if the recommendation is accepted. Flagged in Deferred.
+**This document does not make that edit** — `09` is not mine to widen, and per `AGENTS.md` §5 a design-doc amendment goes to the owning doc's author in the change that needs it. Until the owner rules, this document is the **de facto** definition site, and §2.3 records plainly which fields would move to `09` if the recommendation is accepted. Flagged in Deferred.
 
 ---
 ## 2. The object spec record

@@ -377,7 +377,7 @@ export function wander(
  * **The probe result is an input, not a query here.** `06` §4.3 budgets this at
  * *"O(1) per enemy per think tick — one ray/probe against `LAYER_WORLD`"*, and
  * the raycast belongs to the physics/collision layer the caller owns
- * (`AGENTS.md` §4: the physics engine serves the player and environment). This
+ * (`DESIGN-CHARTER.md` §6.4: the physics engine serves the player and environment). This
  * function is the direction arithmetic: given that the forward probe hit and
  * which lateral probe was freer, produce the tangent to add.
  *

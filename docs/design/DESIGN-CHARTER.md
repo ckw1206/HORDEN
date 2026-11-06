@@ -5,8 +5,9 @@ technical decisions and owner requirements they all assume. If a design doc cont
 charter, the charter wins (numbers excepted: `01-core-rules.md` wins on every number).
 
 Source brief: `docs/horden_spec_and_development_plan_init.md` (the init brief) is the _intent_
-and the scope ceiling; the documents in `docs/design/` are the _contract_. Process rules for
-sessions working in this repo live in `AGENTS.md`; current project state lives in
+and the scope ceiling; the documents in `docs/design/` are the _contract_. General operating rules
+for agent sessions live in `AGENTS.md` (maintained per `docs/MAINTAINING-AGENTS.md`); the
+project-specific engineering rules they apply are §6 below; current project state lives in
 `docs/STATUS.md`.
 
 ---
@@ -36,8 +37,10 @@ sessions working in this repo live in `AGENTS.md`; current project state lives i
 | `DECISIONS.md` | Decisions taken, one entry each, with context and reasoning | decision log |
 | `RESEARCH-browser-platform-facts.md` | Researched browser and platform facts, with sources | reference |
 
-Outside `docs/design/`: `AGENTS.md` (process rules), `README.md` (front door),
-`docs/STATUS.md` (current state, open questions), the init brief (intent and scope).
+Outside `docs/design/`: `AGENTS.md` (general agent operating rules, roles and workflow),
+`docs/MAINTAINING-AGENTS.md` (how to change `AGENTS.md` and related instructions), `README.md`
+(front door and commands), `docs/STATUS.md` (current state, open questions), the init brief
+(intent and scope). This charter's §6 holds the project-specific engineering rules.
 
 There is no `18`: the milestone-review document was folded into `AGENTS.md` §2 and deleted.
 
@@ -132,7 +135,7 @@ itself waits for the milestone that needs it.
 
 Every dependency is pinned to an exact version in `package.json` and `pnpm-lock.yaml`. No alpha
 or experimental versions (init brief §14.1). Choosing or pinning a dependency requires research
-(`AGENTS.md` §10.1).
+(`AGENTS.md` §10).
 
 ### 2.6 Determinism and testability seams
 
@@ -194,13 +197,118 @@ built), not numbers.
   questions are open (`docs/STATUS.md`, Q-4, Q-5).
 - **Browser hotkeys** (Esc, Enter and others) as part of the UI design (`08` §10).
 - **A development mode** for troubleshooting and testing (`15` §3.2).
-- **Browser evidence gates each milestone**, with Playwright (`14` §15; `AGENTS.md` §5).
+- **Browser evidence gates each milestone**, with Playwright (`14` §15; §6.5).
 - **Ready for co-op later:** keep the multiplayer seams true (`10` §16) and keep performance
   headroom with that in mind (`13` §15a). The backend (login, session servers, one container per
   service under compose) is designed post-MVP only (`17`) and not built.
 - **i18n layer:** the owner chose to design it; it has no owning document yet (Q-10).
-- **Research before deciding** (`AGENTS.md` §10.1); **push at milestone completion**
-  (`AGENTS.md` §7.1).
+- **Research before deciding** (`AGENTS.md` §10); **push at milestone completion** (§6.6).
 
 **Not requested, so not built:** monetisation or stores, an accounts backend in the MVP, gamepad,
 key rebinding, mobile or touch input.
+
+---
+
+## 6. Engineering rules for this project
+
+`AGENTS.md` holds the general operating rules for agent sessions. This section holds the rules
+that bind them to this project. On a project matter, this section overrides `AGENTS.md`.
+
+### 6.1 Numbers, rule IDs and shared artifacts
+
+- The rulebook is `01-core-rules.md`. It wins on every number, wherever else that number appears,
+  including this charter, a subsystem doc and the init brief.
+- Every rule has an ID `R-<section>.<n>`. Design prose cites the ID and never restates the value.
+  A record in `src/content/**` is the definition site of that content's values; a value that
+  appears only there is not a restatement.
+- IDs are permanent: never reused or renumbered. A retired ID keeps a tombstone pointing at its
+  replacement. New rules append to the end of their section.
+- A value prose needs that has no ID is a rulebook gap: raise it, do not inline the number.
+- Shared artifacts (the event catalogue, registry shapes, schemas, type declarations) have one
+  owning document or module, declared where they live. The event catalogue is owned and frozen
+  by `02-simulation.md` §8.2. When two documents disagree about a shared artifact, the owner
+  wins and the consumers conform, corrected in one pass through the owner.
+
+### 6.2 Layers and modularity
+
+- Layers, lowest first: `core` (L0) → `content` (L1) → `sim` (L2) → `services` (L3) →
+  `render` (L4) → `ui` (L5) → `app` (L6) (§2.3). Imports go downward only, through the target
+  module's `index.ts`; deep imports are forbidden. Exceptions (`services` reads `sim` type-only
+  through its barrel; `ui` reaches `sim` only through `ui/sim-bridge`) are `10-modules.md` §6.1.
+- `sim` never imports `render`, `ui`, `app`, `three` or `react`.
+- Types shared across a layer boundary are declared at or below the lowest layer that produces
+  them. Snapshot and view-model types live in `core`; higher layers import them downward.
+- `ui` reads a render-layer view-model published at most once per frame, never the sim directly.
+  "Per-frame simulation state" means live sim objects and per-tick mutable arrays.
+- Abilities, enemies, upgrades, evolutions, regions and bosses are data records, registry-keyed.
+  A registry is the single file that owns a content `kind`'s union type and its lookup. No
+  `switch` on a content `kind` outside its registry (`tests/architecture/no-switch.test.ts`).
+- Enforcement: eslint-plugin-boundaries and `pnpm run depcruise` (both in `pnpm run lint`), and
+  `tests/architecture/**` (in `pnpm run test`).
+
+### 6.3 Determinism
+
+- The deterministic core is `src/sim/**`. Fixed 1/60 s timestep; seeded RNG streams (`R-16.1`)
+  from `@/core/rng`, drawn with `rng.nextFloat()`; time is the tick counter.
+- Banned in sim code: `Math.random`, `Date.now`, wall-clock, `performance.now()` and rAF
+  timestamps (`R-16.3`); iteration-order dependence of any kind, including `Map`/`Set` iteration
+  and plain-object key order (`R-16.4`); reliance on transcendentals or `Array.sort` for
+  gameplay-affecting results. How this ban reads against `R-16.6`'s float allowlist, and the
+  `Array.sort` ban's lack of an `R-*` ID, are open (Q-13, Q-14 in `docs/STATUS.md`).
+- The sim runs and is tested with no WebGL context and no browser. The renderer may interpolate,
+  never in a way that feeds back into sim state.
+- `pnpm run test:determinism` replays the recorded tape (`tests/fixtures/replays/golden.bin`)
+  twice and compares the `R-16.5` hash, with a vacuity control: a mutated tick must change it.
+
+### 6.4 Rendering, physics, pools, caps and validation
+
+- React owns menus, HUD and screens. It never owns entities or positions; no per-frame React
+  state.
+- The physics engine is used only for the player character and the environment, never per enemy,
+  per projectile or per pickup; those use custom collision and spatial-hash queries.
+- Pooled, with explicit capacities and a full reset on release: enemies, projectiles, orbs, damage
+  numbers, particles. A hot path is any code reached from the fixed-timestep update or the render
+  loop; it does not allocate. Each pool has an invariant test.
+- Enemy, projectile, effect and pool caps are rulebook values (e.g. `R-11.14`). They are changed
+  only by a rulebook amendment with the owner's approval and a measured reason.
+- Content is schema-checked at load, before a run starts. A validation failure names the content
+  file, the field and the rule ID.
+
+### 6.5 Sequencing, evidence and status words
+
+- Build in roadmap order (`15-roadmap.md`), one milestone at a time. **Vertical slice first:** from
+  P1 on, every milestone extends the playable path end to end, and each is gated by a Playwright
+  check that runs against the served production build and asserts the world changes under input
+  (`14` §15).
+- Status words for a milestone or change, as `15-roadmap.md` §3 uses them:
+  - **DONE**: the gate passed, with its named artifact read back from disk.
+  - **PARTIAL**: some of the gate passed; the rest is listed.
+  - **Complete-sim / unverified-render**: the headless gate passed and the browser half was not
+    evidenced. Only the owner accepts it. It is never called done.
+  - **BLOCKED**: cannot proceed; the command and the error are given, the cause is not yet
+    documented.
+  - **BLOCKED-AND-DOCUMENTED**: cannot proceed; the blocker and its evidence are recorded.
+- The integration branch is `dev`.
+- `docs/STATUS.md` stays at or under 80 lines.
+- Comment policy: `horden/no-history-comments` (`tools/eslint-plugin-horden`, tested by
+  `tests/architecture/no-history-comments.test.ts`) enforces `AGENTS.md` §5.
+
+### 6.6 Milestone push authorisation
+
+The owner authorised the coordinator to commit and push to `dev` at milestone completion. Outside this
+trigger the default stands: ask first. A milestone may be pushed only when all of these hold:
+
+1. The milestone's gate has passed per its row in `15-roadmap.md` §3, and the evidence is a named
+   artifact, produced by the exact command in the milestone table and read back from disk.
+2. The headless suite passes in this session.
+3. The browser evidence of `14-testing.md` §15 exists. A milestone with no browser surface is
+   reported complete-sim / unverified-render, is not push-eligible on a headless pass alone, and
+   needs the owner's explicit acceptance.
+4. The review round has closed (`AGENTS.md` §2.3): no Blocker or High outstanding, every finding
+   fixed or rejected in writing.
+5. The design docs describe reality, and any doc amendment landed in the same change.
+6. The working tree holds nothing unrelated, and no other writer is active on a staged file.
+
+Not push-eligible: a green branch whose review has not closed; evidence that is only a summary; a
+"mostly done" milestone; a design-phase commit described as a milestone (completing the design
+set is not completing a milestone). Never force-push. The owner may revoke this at any time.

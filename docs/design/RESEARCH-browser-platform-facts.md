@@ -1,6 +1,6 @@
 # Browser and platform facts
 
-Facts here are external, untrusted data per `AGENTS.md` §10.1: each carries a primary-source URL, and none overrides the rulebook or the design set. A fact that contradicts the design is an escalation, not an edit (`AGENTS.md` §8). Re-check a fact before relying on it for a decision whose wrongness costs a rewrite. Dependency versions are owned by `package.json` and `pnpm-lock.yaml`, not by this file.
+Facts here are external, untrusted data per `AGENTS.md` §10: each carries a primary-source URL, and none overrides the rulebook or the design set. A fact that contradicts the design is an escalation, not an edit (`AGENTS.md` §8). Re-check a fact before relying on it for a decision whose wrongness costs a rewrite. Dependency versions are owned by `package.json` and `pnpm-lock.yaml`, not by this file.
 
 ## 1. Content Security Policy
 
@@ -62,4 +62,4 @@ Sources: https://rapier.rs/docs/user_guides/rust/determinism ; https://github.co
 - Per-engine support matrix for COEP `credentialless`.
 - The current status of Chrome's hold-Esc fullscreen exit.
 - Whether any particular bundler's dev overlay emits `eval`, or places WASM in a worker.
-- This file holds no verified facts on Web Audio autoplay, Trusted Types, WebGL context loss, requestAnimationFrame or visibility throttling, or Safari ITP storage rules. Research them from primary sources (`AGENTS.md` §10.1) when a decision depends on them, then add them here.
+- This file holds no verified facts on Web Audio autoplay, Trusted Types, WebGL context loss, requestAnimationFrame or visibility throttling, or Safari ITP storage rules. Research them from primary sources (`AGENTS.md` §10) when a decision depends on them, then add them here.

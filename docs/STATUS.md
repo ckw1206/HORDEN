@@ -1,8 +1,8 @@
 # HORDEN status
 
-Overwritten at the end of each session (`AGENTS.md` §2). **As of 2026-11-07**, `dev` at `6fd21b7`,
-plus the uncommitted `cleanup/review-2026-11` branch. "Measured" = run in this session; "review" =
-measured by the 2026-11-07 review at `6fd21b7` and not re-run here.
+Overwritten at the end of each session (`AGENTS.md` §2). **Measured 2026-11-07 on the integration
+branch.** "Measured" = run in this session; "review" = measured by the 2026-11-07 review and not
+re-run here.
 
 ## Where the ladder stands
 
@@ -61,7 +61,7 @@ M8 Complete-sim, owner-accepted 2026-11-05; M8.1 DONE; M8.2 (run and results UI)
 - Q-10: who owns the i18n layer the owner asked for? (unassigned)
 - Q-11: post-MVP backend shutdown, hosting, registry, domain/TLS (`17` E8–E11; owner, live-system)
 - Q-12: `14` §15.5 vs `15` §11.5 on M7's artifacts, and when the reload scenario runs (`15`)
-- Q-13/Q-14: `AGENTS.md` §4's transcendental ban vs `R-16.6`; the `Array.sort` ban has no `R-*` ID
+- Q-13/Q-14: the transcendental ban (`AGENTS.md` §4, charter §6.3) vs `R-16.6`; the `Array.sort` ban has no `R-*` ID
 - Q-17: may a shipped build carry any dev surface? (owner)
 - `08` §11.2 item 14 (final arrangement of the C1–C6 strings) and `09` §4.3's boot-error contract
   (owner; carried from the M8.2 handoff).

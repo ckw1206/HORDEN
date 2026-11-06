@@ -30,15 +30,19 @@ Package manager: pnpm 10.33.0 (if `pnpm` is not on PATH, use `npx -y pnpm@10.33.
 | Install | `pnpm install` |
 | Dev server | `pnpm run dev` (`http://localhost:5173/`) |
 | Production build | `pnpm run build` (→ `dist/`) |
-| Headless tests | `pnpm run test` |
-| One test file | `pnpm exec vitest run <path>` |
-| Determinism gate | `pnpm run test:determinism` |
+| Headless tests | `pnpm run test` (Vitest; excludes `tests/browser/**`) |
+| One test file | `pnpm exec vitest run <path>` (not `pnpm run test -- <path>`, which runs the whole suite) |
+| Determinism gate | `pnpm run test:determinism` (replays `tests/fixtures/replays/golden.bin` twice, compares the `R-16.5` hash, plus a mutated-tick control) |
 | Feel-harness exit test | `pnpm run test:feel` (needs headless Chromium) |
-| Browser tests | `pnpm run test:browser`; one milestone: `pnpm exec playwright test --grep "@M8"` |
-| Lint / typecheck | `pnpm run lint` · `pnpm run typecheck` |
+| Browser tests | `pnpm run test:browser` (Playwright; starts `pnpm run dev` itself); one milestone: `pnpm exec playwright test --grep "@M8"` |
+| Typecheck | `pnpm run typecheck` |
+| Lint | `pnpm run lint` (eslint incl. layer and comment rules, `pnpm run depcruise`, `prettier --check`) |
+| Format check | `pnpm run format` |
+| Import-graph check only | `pnpm run depcruise` |
 
-The full table, with caveats, is [`AGENTS.md`](AGENTS.md) §10. Dev-only surfaces in the dev
-server: `?debug=1` (sim overlay), `?feel=1&lab=damage` (feel-check lab), `?save=1` (save lab).
+Before reporting, a session runs typecheck, lint, headless tests and the determinism gate
+(`AGENTS.md` §6). Do not add a row for a command that was never run. Dev-only surfaces in the
+dev server: `?debug=1` (sim overlay), `?feel=1&lab=damage` (feel-check lab), `?save=1` (save lab).
 
 ## Build and deploy
 
@@ -69,9 +73,10 @@ Imports go strictly downward (`core` → … → `app`), enforced by `pnpm run l
 
 | File | What it is |
 |---|---|
-| [`AGENTS.md`](AGENTS.md) | Operating rules for every session. Read first. |
+| [`AGENTS.md`](AGENTS.md) | General operating rules, roles and workflow for every agent session. Read first. |
+| [`docs/MAINTAINING-AGENTS.md`](docs/MAINTAINING-AGENTS.md) | How to change `AGENTS.md` and related instructions |
 | [`docs/STATUS.md`](docs/STATUS.md) | What works, what does not, open questions, next milestones |
-| [`docs/design/DESIGN-CHARTER.md`](docs/design/DESIGN-CHARTER.md) | Binding decisions, stack, document index, owner requirements |
+| [`docs/design/DESIGN-CHARTER.md`](docs/design/DESIGN-CHARTER.md) | Binding decisions, stack, document index, owner requirements, project engineering rules (§6) |
 | [`docs/design/01-core-rules.md`](docs/design/01-core-rules.md) | The rulebook: every number, with stable `R-*` IDs |
 | `docs/design/02`…`14`, `16`, `19` | Subsystem designs (index in the charter §1) |
 | [`docs/design/15-roadmap.md`](docs/design/15-roadmap.md) | Milestones, status, gates and commands |

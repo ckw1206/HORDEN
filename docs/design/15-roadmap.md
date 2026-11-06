@@ -29,7 +29,7 @@ registries; adding payload never edits the core and is never itself a milestone 
 
 ## 2. Principles
 
-1. **Vertical slice first** (`AGENTS.md` §5). From P1 on, every milestone extends the path a
+1. **Vertical slice first** (`DESIGN-CHARTER.md` §6.5). From P1 on, every milestone extends the path a
    player can walk, and a milestone that adds gameplay is gated by Playwright on the production
    build. The original ladder (M0–M8) ordered work sim first and browser last; it produced a
    well-tested simulation and no playable game, which is why the proposed P1–P3 (§12) reorder it.
@@ -44,7 +44,7 @@ registries; adding payload never edits the core and is never itself a milestone 
 
 ## 3. The milestone ladder
 
-Statuses use `AGENTS.md` §6's words. "Complete-sim" means the headless gate passed and the
+Statuses use `DESIGN-CHARTER.md` §6.5's words. "Complete-sim" means the headless gate passed and the
 browser half was not evidenced; only the owner accepts it.
 
 | M | Name | Status | Exit gate (one line) |
@@ -113,7 +113,7 @@ at a time, and new rules append to the end of their section (`AGENTS.md` §1).
 ## 5. Milestones
 
 Each entry gives the goal, the status, the gate criterion and its command, and what was not
-delivered. Commands are the path form of each gate (`AGENTS.md` §10); write scopes and full
+delivered. Commands are the path form of each gate (`README.md` commands table); write scopes and full
 deliverable lists for closed milestones are in git history.
 
 ### M⁻¹ — Defect fix round
@@ -263,7 +263,7 @@ P3. Inside a milestone, two workers may run in parallel only when their write sc
 
 ## 7. What a worker must be handed
 
-The eight-field contract (§4) with *Read* as a closed list; the write scope as path prefixes; the
+The milestone contract (§4), plus the dispatch items of `AGENTS.md` §11, with *Read* as a closed list; the write scope as path prefixes; the
 rule IDs; the gate command and the evidence to keep (measured output, never a self-reported
 count); the prohibitions (no moves or deletes outside scope, no commit or push, no raised caps,
 nothing built ahead of the milestone); and the milestone's known gaps (§5, `docs/STATUS.md`).
@@ -271,7 +271,7 @@ Review and adjudication follow `AGENTS.md` §2.
 
 ## 8. Concurrency and write scope
 
-The cap is `AGENTS.md` §2's. One file has one writer at any instant; the rulebook and the charter
+The cap is `AGENTS.md` §2.2. One file has one writer at any instant; the rulebook and the charter
 are edited by one worker at a time; a write scope is declared before work starts; and
 disjointness is a property of file paths, not layer names.
 
@@ -280,14 +280,14 @@ disjointness is a property of file paths, not layer names.
 The stack and each item's state (installed, planned, deferred) are charter §2.5. Exact versions
 live in `package.json` and `pnpm-lock.yaml`; every dependency is pinned exactly, with no ranges
 and no alpha or experimental releases (init brief §14.1). A dependency is added in the milestone
-that first uses it (three.js, React and Zustand in P1), after the research `AGENTS.md` §10.1
+that first uses it (three.js, React and Zustand in P1), after the research `AGENTS.md` §10
 requires.
 
 ## 10. What this document does not own
 
 Numbers (`01-core-rules.md`), the module map and paths (`10-modules.md` §3), browser-evidence
 mechanics (`14-testing.md` §15), and process: review, severity, rounds and status words
-(`AGENTS.md` §2, §6).
+(`AGENTS.md` §2, §6; status words `DESIGN-CHARTER.md` §6.5).
 
 ---
 
