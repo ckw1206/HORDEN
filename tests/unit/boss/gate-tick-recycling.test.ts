@@ -134,9 +134,10 @@ describe("gate-tick recycling regression (M7.5 gate fix, scratch/gate-hang DIAGN
       (outer as unknown as { store: { highWater: number; has(index: number): boolean } }).store;
     const enemyStore = soa(world.stores.byName.get("Enemy") as object);
     const transformStore = soa(world.stores.byName.get("Transform") as object);
-    expect(enemyStore.highWater, "the Enemy column highWater must stay sane (< 10,000)").toBeLessThan(
-      10_000,
-    );
+    expect(
+      enemyStore.highWater,
+      "the Enemy column highWater must stay sane (< 10,000)",
+    ).toBeLessThan(10_000);
     expect(
       transformStore.highWater,
       "the Transform column highWater must stay sane (< 10,000)",
@@ -157,9 +158,10 @@ describe("gate-tick recycling regression (M7.5 gate fix, scratch/gate-hang DIAGN
     const t0 = performance.now();
     rebuildSpatialHash(h.sim as unknown as Sim);
     const dt = performance.now() - t0;
-    expect(dt, `one rebuildSpatialHash sweep must be millisecond-order, measured ${dt.toFixed(2)} ms`).toBeLessThan(
-      15,
-    );
+    expect(
+      dt,
+      `one rebuildSpatialHash sweep must be millisecond-order, measured ${dt.toFixed(2)} ms`,
+    ).toBeLessThan(15);
   }, 30_000);
 
   it("falsifier 2 (Bug B, site bossEncountersFor): an encounter bound at gen ≥ 1 is visible to every caller", () => {
@@ -216,7 +218,10 @@ describe("gate-tick recycling regression (M7.5 gate fix, scratch/gate-hang DIAGN
     // Non-vacuity guard: the bound handle must actually be recycled, so this
     // test ran on the gen ≥ 1 path that Bug B lives on.
     const handles = boundHandles(h);
-    expect(gen(handles[0]!), "the gate tick must start the encounter on a recycled slot").toBeGreaterThanOrEqual(1);
+    expect(
+      gen(handles[0]!),
+      "the gate tick must start the encounter on a recycled slot",
+    ).toBeGreaterThanOrEqual(1);
 
     // The materialisation landed (the boss is an entity, not a ghost): an
     // occupied Enemy row at the bound slot.

@@ -75,3 +75,10 @@ a real deterministic sim run through the real `SaveService` on real IndexedDB, w
 clickable convert action implementing T6. No fake screen ships (§5). If the owner rejects the
 dev-lab shape, the honest alternative is `complete-sim / unverified-render` again — recorded
 here so the call is reversible and visible.
+
+## Post-closure decisions (2026-11-06)
+
+| ID | Question | Owner answer | Disposition |
+|---|---|---|---|
+| M8.2 | Next milestone scope — the deferral chain + M7's unwired flows point at a run/results UI milestone | **M8.2 — full run & results UI** (owner choice A, 2026-11-06): menus/HUD/level-up presentation (finishing M7's first-playable), results screen C3/C4, T6 convert prompt C5, guest notices C1/C2/C6, rank board per 05 §17.7. Gate proposal + roadmap-row draft: docs/plans/M8.2-HANDOFF.md, pending owner sign-off of the §3.1 row | Ratified as scope; the ladder row lands only at M8.2's first change, per §5's in-change rule |
+| HY-1 | Hygiene batch (lint-to-green + cite sweeps; @M8 progress/settings seeding) | First "Hold part of it", then both parts held, then **"wrap up everything and push to dev" (2026-11-06)** — the wrap instruction is operative | Worker A landed Parts 1–2 (five tracked files formatted; scratch/ lint-ignored) — coordinator-gated here and committed (lint green FIRST time; 2385; browser 11; artifact aggregate d5dacc04 unchanged). Parts 3–4 + seeding never written — re-dispatched next session, task-11/task-12 carry the full briefs. The two workers were non-addressable mid-run; late reports are unverified. |

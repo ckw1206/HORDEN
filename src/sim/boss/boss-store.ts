@@ -165,7 +165,9 @@ export class BossStore {
    * guarantee. The fold path (`slots()` + `get()`) is untouched, and no state is
    * added: this reads the same `entries` array.
    */
-  entryAt(index: number): { readonly handle: EntityHandle; readonly encounter: BossEncounter } | undefined {
+  entryAt(
+    index: number,
+  ): { readonly handle: EntityHandle; readonly encounter: BossEncounter } | undefined {
     const at = this.findIndex(index);
     if (at < 0) return undefined;
     const entry = this.entries[at]!;

@@ -146,7 +146,15 @@ module.exports = {
   parserOptions: { ecmaVersion: 2022, sourceType: "module" },
   plugins: ["@typescript-eslint", "boundaries"],
   extends: ["eslint:recommended", "plugin:@typescript-eslint/recommended", "prettier"],
-  ignorePatterns: ["node_modules/", "dist/", "coverage/", "playwright-report/", "test-results/"],
+  // scratch/** are untracked working probes, 2026-11-06 — excluded from lint surfaces, kept on disk for reference
+  ignorePatterns: [
+    "node_modules/",
+    "dist/",
+    "coverage/",
+    "playwright-report/",
+    "test-results/",
+    "scratch/",
+  ],
   settings: {
     "boundaries/elements": [
       // Most-specific first: `ui/sim-bridge` is its own element type so the

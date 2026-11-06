@@ -619,3 +619,19 @@ observation untouched; two independent final-tree typecheck exit-0 measurements 
    (browser-test mtime/binary churn, not this round's content). No writer active on any
    staged file — every worker stood down.
 PENDING: owner §7.1 acceptance → scoped commit + push dev.
+
+### Post-closure hygiene batch + wrap-up (2026-11-06, owner: wrap up and push)
+Owner ratified the NEXT milestone: M8.2 — full run & results UI (menus/HUD/level-up
+presentation finishing M7's unwired first-playable parts, results screen C3/C4, T6 convert
+prompt C5, guest notices C1/C2/C6, rank board per 05 §17.7; gate proposal + plan in
+docs/plans/M8.2-HANDOFF.md). Hygiene batch dispatched (task-11 lint/cites, task-12 spec
+seeding), then owner said HOLD; both stood-down orders could not be delivered (subagents
+non-addressable mid-run). By wrap-up time: worker A landed Parts 1-2 only (five tracked
+files prettier-formatted; scratch/ added to .prettierignore + eslintrc ignorePatterns;
+Parts 3-4 never started), worker B wrote nothing (spec byte-identical). Both treated as
+FAILED WORKERS (§6) — their unfinished parts stay as queued follow-ups, NOT half-committed.
+What IS committed after MY in-session gates on these exact bytes: pnpm run lint exit 0
+— FIRST fully green lint in repo history (23 reds: 18 scratch probes now ignored + 5
+tracked files formatted); vitest 2385 | 4 skipped; typecheck 0; test:browser 11 passed;
+seven-artifact hash aggregate unchanged (d5dacc04…). §7.1-6: no live writer at commit — the
+two dead workers' un-finished scopes are documented in the handoff for re-dispatch.

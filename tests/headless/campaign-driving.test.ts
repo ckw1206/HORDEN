@@ -322,5 +322,4 @@ describe("headless campaign driving (task-8)", () => {
       "the run terminated earlier than R-7.8's lockout permits",
     ).toBeGreaterThanOrEqual(72);
   }, 900_000);
-
 });
