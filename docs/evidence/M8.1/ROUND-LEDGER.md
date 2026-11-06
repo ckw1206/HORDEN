@@ -635,3 +635,19 @@ What IS committed after MY in-session gates on these exact bytes: pnpm run lint 
 tracked files formatted); vitest 2385 | 4 skipped; typecheck 0; test:browser 11 passed;
 seven-artifact hash aggregate unchanged (d5dacc04…). §7.1-6: no live writer at commit — the
 two dead workers' un-finished scopes are documented in the handoff for re-dispatch.
+
+### Post-wrap: held worker B COMPLETED its seed extension (2026-11-06, after f6b8aae)
+The held H-B worker stood down on its own terms and delivered: spec 1963→2188, progress
++ settings seeded legally (progress two completed:false entries — honest: §5.4's
+stagesCompleted derivation forces the frozen account counter otherwise — settings all
+three fields off defaults; achievements untouched), per-group exact+not pairs, boot-class
+guards, F1-fresh coverage relocated to the gate-control test. Coordinator verification
+(before any verdict): all seven artifact hashes on disk match the worker's table exactly;
+MY OWN session re-ran the full browser suite → 11 passed, THIRD consecutive byte-identical
+run across two sessions (aggregate ce420cde…; the pre-extension d5dacc04 aggregate is
+superseded by design — captures now embed the richer fixture), typecheck 0; content
+spot-verified on disk (header load-bearing + structural paragraphs, boot inversion,
+post-reload pairs, relocated virgin-store arms). Fresh-session review dispatched on the
+frozen 1963→2188 diff (criteria 1–7 incl. the control-variable check on each new assert).
+Commit waits on the verdict. Worker A (cite sweeps) still in flight — root .scratch-*.mjs
+helpers are its in-flight files, left alone; four now.

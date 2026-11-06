@@ -50,20 +50,38 @@ import { decodePngStats, type PngStats } from "./png-decode";
  * `save-service.ts`'s `composeWriteText` produces (`:1769-1794`): the envelope built
  * IN THE PAGE by the service's own `constructEnvelope` + `canonicalPayload` +
  * `fnv1a64Hex` at the current `SAVE_VERSION` (`migrations/index.ts:41`, so no chain
- * step runs and nothing is rewritten), committed by a raw IndexedDB `put` at
- * `SAVE_LOCAL_KEY` through the real `profile`+`profile_backup` store set
- * (`idb.ts:73-95`, `save-service.ts:1742-1758`).
+ * step runs and nothing is rewritten), committed by two raw IndexedDB `put`s at
+ * `SAVE_LOCAL_KEY` in ONE fixture transaction over the real
+ * `profile`+`profile_backup`+`settings`+`settings_backup` store set
+ * (`idb.ts:73-95`, `save-service.ts:1742-1758`). The `settings` record joined the
+ * fixture on 2026-11-06 (the named follow-up from fix-delta finding F-3): D6 is a
+ * SEPARATE record (`12-save.md` §2.6, `save-service.ts:999`), so it cannot ride the
+ * profile payload — and its envelope is built exactly as `composeWriteText` writes a
+ * settings-kind record, with the `domainSchemas` map that kind invents, the empty one
+ * (`save-service.ts:1777-1789`). Both puts are awaited a full navigation before the
+ * lab boots, on the FIRST page's journal instance (init scripts re-run per
+ * navigation), so NEITHER fixture write is inside any write-accounting bound the gate
+ * reads — extending the fixture moved no counted write, and the seven whole-instrument
+ * bounds hold at their pre-extension exact maps.
  *
- * **That fixture is a §6 test fixture, dated 2026-11-05 — not player content, and not
- * a claim that any of these numbers were earned.** It carries `essenceBalance 250`,
- * meta levels `3/2/1/4/2`, a second owned creature id, and `statistics` at its
- * rulebook values EXCEPT `creaturesUnlocked: 2` (forced by `12-save.md` §5.4's
+ * **That fixture is a §6 test fixture, dated 2026-11-05 and extended 2026-11-06 —
+ * not player content, and not a claim that any of these numbers were earned.** It
+ * carries `essenceBalance 250`, meta levels `3/2/1/4/2`, a second owned creature id,
+ * `progress.stages` with two `completed: false` entries — the second carrying the
+ * optional `firstCompletedAt` stamp (the 2026-11-06 extension; NO `completed: true`
+ * entry, because §5.4's `stagesCompleted` row recomputes D4's counter from the set,
+ * `12-save.md` §2.5/§5.4, and the account-lane expectations below freeze that counter
+ * at its fixture value) — and `statistics` at its rulebook values EXCEPT
+ * `creaturesUnlocked: 2` (forced by `12-save.md` §5.4's
  * creaturesUnlocked row, `creaturesUnlocked == unlocks.ownedCreatureIds.length` — a fixture
  * that disagreed with it would be REPAIRED, and a repaired load writes back, which
  * would break this gate's own zero-writes-at-boot control) and `lastSettledRunId: 0`
  * ("0 = no run settled yet", `12-save.md` §5.1's `lastSettledRunId` sketch line; the field's grammar is `u32`
  * (`validate.ts:1121-1133`) so `null` is out-of-grammar and would be repaired to 0 —
- * 0 is the legal spelling of "nothing settled"). Every account-lane expectation below
+ * 0 is the legal spelling of "nothing settled"). The settings record it also seeds
+ * carries `{camSensitivity: 1.5, difficulty: "hard", reduceMotion: true}` — every
+ * field off its §2.6 default and every value inside the §2.6 grammar as
+ * `validate.ts:792-862` enforces it. Every account-lane expectation below
  * (`totalRuns` 0→1→2, playtime, `lastSettledRunId` = SEED_A/SEED_B) therefore holds
  * exactly as it did before the fixture existed.
  *
@@ -97,22 +115,52 @@ import { decodePngStats, type PngStats } from "./png-decode";
  *   (forced by the derivation above, against `1`), and the convert then moves the
  *   group off it again (`totalRuns 1`, `bestRunScore 100`, playtime …), so a
  *   dropped-and-re-defaulted D4 is caught by the same deep-equal on both halves.
+ * - `progress` — **discriminates since 2026-11-06** (the two-entry `stages` map ≠ the
+ *   fresh `{ stages: {} }` of `defaults.ts:77`). Both entries are `completed: false`
+ *   on purpose: §5.4's derived row (`12-save.md` §2.5's own sentence; recomputed at
+ *   `validate.ts:1099-1112`) forces `statistics.stagesCompleted` to the count of
+ *   `completed: true` entries, and the account-lane constraint freezes that seeded
+ *   counter at 0 — a `true` entry would move D4 or force a repair. The second entry
+ *   carries the optional `firstCompletedAt` stamp, whose grammar (`validate.ts:694-707`)
+ *   is `finite number ≥ 0` with NO coupling to `completed`, so the fixture loads
+ *   `loaded` unchanged. The ids are fixture-invented strings: §6.6.3's D5 stage-id
+ *   pass (`save-service.ts:1477-1485`) drops ids the running registry cannot resolve
+ *   ONLY when a resolver is wired, and this lab wires none — the same caveat, and the
+ *   same loud `loaded`-not-`repaired` guard, as `FIXTURE_SECOND_CREATURE_ID` below.
+ * - `settings` (the whole `saved().settings` document) — **discriminates since
+ *   2026-11-06**: all three D6 fields differ from `defaultSettings()`
+ *   (`defaults.ts:90` — `1.5 ≠ 1.0`, `"hard" ≠ "normal"`, `true ≠ false`), each inside
+ *   the §2.6 grammar. Settings drive real code paths (§2.6: the camera reads
+ *   `camSensitivity`, and via the run-start `RunConfig` only `reduceMotion` reaches
+ *   the sim — R-4.2/R-11.5/R-14.11), and this gate ran and MEASURED unchanged: the
+ *   lab's driven runs build their fixture from `SAVE_LAB_FIXTURES`' hardcoded
+ *   `difficulty: "Normal"` (`save-lab-run.ts:98`/`:105`), never from the durable
+ *   record. A settings value outside the grammar would read `repaired` and WRITE
+ *   BACK — reddening the boot-class assert and the zero-write bounds at once.
  *
- * **Still vacuous, dated by design 2026-11-05 (fix round 3, finding M1; amended by
- * fix-delta finding F-3) — named, not inferred:** the deep-equal's `progress` and
- * `achievements` groups and the whole `settings` domain are deliberately left at
- * their defaults, so a load that dropped one of *those* would still deep-equal (this
- * mirrors the §20 table in `MOUNT-RUN.md`). `progress` and `settings` stay closable
- * by seeding those domains too, which finding R2-F1 did not ask for — a named
- * follow-up, not an oversight. `achievements` cannot be closed that way: its vacuity
- * is STRUCTURAL in MVP — `12` §2.7 reserves D7 as an always-EMPTY field, and
+ * **Load-bearing, dated 2026-11-06 — the named follow-up from fix-delta finding F-3,
+ * closed by seeding, stated as explicitly as M1 named the vacuity.** At the 2026-11-05
+ * revision this file read `progress` and the whole `settings` domain at their F1-fresh
+ * defaults at capture, so an unscoped drop-and-re-default of THOSE groups
+ * (§7.4's repair shape) would still have deep-equalled; fix round 3 named them as
+ * closable-by-seeding follow-ups rather than leaving that to inference (mirroring the
+ * §20 table in `MOUNT-RUN.md`). This revision seeds both with legal non-default values
+ * (grammars read at `validate.ts:659-713` for D5 and `:792-862` for D6 first — every
+ * seeded value loads with boot class `loaded`, no repair, which the boot-class and
+ * zero-write asserts prove) and asserts each group post-reload by EXACT value AND by
+ * `.not`-equality to the fresh default, mirroring the essence/unlocks/levels/
+ * statistics arms.
+ *
+ * **`achievements` stays vacuous, and its vacuity is STRUCTURAL, not closable by
+ * seeding:** `12` §2.7 reserves D7 as an always-EMPTY field, and
  * validate.ts's `ACHIEVEMENTS_DECLARED` doc treats a non-empty D7 as "a defect, not
  * a feature" — so seeding one is not legal; it is closable only by a §2.7 amendment
  * or by a raw-store read instead of the deep-equal (the `getAllKeys` idiom backing
  * `characterIds` below).
  *
- * Nothing else §15.5 names is left vacuous by this file's own design beyond those
- * three; the field that WAS vacuous for a reason inside this file was `characterIds`,
+ * Nothing else §15.5 names is left vacuous by this file's own design beyond
+ * `achievements`; the field that WAS vacuous for a reason inside this file was
+ * `characterIds`,
  * an echoed lab constant, and it is now backed by a real `getAllKeys` read of the
  * `characters` store ({@link readCharacterStoreKeys}).
  *
@@ -227,14 +275,17 @@ function expectCanvasRegionNonTrivial(stats: PngStats, stage: string): void {
 }
 
 /* ------------------------------------------------------------------ *
- * the seeded durable profile (fix round 2, finding F1)                 *
+ * the seeded durable profile + settings (fix round 2, finding F1;     *
+ * progress + settings seeded 2026-11-06 per fix-delta finding F-3)     *
  *                                                                      *
  * A §6 TEST FIXTURE, dated 2026-11-05. These values are invented for    *
  * this gate and mean nothing in the game: no player earned 250 Essence, *
- * no meta upgrade was purchased, no second creature was unlocked. They  *
- * exist so the before/after comparison moves on values that are NOT the *
- * F1-fresh defaults — see the header for which groups that makes        *
- * discriminate and which it leaves alone.                              *
+ * no meta upgrade was purchased, no second creature was unlocked, no    *
+ * stage was completed, and no player moved the camera slider or picked  *
+ * "hard". They exist so the before/after comparison moves on values      *
+ * that are NOT the F1-fresh defaults — see the header for which groups  *
+ * that makes discriminate and which it leaves alone (achievements,       *
+ * structurally).                                                        *
  * ------------------------------------------------------------------ */
 
 /** D1 — `defaults.ts:58` is `{ essenceBalance: 0 }`; this is not 0. */
@@ -294,12 +345,67 @@ const FIXTURE_STATISTICS: Readonly<Record<string, number>> = {
   bestRunScore: 0,
   totalEssenceEarned: 0,
 };
+/** D5 — `defaults.ts:77` is `{ stages: {} }`; this map is not empty, so a
+ * dropped-and-re-defaulted D5 no longer coincides with what must survive the reload.
+ * Three legality constraints, each verified against `validate.ts`'s D5 builder
+ * (`:659-713`) before this value was written down:
+ *
+ * - **Every entry is `completed: false`, on purpose.** §5.4's derived row —
+ *   "`stagesCompleted` must equal the count of entries with `completed: true`",
+ *   `12-save.md` §2.5, recomputed at `validate.ts:1099-1112` — would otherwise force
+ *   `statistics.stagesCompleted` off the fixture's frozen 0 (a `true` entry with the
+ *   counter at 0 is a REPAIRED load; matching the counter would move the account-lane
+ *   group, which this round's constraints forbid).
+ * - **The optional `firstCompletedAt`** is legal per the §2.5 entry grammar
+ *   (`Record<StageId, { completed: boolean; firstCompletedAt?: number }>`), which
+ *   `validate.ts:694-707` checks only as `finite number ≥ 0`, with NO coupling to
+ *   `completed` — an invented pairing (§6 fixture), included to put the optional-key
+ *   spelling on the reload round-trip path. `FIXTURE_CREATED_AT_MS` is fixed, not
+ *   wall-clock, so the artifacts stay byte-stable.
+ * - **The ids are fixture-invented strings.** `validate.ts` accepts any key; the
+ *   §6.6.3 stage-id pass (`save-service.ts:1477-1485`) drops ids the registry cannot
+ *   resolve ONLY when a resolver is wired — and this lab wires none (header). Wire a
+ *   resolver and the boot-class assert (`loaded`, not `repaired`/`migrated`) fails
+ *   loudly, exactly as for `FIXTURE_SECOND_CREATURE_ID`. */
+const FIXTURE_PROGRESS_STAGES: Readonly<
+  Record<string, { readonly completed: boolean; readonly firstCompletedAt?: number }>
+> = {
+  "m8-fixture-stage-a": { completed: false },
+  "m8-fixture-stage-b": { completed: false, firstCompletedAt: FIXTURE_CREATED_AT_MS },
+};
+const FIXTURE_PROGRESS: Readonly<Record<string, unknown>> = { stages: FIXTURE_PROGRESS_STAGES };
+/** D6 — the seeded settings record, every field off `defaultSettings()`
+ * (`defaults.ts:90`: `1.0` / `"normal"` / `false`), each value inside the §2.6
+ * grammar as `validate.ts:792-862` enforces it: `camSensitivity` is a float inside
+ * the clamped `[0.1, 5.0]` (R-4.2), `difficulty` a member of the closed
+ * `"easy" | "normal" | "hard"` set (R-11.5), `reduceMotion` a boolean (R-14.11).
+ * Settings drive real code paths, so this gate ran and MEASURED unchanged: per
+ * §2.6 only `reduceMotion` reaches the sim (via the run-start `RunConfig`, R-14.11)
+ * and the lab's driven runs build theirs from `SAVE_LAB_FIXTURES`' hardcoded
+ * `difficulty: "Normal"` (`save-lab-run.ts:98`/`:105`), never from this record. An
+ * illegal value here would load `repaired` and write back — the boot-class assert
+ * and the whole-instrument zero-write bounds are the guard, not a comment. */
+const FIXTURE_SETTINGS: Readonly<Record<string, unknown>> = {
+  camSensitivity: 1.5,
+  difficulty: "hard",
+  reduceMotion: true,
+};
+/** The `domainSchemas` map a real SETTINGS write carries: `composeWriteText` gives a
+ * settings-kind record `{ ...(prior?.domainSchemas ?? {}) }` — an EMPTY map, because
+ * "settings/character records invent no domain keys (§6.2's domain set is the
+ * profile's)" (`save-service.ts:1777-1784`). The fixture carries the empty map for
+ * the same reason the profile fixture carries the seven-entry one: shape parity with
+ * what the product writes, not parser tolerance (the parser accepts its absence). */
+const FIXTURE_SETTINGS_DOMAIN_SCHEMAS: Readonly<Record<string, string>> = {};
 
 /* The F1-fresh defaults the seeded fixture must NOT coincide with — read off
- * `src/services/save/defaults.ts:58`, `:60`, `:65` and `unlocks.ts:47`, and
- * spelled here as the spec's own claim about what a dropped-and-re-defaulted read
- * would produce. They are also what the two stores this fixture does not seed
- * (`settings`, `characters`) still read at boot, and the test asserts that. */
+ * `src/services/save/defaults.ts:58`, `:60`, `:65` and `:77`, `defaults.ts:90` and
+ * `unlocks.ts:47`, and spelled here as the spec's own claim about what a
+ * dropped-and-re-defaulted read would produce. `characters` is the one store this
+ * fixture still does not seed, and the main scenario asserts its F1-fresh read at
+ * boot; the F1-fresh arms for `profile` and `settings` — the two stores the fixture
+ * DOES seed — live in the gate-control test, which boots a virgin store on a fresh
+ * browser context and now asserts all three classes. */
 const F1_FRESH_ESSENCE_BALANCE = 0;
 const F1_FRESH_META_LEVELS: Readonly<Record<string, number>> = {
   vitality: 0,
@@ -328,6 +434,16 @@ const F1_FRESH_STATISTICS: Readonly<Record<string, number>> = {
   bestRunScore: 0,
   totalEssenceEarned: 0,
 };
+/** `defaults.ts:77` — the fresh profile owns no completed-stage records at all; the
+ * fixture's two-entry map must not coincide with this at capture or after the reload. */
+const F1_FRESH_PROGRESS: Readonly<Record<string, unknown>> = { stages: {} };
+/** `defaults.ts:90` — `defaultSettings()` verbatim, the shape a dropped-and-
+ * re-defaulted D6 read returns. Every fixture field differs from it. */
+const F1_FRESH_SETTINGS: Readonly<Record<string, unknown>> = {
+  camSensitivity: 1.0,
+  difficulty: "normal",
+  reduceMotion: false,
+};
 /** What `saved()` must read back for the profile on every read of the pre-run
  * baseline: the fixture accepted UNCHANGED. If the loader repaired anything, this
  * comparison is what says so. */
@@ -336,7 +452,7 @@ const FIXTURE_PROFILE: Readonly<Record<string, unknown>> = {
   metaUpgrades: { levels: FIXTURE_META_LEVELS },
   unlocks: { ownedCreatureIds: FIXTURE_OWNED_IDS },
   statistics: FIXTURE_STATISTICS,
-  progress: { stages: {} },
+  progress: FIXTURE_PROGRESS,
   achievements: {},
   lastSettledRunId: 0,
 };
@@ -346,6 +462,8 @@ const FIXTURE_PROFILE: Readonly<Record<string, unknown>> = {
 interface FixtureSeed {
   readonly envelopeText: string;
   readonly readBack: string;
+  readonly settingsEnvelopeText: string;
+  readonly settingsReadBack: string;
   readonly starterId: string;
   readonly saveVersion: string;
   readonly contentVersion: string;
@@ -354,27 +472,30 @@ interface FixtureSeed {
 }
 
 /**
- * Write a legal, non-default `profile` record into the real save database, BEFORE
- * the lab's `SaveService` has ever opened it, and return what the page read back.
+ * Write legal, non-default `profile` AND `settings` records into the real save
+ * database, BEFORE the lab's `SaveService` has ever opened it, and return what the
+ * page read back.
  *
- * **Ordering, because it is the whole point.** The put is awaited on a page that is
- * still the bare `/` route — an origin with the same IndexedDB and no code that opens
+ * **Ordering, because it is the whole point.** Both puts are awaited on a page that
+ * is still the bare `/` route — an origin with the same IndexedDB and no code that opens
  * the save database (`main.tsx` mounts only the canvas there; the save graph is
  * imported by the DEV branch but `openSaveDb` is lazy, `idb.ts:121-138`). The lab page
- * is a LATER navigation, so the fixture is committed before the service's first read
- * and no race is involved; the journal is re-created per navigation, so this write is
- * not in the counts the gate reads.
+ * is a LATER navigation, so the fixtures are committed before the service's first read
+ * and no race is involved; the journal is re-created per navigation, so these writes
+ * are not in the counts the gate reads (the settings put joined the fixture on
+ * 2026-11-06 finding F-3 and likewise moved no counted write — the seven bounds hold).
  *
- * **The record is built by the product, not transcribed.** `constructEnvelope`,
+ * **The records are built by the product, not transcribed.** `constructEnvelope`,
  * `canonicalPayload`, `fnv1a64Hex`, `SAVE_VERSION`, `SAVE_DB_*`/`SAVE_LOCAL_KEY` and
  * `CONTENT_VERSION` are imported from the dev server by URL — the same idiom
  * `m7-game-render.spec.ts:100-105` uses to reach the renderer — and the database is
  * created by `openSaveDb()` itself, so the store set, key and envelope are exactly
- * what `composeWriteText` writes rather than an approximation of them. The FIXTURE
- * VALUES are the spec's (the block above); the SERIALISATION is the product's. The
- * one thing this therefore cannot catch is a canonical-encoding or FNV bug — both
- * halves would have to be wrong the same way — and that is not what this gate claims:
- * the save suite owns those two modules.
+ * what `composeWriteText` writes (the settings envelope with its kind's empty
+ * `domainSchemas` map, `save-service.ts:1777-1784`) rather than an approximation of
+ * them. The FIXTURE VALUES are the spec's (the block above); the SERIALISATION is the
+ * product's. The one thing this therefore cannot catch is a canonical-encoding or FNV
+ * bug — both halves would have to be wrong the same way — and that is not what this
+ * gate claims: the save suite owns those two modules.
  */
 async function seedDurableProfileFixture(page: Page): Promise<FixtureSeed> {
   return (await page.evaluate(
@@ -414,7 +535,7 @@ async function seedDurableProfileFixture(page: Page): Promise<FixtureSeed> {
           ownedCreatureIds: [unlocksModule.STARTER_CREATURE_ID, fixture.secondCreatureId],
         },
         statistics: fixture.statistics,
-        progress: { stages: {} },
+        progress: { stages: { ...fixture.progressStages } },
         achievements: {},
         lastSettledRunId: fixture.lastSettledRunId,
       };
@@ -433,11 +554,38 @@ async function seedDurableProfileFixture(page: Page): Promise<FixtureSeed> {
         }),
       );
 
+      const settingsPayload = { ...fixture.settings };
+      const settingsEnvelopeText: string = JSON.stringify(
+        envelopeModule.constructEnvelope({
+          saveVersion: migrationsModule.SAVE_VERSION,
+          // A settings-kind write carries an EMPTY domainSchemas map — the profile's
+          // six-domain set is §6.2's and the settings record invents none of it
+          // (`save-service.ts:1777-1784`). Shape parity with `composeWriteText`.
+          domainSchemas: fixture.settingsDomainSchemas,
+          contentVersion: registryModule.CONTENT_VERSION,
+          createdAt: fixture.createdAt,
+          updatedAt: fixture.updatedAt,
+          integrity: {
+            algo: "fnv1a64",
+            value: integrityModule.fnv1a64Hex(canonicalModule.canonicalPayload(settingsPayload)),
+          },
+          payload: settingsPayload,
+        }),
+      );
+
       const db = await idbModule.openSaveDb();
-      const tx = db.transaction(["profile", "profile_backup"], "readwrite");
+      // ONE fixture transaction covering both seeded store pairs, before the service
+      // exists: two record puts, at `SAVE_LOCAL_KEY` each, no backup put (both stores
+      // are empty — the §9.2 promote skips when there is nothing to promote).
+      const tx = db.transaction(
+        ["profile", "profile_backup", "settings", "settings_backup"],
+        "readwrite",
+      );
       tx.objectStore("profile").put(envelopeText, idbModule.SAVE_LOCAL_KEY);
+      tx.objectStore("settings").put(settingsEnvelopeText, idbModule.SAVE_LOCAL_KEY);
       await tx.done;
       const readBack: string = await db.get("profile", idbModule.SAVE_LOCAL_KEY);
+      const settingsReadBack: string = await db.get("settings", idbModule.SAVE_LOCAL_KEY);
       const storeNames: string[] = [];
       for (let i = 0; i < db.objectStoreNames.length; i += 1) {
         storeNames.push(db.objectStoreNames.item(i) as string);
@@ -447,6 +595,8 @@ async function seedDurableProfileFixture(page: Page): Promise<FixtureSeed> {
       return {
         envelopeText,
         readBack,
+        settingsEnvelopeText,
+        settingsReadBack,
         starterId: unlocksModule.STARTER_CREATURE_ID,
         saveVersion: migrationsModule.SAVE_VERSION,
         contentVersion: registryModule.CONTENT_VERSION,
@@ -459,6 +609,9 @@ async function seedDurableProfileFixture(page: Page): Promise<FixtureSeed> {
       metaLevels: FIXTURE_META_LEVELS,
       secondCreatureId: FIXTURE_SECOND_CREATURE_ID,
       statistics: FIXTURE_STATISTICS,
+      progressStages: FIXTURE_PROGRESS_STAGES,
+      settings: FIXTURE_SETTINGS,
+      settingsDomainSchemas: FIXTURE_SETTINGS_DOMAIN_SCHEMAS,
       lastSettledRunId: 0,
       domainSchemas: FIXTURE_DOMAIN_SCHEMAS,
       createdAt: FIXTURE_CREATED_AT_MS,
@@ -545,6 +698,8 @@ interface DurableProfile {
     bestSurvivalTimeS: number;
     totalEssenceEarned: number;
   };
+  /** The §2.5 D5 shape, spelled by the spec (structural-types note above). */
+  progress: { stages: Record<string, { completed: boolean; firstCompletedAt?: number }> };
   lastSettledRunId: number;
 }
 interface DurableSettings {
@@ -990,10 +1145,14 @@ test.describe("[M8] save and reload (14 §8's scenario, §15.5's M8 row)", () =>
       // re-created per navigation so this write is not in the counts below.
       await page.goto("/");
       const seeded = await seedDurableProfileFixture(page);
-      // The record really committed: what IndexedDB hands back is the bytes written.
+      // The records really committed: what IndexedDB hands back is the bytes written.
       expect(seeded.readBack, "the fixture record is readable from the store").toBe(
         seeded.envelopeText,
       );
+      expect(
+        seeded.settingsReadBack,
+        "the fixture settings record is readable from the store (2026-11-06, finding F-3)",
+      ).toBe(seeded.settingsEnvelopeText);
       // The spec's spelling of the starter is the product's, and the current save
       // version is the one the chain expects, so no migration rewrites the fixture.
       expect(seeded.starterId, "F1_FRESH_STARTER_ID is the product's STARTER_CREATURE_ID").toBe(
@@ -1067,11 +1226,20 @@ test.describe("[M8] save and reload (14 §8's scenario, §15.5's M8 row)", () =>
         "the seeded profile reads as a real record, not as an F1-fresh default and " +
           "not as a repaired load",
       ).toBe("loaded");
-      // …while the two stores this fixture does NOT seed still read the defaults,
-      // which is where the "a virgin store reads F1-fresh" claim now lives.
-      expect(writesAtBoot.boot.settings, "an unseeded settings store reads F1-fresh").toBe(
-        "F1-fresh",
-      );
+      // …and the SEEDED settings store (seeded 2026-11-06, finding F-3 follow-up)
+      // reads the same way: a real record, not a repair, not the fresh default. An
+      // illegal settings value would read `repaired` AND write back — reddening this
+      // assert and the zero-write bounds above in the same breath, which is the
+      // live guard on the seeded value's legality (same mechanism as the profile's).
+      expect(
+        writesAtBoot.boot.settings,
+        "the seeded settings record reads as a real record, not as an F1-fresh default " +
+          "and not as a repaired load",
+      ).toBe("loaded");
+      // …while the ONE store this fixture still does not seed still reads the
+      // defaults — the "a virgin store reads F1-fresh" claim for `profile` and
+      // `settings` themselves now lives in the gate-control test, on a fresh
+      // context's virgin store.
       expect(
         writesAtBoot.boot.characters,
         "an unseeded characters store reads F1-fresh, per record",
@@ -1105,6 +1273,18 @@ test.describe("[M8] save and reload (14 §8's scenario, §15.5's M8 row)", () =>
         preRun.view.profile?.unlocks.ownedCreatureIds,
         "the seeded D3 set is not the starter-only default",
       ).not.toEqual(F1_FRESH_OWNED_IDS);
+      expect(
+        preRun.view.profile?.progress,
+        "the seeded D5 stages map is not the fresh empty-stages default (2026-11-06, F-3)",
+      ).not.toEqual(F1_FRESH_PROGRESS);
+      expect(preRun.view.settings, "the loader took the seeded settings as written").toEqual(
+        FIXTURE_SETTINGS,
+      );
+      expect(
+        preRun.view.settings,
+        "the seeded D6 record is not the defaultSettings() a dropped-and-re-defaulted " +
+          "read returns (2026-11-06, F-3)",
+      ).not.toEqual(F1_FRESH_SETTINGS);
       expect(preRun.view.profile?.statistics.totalRuns, "nothing has settled yet").toBe(0);
       expect(preRun.view.profile?.lastSettledRunId, "nothing has settled yet").toBe(0);
       expect(
@@ -1313,12 +1493,15 @@ test.describe("[M8] save and reload (14 §8's scenario, §15.5's M8 row)", () =>
           },
           seededFixture: {
             note:
-              "§6 test fixture written before the page booted (finding F1) — invented " +
-              "values, not earned progression.",
+              "§6 test fixture written before the page booted (finding F1; progress and " +
+              "settings added 2026-11-06 per fix-delta finding F-3) — invented values, " +
+              "not earned progression.",
             essenceBalance: FIXTURE_ESSENCE_BALANCE,
             metaUpgradeLevels: FIXTURE_META_LEVELS,
             ownedCreatureIds: FIXTURE_OWNED_IDS,
             statistics: FIXTURE_STATISTICS,
+            progress: FIXTURE_PROGRESS,
+            settings: FIXTURE_SETTINGS,
           },
         },
         null,
@@ -1354,6 +1537,12 @@ test.describe("[M8] save and reload (14 §8's scenario, §15.5's M8 row)", () =>
         "the reloaded lab calls no write port at boot",
       ).toBe(0);
       expect(writesAfterReload.boot.profile, "the profile is now a real record").toBe("loaded");
+      // The settings record SURVIVED the navigation as a durable record: this class
+      // comes from the reloaded page's own `loadSettings()`, so `loaded` here means
+      // the bytes on disk decoded clean — not the fixture riding a warm cache.
+      expect(writesAfterReload.boot.settings, "the settings record is still a real record").toBe(
+        "loaded",
+      );
       expect(writesAfterReload.laneD.RunResultCommitted ?? 0, "a reload emits nothing").toBe(0);
       expectWriteAccounting(writesAfterReload, "after the reload", {
         writePortCalls: { settleCharacterRank: 0, settleRun: 0, purchase: 0, saveSettings: 0 },
@@ -1421,6 +1610,27 @@ test.describe("[M8] save and reload (14 §8's scenario, §15.5's M8 row)", () =>
           "playtime, best survival) — see the header: this group discriminates from BOTH " +
           "the fixture and the fold",
       ).not.toEqual(F1_FRESH_STATISTICS);
+      // …and the two groups the 2026-11-06 follow-up to finding F-3 put on the same
+      // footing: exact value AND `.not`-equality to the fresh default, so an
+      // unscoped drop-and-re-default of D5 or D6 reddens the gate on both halves.
+      expect(
+        afterReload.profile?.progress,
+        "progress: the seeded two-entry stages map — including its optional " +
+          "firstCompletedAt stamp — carries across the reload",
+      ).toEqual(FIXTURE_PROGRESS);
+      expect(
+        afterReload.profile?.progress,
+        "progress: a dropped-and-re-defaulted D5 would read the fresh { stages: {} }",
+      ).not.toEqual(F1_FRESH_PROGRESS);
+      expect(
+        afterReload.settings,
+        "settings: all three seeded D6 fields (1.5 / hard / true) carry across the reload",
+      ).toEqual(FIXTURE_SETTINGS);
+      expect(
+        afterReload.settings,
+        "settings: a dropped-and-re-defaulted D6 would read defaultSettings() " +
+          "(1.0 / normal / false)",
+      ).not.toEqual(F1_FRESH_SETTINGS);
 
       // ---- the after-reload captures, both kinds, before the JSON is written (the
       // measured numbers ride into the artifact; finding F2 for the capture kind).
@@ -1773,6 +1983,21 @@ test.describe("[M8] save and reload (14 §8's scenario, §15.5's M8 row)", () =>
     // step, so it starts visibly disabled rather than rendering as a button
     // that does nothing (§8.1.2's reachability rule).
     await expect(control(page, "convert")).toBeDisabled();
+    // The F1-fresh arms this spec carried before the 2026-11-06 seed extension
+    // (finding F-3 follow-up): the main scenario now seeds `profile` AND `settings`,
+    // so the "a virgin store reads F1-fresh on every record, writing nothing" claim
+    // lives HERE — this test gets a fresh browser context, the fixture never runs on
+    // it, and every boot class below is a read of an EMPTY store.
+    const virginBoot = await readWrites(page);
+    expect(
+      virginBoot.boot,
+      "with nothing seeded, all three read paths report F1-fresh and boot writes nothing",
+    ).toEqual({
+      profile: "F1-fresh",
+      settings: "F1-fresh",
+      characters: { [F1_FRESH_STARTER_ID]: "F1-fresh" },
+      writePortCallsAtBoot: 0,
+    });
     // Finding F7: `saved().characterIds` is the LAB's read set, not a durable
     // enumeration — `save-lab.ts:619`/`:624` build it from `knownCharacterIds`, the ids
     // this page has asked `getCharacter` for, so it answers `["emberling"]` on a page
