@@ -13,9 +13,8 @@
  * the hash. The mutation test is the general one: change one `=hashed` field and
  * the hash must change.
  *
- * **Task 28 update.** The seeded `Health` rows now go through the world's **own**
- * `HealthStore` (task 28 moved the M2 combat stores into `world.stores.byName`),
- * and the `HealthSystem` regen pass mutates them as the replay steps — so the
+ * The seeded `Health` rows go through the world's **own** `HealthStore` (the
+ * combat stores live in `world.stores.byName`), and the `HealthSystem` regen pass mutates them as the replay steps — so the
  * fold is exercised by a real system write, not a static fixture. `Lifetime` is
  * still installed as a plain `SoAStore` (it is not an M2 store), which keeps the
  * fold exercised over a second store.
@@ -48,7 +47,7 @@ describe("determinism gate — the R-16.5 step 2 component-store fold (14 §6)",
 
     const seeded = replayTape(fixture);
     // `null` seed leaves the world's stores empty of rows (the world still owns
-    // its constructed `Health`/`Projectile`/`StatusEffects` stores, task 28, but
+    // its constructed `Health`/`Projectile`/`StatusEffects` stores, but
     // no entity carries a record): the hash then covers only tick/run-state/RNG.
     // If the fold were deleted, these two would collapse to the same value.
     const empty = replayTape(fixture, { seed: null });

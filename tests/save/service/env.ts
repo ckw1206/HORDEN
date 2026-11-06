@@ -72,7 +72,7 @@ export function plant(store: RecordStore, key: string, text: string): Promise<vo
  * an awaited call has actually reached the store door before the caller
  * measures it.
  *
- * WHY THIS EXISTS (M8 fix round, P4): `SaveService` chains its record writes on
+ * WHY THIS EXISTS: `SaveService` chains its record writes on
  * promises (`requestWrite` → the per-store tail), and it exposes a flush only
  * for the debounced settings queue. So `await service.load()` proves the load
  * returned — not that nothing was queued behind it. A test that counts puts
@@ -119,7 +119,7 @@ export interface WriteSpy {
    * Arm: the NEXT `put`/`add` attempt against `store` fires `cb`
    * SYNCHRONOUSLY at the attempt point — inside the transaction body,
    * before the request exists — so a test can fold a second trigger into a
-   * write that is genuinely mid-flight (the REV3-01 interleaving, a case no
+   * write that is genuinely mid-flight (the interleaving, a case no
    * timer-tick test can hit deterministically). Fires BEFORE
    * `throwNextPutTo`'s raise, so arm both to fail the holding write.
    */
@@ -165,7 +165,7 @@ export function installWriteSpy(): WriteSpy {
     reset: () => {
       counts.clear();
       seq.length = 0;
-      // REV5-03 — reset means behavior-clean, not just observation-clean:
+      // reset means behavior-clean, not just observation-clean:
       // an ARMED attempt hook or a pending forced-throw that never fired
       // must not leak into the next test's writes (a surviving hook would
       // fire on an unrelated store put mid-test; a surviving throw would

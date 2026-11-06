@@ -7,15 +7,15 @@ import { fileURLToPath } from "node:url";
 
 /**
  * `pnpm feel --lab damage|status` must **exit 0** headlessly and write its PNG
- * (`14` §15, T30 Defect 1).
+ * (`14` §15).
  *
  * The old `feel` script `exec`'d a blocking Vite dev server, so it never
  * returned — it could not be a gate and could not be evidence a reader re-runs.
  * This test is the regression guard: if `feel` blocks or fails, this fails.
  *
  * **It writes to a temp copy, not the tracked evidence path.** `pnpm feel`
- * writes PNG/JSON/TXT into `docs/evidence/M2/`, a committed path, so running this
- * test used to leave the tree dirty (`AGENTS.md` §6: a test that mutates tracked
+ * writes PNG/JSON/TXT into a default evidence directory, so running this
+ * test could leave the tree dirty (`AGENTS.md` §6: a test that mutates tracked
  * files makes a clean run unprovable). It now sets `FEEL_EVIDENCE_DIR` to a
  * throwaway directory and asserts the artifacts land there; the committed
  * evidence is untouched. Producing the *committed* evidence stays a deliberate
@@ -27,7 +27,7 @@ import { fileURLToPath } from "node:url";
  */
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 
-describe("pnpm feel exits 0 headlessly (T30 Defect 1)", () => {
+describe("pnpm feel exits 0 headlessly", () => {
   for (const lab of ["damage", "status"] as const) {
     it(`feel --lab ${lab} exits 0 and writes its PNG to the evidence dir`, () => {
       const outDir = mkdtempSync(join(tmpdir(), `feel-exit-${lab}-`));

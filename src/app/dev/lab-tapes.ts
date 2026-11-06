@@ -120,7 +120,7 @@ export const STATUS_LAB_TAPE: LabTape = {
  * Narrowed to the two kinds that **have** a committed tape. M4's `fight`/`stress`
  * scenes are driven by `app/dev/fight-lab` through the real director and have no
  * tape of this shape, and the type says so rather than letting them fall through
- * to `damage` — the silent-fallback shape `M4-GATE-INPUT` §3 records. A caller
+ * to `damage` — the silent-fallback shape. A caller
  * with a widened `LabKind` must narrow before calling, and the compiler enforces
  * it (`AGENTS.md` §6: the honest failure is a compile error, not a wrong artifact).
  */

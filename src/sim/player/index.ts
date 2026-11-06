@@ -4,7 +4,7 @@
  * cross-module import to terminate here). Re-exports by name only, never
  * `export *`, and carries no logic.
  *
- * M6-CAPABILITY: this subtree owns the player's entity and its health row. Its
+ * This subtree owns the player's entity and its health row. Its
  * single export today is the allocation writer; the damage path reaches the
  * player through the world handle, not through this barrel.
  */

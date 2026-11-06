@@ -1,26 +1,25 @@
 /**
  * `sim/hash/record-fold` — the mechanism that turns a **hand-written field list**
  * for a record into a manifest keyed by the record type, so adding a field to the
- * record is a **compile error** until it is classified (task 55, Fix 2; the T49
- * mechanism applied to records).
+ * record is a **compile error** until it is classified (the same mechanism
+ * `hashed-fields` applies to `World` members, applied to records).
  *
- * **The defect this closes.** `RUN_PROGRESSION_PLACEMENT.modifiers` (task 54)
+ * **The defect this closes.** `RUN_PROGRESSION_PLACEMENT.modifiers`
  * folded each `StatModifier` with a hand-written list of field names:
  *
  * ```ts
  * run.modifiers.flatMap((m) => [ m.id, m.sourceKind, … m.expiresAtTick ?? null ])
  * ```
  *
- * A hand-written list **cannot fail when a field is added**: reviewer 98 added
- * `StatModifier.probe98a` to a record nested inside the already-folded
- * `RunProgression.modifiers` and both `typecheck` and the coverage test stayed
- * green — two worlds differing only in that field hashed identically. T54's
- * `satisfies Record<keyof RunProgression, …>` catches a new field on
+ * A hand-written list **cannot fail when a field is added**: a new field on a
+ * record nested inside the already-folded `RunProgression.modifiers` would leave
+ * `typecheck` and the coverage test green while two worlds differing only in that
+ * field hashed identically. `satisfies Record<keyof RunProgression, …>` catches a new field on
  * `RunProgression`; it cannot see inside `StatModifier`.
  *
  * **The mechanism.** A {@link RecordFold} pairs an **explicit ordered field
  * list** ({@link RecordFold.order} — the fold order, never `Object.keys`, so
- * `AGENTS.md` §4's ban on object-key order is honoured: Fix 3) with a
+ * `AGENTS.md` §4's ban on object-key order is honoured) with a
  * per-field `=hashed` decision keyed by the record's keys
  * ({@link RecordFold.fields}, typed `Record<keyof T, …>`, so a missing field is
  * a type error). {@link defineRecordFold} additionally makes the ordered list

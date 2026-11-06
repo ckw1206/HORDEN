@@ -1,6 +1,6 @@
 // `app/dev` barrel (10-modules.md §4.1). Re-exports by name only — never
 // `export *`. The dev fixture loader, the debug host and the dev entry live here
-// (15-roadmap.md §3.2, §5 M1 T9). L6.
+// (15-roadmap.md §3.2). L6.
 export {
   DEV_FIXTURE_CONTENT_VERSION,
   DEV_FIXTURES,
@@ -69,8 +69,8 @@ export type {
   LabPeriodicTick,
 } from "./lab-observation";
 // The M8.1 dev save lab: the run driver, the D8 fold/diff helpers, the gated
-// mount and the `window.__horden` test API (`14` §8, §15.5's M8 row;
-// `docs/evidence/M8.1/MOUNT-RUN.md`). Reached only from `main.tsx`'s DEV-guarded
+// mount and the `window.__horden` test API (`14` §8, §15.5's M8 row).
+// Reached only from `main.tsx`'s DEV-guarded
 // dynamic import, like every other dev surface here (D-11).
 export {
   SAVE_LAB_CREATURE_ID,

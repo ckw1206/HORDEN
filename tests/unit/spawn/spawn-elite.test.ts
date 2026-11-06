@@ -82,7 +82,7 @@ describe("R-11.20 the MVP has exactly two elite types", () => {
   });
 
   it("R-11.20/06 §6.3: stormshell carries absolute stats; alpha does not", () => {
-    // `01:630` makes the fixed elite's stats content-owned via
+    // `01` makes the fixed elite's stats content-owned via
     // `baseStatOverride`; a promotion carrier derives its stats from the base it
     // promoted, so authoring absolute values for it would override that base.
     const byId = eliteDefsById();

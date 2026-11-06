@@ -1,6 +1,6 @@
 /**
  * `app/dev/fixture-loader` — headless scene setup by fixture name
- * (`15-roadmap.md` §3.2, §5 M1 T9). L6.
+ * (`15-roadmap.md` §3.2). L6.
  *
  * A **fixture** is a named run-start configuration: a seed, mode, difficulty and
  * creature id. The loader turns a name into a live `Sim` by calling

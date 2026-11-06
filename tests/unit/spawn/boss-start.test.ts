@@ -1,18 +1,16 @@
 /**
- * `boss-start` — the `R-1.8`/`R-13.6` gate-encounter start path in a live run
- * (M6 B2).
+ * `boss-start` — the `R-1.8`/`R-13.6` gate-encounter start path in a live run.
  *
- * **The defect these tests exist to catch.** `startBossEncounter`
- * (`sim/boss/boss-system.ts:302`) had exactly one caller in `src/` before B2 —
- * `src/app/dev/fight-lab.ts:366`, a **dev lab**. `bossEncountersFor(world)`
- * therefore returned `[]` in every real run, which made `stage-system`'s
- * `gateBossDefeated` permanently false and `run.outcome`'s only writer
- * unreachable. The acceptance this file asserts is the task's own:
+ * **What these tests exist to catch.** `startBossEncounter`
+ * (`sim/boss/boss-system.ts`) needs a production caller; without one
+ * `bossEncountersFor(world)` returns `[]` in every real run, which makes
+ * `stage-system`'s `gateBossDefeated` permanently false and `run.outcome`'s
+ * victory writer unreachable. The acceptance this file asserts is:
  * `bossEncountersFor(world).length > 0` at the gate.
  *
  * **Why `GATE_ENCOUNTER` is driven directly rather than by walking the run.**
  * Reaching region 2's gate organically needs region 1's portal to charge, which is
- * `PlayerMovementSystem`'s path (M6 B1) and is measured by
+ * `PlayerMovementSystem`'s path and is measured by
  * `tests/headless/classic-run.test.ts`. Driving the machine to `GATE_ENCOUNTER`
  * isolates **this** change: it tests the start path, not the walk that precedes
  * it, and it cannot silently pass because of a different blocker's fix.
@@ -62,11 +60,11 @@ function atRegion2Gate(h: SimHarness): void {
   stage.state = "GATE_ENCOUNTER";
 }
 
-describe("M6 B2 — a boss encounter starts in a live run (R-1.8, R-13.6)", () => {
+describe("a boss encounter starts in a live run (R-1.8, R-13.6)", () => {
   it("R-1.8: bossEncountersFor is NON-EMPTY once the region-2 gate is up", () => {
-    // The task's acceptance criterion, verbatim: `bossEncountersFor(world).length
-    // > 0` at the gate. Before B2 this was `0` forever, in every run, because no
-    // production caller of `startBossEncounter` existed.
+    // Acceptance criterion: `bossEncountersFor(world).length
+    // > 0` at the gate; it would be `0` forever without a production caller of
+    // `startBossEncounter`.
     const h = liveSim();
     expect(bossEncountersFor(h.sim.world).length, "no encounter before the gate").toBe(0);
 
@@ -120,7 +118,7 @@ describe("M6 B2 — a boss encounter starts in a live run (R-1.8, R-13.6)", () =
   it("R-12.1: the started encounter is bound to a REAL entity handle", () => {
     // The boss is an entity with a handle from the one allocator, not a detached
     // record: that is what puts its state in the world's `Boss` store and
-    // therefore inside the `R-16.5` fold (M5-T8's F1 fix). A handle allocated by
+    // therefore inside the `R-16.5` fold ('s F1 fix). A handle allocated by
     // the drain for an enemy must not have been reused by the boss.
     const h = liveSim();
     atRegion2Gate(h);

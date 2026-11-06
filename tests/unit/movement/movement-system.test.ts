@@ -1,18 +1,17 @@
 /**
- * `tests/unit/movement/movement-system` — the M6 B1 acceptance suite for
+ * `tests/unit/movement/movement-system` — the acceptance suite for
  * `PlayerMovementSystem` (`02` §5.3 row 3; `R-3.1`, `R-3.2`, `R-3.3`, `R-3.14`,
  * `R-2.4`, `R-2.5`, `R-14.3`, `R-14.6`).
  *
- * **What this file exists to prove.** `RunProgression.playerX/playerY/playerZ` was
- * hashed, initialised, and read by three live consumers, and **written by
- * nothing** — so every spatial gate in the game was measured from a point pinned
- * at the origin. The defect is not "movement is imprecise"; it is "the value never
- * changes". So the tests below are built around that exact falsifier, and each one
+ * **What this file exists to prove.** `RunProgression.playerX/playerY/playerZ` is
+ * hashed, initialised, and read by three live consumers; if nothing wrote it,
+ * every spatial gate in the game would be measured from a point pinned
+ * at the origin. The failure to guard against is not "movement is imprecise"; it is
+ * "the value never changes". So the tests below are built around that exact
+ * falsifier, and each one
  * is written to **fail when the implementation body is deleted** (`AGENTS.md` §4:
  * *"a test that still passes when the implementation body is deleted is a
- * defect"*). The mutation for each is stated in its docstring, and the whole set
- * was mutation-checked by hand — see this change's report for the measured
- * before/after.
+ * defect"*). The mutation for each is stated in its docstring.
  *
  * **Both directions, always** (`AGENTS.md` §6). A test that only proves "non-zero
  * `move` changes the position" is satisfied by an implementation that moves the
@@ -78,7 +77,7 @@ function pos(h: SimHarness): { x: number; y: number; z: number } {
   return { x: p.playerX, y: p.playerY, z: p.playerZ };
 }
 
-describe("B1 — the player position has a writer, and it MOVES only on input", () => {
+describe("the player position has a writer, and it MOVES only on input", () => {
   it("a non-zero `move` moves the player (the positive direction)", () => {
     // MUTATION: delete `run.playerZ = clamped.z` (and its siblings) in
     // `PlayerMovementSystem.run` and this fails on the final assertion — the
@@ -204,7 +203,7 @@ describe("B1 — the player position has a writer, and it MOVES only on input", 
   });
 });
 
-describe("B1 — the system is registered and gated exactly as R-14.3 requires", () => {
+describe("the system is registered and gated exactly as R-14.3 requires", () => {
   it("is in the production registry exactly once", () => {
     // MUTATION: remove the `PlayerMovementSystem` entry from `REGISTRY_DEFS` and
     // this fails. Without it the module can be perfect and never run.
@@ -267,7 +266,7 @@ describe("B1 — the system is registered and gated exactly as R-14.3 requires",
   });
 });
 
-describe("B1 — determinism: the same seed and tape produce the same position", () => {
+describe("determinism: the same seed and tape produce the same position", () => {
   it("two runs of one seed and tape agree exactly (R-14.8, R-16.5)", () => {
     // Two `Sim`s in one process must not share the carried velocity or any other
     // module scratch. A module-level counter that was not re-seeded per world

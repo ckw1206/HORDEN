@@ -1,5 +1,5 @@
 /**
- * `tests/unit/sim/hash/summon-hash` — the `R-16.5` negation test task 50 requires:
+ * `tests/unit/sim/hash/summon-hash` — the `R-16.5` negation test:
  * **mutating a live summon's state must move the digest**, through the summon's
  * *production* home (`world.stores.byName.get("Summon")`), not a fabricated
  * store installed through the test seam.
@@ -86,7 +86,7 @@ function spawnSummon(
   return handle;
 }
 
-describe("R-16.5: summon state the design marks =hashed is folded (task 50)", () => {
+describe("R-16.5: summon state the design marks =hashed is folded", () => {
   it("R-16.5: the production world builds the Summon store into stores.byName", () => {
     // The precondition every other test depends on: summon state is *there*, not
     // in a side channel. Pre-task-50 this assertion failed — there was no store.
@@ -145,7 +145,7 @@ describe("R-16.5: summon state the design marks =hashed is folded (task 50)", ()
   it("R-5.16: freeing a summon's slot releases its store row through EntityTable.free", () => {
     // The store is entity-index-keyed, so a freed slot is recycled to the next
     // occupant at the same index. `EntityTable.free` runs the PER_ENTITY_STORES
-    // release (M2 T40); the Summon row must be gone before the slot is reused, or
+    // release; the Summon row must be gone before the slot is reused, or
     // the next occupant inherits the dead summon's ownerHandle/purpose.
     const world = freshWorld();
     const store = summonStore(world);

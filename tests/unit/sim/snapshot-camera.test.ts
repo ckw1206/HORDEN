@@ -13,7 +13,7 @@ import type { RenderSnapshot } from "@/core/contracts";
  * The runtime test is trivial on purpose; the assertion that matters is checked
  * by `tsc`, not at run time.
  */
-describe("02 §9.1 — camera?: never is enforced by the type (Defect 2)", () => {
+describe("02 §9.1 — camera?: never is enforced by the type", () => {
   it("rejects a snapshot that carries a camera", () => {
     const base: RenderSnapshot = {
       tick: 0,

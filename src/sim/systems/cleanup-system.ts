@@ -1,6 +1,6 @@
 /**
  * `sim/systems/cleanup-system` — the registered `CleanupSystem` (`02` §5.3 row
- * 16, §5.4; `03-combat.md` §10 "Cleanup ordering"; task 22, `R-7.6`, `R-7.7`).
+ * 16, §5.4; `03-combat.md` §10 "Cleanup ordering"; `R-7.6`, `R-7.7`).
  *
  * One `SystemDef`, **last in the tick**, that performs the sim's only structural
  * removal (`02` §4.3): entities whose `DYING` window elapsed are unlinked from
@@ -28,7 +28,7 @@
  * {@link releaseEntity}, which frees the slot; and freeing **is** releasing,
  * because the world's `EntityTable` is constructed with the
  * {@link PER_ENTITY_STORES} release, so `EntityTable.free` runs it before the slot
- * is recycled (T40). A new per-entity store is released on every path by adding
+ * is recycled. A new per-entity store is released on every path by adding
  * one row to that list. T38's defect was released on `finalizeDying` only:
  * `StatusStore.remove` was a second call site kept in step by hand, and it was
  * not (a recycled slot inherited Burn/Poison/Slow, `R-8.1`; a `HealthStore`
@@ -74,7 +74,7 @@ export type { PerEntityStore };
 export function releaseEntity(sim: Sim, handle: EntityHandle): boolean {
   // The table's `free` releases the per-entity stores (it was constructed with
   // `storeReleaseForWorld`), so releasing and freeing are one act — a caller
-  // cannot free without releasing (T40).
+  // cannot free without releasing.
   return sim.world.handles.free(handle);
 }
 

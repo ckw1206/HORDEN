@@ -1,5 +1,5 @@
 /**
- * `tests/unit/sim/hash/boss-state-hash` — **M5-T8 (inherited finding F1)**: the
+ * `tests/unit/sim/hash/boss-state-hash` — the
  * `Boss` store's FSM state reaches `R-16.5`, and a store the manifest declares but
  * the world does not build can no longer be skipped in silence.
  *
@@ -35,8 +35,8 @@
  * {@link "a store the world does not build cannot be hashed at all"}: the *same*
  * mutation that moves the hash when the store is present is impossible to express
  * when it is absent, because the absent case is now a loud failure rather than a
- * different-but-equal hash. Before this change both directions produced the same
- * digest — that is the bug, and the test below records it.
+ * different-but-equal hash. Were both directions to produce the same
+ * digest, Direction 1 would prove nothing.
  */
 
 import { describe, expect, it } from "vitest";
@@ -116,7 +116,7 @@ function bossRowOf(world: World): Record<string, unknown> {
   return row as unknown as Record<string, unknown>;
 }
 
-describe("R-16.5 / 02 §7.4.1 — the Boss store is built and folded (M5-T8, F1)", () => {
+describe("R-16.5 / 02 §7.4.1 — the Boss store is built and folded", () => {
   it("R-16.5: createM2ComponentStores builds a Boss store, so the manifest's declaration has a store", () => {
     // The precondition Half 1 exists to establish. Before the fix this failed:
     // the world had no "Boss" entry at all, which is what let `stateHash` skip it.
@@ -265,7 +265,7 @@ describe("R-16.5 / 02 §7.4.1 — the Boss store is built and folded (M5-T8, F1)
   });
 });
 
-describe("R-16.5 / 02 §7.4.1 — a declared-but-unbuilt store cannot be skipped silently (M5-T8, Half 2)", () => {
+describe("R-16.5 / 02 §7.4.1 — a declared-but-unbuilt store cannot be skipped silently (Half 2)", () => {
   it("DIRECTION 2 — the declared-without-store condition throws, naming the store", () => {
     // The falsification the task mandates: construct the exact condition F1 was
     // (a store in `HASHED_FIELDS` + `HASH_STORE_ORDER` that the world never
@@ -284,7 +284,7 @@ describe("R-16.5 / 02 §7.4.1 — a declared-but-unbuilt store cannot be skipped
   it("DIRECTION 2, generalised — every store the register calls BUILT must be present", () => {
     // The point of Half 2 is that the NEXT declared-but-unbuilt store fails too.
     // This removes each `"built"` store in turn and requires a throw, so the fix
-    // cannot have narrowed the hole to `Boss` (`M5-KICKOFF.md` §5 item 6).
+    // cannot have narrowed the hole to `Boss`.
     //
     // **The expectation is `STORE_STATUS`, not `HASH_STORE_ORDER`.** An earlier
     // draft of this test required a throw for *every* store in the fold order,

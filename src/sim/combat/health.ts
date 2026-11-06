@@ -1,7 +1,7 @@
 /**
  * `sim/combat/health` — the health model, regen, shields, healing, invulnerability
  * and the death clock (`03-combat.md` §10, `10-modules.md` §3.3's
- * `sim/combat/health` row; task 22, `R-7.1`–`R-7.7`, `R-7.10`).
+ * `sim/combat/health` row; `R-7.1`–`R-7.7`, `R-7.10`).
  *
  * **What this module owns.** One component's worth of damageable state —
  * `{ health, maxHealth, shield, shieldMax }` (`R-7.1`) plus the per-entity
@@ -73,13 +73,12 @@ export const PLAYER_BASE_REGEN_PER_S = 0.0;
  * (12 damage) ~5; under `R-11.5`'s ramp with `R-11.6`'s scaling it survives the
  * first elite wave (t = 60 s) and the first periodic boss (t = 180 s) while
  * death stays reachable. It is a reasoned default with a named assumption,
- * revisitable once playtest data exists; the derivation is recorded in
- * `docs/plans/m6-evidence/10-PLAYER-HEALTH-AMENDMENT.md` §3.
+ * revisitable once playtest data exists.
  *
  * **What it does not do.** It is only the *base*: `maxHealth` is still derived
  * through {@link computeMaxHealth}, so an upgrade's `maxHealthPct` scales a real
- * number. Before this constant existed, `content/upgrades`' `maxHealthPct`
- * records (+8%, +5%) multiplied a base declared nowhere.
+ * number. It gives `content/upgrades`' `maxHealthPct`
+ * records a declared base to multiply.
  */
 export { PLAYER_BASE_HEALTH } from "@/content/player";
 
@@ -112,7 +111,7 @@ export interface HealthRecord {
 
 /**
  * `R-7.1`: `maxHealth = baseMaxHealth × (1 + ΣmaxHealthPct) + ΣmaxHealthFlat`.
- * Pure; the caller resolves the stat sums (`stats.ts`, T21) and passes them in,
+ * Pure; the caller resolves the stat sums (`stats.ts`) and passes them in,
  * so this module owns the formula and not the stat-block computation.
  */
 export function computeMaxHealth(

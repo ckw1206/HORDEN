@@ -202,17 +202,10 @@ describe("R-11.12/R-11.13 accumulator positivity", () => {
 /**
  * The `R-11.14` concurrency cap — drive the guard through its real transition.
  *
- * **Why this block exists (R1 Blocker B1).** `SpawnSystem.run` feeds the director
- * `concurrentEnemiesAlive = 0` unconditionally, so on a live tick
- * `spawnGuard(0, 0)` always returns `Ok` and `SpawnGuard.AtConcurrencyCap` **never
- * executes**. The cap is therefore exercised **here, at the director level, with
- * an injected `SpawnDirectorWorld`** — and the tests below say so in their names
- * so the evidence cannot be mistaken for an end-to-end run again.
- *
- * **There is no enemy store or pool in the tree**, so an injected count is the
- * only way to reach the branch at all. This block is the cap's real evidence;
- * `SpawnSystem`'s live path cannot produce it (`AGENTS.md` §5 — and the honest
- * label for that is unit-proven, not end-to-end).
+ * **Why this block exists.** The cap is exercised **here, at the director level,
+ * with an injected `SpawnDirectorWorld`**, and the tests below say so in their
+ * names so the evidence cannot be mistaken for an end-to-end run. The live-path
+ * evidence is in `tests/unit/spawn/spawn-cap-reachable.test.ts`.
  */
 describe("R-11.14 concurrency cap — director-level, via injected world (NOT end-to-end)", () => {
   /** Candidates that are always affordable, so only the guard can stop a spawn. */
@@ -317,7 +310,7 @@ describe("R-11.14 concurrency cap — director-level, via injected world (NOT en
   });
 
   it("R-11.14: the count is EMERGENT, not enforced — over-cap stays over-cap", () => {
-    // Review finding R1: the guard only *stops* spawning; it never forces the
+    // The guard only *stops* spawning; it never forces the
     // count down. An already-over-cap world stays over until entities die. This
     // is `R-11.14`-conformant (nothing spawns) but weaker than "holds the cap".
     // Recorded so a reader does not have to rediscover it.

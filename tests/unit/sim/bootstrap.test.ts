@@ -17,7 +17,7 @@ import { createFixtureSpec } from "../../harness/content-fixture";
 import { createFixedClock } from "../../harness/clock-fixture";
 import type { InputFrame } from "@/core/input";
 
-// Task 3 (charter §2.6, 02 §2.1/§2.3, R-14.12): createSim(deps) and
+// (charter §2.6, 02 §2.1/§2.3, R-14.12): createSim(deps) and
 // stepSimulation(sim, dtTicks, input) are the only entry points that build and
 // advance a world. Deps are injected, never global, so two Sim instances in one
 // process are independent and the sim runs headless (no DOM, no WebGL, no
@@ -160,7 +160,7 @@ describe("sim/bootstrap createSim + stepSimulation", () => {
     expect(a.world.queues.destroy).not.toBe(b.world.queues.destroy);
 
     a.world.handles.alloc();
-    // M6-CAPABILITY: a fresh world now allocates the PLAYER entity inside
+    // A fresh world allocates the PLAYER entity inside
     // `bootstrapSim`, so slot 1 is already taken before this test allocates
     // anything — `alloc()` here is the second live entity, not the first. The
     // count is asserted exactly rather than as `> 0`, because the exact number is

@@ -13,9 +13,9 @@ import { makeSim, type SimHarness } from "../../harness/make-sim";
 import { createFixtureSpec } from "../../harness/content-fixture";
 
 /**
- * The **registered** `ExperienceSystem` (`02` §5.3 row 12, `05` §2). Before this
- * task the only XP entry point (`stepOrbCollection`) had **no production caller**,
- * so a real run never earned XP, never queued a level-up and never generated an
+ * The **registered** `ExperienceSystem` (`02` §5.3 row 12, `05` §2). Without it the
+ * only XP entry point (`stepOrbCollection`) would have **no production caller**,
+ * so a real run would never earn XP, queue a level-up or generate an
  * offer (`02` §5.4: `ExperienceSystem` is `RUN_ACTIVE` only). These tests drive
  * the **registered systems through `stepSimulation`** — not the pure helpers —
  * so the M3 gate's whole chain is exercised end to end:

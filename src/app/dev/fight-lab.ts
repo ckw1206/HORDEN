@@ -71,11 +71,11 @@ export interface FightScene {
 
 /** `15` §11.5's M4 rows, as two scenes built from `13` §10's one table. */
 export const FIGHT_SCENES: Readonly<Record<"fight" | "stress", FightScene>> = {
-  // `15` §1698: `M4-fight-30s.webm` — "a 30-second capture, unedited and
+  // `15` §11.5: `M4-fight-30s.webm` — "a 30-second capture, unedited and
   // continuous". The 30 s *is* the constraint that makes "in the first 30
   // seconds" checkable, so the capture window is the row's own 30 s.
   fight: { kind: "fight", warmupS: 10, durationS: 30, seedEnemiesAlive: MAX_ENEMIES_ALIVE },
-  // `15` §1699: `M4-stress.png` — "readability at the cap ... the counter sample
+  // `15` §11.5: `M4-stress.png` — "readability at the cap ... the counter sample
   // proving the scene was at load". A still at the cap, taken inside `13` §10's
   // measured window rather than after the ramp.
   stress: { kind: "stress", warmupS: 10, durationS: 12, seedEnemiesAlive: MAX_ENEMIES_ALIVE },
@@ -95,7 +95,7 @@ export interface FightLab {
   readonly counters: () => FightCounters;
 }
 
-/** The entity/pool counts `13` §11.1 names that `15` §1698's `M4-caps.json` carries. */
+/** The entity/pool counts `13` §11.1 names that `15` §11.5's `M4-caps.json` carries. */
 export interface FightCounters {
   /** Run seconds (`R-1.15`). */
   readonly runTimeS: number;
@@ -249,12 +249,11 @@ export function buildFightLab(kind: Extract<LabKind, "fight" | "stress">): Fight
   // The archetypes are **interleaved across the ring**, not laid out in contiguous
   // index blocks.
   //
-  // This is a measured correction, not a preference. `publishRenderSnapshot`
-  // sweeps the `Transform` store in ascending index order, so the renderer draws
-  // the block with the highest indices last and it occludes everything under it.
-  // With contiguous blocks the capture showed a single tint lane (~1.4k pixels)
-  // and the other four archetypes were entirely hidden beneath it — the crowd
-  // was at the cap and the capture did not show it.
+  // `publishRenderSnapshot` sweeps the `Transform` store in ascending index
+  // order, so the renderer draws the block with the highest indices last and it
+  // occludes everything under it. With contiguous blocks a single tint lane
+  // would hide the other archetypes entirely, and a crowd at the cap would not
+  // look like one.
   //
   // Interleaving by `slot % mix.length` puts every archetype on every part of the
   // ring, so each tint lane stays visible over the others. `slot` is still the
@@ -361,7 +360,7 @@ export function buildFightLab(kind: Extract<LabKind, "fight" | "stress">): Fight
           // The boss entity's own handle (`R-12.1`, `R-16.7`). The lab reserves
           // the slot beside the player's, so the encounter is bound into the
           // world's `Boss` store under a real entity — and therefore folded by
-          // `R-16.5` rather than held off to the side (M5-T8, F1).
+          // `R-16.5` rather than held off to the side.
           const bossHandle = allocHandle(PLAYER_INDEX + 1, 0);
           sim.world.handles.alloc();
           startBossEncounter(sim.world, def, 1, allocHandle(PLAYER_INDEX, 0), bossHandle);
@@ -441,7 +440,7 @@ const BOSS_ADDS_LIVE = 12;
  * `13` §10 `Projectile load`: *"hold ≥ 600 live projectiles on average with peaks
  * at the 900 cap"*. The capture is a still and a 30 s clip, so the scene reports
  * the load it was taken at rather than simulating an ability loadout M4 does not
- * own — the `15` §1698 JSON half exists to *"prov[e] the capture was taken at a
+ * own — the `15` §11.5 JSON half exists to *"prov[e] the capture was taken at a
  * stated load"*.
  */
 const STRESS_PROJECTILE_LOAD = 750;

@@ -49,8 +49,8 @@ export const HASHED_FIELDS = {
   // (R-2.12)."* The row is **flat** (`sim/combat/transform-store`), because the
   // fold throws on a nested object field — so the design's `pos` vector is the
   // scalar columns `x`, `y`, `z`, which is how the row's two existing M4
-  // consumers already read and write it (`enemy-movement-system.ts:269,467,528`;
-  // `publish-render-snapshot.ts:381`). The interpolation buffers are unfolded, as
+  // consumers already read and write it (`enemy-movement-system.ts`;
+  // `publish-render-snapshot.ts`). The interpolation buffers are unfolded, as
   // the rule requires.
   //
   // `facingX`/`facingZ` are **not** folded: they are the `R-11.7` intent facing
@@ -63,7 +63,7 @@ export const HASHED_FIELDS = {
   // not all fields: `invulnerableUntilTick` (`R-7.5`) and `dyingUntilTick`
   // (`R-7.6`) each decide a future tick (i-frame eligibility, despawn timing), so
   // leaving them out let two worlds with different death/i-frame timing hash
-  // identically (review finding 91-2). They are folded here, from `HealthRow`.
+  // identically. They are folded here, from `HealthRow`.
   Health: [
     "health",
     "maxHealth",
@@ -172,7 +172,7 @@ function readRunField(world: World, tail: string): unknown {
  * (`R-16.5` step 3's enum plus the fields `02` §7.4 lists beside it); the run's
  * progression (`world.progression`) folds at step 4 (`R-16.5` step 4); the run's
  * ability slot arrays (`world.slots`) fold immediately after, at the step-4 tail
- * (`04` §1672 groups the slot arrays with the applied-count map, which is part of
+ * (`04` §12 groups the slot arrays with the applied-count map, which is part of
  * step 4's progression); the four gameplay stream states fold last (step 5).
  */
 export const WORLD_FOLD_STEP_ORDER: readonly WorldFoldStep[] = [
@@ -224,7 +224,7 @@ export const WORLD_FIELD_PLACEMENT = {
       // `02` §7.4 step 3's fourth sub-field, `regionIndex` (`R-13`). The *name*
       // stays on the run group because the design declares it there, and the
       // *value* is read from its one owner — `StageFsm.regionIndex` — through the
-      // projection reader below. `RunState` no longer has the field (M5 T7): two
+      // projection reader below. `RunState` no longer has the field: two
       // fields holding one number is the defect `AGENTS.md` §1 names, so this is
       // one-directional, with the stage machine as the owner.
       ["run", "regionIndex"],
@@ -253,7 +253,7 @@ export const WORLD_FIELD_PLACEMENT = {
   // is the `Boss`/`run.phase` state folded at steps 2–3"*. Its `regionIndex` is
   // `02` §7.4 step 3's fourth run sub-field — `R-13`'s region index — and it is
   // folded **here**, from its single owner: `RunState.regionIndex` was a second
-  // copy of this number and was deleted (M5 T7), so the design's four step-3
+  // copy of this number and was deleted, so the design's four step-3
   // sub-fields are four still, and no number is folded twice.
   stage: {
     hashed: true,
@@ -276,8 +276,8 @@ export const WORLD_FIELD_PLACEMENT = {
   handles: {
     hashed: false,
     excluded:
-      "handle index/generation table. Deliberately not a hash input, and Q-21 is now CLOSED " +
-      "as 'do not fold' against the design, not left as an open blind spot: R-16.5 enumerates " +
+      "handle index/generation table. Deliberately not a hash input: the decision is " +
+      "'do not fold', not an open blind spot. R-16.5 enumerates " +
       "the hash inputs (tick, =hashed store fields, run state, level/XP, RNG streams) and " +
       "`handles` is not among them; 02 §7.4's authoritative =hashed table lists 21 stores and " +
       "omits it; 02 §7.4's placement note explicitly declines to add a sixth step; and R-16.7 " +
@@ -287,8 +287,7 @@ export const WORLD_FIELD_PLACEMENT = {
       "store rows. RESIDUAL (recorded, not hidden): this holds only while the free-list is " +
       "deterministic — a system releasing entities in non-deterministic order could diverge " +
       "generations with every store row identical, and the hash would not notice. Guarded by " +
-      "the free-list invariant + LIFO-order tests, not by the hash. See docs/plans/" +
-      "M0.5-followups.md Q-21.",
+      "the free-list invariant + LIFO-order tests, not by the hash.",
   },
   rng: {
     hashed: true,
@@ -313,7 +312,7 @@ export const WORLD_FIELD_PLACEMENT = {
     step: "step4-progression",
     // Folded by `stateHash`'s own step-4 block, not by `foldWorldStep`: the row
     // is a `RunProgression`, whose hashed leaves are enumerated and folded through
-    // `RUN_PROGRESSION_PLACEMENT` (`04` §1672; task 54). No declared paths here,
+    // `RUN_PROGRESSION_PLACEMENT` (`04` §12). No declared paths here,
     // mirroring `stores` — the sub-fields' own manifest is the fold input.
     paths: [],
   },
@@ -322,7 +321,7 @@ export const WORLD_FIELD_PLACEMENT = {
     step: "step4-abilities",
     // The run's ability slot arrays (`world.slots`, `04` §5.3). Folded by
     // `stateHash`'s own step-4-abilities block, not by `foldWorldStep`: the row is
-    // an `AbilitySlots | null`, and `04` §1672 groups the slot arrays with the
+    // an `AbilitySlots | null`, and `04` §12 groups the slot arrays with the
     // applied-count map (folded at step 4), so this folds at the step-4 tail. The
     // slots themselves are `AbilityInstance`s, whose slot-index order (`R-5.5`)
     // the fold walks explicitly. No declared paths, mirroring `progression`.
@@ -342,7 +341,7 @@ export type ClassifiedWorldField = keyof typeof WORLD_FIELD_PLACEMENT;
 /**
  * The explicit fold order for `WORLD_FIELD_PLACEMENT`: the `World` member names
  * `foldWorldStep` visits, **as a literal array, never
- * `Object.keys(WORLD_FIELD_PLACEMENT)`** (task 55, Fix 3; `AGENTS.md` §4). It
+ * `Object.keys(WORLD_FIELD_PLACEMENT)`** (`AGENTS.md` §4). It
  * reproduces the manifest's declaration order, so hashes are unchanged.
  */
 export const WORLD_FIELD_FOLD_ORDER = [
@@ -377,9 +376,8 @@ export const WORLD_FIELD_ORDER_COMPLETE: WorldFieldOrderIsComplete = true;
  * `02` §2.2's `run` member): the path tail the fold reads, or an explicit
  * exclusion with its reason. The `world.run` member is folded by the path list in
  * {@link WORLD_FIELD_PLACEMENT}.`run.paths`, which is a set of **path strings** —
- * so before task 56 a field added to `RunState` was invisible to both the fold and
- * the build (the second falsification: reviewer 99 added a public field to
- * `RunState` and neither `typecheck` nor the coverage test moved). This manifest
+ * so a field added to `RunState` would be invisible to both the fold and the
+ * build (neither `typecheck` nor the coverage test would move). This manifest
  * keys each field by the record type, so a new field is a **compile error** until
  * it is classified.
  */
@@ -390,13 +388,13 @@ export type RunStateFieldPlacement =
 /**
  * The `=hashed` decision for every field of `RunState`, **exhaustively**
  * (`satisfies Record<keyof RunState, ...>`) — the compile-time guard that closes
- * the `RunState` projection (task 56). `phase`, `runTimeS` and `outcome` are the
+ * the `RunState` projection. `phase`, `runTimeS` and `outcome` are the
  * `R-16.5` step-3 run sub-fields this row owns; `runSeed` is the seeded RNG origin
  * (`R-1.2`), consumed at run start and not re-derived state, so it is excluded —
  * the design's step-3 list names four sub-fields, not five (`14` §6: it is
  * reproduced from the tape, not hashed).
  *
- * **`regionIndex` is no longer a `RunState` field (M5 T7).** `02` §7.4 step 3's
+ * **`regionIndex` is no longer a `RunState` field.** `02` §7.4 step 3's
  * fourth sub-field — `regionIndex` (`R-13`) — is still folded, and folded exactly
  * once: it is `StageFsm.regionIndex`, the stage machine's own index, folded at
  * `WORLD_FIELD_PLACEMENT.stage`. The `RunState` copy held the same number, was
@@ -451,7 +449,7 @@ type RunStatePathTail = PathTail<(typeof WORLD_FIELD_PLACEMENT)["run"]["paths"][
  *
  * **The set is a named literal, not an escape hatch.** `regionIndex` is `R-13`'s
  * region index, and its owner is `StageFsm` — `RunState`'s copy was a duplicate
- * and was deleted (M5 T7). The design still names the field as a step-3 run
+ * and was deleted. The design still names the field as a step-3 run
  * sub-field, so the manifest keeps the path and resolves its *value* through
  * `run`'s reader, from the owner. Declaring it here — rather than widening the
  * equality check — keeps the check load-bearing: adding a `run.paths` entry with
@@ -517,14 +515,11 @@ export type RunProgressionFieldPlacement =
  * guard for the progression row: a field added to `RunProgression` without a
  * decision here is a **type error**, and `stateHash` folds by walking this map,
  * so a `hashed: true` entry cannot be left unfolded — classification and folding
- * are the same object (task 54, the `WORLD_FIELD_PLACEMENT` pattern applied one
- * level down; `04` §1672 groups this row with the fold's step 4).
+ * are the same object (the `WORLD_FIELD_PLACEMENT` pattern applied one level
+ * down; `04` groups this row with the fold's step 4).
  *
  * **Why these fields are hashed (`AGENTS.md` §4: "any value that differs between
- * two runs of the same seed is a defect").** `level`, `xpTotal`, `appliedCounts`
- * were folded by task 48. Task 51 then added `modifiers`, `appliedSelections`
- * and `nextModifierId` to this row, and the hash could not see them — the fourth
- * instance of the side-channel defect (T48, T49, T50, then this). Every field
+ * two runs of the same seed is a defect").**  Every field
  * below is run state that decides a future tick, so every one is folded:
  *
  * - `level` (`R-9.6`) — the threshold table is indexed by it.
@@ -538,7 +533,7 @@ export type RunProgressionFieldPlacement =
  * - `pendingLevelUpSelection` (`R-9.8`) — read at LU_APPLY to decide which upgrade is
  *   applied, so its divergence changes the build on the next tick.
  * - `appliedCounts` (`R-10.11`) — the per-run applied-count map whose caps gate
- *   future offers (folded by task 48).
+ *   future offers (folded by the `world.run` path list).
  * - `appliedSelections` (`R-10.11`) — the idempotence key: it decides which
  *   selection ids are rejected, so it changes which upgrades can be applied.
  * - `modifiers` (`R-10.7`) — the in-run stat modifiers `recomputeStatBlock` folds
@@ -588,11 +583,11 @@ export const RUN_PROGRESSION_PLACEMENT = {
   appliedCounts: {
     hashed: true,
     // Field-wise from APPLIED_COUNT_FOLD, keyed by AppliedUpgradeCount, so a new
-    // field on the entry is a compile error until classified (task 55, Fix 2).
+    // field on the entry is a compile error until classified.
     reader: (run: RunProgression) =>
       run.appliedCounts.flatMap((entry) => foldRecordFields(entry, APPLIED_COUNT_FOLD)),
   },
-  // Verdict (Fix 2 enumeration): `appliedSelections` is a `number[]` — a
+  // Verdict (enumeration): `appliedSelections` is a `number[]` — a
   // primitive array, not a record folded field-by-field. There is no inner field
   // to add, so no manifest is needed; the array is folded directly (step 4).
   appliedSelections: { hashed: true, reader: (run: RunProgression) => run.appliedSelections },
@@ -600,8 +595,7 @@ export const RUN_PROGRESSION_PLACEMENT = {
     hashed: true,
     // Field-wise from STAT_MODIFIER_FOLD, keyed by StatModifier. The fold order
     // is the manifest's explicit tuple, not a hand-written list — a field added
-    // to StatModifier is a compile error until classified (task 55, Fix 2; the
-    // defect reviewer 98 found: probe98a was invisible to the old list).
+    // to StatModifier is a compile error until classified.
     reader: (run: RunProgression) =>
       run.modifiers.flatMap((m) => foldRecordFields(m, STAT_MODIFIER_FOLD)),
   },
@@ -612,7 +606,7 @@ export const RUN_PROGRESSION_PLACEMENT = {
   essenceEarned: { hashed: true, reader: (run: RunProgression) => run.essenceEarned },
   orbs: {
     hashed: true,
-    // Field-wise from ORB_FOLD, keyed by OrbState (task 55, Fix 2).
+    // Field-wise from ORB_FOLD, keyed by OrbState.
     reader: (run: RunProgression) => run.orbs.flatMap((orb) => foldRecordFields(orb, ORB_FOLD)),
   },
   playerX: { hashed: true, reader: (run: RunProgression) => run.playerX },
@@ -639,16 +633,15 @@ export type HashedRunProgressionField = {
 /**
  * The explicit fold order for `world.progression`: the field names
  * `stateHash`'s step-4 block folds, **as a literal array, never
- * `Object.keys(RUN_PROGRESSION_PLACEMENT)`** (task 55, Fix 3; `AGENTS.md` §4 bans
- * object-key order as a gameplay input). The previous fold iterated the manifest's
- * own key order — stable only because the manifest is a module-level literal
- * written in order, which is a property of *how the file is written*, not of the
- * code. This array is the order, and it is frozen by `RUN_PROGRESSION_ORDER_COMPLETE`.
+ * `Object.keys(RUN_PROGRESSION_PLACEMENT)`** (`AGENTS.md` §4 bans
+ * object-key order as a gameplay input). Iterating the manifest's own key order
+ * would be stable only because the manifest is a module-level literal written in
+ * order, which is a property of *how the file is written*, not of the code. This array is the order, and it is frozen by `RUN_PROGRESSION_ORDER_COMPLETE`.
  *
  * The order is the design's fold order (level, XP, the level-up FSM, the
  * applied/modifier state, the banished set and budgets, the orbs, the player
- * mirror). It reproduces the manifest's declaration order, so the existing
- * `R-16.5` hash values are unchanged by this task (golden tape stable).
+ * mirror). It reproduces the manifest's declaration order, so the `R-16.5` hash
+ * values do not depend on how the manifest is written (golden tape stable).
  */
 export const RUN_PROGRESSION_FOLD_ORDER = [
   "level",
@@ -710,7 +703,7 @@ export type AbilitySlotsFieldPlacement =
  * left unfolded.
  *
  * All three are folded: each holds live `AbilityInstance`s whose level,
- * evolved flag and persisted cooldown decide the next cast (`04` §1672).
+ * evolved flag and persisted cooldown decide the next cast (`04` §12).
  */
 export const ABILITY_SLOTS_PLACEMENT = {
   active: { hashed: true, fold: "slot-array" },
@@ -736,7 +729,7 @@ export type HashedAbilitySlotsField = {
 /**
  * The explicit fold order for `ABILITY_SLOTS_PLACEMENT`: the slot-layout field
  * names the step-4-abilities block folds, **as a literal array, never
- * `Object.keys(ABILITY_SLOTS_PLACEMENT)`** (task 55, Fix 3; `AGENTS.md` §4). It
+ * `Object.keys(ABILITY_SLOTS_PLACEMENT)`** (`AGENTS.md` §4). It
  * reproduces the manifest's declaration order (active, passive, ultimate), so
  * hashes are unchanged.
  */
@@ -766,7 +759,7 @@ export function hashedFieldsFor(store: StoreName): readonly string[] {
  * while the store's own rows use implementation names, plus the one mapping
  * between them (`AGENTS.md` §1: the owner wins, the consumer conforms).
  *
- * **Why this exists (M5-T8, F1 end-to-end).** `02` §4.4 declares the `Boss` row's
+ * **Why this exists (end-to-end).** `02` §4.4 declares the `Boss` row's
  * hash-relevant members as *"`phaseFsm` state, `phaseIndex`, `moveIndex`,
  * `telegraphPhase`"* — design words — and `HASHED_FIELDS.Boss` repeats them,
  * because `02` owns that spelling and the manifest must not paraphrase it.

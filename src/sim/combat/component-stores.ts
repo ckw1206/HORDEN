@@ -4,18 +4,16 @@
  * (`02` §2.2's `stores` row, §4.4; `02` line 745: "`read` returns typed views
  * over **the same SoA stores the systems use**").
  *
- * **Why this module exists.** Before task 28 the three M2 combat stores lived in
- * per-system `WeakMap`s and `world.stores.byName` was constructed empty in
- * production. The `R-16.5` fold iterates `HASH_STORE_ORDER` and reads
+ * **Why this module exists.** Per-system `WeakMap`s would leave
+ * `world.stores.byName` empty in production. The `R-16.5` fold iterates `HASH_STORE_ORDER` and reads
  * `world.stores.byName`, so it folded **zero** component state: two runs could
  * diverge in any combat store and the hash would not notice (`02` §7.4's "a store
  * that affects a future tick but is not hashed lets two runs diverge while the
  * replay test still passes"). Here the world owns the one store set and every
  * system reaches the same instances through it.
  *
- * **Scope.** The stores M2 owns are built here — `Health` (task 22),
- * `Projectile` (task 25) and `StatusEffects` (task 24) — plus `Summon`, added by
- * M3 task 50 (`R-5.16`; `02` §4.4 declares it here rather than in `sim/abilities`,
+ * **Scope.** The stores M2 owns are built here — `Health`,
+ * `Projectile` and `StatusEffects` — plus `Summon` (`R-5.16`; `02` §4.4 declares it here rather than in `sim/abilities`,
  * so its state is in `world.stores.byName` and the `R-16.5` hash folds it). The
  * remaining 17 stores belong to later milestones; they are added by extending
  * this map, without changing the mechanism (`AGENTS.md` §5: do not implement
@@ -37,11 +35,11 @@ import { SummonStore } from "./summon-store";
 // `sim/boss` never imports this module — so it creates no cycle; `BossStore`
 // itself imports only `sim/boss/*` and `core/ecs` leaves.
 import { BossStore } from "../boss/boss-store";
-// M6 B2: the `Enemy` store `02` §4.4 declares. Declared beside the other stores
+// The `Enemy` store `02` §4.4 declares. Declared beside the other stores
 // this subtree owns; its writer is `sim/spawn`'s drain, which imports the store
 // through `world.stores.byName` rather than through this module.
 import { EnemyStore } from "./enemy-store";
-// M6-CAPABILITY: the `Player` store `02` §4.4 declares. Declared beside the other
+// The `Player` store `02` §4.4 declares. Declared beside the other
 // stores this subtree owns; its writer is `sim/player/player-entity`, which reads
 // the store through `world.stores.byName` rather than through this module.
 import { PlayerStore } from "./player-store";
@@ -57,7 +55,7 @@ import type { HashStoreName } from "../hash/store-order";
 
 /**
  * How a store in `world.stores.byName` is keyed, which decides whether freeing
- * an entity slot must release it (T38 Fix 2's per-store enumeration).
+ * an entity slot must release it ('s per-store enumeration).
  *
  * - `"entity-index"` — keyed by entity **slot index**. A freed slot is recycled
  *   to the next occupant at the same index, so the store **must** be released on
@@ -72,7 +70,7 @@ import type { HashStoreName } from "../hash/store-order";
  * `"entity-index"` entries must equal {@link PER_ENTITY_STORES} (checked by
  * `tests/unit/combat/status-despawn-lifecycle.test.ts`). Adding a store to the
  * world therefore forces a conscious classification — the "path added later
- * without a release" this task exists to catch.
+ * without a release" the lifecycle test exists to catch.
  */
 export type StoreKeying = "entity-index" | "pool-slot" | "transient";
 
@@ -82,15 +80,15 @@ export const M2_STORE_KEYING = {
   StatusEffects: "entity-index",
   Projectile: "pool-slot",
   Summon: "entity-index",
-  // M5-T8 (F1): the `Boss` store `02` §4.4 declares and §7.4.1 marks `=hashed`.
+  // The `Boss` store `02` §4.4 declares and §7.4.1 marks `=hashed`.
   // Handle-keyed by design (AoS), which is why its release compares the handle
   // generation (`BossStore.remove`) rather than a bare slot index.
   Boss: "entity-index",
-  // M6 B2: the `Enemy` store `02` §4.4 declares and §7.4.1 marks `=hashed`.
+  // The `Enemy` store `02` §4.4 declares and §7.4.1 marks `=hashed`.
   // Entity-index keyed, so a freed slot must release it or a recycled slot
   // inherits the dead enemy's archetype/tier and the AI steers the wrong creature.
   Enemy: "entity-index",
-  // M6-CAPABILITY: the `Player` store `02` §4.4 declares and §7.4.1 marks
+  // The `Player` store `02` §4.4 declares and §7.4.1 marks
   // `=hashed`. Entity-index keyed for the same mechanism reason as `Enemy`: a
   // recycled slot must not inherit the player's controller/dash state.
   Player: "entity-index",
@@ -108,11 +106,11 @@ export const M2_STORE_KEYING = {
 } as const satisfies Record<string, StoreKeying>;
 
 /**
- * **Task 50 Part 2 — the omission is a compile error, not a test failure.** A
+ * **The omission is a compile error, not a test failure.** A
  * store built into `world.stores.byName` but absent from `HASH_STORE_ORDER`
  * would never be looked up by the `R-16.5` fold (`stateHash` walks
  * `HASH_STORE_ORDER`), so its `=hashed` state would be a hash blind spot — the
- * third instance of the M3 side-channel defect this task closes. The conditional
+ * side-channel defect this compile-time check closes. The conditional
  * below resolves to `true` only while **every** key of {@link M2_STORE_KEYING}
  * is a member of the fold order's element union ({@link HashStoreName}); add a
  * store to `M2_STORE_KEYING` that is not in `HASH_STORE_ORDER` and the
@@ -164,8 +162,7 @@ export interface PerEntityStore {
  * - `StatusEffects` (`StatusStore`, `R-8.1`): index-keyed; T34's leak — a
  *   recycled slot inherited Burn/Poison/Slow.
  * - `Summon` (`SummonStore`, `R-5.16`): index-keyed; a recycled slot would
- *   inherit the dead summon's `ownerHandle`/`purpose`/lifetime (task 50 — the
- *   third instance of the M3 side-channel defect, closed).
+ *   inherit the dead summon's `ownerHandle`/`purpose`/lifetime.
  *
  * `Projectile` is **not** here: it is keyed by projectile-pool slot, not entity
  * index, and is released through `ProjectileStore.despawn` on the projectile's
@@ -192,7 +189,7 @@ export const PER_ENTITY_STORES: readonly PerEntityStore[] = [
     },
   },
   {
-    // M5-T8 (F1): the boss encounter bound to a slot must be released when the
+    // The boss encounter bound to a slot must be released when the
     // slot frees, or a recycled slot inherits the dead boss's FSM and the hash
     // reports a boss that is no longer there.
     name: "Boss",
@@ -201,7 +198,7 @@ export const PER_ENTITY_STORES: readonly PerEntityStore[] = [
     },
   },
   {
-    // M6 B2: the `Enemy` row is entity-index keyed, so a recycled slot would
+    // The `Enemy` row is entity-index keyed, so a recycled slot would
     // inherit the dead enemy's archetype, faction, anchor and tier — and the AI
     // and targeting rows would then steer and target the wrong creature.
     name: "Enemy",
@@ -210,7 +207,7 @@ export const PER_ENTITY_STORES: readonly PerEntityStore[] = [
     },
   },
   {
-    // M6-CAPABILITY: the `Player` row is entity-index keyed, so a recycled slot
+    // The `Player` row is entity-index keyed, so a recycled slot
     // would inherit the player's controller/dash state. The player's own slot is
     // never freed in a live run; the row exists because the mechanism — not the
     // current caller — is what makes a freed slot safe (`R-7.7`, `R-8.1`).
@@ -257,7 +254,7 @@ export function releaseEntityStores(host: StoreHost, handle: EntityHandle): void
 }
 
 /**
- * The {@link StoreRelease} a world's `EntityTable` is constructed with (T40): it
+ * The {@link StoreRelease} a world's `EntityTable` is constructed with: it
  * releases every per-entity store ({@link releaseEntityStores}) and is run by
  * `EntityTable.free` itself, so freeing a slot **is** releasing. The world is
  * read lazily — the table is built while the world is still being assembled, but
@@ -270,8 +267,8 @@ export function storeReleaseForWorld(getWorld: () => StoreHost): StoreRelease {
 /**
  * Build the M2 component stores keyed by their `02` §4.4 name. The systems read
  * these instances through `world.stores.byName` and the `R-16.5` fold reads the
- * same instances, so no component store is invisible to the hash (task 28;
- * `02` line 745).
+ * same instances, so no component store is invisible to the hash
+ * (`02` §7.4).
  */
 export function createM2ComponentStores(): Map<string, unknown> {
   return new Map<string, unknown>([
@@ -279,49 +276,36 @@ export function createM2ComponentStores(): Map<string, unknown> {
     ["Projectile", new ProjectileStore()],
     ["StatusEffects", new StatusStore()],
     ["Summon", new SummonStore()],
-    // M5-T8 (F1): the `Boss` store. Before this, `Boss` was declared `=hashed`
-    // in `HASHED_FIELDS` and named in `HASH_STORE_ORDER` while **no store
-    // existed**, and `stateHash` skipped the missing store silently — so a
-    // whole-run `R-16.5` hash covered none of the boss FSM, and an M5 Classic run
-    // (which ends at the final boss) hashed as if the boss were not there.
+    // The `Boss` store: declared `=hashed` in `HASHED_FIELDS` and named in
+    // `HASH_STORE_ORDER`, so it must exist for a whole-run `R-16.5` hash to
+    // cover the boss FSM (a Classic run ends at the final boss).
     ["Boss", new BossStore()],
-    // M6 B2: the `Enemy` store. Before this, `Enemy` was declared `=hashed` in
-    // `HASHED_FIELDS` and named in `HASH_STORE_ORDER` while **no store existed**
-    // and no writer existed either (`store-construction.ts` classified it `owed`
-    // with "R-11.14 unreachable, F2"). The spawn drain is that writer; with the
-    // store built, the fold covers the archetype, faction, anchor and tier the AI,
-    // targeting and cull rows read on future ticks.
+    // The `Enemy` store: declared `=hashed` in `HASHED_FIELDS` and named in
+    // `HASH_STORE_ORDER`. The spawn drain is its writer; the fold covers the
+    // archetype, faction, anchor and tier the AI, targeting and cull rows read on
+    // future ticks.
     ["Enemy", new EnemyStore()],
-    // M7: the `Target` store. Before this, `Target` was declared `=hashed` in
-    // `HASHED_FIELDS` and named in `HASH_STORE_ORDER` while **no store existed** —
-    // `store-construction.ts` classified it `owed` with "AI think cadence — no
-    // writer yet", and `stateHash` **skips a missing store silently**, so nothing
-    // failed. The reason had expired: `TargetingSystem` (order 600) writes it and
-    // `sim/abilities` fills the `sim.targetRequests` channel it drains. Without the
-    // store, `writeTarget` returned early on `undefined`, so the targeting pass
-    // computed a correct target and **discarded it every tick**, and
-    // `AbilitySystem`'s `hasResolvedTarget` reported no target forever. Measured:
-    // `targetRequests.length` 0 → 1 with zero projectiles spawned, because the
-    // answer was thrown away between the two.
+    // The `Target` store: declared `=hashed` in `HASHED_FIELDS` and named in
+    // `HASH_STORE_ORDER`. `stateHash` **skips a missing store silently**, so the
+    // store must exist. `TargetingSystem` (order 600) writes it and
+    // `sim/abilities` fills the `sim.targetRequests` channel it drains. Without
+    // the store, `writeTarget` would return early on `undefined`, so the
+    // targeting pass would **discard every target it computes**, and
+    // `AbilitySystem`'s `hasResolvedTarget` would report no target forever.
     ["Target", new TargetStore()],
-    // M6-CAPABILITY: the `Player` store. Before this, `Player` was declared
-    // `=hashed` in `HASHED_FIELDS` and named in `HASH_STORE_ORDER` while **no
-    // store existed** and no writer existed either (`store-construction.ts`
-    // classified it `owed` with "entity system — no writer yet"). The player
-    // entity bootstrap is that writer; with the store built, the fold covers the
-    // controller/dash/coyote/buffer state the movement path reads on future ticks.
+    // The `Player` store: declared `=hashed` in `HASHED_FIELDS` and named in
+    // `HASH_STORE_ORDER`. The player entity bootstrap is its writer; the fold
+    // covers the controller/dash/coyote/buffer state the movement path reads on
+    // future ticks.
     ["Player", new PlayerStore()],
-    // task-15 Seam 1: the `Transform` store. Before this, `Transform` was declared
-    // `=hashed` in `HASHED_FIELDS` (`["pos","rotY"]`) and named in
-    // `HASH_STORE_ORDER` while **no store existed** and no writer existed either
-    // (`store-construction.ts` classified it `owed` with "entity system — no writer
-    // yet"). The spawn drain and the player bootstrap are those writers; with the
-    // store built, the fold covers the position and rotation that drive movement,
+    // The `Transform` store: declared `=hashed` in `HASHED_FIELDS` and named in
+    // `HASH_STORE_ORDER`. The spawn drain and the player bootstrap are its
+    // writers; the fold covers the position and rotation that drive movement,
     // collision and targeting on future ticks (`02` §7.4.1's `=hashed` reason).
     //
     // Seam 1 of three: with this store present the AI-record count is **still 0**,
     // because `attachEnemy` has no production caller. This comment does not claim
-    // otherwise (`M7-KICKOFF` §2).
+    // otherwise.
     ["Transform", new TransformStore()],
   ]);
 }

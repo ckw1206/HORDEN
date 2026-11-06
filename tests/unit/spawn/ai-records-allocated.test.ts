@@ -1,37 +1,25 @@
 /**
- * `task-15` Seam 2 — **the acceptance test**: every live enemy has an AI record
- * (`15` §5 M4's T4; `06` §3.1).
+ * **the acceptance test**: every live enemy has an AI record
+ * (`15` §5; `06` §3.1).
  *
- * **The property, in the coordinator's own words (`M7-KICKOFF.md` §2).**
+ * **The property.**
  *
  * ```
  * aiRecordsFor(world).filter(Boolean).length === live enemy count
  * ```
  *
- * **This file did not exist before Seam 2, and the claim that it did was wrong.**
- * `M6-handoff.md` §7 says *"the acceptance test already exists"*;
- * `grep -rn "AI records allocated" tests/` returned **no matches**. The M6 figure
- * came from a scratch probe during that session, not from a committed assertion —
- * so nothing in the tree could have caught the seam, and a test that does not
- * exist cannot enforce an order. M7's kickoff corrected this and required the test
- * to be written **as part of Seam 2**.
- *
- * **What the seam was.** `attachEnemy` (`enemy-movement-system.ts:143`) is the
- * **only** path to `createAiRecord` (`:153`). At M7's base `08a3db8`,
- * `grep -rn "attachEnemy" src/ --include=*.ts | grep -v "enemy-movement-system.ts:143"`
- * returned **no output** — its only caller was
- * `tests/unit/spawn/enemy-movement.test.ts`. So a run spawned enemies, gave them
- * `Enemy` and `Health` rows, and **never created an AI record for one of them**:
- * the population and the AI registry disagreed by the whole population. The
- * measured pair at base was **10 live enemies / 0 AI records**; it is **10 / 10**
- * after the drain's append.
+ * **What it protects.** `attachEnemy` (`enemy-movement-system.ts`) is the
+ * **only** path to `createAiRecord`, so the drain must call it for every spawn.
+ * Without that call a run spawns enemies, gives them `Enemy` and `Health` rows,
+ * and never creates an AI record for any of them: the population and the AI
+ * registry disagree by the whole population (10 live enemies / 0 AI records).
+ * With the drain's append it is 10 / 10.
  *
  * **Why the count is a real property and not a tautology.** Two independent
  * sources have to agree: the `Enemy` store's `slots()` (written by the drain's
  * `Enemy` row) and the AI registry's sparse array (`sim/ai`, written only by
  * `attachEnemy`). Nothing in the drain derives one from the other, so a caller
- * that forgets `attachEnemy` — which is exactly what every caller did until this
- * change — makes them disagree. That is what the **counterfactual control** below
+ * that forgets `attachEnemy` makes them disagree. That is what the **counterfactual control** below
  * demonstrates rather than asserts in prose.
  */
 
@@ -100,7 +88,7 @@ describe("task-15 Seam 2 — every live enemy has an AI record", () => {
       0,
     );
 
-    // The acceptance property (`M7-KICKOFF.md` §2), verbatim.
+    // The acceptance property verbatim.
     expect(records, "aiRecordsFor(world).filter(Boolean).length === live enemy count").toBe(live);
   });
 

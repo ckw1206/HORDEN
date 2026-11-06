@@ -1,7 +1,7 @@
 /**
  * `sim/ecs/pools` — the object-pool mechanism and reset-on-acquire contract
  * (`13` §5.1/§5.2; `02` §13 maps `sim/ecs/pools/registry.ts` and its `reset()`
- * here; `15` §5 M1 T7). L2.
+ * here). L2.
  *
  * The contract, verbatim from `13` §5.1:
  *

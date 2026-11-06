@@ -10,8 +10,7 @@
  * constants therefore live at L1, where both the records (`content/bosses/**`)
  * and the FSM (`sim/boss/**`) can read them downward.
  *
- * This mirrors the precedent `content/enemies/constants.ts` set at M4 T1–T3 for
- * the same structural reason.
+ * This mirrors `content/enemies/constants.ts`, for the same structural reason.
  *
  * **Not here:** anything a record does not need and no `sim` module reads from
  * L1. Each constant below is listed with the consumer that makes it necessary;

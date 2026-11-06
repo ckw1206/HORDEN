@@ -127,7 +127,7 @@ function isFiniteNumber(value: number): boolean {
  *
  * Pushes every failure it finds; it never stops at the first, and it never
  * throws. A record that produces no issue is safe for the sim to trust
- * unconditionally (`11` §2.3).
+ * unconditionally (`11` §2 (11.2.3)).
  *
  * @param source the record and the file it came from, so a diagnostic can name
  *   both (`AGENTS.md` §4).
@@ -329,7 +329,7 @@ export function validateHazardCatalog(sources: readonly HazardSource[]): HazardC
 
 /**
  * Assert a hazard catalogue is valid, throwing a named, multi-line diagnostic
- * when it is not (`11` §2.2: *"Invalid content fails fast and loudly… naming the
+ * when it is not (`11` §2 (11.2.2): *"Invalid content fails fast and loudly… naming the
  * record id, the field path… and the offending value"*).
  *
  * The thrown message names every failure at once rather than only the first,

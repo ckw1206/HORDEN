@@ -182,7 +182,7 @@ export class AbilityInstance {
    *
    * This is the **only** decrementing path, and it never allocates. The run
    * calls it only while the session is `RUN_ACTIVE` or `BOSS_INTRO` (`R-14.3`);
-   * that phase gate is the firing path's (M3 T42), not this method's, so the
+   * that phase gate is the firing path's, not this method's, so the
    * method itself is phase-agnostic and has no wall-clock dependency.
    */
   tickCooldown(): void {
@@ -202,7 +202,7 @@ export class AbilityInstance {
 
   /**
    * `R-5.17`/`R-5.3` — anchor the cooldown at the trigger's cadence, the state a
-   * fire leaves behind. M3 T42's firing path is the caller.
+   * fire leaves behind. The firing path is the caller.
    */
   startCooldown(): void {
     this.#cooldownRemainingTicks = this.cadenceTicks;

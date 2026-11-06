@@ -25,7 +25,15 @@ export default defineConfig({
     //    They are the previous tree's tests running against *this* checkout, which is
     //    both meaningless and actively misleading (their failures are reported as
     //    ours). It was already in `.gitignore`; ignoring a path does not stop vitest.
-    exclude: [...configDefaults.exclude, "tests/browser/**", ".agents/**", ".pnpm-store/**"],
+    exclude: [
+      ...configDefaults.exclude,
+      "tests/browser/**",
+      ".agents/**",
+      ".pnpm-store/**",
+      // Spawns `pnpm feel` and needs a real headless Chromium; run it with
+      // `pnpm run test:feel` (vitest.feel.config.ts).
+      "tests/unit/app/feel-exit.test.ts",
+    ],
     // **`testTimeout` is raised at M7, and the reasoning matters more than the number.**
     //
     // Vitest's default is 5 s, which is a *wall-clock* budget for a test whose

@@ -1,7 +1,7 @@
 /**
  * `R-16.4` / `R-12.6` / `06` §10.2–§10.4 — the move scheduler's eligibility, its
  * **single** weighted draw, its ascending-id walk and the binding telegraph rule
- * (`15` §5 M4's T13).
+ * (`15` §5 M4's).
  *
  * The determinism properties asserted here are the ones `06` §10.3 names
  * verbatim: *"The scheduler makes exactly one draw per move selection from

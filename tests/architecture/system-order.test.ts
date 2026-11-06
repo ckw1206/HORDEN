@@ -11,8 +11,8 @@
  *
  * **What it holds, and why each half is needed.** `02` §5.2 requires order keys to
  * be unique and the execution order total; `02` §5.3 fixes each system's *rank*
- * (the order relation), and `M6 B1` recorded `PlayerMovementSystem`'s integer key
- * as `100` because rank 3 must sit strictly between `RunTimer` (50) and
+ * (the order relation), and `PlayerMovementSystem`'s integer key
+ * is `100` because rank 3 must sit strictly between `RunTimer` (50) and
  * `EnemyAISystem` (200). The rank relations are asserted against the **live**
  * neighbour keys rather than against the literal `50`/`200` alone, so a future
  * renumber of a neighbour fails here with a readable message instead of leaving a
@@ -77,7 +77,7 @@ describe("production REGISTRY — order keys are unique and the sequence is tota
   });
 });
 
-describe("B1 — PlayerMovementSystem sits at rank 3 and ticks only in RUN_ACTIVE", () => {
+describe("PlayerMovementSystem sits at rank 3 and ticks only in RUN_ACTIVE", () => {
   it("carries order 100, strictly between its two ranked neighbours", () => {
     const movement = system("PlayerMovementSystem");
     expect(movement.order).toBe(100);
@@ -100,7 +100,7 @@ describe("B1 — PlayerMovementSystem sits at rank 3 and ticks only in RUN_ACTIV
   });
 
   it("runs BEFORE StageSystem, so a gate is measured against this tick's position", () => {
-    // `StageSystem` is the reader that made B1 observable: its `R-1.9` portal and
+    // `StageSystem` is a reader of the player position: its `R-1.9` portal and
     // `R-13.6` final-gate tests both take the player position.
     const movement = system("PlayerMovementSystem");
     const stage = system("StageSystem");

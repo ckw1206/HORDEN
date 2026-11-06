@@ -1,5 +1,5 @@
 /**
- * T2 purchase (§8.1; 05 §9.4 `:653`; §11.4) through the service. Both
+ * T2 purchase (§8.1; 05 §9.4; §11.4) through the service. Both
  * directions per refusal: `maxed` and `insufficient` write NOTHING and emit
  * NOTHING (05 §9.4 — the refusal is silent at the durable layer; the notice
  * surface is `08`'s), and `ok` writes once and emits the exact

@@ -1,6 +1,6 @@
 /**
  * `sim/boss/boss-move-scheduler` — the boss attack scheduler (`06` §10.2, §10.3;
- * `R-12.4`, `R-12.6`, `R-16.4`; L2, `15` §5 M4's T13).
+ * `R-12.4`, `R-12.6`, `R-16.4`; L2, `15` §5).
  *
  * **The algorithm, verbatim from `06` §10.2.** *"`BossMoveScheduler` runs inside
  * `ACTIVE`: (1) On entering a phase (or after a move's recovery ends), build the

@@ -31,9 +31,8 @@
  * `01`'s number and `content/balance` has not grown it)"*. The right fix is
  * `content/balance` (or a dedicated L0/L1 constants module) owning all of `01` §4,
  * with `render` importing downward; that is a cross-cutting change to a shared
- * artifact this task does not own (`AGENTS.md` §1: one owner, resolved in one
- * pass). It is raised in the task report as a hand-off rather than resolved
- * unilaterally here.
+ * artifact this module does not own (`AGENTS.md` §1: one owner, resolved in one
+ * pass), so it is left to that owner rather than resolved unilaterally here.
  */
 
 /** Degrees to radians, by the rulebook's own conversion. PI/180 is exact. */

@@ -1,6 +1,6 @@
 /**
  * Status container tests — stacking, eviction and expiry (`R-8.1`, `R-8.3`,
- * `R-8.4`, `R-8.6`; task 24). Every test name contains the `R-*` it asserts
+ * `R-8.4`, `R-8.6`). Every test name contains the `R-*` it asserts
  * (`15` §5: a test that cites no rule ID is not a rule test).
  *
  * The max-stack rows are the discriminator (requirement 1): Burn evicts the

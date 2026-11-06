@@ -24,13 +24,13 @@ import { decodePngStats } from "./png-decode";
  * asserts the same metric collapses to **one colour and zero** non-background
  * pixels. A threshold a blank render also passed would be the defect.
  *
- * The PNG is written to **`docs/evidence/M2/`**, a committed path (`14` §15):
- * the previous `artifacts/` target is gitignored scratch.
+ * The PNG is written to **`test-results/evidence/M2/`** (gitignored build
+ * output, `14` §15).
  *
- * The grep tag `@M2` is what `pnpm run test:browser -- --grep "@M2"` selects.
+ * The grep tag `@M2` is what `pnpm exec playwright test --grep "@M2"` selects.
  */
 
-const EVIDENCE = resolve(dirname(fileURLToPath(import.meta.url)), "../../docs/evidence/M2");
+const EVIDENCE = resolve(dirname(fileURLToPath(import.meta.url)), "../../test-results/evidence/M2");
 const SCRATCH = resolve(dirname(fileURLToPath(import.meta.url)), "../../artifacts/playtest");
 
 /** The lab canvas's cleared colour, `gl.clearColor(0.05,0.06,0.09,1)` → (13,15,23). */

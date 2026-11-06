@@ -5,9 +5,9 @@
  * and the browser spec can assert a decoded pixel against them without a canvas.
  *
  * **Why this declares its own palette rather than importing the lab's.** The lab's
- * `PALETTE` (`render/harness/lab-renderer.ts:45`) is explicitly *"the palette's
- * single declaration site"* (`AGENTS.md` §1), and `tools/read-playtest-artifacts.py`
- * **parses that literal** out of that file to verify captures against it. Two
+ * `PALETTE` (`render/harness/lab-renderer.ts`) is explicitly *"the palette's
+ * single declaration site"* (`AGENTS.md` §1), and a capture-verification
+ * script may **parse that literal** out of that file to verify captures against it. Two
  * consequences fix the decision:
  *
  * 1. **The lab's palette is not reachable from here anyway.** `render/harness`'s
@@ -25,13 +25,13 @@
  *
  * So the game palette is declared here, beside the mesh-kind sizes that interpret
  * the other presentation lane. **The lab's `PALETTE` is left completely alone**,
- * and `tools/read-playtest-artifacts.py`'s parse of it is unaffected.
+ * and any parse of it is unaffected.
  *
  * **`15` §11.3.5's harness fate, decided here.** The harness's own docstring says
  * it *"is deleted at M6 … which is when the real renderer arrives"*, and M6 did
  * not delete it because it built no replacement. This module does **not** delete
  * `render/harness/**`: `tests/browser/m2-feel-harness.spec.ts` and the `pnpm feel`
- * driver depend on it (`M7-KICKOFF` §4B.1 point 1), and removing it would take
+ * driver depend on it, and removing it would take
  * M2's and M4's evidenced captures with it. The harness stays as the **lab**,
  * reachable only behind its `?feel=1` gate; the game renderer is a separate module
  * beside it. The deletion is carried with that reason rather than done blind.

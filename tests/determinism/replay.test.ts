@@ -1,6 +1,6 @@
 /**
  * `tests/determinism/replay` — the M1 replay gate (`14-testing.md` §6, stage 3;
- * `15-roadmap.md` §5 M1 T8; `02` §10.3).
+ * `15-roadmap.md` §5; `02` §10.3).
  *
  * The gate: load one tape, replay it twice, and assert the `R-16.5` state hash
  * is **identical** across the two runs. That is the whole determinism bar

@@ -1,6 +1,6 @@
 /**
  * `sim/ai/enemy-movement-system` — the registered `EnemyAISystem` (`02` §5.3
- * row 4; `10` §3.2's `sim/systems/enemy-ai-system.ts` row; `15` §5 M4's T4).
+ * row 4; `10` §3.2's `sim/systems/enemy-ai-system.ts` row; `15` §5).
  *
  * One `SystemDef` that owns the enemy think cadence (`R-11.7`), the aggro FSM,
  * and the **application** half of the `06` §3.4 split: it reads each enemy's
@@ -383,7 +383,7 @@ function applyMovement(
   nextVZ += scratchNudge.z;
 
   // **The write must go through the store, not through the row `get()` returned.**
-  // `SoAStore.get()` builds a fresh copy on every call (`ecs/stores.ts:58`), so the
+  // `SoAStore.get()` builds a fresh copy on every call (`ecs/stores.ts`), so the
   // previous form of this code — `const row = transform.get(index); row["x"] = …` —
   // wrote into a throwaway object and **discarded every enemy's movement
   // integration**. No enemy ever moved; `record.intent` stayed correct because it
@@ -515,7 +515,7 @@ function playerPositionOf(world: object): Vec3 {
 
 /**
  * The player's handle, from the `Player` store's first row. One player in the
- * MVP (`10` §16's S1/S5 seam records that no player lane exists and none is
+ * MVP (`02` §4.4: exactly one live `Player` instance, no player lane is
  * added), so "the first row" is the whole answer and no iteration order decides
  * anything.
  */

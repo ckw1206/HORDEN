@@ -1,6 +1,6 @@
 /**
  * `sim/systems/health-system` — the registered `HealthSystem` (`01-core-rules.md`
- * `R-7.2`; `03-combat.md` §10; task 22). One `SystemDef` that, once per fixed
+ * `R-7.2`; `03-combat.md` §10). One `SystemDef` that, once per fixed
  * step, applies each entity's health regen (`R-7.2`) and observes the death
  * transition — an entity whose `health` reached `≤ 0` enters `DYING` and emits
  * `EntityDied` on that tick (`R-7.6`). Systems are data-registered, not
@@ -20,7 +20,7 @@
  * so `targeting-system`, `damage-system`, `collision-system` and `cleanup-system`
  * all reach **the same** store the `R-16.5` fold hashes. There is no per-system
  * `WeakMap`: one store set per world is what makes "the systems' health" and "the
- * hashed health" the same value instead of a split brain (task 28, D3).
+ * hashed health" the same value instead of a split brain.
  *
  * **Determinism (`AGENTS.md` §4).** The store's traversal is ascending entity
  * index (`R-2.11`). Regen is arithmetic over floats — no transcendental

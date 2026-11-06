@@ -4,21 +4,12 @@
  * row). Public export: {@link stepRunTermination}, {@link playerIsDead},
  * {@link endRunManually}.
  *
- * ## The defect this closes
+ * ## Why it exists
  *
- * `run.outcome` had exactly **one** writer in the whole tree —
- * `src/sim/systems/stage-system.ts:551`, `sim.world.run.outcome = "won"` — and it
- * is reachable only through the final-boss kill. Nothing anywhere wrote `"lost"`:
- *
- *     $ grep -rn '"lost"' src/
- *     src/sim/systems/stage-system.ts:506   (a comment)
- *     src/sim/bootstrap.ts:119              (the type declaration)
- *     -> NO WRITER.
- *
- * `R-1.12` gives Survival **no victory state** — *"the run ends only on player
- * death or manual exit"* — so with no `"lost"` writer a Survival run could never
- * end at all, and its gate fixture had no terminal state to assert. This module
- * is the writer.
+ * `StageSystem` writes `run.outcome = "won"` only through the final-boss kill;
+ * this module is the writer of `"lost"`. `R-1.12` gives Survival **no victory
+ * state** — *"the run ends only on player death or manual exit"* — so without a
+ * `"lost"` writer a Survival run could never end.
  *
  * ## What it does
  *
@@ -39,8 +30,8 @@
  *
  * ## Why the payload builder is injected, and not imported
  *
- * `10-modules.md:422` gives `sim/bootstrap` exactly two dependencies:
- * `content/` and `sim/session`. `sim/progression/loadout.ts:25`,
+ * `10-modules.md` gives `sim/bootstrap` exactly two dependencies:
+ * `content/` and `sim/session`. `sim/progression/loadout.ts`,
  * `run-result.ts` and `world-progression.ts` each `import type { World }` from
  * `../bootstrap`, so `sim/session → sim/progression → sim/bootstrap → sim/session`
  * is an **`IR-8` cycle** — measured, by `tests/architecture/layers.test.ts`'s
@@ -52,7 +43,7 @@
  * `sim/systems/run-termination-system` — which is allowed to import both
  * subtrees, exactly as `sim/systems/stage-system` imports `sim/stage` and
  * `sim/spawn` — supplies the real `buildRunResult`. `sim/session` therefore keeps
- * `10:420`'s dependency set and the graph stays acyclic.
+ * `10`'s dependency set and the graph stays acyclic.
  *
  * This is the same shape `sim/boss`'s `BossStoreHost`, `sim/combat`'s `StoreHost`
  * and `sim/spawn`'s `SpawnDrainWorld` already use for the same reason — a fourth
@@ -70,45 +61,13 @@
  * has the lockout elapsed", and the lockout is timed from the tick death is first
  * observed, tracked on the run state so it survives across ticks.
  *
- * ## The measured limitation — read this before trusting a green gate
+ * ## Reachability
  *
- * **Nothing in this tree damages the player, and there is no player entity at
- * all.** Measured:
- *
- *     $ grep -rn 'handles.alloc()' src/sim/
- *     src/sim/systems/boss-start-system.ts:148   const bossHandle = ...
- *     src/sim/spawn/spawn-drain.ts:280           const handle = ...
- *
- * Every allocation is a spawned enemy or a boss. `bootstrapSim` allocates no
- * player handle, and `boss-start-system` passes `NULL_HANDLE` as the encounter's
- * `playerHandle` — its own comment records *"There is no player **entity** in a
- * live run today"*. `sim/hash/store-construction.ts` classifies `Player` and
- * `Transform` **`"owed"`** with the reason *"entity system — no writer yet"*, and
- * `enemy-movement-system.ts:578` records that `10` §16's S1/S5 seam *"records that
- * no player lane exists and is none is added"*.
- *
- *     $ grep -rn 'resolveMeleeAttack' src/ | grep -v enemy-attack-executor.ts
- *     (no matches)
- *
- * `R-11.10`'s melee resolution constructs a damage instance against the player and
- * **has no production caller**: the AI stores an attack intent
- * (`enemy-ai-core`'s `record.intent.attack`) that nothing reads. `DamageDealt`
- * events in a live 10000-tick Survival run: measured **0**.
- *
- * **At the time of that measurement {@link playerIsDead} was correct, wired, and
- * could not fire.** Two changes since then, neither in this module: M6-CAPABILITY
- * gave the run a real player entity (`sim/player/player-entity`), and M7.5 Job 1
- * wired the damage→FSM bridge that lets enemies actually hit it — so the death
- * path is now exercised by live driving (measured in
- * `docs/evidence/M7.5/JOB1-DRIVING-TEST.md` §3: `EntityDied handle=1` at tick
- * 6467). What that report's measurement then exposed was a **read-ordering**
- * fault inside {@link playerDeathTick} — the row guard ran before the latch, so
- * the `Player` row's despawn silenced the predicate 48 ticks before the `R-7.8`
- * lockout expired, and no run could ever die. That ordering is fixed here (the
- * latch is read first; see {@link playerDeathTick}); no rulebook value moved and
- * no other module was touched. The `PARTIAL` note in
- * `docs/plans/m6-evidence/08-B3-REPORT.md` describes the tree as M6-B3 measured
- * it; it is kept for the record and is superseded by the two changes above.
+ * The run has a real player entity (`sim/player/player-entity`), and the
+ * damage→FSM bridge lets enemies hit it, so {@link playerIsDead} fires in live
+ * play. {@link playerDeathTick} reads the latch before the `Player` row guard:
+ * the `Player` row's despawn must not silence the predicate before the `R-7.8`
+ * lockout expires.
  *
  * ## Determinism (`AGENTS.md` §4, R-18.9)
  *
@@ -119,9 +78,7 @@
  * in `stateHash(world)`'s hashed domain. The latch's absence from the hash is not
  * a determinism gap: it is recomputed from those folded inputs the same way every
  * run, so two runs of one seed answer identically whether or not the field is
- * folded. (An earlier note here claimed a divergence in the latch would be
- * "visible to the hash"; adjudication **S1-F5** rejected that consequence in
- * writing, so the claim is dropped rather than restated.)
+ * folded.
  */
 
 import type { EntityHandle } from "@/core/ecs";
@@ -186,7 +143,7 @@ export const PLAYER_DEATH_LOCKOUT_TICKS = Math.round(PLAYER_DEATH_LOCKOUT_S * TI
  * lockout runs `R-7.8`'s `PLAYER_DEATH_LOCKOUT_S = 1.2` s (72 ticks), so the row
  * vanishes **48 ticks before** the predicate is allowed to answer `true`. A read
  * ordered after the row guard discards the latch at the one moment it is
- * load-bearing — the defect `docs/evidence/M7.5/JOB1-DRIVING-TEST.md` §3 measured,
+ * load-bearing — the defect measured in live driving,
  * where every death left the run `RUN_ACTIVE`/`outcome=null` forever.
  *
  * The row guard stays exactly where the rule needs it — consult it only when no
@@ -275,12 +232,10 @@ export function playerIsDead(world: RunWorld, latch?: DeathLatch): boolean {
  * Reads the `Player` store's row set — the same accessor
  * `enemy-movement-system`'s `playerHandleOf` uses, and for the same reason: the
  * `Player` store is the design's own seat for "which entity is the player"
- * (`02` §4.4). **It is classified `"built"` as of M6-CAPABILITY and a writer does
- * exist** (`sim/player/player-entity`'s `allocatePlayerEntity`, called from
- * `bootstrapSim`), so in a live run this returns a REAL handle rather than the
- * `undefined` it returned for every run before that change — which is what lets
+ * (`02` §4.4). **It is classified `"built"` and a writer exists** (`sim/player/player-entity`'s `allocatePlayerEntity`, called from
+ * `bootstrapSim`), so in a live run this returns a REAL handle which is what lets
  * `R-7.8`'s death path address the player at all. One
- * player in the MVP (`10` §16 S1/S5), so "the first row" is the whole answer and
+ * player in the MVP (`02` §4.4: "Exactly one live instance"), so "the first row" is the whole answer and
  * no iteration order decides anything.
  */
 function playerHandle(world: RunWorld): EntityHandle | undefined {
@@ -360,7 +315,7 @@ export function endRunManually<TResult>(scratch: TerminationScratch<TResult>): v
 /**
  * The two world members the transition needs, which `sim/bootstrap`'s `World`
  * satisfies structurally. Declared here rather than imported so this module keeps
- * `10:420`'s dependency set (see the module header on the `IR-8` cycle).
+ * `10`'s dependency set (see the module header on the `IR-8` cycle).
  */
 export interface TerminationHost {
   /** `02` §2.2's world row. */

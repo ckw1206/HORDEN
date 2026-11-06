@@ -81,9 +81,8 @@ function ownedAbilities(slots: AbilitySlots | null): OwnedAbility[] {
  * **`fortune` (`R-10.4`).** The run's fortune stat is read from its derived stat
  * block (`05` §5.4: `fortune` ≤ the in-run modifier list, `R-15.8` base
  * outstanding) and carried on the input, so `normalizeTierWeights(…, fortune)`
- * reads the real stat rather than its `?? 0` default. Before this, fortune was
- * never set here, so `R-10.4` was inert in production and a fortune modifier
- * produced a byte-identical screen.
+ * reads the real stat rather than its `?? 0` default; leaving it unset would make
+ * `R-10.4` inert and a fortune modifier produce a byte-identical screen.
  */
 export function buildOfferInput(run: RunProgression, slots: AbilitySlots | null): OfferInput {
   const active = slots?.active ?? [];
@@ -216,16 +215,13 @@ function nextLevelUpSelectionId(sim: Sim): number {
  * entering grace, `R-9.8`) and `LEVEL_UP → RUN_ACTIVE` (on selection), and both
  * are edges `R-1.14`'s table lists. Routing them through
  * {@link WorldSessionFsm} means the table is **consulted**: the seam refuses an
- * edge the table does not list, so this writer can no longer put the run in a
- * state its own FSM says is unreachable. Before M5 T7 the write was a bare
- * assignment and the table was advisory.
+ * edge the table does not list, so this writer cannot put the run in a
+ * state its own FSM says is unreachable.
  *
- * **There is deliberately no fallback path.** An earlier draft of this function
- * wrote `sim.world.run.phase` directly when `sim.session` was absent, to keep
- * hand-built test worlds compiling. That fallback is a *second writer* — the
- * exact defect this change exists to remove — and it would have made the phase
- * movable by an unchecked route in precisely the worlds least likely to be
- * reviewed. A `Sim` without a session seam is a malformed `Sim`: the seam is a
+ * **There is deliberately no fallback path.** Writing `sim.world.run.phase`
+ * directly when `sim.session` is absent would be a *second writer*, and it would
+ * make the phase movable by an unchecked route in precisely the worlds least
+ * likely to be reviewed. A `Sim` without a session seam is a malformed `Sim`: the seam is a
  * required member of the type, `createSim` always builds it, and a fixture that
  * omits it is a fixture bug to fix at the fixture, not a case to accommodate
  * here. The absence is a `TypeError` with the reason attached.
@@ -269,11 +265,8 @@ export const LevelUpSystem: SystemDef = {
       // is routed through the `WorldSessionFsm` seam, which holds the
       // legal-transition table and refuses an edge the table does not list — so
       // `RUN_ACTIVE -> LEVEL_UP` and `LEVEL_UP -> RUN_ACTIVE` are *checked*, not
-      // merely performed. Before M5 T7 this was a bare
-      // `sim.world.run.phase = phase`, the only direct assignment to the phase in
-      // `src/`, which made the FSM's table advisory: an illegal move would have
-      // been invisible. `tests/unit/session/world-session-fsm.test.ts` used to pin
-      // that gap as stale behaviour; it now asserts the opposite.
+      // merely performed. A bare `sim.world.run.phase = phase` would make the
+      // FSM's table advisory: an illegal move would be invisible.
       setPhase: (phase) => {
         setSessionPhase(sim, phase);
       },

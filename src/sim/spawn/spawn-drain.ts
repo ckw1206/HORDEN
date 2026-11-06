@@ -1,17 +1,12 @@
 /**
- * `sim/spawn/spawn-drain` — the **drain step** `SpawnSystem`'s request buffer was
- * missing (`15` §5 M4's `task-11`; M4-handoff §5.2 item 1, §5.3's *"no pool, no
- * enemy store, no spawn-drain"* row).
+ * `sim/spawn/spawn-drain` — the **drain step** that realises `SpawnSystem`'s
+ * request buffer as entities.
  *
- * **The defect this closes (B2, the entity half).** `stepSpawnDirector` fills
- * `SpawnRequestBuffer` (`spawn-director.ts:131`) with the draw, the placement and
- * the `R-11.18` promotion of every spawn it can afford, and **no step consumed
- * it**. `spawn-system.ts`'s own header said so: *"No enemy pool, enemy store, or
- * spawn-drain step exists in the tree, so the requests are not yet realised as
- * entities."* A live run spent its `R-11.12` accumulator, placed spawns in a
- * legal ring, and produced no enemies at all — which is why
- * `worldEnemiesAliveFor()` and `concurrentEnemiesAlive()` were both hard-coded
- * `0` and `R-11.14`'s cap was unreachable (F2).
+ * **Why it exists.** `stepSpawnDirector` fills `SpawnRequestBuffer` with the
+ * draw, the placement and the `R-11.18` promotion of every spawn it can afford.
+ * Without a consumer a run would spend its `R-11.12` accumulator and produce no
+ * enemies, and `concurrentEnemiesAlive()` would stay `0`, leaving `R-11.14`'s
+ * cap unreachable.
  *
  * **What this module does.** {@link drainSpawnRequests} walks the buffer in
  * **ascending request index** and, per request:
@@ -29,19 +24,13 @@
  * 5. **attaches the enemy to the AI** (`attachEnemy`, `sim/ai`), which is the
  *    only path to `createAiRecord`.
  *
- * **`task-15` Seam 2: step 5 is the seam this module was missing.** Measured at
- * M7's base `08a3db8`, `grep -rn "attachEnemy" src/ --include=*.ts` matched only
- * the definition: every enemy the drain realised was **live, damageable and
- * immobile**, because no production caller ever created its AI record. The
- * `Enemy` store's population and the AI-record count therefore disagreed by the
- * whole population — `aiRecordsFor(world).filter(Boolean).length === 0` against
- * ten live enemies, measured. Steps 4 and 5 are appended at this module's
- * **existing** write site, from the placement the request buffer already carries:
- * **M4's director is not edited and needs no edit**
- * (`M7-DEPENDENCY-GRAPH` §2.1).
+ * **Step 5 matters:** without an AI record every drained enemy would be
+ * **live, damageable and immobile**, and the `Enemy` store's population and the
+ * AI-record count would disagree. Steps 4 and 5 use the placement the request
+ * buffer already carries, so the director needs no knowledge of the drain.
  *
  * **Why `Transform` is written here rather than by the AI system.** `R-11.15`'s
- * placement is the drain's own input, and `enemy-movement-system.ts:267` skips any
+ * placement is the drain's own input, and `enemy-movement-system.ts` skips any
  * record whose slot has no `Transform` row — so an entity the drain realises
  * without one is an AI record the system can never move. Writing the row at the
  * moment of realisation keeps "an enemy exists" and "an enemy has a position" the
@@ -65,16 +54,11 @@
  * summons are outside it structurally: they live in the `Summon` store (`R-5.16`)
  * and nothing in this tree gives one an `Enemy` row, which is the part of the
  * rule's *non-summon, non-boss* qualifier that remains a property of the store set
- * rather than of a filter. **A boss is no longer outside it.** M7.5 Job 1 gave a
- * started boss its `Enemy` row (`sim/spawn/boss-materialisation`), so while a gate
- * boss is alive `enemiesAlive` includes it and the director may spawn one fewer
- * enemy than the qualifier allows — a one-unit divergence against a cap of 250,
- * stated rather than measured away. The earlier sentence here claimed bosses were
- * invisible to the counter "structural[ly]", which was true only while a boss had
- * no row; §5 makes that claim the materialisation's to retire, so it is retired
- * here instead. Both ways to close it (honour the authored `countsTowardConcurrency`
- * flag in the count, or accept the boss inside it) are owner calls, logged in
- * `docs/evidence/M7.5/JOB2-F1-SENTINEL-AND-TEST-ADEQUACY.md` (F-6).
+ * rather than of a filter. **A boss is not outside it.** A started boss has
+ * an `Enemy` row (`sim/spawn/boss-materialisation`), so while a gate boss is
+ * alive `enemiesAlive` includes it and the director may spawn one fewer enemy
+ * than the qualifier allows — a one-unit divergence against a cap of 250. Both ways to close it (honour the authored `countsTowardConcurrency`
+ * flag in the count, or accept the boss inside it) are owner calls.
  */
 
 import { idx, type EntityHandle } from "@/core/ecs";
@@ -393,12 +377,9 @@ export function createSpawnDrainScratch(world?: SpawnDrainWorld): SpawnDrainScra
  * **Read it as the row count it is.** `R-11.14`'s qualifier says *non-summon,
  * non-boss*, and for summons that is still structural: nothing this tree writes
  * puts a summon in the `Enemy` store (`R-5.16` keeps them in `Summon`). For
- * bosses it is **no longer** structural — since M7.5 Job 1 a started boss gets an
- * `Enemy` row from `boss-materialisation`, so a live gate boss is inside this
- * number. The wording here previously claimed both exclusions were structural;
- * that claim was retired with the row it described, and the divergence is logged
- * for the owner in `docs/evidence/M7.5/JOB2-F1-SENTINEL-AND-TEST-ADEQUACY.md`
- * (F-6) rather than papered over here.
+ * bosses it is **not** structural — a started boss gets an `Enemy` row from
+ * `boss-materialisation`, so a live gate boss is inside this number. The
+ * divergence is an open owner call.
  *
  * A world with no `Enemy` store reads `0`, which is the honest answer ("no enemy
  * population") rather than a fabricated number.
@@ -414,7 +395,7 @@ export function enemiesAlive(world: SpawnDrainWorld): number {
   // "allocates nothing" — each call creates the store's generator object and its
   // iterator (one small object per call, GC-trivial). It is deterministic in
   // every way that binds (`AGENTS.md` §4 protects gameplay-affecting results;
-  // this count varies none — adjudication S1-F6). `slots()` yields ascending
+  // this count varies none). `slots()` yields ascending
   // indices (`R-16.4`); a count is order-independent either way.
   const iterator = store.slots()[Symbol.iterator]();
   let count = 0;
@@ -425,8 +406,7 @@ export function enemiesAlive(world: SpawnDrainWorld): number {
 /**
  * Live pooled enemies versus `POOL_ENEMY_CAPACITY` (`R-18.17`).
  *
- * **The pool object does not exist yet.** M4-handoff §5.2 item 5: *"the pool
- * claim is modelled, not exercised — no pool object exists."* The honest value is
+ * **The pool object does not exist yet.** The pool claim is modelled, not exercised — no pool object exists. The honest value is
  * therefore the live population: every live enemy occupies the capacity the pool
  * would have had. That is strictly more truthful than the previous hard-coded
  * `0`, which asserted an empty pool while enemies were being spawned, and it
@@ -526,7 +506,7 @@ export function drainSpawnRequests(
       // the base `R-11.2` row is the honest value, with `health === maxHealth` so
       // the entity is alive rather than born at zero.
       //
-      // `recordFor` is the store's own create-or-get (health-store.ts:56), so
+      // `recordFor` is the store's own create-or-get (health-store.ts), so
       // this writes through the component's single mutation surface rather than
       // reaching into its internals.
       const record = healthStore.recordFor(handle);
@@ -537,7 +517,7 @@ export function drainSpawnRequests(
     // --- Step 4 (`task-15` Seam 2): the `Transform` row, at the request's own
     // placement. ------------------------------------------------------------
     // `R-11.15`'s placement is the director's, recorded in the request buffer; it
-    // is read here, never re-derived. `enemy-movement-system.ts:267` skips any AI
+    // is read here, never re-derived. `enemy-movement-system.ts` skips any AI
     // record whose slot carries no `Transform` row, so an entity realised without
     // one would be an AI record the system can never move — which is why this is
     // part of "the enemy exists" and not a later step.
@@ -562,7 +542,7 @@ export function drainSpawnRequests(
     // never branches on a behaviour kind, so adding a behaviour stays a registry
     // line rather than an edit to the AI system (`10` §7.2). An archetype that
     // declares no behaviour passes `undefined` for both arguments, and the AI
-    // record is still created (`enemy-movement-system.ts:157`): **an AI record must
+    // record is still created (`enemy-movement-system.ts`): **an AI record must
     // exist for every live enemy even with no behaviour instance**, which is what
     // makes the acceptance count equality the whole population rather than a
     // subset.

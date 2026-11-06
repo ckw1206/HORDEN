@@ -5,10 +5,10 @@
  * quoting, emoji and a lone `\uD800`), and BOTH directions per AGENTS §6:
  * sanctioned inputs pass, illegal inputs fail loudly with typed errors
  * (`SaveStorageError` kinds), and character-store keys are arbitrary strings
- * (S3.3.3, `12-save.md:282`) with no prototype pollution on write or read.
+ * (S3.3.3, `12-save.md`) with no prototype pollution on write or read.
  *
- * The non-overwrite half of the F4/F5 contract (`12-save.md:656`,
- * `12-save.md:852-853`) rests on this: reads never write, and what storage is
+ * The non-overwrite half of the F4/F5 contract (`12-save.md`,
+ * `12-save.md`) rests on this: reads never write, and what storage is
  * not told to touch stays byte-identical under a `readRaw` re-read.
  */
 
@@ -57,12 +57,12 @@ async function expectStorageError(
 describe("record round-trip — values are opaque strings in and out", () => {
   it("round-trips through every record store with its sanctioned key", async () => {
     const cases: ReadonlyArray<readonly [RecordStore, string]> = [
-      ["profile", SAVE_LOCAL_KEY], // 12-save.md:237, :245
-      ["profile_backup", SAVE_LOCAL_KEY], // :238
-      ["settings", SAVE_LOCAL_KEY], // :239, :245
-      ["settings_backup", SAVE_LOCAL_KEY], // :240
-      ["characters", "emberling"], // :242 — content id (S3.3.3 :282)
-      ["characters_backup", "emberling"], // :243
+      ["profile", SAVE_LOCAL_KEY], // 12-save.md
+      ["profile_backup", SAVE_LOCAL_KEY],
+      ["settings", SAVE_LOCAL_KEY],
+      ["settings_backup", SAVE_LOCAL_KEY],
+      ["characters", "emberling"], // content id (S3.3.3)
+      ["characters_backup", "emberling"],
     ];
     for (const [store, key] of cases) {
       const value = `{"marker":"${store}"} — opaque`;
@@ -118,7 +118,7 @@ describe("record round-trip — values are opaque strings in and out", () => {
  * characters stores: arbitrary string keys, no prototype pollution     *
  * ------------------------------------------------------------------ */
 
-describe("characters stores — content ids are plain strings (S3.3.3, 12-save.md:282)", () => {
+describe("characters stores — content ids are plain strings (S3.3.3, 12-save.md)", () => {
   it("keys by arbitrary content-id strings incl. empty, deep path, unicode and long ids", async () => {
     const ids = ["", "a/b/c", "ключ_🐉_emberling", "x".repeat(512), "emberling"];
     for (const id of ids) {
@@ -141,7 +141,7 @@ describe("characters stores — content ids are plain strings (S3.3.3, 12-save.m
       // readRaw too — the raw door must be equally immune.
       expect(await readRaw("characters", poison)).toBe(`stored:${poison}`);
     }
-    // Rotation must be poison-proof as well (§3.3.2 per-key, 12-save.md:264-272).
+    // Rotation must be poison-proof as well (§3.3.2 per-key, 12-save.md).
     await writeWithBackup("characters", "__proto__", "rotated");
     expect(await readRecord("characters", "__proto__")).toBe("rotated");
     expect(await readRecord("characters_backup", "__proto__")).toBe("stored:__proto__");
@@ -162,7 +162,7 @@ describe("characters stores — content ids are plain strings (S3.3.3, 12-save.m
  * ------------------------------------------------------------------ */
 
 describe("typed errors — illegal addressing and values are rejected loudly", () => {
-  it("rejects unknown store names on every door (12-save.md:237-243 is closed)", async () => {
+  it("rejects unknown store names on every door (12-save.md is closed)", async () => {
     const bogus = "not_a_store" as SaveStoreName;
     await expectStorageError("unknown-store", () => readRecord(bogus as RecordStore, "x"));
     await expectStorageError("unknown-store", () => writeRecord(bogus as RecordStore, "x", "v"));
@@ -172,7 +172,7 @@ describe("typed errors — illegal addressing and values are rejected loudly", (
     await expectStorageError("unknown-store", () => writeWithBackup(bogus as never, "x", "v"));
   });
 
-  it("rejects quarantine through the record doors — it is not a record store (12-save.md:241)", async () => {
+  it("rejects quarantine through the record doors — it is not a record store (12-save.md)", async () => {
     await expectStorageError("unknown-store", () =>
       readRecord("quarantine" as unknown as RecordStore, 1),
     );
@@ -191,7 +191,7 @@ describe("typed errors — illegal addressing and values are rejected loudly", (
     await expectStorageError("invalid-key", () => readRaw("quarantine", 1.5));
   });
 
-  it('rejects wrong key VALUES: the four fixed stores take only "local" (12-save.md:245)', async () => {
+  it('rejects wrong key VALUES: the four fixed stores take only "local" (12-save.md)', async () => {
     await expectStorageError("invalid-key", () => readRecord("profile", "profile"));
     await expectStorageError("invalid-key", () => writeRecord("settings_backup", "local ", "v"));
     // …while the character stores accept any string — see the round-trip suite.

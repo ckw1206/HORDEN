@@ -13,10 +13,10 @@
  * at runtime.** Sim systems increment; nothing in `sim` may read a counter,
  * branch on frame time, or let measured cost change behaviour (`R-16.3`). A text
  * scan kept losing that argument — destructuring, a computed key, a spread,
- * passing the whole object, an alias and a helper read all evaded it (T34 Fix 3)
+ * passing the whole object, an alias and a helper read all evaded it
  * — and so did a nominal type, because a cast is erased at runtime. A helper in
  * `src/core/**` that took a `PerfCounterSink` and cast it to the counters could
- * read a live value (T37, measured). So the read is closed at **runtime**: the
+ * read a live value (measured). So the read is closed at **runtime**: the
  * value `Sim.perf` names is a bare {@link PerfCounterSink} facade — four
  * `void` setters and **no counter field, no `snapshot`, no store reference** —
  * built by {@link createPerfCounterChannel}. Casting it to `PerfCounters`,
@@ -34,18 +34,11 @@
  * cannot fail is a defect). A gate over any of them belongs to the milestone that
  * owns the budget they live inside.
  *
- * **M7.5 Job 3 removed `hotPathAllocs` (`AGENTS.md` §5).** It was declared here,
- * initialised to `0`, carried a `setHotPathAllocs` setter — and **no code in the
- * tree ever called that setter**, so the field was structurally always zero. A
- * number that is always `0` because nothing writes it is worse than no number:
- * it reads as evidence that the hot path was measured and found clean, when in
- * fact nothing measured it. `13` §6.3's real gate
- * (`tests/perf/allocation-guard.test.ts`, named by `14` §680) was never built.
- * Every hot-path allocation actually found in this project — `writeTarget` F1,
- * `TransformStore.moveTo`, `stage-system.ts`'s `playerPositionFor` — was found
- * and closed **at the primitive**, by a real instrument
- * (`target-store-no-alloc.test.ts`, `hot-path-allocation.test.ts`), never
- * through this counter. Those instruments remain; the counter is gone.
+ * **There is no `hotPathAllocs` counter.** A field that is always `0` because
+ * nothing writes it is worse than no number: it reads as evidence that the hot
+ * path was measured and found clean, when in fact nothing measured it. The real
+ * allocation instruments are the tests that measure at the primitive
+ * (`target-store-no-alloc.test.ts`, `hot-path-allocation.test.ts`).
  *
  * **Determinism (`AGENTS.md` §4).** The fields are plain integers on a fixed-key
  * object built by a literal — no `Map`, no key-order dependence, no wall clock.
@@ -60,7 +53,7 @@
  * the *"Overflow counters"* (`13` §3, §5.3). Frame-time and draw-call metrics are
  * `M6`'s render-side metrics and are **not** declared here, because a sim struct
  * that carried a metric the sim cannot write would be a field with nothing behind
- * it (`AGENTS.md` §5). `sim.hotPathAllocs` was removed by M7.5 Job 3 for exactly
+ * it (`AGENTS.md` §5). `sim.hotPathAllocs` is not declared for exactly
  * that reason — see the file header.
  *
  * This is the **data** shape. `sim` never names it; it writes through

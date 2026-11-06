@@ -1,8 +1,8 @@
 // The `PerfCounters` write-only rule, enforced **at runtime** (`13` §11.2/§11.4,
 // `R-16.3`; `AGENTS.md` §3).
 //
-// T34 Fix 3 made a *direct* read a compile error by typing `Sim.perf` as a
-// `PerfCounterSink`. A review round proved that is not enough: a helper **in
+// A *direct* read is a compile error because `Sim.perf` is typed as a
+// `PerfCounterSink`. That is not enough on its own: a helper **in
 // `src/core/**`** that took the sink and cast it — `(perf as unknown as
 // PerfCounters).activeEntities`, or `(perf as any).counters`, or
 // `(perf as any).snapshot()` — read a **live** counter, and nothing noticed

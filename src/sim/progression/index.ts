@@ -5,7 +5,7 @@
  *
  * `05-progression-meta.md` owns the run-scoped progression state; this module is
  * its sim implementation. The offer *generation* it calls lives in
- * `sim/upgrades` (T44) and the per-category mutation in `sim/upgrades/apply`.
+ * `sim/upgrades` and the per-category mutation in `sim/upgrades/apply`.
  */
 
 export { XP_CURVE, xpToNext } from "./xp-curve";
@@ -37,9 +37,8 @@ export { startRunLoadout } from "./loadout";
 // imports it cannot be the edge. `bootstrap.ts` imports the leaf directly, the
 // same way it already imports `./progression/run-progression`.
 export { ensureProgression, progressionFor } from "./world-progression";
-// `10-modules.md:386` — the immutable `RunResult` payload (`R-1.11`, `R-1.13`,
-// `R-15.4`). Added by M6 B3; the module did not exist before it, so nothing in
-// the tree could build the terminal payload a replay ends with.
+// `10-modules.md` — the immutable `RunResult` payload (`R-1.11`, `R-1.13`,
+// `R-15.4`) — the terminal payload a replay ends with.
 export {
   KILLS_NOT_TALLIED,
   RULEBOOK_OUTCOME,

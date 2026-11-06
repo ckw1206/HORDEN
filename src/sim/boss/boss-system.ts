@@ -1,6 +1,6 @@
 /**
  * `sim/boss/boss-system` — the registered `BossSystem` (`02` §5.3 row 14,
- * `R-14.3`; L2, `15` §5 M4's T13).
+ * `R-14.3`; L2, `15` §5).
  *
  * **Phase mask.** `R-14.3`'s matrix gives `BossSystem` **`tick` in `RUN_ACTIVE`**
  * and **`tick (intro only)` in `BOSS_INTRO`**, frozen everywhere else. That is
@@ -202,8 +202,7 @@ export function reapSummonLedger(encounter: BossEncounter, reaped: number): void
  * stores it as `telegraphEmitted`, the flag that is true exactly while the
  * wind-up's indicator is up. Declaring the design's four names as *literal
  * fields* would require inventing three fields the FSM does not have and would
- * fold their constant values — the "hash a constant" vacuity this task's whole
- * point is to avoid. `02` §4.4 is a *store-row* table (a one-line justification
+ * fold their constant values — the "hash a constant" vacuity this design avoids. `02` §4.4 is a *store-row* table (a one-line justification
  * per component), not a hashed-field manifest; `02` §7.4.1 is the manifest, and
  * it names the same four design words without giving them a storage layout.
  */
@@ -226,7 +225,7 @@ export const BOSS_ROW_REACHES_DESIGN_NAMES: (typeof BOSS_DESIGN_ROW_NAMES)[keyof
 /**
  * The per-world `Boss` component store, read off the world (`02` §4.4's `Boss`
  * row). This **replaced** M4's module-level `WeakMap<object, BossEncounter[]>`
- * (M5-T8, inherited finding F1): the `WeakMap` was invisible to `stateHash`, and
+ * : the `WeakMap` was invisible to `stateHash`, and
  * the fold skipped the declared-but-unbuilt `Boss` store in silence, so a
  * whole-run `R-16.5` hash covered none of the boss FSM.
  *
@@ -240,8 +239,8 @@ export const BOSS_ROW_REACHES_DESIGN_NAMES: (typeof BOSS_DESIGN_ROW_NAMES)[keyof
 /**
  * The world's `Boss` store, or a loud failure.
  *
- * **This is the second half of M5-T8's fix, and it is the half that matters for
- * the next store.** Half 1 (the store) would be narrowed by the next
+ * **This is the half that matters for the next store.** The store alone would
+ * be narrowed by the next
  * declared-but-unbuilt store; this accessor is what makes the condition
  * impossible to pass silently. A world whose `stores.byName` has no `Boss` entry
  * cannot reach its encounters at all, so the boss's state is unfolded **and the
@@ -367,7 +366,7 @@ export function bossWorldViewFor(
  * `false` — the intro runs its full `BOSS_INTRO_S` duration. The halving itself is
  * implemented and tested in `boss-fsm.introTicksFor`, and `06` §9.2's `INTRO` row
  * is honoured; only the *wiring of the flag* is missing, because adding a `World`
- * row is a `02` §2.2 amendment outside this task's scope.
+ * row is a `02` §2.2 amendment.
  *
  * This is a constant rather than an accessor taking an unused `Sim`: an accessor
  * that ignores its argument would be fake functionality (`AGENTS.md` §5) — it

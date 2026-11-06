@@ -1,6 +1,6 @@
 /**
  * `R-11.4`/`R-11.7`/`R-11.8`/`R-11.10`/`R-11.11` — enemy steering, think
- * cadence, attack resolution and damage reaction (`15` §5 M4's T4/T5).
+ * cadence, attack resolution and damage reaction (`15` §5).
  *
  * Every test name carries the `R-*` it asserts, and every gate is probed in
  * **both directions** — `AGENTS.md` §6: a one-directional test "does not find a

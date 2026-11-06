@@ -291,16 +291,16 @@ describe("R-11.15 — the one-shot anchor selection", () => {
   });
 
   it("R-11.21: an exact tie resolves to the lower-ranked anchor", () => {
-    // The rule's normative sentence (`01-core-rules.md:645`): *"Selection remains
+    // The rule's normative sentence (`01-core-rules.md`): *"Selection remains
     // the nearest qualifying anchor, with an exact tie resolving to the
     // lower-ranked one."* The implementation is the scan's `sq < bestSq`
-    // (`boss-materialisation.ts:347`), which keeps the incumbent — the earlier
+    // (`boss-materialisation.ts`), which keeps the incumbent — the earlier
     // index — on an equal distance.
     //
-    // **This used to be a repeatability probe wearing this name.** It called one
-    // function with one input twenty times, which every pure function satisfies,
-    // and never constructed a tie: mutating `<` to `<=` — which violates the rule
-    // outright — passed 9/9. So the tie is engineered for real: two anchors at
+    // A repeatability probe (one function, one input, twenty calls) would not
+    // test the tie-break: every pure function satisfies it, and mutating `<` to
+    // `<=` — which violates the rule outright — would still pass. So the tie is
+    // engineered for real: two anchors at
     // exactly 20 m on opposite sides of the player, both inside the 45 m window
     // and both clearing the 15 m floor, so the two candidates are genuinely tied
     // and only the tie-break can separate them. Index 0 is the `+x` anchor, which

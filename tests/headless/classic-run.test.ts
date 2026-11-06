@@ -1,21 +1,17 @@
 /**
  * `tests/headless/classic-run` — `15-roadmap.md` §M5's **Classic** gate fixture.
  *
- * **This file is GREEN by design in the merged M7.5 tree.** The "fails today,
- * and that failure is the correct outcome" state it documented — the mechanical
- * proof of the M5 blocker in `docs/plans/m5-evidence/07-F1-RESTORE-FINDINGS.md`
- * §12 — is closed, and the old B1/B2/B3 blocker prose that used to sit under the
- * header is removed rather than restated: in this tree `bootstrapSim` allocates
- * the player (M6-CAPABILITY), M7.5 Job 1 wired the melee damage→FSM bridge, and
+ * **This file is GREEN by design.** `bootstrapSim` allocates
+ * the player, the melee damage→FSM bridge is wired, and
  * gate encounters are started by `BossStartSystem` and materialised as real
  * entities (`sim/spawn/boss-materialisation`).
  *
  * ## What the contract requires of this fixture
  *
- * `docs/plans/M5-COMPLETION-CONTRACT.md:66-68` requires each mode fixture to
+ * The M5 gate requires each mode fixture to
  * *"assert a terminal `RunResult` against the `R-1.11` outcome it should carry,
  * and each **fails** if the run does not reach its terminal state within its tick
- * budget."* Line 186 names the alternative a defect: *"A fixture that passes
+ * budget."* The gate names the alternative a defect: *"A fixture that passes
  * without reaching its terminal state — a vacuous test is a defect."* So this
  * fixture drives a real Classic run and asserts it **reaches a terminal state**
  * inside its tick budget. What that terminal state *is* on the zero-input tape
@@ -35,9 +31,8 @@
  * concluding the run never terminated. It is set generously past region 1's wave
  * clock (`5 × 1800 + 5 × 180 = 9900` ticks), so a run that ended *later* than
  * that clock would mean the death path is not the binding end here — an
- * assertion pair the live test states exactly. (The header used to report a
- * "stall at tick 9901"; there is no stall in this tree — the run is death-bound
- * and long-inside the budget.)
+ * assertion pair the live test states exactly. (There is no stall: the run is
+ * death-bound and long-inside the budget.)
  *
  * Determinism (`AGENTS.md` §4): the stub registry is fixed-version, the clock is
  * manual, the RNG is the real seeded factory, and the tape is a pure function of
@@ -46,11 +41,10 @@
 
 import { describe, expect, it } from "vitest";
 import type { InputFrame } from "@/core/input";
-// Note (fix round): the `WAVES_PER_WAVE_REGION` import that used to sit here was
-// removed unused — it had no code use left at HEAD (pre-existing TS6133); the
-// wave-clock arithmetic it named is stated in words under the budget constant.
+// The wave-clock arithmetic (`WAVES_PER_WAVE_REGION`) is stated in words under
+// the budget constant rather than imported.
 import { bossEncountersFor } from "@/sim/boss";
-// M6 B3 — the termination trigger (`R-1.11(c)`), from `sim/session`'s barrel.
+// The termination trigger (`R-1.11(c)`), from `sim/session`'s barrel.
 import { endRunManually } from "@/sim/session";
 import { createFixtureSpec } from "../harness/content-fixture";
 import { makeSim, type SimHarness } from "../harness/make-sim";
@@ -113,7 +107,7 @@ function readObservable(h: SimHarness): RunObservable {
   // Read through the production accessor rather than reaching into
   // `stores.byName` by hand: `bossEncountersFor` is `R-1.8`'s own live-encounter
   // read, and it is also the call that **throws** when the mandatory `Boss` store
-  // is absent — so this observable doubles as a check that the M5-T8 store is
+  // is absent — so this observable doubles as a check that the `Boss` store is
   // present in every world this fixture hashes (AGENTS.md §4's hard constraint).
   const bossEncounters = bossEncountersFor(world).length;
   return {
@@ -199,7 +193,7 @@ describe("headless/Classic run reaches its terminal RunResult (15 §M5 exit gate
       [
         "M5 gate condition FAILED: a Classic run did not reach a terminal RunResult.",
         "",
-        `  REQUIRED (15-roadmap.md §M5, R-1.11(a), M5-COMPLETION-CONTRACT.md:66-68):`,
+        `  REQUIRED (15-roadmap.md §M5, R-1.11(a)):`,
         `    the run reaches RUN_RESULTS with the "victory" outcome — the final boss`,
         `    dies — within its tick budget.`,
         `  MEASURED: no terminal state after ${STALL_BUDGET_TICKS} ticks.`,
@@ -216,35 +210,16 @@ describe("headless/Classic run reaches its terminal RunResult (15 §M5 exit gate
         `    run.outcome         = ${String(final.outcome)}`,
         `    runTimeS            = ${final.runTimeS}`,
         "",
-        "  WHY (three blockers, each verified by command in",
-        "  docs/plans/m5-evidence/07-F1-RESTORE-FINDINGS.md §12):",
-        "",
-        "  B1  The player position is a CONSTANT at the origin. Nothing in src/sim",
-        "      writes RunProgression.playerX/playerZ — the only value in the tree is",
-        "      the initialiser 0,0,0 (src/sim/progression/run-progression.ts:148), and",
-        "      src/sim/systems/stage-system.ts:246-249 reads it as THE player position.",
-        `      Region 1's portal anchor is {25,0,-25} (region-verdant-outer.ts:309), so the`,
-        "      player stands 35.36 m away while R-1.9 needs within",
-        "      PORTAL_ACTIVATION_RADIUS_M = 3.0 m. The portal therefore never accrues a",
-        "      single charge tick — see portalChargeTicks above, stuck at 0.",
-        "",
-        "  B2  No boss encounter is ever started in a run. run.outcome has exactly ONE",
-        "      writer (src/sim/systems/stage-system.ts:511) and it is unreachable;",
-        "      startBossEncounter's only non-test caller is src/app/dev/fight-lab.ts:366,",
-        "      a DEV LAB. bossEncountersFor(world) returns [] forever — see",
-        "      bossEncounters above.",
-        "",
-        "  B3  Survival has no termination path at all (survival-run.test.ts measures it).",
-        "",
-        "  The run does not hang and does not throw: it SILENTLY LOOPS. That is why this",
-        "  assertion exists — M5-COMPLETION-CONTRACT.md:186 names 'a fixture that passes",
-        "  without reaching its terminal state' a defect. This red is the measured",
-        "  statement that M5 is not done; it is not a test-suite problem.",
+        "  WHY IT MATTERS: the run does not hang and does not throw — a stalled run",
+        "  SILENTLY LOOPS. The gate names 'a fixture that passes without reaching its",
+        "  terminal state' a defect, so this assertion fails with the state above.",
+        "  Check, in order: the player position (R-1.9 portal radius), a boss",
+        "  encounter being started (R-1.8), and the termination trigger (R-1.11).",
       ].join("\n"),
     ).toBe(true);
 
-    // Only reached once the run IS terminal. **This expectation is rewritten by
-    // `M7.5-fix-a`**: that change made player death terminate a Classic run
+    // Only reached once the run IS terminal. **Player death terminates a Classic
+    // run**
     // (`R-1.11(b)`, after the 72-tick `R-7.8` lockout), and a zero-input run is
     // killed by contact long before it can charge a portal. Measured on this
     // fixture: `EntityDied handle=<player>` at tick 4312, `RUN_RESULTS` at 4384
@@ -278,8 +253,8 @@ describe("headless/Classic run reaches its terminal RunResult (15 §M5 exit gate
         sawRegionCompleteAt = h.sim.world.tick;
       }
       // Record the terminal tick rather than stopping at a stage transition — the
-      // transition this loop used to break on is exactly the one that no longer
-      // happens, so continuing is what makes the next assertion meaningful.
+      // stage transition does not end the run here, so continuing is what makes
+      // the next assertion meaningful.
       if (terminatedAt === 0 && h.sim.world.run.phase === "RUN_RESULTS") {
         terminatedAt = h.sim.world.tick;
         break;
@@ -305,7 +280,7 @@ describe("headless/Classic run reaches its terminal RunResult (15 §M5 exit gate
         "or the death path M7.5-fix-a built has regressed",
     ).toBe("RUN_RESULTS");
     // The two clocks that matter, side by side. Region 1's wave clock is 9900 ticks
-    // (this file's own arithmetic at :77-78: 5 waves x 1800 + 5 pauses x 180); the
+    // (this file's own arithmetic at: 5 waves x 1800 + 5 pauses x 180); the
     // measured death deadline is 4384. Death wins, which is the whole reason
     // `REGION_COMPLETE` is no longer observable on this tape.
     expect(
@@ -331,12 +306,11 @@ describe("headless/Classic run reaches its terminal RunResult (15 §M5 exit gate
   });
 
   it("R-1.11(b)/(c) — THE TERMINATION PATH IS BUILT: Classic terminates with an R-1.11 payload", () => {
-    // M6 B3's positive half. Before this change `run.outcome` had exactly ONE
-    // writer — `StageSystem`'s final-boss victory (`stage-system.ts:551`) — and
-    // NO writer of `"lost"`, so `R-1.11(b)` (death) and `R-1.11(c)` (manual exit)
-    // were both unreachable and a Classic run that could not kill the final boss
-    // had no terminal state at all. This test separates the two hypotheses the
-    // first test cannot:
+    // The positive half. `StageSystem`'s final-boss victory writes `"won"`; the
+    // `"lost"` writers are `R-1.11(b)` (death) and `R-1.11(c)` (manual exit). A
+    // Classic run that could not kill the final boss needs one of them to reach a
+    // terminal state. This test separates the two hypotheses the first test
+    // cannot:
     //
     //   H1 "Classic has no non-victory termination path" — this test FAILS.
     //   H2 "the path exists; THIS TAPE cannot reach a region-3 final-boss kill"
@@ -360,7 +334,7 @@ describe("headless/Classic run reaches its terminal RunResult (15 §M5 exit gate
 
     // `R-1.14` — the terminal phase, through the session FSM.
     expect(h.sim.world.run.phase).toBe("RUN_RESULTS");
-    // The stored word (`bootstrap.ts:124`).
+    // The stored word (`bootstrap.ts`).
     expect(h.sim.world.run.outcome).toBe("lost");
 
     // `02` §8.2 — the event carries `R-1.11(c)`'s vocabulary.

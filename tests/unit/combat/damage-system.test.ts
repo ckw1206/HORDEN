@@ -1,5 +1,5 @@
 /**
- * `DamageSystem` registration + drain tests (task 21). Every test name contains
+ * `DamageSystem` registration + drain tests. Every test name contains
  * the `R-*` it asserts where it asserts a rule; registration tests cite `02` §5.3
  * as their source.
  */

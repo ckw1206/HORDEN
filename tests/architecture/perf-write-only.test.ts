@@ -31,11 +31,11 @@ describe("PerfCounters write-only (13 §11.2, R-16.3)", () => {
   });
 
   it("finds a planted counter READ used in a branch (the red direction)", () => {
-    // `poolGrowthEvents` rather than the deleted `hotPathAllocs` (M7.5 Job 3):
-    // the fixture must plant a read of a counter that still exists, or it stops
+    // `poolGrowthEvents` rather than a counter that is not declared: the
+    // fixture must plant a read of a counter that still exists, or it stops
     // proving the detector works. The detector's key list is now derived from
     // `core/perf`'s owner (`perf-write-only.ts`), so this fixture and that list
-    // cannot drift apart unnoticed again.
+    // cannot drift apart unnoticed.
     const source = `
       export function tuned(perf: PerfCounters): number {
         if (perf.poolGrowthEvents > 0) return 60;

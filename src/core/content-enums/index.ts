@@ -10,7 +10,7 @@
  * question, never invented.
  *
  * Note: `10-modules.md` §3.2's `core` table does not list this module while
- * `11` §11.4.5 declares it. Reported as a doc conflict in the task report.
+ * `11` §4 (11.4.5) declares it. Reported as a doc conflict in the task report.
  */
 
 /** Damage/status element set (R-6.5). */
@@ -19,7 +19,7 @@ export type Element = "Physical" | "Fire" | "Water" | "Lightning" | "Earth" | "S
 /** Upgrade rarity tiers (R-10.2). */
 export type Rarity = "Common" | "Rare" | "Epic" | "Legendary";
 
-/** Enemy tiers (R-9.1; `11` §11.4.5 member list). */
+/** Enemy tiers (R-9.1; `11` §4 (11.4.5) member list). */
 export type EnemyTier =
   | "basic"
   | "fast"

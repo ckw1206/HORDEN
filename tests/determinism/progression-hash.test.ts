@@ -1,17 +1,11 @@
 /**
  * `tests/determinism/progression-hash` — the `R-16.5` step 4 clause ("the player
  * level and XP"), made load-bearing for the M3 determinism gate (`14-testing.md`
- * §6; `15-roadmap.md` §3.1 gate condition 4). This is task 48's negative-direction
- * test.
+ * §6). A negative-direction test.
  *
- * **The defect this file closes (measured).** `stateHash(world, progression)`
- * folded its `progression` argument correctly — but **every real caller passed a
- * hardcoded constant** (`{ level: 1, xp: 0 }` in `app/dev/lab-recording` and
- * `app/dev/debug-host`, and the test harnesses). The run's own progression was
- * held in a per-world `WeakMap` the hash could not see. So a run could level up
- * 49 times and the replay hash did not move: the M3 gate passed for a reason
- * unrelated to M3's state. The fix moves `RunProgression` onto `World` and makes
- * `stateHash(world)` read it, so **there is no argument a caller can forget**.
+ * **What it guards.** `RunProgression` is a `World` member and `stateHash(world)`
+ * reads it, so **there is no argument a caller can forget**: a run that levels up
+ * 49 times moves the replay hash.
  *
  * **Why this is the test that would have caught it.** The hash must differ
  * between two runs that reach different progression states, driven through the

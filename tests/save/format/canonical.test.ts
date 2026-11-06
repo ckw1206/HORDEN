@@ -3,15 +3,15 @@
  * canonical encoding per the coordinator's ruling of 2026-11-04.
  *
  * Every expectation here is transcribed from the fetched RFC text
- * (https://www.rfc-editor.org/rfc/rfc8785.txt, read for this task — §3.2.1–
+ * (https://www.rfc-editor.org/rfc/rfc8785.txt — §3.2.1–
  * §3.2.4, the §3.2.3 sorting-verification fixture with its stated expected
  * order, and the full Appendix B table), not from memory or relay. The §3.2.4
  * byte block is machine-extracted from the fetched text (no transcription by
  * hand). Non-ASCII fixtures are written with explicit \u escapes — every
- * fixture code point is stated, never pasted. Cross-checks: `12-save.md:381`'s
+ * fixture code point is stated, never pasted. Cross-checks: `12-save.md`'s
  * two pinned properties are asserted directly (deterministic key order;
  * integers render without a fraction — the `612.0` case of §4.3 at
- * `12-save.md:412`).
+ * `12-save.md`).
  */
 
 import { describe, expect, it } from "vitest";
@@ -249,7 +249,7 @@ describe("RFC 8785 Appendix B number serialization samples", () => {
   });
 
   it("the §4.2 'integers' property: integer-valued doubles render without a fraction", () => {
-    // Ruling on the §4.3 example: `12-save.md:412` shows display-form 612.0;
+    // Ruling on the §4.3 example: `12-save.md` shows display-form 612.0;
     // its canonical serialization is 612 (verified here, not assumed).
     expect(canonicalJSONString(612.0)).toBe("612");
     expect(canonicalJSONString(0.0)).toBe("0");
@@ -336,9 +336,8 @@ describe("canonical throws at every spec-mandated error path", () => {
     expect(canonicalJSONString(BASE_PROFILE)).toContain('"stage_01"');
   });
 
-  // P15-h: this block used to be ONE `it` holding a `for` loop over the
-  // crossings. It is a describe now so each crossing is an arm with a name.
-  describe("error paths are named at the depth × container axis CROSSINGS, not just at depth 1 (fix round P8, named per crossing by P15-h)", () => {
+  // One named arm per crossing, so a failure names the crossing that broke.
+  describe("error paths are named at the depth × container axis CROSSINGS, not just at depth 1", () => {
     // WHY THIS EXISTS (AGENTS §6, the M0 lesson about varying one axis at a
     // time): the table above proves each error class near the root, and the
     // nested arms above vary ONE axis (a class nested one level inside an
@@ -367,12 +366,9 @@ describe("canonical throws at every spec-mandated error path", () => {
     //     same break was RE-RUN (see the arm comment in the array rows below).
     const holeInNestedArray: unknown[] = [1];
     delete holeInNestedArray[0];
-    // P15-h (round-2 audit, R2-B F3): these crossings used to be a `for` loop
-    // INSIDE one `it`. The enumeration was real but the address was not — any
-    // path-construction defect reported the same arm name no matter which
-    // crossing broke it, so the failure said "the crossings test" instead of
-    // "the array-hole-behind-an-array case". One NAMED arm per crossing now:
-    // `it.each` makes each row its own test, and a future break names itself.
+    // One NAMED arm per crossing: `it.each` makes each row its own test, so a
+    // path-construction defect names the crossing that broke instead of
+    // reporting a generic "crossings" failure.
     // Display names spell their surrogates as escapes so no reporter is asked
     // to print a lone code unit; the VALUES still carry the real code units.
     const crossings: Array<{ name: string; value: unknown; expectedPath: string }> = [
@@ -389,7 +385,7 @@ describe("canonical throws at every spec-mandated error path", () => {
       {
         // RE-MEASURED after the split (2026-11-05, restored + `diff -q` after):
         // dropping the index from an element path — `serialize(element,
-        // \`${path}[${i}]\`) → `serialize(element, path)` at canonical.ts:183 —
+        // \`${path}[${i}]\`) → `serialize(element, path)` at canonical.ts —
         // reddens **6 named arms** (every row whose path crosses an array: this
         // one, the surrogate-name-in-element row above it, and the three rows
         // below) and leaves the two pure-object rows GREEN, the control arm
@@ -512,7 +508,7 @@ describe("canonical throws at every spec-mandated error path", () => {
  * ------------------------------------------------------------------ */
 
 // Arbitrary-but-fixed fixture values (§4.3's numbers are illustrative per
-// §4.2:390 — the FIELD SET is what must be complete, and the type annotation
+// §4.2 — the FIELD SET is what must be complete, and the type annotation
 // enforces the §5.1/§5.2 shape at compile time).
 const BASE_PROFILE: ProfileDoc = {
   currency: { essenceBalance: 742 },
@@ -602,9 +598,9 @@ describe("§4.2 gate: single-field mutation enumeration over the §5 grammar", (
       ["statistics.bestRunScore", (d) => (d.statistics.bestRunScore += 1)],
       ["statistics.totalEssenceEarned", (d) => (d.statistics.totalEssenceEarned += 1)],
       ["progress.stages (new key)", (d) => (d.progress.stages.stage_03 = { completed: true })],
-      // D5's entry is not a scalar: `12-save.md:472` declares each stage as
+      // D5's entry is not a scalar: `12-save.md` declares each stage as
       // `{ completed: boolean; firstCompletedAt?: number }`, and BOTH leaves
-      // appear in the §4.3 example (`12-save.md:414`). The new-key mutator
+      // appear in the §4.3 example (`12-save.md`). The new-key mutator
       // above cannot cover them — `enumeration()` compares base against
       // mutant through the SAME canonicalizer, so a "drop this key" bug
       // cancels out on both sides and the map still looks covered. Each leaf
@@ -629,7 +625,7 @@ describe("§4.2 gate: single-field mutation enumeration over the §5 grammar", (
       ["lastSettledRunId", (d) => (d.lastSettledRunId += 1)],
     ];
     // 21, not the 19 pinned before this round: the progress/stages row moved
-    // from 1 to 3 (new map key + the two D5 leaves of `12-save.md:472`).
+    // from 1 to 3 (new map key + the two D5 leaves of `12-save.md`).
     // SettingsDoc (3) and CharacterDoc (4) keep their pins — both are flat
     // records whose every declared field already had its own mutator — and a
     // grep over src/ and tests/ for this enumeration's count found no other

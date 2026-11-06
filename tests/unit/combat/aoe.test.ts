@@ -1,5 +1,5 @@
 /**
- * `R-5.13` — area-of-effect shape intersection and the no-pierce rule (task 33).
+ * `R-5.13` — area-of-effect shape intersection and the no-pierce rule.
  *
  * The rule, verbatim (`01-core-rules.md` R-5.13): *"AoE shapes are `circle`
  * (radius on XZ) or `sphere` (radius 3D) centred on the ability origin or the

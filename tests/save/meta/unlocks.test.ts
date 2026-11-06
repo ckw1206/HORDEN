@@ -1,19 +1,19 @@
 /**
  * `unlocks.ts` — the D3 merge invariant: "sorted, unique"
- * (`12-save.md:95`, §5.4 `:552`), starter present (§5.4 `:551`, R-15.7
- * `01-core-rules.md:815`), one-way never revoked (R-15.7 `:818`), idempotent
+ * (`12-save.md`, §5.4), starter present (§5.4, R-15.7
+ * `01-core-rules.md`), one-way never revoked (R-15.7), idempotent
  * (merging the result again changes nothing). Determinism is asserted by
  * construction: two different insertion orders of the same SET must produce
  * byte-identical output (the default sort is UTF-16 code-unit order —
  * locale- and insertion-independent, the rationale recorded in
- * `validate.ts:529-531`).
+ * `validate.ts`).
  */
 
 import { describe, expect, it } from "vitest";
 import { mergeUnlocks, STARTER_CREATURE_ID } from "@/services/save/unlocks";
 import { clone } from "./fixtures";
 
-describe("mergeUnlocks — sorted + unique (12-save.md:95, §5.4 :552)", () => {
+describe("mergeUnlocks — sorted + unique (12-save.md, §5.4)", () => {
   it("merges, dedupes an id present on both sides, and sorts the result", () => {
     expect(mergeUnlocks(["brine", "emberling"], ["emberling", "aquafin"])).toEqual([
       "aquafin",
@@ -42,7 +42,7 @@ describe("mergeUnlocks — sorted + unique (12-save.md:95, §5.4 :552)", () => {
   });
 });
 
-describe("mergeUnlocks — the starter is never revocable (§5.4 :551; R-15.7 :815)", () => {
+describe("mergeUnlocks — the starter is never revocable (§5.4; R-15.7)", () => {
   it("the empty merge is exactly the starter", () => {
     expect(mergeUnlocks([], [])).toEqual([STARTER_CREATURE_ID]);
   });
@@ -58,7 +58,7 @@ describe("mergeUnlocks — the starter is never revocable (§5.4 :551; R-15.7 :8
   });
 });
 
-describe("mergeUnlocks — one-way and idempotent (R-15.7 :818; the merge is a set union)", () => {
+describe("mergeUnlocks — one-way and idempotent (R-15.7; the merge is a set union)", () => {
   it("every input id survives — the merge only ADDS", () => {
     const owned = ["emberling", "old_boss_creature", "zz"];
     const earned = ["aquafin", "thornback"];

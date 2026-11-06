@@ -1,28 +1,26 @@
 /**
  * M8 GATE SUITE (T6b) — the durability arms of the roadmap exit gate.
  *
- * CONTRACT (`15-roadmap.md` §5 M8; table row :169 VERBATIM): "**Essence
+ * CONTRACT (`15-roadmap.md` §5 M8; table row VERBATIM): "**Essence
  * survives reload**; a v1 fixture migrates forward to the current version"
  * — the reload half lives here: settle → a FRESH service instance reads the
  * SAME store → the banked balance persists, and its `lastSettledRunId` guard
  * survives too (the run cannot be banked twice across the reload — "survives"
  * means the durable value, not a cached one).
  *
- * And the gate's quarantine half (`:1320-1322`, VERBATIM): "**Quarantine is
+ * And the gate's quarantine half (VERBATIM): "**Quarantine is
  * asserted, not assumed:** the future-version fixture must leave the on-disk
  * record **unmodified** — the test re-reads the raw store after the refusal
  * and asserts the bytes are unchanged (`12` §7.3 F4's 'non-overwrite' is the
  * claim; the re-read is the evidence)." The refusal contract is the table
  * row's: "refuse and start fresh **with quarantine and non-overwrite**,
- * matching `12` §7.3 class F4" (`:1308-:1310`).
+ * matching `12` §7.3 class F4".
  *
  * Discrimination (§6): harness-level break-demos RUN per headline assertion
- * (footers name them). The F4 byte-identity law also holds an on-record
- * src-level proof from the fix rounds: tests/save/service/f-classes.test.ts
- * :180-:194 pins it at the service seam with the same readRaw re-read (the
- * F4 NO-WRITE branch, save-service.ts:709-:729 — deleted-branch falsification
- * proven there); this gate file re-derives it at the GATE level because the
- * roadmap demands the evidence in the gate suite itself.
+ * (footers name them). The F4 byte-identity law is also pinned at the service
+ * seam by tests/save/service/f-classes.test.ts with the same readRaw re-read
+ * (the F4 NO-WRITE branch); this gate file re-derives it at the GATE level
+ * because the roadmap demands the evidence in the gate suite itself.
  */
 
 import { beforeEach, describe, expect, it } from "vitest";
@@ -48,7 +46,7 @@ function quietService(): SaveService {
   return new SaveService({ log: () => undefined });
 }
 
-describe("M8 gate :169 — Essence survives reload", () => {
+describe("M8 gate — Essence survives reload", () => {
   beforeEach(() => {
     freshIndexedDb();
   });
@@ -101,7 +99,7 @@ describe("M8 gate :169 — Essence survives reload", () => {
   });
 });
 
-describe("M8 gate :1320-1322 — post-refusal RAW re-read (F4 non-overwrite asserted)", () => {
+describe("M8 gate — post-refusal RAW re-read (F4 non-overwrite asserted)", () => {
   beforeEach(() => {
     freshIndexedDb();
   });
@@ -116,16 +114,16 @@ describe("M8 gate :1320-1322 — post-refusal RAW re-read (F4 non-overwrite asse
     try {
       const service = quietService();
       const result = await service.load();
-      expect(result.load.class).toBe("F4-refused"); // "refuse", :1308
+      expect(result.load.class).toBe("F4-refused"); // "refuse"
       if (result.load.class === "F4-refused") expect(result.load.saveVersion).toBe("9.9");
       // "start fresh" is the IN-MEMORY session default…
       expect(result.doc).toStrictEqual(defaultProfile());
       // …never a write to THE RECORD: zero puts on `profile` AND its backup.
-      // ("with quarantine and non-overwrite", :1308-:1310 — the quarantine ADD
+      // ("with quarantine and non-overwrite" — the quarantine ADD
       // below is the contract's REQUIRED write; non-overwrite binds the record
       // stores. The on-disk bytes are byte-for-byte unchanged — the gate's
       // demanded re-read evidence, next.)
-      // DEFERRED-WRITE HAZARD (M8 fix round, P4): the service's writes are
+      // DEFERRED-WRITE HAZARD: the service's writes are
       // promise-chained queue jobs, and a load path that queues one behind the
       // refused load would have RETURNED BEFORE IT REACHED THE STORE — so the
       // awaits above prove the refusal returned, not that nothing followed.
@@ -140,9 +138,8 @@ describe("M8 gate :1320-1322 — post-refusal RAW re-read (F4 non-overwrite asse
       // the two put-counters below able to see anything: a write deferred onto
       // the service's write queue has not run yet at this point, so without the
       // drain `putsTo(...)` reads 0 for a refusal that DID write, and the byte
-      // re-read can race the commit. Measured both ways (fix round P4, re-run by
-      // round-2 audit R2-B): with a deferred write and NO drain the whole arm
-      // PASSES blind; with the drain it reports `expected 1 to be +0`.
+      // re-read can race the commit. With a deferred write and NO drain the whole
+      // arm passes blind; with the drain it fails with `expected 1 to be +0`.
       await drainWriteQueue();
       expect(spy.putsTo("profile")).toBe(0);
       expect(spy.putsTo("profile_backup")).toBe(0);
@@ -152,7 +149,7 @@ describe("M8 gate :1320-1322 — post-refusal RAW re-read (F4 non-overwrite asse
       // empty, not re-stamped: a downgrade session can still recover them.
       expect(bytesAfter).toBe(future);
       // "Quarantine is asserted, not assumed": a copy of the EXACT refused
-      // bytes landed in the quarantine store (§9.3 :1022 shape):
+      // bytes landed in the quarantine store (§9.3 shape):
       const q = await quarantineList();
       expect(q).toHaveLength(1);
       expect(q[0]?.entry.record).toBe(future);
@@ -168,17 +165,14 @@ describe("M8 gate :1320-1322 — post-refusal RAW re-read (F4 non-overwrite asse
     // overwrite of the profile store with the fresh-default text (simulating
     // the forbidden F4-overwrite src) → the byte-identity re-read went RED.
     // The assertion therefore DOES re-read live bytes — it cannot pass a
-    // src that overwrites, which is the entire falsification :1320-1322
+    // src that overwrites, which is the entire falsification
     // demands ("the re-read is the evidence").
-    // BREAK-DEMO (harness-level, M8 fix round RUN 2026-11-05, P4 — the
-    // DEFERRED half, measured on BOTH shapes): a DEMO-only un-awaited
+    // Break-demo (harness level, deferred half): an un-awaited
     // `writeRecord("profile", …)` issued from a promise chain immediately
-    // after the refused load. Against the PRE-FIX shape (no drain) the whole
-    // test went GREEN — `2 passed` with a real overwrite of the record in
-    // flight: the counter read 0 because nothing had reached the door yet, and
-    // the re-read won the race too, so BOTH halves were blind, not just the
-    // counter. With the drain live the same DEMO goes RED at
-    // `spy.putsTo("profile")` — `expected 1 to be +0`. DEMO line removed,
-    // drain restored, file byte-compared against the per-item copy → GREEN.
+    // after the refused load. Without the drain the test stays green with a
+    // real overwrite in flight — the counter reads 0 because nothing has
+    // reached the store yet, and the re-read wins the race too, so BOTH halves
+    // are blind. With the drain the same demo fails at
+    // `spy.putsTo("profile")` with `expected 1 to be +0`.
   });
 });

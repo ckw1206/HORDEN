@@ -16,8 +16,8 @@
  * anchors in ticks. The record never stores a tick count.
  *
  * This module is types only — no runtime value, no registry, no validation.
- * The loader/validator (`11` §2's load-time contract) is a later task (M3 T43);
- * this task ships the shape and the records, then trusts them (`AGENTS.md` §4).
+ * The loader/validator (`11` §2's load-time contract) is separate; the
+ * shape and the records are trusted once it has run (`AGENTS.md` §4).
  */
 
 import type { AbilityDefId, EnemyDefId } from "@/core/ids";
@@ -94,9 +94,8 @@ export interface UpgradeTrackEntry {
 
 /**
  * The ability content record (`04` §2, `11` §5.2). Required fields have no
- * default and are rejected by the validator when absent; the loader/validator
- * lands with M3 T43, so this task authors complete records rather than relying
- * on defaults (`AGENTS.md` §4: validated at load, then trusted).
+ * default and are rejected by the validator when absent; records are
+ * authored complete rather than relying on defaults (`AGENTS.md` §4: validated at load, then trusted).
  */
 export interface AbilityDef {
   // --- 2.1 identity and presentation ---

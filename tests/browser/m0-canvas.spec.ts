@@ -13,7 +13,7 @@ import {
  * `[M0]` — the browser half of 15-roadmap.md §5 M0, per 14-testing.md §15.5's
  * M0 row: a page that mounts, paints an empty `<canvas>`, and nothing else.
  *
- * The grep tag `@M0` is what `pnpm run test:browser -- --grep "@M0"` selects.
+ * The grep tag `@M0` is what `pnpm exec playwright test --grep "@M0"` selects.
  * The vacuity controls in `m0-controls.spec.ts` carry the same tag, because
  * §15.4 schedules them with the row they keep live.
  */

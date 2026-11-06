@@ -10,7 +10,7 @@
 // `ui/sim-bridge` (L5), which does not exist yet. This module therefore draws a
 // snapshot but does **not** yet drive a sim: nothing in `src/` calls
 // `createGameRenderer` today, because the only caller would be the app-level run
-// mount, which is `src/app/**` and outside this task's write scope.
+// mount, which lives in `src/app/**`.
 
 export {
   createGameRenderer,

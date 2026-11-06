@@ -1,6 +1,6 @@
 /**
  * `app/dev/debug-trace` — the ordered `R-16.5` hash-domain trace, and its use as
- * the dev overlay's **hash-diff view** (`15-roadmap.md` §3.2, §5 M1 T9). L6.
+ * the dev overlay's **hash-diff view** (`15-roadmap.md` §3.2, §5). L6.
  *
  * The hash itself is opaque: two diverging runs produce two different 64-bit
  * digests and nothing more. `15` §3.2's hash-diff view exists to make a
@@ -29,7 +29,7 @@
  * `World` members in `WORLD_FIELD_FOLD_ORDER` (whose first entry is `tick`), so
  * `contentVersion` is emitted where the manifest declares it. Both are in the
  * domain; the diff view compares path sets and per-path values, not the seed
- * offset. This is stated rather than left implied (task 57).
+ * offset. This is stated rather than left implied.
  *
  * **System attribution at M1 granularity.** M1 registers no gameplay systems
  * (`sim/systems/registry`'s `REGISTRY` is empty — the world holds a player
@@ -109,8 +109,7 @@ function readWorldPath(world: World, path: WorldFieldPath): unknown {
  * offset.
  *
  * **The domain is the fold's own manifests, walked — not a hand-written list
- * here** (task 57, Fix 3). Before task 57 this function hand-listed the paths it
- * emitted and had gone stale: it omitted `run.runTimeS`/`outcome`/`regionIndex`,
+ * here**. A hand-listed set of paths goes stale: it would omit `run.runTimeS`/`outcome`/`regionIndex`,
  * `budget.budget`, the ability slots, and every progression field tasks 51/54/56
  * added (`modifiers`, `appliedSelections`, `nextModifierId`, `levelUpState`,
  * `graceTicksElapsed`, `pendingLevelCount`, `pendingLevelUpSelection`,

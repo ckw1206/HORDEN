@@ -10,7 +10,7 @@
  * union is the declaration site the architecture test (`10` §9's "one consumer
  * map per union") holds to a single registry.
  *
- * Scope (task 24): this task adds the **status-effect key union** `EffectKind`,
+ * Scope: this module declares the **status-effect key union** `EffectKind`,
  * the vocabulary the status effect dispatch table keys on
  * (`10` §8 R3, `10` §7.6's add-a-status-effect recipe step 3). The design names
  * the other key unions (`BehaviorKey`, `HazardKind`, `EVOLUTION_OVERRIDE_KEYS`)
@@ -78,10 +78,9 @@ export const BEHAVIOR_KEYS: readonly BehaviorKey[] = ["straight", "homing", "bal
  * adds one factory file and one registry line — never an edit to an existing
  * system.
  *
- * Design note. `11` §11.4.5 lists `DeliveryKind` among the sets it wants declared
- * in `core/content-enums` (L0); this task's write scope is `content/keys/**`, not
- * `core`, and the member strings are the registry keys `content/keys` already
- * owns, so the declaration lands here. Recorded as a concern in the task report.
+ * Design note. `11` §4 (11.4.5) lists `DeliveryKind` among the sets it wants declared
+ * in `core/content-enums` (L0); the member strings are the registry keys
+ * `content/keys` already owns, so the declaration lives here.
  */
 export type DeliveryKind =
   "projectile" | "melee_arc" | "aoe_burst" | "aura" | "ground_zone" | "chain" | "summon";
@@ -123,10 +122,9 @@ export type AbilityCategory = "projectile" | "aoe" | "summon" | "melee" | "defen
  * does not import L2.
  *
  * Design note. The resolver module at `sim/combat/targeting.ts` declares the
- * same seven members as a local union (it predates this task and is outside T41's
- * write scope). Two declarations of one closed set is the duplication `11`
- * §11.4.5 warns about; reconciling them is a later task (T43's loader) and is
- * recorded as a concern rather than edited here.
+ * same seven members as a local union. Two declarations of one closed set is the
+ * duplication `11` §4 (11.4.5) warns about; reconciling them is left to the loader
+ * work rather than edited here.
  */
 export type TargetStrategy =
   | "nearest"
@@ -187,9 +185,8 @@ export const TRIGGER_HOOKS: readonly TriggerOn[] = ["onHit", "onKill", "onDamage
  * `content` record may not import L2 (`AGENTS.md` §3: downward-only), so the
  * upgrade record's `statModifier.stat` cannot use that declaration, and this is
  * the L1 declaration it types against. Two declarations of one closed set is
- * the duplication `11` §11.4.5 warns about; reconciling them (moving the owner
- * to `core`) is out of this task's write scope. T41 recorded the identical
- * concern for `TargetStrategy`, and this task's report carries it forward.
+ * the duplication `11` §4 (11.4.5) warns about; reconciling them (moving the owner
+ * to `core`) is left open, as for `TargetStrategy`.
  */
 export type UpgradeStatKey =
   | "maxHealthFlat"

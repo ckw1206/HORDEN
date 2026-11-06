@@ -3,10 +3,10 @@
  *
  * **Why this type is declared here and not in `../types.ts`.** `10` §3.2 names
  * `content/enemies` the owner of *both* `EnemyDef` and `EliteDef`, and
- * `../index.ts` says the elite records live *"under `content/enemies/elites/`
- * (M4 T11)"* — this task. `../types.ts` declares `EnemyDef` and its nested
- * shapes and is **another task's file** (`M4-SERIALIZATION.md`; task-2 owns it),
- * so appending `EliteDef` there would be a cross-task write. `06` §6.1 is the
+ * `../index.ts` says the elite records live *"under `content/enemies/elites/`"*.
+ * `../types.ts` declares `EnemyDef` and its nested
+ * shapes and has its own owner, so appending `EliteDef` there would widen
+ * that file's job. `06` §6.1 is the
  * owning design section for `EliteDef`, and `10` §7.3's worked example gives the
  * elite records their own directory and `index.ts`; declaring the record's type
  * beside the records it types is the smallest reversible option (`AGENTS.md` §8)
@@ -17,7 +17,7 @@
  * is `ELITE_STAT_MULT` and `freezeImmunityS` is `FREEZE_IMMUNITY_ELITE_S`, both
  * `R-11.18`'s, read by the record from their single declaration site. A fixed
  * elite such as `elite_stormshell` carries **absolute** stats instead, which
- * `01:630` explicitly makes content-owned (*"absolute values in its record's
+ * `01` explicitly makes content-owned (*"absolute values in its record's
  * `baseStatOverride`, then scaled by `D` (R-11.6)"*) — a value that appears only
  * in a record is that value's definition site, not a restatement (`AGENTS.md`
  * §1).

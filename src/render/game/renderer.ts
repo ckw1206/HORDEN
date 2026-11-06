@@ -13,7 +13,7 @@
  * meshes with two LOD levels, vertex-animation bakes, skeletal bosses, particle
  * VFX, damage-number sprites, telegraph decals and post-processing. **None of
  * those assets or subsystems exist in this tree**: `package.json` has no `three`,
- * `public/assets/` is absent, and `09` §11.3's GLB intake pipeline is not built.
+ * `public/assets/` is absent, and `09` §11.3's GLB import pipeline is not built.
  * Building the *drawing mechanism* while the assets are absent is the task; a
  * renderer that pretended to run a skeleton would be fake functionality
  * (`AGENTS.md` §5). What is here is the honest pipeline: camera, clip-space

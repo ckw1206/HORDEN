@@ -2,14 +2,11 @@
  * `sim/abilities/summon` — the `world`-facing accessor for the `Summon`
  * component store (`R-5.16`), and the downward re-export of its shape.
  *
- * **Where the state lives now (task 50).** Task 46 held summon state in a
- * handle-keyed `SummonRegistry` behind a `WeakMap`; that was a side channel the
- * `R-16.5` hash could not see, so it was the third instance of the M3
- * side-channel defect. The state is now the **`Summon` component store** at
- * `world.stores.byName` (`sim/combat/summon-store`), exactly where `02` §4.4
- * declares it and where the fold reads it. The registry and its `WeakMap` are
- * **removed**, not supplemented — two sources of truth for one value is the
- * defect M2 spent four rounds on.
+ * **Where the state lives.** The summon state is the **`Summon` component store**
+ * at `world.stores.byName` (`sim/combat/summon-store`), exactly where `02` §4.4
+ * declares it and where the fold reads it. A handle-keyed registry behind a
+ * `WeakMap` would be a side channel the `R-16.5` hash cannot see, and two sources
+ * of truth for one value is the defect class the hash-coverage tests exist for.
  *
  * This module is only the read accessor plus the type re-exports, so
  * `sim/abilities` (the layer that fires and retires summons) does not restate

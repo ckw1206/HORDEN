@@ -33,7 +33,7 @@ describe("sim/ecs SoAStore", () => {
     expect([...store.slots()]).toEqual([]);
   });
 
-  // U1 (M1 Task 2 review): a per-tick sweep of 250 enemies + 900 projectiles
+  // U1 (review): a per-tick sweep of 250 enemies + 900 projectiles
   // must not allocate ~1000 short-lived JS objects. 13-performance.md §5.4 and
   // AGENTS.md §4 require the SoA sweep path to be allocation-free.
   //

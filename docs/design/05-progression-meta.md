@@ -3,7 +3,6 @@
 **Status:** working draft, complete for MVP.
 **Owner layer(s):** L2 `sim` (run state: XP, levels, level-up state machine, run-result computation, in-run Essence ledger, derived-stat recompute), L3 `services` (durable state: SaveService, Essence commit, permanent upgrades, unlocks, statistics, **per-character durable tier and the local ladder**), L1 `content` (XP curve table, upgrade/permanent-upgrade/unlock definitions), L0 `core` (events, RNG streams, ids).
 **Depends on:** `DESIGN-CHARTER.md` (binding), `01-core-rules.md` (authoritative — all `R-*` cited, never restated), `docs/horden_spec_and_development_plan_init.md` v1.1 (intent).
-**Referenced by:** `04-abilities-upgrades.md` (offer-generation call contract, §8.2), `08-ui-ux.md` (level-up overlay, results screen, laboratory screen, **character-select/collection read path, local rating panel**), `12-save.md` (durable StateV schema; **the T-C hand-off in §18 is a requirement on `12`**), `11-content-schemas.md` (upgrade/permanent-upgrade/unlock records; **§18.5's escalation**), `13-performance.md` (orb pool budget), `14-testing.md` (determinism seams for the XP award path and the Essence commit), `15-roadmap.md` (M3 blocks, incl. G3), `17-backend-and-services.md` (the post-MVP server leaderboard `05` §17.8 points at and does not design).
 **Rule IDs owned:** none — this document implements rules defined in `01-core-rules.md` and owns no new `R-*` IDs. Where it must fix a value the rulebook left open, that value is marked `[DEFAULT — see §Deferred Q-5.x]` and recorded in `## Deferred` below, which is the definition site of this document's local `Q-5.*` question IDs. **§16.3's `characterLevel` rate `N` and §17.4's rating constants are rulebook gaps, escalated (`Q-5.N`, `Q-5.K`), not inlined.**
 
 **Document map:** §1–14 are the MVP run/meta design (unchanged in substance). **§15–19 are the three-tier progression and local-ranking design** — §15 the three tiers and their boundaries, §16 the per-character durable tier (T-C) field by field, §17 the local-only ranking, §18 the requirement list handed to `12-save.md`, §19 the traceability additions for §15–18.
@@ -215,7 +214,7 @@ Entry condition: `pendingLevelCount > 0` while `sessionState === RUN_ACTIVE`. Th
 
 ### 3.4 If the level-up UI is dismissed
 
-**Implementation status at M3 (`AGENTS.md` §5).** The **sim side** of `R-9.10` is built and tested: the FSM's skip transition consumes the level and banks `SKIP_ESSENCE`, and the generator's exclusion list accepts banish/reroll input (`OfferInput.banished`, `drawnThisScreen`). **The *player-facing* side is not, and is not M3's:** nothing in `src/` mutates `run.banished` or the reroll/banish budgets, because the reroll/banish/skip **input surface** belongs to the L3 input service (M7) — the same boundary M3 records for the ultimate's key binding. So the exclusions are correct and **inert**, and the generator's *"a reroll passes `[]`"* comment describes a caller that does not exist yet. **A checked, named, owed gap — not a silent one.** *[Recorded M3, review round 2.]* **Note the `streamAfter` dependency:** a reroll must be able to *discard* a draw, which is why `04` §8.2 step 7 specifies the copy-and-return contract; restoring it belongs to whichever milestone lands the reroll.
+**Implementation status (`AGENTS.md` §5).** The **sim side** of `R-9.10` is built and tested: the FSM's skip transition consumes the level and banks `SKIP_ESSENCE`, and the generator's exclusion list accepts banish/reroll input (`OfferInput.banished`, `drawnThisScreen`). **The *player-facing* side is not, and is not M3's:** nothing in `src/` mutates `run.banished` or the reroll/banish budgets, because the reroll/banish/skip **input surface** belongs to the L3 input service (planned) — the same boundary M3 records for the ultimate's key binding. So the exclusions are correct and **inert**, and the generator's *"a reroll passes `[]`"* comment describes a caller that does not exist yet. **A checked, named, owed gap — not a silent one.** **Note the `streamAfter` dependency:** a reroll must be able to *discard* a draw, which is why `04` §8.2 step 7 specifies the copy-and-return contract; restoring it belongs to whichever milestone lands the reroll.
 
 There is no "close" action. The overlay can only be left by **selecting** a candidate or by **Skip** (R-9.10). Skip is always available: it banks `SKIP_ESSENCE` Essence into the run ledger and consumes the level with no upgrade (R-9.10). If a UI-side error leaves the sim in `LU_PRESENT` with no selection, the sim does nothing — it stays frozen until the projection delivers a selection; there is no timeout that would silently drop a level. If the tab is hidden while `LEVEL_UP` is open, the session stays in `LEVEL_UP` (R-18.10) and the overlay is unchanged on return.
 
@@ -353,7 +352,7 @@ Payloads are **`02` §8.2's**, verbatim (the catalogue owner; `AGENTS.md` §1). 
 
 `UpgradeApplied` is the only signal the UI/audio layers consume for a build change (charter §2.4: events are the only cross-module signalling).
 
-**Conformance note (added 2026-10-30, D2).** Three of these rows previously disagreed with `02` §8.2, which owns the catalogue: `UpgradeApplied` carried extra `rarity` and `levelUpScreenIndex` fields and omitted nothing else that `02` requires — but `02`'s row is `upgradeDefId, newLevel, category, tick`, and a consumer written against this table would have read two fields that no emitter ever sends; `AbilityEvolved` named `ingredients`/`outputAbilityDefId`/`slot` where `02` names `abilityDefId`/`ingredientIds`/`outputId`/`tick` — a **completely different field vocabulary**, so the evolution reveal (`09-presentation.md`) and any replay test would have missed every field; and `LevelUpSkipped` named `essenceAwarded` where `02` names `essenceGained`. All four rows now match `02` verbatim, including the `tick` field that `02` §8.3's per-tick buffering requires on every lane-S event. Where this document wants a value `02` does not carry — `rarity` for the card border, the level-up screen index for audio — that value is read from the **UI projection** (`02` §9.2), not invented as an event field.
+**Conformance.** These event rows match `02` §8.2, which owns the catalogue, verbatim, including the `tick` field `02` §8.3's per-tick buffering requires on every lane-S event. Where this document wants a value `02` does not carry — `rarity` for the card border, the level-up screen index for audio — that value is read from the **UI projection** (`02` §9.2), not invented as an event field.
 
 ---
 
@@ -566,7 +565,7 @@ At `RUN_RESULTS`, the SaveService:
 2. Reads `result.essenceEarned` and `result.essenceBySource`.
 3. Adds `essenceEarned` to the durable balance.
 4. Applies `result.unlocksEarned` to the durable unlock set.
-5. Applies the run's counters to durable statistics (section 11), field by field from the frozen payload — §11.2 is the authoritative list of which field feeds which counter. **Note:** an earlier revision named a single `result.statisticsDelta` here; the `RunResult` interface (§6) has no such field and never had one, so the step now points at §11.2 rather than inventing a field.
+5. Applies the run's counters to durable statistics (section 11), field by field from the frozen payload — §11.2 is the authoritative list of which field feeds which counter. The `RunResult` interface (§6) has no single `statisticsDelta` field, so the step points at §11.2.
 6. Persists **once** (a single IndexedDB transaction).
 7. Emits `RunResultCommitted { runId, essenceAdded, newBalance }`.
 
@@ -731,7 +730,7 @@ At settle, the SaveService applies `unlocksEarned` and emits `CreatureUnlocked {
 | `aquafin` | `bossDefeat` `guardian_rootbeast` | any run in which the region-2 Guardian dies (R-12.13) |
 | `thornback` | `stageCompletion` `classic` (victory) | any Classic victory run |
 
-This is the complete MVP unlock set. Do not add creatures, challenges, or purchase unlocks (they are post-MVP and would be scope creep per charter §3).
+This is the complete MVP unlock set. Do not add creatures, challenges, or purchase unlocks (they are post-MVP and would be scope creep per `AGENTS.md` §5).
 
 ---
 
@@ -781,7 +780,7 @@ interface RunStats {              // run-scoped; folds into PersistentStats at s
 | `bestRunScore` | settle, `max(current, result.score)` | `RunEnded` |
 | `totalEssenceEarned` | settle, `+= result.essenceEarned` | `RunResultCommitted` |
 
-> **Revision note (2026-11-05, owner call E-1 — owner-approved doc batch).** The `stagesCompleted` row above read, until this date: *"settle, `+= 1` iff `outcome === 'victory'`"*. **Voided as a counter definition:** `stagesCompleted` is **derived** — `12` §2.5 defines it as the count of D5 (`progress.stages`) completed entries and `12` §5.4 recomputes it from D5 at load, never the reverse; the migration chain's golden pins the derived behavior, and the owner's call is that **`12` §2.5/§5.4 wins**. What remains `05`'s rule is *when a stage entry is recorded* — `R-1.11`'s victory clause (a), unchanged; what was never `05`'s to state is an independent `+= 1` count, and the row above now cites `12` instead of restating it.
+> `stagesCompleted` is **derived**: `12` §2.5 defines it as the count of D5 (`progress.stages`) completed entries and `12` §5.4 recomputes it from D5 at load. What remains `05`'s rule is *when a stage entry is recorded* — `R-1.11`'s victory clause (a); the independent `+= 1` count is not `05`'s to state.
 
 Run-scoped counters (`RunStats`) are incremented **during** the run from sim events:
 
@@ -815,7 +814,7 @@ Consequences for this design:
 
 - The `achievement` unlock trigger kind exists in the `UnlockTrigger` union (section 10.1) so the schema is forward-compatible, but **no MVP unlock uses it** and no MVP code path evaluates it.
 - No achievement counters are added to `PersistentStats` (section 11.1). The save schema (`12-save.md`) may reserve a namespaced `achievements: {}` field, but this document defines no achievement records and no evaluation path.
-- `08-ui-ux.md` must **not** design an achievements screen for MVP. If one appears, it is a defect against the MVP scope (charter §3).
+- `08-ui-ux.md` must **not** design an achievements screen for MVP. If one appears, it is a defect against the MVP scope (`AGENTS.md` §5).
 
 If a future pass adds achievements, the minimal model would be: a content-defined `AchievementDef { id, predicate over RunResult | PersistentStats }`, evaluated once per run settle and once per purchase, persisted as a one-way boolean set — the same shape as unlocks (section 10.3). That model is **not** adopted here; recording it would be designing it in.
 
@@ -825,7 +824,7 @@ If a future pass adds achievements, the minimal model would be: a content-define
 
 Each in-scope rule mapped to the section that implements it and the module/file that will own it. Module paths follow the layer model (charter §2.3) and the init brief §19 tree (`src/sim`, `src/services`, `src/content`).
 
-**Path canonicalisation (added 2026-10-30, C-row sweep).** The paths below take their canonical spelling from `10-modules.md` §3.3 (`C1`–`C20`, binding) and §3.4 (the lower-kebab-case normalisation table). `10` owns the module map; this document consumes it and conforms (`AGENTS.md` §1). A path here that disagrees with `10` is a defect in this document, never in `10`. Every path was swept in one pass against `10`'s spellings; where a canonical module is not yet sited in this table, the row names it as `10` does.
+**Paths.** The paths below follow `10-modules.md` §3 (lower-kebab-case files). `10` owns the module map; this document conforms (`AGENTS.md` §1). Modules not yet in `src/` are planned (`10` §3.2).
 
 | Rule | Section | Owning module / file |
 |---|---|---|
@@ -935,7 +934,7 @@ A tier is defined by three independent properties, and these are what keep the b
 
 1. **Lifetime.** T-A dies with the run; T-B and T-C die with the profile. This is the property §1.1 already fixed for T-A and T-B, and R-9.7 states it for run levels in particular: *"If the run ends with XP banked toward an unearned level, that XP does not persist (levels are per-run, not meta)."*
 2. **Binding.** T-B is bound to nothing — there is one of each field in the profile. **T-C is bound to one content id.** Two characters have two independent T-C records; there is no merge, no averaging, and no fallback from one to the other.
-3. **Blast radius on write.** A T-A change writes nothing (R-18.8; the durable write triggers are **`12` §8.1's complete trigger list**, none of them per-tick). A T-B or T-C change is durable and must ride one of `12` §8.1's triggers, in the transaction shape `12` owns — a tier that needs a trigger the list does not carry is a `12` change, not a `05` one. *(Conformed by cite 2026-11-05, closing E-12.8 under the owner-approved doc batch: this item previously restated a count — "`12` §8.1 lists exactly four write triggers" — and spoke of "a fifth trigger"; both counts rotted as `12` §8.1 grew (T5, owner instruction 2026-10-30; T6, owner decision O-2, 2026-11-05). `05`'s own clause assigns the list to `12`, so `05` cites the section and restates no number it does not own.)*
+3. **Blast radius on write.** A T-A change writes nothing (R-18.8; the durable write triggers are **`12` §8.1's complete trigger list**, none of them per-tick). A T-B or T-C change is durable and must ride one of `12` §8.1's triggers, in the transaction shape `12` owns — a tier that needs a trigger the list does not carry is a `12` change, not a `05` one.
 
 ### 15.3 Why the middle tier alone is insufficient — the argument for T-C
 
@@ -1095,7 +1094,7 @@ Everything T-C holds. This is the whole tier — if a reader finds a durable per
 
 Two fields. Nothing else. Both are read by surfaces that exist or are specified here: `characterLevel` by the character-select/collection read path (`08` §5.1, §4.5), and `personalBest` by §17.4's rating panel. **A third field may be added only by naming its distinct consumer in this table first.**
 
-> **Reconciliation (2026-11-05, owner answer F-1 — owner-approved doc batch, closing F-1(05)).** The **durable record's field set** is owned by **`12` §5.1** (`AGENTS.md` §1: a shared artifact has one owner; consumers conform, they do not compromise). This table is `05`'s design-side justification list for the T-C tier's *semantic* fields and stands as that; where it was read as a complete enumeration of the durable D8 record — the conflict the M8 grill round recorded as **F-1(05)** — the owner settled it for the code on 2026-11-05: **the shipped record takes `12` §5.1's field set**, and the implementation carries the reconciliation note at the D8 type declaration (coordinator-measured and stated here as recorded; this doc-only round reads no code). No field set is restated here — that count-restatement rot is exactly what E-12.8 died of; **look up `12` §5.1, never copy from this section.**
+> The **durable record's field set** is owned by **`12` §5.1** (`AGENTS.md` §1: a shared artifact has one owner). This table is `05`'s design-side justification list for the T-C tier's *semantic* fields, not an enumeration of the durable D8 record; the shipped record takes `12` §5.1's field set. **Look up `12` §5.1, never copy from this section.**
 
 ---
 
@@ -1176,7 +1175,7 @@ interface LadderUpdate {
 
 The ladder is updated **once per run, at settle** — never mid-run, never per-tick — on the trigger `12` §8.1's complete trigger list assigns it (§18.2, requirement 12-4), in the write shape `12` owns (§18.2 req 12-4 cites R-18.8; the transaction structure is `12`'s §6.9/§8.3, cited not restated):
 
-*(Conformed by cite 2026-11-05, closing E-12.8 under the owner-approved doc batch. This opener read: "in the same single transaction as §8.2's steps". Voided as over-specific: it held when every settle was one profile write; since `12` §6.9.2 fixed the two-transaction settle order and `12` §8.1.2 made a rank-only guest settle possible without any profile write, the transaction shape is `12`'s to own, and `05` cites it instead of restating it. "Never mid-run, never per-tick" stands untouched.)*
+
 
 ```
 on RunEnded:                              // the lane-S trigger (§1.3); `result` is the frozen §6 payload
@@ -1215,16 +1214,10 @@ strictlyBetter(result, v):
 
 `12` §4.2 is the governing section, quoted exactly:
 
-> *"**Authenticity or tamper-resistance.** A local single-player save can be edited by the player; the checksum is not a signature and there is no secret key. MVP has no accounts, no leaderboards, no PvP (brief §20), so a tampered save harms only its owner. **This is acceptable and stated deliberately** (charter §6 honesty)."*
+> *"**Authenticity or tamper-resistance.** A local single-player save can be edited by the player; the checksum is not a signature and there is no secret key. MVP has no accounts, no leaderboards, no PvP (brief §20), so a tampered save harms only its owner. **This is acceptable and stated deliberately** (`AGENTS.md` §6 honesty)."*
 
-> **Citation and fidelity note.** This quoted paragraph is the first bold clause of `12` §4.2's
-> *"It does not buy, and must not be described as buying:"* list, and it appears there **verbatim**.
-> The citation is **by section, not by line number**: the earlier revision cited `12-save.md:250`,
-> but `12` §3.3's D8 store decision has since moved the sentence, and `12`'s own **E-12.6**
-> records the same staleness for `17`'s copies of it (see `12` §12's **E-12.6**, which re-aims them
-> to `12` §4.2 and §12.3). `07-ARCHITECTURE-REVIEW.md` §3a's rule — *cite by section or rule ID, never
-> by a bare line number* — is the fix for this whole class, and it is applied here.
-> **Fidelity check (2026-10-30): the quote is faithful but not complete.** The sentence continues in
+> **Citation.** This quoted paragraph is the first bold clause of `12` §4.2's *"It does not buy, and must not be described as buying:"* list, verbatim; it is cited by section, never by line number.
+> **Note:** the quote is faithful but not complete. The sentence continues in
 > `12` §4.2 with a further bold clause that the block-quote above omits:
 > *"**Applied to D8 (§5.5.3): the local rank is a personal record, this argument holds while the rank
 > stays personal, and `17` §7.3 states the exact trigger at which it stops holding. The client-side
@@ -1264,9 +1257,9 @@ strictlyBetter(result, v):
 | # | Requirement | Why it is `05`'s to state and `12`'s to satisfy |
 |---|---|---|
 | **12-1** | `ProfileDoc` gains **one** character-scoped domain. It is a **map keyed by `CharacterId`** to a per-character record; it is **not** a flat set of account-wide fields and **not** an array to be scanned. | §15.2's binding property: T-C is bound to one content id. A flat field cannot express "which creature", which is §15.3's entire argument. |
-| **12-2** | The per-character record's field set is **`12` §5.1's** — cited, not restated (one owner per shared artifact, `AGENTS.md` §1; §16.5's dated reconciliation, owner answer F-1, 2026-11-05, states the same for the shipped record — look up `12` §5.1, never copy from this document). **No field enters the durable record from `05` without its distinct consumer named in §16.5's table first**; `05`'s semantic-fields table stands as this requirement's **justification**, not as the durable record's enumeration. *(Conformed by cite 2026-11-05, closure round, mirroring this table's req 12-4 treatment; voided texts, quoted: "The per-character record holds exactly §16.5's two fields, plus a per-record `schemaVersion` if `12`'s envelope convention requires one. **`05` names no other field, and a third may not be added without a consumer named in §16.5.**" — that counting counted a field set this document does not own; `12` §5.1 owns it.)* | `AGENTS.md` §5: a durable per-character field with no distinct purpose is scope creep. §16.5's semantic list is the ceiling on what `05` may ask the durable record to hold; the shipped set itself is `12` §5.1's, cited not restated. *(Conformed by cite 2026-11-05; voided, quoted: "The list is the ceiling.")* |
+| **12-2** | The per-character record's field set is **`12` §5.1's** — cited, not restated (one owner per shared artifact, `AGENTS.md` §1; look up `12` §5.1, never copy from this document). **No field enters the durable record from `05` without its distinct consumer named in §16.5's table first**; `05`'s semantic-fields table stands as this requirement's **justification**, not as the durable record's enumeration. | `AGENTS.md` §5: a durable per-character field with no distinct purpose is scope creep. §16.5's semantic list is the ceiling on what `05` may ask the durable record to hold; the shipped set itself is `12` §5.1's, cited not restated. |
 | **12-3** | The ladder map is keyed by §17.2's `LadderKey` (`mode` from R-1.3 × `difficulty` from R-11.5). A missing entry reads as **no record** ("no run yet"), never as a zero record. | An absent record and a record of zero are different facts; conflating them would show a "0" for a ladder never played, which §17.4's honesty rule forbids. |
-| **12-4** | **Write triggers: none new.** The domain is written **only** inside a trigger on **`12` §8.1's complete trigger list** — the list is `12`'s, and `12` has grown it twice since this requirement was first written (T5's D8 case, owner instruction 2026-10-30; T6, owner decision O-2, 2026-11-05 — which writes the account half only and never this domain's records). No write of this domain exists outside `12` §8.1's triggers, and none may be added from `05`. *(Conformed by cite 2026-11-05, closing E-12.8; voided texts, quoted: "The domain is written **only** inside `12` §8.1's **T1** (run end), in the same single transaction as `settleRun`'s existing writes. There is no T5 and no per-run write of any kind." — T5 has existed since 2026-10-30, and the single-transaction framing was superseded by `12` §6.9.2.)* | R-18.8 (*"at most one save write per discrete event"*); §8.2's settle; §17.5. |
+| **12-4** | **Write triggers: none new.** The domain is written **only** inside a trigger on **`12` §8.1's complete trigger list** — the list is `12`'s, and T5's D8 case writes this domain; T6 writes the account half only and never this domain's records. No write of this domain exists outside `12` §8.1's triggers, and none may be added from `05`. | R-18.8 (*"at most one save write per discrete event"*); §8.2's settle; §17.5. |
 | **12-5** | **Idempotency.** The write is covered by `12` §11.1's `lastSettledRunId` guard. A replayed `RunEnded` must not advance `characterLevel` or a ladder record a second time. | A second application of a **monotone** counter is unrecoverable — unlike Essence, which is at least additive-and-visible. |
 | **12-6** | **Load-time validation, in `12` §5.4's existing cross-domain style:** every key resolves to a `CharacterDef` in the running registry; every ladder key is drawn from R-1.3's modes × R-11.5's settings; `characterLevel` is an integer ≥ 0; `bestScore` and `sequenceNo` are integers ≥ 0; `elapsedTimeS` is a float ≥ 0. | `11` §7.2: a save holds **ids**, resolved against the running registry. This mirrors `12` §5.4's existing `metaUpgrades.levels` row, which is the precedent. |
 | **12-7** | **No new content record, no new schema.** T-C references existing content only (`CharacterDef`). This document requires **no** `ItemDef`, **no** `equipment/` collection, and **no** new content `kind`. | §16.2.1: equipment does not exist and is escalated rather than invented. If it arrives, it arrives in `11` first. |
@@ -1287,7 +1280,7 @@ The situation: `unlocks.ownedCreatureIds` (`12` §2.3) is a set, and R-15.7 make
 
 ### 18.4 What this hands to `12`, and what `12` still owns
 
-- **Handed over:** the tier exists (§15); it is keyed by `CharacterId` (12-1); the per-character record's field set is **`12` §5.1's** — cited, not restated, §16.5 standing as the semantic justification list (12-2) *(Conformed by cite 2026-11-05, mirroring §18.2's reqs 12-2 and 12-4 conformed the same day; voided, quoted: "it holds two fields (§16.5)" — a count-restatement of a field set `12` §5.1 owns; one owner per shared artifact, `AGENTS.md` §1)*; it is written only inside a trigger on **`12` §8.1's complete trigger list**, including `12` §8.1.1's **T5-alone case** — how a guest-session settle writes the D8 record, no T1 (`12` §8.1.2, owner decision O-2) (12-4) *(Conformed by cite 2026-11-05; voided, quoted: "it is written only at T1 (12-4)" — false for guest runs since owner decision O-2, 2026-11-05)*; it defaults as §18.3 states.
+- **Handed over:** the tier exists (§15); it is keyed by `CharacterId` (12-1); the per-character record's field set is **`12` §5.1's** — cited, not restated, §16.5 standing as the semantic justification list (12-2); it is written only inside a trigger on **`12` §8.1's complete trigger list**, including `12` §8.1.1's **T5-alone case** — how a guest-session settle writes the D8 record, no T1 (`12` §8.1.2) (12-4); it defaults as §18.3 states.
 - **Still `12`'s, entirely:** the field's name, its position in `ProfileDoc`, its `schemaVersion`, the envelope's `domainSchemas` entry, the migration step's shape (if `12` judges one necessary), JSON casing, the `defaultProfile()` value, the repair behaviour's wording in `12` §7.5's player-facing message, and whether the domain sits inside the single `profile` record per §3.1 (**S3.1**) or is split out. **`05` takes no position on any of these**, and `12` may reject any requirement above by stating the wire-format reason — the requirements are what `05` needs, not how `12` must encode it.
 
 ### 18.5 The `11` hand-off, stated separately because it is a different owner
@@ -1327,7 +1320,7 @@ The situation: `unlocks.ownedCreatureIds` (`12` §2.3) is a set, and R-15.7 make
 
 Each item below is a value or shape this document had to fix where the rulebook was silent; the doc uses the minimal default noted inline, and each is recorded here.
 
-**These are `05`'s own local question IDs, and this section is their definition site.** The `Q-5.A`–`Q-5.O` family is **not** `OPEN-QUESTIONS.md`'s set: that file owns a separate `Q-1`–`Q-16` namespace and contains no `Q-5.*` entry. Every `[DEFAULT — see §Deferred Q-5.x]` marker elsewhere in this document therefore resolves **here**, at the item whose label carries that ID. When an item's answer is ratified it becomes a `D-n` in `DECISIONS-REGISTER.md` and the label is tombstoned; the ID is never reused or renumbered (`AGENTS.md` §1).
+**These are `05`'s own local question IDs, and this section is their definition site.** The `Q-5.A`–`Q-5.O` family is separate from the global `Q-n` namespace (`docs/STATUS.md` open items). Every `[DEFAULT — see §Deferred Q-5.x]` marker elsewhere in this document therefore resolves **here**, at the item whose label carries that ID. When an item's answer is ratified it becomes a decision in `DECISIONS.md` and the label is tombstoned; the ID is never reused or renumbered (`AGENTS.md` §1).
 
 1. **Q-5.A — XP is a float, not an integer.** R-9.1's region multiplier (`1 + 0.15 × (regionIndex-1)`) makes orb values fractional; R-9.5's threshold is an integer. Minimal default: keep XP float and compare `xpTotal >= xpToNext(level)` with a float compare. **Needs a decision** on whether XP should be floored per orb or per tick in `11-content-schemas.md`/balance pass.
 2. **Q-5.B — Reroll/banish counters in the state hash.** R-16.5 lists the hash fields (tick, stores, run state, level, XP, streams 0–3) and does not mention the reroll/banish counters. Minimal default: include them as additional hashed run scalars, since they change future choice draws. **Needs a decision** in `02-simulation.md`/`14-testing.md`.

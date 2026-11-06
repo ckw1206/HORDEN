@@ -1,11 +1,11 @@
 /**
- * `tests/unit/sim/hash/record-fold-coverage` — task 55 Fix 2's checks that a
+ * `tests/unit/sim/hash/record-fold-coverage` — checks that a
  * record folded field-wise cannot gain a field unfolded.
  *
- * **The defect.** T54 folded `RunProgression.modifiers` with a hand-written field
- * list, so `StatModifier.probe98a` (a field nested inside an already-folded
- * record) was invisible to both `typecheck` and the coverage test — two worlds
- * differing only in it hashed identically. These tests pair with the compile-time
+ * **The defect guarded.** A hand-written field list for `RunProgression.modifiers`
+ * would leave a field nested inside an already-folded record invisible to both
+ * `typecheck` and the coverage test — two worlds differing only in it would hash
+ * identically. These tests pair with the compile-time
  * guards (`record-folds`' `recordFoldFor`; `store-row-coverage`'s
  * `RowFullyClassified`) and add the runtime half: the manifests' hashed field sets
  * agree with `HASHED_FIELDS` (the design transcription), and each fold is
@@ -41,7 +41,7 @@ import {
   foldRecordFields,
 } from "@/sim/hash";
 
-describe("R-16.5: record folds are keyed by the record type (task 55 Fix 2)", () => {
+describe("R-16.5: record folds are keyed by the record type", () => {
   it("R-16.5: the compile-time row guards are live bindings (a deleted guard would break this import)", () => {
     // These consts only type-check while HealthRow/SummonRow are fully
     // classified. Asserting them true makes the import load-bearing: removing the
@@ -127,7 +127,7 @@ describe("R-16.5: record folds are keyed by the record type (task 55 Fix 2)", ()
   });
 
   it("R-16.5: ABILITY_INSTANCE_FOLD classifies every key of the AbilityInstance class", () => {
-    // The class fold (task 56): every key of the runtime class, including its
+    // The class fold: every key of the runtime class, including its
     // methods, is classified; the hashed fields are exactly the five the old
     // hand-written foldSlot read, in the same order, so the fold is unchanged.
     expect(Object.keys(ABILITY_INSTANCE_FOLD.fields).sort()).toEqual(
@@ -144,7 +144,7 @@ describe("R-16.5: record folds are keyed by the record type (task 55 Fix 2)", ()
     // does not name (or a path that is neither a hashed `RunState` field nor a
     // declared projection) fails here.
     //
-    // `regionIndex` is the one projected path (M5 T7): `02` §7.4 step 3 names it
+    // `regionIndex` is the one projected path: `02` §7.4 step 3 names it
     // on the run group, and its owner is `StageFsm` — `RunState`'s duplicate was
     // deleted, so the fold reads the owner through `run`'s reader. The projection
     // set is a named literal, not a wildcard: a path added here without either a
@@ -175,7 +175,7 @@ describe("R-16.5: record folds are keyed by the record type (task 55 Fix 2)", ()
   });
 });
 
-describe("R-16.5: the fold order is an explicit list, never Object.keys (task 55 Fix 3)", () => {
+describe("R-16.5: the fold order is an explicit list, never Object.keys", () => {
   it("R-16.5: the completeness guards are live bindings (removing a field from the order breaks the build)", () => {
     // Each `*_ORDER_COMPLETE` is `true` only while its ordered list names every
     // key of the manifest. Importing and asserting them makes the compile-time

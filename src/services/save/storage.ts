@@ -1,41 +1,41 @@
 /**
  * `services/save/storage.ts` — the storage-level API over the seven stores of
- * `12-save.md` §3.2 (`12-save.md:237-243`). L3; it imports only `./idb` (the
- * sanctioned `idb` edge, `12-save.md:217`) and its own declarations. No
+ * `12-save.md` §3.2 (`12-save.md`). L3; it imports only `./idb` (the
+ * sanctioned `idb` edge, `12-save.md`) and its own declarations. No
  * validators, no envelope logic, no F-classes — those are `validate.ts` /
  * `envelope.ts` / `save-service.ts` (T2/T4), above this seam. §13.1's shape is
  * honoured: "The storage adapter is the seam… depends on a `StorageAdapter`
  * interface (open, get, put, `readwrite` transaction, delete), not on
- * `indexedDB` directly" (`12-save.md:1181`); this module is that adapter.
+ * `indexedDB` directly" (`12-save.md`); this module is that adapter.
  *
  * **Record value representation — `[NEW — coordinator ruling]`.** Every
  * record value crossing this seam is an opaque `string` — the envelope's JSON
  * text — in and out. The doc's text pins the read/decode split, not an
  * object store of structured records: §7.1 step 1 reads the raw record where
- * "**Nothing is parsed or trusted yet**" (`12-save.md:825`) and only step 2
- * "**Decode** the envelope" (`12-save.md:826`); §9.1's first detector is the
- * stored value "not **parseable** as an envelope" (`12-save.md:1004`); §6.4's
+ * "**Nothing is parsed or trusted yet**" (`12-save.md`) and only step 2
+ * "**Decode** the envelope" (`12-save.md`); §9.1's first detector is the
+ * stored value "not **parseable** as an envelope" (`12-save.md`); §6.4's
  * non-overwrite contract speaks of the on-disk record "left **byte-for-byte**
- * untouched" (`12-save.md:656`). A structured-cloned object needs no parse
+ * untouched" (`12-save.md`). A structured-cloned object needs no parse
  * step and no byte vocabulary, so the text is followed as pinning a string.
  * This is the smallest reversible option (charter §8): raw re-read is a byte
  * comparison (`readRaw` below), and the layering never JSON-parses — the
  * values are opaque here. Flagged for coordinator confirmation.
  *
- * **The non-overwrite contract (`12-save.md:656`, F4/F5 `12-save.md:852-853`,
- * §9.3 `12-save.md:1022`).** Refusal is decided above this layer: F4/F5 mean
+ * **The non-overwrite contract (`12-save.md`, F4/F5 `12-save.md`,
+ * §9.3 `12-save.md`).** Refusal is decided above this layer: F4/F5 mean
  * the caller *does not call a write*. What this layer guarantees is that a
  * record it is not told to write is never touched — reads interpret nothing
  * and write nothing, and an aborted transaction leaves "neither store
- * modified" (`12-save.md:945`), asserted by `readRaw` re-reads in
+ * modified" (`12-save.md`), asserted by `readRaw` re-reads in
  * `tests/save/storage/transactions.test.ts`.
  *
  * **First-write rotation detail (not a ruling).** §8.3's illustrative order
- * is get → `put(old)` into the backup → `put(next)` (`12-save.md:934-941`).
+ * is get → `put(old)` into the backup → `put(next)` (`12-save.md`).
  * The literal `put(old)` on the very first write (no previous record) would
  * store `undefined` into the backup slot — a record holding no value. §9.2
  * says the backup "always holds the **immediately previous committed**
- * profile" (`12-save.md:1012`); with no previous value there is nothing to
+ * profile" (`12-save.md`); with no previous value there is nothing to
  * hold, so `writeWithBackup` skips the promote when `old` is `undefined`.
  * `has()` on a backup store then means "a real previous value exists".
  */
@@ -52,7 +52,7 @@ import {
 } from "./idb";
 
 /* ------------------------------------------------------------------ *
- * store categories (12-save.md:237-243)                               *
+ * store categories (12-save.md)                               *
  * ------------------------------------------------------------------ */
 
 export {
@@ -65,7 +65,7 @@ export {
 };
 export type { IDBPTransaction, SaveStoreName };
 
-/** The four stores whose single record key is `"local"` (`12-save.md:245`). */
+/** The four stores whose single record key is `"local"` (`12-save.md`). */
 export const FIXED_KEY_STORES = [
   "profile",
   "profile_backup",
@@ -76,9 +76,9 @@ export type FixedKeyStore = (typeof FIXED_KEY_STORES)[number];
 
 /**
  * The two character stores, keyed by the character **content id as a plain
- * string** (S3.3.3, `12-save.md:282`: "consumes the id as a plain string";
+ * string** (S3.3.3, `12-save.md`: "consumes the id as a plain string";
  * no id-brand type exists — same precedent as `unlocksEarned: readonly
- * string[]`, `src/sim/progression/run-result.ts:284`).
+ * string[]`, `src/sim/progression/run-result.ts`).
  */
 export const CHARACTER_STORES = ["characters", "characters_backup"] as const;
 export type CharacterStore = (typeof CHARACTER_STORES)[number];
@@ -87,7 +87,7 @@ export type CharacterStore = (typeof CHARACTER_STORES)[number];
 export const RECORD_STORES: readonly SaveStoreName[] = [...FIXED_KEY_STORES, ...CHARACTER_STORES];
 export type RecordStore = FixedKeyStore | CharacterStore;
 
-/** The one auto-increment store (`12-save.md:241`). */
+/** The one auto-increment store (`12-save.md`). */
 export const QUARANTINE_STORE = "quarantine" as const;
 
 /** The stores a caller writes *through* a backup rotation (§9.2). */
@@ -129,7 +129,7 @@ function assertStoreName(name: SaveStoreName): SaveStoreName {
   if (!(SAVE_STORE_NAMES as readonly string[]).includes(name)) {
     throw new SaveStorageError(
       "unknown-store",
-      `"${String(name)}" is not one of the seven stores of 12-save.md:237-243 ` +
+      `"${String(name)}" is not one of the seven stores of 12-save.md §3.2 ` +
         `(${SAVE_STORE_NAMES.join(", ")})`,
     );
   }
@@ -141,7 +141,7 @@ function assertRecordStore(store: RecordStore): RecordStore {
     throw new SaveStorageError(
       "unknown-store",
       `"${String(store)}" is not one of the six record stores ` +
-        `(quarantine is not a record store; 12-save.md:237-243)`,
+        `(quarantine is not a record store; 12-save.md §3.2)`,
     );
   }
   return store;
@@ -152,16 +152,16 @@ function assertPrimaryStore(store: PrimaryStore): PrimaryStore {
     throw new SaveStorageError(
       "unknown-store",
       `"${String(store)}" is not a primary store (profile | settings | characters; ` +
-        `a backup store is written only by rotation, 12-save.md:1012)`,
+        `a backup store is written only by rotation, 12-save.md §8.5)`,
     );
   }
   return store;
 }
 
 /**
- * Per-store key validation, both directions: wrong TYPE (`12-save.md:245-246`
- * keys are strings; `12-save.md:241` keys are auto-increment integers) and
- * wrong VALUE (the four fixed stores take only `"local"`, `12-save.md:245`).
+ * Per-store key validation, both directions: wrong TYPE (`12-save.md`
+ * keys are strings; `12-save.md` keys are auto-increment integers) and
+ * wrong VALUE (the four fixed stores take only `"local"`, `12-save.md`).
  * Character stores accept any string content id — including `"__proto__"`,
  * `""` and unicode ids — because the key is passed through to IndexedDB,
  * never used as an object property (§3.3.3's keying decision).
@@ -171,7 +171,7 @@ function assertKeyFor(store: SaveStoreName, key: IDBValidKey): IDBValidKey {
     if (typeof key !== "number" || !Number.isInteger(key)) {
       throw new SaveStorageError(
         "invalid-key",
-        `the quarantine store is keyed by auto-increment integers (12-save.md:241); ` +
+        `the quarantine store is keyed by auto-increment integers (12-save.md §3.2); ` +
           `got ${typeof key} ${String(key)}`,
       );
     }
@@ -180,14 +180,14 @@ function assertKeyFor(store: SaveStoreName, key: IDBValidKey): IDBValidKey {
   if (typeof key !== "string") {
     throw new SaveStorageError(
       "invalid-key",
-      `the ${store} store is keyed by string (12-save.md:245-246, S3.3.3 12-save.md:282); ` +
+      `the ${store} store is keyed by string (12-save.md §3.2, S3.3.3 12-save.md §3.3.2); ` +
         `got ${typeof key}`,
     );
   }
   if ((FIXED_KEY_STORES as readonly string[]).includes(store) && key !== SAVE_LOCAL_KEY) {
     throw new SaveStorageError(
       "invalid-key",
-      `the ${store} store has one fixed key "${SAVE_LOCAL_KEY}" (12-save.md:245); got "${key}"`,
+      `the ${store} store has one fixed key "${SAVE_LOCAL_KEY}" (12-save.md §3.2); got "${key}"`,
     );
   }
   return key;
@@ -238,9 +238,9 @@ export type SaveTx<Mode extends SaveTxMode> = IDBPTransaction<unknown, string[],
  * caller can write two stores atomically — the settle path needs
  * "`lastSettledRunId` … written **inside the same transaction** as the
  * balance/unlocks/stats it settles … never … in a separate transaction"
- * (`12-save.md:1098`, §11.1) plus a quarantine copy in the same commit, and
+ * (`12-save.md`, §11.1) plus a quarantine copy in the same commit, and
  * the §8.3 rotation order needs primary+backup in one transaction
- * (`12-save.md:934-941`). The store list is a list — any subset of the
+ * (`12-save.md`). The store list is a list — any subset of the
  * seven, so `["profile", "quarantine"]` is expressible.
  *
  * Contract:
@@ -248,7 +248,7 @@ export type SaveTx<Mode extends SaveTxMode> = IDBPTransaction<unknown, string[],
  *   transaction auto-commits when its request list drains).
  * - If `fn` throws while the transaction is still active, the transaction is
  *   **aborted** — "If the transaction is interrupted anywhere in steps 1–3,
- *   it aborts and **neither** store is modified" (`12-save.md:945`) — and the
+ *   it aborts and **neither** store is modified" (`12-save.md`) — and the
  *   original error is re-thrown unchanged. (If the transaction already
  *   auto-committed — possible only when `fn` awaited something outside
  *   IndexedDB — there is nothing left to abort; the abort attempt is swallowed
@@ -270,7 +270,7 @@ export async function runTx<Mode extends SaveTxMode, R>(
     const tx = db.transaction(names as string[], mode);
     try {
       const result = await fn(tx);
-      await tx.done; // commit — §8.3 step 4 (12-save.md:941)
+      await tx.done; // commit — §8.3 step 4 (12-save.md §8.1.2)
       return result;
     } catch (error) {
       try {
@@ -284,7 +284,7 @@ export async function runTx<Mode extends SaveTxMode, R>(
       throw error;
     }
   } finally {
-    db.close(); // per-call connections: the long-lived handle is T4's (R-18.8, 12-save.md:950)
+    db.close(); // per-call connections: the long-lived handle is T4's (R-18.8, 12-save.md §8.1.2)
   }
 }
 
@@ -360,7 +360,7 @@ export async function deleteRecord(store: RecordStore, key: IDBValidKey): Promis
  * Read a stored value with **zero** interpretation — no type check, no
  * parse, for all seven stores (including `quarantine`, integer-keyed). The
  * gate's "original record left byte-for-byte untouched" assertions
- * (`12-save.md:656`, F4/F5 non-overwrite) re-read through this function.
+ * (`12-save.md`, F4/F5 non-overwrite) re-read through this function.
  * Validation is confined to the store/key (illegal addressing still fails
  * loudly); the returned value is whatever IndexedDB holds.
  */
@@ -385,9 +385,9 @@ export async function readRaw(store: SaveStoreName, key: IDBValidKey): Promise<u
  * await tx.done                          // 4. commit — all or nothing
  * ```
  *
- * (`12-save.md:934-941`; per-key for characters, §3.3.2 `12-save.md:264-272`
- * and §9.6 `12-save.md:1053`.) If the transaction is interrupted at any
- * point, NEITHER store is modified (`12-save.md:945`) — the abort test in
+ * (`12-save.md`; per-key for characters, §3.3.2 `12-save.md`
+ * and §9.6 `12-save.md`.) If the transaction is interrupted at any
+ * point, NEITHER store is modified (`12-save.md`) — the abort test in
  * `tests/save/storage/transactions.test.ts` proves it by raw re-read.
  */
 export async function writeWithBackup(
@@ -414,9 +414,9 @@ export async function writeWithBackup(
 
 /**
  * What a quarantine record holds: "a rejected envelope plus `{ reason, at }`"
- * (`12-save.md:241`, §9.3 `12-save.md:1022`). `record` is the rejected bytes
+ * (`12-save.md`, §9.3 `12-save.md`). `record` is the rejected bytes
  * verbatim — an opaque string, never re-encoded; `at` is the copy time
- * (wall-clock at L3 is legal — `12-save.md:361` puts wall-clock stamps in
+ * (wall-clock at L3 is legal — `12-save.md` puts wall-clock stamps in
  * this layer's records; the sim never reads them, R-16.3).
  */
 export interface QuarantineEntry {
@@ -435,7 +435,7 @@ function asAutoKey(value: unknown, what: string): number {
   if (typeof value !== "number") {
     throw new SaveStorageError(
       "unexpected-stored-value",
-      `${what} should carry an auto-increment integer key (12-save.md:241); got ${typeof value}`,
+      `${what} should carry an auto-increment integer key (12-save.md §3.2); got ${typeof value}`,
     );
   }
   return value;
@@ -447,19 +447,19 @@ function asAutoKey(value: unknown, what: string): number {
  * read refuses a foreign value; a bare `as QuarantineEntry` would launder
  * one. The shape is exactly what `quarantineAdd` itself writes (below):
  * an object with `record: string` (the rejected bytes verbatim,
- * `12-save.md:241`), `reason: string` and `at: number` finite
- * (`12-save.md:1022`).
+ * `12-save.md`), `reason: string` and `at: number` finite
+ * (`12-save.md`).
  *
  * **Why `reason` is typed-checked, not enum-checked.** The doc owns the
  * reason vocabulary, and what it owns is: one named legal value
- * (`reason: "migration_failed"`, `12-save.md:657`) inside the F-class set
- * (§9.3 step 3 quarantines F2-with-bad-backup/F4/F5/F6, `12-save.md:1022`,
- * §9.6 `12-save.md:1054`) — it pins **no closed string list**, and
+ * (`reason: "migration_failed"`, `12-save.md`) inside the F-class set
+ * (§9.3 step 3 quarantines F2-with-bad-backup/F4/F5/F6, `12-save.md`,
+ * §9.6 `12-save.md`) — it pins **no closed string list**, and
  * `quarantineAdd` therefore accepts any string reason (the sanctioned
  * axis its tests assert). A narrower read check would refuse entries this
  * adapter legally wrote — the one-directional-test trap (AGENTS §6), and a
  * behavior change to the correct path. Unknown EXTRA fields are ignored,
- * never refused — the §7.4 read rule (`12-save.md:866`).
+ * never refused — the §7.4 read rule (`12-save.md`).
  */
 function checkQuarantineEntry(value: unknown, key: IDBValidKey): QuarantineEntry {
   const shapeOk =
@@ -482,7 +482,7 @@ function checkQuarantineEntry(value: unknown, key: IDBValidKey): QuarantineEntry
     throw new SaveStorageError(
       "unexpected-stored-value",
       `the stored value for ${QUARANTINE_STORE} / ${String(key)} is ${got}, not a ` +
-        `{ record: string, reason: string, at: finite number } entry (12-save.md:241, ` +
+        `{ record: string, reason: string, at: finite number } entry (12-save.md §3.2, ` +
         `:1022; a foreign writer?)`,
     );
   }
@@ -491,10 +491,10 @@ function checkQuarantineEntry(value: unknown, key: IDBValidKey): QuarantineEntry
 
 /**
  * Copy a rejected record into `quarantine` with `{ reason, at }` (§9.3 step
- * 3, `12-save.md:1022`) and enforce the cap in the SAME transaction: at most
+ * 3, `12-save.md`) and enforce the cap in the SAME transaction: at most
  * `SAVE_QUARANTINE_MAX = 3` entries are retained, oldest evicted
- * (`12-save.md:247`). Auto-increment keys ascend with insertion
- * (`12-save.md:241`), so key order IS insertion order IS FIFO — eviction
+ * (`12-save.md`). Auto-increment keys ascend with insertion
+ * (`12-save.md`), so key order IS insertion order IS FIFO — eviction
  * deletes the lowest keys first. Returns the new entry's key (its identity
  * in eviction assertions).
  */

@@ -13,7 +13,7 @@
  *
  * `transitionRegion` is the public production export that performs a portal
  * entry, and `grantRegionClearAward` is its only production caller
- * (`src/sim/stage/transition.ts:328`). This file drives **both** directly,
+ * (`src/sim/stage/transition.ts`). This file drives **both** directly,
  * because `AGENTS.md` §6's enumeration rule applies here: a one-directional test
  * ("does a third award pass?") cannot find a rule that **refuses a legal award**,
  * and the R-1.10 counter is exactly the kind of arithmetic where the interesting
@@ -22,7 +22,7 @@
  * ## The two refusals are DISTINCT, and conflating them is the trap
  *
  * A third `transitionRegion` call throws — but it throws **first** on the
- * sequential-order check (`src/sim/stage/transition.ts:306-310`), *before* it ever
+ * sequential-order check (`src/sim/stage/transition.ts`), *before* it ever
  * reaches `grantRegionClearAward`. So a test that asserts "a third transition
  * throws" passes for the **wrong reason**: it never exercises R-1.10's exhaustion
  * rule at all, and it would keep passing if `grantRegionClearAward`'s guard were

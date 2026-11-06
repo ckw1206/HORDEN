@@ -1,6 +1,6 @@
 /**
  * `tests/unit/movement/hot-path-allocation` — the `AGENTS.md` §4 hot-path
- * allocation control for the portal/gate path B1 made live.
+ * allocation control for the portal/gate path.
  *
  * **The defect this measures.** `stage-system.ts`'s `playerPositionFor` returned
  * a fresh `{ x, y, z }` object literal on every call, and `stepPortal` /
@@ -10,11 +10,10 @@
  * there."* The old docstring defended it as *"at most twice per tick"*, which is
  * the wrong test — per-tick is per-tick.
  *
- * **Why it was invisible until M6 B1.** Before B1 there was no writer for
- * `RunProgression.playerX/playerZ`, so `R-1.9`'s portal could never charge and
- * `stepPortal`/`stepFinalRegion` never ran on a live tick. The allocation existed
- * the whole time and its counter read zero, because the path was dead. B1 lights
- * it up, so the control ships with B1 — which is what this file is.
+ * **Why a live-path control.** The portal/gate path runs only once
+ * `RunProgression.playerX/playerZ` has a writer and the portal charges; a counter
+ * that reads zero on a dead path proves nothing, so this control drives the path
+ * live.
  *
  * **The instrument is deterministic, not a heap sample.** `process.memoryUsage()`
  * was tried first on this path and returned `+568 B/tick` and `−971 B/tick` on the
@@ -28,7 +27,7 @@
  *
  * **Both directions, per `AGENTS.md` §6.** A check that only ever sees the fixed
  * shape proves nothing about what it rejects, so the detector below is run against
- * a **reconstructed pre-fix implementation** and must flag it. The clean verdict
+ * a **reconstructed allocating implementation** and must flag it. The clean verdict
  * on `src/` is evidence only because the flagged verdict is achievable.
  */
 
@@ -73,7 +72,7 @@ function writesIntoScratch(source: string): boolean {
   return /\.x\s*=\s*run\.playerX/.test(body) && /\.z\s*=\s*run\.playerZ/.test(body);
 }
 
-/** The reconstructed pre-fix implementation, as the detector's positive control. */
+/** The reconstructed allocating implementation, as the detector's positive control. */
 const PRE_FIX_SOURCE = `
 function playerPositionFor(sim: Sim): Vec3 {
   const run = sim.world.progression;
@@ -120,7 +119,7 @@ function livePortalTicks(ticks: number): number {
 }
 
 describe("AGENTS.md §4 — the portal/gate position read allocates nothing per tick", () => {
-  it("the detector is not vacuous: it FLAGS the pre-fix literal-returning shape", () => {
+  it("the detector is not vacuous: it FLAGS the allocating literal-returning shape", () => {
     // Without this, `returnsFreshLiteral(src/) === false` below would be worth
     // nothing — a detector that never fires cannot distinguish fixed from broken.
     expect(returnsFreshLiteral(PRE_FIX_SOURCE)).toBe(true);
@@ -140,14 +139,13 @@ describe("AGENTS.md §4 — the portal/gate position read allocates nothing per 
   });
 
   it("the counting control: the tape really drives the now-live portal path", () => {
-    // The counter that a heap sample could not provide. Before B1 this read 0
-    // because the path was unreachable; the assertion below is that it is
-    // genuinely live now, so the allocation it would have made is a real per-tick
+    // The counter that a heap sample could not provide. On a dead path this reads 0;
+    // the assertion below is that the path is genuinely live, so the allocation it would have made is a real per-tick
     // cost rather than a hypothetical one.
     const live = livePortalTicks(12_000);
     console.log(
       `[alloc-control] live portal-path ticks with the fixed writer: ${live} ` +
-        `(before B1 this count was 0 — the path was never reached)`,
+        `(a dead path would read 0)`,
     );
     expect(live).toBeGreaterThan(0);
   });

@@ -1,5 +1,5 @@
 /**
- * Per-effect status tests (`R-8.3`, `R-8.5`, `R-8.6`, `R-8.7`, `R-7.3`; task 24).
+ * Per-effect status tests (`R-8.3`, `R-8.5`, `R-8.6`, `R-8.7`, `R-7.3`).
  * Every test name contains the `R-*` it asserts.
  *
  * The discriminating rows (requirements 2–4): Slow's **both** directions,
@@ -228,7 +228,7 @@ describe("Poison bypasses shields, Burn does not (R-7.3)", () => {
   });
 });
 
-describe("Periodic damage lands on the container's OWNER, not the applier (finding 92-1)", () => {
+describe("Periodic damage lands on the container's OWNER, not the applier", () => {
   it("R-8.5: a Burn applied to A by B≠A ticks damage onto A", () => {
     // The container belongs to the entity it sits on. Before the fix `tick`/
     // `onApply` substituted `instance.sourceHandle` (the applier) for the target,
@@ -271,11 +271,11 @@ describe("Periodic damage lands on the container's OWNER, not the applier (findi
   });
 });
 
-describe("Reused tick args are rewritten per instance, not shared stale (finding 93-4)", () => {
+describe("Reused tick args are rewritten per instance, not shared stale", () => {
   it("R-8.5: two Burn instances on one container both tick with their own S", () => {
     // The container reuses ONE `tickScratch` args object across instances
-    // (finding 93-4: the per-instance args object + closure were removed from
-    // the hot path). If the scratch were not rewritten per instance, the second
+    // (the per-instance args object + closure are kept off the
+    // hot path). If the scratch were not rewritten per instance, the second
     // instance's tick would carry the first's `instance`/`tickDamage` — so the
     // two dealt amounts are asserted to differ.
     const owner = 3 as EntityHandle;

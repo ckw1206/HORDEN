@@ -1,13 +1,13 @@
 /**
- * M8 GATE SUITE (fix round) — DECLARED-FIELD COMPLETENESS of the two profile
+ * M8 GATE SUITE — DECLARED-FIELD COMPLETENESS of the two profile
  * folds, at the fold rather than at the durable record.
  *
- * CONTRACT (`15-roadmap.md` §5 M8, `:1315-1317`): "the loaded doc deep-equals
+ * CONTRACT (`15-roadmap.md` §5 M8): "the loaded doc deep-equals
  * the written doc on **every declared field** of `ProfileDoc` … with the
  * comparison driven by the schema so a newly added field is covered
  * automatically rather than silently skipped."
  *
- * THE HOLE THIS CLOSES (measured, `docs/plans/M8-GRILL-ADJUDICATION.md` S1-F1).
+ * THE HOLE THIS CLOSES (measured).
  * Both folds — `settle.ts`'s and `meta.ts`'s — build the next `ProfileDoc` from
  * an EXPLICIT key list, and `round-trip.test.ts` compared that output against
  * the bytes it produced. A field the fold never emits is absent on BOTH sides,
@@ -19,7 +19,7 @@
  *
  * THE MECHANISM: the fold output's key set is compared to
  * `PROFILE_DECLARED`/`PROFILE_DOMAINS_DECLARED` (`validate.ts`) — the same
- * tables the validators use, exported in this fix round — and the input
+ * tables the validators use — and the input
  * document is asserted LEGAL first, so a red here names the fold, not the
  * fixture. Every sentinel value is distinct, so a fold that copies the right
  * NUMBER of keys but the wrong ones cannot pass either.
@@ -39,7 +39,7 @@ import {
 } from "@/services/save/validate";
 import { makeResult } from "../service/env";
 
-/** `StageId` is a content id string (§2, `12-save.md:472`); these two are gate-local. */
+/** `StageId` is a content id string (§2, `12-save.md`); these two are gate-local. */
 const STAGE_DONE = "m8_gate_stage_alpha";
 const STAGE_OPEN = "m8_gate_stage_beta";
 
@@ -47,7 +47,7 @@ const STAGE_OPEN = "m8_gate_stage_beta";
  * A LEGAL current-shape profile in which every declared field carries a
  * DIFFERENT value, so "the fold carried the fields" is a statement about
  * these values and not about the shape of a default document. The two derived
- * counters are set to what §5.4 `:549`/`:550` require (D3 length 2, completed
+ * counters are set to what §5.4/ require (D3 length 2, completed
  * D5 entries 1), which is what makes the document pass validation untouched —
  * asserted by the control below rather than assumed.
  */
@@ -73,7 +73,7 @@ function sentinelProfile(): ProfileDoc {
         [STAGE_OPEN]: { completed: false },
       },
     },
-    achievements: {}, // empty BY DECLARATION (§2.7 `:141`) — the key is the fact
+    achievements: {}, // empty BY DECLARATION (§2.7) — the key is the fact
     lastSettledRunId: 0,
   };
 }
@@ -91,11 +91,11 @@ function expectDeclaredKeySets(doc: ProfileDoc, label: string): void {
   }
 }
 
-describe("M8 gate :1315 — the profile folds emit EXACTLY the declared field set", () => {
+describe("M8 gate — the profile folds emit EXACTLY the declared field set", () => {
   it("control: the sentinel profile is a LEGAL v-current document (zero repairs)", () => {
     const validated = validateProfileDoc(sentinelProfile());
     // If this is red, the fixtures below are at fault, not the folds.
-    // `"ok"` is the zero-repair arm of `guard` (`validate.ts:337`), so this
+    // `"ok"` is the zero-repair arm of `guard` (`validate.ts`), so this
     // single assertion is the whole "untouched by validation" claim.
     expect(validated.status).toBe("ok");
     // …and the constructor agrees with the declared table, so "legal" and
@@ -129,7 +129,7 @@ describe("M8 gate :1315 — the profile folds emit EXACTLY the declared field se
     expect(doc.progress.stages).toStrictEqual(profile.progress.stages);
     expect(doc.achievements).toStrictEqual({});
     // BREAK-DEMO (SRC-level, RUN 2026-11-05): `achievements` DELETED from
-    // `settle.ts`'s fold literal (`settle.ts:162-171`) → this arm went RED —
+    // `settle.ts`'s fold literal (`settle.ts`) → this arm went RED —
     // `settle: expected [ Array(6) ] to strictly equal [ 'achievements',
     // 'currency', …(5) ]` — while the control arm and the purchase arm stayed
     // GREEN. The same break also reddened `round-trip.test.ts` (the new
@@ -153,7 +153,7 @@ describe("M8 gate :1315 — the profile folds emit EXACTLY the declared field se
     expect(result.doc.unlocks.ownedCreatureIds).toStrictEqual(["aquafin", "emberling"]);
     expect(result.doc.progress.stages).toStrictEqual(profile.progress.stages);
     // BREAK-DEMO (SRC-level, RUN 2026-11-05): the same deletion applied to
-    // `meta.ts`'s fold literal (`meta.ts:159-169`) instead → THIS arm went RED
+    // `meta.ts`'s fold literal (`meta.ts`) instead → THIS arm went RED
     // — `purchase: expected [ Array(6) ] to strictly equal [ 'achievements',
     // 'currency', …(5) ]` — while the settle arm stayed GREEN (the two folds
     // are covered independently, as they must be: one is not the other's

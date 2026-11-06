@@ -3,8 +3,7 @@
  *
  * **Why here.** `01-core-rules.md` owns these values and gives each an ID; it
  * names no module path. `10` §3.2's L1 table places "balance … mirroring
- * `01-core-rules.md`" in `content/balance`, which is not this task's write scope
- * and does not exist yet. The slot and level caps are *ability-model* rules, so
+ * `01-core-rules.md`" in `content/balance`, which does not exist yet. The slot and level caps are *ability-model* rules, so
  * they are declared once here, cited to their IDs, and imported downward by
  * `sim/abilities` — never restated as a literal at a use site (`AGENTS.md` §1:
  * every rule has one declaration site; a value with no ID would be a rulebook

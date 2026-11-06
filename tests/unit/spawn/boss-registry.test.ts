@@ -1,8 +1,8 @@
 /**
  * `BossSystem`'s registration in the sim's system table (`02` §5.3 row 14,
- * `02` §5.2, `R-14.3`; `15` §5 M4's T13).
+ * `02` §5.2, `R-14.3`; `15` §5).
  *
- * **Why this test is not vacuous.** `M4-SERIALIZATION.md` §1 states the failure
+ * **Why this test is not vacuous.** The failure
  * this guards: `src/sim/systems/registry.ts` is a single small table every M4
  * system appends to, so a clobbered line is **invisible** — both changes
  * typecheck and the losing system simply never runs. This test therefore asserts
@@ -51,7 +51,7 @@ describe("BossSystem registration (02 §5.3 row 14)", () => {
   });
 
   it("the pre-existing entries and the sibling M4 system all survive", () => {
-    // M4-SERIALIZATION.md §1: a writer that removes another worker's entry
+    // A writer that removes another worker's entry
     // breaks the milestone silently. Every entry that must be present is named.
     for (const id of [
       "TargetingSystem",
@@ -64,9 +64,9 @@ describe("BossSystem registration (02 §5.3 row 14)", () => {
       "StatusEffectSystem",
       "ExperienceSystem",
       "CleanupSystem",
-      // task-4's line — the first writer on this serialized file.
+      // The enemy-AI row.
       "EnemyAISystem",
-      // this task's line.
+      // The boss row.
       "BossSystem",
     ]) {
       expect(defById(id), `${id} must be registered`).toBeDefined();
@@ -133,10 +133,9 @@ describe("BossSystem's body is wired to the encounter step", () => {
     // empty, so a run before any boss encounter exists is legitimate (see
     // bossEncountersFor).
     //
-    // The world must still carry a `Boss` STORE, though, and that is M5-T8's
-    // whole point: before the fix, `BossSystem`'s encounters lived in a
-    // module-level `WeakMap` keyed by the world object, so this fake world worked
-    // — and so did a real world whose boss state the `R-16.5` fold could not see.
+    // The world must still carry a `Boss` STORE, though: encounters held
+    // in a module-level `WeakMap` keyed by the world object would let a fake world
+    // work — and a real world whose boss state the `R-16.5` fold could not see.
     // The state now lives in a store the fold reads, so a world without one is a
     // loud failure rather than a silently unfolded boss (`sim/boss/boss-store`,
     // `sim/hash/store-construction`). The *empty encounter list* is still the

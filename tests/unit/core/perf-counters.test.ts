@@ -22,10 +22,9 @@ describe("core/perf PerfCounters — 13 §11.4", () => {
     // Active entities/projectiles and the overflow counters 13 §11.1 lists
     // (`§3`/`§5.3`): no gate is invented here, only the write side.
     //
-    // **An exact set, not a `toContain` list (M7.5 Job 3).** The previous form
-    // asserted four keys were *present* and could not see a fifth that should not
-    // be — which is how `hotPathAllocs` stayed in the struct while no code wrote
-    // it. A counter that is declared, named here, and never incremented reads as
+    // **An exact set, not a `toContain` list.** A presence check cannot see a
+    // key that should not be there — a counter left in the struct while no code
+    // writes it. A counter that is declared, named here, and never incremented reads as
     // evidence of a measurement that never happened (`AGENTS.md` §5), so the set
     // is closed: a key added or left behind fails this test.
     expect([...PERF_COUNTER_KEYS]).toEqual([

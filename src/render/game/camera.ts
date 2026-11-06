@@ -8,7 +8,7 @@
  * **The direction this module is allowed to read.** `09` §5.3: `render/camera`
  * **reads** `InputFrame.aimYaw`/`aimPitch` to orient the rig and **contributes
  * nothing back**. `09` §5.5's revision removed the old `setLockOnBias` seam for
- * exactly this reason (`REVIEW-FINDINGS` A11): a render-derived yaw inside
+ * exactly this reason (`09` §5.5): a render-derived yaw inside
  * `InputFrame.aimYaw` becomes gameplay aim through `R-14.7` and is hashed by
  * `R-14.8`, which would break the replay guarantee. So this rig has **no writer**
  * into the input path — it takes yaw/pitch as arguments and returns a view
@@ -23,7 +23,7 @@
  * - the camera's world-space eye derivation and the projection.
  *
  * It does **not** implement `R-4.3`'s collision push-in, `R-4.4`'s lock-on yaw
- * spring, `R-4.5`'s shake, or `R-4.6`'s boss framing. Those need inputs this task
+ * spring, `R-4.5`'s shake, or `R-4.6`'s boss framing. Those need inputs this module
  * does not have: `R-4.3` needs the region's static AABB list (`07` §3.2, which no
  * module in the tree publishes), `R-4.5` needs the drained event buffer, and
  * `R-4.6` needs a boss-phase signal. **Inventing a static-collider list or a

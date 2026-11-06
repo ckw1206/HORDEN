@@ -1,6 +1,6 @@
 /**
  * `sim/systems/targeting-system` — the registered `TargetingSystem` (`02` §5.3
- * row 6; 10-modules.md §3.2's `sim/systems/targeting-system` row; task 23).
+ * row 6; 10-modules.md §3.2's `sim/systems/targeting-system` row).
  *
  * One `SystemDef` whose body drives the `R-5.6` targeting service: it rebuilds
  * the `R-2.10` grid for the tick, then resolves each pending target request
@@ -15,7 +15,7 @@
  * **Phase.** `02` §5.4 gives it `RUN_ACTIVE` only.
  *
  * **Requests.** The requests a tick accumulates live in `sim.targetRequests`,
- * a flat append-only list the ability system (T25) fills. Each request carries
+ * a flat append-only list the ability system fills. Each request carries
  * the design's string-union `strategy`/`targetFilter`, so no numeric encoding is
  * invented here. An empty list is an idle tick, not a placeholder: the system
  * owns resolve-and-write, and there is simply nothing pending.
@@ -24,7 +24,7 @@
  * this comment previously claimed "targeting itself writes into a caller-owned
  * `CandidateBuffer` and result" while the body allocated both of them per tick —
  * a claim the code did not support, and the kind of comment a future auditor
- * would trust (B3, `task-17`).
+ * would trust.
  *
  *  1. The **per-request** path allocates nothing: one `TargetingQuery` and one
  *     `CandidateBuffer`/result pair are created for the tick and then reused
@@ -157,52 +157,31 @@ export function buildTargetingWorld(
 /**
  * Write the resolved handle into the `Target` store's row for `index`.
  *
- * **Hot path (`AGENTS.md` §4, finding 93-3).** `SoAStore.get` allocates a fresh row
+ * **Hot path (`AGENTS.md` §4).** `SoAStore.get` allocates a fresh row
  * object, so `set(index, { ...row, targetHandle })` allocated one object per request
  * per tick. This uses `TargetStore.setTarget`, which writes the two fields through
  * `SoAStore.setField` — **no row object is built at all.**
  *
- * That last point is load-bearing and was WRONG once. An intermediate version of
- * this function separated the read from an unconditional `set(index, { … })`, which
- * fixed the blocker below but **reintroduced the per-request allocation the original
- * code existed to avoid**, while leaving a docstring above it claiming "no
- * per-request allocation". Measured by the M7 re-review: **1.00 fresh object per
- * resolving request per tick** (10 `set` calls, 10 distinct objects). The docstring
- * asserting otherwise is what made it a defect rather than a trade-off — a comment
- * that describes a guarantee the code no longer provides is worse than no comment.
- * The reviewer also established that **no gate catches this**: `hotPathAllocs += 0`
- * is hardcoded and the stress scene never runs the targeting path, so the rule was
- * unenforced here. That is why it is fixed at the primitive rather than by comment.
- * **That counter has since been deleted (M7.5 Job 3, `AGENTS.md` §5), which
- * strengthens rather than weakens this history: the rule had no enforcement then,
- * and the enforcement that exists now is the per-surface guard, not a counter.**
- * This sentence is left in the past tense deliberately — it is a provable
- * quotation, not a live claim.
+ * That last point is load-bearing: a function that separated the read from an
+ * unconditional `set(index, { … })` would reintroduce the per-request allocation
+ * (one fresh object per resolving request per tick) while a docstring claimed
+ * "no per-request allocation" — a comment that describes a guarantee the code does
+ * not provide is worse than no comment. No counter gates this (the stress scene
+ * never runs the targeting path), so it is enforced at the primitive:
+ * `TargetStore.setTarget` builds no row object, and the per-surface allocation
+ * guard covers it (`AGENTS.md` §5).
  *
- * **THE BUG THIS FUNCTION SHIPPED WITH, AND WHY IT WAS INVISIBLE.** The first
- * version did the read and the write *inside* `forEachRow`:
- *
- * ```ts
- * target.forEachRow((i, row) => { if (i !== index) return; row.targetHandle = …; target.set(i, row); });
- * ```
- *
- * `forEachRow` visits **occupied slots only** (`SoAStore.forEachRow` iterates to
- * `highWater` and skips `occupancy[index] !== 1`), so on a slot with no row the
- * callback never runs, and **a `set` trapped inside that callback can never create
- * the row it is trying to write.** Nothing else in `src/` created a `Target` row
- * either — `PER_ENTITY_STORES` declares only a `remove` — so the store stayed
- * permanently empty, every resolved target was discarded, and `hasResolvedTarget`
- * reported "no target" forever. Measured: requests produced at 1/tick, store
- * present, **zero rows ever**.
- *
- * It is the frozen-enemy defect (`5fc6147`) in a third costume: **a write that
- * appears to happen and does not.** The hot-path optimisation is what broke it —
- * rewriting a read-modify-write as "sweep, mutate in place" silently converted
- * "create or update" into "update only".
- *
- * **So the read and the write are now separate steps**, and the write is
- * unconditional. That is the point: writing a target row for a slot that has none
- * is a *creation*, and `set` is the operation that both creates and updates.
+ * **Read and write are separate steps, and the write is unconditional.** Doing
+ * both inside `forEachRow` would not work: it visits **occupied slots only**
+ * (`SoAStore.forEachRow` iterates to `highWater` and skips
+ * `occupancy[index] !== 1`), so on a slot with no row the callback never runs, and
+ * **a `set` trapped inside that callback can never create the row it is trying to
+ * write.** Nothing else in `src/` creates a `Target` row either —
+ * `PER_ENTITY_STORES` declares only a `remove` — so the store would stay
+ * permanently empty, every resolved target would be discarded, and
+ * `hasResolvedTarget` would report "no target" forever. Writing a target row for
+ * a slot that has none is a *creation*, and `set` is the operation that both
+ * creates and updates.
  *
  * `lockedAt` is preserved when the row already exists and set to `tick` when the
  * target actually changes, so the field records when the current lock began
@@ -223,7 +202,7 @@ function writeTarget(sim: Sim, index: number, handle: EntityHandle | null): void
   // fills every column, so `target.get(index)` was one allocation per resolving
   // request per tick on this very line — it survived the first fix of the *write*
   // half, and the round-6 counterfactual showed the guard test staying GREEN while
-  // it happened (M7 round 6, F1). Both halves must be allocation-free or neither is.
+  // it happened. Both halves must be allocation-free or neither is.
   const occupied = target.has(index);
   const previousHandle = occupied ? target.field(index, "targetHandle") : undefined;
   const previousLock = occupied ? target.field(index, "lockedAt") : undefined;

@@ -12,7 +12,7 @@
  * The catalogue is `06` §2.3's MVP basic roster: the five basic types `R-11.1`
  * requires. Elites are **not** authored here — `R-11.20` composes them as
  * `base archetype behaviour + exactly one EliteModifier`, and `11` §5.8 gives
- * them their own `EliteDef` records under `content/enemies/elites/` (M4 T11).
+ * them their own `EliteDef` records under `content/enemies/elites/`.
  *
  * The list order is **declaration order** and is not a gameplay order — the
  * director selects by the `R-11.16` weighted table, which lives with its owner.

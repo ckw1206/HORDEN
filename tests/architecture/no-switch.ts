@@ -1,7 +1,7 @@
 // NS-1 detector (10-modules.md §9, 14-testing.md §10).
 //
 // 14 §10 names `ts-morph` for the AST test that flags a `switch` on a content
-// `kind` outside its registry. `ts-morph` is not a Task 1 dependency, so this
+// `kind` outside its registry. `ts-morph` is not a dependency, so this
 // uses the `typescript` compiler API (already a dev dependency) to the same
 // effect. The detector is SYNTACTIC and therefore a heuristic, exactly as
 // 10 §9 states ("This is a heuristic, not a proof") -- review remains the final

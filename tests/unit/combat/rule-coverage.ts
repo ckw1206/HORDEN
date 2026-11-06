@@ -38,7 +38,7 @@ export type RuleId = string;
 export const EXPECTED_M2_IDS: readonly RuleId[] = [
   ...range("R-5", 1, 17),
   ...range("R-6", 1, 13),
-  // M6-CAPABILITY appends `R-7.11` (the player's base health,
+  // `R-7.11` is appended (the player's base health,
   // `PLAYER_BASE_HEALTH`). `R-7.9` was already "Enemy despawn by distance", so the
   // new rule appends past it rather than reusing or renumbering a permanent ID
   // (`AGENTS.md` §1).
@@ -198,7 +198,7 @@ export function exitCodeFor(report: CoverageReport): number {
  * The standalone gate a human runs (`pnpm exec vitest run` runs the unit test;
  * this is the script form). Prints the measured coverage and exits non-zero when
  * any in-scope ID is uncovered, so CI can gate on it. `--scope=R-6.` restricts
- * the failing set to one section (the T21 gate); the default is all 51 IDs.
+ * the failing set to one section (the gate); the default is all 51 IDs.
  */
 export function runCli(argv: readonly string[], root: string): number {
   const scopeArg = argv.find((a) => a.startsWith("--scope="));

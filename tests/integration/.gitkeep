@@ -1,2 +1,0 @@
-# Integration tests (14-testing.md §7, scenarios I1–I6). Empty at M0: the
-# scenarios drive a running sim, which createSim provides at M1.

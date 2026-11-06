@@ -36,7 +36,7 @@
  * `R-2.5`'s ground query reads).
  *
  * Declared **structurally** — the same field names and types as `07` §2.4 — so a
- * value produced by `content/maps` (M5-T2) or by `sim/combat`'s shape types is
+ * value produced by `content/maps` or by `sim/combat`'s shape types is
  * assignable to it without a cast and without this module importing either
  * (`AGENTS.md` §3: a module imports only downward, through a barrel). An extra
  * field on the producer's record is harmless; a missing one is a compile error at
@@ -69,7 +69,7 @@ export interface ElevationVolume {
  *
  * `floorY` is `R-2.2`'s arena field and is **`0` in the MVP** (`R-2.5`'s ground
  * case). It is carried as a field rather than hardcoded so the query reads the
- * region's own value; the MVP regions supply `0` (M5-T2).
+ * region's own value; the MVP regions supply `0`.
  */
 export interface GroundSurface {
   /** Walkable height where no platform covers `(x,z)`, metres (`R-2.2`). */

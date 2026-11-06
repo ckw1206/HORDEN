@@ -7,7 +7,7 @@
  * service conforms; (2) `Unsubscribe` actually unsubscribes and kinds are
  * isolated; (3) a throwing listener is quarantined behaviourally (logged,
  * others still delivered, the COMMIT is unaffected — the transaction has
- * already completed when listeners run, post-commit per 05 :573).
+ * already completed when listeners run, post-commit per 05).
  */
 
 import { beforeEach, describe, expect, it } from "vitest";

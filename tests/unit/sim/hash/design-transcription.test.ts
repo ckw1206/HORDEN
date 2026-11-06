@@ -1,7 +1,7 @@
 /**
  * `tests/unit/sim/hash/design-transcription` — the check that makes the
  * **design documents themselves** the machine-read reference for the hash field
- * lists (review round 6, H-1, High; `AGENTS.md` §1, §6).
+ * lists (review, H-1, High; `AGENTS.md` §1, §6).
  *
  * **The defect.** The guard lineage is
  * `design doc → DESIGN_* transcription → HASHED_FIELDS/WORLD_FIELD_PLACEMENT →
@@ -123,12 +123,11 @@ describe("design transcription: the RNG stream list (H-1, G-H1)", () => {
   });
 });
 
-describe("design transcription: 02 §2.2 World members (T19, F-I1)", () => {
+describe("design transcription: 02 §2.2 World members (F-I1)", () => {
   it("extracts exactly the fourteen §2.2 rows (non-vacuous)", () => {
     const rows = parseWorldMembers(SIM_DOC);
     // Anti-vacuity: a regex that matched no §2.2 row would make the comparison
-    // below trivially pass. This asserts the parser found 13 members (task 48
-    // added `progression`; task 49 added `slots`), so a zero-match parser fails.
+    // below trivially pass. This asserts the parser found the declared members, so a zero-match parser fails.
     expect(rows, "02 §2.2 heading could not be parsed").not.toBeNull();
     expect(rows!.length, "02 §2.2 must declare 14 World members").toBe(14);
     expect(rows!.map((row) => row.field)).toContain("tick");
@@ -143,7 +142,7 @@ describe("design transcription: 02 §2.2 World members (T19, F-I1)", () => {
   });
 });
 
-describe("design transcription: 02 §7.4 step 3 run sub-fields (T19, F-I1)", () => {
+describe("design transcription: 02 §7.4 step 3 run sub-fields (F-I1)", () => {
   it("extracts the four step-3 run sub-fields (non-vacuous)", () => {
     const fields = parseRunSubfields(SIM_DOC);
     expect(fields, "02 §7.4 step 3 could not be parsed").not.toBeNull();
@@ -157,7 +156,7 @@ describe("design transcription: 02 §7.4 step 3 run sub-fields (T19, F-I1)", () 
   });
 });
 
-describe("design transcription: the parsers see digit/underscore names (task 57, Fix 5)", () => {
+describe("design transcription: the parsers see digit/underscore names", () => {
   // The parsers matched only `[A-Za-z]+`, so a design store or `World` member
   // named with a digit or underscore was invisible to a mechanism whose whole job
   // is completeness. Latent today (no such name exists), so this pins the widened

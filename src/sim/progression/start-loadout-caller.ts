@@ -3,7 +3,7 @@
  * `startRunLoadout` (`R-5.2`), which before this had none outside
  * `tests/unit/build/**` (measured: its only callers were `run-loadout.test.ts`
  * and `level-up-system.test.ts`). M3's open gate condition 1 was exactly that
- * absence, and `15-roadmap.md:845` assigns the fix to M4.
+ * absence, and `15-roadmap.md` assigns the fix to M4.
  *
  * **`R-5.2`:** *"A run begins with the creature's starting ability at level 1 and
  * its passive trait active. The ultimate is available from run start with

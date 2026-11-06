@@ -3,13 +3,13 @@
  *
  * **This file is GREEN by design in the merged M7.5 tree.** The earlier "fails
  * today and the failure is correct" state — the mechanical proof of the M5
- * blocker in `docs/plans/m5-evidence/07-F1-RESTORE-FINDINGS.md` §12 — is closed:
+ * blocker — is closed:
  * both of `R-1.12`'s end conditions now fire in a live run, so the terminal
  * `RunResult` the M5 contract requires is reachable and asserted here.
  *
  * ## What the contract requires of this fixture
  *
- * `docs/plans/M5-COMPLETION-CONTRACT.md:66-68` requires each mode fixture to
+ * The M5 gate requires each mode fixture to
  * *"assert a terminal `RunResult` against the `R-1.11` outcome it should carry,
  * and each **fails** if the run does not reach its terminal state within its tick
  * budget."* Line 186 names the alternative a defect: *"A fixture that passes
@@ -19,25 +19,23 @@
  * boss is due — `SURVIVAL_BOSS_PERIOD_S = 180` s = **10800** ticks at
  * `TICKS_PER_SECOND = 60`.
  *
- * ## What the merged tree provides — the M5/B3 blockers are closed
+ * ## What the tree provides
  *
  * - **A player entity exists.** `bootstrapSim` allocates it (`sim/player/
- *   player-entity`, M6-CAPABILITY), with `Player` and `Health` rows.
- * - **Enemies damage it.** M7.5 Job 1 wired `R-11.10`'s melee resolution into
+ *   player-entity`), with `Player` and `Health` rows.
+ * - **Enemies damage it.** `R-11.10`'s melee resolution is wired into
  *   the attack path, so contact damage runs — the zero-input tape is killed, and
- *   `R-7.8`'s death path runs through `sim/session/run-termination.ts:427`, which
+ *   `R-7.8`'s death path runs through `sim/session/run-termination.ts`, which
  *   writes `world.run.outcome = "lost"` for both `R-1.11(b)` (death) and
  *   `R-1.11(c)` (manual exit), driven by `RunTerminationSystem@1500` through
  *   `R-1.14`'s legal `RUN_ACTIVE → RUN_RESULTS` transition.
  * - **Manual exit is exercisable** through `endRunManually` (test 3 below).
  *
- * ## The measured fact — ONE number, re-measured 11-04
+ * ## The measured fact — ONE number
  *
  * On this fixture's seed (`0x5a2b1a1c`, zero tape) the run is **terminal at tick
  * 4480**: death first observed at 4408, plus `R-7.8`'s 72-tick lockout. Measured
- * twice by a bounded seed-pinned probe with identical results. Earlier notes in
- * this file recorded different numbers for this seed; they were stale, and per
- * the review-round adjudication this file states the re-measured number only.
+ * twice by a bounded seed-pinned probe with identical results.
  *
  * **Consequence for the cadence claim.** 4480 < 10800, so the run dies before
  * the first periodic boss is due; the `R-1.12` crossing (`nextSurvivalBossAtS`
@@ -58,7 +56,7 @@ import type { InputFrame } from "@/core/input";
 import { SURVIVAL_BOSS_PERIOD_S } from "@/content/balance";
 import { secondsToTicks } from "@/core/time";
 import { bossEncountersFor } from "@/sim/boss";
-// M6 B3 — the termination trigger (`R-1.11(c)`) and `R-1.12`'s no-victory
+// The termination trigger (`R-1.11(c)`) and `R-1.12`'s no-victory
 // predicate, from `sim/session`'s barrel (never a deep import).
 import { endRunManually, survivalHasNoVictory } from "@/sim/session";
 import { createFixtureSpec } from "../harness/content-fixture";
@@ -121,7 +119,7 @@ function readObservable(h: SimHarness): SurvivalObservable {
   // Read through the production accessor rather than reaching into
   // `stores.byName` by hand: `bossEncountersFor` is `R-1.8`'s own live-encounter
   // read, and it is also the call that **throws** when the mandatory `Boss` store
-  // is absent — so this observable doubles as a check that the M5-T8 store is
+  // is absent — so this observable doubles as a check that the `Boss` store is
   // present in every world this fixture hashes (AGENTS.md §4's hard constraint).
   const bossEncounters = bossEncountersFor(world).length;
   return {
@@ -200,15 +198,14 @@ describe("headless/Survival run reaches its terminal RunResult (15 §M5 exit gat
       [
         "M5 gate condition FAILED: a Survival run did not reach a terminal RunResult.",
         "",
-        "  REQUIRED (15-roadmap.md §M5, R-1.12, M5-COMPLETION-CONTRACT.md:66-68):",
+        "  REQUIRED (15-roadmap.md §M5, R-1.12):",
         `    the run ends on death or manual exit within its budget (${SURVIVAL_BUDGET_TICKS} ticks).`,
         "",
-        "  WHY THIS FAILS NOW (the old M5/B3 blockers are CLOSED — this is a",
-        "  regression, not the 2026-10 blockers returning): bootstrap allocates the",
-        "  player (M6-CAPABILITY) and M7.5 Job 1 wired R-11.10's melee damage, so a",
-        "  zero-input Survival run is killed by contact — measured terminal tick",
+        "  WHY THIS FAILS: bootstrap allocates the player and R-11.10's melee",
+        "  damage is wired, so a zero-input Survival run is killed by contact —",
+        "  measured terminal tick",
         "  4480 (death 4408 + R-7.8's 72-tick lockout) on this seed, via",
-        '  sim/session/run-termination.ts:427 writing outcome="lost". If this',
+        '  sim/session/run-termination.ts writing outcome="lost". If this',
         "  assertion fails, one of those links broke: player allocation, the melee",
         "  damage→FSM bridge, or the R-7.8 lockout → RUN_RESULTS transition.",
         "",
@@ -223,7 +220,7 @@ describe("headless/Survival run reaches its terminal RunResult (15 §M5 exit gat
         `  Cadence: first period crossing recorded at tick ${bossFiredAtTick} ` +
           `(0 = never; a live run must be terminal before ${FIRST_BOSS_AT_TICKS}).`,
         "",
-        "  M5-COMPLETION-CONTRACT.md:186 names 'a fixture that passes without",
+        "  The M5 gate names 'a fixture that passes without",
         "  reaching its terminal state' a defect — so this assertion drives to the",
         "  end of the budget before failing, rather than trusting a fixed step count.",
       ].join("\n"),
@@ -238,9 +235,7 @@ describe("headless/Survival run reaches its terminal RunResult (15 §M5 exit gat
   it("terminates by death before the first periodic boss — the crossing is not observable here", () => {
     // The negative half of the cadence story, asserted honestly: the fixture
     // drives the run to its terminal state **by driving**, not by assuming that
-    // any fixed step count ends it. Review finding S2-F1: this test used to step
-    // ONE tick and then assert `RUN_RESULTS` — one tick can never be terminal.
-    // Measured terminal on this seed is tick 4480 (see the header), inside the
+    // any fixed step count ends it (one tick can never be terminal). Measured terminal on this seed is tick 4480 (see the header), inside the
     // first boss window, so the assertions below hold — and a run that never
     // terminates now fails at the drive loop's end instead of at a fictional tick.
     const h = makeSim({
@@ -264,8 +259,8 @@ describe("headless/Survival run reaches its terminal RunResult (15 §M5 exit gat
     h.step(1, TAPE);
     expect(h.sim.world.budget.nextSurvivalBossAtS).toBe(SURVIVAL_BOSS_PERIOD_S);
 
-    // **The drive-to-terminal, added for review finding S2-F1.** One tick can
-    // never be terminal, so this test now DRIVES to the terminal state rather
+    // **The drive-to-terminal.** One tick can
+    // never be terminal, so this test DRIVES to the terminal state rather
     // than stepping once and asserting. The budget is the first boss window:
     // measured terminal is tick 4480 (header), well inside it, so the loop exits
     // by the terminal test itself. A loop that exits on budget exhaustion has
@@ -314,9 +309,8 @@ describe("headless/Survival run reaches its terminal RunResult (15 §M5 exit gat
     // the registered system and the real `buildRunResult`. The death half is
     // driven by test 1; this one proves `run.outcome` has a second working writer
     // and that the latch→transition→payload chain answers without a kill — the
-    // separation that made the M6-B3 "path exists but cannot fire" finding
-    // decidable, and that both earlier worlds made undecidable in opposite
-    // directions.
+    // separation between "the path exists but cannot fire" and "the path does
+    // not exist".
     const h = makeSim({
       content: createFixtureSpec().build(),
       runSeed: RUN_SEED,
@@ -325,10 +319,8 @@ describe("headless/Survival run reaches its terminal RunResult (15 §M5 exit gat
       difficulty: "Normal",
     });
 
-    // **Review finding S2-F2.** This step used to land at `FIRST_BOSS_AT_TICKS + 10`
-    // (10,810 ticks) and assert the run was still live — that belonged to the old
-    // world where nothing could kill the player. On this seed the run is terminal
-    // at tick 4480 (header re-measurement), so the assertion here drives to tick
+    // On this seed the run is terminal at tick 4480 (see the header), so the
+    // step must stay short of `FIRST_BOSS_AT_TICKS`; the assertion here drives to tick
     // 3000 instead: long past `R-1.16`'s window, still 1408 ticks short of the
     // measured death deadline, so the ONLY thing that can end the run from here
     // is the manual-exit trigger — the test's whole point.
@@ -343,7 +335,7 @@ describe("headless/Survival run reaches its terminal RunResult (15 §M5 exit gat
 
     // `R-1.14` — the terminal phase, reached through the session FSM.
     expect(h.sim.world.run.phase).toBe("RUN_RESULTS");
-    // The world's stored word (`bootstrap.ts:124`'s `"won" | "lost" | null`).
+    // The world's stored word (`bootstrap.ts`'s `"won" | "lost" | null`).
     expect(h.sim.world.run.outcome).toBe("lost");
 
     // `02` §8.2 — the event, in the catalogue's own vocabulary.

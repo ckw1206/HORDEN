@@ -5,8 +5,7 @@ import { record } from "./tape";
 import type { InputFrame } from "@/core/input";
 
 // 14 §3: makeSim(opts) is the "Headless sim factory". M0 shipped it as a typed
-// shell that threw (createSim did not exist); M1 Task 8 replaces the throw with
-// the real body, so this suite asserts the real contract the shell declared:
+// `createSim` builds a real sim, so this suite asserts the contract:
 // it builds a stepping, hash-producing, event-draining sim with no DOM.
 describe("harness/make-sim", () => {
   const opts: SimHarnessOptions = {

@@ -1,6 +1,6 @@
 /**
  * `sim/systems/spawn-system` — the registered `SpawnSystem` (`02` §5.3 row 5;
- * `10-modules.md`'s `sim/systems` rows; task 10).
+ * `10-modules.md`'s `sim/systems` rows).
  *
  * One `SystemDef` whose body drives the `R-11.12`–`R-11.18` spawn director once
  * per fixed timestep. This file is **only the per-tick driver**: the budget
@@ -9,7 +9,7 @@
  * any of them never edits a system. That is the same split `TargetingSystem`
  * uses for the `R-5.6` targeting service.
  *
- * **Why this module exists (task 10).** Before it, `stepSpawnDirector` was
+ * **Why this module exists.** Before it, `stepSpawnDirector` was
  * implemented and unit-tested but **never called from a live tick**: nothing in
  * `src/` referenced it, so the director's accumulator never actually accrued and
  * the `R-16.5` hashed budget field was inert during a run. This system is the
@@ -38,13 +38,13 @@
  *
  * **Scope — what this system does NOT do.** It fills `SpawnRequestBuffer` with
  * the requests the director produced and leaves them for the drain step to consume
- * into live enemies. **M6 B2 landed that drain** (`sim/spawn/spawn-drain`, called
- * by `BossStartSystem@250`), so the requests are now realised as entities and
+ * into live enemies. The drain (`sim/spawn/spawn-drain`) is called
+ * by `BossStartSystem@250`, so the requests are realised as entities and
  * `R-11.14`'s counter is real — see {@link concurrentEnemiesAlive}. The drain is
  * deliberately **not** called from this system: it must run *below* 300 so this
  * system reads this tick's population rather than last tick's.
  *
- * **Consequence for `R-11.14`: the cap is now exercised on this path.** With a
+ * **Consequence for `R-11.14`: the cap is exercised on this path.** With a
  * real population behind both guard counts, the concurrency cap and the pool guard
  * both fire — see `tests/unit/spawn/spawn-cap-reachable.test.ts`, which drives the
  * live path to the cap in both directions.
@@ -84,7 +84,7 @@ const ELITE_IDS: ReadonlySet<string> = new Set(ELITE_DEFS.map((def) => def.id as
 /**
  * The arena surface placement reads (`R-11.15`).
  *
- * **Known seam, reported rather than faked (task 10).** `R-2.2`'s `ArenaDef`
+ * **Known seam, reported rather than faked.** `R-2.2`'s `ArenaDef`
  * wants `bounds`, `obstacles` and ranked `spawnAnchors`, and `R-2.3` fixes
  * `ARENA_EXTENT_MAIN = 140 × 140 m` centred on origin. **No `ArenaDef` content
  * exists in the tree and no sim module reads arena bounds today** — measured:
@@ -130,14 +130,13 @@ const worldView = {
 /**
  * The `R-11.5` difficulty setting as the sim's lowercase form.
  *
- * **Known seam, reported rather than faked (task 10).** `RunConfig.difficulty`
+ * **Known seam, reported rather than faked.** `RunConfig.difficulty`
  * (`"Easy" | "Normal" | "Hard"`) is the rulebook's run-start input, but it has
  * **no `World` member** — `World` carries no `config` field, and `RunConfig` is
  * not reachable from `Sim` after construction. So this system cannot read the
  * run's real setting today. It uses the neutral `normal` multiplier
  * (`DIFFICULTY_SETTING_MULT_NORMAL`) and says so, rather than inventing a
- * `World.config` member to plumb it through — that would be scope this task was
- * not given, and a wrong-but-plausible member would be worse than an honest gap.
+ * `World.config` member to plumb it through — a wrong-but-plausible member would be worse than an honest gap.
  *
  * `World.budget`'s director state does carry the real `R-1.3` mode, which the
  * director needs for the Survival path; only the *difficulty setting* is
@@ -153,15 +152,14 @@ const DIFFICULTY_SETTING_DEFAULT: DifficultyInputs["setting"] = "normal";
  *
  * # THIS IS NOW A REAL COUNT — and the ORDER below 300 is what makes it current
  *
- * **M6 B2 replaced the hard-coded `0`.** The obstacle was never the arithmetic:
- * it was that no enemy population existed to count, because no spawn-drain step
- * consumed the director's request buffer. `BossStartSystem@**250**` is that drain
+ * **The population count is live, not a hard-coded `0`.** The spawn-drain step
+ * consumes the director's request buffer: `BossStartSystem@**250**` is that drain
  * (and the gate-encounter starter), and it writes the `Enemy` store through
  * `drainSpawnRequests`. This system then reads the population off that same store
  * ({@link enemiesAlive}), one tick layer *after* the drain — so the number the
  * director enforces `R-11.14` against is **this tick's**, not last tick's.
  *
- * **The `R-11.5` staleness constraint (review finding R1-2) is satisfied by the
+ * **The `R-11.5` staleness constraint is satisfied by the
  * drain's order, not by this one.** The previous doc here said *"a concurrency
  * counter must be maintained by a system ordered below 300"*; that is exactly what
  * `BossStartSystem@250` is, and `tests/unit/spawn/spawn-ordering.test.ts` should
@@ -170,8 +168,7 @@ const DIFFICULTY_SETTING_DEFAULT: DifficultyInputs["setting"] = "normal";
  *
  * **The count is derived, not maintained.** It is read off the store on each tick
  * rather than kept as a parallel scalar, so it cannot drift from the population it
- * counts — M4's carried finding R2-2 named the failure mode of a pin on a
- * constant: *"it tells an author the number moved, not that the branch works."*
+ * counts — a pin on a constant has a known failure mode: *"it tells an author the number moved, not that the branch works."*
  *
  * **`alive <= MAX_ENEMIES_ALIVE` remains emergent, not enforced.** The guard stops
  * spawning; it never forces the count down, so an already-over-cap world stays
@@ -182,17 +179,12 @@ const DIFFICULTY_SETTING_DEFAULT: DifficultyInputs["setting"] = "normal";
  * rows in the `Enemy` store (`enemiesAlive`), so **summons are excluded
  * structurally** — a summon lives only in the `Summon` store (`R-5.16`) and no
  * writer gives it an `Enemy` row — while **a materialised boss is included**:
- * `R-12.1`'s materialisation (`sim/spawn/boss-materialisation`, M7.5 Job 1) writes
+ * `R-12.1`'s materialisation (`sim/spawn/boss-materialisation`) writes
  * the started boss the same rows a wave enemy gets, so from the gate tick the boss
  * occupies one slot of `MAX_ENEMIES_ALIVE`'s 250.
  *
- * The earlier wording here said the opposite — *"neither is a row in the `Enemy`
- * store … structural, not a filter that could be forgotten."* That held while a
- * boss had no `Enemy` row, which is precisely the structure M7.5's materialisation
- * removed, so it is corrected rather than kept (`AGENTS.md` §5: a code change that
- * contradicts the prose is a bug, and the prose amendment belongs to the change
- * that caused it). What it costs, and the two ways it could be closed, are
- * recorded in `docs/evidence/M7.5/JOB2-F1-SENTINEL-AND-TEST-ADEQUACY.md` (F-6).
+ * The two ways to close the divergence are to honour the flag in the count or to
+ * accept the boss inside it.
  * Choosing between them is an owner call, not this module's (§8).
  */
 function concurrentEnemiesAlive(sim: Sim): number {
@@ -202,8 +194,8 @@ function concurrentEnemiesAlive(sim: Sim): number {
 /**
  * Live pooled enemies versus `POOL_ENEMY_CAPACITY` (`R-18.17`).
  *
- * **M6 B2 replaced the hard-coded `0` with the live population.** The pool object
- * itself still does not exist (M4-handoff §5.2 item 5), so the honest value is the
+ * **The count is the live population.** The pool object
+ * itself still does not exist (no pool object was built), so the honest value is the
  * population, which is the pool's lower bound: every live enemy occupies capacity
  * the pool would have had. That makes `SpawnGuard.PoolExhausted` reachable at
  * `POOL_ENEMY_CAPACITY` rather than never, and it is strictly more truthful than

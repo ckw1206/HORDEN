@@ -1,9 +1,8 @@
 /**
  * T5 — `SaveService.settleCharacterRank`, the `characters[charId]`-only durable
  * write (`12-save.md` §8.1's T5 row, §8.1.1's case table "a D8 change with no
- * accompanying account-profile change", §8.1.2 clauses 1–2; owner decision O-2,
- * 2026-11-05). This is the **headless half** of the evidence for the one
- * save-module gap edit the M8.1 mount made; the browser half is
+ * accompanying account-profile change", §8.1.2 clauses 1–2). This is the **headless half** of the evidence;
+ * the browser half is
  * `tests/browser/m8-save-reload.spec.ts` (`@M8`) on real Chromium IndexedDB.
  *
  * **Why the suite cares about both directions.** Every claim this method makes
@@ -15,7 +14,7 @@
  *   so an event that changes no value writes no bytes);
  * - it leaves the account half **byte-identical** — and the profile write path
  *   is still alive behind it, since a `settleRun` for a fresh run must still
- *   bank after a rank write (O-2: "if the guest settle moved `lastSettledRunId`,
+ *   bank after a rank write (§8.1.2: "if the guest settle moved `lastSettledRunId`,
  *   T6 would be a no-op for every run");
  * - the guard it deliberately does NOT take is real: a settle of the id already
  *   in `lastSettledRunId` is still rejected (`§11.1`);
@@ -26,7 +25,7 @@
  * - a base read that **fails** is refused as `store-unavailable` with no write —
  *   and the same input against a store that answers IS `unchanged`. These two
  *   results are one field apart and only the read tells them apart
- *   (`save-service.ts:1373-1391`), so the arm below measures both outcomes in
+ *   (`save-service.ts`), so the arm below measures both outcomes in
  *   one run over identical bytes.
  *
  * **Instrumentation.** The `env.ts` spies, not the service's own bookkeeping:
@@ -42,7 +41,7 @@
  *
  * **What this file does NOT claim.** It cannot exercise the D8 *fold* (the
  * max-fold of a `RunResult` onto a record) because that fold is not in the save
- * module: `RunResult` carries no creature id (INTAKE F-7, 05 Deferred Q-5.O), so
+ * module: `RunResult` carries no creature id (05 Deferred Q-5.O), so
  * `settle.ts` refuses to synthesise a `CharacterDoc` transform and the M8.1 lab
  * folds and names the key itself. The fold is pinned headlessly in
  * `src/app/dev/save-lab-run.test.ts`; this file pins the write port it feeds.
@@ -110,7 +109,7 @@ async function storedPayload<T>(store: "characters" | "characters_backup", id: s
   return parsed.envelope.payload;
 }
 
-/** The store-unavailable arm's own words, measured from `save-service.ts:1389` and
+/** The store-unavailable arm's own words, measured from `save-service.ts` and
  * pinned like the F3 lines below. The arm's substance is `reason` plus zero writes,
  * asserted independently; if the wording ever changes, this const is the one line to
  * re-measure. */
@@ -126,9 +125,9 @@ type FaultedStore = { name: string };
 /**
  * The store-unavailable fault: every `get` against `store` raises INSIDE the
  * transaction body, which is exactly where a real read failure kills a readonly
- * transaction — `runTx` (`storage.ts:269-285`) catches, aborts and re-raises, so
+ * transaction — `runTx` (`storage.ts`) catches, aborts and re-raises, so
  * `readRecord(store, key)` rejects and `getCharacter` swallows that into
- * `F1-fresh` + `storeError` (`save-service.ts:1189-1199`), the premise of the
+ * `F1-fresh` + `storeError` (`save-service.ts`), the premise of the
  * port's `store-unavailable` arm.
  *
  * This is the read-side twin of `installWriteSpy().throwNextPutTo` (same
@@ -177,7 +176,7 @@ describe("S8.1 T5 — settleCharacterRank, the characters-only rank write", () =
       // One record write for one event, and its one-deep promote (§9.2, §9.6).
       expect(spy.putsTo("characters")).toBe(1);
       expect(spy.putsTo("characters_backup")).toBe(1);
-      // O-2: the account half is not part of this trigger.
+      // §8.1.2: the account half is not part of this trigger.
       expect(spy.putsTo("profile")).toBe(0);
       expect(spy.putsTo("settings")).toBe(0);
       expect(tx.commits("characters")).toBe(1);
@@ -279,10 +278,10 @@ describe("S8.1 T5 — settleCharacterRank, the characters-only rank write", () =
     }
   });
 
-  it("input that is not a record at all is REJECTED and writes nothing; an empty charId is rejected too (§7.4 :874)", async () => {
+  it("input that is not a record at all is REJECTED and writes nothing; an empty charId is rejected too (§7.4)", async () => {
     // Measured, and pinned rather than assumed. `validateCharacterDoc`'s own
     // header: it "repairs field-by-field and rejects only a structurally-not-a-record
-    // payload (§7.4 `:874` class)". So the reject arm belongs to non-record input
+    // payload (§7.4 class)". So the reject arm belongs to non-record input
     // ONLY — a record with one wrong-typed field is *repaired*, which is the next
     // test's subject. This test's first draft asserted the opposite and red; the
     // code was right and the premise was wrong, so the premise was corrected
@@ -325,7 +324,7 @@ describe("S8.1 T5 — settleCharacterRank, the characters-only rank write", () =
   });
 
   it("a field that needs repair logs its F3 line, persists the REPAIRED value, and the backup keeps what the repair destroyed", async () => {
-    // The saveSettings symmetry (§7.4 :851): this port writes what validation
+    // The saveSettings symmetry (§7.4): this port writes what validation
     // produced. Pinned here with the repair's own words, measured verbatim in a
     // probe run — `"action":"out-of-grammar-defaulted","from":"1500","to":0` and
     // `"action":"out-of-range-clamped","from":-3,"to":0`.
@@ -383,7 +382,7 @@ describe("S8.1 T5 — settleCharacterRank, the characters-only rank write", () =
     );
   });
 
-  it("two rank writes never hold concurrent characters transactions (§8.4 :952's one-open-tx law, REV3-03)", async () => {
+  it("two rank writes never hold concurrent characters transactions (§8.4's one-open-tx law)", async () => {
     const service = quietService();
     await service.load();
     const tx = installTxSpy();
@@ -402,7 +401,7 @@ describe("S8.1 T5 — settleCharacterRank, the characters-only rank write", () =
   });
 
   it("does NOT take the §11.1 guard: after a rank write a fresh run still banks, and the already-settled id is still rejected (both directions)", async () => {
-    // The O-2 law this port must satisfy: "if it moved lastSettledRunId, T6 would
+    // The law this port must satisfy: "if it moved lastSettledRunId, T6 would
     // be a no-op for every run". Both halves are asserted because each catches a
     // different defect — a rank write that consumed the id (T6 dead), and a
     // guard that was never live to begin with (double credit).
@@ -433,7 +432,7 @@ describe("S8.1 T5 — settleCharacterRank, the characters-only rank write", () =
       expect(emitted, "and a rejected settle emits nothing").toStrictEqual([]);
 
       // Direction 1: a DIFFERENT run still banks, through the same single-writer
-      // queue — the outcome O-2 exists to protect.
+      // queue — the outcome §8.1.2 exists to protect.
       const settled = await service.settleRun(makeResult({ runSeed: 4242 }));
       expect(settled.alreadySettled, "T6 is NOT a no-op after a guest settle").toBe(false);
       expect(emitted).toStrictEqual(["RunResultCommitted"]);
@@ -466,7 +465,7 @@ describe("S8.1 T5 — settleCharacterRank, the characters-only rank write", () =
     // Disk for the whole test, fixed before any fault: a real rank record whose
     // bytes a blind write would destroy, and a second record already holding the
     // D8 default — the shape `getCharacter`'s own F6 recovery write puts on disk
-    // (`save-service.ts:1292-1293`), and the only content a healthy read can
+    // (`save-service.ts`), and the only content a healthy read can
     // honestly answer `unchanged` about.
     await plant("profile", SAVE_LOCAL_KEY, goldenText());
     await plant("characters", "emberling", envelopeText(GOOD_CHAR));
@@ -475,15 +474,15 @@ describe("S8.1 T5 — settleCharacterRank, the characters-only rank write", () =
     const emberBytesBefore = await readRaw("characters", "emberling");
     const aquaBytesBefore = await readRaw("characters", "aquafin");
 
-    // A LOGGING service (the repair arm's idiom, :281): the arm's own F-none
-    // diagnostic at `save-service.ts:1384` is the only place this failure is
+    // A LOGGING service (the repair arm's idiom): the arm's own F-none
+    // diagnostic at `save-service.ts` is the only place this failure is
     // surfaced besides the return value, so counting it makes the refusal
     // attributable to the arm rather than merely observed in the result shape.
     const log: Record<string, unknown>[] = [];
     const service = new SaveService({ log: (entry) => log.push(entry as Record<string, unknown>) });
     await service.load();
     const { emitted, profileChanges } = observeEmissions(service);
-    /** The arm's own line (:1384) counted — it carries no F-class, so
+    /** The arm's own line counted — it carries no F-class, so
      * `storeUnavailable` is its only marker, and the `where` keeps `getCharacter`'s
      * `readFailed` line from being mistaken for it. */
     const unavailableLines = (): number =>
@@ -501,18 +500,18 @@ describe("S8.1 T5 — settleCharacterRank, the characters-only rank write", () =
     // idioms, and none of the first three is usable here because each fails the
     // READ by disabling everything around it:
     //  · `vi.stubGlobal("indexedDB", hostileAdapter)`
-    //    (`schema/migration-step-1_0_to_1_1.test.ts:175-200`) — every store, reads
+    //    (`schema/migration-step-1_0_to_1_1.test.ts`) — every store, reads
     //    AND writes, plus `localStorage`/`Date`; a refusal under it could not be
     //    attributed to the read arm. `indexedDB.deleteDatabase()` is the same
     //    problem with extra steps (and `freshIndexedDb()` already owns the factory).
-    //  · Closing a connection (`storage/quarantine.test.ts:45`,
-    //    `storage/records.test.ts:222`) — inerts here by construction: `runTx`
-    //    opens its own connection per call (`storage.ts:268-288`), so a closed
+    //  · Closing a connection (`storage/quarantine.test.ts`,
+    //    `storage/records.test.ts`) — inerts here by construction: `runTx`
+    //    opens its own connection per call (`storage.ts`), so a closed
     //    handle stops nothing the service later does.
     //  · Planting corrupt bytes — the read then SUCCEEDS and the record fails to
     //    parse: that is the F2/F6 family (this file's sibling arms), never
     //    `storeError`, so it cannot reach this arm at all.
-    //  · `installWriteSpy().throwNextPutTo` (`env.ts:176-178`) — the write-side
+    //  · `installWriteSpy().throwNextPutTo` (`env.ts`) — the write-side
     //    lever, the wrong direction for a read failure.
     // `installReadFault` is therefore the surgical one: `get` on ONE store raises
     // inside the transaction body, exactly where `throwNextPutTo` raises for a
@@ -540,7 +539,7 @@ describe("S8.1 T5 — settleCharacterRank, the characters-only rank write", () =
         // SAME store still reaches the door and its transaction still commits.
         // `plant` is the bare `writeRecord` primitive; the service's own
         // `writeRecordWithRotation` also `get`s the previous bytes
-        // (`save-service.ts:1750-1757`) and would fail under this fault — which is
+        // (`save-service.ts`) and would fail under this fault — which is
         // the hazard, and the reason the port must never reach it from a failed
         // read (asserted by Direction 1's zero puts, not by this line).
         await plant("characters", "probe-under-fault", envelopeText(GOOD_CHAR));
@@ -584,7 +583,7 @@ describe("S8.1 T5 — settleCharacterRank, the characters-only rank write", () =
           reason: "store-unavailable",
           detail: STORE_UNAVAILABLE_DETAIL,
         });
-        // Narrow the union the way the repair arm does (:289): a refusal that ever
+        // Narrow the union the way the repair arm does : a refusal that ever
         // came back as a write fails the `toStrictEqual` above, and this throw
         // names it before `.reason` is readable at all.
         if (blind.written) throw new Error("Direction 2 must measure a refusal, not a write");
@@ -607,7 +606,7 @@ describe("S8.1 T5 — settleCharacterRank, the characters-only rank write", () =
         expect(await readRecord("characters_backup", "aquafin")).toBeUndefined();
         // Both refusals logged themselves — §8.4's "never a silent loss" is the
         // caller-visible half of the refusal, and the count is what pins the
-        // outcome above to the arm at :1373-1391.
+        // outcome above to the `store-unavailable` arm of `settleCharacterRank`.
         expect(unavailableLines(), "one line per refusal").toBe(2);
 
         // DIRECTION 3 — the healthy-store pair, on the SAME record, the SAME input

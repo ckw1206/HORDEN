@@ -1,5 +1,5 @@
 /**
- * `sim/spatial/spatial-hash` tests (task 23). Every test name contains the `R-*`
+ * `sim/spatial/spatial-hash` tests. Every test name contains the `R-*`
  * it asserts. The grid is the `R-2.10` broad phase, so the tests hold it to both
  * directions of each property: a candidate inside the query cell set is
  * returned, and one outside it — even when it is inside the store — is not.

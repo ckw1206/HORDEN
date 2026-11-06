@@ -12,7 +12,7 @@
  * `cinder_bolt`, `flame_nova`, `frost_shard`, `inferno_maelstrom`,
  * `pyre_cataclysm`, `stone_eruption`, `tide_lance`, `umbral_darts`,
  * `verdant_maw`, `voltaic_arc`). Authoring it is a change to `content/abilities`,
- * which is outside this task's write scope, so this record references it by the
+ * which is a separate change, so this record references it by the
  * design's own name rather than inventing a substitute or silently pointing at an
  * unrelated ability. `R-18.16` requires an unresolved reference to fail at load;
  * enemies are not yet wired into `loadContent` (`content/registry/resolver.ts`

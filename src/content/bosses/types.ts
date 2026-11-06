@@ -22,7 +22,7 @@
  * each one. `06` §10.5's worked example writes `BOSS_WINDUP_DEFAULT_S` into a
  * move rather than the literal `0.80`, and the records here do the same.
  *
- * **Units** follow `11` §4.3: `_s` seconds, `_m` metres, `_mult` dimensionless.
+ * **Units** follow `11` §4 (11.4.3): `_s` seconds, `_m` metres, `_mult` dimensionless.
  * The record never stores ticks — a tick count is derived at load from the
  * seconds the record authors (`R-12.6`: *"declares windup / active / recovery in
  * ticks (authored in seconds, converted)"*).
@@ -43,18 +43,17 @@ import type { TelegraphStyleId } from "@/content/enemies";
  *
  * **Why the brand is declared here and not in `core/ids`.** `core/ids` is the
  * house home for a content id brand and already declares `EnemyDefId`,
- * `EliteDefId` and the rest — but it is **not in this task's write scope**, and
- * the design set names `BossDefId` without giving it a declaration site anywhere
- * in `src/`. The two options were to widen another owner's file or to declare the
- * brand at the boss records' own module. `AGENTS.md` §1 gives a shared artifact
+ * `EliteDefId` and the rest — but the design set names `BossDefId` without giving it a
+ * declaration site anywhere in `src/`. The two options are to widen another
+ * owner's file or to declare the brand at the boss records' own module. `AGENTS.md` §1 gives a shared artifact
  * one owner; `content/bosses` owns `BossDef` (`06` §12's traceability row) and is
  * therefore the correct owner for its id type until `core/ids` takes it.
  *
  * **This is a single declaration site, not a duplicate**: the identifier appears
  * nowhere else in `src/` (verified). Moving it into `core/ids` later is a
  * one-line move plus a re-export, and the brand string is unchanged, so no
- * literal at a record changes. Reported as a placement finding rather than
- * silently resolved by editing a file this task does not own.
+ * literal at a record changes. Declaring it here avoids editing a file this
+ * module does not own.
  *
  * The brand matters: a bare string is **not** assignable, so a record cannot
  * accidentally pass a display name or an ability id where a boss id is expected.

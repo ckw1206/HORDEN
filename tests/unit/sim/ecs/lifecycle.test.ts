@@ -6,7 +6,7 @@ import { DestroyQueue, RELEASE_NOTHING } from "@/sim/ecs";
 // (frees the slot, bumping the generation) at the documented point —
 // CleanupSystem, last in the tick — never mid-tick.
 //
-// The `release` argument is required (T39): these tests exercise the bare
+// The `release` argument is required: these tests exercise the bare
 // lifecycle, and `sim/ecs` owns no stores, so they pass `RELEASE_NOTHING` — the
 // named "free the slot, release nothing" release — rather than a missing
 // argument. Production passes `releaseEntity`.

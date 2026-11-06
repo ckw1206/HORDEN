@@ -1,5 +1,5 @@
 /**
- * `sim/combat/collision` tests (task 23, `R-2.4`/`R-2.8`). Every test name
+ * `sim/combat/collision` tests (`R-2.4`/`R-2.8`). Every test name
  * contains the `R-*` it asserts. Both directions are covered: an inside input
  * passes and an outside input fails, so a clamp or mask test that always
  * returned one answer would fail one of the pair.

@@ -5,7 +5,7 @@
  * **The defect this catches.** `EntityTable.free` was a public standalone free:
  * `sim.world.handles.free(handle)` freed the slot and released **nothing**, so
  * the next occupant inherited the dead entity's health record and statuses
- * (T34/T38/T39's leak, third instance). T40 fuses the release into `free` — the
+ * (//'s leak, third instance). T40 fuses the release into `free` — the
  * world's table is constructed with `storeReleaseForWorld`, so any free releases.
  *
  * **This drives the path a running game uses**: the world's real table and its
@@ -105,7 +105,7 @@ function dirtyEntity(sim: ReturnType<typeof createSim>, handle: EntityHandle): v
 }
 
 describe("a slot free releases its per-entity stores, however it is freed (R-7.7, R-8.1)", () => {
-  it("a direct world.handles.free releases health and statuses (T40)", () => {
+  it("a direct world.handles.free releases health and statuses", () => {
     const sim = createSim(deps());
     const { world } = sim;
     const health = healthStoreFor(world);
@@ -133,7 +133,7 @@ describe("a slot free releases its per-entity stores, however it is freed (R-7.7
     expect(statuses.containerFor(b).instances).toHaveLength(0);
   });
 
-  it("the production release point frees and releases every store (T40)", () => {
+  it("the production release point frees and releases every store", () => {
     const sim = createSim(deps());
     const { world } = sim;
     const health = healthStoreFor(world);

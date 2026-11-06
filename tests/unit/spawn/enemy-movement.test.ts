@@ -1,6 +1,6 @@
 /**
  * `06` §3.4 (BINDING) — intent purity, and the movement system's application of
- * it (`15` §5 M4's T4).
+ * it (`15` §5).
  *
  * **The property.** `06.3.1`: *"Modules compute intent; the movement system
  * applies it. Behaviour modules never write a transform, velocity, or attack
@@ -140,7 +140,7 @@ function fixtureInput(overrides: Partial<BehaviourInput> = {}): BehaviourInput {
  * `toEqual` but never `toBe` — which is what makes the purity assertions
  * meaningful: the same *world state*, delivered as distinct objects.
  *
- * This is deliberately not "mutate the input" (`task-17` B1): mutating an input
+ * This is deliberately not "mutate the input": mutating an input
  * creates a *different* world state, so a correct pure function must return a
  * different intent, and that form false-positives on `pursue_melee`.
  */
@@ -227,10 +227,7 @@ function makeSoAStore(fields: readonly string[]): {
 
 describe("06 §3.4 (binding) — behaviour intent is pure and application is the system's", () => {
   /**
-   * B1: this block previously built a **fixture-local arrow function** and
-   * asserted *that* was pure — a test that would have passed with the whole of
-   * `src/sim/ai/behaviours/` deleted, proving nothing about any shipped module.
-   * It now drives the **three registered modules** through the real registry, so
+   * This block drives the **three registered modules** through the real registry, so
    * deleting or breaking a module fails here.
    *
    * **The form is "fresh objects with the SAME values", not "mutate the input".**

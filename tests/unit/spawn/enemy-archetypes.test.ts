@@ -1,6 +1,6 @@
 /**
  * `tests/unit/spawn/enemy-archetypes.test.ts` — the archetype records held to
- * their rulebook rows (`14` §2 kind 1; `R-11.1`, `R-11.2`, `R-9.1`, `11` §4.5).
+ * their rulebook rows (`14` §2 kind 1; `R-11.1`, `R-11.2`, `R-9.1`, `11` §4 (11.4.5)).
  *
  * Two properties this file exists to protect, both of which have bitten this
  * project before:
@@ -11,7 +11,7 @@
  *    right" would pass even if five copies existed; these assert the *source*.
  * 2. **The single `EnemyTier` declaration.** The record's tier must be the
  *    `core/content-enums` union, so a future duplicate declaration fails a test
- *    rather than a review (`AGENTS.md` §1, `11` §4.5's "never re-declared").
+ *    rather than a review (`AGENTS.md` §1, `11` §4 (11.4.5)'s "never re-declared").
  */
 
 import { describe, expect, it } from "vitest";

@@ -1,6 +1,6 @@
 /**
  * `R-12.10` / `R-8.11` / `R-12.6` — the boss's CC windows, the per-hit cap and
- * the binding `06` §10.4 telegraph validation (`15` §5 M4's T13).
+ * the binding `06` §10.4 telegraph validation (`15` §5 M4's).
  *
  * **The two paths this file keeps apart** (the reading confirmed against `01`):
  * - **cap** (`R-12.10`, `R-6.13` sub-stage `5c`): `damageCapPerHit > 0` clamps a
@@ -110,7 +110,7 @@ describe("R-12.10 — boss CC immunity", () => {
 });
 
 describe("R-12.10 — the per-hit cap (sub-stage 5c)", () => {
-  it("damageCapPerHit = 0 is a PASS-THROUGH, never a cap of zero (01:316)", () => {
+  it("damageCapPerHit = 0 is a PASS-THROUGH, never a cap of zero (01)", () => {
     expect(BOSS_DAMAGE_CAP_PER_HIT).toBe(0);
     // The value is returned verbatim: nothing substitutes a zero for it.
     expect(damageCapPerHitFor(0)).toBe(0);

@@ -3,7 +3,7 @@
  * layout and the behaviour-registry seam. Re-exports by name only (`10` §4.1).
  *
  * The firing path (cooldowns, interval/cooldown triggers, fire ordering,
- * multi-hit, `R-5.14` step-3 status application) is M3 T42 and lives in this
+ * multi-hit, `R-5.14` step-3 status application) lives in this
  * module's `firing`, `status-application` and `ability-system` files; the
  * registered system is listed in `sim/systems/registry`.
  */

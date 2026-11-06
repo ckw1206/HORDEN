@@ -1,6 +1,6 @@
 /**
  * `sim/ai/enemy-attack-executor` — `06` §5's enemy attack execution and
- * `R-11.9`/`R-11.10`'s resolution (L2; `15` §5 M4's T5).
+ * `R-11.9`/`R-11.10`'s resolution (L2; `15` §5).
  *
  * **06.5.1 — attacks ride the offense model; no parallel path.** The design is
  * explicit: *"An enemy attack is a player-agnostic use of the rulebook's ability
@@ -172,7 +172,7 @@ function resolveMeleeRow(
  * registry"*, and `14-testing.md` NS-1, which covers comparisons as well as
  * `switch` statements — **rejected**:
  *
- *     "src/sim/ai/enemy-attack-system.ts:331 comparison :: attack.kind === "melee""
+ *     "src/sim/ai/enemy-attack-system.ts comparison :: attack.kind === "melee""
  *
  * The rule is not a stylistic one, and the fix is not a different branch. The
  * kind must be named **once**, in a table owned by the module that owns attack

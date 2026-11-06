@@ -1,5 +1,5 @@
 /**
- * `sim/combat/targeting` tests (task 23, `R-5.6`/`R-5.7`). Every test name
+ * `sim/combat/targeting` tests (`R-5.6`/`R-5.7`). Every test name
  * contains the `R-*` it asserts.
  *
  * **Constructed ties (brief requirement 1).** For each strategy with a

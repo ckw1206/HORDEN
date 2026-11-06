@@ -1,6 +1,6 @@
 /**
- * `R-5.8`–`R-5.11` projectile motion, lifetime, spread and pierce tests
- * (task 25). Every test name carries the `R-*` it asserts. The motion,
+ * `R-5.8`–`R-5.11` projectile motion, lifetime, spread and pierce tests.
+ * Every test name carries the `R-*` it asserts. The motion,
  * lifetime and spread tests exercise pure functions over a projectile record —
  * no browser, no world — so the arithmetic is exact and the discriminating
  * cases are visible.

@@ -12,7 +12,7 @@ import {
   type SystemDef,
 } from "@/sim/systems/registry";
 
-// Task 4 (02 §5.1/§5.2/§5.6, charter §2.4, R-16.4): the SystemRegistry is
+// (02 §5.1/§5.2/§5.6, charter §2.4, R-16.4): the SystemRegistry is
 // data-driven -- a table of SystemDef descriptors sorted by integer order key.
 // The order must be total and stable so execution order is byte-identical
 // across runs of the same seed; ties break on ascending id lexicographic.

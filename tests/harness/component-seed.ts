@@ -4,18 +4,16 @@
  *
  * **Why this exists.** `R-16.5` step 2 folds every component store into the
  * state hash. Production now builds the M2 stores into `world.stores.byName` at
- * construction (task 28), so a replay's world already carries them; this harness
+ * construction, so a replay's world already carries them; this harness
  * makes the fold *load-bearing* by writing literal rows into those same stores.
  *
- * **Task 28 change (the previous shape was the D3 defect's test-side twin).**
- * Before task 28, production left `byName` empty, so this module *installed its
- * own* `SoAStore` into `byName` — a foreign store the systems never read. Once
- * the systems read `world.stores.byName` (task 28), installing a foreign store
+ * **Why `Health` goes through the world's own store.** The systems read
+ * `world.stores.byName`, so installing a foreign store
  * for `Health` would hand the systems a store without their API and hide the real
- * one. So `Health` is now seeded **through the world's own `HealthStore`**
+ * one. So `Health` is seeded **through the world's own `HealthStore`**
  * (`recordFor` + field assignment), and only a store the world does not yet own
  * (`Lifetime`) is installed as a plain `SoAStore`. The seed therefore drives the
- * same store instances the systems and the fold use — the point of the task.
+ * same store instances the systems and the fold use.
  *
  * **Not fake functionality (`AGENTS.md` §5).** The stores are the sim's own
  * stores and the rows are literal, fully-specified test data. Nothing here is
@@ -57,7 +55,7 @@ export interface StoreSeed {
 /**
  * The default seed the determinism harness drives its worlds with. Two entities
  * live in `Health` and `Lifetime` — both SoA stores with scalar `=hashed` fields
- * (`02` §7.4.1). `Health` is the world's real store (task 28); `Lifetime` is not
+ * (`02` §7.4.1). `Health` is the world's real store; `Lifetime` is not
  * an M2 store, so it is installed as a plain `SoAStore` to exercise the fold over
  * a second store.
  */
@@ -142,7 +140,7 @@ function seedHealthRow(store: HealthStore, fields: readonly string[], row: Store
 
 /**
  * Populate the seed's stores for `world` and reserve the entity slots they
- * address. `Health` is written through the world's own store (task 28); a store
+ * address. `Health` is written through the world's own store; a store
  * the world does not own is installed as a plain `SoAStore`. A `null` seed leaves
  * the world as constructed, which is the vacuity control for the store fold.
  */

@@ -1,11 +1,10 @@
 /**
- * `StatusEffectSystem`'s application sink test (`R-8.2`, task 24b). This
+ * `StatusEffectSystem`'s application sink test (`R-8.2`, b). This
  * exercises `applyStatusToEntity` end to end through a real `Sim`, capturing the
  * `StatusApplied` event it emits — so that emit is covered by a test rather than
  * being dead, untested code (`AGENTS.md` §6). The event carries the payload's
- * status kind under `statusKind` (`02` §8.2 as amended 2026-10-31, task 36: the
- * field was renamed from `kind` to avoid colliding with the envelope's
- * discriminant).
+ * status kind under `statusKind` (`02` §8.2: the field is `statusKind`, not `kind`, to avoid
+ * colliding with the envelope's discriminant).
  */
 import { describe, expect, it } from "vitest";
 import { createSim, type SimDeps } from "@/sim";

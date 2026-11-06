@@ -12,7 +12,7 @@
  * (measured: `createM2ComponentStores` registers only `Health`, `Projectile`,
  * `StatusEffects`, `Summon`), so a **natural spawn → death run cannot exist**.
  * The enemy *health row* is seeded through `world.stores.byName` — the
- * codebase's own sanctioned seam (`tests/determinism/replay-harness.ts:229`)
+ * codebase's own sanctioned seam (`tests/determinism/replay-harness.ts`)
  * — and everything downstream of it is real. **No fake enemy source, no pool,
  * and no invented tier is used anywhere in this file.**
  */
@@ -407,15 +407,13 @@ describe("R-5.2 the starting-loadout production caller", () => {
     // natural run stayed `slots == null` (`R-5.2`). This asserts the caller
     // publishes real slots from the ability catalogue.
     //
-    // **This test used to call `publishStartingLoadout` itself** — with a
-    // hardcoded `"emberling"` — and then assert its own return value. A reviewer
-    // caught that it would still pass with the *production* caller in
-    // `bootstrap.ts` deleted, which is the `AGENTS.md` §4 defect stated exactly:
-    // "a test that still passes when the implementation body is deleted". It
-    // tested the function, not the wiring — and the wiring was the entire point
-    // of the seam.
+    // Calling `publishStartingLoadout` directly and asserting its own return value
+    // would still pass with the *production* caller in `bootstrap.ts` deleted —
+    // `AGENTS.md` §4's "a test that still passes when the implementation body is
+    // deleted". That tests the function, not the wiring, and the wiring is the
+    // point of the seam.
     //
-    // It now asserts the **composition root's** effect: `createSim` →
+    // This asserts the **composition root's** effect: `createSim` →
     // `bootstrapSim` → the run-start publication, through no helper that could
     // stand in for a missing call. Delete the caller in `bootstrap.ts` and this
     // fails.

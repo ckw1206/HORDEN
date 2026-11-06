@@ -51,7 +51,7 @@ function makeCtx(): Harness {
       h.offeredLevels.push(0);
       return [];
     },
-    // Required (task 51): the context cannot be built without it, so this test
+    // Required: the context cannot be built without it, so this test
     // records every outcome the FSM routes here.
     applySelection: (_run, selection) => {
       h.applied.push(selection);

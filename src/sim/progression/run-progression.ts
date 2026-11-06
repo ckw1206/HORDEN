@@ -9,10 +9,8 @@
  * destroyed at run end; nothing here is durable.
  *
  * **Where it lives.** The run's progression is the `world.progression` row
- * (`02` §2.2; task 48), read through {@link progressionFor}. (This module's
- * earlier per-world `WeakMap` was removed by task 48; `sim/abilities`'s slot
- * `WeakMap` was removed the same way by task 49, so neither side-channel
- * survives.)
+ * (`02` §2.2), read through {@link progressionFor}. There is no per-world
+ * `WeakMap` side-channel here or in `sim/abilities`' slot layout.
  *
  * **Events.** {@link awardXp} takes an optional `emit` sink so the event contract
  * (`XpAwarded`, `LevelReached`) is exercised without a `Sim` in a unit test. The
@@ -33,7 +31,7 @@ import { dropCountFor, orbValueAtSpawn, stepOrbMagnetAndPickup, type OrbState } 
 /**
  * One upgrade's per-run applied count (`R-10.11`'s `appliedCount` map entry).
  *
- * **Declared here, not in `sim/upgrades` (task 48).** It is the shape of
+ * **Declared here, not in `sim/upgrades`.** It is the shape of
  * `RunProgression.appliedCounts`, and `sim/bootstrap` now builds that row — so
  * the type must be reachable from `run-progression` without importing the
  * `sim/upgrades` barrel, which would close an `IR-8` cycle
@@ -217,7 +215,7 @@ function emitXpAwarded(
  * and the banked XP toward an unearned level is not applied (it dies with the
  * run, R-9.7). The caller then advances the session to `RUN_RESULTS`.
  *
- * **Reachability (task 51, honest statement).** `R-9.13` keys on `RUN_RESULTS`,
+ * **Reachability (honest statement).** `R-9.13` keys on `RUN_RESULTS`,
  * and **nothing in `src/` sets that phase yet** — verified by `grep -rn
  * "RUN_RESULTS" src`: every hit is a type member, a mask bit, or a comment; no
  * assignment exists. The run-ending transition (health reaching zero →
@@ -236,8 +234,8 @@ export function discardLevelUp(run: RunProgression): void {
 /**
  * `R-9.8`/`05` §3.2 — deliver the player's selection to the open level-up
  * overlay: `LU_PRESENT --candidate selected--> LU_APPLY`. This is the explicit,
- * named selection source the FSM's `applySelection` seam reads at `LU_APPLY`
- * (task 51). It is a no-op unless the FSM is in `LU_PRESENT`, so a stray call
+ * named selection source the FSM's `applySelection` seam reads at `LU_APPLY`.
+ * It is a no-op unless the FSM is in `LU_PRESENT`, so a stray call
  * cannot reopen or re-apply a level-up.
  *
  * **No input path reaches this yet.** The L3 input service and `R-9.10`'s

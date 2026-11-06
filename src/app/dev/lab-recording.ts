@@ -62,7 +62,7 @@ export interface LabRecording {
    * digests moved. Because `LabRecording` had no field for it, the *next*
    * regeneration deleted it silently: M7's run through `tools/feel-lab.mjs` dropped
    * it, and nothing failed, because a generator writes exactly the fields its type
-   * declares. Caught by the M7 closing review (F4).
+   * declares.
    *
    * The loss is invisible precisely when it matters most: a reader comparing two
    * revisions of this file sees the digests change with no statement of why, which

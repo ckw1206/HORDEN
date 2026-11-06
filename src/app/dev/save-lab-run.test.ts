@@ -146,7 +146,7 @@ describe("S-M8.1 save-lab run driver — the payload is the real terminal payloa
 describe("S-M8.1 foldCharacterRank — the D8 fold, and the two fields it refuses", () => {
   const base = DEFAULT_CHARACTER;
 
-  it("folds the two personal-record bests from the payload (§2.9.1, 05 §11.2 :780 :781)", () => {
+  it("folds the two personal-record bests from the payload (§2.9.1, 05 §11.2)", () => {
     const result = driveSaveLabRun("a").result;
     const folded = foldCharacterRank(base, result);
     expect(folded.bestRunScore).toBe(result.score);

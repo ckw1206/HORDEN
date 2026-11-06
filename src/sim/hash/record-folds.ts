@@ -1,23 +1,20 @@
 /**
  * `sim/hash/record-folds` — the concrete {@link RecordFold} specs for every
- * record the `R-16.5` fold projects field-wise (task 55, Fix 2; extended by
- * task 56).
+ * record the `R-16.5` fold projects field-wise.
  *
  * Five records are folded this way. Three are nested inside `world.progression`
  * (`RUN_PROGRESSION_PLACEMENT`): `StatModifier` (`run.modifiers`),
- * `AppliedUpgradeCount` (`run.appliedCounts`) and `OrbState` (`run.orbs`); task
- * 55 gave them manifests. Task 56 added the fourth and fifth: the runtime
- * `AbilityInstance` class folded by the slot path (`ABILITY_INSTANCE_FOLD`) and —
- * through `hashed-fields`' `RUN_STATE_PLACEMENT` — the `world.run` member. Each
- * previously used a hand-written field list (or, for `AbilityInstance`, a
- * hand-written sequence of property reads), so a field added to the record was
- * invisible to both the fold and the build. Each now has a manifest keyed by its
- * record type: adding a field to the record is a **compile error** until it is
+ * `AppliedUpgradeCount` (`run.appliedCounts`) and `OrbState` (`run.orbs`). The
+ * fourth and fifth are the runtime `AbilityInstance` class folded by the slot
+ * path (`ABILITY_INSTANCE_FOLD`) and — through `hashed-fields`'
+ * `RUN_STATE_PLACEMENT` — the `world.run` member. A hand-written field list (or,
+ * for `AbilityInstance`, a hand-written sequence of property reads) would leave
+ * a field added to the record invisible to both the fold and the build, so each
+ * has a manifest keyed by its record type: adding a field to the record is a **compile error** until it is
  * classified (`defineRecordFold`'s exhaustiveness check) and, once classified
  * hashed, the fold reads it (`state-hash` walks the same manifest).
  *
- * The `order` tuple reproduces the projection the old hand-written lists
- * produced — same fields, same order — so the fold's contribution for existing
+ * The `order` tuple fixes the projection — same fields, same order — so the fold's contribution for existing
  * state is byte-identical (`R-16.5`; the golden tape is unchanged by tasks 55 and
  * 56).
  */
@@ -72,13 +69,13 @@ export const ORB_FOLD = recordFoldFor<OrbState>()(["value", "magnetState", "x", 
 });
 
 /**
- * The `AbilityInstance` fold (`04` §1672, `R-16.5` step 4b): the `AbilityDef` id,
+ * The `AbilityInstance` fold (`04` §12, `R-16.5` step 4b): the `AbilityDef` id,
  * the slot index, the level (`R-10.8`), the evolved flag (`R-10.12`) and the
  * persisted cooldown (`R-5.17`), in that order — the fields `stateHash`'s
  * `foldSlot` reads by hand today. Keyed by the runtime class `AbilityInstance`,
  * so a field added to the class is a **compile error** until it is classified
- * (task 56; the class projection reviewer 99's search found — before this, a
- * public field added to `AbilityInstance` produced no typecheck error at all).
+ * (a public field added to `AbilityInstance` would otherwise produce no
+ * typecheck error at all).
  *
  * Each read goes through the class's public surface: `defId`/`slotIndex` are
  * `readonly` fields, `level`/`evolved`/`cooldownRemainingTicks` are getters over

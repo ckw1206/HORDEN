@@ -1,6 +1,6 @@
 /**
  * `sim/boss/boss-rewards` — the boss death and reward sequence (`06` §9.8,
- * `R-12.13`, `R-5.14`, `R-7.6`, `R-9.1`, `R-1.11`; L2, `15` §5 M4's T13).
+ * `R-12.13`, `R-5.14`, `R-7.6`, `R-9.1`, `R-1.11`; L2, `15` §5).
  *
  * **`06` §9.8, verbatim.** *"On HP ≤ 0: `EntityDied` fires, the reward step runs
  * (R-5.14), the boss enters `DEAD` and runs `DEATH_DURATION_S` (R-7.6), then

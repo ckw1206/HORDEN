@@ -12,9 +12,9 @@
  * and the director's own body is untouched (`task-9`: append-only on
  * `src/sim/spawn/**`).
  *
- * **The director is not modified, and must not be.** `spawn-director.ts` is
- * shared M2 → M3 → M4 → M5 and M4's behaviour is frozen; a change to its
- * per-tick body would be a review round on M4's code. This module therefore
+ * **The director is not modified, and must not be.** `spawn-director.ts`'s
+ * behaviour is frozen; a change to its per-tick body would change every mode's
+ * spawning. This module therefore
  * *consumes* the director's declared state (`createSurvivalCadenceState` seeds
  * from it) rather than editing it. The one line added to `spawn-director.ts` is
  * a doc-comment pointer recording where the cadence lives; no function body,

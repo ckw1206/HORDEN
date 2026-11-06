@@ -14,7 +14,7 @@ import { behaviorFactoryFor, createBehaviorRegistry } from "@/sim/abilities";
  * The registry property for evolutions and summons (`AGENTS.md` §3, `R-10.14`):
  * **adding an evolution or a summon ability is a new content file plus a
  * registry entry — never an edit to an existing system.** The ability half is
- * `ability-registry.test.ts` (T41); this extends it to the two content kinds
+ * `ability-registry.test.ts`; this extends it to the two content kinds
  * T46 resolves.
  *
  * Three facts make the claim true, and each is checked:

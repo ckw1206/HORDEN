@@ -1,6 +1,6 @@
 /**
  * `sim/stage` module tests — the Classic run graph, the `R-1.10` award arithmetic,
- * the portal charge, and the final gate (M5-T3; `07` §8–§11, `01` R-1.9, R-1.10,
+ * the portal charge, and the final gate (`07` §8–§11, `01` R-1.9, R-1.10,
  * R-1.12, R-13.4, R-13.5, R-13.6).
  *
  * **What these tests are for (`AGENTS.md` §4, §6).** Every test asserts a **real

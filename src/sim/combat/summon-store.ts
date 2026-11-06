@@ -3,23 +3,19 @@
  * store `02` §4.4 declares: **SoA, entity-index-keyed**, published through
  * `world.stores.byName` and therefore folded by the `R-16.5` hash.
  *
- * **Why a store and not a registry (task 50).** Task 46 first built the summon
- * lifecycle as a **handle-keyed `Map`** in `sim/abilities/summon` and reported
- * that the state was not hashed. That was the right call at the time — the store
- * belongs here, in `sim/combat/**`, outside T46's scope — but it left the third
- * instance of one M3 defect open: **state the design requires in the hash, held
+ * **Why a store and not a registry.** A handle-keyed `Map` in
+ * `sim/abilities/summon` would be **state the design requires in the hash, held
  * in a side channel the hash cannot see.** `02` §4.4 line 255 declares `Summon`
  * as an entity-index-keyed store in `world.stores.byName`, and `02` §7.4.1 marks
  * it `=hashed` for `ownerHandle` and `purpose` (line 440: *"`purpose` selects the
  * summon's behaviour branch and `ownerHandle` re-binds it to its owner on future
  * ticks (R-5.16) … the same reason `Enemy` is hashed"*). Two sources of truth for
- * one value is the defect M2 spent four rounds on, so the handle-keyed registry
- * is **removed**, not supplemented.
+ * one value is the defect class to avoid, so there is no handle-keyed registry.
  *
  * **Keying and release.** Entity-index keying means a freed slot is recycled to
  * the next occupant at the same index, so the store **must** be released on every
  * slot-freeing path. It is registered in `PER_ENTITY_STORES`
- * (`sim/combat/component-stores`) and released by `EntityTable.free` (M2 T40) —
+ * (`sim/combat/component-stores`) and released by `EntityTable.free` —
  * the normal free path, never a second one.
  *
  * **`purpose`.** `02` §4.4 names the row `(ownerHandle, purpose)`. `purpose` is

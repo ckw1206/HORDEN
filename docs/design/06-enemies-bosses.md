@@ -3,10 +3,9 @@
 **Status:** authoritative for enemy AI, the spawn director, elites, and boss encounters. Complete for MVP; Survival scaling included.
 **Owner layer(s):** L1 `content` (enemy/elite/boss/wave records, behaviour parameters) + L2 `sim` (behaviour modules, steering, spawn director, boss FSM, attack scheduler).
 **Depends on:** `DESIGN-CHARTER.md` (binding), `01-core-rules.md` (§2 world, §5 offense, §6 damage, §7 death, §8 status, §9 drops, §11 enemies/AI/spawning, §12 bosses, §14 time, §16 determinism), `docs/horden_spec_and_development_plan_init.md` v1.1 (§6, §7, §16, §20).
-**Referenced by:** `07-world-stages.md` (arena hazard/anchor hooks, region gates), `09-presentation.md` (enemy/boss VFX and telegraphs), `11-content-schemas.md` (the `EnemyDef`/`EliteDef`/`BossDef`/`WaveDef` schemas derived from §3, §7, §7.3, §9), `13-performance.md` (entity/spawn budgets), `14-testing.md` (director and boss-FSM step tests).
 **Rule IDs owned:** all `R-11.*` (enemies, AI, spawning) and all `R-12.*` (boss encounters). Numbers owned by this document are the behaviour-module parameter *defaults* not already fixed in `01-core-rules.md`; those are marked `[06-*]` and are advisory content defaults, not rulebook constants.
 
-This document cites `R-` IDs and never restates a rulebook number. Where it needs a value the rulebook does not fix, it either derives it (and shows the derivation) or marks it `[DEFAULT — see OPEN-QUESTIONS]`.
+This document cites `R-` IDs and never restates a rulebook number. Where it needs a value the rulebook does not fix, it either derives it (and shows the derivation) or marks it `[DEFAULT — see §Deferred]`.
 
 ---
 
@@ -787,7 +786,7 @@ Cited-but-not-owned rules this document depends on: R-1.6/R-1.7/R-1.9/R-1.12/R-1
 
 ## Deferred (needs a decision)
 
-**This section is the definition site of every `[DEFAULT — see §Deferred item N]` marker in this document.** Items are numbered as listed and are cited by that number; the numbering is stable and items are never renumbered or reordered (`AGENTS.md` §1). This document's open questions are held here rather than in `OPEN-QUESTIONS.md`, whose `Q-1`–`Q-16` namespace is a separate set owned by the coordinator.
+**This section is the definition site of every `[DEFAULT — see §Deferred item N]` marker in this document.** Items are numbered as listed and are cited by that number; the numbering is stable and items are never renumbered or reordered (`AGENTS.md` §1). This document's open questions are held here, separate from the global `Q-n` set in `docs/STATUS.md`.
 
 1. **Second MVP elite type (`elite_stormshell`).** R-11.1 already requires **two elites** (init brief §20.1) and R-11.18 introduces `elite_alpha` as the promotion modifier — there is no rulebook/brief conflict. What remains genuinely undecided is only the **content definition** of the second elite (§2.3 defines one contextually). Minimal default: `elite_stormshell` as a fixed-stat second elite. This is development work, not a rule conflict.
 2. **Off-camera spawn policy.** §7.3 uses the ring radius (R-11.15) as the intended off-camera mechanism and does not reject on-camera spawns (R-4.7 forbids camera-driven placement). **Needs a decision** if explicit off-camera rejection is wanted; minimal default: ring radius only.

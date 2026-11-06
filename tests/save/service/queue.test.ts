@@ -1,5 +1,5 @@
 /**
- * §8.4 `:952` serial mutex + §8.2 `:931-:933` merge window, observed at the
+ * §8.4 serial mutex + §8.2 merge window, observed at the
  * DATABASE: a transaction spy over `IDBDatabase.prototype.transaction`
  * records the maximum concurrent READWRITE overlap per store. Concurrent
  * settles never overlap (§8.4 "two writes never hold concurrent transactions
@@ -56,12 +56,12 @@ describe("§8.4 — concurrent settles serialize, coalesce, and lose nothing", (
       const results = await settles;
 
       expect(results.map((r) => r.alreadySettled)).toStrictEqual([false, false, false]);
-      // Coalescing (§8.2 :931-:933): the 2nd and 3rd calls joined the queued
+      // Coalescing (§8.2): the 2nd and 3rd calls joined the queued
       // write of the 1st — and the write captures the cache when it RUNS, so
       // one transaction carries all three mutations.
       expect(writeSpy.putsTo("profile")).toBe(1);
       expect(txSpy.commits("profile")).toBe(1);
-      expect(txSpy.maxConcurrent("profile")).toBe(1); // never two open profile txs (§8.4 :952)
+      expect(txSpy.maxConcurrent("profile")).toBe(1); // never two open profile txs (§8.4)
       const stored = parseEnvelope<ProfileDoc>(
         (await readRecord("profile", SAVE_LOCAL_KEY)) as string,
       );
@@ -122,7 +122,7 @@ describe("§8.4 — concurrent settles serialize, coalesce, and lose nothing", (
     }
   });
 
-  it("WriteSpy.reset() clears ARMED hooks and pending throws, not just counters (REV5-03 harness hygiene)", async () => {
+  it("WriteSpy.reset() clears ARMED hooks and pending throws, not just counters (harness hygiene)", async () => {
     const service = await seeded();
     const spy = installWriteSpy();
     try {
@@ -136,7 +136,7 @@ describe("§8.4 — concurrent settles serialize, coalesce, and lose nothing", (
       // CONTROL (AGENTS §6 — the control variable must actually vary): this
       // settle DID make a put attempt on profile, so `hookFired === false`
       // below means RESET dropped the hook, not that the write never ran.
-      // Before REV5-03 the surviving throw would have rejected this settle
+      // A surviving throw would have rejected this settle
       // outright and the hook would have fired on its put — both arms of
       // the leak are pinned by the two expectations below.
       expect(spy.putsTo("profile")).toBe(1);

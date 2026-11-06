@@ -6,7 +6,7 @@
  * **Why this file exists, and why it is not `content/balance`.**
  * `01-core-rules.md` owns every number below and names each with a stable ID;
  * it names no module path. `07` §6's `HazardDef` **cites** those IDs
- * (`07:330` — *"cites `HAZARD_*_TICK_DAMAGE` (R-2.6)"*) rather than restating
+ * (`07` — *"cites `HAZARD_*_TICK_DAMAGE` (R-2.6)"*) rather than restating
  * them, so a record that carries a `tickDamage` has to read the value from a
  * declaration site somewhere. Three candidate homes existed:
  *
@@ -64,7 +64,7 @@ export const HAZARD_LAVA_TICK_DAMAGE = 8;
 
 /**
  * `R-2.6` — `lava`'s tick cadence in seconds. Converted to ticks at load by
- * `secondsToTicks` (`R-1.1`); content never stores ticks (`11` §4.3).
+ * `secondsToTicks` (`R-1.1`); content never stores ticks (`11` §4 (11.4.3)).
  */
 export const HAZARD_LAVA_TICK_INTERVAL_S = 0.5;
 
@@ -84,20 +84,13 @@ export const HAZARD_SPIKE_TICK_INTERVAL_S = 0.5;
 // ---------------------------------------------------------------------------
 // `R-2.3` — the two arena extents.
 //
-// Before this module the only copy of `ARENA_EXTENT_MAIN`'s *numbers* in `src/`
-// was a literal object inside `sim/systems/spawn-system.ts` (`sim/` is L2, so an
-// L1 record may not read it — `AGENTS.md` §3's imports are downward-only) plus a
-// comment in `sim/spatial/spatial-hash.ts`. Those files record the same seam:
-// spawn-system's comment says outright that *"No `ArenaDef` content exists in
-// the tree"* and that it wrote the bounds once *"so they are not scattered"*.
-//
-// This is that missing L1 owner. `sim/systems/spawn-system.ts` becomes a
-// **consumer** and should import `ARENA_EXTENT_MAIN_BOUNDS` from here rather than
-// keep its literal — that edit is `sim/**`, outside this task's write scope, and
-// is reported to the coordinator as the required follow-up rather than made
-// here. Until it lands, the value has two sites and `AGENTS.md` §1 is satisfied
-// only for the content layer; the report says so plainly rather than claiming
-// the duplication is gone.
+// `sim/` is L2, so an L1 record may not read the literal bounds that
+// `sim/systems/spawn-system.ts` and `sim/spatial/spatial-hash.ts` carry
+// (`AGENTS.md` §3's imports are downward-only). This module is the L1 owner of
+// `ARENA_EXTENT_MAIN`'s numbers; `sim/systems/spawn-system.ts` should consume
+// `ARENA_EXTENT_MAIN_BOUNDS` from here rather than keep its literal. Until it
+// does, the value has two sites and `AGENTS.md` §1 is satisfied only for the
+// content layer.
 // ---------------------------------------------------------------------------
 
 /**
@@ -205,8 +198,8 @@ export const PORTAL_ACTIVATION_RADIUS_M = 3.0;
  * player's health reaching 0 and the run entering `RUN_RESULTS`.
  *
  * **Declared here because the tree had no site for it, and reported as such.**
- * `01-core-rules.md:366` owns the value (*"after a `PLAYER_DEATH_LOCKOUT_S = 1.2` s
- * death animation"*) and `01-core-rules.md:963`'s table repeats it against
+ * `01-core-rules.md` owns the value (*"after a `PLAYER_DEATH_LOCKOUT_S = 1.2` s
+ * death animation"*) and `01-core-rules.md`'s table repeats it against
  * `R-7.8`; before this change `grep -rn 'PLAYER_DEATH_LOCKOUT_S' src/` matched
  * nothing, so the number had **no declaration site in code**. Its first consumer
  * is `sim/session/run-termination`'s `R-7.8` lockout.

@@ -3,8 +3,7 @@
  *
  * **Why here.** `01-core-rules.md` owns these values and gives each an ID; it
  * names no module path. `10` §3.2's L1 table places "balance … mirroring
- * `01-core-rules.md`" in `content/balance`, which is not this task's write scope
- * and does not exist yet. The level caps are *upgrade-model* rules, so they are
+ * `01-core-rules.md`" in `content/balance`, which does not exist yet. The level caps are *upgrade-model* rules, so they are
  * declared once here, cited to their IDs, and imported by the validator and by
  * `sim` — never restated as a literal at a use site (`AGENTS.md` §1).
  */

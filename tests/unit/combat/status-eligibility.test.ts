@@ -1,6 +1,6 @@
 /**
  * Status eligibility, cleanse and stun tests (`R-8.2`, `R-8.9`, `R-8.10`,
- * `R-8.11`; task 24). These are the container-level rules the per-effect and
+ * `R-8.11`). These are the container-level rules the per-effect and
  * stacking tests do not reach, and each test name contains the `R-*` it asserts
  * (`15` §5). Every assertion here drives the real implementation — a test that
  * passed with the function's body deleted would assert nothing (`AGENTS.md` §4).

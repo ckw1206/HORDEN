@@ -1,6 +1,6 @@
 /**
  * `sim/ai/enemy-damage-reaction` — `R-11.11`'s hit-stagger and the interruption
- * rules of `06` §5.4 (L2; `15` §5 M4's T5).
+ * rules of `06` §5.4 (L2; `15` §5).
  *
  * **The rule, quoted.** `R-11.11`: *"Melee and large hits apply a hit-stagger of
  * `HIT_STAGGER_S` to basic enemies (interrupts wind-up), scaled by the enemy's

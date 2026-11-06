@@ -1,10 +1,10 @@
 /**
  * `sim/progression/run-result` — the immutable terminal payload a run produces
- * (`10-modules.md:386`, `10` §3.2's `sim/progression/run-result` row: *"Immutable
+ * (`10-modules.md`, `10` §3.2's `sim/progression/run-result` row: *"Immutable
  * `RunResult` payload"*, exports `RunResult`, `buildRunResult`; rule IDs
  * `01` R-1.11, R-1.13, R-1.15, R-15.4).
  *
- * **The gap this closes.** `10` §3.2 line 386 and the module tree at `10:188`
+ * **The gap this closes.** `10` §3.2 line 386 and the module tree at `10`
  * both name this file as the owner of `RunResult`/`buildRunResult`, and it did
  * not exist. `05-progression-meta.md` §6 declares the payload's shape in full,
  * `02` §8.2's `RunEnded` marks the run's end, and `12-save.md`'s settle
@@ -18,7 +18,7 @@
  * (*"the event catalogue is owned by `02` §8.2"* — `AGENTS.md` §1: consumers
  * conform, the owner is never edited).
  *
- * The tree's own `RunState.outcome` is declared at `sim/bootstrap.ts:119` as:
+ * The tree's own `RunState.outcome` is declared at `sim/bootstrap.ts` as:
  *
  * ```ts
  *   // The run outcome once resolved, else `null` (R-1.11).
@@ -51,11 +51,10 @@
  * field to {@link RunOutcome} and deleting {@link RULEBOOK_OUTCOME} — belongs to
  * the coordinator, because `AGENTS.md` §1 gives the rulebook one owner and
  * `src/sim/bootstrap.ts` is not this change's to retype when a smaller
- * reversible option exists (`AGENTS.md` §8). It is reported in
- * `docs/plans/m6-evidence/08-B3-REPORT.md` §4 as amendment **A-B3-1**, with the
- * quoted lines from both sides.
+ * reversible option exists (`AGENTS.md` §8). It is recorded as
+ * a doc-amendment item.
  *
- * `stage-system.ts:546-550` is the **anti-pattern this avoids**: it ships the
+ * `stage-system.ts` is the **anti-pattern this avoids**: it ships the
  * same divergence as a prose comment beside a `sim.world.run.outcome = "won"`
  * assignment and translates nothing. `AGENTS.md` §8: *"never ship the divergence
  * as a code comment."* Here the divergence has exactly one executable
@@ -67,7 +66,7 @@
  *   returns a frozen payload; the run's end is the session FSM's
  *   (`R-1.14` — *"transitions are the only way state changes"*), driven by
  *   `sim/systems/run-termination-system`.
- * - **It does not invent an Essence ledger.** `10:385` names
+ * - **It does not invent an Essence ledger.** `10` names
  *   `sim/progression/essence-ledger` as `run-result`'s dependency and **that
  *   module does not exist**. §6's `essenceBySource`/`essenceEarned` are therefore
  *   reported as a **named seam**: the fields are present and typed, sourced from
@@ -96,7 +95,7 @@
 
 import type { EnemyTier, RunMode } from "@/core/content-enums";
 // `IA-1`: the cross-layer import terminates at the `content/enemies` barrel, never
-// the `tier-values` leaf — the same path `sim/boss/boss-rewards.ts:33` uses for
+// the `tier-values` leaf — the same path `sim/boss/boss-rewards.ts` uses for
 // this exact table.
 import { TIER_VALUES } from "@/content/enemies";
 import type { World } from "../bootstrap";
@@ -193,9 +192,9 @@ export function runOutcomeFor(
  * `05` §7.2 names five sources: `kill`, `region_clear`, `skip`, `xp_cap`,
  * `run_complete`, plus Survival's `survival_score`. Only `run` is backed by a real
  * bank in this tree — `RunProgression.essenceEarned`, written by
- * `awardXp`'s cap conversion and by the `R-9.10` skip. `10:385` names
+ * `awardXp`'s cap conversion and by the `R-9.10` skip. `10` names
  * `sim/progression/essence-ledger` as the module that would carry the per-source
- * split, and **it does not exist**; `stage-system.ts:435` already carries
+ * split, and **it does not exist**; `stage-system.ts` already carries
  * `outcome.essenceBanked` unspent rather than inventing a ledger, and that refusal
  * is correct.
  *
@@ -219,7 +218,7 @@ export interface EssenceBySource {
 }
 
 /**
- * `05` §6 / `10:386` — the immutable terminal payload of one run.
+ * `05` §6 / `10` — the immutable terminal payload of one run.
  *
  * Field-for-field `05` §6's interface, with the three deviations that file cannot
  * see stated at their own fields rather than only here:
@@ -385,7 +384,7 @@ function survivalScoreFor(
 }
 
 /**
- * Build the run's terminal `RunResult` (`05` §6, `10:386`).
+ * Build the run's terminal `RunResult` (`05` §6).
  *
  * **Computed once, from the world as it stands.** `05` §6.4 requires the payload
  * be frozen and read thereafter rather than re-derived; this function performs no

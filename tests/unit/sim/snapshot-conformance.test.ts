@@ -64,7 +64,7 @@ function simStub(stores: Map<string, unknown>, handles: unknown, tick = 0) {
   };
 }
 
-describe("02 §9.1 — the packed handle is lossless (R-16.7, Defect 1)", () => {
+describe("02 §9.1 — the packed handle is lossless (R-16.7)", () => {
   it("distinguishes the same slot index in two different generations", () => {
     const generations = new Map<number, number>([[7, 3]]);
     const rows = new Map<number, StubRow>([[7, { x: 1, y: 0, z: 1, rotY: 0 }]]);
@@ -109,7 +109,7 @@ describe("02 §9.1 — the packed handle is lossless (R-16.7, Defect 1)", () => 
   });
 });
 
-describe("02 §9.1 — the double buffer (Defect 2)", () => {
+describe("02 §9.1 — the double buffer", () => {
   it("a reader holding the previous snapshot never sees a partial batch", () => {
     const rows = new Map<number, StubRow>([[7, { x: 1, y: 0, z: 1, rotY: 0 }]]);
     const transform = transformStore(rows);
@@ -155,7 +155,7 @@ describe("02 §9.1 — the double buffer (Defect 2)", () => {
   });
 });
 
-describe("02 §9.1 — no allocation on the publisher path (AGENTS.md §4, Defect 3)", () => {
+describe("02 §9.1 — no allocation on the publisher path (AGENTS.md §4)", () => {
   it("allocates nothing across many publishes of a fixed-size batch", () => {
     const rows = new Map<number, StubRow>([
       [7, { x: 1, y: 0, z: 1, rotY: 0 }],
@@ -185,7 +185,7 @@ describe("02 §9.1 — no allocation on the publisher path (AGENTS.md §4, Defec
     // The previous test could not see a per-frame `new player` object: it only
     // checked the typed-array views. This asserts object identity, so a regression
     // to `snapshot.player = { … }` — one allocation per frame on the render path —
-    // fails here (AGENTS.md §4, Defect 3).
+    // fails here (AGENTS.md §4).
     const stores = new Map<string, unknown>([
       ["Transform", transformStore(new Map<number, StubRow>([[7, { x: 1, y: 0, z: 1, rotY: 0 }]]))],
     ]);
@@ -230,7 +230,7 @@ describe("02 §9.1 — no allocation on the publisher path (AGENTS.md §4, Defec
   });
 });
 
-describe("02 §9.1 — camera?: never (Defect 2)", () => {
+describe("02 §9.1 — camera?: never", () => {
   it("never publishes a camera field", () => {
     const stores = new Map<string, unknown>();
     const sim = simStub(stores, handlesStub(new Map()));

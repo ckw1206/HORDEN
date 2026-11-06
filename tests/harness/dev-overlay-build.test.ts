@@ -24,7 +24,7 @@
  * imported from `@/ui/debug`, never a literal, so the grepped string and the
  * emitted string cannot drift (`15` §3.2).
  *
- * **The §11.3 harness is checked here too (T38 Fix 4).** `15` §11.3.1 requires
+ * **The §11.3 harness is checked here too.** `15` §11.3.1 requires
  * the feel-check harness be *"absent, not merely unused"* from the production
  * build, and that guarantee had no check. It is asserted on the **same**
  * production text (and the dev build carries {@link HARNESS_MARKER}), so the
@@ -99,7 +99,7 @@ describe("dev overlay is absent from the production build (15 §5 M1 clause 2)",
     expect(text).not.toContain(DEV_OVERLAY_MARKER);
     // 15 §11.3.1: the §11.3 feel-check harness is *absent, not merely unused*
     // from the production build too — the same guarantee, checked on the same
-    // production text so no second build is needed (T38 Fix 4). The positive
+    // production text so no second build is needed. The positive
     // direction is the dev build below, which carries BOTH markers.
     expect(text).not.toContain(HARNESS_MARKER);
   });

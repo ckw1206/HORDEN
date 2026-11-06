@@ -1,10 +1,10 @@
 /**
  * `tests/save/storage/quarantine.test.ts` — the quarantine store: §9.3's
  * copy-on-refusal ("copied to `quarantine` with `{ reason, at }`",
- * `12-save.md:1022`), the §3.2 auto-increment keying (`12-save.md:241`) and
- * the cap `SAVE_QUARANTINE_MAX = 3`, oldest evicted (`12-save.md:247`),
+ * `12-save.md`), the §3.2 auto-increment keying (`12-save.md`) and
+ * the cap `SAVE_QUARANTINE_MAX = 3`, oldest evicted (`12-save.md`),
  * which §9.6 keeps whole-store and refuses to raise for D8
- * (`12-save.md:1055-1057`).
+ * (`12-save.md`).
  *
  * FIFO is keyed on INSERTION ORDER — auto-increment keys ascend with
  * insertion, so "oldest" is a key-order property, not a timestamp property
@@ -93,7 +93,7 @@ describe("quarantine — add / list / count, entry shape §9.3", () => {
     ]);
   });
 
-  it("list is oldest-first: keys ascend with insertion (auto-increment, 12-save.md:241)", async () => {
+  it("list is oldest-first: keys ascend with insertion (auto-increment, 12-save.md)", async () => {
     const keys = [
       await quarantineAdd("first", "a"),
       await quarantineAdd("second", "b"),
@@ -108,11 +108,11 @@ describe("quarantine — add / list / count, entry shape §9.3", () => {
   });
 });
 
-describe("quarantineList — the read-path shape gate (12-save.md:241, :1022; both directions)", () => {
+describe("quarantineList — the read-path shape gate (12-save.md; both directions)", () => {
   it("legal axis: quarantineAdd's own entries verbatim and a hand-written doc-shape entry read clean", async () => {
     // A hand-written entry in quarantineAdd's exact write shape (§9.3's
     // `{ record, reason, at }`), carrying an EXTRA unknown field — the §7.4
-    // read rule ignores unknown fields, never an error (`12-save.md:866`) —
+    // read rule ignores unknown fields, never an error (`12-save.md`) —
     // planted first so its auto-inc key is lowest. Then the two entries the
     // write path itself produces, read back verbatim.
     const kHand = await plantRaw({
@@ -121,7 +121,7 @@ describe("quarantineList — the read-path shape gate (12-save.md:241, :1022; bo
       at: 1730000000000,
       futureField: true,
     });
-    const k1 = await quarantineAdd('{"saveVersion":"2.0"}', "migration_failed"); // the reason 12-save.md:657 names
+    const k1 = await quarantineAdd('{"saveVersion":"2.0"}', "migration_failed"); // the reason 12-save.md names
     const k2 = await quarantineAdd("", ""); // the minimal sanctioned input (see "illegal input" below)
 
     const items = await quarantineList();
@@ -155,7 +155,7 @@ describe("quarantineList — the read-path shape gate (12-save.md:241, :1022; bo
     expect(caught).toBeInstanceOf(SaveStorageError);
     expect((caught as SaveStorageError).kind).toBe("unexpected-stored-value");
     expect((caught as SaveStorageError).message).toContain(`quarantine / ${badKey}`);
-    // The `got` diagnostic for the object branch (storage.ts:479-480): a
+    // The `got` diagnostic for the object branch (storage.ts): a
     // non-null, non-array object failing any shape clause reports this exact
     // phrase — pinned with its "is …," frame so a changed diagnostic is caught.
     expect((caught as SaveStorageError).message).toContain(
@@ -178,17 +178,17 @@ describe("quarantineList — the read-path shape gate (12-save.md:241, :1022; bo
     expect(caught).toBeInstanceOf(SaveStorageError);
     expect((caught as SaveStorageError).kind).toBe("unexpected-stored-value");
     expect((caught as SaveStorageError).message).toContain(`quarantine / ${badKey}`);
-    // The `got` diagnostic for the primitive branch (storage.ts:481):
+    // The `got` diagnostic for the primitive branch (storage.ts):
     // `a ${typeof value}` — for a string, "is a string,".
     expect((caught as SaveStorageError).message).toContain("is a string,");
     expect(await readRaw("quarantine", badKey)).toBe("just-a-string");
   });
 });
 
-describe("quarantineList — per-axis refusal: ONE illegal field per planted entry (REV2-01)", () => {
+describe("quarantineList — per-axis refusal: ONE illegal field per planted entry", () => {
   // Each fixture below is fully legal except for exactly ONE field, planted
   // through the same raw door as above. Together they pin every clause of
-  // checkQuarantineEntry's conjunction (storage.ts:465-472): a suite whose
+  // checkQuarantineEntry's conjunction (storage.ts): a suite whose
   // fixtures break ALL clauses at once stays green when any single clause is
   // deleted (AGENTS §4) — these fixtures cannot.
   async function expectRefusal(
@@ -211,7 +211,7 @@ describe("quarantineList — per-axis refusal: ONE illegal field per planted ent
 
   it("record-only-illegal: { record: 42, reason: 'x', at: 1 } is refused on the record clause", async () => {
     // Every other field legal; `at` finite, `reason` string. The ONLY
-    // violated clause is `typeof record === "string"` (storage.ts:469).
+    // violated clause is `typeof record === "string"` (storage.ts).
     const { badKey } = await expectRefusal(
       { record: 42, reason: "x", at: 1 },
       "is an object without the { record, reason, at } shape,",
@@ -224,9 +224,9 @@ describe("quarantineList — per-axis refusal: ONE illegal field per planted ent
   });
 
   it("reason-only-illegal: { record: 'r', reason: 7, at: 1 } is refused on the reason clause", async () => {
-    // The ONLY violated clause is `typeof reason === "string"` (:470) —
+    // The ONLY violated clause is `typeof reason === "string"` —
     // and per the module header the reason VOCABULARY is open (any string is
-    // legal, :453-462), so only the TYPE can refuse here.
+    // legal), so only the TYPE can refuse here.
     const { badKey } = await expectRefusal(
       { record: "r", reason: 7, at: 1 },
       "is an object without the { record, reason, at } shape,",
@@ -239,8 +239,8 @@ describe("quarantineList — per-axis refusal: ONE illegal field per planted ent
   });
 
   it("at-only-illegal: at = NaN and at = Infinity each refused on the finite clause alone", async () => {
-    // typeof NaN/Infinity === "number", so `typeof at === "number"` (:471)
-    // PASSES — the only failing clause is `Number.isFinite` (:472). Two
+    // typeof NaN/Infinity === "number", so `typeof at === "number"`
+    // PASSES — the only failing clause is `Number.isFinite`. Two
     // independent plantings (each plantRaw re-freshes the database).
     await expectRefusal(
       { record: "r", reason: "x", at: Number.NaN },
@@ -254,9 +254,9 @@ describe("quarantineList — per-axis refusal: ONE illegal field per planted ent
 
   it("array-guard: a planted array whose ELEMENTS are legal entries is refused naming 'an array'", async () => {
     // Both elements carry a fully legal { record, reason, at } shape — the
-    // only illegal fact about the value is that it is an ARRAY (storage.ts:468),
-    // and the `got` diagnostic must say exactly that (:477-478). Alone this
-    // no-own-props variant cannot discriminate the :468 clause, because with
+    // only illegal fact about the value is that it is an ARRAY (storage.ts),
+    // and the `got` diagnostic must say exactly that. Alone this
+    // no-own-props variant cannot discriminate the clause, because with
     // that clause deleted the conjunction still refuses it on the field-type
     // clauses (coordinator ruling, probe measured — the discriminating case
     // is the own-props fixture below).
@@ -273,14 +273,13 @@ describe("quarantineList — per-axis refusal: ONE illegal field per planted ent
     ]);
   });
 
-  it("array-guard OBSERVABLE: a planted array carrying record/reason/at AS OWN PROPS is refused naming 'is an array,' (REV2-01 axis 4, corrected)", async () => {
-    // THE discriminating fixture for the :468 clause. fake-indexeddb's clone
-    // PRESERVES array own props — re-measured this session with a raw node
-    // probe against node_modules/fake-indexeddb/build/cjs/index.js: put of
+  it("array-guard OBSERVABLE: a planted array carrying record/reason/at AS OWN PROPS is refused naming 'is an array,'", async () => {
+    // THE discriminating fixture for the clause. fake-indexeddb's clone
+    // PRESERVES array own props: a put of
     // [{decoy:1}] with arr.record="r"; arr.reason="x"; arr.at=1 gets back
     // isArray:true with the three fields as own props. This planted value
-    // therefore satisfies EVERY clause of the conjunction (storage.ts:465-
-    // :472) except `!Array.isArray(value)` — with that clause deleted alone,
+    // therefore satisfies EVERY clause of the conjunction (`quarantineList` in
+    // storage.ts) except `!Array.isArray(value)` — with that clause deleted alone,
     // quarantineList RETURNS this entry as legal and this fixture goes RED.
     // The clause stays: load-bearing under fake-indexeddb, belt-and-braces
     // under a spec-browser clone (coordinator ruling).
@@ -302,7 +301,7 @@ describe("quarantineList — per-axis refusal: ONE illegal field per planted ent
     expect(stored.at).toBe(1);
   });
 
-  it("null-guard: a planted null is refused naming 'null' (the storage.ts:475-476 branch)", async () => {
+  it("null-guard: a planted null is refused naming 'null' (the storage.ts branch)", async () => {
     // typeof null === "object" would otherwise fall into the object clause
     // and the property reads would throw an untyped TypeError — this fixture
     // pins both the SaveStorageError kind and the "null" got diagnostic.
@@ -310,8 +309,8 @@ describe("quarantineList — per-axis refusal: ONE illegal field per planted ent
   });
 });
 
-describe('quarantine cap — SAVE_QUARANTINE_MAX = 3, evict-oldest ("oldest evicted", 12-save.md:247)', () => {
-  it("the cap is the declared 3 (12-save.md:247) and is NOT raised (§9.6, 12-save.md:1055)", () => {
+describe('quarantine cap — SAVE_QUARANTINE_MAX = 3, evict-oldest ("oldest evicted", 12-save.md)', () => {
+  it("the cap is the declared 3 (12-save.md) and is NOT raised (§9.6, 12-save.md)", () => {
     expect(SAVE_QUARANTINE_MAX).toBe(3);
   });
 

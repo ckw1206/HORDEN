@@ -1,14 +1,13 @@
 /**
  * `sim/systems/boss-start-system` — the **gate-encounter start** step (`R-1.8`,
- * `R-13.6`; B2's production caller).
+ * `R-13.6`).
  *
- * **The defect this closes.** Before this system, `startBossEncounter`
- * (`sim/boss/boss-system.ts:302`) had exactly **one** caller in `src/` —
- * `src/app/dev/fight-lab.ts:366`, a dev lab. `bossEncountersFor(world)` therefore
- * returned `[]` in every real run, which made `stage-system`'s `gateBossDefeated`
- * permanently false, `run.outcome`'s only writer unreachable, and a Classic run
- * stall in `GATE_ENCOUNTER` (region 2) or `FINAL_REGION` (region 3) with nothing
- * to fight. M4-handoff §5.2 named the missing step; this is it.
+ * **Why it exists.** `startBossEncounter` (`sim/boss/boss-system.ts`) needs a live
+ * caller in a real run: without one `bossEncountersFor(world)` returns `[]`,
+ * which makes `stage-system`'s `gateBossDefeated` permanently false,
+ * `run.outcome`'s only writer unreachable, and a Classic run stall in
+ * `GATE_ENCOUNTER` (region 2) or `FINAL_REGION` (region 3) with nothing to fight.
+ * This is that caller.
  *
  * **Order: 250.** The position is load-bearing, twice over:
  *
@@ -16,7 +15,7 @@
  *    reads the enemy population (`worldView.concurrentEnemiesAlive`). This system
  *    is what *writes* the `Enemy` store, so running it at 250 means the population
  *    the director reads is **this tick's**, not last tick's — the constraint
- *    `spawn-system.ts:176-180` states in full (review finding R1-2).
+ *    `spawn-system.ts` states in full.
  * 2. **Strictly above `EnemyAISystem` (200).** A freshly drained enemy is not
  *    steered this tick against last tick's grid — the same argument
  *    `SpawnSystem@300`'s doc makes for sitting after the AI row.
@@ -51,7 +50,7 @@
 import { bossEncountersFor, startBossEncounter } from "@/sim/boss";
 import type { BossEncounter } from "@/sim/boss";
 import { NULL_HANDLE } from "@/core/ecs";
-// M6-CAPABILITY: the player's handle, resolved from `02` §4.4's `Player` store —
+// The player's handle, resolved from `02` §4.4's `Player` store —
 // the design's own seat for "which entity is the player". `sim/player` imports
 // only `sim/combat` and `content`, never `sim/systems`, so this edge closes no
 // `IR-8` cycle with the registry.
@@ -59,7 +58,7 @@ import { playerHandleOf } from "@/sim/player";
 import { requireRegion } from "@/content/maps/verdant_wilds";
 import { difficulty } from "../spawn";
 import { bossToStart, gateBossForKind } from "../spawn/boss-invocation";
-// M7.5 Job 1: the boss's entity materialisation (`R-12.1`, `R-16.7`). Imported
+// The boss's entity materialisation (`R-12.1`, `R-16.7`). Imported
 // from its own module, not the `sim/spawn` barrel: `sim/spawn/index.ts` is the
 // spawn director's public entrypoint and this system already reaches its two
 // siblings directly, so the barrel would add an edge this file does not need.
@@ -77,7 +76,7 @@ export const BOSS_START_SYSTEM_ORDER = 250;
  *
  * `startBossEncounter` takes `D` as an argument precisely so this path cannot
  * invent a second per-region multiplier (`R-13.3`;
- * `boss-system.ts:295-296`: *"`D` is an argument rather than computed here"*).
+ * `boss-system.ts`: *"`D` is an argument rather than computed here"*).
  * The inputs are the ones the run is actually using, so the boss and the spawns
  * beside it scale from one formula — a divergence between them would be a
  * `R-13.3` violation with no other symptom.
@@ -156,9 +155,7 @@ export const BossStartSystem: SystemDef = {
     // `R-12.1`/`R-16.7`: the boss is an entity and its handle comes from the one
     // allocator, so a boss is never bound to an index another live entity holds.
     const bossHandle = sim.world.handles.alloc();
-    // The encounter's `playerHandle` (M6-CAPABILITY). This used to be
-    // `NULL_HANDLE`, with a comment recording that no player **entity** existed —
-    // true then, false now. `bootstrapSim` allocates the player at tick 0 with a
+    // The encounter's `playerHandle`. `bootstrapSim` allocates the player at tick 0 with a
     // `Health` row from `R-7.11` and a `Player` row, so the handle resolves from
     // `02` §4.4's `Player` store and the encounter binds to the real entity.
     //
@@ -180,15 +177,12 @@ export const BossStartSystem: SystemDef = {
       bossHandle,
     );
 
-    // --- Step 3 (M7.5 Job 1): materialise the boss as a REAL ENTITY. ----------
-    // **This is the caller that was missing.** `startBossEncounter` binds the
+    // --- Step 3: materialise the boss as a REAL ENTITY. ----------
+    // `startBossEncounter` binds the
     // encounter into the `Boss` store and writes nothing else; without the three
     // entity rows below the boss is absent from the spatial grid (no `Transform`),
     // dropped by `TargetingSystem`'s `Enemy`-store filter, and undamageable
-    // (`DamageSystem` applies through `Health`). Measured at the gate before this
-    // step existed: `healthRow=undefined transformRow=undefined enemyRow=undefined`,
-    // `grid within cinderBolt range 16: 0 entries`, `fsmHealth` frozen at
-    // `6844.375000000001` for 20,000 ticks. See `sim/spawn/boss-materialisation`.
+    // (`DamageSystem` applies through `Health`). See `sim/spawn/boss-materialisation`.
     //
     // It runs **here, after** `startBossEncounter`, because the `Health` row is
     // seeded from the encounter's own `R-12.11`-scaled `maxHealth` — the scaled

@@ -1,0 +1,78 @@
+# HORDEN status
+
+Overwritten at the end of each session (`AGENTS.md` §2). **As of 2026-11-07**, `dev` at `6fd21b7`,
+plus the uncommitted `cleanup/review-2026-11` branch. "Measured" = run in this session; "review" =
+measured by the 2026-11-07 review at `6fd21b7` and not re-run here.
+
+## Where the ladder stands
+
+M0 and M1 DONE; M2 DONE (headless), feel captures not taken; M3 Complete-sim, owner-accepted; M4 DONE
+(headless); M5 BLOCKED-AND-DOCUMENTED; M6 and **M7 (first playable) PARTIAL**; M7.5 DONE (headless);
+M8 Complete-sim, owner-accepted 2026-11-05; M8.1 DONE; M8.2 (run and results UI) scoped, no code landed. Per-milestone gates: `15-roadmap.md` §3, §5.
+**There is no playable game.** Next: the owner confirms the proposed P1–P3 below.
+
+## Works today
+
+- Headless deterministic sim; Classic and Survival runs reach a terminal `RunResult` in
+  `tests/headless/**`. `pnpm run test:determinism`: 9 files / 54 tests pass (measured).
+- Layer rules enforced by eslint-boundaries + dependency-cruiser, tested both directions (review).
+- Save service on IndexedDB (`src/services/save/**`): envelope, digest, migration 1.0 → 1.1,
+  quarantine. Survives a reload in the dev save lab; `@M8` browser specs pass (review).
+- Dev-only surfaces (absent from the production bundle): `?debug=1` overlay, `?feel=1&lab=damage`
+  and `lab=status` labs, `?save=1` save lab (review).
+- Review: typecheck and lint clean; Vitest green except feel-exit (`pnpm run test:feel`); Playwright 11/11.
+
+## Does not work
+
+- **No player input:** no keyboard, pointer or gamepad handler anywhere in `src/`.
+- **Production build is a blank canvas** (`src/app/main.tsx` mounts only the canvas shell).
+- **`src/ui` is debug-only:** no menus, HUD, level-up overlay or results screen;
+  `deliverLevelUpSelection` (`src/sim/progression/run-progression.ts`) has no UI caller.
+- **Renderer is an interim raw-WebGL2 renderer** (`src/render/game/renderer.ts`), mounted only by a
+  test; three.js replaces it in P1 (charter §2.5).
+- **Fight and stress labs crash:** `src/app/dev/fight-lab.ts:243` replaces the sim's `Transform`
+  store with a fixture that has no `place`, which `src/sim/spawn/spawn-drain.ts` calls.
+- **Meta upgrades are inert:** every caller passes `metaStats: {}`; no essence ledger; region-clear,
+  completion and Survival Essence are dropped (`src/sim/systems/stage-system.ts`).
+- **Save can overwrite the real profile:** after a failed or F4/F5 profile load, the next
+  `settleRun`/`purchase` overwrites it. The guard exists only on the character path
+  (`src/services/save/save-service.ts`). No test.
+- **Hot-path allocation:** `src/sim/spatial/spatial-hash.ts` reallocates buckets every tick;
+  `spawnXpOrbs` allocates per orb.
+- `src/render/harness/**` outlived M6 (`15` §11.3.5). No audio module.
+
+## Design gaps found by the review (owner decisions)
+
+- **B2: jump, dash, dash i-frames and player physics (`R-2.9`, `R-3.5`–`R-3.9`) are MVP (init
+  brief §20.1) but assigned to no milestone.** Proposed for P2.
+- Creature identity: no `R-15.8` creature records or passive traits; only one evolution exists.
+- Standard-ability count: `R-10.15` excludes starters, `04` and its test count them (pool 3 short).
+- Boss HP under the compound difficulty scalar (`R-11.5` × `R-12.11`) suspected far too high.
+
+## Open questions (folded from the deleted `OPEN-QUESTIONS.md`)
+
+- Q-2: can `R-10.13`'s tags express three elemental identities? (`01`; non-blocking)
+- Q-3: should `01` mint clause IDs for `R-1.11` (a)/(b)/(c)? (`01`)
+- Q-4: does a selected skin persist, and does `12` need a field for it? (`12` or owner)
+- Q-5: are skin/equipment records cosmetic-only or stat-bearing? (owner)
+- Q-6: is artifact existence a machine-checkable precondition of done for capture-only gates? (owner)
+- Q-10: who owns the i18n layer the owner asked for? (unassigned)
+- Q-11: post-MVP backend shutdown, hosting, registry, domain/TLS (`17` E8–E11; owner, live-system)
+- Q-12: `14` §15.5 vs `15` §11.5 on M7's artifacts, and when the reload scenario runs (`15`)
+- Q-13/Q-14: `AGENTS.md` §4's transcendental ban vs `R-16.6`; the `Array.sort` ban has no `R-*` ID
+- Q-17: may a shipped build carry any dev surface? (owner)
+- `08` §11.2 item 14 (final arrangement of the C1–C6 strings) and `09` §4.3's boot-error contract
+  (owner; carried from the M8.2 handoff).
+
+## Proposed next milestones (proposed, owner to confirm)
+
+Full text: `15-roadmap.md` §12. Each is gated by Playwright on the production build.
+
+- **P1 Walk, fight, level, die:** composition root, input service, three.js renderer, React HUD and
+  level-up overlay, death → results → restart; a "world changes" liveness test.
+- **P2 A whole run:** menus, character and mode select, Classic regions 1→3 with bosses, Survival
+  to its first boss, results with Essence through the existing save service; jump, dash and
+  i-frames (B2), with Rapier decided here.
+- **P3 Meta loop, feel and performance:** permanent-upgrade and unlock screens with `metaStats`
+  wired, tuning from play sessions, budgets measured on target hardware.
+- M8.2's scope overlaps P1 and P2; whether it folds into them is the owner's call.

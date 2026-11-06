@@ -51,7 +51,7 @@ describe("sim/progression awardXp", () => {
     expect(run.essenceEarned).toBeCloseTo(amount * XP_ORB_VALUE_TO_ESSENCE);
   });
 
-  // --- The cap boundary (task 52, R-9.6/R-9.7) -------------------------------
+  // --- The cap boundary (R-9.6/R-9.7) -------------------------------
   // The property: at the cap, no XP is lost (R-9.7); any XP that reaches the cap
   // is collected as Essence (R-9.6). The enumeration that falsifies the old
   // shape is an award that raises the level *to* the cap and leaves an excess:

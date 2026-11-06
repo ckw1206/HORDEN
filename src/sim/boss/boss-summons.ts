@@ -1,6 +1,6 @@
 /**
  * `sim/boss/boss-summons` — the boss summon budget (`06` §9.5, `R-12.12`; L2,
- * `15` §5 M4's T13).
+ * `15` §5).
  *
  * **`R-12.12`, verbatim.** *"A boss may summon adds up to `BOSS_SUMMON_CAP = 12`
  * living adds; summons are capped by the global enemy cap (R-11.14). Summoned

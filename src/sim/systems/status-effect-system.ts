@@ -1,7 +1,7 @@
 /**
  * `sim/systems/status-effect-system` — the registered `StatusEffectSystem`
  * (`02` §5.3 row 11, §5.4; `10-modules.md` §3.2's `sim/systems/status-effect-system`
- * row; task 24).
+ * row).
  *
  * One `SystemDef` that, once per fixed step, advances and expires every entity's
  * status container and ticks the periodic kinds (`R-8.1`, `R-8.2`, `R-8.5`,
@@ -17,7 +17,7 @@
  * **Per-world state.** The containers live in the world's own `StatusEffects`
  * store (`world.stores.byName.get("StatusEffects")`, built by `sim/bootstrap`),
  * so two sims in one process never share status state and the `R-16.5` fold reads
- * the store the system writes (task 28; `02` line 745). There is no per-system
+ * the store the system writes (`02` line 745). There is no per-system
  * `WeakMap`. The store's traversal is ascending entity index (`R-16.4`).
  *
  * **Determinism (`AGENTS.md` §4).** The system allocates nothing per container

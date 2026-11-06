@@ -8,8 +8,8 @@
  *
  * `06` §4.1 assigns `arrive` — not plain `seek` — to `kite_ranged`, so the module
  * decelerates near its band edges rather than oscillating across them. The
- * `arrive` scale is applied here rather than in a steering primitive (M4 T4 owns
- * those) because the *band* is this module's own decision.
+ * `arrive` scale is applied here rather than in a steering primitive
+ * because the *band* is this module's own decision.
  *
  * Returns intent only (`06` §3.1, binding 06.3.1).
  */
@@ -29,7 +29,7 @@ import { directionXZInto, scaleInto, zeroInto } from "./xz-math";
 /**
  * The module's parameters (`06` §3.3). `bandMinM`/`bandMaxM`/`fireRangeM` are
  * authored per record; `06` §3.3's `[06-C]`/`[06-D]` advisory defaults are
- * authored explicitly in the record rather than hidden here (`11` §4.4: an
+ * authored explicitly in the record rather than hidden here (`11` §4 (11.4.4): an
  * advisory content default is required in the record, never a silent fallback).
  */
 interface KiteRangedParams {

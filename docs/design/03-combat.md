@@ -1,9 +1,9 @@
 # 03 — Combat
 
 **Status:** authoritative for combat mechanics; complete for MVP.
+**Physics:** Rapier (`R-2.9`) is deferred until a milestone needs it (`DECISIONS.md` D-14); no physics engine is installed, and Rapier text below describes the planned design.
 **Owner layer(s):** L2 `sim` (`combat` module) — implementation owner. L1 `content` supplies all combat content records (ability, status, projectile behaviour). L0 `core` supplies math, RNG streams, ids, events. **Not** L4 `render` (reads combat events only) and **not** L5 `ui` (subscribes to the throttled UI-state projection).
 **Depends on:** `DESIGN-CHARTER.md` (binding), `01-core-rules.md` (all values and formulas), `horden_spec_and_development_plan_init.md` v1.1 (§4 combat, §15.3 systems, §16.3 collision/targeting). Reconciles its event names with `02-simulation.md` (see §12, Combat events — that file is the event-catalogue owner and did not exist at authoring time).
-**Referenced by:** `04-abilities-upgrades.md` (ability records feed the pipeline and targeting), `06-enemies-bosses.md` (enemy attacks produce instances; boss CC immunity), `07-world-stages.md` (hazards produce instances), `09-presentation.md` (consumes combat events for VFX/audio), `13-performance.md` (pool capacities, spatial-hash budget), `14-testing.md` (damage/status/targeting test lists).
 **Rule IDs owned:** none. The rulebook owns every `R-*` and every number; this document implements and cites them. Where it defines implementation structure (object shapes, files, ordering guarantees) it does so without introducing new tunables — any capacity it needs is deferred to the owning doc.
 
 ---
@@ -87,7 +87,7 @@ The pool is a flat array of preallocated records plus a free-list; `acquire()` p
 ---
 
 
-*[amended 2026-10-31]* **`friendlyFire` is the field `R-6.11` requires and this interface previously lacked.**
+**`friendlyFire` is the field `R-6.11` requires.**
 `R-6.11` states that *"the player cannot damage the player or their summons. Player-owned summons
 cannot damage each other or the player. Enemy-vs-enemy friendly fire is **off** in the MVP"* — a
 behaviour with no carrier in the interface above, whose flags were described only as
@@ -182,7 +182,7 @@ The `DamageDealt.amount` is `finalDamage` (the instance magnitude entering shiel
 
 > **`overkill` in this example follows `R-6.9` as amended.** `R-6.9` now defines overkill against `healthDamage = finalDamage − absorbed`, so the value here is `max(0, 127.606 − 100) = 27.606` — step 7 above computes exactly that, and step 8 publishes it in the `DamageDealt` payload. There is no divergence left to report: this example and the rulebook agree.
 >
-> *Previously:* this note recorded the opposite — that `R-6.9` as written gave `77.606` here and that the two readings diverged for any `absorbed > 0`, because the old formula subtracted `healthBefore` from `finalDamage`, which is the pre-shield value. That was a genuine rulebook defect: it counted the 50 points the shield absorbed as though they had reached health, contradicting `R-7.3`. It was raised as §Deferred item 9 / `Q1` and is now **closed** — the owner ruled to take the shield-aware formula and `R-6.9` was amended. The example's arithmetic never changed; only the rule moved to meet it.
+> `R-6.9` takes `healthDamage = finalDamage − absorbed`, so the shield-aware reading and the rule agree.
 
 #### Below-floor case: the order of `5f`, `5c` and `5b` is observable
 
@@ -762,4 +762,4 @@ Every place combat touches randomness or iteration order, and what makes it dete
 6. **Summon entity ownership.** R-5.16 gives summons `LAYER_ENEMY` faction = player-owned with their own ability; whether summon abilities run through the same `AbilitySystem` pass or a separate pass is an ordering detail. Minimal default: same pass, ascending index, so no new system is introduced.
 7. **`on_overkill` trigger consumption semantics.** R-6.9 defines overkill and records it; whether multiple `on_overkill` handlers all fire or only the first is unspecified. Minimal default: all registered handlers fire, in registration-id order.
 8. **Knockback application point.** R-3.12 defines the knockback model but not which pipeline stage applies it. Minimal default: applied after sub-stage `5b` as a resolved side-effect recorded on the instance, executed at the R-5.14 boundary with on-hit triggers.
-9. **[RESOLVED — `Q1`, owner ruling.] `R-6.9`'s overkill formula did not match `R-7.3`.** Kept here as a tombstone so the history stays visible; it is no longer an open decision. *As raised:* `R-6.9` defined `Overkill = max(0, finalDamage - healthBefore)`, but `R-7.3` has shields absorb *before* health, so `finalDamage` is the pre-shield value and the difference `finalDamage − healthBefore` counted absorbed damage as overkill. For any instance with `absorbed > 0` the two readings diverged — in the §Worked numeric example, `R-6.9` gave `77.606` and the shield-aware reading gave `27.606`. This document implemented the shield-aware reading and reported the divergence rather than reconciling it silently. *Resolution:* the owner ruled to take the proposed correction, and **`R-6.9` has been amended** to `Overkill = max(0, healthDamage − healthBefore)` with `healthDamage = finalDamage − absorbed` defined in the rule. The amendment reduces exactly to the superseded formula when `absorbed = 0`, so unshielded damage is unaffected. This document's arithmetic needed no change: `127.606 − 100 = 27.606` now *follows from* `R-6.9` instead of diverging from it. See the note under the §Worked numeric example.
+9. **[RESOLVED] `R-6.9`'s overkill uses health damage, not pre-shield damage.** `R-7.3` has shields absorb before health, so `R-6.9` defines `Overkill = max(0, healthDamage − healthBefore)` with `healthDamage = finalDamage − absorbed`; for `absorbed = 0` it reduces to `max(0, finalDamage − healthBefore)`. The worked example's `127.606 − 100 = 27.606` follows from it.

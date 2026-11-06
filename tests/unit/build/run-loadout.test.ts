@@ -9,7 +9,7 @@ import { createFixtureSpec } from "../../harness/content-fixture";
  * The loadout integration: a run now has a starting loadout (`R-5.2`), so the
  * registered `AbilitySystem` (`02` §5.3 row 7) has slots to fire and an ability
  * genuinely fires in a stepped simulation. Before T45 the `AbilitySystem` saw no
- * slots in production and was unreachable (T42's honest report); this proves the
+ * slots in production and was unreachable ('s honest report); this proves the
  * path is reachable.
  *
  * Every `it("…")` names its rule ID, whole-token (`15` §5 M3).

@@ -1,5 +1,5 @@
 /**
- * The player entity, its `Health` row and `R-7.11`'s base health (M6-CAPABILITY).
+ * The player entity, its `Health` row and `R-7.11`'s base health.
  *
  * Every test name contains the `R-*` it asserts (`15` §5's gate), so the
  * rule-coverage checker sees `R-7.11` as covered. Every assertion drives the real
@@ -50,7 +50,7 @@ function playerStoreOf(world: object): PlayerStore {
   ) as PlayerStore;
 }
 
-describe("M6-CAPABILITY — the player entity and R-7.11's base health", () => {
+describe("the player entity and R-7.11's base health", () => {
   it("R-7.11: a bootstrapped world has a player entity with maxHealth === PLAYER_BASE_HEALTH", () => {
     const { sim } = classicSim();
     const handle = playerHandleOf(sim.world);

@@ -7,7 +7,7 @@
  * module and `AGENTS.md` §3 forbids deep imports: a module imports only through
  * that module's public entrypoint, and `sim/index.ts` does not re-export
  * `collision`. Adding such a re-export would be a write to `sim/index.ts`, which
- * is outside this task's scope.
+ * is a separate change.
  *
  * **What this file is not.** It is not a second declaration of a rulebook
  * concept: `Bounds` here is a *structural* shape (`{minX, maxX, minZ, maxZ}`), so

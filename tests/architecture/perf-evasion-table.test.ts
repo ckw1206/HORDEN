@@ -1,7 +1,6 @@
 // The T37 Fix 1 evasion table (`R-16.3`, `13` §11.4; `AGENTS.md` §6).
 //
-// The brief names ten evasions a previous guard missed or that a reviewer could
-// still try. Each row here is checked **two ways**: what the real compiler says
+// Ten evasions a syntactic guard could miss or that could still be tried. Each row here is checked **two ways**: what the real compiler says
 // (`compileEvasion`, the `tsc` harness), and whether a **live** counter escapes
 // at runtime. Rows that a cast makes legal (`as unknown as …`) are not type
 // errors — those are the rows the runtime guarantee must hold, and this test
@@ -147,7 +146,7 @@ const ROWS: readonly Row[] = [
   },
 ];
 
-describe("R-16.3 evasion table — typecheck verdict and runtime leak (T37 Fix 1)", () => {
+describe("R-16.3 evasion table — typecheck verdict and runtime leak", () => {
   for (const row of ROWS) {
     it(`row ${row.n} (${row.evasion}): no live counter escapes`, () => {
       if (row.run !== undefined) {

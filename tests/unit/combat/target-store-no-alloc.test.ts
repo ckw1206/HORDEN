@@ -8,14 +8,13 @@ import { TargetStore } from "@/sim/combat";
  * `writeTarget` runs inside the fixed-timestep update, once per resolving targeting
  * request per tick. It must write the `Target` row without building a row object.
  *
- * **Why this test exists rather than a comment.** The M7 re-review measured the fix
- * commit allocating **1.00 fresh object per resolving request per tick** — it had
- * separated the read from an unconditional `set(index, { … })`, which fixed the N1
- * blocker but reintroduced exactly the per-request allocation the original code was
- * written to avoid (`finding 93-3`). A docstring above it still claimed "no
- * per-request allocation", and **nothing failed**: `sim.hotPathAllocs` is hardcoded
- * `+= 0` and the stress scene never runs the targeting path, so the rule had no
- * check and was dropped silently — the failure mode §3 names.
+ * **Why this test exists rather than a comment.** A version that separates the
+ * read from an unconditional `set(index, { … })` allocates **1.00 fresh object per
+ * resolving request per tick**, reintroducing exactly the per-request allocation
+ * the code is written to avoid. A docstring claiming "no
+ * per-request allocation" would not catch it, and no counter does either: the
+ * stress scene never runs the targeting path, so without this test the rule has no
+ * check and is dropped silently — the failure mode §3 names.
  *
  * This closes that gap at the primitive, where both `writeTarget` and any future
  * caller are covered.

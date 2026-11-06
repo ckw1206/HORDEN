@@ -32,7 +32,7 @@ const REPO = resolve(import.meta.dirname, "../..");
  * The TypeScript compiler entry point, invoked **directly** with the current
  * Node binary rather than through `pnpm exec`.
  *
- * **Why (task 55 Fix 4, the flake).** Each call here spawns a real `tsc`, which
+ * **Why (the flake).** Each call here spawns a real `tsc`, which
  * costs a few seconds cold. Going through `pnpm exec tsc` added a package-manager
  * hop that takes the pnpm store lock and can contend when several of these tests
  * run back to back; combined with vitest's default 5 s per-test timeout, that

@@ -1,5 +1,5 @@
 /**
- * Registered targeting/collision system tests (task 23; `02` §5.3 rows 6 and 9).
+ * Registered targeting/collision system tests (`02` §5.3 rows 6 and 9).
  * Registration tests cite `02` §5.3; behaviour tests name the `R-*` they assert.
  */
 import { describe, expect, it } from "vitest";
@@ -107,8 +107,8 @@ describe("system behaviour (R-2.10, R-5.6)", () => {
     // The previous version did `target.set(0, { targetHandle: 0 })` right here — it
     // hand-created the very row the assertion then read, so this test passed while
     // production created no row at all and discarded every resolved target. That is
-    // `AGENTS.md` §4's "still passes when the implementation body is deleted" defect
-    // (M7 re-review N1). Installing the store empty is what makes the test able to
+    // `AGENTS.md` §4's "still passes when the implementation body is deleted" defect.
+    // Installing the store empty is what makes the test able to
     // fail: `writeTarget` must now CREATE the row, not merely update one.
     // The PRODUCTION store, not a bare `SoAStore`: a second implementation of the
     // same row is a second owner of it (`AGENTS.md` §1), and it would let this test
@@ -131,7 +131,7 @@ describe("system behaviour (R-2.10, R-5.6)", () => {
     expect(target.get(0)!.targetHandle).toBe(idx(near)); // nearest of the two
   });
 
-  it("R-5.6: two requests in one tick each resolve against their own origin (finding 93-3 reuse guard)", () => {
+  it("R-5.6: two requests in one tick each resolve against their own origin (reuse guard)", () => {
     // The system now reuses ONE mutable query object across requests instead of
     // allocating a fresh literal per request (`AGENTS.md` §4). This guards the
     // refactor: a reused query that failed to copy each request's origin/range

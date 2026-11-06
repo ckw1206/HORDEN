@@ -214,7 +214,7 @@ describe("digest discrimination — enumerated mutations, per AGENTS §6", () =>
 
   it("no truncation survives: every proper prefix (all 251 lengths) digests differently", () => {
     // §4.2 "It buys: detection of a truncated, partially-committed, or
-    // bit-flipped record" (12-save.md:383) — exercised over every prefix,
+    // bit-flipped record" (12-save.md) — exercised over every prefix,
     // not a spot check.
     const collisions: number[] = [];
     for (let length = 0; length < BASE_LEN; length += 1) {
@@ -245,7 +245,7 @@ describe("digest discrimination — enumerated mutations, per AGENTS §6", () =>
 });
 
 /* ------------------------------------------------------------------ *
- * 4. The stored-value shape check (12-save.md:365)                    *
+ * 4. The stored-value shape check (12-save.md)                    *
  * ------------------------------------------------------------------ */
 
 describe("isIntegrityValueHex — both directions", () => {
@@ -253,7 +253,7 @@ describe("isIntegrityValueHex — both directions", () => {
     expect(isIntegrityValueHex("08985907b541d342")).toBe(true);
     expect(isIntegrityValueHex("9F2C41AB77DE0031")).toBe(true); // shape only;
     // case-insensitive SHAPE — comparison of values stays exact in the
-    // pipeline (see integrity.ts header, 12-save.md:365 note).
+    // pipeline (see integrity.ts header, 12-save.md note).
   });
 
   it("rejects every wrong shape: wrong length, non-hex, empty, spaced, unicode digits", () => {
@@ -284,14 +284,14 @@ describe("isIntegrityValueHex — both directions", () => {
 });
 
 /* ------------------------------------------------------------------ *
- * 5. The write-side shape check (construct side of the §7.4 :882 split)*
+ * 5. The write-side shape check (construct side of the §7.4 split)*
  * ------------------------------------------------------------------ */
 
 describe("isRenderedIntegrityValueHex — the write side is stricter than the parse side", () => {
   it("accepts the lowercase render and refuses the uppercase one parse tolerates", () => {
     // Both directions (AGENTS §6). The asymmetry is the point: a value the
     // render cannot produce must not be authorable, while the same value
-    // stays decodable as stored data (12-save.md:365 shape; §7.4 :882).
+    // stays decodable as stored data (12-save.md shape; §7.4).
     expect(isRenderedIntegrityValueHex("08985907b541d342")).toBe(true);
     expect(isRenderedIntegrityValueHex("9F2C41AB77DE0031")).toBe(false);
     expect(isIntegrityValueHex("9F2C41AB77DE0031")).toBe(true); // parse: unchanged

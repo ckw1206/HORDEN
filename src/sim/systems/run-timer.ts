@@ -8,7 +8,7 @@
  * and it is the `SystemDef` — the `SystemDef.id` string is `"RunTimer"` and the
  * symbol is the descriptor, exactly as `SpawnSystem`/`DamageSystem` name theirs.
  *
- * ## Why this file exists (M5 T7)
+ * ## Why this file exists
  *
  * `02` §5.3 and `R-14.3` both list `RunTimer` as a system with its own order rank
  * (rank 2) and its own phase row, and `10` §3.2 gives it a module row — but it was

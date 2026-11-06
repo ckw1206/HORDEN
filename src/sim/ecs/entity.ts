@@ -44,12 +44,12 @@ export const RELEASE_NO_STORES: StoreRelease = () => {};
  * onto a LIFO free-list and reused before a new index is carved (`02` §4.2
  * "pop head").
  *
- * **Freeing releases, by construction (T40).** The constructor takes the
+ * **Freeing releases, by construction.** The constructor takes the
  * caller's `releaseStores`, and {@link free} runs it before the slot is
  * recycled. There is therefore **no way to free a slot without releasing its
  * per-entity stores** — the unguarded `free` that leaked silently is not
  * expressible. Before T40, `EntityTable.free` was a public standalone free and
- * `sim.world.handles.free(handle)` released nothing (T34/T38/T39's leak).
+ * `sim.world.handles.free(handle)` released nothing (//'s leak).
  */
 export class EntityTable {
   /** Generation per slot index; `generations[0]` stays 0 (reserved). */
@@ -93,7 +93,7 @@ export class EntityTable {
    * `R-7.7`). Returns whether the handle addressed a live slot; a stale handle
    * is a no-op and releases nothing.
    *
-   * Releasing is fused into freeing (T40): a caller cannot free a slot and
+   * Releasing is fused into freeing: a caller cannot free a slot and
    * forget the stores, because there is no free that skips the release.
    */
   free(handle: EntityHandle): boolean {

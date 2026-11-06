@@ -1,4 +1,4 @@
-// `core` layer barrel (10-modules.md §4.1, L0). Task 3 declares the cross-layer
+// `core` layer barrel (10-modules.md §4.1, L0). The L0 sub-barrels declare the cross-layer
 // contract types in the L0 sub-barrels (`@/core/ecs`, `@/core/events`,
 // `@/core/contracts`, …); cross-layer consumers import those sub-barrels
 // directly, per the barrel policy, rather than a layer root. This root is kept

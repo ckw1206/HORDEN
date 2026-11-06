@@ -1,6 +1,6 @@
 /**
  * `sim/ai/steering` — the `R-11.8` movement model and the `06` §4.1 steering
- * primitives (L2, `10` §3.2's `sim/ai` row; `15` §5 M4's T4).
+ * primitives (L2, `10` §3.2's `sim/ai` row; `15` §5).
  *
  * **What this module is.** `06` §4 opens by fixing the pipeline: *"Enemy movement
  * is exactly the pipeline of `R-11.8`: `normalize(desired + separation +
@@ -75,8 +75,7 @@ export const ENEMY_ACCEL_MPSS = 24.0;
 
 // ---------------------------------------------------------------------------
 // `06` §4.5 unstick rules. `[06-M..Q]` defaults are the design's authored
-// values, tagged with their owner the way `M4-ARCHIVE-AUDIT.md` requires of a
-// non-rulebook number.
+// values, tagged with their owner, as every non-rulebook number must be.
 // ---------------------------------------------------------------------------
 
 /** `[06-M]` — the window over which horizontal displacement is measured. */

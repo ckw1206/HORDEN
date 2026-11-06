@@ -1,7 +1,7 @@
 /**
  * `sim/combat/damage-instance` — the `DamageInstance` carrier and its fixed
  * pool (`03-combat.md` §2, `10-modules.md` §3.3's `sim/combat/damage-instance`
- * row; task 21).
+ * row).
  *
  * One `DamageInstance` is the single carrier for one unit of incoming damage.
  * Every source constructs one and feeds it through the pipeline (`03` §2: "There

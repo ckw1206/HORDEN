@@ -1,7 +1,7 @@
 /**
  * `sim/systems/projectile-system` — the registered `ProjectileSystem`
  * (`02` §5.3 row 8, §5.4; `10-modules.md` §3.2's `sim/systems/projectile-system`
- * row, §3.3's `sim/combat/projectiles` row; task 25).
+ * row, §3.3's `sim/combat/projectiles` row).
  *
  * One `SystemDef` whose body is the per-tick driver over the projectile store:
  * for each live projectile, in ascending slot index (`R-2.11`), it resolves the
@@ -21,7 +21,7 @@
  * **Per-world state.** The store is the world's own `Projectile` store
  * (`world.stores.byName.get("Projectile")`, built by `sim/bootstrap`), so two
  * sims in one process never share projectile state and the `R-16.5` fold reads
- * the store the system writes (task 28; `02` line 745). There is no per-system
+ * the store the system writes (`02` line 745). There is no per-system
  * `WeakMap`.
  *
  * **M2 scope, and its amendment.** This module's docstring previously said *"the

@@ -1,17 +1,14 @@
 /**
  * `tests/harness/driving-tape` — a **deterministic, gameplay-shaped input
- * tape** for the headless campaign-driving fixtures (`task-8`, M7.5 Job 1).
+ * tape** for the headless campaign-driving fixtures.
  *
  * ## Why this file exists, and why it is a tape and not an AI
  *
- * `M7.5-handoff.md` §1 Job 1 established that no run in this tree reached a
- * terminal `RunResult`, and that the cause was a missing caller, not a bad
- * fixture. The boss-side half of that has since landed in `src/sim/spawn/
- * boss-materialisation.ts` and `src/sim/boss/boss-target-damage.ts`. **What was
- * left was the input side**: the shipped fixtures drive an *identically zero*
- * tape (`classic-run.test.ts:93-95`, deliberately kept as the H1-vs-H2 control
- * at `:306-311`), so the player never moves, never enters a portal radius, and
- * nothing about the combat loop is exercised by input at all.
+ * The shipped fixtures drive an *identically zero* tape (`classic-run.test.ts`,
+ * deliberately kept as the H1-vs-H2 control), so the player never moves, never
+ * enters a portal radius, and nothing about the combat loop is exercised by input
+ * at all. The boss side is in `src/sim/spawn/boss-materialisation.ts` and
+ * `src/sim/boss/boss-target-damage.ts`; this file is the **input side**.
  *
  * `AGENTS.md` §4 makes a test-owned steering AI the wrong tool here, and
  * `15` §11.3.2 point 2 states the legal shape exactly: *"The keyboard capture it
@@ -59,7 +56,7 @@
  *   reads `bossEncountersFor(world)` rather than reaching into stores;
  * - hostile positions, from the broad-phase grid filtered through the `Enemy`
  *   store's `faction`, which is exactly what production's `matchesFilter` does
- *   (`sim/systems/targeting-system.ts:134-139`). **Filtering is not optional**:
+ *   (`sim/systems/targeting-system.ts`). **Filtering is not optional**:
  *   the grid holds every entity with a `Transform` row, the player among them,
  *   and an unfiltered nearest-entity rule selects **the player** at distance 0
  *   and parks the tape forever. Measured, and the reason an earlier draft of
@@ -90,12 +87,9 @@ import { requireRegion } from "@/content/maps/verdant_wilds";
 /**
  * Ticks spent closing on the nearest hostile in each cycle.
  *
- * **M7.5 tape re-clock (`docs/evidence/M7.5/TAPE-RECLOCK.md`).** This was
- * 11,800, so in *cycle 1* the first ANCHOR leg began at tick 11,800 — after
- * region 1's wave clock expires (9,901) and after the player's measured death
- * in the unrepaired fixture (6,467). It is now 7,000: the FIGHT/ANCHOR split is
+ * The FIGHT/ANCHOR split is
  * anchor-heavy because the measured killer is the *approach pattern* (the
- * player walks the swarm for 11.8k ticks and dies of melee at 6,467 even while
+ * player walks the swarm and dies of melee even while
  * its automatic fire kills ~58 enemies). Holding an anchor instead lets the
  * automatic fire kill what comes to it (proven survivable by the SEEKING
  * control tape, 12k ticks alive at 2.29 m). The first ANCHOR leg (7,001–12,000)
@@ -103,7 +97,7 @@ import { requireRegion } from "@/content/maps/verdant_wilds";
  * `seq % CYCLE` geometry — no sim state is read. The 7,000 also keeps the whole
  * measured death window (ticks ≤ 9,000 in `classic-death-driving`'s fixture)
  * inside FIGHT/hold behaviour that reproduces that file's 6,467 death, whose
- * FIGHT portion (ticks 1–7,000) is bit-identical to the original tape.
+ * FIGHT portion is ticks 1–7,000.
  */
 export const DRIVE_FIGHT_TICKS = 7000;
 

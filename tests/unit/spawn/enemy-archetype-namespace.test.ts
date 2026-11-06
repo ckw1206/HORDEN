@@ -2,14 +2,14 @@
  * `R-12.1` × `R-11.2` — **the `Enemy` store's `archetypeId` column is one
  * namespace, and a boss does not belong to it.**
  *
- * **Why this file exists.** `materialiseBossEntity` used to write
+ * **Why this file exists.** `materialiseBossEntity` must not write
  * `BOSS_DEFS.indexOf(def)` into that column. Both of the column's consumers index
  * the value against **`ENEMY_DEFS`**:
  *
- * - `projectile-system.ts:253` → `archetypeCapsuleRadius(row["archetypeId"] ?? -1)`
- *   → `ARCHETYPE_CAPSULE_RADII = ENEMY_DEFS.map(...)` (`:274`);
- * - `enemy-attack-system.ts:266` → `ATTACK_ROWS[archetypeCodeOf(sim, slot)]`,
- *   `ATTACK_ROWS` built the same way (`:134`).
+ * - `projectile-system.ts` → `archetypeCapsuleRadius(row["archetypeId"] ?? -1)`
+ *   → `ARCHETYPE_CAPSULE_RADII = ENEMY_DEFS.map(...)` ;
+ * - `enemy-attack-system.ts` → `ATTACK_ROWS[archetypeCodeOf(sim, slot)]`,
+ *   `ATTACK_ROWS` built the same way.
  *
  * Two catalogues whose indices both start at 0 are not one namespace, so the
  * Guardian (`BOSS_DEFS[0]`) read as `ENEMY_DEFS[0] = basic_crawler`: a **0.4 m**
@@ -27,7 +27,7 @@
  * **The standing limitation, stated not hidden.** The boss's collision radius is
  * therefore `PROJECTILE_PROBE_RADIUS_M` (0.15 m), not its authored 1.6 m. This
  * file asserts the fix — *no wrong row* — not the authored size, which remains an
- * open owner question (`docs/evidence/M7.5/JOB2-F1-SENTINEL-AND-TEST-ADEQUACY.md`).
+ * open owner question.
  */
 
 import { describe, expect, it } from "vitest";
@@ -137,10 +137,10 @@ describe("R-12.1 × R-11.2 — the archetypeId column has one namespace", () => 
     const hero = sim.sim.world.handles.alloc();
     materialiseBossEntity(sim.sim.world, hero, GUARDIAN, encounterWith(1000), REGION, 0, 0);
 
-    // The consumer's own line (`enemy-attack-system.ts:266-267`) is
+    // The consumer's own line (`enemy-attack-system.ts`) is
     // `ATTACK_ROWS[archetypeCodeOf(sim, slot)]` and
     // `if (row === undefined || row.attack === null) continue;` — a row table
-    // built as `ENEMY_DEFS.map(...)` (`:134`). The module's exported resolution of
+    // built as `ENEMY_DEFS.map(...)` . The module's exported resolution of
     // a code against that same array is what both directions are checked against.
     const code = enemyRowOf(sim, hero)!["archetypeId"] ?? NO_ARCHETYPE_CODE;
     expect(enemyDefForCode(code), "the boss's code resolves to no attack row").toBeUndefined();
@@ -250,7 +250,7 @@ describe("R-12.1 × R-11.2 — the archetypeId column has one namespace", () => 
     template.damage.bypassShield = false;
     expect(store.spawn(template), "the probe is live").not.toBeNull();
 
-    // `ProjectileSystem.run` rebuilds the grid itself (`:105`) and steps the
+    // `ProjectileSystem.run` rebuilds the grid itself and steps the
     // projectile, so this is the real collision path, not a mirror of it.
     ProjectileSystem.run(sim.sim, TAPE.at(sim.sim.world.tick));
     const hits = drainDamage(sim);

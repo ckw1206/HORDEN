@@ -3,7 +3,7 @@
  * design documents' hash-field lists** (`AGENTS.md` §1: the design is the source
  * of truth; the transcription conforms).
  *
- * **Why this exists (review round 6, H-1, High).** The guard lineage is
+ * **Why this exists (review, H-1, High).** The guard lineage is
  * `design doc → DESIGN_* transcription → HASHED_FIELDS/WORLD_FIELD_PLACEMENT →
  * the fold`. Every link was checked **except the first**: the `DESIGN_*` literals
  * in `hashed-coverage.test.ts` are hand-typed from the design, and nothing read

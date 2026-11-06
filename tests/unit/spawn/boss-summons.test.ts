@@ -80,14 +80,13 @@ function testBossDef(bursts: readonly (number | undefined)[]): BossDef {
 /**
  * A minimal `Sim` whose `world` the boss system can read.
  *
- * **M5-T8 (F1) update.** The world must now carry a real `Boss` store, because
- * the encounter lives in it — `startBossEncounter` binds into
- * `world.stores.byName.get("Boss")`, and `bossStoreFor` **fails loudly** when a
- * world does not build a store the `R-16.5` manifest declares (the same condition
- * this file's `stores: { byName: new Map() }` used to satisfy silently). Building
- * the store here is not test scaffolding around a bug: it is the world shape the
- * production `createM2ComponentStores()` builds, and a bare world without it is
- * exactly the declared-but-unbuilt defect M5-T8 closes.
+ * The world must carry a real `Boss` store, because the encounter lives in it —
+ * `startBossEncounter` binds into `world.stores.byName.get("Boss")`, and
+ * `bossStoreFor` **fails loudly** when a world does not build a store the
+ * `R-16.5` manifest declares. Building the store here is not test scaffolding
+ * around a bug: it is the world shape the production
+ * `createM2ComponentStores()` builds, and a bare world without it is the
+ * declared-but-unbuilt condition.
  */
 function simFor(def: BossDef): { sim: Sim; encounter: BossEncounter } {
   const world = {
@@ -284,10 +283,10 @@ describe("R-12.12 — the summon burst is executed on a real phase transition", 
     // The defect's other half: the content was authored and validated while
     // nothing read it. This asserts the real records still carry bursts, so the
     // wiring above is not connected to nothing.
-    // M5-T8 (F1): a fresh world is one that BUILT its `Boss` store and has no
-    // encounter bound in it — `bossEncountersFor` now reads the store rather than
-    // a module-level `WeakMap`, and a world without the store is a loud failure
-    // (the declared-but-unbuilt condition), so `{}` is no longer a legal world.
+    // A fresh world is one that BUILT its `Boss` store and has no encounter
+    // bound in it — `bossEncountersFor` reads the store, and a world without the
+    // store is a loud failure (the declared-but-unbuilt condition), so `{}` is not
+    // a legal world.
     const freshWorld = {
       stores: { byName: new Map<string, unknown>([["Boss", new BossStore()]]) },
     };

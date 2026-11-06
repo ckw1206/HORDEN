@@ -28,9 +28,9 @@
  *    applied-count map, the `R-10.7`/`R-16.4` modifier list and its next-id, the
  *    `R-9.10` banished set and budgets, the `R-9.8` level-up FSM state, and the
  *    `R-9.2` orb list — every field the row does not classify excluded-with-a-reason
- *    in `RUN_PROGRESSION_PLACEMENT` (`04` §1672 groups the row with step 4; task 54);
- * 4b. the run's ability slot arrays (`world.slots`, `04` §1672), folded at the
- *    step-4 tail: `04` §1672 groups the slot arrays with the applied-count map;
+ *    in `RUN_PROGRESSION_PLACEMENT` (`04` §12 groups the row with step 4);
+ * 4b. the run's ability slot arrays (`world.slots`, `04` §12), folded at the
+ *    step-4 tail: `04` §12 groups the slot arrays with the applied-count map;
  *    every `AbilitySlots` field is folded, driven by `ABILITY_SLOTS_PLACEMENT`;
  * 5. the four gameplay RNG stream states (`STREAM_SIM`, `STREAM_COMBAT`,
  *    `STREAM_LOOT`, `STREAM_CHOICE`, indices 0–3). `STREAM_COSMETIC` (index 4)
@@ -45,9 +45,8 @@
  * `Map`s or `Set`s. Every fold order is an **explicit literal array** —
  * `HASH_STORE_ORDER`, `WORLD_FOLD_STEP_ORDER`, `WORLD_FIELD_FOLD_ORDER`,
  * `RUN_PROGRESSION_FOLD_ORDER`, `ABILITY_SLOTS_FOLD_ORDER` — never
- * `Object.keys(manifest)` (task 55, Fix 3: the fold previously iterated the
- * manifests' own key order, stable only because the literals are written in
- * order). Entity order is the stores' own ascending-index iterators (R-2.11,
+ * `Object.keys(manifest)` (iterating a manifest's own key order would be stable
+ * only because the literals happen to be written in order). Entity order is the stores' own ascending-index iterators (R-2.11,
  * R-16.4).
  */
 
@@ -75,7 +74,7 @@ import { STORE_STATUS } from "./store-construction";
  * The player progression view `R-16.5` step 4 hashes, and the shape the lab
  * recording serialises. It is the **projection** of `world.progression` (the
  * `RunProgression` row, `02` §2.2): the hash reads the row off the world, so
- * there is no argument a caller can forget (task 48). This type remains for the
+ * there is no argument a caller can forget. This type remains for the
  * recording's JSON, which stores the level/XP pair it hashed under.
  */
 export interface Progression {
@@ -217,14 +216,14 @@ function foldWorldStep(hash: bigint, world: World, step: WorldFoldStep): bigint 
 }
 
 /**
- * Fold one ability slot's instance into the hash (`04` §1672): the `AbilityDef`
+ * Fold one ability slot's instance into the hash (`04` §12): the `AbilityDef`
  * id, the slot index, the level (`R-10.8`), the evolved flag (`R-10.12`) and the
  * persisted cooldown (`R-5.17`) — each is state a future tick can depend on, and
  * an empty slot folds a `0` marker so its presence/absence is visible. Fields are
  * folded in a fixed order, never key order. `#`-private cooldown/level/evolved are
  * read through their public getters; this allocates nothing.
  *
- * **The projection is `ABILITY_INSTANCE_FOLD`** (task 56): the field list is the
+ * **The projection is `ABILITY_INSTANCE_FOLD`**: the field list is the
  * manifest's `order`, keyed by the `AbilityInstance` class, so a field added to
  * the class is a compile error until it is classified — before this the field
  * list was hand-written here and a new class field was silently unfolded. The
@@ -267,8 +266,8 @@ function foldSlotArray(hash: bigint, array: readonly (AbilityInstance | null)[])
  * hash a run without its progression by forgetting to pass one (the defect task
  * 48 closes: both dev callers passed a hardcoded `{ level: 1, xp: 0 }` and a run
  * could level up 49 times without the hash moving). The run's ability layout is
- * likewise read from `world.slots` (task 49: it lived in a `WeakMap` the hash
- * could not see, so the build's ability state was not in the replay hash).
+ * likewise read from `world.slots` (a `WeakMap` would be invisible to the hash,
+ * leaving the build's ability state out of the replay hash).
  *
  * The fold is driven by `WORLD_FIELD_PLACEMENT` (`hashed-fields`): `stateHash`
  * iterates the `R-16.5` steps in order and, for each, folds every `World` member
@@ -293,7 +292,7 @@ export function stateHash(world: World): bigint {
       // 2. every component store, in 02 §4.4 order, ascending entity index
       // inside, hashing only fields the per-store manifest declares =hashed.
       //
-      // **The loop distinguishes a REQUIRED store from an OWED one (M5-T8, F1).**
+      // **The loop distinguishes a REQUIRED store from an OWED one.**
       // It previously read
       //     if (store === undefined) continue;
       // and that single line was the defect: `02` §7.4.1 declares 21 of 21 stores
@@ -351,9 +350,8 @@ export function stateHash(world: World): bigint {
       // 4. the run's progression, read off the world (R-16.5 step 4), folded by
       // walking RUN_PROGRESSION_PLACEMENT — the row's own classification map, so
       // a field classified `hashed` there cannot be unfolded. Level and XP
-      // (R-9.6/R-9.7) and the R-10.11 applied-count map were task 48's; task 51
-      // added `modifiers`/`appliedSelections`/`nextModifierId`, which the hash
-      // could not see (task 54). Each field's `reader` produces a foldable value
+      // (R-9.6/R-9.7), the R-10.11 applied-count map and
+      // `modifiers`/`appliedSelections`/`nextModifierId` are all folded. Each field's `reader` produces a foldable value
       // (a projection for the record arrays), folded after the field's name; the
       // map's own declaration order is the fixed fold order.
       const run = world.progression;
@@ -366,8 +364,8 @@ export function stateHash(world: World): bigint {
       continue;
     }
     if (step === "step4-abilities") {
-      // 4 (tail). the run's ability slot arrays (`world.slots`, 04 §1672). R-16.5
-      // names no ability-slot step; 04 §1672 groups the slot arrays with the
+      // 4 (tail). the run's ability slot arrays (`world.slots`, 04 §13). R-16.5
+      // names no ability-slot step; 04 §13 groups the slot arrays with the
       // per-run applied-count map, which is part of step 4's progression, so they
       // fold immediately after it. Folded by walking ABILITY_SLOTS_PLACEMENT, so a
       // field classified `hashed` there cannot be unfolded. Fold in the layout's

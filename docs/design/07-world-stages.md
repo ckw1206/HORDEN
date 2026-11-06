@@ -1,9 +1,9 @@
 # 07 — World and Stages
 
 **Status:** authoritative for the world layer; MVP-complete.
+**Physics:** Rapier (`R-2.9`) is deferred until a milestone needs it (`DECISIONS.md` D-14); no physics engine is installed, and Rapier text below describes the planned design.
 **Owner layer(s):** L1 `content` (map/region/hazard/obstacle definitions are data) + L2 `sim` (`StageSystem`, ground query, hazard ticks, portal logic).
 **Depends on:** `DESIGN-CHARTER.md` (binding), `01-core-rules.md` (authoritative numbers, cited by ID), `docs/horden_spec_and_development_plan_init.md` v1.1 (§11 world, §20.1 MVP scope).
-**Referenced by:** `08-ui-ux.md` (region name, objective text, portal prompt), `09-presentation.md` (lighting/ambience/music/VFX hooks, decoration budget), `10-modules.md` (module map and boundary rules), `11-content-schemas.md` (`RegionDef`/`HazardDef`/`ObstacleDef` schema + validation), `13-performance.md` (static-obstacle grid, decoration draw budget), `14-testing.md` (region-transition and portal-charge tests), `15-roadmap.md` (Phase 4 stage-progression tasks).
 **Rule IDs owned:** none. `01-core-rules.md` owns every number; this document **implements** `R-1.*` (run structure and modes), `R-2.*` (world model and units), `R-13.*` (regions, progression, portals), and the world-facing parts of `R-3.*` (player kinematics against terrain), `R-11.*` (spawn placement and elevation), and `R-12.8` (boss arena mechanics). Every number used here is cited to its owning rule and never restated as a new definition.
 
 ---
@@ -178,7 +178,7 @@ Rejected alternatives:
 
 | Option | Why rejected |
 |---|---|
-| Scene file (R3F `.tsx` scene graph) | Scene graphs are `render`/L4; sim cannot read them without violating charter §2.3. Not deterministic. |
+| Scene file (a `.tsx`/code scene graph) | Scene graphs are `render`/L4; sim cannot read them without violating charter §2.3. Not deterministic. |
 | GLB with an accompanying collider GLB | Duplicate source of truth (visual mesh + collider mesh can drift); no named fields for authority split; collider meshes are non-deterministic tessellations. |
 | GLB as the single source (collision from mesh triangles) | Triangle-accurate collision is slow and non-deterministic across drivers; the rulebook's collision model is AABB + capsule only (`R-2.7`), not mesh. |
 
@@ -724,11 +724,10 @@ R-IDs in `01-core-rules.md` that touch the world but are **owned elsewhere** and
 
 ## Deferred (needs a decision)
 
-**This section is the definition site of every `[DEFAULT — see §Deferred item N]` marker in this document.** Items are numbered as listed and are cited by that number; **the numbering is stable and items are never renumbered or reordered** (`AGENTS.md` §1). This is the same commitment `06-enemies-bosses.md` §Deferred makes for its own markers, and it binds here for the same reason: the **11 markers** in this document (items 1–5, counted by `grep -oE '§Deferred item [0-9]+' docs/design/07-world-stages.md | wc -l`) are **positional**, so renumbering an item silently repoints a citation without touching the citation. It matters most for the re-homing contemplated below — if any of these items is ever promoted to a global `Q-n` entry in `OPEN-QUESTIONS.md`, the global ID is **added alongside** the local number, never substituted for it, because the local number is what the markers resolve against.
+**This section is the definition site of every `[DEFAULT — see §Deferred item N]` marker in this document.** Items are numbered as listed and are cited by that number; **the numbering is stable and items are never renumbered or reordered** (`AGENTS.md` §1). This is the same commitment `06-enemies-bosses.md` §Deferred makes for its own markers, and it binds here for the same reason: the **11 markers** in this document (items 1–5, counted by `grep -oE '§Deferred item [0-9]+' docs/design/07-world-stages.md | wc -l`) are **positional**, so renumbering an item silently repoints a citation without touching the citation.
 
-> **Pointer defect, corrected 2026-10-31.** Items 1–5 were previously marked `[DEFAULT — see OPEN-QUESTIONS Q-W1]` … `Q-W5`, naming a file that does not contain them: `OPEN-QUESTIONS.md` defines only `Q-1`–`Q-16`, and `Q-W1`–`Q-W5` appeared nowhere in the design set outside these citations. The `Q-W*` form also matched neither the charter's `Q-n` convention (`DESIGN-CHARTER.md` §3) nor any bare form, so the reader could neither follow the pointer nor grep the ID. **The decisions themselves were never missing** — they are the items below, each with its default and rationale. Only the pointer was broken, and it now resolves to this section. If any of these should become global rather than document-local, the correct move is to mint a `Q-n` entry in `OPEN-QUESTIONS.md`; that file is owned elsewhere and no ID has been minted for these five.
 
-1. **`PLAYER_ONLY_SURFACE_MAX_DWELL_S` (§4.4).** Introduced here at `20.0` s to bound anti-cheese on an `enemyReachable = false` surface. The MVP never sets the flag false, so the value is inert. Minimal default: `20.0` s; promote to `01-core-rules.md` only if a future region uses the flag. *Decision recorded here; the earlier `Q-W1` pointer was unresolvable and is withdrawn (§Deferred heading note).*
+1. **`PLAYER_ONLY_SURFACE_MAX_DWELL_S` (§4.4).** Introduced here at `20.0` s to bound anti-cheese on an `enemyReachable = false` surface. The MVP never sets the flag false, so the value is inert. Minimal default: `20.0` s; promote to `01-core-rules.md` only if a future region uses the flag.
 2. **`MAX_WALKABLE_SLOPE_DEG` (§5.3).** Introduced at `40°` so both the player capsule (Rapier) and enemy steering can ascend ramps without special logic. Needs a decision if a region wants steeper traversal (would require an enemy climb behavior module). `[DEFAULT — see §Deferred item 2]`
 3. **Summon and heal-globe fate at a region boundary (§9.6).** `R-13.5` lists "alive enemies" as reset but does not name summons or pickups. Minimal default: summons despawn (region-scoped, `R-5.16`) and uncollected heal globes despawn like orbs (`R-18.12` by analogy). Needs a decision if the design wants summons to persist across regions. `[DEFAULT — see §Deferred item 3]`
 4. **Player status-effect persistence across a region boundary (§10.2).** `R-13.5` names "build, level, XP, Essence, cooldowns" as preserved and "alive enemies, hazards, wave index, boss FSM" as reset; it is silent on the player's live status effects. Minimal default: clear all player status instances at the boundary (they originate from the dead region's combat). Needs a decision if DoT builds should carry debuffs forward (unlikely, since the player is the debuffer). `[DEFAULT — see §Deferred item 4]`

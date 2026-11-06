@@ -1,6 +1,6 @@
 /**
  * `R-12.8` / `R-12.12` / `R-12.13` / `R-5.14` — arena mechanics, the summon
- * budget, and the death/reward sequence (`06` §9.5–§9.8; `15` §5 M4's T13).
+ * budget, and the death/reward sequence (`06` §9.5–§9.8; `15` §5 M4's).
  *
  * Three properties get deliberate negative coverage:
  * - **`R-12.8`'s slam erupts exactly once, after its wind-up** — asserted by

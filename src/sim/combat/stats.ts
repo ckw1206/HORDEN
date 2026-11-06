@@ -1,7 +1,7 @@
 /**
  * `sim/combat/stats` — the combat `StatBlock` + `StatModifier` model and its
  * deterministic reassembly (`03-combat.md` §4, `10-modules.md` §3.3's
- * `sim/combat/stats` row; task 21).
+ * `sim/combat/stats` row).
  *
  * Stats are assembled as an **ordered fold** so the float accumulation order is
  * fixed (R-16.4): modifiers are folded in ascending `id`, each percentage pool

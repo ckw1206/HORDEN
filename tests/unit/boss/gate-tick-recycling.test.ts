@@ -1,19 +1,19 @@
 /**
- * Gate-tick regression — **the two bugs of `scratch/gate-hang/DIAGNOSIS.md`,
- * pinned by falsifiers that fail on the shipped (pre-fix) code** (M7.5 gate fix).
+ * Gate-tick regression — **the two gate-tick bugs (SoA highWater blow-up at a recycled
+ * generation; generation-blind boss lookup), pinned by falsifiers that failed on the code as first shipped** (M7.5 gate fix).
  *
  * Both bugs needed the same precondition no unit world had before: an entity
  * handle at **generation ≥ 1** — a recycled slot. Unit worlds allocate gen-0
  * handles where the packed value equals the slot index, so the two defects hid
  * in plain sight (diagnosis §"Why only wave_gate regions at clock expiry"):
  *
- * - **Bug A** (`sim/spawn/boss-materialisation.ts:444`, fixed): rows written at
+ * - **Bug A** (`sim/spawn/boss-materialisation.ts`, fixed): rows written at
  *   the **raw packed handle** stamped `SoAStore.highWater` at `gen·2³² + idx + 1`
  *   (measured 8,589,934,630 on the live tape), so every per-tick SoA sweep
  *   (`rebuildSpatialHash`, `enemiesAlive`) took ~31 s and the gate tick never
- *   finished. The fix is `idx(handle)` — the pattern `spawn-drain.ts:513-514`
+ *   finished. The fix is `idx(handle)` — the pattern `spawn-drain.ts`
  *   already uses.
- * - **Bug B** (`sim/boss/boss-system.ts:279` + `:458`, fixed): the two
+ * - **Bug B** (`sim/boss/boss-system.ts` +, fixed): the two
  *   index-walking sites peeked with `index as EntityHandle`, and `peek` compares
  *   the **full handle** — so a gen ≥ 1 bound encounter was invisible forever:
  *   `encounterLiveFor` false, `bossToStart` true every tick, one ghost boss
@@ -23,8 +23,7 @@
  *
  * **Non-vacuity (AGENTS.md §6), measured on the shipped code at `3587df1`:**
  * - Test 1: `highWater = 8,589,934,630` on the `Enemy` store and one timed
- *   `rebuildSpatialHash` sweep of `31,021 ms` (`scratch/gate-hang/repro-minimal.test.ts`,
- *   `HANG_PROBE=1`, toggle off) — both assertions below fail.
+ *   `rebuildSpatialHash` sweep of `31,021 ms` (a direct-call probe) — both assertions below fail.
  * - Test 2: `bossEncountersFor` returned `0` for a gen-1 bound encounter (same
  *   probe, **both** toggle states) — fails.
  * - Test 3: trace B logged a new `T-PLACE` (alloc + bind + materialise) on each
@@ -105,7 +104,7 @@ function boundHandles(h: SimHarness): EntityHandle[] {
   return out;
 }
 
-describe("gate-tick recycling regression (M7.5 gate fix, scratch/gate-hang DIAGNOSIS)", () => {
+describe("gate-tick recycling regression (M7.5 gate fix)", () => {
   it("falsifier 1 (Bug A): materialising at gen ≥ 1 keeps SoA highWater bounded and one sweep millisecond-order", () => {
     const h = liveSim();
     h.step(1);

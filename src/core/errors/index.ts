@@ -34,7 +34,7 @@ export class ContentValidationError extends Error {
 
 /**
  * A simulation invariant was violated (e.g. an illegal FSM transition,
- * `14` §342). The sim assumes valid input, so reaching this is a defect in the
+ * `14` §4). The sim assumes valid input, so reaching this is a defect in the
  * caller or the rulebook, not bad content.
  */
 export class SimInvariantError extends Error {

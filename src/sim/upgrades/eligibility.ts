@@ -24,7 +24,7 @@ import type { AppliedUpgradeCount } from "../progression/run-progression";
 
 /**
  * One upgrade's per-run applied count (`R-10.11`'s `appliedCount` map entry).
- * Declared with the run state (`sim/progression/run-progression`, task 48) and
+ * Declared with the run state (`sim/progression/run-progression`) and
  * re-exported here so `@/sim/upgrades` remains the consumer-facing name.
  */
 export type { AppliedUpgradeCount } from "../progression/run-progression";
@@ -63,7 +63,7 @@ export interface OfferInput {
   /**
    * The `fortune` stat (`R-10.4`), default 0. Optional because `OfferInput`'s
    * other fields are all `R-10.6` inputs and a caller that generates a screen
-   * without fortune (T44's tests, or a future default) may omit it; `05` §5.4
+   * without fortune ('s tests, or a future default) may omit it; `05` §5.4
    * owns the stat's computation and T45 supplies it.
    */
   readonly fortune?: number;

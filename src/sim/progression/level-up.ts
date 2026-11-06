@@ -21,18 +21,18 @@
  * special case").
  *
  * **What this module does not own.** The offer generation is `R-9.9` and lives in
- * `sim/upgrades` (T44); this FSM calls it through {@link LevelUpContext.generateOffers}
+ * `sim/upgrades`; this FSM calls it through {@link LevelUpContext.generateOffers}
  * at the end of grace (`05` §3.3) rather than re-implementing the draw. The
  * per-category mutation is `R-10.11` (`sim/upgrades/apply`), reached through
  * {@link LevelUpContext.applySelection}. This keeps the rules at one owner each.
  *
- * **The selection source (task 51).** No input path reaches this FSM yet — the
+ * **The selection source.** No input path reaches this FSM yet — the
  * L3 input service and `R-9.10`'s reroll/banish/skip are later milestones. The
  * seam is therefore explicit and named: {@link RunProgression.pendingLevelUpSelection}
  * is written by `deliverLevelUpSelection` (`run-progression.ts`) and read here at
  * `LU_APPLY`. That is a stated, tested contract, not a fabricated input system.
  *
- * **`applySelection` is required, not optional (task 51).** An optional hook
+ * **`applySelection` is required, not optional.** An optional hook
  * with a `?.` call site cannot fail; its absence is a silent no-op. Required, a
  * context that omits it does not compile. The legitimate `R-9.13` discard is
  * modelled as a {@link LevelUpSelection} case the caller must handle, so
@@ -60,7 +60,7 @@ export type SessionPhase =
  * two rule owners it calls (offer generation and application). Injected so the
  * transitions are testable without a `Sim`.
  *
- * **Both rule hooks are REQUIRED (task 51).** An optional hook with a `?.` call
+ * **Both rule hooks are REQUIRED.** An optional hook with a `?.` call
  * site cannot fail: a context that omits it compiles and the omission is a
  * silent no-op — which is exactly how `LU_APPLY` stopped applying upgrades
  * (M3's gate-condition-2 defect). A missing member here is now a compile error,

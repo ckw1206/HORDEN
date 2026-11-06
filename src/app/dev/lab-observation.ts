@@ -9,9 +9,8 @@
  * lab's **measured numbers** as plain, serialisable data. It owns no rendering
  * and no rule: it prints what the sim produced.
  *
- * **Why it exists.** Defect 1 of the T30 review: `pnpm feel` launched a blocking
- * dev server, so the labs could not exit 0 and could not be evidence a reader
- * re-runs. The numbers a feel-check exists to show must be *printed*, and they
+ * **Why it exists.** `pnpm feel` must exit 0 and be evidence a reader can
+ * re-run, which a blocking dev server cannot be. The numbers a feel-check exists to show must be *printed*, and they
  * must come from the real sim, not a hand-written summary. The browser mount
  * (`feel-harness.ts`) renders the same sim; this module is the non-DOM path that
  * `pnpm feel` prints and exits 0 on.
@@ -48,7 +47,7 @@ export interface LabStackObservation {
 export interface LabPeriodicTick {
   readonly kind: EffectKind;
   readonly tick: number;
-  /** Who received it — the container's owner (`R-8.5`; T29's fix, finding 92-1). */
+  /** Who received it — the container's owner (`R-8.5`). */
   readonly targetIndex: number;
   /** Damage the tick dealt. */
   readonly amount: number;

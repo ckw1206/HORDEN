@@ -1,14 +1,14 @@
 /**
- * `tests/unit/sim/hash/hashed-reachability` — task 50's **check** for the defect
- * class that produced three M3 tasks (48, 49, 50): *state the design requires in
- * the hash, held in a side channel the hash cannot see.*
+ * `tests/unit/sim/hash/hashed-reachability` — the check for the defect
+ * class *state the design requires in the hash, held in a side channel the hash
+ * cannot see.*
  *
  * **The class, and why a check was needed.** `02` §4.4 declares the component
  * stores and `02` §7.4.1 marks which are `=hashed`; `stateHash` folds them by
  * walking `HASH_STORE_ORDER` and reading `world.stores.byName`. Three times the
  * design-mandated state existed but not where the fold looks — a run's
- * progression in a `WeakMap` (T48), the ability slots in a `WeakMap` (T49), the
- * summons in a handle-keyed registry (T50). Each was found by hand, one per task.
+ * progression in a `WeakMap`, the ability slots in a `WeakMap`, the
+ * summons in a handle-keyed registry. Each was found by hand, one per task.
  * This file makes the *next* one fail a test (and, where possible, the compiler).
  *
  * **Two layers, because they catch different mutations.**
@@ -90,7 +90,7 @@ function designHashedStoreNames(): string[] {
   return [...stores.entries()].filter(([, fields]) => fields.length > 0).map(([name]) => name);
 }
 
-describe("R-16.5: every =hashed store the design names is fold-reachable (task 50)", () => {
+describe("R-16.5: every =hashed store the design names is fold-reachable", () => {
   it("R-16.5: the built-store registration compiles only when every built store is fold-ordered", () => {
     // The compile-time witness. `BUILT_STORES_ARE_FOLD_ORDERED` is typed `true`
     // only while every key of M2_STORE_KEYING is in HashStoreName; the type
@@ -104,7 +104,7 @@ describe("R-16.5: every =hashed store the design names is fold-reachable (task 5
   it("R-16.5: every store the world builds is fold-ordered and present in stores.byName", () => {
     // The runtime half of the compile check, against a real world: a store the
     // world publishes but the fold never visits is a hash blind spot. `Summon`
-    // is asserted explicitly because it is task 50's subject.
+    // is asserted explicitly because it is the store most easily held off to the side.
     const world = freshWorld();
     for (const name of Object.keys(M2_STORE_KEYING)) {
       expect(FOLD_ORDER, `${name} is built but not in HASH_STORE_ORDER`).toContain(name);

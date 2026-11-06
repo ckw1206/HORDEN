@@ -3,7 +3,7 @@
  * evidence (`15` §11.5's "JSON half … tape id, seed, `14` checkpoint hashes";
  * `14` §15.5; `14` line 979's every-60-ticks default).
  *
- * **What this proves.** Each committed `docs/evidence/M2/M2-<lab>-lab.json`
+ * **What this proves.** Each committed `tests/fixtures/evidence/M2-<lab>-lab.json`
  * records a `tapeId`, a `seed` and the `R-16.5` state hash at every checkpoint.
  * This test **rebuilds the lab world from the recorded tape**, replays it, and
  * asserts the recomputed hash at each recorded tick **equals** the recorded value.
@@ -40,9 +40,9 @@ function tapeUrl(lab: Lab): URL {
   return new URL(`../fixtures/replays/M2-${lab}-lab.tape.json`, import.meta.url);
 }
 
-/** The committed recording `pnpm feel --lab <lab>` wrote beside the PNG. */
+/** The committed recording (`FEEL_EVIDENCE_DIR=tests/fixtures/evidence pnpm feel --lab <lab>` regenerates it). */
 function evidenceUrl(lab: Lab): URL {
-  return new URL(`../../docs/evidence/M2/M2-${lab}-lab.json`, import.meta.url);
+  return new URL(`../fixtures/evidence/M2-${lab}-lab.json`, import.meta.url);
 }
 
 describe("M2 lab recording — the committed JSON re-derives from its own tape", () => {
@@ -113,11 +113,9 @@ describe("M2 lab recording — the committed JSON re-derives from its own tape",
     expect(replayedOther.checkpoints[0]!.hash).not.toBe(recorded.checkpoints[0]!.hash);
   });
 
-  // M7 re-review N4. `revisionNote` is provenance: it records *why* these digests
-  // differ from the ones committed before them. It was deleted once already by a
-  // regeneration that had no field to carry it (closing review F4), and the fix for
-  // that left the class open — a run without `--revision-note` still wrote `null`
-  // over a note sitting on disk, and no test noticed.
+  // `revisionNote` is provenance: it records *why* these digests differ from the
+  // ones committed before them. A regeneration run without `--revision-note`
+  // could write `null` over a note sitting on disk.
   //
   // This asserts the committed evidence still CARRIES a note, so a silent deletion
   // shows up as a failure rather than as an unexplained digest change. It cannot

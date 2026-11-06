@@ -1,16 +1,15 @@
 /**
  * `tests/determinism/combat-state-hash` — the decisive D3 check: does a **combat
  * state change made through the public `stepSimulation`** move the `R-16.5`
- * hash? (task 28; `02` §7.4's "a store that affects a future tick but is not
+ * hash? (`02` §7.4's "a store that affects a future tick but is not
  * hashed lets two runs diverge while the replay test still passes".)
  *
- * **What this test closes.** Before task 28 the combat systems held health in
- * per-`World` `WeakMap`s and `world.stores.byName` was constructed empty, so the
- * fold iterated `HASH_STORE_ORDER` and found nothing: `stateHash` folded only the
- * tick, run state and RNG. Two runs could diverge in any combat store and the
- * hash would not notice. This test drives damage through the public step and
+ * **What this test guards.** Combat stores live in `world.stores.byName`, which
+ * the fold reads via `HASH_STORE_ORDER`; if they were held elsewhere `stateHash`
+ * would fold only the tick, run state and RNG, and two runs could diverge in any
+ * combat store without the hash noticing. This test drives damage through the public step and
  * asserts the hash differs from **the same world undamaged at the same tick** —
- * red before task 28, green after.
+ * red if the stores are not folded.
  *
  * **Why the comparison holds the tick constant.** Two different ticks always hash
  * differently (step 1 folds `tick`), so a before/after-hash comparison across a
@@ -68,7 +67,7 @@ function plainInstance(targetHandle: number, baseDamage: number) {
   return instance;
 }
 
-describe("determinism gate — a combat state change through stepSimulation moves the R-16.5 hash (task 28, D3)", () => {
+describe("determinism gate — a combat state change through stepSimulation moves the R-16.5 hash", () => {
   it("a damaged world and an undamaged world at the same tick hash differently", () => {
     // Same seed, same input, one tick. The treated entity takes 40 damage
     // through the public step; the control entity does not. If the fold skipped
@@ -108,11 +107,10 @@ describe("determinism gate — a combat state change through stepSimulation move
   });
 
   it("removing Health from byName THROWS — a built store cannot be silently unfolded", () => {
-    // Non-vacuity, strengthened by M5-T8 (F1). This test previously asserted
-    // that deleting `Health` *changed the digest*, which held only because the
-    // fold skipped a store it could not find — the same silent-skip defect F1 is
-    // about, asserted as if it were a feature. `Health` is classified `"built"`
-    // in `STORE_STATUS`, so the fold now refuses to produce a hash that omits it:
+    // Non-vacuity. A fold that silently skipped a missing store would make
+    // deleting `Health` merely *change the digest*, which is not a feature.
+    // `Health` is classified `"built"` in `STORE_STATUS`, so the fold refuses to
+    // produce a hash that omits it:
     // a hash covering less than it claims is worse than no hash.
     const { harness } = simWithTarget(100);
 
@@ -122,7 +120,7 @@ describe("determinism gate — a combat state change through stepSimulation move
     expect(() => stateHash(harness.sim.world)).toThrowError(/classified "built" in STORE_STATUS/);
   });
 
-  it("a differing dyingUntilTick hashes differently — Health hashes all fields (finding 91-2)", () => {
+  it("a differing dyingUntilTick hashes differently — Health hashes all fields", () => {
     // Two worlds identical except the death clock. `isDying`/`deathWindowElapsed`
     // read `dyingUntilTick` every tick, so a divergence here changes a future
     // tick — exactly what R-16.5 must catch (`02` line 412). Before the fix the
@@ -134,7 +132,7 @@ describe("determinism gate — a combat state change through stepSimulation move
     expect(stateHash(a.harness.sim.world)).not.toBe(stateHash(b.harness.sim.world));
   });
 
-  it("a differing invulnerableUntilTick hashes differently — Health hashes all fields (finding 91-2)", () => {
+  it("a differing invulnerableUntilTick hashes differently — Health hashes all fields", () => {
     const a = simWithTarget(100);
     const b = simWithTarget(100);
     healthStoreFor(a.harness.sim.world).recordFor(a.target).invulnerableUntilTick = 30;
@@ -144,12 +142,10 @@ describe("determinism gate — a combat state change through stepSimulation move
 
   it("the foldable store set is exactly the stores STORE_STATUS calls built", () => {
     // The `R-16.5` fold reads a store only if it exposes `{ slots(), get() }`
-    // (`asHashableStore`). M5-T8 (F1) replaced the previous hardcoded list
-    // (`["Health", "Summon"]`) with a comparison against
-    // `sim/hash/store-construction`'s register, because a hardcoded list is a
-    // second declaration site that drifts: it did not know about `Boss` and could
-    // not tell a *newly built* store from a *silently skipped* one — the exact
-    // defect F1 is about.
+    // (`asHashableStore`). The comparison is against
+    // `sim/hash/store-construction`'s register rather than a hardcoded list,
+    // because a hardcoded list is a second declaration site that drifts and could
+    // not tell a *newly built* store from a *silently skipped* one.
     //
     // The assertion is two-directional, so it fails if the set changes either way:
     // every store the register calls `"built"` must expose the fold surface, and

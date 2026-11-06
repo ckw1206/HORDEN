@@ -1,7 +1,7 @@
 /**
  * `sim/combat/status` — the status-effect container: apply, stacking, tick and
  * expire (`03-combat.md` §9, `10-modules.md` §3.2's `sim/combat/status` row,
- * §8 R3; task 24, `R-8.1`–`R-8.11`).
+ * §8 R3; `R-8.1`–`R-8.11`).
  *
  * **What this module owns.** One `StatusContainer` per entity holds at most
  * `STATUS_MAX_INSTANCES = 12` live instances across all kinds (`R-8.1`) in a
@@ -119,7 +119,7 @@ export class StatusContainer {
    * One reusable `StatusTickArgs` for this container, allocated once and
    * rewritten per due instance in `tick`. `dealDamage` is a stable closure that
    * reads `tickHooks`, so a periodic tick allocates neither the args object nor
-   * a closure. The `targetHandle` is the container's owner (finding 92-1).
+   * a closure. The `targetHandle` is the container's owner.
    */
   private readonly tickScratch: { -readonly [K in keyof StatusTickArgs]: StatusTickArgs[K] };
 

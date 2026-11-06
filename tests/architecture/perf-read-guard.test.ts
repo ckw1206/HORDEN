@@ -3,15 +3,15 @@ import { COMPILER_TEST_TIMEOUT_MS, compileEvasion, type Evasion } from "./perf-r
 
 /**
  * The `PerfCounters` write-only rule, enforced **structurally** (`13` §11.2/§11.4,
- * `R-16.3`; `AGENTS.md` §3). T34 Fix 3 replaced the syntactic scan — which two
- * reviewers independently evaded — with a type-level guarantee: `Sim.perf` is a
+ * `R-16.3`; `AGENTS.md` §3). A type-level guarantee replaces a syntactic scan, which
+ * is easy to evade: `Sim.perf` is a
  * {@link import("@/core/perf").PerfCounterSink}, whose only members are
  * `void`-returning set methods. No expression over a sink yields a counter value,
  * so a read cannot be written at all.
  *
  * **This test drives the real compiler.** Each named evasion is compiled as a
  * module importing the real `@/core/perf` and `@/sim` types; the assertion is
- * `tsc`'s verdict, not a regex. The six evasions the reviewers named, plus a
+ * `tsc`'s verdict, not a regex. The six named evasions, plus a
  * legal-write control proving the check is not over-broad, are all here.
  */
 const SIX_EVASIONS: readonly Evasion[] = [

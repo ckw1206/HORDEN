@@ -10,10 +10,9 @@
  * in {@link stepOrbMagnetAndPickup} rather than left to a caller.
  *
  * **Position.** These helpers take explicit positions rather than reading a
- * `Transform` store, because the world's `Transform` store and the player entity
- * are later tasks and are outside this task's write scope. The progression state
+ * `Transform` store, so the rule stays pure. The progression state
  * (`./run-progression`) holds the orb list and the player position; this module
- * owns only the pure rule. Raised as a concern in the task report.
+ * owns only the pure rule.
  *
  * Determinism (`AGENTS.md` §4): plain float arithmetic, no transcendental, no
  * allocation on the hot path, no key-order dependence.
@@ -33,7 +32,7 @@ export type MagnetState = "idle" | "pulled";
 
 /**
  * The mutable runtime state of one orb (`05` §2.1's `OrbComponent` plus the
- * position this task holds as interim state). `value` is fixed at spawn.
+ * position this module holds). `value` is fixed at spawn.
  */
 export interface OrbState {
   /** XP awarded on collection (`R-9.1`), fixed at spawn. */

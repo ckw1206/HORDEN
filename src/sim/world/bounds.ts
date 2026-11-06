@@ -11,17 +11,15 @@
  * same clamp (read this before "de-duplicating" it).** `10-modules.md` §3.2 sites
  * the `clampToBounds` export at **`sim/world/bounds`** — that row is the
  * authoritative module/path/export table and this file is what conforms to it.
- * `sim/combat/collision.ts` (M2/T23) predates this table row and carries a
+ * `sim/combat/collision.ts` (M2/) predates this table row and carries a
  * same-named function. The two are **behaviourally identical by construction**
  * (same margin formula, same degenerate collapse, same `y`-untouched contract) and
  * are kept so deliberately, for the reason `06`/`10` give for the `sim/spawn`
  * precedent already in this repo: `AGENTS.md` §3 forbids a module reaching a
  * sibling's leaf file, and `sim/world` must not import `sim/combat`'s internals.
- * Consolidating on one declaration is a change to `sim/combat/**` (a file outside
- * this task's write scope) plus a `sim/index.ts` re-export — both owned elsewhere.
- * **The duplication is therefore reported, not silently resolved:** see this
- * task's report to the coordinator, which raises it as an open seam for the
- * milestone owner rather than editing a sibling module's file.
+ * Consolidating on one declaration is a change to `sim/combat/**` plus a
+ * `sim/index.ts` re-export — both owned elsewhere. **The duplication is an open
+ * seam**, not something to resolve by editing a sibling module's file.
  *
  * **Determinism (`AGENTS.md` §4).** Comparisons, `Math.min`/`Math.max` and
  * `clamp` only — no randomness, no wall-clock, no `Array.sort`, no transcendental.

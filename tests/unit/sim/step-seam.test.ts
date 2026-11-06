@@ -1,13 +1,12 @@
 /**
  * `tests/unit/sim/step-seam` — does the **public** step entry point actually run
- * the simulation? (M2 defect D2, task 27; `AGENTS.md` §4/§6 "vacuity defect",
+ * the simulation? (`AGENTS.md` §4/§6 "vacuity defect",
  * `15` §5's "`stepSimulation` is the only public step entry point".)
  *
- * Before task 27 `stepSimulation` advanced the tick counter and the run timer
- * and nothing else: `REGISTRY.run` had **zero production callers**, so the seven
- * registered systems were unreachable from anything that runs the game. Deleting
- * all seven still left the suite green except the combat unit tests. These tests
- * close that hole by driving combat through `stepSimulation` alone and asserting
+ * If `stepSimulation` only advanced the tick counter and the run timer,
+ * `REGISTRY.run` would have **zero production callers** and the registered
+ * systems would be unreachable from anything that runs the game. These tests
+ * guard that by driving combat through `stepSimulation` alone and asserting
  * its visible effects.
  *
  * Every test here calls the public `stepSimulation` (`@/sim`) — never
@@ -51,7 +50,7 @@ function plainInstance(targetHandle: number, baseDamage: number) {
   return instance;
 }
 
-describe("stepSimulation runs the registered systems (D2 seam, task 27)", () => {
+describe("stepSimulation runs the registered systems (D2 seam)", () => {
   it("R-2.11: the public step drains the damage queue — the systems actually run", () => {
     const harness = simForSeam();
     const instance = plainInstance(2, 30);

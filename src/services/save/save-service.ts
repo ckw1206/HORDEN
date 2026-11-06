@@ -1,87 +1,71 @@
 /**
  * `services/save/save-service.ts` — the single save writer (R-18.8,
- * `01-core-rules.md:1116`; §8.4 `12-save.md:949-955`: "the sole opener of the
+ * `01-core-rules.md`; §8.4 `12-save.md`: "the sole opener of the
  * profile*, settings* and characters* stores … Every write — T1–T5 — goes
  * through its queue"). L3; imports downward only: `core/events` (types +
  * lane-D literals), `content/registry` (the running fingerprint + id
  * resolution — §6.6's registry pass is explicitly a save-layer consumer,
- * `12-save.md:741`), and this layer's own modules (envelope / canonical /
+ * `12-save.md`), and this layer's own modules (envelope / canonical /
  * integrity / defaults / validate / migrations / settle / meta / storage /
  * quarantine). No `sim` runtime import: `RunResult` arrives as a TYPE only
- * (IR-3a; §13.1 `12-save.md:1189` "No test imports `sim` runtime values").
+ * (IR-3a; §13.1 `12-save.md` "No test imports `sim` runtime values").
  *
- * **Load (§7.1 `12-save.md:823-843`)** — the ordered pipeline: read → quiet
+ * **Load (§7.1 `12-save.md`)** — the ordered pipeline: read → quiet
  * parse → integrity → version detect → migrate (in memory) → §6.6 registry-id
  * + §6.6.1 key passes → validate → repair → hand to app (+ write-back only
- * when the pipeline changed the document, step 7 `:832`). A clean load writes
- * NOTHING (§6.8 `12-save.md:783-789`, "Defaults are read, never written") and
- * emits NOTHING (lane-D is commit-completion-only, §3.5 step 7 `:350`); both
+ * when the pipeline changed the document, step 7). A clean load writes
+ * NOTHING (§6.8 `12-save.md`, "Defaults are read, never written") and
+ * emits NOTHING (lane-D is commit-completion-only, §3.5 step 7); both
  * are asserted in `tests/save/service/`.
  *
- * **F-classes (§7.3 `12-save.md:847-854`)** map onto my T2 modules 1:1:
+ * **F-classes (§7.3 `12-save.md`)** map onto my T2 modules 1:1:
  * `parseEnvelope` failure / integrity mismatch / validator `reject` → F2
  * (backup fallback, then F6); `planSteps` `newer-than-build` → F4;
  * `chain-gap` or a step THROW → F5; absent record or a failed read (§7.1
- * step 1 `:825` "treat as F1") → F1. Quarantine reasons live in
+ * step 1 "treat as F1") → F1. Quarantine reasons live in
  * `quarantine.ts` with their doc-line audit. Write-back after migration or
- * repair is T4 (`12-save.md:904`); integrity is recomputed INSIDE the write
- * transaction (§8.3 `12-save.md:944`).
+ * repair is T4 (`12-save.md`); integrity is recomputed INSIDE the write
+ * transaction (§8.3 `12-save.md`).
  *
  * **Writes (§8)** — T1 settle / T2 purchase immediate, T3 settings debounced
- * 400 ms (§8.2 `:929`), T4 load write-back; T5 fires zero times in the MVP
- * path (§8.1.1 `:917` — no code path here mutates D8 outside a settle, and
- * none exists: see the D8 note below). One serial mutex per store (§8.4
- * `:952` "at most one transaction is open"); a write coalesces ONLY while
- * still queued-unstarted (§8.2 merge `:931-933`), never onto a running
+ * 400 ms (§8.2), T4 load write-back; T5 is the guest settle
+ * (`settleCharacterRank`; see the D8 note below). One serial mutex per store
+ * (§8.4 "at most one transaction is open"); a write coalesces ONLY while
+ * still queued-unstarted (§8.2 merge), never onto a running
  * transaction. A failed write restores the cache from the last-committed
- * snapshot and re-reads to confirm (§8.4 `:955`); aborted ⇒ no emission, and
+ * snapshot and re-reads to confirm (§8.4); aborted ⇒ no emission, and
  * because the rollback also restores `lastSettledRunId`, a re-delivered settle
  * of the same run re-applies cleanly — the §11.3 "banked zero times, never
  * twice" invariant.
  *
- * **D8 in MVP (`[coordinator ruling 2026-01-05 dispatch]` + E-12.1).**
- * §8.1's T1 row names a `characters[charId]` write riding the settle, but the
- * tier's numbers are un-minted (E-12.1 `12-save.md:601` — "The tier's numbers
- * and thresholds, if they need an ID, are `01`'s to mint") and 05 §18.2-12-4
- * forbids any new write trigger. Computing a CharacterDoc fold would invent
- * rulebook numbers (AGENTS §1 forbids), so per the dispatch: this service
- * NEVER writes `characters` from a gameplay event — `getCharacter(id)` runs
- * the §7.1 steps 2–6 scoped to one record (S6.10 `12-save.md:803-816`, one
- * bad character never touches the profile) and defaults read-only. The only
- * D8 writes are the §9.6/§6.10 RECOVERY writes (F6-scoped default after both
- * slots are quarantined; §7.1 step-9 T4 write-back of an entry that validated
- * `repaired`) and the §6.6.1 key-pass deletes — all bytes-preserving (the
- * rejected bytes always land in `quarantine` first, `12-save.md:1022`).
- * A T5-era character write path is E-12.1-blocked and NOT faked (§5 no fake
- * functionality).
+ * **D8 (the character rank lane).** §8.1's T1 row names a `characters[charId]`
+ * write riding the settle, but the tier's numbers are un-minted (E-12.1 in
+ * `12-save.md` — "The tier's numbers and thresholds, if they need an ID, are
+ * `01`'s to mint") and `05` forbids any new write trigger. Computing a tier
+ * would invent rulebook numbers (AGENTS §1 forbids), so no code here computes a
+ * tier crossing: {@link settleCharacterRank} carries `tier` from the record it
+ * read and never invents one. `getCharacter(id)` runs the §7.1 steps 2–6 scoped
+ * to one record (one bad character never touches the profile) and defaults
+ * read-only. The D8 writes are the §9.6/§6.10 RECOVERY writes (F6-scoped
+ * default after both slots are quarantined; §7.1 step-9 T4 write-back of an
+ * entry that validated `repaired`), the §6.6.1 key-pass deletes — all
+ * bytes-preserving (the rejected bytes always land in `quarantine` first,
+ * `12-save.md`) — and the guest run's settle, {@link settleCharacterRank}.
  *
- * > **Revision note (2026-11-05, owner decision O-2; M8.1 mount gap).** The
- * > paragraph above stands as to **tier**: no threshold is minted (E-12.1), so
- * > nothing here computes a tier crossing — {@link settleCharacterRank} carries
- * > `tier` from the record it read and never invents one. It no longer stands
- * > as to **there being no character write path at all**: owner decision O-2
- * > (`12` §8.1's T6 row and §8.1.2 clauses 1–2 — "a settle that writes D8 with
- * > no account-profile change is exactly §8.1.1's **T5-alone** case"; "the rank
- * > lane persists without conversion") makes a D8-only write part of the normal
- * > flow, the guest run's settle. §8.1.2 says that write "rides today's
- * > T1-D8-portion write path"; measured at this revision **no such path existed**
- * > (the paragraph above is why it was deliberately not built), so
- * > {@link settleCharacterRank} is the minimal T5-shaped port that makes
- * > clauses 1–2 testable, recorded as the mount gap it is in
- * > `docs/evidence/M8.1/MOUNT-RUN.md` §4 together with the two escalations it
- * > inherits (§8.1.2's "today's write path" wording, and F-7's key-naming
- * > carve-out: the caller names `charId` because `RunResult` carries none —
- * > `settle.ts`'s D8 note, INTAKE F-7, 05 Deferred Q-5.O). O-2 adds no trigger
- * > (§8.1.1's case table already named this row) and touches no account byte:
- * > the method writes `characters[charId]` only, **emits nothing** (O-2: "a
- * > guest settle emits nothing"), and never moves `lastSettledRunId` (O-2: "if
- * > it did, T6 would be a no-op for every run").
+ * **The guest settle (`12-save.md` §8.1.2 clauses 1–2).** A settle that writes
+ * D8 with no account-profile change is §8.1.1's **T5-alone** case: the rank lane
+ * persists without conversion. {@link settleCharacterRank} is that
+ * `characters[charId]`-only write. It touches no account byte, **emits
+ * nothing** (§8.1.2: "a guest settle emits nothing"), and never moves
+ * `lastSettledRunId` (if it did, T6 would be a no-op for every run). The caller
+ * names `charId` because `RunResult` carries none (`settle.ts`'s D8 note, `05`
+ * Deferred Q-5.O).
  *
  * **Silences taken minimally (all escalated in the report):** settings/
- * character records get no migration chain (§10.1 `:1037` says "its own
+ * character records get no migration chain (§10.1 says "its own
  * (usually empty) chain" — an empty chain turns any older record into §7.3
  * F5's "no step bridges the gap"); F4/F5 never overwrite `profile`
- * (§6.4 `:656` "byte-for-byte untouched"), so §9.3's "fresh profile is
+ * (§6.4 "byte-for-byte untouched"), so §9.3's "fresh profile is
  * written … only after the quarantine copy is committed" sequence is applied
  * literally only to F6 (where both slots are quarantined copies and
  * overwrite-then-default is the class outcome); F1 with an ABSENT record is
@@ -89,7 +73,7 @@
  * observationally identical at L3 (§8.6), and a spurious "Starting a new
  * profile." on a true first launch would violate the same table row;
  * `contentVersion` is stamped from the running registry ONLY on a record
- * that never had one (fresh) — carried verbatim otherwise (§6.5 `:716`).
+ * that never had one (fresh) — carried verbatim otherwise (§6.5).
  */
 
 import type { GameEvent, Unsubscribe } from "@/core/events";
@@ -134,12 +118,12 @@ import {
 /* ------------------------------------------------------------------ *
  * lane-D channel (02 §8.1.1 via core/contracts: "Lane D is emitted by  *
  * services/save directly and does not use this sink", core/contracts   *
- * EventSink header; core/events LANE_D_EVENTS :184-187 is the owner's  *
+ * EventSink header; core/events LANE_D_EVENTS is the owner's  *
  * list of exactly these three kinds — pinned against the union below   *
  * by tests/save/service/lane-d.test.ts)                               *
  * ------------------------------------------------------------------ */
 
-/** The three lane-D kinds, `core/events/index.ts:184-187`. */
+/** The three lane-D kinds, `core/events/index.ts`. */
 export type LaneDEventKind = "RunResultCommitted" | "MetaUpgradePurchased" | "CreatureUnlocked";
 
 /* ------------------------------------------------------------------ *
@@ -148,7 +132,7 @@ export type LaneDEventKind = "RunResultCommitted" | "MetaUpgradePurchased" | "Cr
 
 /**
  * The running-registry existence checks §6.6.2-§6.6.3 require ("each
- * remaining id is resolved against the running registry", `12-save.md:741`).
+ * remaining id is resolved against the running registry", `12-save.md`).
  * The creature/meta/stage/character registries do not exist in the tree yet
  * (content today registers abilities/evolutions/upgrades only), so the
  * resolver is INJECTED: with no resolver the pass is identity, because
@@ -165,7 +149,7 @@ export interface SaveContentResolver {
   hasCharacterId(id: string): boolean;
 }
 
-/** `services/save/content-migration.ts`'s declared shape (§6.6 `:733-736`). */
+/** `services/save/content-migration.ts`'s declared shape (§6.6). */
 export interface ContentIdMigration {
   readonly fromId: string;
   readonly toId: string;
@@ -173,9 +157,9 @@ export interface ContentIdMigration {
 }
 
 /**
- * EMPTY in MVP (S6.6 `12-save.md:736` — "EMPTY in MVP"). `content-migration.ts`
- * is not this task's file; the chain's consumer here treats the table as the
- * constructor option it must stay (data, not logic — `:733`).
+ * EMPTY in MVP (S6.6 `12-save.md` — "EMPTY in MVP"). `content-migration.ts`
+ * is owned by another module; the chain's consumer here treats the table as the
+ * constructor option it must stay (data, not logic — `12-save.md` §6.6).
  */
 export const CONTENT_ID_MIGRATIONS: readonly ContentIdMigration[] = [];
 
@@ -183,7 +167,7 @@ export const CONTENT_ID_MIGRATIONS: readonly ContentIdMigration[] = [];
  * public outcome shapes                                                *
  * ------------------------------------------------------------------ */
 
-/** §11.1 `:1099` — the guarded no-op returns `{ alreadySettled: true }`; a commit returns the §3.5 step-7 shape. */
+/** §11.1 — the guarded no-op returns `{ alreadySettled: true }`; a commit returns the §3.5 step-7 shape. */
 export type SettleResult =
   | {
       readonly alreadySettled: false;
@@ -195,8 +179,7 @@ export type SettleResult =
 
 /**
  * The result of {@link SaveService.settleCharacterRank} — the T5 D8-only write
- * (`12-save.md` §8.1's T5 row, §8.1.1's case table, §8.1.2 clauses 1–2; owner
- * decision O-2, 2026-11-05).
+ * (`12-save.md` §8.1's T5 row, §8.1.1's case table, §8.1.2 clauses 1–2).
  *
  * `written` names what the caller can treat as durable: the promise resolves
  * only after `runTx` resolved, and `runTx` resolves only after `tx.done`
@@ -204,7 +187,7 @@ export type SettleResult =
  * `written: false` with `reason: "unchanged"` is the no-op arm — the record on
  * disk already holds these values, and a durable write is an event, not a
  * ceremony (§8.1's "a durable write happens on exactly six events").
- * `written: false` with `reason: "rejected"` is the §7.4 `:874` arm: the
+ * `written: false` with `reason: "rejected"` is the §7.4 arm: the
  * document is structurally not a `CharacterDoc`, so nothing was written.
  * `written: false` with `reason: "store-unavailable"` is the honest base-read
  * arm: `getCharacter` swallows a store READ failure into `F1-fresh` +
@@ -221,7 +204,7 @@ export type SettleResult =
  * path the D8 write rides the account settle's `lastSettledRunId` guard. A
  * guest settle has no account write to ride, so the guard cannot cover it
  * (§8.1.2 leaves it that way); the caller fires it once per run and
- * `docs/evidence/M8.1/MOUNT-RUN.md` §4 records that the fold the lab uses is
+ * the fold the lab uses is
  * idempotent by construction (max-folds only) precisely because no durable
  * per-run key exists in D8 to hold one.
  */
@@ -241,7 +224,7 @@ export type CharacterRankWrite =
       readonly detail: string;
     };
 
-/** The §7.1/§7.3 load outcome, machine-readable (the player-facing lines are `notice`, verbatim §7.3/§9.6 strings; the SURFACE is `08`'s — H-12.a, `12-save.md:1303`). */
+/** The §7.1/§7.3 load outcome, machine-readable (the player-facing lines are `notice`, verbatim §7.3/§9.6 strings; the SURFACE is `08`'s — H-12.a, `12-save.md`). */
 export type LoadOutcome =
   | { readonly class: "loaded"; readonly notice: null; readonly writeBack: false }
   | {
@@ -282,7 +265,7 @@ export type LoadOutcome =
       readonly notice: string | null;
       readonly writeBack: false;
     }
-  // Profile F6 WRITES the fresh default (§9.3 :1022); settings F6 reads the
+  // Profile F6 WRITES the fresh default (§9.3); settings F6 reads the
   // default without writing (module-header silence note) — hence boolean.
   | { readonly class: "F6-fresh"; readonly notice: string | null; readonly writeBack: boolean };
 
@@ -293,26 +276,26 @@ export interface LoadResult<T> {
 }
 
 /**
- * `10` §11 `:1448-1451`'s three members — the owner-approved boundary
+ * `10` §11's three members — the owner-approved boundary
  * (coordinator ruling 2026-11-04). It lives HERE, not in `core/contracts`,
  * because its signatures name `ProfileDoc` (L3) and `RunResult` (L2) and
  * core imports NOTHING from above L0 (core/contracts header records exactly
  * this and defers the boundary; the one appended comment line there points
  * here). `Profile` in `10`'s text is `ProfileDoc` (12 §12.1's consumer echo
- * already spells it that way, `12-save.md:1140`); `SettleResult` is `10`'s
- * name for `12` §3.5 step 7's shape (`12-save.md:1150`). Purchase/settings/
+ * already spells it that way, `12-save.md`); `SettleResult` is `10`'s
+ * name for `12` §3.5 step 7's shape (`12-save.md`). Purchase/settings/
  * character reads are concrete `SaveService` methods, NOT boundary members —
  * no widening (`10` §11 hard rule 3); the 12 §12.1 six-member divergence
  * (F-3) stays recorded-not-fixed for `10`'s owner.
  */
 export interface SaveBoundary {
   loadProfile(): Promise<ProfileDoc | null>;
-  saveProfile(p: ProfileDoc): Promise<void>; // called ONLY by services/save (10 §11 :1450)
+  saveProfile(p: ProfileDoc): Promise<void>; // called ONLY by services/save (10 §11)
   settleRun(result: RunResult): Promise<SettleResult>;
 }
 
 /* ------------------------------------------------------------------ *
- * player-facing lines — §7.3 table `:850-854` + §9.6 `:1055`, verbatim *
+ * player-facing lines — §7.3 table + §9.6, verbatim *
  * ------------------------------------------------------------------ */
 
 export const NOTICE_F1_STORE = "Starting a new profile.";
@@ -328,23 +311,23 @@ export const NOTICE_CHARACTER_RESET =
   "A character's saved progress could not be read; its record was reset.";
 
 /* ------------------------------------------------------------------ *
- * the typed rejection of a caller-supplied document (§7.4 `:874`)       *
+ * the typed rejection of a caller-supplied document (§7.4)       *
  * ------------------------------------------------------------------ */
 
 /** What a rejected input violates. One member today; the discriminant is the
- * extension point (the `SaveStorageErrorKind` pattern, `storage.ts:110-116`). */
+ * extension point (the `SaveStorageErrorKind` pattern, `storage.ts`). */
 export type SaveInputRejectionKind = "not-a-settings-record";
 
 /**
  * The typed rejection `saveSettings` returns on a document that is
- * structurally not a settings record (§7.4 `:874`: "structurally not a
+ * structurally not a settings record (§7.4: "structurally not a
  * profile … repair is not possible at field level").
  *
  * WHY A CLASS AND NOT `new Error(\`… (${reason})\`)`: the message was the
  * ONLY carrier of the reason, so the caller's only way to branch on it was to
  * substring-match English prose — the failure mode this module already
  * rejected for its storage door, where every contract violation is a
- * `SaveStorageError` with a `kind` discriminant (`storage.ts:117-127`). Same
+ * `SaveStorageError` with a `kind` discriminant (`storage.ts`). Same
  * convention, same reason: `catch` sites branch on `.kind`, and `.reason`
  * stays the human-readable half (the validator's own words, with the doc line
  * it cites). The `message` keeps its old text so any existing log-scraping
@@ -363,7 +346,7 @@ export class SaveInputRejectedError extends Error {
 }
 
 /* ------------------------------------------------------------------ *
- * the pure per-record pipeline (§13.1 `:1185` — a pure function over   *
+ * the pure per-record pipeline (§13.1 — a pure function over   *
  * stored bytes; the service wires it to the adapter)                   *
  * ------------------------------------------------------------------ */
 
@@ -393,7 +376,7 @@ interface AttemptOptions {
     payload: Record<string, unknown>;
     dropped: readonly string[];
   };
-  /** Run the migration chain (profile only); absent = empty chain (settings/character, §10.1 `:1037`). */
+  /** Run the migration chain (profile only); absent = empty chain (settings/character, §10.1). */
   chain?: boolean;
 }
 
@@ -401,7 +384,7 @@ interface AttemptOptions {
  * §7.1 steps 2–6 over ONE stored record, pure over data: parse → integrity →
  * version → chain → id pass → validate. Never throws; a step THROW (the
  * §6.3.3 reject channel my T2 steps use) is caught HERE and reported as
- * `step-threw` (F5 material, §6.4 `:657`) — catching it is the loader's job
+ * `step-threw` (F5 material, §6.4) — catching it is the loader's job
  * precisely because the loader owns the F-class (`migrations/index.ts`
  * runChain's documented contract).
  */
@@ -478,7 +461,7 @@ function attemptRecord<T>(raw: string, options: AttemptOptions): Attempt<T> {
     }
   } else {
     // Empty chain (settings/character): version must be EQUAL; older is
-    // §7.3 F5's "no step bridges the gap" (`:853`) — escalated silence,
+    // §7.3 F5's "no step bridges the gap" — escalated silence,
     // module header. `compareSaveVersions` throws on malformed → decode.
     let cmp: number;
     try {
@@ -522,7 +505,7 @@ function attemptRecord<T>(raw: string, options: AttemptOptions): Attempt<T> {
       ? idPassResult.dropped.map<SaveRepair>((path) => ({
           path,
           action: "entry-dropped",
-          rule: "12-save.md:741-746 (§6.6.3 unresolvable-id drop)",
+          rule: "12-save.md §6.6 (§6.6.3 unresolvable-id drop)",
           from: "<unresolvable id>",
           to: undefined,
         }))
@@ -534,7 +517,7 @@ function attemptRecord<T>(raw: string, options: AttemptOptions): Attempt<T> {
 
 /**
  * §6.6.1 step 1-3 over the `characters` store's KEYS — pure over an id list
- * (§13.1 `:1185`: "a pure function over a list of ids … that needs no
+ * (§13.1: "a pure function over a list of ids … that needs no
  * adapter at all"). The migration table rewrites a key only when its
  * `sinceContentVersion` is newer than the save's contentVersion; the doc
  * gives no comparator for the opaque hash strings (ESCALATION), so with a
@@ -590,14 +573,14 @@ export interface SaveServiceOptions {
   log?(entry: Record<string, unknown>): void;
 }
 
-/** §8.2 `:929` — the settings debounce window, named where it is used. */
+/** §8.2 — the settings debounce window, named where it is used. */
 export const SETTINGS_DEBOUNCE_MS = 400;
 
 type WriteStore = Extract<PrimaryStore, "profile" | "settings">;
 /**
- * REV3-03 — the stores whose writes ride a per-store serialized tail. The
+ * the stores whose writes ride a per-store serialized tail. The
  * trigger queue (`requestWrite`) covers the two cached stores; `characters`
- * carries no single cache (per-key records, §8.4 `:952` "the queue serialises
+ * carries no single cache (per-key records, §8.4 "the queue serialises
  * transactions, not mutations — mutations are per-record"), so it gets the
  * tail alone: recovery writes, repair write-backs, §6.6.1 key-pass deletes
  * and the merge are ORDERED against everything else on the store without
@@ -617,14 +600,14 @@ export class SaveService implements SaveBoundary {
   private readonly log: (entry: Record<string, unknown>) => void;
 
   private profile: ProfileDoc | null = null;
-  /** §8.4 `:955` — "restores the cached document from the last committed snapshot". */
+  /** §8.4 — "restores the cached document from the last committed snapshot". */
   private lastCommittedProfile: ProfileDoc | null = null;
   private settingsDoc: SettingsDoc | null = null;
   /**
-   * REV3-05 — the settings sibling of `lastCommittedProfile`: the last value
+   * the settings sibling of `lastCommittedProfile`: the last value
    * that actually lives on disk (set from the record `loadSettings` read and
    * by each committed settings write). §8.4's "cache never ahead of disk"
-   * (`:955`, applied per §10.2's per-record reading) requires a FAILED
+   * (applied per §10.2's per-record reading) requires a FAILED
    * settings write to roll the cache back to THIS, not to leave the failed
    * document in place as if it had committed.
    */
@@ -632,9 +615,9 @@ export class SaveService implements SaveBoundary {
   /** The profile record's `contentVersion`, kept for the §6.6.1 key-pass gate + §6.6.5 report. */
   private savedContentVersion: string | undefined;
 
-  /* §8.4 serial mutex per store (`:952`): a promise chain; each enqueued
+  /* §8.4 serial mutex per store: a promise chain; each enqueued
    * write awaits the previous before opening its transaction. `queued` is
-   * the COALESCING window (§8.2 `:931-933`): callers arriving while a write
+   * the COALESCING window (§8.2): callers arriving while a write
    * is queued-but-unstarted join it (it writes the current cache at run
    * time, so nothing is lost); callers arriving after it STARTED chain a
    * fresh transaction behind it — never onto a transaction that already
@@ -649,25 +632,25 @@ export class SaveService implements SaveBoundary {
     settings: null,
   };
   /**
-   * REV3-01 — per-store failure epochs. A write job captures the epoch at
+   * per-store failure epochs. A write job captures the epoch at
    * enqueue; if a PRIOR queued job on the store failed by the time it runs,
    * this job's cached base was folded on top of that failed write — the
    * rollback already dropped its mutation from the cache, so running it
    * would COMMIT a document that is not what its callers were promised (and
-   * stay silent for it — measured pre-fix: a chained settle RESOLVED with a
+   * stay silent for it — as an earlier version did: a chained settle RESOLVED with a
    * `newBalance` for bytes that never landed). Such a job SKIPS: no write,
-   * no emission (§11.1 `:1100` aborted ⇒ no emission), caller rejects, and
-   * the §11.3 re-delivery contract re-banks cleanly (`:1113-:1117` — the
+   * no emission (§11.1 aborted ⇒ no emission), caller rejects, and
+   * the §11.3 re-delivery contract re-banks cleanly (the
    * cache rolled back to last-committed means the failed settle's
    * `lastSettledRunId` guard is not set, so a re-delivery re-applies exactly
    * once). Every failed-or-skipped job bumps the epoch, cascading the
    * honesty down the chain; a trigger arriving AFTER a failure captures the
-   * current epoch and writes normally (§8.4 `:955` "retries once on a
+   * current epoch and writes normally (§8.4 "retries once on a
    * subsequent trigger" — asserted live in tests: a fresh settle after the
    * failure commits and emits).
    */
   private readonly storeFailures: Record<WriteStore, number> = { profile: 0, settings: 0 };
-  /** Lane-D statements earned by queued profile writes, flushed in enqueue order AFTER commit (§3.5 step 7 `:350`, 05 §8.2 `:573`). */
+  /** Lane-D statements earned by queued profile writes, flushed in enqueue order AFTER commit (§3.5 step 7, 05 §8.2). */
   private pendingEmits: Array<() => void> = [];
 
   private settingsTimer: ReturnType<typeof setTimeout> | null = null;
@@ -678,8 +661,8 @@ export class SaveService implements SaveBoundary {
   } | null = null;
 
   /* §8.5 persistence request: once per session, on the FIRST WRITE only
-   * ("not at boot, and never on a load-only path", `:963`); outcome recorded,
-   * never re-asked, never a gate (`:967-:969`). */
+   * ("not at boot, and never on a load-only path"); outcome recorded,
+   * never re-asked, never a gate. */
   private persistState: "unasked" | "requested" | "granted" | "denied" | "unsupported" = "unasked";
 
   private readonly laneDListeners = new Map<LaneDEventKind, Set<(event: GameEvent) => void>>();
@@ -703,7 +686,7 @@ export class SaveService implements SaveBoundary {
     let primary: string | undefined;
     let storeError = false;
     try {
-      // §7.1 step 1 (`:825`): "If the read itself fails (store missing,
+      // §7.1 step 1 : "If the read itself fails (store missing,
       // quota error, indexedDB unavailable), treat as F1."
       primary = await readRecord("profile", SAVE_LOCAL_KEY);
     } catch (error) {
@@ -715,7 +698,7 @@ export class SaveService implements SaveBoundary {
     }
 
     if (primary === undefined) {
-      // F1 (`:850`): repair-with-defaults, nothing quarantined, nothing
+      // F1: repair-with-defaults, nothing quarantined, nothing
       // written. Absent is silent — absence and eviction are observational
       // twins at L3 (§8.6) and a true first launch must see NO line
       // ("On first launch: nothing"); a failed READ gets the plain line.
@@ -743,7 +726,7 @@ export class SaveService implements SaveBoundary {
         attempt.envelope.contentVersion !== undefined &&
         attempt.envelope.contentVersion !== CONTENT_VERSION
       ) {
-        // §6.6.5 (`:751`): "reported, not fatal" — log the pair, load proceeds.
+        // §6.6.5 : "reported, not fatal" — log the pair, load proceeds.
         this.log({
           where: "loadProfile",
           contentVersionMismatch: true,
@@ -766,7 +749,7 @@ export class SaveService implements SaveBoundary {
       } else {
         load = { class: "loaded", notice: null, writeBack: false };
       }
-      // F3 (`:851`): the repair names its field paths before the write-back
+      // F3: the repair names its field paths before the write-back
       // that persists them — including on the `migrated` arm, where a repair
       // and a migration can both have happened.
       this.logRepairs("loadProfile", attempt.repairs);
@@ -777,8 +760,8 @@ export class SaveService implements SaveBoundary {
     }
 
     if (attempt.fail === "newer") {
-      // F4 (`:852` + §6.4 `:658`): refuse — quarantine a COPY, the stored
-      // record is NEVER overwritten (§6.4 `:656`, proven by raw re-read in
+      // F4 (§6.4): refuse — quarantine a COPY, the stored
+      // record is NEVER overwritten (§6.4, proven by raw re-read in
       // tests), no backup attempt (the record is not corrupt, just newer).
       await copyToQuarantine(primary, NEWER_THAN_BUILD_REASON);
       this.profile = defaultProfile();
@@ -799,10 +782,10 @@ export class SaveService implements SaveBoundary {
     }
 
     if (attempt.fail === "chain-gap" || attempt.fail === "step-threw") {
-      // F5 (§6.4 `:657`): quarantine reason "migration_failed" — the one
+      // F5 (§6.4): quarantine reason "migration_failed" — the one
       // doc-NAMED literal, covering BOTH "a step throws" and "the chain
       // cannot bridge the gap"; "(a) leaves the original record on disk
-      // untouched" → NO write-back (§6.4 `:656`, "A failed migration writes
+      // untouched" → NO write-back (§6.4, "A failed migration writes
       // nothing"), fresh default in memory only.
       await copyToQuarantine(primary, MIGRATION_FAILED_REASON);
       this.profile = defaultProfile();
@@ -822,10 +805,10 @@ export class SaveService implements SaveBoundary {
       };
     }
 
-    // F2 (`:850`): decode / integrity / structurally-not-a-profile (§7.4
-    // `:874`). Try `profile_backup` — the ONLY backup-fallback class.
+    // F2: decode / integrity / structurally-not-a-profile (§7.4).
+    // Try `profile_backup` — the ONLY backup-fallback class.
     const detector: F2Detector = attempt.fail;
-    // The F2 line, symmetric with F4 (`:717`) and F5 (`:741`). It is emitted on
+    // The F2 line, symmetric with F4 and F5. It is emitted on
     // the DETECTION, before the backup is tried, because the class that fired
     // is a fact about the primary either way: a successful recovery does not
     // un-corrupt the bytes, and a log that only shows the F6 escalation hides
@@ -844,8 +827,8 @@ export class SaveService implements SaveBoundary {
         this.profile = backupAttempt.doc;
         this.lastCommittedProfile = backupAttempt.doc;
         this.savedContentVersion = backupAttempt.envelope.contentVersion;
-        // "treat the primary as corrupt" (§7.3 `:851`) — it stays in place
-        // untouched; §9.3 quarantines only F2-WITH-BAD-BACKUP (`:1022`), so
+        // "treat the primary as corrupt" (§7.3) — it stays in place
+        // untouched; §9.3 quarantines only F2-WITH-BAD-BACKUP, so
         // NOTHING is quarantined and nothing written unless the backup
         // itself needed migration/repair (then that changed doc is earned
         // write-back material, §7.1 step 7).
@@ -864,8 +847,8 @@ export class SaveService implements SaveBoundary {
         this.notifyProfileChange();
         return { doc: backupAttempt.doc, load };
       }
-      // F6 (`:854`): both slots bad → BOTH quarantined (their own detector
-      // reasons), then — §9.3 `:1022`, the one class where it applies —
+      // F6: both slots bad → BOTH quarantined (their own detector
+      // reasons), then — §9.3, the one class where it applies —
       // "A fresh profile is written to `profile` only after the quarantine
       // copy is committed".
       await copyToQuarantine(primary, reasonForF2(detector));
@@ -887,7 +870,7 @@ export class SaveService implements SaveBoundary {
     );
   }
 
-  /** `SaveBoundary` member, owner signature (10 §11 `:1449`): the rich §7.1 outcome lives on `load()`; the local pipeline NEVER returns null (§7.5 "Never block play" — the `| null` arm belongs to a future remote implementation, §12.2). */
+  /** `SaveBoundary` member, owner signature (10 §11): the rich §7.1 outcome lives on `load()`; the local pipeline NEVER returns null (§7.5 "Never block play" — the `| null` arm belongs to a future remote implementation, §12.2). */
   async loadProfile(): Promise<ProfileDoc | null> {
     return (await this.load()).doc;
   }
@@ -897,18 +880,18 @@ export class SaveService implements SaveBoundary {
   /**
    * T1 — settle (§11.1). Guarded BEFORE it mutates via `applySettle`'s
    * duplicate arm (same `runSeed` ⇒ input reference + `null` event ⇒ NO
-   * write, NO emission, `:1099-1100` — "a no-op settle emits nothing"). A
+   * write, NO emission — "a no-op settle emits nothing"). A
    * real settle: ONE profile transaction (§11.2 — `lastSettledRunId` rides
-   * inside the payload = same tx, `:1097-1098`); emissions happen AFTER the
-   * commit only (`05 :573`), in statement order: `RunResultCommitted` — the
+   * inside the payload = same tx); emissions happen AFTER the
+   * commit only (`05`), in statement order: `RunResultCommitted` — the
    * value `settle.ts` BUILT, published untouched (tick sentinel included;
    * the service does not rebuild it) — then one `CreatureUnlocked` per
    * creature NEWLY in D3 (before/after diff; the starter is in every
-   * before-set by the §5.4 :551 invariant, so it can never appear).
+   * before-set by the §5.4 invariant, so it can never appear).
    * Aborted write ⇒ no emission (the captured emitters are discarded) and
    * the rolled-back `lastSettledRunId` makes a re-delivered settle of the
    * same run re-apply — "banked exactly once, or zero times — never twice"
-   * (§11.3 `:1117`). The D8 half of §8.1's T1 row is E-12.1-blocked and
+   * (§11.3). The D8 half of §8.1's T1 row is E-12.1-blocked and
    * excluded per the dispatch (module header).
    */
   async settleRun(result: RunResult): Promise<SettleResult> {
@@ -952,7 +935,7 @@ export class SaveService implements SaveBoundary {
   }
 
   /**
-   * T2 — purchase (05 §9.4 `:653`; §11.4). Refusals (`maxed`/`insufficient`)
+   * T2 — purchase (05 §9.4; §11.4). Refusals (`maxed`/`insufficient`)
    * write NOTHING and emit NOTHING — `applyPurchase` returns the input
    * reference and the early return below proves it. `ok`: debit + level ride
    * one profile transaction; after the commit, `MetaUpgradePurchased` with
@@ -982,7 +965,7 @@ export class SaveService implements SaveBoundary {
     return result;
   }
 
-  /** `SaveBoundary.saveProfile` (10 §11 `:1450`, "called ONLY by services/save") — real queue write, no extra policy. */
+  /** `SaveBoundary.saveProfile` (10 §11, "called ONLY by services/save") — real queue write, no extra policy. */
   async saveProfile(p: ProfileDoc): Promise<void> {
     this.profile = p;
     await this.requestWrite("profile");
@@ -991,7 +974,7 @@ export class SaveService implements SaveBoundary {
 
   /* ================= settings (§10), T3 debounced ================= */
 
-  /** The same §7.1 pipeline over `settings`; §10.2: EVERY failure class ends at `defaultSettings()`, and settings failures never touch `profile` (separate records — structural, `:1037`). Notices: null — "A settings loss is never reported as a progression problem" (`:1041`); the lines above are progression-worded, and inventing settings copy is 08's surface call (escalated). */
+  /** The same §7.1 pipeline over `settings`; §10.2: EVERY failure class ends at `defaultSettings()`, and settings failures never touch `profile` (separate records — structural). Notices: null — "A settings loss is never reported as a progression problem"; the lines above are progression-worded, and inventing settings copy is 08's surface call (escalated). */
   async loadSettings(): Promise<LoadResult<SettingsDoc>> {
     let raw: string | undefined;
     let storeError = false;
@@ -1031,13 +1014,12 @@ export class SaveService implements SaveBoundary {
     if (attempt.fail === "newer") {
       await copyToQuarantine(raw, NEWER_THAN_BUILD_REASON);
       this.settingsDoc = this.lastCommittedSettings = defaultSettings();
-      // P14: the settings reader now names its refusals exactly as the profile
-      // reader does (`:717`/`:741`/`:763`), because §7.5 `:889` asks every load
-      // outcome for "the field path, the class, and the outcome" on the log.
-      // Before this the reader that RESETS YOUR CONTROLS was silent: a refusal
-      // left the diagnostics channel as empty as a first launch, so a player
-      // whose key bindings silently reverted had nothing an operator could
-      // search for. Same shape as the profile lines — `where`, `fClass`,
+      // The settings reader names its refusals exactly as the profile reader
+      // does, because §7.5 asks every load outcome for "the field path, the
+      // class, and the outcome" on the log. The reader that RESETS YOUR CONTROLS
+      // must not be silent: a refusal that left the diagnostics channel as empty
+      // as a first launch would leave nothing an operator could search for when
+      // a player's key bindings reverted. Same shape as the profile lines — `where`, `fClass`,
       // `detail` — so one log filter finds refusals in every store.
       this.log({ where: "loadSettings", fClass: "F4", detail: attempt.detail });
       return {
@@ -1060,7 +1042,7 @@ export class SaveService implements SaveBoundary {
       };
     }
     // F2 on detection, before the backup is tried — the profile rule
-    // (`:763`), for the same reason: what fired on the primary is a fact
+    // for the same reason: what fired on the primary is a fact
     // whether or not the backup saves the load.
     this.log({ where: "loadSettings", fClass: "F2", detail: attempt.detail });
     let f6Detail = `no backup slot to fall back to (primary: ${attempt.fail})`;
@@ -1106,10 +1088,10 @@ export class SaveService implements SaveBoundary {
   }
 
   /**
-   * T3 — settings, debounced (`SETTINGS_DEBOUNCE_MS`, §8.2 `:929`): rapid
+   * T3 — settings, debounced (`SETTINGS_DEBOUNCE_MS`, §8.2): rapid
    * calls coalesce to ONE write of the LAST value; `flushSettings()` covers
    * the doc's "On run start or page hide, a pending debounced settings write
-   * is flushed immediately" (`:930`) — the app owns those moments; this is
+   * is flushed immediately" — the app owns those moments; this is
    * the mechanism. The returned promise resolves when THE COALESCED WRITE
    * for this window commits (rejects if it fails). `setTimeout` is legal at
    * L3 — IR-9's eslint scopes cover `src/sim`, `src/content`,
@@ -1121,11 +1103,10 @@ export class SaveService implements SaveBoundary {
     if (validated.status === "reject") {
       return Promise.reject(new SaveInputRejectedError("not-a-settings-record", validated.reason));
     }
-    // The T3 arm's own F3 line (§7.4 `:851`, §7.5 `:889`): a clamped
-    // `camSensitivity` or an out-of-set `difficulty` arriving from the options
-    // screen used to be repaired into the durable record in total silence —
-    // the load path logged nothing either (fixed in the same round), so a
-    // setting that never persisted as written was invisible from both ends.
+    // The T3 arm's own F3 line (§7.4, §7.5): a clamped `camSensitivity` or an
+    // out-of-set `difficulty` arriving from the options screen is repaired into
+    // the durable record, so the repair is logged — otherwise a setting that
+    // never persisted as written would be invisible from both ends.
     if (validated.status === "repaired") this.logRepairs("saveSettings", validated.repairs);
     this.settingsDoc = validated.value;
     if (this.settingsTimer !== null) clearTimeout(this.settingsTimer);
@@ -1139,7 +1120,7 @@ export class SaveService implements SaveBoundary {
     return deferred.promise;
   }
 
-  /** Flush any pending debounced settings write NOW (run start / page hide, §8.2 `:930`). No-op when nothing is pending. */
+  /** Flush any pending debounced settings write NOW (run start / page hide, §8.2). No-op when nothing is pending. */
   async flushSettings(): Promise<void> {
     if (this.settingsTimer !== null) {
       clearTimeout(this.settingsTimer);
@@ -1177,9 +1158,9 @@ export class SaveService implements SaveBoundary {
 
   /**
    * One `characters[id]` through §7.1 steps 2–6, SCOPED to that record
-   * (§7.1 step 9 `:839-841`: keys eager, records lazy). Missing →
+   * (§7.1 step 9: keys eager, records lazy). Missing →
    * `defaultCharacter()`, NO write (§6.8 "Defaults are read, never written").
-   * A failure here NEVER touches the profile (§6.10 `:803-816` — separate
+   * A failure here NEVER touches the profile (§6.10 — separate
    * path by construction; the profile-cached doc is not read or rewritten on
    * any branch below).
    */
@@ -1201,9 +1182,9 @@ export class SaveService implements SaveBoundary {
     const attempt = attemptRecord<CharacterDoc>(raw, this.characterAttemptOptions());
     if (attempt.ok) {
       if (attempt.repairs.length > 0) {
-        // §7.1 step 9 (`:842`): write-back "only for the entries actually
-        // loaded and repaired, never for the whole store". REV3-03: the
-        // write rides the characters tail (§8.4 `:952` one-open-tx) — a
+        // §7.1 step 9: write-back "only for the entries actually
+        // loaded and repaired, never for the whole store". The
+        // write rides the characters tail (§8.4 one-open-tx) — a
         // recovery write must not open a second characters transaction next
         // to a queued one (or next to another load's recovery, `d8`
         // concurrency).
@@ -1220,19 +1201,19 @@ export class SaveService implements SaveBoundary {
     }
     if (attempt.fail === "newer" || attempt.fail === "chain-gap" || attempt.fail === "step-threw") {
       // S6.10 per-record F4/F5: quarantine a copy, then DROP that record
-      // only ("drop that character's record only", `:809-:810`) — the
+      // only ("drop that character's record only") — the
       // quarantine copy is what makes the delete bytes-preserving — and read
       // the character as default. The profile is untouched.
       await copyToQuarantine(
         raw,
         attempt.fail === "newer" ? NEWER_THAN_BUILD_REASON : MIGRATION_FAILED_REASON,
       );
-      // REV3-03: the drop rides the characters tail like every other
-      // characters write (§8.4 `:952`; the delete is the second byte-safe
+      // the drop rides the characters tail like every other
+      // characters write (§8.4; the delete is the second byte-safe
       // half of the quarantine copy above).
       await this.serializeOnTail("characters", () => deleteRecord("characters", id));
       // P14, per record: F4 and F5 name themselves with the character id —
-      // §5.1 `:500` keeps the id OUT of the payload, so the log line is the
+      // §5.1 keeps the id OUT of the payload, so the log line is the
       // only place a per-record refusal is attributable to a creature at all.
       this.log({
         where: "getCharacter",
@@ -1251,7 +1232,7 @@ export class SaveService implements SaveBoundary {
           : { class: "F5-refused", detail: attempt.fail, notice: null, writeBack: false };
       return { doc: defaultCharacter(), load };
     }
-    // F2 per record: try `characters_backup[id]` (§9.6 `:1053`).
+    // F2 per record: try `characters_backup[id]` (§9.6).
     this.log({ where: "getCharacter", id, fClass: "F2", detail: attempt.detail });
     let f6Detail = `no backup slot to fall back to (primary: ${attempt.fail})`;
     let backup: string | undefined;
@@ -1264,9 +1245,9 @@ export class SaveService implements SaveBoundary {
       const backupAttempt = attemptRecord<CharacterDoc>(backup, this.characterAttemptOptions());
       if (backupAttempt.ok) {
         // Recovered read; primary treated as corrupt in place (mirrors the
-        // profile F2 rule — §6.10 `:806` says only "load it", no forced
+        // profile F2 rule — §6.10 says only "load it", no forced
         // overwrite; smallest reversible). The backup's own repairs are named
-        // like every other repaired arm (§7.4 `:851`), even though the outcome
+        // like every other repaired arm (§7.4), even though the outcome
         // class here is the plain `recovered`.
         this.logRepairs("getCharacter", backupAttempt.repairs, "characters_backup", { id });
         return {
@@ -1284,10 +1265,10 @@ export class SaveService implements SaveBoundary {
     }
     this.log({ where: "getCharacter", id, fClass: "F6", detail: f6Detail });
     // F6 per key: both slots bad (or none) → quarantine done, NOW the
-    // default IS written — §9.6 `:1054`: quarantine copies go first, the
+    // default IS written — §9.6: quarantine copies go first, the
     // default follows "before that character's default is written" reads as
     // the committed order. This is a RECOVERY write, not a gameplay write
-    // (module header D8 note). REV3-03: through the characters tail, never
+    // (module header D8 note). through the characters tail, never
     // beside it.
     await this.serializeOnTail("characters", () =>
       this.writeRecordWithRotation("characters", id, defaultCharacter()),
@@ -1301,43 +1282,40 @@ export class SaveService implements SaveBoundary {
   /**
    * T5 — the `characters[charId]`-only durable write (`12-save.md` §8.1's T5
    * row, §8.1.1's case table "a D8 change with no accompanying account-profile
-   * change", §8.1.2 clauses 1–2; owner decision O-2, 2026-11-05). This is the
-   * guest run's settle: the rank lane persists, no account byte moves.
+   * change", §8.1.2 clauses 1–2). This is the guest run's settle: the rank lane
+   * persists, no account byte moves.
    *
    * **What it is not.** It is *not* `settleRun`. It opens no `profile` or
    * `settings` transaction, does not read or write `lastSettledRunId`, takes no
-   * §11.1 `SETTLED` transition and **emits nothing** — O-2: "a guest settle
+   * §11.1 `SETTLED` transition and **emits nothing** — "a guest settle
    * emits nothing, and a converted run's first and only emission is its T6
    * commit" (`12-save.md` §8.1.2, "The settle machine stays the arbiter").
-   * Moving `lastSettledRunId` here would make T6 a no-op for every run, which
-   * is the outcome that decision explicitly rules out.
+   * Moving `lastSettledRunId` here would make T6 a no-op for every run.
    *
    * **Where the fold lives, and why it is not here.** `12` §2.9.2 makes D8 a
    * fold of the frozen `RunResult`, and §6.9.2 frames that fold as happening
    * inside the settle — but only ever for a settle that can *name* the
-   * creature, which the payload cannot (F-7: "the settle path cannot yet name
+   * creature, which the payload cannot ("the settle path cannot yet name
    * which creature a run used, and D8's key needs it",
-   * `docs/evidence/M8/INTAKE.md:178`, 05 Deferred Q-5.O; recorded in
+   * 05 Deferred Q-5.O; recorded in
    * `settle.ts`'s module header as the reason no `CharacterDoc` transform was
-   * attempted there). §8.1.2 did not close that gap, so the doc is **silent**
-   * on where a caller-named D8 fold belongs, and AGENTS §8's silence rule
-   * applies: the smallest reversible option, here the caller's fold plus this
-   * narrow port, recorded and escalated rather than silently diverged. The
+   * attempted there). §8.1.2 does not say where a caller-named D8 fold belongs, so the
+   * smallest reversible option applies: the caller's fold plus this narrow port. The
    * lab's fold is `src/app/dev/save-lab.ts`'s `foldCharacterRank`, and the
    * fields it refuses to compute (`tier`, `runsCompleted`) are named there
    * with their blockers (E-12.1's un-minted thresholds; the absent
    * `runsCompleted` rule) — this service does not invent either.
    *
    * **Plumbing it reuses, unchanged:** the §8.4 per-store `characters` tail
-   * (`serializeOnTail`, REV3-03's "at most one transaction is open" law, so a
+   * (`serializeOnTail`, "at most one transaction is open" law, so a
    * rank write cannot interleave with a recovery write or a key-pass delete)
    * and `writeRecordWithRotation` (§8.3's four steps, one-deep backup promote,
-   * integrity recomputed inside the transaction, §4.2/§8.3 `:944`). A clean
+   * integrity recomputed inside the transaction, §4.2/§8.3). A clean
    * base read writes nothing (§6.8's "defaults are read, never written").
    *
    * **Failure policy.** A rejected transaction propagates to the caller:
    * §8.4's cache-rollback rule is written of the cached documents, and
-   * `characters` carries no cache (module header REV3-03), so there is no
+   * `characters` carries no cache, so there is no
    * in-memory value here to roll back and the caller is the only place the
    * failure can be surfaced (§8.4's "never a silent loss"). A failed base
    * READ is NOT thrown — `getCharacter` has already decided (S6.10, mirroring
@@ -1359,7 +1337,7 @@ export class SaveService implements SaveBoundary {
       return { written: false, charId, reason: "rejected", detail: validated.reason };
     }
     if (validated.status === "repaired") {
-      // The T5 arm's own F3 line, spelled like `saveSettings`'s (§7.4 `:851`):
+      // The T5 arm's own F3 line, spelled like `saveSettings`'s (§7.4):
       // a clamped field arriving from a caller is named, never echoed silently.
       this.logRepairs("settleCharacterRank", validated.repairs, "primary", { id: charId });
     }
@@ -1406,7 +1384,7 @@ export class SaveService implements SaveBoundary {
   }
 
   /**
-   * REV3-05 — the settings mirror of `peekProfile` (§3.4's diagnostic rule).
+   * the settings mirror of `peekProfile` (§3.4's diagnostic rule).
    * Load-bearing beyond symmetry: §8.4's "cache never ahead of disk" for a
    * FAILED settings write is an assertion about the cache itself, and with
    * no other settings read surface there is no other way to pin it (§4's
@@ -1437,8 +1415,8 @@ export class SaveService implements SaveBoundary {
   /**
    * §6.6.2-§6.6.3 — apply the (empty-in-MVP) id-migration table then drop
    * unresolvable ids: D2 key, D5 entry, D3 entry *except* the starter
-   * (`:742-:746`); removals are reported as repairs so they are logged,
-   * never silent (F3 note `:856`). Grammar problems are left to the
+   * removals are reported as repairs so they are logged,
+   * never silent (F3 note). Grammar problems are left to the
    * validator (this pass never eats a non-string entry). With NO resolver
    * wired the pass is identity — see the ESCALATION on `SaveContentResolver`.
    */
@@ -1465,7 +1443,7 @@ export class SaveService implements SaveBoundary {
       const owned = unlocks["ownedCreatureIds"] as readonly unknown[];
       const kept = owned.filter((id) => {
         if (typeof id !== "string") return true; // grammar is the validator's, not this pass's
-        if (id === STARTER_CREATURE_ID) return true; // §6.6.3 exception (`:744`)
+        if (id === STARTER_CREATURE_ID) return true; // §6.6.3 exception
         const resolves = this.resolver!.hasCreatureId(id);
         if (!resolves) dropped.push(`unlocks.ownedCreatureIds.${id}`);
         return resolves;
@@ -1501,20 +1479,19 @@ export class SaveService implements SaveBoundary {
     }
   }
 
-  /* ================= private: F3 diagnostics (§7.4 :851, §7.5 :889) ================= */
+  /* ================= private: F3 diagnostics (§7.4, §7.5) ================= */
 
   /**
-   * §7.4's F3 row (`12-save.md:851`) says what an F3 repair carries: "Logged
-   * with the field path." §7.5's law (`:889`) says it in one line: the log
+   * §7.4's F3 row (`12-save.md`) says what an F3 repair carries: "Logged
+   * with the field path." §7.5's law says it in one line: the log
    * carries "the field path, the class, and the outcome"; AGENTS §4 is the
    * blunt form — a failure that does not name itself is a diagnostics defect.
    *
-   * Until this round the rule was implemented for F4/F5 (`:717`, `:741`) and
-   * for the write-failure paths, and NOT for the repairs themselves: a load
-   * that rewrote a dozen fields returned them in `LoadOutcome.repairs` and
-   * said nothing on the port, so an operator reading the log could not tell a
-   * repaired load from a clean one. Every repaired / recovered-repaired arm of
-   * the three readers now funnels through here, and the CLEAN arms pass an
+   * The rule applies to the F4/F5 and write-failure paths and to the repairs
+   * themselves: a load that rewrote a dozen fields must not only return them in
+   * `LoadOutcome.repairs` and say nothing on the port: an operator reading the
+   * log must be able to tell a repaired load from a clean one. Every repaired / recovered-repaired arm of
+   * the three readers funnels through here, and the CLEAN arms pass an
    * empty list and emit nothing — the no-line-on-a-clean-load direction is
    * pinned by `tests/save/service/diagnostics.test.ts`, because §7.5's first
    * sentence is also a prohibition on noise ("On first launch: nothing").
@@ -1522,7 +1499,7 @@ export class SaveService implements SaveBoundary {
    * `via` names the slot the document came from, so a repair recovered out of
    * a backup is distinguishable from one repaired in the primary, and `extra`
    * carries what the reader needs to locate the record at all — for `D8` that
-   * is the character id, which is the record's KEY (§5.1 `:500`: "the id is
+   * is the character id, which is the record's KEY (§5.1: "the id is
    * NOT repeated as a field inside the payload", so it exists nowhere else in
    * the line).
    */
@@ -1542,17 +1519,17 @@ export class SaveService implements SaveBoundary {
     freshDoc: ProfileDoc,
     detail: string,
   ): Promise<LoadResult<ProfileDoc>> {
-    // The F6 refusal line, symmetric with F4 (`:717`) and F5 (`:741`): the two
+    // The F6 refusal line, symmetric with F4 and F5: the two
     // classes that DID log named themselves, and the one that escalates
     // hardest — both slots unreadable, a fresh record written over the
     // quarantined pair — was the silent one.
     this.log({ where: "loadProfile", fClass: "F6", detail });
     this.profile = freshDoc;
     this.savedContentVersion = undefined;
-    // §9.3 `:1022` — the quarantine copies were awaited by the caller before
-    // this call; only NOW is the fresh profile written. REV3-03: through the
+    // §9.3 — the quarantine copies were awaited by the caller before
+    // this call; only NOW is the fresh profile written. through the
     // profile tail — a double load must not open two fresh-write
-    // transactions beside each other (§8.4 `:952` one-open-tx). A failure of
+    // transactions beside each other (§8.4 one-open-tx). A failure of
     // THIS write must not block play (§7.5 "Never block play"): logged, the
     // session runs on the in-memory default.
     await this.serializeOnTail("profile", () =>
@@ -1593,18 +1570,18 @@ export class SaveService implements SaveBoundary {
     const job = async (): Promise<void> => {
       this.storeQueued[store] = null;
       if (this.storeFailures[store] !== failuresAtEnqueue) {
-        // REV3-01 — a write this one was queued behind FAILED (or was itself
+        // a write this one was queued behind FAILED (or was itself
         // skipped cascading the failure): this job's base was folded on top
         // of it, and the cache has since been rolled back below that
         // mutation. Running would commit (and resolve for) bytes no caller
-        // was promised — measured pre-fix: a chained settle RESOLVED with a
+        // was promised — as an earlier version did: a chained settle RESOLVED with a
         // `newBalance` for bytes that never landed. Skip honestly: NO write,
-        // NO emission (§11.1 `:1100` aborted ⇒ no emission), the caller
+        // NO emission (§11.1 aborted ⇒ no emission), the caller
         // rejects and may re-trigger (§11.3 re-banks exactly once). A job
         // that enqueued AFTER the rollback reads honestly but is still
         // skipped — its turn followed a failed/skipped job, and skipping
         // conservatively + rejecting is always honest; re-triggering writes
-        // from the corrected cache (§8.4 `:955` next-trigger retry).
+        // from the corrected cache (§8.4 next-trigger retry).
         if (store === "profile") {
           // The pending lane-D statements belong to THIS job (drain-at-run
           // semantics — callers coalesced into it share its rejection; a
@@ -1625,7 +1602,7 @@ export class SaveService implements SaveBoundary {
         if (store === "profile") await this.doProfileWrite();
         else await this.doSettingsWrite();
       } catch (error) {
-        this.storeFailures[store] += 1; // REV3-01 — the epoch moves on any failure
+        this.storeFailures[store] += 1; // the epoch moves on any failure
         throw error;
       }
     };
@@ -1640,11 +1617,11 @@ export class SaveService implements SaveBoundary {
   }
 
   /**
-   * REV3-03 — run a non-trigger write (load-time recovery write, repair
+   * run a non-trigger write (load-time recovery write, repair
    * write-back, §6.6.1 key-pass delete, the merge) on the SAME per-store
-   * serialized tail the trigger queue uses (`:952` "within a store, at most
+   * serialized tail the trigger queue uses (`12-save.md` §8.3: "within a store, at most
    * one transaction is open"). No coalescing: these carry fixed payloads,
-   * so the §8.2 `:931-:933` merge has nothing to merge — one call, one
+   * so the §8.2 merge has nothing to merge — one call, one
    * transaction; only the ORDER is shared. The thunk runs when the store's
    * turn comes, so the payload is composed against the post-rotation disk
    * state like every other queued write.
@@ -1672,7 +1649,7 @@ export class SaveService implements SaveBoundary {
     try {
       await this.writeRecordWithRotation("profile", SAVE_LOCAL_KEY, doc);
       this.lastCommittedProfile = doc;
-      // AFTER COMMIT only (§3.5 step 7, 05 :573), in statement order; a
+      // AFTER COMMIT only (§3.5 step 7, 05), in statement order; a
       // listener throw is logged and cannot roll back or stall the commit
       // path (the tx already committed).
       for (const emit of emitters) {
@@ -1683,18 +1660,18 @@ export class SaveService implements SaveBoundary {
         }
       }
     } catch (error) {
-      // §8.4 `:955`: discard the uncommitted mutation, re-read to confirm,
+      // §8.4: discard the uncommitted mutation, re-read to confirm,
       // surface (log — the notice surface is `08`'s); ABORTED ⇒ this job's
       // captured lane-D emitters (the local `emitters`) are DISCARDED, never
-      // emitted (§11.1 `:1100`), and the rolled-back `lastSettledRunId`
+      // emitted (§11.1), and the rolled-back `lastSettledRunId`
       // leaves the caller's retry path bankable-once (§11.3).
-      // REV3-01: the catch touches NO `this.pendingEmits` — whatever list is
+      // the catch touches NO `this.pendingEmits` — whatever list is
       // live at this instant belongs to the NEXT queued job (this job
       // drained its own at start), and clearing it silently dropped those
       // callers' committed-statement promises while their folded mutations
       // sat in a cache this rollback also wiped. Those emitters now survive
       // to their own job, which either commits-and-emits or takes the
-      // REV3-01 epoch skip and drops them honestly.
+      // epoch skip and drops them honestly.
       this.profile = this.lastCommittedProfile;
       let storeAfter: "absent" | "present" | "unreachable" = "unreachable";
       try {
@@ -1718,14 +1695,14 @@ export class SaveService implements SaveBoundary {
       await this.writeRecordWithRotation("settings", SAVE_LOCAL_KEY, doc);
       this.lastCommittedSettings = doc; // on disk now — the cache may believe it
     } catch (error) {
-      // REV3-05 — §8.4's rollback discipline (`:955`, read per §10.2: the
+      // §8.4's rollback discipline (read per §10.2: the
       // settings record is its own record): a FAILED settings write must not
-      // leave the cache ahead of the disk it never reached — measured
-      // pre-fix, `settingsDoc` kept carrying the failed value (the read path
+      // leave the cache ahead of the disk it never reached — an earlier
+      // version's `settingsDoc` kept carrying the failed value (the read path
       // served bytes no store ever held, and a page-hide `flushSettings()`
       // found nothing pending: 0 retries). Restore the last committed
       // snapshot; the next `saveSettings()` (T3) re-attempts from the honest
-      // base (§8.4 `:955` "retries once on a subsequent trigger").
+      // base (§8.4 "retries once on a subsequent trigger").
       this.settingsDoc = this.lastCommittedSettings ?? defaultSettings();
       this.log({ where: "settingsWrite", failed: String(error) });
       throw error;
@@ -1734,9 +1711,9 @@ export class SaveService implements SaveBoundary {
 
   /**
    * §8.3's four steps in ONE transaction, per store/key — get → promote →
-   * put → commit (`12-save.md:934-941`, per-key for D8 §3.3.2) — with
+   * put → commit (`12-save.md`, per-key for D8 §3.3.2) — with
    * `next.integrity` recomputed **inside** the transaction just before the
-   * put (§8.3 `:944`). `runTx` resolves only after `await tx.done`
+   * put (§8.3). `runTx` resolves only after `await tx.done`
    * (storage.ts F-1 fix: resolve == COMMITTED, dispatch-verified).
    */
   private async writeRecordWithRotation(
@@ -1749,7 +1726,7 @@ export class SaveService implements SaveBoundary {
       store === "profile" ? "profile" : store === "settings" ? "settings" : "character";
     await runTx([store, backupStore], "readwrite", async (tx) => {
       const previous = await tx.objectStore(store).get(key); // opaque stored value
-      const text = this.composeWriteText(previous, payload, kind); // integrity computed inside the tx (§8.3 :944)
+      const text = this.composeWriteText(previous, payload, kind); // integrity computed inside the tx (§8.3)
       if (previous !== undefined) {
         await tx.objectStore(backupStore).put(previous, key); // §9.2 one-deep promote; undefined-skip (storage header)
       }
@@ -1759,7 +1736,7 @@ export class SaveService implements SaveBoundary {
 
   /**
    * Envelope composition for every durable write. Prior-envelope fields are
-   * carried (createdAt survives; contentVersion carried verbatim §6.5 `:716`,
+   * carried (createdAt survives; contentVersion carried verbatim §6.5,
    * fresh writes stamp the running `CONTENT_VERSION` — escalated silence,
    * module header). Profile writes gain `characters: "1.0"` in
    * `domainSchemas` per §6.7.5 ("appears … on the next write of a migrated
@@ -1771,7 +1748,7 @@ export class SaveService implements SaveBoundary {
     payload: object,
     kind: "profile" | "settings" | "character",
   ): string {
-    const now = Date.now(); // wall-clock at L3 is legal (§4.1 `:361-362`; storage.ts precedent; the sim never reads these, R-16.3)
+    const now = Date.now(); // wall-clock at L3 is legal (§4.1; storage.ts precedent; the sim never reads these, R-16.3)
     const parsed =
       typeof previousRaw === "string" || (typeof previousRaw === "object" && previousRaw !== null)
         ? parseEnvelope<unknown>(previousRaw)
@@ -1796,7 +1773,7 @@ export class SaveService implements SaveBoundary {
   /* ================= private: §6.6.1 character key pass ================= */
 
   /**
-   * The EAGER key pass (§7.1 step 9 `:839`: keys settle at the load boundary
+   * The EAGER key pass (§7.1 step 9: keys settle at the load boundary
    * so the outcome cannot depend on which screen the player visits first,
    * §6.6.1). Records stay lazy (`getCharacter`). Dead-by-data in MVP (empty
    * table, no resolver) but data-driven, not branch-driven: adding a table
@@ -1841,7 +1818,7 @@ export class SaveService implements SaveBoundary {
       const parsed = parseEnvelope<CharacterDoc>(raw);
       const holdsNonDefault = parsed.ok && !characterEqualsDefault(parsed.envelope.payload);
       if (holdsNonDefault) await copyToQuarantine(raw, CONTENT_ID_UNRESOLVED_REASON);
-      // REV3-03: the drop rides the characters tail (§8.4 `:952`).
+      // the drop rides the characters tail (§8.4).
       await this.serializeOnTail("characters", () => deleteRecord("characters", key)).catch(
         (error) => this.log({ where: "characterKeyPass", deleteFailed: String(error) }),
       );
@@ -1875,9 +1852,9 @@ export class SaveService implements SaveBoundary {
         ),
         tier: Math.max(fromParsed.envelope.payload.tier, toParsed.envelope.payload.tier),
       };
-      // REV3-03: the merge write (and its in-tx drop of `from`) rides the
-      // characters tail like every other characters write (§8.4 `:952`) —
-      // "never leaving both" (`12-save.md:746`) is one transaction, and one
+      // the merge write (and its in-tx drop of `from`) rides the
+      // characters tail like every other characters write (§8.4) —
+      // "never leaving both" (`12-save.md`) is one transaction, and one
       // transaction at a time.
       await this.serializeOnTail("characters", () =>
         runTx(["characters", "characters_backup"], "readwrite", async (tx) => {
@@ -1886,7 +1863,7 @@ export class SaveService implements SaveBoundary {
           const text = this.composeWriteText(previous, merged, "character");
           if (previous !== undefined) await tx.objectStore("characters_backup").put(previous, to);
           await store.put(text, to);
-          await store.delete(from); // one transaction: never leave both (`12-save.md:746`)
+          await store.delete(from); // one transaction: never leave both (`12-save.md §6.6`)
         }),
       );
       return;
@@ -1900,7 +1877,7 @@ export class SaveService implements SaveBoundary {
     ] as const) {
       if (raw !== undefined && parsed?.ok !== true) {
         await copyToQuarantine(raw, "envelope_decode_failed");
-        // REV3-03: the drop rides the characters tail (§8.4 `:952`).
+        // the drop rides the characters tail (§8.4).
         await this.serializeOnTail("characters", () => deleteRecord("characters", side));
       }
     }
@@ -1908,7 +1885,7 @@ export class SaveService implements SaveBoundary {
 
   /* ================= private: §8.5 persistence request ================= */
 
-  /** Once per session, on the FIRST WRITE only (§8.5 `:963`); a `false` resolution and a rejection are the SAME outcome (`:967`); never a gate on saving (`:969`). */
+  /** Once per session, on the FIRST WRITE only (§8.5); a `false` resolution and a rejection are the SAME outcome; never a gate on saving. */
   private requestPersistenceOnce(): void {
     if (this.persistState !== "unasked") return;
     const nav = (globalThis as { navigator?: { storage?: { persist?: () => Promise<boolean> } } })

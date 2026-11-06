@@ -1,5 +1,5 @@
 /**
- * `sim/combat/stats` tests (task 21). Every test name contains the `R-*` it
+ * `sim/combat/stats` tests. Every test name contains the `R-*` it
  * asserts.
  */
 import { describe, expect, it } from "vitest";
@@ -122,9 +122,8 @@ describe("stat recompute (03 §4)", () => {
   });
 
   it("R-16.4: recomputeStatBlock sorts nothing — no copy+sort on the update hot path (AGENTS.md §4)", () => {
-    // The defect this pins: the fold previously did `[...modifiers].sort(...)`
-    // on every call, and `ExperienceSystem` calls it per tick while an orb
-    // exists. A reviewer measured 10 sorts / 10 ticks with orbs vs 0 without.
+    // The defect this pins: a fold that does `[...modifiers].sort(...)` on every
+    // call, which `ExperienceSystem` would hit per tick while an orb exists.
     // Instrumenting `Array.prototype.sort` is a deterministic, allocation-free
     // way to assert the copy+sort is gone: the fold consumes the ascending list
     // as given.

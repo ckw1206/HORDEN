@@ -32,8 +32,8 @@ export interface LabRenderer {
 /**
  * A flat prototype palette: one tint lane value maps to one RGB hue.
  *
- * **This is the palette's single declaration site** (`AGENTS.md` §1). The
- * read-back tool `tools/read-playtest-artifacts.py` verifies a capture against
+ * **This is the palette's single declaration site** (`AGENTS.md` §1). A
+ * read-back tool may verify a capture against
  * these exact values, and it **parses this declaration** rather than restating
  * the numbers — a second copy in the tool drifted by one on lane 2
  * (`0.3 × 255 = 76.5`) and was absorbed only by the tool's match tolerance,

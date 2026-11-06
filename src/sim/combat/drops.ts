@@ -4,7 +4,7 @@
  * **Why this file exists.** `spawnXpOrbs` (`sim/progression/run-progression`) had
  * no production caller — measured, its only references were its own definition
  * and the barrel re-export — so a natural run could never produce an orb. This
- * module is its production caller, and it is the step `15-roadmap.md:845` assigns
+ * module is its production caller, and it is the step `15-roadmap.md` assigns
  * to M4. The `SystemDef` that drives it per tick is `sim/systems/reward-system`,
  * which is where every system in this project lives.
  *
@@ -38,7 +38,7 @@ import type { EntityHandle } from "@/core/ecs";
 
 /**
  * `R-9.3` — the per-kill reward inputs. `06` §2.1 puts these on the enemy record;
- * this is the hand-off by which the death path supplies them, not a claim that
+ * this is how the death path supplies them, not a claim that
  * they are already reachable from the entity.
  */
 export interface KillRewardClaim {
@@ -125,8 +125,7 @@ export function rollSucceeds(chance: number, rng: RewardRng): boolean {
  *
  * The Essence award is **banked directly rather than dropped as an entity**
  * (`R-9.3`), so this adds to `run.essenceEarned` and creates no pickup. **No
- * `UpgradeEffect` is created** — `M4-DECISION-ADJUDICATION.md` A-2 keeps O-1 out
- * of M4.
+ * `UpgradeEffect` is created** here.
  *
  * `R-7.9` is checked first and returns before any mutation, so no later line can
  * grant anything to a culled entity.

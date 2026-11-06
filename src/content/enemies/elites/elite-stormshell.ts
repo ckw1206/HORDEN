@@ -6,9 +6,9 @@
  * `R-11.2` has no `elite_stormshell` row — it fixes base stats for the five
  * basic archetypes, `elite_alpha` (as a multiplier of a base), and the two
  * bosses. `R-11.20`'s row for this elite says its stats are *"absolute values in
- * its record's `baseStatOverride`, then scaled by `D` (R-11.6)"* (`01:630`), and
+ * its record's `baseStatOverride`, then scaled by `D` (R-11.6)"* (`01`), and
  * `R-11.20` states both elites are *"elite records, not base archetypes"*
- * (`01:621`). So the absolute numbers below are **content-owned by the
+ * (`01`). So the absolute numbers below are **content-owned by the
  * rulebook's own words**: a value that appears only in a record *is* that value's
  * definition site, not a restatement of a rulebook number (`AGENTS.md` §1, which
  * binds design prose and not content data records). No rulebook number is

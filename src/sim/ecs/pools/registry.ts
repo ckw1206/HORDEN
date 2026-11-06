@@ -1,6 +1,6 @@
 /**
  * `sim/ecs/pools/registry` — the per-world pool registry (`13` §5.1/§5.5,
- * `02` §2.2's `pools` row, R-18.17; `15` §5 M1 T7). L2.
+ * `02` §2.2's `pools` row, R-18.17; `15` §5). L2.
  *
  * The `World` holds *one* `PoolRegistry` so pools are per-world and never a
  * module global (`02` §2.3: two sims in one process must not interfere). The

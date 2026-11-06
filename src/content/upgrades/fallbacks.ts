@@ -9,7 +9,7 @@
  * grants Essence, and `11` §5.4 records that the `essence` effect member it
  * needs is `[NEW — see Deferred]` and not yet in the union. Authoring it
  * against a different effect would be inventing content shape the design has
- * not fixed (`AGENTS.md` §8). Carried as a concern in this task's report.
+ * not fixed (`AGENTS.md` §8).
  */
 
 import type { UpgradeDef } from "./types";

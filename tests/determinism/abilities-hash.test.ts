@@ -1,22 +1,16 @@
 /**
- * `tests/determinism/abilities-hash` — the `04` §1672 clause ("the slot arrays")
- * made load-bearing for the M3 determinism gate (`14-testing.md` §6;
- * `15-roadmap.md` §3.1 gate condition 4). This is task 49's negative-direction
- * test, the same shape task 48 used one layer up for the applied-count map.
+ * `tests/determinism/abilities-hash` — the `04` clause ("the slot arrays") made
+ * load-bearing for the determinism gate (`14-testing.md` §6). A negative-direction
+ * test: ability state must move the hash.
  *
- * **The defect this file closes (measured).** The run's ability layout lived in a
- * per-world `WeakMap` (`slotsByWorld`, `sim/abilities/ability-system`) that the
- * `R-16.5` hash could not see. So a run could **gain an ability, level it to 5,
- * evolve it — and the replay hash would not move**. The M3 gate requires "the
- * build replayed to the same hash", and the build's ability state was not in the
- * hash. The fix moves the layout onto `world.slots` and folds the slot arrays
- * (`04` §1672), so no side-channel can carry ability state the hash misses.
+ * **What it guards.** The run's ability layout lives on `world.slots` and the slot
+ * arrays are folded into the `R-16.5` hash, so no side-channel can carry ability
+ * state the hash misses. Without that, a run could **gain an ability, level it to
+ * 5, evolve it — and the replay hash would not move**.
  *
- * **Why this is the test that would have caught it.** Each case mutates the
- * run's *real* ability layout through the run's own objects and path
- * (`startRunLoadout`, then `applyLevel`/`markEvolved`/`assignActiveSlot`), and
- * asserts the digest moves. Before the fix the world carried no layout, so the
- * hash could not see any of it.
+ * Each case mutates the run's *real* ability layout through the run's own objects
+ * and path (`startRunLoadout`, then `applyLevel`/`markEvolved`/`assignActiveSlot`),
+ * and asserts the digest moves.
  *
  * Determinism (`14` §3): explicit seed, fixed clock, the real `R-16.1` stream
  * factory; nothing reads a wall clock or an unseeded RNG.

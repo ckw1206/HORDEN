@@ -1,5 +1,5 @@
 /**
- * REV3-03 — `copyToQuarantine`'s copy-dedupe, BOTH directions (§6 rule):
+ * `copyToQuarantine`'s copy-dedupe, BOTH directions (§6 rule):
  * the same bytes arriving twice (the double-F6-load shape) must collapse to
  * ONE retained entry — the cap of 3 spent on duplicates evicts the
  * legitimate older copies the store exists to preserve (§9.3.5) — while
@@ -45,7 +45,7 @@ async function plantRawQuarantine(value: unknown): Promise<number> {
   }
 }
 
-describe("copyToQuarantine — copy-dedupe (REV3-03, §9.3 :1022)", () => {
+describe("copyToQuarantine — copy-dedupe (§9.3)", () => {
   beforeEach(() => {
     freshIndexedDb();
   });
@@ -92,9 +92,9 @@ describe("copyToQuarantine — copy-dedupe (REV3-03, §9.3 :1022)", () => {
     expect(await quarantineList()).toHaveLength(2);
   });
 
-  it("fail-open under a POISONED store: the dedupe scan fails on a foreign value, the copy still LANDS and the log port records the failure (REV5-02)", async () => {
+  it("fail-open under a POISONED store: the dedupe scan fails on a foreign value, the copy still LANDS and the log port records the failure", async () => {
     // The poison is the shape the storage suite already pins as refused
-    // (checkQuarantineEntry's object branch, storage.ts:479-480) — planted
+    // (checkQuarantineEntry's object branch, storage.ts) — planted
     // through the raw door. The typed scan over it MUST fail…
     const poisonKey = await plantRawQuarantine({ malformed: true });
     const logged: Record<string, unknown>[] = [];

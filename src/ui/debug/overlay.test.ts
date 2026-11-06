@@ -1,5 +1,5 @@
 // `ui/debug/overlay` — the dev overlay's real render path, exercised headlessly
-// (15-roadmap.md §3.2, §5 M1 T9; AGENTS.md §4).
+// (15-roadmap.md §3.2, §5; AGENTS.md §4).
 //
 // 14 §15.5's M1 row records no browser evidence for M1, so this test drives the
 // real `renderDebugOverlay` against an in-memory DOM stand-in and asserts the

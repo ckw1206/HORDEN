@@ -1,19 +1,19 @@
 /**
  * `tests/save/schema/migration-step-1_0_to_1_1.test.ts` — the §6.5 worked
- * example tested in isolation (§13.2, `12-save.md:1190`: "Each step is tested
+ * example tested in isolation (§13.2, `12-save.md`: "Each step is tested
  * in isolation … `expect(migrate_1_0_to_1_1(fixture_1_0)).toEqual(expected_1_1)`"),
- * with purity asserted operationally (§13.2, `:1193`) and the doc's own
- * per-line checklist (`12-save.md:712-717`) each independently asserted.
+ * with purity asserted operationally (§13.2) and the doc's own
+ * per-line checklist (`12-save.md`) each independently asserted.
  *
  * **The expected value is the STEP output, not the write-back golden.** The
  * step output differs from `profile_v1_1.json` in exactly two documented
  * ways, and this file pins both:
  *  1. `integrity` — "the step's output envelope carries a stale value that is
- *     never used to write" (`12-save.md:717`); here that is the v1_0 fixture's
+ *     never used to write" (`12-save.md`); here that is the v1_0 fixture's
  *     digest, byte-identical to its input (§6.5's "…").
  *  2. `statistics.stagesCompleted` — carried **verbatim** as `1` ("Everything
  *     else (`currency`, `metaUpgrades`, `statistics`, …) is carried through
- *     verbatim", `:716`); the §5.4:550 invariant recomputes it to `0` during
+ *     verbatim"); the §5.4 invariant recomputes it to `0` during
  *     **validation**, which is why the write-back golden carries `0`
  *     (`chain.test.ts` lands there). The step transforms shapes; it repairs
  *     nothing.
@@ -37,18 +37,18 @@ function step(record: unknown): SaveEnvelope<unknown> {
 
 /**
  * `expected_1_1` — a literal transcription of the §6.5 after-block
- * (`12-save.md:687-708`), with the two real-world spellings: `contentVersion`
+ * (`12-save.md`), with the two real-world spellings: `contentVersion`
  * without the doc's illustrative ellipsis ("c7a1f0e2", as in the fixtures and
  * `tests/save/format/envelope.test.ts`), and `createdAt` per the §6.5 PROSE
- * back-fill (`:715` "back-filled from `updatedAt`", i.e. 1793040000000 — NOT
+ * back-fill (§6.5 "back-filled from `updatedAt`", i.e. 1793040000000 — NOT
  * the after-block's 1793000000000, which contradicts its own prose; finding
  * recorded in the step file header and escalated).
  */
 function expected_1_1(): SaveEnvelope<unknown> {
   return {
-    saveVersion: "1.1", // :714
+    saveVersion: "1.1",
     domainSchemas: {
-      // :690-691 — unlocks moved to "1.1", all other domains stay "1.0" (:713).
+      // unlocks moved to "1.1", all other domains stay "1.0".
       currency: "1.0",
       metaUpgrades: "1.0",
       unlocks: "1.1",
@@ -56,18 +56,18 @@ function expected_1_1(): SaveEnvelope<unknown> {
       progress: "1.0",
       achievements: "1.0",
     },
-    contentVersion: "c7a1f0e2", // carried verbatim (:716)
-    createdAt: 1793040000000, // back-filled from the INPUT envelope's updatedAt (:715; ruling)
+    contentVersion: "c7a1f0e2", // carried verbatim
+    createdAt: 1793040000000, // back-filled from the INPUT envelope's updatedAt (ruling)
     updatedAt: 1793040000000, // verbatim
-    integrity: { algo: "fnv1a64", value: clone(v10.integrity).value }, // STALE — the input's value, untouched (:717)
+    integrity: { algo: "fnv1a64", value: clone(v10.integrity).value }, // STALE — the input's value, untouched
     payload: {
-      currency: { essenceBalance: 742 }, // verbatim (:716)
+      currency: { essenceBalance: 742 }, // verbatim
       metaUpgrades: {
         levels: { vitality: 3, power: 2, agility: 1, precision: 0, recovery: 0 },
-      }, // verbatim (:716)
-      unlocks: { ownedCreatureIds: ["aquafin", "emberling"] }, // :712
+      }, // verbatim
+      unlocks: { ownedCreatureIds: ["aquafin", "emberling"] },
       statistics: {
-        // verbatim (:716) — stagesCompleted stays 1; the §5.4:550 recompute is
+        // verbatim — stagesCompleted stays 1; the §5.4 recompute is
         // validation's, not the step's.
         totalRuns: 14,
         totalKills: 4210,
@@ -79,9 +79,9 @@ function expected_1_1(): SaveEnvelope<unknown> {
         bestRunScore: 9800,
         totalEssenceEarned: 3140,
       },
-      progress: { stages: {} }, // added with its §5.3 default (:715, :529)
-      achievements: {}, // added with its §5.3 default (:715, :530)
-      lastSettledRunId: 2884109021, // verbatim (:716)
+      progress: { stages: {} }, // added with its §5.3 default
+      achievements: {}, // added with its §5.3 default
+      lastSettledRunId: 2884109021, // verbatim
     },
   };
 }
@@ -98,7 +98,7 @@ describe("migrate_1_0_to_1_1 — §6.5/§13.2 golden pair", () => {
   it("step output differs from the write-back golden only in the two documented ways", () => {
     // Control pair (AGENTS §6, both directions): (a) integrity is STALE here,
     // fresh in the golden; (b) stagesCompleted is 1 here (verbatim), 0 there
-    // (§5.4:550 recompute during validation). If either silently collapses,
+    // (§5.4 recompute during validation). If either silently collapses,
     // one of these two expectations flips — so the fixtures cannot drift into
     // each other unnoticed.
     const output = step(clone(v10));
@@ -113,7 +113,7 @@ describe("migrate_1_0_to_1_1 — §6.5/§13.2 golden pair", () => {
 });
 
 /* ------------------------------------------------------------------ *
- * 2. The doc's own checklist, one assertion per line (:712-717)       *
+ * 2. The doc's own checklist, one assertion per line        *
  * ------------------------------------------------------------------ */
 
 describe("migrate_1_0_to_1_1 — the §6.5 checklist line by line", () => {
@@ -163,12 +163,12 @@ describe("migrate_1_0_to_1_1 — the §6.5 checklist line by line", () => {
 });
 
 /* ------------------------------------------------------------------ *
- * 3. Purity, asserted operationally (§13.2 :1193)                     *
+ * 3. Purity, asserted operationally (§13.2)                     *
  * ------------------------------------------------------------------ */
 
-describe("migrate_1_0_to_1_1 — purity operational assertions (§13.2 :1193)", () => {
+describe("migrate_1_0_to_1_1 — purity operational assertions (§13.2)", () => {
   /** A store/clock that throws on ANY touch — "a step that reads a clock or
-   * the store fails the test" (:1193). */
+   * the store fails the test". */
   function hostile(): never {
     throw new Error("purity violation: the step touched an injected store or clock");
   }
@@ -184,7 +184,7 @@ describe("migrate_1_0_to_1_1 — purity operational assertions (§13.2 :1193)", 
     },
   );
 
-  it("same input twice → deep-equal outputs (idempotent-by-construction determinism, §6.3.1 :643)", () => {
+  it("same input twice → deep-equal outputs (idempotent-by-construction determinism, §6.3.1)", () => {
     const first = step(clone(v10));
     const second = step(clone(v10));
     expect(second).toEqual(first);
@@ -238,7 +238,7 @@ function deepFreeze<T>(value: T): T {
  * 4. Totality over every 1.0 record the loader can hand it (§6.3.3)   *
  * ------------------------------------------------------------------ */
 
-describe("migrate_1_0_to_1_1 — total over partial/legacy 1.0 records (§6.3.3 :645)", () => {
+describe("migrate_1_0_to_1_1 — total over partial/legacy 1.0 records (§6.3.3)", () => {
   it("payload with no unlocks at all → ownedCreatureIds [] (the §5.4 starter invariant restores emberling at validation)", () => {
     const record = clone(v10);
     delete (record.payload as Record<string, unknown>)["unlocks"];
@@ -262,13 +262,13 @@ describe("migrate_1_0_to_1_1 — total over partial/legacy 1.0 records (§6.3.3 
     expect(payload["unlocks"]?.["ownedCreatureIds"]).toEqual(["emberling"]);
   });
 
-  it("an existing createdAt is CARRIED, never back-filled over (:716 verbatim + :715 covers the absent case only)", () => {
+  it("an existing createdAt is CARRIED, never back-filled over ( verbatim + covers the absent case only)", () => {
     const record = clone(v10);
     (record as unknown as Record<string, unknown>)["createdAt"] = 1700000000000;
     expect(step(record).createdAt).toBe(1700000000000);
   });
 
-  it("an existing progress/achievements is preserved verbatim, not overwritten with the default (:659)", () => {
+  it("an existing progress/achievements is preserved verbatim, not overwritten with the default ", () => {
     const record = clone(v10);
     (record.payload as Record<string, unknown>)["progress"] = {
       stages: { classic_verdant_wilds: { completed: true, firstCompletedAt: 1 } },
@@ -284,26 +284,26 @@ describe("migrate_1_0_to_1_1 — total over partial/legacy 1.0 records (§6.3.3 
  * 5. Explicit rejection branches (§6.3.3 "…or explicitly reject")     *
  * ------------------------------------------------------------------ */
 
-describe("migrate_1_0_to_1_1 — the documented reject (throw → F5) branches (§6.4 :657)", () => {
+describe("migrate_1_0_to_1_1 — the documented reject (throw → F5) branches (§6.4)", () => {
   it("payload of the wrong top-level type → throws (the loader routes the throw to F5 quarantine)", () => {
     const record = clone(v10);
     record.payload = "a string where an object is required" as unknown as typeof record.payload;
     expect(() => step(record)).toThrow(/12-save\.md/);
   });
 
-  it("no createdAt AND no updatedAt → throws rather than reading a clock (:715; R-16.3)", () => {
+  it("no createdAt AND no updatedAt → throws rather than reading a clock (R-16.3)", () => {
     const record = clone(v10) as unknown as Record<string, unknown>;
     delete record["updatedAt"];
     expect(() => step(record)).toThrow(/clock/);
   });
 
-  it('a 1.0 unlocks already carrying "ownedCreatureIds" → refuses rather than overwriting it (:659)', () => {
+  it('a 1.0 unlocks already carrying "ownedCreatureIds" → refuses rather than overwriting it ', () => {
     const record = clone(v10);
     (record.payload.unlocks as unknown as Record<string, unknown>)["ownedCreatureIds"] = ["x"];
     expect(() => step(record)).toThrow(/ownedCreatureIds/);
   });
 
-  it("domainSchemas present but not an object → refuses rather than discarding it (:659)", () => {
+  it("domainSchemas present but not an object → refuses rather than discarding it ", () => {
     const record = clone(v10) as unknown as Record<string, unknown>;
     record["domainSchemas"] = "currency:1.0";
     expect(() => step(record)).toThrow(/domainSchemas/);
@@ -311,7 +311,7 @@ describe("migrate_1_0_to_1_1 — the documented reject (throw → F5) branches (
 });
 
 /* ------------------------------------------------------------------ *
- * 6. Unknown fields survive the step VERBATIM (§6.4 :659, §7.4 :868)  *
+ * 6. Unknown fields survive the step VERBATIM (§6.4, §7.4)  *
  * ------------------------------------------------------------------ */
 
 describe("migrate_1_0_to_1_1 — dangerous-and-silent is forbidden", () => {
@@ -338,29 +338,29 @@ describe("migrate_1_0_to_1_1 — dangerous-and-silent is forbidden", () => {
     expect(unlocks["ownedCreatureIds"]).toEqual(["emberling"]); // "yes" ≠ true → no aquafin id
   });
 
-  it("a legacy boolean for an id this build may not know still converts (the encoding is generic, §6.5 :712; content-id resolution is the loader's §6.6 pass, never a step-side drop)", () => {
+  it("a legacy boolean for an id this build may not know still converts (the encoding is generic, §6.5; content-id resolution is the loader's §6.6 pass, never a step-side drop)", () => {
     const record = clone(v10);
     (record.payload.unlocks as unknown as Record<string, unknown>)["dracoUnlocked"] = true;
     const payload = step(record).payload as Record<string, Record<string, unknown>>;
     expect(payload["unlocks"]?.["ownedCreatureIds"]).toEqual(["aquafin", "draco", "emberling"]);
   });
 
-  it("an existing domainSchemas map keeps its entries — including unknown future domains (:690-691, §6.7.5)", () => {
+  it("an existing domainSchemas map keeps its entries — including unknown future domains (, §6.7.5)", () => {
     const record = clone(v10) as unknown as Record<string, unknown>;
     record["domainSchemas"] = { unlocks: "1.0", futureDomain: "2.3", statistics: "1.0" };
     const out = step(record);
     expect(out.domainSchemas).toEqual({
       futureDomain: "2.3", // survives verbatim
-      unlocks: "1.1", // moved (:713)
-      statistics: "1.0", // stays (:713)
-      currency: "1.0", // stated (:690-691)
+      unlocks: "1.1", // moved
+      statistics: "1.0", // stays
+      currency: "1.0", // stated
       metaUpgrades: "1.0",
       progress: "1.0",
       achievements: "1.0",
     });
   });
 
-  it("sort order is insertion-order-independent (the §6.5 :712 sorted-set, not an accidental key order)", () => {
+  it("sort order is insertion-order-independent (the §6.5 sorted-set, not an accidental key order)", () => {
     const shuffled = clone(v10);
     shuffled.payload.unlocks = {
       thornbackUnlocked: true,

@@ -2,11 +2,10 @@
  * `content/enemies/elites/elite-alpha` — the `elite_alpha` elite record
  * (`R-11.18`, `R-11.20`, `06` §6.1).
  *
- * **Provenance and path.** `10` §7.3's worked example (`10:1113-1114`) places
+ * **Provenance and path.** `10` §7.3's worked example places
  * elite records at `src/content/enemies/elites/<modifier-id>.ts` with an
- * `index.ts` beside them; `10:116` and `10:314` agree, and `10:70`'s flat
- * `content/elites/` is the lone outlier. `M4-DECISION-ADJUDICATION.md` A-3
- * adjudicates the 4-to-1 split in favour of this path, so this file lives here.
+ * `index.ts` beside them, and `10` §8's R11 registry row names that
+ * `index.ts`, so this file lives here.
  *
  * **What `elite_alpha` is.** It is the **promotion carrier**: every random
  * promotion (`R-11.18`) and every base archetype promotes to this one id

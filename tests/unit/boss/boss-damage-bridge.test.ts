@@ -5,8 +5,8 @@
  * `gateBossDefeated` — the function that opens the gate — can return true.
  *
  * **The defect this file exists to catch.** Before the bridge, `fsm.health` had
- * three readers in `src/sim/` and **no writer**: `boss-system.ts:431`,
- * `boss-store.ts:236` and `stage-system.ts:357` all read it, and `DamageSystem`
+ * three readers in `src/sim/` and **no writer**: `boss-system.ts`,
+ * `boss-store.ts` and `stage-system.ts` all read it, and `DamageSystem`
  * had zero boss awareness. Measured on a real run, the boss's `Health` row drained
  * `6844.375 → 2500.375` over 24,000 ticks while `fsm.health` stayed frozen at
  * `6844.375000000001`, so `gateBossDefeated` was permanently false.
@@ -233,7 +233,7 @@ describe("M7.5 — the boss bridge: fsm.health is WRITTEN (R-12.1, R-12.2)", () 
   it("R-12.2: health ≤ 0 is reachable, so GATE_ENCOUNTER can be left", () => {
     // The acceptance's second observable, at the level the bridge owns: the FSM
     // reaches a state `gateBossDefeated`'s own predicate accepts. Stated as the
-    // predicate's text, so this test and `stage-system.ts:357` cannot drift.
+    // predicate's text, so this test and `stage-system.ts` cannot drift.
     const h = liveSim();
     atRegion2Gate(h);
     toActive(h);
@@ -249,7 +249,7 @@ describe("M7.5 — the boss bridge: fsm.health is WRITTEN (R-12.1, R-12.2)", () 
 });
 
 describe("M7.5 — the R-12.10 cap and the R-8.11 lock, against a live boss", () => {
-  it("R-12.10: damageCapPerHit = 0 is UNCAPPED — a hit lands in full (01:316)", () => {
+  it("R-12.10: damageCapPerHit = 0 is UNCAPPED — a hit lands in full (01)", () => {
     // The shipped bosses declare `BOSS_DAMAGE_CAP_PER_HIT = 0`. A "cap of zero"
     // reading would make the boss invulnerable and freeze `fsm.health` — the
     // exact defect this file exists to catch, in its second costume. So the
@@ -277,7 +277,7 @@ describe("M7.5 — the R-12.10 cap and the R-8.11 lock, against a live boss", ()
 
   it("R-12.10 / R-6.13 `5c`: a NON-ZERO cap clamps what reaches the FSM, not just the instance", () => {
     // **F-7(a).** Every shipped boss declares `BOSS_DAMAGE_CAP_PER_HIT = 0`
-    // (`guardian-rootbeast.ts:251`, `finalboss-rootheart.ts:227`), so every other
+    // (`guardian-rootbeast.ts`, `finalboss-rootheart.ts`), so every other
     // live-sim assertion in this file runs `5c` as a pass-through and the whole
     // point of the bridge — `cap → pipeline → FSM`, the chain that decides how
     // much HP the FSM actually loses — was measured only in its uncapped case.
@@ -296,11 +296,11 @@ describe("M7.5 — the R-12.10 cap and the R-8.11 lock, against a live boss", ()
 
     // Rebind the live encounter with its OWN `def` copy carrying a non-zero cap.
     // `startBossEncounter` binds `def` by reference to the authored record
-    // (`boss-system.ts:311`), so writing the cap onto the live encounter's `def`
+    // (`boss-system.ts`), so writing the cap onto the live encounter's `def`
     // would rewrite a module-level content record shared by every test in this
     // file — including the one that asserts the shipped cap is `0`. A copy bound
     // through the store's own `bind` (which overwrites the slot in place,
-    // `boss-store.ts:110`) is the only way to get a non-zero cap into a live sim
+    // `boss-store.ts`) is the only way to get a non-zero cap into a live sim
     // without touching `src/**` or another test's content.
     const boss = bossHandle(h);
     const store = bossStoreFor(h.sim.world);
@@ -539,7 +539,7 @@ describe("M7.5 — the bridge's two branches are distinct (R-12.10 vs R-8.11)", 
     expect(instance.applied, "the pipeline still has to run it").toBe(false);
   });
 
-  it("R-12.10: a 0 cap stays 0 and is NOT a lock (01:316)", () => {
+  it("R-12.10: a 0 cap stays 0 and is NOT a lock (01)", () => {
     const instance = bareInstance();
     const locked = applyBossDamagePolicy(
       { fsm: bareFsm("ACTIVE", 100), def: { damageCapPerHit: 0 } },

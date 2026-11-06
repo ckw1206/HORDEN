@@ -1,6 +1,6 @@
 /**
  * `sim/combat/health-store` — the per-world collection of `HealthRecord`s keyed
- * by entity (task 22, `R-7.1`). It lives in `sim/combat/**` so the
+ * by entity (`R-7.1`). It lives in `sim/combat/**` so the
  * `HealthSystem`/`CleanupSystem` (`sim/systems/**`) stay thin SystemDefs,
  * matching the `10` §2.3 L2 split ("logic in `sim/combat/`, one registered-system
  * file per system in `sim/systems/`").
@@ -32,8 +32,8 @@ interface HealthEntry {
  * — `invulnerableUntilTick` (`R-7.5`'s i-frame window) and `dyingUntilTick`
  * (`R-7.6`'s despawn clock). `02` §7.4.1 marks `Health` "Yes — all fields", and
  * both tick fields are read by `isDying`/`deathWindowElapsed` each tick, so the
- * row exposes them by name for the `R-16.5` fold (review finding 91-2: a death
- * or i-frame timing divergence was invisible to the hash).
+ * row exposes them by name for the `R-16.5` fold (a death or i-frame timing
+ * divergence must not be invisible to the hash).
  */
 export interface HealthRow {
   readonly health: number;

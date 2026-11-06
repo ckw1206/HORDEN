@@ -38,13 +38,13 @@ import { decodePngStats } from "./png-decode";
  *    `PERF_RENDER_DISTANCE_M` must reduce the drawn row count to the player
  *    alone. A cull that never fires is the "check that cannot fail".
  *
- * The PNG is written to **`docs/evidence/M7/`** — a committed path (`14` §15),
- * not the gitignored `artifacts/` scratch the M0 spec used.
+ * The PNG is written to **`test-results/evidence/M7/`** — gitignored build
+ * output (`14` §15).
  *
- * The grep tag `@M7` is what `pnpm run test:browser -- --grep "@M7"` selects.
+ * The grep tag `@M7` is what `pnpm exec playwright test --grep "@M7"` selects.
  */
 
-const EVIDENCE = resolve(dirname(fileURLToPath(import.meta.url)), "../../docs/evidence/M7");
+const EVIDENCE = resolve(dirname(fileURLToPath(import.meta.url)), "../../test-results/evidence/M7");
 const SCRATCH = resolve(dirname(fileURLToPath(import.meta.url)), "../../artifacts/playtest");
 
 /**
@@ -95,7 +95,7 @@ test.describe("[M7] game renderer", () => {
 
     // The dev server serves any module under the project root, so the spec reaches
     // the renderer directly. No `src/app/**` edit is required for this, which is
-    // what keeps the evidence inside this task's write scope.
+    // what keeps the evidence out of the shipped app code.
     const result = await page.evaluate(async () => {
       // The dev server serves any module under the project root, so the spec reaches
       // the renderer by URL. TS cannot resolve a server-absolute specifier, so the

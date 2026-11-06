@@ -1,5 +1,5 @@
 /**
- * Damage-pipeline tests (task 21). Every test name contains the `R-*` it
+ * Damage-pipeline tests. Every test name contains the `R-*` it
  * asserts (`15` §5: a test that cites no rule ID is not a rule test).
  *
  * The census of `R-6.*` IDs here is what the rule-coverage checker counts; the

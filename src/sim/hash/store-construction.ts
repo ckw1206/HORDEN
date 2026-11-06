@@ -2,7 +2,7 @@
  * `sim/hash/store-construction` — **which `HASH_STORE_ORDER` stores a world is
  * required to build, and which are a named, checked gap.**
  *
- * **The defect this closes (M5-T8, inherited finding F1 — the structural half).**
+ * **The defect this closes.**
  * `state-hash`'s store loop once read
  *
  * ```ts
@@ -82,19 +82,17 @@ export const STORE_STATUS = {
   // be a loud failure.
   Health: "built",
   Summon: "built",
-  // M5-T8 (F1), half 1: the `Boss` store. `02` §7.4.1 marks it `=hashed` — "the
-  // FSM selects the next move and damage window (R-12.9)" — and M4 kept the
-  // encounters in a module-level `WeakMap` the `World` hash could not reach, so
-  // the fold covered none of the boss FSM while M5's gate requires a whole-run
-  // hash over a run that ends at the final boss.
+  // The `Boss` store. `02` §7.4.1 marks it `=hashed` — "the FSM selects the
+  // next move and damage window (R-12.9)" — so the `World` hash must be able to
+  // reach it; a whole-run hash covers a run that ends at the final boss.
   Boss: "built",
-  // M6 B2: the `Enemy` store. `02` §4.4 declares it SoA and §7.4.1 marks it
+  // The `Enemy` store. `02` §4.4 declares it SoA and §7.4.1 marks it
   // `=hashed` ("All four are read by AI, targeting and cull on future ticks").
   // The spawn drain (`sim/spawn/spawn-drain`) is its writer, so the row moves
   // from owed to built by the register's own rule: build the store, add it to
   // `createM2ComponentStores`, flip this entry, delete the `OWED_STORES` row.
   Enemy: "built",
-  // M6-CAPABILITY: the `Player` store. `02` §4.4 declares it SoA and §7.4.1
+  // The `Player` store. `02` §4.4 declares it SoA and §7.4.1
   // marks it `=hashed` ("Player controller/dash state"), and `HASHED_FIELDS.Player`
   // already named its four fields — but no store existed and no writer existed
   // either, so the row read `owed` with "entity system — no writer yet". The
@@ -107,7 +105,7 @@ export const STORE_STATUS = {
   // targeting; `prevPos`/`prevRotY` are interpolation-only (R-2.12)"*), and
   // `HASHED_FIELDS.Transform` already named `["pos","rotY"]`. No store existed, so
   // this row read `owed` with "entity system — no writer yet" — and
-  // `enemy-movement-system.ts:239` returns early without it. The spawn drain and
+  // `enemy-movement-system.ts` returns early without it. The spawn drain and
   // the player bootstrap are the writers, so the row moves by the register's own
   // rule: build the store, add it to `createM2ComponentStores`, flip this entry,
   // delete the `OWED_STORES` row.
@@ -115,8 +113,7 @@ export const STORE_STATUS = {
   // **Seam 1 of three, and not sufficient alone.** Building this store does not by
   // itself create an AI record: `attachEnemy` still has no production caller, so a
   // live world yields 0 AI records with 10 live enemies even with this store
-  // present. That counterfactual is recorded in `M6-CLOSURE-DECISION.md` §3.1, and
-  // it is why the seams are ordered.
+  // present. That counterfactual is why the seams are ordered.
   Transform: "built",
 
   // --- owed: declared =hashed by `02` §7.4.1, not foldable today -------------
@@ -181,7 +178,7 @@ export const OWED_STORES: Readonly<Record<string, string>> = {
 
   // Entity/movement stores — the system that would populate them does not exist.
   // `R-11.14`'s concurrency counter is still the documented `0` for this reason
-  // (M5-KICKOFF §6A F2).
+  // (F2).
   //
   // `Transform` is no longer here: task-15 Seam 1 built it (see the `built` entry
   // above), so its row moved out of this table by the register's own rule.

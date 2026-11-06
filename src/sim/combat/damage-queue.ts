@@ -1,7 +1,7 @@
 /**
  * `sim/combat/damage-queue` — the per-tick damage queue `DamageSystem` drains
  * (`02` §5.3 row 10: *"Drain the damage queue through pipeline steps 0–9
- * (R-6.1)"*; `02` §5.5's deferred-trigger rule, R-18.6; task 21).
+ * (R-6.1)"*; `02` §5.5's deferred-trigger rule, R-18.6).
  *
  * Collision, projectiles and abilities **queue** a damage instance; the
  * `DamageSystem` drains the queue through `runPipeline` in FIFO order within the

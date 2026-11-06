@@ -2,8 +2,7 @@
  * `tests/harness/make-sim` — the headless sim factory wrapper over `createSim`
  * (14-testing.md §3, "Headless sim factory"; `02` §10.1; R-14.12, charter §2.6).
  *
- * **M0 shipped this as a typed shell; M1 Task 8 fills in the body.** `createSim`
- * now exists (`15-roadmap.md` §5 M1 T3), so this file builds a real sim from the
+ * `createSim` exists (`15-roadmap.md` §5), so this file builds a real sim from the
  * injected `content`/`runSeed`/`mode`/`creatureId`/`difficulty` deps and returns
  * `{ sim, step, hash, drainEvents }`. The declared types are `02` §10.1's shape,
  * so call sites written at M0 needed no change.

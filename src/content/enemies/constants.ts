@@ -1,19 +1,19 @@
 /**
- * `content/enemies/constants` — the rulebook's enemy-model constants that M4's
+ * `content/enemies/constants` — the rulebook's enemy-model constants that the
  * records and the AI modules must both read (L1).
  *
  * **Why here.** `01-core-rules.md` owns these values and gives each a stable ID;
  * it names no module path. `10` §3.2's L1 table places "balance … mirroring
- * `01-core-rules.md`" in `content/balance`, which does not exist and is not this
- * task's write scope. These are *enemy-model* rules with two consumers in M4 —
+ * `01-core-rules.md`" in `content/balance`, which does not exist. These are
+ * *enemy-model* rules with two consumers —
  * the archetype records (which carry the timing fields `06` §2.1 requires) and
  * the behaviour/attack modules (`06` §5, `R-11.10`) — so they are declared once
  * here, cited to their IDs, and imported downward — never restated as a literal
  * at a use site (`AGENTS.md` §1: every rule has one declaration site).
  *
  * **Not here:** `R-11.14`'s caps, `R-11.16`'s weights, `R-11.5`'s difficulty
- * formula. Those belong to `content/balance` and `sim/spawn` (M4 T6–T10) and are
- * cited, never duplicated, by anything M4 T1–T3 ships.
+ * formula. Those belong to `content/balance` and `sim/spawn` and are
+ * cited, never duplicated, by anything here.
  */
 
 /**

@@ -7,8 +7,8 @@
  * So entity A died carrying Burn/Poison/Slow, its slot was recycled (`R-7.7`),
  * and entity B silently inherited A's statuses. `R-8.1` scopes a status to the
  * entity that carries it, so this is a real cross-entity leak — and it is
- * invisible to `stateHash` while `StatusEffects` is unfolded (Q-26), which is
- * why a runtime test is the only thing that can see it.
+ * not something to leave to the hash to expose, so a runtime test pins it
+ * directly.
  *
  * The test drives the real despawn path (`finalizeDying`) and the real
  * allocation path (`EntityTable.alloc` recycling the freed slot), not a mock.
@@ -132,7 +132,7 @@ describe("status container lifecycle on despawn (R-8.1, R-7.7)", () => {
     expect(statuses.containerFor(b).instances).toHaveLength(0);
   });
 
-  it("releases health AND statuses on the destroy-queue path (T38 Fix 1)", () => {
+  it("releases health AND statuses on the destroy-queue path", () => {
     const sim = createSim(deps());
     const { world } = sim;
     const statuses = statusStoreFor(world);
@@ -174,7 +174,7 @@ describe("status container lifecycle on despawn (R-8.1, R-7.7)", () => {
   });
 
   it("releases every registered per-entity store through the destroy queue", () => {
-    // Structural guard (T38 Fix 2): for each store named by PER_ENTITY_STORES,
+    // Structural guard: for each store named by PER_ENTITY_STORES,
     // plant a record at A's index, free A through the destroy-queue path, and
     // assert the store no longer holds that index. A store added to the list
     // without a working `remove` fails here.
@@ -202,14 +202,14 @@ describe("status container lifecycle on despawn (R-8.1, R-7.7)", () => {
   });
 
   it("PER_ENTITY_STORES exactly covers the entity-index-keyed stores in byName", () => {
-    // Structural guard (T38 Fix 2): the release enumeration and the world's
+    // Structural guard: the release enumeration and the world's
     // store set must agree, driven by the keying classification so that a store
     // added to `createM2ComponentStores` MUST be classified. Two ways to fail:
     //   - a new store with no `M2_STORE_KEYING` row → "every byName key is
     //     classified" fails;
     //   - a store classified "entity-index" but missing from PER_ENTITY_STORES
     //     → the keying-vs-release equality fails.
-    // That is the "path added later without a release" this task exists to catch.
+    // That is the "path added later without a release" this test exists to catch.
     const sim = createSim(deps());
     const released = new Set(PER_ENTITY_STORES.map((s) => s.name));
     const entityIndexKeyed = new Set(

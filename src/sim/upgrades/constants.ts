@@ -5,11 +5,11 @@
  * **Why here, and why once.** `01-core-rules.md` owns these values and names no
  * module path. The level caps already live in `content/upgrades/constants.ts`,
  * whose own doc note places balance constants in `content/balance` — a module
- * that does not exist and is outside this task's write scope. Rather than
+ * that does not exist. Rather than
  * restate a rulebook number at a second site, the rarity-weight numbers are
  * declared exactly once, here, so there is a single definition site
  * (`AGENTS.md` §1: design prose cites the ID; it never restates the number).
- * Raised as a concern in the task report: the eventual home is `content/balance`.
+ * The eventual home is `content/balance`.
  */
 
 /** `R-10.3` — the Common tier's base weight `w_c`; not modified by fortune (`R-10.4`). */

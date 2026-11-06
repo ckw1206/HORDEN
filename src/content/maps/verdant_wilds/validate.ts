@@ -11,7 +11,7 @@
  *
  * and `07` §3.2 adds a second load-time obligation (*"A second CI check asserts
  * every obstacle AABB lies within `bounds` and every walkable platform top is
- * `≤ MAX_ELEVATION_M`"*). `11` §2.4's table puts *"Profile/scene preconditions (a
+ * `≤ MAX_ELEVATION_M`"*). `11` §2 (11.2.4)'s table puts *"Profile/scene preconditions (a
  * `portalAnchor` is on walkable ground, a spawn anchor lies inside `bounds`)"* at
  * **load**, owned by *"L1 registry builder + `07`'s collider generator"*. This
  * module is that check, at the lowest layer that can express it.
@@ -630,7 +630,7 @@ export function validateMapAndRegions(
 
 /**
  * Assert a map and its regions are valid, throwing a named multi-line diagnostic
- * listing every failure (`11` §2.2: *"Invalid content fails fast and loudly"*).
+ * listing every failure (`11` §2 (11.2.2): *"Invalid content fails fast and loudly"*).
  */
 export function assertValidMapAndRegions(map: MapDef, regions: readonly RegionSource[]): void {
   const issues = validateMapAndRegions(map, regions);

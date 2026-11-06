@@ -3,12 +3,12 @@
  * §7.1 steps 5–6: "Structural validation of `payload` against the current
  * domain schemas: field presence and types, enum membership, ranges. Collect
  * **all** errors (do not stop at the first). Classify each per §7.4"
- * (`12-save.md:829`) plus "Apply the repair rules of §7.4 (fill missing fields
+ * (`12-save.md`) plus "Apply the repair rules of §7.4 (fill missing fields
  * with defaults, clamp out-of-range values, … apply the §5.4 cross-domain
  * invariants). Repair never invents data the player earned; it only restores
- * declared defaults or recomputes a derivable value" (`12-save.md:830`).
+ * declared defaults or recomputes a derivable value" (`12-save.md`).
  *
- * **RECOVERABLE, never throws** (`12-save.md:882`): "A save is user data and
+ * **RECOVERABLE, never throws** (`12-save.md`): "A save is user data and
  * must be **recoverable**, so a save validation failure is repaired, never
  * thrown, except where repair is impossible (F2/F4/F5/F6)" — the opposite
  * policy to content validation, which "fails loudly and aborts". Every public
@@ -19,50 +19,50 @@
  * says repair is impossible: "A **missing whole payload** or a payload of the
  * wrong top-level type (a string where an object is required) → the record is
  * structurally not a profile; treat as **F2** … not as a per-field repair"
- * (`12-save.md:874`). Sub-domains that are wholly missing or wrong-typed
+ * (`12-save.md` §7.4). Sub-domains that are wholly missing or wrong-typed
  * inside an otherwise-valid record take the opposite branch — "A **missing
- * whole domain** … is filled with its default" (`12-save.md:873`).
+ * whole domain** … is filled with its default" (`12-save.md`).
  *
  * **Repairs are limited to the §7.4 vocabulary**: missing domain → default
- * (`:873`); missing field → its §2/§5.3 default (`:872`, §7.2 `:841`);
- * out-of-range → clamp to the nearest bound (`:878`); non-finite → the
- * field's default (`:879`); enum outside its closed set → the default member
- * (`:880`); a value outside its declared grammar inside a present field → the
+ * missing field → its §2/§5.3 default (§7.2);
+ * out-of-range → clamp to the nearest bound; non-finite → the
+ * field's default; enum outside its closed set → the default member
+ * a value outside its declared grammar inside a present field → the
  * field's default, per the F3 row's "repair-with-defaults (per field / per
- * id)" outcome (`12-save.md:851`) — no other repair direction is taken
- * anywhere, and "No repair ever fabricates a replacement" (`12-save.md:856`).
+ * id)" outcome (`12-save.md`) — no other repair direction is taken
+ * anywhere, and "No repair ever fabricates a replacement" (`12-save.md`).
  *
  * **Unknown fields survive verbatim** through validation. "On read: an
  * **unknown field** at any level … is **ignored**, never an error"
- * (`12-save.md:866`) — ignored means *not repaired into an error*, not
+ * (`12-save.md`) — ignored means *not repaired into an error*, not
  * *deleted here*: the drop happens "On the next write: an unknown field is
  * **dropped** — the build writes only the fields it declares"
- * (`12-save.md:867`), which is the write path (§8.3), not this read-side
+ * (`12-save.md`), which is the write path (§8.3), not this read-side
  * module. Validators therefore copy unknown keys out verbatim and never list
  * them as repairs. Content-id resolution (the §6.6 table + registry-existence
- * pass, incl. dropping unresolvable `metaUpgrades.levels` keys, `:734`) runs
- * in the loader **before** validation (`:732`, `:830`) and needs the running
+ * pass, incl. dropping unresolvable `metaUpgrades.levels` keys) runs
+ * in the loader **before** validation and needs the running
  * registry — it is deliberately not re-done here; `levels` keys this build
  * does not name are unknown map keys and survive on read like any unknown
  * field until that loader pass and the write-side drop have acted.
  *
- * Defaults come from exactly the three constructors of §7.2 (`:841`) —
+ * Defaults come from exactly the three constructors of §7.2 —
  * `defaultProfile()`, `defaultSettings()`, `defaultCharacter()` — never ad
  * hoc; the statistics field-name set is `StatisticsDoc` itself
- * (`types.ts:204-214`, "field names are copied verbatim from" R-15.1
- * `01-core-rules.md:783` and 05 §11.1 `05-progression-meta.md:745-755`),
+ * (`types.ts`, "field names are copied verbatim from" R-15.1
+ * `01-core-rules.md` and 05 §11.1 `05-progression-meta.md`),
  * keyed exhaustively at compile time by `STATISTICS_RULES` below, so a drift
  * between the rulebook names and this module is a type error, not a surprise.
  *
  * Scope boundaries (each owned by the load pipeline / another task): the §6.6
- * content-migration id pass and the §6.6.1 D8 key pass (`:743-750`, loader);
+ * content-migration id pass and the §6.6.1 D8 key pass (loader);
  * the cross-*record* §5.4 invariants that need the `characters` store —
- * account bests vs `chars[*]` (`12-save.md:556`) and `runsCompleted ≤
- * totalRuns` (`:558`) — which a single-record validator cannot see; the F4
+ * account bests vs `chars[*]` (`12-save.md`) and `runsCompleted ≤
+ * totalRuns` — which a single-record validator cannot see; the F4
  * newer-refusal and F5 gap handling (the loader consumes `planSteps` from
  * `migrations/index.ts`). `CharacterDoc` is the four-field §5.1 shape
- * (`12-save.md:489-497`) per the coordinator's ruling; the F-1 dispute
- * recorded at `types.ts:287-300` stays open and is not re-opened here.
+ * (`12-save.md`) per the coordinator's ruling; the F-1 dispute
+ * recorded at `types.ts` stays open and is not re-opened here.
  */
 
 import { defaultCharacter, defaultProfile, defaultSettings } from "./defaults";
@@ -82,12 +82,11 @@ import type {
 /**
  * The starter creature has ONE spelling in this codebase — `unlocks.ts`'s
  * exported `STARTER_CREATURE_ID`: "the starter grant (05 §10.6, R-15.7)"
- * (`12-save.md:527`, table `:95`). This module used to keep a module-private
- * copy of the literal and `defaults.ts` a third; importing instead is
- * REV4-03's single-source fix (the three-way equality these suites used to
- * pin by coincidence is now structural). `unlocks.ts` imports nothing, so this
+ * (`12-save.md`, table). Importing it, rather than keeping a module-private
+ * copy of the literal, makes the equality between this module, `defaults.ts`
+ * and `unlocks.ts` structural. `unlocks.ts` imports nothing, so this
  * edge adds no cycle (depcruise verified). §5.4's "starter is never revocable"
- * (`12-save.md:551`) re-adds it in the D3 repair below.
+ * (`12-save.md`) re-adds it in the D3 repair below.
  */
 import { STARTER_CREATURE_ID } from "./unlocks";
 
@@ -97,31 +96,31 @@ import { STARTER_CREATURE_ID } from "./unlocks";
 
 /**
  * The repair vocabulary — exactly the classes §7.4 authorizes (§7.1 step 6,
- * `12-save.md:830`). A repair outside this list does not exist in this module.
+ * `12-save.md`). A repair outside this list does not exist in this module.
  */
 export type SaveRepairAction =
-  /** A whole domain missing / wrong-typed inside a record → its default (:873). */
+  /** A whole domain missing / wrong-typed inside a record → its default. */
   | "missing-domain-default"
-  /** A required field absent inside a present domain → its §2 default (:872, §7.2). */
+  /** A required field absent inside a present domain → its §2 default (§7.2). */
   | "missing-field-default"
-  /** `NaN`/`Infinity` → the field's default ("a NaN Essence would otherwise poison every later computation", :879). */
+  /** `NaN`/`Infinity` → the field's default ("a NaN Essence would otherwise poison every later computation"). */
   | "non-finite-replaced"
-  /** Outside the declared range → the nearest bound (:878). */
+  /** Outside the declared range → the nearest bound. */
   | "out-of-range-clamped"
-  /** Outside a closed enum → the default member (:880). */
+  /** Outside a closed enum → the default member. */
   | "enum-defaulted"
-  /** Present but outside the field's declared type grammar → the field's default (F3 "repair-with-defaults (per field)", :851). */
+  /** Present but outside the field's declared type grammar → the field's default (F3 "repair-with-defaults (per field)"). */
   | "out-of-grammar-defaulted"
-  /** A map entry outside the entry grammar → the entry removed (F3, :851; removals are logged, never silent — :856). */
+  /** A map entry outside the entry grammar → the entry removed (F3, `12-save.md` §7.3; removals are logged, never silent). */
   | "entry-dropped"
-  /** `ownedCreatureIds` sorted + deduped (§5.4 table row, `12-save.md:552`). */
+  /** `ownedCreatureIds` sorted + deduped (§5.4 table row, `12-save.md`). */
   | "sorted-deduped"
-  /** The starter re-added — "starter is never revocable, R-15.7" (§5.4, `12-save.md:551`). */
+  /** The starter re-added — "starter is never revocable, R-15.7" (§5.4, `12-save.md`). */
   | "starter-restored"
-  /** A derived counter recomputed from its authority (§5.4 rows `:549`/`:550`; §2.5 `:125` fixes the direction). */
+  /** A derived counter recomputed from its authority (§5.4 rows/; §2.5 fixes the direction). */
   | "derived-recomputed";
 
-/** One applied repair: field path + action + before/after (§7.5 diagnostics spirit, `12-save.md:889`). */
+/** One applied repair: field path + action + before/after (§7.5 diagnostics spirit, `12-save.md`). */
 export interface SaveRepair {
   readonly path: string;
   readonly action: SaveRepairAction;
@@ -135,7 +134,7 @@ export interface SaveRepair {
 
 /**
  * Typed validation outcome — "a save validation failure is repaired, never
- * thrown" (`12-save.md:882`). `reject` carries the reason and is the loader's
+ * thrown" (`12-save.md`). `reject` carries the reason and is the loader's
  * F-material; the class is §7.1/§7.3's choice, not this module's.
  */
 export type SaveValidationOutcome<T> =
@@ -148,11 +147,11 @@ export type SaveValidationOutcome<T> =
  * ------------------------------------------------------------------ */
 
 /**
- * The R-15.5 meta-upgrade level cap (`01-core-rules.md:800`; constants
- * table `01-core-rules.md:1092`), cited not restated per AGENTS §1; the clamp
- * it powers is §7.4's `:878` and §5.4's row `12-save.md:553`. This is the
+ * The R-15.5 meta-upgrade level cap (`01-core-rules.md`; constants
+ * table `01-core-rules.md`), cited not restated per AGENTS §1; the clamp
+ * it powers is §7.4's and §5.4's row `12-save.md`. This is the
  * save-side single source for the cap value: the load-side clamp lives here,
- * and the purchase path (05 §9.4, M8-T5) must consume this binding rather
+ * and the purchase path (05 §9.4) must consume this binding rather
  * than restate the number.
  */
 export const META_UPGRADE_LEVEL_MAX = 10;
@@ -161,7 +160,7 @@ export const META_UPGRADE_LEVEL_MAX = 10;
  * line in `12-save.md` — "u32"; §11.1). */
 const U32_MAX = 4294967295;
 
-/** The closed difficulty set — §5.2 `12-save.md:508`; R-11.5. */
+/** The closed difficulty set — §5.2 `12-save.md`; R-11.5. */
 const DIFFICULTY_VALUES: readonly Difficulty[] = ["easy", "normal", "hard"];
 
 /* ------------------------------------------------------------------ *
@@ -177,11 +176,11 @@ function hasOwn(record: Record<string, unknown>, key: string): boolean {
 }
 
 /**
- * Copy every NON-declared own key verbatim (§7.4 `:866` — unknown fields are
+ * Copy every NON-declared own key verbatim (§7.4 — unknown fields are
  * ignored on read, never dropped here). Appended to an entries list that the
  * caller feeds through `Object.fromEntries`, which uses CreateDataProperty
  * semantics — a stored `"__proto__"` key becomes an own data property and
- * cannot poison a prototype (the same discipline as `envelope.ts:352-355`).
+ * cannot poison a prototype (the same discipline as `envelope.ts`).
  */
 function collectUnknownKeys(
   source: Record<string, unknown>,
@@ -204,15 +203,15 @@ interface NumericFieldRule {
 }
 
 /**
- * The one numeric-field repair ladder, §7.4 order: absent → default (`:872`);
- * wrong type → default (F3 per-field, `:851`); non-finite → default (`:879`);
- * outside range → nearest bound (`:878`); non-integer where the schema
- * declares int → default (the declared grammar, `12-save.md:79` "integer ≥ 0"
- * etc. — F3 per-field default repair `:851`; no rounding direction is
+ * The one numeric-field repair ladder, §7.4 order: absent → default;
+ * wrong type → default (F3 per-field); non-finite → default;
+ * outside range → nearest bound; non-integer where the schema
+ * declares int → default (the declared grammar, `12-save.md` "integer ≥ 0"
+ * etc. — F3 per-field default repair; no rounding direction is
  * invented because the docs state none); an int beyond
- * `Number.MAX_SAFE_INTEGER` → the `:879` class (beyond it `Number.isInteger`
+ * `Number.MAX_SAFE_INTEGER` → the class (beyond it `Number.isInteger`
  * is a lie, so the declared int grammar is what fails); `-0` → the declared
- * bound `0` (`:878`, because canonical bytes already spell it `0`).
+ * bound `0` (because canonical bytes already spell it `0`).
  */
 function repairNumericField(
   path: string,
@@ -226,7 +225,7 @@ function repairNumericField(
     repairs.push({
       path: fieldPath,
       action: "missing-field-default",
-      rule: `12-save.md:872; ${fieldRule.rule}`,
+      rule: `12-save.md §7.4; ${fieldRule.rule}`,
       from: undefined,
       to: fieldRule.default,
     });
@@ -237,7 +236,7 @@ function repairNumericField(
     repairs.push({
       path: fieldPath,
       action: "out-of-grammar-defaulted",
-      rule: `12-save.md:851; ${fieldRule.rule}`,
+      rule: `12-save.md §7.3; ${fieldRule.rule}`,
       from: value,
       to: fieldRule.default,
     });
@@ -247,7 +246,7 @@ function repairNumericField(
     repairs.push({
       path: fieldPath,
       action: "non-finite-replaced",
-      rule: "12-save.md:879",
+      rule: "12-save.md §7.4",
       from: value,
       to: fieldRule.default,
     });
@@ -257,7 +256,7 @@ function repairNumericField(
     repairs.push({
       path: fieldPath,
       action: "out-of-range-clamped",
-      rule: `12-save.md:878; ${fieldRule.rule}`,
+      rule: `12-save.md §7.4; ${fieldRule.rule}`,
       from: value,
       to: fieldRule.min,
     });
@@ -267,7 +266,7 @@ function repairNumericField(
     repairs.push({
       path: fieldPath,
       action: "out-of-range-clamped",
-      rule: `12-save.md:878; ${fieldRule.rule}`,
+      rule: `12-save.md §7.4; ${fieldRule.rule}`,
       from: value,
       to: fieldRule.max,
     });
@@ -277,7 +276,7 @@ function repairNumericField(
     repairs.push({
       path: fieldPath,
       action: "out-of-grammar-defaulted",
-      rule: `12-save.md:851; ${fieldRule.rule}`,
+      rule: `12-save.md §7.3; ${fieldRule.rule}`,
       from: value,
       to: fieldRule.default,
     });
@@ -288,17 +287,17 @@ function repairNumericField(
   // `Number.MAX_SAFE_INTEGER` an "int" has stopped being an integer, so the
   // value is outside the declared grammar exactly the way a non-finite one is,
   // and the §7.4 class that owns "the number cannot be what the field
-  // declares" is `:879` — replaced by the default, logged. Without this the
+  // declares" is — replaced by the default, logged. Without this the
   // ceiling does not exist for an OPEN-max int field: `essenceBalance` is
-  // "int ≥ 0" (`12-save.md:79`) with no declared upper bound, so the range
-  // clamp above cannot reach it and `2 ** 53` used to pass as `ok`.
+  // "int ≥ 0" (`12-save.md`) with no declared upper bound, so the range
+  // clamp above cannot reach it, and `2 ** 53` would otherwise pass as `ok`.
   // (`lastSettledRunId` declares a u32 max, so its clamp still wins first —
   // the declared bound, where one exists, stays the tighter rule.)
   if (fieldRule.int && !Number.isSafeInteger(value)) {
     repairs.push({
       path: fieldPath,
       action: "non-finite-replaced",
-      rule: `12-save.md:879 (out-of-safe-integer — an int beyond 2^53−1 is not an integer); ${fieldRule.rule}`,
+      rule: `12-save.md §7.4 (out-of-safe-integer — an int beyond 2^53−1 is not an integer); ${fieldRule.rule}`,
       from: value,
       to: fieldRule.default,
     });
@@ -311,13 +310,13 @@ function repairNumericField(
   // (so `peekProfile()` was not strict-equal to the re-read payload). It can
   // only reach here for a field declaring `min: 0` — a field with a positive
   // bound clamps first, because `-0 < min` is true — so the repair lands on
-  // the declared bound (`:878`), which for every such field is also the
+  // the declared bound, which for every such field is also the
   // default (`0`).
   if (Object.is(value, -0)) {
     repairs.push({
       path: fieldPath,
       action: "out-of-range-clamped",
-      rule: `12-save.md:878; ${fieldRule.rule} (signed zero is not the declared spelling of the bound)`,
+      rule: `12-save.md §7.4; ${fieldRule.rule} (signed zero is not the declared spelling of the bound)`,
       from: value,
       to: 0,
     });
@@ -330,7 +329,7 @@ function arraysEqual(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((item, index) => item === b[index]);
 }
 
-/** Wrap a finished document + its repair log into the discriminated outcome (§7.4 `:882`, never throws). */
+/** Wrap a finished document + its repair log into the discriminated outcome (§7.4, never throws). */
 function guard<T>(label: string, run: (repairs: SaveRepair[]) => T): SaveValidationOutcome<T> {
   const repairs: SaveRepair[] = [];
   try {
@@ -340,7 +339,7 @@ function guard<T>(label: string, run: (repairs: SaveRepair[]) => T): SaveValidat
   } catch (cause) {
     // A hostile input (e.g. a Proxy whose traps throw — the corpus pattern
     // from tests/save/format/envelope.test.ts) must land in a typed outcome:
-    // "a save validation failure is repaired, never thrown" (12-save.md:882).
+    // "a save validation failure is repaired, never thrown" (12-save.md).
     return {
       status: "reject",
       reason: `${label}: validation raised unexpectedly and was recovered as a rejection: ${String(cause)}`,
@@ -349,7 +348,7 @@ function guard<T>(label: string, run: (repairs: SaveRepair[]) => T): SaveValidat
 }
 
 /**
- * Reject a whole-record payload that is not an object — §7.4 `:874`: "the
+ * Reject a whole-record payload that is not an object — §7.4: "the
  * record is structurally not a profile; treat as F2 (integrity/corruption),
  * not as a per-field repair." The loader chooses the class (§7.1); this
  * module only refuses recoverably.
@@ -357,18 +356,18 @@ function guard<T>(label: string, run: (repairs: SaveRepair[]) => T): SaveValidat
 function rejectWholeRecord(label: string, raw: unknown): SaveValidationOutcome<never> {
   return {
     status: "reject",
-    reason: `${label}: payload is structurally not a ${label} record (${typeof raw}) — repair is not possible at field level (12-save.md:874, F2 material for the loader)`,
+    reason: `${label}: payload is structurally not a ${label} record (${typeof raw}) — repair is not possible at field level (12-save.md §7.4, F2 material for the loader)`,
   };
 }
 
 /* ------------------------------------------------------------------ *
- * D1 — currency (§2.1, 12-save.md:75-81)                              *
+ * D1 — currency (§2.1, 12-save.md)                              *
  * ------------------------------------------------------------------ */
 
 const CURRENCY_DECLARED = ["essenceBalance"] as const;
 
 function buildCurrencyDoc(raw: Record<string, unknown>, repairs: SaveRepair[]): CurrencyDoc {
-  const defaults = defaultProfile().currency; // §7.2:841 — the constructor owns the default.
+  const defaults = defaultProfile().currency; // §7.2 — the constructor owns the default.
   const essenceBalance = repairNumericField(
     "currency",
     raw,
@@ -378,7 +377,7 @@ function buildCurrencyDoc(raw: Record<string, unknown>, repairs: SaveRepair[]): 
       min: 0,
       max: Number.POSITIVE_INFINITY,
       default: defaults.essenceBalance,
-      rule: "12-save.md:79 (R-15.4, R-15.10)",
+      rule: "12-save.md §2.1 (R-15.4, R-15.10)",
     },
     repairs,
   );
@@ -387,14 +386,14 @@ function buildCurrencyDoc(raw: Record<string, unknown>, repairs: SaveRepair[]): 
   return Object.fromEntries(entries) as unknown as CurrencyDoc;
 }
 
-/** D1 validator (sub-domain): missing/wrong-typed domain → default (§7.4 `:873`). */
+/** D1 validator (sub-domain): missing/wrong-typed domain → default (§7.4). */
 export function validateCurrencyDoc(raw: unknown): SaveValidationOutcome<CurrencyDoc> {
   return guard("currency", (repairs) => {
     if (!isRecord(raw)) {
       repairs.push({
         path: "currency",
         action: "missing-domain-default",
-        rule: "12-save.md:873",
+        rule: "12-save.md §7.4",
         from: raw,
         to: defaultProfile().currency,
       });
@@ -405,16 +404,16 @@ export function validateCurrencyDoc(raw: unknown): SaveValidationOutcome<Currenc
 }
 
 /* ------------------------------------------------------------------ *
- * D2 — metaUpgrades (§2.2, 12-save.md:83-91; R-15.5)                  *
+ * D2 — metaUpgrades (§2.2, 12-save.md; R-15.5)                  *
  * ------------------------------------------------------------------ */
 
 const META_UPGRADES_DECLARED = ["levels"] as const;
 
 /**
- * The five ids come from `MetaUpgradeId` (`types.ts:82`, "fixed by R-15.5",
- * `12-save.md:89`; names verbatim from `01-core-rules.md:801-807`); the
+ * The five ids come from `MetaUpgradeId` (`types.ts`, "fixed by R-15.5",
+ * `12-save.md`; names verbatim from `01-core-rules.md`); the
  * `Record<MetaUpgradeId, …>` makes the table exhaustive at compile time. A
- * missing key "reads as level 0" (`:89`); values are int `0 … META_UPGRADE_LEVEL_MAX` (R-15.5);
+ * missing key "reads as level 0"; values are int `0 … META_UPGRADE_LEVEL_MAX` (R-15.5);
  * unknown `levels` keys are content-id map keys resolved by the loader's
  * §6.6 registry pass (module header), and survive on read until then.
  */
@@ -438,7 +437,7 @@ function buildMetaUpgradesDoc(
     repairs.push({
       path: "metaUpgrades.levels",
       action: hasOwn(raw, "levels") ? "missing-domain-default" : "missing-field-default",
-      rule: "12-save.md:873; 12-save.md:87",
+      rule: "12-save.md §7.4; 12-save.md §2.2",
       from: hasOwn(raw, "levels") ? raw["levels"] : undefined,
       to: defaultLevels,
     });
@@ -464,14 +463,14 @@ function buildMetaUpgradesDoc(
   return Object.fromEntries(entries) as unknown as MetaUpgradesDoc;
 }
 
-/** D2 validator (sub-domain): missing/wrong-typed domain → default (§7.4 `:873`). */
+/** D2 validator (sub-domain): missing/wrong-typed domain → default (§7.4). */
 export function validateMetaUpgradesDoc(raw: unknown): SaveValidationOutcome<MetaUpgradesDoc> {
   return guard("metaUpgrades", (repairs) => {
     if (!isRecord(raw)) {
       repairs.push({
         path: "metaUpgrades",
         action: "missing-domain-default",
-        rule: "12-save.md:873",
+        rule: "12-save.md §7.4",
         from: raw,
         to: defaultProfile().metaUpgrades,
       });
@@ -482,7 +481,7 @@ export function validateMetaUpgradesDoc(raw: unknown): SaveValidationOutcome<Met
 }
 
 /* ------------------------------------------------------------------ *
- * D3 — unlocks (§2.3, 12-save.md:91-97; R-15.7; §5.4 rows 551-552)    *
+ * D3 — unlocks (§2.3, 12-save.md; R-15.7; §5.4 rows 551-552)    *
  * ------------------------------------------------------------------ */
 
 const UNLOCKS_DECLARED = ["ownedCreatureIds"] as const;
@@ -494,7 +493,7 @@ function buildUnlocksDoc(raw: Record<string, unknown>, repairs: SaveRepair[]): U
     repairs.push({
       path: "unlocks.ownedCreatureIds",
       action: "missing-field-default",
-      rule: "12-save.md:872; 12-save.md:95",
+      rule: "12-save.md §7.4; 12-save.md §2.3",
       from: undefined,
       to: defaultIds,
     });
@@ -505,7 +504,7 @@ function buildUnlocksDoc(raw: Record<string, unknown>, repairs: SaveRepair[]): U
       repairs.push({
         path: "unlocks.ownedCreatureIds",
         action: "out-of-grammar-defaulted",
-        rule: "12-save.md:851; 12-save.md:95",
+        rule: "12-save.md §7.3; 12-save.md §2.3",
         from: value,
         to: defaultIds,
       });
@@ -518,16 +517,16 @@ function buildUnlocksDoc(raw: Record<string, unknown>, repairs: SaveRepair[]): U
           repairs.push({
             path: `unlocks.ownedCreatureIds[${index}]`,
             action: "entry-dropped",
-            rule: "12-save.md:851 (F3, per-entry repair; 12-save.md:95 string ids)",
+            rule: "12-save.md §7.3 (F3, per-entry repair; 12-save.md §2.3 string ids)",
             from: element,
             to: undefined,
           });
       });
-      // §5.4 `:552`: "unlocks.ownedCreatureIds sorted, unique | sort + dedupe".
+      // §5.4: "unlocks.ownedCreatureIds sorted, unique | sort + dedupe".
       // Default Array.prototype.sort is the UTF-16 code-unit order — locale-
       // and insertion-order independent, so the repair itself is deterministic
       // (AGENTS §4's sort caution is about sim gameplay results; this sort is
-      // the invariant the doc mandates, `:95` "sorted, unique").
+      // the invariant the doc mandates "sorted, unique").
       const sorted = [...kept].sort();
       const deduped: string[] = [];
       for (const id of sorted) if (!deduped.includes(id)) deduped.push(id);
@@ -535,7 +534,7 @@ function buildUnlocksDoc(raw: Record<string, unknown>, repairs: SaveRepair[]): U
         repairs.push({
           path: "unlocks.ownedCreatureIds",
           action: "sorted-deduped",
-          rule: "12-save.md:552",
+          rule: "12-save.md §5.4",
           from: kept,
           to: deduped,
         });
@@ -543,13 +542,13 @@ function buildUnlocksDoc(raw: Record<string, unknown>, repairs: SaveRepair[]): U
       kept = deduped;
     }
   }
-  // §5.4 `:551`: starter never revocable — "add it".
+  // §5.4: starter never revocable — "add it".
   if (!kept.includes(STARTER_CREATURE_ID)) {
     kept = [...kept, STARTER_CREATURE_ID].sort();
     repairs.push({
       path: "unlocks.ownedCreatureIds",
       action: "starter-restored",
-      rule: "12-save.md:551 (R-15.7, 05 §10.6)",
+      rule: "12-save.md §5.4 (R-15.7, 05 §10.6)",
       from: undefined,
       to: kept,
     });
@@ -559,14 +558,14 @@ function buildUnlocksDoc(raw: Record<string, unknown>, repairs: SaveRepair[]): U
   return Object.fromEntries(entries) as unknown as UnlocksDoc;
 }
 
-/** D3 validator (sub-domain): missing/wrong-typed domain → default (§7.4 `:873`). */
+/** D3 validator (sub-domain): missing/wrong-typed domain → default (§7.4). */
 export function validateUnlocksDoc(raw: unknown): SaveValidationOutcome<UnlocksDoc> {
   return guard("unlocks", (repairs) => {
     if (!isRecord(raw)) {
       repairs.push({
         path: "unlocks",
         action: "missing-domain-default",
-        rule: "12-save.md:873",
+        rule: "12-save.md §7.4",
         from: raw,
         to: defaultProfile().unlocks,
       });
@@ -577,21 +576,21 @@ export function validateUnlocksDoc(raw: unknown): SaveValidationOutcome<UnlocksD
 }
 
 /* ------------------------------------------------------------------ *
- * D4 — statistics (§2.4, 12-save.md:99-115; R-15.1; 05 §11.1)         *
+ * D4 — statistics (§2.4, 12-save.md; R-15.1; 05 §11.1)         *
  * ------------------------------------------------------------------ */
 
 /**
  * The nine names are `StatisticsDoc`'s keys — the single source (module
- * header; R-15.1 `01-core-rules.md:783`; 05 §11.1
- * `05-progression-meta.md:745-755`). `Record<keyof StatisticsDoc, …>` below
+ * header; R-15.1 `01-core-rules.md`; 05 §11.1
+ * `05-progression-meta.md`). `Record<keyof StatisticsDoc, …>` below
  * makes the grammar table exhaustively equal to the type at compile time
  * (missing or extra name = type error), and `STATISTICS_DECLARED` is derived
  * from that table's own keys, so there is exactly one literal spelling of the
  * nine names in this module. int/float spellings follow the §2.4 table rows
- * (`12-save.md:105-113`): the two time fields are float ≥ 0, the seven
+ * (`12-save.md`): the two time fields are float ≥ 0, the seven
  * counters int ≥ 0. The cross-domain rows (`creaturesUnlocked`,
  * `stagesCompleted`) are recomputed by `validateProfileDoc` from D3/D5 (§5.4
- * `:549`/`:550`) — the single-domain validator enforces per-field grammar and
+ * /) — the single-domain validator enforces per-field grammar and
  * leaves both counters as-found; they stay in the field list here.
  */
 const STATISTICS_RULES: Record<keyof StatisticsDoc, Omit<NumericFieldRule, "default">> = {
@@ -636,7 +635,7 @@ export function validateStatisticsDoc(raw: unknown): SaveValidationOutcome<Stati
       repairs.push({
         path: "statistics",
         action: "missing-domain-default",
-        rule: "12-save.md:873",
+        rule: "12-save.md §7.4",
         from: raw,
         to: defaultProfile().statistics,
       });
@@ -651,7 +650,7 @@ export function validateStatisticsDoc(raw: unknown): SaveValidationOutcome<Stati
 }
 
 /* ------------------------------------------------------------------ *
- * D5 — progress (§2.5, 12-save.md:117-125)                            *
+ * D5 — progress (§2.5, 12-save.md)                            *
  * ------------------------------------------------------------------ */
 
 const PROGRESS_DECLARED = ["stages"] as const;
@@ -665,7 +664,7 @@ function buildProgressDoc(raw: Record<string, unknown>, repairs: SaveRepair[]): 
     repairs.push({
       path: "progress.stages",
       action: hasOwn(raw, "stages") ? "missing-domain-default" : "missing-field-default",
-      rule: "12-save.md:873; 12-save.md:123",
+      rule: "12-save.md §7.4; 12-save.md §2.5",
       from: stagesValue,
       to: {},
     });
@@ -676,15 +675,15 @@ function buildProgressDoc(raw: Record<string, unknown>, repairs: SaveRepair[]): 
     if (!isRecord(entry) || typeof entry["completed"] !== "boolean") {
       // An entry outside the declared shape
       // (`Record<StageId, { completed: boolean; firstCompletedAt?: number }>`,
-      // 12-save.md:472) has no declared per-entry default to repair INTO;
+      // 12-save.md) has no declared per-entry default to repair INTO;
       // keeping it would propagate an ungrammatical value, so the entry is
       // removed — an F3 repair whose removal is logged, never silent
-      // (12-save.md:856), and stagesCompleted recomputes from what remains
-      // ("repairs the counter from the set, never the reverse", 12-save.md:125).
+      // (12-save.md), and stagesCompleted recomputes from what remains
+      // ("repairs the counter from the set, never the reverse", 12-save.md).
       repairs.push({
         path: `progress.stages.${stageId}`,
         action: "entry-dropped",
-        rule: "12-save.md:851; 12-save.md:123; 12-save.md:856 (logged)",
+        rule: "12-save.md §7.3 (logged); 12-save.md §2.5",
         from: entry,
         to: undefined,
       });
@@ -699,7 +698,7 @@ function buildProgressDoc(raw: Record<string, unknown>, repairs: SaveRepair[]): 
         repairs.push({
           path: `progress.stages.${stageId}.firstCompletedAt`,
           action: "out-of-grammar-defaulted",
-          rule: "12-save.md:879; 12-save.md:872 (the optional key's default is absent)",
+          rule: "12-save.md §7.4 (the optional key's default is absent)",
           from: stamp,
           to: undefined,
         });
@@ -712,14 +711,14 @@ function buildProgressDoc(raw: Record<string, unknown>, repairs: SaveRepair[]): 
   return Object.fromEntries(entries) as unknown as ProgressDoc;
 }
 
-/** D5 validator (sub-domain): missing/wrong-typed domain → default (§7.4 `:873`). */
+/** D5 validator (sub-domain): missing/wrong-typed domain → default (§7.4). */
 export function validateProgressDoc(raw: unknown): SaveValidationOutcome<ProgressDoc> {
   return guard("progress", (repairs) => {
     if (!isRecord(raw)) {
       repairs.push({
         path: "progress",
         action: "missing-domain-default",
-        rule: "12-save.md:873",
+        rule: "12-save.md §7.4",
         from: raw,
         to: defaultProfile().progress,
       });
@@ -730,12 +729,12 @@ export function validateProgressDoc(raw: unknown): SaveValidationOutcome<Progres
 }
 
 /* ------------------------------------------------------------------ *
- * D7 — achievements (§2.7, 12-save.md:137-143)                        *
+ * D7 — achievements (§2.7, 12-save.md)                        *
  * ------------------------------------------------------------------ */
 
 /**
  * D7's declared key set — EMPTY, by declaration: "reserved and empty … A
- * non-empty D7 in MVP is a defect, not a feature" (`:141`). Spelled as a
+ * non-empty D7 in MVP is a defect, not a feature". Spelled as a
  * const (not omitted) so the exported `PROFILE_DOMAINS_DECLARED` table below
  * is exhaustive over `ProfileDoc` and D7's emptiness is a stated fact rather
  * than an absence a reader has to infer.
@@ -744,8 +743,8 @@ const ACHIEVEMENTS_DECLARED: readonly string[] = [];
 
 /**
  * D7 validator — every key it carries is an unknown field by definition:
- * ignored on read and preserved verbatim (§7.4 `:866`), dropped only by the
- * write path (`:867`). Deleting them here would be the read side doing the
+ * ignored on read and preserved verbatim (§7.4), dropped only by the
+ * write path. Deleting them here would be the read side doing the
  * write side's job with no authorization.
  */
 export function validateAchievementsDoc(raw: unknown): SaveValidationOutcome<AchievementsDoc> {
@@ -754,7 +753,7 @@ export function validateAchievementsDoc(raw: unknown): SaveValidationOutcome<Ach
       repairs.push({
         path: "achievements",
         action: "missing-domain-default",
-        rule: "12-save.md:873; 12-save.md:141",
+        rule: "12-save.md §7.4; 12-save.md §2.7",
         from: raw,
         to: {},
       });
@@ -770,23 +769,23 @@ function buildAchievementsDoc(raw: Record<string, unknown>): AchievementsDoc {
 }
 
 /* ------------------------------------------------------------------ *
- * D6 — settings (§2.6 / §5.2, 12-save.md:127-135, 504-511)            *
+ * D6 — settings (§2.6 / §5.2, 12-save.md)            *
  * ------------------------------------------------------------------ */
 
 /**
  * D6's declared key set — exported for the same reason as
  * `PROFILE_DOMAINS_DECLARED`/`PROFILE_DECLARED` (the gate's field-equality
- * comparison is schema-driven, `15-roadmap.md:1315-1317`) and used here by
+ * comparison is schema-driven, `15-roadmap.md`) and used here by
  * `collectUnknownKeys`, so the settings list has exactly one spelling.
  */
 export const SETTINGS_DECLARED = ["camSensitivity", "difficulty", "reduceMotion"] as const;
 
 /**
  * D6 validator — a WHOLE-RECORD validator (the settings payload stands alone,
- * `12-save.md:421`): a non-object payload is structural, "treat as F2"
- * (`12-save.md:874`), and a missing record is F1's `defaultSettings()` — the
+ * `12-save.md`): a non-object payload is structural, "treat as F2"
+ * (`12-save.md` §7.4), and a missing record is F1's `defaultSettings()` — the
  * loader's, not a field repair. The clamped `[0.1, 5.0]` bound and the
- * enum→default rule are §7.4's own worked cases (`:878`, `:880`; R-4.2,
+ * enum→default rule are §7.4's own worked cases (R-4.2,
  * R-11.5, R-14.11).
  */
 export function validateSettingsDoc(raw: unknown): SaveValidationOutcome<SettingsDoc> {
@@ -802,7 +801,7 @@ export function validateSettingsDoc(raw: unknown): SaveValidationOutcome<Setting
         min: 0.1,
         max: 5.0,
         default: defaults.camSensitivity,
-        rule: "12-save.md:131 (R-4.2); 12-save.md:878",
+        rule: "12-save.md §2.6 (R-4.2); 12-save.md §7.4",
       },
       repairs,
     );
@@ -811,7 +810,7 @@ export function validateSettingsDoc(raw: unknown): SaveValidationOutcome<Setting
       repairs.push({
         path: "settings.difficulty",
         action: "missing-field-default",
-        rule: "12-save.md:872; 12-save.md:132",
+        rule: "12-save.md §7.4; 12-save.md §2.6",
         from: undefined,
         to: defaults.difficulty,
       });
@@ -823,7 +822,7 @@ export function validateSettingsDoc(raw: unknown): SaveValidationOutcome<Setting
         repairs.push({
           path: "settings.difficulty",
           action: "enum-defaulted",
-          rule: '12-save.md:880 (the doc\'s own case: `difficulty: "nightmare"` → "normal")',
+          rule: '12-save.md §7.4 (the doc\'s own case: `difficulty: "nightmare"` → "normal")',
           from: value,
           to: defaults.difficulty,
         });
@@ -835,7 +834,7 @@ export function validateSettingsDoc(raw: unknown): SaveValidationOutcome<Setting
       repairs.push({
         path: "settings.reduceMotion",
         action: "missing-field-default",
-        rule: "12-save.md:872; 12-save.md:133",
+        rule: "12-save.md §7.4; 12-save.md §2.6",
         from: undefined,
         to: defaults.reduceMotion,
       });
@@ -845,7 +844,7 @@ export function validateSettingsDoc(raw: unknown): SaveValidationOutcome<Setting
       repairs.push({
         path: "settings.reduceMotion",
         action: "out-of-grammar-defaulted",
-        rule: "12-save.md:851; 12-save.md:133",
+        rule: "12-save.md §7.3; 12-save.md §2.6",
         from: raw["reduceMotion"],
         to: defaults.reduceMotion,
       });
@@ -862,21 +861,21 @@ export function validateSettingsDoc(raw: unknown): SaveValidationOutcome<Setting
 }
 
 /* ------------------------------------------------------------------ *
- * D8 — characters (§5.1 `:489-497`; §6.10 per-record repair)          *
+ * D8 — characters (§5.1; §6.10 per-record repair)          *
  * ------------------------------------------------------------------ */
 
 const CHARACTER_DECLARED = ["bestRunScore", "bestSurvivalTimeS", "runsCompleted", "tier"] as const;
 
 /**
- * D8 validator — per-record, the four-field §5.1 shape (`12-save.md:489-497`)
- * per the coordinator's ruling; the F-1 dispute lives in `types.ts:287-300`
+ * D8 validator — per-record, the four-field §5.1 shape (`12-save.md`)
+ * per the coordinator's ruling; the F-1 dispute lives in `types.ts`
  * and is not re-opened here. §6.10 scopes F3 for this store to "repair-with-
  * defaults per field (§7.4): clamp, default, drop" and "a bad character
- * record does not take the account with it" (`:800-813`): this validator
+ * record does not take the account with it" : this validator
  * repairs field-by-field and rejects only a structurally-not-a-record
- * payload (§7.4 `:874` class), leaving the loader to choose `defaultCharacter()`
+ * payload (§7.4 class), leaving the loader to choose `defaultCharacter()`
  * or drop for that one character. The cross-record rows — `runsCompleted ≤
- * statistics.totalRuns` (`:558`) and the account-bests max (`:556`) — need
+ * statistics.totalRuns` and the account-bests max — need
  * D4/D8 together and belong to the loader/settle pass, not here.
  */
 export function validateCharacterDoc(raw: unknown): SaveValidationOutcome<CharacterDoc> {
@@ -901,7 +900,7 @@ export function validateCharacterDoc(raw: unknown): SaveValidationOutcome<Charac
           "character",
           raw,
           "bestRunScore",
-          fieldRule("bestRunScore", true, "12-save.md:490; 12-save.md:557"),
+          fieldRule("bestRunScore", true, "12-save.md §5.1; 12-save.md §5.4"),
           repairs,
         ),
       ],
@@ -911,7 +910,7 @@ export function validateCharacterDoc(raw: unknown): SaveValidationOutcome<Charac
           "character",
           raw,
           "bestSurvivalTimeS",
-          fieldRule("bestSurvivalTimeS", false, "12-save.md:491 (float ≥ 0); 12-save.md:557"),
+          fieldRule("bestSurvivalTimeS", false, "12-save.md §5.1 (float ≥ 0); 12-save.md §5.4"),
           repairs,
         ),
       ],
@@ -921,7 +920,7 @@ export function validateCharacterDoc(raw: unknown): SaveValidationOutcome<Charac
           "character",
           raw,
           "runsCompleted",
-          fieldRule("runsCompleted", true, "12-save.md:492; 12-save.md:557"),
+          fieldRule("runsCompleted", true, "12-save.md §5.1; 12-save.md §5.4"),
           repairs,
         ),
       ],
@@ -931,7 +930,7 @@ export function validateCharacterDoc(raw: unknown): SaveValidationOutcome<Charac
           "character",
           raw,
           "tier",
-          fieldRule("tier", true, "12-save.md:493 (E-12.1: no cap declared); 12-save.md:557"),
+          fieldRule("tier", true, "12-save.md §5.1 (E-12.1: no cap declared); 12-save.md §5.4"),
           repairs,
         ),
       ],
@@ -948,9 +947,9 @@ export function validateCharacterDoc(raw: unknown): SaveValidationOutcome<Charac
 /**
  * The declared key set of EVERY DOMAIN of `ProfileDoc`, in one exported
  * table — the single spelling the read side keys its unknown-key collection
- * (`collectUnknownKeys`, `:185`) and the gate suite keys its field-equality
+ * (`collectUnknownKeys`) and the gate suite keys its field-equality
  * comparison off. The roadmap's round-trip gate bans "a newly added field
- * silently skipped" (`15-roadmap.md:1315-1317`), which needs the declared
+ * silently skipped" (`15-roadmap.md`), which needs the declared
  * sets to be REACHABLE from the test; kept here, beside the validators that
  * define them, they cannot drift from them.
  *
@@ -960,7 +959,7 @@ export function validateCharacterDoc(raw: unknown): SaveValidationOutcome<Charac
  * a validator and a test both quietly fail to cover.
  *
  * D7 (`achievements`) declares NO fields — "A non-empty D7 in MVP is a
- * defect, not a feature" (`12-save.md:141`) — so its set is the empty list,
+ * defect, not a feature" (`12-save.md`) — so its set is the empty list,
  * spelled deliberately rather than left out of the table.
  */
 export const PROFILE_DOMAINS_DECLARED: Record<
@@ -975,7 +974,7 @@ export const PROFILE_DOMAINS_DECLARED: Record<
   achievements: ACHIEVEMENTS_DECLARED,
 };
 
-/** The declared NON-domain leaves of the profile payload — the idempotency key (§5.1 `:485`). */
+/** The declared NON-domain leaves of the profile payload — the idempotency key (§5.1). */
 const PROFILE_LEAVES_DECLARED = ["lastSettledRunId"] as const;
 
 /**
@@ -993,15 +992,14 @@ const PROFILE_DOMAIN_NAMES = Object.keys(PROFILE_DOMAINS_DECLARED) as readonly E
 /**
  * The top-level declared key set of a profile payload: every domain of the
  * table above PLUS the idempotency leaf. Derived, never re-literalised, so
- * the table and this list are one fact (two hand-written lists were the
- * drift the fix round found).
+ * the table and this list are one fact (two hand-written lists could drift).
  */
 export const PROFILE_DECLARED: readonly (keyof ProfileDoc)[] = [
   ...PROFILE_DOMAIN_NAMES,
   ...PROFILE_LEAVES_DECLARED,
 ];
 
-/** Sub-domain entry used inside a present profile: wrong type = missing domain (§7.4 `:873`). */
+/** Sub-domain entry used inside a present profile: wrong type = missing domain (§7.4). */
 function domainOr<T>(
   raw: unknown,
   path: string,
@@ -1013,7 +1011,7 @@ function domainOr<T>(
   repairs.push({
     path,
     action: "missing-domain-default",
-    rule: "12-save.md:873",
+    rule: "12-save.md §7.4",
     from: raw,
     to: fallback,
   });
@@ -1023,13 +1021,13 @@ function domainOr<T>(
 /**
  * The profile validator — §7.1 steps 5–6 for one `profile` record: all six
  * sub-domains + `lastSettledRunId` ("u32; 0 = no run settled yet",
- * `12-save.md:485`), then the §5.4 cross-domain invariants that fit inside
- * one ProfileDoc: `creaturesUnlocked` recomputed from D3 (`:549`),
- * `stagesCompleted` recomputed from D5 (`:550`, direction fixed by `:125`),
- * the starter invariant (`:551`) and sort/dedupe (`:552`) — the latter two
- * inside `buildUnlocksDoc`. Unknown top-level keys survive verbatim (§7.4
- * `:866`). The §6.6 id pass runs BEFORE this in the loader (`:732`), and the
- * cross-record §5.4 rows (`:556`, `:558`) run with the `characters` store,
+ * `12-save.md`), then the §5.4 cross-domain invariants that fit inside
+ * one ProfileDoc: `creaturesUnlocked` recomputed from D3,
+ * `stagesCompleted` recomputed from D5 (`12-save.md` §5.4; direction fixed by §2.5),
+ * the starter invariant and sort/dedupe — the latter two
+ * inside `buildUnlocksDoc`. Unknown top-level keys survive verbatim (§7.4).
+ * The §6.6 id pass runs BEFORE this in the loader, and the
+ * cross-record §5.4 rows run with the `characters` store,
  * not here.
  */
 export function validateProfileDoc(raw: unknown): SaveValidationOutcome<ProfileDoc> {
@@ -1065,7 +1063,7 @@ export function validateProfileDoc(raw: unknown): SaveValidationOutcome<ProfileD
       repairs.push({
         path: "statistics",
         action: "missing-domain-default",
-        rule: "12-save.md:873",
+        rule: "12-save.md §7.4",
         from: raw["statistics"],
         to: profileDefaults.statistics,
       });
@@ -1079,7 +1077,7 @@ export function validateProfileDoc(raw: unknown): SaveValidationOutcome<ProfileD
       repairs.push({
         path: "statistics.creaturesUnlocked",
         action: "derived-recomputed",
-        rule: "12-save.md:549 (05 §11.4)",
+        rule: "12-save.md §5.4 (05 §11.4)",
         from: statistics["creaturesUnlocked"],
         to: creaturesUnlocked,
       });
@@ -1104,7 +1102,7 @@ export function validateProfileDoc(raw: unknown): SaveValidationOutcome<ProfileD
       repairs.push({
         path: "statistics.stagesCompleted",
         action: "derived-recomputed",
-        rule: "12-save.md:550; 12-save.md:125",
+        rule: "12-save.md §5.4; 12-save.md §2.5",
         from: stagesCompletedNow,
         to: stagesCompleted,
       });
@@ -1128,7 +1126,7 @@ export function validateProfileDoc(raw: unknown): SaveValidationOutcome<ProfileD
         min: 0,
         max: U32_MAX,
         default: profileDefaults.lastSettledRunId,
-        rule: "12-save.md:485 (u32; §11.1)",
+        rule: "12-save.md §5.1 (u32; §11.1)",
       },
       repairs,
     );
@@ -1136,7 +1134,7 @@ export function validateProfileDoc(raw: unknown): SaveValidationOutcome<ProfileD
     // The built domains, keyed EXHAUSTIVELY by `keyof ProfileDoc` — a domain
     // added to the type and not built here is a type error, and the emitted
     // key set below is PROFILE_DECLARED itself (never a second hand-written
-    // list that can drift from it; 15-roadmap.md:1315-1317).
+    // list that can drift from it; 15-roadmap.md).
     const built: Record<keyof ProfileDoc, unknown> = {
       currency,
       metaUpgrades,

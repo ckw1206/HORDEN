@@ -56,7 +56,7 @@ export { HealthPool } from "./health";
 export type { HealthRecord } from "./health";
 export { HealthStore } from "./health-store";
 export type { HealthRow } from "./health-store";
-// M6-CAPABILITY: the `Player` store `02` §4.4 declares and §7.4.1 marks `=hashed`.
+// The `Player` store `02` §4.4 declares and §7.4.1 marks `=hashed`.
 export { PLAYER_STORE_FIELDS, PlayerStore } from "./player-store";
 export type { PlayerRow } from "./player-store";
 export { TARGET_STORE_FIELDS, TargetStore } from "./target-store";

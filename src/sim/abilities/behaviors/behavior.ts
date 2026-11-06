@@ -12,8 +12,8 @@
  * The interface is declared here, apart from the registry, so a factory
  * implementation imports the contract without importing the table that imports
  * it (the same `IR-8` cycle `sim/systems/system-def` avoids). The seven MVP
- * factories land in M3 T42 with the firing path; this task ships the contract and
- * the registry seam, and proves the registry property with a test (`04` §4.5).
+ * factories are registered with the firing path; this file holds the contract
+ * and the registry seam, and a test proves the registry property (`04` §4.5).
  *
  * Determinism (`AGENTS.md` §4). A behaviour never reads a wall clock or the
  * engine's unseeded random source: every random draw names a `core/rng` stream
@@ -26,7 +26,7 @@ import type { AbilityInstance } from "../instance";
 /**
  * The per-tick context a behaviour reads (`04` §4.2). It is intentionally
  * opaque here — the concrete sim/combat handles are wired by the firing path
- * (M3 T42) — but it is the *shape* every factory receives, so the contract is
+ *  — but it is the *shape* every factory receives, so the contract is
  * fixed before any implementation exists.
  */
 export interface BehaviorContext {

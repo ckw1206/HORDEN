@@ -1,17 +1,17 @@
 /**
- * `tests/unit/session/run-termination.test.ts` — M6 B3's evidence for the run's
+ * `tests/unit/session/run-termination.test.ts` — the evidence for the run's
  * **terminal transition** (`01` R-1.11, R-1.12, R-1.14, R-1.16, R-7.8; `05` §6;
  * `10` §3.2's `sim/session` row).
  *
  * ## The defect these tests exist to catch
  *
  * `run.outcome` had exactly **one** writer in the tree —
- * `src/sim/systems/stage-system.ts:551`, `sim.world.run.outcome = "won"` — and
+ * `src/sim/systems/stage-system.ts`, `sim.world.run.outcome = "won"` — and
  * nothing anywhere wrote `"lost"`. Measured before this change:
  *
  *     $ grep -rn '"lost"' src/
- *     src/sim/systems/stage-system.ts:506   (a comment)
- *     src/sim/bootstrap.ts:119              (the type declaration)
+ *     src/sim/systems/stage-system.ts   (a comment)
+ *     src/sim/bootstrap.ts              (the type declaration)
  *     -> NO WRITER.
  *
  * `R-1.12` gives Survival no victory state — *"the run ends only on player death or
@@ -22,8 +22,7 @@
  *
  * `AGENTS.md` §4: *"a test that still passes when the implementation body is
  * deleted"* is a defect. Every test below therefore asserts a value that **cannot
- * be produced by the baseline**, and §6's mutation evidence is recorded in
- * `docs/plans/m6-evidence/08-B3-REPORT.md` §4 — each test was re-run with its
+ * be produced by the baseline**, and §6's mutation evidence is that each test was re-run with its
  * implementation body removed and each failed.
  *
  * `AGENTS.md` §6's both-directions rule: a one-directional test cannot find a rule
@@ -108,7 +107,7 @@ describe("R-1.11/R-1.14 — the run's terminal transition", () => {
 
     expect(h.sim.world.run.phase).toBe("RUN_RESULTS");
     // The stored word is `"lost"` — the tree's existing vocabulary at
-    // `bootstrap.ts:119`, written but never retyped (`AGENTS.md` §8's smallest
+    // `bootstrap.ts`, written but never retyped (`AGENTS.md` §8's smallest
     // reversible option; the rulebook vocabulary is applied at the RunResult
     // boundary instead).
     expect(h.sim.world.run.outcome).toBe("lost");
@@ -182,25 +181,19 @@ describe("R-1.11/R-1.14 — the run's terminal transition", () => {
 
 describe("R-7.8 — the death lockout constant and the death predicate", () => {
   it("R-7.8: PLAYER_DEATH_LOCKOUT_S = 1.2 s converts to 72 ticks at 60 Hz", () => {
-    // `R-7.8` (01-core-rules.md:366) and its table row (:963). 1.2 × 60 = 72.
+    // `R-7.8` (01-core-rules.md) and its table row. 1.2 × 60 = 72.
     // An off-by-one or a wrong TICKS_PER_SECOND is caught here; asserting only
     // "> 0" would not.
     expect(PLAYER_DEATH_LOCKOUT_TICKS).toBe(72);
   });
 
   it("R-7.8 — THE OTHER DIRECTION: a live run has a real, alive player that nothing damages, so the predicate is false", () => {
-    // M6-CAPABILITY changed this test's **control variable**, and that change is
-    // the honest part. It previously measured the absence of a `Player` store:
-    //   stores.byName keys: ['Health','Projectile','StatusEffects','Summon','Boss','Enemy']
-    //   -> no `Player` store at all; liveCount at t0 = 0; DamageDealt after
-    //      6000 ticks = 0.
-    // That control is gone: the `Player` store exists and the player entity is
-    // allocated at tick 0. The remaining half is **stronger, not weaker** — the
-    // player is REAL, is ALLOCATED and is ALIVE, so `R-7.8`'s predicate must be
+    // The `Player` store exists and the player entity is allocated at tick 0.
+    // The player is REAL, is ALLOCATED and is ALIVE, so `R-7.8`'s predicate must be
     // false because the player's health is above 0, not because there is no player
     // to ask about. A predicate returning a truthy "cannot prove alive" answer
     // would kill every run on tick 0; one returning `true` would do the same.
-    // DamageDealt stays 0 for the reason measured in `11-CAPABILITY-REPORT.md`:
+    // DamageDealt stays 0 because
     // `Transform` gates `EnemyAISystem`, so no attack in the tree can fire.
     const h = liveRun(0);
     const names = [...(h.sim.world.stores.byName as Map<string, unknown>).keys()];
@@ -220,7 +213,7 @@ describe("R-7.8 — the death lockout constant and the death predicate", () => {
     // "health reaches 0 ⇒ the run enters RUN_RESULTS with outcome failure after
     // PLAYER_DEATH_LOCKOUT_S". A synthetic `Player` + `Health` row is how the rule
     // is held to account WITHOUT pretending the game can kill the player — the
-    // limitation is reported in `08-B3-REPORT.md` §6, not hidden in a passing test.
+    // limitation is a stated limitation, not hidden in a passing test.
     const h = liveRun(200);
     const row = installSyntheticPlayer(h);
 
@@ -260,7 +253,7 @@ describe("R-7.8 — the death lockout constant and the death predicate", () => {
     // read order consulted the row BEFORE the latch, so for 48 ticks the predicate
     // answered `null` although the record said death — and `R-1.11(b)` could never
     // fire (measured: `phase=RUN_ACTIVE`, `outcome=null` past 140,000 ticks;
-    // `docs/evidence/M7.5/JOB1-DRIVING-TEST.md` §3). The baseline produces no
+    // live driving). The baseline produces no
     // `RUN_RESULTS` here at all, so every assertion below is unreachable before
     // the fix.
     const h = liveRun(200);
@@ -412,7 +405,7 @@ describe("stepRunTermination — the seam directly, in both directions", () => {
     // The translation is not injective — a death and a manual exit are both
     // `"lost"` in `RunState.outcome`. This test pins that the discriminator is the
     // caller's `abandoned` flag, which is the documented limitation of the
-    // smallest-reversible option (`08-B3-REPORT.md` `A-B3-1`).
+    // smallest-reversible option.
     const abandoned = liveRun(200);
     endRunManually(abandoned.sim.terminationScratch);
     abandoned.step(1);
@@ -457,7 +450,7 @@ describe("the vacuity control — the terminal condition is not vacuous", () => 
   it("the RunResult payload is only produced on the ending tick (the frozen artifact exists)", () => {
     // `05` §6.4 — the payload is immutable and built once. A `RunResult` of `null`
     // after ending would mean the transition fired without its artifact, which
-    // `M5-COMPLETION-CONTRACT.md:66-68` refuses.
+    // the M5 gate refuses.
     const h = liveRun(200);
     expect(h.sim.terminationScratch.result).toBeNull();
     endRunManually(h.sim.terminationScratch);

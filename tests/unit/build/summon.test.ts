@@ -11,12 +11,10 @@ import { expireSummons, SUMMON_FACTION, SUMMON_TARGET_FILTER, SummonStore } from
  * oldest-replacement, whose lifetime expiry releases its slot through the normal
  * free path and leaves no per-entity state for the next occupant.
  *
- * **T46 → T50 (deliberate test update).** T46 exercised a handle-keyed
- * `SummonRegistry`; task 50 moved the state to the entity-index-keyed `Summon`
- * component store (`sim/combat/summon-store`), where `02` §4.4 declares it and
- * where the `R-16.5` hash folds it. These tests were updated to the store's API
- * (`peek`/`has`/`liveCount`/`remove`). The `SummonRegistry` they named is
- * **removed** — the state is not held off to the side, so a test cannot pass
+ * The summon state is the entity-index-keyed `Summon` component store
+ * (`sim/combat/summon-store`), where `02` §4.4 declares it and where the `R-16.5`
+ * hash folds it; these tests use the store's API (`peek`/`has`/`liveCount`/
+ * `remove`). The state is not held off to the side, so a test cannot pass
  * against a second source of truth.
  *
  * Every `it("…")` names its rule ID, whole-token (`15` §5 M3).

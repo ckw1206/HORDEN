@@ -42,32 +42,32 @@ describe("applySettle — the first settle, field by field", () => {
   );
   const outcome = applySettle(profile, result);
 
-  it("D1: essenceBalance += result.essenceEarned (05 §8.2 step 3 :567; R-15.4 01:798)", () => {
+  it("D1: essenceBalance += result.essenceEarned (05 §8.2 step 3; R-15.4 01)", () => {
     expect(outcome.doc.currency.essenceBalance).toBe(140);
   });
 
-  it("D3: unlocksEarned merged, sorted, unique (05 §8.2 step 4 :568; 12-save.md:95)", () => {
+  it("D3: unlocksEarned merged, sorted, unique (05 §8.2 step 4; 12-save.md)", () => {
     expect(outcome.doc.unlocks.ownedCreatureIds).toEqual(["emberling", "thornback"]);
   });
 
-  it("D4 counters add: totalRuns every outcome 05:774, totalKills 05:775, bosses 05:776", () => {
+  it("D4 counters add: totalRuns every outcome 05, totalKills 05, bosses 05", () => {
     expect(outcome.doc.statistics.totalRuns).toBe(4);
     expect(outcome.doc.statistics.totalKills).toBe(75);
     expect(outcome.doc.statistics.bossesDefeated).toBe(2);
   });
 
-  it("D4: creaturesUnlocked DERIVED from merged D3 (05 §11.4 :804; 12-save.md:97/115/549)", () => {
+  it("D4: creaturesUnlocked DERIVED from merged D3 (05 §11.4; 12-save.md §5.4)", () => {
     expect(outcome.doc.statistics.creaturesUnlocked).toBe(2);
   });
 
-  it("D4: playtime/essence add, maxima take max (05 §11.2 :779-:782)", () => {
+  it("D4: playtime/essence add, maxima take max (05 §11.2)", () => {
     expect(outcome.doc.statistics.totalPlaytimeS).toBe(720.75);
     expect(outcome.doc.statistics.bestSurvivalTimeS).toBe(120.5);
     expect(outcome.doc.statistics.bestRunScore).toBe(500);
     expect(outcome.doc.statistics.totalEssenceEarned).toBe(160);
   });
 
-  it("D4 stagesCompleted derives from D5, which settle leaves untouched (12:125/:550 — gap escalated)", () => {
+  it("D4 stagesCompleted derives from D5, which settle leaves untouched (12 — gap escalated)", () => {
     // RunResult carries no StageId, so no D5 entry can be created here; the
     // §5.4 load invariant repairs the counter from the set, "never the
     // reverse" — the derived spelling is the one this doc satisfies.
@@ -75,16 +75,16 @@ describe("applySettle — the first settle, field by field", () => {
     expect(outcome.doc.statistics.stagesCompleted).toBe(0);
   });
 
-  it("unwritten domains unchanged: D2 purchase-only (12:87), D7 reserved empty (12 §2.7 :143)", () => {
+  it("unwritten domains unchanged: D2 purchase-only (12:87), D7 reserved empty (12 §2.7)", () => {
     expect(outcome.doc.metaUpgrades).toEqual(before.metaUpgrades);
     expect(outcome.doc.achievements).toEqual({});
   });
 
-  it("lastSettledRunId = runSeed, the settle key (12-save.md:485/:1097-1098; 05 :583)", () => {
+  it("lastSettledRunId = runSeed, the settle key (12-save.md §11.1; 05)", () => {
     expect(outcome.doc.lastSettledRunId).toBe(1234);
   });
 
-  it("event value: exactly {kind, tick(sentinel), runId, essenceAdded, newBalance} (05 :571; core/events:170; 02 §8.2 :677)", () => {
+  it("event value: exactly {kind, tick(sentinel), runId, essenceAdded, newBalance} (05; core/events:170; 02 §8.2)", () => {
     expect(outcome.event).toEqual({
       kind: "RunResultCommitted",
       tick: LANE_D_NO_TICK,
@@ -108,12 +108,12 @@ describe("applySettle — the first settle, field by field", () => {
 });
 
 describe("applySettle — the §11.1 duplicate guard, both directions", () => {
-  it("duplicate settle is a NO-OP that emits nothing (12-save.md:1099-1100)", () => {
+  it("duplicate settle is a NO-OP that emits nothing (12-save.md)", () => {
     const profile = makeProfile({ balance: 100, lastSettledRunId: 1234 });
     const before = clone(profile);
     const outcome = applySettle(profile, makeResult({ runSeed: 1234, essenceEarned: 999 }));
     expect(outcome.doc).toBe(profile); // untouched — not even copied
-    expect(outcome.event).toBeNull(); // "a no-op settle emits nothing" (:1100)
+    expect(outcome.event).toBeNull(); // "a no-op settle emits nothing"
     expect(profile).toEqual(before);
   });
 
@@ -125,7 +125,7 @@ describe("applySettle — the §11.1 duplicate guard, both directions", () => {
     expect(outcome.doc.lastSettledRunId).toBe(1235);
   });
 
-  it("the zero sentinel on a fresh profile never false-positives (12:485; seeds non-zero 12:1097)", () => {
+  it("the zero sentinel on a fresh profile never false-positives (12; seeds non-zero 12)", () => {
     const outcome = applySettle(makeProfile({ balance: 0 }), makeResult({ runSeed: 7 }));
     expect(outcome.event).not.toBeNull();
     expect(outcome.doc.lastSettledRunId).toBe(7);
@@ -136,7 +136,7 @@ describe("applySettle — the §11.1 duplicate guard, both directions", () => {
     const second = applySettle(first.doc, makeResult({ runSeed: 3000 }));
     expect(second.doc.lastSettledRunId).toBe(3000);
     // 12 §11.1 guards the idempotency of THE stored run, not history order:
-    // seed 2000 ≠ stored 3000 ⇒ it commits (belt-and-braces key, 05 :597).
+    // seed 2000 ≠ stored 3000 ⇒ it commits (belt-and-braces key, 05).
     const replay = applySettle(second.doc, makeResult({ runSeed: 2000 }));
     expect(replay.event).not.toBeNull();
     expect(replay.doc.lastSettledRunId).toBe(2000);
@@ -144,7 +144,7 @@ describe("applySettle — the §11.1 duplicate guard, both directions", () => {
 });
 
 describe("applySettle — the zero-essence fresh run commits and emits", () => {
-  it("a fresh runSeed with essenceEarned 0 folds counters and emits essenceAdded: 0 (guard is id-only, 12:1099; every outcome counts, 05:774)", () => {
+  it("a fresh runSeed with essenceEarned 0 folds counters and emits essenceAdded: 0 (guard is id-only, 12; every outcome counts, 05)", () => {
     const profile = makeProfile({ balance: 10 });
     const outcome = applySettle(
       profile,
@@ -177,7 +177,7 @@ describe("applySettle — essence arithmetic across settles", () => {
 });
 
 describe("applySettle — not-tallied payloads never decrement (gap: 05 §11.2 predates the sentinel)", () => {
-  it("KILLS_NOT_TALLIED (-1) in totalKills/bossesDefeated contributes nothing (run-result.ts:338; skip policy :359-363/:383; D4 int ≥ 0 12:106-107)", () => {
+  it("KILLS_NOT_TALLIED (-1) in totalKills/bossesDefeated contributes nothing (run-result.ts; skip policy; D4 int ≥ 0 12)", () => {
     const profile = makeProfile({ statistics: { totalKills: 9, bossesDefeated: 2 } });
     const outcome = applySettle(
       profile,
@@ -185,7 +185,7 @@ describe("applySettle — not-tallied payloads never decrement (gap: 05 §11.2 p
     );
     expect(outcome.doc.statistics.totalKills).toBe(9);
     expect(outcome.doc.statistics.bossesDefeated).toBe(2);
-    // The non-tally fields still fold — the run itself counted (05:774).
+    // The non-tally fields still fold — the run itself counted (05).
     expect(outcome.doc.statistics.totalRuns).toBe(1);
     expect(outcome.doc.statistics.totalEssenceEarned).toBe(40);
   });

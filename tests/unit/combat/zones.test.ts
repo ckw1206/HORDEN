@@ -1,5 +1,5 @@
 /**
- * Persistent-zone record tests (task 25; `03-combat.md` §8, `R-5.13`). Zones are
+ * Persistent-zone record tests (`03-combat.md` §8, `R-5.13`). Zones are
  * **not projectiles** — the per-projectile hit set and the at-most-once rule
  * (`R-18.1`) do not apply — so these tests pin the shape the zone pass relies on:
  * a tick cadence, an expiry, and members kept ascending by entity index

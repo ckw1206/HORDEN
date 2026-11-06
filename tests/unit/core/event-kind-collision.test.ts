@@ -1,8 +1,8 @@
 /**
  * `tests/unit/core/event-kind-collision` — the check `02` §8.2's catalogue never
- * had (task 36, D1/Q-23). Four payload rows previously declared their own `kind`
+ * had. Four payload rows previously declared their own `kind`
  * field, which `GameEvent` intersects with the envelope's discriminant `kind`
- * (`02` line 523: `type GameEvent<K extends EventKind = EventKind> = { kind: K;
+ * (`02` §8.2: `type GameEvent<K extends EventKind = EventKind> = { kind: K;
  * tick: number } & EventPayload<K>`). Two rows (`StatusApplied`, `StatusExpired`)
  * failed loudly (`never`); **two failed silently** (`EntitySpawned`,
  * `TelegraphStarted`) because the intersection still compiled — the field then
@@ -69,7 +69,7 @@ export function narrowTelegraphStarted(e: GameEvent<"TelegraphStarted">): string
   }
 }
 
-describe("02 §8.2: renamed payload fields construct and narrow (D1/Q-23)", () => {
+describe("02 §8.2: renamed payload fields construct and narrow (D1)", () => {
   it("EntitySpawned: constructible and its discriminant narrows to the row", () => {
     const e: GameEvent<"EntitySpawned"> = {
       kind: "EntitySpawned",

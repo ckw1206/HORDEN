@@ -1,12 +1,12 @@
 /**
  * `spawn-cap-reachable` — `R-11.14`'s concurrency guard **exercised end-to-end**
- * on the live path (M6 B2).
+ * on the live path.
  *
- * **Why this file exists.** `spawn-system.ts` used to hard-code both guard inputs
- * to `0` (M4-handoff §5.2 item 1, F2), so `SpawnGuard.AtConcurrencyCap` could
- * never fire from `stepSimulation`: the deferral logic was correct and unit-proven
- * in isolation but **unreachable in production**. M6-KICKOFF §5 requires the
- * counter be maintained below order 300 **and** the guard be *shown exercised*.
+ * **Why this file exists.** `SpawnGuard.AtConcurrencyCap` must be
+ * able to fire from `stepSimulation`: deferral logic that is unit-proven in
+ * isolation but fed constant guard inputs would be **unreachable in production**.
+ * The counter must be maintained below order 300 **and** the guard *shown
+ * exercised*.
  * The drain (`BossStartSystem@250`) supplies a real population; this file shows
  * the guard acting on it, in both directions.
  *
@@ -97,7 +97,7 @@ function frame(seq: number): InputFrame {
   return { move: { x: 0, y: 0 }, aimYaw: 0, aimPitch: 0, buttons: 0, pressed: 0, seq };
 }
 
-describe("R-11.14 — the concurrency guard is exercised end-to-end (M6 B2)", () => {
+describe("R-11.14 — the concurrency guard is exercised end-to-end", () => {
   it("AT the cap: no spawn request is produced and the accumulator holds", () => {
     const atCap = tickAt(MAX_ENEMIES_ALIVE);
     expect(
@@ -126,7 +126,7 @@ describe("R-11.14 — the concurrency guard is exercised end-to-end (M6 B2)", ()
     // The two tests above inject a count, which is what makes them deterministic.
     // This one closes the loop: the **production** path genuinely produces a
     // population at the cap, so `SpawnSystem@300`'s guard input is that number
-    // rather than the `0` it used to be hard-coded to. Without this, "exercised
+    // rather than a hard-coded `0`. Without this, "exercised
     // end-to-end" would rest only on a unit-level injection.
     const h = makeSim({
       content: createFixtureSpec().build(),
@@ -135,19 +135,17 @@ describe("R-11.14 — the concurrency guard is exercised end-to-end (M6 B2)", ()
       creatureId: "fix_creature",
       difficulty: "Normal",
     });
-    // Fixture condition (fix round, 11-04 — the same family as
-    // `keepStageWindowAlive` in `tests/unit/sim/stage-wiring.test.ts` and the
-    // spawn-drain cap test's script). Since M7.5 fix-a the run is no longer
-    // immortal: the melee path reaches the player (Job 1 wired it) and the run
+    // Fixture condition (the same family as `keepStageWindowAlive` in
+    // `tests/unit/sim/stage-wiring.test.ts` and the spawn-drain cap test's
+    // script). The run is not immortal: the melee path reaches the player and the run
     // terminates at death + `R-7.8`'s 72-tick lockout — measured endings 6,539
-    // and 4,480 (`docs/evidence/M7.5/FIXA-EVIDENCE.md`). From `RUN_RESULTS`,
+    // and 4,480. From `RUN_RESULTS`,
     // `R-14.3`'s mask freezes the spawn systems, so this window's population
     // pinned at 78 on its way up. The cap, not survival, is this test's
     // subject, so the fixture scripts `R-7.5` invulnerability through the
     // production setter (one deterministic integer store write, no clock) and
     // every assertion below stays exactly as written — the cap is still
-    // reached by the director's own spawns, measured at tick 7,216
-    // (M6-B2 evidence; re-measured this round, see the fix log).
+    // reached by the director's own spawns, measured at tick 7,216.
     const player = playerHandleOf(h.sim.world);
     if (player !== undefined) setInvulnerable(healthStoreFor(h.sim.world).recordFor(player), 1e12);
     while (h.sim.world.tick < 9900) h.step(1, { at: frame });

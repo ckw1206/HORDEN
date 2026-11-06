@@ -102,8 +102,7 @@ export function maskIncludes(mask: SessionPhaseMask, phase: SessionPhase): boole
  *
  * This is the **one** implementation of that predicate. `sim/step` uses it to
  * gate `runTimeS`, and `sim/abilities/ability-system` uses it to gate cooldowns,
- * so the rule has a single owner rather than a copy per consumer (the M3 T42
- * brief's "do not re-derive it"). It lives in this leaf module — which imports
+ * so the rule has a single owner rather than a copy per consumer (it is never re-derived). It lives in this leaf module — which imports
  * only `core` — so both callers reach it without an import cycle.
  */
 export function runTimerAdvances(phase: SessionPhase): boolean {

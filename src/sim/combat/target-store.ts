@@ -1,34 +1,18 @@
 /**
  * `sim/combat/target-store` — the `Target` store (`02` §4.4). L2.
  *
- * **Why this file exists, and the defect class it closes.** `Target` was declared
- * `=hashed` in `HASHED_FIELDS` (`["targetHandle", "lockedAt"]`) and named in
- * `HASH_STORE_ORDER`, while **no store was ever built** — `createM2ComponentStores`
- * did not include it and `store-construction.ts` classified it `owed` with the
- * reason *"AI think cadence — no writer yet"*. That reason expired: `TargetingSystem`
- * (order 600) writes this store, and `sim/abilities` now fills the
+ * **Why this file exists.** `Target` is `=hashed` in `HASHED_FIELDS`
+ * (`["targetHandle", "lockedAt"]`) and named in `HASH_STORE_ORDER`, so the store
+ * must exist: `stateHash` **skips a missing store silently**, so a
+ * declared-but-absent store is invisible to every test that reads only hashes.
+ * `TargetingSystem` (order 600) writes this store, and `sim/abilities` fills the
  * `sim.targetRequests` channel it drains.
  *
- * This is the **fifth** instance of one shape in this project, and each previous
- * one made the game quietly not work rather than fail loudly:
- *
- * - `Boss` (M5-T8) — declared `=hashed`, no store, so a whole-run `R-16.5` hash
- *   covered none of the boss FSM and skipped the missing store **silently**.
- * - `Enemy` (M6 B2) and `Player` (M6-CAPABILITY) — same, until each got a writer.
- * - `Transform` (`task-15` seam 1) — same, and this seat built it.
- *
- * The common failure is that `stateHash` **skips a missing store silently**, so a
- * declared-but-absent store is invisible to every test that reads only hashes. It
- * surfaces only when something tries to *write* it and finds nothing there.
- *
- * **What was broken without it.** `writeTarget` in `systems/targeting-system.ts`
- * reads this store and returns early on `undefined`, so the targeting pass
- * computed a correct target and then **discarded it every tick**. `AbilitySystem`'s
- * `hasResolvedTarget` reads the same store and returns `false` for a missing one, so
- * `planFires` saw no valid target and `R-5.3`'s "while a valid target exists" was
- * honestly false forever. Measured: with the request filler wired and this store
- * absent, `sim.targetRequests.length` went 0 → 1 while **zero** projectiles spawned,
- * because the answer was thrown away between the two.
+ * **What breaks without it.** `writeTarget` in `systems/targeting-system.ts`
+ * reads this store and returns early on `undefined`, so a correct target would
+ * be **discarded every tick**. `AbilitySystem`'s `hasResolvedTarget` returns
+ * `false` for a missing store, so `planFires` would see no valid target and
+ * `R-5.3`'s "while a valid target exists" would be false forever.
  *
  * **Hashed, per `02` §7.4.1's own classification** — this is not a new decision.
  * The fold reads `targetHandle` (which entity an ability is pointed at, so a
@@ -95,8 +79,7 @@ export class TargetStore {
    *
    * The read-side counterpart to {@link setTarget}. `get` builds a fresh row, which
    * on the hot path is one object per call — the reason `writeTarget` allocated
-   * ~1 object per resolving request per tick even after the write half was fixed
-   * (M7 round 6, F1).
+   * ~1 object per resolving request per tick even after the write half was fixed.
    */
   field(index: number, name: (typeof TARGET_STORE_FIELDS)[number]): number | undefined {
     return this.store.getField(index, name);
@@ -128,9 +111,8 @@ export class TargetStore {
    *
    * That second warning is not boilerplate: a row read from any `SoAStore` is a
    * **copy**, so a caller that writes `row.targetHandle = …` into what a sweep
-   * handed it is writing into a throwaway. That exact mistake froze every enemy in
-   * this game for the life of the project (`task-15` seam 3's fix, `5fc6147`), and
-   * it recurred inside `TransformStore.settle` even after the first fix. Writes go
+   * handed it is writing into a throwaway. That mistake would silently freeze every
+   * enemy. Writes go
    * through {@link set} — reading a row and writing a row are different operations.
    */
   forEachRow(fn: (index: number, row: TargetRow) => void): void {

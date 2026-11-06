@@ -18,10 +18,8 @@
  * ## The control varies a tick COUNT, not an input, and that is deliberate
  *
  * A tape varying only `move` would be a **non-discriminating** control here. The
- * player position in this tree is a constant at the origin (see
- * `classic-run.test.ts`'s header, blocker B1: nothing in `src/sim` writes
- * `RunProgression.playerX/playerZ`), so a movement-only mutation **may produce an
- * identical hash** — and a control that cannot differ proves nothing.
+ * movement-only mutation **may produce an
+ * identical hash** on this fixture, and a control that cannot differ proves nothing.
  *
  * The mutation used instead is `step(N)` vs `step(N + 1)`. That changes
  * `world.tick` and `run.runTimeS`, both of which `R-16.5` folds, so the control
@@ -31,7 +29,7 @@
  * ## The `Boss` store is mandatory, and this file does not remove it
  *
  * `stateHash` **throws** when a `"built"`-classified store is absent
- * (`src/sim/hash/state-hash.ts:335`), and the `Boss` store is M5-T8's `"built"`
+ * (`src/sim/hash/state-hash.ts`), and the `Boss` store is a `"built"`
  * entry. `makeSim` worlds carry it via `createM2ComponentStores()`. Every world
  * hashed here is a `makeSim` world, so the store is present and the fold is total
  * — no deliberate vacuity probe is performed, because the point of this file is

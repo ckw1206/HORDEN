@@ -1,7 +1,7 @@
 /**
  * `sim/session/session-fsm` — the run session finite-state machine
- * (`01` R-1.14, `10` §3.2's `sim/session/session-fsm` row, §3.3 resolution C2:
- * the canonical path is this file and **`sim/run` never exists**).
+ * (`01` R-1.14; the canonical path is this file and **`sim/run` never
+ * exists**).
  *
  * R-1.14 is a *closed* table: seven states, and for each state an exhaustive
  * list of legal exits. **Transitions are the only way state changes.** This
@@ -17,14 +17,14 @@
  * copy is the exact defect class this milestone has hit four times: the two
  * copies drift, and the drift is invisible because both compile. Measured
  * call sites that already import the owner's declaration:
- * `core/contracts/index.ts:18`, `core/events/index.ts:20`,
- * `sim/systems/system-def.ts:23`, `sim/bootstrap.ts:35`.
+ * `core/contracts/index.ts`, `core/events/index.ts`,
+ * `sim/systems/system-def.ts`, `sim/bootstrap.ts`.
  *
  * ## Which state the run starts in, and why `BOOTSTRAP` is not "later"
  *
  * R-1.14's `BOOTSTRAP` row says "load content, build world, place player" with
  * the exit "→ `RUN_ACTIVE` on first tick". The measured tree starts a world in
- * `RUN_ACTIVE` directly (`sim/bootstrap.ts:352`, `INITIAL_PHASE`), because the
+ * `RUN_ACTIVE` directly (`sim/bootstrap.ts`, `INITIAL_PHASE`), because the
  * *bootstrap* work happens in `bootstrapSim`, outside the tick loop — by the
  * time a `World` exists there is nothing left to bootstrap. So the session's
  * start phase is supplied by its owner rather than assumed here: a fresh world

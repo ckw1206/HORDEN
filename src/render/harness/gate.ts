@@ -1,6 +1,6 @@
 /**
  * `render/harness/gate` — the harness's dev gate (`15` §11.3.1, §3.2's
- * `[DEFAULT — OPEN-QUESTIONS]` mechanism, `D-11`). L4.
+ * default mechanism, `D-11`). L4.
  *
  * **The harness is dev-gated and is not reachable from the shipping entry point
  * (`15` §11.3.1).** The mechanism is `D-11`'s, verbatim: the build-time flag

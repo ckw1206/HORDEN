@@ -3,8 +3,7 @@
  * the `HashStoreName` union it derives. This is a **leaf** module: it imports
  * only `@/sim/ecs`, never `sim/bootstrap`, so `sim/combat` can import the type
  * without a cycle (`hash → bootstrap → combat → hash`), which is what lets the
- * store set constrain itself against the fold order as a **compile error**
- * (task 50, Part 2).
+ * store set constrain itself against the fold order as a **compile error**.
  *
  * **Order is explicit, never key order** (`AGENTS.md` §4). `HASH_STORE_ORDER`
  * is a literal array, not `Object.keys` of a map, and store state is folded in
@@ -14,7 +13,7 @@
  * **Why the array is not exhaustive over `StoreName`, and what replaces that.**
  * `02` §4.4 declares 21 stores, most of which are built by later milestones; the
  * fold order lists all 21, and `stateHash` skips the ones a world does not build.
- * The hole that leaves is the one task 50 closes: a store **built** into
+ * The hole that leaves: a store **built** into
  * `world.stores.byName` but absent from this array is silently unfolded
  * (`stateHash` looks up `byName.get(name)` per entry here). `HashStoreName` is
  * the element union of this array; `sim/combat/component-stores` types

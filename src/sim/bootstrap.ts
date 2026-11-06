@@ -1,6 +1,6 @@
 /**
  * `sim/bootstrap` — the sim's construction entry point (10-modules.md §3.2,
- * spec `02` §2; `15` §5 M1 T3). It builds the initial `World` from the injected
+ * spec `02` §2). It builds the initial `World` from the injected
  * `SimDeps` and exposes `createSim` (`02` §2.1). Its sibling `sim/step` owns the
  * other charter §2.6 entry point, `stepSimulation`, and drives the registered
  * systems; it is separate because driving them needs the `systems/registry`
@@ -42,7 +42,7 @@ import type { SimClock } from "@/core/time";
 import { EntityTable } from "./ecs/entity";
 import { DestroyQueue } from "./ecs/lifecycle";
 import { DamageQueue, createM2ComponentStores, storeReleaseForWorld } from "./combat";
-// M6-CAPABILITY: the player entity's allocation writer. `sim/player` imports
+// The player entity's allocation writer. `sim/player` imports
 // `sim/combat` and `content` only, never `bootstrap`, so this edge closes no
 // `IR-8` cycle — the same one-directional shape `sim/spawn` and `sim/stage` use.
 import { allocatePlayerEntity } from "./player";
@@ -66,7 +66,7 @@ import {
 import type { AbilitySlots } from "./abilities/slots";
 // A **value** import, and `IR-8`-safe: `sim/spawn` imports only `core`/`content`
 // leaves and never `bootstrap`, so there is no cycle. It is what makes the world
-// member a real director state at tick 0 rather than a lagged number (task 10).
+// member a real director state at tick 0 rather than a lagged number.
 import {
   createSpawnDirectorScratch,
   createSpawnDirectorState,
@@ -124,12 +124,9 @@ export interface RunConfig {
  * and the `runSeed` (R-1.2).
  *
  * **`regionIndex` is gone, and `world.stage.regionIndex` is its one owner.**
- * The field used to live here as a second copy of the number the stage machine
- * carries, with nothing writing either (measured: the only `run.regionIndex`
- * references in `src/` were this declaration and the hash manifest — no reader,
- * no writer). Two fields holding the same number is the two-sources-of-truth
- * defect class `AGENTS.md` §1 names, so the duplicate was deleted rather than
- * projected: `R-13`'s region index is **the stage machine's**, because the
+ * A second copy of the number the stage machine carries would be the
+ * two-sources-of-truth defect class `AGENTS.md` §1 names, so none is kept here
+ * or projected: `R-13`'s region index is **the stage machine's**, because the
  * machine is what advances it (`transitionRegion`). The `R-16.5` fold follows
  * the same decision — `02` §7.4 step 3's fourth run sub-field is the *stage*
  * FSM's region index, folded once, through `world.stage`.
@@ -150,7 +147,7 @@ export interface RunState {
  * and the free-list (R-16.7). T2 shipped this as `EntityTable`; bootstrap
  * consumes it, it does not redeclare it.
  *
- * **A free is a release (T40).** `bootstrapSim` constructs the table with
+ * **A free is a release.** `bootstrapSim` constructs the table with
  * `storeReleaseForWorld`, so `world.handles.free(handle)` releases the handle's
  * per-entity stores before the slot is recycled (`R-7.7`, `R-8.1`) — there is no
  * reachable free that skips the release. Before T40 the world's table was a bare
@@ -164,7 +161,7 @@ export type EntityHandles = EntityTable;
  * (`STORE_STORAGE_SIDE`); the concrete component set lands with the systems that
  * write it.
  *
- * **Populated at construction (task 28).** `createSim` builds the stores M2 owns
+ * **Populated at construction.** `createSim` builds the stores M2 owns
  * (`Health`, `Projectile`, `StatusEffects`; `sim/combat/component-stores`) into
  * `byName`, so the systems and the `R-16.5` fold (`sim/hash/state-hash`) read
  * **the same** store instances — `02` line 745's contract. A store that affects
@@ -185,7 +182,7 @@ export type SpatialHash = SpatialHashGrid;
 
 /**
  * The enemy/projectile/orb/effect pools of `02` §2.2's `pools` row (R-18.17).
- * `sim/ecs/pools` (M1 T7) owns the full `PoolRegistry`; the world holds the
+ * `sim/ecs/pools` owns the full `PoolRegistry`; the world holds the
  * registry reference so pools are per-world, never a module global.
  */
 export interface PoolRegistry {
@@ -194,7 +191,7 @@ export interface PoolRegistry {
 }
 
 /**
- * The `World`'s spawn-director member type (`02` §2.2's `budget` row; task 10).
+ * The `World`'s spawn-director member type (`02` §2.2's `budget` row).
  *
  * **This is an alias, not a second declaration.** The full `R-11.12` director
  * state is owned by `sim/spawn/spawn-director` — `SpawnDirectorState` is the
@@ -293,7 +290,7 @@ export interface World {
   stage: StageFsm;
   /** The SoA/AoS component stores (§4.4). */
   stores: ComponentStores;
-  /** Index/generation + free-list; a free is a store release (T40, R-16.7). */
+  /** Index/generation + free-list; a free is a store release (R-16.7). */
   handles: EntityHandles;
   /** The five named stream states (R-16.1). */
   rng: RngStreams;
@@ -303,7 +300,7 @@ export interface World {
   pools: PoolRegistry;
   /**
    * The spawn director's `R-11.12` accumulator — the **single** owner of the
-   * spawn budget, spent by `SpawnSystem` each tick (task 10).
+   * spawn budget, spent by `SpawnSystem` each tick.
    *
    * Named `budget` because `02` §2.2's row is named that and the `R-16.5`
    * manifest keys on it; the **value** it holds is the director's own state
@@ -320,17 +317,16 @@ export interface World {
    * The run-scoped progression state (`05` §1.1): level (R-9.6), XP (R-9.7), the
    * level-up queue/FSM (R-9.8), the `R-10.11` applied-count map and the live XP
    * orbs (R-9.2). **A `World` member so the `R-16.5` hash reads the run's real
-   * progression with no argument to forget** (task 48; the `02` §2.2 table lists
+   * progression with no argument to forget** (the `02` §2.2 table lists
    * this row and `02` §7.4 step 4 folds it).
    */
   progression: RunProgression;
   /**
    * The run's ability slot layout (`04` §5.3, `R-5.1`/`R-5.2`): the active,
    * passive and ultimate instance arrays. **A `World` member so the `R-16.5`
-   * hash reads the run's real ability layout with no side-channel** (task 49;
-   * this replaces the per-world `WeakMap` T42 held in `sim/abilities`, which the
-   * hash could not see, so a run could gain/level/evolve an ability without the
-   * replay hash moving). `null` until the run-start loadout is built (`R-5.2`),
+   * hash reads the run's real ability layout with no side-channel** (a
+   * per-world `WeakMap` in `sim/abilities` would be invisible to the hash, so a
+   * run could gain/level/evolve an ability without the replay hash moving). `null` until the run-start loadout is built (`R-5.2`),
    * which is the honest "no loadout yet" state the `AbilitySystem` reads as idle.
    */
   slots: AbilitySlots | null;
@@ -352,10 +348,8 @@ export interface Sim {
    * **The single writer of `world.run.phase`.** `R-1.14` says *"transitions are
    * the only way state changes"*, and this seam is how that is executable: it
    * holds the legal-transition table and commits to the world only after the
-   * table accepts. Before M5 T7 the only production writer was a direct
-   * assignment in `sim/systems/level-up-system.ts` — the table was consulted by
-   * nothing, so an illegal phase change would have been invisible. Both writers
-   * (level-up and the stage transition) now go through here.
+   * table accepts, so an illegal phase change cannot be written. Every writer
+   * (level-up and the stage transition) goes through here.
    *
    * **Why it is on `Sim`, not `World`.** It is a *seam over* the world, not a
    * second copy of the phase: its `phase` getter reads the FSM it was seeded from,
@@ -378,7 +372,7 @@ export interface Sim {
    */
   readonly targetRequests: TargetRequest[];
   /**
-   * The spawn director's reusable per-tick scratch (task 10): the throttle, the
+   * The spawn director's reusable per-tick scratch: the throttle, the
    * archetype draw and the `SpawnRequestBuffer` the director fills.
    *
    * **On `Sim`, not `World`, and that is deliberate.** It is *allocation
@@ -393,7 +387,7 @@ export interface Sim {
    */
   readonly spawnScratch: SpawnDirectorScratch;
   /**
-   * The spawn **drain's** reusable per-tick scratch (M6 B2): the reusable `Enemy`
+   * The spawn **drain's** reusable per-tick scratch: the reusable `Enemy`
    * row the drain writes per request, plus its two refusal diagnostics.
    *
    * **On `Sim`, not `World`, for the same reason as {@link spawnScratch}.** It is
@@ -406,7 +400,7 @@ export interface Sim {
    */
   readonly spawnDrainScratch: SpawnDrainScratch;
   /**
-   * The run-termination system's reusable per-tick record (M6 B3): whether the
+   * The run-termination system's reusable per-tick record: whether the
    * run has already ended, the outcome it ended with, the frozen `RunResult`, and
    * the `R-1.11(c)` manual-exit latch.
    *
@@ -434,7 +428,7 @@ export interface Sim {
    * the bare sink facade from `createPerfCounterChannel` — five `void` setters,
    * no counter field, no `snapshot`, no store reference — so neither a direct
    * read (a compile error) nor a cast (`as unknown as PerfCounters`, `.counters`,
-   * `.snapshot`, `Object.values`) can yield a counter (T37 Fix 1).
+   * `.snapshot`, `Object.values`) can yield a counter.
    */
   readonly perf: PerfCounterSink;
 }
@@ -452,7 +446,7 @@ export interface SimDeps {
   readonly rng: RngFactory;
   /** The injected tick source; in tests, manual (R-14.12). */
   readonly clock: SimClock;
-  /** Frozen, versioned content (R-16.8). The seam is `ContentRegistry` only (`Q-19`). */
+  /** Frozen, versioned content (R-16.8). The seam is `ContentRegistry` only (`10` §3.2, `02` §2.1). */
   readonly content: ContentRegistry;
   /** The typed, append-only event sink (R-14.3, `02` §9). */
   readonly events: EventSink;
@@ -479,7 +473,7 @@ function emptyInputFrame(): InputFrame {
  * `config.runSeed` via the injected `RngFactory` (R-16.1); the world starts at
  * tick 0 with a zeroed spawn budget and an empty spatial hash.
  *
- * **The spawn director state is seeded here, not lagged** (task 10).
+ * **The spawn director state is seeded here, not lagged**.
  * `createSpawnDirectorState("classic", 0)` builds the director's `R-11.12`
  * accumulator and `R-1.6` wave clock at their initial values, so the member is
  * a real director state from tick 0 rather than a bare number that
@@ -502,14 +496,14 @@ export function bootstrapSim(deps: SimDeps): World {
     // region is the map's `regionOrder[0]`, its declaration site's own head.
     stage: createStageFsm(config.mode, VERDANT_REGION_ORDER[0]!),
     stores: { byName: createM2ComponentStores() },
-    // The table frees through the world's store release (T40): `free` releases
+    // The table frees through the world's store release: `free` releases
     // the handle's per-entity stores before the slot is recycled, so a direct
     // `world.handles.free(handle)` releases rather than leaks.
     handles: new EntityTable(storeReleaseForWorld(() => world)),
     rng: rng.create(config.runSeed),
     spatialHash: new SpatialHashGrid(),
     pools: { kinds: [] },
-    // The director state IS the accumulator (task 10): one field, one truth.
+    // The director state IS the accumulator: one field, one truth.
     // `R-1.3`'s mode comes from the run config, so a Survival run starts with
     // Survival's wave/elite cadence rather than Classic's.
     budget: createSpawnDirectorState(config.mode, 0),
@@ -520,7 +514,7 @@ export function bootstrapSim(deps: SimDeps): World {
     contentVersion: content.contentVersion,
   };
 
-  // M6-CAPABILITY: the player is an entity from tick 0, with a `Health` row
+  // The player is an entity from tick 0, with a `Health` row
   // initialised from `R-7.11`'s base health and a `Player` row (`02` §4.4). It is
   // allocated after the aggregate exists because the writer needs
   // `world.handles` and `world.stores.byName`; allocating first would require the
@@ -543,20 +537,13 @@ export function bootstrapSim(deps: SimDeps): World {
   // this line would have to be revisited to change.
   allocatePlayerEntity(world);
 
-  // --- task-15 Seam 4: publish the run's starting ability loadout (`R-5.2`). ---
+  // --- Publish the run's starting ability loadout (`R-5.2`). ---
   //
-  // **The seam this closes.** `publishStartingLoadout` was complete, correct and
-  // **had no production caller**:
-  //
-  //     $ grep -rn "publishStartingLoadout" src/ --include=*.ts
-  //     src/sim/progression/start-loadout-caller.ts:102:export function publishStartingLoadout(...)
-  //
-  // That is the only match — the definition. Meanwhile `world.slots` was
-  // initialised to `null` above with nothing in `src/` ever writing it, and
+  // `publishStartingLoadout` (`sim/progression/start-loadout-caller`) is called
+  // here, once. `world.slots` is initialised to `null` above and
   // `AbilitySystem` reads it through `abilitySlotsFor`, whose own docstring says a
-  // `null` result is *"an idle system"*. So the player could never fire, and
-  // `R-1.11(a)`'s victory path — the other of the two routes to a terminal
-  // `RunResult` — was unreachable even with Seams 1–3 complete.
+  // `null` result is *"an idle system"*, so without this call the player could
+  // never fire and `R-1.11(a)`'s victory path would be unreachable.
   //
   // **Why here and not a registered system.** `R-5.2` is a run-START operation,
   // not a per-tick behaviour: `startRunLoadout`'s own docstring says so, and the
@@ -569,7 +556,7 @@ export function bootstrapSim(deps: SimDeps): World {
   //
   // **`loadoutAbilitiesAreLoaded` is checked here, not assumed.** `AGENTS.md` §4
   // requires content to be validated at load and then trusted, and the predicate
-  // exists for exactly this call — before this change it had no caller either. A
+  // exists for exactly this call. A
   // catalogue missing the kit `CREATURE_LOADOUT` names must fail at run start with
   // a named diagnostic rather than producing a run in which the player silently
   // cannot fire, which is the fake-functionality shape §5 forbids.
@@ -580,16 +567,10 @@ export function bootstrapSim(deps: SimDeps): World {
   }
   // A `null` return means `config.creatureId` names no row in `CREATURE_LOADOUT`.
   //
-  // **This does NOT throw, and that is a correction measured in-flight.** The
-  // first version of this wiring threw here. That broke **every** headless test:
-  // `tests/headless/**` and the shared harness build their sims with
-  // `creatureId: "fix_creature"` (`tests/harness/content-fixture`), which is not a
-  // creature `CREATURE_LOADOUT` declares — so the throw took the whole gate from a
-  // 2-test failure to a 10-test failure, all of them `Error: bootstrapSim:
-  // RunConfig.creatureId "fix_creature" names no starting loadout`.
-  //
-  // A hard throw is the wrong failure mode here for a design reason, not merely a
-  // test-convenience one: `R-15.8`'s creature records are **outstanding**, so
+  // **This does NOT throw.** `tests/headless/**` and the shared harness build
+  // their sims with `creatureId: "fix_creature"` (`tests/harness/content-fixture`),
+  // which is not a creature `CREATURE_LOADOUT` declares, so a throw would fail
+  // every headless run. A hard throw is also the wrong failure mode by design: `R-15.8`'s creature records are **outstanding**, so
   // `CREATURE_LOADOUT` is an interim declaration covering the three authored
   // creatures, and a run started from a fixture (or from any future creature whose
   // record has not landed) is a legitimate state, not a corrupt one. Throwing made
@@ -638,7 +619,7 @@ export function createSim(deps: SimDeps): Sim {
     // Allocated once per run, never on the hot path (`AGENTS.md` §4).
     spawnScratch: createSpawnDirectorScratch(),
     spawnDrainScratch: createSpawnDrainScratch(),
-    // M6 B3 — the termination system's scratch, allocated once per run.
+    // The termination system's scratch, allocated once per run.
     terminationScratch: createTerminationScratch(),
     perf: createPerfCounterChannel().sink,
   };

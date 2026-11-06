@@ -4,7 +4,7 @@
  * XP path: magnet pull, orb collection and the XP award that crosses thresholds
  * and queues a level-up (`R-9.2`, `R-9.4`, `R-9.5`, `R-9.8`).
  *
- * **Why this file exists (task 53).** Before it, the only XP entry point,
+ * **Why this file exists.** Before it, the only XP entry point,
  * `stepOrbCollection` (`sim/progression/run-progression`), had **no production
  * caller** — it appeared only in its own definition and the barrel export — so a
  * real run never earned XP, never queued a level-up and never generated an offer.

@@ -1,6 +1,6 @@
 /**
  * `ui/debug/debug-view-model` — the plain-data view-model the dev overlay reads
- * (`15-roadmap.md` §3.2, §5 M1 T9). L5.
+ * (`15-roadmap.md` §3.2, §5). L5.
  *
  * **Why this is a view-model and not a sim read.** `15` §3.2's hard constraint:
  * the overlay "must **not** be a back door into `sim`". It reads the same

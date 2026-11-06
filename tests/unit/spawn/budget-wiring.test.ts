@@ -21,16 +21,16 @@ import { createFixedClock } from "../../harness/clock-fixture";
 
 /**
  * `budget-wiring` — the end-to-end proof that the `R-11.12` spawn director is
- * wired into a **live fixed-timestep tick** (task 10).
+ * wired into a **live fixed-timestep tick**.
  *
- * **Why this file exists.** Task 3 implemented and unit-tested the director's
- * arithmetic, but nothing in `src/` called `stepSpawnDirector`, so during a real
- * run the accumulator never accrued and the `R-16.5`-hashed budget field was
- * inert. Unit tests could not catch that: they drove the director directly and
- * so passed whether or not anything wired it up. **These tests drive
+ * **Why this file exists.** If nothing in `src/` called `stepSpawnDirector`,
+ * during a real run the accumulator would never accrue and the `R-16.5`-hashed
+ * budget field would be inert. Unit tests of the director's arithmetic cannot
+ * catch that: they drive the director directly and so pass whether or not
+ * anything wires it up. **These tests drive
  * `stepSimulation` instead** — the only live per-tick harness — so they fail if
  * the registration is removed. That is the difference between testing the
- * arithmetic and testing the *wiring*, and it is the defect this task closes.
+ * arithmetic and testing the *wiring*, and it is the defect this test closes.
  *
  * **The vacuity control.** `R-11.12` wiring is proven by a value that *changes*
  * across ticks. A test asserting only "the director exists" would pass with the
@@ -38,12 +38,10 @@ import { createFixedClock } from "../../harness/clock-fixture";
  * and the first test asserts the delta is non-zero.
  *
  * **Scope — what is deliberately NOT asserted.** These tests do **not** claim
- * enemies reach a pool. **That changed at M6 B2.** The `Enemy` store, the spawn
- * drain and the `R-11.14` counter now exist (`sim/combat/enemy-store`,
+ * enemies reach a pool. The `Enemy` store, the spawn
+ * drain and the `R-11.14` counter exist (`sim/combat/enemy-store`,
  * `sim/spawn/spawn-drain`, wired by `BossStartSystem@250`), so the requests ARE
- * consumed into entities and the cap IS reachable from a live tick. The
- * disclosure test below was inverted deliberately when that landed — its own
- * comment had recorded that intent. The `Enemy` store is still not a **pool**:
+ * consumed into entities and the cap IS reachable from a live tick. The `Enemy` store is still not a **pool**:
  * `POOL_ENEMY_CAPACITY`'s own object is owed by the pooling task, and
  * `livePooledEnemies` reports the population as the pool's lower bound and says
  * so.
@@ -115,14 +113,12 @@ describe("R-11.12 the spawn director runs in a live fixed-timestep tick", () => 
     const orders = REGISTRY.defs.map((d) => d.order);
     // Pinned to the actual count, not relaxed to `>= 13`: an assertion that
     // tolerates any count stops protecting the invariant it was written for.
-    // Grown from 13 to 14 by task-6's `RewardSystem@1400`, and from 14 to 16 by
-    // M5 T7's `RunTimer@50` and `StageSystem@1350`. M6 B1's
-    // `PlayerMovementSystem@100` makes it 17. M6 B2's `BossStartSystem@250` — the
-    // spawn drain and the `R-1.8` gate starter — makes it 18. M6 B3's
-    // `RunTerminationSystem@1500` — the run's terminal `RUN_RESULTS` transition —
-    // makes it 19. M7's `EnemyAttackSystem@210` — `task-15` Seam 3's driver,
-    // which gives `tryBeginAttack`/`resolveMeleeAttack` their production caller
-    // and so opens `R-7.8`'s failure path — makes it 20.
+    // The count is the registry's size: `RewardSystem@1400`, `RunTimer@50`,
+    // `StageSystem@1350`, `PlayerMovementSystem@100`, `BossStartSystem@250` (the
+    // spawn drain and the `R-1.8` gate starter), `RunTerminationSystem@1500` (the
+    // run's terminal `RUN_RESULTS` transition) and `EnemyAttackSystem@210` (the
+    // production caller of `tryBeginAttack`/`resolveMeleeAttack`, which opens
+    // `R-7.8`'s failure path) are among the 20.
     expect(orders.length).toBe(20);
     // Pairwise, so no indexed read is needed (`noUncheckedIndexedAccess` is on).
     const ascending = orders.every((order, i) => i === 0 || order > (orders[i - 1] ?? order));
@@ -132,8 +128,8 @@ describe("R-11.12 the spawn director runs in a live fixed-timestep tick", () => 
   });
 
   it("R-11.12: the accumulator moves across live ticks (the vacuity control)", () => {
-    // The core proof. Before task 10 nothing called the director from
-    // `stepSimulation`, so this value could not change at all.
+    // The core proof. If nothing called the director from
+    // `stepSimulation`, this value could not change at all.
     //
     // The assertion is *movement*, not monotonic growth, and the distinction is
     // load-bearing: `R-11.13` means the accumulator cannot be consecutive-
@@ -188,7 +184,7 @@ describe("R-11.12 the spawn director runs in a live fixed-timestep tick", () => 
     // The strongest evidence the wiring works end to end: over a run the director
     // must produce real spawn requests with real archetype ids and real
     // positions. An inert director would leave `count` at 0 forever, so this
-    // fails if the registration is removed — which is the seam task 10 closed.
+    // fails if the registration is removed — the seam this test guards.
     const sim = liveSim("survival");
     let sawRequest = false;
     let sawArchetype = false;
@@ -263,7 +259,7 @@ describe("R-11.12 the spawn director runs in a live fixed-timestep tick", () => 
 
 describe("R-16.5 the live tick moves the hashed accumulator (one truth)", () => {
   it("R-16.5: the accumulator the hash folds is the one the live tick advances", () => {
-    // The point of task 10's reconciliation: `World.budget` is the director's own
+    // `World.budget` is the director's own
     // state, so there is exactly one accumulator, and it is the one the `R-16.5`
     // manifest folds at path `["budget", "accumulator"]`. If the wiring used a
     // second accumulator this would fail: the hashed field would stay at zero.
@@ -297,7 +293,7 @@ describe("R-11.13 the clamp bound holds in a live tick (R-11.14 is NOT exercised
     // **Measured, and worth stating: the accumulator does NOT reach the clamp
     // here** — it hovers near zero because each tick's successful spawn *spends*
     // it (`R-11.13`). The clamp is therefore an upper bound that a healthy run
-    // stays under, not a saturation the run pins at. Task 3's `spawn-caps` test
+    // stays under, not a saturation the run pins at. The `spawn-caps` test
     // does pin it at exactly 20.000, and it must: that test drives the director's
     // arithmetic directly with no placement or draw consuming the budget, which
     // is the only way to make the clamp observable. Asserting "pinned at 20"
@@ -305,14 +301,10 @@ describe("R-11.13 the clamp bound holds in a live tick (R-11.14 is NOT exercised
     // do, which is how a test becomes a lie.
     //
     // **This is the `R-11.13` clamp bound, NOT the `R-11.14` concurrency cap.**
-    // The two were conflated by this describe block's old name ("the cap holds in
-    // a live tick"), which is the mislabelling R1 Blocker B1 identified. On the
-    // live path `SpawnSystem.run` feeds the director `concurrentEnemiesAlive = 0`
-    // unconditionally, so `spawnGuard(0, 0)` always returns `Ok` and the
-    // concurrency branch cannot fire — **`R-11.14` is unreachable from
-    // `stepSimulation` and no live-tick assertion can evidence it.** Its evidence
-    // is the director-level block in `spawn-budget.test.ts`, driven with an
-    // injected `SpawnDirectorWorld` and labelled as such.
+    // The two must not be conflated: the director-level block in
+    // `spawn-budget.test.ts` (driven with an injected `SpawnDirectorWorld`) is
+    // the concurrency cap's unit evidence, and
+    // `spawn-cap-reachable.test.ts` is its live-path evidence.
     const sim = liveSim("survival");
     step(sim, 60 * 400); // 400 s
 
@@ -327,20 +319,9 @@ describe("R-11.13 the clamp bound holds in a live tick (R-11.14 is NOT exercised
   });
 
   it("R-11.14: the live path NOW exercises the concurrency cap — the count is real", () => {
-    // **This test is the disclosure test INVERTED, and the inversion is the point.**
-    //
-    // It previously asserted the opposite — `budget < SPAWN_BUDGET_BACKLOG_MAX`,
-    // "a live run spends down rather than saturating" — and pinned that as the
-    // measured evidence that R-11.14 was unreachable because both guard inputs
-    // were hard-coded `0` (R1 Blocker B1 / M4-handoff §5.2 item 1, F2). Its own
-    // comment recorded the intent: *"wiring a real counter later makes this test
-    // fail loudly and be updated deliberately, instead of the cap silently
-    // becoming reachable with no evidence."*
-    //
-    // M6 B2 landed that counter (`BossStartSystem@250` drains the request buffer
-    // into `Enemy` entities; `SpawnSystem@300` reads the population off that
-    // store). The test failed exactly as designed, and this is the deliberate
-    // update: the same live run now SATURATES instead of spending down.
+    // The count is real: `BossStartSystem@250` drains the request buffer into
+    // `Enemy` entities and `SpawnSystem@300` reads the population off that
+    // store, so the same live run SATURATES instead of spending down.
     //
     // Both halves of `R-11.14` are asserted, because either alone is ambiguous:
     // a population pinned at the cap is what shows the guard is holding, and an
@@ -348,13 +329,12 @@ describe("R-11.13 the clamp bound holds in a live tick (R-11.14 is NOT exercised
     // run that never spawned would also clamp, which is why the population
     // assertion carries the discrimination.
     const sim = liveSim("survival");
-    // Fixture condition (fix round, 11-04; same pattern as `keepStageWindowAlive`
-    // in `tests/unit/sim/stage-wiring.test.ts`). Since M7.5 fix-a the run is no
-    // longer immortal — the melee path reaches the player and the run ends at
-    // death + `R-7.8`'s 72-tick lockout (measured endings 6,539 and 4,480,
-    // `docs/evidence/M7.5/FIXA-EVIDENCE.md`); from `RUN_RESULTS` `R-14.3`'s mask
-    // freezes the spawn director, so the budget pinned at 0.506 instead of
-    // holding the 20 clamp this far window. The clamp, not survival, is this
+    // Fixture condition (same pattern as `keepStageWindowAlive`
+    // in `tests/unit/sim/stage-wiring.test.ts`). The run is not
+    // immortal — the melee path reaches the player and the run ends at
+    // death + `R-7.8`'s 72-tick lockout (measured endings 6,539 and 4,480); from `RUN_RESULTS` `R-14.3`'s mask
+    // freezes the spawn director, so the budget would stop short of the 20 clamp
+    // over this window. The clamp, not survival, is this
     // test's subject: one `R-7.5` write through the production setter keeps the
     // run live, and the assertions below stay untouched — the director must
     // still earn the clamp by saturating the cap itself.
@@ -363,8 +343,8 @@ describe("R-11.13 the clamp bound holds in a live tick (R-11.14 is NOT exercised
     step(sim, 60 * 400); // 400 s — past the ramp, so the cap is reached
 
     const state = sim.world.budget;
-    // The concurrency cap used to be the reason nothing dropped; the pool guard
-    // is the drop path (`R-18.17`) and `livePooledEnemies` is now the population,
+    // The concurrency cap is not the drop path; the pool guard
+    // is (`R-18.17`) and `livePooledEnemies` is the population,
     // which stays under `POOL_ENEMY_CAPACITY = 320` at the cap of 250 — so a
     // dropped spawn would mean the pool guard fired first, which it must not.
     expect(state.droppedByCap).toBe(0);
@@ -389,7 +369,7 @@ describe("R-11.13 the clamp bound holds in a live tick (R-11.14 is NOT exercised
     // The positive direction for the clamp, so the bound above is not vacuous: a
     // director whose draws all fail to place (empty candidate list) accrues
     // without spending, and the clamp must then pin it at exactly the backlog.
-    // This is the live-path counterpart to task 3's unit-level clamp test, and it
+    // This is the live-path counterpart to the unit-level clamp test, and it
     // proves the clamp is applied by the *wired* director rather than only in a
     // hand-driven state.
     const sim = liveSim("survival");

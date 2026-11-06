@@ -42,8 +42,8 @@ export const RNG_STREAM_NAMES: readonly RngStreamName[] = [
 ];
 
 /**
- * The stream set plus the per-stream state surface R-16.5's hash (Task 6) and
- * the dev overlay (Task 9) need. It *is* an `RngStreams` (the named `Rng`
+ * The stream set plus the per-stream state surface R-16.5's hash and
+ * the dev overlay need. It *is* an `RngStreams` (the named `Rng`
  * members) and adds the index-addressed state peek/rewind. State is a 64-bit
  * unsigned integer, addressed by R-16.1 index.
  */

@@ -9,10 +9,9 @@
  *
  * **One accumulator.** `R-11.12` defines exactly one budget accumulator and
  * `R-16.5` hashes it; two fields would be two truths. `World.budget`
- * (`sim/bootstrap.ts`, `SpawnBudgetState`) is `02` §2.2's narrower pre-M4
- * placeholder and is **not yet wired to this state** — see this task's report for
- * the recommended reconciliation. Until that is dispatched, this module's
- * accumulator is authoritative for the director, and its tests assert against
+ * (`sim/bootstrap.ts`, `SpawnBudgetState`) is `02` §2.2's narrower
+ * placeholder and is **not wired to this state**. Until they are reconciled, this
+ * module's accumulator is authoritative for the director, and its tests assert against
  * *this* state object.
  *
  * **Determinism (`R-16.2`, `R-16.4`).** Every random draw comes from the **spawn

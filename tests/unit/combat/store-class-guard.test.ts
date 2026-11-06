@@ -12,8 +12,7 @@ import { createFixtureSpec } from "../../harness/content-fixture";
  *
  * **Why this file exists rather than a fifth instance fix.** M7 ran seven review
  * rounds. Each fix for one instance of this class introduced the next, and the
- * claim "no live instance of the class remains" was false three times
- * (`M7.5-KICKOFF.md` §0). The class is not one bug; it is one *shape* that has
+ * claim "no live instance of the class remains" was false three times. The class is not one bug; it is one *shape* that has
  * worn six costumes, each invisible to the check that existed at the time:
  *
  * | # | Costume | Why the check of the day missed it |
@@ -62,7 +61,7 @@ import { createFixtureSpec } from "../../harness/content-fixture";
  * - **It does not see the `Enemy` or `Health` stores.** `TargetingSystem`'s
  *   candidate predicates (`matchesFilter`, `healthOf`) call `get()` on those once
  *   per candidate per tick. They are M2's (`85b3820`), predate this work, and are
- *   a **named carry, not a fix here** (`M7-rereview-read-half.md` §7.2). Costume 3's
+ *   a **named carry, not a fix here**. Costume 3's
  *   instance is genuinely live on that path and this guard is silent about it.
  * - **It does not see `src/sim/systems/**`.** `targeting-system.ts` carries the
  *   carry above and is W1's file; this guard observes it from outside, through the
@@ -127,10 +126,10 @@ describe("store defect class — enumerated by mechanism, not by instance", () =
    * calls on it.
    *
    * **Why the wrapper and not the inner `SoAStore` — this was a live defect in an
-   * earlier revision of this file.** `writeTarget` (`targeting-system.ts:206`)
+   * earlier revision of this file.** `writeTarget` (`targeting-system.ts`)
    * resolves `sim.world.stores.byName.get("Target")` and calls `target.has`,
    * `target.field` and `target.setTarget` on the **wrapper**. `TargetStore.field`
-   * delegates to `this.store.getField(index, name)` (`target-store.ts:101-103`) —
+   * delegates to `this.store.getField(index, name)` (`target-store.ts`) —
    * it does **not** call `inner.get`. Measured on the production sequence:
    *
    * ```
@@ -286,8 +285,8 @@ describe("store defect class — enumerated by mechanism, not by instance", () =
     const inner = (t as unknown as { store: SoAStore<string> }).store;
     const counters = instrumentInner(inner);
 
-    // Rows exist, so the previous-row carry these methods used to do is REACHABLE.
-    // Measuring against an empty store would repeat round 7's error: the allocating
+    // Rows exist, so the previous-row carry these methods do is REACHABLE.
+    // Measuring against an empty store would be vacuous: the allocating
     // revert short-circuits on `has(index) === false` and never runs.
     for (let i = 0; i < 10; i += 1) {
       t.set(i, {

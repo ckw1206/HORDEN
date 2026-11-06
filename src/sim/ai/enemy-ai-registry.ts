@@ -23,7 +23,7 @@
  * scattered across unrelated modules, the boundary is wrong — fix the boundary,
  * not the call sites."* This is the same remedy `spawn-drain`'s own
  * `SpawnDrainWorld` already applies to the identical problem in the opposite
- * direction (`spawn-drain.ts:87`: *"Why a structural host rather than `Sim`
+ * direction (`spawn-drain.ts`: *"Why a structural host rather than `Sim`
  * (`AGENTS.md` §3, `10` §5 IR-8)"*), so this is a second instance of an existing
  * pattern rather than a new mechanism.
  *

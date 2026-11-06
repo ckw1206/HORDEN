@@ -4,12 +4,12 @@
  * level-up draw is reproducible, and the `STREAM_CHOICE` advance it drives is
  * folded into the `R-16.5` state hash.**
  *
- * **The gap this closes (task 54, reviewer 96).** M3 gate condition 4 is
+ * **The gap this closes.** M3 gate condition 4 is
  * *"replayed to the same hash"* (`15-roadmap.md` §3.1), and the level-up offer is
  * the one place `STREAM_CHOICE` advances during normal play (`04` §8.2: the draw
  * is the only consumer of that stream). But no file in `tests/determinism/`
- * referenced `STREAM_CHOICE` or a level-up draw — the property was true (reviewer
- * 96 proved it with a probe) and simply untested. `AGENTS.md` §3: *a rule with no
+ * referenced `STREAM_CHOICE` or a level-up draw — the property is true and
+ * would otherwise be untested. `AGENTS.md` §3: *a rule with no
  * check is a rule that will be dropped silently.* This is that check.
  *
  * **What is asserted, and why each assertion is load-bearing.**

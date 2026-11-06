@@ -1,9 +1,0 @@
-f05e951145ed3ed8b2a340f3df9fa2138589ffb026f82c4d24a7b313ce87c40c  tests/unit/combat/store-class-guard.test.ts
-46e171f5a53f28d9bbee9d1eb96e0a4736ffcac4823527cce85931d964450d3b  src/sim/combat/target-store.ts
-2436b346aef31b35ee094a6ded6990af3af45df0b129864f6135e18176568e34  src/sim/ecs/stores.ts
-2d4c4343ef66c605d29f86209225251b3463157897cc054cce0b5f466e6b39ad  src/core/perf/perf-counters.ts
-8dec91cd88b43f7e0d8bf6bc029537513b93d2bf1bc583bba130998ec575f58b  tests/unit/spawn/stress-scene.ts
-2858035101093784cc1e06ddc1eb7b6b9cef1f7db00970fc453ebdefc0e4bdea  tests/unit/spawn/stress-scene.test.ts
-0f5c357687e987aa0967827735dcdad7171561d92000b52623c8f97c63417517  tests/architecture/perf-write-only.ts
-5269b7e13bbb2cbed0ee869a3876bf09298d958a113c99f96c59722fa5a85638  tests/architecture/perf-read-guard.test.ts
-f46845cfa0e04477f39fe1e2d8bc62ab2038dba4d6a360616f5576b4a8f68dc3  tests/unit/core/perf-counters.test.ts

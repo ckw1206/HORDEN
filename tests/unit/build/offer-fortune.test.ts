@@ -8,9 +8,9 @@ import { createFixtureSpec } from "../../harness/content-fixture";
 /**
  * `R-10.4` — fortune reaches the draw. `OfferInput.fortune` feeds
  * `normalizeTierWeights` and multiplies every non-Common tier weight by
- * `(1 + FORTUNE_WEIGHT_COEF × fortune)`. Before task 53 nothing set it, so
- * `R-10.4` was inert in production and a fortune modifier produced a
- * **byte-identical** screen (the reviewer's probe).
+ * `(1 + FORTUNE_WEIGHT_COEF × fortune)`. If nothing set it,
+ * `R-10.4` would be inert in production and a fortune modifier would produce a
+ * **byte-identical** screen.
  *
  * These tests drive the **registered `LevelUpSystem`** through `stepSimulation`
  * and read the offered screen it emits — the production path, not a direct call.

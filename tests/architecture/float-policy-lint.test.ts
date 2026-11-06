@@ -1,7 +1,7 @@
 // The `R-16.6` float-policy allow-list control (`01-core-rules.md` R-16.6,
 // `AGENTS.md` §3; `14` §10).
 //
-// A review round proved the old guard was a **deny-list**: it banned seven
+// The earlier guard was a **deny-list**: it banned seven
 // literal `Math.<name>` spellings, so `**`, `Math.log2`, `Math.tanh`,
 // `Math.cbrt`, `Math.expm1`, `Math.atanh` and every *future* member passed it
 // (measured 2026-10-31). R-16.6 is an allow-list — exactly

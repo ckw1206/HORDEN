@@ -6,7 +6,7 @@
  * **Adding an upgrade is a data-only change** (`R-10.14`): one new record file
  * plus one import and one array element here. Nothing in `sim` is touched — an
  * upgrade is applied only through the effect union the sim's `UpgradeSystem`
- * reads (T44/T45).
+ * reads.
  *
  * The catalogue covers all five of `R-10.1`'s categories and all four of
  * `R-10.2`'s rarities. The list order is declaration order and is not a

@@ -11,13 +11,11 @@
  * service, and it is `AGENTS.md` §3's one-file-one-job rule: tuning the region
  * graph never edits a system.
  *
- * ## Why this file exists (M5 T7)
+ * ## Why this file exists
  *
- * `src/sim/stage/**` landed, was tested, and was **instantiated by nothing**: no
- * `World` member held a `StageFsm`, no registered system called
- * `stepStageClock`, and `transitionRegion` had no production caller. A Classic run
- * therefore could not advance a region — region 1's waves were a pure function
- * nothing invoked. This system is the missing caller: it is the integration the
+ * `src/sim/stage/**` is pure machinery; something must hold a `StageFsm` on the
+ * `World`, call `stepStageClock` and give `transitionRegion` a production caller,
+ * or a Classic run could not advance a region. This system is that caller: it is the integration the
  * subtree's own header defers to (`10` §3.2: *"`sim/systems/stage-system` [owns]
  * the `SystemDef` that drives this subtree"*).
  *
@@ -168,17 +166,16 @@ interface StageScratch {
    * The player's position, refilled in place by {@link playerPositionFor} and
    * handed to `tickPortal`/`tickFinalGate` (`R-1.9`, `R-13.6`).
    *
-   * **Why this is scratch and not a fresh literal per call.** It was a fresh
-   * object literal until M6 B1's review, and that was a real `AGENTS.md` §4
-   * violation on the fixed-timestep path: the portal and gate steps run every
+   * **Why this is scratch and not a fresh literal per call.** A fresh
+   * object literal per call would violate `AGENTS.md` §4 on the fixed-timestep
+   * path: the portal and gate steps run every
    * tick of `PORTAL_SPAWNED`/`PORTAL_CHARGING`/`FINAL_REGION`, so "one literal per
    * call" is one allocation per tick. The old docstring defended it as *"at most
    * twice per tick"*; that is the wrong test, because per-tick is per-tick.
    *
-   * **The path was dead until B1 was fixed**, which is precisely why the
-   * allocation survived: with no writer for `playerX/playerZ` the portal never
-   * charged, so `stepPortal` and `stepFinalRegion` never ran on a live tick and
-   * the counter read zero. Fixing the position lit it up, so the hoist belongs in
+   * **The path runs on live ticks** once `PlayerMovementSystem` writes
+   * `playerX/playerZ`: the portal charges, so `stepPortal` and `stepFinalRegion`
+   * run every tick of those phases, and the hoist belongs in
    * the same change rather than after it.
    *
    * Every field is overwritten before any reader, so the record is never gameplay
@@ -270,7 +267,7 @@ function scratchFor(sim: Sim): StageScratch {
  * scalars are still copied out of the world, so the callee cannot reach the world
  * through the vector; only the record's *storage* is reused.
  *
- * The same three writes are what `M6 B1`'s `PlayerMovementSystem` produces — this
+ * The same three writes are what `PlayerMovementSystem` produces — this
  * function is the read side of that seam, and it stays the single place a caller
  * asks "where is the player".
  */
@@ -313,8 +310,7 @@ function currentRegion(fsm: StageFsm): RegionDef {
  * the two is a **keyed relation**, not a `kind`/`id` comparison on either
  * (`10` §9 NS-1): this function names no region id and no boss id.
  *
- * **No `content/keys` entry is needed**, which is the check the M5 T7 brief asks
- * for (*"check whether you need a key at all"*). A key would have to be a
+ * **No `content/keys` entry is needed.** A key would have to be a
  * second declaration of the region→gate relation that `isFinal` and
  * `KIND_HAS_GATE` already carry between them, and `AGENTS.md` §1 gives a shared
  * fact one owner; adding one would be the duplicate-declaration defect this
@@ -547,7 +543,7 @@ function stepFinalRegion(sim: Sim, scratch: StageScratch, region: RegionDef): vo
   // until it accepts. `transition()` throws on an `R-1.16` refusal, and the old
   // order wrote `outcome = "won"` before asking — inside the `MIN_RUN_TICKS`
   // window that left the world reporting a won run while the session was still
-  // `RUN_ACTIVE` (review finding S1-F1). Refused here is deferred, exactly as a
+  // `RUN_ACTIVE` (see `R-1.14`). Refused here is deferred, exactly as a
   // death inside the window is: the victory is re-offered on the next tick.
   if (session.phase !== "RUN_RESULTS" && session.tryTransition("RUN_RESULTS") !== null) {
     return;
@@ -568,10 +564,9 @@ function stepFinalRegion(sim: Sim, scratch: StageScratch, region: RegionDef): vo
  * `R-1.12` — advance Survival's periodic boss cadence, **boss only**.
  *
  * `15` §6's serialization note narrows M5's claim on `src/sim/spawn/**` to *"the
- * Survival cadence only"*, and the M5 T7 adjudication narrows it further: the
- * **elite** half is already advanced, exactly once, by
+ * Survival cadence only"*, and the **elite** half is already advanced, exactly once, by
  * `stepSpawnDirector` → `stepSurvivalEliteWindow`
- * (`spawn-director.ts:278-280`). Wiring `stepSurvivalEliteCadence` here as well
+ * (`spawn-director.ts`). Wiring `stepSurvivalEliteCadence` here as well
  * would advance the same window twice per tick and double-count it. So this
  * function steps the **boss** cadence and nothing else, and
  * `stepSurvivalEliteCadence` has no caller in `src/`.

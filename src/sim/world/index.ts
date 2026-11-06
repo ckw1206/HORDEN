@@ -11,7 +11,7 @@
  *   `07` §3.3, `13` §4.1/§4.2).
  *
  * `R-2.6`'s hazard tick (`07` §6) is a sibling file (`sim/world/hazards.ts`) that
- * this milestone does not build — it is M5-T2's, and the barrel grows a line for
+ * is not built yet, and the barrel grows a line for
  * it then rather than exporting a name with no implementation (`AGENTS.md` §5:
  * no placeholder modules).
  *

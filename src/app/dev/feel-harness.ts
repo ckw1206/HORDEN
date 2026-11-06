@@ -61,8 +61,8 @@ export const LAB_NEUTRAL_INPUT: InputFrame = {
  *
  * A **total lookup that reports failure** rather than a fallback to `damage`: the
  * defect this replaces was a `--lab`-shaped argument silently defaulting, which
- * turned a typo into a green exit code and the wrong milestone's artifact
- * (`docs/plans/M4-GATE-INPUT-playtest-harness-gap.md` §3). A page asked for an
+ * turned a typo into a green exit code and the wrong milestone's artifact.
+ * A page asked for an
  * unknown lab now mounts nothing and says so, and the driver that launched it
  * exits non-zero.
  */
@@ -168,27 +168,12 @@ export function buildLabSim(
 /**
  * The lab seeds its fixture targets into **the world's own `Transform` store**.
  *
- * **This used to be a private `LabTransformStore` class, and removing it is a
- * fix for two defects at once (`task-15` Seam 1).**
- *
- * *Defect 1 — a second owner of a shared artifact (`AGENTS.md` §1).* The class
- * duplicated `02` §4.4's `Transform` row with its own column list (`x, y, z,
- * rotY, prevX, prevZ`) and its own derived `pos` vector, so the lab and
- * production each held a rival declaration of the same store's shape. Two
- * definitions of one artifact is the class this milestone exists to close; the
- * owner wins and consumers conform.
- *
- * *Defect 2 — a live integration break.* The shim existed only because
- * `HASHED_FIELDS.Transform` named `"pos"`, a 3-vector a flat `SoAStore` cannot
- * present; the class derived it so `stateHash` would not throw. Seam 1 replaced
- * that manifest entry with the real flat columns (`x`, `y`, `z`, `rotY`), so the
- * derivation became obsolete — and the shim then broke the M2 labs, because
- * `sim/spawn/spawn-drain` now calls `place()` on the world's `Transform` store and
- * the shim had no such method. Measured: `pnpm run test:browser` failed both
- * `m2-feel-harness.spec.ts` labs with `transformStore.place is not a function`.
- *
- * **So the fixture writes through the production store**, which is strictly
- * better for the labs' own claim: their `R-16.5` hashes now fold the *real*
+ * **The fixture writes through the production store, not a lab-local one.** A
+ * private store would be a second owner of a shared artifact (`AGENTS.md` §1):
+ * it would duplicate `02` §4.4's `Transform` row with its own column list, and
+ * `sim/spawn/spawn-drain` calls `place()` on the world's `Transform` store, which
+ * a look-alike would also have to provide. Writing through the production store
+ * is also strictly better for the labs' own claim: their `R-16.5` hashes now fold the *real*
  * store rather than a lab-local look-alike. `place()` maintains the `R-2.12`
  * interpolation buffer, which is what the store's own contract requires.
  */
@@ -266,7 +251,7 @@ let liveFight: FightLab | null = null;
 
 /**
  * The entity/pool counts `13` §11.1 names for the mounted M4 scene, as the
- * `pnpm feel` driver reads them (`15` §1698's `M4-caps.json`).
+ * `pnpm feel` driver reads them (`15` §11.5's `M4-caps.json`).
  *
  * Throws when no M4 scene is mounted, rather than returning zeros: a JSON full of
  * zeroes looks exactly like a real artifact taken at zero load, which is the
@@ -297,7 +282,7 @@ export function mountFeelHarness(
   const lab = labKindFrom(search);
   // An unknown `?lab=` mounts nothing rather than falling back to `damage`: the
   // silent fallback is the defect that made `pnpm feel --fight` produce an M2
-  // artifact under a green exit code (M4-GATE-INPUT §3).
+  // artifact under a green exit code.
   if (lab === undefined) return false;
   const doc = root.ownerDocument;
 
@@ -324,7 +309,7 @@ export function mountFeelHarness(
   // The two branches are written as an explicit `if/else` on the narrowed kind
   // rather than as a `buildFightLab(lab) ?? buildLabSim(lab)` fallback: a fallback
   // would let a new `LabKind` member silently take the M2 path, which is the
-  // silent-fallback defect this task exists to close. Here the compiler proves
+  // silent fallback this shape exists to avoid. Here the compiler proves
   // each branch's argument type, so adding a fifth kind is a compile error at
   // exactly this spot.
   let fight: FightLab | null = null;

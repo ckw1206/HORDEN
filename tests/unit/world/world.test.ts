@@ -1,5 +1,5 @@
 /**
- * `sim/world` module tests (M5-T1; `R-2.4`, `R-2.5`, `R-2.7`, `R-2.10`).
+ * `sim/world` module tests (`R-2.4`, `R-2.5`, `R-2.7`, `R-2.10`).
  *
  * **What these tests are for (`AGENTS.md` §4, §6).** Each test asserts a **real
  * value** derived from the rule it names, so it fails if the implementation body

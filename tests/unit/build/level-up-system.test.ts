@@ -77,7 +77,7 @@ describe("LevelUpSystem — the level-up FSM runs in the production tick (R-9.8)
     // The join the unit tests missed: `applyUpgrade`'s own tests call it
     // directly, and the FSM's tests use a fake context — nothing drove the
     // registered `LevelUpSystem` through a real level-up and observed the
-    // effect on the run. This does (task 51, the M3 gate defect).
+    // effect on the run. This does (the M3 gate defect).
     const harness = simForFix();
     startRunLoadout(harness.sim.world, cinderBolt);
     const run = ensureProgression(harness.sim.world);

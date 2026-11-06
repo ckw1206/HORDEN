@@ -1,7 +1,7 @@
 /**
  * `tests/save/storage/schema.test.ts` — the seven-store schema of
- * `12-save.md` §3.2 (`12-save.md:237-243`) and the one-version rule
- * (`12-save.md:233`), plus reopen idempotence.
+ * `12-save.md` §3.2 (`12-save.md`) and the one-version rule
+ * (`12-save.md`), plus reopen idempotence.
  *
  * Discrimination, both directions per AGENTS §6: the expected set below is a
  * literal copy of the doc table — NOT the implementation's constant — so a
@@ -26,7 +26,7 @@ import {
 import { freshIndexedDb, rawOpen } from "./db-env";
 
 /* ------------------------------------------------------------------ *
- * the doc-literal expectation (`12-save.md:237-243`, copied not imported) *
+ * the doc-literal expectation (`12-save.md`, copied not imported) *
  * ------------------------------------------------------------------ */
 
 const DOC_TABLE_STORES = [
@@ -37,24 +37,24 @@ const DOC_TABLE_STORES = [
   "quarantine",
   "settings",
   "settings_backup",
-]; // sorted; rows of 12-save.md:237-243
+]; // sorted; rows of 12-save.md
 
-/** Key configuration per the table: auto-increment is named once (`:241`). */
+/** Key configuration per the table: auto-increment is named once. */
 const DOC_TABLE_AUTO_INCREMENT: Record<string, boolean> = {
-  profile: false, // :237
-  profile_backup: false, // :238
-  settings: false, // :239
-  settings_backup: false, // :240
-  quarantine: true, // :241
-  characters: false, // :242 — key = character content id
-  characters_backup: false, // :243 — key = character content id
+  profile: false,
+  profile_backup: false,
+  settings: false,
+  settings_backup: false,
+  quarantine: true,
+  characters: false, // key = character content id
+  characters_backup: false, // key = character content id
 };
 
 beforeEach(() => {
   freshIndexedDb();
 });
 
-describe("schema — exactly the seven stores of 12-save.md:237-243", () => {
+describe("schema — exactly the seven stores of 12-save.md", () => {
   it("creates exactly the doc's seven stores: full enumeration, both directions", async () => {
     const db = await openSaveDb();
     try {
@@ -80,7 +80,7 @@ describe("schema — exactly the seven stores of 12-save.md:237-243", () => {
         const tx = db.transaction(name, "readonly");
         const store = tx.objectStore(name);
         // Out-of-line keys for every store: the key is supplied at put time,
-        // never a keyPath inside the value (12-save.md:245-246; the values
+        // never a keyPath inside the value (12-save.md; the values
         // are opaque strings that carry no key field).
         expect(store.keyPath, `${name} must have no key path`).toBeNull();
         expect(store.autoIncrement, `${name} autoIncrement`).toBe(DOC_TABLE_AUTO_INCREMENT[name]);
@@ -90,7 +90,7 @@ describe("schema — exactly the seven stores of 12-save.md:237-243", () => {
     }
   });
 
-  it("opens the ONE version (12-save.md:233) under the stable name (12-save.md:246)", async () => {
+  it("opens the ONE version (12-save.md) under the stable name (12-save.md)", async () => {
     const db = await openSaveDb();
     try {
       expect(db.version).toBe(1);

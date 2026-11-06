@@ -1,8 +1,8 @@
 /**
  * `tests/save/storage/rotation.test.ts` — the one-deep backup rotation
- * primitive `writeWithBackup` (§8.3 `12-save.md:934-941`, §9.2
- * `12-save.md:1012-1014`, per-key for D8 §3.3.2 `12-save.md:264-272` + §9.6
- * `12-save.md:1053`).
+ * primitive `writeWithBackup` (§8.3 `12-save.md`, §9.2
+ * `12-save.md`, per-key for D8 §3.3.2 `12-save.md` + §9.6
+ * `12-save.md`).
  *
  * "One-deep" is asserted operationally, not adjectivally: rotating twice must
  * leave ONLY the last generation in the backup slot — the displaced older
@@ -47,7 +47,7 @@ describe("one-deep rotation — §9.2's one-generation undo", () => {
     await writeWithBackup("profile", SAVE_LOCAL_KEY, "gen-C");
     expect(await readRaw("profile", SAVE_LOCAL_KEY)).toBe("gen-C");
     // One-deep, "always holds the immediately previous committed profile"
-    // (12-save.md:1012): gen-A is nowhere — not in primary, not in backup.
+    // (12-save.md): gen-A is nowhere — not in primary, not in backup.
     expect(await readRaw("profile_backup", SAVE_LOCAL_KEY)).toBe("gen-B");
     const all = [
       await readRaw("profile", SAVE_LOCAL_KEY),

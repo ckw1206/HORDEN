@@ -6,7 +6,7 @@
  * at all — measured: its only references were its own definition and the barrel
  * re-export — so a natural run could never produce an orb, and M3 closed
  * `complete-sim / unverified-in-production` partly for that reason. This step is
- * the caller `15-roadmap.md:845` assigns to M4.
+ * the caller `15-roadmap.md` assigns to M4.
  *
  * **Order 1400, and the position is load-bearing.** `R-7.6` resolves rewards on
  * the tick `health ≤ 0` is *first observed* — not at despawn — so this step must

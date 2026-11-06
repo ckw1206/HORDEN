@@ -11,9 +11,9 @@
  *
  * Design note. `04` §9.5.1 authors a `baseDamagePerTick` field for this zone
  * output and flags that no `R-*` ID fixes it. The repository's `AbilityDef`
- * (T41) carries zone damage in `baseDamage`, the same field `stone_eruption`
+ * carries zone damage in `baseDamage`, the same field `stone_eruption`
  * uses, so the record uses it too and needs no type addition (`04` §9.5.1's
- * field is a rulebook gap it flags, not a shape this task invents).
+ * field is a rulebook gap it flags, not a shape this module invents).
  */
 
 import type { AbilityDef } from "./types";

@@ -1,17 +1,15 @@
 /**
- * `app/dev/save-lab.ts` — the M8.1 dev save lab: a dev-gated surface that boots
+ * `app/dev/save-lab.ts` — the dev save lab: a dev-gated surface that boots
  * the real `SaveService` on the browser's real IndexedDB, drives the real sim to
  * a frozen `RunResult` (`./save-lab-run`), fires the guest settle, and offers
- * the owner-decided "keep progress?" conversion as a real clickable action
- * (`12-save.md` §8.1.2 owner decision O-2, 2026-11-05; `14-testing.md` §8's
- * reload scenario and §15.5's M8 row; `docs/evidence/M8.1/MOUNT-RUN.md`).
+ * the "keep progress?" conversion as a real clickable action
+ * (`12-save.md` §8.1.2; `14-testing.md` §8's reload scenario and §15.5's M8
+ * row).
  *
  * **This is a lab, not a player screen, and it says so on screen.** `14` §15.5
  * assigns M8 the persistence evidence and `15` §3.1 assigns the *browser
- * surface* of a pre-playable milestone to a dev-gated lab (the M2–M5 feel-check
- * harness precedent, D-11's gating mechanism). Building the real run/results UI
- * is M7/M9's, not this task's, and a fake results screen is forbidden outright
- * (`AGENTS.md` §5). So the surface is labelled `DEV SURFACE`, gated on
+ * surface* of a pre-playable milestone to a dev-gated lab (D-11's gating
+ * mechanism). A fake results screen is forbidden outright (`AGENTS.md` §5). So the surface is labelled `DEV SURFACE`, gated on
  * `import.meta.env.DEV` **and** `?save=1`, reached only through `main.tsx`'s
  * existing DEV-guarded dynamic import — which keeps this whole graph out of a
  * production bundle (D-11, `15` §5 M1's "tree-shaken, not merely hidden"). The
@@ -122,7 +120,7 @@ export function buildAllowsSaveLab(dev: boolean | undefined): boolean {
  * What *is* folded — `bestRunScore`, `bestSurvivalTimeS` — is the pair §2.9.1
  * defines as the personal record that "mirrors D4's account-wide field for this
  * creature only", and D4's own rules for those two fields are max-folds of the
- * same `RunResult` fields (05 §11.2 `:780`, `:781`; mirrored in
+ * same `RunResult` fields (05 §11.2; mirrored in
  * `services/save/stats.ts`). So the fold is a rulebook fold, and it is
  * idempotent by construction: re-delivering one run re-writes the same two
  * maxima, which is why the absence of a D8 dedupe key (§6.9.3: "D8 adds no

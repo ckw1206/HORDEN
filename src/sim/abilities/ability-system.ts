@@ -1,6 +1,6 @@
 /**
  * `sim/abilities/ability-system` — the registered `AbilitySystem` (`02` §5.3
- * row 7; `10-modules.md` §3.2's `sim/systems/ability-system` row; M3 T42).
+ * row 7; `10-modules.md` §3.2's `sim/systems/ability-system` row).
  *
  * One `SystemDef` whose body walks the run's ability slots each tick and decides
  * which abilities fire. The decision logic lives in `sim/abilities/firing` and
@@ -15,8 +15,8 @@
  * **Phase.** `02` §5.4 gives it `RUN_ACTIVE` only.
  *
  * **Where slots live.** The run's {@link AbilitySlots} are the `world.slots`
- * member (`02` §2.2), a **`World` row** rather than the per-world `WeakMap` this
- * module held before task 49: the `R-16.5` hash folds the world, so a side
+ * member (`02` §2.2), a **`World` row** rather than a per-world `WeakMap`:
+ * the `R-16.5` hash folds the world, so a side
  * channel it cannot see would let a run gain/level/evolve an ability without the
  * replay hash moving. {@link setAbilitySlots} is the run-start/apply path
  * (`R-5.2`, `R-10.9`, `R-10.12`); `null` slots mean an idle system — there is
@@ -28,7 +28,7 @@
  * re-anchors the ready ones. No unseeded random source, no wall clock, no key
  * order. The fire order is `R-5.5`'s, computed in `firing`.
  *
- * **Scope (`15` §5 M3 T42, `AGENTS.md` §5).** This task ships the trigger
+ * **Scope (`15` §5, `AGENTS.md` §5).** This task ships the trigger
  * decision, the fire ordering, the multi-hit schedule and the `R-5.14` step-3
  * status wiring. The seven behaviour *implementations* (projectile/AoE emission)
  * and the loadout construction are their own tasks; firing here re-anchors the
@@ -206,9 +206,9 @@ function hasResolvedTarget(sim: Sim, instance: AbilityInstance): boolean {
  *
  * **Why the ability system is the filler.** `targeting-system`'s own docstring
  * names it: *"the requests a tick accumulates live in `sim.targetRequests`, a flat
- * append-only list the ability system (T25) fills"*. Before this change nothing in
- * `src/` pushed a request, so `TargetingSystem` returned early on every tick and no
- * `Target` row was ever written.
+ * append-only list the ability system fills"*. Without a filler,
+ * `TargetingSystem` would return early on every tick and no `Target` row would
+ * ever be written.
  *
  * **Which instances request.** Those that fire automatically (`interval` /
  * `cooldown`); a `manual` ultimate is caller-driven (`R-5.15`) and asks for a

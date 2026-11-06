@@ -10,10 +10,9 @@
  * third elite cannot quietly change the MVP's shape without the count check
  * disagreeing.
  *
- * **Path.** `10` §7.3's worked example (`10:1113-1114`) puts elite records at
- * `content/enemies/elites/<id>.ts` with this `index.ts` beside them;
- * `M4-DECISION-ADJUDICATION.md` A-3 adjudicates the 4-to-1 in-`10` split for
- * that path over `10:70`'s flat `content/elites/`.
+ * **Path.** `10` §7.3's worked example puts elite records at
+ * `content/enemies/elites/<id>.ts` with this `index.ts` beside them, and
+ * `10` §8's R11 registry row names this `index.ts`.
  *
  * The list order is **declaration order** and is not a gameplay order: the
  * guaranteed-elite draw walks `R-11.20`'s selection weights in ascending id

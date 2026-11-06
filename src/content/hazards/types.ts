@@ -2,7 +2,7 @@
  * `content/hazards/types` — the `HazardDef` content record and its nested shapes
  * (`07` §6.1, `11` §5.13, `10` §3.2's `content/hazards` row, L1).
  *
- * **Owner, and the one conflict that had to be adjudicated.** `10` §3.2 assigns
+ * **Owner, and the one conflict between two design sections.** `10` §3.2 assigns
  * this module `HazardDef` and `HAZARD_KINDS` with spec `07` §6, so `07` §6.1 is
  * the shape's owner. `11` §5.13 declares a **different** `HazardDef`: it carries
  * `kind: "damage_zone" | "slow_field" | "moving_hazard" | "collapsing_ground"`,
@@ -16,8 +16,7 @@
  * documented resolution order for a shared artifact, and the same one
  * `content/bosses/types.ts` applied to `06` §9.1 vs `11` §5.9.
  *
- * The mismatch is **reported to the coordinator as a design-doc amendment**, not
- * silently papered over: `11` §5.13's four `kind` members name hazard
+ * The mismatch is a design-doc amendment to raise, not something to paper over: `11` §5.13's four `kind` members name hazard
  * *behaviours* (a slow field, a moving hazard) that the MVP does not ship and
  * that `R-2.6` does not grant, while `07` §6.1's two members are the two MVP
  * hazards `R-2.6` actually fixes. Reconciling the two sections is a
@@ -29,7 +28,7 @@
  * the rule that owns them; `07` §6.1 writes them as *"cites
  * `HAZARD_*_TICK_DAMAGE` (R-2.6)"* and the records here do exactly that.
  *
- * **Units** follow `11` §4.3: `_s` seconds, `_m` metres. All `Vec3`/`Bounds`
+ * **Units** follow `11` §4 (11.4.3): `_s` seconds, `_m` metres. All `Vec3`/`Bounds`
  * distances are metres (`R-2.1`). No field stores ticks (`R-1.1`).
  *
  * This module is declarations only — no record, no catalogue, no validator. The
@@ -145,7 +144,7 @@ export interface HazardTelegraphDef {
  * no rule grants one"*.
  */
 export interface HazardDef {
-  /** The record's id — `hazard_` prefixed, `snake_case` (`11` §4.1). */
+  /** The record's id — `hazard_` prefixed, `snake_case` (`11` §4 (11.4.1)). */
   readonly id: string;
   /** Human-readable name, presentation-only. */
   readonly displayName: string;

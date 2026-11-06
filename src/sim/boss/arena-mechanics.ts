@@ -1,6 +1,6 @@
 /**
  * `sim/boss/arena-mechanics` — the two MVP arena mechanics and their tick-driven
- * state (`06` §9.6, `R-12.8`; L2, `15` §5 M4's T13).
+ * state (`06` §9.6, `R-12.8`; L2, `15` §5 M4's).
  *
  * **`R-12.8`, verbatim.** *"A boss arena may define hazards (R-2.6) and
  * `addsAllowed` (bool). MVP mechanics: `guardian_rootbeast` places a `slamZone`

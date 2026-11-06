@@ -1,6 +1,6 @@
 /**
  * `sim/ai/enemy-ai-core` — the `R-11.7` think cadence, the aggro FSM, and the
- * per-enemy AI record the systems share (L2; `15` §5 M4's T4/T5).
+ * per-enemy AI record the systems share (L2; `15` §5).
  *
  * **Why this file exists.** `06` §3.1 puts the think cadence and the FSM state
  * on the **movement system** (`EnemyAISystem`), while `06` §5 puts attack

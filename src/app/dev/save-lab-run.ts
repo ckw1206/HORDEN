@@ -1,6 +1,6 @@
 /**
  * `app/dev/save-lab-run.ts` — the deterministic run driver behind the M8.1 save
- * lab (`docs/evidence/M8.1/MOUNT-RUN.md`, `14-testing.md` §8's reload scenario,
+ * lab (`14-testing.md` §8's reload scenario,
  * §15.5's M8 row). It drives the **real sim** to a **real frozen `RunResult`**
  * and nothing else: no DOM, no save service, no clock.
  *
@@ -55,8 +55,8 @@ import { buildFixtureSim, type DevFixture } from "./fixture-loader";
  * D8 (`12-save.md` §2.9.1's `characters[charId]`).
  *
  * **Why the caller names it (`12` F-7, escalated).** `RunResult` carries no
- * creature id — `05` §6's payload fields name none, and INTAKE finding F-7
- * (`docs/evidence/M8/INTAKE.md:178`, 05 Deferred Q-5.O) records that "the
+ * creature id — `05` §6's payload fields name none, and 05 Deferred Q-5.O
+ * records that "the
  * settle path cannot yet name which creature a run used, and D8's key needs
  * it". The lab is not the settle path: it *chose* the creature when it built
  * the run config, so it can name the key without inventing a `RunResult`
@@ -87,7 +87,7 @@ export type SaveLabRunKey = (typeof SAVE_LAB_RUN_KEYS)[number];
  * none (`run-result.ts`: "`score` is `0` in Classic") — a zero-score run would
  * make the `bestRunScore` fold and the double-credit control vacuous, the exact
  * "expected value coincides with the buggy value" trap `AGENTS.md` §6 records.
- * The seeds are non-zero (§11.1 `:1097`: `lastSettledRunId` of 0 means "nothing
+ * The seeds are non-zero (§11.1: `lastSettledRunId` of 0 means "nothing
  * settled yet", so a zero seed could false-positive the guard) and distinct.
  */
 export const SAVE_LAB_FIXTURES: Readonly<Record<SaveLabRunKey, DevFixture>> = Object.freeze({

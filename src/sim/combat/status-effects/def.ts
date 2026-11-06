@@ -1,7 +1,7 @@
 /**
  * `sim/combat/status-effects/def` — the status instance shape and the effect
  * descriptor vocabulary (`03-combat.md` §9, `10-modules.md` §8 R3, §7.6's
- * add-a-status-effect recipe; task 24). A **leaf** module: it imports `core`
+ * add-a-status-effect recipe). A **leaf** module: it imports `core`
  * and `content/keys` only and is imported by both the per-effect modules and
  * the dispatch registry, never the reverse.
  *

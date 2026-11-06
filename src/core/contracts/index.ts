@@ -129,4 +129,4 @@ export interface UiProjection {
 export interface UiProjectionReader {
   readonly state: Readonly<UiProjection>;
 }
-// RESOLVED (owner-approved 2026-11-04/05): `SaveBoundary` — 10 §11 `10-modules.md:1448-1451`'s three members, verbatim — is declared in `services/save/save-service.ts`, not here: its signatures name `ProfileDoc` (L3) and `RunResult` (L2), which core may not import (this header's scope note), so the boundary lives with its producer per AGENTS §3; 12 §12.1's six-member echo (F-3) stays recorded-not-fixed for 10's owner.
+// RESOLVED (owner-approved 2026-11-04/05): `SaveBoundary` — 10 §11 `10-modules.md`'s three members, verbatim — is declared in `services/save/save-service.ts`, not here: its signatures name `ProfileDoc` (L3) and `RunResult` (L2), which core may not import (this header's scope note), so the boundary lives with its producer per AGENTS §3; 12 §12.1's six-member echo (F-3) stays recorded-not-fixed for 10's owner.

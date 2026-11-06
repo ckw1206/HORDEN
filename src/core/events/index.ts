@@ -25,7 +25,7 @@ import type { EntityHandle, AbilityDefId, CreatureId, UpgradeDefId } from "@/cor
 import type { Vec3 } from "@/core/math";
 
 /**
- * A candidate offered on the level-up overlay (`08` §1229): the three fields of
+ * A candidate offered on the level-up overlay (`08` §7): the three fields of
  * `05` §4.2's `UpgradeChoice` plus the def lookup by `upgradeDefId`.
  */
 export interface ChoiceCandidate {
@@ -99,7 +99,7 @@ export type EventKind =
  * envelope's discriminant `kind` with the payload, so a payload that also declared
  * `kind` either failed to compile or — for `EntitySpawned`/`TelegraphStarted` —
  * silently widened the discriminant, defeating narrowing (`02` §8.2, amended
- * 2026-10-31, task 36).
+ * 2026-10-31).
  */
 export interface EventPayload {
   // Run lifecycle

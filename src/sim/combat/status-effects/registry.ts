@@ -1,7 +1,6 @@
 /**
  * `sim/combat/status-effects/registry` — the status-effect dispatch table
- * (`10-modules.md` §8 R3, §9 E1, §7.6's add-a-status-effect recipe step 2;
- * task 24).
+ * (`10-modules.md` §8 R3, §9 E1, §7.6's add-a-status-effect recipe step 2).
  *
  * This is **the single place a status kind is bound to behaviour**. The
  * container (`../status`) resolves an application through

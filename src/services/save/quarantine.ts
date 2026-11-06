@@ -1,16 +1,16 @@
 /**
  * `services/save/quarantine.ts` — the F-class → reason mapping and the
- * quarantine copy step (§9.3 step 3, `12-save.md:1022`; §3.2 store shape
- * `12-save.md:241`; D8 scoping §9.6 `12-save.md:1054`). L3; imports only
+ * quarantine copy step (§9.3 step 3, `12-save.md`; §3.2 store shape
+ * `12-save.md`; D8 scoping §9.6 `12-save.md`). L3; imports only
  * `./storage` (the task-3 primitives — `quarantineAdd` owns the cap and the
- * auto-increment key, `12-save.md:247`) and its own declarations.
+ * auto-increment key, `12-save.md`) and its own declarations.
  *
  * **The reason vocabulary — what the doc NAMES vs what it is silent on.**
  * §9.3 quarantines "any record that fails and is **not** loaded (F2-with-bad-
- * backup, F4, F5, F6)" with `{ reason, at }` (`12-save.md:1022`) but names
+ * backup, F4, F5, F6)" with `{ reason, at }` (`12-save.md`) but names
  * exactly ONE literal in the whole document:
  *
- * - `"migration_failed"` — **doc-named**: §6.4 `12-save.md:657`, verbatim,
+ * - `"migration_failed"` — **doc-named**: §6.4 `12-save.md`, verbatim,
  *   covering both F5 causes ("If any step throws, **or** the chain cannot
  *   bridge the gap") — a step throw and a chain gap share the one literal.
  *
@@ -32,32 +32,32 @@
  *
  * | class                        | quarantined                     | reason                       |
  * |------------------------------|---------------------------------|------------------------------|
- * | F1 (missing / store dead)    | NOTHING — nothing to quarantine | —            `12-save.md:850` |
- * | F2, backup GOOD              | NOTHING (backup loaded instead) | —       `12-save.md:1022`     |
+ * | F1 (missing / store dead)    | NOTHING — nothing to quarantine | —            `12-save.md` |
+ * | F2, backup GOOD              | NOTHING (backup loaded instead) | —       `12-save.md`     |
  * | F2, backup BAD (= F6)       | primary AND backup              | per-record detector          |
- * | F4 (newer)                   | the primary, never overwritten  | newer_than_build `:658`      |
- * | F5 (step threw / chain gap)  | the primary, never overwritten  | migration_failed  `:657`     |
- * | F3 (pure repair)             | NOTHING — "nothing was rejected"| —         `12-save.md:1054`   |
- * | D8 per-record F2/F4/F5       | that character's record only    | per-record detector `:1054`  |
+ * | F4 (newer)                   | the primary, never overwritten  | newer_than_build      |
+ * | F5 (step threw / chain gap)  | the primary, never overwritten  | migration_failed     |
+ * | F3 (pure repair)             | NOTHING — "nothing was rejected"| —         `12-save.md`   |
+ * | D8 per-record F2/F4/F5       | that character's record only    | per-record detector  |
  */
 
 import { quarantineAdd, quarantineList } from "./storage";
 
 /**
  * Every reason literal this layer may write. Exactly one is doc-named
- * (`migration_failed`, §6.4 `12-save.md:657`); the other three are
+ * (`migration_failed`, §6.4 `12-save.md`); the other three are
  * escalation-flagged smallest-options (module header).
  */
 export const QUARANTINE_REASONS = [
-  /** §6.4 `12-save.md:657`, verbatim — F5: a step threw OR the chain cannot bridge the gap. */
+  /** §6.4 `12-save.md`, verbatim — F5: a step threw OR the chain cannot bridge the gap. */
   "migration_failed",
   /** ESCALATION (doc silent): §9.1 detector 2 — recomputed FNV ≠ `envelope.integrity.value` (F2). */
   "integrity_mismatch",
-  /** ESCALATION (doc silent): §9.1 detector 1 + §7.4 `12-save.md:874` — not decodable as an envelope/profile (F2). */
+  /** ESCALATION (doc silent): §9.1 detector 1 + §7.4 — not decodable as an envelope/profile (F2). */
   "envelope_decode_failed",
-  /** ESCALATION (doc silent): §7.3 F4 `12-save.md:852` — record newer than the build (downgrade guard). */
+  /** ESCALATION (doc silent): §7.3 F4 `12-save.md` — record newer than the build (downgrade guard). */
   "newer_than_build",
-  /** ESCALATION (doc silent): §6.6.1.4 `12-save.md:748` — an unresolvable D8 key whose record held non-default values, quarantined before the drop. Only ever written when a `SaveContentResolver` is wired in (none exists in MVP, so no shipped path produces it). */
+  /** ESCALATION (doc silent): §6.6.1.4 `12-save.md` — an unresolvable D8 key whose record held non-default values, quarantined before the drop. Only ever written when a `SaveContentResolver` is wired in (none exists in MVP, so no shipped path produces it). */
   "content_id_unresolved",
 ] as const;
 
@@ -68,8 +68,8 @@ export type QuarantineReason = (typeof QUARANTINE_REASONS)[number];
 
 /**
  * The pipeline's failure detectors → their quarantine reason. `payload-reject`
- * (§7.4 `12-save.md:874`, "the record is structurally not a profile"; escalated
- * to F2 per §9.1 detector 3 `12-save.md:1006`) shares the decode literal: both
+ * (§7.4, "the record is structurally not a profile"; escalated
+ * to F2 per §9.1 detector 3 `12-save.md`) shares the decode literal: both
  * mean "this does not decode as a profile envelope".
  */
 export type F2Detector = "decode" | "integrity" | "payload-reject";
@@ -86,21 +86,21 @@ export const NEWER_THAN_BUILD_REASON: QuarantineReason = "newer_than_build";
 
 /**
  * Copy a rejected record into `quarantine` verbatim with `{ reason, at }` —
- * §9.3 step 3 `12-save.md:1022`. The bytes are stored exactly as read (never
+ * §9.3 step 3 `12-save.md`. The bytes are stored exactly as read (never
  * re-encoded), matching `storage.quarantineAdd`'s "rejected bytes verbatim"
  * contract; the cap (`SAVE_QUARANTINE_MAX = 3`, oldest evicted) and the
  * auto-increment key are the storage layer's, applied inside its one
- * transaction (`12-save.md:247`).
+ * transaction (`12-save.md`).
  *
- * Ordering law this call exists to serve (§9.3:1022): "A fresh profile is
+ * Ordering law this call exists to serve (§9.3): "A fresh profile is
  * written to `profile` **only after** the quarantine copy is committed" —
  * await this call before any load-time fresh-record write (the F6 path in
- * `save-service.ts`; F4/F5/F1 never write, §6.4 `12-save.md:656` + §7.3 `:852`).
+ * `save-service.ts`; F4/F5/F1 never write, §6.4 `12-save.md` + §7.3).
  *
- * **REV3-03 — copy-dedupe.** Two loads of the same corrupt record (the F6
+ * **Copy-dedupe.** Two loads of the same corrupt record (the F6
  * double-load) quarantine the SAME bytes twice; at the cap of 3 those
  * duplicate copies evict the legitimate older entries this store exists to
- * preserve (measured pre-fix: a planted LEGIT entry gone after two
+ * preserve (an earlier version lost it: a planted LEGIT entry gone after two
  * concurrent `load()`s, `["primary","backup","backup"]` retained). A copy
  * whose bytes are ALREADY retained therefore resolves to the existing
  * entry's key without adding (the ordering law is satisfied — a committed
@@ -115,16 +115,16 @@ export const NEWER_THAN_BUILD_REASON: QuarantineReason = "newer_than_build";
  * must never lose a diagnostic copy because its dedupe check broke; a
  * duplicate costs one slot, a missing copy costs the support story (§9.3.5).
  *
- * **REV3-03 — serialized.** Scan+add runs on a module-level promise tail so
+ * **Serialized.** Scan+add runs on a module-level promise tail so
  * concurrent loads' copies interleave honestly (second scan sees the first
- * copy). Same one-open-transaction discipline as §8.4 `:952`, applied to the
+ * copy). Same one-open-transaction discipline as §8.4, applied to the
  * store this module is the sole caller of.
  */
 let quarantineTail: Promise<void> = Promise.resolve();
 
 /**
- * REV5-02 — the dedupe-scan failure diagnostic routes through an injectable
- * log port, defaulting to `console`, mirroring `save-service.ts:621`'s
+ * the dedupe-scan failure diagnostic routes through an injectable
+ * log port, defaulting to `console`, mirroring `SaveService`'s
  * `options.log ?? ((entry) => console.log("[services/save]", entry))` seam
  * (the §7.5 diagnostics-channel style: one entry object, `where`-keyed).
  * Callers that pass nothing keep console behavior; a test (or a future app
@@ -152,7 +152,7 @@ export function copyToQuarantine(
     } catch (error) {
       // Dedupe cannot be proven (unreadable store) — copy anyway, loudly.
       // Never silence, never skip: see the JSDoc's failure direction.
-      // REV5-02: "loudly" is now captureable — same one-entry shape as the
+      // "loudly" is now captureable — same one-entry shape as the
       // service's own diagnostics, default console.
       log({ where: "copyToQuarantine", dedupeScanFailed: String(error), reason });
     }

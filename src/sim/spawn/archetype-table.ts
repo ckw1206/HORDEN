@@ -3,7 +3,7 @@
  *
  * **This module is the CONSUMER of the weight data, not its owner.** The table
  * itself lives in `content/balance/spawn-weights.ts`, which `10` §8's R12
- * registry row names the owner (`10:1277`, and `10:395` agrees), with this
+ * registry row names the owner (`10` §8), with this
  * module named as its consumer. Nothing here contains a weight *value*: the
  * numbers are read from their owner by {@link drawArchetype}. An earlier draft of
  * this work hard-coded the table in `sim/` and was wrong even though every value

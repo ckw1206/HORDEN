@@ -1,11 +1,10 @@
 /**
- * `tests/unit/sim/hash/projection-coverage` — task 56 part 3's check that the
+ * `tests/unit/sim/hash/projection-coverage` — the check that the
  * **enumeration of field-wise projections is complete and every verdict is
  * load-bearing**.
  *
- * **The defect.** Task 55's commit read like a class closure but covered three
- * records; reviewer 99 falsified it with two more (`AbilityInstance`, `RunState`).
- * Nothing enumerated the projections, so a fourth and fifth were invisible.
+ * **The defect guarded.** If nothing enumerates the projections, a record added
+ * to the fold (such as `AbilityInstance` or `RunState`) is invisible.
  *
  * **This file.** It ties `projection-sites.ts` to the design's own lists — the 21
  * `02` §4.4 store rows and the 13 `02` §2.2 `World` members, read from disk
@@ -17,13 +16,13 @@
  * every `"typed"` verdict names a real, loaded manifest and every `"exception"`
  * carries a non-empty reason, so no site is a bare name.
  *
- * **Task 57.** The non-store site set is now a closed union
+ * The non-store site set is a closed union
  * (`Record<ProjectionSiteName, …>`), and this file adds the second half: it scans
  * the fold's own modules (`hashed-fields.ts`, `state-hash.ts`) for the
  * `*_FOLD`/`*_PLACEMENT` identifiers the code names and asserts set equality with
  * `PROJECTION_MANIFESTS`, both directions, so a manifest the fold imports but the
  * enumeration never recorded fails a test. It also pins `"typed"` verdicts to
- * `PROJECTION_MANIFESTS` (Fix 4). See the file docstring of `projection-sites.ts`
+ * `PROJECTION_MANIFESTS`. See the file docstring of `projection-sites.ts`
  * for what stays open (a projection that never becomes a manifest or an exception
  * row).
  *
@@ -57,7 +56,7 @@ const SIM_DOC = readDesignDoc("02-simulation.md");
 /**
  * Read one source module of the fold, comment-stripped, so a manifest identifier
  * is only counted where the **code** names it — a name in prose is not a manifest
- * (task 57: the reference must not be editable in lockstep with the check).
+ * (: the reference must not be editable in lockstep with the check).
  */
 function readFoldModule(relative: string): string {
   const path = fileURLToPath(new URL(`../../../../src/sim/hash/${relative}`, import.meta.url));
@@ -87,7 +86,7 @@ function manifestsInFoldSource(): string[] {
   return [...found].sort();
 }
 
-describe("R-16.5: the projection enumeration is complete and anchored to the design (task 56)", () => {
+describe("R-16.5: the projection enumeration is complete and anchored to the design", () => {
   it("R-16.5: every 02 §4.4 store has a verdict (the store set is closed)", () => {
     // Non-vacuity: the design declares 21 stores; a parser that read none would
     // make the comparison below trivially pass.
@@ -110,7 +109,7 @@ describe("R-16.5: the projection enumeration is complete and anchored to the des
   });
 
   it("R-16.5: every verdict carries a non-empty detail (no bare-name site)", () => {
-    // A site with no reason is a name, not a verdict — the defect shape this task
+    // A site with no reason is a name, not a verdict — the defect shape this check
     // removes. Both maps are checked.
     for (const [name, site] of Object.entries(STORE_ROW_SITES)) {
       expect(site.description.length, `${name} has an empty description`).toBeGreaterThan(0);
@@ -135,15 +134,15 @@ describe("R-16.5: the projection enumeration is complete and anchored to the des
     expect(STORE_ROW_SITES.Summon.verdict).toBe("typed");
   });
 
-  it("R-16.5: the two records task 56 typed are named as typed sites", () => {
-    // The falsified pair: the AbilityInstance class and RunState. Both must be
+  it("R-16.5: the two records typed by manifest are named as typed sites", () => {
+    // The pair: the AbilityInstance class and RunState. Both must be
     // recorded as typed, so a future reader sees they are guarded and how.
     expect(NON_STORE_PROJECTION_SITES.abilityInstance.verdict).toBe("typed");
     expect(NON_STORE_PROJECTION_SITES.runState.verdict).toBe("typed");
   });
 });
 
-describe("R-16.5: the non-store site set is closed and its typed verdicts are real (task 57)", () => {
+describe("R-16.5: the non-store site set is closed and its typed verdicts are real", () => {
   it("R-16.5: every site the fold's modules name has a row, and every row names a site (both directions)", () => {
     // The independent reference: the `*_FOLD`/`*_PLACEMENT` identifiers the fold's
     // own two modules name on disk. `PROJECTION_MANIFESTS` is the enumeration's
@@ -157,7 +156,7 @@ describe("R-16.5: the non-store site set is closed and its typed verdicts are re
     expect([...Object.values(PROJECTION_MANIFESTS)].sort()).toEqual(inFold);
   });
 
-  it("R-16.5: a manifest-bearing site is exactly a site whose verdict is typed (Fix 4)", () => {
+  it("R-16.5: a manifest-bearing site is exactly a site whose verdict is typed", () => {
     // The compile-time binding TYPED_SITES_HAVE_MANIFESTS asserts this; asserting
     // it here makes the import load-bearing, so a `"typed"` verdict with no real
     // manifest (or a manifest with an `"exception"` verdict) breaks the build.

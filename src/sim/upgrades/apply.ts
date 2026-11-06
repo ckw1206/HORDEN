@@ -8,7 +8,7 @@
  * explicit {@link UpgradeApplicationState}, so a unit test exercises each
  * category's path without a whole sim.
  *
- * **Every application path is enumerated (the M3 T45 trap).** A `Record` over
+ * **Every application path is enumerated (the trap).** A `Record` over
  * `UpgradeCategory` gives each category one handler and makes a missing member a
  * compile error; the effect union is dispatched through a second `Record` over
  * `UpgradeEffect["kind"]`. There is no `switch` on a content kind here

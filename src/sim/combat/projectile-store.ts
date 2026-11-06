@@ -1,7 +1,7 @@
 /**
  * `sim/combat/projectile-store` — the per-world projectile store: the pool plus
  * the `R-11.14` spawn surface and the drop counter (`03-combat.md` §7, `R-11.14`,
- * `R-18.4`; task 25).
+ * `R-18.4`).
  *
  * **Why a store, not the pool alone.** `R-11.14` is not "the pool is full": it is
  * a policy layer over the pool — at the live cap, a **new spawn is dropped** (the

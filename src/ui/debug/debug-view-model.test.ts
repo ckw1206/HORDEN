@@ -1,5 +1,5 @@
 // `ui/debug/debug-view-model` — the `R-16.5` hash-diff view and the view-model
-// shape (15-roadmap.md §3.2, §5 M1 T9; 14 §6's hash-mutation assertion).
+// shape (15-roadmap.md §3.2, §5; 14 §6's hash-mutation assertion).
 //
 // The M1 exit gate requires the hash-diff view to "localise a deliberately
 // corrupted tick to the right field and system" (15 §3.2). 14 §6 adds the

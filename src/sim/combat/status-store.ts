@@ -1,6 +1,6 @@
 /**
  * `sim/combat/status-store` — the per-world map from an entity handle to its
- * `StatusContainer` (task 24, `R-8.1`). It lives in `sim/combat/**` so the
+ * `StatusContainer` (`R-8.1`). It lives in `sim/combat/**` so the
  * `StatusEffectSystem` (`sim/systems/**`) stays a thin SystemDef, matching the
  * `10` §2.3 L2 split ("logic in `sim/combat/`, one registered-system file per
  * system in `sim/systems/`").

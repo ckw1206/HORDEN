@@ -1,11 +1,11 @@
 /**
- * §7.5 diagnostics + §7.4 F3's "Logged with the field path" (`12-save.md:851`)
+ * §7.5 diagnostics + §7.4 F3's "Logged with the field path" (`12-save.md`)
  * — what the LOG PORT actually receives out of `SaveService`, asserted in BOTH
  * directions (AGENTS §6): a repair must name itself, and a clean load must
  * stay silent.
  *
  * This file exists because of an M8 fix-round finding. The §7.3/§7.5 rule was
- * implemented for F4 (`save-service.ts:717`) and F5 (`:741`) — the classes that
+ * implemented for F4 (`save-service.ts`) and F5 — the classes that
  * refuse — and for the write-failure paths, while the repairs themselves, the
  * F2 detection and the F6 escalation were silent: an operator reading the port
  * could not distinguish a load that rewrote a dozen fields from a clean one,
@@ -59,7 +59,7 @@ function fLines(entries: readonly Entry[], fClass: string): Entry[] {
 }
 
 /** `repairs` exists only on the arms that carry one — read it without
- * pretending the union is wider than it is (`save-service.ts:175-200`). */
+ * pretending the union is wider than it is (`save-service.ts`). */
 function repairsOf(load: LoadOutcome): readonly RepairLine[] {
   return (load as { readonly repairs?: readonly RepairLine[] }).repairs ?? [];
 }
@@ -70,13 +70,13 @@ function repairPaths(line: Entry | undefined): string[] {
 
 const UNPARSEABLE = "this is not an envelope at all";
 
-describe("§7.5 / §7.4 :851 — an applied F3 repair names its field paths — BOTH directions", () => {
+describe("§7.5 / §7.4 — an applied F3 repair names its field paths — BOTH directions", () => {
   beforeEach(() => {
     freshIndexedDb();
   });
 
   it("profile: a repaired load logs ONE F3 line carrying every repair path", async () => {
-    // `currency` is a NUMBER here: not a record, so the §7.4 `:873`
+    // `currency` is a NUMBER here: not a record, so the §7.4
     // wrong-type-arm restores D1's default — a real per-field repair with a
     // real path, not a migration.
     await plant("profile", SAVE_LOCAL_KEY, envelopeText({ ...V11_PAYLOAD, currency: 42 }));
@@ -214,11 +214,11 @@ describe("§7.3 symmetry — F2 and F6 name themselves the way F4/F5 already did
   });
 });
 
-describe("P14 — the settings and character readers name their REFUSALS too (§7.5 :889 symmetry)", () => {
-  // WHY: §7.5's rule (`12-save.md:889`) covers every load outcome, in the doc's
+describe("the settings and character readers name their REFUSALS too (§7.5 symmetry)", () => {
+  // WHY: §7.5's rule (`12-save.md`) covers every load outcome, in the doc's
   // own words — "Diagnostics go to the console/log, with the field path, the
   // class, and the outcome" — yet until this round only the PROFILE reader
-  // obeyed it on refusals (F4 `:717`, F5 `:741`, F2 `:763`, F6 `:1377`).
+  // obeyed it on refusals (F4, F5, F2, F6).
   // The reader that resets a player's controls, and the per-character reader,
   // refused in total silence: an operator searching the port for "loadSettings"
   // or "getCharacter" found the write failures and nothing about the refusal
@@ -333,7 +333,7 @@ describe("P14 — the settings and character readers name their REFUSALS too (§
     expect(fClasses(absent.entries)).toStrictEqual([]);
   });
 
-  it("character F4/F5 — a per-record refusal names the class AND the id (§5.1 :500: nowhere else)", async () => {
+  it("character F4/F5 — a per-record refusal names the class AND the id (§5.1: nowhere else)", async () => {
     await plant(
       "characters",
       "emberling",
@@ -390,7 +390,7 @@ describe("P14 — the settings and character readers name their REFUSALS too (§
   });
 });
 
-describe("§7.4 :874 / P6 — saveSettings: the repaired input is logged, the rejection is typed", () => {
+describe("§7.4 — saveSettings: the repaired input is logged, the rejection is typed", () => {
   beforeEach(() => {
     freshIndexedDb();
   });
@@ -426,11 +426,11 @@ describe("§7.4 :874 / P6 — saveSettings: the repaired input is logged, the re
     expect(kind).toBe("not-a-settings-record");
     // The validator's own words survive on `.reason` (they cite the doc line),
     // and `message` keeps its previous text so nothing downstream breaks.
-    expect(typed.reason).toMatch(/12-save\.md:874/);
+    expect(typed.reason).toMatch(/12-save\.md §7\.4/);
     expect(typed.message).toMatch(/^saveSettings: input rejected \(/);
   });
 
-  it("control: a structurally valid input does NOT reject (the rule rejects only :874 material)", async () => {
+  it("control: a structurally valid input does NOT reject (the rule rejects only material)", async () => {
     const { service } = capturing();
     await service.saveSettings(defaultSettings());
     await service.flushSettings();

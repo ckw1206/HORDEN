@@ -4,11 +4,10 @@
  *
  * **Why here, and why once.** `01-core-rules.md` owns these values and names no
  * module path; `10` §3.2 places "balance … mirroring `01-core-rules.md`" in
- * `content/balance`, which does not exist and is outside this task's write scope.
+ * `content/balance`, which does not exist.
  * Rather than restate a rulebook number at a use site (`AGENTS.md` §1: design
  * prose cites the ID; it never restates the number), each is declared exactly
- * once here. Raised as a concern in the task report: the eventual home is
- * `content/balance`.
+ * once here. The eventual home is `content/balance`.
  */
 
 /** `R-9.1` — an orb's base XP by enemy tier (`xpValue`). */
@@ -76,7 +75,7 @@ export const REROLLS_BASE = 0;
  * `R-1.13` — the Survival scoreboard's points per elapsed second, `10` pts/s.
  *
  * **Declared here for the same reason every `R-9.x` number above is, and
- * reported the same way.** `01-core-rules.md:870` owns the value and names no
+ * reported the same way.** `01-core-rules.md` owns the value and names no
  * module path; `content/balance` does not carry it — `wave-constants.ts` holds
  * `R-1.12`'s four cadence constants, and this is `R-1.13`'s. Its first consumer
  * is `sim/progression/run-result`'s scoring path, so it is declared exactly once
@@ -85,7 +84,7 @@ export const REROLLS_BASE = 0;
  * `content/balance`, alongside `R-15.x`'s economy constants.
  *
  * It is **not** one of `R-1.12`'s `SURVIVAL_*` cadence constants that
- * `wave-constants.ts:42-58` already declares — those are the elite period, the
+ * `wave-constants.ts` already declares — those are the elite period, the
  * elite budget multiplier, the elite window and the boss period. This change
  * adds and restates none of them; `stage-system` already wires the boss cadence
  * and `spawn-director` already advances the elite window.

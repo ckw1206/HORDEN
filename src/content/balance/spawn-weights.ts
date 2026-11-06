@@ -4,8 +4,7 @@
  *
  * **Why this file exists, and why it is here rather than in `sim/`.** `10` §8's
  * R12 registry row names this path as the **owner** of the R-11.16 weight data
- * and `sim/spawn/archetype-table.ts` as its **consumer**; `10:395` and `10:1277`
- * agree, and `10` §3.2's L1 table lists `content/balance` as the module that owns
+ * and `sim/spawn/archetype-table.ts` as its **consumer**, and `10` §3.2's L1 table lists `content/balance` as the module that owns
  * *"XP curve table, spawn weight tables, difficulty constants"*. A weight is
  * balance data, so it belongs to `content`; `sim` reads it downward. An earlier
  * draft of this work carried the table inside `sim/spawn/` and was **wrong even

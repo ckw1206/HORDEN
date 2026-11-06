@@ -1,6 +1,6 @@
 /**
  * `sim/systems/registry` — the data-driven system scheduler table
- * (`02` §5.1/§5.2/§5.6, charter §2.4, `02` §2.2's `registry` row, `15` §5 M1 T4).
+ * (`02` §5.1/§5.2/§5.6, charter §2.4, `02` §2.2's `registry` row, `15` §5).
  *
  * Systems are **data-registered, not hardcoded in a loop** (charter §2.4): each is
  * a `SystemDef` descriptor carrying a stable `id`, an integer `order` key and a
@@ -14,15 +14,14 @@
  * between two neighbours without renumbering, and a tie on `order` is broken on
  * ascending `id` lexicographic (`02` §5.2) — encoded, never left partial.
  *
- * Scope (`15` §5 M2, `AGENTS.md` §5). The descriptor vocabulary lives in the
+ * Scope (`15` §5, `AGENTS.md` §5). The descriptor vocabulary lives in the
  * `system-def` leaf (below) so a system file can name `SystemDef`/`phaseMask`
- * without importing this table. `REGISTRY` lists the systems landed so far — M2
- * T21 registers `DamageSystem` (order 1000) and M2 T23 registers
- * `TargetingSystem` (600) and `CollisionSystem` (900); M2 T25 registers
- * `ProjectileSystem` (800); the remaining `02` §5.3
- * rows land with their own tasks, and scaffolding them here would be the
- * placeholder modules `AGENTS.md` §5 forbids. M3 T53 appends the
- * `ExperienceSystem` (order 1125, row 12) — the production XP path.
+ * without importing this table. `REGISTRY` lists the implemented systems —
+ * `DamageSystem` (order 1000), `TargetingSystem` (600), `CollisionSystem` (900),
+ * `ProjectileSystem` (800) and `ExperienceSystem` (order 1125, row 12 — the
+ * production XP path); the remaining `02` §5.3 rows are listed when implemented,
+ * and scaffolding them here would be the placeholder modules `AGENTS.md` §5
+ * forbids.
  */
 
 import type { SessionPhase } from "@/core/content-enums";
@@ -52,19 +51,19 @@ import { RewardSystem } from "./reward-system";
 // `system-def` leaf, never from this file, so neither closes an `IR-8` cycle.
 import { RunTimer } from "./run-timer";
 import { StageSystem } from "./stage-system";
-// `02` §5.3 row 3 (`10` §3.2's `sim/systems/movement-system` row). M6 B1: the
+// `02` §5.3 row 3 (`10` §3.2's `sim/systems/movement-system` row): the
 // player position's only writer. Imported from the `system-def` leaf, never from
 // this file, so it closes no `IR-8` cycle.
 import { PlayerMovementSystem } from "./movement-system";
-// M6 B2: the spawn **drain step** and the `R-1.8`/`R-13.6` gate-encounter starter.
+// The spawn **drain step** and the `R-1.8`/`R-13.6` gate-encounter starter.
 // It writes the `Enemy` store, so it must run *below* `SpawnSystem`'s 300 for
 // `R-11.5`'s staleness rule and *above* `EnemyAISystem`'s 200 so a fresh enemy is
 // not steered against last tick's grid.
 import { BossStartSystem } from "./boss-start-system";
-// M6 B3: the run's terminal transition into `RUN_RESULTS` (`R-1.11`, `R-1.12`,
+// The run's terminal transition into `RUN_RESULTS` (`R-1.11`, `R-1.12`,
 // `R-7.8`, `R-1.14`). The decision lives in `sim/session/run-termination` and
 // this file is the composition root that supplies `sim/progression`'s payload
-// builder — the split that keeps `sim/session`'s dependency set at `10:420`'s
+// builder — the split that keeps `sim/session`'s dependency set at `10`'s
 // and the `IR-8` graph acyclic. Imported from the system file, never from
 // `sim/session`, so `registry`'s edge lands on a `sim/systems` sibling.
 import { RunTerminationSystem } from "./run-termination-system";
@@ -166,12 +165,11 @@ export function createSystemRegistry(defs: readonly SystemDef[]): SystemRegistry
 }
 
 /**
- * The registered systems, ascending by `order`. M2 appends the `DamageSystem`
- * (T21, `02` §5.3 row 10), the `TargetingSystem` and `CollisionSystem` (T23) and
- * the `StatusEffectSystem` (row 11); M3 T42 appends the `AbilitySystem` (row 7,
- * `04` §4–6). The remaining systems land with their own tasks. `AGENTS.md` §5
- * forbids placeholder modules for later milestones, so only the systems landed
- * are listed. This is the table `02` §5.6's one-line registration appends to; it
+ * The registered systems, ascending by `order`: among them the `DamageSystem`
+ * (`02` §5.3 row 10), the `TargetingSystem` and `CollisionSystem`, the
+ * `StatusEffectSystem` (row 11) and the `AbilitySystem` (row 7, `04` §4–6).
+ * `AGENTS.md` §5 forbids placeholder modules, so only implemented systems are
+ * listed. This is the table `02` §5.6's one-line registration appends to; it
  * is materialised through `createSystemRegistry` so the load-time validation
  * runs over what it holds.
  */
@@ -179,7 +177,7 @@ const REGISTRY_DEFS: readonly SystemDef[] = [
   EnemyAISystem,
   // `02` §5.3 row 5 (key 300): after the AI row so a fresh spawn is not steered
   // against stale neighbours, before the targeting row so it can be targeted the
-  // same tick (task 10).
+  // same tick.
   SpawnSystem,
   RewardSystem,
   TargetingSystem,
@@ -193,15 +191,15 @@ const REGISTRY_DEFS: readonly SystemDef[] = [
   ExperienceSystem,
   BossSystem,
   CleanupSystem,
-  // --- M5 T7 appends (append-only: no existing entry's order or phaseMask moved).
-  // `02` §5.3 row 2 (key 50): the R-1.15 run timer. It was previously advanced
-  // inline in `sim/step`, outside the registry; registering it makes the
-  // predicate have one production caller and keeps `runTimeS`'s write inside the
-  // scheduler. Key 50 is strictly below the lowest occupied key (200), which is
+  // --- Run clock and stage machine.
+  // `02` §5.3 row 2 (key 50): the R-1.15 run timer. Registering it (rather than
+  // advancing the clock inline in `sim/step`) gives the predicate one production
+  // caller and keeps `runTimeS`'s write inside the scheduler. Key 50 is strictly
+  // below the lowest occupied key (200), which is
   // what rank 2 requires and what preserves the inline advance's observable
   // ordering — every system still sees the current tick's `runTimeS`.
   RunTimer,
-  // `02` §5.3 row 3 (key 100): the player movement system, M6 B1's only writer of
+  // `02` §5.3 row 3 (key 100): the player movement system, the only writer of
   // `RunProgression.playerX/Y/Z`. Strictly above `RunTimer` (50) and strictly
   // below `EnemyAISystem` (200) — the two neighbours measured in this table — so
   // the tick's input is read and the player moved before the AI steers against a
@@ -211,18 +209,18 @@ const REGISTRY_DEFS: readonly SystemDef[] = [
   // reads this tick's boss death, and before `RewardSystem` (1400) so the reward
   // row reads the stage state the machine just moved.
   StageSystem,
-  // --- M6 B2 appends (append-only: no existing entry's order or phaseMask moved).
+  // --- Spawn drain and gate-encounter start.
   // Key 250: the drainage of `SpawnSystem`'s request buffer into `Enemy` entities,
   // plus the `R-1.8`/`R-13.6` gate-encounter start. It sits strictly above
   // `EnemyAISystem` (200) and strictly below `SpawnSystem` (300), which is the
   // whole point: it is the `Enemy` store's only writer, and `SpawnSystem@300` reads
   // that population for `R-11.14`'s guard, so the drain must have run first or the
   // director would enforce the cap on last tick's count (the `R-11.5` staleness
-  // constraint `spawn-system.ts` states in full). Before this system existed,
-  // `startBossEncounter`'s only caller was the dev lab and `bossEncountersFor`
-  // returned `[]` in every real run.
+  // constraint `spawn-system.ts` states in full).
+  // Without this system `startBossEncounter` would have no live caller and
+  // `bossEncountersFor` would return `[]` in every real run.
   BossStartSystem,
-  // --- M6 B3 appends (append-only: no existing entry's order or phaseMask moved).
+  // --- Run termination.
   // Key 1500: the run's terminal `R-1.14` transition into `RUN_RESULTS` — the
   // `R-1.11(b)` player-death failure and the `R-1.11(c)` manual exit — plus the
   // `02` §8.2 `RunEnded` emit and the frozen `RunResult`. It sits strictly above
@@ -238,10 +236,10 @@ const REGISTRY_DEFS: readonly SystemDef[] = [
   // `EnemyAISystem` (200), whose think produced this tick's stored `intent` and
   // whose body advanced the committed-attack timers, and strictly below
   // `BossStartSystem` (250), so a wind-up that resolves this tick feeds the
-  // damage queue before `SpawnSystem` reads the population. Before this system
-  // existed, `R-11.10`'s `resolveMeleeAttack` had no production caller: nothing
-  // damaged the player, so `R-7.8`'s failure path — one of the two routes to a
-  // terminal `RunResult` — was unreachable.
+  // damage queue before `SpawnSystem` reads the population. Without this system
+  // `R-11.10`'s `resolveMeleeAttack` would have no production caller: nothing
+  // would damage the player, so `R-7.8`'s failure path — one of the two routes to
+  // a terminal `RunResult` — would be unreachable.
   EnemyAttackSystem,
 ];
 

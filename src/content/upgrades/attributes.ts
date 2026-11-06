@@ -2,7 +2,7 @@
  * The five MVP **Attribute** upgrades (`04` §7.6, `R-10.1`). One per base stat
  * — damage, max health, move speed, crit, area — each capped at
  * `ATTRIBUTE_LEVEL_MAX` (`R-10.8`). Every record is pure data (`R-10.14`); the
- * sim's `UpgradeSystem` (T44/T45) is the only code that reads them.
+ * sim's `UpgradeSystem` is the only code that reads them.
  */
 
 import { ATTRIBUTE_LEVEL_MAX } from "./constants";

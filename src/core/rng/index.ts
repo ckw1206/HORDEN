@@ -50,9 +50,9 @@ export interface RngFactory {
 export type SplitMix64 = (seed: number) => number;
 
 // The R-16.1 implementation: `SplitMix64` seeded per the rule's formula, one
-// independent stateful stream per name (M1 Task 5). `createRngStreams` is the
+// independent stateful stream per name. `createRngStreams` is the
 // concrete factory; `RngStreamSet` adds the per-stream state surface R-16.5's
-// hash (Task 6) and the dev overlay (Task 9) address.
+// hash and the dev overlay address.
 export { createRngStreams, RNG_STREAM_NAMES, type RngStreamSet } from "./streams";
 export {
   SPLITMIX64_GAMMA,

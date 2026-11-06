@@ -3,14 +3,14 @@
  * reproducibility check (`14-testing.md` §6.5's golden-hash policy).
  *
  * The committed `tests/fixtures/replays/golden.bin` **is the format lock**
- * (`02` Deferred item 5, `14` Deferred item 2; `15-roadmap.md` §5 M1 T8): the
+ * (`02` Deferred item 5, `14` Deferred item 2; `15-roadmap.md` §5): the
  * first committed tape fixes the struct-packed binary layout
  * `tests/determinism/replay-harness` encodes. This file is how it was produced,
  * and it asserts the production is still byte-identical — so the fixture cannot
  * drift from the format, and regenerating it is a deliberate act, never a
  * side effect of running the suite.
  *
- * To regenerate after a *rule* change (`14` §6.5 — never to make a red replay
+ * To regenerate after a *rule* change (`14` §6 — never to make a red replay
  * test green): run `WRITE_GOLDEN=1 pnpm exec vitest run tests/determinism/golden-tape.test.ts`,
  * then commit the new bytes with the rule change in the same commit. Reads no
  * wall clock and no unseeded randomness (`14` §3 binding rules): the tape and

@@ -1,8 +1,8 @@
 /**
  * `EnemyAISystem`'s registration in the world registry (`02` §5.1/§5.3 row 4,
- * `02` §5.6's one-line registration; `15` §5 M4's T4).
+ * `02` §5.6's one-line registration; `15` §5).
  *
- * **Why this test exists — `M4-SERIALIZATION.md` §3.2.** `src/sim/systems/registry.ts`
+ * **Why this test exists.** `src/sim/systems/registry.ts`
  * is serialized between M4's tasks because a clobbered entry is **invisible**:
  * both versions typecheck, and the losing system simply never runs. §3.2
  * therefore requires that "each new system must have a test that fails if its

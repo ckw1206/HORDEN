@@ -34,10 +34,9 @@ import type { EnemyBehaviourId } from "@/content/keys";
 
 /**
  * The read-only sim access a module receives at spawn (`06` §3.1). It is
- * deliberately opaque at M4 T3 — the concrete spatial-hash and entity-store
- * handles are wired by the movement/attack systems (M4 T4/T5) — but it fixes the
- * *shape* of the contract so modules and their consumers agree before either
- * implementation lands.
+ * deliberately opaque — the concrete spatial-hash and entity-store handles are
+ * wired by the movement/attack systems — but it fixes the *shape* of the
+ * contract so modules and their consumers agree on it.
  *
  * Every member is a **read**. A module that needs to change the world returns an
  * intent instead (`06` §3.1, charter §2.4).

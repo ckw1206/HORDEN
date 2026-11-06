@@ -9,7 +9,7 @@ import {
   type SessionWorldAccess,
 } from "@/sim/session";
 
-// Task 4 (M5-T4), `01` R-1.14 / R-1.16 — the world-binding seam.
+// `01` R-1.14 / R-1.16 — the world-binding seam.
 //
 // `SessionFsm` owns the table; `createWorldSessionFsm` owns the *commit* — it
 // writes the phase through to `world.run.phase` (`02` §2.2's `run` row, which
@@ -165,20 +165,10 @@ describe("R-1.14 — createWorldSessionFsm commits to the world", () => {
   });
 });
 
-describe("R-1.14 — the bound FSM is the single writer of the phase (M5 T7)", () => {
+describe("R-1.14 — the bound FSM is the single writer of the phase", () => {
   it("the phase no longer goes stale, because the FSM observes the live world", () => {
-    // **This test previously pinned the opposite behaviour.** Until M5 T7,
-    // `sim/systems/level-up-system.ts` wrote `sim.world.run.phase` with a bare
-    // assignment, and this test asserted that a bound FSM constructed before such
-    // a write reported a *stale* `RUN_ACTIVE` — a documented gap, pinned honestly
-    // rather than papered over, with the remediation (route that write through
-    // this seam) reported as a follow-up for the owning task.
-    //
-    // M5 T7 landed exactly that remediation: `level-up-system`'s `setPhase` now
-    // calls `sim.session.transition(phase)`, so the FSM is the phase's single
-    // writer. The stale behaviour this test used to pin is therefore **gone**,
-    // and a test still pinning it would be asserting a defect that no longer
-    // exists — which is why it is rewritten here rather than left passing.
+    // **The FSM observes the live world.** `level-up-system`'s `setPhase` calls `sim.session.transition(phase)`, so
+    // the FSM is the phase's single writer.
     //
     // What is asserted now, in both directions (§6: illegal input must fail AND
     // sanctioned input must pass):

@@ -1,5 +1,5 @@
 /**
- * `tests/unit/movement/portal-charge` — the M6 B1 **end-to-end** probe (`R-1.9`,
+ * `tests/unit/movement/portal-charge` — the **end-to-end** probe (`R-1.9`,
  * `R-13.4`, `R-13.5`, `R-1.10`).
  *
  * **Why this file exists separately from the movement unit suite.** The unit
@@ -9,21 +9,19 @@
  * steers the player to the authored portal anchor, and asserts the consequence the
  * defect actually caused: `world.stage.portalChargeTicks` leaving zero.
  *
- * **The defect this measures (B1).** `RunProgression.playerX/playerZ` had no
- * writer, so `StageSystem`'s `R-1.9` distance test
- * (`src/sim/systems/stage-system.ts:248`) was measured from a permanent origin.
- * Region 1's anchor `{25, 0, -25}` (`region-verdant-outer.ts:309`) is 35.36 m from
- * the origin against `PORTAL_ACTIVATION_RADIUS_M = 3.0`, so the portal accrued
- * **zero** charge ticks — measured at tick 9901 with the run then frozen for
- * 30,099 further ticks.
+ * **What it measures.** Without a position writer, `StageSystem`'s `R-1.9`
+ * distance test (`src/sim/systems/stage-system.ts`) would be measured from a
+ * permanent origin. Region 1's anchor `{25, 0, -25}` (`region-verdant-outer.ts`)
+ * is 35.36 m from the origin against `PORTAL_ACTIVATION_RADIUS_M = 3.0`, so the
+ * portal would accrue **zero** charge ticks.
  *
- * **What the probe measured after the fix**, printed by the test itself:
+ * **What the probe measures**, printed by the test itself:
  * the portal spawns at tick 9901, the first charge tick lands at **9902** with the
  * player at `24.86, 0.00, -24.86` (0.20 m from the anchor, inside R-1.9's 3.0 m),
  * the charge reaches its 90-tick requirement, and the run **advances to region 2**
  * — `regionClearAwards = 1`, `regionIndex = 2`, `stage.state = GATE_ENCOUNTER`.
- * That last fact is the one that matters: it is the state transition B1 made
- * unreachable, and no amount of unit-level position testing would have shown it.
+ * That last fact is the one that matters: it is the state transition a missing
+ * position writer would make unreachable, and no amount of unit-level position testing would have shown it.
  *
  * **The tape is not tuned to pass.** The steering is a plain proportional pursuit
  * of the authored anchor — the same shape any player's input has — and the
@@ -46,7 +44,7 @@ const RUN_SEED = 0xc1a5_51c0;
 
 /**
  * Region 1's authored portal anchor, `{25, 0, -25}`
- * (`src/content/maps/verdant_wilds/region-verdant-outer.ts:309`).
+ * (`src/content/maps/verdant_wilds/region-verdant-outer.ts`).
  */
 const ANCHOR_X = 25;
 const ANCHOR_Z = -25;
@@ -74,7 +72,7 @@ function steerToAnchor(px: number, pz: number, seq: number): InputFrame {
   };
 }
 
-describe("B1 e2e — a Classic run reaches the portal and charges it (R-1.9)", () => {
+describe("e2e — a Classic run reaches the portal and charges it (R-1.9)", () => {
   it("portalChargeTicks becomes > 0, and the run carries into region 2 (R-1.10)", () => {
     const h = makeSim({
       content: createFixtureSpec().build(),
@@ -109,7 +107,7 @@ describe("B1 e2e — a Classic run reaches the portal and charges it (R-1.9)", (
         advancedToRegion2At = h.sim.world.tick;
       }
       // Stop once the rule's consequence is established, so the probe does not
-      // spend the budget on regions 2 and 3 (B2/B3's blockers, not B1's).
+      // spend the budget on regions 2 and 3.
       if (advancedToRegion2At > 0) break;
     }
 
@@ -117,15 +115,15 @@ describe("B1 e2e — a Classic run reaches the portal and charges it (R-1.9)", (
     // Printed unconditionally, so the measurement travels with the result even
     // when a reporter truncates the assertion message.
     console.log(
-      `[B1-probe] portalSpawnTick=${portalSpawnTick} firstChargeTick=${firstChargeTick} ` +
+      `[portal-probe] portalSpawnTick=${portalSpawnTick} firstChargeTick=${firstChargeTick} ` +
         `posAtFirstCharge={${posAtFirstCharge}} maxChargeTicks=${maxCharge} ` +
         `advancedToRegion2At=${advancedToRegion2Ticks(advancedToRegion2At)} ` +
         `regionClearAwards=${stage.regionClearAwards} regionIndex=${stage.regionIndex} ` +
         `stageState=${stage.state}`,
     );
 
-    // `R-1.9`: the portal exists and the player's proximity accrued charge. Before
-    // B1's fix this was 0 forever, and the assertion below is the falsifier.
+    // `R-1.9`: the portal exists and the player's proximity accrued charge. Without a
+    // position writer this stays 0 forever, and the assertion below is the falsifier.
     expect(portalSpawnTick).toBeGreaterThan(0);
     expect(firstChargeTick).toBeGreaterThan(0);
     expect(maxCharge).toBeGreaterThan(0);

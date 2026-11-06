@@ -1,30 +1,25 @@
 /**
  * `sim/systems/movement-system` — the registered `PlayerMovementSystem`
- * (`02` §5.3 row 3, §5.4; `10` §3.2's `sim/systems/movement-system` row; M6 B1).
+ * (`02` §5.3 row 3, §5.4; `10` §3.2's `sim/systems/movement-system` row).
  *
  * One `SystemDef` whose body is the **only writer of the player position** in the
- * tree. Before this file there was none: `RunProgression.playerX/playerY/playerZ`
- * was declared (`sim/progression/run-progression.ts:125-127`), initialised to the
- * origin (`:148-150`), hashed (`sim/hash/hashed-fields.ts:605`, folded by
- * `WORLD_FIELD_FOLD_ORDER`), and read by three live consumers — `StageSystem`'s
- * spatial gates (`sim/systems/stage-system.ts:248`), the `R-9.2` orb magnet
- * (`sim/progression/run-progression.ts:296`) and the boss slam-zone placement
- * (`sim/boss/arena-mechanics.ts:239-286`) — but **nothing wrote it**. Every
- * spatial gate was therefore measured from a point that never moved, and `R-1.9`'s
- * portal could never charge: region 1's anchor `{25,0,-25}` is 35.36 m from the
- * origin against `PORTAL_ACTIVATION_RADIUS_M = 3.0` m.
+ * tree. `RunProgression.playerX/playerY/playerZ` is initialised to the origin,
+ * hashed (folded by `WORLD_FIELD_FOLD_ORDER`), and read by three live consumers —
+ * `StageSystem`'s spatial gates, the `R-9.2` orb magnet and the boss slam-zone
+ * placement — so a single writer must move it: without one, every spatial gate
+ * would be measured from a point that never moves, and `R-1.9`'s portal could
+ * never charge (region 1's anchor `{25,0,-25}` is 35.36 m from the origin against
+ * `PORTAL_ACTIVATION_RADIUS_M = 3.0` m).
  *
  * ## Why one system writing the existing mirror, and not a new position store
  *
  * `AGENTS.md` §8's smallest reversible option. The mirror is already the
  * canonical player position: it is hashed, it has three live consumers, and
- * `sim/hash/store-construction.ts` classifies the `Transform` store `"owed"`
- * because no entity system exists to populate it (`Player`, by contrast, is
- * `"built"` as of M6-CAPABILITY). Inventing a second
- * source of truth beside a hashed field, or building a `Transform` store with one
- * ad-hoc writer, would each be worse than adding the missing writer. So this
- * system writes `world.progression.playerX/Y/Z` and **nothing else** — which is
- * why the store register is untouched (see this change's report, option (a)).
+ * the `Transform` store holds entity positions (enemies, bosses), not the player's.
+ * Inventing a second source of truth beside a hashed field, or giving the player
+ * a `Transform` row with one ad-hoc writer, would each be worse than one writer
+ * of the existing mirror. So this system writes `world.progression.playerX/Y/Z` and **nothing else** — which is
+ * why the store register is untouched.
  *
  * ## Order — `100`, measured against its neighbours
  *
@@ -34,7 +29,7 @@
  * `SpawnSystem`'s — measured in the tree, not inferred:
  *
  *     $ grep -rn 'order: [0-9]*' src/sim/systems/*.ts src/sim/ai/*.ts …
- *     RunTimer=50  EnemyAISystem=200  SpawnSystem=300  TargetingSystem=600
+ *     RunTimer=50 EnemyAISystem=200 SpawnSystem=300 TargetingSystem=600
  *
  * `100` is strictly between the two live neighbours this rank must sit between
  * (`50 < 100 < 200`), collides with no occupied key, and is the plain
@@ -64,11 +59,9 @@
  *
  * **Not implemented, and not claimed:** jump/gravity (R-3.5, R-3.6), dash
  * (R-3.8), stun/freeze gating (R-3.14 steps 2 and 3) and obstacle blocking
- * (R-3.10's slide). Each is a rule with its own status/store dependency that M6
- * does not carry (`RunProgression` has no airborne flag and no `Velocity` row, and
- * `Transform` is still owed — `Player` is **no longer owed**: M6-CAPABILITY built
- * it as a real store with a writer, `sim/player/player-entity`). The player is
- * treated as grounded, which is the
+ * (R-3.10's slide). Each is a rule with its own status/store dependency this
+ * system does not carry (`RunProgression` has no airborne flag and no `Velocity`
+ * row). The player is treated as grounded, which is the
  * honest reading of a world whose `R-2.5` floor is flat at `y = 0` and whose
  * region-1 content authors no airborne transition. This is `AGENTS.md` §5's legal
  * partial state, named here rather than implied.
@@ -217,11 +210,10 @@ const EPS_MOVE_SQ = 1e-12;
  * **Why module state rather than a `World` member.** `R-3.2`'s integration needs
  * the *previous* velocity, and the run has no `Velocity` row: `02` §4.4 declares
  * one, and `sim/hash/store-construction.ts` classifies it `"owed"` because no
- * entity system exists to populate it. Adding a `Velocity` member to `World` would
- * change the frozen M5 state module's shape (explicitly out of this task's scope)
- * and would make a value the fold does not declare hashed suddenly part of the
+ * entity system populates it. Adding a `Velocity` member to `World` would
+ * change the frozen M5 state module's shape and would make a value the fold does not declare hashed suddenly part of the
  * world. So the velocity lives here, keyed by the world's own identity below, and
- * is reported as a seam: when the `Velocity` store lands, this moves into it.
+ * is a seam: when the `Velocity` store lands, this moves into it.
  *
  * **It cannot leak between runs.** Two `Sim`s in one process (`02` §2.3) must not
  * share a velocity, so {@link velocityFor} re-seeds from `world` identity rather

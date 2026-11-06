@@ -29,8 +29,8 @@
  * are allocated once per sim and reused every frame; `publish` only writes into
  * them. The only allocation after construction is a capacity grow when a batch
  * is larger than the buffers — a rare, reported event, not a per-frame cost.
- * (Task 35 fixed the earlier per-frame `new Float32Array`, per-row arrays,
- * snapshot object and `player` object.)
+ * (There is no per-frame `new Float32Array`, per-row array, snapshot object or
+ * `player` object.)
  *
  * **The handle is lossless (`R-16.7`).** `entities` lane 0 is the slot index
  * (binary32 cannot hold a handle's generation); `entityHandles` is a
@@ -293,11 +293,10 @@ function readLockOnHandle(stores: ReadonlyMap<string, unknown>): EntityHandle | 
  * construction value (`0`) — no pool grows (gate A10); it is reported, not
  * invented.
  *
- * **`hotPathAllocs` was removed here by M7.5 Job 3** (`AGENTS.md` §5). It was
- * declared, initialised to `0` and never incremented anywhere in `src/`, so this
- * function was reporting a constant as though it were a measurement — a number
- * that reads as evidence. Gate A9 is now asserted at the primitive by the
- * per-surface allocation guards (`13` §6.3), not by a counter on this path.
+ * **There is no `hotPathAllocs` counter here** (`AGENTS.md` §5): a field that is
+ * always `0` would report a constant as though it were a measurement. Gate A9 is
+ * asserted at the primitive by the per-surface allocation guards (`13` §6.3),
+ * not by a counter on this path.
  */
 function refreshPerfCounters(sim: Sim): void {
   const perf = sim.perf;

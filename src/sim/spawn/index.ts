@@ -33,10 +33,9 @@ export type {
   SpawnRequestBuffer,
 } from "./spawn-director";
 
-// M6 B2: the **drain step** the request buffer was missing, its `Enemy` store row
-// shape, and the `R-11.14` counter derived from that store. Separated from
-// `spawn-director` so M4's frozen director body is never edited to add a consumer
-// (the precedent M5 set with `survival-cadence`).
+// The **drain step** that consumes the request buffer, its `Enemy` store row
+// shape, and the `R-11.14` counter derived from that store. Separate from
+// `spawn-director` so the director body has no consumer-specific code.
 export {
   createSpawnDrainScratch,
   drainSpawnRequests,
@@ -45,7 +44,7 @@ export {
 } from "./spawn-drain";
 export type { SpawnDrainScratch } from "./spawn-drain";
 
-// M6 B2: **which boss a live run must start, and when** (`R-1.8`, `R-13.6`). The
+// **Which boss a live run must start, and when** (`R-1.8`, `R-13.6`). The
 // decision is pure and keyed; the system that acts on it is
 // `sim/systems/boss-start-system`.
 export {
@@ -55,16 +54,15 @@ export {
   bossDifficultyFrom,
 } from "./boss-invocation";
 
-// M7.5 Job 1: **the missing caller that materialises a started boss as an
-// entity** (`R-12.1`, `R-16.7`). The wave-enemy path (`./spawn-drain`) already
-// wrote `Enemy`/`Transform`/`Health` rows for director spawns and no equivalent
-// step ever ran for the boss handle, so the gate boss had no rows, was not in the
-// spatial grid, could not be targeted and could not be damaged. This is the same
-// materialisation, for the boss handle — not a second entity-allocation path.
-// `bossArchetypeCode` was deleted in the F-1 fix round: it returned a `BOSS_DEFS`
-// index, which is a different catalogue's namespace from the one the `Enemy`
-// store's `archetypeId` column is resolved against. The boss now writes the
-// store's own `NO_ARCHETYPE_CODE` sentinel.
+// **The caller that materialises a started boss as an entity** (`R-12.1`,
+// `R-16.7`). The wave-enemy path (`./spawn-drain`) writes `Enemy`/`Transform`/
+// `Health` rows for director spawns; without the same step for the boss handle
+// the gate boss would not be in the spatial grid, could not be targeted and
+// could not be damaged. This is the same materialisation, for the boss handle —
+// not a second entity-allocation path. The boss writes the `Enemy` store's own
+// `NO_ARCHETYPE_CODE` sentinel, because a `BOSS_DEFS` index is a different
+// catalogue's namespace from the one the store's `archetypeId` column is
+// resolved against.
 export { bossSpawnAnchorFor, materialiseBossEntity } from "./boss-materialisation";
 export type { BossMaterialisationResult, BossMaterialisationWorld } from "./boss-materialisation";
 

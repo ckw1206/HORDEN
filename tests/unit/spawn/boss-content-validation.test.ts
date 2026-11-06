@@ -1,7 +1,7 @@
 /**
  * `R-12.6` / `06` §10.4 (BINDING) — content validation rejects a `heavy` move
  * with `requiresTelegraph: false`, and accepts a legal heavy move
- * (`15` §5 M4's T13).
+ * (`15` §5 M4's).
  *
  * **Both directions are asserted**, because a one-directional test cannot find a
  * validator that rejects legal content: the negative case proves an illegal heavy

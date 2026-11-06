@@ -3,7 +3,7 @@
  * shapes (`04` §7.1/§7.3, `11` §5.4, L1). An upgrade is **content data, not a
  * code branch** (`R-10.14`): every field here is a value a designer authors,
  * and the only code an upgrade reaches is the `applyEffect` dispatch the sim's
- * `UpgradeSystem` runs (T44/T45).
+ * `UpgradeSystem` runs.
  *
  * **Why one `UpgradeDef` and not one per category.** The five categories of
  * `R-10.1` differ in slot accounting and effect target (`04` §7.2), not in wire
@@ -45,7 +45,7 @@ export type StatModifierMode = "flat" | "pct";
 /**
  * The tagged union of upgrade effects (`04` §7.3, `11` §5.4) — the complete MVP
  * expressive surface. Adding an effect kind is a new union member handled by
- * one `applyEffect` switch in `UpgradeSystem` (T44/T45); it is not a content
+ * one `applyEffect` switch in `UpgradeSystem`; it is not a content
  * `kind` branch (`AGENTS.md` §3, `04` §7.3).
  */
 export type UpgradeEffect =

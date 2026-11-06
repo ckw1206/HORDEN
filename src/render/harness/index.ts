@@ -23,6 +23,6 @@ export { HARNESS_LAB_PARAM, HARNESS_MARKER, urlRequestsHarness, buildAllowsHarne
 
 /**
  * The labs §11.5's rows name. M2 owns `damage` and `status`; M4 adds `fight`
- * (`15` §1698, the 30 s capture) and `stress` (§1699, the still at the cap).
+ * (`15` §11.5, the 30 s capture) and `stress` (§11.5, the still at the cap).
  */
 export type LabKind = "damage" | "status" | "fight" | "stress";

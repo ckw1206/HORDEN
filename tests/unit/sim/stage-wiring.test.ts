@@ -1,15 +1,15 @@
 /**
- * `tests/unit/sim/stage-wiring` — the M5 T7 wiring acceptance suite.
+ * `tests/unit/sim/stage-wiring` — the wiring acceptance suite.
  *
  * **What this file exists to prove.** `src/sim/stage/**` and `src/sim/session/**`
- * were LANDED, TESTED and instantiated by **nothing**: `World` had no `stage`
- * member, `Sim` had no `session` member, and a run could not advance a region.
- * The modules were correct and unreachable — `AGENTS.md` §3's "a rule with no
- * check is a rule that will be dropped silently", with the check present and the
- * *caller* absent. This suite is the caller's evidence, and every one of its
+ * need a caller: `World` must hold a `stage` member and `Sim` a `session` member,
+ * or a run could not advance a region. Correct but unreachable modules are
+ * `AGENTS.md` §3's "a rule with no check is a rule that will be dropped
+ * silently", with the check present and the *caller* absent. This suite is the
+ * caller's evidence, and every one of its
  * tests must fail when the corresponding implementation body is deleted (§4).
  *
- * Each `describe` names the adjudication or acceptance criterion it holds, so a
+ * Each `describe` names the ruling or acceptance criterion it holds, so a
  * failure points at the decision it violates rather than at a line.
  */
 
@@ -69,10 +69,9 @@ function survival() {
 }
 
 /**
- * Script the fixture condition the stage-machine windows below need (fix
- * round, 11-04 — review finding S2-F2's family; see `survival-run.test.ts`'s
- * header for the measurement). Since M7.5 Job 1 wired the player entity, the
- * melee path reaches it in any zero-tape run, and the run turns terminal at
+ * Script the fixture condition the stage-machine windows below need (see
+ * `survival-run.test.ts`'s header for the measurement). The
+ * melee path reaches the player entity in any zero-tape run, and the run turns terminal at
  * the death deadline — `R-7.8`'s lockout plus the observation tick. From that
  * tick `R-14.3`'s mask freezes `StageSystem`, and this file's windows that
  * live past the deadline (region 1's wave clock alone is 9900 ticks; the
@@ -91,8 +90,7 @@ function keepStageWindowAlive(h: SimHarness): void {
 
 describe("acceptance 1 — a headless run ACTUALLY advances stage state, observable from the world", () => {
   it("a classic run walks region 1's five waves and opens the portal", () => {
-    // The core falsifier. Before M5 T7, `world.stage` did not exist and this test
-    // could not be written at all; after, a run that never advances the machine
+    // The core falsifier. A run that never advances the machine
     // leaves it at `REGION_ENTER` forever and this fails on the first assertion.
     const h = classic();
     keepStageWindowAlive(h);
@@ -298,7 +296,7 @@ describe("adjudication 2.1 — order keys place each system in its rank, and the
 
     expect(StageSystem.order).toBeGreaterThan(boss!.order);
     expect(StageSystem.order).toBeLessThan(reward!.order);
-    // The adjudicated integer, pinned so a later edit that still satisfies the
+    // The ruled integer, pinned so a later edit that still satisfies the
     // window but moves the documented key fails loudly (the doc records 1350).
     expect(StageSystem.order).toBe(1350);
     expect(RunTimer.order).toBe(50);
@@ -320,7 +318,7 @@ describe("adjudication 2.1 — order keys place each system in its rank, and the
  * Strip `//` line comments and `/* ... *\/` block comments from a source file.
  *
  * The scans below assert that a piece of CODE is absent. An implementation that
- * *documents* the deleted line in a comment — which is exactly what M5 T7 does,
+ * *documents* the deleted line in a comment — which is what the implementation does,
  * so that the next reader knows why the line is gone — would otherwise be
  * reported as still containing it. Stripping first makes the scan assert the
  * property it claims to assert.
@@ -387,8 +385,7 @@ function maskIncludesFor(systemId: string, phase: SessionPhase): boolean {
 
 describe("adjudication 2.3 — `run.phase` has one writer, and it is the R-1.14 seam", () => {
   it("no module outside the session seam assigns `run.phase` directly", async () => {
-    // The measured claim, re-measured. Before M5 T7 `level-up-system.ts:232` had
-    // the only bare assignment in `src/`, which made the FSM's transition table
+    // A bare assignment in `src/` would make the FSM's transition table
     // advisory. This reads the sources and asserts the assignment is gone — an
     // invariant a behavioural test cannot hold, because a direct write and a seam
     // write are indistinguishable from the outside when the edge is legal.
@@ -650,10 +647,10 @@ describe("adjudication 2.7 — StageSystem is the caller that completes the stag
 describe("fix 5 (S1-F1) — the R-1.11(a) victory is offered, not forced", () => {
   it("a REFUSED R-1.16 transition leaves outcome, stage state and phase untouched — then the offer succeeds", () => {
     // The scripted setup for the one case static reading called unreachable:
-    // the final boss is already dead inside `MIN_RUN_TICKS = 60`. `stepFinalRegion`
-    // used to write `run.outcome = "won"` BEFORE asking the session FSM, so the
-    // refusal at tick < 60 left a torn world: outcome "won" with phase still
-    // `RUN_ACTIVE`. `tryTransition` first closes that (mirrors `stepRunTermination`).
+    // the final boss is already dead inside `MIN_RUN_TICKS = 60`. Writing
+    // `run.outcome = "won"` BEFORE asking the session FSM would leave a torn world
+    // on a refusal at tick < 60: outcome "won" with phase still `RUN_ACTIVE`, so
+    // `stepFinalRegion` uses `tryTransition` first (mirrors `stepRunTermination`).
     const h = makeSim({
       content: createFixtureSpec().build(),
       runSeed: 0x5eed05f1,
@@ -677,7 +674,7 @@ describe("fix 5 (S1-F1) — the R-1.11(a) victory is offered, not forced", () =>
     encounter.fsm.health = 0; // `gateBossDefeated`'s own predicate.
 
     // **The refusal half.** The offer is made and turned down; NOTHING is written.
-    // (`SystemDef.run`'s declared arity is `(sim, input)` — `registry.ts:161`
+    // (`SystemDef.run`'s declared arity is `(sim, input)` — `registry.ts`
     // calls it that way; `StageSystem` ignores the frame, so a neutral zero
     // frame stands in for this system's silent tick.)
     StageSystem.run(h.sim, {

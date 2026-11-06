@@ -1,11 +1,10 @@
 /**
  * `tests/determinism/replay-harness` — tape load, replay, and hash compare for
  * the M1 determinism gate (`14-testing.md` §3/§6; `02` §7.3, §10.3;
- * `15-roadmap.md` §5 M1 T8).
+ * `15-roadmap.md` §5).
  *
- * **The tape format is locked here** (`02` Deferred item 5's open decision:
- * struct-packed binary under `tests/fixtures/replays/`, the `[DEFAULT —
- * OPEN-QUESTIONS]` that `14` Deferred item 2 records consumer-side). The file is
+ * **The tape format is locked here** (`02` Deferred item 5: struct-packed binary
+ * under `tests/fixtures/replays/`, as `14` Deferred item 2 records consumer-side). The file is
  * a **run-start-config prologue** followed by the `tests/harness/tape` blob, so
  * the tape carries everything `02` §7.3 names: `runSeed`, the content version
  * string, the ordered `InputFrame` sequence, and the run-start config

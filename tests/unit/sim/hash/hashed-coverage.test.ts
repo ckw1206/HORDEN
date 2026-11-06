@@ -1,7 +1,7 @@
 /**
  * `tests/unit/sim/hash/hashed-coverage` — the check that makes a `=hashed`
  * classification **load-bearing** (`AGENTS.md` §3: "A rule with no check is a
- * rule that will be dropped silently"; the D-H1 defect this task closes).
+ * rule that will be dropped silently"; the D-H1 defect this check closes).
  *
  * **The defect.** `HASHED_FIELDS` (per store, `02` §7.4.1) and
  * `WORLD_FIELD_PLACEMENT` (per `World` member, `02` §7.4) are `satisfies`-typed,
@@ -153,8 +153,8 @@ const STORE_FIELD_MUTATIONS: Readonly<Record<string, FieldMutation>> = {
   "Health.shield": { base: 1, mutated: 2 },
   "Health.shieldMax": { base: 1, mutated: 2 },
   "Health.regen": { base: 1, mutated: 2 },
-  // The two tick fields that decide a future tick (R-7.5, R-7.6); folded as of
-  // task 29 Fix 1 so a death/i-frame timing divergence moves the digest.
+  // The two tick fields that decide a future tick (R-7.5, R-7.6); folded so a
+  // death/i-frame timing divergence moves the digest.
   "Health.invulnerableUntilTick": { base: 1, mutated: 2 },
   "Health.dyingUntilTick": { base: 1, mutated: 2 },
 
@@ -267,7 +267,7 @@ const WORLD_MUTATIONS: Readonly<Record<string, WorldMutation>> = {
   },
   // `02` §7.4 step 3's fourth run sub-field. The design declares it on the run
   // group, and `RunState` no longer carries it: the stage machine is `R-13`'s
-  // single owner (M5 T7) and the fold projects the value from there. Both
+  // single owner and the fold projects the value from there. Both
   // manifest paths therefore move **one** field, which is what makes the
   // projection assertion real rather than a declared path that reads nothing.
   "run.regionIndex": (world) => {
@@ -448,7 +448,7 @@ const REQUIRED_WORLD_KEYS: readonly string[] = (
 describe("sim/hash: every field classified =hashed is actually folded (D-H1)", () => {
   it("every =hashed store field has a mutation proving the hash sees it", () => {
     // A missing mutator would let a newly-classified field pass silently — the
-    // exact defect this task closes. Naming the gaps makes the failure loud.
+    // exact defect this check closes. Naming the gaps makes the failure loud.
     const missing = REQUIRED_STORE_FIELDS.filter((key) => STORE_FIELD_MUTATIONS[key] === undefined);
     expect(missing, `=hashed store fields with no mutation: ${missing.join(", ")}`).toEqual([]);
   });
@@ -592,7 +592,7 @@ describe("sim/hash: the manifest agrees with 02 §7.4.1 (F-2 — a design transc
 
 /**
  * `02` §7.4's `run`-group field list, **machine-read from the design** by
- * `parseRunSubfields` (T19 requirement 2): the run-state enum (`R-1.14`, the
+ * `parseRunSubfields` (requirement 2): the run-state enum (`R-1.14`, the
  * fold's step-3 anchor), `runTimeS` (`R-1.15`), `outcome` (`R-1.11`) and
  * `regionIndex` (`R-13`) — the four `02` §7.4 step 3 names. F-3 previously
  * hand-listed these in test-only code; the reference is now the design text on
@@ -619,7 +619,7 @@ describe("sim/hash: the run group's sub-fields agree with 02 §7.4 (F-3)", () =>
 
 /**
  * `R-16.5` and `02` §7.4's RNG-stream list, **transcribed by hand** from the
- * design, not derived from `WORLD_FIELD_PLACEMENT.rng.paths`. G-H1 (round 5):
+ * design, not derived from `WORLD_FIELD_PLACEMENT.rng.paths`. G-H1:
  * `rng` was the last hashed member with no design transcription — the required
  * set came from the manifest's own `paths`, so dropping `["STREAM_CHOICE"]` and
  * its mutator removed both the fold and the requirement in one step, and the RNG
@@ -691,13 +691,11 @@ describe("sim/hash: WORLD_FIELD_PLACEMENT.rng agrees with R-16.5 / 02 §7.4 (G-H
 
 /**
  * `02` §2.2's `World` member list, **machine-read from the design** by
- * `parseWorldMembers` (T19 requirement 1) — the §2.2 table is the same row shape
- * the module already parses for §4.4. F-1: the reviewer's attack added a
- * brand-new `World` member (`probeTop`) and paired it with a mutator moving an
- * already-folded field (`tick`), so the coverage test passed for the wrong
- * reason. Under the manifest-consuming fold the mutator is no longer the
- * guarantee, and this list — from disk, not hand-typed — is what makes the
- * attack fail: a `World` member that is not one of `02` §2.2's declared fields
+ * `parseWorldMembers` (requirement 1) — the §2.2 table is the same row shape
+ * the module already parses for §4.4. A new `World` member paired with a mutator moving an
+ * already-folded field (`tick`) would pass coverage for the wrong reason. Under
+ * the manifest-consuming fold the mutator is not the guarantee; this list — from
+ * disk, not hand-typed — is what makes that fail: a `World` member that is not one of `02` §2.2's declared fields
  * cannot be classified at all.
  */
 const DESIGN_WORLD_MEMBERS: readonly string[] = (parseWorldMembers(SIM_DOC) ?? []).map(
@@ -708,8 +706,7 @@ describe("sim/hash: WORLD_FIELD_PLACEMENT agrees with 02 §2.2 (F-1)", () => {
   it("02 §2.2 parses its fourteen World members (non-vacuous)", () => {
     // Anti-vacuity (requirement 3): a parser matching zero rows would make the
     // comparison below trivially pass (both sides empty after `?? []`). Assert
-    // the count so a zero-match parser fails here. Task 48 added `progression`;
-    // task 49 added `slots`.
+    // the count so a zero-match parser fails here.
     expect(DESIGN_WORLD_MEMBERS, "02 §2.2 must declare 14 World members").toHaveLength(14);
   });
 
@@ -752,7 +749,7 @@ describe("sim/hash: WORLD_FIELD_PLACEMENT agrees with 02 §2.2 (F-1)", () => {
     // `stateHash` folds a member only when its `step` is visited by
     // WORLD_FOLD_STEP_ORDER. A hashed member whose step is missing from that
     // order would be classified but never folded — the exact silent blind spot
-    // this task closes. This is the runtime check that the two agree; the
+    // this check closes. This is the runtime check that the two agree; the
     // `WorldFoldStep` type keeps the values honest at compile time.
     const steps = new Set<string>(WORLD_FOLD_STEP_ORDER);
     expect(new Set(WORLD_FOLD_STEP_ORDER).size).toBe(WORLD_FOLD_STEP_ORDER.length);
@@ -774,7 +771,7 @@ describe("sim/hash: WORLD_FIELD_PLACEMENT agrees with 02 §2.2 (F-1)", () => {
  * list cannot silently drop out of coverage (a comment is not a check,
  * `AGENTS.md` §3), and asserts every list the task names is present.
  */
-describe("sim/hash: the design reader's coverage is declared, not commented (T19)", () => {
+describe("sim/hash: the design reader's coverage is declared, not commented", () => {
   it("declares a parser for every design list the task requires", () => {
     const lists = READER_COVERAGE.map((entry) => entry.list);
     expect(lists).toContain("02 §2.2 World members");

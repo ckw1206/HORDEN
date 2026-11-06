@@ -1,8 +1,7 @@
 // The headless `pnpm feel` driver (15 §11.3, 14 §15.2, 15 §11.5).
 //
-// Defect 1 of the T30 review: `pnpm feel` used to `exec vite --open "?feel=1"`,
-// which launches a blocking dev server — it never exits, so it can be neither a
-// CI gate nor evidence a reader re-runs. This script drives the lab **headlessly
+// `pnpm feel` must not launch a blocking dev server (`vite --open "?feel=1"`
+// never exits, so it can be neither a CI gate nor evidence a reader re-runs). This script drives the lab **headlessly
 // against the sim**: it starts a dev server only long enough to load the page,
 // has headless Chromium run the real sim and the real WebGL2 lab render, reads
 // the lab's measured numbers from the `window.__feelObservation` hook the harness
@@ -13,20 +12,18 @@
 // M4 scene running the real sim in the page.
 //
 // ---------------------------------------------------------------------------
-// THE SILENT-FALLBACK DEFECT THIS SCRIPT FIXED (M4, task-7)
+// NO SILENT FALLBACK
 // ---------------------------------------------------------------------------
-// `docs/plans/M4-GATE-INPUT-playtest-harness-gap.md` §3 measured it: the old
-// `parseLab` recognised **only** `--lab`, so `pnpm feel --fight` fell through to
-// the `damage` default, exited **0**, and wrote an **M2** artifact to
-// `docs/evidence/M2/`. A typo was indistinguishable from success, and a reviewer
-// following `18-milestone-review.md` §332 verbatim would have filed an M2 PNG as
-// M4's evidence.
+// A parser that recognised only `--lab` would let `pnpm feel --fight` fall
+// through to the `damage` default, exit **0**, and write an **M2** artifact to
+// the M2 evidence directory. A typo would be indistinguishable from success, and
+// an M2 PNG would be filed as M4's evidence.
 //
 // Two things are therefore structural here, not stylistic:
 //   1. `parseArgs` is a **total parser that rejects** anything it does not
 //      recognise, so an unknown flag exits non-zero with a message naming it.
 //   2. Each subcommand names its **own** output directory and filenames, so an
-//      M4 run cannot write into M2's evidence path (`docs/evidence/M2/`) and an
+//      M4 run cannot write into M2's evidence path and an
 //      M2 run cannot write into `artifacts/playtest/`. `--lab damage|status`
 //      keeps its historical path and its historical filenames unchanged,
 //      because M2's and M3's committed evidence depends on them.
@@ -40,14 +37,14 @@ import { chromium } from "@playwright/test";
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
-// Where the M2/M3 labs write. Defaults to the committed `docs/evidence/M2/` path
+// Where the M2/M3 labs write. Defaults to the gitignored `test-results/evidence/M2/`
 // (`14` §15); `FEEL_EVIDENCE_DIR` overrides it so a test can run the real driver
-// against a temp copy without dirtying tracked files.
+// against a temp copy, or regenerate `tests/fixtures/evidence/`.
 const LEGACY_EVIDENCE = process.env.FEEL_EVIDENCE_DIR
   ? resolve(process.env.FEEL_EVIDENCE_DIR)
-  : resolve(REPO, "docs/evidence/M2");
+  : resolve(REPO, "test-results/evidence/M2");
 
-// Where M4's two rows write (`15` §11.5's Artifact column, §1698/§1699). Build
+// Where M4's two rows write (`15` §11.5's Artifact column, §11.5). Build
 // output, not source (`14` §15.5's retention note), and deliberately a different
 // directory from the legacy one so neither can overwrite the other.
 const PLAYTEST_EVIDENCE = process.env.FEEL_PLAYTEST_DIR
@@ -62,8 +59,8 @@ const LABS = new Set(["damage", "status"]);
  *
  * Recognised forms:
  *   `--lab damage` | `--lab status`   → the M2 labs, legacy evidence path
- *   `--fight`                          → M4 `15` §1698 (30 s capture + caps JSON)
- *   `--stress`                         → M4 `15` §1699 (still + counter sample)
+ *   `--fight`                          → M4 `15` §11.5 (30 s capture + caps JSON)
+ *   `--stress`                         → M4 `15` §11.5 (still + counter sample)
  *
  * The previous implementation defaulted to `damage` and ignored every other
  * token, which is the defect recorded at the top of this file. A parser that
@@ -257,7 +254,7 @@ function printStatus(obs) {
 
 /**
  * Print the M4 scene's counters — the entity/pool counts `13` §11.1 names, which
- * `15` §1698's `M4-caps.json` exists to carry.
+ * `15` §11.5's `M4-caps.json` exists to carry.
  */
 function printFightCounters(c) {
   return [
@@ -278,8 +275,8 @@ function printFightCounters(c) {
  * The M2 lab path: navigate, read the observation and recording hooks, write the
  * PNG/JSON/TXT into `LEGACY_EVIDENCE` with the historical filenames.
  *
- * Unchanged from the pre-M4 behaviour on purpose — M2's and M3's committed
- * evidence names these files, and this task must not move them.
+ * Kept as-is on purpose — M2's and M3's committed
+ * evidence names these files, so they must not move.
  */
 /**
  * The `revisionNote` already committed beside a lab capture, or `null` if there is
@@ -335,13 +332,10 @@ async function runLegacyLab(page, lab, consoleErrors, revisionNote) {
   const json = resolve(LEGACY_EVIDENCE, `M2-${lab}-lab.json`);
   // PROVENANCE IS CARRIED FORWARD OR THE WRITE IS REFUSED - never silently dropped.
   //
-  // M5 hand-added a 1,390-char `revisionNote` explaining why the digests moved, and
-  // the next regeneration deleted it because `LabRecording` had no field for it
-  // (M7 closing review F4). Adding the field fixed *that* instance, but not the
-  // class: a regeneration run WITHOUT `--revision-note` still wrote `null` over it,
-  // because the generator had no idea a note was there. The guarding test stayed
-  // green with the note nulled (re-review N4). A field that a routine command
-  // silently empties is not provenance.
+  // `revisionNote` is hand-written provenance explaining why the digests moved.
+  // A regeneration run WITHOUT `--revision-note` would otherwise write `null`
+  // over it, because the generator has no idea a note was there. A field that a
+  // routine command silently empties is not provenance.
   //
   // So: if the file on disk has a note and this run was not told a new one, keep the
   // existing note and say so. Replacing a note requires passing `--revision-note`
@@ -372,8 +366,8 @@ async function runLegacyLab(page, lab, consoleErrors, revisionNote) {
     body,
     ``,
     // No byte size here: the PNG's rasterisation is not byte-reproducible
-    // (docs/evidence/M2/README.md), so a size on this line would make the
-    // .txt vary run to run and break its byte-stability claim (T38 Fix 3).
+    // (it varies run to run), so a size on this line would make the
+    // .txt vary run to run and break its byte-stability claim.
     `png: ${relative(REPO, png)}`,
     `json: ${relative(REPO, json)} (tapeId=${recording.tapeId} seed=${recording.seed} checkpoints=${recording.checkpoints.length})`,
     `produced by: pnpm feel --lab ${lab}`,
@@ -385,7 +379,7 @@ async function runLegacyLab(page, lab, consoleErrors, revisionNote) {
 }
 
 /**
- * The M4 `--stress` path (`15` §1699): a still at the cap plus the counter
+ * The M4 `--stress` path (`15` §11.5): a still at the cap plus the counter
  * sample proving the scene was at load.
  *
  * The scene is `13` §10's, seeded at `MAX_ENEMIES_ALIVE`, and the counters are
@@ -395,7 +389,7 @@ async function runLegacyLab(page, lab, consoleErrors, revisionNote) {
 async function runStress(page, consoleErrors) {
   await page.goto(`http://127.0.0.1:${page.__port}/?feel=1&lab=stress`, { waitUntil: "load" });
   await page.locator("[data-harness-marker]").waitFor({ state: "attached" });
-  // The condition `15` §1699's row actually needs: the scene **is at load**. That
+  // The condition `15` §11.5's row actually needs: the scene **is at load**. That
 // is `R-11.14`'s concurrency cap being held, which this scene reaches on its
 // first frames (it is seeded at the cap), not the t = 60 s boss — waiting for the
 // boss would make the still a 60-second wall-clock wait for a condition the row
@@ -421,7 +415,7 @@ async function runStress(page, consoleErrors) {
   const size = statSync(png).size;
   if (size === 0) throw new Error(`feel: wrote a zero-byte PNG at ${png}`);
 
-  // `15` §1699's second half: "the counter sample proving the scene was at load".
+  // `15` §11.5's second half: "the counter sample proving the scene was at load".
   const json = resolve(PLAYTEST_EVIDENCE, "M4-stress-counters.json");
   writeFileSync(json, `${JSON.stringify(counters, null, 2)}\n`, "utf8");
 
@@ -438,7 +432,7 @@ async function runStress(page, consoleErrors) {
 }
 
 /**
- * The M4 `--fight` path (`15` §1698): a **30-second capture, unedited and
+ * The M4 `--fight` path (`15` §11.5): a **30-second capture, unedited and
  * continuous**, plus `M4-caps.json`.
  *
  * "Unedited and continuous" is the row's own constraint — it is what makes "in
@@ -453,7 +447,7 @@ async function runFight(page, context, consoleErrors) {
     timeout: 15000,
   });
 
-  // 15 §1698: a 30-second capture. Waited out in real time on purpose — the row
+  // 15 §11.5: a 30-second capture. Waited out in real time on purpose — the row
   // asks for 30 seconds of the fight, and the harness's rAF loop is what a human
   // would be watching. The counters are sampled at the midpoint and at the end so
   // the JSON states the load the clip was taken at rather than a value from one
@@ -493,11 +487,11 @@ async function runFight(page, context, consoleErrors) {
   if (size === 0) throw new Error(`feel: wrote a zero-byte webm at ${webm}`);
   // Playwright's raw capture is a scratch intermediate and the row names exactly
   // one file, so the scratch directory is removed rather than left beside the
-  // artifact as litter a reviewer would have to explain.
+  // artifact as litter that would need explaining.
   rmSync(resolve(PLAYTEST_EVIDENCE, ".video"), { recursive: true, force: true });
   const webmDuration = webmDurationS(webm);
 
-  // `15` §1698's second artifact: the entity/pool counts `13` §11.1 names,
+  // `15` §11.5's second artifact: the entity/pool counts `13` §11.1 names,
   // "proving the capture was taken at a stated load".
   //
   // The samples must be **strictly increasing**: `runTimeS` only ever advances
@@ -533,7 +527,7 @@ async function runFight(page, context, consoleErrors) {
     // The container's own stated length, decoded from the WebM's `Duration`
     // element. It exceeds `captureElapsedMs` by the encoder's tail flush after
     // the last frame (measured ~1.5 s), which is not fight footage — recording
-    // both is what lets a reviewer see that the *scene* ran for the 30 s the row
+    // both is what lets a reader see that the *scene* ran for the 30 s the row
     // names rather than having to trust the larger number or the smaller one.
     containerDurationS: webmDuration,
     samples,
@@ -564,7 +558,7 @@ async function main() {
   try {
     browser = await chromium.launch();
     if (kind === "fight") {
-      // `15` §1698 requires a continuous video, so the context is created with
+      // `15` §11.5 requires a continuous video, so the context is created with
       // video recording on and a viewport that matches the harness's own (1288 ×
       // 1500 would letterbox; the clip wants the fight, not the page furniture).
       context = await browser.newContext({

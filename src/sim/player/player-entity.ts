@@ -2,16 +2,10 @@
  * `sim/player/player-entity` — the player's **entity**, and the writer that
  * gives it a `Health` row from `R-7.11`'s base health.
  *
- * **The gap this closes (M6-CAPABILITY).** Before this module the tree had no
- * player entity at all. `sim/hash/store-construction.ts` classified `Player` and
- * `Transform` `owed` (*"entity system — no writer yet"*), every
- * `world.handles.alloc()` call site was a spawned enemy
- * (`sim/spawn/spawn-drain`) or a boss (`sim/systems/boss-start-system`), and the
- * player existed only as the `world.progression.playerX/Y/Z` position mirror —
- * **which carries no health**. Three consequences followed, each measured:
- * `R-7.8`'s death rule was unimplementable (no health to reach 0), nothing could
- * damage the player, and every `maxHealthPct` upgrade multiplied a base declared
- * nowhere.
+ * **Why it exists.** The player needs an entity identity of its own: the
+ * `world.progression.playerX/Y/Z` position mirror carries no health, so without
+ * a player entity `R-7.8`'s death rule has no health to reach 0, nothing can
+ * damage the player, and `maxHealthPct` upgrades have no base to multiply.
  *
  * **What this module owns, and what it deliberately does not.**
  *
@@ -67,7 +61,7 @@ import type { PlayerStore, PlayerRow } from "@/sim/combat";
  * Narrowing to what the writer actually touches is the fix the checker asks for
  * and it is also the better shape: this module has no business naming the whole
  * `World`. It is the same device `sim/session/run-termination`'s `RunWorld`
- * (`:147`) uses for the same reason, so the pattern is established rather than
+ *  uses for the same reason, so the pattern is established rather than
  * invented here. `World` satisfies this slice structurally, so `bootstrap` passes
  * its own object with no cast.
  */
@@ -84,7 +78,7 @@ export interface PlayerWorldSlice {
  * **Why this reads the store directly instead of importing `healthStoreFor`.**
  * That accessor lives in `sim/systems/health-system`, and `sim/player` importing
  * `sim/systems` while `sim/systems/registry` imports the system graph would give
- * the dependency graph a cycle of the `IR-8` class B3 hit. Reading
+ * the dependency graph an `IR-8`-class cycle. Reading
  * `stores.byName.get("Health")` is the pattern `sim/ai/enemy-attack-executor`,
  * `sim/session/run-termination` and `sim/spawn/spawn-drain` already use for
  * exactly this reason — the store's identity is its published name, and the
@@ -128,13 +122,12 @@ export const PLAYER_INITIAL_ROW: PlayerRow = {
  * that the store is populated they resolve.
  *
  * It exists so a *third* copy is not written for `boss-start-system` (the site
- * that used to pass `NULL_HANDLE`). The two older copies are left in place
- * deliberately: they are in `sim/ai` and `sim/session`, which may not import
- * `sim/player` without risking an `IR-8` cycle, and rewriting them is outside
- * this task's boundary. That is a **named, remaining duplication** — reported,
- * not hidden.
+ * that would otherwise pass `NULL_HANDLE`). The two older copies are left in
+ * place deliberately: they are in `sim/ai` and `sim/session`, which may not
+ * import `sim/player` without risking an `IR-8` cycle. That is a **named,
+ * remaining duplication**.
  *
- * **One player in the MVP** (`10` §16 S1/S5), so "the first row" is the whole
+ * **One player in the MVP** (`02` §4.4: "Exactly one live instance"), so "the first row" is the whole
  * answer and no iteration order decides anything: `forEachRow` walks ascending
  * slot index, and the player is allocated first, so it is the first row.
  */

@@ -1,33 +1,25 @@
 /**
  * `sim/systems/run-termination-system` — the registered `RunTerminationSystem`
  * (`01` R-1.11, R-1.12, R-7.8, R-1.14, R-1.16; `10` §3.2's `sim/systems` row,
- * §3.2's dependency allowance for `sim/stage`-style rows). M6 B3.
+ * §3.2's dependency allowance for `sim/stage`-style rows).
  *
- * **The defect this closes.** `run.outcome` had exactly one writer in the tree —
- * `src/sim/systems/stage-system.ts:551`, `sim.world.run.outcome = "won"` — and
- * nothing anywhere wrote `"lost"`:
- *
- *     $ grep -rn '"lost"' src/
- *     src/sim/systems/stage-system.ts:506   (a comment)
- *     src/sim/bootstrap.ts:119              (the type declaration)
- *     -> NO WRITER.
- *
- * `R-1.12` gives Survival **no victory state**: *"the run ends only on player
- * death or manual exit. There is no victory state."* With no `"lost"` writer, a
- * Survival run could not end at all — its gate fixture had no terminal state to
- * assert, and `M5-COMPLETION-CONTRACT.md:186` correctly refuses a fixture that
- * passes without reaching one.
+ * **Why it exists.** `StageSystem` writes `run.outcome = "won"` only through the
+ * final-boss kill; this system is the writer of `"lost"`. `R-1.12` gives Survival
+ * **no victory state**: *"the run ends only on player death or manual exit. There
+ * is no victory state."* Without a `"lost"` writer a Survival run could not end,
+ * and a fixture that passes without reaching a terminal state is correctly
+ * refused.
  *
  * **Why this file exists separately from `sim/session/run-termination`.** The
  * decision logic (the `R-7.8` death predicate, the `R-1.14` transition, the
- * `02` §8.2 emit) lives in `sim/session/run-termination`, which `10:420` gives a
+ * `02` §8.2 emit) lives in `sim/session/run-termination`, which `10` gives a
  * dependency set that does **not** include `sim/progression`. This file is the
  * composition root that may import both: it supplies `sim/progression`'s
  * `buildRunResult` as the injected {@link RunResultBuilder}, which is what keeps
  * `sim/session → sim/progression → sim/bootstrap → sim/session` from closing an
  * `IR-8` cycle.
  *
- * **This is the same split `sim/systems/stage-system` uses** — `10:341` gives
+ * **This is the same split `sim/systems/stage-system` uses** — `10` gives
  * that row `sim/stage` and `sim/spawn` as its dependencies, and it composes both
  * while `sim/stage` itself imports neither. A system file is where a cross-subtree
  * integration belongs (`AGENTS.md` §3: *"one file, one job"* — and the job here is
@@ -50,7 +42,7 @@
  * `CleanupSystem@1600` must stay the final row.
  *
  * **Why after `StageSystem@1350`.** `R-1.11(a)`'s victory is decided there
- * (`stage-system.ts:551`). This system reads `run.outcome` before deciding a death
+ * (`stage-system.ts`). This system reads `run.outcome` before deciding a death
  * is still relevant: if the final boss died on the same tick the player's death
  * lockout expired, the run already has its victory and a failure must not
  * overwrite it. Running after `StageSystem` makes that observation *this tick's*.
@@ -76,19 +68,13 @@
  * order consulted for a result. The scratch record is allocated once per run, on
  * `Sim`, so the hot path allocates nothing.
  *
- * ## The limitation this file used to report — superseded; the sibling owns the note
+ * ## Reachability
  *
- * The M6-B3-era claim that *"nothing in this tree damages the player and there is
- * no player entity"* is **superseded in full**, and the authoritative account of
- * why lives in the sibling module's own note (`sim/session/run-termination`'s
- * "measured limitation" section) — this file does not restate it. In short:
- * `bootstrapSim` now allocates the player at tick 0 (M6-CAPABILITY gave the run
- * a real `Player`-store entity with a `Health` row), and M7.5 Job 1 wired the
- * `R-11.10` melee damage→FSM bridge, so the death path this system composes
- * **does fire in a live run** — measured in
- * `docs/evidence/M7.5/JOB1-DRIVING-TEST.md` §3. The `PARTIAL` line in
- * `docs/plans/m6-evidence/08-B3-REPORT.md` §6 describes the tree as M6-B3
- * measured it and is kept for the record only.
+ * `bootstrapSim` allocates the player at tick 0 (a real `Player`-store entity
+ * with a `Health` row), and the `R-11.10` melee damage→FSM bridge lets enemies
+ * hit it, so the death path this system composes **fires in a live run**. The
+ * reachability account lives in `sim/session/run-termination`'s "Reachability"
+ * section.
  */
 
 import type { Sim } from "../bootstrap";

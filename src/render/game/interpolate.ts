@@ -122,7 +122,7 @@ interface Stage {
    * snapshot's own arrays are **reused across publishes** (double-buffered, `02`
    * §9.1), so retaining a reference to them would silently read the *next*
    * frame's data — the M4 `forEachRow` scratch-retention defect in a different
-   * guise (`M7-KICKOFF` §4B.1). Copying into our own buffer is the fix.
+   * guise. Copying into our own buffer is the fix.
    */
   prevLanes: Float32Array;
   prevCount: number;

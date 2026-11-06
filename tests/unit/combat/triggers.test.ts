@@ -1,5 +1,5 @@
 /**
- * `R-5.14` — on-hit / on-kill trigger ordering (task 33).
+ * `R-5.14` — on-hit / on-kill trigger ordering.
  *
  * The rule, verbatim (`01-core-rules.md` R-5.14): *"After every damage instance
  * the pipeline emits, strictly in this order: 1. `DamageDealt` (fires defender

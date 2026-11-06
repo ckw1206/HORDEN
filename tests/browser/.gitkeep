@@ -1,2 +1,0 @@
-# Browser (Playwright) tests (14-testing.md §8, §15). Empty at M0: the browser
-# suite is Task 8's, and runs via `pnpm run test:browser`, not vitest.

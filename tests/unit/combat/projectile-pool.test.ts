@@ -1,6 +1,6 @@
 /**
  * Pool round-trip and hot-path allocation tests for the projectile store and
- * zone pool (task 25 requirement 6 and 7; `14` §9, `AGENTS.md` §4).
+ * zone pool (requirement 6 and 7; `14` §9, `AGENTS.md` §4).
  *
  * **Round-trip non-vacuity (`14` §5, `15` §5).** Requirement 6 demands that
  * deleting each pool's `release` body makes its round-trip test fail — two runs,
@@ -10,7 +10,7 @@
  * the mutated source are pasted in the task report.
  *
  * **No hot-path allocation.** Demonstrated by **stable object identity** across
- * ticks (as T23 did for the spatial hash): the same record and the same `Vec3`
+ * ticks (as did for the spatial hash): the same record and the same `Vec3`
  * instance are handed back each tick, so the update path mutates in place rather
  * than allocating.
  */
@@ -81,7 +81,7 @@ describe("projectile pool round-trip (14 §9)", () => {
   });
 });
 
-describe("projectile store round-trip (14 §9, task 31)", () => {
+describe("projectile store round-trip (14 §9)", () => {
   it("14 §9: spawn → despawn → spawn returns the pool to its start count and reuses the same slot", () => {
     const store = new ProjectileStore(8);
     const start = store.liveCount;

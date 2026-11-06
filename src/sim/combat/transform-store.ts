@@ -4,23 +4,13 @@
  * collision, spatial-hash rebuild, and interpolation every tick; fixed 5
  * floats"*).
  *
- * **The gap this closes (`task-15` Seam 1).** `02` §4.4 declares 21 component
- * stores and `02` §7.4.1 marks `Transform` **`=hashed`** — *"`pos`, `rotY`"*,
- * with `prevPos`/`prevRotY` explicitly excluded as interpolation-only — and
- * `HASHED_FIELDS.Transform` already named those fields. But no `Transform` store
- * existed, so `sim/hash/store-construction.ts` classified it `owed` with the
- * reason *"entity system — no writer yet"*, and
- * `enemy-movement-system.ts:239` returns early without it. This is the same
- * migration `Enemy` (M6 B2) and `Player` (M6-CAPABILITY) already completed, and
- * this file follows both precedents: build the store, construct it in
- * `createM2ComponentStores`, flip the register entry, delete the `OWED_STORES`
- * row.
- *
- * **Seam 1 of three, and it is not sufficient alone.** With a working
- * `Transform` store injected into a live world the AI-record count is **still
- * 0**: `attachEnemy` (`sim/ai/enemy-movement-system`) has no production caller.
- * That was measured by counterfactual during M6 and is the reason
- * `M7-KICKOFF.md` §2 orders the seams. This file does not claim otherwise.
+ * **Why the store must exist.** `02` §4.4 declares 21 component stores and
+ * `02` §7.4.1 marks `Transform` **`=hashed`** — *"`pos`, `rotY`"*, with
+ * `prevPos`/`prevRotY` explicitly excluded as interpolation-only — and
+ * `HASHED_FIELDS.Transform` names those fields. The store is constructed in
+ * `createM2ComponentStores` and registered in `sim/hash/store-construction.ts`
+ * (same shape as `Enemy` and `Player`); `enemy-movement-system` returns early
+ * without it.
  *
  * ---
  *
@@ -29,46 +19,44 @@
  * `02` §4.4 names the row `(pos, prevPos, rotY, prevRotY)` and `pos` is a `Vec3`,
  * but a row cannot carry a nested object: `stateHash`'s `foldValue` **throws** on
  * one — *"cannot hash a nested object field — declare its sub-fields in the
- * manifest"* (`sim/hash/state-hash.ts:145`) — precisely so the digest can never
+ * manifest"* (`foldValue` in `sim/hash/state-hash.ts`) — precisely so the digest can never
  * depend on object-key order (`AGENTS.md` §4). (`Projectile` is the worked
  * example of the alternative: it keeps `Vec3` `position`/`velocity` objects and
  * is therefore classified `owed` with *"pos/vel are Vec3 from a Pool"*.)
  *
- * So the row is flat, and **the flat spelling is already fixed by code in the
- * tree, not chosen here.** Both consumers were authored in M4 and both read the
- * row by these names:
+ * So the row is flat, and **the flat spelling is fixed by its existing
+ * consumers.** Both read the row by these names:
  *
  * | Consumer | Names it reads/writes |
  * |---|---|
- * | `sim/ai/enemy-movement-system.ts:269,467,528` | `x`, `z` (read and **written**), `facingX`, `facingZ` (written) |
- * | `sim/snapshot/publish-render-snapshot.ts:381` | `x`, `y`, `z`, `rotY` |
+ * | `sim/ai/enemy-movement-system.ts` | `x`, `z` (read and **written**), `facingX`, `facingZ` (written) |
+ * | `sim/snapshot/publish-render-snapshot.ts` | `x`, `y`, `z`, `rotY` |
  *
  * The AI integration is the decisive one: it **writes** `x`/`z` back through
  * `transform.get(index)`. A store using any other spelling would leave the AI's
  * own movement writes on the floor — enemies would never move — and "fixing" it
- * by editing `sim/ai` would be changing an M4 consumer to suit a new store,
+ * by editing `sim/ai` would be changing a consumer to suit the store,
  * which `AGENTS.md` §1 forbids (the owner of a shared artifact is conformed to,
  * not the reverse). The names below are therefore the tree's existing contract.
  *
- * **`posX`/`posZ` are deliberately absent.** An earlier draft of this file used
- * them; the determinism suite caught it immediately, because
- * `rebuildSpatialHash` calls `transform.forEachRow` and read `row["x"]`.
+ * **`posX`/`posZ` are deliberately absent:** `rebuildSpatialHash` calls
+ * `transform.forEachRow` and reads `row["x"]`.
  *
  * ## Why `y` and `facingX`/`facingZ` exist, and why only some are hashed
  *
  * - `x`, `z` — the ground-plane position. `02` §4.4's *"fixed 5 floats"* is
  *   consistent with a ground-plane row, and every spatial query in `sim/ai`,
- *   `sim/spawn/placement` (`:145`, `:160`) and `sim/systems` reads `.x`/`.z`
+ *   `sim/spawn/placement` and `sim/systems` reads `.x`/`.z`
  *   only. Folded (`02` §7.4.1).
  * - `rotY` — facing rotation. Folded (`02` §7.4.1).
  * - `y` — vertical position, read by the snapshot. Ground-plane runs keep it at
- *   `0` (`placement.ts:145`). **Folded**: `R-2.9`'s kinematic capsule gives the
+ *   `0` (`sim/spawn/placement`). **Folded**: `R-2.9`'s kinematic capsule gives the
  *   player gravity, so `y` is real sim state whose divergence would change a
  *   future tick's collision, and `02` §7.4.1's `=hashed` reason for the store is
  *   *"drives movement, collision and targeting"*. Excluding a live position axis
  *   from the hash would let two runs diverge invisibly.
  * - `facingX`/`facingZ` — the `R-11.7` aggro/intent facing the AI mirrors for the
- *   renderer (`enemy-movement-system.ts:473`). **Not folded**: they are a
+ *   renderer (`sim/ai/enemy-movement-system`). **Not folded**: they are a
  *   projection of `EnemyAiRecord.intent.facing`, which the sim owns elsewhere; a
  *   derived mirror does not change a future tick, and folding it would hash the
  *   same state twice.
@@ -141,20 +129,12 @@ export class TransformStore {
    * Write back an integrated position without touching the interpolation buffer
    * — the AI's movement write (`R-11.8`).
    *
-   * **Why this method has to exist, and why the bug it fixes was invisible.**
-   * `SoAStore.get()` builds a **fresh copy** of the row on every call
-   * (`ecs/stores.ts:58`: `const row = {} as SoAFields<F>`), so a caller that
-   * mutates the returned object is writing into a throwaway. The AI did exactly
-   * that at `enemy-movement-system.ts:387` — `row["x"] = selfX + nextVX * DT_S` —
-   * so **every enemy's movement integration was discarded and no enemy ever
-   * moved**, while `record.intent` (held on the AI record, not the row) stayed
-   * correct and pointing at the player. Measured: `nearestEnemyDist` was frozen
-   * at 18.05 m at both 2,000 and 12,000 ticks, with `stuckSinceTick = 72` — the
-   * AI correctly *believed* it was stuck because it never actually moved.
-   *
-   * That is the M4 precedent's shape again: a store-mutation bug is invisible to
-   * the sim's own tests if nothing asserts that a transform actually *changed*,
-   * and obvious the moment you look at pixels or at two ticks' distance.
+   * **Why this method has to exist.** `SoAStore.get()` builds a **fresh copy**
+   * of the row on every call, so a caller that mutates the returned object is
+   * writing into a throwaway. Assigning `row["x"]` after `get()` would discard
+   * every enemy's movement integration (no enemy would move) while
+   * `record.intent`, held on the AI record, stayed correct. Such a bug is
+   * invisible to tests that do not assert a transform actually *changed*.
    *
    * `prevX`/`prevZ`/`prevRotY` are deliberately left alone: the AI integrates
    * position continuously, and `R-2.12`'s interpolation buffer is maintained by
@@ -219,21 +199,18 @@ export class TransformStore {
    * **rewritten and re-handed** for each row — do not retain it past the
    * callback.
    *
-   * **Required, not optional convenience.** Two M4 consumers already call it:
-   * `enemy-movement-system`'s `rebuildSpatialHash` (`:525`, which is also where
+   * **Required, not optional convenience.** Two consumers call it:
+   * `enemy-movement-system`'s `rebuildSpatialHash` (which is also where
    * `row["x"]` fixes this store's column names) and the snapshot publisher's
-   * `collectRows` (`:381`). Without it the `R-2.10` broad phase rebuild throws
+   * `collectRows`. Without it the `R-2.10` broad phase rebuild throws
    * `transform.forEachRow is not a function` on the first tick that has a
-   * transform row — measured, not hypothesised: this omission failed
-   * `tests/determinism/combat-state-hash.test.ts` before the method existed.
+   * transform row.
    *
-   * **The scratch-row hazard (`M7-KICKOFF` §4B.1, the M4 precedent).** `forEachRow`
-   * reuses one row object across the sweep. M4's snapshot publisher was rewritten
-   * after a reviewer found it **retained** that reused row, so all 251 entities
-   * took the last row's values — ~1,558 non-background pixels instead of ~210k.
-   * That bug is invisible to the sim's tests and obvious only in pixels. This
-   * method deliberately keeps `SoAStore.forEachRow`'s existing contract; callers
-   * must copy what they need.
+   * **The scratch-row hazard.** `forEachRow`
+   * reuses one row object across the sweep. A caller that **retains** the
+   * reused row makes every entity take the last row's values — a bug invisible to
+   * the sim's tests and obvious only in pixels. This method deliberately keeps `SoAStore.forEachRow`'s
+   * contract; callers must copy what they need.
    */
   forEachRow(fn: (index: number, row: TransformRow) => void): void {
     this.store.forEachRow(fn);
@@ -254,7 +231,7 @@ export class TransformStore {
    * values across, the renderer would interpolate between a stale pair and the
    * entity would visibly lag or jitter — the same invisible-in-the-sim,
    * obvious-in-pixels class as the `forEachRow` hazard above. Keeping the shift
-   * inside the store means a caller cannot forget it (`M7-KICKOFF` §7.5: *"can a
+   * inside the store means a caller cannot forget it (*"can a
    * caller still get this wrong by forgetting?"*).
    *
    * Writes through a reused scratch row — no per-call allocation (`AGENTS.md` §4:
@@ -296,18 +273,11 @@ export class TransformStore {
    * an unrelated position.
    */
   settle(index: number): void {
-    // **This was the same bug as `moveTo`'s, in this same file.** The first
-    // version read `const row = this.store.get(index)` and assigned
-    // `row.prevX = row.x` — but `SoAStore.get()` hands back a fresh copy
-    // (`ecs/stores.ts:58`), so the assignment was discarded and `settle` was a
-    // no-op. Found by a reviewer who grepped this file for the pattern rather than
-    // trusting that one fix had swept the class; measured with a working control,
-    // `prevX` stayed 10 where it should have become 99.
-    //
-    // The lesson is the one `moveTo`'s docstring states and this method then
-    // violated: reading a row and writing a row are *different operations*, and
-    // only `set` writes. A fix that repairs one instance of a general bug is a
-    // partial fix — so this is written against the scratch row, through `set`.
+    // Same constraint as `moveTo`'s: `SoAStore.get()` hands back a fresh copy, so
+    // `const row = this.store.get(index); row.prevX = row.x` would write to the
+    // copy and `settle` would be a no-op. Reading a row and writing a row are
+    // *different operations*, and only `set` writes — so this is written against
+    // the scratch row, through `set`.
     const previous = this.store.get(index);
     if (previous === undefined) return;
     const row = this.rowScratch;

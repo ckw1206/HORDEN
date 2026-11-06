@@ -1,6 +1,6 @@
 /**
  * `sim/hash/store-row-coverage` — the compile-time guard that a **declared store
- * row type** cannot gain a field without a `=hashed` decision (task 55, Fix 2).
+ * row type** cannot gain a field without a `=hashed` decision.
  *
  * **The hole.** `HASHED_FIELDS` (`02` §7.4.1's transcription) is a hand-written
  * list of field **names** per store, and `foldStore` reads the row by those names.
@@ -48,7 +48,7 @@ export const STORE_ROW_EXCLUSIONS = {
   // interpolate; they never feed a future tick.
   //
   // `facingX`/`facingZ`: the `R-11.7` intent facing the AI mirrors onto the row
-  // "for the renderer's read-only snapshot" (`enemy-movement-system.ts:470-474`).
+  // "for the renderer's read-only snapshot" (`enemy-movement-system.ts`).
   // The authoritative state is `EnemyAiRecord.intent.facing`, which the sim owns
   // and the fold already reaches; folding the mirror as well would hash the same
   // state twice and would make the digest depend on a rendering convenience.
@@ -107,7 +107,7 @@ export const SUMMON_ROW_FULLY_CLASSIFIED: RowFullyClassified<
 > = true;
 
 /**
- * M6-CAPABILITY: `Player`'s row is fully hashed. `02` §4.4 declares the row as
+ * `Player`'s row is fully hashed. `02` §4.4 declares the row as
  * `(controllerState, dashState, coyote, buffer)` and §7.4.1 lists exactly those
  * four as `=hashed` ("Player controller/dash state" — *"this is the state that,
  * if it diverged, would change a future tick"*). No exclusion is needed, and
@@ -125,7 +125,7 @@ export const PLAYER_ROW_FULLY_HASHED: RowFullyClassified<PlayerRow, PlayerHashed
  * invented here. `02` §7.4.1 was amended at M7 to record that.
  *
  * **An earlier version of this comment named `posX`/`posZ`.** Those columns never
- * existed; the real ones are `x`/`y`/`z`. Caught by the M7 closing review (F5).
+ * existed; the real ones are `x`/`y`/`z`.
  * The names matter here because this constant's whole job is to make an
  * unclassified column a compile error, so a comment that lists the wrong columns
  * describes a guard it does not actually mirror.

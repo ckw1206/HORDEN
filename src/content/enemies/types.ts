@@ -13,22 +13,21 @@
  * that owner (`11` §5.7 models `behaviours[]` as `{key, params}` records and
  * flattens attack/stat fields that `06` §2.1 groups). Per `AGENTS.md` §1 the
  * owner wins and the consumer conforms, so `06` §2.1's shape is what is declared
- * here. The divergence is reported as a doc conflict rather than silently
- * resolved by editing either document (this task's write scope is `src/`, not
- * `docs/`).
+ * here. The divergence is a doc conflict, not something to resolve by
+ * editing either document from `src/`.
  *
  * **Numbers live in `01`.** The `stats` block is typed here, but every *value*
  * it carries at M4 comes from `R-11.2`'s row for the archetype, declared exactly
  * once in `./archetype-stats.ts` and read from there by both the record and the
  * engine. Nothing in this file restates a rulebook number (`AGENTS.md` §1).
  *
- * **Units** follow `11` §4.3: `_s` seconds, `_m` metres, `_mps` m/s, `_mult`
+ * **Units** follow `11` §4 (11.4.3): `_s` seconds, `_m` metres, `_mps` m/s, `_mult`
  * dimensionless. The record never stores ticks — `secondsToTicks()` is applied
  * at load.
  *
  * This module is types only — no runtime value, no registry, no validator. The
- * load-time validator is a separate concern (`11` §2); this task ships the shape
- * and the records, then trusts them (`AGENTS.md` §4).
+ * load-time validator is a separate concern (`11` §2); the shape
+ * and the records are trusted once it has run (`AGENTS.md` §4).
  */
 
 import type { AbilityDefId, EnemyDefId } from "@/core/ids";
@@ -239,12 +238,12 @@ export interface EnemyFlags {
  * rather than restated per record.
  *
  * `tier` is `EnemyTier` **imported from `@/core/content-enums`**, never
- * re-declared (`11` §4.5, the owner of the placement rule: *"the sets that recur
+ * re-declared (`11` §4 (11.4.5), the owner of the placement rule: *"the sets that recur
  * across types are declared in `core/content-enums` (L0) and imported, never
  * re-declared"*).
  */
 export interface EnemyDef {
-  /** Stable snake_case identity, e.g. `"basic_crawler"` (`11` §4.1). */
+  /** Stable snake_case identity, e.g. `"basic_crawler"` (`11` §4 (11.4.1)). */
   readonly id: EnemyDefId;
   /** The original-IP, player-visible name (`06` §2.1). */
   readonly displayName: string;

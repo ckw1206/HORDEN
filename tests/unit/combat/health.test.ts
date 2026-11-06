@@ -1,6 +1,6 @@
 /**
  * Health model, regen, shields, invulnerability, death and pooling tests
- * (`R-7.1`–`R-7.7`, `R-7.10`, `R-8.2`; task 22). Every test name contains the
+ * (`R-7.1`–`R-7.7`, `R-7.10`, `R-8.2`). Every test name contains the
  * `R-*` it asserts (`15` §5's gate). Every assertion drives the real
  * implementation — a test that still passed with the body deleted would assert
  * nothing (`AGENTS.md` §4), so the guards are each shown to be load-bearing in
@@ -314,7 +314,7 @@ describe("R-7.6 death timing, pinned at both boundaries", () => {
 describe("R-7.6 the death-window boundary lives in health.ts, pinned directly", () => {
   // These exercise `isDying`/`deathWindowElapsed` *directly*, not through a
   // system. If only `CleanupSystem`'s call site were tested, the helpers could
-  // become a parallel copy of the rule again (the T22 defect) without a red
+  // become a parallel copy of the rule again (the defect) without a red
   // test: this block is what makes them the implementation rather than dead
   // code, and it fails if their boundaries drift by one tick.
   const atBoundary = (): HealthRecord => {

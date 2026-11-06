@@ -1,19 +1,18 @@
 /**
  * `tests/save/format/envelope.test.ts` — structural construct + parse of
- * `12-save.md` §4 (`12-save.md:355-369`).
+ * `12-save.md` §4 (`12-save.md`).
  *
- * Fresh expectations only: every assertion cites a line of `12-save.md` read
- * for this task. Both directions per AGENTS §6 — legal records must parse /
+ * Fresh expectations only: every assertion cites a line of `12-save.md`. Both directions per AGENTS §6 — legal records must parse /
  * construct, illegal records must fail, and the controls are built so a
  * correct and a buggy implementation cannot produce the same output.
  *
  * Not asserted here (deliberately): any canonical-encoding byte string and
  * any payload→hash equality — byte-level determinism of the payload belongs
  * to `canonical.test.ts` (the encoding was RULED 2026-11-04 as RFC 8785 /
- * JCS and is proven there; §4.2 `12-save.md:381`). The `integrity.value`
+ * JCS and is proven there; §4.2 `12-save.md`). The `integrity.value`
  * fixture below is a real FNV-1a-64 hex digest of a stand-in ASCII string so
  * the SHAPE is genuine; nothing claims that string is the canonical payload,
- * and parse never checks hashes anyway (§7.1 step 2, `12-save.md:826`).
+ * and parse never checks hashes anyway (§7.1 step 2, `12-save.md`).
  */
 
 import { describe, expect, it } from "vitest";
@@ -33,7 +32,7 @@ import type { ProfileDoc, SaveEnvelope } from "@/services/save/types";
  * fixtures                                                            *
  * ------------------------------------------------------------------ */
 
-/** §4.3 profile example's envelope meta (`12-save.md:396-404`) minus the
+/** §4.3 profile example's envelope meta (`12-save.md`) minus the
  * illustrative `integrity` hex, replaced with a REAL fnv1a64Hex render of a
  * stand-in ASCII string (see the file header). */
 const REAL_HEX_16 = fnv1a64Hex(
@@ -42,7 +41,7 @@ const REAL_HEX_16 = fnv1a64Hex(
 
 function validInit(): EnvelopeInit<ProfileDoc> {
   return {
-    saveVersion: "1.0", // §4.3 example profile (`12-save.md:396`)
+    saveVersion: "1.0", // §4.3 example profile (`12-save.md`)
     domainSchemas: {
       currency: "1.0",
       metaUpgrades: "1.0",
@@ -50,10 +49,10 @@ function validInit(): EnvelopeInit<ProfileDoc> {
       statistics: "1.0",
       progress: "1.0",
       achievements: "1.0",
-    }, // §4.3 (`12-save.md:397-400`): profile-only map, no `characters` key
-    contentVersion: "c7a1f0e2", // reference string, format owned by 11 (§6.1 :612)
-    createdAt: 1793000000000, // §4.3 (`12-save.md:402`)
-    updatedAt: 1793040000000, // §4.3 (`12-save.md:403`)
+    }, // §4.3 (`12-save.md`): profile-only map, no `characters` key
+    contentVersion: "c7a1f0e2", // reference string, format owned by 11 (§6.1)
+    createdAt: 1793000000000, // §4.3 (`12-save.md`)
+    updatedAt: 1793040000000, // §4.3 (`12-save.md`)
     integrity: { algo: "fnv1a64", value: REAL_HEX_16 },
     payload: defaultProfile(),
   };
@@ -75,7 +74,7 @@ function expectThrowsFor(init: unknown, path: string): void {
  * ------------------------------------------------------------------ */
 
 describe("constructEnvelope — legal current-shape records", () => {
-  it("builds the seven declared fields of §4 (12-save.md:357-368) and nothing else", () => {
+  it("builds the seven declared fields of §4 (12-save.md) and nothing else", () => {
     const envelope = constructEnvelope(validInit());
     expect(Object.keys(envelope).sort()).toEqual([
       "contentVersion",
@@ -89,7 +88,7 @@ describe("constructEnvelope — legal current-shape records", () => {
     expect(envelope).toEqual({ ...validInit() });
   });
 
-  it("copies only declared envelope fields — an extra key cannot reach the write (§7.4 :867, §5.2 :518)", () => {
+  it("copies only declared envelope fields — an extra key cannot reach the write (§7.4, §5.2)", () => {
     const polluted = { ...validInit(), futureEnvelopeField: "from a newer build" };
     const envelope = constructEnvelope(polluted as EnvelopeInit<ProfileDoc>);
     expect("futureEnvelopeField" in envelope).toBe(false);
@@ -119,12 +118,12 @@ describe("constructEnvelope — legal current-shape records", () => {
 });
 
 /* ------------------------------------------------------------------ *
- * 2. construct — illegal input fails, naming the field (§7.5 :889)    *
+ * 2. construct — illegal input fails, naming the field (§7.5)    *
  * ------------------------------------------------------------------ */
 
 describe("constructEnvelope — every declared field rejects illegal shapes", () => {
   const cases: ReadonlyArray<[path: string, patch: Record<string, unknown>]> = [
-    // saveVersion — "major.minor": two non-negative integers and a dot (§6.1 :616)
+    // saveVersion — "major.minor": two non-negative integers and a dot (§6.1)
     ["saveVersion", { saveVersion: "1" }],
     ["saveVersion", { saveVersion: "1.0.0" }],
     ["saveVersion", { saveVersion: "v1.0" }],
@@ -132,10 +131,10 @@ describe("constructEnvelope — every declared field rejects illegal shapes", ()
     ["saveVersion", { saveVersion: "1.x" }],
     ["saveVersion", { saveVersion: " 1.0" }],
     ["saveVersion", { saveVersion: 1.0 }], // the number, not the string
-    // saveVersion/§6.1 :616 in CANONICAL digit form — the coordinator's §8
+    // saveVersion/§6.1 in CANONICAL digit form — the coordinator's §8
     // ruling (2026-11-05). The chain walks `entry.from`/`to` by STRING
-    // equality (migrations/index.ts:155) while compareSaveVersions is numeric
-    // (:87-98), so a padded stamp authored here would make the build's own
+    // equality (migrations/index.ts) while compareSaveVersions is numeric
+    // so a padded stamp authored here would make the build's own
     // save a chain gap → F5 refuse-and-start-fresh.
     ["saveVersion", { saveVersion: "01.0" }],
     ["saveVersion", { saveVersion: "0.01" }],
@@ -144,7 +143,7 @@ describe("constructEnvelope — every declared field rejects illegal shapes", ()
     ["domainSchemas.currency", { domainSchemas: { currency: "01.0" } }],
     // REV-03 SUPPLEMENT (coordinator ruling, task-10): canonical DIGITS are
     // not enough — each component must also stay exact under `Number()`.
-    // `parseSaveVersion` (migrations/index.ts:71-75) reads both components
+    // `parseSaveVersion` (migrations/index.ts) reads both components
     // with Number() and `compareSaveVersions` orders by them, and past
     // 2^53-1 two DIFFERENT literals collapse to ONE double (measured:
     // Number("999999999999999999999999") === Number("999999999999999999999998")).
@@ -159,18 +158,18 @@ describe("constructEnvelope — every declared field rejects illegal shapes", ()
     // still be the wrong rule (AGENTS §6).
     ["saveVersion", { saveVersion: "9007199254740992.0" }], // 2^53 = MAX_SAFE_INTEGER + 1
     ["saveVersion", { saveVersion: "1.9007199254740992" }],
-    // domainSchemas — object of domain → major.minor (§4 :359, §6.1 :620)
+    // domainSchemas — object of domain → major.minor (§4, §6.1)
     ["domainSchemas", { domainSchemas: null }],
     ["domainSchemas", { domainSchemas: "currency=1.0" }],
     ["domainSchemas", { domainSchemas: ["1.0"] }],
     ["domainSchemas.currency", { domainSchemas: { currency: "1" } }],
     ["domainSchemas.currency", { domainSchemas: { currency: 1.0 } }],
     ["domainSchemas", { domainSchemas: { "": "1.0" } }],
-    // contentVersion — the reference string, never blank (§4.1 :375)
+    // contentVersion — the reference string, never blank (§4.1)
     ["contentVersion", { contentVersion: "" }],
     ["contentVersion", { contentVersion: 7 }],
     ["contentVersion", { contentVersion: null }],
-    // createdAt/updatedAt — integer epoch ms ≥ 0 (§4 :361-362)
+    // createdAt/updatedAt — integer epoch ms ≥ 0 (§4)
     ["createdAt", { createdAt: -1 }],
     ["createdAt", { createdAt: 1793000000000.5 }],
     ["createdAt", { createdAt: Number.NaN }],
@@ -178,7 +177,7 @@ describe("constructEnvelope — every declared field rejects illegal shapes", ()
     ["createdAt", { createdAt: "1793000000000" }],
     ["updatedAt", { updatedAt: -0.5 }],
     ["updatedAt", { updatedAt: null }],
-    // integrity — the { algo: "fnv1a64", value: 16-hex } pair (§4 :363-366)
+    // integrity — the { algo: "fnv1a64", value: 16-hex } pair (§4)
     ["integrity", { integrity: null }],
     ["integrity", { integrity: REAL_HEX_16 }],
     ["integrity.algo", { integrity: { algo: "fnv1a32", value: REAL_HEX_16 } }],
@@ -187,9 +186,9 @@ describe("constructEnvelope — every declared field rejects illegal shapes", ()
     ["integrity.value", { integrity: { algo: "fnv1a64", value: "abc" } }],
     ["integrity.value", { integrity: { algo: "fnv1a64", value: REAL_HEX_16 + "00" } }],
     // REV-02: the build must only author what `fnv1a64Hex` can render. An
-    // uppercase digest is the right SHAPE (§4 :365, parse-tolerant) but can
+    // uppercase digest is the right SHAPE (§4, parse-tolerant) but can
     // never be reproduced by the render the loader recomputes with
-    // (§7.1 step 2 :826), so it would be a guaranteed false F2 on a healthy
+    // (§7.1 step 2), so it would be a guaranteed false F2 on a healthy
     // save. Loud here, recoverable there.
     ["integrity.value", { integrity: { algo: "fnv1a64", value: REAL_HEX_16.toUpperCase() } }],
     ["integrity.value", { integrity: { algo: "fnv1a64", value: "08985907B541D342" } }],
@@ -198,7 +197,7 @@ describe("constructEnvelope — every declared field rejects illegal shapes", ()
     ["createdAt", { createdAt: 2 ** 53 }],
     ["createdAt", { createdAt: 2 ** 60 }],
     ["updatedAt", { updatedAt: 2 ** 53 }],
-    // payload — the domain document object (§4 :367; §7.4 :874)
+    // payload — the domain document object (§4; §7.4)
     ["payload", { payload: null }],
     ["payload", { payload: [] }],
     ["payload", { payload: "profile?" }],
@@ -212,7 +211,7 @@ describe("constructEnvelope — every declared field rejects illegal shapes", ()
 
 /* ------------------------------------------------------------------ *
  * 2b. The construct/parse asymmetry, pinned in BOTH directions         *
- *     (§7.4 :882 — "construct loud, save recoverable"; §8 rulings)     *
+ *     (§7.4 — "construct loud, save recoverable"; §8 rulings)     *
  * ------------------------------------------------------------------ */
 
 describe("construct is stricter than parse — deliberately, on all three axes", () => {
@@ -225,7 +224,7 @@ describe("construct is stricter than parse — deliberately, on all three axes",
       constructEnvelope({ ...validInit(), integrity: { algo: "fnv1a64", value: upper } }),
     ).toThrow(/integrity\.value/);
     // The same value stays decodable as stored data — repaired/classified by
-    // the pipeline, never dropped at decode (parse helper unchanged, :882).
+    // the pipeline, never dropped at decode (parse helper unchanged).
     const outcome = parseJsonRoundTrip({
       ...validInit(),
       integrity: { algo: "fnv1a64", value: upper },
@@ -246,14 +245,14 @@ describe("construct is stricter than parse — deliberately, on all three axes",
         /saveVersion/,
       );
       // Parse keeps the permissive `\d+\.\d+` reading for historical records
-      // (§6.5 :667-683; S6.3.3 :645 — a step may not assume fields the 1.0
+      // (§6.5; S6.3.3 — a step may not assume fields the 1.0
       // schema did not require), and copies the stamp UN-normalised.
       const outcome = parseJsonRoundTrip({ ...validInit(), saveVersion: padded });
       expect(outcome.ok, `parse must still accept ${JSON.stringify(padded)}`).toBe(true);
       if (outcome.ok) expect(outcome.envelope.saveVersion).toBe(padded);
     }
     // Same rule for a per-domain stamp: the chain compares those by string too
-    // (`12-save.md:620` — "This rule applies identically to saveVersion and to
+    // (`12-save.md` — "This rule applies identically to saveVersion and to
     // content schemaVersion").
     expect(() =>
       constructEnvelope({ ...validInit(), domainSchemas: { currency: "01.0" } }),
@@ -273,7 +272,7 @@ describe("construct is stricter than parse — deliberately, on all three axes",
     expect(hugeA).not.toBe(hugeB);
     expect(Number(hugeA.split(".")[0])).toBe(Number(hugeB.split(".")[0]));
     expect(Number.isSafeInteger(Number(hugeA.split(".")[0]))).toBe(false);
-    // Write side: refused, naming the field and the reason (§7.5 :889 spirit;
+    // Write side: refused, naming the field and the reason (§7.5 spirit;
     // the both-components × both-fields enumeration is in the illegal table).
     expect(() => constructEnvelope({ ...validInit(), saveVersion: hugeA })).toThrow(
       /saveVersion: expected major\/minor within Number\.MAX_SAFE_INTEGER/,
@@ -282,7 +281,7 @@ describe("construct is stricter than parse — deliberately, on all three axes",
       /domainSchemas\.currency/,
     );
     // Read side: the SAME literal still decodes, UN-normalised — parse does
-    // not inherit the numeric bound (§7.4 :882; S6.3.3, `12-save.md:645`).
+    // not inherit the numeric bound (§7.4; S6.3.3, `12-save.md`).
     const parsedHuge = parseJsonRoundTrip({ ...validInit(), saveVersion: hugeA });
     expect(parsedHuge.ok, "parse must not inherit the safe-integer bound").toBe(true);
     if (parsedHuge.ok) expect(parsedHuge.envelope.saveVersion).toBe(hugeA);
@@ -304,7 +303,7 @@ describe("construct is stricter than parse — deliberately, on all three axes",
     expect(Number.isSafeInteger(unsafe)).toBe(false);
     expect(() => constructEnvelope({ ...validInit(), createdAt: unsafe })).toThrow(/createdAt/);
     expect(() => constructEnvelope({ ...validInit(), updatedAt: unsafe })).toThrow(/updatedAt/);
-    // A stored record is user data: repaired, never thrown (§7.4 :882).
+    // A stored record is user data: repaired, never thrown (§7.4).
     const outcome = parseJsonRoundTrip({ ...validInit(), createdAt: unsafe });
     expect(outcome.ok).toBe(true);
     if (outcome.ok) expect(outcome.envelope.createdAt).toBe(unsafe);
@@ -316,7 +315,7 @@ describe("construct is stricter than parse — deliberately, on all three axes",
 });
 
 /* ------------------------------------------------------------------ *
- * 3. parse — never throws on garbage (§7.4 :882); typed outcome only  *
+ * 3. parse — never throws on garbage (§7.4); typed outcome only  *
  * ------------------------------------------------------------------ */
 
 describe("parseEnvelope — recoverable on any garbage input, never a throw", () => {
@@ -364,7 +363,7 @@ describe("parseEnvelope — recoverable on any garbage input, never a throw", ()
     } catch (error) {
       thrown = error;
     }
-    expect(thrown, "parseEnvelope must never throw (12-save.md:882)").toBeUndefined();
+    expect(thrown, "parseEnvelope must never throw (12-save.md)").toBeUndefined();
     if (outcome === undefined) throw new Error("parseEnvelope returned nothing without throwing");
     expect(outcome.ok).toBe(false);
     if (outcome.ok) return;
@@ -375,7 +374,7 @@ describe("parseEnvelope — recoverable on any garbage input, never a throw", ()
     // Contrast control inside the same suite: the hostile proxy throws when
     // accessed OUTSIDE parse. Inside parse it is typed by the STRUCTURAL
     // branches — hasOwn() resolves against the trap-less empty target and
-    // answers false for every field (envelope.ts:386), so the required-field
+    // answers false for every field (envelope.ts), so the required-field
     // return fires before any GET and the trap never runs; this case does
     // NOT pin the outer catch-all. Measured (task-14, 2026-11-05): deleting
     // only the outer catch leaves this suite green. The catch-all's own pin
@@ -391,7 +390,7 @@ describe("parseEnvelope — recoverable on any garbage input, never a throw", ()
 });
 
 /* ------------------------------------------------------------------ *
- * 4. parse — required-field enumeration (§7.1 step 2 :826; §7.4 :874)  *
+ * 4. parse — required-field enumeration (§7.1 step 2; §7.4)  *
  * ------------------------------------------------------------------ */
 
 function parseJsonRoundTrip(input: unknown): EnvelopeParseOutcome<ProfileDoc> {
@@ -426,7 +425,7 @@ describe("parseEnvelope — required decode fields, enumerated one at a time", (
     expect(outcome.failures.map((failure) => failure.path)).toContain(path);
   });
 
-  it("collects ALL structural failures in one pass (§7.1 step 5 spirit, 12-save.md:829)", () => {
+  it("collects ALL structural failures in one pass (§7.1 step 5 spirit, 12-save.md)", () => {
     const outcome = parseJsonRoundTrip({
       ...validInit(),
       saveVersion: "1",
@@ -442,7 +441,7 @@ describe("parseEnvelope — required decode fields, enumerated one at a time", (
     expect(paths.length).toBeGreaterThanOrEqual(3);
   });
 
-  it("historical 1.0 records WITHOUT domainSchemas/createdAt still decode (§6.5 :667-683; step back-fills, :715)", () => {
+  it("historical 1.0 records WITHOUT domainSchemas/createdAt still decode (§6.5; step back-fills)", () => {
     const literal10 = {
       saveVersion: "1.0",
       contentVersion: "c7a1f0e2",
@@ -459,12 +458,12 @@ describe("parseEnvelope — required decode fields, enumerated one at a time", (
     expect(outcome.envelope.domainSchemas).toBeUndefined();
     expect(outcome.envelope.createdAt).toBeUndefined();
     // The payload is NOT per-field repaired here — that is §7.1 steps 5-6
-    // (12-save.md:829-830). The legacy booleans must survive the parse:
+    // (12-save.md). The legacy booleans must survive the parse:
     expect(outcome.envelope.payload.unlocks).toEqual({
       emberlingUnlocked: true,
       aquafinUnlocked: true,
       thornbackUnlocked: false,
-    } as never); // the legacy booleans: not this layer's schema (§7.1 :829-830)
+    } as never); // the legacy booleans: not this layer's schema (§7.1)
   });
 });
 
@@ -472,7 +471,7 @@ describe("parseEnvelope — required decode fields, enumerated one at a time", (
  * 5. parse — optional-when-present fields, validated when present     *
  * ------------------------------------------------------------------ */
 
-describe("parseEnvelope — the four historically-optional fields (§6.5 :667-683)", () => {
+describe("parseEnvelope — the four historically-optional fields (§6.5)", () => {
   const optionalCases: ReadonlyArray<[path: string, patch: Record<string, unknown>]> = [
     ["domainSchemas", { domainSchemas: 5 }],
     ["domainSchemas.currency", { domainSchemas: { currency: "1.0.0" } }],
@@ -495,7 +494,7 @@ describe("parseEnvelope — the four historically-optional fields (§6.5 :667-68
     },
   );
 
-  it("ABSENT is legal for each of the four (the chain must receive them, S6.3.3 :645)", () => {
+  it("ABSENT is legal for each of the four (the chain must receive them, S6.3.3)", () => {
     const input: Record<string, unknown> = { ...validInit() };
     delete input.domainSchemas;
     delete input.contentVersion;
@@ -535,15 +534,15 @@ describe("parseEnvelope — encode→decode round-trip and byte stability", () =
     if (!a.ok || !b.ok) return;
     expect(a.envelope).toEqual(b.envelope);
     // The ENVELOPE's own field order is insertion-order-free: parse copies the
-    // §4 fields in a fixed order (12-save.md:357-368), so a stored record's
+    // §4 fields in a fixed order (12-save.md), so a stored record's
     // key order cannot leak into the envelope structure.
     expect(Object.keys(a.envelope)).toEqual(Object.keys(b.envelope));
     // Deliberately NOT asserted: ONE byte string for the two payloads.
     // Byte-level key-order independence of a serialization is the CANONICAL
-    // encoding's property (§4.2 :381) — owned by `canonical.ts` (ruled: RFC
+    // encoding's property (§4.2) — owned by `canonical.ts` (ruled: RFC
     // 8785 / JCS) and PROVEN in `canonical.test.ts`. Parse itself preserves
-    // payload/map content verbatim (S6.3.3 :645 forbids a step assuming
-    // absent-field shapes; §7.4 :868 "unknown fields preserved verbatim"
+    // payload/map content verbatim (S6.3.3 forbids a step assuming
+    // absent-field shapes; §7.4 "unknown fields preserved verbatim"
     // spirit) — which the control assertion below pins:
     expect(JSON.stringify(a.envelope.payload)).not.toBe(JSON.stringify(b.envelope.payload));
   });
@@ -557,7 +556,7 @@ describe("parseEnvelope — encode→decode round-trip and byte stability", () =
     expect(JSON.stringify(first.envelope)).toBe(JSON.stringify(second.envelope));
   });
 
-  it("parse does NOT verify the checksum — payload mismatch still parses (§4.2 :388; §7.1 step 2 :826)", () => {
+  it("parse does NOT verify the checksum — payload mismatch still parses (§4.2; §7.1 step 2)", () => {
     const outcome = parseEnvelope<ProfileDoc>({
       ...validInit(),
       integrity: { algo: "fnv1a64", value: "0000000000000000" },
@@ -570,7 +569,7 @@ describe("parseEnvelope — encode→decode round-trip and byte stability", () =
     // conflating parse with verification would double-classify F2.
   });
 
-  it("unknown ENVELOPE fields are ignored, never copied (§7.4 :866)", () => {
+  it("unknown ENVELOPE fields are ignored, never copied (§7.4)", () => {
     const outcome = parseJsonRoundTrip({
       ...validInit(),
       futureEnvelopeField: { nested: true },
@@ -594,24 +593,24 @@ describe("parseEnvelope — encode→decode round-trip and byte stability", () =
  * 7. parse — THROWING-GETTER host objects: the outer catch-all's pin  *
  * ------------------------------------------------------------------ */
 
-describe("parseEnvelope — own-key throwing getters reach the outer catch-all (R2-F-1)", () => {
+describe("parseEnvelope — own-key throwing getters reach the outer catch-all", () => {
   // Why this fixture class exists: every hostile input in the suites above
   // is typed BEFORE any own-key GET runs — garbage text dies in the inner
-  // JSON catch (envelope.ts:366-375), non-objects die at asRecord (:377-383),
+  // JSON catch (envelope.ts), non-objects die at asRecord,
   // and the hostile Proxy has no own keys, so hasOwn() answers false
-  // (envelope.ts:386) and the required-field return fires before a trap can.
+  // (envelope.ts) and the required-field return fires before a trap can.
   // Measured (task-14, 2026-11-05): deleting ONLY the outer catch of
   // parseEnvelope left all 212 format tests green — the catch was unpinned.
   // An own key whose GETTER THROWS is the smallest input whose read executes
   // hostile code INSIDE the probing: hasOwn true, then the saveVersion read
-  // (envelope.ts:389) runs it. parseEnvelope must still return the typed
+  // (envelope.ts) runs it. parseEnvelope must still return the typed
   // failure and NEVER throw — "a save validation failure is repaired, never
-  // thrown" (`12-save.md:882`).
+  // thrown" (`12-save.md`).
   //
   // Measured probe order (own-accessor host, throwaway vitest run, same day):
   // saveVersion → integrity → payload → domainSchemas → contentVersion →
   // createdAt → updatedAt, then the three required fields are read AGAIN
-  // while building the success envelope (:503-509). The first throw aborts
+  // while building the success envelope. The first throw aborts
   // collection into the outer catch, so each case below names its own trap.
 
   function hostileHost(key: string, tag: string): Record<string, unknown> {
@@ -638,7 +637,7 @@ describe("parseEnvelope — own-key throwing getters reach the outer catch-all (
     } catch (error) {
       thrown = error;
     }
-    expect(thrown, `parseEnvelope must never throw for ${tag} (12-save.md:882)`).toBeUndefined();
+    expect(thrown, `parseEnvelope must never throw for ${tag} (12-save.md)`).toBeUndefined();
     if (outcome === undefined) throw new Error("parseEnvelope returned nothing without throwing");
     expect(outcome.ok).toBe(false);
     if (outcome.ok) return; // type narrowing; never reached
@@ -654,8 +653,8 @@ describe("parseEnvelope — own-key throwing getters reach the outer catch-all (
   });
 
   it("later-probed required field (payload): earlier probes pass, then the getter throws", () => {
-    // Measured order: saveVersion passes (:389), integrity passes (:399),
-    // THEN payload's getter throws (:419) — the catch covers probes beyond
+    // Measured order: saveVersion passes, integrity passes,
+    // THEN payload's getter throws — the catch covers probes beyond
     // the first field, not just its entry line.
     expectRecovered("payload", hostileHost("payload", "payload"));
   });

@@ -1,15 +1,13 @@
 /**
- * `tests/unit/sim/hash/run-state-coverage` — task 54's **widened check** for the
- * side-channel defect class (T48 progression, T49 slots, T50 summon, and task 51's
- * regression, which added `modifiers`/`appliedSelections`/`nextModifierId` to
- * `RunProgression` and left them unfolded — the fourth instance, introduced by the
- * fix for the first).
+ * `tests/unit/sim/hash/run-state-coverage` — the **widened check** for the
+ * side-channel defect class (progression, slots and summon state held where the
+ * hash cannot see them, or fields added to `RunProgression` and left unfolded).
  *
- * **What T50's check did not cover.** `hashed-reachability` and the `World`-member
+ * **What the store-level check does not cover.** `hashed-reachability` and the `World`-member
  * enumeration in `state-hash.test.ts` police *stores* and *`World` members*. They
  * said nothing about the **fields of a `World`-resident row**: `RunProgression`
  * (`world.progression`) and `AbilitySlots` (`world.slots`). A field added to either
- * by a later task was a silent hash blind spot. This file closes that gap.
+ * would be a silent hash blind spot. This file closes that gap.
  *
  * **The check, in its strongest available form — a compile error, with a runtime
  * mirror.** `RUN_PROGRESSION_PLACEMENT` and `ABILITY_SLOTS_PLACEMENT`
@@ -192,7 +190,7 @@ const REQUIRED_ABILITY_SLOTS_KEYS: readonly string[] = (
   Object.keys(ABILITY_SLOTS_PLACEMENT) as Array<keyof typeof ABILITY_SLOTS_PLACEMENT>
 ).filter((field) => ABILITY_SLOTS_PLACEMENT[field].hashed);
 
-describe("sim/hash: world-resident rows are exhaustively classified (task 54)", () => {
+describe("sim/hash: world-resident rows are exhaustively classified", () => {
   it("classifies every RunProgression field, none unclassified — an unclassified field is a blind spot", () => {
     // The `satisfies Record<keyof RunProgression, …>` makes a *new* field a
     // compile error; this runtime check makes the same omission a loud failure, so
@@ -237,16 +235,15 @@ describe("sim/hash: world-resident rows are exhaustively classified (task 54)", 
     }
   });
 
-  it("the task-51 fields are classified hashed (the regression this closes)", () => {
-    // The four-instance defect: task 51 added these and the hash could not see
-    // them. If any were re-classified excluded, this names it.
+  it("modifiers/appliedSelections/nextModifierId are classified hashed", () => {
+    // The hash must see these. If any were re-classified excluded, this names it.
     expect(RUN_PROGRESSION_PLACEMENT.modifiers.hashed).toBe(true);
     expect(RUN_PROGRESSION_PLACEMENT.appliedSelections.hashed).toBe(true);
     expect(RUN_PROGRESSION_PLACEMENT.nextModifierId.hashed).toBe(true);
   });
 });
 
-describe("sim/hash: every field classified =hashed in a world-resident row is folded (task 54)", () => {
+describe("sim/hash: every field classified =hashed in a world-resident row is folded", () => {
   it("every hashed RunProgression field has a mutation proving the hash sees it", () => {
     const missing = REQUIRED_RUN_PROGRESSION_KEYS.filter(
       (key) => RUN_PROGRESSION_MUTATIONS[key] === undefined,

@@ -3,9 +3,9 @@
  * guard on the boss-bridge write (`M7.5-fix-a`).
  *
  * **The defect.** `DamageSystem` writes the target's `Health` row under
- * `record !== undefined` (damage-system.ts `:202`), but — before this change —
+ * `record !== undefined` (damage-system.ts), but — before this change —
  * called `recordBossDamage(encounter, instance)` on `encounter !== undefined`
- * **alone** (`:207`). An instance aimed at a bound encounter whose `Health` row
+ * **alone** . An instance aimed at a bound encounter whose `Health` row
  * was gone could therefore move `encounter.fsm.health` with no damage applied to
  * any row: the two halves of "the FSM's HP and the health row move by the same
  * amount" became unconditional and conditional, in opposite directions.

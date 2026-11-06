@@ -1,13 +1,13 @@
 /**
  * `spawn-drain` — the drain step that realises `SpawnSystem`'s request buffer as
- * entities, and the `R-11.14` counter derived from the store it writes (M6 B2).
+ * entities, and the `R-11.14` counter derived from the store it writes.
  *
- * **The defect these tests exist to catch.** Before the drain,
- * `stepSpawnDirector` filled `SpawnRequestBuffer` and **nothing consumed it**:
- * `bossEncountersFor(world)` returned `[]` in every run and both `R-11.14` guard
- * inputs were hard-coded `0`, so the cap could never fire. A test that drove the
- * director directly passed throughout, because the arithmetic was never the broken
- * part — the *drain* was missing. Every test here therefore drives
+ * **What these tests exist to catch.** Without the drain,
+ * `stepSpawnDirector` fills `SpawnRequestBuffer` and **nothing consumes it**:
+ * `bossEncountersFor(world)` would return `[]` in every run and both `R-11.14`
+ * guard inputs would be `0`, so the cap could never fire. A test that drives the
+ * director directly passes regardless, because the arithmetic is not the part
+ * at risk — the *drain* is. Every test here therefore drives
  * **`stepSimulation`**, the only live per-tick harness.
  *
  * **Both directions, per `AGENTS.md` §6.** The consumption test asserts the buffer
@@ -57,11 +57,10 @@ function enemyCount(harness: SimHarness): number {
   return count;
 }
 
-describe("M6 B2 — the spawn drain realises requests as entities", () => {
+describe("the spawn drain realises requests as entities", () => {
   it("the Enemy store exists in a live world and exposes the fold surface", () => {
-    // `02` §4.4 declares the store and §7.4.1 marks it `=hashed`. Before B2 the
-    // register classified it `owed` with "no writer yet (R-11.14 unreachable,
-    // F2)"; this asserts the migration actually happened rather than only being
+    // `02` §4.4 declares the store and §7.4.1 marks it `=hashed`. The register
+    // classifies it `built`; this asserts the store is actually constructed rather than only being
     // written down. The `{ slots(), get() }` pair is what `asHashableStore`
     // (and `tests/determinism/combat-state-hash.test.ts`) requires of a `built`
     // store, so its absence would make STORE_STATUS a false claim.
@@ -180,9 +179,8 @@ describe("M6 B2 — the spawn drain realises requests as entities", () => {
     // population sitting at exactly the cap is what shows the clamp is a
     // consequence of the cap rather than of an inert director.
     const h = liveSim();
-    // Fixture condition (fix round, 11-04; S2-F2's family — see the note in
-    // `tests/unit/sim/stage-wiring.test.ts`'s `keepStageWindowAlive`): since
-    // M7.5 Job 1 wired the player entity, a zero-tape run dies at the measured
+    // Fixture condition (see the note in
+    // `tests/unit/sim/stage-wiring.test.ts`'s `keepStageWindowAlive`): a zero-tape run dies at the measured
     // death deadline (~tick 4408, terminal at 4480 after `R-7.8`'s lockout),
     // and from `RUN_RESULTS` `R-14.3`'s mask freezes the spawn systems — the
     // population this window measures stops at 78 on its way to the cap. The
@@ -204,9 +202,9 @@ describe("M6 B2 — the spawn drain realises requests as entities", () => {
 
   // --- task-15 Seam 2: the refusal paths must still refuse (`AGENTS.md` §6). ---
   //
-  // Seam 2 added two side effects to the per-request body, which used to end at
-  // the `Health` row: a `Transform` row and an `attachEnemy` call. A refusal that
-  // still wrote either would be a worse defect than the seam it closed — an
+  // The per-request body has two side effects beyond the `Health` row: a
+  // `Transform` row and an `attachEnemy` call. A refusal that
+  // still wrote either would be a worse defect than the one the seam closes — an
   // entity that does not exist leaving an AI record, or a position, behind.
   // These assert the refusals did NOT acquire those side effects.
 

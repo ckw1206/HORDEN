@@ -1,9 +1,9 @@
 /**
- * T3 settings (§10) through the service: the §8.2 `:929` debounce window is
+ * T3 settings (§10) through the service: the §8.2 debounce window is
  * OBSERVED (fake timers advancing the real 400 ms — three rapid slider moves
- * produce exactly ONE write of the LAST value), the `:930` flush path is
+ * produce exactly ONE write of the LAST value), the flush path is
  * immediate and does not double-write when the timer later fires, and —
- * §10.2 `:1037-:1041` — every settings failure ends at `defaultSettings()`
+ * §10.2 — every settings failure ends at `defaultSettings()`
  * while the PROFILE store is never touched (separate records: the separation
  * is proven by a store-level write counter, not by the code path).
  */
@@ -18,7 +18,7 @@ function quietService(): SaveService {
   return new SaveService({ log: () => undefined });
 }
 
-describe("debounce — §8.2 :929 one write per window, LAST value wins", () => {
+describe("debounce — §8.2 one write per window, LAST value wins", () => {
   beforeEach(() => {
     freshIndexedDb();
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
@@ -32,7 +32,7 @@ describe("debounce — §8.2 :929 one write per window, LAST value wins", () => 
       const p1 = service.saveSettings({ ...defaultSettings(), camSensitivity: 0.2 });
       const p2 = service.saveSettings({ ...defaultSettings(), camSensitivity: 0.5 });
       vi.advanceTimersByTime(SETTINGS_DEBOUNCE_MS - 1);
-      // REV3-02 — the mid-window count is only a claim once microtasks have
+      // the mid-window count is only a claim once microtasks have
       // drained: the old synchronous read counted 0 even with the debounce
       // deleted (an immediate flush still needs its microtask chain to
       // reach the spy — the assertion was VACUOUS: it could not fail). The
@@ -57,7 +57,7 @@ describe("debounce — §8.2 :929 one write per window, LAST value wins", () => 
     }
   });
 
-  it("flushSettings (run start / page hide, :930): immediate single write; the later timer does NOT write twice", async () => {
+  it("flushSettings (run start / page hide): immediate single write; the later timer does NOT write twice", async () => {
     const service = quietService();
     await service.loadSettings();
     const spy = installWriteSpy();
@@ -137,7 +137,7 @@ describe("settings failure classes — end at defaultSettings(), profile untouch
   });
 });
 
-describe("REV3-05 — failed settings write: cache never ahead of disk (§8.4 :955, §10.2 per-record)", () => {
+describe("failed settings write: cache never ahead of disk (§8.4, §10.2 per-record)", () => {
   beforeEach(() => {
     freshIndexedDb();
   });
@@ -151,13 +151,13 @@ describe("REV3-05 — failed settings write: cache never ahead of disk (§8.4 :9
     try {
       spy.throwNextPutTo("settings");
       const p = service.saveSettings({ ...defaultSettings(), camSensitivity: 0.3 });
-      // §8.4 `:955` "propagates the failure to its caller": measured pre-fix
-      // the flush resolved and only the deferred carried the error — a
-      // `pagehide` caller (`:930`) never saw it. Both halves owned here:
+      // §8.4 "propagates the failure to its caller": an earlier version's
+      // flush resolved and only the deferred carried the error — a
+      // `pagehide` caller never saw it. Both halves owned here:
       await expect(service.flushSettings()).rejects.toThrow("forced-write-failure(test)");
       await expect(p).rejects.toThrow("forced-write-failure(test)"); // the coalesced T3 caller
 
-      // "does not leave the cache ahead of the disk": measured pre-fix, the
+      // "does not leave the cache ahead of the disk": an earlier version's
       // cache carried 0.3 forever — the read path served bytes no store
       // ever held, and a later `flushSettings()` found nothing pending
       // (measured: 0 extra writes). Rollback is to the last committed value.

@@ -2,14 +2,12 @@
  * `sim/combat/enemy-store` — the `Enemy` component store (`02` §4.4's `Enemy` row,
  * SoA: *"Nullable row on many entities, swept by AI/spawn/cull; small fixed set"*).
  *
- * **The gap this closes (B2 / F2).** `02` §4.4 declares 21 component stores and
+ * **Why the store must exist.** `02` §4.4 declares 21 component stores and
  * `02` §7.4.1 marks `Enemy` **`=hashed`** — *"All four are read by AI, targeting
- * and cull on future ticks"* — but no `Enemy` store existed. `HASH_STORE_ORDER`
- * merely **named** it, `targeting-system.ts:118` read it as a defensive
- * `undefined`, and `sim/hash/store-construction.ts:109` classified it `owed` with
- * the reason *"entity system — no writer yet (R-11.14 unreachable, F2)"*. That is
- * M4-handoff §5.3's dominant finding class: **a name in a manifest is not a
- * declaration site.**
+ * and cull on future ticks"*. `HASH_STORE_ORDER` merely **names** a store, and
+ * **a name in a manifest is not a declaration site**: the store is constructed
+ * in `createM2ComponentStores` and registered in
+ * `sim/hash/store-construction.ts`.
  *
  * **Why the store is here and not in `sim/spawn`.** The store's *shape* is owned
  * by `02` §4.4 and its keying by `sim/ecs`; its *writer* is the spawn drain
@@ -20,7 +18,7 @@
  * The reverse placement would make `sim/combat`'s store set import `sim/spawn`.
  *
  * **Which fields, and why exactly these four.** `HASHED_FIELDS.Enemy`
- * (`sim/hash/hashed-fields.ts:64`) names `archetypeId`, `faction`,
+ * (`sim/hash/hashed-fields.ts`) names `archetypeId`, `faction`,
  * `spawnAnchorIdx`, `tier`. The store exposes a row with exactly those four
  * names, so the fold's field list and the store's columns cannot drift apart: a
  * field added to the manifest with no column is a compile error through
@@ -43,7 +41,7 @@ import { SoAStore } from "@/sim/ecs";
 
 /**
  * `02` §4.4 — the `Enemy` store's field names, in `02` §7.4.1's order.
- * `HASHED_FIELDS.Enemy` (`sim/hash/hashed-fields.ts:64`) names exactly these
+ * `HASHED_FIELDS.Enemy` (`sim/hash/hashed-fields.ts`) names exactly these
  * four, so the store's columns and the fold's field list are the same names and
  * cannot drift apart silently.
  *
@@ -78,18 +76,18 @@ export const ENEMY_FACTION_HOSTILE = 0;
  *
  * **Why `-1`, not invented.** Both consumers of the column already use it as
  * their own "nothing here" value before ever consulting a table:
- * `projectile-system.ts:253` (`row["archetypeId"] ?? -1`) and
- * `enemy-attack-system.ts:160` (`store?.get(slot)?.["archetypeId"] ?? -1`). The
+ * `projectile-system.ts` (`row["archetypeId"] ?? -1`) and
+ * `enemy-attack-system.ts` (`store?.get(slot)?.["archetypeId"] ?? -1`). The
  * value therefore already means "no archetype code" on both read paths; naming it
  * here gives that existing meaning one declaration site instead of two literals.
  *
  * **What it does to each consumer, and why that is the intended outcome.** It is
  * outside `ENEMY_DEFS`' index range, so a table lookup yields `undefined` and each
  * consumer falls into the fallback it already documents:
- * - `archetypeCapsuleRadius` (`projectile-system.ts:268-271`) takes its
+ * - `archetypeCapsuleRadius` (`projectile-system.ts`) takes its
  *   *"unknown index falls back to the projectile probe radius rather than to an
  *   invented enemy size"* branch;
- * - `ATTACK_ROWS[archetypeCodeOf(...)]` (`enemy-attack-system.ts:266-267`) takes
+ * - `ATTACK_ROWS[archetypeCodeOf(...)]` (`enemy-attack-system.ts`) takes
  *   its `row === undefined` branch and skips the slot.
  *
  * **Who writes it.** A materialised boss (`sim/spawn/boss-materialisation`). A

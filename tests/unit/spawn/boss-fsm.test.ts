@@ -1,9 +1,9 @@
 /**
  * `R-12.2` / `R-12.3` / `R-12.5` / `R-12.7` / `R-12.9` — the boss FSM's transition
- * sequence, its phase rules and its enrage flag (`06` §9.2, §9.3; `15` §5 M4's T13).
+ * sequence, its phase rules and its enrage flag (`06` §9.2, §9.3; `15` §5 M4's).
  *
- * Test-file partition (`M4-SERIALIZATION.md` §2): this task owns the `boss-`
- * prefix in `tests/unit/spawn/**`.
+ * Test-file partition: the `boss-` prefix in `tests/unit/spawn/**` belongs to
+ * the boss tests.
  *
  * Every assertion names the rule it holds. Two of these are deliberately
  * **negative** cases, because a one-directional test cannot find a rule that

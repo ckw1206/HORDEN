@@ -89,7 +89,7 @@ type RegionSource = { readonly file: string; readonly def: RegionDef };
  * Load one region by id — the region-loader seam `10` §3.2 names.
  *
  * Returns the record or `undefined`; it never falls back to a default region,
- * because `11` §2.2 forbids continuing with a bad or missing record. A caller
+ * because `11` §2 (11.2.2) forbids continuing with a bad or missing record. A caller
  * that needs a total function should use {@link requireRegion}.
  */
 export function loadRegion(id: VerdantRegionId, map: MapDef = MAP_DEF): RegionDef | undefined {

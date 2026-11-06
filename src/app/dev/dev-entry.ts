@@ -1,7 +1,7 @@
 /**
  * `app/dev/dev-entry` — the dev entry: it decides whether the overlay mounts
- * and, if so, wires it to a {@link DevDebugHost} (`15-roadmap.md` §3.2, §5 M1
- * T9; `DECISIONS-REGISTER.md` `D-11`).
+ * and, if so, wires it to a {@link DevDebugHost} (`15-roadmap.md` §3.2, §5;
+ * `docs/design/DECISIONS.md` `D-11`).
  *
  * **Gating is `D-11`'s mechanism, verbatim.** `D-11`: *"the build-time flag for
  * heavy instrumentation plus a narrow read-only overlay behind a URL parameter"*,

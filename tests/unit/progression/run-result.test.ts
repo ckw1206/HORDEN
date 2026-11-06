@@ -1,15 +1,15 @@
 /**
- * `tests/unit/progression/run-result.test.ts` — M6 B3's evidence for
- * `sim/progression/run-result` (`10-modules.md:386`, which names this module as
+ * `tests/unit/progression/run-result.test.ts` — the evidence for
+ * `sim/progression/run-result` (`10-modules.md`, which names this module as
  * the owner of `RunResult`/`buildRunResult`; the file did not exist before this
  * change), holding the payload to `01` R-1.11, R-1.13 and `05` §6.
  *
  * ## The vocabulary defect this file pins
  *
- * `10:386` gives the module `R-1.11` and `R-1.13`. `R-1.11` (`01-core-rules.md:44`)
+ * `10` gives the module `R-1.11` and `R-1.13`. `R-1.11` (`01-core-rules.md`)
  * names the three Classic end conditions **`victory`**, **`failure`** and
  * **`abandoned`**, and `02` §8.2 owns `RunEnded`'s payload in that same vocabulary.
- * But `RunState.outcome` (`src/sim/bootstrap.ts:119`) is typed
+ * But `RunState.outcome` (`src/sim/bootstrap.ts`) is typed
  * `"won" | "lost" | null` — a second vocabulary for the same three states.
  *
  * **Resolution taken (option (i) of the brief).** The rulebook's vocabulary is
@@ -17,9 +17,8 @@
  * `RULEBOOK_OUTCOME`, reached via `runOutcomeFor`. `RunState.outcome`'s type is
  * **not** changed: that is `sim/bootstrap.ts`, a file this change has no mandate to
  * retype, and `AGENTS.md` §8 asks for the smallest reversible option. The
- * divergence is recorded as a doc-amendment item (`A-B3-1` in
- * `docs/plans/m6-evidence/08-B3-REPORT.md`), **not** as a code comment —
- * `stage-system.ts:546-550` is that anti-pattern and this milestone names it.
+ * divergence is recorded as a doc-amendment item **not** as a code comment —
+ * `stage-system.ts` is that anti-pattern and this milestone names it.
  *
  * ## Both directions, per `AGENTS.md` §6
  *
@@ -166,7 +165,7 @@ describe("buildRunResult — 05 §6's payload", () => {
   });
 
   it("R-1.12/05 §6.3: Survival's outcome is only failure or abandoned", () => {
-    // `05:419` — "No regions, no victory (R-1.12). `outcome` is `'failure'` (death)
+    // `05` — "No regions, no victory (R-1.12). `outcome` is `'failure'` (death)
     // or `'abandoned'`." Asserted as a NEGATIVE, because that is the rule: the test
     // fails if a Survival payload ever reports `victory`, which a positive
     // "survival can end" assertion would not catch.
@@ -182,7 +181,7 @@ describe("buildRunResult — 05 §6's payload", () => {
   });
 
   it("05 §6/§6.3: survivalSeconds equals runTimeS in BOTH modes, but scores only Survival", () => {
-    // `05:374` and `:420` — "survivalSeconds: float; equals runTimeS (survival
+    // `05` — "survivalSeconds: float; equals runTimeS (survival
     // basis, R-1.13)". The field is the survival *basis*, not a Survival-only
     // quantity: it is `runTimeS` in both modes, and `R-1.13`'s scoreboard is what
     // is mode-gated. The Classic half is the discriminating case — an
@@ -247,8 +246,8 @@ describe("buildRunResult — 05 §6's payload", () => {
 
   it("05 §6.4: the payload carries the essence actually earned, by source", () => {
     // `essenceBySource` carries `05` §7.2's full shape. Only the `run` bucket is
-    // populated, because `sim/progression/essence-ledger` (`10:385`) does not
-    // exist yet — the same refusal `stage-system.ts:435` makes. The other four are
+    // populated, because `sim/progression/essence-ledger` does not
+    // exist yet — the same refusal `stage-system.ts` makes. The other four are
     // present at 0 so a consumer's read is total, and the `run` bucket tracks
     // `RunProgression.essenceEarned` rather than being invented.
     const h = endedRun(600, "lost");

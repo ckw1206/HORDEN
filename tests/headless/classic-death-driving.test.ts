@@ -1,7 +1,7 @@
 /**
  * Headless **Classic death driving** — `M7.5-fix-a`'s acceptance observable.
  *
- * `docs/evidence/M7.5/JOB1-DRIVING-TEST.md` §3 measured the defect this change
+ * Live driving measured the defect this change
  * closes, in a real driven Classic run:
  *
  * | tick | event |
@@ -31,7 +31,7 @@
  *
  * ## Non-vacuity
  *
- * The same mutation study that `JOB1-DRIVING-TEST.md` records applies: the fix
+ * The same mutation study applies: the fix
  * was re-mutated (row guard restored ahead of the latch read), the file was read
  * back from disk, and this test was re-run — see the `M7.5-fix-a` report. The
  * unit-level twin in `tests/unit/session/run-termination.test.ts` was shown to
@@ -53,7 +53,7 @@ const SEED = 0xc1a5_51c0;
 
 /**
  * Watch window for the natural death. Measured on this seed/tape/content: the
- * player dies at tick 6467 (`JOB1-DRIVING-TEST.md` §3); 9,000 is the window the
+ * player dies at tick 6467; 9,000 is the window the
  * existing `DEATH_WATCH_TICKS` already uses.
  */
 const DEATH_WATCH_TICKS = 9000;

@@ -1,17 +1,17 @@
 /**
  * `tests/save/schema/chain.test.ts` — the §13.2 chain law
- * (`12-save.md:1192`): "A chain test runs the whole CHAIN from the oldest
+ * (`12-save.md`): "A chain test runs the whole CHAIN from the oldest
  * retained version to `SAVE_VERSION` and asserts the result **validates**
  * against the current schema and **equals** a golden current-version
- * document." Plus the `planSteps` boundaries the loader (M8-T4) classifies
- * against (§7.1 step 3, `:827`; F4 newer-refusal is the loader's, §6.4
- * `:658` — this module only exposes the classification), the zero-step rule
- * for current records (§6.3.5 `:647`; §6.8 `:780`), and the fixture
+ * document." Plus the `planSteps` boundaries the loader classifies
+ * against (§7.1 step 3; F4 newer-refusal is the loader's, §6.4
+ *  — this module only exposes the classification), the zero-step rule
+ * for current records (§6.3.5; §6.8), and the fixture
  * self-consistency law (a real record carries its real digest).
  *
  * **Fixture digests are recomputed with the ACTUAL functions** —
  * `canonicalPayload` (RFC 8785 / JCS, ruled 2026-11-04) → `fnv1a64Hex` —
- * exactly the load-side recomputation of §7.1 step 2 (`:826`).
+ * exactly the load-side recomputation of §7.1 step 2.
  * `[NEW — coordinator ruling]` the v1_0 digest is verified under the JCS
  * encoding: `canonical.ts` post-dates the hypothetical 1.0-era encoder, and
  * the ruling is that the canonical encoding **is the same scheme in 1.x
@@ -57,20 +57,20 @@ function withoutKeys(obj: Record<string, unknown>, ...keys: string[]): Record<st
  * ------------------------------------------------------------------ */
 
 describe("the chain itself", () => {
-  it('SAVE_VERSION is exactly "1.1" — and D8 did not move it (S6.7 :756)', () => {
+  it('SAVE_VERSION is exactly "1.1" — and D8 did not move it (S6.7)', () => {
     expect(SAVE_VERSION).toBe("1.1");
   });
 
-  it("CHAIN ships exactly one step, listed once, contiguous to SAVE_VERSION (§6.3 :635-638)", () => {
+  it("CHAIN ships exactly one step, listed once, contiguous to SAVE_VERSION (§6.3)", () => {
     expect(CHAIN).toHaveLength(1);
     expect(CHAIN[0]!.from).toBe("1.0");
     expect(CHAIN[0]!.to).toBe("1.1");
     expect(CHAIN[0]!.to).toBe(SAVE_VERSION);
     const froms = CHAIN.map((entry) => entry.from);
-    expect(new Set(froms).size).toBe(froms.length); // no version listed twice (:634)
+    expect(new Set(froms).size).toBe(froms.length); // no version listed twice
   });
 
-  it("every step moves exactly one minor version (S6.3.4 :646)", () => {
+  it("every step moves exactly one minor version (S6.3.4)", () => {
     for (const entry of CHAIN) {
       expect(compareSaveVersions(entry.from, entry.to)).toBeLessThan(0);
       const [fromMajor, fromMinor] = entry.from.split(".");
@@ -80,7 +80,7 @@ describe("the chain itself", () => {
     }
   });
 
-  it("§6.1 :620 compares NUMERICALLY, not lexicographically (control: 1.10 > 1.9)", () => {
+  it("§6.1 compares NUMERICALLY, not lexicographically (control: 1.10 > 1.9)", () => {
     expect(compareSaveVersions("1.10", "1.9")).toBeGreaterThan(0);
     expect(compareSaveVersions("2.0", "1.9")).toBeGreaterThan(0); // major first
     expect(compareSaveVersions("1.0", "1.10")).toBeLessThan(0);
@@ -101,12 +101,12 @@ describe("planSteps boundaries", () => {
     expect(plan.steps[0]).toBe(CHAIN[0]); // identity: THE step, not a copy
   });
 
-  it("1.1 → 1.1 = ZERO steps (§6.3.5 :647 — current records run nothing)", () => {
+  it("1.1 → 1.1 = ZERO steps (§6.3.5 — current records run nothing)", () => {
     const plan = planSteps(SAVE_VERSION, SAVE_VERSION);
     expect(plan).toEqual({ ok: true, steps: [] });
   });
 
-  it("1.2 → 1.1 = NO steps + the newer flag for the loader's F4 refusal (§6.4 :658)", () => {
+  it("1.2 → 1.1 = NO steps + the newer flag for the loader's F4 refusal (§6.4)", () => {
     expect(planSteps("1.2", SAVE_VERSION)).toEqual({
       ok: false,
       reason: "newer-than-build",
@@ -115,7 +115,7 @@ describe("planSteps boundaries", () => {
     });
   });
 
-  it("2.0 → 1.1 = newer (major difference above the build counts, §7.1 :827)", () => {
+  it("2.0 → 1.1 = newer (major difference above the build counts, §7.1)", () => {
     const plan = planSteps("2.0", SAVE_VERSION);
     expect(!plan.ok && plan.reason).toBe("newer-than-build");
   });
@@ -125,7 +125,7 @@ describe("planSteps boundaries", () => {
     expect(!plan.ok && plan.reason).toBe("newer-than-build");
   });
 
-  it("0.9 → 1.1 = chain-gap at 0.9 (no bridge → the loader's F5 material, :657)", () => {
+  it("0.9 → 1.1 = chain-gap at 0.9 (no bridge → the loader's F5 material)", () => {
     expect(planSteps("0.9", "1.1")).toEqual({
       ok: false,
       reason: "chain-gap",
@@ -139,17 +139,17 @@ describe("planSteps boundaries", () => {
     expect(!plan.ok && plan.reason === "chain-gap" && plan.from === "1.1").toBe(true);
   });
 
-  it("a malformed saveVersion is an invalid-version guard (envelope parse already F2'd it, :826)", () => {
+  it("a malformed saveVersion is an invalid-version guard (envelope parse already F2'd it)", () => {
     expect(planSteps("v1", "1.1")).toEqual({ ok: false, reason: "invalid-version", value: "v1" });
   });
 });
 
 /* ------------------------------------------------------------------ *
- * 3. The chain test (§13.2 :1192) — the write-back simulation         *
+ * 3. The chain test (§13.2) — the write-back simulation         *
  * ------------------------------------------------------------------ */
 
-describe("chain: v1_0 fixture → v1_1 golden (§13.2 :1192)", () => {
-  /** The pipeline this task owns, end to end, §7.1 steps 2–6 minus the F-class
+describe("chain: v1_0 fixture → v1_1 golden (§13.2)", () => {
+  /** The pipeline under test, end to end, §7.1 steps 2–6 minus the F-class
    * outcomes (the loader adds the failure routing; the happy path is ours):
    * parse → plan → run → validate/repair. Returns everything the assertions
    * below need, including the payload the write-back would persist. */
@@ -189,7 +189,7 @@ describe("chain: v1_0 fixture → v1_1 golden (§13.2 :1192)", () => {
       {
         path: "statistics.stagesCompleted",
         action: "derived-recomputed",
-        rule: "12-save.md:550; 12-save.md:125",
+        rule: "12-save.md §5.4; 12-save.md §2.5",
         from: 1,
         to: 0,
       },
@@ -205,7 +205,7 @@ describe("chain: v1_0 fixture → v1_1 golden (§13.2 :1192)", () => {
     expect(validation.value).toEqual(golden.payload); // the repaired payload IS the golden payload
   });
 
-  it("integrity RECOMPUTES to the golden's value — the write-back simulation (§8.3 :944 over exactly the payload that would be written)", () => {
+  it("integrity RECOMPUTES to the golden's value — the write-back simulation (§8.3 over exactly the payload that would be written)", () => {
     // The write-back (§7.1 step 7, earned because a migration ran) persists
     // the repaired payload; the four-step transaction recomputes integrity
     // over THOSE bytes. `profile_v1_1.json` is that record: write-back-current,
@@ -225,7 +225,7 @@ describe("chain: v1_0 fixture → v1_1 golden (§13.2 :1192)", () => {
  * 4. A current (1.1) record runs ZERO steps and needs no write-back   *
  * ------------------------------------------------------------------ */
 
-describe("current-version records (§6.3.5 :647; §6.8)", () => {
+describe("current-version records (§6.3.5; §6.8)", () => {
   it("planSteps(1.1, SAVE_VERSION) = zero steps; runChain is the identity; validate = ok ⇒ §7.1 step 7 earns NO write", () => {
     const parsed = parseEnvelope<unknown>(clone(v11));
     if (!parsed.ok) throw new Error("the golden must parse");
@@ -276,19 +276,19 @@ describe("fixture self-consistency (recomputed digest == literal hex)", () => {
     expect(recomputeHex(mutated.payload)).not.toBe(fixture.integrity.value);
   });
 
-  it("profile_v1_0.json is a LITERAL 1.0 record, not a modernized one (§13.3 :1198)", () => {
+  it("profile_v1_0.json is a LITERAL 1.0 record, not a modernized one (§13.3)", () => {
     const fixture = clone(v10) as unknown as Record<string, unknown>;
     expect(fixture["saveVersion"]).toBe("1.0");
     expect(fixture["domainSchemas"]).toBeUndefined(); // added by the step, not present in 1.0 (§6.5)
-    expect(fixture["createdAt"]).toBeUndefined(); // back-filled by the step (:715)
+    expect(fixture["createdAt"]).toBeUndefined(); // back-filled by the step
     const payload = fixture["payload"] as Record<string, unknown>;
     expect(payload["unlocks"]).toEqual({
       emberlingUnlocked: true,
       aquafinUnlocked: true,
       thornbackUnlocked: false,
-    }); // the emberlingUnlocked-style booleans (:1198) — not the 1.1 set
-    expect(payload["progress"]).toBeUndefined(); // D5 absent in 1.0 (:715)
-    expect(payload["achievements"]).toBeUndefined(); // D7 absent in 1.0 (:715)
+    }); // the emberlingUnlocked-style booleans  — not the 1.1 set
+    expect(payload["progress"]).toBeUndefined(); // D5 absent in 1.0
+    expect(payload["achievements"]).toBeUndefined(); // D7 absent in 1.0
     expect(Object.keys(payload).sort()).toEqual([
       "currency",
       "lastSettledRunId",
@@ -311,6 +311,6 @@ describe("fixture self-consistency (recomputed digest == literal hex)", () => {
       progress: "1.0",
       achievements: "1.0",
     });
-    expect(fixture.createdAt).toBe(fixture.updatedAt); // the :715 back-fill, frozen
+    expect(fixture.createdAt).toBe(fixture.updatedAt); // the back-fill, frozen
   });
 });

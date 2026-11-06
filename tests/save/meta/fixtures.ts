@@ -1,13 +1,13 @@
 /**
- * Shared fixtures for the M8-T5 meta-progression transform tests. Pure data
+ * Shared fixtures for the meta-progression transform tests. Pure data
  * factories — no assertions, no vi, no clock (the modules under test carry no
  * time; these tests prove it by never supplying any).
  *
  * `makeResult` builds a full, honest `RunResult` (the interface at
- * `src/sim/progression/run-result.ts:237-285`, 05 §6) with every field
+ * `src/sim/progression/run-result.ts`, 05 §6) with every field
  * populated — the shape `buildRunResult` produces (`tallied: true`), so the
  * not-tallied sentinel cases opt in explicitly via overrides, mirroring
- * `run-result.ts:429/:431`.
+ * `run-result.ts/`.
  */
 
 import { defaultProfile } from "@/services/save/defaults";
@@ -21,7 +21,7 @@ export function clone<T>(value: T): T {
 }
 
 /** Recursively freeze — mimics `buildRunResult`'s frozen payload
- * (`run-result.ts:472`); a transform that tried to mutate the payload would
+ * (`run-result.ts`); a transform that tried to mutate the payload would
  * throw in strict mode instead of silently corrupting it. */
 export function deepFreeze<T>(value: T): T {
   if (value !== null && typeof value === "object" && !Object.isFrozen(value)) {

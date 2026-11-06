@@ -16,7 +16,7 @@ import {
 } from "@/sim/session";
 import { runTimerAdvances } from "@/sim/systems/system-def";
 
-// Task 4 (M5-T4), `01` R-1.14 / R-1.15 / R-1.16.
+// `01` R-1.14 / R-1.15 / R-1.16.
 //
 // The shape of this suite is chosen to close one specific failure mode named in
 // `AGENTS.md` §6: "Before trusting a null result, verify your control variable

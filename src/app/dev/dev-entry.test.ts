@@ -1,5 +1,5 @@
 // `app/dev/dev-entry` + `debug-host` — the dev entry's gate and the overlay
-// driven by a real view-model (15-roadmap.md §3.2, §5 M1 T9; AGENTS.md §6).
+// driven by a real view-model (15-roadmap.md §3.2, §5; AGENTS.md §6).
 //
 // The exit gate's two halves are proven here at the producer level:
 //  * "works" — the overlay's real render path is driven by a view-model built
@@ -191,9 +191,9 @@ describe("hash-diff view — localises a corrupted field to the right field and 
     };
     store.set(3, { ...healthyRow });
     // Keep every store the real world builds and swap in this hand-made `Health`
-    // store. Replacing the map wholesale with `[["Health", store]]` used to work
-    // because the fold skipped a missing store silently — M5-T8 (F1) made that a
-    // loud failure, so a fixture world must carry the stores a real one does
+    // store. Replacing the map wholesale with `[["Health", store]]` would drop
+    // the other stores, and the fold fails loudly on a missing store, so a fixture
+    // world must carry the stores a real one does
     // (`sim/hash/store-construction`). `createM2ComponentStores` is the single
     // declaration site, so this stays correct as stores are added.
     const byName = createM2ComponentStores();

@@ -7,12 +7,12 @@
  * deterministic by construction (R-14.8). `encodeTape`/`decodeTape` round-trip
  * the `.bin` determinism fixtures under `tests/fixtures/replays/`.
  *
- * **File format.** `02` Deferred item 5 leaves the tape encoding open, with
- * `[DEFAULT — OPEN-QUESTIONS]` = struct-packed binary. This is that default made
- * concrete: a versioned little-endian header plus fixed-width frames. It is a
- * documented in-file layout, not a design decision taken silently — M1 may
- * re-encode it, and the magic+version header exists so a future format is
- * rejected rather than misread. See this task's report concerns.
+ * **File format.** `02` Deferred item 5 leaves the tape encoding open; the default is
+ * struct-packed binary. This is that default made concrete: a versioned
+ * little-endian header plus fixed-width frames. It is a documented in-file
+ * layout, not a design decision taken silently — it may be re-encoded, and the
+ * magic+version header exists so a future format is rejected rather than
+ * misread.
  */
 
 import type { InputFrame } from "@/core/input";

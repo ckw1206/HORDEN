@@ -5,9 +5,9 @@
  * §7.3 F3-class corruption comes back `repaired` with the NAMED §7.4
  * authorization; illegal-but-not-repairable shapes come back `reject` — and
  * nothing, ever, throws: "A save is user data and must be **recoverable**, so
- * a save validation failure is repaired, never thrown" (`12-save.md:882`).
+ * a save validation failure is repaired, never thrown" (`12-save.md`).
  * The garbage corpus reuses the hostile-value pattern established in
- * `tests/save/format/envelope.test.ts:175-217` (including the throwing-Proxy
+ * `tests/save/format/envelope.test.ts` (including the throwing-Proxy
  * control and its outside-the-call contrast assertion).
  */
 import { describe, expect, it } from "vitest";
@@ -31,7 +31,7 @@ import {
  * helpers                                                             *
  * ------------------------------------------------------------------ */
 
-/** The §4.3 profile example payload (`12-save.md:405-417`) — a legal current-shape document. */
+/** The §4.3 profile example payload (`12-save.md`) — a legal current-shape document. */
 function doc43(): Record<string, unknown> {
   return {
     currency: { essenceBalance: 742 },
@@ -113,11 +113,11 @@ describe("legal documents validate ok and come back unchanged", () => {
 });
 
 /* ------------------------------------------------------------------ *
- * 2. The F3 repair matrix (§7.3 :851 + §7.4 :872-880 vocabulary)      *
+ * 2. The F3 repair matrix (§7.3 + §7.4 vocabulary)      *
  * ------------------------------------------------------------------ */
 
 describe("D1 currency repairs", () => {
-  it("NaN essence → non-finite-replaced by the field default (§7.4 :879 verbatim case)", () => {
+  it("NaN essence → non-finite-replaced by the field default (§7.4 verbatim case)", () => {
     const doc = doc43();
     (path(doc, "currency") as Record<string, unknown>)["essenceBalance"] = NaN;
     const { value, repairs } = expectRepaired(validateProfileDoc(doc));
@@ -125,7 +125,7 @@ describe("D1 currency repairs", () => {
     expect(path(value, "currency", "essenceBalance")).toBe(0);
   });
 
-  it("negative essence → clamped to 0, NOT defaulted (the §5.4 :554 row: clamp to 0)", () => {
+  it("negative essence → clamped to 0, NOT defaulted (the §5.4 row: clamp to 0)", () => {
     const doc = doc43();
     (path(doc, "currency") as Record<string, unknown>)["essenceBalance"] = -5;
     const { value, repairs } = expectRepaired(validateProfileDoc(doc));
@@ -133,16 +133,16 @@ describe("D1 currency repairs", () => {
     expect(path(value, "currency", "essenceBalance")).toBe(0);
   });
 
-  it('string essence "742" → out-of-grammar-defaulted (F3 per-field default, :851)', () => {
+  it('string essence "742" → out-of-grammar-defaulted (F3 per-field default)', () => {
     const doc = doc43();
     (path(doc, "currency") as Record<string, unknown>)["essenceBalance"] = "742";
     const { repairs } = expectRepaired(validateProfileDoc(doc));
     expect(repairs).toContainEqual(["currency.essenceBalance", "out-of-grammar-defaulted"]);
   });
 
-  it("a wholly missing domain → its §5.3 default (§7.4 :873 verbatim case)", () => {
+  it("a wholly missing domain → its §5.3 default (§7.4 verbatim case)", () => {
     const doc = doc43();
-    // THE CONTROL IS ASSERTED, NOT ASSUMED (fix round, P9): what gets deleted
+    // THE CONTROL IS ASSERTED, NOT ASSUMED: what gets deleted
     // is a LEGAL value that is NOT the default — 742 against a default of 0 —
     // so "the default came back" describes a change the validator made instead
     // of restating what the fixture already held. Both sides are DATA here: an
@@ -159,7 +159,7 @@ describe("D1 currency repairs", () => {
     expect(path(value, "currency")).not.toStrictEqual({ essenceBalance: 742 });
   });
 
-  it("a wrong-TYPED domain (currency: 42) → the same :873 default repair", () => {
+  it("a wrong-TYPED domain (currency: 42) → the same default repair", () => {
     const doc = doc43();
     doc["currency"] = 42;
     const { value, repairs } = expectRepaired(validateProfileDoc(doc));
@@ -167,7 +167,7 @@ describe("D1 currency repairs", () => {
     expect(path(value, "currency")).toEqual({ essenceBalance: 0 });
   });
 
-  it("a missing FIELD inside a present domain → per-field default (§7.4 :872), the domain survives", () => {
+  it("a missing FIELD inside a present domain → per-field default (§7.4), the domain survives", () => {
     const doc = doc43();
     delete (path(doc, "currency") as Record<string, unknown>)["essenceBalance"];
     const { value, repairs } = expectRepaired(validateProfileDoc(doc));
@@ -186,17 +186,17 @@ describe("D1 currency repairs", () => {
  * ------------------------------------------------------------------ */
 
 describe("D1 essenceBalance — the int grammar past the safe range, and signed zero", () => {
-  it("2^53 passes Number.isInteger but IS NOT an integer → the :879 class, defaulted and logged", () => {
+  it("2^53 passes Number.isInteger but IS NOT an integer → the class, defaulted and logged", () => {
     // WHY A CEILING AT ALL: `essenceBalance` is declared "integer ≥ 0"
-    // (`12-save.md:79`) with NO upper bound, so the `:878` range clamp can
+    // (`12-save.md`) with NO upper bound, so the range clamp can
     // never fire on it and the ladder's int rung is satisfied —
     // `Number.isInteger(2 ** 53)` is TRUE. But `2 ** 53` and `2 ** 53 + 1` are
     // the SAME double (asserted below, as data), so past
     // `Number.MAX_SAFE_INTEGER` the value has stopped being an integer for
     // reasons the range check cannot see. §7.4's class for "this number cannot
-    // be what the field declares" is `:879` — replace with the default, log it
+    // be what the field declares" is — replace with the default, log it
     // — and that is the rung the ladder was missing.
-    expect(Number.isInteger(2 ** 53)).toBe(true); // the rung that used to let it through
+    expect(Number.isInteger(2 ** 53)).toBe(true); // the rung that would otherwise let it through
     expect(2 ** 53 + 1).toBe(2 ** 53); // the precision the declared grammar just lost
     const doc = doc43();
     (path(doc, "currency") as Record<string, unknown>)["essenceBalance"] = 2 ** 53;
@@ -236,7 +236,7 @@ describe("D1 essenceBalance — the int grammar past the safe range, and signed 
     // the DURABLE record never carried the sign: the two faces of one load
     // disagreed under `Object.is`, which is exactly the comparison a round-trip
     // gate performs. It is now a logged repair onto the declared bound
-    // (`:878`) — every field this can reach declares `min: 0`, a positive
+    //  — every field this can reach declares `min: 0`, a positive
     // bound clamps earlier because `-0 < min` is true.
     const doc = doc43();
     (path(doc, "currency") as Record<string, unknown>)["essenceBalance"] = -0;
@@ -252,8 +252,8 @@ describe("D1 essenceBalance — the int grammar past the safe range, and signed 
 });
 
 describe("D2 metaUpgrades repairs", () => {
-  it("a level above META_UPGRADE_LEVEL_MAX → clamped to the cap (§5.4 :553; R-15.5)", () => {
-    expect(META_UPGRADE_LEVEL_MAX).toBe(10); // the constants table value, cited: 01-core-rules.md:1092
+  it("a level above META_UPGRADE_LEVEL_MAX → clamped to the cap (§5.4; R-15.5)", () => {
+    expect(META_UPGRADE_LEVEL_MAX).toBe(10); // the constants table value, cited: 01-core-rules.md
     const doc = doc43();
     (path(doc, "metaUpgrades", "levels") as Record<string, unknown>)["vitality"] = 17;
     const { value, repairs } = expectRepaired(validateProfileDoc(doc));
@@ -268,7 +268,7 @@ describe("D2 metaUpgrades repairs", () => {
     expect(repairs).toContainEqual(["metaUpgrades.levels.power", "out-of-grammar-defaulted"]);
   });
 
-  it("missing level keys read as 0 and are written back as 0 (§2.2 :89); all five names present", () => {
+  it("missing level keys read as 0 and are written back as 0 (§2.2); all five names present", () => {
     const doc = doc43();
     doc["metaUpgrades"] = {};
     const { value, repairs } = expectRepaired(validateProfileDoc(doc));
@@ -289,13 +289,13 @@ describe("D2 metaUpgrades repairs", () => {
     const doc = doc43();
     (path(doc, "metaUpgrades", "levels") as Record<string, unknown>)["fortune"] = 3;
     const outcome = validateProfileDoc(doc);
-    expect(outcome.status).toBe("ok"); // not even "repaired" — unknown is not an error (:866)
+    expect(outcome.status).toBe("ok"); // not even "repaired" — unknown is not an error
     if (outcome.status !== "ok") return;
     expect(path(outcome.value, "metaUpgrades", "levels", "fortune")).toBe(3);
   });
 });
 
-describe("D3 unlocks repairs (§5.4 :551-552)", () => {
+describe("D3 unlocks repairs (§5.4)", () => {
   it("unsorted + duplicated ids → sorted-deduped; legal fields around them untouched", () => {
     const doc = doc43();
     (path(doc, "unlocks") as Record<string, unknown>)["ownedCreatureIds"] = [
@@ -313,7 +313,7 @@ describe("D3 unlocks repairs (§5.4 :551-552)", () => {
     ]);
   });
 
-  it("starter absent → starter-restored (never revocable, §5.4 :551)", () => {
+  it("starter absent → starter-restored (never revocable, §5.4)", () => {
     const doc = doc43();
     (path(doc, "unlocks") as Record<string, unknown>)["ownedCreatureIds"] = ["aquafin"];
     const { value, repairs } = expectRepaired(validateProfileDoc(doc));
@@ -321,7 +321,7 @@ describe("D3 unlocks repairs (§5.4 :551-552)", () => {
     expect(path(value, "unlocks", "ownedCreatureIds")).toEqual(["aquafin", "emberling"]);
   });
 
-  it("a non-string entry is dropped per-entry (F3, :851); the strings survive", () => {
+  it("a non-string entry is dropped per-entry (F3); the strings survive", () => {
     const doc = doc43();
     (path(doc, "unlocks") as Record<string, unknown>)["ownedCreatureIds"] = [
       42,
@@ -341,7 +341,7 @@ describe("D3 unlocks repairs (§5.4 :551-552)", () => {
     expect(path(value, "unlocks", "ownedCreatureIds")).toEqual(["emberling"]);
   });
 
-  it("the starter-restored repair PRODUCES defaultProfile()'s unlock set (§5.4 :551 against §5.3 :527)", () => {
+  it("the starter-restored repair PRODUCES defaultProfile()'s unlock set (§5.4 against §5.3)", () => {
     // REWRITTEN IN THE FIX ROUND (P9). The previous body read
     // `defaultProfile().unlocks.ownedCreatureIds` against a literal and called
     // NO validator — deleting the `starter-restored` arm of `buildUnlocksDoc`
@@ -363,7 +363,7 @@ describe("D3 unlocks repairs (§5.4 :551-552)", () => {
 });
 
 describe("D4 statistics repairs", () => {
-  it("a float where the schema declares int → out-of-grammar-defaulted (§2.4 :105-113 int rows; F3 :851)", () => {
+  it("a float where the schema declares int → out-of-grammar-defaulted (§2.4 int rows; F3)", () => {
     const doc = doc43();
     (path(doc, "statistics") as Record<string, unknown>)["totalRuns"] = 2.5;
     const { value, repairs } = expectRepaired(validateProfileDoc(doc));
@@ -371,7 +371,7 @@ describe("D4 statistics repairs", () => {
     expect(path(value, "statistics", "totalRuns")).toBe(0);
   });
 
-  it("CONTROL, other direction: a float on a float-declared field is KEPT verbatim (totalPlaytimeS :110)", () => {
+  it("CONTROL, other direction: a float on a float-declared field is KEPT verbatim (totalPlaytimeS)", () => {
     const doc = doc43();
     (path(doc, "statistics") as Record<string, unknown>)["totalPlaytimeS"] = 5210.45;
     const outcome = validateProfileDoc(doc);
@@ -380,7 +380,7 @@ describe("D4 statistics repairs", () => {
     expect(path(outcome.value, "statistics", "totalPlaytimeS")).toBe(5210.45);
   });
 
-  it("negative counter → clamped to 0; NaN counter → default (§7.4 :878/:879)", () => {
+  it("negative counter → clamped to 0; NaN counter → default (§7.4/)", () => {
     const doc = doc43();
     (path(doc, "statistics") as Record<string, unknown>)["totalKills"] = -1;
     (path(doc, "statistics") as Record<string, unknown>)["bossesDefeated"] = Infinity;
@@ -392,8 +392,8 @@ describe("D4 statistics repairs", () => {
   });
 
   it("single source: validateStatisticsDoc({}) fills EXACTLY the nine 05 §11.1 names (verbatim literals below), equal to defaultProfile()'s key set", () => {
-    // R-15.1 (01-core-rules.md:783) names the nine; 05 §11.1
-    // (05-progression-meta.md:745-755) spells them; types.ts StatisticsDoc is
+    // R-15.1 (01-core-rules.md) names the nine; 05 §11.1
+    // (05-progression-meta.md) spells them; types.ts StatisticsDoc is
     // cross-checked against BOTH by the exhaustive Record<keyof …> in
     // validate.ts — a drift anywhere is a type error or this assertion.
     const PERSISTENT_STAT_NAMES = [
@@ -413,8 +413,8 @@ describe("D4 statistics repairs", () => {
   });
 });
 
-describe("§5.4 cross-domain recomputes (direction fixed by :125)", () => {
-  it("creaturesUnlocked disagrees with D3 → derived-recomputed FROM D3 (§5.4 :549)", () => {
+describe("§5.4 cross-domain recomputes (direction fixed by §2.5)", () => {
+  it("creaturesUnlocked disagrees with D3 → derived-recomputed FROM D3 (§5.4)", () => {
     const doc = doc43();
     (path(doc, "statistics") as Record<string, unknown>)["creaturesUnlocked"] = 7;
     const { value, repairs } = expectRepaired(validateProfileDoc(doc));
@@ -422,7 +422,7 @@ describe("§5.4 cross-domain recomputes (direction fixed by :125)", () => {
     expect(path(value, "statistics", "creaturesUnlocked")).toBe(2); // from ownedCreatureIds.length
   });
 
-  it("stagesCompleted disagrees with D5 → recomputed FROM the set, never the reverse (§2.5 :125)", () => {
+  it("stagesCompleted disagrees with D5 → recomputed FROM the set, never the reverse (§2.5)", () => {
     const doc = doc43();
     doc["progress"] = { stages: {} };
     const { value, repairs } = expectRepaired(validateProfileDoc(doc));
@@ -460,7 +460,7 @@ describe("§5.4 cross-domain recomputes (direction fixed by :125)", () => {
   });
 });
 
-describe("idempotency key (u32, §5.1 :485)", () => {
+describe("idempotency key (u32, §5.1)", () => {
   it.each([
     ["negative", -1, 0, "out-of-range-clamped"],
     ["above u32 max", 4294967296, 4294967295, "out-of-range-clamped"],
@@ -479,7 +479,7 @@ describe("idempotency key (u32, §5.1 :485)", () => {
  * 3. Whole-record validators: D6 / D8                                  *
  * ------------------------------------------------------------------ */
 
-describe("D6 settings (§5.2 :504-511)", () => {
+describe("D6 settings (§5.2)", () => {
   it.each([
     [7.5, 5.0],
     [0.05, 0.1],
@@ -493,14 +493,14 @@ describe("D6 settings (§5.2 :504-511)", () => {
     },
   );
 
-  it('difficulty "nightmare" → the default member "normal" (§7.4 :880 verbatim case; R-11.5)', () => {
+  it('difficulty "nightmare" → the default member "normal" (§7.4 verbatim case; R-11.5)', () => {
     const doc = { camSensitivity: 1.0, difficulty: "nightmare", reduceMotion: false };
     const { value, repairs } = expectRepaired(validateSettingsDoc(doc));
     expect(repairs).toContainEqual(["settings.difficulty", "enum-defaulted"]);
     expect(value.difficulty).toBe("normal");
   });
 
-  it("reduceMotion 1 (not boolean) → default false (§7.4 :851 per-field default; R-14.11)", () => {
+  it("reduceMotion 1 (not boolean) → default false (§7.4 per-field default; R-14.11)", () => {
     const doc = { camSensitivity: 1.0, difficulty: "hard", reduceMotion: 1 };
     const { value, repairs } = expectRepaired(validateSettingsDoc(doc));
     expect(repairs).toContainEqual(["settings.reduceMotion", "out-of-grammar-defaulted"]);
@@ -508,7 +508,7 @@ describe("D6 settings (§5.2 :504-511)", () => {
     expect(value.difficulty).toBe("hard"); // untouched sibling
   });
 
-  it("an empty settings doc → all three missing-field defaults (§5.3 :534)", () => {
+  it("an empty settings doc → all three missing-field defaults (§5.3)", () => {
     const { value, repairs } = expectRepaired(validateSettingsDoc({}));
     expect(repairs).toEqual([
       ["settings.camSensitivity", "missing-field-default"],
@@ -519,8 +519,8 @@ describe("D6 settings (§5.2 :504-511)", () => {
   });
 });
 
-describe("D8 character (§5.1 :489-497 four-field shape — the F-1 dispute is types.ts's to carry, not this file's to re-open)", () => {
-  it("negative bests clamp to 0 (§5.4 :557 clamp-each row)", () => {
+describe("D8 character (§5.1 four-field shape — the F-1 dispute is types.ts's to carry, not this file's to re-open)", () => {
+  it("negative bests clamp to 0 (§5.4 clamp-each row)", () => {
     const { value, repairs } = expectRepaired(
       validateCharacterDoc({
         bestRunScore: -3,
@@ -546,18 +546,18 @@ describe("D8 character (§5.1 :489-497 four-field shape — the F-1 dispute is t
       }),
     );
     expect(value.bestRunScore).toBe(0);
-    expect(value.bestSurvivalTimeS).toBe(612.4); // float ≥ 0 declared (:491) — kept
+    expect(value.bestSurvivalTimeS).toBe(612.4); // float ≥ 0 declared  — kept
     expect(value.runsCompleted).toBe(0);
     expect(expectRepaired(validateCharacterDoc({})).value).toEqual(defaultCharacter());
   });
 
-  it("tier has NO cap here — E-12.1 belongs to 05/01 (12-save.md:493-495); a big legal tier survives", () => {
+  it("tier has NO cap here — E-12.1 belongs to 05/01 (12-save.md); a big legal tier survives", () => {
     expectOk(validateCharacterDoc({ ...defaultCharacter(), tier: 9999 }));
   });
 });
 
 /* ------------------------------------------------------------------ *
- * 4. Where repair is IMPOSSIBLE: reject, still never throw (§7.4 :874)*
+ * 4. Where repair is IMPOSSIBLE: reject, still never throw (§7.4)*
  * ------------------------------------------------------------------ */
 
 describe("illegal-but-not-repairable → typed reject (the loader's F-material)", () => {
@@ -566,19 +566,19 @@ describe("illegal-but-not-repairable → typed reject (the loader's F-material)"
     ["settings", validateSettingsDoc],
     ["character", validateCharacterDoc],
   ])(
-    "%s: a payload of the wrong top-level type rejects as structurally-not-the-record (§7.4 :874)",
+    "%s: a payload of the wrong top-level type rejects as structurally-not-the-record (§7.4)",
     (_label, validator) => {
       for (const bad of ["a string", null, undefined, 42, [], true]) {
         const outcome = validator(bad);
         expect(outcome.status, JSON.stringify(bad)).toBe("reject");
-        if (outcome.status === "reject") expect(outcome.reason).toMatch(/12-save\.md:874/);
+        if (outcome.status === "reject") expect(outcome.reason).toMatch(/12-save\.md §7\.4/);
       }
     },
   );
 });
 
 /* ------------------------------------------------------------------ *
- * 5. Unknown fields SURVIVE the validator verbatim (§7.4 :866)        *
+ * 5. Unknown fields SURVIVE the validator verbatim (§7.4)        *
  * ------------------------------------------------------------------ */
 
 describe("unknown-field survival through the validator", () => {
@@ -611,10 +611,10 @@ describe("unknown-field survival through the validator", () => {
 /* ------------------------------------------------------------------ *
  * 6. NEVER throws — hostile corpus × every validator                  *
  *    (garbage-corpus pattern + Proxy control from                       *
- *     tests/save/format/envelope.test.ts:175-217 — cited, not reinvented) *
+ *     tests/save/format/envelope.test.ts — cited, not reinvented) *
  * ------------------------------------------------------------------ */
 
-describe("NEVER throws (12-save.md:882) — garbage corpus × all validators", () => {
+describe("NEVER throws (12-save.md) — garbage corpus × all validators", () => {
   const throwingProxy = new Proxy({} as Record<string, unknown>, {
     get(): never {
       throw new Error("hostile get");
@@ -674,7 +674,7 @@ describe("NEVER throws (12-save.md:882) — garbage corpus × all validators", (
         } catch (error) {
           thrown = error;
         }
-        expect(thrown, `${name} threw on ${label} (12-save.md:882 says never)`).toBeUndefined();
+        expect(thrown, `${name} threw on ${label} (12-save.md says never)`).toBeUndefined();
         if (outcome === undefined) throw new Error(`${name} returned nothing for ${label}`);
         expect(["ok", "repaired", "reject"], label).toContain(outcome.status);
       }
@@ -688,7 +688,7 @@ describe("NEVER throws (12-save.md:882) — garbage corpus × all validators", (
 });
 
 /* ------------------------------------------------------------------ *
- * 7. Repairs never clobber earned neighbours (§7.4 :830 "never invents")*
+ * 7. Repairs never clobber earned neighbours (§7.4 "never invents")*
  * ------------------------------------------------------------------ */
 
 describe("repair locality", () => {

@@ -12,8 +12,8 @@
  * is exactly the request order — no key-order dependence (R-16.4).
  *
  * This module holds identity and lifecycle only. It does **not** emit
- * `EntityDespawned` (that belongs to the tick's event sink, an M1 T3 seam) and
- * it does **not** own the `DYING` window (a combat rule, out of T2's scope).
+ * `EntityDespawned` (that belongs to the tick's event sink, an seam) and
+ * it does **not** own the `DYING` window (a combat rule, out of 's scope).
  */
 
 import type { EntityHandle } from "@/core/ecs";
@@ -27,7 +27,7 @@ import type { EntityTable } from "./entity";
  * the `sim/ecs` unit tests exercise. Any caller that **does** own stores must
  * pass a real release (production passes `releaseEntity`), because a slot freed
  * without its stores released hands the dead entity's health/statuses to the
- * next occupant (T34/T38's defect).
+ * next occupant (/'s defect).
  *
  * **T40.** Since `EntityTable.free` now runs the release it was constructed with
  * ({@link EntityTable}), this constant and the production `releaseEntity` are the
@@ -36,7 +36,7 @@ import type { EntityTable } from "./entity";
  * signature is explicit and the `sim/ecs` tests name the bare release.
  *
  * `drain`'s `release` parameter is **required** precisely so that choosing this
- * is a deliberate, memorable act a reviewer can see — not a forgotten argument
+ * is a deliberate, visible act — not a forgotten argument
  * that silently compiles. See {@link DestroyQueue.drain}.
  */
 export const RELEASE_NOTHING: (handle: EntityHandle, table: EntityTable) => boolean = (
@@ -63,11 +63,11 @@ export class DestroyQueue {
    * the slot, and return whether the slot was freed. `CleanupSystem` passes its
    * one shared `releaseEntity`, so the destroy-queue path and the
    * `finalizeDying` path cannot drift apart when a new per-entity store is added
-   * (T38: the previous fix released on only one of the two paths).
+   * (: the previous fix released on only one of the two paths).
    *
    * The parameter is **required**, not optional: with it optional, `drain(table)`
    * compiled and freed the table directly, releasing nothing — a caller could
-   * leak a slot's stores and no test would fail (T39). A caller that genuinely
+   * leak a slot's stores and no test would fail. A caller that genuinely
    * wants the bare free must say so with {@link RELEASE_NOTHING}; every other
    * caller says what happens to the entity's per-entity state.
    */

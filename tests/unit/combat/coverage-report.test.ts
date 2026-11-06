@@ -6,14 +6,11 @@
  * to re-derive the number by hand.
  *
  * It is also a gate: the uncovered set must be **exactly** the M3 ability /
- * loadout IDs whose rule tests M3 has not yet landed. Task 41c landed the
- * foundation (`R-5.1`, `R-5.2`, `R-5.3`, `R-5.15`, `R-5.17` are named by a
- * test), M3 T42 landed the firing path (`R-5.4`, `R-5.5`, `R-5.12`), and **M3
- * T46 landed the summon path (`R-5.16`)** plus the evolution/ultimate rules
- * (`R-10.12`, `R-10.8`), so the M3 ability/loadout uncovered set is now EMPTY.
- * M3's write scope includes `src/sim/abilities/**` and this update is the
- * deliberate one the doc below describes ("if an M3 rule gains a test, it fails
- * too, and the expectation is updated deliberately").
+ * loadout IDs whose rule tests have not yet landed. The foundation (`R-5.1`,
+ * `R-5.2`, `R-5.3`, `R-5.15`, `R-5.17`), the firing path (`R-5.4`, `R-5.5`,
+ * `R-5.12`), the summon path (`R-5.16`) and the evolution/ultimate rules
+ * (`R-10.12`, `R-10.8`) are each named by a test, so the ability/loadout
+ * uncovered set is EMPTY.
  *
  * If a new M2 rule loses its test, this fails; if an M3 rule gains a test, it
  * fails too, and the expectation is updated deliberately.
@@ -43,8 +40,8 @@ describe("M2 rule coverage report (15 §5)", () => {
     );
     expect(report.uncovered).toEqual(M3_UNCOVERED);
     expect(covered).toBe(total - M3_UNCOVERED.length);
-    // M6-CAPABILITY appends `R-7.11` (the player's base health), raising the
-    // enumerable universe from 51 to 52. `M3_UNCOVERED` stays empty, so this also
+    // `R-7.11` (the player's base health) is appended, making the
+    // enumerable universe 52. `M3_UNCOVERED` stays empty, so this also
     // asserts that R-7.11 has a naming test — the new rule is covered, not merely
     // counted.
     expect(total).toBe(52);

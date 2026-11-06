@@ -10,7 +10,7 @@
  * invented here (`AGENTS.md` §1: the number lives at its owner; this module reads
  * it downward).
  *
- * **What it is not.** Not a perf runner (that is M6's `tests/perf/**`), not a
+ * **What it is not.** Not a perf runner, not a
  * renderer (`15` §11.3.2), and not a second implementation of the director. The
  * spawn decision is always `stepSpawnDirector`'s; this scene owns only the
  * *population* the director spawns into and the *kills* that keep room under the

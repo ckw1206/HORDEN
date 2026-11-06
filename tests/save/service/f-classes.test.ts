@@ -3,11 +3,11 @@
  * every row asserted BOTH directions (the class must do its thing AND must
  * not do the neighbouring class's thing): F1 writes/quarantines nothing, F2
  * recovers without quarantining, F3 write-back that the store then re-reads
- * clean, F4 refuses with the stored bytes byte-identical after (§6.4 `:656`
+ * clean, F4 refuses with the stored bytes byte-identical after (§6.4
  * "byte-for-byte untouched" — proven with `readRaw`, the zero-interpretation
  * reader), F5 quarantines `migration_failed` without overwriting, F6
  * quarantines BOTH slots BEFORE the fresh write lands (order recorded from
- * the store-arrival sequence, §9.3 `:1022`).
+ * the store-arrival sequence, §9.3).
  */
 
 import { beforeEach, describe, expect, it } from "vitest";
@@ -50,13 +50,13 @@ describe("F1 — missing profile", () => {
     freshIndexedDb();
   });
 
-  it("hands back the default profile, writes NOTHING and quarantines NOTHING (§7.3 :850; §6.8 defaults are read, never written)", async () => {
+  it("hands back the default profile, writes NOTHING and quarantines NOTHING (§7.3; §6.8 defaults are read, never written)", async () => {
     const spy = installWriteSpy();
     try {
       const service = quietService();
       const { doc, load } = await service.load();
       expect(load.class).toBe("F1-fresh");
-      expect(load.notice).toBeNull(); // first launch shows nothing (§7.3 scope note :843)
+      expect(load.notice).toBeNull(); // first launch shows nothing (§7.3 scope note)
       expect(doc.currency.essenceBalance).toBe(0);
       expect(spy.putsTo("profile")).toBe(0);
       expect(spy.putsTo("profile_backup")).toBe(0);
@@ -73,7 +73,7 @@ describe("F2 — garbage primary, GOOD backup", () => {
     freshIndexedDb();
   });
 
-  it("recovers from profile_backup, quarantines NOTHING (§9.3 :1022 quarantines only F2-with-BAD-backup), and treats the primary as corrupt IN PLACE", async () => {
+  it("recovers from profile_backup, quarantines NOTHING (§9.3 quarantines only F2-with-BAD-backup), and treats the primary as corrupt IN PLACE", async () => {
     await plant("profile", SAVE_LOCAL_KEY, "this is not JSON {{{");
     await plant("profile_backup", SAVE_LOCAL_KEY, goldenText());
     const spy = installWriteSpy();
@@ -83,7 +83,7 @@ describe("F2 — garbage primary, GOOD backup", () => {
       expect(load.notice).toBe(NOTICE_F2_RECOVERED);
       expect(doc).toEqual(V11_PAYLOAD); // the golden payload, unmutated
       expect(await quarantineList()).toHaveLength(0);
-      expect(spy.putsTo("profile")).toBe(0); // "treat the primary as corrupt" (:851) ≠ overwrite it
+      expect(spy.putsTo("profile")).toBe(0); // "treat the primary as corrupt"  ≠ overwrite it
       expect(await readRaw("profile", SAVE_LOCAL_KEY)).toBe("this is not JSON {{{");
     } finally {
       spy.restore();
@@ -129,7 +129,7 @@ describe("F3 — valid envelope, repairable payload (§7.1 step 7: repaired ⇒ 
         expect(parsed.envelope.payload["currency"]).toEqual({ essenceBalance: 0 });
         expect(parsed.envelope.integrity.value).toBe(
           fnv1a64Hex(canonicalPayload(parsed.envelope.payload)),
-        ); // integrity recomputed INSIDE the tx (§8.3 :944), verified post-commit
+        ); // integrity recomputed INSIDE the tx (§8.3), verified post-commit
       }
     } finally {
       spy.restore();
@@ -159,7 +159,7 @@ describe("migration — v1.0 record through the chain (T4: migrated ⇒ write-ba
       expect(stored.ok).toBe(true);
       if (stored.ok) {
         expect(stored.envelope.saveVersion).toBe("1.1");
-        expect(stored.envelope.domainSchemas?.["characters"]).toBe("1.0"); // §6.7.5 :907 "next write of a migrated record"
+        expect(stored.envelope.domainSchemas?.["characters"]).toBe("1.0"); // §6.7.5 "next write of a migrated record"
         expect(stored.envelope.integrity.value).toBe(
           fnv1a64Hex(canonicalPayload(stored.envelope.payload)),
         );
@@ -172,7 +172,7 @@ describe("migration — v1.0 record through the chain (T4: migrated ⇒ write-ba
   });
 });
 
-describe("F4 — record newer than the build (§7.3 :852)", () => {
+describe("F4 — record newer than the build (§7.3)", () => {
   beforeEach(() => {
     freshIndexedDb();
   });
@@ -186,10 +186,10 @@ describe("F4 — record newer than the build (§7.3 :852)", () => {
       const { doc, load } = await quietService().load();
       expect(load.class).toBe("F4-refused");
       expect(load.notice).toBe(NOTICE_F4_NEWER);
-      expect(doc.currency.essenceBalance).toBe(0); // session runs on the fresh default (§6.4 :659 "never on the partial data")
+      expect(doc.currency.essenceBalance).toBe(0); // session runs on the fresh default (§6.4 "never on the partial data")
       expect(spy.putsTo("profile")).toBe(0);
       expect(spy.putsTo("profile_backup")).toBe(0);
-      expect(await readRaw("profile", SAVE_LOCAL_KEY)).toStrictEqual(before); // "byte-for-byte untouched" (§6.4 :656)
+      expect(await readRaw("profile", SAVE_LOCAL_KEY)).toStrictEqual(before); // "byte-for-byte untouched" (§6.4)
       const q = await quarantineList();
       expect(q).toHaveLength(1);
       expect(q[0]?.entry.reason).toBe("newer_than_build");
@@ -200,12 +200,12 @@ describe("F4 — record newer than the build (§7.3 :852)", () => {
   });
 });
 
-describe("F5 — migration cannot run (§6.4 :655-:657)", () => {
+describe("F5 — migration cannot run (§6.4)", () => {
   beforeEach(() => {
     freshIndexedDb();
   });
 
-  it('chain gap: no step bridges 0.9 → build ⇒ quarantine reason "migration_failed" (the doc-NAMED literal, :657), original record untouched, fresh default in memory', async () => {
+  it('chain gap: no step bridges 0.9 → build ⇒ quarantine reason "migration_failed" (the doc-NAMED literal), original record untouched, fresh default in memory', async () => {
     const gapped = envelopeText(V11_PAYLOAD, { saveVersion: "0.9" });
     await plant("profile", SAVE_LOCAL_KEY, gapped);
     const spy = installWriteSpy();
@@ -213,7 +213,7 @@ describe("F5 — migration cannot run (§6.4 :655-:657)", () => {
       const { load, doc } = await quietService().load();
       expect(load.class).toBe("F5-refused");
       expect(load.notice).toBe(NOTICE_F5_MIGRATION);
-      expect(spy.putsTo("profile")).toBe(0); // "(a) leaves the original record on disk untouched" (:657); "A failed migration writes nothing" (:656)
+      expect(spy.putsTo("profile")).toBe(0); // "(a) leaves the original record on disk untouched" ; "A failed migration writes nothing"
       expect(await readRaw("profile", SAVE_LOCAL_KEY)).toBe(gapped);
       const q = await quarantineList();
       expect(q).toHaveLength(1);
@@ -234,14 +234,14 @@ describe("F5 — migration cannot run (§6.4 :655-:657)", () => {
       expect(load.class === "F5-refused" && load.detail).toBe("step-threw");
       expect(spy.putsTo("profile")).toBe(0);
       const q = await quarantineList();
-      expect(q[0]?.entry.reason).toBe("migration_failed"); // one literal for BOTH §6.4 causes (:657 names only this one)
+      expect(q[0]?.entry.reason).toBe("migration_failed"); // one literal for BOTH §6.4 causes ( names only this one)
     } finally {
       spy.restore();
     }
   });
 });
 
-describe("F6 — primary AND backup unreadable (§7.3 :854; §9.3 :1022)", () => {
+describe("F6 — primary AND backup unreadable (§7.3; §9.3)", () => {
   beforeEach(() => {
     freshIndexedDb();
   });
@@ -258,7 +258,7 @@ describe("F6 — primary AND backup unreadable (§7.3 :854; §9.3 :1022)", () =>
       expect(load.notice).toBe(NOTICE_F6_UNREADABLE);
       const q = await quarantineList();
       expect(q).toHaveLength(2); // "F6 → primary AND backup" (quarantine.ts header table)
-      // Order law: every add:quarantine precedes the first put:profile (§9.3 :1022
+      // Order law: every add:quarantine precedes the first put:profile (§9.3
       // "written to `profile` only after the quarantine copy is committed").
       const seq = spy.order();
       const lastQuarantine = seq.lastIndexOf("add:quarantine");
@@ -334,7 +334,7 @@ describe("clean load writes NOTHING and emits NOTHING (§6.8; §3.5 step 7 — t
   });
 });
 
-describe("REV3-03 — concurrent loads on an F6 store: the recovery write obeys the §8.4 :952 mutex AND copy-dedupe protects retained evidence", () => {
+describe("concurrent loads on an F6 store: the recovery write obeys the §8.4 mutex AND copy-dedupe protects retained evidence", () => {
   beforeEach(() => {
     freshIndexedDb();
   });
@@ -346,20 +346,20 @@ describe("REV3-03 — concurrent loads on an F6 store: the recovery write obeys 
     await plant("profile_backup", SAVE_LOCAL_KEY, backupGarbage);
     // A legitimate older copy the cap must not spend on duplicates (the
     // §9.3.5 evidence this store exists to preserve).
-    const legitKey = await quarantineAdd("LEGIT-OLD-COPY", "migration_failed"); // §6.4 :657 doc-named reason
+    const legitKey = await quarantineAdd("LEGIT-OLD-COPY", "migration_failed"); // §6.4 doc-named reason
     const txSpy = installTxSpy(); // AFTER seeding — counts READWRITE txs at the store
     try {
       const service = quietService();
       const [first, second] = await Promise.all([service.load(), service.load()]);
       expect(first.load.class).toBe("F6-fresh");
       expect(second.load.class).toBe("F6-fresh");
-      // §8.4 `:952` "at most one transaction is open" — measured at the
+      // §8.4 "at most one transaction is open" — measured at the
       // store, not from the code path. Pre-fix the F6 fresh write bypassed
-      // the tail: two loads ran two profile transactions at once (measured
-      // pre-fix: maxConcurrent === 2).
+      // the tail: two loads ran two profile transactions at once (an earlier version
+      // reached maxConcurrent === 2).
       expect(txSpy.maxConcurrent("profile")).toBe(1);
       // Copy-dedupe: the second load's copies of the SAME bytes resolve to
-      // the existing entries instead of re-adding. Pre-fix (measured): four
+      // the existing entries instead of re-adding. An earlier version: four
       // adds against the cap of 3 — the LEGIT entry was evicted
       // (`legitStillThere: false`, retained `[primary, backup, backup]`).
       const q = await quarantineList();
@@ -394,7 +394,7 @@ describe("REV3-03 — concurrent loads on an F6 store: the recovery write obeys 
   });
 });
 
-describe("REV3-04 — §6.6.5 contentVersion mismatch: reported, not fatal — BOTH directions (§6)", () => {
+describe("§6.6.5 contentVersion mismatch: reported, not fatal — BOTH directions (§6)", () => {
   beforeEach(() => {
     freshIndexedDb();
   });

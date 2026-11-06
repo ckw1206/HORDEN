@@ -1,6 +1,6 @@
 /**
  * `sim/boss/boss-scaling` — the boss's `R-12.11` scaling (`06` §9.1, `06` §8.2;
- * L2, `15` §5 M4's T13).
+ * L2, `15` §5).
  *
  * **`R-12.11`, verbatim.** *"Boss `maxHealth` and `damage` are multiplied by the
  * appropriate scalar: in Classic, region scaling uses `R-11.6`'s `D` at encounter

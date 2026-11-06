@@ -274,7 +274,7 @@ describe("rush_detonate (06 §3.3, R-11.10)", () => {
   });
 });
 
-describe("B2 — the hot path allocates no vectors per think (AGENTS.md §4)", () => {
+describe("the hot path allocates no vectors per think (AGENTS.md §4)", () => {
   /**
    * `AGENTS.md` §4: "a hot path is any code reached from the fixed-timestep
    * update… no allocation there". A behaviour's `think` is on that path.
@@ -282,7 +282,7 @@ describe("B2 — the hot path allocates no vectors per think (AGENTS.md §4)", (
    * The measured property is **scratch reuse**: the vectors a `think` returns
    * must be the *same objects* on every call, because they are caller-owned
    * scratch allocated once at factory time. A module that returned fresh `Vec3`s
-   * (the pre-fix shape: `zero()`, `scale()`, `directionXZ()` each building a new
+   * (the original allocating shape: `zero()`, `scale()`, `directionXZ()` each building a new
    * object) produces a different identity per call and fails here — which is
    * exactly the regression this pins.
    *

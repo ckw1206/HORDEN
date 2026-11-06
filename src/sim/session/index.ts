@@ -4,8 +4,7 @@
 // `export *` (§4.1), and carries no logic.
 //
 // The module is `sim/session` and the canonical file is `session-fsm.ts`
-// (`10` §3.3 resolution C2: `sim/run` never exists). `10` §3.2's public-exports
-// column for this row is exactly `SessionFsm`, `SessionPhase`; everything else
+// (`sim/run` never exists). The public exports for this module are exactly `SessionFsm`, `SessionPhase`; everything else
 // here is the supporting vocabulary those two cannot be used without — the
 // transition table a caller inspects, the refusal type `tryTransition` returns,
 // and the world-binding seam (`10` §4.3: a type named in an exported signature
@@ -33,10 +32,10 @@ export {
 
 export type { SessionWorldAccess, TransitionRefusal, WorldSessionFsm } from "./session-fsm";
 
-// M6 B3 — the run's terminal transition (`R-1.11`, `R-1.12`, `R-7.8`, `R-1.14`).
+// The run's terminal transition (`R-1.11`, `R-1.12`, `R-7.8`, `R-1.14`).
 // This module owns the **decision**; `sim/systems/run-termination-system` is the
 // registered SystemDef that composes it with `sim/progression`'s payload builder.
-// The split is deliberate and load-bearing: `10:420` gives `sim/session` a
+// The split is deliberate and load-bearing: `10` gives `sim/session` a
 // dependency set that excludes `sim/progression`, and importing it here would
 // close the `IR-8` cycle `sim/session → sim/progression → sim/bootstrap →
 // sim/session` (measured by `tests/architecture/layers.test.ts`).

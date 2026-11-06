@@ -21,11 +21,10 @@ import type { Sim } from "./bootstrap";
 import { REGISTRY } from "./systems/registry";
 import { runTimerAdvances } from "./systems/system-def";
 
-// Re-exported so the run-timer predicate keeps its historical public path
-// (`sim/step`) now that it lives in the `system-def` leaf; consumers that
-// already imported it from here are unaffected. Since M5 T7 the predicate's
-// production caller is the registered `RunTimer` system, not this module — the
-// re-export is kept for the existing consumers (`tests/unit/sim/step-seam`,
+// Re-exported so the run-timer predicate keeps its public path (`sim/step`)
+// although it lives in the `system-def` leaf. The predicate's production caller
+// is the registered `RunTimer` system, not this module — the
+// re-export serves the existing consumers (`tests/unit/sim/step-seam`,
 // `tests/unit/session/**`) and is not a second implementation.
 export { runTimerAdvances };
 
@@ -59,13 +58,11 @@ export function stepSimulation(sim: Sim, dtTicks: number, input: InputFrame): vo
     // the latched frame and the world's live phase (R-14.3).
     //
     // `runTimeS` is advanced by the registered `RunTimer` (order 50), **not
-    // here** (M5 T7). The inline `world.run.runTimeS += 1 / TICKS_PER_SECOND`
-    // that used to sit on this line was a second writer of a field `R-1.15` gives
-    // one owner, and it was invisible to the `R-14.3` phase matrix: the scheduler
-    // could not freeze it. `RunTimer` sits at order 50 — below every gameplay row
-    // — so this loop still advances the clock before any system reads it, and the
-    // `R-16.5` digest is unchanged (measured: the golden tape hashes identically
-    // before and after).
+    // here**. An inline `world.run.runTimeS += 1 / TICKS_PER_SECOND` would be a
+    // second writer of a field `R-1.15` gives one owner, and it would be invisible
+    // to the `R-14.3` phase matrix: the scheduler could not freeze it. `RunTimer`
+    // sits at order 50 — below every gameplay row — so the clock still advances
+    // before any system reads it.
     REGISTRY.run(sim, input, world.run.phase);
   }
 }

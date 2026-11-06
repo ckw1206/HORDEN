@@ -1,43 +1,25 @@
 /**
  * `sim/spawn/boss-materialisation` — **the missing caller that gives a started
  * boss the entity rows an ordinary wave enemy gets** (`R-12.1`, `R-16.7`,
- * `R-1.8`; M7.5 Job 1's binding stop).
+ * `R-1.8`).
  *
- * **The defect this closes, measured.** `startBossEncounter`
- * (`sim/boss/boss-system.ts:302`) builds a `BossEncounter` and calls
- * `bossStoreFor(world).bind(bossHandle, encounter)` — **that is its only write.**
- * It writes no `Enemy` row, no `Transform` row and no `Health` row. Measured at
- * the gate (`docs/evidence/M7.5/JOB1-OPTION-A-AND-THE-STOP.md:190-197`):
- *
- * ```
- * B2 gate tick=20093 bossStoreHandles=[253] encounters=1
- * B2   handle=253 healthRow=undefined handles.isAlive=true
- * B2   handle=253 transformRow=undefined
- * B2   handle=253 enemyRow=undefined
- * B2 grid within cinderBolt range 16 of player: 0 entries; handles=[]
- * B2 after 5000 more: enemies 251 -> 251 bosses=1 fsmHealth=6844.375000000001
- * ```
- *
- * Three consequences, each read from source and confirmed by those rows:
- * 1. `rebuildSpatialHash` (`sim/systems/collision-system.ts:50-66`) fills the grid
+ * **Why it exists.** `startBossEncounter` (`sim/boss/boss-system.ts`) builds a
+ * `BossEncounter` and calls `bossStoreFor(world).bind(bossHandle, encounter)` —
+ * that is its only write. It writes no `Enemy`, `Transform` or `Health` row, and
+ * a boss without those rows could not play its part:
+ * 1. `rebuildSpatialHash` (`sim/systems/collision-system.ts`) fills the grid
  *    **only from the `Transform` store** → no `Transform` row → the boss is **not
  *    in the grid**;
  * 2. `TargetingSystem` (order 600) resolves candidates from `world.spatialHash`
- *    (`targeting-system.ts:76`) and then filters them through
- *    `matchesFilter`, which reads the **`Enemy` store** (`:118,134-139`) → a
- *    candidate with no `Enemy` row is dropped → `buildCandidates`
- *    (`sim/combat/targeting.ts:136-162`) can never return it → `nearest` writes
- *    `out.handle = null` → no `Target` row → `planFires` returns empty → **the
- *    Guardian can never be shot**;
- * 3. `DamageSystem` applies damage through `healthStoreFor` (`damage-system.ts:104`)
- *    → no `Health` row → **even a hit that arrived could not land**.
+ *    and then filters them through `matchesFilter`, which reads the **`Enemy`
+ *    store** → a candidate with no `Enemy` row is dropped → no `Target` row →
+ *    `planFires` returns empty → **the Guardian can never be shot**;
+ * 3. `DamageSystem` applies damage through `healthStoreFor` → no `Health` row →
+ *    **even a hit that arrived could not land**.
  *
- * **This is a MISSING CALLER, not absent logic** — the distinction
- * `M7.5-KICKOFF.md` §10 demands. The spawn path already allocates
- * `Enemy`/`Transform`/`Health` rows for wave enemies
- * (`sim/spawn/spawn-drain.ts:467-532`); no equivalent step ever ran for the boss
- * handle. So this module is written as **the same materialisation, for the boss
- * handle**, and not as a second entity-allocation path (`AGENTS.md` §5): it
+ * **This is the same materialisation the spawn path performs for wave enemies**
+ * (`sim/spawn/spawn-drain.ts`), applied to the boss handle — not a second
+ * entity-allocation path (`AGENTS.md` §5): it
  * resolves the same three stores by the same `02` §4.4 names, writes the same
  * three rows, and allocates **no handle** — the handle is `BossStartSystem`'s,
  * from the one allocator (`R-16.7`, `R-12.1`).
@@ -55,9 +37,9 @@
  *
  * | Row | Why the boss needs it |
  * |---|---|
- * | `Enemy` | `TargetingSystem.matchesFilter` reads it (`targeting-system.ts:134-139`); without it the boss is filtered out of every candidate set. |
- * | `Transform` | `rebuildSpatialHash` fills the grid from it (`collision-system.ts:54-65`); without it the boss is never inserted. |
- * | `Health` | `DamageSystem` applies damage through it (`damage-system.ts:104`); without it a resolved hit cannot land. |
+ * | `Enemy` | `TargetingSystem.matchesFilter` reads it (`targeting-system.ts`); without it the boss is filtered out of every candidate set. |
+ * | `Transform` | `rebuildSpatialHash` fills the grid from it (`collision-system.ts`); without it the boss is never inserted. |
+ * | `Health` | `DamageSystem` applies damage through it (`damage-system.ts`); without it a resolved hit cannot land. |
  *
  * **`Health` is seeded from the encounter's own scaled `maxHealth`**, not from a
  * content row. `R-12.11` scales boss health by `D` at encounter start and
@@ -150,7 +132,7 @@ import { NO_ANCHOR_INDEX } from "./placement";
  * (`core/content-enums`).
  *
  * **Why this is a third copy, and why that is not a duplication defect.**
- * `spawn-drain.ts:167-177` declares the identical table, and it is *not*
+ * `spawn-drain.ts` declares the identical table, and it is *not*
  * re-exported from there: that module's table is private to its own per-tick
  * projection and re-exporting it would make this file depend on the drain's
  * internals (`AGENTS.md` §3's public-entrypoint rule). The values are **column**
@@ -353,7 +335,7 @@ export function bossSpawnAnchorFor(
  * `Transform` and `Health` rows an ordinary wave enemy gets, at the handle the
  * encounter was bound at.
  *
- * The order is the drain's (`spawn-drain.ts:467-532`): resolve the stores once,
+ * The order is the drain's (`spawn-drain.ts`): resolve the stores once,
  * write `Enemy`, write `Health`, write `Transform`. It is not cosmetic — it is
  * what makes a partial materialisation legible. A world with no `Enemy` store can
  * realise no damageable entity at all, so that row is written first and the
@@ -363,8 +345,8 @@ export function bossSpawnAnchorFor(
  * - `archetypeId` — `NO_ARCHETYPE_CODE` (`-1`), the sentinel the **`Enemy` store
  *   itself** declares for *"this entity has no enemy archetype"*
  *   (`sim/combat/enemy-store`). A boss is authored in `BOSS_DEFS`, and this column
- *   is an index into `ENEMY_DEFS`: `projectile-system.ts:274` builds its capsule
- *   radius table as `ENEMY_DEFS.map(...)` and `enemy-attack-system.ts:134` builds
+ *   is an index into `ENEMY_DEFS`: `projectile-system.ts` builds its capsule
+ *   radius table as `ENEMY_DEFS.map(...)` and `enemy-attack-system.ts` builds
  *   its attack rows the same way. Two catalogues whose indices both start at 0 are
  *   not one namespace, so a `BOSS_DEFS` index written here silently names a
  *   different record — the Guardian (`BOSS_DEFS[0]`) reads as
@@ -377,8 +359,7 @@ export function bossSpawnAnchorFor(
  *   projectile probe radius, not its authored `capsule.radius`. That is the
  *   consumers' documented behaviour for an index no enemy catalogue names — it is
  *   not a wrong lookup — but it is still not the authored 1.6 m, and giving a boss
- *   capsule a proper source is an **owner question** recorded in
- *   `docs/evidence/M7.5/JOB2-F1-SENTINEL-AND-TEST-ADEQUACY.md`. It is not solved by
+ *   capsule a proper source is an **owner question**. It is not solved by
  *   widening this column (`AGENTS.md` §1: never widen the owned artifact to satisfy
  *   one consumer).
  *   This column was the one `Enemy` column with no test; the test beside this
@@ -386,10 +367,10 @@ export function bossSpawnAnchorFor(
  *   against an enemy row, in both directions.
  * - `faction` — `ENEMY_FACTION_HOSTILE` (0). `R-12.1`'s boss is an enemy the
  *   player's abilities target, and `targeting-system`'s filter reads exactly this
- *   column (`:137-139`), which is the row's whole purpose here.
+ *   column, which is the row's whole purpose here.
  * - `spawnAnchorIdx` — `NO_ANCHOR_INDEX` (`-1`), the sentinel `./placement`
  *   declares for *"this entity did not come from a placement"*, and the value the
- *   drain writes for a ring spawn (`spawn-drain.ts:500`). A boss takes `R-11.15`'s
+ *   drain writes for a ring spawn (`spawn-drain.ts`). A boss takes `R-11.15`'s
  *   **anchor** branch, which is the one case the column could name an index — but
  *   the column's documented meaning is the drain's `usedAnchor` fallback flag
  *   (`0`/`1`), and writing an anchor index there would overload a column with a
@@ -407,8 +388,8 @@ export function bossSpawnAnchorFor(
  * `11`. This is not an accident of the write — excluding the boss would mean the
  * count honouring the authored `countsTowardConcurrency` flag on each `EnemyDef`,
  * which no counter currently reads, and that is a change to the count's own module
- * plus a `R-11.14` amendment, i.e. an owner decision (`AGENTS.md` §8). Both options
- * are laid out in `docs/evidence/M7.5/JOB2-F1-SENTINEL-AND-TEST-ADEQUACY.md` (F-6).
+ * plus a `R-11.14` amendment, i.e. an owner call (`AGENTS.md` §8). Both options
+ * are an owner call: honour `countsTowardConcurrency` in the count, or accept the boss inside it.
  *
  * **`R-12.11`/`R-7.1`: the `Health` row carries the encounter's scaled max HP.**
  * `encounter.fsm.maxHealth` is `scaleBossStats(...)`'s output — `R-12.11`'s one
@@ -444,7 +425,7 @@ export function materialiseBossEntity(
   // `idx(hero)` — the row index is the handle's slot, never the packed handle.
   // Writing rows at the raw handle (`gen·2³² + index`) grows the SoA columns to
   // the packed value, stamping `highWater` at ≈4.3·10⁹ on a recycled slot and
-  // making every per-tick sweep unbounded (the gate-tick hang, `scratch/gate-hang/DIAGNOSIS.md` §1).
+  // making every per-tick sweep unbounded (the gate-tick hang, regression-tested in `tests/unit/boss/gate-tick-recycling.test.ts`).
   const slot = idx(hero);
 
   const enemyStore = world.stores.byName.get("Enemy") as EnemyStoreView | undefined;
@@ -480,7 +461,7 @@ export function materialiseBossEntity(
     // `rotY` starts at 0: `R-11.7`'s facing is written from a behaviour's intent
     // on a think tick, and a spawn has no chosen facing before it thinks. Zero is
     // the honest initial value — the same reasoning the drain records at
-    // `spawn-drain.ts:525-529`.
+    // `spawn-drain.ts`.
     transformStore.place(slot, { x: anchor.x, z: anchor.z }, 0);
     wroteTransform = true;
   }

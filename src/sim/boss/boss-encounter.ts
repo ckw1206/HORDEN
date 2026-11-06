@@ -2,8 +2,8 @@
  * `sim/boss/boss-encounter` — the boss encounter's **shared type and manifest
  * surface**, split out of `boss-system` to break an import cycle.
  *
- * **Why this file exists (`AGENTS.md` §3, `10` §5 IR-8).** M5-T8 (F1) gave the
- * boss FSM state a real `Boss` component store so the `R-16.5` fold could read
+ * **Why this file exists (`AGENTS.md` §3, `10` §5 IR-8).** The boss FSM state
+ * lives in a real `Boss` component store so the `R-16.5` fold could read
  * it. `boss-store` must therefore read the encounter's shape — `BossEncounter`
  * and the `BOSS_ROW_FIELDS` manifest — and `boss-system` must construct the
  * store. Written the obvious way that is a **mutual import**:
@@ -48,8 +48,8 @@ import type { BossRewardState } from "./boss-rewards";
  * **This record is the `Boss` store's row source.** `02` §4.4 declares a `Boss`
  * component store (AoS, *"accessed by handle never swept"*) and `02` §7.4.1 marks
  * it `=hashed`; `BOSS_ROW_FIELDS` below names exactly which of these members the
- * `R-16.5` fold reads. Before M5-T8 the encounters lived in a module-level
- * `WeakMap` the `World` hash could not reach, so the fold covered none of this.
+ * `R-16.5` fold reads. A module-level `WeakMap` would be unreachable from the
+ * `World` hash, so the fold would cover none of this.
  */
 export interface BossEncounter {
   /** The content record this encounter runs (`06` §9.1). */

@@ -1,14 +1,13 @@
 /**
  * `sim/hash/projection-sites` — the **enumeration of every field-wise projection
- * the `R-16.5` fold performs**, each with a verdict (task 56, part 3).
+ * the `R-16.5` fold performs**, each with a verdict.
  *
- * **The defect this exists to prevent.** Task 55 typed three record folds and its
- * commit message read like a class closure; it was an instance closure. Reviewer
- * 99 then falsified the *class* with two more records — a public field added to
- * `AbilityInstance` (the class the slot fold read by hand) and to `RunState` (the
- * `world.run` member folded by a list of path **strings**) each produced zero
- * typecheck errors. The common cause: nothing enumerated the set of field-wise
- * projections, so a *new* one could be added with no manifest and no check.
+ * **The defect this exists to prevent.** A public field added to
+ * `AbilityInstance` (the class the slot fold reads by hand) or to `RunState` (the
+ * `world.run` member folded by a list of path **strings**) would produce zero
+ * typecheck errors unless a manifest keyed by the record type exists. The common
+ * cause: if nothing enumerates the set of field-wise projections, a *new* one can
+ * be added with no manifest and no check.
  *
  * **What this file is, and is not.** It is an **enumeration with verdicts**: every
  * projection the fold performs is a row here, and a row's `verdict` is `"typed"`
@@ -18,10 +17,9 @@
  * from code — a compiler cannot see "a field list I did not write a manifest for".
  * The store set *is* closed structurally ({@link STORE_ROW_SITES} is `satisfies
  * Record<StoreName, …>`, so a new store forces a verdict), and the non-store set
- * is closed as a **named union** (`satisfies Record<ProjectionSiteName, …>`, task
- * 57) whose manifest-bearing entries are pinned to the identifiers the fold
+ * is closed as a **named union** (`satisfies Record<ProjectionSiteName, …>`) whose manifest-bearing entries are pinned to the identifiers the fold
  * imports by {@link PROJECTION_MANIFESTS} and a source-scan test
- * (`projection-coverage.test.ts`, task 57). The `02` §2.2 `World` members are
+ * (`projection-coverage.test.ts`). The `02` §2.2 `World` members are
  * closed by `WORLD_FIELD_PLACEMENT`'s own `satisfies Record<keyof World, …>`, so a
  * new member is a compile error there rather than a row here.
  *
@@ -183,11 +181,11 @@ export const STORE_ROW_SITES = {
 } as const satisfies Record<StoreName, ProjectionVerdict>;
 
 /**
- * The **closed name set** of {@link NON_STORE_PROJECTION_SITES} (task 57, Fix 1).
+ * The **closed name set** of {@link NON_STORE_PROJECTION_SITES}.
  *
- * `Record<string, …>` accepts any key, so before task 57 a row could be deleted
- * or invented with `typecheck` green — the fourth attempt (`T54`, `T55`, `T56`)
- * at closing the class "a field-wise projection was added and nothing noticed".
+ * `Record<string, …>` accepts any key, so a row could be deleted or invented
+ * with `typecheck` green, defeating the aim of closing the class "a field-wise
+ * projection was added and nothing noticed".
  * Naming the sites as a **union** makes the map exhaustive: deleting a row is a
  * compile error (a required key is missing) and a row for a name not in the union
  * is a compile error (an excess property). That is a *closed list*, not a class
@@ -235,12 +233,12 @@ export const NON_STORE_PROJECTION_SITES = {
   abilityInstance: {
     verdict: "typed",
     description: "world.slots instances, folded by ABILITY_INSTANCE_FOLD (04 §1672)",
-    detail: "keyed by the runtime AbilityInstance class (record-folds.ts); task 56's first fix",
+    detail: "keyed by the runtime AbilityInstance class (record-folds.ts)",
   },
   runState: {
     verdict: "typed",
     description: "world.run sub-fields, keyed by RUN_STATE_PLACEMENT (R-16.5 step 3)",
-    detail: "satisfies Record<keyof RunState, …>; task 56's second fix (the path-list blind spot)",
+    detail: "satisfies Record<keyof RunState, …> (a path-string list has no per-field check)",
   },
   worldMembers: {
     verdict: "typed",
@@ -280,7 +278,7 @@ export const NON_STORE_PROJECTION_SITES = {
  * The manifest that closes each **manifest-bearing** site: the site name mapped
  * to the exported manifest identifier `hashed-fields.ts`/`state-hash.ts` folds.
  * This is the bridge between the site names (stable strings) and the identifiers
- * the fold actually imports (task 57, Fix 1).
+ * the fold actually imports.
  *
  * It is deliberately keyed by {@link ProjectionSiteName}, so a row here for a
  * site that does not exist is a compile error. The **other** direction — a
@@ -291,7 +289,7 @@ export const NON_STORE_PROJECTION_SITES = {
  *
  * A `"typed"` verdict with no entry here is a compile error
  * ({@link TYPED_SITES_HAVE_MANIFESTS}); a `"typed"` row therefore names a real
- * manifest, never a bare claim (task 57, Fix 4).
+ * manifest, never a bare claim.
  */
 export const PROJECTION_MANIFESTS = {
   statModifier: "STAT_MODIFIER_FOLD",

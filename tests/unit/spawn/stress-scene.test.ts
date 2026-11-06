@@ -12,7 +12,7 @@
  * **The scene is `stress-scene.ts`'s**, which builds `13` §10's table row by row.
  * This file adds assertions, not scene definition.
  *
- * **Prefix `stress-`** is this task's test prefix under `tests/unit/spawn/`; the
+ * **Prefix `stress-`** is the stress tests' prefix under `tests/unit/spawn/`; the
  * shared fixture the scene needs lives in `stress-scene.ts` beside it, written
  * once here and imported by the harness rather than re-declared (`AGENTS.md` §1's
  * one-owner rule applied to a test fixture).
@@ -134,27 +134,14 @@ describe("13 §10 the representative stress scene — M4's exit gate", () => {
     );
   });
 
-  // **M7.5 Job 3 — what this test used to be, and why it changed.**
+  // There is no hot-path allocation counter to assert on: a field that is only
+  // ever `+= 0` cannot distinguish a clean hot path from an unmeasured one
+  // (`AGENTS.md` §4's vacuity shape). The allocation claim is carried by
+  // instruments wired to real code — `hot-path-allocation.test.ts`,
+  // `target-store-no-alloc.test.ts` and `targeting-no-alloc.test.ts` — each of
+  // which BITES in both directions.
   //
-  // As written, this test read `r.hotPathAllocs` and asserted it was `0`. That
-  // field was never incremented: `stress-scene.ts` set it with `hotPathAllocs += 0`
-  // and returned it, so the assertion reported a clean hot path while measuring
-  // nothing. Measured both directions to establish exactly what it proved:
-  //
-  //   as written (`+= 0`)  -> this file PASSED
-  //   changed to `+= 3`    -> FAILED, `expected 23400 to be +0`
-  //                           (7800 loop ticks at `stress-scene.ts:316` x 3)
-  //   the `+= 0` deleted   -> this file STILL PASSED
-  //
-  // The third row is `AGENTS.md` §4's vacuity shape: the assertion stayed green
-  // when the implementation was deleted. It could see a *changed number*; it
-  // could not distinguish a clean hot path from an unmeasured one. The counter is
-  // deleted (`src/core/perf/perf-counters.ts`), and the allocation claim is now
-  // carried by instruments that are wired to real code:
-  // `hot-path-allocation.test.ts`, `target-store-no-alloc.test.ts` and
-  // `targeting-no-alloc.test.ts` — each of which BITES in both directions.
-  //
-  // What survives here is the half that was never vacuous: the window provably
+  // What this test asserts is that the window provably
   // ran, so any figure taken over it is a property of an executed hot path rather
   // than of a loop that did not run (`AGENTS.md` §6).
   it("13 §10: the measured window actually ran (non-vacuity control)", () => {

@@ -5,24 +5,20 @@
  * ## Why this file exists
  *
  * `input-tape.ts`'s header says its behaviour is evidenced by
- * `tests/headless/control-tape.test.ts`, measuring **in both directions**: *"a
+ * this file, measuring **in both directions**: *"a
  * zero tape leaves the player at the origin and `portalChargeTicks` at `0`; a
  * seeking tape parks the player inside the arrival radius and the charge
  * advances. The counterfactual is the pair, not either run alone."*
  *
- * **At the revision this file was written (`a6dc76b` + the authored tree) that
- * file did not exist** (`ls tests/headless/control-tape.test.ts` → no such
- * file). A citation whose antecedent does not exist is the first defect class
- * `M7.5-KICKOFF.md` §4.1 names, so either the header or the missing file had to
- * change. This is the file, because the claim is true and worth holding: the
- * tape is the instrument Job 1's diagnosis rests on, and an instrument with no
- * test is an instrument nobody has checked.
+ * A citation whose antecedent does not exist is a defect class, so the claim
+ * is held here: the tape is the instrument the driving diagnosis rests on, and
+ * an instrument with no test is an instrument nobody has checked.
  *
  * ## What it asserts, and why each half is necessary
  *
  * `R-1.9` requires the player to stand within `PORTAL_ACTIVATION_RADIUS_M` of
  * the portal's centre for `PORTAL_CHARGE_TICKS_REQUIRED` contiguous ticks
- * (`sim/stage/portal.ts:47`), and `tickPortal` zeroes `portalChargeTicks` on
+ * (`sim/stage/portal.ts`), and `tickPortal` zeroes `portalChargeTicks` on
  * every out-of-radius tick. So there are two hypotheses about the tape, and one
  * run cannot separate them:
  *

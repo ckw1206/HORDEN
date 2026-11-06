@@ -1,11 +1,11 @@
 /**
- * `meta.ts` — `priceOf` against R-15.5's cost column (`01-core-rules.md:803-807`)
- * and `applyPurchase` against 05 §9.4's ordered checks (`:639`: "first failure
- * returns"; MAX_LEVEL `:643` strictly before INSUFFICIENT `:645`; the check is
+ * `meta.ts` — `priceOf` against R-15.5's cost column (`01-core-rules.md`)
+ * and `applyPurchase` against 05 §9.4's ordered checks (: "first failure
+ * returns"; MAX_LEVEL strictly before INSUFFICIENT; the check is
  * strict `<` — balance exactly equal to the price PASSES). Refusals mutate
  * nothing; refusals are asserted BOTH as "the guard fires" and "the legal case
  * next to the boundary does not". The level cap is imported from
- * `validate.ts:158`, never restated here.
+ * `validate.ts`, never restated here.
  */
 
 import { describe, expect, it } from "vitest";
@@ -23,7 +23,7 @@ const ALL_UPGRADES: readonly MetaUpgradeId[] = [
 ];
 
 // R-15.5's per-level bases, cited per row: vitality/power/agility 50
-// (`:803-:805`), precision 60 (`:806`), recovery 40 (`:807`).
+// precision 60, recovery 40.
 const BASES: Record<MetaUpgradeId, number> = {
   vitality: 50,
   power: 50,
@@ -45,7 +45,7 @@ describe("priceOf — R-15.5 cost column verbatim", () => {
     }
   });
 
-  it("costs are monotonically increasing across the legal ladder (R-15.5 :800)", () => {
+  it("costs are monotonically increasing across the legal ladder (R-15.5)", () => {
     for (const id of ALL_UPGRADES) {
       for (let level = 0; level < META_UPGRADE_LEVEL_MAX; level += 1) {
         expect(priceOf(id, level + 1)).toBeGreaterThan(priceOf(id, level));
@@ -54,8 +54,8 @@ describe("priceOf — R-15.5 cost column verbatim", () => {
   });
 });
 
-describe("applyPurchase — the ok path (05 §9.4 :653 deduct + increment)", () => {
-  it("balance EXACTLY equal to the price passes — the check is strict `<` (05 :645)", () => {
+describe("applyPurchase — the ok path (05 §9.4 deduct + increment)", () => {
+  it("balance EXACTLY equal to the price passes — the check is strict `<` (05)", () => {
     const profile = makeProfile({ balance: 50 });
     const outcome = applyPurchase(profile, "vitality");
     expect(outcome.outcome).toBe("ok");
@@ -64,7 +64,7 @@ describe("applyPurchase — the ok path (05 §9.4 :653 deduct + increment)", () 
     expect(outcome.doc.metaUpgrades.levels.vitality).toBe(1);
   });
 
-  it("one Essence short refuses INSUFFICIENT and mutates nothing (05 :645)", () => {
+  it("one Essence short refuses INSUFFICIENT and mutates nothing (05)", () => {
     const profile = makeProfile({ balance: 49 });
     const before = clone(profile);
     const outcome = applyPurchase(profile, "vitality");
@@ -74,7 +74,7 @@ describe("applyPurchase — the ok path (05 §9.4 :653 deduct + increment)", () 
     expect(profile).toEqual(before);
   });
 
-  it("the ok result changes EXACTLY the balance and one level (12-save.md:81/:87)", () => {
+  it("the ok result changes EXACTLY the balance and one level (12-save.md §8.1)", () => {
     const profile = makeProfile({ balance: 1000, levels: { power: 3 } });
     const outcome = applyPurchase(profile, "precision");
     expect(outcome.doc).toEqual({
@@ -84,7 +84,7 @@ describe("applyPurchase — the ok path (05 §9.4 :653 deduct + increment)", () 
     });
   });
 
-  it("event is null on ok — MetaUpgradePurchased is the service's post-commit emit (05 :653; 02 §8.1.1)", () => {
+  it("event is null on ok — MetaUpgradePurchased is the service's post-commit emit (05; 02 §8.1.1)", () => {
     expect(applyPurchase(makeProfile({ balance: 1000 }), "recovery").event).toBeNull();
   });
 
@@ -103,7 +103,7 @@ describe("applyPurchase — the ok path (05 §9.4 :653 deduct + increment)", () 
 });
 
 describe("applyPurchase — the maxed refusal, both directions and order", () => {
-  it("at the cap with plentiful Essence: maxed, input returned, no cost computed (05 :643)", () => {
+  it("at the cap with plentiful Essence: maxed, input returned, no cost computed (05)", () => {
     const profile = makeProfile({
       balance: 100_000,
       levels: { vitality: META_UPGRADE_LEVEL_MAX },
@@ -111,12 +111,12 @@ describe("applyPurchase — the maxed refusal, both directions and order", () =>
     const before = clone(profile);
     const outcome = applyPurchase(profile, "vitality");
     expect(outcome.outcome).toBe("maxed");
-    expect(outcome.cost).toBeNull(); // MAX branch returns BEFORE cost (05 :643 before :644)
+    expect(outcome.cost).toBeNull(); // MAX branch returns BEFORE cost (05 before)
     expect(outcome.doc).toBe(profile);
     expect(profile).toEqual(before);
   });
 
-  it("at the cap AND broke: still 'maxed', never 'insufficient' — the doc's check order (05 :639)", () => {
+  it("at the cap AND broke: still 'maxed', never 'insufficient' — the doc's check order (05)", () => {
     const profile = makeProfile({ balance: 0, levels: { recovery: META_UPGRADE_LEVEL_MAX } });
     expect(applyPurchase(profile, "recovery").outcome).toBe("maxed");
   });
@@ -150,7 +150,7 @@ describe("applyPurchase — purity", () => {
   });
 });
 
-describe("applyPurchase — no aliasing between input and output (mirrors settle.test.ts:194-203)", () => {
+describe("applyPurchase — no aliasing between input and output (mirrors settle.test.ts)", () => {
   it("writing through the OUTPUT's carried domains cannot reach the input", () => {
     const profile = makeProfile({
       balance: 1000,

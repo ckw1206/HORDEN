@@ -1,6 +1,6 @@
 /**
  * `sim/systems/damage-system` — the registered `DamageSystem` (`02` §5.3 row 10;
- * `10-modules.md` §3.2's `sim/systems/damage-system` row; task 21).
+ * `10-modules.md` §3.2's `sim/systems/damage-system` row).
  *
  * One `SystemDef` that drains the world's damage queue through `R-6.1`'s
  * pipeline steps `0`–`9` with `R-6.13`'s sub-stages, in the rulebook's fixed
@@ -37,7 +37,7 @@ import { ABILITY_DEFS, abilityDefsById, type AbilityDef } from "@/content/abilit
 import { healthStoreFor } from "./health-system";
 import { applyStatusToEntity, statusStoreFor } from "./status-effect-system";
 import { phaseMask, type SystemDef } from "./system-def";
-// M7.5 Job 1's second stop: the boss bridge. `bossStoreFor` resolves the live
+// The boss bridge. `bossStoreFor` resolves the live
 // encounter for a target handle; `applyBossDamagePolicy`/`recordBossDamage` are
 // the sanctioned `R-12.10`/`R-8.11`/`R-12.2` writes that make `gateBossDefeated`
 // reachable. Imported from the declaring modules rather than the `@/sim/boss`
@@ -172,7 +172,7 @@ export const DamageSystem: SystemDef = {
         return;
       }
 
-      // M7.5 Job 1: the boss bridge. A target with a live encounter is a boss,
+      // The boss bridge. A target with a live encounter is a boss,
       // and its damage policy is `R-12.10`'s cap plus the `R-8.11` phase lock —
       // both read off the FSM through `boss-damage-rules`, the seam's own module.
       // The policy is applied *before* the pipeline, so the pipeline's existing
@@ -201,10 +201,10 @@ export const DamageSystem: SystemDef = {
       runPipeline(instance, world.rng.STREAM_COMBAT);
       if (record !== undefined) applyDamageInstance(record, instance);
 
-      // M7.5 Job 1: the write that reaches `gateBossDefeated`. The value is the
+      // The write that reaches `gateBossDefeated`. The value is the
       // pipeline's own `healthDamage` (step 6's `finalDamage − absorbed`, R-6.9),
       // so the FSM's HP and the health row move by the same amount on this tick.
-      // F-7(b) (M7.5-fix-a): that sentence only holds while BOTH writes happen.
+      // That sentence only holds while BOTH writes happen.
       // `applyDamageInstance` above is gated on `record !== undefined`, so this
       // call must be gated the same way — an encounter whose bound handle carries
       // no `Health` row would otherwise advance `fsm.health` off a damage instance
@@ -220,10 +220,9 @@ export const DamageSystem: SystemDef = {
         defenderHandle: instance.targetHandle,
         defenderReachedZero,
         emitDamageDealt: (inst) => emitDamageDealt(sim, inst),
-        // Step 3 (R-5.14, R-8) is now POPULATED: an ability's status
-        // applications are resolved from its content record and applied here,
-        // in the rule's position. M3 T42 wires the cross-milestone seam M2 left
-        // open (`sim/abilities/status-application`).
+        // Step 3 (R-5.14, R-8): an ability's status applications are resolved
+        // from its content record and applied here, in the rule's position
+        // (`sim/abilities/status-application`).
         applyStatuses: (inst) => applyAbilityStatuses(inst, statusApplicationContext(sim)),
         emitEntityDied: (inst) => {
           if (record !== undefined) enterDying(record, nowTick);

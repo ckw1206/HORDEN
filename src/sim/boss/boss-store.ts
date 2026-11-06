@@ -3,7 +3,7 @@
  * AoS: *"≤2 live instances, large heterogeneous state, accessed by handle never
  * swept"*), holding every live encounter in the one place the `R-16.5` fold reads.
  *
- * **The defect this closes (M5-T8, inherited finding F1).** `02` §7.4.1 marks
+ * **The defect this closes.** `02` §7.4.1 marks
  * `Boss` **`=hashed`** — *"FSM state, `phaseIndex`, `moveIndex`, `telegraphPhase`
  * … The FSM selects the next move and damage window (R-12.9)"* — and
  * `sim/hash/store-order` names `Boss` in the fold order. But M4 kept the
@@ -88,8 +88,7 @@ export type BossFsmStateLike = import("./boss-fsm").BossFsmState;
 /**
  * The `Boss` store (`02` §4.4). One instance per world, built into
  * `world.stores.byName` by `sim/combat`'s `createM2ComponentStores`, so the
- * systems and the `R-16.5` fold read **the same** store (task 28's contract, `02`
- * line 745) and so the fold's declared-but-unbuilt check has a store to find.
+ * systems and the `R-16.5` fold read **the same** store (`02` §7.4) and so the fold's declared-but-unbuilt check has a store to find.
  */
 export class BossStore {
   /**
@@ -158,8 +157,8 @@ export class BossStore {
    * `boss-system.ts`) must reach the live encounter **and the handle it is bound
    * at** without holding a handle — casting the index into a handle to ask
    * {@link peek} misses any entry bound at gen ≥ 1, which is what a recycled
-   * slot carries (the gate-tick ghost-boss bug, `scratch/gate-hang/DIAGNOSIS.md`
-   * §1 Bug B). Generation is deliberately not compared here because no handle is
+   * slot carries (the gate-tick ghost-boss bug, regression-tested in
+   * `tests/unit/boss/gate-tick-recycling.test.ts`). Generation is deliberately not compared here because no handle is
    * in scope; it remains compared by {@link peek}, {@link take} and
    * {@link remove}, the handle-based callers that own the `R-16.7` stale-handle
    * guarantee. The fold path (`slots()` + `get()`) is untouched, and no state is

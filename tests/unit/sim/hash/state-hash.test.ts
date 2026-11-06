@@ -1,4 +1,4 @@
-// Task 6 (`01` R-16.5, `02` §7.4/§7.4.1, `14` §6): `stateHash` hashes the tick
+// (`01` R-16.5, `02` §7.4/§7.4.1, `14` §6): `stateHash` hashes the tick
 // counter, every component store in ascending entity-index order (only fields
 // declared `=hashed`), the run-state enum, the player level and XP, and the four
 // gameplay RNG stream states (indices 0–3). `STREAM_COSMETIC` is excluded.
@@ -63,7 +63,7 @@ function deps(runSeed = 4242): SimDeps {
 }
 
 /**
- * Task 48: `stateHash` takes no progression argument — the run's progression is
+ * `stateHash` takes no progression argument — the run's progression is
  * the `world.progression` row (`02` §2.2). A fresh world starts at level 1 with
  * no XP, so the hash covers that state without a caller-supplied constant.
  */
@@ -133,7 +133,7 @@ describe("sim/hash stateHash over R-16.5's domain", () => {
     const world = freshWorld();
     // A Transform row carrying only `x`: the manifest declares `x`/`y`/`z`/`rotY`
     // =hashed, so the hash must refuse rather than fold a silent zero (a silent
-    // zero is a hash blind spot — the exact vacuity this task exists to prevent).
+    // zero is a hash blind spot — the exact vacuity this test exists to prevent).
     //
     // Asserted on the message *shape*, not on one field name. The fold reports the
     // first missing field it meets, so pinning `rotY` made this a claim about
@@ -220,7 +220,7 @@ describe("sim/hash stateHash over R-16.5's domain", () => {
   });
 
   it("level, XP and the applied-count map are hashed from world.progression (R-16.5 step 4)", () => {
-    // Task 48: the progression reaches the hash through `world.progression`, not
+    // The progression reaches the hash through `world.progression`, not
     // a caller argument — mutating the row is the only way to move it.
     const world = freshWorld();
     const h0 = stateHash(world);
@@ -234,7 +234,7 @@ describe("sim/hash stateHash over R-16.5's domain", () => {
     expect(stateHash(world)).not.toBe(h0);
     world.progression.xpTotal = 0;
 
-    // `04` §1672: the per-run applied-count map is in the hash.
+    // `04` §12: the per-run applied-count map is in the hash.
     world.progression.appliedCounts.push({ id: "fix_upgrade", count: 1 });
     expect(stateHash(world)).not.toBe(h0);
     expect(h0).toBe(stateHash(freshWorld()));
@@ -287,8 +287,8 @@ describe("sim/hash folds the four non-store fields 02 §7.4 names beside the enu
 
   it("mutating the stage machine's regionIndex changes the hash (R-13, 02 §7.4)", () => {
     // `R-13`'s region index is the **stage machine's** (`StageFsm.regionIndex`);
-    // `RunState.regionIndex` was a second copy of the same number and was deleted
-    // at M5 T7, so the fold follows the owner. Still `02` §7.4 step 3's fourth run
+    // `RunState.regionIndex` was a second copy of the same number and is not folded
+    // separately, so the fold follows the owner. Still `02` §7.4 step 3's fourth run
     // sub-field, folded once, at `step3-run`.
     const world = freshWorld();
     const h0 = stateHash(world);
@@ -383,7 +383,7 @@ describe("sim/hash world-field classification is exhaustive over World (02 §2.2
   });
 
   it("the handles exclusion states what protects, not the false 'folded via stores' claim (D-M1)", () => {
-    // D-M1: the reason used to claim handle identity "is folded via the stores'
+    // D-M1: the reason must not claim handle identity "is folded via the stores'
     // rows". It is not — the store fold folds the occupied slot index and the
     // `=hashed` field values, never `EntityTable.generations`. The reason must
     // say the slot index is covered and that generations is not, so the residual

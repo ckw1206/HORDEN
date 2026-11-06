@@ -1,6 +1,6 @@
 /**
  * `sim/boss/boss-damage-rules` — the boss's CC-immunity and damage-cap windows
- * (`06` §9.7, `R-12.10`, `R-8.11`; L2, `15` §5 M4's T13).
+ * (`06` §9.7, `R-12.10`, `R-8.11`; L2, `15` §5 M4's).
  *
  * **`R-12.10`, verbatim.** *"The boss is immune to Freeze and Slow in all phases;
  * Shock and Vulnerability apply but their damage-taken bonus is halved

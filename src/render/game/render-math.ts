@@ -8,7 +8,7 @@
  * **Why this exists rather than `three`.** `package.json` has **no `three`
  * dependency**, and `15` §11.3.2 forbids the render path needing a `13` §7
  * budget it cannot pay; `09` §2.5 names `three.js` as the stack's intent, but the
- * MVP tree has no such dependency and adding one is not this task's scope
+ * MVP tree has no such dependency and adding one is outside the MVP scope
  * (`AGENTS.md` §5). The lab renderer (`render/harness/lab-renderer`) already
  * reached the same conclusion for the same reason and used raw WebGL2, so this
  * module follows the existing path and supplies only the four operations the

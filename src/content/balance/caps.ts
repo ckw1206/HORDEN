@@ -39,8 +39,8 @@
  * (`sim/spawn/boss-materialisation`), a live gate boss is inside this count, so
  * while one is alive the director may spawn one fewer enemy than the rule's
  * qualifier allows. `AGENTS.md` §8: this is a design conflict, not a code fix to
- * land silently — the options are recorded in
- * `docs/evidence/M7.5/JOB2-F1-SENTINEL-AND-TEST-ADEQUACY.md` (F-6).
+ * land silently — the two options are to
+ * honour the flag in the count or to accept the boss inside it (an owner call).
  *
  * **The `countsTowardConcurrency` flag is not the mechanism.** It is authored on
  * every `EnemyDef` (`content/enemies/types.ts`, `true` for all five archetypes),

@@ -80,8 +80,8 @@ export function abilitySlotsFor(world: AbilitySlotsWorldSlice): AbilitySlots | n
  *
  * The loadout owns the slots object; this publishes it to the `world.slots` row
  * the firing path and the `R-16.5` hash read. The row is the **only** home for
- * the layout (task 49 removed the T42 `WeakMap`): a second source of truth for
- * one value is the defect task 49 closes.
+ * the layout: a second source of truth for one value (a side `WeakMap`)
+ * would be invisible to the hash.
  */
 export function setAbilitySlots(world: AbilitySlotsWorldSlice, slots: AbilitySlots): void {
   world.slots = slots;

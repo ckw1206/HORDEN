@@ -3,7 +3,6 @@
 **Status:** authoritative for build math; complete for MVP.
 **Owner layer(s):** L1 `content` (all ability/upgrade/evolution definitions, the registry table) and L2 `sim` (ability instances, behaviour factories, offer generation, evolution resolution). Nothing here is `render`, `ui`, or `services`.
 **Depends on:** `DESIGN-CHARTER.md` (binding — layer model, §2.4 extensibility contract, §2.6 test seams), `01-core-rules.md` (all numbers, all formulas, all caps — this document cites rule IDs and never restates a value), `docs/horden_spec_and_development_plan_init.md` v1.1 (intent; §4, §5, §17, §20).
-**Referenced by:** `03-combat.md` (damage packets and status application produced by abilities), `08-ui-ux.md` (upgrade cards, ability HUD, evolution reveal), `11-content-schemas.md` (the schema + validator for every record in §3, §7, §9, §10), `14-testing.md` (offer-generation and evolution unit tests), `15-roadmap.md` (Phase 2/3 acceptance).
 **Rule IDs owned:** none. Every number lives in `01-core-rules.md` (R-5.*, R-9.*, R-10.*, R-16.*). This document implements them and cites them.
 
 Anything marked `[DEFAULT]` is a decision this document made where the rulebook and init brief are both silent; the rationale is the minimal-MVP choice. Items deliberately left open appear in `## Deferred (needs a decision)` at the bottom.
@@ -586,7 +585,7 @@ function generateOffers(
 `generateOffers` draws **only** from `STREAM_CHOICE` and touches no other stream (R-16.1/16.2). Steps, in order:
 
 1. **Build the eligible pool.** For each `UpgradeDef` in the catalogue, evaluate `isEligible(input)` = the conjunction of R-10.6 predicates: prerequisites (R-10.10) · `requiredAbility` owned at `≥ level` · slot category free *or* upgrade-to-owned · not at level cap (R-10.8) · not banished (R-9.10) · `characterCompatible` (`compatibleTags ∩ creature.tags ≠ ∅` or `["any"]`) · not excluded (§7.5) · not applied-if-`uniquePerRun` · not already offered this screen (R-9.9).
-2. **Apply synergy weighting (before normalisation).** For each eligible upgrade, if any of its `synergyTags` intersects the multiset of tags already present on the player's owned abilities/upgrades, multiply its **within-tier weight** by `SYNERGY_WEIGHT_MULT` (R-10.13). Implemented as a per-upgrade weight scalar `s(u) ∈ {1, SYNERGY_WEIGHT_MULT}`, applied in step 4c — **not** to the tier probability `p(t)`, which `R-10.4` already governs through fortune. *(Amended M3: the phrase "tier weight contribution" previously read as a second, tier-level multiplication, which would have weighted a synergy-tagged upgrade twice — once in `p(t)` and once in the within-tier draw. Step 2 defines `s(u)`; step 4c consumes it. Raised by an independent reviewer, who demonstrated a card divergence at `u = 0.96`.)*
+2. **Apply synergy weighting (before normalisation).** For each eligible upgrade, if any of its `synergyTags` intersects the multiset of tags already present on the player's owned abilities/upgrades, multiply its **within-tier weight** by `SYNERGY_WEIGHT_MULT` (R-10.13). Implemented as a per-upgrade weight scalar `s(u) ∈ {1, SYNERGY_WEIGHT_MULT}`, applied in step 4c — **not** to the tier probability `p(t)`, which `R-10.4` already governs through fortune.
 3. **Partition by tier.** Group eligible upgrades by `rarity`. Compute tier probability vector `p(t)` per §8.1 over **tiers that have ≥1 eligible member** (empty tiers drop out and the rest renormalise).
 4. **Draw `CHOICE_COUNT` times without replacement** (R-9.8, R-10.5): for draw `i`:
    a. draw `u ∈ [0,1)` from `STREAM_CHOICE`;
@@ -596,7 +595,7 @@ function generateOffers(
    Ties in weight are broken by ascending `upgradeDefId` (R-9.9).
 5. **Degenerate case — fewer valid offers than `CHOICE_COUNT`** (R-9.11). If the eligible pool is exhausted before `CHOICE_COUNT` draws, fill the shortfall from the **fallback pool** in strict order: (1) any `Attribute` upgrade not at `ATTRIBUTE_LEVEL_MAX`, drawn by the same weight walk; (2) else `fallback_heal`; (3) else `fallback_essence`. `fallback_essence` has no cap and no eligibility constraint, so a shortfall is always fillable to exactly `CHOICE_COUNT`. Each fill consumes one `STREAM_CHOICE` draw in the same manner.
 6. **Order the result.** Candidate order in the output is **ascending drawn index** (R-9.9) — the UI renders in list order; the sim does not re-sort.
-7. **Return `streamAfter`** — the advanced `STREAM_CHOICE` state — so the caller writes it back to the run stream. This makes the whole screen reproducible from `(runSeed, input, drawsSoFar)`. *(Amended M3: the implementation **advances the live `sim.world.rng.STREAM_CHOICE` in place** and `OfferResult` carries no `streamAfter` field, so this step describes a contract the code does not honour. The observable result is equivalent today — the advance **is** folded by `R-16.5`, verified with a same-seed level-up-vs-not control — so this is a doc-vs-reality divergence, not a determinism defect. **It is owed, not cancelled:** the copy-and-return shape is what makes a *reroll* able to discard a draw, so whichever milestone lands `R-9.10`'s reroll must restore either the field or this step's wording. Raised by an independent reviewer, M3 round 2.)*
+7. **Return `streamAfter`** — the advanced `STREAM_CHOICE` state — so the caller writes it back to the run stream. This makes the whole screen reproducible from `(runSeed, input, drawsSoFar)`. *(Implementation note: the implementation advances the live `sim.world.rng.STREAM_CHOICE` in place and `OfferResult` carries no `streamAfter` field; the advance is folded by `R-16.5`. Owed: whichever milestone lands `R-10.9`/`R-9.10`'s reroll must restore either the field or this step's wording.)*
 
 ### 8.3 Rerolls and banishes
 
@@ -637,9 +636,7 @@ interface EvolutionDef {
 
 `outputAbilityDefId` must reference an ability that either already exists or is an evolution-exclusive output; its `deliveryKind` must be a registered key (§4). The schema validator (`11-content-schemas.md`) **rejects** an evolution whose `overrides` is empty or contains only numeric-damage fields — enforcing R-10.12's "meaningfully alters behavior, targeting, area, status effects, or visuals" rule.
 
-**Ownership (binding — added 2026-10-30, G1).** This section **owns** the `EvolutionDef` record shape. `11-content-schemas.md` §5.5 is the *consumer*: it fixes the wire format, the JSON-Schema and the validator, and it conforms to the field names and types below. Where `11` and this section disagree on a field of `EvolutionDef`, **this section wins** and `11` is corrected (`AGENTS.md` §1). The defect this note closes: `11` §5.5 landed a record that renamed or dropped four fields of the shape above, so a build satisfying one failed the other's worked example.
-
-**The four `11`-invented names are rejected — do not author them.** `11` §5.5 introduced `ingredientAbilityIds`, `output.baseAbilityId`, `output.outputPatch` and `output.newName`/`output.newIconId`. None is required: `ingredients[]` already carries every ingredient with its per-ingredient `minLevel` (`ingredientAbilityIds: string[]` cannot express `minLevel` at all, so it is strictly *less* expressive than what R-10.12 requires); `outputAbilityDefId` already names the output; and `overrides` already carries the behavioural deltas. Adding a second name for the same concept is the duplicate-field defect `AGENTS.md` §1 forbids, and it splits the recipe's authority in two. `11` conforms to the names above.
+**Ownership (binding).** This section **owns** the `EvolutionDef` record shape. `11-content-schemas.md` §5.5 is the consumer: it fixes the wire format, the JSON-Schema and the validator, and conforms to the field names and types below (`AGENTS.md` §1). Do not author `ingredientAbilityIds`, `output.baseAbilityId`, `output.outputPatch` or `output.newName`/`output.newIconId`: `ingredients[]` already carries every ingredient with its per-ingredient `minLevel`, `outputAbilityDefId` names the output, and `overrides` carries the behavioural deltas.
 
 ### 9.2 Matching against the current build
 
@@ -696,14 +693,9 @@ Exactly one evolution is required for the MVP (init brief §20.1 "basic ability 
 
 This satisfies R-10.12's worked example pattern (`fireball + flame_core + fireball@5 → inferno_storm`): one ingredient ability at level 5, one required passive, an output that changes delivery/targeting/area/status. Additional recipes are content and deferred (§14).
 
-### 9.5.1 The evolution-exclusive output `inferno_maelstrom` (added 2026-10-30, G4)
+### 9.5.1 The evolution-exclusive output `inferno_maelstrom`
 
-§9.5's `recipe.outputAbilityDefId` must resolve to an `AbilityDef` (`11` §5.5, `Must resolve`); no
-document defined one, so the MVP evolution could not load (§9.6, `11` §5.5's open question). This
-subsection authors that record. It is **not new scope**: the design already asserts the record
-exists — §9.5 names it as the output, and `10` §3.1's directory tree declares `content/abilities/`
-holds the `AbilityDef` records. What was missing was the record itself, not the decision to have
-one.
+§9.5's `recipe.outputAbilityDefId` must resolve to an `AbilityDef` (`11` §5.5, `Must resolve`). This subsection authors that record. It is not new scope: §9.5 names it as the output and `10` §3.1 declares that `content/abilities/` holds the `AbilityDef` records.
 
 **Category: an evolution-exclusive output ability** — neither one of §3.1's eight standard
 abilities nor one of §3.2's three ultimates. It is not offered as a `NewAbility`; it exists only as
@@ -796,9 +788,9 @@ record does the same — but the *evolution* case is worth stating because §9.5
 behaviour but never its damage. Flagged rather than silently resolved — the values above are
 authored as content, consistent with §3.1, and are **not** proposed as a rulebook number.
 
-### 9.6 M3 implementability of each recipe field (added 2026-10-30, G1)
+### 9.6 Implementability of each recipe field
 
-Appended, not inserted (`AGENTS.md` §1). For every field of §9.1, the answer to "can the M3 build-system milestone (`15-roadmap.md` §M3) actually implement it?", checked against M3's deliverable `evolution resolution` and its exit gate `offer-generation reproducibility from (runSeed, drawsSoFar)`.
+For every field of §9.1: can the build-system milestone (`15-roadmap.md` §5, M3) implement it, checked against that milestone's deliverable `evolution resolution` and its exit gate `offer-generation reproducibility from (runSeed, drawsSoFar)`.
 
 | Field (§9.1) | Verdict | Basis |
 |---|---|---|
@@ -812,17 +804,7 @@ Appended, not inserted (`AGENTS.md` §1). For every field of §9.1, the answer t
 | `description`, `iconId` | **Implementable — keep.** | Load-time data for the reveal (`09-presentation.md`); no runtime cost. |
 | `rarity` | **Implementable — keep.** | Consumed by the ordinary rarity walk (§8.1); an evolution is offered through the same path (§9.2). |
 
-**Output-ability identity gap — CLOSED 2026-10-30 (G4) by §9.5.1.** The record now has a definition
-site: §9.5.1 authors `inferno_maelstrom` as an evolution-exclusive `AbilityDef` (`id:
-"inferno_maelstrom"`), which is §9.6's option **(a)** — the option this section already marked
-preferred, for the reason it gave (`overrides` is only a delta over a base def, so option (b) would
-leave `areaDurationS`/`areaTickIntervalS`/`targetStrategy` with no definition site). The text below
-is retained as the record of the defect; the defect itself no longer stands, and `11` §5.5's
-`Must resolve` row for `recipe.outputAbilityDefId` is now satisfiable. **What was escalated, and
-why the escalation was correct at the time:** `outputAbilityDefId: "inferno_maelstrom"` (§9.5)
-named an ability that **no document defined as an `AbilityDef` record**: `grep -rn
-"inferno_maelstrom" docs/design/` returned this section, `11:105/336/461/465/484/490/514/518/525`
-and `10:306` — all of them *references*, none a definition. §9.1's own sentence anticipates the case (`must reference an ability that either already exists or is an evolution-exclusive output`), so the shape is not violated, but the MVP was **not authorable as written**: M3's registry load would fail `Must resolve` (`11` §5.5) with no `AbilityDef` to resolve to. Two ways to close it were stated, and this document did not presume the owner's choice: **(a)** author `inferno_maelstrom` as a real evolution-exclusive `AbilityDef` in `content/abilities/` — preferred, because `overrides` is only a *delta* over a base def (§9.3 step 3 merges over the base) and an absent base leaves `areaDurationS`/`areaTickIntervalS`/`targetStrategy` without a definition site; or (b) let the evolution output be a synthetic instance built from the ingredient's base def plus `overrides` alone, in which case §9.3 step 3 must say so and every field the overrides omit needs a stated default. **Escalated as an open question** (`AGENTS.md` §8 — a worker that hits silence stops and returns it), because it is an MVP-reachability defect, not a formatting one: as it stood the single required evolution could not be loaded. **Resolution (G4): option (a), authored in §9.5.1.** It was not a scope addition — `10` already declares `content/abilities/` holds these records and §9.5 already named this one as the output, so the design had committed to the record and only the record was missing. Option (a) was chosen over (b) on this section's own stated reason: it gives every overridden field a definition site rather than requiring a stated default for each omitted field.
+**Output-ability identity.** §9.5.1 authors `inferno_maelstrom` as an evolution-exclusive `AbilityDef` (`id: "inferno_maelstrom"`). `overrides` is only a delta over a base def, so a real `AbilityDef` gives `areaDurationS`/`areaTickIntervalS`/`targetStrategy` a definition site, and `11` §5.5's `Must resolve` row for `recipe.outputAbilityDefId` is satisfiable.
 
 ---
 
@@ -880,8 +862,7 @@ identity; §10.4.1 states what it uses instead, and §11E.4 E5 raises the rulebo
 | `broodroot` (passive) | `summon` |
 
 Every tag in the vocabulary is carried by at least one MVP record, so every archetype in §11 has a
-feeder. **This sentence is now true of the whole `R-10.13` vocabulary**, where before 2026-10-30 it
-was true only of the mechanic tags — the table above no longer authors any tag outside `R-10.13`.
+feeder. The table above authors no tag outside `R-10.13`.
 
 ### 10.4.1 Per-creature identity uses mechanic tags, not `element:*`
 
@@ -933,45 +914,7 @@ none of its seven axes is a tag.
 > concern §11A.2 raises about `["any"]` flooding. Keeping the one legal element tag on the one creature
 > that owns the Fire kit is both legal (`R-10.13`) and identity-preserving.
 
-> **Correction (2026-10-30, G2; re-measured and re-stated G3).** An earlier revision of this note
-> described the problem as **missing *content*** — that `element:earth`, `element:lightning` and
-> `element:shadow` were part of `R-10.13`'s vocabulary but carried by no record. **That framing was
-> wrong, and the measurement is worse.** Those three are not `R-10.13` vocabulary terms at all, so
-> the problem was never a gap in the content table: it was a **vocabulary term that does not exist**.
-> Retagging records could not have fixed it; only `01` can, and `01` has not.
->
-> **The measurement.** `R-10.13` (`01:477`) defines **exactly eight** tags, verbatim: `element:fire`,
-> `crit`, `summon`, `sustain`, `mobility`, `area`, `dot`, `multiElement`. Of the five element-style
-> tags that appeared in this document, **only `element:fire` is in that list**:
->
-> | tag | in `R-10.13`? | `grep -c` in `11-content-schemas.md` |
-> |---|---|---|
-> | `element:fire` | **yes** | **8** |
-> | `element:water` | **no — invented** | **0** |
-> | `element:earth` | **no — invented** | **0** |
-> | `element:lightning` | **no — invented** | **0** |
-> | `element:shadow` | **no — invented** | **0** |
->
-> `grep -rn 'element:lightning\|element:shadow' docs/design/` returned this document's own note and
-> `OWNER-REQUIREMENTS.md` — **no content record anywhere**, and the same is true of `element:water`
-> and `element:earth`. `element:` occurs **exactly once** in the entire rulebook (`01:477`), and it
-> is `element:fire`.
->
-> **The consequence, which is what makes this a defect and not a nitpick.** `R-10.6` (`01:458`) makes
-> `characterCompatible` a **hard eligibility gate** — an upgrade is offered only if its
-> `compatibleTags` intersects the creature's `tags`. `R-10.9` (`01:464`) builds the offered pool from
-> the eligible set. So a creature whose identity tag matched zero records could **never** be offered
-> an element-keyed upgrade: the identity the earlier revision was written to create was **inert**, and
-> `11` §5.1's validation rules would additionally have failed the record at **load** (`tags` member outside the closed
-> vocabulary). Both halves are now fixed: §10.4's table and §11B's identity sets author only
-> `R-10.13` members, and §10.4.1 states the identity model that replaces the element-keyed one.
->
-> **What is escalated rather than fixed.** The underlying limit is not in this document: `R-10.13`'s
-> vocabulary contains **one** element tag, which cannot express three creatures' distinct element
-> identity. §11E.4 **E5** raises that as a rulebook gap with options and proposes no `R-*` ID and no
-> tag name. The design proceeds on the **mechanic-tag** resolution, which is legal today and
-> reversible; if `01` later widens the vocabulary, only the `tags` / `compatibleTags` tokens in
-> §11E.2 and §11E.3 change, and §11B's playstyle, axis and evolution tables survive unchanged.
+> **Vocabulary limit.** `R-10.13` defines exactly eight tags and one element tag (`element:fire`); `element:water`, `element:earth`, `element:lightning` and `element:shadow` are not tags. Because `R-10.6` makes `characterCompatible` a hard eligibility gate, a creature identity tag outside the eight would match no record and could never be offered an element-keyed upgrade. Identity is therefore built from mechanic tags (§10.4.1, §10.4.2); the vocabulary gap is raised in §11E.4 E5.
 
 ---
 
@@ -996,12 +939,7 @@ Archetypes 1 and 8 overlap on Fire; the distinguishing axis is *instant burst vs
 
 ## 11A. Per-character build identity — the mechanism check
 
-> **Added 2026-10-30 (G2, owner instruction "each character has different skill tree … each has
-> different style of the skill series").** Owner scope: **(a) per-character build identity —
-> distinct pools, tags, evolutions**, not a persistent node tree; **(b) author all three creatures
-> fully**. This section is the mechanism verification the instruction requires before any creature
-> is authored. Everything below is the *existing* build system read through R-10.6; **no second
-> progression system is introduced** (`AGENTS.md` §5), and this document still owns no rule ID.
+> Owner scope: per-character build identity (distinct pools, tags, evolutions), not a persistent node tree, with all three creatures authored fully. This section is the mechanism verification before any creature is authored. Everything below is the existing build system read through R-10.6; no second progression system is introduced (`AGENTS.md` §5), and this document still owns no rule ID.
 
 ### 11A.1 What was checked, and on what lines
 
@@ -1078,8 +1016,7 @@ at the same time. `04` §10.4 already authors `voltaic_arc` as `multiElement`, `
 **Why it matters.** A record cannot express *"offered only to Thornback"* distinctly from
 *"offered to anyone whose build is a DoT build"*, because the token is the same token. The
 practical consequence is that the three creatures' pools **overlap on every mechanic tag**, and
-there is **no** set of tags that partitions cleanly — the earlier revision claimed the elemental tags
-were that set, but `R-10.13` has only one of them (§10.4.1). Identity therefore has to be built, not
+there is **no** set of tags that partitions cleanly — `R-10.13` has only one element tag (§10.4.1). Identity therefore has to be built, not
 inherited: §10.4.2's T-1…T-4 rules are that construction.
 
 **Escalation to `01`'s owner (rulebook gap — no new `R-*` ID proposed here).** Per `AGENTS.md` §8 and
@@ -1104,17 +1041,13 @@ therefore builds each creature's identity from mechanic tags (`§10.4.2`), retai
 Emberling alone as the one element tag that exists **and** has a feeder, and gives Aquafin and
 Thornback **no** element tag rather than an invented one. If the owner rules (b) or (c), §11B's
 playstyle, axis and evolution tables survive unchanged; only the `tags`/`compatibleTags` tokens
-change. Recorded as an open question, not silently decided. **The previous revision of this section
-asserted the design already proceeded on (a) while its tables authored (b)-style invented tags** —
-that inconsistency is what §10.4.1's measurement fixes.
+change. Recorded as an open question, not silently decided.
 
 ---
 
 ## 11B. The three creature build identities
 
-> **Added 2026-10-30 (G2).** All three records are authored **fully** (owner scope (b)). The
-> `CharacterDef` **record shape is `11` §5.1's** and the `modelId`/object spec is `16`'s; unlocks are
-> `05` §10.6's. This section owns **which abilities exist, what tags they carry, which creatures can
+> All three records are authored fully. The `CharacterDef` **record shape is `11` §5.1's** and the `modelId`/object spec is `16`'s; unlocks are `05` §10.6's.> `05` §10.6's. This section owns **which abilities exist, what tags they carry, which creatures can
 > draw them, and how evolutions gate** — nothing else. §19 lists exactly what each owner must add.
 
 Each creature is described by five things: its **theme** (an element from `R-6.5`), its **identity
@@ -1225,11 +1158,7 @@ hold ground, and let the fight come to them — damage arrives from the summon a
 the player's own swing is a deterrent rather than a kill.
 
 - **Starting ability** — `bramble_sweep` (§3.1 #3: Physical melee arc, knockback, stun).
-  **The tag gap, re-stated.** The earlier revision read this as *"Thornback's theme is `element:earth`,
-  so no Earth-keyed record could be offered to it"*, and closed it by tagging the new Thornback
-  records `element:earth`. **That tag does not exist** (§10.4.1): `element:earth` is not an `R-10.13`
-  member, so it would have matched **zero** records and `11` §5.1's validation rules would have rejected the record at
-  load. Thornback's identity tag is now `summon`, fed by `broodroot` and by the two creature-bound
+  **Identity tag.** `element:earth` is not an `R-10.13` member (§10.4.1), so Thornback's identity tag is `summon`Thornback's identity tag is now `summon`, fed by `broodroot` and by the two creature-bound
   records in §11B.6 — legal vocabulary, real feeders, and no dependence on a rulebook change.
   `bramble_sweep` keeps `synergyTags: ["area","sustain"]` and its **damage element Physical**
   (`R-6.6`, unchanged); the `synergyTags`/`element` split is what §10.1 already permits — the tag is a
@@ -1250,12 +1179,12 @@ the player's own swing is a deterrent rather than a kill.
 | `up_root_attunement` (Passive trait) | `summon` | creature-bound |
 | `up_evo_rootnetwork` (Special, new §11B.5) | `summon` | evolution |
 
-> **Two consequences of dropping `element:earth`, stated rather than buried.** (i) `stone_eruption`
+> **Two consequences of Thornback carrying no element tag.** (i) `stone_eruption`
 > joins Thornback's pool, because its `compatibleTags` is `area`, `dot` — both of which are now
 > Thornback identity tags. That is *correct* on the merits (an Earth-damage ground zone belongs to the
 > anchored-force creature) but it is a **real pool widening**, and it is why §11B.1 no longer lists
 > `stone_eruption` among Thornback's exclusions. (ii) The three new §11B.6 records carry fewer tags
-> than before, so §11D's `≥` counts are re-measured there rather than assumed unchanged.
+> than before, so §11D's `≥` counts are measured there.
 
 **What Thornback never sees, and why that is the identity:** no `mobility` (`swift_stride`), no
 `crit` (`keen_edge`, `umbral_darts`), no `multiElement`-keyed records, and no Water or Lightning. It
@@ -1318,8 +1247,7 @@ derive a `synergyTags` entry from the `element` column.
 2. `sustain` is not a mechanic either ability has (`R-10.13`'s `sustain` is the defensive-sustain
    archetype, §11 #5). It is **kept**, deliberately: `R-10.13` makes `synergyTags` non-gating and
    weighting-only, so it changes no eligibility, and a Slow-on-hit ability plausibly seeds the
-   defensive-sustain build. Recorded here so a reviewer does not read the mismatch as a behavioural
-   bug — this half of the earlier note was correct and stands.
+   defensive-sustain build. Recorded here so the mismatch is not read as a behavioural bug.
 
 ---
 
@@ -1392,8 +1320,7 @@ construction. What had to be re-checked is the *tag* partition, which is what P-
    creature's distinctive pool differs from both others'.
 2. **Partial overlap is retained, not eliminated.** Emberling and Thornback share `dot` + `area`;
    Aquafin and Thornback share `sustain`. This overlap is *legal* and *intended* — `R-10.6` reads
-   intersection, not equality, so a shared tag means a shared offer line, not a shared identity. The
-   earlier revision treated overlap as failure; it is not, and eliminating it entirely would require
+   intersection, not equality, so a shared tag means a shared offer line, not a shared identity. Eliminating it entirely would require
    the very vocabulary split §11A.4 escalation (c) asks `01` to consider.
 3. **The exclusivity that matters is the creature-bound one.** Each creature's *primary* tag
    (`element:fire` / `multiElement` / `summon`) is carried by its ultimate and its trait — both
@@ -1433,22 +1360,6 @@ before any level-up).
 | **Aquafin** | 7 (§11B.3 table) | same | **≥ 20** | **0** | ✅ no domination |
 | **Thornback** | 7 (§11B.4 table) | same | **≥ 20** | **0** | ✅ no domination |
 
-> **Re-measured 2026-10-30 (G3) after the tag correction; before/after reported.** The tag correction
-> changed these counts, and pretending otherwise would be the exact dishonesty `AGENTS.md` §6 forbids.
->
-> | Creature | non-`["any"]` records **before** | **after** | Total **before** | **after** | Δ cause |
-> |---|---|---|---|---|---|
-> | Emberling | 7 | **7** | **≥ 20** | **≥ 20** | no tag change (Emberling's set was already legal) |
-> | Aquafin | 6 | **7** | **≥ 19** | **≥ 20** | `swift_stride` enters via the new `mobility` identity tag |
-> | Thornback | 6 | **7** | **≥ 19** | **≥ 20** | `stone_eruption` enters via its `area`,`dot` tags |
->
-> **Neither count moved down.** Both moved up by one, so the conclusion (zero fallback slots, no
-> domination) is unchanged and the `≥` honesty marker is retained for the same reason as before — the
-> `["any"]` tier's per-record `compatibleTags` is still checklist-authored, not record-authored. The
-> widening is a **consequence** of `element:water`/`element:earth` matching nothing: replacing an inert
-> tag with a real one necessarily admits the records that carry the real tag. §11B.3 and §11B.4 each
-> state their widening in place rather than leaving it to be discovered here.
-
 **Why the `["any"]` tier may be counted, by citation.** `R-10.6` (`01:458`) makes an upgrade eligible
 when its `compatibleTags` *"intersects the creature's tags **or is `["any"]`**"* — the disjunction is
 explicit, so a `["any"]` record is eligible for **every** creature. `04` §7.6 requires the attribute
@@ -1464,7 +1375,7 @@ checklist rows. The margin is not close: even if **every** new record in §11B.6
 fallback ladder fills **zero** slots and cannot dominate **by construction**. The identity records
 only widen the pool.
 
-**The one creature that would have failed, recorded for the reviewer.** Under the naive reading
+**The one creature that would have failed.** Under the naive reading
 checked in §11A — a creature whose `tags` are copied from its starter's `synergyTags`, with **no**
 `["any"]` tier authored — **Aquafin's non-`any` eligible pool is 2** (`frost_shard`, `stone_skin`),
 which is **below `CHOICE_COUNT = 3`**, so `R-9.11` would fill **1 of 3 slots on every single level-up
@@ -1472,16 +1383,7 @@ screen (33%)**. That is exactly the invisible-identity failure the instruction a
 it is why P-3 (every creature keeps the `["any"]` tier) and the §11E.1 hand-off are **required**, not
 optional. Emberling's would have been 4 and Thornback's 4.
 
-**And the failure that was actually shipped, recorded beside it.** There was a second way to starve a
-creature, and the earlier revision did not check for it: a creature whose identity tag is **not in the
-vocabulary at all**. `element:water` and `element:earth` match **zero** records
-(`grep -c 'element:water' docs/design/11-content-schemas.md` → `0`; same for `element:earth`), so
-Aquafin's and Thornback's distinctive pools were **0**, not 2 and 4 — and the record would have failed
-`11` §5.1's membership check at load before any of it mattered. The P-3 `["any"]` floor would still have
-prevented `R-9.11` domination, which is why this defect was **invisible in the fallback arithmetic**:
-the numbers looked healthy (`≥ 19`) while the identity was empty. **A pool-size check alone cannot
-detect an inert tag** — §10.4.2's **T-2** (every creature tag is carried by ≥ 1 MVP record) is the
-check that can, and it is now an authoring rule rather than an unstated hope.
+**A pool-size check alone cannot detect an inert tag**: §10.4.2's **T-2** (every creature tag is carried by ≥ 1 MVP record) is the check that can.
 
 ---
 
@@ -1508,7 +1410,7 @@ check that can, and it is now an authoring rule rather than an unstated hope.
    carried the invented `element:water`). `11` §4.6 should assert the same membership check on
    `AbilityDef.synergyTags` and `UpgradeDef.synergyTags` as a **load error**, so a non-member tag
    cannot be authored here again. This is the check that would have caught this defect at load time;
-   without it the defect is only catchable by reading, which is how it survived a review round.
+   without it the defect is only catchable by reading.
 
 ### 11E.2 Hand-off to `11` — the three `CharacterDef` records
 
@@ -1586,8 +1488,7 @@ unlock *triggers* (`bossDefeat guardian_rootbeast`, `stageCompletion classic`) b
 pending `05`'s confirmation.
 
 **E5 — `R-10.13`'s tag vocabulary contains one element tag, which cannot express multi-creature
-element identity.** *(Raised 2026-10-30, G3. This is the rulebook gap behind the defect §10.4.1
-measures.)* **No `R-*` ID is proposed and no tag name is invented here** (`AGENTS.md` §1 — `01` owns
+element identity.** **No `R-*` ID is proposed and no tag name is invented here** (`AGENTS.md` §1 — `01` owns
 the vocabulary).
 
 *The gap.* `R-10.13` (`01:477`) defines **exactly eight** tags, verbatim: `element:fire`, `crit`,
@@ -1598,12 +1499,6 @@ creatures (`R-15.7`) with distinct build identities. A one-member element vocabu
 name three distinct element identities, and `R-10.6` (`01:458`) makes `characterCompatible` a **hard
 gate** built from those tags — so a creature declaring an element tag outside the eight matches
 **zero** records (`R-10.9`, `01:464`) and can **never** be offered an element-keyed upgrade.
-
-*The measured failure.* `element:water` (Aquafin) and `element:earth` (Thornback) were authored in an
-earlier revision of this document. `grep -c 'element:water' docs/design/11-content-schemas.md` → **0**;
-same for `element:earth`; `grep -rn 'element:lightning\|element:shadow' docs/design/` → this document
-and `OWNER-REQUIREMENTS.md` only, **no content record anywhere**. Their distinctive pools were empty
-and `11` §5.1's validation rules would have rejected the records at load.
 
 *Why this is `01`'s decision and not this document's.* This document owns no rule ID (preamble:
 *"Rule IDs owned: none"*) and may not enlarge a closed vocabulary. `AGENTS.md` §1's rule for a missing
@@ -1624,22 +1519,14 @@ loads under it**, so this escalation is **not** a blocker and `04` does not wait
 is ruled, `04` §10.4.1/§10.4.2 are the sections to amend, and §11E.1's membership assertion is the
 check that must be updated with them.
 
-> **A meta-finding for the reviewer, recorded because it is the reason this defect shipped.** The
-> earlier revision **read `R-6.5`'s six damage elements as if they were `R-10.13`'s tag vocabulary** —
-> a plausible inference, since both are closed sets of element names in the same rulebook, and the
-> only signal against it is that `R-10.13`'s list happens not to contain them. Nothing in `01` states
-> the relation between the two sets. **Requested of `01`, alongside the options above: state the
-> relation explicitly** — that `R-6.5`'s `Element` enum (`11` §4.5) is a *damage* type and `R-10.13`'s
-> `synergyTags` is a *build-archetype* vocabulary, and that `element:fire` is a coincidental
-> one-member overlap rather than a naming convention. That sentence, wherever `01` chooses to put it,
-> is what makes this class of error a load failure (`11E.1` item 3) instead of a design surprise.
+> **Requested of `01`, alongside the options above:** state the relation between `R-6.5`'s `Element` enum (a *damage* type, `11` §4.5) and `R-10.13`'s `synergyTags` (a *build-archetype* vocabulary); `element:fire` is a one-member overlap, not a naming convention.
 
 ### 11E.5 Escalation that already exists and now blocks §11B.5 — the evolution output gap
 
 `04` §9.6 already raises that `recipe.outputAbilityDefId: "inferno_maelstrom"` has **no
 `AbilityDef` definition site** and that the MVP evolution therefore **cannot load**.
 
-**Resolved for the MVP entry, still open for the other three (G4, 2026-10-30).** §9.5.1 now authors
+**Resolved for the MVP entry, still open for the other three.** §9.5.1 now authors
 `inferno_maelstrom` as an evolution-exclusive `AbilityDef`, so the **one required MVP evolution**
 (§9.5, init brief §20.1) loads and M3's `Must resolve` (`11` §5.5) is satisfiable. That closes the
 MVP-reachability half of this escalation and **only** that half: §11B.5's `evo_cinderstorm`,
@@ -1720,45 +1607,11 @@ Each in-scope rule ID → the section of this document that implements it → th
 | R-16.1/16.2 | RNG streams | §12 | `core/rng` (owned elsewhere; consumed here) |
 | R-16.4/16.5 | iteration order / hash | §12 | `sim/` state hash (owned by `02-simulation.md`) |
 
-> **Retired row: a duplicate `R-10.6` entry (removed 2026-10-30).** This table previously carried a
-> **second** `R-10.6` row — `| R-10.6 | character compatibility (per-creature pools) | §11A.1, §11A.3 (P-1…P-3), §11B, §11C.3, §11D | sim/upgrades/eligibility.ts |` —
-> sitting between `R-10.13` and `R-10.14`, with a subject label that disagreed with the real one. **It
-> was a duplicate, not a rulebook gap**, and it is deleted rather than renumbered (`AGENTS.md` §1: a
-> rule ID is never reused and never renumbered).
->
-> **Evidence for the decision (duplicate row, not a missing rule).** The audit flagged this as needing
-> a decision because `01` §10 has no *standalone* per-creature-compatibility rule. It does not need
-> one: per-creature compatibility is **already inside `R-10.6`'s body**. `01:452`–`458` defines
-> `R-10.6` as *"Eligibility predicates. An upgrade is eligible iff **all** hold:"* followed by six
-> bullets, the last of which is *"it is `characterCompatible` with the current creature
-> (`compatibleTags` intersects the creature's tags or is `["any"]`)"* (`01:458`). So the concept the
-> duplicate row named is **defined**, by the same rule ID it duplicated — which is precisely why the
-> two rows collided on one ID. The correct row in §13 (*"`R-10.6` | eligibility predicates |
-> §8.2 step 1, §7.5"*) already points at `§7.5`, the section that specifies the compatibility
-> predicate in this document; `§11A.3`'s P-1…P-3 and `§11B` **refine** that predicate's authoring
-> without adding a rule. Two rows, one ID, one subject: a duplicate.
->
-> **Why the row is not evidence of a gap.** A rulebook gap is *silence* (`AGENTS.md` §8). Here `01` §10
-> is **not** silent — it names `characterCompatible` and `compatibleTags` and makes compatibility a
-> hard gate inside `R-10.6`. What that gate cannot express is *element* identity across three
-> creatures, and **that** gap is already escalated, in the right place, as **§11A.4 E1** and
-> **§11E.4 E5** (which requests only that `01` state the relation between `R-6.5`'s `Element` enum and
-> `R-10.13`'s `synergyTags`). **No new `R-*` ID is proposed here and none is needed.** Deleting the
-> duplicate loses nothing: every section it cited (`§11A.1`, `§11A.3`, `§11B`, `§11C.3`, `§11D`) is
-> still reachable from this document's own §11 headings, and the surviving `R-10.6` row keeps
-> `sim/upgrades/eligibility.ts` as the owning module.
->
-> **The defect class, recorded where it happened.** The duplicate survived because a second row was
-> **appended with the wrong subject** rather than merged into the first — and because a count that
-> says *"14 of 14"* over a table that happens to hold 15 physical rows never fails a *grep*. A
-> duplicate row is invisible to ID-coverage counting (the ID resolves) and visible only to a
-> **row-count-vs-distinct-ID** check, which is why the fix above states both figures.
+
 
 Coverage: **17 of 17 R-5.\* rules**, **5 of the in-scope R-9.\* rules** (9.6, 9.8, 9.9, 9.10, 9.11), and **14 of the 15 R-10.\* rules** (`R-10.1`–`R-10.14`). Every row names a file; no rule this document claims is unimplemented by it.
 
-**`R-10.15` (MVP content counts) is covered in prose, not by a row — deliberately.** `01` §10 defines **15** `R-10.*` rules as of 2026-10-30; this table carries **14** distinct rows. The missing one is `R-10.15` — *"**MVP content counts.** The MVP ships exactly `MVP_STANDARD_ABILITY_COUNT = 8` standard abilities and `MVP_PASSIVE_UPGRADE_COUNT = 5` passive upgrades"* (`01:481`). That rule is a **scope ceiling, not behaviour** (`01:481`: *"These are **scope ceilings, not behaviour**"*), so it has no implementation site in this document's two layers and correctly has no row here: the counts it bounds are the content-authoring budget §7.6's checklist consumes, and the catalogue size it fixes is checked at the Phase-2/3 exit gates, not in a module. If those counts are ever enforced in code, the owning module is `content/` validation (`11-content-schemas.md`), not `sim/`.
-
-> **Why this line was stale — the defect class, recorded where it happened.** The earlier revision of this sentence read *"**14 of 14** R-10.\* rules"* and *"**4** of the in-scope R-9.\* rules (9.6, 9.8, 9.9, 9.10, 9.11 — **5**)"*. Both figures were wrong, and both failed **silently**. `R-10.15` was **appended to `01` §10 after this document was written** — `AGENTS.md` §1 requires new rules to append (*"New rules append to the end of their section"*), so appending never breaks a *citation*, but it does invalidate a **hard-coded count** that a consumer keeps. The `R-9.*` figure contradicted its own enumerated list **on the same line**. And the sentence closed with *"no rule is unimplemented by this document"* — it **self-certified**, which is exactly why no reader re-checked it by inspection. Two lessons, both applied here: a count of another document's rules is a **derived** figure that must be re-measured whenever the owner changes, and a completeness claim must never be stated in a form that discourages the check that would falsify it (`07-ARCHITECTURE-REVIEW.md` §3a: cite by ID, never by a number you copied).
+**`R-10.15` (MVP content counts) is covered in prose, not by a row — deliberately.** `01` §10 defines **15** `R-10.*` rules; this table carries **14** distinct rows. The missing one is `R-10.15` — *"**MVP content counts.** The MVP ships exactly `MVP_STANDARD_ABILITY_COUNT = 8` standard abilities and `MVP_PASSIVE_UPGRADE_COUNT = 5` passive upgrades"* (`01:481`). That rule is a **scope ceiling, not behaviour** (`01:481`: *"These are **scope ceilings, not behaviour**"*), so it has no implementation site in this document's two layers and correctly has no row here: the counts it bounds are the content-authoring budget §7.6's checklist consumes, and the catalogue size it fixes is checked at the Phase-2/3 exit gates, not in a module. If those counts are ever enforced in code, the owning module is `content/` validation (`11-content-schemas.md`), not `sim/`.
 
 ---
 
@@ -1779,19 +1632,7 @@ Coverage: **17 of 17 R-5.\* rules**, **5 of the in-scope R-9.\* rules** (9.6, 9.
 3. **Per-ability `levelDescriptions` copy.** The `upgradeTrack` `effectText` strings are authored per ability; only the mechanism is specified (§2.9). Minimal default: generated from the track deltas.
 4. **`bounceCount` behaviour semantics.** The field exists (§2.7) with an MVP default of 0 (unused). Retarget rule for bouncing projectiles is deferred; needs a decision if a bouncing ability is added.
 5. **Charged-cooldown abilities.** `charges` is declared (default 1) but the MVP does not author an ability using >1 (R-5.3 defines single cooldown). Needs a decision before a charged ability ships.
-6. **Per-creature `compatibleTags`.** **Closed 2026-10-30 (G2), corrected 2026-10-30 (G3) — see
-   §11A–§11E.** The three MVP creatures' full identity tag sets, pools, exclusions, evolution paths
-   and pairwise difference test are now specified in §11B–§11C; the `CharacterDef` records are handed
-   to `11` (§11E.2) and the `compatibleTags` authoring rule to `11`'s validator (§11E.1). **The G2
-   tag sets were not loadable** — they authored `element:water`/`element:earth`, which are not
-   `R-10.13` members (§10.4.1); G3 replaced them with mechanic tags and added §10.4.2's T-1…T-4
-   authoring rules. What remains open is not this document's: **E1** (§11A.4, the crossed tag
-   vocabularies), **E2** (no `01`-owned base-stat numbers for `aquafin`/`thornback`), **E3**
-   (`passiveTraitId` records undefined), **E4** (unlock ids), and **E5** (`R-10.13`'s one-element tag
-   vocabulary cannot express multi-creature element identity — raised, with options, and **not**
-   blocking: the design proceeds on option (a), which needs no rulebook change). The former text —
-   *"the creature tag lists … are content and not enumerated here beyond the three MVP creatures'
-   element leanings"* — is superseded.
+6. **Per-creature `compatibleTags`.** Specified in §11A–§11E: the three MVP creatures' identity tag sets, pools, exclusions, evolution paths and pairwise difference test (§11B–§11C); the `CharacterDef` records are handed to `11` (§11E.2) and the `compatibleTags` authoring rule to `11`'s validator (§11E.1). What remains open is not this document's: **E1** (§11A.4, the crossed tag vocabularies), **E2** (no `01`-owned base-stat numbers for `aquafin`/`thornback`), **E3** (`passiveTraitId` records undefined), **E4** (unlock ids), and **E5** (`R-10.13`'s one-element tag vocabulary cannot express multi-creature element identity; not blocking, since the design proceeds on option (a), which needs no rulebook change).
 7. **Second evolution per creature.** §11B.5 specifies four evolution recipes (one existing, three
    new). `04` §9.6's output-`AbilityDef` gap (§11E.5) blocks all three new ones. Minimal default:
    ship `evo_inferno_maelstrom` only, per §9.5, and treat the other three as Phase-3 content.

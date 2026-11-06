@@ -1,6 +1,6 @@
 /**
  * `ui/debug/overlay` — the dev overlay's DOM render path (`15-roadmap.md` §3.2,
- * §5 M1 T9). L5. **DOM/HTML, not R3F** (`15` §5 M1's Non-goals): "the dev overlay
+ * §5). L5. **DOM/HTML, not R3F** (`15` §5 M1's Non-goals): "the dev overlay
  * is DOM/HTML, not R3F, precisely so it can exist five milestones before the
  * renderer does." No `three`, no `react-three-fiber`, no React.
  *

@@ -32,7 +32,7 @@
  * world numbers a content record needs. No record in this module contains a
  * literal that duplicates one.
  *
- * **Units** follow `11` §4.3: `_m` metres, `_s` seconds. Content never stores
+ * **Units** follow `11` §4 (11.4.3): `_m` metres, `_s` seconds. Content never stores
  * ticks (`R-1.1`).
  */
 
@@ -340,7 +340,7 @@ export interface RegionDef {
  * declares, and dropping either would break a declared consumer.
  */
 export interface MapDef {
-  /** The map's id, `map_`-prefixed (`11` §4.1). */
+  /** The map's id, `map_`-prefixed (`11` §4 (11.4.1)). */
   readonly id: string;
   /** Human-readable name, presentation-only. */
   readonly displayName: string;

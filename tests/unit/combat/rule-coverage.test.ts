@@ -1,6 +1,5 @@
 /**
- * Tests for the rule-coverage checker (`15` §5's measurable gate, task 21
- * requirement 3).
+ * Tests for the rule-coverage checker (`15` §5's measurable gate).
  *
  * These are tests **about the checker**, not rule tests: a test name here cites
  * the gate (`15` §5) rather than an `R-*` ID, because the checker is the thing
@@ -31,8 +30,8 @@ describe("rule-coverage checker (15 §5)", () => {
 
     // The measured baseline is an assertion, not a comment: a rulebook change
     // that adds/drops/renumbers an ID fails here rather than passing with a
-    // shifted denominator. M6-CAPABILITY raises the R-7 count from 10 to 11 by
-    // appending `R-7.11` (the player's base health); the other three sections are
+    // shifted denominator. The R-7 count is 11 because
+    // `R-7.11` is appended (the player's base health); the other three sections are
     // untouched, which this still asserts individually.
     expect(ids).toEqual([...EXPECTED_M2_IDS]);
     expect(ids).toHaveLength(52);
@@ -102,7 +101,7 @@ describe("rule-coverage checker (15 §5)", () => {
     expect(files.some((f) => f.endsWith("damage-pipeline.test.ts"))).toBe(true);
   });
 
-  it("15 §5: reports the R-6 (T21-owned) scope fully covered against the real test tree", () => {
+  it("15 §5: reports the R-6 (-owned) scope fully covered against the real test tree", () => {
     // The pipeline's own rules must all be covered by this change. `report` is
     // the same code path the standalone gate uses.
     const report = reportFromDisk(repoRoot, { scope: (id) => id.startsWith("R-6.") });
@@ -110,8 +109,8 @@ describe("rule-coverage checker (15 §5)", () => {
     expect(report.covered).toHaveLength(13);
   });
 
-  it("R-5.6/R-5.7 (T23): the targeting scope is fully covered against the real test tree", () => {
-    // Task 23 extends the existing checker (it does not fork it): the two R-5
+  it("R-5.6/R-5.7: the targeting scope is fully covered against the real test tree", () => {
+    // The existing checker is extended, not forked: the two R-5
     // IDs targeting owns must each have a naming test. `report` is the same
     // code path the standalone gate uses.
     const report = reportFromDisk(repoRoot, {
@@ -143,7 +142,7 @@ describe("rule-coverage checker (15 §5)", () => {
     }
   });
 
-  it("15 §5: reports the R-8 (T24-owned status) scope fully covered against the real test tree", () => {
+  it("15 §5: reports the R-8 (-owned status) scope fully covered against the real test tree", () => {
     // T24's own section must be fully covered by its tests (the M2 gate runs the
     // whole 51-ID set once every task has landed; this asserts T24's share now).
     const report = reportFromDisk(repoRoot, { scope: (id) => id.startsWith("R-8.") });
@@ -151,8 +150,8 @@ describe("rule-coverage checker (15 §5)", () => {
     expect(report.covered).toHaveLength(11);
   });
 
-  it("R-5.8/R-5.9/R-5.10/R-5.11 (T25): the projectile scope is fully covered against the real test tree", () => {
-    // Task 25 extends the existing checker (it does not fork it): the four R-5
+  it("R-5.8/R-5.9/R-5.10/R-5.11: the projectile scope is fully covered against the real test tree", () => {
+    // The existing checker is extended, not forked: the four R-5
     // IDs projectile motion, lifetime, spread and pierce own must each have a
     // naming test. `report` is the same code path the standalone gate uses.
     const report = reportFromDisk(repoRoot, {
@@ -164,12 +163,12 @@ describe("rule-coverage checker (15 §5)", () => {
     expect(report.covered).toEqual(["R-5.8", "R-5.9", "R-5.10", "R-5.11"]);
   });
 
-  it("R-7.1–R-7.11 (T22, M6-CAPABILITY): the health/death scope is fully covered against the real test tree", () => {
-    // Task 22 extends the existing checker (it does not fork it): every R-7 ID
+  it("R-7.1–R-7.11 the health/death scope is fully covered against the real test tree", () => {
+    // The existing checker is extended, not forked: every R-7 ID
     // this scope owns must each have a naming test. `report` is the same code
     // path the standalone gate uses.
     //
-    // M6-CAPABILITY appends `R-7.11` (the player's base health, `PLAYER_BASE_HEALTH`).
+    // `R-7.11` is appended (the player's base health, `PLAYER_BASE_HEALTH`).
     // The expected array stays an EXACT ordered list — extended, never relaxed to a
     // subset check — so a future R-7 rule that lands without a naming test still
     // fails here rather than sliding past a weaker assertion. Note `R-7.11` sorts

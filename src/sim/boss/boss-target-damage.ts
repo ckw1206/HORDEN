@@ -1,28 +1,17 @@
 /**
  * `sim/boss/boss-target-damage` — **the bridge that lets a boss's resolved damage
- * reach the encounter's FSM** (`R-12.1`, `R-12.2`, `R-12.10`, `R-8.11`;
- * M7.5 Job 1's second, independent stop).
+ * reach the encounter's FSM** (`R-12.1`, `R-12.2`, `R-12.10`, `R-8.11`).
  *
- * **The defect this closes, measured.** `R-12.2` says *"HP ≤ 0 enters DEAD"*, and
+ * **Why it exists.** `R-12.2` says *"HP ≤ 0 enters DEAD"*, and
  * `stage-system.ts`'s `gateBossDefeated` — the function that opens the gate —
- * reads `encounter.fsm.state === "DEAD" || encounter.fsm.health <= 0`. Before
- * this module, `fsm.health` had **three readers in `src/sim/` and no writer**:
+ * reads `encounter.fsm.state === "DEAD" || encounter.fsm.health <= 0`. `fsm.health`
+ * is read by `boss-system`, `boss-store` and `stage-system`; `DamageSystem` has
+ * no boss awareness, so without this writer the boss's `Health` **row** would
+ * drain while `fsm.health` never moved, `gateBossDefeated` could never return
+ * true and the run would loop in `GATE_ENCOUNTER` forever.
  *
- * ```
- * $ grep -rn "fsm\.health" src/sim/ --include=*.ts | grep -v "\.test\."
- * src/sim/boss/boss-system.ts:431   if (fsm.state === "DEAD" || fsm.health <= 0) {   <- read
- * src/sim/boss/boss-store.ts:236    health: (encounter) => encounter.fsm.health,     <- read
- * src/sim/systems/stage-system.ts:357  ... encounter.fsm.health <= 0) return true;   <- read
- * ```
- *
- * `DamageSystem` had **zero** boss awareness (`grep -n "boss" damage-system.ts` →
- * empty). The measured consequence (`docs/evidence/M7.5/JOB1-BOSS-MATERIALISATION.md`
- * §2.3): the boss's `Health` **row** drained `6844.375 → 2500.375` over 24,000
- * ticks while `fsm.health` did not move one ULP, so `gateBossDefeated` could never
- * return true and the run looped in `GATE_ENCOUNTER` forever.
- *
- * `boss-fsm.ts:121-122` states the intended direction of the write in the field's
- * own docstring: *"Current HP (`R-7.1`). The FSM reads it; **the damage pipeline
+ * The `boss-fsm` `health` field's docstring states the intended direction of the
+ * write: *"Current HP (`R-7.1`). The FSM reads it; **the damage pipeline
  * writes it**."* This module is that writer.
  *
  * ---
@@ -117,7 +106,7 @@ export interface BossTargetInstance {
 
 /**
  * The slice of a `BossEncounter` this bridge reads and writes: the FSM whose
- * `health` is the boss's authoritative HP (`R-7.1`, `boss-fsm.ts:121`).
+ * `health` is the boss's authoritative HP (`R-7.1`, `boss-fsm.ts`).
  *
  * **Structural, and deliberately a supertype of `BossEncounter`.** A real
  * `BossEncounter` satisfies this with no cast — its `fsm` is a `BossFsmState` and
@@ -199,7 +188,7 @@ export function applyBossDamagePolicy(
  * This function subtracts exactly that, so the FSM's health and the `Health`
  * row's health move by the same amount on the same tick and cannot disagree.
  *
- * The floor at `0` mirrors `applyDamageInstance`'s own (`damage-system.ts:57`):
+ * The floor at `0` mirrors `applyDamageInstance`'s own (`damage-system.ts`):
  * a boss's HP is a health value, and `R-7.1` requires every health value `≥ 0`.
  * `fsm.health ≤ 0` is exactly what `R-12.2` and `gateBossDefeated` test, so the
  * floor is what makes the DEAD transition a value the FSM can reach rather than a

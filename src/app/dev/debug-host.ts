@@ -1,6 +1,6 @@
 /**
  * `app/dev/debug-host` — the dev overlay's producer and controls
- * (`15-roadmap.md` §3.2, §5 M1 T9). L6.
+ * (`15-roadmap.md` §3.2). L6.
  *
  * The host holds one `Sim`, packs the {@link DebugViewModel} the overlay reads,
  * and exposes the overlay's controls. It is the **driver** the hard constraint

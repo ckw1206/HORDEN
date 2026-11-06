@@ -1,25 +1,13 @@
 /**
- * `sim/ai/enemy-attack-system` — the registered `EnemyAttackSystem`: the **attack
- * driver** `task-15`'s Seam 3 was missing (`06` §5, `R-11.9`, `R-11.10`; L2).
+ * `sim/ai/enemy-attack-system` — the registered `EnemyAttackSystem`: **attack
+ * driver** (`06` §5, `R-11.9`, `R-11.10`; L2).
  *
- * **The defect this closes.** `06` §5.1 specifies four steps — gate, commit,
- * active, recovery — and every one of them was already implemented:
- * `enemy-ai-core` owns the committed-attack timers and the `R-11.9` gate halves,
- * `enemy-attack-executor` owns `tryBeginAttack` and the resolvers, and
- * `enemy-movement-system` already ticks the timers. What did not exist was the
- * **caller**. Measured at M7's base `08a3db8`:
- *
- * ```
- * $ grep -rn "resolveMeleeAttack" src/ --include=*.ts | grep -v enemy-attack-executor.ts
- * src/sim/systems/run-termination-system.ts:83: * a boss (`sim/systems/boss-start-system:148`); `R-11.10`'s `resolveMeleeAttack`
- * src/sim/session/run-termination.ts:90: *     $ grep -rn 'resolveMeleeAttack' src/ | grep -v enemy-attack-executor.ts
- * ```
- *
- * Both hits are **prose** describing the absence. So no enemy attack ever
- * resolved, nothing damaged the player, and `R-7.8`'s failure path — one of the
- * two ways a run reaches a terminal `RunResult` — was unreachable. This module is
- * the production caller, and it is the same seam shape as Seam 2's `attachEnemy`:
- * complete machinery, absent caller.
+ * **Why it exists.** `06` §5.1 specifies four steps — gate, commit, active,
+ * recovery. `enemy-ai-core` owns the committed-attack timers and the `R-11.9`
+ * gate halves, `enemy-attack-executor` owns `tryBeginAttack` and the resolvers,
+ * and `enemy-movement-system` ticks the timers. This module is the **caller**
+ * that drives them; without it no enemy attack would resolve, nothing would
+ * damage the player, and `R-7.8`'s failure path would be unreachable.
  *
  * **It is a DRIVER, not new mechanics.** Nothing here computes damage, re-derives
  * a range test, or invents a window. It reads the AI record the behaviour module
@@ -34,7 +22,7 @@
  *
  * 1. **Above 200.** `EnemyAISystem` runs this tick's think and stores the
  *    resulting `intent` — including the `attack` request this system consumes —
- *    and it advances every attack timer (`enemy-movement-system.ts:265`).
+ *    and it advances every attack timer (`enemy-movement-system`).
  *    Resolving before it ran would consume the *previous* tick's intent with the
  *    window one tick out of phase.
  * 2. **Below `BossStartSystem` (250).** A wind-up resolving here can damage the
@@ -62,7 +50,7 @@
  *
  * ---
  *
- * **The inherited open question (`AGENTS.md` §8; `M7-KICKOFF` §6 style).** `06`
+ * **The inherited open question (`AGENTS.md` §8).** `06`
  * §5.1 step 4 says *"Recovery — a short commit tail, then the cooldown starts"*,
  * and **no value for that tail exists anywhere in the rulebook for a non-boss
  * enemy.** `R-11.10` makes melee *"instantaneous"*, so it has no active frame

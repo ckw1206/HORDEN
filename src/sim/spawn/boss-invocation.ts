@@ -1,13 +1,13 @@
 /**
  * `sim/spawn/boss-invocation` — **which boss a live run must start, and when**
- * (`R-1.8`, `R-13.6`, M4-handoff §5.2's *"no spawn-drain"* seam; B2's other half).
+ * (`R-1.8`, `R-13.6`, the then-missing spawn-drain seam).
  *
- * **The defect this closes.** `startBossEncounter` (`sim/boss/boss-system.ts:302`)
- * had exactly one caller in the tree — `src/app/dev/fight-lab.ts:366`, a **dev
+ * **The defect this closes.** `startBossEncounter` (`sim/boss/boss-system.ts`)
+ * had exactly one caller in the tree — `src/app/dev/fight-lab.ts`, a **dev
  * lab**. `src/sim/spawn`'s director filled its request buffer and nothing consumed
  * it; `bossEncountersFor(world)` therefore returned `[]` forever, and every
  * consumer of that read was inert: `stage-system`'s `gateBossDefeated` could never
- * be true, `run.outcome`'s only writer (`stage-system.ts:511`) was unreachable,
+ * be true, `run.outcome`'s only writer (`stage-system.ts`) was unreachable,
  * and an M5 Classic run stalled in `GATE_ENCOUNTER` with nothing to fight.
  *
  * **What this module owns: the *decision*, not the call.** It answers "does this
@@ -119,7 +119,7 @@ export function bossToStart(
  *
  * **`sim/spawn/difficulty` owns `D`** (`R-11.5`), and `R-13.3` forbids a second
  * per-region multiplier. `startBossEncounter` takes `D` as an argument for
- * exactly this reason (`boss-system.ts:295`: *"`D` is an argument rather than
+ * exactly this reason (`boss-system.ts`: *"`D` is an argument rather than
  * computed here"*), so the caller must supply the director's own number rather
  * than inventing one.
  *

@@ -1,5 +1,5 @@
 /**
- * `tests/unit/sim/hash/debug-trace` — task 57, Fix 3: the dev hash-diff trace
+ * `tests/unit/sim/hash/debug-trace` — the dev hash-diff trace
  * (`app/dev/debug-trace`) must walk the **same domain** the `R-16.5` fold does.
  *
  * **The defect.** The trace hand-listed the paths it emitted while documenting
@@ -123,7 +123,7 @@ function expectedManifestPaths(world: World): Set<string> {
   return expected;
 }
 
-describe("R-16.5: the debug trace walks the fold's own domain (task 57 Fix 3)", () => {
+describe("R-16.5: the debug trace walks the fold's own domain", () => {
   it("R-16.5: every manifest-required path is present in the trace (no stale mirror)", () => {
     const world = worldWithEntity();
     const trace = buildHashedFieldTrace(world);

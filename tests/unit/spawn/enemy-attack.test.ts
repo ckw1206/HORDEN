@@ -1,6 +1,6 @@
 /**
  * `R-11.10` — enemy attack resolution: the explosive detonation's radius, its
- * self-kill, and the melee instance's route through M2's queue (`15` §5 M4's T5).
+ * self-kill, and the melee instance's route through M2's queue (`15` §5).
  *
  * **Both directions.** `R-11.10` says the detonation deals `damage` *"in a
  * `EXPLOSIVE_RADIUS_M = 3.5` m circle"*. A test that only asserts a target

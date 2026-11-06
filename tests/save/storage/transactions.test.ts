@@ -3,14 +3,14 @@
  * transaction primitive. The load-bearing behaviour: ONE transaction spanning
  * arbitrary stores commits or aborts as a unit, so the settle path can write
  * the profile (carrying `lastSettledRunId` beside the Essence delta —
- * "never … in a separate transaction", `12-save.md:1098`) and the quarantine
+ * "never … in a separate transaction", `12-save.md`) and the quarantine
  * copy in the same commit, and the §8.3 rotation order
- * (`12-save.md:934-941`) is one transaction too.
+ * (`12-save.md`) is one transaction too.
  *
  * Abort semantics, stated honestly: `fn` throws while the transaction is
  * still ACTIVE (the case here — every `await` inside `fn` is an IndexedDB
  * request, which keeps the transaction alive in its task); the primitive must
- * then abort, and per `12-save.md:945` "If the transaction is interrupted
+ * then abort, and per `12-save.md` "If the transaction is interrupted
  * anywhere in steps 1–3, it aborts and **neither** store is modified" —
  * asserted by `readRaw` re-reads, never by trusting the rejection alone.
  * fake-indexeddb implements the same spec task/microtask model as browsers
@@ -97,7 +97,7 @@ describe("runTx — one transaction, arbitrary store lists, all-or-nothing", () 
 
   it("the §8.3 rotation is one transaction: get → promote → put → commit; an abort mid-way leaves BOTH stores unchanged", async () => {
     await writeRecord("profile", SAVE_LOCAL_KEY, "gen-A");
-    // Successful rotation (steps 1–4 of 12-save.md:934-941, by hand):
+    // Successful rotation (steps 1–4 of 12-save.md, by hand):
     await runTx(["profile", "profile_backup"], "readwrite", async (tx) => {
       const old = await tx.objectStore("profile").get(SAVE_LOCAL_KEY);
       if (old !== undefined) await tx.objectStore("profile_backup").put(old, SAVE_LOCAL_KEY);
@@ -106,7 +106,7 @@ describe("runTx — one transaction, arbitrary store lists, all-or-nothing", () 
     expect(await readRaw("profile", SAVE_LOCAL_KEY)).toBe("gen-B");
     expect(await readRaw("profile_backup", SAVE_LOCAL_KEY)).toBe("gen-A");
 
-    // Abort inside the same store pair — "neither store is modified" (:945):
+    // Abort inside the same store pair — "neither store is modified" :
     const sentinel = new Error("forced abort in rotation");
     await expect(
       runTx(["profile", "profile_backup"], "readwrite", async (tx) => {
@@ -159,7 +159,7 @@ describe("runTx — one transaction, arbitrary store lists, all-or-nothing", () 
 
   it("resolve means tx.done was ALREADY resolved: runTx returns only after the COMMIT event", async () => {
     // The discriminating test for `await tx.done` in runTx (storage.ts —
-    // §8.3 step 4, `12-save.md:941`; runTx's own contract: "Resolution means
+    // §8.3 step 4, `12-save.md`; runTx's own contract: "Resolution means
     // the transaction committed: fn's result is returned only after tx.done
     // resolves"). No byte-read can catch a missing await: with the await
     // deleted, every microtask continuation still drains before the fake
@@ -226,7 +226,7 @@ describe("runTx — one transaction, arbitrary store lists, all-or-nothing", () 
     expect(seen).toBe("read-only-view");
 
     // idb's TYPES already reject a write under 'readonly' (`put` is typed
-    // `Mode extends 'readonly' ? undefined : …`, idb entry.d.ts:376-394) —
+    // `Mode extends 'readonly' ? undefined : …`, idb entry.d.ts) —
     // TS2722 is the compile-time half. The cast is deliberate: it proves the
     // RUNTIME half, that IndexedDB refuses it even when the types are forced.
     await expect(

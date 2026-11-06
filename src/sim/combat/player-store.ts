@@ -4,14 +4,13 @@
  * instance but hot every tick; a fixed row keeps hot fields contiguous with
  * `Transform`"*).
  *
- * **The gap this closes (M6-CAPABILITY).** `02` §4.4 declares 21 component
- * stores and `02` §7.4.1 marks `Player` **`=hashed`** — its row is named in
- * `HASHED_FIELDS.Player` and in `HASH_STORE_ORDER` — but no `Player` store
- * existed. `sim/hash/store-construction.ts` classified it `owed` with the reason
- * *"entity system — no writer yet"*. This is the same migration `Enemy` completed
- * in M6 B2 (`sim/combat/enemy-store.ts` is the precedent this file follows):
- * build the store, construct it in `createM2ComponentStores`, flip the register
- * entry, delete the `OWED_STORES` row.
+ * **Why the store must exist.** `02` §4.4 declares 21 component stores and
+ * `02` §7.4.1 marks `Player` **`=hashed`** — its row is named in
+ * `HASHED_FIELDS.Player` and in `HASH_STORE_ORDER`. `stateHash` skips a missing
+ * store silently, so a declared-but-absent store would leave the player out of
+ * every digest. The store is constructed in `createM2ComponentStores` and
+ * registered in `sim/hash/store-construction.ts` (same shape as
+ * `sim/combat/enemy-store.ts`).
  *
  * **Why the store is here and not in a new `sim/player` subtree.** The store's
  * *shape* is owned by `02` §4.4 and its keying by `sim/ecs`; its *writer* is the
@@ -23,7 +22,7 @@
  * subtree that itself imports `sim/combat` back, closing an `IR-8` cycle.
  *
  * **Which fields, and why exactly these four.** `HASHED_FIELDS.Player`
- * (`sim/hash/hashed-fields.ts:63`) names `controllerState`, `dashState`,
+ * (`HASHED_FIELDS` in `sim/hash/hashed-fields.ts`) names `controllerState`, `dashState`,
  * `coyote`, `buffer`. The store exposes a row with exactly those four names, so
  * the fold's field list and the store's columns cannot drift apart: a field added
  * to the manifest with no column is a compile error through {@link PLAYER_STORE_FIELDS}'s
