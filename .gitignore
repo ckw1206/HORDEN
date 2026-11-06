@@ -6,33 +6,37 @@ node_modules/
 dist/
 dist-ssr/
 *.local
+*.tsbuildinfo
 
-# tooling caches
+# tool caches
 .vite/
+.eslintcache
+vite.config.ts.timestamp-*
 coverage/
-playwright-report/
-test-results/
 
-# browser-evidence artifacts (14-testing.md §15.5): named build output, not
-# committed by default (§Deferred item 14)
+# Playwright output
+playwright-report/
+blob-report/
+test-results/
+playwright/.cache/
+
+# browser-evidence artifacts: named build output, not committed by default
 artifacts/
 
-# local browser-verification toolchain (see 14-testing.md; deps are in package.json)
+# local browser toolchain caches
 .npm-cache/
 .pw-browsers/
 
-# agent scratch (never committed)
+# package-manager and tool logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# agent scratch; worktrees here would otherwise show up as untracked and be picked up by tests
+.agents/
 .sdd/
 .work/
 .opencode/
-# `.agents/` — agent worktrees and scratch. A git worktree placed here is a second
-# checkout of the repo *inside* the repo: without this line `git status` shows its
-# whole tree as untracked and `pnpm run test` runs its suite as well as this one.
-# Measured during M5, after a leftover M4 review worktree at
-# `.agents/worktrees/m4-review-lead` (commit a5f7f1f) did exactly that: 147 test
-# files became 443, 1428 tests became 4175. The vitest `exclude` below is the
-# second half of the guard.
-.agents/
 
 # secrets and local env
 .env
@@ -44,4 +48,4 @@ artifacts/
 !.vscode/extensions.json
 .idea/
 .DS_Store
-*.log
+Thumbs.db

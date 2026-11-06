@@ -40,6 +40,10 @@ Package manager: pnpm 10.33.0 (if `pnpm` is not on PATH, use `npx -y pnpm@10.33.
 | Format check | `pnpm run format` |
 | Import-graph check only | `pnpm run depcruise` |
 
+CI (`.github/workflows/ci.yml`, on push to and pull requests against `dev`): job `check` runs typecheck,
+lint, headless tests, the determinism gate and the build; job `browser` then runs the Playwright
+suite and the feel-harness test. Node version: `.nvmrc`.
+
 Before reporting, a session runs typecheck, lint, headless tests and the determinism gate
 (`AGENTS.md` §6). Do not add a row for a command that was never run. Dev-only surfaces in the
 dev server: `?debug=1` (sim overlay), `?feel=1&lab=damage` (feel-check lab), `?save=1` (save lab).
