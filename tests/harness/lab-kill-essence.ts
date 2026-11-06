@@ -1,0 +1,70 @@
+/**
+ * `tests/harness/lab-kill-essence` — the `R-9.3` Essence a save-lab run must
+ * bank, derived independently of the payload under test.
+ *
+ * `R-9.3`: every enemy death banks its record's `essenceValue` with probability
+ * `essenceDropChance`. This re-drives the lab fixture one tick at a time exactly
+ * as `driveSaveLabRun` drives it (the same ticks, the manual exit, the ticks the
+ * termination system needs), and on every tick reads each entity that has
+ * entered its `R-7.6` `DYING` window: its `Enemy` row's `archetypeId` names the
+ * `ENEMY_DEFS` record whose `essenceValue` it banks. Rows are keyed by slot
+ * index (`idx(handle)`), the key the spawn drain writes them with.
+ *
+ * Only a certain drop chance (1.0) has a value known without the run's random
+ * stream, so the result reports whether every dying record had one; a caller
+ * asserts it rather than assuming it.
+ */
+
+import { idx, type EntityHandle } from "@/core/ecs";
+import { stepSimulation, type Sim } from "@/sim";
+import { isDying, type HealthStore } from "@/sim/combat";
+import type { EnemyStore } from "@/sim/combat/enemy-store";
+import { endRunManually } from "@/sim/session";
+import { enemyDefForArchetypeCode } from "@/sim/spawn";
+import { LAB_NEUTRAL_INPUT } from "@/app/dev/feel-harness";
+import { buildFixtureSim } from "@/app/dev/fixture-loader";
+import { SAVE_LAB_FIXTURES, SAVE_LAB_TICKS, type SaveLabRunKey } from "@/app/dev/save-lab-run";
+
+/** What {@link labKillEssence} measured. */
+export interface LabKillEssence {
+  /** `R-9.3` Essence due: the sum of every dying enemy's record `essenceValue`. */
+  readonly essence: number;
+  /** Enemy deaths observed. */
+  readonly kills: number;
+  /** Whether every dying enemy's record has `essenceDropChance` 1.0. */
+  readonly allDropsCertain: boolean;
+}
+
+/** Re-drive save-lab run `key` and sum the `R-9.3` Essence its kills bank. */
+export function labKillEssence(key: SaveLabRunKey): LabKillEssence {
+  const { sim } = buildFixtureSim(SAVE_LAB_FIXTURES[key]);
+  const seen = new Set<EntityHandle>();
+  let essence = 0;
+  let kills = 0;
+  let allDropsCertain = true;
+
+  const tally = (s: Sim): void => {
+    const enemies = s.world.stores.byName.get("Enemy") as EnemyStore;
+    (s.world.stores.byName.get("Health") as HealthStore).forEachAscending((handle, record) => {
+      if (!isDying(record, s.world.tick) || seen.has(handle)) return;
+      seen.add(handle);
+      const code = enemies.archetypeCodeAt(idx(handle));
+      const def = code === undefined ? undefined : enemyDefForArchetypeCode(code);
+      if (def === undefined) return;
+      if (def.drops.essenceDropChance !== 1) allDropsCertain = false;
+      essence += def.essenceValue;
+      kills += 1;
+    });
+  };
+
+  for (let t = 0; t < SAVE_LAB_TICKS; t += 1) {
+    stepSimulation(sim, 1, LAB_NEUTRAL_INPUT);
+    tally(sim);
+  }
+  endRunManually(sim.terminationScratch);
+  while (sim.terminationScratch.result === null) {
+    stepSimulation(sim, 1, LAB_NEUTRAL_INPUT);
+    tally(sim);
+  }
+  return { essence, kills, allDropsCertain };
+}

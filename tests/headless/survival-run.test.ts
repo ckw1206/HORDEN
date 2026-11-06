@@ -37,6 +37,11 @@
  * 4480**: death first observed at 4408, plus `R-7.8`'s 72-tick lockout. Measured
  * twice by a bounded seed-pinned probe with identical results.
  *
+ * Every run here answers each level-up screen a kill opens with a skip
+ * (`makeSim`'s `answerLevelUps`), standing in for the level-up UI the sim does
+ * not have yet; without it the run would wait in `LEVEL_UP` (`R-9.8`) and never
+ * reach its death.
+ *
  * **Consequence for the cadence claim.** 4480 < 10800, so the run dies before
  * the first periodic boss is due; the `R-1.12` crossing (`nextSurvivalBossAtS`
  * 180 → 360) is **not observable from this fixture's live state** — the run
@@ -172,6 +177,7 @@ describe("headless/Survival run reaches its terminal RunResult (15 §M5 exit gat
       mode: "survival",
       creatureId: "emberling",
       difficulty: "Normal",
+      answerLevelUps: true,
     });
 
     // `R-1.12`: Survival has no regions and no portals. It starts in the endless
@@ -244,6 +250,7 @@ describe("headless/Survival run reaches its terminal RunResult (15 §M5 exit gat
       mode: "survival",
       creatureId: "emberling",
       difficulty: "Normal",
+      answerLevelUps: true,
     });
 
     expect(h.sim.world.run.phase).toBe("RUN_ACTIVE");
@@ -317,6 +324,7 @@ describe("headless/Survival run reaches its terminal RunResult (15 §M5 exit gat
       mode: "survival",
       creatureId: "emberling",
       difficulty: "Normal",
+      answerLevelUps: true,
     });
 
     // On this seed the run is terminal at tick 4480 (see the header), so the

@@ -1,45 +1,29 @@
 /**
  * `sim/combat/drops` — the kill → reward rule (`R-5.14` step 4, `R-9.3`).
  *
- * **Why this file exists.** `spawnXpOrbs` (`sim/progression/run-progression`) had
- * no production caller — measured, its only references were its own definition
- * and the barrel re-export — so a natural run could never produce an orb. This
- * module is its production caller, and it is the step `15-roadmap.md` assigns
- * to M4. The `SystemDef` that drives it per tick is `sim/systems/reward-system`,
- * which is where every system in this project lives.
+ * {@link grantKillRewards} turns one kill's {@link KillRewardClaim} into its XP
+ * orb(s), its banked Essence and its loot roll. The per-tick driver is
+ * `sim/systems/reward-system`, which builds each claim from the dying enemy's
+ * `Enemy` row and the `ENEMY_DEFS` record that row names.
  *
- * **`R-7.6` fixes *when* the reward resolves, and it is not at despawn.** Verbatim:
- * *"The same tick `health ≤ 0` is first observed, `EntityDied` fires and rewards
- * are resolved (`R-5.14`); death rewards are granted once."* The entity then
- * spends `DEATH_DURATION_S` in `DYING` and is despawned later (`R-7.6`), so
- * nothing here waits for a reaper. The death predicate is `shouldEnterDying`'s —
- * the codebase's single definition of "first observed this tick" — rather than a
- * second `health <= 0` check that could diverge from it.
+ * **`R-7.6` fixes when the reward resolves:** on the tick `health ≤ 0` is first
+ * observed, not at despawn, and once. {@link RewardLedger} is that once-latch.
  *
- * **`R-7.9` — a distance-culled enemy contributes no rewards.** A cull is a
- * different path from death and the two are never conflated: it banks no Essence
- * and drops no orb. **The cull itself does not exist yet** — it needs live enemy
- * positions and there is no enemy component store — so this step honours a cull
- * marker **when one is present** and states plainly that the producer of that
- * marker is outstanding. Do not read this file as evidence that culling ships.
+ * **`R-7.9` — a distance-culled enemy contributes no rewards.** A claim carrying
+ * the cull marker grants nothing. No system in `src/` performs the cull, so no
+ * live claim sets the marker.
  *
- * **Honest limitation — the claim source.** There is no enemy component store
- * (`02` §4.4 names one; measured, `createM2ComponentStores` registers only
- * `Health`, `Projectile`, `StatusEffects`, `Summon`), so a live enemy has nowhere
- * to hold its tier, `essenceValue` or `drops`. A caller that knows the record
- * passes a {@link KillRewardClaim}; nothing here invents one from the entity.
- *
- * Determinism (`R-16.1`, `R-16.3`): the loot and Essence rolls draw from the run's
- * seeded stream. No unseeded random source, no wall clock, no `sort`, and no
- * gameplay iteration over `Map`/`Set` or object-key order.
+ * Determinism (`R-16.1`, `R-16.3`, `R-16.4`): the loot and Essence rolls draw from
+ * the run's seeded stream. No unseeded random source, no wall clock, no `sort`,
+ * and no iteration over `Map`/`Set` or object-key order.
  */
 
 import type { EntityHandle } from "@/core/ecs";
 
 /**
- * `R-9.3` — the per-kill reward inputs. `06` §2.1 puts these on the enemy record;
- * this is how the death path supplies them, not a claim that
- * they are already reachable from the entity.
+ * `R-9.3` — the per-kill reward inputs. `06` §2.1 defines them on the enemy
+ * record; the reward step copies them from the dying enemy's `EnemyDef` into a
+ * reused claim ({@link createKillRewardClaim}).
  */
 export interface KillRewardClaim {
   /** `R-9.1`'s tier row key (e.g. `"basic"`), which fixes the orb value. */
@@ -64,23 +48,64 @@ export interface KillRewardClaim {
   readonly culled?: boolean;
 }
 
+/** A {@link KillRewardClaim} the reward step overwrites in place for each kill. */
+export type WritableKillRewardClaim = {
+  -readonly [K in keyof KillRewardClaim]-?: KillRewardClaim[K];
+};
+
 /**
- * The per-run reward bookkeeping, so the hot path allocates nothing.
+ * Build the reusable claim. Called once per run; the reward step overwrites every
+ * field before each grant, so no claim is allocated per kill (`AGENTS.md` §4).
+ */
+export function createKillRewardClaim(): WritableKillRewardClaim {
+  return {
+    tier: "",
+    xpOrbCount: undefined,
+    essenceValue: 0,
+    essenceDropChance: 0,
+    isElite: false,
+    lootTableId: undefined,
+    x: 0,
+    z: 0,
+    culled: false,
+  };
+}
+
+/** The {@link RewardLedger} slot value meaning "no grant recorded for this slot". */
+const NO_GRANT = -1;
+
+/**
+ * The per-run reward bookkeeping.
  *
- * `granted` is the `R-5.14` latch: handles whose rewards have been granted, so a
- * later tick in the `DYING` window cannot grant a second time. Membership is only
- * ever queried and added — **never iterated for a gameplay result** — so it
- * introduces no order-dependence (`R-16.4`).
+ * `grantedBySlot` is the `R-5.14`/`R-7.6` once-latch: entry `i` holds the handle
+ * of the entity in slot `i` whose rewards have been granted, or `NO_GRANT`. A
+ * later tick of the same `DYING` window finds its own handle and grants nothing;
+ * a recycled slot carries a new generation, so its handle differs and the new
+ * occupant is not latched. The array grows only when a higher slot index dies
+ * for the first time and is otherwise reused, so the tick path does not allocate
+ * per death. It is indexed, never iterated for a result (`R-16.4`).
  */
 export interface RewardLedger {
-  readonly granted: Set<EntityHandle>;
+  readonly grantedBySlot: number[];
   /** The running count of rewards granted, for tests and diagnostics. */
   grantedCount: number;
 }
 
 /** Build the per-run reward ledger. Called once per run. */
 export function createRewardLedger(): RewardLedger {
-  return { granted: new Set<EntityHandle>(), grantedCount: 0 };
+  return { grantedBySlot: [], grantedCount: 0 };
+}
+
+/** Whether `handle`'s death rewards are latched (`R-5.14`: granted once). */
+export function rewardLatched(ledger: RewardLedger, slot: number, handle: EntityHandle): boolean {
+  return slot < ledger.grantedBySlot.length && ledger.grantedBySlot[slot] === handle;
+}
+
+/** Latch `handle`'s death rewards so no later tick grants them again. */
+export function latchReward(ledger: RewardLedger, slot: number, handle: EntityHandle): void {
+  const bySlot = ledger.grantedBySlot;
+  while (bySlot.length < slot) bySlot.push(NO_GRANT);
+  bySlot[slot] = handle;
 }
 
 /** The progression surface the reward step writes, kept structural so this

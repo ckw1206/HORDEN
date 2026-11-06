@@ -36,6 +36,7 @@ import type { EventSink } from "@/core/contracts";
 import type { InputFrame } from "@/core/input";
 import { createFixedClock } from "./clock-fixture";
 import type { FixtureSpec } from "./content-fixture";
+import { answerOpenLevelUp } from "./level-up-responder";
 
 /** The difficulty ladder a run starts at (`02` §10.1). */
 export type Difficulty = "Easy" | "Normal" | "Hard";
@@ -54,6 +55,12 @@ export interface SimHarnessOptions {
   readonly difficulty: Difficulty;
   /** Render-motion reduction (R-11.5); irrelevant to a headless sim, carried for parity. */
   readonly reduceMotion?: boolean;
+  /**
+   * Answer every open level-up screen with a skip after each tick, standing in for
+   * the level-up UI the sim does not have yet (`./level-up-responder`). Off by
+   * default: without it a run that levels up waits in `LEVEL_UP` (`R-9.8`).
+   */
+  readonly answerLevelUps?: boolean;
 }
 
 /**
@@ -128,14 +135,16 @@ export function makeSim(opts: SimHarnessOptions): SimHarness {
   return {
     sim,
     step(n: number, tape?: { at(seq: number): InputFrame }): void {
-      if (tape === undefined) {
+      if (tape === undefined && opts.answerLevelUps !== true) {
         // No tape: latch the world's current frame for the whole advance.
         stepSimulation(sim, n, sim.world.input);
         return;
       }
       for (let i = 0; i < n; i++) {
-        // One frame per tick, taken by `seq` (R-14.6, R-14.8).
-        stepSimulation(sim, 1, tape.at(sim.world.tick));
+        // One frame per tick, taken by `seq` (R-14.6, R-14.8), or the latched
+        // frame when there is no tape.
+        stepSimulation(sim, 1, tape === undefined ? sim.world.input : tape.at(sim.world.tick));
+        if (opts.answerLevelUps === true) answerOpenLevelUp(sim);
       }
     },
     hash(): bigint {

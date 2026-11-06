@@ -82,7 +82,7 @@ describe("S-M8.1 save-lab run driver — the payload is the real terminal payloa
     expect(run.fixture.creatureId).toBe(SAVE_LAB_CREATURE_ID);
   });
 
-  it("measures the payload's fields: 601/60 s of run time, a non-zero score, no essence, no tallies", () => {
+  it("measures the payload's fields: 601/60 s of run time, a non-zero score, no tallies", () => {
     // 600 ticks at 1/60 s, plus the one tick it takes the registered
     // `RunTerminationSystem` (order 1500) to turn the manual exit into the
     // transition: `RunTimer` (order 50) advances `runTimeS` earlier in that same
@@ -94,10 +94,9 @@ describe("S-M8.1 save-lab run driver — the payload is the real terminal payloa
     // This is the field the double-credit control keys on together with
     // `statistics.totalRuns` — a zero here would make the control vacuous.
     expect(run.result.score).toBeGreaterThan(0);
-    // Measured limitations, stated as facts rather than worked around: an empty
-    // dev registry has no XP source, so the account fold's essence delta is 0,
-    // and nothing tallies kills.
-    expect(run.result.essenceEarned).toBe(0);
+    // `essenceEarned` is the `R-9.3` Essence the run's kills bank, asserted against
+    // its independent derivation in `tests/unit/app/save-lab-essence.test.ts`.
+    // Nothing tallies kills.
     expect(run.result.totalKills).toBe(KILLS_NOT_TALLIED);
     expect(run.result.unlocksEarned).toEqual([]);
     expect(run.ticksDriven).toBe(SAVE_LAB_TICKS + 1);

@@ -64,7 +64,7 @@
 import { idx, type EntityHandle } from "@/core/ecs";
 import type { EnemyDefId } from "@/core/ids";
 import type { EnemyTier } from "@/core/content-enums";
-import { ENEMY_DEFS } from "@/content/enemies";
+import { ENEMY_DEFS, type EnemyDef } from "@/content/enemies";
 import { ENEMY_FACTION_HOSTILE, type EnemyRow } from "@/sim/combat/enemy-store";
 // `sim/ai/enemy-ai-registry`, **not** `sim/ai/enemy-movement-system`: the latter
 // imports `Sim` (`bootstrap`) and `SystemDef`, so importing it here closes an
@@ -210,6 +210,22 @@ const ARCHETYPE_ROWS: readonly ArchetypeRow[] = ENEMY_DEFS.map((def, code) => ({
   // `06` §2.3 declares exactly one). Read at module load, never per tick.
   behaviourKey: def.behaviours.length > 0 ? def.behaviours[0]!.key : undefined,
 }));
+
+/**
+ * The `EnemyDef` record an `Enemy` row's `archetypeId` column names, or
+ * `undefined` when the code names no `ENEMY_DEFS` record (`NO_ARCHETYPE_CODE`
+ * on a materialised boss, or any value outside the catalogue).
+ *
+ * This module writes the column as the record's catalogue index
+ * ({@link ARCHETYPE_ROWS}' `code`), so it is also the one place that decodes it.
+ * The reward step (`R-5.14` step 4, `R-9.3`) reads a dying enemy's tier,
+ * `essenceValue` and `drops` from the record returned here. Allocation-free: an
+ * indexed read of the frozen catalogue.
+ */
+export function enemyDefForArchetypeCode(code: number): EnemyDef | undefined {
+  if (!Number.isInteger(code) || code < 0 || code >= ENEMY_DEFS.length) return undefined;
+  return ENEMY_DEFS[code];
+}
 
 /** The catalogue row for `id`, or `undefined` when the catalogue does not declare it. */
 function archetypeRowFor(id: EnemyDefId): ArchetypeRow | undefined {

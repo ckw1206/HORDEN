@@ -5,7 +5,7 @@
  * **What this holds.** `05` §1.1's run-scoped table: `xpTotal` (R-9.7), `level`
  * (R-9.6), the pending level-up count (R-9.8), the per-run applied-upgrade counts
  * (`R-10.11`'s idempotency map), the banished set (R-9.10), reroll/banish budgets
- * (R-9.10), the run's Essence ledger and the live orb list. All of it is
+ * (R-9.10), the run's Essence ledger, the live orb list and its pool. All of it is
  * destroyed at run end; nothing here is durable.
  *
  * **Where it lives.** The run's progression is the `world.progression` row
@@ -18,15 +18,24 @@
  *
  * Determinism (`AGENTS.md` §4): the award loop is plain integer/float arithmetic,
  * no transcendental, no key-order iteration, no unseeded randomness. Every path
- * here is reached from the fixed-timestep update, so it allocates nothing beyond
- * the caller's own structures.
+ * here is reached from the fixed-timestep update. Orbs are slots of the run's
+ * {@link OrbPool}, taken on spawn and released on collection, so the orb path
+ * allocates no objects.
  */
 
 import type { GameEvent } from "@/core/events";
 import type { StatModifier } from "@/sim/combat";
 import { PLAYER_LEVEL_CAP, XP_ORB_VALUE_TO_ESSENCE } from "./constants";
+import { Pool, POOL_CAPACITIES } from "@/sim/ecs/pools";
 import { xpToNext } from "./xp-curve";
-import { dropCountFor, orbValueAtSpawn, stepOrbMagnetAndPickup, type OrbState } from "./xp-orb";
+import {
+  createOrb,
+  dropCountFor,
+  orbValueAtSpawn,
+  resetOrb,
+  stepOrbMagnetAndPickup,
+  type OrbState,
+} from "./xp-orb";
 
 /**
  * One upgrade's per-run applied count (`R-10.11`'s `appliedCount` map entry).
@@ -67,6 +76,33 @@ export type LevelUpSelection =
   | { readonly kind: "apply"; readonly upgradeDefId: string }
   | { readonly kind: "skip" }
   | { readonly kind: "discard" };
+
+/**
+ * The run's XP-orb storage (`13` §5.5 "Orb", `R-18.17`): a fixed-capacity pool of
+ * reusable {@link OrbState} objects, so spawning an orb allocates nothing on the
+ * tick path (`AGENTS.md` §4).
+ *
+ * It is storage, not state: every live orb is listed in `RunProgression.orbs`,
+ * which the `R-16.5` hash folds field by field, and the spawn path writes every
+ * field of the slot it takes. Which free slot is handed out therefore changes no
+ * outcome.
+ */
+export interface OrbPool {
+  readonly pool: Pool<OrbState>;
+  /** `R-18.17` — orbs not spawned because the pool was exhausted. */
+  droppedAtCapacity: number;
+}
+
+/**
+ * Build a run's orb pool at `13` §5.5's capacity (`POOL_CAPACITIES.orb`). Called
+ * once per run; every slot is allocated here.
+ */
+export function createOrbPool(capacity: number = POOL_CAPACITIES.orb): OrbPool {
+  return {
+    pool: new Pool<OrbState>({ capacity, create: createOrb, reset: resetOrb }),
+    droppedAtCapacity: 0,
+  };
+}
 
 /** The optional event sink {@link awardXp} publishes through (`02` §8.2). */
 export type EmitEvent = (event: GameEvent) => void;
@@ -119,6 +155,8 @@ export interface RunProgression {
   essenceEarned: number;
   /** The live XP orbs (`R-9.2`); removed on collection. */
   orbs: OrbState[];
+  /** The reusable storage `orbs` draws from; not gameplay state ({@link OrbPool}). */
+  readonly orbPool: OrbPool;
   /** The player capsule centre, metres. Interim state — see the module doc. */
   playerX: number;
   playerY: number;
@@ -143,6 +181,7 @@ export function createRunProgression(): RunProgression {
     banishesRemaining: 0,
     essenceEarned: 0,
     orbs: [],
+    orbPool: createOrbPool(),
     playerX: 0,
     playerY: 0,
     playerZ: 0,
@@ -215,14 +254,9 @@ function emitXpAwarded(
  * and the banked XP toward an unearned level is not applied (it dies with the
  * run, R-9.7). The caller then advances the session to `RUN_RESULTS`.
  *
- * **Reachability (honest statement).** `R-9.13` keys on `RUN_RESULTS`,
- * and **nothing in `src/` sets that phase yet** — verified by `grep -rn
- * "RUN_RESULTS" src`: every hit is a type member, a mask bit, or a comment; no
- * assignment exists. The run-ending transition (health reaching zero →
- * `RUN_RESULTS`) is the M5 death/results milestone's. So this discard is
- * unit-testable but **unreachable in production until M5 lands**. It is not
- * "working"; it is wired and waiting. The `LevelUpSystem` observes the discard
- * the tick the phase is `RUN_RESULTS`, so M5 needs only to set the phase.
+ * The caller is `LevelUpSystem`'s `discard` outcome (`sim/systems/level-up-system`),
+ * which the level-up FSM reaches when the session phase is `RUN_RESULTS`
+ * (`sim/session/run-termination` performs that transition on the player's death).
  */
 export function discardLevelUp(run: RunProgression): void {
   run.pendingLevelCount = 0;
@@ -255,8 +289,13 @@ export function deliverLevelUpSelection(run: RunProgression, selection: LevelUpS
 /**
  * `R-9.1`/`R-9.3` — create `dropCount` XP orbs for a death at (`x`,`z`). Each
  * orb's value is the tier's base multiplied by the region multiplier at spawn
- * (`R-9.1`). `dropCount` defaults to 1 (`R-9.3`). The orbs are appended to the
- * run's list; the caller (the reward step, `R-5.14` step 4) is the death path.
+ * (`R-9.1`). `dropCount` defaults to 1 (`R-9.3`). The caller is the reward step
+ * (`R-5.14` step 4).
+ *
+ * Each orb is a slot taken from `run.orbPool` and written field by field, so no
+ * orb object is allocated. An exhausted pool drops the remaining orbs and counts
+ * them (`R-18.17`). `run.orbs` is reused and never longer than the pool, so it
+ * stops growing once it has reached its largest live count.
  */
 export function spawnXpOrbs(
   run: RunProgression,
@@ -268,8 +307,19 @@ export function spawnXpOrbs(
 ): void {
   const value = orbValueAtSpawn(tier, regionIndex);
   const count = dropCountFor(dropCount);
+  const orbPool = run.orbPool;
   for (let i = 0; i < count; i += 1) {
-    run.orbs.push({ value, magnetState: "idle", x, y: 0, z });
+    const orb = orbPool.pool.acquire();
+    if (orb === null) {
+      orbPool.droppedAtCapacity += count - i;
+      return;
+    }
+    orb.value = value;
+    orb.magnetState = "idle";
+    orb.x = x;
+    orb.y = 0;
+    orb.z = z;
+    run.orbs.push(orb);
   }
 }
 
@@ -294,6 +344,7 @@ export function stepOrbCollection(
     const collected = stepOrbMagnetAndPickup(orb, run.playerX, run.playerZ, pickupRadiusPct, dt);
     if (collected) {
       collectedXp += orb.value;
+      run.orbPool.pool.release(orb);
     } else {
       orbs[write] = orb;
       write += 1;
