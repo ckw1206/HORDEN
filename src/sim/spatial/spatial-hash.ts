@@ -8,12 +8,18 @@
  * radius query suffices." A radius query therefore scales with the cells the
  * query AABB overlaps and the local population — never with world population.
  *
+ * **Bounded storage (`R-2.3`, `R-2.4`).** Units never leave the arena, and the
+ * largest arena is `ARENA_EXTENT_MAIN`. The grid therefore owns a fixed
+ * `GRID_CELLS_PER_AXIS`-square block of buckets, allocated once at construction
+ * and indexed by integer cell. A position or query outside that block clamps to
+ * the nearest edge cell: results stay exact, because every candidate is still
+ * filtered by its own coordinates, and storage cannot grow however far an entry
+ * strays.
+ *
  * **Determinism (`AGENTS.md` §4, R-2.11, R-16.4).**
- * - Cells are addressed by integer `(cellX, cellZ)` and looked up in a `Map`
- *   keyed by a numeric cell key. The `Map` is **never iterated** for a result:
- *   a query walks the integer cell rectangle in ascending `cellZ` then ascending
- *   `cellX` and looks each cell up, so no insertion/`Map` order can leak into a
- *   candidate list.
+ * - Cells are addressed by integer `(cellX, cellZ)` into a dense array. A query
+ *   walks the integer cell rectangle in ascending `cellZ` then ascending
+ *   `cellX`, so no insertion order can leak into a candidate list.
  * - `queryRadius` returns handles **deduplicated and sorted ascending by
  *   entity index** (R-2.11), into a caller-supplied buffer it does not allocate.
  *   The sort is a stable insertion into a plain array over integer indices — no
@@ -21,11 +27,12 @@
  *
  * **No hot-path allocation (`AGENTS.md` §4).** `queryRadius` writes into the
  * `out` buffer the caller owns and reuses; the grid allocates only when it
- * grows (a newly occupied cell, a larger population than ever before). A caller
- * that keeps one buffer per query site allocates nothing per tick.
+ * grows (a larger population than ever before). A caller that keeps one buffer
+ * per query site allocates nothing per tick.
  */
 
 import { idx, type EntityHandle } from "@/core/ecs";
+import { ARENA_EXTENT_MAIN_M } from "@/content/hazards";
 
 /**
  * The cell edge length of `R-2.10`'s uniform grid, in metres. The rulebook owns
@@ -58,14 +65,32 @@ export function cellIndex(coord: number): number {
   return Math.floor(coord / SPATIAL_HASH_CELL_M);
 }
 
-/** Pack an integer cell pair into one numeric key (no string keys, no order). */
-function cellKey(cellX: number, cellZ: number): number {
-  // Cell coordinates are small integers; 2**20 per axis is far beyond any arena
-  // (ARENA_EXTENT_MAIN is tens of metres). Packing keeps the key numeric so the
-  // Map is lookup-only and never iterated for a result. `1 << 20` is the same
-  // exact integer as `2 ** 20`, written as a shift so it is plainly not the
-  // `**`/`Math.pow` form R-16.6 forbids in sim (value unchanged: 1048576).
-  return cellZ * (1 << 20) + cellX;
+/**
+ * The cell range the grid stores: the origin-centred `ARENA_EXTENT_MAIN` of
+ * `R-2.3`, the largest arena. Cells beyond it share the edge cells.
+ */
+const MIN_CELL = cellIndex(-ARENA_EXTENT_MAIN_M / 2);
+const MAX_CELL = cellIndex(ARENA_EXTENT_MAIN_M / 2);
+/** Buckets per axis. */
+export const GRID_CELLS_PER_AXIS = MAX_CELL - MIN_CELL + 1;
+/** Total buckets the grid ever owns. */
+export const GRID_CELL_COUNT = GRID_CELLS_PER_AXIS * GRID_CELLS_PER_AXIS;
+
+/** Clamp a cell index into the stored range; a non-finite index lands on the low edge. */
+function clampCell(cell: number): number {
+  if (!(cell >= MIN_CELL)) return MIN_CELL;
+  return cell > MAX_CELL ? MAX_CELL : cell;
+}
+
+/** The bucket slot of an in-range cell pair. */
+function slotOf(cellX: number, cellZ: number): number {
+  return (cellZ - MIN_CELL) * GRID_CELLS_PER_AXIS + (cellX - MIN_CELL);
+}
+
+function createBuckets(): SpatialEntry[][] {
+  const buckets: SpatialEntry[][] = [];
+  for (let i = 0; i < GRID_CELL_COUNT; i += 1) buckets.push([]);
+  return buckets;
 }
 
 /**
@@ -75,15 +100,11 @@ function cellKey(cellX: number, cellZ: number): number {
  */
 export class SpatialHashGrid {
   /**
-   * Cell key -> the entries whose XZ position floors into that cell. A bucket
-   * outlives `clear()`: it is emptied in place and refilled by the next rebuild,
-   * so a cell occupied on consecutive ticks costs no allocation. The map holds
-   * one bucket per cell ever occupied: nothing evicts a bucket, so it is
-   * unbounded in principle and bounded in practice only by where entities can
-   * be.
+   * One bucket per stored cell, created once and emptied in place by `clear()`,
+   * so a rebuild allocates no bucket. The array's length never changes.
    */
-  private readonly cells = new Map<number, SpatialEntry[]>();
-  /** Keys of the buckets filled since the last `clear()`; `clear()` resets exactly these. */
+  private readonly cells: SpatialEntry[][] = createBuckets();
+  /** Slots of the buckets filled since the last `clear()`; `clear()` resets exactly these. */
   private readonly occupied: number[] = [];
   private occupiedCount = 0;
   /** Run-scoped scratch entries handed out by `insert`, borrowed per rebuild. */
@@ -93,7 +114,7 @@ export class SpatialHashGrid {
   /** Empty the grid before a rebuild (`R-2.10`: rebuilt every tick). */
   clear(): void {
     for (let i = 0; i < this.occupiedCount; i += 1) {
-      this.cells.get(this.occupied[i]!)!.length = 0;
+      this.cells[this.occupied[i]!]!.length = 0;
     }
     this.occupiedCount = 0;
     this.used = 0;
@@ -105,15 +126,11 @@ export class SpatialHashGrid {
    * across query cells, never within one.
    */
   insert(handle: EntityHandle, x: number, z: number): void {
-    const key = cellKey(cellIndex(x), cellIndex(z));
-    let bucket = this.cells.get(key);
-    if (bucket === undefined) {
-      bucket = [];
-      this.cells.set(key, bucket);
-    }
+    const slot = slotOf(clampCell(cellIndex(x)), clampCell(cellIndex(z)));
+    const bucket = this.cells[slot]!;
     if (bucket.length === 0) {
-      // First entry of this rebuild: record the key so `clear()` can reset it.
-      this.occupied[this.occupiedCount] = key;
+      // First entry of this rebuild: record the slot so `clear()` can reset it.
+      this.occupied[this.occupiedCount] = slot;
       this.occupiedCount += 1;
     }
     bucket.push(this.borrow(handle, x, z));
@@ -129,21 +146,22 @@ export class SpatialHashGrid {
   queryRadius(x: number, z: number, radius: number, out: CandidateBuffer): CandidateBuffer {
     out.length = 0;
     const r2 = radius * radius;
-    const minCellX = cellIndex(x - radius);
-    const maxCellX = cellIndex(x + radius);
-    const minCellZ = cellIndex(z - radius);
-    const maxCellZ = cellIndex(z + radius);
+    const minCellX = clampCell(cellIndex(x - radius));
+    const maxCellX = clampCell(cellIndex(x + radius));
+    const minCellZ = clampCell(cellIndex(z - radius));
+    const maxCellZ = clampCell(cellIndex(z + radius));
 
-    // Walk the integer cell rectangle in a fixed order (ascending cellZ, then
-    // cellX). Map insertion order is never consulted.
+    // Walk the clamped integer cell rectangle in a fixed order (ascending
+    // cellZ, then cellX). Clamping keeps each stored cell visited once.
     for (let cellZ = minCellZ; cellZ <= maxCellZ; cellZ += 1) {
       for (let cellX = minCellX; cellX <= maxCellX; cellX += 1) {
-        const bucket = this.cells.get(cellKey(cellX, cellZ));
-        if (bucket === undefined) continue;
-        for (const entry of bucket) {
+        const bucket = this.cells[slotOf(cellX, cellZ)]!;
+        for (let i = 0; i < bucket.length; i += 1) {
+          const entry = bucket[i]!;
           const dx = entry.x - x;
           const dz = entry.z - z;
-          if (dx * dx + dz * dz > r2) continue;
+          // Written as a negated `<=` so a NaN coordinate is excluded, not kept.
+          if (!(dx * dx + dz * dz <= r2)) continue;
           insertAscending(out, entry);
         }
       }

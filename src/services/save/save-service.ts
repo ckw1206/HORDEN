@@ -435,6 +435,21 @@ interface AttemptOptions {
 }
 
 /**
+ * Whether stored bytes decode as an envelope whose digest matches (§7.1 step 2).
+ * The §8.3 promote copies only such a record into the backup slot: after an F2
+ * recovery the primary still holds the corrupt bytes (§9.3), and promoting them
+ * would replace the good backup the load just recovered from (§9.2 keeps the
+ * previous COMMITTED record, not whatever the slot holds).
+ */
+function isIntactRecord(raw: unknown): boolean {
+  const parsed = parseEnvelope<unknown>(raw);
+  return (
+    parsed.ok &&
+    fnv1a64Hex(canonicalPayload(parsed.envelope.payload)) === parsed.envelope.integrity.value
+  );
+}
+
+/**
  * §7.1 steps 2–6 over ONE stored record, pure over data: parse → integrity →
  * version → chain → id pass → validate. Never throws; a step THROW (the
  * §6.3.3 reject channel my T2 steps use) is caught HERE and reported as
@@ -1858,7 +1873,7 @@ export class SaveService implements SaveBoundary {
     await runTx([store, backupStore], "readwrite", async (tx) => {
       const previous = await tx.objectStore(store).get(key); // opaque stored value
       const text = this.composeWriteText(previous, payload, kind); // integrity computed inside the tx (§8.3)
-      if (previous !== undefined) {
+      if (previous !== undefined && isIntactRecord(previous)) {
         await tx.objectStore(backupStore).put(previous, key); // §9.2 one-deep promote; undefined-skip (storage header)
       }
       await tx.objectStore(store).put(text, key);
@@ -1992,7 +2007,9 @@ export class SaveService implements SaveBoundary {
           const store = tx.objectStore("characters");
           const previous = await store.get(to);
           const text = this.composeWriteText(previous, merged, "character");
-          if (previous !== undefined) await tx.objectStore("characters_backup").put(previous, to);
+          if (previous !== undefined && isIntactRecord(previous)) {
+            await tx.objectStore("characters_backup").put(previous, to); // §9.2 promote of an intact record only
+          }
           await store.put(text, to);
           await store.delete(from); // one transaction: never leave both (`12-save.md §6.6`)
         }),

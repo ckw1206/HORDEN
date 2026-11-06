@@ -4,6 +4,8 @@
  * name only, never `export *` (§4.1), and carries no logic.
  */
 export {
+  GRID_CELL_COUNT,
+  GRID_CELLS_PER_AXIS,
   SPATIAL_HASH_CELL_M,
   SpatialHashGrid,
   cellIndex,

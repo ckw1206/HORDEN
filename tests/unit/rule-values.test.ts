@@ -207,6 +207,7 @@ const RULE_VALUES: readonly (readonly [
   ["ARENA_WALL_HEIGHT_M", "R-2.4", ARENA_WALL_HEIGHT_M, 6],
   ["MAX_ELEVATION_M", "R-2.5", MAX_ELEVATION_M, 8],
   ["MAX_STEP_HEIGHT_M", "R-2.5", MAX_STEP_HEIGHT_M, 0.4],
+  ["JUMP_APEX_HEIGHT_M", "R-3.6", JUMP_APEX_HEIGHT_M, 1.8],
   ["HAZARD_LAVA_TICK_DAMAGE", "R-2.6", HAZARD_LAVA_TICK_DAMAGE, 8],
   ["HAZARD_LAVA_TICK_INTERVAL_S", "R-2.6", HAZARD_LAVA_TICK_INTERVAL_S, 0.5],
   ["HAZARD_SPIKE_TICK_DAMAGE", "R-2.6", HAZARD_SPIKE_TICK_DAMAGE, 12],
@@ -350,15 +351,6 @@ describe("rule values: exported constants equal the rulebook literal", () => {
   it.each(RULE_VALUES)("%s equals its %s value", (_name, _rule, actual, literal) => {
     expect(actual).toEqual(literal);
   });
-
-  // `it.fails` passes while the value is wrong and fails once it is corrected, so
-  // the fix has to move this case into RULE_VALUES.
-  it.fails(
-    "R-3.6: JUMP_APEX_HEIGHT_M equals the rulebook's 1.80 m (src holds a different value)",
-    () => {
-      expect(JUMP_APEX_HEIGHT_M).toBe(1.8);
-    },
-  );
 
   it("every row names a rule ID of the form R-<section>.<n>", () => {
     for (const [, rule] of RULE_VALUES) expect(rule).toMatch(/^R-\d+\.\d+$/);
