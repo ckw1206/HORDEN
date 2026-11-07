@@ -29,6 +29,13 @@
  * The tape is not hand-written: `buildRichFixture` drives the run with the campaign
  * tape (`tests/harness/driving-tape`), records the frames it produced, and the
  * fixture stores those frames. Replays read the recording, never the live driver.
+ * The recording window opens part-way into the campaign cycle, so the run fights on
+ * the approach leg while it banks XP and then holds the portal anchor through the
+ * gate work. Chasing the nearest hostile for all 3,600 ticks keeps the player inside
+ * melee range of a growing swarm, which under the difficulty-seeded director
+ * (`R-11.5`, `R-12.11`) kills the run before the boss's last phase; the hold leg is
+ * the cycle's survivable pattern, the player still under attack and killing what
+ * comes.
  */
 
 import type { Sim } from "@/sim";
@@ -46,7 +53,7 @@ import { deliverLevelUpSelection, spawnXpOrbs, type LevelUpSelection } from "@/s
 import { UPGRADE_DEFS } from "@/content/upgrades";
 import type { InputFrame } from "@/core/input";
 import { FIX_VERSION } from "../harness/content-fixture";
-import { campaignTape } from "../harness/driving-tape";
+import { campaignTape, DRIVE_FIGHT_TICKS } from "../harness/driving-tape";
 import { answerOpenLevelUp } from "../harness/level-up-responder";
 import {
   replayTape,
@@ -66,6 +73,18 @@ export const RICH_FIXTURE_URL = new URL("../fixtures/replays/rich.bin", import.m
 
 /** The tick the stage machine is put into region 2's gate state. */
 const GATE_TICK = 1500;
+
+/**
+ * Where the recording window opens inside the campaign tape's cycle
+ * (`tests/harness/driving-tape`). With this start, the run spends its first
+ * `DRIVE_FIGHT_TICKS - RICH_TAPE_START` ticks on the approach leg — chasing the
+ * nearest hostile, banking combat damage and XP — and the rest on the hold leg,
+ * standing in the portal radius from just before `GATE_TICK` to the end. The hold
+ * keeps the player and the swarm in contact through the boss work without the
+ * approach leg's steady walk into fresh melee contact, which ends the run before
+ * the boss's last phase under the difficulty-seeded director (`R-11.5`).
+ */
+const RICH_TAPE_START = DRIVE_FIGHT_TICKS - (GATE_TICK - 100);
 
 /**
  * Drop a pile of orbs `offsetM` metres from the player so collection and level-ups run
@@ -348,7 +367,10 @@ export function buildRichFixture(): ReplayFixture {
         () => ({ x: sim.world.progression.playerX, z: sim.world.progression.playerZ }),
         sim,
       );
-      return driver.at(tick);
+      const frame = driver.at(tick + RICH_TAPE_START);
+      // The run's own tick number, as a live session's input counter would carry
+      // it; only the cycle position was shifted.
+      return { ...frame, seq: tick };
     },
     onFrame: (frame) => frames.push(frame),
   });
