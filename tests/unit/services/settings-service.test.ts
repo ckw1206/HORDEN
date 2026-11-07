@@ -1,0 +1,214 @@
+import "fake-indexeddb/auto";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { SETTINGS_DEBOUNCE_MS, SettingsWriteRefusedError, type SettingsDoc } from "@/services/save";
+import { createSettingsService, NOTICE_SETTINGS_RESET } from "@/services/settings";
+import {
+  drainWriteQueue,
+  envelopeText,
+  freshIndexedDb,
+  installWriteSpy,
+  plant,
+  quietService,
+  type WriteSpy,
+} from "../../save/service/env";
+
+// Rules protected: R-18.8 (a persisted setting is written once, debounced; a session-only one
+// writes nothing), `12` §5.2 (three durable fields), `08` §11.1 (the lossy reduceMotion rule),
+// `08` §11.2 (C6 on a refused or unreadable record), R-4.2 (live sensitivity), R-11.5.
+
+const KEY = "local";
+const STORED: SettingsDoc = { camSensitivity: 2, difficulty: "hard", reduceMotion: true };
+
+function inputSpy() {
+  return { setCamSensitivity: vi.fn(), setInvertY: vi.fn() };
+}
+
+describe("settings service over the real save service", () => {
+  let spy: WriteSpy;
+  beforeEach(() => {
+    freshIndexedDb();
+    spy = installWriteSpy();
+  });
+  afterEach(() => spy.restore());
+
+  async function loaded(stored?: SettingsDoc) {
+    if (stored !== undefined) await plant("settings", KEY, envelopeText(stored));
+    const save = quietService();
+    const notices: string[] = [];
+    const input = inputSpy();
+    const svc = createSettingsService({ save, input, onNotice: (t) => notices.push(t) });
+    const model = await svc.load();
+    await drainWriteQueue();
+    spy.reset();
+    return { save, svc, model, notices, input };
+  }
+
+  it("a persisted change writes once, debounced (R-18.8)", async () => {
+    const { svc, save } = await loaded();
+    svc.write({ camSensitivity: 1.5 });
+    svc.write({ camSensitivity: 2.5 });
+    svc.write({ camSensitivity: 3 });
+    expect(spy.putsTo("settings")).toBe(0);
+    await new Promise((r) => setTimeout(r, SETTINGS_DEBOUNCE_MS + 250));
+    expect(spy.putsTo("settings")).toBe(1);
+    expect(save.peekSettings()?.camSensitivity).toBe(3);
+  });
+
+  it("flush writes a pending persisted change immediately, once", async () => {
+    const { svc } = await loaded();
+    svc.write({ difficulty: "Hard" });
+    await svc.flush();
+    expect(spy.putsTo("settings")).toBe(1);
+  });
+
+  it("a session-only change writes nothing and the record keeps only the three fields", async () => {
+    const { svc, save } = await loaded();
+    svc.write({ invertY: true });
+    svc.write({ uiScale: 1.5 });
+    await svc.flush();
+    await drainWriteQueue();
+    expect(spy.putsTo("settings")).toBe(0);
+    expect(svc.read().invertY).toBe(true);
+    expect(svc.read().uiScale).toBe(1.5);
+    expect(Object.keys(save.peekSettings() ?? {}).sort()).toEqual([
+      "camSensitivity",
+      "difficulty",
+      "reduceMotion",
+    ]);
+  });
+
+  it("a persisted write carries the lowercase difficulty and no session-only key", async () => {
+    const { svc, save } = await loaded();
+    svc.write({ difficulty: "Easy", invertY: true, uiScale: 0.8 });
+    await svc.flush();
+    expect(save.peekSettings()).toEqual({
+      camSensitivity: 1,
+      difficulty: "easy",
+      reduceMotion: false,
+    });
+  });
+
+  it("reduceMotion true on load turns both motion toggles on (`08` §11.1)", async () => {
+    const on = await loaded(STORED);
+    expect(on.model).toMatchObject({
+      reducedMotion: true,
+      screenShake: true,
+      difficulty: "Hard",
+      camSensitivity: 2,
+    });
+    expect(on.input.setCamSensitivity).toHaveBeenLastCalledWith(2);
+  });
+
+  it("reduceMotion false on load turns both off", async () => {
+    const off = await loaded({ ...STORED, reduceMotion: false });
+    expect(off.model).toMatchObject({ reducedMotion: false, screenShake: false });
+  });
+
+  it("the saved bit is true when either toggle is on; a change that leaves it as it was writes nothing", async () => {
+    const { svc, save } = await loaded();
+    svc.write({ screenShake: true });
+    await svc.flush();
+    expect(save.peekSettings()?.reduceMotion).toBe(true);
+    spy.reset();
+    svc.write({ reducedMotion: true }); // the bit is already true
+    await svc.flush();
+    await drainWriteQueue();
+    expect(spy.putsTo("settings")).toBe(0);
+    svc.write({ screenShake: false }); // reducedMotion keeps it true
+    await svc.flush();
+    await drainWriteQueue();
+    expect(spy.putsTo("settings")).toBe(0);
+    svc.write({ reducedMotion: false }); // both off now
+    await svc.flush();
+    expect(save.peekSettings()?.reduceMotion).toBe(false);
+    expect(spy.putsTo("settings")).toBe(1);
+  });
+
+  it("a refused write surfaces C6 once for a coalesced burst (`08` §11.2)", async () => {
+    const save = quietService(); // loadSettings never called: refusal "not-loaded"
+    const notices: string[] = [];
+    const svc = createSettingsService({
+      save,
+      input: inputSpy(),
+      onNotice: (t) => notices.push(t),
+    });
+    svc.write({ camSensitivity: 2 });
+    svc.write({ camSensitivity: 3 });
+    await expect(svc.flush()).rejects.toBeInstanceOf(SettingsWriteRefusedError);
+    await drainWriteQueue();
+    expect(notices).toEqual([NOTICE_SETTINGS_RESET]);
+    expect(spy.putsTo("settings")).toBe(0);
+  });
+
+  it("an unreadable stored record loads defaults and surfaces C6 (`08` §11.2)", async () => {
+    await plant("settings", KEY, "{not json");
+    const notices: string[] = [];
+    const svc = createSettingsService({
+      save: quietService(),
+      input: inputSpy(),
+      onNotice: (t) => notices.push(t),
+    });
+    const model = await svc.load();
+    expect(model).toMatchObject({ camSensitivity: 1, difficulty: "Normal", reducedMotion: false });
+    expect(notices).toEqual([NOTICE_SETTINGS_RESET]);
+  });
+
+  it("a first launch (no record) loads defaults with no notice", async () => {
+    const { notices, model } = await loaded();
+    expect(notices).toEqual([]);
+    expect(model.difficulty).toBe("Normal");
+  });
+});
+
+describe("settings service live effects over a stub save port", () => {
+  function stub() {
+    return {
+      loadSettings: vi.fn(() =>
+        Promise.resolve({
+          doc: { camSensitivity: 1, difficulty: "normal", reduceMotion: false } as SettingsDoc,
+          load: { class: "loaded", notice: null, writeBack: false } as const,
+        }),
+      ),
+      saveSettings: vi.fn<(doc: SettingsDoc) => Promise<void>>(() => Promise.resolve()),
+      flushSettings: vi.fn(() => Promise.resolve()),
+    };
+  }
+
+  it("sensitivity and invert-Y reach the input service live; sensitivity is clamped (R-4.2)", () => {
+    const save = stub();
+    const input = inputSpy();
+    const svc = createSettingsService({ save, input, onNotice: () => {} });
+    svc.write({ camSensitivity: 99, invertY: true });
+    expect(input.setCamSensitivity).toHaveBeenLastCalledWith(5);
+    expect(input.setInvertY).toHaveBeenLastCalledWith(true);
+    expect(save.saveSettings).toHaveBeenCalledTimes(1);
+    expect(save.saveSettings).toHaveBeenCalledWith({
+      camSensitivity: 5,
+      difficulty: "normal",
+      reduceMotion: false,
+    });
+  });
+
+  it("an unchanged persisted value and a non-finite sensitivity write nothing", () => {
+    const save = stub();
+    const svc = createSettingsService({ save, input: inputSpy(), onNotice: () => {} });
+    svc.write({ camSensitivity: 1, difficulty: "Normal" });
+    svc.write({ camSensitivity: Number.NaN });
+    expect(save.saveSettings).not.toHaveBeenCalled();
+    expect(svc.read().camSensitivity).toBe(1);
+  });
+
+  it("an unrelated save failure is not shown as C6", async () => {
+    const save = stub();
+    save.saveSettings.mockImplementation(() => Promise.reject(new Error("quota")));
+    const notices: string[] = [];
+    const svc = createSettingsService({
+      save,
+      input: inputSpy(),
+      onNotice: (t) => notices.push(t),
+    });
+    svc.write({ difficulty: "Hard" });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(notices).toEqual([]);
+  });
+});

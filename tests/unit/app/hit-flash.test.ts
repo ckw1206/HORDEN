@@ -74,6 +74,7 @@ describe("RunDriver hit flash", () => {
         sampleFrame: () => frame,
         setSessionPhase() {},
         setCamSensitivity() {},
+        setInvertY() {},
         requestPointerLock: () => Promise.resolve(),
         dispose() {},
       }),

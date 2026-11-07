@@ -1,3 +1,9 @@
-// `src/services/settings` module barrel. Re-exports only, by name, never `export *` (`10` §4.1). Empty until the
-// module lands; the task that builds it fills this file and no other task edits it.
-export {};
+// `src/services/settings` module barrel. Re-exports only, by name, never `export *` (`10` §4.1).
+export { fromSaveDifficulty, toSaveDifficulty } from "./difficulty";
+export { createSettingsService, NOTICE_SETTINGS_RESET } from "./settings-service";
+export type {
+  SettingsInputPort,
+  SettingsSavePort,
+  SettingsService,
+  SettingsServiceDeps,
+} from "./settings-service";
