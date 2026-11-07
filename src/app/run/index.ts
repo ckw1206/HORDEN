@@ -10,7 +10,7 @@ export { createRunSurface } from "./run-surface";
 export type { RunSurface, RunSurfaceUi } from "./run-surface";
 export { foldCharacterRank, NOTICE_KEEP_FAILED, NOTICE_RANK_NOT_SAVED } from "./run-settlement";
 export type { RunSaveSeam } from "./run-settlement";
-export { START_FAILURE_MESSAGE, showStartFailure } from "./start-failure";
+export { START_FAILURE_MESSAGE } from "./start-failure";
 export { P1_RUN_SETUP, RunStartRefusedError, createRunSim, loadRunContent } from "./create-run-sim";
 export type { RunBuildOptions, SeededRunSetup } from "./create-run-sim";
 export { createRunUiBridge } from "./run-ui-bridge";
