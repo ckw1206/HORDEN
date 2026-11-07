@@ -58,8 +58,15 @@
 
 import type { RenderSnapshot } from "@/core/contracts";
 import type { EntityHandle } from "@/core/ids";
-import { NULL_HANDLE } from "@/core/ecs";
+import { NULL_HANDLE, idx } from "@/core/ecs";
+import { secondsToTicks } from "@/core/time";
+import { roundEventDefById } from "@/content/events";
+import { requireRegion } from "@/content/maps/verdant_wilds";
 import type { Sim } from "../bootstrap";
+import type { BossStore } from "../boss";
+import { introTicksFor } from "../boss";
+import { POOL_CAPACITIES } from "../ecs/pools";
+import { PORTAL_CHARGE_TICKS } from "../stage";
 import type { Projectile } from "../combat";
 import type { OrbState } from "../progression";
 import {
@@ -68,6 +75,15 @@ import {
   LANE_FOR_PROJECTILE,
   laneForEntity,
 } from "./mesh-kind-lanes";
+
+/** The floats of one telegraph row: `[x, z, radius, startTick, endTick]` (`09` §8.1). */
+const TELEGRAPH_ROW_FLOATS = 5;
+
+/** The most telegraph rows published: the zone pool's capacity (`13` §5.5). */
+const TELEGRAPH_CAP = POOL_CAPACITIES.zone;
+
+type PortalBlock = NonNullable<RenderSnapshot["portal"]>;
+type IntroBlock = NonNullable<RenderSnapshot["bossIntro"]>;
 
 /** The packed lanes of one `entities` row (`02` §9.1). */
 const LANES_PER_ENTITY = 7;
@@ -158,6 +174,11 @@ interface HandlesReadStore {
 
 /** One half of the double buffer: the arrays and live views a snapshot points at. */
 interface SnapshotBuffer {
+  /** Packed telegraph rows, `TELEGRAPH_CAP` rows of `TELEGRAPH_ROW_FLOATS`; render reads `[0, telegraphCount)`. */
+  telegraphs: Float32Array;
+  /** The portal and intro blocks this buffer's snapshot points at while they are live. */
+  portal: PortalBlock;
+  bossIntro: IntroBlock;
   entities: Float32Array;
   entityHandles: Float64Array;
   /**
@@ -204,6 +225,13 @@ interface Scout {
   renderRef: RenderRefReadStore | undefined;
   /** The run's ability slots, whose ultimate names the player's creature lane. */
   slots: Sim["world"]["slots"] | undefined;
+  /** The Star Fall telegraph entity's slot this publish, or `-1`; `onTransformRow` captures its position. */
+  starIndex: number;
+  starX: number;
+  starZ: number;
+  starFound: boolean;
+  /** The boss intro's length as first seen, held for the intro's duration; `0` outside it. */
+  introTotal: number;
   handles: HandlesReadStore | undefined;
   readonly onTransformRow: (index: number, row: TransformRow) => void;
   readonly onProjectile: (projectile: Projectile, slotIndex: number) => void;
@@ -242,6 +270,8 @@ export function publishRenderSnapshot(sim: Sim, alpha: number): RenderSnapshot {
   scout.slots = world.slots;
   scout.renderRef = world.stores.byName.get("RenderReference") as RenderRefReadStore | undefined;
   scout.handles = handles;
+  scout.starIndex = starTelegraphIndex(world.round);
+  scout.starFound = false;
   const count = collectRows(world, transform, scout);
   if (count > state.capacity) grow(state, count);
 
@@ -298,8 +328,11 @@ export function publishRenderSnapshot(sim: Sim, alpha: number): RenderSnapshot {
     playerBound ? handleAt(handles, PLAYER_SLOT_INDEX) : NULL_HANDLE
   ) as EntityHandle;
   writePlayerPose(world, playerBound ? transform : undefined, player);
-  player.grounded = true;
+  player.grounded =
+    (world.progression as { readonly playerGrounded?: boolean } | undefined)?.playerGrounded ??
+    true;
   backSnapshot.lockOnHandle = readLockOnHandle(world.stores.byName);
+  fillWorldFields(sim, scout, back, backSnapshot);
 
   // The swap, at the documented moment: only after the back buffer is fully
   // written does it become the front. A reader holding the previous snapshot
@@ -426,8 +459,18 @@ function scoutFor(sim: Sim): Scout {
       stores: undefined,
       renderRef: undefined,
       slots: undefined,
+      starIndex: -1,
+      starX: 0,
+      starZ: 0,
+      starFound: false,
+      introTotal: 0,
       handles: undefined,
       onTransformRow: (index, row) => {
+        if (index === made.starIndex) {
+          made.starX = row.x ?? 0;
+          made.starZ = row.z ?? 0;
+          made.starFound = true;
+        }
         const ref = made.renderRef?.get?.(index);
         const kind =
           ref?.meshKind ??
@@ -583,6 +626,9 @@ function createSnapshotState(capacity: number): RenderSnapshotState {
       rows: 0,
       entitiesView: entities.subarray(0, 0),
       handlesView: entityHandles.subarray(0, 0),
+      telegraphs: new Float32Array(TELEGRAPH_CAP * TELEGRAPH_ROW_FLOATS),
+      portal: { x: 0, y: 0, z: 0, chargeTicks: 0, chargeTicksMax: PORTAL_CHARGE_TICKS },
+      bossIntro: { ticksLeft: 0, ticksTotal: 0 },
     };
   };
   const emptySnapshot = (buffer: SnapshotBuffer): RenderSnapshot => ({
@@ -593,6 +639,9 @@ function createSnapshotState(capacity: number): RenderSnapshotState {
     player: { handle: NULL_HANDLE, x: 0, y: 0, z: 0, rotY: 0, grounded: true },
     lockOnHandle: null,
     bosses: [],
+    regionIndex: 0,
+    telegraphs: buffer.telegraphs,
+    telegraphCount: 0,
   });
   const bufferA = makeBuffer();
   const bufferB = makeBuffer();
@@ -603,4 +652,113 @@ function createSnapshotState(capacity: number): RenderSnapshotState {
     capacity,
     growthEvents: 0,
   };
+}
+
+/** The entity slot of the live Star Fall telegraph, or `-1` when none is in flight. */
+function starTelegraphIndex(round: Sim["world"]["round"] | undefined): number {
+  const handle = round?.eventTelegraphHandle ?? null;
+  return handle === null ? -1 : idx(handle);
+}
+
+/** Append one telegraph row; returns the new row count, or the old one at the cap. */
+function pushTelegraph(
+  rows: Float32Array,
+  count: number,
+  x: number,
+  z: number,
+  radius: number,
+  startTick: number,
+  endTick: number,
+): number {
+  if (count >= TELEGRAPH_CAP) return count;
+  const base = count * TELEGRAPH_ROW_FLOATS;
+  rows[base + 0] = x;
+  rows[base + 1] = z;
+  rows[base + 2] = radius;
+  rows[base + 3] = startTick;
+  rows[base + 4] = endTick;
+  return count + 1;
+}
+
+/** A numeric effect parameter of the active round event, or `0` when it is not a number. */
+function eventParam(params: Readonly<Record<string, number | string>>, name: string): number {
+  const value = params[name];
+  return typeof value === "number" ? value : 0;
+}
+
+/**
+ * The world's fields of the snapshot (`02` §9.1): the region, the portal, the packed
+ * telegraphs and the boss intro, all read from sim state and written into `back`'s reused
+ * blocks. Nothing here writes sim state.
+ *
+ * Telegraph rows, in this order, capped at the zone pool's capacity (`13` §5.5):
+ * 1. the lowest bound boss's `slamZone` hazards still in their wind-up (`R-12.8`): the end
+ *    tick is the current tick plus the wind-up left, the start the end minus the wind-up
+ *    the hazard began with;
+ * 2. the Star Fall telegraph in flight (`R-19.7`): it lands one `telegraphS` after the
+ *    placement, and the next placement is one `intervalS` after it, so the impact tick is
+ *    `eventNextStarTick - intervalS + telegraphS`.
+ */
+function fillWorldFields(sim: Sim, scout: Scout, back: SnapshotBuffer, out: RenderSnapshot): void {
+  const world = sim.world;
+  const stage = world.stage as Sim["world"]["stage"] | undefined;
+  out.regionIndex = stage?.regionIndex ?? 0;
+
+  if (stage?.portalLive === true) {
+    const anchor = requireRegion(stage.regionId).portalAnchors[0];
+    const portal = back.portal;
+    portal.x = anchor?.x ?? 0;
+    portal.y = anchor?.y ?? 0;
+    portal.z = anchor?.z ?? 0;
+    portal.chargeTicks = stage.portalChargeTicks;
+    portal.chargeTicksMax = PORTAL_CHARGE_TICKS;
+    out.portal = portal;
+  } else {
+    delete out.portal;
+  }
+
+  const rows = back.telegraphs;
+  let count = 0;
+  const boss = (world.stores.byName.get("Boss") as BossStore | undefined)?.lowestEntry();
+  const hazards = boss?.encounter.arena.hazards;
+  if (hazards !== undefined) {
+    for (let i = 0; i < hazards.length; i += 1) {
+      const hazard = hazards[i]!;
+      if (hazard.erupted) continue;
+      const end = world.tick + hazard.windupTicksLeft;
+      const start = end - hazard.windupTicksTotal;
+      count = pushTelegraph(rows, count, hazard.x, hazard.z, hazard.radiusM, start, end);
+    }
+  }
+  const round = world.round as Sim["world"]["round"] | undefined;
+  if (scout.starFound && round?.eventId != null) {
+    const params = roundEventDefById(round.eventId)?.effect.params;
+    if (params !== undefined) {
+      const windup = secondsToTicks(eventParam(params, "telegraphS"));
+      const interval = secondsToTicks(eventParam(params, "intervalS"));
+      const end = round.eventNextStarTick - interval + windup;
+      const radius = eventParam(params, "impactRadiusM");
+      count = pushTelegraph(rows, count, scout.starX, scout.starZ, radius, end - windup, end);
+    }
+  }
+  out.telegraphs = rows;
+  out.telegraphCount = count;
+
+  const fsm = boss?.encounter.fsm;
+  if (fsm !== undefined && fsm.state === "INTRO") {
+    const intro = back.bossIntro;
+    intro.ticksLeft = fsm.stateTicksLeft;
+    // The length the FSM started the intro with (`R-4.6`, `R-12.9`): the sim keeps no run config, so
+    // it is read off the first published frame of the intro, which lies within a few ticks of
+    // its start. A frame at or under half of a whole intro means the halved (reduce-motion) one.
+    const whole = introTicksFor(false);
+    if (scout.introTotal === 0) {
+      scout.introTotal = fsm.stateTicksLeft > whole / 2 ? whole : introTicksFor(true);
+    }
+    intro.ticksTotal = scout.introTotal;
+    out.bossIntro = intro;
+  } else {
+    delete out.bossIntro;
+    scout.introTotal = 0;
+  }
 }

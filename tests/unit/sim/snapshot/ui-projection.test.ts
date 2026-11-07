@@ -297,6 +297,8 @@ describe("publishUiProjection — the boss bar (R-12.2, R-12.3)", () => {
       phase: encounter.fsm.phaseIndex,
       hp: encounter.fsm.health,
       hpMax: encounter.fsm.maxHealth,
+      displayName: encounter.def.displayName,
+      enraged: encounter.fsm.enraged,
     });
     expect(out.boss!.hpMax).toBeGreaterThan(0);
 

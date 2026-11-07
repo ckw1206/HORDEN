@@ -39,12 +39,15 @@ import type { EntityHandle } from "@/core/ids";
 import { NULL_HANDLE } from "@/core/ecs";
 import { TICKS_PER_SECOND } from "@/core/time";
 import { SLOTS_ACTIVE_MAX } from "@/content/abilities";
+import { DASH_CHARGES_BASE } from "@/content/player";
 import { ROUND_EVENT_DEFS } from "@/content/events";
 import type { Sim } from "../bootstrap";
 import type { AbilityInstance } from "../abilities";
 import type { BossStore } from "../boss";
-import type { HealthStore } from "../combat";
-import { xpToNext } from "../progression";
+import type { HealthStore, PlayerRow } from "../combat";
+import { DASH_RECHARGE_MIN_TICKS, DASH_RECHARGE_TICKS } from "../player";
+import { runDashRechargePct, xpToNext } from "../progression";
+import { PORTAL_CHARGE_TICKS, type StageState } from "../stage";
 
 /** The player is entity slot 1 in every `createSim` world (slot 0 is `NULL_HANDLE`). */
 const PLAYER_SLOT_INDEX = 1;
@@ -63,6 +66,28 @@ type BossBlock = NonNullable<UiProjection["boss"]>;
 type ChoiceBlock = NonNullable<UiProjection["choice"]>;
 type RoundBlock = NonNullable<UiProjection["round"]>;
 type RoundEventBlock = NonNullable<RoundBlock["event"]>;
+type PortalBlock = NonNullable<UiProjection["portal"]>;
+type PlayerReadStore = {
+  has(index: number): boolean;
+  forEachRow(fn: (index: number, row: PlayerRow) => void): void;
+};
+
+/**
+ * The stage states a wave number means something in (`R-1.6`, `08` §6.7): the wave is running,
+ * or it just finished and stays current until the next starts. A keyed table, not a chain.
+ */
+const WAVE_STATES: Readonly<Record<StageState, boolean>> = {
+  REGION_ENTER: false,
+  WAVE_ACTIVE: true,
+  WAVE_COMPLETE: true,
+  REGION_COMPLETE: false,
+  GATE_ENCOUNTER: false,
+  PORTAL_SPAWNED: false,
+  PORTAL_CHARGING: false,
+  REGION_TRANSITION: false,
+  FINAL_REGION: false,
+  RUN_COMPLETE: false,
+};
 
 /** The reusable blocks one `out` projection points at. */
 interface Scratch {
@@ -71,6 +96,11 @@ interface Scratch {
   readonly choice: ChoiceBlock;
   readonly round: RoundBlock;
   readonly roundEvent: RoundEventBlock;
+  readonly portal: PortalBlock;
+  /** The `Player` row's dash columns, copied by `onPlayerRow` (a closure made once). */
+  dashCharges: number;
+  dashRechargeTicks: number;
+  readonly onPlayerRow: (index: number, row: PlayerRow) => void;
 }
 
 const SCRATCH = new WeakMap<object, Scratch>();
@@ -105,13 +135,22 @@ function scratchFor(out: UiProjection): Scratch {
     for (let i = 0; i < SLOTS_ACTIVE_MAX; i += 1) {
       actives.push({ slotIndex: 0, abilityId: "", level: 1, cooldownLeft: 0, cooldownMax: 0 });
     }
-    scratch = {
+    const made: Scratch = {
       actives,
-      boss: { handle: NULL_HANDLE, phase: 0, hp: 0, hpMax: 0 },
+      boss: { handle: NULL_HANDLE, phase: 0, hp: 0, hpMax: 0, displayName: "", enraged: false },
       choice: { source: "level", level: 1, candidates: [], rerolls: 0, banishes: 0 },
       round: { index: 0 },
       roundEvent: { id: "", remainingS: 0, durationS: 0 },
+      portal: { chargeTicks: 0, chargeTicksMax: PORTAL_CHARGE_TICKS },
+      dashCharges: 0,
+      dashRechargeTicks: 0,
+      onPlayerRow: (index, row) => {
+        if (index !== PLAYER_SLOT_INDEX) return;
+        made.dashCharges = row.dashCharges;
+        made.dashRechargeTicks = row.dashRechargeTicks;
+      },
     };
+    scratch = made;
     SCRATCH.set(out, scratch);
   }
   return scratch;
@@ -137,7 +176,7 @@ export function publishUiProjection(sim: Sim, out: UiProjection): void {
 
   // R-7.1 health, R-7.3 shield. The `Player` row gates the read because a freed
   // slot 1 can be recycled by another entity (R-7.6, R-16.7).
-  const player = stores.get("Player") as { has(index: number): boolean } | undefined;
+  const player = stores.get("Player") as PlayerReadStore | undefined;
   const health = stores.get("Health") as HealthStore | undefined;
   const record =
     player?.has(PLAYER_SLOT_INDEX) === true ? health?.recordAt(PLAYER_SLOT_INDEX) : undefined;
@@ -151,6 +190,10 @@ export function publishUiProjection(sim: Sim, out: UiProjection): void {
   out.regionIndex = world.stage.regionIndex; // R-13.1; 0 in Survival (R-1.12)
   out.objective = ""; // no sim source (module header)
   out.essenceRunTotal = run.essenceEarned; // R-15.4
+
+  fillDash(player, run, out, scratch);
+  fillStage(world.stage, out, scratch);
+  out.regionNameKey = world.stage.regionId; // 07 §2: the HUD resolves the display name
 
   fillAbilities(world.slots, out, scratch);
   fillBoss(stores.get("Boss") as BossStore | undefined, out, scratch);
@@ -173,6 +216,44 @@ export function publishUiProjection(sim: Sim, out: UiProjection): void {
     out.choice = choice;
   } else {
     delete out.choice;
+  }
+}
+
+/**
+ * `R-3.8`, `R-3.9`, `R-3.16` — the dash pip. `chargesMax` is the base count (no source of
+ * bonus charges exists yet: the controller's `bonusCharges` is `0`); the recharge period is the
+ * controller's own, `DASH_RECHARGE_TICKS` shrunk by `ΣdashRechargePct` to the floor, so the pip
+ * and the timer it shows agree. Both timers are shown in seconds (`R-1.1`).
+ */
+function fillDash(
+  player: PlayerReadStore | undefined,
+  run: Sim["world"]["progression"],
+  out: UiProjection,
+  scratch: Scratch,
+): void {
+  const dash = out.dash;
+  scratch.dashCharges = 0;
+  scratch.dashRechargeTicks = 0;
+  const bound = player?.has(PLAYER_SLOT_INDEX) === true;
+  if (bound) player.forEachRow(scratch.onPlayerRow);
+  let period = Math.round(DASH_RECHARGE_TICKS * (1 - runDashRechargePct(run)));
+  if (period < DASH_RECHARGE_MIN_TICKS) period = DASH_RECHARGE_MIN_TICKS;
+  dash.charges = scratch.dashCharges;
+  dash.chargesMax = bound ? DASH_CHARGES_BASE : 0;
+  dash.rechargeLeft = ticksToSeconds(scratch.dashRechargeTicks);
+  dash.rechargeMax = bound ? ticksToSeconds(period) : 0;
+}
+
+/** `R-1.6`, `R-1.9` — the wave number and the portal's charge, each present only while it exists. */
+function fillStage(stage: Sim["world"]["stage"], out: UiProjection, scratch: Scratch): void {
+  if (WAVE_STATES[stage.state]) out.waveIndex = stage.waveIndex;
+  else delete out.waveIndex;
+  if (stage.portalLive) {
+    scratch.portal.chargeTicks = stage.portalChargeTicks;
+    scratch.portal.chargeTicksMax = PORTAL_CHARGE_TICKS;
+    out.portal = scratch.portal;
+  } else {
+    delete out.portal;
   }
 }
 
@@ -289,6 +370,8 @@ function fillBoss(store: BossStore | undefined, out: UiProjection, scratch: Scra
     boss.phase = entry.encounter.fsm.phaseIndex; // R-12.3
     boss.hp = entry.encounter.fsm.health; // R-7.1
     boss.hpMax = entry.encounter.fsm.maxHealth; // R-12.11
+    boss.displayName = entry.encounter.def.displayName; // 06 §9.1
+    boss.enraged = entry.encounter.fsm.enraged; // R-12.7
     out.boss = boss;
     return;
   }
@@ -319,6 +402,11 @@ interface EdgeKey {
   choiceSource: string;
   /** The open offer's upgrade ids, so a second offer at the same level is an edge. */
   choiceIds: string[];
+  /** `0` outside a wave region. */
+  waveIndex: number;
+  portalLive: boolean;
+  bossEnraged: boolean;
+  dashCharges: number;
 }
 
 interface ThrottleState {
@@ -352,6 +440,10 @@ function throttleFor(sim: Sim): ThrottleState {
         eventId: "",
         choiceSource: "",
         choiceIds: [],
+        waveIndex: 0,
+        portalLive: false,
+        bossEnraged: false,
+        dashCharges: 0,
       },
       published: false,
       lastTick: 0,
@@ -382,6 +474,10 @@ function edgeChanged(probe: UiProjection, last: EdgeKey): boolean {
     (probe.round?.index ?? 0) !== last.roundIndex ||
     (probe.round?.event?.id ?? "") !== last.eventId ||
     (probe.choice?.source ?? "") !== last.choiceSource ||
+    (probe.waveIndex ?? 0) !== last.waveIndex ||
+    (probe.portal !== undefined) !== last.portalLive ||
+    (probe.boss?.enraged ?? false) !== last.bossEnraged ||
+    probe.dash.charges !== last.dashCharges ||
     offerChanged(probe.choice?.candidates, last.choiceIds)
   );
 }
@@ -414,6 +510,10 @@ function recordEdgeKey(probe: UiProjection, last: EdgeKey): void {
   last.roundIndex = probe.round?.index ?? 0;
   last.eventId = probe.round?.event?.id ?? "";
   last.choiceSource = probe.choice?.source ?? "";
+  last.waveIndex = probe.waveIndex ?? 0;
+  last.portalLive = probe.portal !== undefined;
+  last.bossEnraged = probe.boss?.enraged ?? false;
+  last.dashCharges = probe.dash.charges;
   const candidates = probe.choice?.candidates;
   const count = candidates?.length ?? 0;
   last.choiceIds.length = count;
