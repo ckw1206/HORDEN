@@ -1,0 +1,201 @@
+/**
+ * `app/shell/app-controller` — the app's composition root without the DOM (`08` §3.1, §3.1a,
+ * §3.2). L6.
+ *
+ * It builds the settings service and the hub port over an injected save boundary, the hub and
+ * settings stores, and the run route on demand. The screen flow is the hub store's
+ * (`Start → Boot → MainMenu → CharacterSelect → ModeRegionSelect → Run`); the controller owns
+ * the two edges the store leaves to the app: `Run` begins when the hub reports a setup
+ * ({@link AppController.beginRun}), and ends when the run asks to leave
+ * ({@link AppController.quitRun}), which returns to `MainMenu` with the profile as the run left it.
+ *
+ * - **Boot** validates the content, loads the profile and the settings, and surfaces the
+ *   `NOTICE_F*` lines the save service attaches to a load. A refused save (F4, F5, or a store
+ *   that could not be read) stays unwritten for the whole session.
+ * - **No WebGL before the first run:** nothing here creates a renderer. The run route's
+ *   surface and lifecycle are built inside {@link AppController.beginRun}, and a run that
+ *   cannot start (no WebGL, a locked creature) leaves the player on the main menu with a notice.
+ */
+
+import { CHARACTER_DEFS } from "@/content/creatures";
+import type { HubPort, RunSetup } from "@/core/contracts";
+import type { CreateInputService } from "@/services/input";
+import type { RunDriverDeps } from "@/app/run";
+import {
+  createRunLifecycle,
+  loadRunContent,
+  RunStartRefusedError,
+  START_FAILURE_MESSAGE,
+  type RunLifecycle,
+  type RunSaveSeam,
+  type RunSurface,
+} from "@/app/run";
+import { createHubPort, type HubPortSave } from "@/app/hub";
+import {
+  createSettingsService,
+  type SettingsSavePort,
+  type SettingsService,
+} from "@/services/settings";
+import type { LoadOutcome } from "@/services/save";
+import { createHubStore, createSettingsStore, type HubStore, type SettingsStore } from "@/ui/store";
+import { createInputRelay, relayInputFactory } from "./input-relay";
+
+/** The part of `SaveService` the shell uses. */
+export interface AppSave extends RunSaveSeam, SettingsSavePort, HubPortSave {}
+
+/** Shown when a run is refused because its creature is locked or unknown (R-15.7). */
+export const NOTICE_CREATURE_UNAVAILABLE = "That creature is not unlocked yet.";
+
+/** The browser seams and services the controller is built from. */
+export interface AppControllerDeps extends Pick<
+  RunDriverDeps,
+  "createRenderer" | "newSeed" | "requestFrame" | "cancelFrame"
+> {
+  readonly save: AppSave;
+  /** Build the input service over a run's host (relayed to the settings). */
+  readonly createInput: CreateInputService;
+  /** Make the DOM half of a run route. Called when a run begins, never before. */
+  readonly createRunSurface: () => RunSurface;
+  /** A non-blocking player-facing line. */
+  readonly onNotice: (text: string) => void;
+  /** Validate the content at boot; throws to show the Boot failure panel. */
+  readonly validateContent?: () => void;
+  /** Report an error that is also shown to the player (the console, in the browser). */
+  readonly onError?: (error: unknown) => void;
+}
+
+/** The controller. */
+export interface AppController {
+  readonly hubStore: HubStore;
+  readonly settingsStore: SettingsStore;
+  readonly port: HubPort;
+  readonly settings: SettingsService;
+  /** Boot's load: content, then profile and settings. Safe to call again after a failure. */
+  loadContent(): Promise<void>;
+  /** The hub's Begin run: start a run from `setup`. */
+  beginRun(setup: RunSetup): void;
+  /** Leave the run for the main menu; resolves once the hub shows the profile as the run left it. */
+  quitRun(): Promise<void>;
+  /** The live run's lifecycle, or `null` outside a run. */
+  activeRun(): RunLifecycle | null;
+  /** Release a live run, if any. */
+  dispose(): void;
+}
+
+/** Whether a load left the profile unwritable for the session (`12` §7.3, §8.4). */
+function refusesWrites(load: LoadOutcome): boolean {
+  return (
+    load.class === "F4-refused" ||
+    load.class === "F5-refused" ||
+    (load.class === "F1-fresh" && load.storeError)
+  );
+}
+
+/** Build the controller over `deps`. */
+export function createAppController(deps: AppControllerDeps): AppController {
+  const relay = createInputRelay();
+  const settings = createSettingsService({
+    save: deps.save,
+    input: relay,
+    onNotice: deps.onNotice,
+  });
+  const port = createHubPort({ save: deps.save, settings });
+  const first = CHARACTER_DEFS[0];
+  if (first === undefined) throw new Error("AppController: the build has no creature records");
+  const hubStore = createHubStore({
+    difficulty: settings.read().difficulty,
+    defaultCreatureId: first.id,
+  });
+  const settingsStore = createSettingsStore(settings.read());
+  const createInput = relayInputFactory(deps.createInput, relay);
+
+  let writable = true;
+  let refusalNotice: string | null = null;
+  let booted: Promise<void> | null = null;
+  let route: { readonly surface: RunSurface; readonly lifecycle: RunLifecycle } | null = null;
+
+  function teardownRoute(): void {
+    const current = route;
+    route = null;
+    if (current === null) return;
+    current.lifecycle.dispose();
+    current.surface.dispose();
+  }
+
+  async function returnToMenu(): Promise<void> {
+    const profile = await port.readProfile();
+    hubStore.getState().returnToMainMenu(profile);
+  }
+
+  /** A run that cannot start or restart: say so, free the route, go back to the menu. */
+  function failRun(error: unknown): void {
+    deps.onError?.(error);
+    deps.onNotice(
+      error instanceof RunStartRefusedError ? NOTICE_CREATURE_UNAVAILABLE : START_FAILURE_MESSAGE,
+    );
+    teardownRoute();
+    void returnToMenu();
+  }
+
+  async function boot(): Promise<void> {
+    (deps.validateContent ?? (() => void loadRunContent()))();
+    const loaded = await deps.save.load();
+    refusalNotice = loaded.load.notice;
+    writable = !refusesWrites(loaded.load);
+    if (loaded.load.notice !== null) deps.onNotice(loaded.load.notice);
+    const model = await settings.load();
+    settingsStore.getState().replace(model);
+    hubStore.setState({ difficulty: model.difficulty });
+  }
+
+  const controller: AppController = {
+    hubStore,
+    settingsStore,
+    port,
+    settings,
+    loadContent() {
+      booted ??= boot().catch((error: unknown) => {
+        booted = null;
+        throw error;
+      });
+      return booted;
+    },
+    beginRun(setup) {
+      if (route !== null) return;
+      // The pending settings write goes down before the run starts (`12` §8.2).
+      void settings.flush().catch(() => undefined);
+      const surface = deps.createRunSurface();
+      const lifecycle = createRunLifecycle(surface.host, {
+        createRenderer: deps.createRenderer,
+        createInput,
+        newSeed: deps.newSeed,
+        requestFrame: deps.requestFrame,
+        cancelFrame: deps.cancelFrame,
+        onRestartFailure: failRun,
+        save: deps.save,
+        saveWritable: () => writable,
+        saveRefusalNotice: () => refusalNotice,
+        settings: () => settings.read(),
+        onNotice: deps.onNotice,
+        onQuitToMenu: () => {
+          void controller.quitRun();
+        },
+      });
+      route = { surface, lifecycle };
+      try {
+        lifecycle.start(setup, hubStore.getState().ownedCreatureIds);
+        surface.attach(lifecycle, { settings: { store: settingsStore, port } });
+      } catch (error) {
+        failRun(error);
+      }
+    },
+    async quitRun() {
+      if (route === null) return;
+      teardownRoute();
+      await returnToMenu();
+    },
+    activeRun: () => route?.lifecycle ?? null,
+    dispose: teardownRoute,
+  };
+  return controller;
+}

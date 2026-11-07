@@ -6,11 +6,12 @@
  * R-16.1 seeded streams, an event sink, and a clock. `createSim` is pure in these, so two
  * calls with the same setup build the same world.
  *
- * The run is Classic on the first creature the build can start (R-1.3, R-15.8). The clock
+ * The run's mode, creature and difficulty come from the hub's {@link RunSetup}. The clock
  * is the sim's tick counter read live from the world: the fractional accumulator belongs to
  * the L3 driver (`02` §3.1), so it is reported as `0` here.
  */
 
+import { CHARACTER_DEFS } from "@/content/creatures";
 import { loadContent } from "@/content/registry";
 import type { ContentRegistry } from "@/content/registry";
 import type { EventSink, RunSetup } from "@/core/contracts";
@@ -27,12 +28,38 @@ export interface SeededRunSetup extends RunSetup {
   readonly runSeed: number;
 }
 
-/** The P1 run: Classic, the first startable creature, Normal difficulty. */
+/**
+ * A fixed Classic setup for headless drivers and tests. The shipped app never reads it:
+ * a run's setup comes from the hub (`08` §5.3).
+ */
 export const P1_RUN_SETUP: RunSetup = {
   mode: "classic",
   creatureId: "emberling",
   difficulty: "Normal",
 };
+
+/** What a run is built with beyond its {@link SeededRunSetup}: the profile and the settings. */
+export interface RunBuildOptions {
+  /**
+   * The creature ids the profile owns (R-15.7). Supplied, a creature outside the list or
+   * with no record cannot start a run ({@link RunStartRefusedError}); absent, there is no
+   * profile gate (a headless run).
+   */
+  readonly ownedCreatureIds?: readonly string[];
+  /** R-14.11: reaches the sim only through the boss intro length (R-4.6). */
+  readonly reduceMotion?: boolean;
+}
+
+/** A run that may not start: its creature is unknown or not owned (R-15.7). */
+export class RunStartRefusedError extends Error {
+  constructor(
+    readonly creatureId: string,
+    readonly reason: "unknown" | "locked",
+  ) {
+    super(`A run cannot start as "${creatureId}": the creature is ${reason} (R-15.7).`);
+    this.name = "RunStartRefusedError";
+  }
+}
 
 /** A sink that drops events, for runs whose caller reads only the phase and the result. */
 const DROP_EVENTS: EventSink = { emit: () => {} };
@@ -50,7 +77,16 @@ export function createRunSim(
   setup: SeededRunSetup,
   content: ContentRegistry = loadRunContent(),
   events: EventSink = DROP_EVENTS,
+  options: RunBuildOptions = {},
 ): Sim {
+  if (options.ownedCreatureIds !== undefined) {
+    if (!CHARACTER_DEFS.some((def) => def.id === setup.creatureId)) {
+      throw new RunStartRefusedError(setup.creatureId, "unknown");
+    }
+    if (!options.ownedCreatureIds.includes(setup.creatureId)) {
+      throw new RunStartRefusedError(setup.creatureId, "locked");
+    }
+  }
   // The clock must report the world's tick, which does not exist until `createSim` returns;
   // the closure reads it lazily.
   let sim: Sim | null = null;
@@ -69,8 +105,12 @@ export function createRunSim(
       mode: setup.mode,
       difficulty: setup.difficulty,
       creatureId: setup.creatureId,
+      ...(options.ownedCreatureIds === undefined
+        ? {}
+        : { ownedCreatureIds: options.ownedCreatureIds }),
       runSeed: setup.runSeed,
       metaStats: {},
+      ...(options.reduceMotion === undefined ? {} : { reduceMotion: options.reduceMotion }),
     },
   };
   sim = createSim(deps);

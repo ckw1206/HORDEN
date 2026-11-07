@@ -93,6 +93,9 @@ The `World` is a plain data aggregate. It holds:
 | `queues` | `DeferredQueues` | damage, spawn, destroy, event queues (§5.4, §9) |
 | `progression` | `RunProgression` | the run-scoped progression state (`05` §1.1): level (R-9.6), XP (R-9.7), the level-up queue/FSM (R-9.8), the `R-10.11` applied-count map, the live XP orbs (R-9.2). Hashed at `R-16.5` step 4 (§7.4) |
 | `slots` | `AbilitySlots` | the run's ability slot arrays (`04` §5.3, R-5.1/R-5.2): active, passive and ultimate instances; `null` until the run-start loadout is built. Hashed at the `R-16.5` step-4 tail (§7.4, `04` §1672) |
+| `creatureTags` | `ReadonlyArray<string>` | the creature record's tag set (R-10.6), fixed at run start from `RunConfig.creatureId` and never written; not hashed, because it is a function of the run's config (`DECISIONS.md` D-250) |
+| `reduceMotion` | `boolean` | the run's `reduceMotion` flag (R-14.11), fixed at run start from `RunConfig`; its one sim reader is the `BOSS_INTRO` length (R-4.6, R-12.9). Not hashed, for the same reason as `creatureTags` (`DECISIONS.md` D-250) |
+| `difficultySetting` | `DifficultySetting` | the run's `R-11.5` difficulty setting, fixed at run start from `RunConfig.difficulty` and never written; every `D` the run computes reads it. Folded into the hash seed beside the content version (`DECISIONS.md` D-251) |
 | `contentVersion` | `string` | folded into the hash seed (R-16.8) |
 
 ### 2.3 Dependency-injection seams, and why each is injected rather than global
@@ -437,6 +440,8 @@ Per R-16.5, `stateHash` is a 64-bit FNV-1a (or xxHash64) over, **in this order**
 4. the run's progression (`world.progression`, §2.2's row): the player level (R-9.6), the banked XP (R-9.7) and the per-run applied-count map (`04` §1672, R-10.11), and the player's carried kinematic state on the same row: position, horizontal velocity, vertical velocity (`playerVelY`, `R-3.5`) and the ground flag (`playerGrounded`, `R-2.5`), which decide the next tick's jump, fall and coyote outcome (`DECISIONS.md` D-100);
 4b. the run's ability slot arrays (`world.slots`, §2.2's row, `04` §1672): the active, passive and ultimate `AbilityInstance`s, folded in the layout's own addressing order (active, then passive, then ultimate), each instance's `defId`, slot index, level (R-10.8), evolved flag (R-10.12) and persisted cooldown (R-5.17);
 5. the five gameplay RNG stream states (`STREAM_SIM`, `STREAM_COMBAT`, `STREAM_LOOT`, `STREAM_CHOICE`, `STREAM_EVENT`), in that order.
+
+The seed (R-16.8) also carries `world.difficultySetting`, folded with the content version: two runs that differ only in difficulty are different runs, so their hashes differ from tick 0 (`DECISIONS.md` D-251).
 
 **Fields that must be `=hashed`** (this is the state that, if it diverged, would change a future tick): `Transform.x/y/z/rotY` (not `prevX`/`prevZ`/`prevRotY`; (see §7.4.1's `Transform` row for why `pos` cannot be folded as written*), `Velocity`, `Health` (all), `Player` controller/dash state, `Enemy` archetype/faction/tier, `Boss` FSM state/phaseIndex/`moveIndex`/`telegraphPhase`, `Target` `targetHandle`/`lockedAt`, `Movement.desiredDir`, `AbilityInstance` cooldown/trigger, all `Projectile` fields, `Lifetime`, `ExperiencePickup.xpValue`, `StatusEffects` instances, `Summon` (`ownerHandle`, `purpose`), `RewardTag` (`essenceValue`, `xpValue`, `tier`), `Invulnerability.untilTick`, `KnockbackState.immunityUntilTick`, `HazardVolume.tickTimer`, `Portal.chargeTicks`, spawn budget accumulator, the pending spawn requests (`world.spawnRequests`), the enemy AI records (`world.enemyAi.records`), `runTimeS`, wave/boss/stage FSM state, region index, `world.round` (R-19.3).
 

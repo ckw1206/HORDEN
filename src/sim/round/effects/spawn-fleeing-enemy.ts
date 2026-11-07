@@ -21,7 +21,6 @@ import type { EnemyDefId } from "@/core/ids";
 import type { EntityHandle } from "@/core/ids";
 import type { EssenceReason } from "@/core/content-enums";
 import {
-  DIFFICULTY_SETTING_DEFAULT,
   Promotion,
   canSpawnUnderConcurrencyCap,
   difficulty,
@@ -135,7 +134,7 @@ export const spawnFleeingEnemyEffect: RoundEventEffect = {
       runTimeS: world.run.runTimeS,
       regionIndex: world.budget.regionIndex,
       playerLevel: world.progression.level,
-      setting: DIFFICULTY_SETTING_DEFAULT,
+      setting: world.difficultySetting,
       roundWave: roundWaveOf(world.budget.mode, world.stage.state, world.stage.waveIndex),
     });
     requests.count = at + 1;

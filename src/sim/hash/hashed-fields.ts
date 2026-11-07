@@ -407,6 +407,19 @@ export const WORLD_FIELD_PLACEMENT = {
     hashed: false,
     excluded: "per-tick deferred work queues, drained within the tick (02 4.3)",
   },
+  creatureTags: {
+    hashed: false,
+    excluded:
+      "run constant from the creature record, fixed by RunConfig.creatureId at run start and " +
+      "never written; two runs of one seed and config always agree (R-10.6)",
+  },
+  reduceMotion: {
+    hashed: false,
+    excluded:
+      "run constant from RunConfig, fixed at run start and never written; it is part of the " +
+      "run's input, not state a tick produces (R-14.11)",
+  },
+  difficultySetting: { hashed: true, step: "seed", paths: [["difficultySetting"]] },
   contentVersion: { hashed: true, step: "seed", paths: [["contentVersion"]] },
 } as const satisfies Record<keyof World, WorldMemberPlacement>;
 
@@ -436,6 +449,9 @@ export const WORLD_FIELD_FOLD_ORDER = [
   "slots",
   "input",
   "queues",
+  "creatureTags",
+  "reduceMotion",
+  "difficultySetting",
   "contentVersion",
 ] as const satisfies readonly ClassifiedWorldField[];
 

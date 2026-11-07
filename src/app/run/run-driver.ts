@@ -35,7 +35,7 @@ import type { RunUiStore } from "@/ui";
 import { createHitFlashSink, type HitFlashSink } from "./hit-flash-sink";
 import { copyProjection } from "./projection-copy";
 import { createRunSim, loadRunContent, P1_RUN_SETUP } from "./create-run-sim";
-import { createRunUiBridge } from "./run-ui-bridge";
+import { createRunUiBridge, type BridgeHost } from "./run-ui-bridge";
 
 /** The seams a {@link RunDriver} is built from. */
 export interface RunDriverDeps {
@@ -61,6 +61,8 @@ export interface RunDriverDeps {
    * always throws instead: its caller owns the page.
    */
   readonly onRestartFailure?: (error: unknown) => void;
+  /** The shell's and the save flow's commands, reached through the bridge. */
+  readonly hostCommands?: Pick<BridgeHost, "quitToMenu" | "keepProgress">;
 }
 
 /** The driver over one page's runs. */
@@ -69,6 +71,11 @@ export interface RunDriver {
   readonly bridge: RunUiBridge;
   /** Dispose the current run, if any, and build a fresh one with a new seed. */
   start(): void;
+  /**
+   * The frozen `RunResult` of the live run once it has reached `RUN_RESULTS`, else `null`
+   * (`05` §6.4). The save flow settles from this, never from the summary.
+   */
+  currentResult(): RunResult | null;
   /** Request the pointer lock on the live run's input service (a user gesture's job). */
   requestPointerLock(): void;
   /** Forward `document.hidden` (R-14.5). */
@@ -115,8 +122,17 @@ export function createRunDriver(
       // R-14.9, R-18.9: resuming restarts the accumulator at 0. The loop clears it on the
       // visibility edge; resuming is that same "do not bank the time away" rule.
       current?.loop.onVisibilityChange(false);
+      // Resume is a user gesture (a click or a key), so the lock may be asked for here
+      // (`08` §10.3). A refusal leaves the player to click the canvas.
+      void current?.input.requestPointerLock().catch(() => undefined);
     },
     restart: restartRun,
+    ...(deps.hostCommands?.quitToMenu === undefined
+      ? {}
+      : { quitToMenu: deps.hostCommands.quitToMenu }),
+    ...(deps.hostCommands?.keepProgress === undefined
+      ? {}
+      : { keepProgress: deps.hostCommands.keepProgress }),
   });
 
   function disposeRun(run: ActiveRun): void {
@@ -241,6 +257,10 @@ export function createRunDriver(
   return {
     bridge,
     start,
+    currentResult(): RunResult | null {
+      if (current === null || current.sim.world.run.phase !== "RUN_RESULTS") return null;
+      return current.sim.terminationScratch.result as RunResult | null;
+    },
     requestPointerLock(): void {
       // A refusal leaves the player to click the canvas.
       void current?.input.requestPointerLock().catch(() => undefined);

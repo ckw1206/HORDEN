@@ -54,7 +54,6 @@ import { ENEMY_DEFS } from "@/content/enemies";
 import { ELITE_DEFS } from "@/content/enemies/elites";
 import type { EnemyDefId } from "@/core/ids";
 import type { ArchetypeCandidate, DifficultyInputs } from "../spawn";
-import { DIFFICULTY_SETTING_DEFAULT } from "../spawn";
 import { stepSpawnDirector } from "../spawn";
 import { enemiesAlive, livePooledEnemies } from "../spawn/spawn-drain";
 import type { Sim } from "../bootstrap";
@@ -225,7 +224,7 @@ export const SpawnSystem: SystemDef = {
     // `tests/unit/spawn/spawn-ordering.test.ts` pins the pair, so moving either
     // system fails a test instead of shifting this silently.
     worldView.playerLevel = world.progression.level;
-    worldView.difficultySetting = DIFFICULTY_SETTING_DEFAULT;
+    worldView.difficultySetting = world.difficultySetting;
     // `R-11.22`/`R-11.23`/`R-11.17`: the round factor reads the stage machine, the
     // unlock gate and the event multiplier read `world.round` (`R-19.3`).
     worldView.stageState = world.stage.state;

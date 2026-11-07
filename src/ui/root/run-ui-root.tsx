@@ -6,8 +6,16 @@
 
 import { createRoot } from "react-dom/client";
 import { ConnectedHud } from "../hud";
-import { ConnectedLevelUp, ConnectedResults, type UpgradeCopyResolver } from "../overlays";
+import {
+  ConnectedLevelUp,
+  ConnectedPause,
+  ConnectedResults,
+  type ResultsPersistence,
+  type UpgradeCopyResolver,
+} from "../overlays";
+import type { SettingsPort } from "../settings";
 import { RunUiProvider, type RunUiStore } from "../store";
+import type { SettingsStore } from "../store/settings-store";
 import type { RunUiBridge } from "@/core/contracts";
 import { RUN_UI_CSS } from "./run-ui-css";
 
@@ -18,6 +26,10 @@ export function RunUiRoot(props: {
   readonly resolveCopy?: UpgradeCopyResolver;
   /** Turns the banner animation off (`08` §12.3); the media query covers the OS setting. */
   readonly reduceMotion?: boolean;
+  /** Where the run's progress stands, for the results screen (`08` §2.5.5). */
+  readonly persistence?: ResultsPersistence;
+  /** The settings store and port the pause menu's Settings step edits. */
+  readonly settings?: { readonly store: SettingsStore; readonly port: SettingsPort };
 }) {
   return (
     <RunUiProvider store={props.store} bridge={props.bridge}>
@@ -31,7 +43,11 @@ export function RunUiRoot(props: {
         <ConnectedLevelUp
           {...(props.resolveCopy === undefined ? {} : { resolveCopy: props.resolveCopy })}
         />
-        <ConnectedResults />
+        <ConnectedPause {...(props.settings === undefined ? {} : { settings: props.settings })} />
+        <ConnectedResults
+          {...(props.persistence === undefined ? {} : { persistence: props.persistence })}
+          {...(props.reduceMotion === undefined ? {} : { reduceMotion: props.reduceMotion })}
+        />
       </div>
     </RunUiProvider>
   );
@@ -43,10 +59,16 @@ export interface MountRunUiOptions {
   readonly resolveCopy?: UpgradeCopyResolver;
   /** The persisted reduce-motion setting (`08` §12.3). */
   readonly reduceMotion?: boolean;
+  /** The initial persistence state of the results screen. */
+  readonly persistence?: ResultsPersistence;
+  /** The settings store and port for the pause menu. */
+  readonly settings?: { readonly store: SettingsStore; readonly port: SettingsPort };
 }
 
 /** A mounted run UI. */
 export interface RunUiHandle {
+  /** Show a new persistence state on the results screen. */
+  setPersistence(persistence: ResultsPersistence): void;
   /** Remove the UI from the page and release the store subscription. */
   unmount(): void;
 }
@@ -65,15 +87,23 @@ export function mountRunUi(
   container.setAttribute("data-run-ui-host", "");
   host.appendChild(container);
   const root = createRoot(container);
-  root.render(
-    <RunUiRoot
-      store={store}
-      bridge={bridge}
-      {...(options.resolveCopy === undefined ? {} : { resolveCopy: options.resolveCopy })}
-      {...(options.reduceMotion === undefined ? {} : { reduceMotion: options.reduceMotion })}
-    />,
-  );
+  const render = (persistence: ResultsPersistence | undefined): void => {
+    root.render(
+      <RunUiRoot
+        store={store}
+        bridge={bridge}
+        {...(options.resolveCopy === undefined ? {} : { resolveCopy: options.resolveCopy })}
+        {...(options.reduceMotion === undefined ? {} : { reduceMotion: options.reduceMotion })}
+        {...(persistence === undefined ? {} : { persistence })}
+        {...(options.settings === undefined ? {} : { settings: options.settings })}
+      />,
+    );
+  };
+  render(options.persistence);
   return {
+    setPersistence(persistence) {
+      render(persistence);
+    },
     unmount() {
       root.unmount();
       container.remove();

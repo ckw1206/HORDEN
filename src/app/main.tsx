@@ -2,9 +2,11 @@
  * The permanent Vite entry point (15-roadmap.md §6's `src/app` partition:
  * edited only to *add* a mount, never to restructure).
  *
- * The production page mounts the game: `src/app/run` builds a seeded Classic run, drives the
- * fixed-step loop with the input service's latched frame, draws each frame through the run
- * renderer and feeds the run UI (HUD, level-up overlay, results screen). The mounting logic
+ * The production page mounts the app: `src/app/shell` shows the hub (Start, Boot, main menu,
+ * character and mode select, settings) and, when the player begins a run, `src/app/run` builds
+ * that run from the hub's setup, drives the fixed-step loop with the input service's latched
+ * frame, draws each frame through the run renderer and feeds the run UI (HUD, level-up
+ * overlay, pause menu, results screen). The mounting logic
  * lives in a pure `mount(root)` function rather than inline at module scope; the top-level
  * call below is only the bootstrap that invokes it for the shipping page.
  *
@@ -24,19 +26,19 @@
  */
 /// <reference types="vite/client" />
 import { mountCanvas } from "@/render/scene";
-import { startGame, type Game } from "./run";
+import { mountApp, type AppHandle } from "./shell";
 
 /**
- * Mounts the game into `root`. Returns the running game, or `null` when the browser cannot
- * start it (the page then shows the failure message). Never mounts a dev surface.
+ * Mounts the app into `root` and returns its handle. No WebGL context exists until the player
+ * begins a run (`08` §3.2). Never mounts a dev surface.
  */
-export function mount(root: HTMLElement): Game | null {
-  return startGame(root);
+export function mount(root: HTMLElement): AppHandle | null {
+  return mountApp(root);
 }
 
 const rootElement = document.getElementById("app");
 if (rootElement !== null) {
-  let game: Game | null = null;
+  let game: AppHandle | null = null;
   // A hot update replaces this module; the old game must stop before the new one starts.
   import.meta.hot?.dispose(() => {
     game?.dispose();

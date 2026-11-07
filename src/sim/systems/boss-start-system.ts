@@ -93,10 +93,9 @@ function bossDifficulty(sim: Sim): number {
     // and harmless for the same reason: a level taken one tick late shifts `D` by
     // at most one level-up and never changes *whether* the gate starts.
     playerLevel: sim.world.progression.level,
-    // `World` carries no difficulty setting (the seam `spawn-system.ts` reports at
-    // length); the neutral multiplier is used here for exactly the same reason,
-    // rather than re-deriving it differently from the spawn path.
-    setting: "normal",
+    // The run's setting, the same value the director reads, so the boss and the spawns
+    // beside it scale from one formula (`R-13.3`).
+    setting: sim.world.difficultySetting,
   });
 }
 
@@ -207,7 +206,12 @@ function startDueSurvivalBoss(sim: Sim): void {
   if (def === undefined) return;
 
   const dueAtS = mirror - SURVIVAL_BOSS_PERIOD_S;
-  const d = difficulty({ runTimeS: dueAtS, regionIndex: 0, playerLevel: 1, setting: "normal" });
+  const d = difficulty({
+    runTimeS: dueAtS,
+    regionIndex: 0,
+    playerLevel: 1,
+    setting: world.difficultySetting,
+  });
   launchEncounter(sim, def, requireRegion(world.stage.regionId), d);
 }
 

@@ -257,6 +257,10 @@ const WORLD_MUTATIONS: Readonly<Record<string, WorldMutation>> = {
   contentVersion: (world) => {
     world.contentVersion = `${world.contentVersion}-mutated`;
   },
+  difficultySetting: (world) => {
+    (world as { difficultySetting: string }).difficultySetting =
+      world.difficultySetting === "hard" ? "easy" : "hard";
+  },
   "rng.STREAM_SIM": (world) => {
     (world.rng as RngStreams).STREAM_SIM.nextU32();
   },
@@ -766,11 +770,11 @@ const DESIGN_WORLD_MEMBERS: readonly string[] = (parseWorldMembers(SIM_DOC) ?? [
 );
 
 describe("sim/hash: WORLD_FIELD_PLACEMENT agrees with 02 §2.2", () => {
-  it("02 §2.2 parses its seventeen World members (non-vacuous)", () => {
+  it("02 §2.2 parses its twenty World members (non-vacuous)", () => {
     // Anti-vacuity (requirement 3): a parser matching zero rows would make the
     // comparison below trivially pass (both sides empty after `?? []`). Assert
     // the count so a zero-match parser fails here.
-    expect(DESIGN_WORLD_MEMBERS, "02 §2.2 must declare 17 World members").toHaveLength(17);
+    expect(DESIGN_WORLD_MEMBERS, "02 §2.2 must declare 20 World members").toHaveLength(20);
   });
 
   it("classifies exactly the 02 §2.2 World members, no extras", () => {

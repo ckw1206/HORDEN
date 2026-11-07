@@ -121,22 +121,9 @@ export function settingMult(setting: DifficultySetting): number {
 }
 
 /**
- * The `R-11.5` difficulty setting every run uses, in the sim's lowercase form. The director
- * and the round events that spawn scaled enemies both read it here, so they agree on `D`.
- *
- * **Known seam, reported rather than faked.** `RunConfig.difficulty`
- * (`"Easy" | "Normal" | "Hard"`) is the rulebook's run-start input, but it has
- * **no `World` member** — `World` carries no `config` field, and `RunConfig` is
- * not reachable from `Sim` after construction. So this system cannot read the
- * run's real setting today. It uses the neutral `normal` multiplier
- * (`DIFFICULTY_SETTING_MULT_NORMAL`) and says so, rather than inventing a
- * `World.config` member to plumb it through — a wrong-but-plausible member would be worse than an honest gap.
- *
- * `World.budget`'s director state does carry the real `R-1.3` mode, which the
- * director needs for the Survival path; only the *difficulty setting* is
- * unavailable. Wiring it is a small follow-up: add a `World` member seeded from
- * `RunConfig.difficulty` in `bootstrapSim`, exactly as `mode` reaches the
- * director state.
+ * The `Normal` setting (`DIFFICULTY_SETTING_MULT_NORMAL`), for tests and tools that compute
+ * `D` without a run. A run never reads it: the run's own setting is `World.difficultySetting`,
+ * seeded from `RunConfig.difficulty` at `bootstrapSim`.
  */
 export const DIFFICULTY_SETTING_DEFAULT: DifficultyInputs["setting"] = "normal";
 

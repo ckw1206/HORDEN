@@ -81,10 +81,9 @@ function ownedAbilities(slots: AbilitySlots | null): OwnedAbility[] {
 /**
  * Build the immutable `R-10.6` input an offer screen is generated from, from the
  * run's progression state and the loadout (`05` §4.2: the fields this document
- * contributes are its own run state). `creatureTags` is `["any"]` because the
- * creature record that would supply real tags does not exist yet (`R-15.8`); the
- * `R-10.6` character-compatibility predicate treats `["any"]` as compatible with
- * everything, so this does not silently exclude a legal upgrade.
+ * contributes are its own run state). `creatureTags` are the creature record's tags
+ * (`R-15.8`), read from the world; an id with no record carries `["any"]`, which the
+ * `R-10.6` character-compatibility predicate treats as compatible with everything.
  *
  * **`fortune` (`R-10.4`).** The run's fortune stat is read from its derived stat
  * block (`05` §5.4: `fortune` ≤ the in-run modifier list, `R-15.8` base
@@ -96,12 +95,13 @@ export function buildOfferInput(
   run: RunProgression,
   slots: AbilitySlots | null,
   source: ChoiceSource = "level",
+  creatureTags: readonly string[] = ["any"],
 ): OfferInput {
   const active = slots?.active ?? [];
   const passive = slots?.passive ?? [];
   return {
     source,
-    creatureTags: ["any"],
+    creatureTags,
     ownedAbilities: ownedAbilities(slots),
     activeSlotsFull: active.every((s) => s !== null),
     passiveSlotsFull: passive.every((s) => s !== null),
@@ -314,7 +314,12 @@ export const LevelUpSystem: SystemDef = {
         setSessionPhase(sim, phase);
       },
       generateOffers: (state, source) => {
-        const input = buildOfferInput(state, abilitySlotsFor(sim.world), source);
+        const input = buildOfferInput(
+          state,
+          abilitySlotsFor(sim.world),
+          source,
+          sim.world.creatureTags,
+        );
         // R-9.9/R-16.1/R-19.9: the draw comes only from STREAM_CHOICE, for both sources.
         const result = generateChoiceScreen(input, sim.world.rng.STREAM_CHOICE);
         const candidates = candidatesOf(result.offers);
