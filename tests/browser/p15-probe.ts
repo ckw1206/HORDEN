@@ -7,7 +7,10 @@
  * every instance-matrix buffer, keyed by the `WebGLBuffer` it went to. The renderer keeps one
  * instanced mesh, and so one matrix buffer, per mesh-kind (`09` §3.1), so *a buffer that holds
  * at least one live instance is a mesh-kind being drawn*. A live instance's matrix ends in a 1,
- * a released slot is all zeros.
+ * a released slot is all zeros. A lane over the LOD threshold owns a second, coarse buffer of the
+ * same length (`13` §7.5), so a count by buffer length sums both levels. A mesh with no live
+ * instance is not drawn and so not uploaded: its last upload goes stale, and a reading ignores a
+ * buffer that was not uploaded in the last few frames.
  *
  * The draw calls come from the same wrapping: `drawElements*` and `drawArrays*` are counted and
  * a frame is the span between two `requestAnimationFrame` callbacks, so the count is what three's
@@ -69,7 +72,14 @@ export function installProbe(args: {
   } as typeof Crypto.prototype.getRandomValues;
 
   const state = {
-    buffers: [] as Array<{ id: number; floats: number; live: number; data: Float32Array | null }>,
+    buffers: [] as Array<{
+      id: number;
+      floats: number;
+      live: number;
+      data: Float32Array | null;
+      raf: number;
+    }>,
+    raf: 0,
     calls: 0,
     triangles: 0,
     lastCalls: 0,
@@ -124,10 +134,11 @@ export function installProbe(args: {
           if (id === undefined) {
             id = state.buffers.length;
             ids.set(bound, id);
-            state.buffers.push({ id, floats: data.length, live, data: null });
+            state.buffers.push({ id, floats: data.length, live, data: null, raf: state.raf });
           }
           const entry = state.buffers[id]!;
           entry.live = live;
+          entry.raf = state.raf;
           if (args.positionFloats.includes(data.length)) entry.data = Float32Array.from(data);
         }
       }
@@ -160,6 +171,7 @@ export function installProbe(args: {
   const realRaf = window.requestAnimationFrame.bind(window);
   window.requestAnimationFrame = (callback: FrameRequestCallback): number =>
     realRaf((time: number) => {
+      state.raf += 1;
       if (state.calls > 0) {
         state.lastCalls = state.calls;
         state.lastTriangles = state.triangles;
@@ -181,7 +193,14 @@ export async function readProbe(page: {
     const s = (
       window as unknown as {
         __p15Probe: {
-          buffers: Array<{ id: number; floats: number; live: number; data: Float32Array | null }>;
+          buffers: Array<{
+            id: number;
+            floats: number;
+            live: number;
+            data: Float32Array | null;
+            raf: number;
+          }>;
+          raf: number;
           lastCalls: number;
           lastTriangles: number;
           maxCalls: number;
@@ -191,7 +210,11 @@ export async function readProbe(page: {
       }
     ).__p15Probe;
     return {
-      matrixBuffers: s.buffers.map((b) => ({ id: b.id, floats: b.floats, live: b.live })),
+      matrixBuffers: s.buffers.map((b) => ({
+        id: b.id,
+        floats: b.floats,
+        live: s.raf - b.raf <= 3 ? b.live : 0,
+      })),
       lastFrame: { calls: s.lastCalls, triangles: s.lastTriangles },
       maxCalls: s.maxCalls,
       maxTriangles: s.maxTriangles,
@@ -218,14 +241,17 @@ export async function readPositions(
   return page.evaluate((floats: number) => {
     const s = (
       window as unknown as {
-        __p15Probe: { buffers: Array<{ floats: number; data: Float32Array | null }> };
+        __p15Probe: {
+          buffers: Array<{ floats: number; data: Float32Array | null; raf: number }>;
+          raf: number;
+        };
       }
     ).__p15Probe;
     let player: { x: number; z: number } | null = null;
     const enemies: { x: number; z: number }[] = [];
     for (const buffer of s.buffers) {
       const data = buffer.data;
-      if (data === null) continue;
+      if (data === null || s.raf - buffer.raf > 3) continue;
       for (let base = 0; base + 16 <= data.length; base += 16) {
         if (data[base + 15] !== 1) continue;
         const point = { x: data[base + 12]!, z: data[base + 14]! };

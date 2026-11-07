@@ -207,3 +207,58 @@ export function inView(player: Point, enemies: readonly Point[], axes: KeyAxes):
   }
   return seen;
 }
+
+/** Demons nearer than this ahead of the player are too close to the camera to frame, metres. */
+export const FRAMED_AHEAD_MIN_M = 2;
+
+/** Demons farther than this ahead of the player are too small to read in the picture, metres. */
+export const FRAMED_AHEAD_MAX_M = 16;
+
+/**
+ * How many of `enemies` are surely in the picture: ahead of the player between
+ * {@link FRAMED_AHEAD_MIN_M} and {@link FRAMED_AHEAD_MAX_M}, and within half the camera's
+ * horizontal reach. The rig puts the camera 7 m behind the player, so the half-width at `ahead`
+ * metres is about `ahead + 7`; this wedge keeps half of that, so it never counts a demon the
+ * frame cuts off. Used to time the models capture, so its picture shows a demon.
+ */
+export function framedDemons(player: Point, enemies: readonly Point[], axes: KeyAxes): number {
+  const f = axes.KeyW;
+  const r = axes.KeyD;
+  let seen = 0;
+  for (const enemy of enemies) {
+    const dx = enemy.x - player.x;
+    const dz = enemy.z - player.z;
+    const ahead = dx * f.x + dz * f.z;
+    const side = dx * r.x + dz * r.z;
+    if (
+      ahead >= FRAMED_AHEAD_MIN_M &&
+      ahead <= FRAMED_AHEAD_MAX_M &&
+      Math.abs(side) <= 0.5 * (ahead + 7)
+    ) {
+      seen += 1;
+    }
+  }
+  return seen;
+}
+
+/** The most a demon travels between two readings and still counts as the same demon, metres. */
+export const SAME_DEMON_MAX_M = 3;
+
+/** The least a demon must travel between two readings to count as having moved, metres. */
+export const MOVED_MIN_M = 0.05;
+
+/**
+ * Whether some demon moved between two readings. A demon in `after` is matched to the nearest
+ * one in `before`; it moved if that nearest is more than {@link MOVED_MIN_M} and no more than
+ * {@link SAME_DEMON_MAX_M} away, so a new spawn (nothing near it before) and a demon standing
+ * still both read as not moved.
+ */
+export function someDemonMoved(before: readonly Point[], after: readonly Point[]): boolean {
+  for (const now of after) {
+    let nearest = Number.POSITIVE_INFINITY;
+    for (const then of before)
+      nearest = Math.min(nearest, Math.hypot(now.x - then.x, now.z - then.z));
+    if (nearest > MOVED_MIN_M && nearest <= SAME_DEMON_MAX_M) return true;
+  }
+  return false;
+}

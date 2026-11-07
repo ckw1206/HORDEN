@@ -2,6 +2,7 @@
 export { createRunUiStore } from "./run-ui-store";
 export type { RunUiSeed, RunUiState, RunUiStore } from "./run-ui-store";
 export {
+  selectActiveAbilities,
   selectChoice,
   selectEventBannerId,
   selectHudView,

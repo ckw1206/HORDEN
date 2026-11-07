@@ -25,8 +25,10 @@ export {
   PRES_TOON_RAMP,
   PRES_WALK_SQUASH_FRAC,
 } from "./presentation";
+export type { LodLevel } from "./build";
 export {
   DEFAULT_PART_SEGMENTS,
+  LOD_TRIANGLE_THRESHOLD,
   buildModelGeometry,
   buildOutlineGeometry,
   outlineWidthM,

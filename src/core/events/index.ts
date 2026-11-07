@@ -205,5 +205,17 @@ export type GameEvent<K extends EventKind = EventKind> = {
   tick: number;
 } & EventPayload[K];
 
+/**
+ * Narrow an event to `DamageDealt` so its payload fields type-check. The check is
+ * **structural**, not a comparison on `.kind`: `10-modules.md` §9's NS-1 forbids
+ * branching on a discriminator outside the registry that owns it, and the
+ * sanctioned way to obtain one specific event kind is the `EventSource`
+ * subscription (`core/contracts`). `DamageDealt` carries `amount` and `wasCrit`, which
+ * no other event does (`02` §8.2).
+ */
+export function isDamageDealt(event: GameEvent): event is GameEvent<"DamageDealt"> {
+  return "wasCrit" in event && "amount" in event;
+}
+
 /** Unsubscribe handle returned by `EventSource.subscribe` (`02` §8.1). */
 export type Unsubscribe = () => void;

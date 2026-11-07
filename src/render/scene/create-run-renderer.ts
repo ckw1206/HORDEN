@@ -7,7 +7,9 @@
  * step with the host's size and the device pixel ratio, and draws a `RenderSnapshot` per frame:
  * the snapshot bridge writes instance data into fixed-capacity pools, and per registry lane one
  * body `InstancedMesh` (toon material, vertex colours) and, for an outlined model, one hull
- * `InstancedMesh` read those pools (`09` §10.9, §11.11). The world is a gradient sky dome, a
+ * `InstancedMesh` read those pools (`09` §10.9, §11.11). A lane over the LOD threshold also owns
+ * a coarse body `InstancedMesh` (no hull) over its far pool, which rows beyond the LOD distance
+ * fill (`13` §7.5). The world is a gradient sky dome, a
  * vertex-coloured grass field and scattered props, lit by a warm key light and a hemisphere
  * light under horizon fog. The scene is three roots, as `09` §2.4 names them: the world and the
  * actors; effects arrive with a later phase.
@@ -41,6 +43,7 @@ import {
   outlineWidthM,
 } from "@/render/models";
 import { createCameraRig } from "./camera-rig";
+import { lodPlan } from "./lod";
 import { isSoftwareRendered } from "./gpu-probe";
 import { buildGroundGeometry, createGround } from "./ground";
 import { COLOR_FLOATS, MATRIX_FLOATS } from "./instance-pool";
@@ -144,11 +147,12 @@ function assemble(
   // --- Actors root: per lane, a body InstancedMesh and, when the recipe has an outline, a
   // hull InstancedMesh sharing the body's instance matrices; both read the bridge's pools. ---
   const animator = createAnimator(ANIM_PROFILES);
-  const bridge = createSnapshotBridge(MAX_SNAPSHOT_ROWS, animator);
+  const bridge = createSnapshotBridge(MAX_SNAPSHOT_ROWS, animator, lodPlan("high"));
   const geometries: BufferGeometry[] = [sky.geometry];
   const materials: Material[] = [bodyMaterial, outlineMaterial, sky.material];
   const meshes: InstancedMesh[] = [];
   const outlines: (InstancedMesh | null)[] = [];
+  const farMeshes: (InstancedMesh | null)[] = [];
   for (let i = 0; i < VISUALS.length; i += 1) {
     const visual = VISUALS[i]!;
     const pool = bridge.pools[i]!;
@@ -180,6 +184,24 @@ function assemble(
       outlines.push(hullMesh);
     } else {
       outlines.push(null);
+    }
+
+    const farPool = bridge.farPools[i]!;
+    if (farPool !== null) {
+      const coarse = buildModelGeometry(visual.recipe, 1);
+      geometries.push(coarse);
+      const farMesh = new InstancedMesh(coarse, bodyMaterial, farPool.capacity);
+      farMesh.instanceMatrix = new InstancedBufferAttribute(farPool.matrices, MATRIX_FLOATS);
+      farMesh.instanceMatrix.setUsage(DynamicDrawUsage);
+      farMesh.instanceColor = new InstancedBufferAttribute(farPool.colors, COLOR_FLOATS);
+      farMesh.instanceColor.setUsage(DynamicDrawUsage);
+      farMesh.frustumCulled = false;
+      farMesh.count = 0;
+      farMesh.visible = false;
+      actorsRoot.add(farMesh);
+      farMeshes.push(farMesh);
+    } else {
+      farMeshes.push(null);
     }
   }
 
@@ -278,6 +300,14 @@ function assemble(
           hull.count = live;
           hull.visible = live > 0;
         }
+        const farMesh = farMeshes[i]!;
+        if (farMesh !== null) {
+          const farLive = bridge.farPools[i]!.live;
+          farMesh.count = farLive;
+          farMesh.visible = farLive > 0;
+          farMesh.instanceMatrix.needsUpdate = true;
+          farMesh.instanceColor!.needsUpdate = true;
+        }
       }
 
       renderer.render(scene, camera);
@@ -292,6 +322,7 @@ function assemble(
       for (let i = 0; i < meshes.length; i += 1) {
         meshes[i]!.dispose();
         outlines[i]?.dispose();
+        farMeshes[i]?.dispose();
       }
       for (let i = 0; i < props.meshes.length; i += 1) props.meshes[i]!.dispose();
       for (let i = 0; i < geometries.length; i += 1) geometries[i]!.dispose();

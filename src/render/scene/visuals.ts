@@ -42,6 +42,10 @@ export interface VisualSpec {
   readonly heightM: number;
   /** Lift above the entity's ground position, metres (`0` for a feet-pivot model). */
   readonly liftM: number;
+  /** Whether the lane declares a coarse level and so owns a far instance pool (`13` §7.5). */
+  readonly hasLod: boolean;
+  /** Triangles of the full body, for the LOD accounting (`13` §7.5). */
+  readonly bodyTriangles: number;
 }
 
 /** The instance capacity of each class. */
@@ -61,6 +65,8 @@ export const VISUALS: readonly VisualSpec[] = LANE_MODELS.map((lane) => ({
   capacity: CLASS_CAPACITY[lane.cls],
   heightM: lane.heightM,
   liftM: lane.liftM,
+  hasLod: lane.hasLod,
+  bodyTriangles: lane.bodyTriangles,
 }));
 
 /** How many kinds are defined. */

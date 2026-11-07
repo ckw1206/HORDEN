@@ -15,6 +15,14 @@ import { makeSnapshot, translationOf, type RowSpec } from "./snapshot-fixture";
 
 const BASIC = MESH_KIND.ENEMY_BASIC;
 
+/** A bridge that draws every row from the full-model pool, so these tests read one pool per lane. */
+function nearBridge(): ReturnType<typeof createSnapshotBridge> {
+  return createSnapshotBridge(undefined, null, {
+    distanceM: Number.POSITIVE_INFINITY,
+    nearCap: Number.POSITIVE_INFINITY,
+  });
+}
+
 function basicRow(index: number, x: number, z = 0, extra: Partial<RowSpec> = {}): RowSpec {
   return { index, x, z, meshKind: BASIC, ...extra };
 }
@@ -65,7 +73,7 @@ describe("slotOfHandle — R-16.7 packed handle", () => {
 
 describe("snapshot bridge interpolation — R-2.12, 09 §4.2", () => {
   it("blends a matched row between the previous and current tick by alpha", () => {
-    const bridge = createSnapshotBridge();
+    const bridge = nearBridge();
     bridge.update(makeSnapshot([basicRow(1, 0)], { tick: 1, alpha: 0 }));
     bridge.update(makeSnapshot([basicRow(1, 10)], { tick: 2, alpha: 0.25 }));
     const pool = bridge.pools[BASIC]!;
@@ -78,7 +86,7 @@ describe("snapshot bridge interpolation — R-2.12, 09 §4.2", () => {
   });
 
   it("keeps blending when a frame runs no tick, so a fast display still moves smoothly", () => {
-    const bridge = createSnapshotBridge();
+    const bridge = nearBridge();
     bridge.update(makeSnapshot([basicRow(1, 0)], { tick: 1, alpha: 0 }));
     bridge.update(makeSnapshot([basicRow(1, 10)], { tick: 2, alpha: 0.2 }));
     const first = translationOf(bridge.pools[BASIC]!, 0)[0];
@@ -89,7 +97,7 @@ describe("snapshot bridge interpolation — R-2.12, 09 §4.2", () => {
   });
 
   it("draws alpha 1 at the current tick and alpha 0 at the previous one", () => {
-    const bridge = createSnapshotBridge();
+    const bridge = nearBridge();
     bridge.update(makeSnapshot([basicRow(1, 4)], { tick: 1, alpha: 0 }));
     bridge.update(makeSnapshot([basicRow(1, 8)], { tick: 2, alpha: 1 }));
     expect(translationOf(bridge.pools[BASIC]!, 0)[0]).toBeCloseTo(8, 5);
@@ -98,7 +106,7 @@ describe("snapshot bridge interpolation — R-2.12, 09 §4.2", () => {
   });
 
   it("clamps an out-of-range alpha instead of extrapolating", () => {
-    const bridge = createSnapshotBridge();
+    const bridge = nearBridge();
     bridge.update(makeSnapshot([basicRow(1, 0)], { tick: 1, alpha: 0 }));
     bridge.update(makeSnapshot([basicRow(1, 10)], { tick: 2, alpha: 5 }));
     expect(translationOf(bridge.pools[BASIC]!, 0)[0]).toBeCloseTo(10, 5);
@@ -107,7 +115,7 @@ describe("snapshot bridge interpolation — R-2.12, 09 §4.2", () => {
   });
 
   it("matches by packed handle: a recycled slot never blends from the old entity", () => {
-    const bridge = createSnapshotBridge();
+    const bridge = nearBridge();
     bridge.update(makeSnapshot([basicRow(1, 0, 0, { gen: 0 })], { tick: 1, alpha: 0 }));
     bridge.update(makeSnapshot([basicRow(1, 10, 0, { gen: 1 })], { tick: 2, alpha: 0.5 }));
     // Same slot index, new generation: drawn at its own position, not halfway.
@@ -117,7 +125,7 @@ describe("snapshot bridge interpolation — R-2.12, 09 §4.2", () => {
   });
 
   it("matches each row to its own counterpart when rows appear and disappear between ticks", () => {
-    const bridge = createSnapshotBridge();
+    const bridge = nearBridge();
     bridge.update(
       makeSnapshot([basicRow(1, 0), basicRow(2, 100), basicRow(4, 40)], { tick: 1, alpha: 0 }),
     );
@@ -135,14 +143,14 @@ describe("snapshot bridge interpolation — R-2.12, 09 §4.2", () => {
   });
 
   it("does not draw a row that is only in the previous tick", () => {
-    const bridge = createSnapshotBridge();
+    const bridge = nearBridge();
     bridge.update(makeSnapshot([basicRow(1, 0), basicRow(2, 5)], { tick: 1, alpha: 0 }));
     bridge.update(makeSnapshot([basicRow(1, 1)], { tick: 2, alpha: 0.5 }));
     expect(bridge.pools[BASIC]!.live).toBe(1);
   });
 
   it("draws the first snapshot unblended and counts nothing as spawned", () => {
-    const bridge = createSnapshotBridge();
+    const bridge = nearBridge();
     bridge.update(makeSnapshot([basicRow(1, 9)], { tick: 5, alpha: 0.5 }));
     expect(translationOf(bridge.pools[BASIC]!, 0)[0]).toBeCloseTo(9, 5);
     expect(bridge.stats.blended).toBe(0);
@@ -150,7 +158,7 @@ describe("snapshot bridge interpolation — R-2.12, 09 §4.2", () => {
   });
 
   it("treats a tick that goes backwards as a new run and does not blend across it", () => {
-    const bridge = createSnapshotBridge();
+    const bridge = nearBridge();
     bridge.update(makeSnapshot([basicRow(1, 100)], { tick: 500, alpha: 0 }));
     bridge.update(makeSnapshot([basicRow(1, 0)], { tick: 2, alpha: 0.5 }));
     expect(translationOf(bridge.pools[BASIC]!, 0)[0]).toBeCloseTo(0, 5);
@@ -158,7 +166,7 @@ describe("snapshot bridge interpolation — R-2.12, 09 §4.2", () => {
   });
 
   it("reset forgets the previous tick", () => {
-    const bridge = createSnapshotBridge();
+    const bridge = nearBridge();
     bridge.update(makeSnapshot([basicRow(1, 0)], { tick: 1, alpha: 0 }));
     bridge.reset();
     bridge.update(makeSnapshot([basicRow(1, 10)], { tick: 2, alpha: 0.5 }));
@@ -166,7 +174,7 @@ describe("snapshot bridge interpolation — R-2.12, 09 §4.2", () => {
   });
 
   it("skips a row whose transform is not finite rather than writing NaN into a matrix", () => {
-    const bridge = createSnapshotBridge();
+    const bridge = nearBridge();
     bridge.update(makeSnapshot([basicRow(1, Number.NaN), basicRow(2, 3)], { tick: 1, alpha: 0 }));
     const pool = bridge.pools[BASIC]!;
     expect(pool.live).toBe(1);
@@ -177,7 +185,7 @@ describe("snapshot bridge interpolation — R-2.12, 09 §4.2", () => {
 
 describe("snapshot bridge routing through the registry — 09 §3.1, 10 §8 R14", () => {
   it("sends each mesh-kind lane to the pool of that kind", () => {
-    const bridge = createSnapshotBridge();
+    const bridge = nearBridge();
     const rows: RowSpec[] = VISUALS.filter((v) => v.meshKind !== MESH_KIND.PLAYER).map((v, i) => ({
       index: i + 1,
       x: i,
@@ -192,7 +200,7 @@ describe("snapshot bridge routing through the registry — 09 §3.1, 10 §8 R14"
   });
 
   it("draws a lane the registry does not define as the unspecified mark", () => {
-    const bridge = createSnapshotBridge();
+    const bridge = nearBridge();
     bridge.update(
       makeSnapshot(
         [
@@ -207,7 +215,7 @@ describe("snapshot bridge routing through the registry — 09 §3.1, 10 §8 R14"
   });
 
   it("draws a row at its pose with the model's own scale, lifting only a centred model", () => {
-    const bridge = createSnapshotBridge();
+    const bridge = nearBridge();
     bridge.update(
       makeSnapshot([basicRow(1, 0), { index: 2, x: 5, z: 0, meshKind: MESH_KIND.XP_ORB }], {
         tick: 1,
@@ -223,7 +231,7 @@ describe("snapshot bridge routing through the registry — 09 §3.1, 10 §8 R14"
   });
 
   it("writes the tint lane as the instance colour, white for lane 0 (09 §10.9)", () => {
-    const bridge = createSnapshotBridge();
+    const bridge = nearBridge();
     bridge.update(
       makeSnapshot([basicRow(1, 0, 0, { tint: 3 }), basicRow(2, 5, 0, { tint: 0 })], {
         tick: 1,
@@ -240,7 +248,7 @@ describe("snapshot bridge routing through the registry — 09 §3.1, 10 §8 R14"
 
 describe("snapshot bridge player — 09 §3.1, 09 §5.2", () => {
   it("draws the row carrying the player's handle as the player, whatever its mesh-kind lane", () => {
-    const bridge = createSnapshotBridge();
+    const bridge = nearBridge();
     bridge.update(
       makeSnapshot([basicRow(1, 0), basicRow(7, 2)], { tick: 1, alpha: 0, player: { index: 7 } }),
     );
@@ -250,7 +258,7 @@ describe("snapshot bridge player — 09 §3.1, 09 §5.2", () => {
   });
 
   it("publishes the interpolated player pose for the camera to follow", () => {
-    const bridge = createSnapshotBridge();
+    const bridge = nearBridge();
     const row = (x: number) => ({ index: 7, x, z: 0, meshKind: MESH_KIND.PLAYER });
     bridge.update(makeSnapshot([row(0)], { tick: 1, alpha: 0, player: { index: 7 } }));
     bridge.update(makeSnapshot([row(10)], { tick: 2, alpha: 0.3, player: { index: 7, x: 10 } }));
@@ -258,7 +266,7 @@ describe("snapshot bridge player — 09 §3.1, 09 §5.2", () => {
   });
 
   it("draws the player from the snapshot's own field when the entity block lacks it, once", () => {
-    const bridge = createSnapshotBridge();
+    const bridge = nearBridge();
     bridge.update(
       makeSnapshot([basicRow(1, 0)], {
         tick: 1,
@@ -277,7 +285,7 @@ describe("snapshot bridge player — 09 §3.1, 09 §5.2", () => {
 
 describe("snapshot bridge distance cull — 13 §7.5 PERF_RENDER_DISTANCE_M", () => {
   it("skips rows beyond the render distance from the player and draws those inside it", () => {
-    const bridge = createSnapshotBridge();
+    const bridge = nearBridge();
     bridge.update(
       makeSnapshot(
         [
@@ -293,7 +301,7 @@ describe("snapshot bridge distance cull — 13 §7.5 PERF_RENDER_DISTANCE_M", ()
   });
 
   it("measures from the player, not the origin", () => {
-    const bridge = createSnapshotBridge();
+    const bridge = nearBridge();
     const far = RENDER_DISTANCE_M * 3;
     bridge.update(
       makeSnapshot([basicRow(1, far + 10)], { tick: 1, alpha: 0, player: { index: 9, x: far } }),
@@ -302,7 +310,7 @@ describe("snapshot bridge distance cull — 13 §7.5 PERF_RENDER_DISTANCE_M", ()
   });
 
   it("never culls the player", () => {
-    const bridge = createSnapshotBridge();
+    const bridge = nearBridge();
     const row = { index: 7, x: 5000, z: 0, meshKind: MESH_KIND.PLAYER };
     bridge.update(makeSnapshot([row], { tick: 1, alpha: 0, player: { index: 7, x: 0 } }));
     expect(bridge.pools[MESH_KIND.PLAYER]!.live).toBe(1);
@@ -311,7 +319,7 @@ describe("snapshot bridge distance cull — 13 §7.5 PERF_RENDER_DISTANCE_M", ()
 
 describe("snapshot bridge pool caps — R-11.14, 13 §3", () => {
   it("drops and counts rows past a kind's capacity instead of growing", () => {
-    const bridge = createSnapshotBridge();
+    const bridge = nearBridge();
     const rows: RowSpec[] = [];
     for (let i = 0; i < ENEMY_INSTANCE_CAPACITY + 5; i += 1) rows.push(basicRow(i + 1, 0, 0));
     bridge.update(makeSnapshot(rows, { tick: 1, alpha: 0 }));
@@ -322,7 +330,7 @@ describe("snapshot bridge pool caps — R-11.14, 13 §3", () => {
   });
 
   it("refills from empty each frame: a smaller frame leaves no stale rows", () => {
-    const bridge = createSnapshotBridge();
+    const bridge = nearBridge();
     bridge.update(
       makeSnapshot([basicRow(1, 0), basicRow(2, 1), basicRow(3, 2)], { tick: 1, alpha: 0 }),
     );
@@ -342,7 +350,7 @@ describe("snapshot bridge pool caps — R-11.14, 13 §3", () => {
   });
 
   it("reuses the same backing arrays on every update", () => {
-    const bridge = createSnapshotBridge();
+    const bridge = nearBridge();
     const before = bridge.pools.map((p) => [p.matrices, p.colors] as const);
     for (let tick = 1; tick <= 4; tick += 1) {
       bridge.update(makeSnapshot([basicRow(1, tick)], { tick, alpha: 0.5 }));

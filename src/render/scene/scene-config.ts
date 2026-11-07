@@ -52,12 +52,44 @@ export const CAMERA_CONFIG = {
   farM: 400,
 } as const;
 
+/** A performance tier's render-side knobs (`13` §9.2). */
+export interface PerfTierConfig {
+  /** `PERF_RENDER_DISTANCE_M`, metres (`13` §7.5). */
+  readonly renderDistanceM: number;
+  /** `PERF_LOD_BIAS` (`13` §7.5): a higher bias switches to the coarse level sooner. */
+  readonly lodBias: number;
+  /** `PERF_TRIANGLE_BUDGET_*`: visible triangles per frame (`13` §7.2). */
+  readonly triangleBudget: number;
+}
+
+/** The three tiers of `13` §9.2; the run renderer is fixed at High until a tier selector exists. */
+export const PERF_TIERS = {
+  high: { renderDistanceM: 120, lodBias: 1.0, triangleBudget: 1_500_000 },
+  medium: { renderDistanceM: 80, lodBias: 1.5, triangleBudget: 800_000 },
+  low: { renderDistanceM: 55, lodBias: 2.2, triangleBudget: 400_000 },
+} as const satisfies Readonly<Record<string, PerfTierConfig>>;
+
+/** The tiers' names. */
+export type PerfTierName = keyof typeof PERF_TIERS;
+
+/**
+ * Presentation choice (no rule ID): the distance from the player at which a lane switches
+ * to its coarse level at `PERF_LOD_BIAS` 1.0, metres. The switch distance is this divided
+ * by the tier's bias, so a higher bias switches sooner (`13` §7.5).
+ */
+export const LOD_BASE_DISTANCE_M = 30;
+
+/** The distance beyond which a row draws its coarse level at `lodBias`, metres. */
+export function lodDistanceM(lodBias: number): number {
+  return LOD_BASE_DISTANCE_M / lodBias;
+}
+
 /**
  * `13` §7.5 `PERF_RENDER_DISTANCE_M`, High tier, metres: rows farther than this from
  * the player's snapshot position are not drawn (they are still simulated). The tier is fixed at
  * High until a tier selector exists.
  */
-export const RENDER_DISTANCE_M = 120;
+export const RENDER_DISTANCE_M: number = PERF_TIERS.high.renderDistanceM;
 
 /** `13` §9.2 `PERF_RESOLUTION_SCALE`, High tier: the drawing buffer's scale over CSS pixels × DPR. */
 export const RESOLUTION_SCALE = 1.0;

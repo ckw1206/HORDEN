@@ -54,6 +54,7 @@ export function LevelUpOverlayView(props: LevelUpOverlayViewProps) {
               data-testid={`level-up-card-${index}`}
               data-upgrade-id={card.upgradeDefId}
               data-rarity={card.rarity}
+              data-kind={card.category ?? undefined}
               data-focused={focused === card ? "true" : "false"}
               aria-keyshortcuts={card.hotkey ?? undefined}
               ref={(element) => {
