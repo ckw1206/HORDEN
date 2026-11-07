@@ -406,3 +406,11 @@
 - **Why:** the rank-fold control and `m8-save-reload.spec.ts` need `b` to fold into `a`'s rank unchanged, which needs `a` strictly ahead in kills and score.
 - **Consequences:** the values are pinned in `save-lab-run.test.ts` and the spec; any later sim change that moves them re-opens this choice.
 - **Reversal:** re-pick by scanning seeds at the same tick count.
+
+## D-87 — A granted or evolved ability is constructed at the slot it will occupy
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** `lowestFreeActiveSlot` (`sim/abilities`) names the slot `assignActiveSlot` will use, and `grantAbility` and `applyEvolution` construct the instance at that index. Passive grants take `PASSIVE_SLOT`, as the starting loadout does.
+- **Why:** both constructed the instance at slot `0`, and `slotIndex` is read-only, so a granted ability reported slot `0` beside the starting ability. The ability bar drew only the first row for slot `0`, so a new ability never showed (the P1.5 gate caught this); the fire order (`R-5.5`) and the `Target` row keyed by requester slot had two abilities on slot `0`.
+- **Consequences:** a granted ability has its own `Target` row and fire position. `apply-upgrade.test.ts` pins `slotIndex` against the slot. The goldens do not move, as no tape grants an ability.
+- **Reversal:** construct at `0` again.

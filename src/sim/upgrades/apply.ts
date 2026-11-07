@@ -34,7 +34,13 @@ import type { GameEvent } from "@/core/events";
 import type { StatBase, StatBlock, StatModifier } from "@/sim/combat";
 import { recomputeStatBlock } from "@/sim/combat";
 import type { AbilitySlots } from "@/sim/abilities";
-import { createAbilityInstance, assignActiveSlot, assignPassiveSlot } from "@/sim/abilities";
+import {
+  createAbilityInstance,
+  assignActiveSlot,
+  assignPassiveSlot,
+  lowestFreeActiveSlot,
+  PASSIVE_SLOT,
+} from "@/sim/abilities";
 import { applyEvolution } from "./evolution";
 import type { AppliedUpgradeCount } from "./eligibility";
 
@@ -302,12 +308,13 @@ function applyEvolutionEffect(state: UpgradeApplicationState, evolutionId: strin
 function grantAbility(state: UpgradeApplicationState, abilityId: string, passive = false): void {
   const def = state.abilityDef(abilityId);
   if (def === undefined) return;
-  const instance = createAbilityInstance(def, 0, 1);
   if (passive) {
-    assignPassiveSlot(state.slots, instance);
-  } else {
-    assignActiveSlot(state.slots, instance);
+    assignPassiveSlot(state.slots, createAbilityInstance(def, PASSIVE_SLOT, 1));
+    return;
   }
+  const at = lowestFreeActiveSlot(state.slots);
+  if (at < 0) return;
+  assignActiveSlot(state.slots, createAbilityInstance(def, at, 1));
 }
 
 /** `R-10.8` — raise an owned ability's level by one, clamped to its cap. */

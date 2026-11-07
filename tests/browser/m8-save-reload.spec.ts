@@ -1930,10 +1930,15 @@ test.describe("[M8] save and reload (14 §8's scenario, §15.5's M8 row)", () =>
       ).not.toBe(F1_FRESH_ESSENCE_BALANCE);
       expect(
         changedPaths(afterReload.profile, credited.profile).sort(),
-        "the second bank moved exactly the counter fields, and the Essence fields when run b banked any",
+        "the second bank moved exactly the counter fields (kills when run b made any), and the Essence fields when run b banked any",
       ).toEqual(
         withEssenceFields(
-          ["lastSettledRunId", "statistics.totalPlaytimeS", "statistics.totalRuns"],
+          [
+            "lastSettledRunId",
+            ...(killB.kills > 0 ? ["statistics.totalKills"] : []),
+            "statistics.totalPlaytimeS",
+            "statistics.totalRuns",
+          ],
           ESSENCE_B,
         ),
       );

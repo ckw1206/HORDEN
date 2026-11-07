@@ -24,7 +24,7 @@ import type { AbilityDef } from "@/content/abilities";
 import type { EvolutionDef, EvolutionIngredient, EvolutionRecipe } from "@/content/evolutions";
 import { ABILITY_LEVEL_MAX_EVOLVED } from "@/content/abilities";
 import type { AbilityInstance, AbilitySlots } from "@/sim/abilities";
-import { assignActiveSlot, createAbilityInstance } from "@/sim/abilities";
+import { assignActiveSlot, createAbilityInstance, lowestFreeActiveSlot } from "@/sim/abilities";
 
 /**
  * The build against which a recipe arms (`04` §9.2): the abilities the run owns
@@ -153,7 +153,9 @@ export function applyEvolution(
 
   // Step 2 (R-10.12): place the output at its starting level in the lowest free
   // active slot. `assignActiveSlot` scans ascending from slot 1 (R-10.9).
-  const output = createOutput(outputDef, 0, def.outputStartLevel);
+  const at = lowestFreeActiveSlot(slots);
+  if (at < 0) return null;
+  const output = createOutput(outputDef, at, def.outputStartLevel);
   const placed = assignActiveSlot(slots, output);
   if (placed === -1) return null;
 
