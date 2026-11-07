@@ -56,6 +56,11 @@ export interface InputService {
   /** Mouse sensitivity (R-4.2): scales yaw and pitch deltas, never the pitch limits. */
   setCamSensitivity(camSensitivity: number): void;
   /**
+   * Invert the pointer's vertical axis (`08` §11.1, session-only). Flips the sign of the
+   * pitch delta only: yaw, the pitch clamp and the key edges are untouched.
+   */
+  setInvertY(invertY: boolean): void;
+  /**
    * Request the pointer lock. Must be called from a user gesture (`08` §10.3). The
    * promise rejects when the browser refuses; the caller does not retry
    * automatically.

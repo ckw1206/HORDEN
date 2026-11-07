@@ -1,0 +1,156 @@
+/**
+ * `services/settings` — the settings read/write (`08` §11.2, `12` §5.2, R-18.8).
+ *
+ * The service holds all six settings of `SettingsModel` in memory. Only three reach the
+ * durable record, through `SaveService.saveSettings` (which owns the debounce,
+ * `SETTINGS_DEBOUNCE_MS`): `camSensitivity`, `difficulty` and the one `reduceMotion` bit.
+ * `invertY`, `uiScale` and whatever the bit cannot hold are session-only and never reach
+ * the save service.
+ *
+ * `reduceMotion` is lossy by `08` §11.1's rule: on load `true` turns both `reducedMotion`
+ * and `screenShake` on and `false` turns both off; on save the bit is `true` when either
+ * is on. A write that leaves every persisted value as it was writes nothing.
+ */
+
+import type { SettingsModel } from "@/core/contracts";
+import { CAM_SENSITIVITY_MAX, CAM_SENSITIVITY_MIN, type InputService } from "@/services/input";
+import { SettingsWriteRefusedError, type LoadOutcome, type SettingsDoc } from "@/services/save";
+import { fromSaveDifficulty, toSaveDifficulty } from "./difficulty";
+
+/** `08` §11.2 (C6): the notice for a settings record that was refused or could not be read. */
+export const NOTICE_SETTINGS_RESET =
+  "Your settings could not be read on this device, so they were reset to defaults. Your progress is unaffected.";
+
+/** The part of `SaveService` this service calls (a structural subset, so a test can spy on it). */
+export interface SettingsSavePort {
+  loadSettings(): Promise<{ readonly doc: SettingsDoc; readonly load: LoadOutcome }>;
+  saveSettings(next: SettingsDoc): Promise<void>;
+  flushSettings(): Promise<void>;
+}
+
+/** The part of `InputService` this service drives. */
+export type SettingsInputPort = Pick<InputService, "setCamSensitivity" | "setInvertY">;
+
+export interface SettingsServiceDeps {
+  readonly save: SettingsSavePort;
+  readonly input: SettingsInputPort;
+  /** Called with a player-facing line (a non-blocking notice, `08` §7.5's class). */
+  readonly onNotice: (text: string) => void;
+}
+
+/** The settings service: the `HubPort` settings half, plus load and flush. */
+export interface SettingsService {
+  /** Read the durable record, apply it, and return the model. Surfaces C6 when the record was lost. */
+  load(): Promise<SettingsModel>;
+  /** The current settings. */
+  read(): SettingsModel;
+  /** Change settings; fields absent from `patch` keep their value. Applies live. */
+  write(patch: Partial<SettingsModel>): void;
+  /** Write any debounced settings now (run start, page hide; `12` §8.2). */
+  flush(): Promise<void>;
+}
+
+const DEFAULT_MODEL: SettingsModel = {
+  camSensitivity: 1.0,
+  invertY: false,
+  uiScale: 1,
+  screenShake: false,
+  reducedMotion: false,
+  difficulty: "Normal",
+};
+
+/** Load classes that mean the stored record was refused or unreadable (C6), not merely absent. */
+function lostRecord(load: LoadOutcome): boolean {
+  switch (load.class) {
+    case "F4-refused":
+    case "F5-refused":
+    case "F6-fresh":
+      return true;
+    case "F1-fresh":
+      return load.storeError;
+    default:
+      return false;
+  }
+}
+
+function toDoc(model: SettingsModel): SettingsDoc {
+  return {
+    camSensitivity: model.camSensitivity,
+    difficulty: toSaveDifficulty(model.difficulty),
+    reduceMotion: model.reducedMotion || model.screenShake,
+  };
+}
+
+function sameDoc(a: SettingsDoc, b: SettingsDoc): boolean {
+  return (
+    a.camSensitivity === b.camSensitivity &&
+    a.difficulty === b.difficulty &&
+    a.reduceMotion === b.reduceMotion
+  );
+}
+
+function clampSensitivity(value: number): number {
+  return Math.min(CAM_SENSITIVITY_MAX, Math.max(CAM_SENSITIVITY_MIN, value));
+}
+
+export function createSettingsService(deps: SettingsServiceDeps): SettingsService {
+  const { save, input, onNotice } = deps;
+  let model: SettingsModel = DEFAULT_MODEL;
+  /** The last durable projection handed to the save service (or read from it). */
+  let persisted: SettingsDoc = toDoc(DEFAULT_MODEL);
+  /** The promise of the last `saveSettings` call: coalesced calls share one, so one refusal is one notice. */
+  let lastSave: Promise<void> | null = null;
+
+  function apply(next: SettingsModel): void {
+    input.setCamSensitivity(next.camSensitivity);
+    input.setInvertY(next.invertY);
+  }
+
+  function watch(pending: Promise<void>): void {
+    if (pending === lastSave) return;
+    lastSave = pending;
+    pending.catch((error: unknown) => {
+      // Any other failure is the save service's to log (`12` §8.4); only a refusal has player copy.
+      if (error instanceof SettingsWriteRefusedError) onNotice(NOTICE_SETTINGS_RESET);
+    });
+  }
+
+  apply(model);
+
+  return {
+    async load(): Promise<SettingsModel> {
+      const { doc, load } = await save.loadSettings();
+      model = {
+        ...model,
+        camSensitivity: doc.camSensitivity,
+        difficulty: fromSaveDifficulty(doc.difficulty),
+        reducedMotion: doc.reduceMotion,
+        screenShake: doc.reduceMotion,
+      };
+      persisted = toDoc(model);
+      apply(model);
+      if (lostRecord(load)) onNotice(NOTICE_SETTINGS_RESET);
+      return model;
+    },
+
+    read(): SettingsModel {
+      return model;
+    },
+
+    write(patch: Partial<SettingsModel>): void {
+      const merged: SettingsModel = { ...model, ...patch };
+      model = Number.isFinite(merged.camSensitivity)
+        ? { ...merged, camSensitivity: clampSensitivity(merged.camSensitivity) }
+        : { ...merged, camSensitivity: model.camSensitivity };
+      apply(model);
+      const doc = toDoc(model);
+      if (sameDoc(doc, persisted)) return;
+      persisted = doc;
+      watch(save.saveSettings(doc));
+    },
+
+    flush(): Promise<void> {
+      return save.flushSettings();
+    },
+  };
+}

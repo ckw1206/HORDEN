@@ -58,6 +58,7 @@ export const createInputService: CreateInputService = (deps: InputServiceDeps): 
   let yaw = 0;
   let pitch = DEFAULT_CAMERA_PITCH_RAD;
   let sensitivity = CAM_SENSITIVITY_DEFAULT;
+  let pitchSign = 1; // -1 while Invert Y is on (`08` §11.1)
   let seq = 0;
   let locked = doc.pointerLockElement === target;
   let disposed = false;
@@ -93,7 +94,11 @@ export const createInputService: CreateInputService = (deps: InputServiceDeps): 
     // Mouse down raises the camera, which is a larger pitch (`09` §5.2).
     const scale = LOOK_RAD_PER_PIXEL * sensitivity;
     yaw += event.movementX * scale;
-    pitch = clamp(pitch + event.movementY * scale, CAM_PITCH_MIN_RAD, CAM_PITCH_MAX_RAD);
+    pitch = clamp(
+      pitch + event.movementY * scale * pitchSign,
+      CAM_PITCH_MIN_RAD,
+      CAM_PITCH_MAX_RAD,
+    );
   }
 
   function onPointerLockChange(): void {
@@ -159,6 +164,10 @@ export const createInputService: CreateInputService = (deps: InputServiceDeps): 
     setCamSensitivity(camSensitivity: number): void {
       if (!Number.isFinite(camSensitivity)) return;
       sensitivity = clamp(camSensitivity, CAM_SENSITIVITY_MIN, CAM_SENSITIVITY_MAX);
+    },
+
+    setInvertY(invertY: boolean): void {
+      pitchSign = invertY ? -1 : 1;
     },
 
     async requestPointerLock(): Promise<void> {
