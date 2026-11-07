@@ -42,15 +42,23 @@ import {
   createAnimator,
   outlineWidthM,
 } from "@/render/models";
+import {
+  bossFramingActive,
+  createWorld,
+  findEntityPosition,
+  type PlanarPoint,
+  type WorldFrame,
+} from "@/render/world";
 import { createCameraRig } from "./camera-rig";
 import { lodPlan } from "./lod";
 import { isSoftwareRendered } from "./gpu-probe";
-import { buildGroundGeometry, createGround } from "./ground";
+import { patchNoise } from "./ground";
 import { COLOR_FLOATS, MATRIX_FLOATS } from "./instance-pool";
 import { createProps } from "./props";
 import {
   CAMERA_CONFIG,
   FOG_CONFIG,
+  GROUND_CONFIG,
   LIGHT_CONFIG,
   RENDER_DISTANCE_M,
   RESOLUTION_SCALE,
@@ -127,8 +135,16 @@ function assemble(
   const bodyMaterial = createToonMaterial(gradientMap);
   const outlineMaterial = createOutlineMaterial();
   const sky = createSky();
-  const groundGeometry = buildGroundGeometry();
-  const ground = createGround(groundGeometry, bodyMaterial);
+  const world = createWorld({
+    body: bodyMaterial,
+    outline: outlineMaterial,
+    floor: {
+      patchNoise,
+      cellM: GROUND_CONFIG.cellM,
+      cells: GROUND_CONFIG.cells,
+      edgeBandM: GROUND_CONFIG.edgeBandM,
+    },
+  });
   const props = createProps(bodyMaterial, outlineMaterial);
   const hemisphere = new HemisphereLight(
     tokenColor("sky_horizon"),
@@ -141,7 +157,7 @@ function assemble(
     LIGHT_CONFIG.keyPosition[1],
     LIGHT_CONFIG.keyPosition[2],
   );
-  worldRoot.add(sky.mesh, ground, hemisphere, sun);
+  worldRoot.add(sky.mesh, world.root, hemisphere, sun);
   for (let i = 0; i < props.meshes.length; i += 1) worldRoot.add(props.meshes[i]!);
 
   // --- Actors root: per lane, a body InstancedMesh and, when the recipe has an outline, a
@@ -212,6 +228,9 @@ function assemble(
     CAMERA_CONFIG.farM,
   );
   const rig = createCameraRig();
+  rig.setColliders(world.boxes, world.entries.length, world.region.floorY);
+  const bossPoint: PlanarPoint = { x: 0, z: 0 };
+  let reducedMotion = false;
   let aimYaw = 0;
   let aimPitch: number = CAMERA_CONFIG.defaultPitchRad;
 
@@ -265,6 +284,10 @@ function assemble(
 
     resize,
 
+    setReducedMotion(on: boolean): void {
+      reducedMotion = on;
+    },
+
     flashHit(handle: number): void {
       if (!disposed) animator.flash(handle);
     },
@@ -282,6 +305,17 @@ function assemble(
 
       animator.begin(dtSeconds);
       bridge.update(snapshot);
+      const frame: WorldFrame = snapshot;
+      if (world.update(frame)) {
+        rig.setColliders(world.boxes, world.entries.length, world.region.floorY);
+      }
+      const intro = frame.bossIntro;
+      const boss = snapshot.bosses[0];
+      const framing =
+        bossFramingActive(intro, reducedMotion) &&
+        boss !== undefined &&
+        findEntityPosition(snapshot, boss.handle, bossPoint);
+      rig.setBossFocus(framing, bossPoint.x, bossPoint.z);
       const player = bridge.player;
       const pose = rig.update(dtSeconds, player.x, player.y, player.z, aimYaw, aimPitch);
       camera.position.set(pose.eyeX, pose.eyeY, pose.eyeZ);
@@ -328,7 +362,7 @@ function assemble(
       for (let i = 0; i < geometries.length; i += 1) geometries[i]!.dispose();
       for (let i = 0; i < props.geometries.length; i += 1) props.geometries[i]!.dispose();
       for (let i = 0; i < materials.length; i += 1) materials[i]!.dispose();
-      groundGeometry.dispose();
+      world.dispose();
       gradientMap.dispose();
       canvas.remove();
       renderer.dispose();

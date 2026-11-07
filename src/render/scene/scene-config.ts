@@ -35,6 +35,20 @@ export const CAMERA_CONFIG = {
   pitchMinRad: -35 * DEG_TO_RAD,
   /** `R-4.2` `CAM_PITCH_MAX_RAD`: the upper pitch clamp, +65°. */
   pitchMaxRad: 65 * DEG_TO_RAD,
+  /** `R-4.3` `CAM_PROBE_RADIUS_M`, metres: the radius of the sweep from the pivot to the eye. */
+  probeRadiusM: 0.3,
+  /** `R-4.3` `CAM_COLLISION_PAD_M`, metres: the gap left between a hit and the eye. */
+  collisionPadM: 0.2,
+  /** `R-4.3` `CAM_MIN_DISTANCE_M`, metres: the nearest the eye is pushed in to. */
+  minDistanceM: 1.5,
+  /** `R-4.3` `CAM_PUSHOUT_SMOOTH_S`, seconds: the push-out spring's time constant. */
+  pushoutSmoothS: 0.25,
+  /** `R-4.6` `BOSS_INTRO_FRAME_S`, seconds: the lerp into and out of the two-shot. */
+  bossFrameS: 1.5,
+  /** `R-4.6` `BOSS_FRAME_DISTANCE_M`, metres: the two-shot's distance. */
+  bossFrameDistanceM: 12.0,
+  /** `R-4.6` `BOSS_FRAME_PITCH_DEG`, degrees as radians: the two-shot's pitch. */
+  bossFramePitchRad: 25 * DEG_TO_RAD,
   /**
    * The pitch held until the first `InputFrame` arrives: the contract value
    * `services/input` also starts from (`core/contracts/camera`, `09` §5.3).
