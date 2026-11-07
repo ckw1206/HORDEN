@@ -484,6 +484,10 @@ describe("R-19.7 Gilded Imp record", () => {
   });
 
   it("R-19.7: the five roster archetypes stay director-eligible", () => {
-    for (const def of ENEMY_DEFS) expect(def.spawn.directorEligible, def.id).toBe(true);
+    // `treasure_imp` is the event-tier record, spawned by the event and never by
+    // the director (R-19.7); every other record is a roster archetype.
+    for (const def of ENEMY_DEFS) {
+      expect(def.spawn.directorEligible, def.id).toBe(def.id !== ("treasure_imp" as typeof def.id));
+    }
   });
 });

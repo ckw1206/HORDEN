@@ -200,7 +200,7 @@ describe("R-12.1 — materialiseBossEntity writes the three rows", () => {
     // is the one used here: run each writer and read the `tier` column it wrote.
     const codeFor = (tier: string): number => TIER_ORDER.indexOf(tier as EnemyTier);
 
-    // --- Writer 1: the real `drainSpawnRequests`, all five archetypes.
+    // --- Writer 1: the real `drainSpawnRequests`, every catalogued record.
     const h = liveSim();
     const requests = h.sim.spawnScratch.requests;
     requests.count = ENEMY_DEFS.length;
@@ -216,8 +216,8 @@ describe("R-12.1 — materialiseBossEntity writes the three rows", () => {
     }
     // Control the input actually varies: an empty buffer would make the loop
     // below vacuous, so the request count and the realised count are both pinned.
-    expect(requests.count).toBe(5);
-    expect(drainSpawnRequests(h.sim.world, requests, h.sim.spawnDrainScratch)).toBe(5);
+    expect(requests.count).toBe(6);
+    expect(drainSpawnRequests(h.sim.world, requests, h.sim.spawnDrainScratch)).toBe(6);
 
     const drainStore = h.sim.world.stores.byName.get("Enemy") as {
       slots(): Iterable<number>;
@@ -231,9 +231,10 @@ describe("R-12.1 — materialiseBossEntity writes the three rows", () => {
       expect(row.tier, `the drain's tier column for ${def!.id}`).toBe(codeFor(def!.tier));
       seen.push(def!.tier);
     }
-    expect(seen.sort().join(","), "all five drain-writable tiers were exercised").toBe(
-      "basic,explosive,fast,ranged,tank",
-    );
+    expect(
+      seen.sort().join(","),
+      "all drain-writable tiers were exercised: the five roster archetypes plus the event-tier treasure_imp (basic)",
+    ).toBe("basic,basic,explosive,fast,ranged,tank");
 
     // --- Writer 2: the materialisation, for every boss the catalogue has.
     for (let i = 0; i < BOSS_DEFS.length; i += 1) {

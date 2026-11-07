@@ -197,3 +197,18 @@
 - **Why:** `09` §7.3 needs the hit target per frame without allocating per event, and the run needs no other event today.
 - **Consequences:** the queue's capacity is a presentation limit, not a rulebook cap. A later consumer of events (audio, damage numbers) needs its own sink or a fan-out in front of this one.
 - **Reversal:** pass the drop sink again and remove the drain call.
+## D-39 — A hit staggers only if it is at least `STAGGER_MIN_HIT_FRAC` of the target's max health
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** `R-11.11` gains `STAGGER_MIN_HIT_FRAC = 0.25`: `DamageSystem` calls the stagger only when the hit's final damage is `>= STAGGER_MIN_HIT_FRAC` times the target's `maxHealth`, on top of the `D-38` poise gate. The value is in `R-11.11` and its constants table.
+- **Why:** `D-38` staggered a poise-0 enemy on every damaging ability hit, so a sustained stream of small hits kept a basic enemy frozen. `R-11.11` says "melee and large hits", and the threshold is what makes "large" a number.
+- **Consequences:** small hits never stagger; seed-measured tests and replay hashes change (re-recorded with the rest of P1.5). `tests/unit/combat/poise-freeze.test.ts` covers a hit below and a hit above the threshold.
+- **Reversal:** drop the threshold test in `staggerEnemyOnHit` and the rulebook sentence and table row.
+
+## D-40 — Spawns already queued this tick, and the Gilded Imp, count toward the `R-11.14` cap
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** the director's cap and pool guards read the live count plus the requests it has already queued this tick, and `spawn_fleeing_enemy` does not queue the imp at the `R-11.14` cap.
+- **Why:** both were real overshoots of `MAX_ENEMIES_ALIVE` that P1.5 made reachable. The round burst (`R-11.24`) funds several spawns in one tick, and the director read a count taken before any of them was drained; the event imp bypassed the guard altogether. A live run reached 251 enemies against a cap of 250.
+- **Consequences:** the cap now holds exactly in a live run. At the cap the imp event runs with nothing to catch, which its effect already allowed for (`R-19.7`). `spawn-cap-reachable.test.ts` pins the director half.
+- **Reversal:** drop the added terms in `stepSpawnDirector` and `spendGuaranteedElite`, and the guard in the imp effect.

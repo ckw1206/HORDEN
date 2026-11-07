@@ -325,7 +325,10 @@ export function stepSpawnDirector(
 
     // `R-11.12`/`R-11.13`: spend while affordable and under the cap.
     while (requests.count < SPAWN_MAX_SPAWNS_PER_TICK) {
-      const guard = spawnGuard(world.concurrentEnemiesAlive, world.livePooledEnemies);
+      const guard = spawnGuard(
+        world.concurrentEnemiesAlive + requests.count,
+        world.livePooledEnemies + requests.count,
+      );
       if (guard === SpawnGuard.AtConcurrencyCap) break;
       if (guard === SpawnGuard.PoolExhausted) {
         // `R-18.17`: pool exhaustion drops the request and counts it. This is a
@@ -395,7 +398,10 @@ function spendGuaranteedElite(
   const requests = scratch.requests;
   if (requests.count >= SPAWN_MAX_SPAWNS_PER_TICK) return;
 
-  const guard = spawnGuard(world.concurrentEnemiesAlive, world.livePooledEnemies);
+  const guard = spawnGuard(
+    world.concurrentEnemiesAlive + requests.count,
+    world.livePooledEnemies + requests.count,
+  );
   if (guard !== SpawnGuard.Ok) {
     if (guard === SpawnGuard.PoolExhausted) state.droppedByCap += 1;
     return;

@@ -20,12 +20,13 @@ import { FREEZE_IMMUNITY_ELITE_S } from "@/content/balance";
 import { ENEMY_DEFS } from "@/content/enemies";
 import { secondsToTicks } from "@/core/time";
 import { aiRecordFor } from "@/sim/ai/enemy-movement-system";
-import { HIT_STAGGER_TICKS } from "@/sim/ai/enemy-damage-reaction";
+import { HIT_STAGGER_TICKS, STAGGER_MIN_HIT_FRAC } from "@/sim/ai/enemy-damage-reaction";
 import {
   createDamageInstance,
   enemyPoise,
   FREEZE_IMMUNITY_TICKS,
   StatusContainer,
+  type HealthStore,
   type StatusStore,
 } from "@/sim/combat";
 import { drainSpawnRequests, Promotion } from "@/sim/spawn";
@@ -59,13 +60,26 @@ function realise(h: SimHarness, id: string, promotion: number): number {
   return [...enemies.slots()][0]!;
 }
 
+/** A hit well above `STAGGER_MIN_HIT_FRAC` of max health, but not lethal. */
+const BIG_HIT_FRAC = 0.4;
+
+function maxHealthOf(h: SimHarness, slot: number): number {
+  const health = h.sim.world.stores.byName.get("Health") as HealthStore;
+  return health.get(slot)!.maxHealth;
+}
+
 /** Queue one non-lethal ability hit (`abilityId` set) on `slot` and resolve it. */
-function hit(h: SimHarness, slot: number, abilityId: string | null): void {
+function hit(
+  h: SimHarness,
+  slot: number,
+  abilityId: string | null,
+  baseDamage: number = BIG_HIT_FRAC,
+): void {
   const inst = createDamageInstance();
   inst.sourceHandle = null;
   inst.targetHandle = h.sim.world.handles.handleAt(slot);
   inst.abilityId = abilityId as never;
-  inst.baseDamage = 1;
+  inst.baseDamage = baseDamage * maxHealthOf(h, slot);
   inst.pctPool = 1;
   inst.critEligible = false;
   inst.ignoresAttackerPools = true;
@@ -103,6 +117,15 @@ describe("R-11.11 — poise gates hit-stagger on the enemy path", () => {
     const slot = realise(h, "tank_bulwark", Promotion.None);
     hit(h, slot, "test_ability");
     expect(staggerOf(h, slot)).toBe(0);
+  });
+
+  it("a hit below STAGGER_MIN_HIT_FRAC of max health does not stagger; one at or above does", () => {
+    const h = liveSim();
+    const slot = realise(h, "basic_crawler", Promotion.None);
+    hit(h, slot, "test_ability", STAGGER_MIN_HIT_FRAC - 0.05);
+    expect(staggerOf(h, slot)).toBe(0);
+    hit(h, slot, "test_ability", STAGGER_MIN_HIT_FRAC + 0.05);
+    expect(staggerOf(h, slot)).toBe(HIT_STAGGER_TICKS);
   });
 
   it("a status tick (no ability) is not a melee or large hit and does not stagger", () => {

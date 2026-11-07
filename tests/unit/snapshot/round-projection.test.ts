@@ -118,22 +118,22 @@ describe("UiProjection.choice.source (R-19.10)", () => {
     expect(out.choice!.source).toBe("level");
     expect(out.choice!.roundIndex).toBeUndefined();
 
-    // The XP queue has drained and the round-end choice is the one that opened.
-    world.progression.pendingLevelCount = 0;
+    // The source is the one the open offer was retained with (R-19.10), so a round-end
+    // offer is a different `openOfferSource`, not a queue count.
     world.round.roundIndex = 4;
-    world.round.pendingRoundChoice = true;
+    world.progression.openOfferSource = "round";
     publishUiProjection(h.sim, out);
     expect(out.choice!.source).toBe("round");
     expect(out.choice!.roundIndex).toBe(4);
     expect(out.choice!.level).toBe(world.progression.level);
 
-    // A round choice still queued behind an XP level-up does not relabel that level-up.
-    world.progression.pendingLevelCount = 1;
+    // A pending round choice that has not opened does not relabel an open level-up.
+    world.progression.openOfferSource = "level";
+    world.round.pendingRoundChoice = true;
     publishUiProjection(h.sim, out);
     expect(out.choice!.source).toBe("level");
     expect(out.choice!.roundIndex).toBeUndefined();
 
-    world.progression.pendingLevelCount = 0;
     world.round.pendingRoundChoice = false;
     publishUiProjection(h.sim, out);
     expect(out.choice!.source).toBe("level");
@@ -143,13 +143,12 @@ describe("UiProjection.choice.source (R-19.10)", () => {
     const h = run();
     stepToOpenOffer(h);
     const world = h.sim.world;
-    world.progression.pendingLevelCount = 0;
     const out = createUiProjection();
     expect(publishUiProjectionIfDue(h.sim, out)).toBe(true);
     expect(out.choice!.source).toBe("level");
     expect(publishUiProjectionIfDue(h.sim, out)).toBe(false);
 
-    world.round.pendingRoundChoice = true;
+    world.progression.openOfferSource = "round";
     expect(publishUiProjectionIfDue(h.sim, out)).toBe(true);
     expect(out.choice!.source).toBe("round");
   });

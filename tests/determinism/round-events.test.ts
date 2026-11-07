@@ -6,9 +6,10 @@
  *   and the same stream states twice; a different seed gives a different sequence
  *   (the control that the equality is not vacuous).
  * - A mutated `STREAM_EVENT` draw changes the hash, while the unmutated pair agrees.
- * - Stream isolation: with no event registered the loop draws nothing, so the world and
- *   streams 0-3 equal a run with no `RoundSystem` at all; with the production registry
- *   streams 0-3 are unchanged through round 1 and `STREAM_EVENT` has moved.
+ * - Stream isolation: with no event registered the loop draws nothing from `STREAM_EVENT`,
+ *   and its only effects are the round count and the R-11.24 burst, so a run with no
+ *   `RoundSystem` plus those two equals it; with the production registry the event itself
+ *   is the only extra, and `STREAM_EVENT` has moved.
  *
  * Fixed seeds, the manual clock, the real stream factory; no wall clock.
  */
@@ -21,6 +22,7 @@ import { createRngStreams, STREAM_EVENT, type RngStreamSet } from "@/core/rng";
 import type { InputFrame } from "@/core/input";
 import { stateHash } from "@/sim/hash";
 import { drawRoundEvent } from "@/sim/round";
+import { applyRoundBurst } from "@/sim/spawn";
 import { REGISTRY, createSystemRegistry } from "@/sim/systems/registry";
 import { createRoundSystem } from "@/sim/systems/round-system";
 import { createFixtureSpec } from "../harness/content-fixture";
@@ -170,37 +172,52 @@ describe("R-19.4 / R-16.2 stream isolation", () => {
 
   const N = 1500;
 
-  it("R-19.4: with no event registered the world, the hash and streams 0-3 equal a run with no RoundSystem", () => {
+  it("R-19.4: with no event registered the round loop is the round count and the R-11.24 burst, and draws nothing from STREAM_EVENT", () => {
+    // The round loop is not inert without events: round 1 starts on the first tick and
+    // adds R-11.24's burst to the spawn accumulator, which the ordinary director spends
+    // (so STREAM_SIM moves). Applying exactly those two effects by hand to a run with no
+    // RoundSystem must therefore reproduce the loop-with-no-event world, hash and streams;
+    // anything else the loop did would break the equality.
     const baseline = run("classic");
     const emptied = run("classic");
-    stepWith(baseline, N, null);
+    stepWith(baseline, 1, null);
+    applyRoundBurst(baseline.sim.world.budget, 1);
+    baseline.sim.world.round.roundIndex = 1;
+    stepWith(baseline, N - 1, null);
     stepWith(emptied, N, createRoundSystem([]));
     expect(gameplayStates(emptied)).toEqual(gameplayStates(baseline));
     expect(streamsOf(emptied).peekState(STREAM_EVENT)).toBe(
       streamsOf(baseline).peekState(STREAM_EVENT),
     );
-    // The loop with no event only counts the round, so the world differs from the
-    // baseline in exactly that field: put it there and the hashes agree.
-    expect(emptied.sim.world.round).toEqual({ ...baseline.sim.world.round, roundIndex: 1 });
-    expect(emptied.hash()).not.toBe(baseline.hash());
-    baseline.sim.world.round.roundIndex = 1;
+    expect(emptied.sim.world.round).toEqual(baseline.sim.world.round);
     expect(emptied.hash()).toBe(baseline.hash());
+
+    // The controls: without the burst the runs differ, so the equality above is not
+    // vacuous, and the loop alone (no event, no burst) does not leave the world as it was.
+    const unburst = run("classic");
+    stepWith(unburst, 1, null);
+    unburst.sim.world.round.roundIndex = 1;
+    stepWith(unburst, N - 1, null);
+    expect(gameplayStates(unburst)).not.toEqual(gameplayStates(emptied));
+    expect(unburst.hash()).not.toBe(emptied.hash());
   });
 
-  it("R-19.4: with the production registry streams 0-3 are unchanged through round 1 and only STREAM_EVENT moved", () => {
-    const baseline = run("classic");
+  it("R-19.4: with the production registry streams 0-3 equal the no-event loop's through round 1 and only STREAM_EVENT moved", () => {
+    // The reference is the loop with no event registered (the same round count and
+    // R-11.24 burst), so what differs is the event the production registry draws.
+    const reference = run("classic");
     const full = run("classic");
-    stepWith(baseline, N, null);
+    stepWith(reference, N, createRoundSystem([]));
     stepWith(full, N, createRoundSystem(ROUND_EVENT_DEFS));
     expect(full.sim.world.round.eventId === null || full.sim.world.round.roundIndex === 1).toBe(
       true,
     );
-    expect(gameplayStates(full)).toEqual(gameplayStates(baseline));
+    expect(gameplayStates(full)).toEqual(gameplayStates(reference));
     expect(streamsOf(full).peekState(STREAM_EVENT)).not.toBe(
-      streamsOf(baseline).peekState(STREAM_EVENT),
+      streamsOf(reference).peekState(STREAM_EVENT),
     );
     // The control: the hash differs, because world.round and STREAM_EVENT are folded.
-    expect(full.hash()).not.toBe(baseline.hash());
+    expect(full.hash()).not.toBe(reference.hash());
     expect(stateHash(full.sim.world)).toBe(full.hash());
   });
 });

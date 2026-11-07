@@ -123,7 +123,15 @@ describe("R-16.5: record folds are keyed by the record type", () => {
 
   it("R-16.5: appliedCounts and orbs folds cover every key of their records", () => {
     expect(Object.keys(APPLIED_COUNT_FOLD.fields).sort()).toEqual(["count", "id"]);
-    expect(Object.keys(ORB_FOLD.fields).sort()).toEqual(["magnetState", "value", "x", "y", "z"]);
+    // `healAmount` is hashed (R-9.2): a heal globe differs from an XP orb in state.
+    expect(Object.keys(ORB_FOLD.fields).sort()).toEqual([
+      "healAmount",
+      "magnetState",
+      "value",
+      "x",
+      "y",
+      "z",
+    ]);
   });
 
   it("R-16.5: ABILITY_INSTANCE_FOLD classifies every key of the AbilityInstance class", () => {

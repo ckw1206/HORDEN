@@ -44,6 +44,7 @@
  */
 
 import { stepSimulation, type RunResult, type Sim } from "@/sim";
+import { deliverLevelUpSelection } from "@/sim/progression";
 import { endRunManually } from "@/sim/session";
 import { LAB_NEUTRAL_INPUT } from "./feel-harness";
 import { buildFixtureSim, type DevFixture } from "./fixture-loader";
@@ -73,8 +74,11 @@ export const SAVE_LAB_CREATURE_ID = "emberling";
  */
 export const SAVE_LAB_TICKS = 600;
 
-/** The bounded wait for the registered termination system to build the payload. */
-export const SAVE_LAB_END_WAIT_TICKS = 8;
+/**
+ * The bounded wait for the registered termination system to build the payload, level-up
+ * answers included. A run that cannot end fails instead of hanging.
+ */
+export const SAVE_LAB_END_WAIT_LIMIT_TICKS = 600;
 
 /** The two lab run keys. `a` is the re-delivery arm, `b` the must-credit arm. */
 export const SAVE_LAB_RUN_KEYS = ["a", "b"] as const;
@@ -143,7 +147,7 @@ function isRunResult(value: unknown): value is RunResult {
  * exit, and return the `RunResult` the registered termination system built.
  *
  * @throws Error when the payload never appears inside
- * {@link SAVE_LAB_END_WAIT_TICKS} ticks, or arrives with the wrong shape. A
+ * {@link SAVE_LAB_END_WAIT_LIMIT_TICKS} ticks, or arrives with the wrong shape. A
  * silent `null` here would hand the caller a run that never ended, and a save
  * written against it would be a fabricated durable record.
  */
@@ -161,7 +165,12 @@ export function driveSaveLabRun(key: SaveLabRunKey, ticks: number = SAVE_LAB_TIC
   endRunManually(sim.terminationScratch);
   let result: unknown = sim.terminationScratch.result;
   let waited = 0;
-  while (result === null && waited < SAVE_LAB_END_WAIT_TICKS) {
+  while (result === null && waited < SAVE_LAB_END_WAIT_LIMIT_TICKS) {
+    // A run that levelled up waits in `LEVEL_UP` (`R-9.8`), where the termination system does
+    // not run. The lab answers the open screen with `R-9.10`'s skip, as a player could.
+    if (sim.world.progression.levelUpState === "LU_PRESENT") {
+      deliverLevelUpSelection(sim.world.progression, { kind: "skip" });
+    }
     stepSimulation(sim, 1, LAB_NEUTRAL_INPUT);
     driven += 1;
     waited += 1;
