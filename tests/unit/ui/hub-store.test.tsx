@@ -86,13 +86,14 @@ describe("hub store", () => {
 });
 
 describe("hub store meta routes and profile refresh (08 §2.2, R-15.5)", () => {
-  it("opens the Laboratory and Statistics only from the menu, and Back and Esc return to it", () => {
-    for (const screen of ["laboratory", "statistics"] as const) {
+  it("opens Collection, Laboratory and Statistics only from the menu, and Back and Esc return to it", () => {
+    for (const screen of ["collection", "laboratory", "statistics"] as const) {
       const store = createHubStore({ difficulty: "Normal", defaultCreatureId: "emberling" });
       store.getState().play();
       store.getState().bootResolved(PROFILE);
       expect(BACK_TARGET[screen]).toBe("mainMenu");
-      if (screen === "laboratory") store.getState().openLaboratory();
+      if (screen === "collection") store.getState().openCollection();
+      else if (screen === "laboratory") store.getState().openLaboratory();
       else store.getState().openStatistics();
       expect(store.getState().screen).toBe(screen);
       store.getState().back();
@@ -121,4 +122,3 @@ describe("hub store meta routes and profile refresh (08 §2.2, R-15.5)", () => {
     expect(store.getState().profile?.metaLevels.vitality).toBe(1);
   });
 });
-

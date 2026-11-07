@@ -5,8 +5,8 @@
  * no mode chosen) refuses and changes nothing, so a control cannot bypass the rule by being
  * enabled by mistake.
  *
- * The screens are the pre-route pair (`Start`, `Boot`), the hub nodes N1, N2, N3, N5, N6 and
- * N7, and `run`, the node the app owns (N8). The profile read model the meta screens draw
+ * The screens are the pre-route pair (`Start`, `Boot`), the hub nodes N1, N2, N3, N4, N5, N6
+ * and N7, and `run`, the node the app owns (N8). The profile read model the meta screens draw
  * lives here and is refreshed after a purchase and after a run, so the next run starts from the
  * durable levels (`R-18.15`). There is deliberately no sign-in or create-account
  * member (`08` §2.5.1).
@@ -24,6 +24,7 @@ export type ShellScreen =
   | "characterSelect"
   | "modeRegionSelect"
   | "settings"
+  | "collection"
   | "laboratory"
   | "statistics"
   | "run";
@@ -36,6 +37,7 @@ export const BACK_TARGET: Readonly<Record<ShellScreen, ShellScreen | null>> = {
   characterSelect: "mainMenu",
   modeRegionSelect: "characterSelect",
   settings: "mainMenu",
+  collection: "mainMenu",
   laboratory: "mainMenu",
   statistics: "mainMenu",
   run: null,
@@ -79,6 +81,8 @@ export interface HubState {
   openCharacterSelect(): void;
   /** `MainMenu` → `SettingsHub`. */
   openSettings(): void;
+  /** `MainMenu` → `CreatureCollection` (N4). */
+  openCollection(): void;
   /** `MainMenu` → `UpgradeLaboratory` (N5). */
   openLaboratory(): void;
   /** `MainMenu` → `Statistics` (N6). */
@@ -132,6 +136,9 @@ export function createHubStore(seed: HubSeed): HubStore {
     },
     openSettings: () => {
       if (get().screen === "mainMenu") set({ screen: "settings" });
+    },
+    openCollection: () => {
+      if (get().screen === "mainMenu") set({ screen: "collection" });
     },
     openLaboratory: () => {
       if (get().screen === "mainMenu" && get().profile !== null) set({ screen: "laboratory" });

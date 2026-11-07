@@ -19,6 +19,7 @@ export const SCREEN_EDGES: readonly ScreenEdge[] = [
   { from: "boot", to: "mainMenu", trigger: "content and profile loaded" },
   { from: "mainMenu", to: "characterSelect", trigger: "Play" },
   { from: "mainMenu", to: "settings", trigger: "Settings" },
+  { from: "mainMenu", to: "collection", trigger: "Creature Collection" },
   { from: "mainMenu", to: "laboratory", trigger: "Upgrade Laboratory" },
   { from: "mainMenu", to: "statistics", trigger: "Statistics" },
   { from: "characterSelect", to: "modeRegionSelect", trigger: "Select" },
@@ -28,6 +29,7 @@ export const SCREEN_EDGES: readonly ScreenEdge[] = [
   { from: "characterSelect", to: "mainMenu", trigger: "Back" },
   { from: "modeRegionSelect", to: "characterSelect", trigger: "Back" },
   { from: "settings", to: "mainMenu", trigger: "Back" },
+  { from: "collection", to: "mainMenu", trigger: "Back" },
   { from: "laboratory", to: "mainMenu", trigger: "Back" },
   { from: "statistics", to: "mainMenu", trigger: "Back" },
 ];

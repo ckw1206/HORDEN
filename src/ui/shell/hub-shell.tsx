@@ -12,6 +12,8 @@ import type { HubPort, RunSetup } from "@/core/contracts";
 import {
   buildCreatureCards,
   CharacterSelectView,
+  COLLECTION_CSS,
+  CreatureCollectionView,
   HUB_CSS,
   LAB_CSS,
   MainMenu,
@@ -79,6 +81,7 @@ export function HubScreens({
         <MainMenu
           essenceBalance={state.essenceBalance}
           onPlay={state.openCharacterSelect}
+          onCollection={state.openCollection}
           onLaboratory={state.openLaboratory}
           onStatistics={state.openStatistics}
           onSettings={state.openSettings}
@@ -117,6 +120,9 @@ export function HubScreens({
       {state.screen === "settings" ? (
         <SettingsScreen settings={{ store: settingsStore, port }} onBack={state.back} />
       ) : null}
+      {state.screen === "collection" ? (
+        <CreatureCollectionView cards={cards} onBack={state.back} />
+      ) : null}
       {state.screen === "laboratory" && state.profile !== null ? (
         <UpgradeLaboratory port={port} profile={state.profile} onBack={state.back} />
       ) : null}
@@ -149,7 +155,7 @@ export function HubShell(props: HubShellProps) {
         if (handleShellKey(event.key, props.store)) event.preventDefault();
       }}
     >
-      <style>{RUN_UI_CSS + SETTINGS_CSS + HUB_CSS + LAB_CSS}</style>
+      <style>{RUN_UI_CSS + SETTINGS_CSS + HUB_CSS + COLLECTION_CSS + LAB_CSS}</style>
       <HubScreens {...props} state={state} regions={regions} />
     </div>
   );
