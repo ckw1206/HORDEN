@@ -287,10 +287,11 @@ describe("11 §5.1 / R-15.8: the creature record", () => {
     expect(store.get("nobody")).toBeUndefined();
   });
 
-  it("the production registry holds the creature store, empty until the records land", () => {
-    expect(CHARACTER_DEFS).toHaveLength(0);
+  it("the production registry holds the creature store and misses an unknown id", () => {
+    expect(CHARACTER_DEFS).toHaveLength(3);
     const registry = loadContent();
-    const miss = registry.lookup<CharacterDef>(CREATURE_STORE_KIND, "emberling");
+    expect(registry.lookup<CharacterDef>(CREATURE_STORE_KIND, "emberling").found).toBe(true);
+    const miss = registry.lookup<CharacterDef>(CREATURE_STORE_KIND, "nobody");
     expect(miss.found).toBe(false);
     if (!miss.found) expect(miss.error.kind).toBe(CREATURE_STORE_KIND);
   });

@@ -12,11 +12,10 @@
  *   (`R-10.4`) — read when an offer screen is built.
  *
  * **The base is empty and that is deliberate.** `05` §5.3 step 1 supplies the
- * base from the creature record (`R-15.8`); that record type does not exist yet
- * (`04` §11B lists it outstanding), so this helper folds over an empty base and
- * the in-run modifier list only. `R-15.8`'s creature base is therefore absent,
- * not invented (`AGENTS.md` §5). When the creature base lands, it is passed here;
- * no caller changes.
+ * base from the creature record (`R-15.8`). The three MVP records carry no stat
+ * modifiers and the reference health and move speed (`D-91`), so their base adds
+ * nothing to any pool and this helper folds over an empty base and the in-run
+ * modifier list only. A record with `statModifiers` would pass its base here.
  *
  * Determinism (`AGENTS.md` §4): `recomputeStatBlock` folds modifiers in
  * ascending `id` order over the run's array — no `Map`/`Set`, no key order, no
@@ -43,9 +42,9 @@ import type { Element } from "@/core/content-enums";
 import type { RunProgression } from "./run-progression";
 
 /**
- * The empty creature base (`R-15.8` not yet landed). A named constant rather
- * than an inline literal so the one place the base would be supplied is obvious
- * when the creature record arrives.
+ * The empty creature base (every MVP record's `statModifiers` is empty, `D-91`). A named
+ * constant rather than an inline literal so the one place a record's base would be
+ * supplied is obvious.
  */
 const EMPTY_BASE: StatBase = Object.freeze({});
 
