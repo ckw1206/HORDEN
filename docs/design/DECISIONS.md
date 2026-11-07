@@ -985,3 +985,31 @@
 - **Decision:** the `@P2` spec asserts the region name (H4), the wave strip (H11), the dash pips (H14), the ability bar (H6) and the run-currency row (H8) on the HUD, and makes no objective assertion. An assertion on a line that is blank by design could only pass by asserting absence, which proves nothing about H5.
 - **Why:** asserting the objective needs an owner decision on its composer (`08` Deferred item 3) and the H5 row built from it. Both are product work the gate cannot do without inventing objective text.
 - **Reversal:** once `08` Deferred item 3 is decided and H5 renders a non-blank objective, add an assertion in the flow case, next to the region-name assertion, that the objective line is visible and non-empty.
+
+## D-410 — A run's `metaStats` is built in `createRunSim` from the levels the lifecycle froze at start
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** `RunBuildOptions.metaLevels` carries the profile's durable levels and `createRunSim` sets `RunConfig.metaStats = metaStatsFromLevels(levels)` (`R-15.13`); absent levels build the all-zero record. `RunLifecycle.start(setup, ownedCreatureIds, metaLevels)` stores the levels with the rest of the start configuration, so a Retry rebuilds from the same levels, and the controller passes the hub profile's `metaLevels` at Begin run. `src/app/run/run-lifecycle.ts` takes this plumbing edit though the L-L write scope lists only `create-run-sim.ts` in `app/run`: the levels cannot reach `createRunSim` otherwise. Dev labs and the fixture loader build their own sims and keep `metaStats: {}`.
+- **Why:** `R-18.15` makes `metaStats` a run constant read once at start; the lifecycle already owns the per-route start configuration, and `createRunSim` is where `RunConfig` is assembled.
+- **Reversal:** compute the record in the controller and pass `metaStats` through `RunBuildOptions` instead of levels.
+
+## D-411 — The hub store holds the profile read model; a committed purchase refreshes it through the port
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** `HubState.profile` is the `ProfileReadModel` as last read (`null` before Boot). `bootResolved`, `returnToMainMenu` and the new `profileRefreshed` set it, together with the `ownedCreatureIds` and `essenceBalance` mirrors the existing screens read. `HubPortDeps.onProfileChanged` is called with the read model of the committed document after every `ok` purchase, and the controller binds it to `profileRefreshed`. The Laboratory and Statistics draw from `state.profile`; the next run reads its levels from the same field. A refused purchase calls nothing. `openLaboratory` and `openStatistics` refuse until a profile exists.
+- **Why:** `08` §4.6 has the screen re-read `readProfile()` after a purchase; the hub also needs the new levels for the next run, and the app layer can do both without the screen knowing the store.
+- **Reversal:** have the Laboratory report a refreshed profile through an `onProfile` prop and drop `onProfileChanged`.
+
+## D-412 — The three meta screens open from the main menu only
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** `collection`, `laboratory` and `statistics` are `ShellScreen` members, each opened from `mainMenu` by its own store action and left by Back or Esc to `mainMenu` (`BACK_TARGET`). The `08` §2.1 row N4 also lists `Statistics` as a source of `CreatureCollection`; no such edge ships, because the Statistics screen (`08` §4.4) has no control that opens it and `08` §2.4 allows no dead control. `SCREEN_EDGES` lists the six new edges.
+- **Why:** the no-dead-ends rule (`08` §2.3) holds with the menu as the single source; an extra edge would need a control `08` §4.4 does not describe.
+- **Reversal:** add a Collection control to `StatisticsScreen`, an edge in `SCREEN_EDGES` and a `BACK_TARGET` of `statistics` for `collection`; amend `08` §2.1 and §4.4 with it. Until then `08` §2.1's "Reached from" cell for N4 is wider than the build.
+
+## D-413 — Menu order and copy of the meta row
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** the menu lists Play, Creature Collection, Upgrade Laboratory, Statistics, Settings, in that order, with `08` §4.1's button names as the label text. The labels are constants in `ui/hub/main-menu.tsx` (not `HUB_STRINGS`, which L-H owns). The Collection, Laboratory and Statistics screens' stylesheets (`COLLECTION_CSS`, `LAB_CSS`) are appended after `HUB_CSS` in the shell's `<style>`.
+- **Why:** `08` §4.1 gives the names and the meta-row order but no copy module.
+- **Reversal:** move the constants into `HUB_STRINGS`.
