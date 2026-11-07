@@ -181,7 +181,7 @@ describe("melee_arc — bramble_sweep (R-5.6 directional, R-5.12)", () => {
     expect(hit.has(tooFar)).toBe(false);
   });
 
-  it("deals the authored damage and knocks the unit back along the sweep (R-3.12)", () => {
+  it("deals the authored damage and knocks the unit back along the sweep", () => {
     const h = newHarness();
     const front = spawnDummy(h.sim, 0, 2);
     const velocity = h.sim.world.stores.byName.get("Velocity") as {
