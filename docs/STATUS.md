@@ -1,80 +1,55 @@
 # HORDEN status
 
-Overwritten each session (`AGENTS.md` §2). **Measured 2026-11-07 on the integration branch**;
-"review" = measured by the 2026-11-07 review, not re-run.
+Overwritten each session (`AGENTS.md` §2). Measured 2026-11-07 on `dev` at the pause for the
+machine move. Where work lives and what is left in detail: `docs/HANDOFF.md`.
 
 ## Where the ladder stands
 
-M0 and M1 DONE; M2 DONE (headless), feel captures not taken; M3 Complete-sim, owner-accepted; M4 DONE
-(headless); M5 BLOCKED-AND-DOCUMENTED; M6 and **M7 (first playable) PARTIAL**; M7.5 DONE (headless);
-M8 Complete-sim, owner-accepted 2026-11-05; M8.1 DONE; M8.2 (run and results UI) scoped, no code landed. Per-milestone gates: `15-roadmap.md` §3, §5.
-**There is no playable game.** Next: the owner confirms the proposed P1–P3 below.
+The owner's milestone list replaced the old M-ladder for the remaining work (`15-roadmap.md` §12).
 
-## Works today
+| Milestone | Status |
+|---|---|
+| P1 walk, fight, level, die (full window) | complete-sim and browser-gated; owner playtest pending |
+| P1.5 procedural models, demon escalation, round events, round-end choice | complete; two review rounds closed; owner playtest pending |
+| P2 a whole run | implemented on `dev`; `@P2` browser gate unfinished (branch `p2-t13`); review round not run — **complete-sim / unverified-render** |
+| P3 meta loop, feel, performance | in progress on `p3-int` / `p3-ll` / `p3-lm`; not on `dev` |
 
-- Headless deterministic sim; Classic and Survival runs reach a terminal `RunResult` in
-  `tests/headless/**`. `pnpm run test:determinism`: 10 files / 62 tests pass (measured).
-- Layer rules enforced by eslint-boundaries + dependency-cruiser, tested both directions (review).
-- Save service on IndexedDB (`src/services/save/**`): envelope, digest, migration 1.0 → 1.1,
-  quarantine. Survives a reload in the dev save lab; `@M8` browser specs pass (review). Profile and
-  settings writes are refused from service start until a load that read the record installs, and
-  after an F1 read failure, F4, F5 or an F2 with an unreadable backup, until a later load reads it
-  (`12` §6.4, §7.3, §9.3). A backup promote copies only an intact record (`12` §9.2).
-- Kills grant XP orbs, Essence and level-ups from the dying enemy's record (R-5.14, R-9.1, R-9.3);
-  Shock amplifies every defender and arcs (R-8.7, R-8.3); mid-drain damage carries (R-18.6).
-- Dev-only surfaces (absent from the production bundle): `?debug=1` overlay, `?feel=1&lab=damage`
-  and `lab=status` labs, `?save=1` save lab (review). `lab=fight` and `lab=stress` boot and step
-  headless (`tests/unit/app/fight-lab.test.ts`); not yet seen in a browser.
-- Measured: typecheck, lint, Vitest 3037/3037, determinism, Playwright 11/11, feel 2/2, build.
+## Works today (on `dev`)
 
-## Does not work
+- Main menu and hub (start screen, creature select, settings panel), run, pause menu, results with
+  the nine-way Essence split, settle into the save profile.
+- Three creatures differing by starter ability and ultimate; eight abilities with all seven
+  delivery kinds, ultimates and upgrade tracks.
+- Custom player kinematics (jump, dash with charges and i-frames, swept AABB against obstacles);
+  no physics engine (R-2.9 amendment, D-90).
+- Three Classic regions with bosses (moves deal damage, slide along obstacles, enrage), portal,
+  final boss and a Classic victory; Survival mode with its boss clock.
+- Procedural cel-shaded models with LOD, round banner, round events, round-end choice.
+- Deterministic sim with the R-16.5 hash (difficulty, reduce motion, creature tags folded in);
+  golden replays.
+- Headless whole-run bot: wins Classic on Normal with seed 12 (and 4); dies on seeds 1–3.
+- Measured at the pause, on `dev`: `pnpm run typecheck` exit 0; `pnpm run lint` exit 0;
+  `pnpm run test` 4420/4427 before the golden re-record; after re-recording `golden.bin` and
+  `rich.bin` for the R-16.5 difficulty fold, `pnpm run test:determinism` 122/125 — the three red
+  tests are listed below.
 
-- **No player input:** no keyboard, pointer or gamepad handler anywhere in `src/`.
-- **Production build is a blank canvas** (`src/app/main.tsx` mounts only the canvas shell).
-- **`src/ui` is debug-only:** no menus, HUD, level-up overlay or results screen. Kills open level-up
-  screens and nothing in `src/` calls `deliverLevelUpSelection`, so a run waits there forever
-  (headless tests answer through the harness's `answerLevelUps`).
-- **Interim raw-WebGL2 renderer** (`src/render/game/`), mounted only by a test; three.js in P1.
-- **Meta upgrades are inert:** every caller passes `metaStats: {}`; no essence ledger; region-clear,
-  completion and Survival Essence are dropped (`src/sim/systems/stage-system.ts`).
-- **Not wired:** `enrageSpeedMult()` (R-12.7; bosses have no movement code); R-18.2 input edges; R-18.5;
-  the orb soft cap (`13` §3 row 7): past 768 live orbs XP is dropped (measured peak 28).
-- **Smaller:** damage instances are not pooled; `positionOf` allocates per kill; the R-16.5 hash
-  omits `queues`, which now carry R-18.6 damage; 5 player lookups use a bare slot index (fine while
-  it holds slot 0); `no-handle-number-cast` matches one spelling only; no audio module.
+## Does not work / not evidenced
 
-## Design gaps found by the review (owner decisions)
+- **Three red determinism tests on `dev`** (first job on the next machine):
+  `rich-replay` "reaches combat, spawning, XP, a level-up and a boss" — with the difficulty folded
+  into the hash seed the rich scenario's run changes and the player dies before the boss (phase
+  `RUN_RESULTS`, expected `RUN_ACTIVE`): retune `tests/determinism/rich-scenario.ts`, then
+  `WRITE_RICH=1` re-record. `lab-recording` damage and status: re-record the M2 lab JSONs with
+  `FEEL_EVIDENCE_DIR=tests/fixtures/evidence pnpm feel --lab damage` (and `--lab status`), which
+  needs a headless Chromium.
+- No `@P2` browser gate run; P2 user flow not evidenced in a browser on this commit.
+- P2 review round not run; P2 review items queued in `docs/HANDOFF.md` §3.
+- P3 meta loop (Laboratory purchases, Statistics, Collection, meta stat pool) is not on `dev`.
+- No audio (volume sliders disabled "not in this phase").
+- Bot dies to the Guardian on most seeds; no owner balance pass yet.
 
-- **B2: jump, dash, dash i-frames and player physics (`R-2.9`, `R-3.5`–`R-3.9`) are MVP (init
-  brief §20.1) but assigned to no milestone.** Proposed for P2.
-- Creature identity: no `R-15.8` creature records or passive traits; only one evolution exists.
-- Standard-ability count: `R-10.15` excludes starters, `04` and its test count them (pool 3 short).
-- Boss HP under the compound difficulty scalar (`R-11.5` × `R-12.11`) suspected far too high.
-- Confirm `D-17` (Survival's region 0 reads as region 1 for R-9.1 XP). Boss XP: R-9.1 lists it,
-  R-12.13 omits it, none drops. R-8.3's arc "nearest enemy" does not say whose enemy.
+## Open questions for the owner
 
-## Open questions (folded from the deleted `OPEN-QUESTIONS.md`)
-
-- Q-2: can `R-10.13`'s tags express three elemental identities? Q-3: should `01` mint clause IDs
-  for `R-1.11` (a)/(b)/(c)? (`01`)
-- Q-4/Q-5: does a selected skin persist (`12` field?), and are skins/equipment stat-bearing? (owner)
-- Q-6: is artifact existence a machine-checkable precondition of done for capture-only gates? (owner)
-- Q-10: who owns the i18n layer the owner asked for? (unassigned)
-- Q-11: post-MVP backend shutdown, hosting, registry, domain/TLS (`17` E8–E11; owner, live-system)
-- Q-12: `14` §15.5 vs `15` §11.5 on M7's artifacts, and when the reload scenario runs (`15`)
-- Q-13/Q-14: the transcendental ban (`AGENTS.md` §4, charter §6.3) vs `R-16.6`; the `Array.sort` ban has no `R-*` ID
-- Q-17: may a shipped build carry any dev surface? (owner)
-- `08` §11.2 item 14 (final arrangement of the C1–C6 strings) and `09` §4.3's boot-error contract
-  (owner; carried from the M8.2 handoff).
-
-## Proposed next milestones (proposed, owner to confirm)
-
-Full text: `15-roadmap.md` §12. Each is gated by Playwright on the production build.
-
-- **P1 Walk, fight, level, die:** composition root, input service, three.js renderer, React HUD and
-  level-up overlay, death → results → restart; a "world changes" liveness test.
-- **P2 A whole run:** menus, character/mode select, Classic regions 1→3 with bosses, Survival to its
-  first boss, results with Essence via the save service; jump, dash, i-frames (B2), Rapier decided.
-- **P3 Meta loop, feel and performance:** permanent-upgrade and unlock screens with `metaStats`
-  wired, tuning from play sessions, budgets measured on target hardware.
-- M8.2's scope overlaps P1 and P2; whether it folds into them is the owner's call.
+- Review the delegated decisions in `docs/design/DECISIONS.md` ("decided by coordinator under owner
+  delegation 2026-11-07").
+- Playtests and the M8 verdict; GPU frame timings via the P3 command in `docs/HANDOFF.md` §2.
