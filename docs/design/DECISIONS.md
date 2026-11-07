@@ -826,7 +826,7 @@
 ## D-404 — The gate's saved-before artifact records the first launch's absent profile record
 
 - **Date:** 2026-11-08 (decided by coordinator under owner delegation 2026-11-08).
-- **Measured:** `12` §7.1's F1 treats an absent record as a first launch and writes nothing — "nothing quarantined, nothing written"; measured in the gate, the `profile` store's `local` key returns nothing at all before the first Keep, and the committed value is the §4 text envelope whose payload is the profile document.
+- **Measured:** `12` §7.1's F1 treats an absent record as a first launch and writes nothing: an absent record is neither quarantined nor replaced with a written one; measured in the gate, the `profile` store's `local` key returns nothing at all before the first Keep, and the committed value is the §4 text envelope whose payload is the profile document.
 - **Decision:** `P2-saved-before.json` records the absence (`{"absent": true}`) and the spec asserts the record is absent before Keep and equals the earned figure after it, instead of asserting a stored zero-balance record.
 - **Why:** asserting a record with balance zero would demand an eager first-launch write the rulebook's F1 path deliberately does not make; the absence proves the same vacuity control more strongly — before Keep there is no balance to satisfy the reload check — and the after-Keep equality still pins the credit to Keep alone.
 - **Reversal:** if a future rule ever mandates a first-launch write-back, assert the zero-balance record instead; the artifact shape then reverts to the stored payload.
