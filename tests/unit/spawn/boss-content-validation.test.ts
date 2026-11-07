@@ -48,6 +48,8 @@ function legalBoss(): BossDef {
     arenaId: "arena_test",
     baseMaxHealth: 100,
     baseDamage: 5,
+    moveSpeedMps: 3,
+    addsEnemyDefId: "basic_crawler",
     capsule: { radius: 1, height: 2 },
     element: "Earth",
     cc: "boss",

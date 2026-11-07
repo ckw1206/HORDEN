@@ -332,20 +332,20 @@ describe("R-12.7 — enrage is a flag, not a state", () => {
 });
 
 describe("R-12.11 — boss scaling", () => {
-  it("health scales by 1 + BOSS_HEALTH_SCALE_COEF*(D-1), damage by D", async () => {
+  it("health scales by 1 + BOSS_HEALTH_SCALE_COEF*(D-1), damage by 1 + BOSS_DAMAGE_SCALE_COEF*(D-1)", async () => {
     const { bossHealthMult, bossDamageMult, scaleBossStats } = await import("@/sim/boss");
     // At D = 1 nothing is scaled — the property that makes it safe unconditionally.
     expect(bossHealthMult(1)).toBe(1);
     expect(bossDamageMult(1)).toBe(1);
-    // At D = 3, health is 1 + 0.5*2 = 2, damage is the full 3.
+    // At D = 3, health is 1 + 0.5*2 = 2 and damage is 1 + 0.35*2 = 1.7 (D-93).
     expect(bossHealthMult(3)).toBe(2);
-    expect(bossDamageMult(3)).toBe(3);
-    // Health must scale strictly more slowly than damage (06 §8.2).
-    expect(bossHealthMult(3)).toBeLessThan(bossDamageMult(3));
+    expect(bossDamageMult(3)).toBeCloseTo(1.7, 12);
+    // The damage factor is not the bare D.
+    expect(bossDamageMult(3)).not.toBe(3);
 
     const scaled = scaleBossStats(1000, 10, 3);
     expect(scaled.maxHealth).toBe(2000);
-    expect(scaled.damage).toBe(30);
+    expect(scaled.damage).toBeCloseTo(17, 10);
   });
 });
 

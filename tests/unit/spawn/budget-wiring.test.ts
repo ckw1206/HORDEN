@@ -9,6 +9,7 @@ import { SpawnSystem } from "@/sim/systems/spawn-system";
 import { setInvulnerable } from "@/sim/combat";
 import { healthStoreFor } from "@/sim/systems/health-system";
 import { playerHandleOf } from "@/sim/player";
+import { bossEncountersFor } from "@/sim/boss";
 import { canSpawnUnderConcurrencyCap, createSpawnDirectorState } from "@/sim/spawn";
 import {
   MAX_ENEMIES_ALIVE,
@@ -365,7 +366,11 @@ describe("R-11.13 the clamp bound holds in a live tick (R-11.14 is NOT exercised
     const iterator = store.slots()[Symbol.iterator]();
     let alive = 0;
     while (!iterator.next().done) alive += 1;
-    expect(alive).toBe(MAX_ENEMIES_ALIVE);
+    // R-11.14 counts non-boss enemies. By tick 10800 Survival's first periodic boss
+    // is live and holds an `Enemy` row, so it is subtracted (D-132).
+    const bosses = bossEncountersFor(sim.world).length;
+    expect(alive).toBeGreaterThanOrEqual(MAX_ENEMIES_ALIVE);
+    expect(alive - bosses).toBeLessThanOrEqual(MAX_ENEMIES_ALIVE);
 
     // And the guard predicates still draw the boundary where the rule puts it.
     expect(canSpawnUnderConcurrencyCap(MAX_ENEMIES_ALIVE)).toBe(false);

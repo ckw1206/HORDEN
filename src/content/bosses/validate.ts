@@ -243,6 +243,27 @@ export function validateBoss(file: string, def: BossDef): readonly BossContentIs
     });
   }
 
+  // R-12.7 — enrage multiplies the move speed, so the base must be a positive,
+  // finite speed for the multiplication to mean anything.
+  if (!(def.moveSpeedMps > 0) || !Number.isFinite(def.moveSpeedMps)) {
+    issues.push({
+      file,
+      field: "moveSpeedMps",
+      ruleId: "R-12.7",
+      message: `boss "${def.id}" declares moveSpeedMps ${def.moveSpeedMps} — R-12.7's enrage speed multiplier needs a positive finite base speed.`,
+    });
+  }
+
+  // R-12.12 / R-12.8 — summons and rift emissions realise this archetype.
+  if (def.addsEnemyDefId.length === 0) {
+    issues.push({
+      file,
+      field: "addsEnemyDefId",
+      ruleId: "R-12.12",
+      message: `boss "${def.id}" names no add archetype — its summons and rift emissions would have nothing to realise.`,
+    });
+  }
+
   // R-12.10 — the CC profile and the cap are the boss's R-12.10 windows.
   if (def.cc !== "boss") {
     issues.push({

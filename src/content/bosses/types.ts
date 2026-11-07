@@ -255,6 +255,17 @@ export interface BossDef {
   readonly baseMaxHealth: number;
   /** Base damage before `R-12.11` scaling. */
   readonly baseDamage: number;
+  /**
+   * Base ground speed in metres per second, before `R-12.7`'s enrage multiplier.
+   * The rulebook gives bosses a speed multiplier but no base speed, so the base is
+   * authored per record (`DECISIONS.md` D-130).
+   */
+  readonly moveSpeedMps: number;
+  /**
+   * The enemy archetype this boss's summons and rift emissions realise, unless a
+   * mechanic names its own (`R-12.8`: "basic enemies"). An `EnemyDefId` string.
+   */
+  readonly addsEnemyDefId: string;
   /** The collision capsule, in metres (`R-2.7`). */
   readonly capsule: { readonly radius: number; readonly height: number };
   /** The boss's element (`R-6.6`). */

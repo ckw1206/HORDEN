@@ -239,6 +239,7 @@ function surfaceFor(scratch: MovementScratch, region: RegionDef): MovementScratc
       minY: aabb.minY,
       maxY: aabb.maxY,
       isRamp: platform.isRamp,
+      riseAxis: platform.riseAxis,
     });
   }
   scratch.surfaceRegionId = region.id;

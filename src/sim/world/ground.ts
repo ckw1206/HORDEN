@@ -12,14 +12,12 @@
  *
  * **Ramps.** A ramp is a platform with `isRamp = true` whose walkable face is a
  * slope between a low edge and a high edge (`07` §4.1). The slope is resolved by
- * **linear interpolation across the ramp's footprint**. Which axis the ramp rises
- * along is not stated by a rule, so this module fixes the minimal reversible
- * choice (`AGENTS.md` §8) and makes it explicit rather than implicit: **the ramp
- * rises along its longer XZ axis**, and therefore always interpolates from the
- * *lower* edge to the *higher* edge whichever way the author wound the box. The
- * choice is recorded here because it is observable behaviour, and it is
- * deliberately the one that cannot produce a divide-by-zero footprint (the longer
- * axis always has non-zero extent in any AABB a validator admits).
+ * **linear interpolation across the ramp's footprint**, toward the direction the
+ * ramp's `riseAxis` names (`+x`, `-x`, `+z`, `-z`; `DECISIONS.md` D-133): the
+ * height is `minY` on the opposite edge and `maxY` on that one. A volume with no
+ * `riseAxis` (a hand-built fixture) falls back to rising toward the maximum face
+ * of its longer XZ axis, which cannot divide by zero for any AABB a validator
+ * admits; authored regions always name the direction.
  *
  * **Determinism (`AGENTS.md` §4, R-16.6).** Plain float comparisons and one
  * division; it reads no unseeded-entropy or wall-clock source, applies no
@@ -61,6 +59,11 @@ export interface ElevationVolume {
   readonly maxY: number;
   /** True when the walkable face is a slope rather than a flat top (`07` §2.4). */
   readonly isRamp: boolean;
+  /**
+   * The direction a ramp rises toward (D-133). Structurally the `content/maps`
+   * `RiseAxis`; absent on a flat platform.
+   */
+  readonly riseAxis?: "+x" | "-x" | "+z" | "-z" | undefined;
 }
 
 /**
@@ -91,23 +94,32 @@ function coversXZ(volume: ElevationVolume, x: number, z: number): boolean {
  * The walkable height of a ramp at `(x,z)`, by linear interpolation across the
  * ramp's footprint (`07` §4.1).
  *
- * **Axis choice.** The ramp rises along its longer XZ axis, from the low edge to
- * the high edge. On a square footprint the tie is broken to the **X** axis, so the
- * result is total and identical on every run rather than dependent on a comparison
- * order. `t` is the normalised position along that axis; the height is
- * `minY + t × (maxY - minY)`.
+ * **Axis choice.** The ramp rises toward its `riseAxis` (D-133); `t` is the
+ * normalised position along that axis, measured from the opposite edge, and the
+ * height is `minY + t × (maxY - minY)`. With no `riseAxis` it rises along its longer
+ * XZ axis toward the maximum face (a tie goes to X), so the result is total and
+ * identical on every run.
  *
  * The denominator can only be zero if a caller passes a degenerate footprint,
  * which `07` §3.2's generator rejects; the guard returns the low edge rather than
  * producing `NaN`/`Infinity`, so a malformed record cannot poison simulation state.
  */
 function rampHeightAt(volume: ElevationVolume, x: number, z: number): number {
-  const spanX = volume.maxX - volume.minX;
-  const spanZ = volume.maxZ - volume.minZ;
-  const alongX = spanX >= spanZ;
-  const span = alongX ? spanX : spanZ;
+  const axis = volume.riseAxis;
+  let alongX: boolean;
+  let reversed: boolean;
+  if (axis !== undefined) {
+    alongX = axis === "+x" || axis === "-x";
+    reversed = axis === "-x" || axis === "-z";
+  } else {
+    alongX = volume.maxX - volume.minX >= volume.maxZ - volume.minZ;
+    reversed = false;
+  }
+  const span = alongX ? volume.maxX - volume.minX : volume.maxZ - volume.minZ;
   if (!(span > 0)) return volume.minY;
-  const t = ((alongX ? x : z) - (alongX ? volume.minX : volume.minZ)) / span;
+  const from = alongX ? volume.minX : volume.minZ;
+  const along = ((alongX ? x : z) - from) / span;
+  const t = reversed ? 1 - along : along;
   const clamped = t < 0 ? 0 : t > 1 ? 1 : t;
   return volume.minY + clamped * (volume.maxY - volume.minY);
 }

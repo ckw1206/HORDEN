@@ -244,6 +244,8 @@ export const guardianRootbeast: BossDef = {
   // multiplied at encounter start by R-12.11's scalar, never at author time.
   baseMaxHealth: 2400,
   baseDamage: 26,
+  moveSpeedMps: 3.2,
+  addsEnemyDefId: "basic_crawler",
   capsule: { radius: 1.6, height: 3.4 },
   element: "Earth",
   // R-12.10's boss windows: Freeze/Slow immune, Shock/Vulnerability halved.

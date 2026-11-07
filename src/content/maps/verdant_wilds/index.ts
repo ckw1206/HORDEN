@@ -33,6 +33,7 @@ export type {
   Bounds,
   Aabb,
   PlatformDef,
+  RiseAxis,
   ObstacleDef,
   Volume,
   BossArenaDef,

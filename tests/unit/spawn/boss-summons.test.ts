@@ -91,6 +91,7 @@ function simFor(def: BossDef): { sim: Sim; encounter: BossEncounter } {
   const world = {
     tick: 0,
     run: { phase: "RUN_ACTIVE", runTimeS: 0, outcome: null, runSeed: 1, regionIndex: 0 },
+    progression: { playerX: 0, playerY: 0, playerZ: 0 },
     stores: { byName: new Map<string, unknown>([["Boss", new BossStore()]]) },
     rng: { STREAM_SIM: { nextU32: () => 1, nextFloat: () => 0.5 } },
     handles: {

@@ -221,6 +221,8 @@ export const finalbossRootheart: BossDef = {
   arenaId: "arena_rootheart_sanctum",
   baseMaxHealth: 4200,
   baseDamage: 34,
+  moveSpeedMps: 3.6,
+  addsEnemyDefId: "basic_crawler",
   capsule: { radius: 2.0, height: 4.2 },
   element: "Shadow",
   cc: "boss",

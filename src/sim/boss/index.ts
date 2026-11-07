@@ -65,7 +65,12 @@ export type { BossDamageProfile, BossFsmStateLike } from "./boss-damage-rules";
 export { applyBossDamagePolicy, recordBossDamage } from "./boss-target-damage";
 export type { BossTargetEncounter, BossTargetInstance } from "./boss-target-damage";
 
-export { bossDamageMult, bossHealthMult, scaleBossStats } from "./boss-scaling";
+export { bossDamageMult, bossHealthMult, damageMultWith, scaleBossStats } from "./boss-scaling";
+export { appendAddRequests } from "./boss-adds";
+export type { AddRequestBuffer } from "./boss-adds";
+export { realiseAdds, resolveEruption } from "./boss-effects";
+export { bossStepMetres, canBossWalk, stepBossMovement, stopDistanceFor } from "./boss-movement";
+export type { BossTransformView } from "./boss-movement";
 export type { ScaledBossStats } from "./boss-scaling";
 
 export {

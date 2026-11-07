@@ -59,7 +59,9 @@ export {
   BOSS_DEBUFF_MULT,
   BOSS_DAMAGE_CAP_PER_HIT,
   BOSS_HEALTH_SCALE_COEF,
+  BOSS_DAMAGE_SCALE_COEF,
   BOSS_SUMMON_CAP,
+  BOSS_ADD_RING_M,
 } from "./constants";
 
 export { validateBoss, validateBossCatalog, assertValidBossCatalog } from "./validate";
