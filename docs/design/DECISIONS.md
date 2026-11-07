@@ -787,6 +787,14 @@
 - **Decision:** on a death tick the surplus over the deaths' declared XP counts as shard XP only when it equals a whole shard amount seen on a death-free tick. A kill that drops the wrong amount leaves its surplus in the equation, so the assertion still fails for it.
 - **Reversal:** none needed.
 
+## D-285 — The browser gate proves the P2 flow and surfaces; the headless bot gate proves the full Classic victory
+
+- **Date:** 2026-11-08 (decided by coordinator under owner delegation 2026-11-08).
+- **Measured:** a full Classic victory takes about 18 real minutes — the bot's winning run (seed 12, D-276) ends near tick 67,000 at 60 ticks/s (`tests/headless/p2-classic-victory.test.ts`), and the browser gate runs in real time.
+- **Decision:** the P2 exit gate is split. The headless bot gate (`tests/headless/p2-classic-victory.test.ts`) proves the full Classic victory: `victory`, the unlocks it earns and the ledger totals, on the pinned seed. The browser gate (`tests/browser/p2-gate.spec.ts`, `@P2`) proves the flow and the surfaces the headless gate cannot see: the hub path Start → Boot → Main menu → Character select → Mode select → Begin run; the HUD's region name, wave strip, dash pips and ability bar; a jump that changes the drawn player height and a dash that outruns a walk of equal duration, each with its paused no-change control (`R-14.5`); pause, settings persistence and the exit → results → keep-progress save flow with the balance surviving a reload; a second Classic run that is not kept; and a Survival run on Normal to the first periodic boss's bar (`15` §12 P2 goal: "…to the final boss **or** a Survival run to its first periodic boss").
+- **Why:** `15` §12 P2 item 3 runs the spec in real time and forbids changing the sim rate or a constant (§11.7 rule 4, D-94 G11). Driving the whole Classic run in the browser would be one ~18-minute test re-running, at browser cost and with browser flake, exactly what the headless gate already proves on the same seed; the split spends the browser minutes on the DOM, hub, save surfaces and GPU uploads instead, which nothing else evidences.
+- **Reversal:** `15` §12 P2 item 3 also allows `page.clock`; if that path is ever taken, the victory can re-enter the browser gate without real-time cost. Until then the headless victory gate stays as the victory proof and must not be weakened.
+
 ## D-401 — The hash-locked replay fixtures are re-recorded for the difficulty fold, and the rich scenario records the campaign cycle's survivable window
 
 - **Date:** 2026-11-08 (decided by coordinator under owner delegation 2026-11-08).
