@@ -80,18 +80,19 @@ export function metaStatsFromLevels(
 }
 
 /**
- * Freeze `metaStats` into the run's {@link ResolvedMetaStats}. A key left out reads as zero; a
+ * Freeze `metaStats` into the run's {@link ResolvedMetaStats}. An absent record (a config built without one) or a key left out reads as zero; a
  * non-finite or negative value reads as zero. The values are taken as given, already clamped by
  * {@link metaStatsFromLevels} (`R-15.13`).
  */
-export function resolveMetaStats(metaStats: MetaStats): ResolvedMetaStats {
+export function resolveMetaStats(metaStats: MetaStats | undefined): ResolvedMetaStats {
   const read = (value: number | undefined): number =>
     value === undefined || !Number.isFinite(value) || value < 0 ? 0 : value;
-  const maxHealthPct = read(metaStats.maxHealthPct);
-  const damagePct = read(metaStats.damagePct);
-  const moveSpeedPct = read(metaStats.moveSpeedPct);
-  const critChance = read(metaStats.critChance);
-  const healingEffectivenessPct = read(metaStats.healingEffectivenessPct);
+  const m = metaStats ?? {};
+  const maxHealthPct = read(m.maxHealthPct);
+  const damagePct = read(m.damagePct);
+  const moveSpeedPct = read(m.moveSpeedPct);
+  const critChance = read(m.critChance);
+  const healingEffectivenessPct = read(m.healingEffectivenessPct);
   const vector = Object.freeze([
     maxHealthPct,
     damagePct,

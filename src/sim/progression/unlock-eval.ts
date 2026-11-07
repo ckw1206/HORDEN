@@ -45,10 +45,12 @@ export function evaluateUnlocks(
     if (ownedCreatureIds.includes(def.creatureId)) continue;
     const trigger = def.trigger;
     let met = false;
-    if (trigger.kind === "bossDefeat") {
+    // The payload test (`in`) selects the trigger arm; `UnlockTrigger` is a closed union whose
+    // arms each carry a distinct field (`05` §10.2).
+    if ("bossId" in trigger) {
       const tier = bossTierOf(trigger.bossId);
       met = tier !== undefined && (input.killsByTier[tier] ?? 0) > 0;
-    } else if (trigger.kind === "stageCompletion") {
+    } else if ("mode" in trigger) {
       met = input.mode === trigger.mode && input.outcome === "victory";
     }
     if (met) earned.push(def.creatureId);
