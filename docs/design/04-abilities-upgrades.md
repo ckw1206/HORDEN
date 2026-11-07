@@ -536,7 +536,7 @@ The implementation phase is complete for §7 when **every** row below exists as 
 **Passives — 5 (init brief §20.1)**
 - [ ] `flame_core` (Fire / DoT — burn-on-hit, fire damage%)
 - [ ] `keen_edge` (crit chance + crit multiplier)
-- [ ] `swift_stride` (mobility — move speed%, dash recharge%)
+- [ ] `swift_stride` (mobility — move speed%, dash recharge%; `SWIFT_STRIDE_DASH_RECHARGE_PCT_PER_LEVEL` = 0.06 dash recharge per level, R-3.16)
 - [ ] `stone_skin` (sustain — DR flat, HP regen)
 - [ ] `broodroot` (summoner — periodic summon, `summon` tag)
 

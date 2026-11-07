@@ -5,6 +5,10 @@
  */
 import { describe, expect, it } from "vitest";
 import { INPUT_BUTTON, type InputFrame } from "@/core/input";
+import { cinderBolt } from "@/content/abilities";
+import { swiftStride } from "@/content/upgrades";
+import { startRunLoadout } from "@/sim/progression";
+import { applyLevelUpSelection } from "@/sim/systems/level-up-system";
 import { createDamageInstance } from "@/sim/combat/damage-instance";
 import type { PlayerStore, StatusStore } from "@/sim/combat";
 import { playerHandleOf } from "@/sim/player";
@@ -126,5 +130,30 @@ describe("R-3.10 in the shipped region", () => {
     walk.sim.world.progression.playerZ = 54;
     walk.step(120, { at: (seq) => frame(seq, { move: { x: 0, y: 1 } }) });
     expect(walk.sim.world.progression.playerZ).toBeCloseTo(56 - 0.4, 6);
+  });
+});
+
+describe("R-3.16 Swift Stride shortens the dash recharge", () => {
+  function refillTick(levels: number): number {
+    const h = classic();
+    startRunLoadout(h.sim.world, cinderBolt);
+    for (let i = 0; i < levels; i += 1) {
+      applyLevelUpSelection(h.sim, h.sim.world.progression, {
+        kind: "apply",
+        upgradeDefId: swiftStride.id,
+      });
+    }
+    h.step(1, { at: (seq) => frame(seq, { move: { x: 1, y: 0 }, ...DASH_PRESS }) });
+    for (let t = 1; t < 200; t += 1) {
+      h.step(1, { at: (seq) => frame(seq) });
+      if (playerRow(h).dashCharges > 0) return t;
+    }
+    return -1;
+  }
+
+  it("R-3.16: with Swift Stride the charge returns sooner than without, by 6% per level", () => {
+    expect(refillTick(0)).toBe(90);
+    expect(refillTick(1)).toBe(85); // 90 × 0.94 = 84.6
+    expect(refillTick(8)).toBe(47); // 90 × 0.52 = 46.8
   });
 });

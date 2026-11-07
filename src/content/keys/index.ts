@@ -204,6 +204,7 @@ export type UpgradeStatKey =
   | "damageReduction"
   | "resistance"
   | "moveSpeedPct"
+  | "dashRechargePct"
   | "pickupRadiusPct"
   | "fortune"
   | "healingEffectiveness"
@@ -227,6 +228,7 @@ export const UPGRADE_STAT_KEYS: readonly UpgradeStatKey[] = [
   "damageReduction",
   "resistance",
   "moveSpeedPct",
+  "dashRechargePct",
   "pickupRadiusPct",
   "fortune",
   "healingEffectiveness",

@@ -36,7 +36,7 @@ import { DASH_IFRAME_WINDOW_TICKS, setInvulnerable } from "@/sim/combat";
 import type { HealthStore, PlayerRow, PlayerStore, StatusStore } from "@/sim/combat";
 import { solidsFor, stepPlayerKinematics, type KinematicEnv } from "@/sim/player";
 import type { Sim } from "../bootstrap";
-import { runMoveSpeedPct } from "../progression";
+import { runDashRechargePct, runMoveSpeedPct } from "../progression";
 import { phaseMask, type SystemDef } from "./system-def";
 
 export { PLAYER_MAX_SPEED_CAP_MPS, PLAYER_MAX_SPEED_MPS };
@@ -74,6 +74,7 @@ const env: KinematicEnv = {
   bounds: { minX: 0, maxX: 0, minZ: 0, maxZ: 0 },
   maxSpeed: PLAYER_MAX_SPEED_MPS,
   bonusCharges: 0,
+  dashRechargePct: 0,
   frozen: false,
   desired: { x: 0, y: 0, z: 0 },
   probe: { x: 0, y: 0, z: 0 },
@@ -115,6 +116,7 @@ export const PlayerMovementSystem: SystemDef = {
       PLAYER_MAX_SPEED_MPS * (1 + runMoveSpeedPct(run)),
       PLAYER_MAX_SPEED_CAP_MPS,
     );
+    env.dashRechargePct = runDashRechargePct(run);
     const statuses = world.stores.byName.get("StatusEffects") as StatusStore | undefined;
     const container = statuses?.peek(rowSlot as Parameters<StatusStore["peek"]>[0]);
     env.frozen = container !== undefined && container.countOf("Freeze") > 0;

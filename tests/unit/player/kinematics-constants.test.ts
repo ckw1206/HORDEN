@@ -7,6 +7,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import * as K from "@/content/player";
+import { SWIFT_STRIDE_DASH_RECHARGE_PCT_PER_LEVEL } from "@/content/upgrades";
 import { MAX_STEP_HEIGHT_M, JUMP_APEX_HEIGHT_M } from "@/content/hazards";
 import { PLAYER_MAX_SPEED_MPS } from "@/sim/systems/movement-system";
 import {
@@ -48,12 +49,19 @@ describe("kinematic constants match the rulebook", () => {
     "DASH_COOLDOWN_S",
     "DASH_CHARGES_BASE",
     "DASH_CHARGE_RECHARGE_S",
+    "DASH_RECHARGE_FLOOR_MULT",
   ] as const;
   for (const name of names) {
     it(`R-3.x: ${name} equals the rulebook table value`, () => {
       expect((K as unknown as Record<string, number>)[name]).toBe(ruleValue(name));
     });
   }
+
+  it("R-3.16: Swift Stride's recharge bonus per level equals the rulebook table value", () => {
+    expect(SWIFT_STRIDE_DASH_RECHARGE_PCT_PER_LEVEL).toBe(
+      ruleValue("SWIFT_STRIDE_DASH_RECHARGE_PCT_PER_LEVEL"),
+    );
+  });
 
   it("R-2.5, R-2.7: step height, snap tolerance and the player capsule match their rules", () => {
     expect(MAX_STEP_HEIGHT_M).toBe(0.4);

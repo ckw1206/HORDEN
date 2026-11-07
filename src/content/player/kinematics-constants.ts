@@ -43,6 +43,8 @@ export const DASH_COOLDOWN_S = 1.5;
 export const DASH_CHARGES_BASE = 1;
 /** `R-3.8`, `R-3.16` — seconds for the chained timer to grant one charge. */
 export const DASH_CHARGE_RECHARGE_S = 1.5;
+/** `R-3.16` — the recharge period never falls below this fraction of the base. */
+export const DASH_RECHARGE_FLOOR_MULT = 0.5;
 /** `R-2.5` — a capsule bottom this close to a surface top is grounded, m. */
 export const GROUND_SNAP_TOLERANCE_M = 0.05;
 /** `R-2.7` — player capsule radius, m. */

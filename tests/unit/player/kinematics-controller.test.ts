@@ -74,6 +74,7 @@ function rig(obstacles: { aabb: Box }[] = [], bonusCharges = 0): Rig {
       bounds: WIDE,
       maxSpeed: 6,
       bonusCharges,
+      dashRechargePct: 0,
       frozen: false,
       desired: { x: 0, y: 0, z: 0 },
       probe: { x: 0, y: 0, z: 0 },
@@ -337,6 +338,24 @@ describe("R-3.9 dash charges and R-3.16 recharge", () => {
   it("R-3.16: bonus charges come back one at a time on one chained timer", () => {
     // Two dashes spend both charges; the timer started by the first is not restarted by the second.
     expect(refillTicks(1, 2, 400)).toEqual([90, 180]);
+  });
+
+  it("R-3.16: dashRechargePct shortens the period, and the 0.5 floor holds", () => {
+    function refill(pct: number): number {
+      const r = rig();
+      r.env.dashRechargePct = pct;
+      r.tick({ moveX: 1, dash: true });
+      for (let t = 1; t < 200; t += 1) {
+        r.tick();
+        if (r.row.dashCharges > 0) return t;
+      }
+      return -1;
+    }
+    expect(refill(0)).toBe(90);
+    expect(refill(0.48)).toBe(47); // 90 × 0.52 = 46.8, rounded
+    expect(refill(0.48)).toBeLessThan(refill(0.06));
+    expect(refill(0.9)).toBe(45); // floored at 0.5 × the base period
+    expect(refill(5)).toBe(45);
   });
 
   it("R-3.9: the charge count never exceeds the base plus the bonus", () => {

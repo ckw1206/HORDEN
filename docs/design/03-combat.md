@@ -220,6 +220,7 @@ The combat stat surface, each mapping to the rule that consumes it:
 | `damageReduction` | DR inputs (pre-clamp) | stage 4, R-6.4 |
 | `resistance[element]` | per-element resistance (pre-clamp) | stage 5, R-6.5 |
 | `moveSpeedPct` | movement | R-3.1 |
+| `dashRechargePct` | dash recharge period `× (1 − Σ)`, floored at `DASH_RECHARGE_FLOOR_MULT` | R-3.16 |
 | `pickupRadiusPct` | collection | R-9.2 |
 | `fortune` | rarity weighting | R-10.4 |
 | `healingEffectiveness` | heal scaling | R-7.10 |

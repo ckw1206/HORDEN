@@ -160,6 +160,8 @@ _Why: minimal-MVP choice — one resist scalar, no per-effect player resistance 
 _Why: R-3.8 says "facing" and the sim has no facing field besides `aimYaw` (R-14.7); using it adds no state._
 
 **R-3.16 — Dash cooldown and bonus charges.** `DASH_COOLDOWN_S` and `DASH_CHARGE_RECHARGE_S` (R-3.8) name one timer: the base charge's recharge. There is no second lockout between dashes. A dash cannot start while another dash is running (`DASH_DURATION_S`). Charges come back one at a time on a single chained timer: while `charges < DASH_CHARGES_BASE + ΣbonusCharges` the timer runs, and each completion grants one charge and, if charges are still below the maximum, restarts the timer. Spending a charge while the timer is already running does not restart it. R-3.9's "independently" means that charge regeneration is not tied to any other cooldown.
+
+**Recharge speed-up (D-111).** The chained timer's period is `DASH_CHARGE_RECHARGE_S × (1 − ΣdashRechargePct)`, floored at `DASH_RECHARGE_FLOOR_MULT × DASH_CHARGE_RECHARGE_S`, rounded to whole ticks. `swift_stride` adds `SWIFT_STRIDE_DASH_RECHARGE_PCT_PER_LEVEL` per level (04 §7.6), at most 48% at `PASSIVE_LEVEL_MAX`.
 _Why: R-3.8 lists a cooldown and a recharge with the same value and R-3.9 never says how a second charge refills. One chained timer needs one number and one field, and with one charge it is the cooldown._
 
 **R-3.17 — Airborne dash.** A dash started in the air holds the vertical velocity it had at its first tick for the whole of `DASH_DURATION_S` and applies no gravity during it (R-3.5's gravity is suspended, R-3.14 step 5 is skipped). When the dash ends, gravity resumes from that held value. A dash on the ground keeps `vy` at 0 and the player stays grounded unless the sweep leaves the ground (R-2.9). R-3.7's release clamp does not apply during a dash.
@@ -979,6 +981,8 @@ Every named constant introduced above. Value, unit, owning rule.
 | `DASH_IFRAME_WINDOW_S` | 0.20 | s | R-3.8 |
 | `DASH_CHARGES_BASE` | 1 | count | R-3.8 |
 | `DASH_CHARGE_RECHARGE_S` | 1.50 | s | R-3.8 |
+| `DASH_RECHARGE_FLOOR_MULT` | 0.5 | × | R-3.16 |
+| `SWIFT_STRIDE_DASH_RECHARGE_PCT_PER_LEVEL` | 0.06 | per level | R-3.16, 04 §7.6 |
 | `PLAYER_MIN_KNOCKBACK_IMMUNITY_S` | 0.5 | s | R-3.11 |
 | `KNOCKBACK_MAX_MPS` | 18.0 | m/s | R-3.12 |
 | `KNOCKBACK_IMMUNITY_S` | 0.5 | s | R-3.12 |

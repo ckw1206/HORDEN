@@ -42,6 +42,7 @@ export {
   runHealingEffectiveness,
   runMaxHealthFlat,
   runMaxHealthPct,
+  runDashRechargePct,
   runMoveSpeedPct,
   sumRunModifiers,
 } from "./derived-stats";

@@ -28,6 +28,7 @@ import {
   COYOTE_TIME_S,
   DASH_CHARGES_BASE,
   DASH_CHARGE_RECHARGE_S,
+  DASH_RECHARGE_FLOOR_MULT,
   DASH_DISTANCE_M,
   DASH_DURATION_S,
   GRAVITY_MPSS,
@@ -66,6 +67,10 @@ export const JUMP_BUFFER_TICKS = secondsToTicks(JUMP_BUFFER_S);
 export const DASH_DURATION_TICKS = secondsToTicks(DASH_DURATION_S);
 /** `R-3.16` — the chained recharge timer's period in ticks. */
 export const DASH_RECHARGE_TICKS = secondsToTicks(DASH_CHARGE_RECHARGE_S);
+/** `R-3.16` — the shortest recharge period, in ticks. */
+export const DASH_RECHARGE_MIN_TICKS = secondsToTicks(
+  DASH_CHARGE_RECHARGE_S * DASH_RECHARGE_FLOOR_MULT,
+);
 /** `R-3.8` — dash speed, m/s (`DASH_DISTANCE_M / DASH_DURATION_S`). */
 export const DASH_SPEED_MPS = DASH_DISTANCE_M / DASH_DURATION_S;
 
@@ -105,6 +110,8 @@ export interface KinematicEnv {
   maxSpeed: number;
   /** `ΣbonusCharges` (`R-3.9`). */
   bonusCharges: number;
+  /** `ΣdashRechargePct` (`R-3.16`). */
+  dashRechargePct: number;
   /** `R-8.6` — the player is frozen. */
   frozen: boolean;
   /** Per-sim scratch for the `R-3.3` direction (`SystemScratch.movement.desiredDir`). */
@@ -166,13 +173,16 @@ export function stepPlayerKinematics(
 
   // (3) Dash state: the chained recharge timer (`R-3.16`), then the start test.
   const maxCharges = DASH_CHARGES_BASE + env.bonusCharges;
+  // R-3.16: the period shrinks by `ΣdashRechargePct`, never below the floor.
+  let period = Math.round(DASH_RECHARGE_TICKS * (1 - env.dashRechargePct));
+  if (period < DASH_RECHARGE_MIN_TICKS) period = DASH_RECHARGE_MIN_TICKS;
   if (row.dashCharges > maxCharges) row.dashCharges = maxCharges;
   if (row.dashCharges < maxCharges) {
-    if (row.dashRechargeTicks <= 0) row.dashRechargeTicks = DASH_RECHARGE_TICKS;
+    if (row.dashRechargeTicks <= 0) row.dashRechargeTicks = period;
     row.dashRechargeTicks -= 1;
     if (row.dashRechargeTicks <= 0) {
       row.dashCharges += 1;
-      row.dashRechargeTicks = row.dashCharges < maxCharges ? DASH_RECHARGE_TICKS : 0;
+      row.dashRechargeTicks = row.dashCharges < maxCharges ? period : 0;
     }
   } else {
     row.dashRechargeTicks = 0;
@@ -181,7 +191,7 @@ export function stepPlayerKinematics(
   let dashStarted = false;
   if (dashEdge && row.dashTicksLeft === 0 && row.dashCharges > 0) {
     row.dashCharges -= 1;
-    if (row.dashRechargeTicks <= 0) row.dashRechargeTicks = DASH_RECHARGE_TICKS;
+    if (row.dashRechargeTicks <= 0) row.dashRechargeTicks = period;
     row.dashTicksLeft = DASH_DURATION_TICKS;
     // R-3.15: the movement direction, else the aim direction; fixed for the whole dash.
     row.dashDirX = hasInput ? desired.x : Math.sin(input.aimYaw);

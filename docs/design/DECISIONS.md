@@ -495,3 +495,11 @@
 - **Why:** each is the smallest reversible option where R-3.6, R-3.8, R-3.14, R-3.17 or 07 §4 is silent (`AGENTS.md` §8); (6) is needed because without it the north and south ramps cannot be climbed once the player collides.
 - **Consequences:** open for the owner: enemies still read the wrong ramp height on those two ramps, which wants a direction field on `PlatformDef` and `ElevationVolume`.
 - **Reversal:** each point independently, in `sim/player/kinematics/controller.ts` or `sim/world/sweep.ts`.
+
+## D-111 — Swift Stride shortens the dash recharge
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** `swift_stride` adds `SWIFT_STRIDE_DASH_RECHARGE_PCT_PER_LEVEL = 0.06` to a new `dashRechargePct` stat key per level, additively. The dash recharge period (R-3.16) is `DASH_CHARGE_RECHARGE_S × (1 − ΣdashRechargePct)`, floored at `DASH_RECHARGE_FLOOR_MULT = 0.5` of the base, rounded to whole ticks; at `PASSIVE_LEVEL_MAX` that is 48% faster.
+- **Why:** `04` §7.6 names "dash recharge%" for Swift Stride and gives no number (`AGENTS.md` §8); the record promised "your dashes come back sooner" with no effect.
+- **Consequences:** the key is added to `UpgradeStatKey` and `StatKey`, `03` §4's table, and the `01` constants table.
+- **Reversal:** drop the effect from `swift-stride.ts` and the key; the controller reads 0.
