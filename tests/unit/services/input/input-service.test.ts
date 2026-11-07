@@ -1,0 +1,588 @@
+import { describe, expect, it, vi } from "vitest";
+import type { SessionPhase } from "@/core/content-enums";
+import { INPUT_BUTTON } from "@/core/input";
+import { createInputService, type InputService } from "@/services/input";
+import {
+  CAM_PITCH_MAX_RAD,
+  CAM_PITCH_MIN_RAD,
+  CAM_SENSITIVITY_MAX,
+  CAM_SENSITIVITY_MIN,
+  KEY_BINDINGS,
+  LOOK_RAD_PER_PIXEL,
+} from "@/services/input/constants";
+
+// Headless doubles for the DOM: an `EventTarget` per element and a fake document that
+// carries the pointer-lock state. Rules protected: R-14.6 (one latched frame, `seq`),
+// R-18.2, input-service half only (an edge is reported once; none survives a phase
+// change; the sim half is not covered here), R-4.2 (sensitivity
+// and pitch clamp), R-3.3 (diagonal magnitude), `08` §10.2 (key map), `08` §10.3
+// (pointer-lock exit is the pause request; the service's own exit is not).
+
+class FakeDocument extends EventTarget {
+  pointerLockElement: unknown = null;
+  exitCalls = 0;
+  exitPointerLock(): void {
+    this.exitCalls++;
+    this.pointerLockElement = null;
+    this.dispatchEvent(new Event("pointerlockchange"));
+  }
+}
+
+class FakeElement extends EventTarget {
+  focusCalls = 0;
+  lockRequests = 0;
+  rejectLock = false;
+  constructor(readonly ownerDocument: FakeDocument) {
+    super();
+  }
+  focus(): void {
+    this.focusCalls++;
+  }
+  requestPointerLock(): Promise<void> {
+    this.lockRequests++;
+    if (this.rejectLock) return Promise.reject(new Error("refused"));
+    this.ownerDocument.pointerLockElement = this;
+    this.ownerDocument.dispatchEvent(new Event("pointerlockchange"));
+    return Promise.resolve();
+  }
+}
+
+/** A listener count, so `dispose` can be shown to remove every listener it added. */
+function countListeners(target: EventTarget): { count(): number } {
+  let n = 0;
+  const add = target.addEventListener.bind(target);
+  const remove = target.removeEventListener.bind(target);
+  target.addEventListener = ((
+    type: string,
+    listener: EventListenerOrEventListenerObject | null,
+    opts?: unknown,
+  ) => {
+    n++;
+    add(type, listener, opts as boolean);
+  }) as typeof target.addEventListener;
+  target.removeEventListener = ((
+    type: string,
+    listener: EventListenerOrEventListenerObject | null,
+    opts?: unknown,
+  ) => {
+    n--;
+    remove(type, listener, opts as boolean);
+  }) as typeof target.removeEventListener;
+  return { count: () => n };
+}
+
+interface Rig {
+  doc: FakeDocument;
+  el: FakeElement;
+  svc: InputService;
+  pause: ReturnType<typeof vi.fn>;
+  key(
+    type: "keydown" | "keyup",
+    code: string,
+    extra?: Record<string, unknown>,
+  ): { defaultPrevented: boolean };
+  down(code: string, extra?: Record<string, unknown>): void;
+  up(code: string): void;
+  mouse(dx: number, dy: number): void;
+  live(): void;
+}
+
+function makeRig(): Rig {
+  const doc = new FakeDocument();
+  const el = new FakeElement(doc);
+  const pause = vi.fn();
+  const svc = createInputService({ target: el as unknown as HTMLElement, onPauseRequest: pause });
+  function key(type: "keydown" | "keyup", code: string, extra: Record<string, unknown> = {}) {
+    const e = new Event(type, { cancelable: true });
+    Object.assign(e, { code, repeat: false, ctrlKey: false, metaKey: false, altKey: false }, extra);
+    el.dispatchEvent(e);
+    return e;
+  }
+  return {
+    doc,
+    el,
+    svc,
+    pause,
+    key,
+    down: (code, extra) => void key("keydown", code, extra),
+    up: (code) => void key("keyup", code),
+    mouse(dx, dy) {
+      const e = new Event("mousemove");
+      Object.assign(e, { movementX: dx, movementY: dy });
+      el.dispatchEvent(e);
+    },
+    live() {
+      svc.setSessionPhase("RUN_ACTIVE");
+    },
+  };
+}
+
+/** Rig that is live and holds the pointer lock. */
+async function lockedRig(): Promise<Rig> {
+  const r = makeRig();
+  r.live();
+  await r.svc.requestPointerLock();
+  return r;
+}
+
+describe("key map (`08` §10.2)", () => {
+  it("binds exactly the documented gameplay keys and no arrows or INTERACT key", () => {
+    expect([...KEY_BINDINGS.keys()].sort()).toEqual(
+      ["KeyA", "KeyD", "KeyQ", "KeyR", "KeyS", "KeyW", "ShiftLeft", "Space"].sort(),
+    );
+    expect(KEY_BINDINGS.get("ShiftLeft")).toBe(INPUT_BUTTON.DASH);
+    expect(KEY_BINDINGS.get("Space")).toBe(INPUT_BUTTON.JUMP);
+    expect(KEY_BINDINGS.get("KeyR")).toBe(INPUT_BUTTON.ULTIMATE);
+    expect(KEY_BINDINGS.get("KeyQ")).toBe(INPUT_BUTTON.LOCK_ON);
+  });
+});
+
+describe("movement (R-3.3, R-14.6)", () => {
+  it("a held key moves and a released key stops, in every direction", () => {
+    const cases: Array<[string, number, number]> = [
+      ["KeyW", 0, 1],
+      ["KeyS", 0, -1],
+      ["KeyA", -1, 0],
+      ["KeyD", 1, 0],
+    ];
+    for (const [code, x, y] of cases) {
+      const r = makeRig();
+      r.live();
+      r.down(code);
+      expect(r.svc.sampleFrame().move).toEqual({ x, y });
+      r.up(code);
+      expect(r.svc.sampleFrame().move).toEqual({ x: 0, y: 0 });
+    }
+  });
+
+  it("opposite keys cancel (R-3.3)", () => {
+    const r = makeRig();
+    r.live();
+    r.down("KeyW");
+    r.down("KeyS");
+    r.down("KeyA");
+    r.down("KeyD");
+    expect(r.svc.sampleFrame().move).toEqual({ x: 0, y: 0 });
+  });
+
+  it("a diagonal has magnitude 1, never more (R-3.3)", () => {
+    const r = makeRig();
+    r.live();
+    r.down("KeyW");
+    r.down("KeyD");
+    const { move } = r.svc.sampleFrame();
+    expect(Math.hypot(move.x, move.y)).toBeCloseTo(1, 12);
+    expect(move.x).toBeGreaterThan(0);
+    expect(move.y).toBeGreaterThan(0);
+  });
+
+  it("a movement key held across a pause is still held on resume (a phase change clears edges, not held keys)", () => {
+    const r = makeRig();
+    r.live();
+    r.down("KeyW");
+    r.svc.setSessionPhase("PAUSED");
+    r.svc.setSessionPhase("RUN_ACTIVE");
+    expect(r.svc.sampleFrame().move).toEqual({ x: 0, y: 1 });
+  });
+
+  it("a key released while paused is not held on resume", () => {
+    const r = makeRig();
+    r.live();
+    r.down("KeyW");
+    r.svc.setSessionPhase("PAUSED");
+    r.up("KeyW");
+    r.svc.setSessionPhase("RUN_ACTIVE");
+    expect(r.svc.sampleFrame().move).toEqual({ x: 0, y: 0 });
+  });
+
+  it("losing focus drops held keys", () => {
+    const r = makeRig();
+    r.live();
+    r.down("KeyW");
+    r.down("ShiftLeft");
+    r.el.dispatchEvent(new Event("blur"));
+    const f = r.svc.sampleFrame();
+    expect(f.move).toEqual({ x: 0, y: 0 });
+    expect(f.buttons).toBe(0);
+  });
+
+  it("ignores a key with a browser modifier and an unbound key", () => {
+    const r = makeRig();
+    r.live();
+    r.down("KeyW", { ctrlKey: true });
+    r.down("KeyZ");
+    r.down("ArrowUp");
+    expect(r.svc.sampleFrame().move).toEqual({ x: 0, y: 0 });
+  });
+});
+
+describe("buttons and edges (R-14.6)", () => {
+  it("each bound button sets its own bit in buttons and in pressed", () => {
+    const cases: Array<[string, number]> = [
+      ["Space", INPUT_BUTTON.JUMP],
+      ["ShiftLeft", INPUT_BUTTON.DASH],
+      ["KeyR", INPUT_BUTTON.ULTIMATE],
+      ["KeyQ", INPUT_BUTTON.LOCK_ON],
+    ];
+    for (const [code, bit] of cases) {
+      const r = makeRig();
+      r.live();
+      r.down(code);
+      const f = r.svc.sampleFrame();
+      expect(f.buttons).toBe(bit);
+      expect(f.pressed).toBe(bit);
+    }
+  });
+
+  it("a press is reported once while the key stays held; release clears buttons", () => {
+    const r = makeRig();
+    r.live();
+    r.down("Space");
+    expect(r.svc.sampleFrame().pressed).toBe(INPUT_BUTTON.JUMP);
+    const held = r.svc.sampleFrame();
+    expect(held.pressed).toBe(0);
+    expect(held.buttons).toBe(INPUT_BUTTON.JUMP);
+    r.up("Space");
+    expect(r.svc.sampleFrame().buttons).toBe(0);
+  });
+
+  it("auto-repeat keydowns are not new edges", () => {
+    const r = makeRig();
+    r.live();
+    r.down("Space");
+    r.svc.sampleFrame();
+    r.down("Space", { repeat: true });
+    r.down("Space");
+    expect(r.svc.sampleFrame().pressed).toBe(0);
+  });
+
+  it("release then press again is a second edge", () => {
+    const r = makeRig();
+    r.live();
+    r.down("KeyQ");
+    r.svc.sampleFrame();
+    r.up("KeyQ");
+    r.down("KeyQ");
+    expect(r.svc.sampleFrame().pressed).toBe(INPUT_BUTTON.LOCK_ON);
+  });
+
+  it("a press and release between two samples is not lost", () => {
+    const r = makeRig();
+    r.live();
+    r.down("ShiftLeft");
+    r.up("ShiftLeft");
+    const f = r.svc.sampleFrame();
+    expect(f.pressed).toBe(INPUT_BUTTON.DASH);
+    expect(f.buttons).toBe(0);
+  });
+
+  it("a press pending when the phase changes does not survive it", () => {
+    const r = makeRig();
+    r.live();
+    r.down("Space");
+    r.svc.setSessionPhase("PAUSED");
+    r.svc.setSessionPhase("RUN_ACTIVE");
+    expect(r.svc.sampleFrame().pressed).toBe(0);
+  });
+
+  it("a key first pressed while not live is held on entry but not a press", () => {
+    const r = makeRig();
+    r.svc.setSessionPhase("LEVEL_UP");
+    r.down("Space");
+    r.live();
+    const f = r.svc.sampleFrame();
+    expect(f.pressed).toBe(0);
+    expect(f.buttons).toBe(INPUT_BUTTON.JUMP);
+  });
+
+  it("prevents the default action of a gameplay key only while live", () => {
+    const r = makeRig();
+    expect(r.key("keydown", "Space").defaultPrevented).toBe(false);
+    r.up("Space");
+    r.live();
+    expect(r.key("keydown", "Space").defaultPrevented).toBe(true);
+  });
+});
+
+describe("phase gating (`08` §10.1)", () => {
+  const NOT_LIVE: SessionPhase[] = [
+    "BOOTSTRAP",
+    "LEVEL_UP",
+    "PAUSED",
+    "REGION_TRANSITION",
+    "RUN_RESULTS",
+  ];
+
+  it.each(NOT_LIVE)("%s zeroes move, buttons and pressed while keys are down", (phase) => {
+    const r = makeRig();
+    r.live();
+    r.down("KeyW");
+    r.down("Space");
+    r.svc.setSessionPhase(phase);
+    r.down("ShiftLeft");
+    const f = r.svc.sampleFrame();
+    expect(f.move).toEqual({ x: 0, y: 0 });
+    expect(f.buttons).toBe(0);
+    expect(f.pressed).toBe(0);
+  });
+
+  it.each<SessionPhase>(["RUN_ACTIVE", "BOSS_INTRO"])(
+    "%s is live: keys reach the frame",
+    (phase) => {
+      const r = makeRig();
+      r.svc.setSessionPhase(phase);
+      r.down("KeyW");
+      r.down("Space");
+      const f = r.svc.sampleFrame();
+      expect(f.move).toEqual({ x: 0, y: 1 });
+      expect(f.buttons).toBe(INPUT_BUTTON.JUMP);
+    },
+  );
+
+  it("the service starts not live", () => {
+    const r = makeRig();
+    r.down("KeyW");
+    expect(r.svc.sampleFrame().move).toEqual({ x: 0, y: 0 });
+  });
+});
+
+describe("frame contract (R-14.6)", () => {
+  it("seq starts at 0 and increases by one per call", () => {
+    const r = makeRig();
+    expect([r.svc.sampleFrame().seq, r.svc.sampleFrame().seq, r.svc.sampleFrame().seq]).toEqual([
+      0, 1, 2,
+    ]);
+  });
+
+  it("returns one reused object, with the move vector reused too (no allocation per frame)", () => {
+    const r = makeRig();
+    const a = r.svc.sampleFrame();
+    const move = a.move;
+    const b = r.svc.sampleFrame();
+    expect(b).toBe(a);
+    expect(b.move).toBe(move);
+  });
+
+  it("the frame is valid until the next sample: it carries the newest state", () => {
+    const r = makeRig();
+    r.live();
+    r.down("KeyD");
+    const f = r.svc.sampleFrame();
+    expect(f.move.x).toBe(1);
+    r.up("KeyD");
+    r.svc.sampleFrame();
+    expect(f.move.x).toBe(0);
+  });
+});
+
+describe("aim (R-4.2, R-14.7, `09` §5.3)", () => {
+  it("pointer deltas move yaw and pitch while locked and live; yaw is unclamped", async () => {
+    const r = await lockedRig();
+    r.mouse(100, 0);
+    expect(r.svc.sampleFrame().aimYaw).toBeCloseTo(100 * LOOK_RAD_PER_PIXEL, 12);
+    r.mouse(100_000, 0);
+    expect(r.svc.sampleFrame().aimYaw).toBeGreaterThan(Math.PI * 2);
+    r.mouse(0, 100);
+    expect(r.svc.sampleFrame().aimPitch).toBeCloseTo(100 * LOOK_RAD_PER_PIXEL, 12);
+  });
+
+  it("negative deltas turn the other way", async () => {
+    const r = await lockedRig();
+    r.mouse(-40, -10);
+    const f = r.svc.sampleFrame();
+    expect(f.aimYaw).toBeCloseTo(-40 * LOOK_RAD_PER_PIXEL, 12);
+    expect(f.aimPitch).toBeCloseTo(-10 * LOOK_RAD_PER_PIXEL, 12);
+  });
+
+  it("pitch clamps to the R-4.2 range in both directions", async () => {
+    const r = await lockedRig();
+    r.mouse(0, 1e6);
+    expect(r.svc.sampleFrame().aimPitch).toBe(CAM_PITCH_MAX_RAD);
+    r.mouse(0, -2e6);
+    expect(r.svc.sampleFrame().aimPitch).toBe(CAM_PITCH_MIN_RAD);
+  });
+
+  it("the R-4.2 clamp is -35° to +65°", () => {
+    expect(CAM_PITCH_MIN_RAD).toBeCloseTo(-0.6109, 4);
+    expect(CAM_PITCH_MAX_RAD).toBeCloseTo(1.1345, 4);
+  });
+
+  it("sensitivity scales the deltas and never the clamp (R-4.2)", async () => {
+    const r = await lockedRig();
+    r.svc.setCamSensitivity(2);
+    r.mouse(50, 0);
+    expect(r.svc.sampleFrame().aimYaw).toBeCloseTo(50 * LOOK_RAD_PER_PIXEL * 2, 12);
+    r.mouse(0, 1e6);
+    expect(r.svc.sampleFrame().aimPitch).toBe(CAM_PITCH_MAX_RAD);
+  });
+
+  it("sensitivity is held inside the R-4.2 range and ignores non-finite values", async () => {
+    const r = await lockedRig();
+    r.svc.setCamSensitivity(1000);
+    r.mouse(10, 0);
+    expect(r.svc.sampleFrame().aimYaw).toBeCloseTo(
+      10 * LOOK_RAD_PER_PIXEL * CAM_SENSITIVITY_MAX,
+      12,
+    );
+    const r2 = await lockedRig();
+    r2.svc.setCamSensitivity(-3);
+    r2.mouse(10, 0);
+    expect(r2.svc.sampleFrame().aimYaw).toBeCloseTo(
+      10 * LOOK_RAD_PER_PIXEL * CAM_SENSITIVITY_MIN,
+      12,
+    );
+    const r3 = await lockedRig();
+    r3.svc.setCamSensitivity(Number.NaN);
+    r3.mouse(10, 0);
+    expect(r3.svc.sampleFrame().aimYaw).toBeCloseTo(10 * LOOK_RAD_PER_PIXEL, 12);
+  });
+
+  it("pointer movement without the lock, or while not live, does not aim", async () => {
+    const unlocked = makeRig();
+    unlocked.live();
+    unlocked.mouse(500, 500);
+    expect(unlocked.svc.sampleFrame().aimYaw).toBe(0);
+
+    const r = await lockedRig();
+    r.svc.setSessionPhase("PAUSED");
+    r.mouse(500, 500);
+    const f = r.svc.sampleFrame();
+    expect(f.aimYaw).toBe(0);
+    expect(f.aimPitch).toBe(0);
+  });
+
+  it("aim persists across pause and resume (the accumulator is not reset by a phase change)", async () => {
+    const r = await lockedRig();
+    r.mouse(100, 0);
+    r.svc.setSessionPhase("PAUSED");
+    expect(r.svc.sampleFrame().aimYaw).toBeCloseTo(100 * LOOK_RAD_PER_PIXEL, 12);
+  });
+});
+
+describe("pointer lock (`08` §10.3)", () => {
+  it("losing the lock while live is the pause request, once", async () => {
+    const r = await lockedRig();
+    r.doc.pointerLockElement = null;
+    r.doc.dispatchEvent(new Event("pointerlockchange"));
+    expect(r.pause).toHaveBeenCalledTimes(1);
+    r.doc.dispatchEvent(new Event("pointerlockchange"));
+    expect(r.pause).toHaveBeenCalledTimes(1);
+  });
+
+  it("losing the lock in BOSS_INTRO is also the pause request", async () => {
+    const r = makeRig();
+    r.svc.setSessionPhase("BOSS_INTRO");
+    await r.svc.requestPointerLock();
+    r.doc.exitPointerLock();
+    expect(r.pause).toHaveBeenCalledTimes(1);
+  });
+
+  it("gaining the lock does not request a pause", async () => {
+    const r = await lockedRig();
+    expect(r.pause).not.toHaveBeenCalled();
+  });
+
+  it("losing the lock while not live is not a pause request", async () => {
+    const r = await lockedRig();
+    r.svc.setSessionPhase("PAUSED"); // releases the lock itself
+    expect(r.pause).not.toHaveBeenCalled();
+    await r.svc.requestPointerLock();
+    r.doc.exitPointerLock();
+    expect(r.pause).not.toHaveBeenCalled();
+  });
+
+  it("leaving a live phase releases the lock itself and raises no pause request", async () => {
+    const r = await lockedRig();
+    r.svc.setSessionPhase("LEVEL_UP");
+    expect(r.doc.exitCalls).toBe(1);
+    expect(r.doc.pointerLockElement).toBeNull();
+    expect(r.pause).not.toHaveBeenCalled();
+  });
+
+  it("changing between the two live phases keeps the lock", async () => {
+    const r = await lockedRig();
+    r.svc.setSessionPhase("BOSS_INTRO");
+    expect(r.doc.exitCalls).toBe(0);
+    expect(r.doc.pointerLockElement).toBe(r.el);
+  });
+
+  it("requestPointerLock focuses the target, locks it, and propagates a refusal", async () => {
+    const r = makeRig();
+    await r.svc.requestPointerLock();
+    expect(r.el.focusCalls).toBe(1);
+    expect(r.el.lockRequests).toBe(1);
+    expect(r.doc.pointerLockElement).toBe(r.el);
+    const refused = makeRig();
+    refused.el.rejectLock = true;
+    await expect(refused.svc.requestPointerLock()).rejects.toThrow("refused");
+    expect(refused.el.lockRequests).toBe(1); // no automatic retry
+  });
+
+  it("a click while live and unlocked requests the lock; a click while paused does not", async () => {
+    const r = makeRig();
+    r.live();
+    r.el.dispatchEvent(new Event("click"));
+    expect(r.el.lockRequests).toBe(1);
+    r.el.dispatchEvent(new Event("click")); // already locked
+    expect(r.el.lockRequests).toBe(1);
+
+    const p = makeRig();
+    p.svc.setSessionPhase("PAUSED");
+    p.el.dispatchEvent(new Event("click"));
+    expect(p.el.lockRequests).toBe(0);
+  });
+
+  it("a refused click request is swallowed (no unhandled rejection)", async () => {
+    const r = makeRig();
+    r.el.rejectLock = true;
+    r.live();
+    r.el.dispatchEvent(new Event("click"));
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(r.el.lockRequests).toBe(1);
+  });
+});
+
+describe("dispose (`08` §10.3)", () => {
+  it("removes every listener it added", () => {
+    const doc = new FakeDocument();
+    const el = new FakeElement(doc);
+    const onDoc = countListeners(doc);
+    const onEl = countListeners(el);
+    const svc = createInputService({
+      target: el as unknown as HTMLElement,
+      onPauseRequest: () => undefined,
+    });
+    expect(onEl.count()).toBeGreaterThan(0);
+    expect(onDoc.count()).toBeGreaterThan(0);
+    svc.dispose();
+    expect(onEl.count()).toBe(0);
+    expect(onDoc.count()).toBe(0);
+  });
+
+  it("events after dispose change nothing and raise no pause request", async () => {
+    const r = await lockedRig();
+    r.svc.dispose();
+    r.down("KeyW");
+    r.down("Space");
+    r.mouse(100, 100);
+    r.doc.pointerLockElement = null;
+    r.doc.dispatchEvent(new Event("pointerlockchange"));
+    const f = r.svc.sampleFrame();
+    expect(f.move).toEqual({ x: 0, y: 0 });
+    expect(f.buttons).toBe(0);
+    expect(f.pressed).toBe(0);
+    expect(f.aimYaw).toBe(0);
+    expect(r.pause).not.toHaveBeenCalled();
+  });
+
+  it("releases the pointer lock, is idempotent, and rejects a later lock request", async () => {
+    const r = await lockedRig();
+    r.svc.dispose();
+    expect(r.doc.pointerLockElement).toBeNull();
+    expect(r.doc.exitCalls).toBe(1);
+    r.svc.dispose();
+    expect(r.doc.exitCalls).toBe(1);
+    await expect(r.svc.requestPointerLock()).rejects.toThrow();
+  });
+});
