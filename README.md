@@ -49,6 +49,42 @@ Before reporting, a session runs typecheck, lint, headless tests and the determi
 (`AGENTS.md` §6). Do not add a row for a command that was never run. Dev-only surfaces in the
 dev server: `?debug=1` (sim overlay), `?feel=1&lab=damage` (feel-check lab), `?save=1` (save lab).
 
+## Docker
+
+`docker-compose.yml` runs the project in containers built from `Dockerfile` (Node from `.nvmrc`
+on Debian 12, pnpm 10.33.0, `pnpm install --frozen-lockfile`; amd64 and arm64). The `dev` and
+`preview` services use host networking (`network_mode: host`): they listen directly on the host's
+ports, with no port mapping. Host networking needs Docker Engine on Linux: on Docker Desktop (macOS,
+Windows) or rootless Docker the ports may not be reachable on `localhost`.
+
+| Task | Command |
+|---|---|
+| Build the images | `docker compose build` |
+| Dev server, hot reload | `docker compose up dev` (`http://localhost:5173/`; the source is bind-mounted) |
+| Production bundle | `docker compose up preview` (`http://localhost:4173/`; built into the image, served by `vite preview`) |
+| CI job `check` | `docker compose run --rm --build check` (typecheck, lint, headless tests, determinism gate, build) |
+| CI job `browser` | `docker compose run --rm --build browser` (Playwright suite and `test:feel` in headless Chromium) |
+| Stop | `docker compose down` |
+
+- The servers listen on `127.0.0.1` by default. `HORDEN_HOST=0.0.0.0 docker compose up dev` listens
+  on every host interface; the dev server is not meant to face a public network.
+  `HORDEN_DEV_PORT` and `HORDEN_PREVIEW_PORT` change the ports. Both servers use `--strictPort`,
+  so a busy port fails at start-up instead of moving.
+- Behind a reverse proxy (for example Nginx Proxy Manager on the same host, forwarding to
+  `127.0.0.1`), set `HORDEN_ALLOWED_HOSTS` to the comma-separated hostnames the proxy forwards as
+  the `Host` header, e.g. `HORDEN_ALLOWED_HOSTS=horden.example.com docker compose up dev preview`.
+  A leading `.` (`.example.com`) also allows every subdomain. Unset, Vite answers only
+  `localhost`, `*.localhost` and IP addresses and returns 403 for any other host. The variable is
+  read when the server starts: recreate the container after changing it, and rebuild `preview`
+  (`docker compose up --build preview`) after a change to `vite.config.ts`.
+- `dev` keeps the image's `node_modules` in the `dev_node_modules` volume, apart from the host's.
+  After a dependency change, run `docker compose down -v && docker compose build`.
+- `check` and `browser` run on a copy of the working tree taken at build time, untracked and
+  uncommitted files included (`--build` picks up edits), so a pass there does not prove CI passes
+  on the committed code. They stay on Compose's default network, so their own dev servers cannot collide
+  with `dev` or `preview`. They belong to the `check` profile, so `docker compose up` and
+  `docker compose build` skip them.
+
 ## Build and deploy
 
 `pnpm run build` writes a static site to `dist/`; any static host can serve it, and there is no
@@ -78,6 +114,7 @@ Imports go strictly downward (`core` → … → `app`), enforced by `pnpm run l
 
 | File | What it is |
 |---|---|
+| [`CONTRIBUTING.md`](CONTRIBUTING.md) | How a developer sets up, works on and lands a change |
 | [`AGENTS.md`](AGENTS.md) | General operating rules, roles and workflow for every agent session. Read first. |
 | [`docs/MAINTAINING-AGENTS.md`](docs/MAINTAINING-AGENTS.md) | How to change `AGENTS.md` and related instructions |
 | [`docs/STATUS.md`](docs/STATUS.md) | What works, what does not, open questions, next milestones |
