@@ -17,6 +17,14 @@ export { stepSimulation } from "./step";
 // The render-snapshot producer (`02` §9.1, §3.1; `15` §11.3). `render` (L4) reads
 // the snapshot it publishes; the harness's driver calls it after a tick batch.
 export { publishRenderSnapshot } from "./snapshot";
+// The UI-projection producer (`02` §9.2). `app` calls the throttled entry at most
+// once per frame and pushes the filled projection into the UI store.
+export {
+  UI_HEARTBEAT_TICKS,
+  createUiProjection,
+  publishUiProjection,
+  publishUiProjectionIfDue,
+} from "./snapshot";
 export type {
   ComponentStores,
   DeferredQueues,
