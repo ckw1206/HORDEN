@@ -126,7 +126,7 @@
 ## D-33 — The round loop: a round is a wave; events, escalation and the round-end choice (provisional)
 
 - **Date:** 2026-11-07.
-- **Status:** provisional; the smallest reversible options below are the owner's call to confirm (Q-18–Q-22 in `docs/STATUS.md`).
+- **Status:** the owner confirmed the defaults below on 2026-11-07 (Q-18, Q-19, Q-20 are answered and closed). Two items stay open: the numeric defaults are untuned and to be retuned from play (Q-21), and the boss-HP question in `docs/STATUS.md` is untouched by this change (Q-22).
 - **Decision:**
   - A **round** is a wave of a wave region (Classic rounds 1–10) or a `WAVE_DURATION_S` span of Survival (`R-19.1`). Region 3 and gate encounters have none.
   - **Escalation** is three data levers, none a second formula: a wave term in `D` (`R-11.22`, equal to the old region step across a region, and 1.0 outside waves so boss scaling is unchanged), an unlock round per archetype (`R-11.23`), and a round burst into the spawn accumulator (`R-11.24`).

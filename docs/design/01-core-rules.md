@@ -1258,12 +1258,12 @@ All four allow both modes.
 - It runs in session phase `LEVEL_UP` (R-1.14) under the R-14.3 matrix unchanged. It skips `LEVEL_UP_GRACE_TICKS`: its trigger is a timer, so there is no killing blow to resolve. It emits `RoundChoiceOffered` in place of `LevelUpOffered`; application emits the usual `UpgradeApplied` (R-10.11).
 - If an XP level-up is pending or open at a round clear, `pendingRoundChoice` is set, and the round-end choice opens after the last queued level-up is spent. The session does not return to `RUN_ACTIVE` between them (R-9.8 step 6 returns only after both).
 - Rerolls, banishes and skips (R-9.10) are the same per-run budgets for both sources. A skip grants `SKIP_ESSENCE`.
-- The R-1.10 forced region-clear choice is unchanged and independent: the last round of a wave region yields its round-end choice, then, after the portal, the R-1.10 choice. `[DEFAULT — Q-18, see docs/STATUS.md]` Merging the two (the last round's choice satisfies R-1.10) is the alternative.
-- `ROUND_CHOICE_EVERY_N_ROUNDS = 1` is a `[DEFAULT — Q-19, see docs/STATUS.md]`: a Classic run then holds ten round choices plus the two R-1.10 choices.
+- The R-1.10 forced region-clear choice is unchanged and independent: the last round of a wave region yields its round-end choice, then, after the portal, the R-1.10 choice. Merging the two (the last round's choice satisfies R-1.10) was considered and not chosen (`DECISIONS.md` D-33).
+- `ROUND_CHOICE_EVERY_N_ROUNDS = 1`: a Classic run then holds ten round choices plus the two R-1.10 choices.
 
 **R-19.11 — Interruptions.** A death while a round choice is queued or open discards it and the run proceeds to `RUN_RESULTS` (R-18.7, R-9.13). A round choice has no timeout (R-9.8). A round clear in a wave region's last wave opens its choice before the stage machine proceeds, because `StageSystem` is frozen in `LEVEL_UP` (R-14.3).
 
-**R-19.12 — Survival.** Rounds, events, bursts and round-end choices apply in Survival with R-19.1's time-derived index. Its difficulty scalar carries no round term (R-11.22). `[DEFAULT — Q-20, see docs/STATUS.md]` Survival gets the round loop.
+**R-19.12 — Survival.** Rounds, events, bursts and round-end choices apply in Survival with R-19.1's time-derived index. Its difficulty scalar carries no round term (R-11.22). Survival gets the round loop (`DECISIONS.md` D-33).
 
 **R-19.13 — Event Essence.** Essence from an event is banked into the run ledger like a kill's (R-15.4), counts in `essenceEarned`, and is credited once at `RUN_RESULTS` (R-18.8). It never enters a choice pool.
 
@@ -1285,4 +1285,4 @@ Each item below is deliberately not fixed by this document; the rule text above 
 12. **Content version string format.** Folded into the hash seed (R-16.8). `[DEFAULT]` the format is `11-content-schemas.md`'s to fix; this document only requires that it be folded into the seed (R-16.8).
 13. **Whether levels persist across regions.** R-9.7 states levels are per-run and carry across regions within a run; the alternative (per-region reset) is rejected. `[DEFAULT]` per-run levels persist across regions (R-9.7). No decision needed only if that choice holds — flagged for confirmation.
 14. **Round events beyond the four of R-19.7, and a third escalation lever.** The event registry is open (R-19.8); only four events and the R-11.22–R-11.24 levers are specified. `[DEFAULT]` four events.
-15. **Merging the R-1.10 forced choice with the round-end choice, and the round-choice cadence.** R-19.10. `[DEFAULT — Q-18, Q-19]` both exist, every round.
+15. **Tuning of the round-loop numbers.** R-11.22–R-11.24 and R-19.7 are untuned design defaults; retune from play sessions (`15` §11.4). `[DEFAULT]` the values as written.
