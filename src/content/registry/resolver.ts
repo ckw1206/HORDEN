@@ -16,7 +16,14 @@
 
 import type { AbilityDef } from "@/content/abilities";
 import { ABILITY_DEFS, abilityDefsById } from "@/content/abilities";
+import { BOSS_DEFS } from "@/content/bosses";
 import { CHARACTER_DEFS, type CharacterDef } from "@/content/creatures";
+import {
+  META_UPGRADE_DEFS,
+  META_UPGRADE_SOURCES,
+  UNLOCK_DEFS,
+  UNLOCK_SOURCES,
+} from "@/content/meta";
 import type { EvolutionDef } from "@/content/evolutions";
 import { EVOLUTION_DEFS, evolutionsById } from "@/content/evolutions";
 import type { UpgradeDef } from "@/content/upgrades";
@@ -25,6 +32,13 @@ import { buildContentRegistry, type ContentRegistry } from "./registry";
 import { createAbilityStore } from "./abilities";
 import { CREATURE_STORE_KIND, createCreatureStore } from "./creatures";
 import { validateCreatureCatalog } from "./validate-creature";
+import {
+  createMetaUpgradeStore,
+  createUnlockStore,
+  META_UPGRADE_STORE_KIND,
+  UNLOCK_STORE_KIND,
+} from "./meta";
+import { validateMetaUpgradeCatalog, validateUnlockCatalog } from "./validate-meta";
 import { createEvolutionStore, EVOLUTION_STORE_KIND } from "./evolutions";
 import { createUpgradeStore, UPGRADE_STORE_KIND } from "./upgrades";
 import {
@@ -52,6 +66,9 @@ export function createContentResolver(
   };
 }
 
+/** The `RunMode` values (`core/content-enums`), for the unlock validator. */
+const RUN_MODES: readonly string[] = ["classic", "survival"];
+
 /** The creature catalogue paired with its authored files, for diagnostics. */
 const CREATURE_SOURCES: readonly { readonly file: string; readonly def: CharacterDef }[] =
   CHARACTER_DEFS.map((def) => ({ file: `content/creatures/${def.id}.ts`, def }));
@@ -70,6 +87,14 @@ export function validateAuthoredContent(): void {
   assertValid(validateUpgradeCatalog(UPGRADE_SOURCES, resolver));
   assertValid(validateEvolutionCatalog(EVOLUTION_SOURCES, resolver));
   assertValid(validateCreatureCatalog(CREATURE_SOURCES, resolver));
+  assertValid(validateMetaUpgradeCatalog(META_UPGRADE_SOURCES));
+  assertValid(
+    validateUnlockCatalog(UNLOCK_SOURCES, {
+      creatures: CHARACTER_DEFS,
+      bossIds: new Set(BOSS_DEFS.map((boss) => boss.id)),
+      runModes: RUN_MODES,
+    }),
+  );
 }
 
 /** The content fingerprint for the authored catalogue (`R-16.8`). */
@@ -88,6 +113,8 @@ export function loadContent(): ContentRegistry {
       [CREATURE_STORE_KIND]: createCreatureStore(),
       [UPGRADE_STORE_KIND]: createUpgradeStore(UPGRADE_DEFS),
       [EVOLUTION_STORE_KIND]: createEvolutionStore(EVOLUTION_DEFS),
+      [META_UPGRADE_STORE_KIND]: createMetaUpgradeStore(META_UPGRADE_DEFS),
+      [UNLOCK_STORE_KIND]: createUnlockStore(UNLOCK_DEFS),
     },
   });
 }

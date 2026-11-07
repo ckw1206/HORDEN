@@ -1,0 +1,14 @@
+import { META_UPGRADE_LEVEL_MAX } from "../constants";
+import type { MetaUpgradeDef } from "../types";
+
+/** `R-15.5` (price and effect per level), `R-15.13` (the stat it feeds). */
+export const recovery: MetaUpgradeDef = {
+  id: "recovery",
+  displayName: "Mending Touch",
+  description: "Healing restores more.",
+  stat: "healingEffectivenessPct",
+  effectPerLevel: 0.05,
+  costBase: 40,
+  levelMax: META_UPGRADE_LEVEL_MAX,
+  iconId: "ico_meta_recovery",
+};
