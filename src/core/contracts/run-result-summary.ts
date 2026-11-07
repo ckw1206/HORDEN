@@ -33,7 +33,11 @@ export interface RunResultSummary {
   readonly runTimeS: number;
   /** `R-9.6` — the player's level at run end. */
   readonly playerLevel: number;
-  /** `R-9.1` — total kills, Σ over the tiers. */
+  /**
+   * `R-9.1` — total kills, Σ over the tiers, counted per run on the reward path.
+   * `-1` (`KILLS_NOT_TALLIED`) only for a payload built without a run's tally
+   * (a lab or fixture); a real run's result is always `≥ 0`.
+   */
   readonly totalKills: number;
   /** `R-15.4` — Essence earned this run, including any completion bonus. */
   readonly essenceEarned: number;

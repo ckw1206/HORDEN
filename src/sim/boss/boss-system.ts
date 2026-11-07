@@ -28,6 +28,7 @@
 import { STREAM_SIM } from "@/core/rng";
 import type { EntityHandle } from "@/core/ecs";
 import type { Sim } from "../bootstrap";
+import { progressionFor, recordBossDefeated, recordKill } from "../progression";
 import { phaseMask, type SystemDef, type SessionPhaseMask } from "./../systems/system-def";
 import {
   BOSS_DEFS,
@@ -428,7 +429,14 @@ export function stepBossEncounters(sim: Sim, dtTicks: number): void {
 
     // R-5.14 / R-12.13: the reward step, once, on the death tick.
     if (fsm.state === "DEAD" || fsm.health <= 0) {
-      resolveBossRewards(encounter.rewards, def);
+      const rewards = resolveBossRewards(encounter.rewards, def);
+      // R-9.1/R-12.13: the boss is a kill of its tier and a boss defeat, counted
+      // once, on the tick its rewards are granted.
+      if (rewards.grantedNow) {
+        const run = progressionFor(sim.world);
+        recordKill(run, def.tier);
+        recordBossDefeated(run);
+      }
     }
 
     // R-12.8: arena mechanics tick with the system (06 §9.6).

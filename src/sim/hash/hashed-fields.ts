@@ -667,7 +667,7 @@ export const RUN_PROGRESSION_PLACEMENT = {
   openOffer: {
     hashed: false,
     excluded:
-      "R-9.9 copy of the generated offer; a function of folded state, read only by the UI projection",
+      "R-9.9 display copy of the generated offer; no sim code reads it (only the UI projection does)",
   },
   appliedCounts: {
     hashed: true,
@@ -710,17 +710,21 @@ export const RUN_PROGRESSION_PLACEMENT = {
   playerY: { hashed: true, reader: (run: RunProgression) => run.playerY },
   playerZ: { hashed: true, reader: (run: RunProgression) => run.playerZ },
   // The carried velocity is the `Velocity` row's `vx`/`vz` held on the run until
-  // that store has a writer (`store-construction`: `Velocity` is `owed`). It is
-  // not folded: its only effect is the next tick's `playerX`/`playerZ`, which are.
-  playerVelX: {
+  // that store has a writer (`store-construction`: `Velocity` is `owed`). `02`
+  // §7.4.1 marks `Velocity` `=hashed` because the next tick integrates it into the
+  // position: two worlds with equal positions and different carried velocity
+  // diverge on the next tick, so both components fold.
+  playerVelX: { hashed: true, reader: (run: RunProgression) => run.playerVelX },
+  playerVelZ: { hashed: true, reader: (run: RunProgression) => run.playerVelZ },
+  killsByTier: {
     hashed: false,
     excluded:
-      "R-3.2 carried velocity, owed with the Velocity store; its effect is folded through playerX",
+      "R-9.1 results tally; written on the reward path and read only by buildRunResult at run end, so no sim decision reads it",
   },
-  playerVelZ: {
+  bossesDefeated: {
     hashed: false,
     excluded:
-      "R-3.2 carried velocity, owed with the Velocity store; its effect is folded through playerZ",
+      "R-12.13 results tally; written on the boss reward path and read only by buildRunResult at run end, so no sim decision reads it",
   },
 } as const satisfies Record<keyof RunProgression, RunProgressionFieldPlacement>;
 
@@ -771,6 +775,8 @@ export const RUN_PROGRESSION_FOLD_ORDER = [
   "essenceEarned",
   "orbs",
   "orbPool",
+  "killsByTier",
+  "bossesDefeated",
   "playerVelX",
   "playerVelZ",
   "playerX",

@@ -46,6 +46,7 @@ import { DamageQueue, createM2ComponentStores, storeReleaseForWorld } from "./co
 // `sim/combat` and `content` only, never `bootstrap`, so this edge closes no
 // `IR-8` cycle — the same one-directional shape `sim/spawn` and `sim/stage` use.
 import { allocatePlayerEntity } from "./player";
+import { createSystemScratch, type SystemScratch } from "./system-scratch";
 import { SpatialHashGrid } from "./spatial";
 import { createRunProgression, type RunProgression } from "./progression/run-progression";
 // The run-start loadout publication and its load-time catalogue predicate
@@ -424,6 +425,13 @@ export interface Sim {
    */
   readonly terminationScratch: TerminationScratch;
   /**
+   * The per-run scratch and write-side caches of `RunTimer` and
+   * `PlayerMovementSystem` (`sim/system-scratch`). Not gameplay state and never
+   * hashed: each member is rewritten before it is read or re-derived from the
+   * world, so it lives on `Sim` rather than at module scope (`02` §2.3).
+   */
+  readonly systemScratch: SystemScratch;
+  /**
    * The write-only profiler counters (`13` §11.4, `core/perf`). Occupies `Sim`
    * rather than `World` because it is **not gameplay state** and must never be
    * hashed (`R-16.5` folds the world; a counter that moved the state hash would
@@ -628,6 +636,7 @@ export function createSim(deps: SimDeps): Sim {
     spawnDrainScratch: createSpawnDrainScratch(),
     // The termination system's scratch, allocated once per run.
     terminationScratch: createTerminationScratch(),
+    systemScratch: createSystemScratch(),
     perf: createPerfCounterChannel().sink,
   };
 }

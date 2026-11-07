@@ -13,7 +13,7 @@
  * R-5.15/R-5.17 ability cooldowns, R-12.3 boss phase, R-16.5 hash identity.
  */
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { makeSim, type SimHarness } from "../../../harness/make-sim";
 import { createFixtureSpec } from "../../../harness/content-fixture";
 import { campaignTape } from "../../../harness/driving-tape";
@@ -26,7 +26,7 @@ import {
 import { stateHash } from "@/sim/hash";
 import { deliverLevelUpSelection, xpToNext } from "@/sim/progression";
 import type { HealthStore } from "@/sim/combat";
-import { startBossEncounter, type BossStore } from "@/sim/boss";
+import { BossStore, startBossEncounter } from "@/sim/boss";
 import { BOSS_DEFS } from "@/content/bosses";
 import { TICKS_PER_SECOND } from "@/core/time";
 import type { InputFrame } from "@/core/input";
@@ -319,6 +319,38 @@ describe("publishUiProjection — the boss bar (R-12.2, R-12.3)", () => {
     (world.stores.byName.get("Boss") as BossStore).remove(bossHandle);
     publishUiProjection(h.sim, out);
     expect(out.boss).toBeUndefined();
+  });
+});
+
+describe("publishUiProjection — the boss read is allocation-free (R-12.3, AGENTS.md §4)", () => {
+  it("R-12.3: shows the lowest-slot bound boss without creating a store iterator", () => {
+    const h = run(SEED);
+    h.step(1);
+    const world = h.sim.world;
+    const def = BOSS_DEFS.find((d) => !d.isFinal)!;
+    // Two bound bosses, bound out of slot order, so "lowest slot" is observable.
+    const high = world.handles.alloc();
+    const low = world.handles.alloc();
+    expect(low).not.toBe(high);
+    startBossEncounter(world, def, 1, 1, high);
+    const lowEncounter = startBossEncounter(world, def, 1, 1, low);
+    lowEncounter.fsm.phaseIndex += 1;
+
+    // `slots()` is a generator method: calling it allocates an iterator per publish.
+    const slots = vi.spyOn(BossStore.prototype, "slots");
+    try {
+      const out = createUiProjection();
+      publishUiProjection(h.sim, out);
+      publishUiProjection(h.sim, out);
+      expect(slots, "the per-publish boss read must not iterate the store").not.toHaveBeenCalled();
+
+      const store = world.stores.byName.get("Boss") as BossStore;
+      const first = store.lowestEntry()!;
+      expect(out.boss!.handle).toBe(first.handle);
+      expect(out.boss!.phase).toBe(first.encounter.fsm.phaseIndex);
+    } finally {
+      slots.mockRestore();
+    }
   });
 });
 
