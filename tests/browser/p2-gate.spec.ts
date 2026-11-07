@@ -230,7 +230,15 @@ async function playUntilLevel(
       dbgCalls += 1;
       if (process.env.P2_DEBUG !== undefined && dbgCalls % 40 === 0) {
         const pos = await read(page)();
-        console.log("DBG", await page.getByTestId("hud-timer").textContent(), await page.getByTestId("hud-xp-text").textContent(), await page.getByTestId("level-up-overlay").count(), pos.player, pos.enemies.length, await page.getByTestId("hud-hp-text").textContent());
+        console.log(
+          "DBG",
+          await page.getByTestId("hud-timer").textContent(),
+          await page.getByTestId("hud-xp-text").textContent(),
+          await page.getByTestId("level-up-overlay").count(),
+          pos.player,
+          pos.enemies.length,
+          await page.getByTestId("hud-hp-text").textContent(),
+        );
       }
       return (await levelNow()) >= level;
     },
