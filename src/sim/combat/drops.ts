@@ -19,6 +19,10 @@
  */
 
 import type { EntityHandle } from "@/core/ecs";
+import { ELITE_HEAL_AMOUNT } from "@/content/balance";
+
+/** `R-9.3` — the probability an elite's death drops a heal globe. */
+export const ELITE_HEAL_GLOBE_CHANCE = 0.25;
 
 /**
  * `R-9.3` — the per-kill reward inputs. `06` §2.1 defines them on the enemy
@@ -125,6 +129,14 @@ export interface RewardRng {
  * accepted without this module importing it upward — the caller instantiates it
  * at its real type.
  */
+export type SpawnHealGlobeFn<R extends RewardRun = RewardRun> = (
+  run: R,
+  healAmount: number,
+  x: number,
+  z: number,
+) => void;
+
+/** The orb-spawn surface for XP orbs (`R-9.1`/`R-9.3`). */
 export type SpawnXpOrbsFn<R extends RewardRun = RewardRun> = (
   run: R,
   tier: string,
@@ -162,6 +174,7 @@ export function grantKillRewards<R extends RewardRun>(
   ledger: RewardLedger,
   rng: RewardRng,
   spawnXpOrbs: SpawnXpOrbsFn<R>,
+  spawnHealGlobe?: SpawnHealGlobeFn<R>,
 ): void {
   // `R-7.9`: a cull is not a kill — no orb, no Essence, no latch consumption.
   if (claim.culled === true) return;
@@ -176,12 +189,11 @@ export function grantKillRewards<R extends RewardRun>(
     run.essenceEarned += claim.essenceValue;
   }
 
-  // 3. `R-9.3` — the loot table (elite heal globes). Rolled only when the record
-  // declares a table. The loot table's *contents* are content data that does not
-  // exist yet, so the roll advances the stream to a stable position for whatever
-  // the table later declares, and **no globe is fabricated**.
-  if (claim.isElite && claim.lootTableId !== undefined) {
-    rng.nextFloat();
+  // 3. `R-9.3` — an elite additionally drops a heal globe with probability
+  // `ELITE_HEAL_GLOBE_CHANCE`: one draw per elite kill, the globe spawning where
+  // it fell. The roll does not depend on the record declaring a loot table.
+  if (claim.isElite && rng.nextFloat() < ELITE_HEAL_GLOBE_CHANCE) {
+    spawnHealGlobe?.(run, ELITE_HEAL_AMOUNT, claim.x, claim.z);
   }
 
   ledger.grantedCount += 1;

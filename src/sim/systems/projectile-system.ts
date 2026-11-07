@@ -154,7 +154,11 @@ function stepContext(sim: Sim): ProjectileStepContext {
       if (projectile.ownerFaction === "player") {
         const run = sim.world.progression;
         instance.flatAdds = runDamageFlat(run);
-        instance.pctPool = runDamagePctPool(run, sim.world.round.buffDamagePct);
+        instance.pctPool = runDamagePctPool(
+          run,
+          sim.world.round.buffDamagePct,
+          projectile.damage.element,
+        );
         instance.critChance = runCritChance(run);
         instance.critMultiplier = runCritMultiplier(run);
       }

@@ -26,7 +26,7 @@ import type { Sim } from "../bootstrap";
 import type { SessionPhase } from "@/core/content-enums";
 import { phaseMask, type SystemDef } from "./system-def";
 import { abilitySlotsFor, type AbilitySlots } from "../abilities";
-import { syncPlayerMaxHealth } from "../player";
+import { healPlayer, syncPlayerMaxHealth } from "../player";
 import {
   advanceLevelUpFsm,
   discardLevelUp,
@@ -40,7 +40,7 @@ import {
   type RunProgression,
 } from "../progression";
 import { generateChoiceScreen } from "../progression/choice-gen";
-import { derivedStatBlock } from "../progression/derived-stats";
+import { derivedStatBlock, runHealingEffectiveness } from "../progression/derived-stats";
 import type { OfferInput, OwnedAbility } from "../upgrades";
 import { applyUpgrade, createUpgradeApplicationState } from "../upgrades";
 import { ABILITY_DEFS, abilityDefsById, type AbilityDef } from "@/content/abilities";
@@ -197,6 +197,7 @@ function applySelectedUpgrade(
     emit: (event) => sim.events.emit(event),
     abilityDef: (id) => ABILITY_BY_ID.get(id),
     evolutionDef: (id) => EVOLUTION_BY_ID.get(id),
+    healPlayer: (amount) => healPlayer(sim.world, amount, runHealingEffectiveness(run)),
   });
 
   applyUpgrade(state, def, { upgradeDefId: def.id, selectionId: nextLevelUpSelectionId(sim) });

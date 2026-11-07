@@ -32,6 +32,12 @@ import type { EntityHandle } from "@/core/ecs";
 import { TICKS_PER_SECOND } from "@/core/time";
 import type { Sim, World } from "../bootstrap";
 import { HealthStore, applyRegen, enterDying, isActive, shouldEnterDying } from "../combat";
+import { healPlayer, playerHandleOf } from "../player";
+import {
+  grantedShieldDrainPerSecond,
+  runHealingEffectiveness,
+  runHealthRegenPerSecond,
+} from "../progression";
 import { phaseMask, type SystemDef } from "./system-def";
 
 /** The health store for `world`, read from the world's own store set. */
@@ -54,6 +60,7 @@ export function stepHealth(sim: Sim, dt: number): void {
   const { world } = sim;
   const store = healthStoreFor(world);
   const nowTick = world.tick;
+  stepPlayerUpgradeEffects(sim, dt);
   store.forEachAscending((handle, record) => {
     // R-7.6: a DYING (or invulnerable) entity stops acting — it is excluded
     // from the acting pass, so its regen does not run.
@@ -65,6 +72,29 @@ export function stepHealth(sim: Sim, dt: number): void {
       emitEntityDied(sim, handle);
     }
   });
+}
+
+/**
+ * `R-7.2`/`R-7.3` — the per-tick effects of the player's run upgrades. The
+ * regen the run's modifiers supply heals through `healPlayer`, so
+ * `healingEffectiveness` scales it (`R-7.10`); a granted shield drains at the
+ * rate that makes each grant last its authored duration. The player's own
+ * `Health` row keeps `healthRegenPerSecond` 0, so `applyRegen` adds nothing on
+ * top. An inactive (dying or invulnerable) player gets neither (`R-7.6`).
+ */
+function stepPlayerUpgradeEffects(sim: Sim, dt: number): void {
+  const { world } = sim;
+  const handle = playerHandleOf(world);
+  if (handle === undefined) return;
+  const record = healthStoreFor(world).peek(handle);
+  if (record === undefined || !isActive(record, world.tick)) return;
+  const run = world.progression;
+  const regen = runHealthRegenPerSecond(run);
+  if (regen > 0) healPlayer(world, regen * dt, runHealingEffectiveness(run));
+  if (record.shield > 0) {
+    const next = record.shield - grantedShieldDrainPerSecond(run) * dt;
+    record.shield = next > 0 ? next : 0;
+  }
 }
 
 /**

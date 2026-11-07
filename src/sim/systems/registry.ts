@@ -157,7 +157,15 @@ export function createSystemRegistry(defs: readonly SystemDef[]): SystemRegistry
     defs: ordered,
     run(sim: Sim, input: InputFrame, phase: SessionPhase): void {
       for (const def of ordered) {
-        if (maskIncludes(def.phaseMask, phase)) {
+        // The latched phase says the tick began in a phase this system serves; the
+        // live phase says it still is. A system earlier in the tick can move the
+        // session (a level-up opening `LEVEL_UP`), and every later system whose
+        // mask no longer includes the new phase is frozen from that point
+        // (`07` §8.4, R-19.11), not one tick late.
+        if (
+          maskIncludes(def.phaseMask, phase) &&
+          maskIncludes(def.phaseMask, sim.world.run.phase)
+        ) {
           def.run(sim, input);
         }
       }

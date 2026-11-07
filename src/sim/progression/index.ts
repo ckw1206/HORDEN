@@ -37,12 +37,20 @@ export {
   runCritMultiplier,
   runDamageFlat,
   runDamagePctPool,
+  runDamageReduction,
+  runHealthRegenPerSecond,
   runHealingEffectiveness,
   runMaxHealthFlat,
   runMaxHealthPct,
   runMoveSpeedPct,
   sumRunModifiers,
 } from "./derived-stats";
+export {
+  fireGrantedTriggers,
+  grantedShieldCap,
+  grantedShieldDrainPerSecond,
+} from "./granted-triggers/registry";
+export type { TriggerRuntime } from "./granted-triggers/registry";
 export { startRunLoadout } from "./loadout";
 // `publishStartingLoadout` / `loadoutAbilitiesAreLoaded` are
 // deliberately **NOT** re-exported here. Adding them to this barrel re-exports

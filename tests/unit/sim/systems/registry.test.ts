@@ -26,6 +26,11 @@ function def(id: string, order: number, phaseMaskValue: number): SystemDef {
   return { id, order, phaseMask: phaseMaskValue, needsRender: false, run: noopRun };
 }
 
+/** A sim stub carrying the live phase the registry re-checks (R-19.11). */
+function liveSim(): Sim {
+  return { world: { run: { phase: "RUN_ACTIVE" } } } as unknown as Sim;
+}
+
 // R-14.3's column set, used to build masks in these fixtures.
 const RUN_ACTIVE = SESSION_PHASE_BIT.RUN_ACTIVE;
 
@@ -170,7 +175,7 @@ describe("createSystemRegistry (02 §5.6)", () => {
       tracker("runs", phaseMask("RUN_ACTIVE")),
       tracker("skips", phaseMask("PAUSED")),
     ]);
-    registry.run({} as Sim, {} as InputFrame, "RUN_ACTIVE");
+    registry.run(liveSim(), {} as InputFrame, "RUN_ACTIVE");
     expect(ran).toEqual(["runs"]);
   });
 
@@ -190,7 +195,7 @@ describe("createSystemRegistry (02 §5.6)", () => {
       tracker("first", 100),
       tracker("second", 200),
     ]);
-    registry.run({} as Sim, {} as InputFrame, "RUN_ACTIVE");
+    registry.run(liveSim(), {} as InputFrame, "RUN_ACTIVE");
     expect(ran).toEqual(["first", "second", "third"]);
   });
 

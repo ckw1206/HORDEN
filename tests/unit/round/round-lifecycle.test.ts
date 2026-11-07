@@ -81,8 +81,8 @@ describe("R-19.2 round lifecycle", () => {
       // clock is frozen while the choice screen is open (R-19.10), which delays the next round
       // start by the ticks the screen took.
       "RoundChoiceOffered@1801",
-      "RoundStarted@1982",
-      "RoundEventStarted@1982",
+      "RoundStarted@1983",
+      "RoundEventStarted@1983",
     ]);
   });
 

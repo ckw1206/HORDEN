@@ -59,6 +59,7 @@ import {
 import {
   progressionFor,
   recordKill,
+  spawnHealGlobe,
   spawnXpOrbs,
   type OrbState,
   type RunProgression,
@@ -217,6 +218,7 @@ function visitDying(state: RewardState, handle: EntityHandle, record: HealthReco
     state.ledger,
     sim.world.rng[STREAM_SIM],
     state.spawnOrbs,
+    spawnHealGlobe,
   );
 }
 

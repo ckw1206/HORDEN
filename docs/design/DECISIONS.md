@@ -46,7 +46,6 @@
 - **Decision:** Plans, evidence write-ups, review registers, handoffs and open-question ledgers are not kept in the tree. History is read with `git show <rev>:<path>`. Still-open items live in `docs/STATUS.md`; `Q-n` identifiers cited in design docs and source comments stay permanent: open ones are listed in `docs/STATUS.md`; resolved ones live in git history (`dev` before 2026-11-07), and code states the resolved fact directly.
 - **Why:** The design set describes the current contract; history belongs in version control.
 
-
 ## D-17 — Survival reads region index 0 as region 1 for the R-9.1 XP multiplier (provisional)
 
 - **Date:** 2026-11-07.
@@ -97,7 +96,6 @@
 - **Provisional: `RunResultSummary` is a subset of `RunResult`.** `RunResult` is a `sim` type (`05` §6), so `ui` cannot name it. The smallest reversible option is a `core` view-model whose fields carry the same names and types as `RunResult`'s, limited to what the minimal results screen needs (`mode`, `outcome`, `runTimeS`, `playerLevel`, `totalKills`, `essenceEarned`). A `RunResult` is assignable to it with no mapping, and `app/run`, the one layer that imports both, holds the assignment. The alternative is moving `RunResult` itself into `core` and re-exporting it from `sim`, which needs edits under `src/sim/`. The owner is to choose; the subset can grow by adding same-named fields.
 - **Not added to the projection.** `08` Deferred item 11 names fields `UiProjection` lacks (build summary, run counters, status set) and says no implementer may invent them. None was added; the UI reduces events for them as `08` §6.2 and §8.1 already specify.
 - **Reversal:** a `02` §9.2 amendment moving a field into `UiProjection`, or the `RunResult` hoist above.
-
 
 ## D-30 — Art direction: an original bright anime-inspired fantasy-MMO look, described in generic terms (provisional)
 
@@ -152,6 +150,7 @@
 - **How the elite is visible:** the `Enemy` row keeps its four hashed columns. `archetypeId` becomes a mixed-radix code, `base + N × (eliteIndex + 1)` with `N = ENEMY_DEFS.length` and `eliteIndex` an index into `ELITE_DEFS` (`sim/combat/elite-codes`); a plain archetype's code is unchanged. `tier` carries the elite tier code. The snapshot lane reads the elite id (`elite_alpha`, `elite_stormshell`), the reward step takes the elite tier and the base archetype's drops, and the attack step uses the elite's damage.
 - **Why:** the smallest reversible choice: no new column in a shared hashed schema, no elite fields on `EnemyDef`, no change to existing consumers of a plain code.
 - **Not done, named:** the `06` §6.2 modifier is not applied (`R-11.3`): the content has no `EliteModifierDef` records, only pool ids. The `R-11.6` `D` scale is not applied to elites because the drain applies none to any enemy. `poise = 1` and elite Freeze immunity (`R-11.18`) are record fields with no reader on the enemy path yet. `02` §4.4/§7.4.1 should note the `archetypeId` encoding; it was not amended here because that file is outside this change's write scope.
+- **Superseded in part by D-36 to D-38:** the "Not done, named" paragraph above is stale for four of its items. The `R-11.6` `D` scale is applied (D-36), the elite modifier is applied (D-37; `mod_summoner` still waits on numbers), and `poise` and the elite Freeze-Immunity window have readers (D-38). Only the `02` §4.4/§7.4.1 note on the `archetypeId` encoding remains open.
 - **Consequences:** elite spawns change the hash of any run that promotes one (T9 re-records).
 - **Reversal:** drop the drain's promotion handling and the code module; elites return to never spawning.
 
@@ -179,7 +178,24 @@
 - **Decision:** `DamageSystem` staggers an enemy through `applyHitStagger` when an ability hit lands (`R-11.11`), and `poise >= 1` ignores it, so elites (`R-11.18`) and tanks are unshakeable. A status tick (no ability) does not stagger. A container created for an elite carries `freezeImmunityTicks` from the elite's `freezeImmunityS` (`FREEZE_IMMUNITY_ELITE_S`, `R-11.18`), so the `R-8.6` immunity flag after a Freeze expires lasts that long instead of `FREEZE_IMMUNITY_S`, and a Freeze inside it becomes Slow. This is the rule's wording ("elites use modified values"): an elite can still be frozen once, it is not Freeze-immune outright.
 - **Assumptions, the smallest reversible choices where the rules are silent:** `R-11.11` says "melee and large hits" stagger and "scaled by `poise`" but gives no hit-size threshold and no scaling formula, so every ability hit that deals damage staggers and `poise` acts as the `>= 1` threshold only. There is no knockback in the simulation, so `poise` has no knockback effect to reduce; the `R-11.11` stagger is the poise rule.
 - **Consequences:** basic enemies under sustained fire are held in stagger; seed-measured tests change (T9 re-records). The owner may want a hit-size threshold; that is a rulebook value to add.
+- **Superseded in part by D-39:** the "no hit-size threshold" assumption above no longer holds. `R-11.11` now carries `STAGGER_MIN_HIT_FRAC`, and a hit staggers only at or above it.
 - **Reversal:** remove the stagger call in `DamageSystem` and the container assignment in the drain.
+
+## D-39 — A hit staggers only if it is at least `STAGGER_MIN_HIT_FRAC` of the target's max health
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** `R-11.11` gains `STAGGER_MIN_HIT_FRAC = 0.25`: `DamageSystem` calls the stagger only when the hit's final damage is `>= STAGGER_MIN_HIT_FRAC` times the target's `maxHealth`, on top of the `D-38` poise gate. The value is in `R-11.11` and its constants table.
+- **Why:** `D-38` staggered a poise-0 enemy on every damaging ability hit, so a sustained stream of small hits kept a basic enemy frozen. `R-11.11` says "melee and large hits", and the threshold is what makes "large" a number.
+- **Consequences:** small hits never stagger; seed-measured tests and replay hashes change (re-recorded with the rest of P1.5). `tests/unit/combat/poise-freeze.test.ts` covers a hit below and a hit above the threshold.
+- **Reversal:** drop the threshold test in `staggerEnemyOnHit` and the rulebook sentence and table row.
+
+## D-40 — Spawns already queued this tick, and the Gilded Imp, count toward the `R-11.14` cap
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** the director's cap and pool guards read the live count plus the requests it has already queued this tick, and `spawn_fleeing_enemy` does not queue the imp at the `R-11.14` cap.
+- **Why:** both were real overshoots of `MAX_ENEMIES_ALIVE` that P1.5 made reachable. The round burst (`R-11.24`) funds several spawns in one tick, and the director read a count taken before any of them was drained; the event imp bypassed the guard altogether. A live run reached 251 enemies against a cap of 250.
+- **Consequences:** the cap now holds exactly in a live run. At the cap the imp event runs with nothing to catch, which its effect already allowed for (`R-19.7`). `spawn-cap-reachable.test.ts` pins the director half.
+- **Reversal:** drop the added terms in `stepSpawnDirector` and `spendGuaranteedElite`, and the guard in the imp effect.
 
 ## D-48 — The P1.5 gate drives the run by fleeing the demons and picks an Attribute card
 
@@ -197,18 +213,46 @@
 - **Why:** `09` §7.3 needs the hit target per frame without allocating per event, and the run needs no other event today.
 - **Consequences:** the queue's capacity is a presentation limit, not a rulebook cap. A later consumer of events (audio, damage numbers) needs its own sink or a fan-out in front of this one.
 - **Reversal:** pass the drop sink again and remove the drain call.
-## D-39 — A hit staggers only if it is at least `STAGGER_MIN_HIT_FRAC` of the target's max health
+
+## D-70 — `grantTrigger` effects run: `onLevelUp` at selection, `onHit` and `onDamaged` from `DamageSystem`
 
 - **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
-- **Decision:** `R-11.11` gains `STAGGER_MIN_HIT_FRAC = 0.25`: `DamageSystem` calls the stagger only when the hit's final damage is `>= STAGGER_MIN_HIT_FRAC` times the target's `maxHealth`, on top of the `D-38` poise gate. The value is in `R-11.11` and its constants table.
-- **Why:** `D-38` staggered a poise-0 enemy on every damaging ability hit, so a sustained stream of small hits kept a basic enemy frozen. `R-11.11` says "melee and large hits", and the threshold is what makes "large" a number.
-- **Consequences:** small hits never stagger; seed-measured tests and replay hashes change (re-recorded with the rest of P1.5). `tests/unit/combat/poise-freeze.test.ts` covers a hit below and a hit above the threshold.
-- **Reversal:** drop the threshold test in `staggerEnemyOnHit` and the rulebook sentence and table row.
+- **Decision:** `grantTrigger` was a declared no-op, so Field Ration (`fallback_heal`), Flame Core's burn and Broodroot's shield were offered and did nothing. A trigger now has two firing points. A hook on `onLevelUp` fires when the upgrade is selected, in `applyUpgrade`, through a `healPlayer` hook on the application state; the level-up seam passes `healPlayer` with the run's `healingEffectiveness` (`R-7.10`), so both the level-up and the round-end choice (which share that seam) heal. A hook on `onHit` or `onDamaged` fires on a damage instance: `DamageSystem` calls `fireGrantedTriggers` at `R-5.14` step 2 (a player hit on an enemy) and step 1 (a hit on the player). The live hooks are derived from `RunProgression.appliedCounts`, so there is no second registration list, nothing new to hash, and a def applied `n` times fires `n` times. Chances draw from `STREAM_COMBAT`. A Burn goes through the same status gate as an ability's status (`applyStatusToEntity`, `R-8.2`).
+- **Why:** deriving from the hashed applied counts is the smallest reversible choice. A `TriggerBus` registration needs a world at apply time that the application state does not hold, and a registration list would need hash and save handling.
+- **Consequences:** a player with Flame Core or Broodroot draws extra `STREAM_COMBAT` numbers per hit, so seed-measured tests and goldens move (re-recorded by the integration owner). `durationS` on an `applyStatus` trigger is not read: statuses carry their own durations (`R-8`).
+- **Reversal:** make the `grantTrigger` handler a no-op and remove the two `DamageSystem` calls.
 
-## D-40 — Spawns already queued this tick, and the Gilded Imp, count toward the `R-11.14` cap
+## D-71 — Stone Skin and `elementPct` are wired for the player
 
 - **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
-- **Decision:** the director's cap and pool guards read the live count plus the requests it has already queued this tick, and `spawn_fleeing_enemy` does not queue the imp at the `R-11.14` cap.
-- **Why:** both were real overshoots of `MAX_ENEMIES_ALIVE` that P1.5 made reachable. The round burst (`R-11.24`) funds several spawns in one tick, and the director read a count taken before any of them was drained; the event imp bypassed the guard altogether. A live run reached 251 enemies against a cap of 250.
-- **Consequences:** the cap now holds exactly in a live run. At the cap the imp event runs with nothing to catch, which its effect already allowed for (`R-19.7`). `spawn-cap-reachable.test.ts` pins the director half.
-- **Reversal:** drop the added terms in `stepSpawnDirector` and `spendGuaranteedElite`, and the guard in the imp effect.
+- **Decision:** `DamageSystem` sets the player's `defenderDR` from its run modifiers (`damageReduction`, summed, then the pipeline's `R-6.4` clamp); `HealthSystem` heals the player each tick by `healthRegenPerSecond × dt` through `healPlayer`, so `healingEffectiveness` scales it (`R-7.10`) and the player's own `Health.healthRegenPerSecond` stays 0. `elementPct` joins the damage pool of an instance of the same element (`R-6.2`): the projectile system passes the projectile's element to `runDamagePctPool`. A `statModifier` on `elementPct` takes its element from the def's own `element:*` synergy tag, because `UpgradeEffect.statModifier` has no element field; Flame Core's `element:fire` tag makes it Fire.
+- **Why:** the stats were folded into the stat block but no player-side reader used them. Reading the element from the existing tag adds no field to a shared content type.
+- **Consequences:** a Stone Skin run takes less damage and regenerates; a Flame Core run deals more Fire damage. Only the projectile path carries the player's pool today, so a non-projectile ability does not yet gain `elementPct` (it gains no player pool at all).
+- **Reversal:** drop the `defenderDR` branch, the regen call and the `element` argument.
+
+## D-72 — Broodroot's shield is a capped, draining shield; it spawns no guardian
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** the record is `onDamaged: grantShield { amount, durationS }`. Taking a hit raises the player's shield by `amount` per applied level, capped at the sum of the applied amounts (`shieldMax` is set to that sum, because the player has no shield ceiling of its own). `HealthSystem` drains the shield each tick at the sum of `amount / durationS`, so a grant lasts its `durationS`. `R-7.3` says shields do not regenerate; draining is the record's own duration, not a rate the rulebook forbids. The card text no longer promises a "summoned guardian": the summon path does not exist, and the `summon` synergy tag stays for offer weighting only.
+- **Why:** a shield with a duration needs no new hashed state this way (a per-grant expiry tick would add one to the `Health` row and the hash manifest). The passive stays in the pool, which `R-10.15` counts.
+- **Reversal:** remove the drain and the `shieldMax` write, and drop the passive from the pool.
+
+## D-73 — `up_passive_area` is relabelled "Focused Craft", an ability-damage bonus
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** the card said "+6% ability area" but its effect is `abilityPct`, a damage-pool entry (`R-6.2`). No ability radius is scaled anywhere, and scaling one means a new stat read in every area path. The card is renamed "Focused Craft", reads "+6% ability damage", and drops the `area` synergy tag, which would have weighted it toward area abilities it does not help. The id is kept, so saves and counts are unaffected.
+- **Reversal:** read a `radiusPct` stat in the zone and nova spawns and restore the old text.
+
+## D-74 — Elites roll the heal-globe chance on every kill, one draw
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** `grantKillRewards` rolls `ELITE_HEAL_GLOBE_CHANCE` (`R-9.3`) once per elite kill and, on success, spawns a globe of `ELITE_HEAL_AMOUNT` where the elite fell, through `spawnHealGlobe`. The roll was gated on the record naming a loot table, and no enemy record names one, so no globe could ever drop. It is now one draw per elite whether or not a table is named, and a table adds no second draw. The constant is defined in `sim/combat/drops` with its rule ID; the rulebook table row is the owner of the value.
+- **Consequences:** an elite kill without a loot table now consumes one `STREAM_SIM` draw it did not before, so seed-measured tests and goldens move (re-recorded by the integration owner). Moving the constant to `content/balance` beside `ELITE_HEAL_AMOUNT` is a follow-up in a file this change did not own.
+- **Reversal:** restore the loot-table gate and drop the spawn.
+
+## D-75 — The registry freezes systems on the live phase
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** `REGISTRY.run` ran each system against the phase latched at tick start, so on the tick that opened a choice `StageSystem` and `RoundSystem` still ran once, against `07` §8.4 and `R-19.11`. A system now runs only if its mask includes both the latched phase and the live `world.run.phase`. A tick that begins in `LEVEL_UP` and returns to `RUN_ACTIVE` still does not run the gameplay systems on that tick, so resume timing is unchanged.
+- **Consequences:** the opening tick runs fewer systems, so replay hashes of runs that open a choice move (re-recorded by the integration owner).
+- **Reversal:** drop the live-phase term.

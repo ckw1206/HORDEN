@@ -39,6 +39,7 @@ import {
   type StatKey,
   type StatModifier,
 } from "@/sim/combat";
+import type { Element } from "@/core/content-enums";
 import type { RunProgression } from "./run-progression";
 
 /**
@@ -71,12 +72,14 @@ export function sumRunModifiers(
   run: RunProgression,
   stat: StatKey,
   op: StatModifier["op"],
+  element?: Element,
 ): number {
   const mods = run.modifiers;
   let total = 0;
   for (let i = 0; i < mods.length; i += 1) {
     const mod = mods[i]!;
     if (mod.stat !== stat || mod.op !== op) continue;
+    if (element !== undefined && mod.element !== element) continue;
     if (mod.stackGroup === undefined) {
       total += mod.value;
       continue;
@@ -87,6 +90,7 @@ export function sumRunModifiers(
     for (let j = 0; j < mods.length; j += 1) {
       const other = mods[j]!;
       if (other.stackGroup !== mod.stackGroup || other.stat !== stat || other.op !== op) continue;
+      if (element !== undefined && other.element !== element) continue;
       if (j < i) {
         firstOfGroup = false;
         break;
@@ -108,13 +112,35 @@ export function runMoveSpeedPct(run: RunProgression): number {
  * `1 + Σpct` over `damagePct`, `abilityPct` and `evolutionPct`, summed in the
  * block's order and evaluated once. `eventDamagePct` is the round event's in-run
  * `damagePct` buff (`R-19.7`, `05` §5.4), a further entry of the same pool.
+ * `element` adds the `elementPct` bonuses of the instance's own element to the
+ * same pool (`R-6.2`); an instance of another element gains nothing from them.
  */
-export function runDamagePctPool(run: RunProgression, eventDamagePct = 0): number {
+export function runDamagePctPool(
+  run: RunProgression,
+  eventDamagePct = 0,
+  element?: Element,
+): number {
+  const elementSum =
+    element === undefined ? 0 : sumRunModifiers(run, "elementPct", "pctAdd", element);
   const sum =
     sumRunModifiers(run, "damagePct", "pctAdd") +
     sumRunModifiers(run, "abilityPct", "pctAdd") +
-    sumRunModifiers(run, "evolutionPct", "pctAdd");
+    sumRunModifiers(run, "evolutionPct", "pctAdd") +
+    elementSum;
   return 1 + sum + eventDamagePct;
+}
+
+/**
+ * `R-6.4` — the player's flat damage reduction from run modifiers, summed before
+ * the pipeline's clamp to `[0, DR_CAP]`.
+ */
+export function runDamageReduction(run: RunProgression): number {
+  return sumRunModifiers(run, "damageReduction", "flat");
+}
+
+/** `R-7.2` — the player's `healthRegenPerSecond` from run modifiers (base is 0). */
+export function runHealthRegenPerSecond(run: RunProgression): number {
+  return sumRunModifiers(run, "healthRegenPerSecond", "flat");
 }
 
 /** `R-6.1` step 1 — `ΣdamageFlat`, the flat adds a player damage instance carries. */

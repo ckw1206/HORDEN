@@ -27,9 +27,9 @@
 
 import type { AbilityDef } from "@/content/abilities";
 import type { EvolutionDef } from "@/content/evolutions";
-import type { UpgradeCategory } from "@/core/content-enums";
+import type { Element, UpgradeCategory } from "@/core/content-enums";
 import type { AbilityDefId } from "@/core/ids";
-import type { UpgradeDef, UpgradeEffect } from "@/content/upgrades";
+import type { TriggerEffect, UpgradeDef, UpgradeEffect } from "@/content/upgrades";
 import type { GameEvent } from "@/core/events";
 import type { StatBase, StatBlock, StatModifier } from "@/sim/combat";
 import { recomputeStatBlock } from "@/sim/combat";
@@ -82,6 +82,12 @@ export interface UpgradeApplicationState {
    * than fabricating a result it cannot resolve.
    */
   evolutionDef: ((id: string) => EvolutionDef | undefined) | undefined;
+  /**
+   * Heal the player by `amount` through `healPlayer` (`R-7.10`). The
+   * selection-time `onLevelUp` trigger heal runs through it. Absent in pure-apply
+   * tests, where the heal then has nothing to act on.
+   */
+  healPlayer: ((amount: number) => void) | undefined;
 }
 
 /** The mutable shape {@link createUpgradeApplicationState} takes. */
@@ -104,6 +110,8 @@ export interface UpgradeApplicationInit {
   readonly abilityDef: (id: string) => AbilityDef | undefined;
   /** Resolve an evolution def by id (`R-10.12`); `undefined` for pure-apply tests. */
   readonly evolutionDef?: ((id: string) => EvolutionDef | undefined) | undefined;
+  /** Heal the player (`R-7.10`); `undefined` for pure-apply tests. */
+  readonly healPlayer?: ((amount: number) => void) | undefined;
 }
 
 /** Build a fresh application state for a run (`R-10.11`'s per-run maps). */
@@ -126,6 +134,7 @@ export function createUpgradeApplicationState(
     emit: init.emit,
     abilityDef: init.abilityDef,
     evolutionDef: init.evolutionDef,
+    healPlayer: init.healPlayer,
   };
 }
 
@@ -152,16 +161,40 @@ const STAT_OP: Readonly<Record<string, "flat" | "pctAdd">> = {
   pct: "pctAdd",
 };
 
+/**
+ * The element an `elementPct` modifier belongs to, read from the def's own
+ * `element:*` synergy tag (`R-6.2`). A def with no such tag carries none, and the
+ * modifier then matches no element.
+ */
+const ELEMENT_BY_TAG: Readonly<Record<string, Element>> = {
+  "element:fire": "Fire",
+  "element:water": "Water",
+  "element:lightning": "Lightning",
+  "element:earth": "Earth",
+  "element:shadow": "Shadow",
+  "element:physical": "Physical",
+};
+
+function elementOfDef(def: UpgradeDef): Element | undefined {
+  for (let i = 0; i < def.synergyTags.length; i += 1) {
+    const element = ELEMENT_BY_TAG[def.synergyTags[i]!];
+    if (element !== undefined) return element;
+  }
+  return undefined;
+}
+
 /** The stat key an upgrade's `statModifier` names is a `StatKey` (`03` §4). */
 function addStatModifier(
   state: UpgradeApplicationState,
   def: UpgradeDef,
   effect: { stat: string; mode: string; value: number },
 ): void {
+  const element = effect.stat === "elementPct" ? elementOfDef(def) : undefined;
   state.modifiers.push({
     id: state.nextModifierId,
     sourceKind: "runUpgrade",
     sourceId: def.id,
+    ...(element === undefined ? {} : { element }),
     stat: effect.stat as StatModifier["stat"],
     op: STAT_OP[effect.mode] ?? "flat",
     value: effect.value,
@@ -202,14 +235,45 @@ const EFFECT_HANDLERS: Record<UpgradeEffect["kind"], EffectHandler> = {
     const passiveId = (effect as { passiveId: string }).passiveId;
     grantAbility(state, passiveId, true);
   },
-  // Behaviour overrides and triggers are other tasks' (`04` §7.3); the handler
-  // exists so the union is exhausted, and it deliberately mutates nothing this
-  // task owns.
+  // Behaviour overrides are another task's (`04` §7.3); the handler exists so
+  // the union is exhausted, and it deliberately mutates nothing this task owns.
   behaviourOverride: () => {},
-  grantTrigger: () => {},
+  grantTrigger: (state, _def, effect) => {
+    applyGrantedTrigger(state, effect as Extract<UpgradeEffect, { kind: "grantTrigger" }>);
+  },
   evolution: (state, _def, effect) => {
     applyEvolutionEffect(state, (effect as { evolutionId: string }).evolutionId);
   },
+};
+
+/**
+ * `grantTrigger` — a trigger hooked on `onLevelUp` fires at selection time, so
+ * its effect runs here. The `onHit`/`onDamaged` hooks fire on damage instances:
+ * they are derived from the run's applied counts and run in `DamageSystem`
+ * (`sim/progression/granted-triggers`), so recording this def's count (below) is
+ * what registers them.
+ */
+function applyGrantedTrigger(
+  state: UpgradeApplicationState,
+  effect: Extract<UpgradeEffect, { kind: "grantTrigger" }>,
+): void {
+  if (effect.on !== "onLevelUp") return;
+  SELECTION_TIME_TRIGGERS[effect.effect.kind](state, effect.effect);
+}
+
+/**
+ * What each trigger-effect kind does when its hook fires at selection time.
+ * Only a heal is meaningful there (it is the one authored `onLevelUp` effect);
+ * a damage, status or shield effect needs a damage instance, so it has none.
+ */
+const SELECTION_TIME_TRIGGERS: Record<
+  TriggerEffect["kind"],
+  (state: UpgradeApplicationState, effect: TriggerEffect) => void
+> = {
+  heal: (state, effect) => state.healPlayer?.((effect as { amount: number }).amount),
+  dealDamage: () => {},
+  applyStatus: () => {},
+  grantShield: () => {},
 };
 
 /**

@@ -1,6 +1,6 @@
 /**
  * The five MVP **Attribute** upgrades (`04` §7.6, `R-10.1`). One per base stat
- * — damage, max health, move speed, crit, area — each capped at
+ * — damage, max health, move speed, crit, ability damage — each capped at
  * `ATTRIBUTE_LEVEL_MAX` (`R-10.8`). Every record is pure data (`R-10.14`); the
  * sim's `UpgradeSystem` is the only code that reads them.
  */
@@ -80,17 +80,17 @@ export const attrCrit: UpgradeDef = {
   fallback: false,
 };
 
-/** `up_passive_area` — `+6%` ability area per level. */
+/** `up_passive_area` — `+6%` ability damage per level into the R-6.2 pool (`abilityPct`). */
 export const attrArea: UpgradeDef = {
   id: "up_passive_area" as UpgradeDef["id"],
-  name: "Wide Arc",
-  description: "+6% ability area.",
+  name: "Focused Craft",
+  description: "+6% ability damage.",
   iconId: "ico_attr_area",
   category: "Attribute",
   rarity: "Common",
   maxLevel: ATTRIBUTE_LEVEL_MAX,
   compatibleTags: ["any"],
-  synergyTags: ["area"],
+  synergyTags: [],
   prerequisites: [],
   excludes: [],
   uniquePerRun: false,
