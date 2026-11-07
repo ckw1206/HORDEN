@@ -458,7 +458,7 @@ test.describe("[P1] first playable, production build", () => {
     mkdirSync(ARTIFACTS, { recursive: true });
 
     // The player has to be played to the first offer. Standing still ends the run in seconds
-    // (the round-1 burst reaches the player before any XP is earned, so no level-up ever
+    // (the opening burst reaches the player before any XP is earned, so no level-up ever
     // opens), and the round loop adds a round-end choice that opens at the round clear. So
     // the run is steered away from the demons (`./p15-bot`) until whichever offer comes
     // first; both are the same overlay (`08` §7.8) and the pick is the same.

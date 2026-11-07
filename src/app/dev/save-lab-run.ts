@@ -66,19 +66,21 @@ import { buildFixtureSim, type DevFixture } from "./fixture-loader";
 export const SAVE_LAB_CREATURE_ID = "emberling";
 
 /**
- * The driven tick count. `R-1.16`'s `MIN_RUN_TICKS = 60` guards the
- * `RUN_RESULTS` entry, so a shorter drive could not end; 600 ticks is 10 s of
- * run time — long enough that every `RunResult` field the double-credit control
- * keys on (`runTimeS`, `survivalSeconds`, `score`) is measurably non-zero, short
- * enough to drive synchronously in a page.
+ * The driven tick count. `R-1.16`'s `MIN_RUN_TICKS = 60` guards the `RUN_RESULTS` entry, so a
+ * shorter drive could not end; 440 ticks is 7.3 s of run time, long enough that every
+ * `RunResult` field the double-credit control keys on (`runTimeS`, `survivalSeconds`, `score`)
+ * is measurably non-zero and run `a` has kills, and short enough that neither seed's run has
+ * levelled up yet: a level-up freezes run time (`R-1.15`) and would make the two runs last
+ * different times, which the rank-fold control depends on being equal. Measured in
+ * `save-lab-run.test.ts`.
  */
-export const SAVE_LAB_TICKS = 600;
+export const SAVE_LAB_TICKS = 440;
 
-/**
- * The bounded wait for the registered termination system to build the payload, level-up
- * answers included. A run that cannot end fails instead of hanging.
- */
-export const SAVE_LAB_END_WAIT_LIMIT_TICKS = 600;
+/** The bounded wait for the registered termination system to build the payload. */
+export const SAVE_LAB_END_WAIT_TICKS = 8;
+
+/** Ticks spent answering level-ups on the way out; past this the run is refused as unendable. */
+const SAVE_LAB_ANSWER_LIMIT_TICKS = 600;
 
 /** The two lab run keys. `a` is the re-delivery arm, `b` the must-credit arm. */
 export const SAVE_LAB_RUN_KEYS = ["a", "b"] as const;
@@ -95,14 +97,14 @@ export type SaveLabRunKey = (typeof SAVE_LAB_RUN_KEYS)[number];
 export const SAVE_LAB_FIXTURES: Readonly<Record<SaveLabRunKey, DevFixture>> = Object.freeze({
   a: Object.freeze({
     name: "save-lab-a",
-    runSeed: 0x5ab1_0001 as number,
+    runSeed: 0x5ab1_0002 as number,
     mode: "survival",
     difficulty: "Normal",
     creatureId: SAVE_LAB_CREATURE_ID,
   }),
   b: Object.freeze({
     name: "save-lab-b",
-    runSeed: 0x5ab1_0002 as number,
+    runSeed: 0x5ab1_0001 as number,
     mode: "survival",
     difficulty: "Normal",
     creatureId: SAVE_LAB_CREATURE_ID,
@@ -165,15 +167,20 @@ export function driveSaveLabRun(key: SaveLabRunKey, ticks: number = SAVE_LAB_TIC
   endRunManually(sim.terminationScratch);
   let result: unknown = sim.terminationScratch.result;
   let waited = 0;
-  while (result === null && waited < SAVE_LAB_END_WAIT_LIMIT_TICKS) {
+  let answering = 0;
+  while (result === null && waited < SAVE_LAB_END_WAIT_TICKS) {
     // A run that levelled up waits in `LEVEL_UP` (`R-9.8`), where the termination system does
-    // not run. The lab answers the open screen with `R-9.10`'s skip, as a player could.
+    // not run. The lab answers the open screen with `R-9.10`'s skip, as a player could; those
+    // ticks do not count against the wait for the payload, and are bounded on their own.
     if (sim.world.progression.levelUpState === "LU_PRESENT") {
+      if (answering >= SAVE_LAB_ANSWER_LIMIT_TICKS) break;
+      answering += 1;
       deliverLevelUpSelection(sim.world.progression, { kind: "skip" });
+    } else {
+      waited += 1;
     }
     stepSimulation(sim, 1, LAB_NEUTRAL_INPUT);
     driven += 1;
-    waited += 1;
     result = sim.terminationScratch.result;
   }
 

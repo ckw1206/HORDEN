@@ -149,7 +149,10 @@ test.describe("[M7] run renderer", () => {
         return seen.size;
       };
 
-      // --- Warm-up: one frame of the crowd on a large render step.
+      // --- Warm-up. The first draw of the crowd claims each row at the current render time
+      // (its spawn pop starts there); the second, on a large step, finishes every pop and
+      // settles the camera spring. Later frames then pass 0 and the render clock stands still.
+      renderer.draw(snapshot(1, 0.5, crowd), 0, null);
       renderer.draw(snapshot(1, 0.5, crowd), 0.5, null);
 
       // --- Control 1: populated vs player-only, and each frame reproducing itself.

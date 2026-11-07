@@ -9,6 +9,7 @@
  */
 
 import type { EventKind, GameEvent } from "@/core/events";
+import { isDamageDealt } from "@/render/harness";
 import type { EventSink } from "@/core/contracts";
 
 /** Hits one frame can queue; later hits in the same frame are not flashed. */
@@ -26,8 +27,9 @@ export function createHitFlashSink(capacity: number = HIT_FLASH_QUEUE_CAPACITY):
   let count = 0;
   return {
     emit<K extends EventKind>(event: GameEvent<K>): void {
-      if (event.kind !== "DamageDealt" || count >= capacity) return;
-      targets[count] = (event as GameEvent<"DamageDealt">).targetHandle;
+      // The sanctioned structural narrowing (NS-1: no branch on `.kind` outside a registry).
+      if (count >= capacity || !isDamageDealt(event)) return;
+      targets[count] = event.targetHandle;
       count += 1;
     },
     drain(flash: (handle: number) => void): void {

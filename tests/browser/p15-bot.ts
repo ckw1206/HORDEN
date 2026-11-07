@@ -125,8 +125,12 @@ export interface FleeOptions {
   /** Names the wait in the error when it fails. */
   readonly what: string;
   readonly halfExtentM: number;
-  /** Answer any choice overlay (level-up or round-end) with Skip so it never freezes the run. */
-  readonly skipOverlays: boolean;
+  /**
+   * Answer a choice overlay with Skip so it never freezes the run: only XP level-ups, or any
+   * overlay (round-end choices included). A wait whose goal is the round-end choice skips
+   * `"level"` only, so the goal cannot be skipped between two checks.
+   */
+  readonly skipOverlays: false | "level" | "any";
 }
 
 /**
@@ -147,7 +151,11 @@ export async function fleeUntil(page: Page, options: FleeOptions): Promise<void>
       if ((await page.getByTestId("results-screen").count()) > 0) {
         throw new Error(`${options.what}: the player died first`);
       }
-      if (options.skipOverlays && (await overlay.count()) > 0) {
+      if (
+        options.skipOverlays !== false &&
+        (await overlay.count()) > 0 &&
+        (options.skipOverlays === "any" || (await overlay.getAttribute("data-source")) === "level")
+      ) {
         await release();
         await page.getByTestId("level-up-skip").click();
       }

@@ -5,7 +5,7 @@
  */
 import { describe, expect, it, vi } from "vitest";
 import { createHitFlashSink, createRunDriver, createRunSim, P1_RUN_SETUP } from "@/app/run";
-import type { EventSink, RenderSnapshot } from "@/core/contracts";
+import type { EventSink } from "@/core/contracts";
 import type { EntityHandle } from "@/core/ids";
 import type { InputFrame } from "@/core/input";
 import type { RunRenderer } from "@/render/scene";
@@ -54,7 +54,7 @@ describe("RunDriver hit flash", () => {
     let sink: EventSink | null = null;
     const renderer: RunRenderer = {
       canvas: {} as HTMLCanvasElement,
-      draw: (_s: Readonly<RenderSnapshot>) => void order.push("draw"),
+      draw: () => void order.push("draw"),
       flashHit,
       resize() {},
       dispose() {},
