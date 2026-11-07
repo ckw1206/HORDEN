@@ -487,3 +487,11 @@
 - **Why:** each is the smallest reversible option where the brief's wording and the doc disagree or the doc is silent (`AGENTS.md` §8). Renaming a type cited in six documents is the owner's call; the doc already fixes the projection shapes.
 - **Consequences:** later briefs cite `CharacterDef`, `rechargeLeft` and `SeededRunSetup`.
 - **Reversal:** rename the one definition and its importers; the doc line named moves with it.
+
+## D-140 — Creature records: unlock ids, reference move speed, run-setup gate
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** (1) The three `CharacterDef` records carry `unlockRequirementId` `unlock_emberling`, `unlock_aquafin` and `unlock_thornback`; `R-15.7` makes Emberling the starter ("none"), and the id still names its grant so the field is never empty. No `UnlockDef` type exists yet; the id is a plain string until the unlock records land. (2) "Move-speed modifier 0" is stored as `baseMoveSpeedMult = 1` (the `kinematics_default` reference, `R-15.8`), and `CREATURE_STAT_MULT_MAX` is declared once in `content/creatures/constants`. (3) `CREATURE_LOADOUT` is kept as an export, derived from the records by resolving their ability ids, so the creature record is the one definition (`AGENTS.md` §1). (4) Run setup refuses a locked creature through `checkCreatureChoice(creatureId, ownedCreatureIds?)` and `publishStartingLoadout`'s optional third argument; with the list omitted (a headless run) there is no profile gate.
+- **Why:** each is the smallest reversible option where the design is silent (`AGENTS.md` §8).
+- **Consequences:** `RunConfig` does not yet carry the profile's owned list, so the app-level run start must pass it; until then the gate is exercised only by direct calls.
+- **Reversal:** rename the unlock ids in the three records; drop the optional argument.

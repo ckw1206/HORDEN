@@ -16,6 +16,7 @@
 
 import type { AbilityDef } from "@/content/abilities";
 import { ABILITY_DEFS, abilityDefsById } from "@/content/abilities";
+import { CHARACTER_DEFS, type CharacterDef } from "@/content/creatures";
 import type { EvolutionDef } from "@/content/evolutions";
 import { EVOLUTION_DEFS, evolutionsById } from "@/content/evolutions";
 import type { UpgradeDef } from "@/content/upgrades";
@@ -23,6 +24,7 @@ import { UPGRADE_DEFS, UPGRADE_SOURCES, upgradesById } from "@/content/upgrades"
 import { buildContentRegistry, type ContentRegistry } from "./registry";
 import { createAbilityStore } from "./abilities";
 import { CREATURE_STORE_KIND, createCreatureStore } from "./creatures";
+import { validateCreatureCatalog } from "./validate-creature";
 import { createEvolutionStore, EVOLUTION_STORE_KIND } from "./evolutions";
 import { createUpgradeStore, UPGRADE_STORE_KIND } from "./upgrades";
 import {
@@ -50,6 +52,10 @@ export function createContentResolver(
   };
 }
 
+/** The creature catalogue paired with its authored files, for diagnostics. */
+const CREATURE_SOURCES: readonly { readonly file: string; readonly def: CharacterDef }[] =
+  CHARACTER_DEFS.map((def) => ({ file: `content/creatures/${def.id}.ts`, def }));
+
 /** The evolutions catalogue paired with its authored files, for diagnostics. */
 const EVOLUTION_SOURCES: readonly { readonly file: string; readonly def: EvolutionDef }[] =
   EVOLUTION_DEFS.map((def) => ({ file: `content/evolutions/${def.id}.ts`, def }));
@@ -63,6 +69,7 @@ export function validateAuthoredContent(): void {
   const resolver = createContentResolver();
   assertValid(validateUpgradeCatalog(UPGRADE_SOURCES, resolver));
   assertValid(validateEvolutionCatalog(EVOLUTION_SOURCES, resolver));
+  assertValid(validateCreatureCatalog(CREATURE_SOURCES, resolver));
 }
 
 /** The content fingerprint for the authored catalogue (`R-16.8`). */
