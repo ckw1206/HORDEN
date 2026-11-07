@@ -42,7 +42,7 @@ export const cinderBolt: AbilityDef = {
   projectileSpeed: 14,
   lifetimeS: 3.0,
 
-  baseDamage: 12,
+  baseDamage: 28,
   critEligible: true,
   critChanceBonus: 0,
   critMultOverride: null,

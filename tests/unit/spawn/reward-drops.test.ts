@@ -168,7 +168,7 @@ describe("R-9.3 the death drop", () => {
     // Specific values, so deleting the body fails here (`AGENTS.md` §4).
     expect(run.orbs.length).toBe(1);
     // `R-9.1` basic `xpValue = 3`, region 1 multiplier `1 + 0.15 x 0 = 1`.
-    expect(run.orbs[0]!.value).toBe(3);
+    expect(run.orbs[0]!.value).toBe(4);
     expect(run.orbs[0]!.x).toBe(3);
     expect(run.orbs[0]!.z).toBe(-4);
     expect(ledger.grantedCount).toBe(1);
@@ -371,7 +371,7 @@ describe("R-5.14 the reward step in a live tick", () => {
     const run = progressionFor(sim.world);
     expect(run.orbs.length).toBe(1);
     // `R-9.1` basic row: 3 XP per orb, 1 Essence per kill; region 1.
-    expect(run.orbs[0]!.value).toBe(3);
+    expect(run.orbs[0]!.value).toBe(4);
     expect(run.orbs[0]!.x).toBe(30);
     expect(run.orbs[0]!.z).toBe(40);
     expect(run.essenceEarned).toBe(1);
@@ -463,8 +463,8 @@ describe("R-5.14 the reward step in a live tick", () => {
     seedEnemy(sim, handle, basicCrawler, 0, 30, 40);
 
     stepSimulation(sim, 1, NEUTRAL_INPUT);
-    // `R-9.1`: 3 × (1 + 0.15 × (3 - 1)) = 3.9.
-    expect(progressionFor(sim.world).orbs[0]!.value).toBeCloseTo(3.9, 12);
+    // `R-9.1`: 4 × (1 + 0.15 × (3 - 1)) = 5.2.
+    expect(progressionFor(sim.world).orbs[0]!.value).toBeCloseTo(5.2, 12);
   });
 
   it("R-9.1: Survival's region index 0 reads as region 1", () => {

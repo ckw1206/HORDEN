@@ -20,6 +20,8 @@ export {
 } from "./eligibility";
 export type { AppliedUpgradeCount, OfferInput, OfferSource, OwnedAbility } from "./eligibility";
 
+export { upgradeIsDeliverable } from "./deliverable";
+
 export { normalizeTierWeights, synergyMultiplier, tierRawWeight, TIER_ORDER } from "./rarity";
 export type { TierProbability } from "./rarity";
 

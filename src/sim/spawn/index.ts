@@ -17,6 +17,7 @@
  */
 
 export {
+  DIFFICULTY_SETTING_DEFAULT,
   difficulty,
   regionMult,
   roundMult,

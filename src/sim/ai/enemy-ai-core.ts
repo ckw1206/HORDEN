@@ -33,7 +33,7 @@ import type { EntityHandle } from "@/core/ecs";
 import { idx } from "@/core/ecs";
 import { EPS_NORM } from "@/core/math";
 import { TICKS_PER_SECOND } from "@/core/time";
-import type { AggroState, BehaviourIntent } from "./behaviours/behaviour";
+import type { AggroState, BehaviourIntent, Neighbour } from "./behaviours/behaviour";
 import { createUnstickState, type UnstickState } from "./steering";
 
 // ---------------------------------------------------------------------------
@@ -144,6 +144,14 @@ export interface EnemyAiRecord {
   /** The last intent a behaviour module produced; applied by the movement system. */
   intent: BehaviourIntent;
 
+  /**
+   * The neighbours this enemy's own last think found (`R-11.7`), ascending entity index
+   * (`R-2.11`). Steering reads them on the ticks between thinks. They belong to the
+   * record, not to a module-level buffer, so what an enemy steers against is a function
+   * of this world alone and not of whichever enemy or world thought last.
+   */
+  neighbours: Neighbour[];
+
   // --- committed-attack window (`06` §5.1 steps 2–4, all tick-counted) ---
   /**
    * Ticks left in the current wind-up. `0` means no wind-up is in flight. While
@@ -204,6 +212,7 @@ export function createAiRecord(
       facing: { x: 0, y: 0, z: 1 },
       attack: null,
     },
+    neighbours: [],
     windupTicksLeft: 0,
     windupTicksTotal: 0,
     activeTicksLeft: 0,

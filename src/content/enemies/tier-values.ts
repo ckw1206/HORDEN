@@ -39,7 +39,7 @@ export interface TierValueRow {
  * row `R-11.19` explicitly retains for the spawn/score code paths.
  */
 const ROWS: readonly (readonly [EnemyTier, TierValueRow])[] = [
-  ["basic", { xpValue: 3, essenceValue: 1, tierScore: 10 }],
+  ["basic", { xpValue: 4, essenceValue: 1, tierScore: 10 }],
   ["fast", { xpValue: 2, essenceValue: 1, tierScore: 10 }],
   ["tank", { xpValue: 6, essenceValue: 2, tierScore: 20 }],
   ["ranged", { xpValue: 4, essenceValue: 2, tierScore: 20 }],

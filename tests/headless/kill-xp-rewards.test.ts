@@ -22,7 +22,7 @@ import type { EnemyStore } from "@/sim/combat/enemy-store";
 import { baseArchetypeCode, eliteDefForArchetypeCode, setInvulnerable } from "@/sim/combat";
 import { healthStoreFor } from "@/sim/systems/health-system";
 import { playerHandleOf } from "@/sim/player";
-import { XP_REGION_MULTIPLIER_SLOPE } from "@/sim/progression/constants";
+import { SKIP_ESSENCE, XP_REGION_MULTIPLIER_SLOPE } from "@/sim/progression/constants";
 
 import { createFixtureSpec } from "../harness/content-fixture";
 import { makeSim, type SimHarness } from "../harness/make-sim";
@@ -65,6 +65,8 @@ interface Observed {
   /** XP the round events spawned as orbs (R-19.7 Star Fall shards), not kill drops (R-9.1). */
   eventXp: number;
   levelReached: number;
+  /** Offer screens opened (level-up and round-end); the harness skips each one. */
+  offersOpened: number;
 }
 
 /**
@@ -81,6 +83,7 @@ function observe(h: SimHarness, ticks: number): Observed {
     awardedXp: 0,
     eventXp: 0,
     levelReached: 0,
+    offersOpened: 0,
   };
   for (let t = 0; t < ticks; t += 1) {
     const orbsBefore = orbXp(h);
@@ -110,6 +113,8 @@ function observe(h: SimHarness, ticks: number): Observed {
         out.expectedEssence += essenceValue;
       } else if (e.kind === "XpAwarded") {
         out.awardedXp += (e as GameEvent<"XpAwarded">).amount;
+      } else if (e.kind === "LevelUpOffered" || e.kind === "RoundChoiceOffered") {
+        out.offersOpened += 1;
       } else if (e.kind === "LevelReached") {
         out.levelReached += 1;
       }
@@ -147,7 +152,14 @@ describe("R-5.14/R-9.3 kills award XP in a natural run", () => {
     expect(seen.awardedXp + orbXp(h) - seen.eventXp).toBeCloseTo(seen.expectedXp, 9);
     expect(seen.expectedXp).toBeGreaterThan(0);
     // `R-9.3`: the Essence award is banked directly per kill.
-    expect(h.sim.world.progression.essenceEarned).toBeCloseTo(seen.expectedEssence, 9);
+    // R-9.10, R-19.10: each offer screen the harness skipped also banked SKIP_ESSENCE; a
+    // screen still open at the end has not been skipped yet.
+    const skipped =
+      seen.offersOpened - (h.sim.world.progression.levelUpState === "LU_PRESENT" ? 1 : 0);
+    expect(h.sim.world.progression.essenceEarned).toBeCloseTo(
+      seen.expectedEssence + skipped * SKIP_ESSENCE,
+      9,
+    );
   });
 
   it("R-9.7/R-9.8: collected kill XP reaches the player and queues a level-up", () => {

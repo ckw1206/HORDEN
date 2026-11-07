@@ -425,7 +425,7 @@ _Why: keeps Shock and Vulnerability orthogonal to armour so their combined effec
 
 | Tier | XP per orb (`xpValue`) | Essence per kill (R-15.2) | Enemy tier score (R-1.13) |
 |---|---|---|---|
-| Basic | 3 | 1 | 10 |
+| Basic | 4 | 1 | 10 |
 | Fast | 2 | 1 | 10 |
 | Tank | 6 | 2 | 20 |
 | Ranged | 4 | 2 | 20 |
@@ -436,6 +436,7 @@ _Why: keeps Shock and Vulnerability orthogonal to armour so their combined effec
 | Final boss | 800 | 150 | 10000 |
 
 An orb's value is multiplied by the region XP multiplier `1 + 0.15 × (regionIndex - 1)` and by the active round event's XP multiplier (`SURGE_XP_MULT` during `demon_surge`, `1.0` otherwise; R-19.7) at spawn time.
+_Note (2026-11-07, decided by coordinator under owner delegation, D-52): Basic `xpValue` 3 → 4. Measured with `tools/balance-probe.mjs`: with a kiting driver the first level-up (R-9.5, L1→2 = 13 XP) opens at a median of about 79 s before and about 13 s after, and 9 of 10 seeds before 20 s._
 
 **R-9.2 — Orb pickup.** Orbs are entities on `LAYER_PICKUP` with sphere radius `ORB_RADIUS_M = 0.15`. An orb is collected when its centre is within `pickupRadius` of the player. Base `PICKUP_RADIUS_BASE_M = 2.5`; effective radius `PICKUP_RADIUS_BASE_M × (1 + ΣpickupRadiusPct)`.
 
@@ -560,7 +561,8 @@ For avoidance of doubt, `MVP_STANDARD_ABILITY_COUNT` counts **standard** abiliti
 
 All non-boss archetypes are subject to region/pass scaling (R-11.6).
 
-**R-11.3 — Behavior modules.** Modules are registry-keyed factories (`kind → factory(ctx)`), per charter §2.4. MVP modules: `pursue_melee`, `kite_ranged`, `rush_detonate`, `pattern_scripted` (used only by mini-bosses, post-MVP), plus the boss FSM. Behaviors may be composed: `elite_alpha` = base archetype behavior + exactly one `EliteModifier`.
+**R-11.3 — Behavior modules.** Modules are registry-keyed factories (`kind → factory(ctx)`), per charter §2.4. MVP modules: `pursue_melee`, `kite_ranged`, `rush_detonate`, `flee_low_hp` (the Gilded Imp, R-19.7), `pattern_scripted` (used only by mini-bosses, post-MVP), plus the boss FSM. Behaviors may be composed: `elite_alpha` = base archetype behavior + exactly one `EliteModifier`.
+_Note (2026-11-07): the modifier an elite carries is drawn from `STREAM_SIM` when the spawn drain realises the elite, one draw per elite whose pool holds a shipped modifier, in request order (R-16.4)._
 
 **R-11.4 — AI capability list.** Each behavior may use: player detection, target tracking, steering, local avoidance, attack-range check, attack cooldown, special-ability activation, stagger/hit reaction, death/reward drop. Full pathfinding is **not** used for basic enemies (init brief §6.2); the MVP uses steering + direct pursuit + local avoidance only.
 
@@ -594,7 +596,8 @@ _Why: staggering avoids a single-tick think spike with 250 enemies alive._
 
 **R-11.12 — Spawn budget concept.** The spawn system maintains a **budget accumulator** in points. Each tick it adds `spawnBudgetRate(t)` points (R-11.13) and spends them to spawn enemies while `aliveEnemies < MAX_ENEMIES_ALIVE` and the accumulator can afford the cheapest gated archetype.
 
-**R-11.13 — Spawn rate formula.** `spawnBudgetRate(t) = SPAWN_BASE_RATE × D` with `SPAWN_BASE_RATE = 1.5` points/s (so at `D = 1`, 1.5 points/s ≈ one basic enemy per 0.67 s). `D` is R-11.5. The accumulator is clamped to `SPAWN_BUDGET_BACKLOG_MAX = 20` points; excess is discarded (never banked past the cap).
+**R-11.13 — Spawn rate formula.** `spawnBudgetRate(t) = SPAWN_BASE_RATE × D` with `SPAWN_BASE_RATE = 0.7` points/s (so at `D = 1`, 0.7 points/s ≈ one basic enemy per 1.43 s). `D` is R-11.5. The accumulator is clamped to `SPAWN_BUDGET_BACKLOG_MAX = 20` points; excess is discarded (never banked past the cap).
+_Note (2026-11-07, decided by coordinator under owner delegation, D-52): `SPAWN_BASE_RATE` 1.5 → 0.7. Measured with `tools/balance-probe.mjs` on Normal: at 1.5 an idle player died at about 14 s (median); at 0.7, with the starting-ability and basic-XP changes recorded at R-9.1 and `04` §3.1, every idle seed survives round 1 (R-1.6). `ROUND_DIFFICULTY_STEP`, the archetype unlocks (R-11.23) and `D`'s time ramp (R-11.5) still raise the pace each round._
 _Why: backlog cap bounds a post-pause burst; it is the spawn analogue of the accumulator clamp in R-14.2._
 
 **R-11.14 — Hard caps.** `MAX_ENEMIES_ALIVE = 250`, counted over the rows of the `Enemy` store: summons stay outside it (`R-5.16` excludes them and they take no `Enemy` row), while a materialised boss is inside it — the moment `R-1.8`'s gate encounter is materialised the boss takes an `Enemy` row of its own, so `R-12.1`'s single-entity encounter occupies one of the 250. When at cap, no spawns occur and the accumulator holds (clamped). Pool capacity `POOL_ENEMY_CAPACITY = 320`. `MAX_PROJECTILES_ALIVE = 900`; at cap, new projectile spawns are dropped (oldest player-faction projectile is not recycled — new spawn is simply dropped) and the event is counted for profiling.
@@ -1067,7 +1070,7 @@ Every named constant introduced above. Value, unit, owning rule.
 | `EXPLOSIVE_RADIUS_M` | 3.5 | m | R-11.10 |
 | `HIT_STAGGER_S` | 0.12 | s | R-11.11 |
 | `STAGGER_MIN_HIT_FRAC` | 0.25 | × max health | R-11.11 |
-| `SPAWN_BASE_RATE` | 1.5 | pts/s | R-11.13 |
+| `SPAWN_BASE_RATE` | 0.7 | pts/s | R-11.13 |
 | `SPAWN_BUDGET_BACKLOG_MAX` | 20 | pts | R-11.13 |
 | `MAX_ENEMIES_ALIVE` | 250 | count | R-11.14 |
 | `POOL_ENEMY_CAPACITY` | 320 | count | R-11.14 |

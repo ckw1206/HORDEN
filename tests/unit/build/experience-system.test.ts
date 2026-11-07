@@ -58,7 +58,7 @@ describe("ExperienceSystem — the XP → level-up chain runs in the production 
 
     // The orb is gone (collected) and its XP is banked (R-9.7).
     expect(run.orbs).toHaveLength(0);
-    expect(run.xpTotal).toBe(3);
+    expect(run.xpTotal).toBe(4);
   });
 
   it("R-9.8: a collected orb that crosses the threshold queues a level-up", () => {

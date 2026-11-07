@@ -20,7 +20,7 @@ describe("sim/progression orb drops and collection", () => {
     run.playerZ = 0;
     spawnXpOrbs(run, "basic", 1, undefined, 5, 0);
     expect(run.orbs).toHaveLength(1);
-    expect(run.orbs[0]?.value).toBe(3);
+    expect(run.orbs[0]?.value).toBe(4);
 
     spawnXpOrbs(run, "elite", 1, 3, 5, 0);
     expect(run.orbs).toHaveLength(4); // 1 + 3
@@ -32,7 +32,7 @@ describe("sim/progression orb drops and collection", () => {
     spawnXpOrbs(run, "basic", 1, undefined, PICKUP_RADIUS_BASE_M - 0.1, 0);
     stepOrbCollection(run, 0, DT);
     expect(run.orbs).toHaveLength(0);
-    expect(run.xpTotal).toBe(3);
+    expect(run.xpTotal).toBe(4);
   });
 
   it("R-9.3: several orbs collected in one tick are summed into a single award", () => {

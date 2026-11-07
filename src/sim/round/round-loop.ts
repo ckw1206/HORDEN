@@ -19,6 +19,7 @@
  * `STREAM_EVENT` (R-19.4).
  */
 
+import { ROUND_CHOICE_EVERY_N_ROUNDS } from "@/content/balance";
 import type { RoundEventDef } from "@/content/keys";
 import { applyRoundBurst } from "../spawn";
 import { INTER_WAVE_PAUSE_TICKS } from "../stage";
@@ -57,12 +58,29 @@ function endEvent(sim: Sim, defs: readonly RoundEventDef[], scratch: RoundScratc
   sim.events.emit({ kind: "RoundEventEnded", tick: sim.world.tick, eventId: def.id });
 }
 
-/** Clear a round: end the event, emit `RoundCleared`, request the round-end choice. */
+/**
+ * R-19.9 — whether clearing round `roundIndex` offers a choice: `roundIndex` is a
+ * multiple of `every` (`ROUND_CHOICE_EVERY_N_ROUNDS`).
+ */
+export function roundChoiceDue(
+  roundIndex: number,
+  every: number = ROUND_CHOICE_EVERY_N_ROUNDS,
+): boolean {
+  return roundIndex % every === 0;
+}
+
+/** Clear a round: end the event, emit `RoundCleared`, request the round-end choice when due. */
 function clearRound(sim: Sim, defs: readonly RoundEventDef[], scratch: RoundScratch): void {
   const { world } = sim;
   endEvent(sim, defs, scratch);
   sim.events.emit({ kind: "RoundCleared", tick: world.tick, roundIndex: world.round.roundIndex });
-  world.round.pendingRoundChoice = true;
+  if (roundChoiceDue(world.round.roundIndex)) world.round.pendingRoundChoice = true;
+}
+
+/** Whether `def`'s effect can take effect now; an effect with no `canStart` always can. */
+function eventCanStart(sim: Sim, def: RoundEventDef, scratch: RoundScratch): boolean {
+  const effect = ROUND_EVENT_EFFECTS[def.effect.key];
+  return effect.canStart === undefined || effect.canStart(contextFor(sim, def, scratch));
 }
 
 /** Start round `roundIndex`: emit `RoundStarted`, then draw and start its event. */
@@ -79,13 +97,20 @@ function startRound(
   // R-11.24 / R-19.2 step 1: the round's spawn burst lands right after `RoundStarted`.
   applyRoundBurst(world.budget, roundIndex);
 
-  const def = drawRoundEvent(
+  let def = drawRoundEvent(
     defs,
     roundIndex,
     world.stage.mode,
     round.previousEventId,
     world.rng.STREAM_EVENT,
   );
+  // R-19.5: an event that cannot take effect (the imp at the R-11.14 cap) is redrawn
+  // once with itself excluded, from the same stream; if that cannot start either, the
+  // round runs no event.
+  if (def !== null && !eventCanStart(sim, def, scratch)) {
+    def = drawRoundEvent(defs, roundIndex, world.stage.mode, def.id, world.rng.STREAM_EVENT);
+    if (def !== null && !eventCanStart(sim, def, scratch)) def = null;
+  }
   round.previousEventId = def === null ? null : def.id;
   if (def === null) return;
 

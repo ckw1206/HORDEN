@@ -30,29 +30,14 @@ import { secondsToTicks } from "@/core/time";
 import type { Sim } from "../../bootstrap";
 import { createDamageInstance, type HealthStore, type TransformStore } from "../../combat";
 import { isDying } from "../../combat";
-import { spawnHealGlobe, spawnXpOrbs } from "../../progression";
+import { playerHandleOf } from "../../player";
+import { spawnHealGlobe, spawnXpOrbs, xpRegionIndex } from "../../progression";
 import { withinBounds } from "../../spawn";
 import { numberParam, type RoundEffectContext, type RoundEventEffect } from "./effect";
 
 /** The `Enemy` store surface a star impact reads. */
 interface EnemyPresence {
   has(index: number): boolean;
-}
-
-/** The `Player` store surface that names the player entity. */
-interface PlayerRows {
-  forEachRow(fn: (index: number) => void): void;
-}
-
-/** The first `Player` row's handle, or `null` when the world has none. */
-function playerHandleOf(sim: Sim): EntityHandle | null {
-  const store = sim.world.stores.byName.get("Player") as PlayerRows | undefined;
-  if (store === undefined) return null;
-  let slot = -1;
-  store.forEachRow((index) => {
-    if (slot < 0) slot = index;
-  });
-  return slot < 0 ? null : sim.world.handles.handleAt(slot);
 }
 
 /** Queue one environmental Lightning hit on `target` (R-19.7, `07` §6.4). */
@@ -147,8 +132,8 @@ function impact(ctx: RoundEffectContext): void {
     const radius = numberParam(def, "impactRadiusM");
     const damage = numberParam(def, "impactDamage");
 
-    const player = playerHandleOf(sim);
-    if (player !== null) {
+    const player = playerHandleOf(world);
+    if (player !== undefined) {
       const dx = world.progression.playerX - x;
       const dz = world.progression.playerZ - z;
       if (dx * dx + dz * dz <= radius * radius) queueStarDamage(sim, player, damage);
@@ -170,7 +155,7 @@ function impact(ctx: RoundEffectContext): void {
     spawnXpOrbs(
       world.progression,
       "basic",
-      world.stage.regionIndex,
+      xpRegionIndex(world.stage.regionIndex),
       numberParam(def, "shardOrbCount"),
       x,
       z,

@@ -19,7 +19,9 @@
  */
 
 import type { Prerequisite, UpgradeDef } from "@/content/upgrades";
+import { EVOLUTION_DEFS, evolutionsById, type EvolutionDef } from "@/content/evolutions";
 import type { UpgradeCategory } from "@/core/content-enums";
+import { isEvolutionEligible } from "./evolution";
 import type { AppliedUpgradeCount } from "../progression/run-progression";
 
 /**
@@ -146,6 +148,34 @@ function raisedAbilityId(def: UpgradeDef): string | undefined {
   return effect === undefined ? undefined : (effect as { abilityId: string }).abilityId;
 }
 
+/** The `evolution` effect kind, as a lookup set (see {@link ABILITY_UPGRADE_EFFECT_KINDS}). */
+const EVOLUTION_EFFECT_KINDS: ReadonlySet<string> = new Set(["evolution"]);
+
+const EVOLUTION_BY_ID: ReadonlyMap<string, EvolutionDef> = evolutionsById(EVOLUTION_DEFS);
+
+/**
+ * `R-10.12` — a `Special` that carries an evolution is eligible only while its
+ * recipe is armed: every ingredient owned at its `minLevel` and every required
+ * passive owned. A passive counts as owned when it was applied this run
+ * (`R-10.11`'s applied count) or sits in an ability slot. A `Special` with no
+ * evolution effect has nothing to arm and always passes.
+ */
+function evolutionArmed(def: UpgradeDef, input: OfferInput): boolean {
+  const effect = def.effects.find((e) => EVOLUTION_EFFECT_KINDS.has(e.kind));
+  if (effect === undefined) return true;
+  const evolution = EVOLUTION_BY_ID.get((effect as { evolutionId: string }).evolutionId);
+  if (evolution === undefined) return false;
+  const ownedPassives: string[] = [];
+  for (let i = 0; i < input.appliedCounts.length; i += 1) {
+    const entry = input.appliedCounts[i]!;
+    if (entry.count > 0) ownedPassives.push(entry.id);
+  }
+  for (let i = 0; i < input.ownedAbilities.length; i += 1) {
+    ownedPassives.push(input.ownedAbilities[i]!.id);
+  }
+  return isEvolutionEligible(evolution, { ownedAbilities: input.ownedAbilities, ownedPassives });
+}
+
 /**
  * `R-10.6`/`R-10.9` — one slot predicate per category, keyed by the category
  * union. A `Record` over the union is the registry lookup `10` §9 sanctions; it
@@ -164,9 +194,10 @@ const SLOT_PREDICATES: Record<UpgradeCategory, (def: UpgradeDef, input: OfferInp
       ? prerequisitesHold(def, input)
       : findOwned(input, abilityId) !== undefined;
   },
-  // Attribute and Special consume no slot and always pass.
+  // An attribute consumes no slot and always passes.
   Attribute: () => true,
-  Special: () => true,
+  // A Special consumes no slot; it is eligible only while its recipe is armed (R-10.12).
+  Special: evolutionArmed,
 };
 
 /**

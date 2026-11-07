@@ -54,6 +54,7 @@ import { ENEMY_DEFS } from "@/content/enemies";
 import { ELITE_DEFS } from "@/content/enemies/elites";
 import type { EnemyDefId } from "@/core/ids";
 import type { ArchetypeCandidate, DifficultyInputs } from "../spawn";
+import { DIFFICULTY_SETTING_DEFAULT } from "../spawn";
 import { stepSpawnDirector } from "../spawn";
 import { enemiesAlive, livePooledEnemies } from "../spawn/spawn-drain";
 import type { Sim } from "../bootstrap";
@@ -132,25 +133,6 @@ const worldView = {
   candidates: ARCHETYPE_CANDIDATES,
   registryHas: (id: EnemyDefId): boolean => ELITE_IDS.has(id as string),
 };
-
-/**
- * The `R-11.5` difficulty setting as the sim's lowercase form.
- *
- * **Known seam, reported rather than faked.** `RunConfig.difficulty`
- * (`"Easy" | "Normal" | "Hard"`) is the rulebook's run-start input, but it has
- * **no `World` member** — `World` carries no `config` field, and `RunConfig` is
- * not reachable from `Sim` after construction. So this system cannot read the
- * run's real setting today. It uses the neutral `normal` multiplier
- * (`DIFFICULTY_SETTING_MULT_NORMAL`) and says so, rather than inventing a
- * `World.config` member to plumb it through — a wrong-but-plausible member would be worse than an honest gap.
- *
- * `World.budget`'s director state does carry the real `R-1.3` mode, which the
- * director needs for the Survival path; only the *difficulty setting* is
- * unavailable. Wiring it is a small follow-up: add a `World` member seeded from
- * `RunConfig.difficulty` in `bootstrapSim`, exactly as `mode` reaches the
- * director state.
- */
-const DIFFICULTY_SETTING_DEFAULT: DifficultyInputs["setting"] = "normal";
 
 /**
  * Live enemies — the `R-11.14` concurrency count, read as `Enemy`-store rows

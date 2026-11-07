@@ -167,12 +167,13 @@ Eight standard abilities are authored (init brief §20.1). Three of them are the
 trigger: "interval", attackIntervalS: 1.10
 targetStrategy: "nearest", targetFilter: "enemy", range: 16
 deliveryKind: "projectile", motion: "straight", projectileSpeed: 14
-baseDamage: 12, element: "Fire", critEligible: true
+baseDamage: 28, element: "Fire", critEligible: true
 statusApplications: [{ kind: "Burn", chance: 0.35 }]
 projectileCount: 1, piercing: 0, multiHitTicks: 1
 synergyTags: ["element:fire", "dot"]
 upgradeTrack: L2 dmg×1.20 · L3 +Burn chance · L4 projectileCount+1 · L5 dmg×1.35
 ```
+_Note (2026-11-07, decided by coordinator under owner delegation, D-52): `baseDamage` 12 → 28. Measured with `tools/balance-probe.mjs`: at 12 an idle player killed about 0.3 enemies/s and died at about 14 s; at 28 a basic enemy (R-11.2, 20 HP, scaled by R-11.6) dies to one bolt early in the run. `attackIntervalS` is unchanged._
 
 **2. `tide_lance` — Aquafin starting ability.** *Water · projectile · interval.*
 ```

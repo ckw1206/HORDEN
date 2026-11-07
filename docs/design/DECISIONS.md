@@ -162,6 +162,7 @@
 - **Why:** the drain applied no `D` to any enemy, so difficulty changed spawn counts but never enemy strength. Stamping `D` on the request keeps the drain free of the world's difficulty inputs and uses the value that funded the spawn.
 - **Consequences:** enemies are stronger and faster as `D` rises; seed-measured tests and replay hashes change (T9 re-records). The AI record's `damage` is not folded into the state hash (like its `moveSpeed`); the hashed `maxHealth` and the stream positions reflect the same inputs.
 - **Reversal:** drop the `ds` column and the three multipliers in the drain.
+- **Correction (2026-11-07, decided by coordinator under owner delegation 2026-11-07):** the Gilded Imp was the one exception: `spawn_fleeing_enemy` stamped `ds = 1`. `R-19.7` says the imp is "scaled by D like any non-boss (R-11.6)" and the rulebook wins, so the effect now stamps the same `D` the director computes this tick (`R-11.5`, through `difficulty()` and `DIFFICULTY_SETTING_DEFAULT`). It still costs no budget. See D-51.
 
 ## D-37 — Elite modifiers: three ship, one is drawn per elite at realisation, the rest wait on numbers
 
@@ -214,6 +215,54 @@
 - **Consequences:** the queue's capacity is a presentation limit, not a rulebook cap. A later consumer of events (audio, damage numbers) needs its own sink or a fan-out in front of this one.
 - **Reversal:** pass the drop sink again and remove the drain call.
 
+## D-50 — Offers hold only abilities that can fire; an evolution Special waits for its recipe
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** `eligiblePool` (level and round screens) drops any upgrade that grants, raises or evolves into an ability that cannot fire, through `upgradeIsDeliverable` (`sim/upgrades/deliverable`). An ability fires when its `deliveryKind` is in `IMPLEMENTED_DELIVERY_KINDS` (the one source of truth, `sim/abilities`) and its `targetStrategy` yields a target handle the readiness test can see (`strategyYieldsTarget`; `self_centered` resolves to no handle, so it never passes `R-5.6`). A `Special` that carries an evolution is eligible only while its recipe is armed (`R-10.12`): every ingredient owned at its `minLevel` and every required passive applied. The `R-9.11` ladder still fills `CHOICE_COUNT` (attribute upgrades and the heal fallback are unaffected).
+- **Why:** picking Stone Eruption (`ground_zone`) made the behaviour table throw and froze the run, and `chain`, `aoe_burst`, `aura`, `melee_arc` and `summon` abilities were offered the same way (`AGENTS.md` §5). `self_centered` abilities never fire even where the delivery exists. `up_evo_inferno_maelstrom` had no prerequisite and `Special: () => true`, so it was offerable from tick 0 and granted an evolution with an unmet recipe; it also evolves into an `aura`.
+- **What is offered now:** `cinder_bolt` upgrades, the `projectile` New abilities (`frost_shard`, `umbral_darts`), attributes and passives. Held back: `flame_nova` (`aoe_burst`, `self_centered`), `voltaic_arc` (`chain`), `stone_eruption` (`ground_zone`) and the Inferno Maelstrom evolution (`aura`, `self_centered`).
+- **Not fixed here (P2):** the missing delivery kinds (`melee_arc`, `aoe_burst`, `aura`, `ground_zone`, `chain`, `summon`) and the `self_centered` readiness path are implemented in P2; the filter then lifts by itself because it reads the same table. The Emberling ultimate (`pyre_cataclysm`, `aoe_burst`, `self_centered`) is bound to a key but nothing in the sim consumes the button, so it is not castable; that is the same P2 work. Thornback's starter (`bramble_sweep`, `melee_arc`) is unfireable, but only Emberling is startable (`createRunSim`).
+- **Consequences:** `tests/unit/build/offer-deliverable.test.ts` runs 12 seeds over 60 level-ups on both sources and applies every pick without a throw; the offer pool is smaller, so seed-measured draws change.
+- **Reversal:** remove the `upgradeIsDeliverable` clause in `eligiblePool` and the `evolutionArmed` Special predicate.
+
+## D-51 — Round-event, skip and choice-cadence fixes
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:**
+  - A skipped level-up or round-end choice banks `SKIP_ESSENCE = 2` into `essenceEarned` (`R-9.10`, `R-19.10`).
+  - The Gilded Imp's spawn request is stamped with the current `D` (`R-19.7`, `R-11.6`); see the correction on D-36.
+  - A round start whose drawn event cannot take effect (`canStart`, the imp with no room: buffer full or `R-11.14` cap) redraws once from `STREAM_EVENT` with that event excluded, then runs no event, so no banner is emitted for nothing. This amends D-40: at the cap the imp event no longer starts.
+  - Star Fall's shard orbs use `xpRegionIndex` (`R-9.1`, `D-17`); Survival's stage region index 0 reads as region 1. `xpRegionIndex` moved to `sim/progression` so round code can read it.
+  - `ROUND_CHOICE_EVERY_N_ROUNDS` is declared in `content/balance` and read by the round loop through `roundChoiceDue` (`R-19.9`).
+- **Consequences:** tests in `tests/unit/round/` and `tests/unit/round-choice/skip-essence.test.ts` fail if any of these is reverted. The default cadence value is 1, so a run's choices are unchanged.
+- **Reversal:** each item is one self-contained edit named above.
+
+## D-52 — Round 1 is a gentle start: three rulebook values change
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** `SPAWN_BASE_RATE` (`R-11.13`) 1.5 → 0.7; `cinder_bolt` `baseDamage` (`04` §3.1) 12 → 28; Basic `xpValue` (`R-9.1`) 3 → 4. Nothing else moves (`ROUND_DIFFICULTY_STEP`, the round burst, player health, enemy stats and contact cadence are unchanged). The notes sit under each rule and `04` §3.1.
+- **Targets (coordinator), on Normal:** (a) an idle player survives round 1 (at least 30 s); (b) a kiting driver reaches round 4 or later in most of 10 seeds; (c) its first level-up offer opens before 20 s.
+- **Measured with `node tools/balance-probe.mjs --seeds 10` (seeds 1..10, headless, real content, level-ups and round choices answered with Skip; `kps` is kills per second because no per-hit damage event is emitted).** The kiting driver flees demons inside 6 m with the gate driver's inverse-square push, collects an orb inside 8 m, and otherwise stands, so the demons come to it.
+
+| | idle: time to death (median / min) | idle: seeds past 30 s | idle: kills / kps (median) | kite: round at 132 s (stop at 5) | kite: first offer (median) | kite: offer before 20 s | kite: kills / kps (median) |
+|---|---|---|---|---|---|---|---|
+| before | 13.7 s / 11.8 s | 0/10 | 4 / 0.29 | 5 in 10/10 | 79.2 s (2 seeds none) | 0/10 | 20 / 0.15 |
+| after | 48.1 s / 40.3 s | 10/10 | 39 / 0.81 | 5 in 10/10 | 13.1 s | 9/10 | 47 / 0.35 |
+
+- **Why these three:** the player's output was the limit. At 12 damage the bolt needs two hits for a 20 HP crawler and an idle player killed 0.3 enemies/s against 1.5 points/s of spawns. `SPAWN_BASE_RATE` alone to 0.5 still left 0/10 idle seeds past 30 s, and ability cadence is hard-coded in 11 tests, so damage was the cheaper lever. The XP change moves the first offer from "needs about 5 kills and the orbs" to 4.
+- **Not met in one case:** kite seed 1 opens its first offer at 22.4 s (9 of 10 are under 20 s). The idle player is not asked for an offer; it opens one between 24 s and 48 s in 8 of 10 seeds.
+- **Consequences:** seed-measured tests and replay hashes move. The golden and replay fixtures are not re-recorded in this change; they stay red until the coordinator's single re-record.
+- **Reversal:** restore the three values and delete the notes under them.
+
+## D-53 — An enemy steers against its own last-think neighbours, held on its AI record
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** `EnemyAiRecord.neighbours` holds the neighbours that enemy's last think (`R-11.7`) found, and `applyMovement` reads that array. The module-level `neighbourScratch` is removed.
+- **Found by:** `tests/determinism/interleaved-sims.test.ts` failed once the round-1 balance change (D-52) shifted the spawn schedule: two same-seed worlds stepped alternately diverged at tick 522, in one enemy's `Transform`. An enemy that did not think on a tick steered against the neighbours of whichever enemy thought last, in whichever world stepped last, so a run's trace depended on what another run had done in the same process (`R-16.5`). The bug is older than D-52; the old schedule did not reach it.
+- **Why a record field:** the steering reads neighbours on every tick but they are gathered only on the think cadence (`R-11.7`); the neighbours of the same enemy's last think are the value the design describes (`06` §4.3), and a record field makes it a function of that world alone. The array is created with the record and refilled in place, so the think step allocates what it allocated before.
+- **Consequences:** between thinks an enemy now separates from its own neighbours instead of another enemy's, so positions, and replay hashes, change. `tests/determinism/enemy-steering-isolation.test.ts` fails if the buffer is shared again (checked by restoring it).
+- **Reversal:** none intended. Restoring the shared buffer reintroduces the cross-world leak.
+
 ## D-70 — `grantTrigger` effects run: `onLevelUp` at selection, `onHit` and `onDamaged` from `DamageSystem`
 
 - **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
@@ -256,3 +305,8 @@
 - **Decision:** `REGISTRY.run` ran each system against the phase latched at tick start, so on the tick that opened a choice `StageSystem` and `RoundSystem` still ran once, against `07` §8.4 and `R-19.11`. A system now runs only if its mask includes both the latched phase and the live `world.run.phase`. A tick that begins in `LEVEL_UP` and returns to `RUN_ACTIVE` still does not run the gameplay systems on that tick, so resume timing is unchanged.
 - **Consequences:** the opening tick runs fewer systems, so replay hashes of runs that open a choice move (re-recorded by the integration owner).
 - **Reversal:** drop the live-phase term.
+
+- **Decision:** the director's cap and pool guards read the live count plus the requests it has already queued this tick, and `spawn_fleeing_enemy` does not queue the imp at the `R-11.14` cap.
+- **Why:** both were real overshoots of `MAX_ENEMIES_ALIVE` that P1.5 made reachable. The round burst (`R-11.24`) funds several spawns in one tick, and the director read a count taken before any of them was drained; the event imp bypassed the guard altogether. A live run reached 251 enemies against a cap of 250.
+- **Consequences:** the cap now holds exactly in a live run. At the cap the imp event runs with nothing to catch, which its effect already allowed for (`R-19.7`). `spawn-cap-reachable.test.ts` pins the director half.
+- **Reversal:** drop the added terms in `stepSpawnDirector` and `spendGuaranteedElite`, and the guard in the imp effect.

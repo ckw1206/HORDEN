@@ -411,7 +411,7 @@ interface UpgradeTrackEntry {        // 04 §2.9, verbatim field set
   shape: "point", radiusM: 0, angleDeg: 45, areaDurationS: 0, areaTickIntervalS: 0.5,
   deliveryKind: "projectile", motion: "straight", homingTurnRateRadPerS: 0,
   ballistic: false, projectileSpeed: 14, lifetimeS: 3.0,
-  baseDamage: 12, critEligible: true, critChanceBonus: 0, critMultOverride: null,
+  baseDamage: 28, critEligible: true, critChanceBonus: 0, critMultOverride: null,
   damageScalingPerLevel: [1, 1.2, 1.2, 1.2, 1.62],
   statusApplications: [{ kind: "Burn", chance: 0.35 }],
   multiHitTicks: 1, multiHitIntervalS: 0, piercing: 0, projectileCount: 1,

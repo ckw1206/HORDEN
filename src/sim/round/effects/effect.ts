@@ -26,6 +26,12 @@ export interface RoundEffectContext {
 
 /** The three steps of an effect (R-19.8). */
 export interface RoundEventEffect {
+  /**
+   * Whether the event can take effect now. A round start that draws an event whose
+   * `canStart` is `false` redraws once, then runs no event, so a banner is never shown
+   * for an event that cannot happen (R-19.5). Absent means always startable.
+   */
+  canStart?(ctx: RoundEffectContext): boolean;
   /** Called once, on the tick the event starts. */
   start(ctx: RoundEffectContext): void;
   /** Called once per tick the event stays active, after the start tick. */

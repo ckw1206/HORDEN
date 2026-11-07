@@ -29,7 +29,7 @@ const DT = 1 / TICKS_PER_SECOND;
  */
 describe("sim/progression xp-orb", () => {
   it("R-9.1: the orb base value follows the enemy-tier table", () => {
-    expect(XP_PER_TIER.basic).toBe(3);
+    expect(XP_PER_TIER.basic).toBe(4);
     expect(XP_PER_TIER.fast).toBe(2);
     expect(XP_PER_TIER.tank).toBe(6);
     expect(XP_PER_TIER.elite).toBe(25);
@@ -39,8 +39,8 @@ describe("sim/progression xp-orb", () => {
 
   it("R-9.1: an orb's value is multiplied by the region XP multiplier at spawn", () => {
     // Region 1 = ×1.0; region 2 = ×1.15; region 3 = ×1.30 (R-9.1).
-    expect(orbValueAtSpawn("basic", 1)).toBe(3);
-    expect(orbValueAtSpawn("basic", 2)).toBeCloseTo(3 * (1 + XP_REGION_MULTIPLIER_SLOPE));
+    expect(orbValueAtSpawn("basic", 1)).toBe(4);
+    expect(orbValueAtSpawn("basic", 2)).toBeCloseTo(4 * (1 + XP_REGION_MULTIPLIER_SLOPE));
     expect(orbValueAtSpawn("elite", 3)).toBeCloseTo(25 * (1 + 2 * XP_REGION_MULTIPLIER_SLOPE));
   });
 

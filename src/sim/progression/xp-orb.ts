@@ -81,6 +81,19 @@ export function orbValueAtSpawn(tier: string, regionIndex: number): number {
   return base * (1 + XP_REGION_MULTIPLIER_SLOPE * (regionIndex - 1));
 }
 
+/**
+ * `R-9.1` — the region index an orb's value is scaled by, from the stage
+ * machine's `regionIndex` (`R-13.1`).
+ *
+ * Survival's stage index is `0` (`06` §8.3: no regions). `R-9.1`'s
+ * `1 + 0.15 × (regionIndex - 1)` names no Survival case; `R-1.12` gives Survival
+ * no region term, so `0` reads as region 1 (multiplier 1.0), the same treatment
+ * `R-11.5`'s region factor gives it (`sim/spawn/difficulty` `regionMult`).
+ */
+export function xpRegionIndex(stageRegionIndex: number): number {
+  return stageRegionIndex < 1 ? 1 : stageRegionIndex;
+}
+
 /** `R-9.3` — the orb count a death creates (`dropCount`), defaulting to 1. */
 export function dropCountFor(dropCount: number | undefined): number {
   return dropCount === undefined ? 1 : dropCount;
