@@ -1,7 +1,7 @@
 # 07 — World and Stages
 
 **Status:** authoritative for the world layer; MVP-complete.
-**Physics:** Rapier (`R-2.9`) is deferred until a milestone needs it (`DECISIONS.md` D-14); no physics engine is installed, and Rapier text below describes the planned design.
+**Physics:** Rapier is **not adopted** (`DECISIONS.md` D-34): the player capsule is a custom kinematic controller (`R-2.9`'s amendment). Where text below names Rapier, read the kinematic controller; no physics engine is installed.
 **Owner layer(s):** L1 `content` (map/region/hazard/obstacle definitions are data) + L2 `sim` (`StageSystem`, ground query, hazard ticks, portal logic).
 **Depends on:** `DESIGN-CHARTER.md` (binding), `01-core-rules.md` (authoritative numbers, cited by ID), `docs/horden_spec_and_development_plan_init.md` v1.1 (§11 world, §20.1 MVP scope).
 **Rule IDs owned:** none. `01-core-rules.md` owns every number; this document **implements** `R-1.*` (run structure and modes), `R-2.*` (world model and units), `R-13.*` (regions, progression, portals), and the world-facing parts of `R-3.*` (player kinematics against terrain), `R-11.*` (spawn placement and elevation), and `R-12.8` (boss arena mechanics). Every number used here is cited to its owning rule and never restated as a new definition.
@@ -195,7 +195,7 @@ The build step makes the JSON the only thing a designer edits, and makes it impo
 - The sim's static set is exactly `elevation[].aabb ∪ obstacles[].aabb ∪ walls(bounds, wallHeightM)` (`R-2.4`, `R-2.7`). No collider data originates in the GLB.
 - A CI check (`14-testing.md`) asserts that `<regionId>.colliders.json` equals the AABB projection of `<regionId>.json` and fails the build on drift. Changing an obstacle means editing the JSON and re-running the generator.
 - A second CI check asserts every obstacle AABB lies within `bounds` and every walkable platform top is `≤ MAX_ELEVATION_M` (`R-2.5`), and every ramp slope is within the walkable slope limit (§5.3).
-- Rapier (`R-2.9`) is fed the same colliders for the player capsule and the static environment; the custom broad phase (below) uses the same AABB list for enemies, projectiles, and LoS.
+- The player controller (`R-2.9`, Rapier not adopted, `DECISIONS.md` D-34) sweeps the capsule against the same colliders for the static environment; the custom broad phase (below) uses the same AABB list for enemies, projectiles, and LoS.
 
 ### 3.3 Static-obstacle broad phase
 
@@ -233,11 +233,12 @@ function sampleGroundHeight(region: RegionStatic, x: number, z: number): number;
 
 ### 4.2 Player ground detection
 
-Rapier owns the player capsule and ground detection (`R-2.9`). A unit is grounded when its capsule bottom is within `GROUND_SNAP_TOLERANCE_M` of a surface top and it is moving downward or stationary (`R-2.5`). Gravity, jump, and the step-up rule are the rulebook's and are not redefined here:
+The kinematic player controller owns the player capsule and ground detection (`R-2.9`; Rapier is not adopted, `DECISIONS.md` D-34). A unit is grounded when its capsule bottom is within `GROUND_SNAP_TOLERANCE_M` of a surface top and it is moving downward or stationary (`R-2.5`). Gravity, jump, and the step-up rule are the rulebook's and are not redefined here:
 
 - Auto-step over obstacles of height ≤ `MAX_STEP_HEIGHT_M` (`R-2.5`).
 - Jump arc is `R-3.6`–`R-3.7`; the apex of `JUMP_APEX_HEIGHT_M` (`R-3.6`) is the design constraint on how tall a step-up "wall" must be to force a jump: any blocking obstacle taller than `JUMP_APEX_HEIGHT_M + MAX_STEP_HEIGHT_M` cannot be crossed at all (used to gate boss arenas).
-- Dash is horizontal and preserves vertical velocity (`R-3.8`); dash does not grant elevation change, so no elevation puzzle may require a dash to cross a vertical gap.
+- Dash is horizontal and preserves vertical velocity (`R-3.8`); dash does not grant elevation change, so no elevation puzzle may require a dash to cross a vertical gap. An airborne dash glides at its held vertical velocity (`R-3.17`).
+- The top of every obstacle is standable by a player who lands on it (`R-2.13`); enemies, which do not jump, are never supported by one (§4.1's `sampleGroundHeight` ignores obstacles).
 
 ### 4.3 Fall-off and safety
 
@@ -271,7 +272,7 @@ Every static gameplay volume is one of three kinds (`R-2.5`), expressed by `Obst
 
 | Kind | Rule basis | Movement | Walkable top | Blocks LoS | Blocks projectiles |
 |---|---|---|---|---|---|
-| `blocking` obstacle | `R-2.5` "no walkable top" | blocks if height > `MAX_STEP_HEIGHT_M` | no | yes (default) | yes (default) |
+| `blocking` obstacle | `R-2.5` "no walkable top" | blocks if height > `MAX_STEP_HEIGHT_M` | no for enemies and `sampleGroundHeight`; **the player may stand on it after a jump** (`R-2.13`) | yes (default) | yes (default) |
 | `step` obstacle | `R-2.5` height ≤ `MAX_STEP_HEIGHT_M` | auto-stepped, does not block | no | optional | optional |
 | `platform` | `R-2.5` "flat top at a defined y" | blocks sides, top is walkable | yes | no (LoS passes at capsule height under/over) | no |
 
@@ -285,14 +286,14 @@ Flags for LoS and projectile blocking are per-obstacle (`blocksLineOfSight`, `bl
 | Source | `<regionId>.json` → colliders file | `<regionId>.glb` |
 | Broad phase | static grid (§3.3) | frustum culling by three.js |
 | LoS test | ray vs AABB, capsule-centre endpoints (`R-5.7`) | none |
-| Player interaction | Rapier static colliders (`R-2.9`) | none |
+| Player interaction | the kinematic controller's swept colliders (`R-2.9`; Rapier not adopted) | none |
 | Enemy interaction | steering avoidance probe (`R-11.8`) | none |
 
 The sim never reads a mesh; the render layer never writes an AABB.
 
 ### 5.3 Movement collision and steering
 
-- Player: Rapier resolves the capsule against static colliders; penetration is pushed out along the surface normal with velocity sliding (`R-3.10`). Walls clamp position per `R-2.4`.
+- Player: the kinematic controller (Rapier is not adopted, `R-2.9`) resolves the capsule against static colliders with a per-axis sweep; penetration is pushed out along the surface normal with velocity sliding (`R-3.10`). Walls clamp position per `R-2.4`.
 - Enemies: custom collision (`R-2.9`). The steering model (`R-11.8`) samples a forward probe of `AVOID_PROBE_M` against `LAYER_WORLD`; the probe queries the static grid (§3.3). If blocked, a tangential component toward the freer side is added. Walkable ramps have a slope limit of `MAX_WALKABLE_SLOPE_DEG = 40°` `[DEFAULT — see §Deferred item 2]`; the generator rejects ramps steeper than this so enemies and the player can both ascend them without special logic.
 - Enemy-vs-enemy separation (`R-11.8`) is unaffected by obstacles; only the world probe is.
 
@@ -697,7 +698,7 @@ Each in-scope R-ID → the section of this document that implements it → the m
 | `R-2.5` (elevation model) | §4 | `sim/world/ground.ts` |
 | `R-2.6` (hazard model) | §6 | `sim/hazards`, `content/hazards` |
 | `R-2.7` (collision volumes) | §3.2, §5.2 | `sim/world/static.ts` |
-| `R-2.9` (physics authority) | §3.2, §4.2 | `sim/physics/bridge.ts` (Rapier), `content` colliders |
+| `R-2.9` (physics authority) | §3.2, §4.2 | `sim/physics` (the kinematic controller; Rapier not adopted), `content` colliders |
 | `R-2.10` (spatial hash) | §3.3, §6.3 | `sim/spatial` |
 | `R-3.5`–`R-3.10` (gravity, jump, collision response) | §4.2, §5.3 | `sim/player/movement` (terrain-facing) |
 | `R-5.7` (LoS) | §5.4 | `sim/combat/los.ts` |
@@ -743,7 +744,7 @@ R-IDs in `01-core-rules.md` that touch the world but are **owned elsewhere** and
 
 
 1. **`PLAYER_ONLY_SURFACE_MAX_DWELL_S` (§4.4).** Introduced here at `20.0` s to bound anti-cheese on an `enemyReachable = false` surface. The MVP never sets the flag false, so the value is inert. Minimal default: `20.0` s; promote to `01-core-rules.md` only if a future region uses the flag.
-2. **`MAX_WALKABLE_SLOPE_DEG` (§5.3).** Introduced at `40°` so both the player capsule (Rapier) and enemy steering can ascend ramps without special logic. Needs a decision if a region wants steeper traversal (would require an enemy climb behavior module). `[DEFAULT — see §Deferred item 2]`
+2. **`MAX_WALKABLE_SLOPE_DEG` (§5.3).** Introduced at `40°` so both the player capsule (the kinematic controller) and enemy steering can ascend ramps without special logic. Needs a decision if a region wants steeper traversal (would require an enemy climb behavior module). `[DEFAULT — see §Deferred item 2]`
 3. **Summon and heal-globe fate at a region boundary (§9.6).** `R-13.5` lists "alive enemies" as reset but does not name summons or pickups. Minimal default: summons despawn (region-scoped, `R-5.16`) and uncollected heal globes despawn like orbs (`R-18.12` by analogy). Needs a decision if the design wants summons to persist across regions. `[DEFAULT — see §Deferred item 3]`
 4. **Player status-effect persistence across a region boundary (§10.2).** `R-13.5` names "build, level, XP, Essence, cooldowns" as preserved and "alive enemies, hazards, wave index, boss FSM" as reset; it is silent on the player's live status effects. Minimal default: clear all player status instances at the boundary (they originate from the dead region's combat). Needs a decision if DoT builds should carry debuffs forward (unlikely, since the player is the debuffer). `[DEFAULT — see §Deferred item 4]`
 5. **`REGION_TRANSITION_FADE_S` (§10.1).** Introduced at `1.0` s as a presentation-only fade bracket. It never gates sim progress. Minimal default: `1.0` s, owned by `09-presentation.md`; not a sim constant. `[DEFAULT — see §Deferred item 5]`
