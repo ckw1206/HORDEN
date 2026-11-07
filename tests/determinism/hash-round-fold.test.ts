@@ -159,7 +159,7 @@ describe("R-16.1 / R-16.5 / R-19.4: STREAM_EVENT is folded, STREAM_COSMETIC is n
   });
 });
 
-describe("R-19.3: the inert round state is stable across a replayed tape", () => {
+describe("R-19.3: the round state is stable across a replayed tape", () => {
   const TICKS = 8;
 
   it("replaying the golden tape twice gives the same hash at every tick", () => {
@@ -178,9 +178,14 @@ describe("R-19.3: the inert round state is stable across a replayed tape", () =>
     expect(hashes.size).toBeGreaterThan(1);
   });
 
-  it("no system writes world.round yet: it is still inert after stepping", () => {
-    const sim = freshSim();
-    for (let i = 0; i < 120; i++) stepSimulation(sim, 1, NEUTRAL_INPUT);
-    expect(sim.world.round).toEqual(createRoundState());
+  it("R-19.1: the round loop owns world.round: it leaves the inert default and replays identically", () => {
+    const a = freshSim();
+    const b = freshSim();
+    for (let i = 0; i < 120; i++) {
+      stepSimulation(a, 1, NEUTRAL_INPUT);
+      stepSimulation(b, 1, NEUTRAL_INPUT);
+    }
+    expect(a.world.round).not.toEqual(createRoundState());
+    expect(a.world.round).toEqual(b.world.round);
   });
 });

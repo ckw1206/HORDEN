@@ -18,14 +18,19 @@ import type { HealthStore, TransformStore } from "@/sim/combat";
 import { createFixtureSpec } from "../../harness/content-fixture";
 import { makeSim, type SimHarness } from "../../harness/make-sim";
 
-/** A run of `mode` from a fixed seed, on the fixture content. */
-export function roundRun(mode: RunMode, runSeed = 0x15a1): SimHarness {
+/**
+ * A run of `mode` from a fixed seed, on the fixture content. A round clear opens the
+ * round-end choice (R-19.9) and the loop waits behind it (R-19.10); `answerLevelUps`
+ * skips each open screen so a run can pass its first round.
+ */
+export function roundRun(mode: RunMode, runSeed = 0x15a1, answerLevelUps = false): SimHarness {
   return makeSim({
     content: createFixtureSpec(),
     runSeed,
     mode,
     creatureId: "fix_creature",
     difficulty: "Normal",
+    answerLevelUps,
   });
 }
 

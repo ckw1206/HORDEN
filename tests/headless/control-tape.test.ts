@@ -85,6 +85,7 @@ function mk(): SimHarness {
     mode: "classic",
     creatureId: "emberling",
     difficulty: "Normal",
+    answerLevelUps: true,
   });
 }
 

@@ -43,7 +43,7 @@ describe("R-19.1 round index", () => {
   });
 
   it("R-19.1: a Classic run holds round 1 from its first tick and round 2 from the second wave", () => {
-    const run = roundRun("classic");
+    const run = roundRun("classic", undefined, true);
     expect(run.sim.world.round.roundIndex).toBe(0);
     run.step(1);
     expect(run.sim.world.round.roundIndex).toBe(1);
@@ -69,7 +69,7 @@ describe("R-19.1 round index", () => {
 
 describe("R-19.2 round lifecycle", () => {
   it("R-19.2: start emits RoundStarted then the event, the event ends, then the clear, in that order", () => {
-    const run = roundRun("classic");
+    const run = roundRun("classic", undefined, true);
     run.step(2000);
     const trace = roundTrace(run.drainEvents());
     expect(trace).toEqual([
@@ -77,8 +77,12 @@ describe("R-19.2 round lifecycle", () => {
       "RoundEventStarted@1",
       "RoundEventEnded@1201",
       "RoundCleared@1800",
-      "RoundStarted@1980",
-      "RoundEventStarted@1980",
+      // The clear requests the round-end choice, offered on the next tick (R-19.9). The stage
+      // clock is frozen while the choice screen is open (R-19.10), which delays the next round
+      // start by the ticks the screen took.
+      "RoundChoiceOffered@1801",
+      "RoundStarted@1982",
+      "RoundEventStarted@1982",
     ]);
   });
 
@@ -117,10 +121,12 @@ describe("R-19.2 round lifecycle", () => {
     run.step(1801);
     const events = run.drainEvents();
     const trace = roundTrace(events);
-    expect(trace.slice(-3)).toEqual([
+    expect(trace.slice(-4)).toEqual([
       "RoundCleared@1800",
       "RoundStarted@1800",
       "RoundEventStarted@1800",
+      // The round-end choice (R-19.9) is offered on the tick after the clear.
+      "RoundChoiceOffered@1801",
     ]);
     const order = events.filter((e) => e.kind === "RoundCleared" || e.kind === "RoundStarted");
     const clearAt = order.findIndex((e) => e.kind === "RoundCleared");

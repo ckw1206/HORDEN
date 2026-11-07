@@ -43,6 +43,7 @@ function liveSim(seed = 0xc1a5_51c0): SimHarness {
     mode: "classic",
     creatureId: "fix_creature",
     difficulty: "Normal",
+    answerLevelUps: true,
   });
 }
 

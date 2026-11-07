@@ -37,6 +37,9 @@ function harness(): SimHarness {
     mode: "classic",
     creatureId: "emberling",
     difficulty: "Normal",
+    // Round-event shard orbs (R-19.7) can level the player up mid-run; an unanswered
+    // level-up screen would stall the run, so each is skipped (R-9.10).
+    answerLevelUps: true,
   });
 }
 
@@ -45,6 +48,8 @@ interface Observed {
   expectedXp: number;
   expectedEssence: number;
   awardedXp: number;
+  /** XP the round events spawned as orbs (R-19.7 Star Fall shards), not kill drops (R-9.1). */
+  eventXp: number;
   levelReached: number;
 }
 
@@ -60,11 +65,15 @@ function observe(h: SimHarness, ticks: number): Observed {
     expectedXp: 0,
     expectedEssence: 0,
     awardedXp: 0,
+    eventXp: 0,
     levelReached: 0,
   };
   for (let t = 0; t < ticks; t += 1) {
+    const orbsBefore = orbXp(h);
+    const awardedBefore = out.awardedXp;
     h.step(1);
     const events: GameEvent[] = h.drainEvents();
+    const killThisTick = events.some((e) => e.kind === "EntityDied");
     for (const e of events) {
       if (e.kind === "EntityDied") {
         const row = enemies.get(idx((e as GameEvent<"EntityDied">).handle));
@@ -74,7 +83,10 @@ function observe(h: SimHarness, ticks: number): Observed {
         out.enemyDeaths += 1;
         // `R-9.1`: per-orb value × `xpOrbCount`, scaled by the region at spawn.
         const regionMult = 1 + XP_REGION_MULTIPLIER_SLOPE * (h.sim.world.stage.regionIndex - 1);
-        out.expectedXp += def.xpValue * def.drops.xpOrbCount * regionMult;
+        // R-9.1 and R-19.7: the active round event's XP multiplier (1.0 unless Demon Surge is
+        // running) scales the orbs at spawn; the drop happens on the death tick.
+        const eventMult = h.sim.world.round.eventXpMult;
+        out.expectedXp += def.xpValue * def.drops.xpOrbCount * regionMult * eventMult;
         // `R-9.3`: every MVP record's `essenceDropChance` is 1.0, so each kill banks.
         out.expectedEssence += def.essenceValue;
       } else if (e.kind === "XpAwarded") {
@@ -83,7 +95,14 @@ function observe(h: SimHarness, ticks: number): Observed {
         out.levelReached += 1;
       }
     }
-    if (h.sim.world.run.phase !== "RUN_ACTIVE") break;
+    // XP spawned this tick = change in ground XP + XP collected this tick. A tick with no
+    // enemy death can only have spawned it from a round event (R-19.7), never a kill (R-9.1).
+    if (!killThisTick) {
+      out.eventXp += orbXp(h) - orbsBefore + (out.awardedXp - awardedBefore);
+    }
+    // LEVEL_UP is a pause the harness answers on its next tick (R-9.8, R-9.10), not an end.
+    const phase = h.sim.world.run.phase;
+    if (phase !== "RUN_ACTIVE" && phase !== "LEVEL_UP") break;
   }
   return out;
 }
@@ -104,8 +123,9 @@ describe("R-5.14/R-9.3 kills award XP in a natural run", () => {
       0,
     );
     // Every orb a death dropped is either collected (an `XpAwarded`) or still on
-    // the ground. Their sum is the XP the dying records declare.
-    expect(seen.awardedXp + orbXp(h)).toBeCloseTo(seen.expectedXp, 9);
+    // the ground. Their sum, less the shard XP the round events spawned (R-19.7),
+    // is the XP the dying records declare (R-9.1).
+    expect(seen.awardedXp + orbXp(h) - seen.eventXp).toBeCloseTo(seen.expectedXp, 9);
     expect(seen.expectedXp).toBeGreaterThan(0);
     // `R-9.3`: the Essence award is banked directly per kill.
     expect(h.sim.world.progression.essenceEarned).toBeCloseTo(seen.expectedEssence, 9);

@@ -26,6 +26,7 @@ import {
   STREAM_CHOICE,
   STREAM_COMBAT,
   STREAM_COSMETIC,
+  STREAM_EVENT,
   STREAM_LOOT,
   STREAM_SIM,
   type Rng,
@@ -60,6 +61,7 @@ function rngFactory(): RngFactory {
         STREAM_LOOT,
         STREAM_CHOICE,
         STREAM_COSMETIC,
+        STREAM_EVENT,
       ];
       const streams = {} as Record<RngStreamName, Rng>;
       names.forEach((name, i) => {
