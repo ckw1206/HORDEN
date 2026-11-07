@@ -7,7 +7,7 @@
 
 import type { CharacterDef } from "@/content/creatures";
 import { META_STAT_MULT_CAP, META_UPGRADE_LEVEL_MAX } from "@/content/meta/constants";
-import type { MetaUpgradeDef, UnlockDef } from "@/content/meta/types";
+import type { MetaUpgradeDef, UnlockDef, UnlockTrigger } from "@/content/meta/types";
 import type { MetaStatKey, MetaUpgradeId } from "@/core/contracts";
 import type { ContentIssue, ValidationReport } from "./validate";
 
@@ -153,7 +153,51 @@ export interface UnlockContext {
 
 /** `R-15.7` — the one starter creature. */
 const STARTER_CREATURE_ID = "emberling";
-const MVP_TRIGGER_KINDS: readonly string[] = ["starter", "bossDefeat", "stageCompletion"];
+
+interface TriggerFinding {
+  readonly field: string;
+  readonly ruleId: string;
+  readonly message: string;
+}
+
+/**
+ * The MVP trigger kinds (`05` §10.2), each with its own check. A kind absent from this table
+ * is not shipped (`R-15.11`). Keyed lookup, never a branch on the kind (`AGENTS.md` §3).
+ */
+const TRIGGER_CHECKS: Readonly<
+  Record<
+    string,
+    | ((t: UnlockTrigger, def: UnlockDef, ctx: UnlockContext) => TriggerFinding | undefined)
+    | undefined
+  >
+> = {
+  starter: (_t, def) =>
+    def.creatureId === STARTER_CREATURE_ID
+      ? undefined
+      : {
+          field: "trigger.kind",
+          ruleId: "R-15.7",
+          message: `only "${STARTER_CREATURE_ID}" is a starter`,
+        },
+  bossDefeat: (t, _def, ctx) => {
+    const bossId = (t as { bossId: string }).bossId;
+    return ctx.bossIds.has(bossId)
+      ? undefined
+      : { field: "trigger.bossId", ruleId: "R-15.7", message: `no boss record "${bossId}"` };
+  },
+  stageCompletion: (t, _def, ctx) => {
+    const mode = (t as { mode: string }).mode;
+    return ctx.runModes.includes(mode)
+      ? undefined
+      : { field: "trigger.mode", ruleId: "R-15.7", message: `"${mode}" is not a run mode` };
+  },
+};
+
+/** The `R-15.7` table key of a trigger: its kind plus the boss or mode it names. */
+const TRIGGER_KEYS: Readonly<Record<string, ((t: UnlockTrigger) => string) | undefined>> = {
+  bossDefeat: (t) => `bossDefeat:${(t as { bossId: string }).bossId}`,
+  stageCompletion: (t) => `stageCompletion:${(t as { mode: string }).mode}`,
+};
 
 /** Validate one unlock record against `R-15.7`, `R-15.11` and `11` §5.16. */
 export function validateUnlock(
@@ -178,7 +222,8 @@ export function validateUnlock(
     );
   }
   const t = def.trigger;
-  if (!MVP_TRIGGER_KINDS.includes(t.kind)) {
+  const check = TRIGGER_CHECKS[t.kind];
+  if (check === undefined) {
     issues.push(
       issue(
         file,
@@ -187,14 +232,9 @@ export function validateUnlock(
         `a "${t.kind}" trigger is not shipped in the MVP; unlocks are earned, never bought`,
       ),
     );
-  } else if (t.kind === "starter" && def.creatureId !== STARTER_CREATURE_ID) {
-    issues.push(
-      issue(file, at("trigger.kind"), "R-15.7", `only "${STARTER_CREATURE_ID}" is a starter`),
-    );
-  } else if (t.kind === "bossDefeat" && !ctx.bossIds.has(t.bossId)) {
-    issues.push(issue(file, at("trigger.bossId"), "R-15.7", `no boss record "${t.bossId}"`));
-  } else if (t.kind === "stageCompletion" && !ctx.runModes.includes(t.mode)) {
-    issues.push(issue(file, at("trigger.mode"), "R-15.7", `"${t.mode}" is not a run mode`));
+  } else {
+    const found = check(t, def, ctx);
+    if (found !== undefined) issues.push(issue(file, at(found.field), found.ruleId, found.message));
   }
   if (def.requirementText.trim() === "") {
     issues.push(issue(file, at("requirementText"), "R-15.7", "requirementText must not be empty"));
@@ -210,10 +250,7 @@ const R_15_7: Readonly<Record<string, string>> = {
 };
 
 function triggerKey(def: UnlockDef): string {
-  const t = def.trigger;
-  if (t.kind === "bossDefeat") return `${t.kind}:${t.bossId}`;
-  if (t.kind === "stageCompletion") return `${t.kind}:${t.mode}`;
-  return t.kind;
+  return TRIGGER_KEYS[def.trigger.kind]?.(def.trigger) ?? def.trigger.kind;
 }
 
 /** Validate the unlock catalogue: one record per creature, equal to the `R-15.7` table. */
