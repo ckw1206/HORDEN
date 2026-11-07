@@ -5,8 +5,10 @@
  * no mode chosen) refuses and changes nothing, so a control cannot bypass the rule by being
  * enabled by mistake.
  *
- * The screens are the pre-route pair (`Start`, `Boot`), the hub nodes N1, N2, N3 and N7,
- * and `run`, the node the app owns (N8). There is deliberately no sign-in or create-account
+ * The screens are the pre-route pair (`Start`, `Boot`), the hub nodes N1, N2, N3, N5, N6 and
+ * N7, and `run`, the node the app owns (N8). The profile read model the meta screens draw
+ * lives here and is refreshed after a purchase and after a run, so the next run starts from the
+ * durable levels (`R-18.15`). There is deliberately no sign-in or create-account
  * member (`08` §2.5.1).
  */
 
@@ -16,7 +18,15 @@ import type { ProfileReadModel, RunDifficulty, RunSetup } from "@/core/contracts
 
 /** The nodes this store routes between. */
 export type ShellScreen =
-  "start" | "boot" | "mainMenu" | "characterSelect" | "modeRegionSelect" | "settings" | "run";
+  | "start"
+  | "boot"
+  | "mainMenu"
+  | "characterSelect"
+  | "modeRegionSelect"
+  | "settings"
+  | "laboratory"
+  | "statistics"
+  | "run";
 
 /** Where Esc and Back go from each screen (`08` §2.1, §2.2); `null` is a root or an app-owned node. */
 export const BACK_TARGET: Readonly<Record<ShellScreen, ShellScreen | null>> = {
@@ -26,6 +36,8 @@ export const BACK_TARGET: Readonly<Record<ShellScreen, ShellScreen | null>> = {
   characterSelect: "mainMenu",
   modeRegionSelect: "characterSelect",
   settings: "mainMenu",
+  laboratory: "mainMenu",
+  statistics: "mainMenu",
   run: null,
 };
 
@@ -44,6 +56,11 @@ export interface HubState {
   readonly ownedCreatureIds: readonly string[];
   /** `R-15.4` — the Essence balance shown on the main menu. */
   readonly essenceBalance: number;
+  /**
+   * The durable profile as last read (`08` §4.6): `null` until Boot reads it. The Laboratory
+   * and Statistics draw from it and a run reads its meta levels once, at its start (`R-15.13`).
+   */
+  readonly profile: ProfileReadModel | null;
   /** The creature the roster highlights; kept across Back (`08` §2.1). */
   readonly highlightedCreatureId: string;
   /** The creature `Select` committed, or `null` before one was. */
@@ -62,6 +79,12 @@ export interface HubState {
   openCharacterSelect(): void;
   /** `MainMenu` → `SettingsHub`. */
   openSettings(): void;
+  /** `MainMenu` → `UpgradeLaboratory` (N5). */
+  openLaboratory(): void;
+  /** `MainMenu` → `Statistics` (N6). */
+  openStatistics(): void;
+  /** Replace the profile the hub shows with a fresh read, on whichever screen (`R-15.5`). */
+  profileRefreshed(profile: ProfileReadModel): void;
   /** Move the roster highlight to any creature, locked or not (`08` §5.2). */
   highlight(creatureId: string): void;
   /** `CharacterSelect` → `ModeRegionSelect`; refuses a locked creature (`R-15.7`). */
@@ -82,6 +105,7 @@ export function createHubStore(seed: HubSeed): HubStore {
     screen: "start",
     ownedCreatureIds: [],
     essenceBalance: 0,
+    profile: null,
     highlightedCreatureId: seed.defaultCreatureId,
     selectedCreatureId: null,
     mode: null,
@@ -100,6 +124,7 @@ export function createHubStore(seed: HubSeed): HubStore {
         screen: "mainMenu",
         ownedCreatureIds: profile.ownedCreatureIds,
         essenceBalance: profile.essenceBalance,
+        profile,
       });
     },
     openCharacterSelect: () => {
@@ -107,6 +132,20 @@ export function createHubStore(seed: HubSeed): HubStore {
     },
     openSettings: () => {
       if (get().screen === "mainMenu") set({ screen: "settings" });
+    },
+    openLaboratory: () => {
+      if (get().screen === "mainMenu" && get().profile !== null) set({ screen: "laboratory" });
+    },
+    openStatistics: () => {
+      if (get().screen === "mainMenu" && get().profile !== null) set({ screen: "statistics" });
+    },
+    profileRefreshed: (profile) => {
+      if (get().profile === null) return;
+      set({
+        ownedCreatureIds: profile.ownedCreatureIds,
+        essenceBalance: profile.essenceBalance,
+        profile,
+      });
     },
     highlight: (creatureId) => {
       if (get().screen === "characterSelect") set({ highlightedCreatureId: creatureId });
@@ -144,6 +183,7 @@ export function createHubStore(seed: HubSeed): HubStore {
         screen: "mainMenu",
         ownedCreatureIds: profile.ownedCreatureIds,
         essenceBalance: profile.essenceBalance,
+        profile,
       });
     },
   }));

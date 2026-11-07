@@ -99,7 +99,13 @@ export function createAppController(deps: AppControllerDeps): AppController {
     input: relay,
     onNotice: deps.onNotice,
   });
-  const port = createHubPort({ save: deps.save, settings, isRunLive: () => route !== null });
+  const port = createHubPort({
+    save: deps.save,
+    settings,
+    // A purchase is hub-only: it is refused for as long as a run route exists (`R-18.15`).
+    isRunLive: () => route !== null,
+    onProfileChanged: (profile) => hubStore.getState().profileRefreshed(profile),
+  });
   const first = CHARACTER_DEFS[0];
   if (first === undefined) throw new Error("AppController: the build has no creature records");
   const hubStore = createHubStore({
@@ -183,7 +189,8 @@ export function createAppController(deps: AppControllerDeps): AppController {
       });
       route = { surface, lifecycle };
       try {
-        lifecycle.start(setup, hubStore.getState().ownedCreatureIds);
+        const { ownedCreatureIds, profile } = hubStore.getState();
+        lifecycle.start(setup, ownedCreatureIds, profile?.metaLevels ?? {});
         surface.attach(lifecycle, { settings: { store: settingsStore, port } });
       } catch (error) {
         failRun(error);

@@ -13,10 +13,13 @@ import {
   buildCreatureCards,
   CharacterSelectView,
   HUB_CSS,
+  LAB_CSS,
   MainMenu,
   ModeRegionSelectView,
   regionNames,
   SettingsScreen,
+  StatisticsScreen,
+  UpgradeLaboratory,
 } from "../hub";
 import { RUN_UI_CSS } from "../root";
 import { SETTINGS_CSS } from "../settings";
@@ -76,6 +79,8 @@ export function HubScreens({
         <MainMenu
           essenceBalance={state.essenceBalance}
           onPlay={state.openCharacterSelect}
+          onLaboratory={state.openLaboratory}
+          onStatistics={state.openStatistics}
           onSettings={state.openSettings}
         />
       ) : null}
@@ -112,6 +117,12 @@ export function HubScreens({
       {state.screen === "settings" ? (
         <SettingsScreen settings={{ store: settingsStore, port }} onBack={state.back} />
       ) : null}
+      {state.screen === "laboratory" && state.profile !== null ? (
+        <UpgradeLaboratory port={port} profile={state.profile} onBack={state.back} />
+      ) : null}
+      {state.screen === "statistics" && state.profile !== null ? (
+        <StatisticsScreen statistics={state.profile.statistics} onBack={state.back} />
+      ) : null}
     </>
   );
 }
@@ -138,7 +149,7 @@ export function HubShell(props: HubShellProps) {
         if (handleShellKey(event.key, props.store)) event.preventDefault();
       }}
     >
-      <style>{RUN_UI_CSS + SETTINGS_CSS + HUB_CSS}</style>
+      <style>{RUN_UI_CSS + SETTINGS_CSS + HUB_CSS + LAB_CSS}</style>
       <HubScreens {...props} state={state} regions={regions} />
     </div>
   );

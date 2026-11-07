@@ -1,6 +1,10 @@
 // `src/ui/hub` module barrel. Re-exports only, by name, never `export *` (`10` §4.1).
 export { MainMenu, MainMenuView, SettingsScreen } from "./main-menu";
 export type { MainMenuViewProps, SettingsScreenProps } from "./main-menu";
+export { LAB_CSS, UpgradeLaboratory } from "./lab";
+export type { UpgradeLaboratoryProps } from "./lab";
+export { StatisticsScreen } from "./statistics";
+export type { StatisticsScreenProps } from "./statistics";
 export { CharacterSelectView } from "./character-select";
 export type { CharacterSelectViewProps } from "./character-select";
 export { ModeRegionSelectView } from "./mode-region-select";

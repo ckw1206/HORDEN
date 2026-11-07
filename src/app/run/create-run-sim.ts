@@ -14,10 +14,11 @@
 import { CHARACTER_DEFS } from "@/content/creatures";
 import { loadContent } from "@/content/registry";
 import type { ContentRegistry } from "@/content/registry";
-import type { EventSink, RunSetup } from "@/core/contracts";
+import type { EventSink, MetaUpgradeId, RunSetup } from "@/core/contracts";
 import { createRngStreams } from "@/core/rng";
 import type { SimClock } from "@/core/time";
 import { createSim, type Sim, type SimDeps } from "@/sim";
+import { metaStatsFromLevels } from "@/sim/progression";
 
 /**
  * What a run is built from: the hub's {@link RunSetup} and a seed. The seed is the only
@@ -46,6 +47,13 @@ export interface RunBuildOptions {
    * profile gate (a headless run).
    */
   readonly ownedCreatureIds?: readonly string[];
+  /**
+   * `R-15.5` — the profile's durable upgrade levels. The run's `metaStats` is built from them
+   * once, by `metaStatsFromLevels`, when the sim is built, and is a run constant after that
+   * (`R-15.13`, `R-18.15`). Absent, the run carries no permanent upgrades: a headless run.
+   * Dev labs build their own sims and pass an empty record.
+   */
+  readonly metaLevels?: Readonly<Partial<Record<MetaUpgradeId, number>>>;
   /** R-14.11: reaches the sim only through the boss intro length (R-4.6). */
   readonly reduceMotion?: boolean;
 }
@@ -109,7 +117,7 @@ export function createRunSim(
         ? {}
         : { ownedCreatureIds: options.ownedCreatureIds }),
       runSeed: setup.runSeed,
-      metaStats: {},
+      metaStats: metaStatsFromLevels(options.metaLevels ?? {}),
       ...(options.reduceMotion === undefined ? {} : { reduceMotion: options.reduceMotion }),
     },
   };

@@ -1,8 +1,7 @@
 /**
  * `ui/shell/screen-flow` — the screen graph this shell routes, as data (`08` §2.2, §2.3).
  * Each edge names the store action that takes it and the control that triggers it; the
- * Back edges follow `BACK_TARGET`, which the store enforces. Collection, Laboratory and
- * Statistics are later-phase nodes and have no edge here.
+ * Back edges follow `BACK_TARGET`, which the store enforces.
  */
 
 import type { ShellScreen } from "../store/hub-store";
@@ -20,6 +19,8 @@ export const SCREEN_EDGES: readonly ScreenEdge[] = [
   { from: "boot", to: "mainMenu", trigger: "content and profile loaded" },
   { from: "mainMenu", to: "characterSelect", trigger: "Play" },
   { from: "mainMenu", to: "settings", trigger: "Settings" },
+  { from: "mainMenu", to: "laboratory", trigger: "Upgrade Laboratory" },
+  { from: "mainMenu", to: "statistics", trigger: "Statistics" },
   { from: "characterSelect", to: "modeRegionSelect", trigger: "Select" },
   { from: "modeRegionSelect", to: "run", trigger: "Begin run" },
   { from: "run", to: "mainMenu", trigger: "run ended" },
@@ -27,6 +28,8 @@ export const SCREEN_EDGES: readonly ScreenEdge[] = [
   { from: "characterSelect", to: "mainMenu", trigger: "Back" },
   { from: "modeRegionSelect", to: "characterSelect", trigger: "Back" },
   { from: "settings", to: "mainMenu", trigger: "Back" },
+  { from: "laboratory", to: "mainMenu", trigger: "Back" },
+  { from: "statistics", to: "mainMenu", trigger: "Back" },
 ];
 
 /** The nodes with at least one outgoing edge: the no-dead-ends rule (`08` §2.3). */

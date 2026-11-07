@@ -77,7 +77,48 @@ describe("hub store", () => {
       characterSelect: "mainMenu",
       modeRegionSelect: "characterSelect",
       settings: "mainMenu",
+      laboratory: "mainMenu",
+      statistics: "mainMenu",
+      collection: "mainMenu",
       run: null,
     });
   });
 });
+
+describe("hub store meta routes and profile refresh (08 §2.2, R-15.5)", () => {
+  it("opens the Laboratory and Statistics only from the menu, and Back and Esc return to it", () => {
+    for (const screen of ["laboratory", "statistics"] as const) {
+      const store = createHubStore({ difficulty: "Normal", defaultCreatureId: "emberling" });
+      store.getState().play();
+      store.getState().bootResolved(PROFILE);
+      expect(BACK_TARGET[screen]).toBe("mainMenu");
+      if (screen === "laboratory") store.getState().openLaboratory();
+      else store.getState().openStatistics();
+      expect(store.getState().screen).toBe(screen);
+      store.getState().back();
+      expect(store.getState().screen).toBe("mainMenu");
+    }
+  });
+
+  it("refuses the meta routes before the profile is read", () => {
+    const store = createHubStore({ difficulty: "Normal", defaultCreatureId: "emberling" });
+    store.getState().openLaboratory();
+    store.getState().openStatistics();
+    expect(store.getState().screen).toBe("start");
+  });
+
+  it("profileRefreshed replaces the profile, the balance and the owned list in place", () => {
+    const store = atCharacterSelect();
+    store.getState().back();
+    store.getState().openLaboratory();
+    store.getState().profileRefreshed({
+      ...PROFILE,
+      essenceBalance: 1,
+      metaLevels: { ...PROFILE.metaLevels, vitality: 1 },
+    });
+    expect(store.getState().screen).toBe("laboratory");
+    expect(store.getState().essenceBalance).toBe(1);
+    expect(store.getState().profile?.metaLevels.vitality).toBe(1);
+  });
+});
+

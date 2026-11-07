@@ -21,7 +21,13 @@
  *   that could not be read): the save is left as it is and the load's notice is shown again.
  */
 
-import type { EventSink, RunDifficulty, RunSetup, RunUiBridge } from "@/core/contracts";
+import type {
+  EventSink,
+  MetaUpgradeId,
+  RunDifficulty,
+  RunSetup,
+  RunUiBridge,
+} from "@/core/contracts";
 import type { ContentRegistry } from "@/content/registry";
 import type { SettingsModel } from "@/core/contracts";
 import type { RunResult, Sim } from "@/sim";
@@ -75,7 +81,11 @@ export interface RunLifecycle {
    * Dispose any live run and start one from `setup`. Throws when the creature is unknown
    * or not owned (R-15.7) or the renderer cannot start; the page is then as it was.
    */
-  start(setup: RunSetup, ownedCreatureIds: readonly string[]): void;
+  start(
+    setup: RunSetup,
+    ownedCreatureIds: readonly string[],
+    metaLevels?: Readonly<Partial<Record<MetaUpgradeId, number>>>,
+  ): void;
   /** Ask the live run's input service for the pointer lock (a user gesture's job). */
   requestPointerLock(): void;
   /** Forward `document.hidden` (R-14.5). */
@@ -101,6 +111,8 @@ interface StartedConfig {
   readonly setup: RunSetup;
   readonly ownedCreatureIds: readonly string[];
   readonly reduceMotion: boolean;
+  /** `R-15.5` — the profile's levels as read at start; a Retry reuses them (`R-18.15`). */
+  readonly metaLevels: Readonly<Partial<Record<MetaUpgradeId, number>>>;
 }
 
 /** Build the lifecycle over `host`, the element that holds the canvas and takes input. */
@@ -159,7 +171,11 @@ export function createRunLifecycle(host: HTMLElement, deps: RunLifecycleDeps): R
       { ...started.setup, runSeed },
       deps.content ?? loadRunContent(),
       events,
-      { ownedCreatureIds: started.ownedCreatureIds, reduceMotion: started.reduceMotion },
+      {
+        ownedCreatureIds: started.ownedCreatureIds,
+        reduceMotion: started.reduceMotion,
+        metaLevels: started.metaLevels,
+      },
     );
     // Only a sim that was built is a run: a refused creature leaves the previous state alone.
     run = {
@@ -237,7 +253,7 @@ export function createRunLifecycle(host: HTMLElement, deps: RunLifecycleDeps): R
     },
     setup: () => started?.setup ?? null,
     reduceMotion: () => started?.reduceMotion ?? false,
-    start(setup, ownedCreatureIds) {
+    start(setup, ownedCreatureIds, metaLevels = {}) {
       if (disposed) return;
       const settings = deps.settings();
       const difficulty: RunDifficulty = settings.difficulty;
@@ -245,6 +261,7 @@ export function createRunLifecycle(host: HTMLElement, deps: RunLifecycleDeps): R
         setup: { ...setup, difficulty },
         ownedCreatureIds,
         reduceMotion: settings.reducedMotion,
+        metaLevels: { ...metaLevels },
       };
       driver.start();
     },

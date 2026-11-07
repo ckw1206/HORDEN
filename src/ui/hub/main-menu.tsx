@@ -1,13 +1,21 @@
 /**
  * `ui/hub/main-menu` — `MainMenu` (N1, `08` §4.1) and `SettingsHub` (N7, `08` §4.5). The menu
- * ships Play and Settings. Collection, Laboratory and Statistics are later-phase screens and
- * `08` §2.4 lists no disabled row for them, so they are absent rather than dead buttons. Esc
- * is inert here; Settings returns to the menu through Back.
+ * ships Play, the meta row (Upgrade Laboratory, Statistics, Settings) and the Essence chip. The
+ * Creature Collection button stays visibly disabled and labelled until its screen is mounted
+ * (`AGENTS.md` §5). Esc is inert here; every other hub screen returns to the menu through Back.
  */
 
 import { CONTENT_VERSION } from "@/content/registry";
 import { SettingsPanel, type SettingsPanelProps } from "../settings";
 import { HUB_STRINGS } from "./hub-strings";
+
+/** The meta row's button text (`08` §4.1). */
+const MENU_STRINGS = {
+  collection: "Creature Collection",
+  laboratory: "Upgrade Laboratory",
+  statistics: "Statistics",
+  notInPhase: "not in this phase",
+} as const;
 
 export interface MainMenuViewProps {
   /** `R-15.4`. */
@@ -15,6 +23,8 @@ export interface MainMenuViewProps {
   /** `R-16.8`. */
   readonly contentVersion: string;
   readonly onPlay: () => void;
+  readonly onLaboratory: () => void;
+  readonly onStatistics: () => void;
   readonly onSettings: () => void;
 }
 
@@ -22,6 +32,8 @@ export function MainMenuView({
   essenceBalance,
   contentVersion,
   onPlay,
+  onLaboratory,
+  onStatistics,
   onSettings,
 }: MainMenuViewProps) {
   return (
@@ -41,6 +53,15 @@ export function MainMenuView({
           onClick={onPlay}
         >
           {HUB_STRINGS.play}
+        </button>
+        <button type="button" className="hz-btn" data-testid="menu-collection" disabled>
+          {MENU_STRINGS.collection} — {MENU_STRINGS.notInPhase}
+        </button>
+        <button type="button" className="hz-btn" data-testid="menu-laboratory" onClick={onLaboratory}>
+          {MENU_STRINGS.laboratory}
+        </button>
+        <button type="button" className="hz-btn" data-testid="menu-statistics" onClick={onStatistics}>
+          {MENU_STRINGS.statistics}
         </button>
         <button type="button" className="hz-btn" data-testid="menu-settings" onClick={onSettings}>
           {HUB_STRINGS.settings}

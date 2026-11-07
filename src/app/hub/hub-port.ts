@@ -27,6 +27,8 @@ export interface HubPortDeps {
   readonly settings: Pick<SettingsService, "read" | "write">;
   /** Whether a run exists; a purchase is refused while it does (`R-18.15`). */
   readonly isRunLive: () => boolean;
+  /** Called with the durable profile after a purchase committed, so the hub shows the new levels (`08` §4.6). */
+  readonly onProfileChanged?: (profile: ProfileReadModel) => void;
 }
 
 /** The read model of `doc` (`08` §3.1, §5.1). */
@@ -57,7 +59,10 @@ export function createHubPort(deps: HubPortDeps): HubPort {
       } catch {
         return { ok: false, reason: "WRITE_FAILED" };
       }
-      if (result.outcome === "ok") return { ok: true };
+      if (result.outcome === "ok") {
+        deps.onProfileChanged?.(toProfileReadModel(result.doc));
+        return { ok: true };
+      }
       return {
         ok: false,
         reason: result.outcome === "maxed" ? "MAX_LEVEL" : "INSUFFICIENT_ESSENCE",

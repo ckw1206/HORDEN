@@ -13,15 +13,20 @@ import { CHARACTER_DEFS } from "@/content/creatures";
 import { VERDANT_REGIONS } from "@/content/maps/verdant_wilds";
 import type { HubPort, ProfileReadModel, RunSetup, SettingsModel } from "@/core/contracts";
 import { BootGate, BootScreenView, START_STRINGS } from "@/ui/start";
-import { HUB_STRINGS, SettingsScreen } from "@/ui/hub";
+import { HUB_STRINGS, SettingsScreen, StatisticsScreen, UpgradeLaboratory } from "@/ui/hub";
 import { HubScreens, handleShellKey, SCREEN_EDGES, screensWithExit } from "@/ui/shell";
-import { createHubStore, type HubStore, type ShellScreen } from "@/ui/store/hub-store";
+import {
+  BACK_TARGET,
+  createHubStore,
+  type HubStore,
+  type ShellScreen,
+} from "@/ui/store/hub-store";
 import { createSettingsStore } from "@/ui/store/settings-store";
 
 type El = ReactElement<Record<string, unknown>>;
 
 /** Components that use hooks stay opaque; everything else expands to host elements. */
-const OPAQUE: readonly unknown[] = [BootGate, SettingsScreen];
+const OPAQUE: readonly unknown[] = [BootGate, SettingsScreen, UpgradeLaboratory];
 
 function expand(node: ReactNode, out: El[] = []): El[] {
   if (Array.isArray(node)) {
@@ -141,6 +146,8 @@ async function bootTo(r: Rig, screen: ShellScreen): Promise<void> {
   await (gate?.props["load"] as () => Promise<void>)();
   if (screen === "mainMenu") return;
   if (screen === "settings") return r.store.getState().openSettings();
+  if (screen === "laboratory") return r.store.getState().openLaboratory();
+  if (screen === "statistics") return r.store.getState().openStatistics();
   r.store.getState().openCharacterSelect();
   if (screen === "characterSelect") return;
   r.store.getState().selectCreature();
@@ -230,17 +237,61 @@ describe("Boot (08 §2.3, §2.5.3)", () => {
 });
 
 describe("MainMenu (08 §4.1)", () => {
-  it("ships Play and Settings only, each live", async () => {
+  it("ships Play and the meta row, each live; Collection is visibly disabled and unhandled", async () => {
     const r = rig();
     await bootTo(r, "mainMenu");
     const buttons = r
       .screen()
       .filter((el) => el.type === "button")
       .map((el) => el.props["data-testid"]);
-    expect(buttons).toEqual(["menu-play", "menu-settings"]);
+    expect(buttons).toEqual([
+      "menu-play",
+      "menu-collection",
+      "menu-laboratory",
+      "menu-statistics",
+      "menu-settings",
+    ]);
+    const collection = r.byId("menu-collection");
+    expect(collection.props["disabled"]).toBe(true);
+    expect(collection.props["onClick"]).toBeUndefined();
+    expect(textOf(collection)).toContain("not in this phase");
     expect(textOf(r.byId("menu-essence"))).toContain("120");
     activate(r.byId("menu-settings"));
     expect(r.store.getState().screen).toBe("settings");
+  });
+
+  it("Upgrade Laboratory mounts the real screen on the hub's profile and the port", async () => {
+    const r = rig();
+    await bootTo(r, "mainMenu");
+    activate(r.byId("menu-laboratory"));
+    expect(r.store.getState().screen).toBe("laboratory");
+    const lab = r.screen().find((el) => el.type === UpgradeLaboratory);
+    expect(lab?.props["profile"]).toBe(OWNED);
+    expect(lab?.props["port"]).toBe(r.port);
+    (lab?.props["onBack"] as () => void)();
+    expect(r.store.getState().screen).toBe("mainMenu");
+  });
+
+  it("Statistics draws the profile's nine counters and its Back reaches the menu", async () => {
+    const r = rig({
+      ...OWNED,
+      statistics: { ...OWNED.statistics, totalKills: 321, totalPlaytimeS: 3725 },
+    });
+    await bootTo(r, "mainMenu");
+    activate(r.byId("menu-statistics"));
+    expect(r.store.getState().screen).toBe("statistics");
+    expect(textOf(r.byId("statistics-value-totalKills"))).toBe("321");
+    expect(textOf(r.byId("statistics-value-totalPlaytimeS"))).toBe("01:02:05");
+    activate(r.byId("statistics-back"));
+    expect(r.store.getState().screen).toBe("mainMenu");
+  });
+
+  it("the meta screens open only from the menu", async () => {
+    const r = rig();
+    await bootTo(r, "characterSelect");
+    r.store.getState().openLaboratory();
+    r.store.getState().openStatistics();
+    expect(r.store.getState().screen).toBe("characterSelect");
   });
 });
 
@@ -363,12 +414,16 @@ describe("navigation graph (08 §2.2, §2.3)", () => {
     "start>boot": "start-play",
     "mainMenu>characterSelect": "menu-play",
     "mainMenu>settings": "menu-settings",
+    "mainMenu>laboratory": "menu-laboratory",
+    "mainMenu>statistics": "menu-statistics",
     "characterSelect>modeRegionSelect": "select",
     "modeRegionSelect>run": "begin-run",
     "boot>start": "boot-back",
     "characterSelect>mainMenu": "select-back",
     "modeRegionSelect>characterSelect": "mode-back",
     "settings>mainMenu": "settings-back",
+    "laboratory>mainMenu": "lab-back",
+    "statistics>mainMenu": "statistics-back",
   };
 
   async function arrive(r: Rig, screen: ShellScreen): Promise<void> {
@@ -391,6 +446,11 @@ describe("navigation graph (08 §2.2, §2.3)", () => {
     (screen?.props["onBack"] as () => void)();
   }
 
+  function laboratoryBack(r: Rig): void {
+    const screen = r.screen().find((el) => el.type === UpgradeLaboratory);
+    (screen?.props["onBack"] as () => void)();
+  }
+
   it("takes every edge by its control, forward and back", async () => {
     for (const edge of SCREEN_EDGES) {
       const r = rig();
@@ -404,6 +464,8 @@ describe("navigation graph (08 §2.2, §2.3)", () => {
         r.store.getState().returnToMainMenu(OWNED);
       } else if (edge.from === "settings") {
         settingsBack(r);
+      } else if (edge.from === "laboratory") {
+        laboratoryBack(r);
       } else if (edge.from === "boot") {
         const gate = r.screen().find((el) => el.type === BootGate);
         (gate?.props["onBack"] as () => void)();
@@ -434,7 +496,13 @@ describe("navigation graph (08 §2.2, §2.3)", () => {
 
   it("gives every node an exit that is live on the rendered screen", async () => {
     const exits = screensWithExit();
-    const screens: ShellScreen[] = ["start", "mainMenu", "characterSelect", "modeRegionSelect"];
+    const screens: ShellScreen[] = [
+      "start",
+      "mainMenu",
+      "characterSelect",
+      "modeRegionSelect",
+      "statistics",
+    ];
     for (const screen of screens) {
       expect(exits.has(screen)).toBe(true);
       const r = rig();
@@ -468,6 +536,27 @@ describe("navigation graph (08 §2.2, §2.3)", () => {
     }
     expect(exits.has("boot")).toBe(true);
     expect(exits.has("settings")).toBe(true);
+  });
+
+  it("every meta screen has a live Back control and an Esc edge to the menu, and no node lacks an exit", async () => {
+    const exits = screensWithExit();
+    for (const screen of ["laboratory", "statistics"] as const) {
+      expect(exits.has(screen)).toBe(true);
+      expect(BACK_TARGET[screen]).toBe("mainMenu");
+      const r = rig();
+      await arrive(r, screen);
+      expect(r.store.getState().screen).toBe(screen);
+      expect(handleShellKey("Escape", r.store)).toBe(true);
+      expect(r.store.getState().screen).toBe("mainMenu");
+      // Forward and back through the menu's own control reaches the same node.
+      activate(r.byId(screen === "laboratory" ? "menu-laboratory" : "menu-statistics"));
+      expect(r.store.getState().screen).toBe(screen);
+    }
+    // Every routed node but the run (app-owned) has an outgoing edge.
+    for (const node of Object.keys(BACK_TARGET) as ShellScreen[]) {
+      if (node === "run") continue;
+      expect(exits.has(node), `${node} is a dead end`).toBe(true);
+    }
   });
 });
 
