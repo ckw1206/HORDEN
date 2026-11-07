@@ -43,13 +43,14 @@ describe("behaviour registry (R-11.3, R-18.16)", () => {
   });
 
   it("does not register a module no MVP archetype consumes (AGENTS.md §5)", () => {
-    // The four ids 06 §3.2 sketches beyond the MVP set are not declared at all.
+    // The ids 06 §3.2 sketches beyond the shipped set are not declared at all.
     // Declaring a module nobody consumes is placeholder scaffolding; this asserts
-    // the vocabulary is exactly R-11.3's four modules.
+    // the vocabulary is R-11.3's four modules plus `flee_low_hp`, which the
+    // event-tier `treasure_imp` (R-19.7) consumes.
     expect([...ENEMY_BEHAVIOUR_IDS].sort()).toEqual(
-      ["kite_ranged", "pattern_scripted", "pursue_melee", "rush_detonate"].sort(),
+      ["flee_low_hp", "kite_ranged", "pattern_scripted", "pursue_melee", "rush_detonate"].sort(),
     );
-    for (const absent of ["charge", "strafe", "flee_low_hp", "summoner"]) {
+    for (const absent of ["charge", "strafe", "summoner"]) {
       expect(BEHAVIOUR_IDS_INCLUDES(absent as EnemyBehaviourId)).toBe(false);
       expect(BEHAVIOURS.has(absent as EnemyBehaviourId)).toBe(false);
     }
@@ -126,9 +127,13 @@ describe("catalogue behaviour references (R-18.16)", () => {
 });
 
 describe("the enemy catalogue (R-11.1, 06 §2.3)", () => {
-  it("holds exactly the five MVP basic archetypes (R-11.1)", () => {
-    expect(ENEMY_DEFS).toHaveLength(5);
-    expect(ENEMY_DEFS.map((d) => d.id).sort()).toEqual(
+  it("holds exactly the five MVP basic archetypes (R-11.1) plus the R-19.7 event record", () => {
+    expect(ENEMY_DEFS).toHaveLength(6);
+    expect(
+      ENEMY_DEFS.filter((d) => d.spawn.directorEligible)
+        .map((d) => d.id)
+        .sort(),
+    ).toEqual(
       ["basic_crawler", "explosive_bloom", "fast_skitter", "ranged_spitter", "tank_bulwark"].sort(),
     );
   });

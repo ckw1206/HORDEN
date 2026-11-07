@@ -21,7 +21,7 @@ import {
 } from "../combat";
 import { ENEMY_DEFS, ARCHETYPE_STATS } from "@/content/enemies";
 import { baseArchetypeCode } from "../combat/elite-codes";
-import { applyHitStagger } from "./enemy-damage-reaction";
+import { applyHitStagger, STAGGER_MIN_HIT_FRAC } from "./enemy-damage-reaction";
 import { aiRecordsFor } from "./enemy-ai-registry";
 
 /** The `Enemy` row's `archetypeId` for `handle`, or `undefined` for a non-enemy. */
@@ -32,11 +32,19 @@ export function enemyCodeOf(world: World, handle: EntityHandle): number | undefi
 }
 
 /**
- * `R-11.11`: a hit staggers the enemy unless its `poise` is at or above the
- * immune threshold (an elite's `poise = 1`, `R-11.18`). A handle with no live AI
+ * `R-11.11`: a hit staggers the enemy when its damage is at least
+ * `STAGGER_MIN_HIT_FRAC` of the target's max health, unless its `poise` is at or
+ * above the immune threshold (an elite's `poise = 1`, `R-11.18`). A handle with no live AI
  * record is left alone.
  */
-export function staggerEnemyOnHit(world: World, handle: EntityHandle, code: number): void {
+export function staggerEnemyOnHit(
+  world: World,
+  handle: EntityHandle,
+  code: number,
+  hitDamage: number,
+  maxHealth: number,
+): void {
+  if (hitDamage < STAGGER_MIN_HIT_FRAC * maxHealth) return;
   const record = aiRecordsFor(world)[idx(handle)];
   if (record === undefined || record.handle !== handle) return;
   applyHitStagger(record, enemyPoise(code));

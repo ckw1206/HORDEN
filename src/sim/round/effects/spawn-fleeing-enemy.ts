@@ -6,8 +6,8 @@
  * buffer. The spawn drain (`BossStartSystem`, order 250) realises it at the start of
  * the next tick, before `RoundSystem` (1375) runs, so the first `tick` call finds the
  * entity in the `Enemy` store and records its handle in `world.round.eventImpHandle`.
- * If the request is refused (the buffer is full, no ring point is legal, or the
- * record is unknown) no imp exists and the event runs its course with nothing to
+ * If the request is refused (the buffer is full, the world is at the R-11.14
+ * concurrency cap, no ring point is legal, or the record is unknown) no imp exists and the event runs its course with nothing to
  * catch.
  *
  * **Tick and end.** The imp is "killed" from the tick it enters its dying window or
@@ -20,7 +20,13 @@
 import type { EnemyDefId } from "@/core/ids";
 import type { EntityHandle } from "@/core/ids";
 import type { EssenceReason } from "@/core/content-enums";
-import { Promotion, enemyDefForArchetypeCode, placeSpawn } from "../../spawn";
+import {
+  Promotion,
+  canSpawnUnderConcurrencyCap,
+  enemiesAlive,
+  enemyDefForArchetypeCode,
+  placeSpawn,
+} from "../../spawn";
 import { isDying } from "../../combat";
 import type { HealthStore } from "../../combat";
 import type { Sim } from "../../bootstrap";
@@ -89,6 +95,8 @@ export const spawnFleeingEnemyEffect: RoundEventEffect = {
     const requests = sim.spawnScratch.requests;
     const at = requests.count;
     if (at >= requests.archetypeIds.length) return;
+    // `R-11.14`: the imp takes an `Enemy` row, so at the cap no spawn occurs.
+    if (!canSpawnUnderConcurrencyCap(enemiesAlive(world) + at)) return;
     const result = placeSpawn(
       scratch.placement,
       scratch.surface,

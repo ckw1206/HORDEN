@@ -158,6 +158,14 @@ describe("the spawn drain realises requests as entities", () => {
     // and could not move at all. Movement plus the bound, because a counter that
     // merely moved would not prove the rule is reachable.
     const h = liveSim();
+    // Fixture condition (as in the cap test below): with the enemies' real
+    // velocity (R-11.8) and difficulty stat scaling (R-11.6) a zero-tape run dies
+    // before tick 1800, and from RUN_RESULTS R-14.3's mask freezes the spawn
+    // systems, so the population stops climbing. The subject is the live
+    // counter, not survival, so R-7.5 invulnerability is scripted through the
+    // production setter.
+    const player = playerHandleOf(h.sim.world);
+    if (player !== undefined) setInvulnerable(healthStoreFor(h.sim.world).recordFor(player), 1e12);
     const counts: number[] = [];
     for (const target of [600, 1800, 3600]) {
       while (h.sim.world.tick < target) h.step(1, TAPE);

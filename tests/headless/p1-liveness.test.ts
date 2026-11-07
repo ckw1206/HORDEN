@@ -26,8 +26,8 @@
  * Held movement is a constant `InputFrame` with `move` toward +x, fed through the
  * ordinary `stepSimulation` seam (R-14.6, R-14.8). The run answers each level-up
  * screen with a skip so a kill cannot freeze it (R-9.8). The seed is a measured
- * basis: under this tape it gains XP by tick 212 (seeds 1 and 2 gain none inside
- * the wave while the player runs straight).
+ * basis: under this tape it gains XP by tick 156 and still holds it at N (seeds 2, 3,
+ * 6, 7 and 8 gain none inside the wave while the player runs straight).
  *
  * The positions are read from the sim's own state, never from the projection under
  * test: the player from `world.progression`, enemies from the `Enemy` and
@@ -44,7 +44,14 @@ import { WAVE_DURATION_S } from "@/content/balance";
 import { TICKS_PER_SECOND } from "@/core/time";
 import type { InputFrame } from "@/core/input";
 
-const SEED = 0xc1a5_51c0;
+/**
+ * Re-measured on the P1.5 sim (real enemy velocity R-11.8, difficulty stat scaling
+ * R-11.6, the R-11.11 stagger threshold, elites): the previous seed 0xc1a5_51c0 now
+ * ends the wave with HP regenerated to full and no XP banked (its first change, at
+ * tick 172, is undone by N), so the end-vs-start comparison sees nothing. Seed 5
+ * gains XP by tick 156 and holds 3 XP at N.
+ */
+const SEED = 5;
 
 /** R-1.6 × R-1.1: one wave, in ticks. */
 const N = WAVE_DURATION_S * TICKS_PER_SECOND;

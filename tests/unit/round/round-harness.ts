@@ -14,7 +14,9 @@ import type { EventKind, GameEvent } from "@/core/events";
 import { idx } from "@/core/ecs";
 import type { Sim } from "@/sim";
 import { createRoundScratch, stepRound } from "@/sim/round";
-import type { HealthStore, TransformStore } from "@/sim/combat";
+import { setInvulnerable, type HealthStore, type TransformStore } from "@/sim/combat";
+import { healthStoreFor } from "@/sim/systems/health-system";
+import { playerHandleOf } from "@/sim/player";
 import { createFixtureSpec } from "../../harness/content-fixture";
 import { makeSim, type SimHarness } from "../../harness/make-sim";
 
@@ -22,9 +24,14 @@ import { makeSim, type SimHarness } from "../../harness/make-sim";
  * A run of `mode` from a fixed seed, on the fixture content. A round clear opens the
  * round-end choice (R-19.9) and the loop waits behind it (R-19.10); `answerLevelUps`
  * skips each open screen so a run can pass its first round.
+ *
+ * The player is invulnerable (R-7.5) through the production setter: with real enemy
+ * velocity (R-11.8) an idle player is caught and the run ends inside the first round,
+ * and the round loop only runs while the run is live (R-14.3). The loop, not survival,
+ * is what these tests drive.
  */
 export function roundRun(mode: RunMode, runSeed = 0x15a1, answerLevelUps = false): SimHarness {
-  return makeSim({
+  const run = makeSim({
     content: createFixtureSpec(),
     runSeed,
     mode,
@@ -32,6 +39,11 @@ export function roundRun(mode: RunMode, runSeed = 0x15a1, answerLevelUps = false
     difficulty: "Normal",
     answerLevelUps,
   });
+  const player = playerHandleOf(run.sim.world);
+  if (player !== undefined) {
+    setInvulnerable(healthStoreFor(run.sim.world).recordFor(player), 1e12);
+  }
+  return run;
 }
 
 /** A copy of `def` that is eligible from round 1, so a test can start it on the first round. */

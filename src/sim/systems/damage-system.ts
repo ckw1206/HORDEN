@@ -281,15 +281,23 @@ export const DamageSystem: SystemDef = {
       runPipeline(instance, world.rng.STREAM_COMBAT);
       if (record !== undefined) applyDamageInstance(record, instance);
       // `R-11.11`: an ability hit (not a status tick) staggers an enemy whose
-      // `poise` is below the immune threshold; the enemy that just died is skipped.
+      // `poise` is below the immune threshold and the hit is at least
+      // `STAGGER_MIN_HIT_FRAC` of its max health; the enemy that just died is skipped.
       if (
         enemyCode !== undefined &&
         instance.abilityId !== null &&
         instance.finalDamage > 0 &&
         !instance.friendlyFire &&
-        (record === undefined || record.health > 0)
+        record !== undefined &&
+        record.health > 0
       ) {
-        staggerEnemyOnHit(world, instance.targetHandle, enemyCode);
+        staggerEnemyOnHit(
+          world,
+          instance.targetHandle,
+          enemyCode,
+          instance.finalDamage,
+          record.maxHealth,
+        );
       }
 
       // The write that reaches `gateBossDefeated`. The value is the

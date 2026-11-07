@@ -590,7 +590,7 @@ _Why: staggering avoids a single-tick think spike with 250 enemies alive._
 
 **R-11.10 — Enemy attack resolution.** Melee attacks apply an instantaneous damage instance to the player (no projectile) with a windup telegraph of `ENEMY_MELEE_WINDUP_S = 0.35` s during which the enemy is committed. Ranged attacks spawn a projectile per R-5.8. Explosive enemies run `rush_detonate`: on reaching `detonationRadius = 2.0` m, they wind up `EXPLOSIVE_FUSE_S = 0.8` s (visual telegraph), then detonate for `damage` in a `EXPLOSIVE_RADIUS_M = 3.5` m circle and die (self-kill counts as a normal death for reward purposes, awarding XP/Essence).
 
-**R-11.11 — Stagger / hit reaction.** Melee and large hits apply a hit-stagger of `HIT_STAGGER_S = 0.12` s to basic enemies (interrupts wind-up), scaled by the enemy's `poise`. Tanks and elites resist stagger (`poise ≥ 1` ignores stagger). Stagger never cancels an already-active damage frame.
+**R-11.11 — Stagger / hit reaction.** Melee and large hits apply a hit-stagger of `HIT_STAGGER_S = 0.12` s to basic enemies (interrupts wind-up), scaled by the enemy's `poise`. Tanks and elites resist stagger (`poise ≥ 1` ignores stagger). Stagger never cancels an already-active damage frame. A hit staggers only if its final damage is `≥ STAGGER_MIN_HIT_FRAC` × the target's max health (`STAGGER_MIN_HIT_FRAC = 0.25`); smaller hits never stagger, so sustained small hits cannot hold a basic enemy frozen.
 
 **R-11.12 — Spawn budget concept.** The spawn system maintains a **budget accumulator** in points. Each tick it adds `spawnBudgetRate(t)` points (R-11.13) and spends them to spawn enemies while `aliveEnemies < MAX_ENEMIES_ALIVE` and the accumulator can afford the cheapest gated archetype.
 
@@ -1066,6 +1066,7 @@ Every named constant introduced above. Value, unit, owning rule.
 | `EXPLOSIVE_FUSE_S` | 0.8 | s | R-11.10 |
 | `EXPLOSIVE_RADIUS_M` | 3.5 | m | R-11.10 |
 | `HIT_STAGGER_S` | 0.12 | s | R-11.11 |
+| `STAGGER_MIN_HIT_FRAC` | 0.25 | × max health | R-11.11 |
 | `SPAWN_BASE_RATE` | 1.5 | pts/s | R-11.13 |
 | `SPAWN_BUDGET_BACKLOG_MAX` | 20 | pts | R-11.13 |
 | `MAX_ENEMIES_ALIVE` | 250 | count | R-11.14 |

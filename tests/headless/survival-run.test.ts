@@ -34,15 +34,18 @@
  * ## The measured fact — ONE number
  *
  * On this fixture's seed (`0x5a2b1a1c`, zero tape) the run is **terminal at tick
- * 4480**: death first observed at 4408, plus `R-7.8`'s 72-tick lockout. Measured
- * twice by a bounded seed-pinned probe with identical results.
+ * 809**: death first observed at 737, plus `R-7.8`'s 72-tick lockout. Measured
+ * twice by a bounded seed-pinned probe with identical results. The number is
+ * earlier than it once was because enemies now move at their real velocity
+ * (R-11.8) and carry difficulty-scaled stats (R-11.6), so the idle player is
+ * caught sooner.
  *
  * Every run here answers each level-up screen a kill opens with a skip
  * (`makeSim`'s `answerLevelUps`), standing in for the level-up UI the sim does
  * not have yet; without it the run would wait in `LEVEL_UP` (`R-9.8`) and never
  * reach its death.
  *
- * **Consequence for the cadence claim.** 4480 < 10800, so the run dies before
+ * **Consequence for the cadence claim.** 809 < 10800, so the run dies before
  * the first periodic boss is due; the `R-1.12` crossing (`nextSurvivalBossAtS`
  * 180 → 360) is **not observable from this fixture's live state** — the run
  * timer freezes with `RUN_RESULTS` (`R-14.3`) and the mirror sits at 180. That
@@ -210,7 +213,7 @@ describe("headless/Survival run reaches its terminal RunResult (15 §M5 exit gat
         "  WHY THIS FAILS: bootstrap allocates the player and R-11.10's melee",
         "  damage is wired, so a zero-input Survival run is killed by contact —",
         "  measured terminal tick",
-        "  4480 (death 4408 + R-7.8's 72-tick lockout) on this seed, via",
+        "  809 (death 737 + R-7.8's 72-tick lockout) on this seed, via",
         '  sim/session/run-termination.ts writing outcome="lost". If this',
         "  assertion fails, one of those links broke: player allocation, the melee",
         "  damage→FSM bridge, or the R-7.8 lockout → RUN_RESULTS transition.",
@@ -241,7 +244,7 @@ describe("headless/Survival run reaches its terminal RunResult (15 §M5 exit gat
   it("terminates by death before the first periodic boss — the crossing is not observable here", () => {
     // The negative half of the cadence story, asserted honestly: the fixture
     // drives the run to its terminal state **by driving**, not by assuming that
-    // any fixed step count ends it (one tick can never be terminal). Measured terminal on this seed is tick 4480 (see the header), inside the
+    // any fixed step count ends it (one tick can never be terminal). Measured terminal on this seed is tick 809 (see the header), inside the
     // first boss window, so the assertions below hold — and a run that never
     // terminates now fails at the drive loop's end instead of at a fictional tick.
     const h = makeSim({
@@ -269,7 +272,7 @@ describe("headless/Survival run reaches its terminal RunResult (15 §M5 exit gat
     // **The drive-to-terminal.** One tick can
     // never be terminal, so this test DRIVES to the terminal state rather
     // than stepping once and asserting. The budget is the first boss window:
-    // measured terminal is tick 4480 (header), well inside it, so the loop exits
+    // measured terminal is tick 809 (header), well inside it, so the loop exits
     // by the terminal test itself. A loop that exits on budget exhaustion has
     // proven the opposite of what this test claims, and the assertion below
     // fails with the tick count it actually reached.
@@ -281,7 +284,7 @@ describe("headless/Survival run reaches its terminal RunResult (15 §M5 exit gat
 
     // **Why the crossing claim is gone rather than moved.** The fixture used to
     // assert `nextSurvivalBossAtS` 180 -> 360 at tick 10800. It cannot: the run
-    // is terminal at 4480, `R-14.3`'s run timer freezes with `RUN_RESULTS`, and
+    // is terminal at 809, `R-14.3`'s run timer freezes with `RUN_RESULTS`, and
     // the mirror therefore sits at **180 for the whole live fixture** — asserting
     // the crossing would mean driving past the terminal state, which no headless
     // fixture may do. The cadence's crossing arithmetic lives in
@@ -290,12 +293,12 @@ describe("headless/Survival run reaches its terminal RunResult (15 §M5 exit gat
     expect(
       h.sim.world.run.phase,
       `the Survival run must be terminal because the fixture DROVE it there — measured ` +
-        `terminal is tick 4480 on this seed (death 4408 + the 72-tick R-7.8 lockout); ` +
+        `terminal is tick 809 on this seed (death 737 + the 72-tick R-7.8 lockout); ` +
         `still ${h.sim.world.run.phase} after ${ticksDriven} ticks, so the death path regressed`,
     ).toBe("RUN_RESULTS");
     expect(
       h.sim.world.tick,
-      `expected termination inside the first boss window (measured 4480 < ${FIRST_BOSS_AT_TICKS})`,
+      `expected termination inside the first boss window (measured 809 < ${FIRST_BOSS_AT_TICKS})`,
     ).toBeLessThan(FIRST_BOSS_AT_TICKS);
     expect(
       h.sim.world.budget.nextSurvivalBossAtS,
@@ -305,7 +308,7 @@ describe("headless/Survival run reaches its terminal RunResult (15 §M5 exit gat
     expect(h.sim.world.run.outcome).toBe("lost");
     console.log(
       `[survival-run] zero tape: terminated at tick ${h.sim.world.tick} by death after ` +
-        `${ticksDriven} driven ticks (measured 4480 on this seed), first periodic boss due ` +
+        `${ticksDriven} driven ticks (measured 809 on this seed), first periodic boss due ` +
         `at ${FIRST_BOSS_AT_TICKS} ticks — crossing NOT observable from the fixture`,
     );
   });
@@ -327,12 +330,12 @@ describe("headless/Survival run reaches its terminal RunResult (15 §M5 exit gat
       answerLevelUps: true,
     });
 
-    // On this seed the run is terminal at tick 4480 (see the header), so the
-    // step must stay short of `FIRST_BOSS_AT_TICKS`; the assertion here drives to tick
-    // 3000 instead: long past `R-1.16`'s window, still 1408 ticks short of the
-    // measured death deadline, so the ONLY thing that can end the run from here
-    // is the manual-exit trigger — the test's whole point.
-    h.step(3000, TAPE);
+    // On this seed the run is terminal at tick 809 (see the header), so the
+    // step must stay short of the measured death; the assertion here drives to tick
+    // 600 instead: 209 ticks short of the measured terminal tick, so the ONLY thing
+    // that can end the run from here is the manual-exit trigger — the test's whole
+    // point.
+    h.step(600, TAPE);
     expect(h.sim.world.run.phase).toBe("RUN_ACTIVE");
     expect(h.sim.world.run.outcome).toBeNull();
 
@@ -364,7 +367,7 @@ describe("headless/Survival run reaches its terminal RunResult (15 §M5 exit gat
     // `05` §6.3 — Survival's outcome is only `failure` or `abandoned`; `R-1.12`
     // gives it no victory. Asserted as a NEGATIVE, which is the rule's shape.
     expect(result?.outcome).not.toBe("victory");
-    // Driven 3000 ticks = 50 s, so `R-1.13`'s time term (`SURVIVAL_SCORE_PER_SECOND
+    // Driven 600 ticks = 10 s, so `R-1.13`'s time term (`SURVIVAL_SCORE_PER_SECOND
     // × runTimeS`, read from its declaration site) is non-zero and the score is a
     // computed number rather than a constant that could accidentally match.
     expect(result?.score).toBeGreaterThan(0);

@@ -493,7 +493,18 @@ describe("the wiring is a real registration, not a duplicate state", () => {
     // time is one wave, so the live tick and the constant agree.
     expect(WAVE_DURATION_S).toBe(30);
     const sim = liveSim();
-    step(sim, 60 * WAVE_DURATION_S);
+    // Fixture condition: with real enemy velocity (R-11.8) and difficulty stat
+    // scaling (R-11.6) the idle player dies at run time 11.42 s, and the run
+    // clock stops in RUN_RESULTS (R-14.3). The clock, not survival, is the
+    // subject, so R-7.5 invulnerability keeps the run live. The run also levels
+    // up inside the wave (R-9.7), and the clock stops while a level-up is open,
+    // so each tick's open screen is skipped (R-9.10).
+    const player = playerHandleOf(sim.world);
+    if (player !== undefined) setInvulnerable(healthStoreFor(sim.world).recordFor(player), 1e12);
+    for (let t = 0; t < 60 * WAVE_DURATION_S; t += 1) {
+      step(sim, 1);
+      answerOpenLevelUp(sim);
+    }
     // At exactly one wave period the clock has either just completed the wave or
     // is at its boundary; either way the run time must be one wave long.
     expect(sim.world.run.runTimeS).toBeCloseTo(WAVE_DURATION_S, 9);

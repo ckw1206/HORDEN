@@ -21,18 +21,18 @@
  *
  * A driving test that reaches a **terminal `RunResult`** from real gameplay.
  * Test 4 measures one end to end from ordinary driven gameplay on the
- * `DEATH_SEED` basis: natural death at tick 6,127, then `RUN_RESULTS` with
- * outcome `"lost"` at 6,199 — death + 72, `R-7.8`'s lockout
+ * `DEATH_SEED` basis: natural death at tick 1,417, then `RUN_RESULTS` with
+ * outcome `"lost"` at 1,489 — death + 72, `R-7.8`'s lockout
  * (`classic-death-driving.test.ts` pins the same replay independently).
- * Test 1 measures the campaign end: region 2 at tick 10,015 and a live
- * `GATE_ENCOUNTER` entered at tick 19,916.
+ * Test 1 measures the campaign end: region 2 at tick 10,017 and a live
+ * `GATE_ENCOUNTER` entered at tick 19,936.
  *
  * Every run here answers each level-up screen a kill opens with a skip
  * (`makeSim`'s `answerLevelUps`), standing in for the level-up UI the sim does
  * not have yet; without it the run would wait in `LEVEL_UP` (`R-9.8`).
  *
- * `6151 − 6127 = 24` is `R-7.6`'s `DEATH_DURATION_S = 0.4 s` (`0.4 × 60`): the
- * `Player` row despawns then. `6199 − 6127 = 72` is `R-7.8`'s
+ * `1441 − 1417 = 24` is `R-7.6`'s `DEATH_DURATION_S = 0.4 s` (`0.4 × 60`): the
+ * `Player` row despawns then. `1489 − 1417 = 72` is `R-7.8`'s
  * `PLAYER_DEATH_LOCKOUT_S = 1.2 s` (`1.2 × 60`). So the row disappears **48
  * ticks** before the predicate may answer `true`, which is why
  * `playerDeathTick` (`sim/session/run-termination.ts`) must read the `diedAtTick`
@@ -54,6 +54,8 @@ import { makeSim, type SimHarness } from "../harness/make-sim";
 import { createFixtureSpec } from "../harness/content-fixture";
 import { campaignTape, DRIVE_CYCLE_TICKS } from "../harness/driving-tape";
 import { playerHandleOf } from "@/sim/player/player-entity";
+import { setInvulnerable } from "@/sim/combat";
+import { healthStoreFor } from "@/sim/systems/health-system";
 import type { GameEvent } from "@/core/events";
 import type { InputFrame } from "@/core/input";
 
@@ -62,35 +64,32 @@ import type { InputFrame } from "@/core/input";
  * determinism check, not a second measurement) — only as the deterministic basis
  * for the assertions below.
  *
- * This fixture's survival concession is a seed choice — seed `2` **survives
- * the whole driven window** under the 7,000/5,000 tape: region 2 at tick 10,015,
- * `GATE_ENCOUNTER` at 19,916, and still alive at tick 48,000. Survival under this
- * tape is seed-dependent: of seeds 1–12, seeds 3, 5, 9, 10 and 12 die in region 1
- * (between ticks 6,071 and 7,126), and so does `0x0f0f0f0f` (death at 7,183), so
- * the seed is a measured basis, not a property of the tape. The concession
- * is the smallest legal and fully reversible: run-config level, no gameplay rule
- * reads, no production change. `classic-death-driving` keeps `0xc1a551c0` and is
- * unaffected.
+ * Survival is not a property of this tape any more: with enemies at their real
+ * velocity (R-11.8) and difficulty-scaled stats (R-11.6), seeds 1 to 6 die in region 1
+ * between ticks 1,409 and 3,481, and the death seed dies at tick 1,417. The driven
+ * fixture therefore scripts R-7.5 invulnerability (see `driven`); with it, seed 2
+ * enters region 2 at tick 10,017 and `GATE_ENCOUNTER` at tick 19,936. The seed is a
+ * measured basis, not a property of the tape.
  */
 const SEED = 2;
 
 /**
  * The death-basis seed, used only by test 4. It is `classic-death-driving`'s
- * basis: its measured natural death (6,127; run ends 6,199) is what the
+ * basis: its measured natural death (1,417; run ends 1,489) is what the
  * death-termination rule is watched against.
  */
 const DEATH_SEED = 0xc1a5_51c0;
 
 /**
  * Four full tape cycles (48,000 ticks). Measured: the run enters region 2 at
- * tick 10,015 and enters `GATE_ENCOUNTER` at tick 19,916. Two cycles (24,000)
+ * tick 10,017 and enters `GATE_ENCOUNTER` at tick 19,936. Two cycles (24,000)
  * would be the shortest span those numbers cite — four is kept as deliberate
  * headroom: both signals latch on first sight, so the extra cycles buy tolerance
  * to any future leg re-timing at the cost of wall time only.
  */
 const DRIVE_TICKS = DRIVE_CYCLE_TICKS * 4;
 
-/** Ticks driven by test 4, chosen to clear the measured death window (6,127)
+/** Ticks driven by test 4, chosen to clear the measured death window (1,417)
  * of its `DEATH_SEED` basis. */
 const DEATH_WATCH_TICKS = 9000;
 
@@ -109,7 +108,7 @@ function zeroTape(): { at(seq: number): InputFrame } {
 }
 
 function driven(): SimHarness {
-  return makeSim({
+  const h = makeSim({
     content: createFixtureSpec().build(),
     runSeed: SEED,
     mode: "classic",
@@ -117,6 +116,15 @@ function driven(): SimHarness {
     difficulty: "Normal",
     answerLevelUps: true,
   });
+  // Fixture condition. With enemies at their real velocity (R-11.8) and difficulty-scaled
+  // stats (R-11.6) the starting kit under this tape no longer survives region 1: seeds 1 to
+  // 6 all die between ticks 1,409 and 3,481, so none reaches the portal. The subject of the
+  // driving tests is input -> portal charge -> region advance, not survival, so R-7.5
+  // invulnerability keeps the run live through the production setter. Test 4 (death) does
+  // not use this fixture.
+  const player = playerHandleOf(h.sim.world);
+  if (player !== undefined) setInvulnerable(healthStoreFor(h.sim.world).recordFor(player), 1e12);
+  return h;
 }
 
 /**

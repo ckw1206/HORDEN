@@ -47,6 +47,13 @@ export const HIT_STAGGER_S = 0.12;
 export const HIT_STAGGER_TICKS = Math.round(HIT_STAGGER_S * TICKS_PER_SECOND);
 
 /**
+ * `R-11.11` — the smallest hit that staggers, as a fraction of the target's max
+ * health. The rulebook owns the value (`STAGGER_MIN_HIT_FRAC`); this is its
+ * single declaration site in the enemy AI.
+ */
+export const STAGGER_MIN_HIT_FRAC = 0.25;
+
+/**
  * `R-11.11` — the `poise` at or above which stagger is ignored. *"Tanks and
  * elites resist stagger (`poise ≥ 1` ignores stagger)"*: the threshold is the
  * rulebook's `1`, named here so the comparison is not a bare literal at the use

@@ -22,13 +22,19 @@ import type { InputFrame } from "@/core/input";
 
 const SEED = 0xc1a5_51c0;
 const LANES = 7;
-/** The lanes a basic demon archetype can carry (16 §12.1). */
+/**
+ * The lanes an enemy row can carry (16 §12.1): the five roster archetypes, the elites
+ * (R-11.20) and the Gilded Imp (R-19.7), which a live run now spawns.
+ */
 const ENEMY_LANES: readonly number[] = [
   MESH_KIND.ENEMY_BASIC,
   MESH_KIND.ENEMY_FAST,
   MESH_KIND.ENEMY_TANK,
   MESH_KIND.ENEMY_RANGED,
   MESH_KIND.ENEMY_EXPLOSIVE,
+  MESH_KIND.ENEMY_TREASURE,
+  MESH_KIND.ENEMY_ELITE,
+  MESH_KIND.ELITE_STORMSHELL,
 ];
 
 function run(): SimHarness {

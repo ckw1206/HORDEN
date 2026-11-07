@@ -122,6 +122,14 @@ describe("R-11.14 — the concurrency guard is exercised end-to-end", () => {
     expect(below.budget).toBeLessThan(SPAWN_BUDGET_BACKLOG_MAX);
   });
 
+  it("one funded tick one below the cap spawns exactly one: its own requests count toward the cap", () => {
+    // A funded tick can afford several 1-point spawns (the R-11.24 round burst
+    // funds one). Each request already queued this tick is a future `Enemy` row,
+    // so the second finds the cap reached and the population cannot overshoot.
+    expect(tickAt(MAX_ENEMIES_ALIVE - 1).requests).toBe(1);
+    expect(tickAt(MAX_ENEMIES_ALIVE - 3).requests).toBe(3);
+  });
+
   it("the live path really reaches the cap, so the guard is reached by a real run", () => {
     // The two tests above inject a count, which is what makes them deterministic.
     // This one closes the loop: the **production** path genuinely produces a
