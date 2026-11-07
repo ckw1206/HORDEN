@@ -18,6 +18,12 @@
  * snapshot is drawn at its current transform (it pops in); a row present only in `prev` is
  * not drawn.
  *
+ * ## Animation
+ *
+ * With an {@link Animator} the bridge hands it each drawn row's interpolated pose, and the
+ * animator writes the instance matrix (idle bob, walk squash, lean, spawn pop) and scales
+ * the colour for a hit flash (`09` §10.10). Without one a row is drawn at its pose.
+ *
  * ## Allocation
  *
  * Every buffer is sized once from the cap rules and reused. {@link SnapshotBridge.update}
@@ -25,6 +31,7 @@
  */
 
 import type { RenderSnapshot } from "@/core/contracts";
+import type { Animator } from "@/render/models";
 import {
   COLOR_FLOATS,
   MATRIX_FLOATS,
@@ -40,7 +47,7 @@ import {
   RENDER_DISTANCE_M,
   TWO_PI,
 } from "./scene-config";
-import { MESH_KIND, VISUALS, fixedLinearColor, visualIndexForMeshKind } from "./visuals";
+import { MESH_KIND, VISUALS, visualIndexForMeshKind } from "./visuals";
 
 /** Lanes per packed entity row: `[index, x, y, z, rotY, meshKind, tint]` (`02` §9.1). */
 export const ENTITY_LANES = 7;
@@ -83,6 +90,8 @@ export interface BridgeStats {
 
 /** The bridge: one pool per registry kind, refilled each frame. */
 export interface SnapshotBridge {
+  /** The animation driver the bridge feeds, or `null` when rows are drawn static. */
+  readonly animator: Animator | null;
   /** One pool per entry of `VISUALS`, in registry order. */
   readonly pools: readonly InstancePool[];
   /** The player's pose from the last update. */
@@ -172,15 +181,13 @@ export function composeInstanceMatrix(
  * Build the bridge. `rowCapacity` bounds the rows read per snapshot and defaults to
  * {@link MAX_SNAPSHOT_ROWS}; pool capacities come from the registry.
  */
-export function createSnapshotBridge(rowCapacity: number = MAX_SNAPSHOT_ROWS): SnapshotBridge {
+export function createSnapshotBridge(
+  rowCapacity: number = MAX_SNAPSHOT_ROWS,
+  animator: Animator | null = null,
+): SnapshotBridge {
   const pools: InstancePool[] = [];
-  const fixedColors: (readonly [number, number, number] | null)[] = [];
-  for (let i = 0; i < VISUALS.length; i += 1) {
-    const visual = VISUALS[i]!;
-    pools.push(createInstancePool(visual.capacity));
-    fixedColors.push(fixedLinearColor(visual));
-  }
-  const playerVisual = MESH_KIND.PLAYER;
+  for (let i = 0; i < VISUALS.length; i += 1) pools.push(createInstancePool(VISUALS[i]!.capacity));
+  const playerVisual: number = MESH_KIND.PLAYER;
 
   let prev = createTickBlock(rowCapacity);
   let last = createTickBlock(rowCapacity);
@@ -201,6 +208,7 @@ export function createSnapshotBridge(rowCapacity: number = MAX_SNAPSHOT_ROWS): S
   /** Write one drawn row into the pool of `visualIndex`; returns whether a slot was free. */
   function emit(
     visualIndex: number,
+    handle: number,
     x: number,
     y: number,
     z: number,
@@ -210,36 +218,45 @@ export function createSnapshotBridge(rowCapacity: number = MAX_SNAPSHOT_ROWS): S
     const pool = pools[visualIndex]!;
     const slot = pool.acquire();
     if (slot < 0) return false;
-    const visual = VISUALS[visualIndex]!;
-    composeInstanceMatrix(
-      pool.matrices,
-      slot * MATRIX_FLOATS,
-      x,
-      y + visual.height * 0.5,
-      z,
-      rotY,
-      visual.halfX * 2,
-      visual.height,
-      visual.halfZ * 2,
-    );
-    const fixed = fixedColors[visualIndex]!;
     const colorBase = slot * COLOR_FLOATS;
-    if (fixed === null) {
-      writeTintColor(pool.colors, colorBase, tint);
+    writeTintColor(pool.colors, colorBase, tint);
+    if (animator !== null) {
+      animator.apply(
+        pool.matrices,
+        slot * MATRIX_FLOATS,
+        pool.colors,
+        colorBase,
+        visualIndex,
+        handle,
+        x,
+        y,
+        z,
+        rotY,
+      );
     } else {
-      pool.colors[colorBase] = fixed[0];
-      pool.colors[colorBase + 1] = fixed[1];
-      pool.colors[colorBase + 2] = fixed[2];
+      composeInstanceMatrix(
+        pool.matrices,
+        slot * MATRIX_FLOATS,
+        x,
+        y + VISUALS[visualIndex]!.liftM,
+        z,
+        rotY,
+        1,
+        1,
+        1,
+      );
     }
     return true;
   }
 
   return {
+    animator,
     pools,
     player,
     stats,
 
     reset(): void {
+      animator?.reset();
       hasPrev = false;
       hasLast = false;
       prev.count = 0;
@@ -335,7 +352,9 @@ export function createSnapshotBridge(rowCapacity: number = MAX_SNAPSHOT_ROWS): S
           player.y = y;
           player.z = z;
           player.rotY = rotY;
-          if (emit(playerVisual, x, y, z, rotY, 0)) stats.drawn += 1;
+          const rowLane = visualIndexForMeshKind(lanes[base + 5]!);
+          const lane = VISUALS[rowLane]!.cls === "player" ? rowLane : playerVisual;
+          if (emit(lane, handle, x, y, z, rotY, 0)) stats.drawn += 1;
           else stats.dropped += 1;
           continue;
         }
@@ -349,7 +368,7 @@ export function createSnapshotBridge(rowCapacity: number = MAX_SNAPSHOT_ROWS): S
         }
 
         const visualIndex = visualIndexForMeshKind(lanes[base + 5]!);
-        if (emit(visualIndex, x, y, z, rotY, lanes[base + 6]!)) stats.drawn += 1;
+        if (emit(visualIndex, handle, x, y, z, rotY, lanes[base + 6]!)) stats.drawn += 1;
         else stats.dropped += 1;
       }
 
@@ -360,7 +379,7 @@ export function createSnapshotBridge(rowCapacity: number = MAX_SNAPSHOT_ROWS): S
         player.y = sp.y;
         player.z = sp.z;
         player.rotY = sp.rotY;
-        if (emit(playerVisual, sp.x, sp.y, sp.z, sp.rotY, 0)) stats.drawn += 1;
+        if (emit(playerVisual, playerHandle, sp.x, sp.y, sp.z, sp.rotY, 0)) stats.drawn += 1;
         else stats.dropped += 1;
       }
     },

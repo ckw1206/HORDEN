@@ -1,0 +1,390 @@
+/**
+ * `createRunRenderer`'s scene and per-frame path (`09` §10.9, §10.10, §11.11, `13` §7.1–§7.2),
+ * with the three.js `WebGLRenderer` replaced by a recording stub (the headless suite has no
+ * GPU). The scene, meshes, geometry and materials are real, so draw calls and triangles are
+ * counted the way `renderer.info.render` counts them: one call per visible mesh, and a
+ * mesh's triangles times its instance count.
+ *
+ * Rules protected: `13` §7.1 / §7.2 (draw-call and triangle budgets), `09` §11.11 rule 1
+ * (one body mesh and one outline mesh per lane), `09` §4.4 (nothing allocated per frame),
+ * `09` §10.9 (the world), the dispose contract of `run-renderer.ts`.
+ */
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  BackSide,
+  BufferGeometry,
+  InstancedMesh,
+  Material,
+  Mesh,
+  MeshBasicMaterial,
+  MeshToonMaterial,
+  Texture,
+  type Camera,
+  type Object3D,
+  type Scene,
+} from "three";
+import { MESH_KIND } from "@/core/contracts";
+import { triangleCount } from "@/render/models";
+import {
+  ENEMY_INSTANCE_CAPACITY,
+  POOL_ORB_CAPACITY,
+  PROJECTILE_INSTANCE_CAPACITY,
+  VISUALS,
+  createRunRenderer,
+  type RunRenderer,
+} from "@/render/scene";
+import { minAllocatedBytesPerCall } from "../alloc-guard";
+import { makeSnapshot, type RowSpec } from "./snapshot-fixture";
+
+const seen = vi.hoisted(() => ({ scene: null as null | Scene, camera: null as null | Camera }));
+
+vi.mock("three", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("three")>();
+  class StubWebGLRenderer {
+    readonly capabilities = { getMaxAnisotropy: (): number => 1 };
+    setPixelRatio(): void {}
+    setSize(): void {}
+    render(scene: Scene, camera: Camera): void {
+      seen.scene = scene;
+      seen.camera = camera;
+    }
+    dispose(): void {}
+    forceContextLoss(): void {}
+  }
+  return { ...actual, WebGLRenderer: StubWebGLRenderer };
+});
+
+/** `13` §7.1 / §7.2: the draw-call and triangle ceilings per tier. */
+const DRAW_CALL_BUDGET = { high: 150, medium: 90, low: 60 } as const;
+const TRIANGLE_BUDGET = { high: 1_500_000 } as const;
+
+/** The most bytes a whole frame may allocate: well under one allocation per drawn row. */
+const MAX_FRAME_BYTES = 2048;
+
+class StubResizeObserver {
+  constructor(readonly callback: () => void) {}
+  observe(): void {}
+  disconnect(): void {}
+}
+
+function mount(): RunRenderer {
+  const view = {
+    devicePixelRatio: 1,
+    ResizeObserver: StubResizeObserver,
+    matchMedia: () => ({ addEventListener: () => undefined, removeEventListener: () => undefined }),
+  };
+  const canvas = { style: {} as Record<string, string>, remove: () => undefined };
+  const host = {
+    ownerDocument: { defaultView: view, createElement: () => canvas },
+    clientWidth: 800,
+    clientHeight: 600,
+    appendChild: () => undefined,
+  } as unknown as HTMLElement;
+  return createRunRenderer(host);
+}
+
+/** Every visible mesh with a material, depth first. */
+function drawn(root: Object3D): Mesh[] {
+  const out: Mesh[] = [];
+  root.traverse((object) => {
+    if (!object.visible) return;
+    const mesh = object as Mesh;
+    if (mesh.isMesh === true) out.push(mesh);
+  });
+  return out;
+}
+
+/** What `renderer.info.render` would count for the scene. */
+function measure(scene: Scene): { calls: number; triangles: number } {
+  let triangles = 0;
+  const meshes = drawn(scene);
+  for (const mesh of meshes) {
+    const instances = mesh instanceof InstancedMesh ? mesh.count : 1;
+    triangles += triangleCount(mesh.geometry) * instances;
+  }
+  return { calls: meshes.length, triangles };
+}
+
+function rows(perLane: number, lanes: readonly number[], firstIndex = 1): RowSpec[] {
+  const out: RowSpec[] = [];
+  let index = firstIndex;
+  for (const meshKind of lanes) {
+    for (let i = 0; i < perLane; i += 1) {
+      out.push({ index: index++, x: (index % 40) - 20, z: Math.floor(index / 40) - 10, meshKind });
+    }
+  }
+  return out;
+}
+
+const NON_PLAYER_LANES = VISUALS.filter((v) => v.cls !== "player").map((v) => v.meshKind);
+
+/** Triangles one instance of a lane costs: its body plus its outline hull, from the built meshes. */
+function laneTriangles(scene: Scene): number[] {
+  // Actor meshes are added in lane order, a body then (for an outlined lane) a hull.
+  const perLane: number[] = [];
+  const actors = scene.children[1]!.children as Mesh[];
+  let cursor = 0;
+  for (const visual of VISUALS) {
+    let tris = triangleCount(actors[cursor]!.geometry);
+    cursor += 1;
+    if (visual.recipe.outline !== "none") {
+      tris += triangleCount(actors[cursor]!.geometry);
+      cursor += 1;
+    }
+    perLane.push(tris);
+  }
+  expect(cursor).toBe(actors.length);
+  return perLane;
+}
+
+beforeEach(() => {
+  seen.scene = null;
+  seen.camera = null;
+});
+
+describe("createRunRenderer — the world (09 §10.9)", () => {
+  it("renders a sky dome, a ground, props and the two lights under horizon fog", () => {
+    const renderer = mount();
+    renderer.draw(makeSnapshot([], { tick: 1, alpha: 0 }), 1 / 60, null);
+    const scene = seen.scene!;
+    expect(scene.fog).not.toBeNull();
+    expect(scene.background).not.toBeNull();
+    const world = scene.children[0]!;
+    const kinds = world.children.map((c) => c.type);
+    expect(kinds).toContain("DirectionalLight");
+    expect(kinds).toContain("HemisphereLight");
+    const meshes = world.children.filter((c): c is Mesh => (c as Mesh).isMesh === true);
+    // Sky first: inside-out, no depth write, no fog, drawn before everything else.
+    const sky = meshes.find(
+      (m) => (m.material as Material).side === BackSide && m.renderOrder < 0,
+    )!;
+    expect(sky).toBeDefined();
+    expect((sky.material as Material).depthWrite).toBe(false);
+    expect((sky.material as MeshBasicMaterial).fog).toBe(false);
+    // The ground and the props use the toon material.
+    const toon = meshes.filter((m) => m.material instanceof MeshToonMaterial);
+    expect(toon.length).toBeGreaterThan(3);
+    renderer.dispose();
+  });
+
+  it("keeps the sky centred on the camera", () => {
+    const renderer = mount();
+    renderer.draw(
+      makeSnapshot([], { tick: 1, alpha: 0, player: { index: 5, x: 40, z: -25 } }),
+      1,
+      null,
+    );
+    const camera = seen.camera!;
+    const sky = seen.scene!.children[0]!.children.find(
+      (c) => (c as Mesh).isMesh === true && c.renderOrder < 0,
+    )!;
+    expect(sky.position.x).toBeCloseTo(camera.position.x, 6);
+    expect(sky.position.z).toBeCloseTo(camera.position.z, 6);
+    renderer.dispose();
+  });
+
+  it("draws one body mesh and, for an outlined lane, one hull mesh per lane, through the registry", () => {
+    const renderer = mount();
+    const lanes = VISUALS.map((v) => v.meshKind);
+    renderer.draw(
+      makeSnapshot(
+        rows(
+          1,
+          lanes.filter((l) => l !== MESH_KIND.PLAYER),
+          1,
+        ),
+        {
+          tick: 1,
+          alpha: 0,
+          player: { index: 3000 },
+        },
+      ),
+      1 / 60,
+      null,
+    );
+    const actors = seen.scene!.children[1]!.children as InstancedMesh[];
+    const expected = VISUALS.reduce((n, v) => n + (v.recipe.outline === "none" ? 1 : 2), 0);
+    expect(actors).toHaveLength(expected);
+    const hulls = actors.filter((m) => (m.material as Material).side === BackSide);
+    expect(hulls).toHaveLength(VISUALS.filter((v) => v.recipe.outline !== "none").length);
+    // A hull shares its body's instance matrices, so it draws exactly where the body does.
+    for (const hull of hulls) {
+      const body = actors[actors.indexOf(hull) - 1]!;
+      expect(hull.instanceMatrix).toBe(body.instanceMatrix);
+      expect(hull.count).toBe(body.count);
+    }
+    // A kind carries its colour on the instance, multiplying the vertex colours.
+    for (const m of actors.filter((a) => !hulls.includes(a)))
+      expect(m.instanceColor).not.toBeNull();
+    renderer.dispose();
+  });
+
+  it("draws the outline of a boss-class lane from a wider hull than a unit's", () => {
+    const renderer = mount();
+    renderer.draw(makeSnapshot([], { tick: 1, alpha: 0 }), 1 / 60, null);
+    const actors = seen.scene!.children[1]!.children as InstancedMesh[];
+    const widthOf = (lane: number): number => {
+      let cursor = 0;
+      for (const visual of VISUALS) {
+        if (visual.meshKind === lane) {
+          const body = actors[cursor]!.geometry.getAttribute("position");
+          const hull = actors[cursor + 1]!.geometry.getAttribute("position");
+          return Math.hypot(
+            hull.getX(0) - body.getX(0),
+            hull.getY(0) - body.getY(0),
+            hull.getZ(0) - body.getZ(0),
+          );
+        }
+        cursor += visual.recipe.outline === "none" ? 1 : 2;
+      }
+      return 0;
+    };
+    expect(widthOf(MESH_KIND.BOSS)).toBeGreaterThan(widthOf(MESH_KIND.ENEMY_BASIC));
+    renderer.dispose();
+  });
+});
+
+describe("createRunRenderer — budgets (13 §7.1, §7.2)", () => {
+  it("draws every lane live at once within the draw-call budget of every tier", () => {
+    const renderer = mount();
+    renderer.draw(
+      makeSnapshot(rows(2, NON_PLAYER_LANES), { tick: 1, alpha: 0, player: { index: 3000 } }),
+      1 / 60,
+      null,
+    );
+    const { calls } = measure(seen.scene!);
+    expect(calls).toBeGreaterThan(VISUALS.length); // lanes plus sky, ground and props
+    expect(calls).toBeLessThanOrEqual(DRAW_CALL_BUDGET.low);
+    expect(calls).toBeLessThanOrEqual(DRAW_CALL_BUDGET.medium);
+    expect(calls).toBeLessThanOrEqual(DRAW_CALL_BUDGET.high);
+    renderer.dispose();
+  });
+
+  it("draws the worst case of every pooled class within the triangle budget of every tier", () => {
+    const renderer = mount();
+    renderer.draw(makeSnapshot([], { tick: 1, alpha: 0 }), 1 / 60, null);
+    const perLane = laneTriangles(seen.scene!);
+    const heaviest = (cls: string): number =>
+      VISUALS.filter((v) => v.cls === cls).reduce(
+        (best, v) => (perLane[v.meshKind]! > perLane[best]! ? v.meshKind : best),
+        VISUALS.find((v) => v.cls === cls)!.meshKind,
+      );
+    // Each class shares one cap across its lanes, so the worst frame fills the cap with the
+    // class's heaviest model.
+    const worst = [
+      ...rows(ENEMY_INSTANCE_CAPACITY, [heaviest("enemy")], 1),
+      ...rows(PROJECTILE_INSTANCE_CAPACITY, [heaviest("projectile")], 400),
+      ...rows(POOL_ORB_CAPACITY, [heaviest("pickup")], 1400),
+    ];
+    // Heaviest first so an overflowing pool is exercised too; the rows stay ascending by index.
+    renderer.draw(
+      makeSnapshot(worst, { tick: 2, alpha: 0, player: { index: 3000 } }),
+      1 / 60,
+      null,
+    );
+    const { calls, triangles } = measure(seen.scene!);
+    expect(triangles).toBeGreaterThan(10_000);
+    // The tier is fixed at High until a tier selector exists (scene-config RENDER_DISTANCE_M); the
+    // worst case here (every enemy slot the heaviest model, outline included) is above the
+    // Medium and Low ceilings, which is what LOD (13 §7.5) is for.
+    expect(triangles).toBeLessThanOrEqual(TRIANGLE_BUDGET.high);
+    expect(calls).toBeLessThanOrEqual(DRAW_CALL_BUDGET.low);
+    renderer.dispose();
+  });
+});
+
+describe("createRunRenderer — frame path (09 §4.4, §10.10)", () => {
+  it("allocates next to nothing per frame, and the instance buffers keep their identity", () => {
+    const renderer = mount();
+    const rowSet = rows(40, NON_PLAYER_LANES);
+    const player = { index: 5000 };
+    const frames = [
+      makeSnapshot(rowSet, { tick: 2, alpha: 0.25, player }),
+      makeSnapshot(rowSet, { tick: 3, alpha: 0.75, player }),
+    ];
+    renderer.draw(frames[0]!, 1 / 60, null);
+    const actors = seen.scene!.children[1]!.children as InstancedMesh[];
+    const before = actors.map((m) => [m.instanceMatrix.array, m.instanceColor?.array ?? null]);
+
+    let n = 0;
+    const frame = (): void => {
+      n += 1;
+      renderer.draw(frames[n % 2]!, 1 / 60, null);
+      renderer.flashHit?.(7);
+    };
+    // A frame draws about 650 rows; one allocation per row would be some 20 KB per frame (revert:
+    // add an array literal to the bridge's emit). What remains is the boxing of doubles in the
+    // camera and rig, a few hundred bytes a frame and independent of the row count.
+    expect(minAllocatedBytesPerCall(frame, 200)).toBeLessThan(MAX_FRAME_BYTES);
+
+    const after = actors.map((m) => [m.instanceMatrix.array, m.instanceColor?.array ?? null]);
+    after.forEach((pair, i) => {
+      expect(pair[0]).toBe(before[i]![0]);
+      expect(pair[1]).toBe(before[i]![1]);
+    });
+    renderer.dispose();
+  });
+
+  it("draws a flashed row brighter than white-tinted, through the instance colour", () => {
+    const renderer = mount();
+    const base = makeSnapshot(rows(1, [MESH_KIND.ENEMY_BASIC], 1), { tick: 1, alpha: 0 });
+    const handle = base.entityHandles[0]!;
+    renderer.draw(base, 1 / 60, null);
+    const basic = (seen.scene!.children[1]!.children as InstancedMesh[]).find(
+      (m) =>
+        m.count === 1 && (m.material as Material).side !== BackSide && m.instanceColor !== null,
+    )!;
+    expect(basic.instanceColor!.getX(0)).toBe(1);
+    renderer.flashHit?.(handle);
+    renderer.draw(base, 1 / 60, null);
+    expect(basic.instanceColor!.getX(0)).toBeGreaterThan(1.5);
+    for (let i = 0; i < 20; i += 1) renderer.draw(base, 1 / 60, null);
+    expect(basic.instanceColor!.getX(0)).toBe(1);
+    renderer.dispose();
+  });
+});
+
+describe("createRunRenderer — dispose frees every geometry, material and texture", () => {
+  it("disposes everything the scene holds, props and sky included", () => {
+    const disposed = new Set<object>();
+    const spies = [BufferGeometry.prototype, Material.prototype, Texture.prototype].map((proto) => {
+      const original = proto.dispose;
+      proto.dispose = function (this: object): void {
+        disposed.add(this);
+        original.call(this);
+      };
+      return () => {
+        proto.dispose = original;
+      };
+    });
+    try {
+      const renderer = mount();
+      renderer.draw(
+        makeSnapshot(rows(1, NON_PLAYER_LANES), { tick: 1, alpha: 0, player: { index: 3000 } }),
+        1 / 60,
+        null,
+      );
+      const held = new Set<object>();
+      seen.scene!.traverse((object) => {
+        const mesh = object as Mesh;
+        if (mesh.isMesh !== true) return;
+        held.add(mesh.geometry);
+        const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+        for (const material of materials) {
+          held.add(material);
+          const toon = material as MeshToonMaterial;
+          if (toon.gradientMap) held.add(toon.gradientMap);
+        }
+      });
+      expect(held.size).toBeGreaterThan(20);
+      expect([...held].some((r) => r instanceof Texture)).toBe(true);
+      for (const resource of held)
+        expect(disposed.has(resource), "live before dispose").toBe(false);
+      renderer.dispose();
+      for (const resource of held)
+        expect(disposed.has(resource), String(resource.constructor.name)).toBe(true);
+    } finally {
+      for (const restore of spies) restore();
+    }
+  });
+});

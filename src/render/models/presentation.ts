@@ -1,0 +1,40 @@
+/**
+ * `render/models/presentation` — the presentation tunables of `09` §10.10. L4, headless.
+ *
+ * These have no rulebook ID (`09` §10.10 registers them as presentation tunables, in the
+ * register of `PRES_MESH_VARIANTS_MAX`); each value is the table row of that section.
+ * Presentation only: nothing here reaches the simulation (`R-2.12`).
+ */
+
+/** `PRES_TOON_BANDS`: discrete light bands in the ramp. */
+export const PRES_TOON_BANDS = 3;
+
+/** The ramp's texel values, one per band, dark to light (`09` §10.10 `PRES_TOON_BANDS` row). */
+export const PRES_TOON_RAMP: readonly number[] = [0.55, 0.8, 1.0];
+
+/** `PRES_RIM_STRENGTH`: the rim term's weight. */
+export const PRES_RIM_STRENGTH = 0.25;
+
+/** `PRES_OUTLINE_WIDTH_M`: the unit outline width, metres. */
+export const PRES_OUTLINE_WIDTH_M = 0.035;
+
+/** `PRES_OUTLINE_WIDTH_BOSS_M`: the boss outline width, metres. */
+export const PRES_OUTLINE_WIDTH_BOSS_M = 0.06;
+
+/** `PRES_GRASS_TUFT_MAX`: the most grass tufts instanced. */
+export const PRES_GRASS_TUFT_MAX = 600;
+
+/** `PRES_BOB_AMP_FRAC`: idle bob amplitude as a share of height. */
+export const PRES_BOB_AMP_FRAC = 0.03;
+
+/** `PRES_WALK_SQUASH_FRAC`: walk squash-and-stretch amplitude. */
+export const PRES_WALK_SQUASH_FRAC = 0.1;
+
+/** `PRES_LEAN_MAX_DEG`: the most a model leans toward its heading, degrees. */
+export const PRES_LEAN_MAX_DEG = 10;
+
+/** `PRES_HIT_FLASH_S`: how long a hit flash lasts, seconds. */
+export const PRES_HIT_FLASH_S = 0.12;
+
+/** `PRES_SPAWN_POP_S`: how long a new model takes to grow from nothing, seconds. */
+export const PRES_SPAWN_POP_S = 0.2;

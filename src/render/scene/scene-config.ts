@@ -10,6 +10,7 @@
  */
 
 import { MAX_PROJECTILES_ALIVE, POOL_ENEMY_CAPACITY } from "@/content/balance";
+import { ARENA_EXTENT_MAIN_M } from "@/content/hazards";
 import { DEFAULT_CAMERA_PITCH_RAD } from "@/core/contracts";
 
 /** Degrees to radians. */
@@ -73,16 +74,60 @@ export const PROJECTILE_INSTANCE_CAPACITY = MAX_PROJECTILES_ALIVE;
 /** `09` §3.1: one player per run, so its instance pool holds one slot. */
 export const PLAYER_INSTANCE_CAPACITY = 1;
 
+/** `R-2.3`: half of `ARENA_EXTENT_MAIN_M`; the main arena is origin-centred. */
+export const ARENA_HALF_EXTENT_M = ARENA_EXTENT_MAIN_M / 2;
+
 /**
- * Presentation choices (no rule IDs) for the ground: a square plane with a grid, laid
- * out so it can follow the camera while the grid stays fixed in the world.
+ * Presentation choices (no rule IDs) for the ground (`09` §10.9): one static plane whose
+ * vertex colours form a patchwork, a pure function of position. It reaches well past the
+ * arena edge, so the fog hides where it ends.
  */
 export const GROUND_CONFIG = {
-  /** Grid cell edge, metres. The ground re-centres in whole cells, so the grid never slides. */
-  cellM: 2,
-  /** Cells per side. Edge length is `cells × cellM`, which exceeds twice {@link RENDER_DISTANCE_M}. */
-  cells: 160,
+  /** Grid cell edge, metres. */
+  cellM: 4,
+  /** Cells per side. Edge length is `cells × cellM`. */
+  cells: 80,
+  /** Patch lattice spacing, metres: one colour patch is about this wide. */
+  patchM: 12,
+  /** Width of the `path_sand` band round the arena edge, metres. */
+  edgeBandM: 4,
 } as const;
 
-/** Fog start and end as fractions of {@link RENDER_DISTANCE_M}: distant rows fade into the clear colour. */
+/** Fog start and end as fractions of {@link RENDER_DISTANCE_M}: distant rows fade into the horizon colour. */
 export const FOG_CONFIG = { nearFraction: 0.6, farFraction: 1.05 } as const;
+
+/**
+ * Presentation choices (no rule IDs) for the sky dome (`09` §10.9). The radius sits inside
+ * the camera's far plane ({@link CAMERA_CONFIG}`.farM`).
+ */
+export const SKY_CONFIG = { radiusM: 350, segments: 24, rings: 8 } as const;
+
+/**
+ * Presentation choices (no rule IDs) for the lights (`09` §10.9). Toon lighting divides by
+ * pi in three.js, so the intensities sit near pi for a lit band to reach the vertex colour.
+ */
+export const LIGHT_CONFIG = {
+  keyIntensity: 2.2,
+  hemisphereIntensity: 1.7,
+  keyPosition: [30, 60, 20],
+} as const;
+
+/**
+ * Presentation choices (no rule IDs) for the scattered decoration: how many of each prop
+ * kind (by recipe id) the ground carries, their scale range in metres, and the radius
+ * round the origin kept clear. A kind not listed is not placed (the crystal cluster is a
+ * region 3 prop). Tufts stay within `PRES_GRASS_TUFT_MAX` (`09` §10.10).
+ */
+export const PROP_CONFIG = {
+  clearRadiusM: 6,
+  spreadM: 110,
+  kinds: {
+    tree_round: { count: 55, minScale: 3, maxScale: 5 },
+    rock: { count: 35, minScale: 0.9, maxScale: 2.2 },
+    bush: { count: 55, minScale: 1.1, maxScale: 2 },
+    flower_pink: { count: 70, minScale: 0.7, maxScale: 1.1 },
+    flower_gold: { count: 70, minScale: 0.7, maxScale: 1.1 },
+    flower_white: { count: 70, minScale: 0.7, maxScale: 1.1 },
+    grass_tuft: { count: 320, minScale: 0.8, maxScale: 1.4 },
+  },
+} as const;

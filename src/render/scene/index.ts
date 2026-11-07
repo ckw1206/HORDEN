@@ -7,15 +7,19 @@ export type { CanvasHost } from "./canvas-host";
 export type { CreateRunRenderer, RunRenderer } from "./run-renderer";
 export { createRunRenderer } from "./create-run-renderer";
 export {
+  ARENA_HALF_EXTENT_M,
   CAMERA_CONFIG,
   ENEMY_INSTANCE_CAPACITY,
   FOG_CONFIG,
   GROUND_CONFIG,
+  LIGHT_CONFIG,
+  PROP_CONFIG,
   PLAYER_INSTANCE_CAPACITY,
   POOL_ORB_CAPACITY,
   PROJECTILE_INSTANCE_CAPACITY,
   RENDER_DISTANCE_M,
   RESOLUTION_SCALE,
+  SKY_CONFIG,
 } from "./scene-config";
 export { COLOR_FLOATS, MATRIX_FLOATS, createInstancePool } from "./instance-pool";
 export type { InstancePool } from "./instance-pool";
@@ -28,15 +32,27 @@ export {
   writeTintColor,
 } from "./palette";
 export {
+  ANIM_PROFILES,
   MESH_KIND,
   MESH_KIND_COUNT,
   MESH_KIND_IDS,
   VISUALS,
-  fixedLinearColor,
   visualIndexForMeshKind,
 } from "./visuals";
-export type { ColorSource, MeshKindId, ShapeKey, VisualSpec } from "./visuals";
-export { SHAPE_BUILDERS, buildShape } from "./shapes";
+export type { MeshKindId, VisualSpec } from "./visuals";
+export {
+  createGradientMap,
+  createOutlineMaterial,
+  createToonMaterial,
+  patchRimShader,
+  tokenColor,
+} from "./toon";
+export { isSoftwareRendered, isSoftwareRendererName } from "./gpu-probe";
+export { createSky } from "./sky";
+export type { SkyDome } from "./sky";
+export { buildGroundGeometry, createGround, groundColorAt, patchNoise } from "./ground";
+export { createProps, placeProps } from "./props";
+export type { PropField } from "./props";
 export {
   ENTITY_LANES,
   MAX_SNAPSHOT_ROWS,

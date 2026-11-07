@@ -1,154 +1,95 @@
 import { describe, expect, it } from "vitest";
-import { Box3, type BufferGeometry } from "three";
 import {
+  ANIM_PROFILES,
+  ENEMY_INSTANCE_CAPACITY,
   MESH_KIND,
   MESH_KIND_COUNT,
   MESH_KIND_IDS,
-  SHAPE_BUILDERS,
+  PLAYER_INSTANCE_CAPACITY,
+  POOL_ORB_CAPACITY,
+  PROJECTILE_INSTANCE_CAPACITY,
   TINT_COUNT,
   TINT_PALETTE_LINEAR,
   TINT_PALETTE_SRGB,
   VISUALS,
-  buildShape,
-  fixedLinearColor,
   srgbToLinear,
   tintIndex,
   visualIndexForMeshKind,
   writeTintColor,
-  type ShapeKey,
 } from "@/render/scene";
-import { ARCHETYPE_STATS } from "@/content/enemies";
-import type { EnemyDefId } from "@/core/ids";
 
-/** 10 §8 R14 (presentation registry), 09 §3.1 (per-class representation), 09 §3.4 (silhouette ≥ collider). */
-describe("mesh-kind registry — 10 §8 R14", () => {
-  it("has a visual for every mesh kind the renderer names, at the index equal to its lane", () => {
+/** 10 §8 R14 (presentation registry), 09 §11.11 rule 5 (fallback), 16 §12.1 (lanes). */
+describe("mesh-kind registry — 10 §8 R14, 16 §12.1", () => {
+  it("has a visual for every mesh kind the contract names, at the index equal to its lane", () => {
     const named = Object.values(MESH_KIND);
-    expect(named.length).toBeGreaterThan(0);
+    expect(named).toHaveLength(17);
     expect(MESH_KIND_COUNT).toBe(named.length);
     expect(VISUALS).toHaveLength(named.length);
     for (const lane of named) {
       const visual = VISUALS[lane];
       expect(visual, `kind ${lane}`).toBeDefined();
       expect(visual!.meshKind).toBe(lane);
+      expect(visual!.recipe.meshKind).toBe(lane);
     }
     expect([...MESH_KIND_IDS]).toEqual(named.slice().sort((a, b) => a - b));
   });
 
-  it("gives every kind a unique id and a positive size and capacity", () => {
+  it("gives every kind a unique id, a model height and a capacity from its class cap", () => {
     const ids = new Set<string>();
+    const capacityByClass = {
+      player: PLAYER_INSTANCE_CAPACITY,
+      enemy: ENEMY_INSTANCE_CAPACITY,
+      projectile: PROJECTILE_INSTANCE_CAPACITY,
+      pickup: POOL_ORB_CAPACITY,
+    } as const;
     for (const v of VISUALS) {
       ids.add(v.id);
-      expect(v.halfX).toBeGreaterThan(0);
-      expect(v.halfZ).toBeGreaterThan(0);
-      expect(v.height).toBeGreaterThan(0);
-      expect(Number.isInteger(v.capacity) && v.capacity >= 1, v.id).toBe(true);
+      expect(v.heightM, v.id).toBeGreaterThan(0);
+      expect(v.capacity, v.id).toBe(capacityByClass[v.cls]);
     }
     expect(ids.size).toBe(VISUALS.length);
   });
 
-  it("names a buildable shape for every kind, and a builder exists for every shape", () => {
-    for (const v of VISUALS) expect(SHAPE_BUILDERS[v.shape], v.id).toBeTypeOf("function");
-    const shapes = Object.keys(SHAPE_BUILDERS) as ShapeKey[];
-    expect(shapes.length).toBeGreaterThan(0);
-    for (const shape of shapes) expect(buildShape(shape).getAttribute("position")).toBeDefined();
+  it("classes the three creature lanes as players and the boss lanes as enemies", () => {
+    for (const lane of [MESH_KIND.PLAYER, MESH_KIND.PLAYER_AQUAFIN, MESH_KIND.PLAYER_THORNBACK]) {
+      expect(VISUALS[lane]!.cls).toBe("player");
+    }
+    for (const lane of [MESH_KIND.BOSS, MESH_KIND.BOSS_FINAL, MESH_KIND.ELITE_STORMSHELL]) {
+      expect(VISUALS[lane]!.cls).toBe("enemy");
+    }
   });
 
-  it("gives each class a different silhouette so kinds read apart at a distance (09 §10.2)", () => {
-    const classes = [
-      MESH_KIND.ENEMY_BASIC,
-      MESH_KIND.ENEMY_ELITE,
-      MESH_KIND.BOSS,
-      MESH_KIND.PLAYER,
+  it("lifts only the models centred on their pivot (projectiles and pickups)", () => {
+    for (const lane of [
+      MESH_KIND.UNSPECIFIED_OR_PROJECTILE,
+      MESH_KIND.PROJECTILE_HOSTILE,
       MESH_KIND.XP_ORB,
-    ].map((k) => VISUALS[k]!.shape);
-    expect(new Set(classes).size).toBe(classes.length);
+      MESH_KIND.HEAL_GLOBE,
+    ]) {
+      expect(VISUALS[lane]!.liftM, VISUALS[lane]!.id).toBeGreaterThan(0);
+    }
+    for (const v of VISUALS) {
+      if (v.cls === "player" || v.cls === "enemy") expect(v.liftM, v.id).toBe(0);
+    }
   });
 
   it("draws a lane it does not define as kind 0 and a defined lane as itself", () => {
-    expect(visualIndexForMeshKind(3)).toBe(3);
-    for (const bad of [-1, 7, 999, 1.5, Number.NaN, Number.POSITIVE_INFINITY]) {
+    for (const lane of MESH_KIND_IDS) expect(visualIndexForMeshKind(lane)).toBe(lane);
+    for (const bad of [-1, 17, 999, 1.5, Number.NaN, Number.POSITIVE_INFINITY]) {
       expect(visualIndexForMeshKind(bad), String(bad)).toBe(MESH_KIND.UNSPECIFIED_OR_PROJECTILE);
     }
   });
 
-  it("takes a fixed colour only where the registry says so", () => {
-    for (const v of VISUALS) {
-      const fixed = fixedLinearColor(v);
-      expect(fixed === null, v.id).toBe(v.color.mode === "tint");
-    }
-    const orb = fixedLinearColor(VISUALS[MESH_KIND.XP_ORB]!)!;
-    const srgb = (VISUALS[MESH_KIND.XP_ORB]!.color as { srgb: readonly number[] }).srgb;
-    expect(orb[0]).toBeCloseTo(srgbToLinear(srgb[0]!), 8);
+  it("derives one animation profile per lane from its recipe", () => {
+    expect(ANIM_PROFILES).toHaveLength(VISUALS.length);
+    VISUALS.forEach((v, i) => {
+      expect(ANIM_PROFILES[i]!.bobHz).toBe(v.recipe.anim.bobHz);
+      expect(ANIM_PROFILES[i]!.heightM).toBe(v.heightM);
+    });
   });
 });
 
-describe("shape geometry — 09 §11.3 unit box, +Z forward", () => {
-  const box = (geometry: BufferGeometry): Box3 => {
-    geometry.computeBoundingBox();
-    return geometry.boundingBox!.clone();
-  };
-
-  it("fits every shape inside the unit box [−0.5, 0.5]³, so a visual's extent is its spec size", () => {
-    for (const shape of Object.keys(SHAPE_BUILDERS) as ShapeKey[]) {
-      const b = box(buildShape(shape));
-      for (const axis of ["x", "y", "z"] as const) {
-        expect(b.min[axis], `${shape}.${axis}`).toBeGreaterThanOrEqual(-0.5 - 1e-6);
-        expect(b.max[axis], `${shape}.${axis}`).toBeLessThanOrEqual(0.5 + 1e-6);
-      }
-    }
-  });
-
-  it("makes each shape fill the unit height so the registry height is the drawn height", () => {
-    for (const shape of Object.keys(SHAPE_BUILDERS) as ShapeKey[]) {
-      const b = box(buildShape(shape));
-      expect(b.max.y - b.min.y, shape).toBeGreaterThan(0.95);
-    }
-  });
-
-  it("points the prism's apex along +Z and centres it", () => {
-    const b = box(buildShape("prism"));
-    expect(b.min.x).toBeCloseTo(-0.5, 5);
-    expect(b.max.x).toBeCloseTo(0.5, 5);
-    expect(b.min.z).toBeCloseTo(-0.5, 5);
-    expect(b.max.z).toBeCloseTo(0.5, 5);
-    const pos = buildShape("prism").getAttribute("position");
-    let apexAtFront = false;
-    for (let i = 0; i < pos.count; i += 1) {
-      if (Math.abs(pos.getX(i)) < 1e-6 && Math.abs(pos.getZ(i) - 0.5) < 1e-5) apexAtFront = true;
-    }
-    expect(apexAtFront).toBe(true);
-  });
-});
-
-describe("visual size is at least the collision shape — 09 §3.4, R-2.7, R-9.2", () => {
-  const stat = (id: string) => ARCHETYPE_STATS.get(id as EnemyDefId)!.capsule;
-
-  it("covers every basic-class archetype's R-11.2 capsule", () => {
-    const basic = VISUALS[MESH_KIND.ENEMY_BASIC]!;
-    for (const id of ["basic_crawler", "fast_skitter", "ranged_spitter", "explosive_bloom"]) {
-      expect(basic.halfX, id).toBeGreaterThanOrEqual(stat(id).radius);
-      expect(basic.halfZ, id).toBeGreaterThanOrEqual(stat(id).radius);
-      expect(basic.height, id).toBeGreaterThanOrEqual(stat(id).height);
-    }
-  });
-
-  it("covers the tank archetype's capsule in the elite/tank kind", () => {
-    const elite = VISUALS[MESH_KIND.ENEMY_ELITE]!;
-    expect(elite.halfX).toBeGreaterThanOrEqual(stat("tank_bulwark").radius);
-    expect(elite.height).toBeGreaterThanOrEqual(stat("tank_bulwark").height);
-  });
-
-  it("covers the player capsule (R-2.7: radius 0.4, height 1.7), the projectile probe (0.15) and orb radius (0.15)", () => {
-    const player = VISUALS[MESH_KIND.PLAYER]!;
-    expect(player.halfX).toBeGreaterThanOrEqual(0.4);
-    expect(player.height).toBeGreaterThanOrEqual(1.7);
-    expect(VISUALS[MESH_KIND.UNSPECIFIED_OR_PROJECTILE]!.halfX).toBeGreaterThanOrEqual(0.15);
-    expect(VISUALS[MESH_KIND.XP_ORB]!.halfX).toBeGreaterThanOrEqual(0.15);
-  });
-});
-
-describe("tint palette — 09 §10.3", () => {
+describe("tint palette — 09 §10.9, 09 §10.3", () => {
   it("converts sRGB to linear light (IEC 61966-2-1 reference points)", () => {
     expect(srgbToLinear(0)).toBe(0);
     expect(srgbToLinear(1)).toBeCloseTo(1, 6);
@@ -156,9 +97,10 @@ describe("tint palette — 09 §10.3", () => {
     expect(srgbToLinear(0.04)).toBeCloseTo(0.04 / 12.92, 8);
   });
 
-  it("holds every lane in linear light, darker than its sRGB source", () => {
+  it("holds lane 0 as white so a model is untinted, and every other lane in linear light", () => {
     expect(TINT_PALETTE_LINEAR).toHaveLength(TINT_COUNT * 3);
-    for (let lane = 0; lane < TINT_COUNT; lane += 1) {
+    expect(Array.from(TINT_PALETTE_LINEAR.slice(0, 3))).toEqual([1, 1, 1]);
+    for (let lane = 1; lane < TINT_COUNT; lane += 1) {
       for (let c = 0; c < 3; c += 1) {
         const srgb = TINT_PALETTE_SRGB[lane]![c]!;
         expect(TINT_PALETTE_LINEAR[lane * 3 + c]).toBeCloseTo(srgbToLinear(srgb), 6);
@@ -167,7 +109,7 @@ describe("tint palette — 09 §10.3", () => {
     }
   });
 
-  it("wraps a lane past the table and sends a non-finite lane to the unassigned grey", () => {
+  it("wraps a lane past the table and sends a non-finite lane to untinted", () => {
     expect(tintIndex(0)).toBe(0);
     expect(tintIndex(TINT_COUNT)).toBe(0);
     expect(tintIndex(TINT_COUNT + 2)).toBe(2);
