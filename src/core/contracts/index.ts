@@ -83,6 +83,23 @@ export interface RenderSnapshot {
   /** Sim-owned lock target (R-4.4); publish-only, render reads it (R-16.7 packed handle). */
   lockOnHandle: EntityHandle | null;
   bosses: { handle: EntityHandle; hp: number; hpMax: number; phase: number }[];
+  /**
+   * The current region, 1-based (`RegionDef.regionIndex`, `R-1.5`); `0` in a mode with no
+   * region machine (`R-1.12`). The world renderer picks its palette and props from it.
+   */
+  regionIndex?: number;
+  /** The live portal (`R-1.9`, `R-13.4`); absent until it spawns and after activation or leave. */
+  portal?: { x: number; y: number; z: number; chargeTicks: number; chargeTicksMax: number };
+  /**
+   * Packed ground telegraphs, five floats per row `[x, z, radius, startTick, endTick]`, rows
+   * `[0, telegraphCount)`, at most `POOL_CAPACITIES.zone` rows (`13` §5.5). Progress is read
+   * from the ticks (`09` §8.1). Sources: boss `slamZone` wind-ups (`R-12.8`) and the
+   * Star Fall telegraph (`R-19.7`).
+   */
+  telegraphs?: Float32Array;
+  telegraphCount?: number;
+  /** Present only while the boss intro runs (`R-12.9`); `ticksTotal` is halved by `reduceMotion` (`R-4.6`). */
+  bossIntro?: { ticksLeft: number; ticksTotal: number };
 }
 
 /** Read-only view of the run for the renderer (`10` §11). */
@@ -120,7 +137,16 @@ export interface UiProjection {
     cooldownMax: number;
   }[];
   ultimate: { abilityId: string; cooldownLeft: number; cooldownMax: number; ready: boolean };
-  boss?: { handle: EntityHandle; phase: number; hp: number; hpMax: number };
+  boss?: {
+    handle: EntityHandle;
+    phase: number;
+    hp: number;
+    hpMax: number;
+    /** The boss's player-visible name (`BossDef.displayName`), for the bar's label (`08` §6.6). The sim always sets it; optional so a hand-built projection need not. */
+    displayName?: string;
+    /** `R-12.7`'s enrage flag: set on entering the last phase, never cleared (`08` §6.6). */
+    enraged?: boolean;
+  };
   /**
    * The round index and the active round event (R-19.1, R-19.7). Absent until the
    * first round starts. `event` is present while an event is active.
