@@ -121,6 +121,11 @@ import {
   type SurvivalCadenceState,
 } from "../spawn";
 import { bankEssence, progressionFor } from "../progression";
+import { idx as idxOf, type EntityHandle } from "@/core/ecs";
+import type { PlayerRow, PlayerStore } from "../combat";
+import { releaseEntity } from "./cleanup-system";
+import { healthStoreFor } from "./health-system";
+import { projectileStoreFor } from "./projectile-system";
 import { endRunAsVictory } from "./run-termination-system";
 import { phaseMask, type SystemDef } from "./system-def";
 
@@ -185,6 +190,8 @@ interface StageScratch {
    * records above carry.
    */
   readonly playerPos: { x: number; y: number; z: number };
+  /** Handles collected by the region-entry teardown, reused across entries. */
+  readonly teardownHandles: EntityHandle[];
 }
 
 /** The per-world scratch table (see {@link StageScratch}). */
@@ -249,6 +256,7 @@ function scratchFor(sim: Sim): StageScratch {
       // Refilled in place every tick `playerPositionFor` is called, so the gate
       // and portal steps allocate nothing (`AGENTS.md` §4).
       playerPos: { x: 0, y: 0, z: 0 },
+      teardownHandles: [],
     };
     scratchByWorld.set(sim.world, scratch);
   }
@@ -380,6 +388,76 @@ function openPortal(fsm: StageFsm, scratch: StageScratch, region: RegionDef): vo
 }
 
 /**
+ * `R-13.5` steps 3 and 4 applied to the world: tear down the old region's
+ * region-scoped entities and place the player at the new region's `playerStart`.
+ *
+ * - **Placement.** The position mirror `world.progression.playerX/Y/Z` (the one
+ *   player position, `PlayerMovementSystem`'s) is set to `playerStart`; the carried
+ *   velocity, the vertical velocity and the grounded flag are reset, and the
+ *   `Player` row's dash in progress, dash direction, coyote window and jump buffer
+ *   are cleared. Dash charges and their recharge carry over (`07` §10.2 keeps
+ *   cooldowns).
+ * - **Teardown.** Live projectiles are returned to their pool, uncollected orbs are
+ *   released (`07` §10.2, `R-18.12`), and every enemy entity (anything with a
+ *   `Health` row that is neither the player nor a bound boss encounter) is released
+ *   through `releaseEntity`, the single slot-freeing path. A bound boss's own
+ *   entity finishes its `DYING` window through `CleanupSystem`.
+ *
+ * Handles are collected first and freed after the walk, in ascending entity-index
+ * order, so the result is order-independent of the release.
+ */
+function applyRegionEntry(
+  sim: Sim,
+  scratch: StageScratch,
+  start: { readonly x: number; readonly y: number; readonly z: number },
+): void {
+  const { world } = sim;
+  const run = world.progression;
+
+  const projectiles = projectileStoreFor(world);
+  projectiles.forEachLive((projectile) => projectiles.despawn(projectile));
+
+  for (let i = 0; i < run.orbs.length; i += 1) run.orbPool.pool.release(run.orbs[i]!);
+  run.orbs.length = 0;
+
+  const players = world.stores.byName.get("Player") as PlayerStore | undefined;
+  const bosses = bossStoreFor(world);
+  const doomed = scratch.teardownHandles;
+  doomed.length = 0;
+  let playerSlot = -1;
+  players?.forEachRow((slot) => {
+    playerSlot = slot;
+  });
+  healthStoreFor(world).forEachAscending((handle) => {
+    if (idxOf(handle) === playerSlot) return;
+    if (bosses.peek(handle) !== undefined) return;
+    doomed.push(handle);
+  });
+  for (let i = 0; i < doomed.length; i += 1) releaseEntity(sim, doomed[i]!);
+  doomed.length = 0;
+
+  run.playerX = start.x;
+  run.playerY = start.y;
+  run.playerZ = start.z;
+  run.playerVelX = 0;
+  run.playerVelY = 0;
+  run.playerVelZ = 0;
+  run.playerGrounded = true;
+
+  if (players !== undefined && playerSlot >= 0) {
+    const row = players.get(playerSlot) as PlayerRow;
+    players.set(playerSlot, {
+      ...row,
+      dashTicksLeft: 0,
+      dashDirX: 0,
+      dashDirZ: 0,
+      coyoteTicks: 0,
+      jumpBufferTicks: 0,
+    });
+  }
+}
+
+/**
  * `R-1.9`/`R-13.5` — the charge completed: consume the portal and run the region
  * transition.
  *
@@ -417,6 +495,9 @@ function completeRegionTransition(sim: Sim, scratch: StageScratch): void {
   // region in R-13.1's order, which is the check that keeps R-1.10's
   // exactly-twice arithmetic provable.
   const outcome = transitionRegion(fsm, from, to);
+
+  // `R-13.5` steps 3 and 4: the old region's entities go and the player is placed.
+  applyRegionEntry(sim, scratch, outcome.playerStart);
 
   // `R-11.5`/`R-11.16`: the director's region factor and weight column follow the
   // stage machine's region index, written once here on the transition.

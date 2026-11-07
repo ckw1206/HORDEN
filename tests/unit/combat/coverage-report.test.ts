@@ -45,7 +45,6 @@ const KNOWN_UNCOVERED: Readonly<Record<string, string>> = {
   "R-18.5":
     "not implemented: no heal scheduling or tick ordering (only R-7.10's dead-target discard)",
   "R-18.11": "enforced through R-8.11's phase lock; no test names R-18.11",
-  "R-18.12": "no source cites it; implementation unverified",
   "R-18.13": "no source cites it; implementation unverified",
   "R-18.15": "meta stats are carried at bootstrap; no test names the hub-only purchase rule",
   "R-18.20": "not implemented: reroll is not implemented",

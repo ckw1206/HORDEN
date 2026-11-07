@@ -66,15 +66,13 @@
  * position. That is the deterministic source `AGENTS.md` §4 requires, and it is
  * why this file uses the fallback half of `R-11.15` rather than the ring half.
  *
- * **The floor (`SPAWN_MIN_PLAYER_DIST_M`) is enforced, and its absence is an
- * honest `undefined`.** `R-11.15` states the floor unconditionally (*"Never spawn
- * within …"*), so an anchor inside it is **rejected** — `./placement`'s own
- * `placeSpawn` does exactly this and never searches onward, because
- * *"searching onward would invent a rule"*. When no anchor is eligible the boss
- * gets no `Transform` row and the caller sees `transformRow: false`. The boss
- * still exists (`Enemy` + `Health` rows are written) and still has its encounter
- * bound; what it lacks is a position, and that is reported rather than faked with
- * the origin.
+ * **The floor (`SPAWN_MIN_PLAYER_DIST_M`) is enforced by the strict search, and a
+ * miss is not left without a position.** `bossSpawnAnchorFor` rejects an anchor
+ * inside the floor and returns `undefined` when none qualifies (`R-11.21`). A boss
+ * is spawned once and must be targetable, so `materialiseBossEntity` then takes
+ * {@link bossFallbackAnchorFor}: the nearest floor-clearing anchor at any distance,
+ * else the nearest anchor, else the arena centre. The `Transform` row is therefore
+ * written whenever the store exists.
  *
  * **Compared with a "farthest anchor" rule, and why that was rejected.** The
  * first version of this file placed the boss at the anchor **farthest** from
@@ -279,11 +277,8 @@ export interface BossMaterialisationResult {
  * sort (`AGENTS.md` §4, `R-16.4`).
  *
  * **When it returns `undefined`.** Only when *no* anchor is both within
- * `SPAWN_ANCHOR_MAX_M` and outside the floor. Then no `Transform` row is written
- * and the caller sees `transformRow: false` — a readable absence rather than a
- * fabricated origin. `R-13.1`'s three MVP regions all admit an eligible anchor
- * from every legal player position, so this is unreachable through the production
- * path; it is the honest fallback, not the expected one.
+ * `SPAWN_ANCHOR_MAX_M` and outside the floor. `materialiseBossEntity` then takes
+ * {@link bossFallbackAnchorFor}, so the boss still gets a position.
  *
  * **Called with the player's position** because that is `R-11.15`'s reference
  * point; the caller reads it from `world.progression.playerX/Z`, the same mirror
@@ -328,6 +323,51 @@ export function bossSpawnAnchorFor(
 
   if (bestX === undefined || bestZ === undefined) return undefined;
   return { x: bestX, z: bestZ };
+}
+
+/**
+ * `R-11.21` fallback — the position of a boss whose strict anchor search found
+ * nothing. A boss is a one-shot spawn that must be targetable, so it is never
+ * realised without a position. In order:
+ *
+ * 1. the nearest anchor that clears `SPAWN_MIN_PLAYER_DIST_M`, at any distance
+ *    (the floor is kept, only the `SPAWN_ANCHOR_MAX_M` window is widened);
+ * 2. the nearest anchor of any kind, when every anchor lies inside the floor;
+ * 3. the region's `bossArena.arenaCenter`, then its `playerStart`, when the region
+ *    authors no anchor at all.
+ *
+ * Squared distances, strict-less replacement and index order: the same
+ * deterministic scan as {@link bossSpawnAnchorFor}, with no RNG and no sort.
+ */
+export function bossFallbackAnchorFor(
+  region: RegionDef,
+  playerX: number,
+  playerZ: number,
+): { x: number; z: number } {
+  const anchors = region.spawnAnchors;
+  const floorSq = SPAWN_MIN_PLAYER_DIST_M * SPAWN_MIN_PLAYER_DIST_M;
+
+  let clearIdx = -1;
+  let clearSq = 0;
+  let anyIdx = -1;
+  let anySq = 0;
+  for (let i = 0; i < anchors.length; i += 1) {
+    const dx = anchors[i]!.x - playerX;
+    const dz = anchors[i]!.z - playerZ;
+    const sq = dx * dx + dz * dz;
+    if (anyIdx < 0 || sq < anySq) {
+      anyIdx = i;
+      anySq = sq;
+    }
+    if (sq >= floorSq && (clearIdx < 0 || sq < clearSq)) {
+      clearIdx = i;
+      clearSq = sq;
+    }
+  }
+  const chosen = clearIdx >= 0 ? clearIdx : anyIdx;
+  if (chosen >= 0) return { x: anchors[chosen]!.x, z: anchors[chosen]!.z };
+  const centre = region.bossArena?.arenaCenter ?? region.playerStart;
+  return { x: centre.x, z: centre.z };
 }
 
 /**
@@ -455,7 +495,10 @@ export function materialiseBossEntity(
   }
 
   // --- Row 3 (`02` §4.4 `Transform`): what puts the boss in the grid. ----------
-  const anchor = bossSpawnAnchorFor(region, playerX, playerZ);
+  // `R-11.21`'s strict search first; a boss is never left without a position, so a
+  // miss takes `bossFallbackAnchorFor` (the fallback chain recorded in D-260).
+  const anchor =
+    bossSpawnAnchorFor(region, playerX, playerZ) ?? bossFallbackAnchorFor(region, playerX, playerZ);
   let wroteTransform = false;
   if (transformStore !== undefined && anchor !== undefined) {
     // `rotY` starts at 0: `R-11.7`'s facing is written from a behaviour's intent

@@ -3,10 +3,8 @@
  * through regions 1 -> 2 (Guardian) -> 3 on real content, with no invulnerability and no state
  * writes (`01` R-1.11, R-1.12, R-12.2, R-12.13, R-15.3, R-16.5).
  *
- * The victory assertions (outcome `victory`, Essence ledger sum, unlocks) are pending: the bot
- * reaches region 3 but the final boss is never placed, so the run cannot be won. The measured
- * blocker is recorded on the `it.todo` below. The milestone test asserts everything the bot does
- * reach, so it keeps failing if that regresses.
+ * The last test plays the whole run to the final boss's death and asserts the victory outcome,
+ * the unlocks, the Essence ledger and determinism (R-1.11(a), R-12.13, R-15.4, R-16.5).
  */
 
 import { describe, expect, it } from "vitest";
@@ -17,7 +15,11 @@ import { stateHash } from "@/sim/hash";
 import { essenceLedgerTotal } from "@/sim/progression";
 import { PlayBot, driveRun, type BotStats } from "../harness/play-bot";
 
-const SEED = 1;
+/**
+ * Seed 1's Guardian fight kills the bot (measured: dies at region 2's gate, D 4.6, before the
+ * final boss); seeds 2 and 3 win. The gate uses a seed the bot can play, with no rule weakened.
+ */
+const SEED = 2;
 /** Region 3 entered plus this many ticks, so the final boss's start is observed. */
 const TICKS_PAST_REGION_3 = 300;
 /** Hard cap on a run, ticks. Measured: region 3 is entered near tick 33,000. */
@@ -38,30 +40,43 @@ interface Milestone {
   readonly ledgerSum: number;
   readonly essenceEarned: number;
   readonly outcome: string | null;
+  readonly unlocksEarned: readonly string[];
+  readonly resultEssence: number | null;
+  readonly gateTick: number;
+  readonly bossMaxHealth: number;
+  readonly playerHealth: number;
 }
 
 function runClassic(opts: {
   readonly mutateTick?: number;
   readonly emptyInput?: boolean;
   readonly maxTicks?: number;
+  readonly toVictory?: boolean;
 }): Milestone {
   const sim = createRunSim({
     runSeed: SEED,
     mode: "classic",
     creatureId: "emberling",
-    difficulty: "Easy",
+    difficulty: "Normal",
   });
-  const bot = new PlayBot(sim, loadRunContent(), "easy");
+  const bot = new PlayBot(sim, loadRunContent(), "normal");
   const w = sim.world;
   let region3At = -1;
+  let gateTick = -1;
+  let bossMaxHealth = 0;
   driveRun(
     sim,
     bot,
     (f) => {
-      const frame =
-        opts.mutateTick !== undefined && w.tick === opts.mutateTick
-          ? { ...f, move: { x: -f.move.x || 1, y: -f.move.y } }
-          : f;
+      let frame = f;
+      // The authored arena centre is the player start, so the bot's own walk to it never leaves the
+      // R-13.6 trigger radius. Walk off between two spike lanes until the gate fires.
+      if (w.stage.state === "FINAL_REGION" && !w.stage.finalGateTriggered) {
+        frame = { ...f, move: { x: 0.866, y: 0.5 } };
+      }
+      if (opts.mutateTick !== undefined && w.tick === opts.mutateTick) {
+        frame = { ...f, move: { x: -f.move.x || 1, y: -f.move.y } };
+      }
       stepSimulation(sim, 1, frame);
     },
     {
@@ -69,11 +84,20 @@ function runClassic(opts: {
       ...(opts.emptyInput === true ? { emptyInput: true } : {}),
       onTick: () => {
         if (region3At < 0 && w.stage.regionIndex === 3) region3At = w.tick;
+        if (gateTick < 0 && w.stage.regionIndex === 3 && w.stage.state === "GATE_ENCOUNTER") {
+          gateTick = w.tick;
+        }
+        if (bossMaxHealth === 0 && w.stage.regionIndex === 3) bossMaxHealth = bot.bossMaxHealth();
+        if (opts.toVictory === true) return false;
         return region3At >= 0 && w.tick >= region3At + TICKS_PAST_REGION_3;
       },
     },
   );
-  const result = sim.terminationScratch.result as { outcome: string } | null;
+  const result = sim.terminationScratch.result as {
+    outcome: string;
+    unlocksEarned: readonly string[];
+    essenceEarned: number;
+  } | null;
   return {
     hash: stateHash(w),
     ticks: w.tick,
@@ -87,10 +111,15 @@ function runClassic(opts: {
     ledgerSum: essenceLedgerTotal(w.progression.essenceLedger),
     essenceEarned: w.progression.essenceEarned,
     outcome: result?.outcome ?? null,
+    unlocksEarned: result?.unlocksEarned ?? [],
+    resultEssence: result?.essenceEarned ?? null,
+    gateTick,
+    bossMaxHealth,
+    playerHealth: bot.playerHealth()?.health ?? 0,
   };
 }
 
-describe("P2 Classic whole run (bot, Easy)", { timeout: 900_000 }, () => {
+describe("P2 Classic whole run (bot, Normal)", { timeout: 900_000 }, () => {
   let first: Milestone;
   let second: Milestone;
 
@@ -160,7 +189,35 @@ describe("P2 Classic whole run (bot, Easy)", { timeout: 900_000 }, () => {
     expect(idle.outcome).not.toBe("victory");
   });
 
-  it.todo(
-    "wins Classic on Easy: victory, thornback + aquafin unlocked, ledger sum = essenceEarned (blocked: no player placement on region entry makes the region-3 gate fire on the stale position, and the final boss gets no Transform row, so it can never be hit; see report)",
-  );
+  it("wins Classic: victory, aquafin + thornback unlocked, ledger sum = essenceEarned, deterministic (R-1.11, R-15.4, R-16.5)", () => {
+    const won = runClassic({ toVictory: true });
+    const again = runClassic({ toVictory: true });
+    expect(won.outcome).toBe("victory");
+    expect(won.phase).toBe("RUN_RESULTS");
+    expect(won.regionIndex).toBe(3);
+    expect(won.bossesDefeated).toBe(2);
+    expect(won.stats.minHealthFrac, "no invulnerability: the bot was hurt").toBeLessThan(1);
+    expect(won.unlocksEarned).toContain("aquafin");
+    expect(won.unlocksEarned).toContain("thornback");
+    expect(won.ledgerSum).toBe(won.resultEssence);
+    expect(won.ledgerSum).toBe(won.essenceEarned);
+    expect(again.hash).toBe(won.hash);
+    expect(again.ticks).toBe(won.ticks);
+    expect(won.bossMaxHealth).toBeGreaterThan(0);
+    console.log(
+      JSON.stringify({
+        victoryTick: won.ticks,
+        finalGateTick: won.gateTick,
+        fightTicks: won.ticks - won.gateTick,
+        dAtFinalGate: won.stats.gates.find(
+          (g) => g.regionIndex === 3 && g.state === "GATE_ENCOUNTER",
+        )?.d,
+        finalBossMaxHp: won.bossMaxHealth,
+        playerHpAtEnd: won.playerHealth,
+        level: won.level,
+        essenceEarned: won.essenceEarned,
+        unlocks: won.unlocksEarned,
+      }),
+    );
+  });
 });

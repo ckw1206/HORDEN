@@ -340,11 +340,9 @@ describe("R-11.15 — the one-shot anchor selection", () => {
     }
   });
 
-  it("a region with no eligible anchor returns undefined, and writes no Transform row", () => {
-    // `R-11.15`'s honest absence: no eligible anchor means no position, and the
-    // caller reads `transformRow: false` rather than a fabricated origin. Built by
-    // emptying the authored anchor set, which is the only way to reach it — the
-    // module's header records it as unreachable through the production path.
+  it("a region with no anchor has no strict anchor, and the boss still gets a Transform row (R-11.21, D-260)", () => {
+    // The strict search has nothing to return, but a gate boss is never realised without a
+    // position: the fallback places it at the region's arena centre or `playerStart`.
     const emptyRegion = { ...REGION, spawnAnchors: [] } as RegionDef;
     expect(bossSpawnAnchorFor(emptyRegion, 0, 0)).toBeUndefined();
 
@@ -358,10 +356,8 @@ describe("R-11.15 — the one-shot anchor selection", () => {
       0,
       0,
     );
-    expect(result.transformRow).toBe(false);
-    expect(result.x).toBeUndefined();
-    expect(rec.transformRows.size, "no Transform row is written").toBe(0);
-    // The entity still exists: the Enemy and Health rows landed.
+    expect(result.transformRow).toBe(true);
+    expect(rec.transformRows.size).toBe(1);
     expect(result.enemyRow).toBe(true);
     expect(result.healthRow).toBe(true);
   });
