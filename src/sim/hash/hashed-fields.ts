@@ -714,11 +714,11 @@ export const RUN_PROGRESSION_PLACEMENT = {
   playerX: { hashed: true, reader: (run: RunProgression) => run.playerX },
   playerY: { hashed: true, reader: (run: RunProgression) => run.playerY },
   playerZ: { hashed: true, reader: (run: RunProgression) => run.playerZ },
-  // The carried velocity is the `Velocity` row's `vx`/`vz` held on the run until
-  // that store has a writer (`store-construction`: `Velocity` is `owed`). `02`
-  // §7.4.1 marks `Velocity` `=hashed` because the next tick integrates it into the
-  // position: two worlds with equal positions and different carried velocity
-  // diverge on the next tick, so both components fold.
+  // The player's carried velocity is held on the run (`vx`/`vz`); enemies carry
+  // theirs in the `Velocity` store. `02` §7.4.1 marks `Velocity` `=hashed` because
+  // the next tick integrates it into the position: two worlds with equal positions
+  // and different carried velocity diverge on the next tick, so both components
+  // fold.
   playerVelX: { hashed: true, reader: (run: RunProgression) => run.playerVelX },
   playerVelZ: { hashed: true, reader: (run: RunProgression) => run.playerVelZ },
   killsByTier: {

@@ -96,6 +96,12 @@ export class StatusContainer {
   private nextId = 0;
   /** `R-8.6`: the tick the Freeze-Immunity flag clears; `-1` when not immune. */
   private freezeImmunityUntil = -1;
+  /**
+   * `R-8.6`: how long the flag lasts after a Freeze expires. The default is
+   * `FREEZE_IMMUNITY_TICKS`; an elite's container is given
+   * `FREEZE_IMMUNITY_ELITE_S` (`R-11.18`) when it is realised.
+   */
+  freezeImmunityTicks = FREEZE_IMMUNITY_TICKS;
 
   /**
    * The entity this container belongs to — the **status owner**. A container
@@ -155,11 +161,11 @@ export class StatusContainer {
   }
 
   /**
-   * Grant the Freeze-Immunity flag for `FREEZE_IMMUNITY_TICKS` from `nowTick`
+   * Grant the Freeze-Immunity flag for `freezeImmunityTicks` from `nowTick`
    * (`R-8.6`). Called by the Freeze module's `onExpire`.
    */
   grantFreezeImmunity(nowTick: number): void {
-    this.freezeImmunityUntil = nowTick + FREEZE_IMMUNITY_TICKS;
+    this.freezeImmunityUntil = nowTick + this.freezeImmunityTicks;
   }
 
   /** The number of live instances of `kind` (a deterministic linear count). */

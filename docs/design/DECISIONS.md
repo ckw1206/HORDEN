@@ -154,3 +154,29 @@
 - **Not done, named:** the `06` §6.2 modifier is not applied (`R-11.3`): the content has no `EliteModifierDef` records, only pool ids. The `R-11.6` `D` scale is not applied to elites because the drain applies none to any enemy. `poise = 1` and elite Freeze immunity (`R-11.18`) are record fields with no reader on the enemy path yet. `02` §4.4/§7.4.1 should note the `archetypeId` encoding; it was not amended here because that file is outside this change's write scope.
 - **Consequences:** elite spawns change the hash of any run that promotes one (T9 re-records).
 - **Reversal:** drop the drain's promotion handling and the code module; elites return to never spawning.
+
+## D-36 — `R-11.6` stat scaling is applied by the spawn drain, with the `D` the request was funded under
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** every spawn request carries the `R-11.5` difficulty scalar `D` (`R-11.22`'s round factor included) that the director computed when it made the request (`SpawnRequestBuffer.ds`). The drain, which runs a tick later, realises the enemy with `maxHealth × (1 + 0.6 (D - 1))`, per-hit damage `× (1 + 0.35 (D - 1))` and move speed `× (1 + 0.05 (D - 1))` capped at `ENEMY_SPEED_CAP_MPS` (`R-11.6`). An elite's health is its `statMultiplier` base (or `baseStatOverride`) and then the same scale (`R-11.18`, `R-11.20`). The scaled damage is stored on the enemy's AI record and read by the attack system; the scaled health is the hashed `Health.maxHealth`. Survival has no round factor because `roundWaveOf` returns `0` for it (`R-11.22`). An event enemy (the fleeing imp) is not funded by the director and carries `D = 1`.
+- **Bosses:** unchanged. `R-12.11` keeps its own path, and the rulebook has no `BOSS_DAMAGE_SCALE_COEF`, so nothing was added for boss damage.
+- **Why:** the drain applied no `D` to any enemy, so difficulty changed spawn counts but never enemy strength. Stamping `D` on the request keeps the drain free of the world's difficulty inputs and uses the value that funded the spawn.
+- **Consequences:** enemies are stronger and faster as `D` rises; seed-measured tests and replay hashes change (T9 re-records). The AI record's `damage` is not folded into the state hash (like its `moveSpeed`); the hashed `maxHealth` and the stream positions reflect the same inputs.
+- **Reversal:** drop the `ds` column and the three multipliers in the drain.
+
+## D-37 — Elite modifiers: three ship, one is drawn per elite at realisation, the rest wait on numbers
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** `EliteModifierDef` records (`06` §6.2) live in `src/content/enemies/elites/modifiers/`, one file per modifier plus a registry in ascending id order, validated at load. `mod_volatile` (on death, a Fire burst of `damageFrac` × the elite's damage within `radiusM` of the elite, damaging the player if inside), `mod_warded` (`armorDRAdd` added to the elite's `R-6.4` DR) and `mod_frenzied` (`moveSpeedPct`, and `attackIntervalPct` with `R-11.6`'s interval floor) ship. The drain draws exactly one modifier per elite from `STREAM_SIM` as `floor(nextFloat() × poolLength)` over the pool in ascending registry order (`R-11.3`, `R-16.4`). The modifier index rides in the `Enemy.archetypeId` code (`02` §4.4 note), so it is hashed and costs no column.
+- **Gap, not invented:** `mod_summoner` has no numbers in `06` §6.2 (no add archetype, count, interval or cap for an elite) and the `summoner` module is not built, so it is not shipped. The elite records' pools list the three shipped ids. Adding it needs a rulebook value set first.
+- **Armor wiring:** `warded` needs enemies' `R-6.4` damage reduction to be read at all, and nothing read an enemy's `armorDR`. `DamageSystem` now sets `defenderDR` for every enemy target from its archetype `armorDR` plus any modifier add. This also activates `tank_bulwark`'s and `elite_stormshell`'s existing `armorDR`; their `resistances` stay unread.
+- **Consequences:** an elite consumes one more `STREAM_SIM` draw at realisation; elite codes, enemy armor and elite behaviour change hashes (T9 re-records).
+- **Reversal:** drop the modifier digit from the code and the drain's draw; remove the three records.
+
+## D-38 — `poise` gates hit-stagger and an elite has its own Freeze-Immunity window
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** `DamageSystem` staggers an enemy through `applyHitStagger` when an ability hit lands (`R-11.11`), and `poise >= 1` ignores it, so elites (`R-11.18`) and tanks are unshakeable. A status tick (no ability) does not stagger. A container created for an elite carries `freezeImmunityTicks` from the elite's `freezeImmunityS` (`FREEZE_IMMUNITY_ELITE_S`, `R-11.18`), so the `R-8.6` immunity flag after a Freeze expires lasts that long instead of `FREEZE_IMMUNITY_S`, and a Freeze inside it becomes Slow. This is the rule's wording ("elites use modified values"): an elite can still be frozen once, it is not Freeze-immune outright.
+- **Assumptions, the smallest reversible choices where the rules are silent:** `R-11.11` says "melee and large hits" stagger and "scaled by `poise`" but gives no hit-size threshold and no scaling formula, so every ability hit that deals damage staggers and `poise` acts as the `>= 1` threshold only. There is no knockback in the simulation, so `poise` has no knockback effect to reduce; the `R-11.11` stagger is the poise rule.
+- **Consequences:** basic enemies under sustained fire are held in stagger; seed-measured tests change (T9 re-records). The owner may want a hit-size threshold; that is a rulebook value to add.
+- **Reversal:** remove the stagger call in `DamageSystem` and the container assignment in the drain.

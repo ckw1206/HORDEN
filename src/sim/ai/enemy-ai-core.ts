@@ -107,6 +107,13 @@ export interface EnemyAiRecord {
    */
   moveSpeed: number;
 
+  /**
+   * `R-11.6`'s scaled per-hit damage for this enemy, written by the spawn drain
+   * (`R-11.18`'s elite multiplier and `D` included). Absent for a record built
+   * without the drain, which attacks for its archetype's base `R-11.2` damage.
+   */
+  damage?: number;
+
   /** `06` §4.5's unstick state. Per-entity and hashed, so a replay reproduces it. */
   unstick: UnstickState;
 

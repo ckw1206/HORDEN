@@ -104,6 +104,8 @@ export const spawnFleeingEnemyEffect: RoundEventEffect = {
     requests.costs[at] = 0;
     requests.promotions[at] = Promotion.None;
     requests.usedAnchor[at] = result.usedAnchor;
+    // An event enemy is outside the director's budget; it spawns unscaled.
+    requests.ds[at] = 1;
     requests.count = at + 1;
   },
 

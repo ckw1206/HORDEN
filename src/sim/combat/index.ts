@@ -83,9 +83,18 @@ export {
   eliteDefForArchetypeCode,
   eliteIndexOfCode,
   eliteMaxHealth,
+  eliteModifierForArchetypeCode,
+  eliteModifierIndexOfCode,
+  NO_MODIFIER,
   eliteMoveSpeed,
   encodeArchetypeCode,
 } from "./elite-codes";
+export {
+  enemyArmorDR,
+  enemyAttackIntervalS,
+  enemyModifierSpeedMult,
+  enemyPoise,
+} from "./enemy-defence";
 // The `Velocity` store `02` §4.4 declares and §7.4.1 marks `=hashed`.
 export { VELOCITY_STORE_FIELDS, VelocityStore } from "./velocity-store";
 export type { VelocityRow } from "./velocity-store";

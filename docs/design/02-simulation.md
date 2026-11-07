@@ -241,7 +241,7 @@ Criterion: a component is SoA if a system iterates *all* its rows every tick and
 | `Velocity` (vx, vy, vz, grounded) | **SoA** | Fixed small vector, swept by movement/gravity for all movers. |
 | `Health` (health, maxHealth, shield, shieldMax, regen, invulnerableUntilTick, dyingUntilTick) | **SoA** | Fixed row, read by damage/regen/UI projection for all damageables. `regen` is the regen-per-second scalar; the two tick fields are the `R-7.5` i-frame clock and the `R-7.6` death clock. |
 | `Player` (controllerState, dashState, coyote, buffer) | **SoA** | Exactly one live instance but hot every tick; a fixed row keeps hot fields contiguous with `Transform`. |
-| `Enemy` (archetypeId, faction, spawnAnchorIdx, tier) | **SoA** | Nullable row on many entities, swept by AI/spawn/cull; small fixed set. |
+| `Enemy` (archetypeId, faction, spawnAnchorIdx, tier) | **SoA** | Nullable row on many entities, swept by AI/spawn/cull; small fixed set. `archetypeId` is a mixed-radix code, not a bare catalogue index: see the note after this table. |
 | `Boss` (phaseFsm state, phaseIndex, moveIndex, telegraphPhase) | **AoS** | ≤2 live instances, large heterogeneous state, accessed by handle never swept. |
 | `Target` (targetHandle, lockedAt, lastThinkTick) | **SoA** | Per-enemy bookkeeping read/written by AI each think; small fixed row. |
 | `Movement` (desiredDir, accelModel params ref) | **SoA** | Steering output consumed immediately by the integrate step; fixed vector. |
@@ -262,6 +262,15 @@ Criterion: a component is SoA if a system iterates *all* its rows every tick and
 The rule: a component is **AoS only** when it is (a) low-count by construction (`Boss`, `Portal`, `HazardVolume`), or (b) has a large irregular payload. Everything else is SoA, because the tick sweeps it.
 
 ## 5. System scheduler
+
+
+**`Enemy.archetypeId` encoding (elites and their modifier).** Elites are `EliteDef` records, not `EnemyDef` records (`11` §5.7), so an elite has no catalogue index. The column stays one integer and is a mixed-radix code, so no column is added to this hashed schema:
+
+- plain archetype: `code = baseCode`, an index into `ENEMY_DEFS`;
+- elite: `code = baseCode + N × (eliteIndex + 1)`, with `N = ENEMY_DEFS.length` and `eliteIndex` an index into `ELITE_DEFS`;
+- elite with its `R-11.3` modifier: `code = baseCode + N × (eliteIndex + 1 + (E + 1) × (modifierIndex + 1))`, with `E = ELITE_DEFS.length` and `modifierIndex` an index into the elite-modifier registry.
+
+A plain archetype's code is unchanged, so a consumer that reads a base code keeps working; one that cares about elites decodes through `sim/combat/elite-codes`. The spawn drain is the only writer. The scaled stats that follow from the code and the difficulty scalar (`R-11.6`) are written once at realisation: `Health.maxHealth` (hashed) and the AI record's per-hit damage and move speed.
 
 ### 5.1 The SystemRegistry
 
@@ -440,10 +449,10 @@ The `=hashed` set below is the rule; the fold reads only stores exposing the slo
 | §4.4 store | Hashed? | Reason (one line) |
 |---|---|---|
 | `Transform` | **Yes** — `x`, `y`, `z`, `rotY` | Drives movement, collision and targeting; `prevX`/`prevZ`/`prevRotY` are interpolation-only (R-2.12). `pos` is a 3-vector and `stateHash`'s fold **throws on any nested object field** (`sim/hash/state-hash.ts`) so the digest can never depend on object-key order (`AGENTS.md` §4); the manifest therefore names the sub-fields `x`, `y`, `z`. Per §1 the named field list wins over the prose, so `02` §4.4's "fixed 5 floats" is likewise **four** hashed columns here plus the three interpolation-only ones. |
-| `Velocity` | **Yes** | Integrated into `Transform` on the next tick. |
+| `Velocity` | **Yes** — `vx`, `vy`, `vz`, `grounded` | Integrated into `Transform` on the next tick. **Built** (`STORE_STATUS`: `built`): the enemy movement system writes the integrated velocity back each tick, so an enemy's speed carries across ticks (`DECISIONS.md` D-34). |
 | `Health` | **Yes** — all fields | `health`/`shield`/`regen` are read by the damage and regen gates every tick; `invulnerableUntilTick` (`R-7.5`) and `dyingUntilTick` (`R-7.6`) each decide a future tick (i-frame eligibility, despawn timing), so "all fields" includes them. |
 | `Player` | **Yes** | Controller and dash state gate movement and i-frames on future ticks. |
-| `Enemy` | **Yes** — `archetypeId`, `faction`, `spawnAnchorIdx`, `tier` | All four are read by AI, targeting and cull on future ticks. |
+| `Enemy` | **Yes** — `archetypeId`, `faction`, `spawnAnchorIdx`, `tier` | All four are read by AI, targeting and cull on future ticks. `archetypeId` also carries the elite and its modifier (see the `archetypeId` encoding note after the §4.4 table), so the fold reaches both. |
 | `Boss` | **Yes** — FSM state, `phaseIndex`, `moveIndex`, `telegraphPhase` | The FSM selects the next move and damage window (R-12.9). |
 | `Target` | **Yes** — `targetHandle`, `lockedAt` | Read by AI each think. `lastThinkTick` is a cadence watermark: it changes *when* the think runs, never *what* it computes, so it is not hashed. |
 | `Movement` | **Yes** — `desiredDir` | Consumed by the next tick's integrate step. |

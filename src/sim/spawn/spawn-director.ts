@@ -153,6 +153,12 @@ export interface SpawnRequestBuffer {
   readonly promotions: number[];
   /** Whether the spawn used the anchor fallback, per spawn. */
   readonly usedAnchor: boolean[];
+  /**
+   * The `R-11.5` difficulty scalar `D` the request was made under, per spawn. The
+   * drain runs a tick after the director, so `D` is captured here and `R-11.6`
+   * scales the enemy at realisation by the value that funded it.
+   */
+  readonly ds: number[];
 }
 
 /**
@@ -199,6 +205,7 @@ export function createSpawnDirectorScratch(): SpawnDirectorScratch {
       costs: new Array<number>(SPAWN_MAX_SPAWNS_PER_TICK).fill(0),
       promotions: new Array<number>(SPAWN_MAX_SPAWNS_PER_TICK).fill(Promotion.None),
       usedAnchor: new Array<boolean>(SPAWN_MAX_SPAWNS_PER_TICK).fill(false),
+      ds: new Array<number>(SPAWN_MAX_SPAWNS_PER_TICK).fill(1),
     },
   };
 }
@@ -313,7 +320,7 @@ export function stepSpawnDirector(
     // `R-1.7`: a pending guaranteed elite is spent before the weighted draw, so
     // the elite wave's promise is honoured on the first tick that can pay for it.
     if (state.guaranteedElitesPending > 0) {
-      spendGuaranteedElite(state, world, rng, scratch);
+      spendGuaranteedElite(state, world, rng, scratch, d);
     }
 
     // `R-11.12`/`R-11.13`: spend while affordable and under the cap.
@@ -353,6 +360,7 @@ export function stepSpawnDirector(
       requests.costs[index] = scratch.draw.spawnCost;
       requests.promotions[index] = promotion;
       requests.usedAnchor[index] = scratch.placement.usedAnchor;
+      requests.ds[index] = d;
       requests.count = index + 1;
 
       // `R-11.13`: spend only after a successful placement.
@@ -382,6 +390,7 @@ function spendGuaranteedElite(
   world: SpawnDirectorWorld,
   rng: Rng,
   scratch: SpawnDirectorScratch,
+  d: number,
 ): void {
   const requests = scratch.requests;
   if (requests.count >= SPAWN_MAX_SPAWNS_PER_TICK) return;
@@ -414,6 +423,7 @@ function spendGuaranteedElite(
   requests.costs[index] = eliteCost;
   requests.promotions[index] = promotion;
   requests.usedAnchor[index] = scratch.placement.usedAnchor;
+  requests.ds[index] = d;
   requests.count = index + 1;
 
   state.budget -= eliteCost;
