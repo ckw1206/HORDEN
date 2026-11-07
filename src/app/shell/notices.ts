@@ -1,0 +1,69 @@
+/**
+ * `app/shell/notices` — the strip of non-blocking player-facing lines (`08` §7.5's class,
+ * `12` §7.3). L6.
+ *
+ * The save and settings services produce lines the player must be told (a recovered backup, a
+ * refused newer save, a settings reset, a run that could not start). The hub and run UIs carry
+ * no surface for them, so the shell shows each in one fixed strip above whichever screen is
+ * up. A line is dismissed by its button and never blocks input; an identical line already
+ * showing is not repeated.
+ */
+
+import { FALLBACK_COLORS } from "@/app/fallback-colors";
+
+/** The mounted strip. */
+export interface Notices {
+  /** Show `text` unless the same line is already showing. */
+  notify(text: string): void;
+  /** Remove the strip. */
+  dispose(): void;
+}
+
+const STRIP_STYLE =
+  "position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:40;display:flex;" +
+  "flex-direction:column;gap:6px;max-width:min(92vw,640px);pointer-events:none;" +
+  'font:14px/1.35 system-ui,"Segoe UI",Roboto,sans-serif';
+
+const LINE_STYLE =
+  `display:flex;gap:12px;align-items:center;padding:8px 12px;border-radius:4px;` +
+  `background:${FALLBACK_COLORS.panel};color:${FALLBACK_COLORS.text};` +
+  `border:1px solid ${FALLBACK_COLORS.border};pointer-events:auto`;
+
+const DISMISS_STYLE =
+  `cursor:pointer;padding:2px 8px;border:1px solid ${FALLBACK_COLORS.buttonBorder};border-radius:4px;` +
+  `background:${FALLBACK_COLORS.control};color:${FALLBACK_COLORS.text};font:inherit`;
+
+/** Mount the strip into `root`. */
+export function mountNotices(root: HTMLElement): Notices {
+  const doc = root.ownerDocument;
+  const strip = doc.createElement("div");
+  strip.setAttribute("data-testid", "app-notices");
+  strip.setAttribute("role", "status");
+  strip.setAttribute("aria-live", "polite");
+  strip.style.cssText = STRIP_STYLE;
+  root.appendChild(strip);
+
+  return {
+    notify(text) {
+      for (const child of Array.from(strip.children)) {
+        if (child.getAttribute("data-notice-text") === text) return;
+      }
+      const line = doc.createElement("div");
+      line.setAttribute("data-testid", "app-notice");
+      line.setAttribute("data-notice-text", text);
+      line.style.cssText = LINE_STYLE;
+      const message = doc.createElement("span");
+      message.textContent = text;
+      const dismiss = doc.createElement("button");
+      dismiss.type = "button";
+      dismiss.textContent = "Dismiss";
+      dismiss.style.cssText = DISMISS_STYLE;
+      dismiss.addEventListener("click", () => line.remove());
+      line.append(message, dismiss);
+      strip.appendChild(line);
+    },
+    dispose() {
+      strip.remove();
+    },
+  };
+}

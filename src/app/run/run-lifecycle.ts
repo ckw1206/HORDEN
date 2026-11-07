@@ -1,0 +1,257 @@
+/**
+ * `app/run/run-lifecycle` — one run route's lifecycle: build the run from the hub's setup,
+ * settle it at its results step, and leave (`08` §3.2–§3.4, §8.5; `12` §8.1.2). L6. No DOM:
+ * the host element is opaque, so the whole flow runs headless in a test.
+ *
+ * - **Start.** {@link RunLifecycle.start} reads the settings once (difficulty, reduce-motion)
+ *   and builds the sim from the hub's {@link RunSetup} plus the profile's owned creature ids,
+ *   so a locked creature cannot start (R-15.7). The sensitivity and invert-Y reach the run's
+ *   input service through the settings service's input port, which the shell wires.
+ * - **Retry** keeps creature, mode and difficulty and draws a new seed (R-1.2, `08` §8.5): the
+ *   driver rebuilds through the same closure, so the setup read at `start` is reused.
+ * - **Results.** When the store receives the run's result, the creature's rank is written once
+ *   (the guest settle). The write is made from a microtask after the frame that handed the
+ *   result over, never inside the frame, and at most once per run (R-18.8).
+ * - **Keep progress?** calls `settleRun` for the live run's frozen result once. A second call
+ *   while it is in flight or after it committed does nothing, and a call for a run that has
+ *   been replaced by a Retry reaches the new run, whose result does not exist yet (`12`
+ *   §8.1.2: only the most recent run is offered). A failed commit shows a notice and leaves
+ *   the action available again.
+ * - **No writes** happen when the profile load was refused or unreadable (F4, F5, or a store
+ *   that could not be read): the save is left as it is and the load's notice is shown again.
+ */
+
+import type { EventSink, RunDifficulty, RunSetup, RunUiBridge } from "@/core/contracts";
+import type { ContentRegistry } from "@/content/registry";
+import type { SettingsModel } from "@/core/contracts";
+import type { RunResult, Sim } from "@/sim";
+import type { ResultsPersistence } from "@/ui/overlays";
+import { createRunUiStore, type RunUiStore } from "@/ui";
+import { createRunSim, loadRunContent } from "./create-run-sim";
+import { createRunDriver, type RunDriverDeps } from "./run-driver";
+import {
+  foldCharacterRank,
+  NOTICE_KEEP_FAILED,
+  NOTICE_RANK_NOT_SAVED,
+  type RunSaveSeam,
+} from "./run-settlement";
+
+/** What a lifecycle is built from. */
+export interface RunLifecycleDeps
+  extends Pick<
+    RunDriverDeps,
+    "createRenderer" | "createInput" | "newSeed" | "requestFrame" | "cancelFrame" | "onRestartFailure"
+  > {
+  /** The save boundary the run settles through. */
+  readonly save: RunSaveSeam;
+  /** False when the profile load was refused or unreadable: nothing is written. */
+  readonly saveWritable: () => boolean;
+  /** The load's player-facing line for a refused save, shown when a write is skipped. */
+  readonly saveRefusalNotice: () => string | null;
+  /** The settings as they stand now; read once, at run start. */
+  readonly settings: () => SettingsModel;
+  /** A non-blocking player-facing line. */
+  readonly onNotice: (text: string) => void;
+  /** Leave the run for the main menu. Supplied by the shell, which owns the menu. */
+  readonly onQuitToMenu: () => void;
+  /** The validated content; the shared page registry by default. */
+  readonly content?: ContentRegistry;
+}
+
+/** One run route's controller. */
+export interface RunLifecycle {
+  /** The view-model store the run UI reads. */
+  readonly store: RunUiStore;
+  /** The command surface the run UI holds. */
+  readonly bridge: RunUiBridge;
+  /** Where the live run's progress stands (`08` §2.5.5). */
+  persistence(): ResultsPersistence;
+  /** Listen for persistence changes; returns the unsubscribe. */
+  subscribePersistence(listener: (persistence: ResultsPersistence) => void): () => void;
+  /** The setup the live run was started with, difficulty as read at start; `null` before the first start. */
+  setup(): RunSetup | null;
+  /** Reduce-motion as read at start. */
+  reduceMotion(): boolean;
+  /**
+   * Dispose any live run and start one from `setup`. Throws when the creature is unknown
+   * or not owned (R-15.7) or the renderer cannot start; the page is then as it was.
+   */
+  start(setup: RunSetup, ownedCreatureIds: readonly string[]): void;
+  /** Ask the live run's input service for the pointer lock (a user gesture's job). */
+  requestPointerLock(): void;
+  /** Forward `document.hidden` (R-14.5). */
+  onVisibilityChange(hidden: boolean): void;
+  /** Stop the run and release it. Writes already begun still finish. */
+  dispose(): void;
+}
+
+/** The guest path before anything was asked of the save. */
+const GUEST_IDLE: ResultsPersistence = { guest: true, saving: false, kept: false };
+
+/** Everything the save flow tracks for one run. */
+interface RunState {
+  readonly seed: number;
+  readonly creatureId: string;
+  result: RunResult | null;
+  rankStarted: boolean;
+  keep: "idle" | "saving" | "kept";
+}
+
+/** What `start` fixed for this route: the setup the driver rebuilds from on every Retry. */
+interface StartedConfig {
+  readonly setup: RunSetup;
+  readonly ownedCreatureIds: readonly string[];
+  readonly reduceMotion: boolean;
+}
+
+/** Build the lifecycle over `host`, the element that holds the canvas and takes input. */
+export function createRunLifecycle(host: HTMLElement, deps: RunLifecycleDeps): RunLifecycle {
+  const store = createRunUiStore();
+  const listeners = new Set<(persistence: ResultsPersistence) => void>();
+  let started: StartedConfig | null = null;
+  let run: RunState | null = null;
+  let persistence: ResultsPersistence = GUEST_IDLE;
+  let disposed = false;
+
+  function setPersistence(next: ResultsPersistence): void {
+    if (
+      next.guest === persistence.guest &&
+      next.saving === persistence.saving &&
+      next.kept === persistence.kept
+    ) {
+      return;
+    }
+    persistence = next;
+    for (const listener of listeners) listener(next);
+  }
+
+  /** Publish `state` only while it is still the live run: a Retry has moved on otherwise. */
+  function publish(state: RunState): void {
+    if (run !== state) return;
+    setPersistence({ guest: true, saving: state.keep === "saving", kept: state.keep === "kept" });
+  }
+
+  function refusedWrite(): boolean {
+    if (deps.saveWritable()) return false;
+    const line = deps.saveRefusalNotice();
+    if (line !== null) deps.onNotice(line);
+    return true;
+  }
+
+  async function settleRank(state: RunState): Promise<void> {
+    const result = state.result;
+    if (result === null || refusedWrite()) return;
+    try {
+      const base = await deps.save.getCharacter(state.creatureId);
+      if (base.load.notice !== null) deps.onNotice(base.load.notice);
+      const write = await deps.save.settleCharacterRank(
+        state.creatureId,
+        foldCharacterRank(base.doc, result),
+      );
+      if (!write.written && write.reason !== "unchanged") deps.onNotice(NOTICE_RANK_NOT_SAVED);
+    } catch {
+      deps.onNotice(NOTICE_RANK_NOT_SAVED);
+    }
+  }
+
+  function buildSim(runSeed: number, events: EventSink): Sim {
+    if (started === null) throw new Error("RunLifecycle: a run was built before start()");
+    const sim = createRunSim(
+      { ...started.setup, runSeed },
+      deps.content ?? loadRunContent(),
+      events,
+      { ownedCreatureIds: started.ownedCreatureIds, reduceMotion: started.reduceMotion },
+    );
+    // Only a sim that was built is a run: a refused creature leaves the previous state alone.
+    run = { seed: runSeed, creatureId: started.setup.creatureId, result: null, rankStarted: false, keep: "idle" };
+    setPersistence(GUEST_IDLE);
+    return sim;
+  }
+
+  function keepProgress(): void {
+    const state = run;
+    if (disposed || state === null || state.result === null || state.keep !== "idle") return;
+    if (refusedWrite()) return;
+    state.keep = "saving";
+    publish(state);
+    deps.save.settleRun(state.result).then(
+      () => {
+        state.keep = "kept";
+        publish(state);
+      },
+      () => {
+        // The conversion did not commit: the player may ask again (`12` §8.1.2's guard
+        // makes a re-delivery safe).
+        state.keep = "idle";
+        deps.onNotice(NOTICE_KEEP_FAILED);
+        publish(state);
+      },
+    );
+  }
+
+  const driver = createRunDriver(host, store, {
+    createRenderer: deps.createRenderer,
+    createInput: deps.createInput,
+    newSeed: deps.newSeed,
+    requestFrame: deps.requestFrame,
+    cancelFrame: deps.cancelFrame,
+    ...(deps.onRestartFailure === undefined ? {} : { onRestartFailure: deps.onRestartFailure }),
+    buildSim,
+    hostCommands: {
+      quitToMenu: () => {
+        if (!disposed) deps.onQuitToMenu();
+      },
+      keepProgress,
+    },
+  });
+
+  // The run's result reaches the store once, atomically with its projection. That edge is the
+  // results step: the rank is settled from a microtask, outside the frame that crossed it.
+  const unsubscribe = store.subscribe((state, previous) => {
+    if (state.result === null || previous.result !== null) return;
+    const live = run;
+    if (live === null || live.rankStarted) return;
+    const frozen = driver.currentResult();
+    if (frozen === null) return;
+    live.result = frozen;
+    live.rankStarted = true;
+    queueMicrotask(() => {
+      void settleRank(live);
+    });
+  });
+
+  return {
+    store,
+    bridge: driver.bridge,
+    persistence: () => persistence,
+    subscribePersistence(listener) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    setup: () => started?.setup ?? null,
+    reduceMotion: () => started?.reduceMotion ?? false,
+    start(setup, ownedCreatureIds) {
+      if (disposed) return;
+      const settings = deps.settings();
+      const difficulty: RunDifficulty = settings.difficulty;
+      started = {
+        setup: { ...setup, difficulty },
+        ownedCreatureIds,
+        reduceMotion: settings.reducedMotion,
+      };
+      driver.start();
+    },
+    requestPointerLock: () => driver.requestPointerLock(),
+    onVisibilityChange: (hidden) => driver.onVisibilityChange(hidden),
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      unsubscribe();
+      listeners.clear();
+      driver.dispose();
+      run = null;
+    },
+  };
+}

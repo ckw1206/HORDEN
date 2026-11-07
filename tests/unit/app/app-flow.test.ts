@@ -1,0 +1,597 @@
+/**
+ * `app/shell` + `app/run` — the full app flow with a fake save boundary, fake browser seams and
+ * the real sim, hub store and settings service; no DOM.
+ *
+ * Rules protected: R-18.8 (a run settles once, from the results step, never from a tick or the
+ * render loop), `12` §8.1.2 (a guest run writes only its rank; "Keep progress?" settles the
+ * most recent run once, and an `lastSettledRunId` re-delivery is a no-op), `12` §7.3 (F4/F5
+ * leave the save unwritten), R-1.2 and `08` §8.5 (Retry keeps the setup and draws a new seed),
+ * R-15.7 (a locked creature cannot start a run), `08` §3.2 (no WebGL context before the first
+ * run begins), `08` §3.4 (quit disposes the run and returns to the menu), R-4.2 / `08` §11
+ * (sensitivity, invert-Y and reduce-motion reach the run).
+ */
+import { describe, expect, it, vi } from "vitest";
+import {
+  createAppController,
+  NOTICE_CREATURE_UNAVAILABLE,
+  type AppController,
+  type AppSave,
+} from "@/app/shell";
+import {
+  createRunSim,
+  foldCharacterRank,
+  NOTICE_KEEP_FAILED,
+  RunStartRefusedError,
+  START_FAILURE_MESSAGE,
+  type RunSurface,
+} from "@/app/run";
+import type { RunSetup } from "@/core/contracts";
+import type { InputFrame } from "@/core/input";
+import type { RunRenderer } from "@/render/scene";
+import {
+  NOTICE_F4_NEWER,
+  NOTICE_F5_MIGRATION,
+  type CharacterDoc,
+  type LoadOutcome,
+  type ProfileDoc,
+} from "@/services/save";
+import { defaultCharacter, defaultProfile, defaultSettings } from "@/services/save/defaults";
+import type { InputService } from "@/services/input";
+import type { RunResult } from "@/sim";
+
+const FRAME_MS = 1000 / 60;
+const SEEDS = [0xc1a5_51c0, 0x1234_5678, 0x0bad_f00d];
+/** What the fake save banks on a settle, so a re-read of the profile is observable. */
+const FAKE_BANKED = 25;
+
+const LOADED: LoadOutcome = { class: "loaded", notice: null, writeBack: false };
+
+function flush(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+interface FakeSave extends AppSave {
+  readonly profile: ProfileDoc;
+  readonly rankWrites: Array<{ id: string; doc: CharacterDoc }>;
+  readonly settles: RunResult[];
+  failSettlesRemaining: number;
+}
+
+function createFakeSave(
+  options: { outcome?: LoadOutcome; owned?: readonly string[]; essence?: number } = {},
+): FakeSave {
+  const profile = defaultProfile();
+  profile.unlocks.ownedCreatureIds = [...(options.owned ?? ["emberling"])];
+  profile.currency.essenceBalance = options.essence ?? 50;
+  let loaded = false;
+  const save: FakeSave = {
+    profile,
+    rankWrites: [],
+    settles: [],
+    failSettlesRemaining: 0,
+    load: () => {
+      loaded = true;
+      return Promise.resolve({ doc: profile, load: options.outcome ?? LOADED });
+    },
+    peekProfile: () => (loaded ? profile : null),
+    loadSettings: () =>
+      Promise.resolve({
+        doc: defaultSettings(),
+        load: { class: "loaded", notice: null, writeBack: false },
+      }),
+    saveSettings: () => Promise.resolve(),
+    flushSettings: () => Promise.resolve(),
+    getCharacter: () =>
+      Promise.resolve({
+        doc: defaultCharacter(),
+        load: { class: "loaded", notice: null, writeBack: false },
+      }),
+    settleCharacterRank: (id, doc) => {
+      save.rankWrites.push({ id, doc });
+      return Promise.resolve({ written: true, charId: id, doc });
+    },
+    settleRun: (result) => {
+      save.settles.push(result);
+      if (save.failSettlesRemaining > 0) {
+        save.failSettlesRemaining -= 1;
+        return Promise.reject(new Error("write failed"));
+      }
+      profile.currency.essenceBalance += FAKE_BANKED;
+      return Promise.resolve({
+        alreadySettled: false,
+        runId: result.runSeed,
+        essenceAdded: FAKE_BANKED,
+        newBalance: profile.currency.essenceBalance,
+      });
+    },
+  };
+  return save;
+}
+
+interface FakeInput extends InputService {
+  sensitivity: number;
+  invertY: boolean;
+  disposed: boolean;
+}
+
+function createHarness(
+  options: {
+    save?: FakeSave;
+    failRenderer?: boolean;
+  } = {},
+) {
+  const save = options.save ?? createFakeSave();
+  const notices: string[] = [];
+  const renderers: Array<RunRenderer & { disposed: boolean }> = [];
+  const inputs: FakeInput[] = [];
+  const surfaces: Array<RunSurface & { attached: number; disposed: boolean }> = [];
+  const pending = new Map<number, (nowMs: number) => void>();
+  let nextToken = 1;
+  let seedIndex = 0;
+  let clock = 0;
+
+  const controller: AppController = createAppController({
+    save,
+    createRenderer: () => {
+      if (options.failRenderer === true) throw new Error("WebGL unavailable");
+      const renderer = {
+        canvas: {} as HTMLCanvasElement,
+        disposed: false,
+        draw() {},
+        resize() {},
+        dispose() {
+          renderer.disposed = true;
+        },
+      };
+      renderers.push(renderer);
+      return renderer;
+    },
+    createInput: () => {
+      const frame: InputFrame = {
+        move: { x: 0, y: 0 },
+        aimYaw: 0,
+        aimPitch: 0,
+        buttons: 0,
+        pressed: 0,
+        seq: 0,
+      };
+      const input: FakeInput = {
+        sensitivity: -1,
+        invertY: false,
+        disposed: false,
+        sampleFrame() {
+          frame.seq += 1;
+          return frame;
+        },
+        setSessionPhase() {},
+        setCamSensitivity(value) {
+          input.sensitivity = value;
+        },
+        setInvertY(value) {
+          input.invertY = value;
+        },
+        requestPointerLock: () => Promise.resolve(),
+        dispose() {
+          input.disposed = true;
+        },
+      };
+      inputs.push(input);
+      return input;
+    },
+    newSeed: () => SEEDS[seedIndex++]!,
+    requestFrame: (callback) => {
+      const token = nextToken;
+      nextToken += 1;
+      pending.set(token, callback);
+      return token;
+    },
+    cancelFrame: (token) => void pending.delete(token),
+    createRunSurface: () => {
+      const surface = {
+        host: { focus: vi.fn() } as unknown as HTMLElement,
+        attached: 0,
+        disposed: false,
+        attach() {
+          surface.attached += 1;
+        },
+        dispose() {
+          surface.disposed = true;
+        },
+      };
+      surfaces.push(surface);
+      return surface;
+    },
+    onNotice: (text) => void notices.push(text),
+    onError: () => undefined,
+  });
+
+  /** Advance `frames` rendered frames of real time. */
+  const run = (frames: number): void => {
+    for (let i = 0; i < frames; i += 1) {
+      clock += FRAME_MS;
+      const due = [...pending.entries()];
+      pending.clear();
+      for (const [, callback] of due) callback(clock);
+    }
+  };
+
+  /** Walk Start → Boot → MainMenu → CharacterSelect → ModeSelect, stopping before Begin run. */
+  async function walkToModeSelect(creatureId: string, mode: "classic" | "survival"): Promise<void> {
+    const hub = controller.hubStore;
+    expect(hub.getState().screen).toBe("start");
+    hub.getState().play();
+    expect(hub.getState().screen).toBe("boot");
+    await controller.loadContent();
+    hub.getState().bootResolved(await controller.port.readProfile());
+    expect(hub.getState().screen).toBe("mainMenu");
+    hub.getState().openCharacterSelect();
+    expect(hub.getState().screen).toBe("characterSelect");
+    hub.getState().highlight(creatureId);
+    hub.getState().selectCreature();
+    expect(hub.getState().screen).toBe("modeRegionSelect");
+    hub.getState().chooseMode(mode);
+  }
+
+  /** Begin a run through the hub exactly as the shell's Begin run button does. */
+  function begin(): RunSetup | null {
+    const setup = controller.hubStore.getState().beginRun();
+    if (setup !== null) controller.beginRun(setup);
+    return setup;
+  }
+
+  /** Abandon the live run and play until its results are in the store. */
+  function endRun(): void {
+    controller.activeRun()!.bridge.abandonRun();
+    run(120);
+  }
+
+  return {
+    controller,
+    save,
+    notices,
+    renderers,
+    inputs,
+    surfaces,
+    run,
+    walkToModeSelect,
+    begin,
+    endRun,
+  };
+}
+
+describe("the full flow: Start → Boot → MainMenu → CharacterSelect → ModeSelect → Run → Results → MainMenu", () => {
+  it("walks every screen, settles the rank once, keeps once, and returns with the profile as the run left it", async () => {
+    const h = createHarness();
+    // No WebGL context, and no run route, before the player begins a run (`08` §3.2).
+    await h.walkToModeSelect("emberling", "classic");
+    expect(h.renderers).toHaveLength(0);
+    expect(h.surfaces).toHaveLength(0);
+    expect(h.controller.hubStore.getState().essenceBalance).toBe(50);
+
+    const setup = h.begin();
+    expect(setup).toEqual({ mode: "classic", creatureId: "emberling", difficulty: "Normal" });
+    expect(h.controller.hubStore.getState().screen).toBe("run");
+    expect(h.renderers).toHaveLength(1);
+    expect(h.surfaces).toHaveLength(1);
+    expect(h.surfaces[0]!.attached).toBe(1);
+    expect(h.inputs).toHaveLength(1);
+
+    // Nothing is written while the run is live, however long it plays (R-18.8).
+    h.run(180);
+    await flush();
+    expect(h.save.rankWrites).toHaveLength(0);
+    expect(h.save.settles).toHaveLength(0);
+
+    h.endRun();
+    await flush();
+    const lifecycle = h.controller.activeRun()!;
+    expect(lifecycle.store.getState().result?.outcome).toBe("abandoned");
+    // The guest settle: the rank only, once, keyed to the creature that played (`12` §8.1.2).
+    expect(h.save.rankWrites).toHaveLength(1);
+    expect(h.save.rankWrites[0]!.id).toBe("emberling");
+    expect(h.save.settles).toHaveLength(0);
+    expect(h.save.profile.currency.essenceBalance).toBe(50);
+    expect(lifecycle.persistence()).toEqual({ guest: true, saving: false, kept: false });
+
+    // Frames after the results never settle again.
+    h.run(300);
+    await flush();
+    expect(h.save.rankWrites).toHaveLength(1);
+
+    // Keep progress? settles the run once and reports it kept.
+    lifecycle.bridge.keepProgress();
+    await flush();
+    expect(h.save.settles).toHaveLength(1);
+    expect(h.save.settles[0]!.runSeed).toBe(SEEDS[0]);
+    expect(lifecycle.persistence()).toEqual({ guest: true, saving: false, kept: true });
+
+    // Main Menu: the run is disposed and the hub shows the profile as the run left it.
+    lifecycle.bridge.quitToMenu();
+    await flush();
+    expect(h.renderers[0]!.disposed).toBe(true);
+    expect(h.inputs[0]!.disposed).toBe(true);
+    expect(h.surfaces[0]!.disposed).toBe(true);
+    expect(h.controller.activeRun()).toBeNull();
+    expect(h.controller.hubStore.getState().screen).toBe("mainMenu");
+    expect(h.controller.hubStore.getState().essenceBalance).toBe(50 + FAKE_BANKED);
+  });
+
+  it("quit without keeping returns the profile unchanged, and the run's rank is still written", async () => {
+    const h = createHarness();
+    await h.walkToModeSelect("emberling", "classic");
+    h.begin();
+    h.endRun();
+    await flush();
+    h.controller.activeRun()!.bridge.quitToMenu();
+    await flush();
+    expect(h.save.rankWrites).toHaveLength(1);
+    expect(h.save.settles).toHaveLength(0);
+    expect(h.controller.hubStore.getState().essenceBalance).toBe(50);
+    expect(h.controller.hubStore.getState().screen).toBe("mainMenu");
+  });
+
+  it("a second run from the menu starts a fresh route (the first was disposed)", async () => {
+    const h = createHarness();
+    await h.walkToModeSelect("emberling", "classic");
+    h.begin();
+    h.endRun();
+    h.controller.activeRun()!.bridge.quitToMenu();
+    await flush();
+    const hub = h.controller.hubStore.getState();
+    hub.openCharacterSelect();
+    hub.selectCreature();
+    hub.chooseMode("survival");
+    h.begin();
+    expect(h.surfaces).toHaveLength(2);
+    expect(h.renderers).toHaveLength(2);
+    expect(h.renderers[0]!.disposed).toBe(true);
+    expect(h.renderers[1]!.disposed).toBe(false);
+  });
+});
+
+describe("Keep progress? settles the most recent run once (`12` §8.1.2, R-15.4)", () => {
+  it("a second click on the same run is a no-op, in flight and after it committed", async () => {
+    const h = createHarness();
+    await h.walkToModeSelect("emberling", "classic");
+    h.begin();
+    h.endRun();
+    await flush();
+    const bridge = h.controller.activeRun()!.bridge;
+    bridge.keepProgress();
+    bridge.keepProgress(); // while the first is in flight
+    await flush();
+    bridge.keepProgress(); // after it committed
+    await flush();
+    expect(h.save.settles).toHaveLength(1);
+    expect(h.save.profile.currency.essenceBalance).toBe(50 + FAKE_BANKED);
+  });
+
+  it("before the run has ended, Keep progress does nothing", async () => {
+    const h = createHarness();
+    await h.walkToModeSelect("emberling", "classic");
+    h.begin();
+    h.run(60);
+    h.controller.activeRun()!.bridge.keepProgress();
+    await flush();
+    expect(h.save.settles).toHaveLength(0);
+  });
+
+  it("after a Retry, Keep progress reaches the new run, which has no result yet", async () => {
+    const h = createHarness();
+    await h.walkToModeSelect("emberling", "classic");
+    h.begin();
+    h.endRun();
+    await flush();
+    const bridge = h.controller.activeRun()!.bridge;
+    bridge.restartRun();
+    bridge.keepProgress();
+    await flush();
+    expect(h.save.settles).toHaveLength(0);
+  });
+
+  it("a commit that fails shows a notice, leaves the action available, and a retry succeeds", async () => {
+    const h = createHarness();
+    h.save.failSettlesRemaining = 1;
+    await h.walkToModeSelect("emberling", "classic");
+    h.begin();
+    h.endRun();
+    await flush();
+    const lifecycle = h.controller.activeRun()!;
+    lifecycle.bridge.keepProgress();
+    await flush();
+    expect(h.notices).toContain(NOTICE_KEEP_FAILED);
+    expect(lifecycle.persistence().kept).toBe(false);
+    expect(h.save.profile.currency.essenceBalance).toBe(50);
+    lifecycle.bridge.keepProgress();
+    await flush();
+    expect(h.save.settles).toHaveLength(2);
+    expect(lifecycle.persistence().kept).toBe(true);
+  });
+});
+
+describe("a refused save stays unwritten (`12` §7.3, §8.4)", () => {
+  const REFUSED: ReadonlyArray<[string, LoadOutcome, string]> = [
+    [
+      "F4",
+      { class: "F4-refused", saveVersion: "9.0", notice: NOTICE_F4_NEWER, writeBack: false },
+      NOTICE_F4_NEWER,
+    ],
+    [
+      "F5",
+      { class: "F5-refused", detail: "no chain", notice: NOTICE_F5_MIGRATION, writeBack: false },
+      NOTICE_F5_MIGRATION,
+    ],
+  ];
+
+  for (const [name, outcome, line] of REFUSED) {
+    it(`${name}: the notice shows at boot, and neither the rank nor Keep progress writes`, async () => {
+      const h = createHarness({ save: createFakeSave({ outcome }) });
+      await h.walkToModeSelect("emberling", "classic");
+      expect(h.notices).toContain(line);
+      h.begin();
+      h.endRun();
+      await flush();
+      h.controller.activeRun()!.bridge.keepProgress();
+      await flush();
+      expect(h.save.rankWrites).toHaveLength(0);
+      expect(h.save.settles).toHaveLength(0);
+      expect(h.controller.activeRun()!.persistence().kept).toBe(false);
+      expect(h.notices.filter((text) => text === line).length).toBeGreaterThan(1);
+    });
+  }
+
+  it("a loaded save with the same flow does write (the control)", async () => {
+    const h = createHarness();
+    await h.walkToModeSelect("emberling", "classic");
+    h.begin();
+    h.endRun();
+    await flush();
+    h.controller.activeRun()!.bridge.keepProgress();
+    await flush();
+    expect(h.save.rankWrites).toHaveLength(1);
+    expect(h.save.settles).toHaveLength(1);
+  });
+});
+
+describe("Retry keeps the setup and changes the seed (R-1.2, `08` §8.5)", () => {
+  it("keeps creature, mode and difficulty, draws a new seed, and writes each run's rank for its creature", async () => {
+    const h = createHarness({ save: createFakeSave({ owned: ["emberling", "aquafin"] }) });
+    await h.walkToModeSelect("aquafin", "survival");
+    h.controller.settings.write({ difficulty: "Hard" });
+    h.begin();
+    const lifecycle = h.controller.activeRun()!;
+    const startSetup = lifecycle.setup();
+    expect(startSetup).toEqual({ mode: "survival", creatureId: "aquafin", difficulty: "Hard" });
+    h.endRun();
+    await flush();
+    const first = lifecycle.store.getState().result!;
+    expect(first.runSeed).toBe(SEEDS[0]);
+
+    lifecycle.bridge.restartRun();
+    expect(h.renderers[0]!.disposed).toBe(true);
+    expect(h.renderers).toHaveLength(2);
+    expect(lifecycle.setup()).toEqual(startSetup);
+    h.endRun();
+    await flush();
+    const second = lifecycle.store.getState().result!;
+    expect(second.runSeed).toBe(SEEDS[1]);
+    expect(second.runSeed).not.toBe(first.runSeed);
+    expect(second.mode).toBe("survival");
+    expect(h.save.rankWrites.map((write) => write.id)).toEqual(["aquafin", "aquafin"]);
+  });
+});
+
+describe("a locked creature cannot start a run (R-15.7)", () => {
+  it("the sim refuses to build a run for a creature outside the owned list", () => {
+    expect(() =>
+      createRunSim(
+        { mode: "classic", creatureId: "aquafin", difficulty: "Normal", runSeed: 1 },
+        undefined,
+        undefined,
+        { ownedCreatureIds: ["emberling"] },
+      ),
+    ).toThrow(RunStartRefusedError);
+    expect(() =>
+      createRunSim(
+        { mode: "classic", creatureId: "aquafin", difficulty: "Normal", runSeed: 1 },
+        undefined,
+        undefined,
+        { ownedCreatureIds: ["emberling", "aquafin"] },
+      ),
+    ).not.toThrow();
+  });
+
+  it("a setup for a locked creature leaves the player on the menu with a notice and no renderer", async () => {
+    const h = createHarness();
+    await h.walkToModeSelect("emberling", "classic");
+    h.controller.beginRun({ mode: "classic", creatureId: "aquafin", difficulty: "Normal" });
+    await flush();
+    expect(h.notices).toContain(NOTICE_CREATURE_UNAVAILABLE);
+    expect(h.renderers).toHaveLength(0);
+    expect(h.controller.activeRun()).toBeNull();
+    expect(h.surfaces.every((surface) => surface.disposed)).toBe(true);
+  });
+
+  it("the hub store refuses to begin a run for a locked creature", async () => {
+    const h = createHarness();
+    await h.walkToModeSelect("emberling", "classic");
+    const hub = h.controller.hubStore;
+    hub.setState({ ownedCreatureIds: [] });
+    expect(hub.getState().beginRun()).toBeNull();
+    expect(hub.getState().screen).toBe("modeRegionSelect");
+  });
+});
+
+describe("no WebGL before the first run, and a failed start (`08` §3.2)", () => {
+  it("boot, menu, select and settings create no renderer and no run surface", async () => {
+    const h = createHarness();
+    await h.walkToModeSelect("emberling", "classic");
+    h.controller.hubStore.getState().back();
+    h.controller.hubStore.getState().back();
+    h.controller.hubStore.getState().openSettings();
+    expect(h.renderers).toHaveLength(0);
+    expect(h.surfaces).toHaveLength(0);
+  });
+
+  it("a renderer that cannot start shows the failure line and returns to the menu", async () => {
+    const h = createHarness({ failRenderer: true });
+    await h.walkToModeSelect("emberling", "classic");
+    h.begin();
+    await flush();
+    expect(h.notices).toContain(START_FAILURE_MESSAGE);
+    expect(h.controller.activeRun()).toBeNull();
+    expect(h.surfaces[0]!.disposed).toBe(true);
+    expect(h.controller.hubStore.getState().screen).toBe("mainMenu");
+  });
+});
+
+describe("settings reach the run at its start (R-4.2, R-14.11, R-11.5)", () => {
+  it("applies the sensitivity and invert-Y to the run's input service, and reads reduce-motion and difficulty", async () => {
+    const h = createHarness();
+    await h.walkToModeSelect("emberling", "classic");
+    h.controller.settings.write({
+      camSensitivity: 2.5,
+      invertY: true,
+      reducedMotion: true,
+      difficulty: "Easy",
+    });
+    h.begin();
+    expect(h.inputs[0]!.sensitivity).toBe(2.5);
+    expect(h.inputs[0]!.invertY).toBe(true);
+    const lifecycle = h.controller.activeRun()!;
+    expect(lifecycle.reduceMotion()).toBe(true);
+    expect(lifecycle.setup()!.difficulty).toBe("Easy");
+    // A change made mid-run follows the live input service.
+    h.controller.settings.write({ camSensitivity: 4 });
+    expect(h.inputs[0]!.sensitivity).toBe(4);
+  });
+
+  it("the next run starts with the settings the player left (the control)", async () => {
+    const h = createHarness();
+    await h.walkToModeSelect("emberling", "classic");
+    h.controller.settings.write({ camSensitivity: 3, invertY: true });
+    h.begin();
+    h.endRun();
+    h.controller.activeRun()!.bridge.restartRun();
+    expect(h.inputs[1]!.sensitivity).toBe(3);
+    expect(h.inputs[1]!.invertY).toBe(true);
+  });
+});
+
+describe("the rank fold (`12` §2.9.3)", () => {
+  it("only raises the two personal bests and carries runsCompleted and tier", () => {
+    const base: CharacterDoc = { bestRunScore: 100, bestSurvivalTimeS: 50, runsCompleted: 4, tier: 2 };
+    expect(foldCharacterRank(base, { score: 300, survivalSeconds: 10 })).toEqual({
+      bestRunScore: 300,
+      bestSurvivalTimeS: 50,
+      runsCompleted: 4,
+      tier: 2,
+    });
+    expect(foldCharacterRank(base, { score: 5, survivalSeconds: 90 })).toEqual({
+      bestRunScore: 100,
+      bestSurvivalTimeS: 90,
+      runsCompleted: 4,
+      tier: 2,
+    });
+  });
+});
