@@ -98,8 +98,8 @@ be importable later. The GLB authoring contract and per-class budgets are `09` �
 per-object spec (dimensions, budget, clips, collision volume, placeholder, `glbPath`) is
 `16-object-specs.md`; the intake path for glTF/GLB, FBX and OBJ is `09` §11.4–§11.6. The loader
 and converter belong at `src/services/assets/**` and are not built; they land with the first
-milestone that loads a real model. Today every object is a placeholder colour from
-`src/render/scene/palette.ts`.
+milestone that loads a real model. Today every object is a procedural model built from primitives (`src/render/models`, `D-31`),
+coloured from the palette in `src/render/models/palette.ts`.
 
 ---
 
@@ -452,9 +452,9 @@ The owner asked for real models instead of squares, an anime fantasy-MMO art sty
 **Gate.** All of these exit 0, with their named artifacts read back from disk:
 
 1. `pnpm run typecheck`, `pnpm run lint`, `pnpm run test` (includes the headless tests named under "Proves" for escalation, event determinism and the choice), `pnpm run test:determinism`.
-2. `pnpm run build`, then `pnpm exec playwright test --grep "@P15"` against the served production build. The spec, in one run: starts a run; asserts that at least two distinct mesh-kinds are drawn (the player's and a demon's) and that `renderer.info.render.calls` is non-zero and within the tier value of `13` §7.1; asserts that the event banner shows **Dawn Blessing** within the first seconds (round 1's only eligible event, `R-19.5`), and captures it; holds movement input until the round clears, asserts that the round-end overlay opens with `choice.source = "round"`, three cards (a power, an attribute, a third), and captures it; picks a card and asserts that the phase returns to `RUN_ACTIVE`, the round index is 2 and the upgrade is applied; asserts that the player and an enemy moved and that there were zero console errors. **Vacuity control:** the mesh-kind assertion is also run against a synthetic snapshot of one repeated lane and must fail.
-3. Artifacts: `artifacts/browser/P15-models.png`, `P15-event-banner.png`, `P15-round-choice.png`, `P15-counters.json` (calls, triangles, mesh-kinds drawn, round index).
-4. The §11.5 P1.5 row, owner-accepted: `artifacts/playtest/P15-crowd.png` and `P15-verdict.md`. Taste cannot be machine-gated (§11.6).
+2. `pnpm run build`, then `pnpm exec playwright test --grep "@P15"` against the served production build. The spec, in one run: starts a run; asserts that at least two distinct mesh-kinds are drawn (the player's and a demon's), that a demon lane has a live instance and a demon is framed in front of the camera when the models picture is taken, and that `renderer.info.render.calls` is non-zero and within the tier value of `13` §7.1; asserts that the event banner shows **Dawn Blessing** within the first seconds (round 1's only eligible event, `R-19.5`), and captures it; holds movement input until the round clears, asserts that the round-end overlay opens with `choice.source = "round"`, three cards (a power, an attribute, a third), and captures it; picks a power (candidate 1 when it qualifies) and asserts that the phase returns to `RUN_ACTIVE`, the round index is 2 and the upgrade is applied, shown on the HUD's ability bar (`08` §6.2 H6); asserts that the player and an enemy moved and that there were zero console errors. **Vacuity control:** the mesh-kind assertion is also run against a synthetic snapshot of one repeated lane and must fail.
+3. Artifacts: `artifacts/browser/P15-models.png`, `P15-event-banner.png`, `P15-round-choice.png`, `P15-crowd.png`, `P15-counters.json` (calls, triangles, mesh-kinds drawn, round index, the pick and its effect on the bar).
+4. The §11.5 P1.5 row, owner-accepted: `artifacts/browser/P15-crowd.png` (written by the gate) and `P15-verdict.md`. Taste cannot be machine-gated (§11.6).
 
 **Status words.** P1.5 is DONE when items 1–3 pass and the artifacts exist; the look is owner-accepted separately. With item 2 not evidenced it is complete-sim / unverified-render.
 

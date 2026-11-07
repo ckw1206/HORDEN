@@ -31,6 +31,8 @@ import {
   PROJECTILE_INSTANCE_CAPACITY,
   VISUALS,
   createRunRenderer,
+  lodPlan,
+  worstCaseTriangles,
   type RunRenderer,
 } from "@/render/scene";
 import { minAllocatedBytesPerCall } from "../alloc-guard";
@@ -120,7 +122,8 @@ const NON_PLAYER_LANES = VISUALS.filter((v) => v.cls !== "player").map((v) => v.
 
 /** Triangles one instance of a lane costs: its body plus its outline hull, from the built meshes. */
 function laneTriangles(scene: Scene): number[] {
-  // Actor meshes are added in lane order, a body then (for an outlined lane) a hull.
+  // Actor meshes are added in lane order: a body, then (for an outlined lane) a hull, then
+  // (for a lane over the LOD threshold) the coarse body.
   const perLane: number[] = [];
   const actors = scene.children[1]!.children as Mesh[];
   let cursor = 0;
@@ -131,6 +134,7 @@ function laneTriangles(scene: Scene): number[] {
       tris += triangleCount(actors[cursor]!.geometry);
       cursor += 1;
     }
+    if (visual.hasLod) cursor += 1;
     perLane.push(tris);
   }
   expect(cursor).toBe(actors.length);
@@ -203,7 +207,10 @@ describe("createRunRenderer — the world (09 §10.9)", () => {
       null,
     );
     const actors = seen.scene!.children[1]!.children as InstancedMesh[];
-    const expected = VISUALS.reduce((n, v) => n + (v.recipe.outline === "none" ? 1 : 2), 0);
+    const expected = VISUALS.reduce(
+      (n, v) => n + (v.recipe.outline === "none" ? 1 : 2) + (v.hasLod ? 1 : 0),
+      0,
+    );
     expect(actors).toHaveLength(expected);
     const hulls = actors.filter((m) => (m.material as Material).side === BackSide);
     expect(hulls).toHaveLength(VISUALS.filter((v) => v.recipe.outline !== "none").length);
@@ -235,7 +242,7 @@ describe("createRunRenderer — the world (09 §10.9)", () => {
             hull.getZ(0) - body.getZ(0),
           );
         }
-        cursor += visual.recipe.outline === "none" ? 1 : 2;
+        cursor += (visual.recipe.outline === "none" ? 1 : 2) + (visual.hasLod ? 1 : 0);
       }
       return 0;
     };
@@ -289,6 +296,48 @@ describe("createRunRenderer — budgets (13 §7.1, §7.2)", () => {
     // Medium and Low ceilings, which is what LOD (13 §7.5) is for.
     expect(triangles).toBeLessThanOrEqual(TRIANGLE_BUDGET.high);
     expect(calls).toBeLessThanOrEqual(DRAW_CALL_BUDGET.low);
+    renderer.dispose();
+  });
+});
+
+describe("createRunRenderer — LOD (13 §7.5)", () => {
+  it("draws rows beyond the LOD distance from the coarse mesh, in fewer triangles than the full one", () => {
+    const renderer = mount();
+    const basic = MESH_KIND.ENEMY_BASIC;
+    const far = lodPlan("high").distanceM + 10;
+    const nearRow = { index: 1, x: 2, z: 0, meshKind: basic };
+    const farRows = [2, 3, 4].map((index) => ({ index, x: far, z: index, meshKind: basic }));
+    renderer.draw(makeSnapshot([nearRow, ...farRows], { tick: 1, alpha: 0 }), 1 / 60, null);
+    const actors = seen.scene!.children[1]!.children as InstancedMesh[];
+    let cursor = 0;
+    for (const visual of VISUALS) {
+      if (visual.meshKind === basic) break;
+      cursor += (visual.recipe.outline === "none" ? 1 : 2) + (visual.hasLod ? 1 : 0);
+    }
+    const body = actors[cursor]!;
+    const hull = actors[cursor + 1]!;
+    const coarse = actors[cursor + 2]!;
+    expect(body.count).toBe(1);
+    expect(hull.count).toBe(1);
+    expect(coarse.count).toBe(3);
+    expect(coarse.visible).toBe(true);
+    expect(triangleCount(coarse.geometry)).toBeLessThan(triangleCount(body.geometry) / 2);
+    expect((coarse.material as Material).side).not.toBe(BackSide);
+    renderer.dispose();
+  });
+
+  it("draws the worst-case crowd in no more triangles than the High plan's worst case states", () => {
+    const renderer = mount();
+    const heaviest = VISUALS.filter((v) => v.cls === "enemy").reduce((a, b) =>
+      b.bodyTriangles > a.bodyTriangles ? b : a,
+    );
+    renderer.draw(
+      makeSnapshot(rows(ENEMY_INSTANCE_CAPACITY, [heaviest.meshKind], 1), { tick: 1, alpha: 0 }),
+      1 / 60,
+      null,
+    );
+    const crowd = measure(seen.scene!).triangles;
+    expect(crowd).toBeLessThanOrEqual(worstCaseTriangles(lodPlan("high").nearCap));
     renderer.dispose();
   });
 });

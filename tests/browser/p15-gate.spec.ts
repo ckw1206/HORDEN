@@ -2,10 +2,20 @@ import { test, expect, type Page } from "@playwright/test";
 import { mkdirSync, statSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { ABILITY_DEFS } from "@/content/abilities";
+import { UPGRADE_DEFS } from "@/content/upgrades";
+import { deliveryKindIsImplemented } from "@/sim/abilities";
 import { assertNoErrors, collectErrors } from "./m0-canvas.assert";
 import { decodePngStats } from "./png-decode";
 import { kindsDrawn, liveInstances, installProbe, readPositions, readProbe } from "./p15-probe";
-import { calibrateAxes, fleeUntil, inView, type KeyAxes } from "./p15-bot";
+import {
+  calibrateAxes,
+  fleeUntil,
+  framedDemons,
+  inView,
+  someDemonMoved,
+  type KeyAxes,
+} from "./p15-bot";
 import {
   ARENA_HALF_EXTENT_M,
   ENEMY_INSTANCE_CAPACITY,
@@ -27,18 +37,25 @@ import {
  * 30 s round clears, so the gate steers from what the renderer was told to draw.
  *
  * 1. the **Dawn Blessing** banner is visible at round 1 (R-19.5: the only eligible event);
- * 2. at least two mesh-kinds are drawn (the player's and a demon's) and no frame exceeds the
- *    draw-call budget (`13` §7.1, High tier);
+ * 2. at least two mesh-kinds are drawn (the player's and a demon's), a demon lane has a live
+ *    instance, and a demon is framed in front of the camera when the models picture is taken;
+ *    no frame exceeds the draw-call budget (`13` §7.1, High tier);
  * 3. when the round clears, the round-end overlay opens with `data-source="round"` and three
  *    cards (R-19.9); it is captured;
- * 4. picking a card returns to play at round 2.
+ * 4. picking an observable power (candidate 1, R-19.9, when it qualifies) is visible on the HUD's
+ *    ability bar (`08` §6.2 H6): a new ability fills a slot, or an ability upgrade raises a
+ *    level; the round index is 2 afterwards. A New ability whose delivery kind the sim cannot
+ *    fire yet is not picked (firing it stops the frame loop); with no qualifying power the
+ *    Attribute card is picked and `P15-counters.json` records that the bar was not the evidence.
  *
  * A level-up that opens first is answered with Skip so it never holds the run frozen.
  *
  * **Vacuity controls (`14` §15.4).** The kind counter is run on a synthetic reading of one
- * repeated lane (it must report one kind, so the `>= 2` assertion would fail), and on this
- * run's own first reading, taken before any demon exists. The overlay checks are paired with a
- * frozen-run control: while the round-end choice is open the run timer does not move.
+ * repeated lane (it must report one kind, so the `>= 2` assertion would fail), and the demon
+ * lane counter on a reading with a player buffer and an empty demon buffer (it must report no
+ * demon). The overlay checks are paired with a frozen-run control: while the round-end choice
+ * is open the run timer does not move. The ability-bar check compares the bar before and after
+ * the pick, so a pick that changed nothing fails it.
  *
  * Artifacts go to `artifacts/browser/`. `P15-verdict.md`, the owner's verdict on the look
  * (`15` §11.5), is not produced here: it is pending.
@@ -115,6 +132,51 @@ const flee = (
     skipOverlays,
   });
 
+/** One slot of the HUD's ability bar (`08` §6.2 H6), read from its `data-*` attributes. */
+interface BarSlot {
+  readonly index: number;
+  readonly state: string | null;
+  readonly id: string | null;
+  readonly level: number;
+}
+
+const readBar = (page: Page): Promise<BarSlot[]> =>
+  page.locator("[data-testid^='hud-ability-slot-']").evaluateAll((elements) =>
+    elements.map((element, index) => ({
+      index,
+      state: element.getAttribute("data-state"),
+      id: element.getAttribute("data-ability-id"),
+      level: Number(element.getAttribute("data-level") ?? 0),
+    })),
+  );
+
+/** A card of the round-end offer, as the overlay marks it. */
+interface OfferedCard {
+  readonly kind: string | null;
+  readonly upgradeId: string;
+}
+
+/**
+ * Whether the ability bar can show the card's effect, and the build can run it: an ability
+ * upgrade raises a level; a New ability fills a slot only if the sim has a behaviour for its
+ * delivery kind (otherwise firing it throws and the frame loop stops).
+ */
+function barCanShow(card: OfferedCard): boolean {
+  if (card.kind === "AbilityUpgrade") return true;
+  if (card.kind !== "NewAbility") return false;
+  const upgrade = UPGRADE_DEFS.find((def) => def.id === card.upgradeId);
+  const grant = upgrade?.effects.find((effect) => effect.kind === "grantAbility");
+  if (grant === undefined || grant.kind !== "grantAbility") return false;
+  const ability = ABILITY_DEFS.find((def) => def.id === grant.abilityId);
+  return ability !== undefined && deliveryKindIsImplemented(ability.deliveryKind);
+}
+
+const filledSlots = (slots: readonly BarSlot[]): BarSlot[] =>
+  slots.filter((slot) => slot.state === "filled");
+
+const totalLevels = (slots: readonly BarSlot[]): number =>
+  slots.reduce((sum, slot) => sum + slot.level, 0);
+
 const hudTimer = async (page: Page): Promise<string> =>
   ((await page.getByTestId("hud-timer").textContent()) ?? "").trim();
 
@@ -147,6 +209,21 @@ test.describe("[P15] look and the round loop, production build", () => {
       "two buffers with live instances are two kinds",
     ).toBe(2);
 
+    // A reading with the player and an empty demon buffer has no demon lane live, so the
+    // demon-lane assertion below would fail on it.
+    expect(
+      liveInstances(
+        {
+          matrixBuffers: [
+            { id: 0, floats: ENEMY_FLOATS, live: 0 },
+            { id: 1, floats: 16, live: 1 },
+          ],
+        },
+        ENEMY_FLOATS,
+      ),
+      "no live demon instance in a reading with only the player",
+    ).toBe(0);
+
     // Blank page: the same probe on a document with no game reads no kinds, no frames and no
     // draw calls, so a non-zero reading in the main test is the game's.
     await page.route("**/", (route) => {
@@ -177,23 +254,34 @@ test.describe("[P15] look and the round loop, production build", () => {
     await expect(banner).toBeVisible({ timeout: 20_000 });
     await expect(page.getByTestId("event-banner-name")).toHaveText("Dawn Blessing");
     await expect(page.getByTestId("hud-round")).toContainText("1");
+    // The banner sits under the XP panel and never over it (08 §6.5).
+    const xpBox = (await page.getByTestId("hud-xp").boundingBox())!;
+    const bannerBox = (await banner.boundingBox())!;
+    expect(
+      bannerBox.y,
+      "the banner starts below the XP panel's bottom edge",
+    ).toBeGreaterThanOrEqual(xpBox.y + xpBox.height - 1);
     const bannerShot = resolve(ARTIFACTS, "P15-event-banner.png");
     await page.screenshot({ path: bannerShot });
     await assertPng(bannerShot);
 
     // 2. At least two mesh-kinds are drawn: the player's and a demon's. The capture waits for
-    // a few demons in front of the camera, so the picture shows the models.
+    // a demon framed in front of the camera, so the picture shows a model.
     const axes = await calibrateAxes(page, read(page));
     const demonsInView = async (): Promise<number> => {
       const { player, enemies } = await readPositions(page, ENEMY_FLOATS);
       return player === null ? 0 : inView(player, enemies, axes);
     };
+    const demonsFramed = async (): Promise<number> => {
+      const { player, enemies } = await readPositions(page, ENEMY_FLOATS);
+      return player === null ? 0 : framedDemons(player, enemies, axes);
+    };
     await flee(
       page,
       axes,
-      async () => kindsDrawn(await readProbe(page)) >= 2 && (await demonsInView()) >= 3,
+      async () => kindsDrawn(await readProbe(page)) >= 2 && (await demonsFramed()) >= 1,
       60_000,
-      "a demon in front of the camera",
+      "a demon framed in front of the camera",
     );
     const modelsShot = resolve(ARTIFACTS, "P15-models.png");
     await page.screenshot({ path: modelsShot });
@@ -203,6 +291,22 @@ test.describe("[P15] look and the round loop, production build", () => {
       kindsDrawn(modelsReading),
       "the player's kind and a demon's kind",
     ).toBeGreaterThanOrEqual(2);
+    expect(
+      liveInstances(modelsReading, ENEMY_FLOATS),
+      "a demon lane has a live instance when the models picture is taken",
+    ).toBeGreaterThanOrEqual(1);
+    expect(
+      await demonsFramed(),
+      "a demon is still framed after the capture",
+    ).toBeGreaterThanOrEqual(1);
+
+    // Movement: the player moved (the calibration above needs it to) and a demon moved.
+    const demonsBefore = (await readPositions(page, ENEMY_FLOATS)).enemies;
+    await page.waitForTimeout(600);
+    expect(
+      someDemonMoved(demonsBefore, (await readPositions(page, ENEMY_FLOATS)).enemies),
+      "a demon moved between two readings",
+    ).toBe(true);
 
     // 3. The round clears (R-19.2): the round-end overlay opens with three cards.
     const overlay = page.getByTestId("level-up-overlay");
@@ -225,16 +329,54 @@ test.describe("[P15] look and the round loop, production build", () => {
     await page.screenshot({ path: choiceShot });
     await assertPng(choiceShot);
 
-    // 4. Selecting a card returns to play, and the round index is 2. The Attribute card is
-    // the pick: the offer's power card can be an ability whose delivery kind the build cannot
-    // fire yet (`sim/abilities` throws a named error), and that would stop the run, not the
-    // gate's subject. The offer's composition (R-19.9) holds an Attribute card.
-    const attributeCard = page.locator(".hz-card").filter({
-      has: page.locator(".hz-card-tag", { hasText: /^Attribute$/ }),
-    });
-    await expect(attributeCard.first(), "the offer has an Attribute card (R-19.9)").toBeVisible();
-    await attributeCard.first().click();
-    await expect(overlay).toHaveCount(0);
+    // 4. Selecting an observable power returns to play at round 2, and the ability bar shows it:
+    // a new ability fills a slot, or an ability upgrade raises a level. Candidate 1 is drawn from
+    // the powers (R-19.9) and is the pick when the bar can show it and the build can fire it;
+    // otherwise the next card that qualifies; with none, the Attribute card.
+    const cards = page.locator("[data-testid^='level-up-card-']");
+    const offer: OfferedCard[] = await cards.evaluateAll((elements) =>
+      elements.map((element) => ({
+        kind: element.getAttribute("data-kind"),
+        upgradeId: element.getAttribute("data-upgrade-id") ?? "",
+      })),
+    );
+    expect(
+      ["NewAbility", "AbilityUpgrade", "Special"],
+      "candidate 1 is drawn from the powers (R-19.9)",
+    ).toContain(offer[0]!.kind);
+    const pick = offer.findIndex(barCanShow);
+    const barBefore = await readBar(page);
+    let effect: string;
+    if (pick >= 0 && offer[pick]!.kind === "NewAbility") {
+      await cards.nth(pick).click();
+      await expect(overlay).toHaveCount(0);
+      await expect
+        .poll(async () => filledSlots(await readBar(page)).length, { timeout: 10_000 })
+        .toBe(filledSlots(barBefore).length + 1);
+      const known = new Set(filledSlots(barBefore).map((slot) => slot.id));
+      const added = filledSlots(await readBar(page)).filter((slot) => !known.has(slot.id));
+      expect(added, "exactly one ability the bar did not show before").toHaveLength(1);
+      effect = `new ability ${added[0]!.id} in slot ${added[0]!.index} (candidate ${pick + 1})`;
+    } else if (pick >= 0) {
+      await cards.nth(pick).click();
+      await expect(overlay).toHaveCount(0);
+      await expect
+        .poll(async () => totalLevels(await readBar(page)), { timeout: 10_000 })
+        .toBe(totalLevels(barBefore) + 1);
+      effect = `an ability's level rose by one (candidate ${pick + 1})`;
+    } else {
+      // No candidate changes a slot or a level the build can reach: a New ability the build
+      // cannot fire yet would stop the frame loop when it fires (`sim/abilities` throws a named
+      // error), and a Special power shows nowhere on the bar. The Attribute card is the pick
+      // and the report records that the bar was not the evidence.
+      const attributeCard = page.locator(".hz-card").filter({
+        has: page.locator(".hz-card-tag", { hasText: /^Attribute$/ }),
+      });
+      await expect(attributeCard.first(), "the offer has an Attribute card (R-19.9)").toBeVisible();
+      await attributeCard.first().click();
+      await expect(overlay).toHaveCount(0);
+      effect = "not observable on the ability bar (no candidate was a fireable power)";
+    }
     await expect(page.getByTestId("hud-round")).toContainText("2");
     await expect.poll(() => hudTimer(page), { timeout: 10_000 }).not.toBe(frozenAt);
 
@@ -295,6 +437,10 @@ test.describe("[P15] look and the round loop, production build", () => {
           demonsInViewEstimateAtCrowdShot: await demonsInView(),
           framesObserved: crowd.frames,
           roundIndexAtCrowdShot: Number(roundText),
+          offeredKinds: offer.map((card) => card.kind),
+          pickedPowerEffect: effect,
+          abilityBarBefore: barBefore,
+          abilityBarAfter: await readBar(page),
         },
         null,
         2,

@@ -7,7 +7,8 @@
 
 import type { GameEvent } from "@/core/events";
 import { idx } from "@/core/ecs";
-import { HIT_FLASH_S, isDamageDealt } from "./lab-frame";
+import { isDamageDealt } from "@/core/events";
+import { HIT_FLASH_S } from "./lab-frame";
 
 /**
  * Fold a tick's events into the flash window: every `DamageDealt` sets its

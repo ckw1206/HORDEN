@@ -9,7 +9,7 @@
  */
 
 import type { EventKind, GameEvent } from "@/core/events";
-import { isDamageDealt } from "@/render/harness";
+import { isDamageDealt } from "@/core/events";
 import type { EventSink } from "@/core/contracts";
 
 /** Hits one frame can queue; later hits in the same frame are not flashed. */

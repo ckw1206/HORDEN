@@ -26,12 +26,8 @@ import { publishRenderSnapshot } from "@/sim";
 import { allocHandle } from "@/core/ecs";
 import type { EffectKind } from "@/content/keys";
 import type { StatusSource, StatusStore, StatusWorldHooks } from "@/sim/combat";
-import {
-  HIT_FLASH_S,
-  buildDamageLabFrame,
-  isDamageDealt,
-  watchDamageFeedback,
-} from "@/render/harness";
+import { HIT_FLASH_S, buildDamageLabFrame, watchDamageFeedback } from "@/render/harness";
+import { isDamageDealt } from "@/core/events";
 import { buildLabSim, driveHit } from "./feel-harness";
 
 /** The stacking a status lab reports for one kind (`R-8.4`). */

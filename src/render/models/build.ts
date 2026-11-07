@@ -45,6 +45,20 @@ export const DEFAULT_PART_SEGMENTS = 8;
 /** Radial segments of a torus's tube. */
 const TORUS_TUBE_SEGMENTS = 6;
 
+/** The coarse level's floor on radial segments: fewer would collapse a primitive. */
+const LOD1_MIN_SEGMENTS = 3;
+
+/** Source triangles above which a mesh kind declares a coarse level (`13` §7.5). */
+export const LOD_TRIANGLE_THRESHOLD = 500;
+
+/** A level of detail: `0` is the full model, `1` the coarse one drawn far from the camera (`13` §7.5). */
+export type LodLevel = 0 | 1;
+
+/** Radial segments at `lod`: the coarse level halves them, down to {@link LOD1_MIN_SEGMENTS}. */
+function segmentsAt(segments: number, lod: LodLevel): number {
+  return lod === 0 ? segments : Math.max(LOD1_MIN_SEGMENTS, Math.round(segments / 2));
+}
+
 /** Capsule: the unit builder is `radius 0.5`, `length 0.5`, so its height is `1.5`. */
 const CAPSULE_UNIT_HEIGHT = 1.5;
 
@@ -109,10 +123,15 @@ function unitPrimitive(shape: ModelShape, segments: number): BufferGeometry {
 }
 
 /** A torus in XY whose outer width is `size[0]`, outer height `size[1]` and tube diameter `size[2]`. */
-function buildTorus(size: ModelVec3, segments: number): BufferGeometry {
+function buildTorus(size: ModelVec3, segments: number, lod: LodLevel): BufferGeometry {
   const tubeRadius = Math.max(size[2] / 2, 1e-4);
   const ringRadius = Math.max(size[0] / 2 - tubeRadius, 1e-4);
-  const torus = new TorusGeometry(ringRadius, tubeRadius, TORUS_TUBE_SEGMENTS, segments);
+  const torus = new TorusGeometry(
+    ringRadius,
+    tubeRadius,
+    segmentsAt(TORUS_TUBE_SEGMENTS, lod),
+    segments,
+  );
   torus.scale(1, size[0] > 0 ? size[1] / size[0] : 1, 1);
   return torus;
 }
@@ -124,10 +143,12 @@ const scratchEuler = new Euler(0, 0, 0, "XYZ");
 const scratchMatrix = new Matrix4();
 
 /** Build one part: primitive, transform, vertex colour; non-indexed, with `position`, `normal` and `color` only. */
-function buildPart(part: ModelPart): BufferGeometry {
-  const segments = part.segments ?? DEFAULT_PART_SEGMENTS;
+function buildPart(part: ModelPart, lod: LodLevel): BufferGeometry {
+  const segments = segmentsAt(part.segments ?? DEFAULT_PART_SEGMENTS, lod);
   const isTorus = part.shape === "torus";
-  const primitive = isTorus ? buildTorus(part.size, segments) : unitPrimitive(part.shape, segments);
+  const primitive = isTorus
+    ? buildTorus(part.size, segments, lod)
+    : unitPrimitive(part.shape, segments);
   const geometry = primitive.index === null ? primitive : primitive.toNonIndexed();
   if (geometry !== primitive) primitive.dispose();
   geometry.deleteAttribute("uv");
@@ -160,15 +181,16 @@ interface BuildableModel {
 }
 
 /**
- * Merge a recipe's parts into one geometry with a linear-light `color` attribute. The
+ * Merge a recipe's parts into one geometry with a linear-light `color` attribute. `lod` 1
+ * builds the coarse level: the same parts at half the radial segments (`13` §7.5). The
  * caller owns the result and disposes it.
  */
-export function buildModelGeometry(model: BuildableModel): BufferGeometry {
+export function buildModelGeometry(model: BuildableModel, lod: LodLevel = 0): BufferGeometry {
   if (model.parts.length === 0) {
     throw new Error(`render/models: recipe "${model.id}" has no parts (09 §11.11).`);
   }
   const parts: BufferGeometry[] = [];
-  for (let i = 0; i < model.parts.length; i += 1) parts.push(buildPart(model.parts[i]!));
+  for (let i = 0; i < model.parts.length; i += 1) parts.push(buildPart(model.parts[i]!, lod));
   const merged = mergeGeometries(parts, false);
   for (let i = 0; i < parts.length; i += 1) parts[i]!.dispose();
   if (merged === null) {

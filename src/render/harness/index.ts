@@ -9,12 +9,7 @@
 // from importing. This barrel therefore exports no sim-internal use.
 //
 // Re-exports by name only, never `export *` (§4.1), and carries no logic.
-export {
-  HIT_FLASH_S,
-  DAMAGE_NUMBER_LIFETIME_S,
-  buildDamageLabFrame,
-  isDamageDealt,
-} from "./lab-frame";
+export { HIT_FLASH_S, DAMAGE_NUMBER_LIFETIME_S, buildDamageLabFrame } from "./lab-frame";
 export type { LabFrame, LabQuad, LabDamageNumber, LabFeedback } from "./lab-frame";
 export { watchDamageFeedback, decayFlashWindow } from "./lab-driver";
 export { createLabRenderer, LAB_VIEW_HEIGHT_M } from "./lab-renderer";

@@ -12,6 +12,8 @@ import type { RunUiState } from "./run-ui-store";
 
 type Choice = NonNullable<UiProjection["choice"]>;
 
+const NO_ABILITIES: UiProjection["activeAbilities"] = [];
+
 /** The fields the HUD draws (`08` §6.2 H1–H3). */
 export interface HudFields {
   readonly hp: number;
@@ -42,6 +44,15 @@ export function selectHudView(state: RunUiState): HudFields | null {
     xpToNext: p.xpToNext,
     runTimeS: Math.floor(p.runTimeS),
   };
+}
+
+/**
+ * The active-ability rows (`08` §6.2 H6): the projection's own array, so a subscriber
+ * re-renders when the projection is republished and not otherwise. Empty before the first
+ * projection.
+ */
+export function selectActiveAbilities(state: RunUiState): UiProjection["activeAbilities"] {
+  return state.projection?.activeAbilities ?? NO_ABILITIES;
 }
 
 /** The level-up offer, or `null` when the projection carries none (`08` §7). */

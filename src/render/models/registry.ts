@@ -9,6 +9,7 @@
  */
 
 import { MESH_KIND, type MeshKindId } from "@/core/contracts";
+import { LOD_TRIANGLE_THRESHOLD, buildModelGeometry, triangleCount } from "./build";
 import { DEMON_RECIPES } from "./recipes/demons";
 import { FAMILIAR_RECIPES } from "./recipes/familiars";
 import { OBJECT_RECIPES, PORTAL_RECIPE, PROP_RECIPES, type UnlanedRecipe } from "./recipes/objects";
@@ -61,6 +62,10 @@ export interface LaneModel {
   readonly heightM: number;
   /** Lift above the entity's ground position: `0` for a feet-pivot model. */
   readonly liftM: number;
+  /** Triangles of the full model body (`13` §7.5). */
+  readonly bodyTriangles: number;
+  /** Whether the body exceeds `LOD_TRIANGLE_THRESHOLD`, so the lane declares a coarse level (`13` §7.5). */
+  readonly hasLod: boolean;
 }
 
 /** Top and bottom of a recipe's parts along Y, from each part's offset and half size (rotations ignored). */
@@ -111,6 +116,9 @@ function buildLaneModels(recipes: readonly ModelRecipe[]): readonly LaneModel[] 
       );
     }
     const extent = modelExtentY(recipe);
+    const body = buildModelGeometry(recipe);
+    const bodyTriangles = triangleCount(body);
+    body.dispose();
     const centred = -extent.min >= CENTRED_BELOW_FRACTION * extent.max;
     return {
       meshKind: lane,
@@ -118,6 +126,8 @@ function buildLaneModels(recipes: readonly ModelRecipe[]): readonly LaneModel[] 
       cls: LANE_CLASS[lane],
       heightM: extent.max - (centred ? extent.min : 0),
       liftM: centred ? CENTRED_LIFT_M : 0,
+      bodyTriangles,
+      hasLod: bodyTriangles > LOD_TRIANGLE_THRESHOLD,
     };
   });
 }

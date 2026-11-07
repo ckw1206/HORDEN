@@ -52,7 +52,7 @@ describe("palette — 09 §10.8", () => {
     }
   });
 
-  it("uses no hex literal outside palette.ts in the recipes", async () => {
+  it("uses no hex literal outside palette.ts in the recipes, the scene or the UI (09 §10.8)", async () => {
     const { readdirSync, readFileSync, statSync } = await import("node:fs");
     const { join } = await import("node:path");
     const hits: string[] = [];
@@ -69,6 +69,7 @@ describe("palette — 09 §10.8", () => {
     };
     walk("src/render/models");
     walk("src/render/scene");
+    walk("src/ui");
     expect(hits).toEqual([]);
   });
 });

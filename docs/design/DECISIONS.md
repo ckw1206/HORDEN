@@ -187,7 +187,7 @@
 - **Decision:** the P1 pick test and the P1.5 gate play the run with a flee driver (`tests/browser/p15-bot.ts`), which reads the player's and the demons' drawn positions from the GPU uploads and holds the movement keys that point away from them. They pick the offer's Attribute card.
 - **Measured, in the production build on the pinned seed:** standing still, the player is dead in about 11 s with no XP earned, so no level-up ever opens; a fixed W/D/S/A pattern died at 19 s and 26 s, before the 30 s round clear. The round-end offer's first card was `up_new_stone_eruption`, whose ability has delivery kind `ground_zone`; `sim/abilities` throws a named error for every delivery kind but `projectile` when it fires, the page's frame loop stops and the overlay never closes. Both are real findings about the build, not about the gate.
 - **Why this and not a sim change:** the sim and content belong to another task. The driver and the Attribute pick make the gates test the overlay, the round index and the production bundle. The open defects are reported, not hidden: the offer generator can offer a New ability the build cannot fire, and round 1 is lethal to a player who does not move.
-- **Consequences:** the gate does not evidence that a New ability card applies. When the generator stops offering unfireable abilities, the pick can return to card 0.
+- **Consequences:** the gate does not evidence that a New ability card applies. When the generator stops offering unfireable abilities, the pick can return to card 0. (Superseded in part by D-61: the gate now picks the power card and reads the ability bar.)
 - **Reversal:** pick `level-up-card-0` and drop the driver once an idle player survives round 1 and every offered card applies.
 
 ## D-49 — Hit flash through a bounded per-frame queue; reduced motion from the OS preference
@@ -212,3 +212,43 @@
 - **Why:** both were real overshoots of `MAX_ENEMIES_ALIVE` that P1.5 made reachable. The round burst (`R-11.24`) funds several spawns in one tick, and the director read a count taken before any of them was drained; the event imp bypassed the guard altogether. A live run reached 251 enemies against a cap of 250.
 - **Consequences:** the cap now holds exactly in a live run. At the cap the imp event runs with nothing to catch, which its effect already allowed for (`R-19.7`). `spawn-cap-reachable.test.ts` pins the director half.
 - **Reversal:** drop the added terms in `stepSpawnDirector` and `spendGuaranteedElite`, and the guard in the imp effect.
+
+## D-60 — Unit lanes draw a coarse level beyond a distance and past a per-frame near-enemy cap
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** each lane whose body exceeds the `13` §7.5 threshold gets a coarse level (the recipe at half the radial segments, no outline hull) in a far `InstancedMesh` over a far instance pool. `snapshot-bridge` picks per row: beyond `LOD_BASE_DISTANCE_M / PERF_LOD_BIAS` from the player draws coarse; so does every enemy row after the frame's near-enemy cap. The cap per tier is computed from the worst-case frame (`render/scene/lod.ts`). `LOD_BASE_DISTANCE_M` is a presentation choice with no rule ID.
+- **Why:** the full model of an enemy (body plus hull) exceeded the Low and Medium budgets of `13` §7.2 at the `R-11.14` cap. Distance alone cannot bound the frame, because a crowd can stand inside any radius; a cap on near rows can, and the render drops nothing it simulates.
+- **Consequences:** the fit is proven for all three tiers by `tests/unit/render/scene/lod.test.ts`; the renderer uses the High plan until a tier selector exists. Rows past the cap switch to the coarse model in row order, so a crowd inside the near radius at Medium or Low may show coarse models next to full ones.
+- **Reversal:** build one mesh per lane and drop the far pools and the cap.
+
+## D-61 — The HUD gets the ability bar (08 H6) and the gate picks the power card and reads the bar
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** `ui/hud/ability-bar` draws `activeAbilities` as `SLOTS_ACTIVE_MAX` slots with name, level and cooldown sweep, and empty sockets. The level-up card carries `data-kind` (its upgrade category). The P1.5 gate picks candidate 1 (a power, `R-19.9`) when the bar can show it and the build can fire it (a New ability whose delivery kind `deliveryKindIsImplemented` rejects is skipped, since firing it throws), else the next candidate that qualifies, and asserts a new ability fills a slot or an ability level rises. With no qualifying candidate it picks the Attribute card and records in `P15-counters.json` that the bar was not the evidence.
+- **Why:** `15` §12 P1.5 requires "the upgrade is applied", and the gate only showed that the overlay closed.
+- **Consequences:** there is no icon art, so the ability's display name stands in for the icon. Until the offer generator stops offering abilities the build cannot fire, the pinned seed's offer decides whether the bar is the evidence.
+- **Reversal:** remove the bar and the `data-kind` attribute and return the gate to the Attribute pick (D-48).
+
+## D-62 — The run UI's colours are generated from the palette module
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** `ui/root/ui-tokens` names palette tokens and builds the `--hz-*` custom properties from `PALETTE_HEX`; mixes and alpha variants are derived from them, so the stylesheet holds no hex. `ui` (L5) imports `render` (L4) through `@/render/models`, which `10` §2 allows. The hex scan in `tests/unit/render/models/build.test.ts` covers `src/ui`.
+- **Why:** `09` §10.8 puts hex only in `palette.ts`; the stylesheet had about fifteen.
+- **Consequences:** `--hz-ink-soft` and a few tints are now mixes of tokens, a small shift from the earlier literals. `src/app` still holds a few hex literals in its pre-UI fallback styles; the scan does not cover `src/app`.
+- **Reversal:** inline the literals again and drop the scan on `src/ui`.
+
+## D-63 — The `DamageDealt` guard lives in `core/events`
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** `isDamageDealt` moves from the lab module `render/harness` to `core/events`, beside `GameEvent`. The run's hit-flash sink and the lab both import it from there.
+- **Why:** production code in `app/run` imported a guard from a lab harness that is deleted with the rest of the lab. The guard is a function of the event type, so the lowest layer that produces the type owns it (`AGENTS.md` §3).
+- **Consequences:** `render/harness` no longer exports it.
+- **Reversal:** move it back and re-export.
+
+## D-64 — The gate's probe ignores a buffer that stopped being uploaded
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** `tests/browser/p15-probe.ts` stamps each matrix upload with the animation-frame count and reads a buffer as not live when it was not uploaded in the last few frames. The first-reading control the spec header claimed is removed; the demon-lane assertion and its synthetic control replace it.
+- **Why:** a mesh with no live instance is not drawn and so not uploaded, leaving a stale last upload. With a near and a far mesh per lane, a demon crossing the LOD distance would leave a ghost reading in the buffer it left, inflating the kind and demon counts and the flee driver's positions.
+- **Consequences:** a reading reflects the frames just drawn.
+- **Reversal:** drop the stamp and the filter.
