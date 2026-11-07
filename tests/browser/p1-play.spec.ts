@@ -453,6 +453,10 @@ test.describe("[P1] first playable, production build", () => {
     // The failure is logged, not thrown into the click handler.
     expect(diagnostics.errors.filter((e) => e.startsWith("pageerror:"))).toEqual([]);
     expect(diagnostics.errors.some((e) => e.startsWith("console.error:"))).toBe(true);
+    // Dismissing removes the line for good: `08` §7.5's class is a line the player clears,
+    // not a banner that stays welded to the menu.
+    await failure.getByRole("button", { name: "Dismiss" }).click();
+    await expect(page.getByTestId("app-notice")).toHaveCount(0);
   });
 
   test("@P1 picks an offered upgrade: the offer clears, the run resumes, nothing else is applied", async ({

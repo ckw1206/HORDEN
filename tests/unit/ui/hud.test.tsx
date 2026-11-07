@@ -126,7 +126,7 @@ describe("connected HUD", () => {
     expect(html).toContain("10:00");
   });
 
-  it("mirrors the projection's run Essence on the row (08 §6.2 H8, R-15.4, R-13.5)", () => {
+  it("mirrors the projection's run Essence on the row (08 §6.2 H8, R-15.4)", () => {
     const start = render(createRunUiStore({ projection: projection() }));
     expect(start).toMatch(/data-testid="hud-essence"[^>]*>.*Essence<\/span> 0</);
     const earned = render(createRunUiStore({ projection: projection({ essenceRunTotal: 31 }) }));
