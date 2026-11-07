@@ -16,7 +16,7 @@
 
 import { describe, expect, it } from "vitest";
 import { stepSimulation, type RunResult } from "@/sim";
-import { KILLS_NOT_TALLIED } from "@/sim/progression";
+import { KILLS_NOT_TALLIED, SURVIVAL_SCORE_PER_SECOND } from "@/sim/progression";
 import type { CharacterDoc, ProfileDoc } from "@/services/save";
 import { LAB_NEUTRAL_INPUT } from "./feel-harness";
 import { buildFixtureSim } from "./fixture-loader";
@@ -82,7 +82,7 @@ describe("S-M8.1 save-lab run driver — the payload is the real terminal payloa
     expect(run.fixture.creatureId).toBe(SAVE_LAB_CREATURE_ID);
   });
 
-  it("measures the payload's fields: 601/60 s of run time, a non-zero score, no tallies", () => {
+  it("measures the payload's fields: 601/60 s of run time, a non-zero score, a real kill tally", () => {
     // 600 ticks at 1/60 s, plus the one tick it takes the registered
     // `RunTerminationSystem` (order 1500) to turn the manual exit into the
     // transition: `RunTimer` (order 50) advances `runTimeS` earlier in that same
@@ -96,8 +96,10 @@ describe("S-M8.1 save-lab run driver — the payload is the real terminal payloa
     expect(run.result.score).toBeGreaterThan(0);
     // `essenceEarned` is the `R-9.3` Essence the run's kills bank, asserted against
     // its independent derivation in `tests/unit/app/save-lab-essence.test.ts`.
-    // Nothing tallies kills.
-    expect(run.result.totalKills).toBe(KILLS_NOT_TALLIED);
+    // `totalKills` is the run's real kill tally (R-1.13), never the not-tallied sentinel.
+    expect(run.result.totalKills).not.toBe(KILLS_NOT_TALLIED);
+    expect(Number.isInteger(run.result.totalKills)).toBe(true);
+    expect(run.result.totalKills).toBeGreaterThanOrEqual(0);
     expect(run.result.unlocksEarned).toEqual([]);
     expect(run.ticksDriven).toBe(SAVE_LAB_TICKS + 1);
   });
@@ -196,23 +198,28 @@ describe("S-M8.1 foldCharacterRank — the D8 fold, and the two fields it refuse
     expect(held).toEqual(holder);
   });
 
-  it("measured: the two seeds score IDENTICALLY, so the double-credit control keys on the profile lane, not on D8", () => {
-    // An empty content registry makes run duration the only score source
-    // (R-1.13's time term; the kill and boss terms are skipped while kills are
-    // untallied), and both lab runs last the same number of ticks. Seed is the
-    // ONLY difference between the two payloads. Recorded here because it decides
-    // the browser gate's design: a seed-b fold that produced different D8 bytes
-    // would let `characters` alone prove the second run banked, and it cannot —
-    // the account lane (`lastSettledRunId`, `statistics.totalRuns`) is what
-    // distinguishes a re-delivered run from a new one.
+  it("measured: the two seeds share the time term, so the double-credit control keys on the profile lane, not on D8", () => {
+    // R-1.13's score is the time term plus a kill term, and the kill tally is real, so the
+    // two seeds may score differently when their kills differ. Both lab runs last the same
+    // number of ticks, so the time term is identical, and a seed that kills nothing scores
+    // exactly the time term. Seed is the ONLY input difference. What the browser gate
+    // relies on is unchanged: the account lane (`lastSettledRunId`, `statistics.totalRuns`)
+    // is what distinguishes a re-delivered run from a new one, never the seed alone.
     const a = driveSaveLabRun("a").result;
     const b = driveSaveLabRun("b").result;
-    expect(b.score).toBe(a.score);
     expect(b.survivalSeconds).toBe(a.survivalSeconds);
     expect(b.runSeed).not.toBe(a.runSeed);
-    expect(foldCharacterRank(DEFAULT_CHARACTER, b)).toEqual(
-      foldCharacterRank(DEFAULT_CHARACTER, a),
-    );
+    const timeTerm = Math.floor(SURVIVAL_SCORE_PER_SECOND * a.survivalSeconds);
+    for (const r of [a, b]) {
+      expect(r.score).toBeGreaterThanOrEqual(timeTerm);
+      if (r.totalKills === 0) expect(r.score).toBe(timeTerm);
+    }
+    // The fold is a function of the payload: equal scores fold to equal documents.
+    if (a.score === b.score) {
+      expect(foldCharacterRank(DEFAULT_CHARACTER, b)).toEqual(
+        foldCharacterRank(DEFAULT_CHARACTER, a),
+      );
+    }
   });
 });
 

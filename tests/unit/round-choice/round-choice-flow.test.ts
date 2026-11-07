@@ -208,7 +208,10 @@ describe("round-end choice queueing behind XP level-ups (R-19.10)", () => {
     const events = harness.drainEvents();
     expect(kinds(events, "LevelUpOffered")).toHaveLength(2);
     expect(kinds(events, "RoundChoiceOffered")).toHaveLength(1);
-    expect(kinds(events, "RoundChoiceOffered")[0]).toMatchObject({ roundIndex: 5 });
+    // RoundSystem owns world.round.roundIndex (R-19.1) and sets it on the first tick, so the
+    // offer carries the loop's index, not the one the test wrote before stepping.
+    expect(world.round.roundIndex).toBe(1);
+    expect(kinds(events, "RoundChoiceOffered")[0]).toMatchObject({ roundIndex: 1 });
 
     deliverLevelUpSelection(run, { kind: "skip" });
     watch(2);

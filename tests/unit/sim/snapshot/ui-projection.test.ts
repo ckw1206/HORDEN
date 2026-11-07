@@ -130,7 +130,7 @@ describe("publishUiProjection — HUD fields from a real run (02 §9.2)", () => 
   });
 
   it("drops hp after a hit, and tracks the Health row exactly (R-7.1)", () => {
-    const h = run(SEED);
+    const h = run(SEED, true);
     const tape = tapeFor(h);
     const out = createUiProjection();
     publishUiProjection(h.sim, out);

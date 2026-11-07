@@ -134,6 +134,7 @@ describe("R-11.14 — the concurrency guard is exercised end-to-end", () => {
       mode: "classic",
       creatureId: "fix_creature",
       difficulty: "Normal",
+      answerLevelUps: true,
     });
     // Fixture condition (the same family as `keepStageWindowAlive` in
     // `tests/unit/sim/stage-wiring.test.ts` and the spawn-drain cap test's

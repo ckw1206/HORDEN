@@ -25,11 +25,7 @@ import { statusStoreFor } from "@/sim/systems/status-effect-system";
 import { healthStoreFor } from "@/sim/systems/health-system";
 import { finalizeDying, PER_ENTITY_STORES } from "@/sim/systems/cleanup-system";
 import {
-  STREAM_CHOICE,
-  STREAM_COMBAT,
-  STREAM_COSMETIC,
-  STREAM_LOOT,
-  STREAM_SIM,
+  RNG_STREAM_NAMES,
   type Rng,
   type RngFactory,
   type RngStreamName,
@@ -56,13 +52,7 @@ function stream(seed: number): Rng {
 function rngFactory(): RngFactory {
   return {
     create(runSeed: number): RngStreams {
-      const names: readonly RngStreamName[] = [
-        STREAM_SIM,
-        STREAM_COMBAT,
-        STREAM_LOOT,
-        STREAM_CHOICE,
-        STREAM_COSMETIC,
-      ];
+      const names: readonly RngStreamName[] = RNG_STREAM_NAMES;
       const streams = {} as Record<RngStreamName, Rng>;
       names.forEach((name, i) => {
         streams[name] = stream(runSeed + i + 1);

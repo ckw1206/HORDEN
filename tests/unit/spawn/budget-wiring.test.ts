@@ -18,6 +18,7 @@ import {
 } from "@/content/balance";
 import { createFixtureSpec } from "../../harness/content-fixture";
 import { createFixedClock } from "../../harness/clock-fixture";
+import { answerOpenLevelUp } from "../../harness/level-up-responder";
 
 /**
  * `budget-wiring` — the end-to-end proof that the `R-11.12` spawn director is
@@ -118,8 +119,8 @@ describe("R-11.12 the spawn director runs in a live fixed-timestep tick", () => 
     // spawn drain and the `R-1.8` gate starter), `RunTerminationSystem@1500` (the
     // run's terminal `RUN_RESULTS` transition) and `EnemyAttackSystem@210` (the
     // production caller of `tryBeginAttack`/`resolveMeleeAttack`, which opens
-    // `R-7.8`'s failure path) are among the 20.
-    expect(orders.length).toBe(20);
+    // `R-7.8`'s failure path) are among the 21 (`RoundSystem@1375`, R-19.2, is the newest).
+    expect(orders.length).toBe(21);
     // Pairwise, so no indexed read is needed (`noUncheckedIndexedAccess` is on).
     const ascending = orders.every((order, i) => i === 0 || order > (orders[i - 1] ?? order));
     expect(ascending, `orders must strictly ascend: ${orders.join(", ")}`).toBe(true);
@@ -340,7 +341,13 @@ describe("R-11.13 the clamp bound holds in a live tick (R-11.14 is NOT exercised
     // still earn the clamp by saturating the cap itself.
     const player = playerHandleOf(sim.world);
     if (player !== undefined) setInvulnerable(healthStoreFor(sim.world).recordFor(player), 1e12);
-    step(sim, 60 * 400); // 400 s — past the ramp, so the cap is reached
+    // Round-event shard orbs (R-19.7) level the player up; an unanswered level-up
+    // freezes the spawn director (R-14.3), so each tick's open screen is skipped (R-9.10).
+    for (let t = 0; t < 60 * 400; t += 1) {
+      // 400 s — past the ramp, so the cap is reached
+      step(sim, 1);
+      answerOpenLevelUp(sim);
+    }
 
     const state = sim.world.budget;
     // The concurrency cap is not the drop path; the pool guard

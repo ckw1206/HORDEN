@@ -54,6 +54,7 @@ function classic() {
     mode: "classic",
     creatureId: "fix_creature",
     difficulty: "Normal",
+    answerLevelUps: true,
   });
 }
 
@@ -65,6 +66,7 @@ function survival() {
     mode: "survival",
     creatureId: "fix_creature",
     difficulty: "Normal",
+    answerLevelUps: true,
   });
 }
 
@@ -661,6 +663,7 @@ describe("fix 5 (S1-F1) — the R-1.11(a) victory is offered, not forced", () =>
       mode: "classic",
       creatureId: "fix_creature",
       difficulty: "Normal",
+      answerLevelUps: true,
     });
     const world = h.sim.world;
 
