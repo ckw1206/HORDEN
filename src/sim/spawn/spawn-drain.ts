@@ -65,7 +65,16 @@ import { idx, type EntityHandle } from "@/core/ecs";
 import type { EnemyDefId } from "@/core/ids";
 import type { EnemyTier } from "@/core/content-enums";
 import { ENEMY_DEFS, type EnemyDef } from "@/content/enemies";
+import { ELITE_DEFS, type EliteDef } from "@/content/enemies/elites";
 import { ENEMY_FACTION_HOSTILE, type EnemyRow } from "@/sim/combat/enemy-store";
+import {
+  NOT_ELITE,
+  eliteMaxHealth,
+  eliteMoveSpeed,
+  encodeArchetypeCode,
+} from "@/sim/combat/elite-codes";
+import type { VelocityRow } from "@/sim/combat/velocity-store";
+import { Promotion, eliteAlphaId, eliteStormshellId } from "./elite-promotion";
 // `sim/ai/enemy-ai-registry`, **not** `sim/ai/enemy-movement-system`: the latter
 // imports `Sim` (`bootstrap`) and `SystemDef`, so importing it here closes an
 // `IR-8` cycle —
@@ -197,11 +206,14 @@ interface ArchetypeRow {
    * caller** — `attachEnemy` itself never branches on a behaviour kind.
    */
   readonly behaviourKey: string | undefined;
+  /** `06` §2.1's `flags.elitePromotable`: whether `R-11.18` may promote this archetype. */
+  readonly elitePromotable: boolean;
 }
 
 const ARCHETYPE_ROWS: readonly ArchetypeRow[] = ENEMY_DEFS.map((def, code) => ({
   id: def.id,
   code,
+  elitePromotable: def.flags.elitePromotable,
   tier: ENEMY_TIER_CODES[def.tier],
   maxHealth: def.stats.maxHealth,
   moveSpeed: def.stats.moveSpeed,
@@ -210,6 +222,35 @@ const ARCHETYPE_ROWS: readonly ArchetypeRow[] = ENEMY_DEFS.map((def, code) => ({
   // `06` §2.3 declares exactly one). Read at module load, never per tick.
   behaviourKey: def.behaviours.length > 0 ? def.behaviours[0]!.key : undefined,
 }));
+
+/** An `EliteDef` and its index in `ELITE_DEFS` (the index the `archetypeId` encoding carries). */
+interface EliteRow {
+  readonly index: number;
+  readonly def: EliteDef;
+}
+
+/** The elite row for `id`, or `undefined` when the catalogue does not declare it (`R-18.14`). */
+function eliteRowFor(id: EnemyDefId): EliteRow | undefined {
+  for (let index = 0; index < ELITE_DEFS.length; index += 1) {
+    const def = ELITE_DEFS[index] as EliteDef;
+    if ((def.id as string) === (id as string)) return { index, def };
+  }
+  return undefined;
+}
+
+/**
+ * The elite a request's `promotions[i]` code selects, indexed by the code
+ * (`Promotion.Alpha` → `elite_alpha`, `Promotion.Stormshell` → `elite_stormshell`);
+ * `Promotion.None` has no entry. Projected once at module load and frozen, so the
+ * per-request path is one indexed read.
+ */
+const ELITE_ROW_BY_PROMOTION: readonly (EliteRow | undefined)[] = (() => {
+  const rows: (EliteRow | undefined)[] = [];
+  rows[Promotion.None] = undefined;
+  rows[Promotion.Alpha] = eliteRowFor(eliteAlphaId());
+  rows[Promotion.Stormshell] = eliteRowFor(eliteStormshellId());
+  return Object.freeze(rows);
+})();
 
 /**
  * The `EnemyDef` record an `Enemy` row's `archetypeId` column names, or
@@ -292,6 +333,10 @@ export interface SpawnDrainScratch {
   refusedUnknownArchetype: number;
   /** The `Enemy` row written per entity — reused, never allocated per request. */
   readonly enemyRow: EnemyRow;
+  /** The `Velocity` row written per entity (`02` §4.4) — reused, never allocated per request. */
+  readonly velocityRow: VelocityRow;
+  /** Requests realised as an elite this tick (`R-11.18`; diagnostic). */
+  elitesThisTick: number;
   /**
    * Requests whose archetype declares a behaviour **and** for which a factory was
    * resolved. A request realised without one is counted here, so "the enemy has no
@@ -382,6 +427,9 @@ export function createSpawnDrainScratch(world?: SpawnDrainWorld): SpawnDrainScra
       spawnAnchorIdx: 0,
       tier: 0,
     },
+    // A spawn starts at rest on the ground (`R-11.8`'s integrator accelerates it).
+    velocityRow: { vx: 0, vy: 0, vz: 0, grounded: 1 },
+    elitesThisTick: 0,
     attachedBehaviours: 0,
     spawnCtx,
   };
@@ -471,6 +519,7 @@ export function drainSpawnRequests(
   scratch: SpawnDrainScratch,
 ): number {
   scratch.spawnedThisTick = 0;
+  scratch.elitesThisTick = 0;
   const count = requests.count;
 
   // Consume first. Every exit path below leaves the buffer empty, which is what
@@ -487,6 +536,8 @@ export function drainSpawnRequests(
   // world built without `createM2ComponentStores` has none, and the drain's
   // contract is to realise what it can rather than to crash on a missing store.
   const transformStore = transformStoreOf(sim);
+  const velocityStore = sim.stores.byName.get("Velocity") as
+    { set(index: number, row: VelocityRow): void } | undefined;
 
   // A world with no `Enemy` store cannot realise spawns. That absence is a named
   // register state (`sim/hash/store-construction`), not a per-tick fault, so the
@@ -496,12 +547,30 @@ export function drainSpawnRequests(
 
   let realised = 0;
   for (let i = 0; i < count; i += 1) {
-    const archetypeId = requests.archetypeIds[i] as EnemyDefId;
+    // `R-11.18`/`R-11.20`: resolve the elite this request realises, if any.
+    //
+    // A guaranteed elite-wave request names the elite itself, so its base is the
+    // elite record's `baseArchetypeId`; a random promotion names the drawn base and
+    // only takes effect when that base is `elitePromotable` (`06` §2.1) — the
+    // director rolls the chance without consulting the flag, so the gate is here.
+    // The promotion draw was already consumed by the director either way.
+    const requestedId = requests.archetypeIds[i] as EnemyDefId;
+    const selected = ELITE_ROW_BY_PROMOTION[requests.promotions[i] as number];
+    const guaranteed =
+      selected !== undefined && (selected.def.id as string) === (requestedId as string);
+    const archetypeId = guaranteed ? selected.def.baseArchetypeId : requestedId;
     const archetype = archetypeRowFor(archetypeId);
     if (archetype === undefined) {
       scratch.refusedUnknownArchetype += 1;
       continue;
     }
+    const elite = guaranteed || archetype.elitePromotable ? selected : undefined;
+    const eliteIndex = elite === undefined ? NOT_ELITE : elite.index;
+    const maxHealth =
+      elite === undefined ? archetype.maxHealth : eliteMaxHealth(elite.def, archetype.maxHealth);
+    const moveSpeed =
+      elite === undefined ? archetype.moveSpeed : eliteMoveSpeed(elite.def, archetype.moveSpeed);
+    if (elite !== undefined) scratch.elitesThisTick += 1;
 
     // `R-16.7`: the one allocator. The handle's slot index keys every per-entity
     // store, and its generation travels with the handle so a stale handle can
@@ -510,11 +579,15 @@ export function drainSpawnRequests(
     const slot = idx(handle);
 
     const enemyRow = scratch.enemyRow;
-    enemyRow.archetypeId = archetype.code;
+    enemyRow.archetypeId = encodeArchetypeCode(archetype.code, eliteIndex);
     enemyRow.faction = ENEMY_FACTION_HOSTILE;
     enemyRow.spawnAnchorIdx = requests.usedAnchor[i] === true ? 1 : 0;
-    enemyRow.tier = archetype.tier;
+    enemyRow.tier = elite === undefined ? archetype.tier : ENEMY_TIER_CODES[elite.def.tier];
     enemyStore.set(slot, enemyRow);
+
+    // `02` §4.4's `Velocity` row: a spawn starts at rest, and the movement system
+    // carries the integrated velocity from here on (`R-11.8`).
+    velocityStore?.set(slot, scratch.velocityRow);
 
     if (healthStore !== undefined) {
       // A new enemy starts at full health. `R-11.6`'s per-spawn scaling is not
@@ -526,8 +599,8 @@ export function drainSpawnRequests(
       // this writes through the component's single mutation surface rather than
       // reaching into its internals.
       const record = healthStore.recordFor(handle);
-      record.maxHealth = archetype.maxHealth;
-      record.health = archetype.maxHealth;
+      record.maxHealth = maxHealth;
+      record.health = maxHealth;
     }
 
     // --- Step 4: the `Transform` row, at the request's own
@@ -576,7 +649,7 @@ export function drainSpawnRequests(
         handle,
         requests.xs[i] as number,
         requests.zs[i] as number,
-        archetype.moveSpeed,
+        moveSpeed,
         factory,
         scratch.spawnCtx,
       );
@@ -590,7 +663,7 @@ export function drainSpawnRequests(
         handle,
         requests.xs[i] as number,
         requests.zs[i] as number,
-        archetype.moveSpeed,
+        moveSpeed,
         undefined,
         undefined,
       );

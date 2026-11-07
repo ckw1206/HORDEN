@@ -72,7 +72,13 @@ import type { EntityHandle } from "@/core/ecs";
 import { ARCHETYPE_STATS, ENEMY_DEFS } from "@/content/enemies";
 import type { EnemyAttack, EnemyDef } from "@/content/enemies";
 import type { Sim } from "../bootstrap";
-import { isActive, type HealthRecord } from "../combat";
+import {
+  baseArchetypeCode,
+  eliteDamage,
+  eliteDefForArchetypeCode,
+  isActive,
+  type HealthRecord,
+} from "../combat";
 import { secondsToTicks, type EnemyAiRecord } from "./enemy-ai-core";
 import { aiRecordsFor, behaviourInstancesFor } from "./enemy-movement-system";
 import { attackResolverFor, tryBeginAttack } from "./enemy-attack-executor";
@@ -251,8 +257,13 @@ function runEnemyAttacks(sim: Sim): void {
       continue;
     }
 
-    const row = ATTACK_ROWS[archetypeCodeOf(sim, slot)];
+    // An elite's column is a composite code (`sim/combat/elite-codes`): the attack
+    // row is its base archetype's, and the per-hit damage is the elite's (`R-11.18`).
+    const code = archetypeCodeOf(sim, slot);
+    const row = ATTACK_ROWS[baseArchetypeCode(code)];
     if (row === undefined || row.attack === null) continue;
+    const elite = eliteDefForArchetypeCode(code);
+    const damage = elite === undefined ? row.damage : eliteDamage(elite, row.damage);
     // No behaviour instance means the module that authors the attack request is
     // absent, so there is nothing to gate. See step 1's note.
     if (instances[slot] === undefined) continue;
@@ -265,7 +276,7 @@ function runEnemyAttacks(sim: Sim): void {
 
     // --- `06` §5.1 step 3: the active frame. --------------------------------
     if (record.windupTicksLeft === 1) {
-      resolveActiveFrame(sim, record, row, target);
+      resolveActiveFrame(sim, record, row, damage, target);
       continue;
     }
 
@@ -307,6 +318,7 @@ function resolveActiveFrame(
   sim: Sim,
   record: EnemyAiRecord,
   row: AttackRow,
+  damage: number,
   target: EntityHandle,
 ): void {
   const attack = row.attack;
@@ -326,7 +338,7 @@ function resolveActiveFrame(
     // projectile. Damage and element come from the archetype's own `R-11.2` row,
     // read at module load — never re-derived here, so the pipeline's `R-6`
     // multipliers remain the only damage arithmetic in the tree.
-    resolve(sim.world, record.handle, target, row.damage, row.element);
+    resolve(sim.world, record.handle, target, damage, row.element);
   }
 
   // Back to the engaged state so the next interval can re-gate (`R-11.9`

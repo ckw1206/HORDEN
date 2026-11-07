@@ -43,6 +43,14 @@ export interface EliteDef {
   readonly id: EnemyDefId;
   /** The original-IP, player-visible name (`06` §2.1). */
   readonly displayName: string;
+  /**
+   * The base archetype this elite composes onto when it is spawned **without** a
+   * drawn base — the elite wave's guaranteed spawn (`R-1.7`), whose request names
+   * the elite itself — and the archetype a fixed elite takes its behaviour from
+   * (`R-11.3`: base archetype behaviour + exactly one modifier). A randomly
+   * promoted spawn composes onto the archetype it was drawn as instead.
+   */
+  readonly baseArchetypeId: EnemyDefId;
   /** The `R-9.1` tier row this elite scores against; `"elite"` for both MVP elites. */
   readonly tier: EnemyTier;
 

@@ -252,11 +252,11 @@ function thinkEnemy(
     }
 
     const velocity = velocityStoreOf(world);
-    const row = velocity?.get(idx(record.handle));
+    const slot = idx(record.handle);
     const input: BehaviourInput = {
       tick: world.tick,
       selfPos: { x: selfX, y: 0, z: selfZ },
-      selfVel: { x: row?.["x"] ?? 0, y: 0, z: row?.["z"] ?? 0 },
+      selfVel: { x: velocity?.vxOf(slot) ?? 0, y: 0, z: velocity?.vzOf(slot) ?? 0 },
       selfFacing: record.intent.facing,
       playerPos,
       playerAlive,
@@ -325,7 +325,7 @@ function applyMovement(
   selfZ: number,
   neighbours: Neighbour[],
   transform: StoreView,
-  velocity: StoreView | undefined,
+  velocity: VelocityView | undefined,
   index: number,
 ): void {
   const desired = motionIntentXZ(record);
@@ -347,14 +347,17 @@ function applyMovement(
 
   const result = steer(scratchSteerInput, scratchSeparation);
 
-  const velRow = velocity?.get(index);
-  const currentVX = velRow?.["x"] ?? 0;
-  const currentVZ = velRow?.["z"] ?? 0;
+  // The velocity carried from the previous tick (`Velocity` store, `02` §7.4.1:
+  // "integrated into `Transform` on the next tick"). A slot with no row reads 0.
+  const currentVX = velocity?.vxOf(index) ?? 0;
+  const currentVZ = velocity?.vzOf(index) ?? 0;
 
   // `R-11.8`'s integrator: accelerate toward the target by at most
-  // `ENEMY_ACCEL_MPSS × dt`, every tick, branch-free.
-  let nextVX = integrateAxis(currentVX, result.velX, DT_S);
-  let nextVZ = integrateAxis(currentVZ, result.velZ, DT_S);
+  // `ENEMY_ACCEL_MPSS × dt`, every tick, branch-free. The target is capped at
+  // `moveSpeed` by `steer`, so the carried velocity converges on the archetype's
+  // speed and never exceeds it.
+  const nextVX = integrateAxis(currentVX, result.velX, DT_S);
+  const nextVZ = integrateAxis(currentVZ, result.velZ, DT_S);
 
   // `06` §4.5's unstick is measured against the **desired** magnitude: an enemy
   // that was told to move and did not is stuck, while one standing still on
@@ -378,10 +381,12 @@ function applyMovement(
   }
 
   // `06` §4.5's nudge is a velocity contribution, added after integration so it
-  // is not smoothed away by the accelerator.
+  // is not smoothed away by the accelerator. It moves the position this tick but is
+  // not carried: the stored velocity is the integrated one, so a nudge cannot
+  // accumulate across ticks.
   unstickVelocity(record.unstick, scratchNudge);
-  nextVX += scratchNudge.x;
-  nextVZ += scratchNudge.z;
+  const stepVX = nextVX + scratchNudge.x;
+  const stepVZ = nextVZ + scratchNudge.z;
 
   // **The write must go through the store, not through the row `get()` returned.**
   // `SoAStore.get()` builds a fresh copy on every call (`ecs/stores.ts`), so the
@@ -392,18 +397,16 @@ function applyMovement(
   // (`stuckSinceTick = 72`) while `nearestEnemyDist` stayed frozen at 18.05 m
   // between ticks 2,000 and 12,000. `moveTo`/`setFacing` are the store's own
   // `set`-back write path, which is the only way a write reaches a column.
-  transform.moveTo?.(index, selfX + nextVX * DT_S, selfZ + nextVZ * DT_S);
+  transform.moveTo?.(index, selfX + stepVX * DT_S, selfZ + stepVZ * DT_S);
   // `R-11.7`'s aggro state is mirrored onto the transform row for the renderer's
   // read-only snapshot. This is a *write of state the sim owns*, never a behaviour
   // module writing a transform (06.3.1): the module's output was the intent
   // consumed above.
   transform.setFacing?.(index, record.intent.facing.x, record.intent.facing.z);
 
-  if (velRow !== undefined) {
-    // Same copy-vs-live hazard: `VelStore.set` is the write path, so the row
-    // `get()` returned is a destination to copy from, never one to mutate.
-    velocity?.set?.(index, { x: nextVX, z: nextVZ });
-  }
+  // Carry the integrated velocity to the next tick. `setXZ` writes the two
+  // columns through the store (same copy-vs-live hazard as the transform write).
+  velocity?.setXZ(index, nextVX, nextVZ);
 }
 
 // ---------------------------------------------------------------------------
@@ -429,8 +432,16 @@ interface StoreView {
   moveTo?(index: number, x: number, z: number): void;
   /** Write the `R-11.7` intent facing mirror back through the store. */
   setFacing?(index: number, facingX: number, facingZ: number): void;
-  /** Write a velocity row back through the store. */
-  set?(index: number, row: Record<string, number>): void;
+}
+
+/**
+ * The `Velocity` store view (`02` §4.4). Reads and writes go through the store's
+ * own allocation-free accessors; a slot with no row reads `0` and ignores a write.
+ */
+interface VelocityView {
+  vxOf(index: number): number;
+  vzOf(index: number): number;
+  setXZ(index: number, vx: number, vz: number): void;
 }
 
 function transformStoreOf(world: object): StoreView | undefined {
@@ -474,10 +485,10 @@ function rebuildSpatialHash(world: object): void {
   });
 }
 
-function velocityStoreOf(world: object): StoreView | undefined {
+function velocityStoreOf(world: object): VelocityView | undefined {
   return (world as { stores: { byName: ReadonlyMap<string, unknown> } }).stores.byName.get(
     "Velocity",
-  ) as StoreView | undefined;
+  ) as VelocityView | undefined;
 }
 
 /** The `Health` store view the activity gate needs (`R-7.6`). */

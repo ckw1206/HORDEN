@@ -71,9 +71,11 @@ export const STORE_ROW_SITES = {
       "(store-row-coverage)",
   },
   Velocity: {
-    verdict: "exception",
+    verdict: "typed",
     description: "02 §4.4 Velocity row (vx, vy, vz, grounded)",
-    detail: "no VelocityRow interface exists at M3 (store not built)",
+    detail:
+      "VelocityRow's four columns are proven fully hashed against HASHED_FIELDS.Velocity " +
+      "by VELOCITY_ROW_FULLY_HASHED (store-row-coverage)",
   },
   Health: {
     verdict: "typed",
