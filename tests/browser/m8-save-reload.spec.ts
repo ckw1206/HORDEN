@@ -2007,17 +2007,17 @@ test.describe("[M8] save and reload (14 §8's scenario, §15.5's M8 row)", () =>
    * The gate's other direction: the lab must be **absent** where it is not
    * asked for. Two things depend on this. `14` §15.4's vacuity requirement — a
    * spec that passes when its surface is missing is asserting nothing — and the
-   * M0 boundary, which requires the shipping `/` route to hold no interactive
-   * control at all (`m0-canvas.assert.ts`'s `FORBIDDEN_UI_SELECTORS` includes
-   * `button`). A save lab that mounted unconditionally would break that
-   * milestone's gate from inside this one, so the gate is asserted, not hoped
-   * for (`AGENTS.md` §6: test both directions).
+   * shipping `/` route, which shows the Start screen and nothing of a lab. A save
+   * lab that mounted unconditionally would put a test surface in front of the
+   * player, so the gate is asserted, not hoped for (`AGENTS.md` §6: test both
+   * directions).
    */
   test("@M8 gate control: the lab and the test API exist only behind ?save=1", async ({ page }) => {
     // Direction 1: the shipping route publishes nothing and mounts nothing.
     await page.goto("/");
     await expect(page.locator("[data-save-lab]")).toHaveCount(0);
-    await expect(page.locator("button")).toHaveCount(0);
+    // The shipping route is the player's Start screen, not a lab surface.
+    await expect(page.getByTestId("start-screen")).toBeVisible();
     const bare = await page.evaluate(() =>
       typeof (window as unknown as { __horden?: unknown }).__horden !== "undefined"
         ? "published"

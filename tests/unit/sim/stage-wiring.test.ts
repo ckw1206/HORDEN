@@ -674,6 +674,9 @@ describe("fix 5 (S1-F1) — the R-1.11(a) victory is offered, not forced", () =>
     // boss dead. Both halves of the victory conjunction are then true at tick 1.
     world.stage.regionId = "region_rootheart_sanctum";
     world.stage.state = "FINAL_REGION";
+    // Region 3's `playerStart` (D-271, R-13.6) is where the final boss anchors its spawn.
+    world.progression.playerX = -36;
+    world.progression.playerZ = 0;
     const finalBoss = BOSS_DEFS.find((def) => def.isFinal);
     if (finalBoss === undefined) throw new Error("fixture lost the final boss record");
     const bossHandle = world.handles.alloc();

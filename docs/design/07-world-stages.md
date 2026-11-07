@@ -131,6 +131,7 @@ interface PlatformDef {
   id: string;
   aabb: Bounds & { minY: number; maxY: number };  // walkable top at maxY (R-2.5)
   isRamp: boolean;                                 // true => walkable slope, not a jump target
+  riseAxis?: "+x" | "-x" | "+z" | "-z";             // required on a ramp, absent on a flat platform (R-2.5): the ramp is at minY on the opposite edge and at maxY on this one (DECISIONS.md D-133)
   enemyReachable: boolean;                         // see §5.4
 }
 

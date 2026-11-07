@@ -262,7 +262,7 @@ upgradeTrack: L2 dmg×1.15 · L3 projectileCount+1 · L4 critChance+0.05 · L5 d
 |---|---|---|---|---|---|
 | `pyre_cataclysm` | `emberling` | Fire | `aoe_burst` | circle r=10, `multiHitTicks=3` | 3 spaced Fire waves, each applies Burn; boss CC immunity per R-12.10 declared |
 | `bulwark_tide` | `aquafin` | Water | `aura` | sphere r=5, `areaDurationS=4` | self defensive state: grants shield + slow aura around player for 4 s |
-| `verdant_maw` | `thornback` | Earth | `summon` | — | summons a guardian entity that taunts and cleaves for its lifetime |
+| `verdant_maw` | `thornback` | Earth | `summon` | — | summons a guardian entity that taunts and cleaves for its lifetime (the taunt is not built, `DECISIONS.md` D-273, D-280) |
 
 All three use `trigger:"manual"`, `ultimateCooldownS` (R-5.15 reference value), are blocked while `FROZEN`/`STUNNED`/in `BOSS_INTRO`/`LEVEL_UP`/`PAUSED` (R-5.15), and occupy the single ultimate slot (R-5.1). Their effects are content; §1 keeps them data-only.
 

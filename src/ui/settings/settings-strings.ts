@@ -17,7 +17,7 @@ export const SETTINGS_STRINGS = {
   uiScale: "UI scale",
   screenShake: "Screen shake",
   screenShakeHelp:
-    "Saved together with Reduced motion: after a reload, both are on or both are off.",
+    "Shares one saved setting with Reduced motion: after a reload, Screen shake is on only if Reduced motion is off.",
   reducedMotion: "Reduced motion",
   reducedMotionHelp: "Rendering changes now; the boss intro length applies at the next run start.",
   difficulty: "Difficulty",

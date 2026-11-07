@@ -142,7 +142,9 @@ describe("bulwark_tide — Aquafin (R-5.15, R-8.x)", () => {
 
 describe("verdant_maw — Thornback (R-5.16)", () => {
   it("summons a guardian that lives summon.lifetimeS and then expires", () => {
-    const h = newHarness();
+    // The guardian cleaves (D-273), so it kills the harness's wave enemies and the resulting
+    // level-ups would pause the sim and freeze the summon's lifetime; `true` answers them.
+    const h = newHarness(undefined, true);
     equip(h.sim, [], verdantMaw);
     h.step(10, pressAt([3]));
     expect(used(h.drainEvents(), "verdant_maw")).toBe(1);

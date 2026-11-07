@@ -4,10 +4,11 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   assertCanvasPainted,
-  assertNoGameSurface,
+  assertStartScreen,
   assertNoErrors,
   collectErrors,
 } from "./m0-canvas.assert";
+import { beginRun } from "./p2-flow";
 
 /**
  * `[M0]` — the boot row of 14-testing.md §15.5 (15-roadmap.md §5 M0): the page mounts one
@@ -27,17 +28,18 @@ import {
 const ARTIFACTS = resolve(dirname(fileURLToPath(import.meta.url)), "../../artifacts/browser");
 
 test.describe("[M0] boot", () => {
-  test("@M0 the page mounts a painted WebGL2 canvas and no menu, dialog or control", async ({
+  test("@M0 the page opens on the Start screen, and beginning a run mounts a painted WebGL2 canvas", async ({
     page,
   }) => {
     const diagnostics = collectErrors(page);
     await page.goto("/");
+    await assertStartScreen(page);
+    await beginRun(page);
 
     // Assert before capturing: 14 §15.5 requires the screenshot be taken after
     // the webgl2 context assertion resolves, so a failed context is never
     // evidenced by a PNG that looks fine.
     await assertCanvasPainted(page);
-    await assertNoGameSurface(page);
 
     mkdirSync(ARTIFACTS, { recursive: true });
 

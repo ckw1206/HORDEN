@@ -6,6 +6,7 @@ import { ABILITY_DEFS } from "@/content/abilities";
 import { UPGRADE_DEFS } from "@/content/upgrades";
 import { deliveryKindIsImplemented } from "@/sim/abilities";
 import { assertNoErrors, collectErrors } from "./m0-canvas.assert";
+import { beginRun } from "./p2-flow";
 import { decodePngStats } from "./png-decode";
 import { kindsDrawn, liveInstances, installProbe, readPositions, readProbe } from "./p15-probe";
 import { calibrateAxes, fleeUntil, framedDemons, someDemonMoved, type KeyAxes } from "./p15-bot";
@@ -85,7 +86,7 @@ async function open(page: Page, options: { waitForGame?: boolean } = {}): Promis
   });
   await page.goto("/");
   if (options.waitForGame === false) return;
-  await expect(page.getByTestId("hud")).toBeVisible();
+  await beginRun(page);
   await page.locator("[data-game-host]").focus();
 }
 

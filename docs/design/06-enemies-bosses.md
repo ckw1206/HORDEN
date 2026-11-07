@@ -764,6 +764,10 @@ Each move's `abilityRef` names one record in `content/bosses/moves.ts`; `sim/bos
 
 Rootbeast's slam cooldown is 9.0 / 9.0 / 8.0 s in phases 1 / 2 / 3. Its rootquake and the Archfiend's heartburst carry no `slamZone` hook: their own circle is their damage. The Archfiend hosts `slamZone` beside `bossRift`, so its phase 2 `onEnter` hazard (R-12.4) exists (R-12.14).
 
+### 11.2 Boss movement (`DECISIONS.md` D-272)
+
+A boss walks only while `ACTIVE` and not mid-attack (`sim/boss/boss-movement`). Its speed is the record's `moveSpeedMps` times `enrageSpeedMult` (R-12.7); it stops at the smallest `maxRangeM` among the current phase's moves. Each tick's step is swept per axis against the region's solids and clamped to the arena by the boss's capsule radius, so it slides along what blocks it; when a straight step is mostly blocked it counts the 0.25 m probe steps round the face on each side and walks toward the shorter side (a tie goes left). There is no pathfinding (R-11.4) and no stored movement state. A player standing where the gap is narrower than the boss's capsule (R-2.7) cannot be walked up to; the boss's ground moves still reach there.
+
 No MVP mini-boss encounter exists — mini-boss is listed in R-11.1 for completeness but **no MVP encounter spawns it** (R-11.19) and it is deferred (§11). Region gates and portal wiring are owned by R-1.8/R-1.9 and `07-world-stages.md`. Survival's periodic bosses are the same two definitions drawn in cycle order (R-1.12) and do not add content.
 
 ---

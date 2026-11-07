@@ -1,5 +1,11 @@
 import { test, expect, type Page } from "@playwright/test";
-import { assertM0Surface, assertNoGameSurface, collectErrors } from "./m0-canvas.assert";
+import {
+  assertM0Surface,
+  assertNoGameSurface,
+  assertStartScreen,
+  collectErrors,
+} from "./m0-canvas.assert";
+import { beginRun } from "./p2-flow";
 
 /**
  * `14-testing.md` §15.4's vacuity controls for the M0 row. §15.4 is explicit
@@ -36,6 +42,10 @@ test.describe("[M0] browser vacuity controls (14 §15.4)", () => {
     await expect(page.locator("canvas")).toHaveCount(0);
     await expect(page.locator("script[src='/src/app/main.tsx']")).toHaveCount(0);
     await expectM0SurfaceAbsent(page, true);
+    await expect(
+      assertStartScreen(page),
+      "the Start-screen assertion must FAIL on an empty document",
+    ).rejects.toThrow();
   });
 
   test("@M0 boot control: the M0 assertions fail once the canvas is deleted", async ({ page }) => {
@@ -45,6 +55,7 @@ test.describe("[M0] browser vacuity controls (14 §15.4)", () => {
     // control deletes that instead — the point is to delete the asserted
     // surface, not a particular element name.
     await page.goto("/");
+    await beginRun(page);
     await expect(page.locator("canvas")).toHaveCount(1);
     await page.evaluate(() => {
       document.querySelector("canvas")?.remove();
@@ -59,6 +70,7 @@ test.describe("[M0] browser vacuity controls (14 §15.4)", () => {
     // A spec that only checked "a canvas exists" would pass here, which is the vacuity
     // this control exists to catch; the painted-centre check must reject it.
     await page.goto("/");
+    await beginRun(page);
     await expect(page.locator("canvas")).toHaveCount(1);
     await page.evaluate(() => {
       const original = document.querySelector("canvas");
@@ -72,12 +84,17 @@ test.describe("[M0] browser vacuity controls (14 §15.4)", () => {
     await expectM0SurfaceAbsent(page, true);
   });
 
-  test("@M0 no-game-surface control: an injected HUD is detected", async ({ page }) => {
-    // Guard for `assertNoGameSurface` itself: M0's "nothing else" requirement
-    // (15 §5 M0) is only enforced if the check genuinely finds game UI. Inject
-    // the smallest HUD (a labelled region) and an interactive control, and
-    // require the check to reject on each.
+  test("@M0 no-game-surface control: an injected HUD or control is detected on a bare page", async ({
+    page,
+  }) => {
+    // Guard for `assertNoGameSurface` itself: it is only a check if it finds game UI. On a
+    // bare document it must PASS (the good direction), then reject once a HUD is injected, and
+    // reject again for a control.
+    await page.route("**/", (route) => {
+      void route.fulfill({ contentType: "text/html", body: "<!doctype html><title></title>" });
+    });
     await page.goto("/");
+    await assertNoGameSurface(page);
     await page.evaluate(() => {
       const hud = document.createElement("div");
       hud.setAttribute("data-hud", "");

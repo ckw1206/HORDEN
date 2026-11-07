@@ -16,11 +16,9 @@ import { decodePngStats } from "./png-decode";
  */
 
 /**
- * Selectors that must be absent when the page has just booted. The page is the game now, so
- * the in-run HUD (`data-testid="hud"`, no controls) is expected; what a freshly booted run
- * must not show is a menu, a dialog (the level-up and results overlays and the pause notice
- * are all dialogs), or any control a visitor could operate. The game host is focusable, so
- * `[tabindex]` is not in the list.
+ * Selectors that identify game UI: a HUD, a menu, a dialog or any control a visitor could
+ * operate. A page that is only a bare canvas (an empty document the check is proven against)
+ * must show none of them. The game host is focusable, so `[tabindex]` is not in the list.
  */
 const FORBIDDEN_UI_SELECTORS = [
   // Any menu region, however labelled.
@@ -120,13 +118,19 @@ async function assertCentrePainted(page: Page): Promise<void> {
   ).toBeGreaterThan(3);
 }
 
-/** Asserts a freshly booted page shows no menu, dialog or interactive control. */
+/** Asserts the page shows no HUD, menu, dialog or interactive control: a bare canvas page. */
 export async function assertNoGameSurface(page: Page): Promise<void> {
   const forbidden = page.locator(FORBIDDEN_UI_SELECTORS);
-  await expect(
-    forbidden,
-    "a freshly booted run must show no menu, dialog or control (the HUD is read-only)",
-  ).toHaveCount(0);
+  await expect(forbidden, "a bare page must show no HUD, menu, dialog or control").toHaveCount(0);
+}
+
+/**
+ * Asserts a freshly loaded page shows the Start screen and holds no canvas: no WebGL context
+ * exists until the player begins a run (`08` §3.2).
+ */
+export async function assertStartScreen(page: Page): Promise<void> {
+  await expect(page.getByTestId("start-screen"), "the Start screen is first").toBeVisible();
+  await expect(page.locator("canvas"), "no canvas exists before a run begins").toHaveCount(0);
 }
 
 /** Asserts the run produced no `error`-level console message and no `pageerror`. */
@@ -138,12 +142,12 @@ export function assertNoErrors(diagnostics: PageDiagnostics): void {
 }
 
 /**
- * Runs every M0 observation against an already-loaded page. The milestone spec
+ * Runs every M0 observation against a page whose run has begun. The milestone spec
  * and the blank-page/boot controls both call this, so a control's failure is a
  * failure of the real assertions.
  */
 export async function assertM0Surface(page: Page, diagnostics: PageDiagnostics): Promise<void> {
   await assertCanvasPainted(page);
-  await assertNoGameSurface(page);
+  await expect(page.getByTestId("hud"), "the run's HUD is on screen").toBeVisible();
   assertNoErrors(diagnostics);
 }

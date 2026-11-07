@@ -85,8 +85,11 @@ function observe(h: SimHarness, ticks: number): Observed {
     levelReached: 0,
     offersOpened: 0,
   };
+  /** Whole-shard XP amounts seen on ticks with no death (R-19.7 Star Fall shards). */
+  const shardAmounts: number[] = [];
   for (let t = 0; t < ticks; t += 1) {
     const orbsBefore = orbXp(h);
+    let tickExpectedXp = 0;
     const awardedBefore = out.awardedXp;
     h.step(1);
     const events: GameEvent[] = h.drainEvents();
@@ -108,7 +111,9 @@ function observe(h: SimHarness, ticks: number): Observed {
         // R-9.1 and R-19.7: the active round event's XP multiplier (1.0 unless Demon Surge is
         // running) scales the orbs at spawn; the drop happens on the death tick.
         const eventMult = h.sim.world.round.eventXpMult;
-        out.expectedXp += xpValue * def.drops.xpOrbCount * regionMult * eventMult;
+        const deathXp = xpValue * def.drops.xpOrbCount * regionMult * eventMult;
+        out.expectedXp += deathXp;
+        tickExpectedXp += deathXp;
         // `R-9.3`: every MVP record's `essenceDropChance` is 1.0, so each kill banks.
         out.expectedEssence += essenceValue;
       } else if (e.kind === "XpAwarded") {
@@ -121,8 +126,16 @@ function observe(h: SimHarness, ticks: number): Observed {
     }
     // XP spawned this tick = change in ground XP + XP collected this tick. A tick with no
     // enemy death can only have spawned it from a round event (R-19.7), never a kill (R-9.1).
+    // A shard can also land on a tick that has a death: then the surplus over the deaths'
+    // declared XP counts as shard XP only when it equals a whole shard seen on a death-free
+    // tick, so a kill that drops the wrong amount still fails the XP equation below.
+    const spawned = orbXp(h) - orbsBefore + (out.awardedXp - awardedBefore);
     if (!killThisTick) {
-      out.eventXp += orbXp(h) - orbsBefore + (out.awardedXp - awardedBefore);
+      out.eventXp += spawned;
+      if (spawned > 0) shardAmounts.push(spawned);
+    } else {
+      const surplus = spawned - tickExpectedXp;
+      if (shardAmounts.some((amount) => Math.abs(amount - surplus) < 1e-9)) out.eventXp += surplus;
     }
     // LEVEL_UP is a pause the harness answers on its next tick (R-9.8, R-9.10), not an end.
     const phase = h.sim.world.run.phase;

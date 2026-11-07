@@ -754,3 +754,35 @@
 - **Measured** (`tests/harness/play-bot` unchanged, no input override, Normal): seed 1 dies at region 2's gate, tick 22,135, D 5.89, Rootbeast phase 1, three `boss_slam_zone` hits (157 damage); seed 2 dies there at tick 23,343, D 6.03, two slam hits (112); seed 3 reaches region 3 and dies 2,597 ticks into the final fight, tick 35,032, D 10.19, Archfiend phase 1, boss HP 21,337 of 22,172, damage from boss moves 128 (five swipes, two lashes); seed 4 wins at tick 78,753 (final fight 45,075 ticks) without a boss hit; seed 12 wins at tick 66,725 with 5.2 of 100 HP, a final fight of 35,223 ticks and three boss hits (95 damage). Seeds 5 to 11 all die (seed 7 at tick 57,511 in the final fight).
 - **Decision:** `tests/headless/p2-classic-victory.test.ts` plays seed 12, which wins and is hurt by boss moves. No rule is weakened and nothing makes the player invulnerable.
 - **Blocker for the bot:** it holds a ring 11 m from a live boss and has no read on the slam telegraph when it is pinned against a wall; a 100 HP player dies to two or three slams at the gate `D` (`SLAM_ZONE_DAMAGE` times `R-12.11`'s factor, about 60 at D = 6). That is the bot's limit, not a rule's.
+
+## D-280 — The `verdant_maw` taunt stays unbuilt; no player-facing text promises it
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** the guardian cleaves and does not taunt (D-273). The player-facing `description` of `verdant_maw` ("Devours the ground and spits out a thorned guardian.") names no taunt and needs no change; `04` §7.1's table now says the taunt is not built. The taunt is a known gap.
+- **Why:** a taunt redirects enemy target choice in `sim/ai`, and no rule gives its duration or priority. Text that promises it would be fake functionality (`AGENTS.md` §5).
+- **Reversal:** none needed; building the taunt is a later change that also amends `04`.
+
+## D-281 — Stale tests brought to the P2 rules, not loosened
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** `ultimates.test.ts` runs the `verdant_maw` case with `newHarness(seed, true)` (D-273: the cleave kills wave enemies and level-ups would freeze the summon); `stage-wiring.test.ts` places the player at region 3's `playerStart` (-36, 0, 0) before offering the final victory (D-271); the `p1-play` spec looks for `pause-menu` and `pause-resume` instead of `pause-notice`. Every assertion is kept.
+- **Reversal:** none needed.
+
+## D-282 — The screen shake helper text states the one-bit round trip as it is
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** the helper under Screen shake reads "Shares one saved setting with Reduced motion: after a reload, Screen shake is on only if Reduced motion is off." This is D-250's mapping (`reduceMotion = reducedMotion || !screenShake`; on load `screenShake = !reduceMotion`) written for the player.
+- **Reversal:** restore the earlier string only if the mapping changes.
+
+## D-283 — `R-16.5`'s hash-input list names the difficulty setting
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** `01` `R-16.5` gains "the run's difficulty setting (R-11.5)" in its input list, as D-251 folded it into the hash seed. `09` §5.4 and §5.5 now say push-in and boss framing are built (D-170); lock-on and shake are not. `06` §11.2 records boss movement (D-272); `07` §2.4's `PlatformDef` lists `riseAxis` (D-133).
+- **Reversal:** none needed.
+
+## D-284 — `kill-xp-rewards` attributes a Star Fall shard that lands on a death tick
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Measured:** the XP equation read 438 where the records declare 430. The difference is one 8 XP Star Fall shard (`R-19.7`) that spawned on tick 4425, the same tick as a death. Shards spawn every 120 ticks (4185, 4305, 4425, ...); moving the elite heal-globe roll to `STREAM_LOOT` shifted kill timing so that one death now shares a shard tick. The test counted event XP only on ticks with no death. Nothing in the sim was wrong.
+- **Decision:** on a death tick the surplus over the deaths' declared XP counts as shard XP only when it equals a whole shard amount seen on a death-free tick. A kill that drops the wrong amount leaves its surplus in the equation, so the assertion still fails for it.
+- **Reversal:** none needed.

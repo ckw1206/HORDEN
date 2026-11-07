@@ -3,6 +3,7 @@ import { mkdirSync, statSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { assertNoErrors, collectErrors } from "./m0-canvas.assert";
+import { beginRun } from "./p2-flow";
 import { decodePngStats } from "./png-decode";
 import { calibrateAxes, fleeUntil } from "./p15-bot";
 import { ARENA_HALF_EXTENT_M, ENEMY_INSTANCE_CAPACITY } from "@/render/scene";
@@ -206,7 +207,7 @@ async function playUntil(
 async function open(page: Page): Promise<void> {
   await page.addInitScript(installProbes, { seed: PINNED_SEED, enemyFloats: ENEMY_BUFFER_FLOATS });
   await page.goto("/");
-  await expect(page.getByTestId("hud")).toBeVisible();
+  await beginRun(page);
   // Keys go to the focused game host (the input service listens there).
   await page.locator("[data-game-host]").focus();
   // The renderer has drawn: it uploaded the player's matrix at least once.
@@ -358,7 +359,7 @@ test.describe("[P1] first playable, production build", () => {
       Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
       document.dispatchEvent(new Event("visibilitychange"));
     });
-    await expect(page.getByTestId("pause-notice")).toBeVisible();
+    await expect(page.getByTestId("pause-menu")).toBeVisible();
     await page.waitForTimeout(500);
 
     const frozenHud = await hud(page);
@@ -381,7 +382,7 @@ test.describe("[P1] first playable, production build", () => {
       document.dispatchEvent(new Event("visibilitychange"));
     });
     await page.getByTestId("pause-resume").click();
-    await expect(page.getByTestId("pause-notice")).toHaveCount(0);
+    await expect(page.getByTestId("pause-menu")).toHaveCount(0);
     await expect
       .poll(async () => (await hud(page)).timer, { timeout: 10_000 })
       .not.toBe(frozenHud.timer);
