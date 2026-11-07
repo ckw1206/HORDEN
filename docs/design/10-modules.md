@@ -88,6 +88,7 @@ src/
     time/             tick/time helpers
   content/     L1
     abilities/ upgrades/ evolutions/ enemies/(+elites/) bosses/ hazards/ player/ balance/
+    events/           (P1.5) RoundEventDef records and their index (11 §5.21)
     maps/verdant_wilds/   region data
     keys/             closed key unions (behaviour, status, effect kinds)
     registry/         ContentRegistry, resolver, validation (load-time schema checks)
@@ -104,6 +105,7 @@ src/
     progression/      XP curve, level-up FSM, loadout, RunResult
     ai/ (+behaviours/)           enemy behaviours
     spawn/            spawn director, wave controller, caps, elite promotion
+    round/            (P1.5) RoundSystem, round state, event-effect registry and effects (R-19)
     boss/             boss FSM, moves, arena mechanics, rewards
     stage/            stage FSM, portal, transitions, final-boss gate
     session/          session FSM, run termination
@@ -117,7 +119,8 @@ src/
     (planned) input, audio, assets, settings
   render/      L4
     game/             interim raw-WebGL2 game renderer, camera, interpolation, palette
-    scene/            canvas host
+    scene/            canvas host; (P1.5) toon material, outline pass, sky, ground, and the mesh-kind registry that consumes models/
+    models/           (P1.5) procedural model recipes, the geometry builder and the model registry (09 §11.11, 16 §12)
     harness/          lab renderer/driver used by the dev labs
     (planned) three.js scene, actors, effects, telegraphs, audio playback
   ui/          L5
@@ -136,6 +139,7 @@ Tests live outside `src/` except co-located unit tests; layout is `14-testing.md
 | Planned module | Layer | Built when |
 |---|---|---|
 | `ui/store`, `ui/sim-bridge`, `ui/hud`, `ui/overlays`, `ui/hub` (React + Zustand) | L5 | first-playable milestone |
+| `sim/round`, `content/events`, `render/models` | L2, L1, L4 | P1.5 (`15` §12) |
 | `render/camera`, `render/actors`, `render/effects` on three.js | L4 | first-playable milestone |
 | `services/input`, `services/settings` | L3 | first-playable milestone |
 | `services/audio`, `services/assets` | L3 | when presentation needs them |
@@ -480,8 +484,11 @@ The canonical list of every registry in the codebase. A **registry** is a data s
 | R15 | **Audio cues** (L3/L4) | `src/services/audio/cues.ts` _(planned)_ | `EventKind` / cue key | cue descriptor | `render/audio`, `services/audio` | Add one entry; **presentation only**. |
 | R16 | **Meta upgrades** | `src/content/meta/upgrades/index.ts` _(planned)_ | `MetaUpgradeId` | `MetaUpgradeDef` | `services/save/meta.ts`, `sim/progression/derived-stats.ts` | Create the def, add one line. (§7.9) |
 | R17 | **Unlocks** | `src/content/meta/unlocks/index.ts` _(planned)_ | `UnlockId` | `UnlockDef` | `services/save/unlocks.ts` | Create the def, add one line. |
+| R18 | **Round-event effects** | `src/sim/round/effects/registry.ts` _(P1.5)_ | `RoundEventEffectKey` (from `content/keys`) | `RoundEventEffect` — `{ start, tick, end }` | `sim/systems/round-system.ts` | Create the effect file, add one line, add the key to `content/keys`. |
+| R19 | **Round-event definitions** | `src/content/events/index.ts` _(P1.5)_ | `RoundEventId` | `RoundEventDef` | `sim/round/event-draw.ts` | Create the def file, add one line. (R-19.5) |
+| R20 | **Model recipes** (L4) | `src/render/models/registry.ts` _(P1.5)_ | `MeshKindId` | `ModelRecipe` | `render/scene` (mesh-kind registry) | Add one recipe file and one line; **presentation only** — never affects sim. |
 
-**Registries R1–R13 and R16–R17 affect gameplay and live below the render boundary. R14–R15 are presentation registries and are inert with respect to the simulation** — adding to them can change what a player *sees* but never what the sim *computes* (this is the concrete meaning of R-2.12).
+**Registries R1–R13, R16–R19 affect gameplay and live below the render boundary. R14–R15 and R20 are presentation registries and are inert with respect to the simulation** — adding to them can change what a player *sees* but never what the sim *computes* (this is the concrete meaning of R-2.12).
 
 ---
 

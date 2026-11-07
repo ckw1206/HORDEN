@@ -133,6 +133,8 @@ itself waits for the milestone that needs it.
 | Tailwind | deferred | decided when menu styling needs it |
 | Audio library | not decided | init brief §14.1 suggests Howler or Web Audio; no audio module exists |
 
+Utilities under `three/examples/jsm/**` ship inside the pinned `three` package and are not a separate dependency (`DECISIONS.md` D-31).
+
 Every dependency is pinned to an exact version in `package.json` and `pnpm-lock.yaml`. No alpha
 or experimental versions (init brief §14.1). Choosing or pinning a dependency requires research
 (`AGENTS.md` §10).
@@ -202,6 +204,7 @@ built), not numbers.
   headroom with that in mind (`13` §15a). The backend (login, session servers, one container per
   service under compose) is designed post-MVP only (`17`) and not built.
 - **i18n layer:** the owner chose to design it; it has no owning document yet (Q-10).
+- **Look and the round loop** (P1.5): real models in an original bright anime-inspired fantasy-MMO style, demons that grow in number and strength each round, a random event with a reward or buff each round, and a pick-one reward after each round (`09` §10.7–§11.11, `16` §12, `01` §19, `15` §12; `DECISIONS.md` D-30–D-33). The owner left the design calls to the coordinator, overriding the init brief's scope ceiling for these items only.
 - **Research before deciding** (`AGENTS.md` §10); **push at milestone completion** (§6.6).
 
 **Not requested, so not built:** monetisation or stores, an accounts backend in the MVP, gamepad,

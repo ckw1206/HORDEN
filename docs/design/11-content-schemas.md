@@ -5,7 +5,7 @@
 **Depends on:** `DESIGN-CHARTER.md` (binding — §2.1 units/time, §2.3 layer model, §2.4 extensibility, §2.6 test seams), `01-core-rules.md` (every number; cited by ID, never restated), `02-simulation.md` (§2.3 `ContentRegistry` DI seam, §7.2 content-version seed, §10.2 fixture content), `03-combat.md` (status and modifier semantics), `04-abilities-upgrades.md` (§2 ability model, §4 behaviour registry, §7 upgrade model, §9 evolution recipe), `05-progression-meta.md` (§9 permanent upgrade, §10 unlock), `06-enemies-bosses.md` (§2 enemy, §6 elite, §7 spawn director, §8 wave, §9–10 boss + phase script), `07-world-stages.md` (§2 map/region, §3 arena authority split, §6 hazard), and `docs/horden_spec_and_development_plan_init.md` v1.1 (§17 data-driven content, §20 MVP ceiling).
 **Rule IDs owned:** none. Every number belongs to `01-core-rules.md` and is cited by ID. This document owns the *wire format*, the *validator*, the *registry*, and the *versioning* of content data.
 
-Contents: §1 purpose · §2 the load-time contract · §3 schema authoring approach and file layout · §4 cross-cutting conventions · §5 the content types (21) · §6 the content registry · §7 content versioning and migration · §8 validation failure policy · §9 balance values separate from logic · §10 authoring workflow · §11 traceability · §12 what this document does not own · `## Deferred (needs a decision)`.
+Contents: §1 purpose · §2 the load-time contract · §3 schema authoring approach and file layout · §4 cross-cutting conventions · §5 the content types (22) · §6 the content registry · §7 content versioning and migration · §8 validation failure policy · §9 balance values separate from logic · §10 authoring workflow · §11 traceability · §12 what this document does not own · `## Deferred (needs a decision)`.
 
 ---
 
@@ -74,7 +74,7 @@ src/content/
 │   ├── validate.ts              # the shared ValidatorOf<T> contract + error types (§3.3)
 │   ├── refs.ts                  # cross-reference resolver (§6.3)
 │   └── profile.ts               # scene/arena precondition checks (§2.4 row 3)
-└── <type>/                      # one dir per content type (21 total)
+└── <type>/                      # one dir per content type (22 total)
     ├── types.ts                 # the TypeScript interface(s) — SOURCE OF TRUTH
     ├── schema.ts                # validate<Type>(record, path): Result — the runtime validator
     ├── index.ts                 # barrel: re-exports types + validator (the module's public surface)
@@ -687,7 +687,7 @@ The record's `behaviours` entries resolve to the behaviour registry (`04` §4.1 
 
 ```ts
 {
-  id: "basic_crawler", displayName: "Groveller", tier: "basic",
+  id: "basic_crawler", displayName: "Gloomimp", tier: "basic",
   presentation: { modelId: "mdl_groveller", scale: 1, hitFlashColor: "#ffffff" },
   stats: {
     maxHealth: 24, damage: 6, moveSpeed: 3.0,
@@ -700,7 +700,7 @@ The record's `behaviours` entries resolve to the behaviour registry (`04` §4.1 
   attack: { kind: "melee", windupS: 0.35, requiresTelegraph: false },
   drops: { xpOrbCount: 1, essenceDropChance: 1.0 },
   xpValue: 3, essenceValue: 1,
-  spawn: { spawnCost: 1, spawnWeight: {}, unlockAtRunTimeS: 0 },
+  spawn: { spawnCost: 1, spawnWeight: {}, unlockAtRunTimeS: 0, unlockRound: 1, directorEligible: true },
   flags: {
     contactDamage: false, selfDetonates: false, elitePromotable: true,
     countsTowardConcurrency: true, isBoss: false, ccImmune: "none",
@@ -708,7 +708,7 @@ The record's `behaviours` entries resolve to the behaviour registry (`04` §4.1 
 }
 ```
 
-**Validation rules that must fail.** A record missing any field `06` §2.1 declares; `stats.maxHealth ≤ 0`; `stats.moveSpeed < 0`; `stats.capsule.radius ≤ 0`; `stats.knockbackResist` outside `[0, 0.9]`; `stats.poise < 0`; an unknown `behaviours[].key` (R-18.16); a `behaviours[]` entry whose `params` fail that module's own schema; `attack.windupS < 0`; `attack.kind="ranged"` without `projectile` (resolved via R-5.8); `attack.kind="detonate"` without `fuseS`/`radius`; `attack` absent while a `pursue_melee`/`rush_detonate` module is present (an attacking module that can never deal damage); `flags.contactDamage` true on a `tier` other than `explosive` (R-3.10); `flags.selfDetonates` true on a `tier` other than `explosive` (R-11.10); `tier` of `"elite"|"guardian"|"finalboss"` on an authored `EnemyDef` (those tiers are produced by §5.8/§5.8a/§5.9, not authored here — the record's `tier` is its **base** tier); an `xpValue`/`essenceValue` pair that disagrees with the R-9.1 row for `tier`; a `spawn.spawnWeight` key that is not an R-11.16 region column.
+**Validation rules that must fail.** A record missing any field `06` §2.1 declares; `stats.maxHealth ≤ 0`; `stats.moveSpeed < 0`; `stats.capsule.radius ≤ 0`; `stats.knockbackResist` outside `[0, 0.9]`; `stats.poise < 0`; an unknown `behaviours[].key` (R-18.16); a `behaviours[]` entry whose `params` fail that module's own schema; `attack.windupS < 0`; `attack.kind="ranged"` without `projectile` (resolved via R-5.8); `attack.kind="detonate"` without `fuseS`/`radius`; `attack` absent while a `pursue_melee`/`rush_detonate` module is present (an attacking module that can never deal damage); `flags.contactDamage` true on a `tier` other than `explosive` (R-3.10); `flags.selfDetonates` true on a `tier` other than `explosive` (R-11.10); `tier` of `"elite"|"guardian"|"finalboss"` on an authored `EnemyDef` (those tiers are produced by §5.8/§5.8a/§5.9, not authored here — the record's `tier` is its **base** tier); an `xpValue`/`essenceValue` pair that disagrees with the R-9.1 row for `tier`; a `spawn.spawnWeight` key that is not an R-11.16 region column; `spawn.unlockRound < 1`, or an `unlockRound` that disagrees with the R-11.23 row for its archetype; `directorEligible: false` on a record that also carries a non-zero R-11.16 weight; `attack.kind = "none"` with `stats.damage ≠ 0`.
 
 **Must resolve.** Every `behaviours[].key` → a registered behaviour module; `drops.lootTableId` → a `DropTable` (§5.14); `attack.projectile` → an `AbilityDef` (§5.2); the enemy id → every reference in `SummonDef.summonEnemyDefId` (§5.2) and every spawn-director pool (§5.12 / `06` §7); `presentation.modelId` → an `ObjectSpec` (§5.18.4).
 
@@ -744,7 +744,7 @@ Two elite **types** exist in the MVP (R-11.1, R-11.20): the promoted kind and th
 ```ts
 {
   id: "elite_alpha" as EliteDefId,
-  displayName: "Alpha Groveller",
+  displayName: "Gloomlord",
   promotionOnly: true,               // never in the R-11.16 spawn-weight table
   statMultiplier: ELITE_STAT_MULT,   // = ELITE_STAT_MULT for promotion (R-11.18)
   poise: 1,                          // R-11.11 / R-11.18 — stagger-immune
@@ -763,7 +763,7 @@ Two elite **types** exist in the MVP (R-11.1, R-11.20): the promoted kind and th
 ```ts
 {
   id: "elite_stormshell" as EliteDefId,
-  displayName: "Stormhusk",
+  displayName: "Thunderhorn",
   promotionOnly: false,
   statMultiplier: ELITE_STAT_MULT,   // 06 §6.1 declares it non-optional
   baseStatOverride: { maxHealth: 260, damage: 22, moveSpeed: 2.4 },  // absolute, then × D per R-11.6
@@ -1426,7 +1426,7 @@ Three records, chosen to exercise each §5.18.4 branch. They use **`16` §4's ro
 ```ts
 {
   objectId: "guardian_rootbeast",          // 16 §4.4 — 01 R-11.2, 06 §2.3, 09 §3.1 all agree
-  displayName: "Rootbeast",
+  displayName: "Briar Duke",
   class: "boss",
   contentKind: { kind: "boss", id: "guardian_rootbeast" },
   modelId: "TBD",                          // 16 note ²: no boss modelId is authored anywhere yet.
@@ -1488,7 +1488,7 @@ Three records, chosen to exercise each §5.18.4 branch. They use **`16` §4's ro
 ```ts
 {
   objectId: "basic_crawler",               // 16 §4.2 — 06 §2.3's roster; NOT `grunt_melee`
-  displayName: "Groveller",
+  displayName: "Gloomimp",
   class: "basic_enemy",
   contentKind: { kind: "enemy", id: "basic_crawler" },
   modelId: "TBD",                          // 16 §4.2 note ²: 06 §2.3 gives ids and display names
@@ -1833,6 +1833,40 @@ Recorded in `## Deferred` as items **28**–**31**; summarised here so the secti
 - **30** — skin **selection** state (one selected appearance per creature, per profile) has no owning domain; `12` owns `ProfileDoc`.
 - **31** — `09` §10.3's palette-token vocabulary is prose today, so `paletteId` cannot be validated against a machine-readable list until `09` publishes one. Same shape as Deferred item 24's `ClipName` defect.
 
+### 5.21 RoundEvent (`events/`)
+
+Owned by `01` §19 (R-19.5–R-19.8). A round event is data plus an effect key; it contains no logic. The registry of definitions is read by `sim/round/event-draw.ts` (`10` §8, R19) and the effect key resolves in the effect registry (R18).
+
+```ts
+interface RoundEventDef {
+  id: string;                         // the R-19.7 id: "blessing_aura" | "treasure_imp" | "demon_surge" | "star_fall" in the MVP
+  displayName: string;                // player-visible, original IP
+  description: string;                // one line: what it does and what it rewards
+  weight: number;                     // R-19.7 row; > 0
+  minRound: number;                   // R-19.7 row; >= 1
+  modes: ("classic" | "survival")[];  // non-empty
+  durationS: number;                  // R-19.7 row; 0 < durationS <= WAVE_DURATION_S (R-19.6)
+  effect: { key: RoundEventEffectKey; params: Record<string, number | string> };
+  presentation: { iconId: string; tint: string };   // banner icon and a palette token (09 §10.8); no sim effect
+}
+```
+
+**Example record** — `events/data/demon-surge.ts`:
+
+```ts
+{
+  id: "demon_surge", displayName: "Demon Surge",
+  description: "More demons, double XP.",
+  weight: 25, minRound: 2, modes: ["classic", "survival"], durationS: 20,
+  effect: { key: "director_modifier", params: { spawnMult: 1.6, xpMult: 2.0 } },
+  presentation: { iconId: "icon_surge", tint: "tint_event_surge" },
+}
+```
+
+**Validation rules that must fail** (each names the file, the field and the rule ID). A record missing a field above; `weight ≤ 0`; `minRound < 1`; empty `modes`; `durationS ≤ 0` or `> WAVE_DURATION_S` (R-19.6); a `weight`, `minRound`, `durationS` or `effect.params` value that disagrees with the R-19.7 row for its id (R-19.7); an `effect.key` that is not a registered effect (R-19.8, R-18.16); `effect.params` that fail that effect's own schema (`player_buff`: `damagePct`, `regenPerS`; `spawn_fleeing_enemy`: `enemyDefId`, `essence`; `director_modifier`: `spawnMult`, `xpMult`; `hazard_rain`: `intervalS`, `placeRadiusM`, `telegraphS`, `impactRadiusM`, `impactDamage`, `shardOrbCount`, `healGlobeChance`); a duplicate id, or an id claimed by another content kind; a registry with no event eligible at round 1 in a mode (R-19.5).
+
+**Must resolve.** `effect.key` → R18; `spawn_fleeing_enemy.params.enemyDefId` → an `EnemyDef` (§5.7) with `spawn.directorEligible: false`, `attack.kind: "none"` and a `flee_low_hp` behaviour; `presentation.iconId` → a UI icon key; `presentation.tint` → a palette token (`09` §10.8).
+
 ---
 
 ## 6. The content registry
@@ -2074,6 +2108,7 @@ Each in-scope R-ID maps to the section that expresses it and the module/file tha
 | R-1.1 (seconds/metres, never ticks) | §4.3 | `validate/validate.ts` (unit check), every `types.ts` |
 | R-1.3 (run modes) | §4.5, §5.16 | `unlocks/types.ts` (`UnlockGrant.difficulty`) |
 | R-1.4 (deterministic iteration) | §6.4 | `registry.ts` (sort-before-freeze) |
+| R-11.23 (archetype unlock round), R-19.5–R-19.8 (round events) | §5.7, §5.21 | `enemies/types.ts` (`spawn.unlockRound`, `directorEligible`), `events/types.ts` |
 | R-3.4 (collision radius), R-3.12 (knockback) | §5.2, §5.7, §5.9 | `abilities/types.ts`, `enemies/types.ts`, `bosses/types.ts` |
 | R-3.13 (cast/telegraph never roots) | §5.2, §5.7 | `abilities/types.ts` (`castTimeS`), `enemies/types.ts` (`telegraphS`) |
 | R-5.1–R-5.3 (slots, trigger, cadence) | §5.2, §5.1 | `abilities/types.ts`, `creatures/types.ts` |
@@ -2175,7 +2210,7 @@ Each item below is a field or type this document had to name because a sibling d
 24. **`ClipName` is a duplicate type with no rule binding it to `09` §11.3 — and it now exists three times**. §5.18.2 declares the union so the validator can reject `"walk"` at compile time; `16` §2.2 declares the **same union a second time**; `09` §11.3's table is the original prose. Nothing fails if `09` adds a clip and two of the three stale — the "two definitions of one artifact" defect `AGENTS.md` §1 forbids, in miniature. **Decision needed:** `09` §11.3 gains a machine-readable clip-name list that `11` and `16` import at build time (preferred — one definition), **or** `11`'s CI content gate (§8.4) asserts all three agree by parsing `09` §11.3. **Owner: `09`/`11`/`16` joint** — same shape as item 15. **Still open.**
 25. **The `modelId` join: `16`'s record has no key that §5.1/§5.7/§5.9 can be reached by**. `16` §2.1 declares `objectId` as "THE key" and states that for a content object it **equals** the content id (`BossDef.id`, `EnemyDef.id`, …). But §5.1/§5.7/§5.9 carry **`modelId`** (`mdl_rootbound`, `mdl_husk`, `mdl_emberling`) — those records have no `BossDef.id`-shaped presentation key, and `16` §4's own roster *names its objects by `modelId`*. As written, an `ObjectSpec` **cannot be joined from any field content has**, so §5.18.4's whole-set "every `modelId` resolves" check has nothing to resolve against. Two resolutions, and this document **does not choose** (`AGENTS.md` §8): **(a)** `16` adds `modelId: string` to its record (this section's form) — explicit join, `objectId` stays the content id; or **(b)** `16` rules that a content object's `objectId` **is** its `modelId`, so §5.1/§5.7/§5.9's string resolves directly and this section drops the field. **(b) is the smaller change and probably `16`'s intent**, but it must be *stated*, because under (b) `objectId` stops being the content id for content objects. Complicated by `16` D-9/D-10/D-16/D-17: almost no MVP `modelId` is authored yet, so either way **`11` §5.1/§5.7/§5.9 must first supply the strings**. This is the **companion** of `16`'s D-5/D-6 (who owns the record, and whether it is registry data): D-5/D-6 answer *where it lives*, item 25 answers *how it is reached*. **Owner: `16` (ruling) + `11` §5.1/§5.7/§5.9 (the values).** **Still open — the join is the one thing that makes this record reachable at all.**
 26. **The `source` import manifest may be redundant with `16` §7.3's converter**. The owner asked for "declared source scale/axis/pivot overrides (the import manifest)", and §5.18.2 provides `source.{format, sourceUpAxis, sourceUnitScale, overrides}` — but `16` §7.3's steps **C1–C6 derive** up-axis, unit scale, forward and pivot from the file and bake them, and `16` D-7 defers only the *toolchain* choice. If a per-object declaration is not wanted, this field should be **dropped rather than duplicated** — a second statement of the source frame is the same class of defect as item 18. **Decision needed:** does the record carry a per-object import manifest, or does the converter own it entirely (with the per-file clip map `16` §7.3 says is required and explicitly non-mechanical)? **Owner: `16`/`09`.** **Still open — flagged because `11` should not own a field `16`'s pipeline makes unnecessary.**
-27. **`guardian_verdant` vs `guardian_rootbeast` — a name discrepancy `16` D-16 escalated and this section reproduces**. §5.9's worked example is `guardian_verdant` / "The Rootbound" with `modelId: "mdl_rootbound"` (`11:838-840`), while `01` R-11.2, `06` §2.3 and `09` §3.1/§11.1 all use `guardian_rootbeast` / "Rootbeast" (`16` D-16). `16` §4.4 uses `guardian_rootbeast` because **three documents agree** and the fourth is an example. **Decision needed:** rename §5.9's example to `guardian_rootbeast`, or record `guardian_verdant` as a second, distinct boss — in which case `01` R-11.2 needs a capsule row for it. §5.18.3's worked example follows `16` §4.4. **Owner: `11` §5.9** (this document), **with `01` if a second boss is real.** **Still open.**
+27. **`guardian_verdant` vs `guardian_rootbeast` — a name discrepancy `16` D-16 escalated and this section reproduces**. §5.9's worked example is `guardian_verdant` / "The Rootbound" with `modelId: "mdl_rootbound"` (`11:838-840`), while `01` R-11.2, `06` §2.3 and `09` §3.1/§11.1 all use `guardian_rootbeast` / "Briar Duke" (`16` D-16). `16` §4.4 uses `guardian_rootbeast` because **three documents agree** and the fourth is an example. **Decision needed:** rename §5.9's example to `guardian_rootbeast`, or record `guardian_verdant` as a second, distinct boss — in which case `01` R-11.2 needs a capsule row for it. §5.18.3's worked example follows `16` §4.4. **Owner: `11` §5.9** (this document), **with `01` if a second boss is real.** **Still open.**
 
 28. **The run-scoped / durable "equipment" question — and whether a durable owned-appearance domain exists at all**. The owner instruction asked for *"two diff types of equipment/level/skill, one only in game and the other one will keep in the users charactor and account"*. §5.19.1 adjudicates that the run-scoped/durable split **already exists** (`05` §1.1) under the names the rulebook gave it — `UpgradeDef`/`AbilityDef` in-run, `MetaUpgradeDef`/`UnlockDef` durable — and that a stat-bearing `EquipmentDef` would be a reskinned `UpgradeDef` (the duplicate-definition defect `AGENTS.md` §1 forbids). §5.19.2 therefore adds **`EquipmentAppearanceDef`, an appearance-only record**. **Three things are escalated, not decided here:** **(a)** whether a **durable owned-appearance set** is admitted to `05` §1.1's durable column and `12` §2's closed domain set (`12` §2 declares *"Exactly the durable set … Nothing else"* and lists D1–D8; admitting a further set is `12`'s edit, not this document's); **(b)** whether the owner's "equipment" meant something **beyond** appearance — i.e. **slot-based, independently-acquired gear** — in which case the next step is an **init-brief §20.1 amendment** admitting loot/inventory to the MVP (`08-ui-ux.md:182` currently says *"No account or 'store' affordance"*, and init brief §20.1's Progression list contains no loot), plus a **rulebook gap report** because no `R-*` governs equipment slots and **`11` owns no rule IDs and must not mint one**; and **(c)** whether a durable appearance may carry stats — which would be a **rulebook change against R-15.9** (`META_STAT_MULT_CAP = 1.25` has no term for it), requiring the owner's approval per `AGENTS.md` §4, not a schema field. **Owner: the owner (b/c) via the coordinator; `05` §1.1 + `12` §2 (a).** **Still open — §5.19 designs no equipment record, and this item records why that is the finding rather than a gap.**
 

@@ -62,7 +62,7 @@ where `SURVIVAL_SCORE_PER_SECOND = 10`, `killScore = Σ enemyTierScore` (R-15.2)
 |---|---|---|
 | `BOOTSTRAP` | load content, build world, place player | → `RUN_ACTIVE` on first tick |
 | `RUN_ACTIVE` | normal gameplay update | → `LEVEL_UP`, `PAUSED`, `BOSS_INTRO`, `REGION_TRANSITION`, `RUN_RESULTS` |
-| `LEVEL_UP` | choice overlay open (R-9.8) | → `RUN_ACTIVE` on selection |
+| `LEVEL_UP` | choice overlay open (R-9.8, or a round-end choice, R-19.9) | → `RUN_ACTIVE` on selection |
 | `PAUSED` | pause menu open | → `RUN_ACTIVE`, `RUN_RESULTS` |
 | `BOSS_INTRO` | boss entrance framing (R-12.9) | → `RUN_ACTIVE` on intro end |
 | `REGION_TRANSITION` | portal load, region swap | → `RUN_ACTIVE`, `RUN_RESULTS` |
@@ -435,7 +435,7 @@ _Why: keeps Shock and Vulnerability orthogonal to armour so their combined effec
 | Guardian | 250 | 50 | 2000 |
 | Final boss | 800 | 150 | 10000 |
 
-An orb's value is multiplied by the region XP multiplier `1 + 0.15 × (regionIndex - 1)` at spawn time.
+An orb's value is multiplied by the region XP multiplier `1 + 0.15 × (regionIndex - 1)` and by the active round event's XP multiplier (`SURGE_XP_MULT` during `demon_surge`, `1.0` otherwise; R-19.7) at spawn time.
 
 **R-9.2 — Orb pickup.** Orbs are entities on `LAYER_PICKUP` with sphere radius `ORB_RADIUS_M = 0.15`. An orb is collected when its centre is within `pickupRadius` of the player. Base `PICKUP_RADIUS_BASE_M = 2.5`; effective radius `PICKUP_RADIUS_BASE_M × (1 + ΣpickupRadiusPct)`.
 
@@ -460,7 +460,7 @@ _Why: the survivor curve wants super-linear but not explosive growth; exponent 1
 5. On selection the upgrade applies (R-10.11), then if another threshold is crossed (multi-level from one orb) the state loops to step 3 immediately with the remaining XP.
 6. On the last unspent level, the sim returns to `RUN_ACTIVE`.
 
-**R-9.9 — Choice generation.** The generator builds the candidate pool from all upgrades where `isEligible(playerState)` holds (R-10.6), removes duplicates already offered this screen, then samples without replacement by rarity weight (R-10.5). Candidate order in the UI is ascending by drawn index; ties in weight are broken by ascending `upgradeDefId`.
+**R-9.9 — Choice generation.** The generator builds the candidate pool from all upgrades where `isEligible(playerState)` holds (R-10.6), removes duplicates already offered this screen, then samples without replacement by rarity weight (R-10.5). Candidate order in the UI is ascending by drawn index; ties in weight are broken by ascending `upgradeDefId`. A round-end choice (R-19.9) uses this generator with a restricted pool and a positional composition.
 
 **R-9.10 — Rerolls, banishes, skips.**
 - `REROLLS_BASE = 0`; the Fortune skill line may grant `rerolls`. A reroll regenerates all candidates from the same eligibility set, excluding nothing already seen this screen (reroll is a fresh draw).
@@ -564,11 +564,12 @@ All non-boss archetypes are subject to region/pass scaling (R-11.6).
 
 **R-11.4 — AI capability list.** Each behavior may use: player detection, target tracking, steering, local avoidance, attack-range check, attack cooldown, special-ability activation, stagger/hit reaction, death/reward drop. Full pathfinding is **not** used for basic enemies (init brief §6.2); the MVP uses steering + direct pursuit + local avoidance only.
 
-**R-11.5 — Difficulty scalar.** `D = (1 + t / SPAWN_RAMP_TIME_S) × regionMult × levelMult × difficultySetting` where:
+**R-11.5 — Difficulty scalar.** `D = (1 + t / SPAWN_RAMP_TIME_S) × regionMult × roundMult × levelMult × difficultySetting` where:
 | Factor | Formula | Constant |
 |---|---|---|
 | time ramp | `1 + t / SPAWN_RAMP_TIME_S` | `SPAWN_RAMP_TIME_S = 120.0` |
 | region | `1 + 0.25 × (regionIndex - 1)` (Classic); `1.0` (Survival) | — |
+| round | `1 + ROUND_DIFFICULTY_STEP × (waveIndex - 1)` while a wave region's wave is running or just completed; `1.0` in every other state (R-11.22) | `ROUND_DIFFICULTY_STEP` |
 | player level | `1 + 0.02 × (playerLevel - 1)` | — |
 | setting | `1.0` Normal; `0.8` Easy; `1.25` Hard | `DIFFICULTY_SETTING_MULT_EASY`, `DIFFICULTY_SETTING_MULT_NORMAL`, `DIFFICULTY_SETTING_MULT_HARD` |
 
@@ -613,10 +614,10 @@ Never spawn within `SPAWN_MIN_PLAYER_DIST_M = 15.0` m of the player. If no valid
 | `regionIndex 3 (final)` | 25 | 25 | 25 | 15 | 10 |
 | Survival | 35 | 25 | 15 | 15 | 10 |
 
-Weights are then gated: an archetype is only spawnable once `runTimeS ≥ ARCHETYPE_UNLOCK_S` (all 0 in the MVP) and if the accumulator can afford its `spawnCost`.
+Weights are then gated: an archetype is only spawnable once `runTimeS ≥ ARCHETYPE_UNLOCK_S` (all 0 in the MVP), once `roundIndex ≥` its unlock round (R-11.23), and if the accumulator can afford its `spawnCost`.
 _Why: raw spawn weights rather than a bespoke wave-script per region keeps the spawn table a single data-driven constant set (init brief §6.3 "explicit spawn budgets")._
 
-**R-11.17 — Wave budget interaction.** During a wave, the budget accumulator is *throttled* rather than replaced: the wave's spawn multiplier `waveSpawnMult` = `1.0` for waves 1–4 and `ELITE_WAVE_BUDGET_MULT = 1.5` for wave 5 (R-1.7). Effective rate is `spawnBudgetRate(t) × waveSpawnMult`. Between waves the rate drops to 0 for `INTER_WAVE_PAUSE_S = 3.0` s to let orbs be collected.
+**R-11.17 — Wave budget interaction.** During a wave, the budget accumulator is *throttled* rather than replaced: the wave's spawn multiplier `waveSpawnMult` = `1.0` for waves 1–4 and `ELITE_WAVE_BUDGET_MULT = 1.5` for wave 5 (R-1.7). Effective rate is `spawnBudgetRate(t) × waveSpawnMult × eventSpawnMult`, where `eventSpawnMult` is `SURGE_SPAWN_MULT` while `demon_surge` is active (R-19.7) and `1.0` otherwise. Between waves the rate drops to 0 for `INTER_WAVE_PAUSE_S = 3.0` s to let orbs be collected.
 
 **R-11.18 — Elite promotion.** Elites are spawned directly on the **elite wave** (R-1.7) and, with probability `ELITE_RANDOM_CHANCE = 0.02` per normal spawn, a normal spawn is promoted to `elite_alpha` carrying the base archetype's stats × `ELITE_STAT_MULT = 3.0` (health and damage; speed ×1.0). Elite HP scales additionally with `D` per R-11.6. Elites use `FREEZE_IMMUNITY_ELITE_S = 5.0` s and `poise = 1` (stagger-immune).
 
@@ -649,6 +650,26 @@ If no anchor satisfies both, the placement still fails and the spawn is skipped 
 _Why: this is a rulebook silence, not a contradiction (`AGENTS.md` §8). Measured at region 2's gate, the player stands at `(23.379, −23.379)`, whose **nearest** anchor `(30, −10)` is `14.92` m away — inside the 15 m floor. Under a strict nearest-only reading the Guardian would be materialised with no `Transform` row and the run would stall in `GATE_ENCOUNTER` forever. The departure from the director path is exactly one step — the search does not stop at the first rejected anchor — which is precisely the retry a one-shot caller cannot perform. No constant changes, no cap is raised, and the floor is absolute in both readings._
 
 _This rule adds no new constant and does not restate any existing value. It applies to any spawn the design does not retry; today that is `R-1.8`'s gate-boss materialisation, and the director's own `R-11.15` path is unchanged by it._
+
+**R-11.22 — Round difficulty factor.** `roundMult = 1 + ROUND_DIFFICULTY_STEP × (waveIndex − 1)` while the stage machine is in `WAVE_ACTIVE` or `WAVE_COMPLETE` of a wave region (R-1.6), with `waveIndex` the stage machine's 1-based wave; in every other state — region 3, a gate encounter, the boss intro, Survival — `roundMult = 1.0`. `ROUND_DIFFICULTY_STEP = 0.05`. The factor multiplies into `D` (R-11.5), so every later round meets more demons (R-11.13: spawn rate scales with `D`) and stronger demons (R-11.6) with no second formula.
+- A gate boss reads `D` at encounter start (R-12.11), which is outside a wave, so `roundMult = 1.0` there and **R-12.11's boss scaling is unchanged by this rule**.
+- Survival has no waves, and its `D` already ramps with `runTimeS` (R-11.5): a round-indexed term would count the time ramp twice, so it keeps `roundMult = 1.0`.
+- R-13.3's clause stands: `roundMult` is a wave term, declared in R-11.5 and here, not a hidden per-region multiplier.
+_Why: R-11.5 steps difficulty per region only, so wave 5 of a region plays like wave 1. A within-region step makes each round measurably harder; at the final wave of region 2 the product `regionMult × roundMult` equals region 3's `regionMult`, so the Classic climb has no flat region._
+
+**R-11.23 — Archetype unlock by round.** Each spawnable archetype has an unlock round. The R-11.16 weight row of the current region or mode is restricted to archetypes whose unlock round is `≤ roundIndex` (R-19.1) and renormalised over that set, walking ascending archetype id (R-16.4). The set is never empty because `basic_crawler` unlocks at round 1.
+
+| Archetype | Unlock round |
+|---|---|
+| `basic_crawler` | `ARCHETYPE_UNLOCK_ROUND_BASIC = 1` |
+| `fast_skitter` | `ARCHETYPE_UNLOCK_ROUND_FAST = 2` |
+| `ranged_spitter` | `ARCHETYPE_UNLOCK_ROUND_RANGED = 3` |
+| `tank_bulwark` | `ARCHETYPE_UNLOCK_ROUND_TANK = 4` |
+| `explosive_bloom` | `ARCHETYPE_UNLOCK_ROUND_EXPLOSIVE = 5` |
+
+_Why: a new demon type arriving every round for the first five rounds is the visible half of "each round brings more demons" (R-11.22 is the numeric half). `ARCHETYPE_UNLOCK_S` (R-11.16) is unchanged and stays 0._
+
+**R-11.24 — Round burst.** At each round start (R-19.2) the spawn accumulator gains `ROUND_BURST_BASE_POINTS + ROUND_BURST_STEP_POINTS × (roundIndex − 1)` points. The R-11.13 backlog clamp applies after the addition, so the burst never exceeds `SPAWN_BUDGET_BACKLOG_MAX`, and the R-11.14 caps still hold (at cap, spawns pause). The burst is spent by the ordinary director path (R-11.15 placement, `STREAM_SIM`): it draws nothing of its own. `ROUND_BURST_BASE_POINTS = 4`, `ROUND_BURST_STEP_POINTS = 1`.
 
 ---
 
@@ -740,6 +761,7 @@ _Why: one place for region difficulty prevents double-scaling bugs._
 | UpgradeSystem | tick (resolve) | frozen | tick (only selection resolution) | frozen | tick (forced choice) | frozen |
 | BossSystem | tick | tick (intro only) | frozen | frozen | frozen | frozen |
 | StageSystem | tick | tick | frozen | frozen | tick | frozen |
+| RoundSystem | tick | frozen | frozen | frozen | frozen | frozen |
 | CleanupSystem | tick | tick | tick | tick | tick | tick |
 | RunTimer | tick | tick | frozen | frozen | frozen | frozen |
 
@@ -829,7 +851,7 @@ _Why: init brief §10.2 requires permanent progression to help without trivializ
 
 ## 16. Determinism and reproducibility contract
 
-**R-16.1 — RNG streams.** The sim uses `RNG_STREAM_COUNT = 5` independent streams, each an independent PRNG instance with its own state. Streams are seeded at run start from `runSeed` via `SplitMix64(runSeed ^ (streamIndex × 0x9E3779B9))` and advance independently.
+**R-16.1 — RNG streams.** The sim uses `RNG_STREAM_COUNT = 6` independent streams, each an independent PRNG instance with its own state. Streams are seeded at run start from `runSeed` via `SplitMix64(runSeed ^ (streamIndex × 0x9E3779B9))` and advance independently.
 
 | Index | Name | Used by |
 |---|---|---|
@@ -838,6 +860,9 @@ _Why: init brief §10.2 requires permanent progression to help without trivializ
 | 2 | `STREAM_LOOT` | drop counts, essence/heal drops, orb value variation |
 | 3 | `STREAM_CHOICE` | upgrade draw and rarity walking (R-10.5), rerolls |
 | 4 | `STREAM_COSMETIC` | VFX/audio jitter — **excluded from the state hash**, may advance freely |
+| 5 | `STREAM_EVENT` | round-event draw, placement and rolls of round-event effects (R-19.4) |
+
+Index 5 is appended after the cosmetic stream, so the indices and seeds of streams 0–4 are unchanged.
 
 **R-16.2 — Why separate streams.** A system must not share a stream with another system, because the number of draws a system makes depends on runtime conditions (how many enemies are alive, how many crits are rolled). Sharing a stream would make one system's behaviour depend on another's draw count, breaking reproducibility of any individual subsystem and making unit tests non-deterministic.
 _Why: this is the single most important determinism seam; state it explicitly so no author merges streams "to save memory"._
@@ -846,7 +871,7 @@ _Why: this is the single most important determinism seam; state it explicitly so
 
 **R-16.4 — Iteration-order guarantees.** All entity iteration is ascending entity-index order (R-2.11); spatial-hash candidate lists are sorted by index before use; weighted-table draws walk in ascending id order. Float accumulation order is fixed by these rules.
 
-**R-16.5 — Replay state hash.** `stateHash` is a 64-bit FNV-1a (or xxHash64) over, in order: the tick counter; every component store in ascending entity-index order (only fields declared `=hashed`); the run state enum; the player level and XP; and the four gameplay RNG stream states (indices 0–3). `STREAM_COSMETIC` is excluded (R-16.1). A replay test asserts the hash at a fixed tick for a recorded input tape (charter §2.6).
+**R-16.5 — Replay state hash.** `stateHash` is a 64-bit FNV-1a (or xxHash64) over, in order: the tick counter; every component store in ascending entity-index order (only fields declared `=hashed`); the run state enum; the player level and XP; the round-system state (R-19.3); and the five gameplay RNG stream states (indices 0–3 and 5). `STREAM_COSMETIC` is excluded (R-16.1). A replay test asserts the hash at a fixed tick for a recorded input tape (charter §2.6).
 - **Physics artifact constraint (R-2.9).** Because Rapier owns the player capsule, the static environment, platforms and ground detection (R-2.9), and because their state is hashed by this rule, **the physics artifact is provenance-bearing for `stateHash` and must be a determinism-bearing build.** The plain `@dimforge/rapier3d` package is **not** that build: upstream compiles and publishes its WASM in separate determinism variants, and its `non-deterministic` variant is the one named `rapier3d` — i.e. the artifact a plain `@dimforge/rapier3d` install resolves to. The determinism-bearing artifact is the separately published one built with the `enhanced-determinism` feature. **Which package name that is, and its exact version, is a dependency-pinning decision owned by `19-client-security.md` §4/§5, not by this rule** — this rule states only the constraint that the artifact must be determinism-bearing and that the plain package does not satisfy it.
   - *Source:* upstream builds every WASM variant from one template — `bindings/typescript/builds/prepare_builds/prepare_all_projects.sh` iterates `features=(non-deterministic deterministic simd)`, and `.../prepare_builds/src/main.rs` maps `FeatureSet::NonDeterministic => vec![]` (no `enhanced-determinism`) with `js_package_name = format!("rapier{dim}d")`, against `FeatureSet::Deterministic => vec!["enhanced-determinism"]` with `format!("rapier{dim}d-deterministic")` — https://github.com/dimforge/rapier/tree/master/bindings/typescript/builds/prepare_builds . Rapier's own docs state that cross-platform determinism requires the `enhanced-determinism` feature and is *not* the default (`"By default, Rapier is locally deterministic … However, doing this on two different computers may result in completely different results."`) — https://rapier.rs/docs/user_guides/rust/determinism . The registry confirms two distinct artifacts at the same version: `@dimforge/rapier3d@0.21.0` and `@dimforge/rapier3d-deterministic@0.21.0` ship **different** WASM binaries (sha256 `17cfa80e…f1dd4b`, 3 082 103 B vs `4e9890fd…e97551`, 3 105 893 B) — https://registry.npmjs.org/@dimforge/rapier3d , https://registry.npmjs.org/@dimforge/rapier3d-deterministic .
   - **What this does not claim.** It does not assert that Rapier's `sin`/`cos`/`atan2` are bit-identical across engines; R-16.6's exactness caveat stands unchanged. Satisfying this constraint buys the *same-engine* hash equality R-16.5 already requires, and removes the feature-configuration divergence that a non-deterministic build introduces.
@@ -1091,7 +1116,46 @@ Every named constant introduced above. Value, unit, owning rule.
 | `META_UPGRADE_LEVEL_MAX` | 10 | level | R-15.5 |
 | `META_STAT_MULT_CAP` | 1.25 | × | R-15.9 |
 | `CREATURE_STAT_MULT_MAX` | 1.30 | × | R-15.8 |
-| `RNG_STREAM_COUNT` | 5 | count | R-16.1 |
+| `RNG_STREAM_COUNT` | 6 | count | R-16.1 |
+| `ROUND_DIFFICULTY_STEP` | 0.05 | × per wave | R-11.22 |
+| `ARCHETYPE_UNLOCK_ROUND_BASIC` | 1 | round | R-11.23 |
+| `ARCHETYPE_UNLOCK_ROUND_FAST` | 2 | round | R-11.23 |
+| `ARCHETYPE_UNLOCK_ROUND_RANGED` | 3 | round | R-11.23 |
+| `ARCHETYPE_UNLOCK_ROUND_TANK` | 4 | round | R-11.23 |
+| `ARCHETYPE_UNLOCK_ROUND_EXPLOSIVE` | 5 | round | R-11.23 |
+| `ROUND_BURST_BASE_POINTS` | 4 | pts | R-11.24 |
+| `ROUND_BURST_STEP_POINTS` | 1 | pts per round | R-11.24 |
+| `ROUND_CHOICE_EVERY_N_ROUNDS` | 1 | rounds | R-19.9 |
+| `ROUND_CHOICE_NONCOMMON_WEIGHT_MULT` | 1.5 | × | R-19.9 |
+| `EVENT_BLESSING_WEIGHT` | 30 | weight | R-19.7 |
+| `EVENT_BLESSING_MIN_ROUND` | 1 | round | R-19.7 |
+| `EVENT_BLESSING_DURATION_S` | 20 | s | R-19.7 |
+| `EVENT_TREASURE_WEIGHT` | 25 | weight | R-19.7 |
+| `EVENT_TREASURE_MIN_ROUND` | 2 | round | R-19.7 |
+| `EVENT_TREASURE_DURATION_S` | 20 | s | R-19.7 |
+| `EVENT_SURGE_WEIGHT` | 25 | weight | R-19.7 |
+| `EVENT_SURGE_MIN_ROUND` | 2 | round | R-19.7 |
+| `EVENT_SURGE_DURATION_S` | 20 | s | R-19.7 |
+| `EVENT_STAR_WEIGHT` | 20 | weight | R-19.7 |
+| `EVENT_STAR_MIN_ROUND` | 3 | round | R-19.7 |
+| `EVENT_STAR_DURATION_S` | 20 | s | R-19.7 |
+| `BLESSING_DAMAGE_PCT` | 0.25 | fraction | R-19.7 |
+| `BLESSING_REGEN_PER_S` | 2.0 | HP/s | R-19.7 |
+| `TREASURE_IMP_HP` | 30 | HP | R-19.7 |
+| `TREASURE_IMP_SPEED_MPS` | 5.0 | m/s | R-19.7 |
+| `TREASURE_IMP_RADIUS_M` | 0.35 | m | R-19.7 |
+| `TREASURE_IMP_HEIGHT_M` | 1.0 | m | R-19.7 |
+| `TREASURE_IMP_XP_ORBS` | 3 | count | R-19.7 |
+| `TREASURE_IMP_ESSENCE` | 25 | Essence | R-19.7 |
+| `SURGE_SPAWN_MULT` | 1.6 | × | R-19.7 |
+| `SURGE_XP_MULT` | 2.0 | × | R-19.7 |
+| `STAR_FALL_INTERVAL_S` | 2.0 | s | R-19.7 |
+| `STAR_FALL_RADIUS_M` | 14.0 | m | R-19.7 |
+| `STAR_TELEGRAPH_S` | 1.2 | s | R-19.7 |
+| `STAR_IMPACT_RADIUS_M` | 3.0 | m | R-19.7 |
+| `STAR_IMPACT_DAMAGE` | 30 | damage | R-19.7 |
+| `STAR_SHARD_ORB_COUNT` | 2 | count | R-19.7 |
+| `STAR_HEAL_GLOBE_CHANCE` | 0.2 | fraction | R-19.7 |
 
 ---
 
@@ -1139,6 +1203,70 @@ Every named constant introduced above. Value, unit, owning rule.
 
 ---
 
+## 19. Rounds, round events and the round-end choice
+
+A *round* is the unit the run escalates by and rewards at. This section owns the round index, the per-round event and the round-end choice; the escalation numbers are R-11.22–R-11.24. The owner asked for the look, the escalation, the event and the choice together (`DECISIONS.md` D-33).
+
+**R-19.1 — Round and round index.** A round is one wave of a wave region (R-1.6) in Classic, and one `WAVE_DURATION_S` span of `runTimeS` in Survival, which has no waves. `roundIndex` is 1-based:
+- Classic: `roundIndex = (regionIndex − 1) × WAVES_PER_WAVE_REGION + max(waveIndex, 1)`. Regions 1 and 2 hold rounds 1–10; region 3 has no waves and holds a single value.
+- Survival: `roundIndex = 1 + floor(runTimeS / WAVE_DURATION_S)`. `runTimeS` is frozen outside `RUN_ACTIVE` and `BOSS_INTRO` (R-1.15), so rounds do not advance across a pause or an open choice.
+A gate encounter (R-1.8) is not a round: none starts or clears during it, and `roundIndex` holds its last value.
+
+**R-19.2 — Round lifecycle.** In this order:
+1. **Round start.** Classic: the stage machine enters `WAVE_ACTIVE` for a wave. Survival: the first round starts with the run, and each later one when `runTimeS` crosses a multiple of `WAVE_DURATION_S`. At a round start the sim emits `RoundStarted`, applies the round burst (R-11.24), then draws and starts the round's event (R-19.5, R-19.6).
+2. **Round clear.** Classic: the wave's duration elapses (the stage machine's `WAVE_COMPLETE` entry, R-1.6). Survival: the next multiple of `WAVE_DURATION_S` is crossed. A round clears by time and never requires the arena to be empty. At a round clear the sim ends the active event (R-19.6), emits `RoundCleared`, then requests the round-end choice (R-19.9).
+3. In Survival the clear of round `k` and the start of round `k + 1` happen on the same tick, the clear first.
+4. `RoundSystem` ticks only in `RUN_ACTIVE` (R-14.3). A Survival boundary reached during `BOSS_INTRO` is processed on the first `RUN_ACTIVE` tick after the intro, in the same order.
+
+**R-19.3 — Round state.** `RoundSystem` owns `world.round`: `roundIndex`, the active event (its id, ticks remaining and effect state), the previous round's event id, `pendingRoundChoice`, and the temporary modifiers an event sets (`eventSpawnMult`, `eventXpMult`, the stat buff). All of it is hashed (R-16.5) and none of it is read by `render`. Other systems read the modifiers only through `world.round`: the spawn system (R-11.17), orb creation (R-9.1) and derived stats (`05` §5.3, the in-run percentage pool).
+
+**R-19.4 — `STREAM_EVENT`.** Stream 5 has one consumer class, `RoundSystem` and the effect factories it calls. It draws the event pick (R-19.5), the treasure imp's spawn angle (R-19.7), and each falling star's position and heal-globe roll (R-19.7). Nothing else draws from it, and `RoundSystem` draws from no other gameplay stream (R-16.2): not `STREAM_SIM`, not `STREAM_LOOT`, and not `STREAM_CHOICE` (the round-end offer is drawn by the offer generator, R-19.9). Adding the stream changes no draw that a system existing before it makes from streams 0–4.
+
+**R-19.5 — Event draw.** At each round start exactly one event is drawn from the registry of event definitions (`11` §5.21):
+- Eligible: events whose `minRound ≤ roundIndex` and whose `modes` contain the current mode.
+- If more than one event is eligible, the previous round's event is removed from the set (no immediate repeat).
+- Draw one `u ∈ [0, 1)` from `STREAM_EVENT`; walk the eligible events in ascending event id, accumulating `weight`; pick the first whose cumulative weight is `≥ u × Σweight` (R-16.4). The draw is made whenever the set is non-empty, so a round makes exactly one draw.
+- An empty set starts no event and draws nothing. The content validator rejects a registry whose eligible set is empty at round 1, naming this rule.
+
+**R-19.6 — Event lifetime.** An event has a `durationS` (R-19.7), converted at load (R-1.1). It starts at its round start and ends when its ticks elapse or its round clears, whichever is first. At most one event is active. Its ticks elapse only while `RoundSystem` runs, so a pause or an open choice does not consume them. Load-time check: `durationS ≤ WAVE_DURATION_S`, so an event always ends inside its round. Ending an event runs the effect's `end` step (R-19.8): remove modifiers and the buff, cancel unresolved telegraphs, and let a surviving treasure imp escape.
+
+**R-19.7 — MVP event catalogue.** Four events. Every number is here; the content records (`11` §5.21) carry the same values at their definition site.
+
+| Event id | Display name | Weight | `minRound` | Duration | Effect key |
+|---|---|---|---|---|---|
+| `blessing_aura` | Dawn Blessing | `EVENT_BLESSING_WEIGHT = 30` | `EVENT_BLESSING_MIN_ROUND = 1` | `EVENT_BLESSING_DURATION_S = 20` | `player_buff` |
+| `treasure_imp` | Gilded Imp | `EVENT_TREASURE_WEIGHT = 25` | `EVENT_TREASURE_MIN_ROUND = 2` | `EVENT_TREASURE_DURATION_S = 20` | `spawn_fleeing_enemy` |
+| `demon_surge` | Demon Surge | `EVENT_SURGE_WEIGHT = 25` | `EVENT_SURGE_MIN_ROUND = 2` | `EVENT_SURGE_DURATION_S = 20` | `director_modifier` |
+| `star_fall` | Star Fall | `EVENT_STAR_WEIGHT = 20` | `EVENT_STAR_MIN_ROUND = 3` | `EVENT_STAR_DURATION_S = 20` | `hazard_rain` |
+
+All four allow both modes.
+
+- **Dawn Blessing** (reward: a buff). While active the player gains `BLESSING_DAMAGE_PCT = 0.25` as a `damagePct` entry (R-6.2) and `BLESSING_REGEN_PER_S = 2.0` HP/s of regeneration (R-7.2), as an in-run pool entry recomputed at start and at end (`05` §5.4). It is not a meta contribution (R-18.15).
+- **Gilded Imp** (reward: Essence and XP). At start one `treasure_imp` enemy spawns on the R-11.15 ring (its distances, rejection and tries; `SPAWN_MIN_PLAYER_DIST_M` unchanged), with its angle drawn from `STREAM_EVENT`. Its record: tier `basic` (R-9.1 rewards unchanged), `TREASURE_IMP_HP = 30`, `TREASURE_IMP_SPEED_MPS = 5.0`, damage `0`, capsule `TREASURE_IMP_RADIUS_M = 0.35` × `TREASURE_IMP_HEIGHT_M = 1.0`, `xpOrbCount = TREASURE_IMP_XP_ORBS = 3` (R-9.3). It runs `flee_low_hp` (`06` §3.3) with the flee threshold at its maximum, so it flees at all times and never attacks. It takes an `Enemy` row (R-11.14) and is scaled by `D` like any non-boss (R-11.6). If it is killed while the event is active, `RoundSystem` banks `TREASURE_IMP_ESSENCE = 25` Essence (reason `roundEvent`) on top of the normal kill rewards. If it is alive when the event ends it escapes: it despawns without reward.
+- **Demon Surge** (reward: double XP, at a price). While active `eventSpawnMult = SURGE_SPAWN_MULT = 1.6` (R-11.17) and `eventXpMult = SURGE_XP_MULT = 2.0` (R-9.1, applied to orbs created while active). Both return to `1.0` at the end.
+- **Star Fall** (reward: pickups, with a hazard). Every `STAR_FALL_INTERVAL_S = 2.0` s from the event's start one star is placed at an angle `2π × u₁` and distance `STAR_FALL_RADIUS_M × sqrt(u₂)` from the player (R-16.6 permits `sin`, `cos` and `sqrt`; `u₁`, `u₂` from `STREAM_EVENT`), rejected like R-11.15 (obstacle, out of bounds, up to `SPAWN_PLACEMENT_MAX_TRIES`, else that interval is skipped). The star telegraphs for `STAR_TELEGRAPH_S = 1.2` s, then impacts: every unit within `STAR_IMPACT_RADIUS_M = 3.0`, the player and enemies alike, takes `STAR_IMPACT_DAMAGE = 30` Lightning damage through the same telegraphed ground-AoE volume as `slamZone` (R-12.8, `07` §6.2), hitting both factions; the damage goes through the pipeline with no attacker (`07` §6.4), so no parallel damage path exists. At impact `STAR_SHARD_ORB_COUNT = 2` XP orbs appear at the centre, and with probability `STAR_HEAL_GLOBE_CHANCE = 0.2` (a `STREAM_EVENT` draw) a heal globe (R-9.3). A telegraph still unresolved at the event's end is cancelled with no damage and no pickups. At most one telegraph is in flight, so the zone cap (`13` §3 row 6) is never approached.
+
+**R-19.8 — Effect dispatch.** A `RoundEventDef` names an effect key and its params. Effect keys are registry keys (`10` §8): no `switch` or `if`-chain on an event id or an effect key outside the registry (`AGENTS.md` §3). An effect implements `start`, `tick` and `end`. A new event that reuses an effect key is one data record plus one registry line; a new effect key is one factory file plus one registry line.
+
+**R-19.9 — Round-end choice.** At a round clear (R-19.2) the player is offered one choice of `CHOICE_COUNT` candidates whenever `roundIndex` is a multiple of `ROUND_CHOICE_EVERY_N_ROUNDS = 1` (so, at the MVP value, after every round). It is drawn by the R-9.9 generator from `STREAM_CHOICE` with the source set to `round`:
+- **Pool.** Eligible (R-10.6) upgrades of category `NewAbility`, `AbilityUpgrade`, `Special` (the powers) and `Attribute`. `Passive` upgrades are offered only by level-ups. The R-9.11 fallback ladder still fills a shortfall.
+- **Composition.** Candidate 1 is drawn from the powers only, candidate 2 from the attributes only, candidate 3 from both; a candidate already drawn is removed from later pools (R-9.9). A slot whose restricted pool is empty is drawn from the union. The UI lists candidates in drawn order (R-9.9).
+- **Rarity.** The R-10.3 and R-10.4 weights apply, then every non-common weight is multiplied by `ROUND_CHOICE_NONCOMMON_WEIGHT_MULT = 1.5` before normalising, so a round reward skews rarer than a level-up. `04` §8.5 owns the algorithm's shape.
+
+**R-19.10 — Coexistence with XP level-ups.**
+- A round-end choice is not a level-up: it grants no level and no XP, emits no `LevelReached`, leaves `xpToNext` and the level cap (R-9.6) alone, and is offered at the level cap too.
+- It runs in session phase `LEVEL_UP` (R-1.14) under the R-14.3 matrix unchanged. It skips `LEVEL_UP_GRACE_TICKS`: its trigger is a timer, so there is no killing blow to resolve. It emits `RoundChoiceOffered` in place of `LevelUpOffered`; application emits the usual `UpgradeApplied` (R-10.11).
+- If an XP level-up is pending or open at a round clear, `pendingRoundChoice` is set, and the round-end choice opens after the last queued level-up is spent. The session does not return to `RUN_ACTIVE` between them (R-9.8 step 6 returns only after both).
+- Rerolls, banishes and skips (R-9.10) are the same per-run budgets for both sources. A skip grants `SKIP_ESSENCE`.
+- The R-1.10 forced region-clear choice is unchanged and independent: the last round of a wave region yields its round-end choice, then, after the portal, the R-1.10 choice. `[DEFAULT — Q-18, see docs/STATUS.md]` Merging the two (the last round's choice satisfies R-1.10) is the alternative.
+- `ROUND_CHOICE_EVERY_N_ROUNDS = 1` is a `[DEFAULT — Q-19, see docs/STATUS.md]`: a Classic run then holds ten round choices plus the two R-1.10 choices.
+
+**R-19.11 — Interruptions.** A death while a round choice is queued or open discards it and the run proceeds to `RUN_RESULTS` (R-18.7, R-9.13). A round choice has no timeout (R-9.8). A round clear in a wave region's last wave opens its choice before the stage machine proceeds, because `StageSystem` is frozen in `LEVEL_UP` (R-14.3).
+
+**R-19.12 — Survival.** Rounds, events, bursts and round-end choices apply in Survival with R-19.1's time-derived index. Its difficulty scalar carries no round term (R-11.22). `[DEFAULT — Q-20, see docs/STATUS.md]` Survival gets the round loop.
+
+**R-19.13 — Event Essence.** Essence from an event is banked into the run ledger like a kill's (R-15.4), counts in `essenceEarned`, and is credited once at `RUN_RESULTS` (R-18.8). It never enters a choice pool.
+
 ## Deferred (needs a decision)
 
 Each item below is deliberately not fixed by this document; the rule text above uses the `[DEFAULT]` minimal default noted in the item.
@@ -1156,3 +1284,5 @@ Each item below is deliberately not fixed by this document; the rule text above 
 11. **Exact XP orb count per enemy (`dropCount > 1` policy).** Field exists (R-9.1, R-9.3); MVP uses 1. `[DEFAULT]` 1 orb per kill.
 12. **Content version string format.** Folded into the hash seed (R-16.8). `[DEFAULT]` the format is `11-content-schemas.md`'s to fix; this document only requires that it be folded into the seed (R-16.8).
 13. **Whether levels persist across regions.** R-9.7 states levels are per-run and carry across regions within a run; the alternative (per-region reset) is rejected. `[DEFAULT]` per-run levels persist across regions (R-9.7). No decision needed only if that choice holds — flagged for confirmation.
+14. **Round events beyond the four of R-19.7, and a third escalation lever.** The event registry is open (R-19.8); only four events and the R-11.22–R-11.24 levers are specified. `[DEFAULT]` four events.
+15. **Merging the R-1.10 forced choice with the round-end choice, and the round-choice cadence.** R-19.10. `[DEFAULT — Q-18, Q-19]` both exist, every round.
