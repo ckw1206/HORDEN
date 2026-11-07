@@ -4,10 +4,45 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>HORDEN</title>
+    <style>
+      /* The game fills the window: no margins, no scrollbars, nothing taller than the
+         viewport. `100dvh` follows the visible viewport on browsers whose toolbars resize it. */
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: #0d0f17;
+      }
+      #app {
+        position: relative;
+        width: 100vw;
+        height: 100dvh;
+        overflow: hidden;
+      }
+      /* The dev labs (`?feel`, `?save`, `?debug`) are ordinary scrolling pages, not the game. */
+      html[data-lab],
+      html[data-lab] body {
+        height: auto;
+        overflow: auto;
+      }
+      html[data-lab] #app {
+        height: auto;
+        overflow: visible;
+      }
+      /* The canvas host and the input target: it holds the canvas, which is 100% x 100% of it. */
+      [data-game-host] {
+        position: absolute;
+        inset: 0;
+        outline: none;
+      }
+    </style>
   </head>
   <body>
-    <!-- The M0 canvas shell: `src/app/main.tsx` mounts the blank canvas into
-         this element (15-roadmap.md §5 M0). -->
+    <!-- `src/app/main.tsx` mounts the game into this element: the canvas host, the HUD and
+         the level-up and results overlays (docs/design/15-roadmap.md §12 P1). -->
     <div id="app"></div>
     <script type="module" src="/src/app/main.tsx"></script>
   </body>

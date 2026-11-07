@@ -21,6 +21,8 @@ export {
   type DevDebugHost,
 } from "./debug-host";
 export { buildAllowsOverlay, mountDevOverlay, urlRequestsOverlay } from "./dev-entry";
+// The feel harness's own URL gate, so `main.tsx` can tell a lab page from the game page.
+export { urlRequestsHarness } from "@/render";
 // The §11.3 feel-check harness's driver and mount (15 §11.3.1, §11.3.3; M2).
 export {
   buildLabSim,

@@ -10,8 +10,14 @@ import {
 } from "./m0-canvas.assert";
 
 /**
- * `[M0]` — the browser half of 15-roadmap.md §5 M0, per 14-testing.md §15.5's
- * M0 row: a page that mounts, paints an empty `<canvas>`, and nothing else.
+ * `[M0]` — the boot row of 14-testing.md §15.5 (15-roadmap.md §5 M0): the page mounts one
+ * WebGL2 `<canvas>` that is painted, and a freshly booted run shows no menu, dialog or control.
+ *
+ * M0 originally asserted a *blank* canvas and no UI at all. The page is the game now (P1), so
+ * "blank" and "no HUD" are false by design: the canvas holds the lit ground and the player, and
+ * the read-only HUD is on screen. What stays true, and what these assertions keep, is that the
+ * canvas boots with a WebGL2 context and zero console errors and that nothing interactive is
+ * present before the player has done anything.
  *
  * The grep tag `@M0` is what `pnpm exec playwright test --grep "@M0"` selects.
  * The vacuity controls in `m0-controls.spec.ts` carry the same tag, because
@@ -20,8 +26,10 @@ import {
 
 const ARTIFACTS = resolve(dirname(fileURLToPath(import.meta.url)), "../../artifacts/browser");
 
-test.describe("[M0] blank canvas shell", () => {
-  test("@M0 the page mounts a WebGL2 canvas and nothing else", async ({ page }) => {
+test.describe("[M0] boot", () => {
+  test("@M0 the page mounts a painted WebGL2 canvas and no menu, dialog or control", async ({
+    page,
+  }) => {
     const diagnostics = collectErrors(page);
     await page.goto("/");
 

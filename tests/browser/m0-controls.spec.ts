@@ -52,12 +52,12 @@ test.describe("[M0] browser vacuity controls (14 §15.4)", () => {
     await expectM0SurfaceAbsent(page, true);
   });
 
-  test("@M0 boot control: the assertions fail when the canvas is stripped of its WebGL2 context", async ({
+  test("@M0 boot control: the assertions fail when the canvas is replaced by an unpainted one", async ({
     page,
   }) => {
-    // A stronger boot control: the canvas element survives but is not the
-    // WebGL2 surface M0 claims. A spec that only checked "a canvas exists"
-    // would pass here, which is the vacuity this control exists to catch.
+    // A stronger boot control: a canvas element survives but it is not the drawn scene.
+    // A spec that only checked "a canvas exists" would pass here, which is the vacuity
+    // this control exists to catch; the painted-centre check must reject it.
     await page.goto("/");
     await expect(page.locator("canvas")).toHaveCount(1);
     await page.evaluate(() => {

@@ -1,4 +1,8 @@
-import { expect, type Locator, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
+import { mkdirSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { decodePngStats } from "./png-decode";
 
 /**
  * The `[M0]` browser assertions, factored out so the milestone spec and the
@@ -11,9 +15,15 @@ import { expect, type Locator, type Page } from "@playwright/test";
  * each one fails against an empty document.
  */
 
-/** Selectors that would each be a piece of game surface M0 must not have built. */
+/**
+ * Selectors that must be absent when the page has just booted. The page is the game now, so
+ * the in-run HUD (`data-testid="hud"`, no controls) is expected; what a freshly booted run
+ * must not show is a menu, a dialog (the level-up and results overlays and the pause notice
+ * are all dialogs), or any control a visitor could operate. The game host is focusable, so
+ * `[tabindex]` is not in the list.
+ */
 const FORBIDDEN_UI_SELECTORS = [
-  // Any HUD or menu region, however labelled.
+  // Any menu region, however labelled.
   "[data-hud]",
   "[data-menu]",
   "[role='menu']",
@@ -28,8 +38,12 @@ const FORBIDDEN_UI_SELECTORS = [
   "textarea",
   "a[href]",
   "[contenteditable='true']",
-  "[tabindex]",
 ].join(", ");
+
+const EVIDENCE_TMP = resolve(dirname(fileURLToPath(import.meta.url)), "../../test-results/m0");
+
+/** The window's central square, clear of every HUD anchor (`08` §6.5), in CSS pixels. */
+const CENTRE_PROBE_PX = 200;
 
 /** Captured browser console/page errors for one page visit. */
 export interface PageDiagnostics {
@@ -55,7 +69,7 @@ export function collectErrors(page: Page): PageDiagnostics {
   return { errors };
 }
 
-/** Asserts the page holds exactly one WebGL2 canvas with non-zero area. */
+/** Asserts the page holds exactly one WebGL2 canvas with non-zero area, and that it is painted. */
 export async function assertCanvasPainted(page: Page): Promise<void> {
   const canvases = page.locator("canvas");
   await expect(canvases).toHaveCount(1);
@@ -76,55 +90,42 @@ export async function assertCanvasPainted(page: Page): Promise<void> {
   expect(size.width, "canvas width must be > 0").toBeGreaterThan(0);
   expect(size.height, "canvas height must be > 0").toBeGreaterThan(0);
 
-  await assertFlatBackground(canvas);
+  await assertCentrePainted(page);
 }
 
 /**
- * Asserts the canvas is actually painted — one opaque, uniform colour across the
- * surface. `15` §5 M0's deliverable is "its rendered output is a single flat
- * background colour", so a bare `<canvas>` with a live but never-drawn context
- * (which reads back transparent) must fail this. The WebGL canvas is composited
- * onto a 2D canvas with `drawImage` and read back there, so the read is of what
- * a visitor would actually see rather than of the WebGL drawing buffer directly.
- * Samples three pixels (a corner, the centre and the opposite corner); a painted
- * background makes all three equal and opaque.
+ * Asserts the canvas is actually painted: the window's central square, which no HUD element
+ * covers, holds more than a handful of colours. The scene is a lit ground grid with the player
+ * on it, so a frame that was never drawn (an unpainted canvas, a placeholder, no canvas at all)
+ * shows the page background alone and reads back as one colour. The frame is read from a page
+ * screenshot, which is the composited image a visitor sees; the canvas does not preserve its
+ * drawing buffer, so reading it back directly would not be a measurement of that image.
  */
-async function assertFlatBackground(canvas: Locator): Promise<void> {
-  const samples = await canvas.evaluate((el) => {
-    const htmlCanvas = el as HTMLCanvasElement;
-    const copy = document.createElement("canvas");
-    copy.width = htmlCanvas.width;
-    copy.height = htmlCanvas.height;
-    const ctx = copy.getContext("2d");
-    if (ctx === null) return null;
-    ctx.drawImage(htmlCanvas, 0, 0);
-    const pixels: number[][] = [];
-    for (const [x, y] of [
-      [0, 0],
-      [Math.floor(htmlCanvas.width / 2), Math.floor(htmlCanvas.height / 2)],
-      [htmlCanvas.width - 1, htmlCanvas.height - 1],
-    ]) {
-      const data = ctx.getImageData(x as number, y as number, 1, 1).data;
-      pixels.push([data[0] as number, data[1] as number, data[2] as number, data[3] as number]);
-    }
-    return pixels;
-  });
-  expect(samples, "the canvas must be readable as an image to sample").not.toBeNull();
-  const [first, ...rest] = samples as number[][];
-  expect(first?.[3], "the background must be opaque, not an unpainted transparent canvas").toBe(
-    255,
-  );
-  for (const pixel of rest) {
-    expect(pixel, "every sampled pixel must be the same flat background colour").toEqual(first);
-  }
+async function assertCentrePainted(page: Page): Promise<void> {
+  const viewport = page.viewportSize();
+  expect(viewport, "the page must have a viewport to probe").not.toBeNull();
+  const clip = {
+    x: Math.floor(viewport!.width / 2 - CENTRE_PROBE_PX / 2),
+    y: Math.floor(viewport!.height / 2 - CENTRE_PROBE_PX / 2),
+    width: CENTRE_PROBE_PX,
+    height: CENTRE_PROBE_PX,
+  };
+  mkdirSync(EVIDENCE_TMP, { recursive: true });
+  const probe = resolve(EVIDENCE_TMP, "centre.png");
+  await page.screenshot({ path: probe, clip });
+  const stats = decodePngStats(probe, [13, 15, 23]);
+  expect(
+    stats.distinctColours,
+    "the central square must show the drawn scene, not a single flat colour",
+  ).toBeGreaterThan(3);
 }
 
-/** Asserts the page contains no HUD, menu or interactive control. */
+/** Asserts a freshly booted page shows no menu, dialog or interactive control. */
 export async function assertNoGameSurface(page: Page): Promise<void> {
   const forbidden = page.locator(FORBIDDEN_UI_SELECTORS);
   await expect(
     forbidden,
-    "M0 must paint nothing but an empty canvas (15-roadmap.md §5 M0 non-goals)",
+    "a freshly booted run must show no menu, dialog or control (the HUD is read-only)",
   ).toHaveCount(0);
 }
 

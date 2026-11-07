@@ -1,0 +1,209 @@
+/**
+ * `app/run/run-driver` — the run's lifecycle and frame loop (`08` §3.2, §3.4; `02` §3, §9).
+ * L6. No DOM: the host element is opaque here, handed to the renderer and input factories, so
+ * the whole flow runs headless in a test.
+ *
+ * A driver owns at most one live run. A run owns a sim, a renderer, an input service and the
+ * fixed-step loop around them, and is built and torn down as a unit:
+ *
+ * - **Frame.** Each animation frame samples the input service once, hands that latched
+ *   frame to the `SimLoop` for every tick of the frame (R-14.6), publishes the render
+ *   snapshot with the loop's `alpha` (R-2.12), draws it, and pushes the throttled UI
+ *   projection into the store when one is due (`02` §9.2). Wall time enters only as the
+ *   frame delta the loop turns into whole ticks; the sim never sees a clock (R-16.3).
+ * - **One sim at a time.** Two sims must never step together, so a restart disposes the old
+ *   run (its frame callback is cancelled, its loop and input and renderer released) before
+ *   the new sim exists. {@link RunDriver.start} is the only place a run is built, and it
+ *   begins by disposing the current one, so a repeated start (a hot reload, a double mount)
+ *   leaves exactly one run stepping.
+ * - **Results.** When the session reaches `RUN_RESULTS` the frozen `RunResult` the sim built
+ *   is handed to the store as a `RunResultSummary` (`08` §8.3).
+ */
+
+import type { RunResultSummary, RunUiBridge, UiProjection } from "@/core/contracts";
+import {
+  createUiProjection,
+  publishRenderSnapshot,
+  publishUiProjectionIfDue,
+  stepSimulation,
+} from "@/sim";
+import type { RunResult, Sim } from "@/sim";
+import { createSimLoop, type SimLoop } from "@/services/clock";
+import type { CreateInputService, InputService } from "@/services/input";
+import type { CreateRunRenderer, RunRenderer } from "@/render/scene";
+import type { RunUiStore } from "@/ui";
+import { copyProjection } from "./projection-copy";
+import { createRunSim, loadRunContent, P1_RUN_SETUP } from "./create-run-sim";
+import { createRunUiBridge } from "./run-ui-bridge";
+
+/** The seams a {@link RunDriver} is built from. */
+export interface RunDriverDeps {
+  /** Mount a renderer into a host; throws when WebGL is unavailable. */
+  readonly createRenderer: CreateRunRenderer;
+  /** Build the input service over a focusable target. */
+  readonly createInput: CreateInputService;
+  /** A new u32 run seed, from the session RNG (R-1.2). */
+  readonly newSeed: () => number;
+  /** Build the sim for a seed. Defaults to the Classic run over the authored content. */
+  readonly buildSim?: (runSeed: number) => Sim;
+  /** Schedule `callback` for the next frame; returns a cancel token. */
+  readonly requestFrame: (callback: (nowMs: number) => void) => number;
+  /** Cancel a scheduled frame. */
+  readonly cancelFrame: (token: number) => void;
+}
+
+/** The driver over one page's runs. */
+export interface RunDriver {
+  /** The command surface the UI holds. It reaches whichever run is live. */
+  readonly bridge: RunUiBridge;
+  /** Dispose the current run, if any, and build a fresh one with a new seed. */
+  start(): void;
+  /** Request the pointer lock on the live run's input service (a user gesture's job). */
+  requestPointerLock(): void;
+  /** Forward `document.hidden` (R-14.5). */
+  onVisibilityChange(hidden: boolean): void;
+  /** Stop the run and release everything it holds. The driver starts no run afterwards. */
+  dispose(): void;
+}
+
+/** Everything one run owns. */
+interface ActiveRun {
+  readonly sim: Sim;
+  readonly renderer: RunRenderer;
+  readonly input: InputService;
+  readonly loop: SimLoop;
+  /** The sim fills this in place; the store gets a copy of it. */
+  readonly projection: UiProjection;
+  frameToken: number | null;
+  lastFrameMs: number | null;
+  disposed: boolean;
+}
+
+/** Build the driver. `host` is the focusable element that holds the canvas and takes input. */
+export function createRunDriver(
+  host: HTMLElement,
+  store: RunUiStore,
+  deps: RunDriverDeps,
+): RunDriver {
+  const buildSim =
+    deps.buildSim ??
+    ((runSeed: number): Sim => createRunSim({ ...P1_RUN_SETUP, runSeed }, loadRunContent()));
+  let current: ActiveRun | null = null;
+  let disposed = false;
+
+  const bridge = createRunUiBridge({
+    sim: () => current?.sim ?? null,
+    onResumed: () => {
+      // R-14.9, R-18.9: resuming restarts the accumulator at 0. The loop clears it on the
+      // visibility edge; resuming is that same "do not bank the time away" rule.
+      current?.loop.onVisibilityChange(false);
+    },
+    restart: start,
+  });
+
+  function disposeRun(run: ActiveRun): void {
+    if (run.disposed) return;
+    run.disposed = true;
+    if (run.frameToken !== null) deps.cancelFrame(run.frameToken);
+    run.frameToken = null;
+    run.loop.dispose();
+    run.input.dispose();
+    run.renderer.dispose();
+  }
+
+  function handOverResult(run: ActiveRun): void {
+    if (run.sim.world.run.phase !== "RUN_RESULTS" || store.getState().result !== null) return;
+    // The termination system freezes the `RunResult` into the scratch the tick the session
+    // enters `RUN_RESULTS` (`05` §6.4). Assigning it to the summary type is checked by the
+    // compiler: every summary field has the name and type of the `RunResult` field.
+    const result = run.sim.terminationScratch.result as RunResult | null;
+    if (result === null) return;
+    const summary: RunResultSummary = result;
+    store.getState().setResult(summary);
+  }
+
+  function frame(run: ActiveRun, nowMs: number): void {
+    if (run.disposed) return;
+    run.frameToken = null;
+    const deltaSeconds =
+      run.lastFrameMs === null ? 0 : Math.max(0, (nowMs - run.lastFrameMs) / 1000);
+    run.lastFrameMs = nowMs;
+
+    const sim = run.sim;
+    run.input.setSessionPhase(sim.world.run.phase);
+    const input = run.input.sampleFrame();
+    run.loop.frame(deltaSeconds, input);
+    // The tick batch may have changed the phase (a level-up opens, the player dies); the
+    // service releases the pointer lock on leaving a live phase, so tell it before the draw.
+    run.input.setSessionPhase(sim.world.run.phase);
+
+    run.renderer.draw(publishRenderSnapshot(sim, run.loop.alpha), deltaSeconds, input);
+
+    if (publishUiProjectionIfDue(sim, run.projection)) {
+      store.getState().setProjection(copyProjection(run.projection));
+    }
+    handOverResult(run);
+
+    // The frame's own work (a UI callback it triggered) may have disposed the run.
+    if (!run.disposed) run.frameToken = deps.requestFrame((ms) => frame(run, ms));
+  }
+
+  function start(): void {
+    if (disposed) return;
+    // The old run goes first: two sims must never exist stepping at once.
+    if (current !== null) disposeRun(current);
+    current = null;
+    store.getState().reset();
+
+    const sim = buildSim(deps.newSeed());
+    const renderer = deps.createRenderer(host);
+    let input: InputService;
+    try {
+      input = deps.createInput({ target: host, onPauseRequest: () => bridge.pause() });
+    } catch (error) {
+      renderer.dispose();
+      throw error;
+    }
+    const loop = createSimLoop({
+      step: (dtTicks, latched) => stepSimulation(sim, dtTicks, latched),
+      session: {
+        get phase() {
+          return sim.world.run.phase;
+        },
+        forcePause: () => bridge.pause(),
+      },
+    });
+
+    const run: ActiveRun = {
+      sim,
+      renderer,
+      input,
+      loop,
+      projection: createUiProjection(),
+      frameToken: null,
+      lastFrameMs: null,
+      disposed: false,
+    };
+    current = run;
+    host.focus();
+    run.frameToken = deps.requestFrame((ms) => frame(run, ms));
+  }
+
+  return {
+    bridge,
+    start,
+    requestPointerLock(): void {
+      // A refusal leaves the player to click the canvas.
+      void current?.input.requestPointerLock().catch(() => undefined);
+    },
+    onVisibilityChange(hidden: boolean): void {
+      current?.loop.onVisibilityChange(hidden);
+    },
+    dispose(): void {
+      if (disposed) return;
+      disposed = true;
+      if (current !== null) disposeRun(current);
+      current = null;
+    },
+  };
+}

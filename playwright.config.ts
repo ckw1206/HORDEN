@@ -1,10 +1,16 @@
 import { defineConfig, devices } from "@playwright/test";
 
 /**
- * Playwright reads tests/browser/**. The webServer block starts the Vite dev
- * server and waits for the URL it prints itself -- the port is captured from
- * the server's own stdout (`wait.stdout`), never hard-coded, so a port change
- * in the dev server cannot silently desynchronise this config.
+ * Playwright reads tests/browser/**. Two projects, each with its own server:
+ *
+ * - `chromium` runs every spec except the P1 gate against the Vite dev server (`pnpm run dev`).
+ * - `production` runs the P1 gate (`p1-*.spec.ts`) against the **production build**: `vite
+ *   build`, then `vite preview` serving `dist/`. The dev server is never involved, so the
+ *   gate observes the bundle a player would load (`DESIGN-CHARTER.md` §6.5).
+ *
+ * Each webServer block waits for the URL its server prints itself -- the port is captured from
+ * the server's own stdout (`wait.stdout`), never hard-coded, so a port change in either server
+ * cannot silently desynchronise this config.
  */
 export default defineConfig({
   testDir: "tests/browser",
@@ -31,15 +37,37 @@ export default defineConfig({
   projects: [
     {
       name: "chromium",
+      testIgnore: /p1-.*\.spec\.ts/,
       use: { ...devices["Desktop Chrome"] },
     },
+    {
+      name: "production",
+      testMatch: /p1-.*\.spec\.ts/,
+      use: {
+        ...devices["Desktop Chrome"],
+        // Captured from `vite preview`'s stdout below, in the same way as the dev port.
+        baseURL: `http://localhost:${process.env.PROD_SERVER_PORT ?? "4173"}`,
+      },
+    },
   ],
-  webServer: {
-    command: "pnpm run dev",
-    // Vite prints `➜  Local:   http://localhost:<port>/` (or `http://127.0.0.1:<port>/`
-    // with `--host`). Capture only the port, from either host form.
-    wait: { stdout: /Local:\s+http:\/\/(?:localhost|127\.0\.0\.1):(?<my_server_port>\d+)/ },
-    timeout: 120 * 1000,
-    reuseExistingServer: !process.env.CI,
-  },
+  webServer: [
+    {
+      command: "pnpm run dev",
+      // Vite prints `➜  Local:   http://localhost:<port>/` (or `http://127.0.0.1:<port>/`
+      // with `--host`). Capture only the port, from either host form.
+      wait: { stdout: /Local:\s+http:\/\/(?:localhost|127\.0\.0\.1):(?<my_server_port>\d+)/ },
+      timeout: 120 * 1000,
+      reuseExistingServer: !process.env.CI,
+    },
+    {
+      // Always a fresh build: a stale `dist/` would make the gate describe a bundle that is
+      // not the current source. `vite preview` prints the same `Local:` line as the dev server.
+      command: "pnpm run build && pnpm exec vite preview",
+      wait: {
+        stdout: /Local:\s+http:\/\/(?:localhost|127\.0\.0\.1):(?<prod_server_port>\d+)/,
+      },
+      timeout: 240 * 1000,
+      reuseExistingServer: false,
+    },
+  ],
 });

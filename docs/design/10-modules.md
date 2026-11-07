@@ -5,7 +5,7 @@
 **Depends on:** `DESIGN-CHARTER.md` §2.3–§2.6; `01-core-rules.md` (`R-*` cited, never restated); the init brief (§14–§19).
 **Rule IDs owned:** none. The IR-/IA-/NS- identifiers below are architecture rules of this document.
 
-> **Built versus planned.** The tree in §3 is the real `src/` tree. Modules marked _planned_ do not exist yet and are built when a milestone needs them (`AGENTS.md` §5). **Adopted stack** (`DECISIONS.md` D-14): three.js rendering, React for menus/HUD/screens, a Zustand UI view-model store; the current renderer `src/render/game/renderer.ts` is an interim raw-WebGL2 implementation. **Rapier** (physics, `R-2.9`) and **Tailwind** are deferred until a milestone needs them. Only `idb` is a runtime dependency today.
+> **Built versus planned.** The tree in §3 is the real `src/` tree. Modules marked _planned_ do not exist yet and are built when a milestone needs them (`AGENTS.md` §5). **Adopted stack** (`DECISIONS.md` D-14): three.js rendering, React for menus/HUD/screens, a Zustand UI view-model store; the run renderer is three.js (`src/render/scene/`), the in-run UI is React with a Zustand store (`src/ui/`), and `src/app/run/` composes them with the sim (P1). **Rapier** (physics, `R-2.9`) and **Tailwind** are deferred until a milestone needs them. The runtime dependencies are `idb`, `three`, `react`, `react-dom` and `zustand`.
 
 ---
 
@@ -51,7 +51,7 @@ L0  core         contracts, math, rng, ids, events, time, errors                
 | **L3 `services`** | `src/services/` | The app-side infrastructure the sim and above consume through injected seams: the frame clock / `SimLoop` driver, OS input capture (produces `InputFrame`), the audio bus, the asset loader, the save service (`idb`), settings persistence. | L1, L0 | L4, L5, L6 | Services are the boundary between the pure engine and the browser. The sim must not import them (it receives them as injected `deps`, charter §2.6); they must not import render/ui or they would drag three/react into headless code. Save must not know about React. |
 | **L4 `render`** | `src/render/` | three.js adapters (via R3F or direct: undecided, D-14): scene, camera rig, instanced actors, VFX, telegraph indicators, camera shake, audio *playback* of bus cues. Reads sim snapshots and events only. | L3, **L2 read-only**, L1, L0 | L5, L6; must never *write* sim state | Rendering reads the snapshot and never owns gameplay truth (charter §2.3, R-2.12). Lane S it may take only through sim's read-only snapshot/reader types and `EventSource` — enforced as a narrow allow-list (§6, rule IR-4). Lane D it takes directly from `services/save`, with no sim in the path (IR-4a). This is why a renderer swap cannot change the game's outcome. |
 | **L5 `ui`** | `src/ui/` | React menus, HUD, level-up overlay, pause, results, settings, laboratory, character select. Consumes the throttled UI-state projection and events; owns React/Zustand UI state. | L4, L3, L1, L0 | L6; **L2 directly (at all)** | UI must never read per-frame sim state directly (charter §2.3); it reads the projection (a plain data shape) rather than importing `sim`. This keeps 60 Hz ticks decoupled from React renders (init brief §15.1) and lets the whole UI be developed against a fixture projection with no sim. |
-| **L6 `app`** | `src/app/` | The composition root: the Vite entry, `<App/>`, routing between hub and run, React providers, and the *one* module (`src/app/run/`, _planned_) that wires sim + services + render + ui together and starts the loop. | all layers | — (topmost) | Someone must be allowed to import everything, or nothing could be assembled. Concentrating that in exactly one directory means "no upward imports" is enforceable everywhere else, and the assembly point is a single reviewable file. |
+| **L6 `app`** | `src/app/` | The composition root: the Vite entry, `<App/>`, routing between hub and run, React providers, and the *one* module (`src/app/run/`) that wires sim + services + render + ui together and starts the loop. | all layers | — (topmost) | Someone must be allowed to import everything, or nothing could be assembled. Concentrating that in exactly one directory means "no upward imports" is enforceable everywhere else, and the assembly point is a single reviewable file. |
 
 ### 2.2 Why downward-only, in one line each
 
@@ -114,19 +114,23 @@ src/
     clock/            SimLoop (fixed-step accumulator)
     save/             SaveService (single IndexedDB writer), envelope, canonical JSON, digest,
                       migrations/, quarantine, settle, meta, unlocks, stats
-    (planned) input, audio, assets, settings
+    input/            InputService (keyboard and pointer to the per-frame InputFrame; pointer lock)
+    (planned) audio, assets, settings
   render/      L4
-    game/             interim raw-WebGL2 game renderer, camera, interpolation, palette
-    scene/            canvas host
+    scene/            three.js run renderer (instanced actors, camera rig, ground), canvas host
     harness/          lab renderer/driver used by the dev labs
-    (planned) three.js scene, actors, effects, telegraphs, audio playback
+    (planned) actors, effects, telegraphs, audio playback
   ui/          L5
     debug/            dev overlay and its view-model (no React)
-    (planned) React hub/HUD/overlays, store/ (Zustand), sim-bridge/
+    store/ hud/ overlays/ root/
+                      Zustand view-model store, in-run HUD, level-up and results overlays, mount
+    (planned) hub screens; sim-bridge/ (the projection push lives in app/run today, below)
   app/         L6
-    main.tsx          Vite entry: mounts the canvas shell; dev labs behind import.meta.env.DEV
+    main.tsx          Vite entry: mounts the game; dev labs behind import.meta.env.DEV
+    run/              run composition: sim + input + clock + renderer + UI store, RunUiBridge,
+                      restart, results hand-over, the pause notice
     dev/              feel/fight/save labs and fixtures (dev only; DECISIONS.md D-11)
-    (planned) routes, run assembly
+    (planned) routes
 ```
 
 Tests live outside `src/` except co-located unit tests; layout is `14-testing.md` §3.
@@ -536,7 +540,7 @@ Every important piece of mutable state has exactly one writer. This is where cro
 |---|---|---|---|
 | **Sim run state** — the `World`: entity stores, component data, the run's RNG streams, the session/level-up/stage FSMs, `runTimeS`, spawn budget, boss state | `sim/**` (only the sim steps its own state) | `sim` reads/writes freely; **no other layer writes it** | **Commands down:** L6 `app/run` constructs it; input arrives as a latched `InputFrame`; the sim does everything else itself. Nothing outside `sim` mutates it. |
 | **Render snapshot** (`RenderSnapshot`) | `sim/snapshot/publish-render-snapshot.ts` writes; it is **read-only** to everyone else | `render/**` reads it; `ui/sim-bridge` reads the UI projection (not this) | **Snapshot up:** the sim publishes it; `render` consumes. `render` never writes back. |
-| **UI projection** (`UiProjection`) | `sim/snapshot/ui-projection.ts` writes (_planned_) | `ui/sim-bridge` copies fields into Zustand; `ui/**` reads Zustand | **Snapshot up → projection:** sim → `ui/sim-bridge` → Zustand → React. The bridge sits at L5 so this write is *downward* into `ui/store` (LAY-1). |
+| **UI projection** (`UiProjection`) | `sim/snapshot/ui-projection.ts` writes | `app/run` copies the projection into the Zustand store once it is due (`publishUiProjectionIfDue`); `ui/**` reads Zustand | **Snapshot up → projection:** sim → `app/run` → Zustand → React. In P1 the push is at L6 `app/run`, which may import both `sim` and `ui`; the `ui/sim-bridge` carve-out (IR-5a) is not used, so `ui` still imports no `sim`. |
 | **UI / Zustand state** — selected run mode, menu panes, hover, modal open/closed, settings-in-view, tooltip | `ui/store` (the stores themselves) | `ui/**` components | UI state is written only by UI. The sim-bridge is the **only** non-UI writer, and it writes only projection-derived fields (HP, XP, offer list) — never menu/local state. |
 | **Settings** (`camSensitivity`, `difficulty`, `reduceMotion`) | `services/settings` | `app/run` (reads at assembly), `render/camera`, `ui` | **Commands down:** settings are read once at run start; a change during a run applies at the next assembly or via an explicit command. |
 | **Input** (`InputFrame`) | `services/input` latches the frame | `sim` reads it via the latched seam (R-18.2); nothing else | **Command down:** input → sim, one direction, latched so a frame is never half-read. |

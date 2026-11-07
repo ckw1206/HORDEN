@@ -1,0 +1,75 @@
+/**
+ * The small pure parts of `app/run`: the seed source (R-1.2) and the projection copy that
+ * keeps the store's immutability contract (`ui/store`) against the sim's reused object.
+ */
+import { describe, expect, it } from "vitest";
+import { copyProjection, newRunSeed } from "@/app/run";
+import { createUiProjection } from "@/sim";
+import type { UiProjection } from "@/core/contracts";
+
+describe("newRunSeed (R-1.2)", () => {
+  it("returns the session RNG's u32, whatever it is", () => {
+    for (const value of [0, 1, 0xc1a5_51c0, 0xffff_ffff]) {
+      const seed = newRunSeed({
+        getRandomValues(array) {
+          array[0] = value;
+          return array;
+        },
+      });
+      expect(seed).toBe(value);
+    }
+  });
+
+  it("two draws from the real source differ (the seed is random per run)", () => {
+    const seeds = new Set<number>();
+    for (let i = 0; i < 8; i += 1) seeds.add(newRunSeed());
+    expect(seeds.size).toBeGreaterThan(1);
+  });
+});
+
+function filled(): UiProjection {
+  const source = createUiProjection();
+  source.phase = "LEVEL_UP";
+  source.hp = 7;
+  source.activeAbilities = [
+    { slotIndex: 0, abilityId: "a", level: 2, cooldownLeft: 1, cooldownMax: 2 },
+  ];
+  source.boss = { handle: 5 as never, phase: 1, hp: 9, hpMax: 10 };
+  source.choice = {
+    level: 2,
+    rerolls: 1,
+    banishes: 0,
+    candidates: [{ upgradeDefId: "u" as never, rarity: "Common", drawnIndex: 0 }],
+  };
+  return source;
+}
+
+describe("copyProjection", () => {
+  it("copies every field, including the optional blocks", () => {
+    const source = filled();
+    expect(copyProjection(source)).toEqual(source);
+  });
+
+  it("shares no mutable object with the source, so the sim's in-place refill cannot reach the store", () => {
+    const source = filled();
+    const copy = copyProjection(source);
+    source.hp = 0;
+    source.activeAbilities[0]!.level = 99;
+    source.ultimate.ready = true;
+    source.boss!.hp = 0;
+    source.choice!.candidates[0]!.rarity = "Legendary";
+    source.choice!.candidates.length = 0;
+    expect(copy.hp).toBe(7);
+    expect(copy.activeAbilities[0]!.level).toBe(2);
+    expect(copy.ultimate.ready).toBe(false);
+    expect(copy.boss!.hp).toBe(9);
+    expect(copy.choice!.candidates).toHaveLength(1);
+    expect(copy.choice!.candidates[0]!.rarity).toBe("Common");
+  });
+
+  it("leaves boss and choice absent when the source has none", () => {
+    const copy = copyProjection(createUiProjection());
+    expect("boss" in copy).toBe(false);
+    expect("choice" in copy).toBe(false);
+  });
+});

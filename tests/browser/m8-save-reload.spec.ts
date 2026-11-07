@@ -225,6 +225,11 @@ const ARTIFACTS = resolve(dirname(fileURLToPath(import.meta.url)), "../../artifa
  * plus its own URL gate (`12`/D-11's dev-surface idiom). */
 const LAB_URL = "/?save=1";
 
+/** The M0 shell with no lab on it: a lab page (`?feel=1`) whose `lab` names nothing, which mounts
+ * the blank canvas and no lab surface. The bare `/` is the game now, so a lab-less *blank* canvas
+ * is reached through this route. */
+const LABLESS_URL = "/?feel=1&lab=none";
+
 /** The clear colour of the M0 canvas host — `(0.05, 0.06, 0.09)` → `(13, 15, 23)`,
  * the same constant the M7 spec decodes against. */
 const BACKGROUND: readonly [number, number, number] = [13, 15, 23];
@@ -1149,11 +1154,11 @@ test.describe("[M8] save and reload (14 §8's scenario, §15.5's M8 row)", () =>
       await page.setViewportSize({ width: 1288, height: 900 });
 
       // ---- the fixture, written BEFORE the lab exists.
-      // The bare `/` route shares the origin and its IndexedDB and opens nothing
-      // (`main.tsx` mounts only the canvas there), so the put is awaited a full
-      // navigation before the service's first read — no race, and the journal is
+      // The lab-less route shares the origin and its IndexedDB and opens no save
+      // surface (`main.tsx` mounts only the blank canvas there), so the put is awaited a
+      // full navigation before the service's first read — no race, and the journal is
       // re-created per navigation so this write is not in the counts below.
-      await page.goto("/");
+      await page.goto(LABLESS_URL);
       const seeded = await seedDurableProfileFixture(page);
       // The records really committed: what IndexedDB hands back is the bytes written.
       expect(seeded.readBack, "the fixture record is readable from the store").toBe(
@@ -2078,7 +2083,7 @@ test.describe("[M8] save and reload (14 §8's scenario, §15.5's M8 row)", () =>
     // to have seen exactly that, while the save stores stay at zero.
     await page.unroute("**/");
     await page.setViewportSize({ width: 1288, height: 900 });
-    await page.goto("/");
+    await page.goto(LABLESS_URL);
     await expect(page.locator("canvas")).toHaveCount(1);
     await page.evaluate(
       () =>
