@@ -1,0 +1,69 @@
+/**
+ * `app/run/game` — the page's game: the DOM around the run driver (`08` §3.2). L6.
+ *
+ * One page holds one {@link Game}: a focusable host element that holds the canvas and takes
+ * input, the run UI mounted once over it, the paused state's resume control, and the
+ * {@link RunDriver} that builds and steps the live run. The run UI and the pause notice
+ * outlive a run; a Retry disposes the run and builds the next one behind them.
+ */
+
+import { createRunUiStore, mountRunUi, type RunUiHandle, type RunUiStore } from "@/ui";
+import { mountPauseNotice, type PauseNotice } from "./pause-notice";
+import { createRunDriver, type RunDriverDeps } from "./run-driver";
+
+/** The browser seams a {@link Game} is built from. */
+export type GameDeps = RunDriverDeps;
+
+/** A started game. */
+export interface Game {
+  /** Stop the run, release every resource and remove everything the game mounted. */
+  dispose(): void;
+}
+
+/**
+ * Build the game in `root`. `root` is sized by the page; the host fills it, the renderer's
+ * canvas fills the host and the run UI overlays both. Throws if the content fails
+ * validation or the renderer cannot start, leaving `root` as it was.
+ */
+export function createGame(root: HTMLElement, deps: GameDeps): Game {
+  const doc = root.ownerDocument;
+
+  // The element that receives key focus and the pointer-lock request, and holds the canvas.
+  const host = doc.createElement("div");
+  host.setAttribute("data-game-host", "");
+  host.tabIndex = 0;
+  root.appendChild(host);
+
+  const store: RunUiStore = createRunUiStore();
+  const driver = createRunDriver(host, store, deps);
+  const ui: RunUiHandle = mountRunUi(root, store, driver.bridge);
+  const notice: PauseNotice = mountPauseNotice(root, () => {
+    driver.bridge.resume();
+    // The click is the user gesture that re-locks the pointer (`08` §10.3).
+    driver.requestPointerLock();
+  });
+  const unsubscribe = store.subscribe((state) => {
+    notice.setPaused(state.projection?.phase === "PAUSED");
+  });
+  const onVisibility = (): void => driver.onVisibilityChange(doc.hidden);
+  doc.addEventListener("visibilitychange", onVisibility);
+
+  function teardown(): void {
+    doc.removeEventListener("visibilitychange", onVisibility);
+    unsubscribe();
+    driver.dispose();
+    notice.dispose();
+    ui.unmount();
+    host.remove();
+  }
+
+  try {
+    driver.start();
+  } catch (error) {
+    // A game that cannot start leaves the page as it found it.
+    teardown();
+    throw error;
+  }
+
+  return { dispose: teardown };
+}

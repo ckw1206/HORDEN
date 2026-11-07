@@ -389,10 +389,11 @@ asserted by a machine. A gate phrased that way converts a real question into a c
 
 ---
 
-## 12. Proposed next milestones (proposed, owner to confirm)
+## 12. Next milestones P1–P3 (owner-confirmed 2026-11-07)
 
-Proposed by the 2026-11-07 review. **Not ratified:** the owner confirms, amends or rejects them,
-and decides whether M8.2 is folded in. Each is a vertical slice gated by Playwright on the
+P1, P2 and P3 were proposed by the 2026-11-07 review and **confirmed by the owner on
+2026-11-07**, with the instruction to finish the project as a full-screen game. Whether M8.2 is
+folded in remains the owner's call. Each is a vertical slice gated by Playwright on the
 **production build** (`pnpm run build`, then served), plus a human playing it. Every existing
 headless gate stays as a regression suite. Nothing new is designed: `08`, `09` and the M7 entry
 above already specify the surfaces.

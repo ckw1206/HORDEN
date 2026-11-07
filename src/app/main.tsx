@@ -2,19 +2,20 @@
  * The permanent Vite entry point (15-roadmap.md §6's `src/app` partition:
  * edited only to *add* a mount, never to restructure).
  *
- * The mounting logic lives in a pure `mount(root)` function rather than inline at
- * module scope, so a second, dev-gated entry (`src/app/dev/**`) can
- * call the same function. The top-level call below is only a bootstrap that
- * invokes it for the shipping page; it is not where the logic lives.
+ * The production page mounts the game: `src/app/run` builds a seeded Classic run, drives the
+ * fixed-step loop with the input service's latched frame, draws each frame through the run
+ * renderer and feeds the run UI (HUD, level-up overlay, results screen). The mounting logic
+ * lives in a pure `mount(root)` function rather than inline at module scope; the top-level
+ * call below is only the bootstrap that invokes it for the shipping page.
  *
- * **Dev-only mounts** (`15` §6's `src/app` partition): the dev overlay, the
- * feel harness and the save lab, each behind the build-time flag and a URL parameter (`docs/design/DECISIONS.md` `D-11`).
- * The dev module is reached through a **dynamic** `import()` inside an
- * `import.meta.env.DEV` guard: Vite replaces the flag with `false` in a
- * production build, so the guarded block is dead code and the whole
- * `src/app/dev/**` graph — including the overlay's marker string — is dropped
- * from the bundle (`15` §5 M1: absent "tree-shaken, not merely hidden"). No
- * Vite input is added (`D-11`).
+ * **Dev-only mounts** (`15` §6's `src/app` partition): the dev overlay, the feel harness and
+ * the save lab, each behind the build-time flag and a URL parameter (`docs/design/DECISIONS.md`
+ * `D-11`). The dev module is reached through a **dynamic** `import()` inside an
+ * `import.meta.env.DEV` guard: Vite replaces the flag with `false` in a production build, so
+ * the guarded block is dead code and the whole `src/app/dev/**` graph — including the
+ * overlay's marker string — is dropped from the bundle (`15` §5 M1: absent "tree-shaken, not
+ * merely hidden"). No Vite input is added (`D-11`). A lab owns its own sim, so when a lab
+ * mounts the game does not: two sims never run on one page.
  *
  * The triple-slash reference pulls in `vite/client`'s ambient types for the
  * `import.meta.env` read below; `tsconfig.json` sets `types: ["node"]`, which
@@ -23,24 +24,35 @@
  */
 /// <reference types="vite/client" />
 import { mountCanvas } from "@/render/scene";
+import { startGame, type Game } from "./run";
 
 /**
- * Mounts the shell into `root`: a single blank canvas and nothing else.
- * Never mounts a dev overlay or any game surface.
+ * Mounts the game into `root`. Returns the running game, or `null` when the browser cannot
+ * start it (the page then shows the failure message). Never mounts a dev surface.
  */
-export function mount(root: HTMLElement): void {
-  mountCanvas(root);
+export function mount(root: HTMLElement): Game | null {
+  return startGame(root);
 }
 
 const rootElement = document.getElementById("app");
 if (rootElement !== null) {
-  mount(rootElement);
+  let game: Game | null = null;
+  // A hot update replaces this module; the old game must stop before the new one starts.
+  import.meta.hot?.dispose(() => {
+    game?.dispose();
+    game = null;
+  });
 
   // The dev overlay mount. The dynamic import is what keeps the dev graph
   // out of a production bundle: with the flag `false`, the branch is removed and
   // the import target is never referenced. The URL parameter decides whether it
   // actually renders in dev (`D-11`).
-  if (import.meta.env.DEV) {
+  if (!import.meta.env.DEV) {
+    game = mount(rootElement);
+  } else {
+    // Every lab is asked for by a URL parameter, so a page with none is the game: start it
+    // now rather than after the dev graph has loaded.
+    if (location.search === "") game = mount(rootElement);
     void import("./dev").then(
       ({
         mountDevOverlay,
@@ -50,15 +62,30 @@ if (rootElement !== null) {
         recordLabRun,
         labKindFrom,
         readFightCounters,
+        urlRequestsOverlay,
+        urlRequestsSaveLab,
+        urlRequestsHarness,
       }) => {
+        const labSearch = new URLSearchParams(location.search);
+        if (
+          !urlRequestsOverlay(labSearch) &&
+          !urlRequestsSaveLab(labSearch) &&
+          !urlRequestsHarness(labSearch)
+        ) {
+          // No lab was asked for: this is the game, exactly as production mounts it.
+          if (game === null) game = mount(rootElement);
+          return;
+        }
+        // A lab owns its own sim, so the game does not start beside it. A lab page is the
+        // M0 shell — one blank WebGL2 canvas — with the lab mounted over it.
+        document.documentElement.setAttribute("data-lab", "");
+        mountCanvas(rootElement);
         mountDevOverlay(rootElement, import.meta.env.DEV, new URLSearchParams(location.search));
         // The dev save-lab mount (`14` §8's reload scenario, §15.5's M8 row). Its
         // own gate (`?save=1`) decides whether it renders, and the dynamic import
         // keeps the whole `services/save` graph out of a production bundle with the
         // rest of the dev surface. It is a DEV SURFACE, not a player screen — the
-        // shipping `/` route mounts no controls and publishes no test API, which is
-        // also what keeps `m0-canvas.assert.ts`'s "no UI on the bare route" control
-        // and §15.4's vacuity controls true.
+        // shipping `/` route publishes no test API (`14` §13).
         mountSaveLab(rootElement, import.meta.env.DEV, new URLSearchParams(location.search));
         // The §11.3 feel-check harness mount (`15` §11.3.1). Its own gate
         // (`?feel=1`) decides whether it renders, and the dynamic import keeps its

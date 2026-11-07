@@ -204,34 +204,6 @@ function moveDirectionInto(aimYaw: number, inputX: number, inputY: number, out: 
  */
 const EPS_MOVE_SQ = 1e-12;
 
-/**
- * The horizontal velocity the player carries across ticks, in m/s.
- *
- * **Why module state rather than a `World` member.** `R-3.2`'s integration needs
- * the *previous* velocity, and the run has no `Velocity` row: `02` §4.4 declares
- * one, and `sim/hash/store-construction.ts` classifies it `"owed"` because no
- * entity system populates it. Adding a `Velocity` member to `World` would
- * change the frozen M5 state module's shape and would make a value the fold does not declare hashed suddenly part of the
- * world. So the velocity lives here, keyed by the world's own identity below, and
- * is a seam: when the `Velocity` store lands, this moves into it.
- *
- * **It cannot leak between runs.** Two `Sim`s in one process (`02` §2.3) must not
- * share a velocity, so {@link velocityFor} re-seeds from `world` identity rather
- * than trusting the module counter, exactly as `run-timer`'s accumulator
- * resynchronises from `world.run.runTimeS`.
- */
-const velocity = { x: 0, z: 0 };
-let velocityWorld: object | null = null;
-
-/** Reset the carried velocity when the world it belongs to changes. */
-function velocityFor(world: object): void {
-  if (velocityWorld !== world) {
-    velocityWorld = world;
-    velocity.x = 0;
-    velocity.z = 0;
-  }
-}
-
 /** The region the run is in, for its `R-2.4` bounds and `R-2.5` surface. */
 function currentRegion(id: RegionDef["id"] | string): RegionDef {
   return requireRegion(id as RegionDef["id"]);
@@ -313,8 +285,6 @@ export const PlayerMovementSystem: SystemDef = {
     const hasInput = desiredDir.x !== 0 || desiredDir.z !== 0;
     const maxSpeed = Math.min(PLAYER_MAX_SPEED_MPS, PLAYER_MAX_SPEED_CAP_MPS);
 
-    velocityFor(world);
-
     // R-3.2's rate selection, and the rule names exactly three cases:
     //   - no input          -> friction (`PLAYER_FRICTION_MPSS`)
     //   - input opposes `v` -> deceleration (`PLAYER_DECEL_MPSS`)
@@ -330,7 +300,7 @@ export const PlayerMovementSystem: SystemDef = {
     // exactly at `vTarget` and never overshoots, so nothing extra is needed to
     // respect R-3.1's cap.
     const rate = hasInput
-      ? desiredDir.x * velocity.x + desiredDir.z * velocity.z < 0
+      ? desiredDir.x * run.playerVelX + desiredDir.z * run.playerVelZ < 0
         ? PLAYER_DECEL_MPSS
         : PLAYER_ACCEL_MPSS
       : PLAYER_FRICTION_MPSS;
@@ -352,29 +322,29 @@ export const PlayerMovementSystem: SystemDef = {
     if (rate === PLAYER_FRICTION_MPSS && !hasInput) {
       // No input: the target is the zero vector, so the vector step degenerates
       // to a magnitude decay, at `PLAYER_FRICTION_MPSS` (R-3.2's friction case).
-      const speed = Math.sqrt(velocity.x * velocity.x + velocity.z * velocity.z);
+      const speed = Math.sqrt(run.playerVelX * run.playerVelX + run.playerVelZ * run.playerVelZ);
       const next = moveTowards(speed, 0, rate * DT_S);
       if (speed > 0) {
         const scale = next / speed;
-        velocity.x *= scale;
-        velocity.z *= scale;
+        run.playerVelX *= scale;
+        run.playerVelZ *= scale;
       }
     } else {
-      const dx = targetX - velocity.x;
-      const dz = targetZ - velocity.z;
+      const dx = targetX - run.playerVelX;
+      const dz = targetZ - run.playerVelZ;
       const distance = Math.sqrt(dx * dx + dz * dz);
       if (distance > 0) {
         const step = Math.min(distance, rate * DT_S) / distance;
-        velocity.x += dx * step;
-        velocity.z += dz * step;
+        run.playerVelX += dx * step;
+        run.playerVelZ += dz * step;
       }
     }
 
     // R-3.14 step (6): move, then clamp to the arena interior (R-2.4). The clamp
     // returns a fresh record; its fields are read, never the object retained.
-    scratch.x = run.playerX + velocity.x * DT_S;
+    scratch.x = run.playerX + run.playerVelX * DT_S;
     scratch.y = run.playerY;
-    scratch.z = run.playerZ + velocity.z * DT_S;
+    scratch.z = run.playerZ + run.playerVelZ * DT_S;
 
     const region = currentRegion(world.stage.regionId);
     const clamped = clampToBounds(scratch, PLAYER_COLLISION_RADIUS_M, region.bounds);
@@ -393,7 +363,7 @@ export const PlayerMovementSystem: SystemDef = {
     // the wall, or the next tick re-derives the same penetration (R-3.10's slide,
     // applied to the arena boundary specifically). `R-3.10`'s general
     // narrow-phase slide is not in this change.
-    if (clamped.x !== scratch.x) velocity.x = 0;
-    if (clamped.z !== scratch.z) velocity.z = 0;
+    if (clamped.x !== scratch.x) run.playerVelX = 0;
+    if (clamped.z !== scratch.z) run.playerVelZ = 0;
   },
 };

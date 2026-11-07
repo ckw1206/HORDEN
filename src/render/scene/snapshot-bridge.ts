@@ -1,0 +1,368 @@
+/**
+ * `render/scene/snapshot-bridge` — the instance data bridge from a `RenderSnapshot` to
+ * per-kind instance pools (`09` §4, `R-2.12`). L4, headless: it reads a snapshot and
+ * writes only its own buffers, never sim state.
+ *
+ * ## Interpolation
+ *
+ * The bridge keeps the packed rows of the previous **tick** (`prev`) and the most recent
+ * one (`last`). When a snapshot arrives with a new `tick`, `last` becomes `prev` and the
+ * snapshot is copied into `last`. A frame that ran no tick (a display faster than the sim)
+ * therefore still blends the same two ticks, so motion stays smooth as `alpha` advances.
+ * The snapshot's own arrays are reused by the sim's double buffer, so they are copied, never
+ * held by reference.
+ *
+ * Rows match by the lossless packed handle (`R-16.7`), never by position, so a recycled
+ * slot is a new entity and never blends from the old one. Rows are ascending by slot index
+ * (`R-2.11`), so matching is a single merge walk over both blocks. A row present only in the
+ * snapshot is drawn at its current transform (it pops in); a row present only in `prev` is
+ * not drawn.
+ *
+ * ## Allocation
+ *
+ * Every buffer is sized once from the cap rules and reused. {@link SnapshotBridge.update}
+ * writes into them and allocates nothing (`09` §4.4, `AGENTS.md` §4).
+ */
+
+import type { RenderSnapshot } from "@/core/contracts";
+import {
+  COLOR_FLOATS,
+  MATRIX_FLOATS,
+  createInstancePool,
+  type InstancePool,
+} from "./instance-pool";
+import { writeTintColor } from "./palette";
+import {
+  ENEMY_INSTANCE_CAPACITY,
+  PLAYER_INSTANCE_CAPACITY,
+  POOL_ORB_CAPACITY,
+  PROJECTILE_INSTANCE_CAPACITY,
+  RENDER_DISTANCE_M,
+  TWO_PI,
+} from "./scene-config";
+import { MESH_KIND, VISUALS, fixedLinearColor, visualIndexForMeshKind } from "./visuals";
+
+/** Lanes per packed entity row: `[index, x, y, z, rotY, meshKind, tint]` (`02` §9.1). */
+export const ENTITY_LANES = 7;
+
+/**
+ * Most rows the bridge reads from one snapshot: every pooled class at its cap, plus the
+ * player. Rows beyond it are ignored and counted, never grown into.
+ */
+export const MAX_SNAPSHOT_ROWS =
+  ENEMY_INSTANCE_CAPACITY +
+  PROJECTILE_INSTANCE_CAPACITY +
+  POOL_ORB_CAPACITY +
+  PLAYER_INSTANCE_CAPACITY;
+
+const TWO_POW_32 = 4294967296;
+
+/** The interpolated player pose the camera follows. */
+export interface PlayerPose {
+  x: number;
+  y: number;
+  z: number;
+  rotY: number;
+}
+
+/** Counters for the last {@link SnapshotBridge.update}. */
+export interface BridgeStats {
+  /** Rows written into pools. */
+  drawn: number;
+  /** Rows skipped by the distance cull (`13` §7.5). */
+  culled: number;
+  /** Rows refused by a full pool (drop and count, `13` §3). */
+  dropped: number;
+  /** Rows beyond {@link MAX_SNAPSHOT_ROWS}, or with a non-finite transform. */
+  skipped: number;
+  /** Rows blended between `prev` and the snapshot. */
+  blended: number;
+  /** Rows present only in the snapshot. */
+  spawned: number;
+}
+
+/** The bridge: one pool per registry kind, refilled each frame. */
+export interface SnapshotBridge {
+  /** One pool per entry of `VISUALS`, in registry order. */
+  readonly pools: readonly InstancePool[];
+  /** The player's pose from the last update. */
+  readonly player: Readonly<PlayerPose>;
+  readonly stats: Readonly<BridgeStats>;
+  /**
+   * Rebuild every pool from `snapshot`, interpolating with `snapshot.alpha`. Rows farther
+   * than `cullDistanceM` from the player are skipped; the player is never culled.
+   */
+  update(snapshot: Readonly<RenderSnapshot>, cullDistanceM?: number): void;
+  /** Forget the previous ticks (a new run). */
+  reset(): void;
+}
+
+/** One tick's retained rows. */
+interface TickBlock {
+  lanes: Float32Array;
+  handles: Float64Array;
+  count: number;
+}
+
+function createTickBlock(rowCapacity: number): TickBlock {
+  return {
+    lanes: new Float32Array(rowCapacity * ENTITY_LANES),
+    handles: new Float64Array(rowCapacity),
+    count: 0,
+  };
+}
+
+/** The slot index inside a packed `R-16.7` handle (`generation × 2³² + index`). */
+export function slotOfHandle(handle: number): number {
+  return handle % TWO_POW_32;
+}
+
+/** Blend two positions. */
+export function lerp(prev: number, curr: number, alpha: number): number {
+  return prev + (curr - prev) * alpha;
+}
+
+/**
+ * Blend two yaws along the shortest arc (`09` §4.2), so a turn across ±π is a few degrees
+ * rather than a near-full spin.
+ */
+export function angleLerp(prev: number, curr: number, alpha: number): number {
+  let delta = curr - prev;
+  delta -= TWO_PI * Math.round(delta / TWO_PI);
+  return prev + delta * alpha;
+}
+
+/**
+ * Write the column-major matrix `T(x,y,z) · Ry(rotY) · S(sx,sy,sz)` into
+ * `out[offset..offset+15]`. `rotY = 0` faces +Z (`09` §11.3); a positive yaw turns +Z toward +X,
+ * the forward convention of `R-14.7`.
+ */
+export function composeInstanceMatrix(
+  out: Float32Array,
+  offset: number,
+  x: number,
+  y: number,
+  z: number,
+  rotY: number,
+  sx: number,
+  sy: number,
+  sz: number,
+): void {
+  const c = Math.cos(rotY);
+  const s = Math.sin(rotY);
+  out[offset] = c * sx;
+  out[offset + 1] = 0;
+  out[offset + 2] = -s * sx;
+  out[offset + 3] = 0;
+  out[offset + 4] = 0;
+  out[offset + 5] = sy;
+  out[offset + 6] = 0;
+  out[offset + 7] = 0;
+  out[offset + 8] = s * sz;
+  out[offset + 9] = 0;
+  out[offset + 10] = c * sz;
+  out[offset + 11] = 0;
+  out[offset + 12] = x;
+  out[offset + 13] = y;
+  out[offset + 14] = z;
+  out[offset + 15] = 1;
+}
+
+/**
+ * Build the bridge. `rowCapacity` bounds the rows read per snapshot and defaults to
+ * {@link MAX_SNAPSHOT_ROWS}; pool capacities come from the registry.
+ */
+export function createSnapshotBridge(rowCapacity: number = MAX_SNAPSHOT_ROWS): SnapshotBridge {
+  const pools: InstancePool[] = [];
+  const fixedColors: (readonly [number, number, number] | null)[] = [];
+  for (let i = 0; i < VISUALS.length; i += 1) {
+    const visual = VISUALS[i]!;
+    pools.push(createInstancePool(visual.capacity));
+    fixedColors.push(fixedLinearColor(visual));
+  }
+  const playerVisual = MESH_KIND.PLAYER;
+
+  let prev = createTickBlock(rowCapacity);
+  let last = createTickBlock(rowCapacity);
+  let hasPrev = false;
+  let hasLast = false;
+  let lastTick = 0;
+
+  const player: PlayerPose = { x: 0, y: 0, z: 0, rotY: 0 };
+  const stats: BridgeStats = {
+    drawn: 0,
+    culled: 0,
+    dropped: 0,
+    skipped: 0,
+    blended: 0,
+    spawned: 0,
+  };
+
+  /** Write one drawn row into the pool of `visualIndex`; returns whether a slot was free. */
+  function emit(
+    visualIndex: number,
+    x: number,
+    y: number,
+    z: number,
+    rotY: number,
+    tint: number,
+  ): boolean {
+    const pool = pools[visualIndex]!;
+    const slot = pool.acquire();
+    if (slot < 0) return false;
+    const visual = VISUALS[visualIndex]!;
+    composeInstanceMatrix(
+      pool.matrices,
+      slot * MATRIX_FLOATS,
+      x,
+      y + visual.height * 0.5,
+      z,
+      rotY,
+      visual.halfX * 2,
+      visual.height,
+      visual.halfZ * 2,
+    );
+    const fixed = fixedColors[visualIndex]!;
+    const colorBase = slot * COLOR_FLOATS;
+    if (fixed === null) {
+      writeTintColor(pool.colors, colorBase, tint);
+    } else {
+      pool.colors[colorBase] = fixed[0];
+      pool.colors[colorBase + 1] = fixed[1];
+      pool.colors[colorBase + 2] = fixed[2];
+    }
+    return true;
+  }
+
+  return {
+    pools,
+    player,
+    stats,
+
+    reset(): void {
+      hasPrev = false;
+      hasLast = false;
+      prev.count = 0;
+      last.count = 0;
+    },
+
+    update(snapshot: Readonly<RenderSnapshot>, cullDistanceM: number = RENDER_DISTANCE_M): void {
+      const lanes = snapshot.entities;
+      const handles = snapshot.entityHandles;
+      const rows = Math.min(Math.floor(lanes.length / ENTITY_LANES), handles.length);
+      const count = Math.min(rows, rowCapacity);
+      const alphaRaw = snapshot.alpha;
+      const alpha = alphaRaw > 0 ? (alphaRaw < 1 ? alphaRaw : 1) : 0;
+
+      // Roll the tick blocks when a new tick arrives; a smaller tick is a new run.
+      if (!hasLast || snapshot.tick < lastTick) {
+        hasPrev = false;
+        hasLast = false;
+      }
+      if (!hasLast || snapshot.tick !== lastTick) {
+        const recycled = prev;
+        prev = last;
+        last = recycled;
+        hasPrev = hasLast;
+        for (let i = 0, n = count * ENTITY_LANES; i < n; i += 1) last.lanes[i] = lanes[i]!;
+        for (let i = 0; i < count; i += 1) last.handles[i] = handles[i]!;
+        last.count = count;
+        lastTick = snapshot.tick;
+        hasLast = true;
+      }
+
+      for (let v = 0; v < pools.length; v += 1) pools[v]!.releaseAll();
+      stats.drawn = 0;
+      stats.culled = 0;
+      stats.dropped = 0;
+      stats.skipped = rows - count;
+      stats.blended = 0;
+      stats.spawned = 0;
+
+      const playerHandle: number = snapshot.player.handle;
+      const cx = snapshot.player.x;
+      const cy = snapshot.player.y;
+      const cz = snapshot.player.z;
+      const maxSq = cullDistanceM * cullDistanceM;
+      let playerSeen = false;
+      let p = 0;
+      const prevLanes = prev.lanes;
+      const prevHandles = prev.handles;
+      const prevCount = hasPrev ? prev.count : 0;
+
+      for (let i = 0; i < count; i += 1) {
+        const base = i * ENTITY_LANES;
+        const handle = handles[i]!;
+        const slot = slotOfHandle(handle);
+
+        // Merge walk: skip previous rows with a lower slot, then test for this handle.
+        while (p < prevCount && slotOfHandle(prevHandles[p]!) < slot) p += 1;
+        let matched = -1;
+        if (p < prevCount) {
+          if (prevHandles[p] === handle) {
+            matched = p;
+            p += 1;
+          } else if (slotOfHandle(prevHandles[p]!) === slot) {
+            // Same slot, different generation: a recycled slot is a different entity.
+            p += 1;
+          }
+        }
+
+        let x = lanes[base + 1]!;
+        let y = lanes[base + 2]!;
+        let z = lanes[base + 3]!;
+        let rotY = lanes[base + 4]!;
+        if (matched >= 0) {
+          const pb = matched * ENTITY_LANES;
+          x = lerp(prevLanes[pb + 1]!, x, alpha);
+          y = lerp(prevLanes[pb + 2]!, y, alpha);
+          z = lerp(prevLanes[pb + 3]!, z, alpha);
+          rotY = angleLerp(prevLanes[pb + 4]!, rotY, alpha);
+          stats.blended += 1;
+        } else if (hasPrev) {
+          stats.spawned += 1;
+        }
+
+        if (!Number.isFinite(x + y + z + rotY)) {
+          stats.skipped += 1;
+          continue;
+        }
+
+        const isPlayer = handle === playerHandle;
+        if (isPlayer) {
+          playerSeen = true;
+          player.x = x;
+          player.y = y;
+          player.z = z;
+          player.rotY = rotY;
+          if (emit(playerVisual, x, y, z, rotY, 0)) stats.drawn += 1;
+          else stats.dropped += 1;
+          continue;
+        }
+
+        const dx = x - cx;
+        const dy = y - cy;
+        const dz = z - cz;
+        if (dx * dx + dy * dy + dz * dz > maxSq) {
+          stats.culled += 1;
+          continue;
+        }
+
+        const visualIndex = visualIndexForMeshKind(lanes[base + 5]!);
+        if (emit(visualIndex, x, y, z, rotY, lanes[base + 6]!)) stats.drawn += 1;
+        else stats.dropped += 1;
+      }
+
+      if (!playerSeen) {
+        // The entity block did not carry the player; draw it from the snapshot's own field.
+        const sp = snapshot.player;
+        player.x = sp.x;
+        player.y = sp.y;
+        player.z = sp.z;
+        player.rotY = sp.rotY;
+        if (emit(playerVisual, sp.x, sp.y, sp.z, sp.rotY, 0)) stats.drawn += 1;
+        else stats.dropped += 1;
+      }
+    },
+  };
+}

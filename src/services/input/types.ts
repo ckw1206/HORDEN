@@ -1,0 +1,69 @@
+/**
+ * `services/input` — the input service's public interface (`08` §10.1,
+ * `09` §5.3). L3. Types only; the implementation exports a factory of type
+ * {@link CreateInputService}.
+ *
+ * The service samples the keyboard and pointer once per rendered frame and latches
+ * exactly one `InputFrame` (R-14.6) that `stepSimulation` consumes for every tick in
+ * that frame (R-14.8: no input is sampled from the OS inside the sim). It owns the
+ * yaw/pitch accumulator, the sensitivity and the pitch clamp (R-4.2); `aimYaw` and
+ * `aimPitch` are derived from pointer deltas and nothing render-derived enters them
+ * (`09` §5.3, R-14.7). `render/camera` reads those two fields and never writes.
+ *
+ * Keys the UI owns (menus, level-up selection, pause) never reach the service
+ * (`08` §10.1). The service owns the gameplay keys of `08` §10.2.
+ */
+
+import type { SessionPhase } from "@/core/content-enums";
+import type { InputFrame } from "@/core/input";
+
+/** What the composition root hands the service at creation. */
+export interface InputServiceDeps {
+  /**
+   * The element that receives key focus and the pointer-lock request (a click on it
+   * requests the lock, `08` §10.3). Listeners are removed by {@link InputService.dispose}.
+   */
+  readonly target: HTMLElement;
+  /**
+   * Called when the pointer lock exits while the session is `RUN_ACTIVE` or
+   * `BOSS_INTRO` and the exit was not the service's own (`08` §10.3). The caller
+   * turns it into `RunUiBridge.pause()`. The service never mutates the session itself.
+   */
+  readonly onPauseRequest: () => void;
+}
+
+/** The input service (`08` §10.1, §10.3; R-14.6, R-18.2). */
+export interface InputService {
+  /**
+   * Sample the devices and return this frame's latched `InputFrame` (R-14.6).
+   * Called once per rendered frame, before the tick batch. `seq` increases by one per
+   * call. `pressed` holds the rising edges since the previous call; consuming each
+   * edge in exactly one tick is the sim's rule (R-18.2), not the caller's.
+   *
+   * The returned object is owned by the service and valid until the next call: the
+   * caller must not retain or mutate it. This keeps the frame allocation-free on the
+   * render-loop hot path (`AGENTS.md` §4).
+   */
+  sampleFrame(): Readonly<InputFrame>;
+  /**
+   * Tell the service the session's current phase. While the phase is not
+   * `RUN_ACTIVE` or `BOSS_INTRO` the frame has zero `move` and no `buttons`, and
+   * pressed edges are cleared on every entry into a phase (R-18.2, `08` §10.1). The
+   * service releases the pointer lock itself when the session leaves a live phase
+   * (`08` §10.3).
+   */
+  setSessionPhase(phase: SessionPhase): void;
+  /** Mouse sensitivity (R-4.2): scales yaw and pitch deltas, never the pitch limits. */
+  setCamSensitivity(camSensitivity: number): void;
+  /**
+   * Request the pointer lock. Must be called from a user gesture (`08` §10.3). The
+   * promise rejects when the browser refuses; the caller does not retry
+   * automatically.
+   */
+  requestPointerLock(): Promise<void>;
+  /** Remove every listener and release the pointer lock. The service is unusable afterwards. */
+  dispose(): void;
+}
+
+/** The factory the implementation exports. */
+export type CreateInputService = (deps: InputServiceDeps) => InputService;

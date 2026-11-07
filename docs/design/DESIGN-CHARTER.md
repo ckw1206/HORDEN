@@ -124,10 +124,10 @@ itself waits for the milestone that needs it.
 | TypeScript, `strict: true` | installed | |
 | Vitest | installed | headless unit, integration and determinism tests |
 | Playwright | installed | browser tests and milestone gates |
-| `idb` | installed | IndexedDB wrapper; the only runtime dependency today |
-| three.js | planned (first-playable milestone, proposed P1) | replaces the interim raw-WebGL2 renderer in `src/render/game/renderer.ts` |
-| React | planned (P1) | menus, HUD, overlays (`ui`, L5) |
-| Zustand | planned (P1) | the UI view-model store |
+| `idb` | installed | IndexedDB wrapper |
+| three.js | installed (P1) | the run renderer, `src/render/scene/`; the interim raw-WebGL2 renderer is deleted |
+| React | installed (P1) | menus, HUD, overlays (`ui`, L5) |
+| Zustand | installed (P1) | the UI view-model store |
 | `@react-three/fiber`, `@react-three/drei` | **undecided** | named by the init brief §14.1; the 2026-11-07 decision names three.js and React only. Owner to confirm. |
 | Rapier | deferred | decided in the milestone that needs player physics (jump, dash, terrain; proposed P2). Scope when adopted: the player character and environment only. |
 | Tailwind | deferred | decided when menu styling needs it |

@@ -1,0 +1,168 @@
+/**
+ * `publishRenderSnapshot` on real seeded runs (`02` §9.1): the player's published
+ * pose is the sim's own, and every kind of published entity carries the
+ * `meshKind` lane the renderer draws it with (`core/contracts` `MESH_KIND`).
+ *
+ * The oracle is read from the sim's own state — `world.progression` for the
+ * player and orbs, the `Enemy`, `Boss` and `Projectile` stores for the rest —
+ * never from the snapshot under test.
+ */
+
+import { describe, expect, it } from "vitest";
+import { makeSim, type SimHarness } from "../../../harness/make-sim";
+import { createFixtureSpec } from "../../../harness/content-fixture";
+import { publishRenderSnapshot } from "@/sim/snapshot";
+import { LANE_BY_ENEMY_TIER, STORE_LANES } from "@/sim/snapshot/mesh-kind-lanes";
+import { startBossEncounter, type BossStore } from "@/sim/boss";
+import type { TransformStore } from "@/sim/combat";
+import { BOSS_DEFS } from "@/content/bosses";
+import { MESH_KIND } from "@/core/contracts";
+import type { EnemyTier } from "@/core/content-enums";
+import type { InputFrame } from "@/core/input";
+
+const SEED = 0xc1a5_51c0;
+const LANES = 7;
+
+function run(): SimHarness {
+  return makeSim({
+    content: createFixtureSpec().build(),
+    runSeed: SEED,
+    mode: "classic",
+    creatureId: "emberling",
+    difficulty: "Normal",
+    answerLevelUps: true,
+  });
+}
+
+function held(aimYaw: number): { at(seq: number): InputFrame } {
+  return {
+    at: (seq) => ({ move: { x: 1, y: 0 }, aimYaw, aimPitch: 0, buttons: 0, pressed: 0, seq }),
+  };
+}
+
+/** The lane-5 value of every published row. */
+function lanesOf(entities: Float32Array): number[] {
+  const out: number[] = [];
+  for (let i = 0; i < entities.length; i += LANES) out.push(entities[i + 5]!);
+  return out;
+}
+
+describe("RenderSnapshot.player is the sim's player (02 §9.1)", () => {
+  it("equals the sim's player position and facing after held input, and is not the origin", () => {
+    const h = run();
+    const yaw = 0.7;
+    h.step(120, held(yaw));
+    const prog = h.sim.world.progression;
+    const snap = publishRenderSnapshot(h.sim, 0.25);
+
+    expect(Math.hypot(prog.playerX, prog.playerZ), "the player did not move").toBeGreaterThan(1);
+    expect(snap.player.x).toBe(prog.playerX);
+    expect(snap.player.y).toBe(prog.playerY);
+    expect(snap.player.z).toBe(prog.playerZ);
+    expect(snap.player.rotY).toBe(yaw);
+    expect(snap.player.handle).toBe(h.sim.world.handles.handleAt(1));
+
+    // The player is also a row of the entity block, at the same pose, in the
+    // player lane, and the block stays ascending by slot (R-2.11).
+    const rows = snap.entities;
+    const rowIndex = snap.entityHandles.indexOf(snap.player.handle);
+    expect(rowIndex, "the player is not in the entity block").toBeGreaterThanOrEqual(0);
+    const base = rowIndex * LANES;
+    expect(rows[base + 5]).toBe(MESH_KIND.PLAYER);
+    expect(rows[base + 1]).toBe(Math.fround(prog.playerX));
+    expect(rows[base + 3]).toBe(Math.fround(prog.playerZ));
+    for (let i = 1; i < snap.entityHandles.length; i += 1) {
+      expect(rows[i * LANES]!).toBeGreaterThan(rows[(i - 1) * LANES]!);
+    }
+  });
+
+  it("tracks the player as it keeps moving", () => {
+    const h = run();
+    h.step(60, held(0));
+    const first = { ...publishRenderSnapshot(h.sim, 0).player };
+    h.step(60, held(0));
+    const second = publishRenderSnapshot(h.sim, 0).player;
+    expect(second.x).toBe(h.sim.world.progression.playerX);
+    expect(second.x).not.toBe(first.x);
+  });
+});
+
+describe("every published entity kind carries its mesh-kind lane (09 §3.1)", () => {
+  it("lanes the player, enemies, projectiles and orbs of a live run by kind", () => {
+    const h = run();
+    const world = h.sim.world;
+    const tape = held(0);
+    const enemy = world.stores.byName.get("Enemy") as { slots(): Iterable<number> };
+    const countEnemies = (): number => Array.from(enemy.slots()).length;
+    const projectile = world.stores.byName.get("Projectile") as { liveCount: number };
+
+    let checked = false;
+    for (let tick = 0; tick < 900 && !checked; tick += 1) {
+      h.step(1, tape);
+      const enemies = countEnemies();
+      const orbs = world.progression.orbs.length;
+      const projectiles = projectile.liveCount;
+      if (enemies === 0 || orbs === 0 || projectiles === 0) continue;
+
+      const lanes = lanesOf(publishRenderSnapshot(h.sim, 0).entities);
+      const count = (lane: number): number => lanes.filter((l) => l === lane).length;
+      expect(count(MESH_KIND.PLAYER), "player rows").toBe(1);
+      expect(count(MESH_KIND.ENEMY_BASIC), "enemy rows").toBe(enemies);
+      expect(count(MESH_KIND.UNSPECIFIED_OR_PROJECTILE), "projectile rows").toBe(projectiles);
+      expect(count(MESH_KIND.XP_ORB), "orb rows").toBe(orbs);
+      expect(lanes.length, "a row with no lane").toBe(1 + enemies + projectiles + orbs);
+      checked = true;
+    }
+    expect(checked, "no tick had a live enemy, projectile and orb together").toBe(true);
+  });
+
+  it("lanes a bound boss as BOSS", () => {
+    const h = run();
+    h.step(1);
+    const world = h.sim.world;
+    const handle = world.handles.alloc();
+    const index = handle >>> 0;
+    const encounter = startBossEncounter(
+      world,
+      BOSS_DEFS.find((d) => !d.isFinal)!,
+      1,
+      1,
+      handle,
+    );
+    (world.stores.byName.get("Boss") as BossStore).bind(handle, encounter);
+    (world.stores.byName.get("Transform") as TransformStore).place(index, { x: 4, z: 5 }, 0);
+
+    const snap = publishRenderSnapshot(h.sim, 0);
+    const row = snap.entityHandles.indexOf(handle);
+    expect(row, "the boss is not in the entity block").toBeGreaterThanOrEqual(0);
+    expect(snap.entities[row * LANES + 5]).toBe(MESH_KIND.BOSS);
+  });
+
+  it("maps every enemy tier and store kind to the expected lane", () => {
+    const expected: Record<EnemyTier, number> = {
+      basic: 1,
+      fast: 1,
+      tank: 1,
+      ranged: 1,
+      explosive: 1,
+      elite: 2,
+      miniboss: 3,
+      guardian: 3,
+      finalboss: 3,
+    };
+    expect(LANE_BY_ENEMY_TIER).toEqual(expected);
+    expect(STORE_LANES.map((entry) => [entry.store, entry.lane])).toEqual([
+      ["Player", 4],
+      ["Boss", 3],
+    ]);
+    expect(MESH_KIND).toEqual({
+      UNSPECIFIED_OR_PROJECTILE: 0,
+      ENEMY_BASIC: 1,
+      ENEMY_ELITE: 2,
+      BOSS: 3,
+      PLAYER: 4,
+      XP_ORB: 5,
+      HEAL_GLOBE: 6,
+    });
+  });
+});

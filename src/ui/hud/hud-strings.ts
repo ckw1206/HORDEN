@@ -1,0 +1,10 @@
+/** HUD copy (`08` §6.2 H1–H3, §12.1: every bar carries its numeric value as text). */
+export const HUD_STRINGS = {
+  health: "Health",
+  shield: "Shield",
+  level: "Level",
+  xp: "XP",
+  /** H2 at the level cap: "full + MAX" (`08` §6.2). */
+  xpMax: "MAX",
+  time: "Time",
+} as const;

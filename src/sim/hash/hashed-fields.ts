@@ -576,6 +576,16 @@ export const RUN_PROGRESSION_PLACEMENT = {
       return [selection.kind, "upgradeDefId" in selection ? selection.upgradeDefId : null];
     },
   },
+  // A display copy of the offer the generator returned at the end of grace. The
+  // generator is a pure function of the folded progression and the folded
+  // `STREAM_CHOICE` state, and the selection it leads to is folded through
+  // `pendingLevelUpSelection` and `appliedCounts`, so the copy adds no
+  // independent input to a future tick.
+  openOffer: {
+    hashed: false,
+    excluded:
+      "R-9.9 copy of the generated offer; a function of folded state, read only by the UI projection",
+  },
   appliedCounts: {
     hashed: true,
     // Field-wise from APPLIED_COUNT_FOLD, keyed by AppliedUpgradeCount, so a new
@@ -616,6 +626,19 @@ export const RUN_PROGRESSION_PLACEMENT = {
   playerX: { hashed: true, reader: (run: RunProgression) => run.playerX },
   playerY: { hashed: true, reader: (run: RunProgression) => run.playerY },
   playerZ: { hashed: true, reader: (run: RunProgression) => run.playerZ },
+  // The carried velocity is the `Velocity` row's `vx`/`vz` held on the run until
+  // that store has a writer (`store-construction`: `Velocity` is `owed`). It is
+  // not folded: its only effect is the next tick's `playerX`/`playerZ`, which are.
+  playerVelX: {
+    hashed: false,
+    excluded:
+      "R-3.2 carried velocity, owed with the Velocity store; its effect is folded through playerX",
+  },
+  playerVelZ: {
+    hashed: false,
+    excluded:
+      "R-3.2 carried velocity, owed with the Velocity store; its effect is folded through playerZ",
+  },
 } as const satisfies Record<keyof RunProgression, RunProgressionFieldPlacement>;
 
 /** The `RunProgression` fields this manifest classifies. Exhaustive over the row. */
@@ -654,6 +677,7 @@ export const RUN_PROGRESSION_FOLD_ORDER = [
   "levelUpState",
   "graceTicksElapsed",
   "pendingLevelUpSelection",
+  "openOffer",
   "appliedCounts",
   "appliedSelections",
   "modifiers",
@@ -664,6 +688,8 @@ export const RUN_PROGRESSION_FOLD_ORDER = [
   "essenceEarned",
   "orbs",
   "orbPool",
+  "playerVelX",
+  "playerVelZ",
   "playerX",
   "playerY",
   "playerZ",

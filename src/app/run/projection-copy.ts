@@ -1,0 +1,39 @@
+/**
+ * `app/run/projection-copy` — an immutable copy of the sim's reused projection. L6.
+ *
+ * `publishUiProjectionIfDue` fills one caller-owned object in place so the sim allocates
+ * nothing per publish. The UI store compares by reference and treats a pushed projection as
+ * immutable (`ui/store`), so each push needs its own object. The copy happens only when the
+ * throttle says a publish is due (edges and the heartbeat, `02` §9.2), never per frame.
+ */
+
+import type { UiProjection } from "@/core/contracts";
+
+/** A deep copy of `source`, safe to hand to the store and never touched again. */
+export function copyProjection(source: Readonly<UiProjection>): UiProjection {
+  const copy: UiProjection = {
+    phase: source.phase,
+    hp: source.hp,
+    hpMax: source.hpMax,
+    shield: source.shield,
+    level: source.level,
+    xp: source.xp,
+    xpToNext: source.xpToNext,
+    runTimeS: source.runTimeS,
+    regionIndex: source.regionIndex,
+    objective: source.objective,
+    essenceRunTotal: source.essenceRunTotal,
+    activeAbilities: source.activeAbilities.map((row) => ({ ...row })),
+    ultimate: { ...source.ultimate },
+  };
+  if (source.boss !== undefined) copy.boss = { ...source.boss };
+  if (source.choice !== undefined) {
+    copy.choice = {
+      level: source.choice.level,
+      candidates: source.choice.candidates.map((candidate) => ({ ...candidate })),
+      rerolls: source.choice.rerolls,
+      banishes: source.choice.banishes,
+    };
+  }
+  return copy;
+}

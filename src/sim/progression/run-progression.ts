@@ -23,7 +23,7 @@
  * allocates no objects.
  */
 
-import type { GameEvent } from "@/core/events";
+import type { ChoiceCandidate, GameEvent } from "@/core/events";
 import type { StatModifier } from "@/sim/combat";
 import { PLAYER_LEVEL_CAP, XP_ORB_VALUE_TO_ESSENCE } from "./constants";
 import { Pool, POOL_CAPACITIES } from "@/sim/ecs/pools";
@@ -130,6 +130,14 @@ export interface RunProgression {
    * input service) rather than fabricated here.
    */
   pendingLevelUpSelection: LevelUpSelection | null;
+  /**
+   * `R-9.9` — the offer screen open in `LU_PRESENT`: the candidates the generator
+   * returned, in drawn order, equal to the `LevelUpOffered` event's. Empty
+   * outside `LU_PRESENT`. Written by {@link retainOffer}, cleared by
+   * {@link clearOffer} when a selection is delivered or the level-up is
+   * discarded; the UI projection copies it.
+   */
+  openOffer: ChoiceCandidate[];
   /** `R-10.11` — per-run applied counts keyed by `upgradeDefId`. */
   appliedCounts: AppliedUpgradeCount[];
   /**
@@ -161,6 +169,14 @@ export interface RunProgression {
   playerX: number;
   playerY: number;
   playerZ: number;
+  /**
+   * The player's horizontal velocity carried across ticks, m/s (`R-3.2`'s
+   * `v' = moveTowards(v, vTarget, rate × dt)` needs the previous `v`). Written
+   * only by `PlayerMovementSystem`. Per-run state lives on the world, never at
+   * module scope, so two sims in one process share nothing (`02` §2.3).
+   */
+  playerVelX: number;
+  playerVelZ: number;
 }
 
 /** A fresh run's progression state (`05` §1.1: level 1, nothing banked). */
@@ -172,6 +188,7 @@ export function createRunProgression(): RunProgression {
     levelUpState: "LU_IDLE",
     graceTicksElapsed: 0,
     pendingLevelUpSelection: null,
+    openOffer: [],
     appliedCounts: [],
     appliedSelections: [],
     modifiers: [],
@@ -185,6 +202,8 @@ export function createRunProgression(): RunProgression {
     playerX: 0,
     playerY: 0,
     playerZ: 0,
+    playerVelX: 0,
+    playerVelZ: 0,
   };
 }
 
@@ -259,10 +278,34 @@ function emitXpAwarded(
  * (`sim/session/run-termination` performs that transition on the player's death).
  */
 export function discardLevelUp(run: RunProgression): void {
+  clearOffer(run);
   run.pendingLevelCount = 0;
   run.levelUpState = "LU_IDLE";
   run.graceTicksElapsed = 0;
   run.pendingLevelUpSelection = null;
+}
+
+/**
+ * `R-9.9` — keep a copy of the offer just generated as the run's open offer. The
+ * candidates are copied into `run.openOffer` (a fresh object per candidate: the
+ * event payload the caller emitted is a different array and stays untouched).
+ */
+export function retainOffer(run: RunProgression, candidates: readonly ChoiceCandidate[]): void {
+  const open = run.openOffer;
+  open.length = 0;
+  for (let i = 0; i < candidates.length; i += 1) {
+    const candidate = candidates[i]!;
+    open.push({
+      upgradeDefId: candidate.upgradeDefId,
+      rarity: candidate.rarity,
+      drawnIndex: candidate.drawnIndex,
+    });
+  }
+}
+
+/** `R-9.9` — close the open offer (a selection was delivered, or the level-up was discarded). */
+export function clearOffer(run: RunProgression): void {
+  run.openOffer.length = 0;
 }
 
 /**
@@ -280,6 +323,7 @@ export function discardLevelUp(run: RunProgression): void {
  */
 export function deliverLevelUpSelection(run: RunProgression, selection: LevelUpSelection): void {
   if (run.levelUpState !== "LU_PRESENT") return;
+  clearOffer(run);
   run.pendingLevelUpSelection = selection;
   // 05 §3.2: the selection moves LU_PRESENT -> LU_APPLY; the effect applies at
   // the start of the next tick's LU_APPLY step.

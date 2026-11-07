@@ -39,13 +39,16 @@
  * can carry 48 bits in one lane, so the lossless handle is published as a
  * parallel `Float64Array` lane — the smallest reversible option (`AGENTS.md` §8).
  *
- * **What it reads, and why it is honest at M2.** It reads exactly the stores M2
- * publishes in `world.stores.byName` (`sim/combat/component-stores`) plus the
- * render-only `Transform`/`RenderReference` stores a later milestone adds,
- * reached the same structural way `collision-system` reaches `Transform` — never
- * a module-global, never a second store. A world with **no** positioned entities
- * publishes an empty `entities` block, a player at the origin, and no bosses: the
- * honest value of a world with nothing positioned. It invents no entity.
+ * **What it reads.** The `Transform` store's rows (enemies, bosses), the
+ * `Player` store, the `Projectile` pool and the run's orb pool, plus the optional
+ * `RenderReference` store, all reached structurally through `world.stores.byName`
+ * and `world.progression` — never a module-global, never a second store. The
+ * player's position is `progression.playerX/Y/Z` and its facing the latched aim
+ * yaw. Projectiles and orbs are not entity-table rows, so their rows carry a pseudo
+ * slot above every entity slot and no handle. Each row's `meshKind` lane comes from
+ * `mesh-kind-lanes`, unless a `RenderReference` row names one. A world with nothing
+ * positioned publishes an empty `entities` block and a player at the origin; it
+ * invents no entity.
  *
  * **Determinism (`AGENTS.md` §4).** The entity block is filled in ascending slot
  * index (`R-2.11`), the order the SoA store's `forEachRow` already yields — no
@@ -57,6 +60,9 @@ import type { RenderSnapshot } from "@/core/contracts";
 import type { EntityHandle } from "@/core/ids";
 import { NULL_HANDLE } from "@/core/ecs";
 import type { Sim } from "../bootstrap";
+import type { Projectile } from "../combat";
+import type { OrbState } from "../progression/xp-orb";
+import { LANE_FOR_ORB, LANE_FOR_PROJECTILE, laneForEntity } from "./mesh-kind-lanes";
 
 /** The packed lanes of one `entities` row (`02` §9.1). */
 const LANES_PER_ENTITY = 7;
@@ -78,7 +84,7 @@ interface TransformRow {
 }
 
 /**
- * One scout slot: the **copied** transform fields for a single row.
+ * One scout slot: the **copied** fields for a single published row.
  *
  * **Why a copy and not the row itself.** `SoAStore.forEachRow` hands the *same*
  * scratch object to every callback and documents "do not retain it past the
@@ -87,15 +93,21 @@ interface TransformRow {
  * position. A scout slot is therefore a *destination* the callback copies into,
  * never a place a store-owned row is stored.
  *
- * It is mutable and reused in place: `collectRows` writes the four fields into
- * the slot it already holds, so a steady population allocates nothing per frame
+ * It is mutable and reused in place: `collectRows` writes every field into the
+ * slot it already holds, so a steady population allocates nothing per frame
  * (`AGENTS.md` §4, `13` §5.4).
  */
 interface ScoutRow {
+  /** The row's slot lane: an entity slot, or a pseudo slot for a pooled kind. */
+  slot: number;
+  /** The packed `R-16.7` handle lane (`0` for a pooled kind, which has none). */
+  handle: number;
   x: number;
   y: number;
   z: number;
   rotY: number;
+  meshKind: number;
+  tint: number;
 }
 
 /** The store shapes this producer reads, structurally (never a concrete class). */
@@ -106,6 +118,28 @@ interface TransformReadStore {
 
 interface RenderRefReadStore {
   get?(index: number): { meshKind?: number; tint?: number } | undefined;
+}
+
+/** The projectile store's iteration surface, structurally. */
+interface ProjectileReadStore {
+  forEachLive?(visitor: (projectile: Projectile, slotIndex: number) => void): void;
+}
+
+/** The `Player` store's membership test, structurally. */
+interface PlayerReadStore {
+  has?(index: number): boolean;
+}
+
+/** The run state the producer reads: the player's position and the live orbs. */
+interface RunReadState {
+  readonly playerX: number;
+  readonly playerY: number;
+  readonly playerZ: number;
+  readonly orbPool: {
+    readonly pool: {
+      forEachLive(visitor: (orb: OrbState, slotIndex: number) => void): void;
+    };
+  };
 }
 
 /**
@@ -152,18 +186,35 @@ const STATE = new WeakMap<object, RenderSnapshotState>();
 /**
  * Per-sim row scratch, reused so filling the block allocates nothing.
  *
- * `rows` is a **preallocated** array of per-slot copies kept in lockstep with
- * `indices`; every entry is created once by {@link growScout} and only its
- * fields are written afterwards. `collectRows` copies into these slots instead
- * of retaining the store's reused scratch row — the defect this type exists to
- * prevent.
+ * `rows` is a **preallocated** array of per-slot copies; every entry is created
+ * once by {@link growScout} and only its fields are written afterwards. The
+ * per-publish inputs (`stores`, `renderRef`, `handles`) are held here for the
+ * duration of one `collectRows`, so the two row callbacks are created once per sim
+ * instead of one closure per frame.
  */
 interface Scout {
-  indices: Int32Array;
   rows: ScoutRow[];
+  count: number;
+  stores: ReadonlyMap<string, unknown> | undefined;
+  renderRef: RenderRefReadStore | undefined;
+  handles: HandlesReadStore | undefined;
+  readonly onTransformRow: (index: number, row: TransformRow) => void;
+  readonly onProjectile: (projectile: Projectile, slotIndex: number) => void;
+  readonly onOrb: (orb: OrbState, slotIndex: number) => void;
 }
 
 const SCOUTS = new WeakMap<object, Scout>();
+
+/**
+ * Pseudo slots for the kinds that are not entity-table rows. The block is ascending
+ * by slot (`R-2.11`) and the renderer matches rows across ticks by merging on it,
+ * so these sit above any entity slot (the entity table is bounded by the `R-11.14`
+ * caps) and are disjoint from each other: the projectile pool holds at most
+ * `MAX_PROJECTILES_ALIVE` (900) and the orb pool `POOL_CAPACITIES.orb` (768) slots,
+ * both under 1024. All stay exact in a binary32 lane.
+ */
+const PROJECTILE_SLOT_BASE = 1 << 20;
+const ORB_SLOT_BASE = PROJECTILE_SLOT_BASE + (1 << 10);
 
 /**
  * Publish the current `RenderSnapshot` for `render` (`02` §9.1). `alpha` is the
@@ -177,11 +228,13 @@ export function publishRenderSnapshot(sim: Sim, alpha: number): RenderSnapshot {
   const world = sim.world;
 
   const transform = world.stores.byName.get("Transform") as TransformReadStore | undefined;
-  const renderRef = world.stores.byName.get("RenderReference") as RenderRefReadStore | undefined;
   const handles = world.handles as HandlesReadStore | undefined;
 
   const scout = scoutFor(sim);
-  const count = collectRows(transform, scout);
+  scout.stores = world.stores.byName;
+  scout.renderRef = world.stores.byName.get("RenderReference") as RenderRefReadStore | undefined;
+  scout.handles = handles;
+  const count = collectRows(world, transform, scout);
   if (count > state.capacity) grow(state, count);
 
   // Write into the BACK buffer; the FRONT buffer is what a reader holds.
@@ -191,22 +244,20 @@ export function publishRenderSnapshot(sim: Sim, alpha: number): RenderSnapshot {
   const entityHandles = back.entityHandles;
 
   for (let i = 0; i < count; i += 1) {
-    const index = scout.indices[i]!;
     // A preallocated per-slot copy: distinct per row, never the store's reused
     // scratch object (`collectRows`).
     const row = scout.rows[i]!;
-    const ref = renderRef?.get?.(index);
     const base = i * LANES_PER_ENTITY;
-    entities[base + 0] = index;
+    entities[base + 0] = row.slot;
     entities[base + 1] = row.x;
     entities[base + 2] = row.y;
     entities[base + 3] = row.z;
     entities[base + 4] = row.rotY;
-    entities[base + 5] = ref?.meshKind ?? 0;
-    entities[base + 6] = ref?.tint ?? 0;
+    entities[base + 5] = row.meshKind;
+    entities[base + 6] = row.tint;
     // Lossless `R-16.7` handle: index (low 32) plus the slot's generation, read
     // from the handle table so a recycled slot carries its bumped generation.
-    entityHandles[i] = handleAt(handles, index);
+    entityHandles[i] = row.handle;
   }
 
   // Expose exactly the row count: a longer view would hand render stale rows
@@ -220,8 +271,6 @@ export function publishRenderSnapshot(sim: Sim, alpha: number): RenderSnapshot {
   const liveEntities = back.entitiesView;
   const liveHandles = back.handlesView;
 
-  const playerRow = transform?.get?.(PLAYER_SLOT_INDEX);
-
   refreshPerfCounters(sim);
 
   backSnapshot.tick = world.tick;
@@ -234,10 +283,7 @@ export function publishRenderSnapshot(sim: Sim, alpha: number): RenderSnapshot {
   // the hot path). The object was allocated once in `createSnapshotState`.
   const player = backSnapshot.player;
   player.handle = handleAt(handles, PLAYER_SLOT_INDEX) as EntityHandle;
-  player.x = playerRow?.x ?? 0;
-  player.y = playerRow?.y ?? 0;
-  player.z = playerRow?.z ?? 0;
-  player.rotY = playerRow?.rotY ?? 0;
+  writePlayerPose(world, transform, player);
   player.grounded = true;
   backSnapshot.lockOnHandle = readLockOnHandle(world.stores.byName);
 
@@ -251,9 +297,30 @@ export function publishRenderSnapshot(sim: Sim, alpha: number): RenderSnapshot {
 /**
  * The player is entity slot 1 in every `createSim` world: slot 0 is the reserved
  * `NULL_HANDLE` (`sim/ecs/entity`) and the player is the first entity allocated.
- * At M2 no system allocates it yet, so the read is an honest absence (x/y/z 0).
  */
 const PLAYER_SLOT_INDEX = 1;
+
+/**
+ * Write the player's pose into `out`, in place. The player's position is the run's
+ * `progression.playerX/Y/Z`, the one value `PlayerMovementSystem` writes, and its
+ * facing is the latched aim yaw (`R-14.7`: the aim direction is `(sin yaw, 0, cos
+ * yaw)`). A world whose player carries a `Transform` row (the lab fixtures, which
+ * place the player as an ordinary positioned entity) publishes that row instead.
+ * A world with neither publishes the origin.
+ */
+function writePlayerPose(
+  world: Sim["world"],
+  transform: TransformReadStore | undefined,
+  out: RenderSnapshot["player"],
+): void {
+  const row = transform?.get?.(PLAYER_SLOT_INDEX);
+  const run = world.progression as RunReadState | undefined;
+  const input = world.input as { readonly aimYaw: number } | undefined;
+  out.x = row?.x ?? run?.playerX ?? 0;
+  out.y = row?.y ?? run?.playerY ?? 0;
+  out.z = row?.z ?? run?.playerZ ?? 0;
+  out.rotY = row?.rotY ?? input?.aimYaw ?? 0;
+}
 
 /**
  * The full packed handle for a slot: index plus the slot's current generation
@@ -334,60 +401,135 @@ export function renderSnapshotState(sim: Sim): RenderSnapshotState {
 function scoutFor(sim: Sim): Scout {
   let scout = SCOUTS.get(sim);
   if (scout === undefined) {
-    // Preallocate `indices` **and** the matching per-slot rows through the same
-    // grow path, so the two stay in lockstep from the first capacity upward.
-    scout = { indices: new Int32Array(0), rows: [] };
-    growScout(scout, DEFAULT_SNAPSHOT_CAPACITY, 0);
+    const made: Scout = {
+      rows: [],
+      count: 0,
+      stores: undefined,
+      renderRef: undefined,
+      handles: undefined,
+      onTransformRow: (index, row) => {
+        const ref = made.renderRef?.get?.(index);
+        const kind =
+          ref?.meshKind ??
+          (made.stores === undefined ? LANE_FOR_PROJECTILE : laneForEntity(made.stores, index));
+        const slot = nextRow(made);
+        slot.slot = index;
+        slot.handle = handleAt(made.handles, index);
+        slot.x = row.x ?? 0;
+        slot.y = row.y ?? 0;
+        slot.z = row.z ?? 0;
+        slot.rotY = row.rotY ?? 0;
+        slot.meshKind = kind;
+        slot.tint = ref?.tint ?? 0;
+      },
+      onProjectile: (projectile, slotIndex) => {
+        const slot = nextRow(made);
+        slot.slot = PROJECTILE_SLOT_BASE + slotIndex;
+        slot.handle = 0;
+        slot.x = projectile.position.x;
+        slot.y = projectile.position.y;
+        slot.z = projectile.position.z;
+        slot.rotY = 0;
+        slot.meshKind = LANE_FOR_PROJECTILE;
+        slot.tint = 0;
+      },
+      onOrb: (orb, slotIndex) => {
+        const slot = nextRow(made);
+        slot.slot = ORB_SLOT_BASE + slotIndex;
+        slot.handle = 0;
+        slot.x = orb.x;
+        slot.y = orb.y;
+        slot.z = orb.z;
+        slot.rotY = 0;
+        slot.meshKind = LANE_FOR_ORB;
+        slot.tint = 0;
+      },
+    };
+    growScout(made, DEFAULT_SNAPSHOT_CAPACITY);
+    scout = made;
     SCOUTS.set(sim, scout);
   }
   return scout;
 }
 
 /**
- * Grow the scout to hold `capacity` rows: a larger `indices` array and a matching
- * array of fresh {@link ScoutRow} destinations. Existing slots and their values
- * are kept; only the newly added tails are allocated.
- *
- * `from` is the number of slots already populated — the caller passes the old
- * capacity, because `indices` may already have been replaced before this runs.
- * A row's field values are **copied into** its slot by {@link collectRows}, so
- * growing keeps whatever was already copied: the slots are destinations, not
- * aliases of a store-owned row.
+ * Grow the scout to hold `capacity` rows: a matching array of fresh
+ * {@link ScoutRow} destinations. Existing slots and their values are kept; only
+ * the newly added tails are allocated.
  */
-function growScout(scout: Scout, capacity: number, from: number): void {
-  if (capacity <= from) return;
-  const indices = new Int32Array(capacity);
-  indices.set(scout.indices.subarray(0, from));
-  scout.indices = indices;
-  for (let i = from; i < capacity; i += 1) scout.rows[i] = { x: 0, y: 0, z: 0, rotY: 0 };
+function growScout(scout: Scout, capacity: number): void {
+  for (let i = scout.rows.length; i < capacity; i += 1) {
+    scout.rows[i] = {
+      slot: 0,
+      handle: 0,
+      x: 0,
+      y: 0,
+      z: 0,
+      rotY: 0,
+      meshKind: 0,
+      tint: 0,
+    };
+  }
+}
+
+/** The next destination row, growing the scout when the block is larger than it. */
+function nextRow(scout: Scout): ScoutRow {
+  if (scout.count >= scout.rows.length) growScout(scout, scout.rows.length * 2);
+  const row = scout.rows[scout.count]!;
+  scout.count += 1;
+  return row;
 }
 
 /**
- * Fill the scout with a **copy** of the current rows in the order `forEachRow`
- * yields (ascending index, `R-2.11`) and return the row count.
+ * Fill the scout with a **copy** of every published row and return the row count.
+ * The block is ascending by slot (`R-2.11`):
  *
- * The store hands the same scratch object to every callback and documents that
- * it must not be retained past the callback, so each row's fields are copied
- * into the scout's own preallocated slot (`AGENTS.md` §1: the store contract is
- * correct, the consumer conforms to it). Only the four lanes the read site packs
- * are copied. Reuses the scratch arrays; the only allocation is when the row
- * count exceeds the scratch capacity, reported through `growthEvents`.
+ * 1. the player, when it has no `Transform` row of its own (its position is the
+ *    run's `progression.playerX/Y/Z`); slot 1 is the lowest a row can have;
+ * 2. the `Transform` rows in the order `forEachRow` yields (ascending index):
+ *    enemies and bosses;
+ * 3. live projectiles, by pool slot;
+ * 4. live XP orbs, by orb-pool slot (`R-9.2`).
+ *
+ * Each row carries the lane its kind is drawn with (`mesh-kind-lanes`). The store
+ * hands the same scratch object to every `forEachRow` callback and documents that
+ * it must not be retained past the callback, so each row's fields are copied into
+ * the scout's own preallocated slot (`AGENTS.md` §1: the store contract is
+ * correct, the consumer conforms to it). Reuses the scratch rows; the only
+ * allocation is when the row count exceeds their capacity.
  */
-function collectRows(transform: TransformReadStore | undefined, scout: Scout): number {
-  let count = 0;
-  if (transform?.forEachRow !== undefined) {
-    transform.forEachRow((index, row) => {
-      if (count >= scout.indices.length) growScout(scout, scout.indices.length * 2, count);
-      scout.indices[count] = index;
-      const slot = scout.rows[count]!;
-      slot.x = row.x ?? 0;
-      slot.y = row.y ?? 0;
-      slot.z = row.z ?? 0;
-      slot.rotY = row.rotY ?? 0;
-      count += 1;
-    });
+function collectRows(
+  world: Sim["world"],
+  transform: TransformReadStore | undefined,
+  scout: Scout,
+): number {
+  scout.count = 0;
+  const stores = scout.stores;
+
+  if (
+    stores !== undefined &&
+    transform?.get?.(PLAYER_SLOT_INDEX) === undefined &&
+    (stores.get("Player") as PlayerReadStore | undefined)?.has?.(PLAYER_SLOT_INDEX) === true
+  ) {
+    const run = world.progression as RunReadState | undefined;
+    const ref = scout.renderRef?.get?.(PLAYER_SLOT_INDEX);
+    const row = nextRow(scout);
+    row.slot = PLAYER_SLOT_INDEX;
+    row.handle = handleAt(scout.handles, PLAYER_SLOT_INDEX);
+    row.x = run?.playerX ?? 0;
+    row.y = run?.playerY ?? 0;
+    row.z = run?.playerZ ?? 0;
+    row.rotY = (world.input as { readonly aimYaw: number } | undefined)?.aimYaw ?? 0;
+    row.meshKind = ref?.meshKind ?? laneForEntity(stores, PLAYER_SLOT_INDEX);
+    row.tint = ref?.tint ?? 0;
   }
-  return count;
+
+  transform?.forEachRow?.(scout.onTransformRow);
+
+  (stores?.get("Projectile") as ProjectileReadStore | undefined)?.forEachLive?.(scout.onProjectile);
+
+  (world.progression as RunReadState | undefined)?.orbPool?.pool.forEachLive(scout.onOrb);
+  return scout.count;
 }
 
 /** Swap in larger buffers when a batch exceeds capacity (rare; reported by `growthEvents`). */

@@ -30,6 +30,7 @@ import {
   advanceLevelUpFsm,
   discardLevelUp,
   ensureProgression,
+  retainOffer,
   type LevelUpContext,
   type LevelUpSelection,
   type RunProgression,
@@ -41,6 +42,7 @@ import { applyUpgrade, createUpgradeApplicationState } from "../upgrades";
 import { ABILITY_DEFS, abilityDefsById, type AbilityDef } from "@/content/abilities";
 import { EVOLUTION_DEFS, evolutionsById, type EvolutionDef } from "@/content/evolutions";
 import { UPGRADE_DEFS, upgradesById, type UpgradeDef } from "@/content/upgrades";
+import type { ChoiceCandidate } from "@/core/events";
 import type { UpgradeDefId } from "@/core/ids";
 
 /**
@@ -99,17 +101,22 @@ export function buildOfferInput(run: RunProgression, slots: AbilitySlots | null)
   };
 }
 
+/** `R-9.9` — the candidate set an offer screen is: one per generated def, in drawn order. */
+function candidatesOf(defs: readonly UpgradeDef[]): ChoiceCandidate[] {
+  return defs.map((def, index) => ({
+    upgradeDefId: def.id as UpgradeDefId,
+    rarity: def.rarity,
+    drawnIndex: index,
+  }));
+}
+
 /** `02` §8.2 — `LevelUpOffered`; the candidate set equals the generated offers. */
-function emitLevelUpOffered(sim: Sim, run: RunProgression, defs: readonly UpgradeDef[]): void {
+function emitLevelUpOffered(sim: Sim, run: RunProgression, candidates: ChoiceCandidate[]): void {
   sim.events.emit({
     kind: "LevelUpOffered",
     tick: sim.world.tick,
     level: run.level,
-    candidates: defs.map((def, index) => ({
-      upgradeDefId: def.id as UpgradeDefId,
-      rarity: def.rarity,
-      drawnIndex: index,
-    })),
+    candidates,
   });
 }
 
@@ -274,7 +281,9 @@ export const LevelUpSystem: SystemDef = {
         const input = buildOfferInput(state, abilitySlotsFor(sim.world));
         // R-9.9/R-16.1: the draw comes only from STREAM_CHOICE.
         const result = generateChoiceScreen(input, sim.world.rng.STREAM_CHOICE);
-        emitLevelUpOffered(sim, state, result.offers);
+        emitLevelUpOffered(sim, state, candidatesOf(result.offers));
+        // R-9.9: the open offer stays in the run so the UI projection can show it.
+        retainOffer(state, candidatesOf(result.offers));
         return result.offers;
       },
       // R-10.11/R-9.10/R-9.13: the one required application seam.

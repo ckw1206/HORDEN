@@ -1,0 +1,124 @@
+/** Shared fixtures for the run-UI tests: projections, offers, a recording bridge, a tree walker. */
+
+import { vi } from "vitest";
+import type { ReactElement, ReactNode } from "react";
+import type { RunResultSummary, RunUiBridge, UiProjection } from "@/core/contracts";
+import type { UpgradeDefId } from "@/core/ids";
+import type { UpgradeCopyResolver } from "@/ui/overlays";
+
+export function uid(slug: string): UpgradeDefId {
+  return slug as UpgradeDefId;
+}
+
+export function projection(over: Partial<UiProjection> = {}): UiProjection {
+  return {
+    phase: "RUN_ACTIVE",
+    hp: 80,
+    hpMax: 100,
+    shield: 0,
+    level: 3,
+    xp: 40,
+    xpToNext: 100,
+    runTimeS: 75.9,
+    regionIndex: 0,
+    objective: "",
+    essenceRunTotal: 0,
+    activeAbilities: [],
+    ultimate: { abilityId: "ult", cooldownLeft: 0, cooldownMax: 10, ready: true },
+    ...over,
+  };
+}
+
+export function choice(
+  over: Partial<NonNullable<UiProjection["choice"]>> = {},
+): NonNullable<UiProjection["choice"]> {
+  return {
+    level: 4,
+    rerolls: 0,
+    banishes: 0,
+    candidates: [
+      { upgradeDefId: uid("up_a"), rarity: "Common", drawnIndex: 0 },
+      { upgradeDefId: uid("up_b"), rarity: "Rare", drawnIndex: 1 },
+      { upgradeDefId: uid("up_c"), rarity: "Legendary", drawnIndex: 2 },
+    ],
+    ...over,
+  };
+}
+
+export function levelUpProjection(
+  over: Partial<NonNullable<UiProjection["choice"]>> = {},
+): UiProjection {
+  return projection({ phase: "LEVEL_UP", choice: choice(over) });
+}
+
+export const summary: RunResultSummary = {
+  mode: "classic",
+  outcome: "failure",
+  runTimeS: 125.4,
+  playerLevel: 7,
+  totalKills: 143,
+  essenceEarned: 31,
+};
+
+export const fixtureCopy: UpgradeCopyResolver = (id) => {
+  const names: Record<string, string> = {
+    up_a: "Sharpened Claws",
+    up_b: "Thick Hide",
+    up_c: "Wildfire Heart",
+  };
+  const name = names[id];
+  return name === undefined
+    ? undefined
+    : { name, description: `Copy for ${name}`, category: "Attribute" };
+};
+
+export function fakeBridge() {
+  const bridge = {
+    pause: vi.fn(),
+    resume: vi.fn(),
+    abandonRun: vi.fn(),
+    restartRun: vi.fn(),
+    selectUpgrade: vi.fn(),
+    skipLevelUp: vi.fn(),
+    reroll: vi.fn(),
+    banish: vi.fn(),
+  };
+  return bridge satisfies RunUiBridge;
+}
+
+/** Every element in a (hook-free) React tree whose `data-testid` is `id`. */
+export function byTestId(node: ReactNode, id: string): ReactElement<Record<string, unknown>>[] {
+  const found: ReactElement<Record<string, unknown>>[] = [];
+  const walk = (n: ReactNode): void => {
+    if (Array.isArray(n)) {
+      for (const child of n) walk(child as ReactNode);
+      return;
+    }
+    if (typeof n !== "object" || n === null || !("props" in n)) return;
+    const el = n as ReactElement<Record<string, unknown>>;
+    if (el.props["data-testid"] === id) found.push(el);
+    walk(el.props["children"] as ReactNode);
+  };
+  walk(node);
+  return found;
+}
+
+export function keyEvent(
+  key: string,
+  over: Partial<{ repeat: boolean; ctrlKey: boolean; altKey: boolean; metaKey: boolean }> = {},
+) {
+  return {
+    key,
+    repeat: false,
+    ctrlKey: false,
+    altKey: false,
+    metaKey: false,
+    ...over,
+    preventDefault: vi.fn(),
+  };
+}
+
+/** SSR output with React's `<!-- -->` text-node separators removed, so assertions read as text. */
+export function plain(html: string): string {
+  return html.replaceAll("<!-- -->", "");
+}
