@@ -787,7 +787,7 @@
 - **Decision:** on a death tick the surplus over the deaths' declared XP counts as shard XP only when it equals a whole shard amount seen on a death-free tick. A kill that drops the wrong amount leaves its surplus in the equation, so the assertion still fails for it.
 - **Reversal:** none needed.
 
-## D-400 — The hash-locked replay fixtures are re-recorded for the difficulty fold, and the rich scenario records the campaign cycle's survivable window
+## D-401 — The hash-locked replay fixtures are re-recorded for the difficulty fold, and the rich scenario records the campaign cycle's survivable window
 
 - **Date:** 2026-11-08 (decided by coordinator under owner delegation 2026-11-08).
 - **Measured:** with difficulty folded into the `R-16.5` hash seed (D-251, `R-16.5` input list per D-283), every committed hash-locked fixture drifted: `golden.bin`, the rich run and both M2 lab recordings no longer re-derive. In the rich run the scripted work still lands — stage `GATE_ENCOUNTER`, the boss through every phase into enrage, XP and level-ups — but with the tape recording from the cycle's start the player closes on the nearest hostile for all 3,600 ticks; under the difficulty-seeded director (`R-11.5`, `R-12.11`) that walks the run into melee attrition, and across a 24-seed sweep it died between ticks 2,551 and 3,376 on every seed, so the gate's final-tick `RUN_ACTIVE` assertion could not hold.
