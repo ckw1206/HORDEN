@@ -1,0 +1,48 @@
+/**
+ * `render/scene/run-renderer` — the run renderer's public interface (`09` §2–§5).
+ * L4. Types only; the implementation exports a factory of type
+ * {@link CreateRunRenderer}.
+ *
+ * The renderer mounts one canvas into a host element, fills that element, follows its
+ * size, draws a `RenderSnapshot` each frame and releases everything on dispose. It is
+ * a pure consumer of snapshots: it never writes sim state (IR-4, R-2.12, `09` §1).
+ * The camera is the renderer's own; the sim never publishes one (`02` §9.1, R-4.7).
+ */
+
+import type { RenderSnapshot } from "@/core/contracts";
+import type { InputFrame } from "@/core/input";
+
+/** One mounted run renderer. */
+export interface RunRenderer {
+  /** The canvas the renderer appended to its host. */
+  readonly canvas: HTMLCanvasElement;
+  /**
+   * Draw one frame from `snapshot`: interpolate with `snapshot.alpha` (R-2.12), step
+   * the camera and render.
+   *
+   * `dtSeconds` is real elapsed frame time, used only by the camera spring
+   * (`09` §5.2). `input` supplies the aim yaw and pitch the camera rig reads
+   * (`09` §5.3); `null` holds the last aim. Nothing is allocated per call
+   * (`AGENTS.md` §4).
+   */
+  draw(
+    snapshot: Readonly<RenderSnapshot>,
+    dtSeconds: number,
+    input: Readonly<InputFrame> | null,
+  ): void;
+  /**
+   * Re-measure the host and resize the canvas, the drawing buffer and the camera
+   * aspect to match. The renderer also does this by itself whenever the host's size
+   * or the device pixel ratio changes, so the canvas always fills the host; calling
+   * it is idempotent.
+   */
+  resize(): void;
+  /** Remove the canvas from the host, stop observing it and release every GPU resource. */
+  dispose(): void;
+}
+
+/**
+ * The factory the implementation exports. Throws when WebGL is unavailable: a
+ * renderer that cannot render is a boot failure, not a state to paper over.
+ */
+export type CreateRunRenderer = (host: HTMLElement) => RunRenderer;

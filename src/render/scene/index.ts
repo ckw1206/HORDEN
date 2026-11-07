@@ -3,3 +3,4 @@
 // root scene graph (15-roadmap.md §5 M0/M6).
 export { mountCanvas, BACKGROUND_COLOR } from "./canvas-host";
 export type { CanvasHost } from "./canvas-host";
+export type { CreateRunRenderer, RunRenderer } from "./run-renderer";
