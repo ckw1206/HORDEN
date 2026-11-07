@@ -37,6 +37,11 @@ export interface RunRenderer {
    */
   flashHit?(handle: number): void;
   /**
+   * Tell the renderer whether the player asked for reduced motion (`R-14.11`). It skips the
+   * boss-intro camera framing while on (`R-4.6`). Presentation only; off until set.
+   */
+  setReducedMotion?(on: boolean): void;
+  /**
    * Re-measure the host and resize the canvas, the drawing buffer and the camera
    * aspect to match. The renderer also does this by itself whenever the host's size
    * or the device pixel ratio changes, so the canvas always fills the host; calling

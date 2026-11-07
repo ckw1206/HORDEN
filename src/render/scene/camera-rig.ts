@@ -9,9 +9,15 @@
  * (`R-14.7`), raised by the pitch, `CAM_DISTANCE_M` away. The spring runs on real frame time,
  * which is presentation and outside the determinism domain (`09` §5.2).
  *
- * Not built, because each needs an input this module does not have: collision push-in
- * (`R-4.3`, needs the static collider list), shake (`R-4.5`, needs the event stream), boss
- * framing (`R-4.6`) and the lock-on yaw bias (`R-4.4`).
+ * Collision push-in (`R-4.3`, `09` §5.4) sweeps from the pivot to the desired eye against the
+ * region's static boxes (`setColliders`, the world's drawn set) and the floor plane: a hit
+ * places the eye at the hit distance minus the pad, floored at the minimum distance, instantly;
+ * the eye returns outward on a spring. Boss framing (`R-4.6`, `09` §5.5) blends the pivot to the
+ * player/boss midpoint, the distance and pitch to the two-shot's, and the yaw toward the boss,
+ * over `BOSS_INTRO_FRAME_S` (`setBossFocus`).
+ *
+ * Not built, because each needs an input this module does not have: shake (`R-4.5`, needs the
+ * event stream) and the lock-on yaw bias (`R-4.4`).
  */
 
 import { CAMERA_CONFIG, TWO_PI } from "./scene-config";
@@ -28,6 +34,8 @@ export interface CameraPose {
   yaw: number;
   /** The smoothed, clamped pitch the eye was placed with. */
   pitch: number;
+  /** The pivot-to-eye distance the eye was placed at, after push-in and framing. */
+  distance: number;
 }
 
 /** The follow rig. */
@@ -49,6 +57,74 @@ export interface CameraRig {
   ): Readonly<CameraPose>;
   /** Forget the smoothed state so the next update snaps (a new run, a long stall). */
   reset(): void;
+  /**
+   * Set the static boxes the eye must not enter (`R-4.3`): `count` boxes of six numbers
+   * `[minX, minY, minZ, maxX, maxY, maxZ]` in `boxes`, and the floor plane's height. The rig
+   * keeps a reference, not a copy. `null` clears them.
+   */
+  setColliders(boxes: Float64Array | null, count: number, floorY: number): void;
+  /**
+   * Frame the boss at `(bossX, bossZ)` while `active` (`R-4.6`): the framing eases in over
+   * `BOSS_INTRO_FRAME_S` and back out when `active` is false.
+   */
+  setBossFocus(active: boolean, bossX: number, bossZ: number): void;
+}
+
+/**
+ * The distance along the unit direction `(dx, dy, dz)` from `(ox, oy, oz)` at which a sphere
+ * of `radius` first touches a box of `boxes` (`count` of six numbers, `[minX, minY, minZ, maxX,
+ * maxY, maxZ]`) or the plane `y = floorY`, or `Infinity` when nothing is touched within
+ * `maxLength`. A start inside a box returns `0`. The sphere is swept as a ray against the
+ * box grown by `radius`, which rounds no corners: it is the conservative side of a true sweep.
+ * Allocates nothing.
+ */
+export function sweepDistance(
+  boxes: Float64Array,
+  count: number,
+  floorY: number,
+  ox: number,
+  oy: number,
+  oz: number,
+  dx: number,
+  dy: number,
+  dz: number,
+  maxLength: number,
+  radius: number,
+): number {
+  let best = Number.POSITIVE_INFINITY;
+  for (let b = 0; b < count; b += 1) {
+    const at = b * 6;
+    let enter = Number.NEGATIVE_INFINITY;
+    let exit = Number.POSITIVE_INFINITY;
+    let missed = false;
+    for (let axis = 0; axis < 3; axis += 1) {
+      const origin = axis === 0 ? ox : axis === 1 ? oy : oz;
+      const dir = axis === 0 ? dx : axis === 1 ? dy : dz;
+      const lo = boxes[at + axis]! - radius;
+      const hi = boxes[at + 3 + axis]! + radius;
+      if (Math.abs(dir) < 1e-12) {
+        if (origin < lo || origin > hi) {
+          missed = true;
+          break;
+        }
+      } else {
+        const t1 = (lo - origin) / dir;
+        const t2 = (hi - origin) / dir;
+        const near = t1 < t2 ? t1 : t2;
+        const far = t1 < t2 ? t2 : t1;
+        if (near > enter) enter = near;
+        if (far < exit) exit = far;
+      }
+    }
+    if (missed || enter > exit || exit < 0 || enter > maxLength) continue;
+    const hit = enter > 0 ? enter : 0;
+    if (hit < best) best = hit;
+  }
+  if (dy < 0) {
+    const floorHit = oy > floorY + radius ? (floorY + radius - oy) / dy : 0;
+    if (floorHit <= maxLength && floorHit < best) best = floorHit;
+  }
+  return best;
 }
 
 /** One frame's spring factor `1 − exp(−dt / tau)` (`R-4.1`); `0` for a non-positive or non-finite `dt`. */
@@ -82,14 +158,36 @@ export function createCameraRig(): CameraRig {
     pivotZ: 0,
     yaw: 0,
     pitch: CAMERA_CONFIG.defaultPitchRad,
+    distance: CAMERA_CONFIG.distanceM,
   };
   let settled = false;
+  let boxes: Float64Array | null = null;
+  let boxCount = 0;
+  let floorY = Number.NEGATIVE_INFINITY;
+  let distance: number = CAMERA_CONFIG.distanceM;
+  let bossActive = false;
+  let bossX = 0;
+  let bossZ = 0;
+  let blend = 0;
 
   return {
     pose,
 
     reset(): void {
       settled = false;
+      blend = 0;
+    },
+
+    setColliders(next: Float64Array | null, count: number, floor: number): void {
+      boxes = next;
+      boxCount = next === null ? 0 : count;
+      floorY = floor;
+    },
+
+    setBossFocus(active: boolean, x: number, z: number): void {
+      bossActive = active;
+      bossX = x;
+      bossZ = z;
     },
 
     update(
@@ -100,11 +198,28 @@ export function createCameraRig(): CameraRig {
       aimYaw: number,
       aimPitch: number,
     ): Readonly<CameraPose> {
-      const targetX = playerX;
+      if (dtSeconds > 0 && Number.isFinite(dtSeconds)) {
+        const step = dtSeconds / CAMERA_CONFIG.bossFrameS;
+        blend = bossActive ? Math.min(1, blend + step) : Math.max(0, blend - step);
+      }
+      const ease = blend * blend * (3 - 2 * blend);
+
+      const aim = Number.isFinite(aimYaw) ? aimYaw : 0;
+      const baseYaw = aim;
+      const basePitch = clampPitch(aimPitch);
+      const toBossX = bossX - playerX;
+      const toBossZ = bossZ - playerZ;
+      const bossYaw =
+        toBossX * toBossX + toBossZ * toBossZ > 1e-6 ? Math.atan2(toBossX, toBossZ) : aim;
+
+      const targetX = playerX + toBossX * 0.5 * ease;
       const targetY = playerY + CAMERA_CONFIG.heightM;
-      const targetZ = playerZ;
-      const targetYaw = Number.isFinite(aimYaw) ? aimYaw : 0;
-      const targetPitch = clampPitch(aimPitch);
+      const targetZ = playerZ + toBossZ * 0.5 * ease;
+      const targetYaw = baseYaw + shortestAngleDelta(baseYaw, bossYaw) * ease;
+      const targetPitch = basePitch + (CAMERA_CONFIG.bossFramePitchRad - basePitch) * ease;
+      const wanted =
+        CAMERA_CONFIG.distanceM +
+        (CAMERA_CONFIG.bossFrameDistanceM - CAMERA_CONFIG.distanceM) * ease;
 
       if (!settled) {
         pose.pivotX = targetX;
@@ -112,7 +227,6 @@ export function createCameraRig(): CameraRig {
         pose.pivotZ = targetZ;
         pose.yaw = targetYaw;
         pose.pitch = targetPitch;
-        settled = true;
       } else {
         const follow = springFactor(dtSeconds, CAMERA_CONFIG.posSmoothS);
         pose.pivotX += (targetX - pose.pivotX) * follow;
@@ -124,10 +238,42 @@ export function createCameraRig(): CameraRig {
       }
 
       const cosPitch = Math.cos(pose.pitch);
-      const horizontal = CAMERA_CONFIG.distanceM * cosPitch;
-      pose.eyeX = pose.pivotX - Math.sin(pose.yaw) * horizontal;
-      pose.eyeY = pose.pivotY + CAMERA_CONFIG.distanceM * Math.sin(pose.pitch);
-      pose.eyeZ = pose.pivotZ - Math.cos(pose.yaw) * horizontal;
+      const dirX = -Math.sin(pose.yaw) * cosPitch;
+      const dirY = Math.sin(pose.pitch);
+      const dirZ = -Math.cos(pose.yaw) * cosPitch;
+
+      // R-4.3: sweep to the wanted eye; a hit pulls the eye in instantly, and the eye returns
+      // outward on the push-out spring.
+      let allowed = wanted;
+      if (boxes !== null) {
+        const hit = sweepDistance(
+          boxes,
+          boxCount,
+          floorY,
+          pose.pivotX,
+          pose.pivotY,
+          pose.pivotZ,
+          dirX,
+          dirY,
+          dirZ,
+          wanted,
+          CAMERA_CONFIG.probeRadiusM,
+        );
+        if (hit < wanted) {
+          allowed = Math.max(CAMERA_CONFIG.minDistanceM, hit - CAMERA_CONFIG.collisionPadM);
+        }
+      }
+      if (!settled || allowed < distance) {
+        distance = allowed;
+      } else {
+        distance += (allowed - distance) * springFactor(dtSeconds, CAMERA_CONFIG.pushoutSmoothS);
+      }
+      settled = true;
+
+      pose.distance = distance;
+      pose.eyeX = pose.pivotX + dirX * distance;
+      pose.eyeY = pose.pivotY + dirY * distance;
+      pose.eyeZ = pose.pivotZ + dirZ * distance;
       return pose;
     },
   };
