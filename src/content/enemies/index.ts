@@ -65,6 +65,7 @@ export { fastSkitter } from "./fast-skitter";
 export { tankBulwark } from "./tank-bulwark";
 export { rangedSpitter } from "./ranged-spitter";
 export { explosiveBloom } from "./explosive-bloom";
+export { treasureImp } from "./treasure-imp";
 
 /**
  * Every authored enemy record, in declaration order — `06` §2.3's five basic

@@ -82,7 +82,7 @@ const STORMSHELL_STATS: Partial<EnemyStats> = {
  */
 export const eliteStormshell: EliteDef = {
   id: "elite_stormshell" as EliteDef["id"],
-  displayName: "Stormshell Warden",
+  displayName: "Thunderhorn",
   tier: "elite",
   promotionOnly: false,
   // A fixed elite's stats come from `baseStatOverride`, not from this factor;

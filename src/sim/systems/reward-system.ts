@@ -45,9 +45,16 @@ import {
   latchReward,
   rewardLatched,
   type RewardLedger,
+  type SpawnXpOrbsFn,
   type WritableKillRewardClaim,
 } from "../combat/drops";
-import { progressionFor, recordKill, spawnXpOrbs } from "../progression";
+import {
+  progressionFor,
+  recordKill,
+  spawnXpOrbs,
+  type OrbState,
+  type RunProgression,
+} from "../progression";
 import { enemyDefForArchetypeCode } from "../spawn";
 import { phaseMask, type SystemDef } from "./system-def";
 
@@ -77,6 +84,34 @@ interface RewardState {
   transforms: TransformStore | null;
   /** The `Health` sweep callback, bound once to this state. */
   readonly visit: (handle: EntityHandle, record: HealthRecord) => void;
+  /**
+   * `spawnXpOrbs` with `R-9.1`'s round-event XP multiplier applied to the orbs it
+   * creates; bound once to this state so the sweep allocates nothing.
+   */
+  readonly spawnOrbs: SpawnXpOrbsFn<RunProgression>;
+}
+
+/**
+ * `R-9.1` — scales the orbs `spawnXpOrbs` just created by the active round event's
+ * XP multiplier (`world.round.eventXpMult`, `R-19.3`). A multiplier of `1` leaves
+ * every value untouched, so a run with no event spawns the orbs it always did.
+ */
+function spawnOrbsScaled(
+  sim: Sim,
+  run: RunProgression,
+  tier: string,
+  regionIndex: number,
+  dropCount: number | undefined,
+  x: number,
+  z: number,
+): void {
+  const before = run.orbs.length;
+  spawnXpOrbs(run, tier, regionIndex, dropCount, x, z);
+  const mult = sim.world.round.eventXpMult;
+  if (mult === 1) return;
+  for (let i = before; i < run.orbs.length; i += 1) {
+    (run.orbs[i] as OrbState).value *= mult;
+  }
 }
 
 const REWARD_STATE_KEY = "__rewardState";
@@ -100,6 +135,9 @@ export function rewardStateFor(sim: Sim): RewardState {
     transforms: null,
     visit: (handle: EntityHandle, record: HealthRecord): void => {
       visitDying(state, handle, record);
+    },
+    spawnOrbs: (run, tier, regionIndex, dropCount, x, z): void => {
+      if (state.sim !== null) spawnOrbsScaled(state.sim, run, tier, regionIndex, dropCount, x, z);
     },
   };
   host[REWARD_STATE_KEY] = state;
@@ -166,7 +204,7 @@ function visitDying(state: RewardState, handle: EntityHandle, record: HealthReco
     xpRegionIndex(sim.world.stage.regionIndex),
     state.ledger,
     sim.world.rng[STREAM_SIM],
-    spawnXpOrbs,
+    state.spawnOrbs,
   );
 }
 

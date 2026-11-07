@@ -74,6 +74,8 @@ const ARCHETYPE_CANDIDATES: readonly ArchetypeCandidate[] = ENEMY_DEFS.map((def)
   id: def.id,
   spawnCost: def.spawn.spawnCost,
   unlockAtRunTimeS: def.spawn.unlockAtRunTimeS,
+  unlockRound: def.spawn.unlockRound,
+  directorEligible: def.spawn.directorEligible,
 }))
   .slice()
   .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
@@ -118,6 +120,10 @@ const worldView = {
   runTimeS: 0,
   playerLevel: 0,
   difficultySetting: "normal" as DifficultyInputs["setting"],
+  stageState: "",
+  stageWaveIndex: 0,
+  roundIndex: 0,
+  eventSpawnMult: 1,
   concurrentEnemiesAlive: 0,
   livePooledEnemies: 0,
   playerX: 0,
@@ -238,6 +244,12 @@ export const SpawnSystem: SystemDef = {
     // system fails a test instead of shifting this silently.
     worldView.playerLevel = world.progression.level;
     worldView.difficultySetting = DIFFICULTY_SETTING_DEFAULT;
+    // `R-11.22`/`R-11.23`/`R-11.17`: the round factor reads the stage machine, the
+    // unlock gate and the event multiplier read `world.round` (`R-19.3`).
+    worldView.stageState = world.stage.state;
+    worldView.stageWaveIndex = world.stage.waveIndex;
+    worldView.roundIndex = world.round.roundIndex;
+    worldView.eventSpawnMult = world.round.eventSpawnMult;
 
     // `R-11.14`'s concurrency count and `R-18.17`'s pool count are now REAL, read
     // off the `Enemy` store that `BossStartSystem@250` populated earlier this tick

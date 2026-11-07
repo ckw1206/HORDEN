@@ -41,7 +41,7 @@ import { TICKS_PER_SECOND } from "@/core/time";
 import { ELITE_TYPE_IDS, SPAWN_BASE_RATE, SPAWN_BUDGET_BACKLOG_MAX } from "@/content/balance";
 import type { RegionWeightKey } from "@/content/keys";
 import type { EnemyDefId } from "@/core/ids";
-import { difficulty } from "./difficulty";
+import { difficulty, roundWaveOf } from "./difficulty";
 import type { DifficultyInputs } from "./difficulty";
 import { SpawnGuard, spawnGuard } from "./caps";
 import {
@@ -104,6 +104,17 @@ export interface SpawnDirectorWorld {
   readonly playerLevel: number;
   /** The `R-11.5` difficulty setting. */
   readonly difficultySetting: DifficultyInputs["setting"];
+  /**
+   * The stage machine's state name, for `R-11.22`'s round factor. Omitted means no
+   * round is running (the factor is `1.0`).
+   */
+  readonly stageState?: string;
+  /** The stage machine's 1-based wave (`R-11.22`); read only with {@link stageState}. */
+  readonly stageWaveIndex?: number;
+  /** `world.round.roundIndex` (`R-19.1`); `0` before the first round. Omitted means round 1. */
+  readonly roundIndex?: number;
+  /** `world.round.eventSpawnMult` (`R-11.17`); omitted means `1.0`. */
+  readonly eventSpawnMult?: number;
   /** Enemy rows alive (`R-11.14`; summons out per `R-5.16`, materialised boss in per `R-12.1`). */
   readonly concurrentEnemiesAlive: number;
   /** Live pooled enemies, versus `POOL_ENEMY_CAPACITY` (`R-18.17`). */
@@ -272,7 +283,11 @@ export function stepSpawnDirector(
     regionIndex: state.regionIndex,
     playerLevel: world.playerLevel,
     setting: world.difficultySetting,
+    roundWave: roundWaveOf(state.mode, world.stageState ?? "", world.stageWaveIndex ?? 0),
   });
+  // `R-19.1`: a reader that needs a round while none has started clamps to 1.
+  const roundIndex = world.roundIndex === undefined || world.roundIndex < 1 ? 1 : world.roundIndex;
+  const eventSpawnMult = world.eventSpawnMult ?? 1.0;
 
   // `R-1.12`: the Survival elite window advances on run time.
   if (state.mode === "survival") {
@@ -290,7 +305,8 @@ export function stepSpawnDirector(
     state.waveSpawnMult = scratch.throttle.waveSpawnMult;
 
     // `R-11.13`: accrue, then clamp — excess is discarded, never banked.
-    const rate = SPAWN_BASE_RATE * d * scratch.throttle.rateMultiplier;
+    // `R-11.17`: effective rate is `spawnBudgetRate × waveSpawnMult × eventSpawnMult`.
+    const rate = SPAWN_BASE_RATE * d * scratch.throttle.rateMultiplier * eventSpawnMult;
     const accrued = state.budget + rate / TICKS_PER_SECOND;
     state.budget = accrued > SPAWN_BUDGET_BACKLOG_MAX ? SPAWN_BUDGET_BACKLOG_MAX : accrued;
 
@@ -311,7 +327,15 @@ export function stepSpawnDirector(
         break;
       }
 
-      drawArchetype(scratch.draw, world.candidates, column, world.runTimeS, state.budget, rng);
+      drawArchetype(
+        scratch.draw,
+        world.candidates,
+        column,
+        world.runTimeS,
+        state.budget,
+        rng,
+        roundIndex,
+      );
       state.spawnAttemptsThisTick += 1;
       if (scratch.draw.empty) break;
 

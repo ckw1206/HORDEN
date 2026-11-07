@@ -1,5 +1,5 @@
 /**
- * `fast_skitter` — the Skitterling (`06` §2.3, `R-11.1`). Fast · `pursue_melee`
+ * `fast_skitter` — the Flitfiend (`06` §2.3, `R-11.1`). Fast · `pursue_melee`
  * · melee.
  *
  * Per `06` §2.3's notes, this is *"the same module"* as the basic host with
@@ -9,6 +9,7 @@
  */
 
 import type { EnemyDef } from "./types";
+import { ARCHETYPE_UNLOCK_ROUND_FAST } from "@/content/balance";
 import { archetypeStatRow } from "./archetype-stats";
 import { tierXpValue, tierEssenceValue } from "./tier-values";
 import { ENEMY_MELEE_WINDUP_S } from "./constants";
@@ -18,7 +19,7 @@ const row = archetypeStatRow("fast_skitter" as EnemyDef["id"]);
 
 export const fastSkitter: EnemyDef = {
   id: "fast_skitter" as EnemyDef["id"],
-  displayName: "Skitterling",
+  displayName: "Flitfiend",
   tier: "fast",
 
   presentation: {
@@ -60,6 +61,9 @@ export const fastSkitter: EnemyDef = {
     spawnCost: row.spawnCost,
     // Weights owned by content/balance/spawn-weights.ts (10 §8 R12).
     unlockAtRunTimeS: 0,
+    // R-11.23: the round this archetype first enters the director's draw.
+    unlockRound: ARCHETYPE_UNLOCK_ROUND_FAST,
+    directorEligible: true,
   },
 
   flags: {

@@ -1,5 +1,5 @@
 /**
- * `tank_bulwark` — the Stonehusk (`06` §2.3, `R-11.1`). Tank · `pursue_melee`
+ * `tank_bulwark` — the Obsidian Brute (`06` §2.3, `R-11.1`). Tank · `pursue_melee`
  * (slow profile) · melee.
  *
  * Per `06` §2.3's notes this is the same module again; what distinguishes it is
@@ -10,6 +10,7 @@
  */
 
 import type { EnemyDef } from "./types";
+import { ARCHETYPE_UNLOCK_ROUND_TANK } from "@/content/balance";
 import { archetypeStatRow } from "./archetype-stats";
 import { tierXpValue, tierEssenceValue } from "./tier-values";
 import { ENEMY_MELEE_WINDUP_S } from "./constants";
@@ -19,7 +20,7 @@ const row = archetypeStatRow("tank_bulwark" as EnemyDef["id"]);
 
 export const tankBulwark: EnemyDef = {
   id: "tank_bulwark" as EnemyDef["id"],
-  displayName: "Stonehusk",
+  displayName: "Obsidian Brute",
   tier: "tank",
 
   presentation: {
@@ -62,6 +63,9 @@ export const tankBulwark: EnemyDef = {
     spawnCost: row.spawnCost,
     // Weights owned by content/balance/spawn-weights.ts (10 §8 R12).
     unlockAtRunTimeS: 0,
+    // R-11.23: the round this archetype first enters the director's draw.
+    unlockRound: ARCHETYPE_UNLOCK_ROUND_TANK,
+    directorEligible: true,
   },
 
   flags: {

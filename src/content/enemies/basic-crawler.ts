@@ -1,5 +1,5 @@
 /**
- * `basic_crawler` — the Groveller, the reference basic host (`06` §2.3, `R-11.1`).
+ * `basic_crawler` — the Gloomimp, the reference basic host (`06` §2.3, `R-11.1`).
  * Basic · `pursue_melee` · melee. The archetype every other basic is a parameter
  * delta of (`06` §2.3's notes).
  *
@@ -10,6 +10,7 @@
  */
 
 import type { EnemyDef } from "./types";
+import { ARCHETYPE_UNLOCK_ROUND_BASIC } from "@/content/balance";
 import { archetypeStatRow } from "./archetype-stats";
 import { tierXpValue, tierEssenceValue } from "./tier-values";
 import { ENEMY_MELEE_WINDUP_S } from "./constants";
@@ -19,7 +20,7 @@ const row = archetypeStatRow("basic_crawler" as EnemyDef["id"]);
 
 export const basicCrawler: EnemyDef = {
   id: "basic_crawler" as EnemyDef["id"],
-  displayName: "Groveller",
+  displayName: "Gloomimp",
   tier: "basic",
 
   presentation: {
@@ -67,6 +68,9 @@ export const basicCrawler: EnemyDef = {
     // `content/balance/spawn-weights.ts` (10 §7.2 step 3, 10 §8 R12), not by the
     // archetype record. See EnemySpawnData.spawnWeight.
     unlockAtRunTimeS: 0,
+    // R-11.23: the round this archetype first enters the director's draw.
+    unlockRound: ARCHETYPE_UNLOCK_ROUND_BASIC,
+    directorEligible: true,
   },
 
   flags: {

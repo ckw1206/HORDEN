@@ -1,5 +1,5 @@
 /**
- * `ranged_spitter` — the Mire Spitter (`06` §2.3, `R-11.1`). Ranged ·
+ * `ranged_spitter` — the Bogcaster (`06` §2.3, `R-11.1`). Ranged ·
  * `kite_ranged` · ranged projectile.
  *
  * Per `06` §2.3's notes it fires the shared `spitter_bolt` ability — a
@@ -21,6 +21,7 @@
  */
 
 import type { EnemyDef } from "./types";
+import { ARCHETYPE_UNLOCK_ROUND_RANGED } from "@/content/balance";
 import { archetypeStatRow } from "./archetype-stats";
 import { tierXpValue, tierEssenceValue } from "./tier-values";
 
@@ -29,7 +30,7 @@ const row = archetypeStatRow("ranged_spitter" as EnemyDef["id"]);
 
 export const rangedSpitter: EnemyDef = {
   id: "ranged_spitter" as EnemyDef["id"],
-  displayName: "Mire Spitter",
+  displayName: "Bogcaster",
   tier: "ranged",
 
   presentation: {
@@ -76,6 +77,9 @@ export const rangedSpitter: EnemyDef = {
     spawnCost: row.spawnCost,
     // Weights owned by content/balance/spawn-weights.ts (10 §8 R12).
     unlockAtRunTimeS: 0,
+    // R-11.23: the round this archetype first enters the director's draw.
+    unlockRound: ARCHETYPE_UNLOCK_ROUND_RANGED,
+    directorEligible: true,
   },
 
   flags: {
