@@ -487,3 +487,11 @@
 - **Why:** each is the smallest reversible option where the brief's wording and the doc disagree or the doc is silent (`AGENTS.md` §8). Renaming a type cited in six documents is the owner's call; the doc already fixes the projection shapes.
 - **Consequences:** later briefs cite `CharacterDef`, `rechargeLeft` and `SeededRunSetup`.
 - **Reversal:** rename the one definition and its importers; the doc line named moves with it.
+
+## D-200 — The settings panel lives in `ui/settings`, takes its store and port as props, and ships its own stylesheet
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** (1) The panel is `src/ui/settings/**`, the barrel `10` §3.2 reserves for it, not `src/ui/hub/settings/**` as the `15` §12 T7b row writes; the hub and the pause overlay both import it from `ui/settings`. (2) The panel takes a settings store and a `HubPort`-shaped port (`readSettings`, `writeSettings`) as props, and the store (`src/ui/store/settings-store.ts`) is created by the host from `port.readSettings()`. A working control writes the store, then calls `writeSettings` with the same patch. (3) The panel's rules are exported as `SETTINGS_CSS` for the host to append to the run UI stylesheet; `ui/root` is not edited. (4) The sensitivity slider's bounds come from `R-4.2` and are declared in `ui/settings/settings-view.ts`, because `ui` may not import `services/input`, which holds the same constants. (5) The read-only "Controls" panel of `08` §11.1 is not part of this task and is not rendered.
+- **Why:** each is the smallest reversible option where the task brief and the docs differ or are silent (`AGENTS.md` §8). Moving the panel later is a barrel change.
+- **Consequences:** `15` §12's T7b row names `ui/hub/settings`; it should read `ui/settings`. The bounds in (4) must move with `R-4.2` and `CAM_SENSITIVITY_*`.
+- **Reversal:** move the directory and update the barrel; no other module imports it yet.

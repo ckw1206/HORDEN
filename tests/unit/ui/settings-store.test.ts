@@ -1,0 +1,34 @@
+/** Settings store (`08` §11.2): in-memory values, merge-by-patch. */
+import { describe, expect, it } from "vitest";
+import type { SettingsModel } from "@/core/contracts/hub-port";
+import { createSettingsStore } from "@/ui/store/settings-store";
+
+const BASE: SettingsModel = {
+  camSensitivity: 1,
+  invertY: false,
+  uiScale: 1,
+  screenShake: true,
+  reducedMotion: false,
+  difficulty: "Normal",
+};
+
+describe("settings store", () => {
+  it("starts from the given settings", () => {
+    expect(createSettingsStore(BASE).getState().settings).toEqual(BASE);
+  });
+
+  it("update merges a patch and keeps absent fields", () => {
+    const store = createSettingsStore(BASE);
+    store.getState().update({ invertY: true });
+    expect(store.getState().settings).toEqual({ ...BASE, invertY: true });
+  });
+
+  it("replace swaps every value and notifies subscribers", () => {
+    const store = createSettingsStore(BASE);
+    const seen: SettingsModel[] = [];
+    store.subscribe((s) => seen.push(s.settings));
+    const next = { ...BASE, uiScale: 1.5 as const, difficulty: "Hard" as const };
+    store.getState().replace(next);
+    expect(seen).toEqual([next]);
+  });
+});
