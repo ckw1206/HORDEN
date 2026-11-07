@@ -8,9 +8,11 @@
  *   and its row here fails);
  * - a draw on `STREAM_EVENT` moves the hash, a draw on `STREAM_COSMETIC` does not;
  * - the fold sits at step 3 beside the stage machine, after it;
- * - the inert round state is stable: a tape replayed twice gives the same hash at every
- *   tick, `world.round` stays at its inert default (no system writes it yet), and the
- *   hash still moves from tick to tick (the control that the equality is not vacuous).
+ * - a tape replayed twice gives the same hash at every tick, and the hash moves from
+ *   tick to tick (the control that the equality is not vacuous);
+ * - a new world starts with the inert round state, and the round loop (`R-19.1`) moves
+ *   `world.round` off that default within the first ticks while two runs of one tape
+ *   keep it identical.
  *
  * Determinism (`14` §3): fixed seed, fixed clock, the real stream factory; no wall clock.
  */

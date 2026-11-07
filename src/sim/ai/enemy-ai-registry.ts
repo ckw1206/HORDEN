@@ -1,5 +1,5 @@
 /**
- * `sim/ai/enemy-ai-registry` — **the AI record registry and its attach/detach
+ * `sim/ai/enemy-ai-registry` — **the AI record table and its attach/detach
  * lifecycle**, split out of `enemy-movement-system` so that `sim/spawn` can reach
  * it without closing an `IR-8` import cycle.
  *
@@ -17,28 +17,20 @@
  *
  * The `SystemDef`/`Sim` coupling is what closes it: `enemy-movement-system` is a
  * *system* — it declares an order and a phase mask and its `run` takes a `Sim` —
- * while the registry it also hosts is plain per-world state that needs neither.
+ * while the table it reads is plain per-world state that needs neither.
  *
- * `AGENTS.md` §3 requires the fix at the boundary: *"If a change forces edits
- * scattered across unrelated modules, the boundary is wrong — fix the boundary,
- * not the call sites."* This is the same remedy `spawn-drain`'s own
- * `SpawnDrainWorld` already applies to the identical problem in the opposite
- * direction (`spawn-drain.ts`: *"Why a structural host rather than `Sim`
- * (`AGENTS.md` §3, `10` §5 IR-8)"*), so this is a second instance of an existing
- * pattern rather than a new mechanism.
+ * **Where the table lives.** On the world, as `World.enemyAi` (`02` §2.2), built
+ * by `bootstrap` with {@link createEnemyAiTable}. A table held off to the side —
+ * a per-world `WeakMap` here — would be invisible to the `R-16.5` fold, so two
+ * runs could diverge in an enemy's damage, speed or timers while the replay hash
+ * compared equal. On the world, `WORLD_FIELD_PLACEMENT.enemyAi` folds it.
  *
- * **What moved, and what did not.** The two `WeakMap` registries and the four
- * lifecycle functions ({@link attachEnemy}, {@link detachEnemy},
- * {@link aiRecordFor}, {@link aiRecordsFor}, {@link behaviourInstancesFor}) live
- * here now. `enemy-movement-system` **re-exports** them, so every existing
- * consumer is unchanged and the AI system's public surface is identical — a
- * caller cannot tell the difference, which is what makes this a boundary fix
- * rather than an API break.
+ * `enemy-movement-system` **re-exports** the lifecycle functions, so every
+ * existing consumer reaches them by the same name.
  *
- * **Determinism (`AGENTS.md` §4).** Registry arrays are addressed by entity
- * **index** and walked in ascending order (`R-2.11`) — no `Map`/`Set` iteration
- * order is consulted, and both `WeakMap`s are keyed by the world object, never
- * iterated. No clock, no RNG.
+ * **Determinism (`AGENTS.md` §4).** The arrays are addressed by entity **index**
+ * and walked in ascending order (`R-2.11`) — no `Map`/`Set` iteration order is
+ * consulted. No clock, no RNG.
  */
 
 import { idx, type EntityHandle } from "@/core/ecs";
@@ -49,44 +41,41 @@ import type { BehaviourFactory, BehaviourInstance } from "./behaviours/behaviour
 export type { EnemyAiRecord };
 
 /**
- * The per-world AI registry: one `EnemyAiRecord` per living enemy, addressed by
- * entity **index** so iteration is ascending (`R-2.11`) and no `Map`/`Set`
- * ordering is involved (`AGENTS.md` §4).
+ * The per-world AI table (`02` §2.2's `enemyAi` row): one `EnemyAiRecord` and one
+ * behaviour instance per enemy, both addressed by entity **index** so iteration is
+ * ascending (`R-2.11`) and no `Map`/`Set` ordering is involved (`AGENTS.md` §4).
  *
- * Held per world in a `WeakMap` for the same reason `sim/systems/health-system`
- * holds its store that way: the AI record is a parallel array keyed by the
- * entity table's index, and a module global would let two sims in one process
- * interfere (`02` §2.3). Unlike the hashed component stores this is not part of
- * the `R-16.5` fold — `02` §4.4 owns the hashed store set and an AI record is
- * registered there when its store row lands; until then it is the honest
- * "AI bookkeeping exists but is not yet a declared store" state.
+ * `records` is gameplay state and folds at `R-16.5` step 2b. `behaviours` holds
+ * each enemy's module instance, which carries only spawn-time parameters and
+ * output scratch: everything a later think reads is on the record (its `intent`
+ * and `behaviourMemory`), so the instances add no input of their own.
  */
-const aiRecords = new WeakMap<object, (EnemyAiRecord | undefined)[]>();
-
-/** The AI records for `world`, creating the array on first use. */
-export function aiRecordsFor(world: object): (EnemyAiRecord | undefined)[] {
-  let records = aiRecords.get(world);
-  if (records === undefined) {
-    records = [];
-    aiRecords.set(world, records);
-  }
-  return records;
+export interface EnemyAiTable {
+  /** The AI record per slot, or `undefined` for a slot with none. */
+  readonly records: (EnemyAiRecord | undefined)[];
+  /** The behaviour instance per slot, paired with `records` by index. */
+  readonly behaviours: (BehaviourInstance | undefined)[];
 }
 
-/**
- * The behaviour instance attached to an entity, or `undefined`. A parallel array
- * again, so the pairing with `EnemyAiRecord` is by index and never by a map key.
- */
-const behaviourInstances = new WeakMap<object, (BehaviourInstance | undefined)[]>();
+/** The world shape the table is read from: anything carrying `enemyAi`. */
+export interface EnemyAiHost {
+  /** `02` §2.2's `enemyAi` row. */
+  readonly enemyAi: EnemyAiTable;
+}
 
-/** The behaviour instances for `world`, creating the array on first use. */
-export function behaviourInstancesFor(world: object): (BehaviourInstance | undefined)[] {
-  let instances = behaviourInstances.get(world);
-  if (instances === undefined) {
-    instances = [];
-    behaviourInstances.set(world, instances);
-  }
-  return instances;
+/** An empty table, built once per world by `bootstrap`. */
+export function createEnemyAiTable(): EnemyAiTable {
+  return { records: [], behaviours: [] };
+}
+
+/** The AI records of `world`, addressed by slot index. */
+export function aiRecordsFor(world: EnemyAiHost): (EnemyAiRecord | undefined)[] {
+  return world.enemyAi.records;
+}
+
+/** The behaviour instances of `world`, paired with {@link aiRecordsFor} by index. */
+export function behaviourInstancesFor(world: EnemyAiHost): (BehaviourInstance | undefined)[] {
+  return world.enemyAi.behaviours;
 }
 
 /**
@@ -104,7 +93,7 @@ export function behaviourInstancesFor(world: object): (BehaviourInstance | undef
  * population.
  */
 export function attachEnemy(
-  world: object,
+  world: EnemyAiHost,
   handle: EntityHandle,
   x: number,
   z: number,
@@ -130,7 +119,7 @@ export function attachEnemy(
  * it (`AGENTS.md` §4: pool-invariant discipline).
  */
 export function detachEnemy(
-  world: object,
+  world: EnemyAiHost,
   handle: EntityHandle,
   reason: "despawn" | "death" | "detonate",
 ): void {
@@ -149,7 +138,7 @@ export function detachEnemy(
 }
 
 /** The AI record for `handle`, or `undefined` when it has none. */
-export function aiRecordFor(world: object, handle: EntityHandle): EnemyAiRecord | undefined {
+export function aiRecordFor(world: EnemyAiHost, handle: EntityHandle): EnemyAiRecord | undefined {
   const record = aiRecordsFor(world)[idx(handle)];
   // A recycled slot must not answer for the previous generation (R-16.7).
   if (record === undefined || record.handle !== handle) return undefined;

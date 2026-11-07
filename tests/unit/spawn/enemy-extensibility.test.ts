@@ -103,6 +103,7 @@ describe("adding a 6th archetype needs no edit to any system (charter §2.4, 10 
       attackCooldownRemainingTicks: 0,
       aggroState: "CHASE",
       neighbours: [],
+      memory: 0,
     });
 
     // Out of range: seeking toward the player at the record's own move speed.

@@ -8,6 +8,11 @@
  * flee, once begun, lasts at least `fleeHysteresisS` so a health value crossing the
  * threshold does not flicker the direction.
  *
+ * **Memory encoding.** `BehaviourInput.memory` is the tick the current flee lasts
+ * until (exclusive); `0` at spawn means no flee is running. The deadline is per
+ * enemy and decides later thinks, so it lives on the hashed AI record rather than in
+ * this instance (`R-16.5`).
+ *
  * Returns intent only (`06` §3.1, binding 06.3.1).
  */
 
@@ -47,20 +52,20 @@ export const makeFleeLowHp: BehaviourFactory = (ctx) => {
   // Caller-owned scratch, allocated once at spawn (`AGENTS.md` §4).
   const towardPlayer: Vec3 = { x: 0, y: 0, z: 0 };
   const desiredVelocity: Vec3 = { x: 0, y: 0, z: 0 };
-  let fleeUntilTick = -1;
 
   return {
     kind: "flee_low_hp",
 
     init(): void {
-      fleeUntilTick = -1;
+      // No per-entity state: the flee deadline is the record's memory slot.
     },
 
     think(_e: number, input: BehaviourInput): BehaviourIntent {
       directionXZInto(input.selfPos, input.playerPos, towardPlayer);
 
       const fraction = input.selfHealthFraction ?? 1;
-      if (fraction <= params.fleeHpFrac) fleeUntilTick = input.tick + params.hysteresisTicks;
+      const fleeUntilTick =
+        fraction <= params.fleeHpFrac ? input.tick + params.hysteresisTicks : input.memory;
 
       if (input.tick < fleeUntilTick) {
         scaleInto(towardPlayer, -speed, desiredVelocity);
@@ -73,6 +78,7 @@ export const makeFleeLowHp: BehaviourFactory = (ctx) => {
         facing: towardPlayer,
         attack: null,
         stateChange: "CHASE",
+        memory: fleeUntilTick,
       };
     },
 

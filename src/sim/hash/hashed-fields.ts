@@ -29,7 +29,13 @@ import type { RoundState } from "@/sim/round/types";
 import type { RunProgression } from "@/sim/progression";
 import type { AbilitySlots } from "@/sim/abilities";
 import { foldRecordFields } from "./record-fold";
-import { APPLIED_COUNT_FOLD, ORB_FOLD, STAT_MODIFIER_FOLD } from "./record-folds";
+import {
+  APPLIED_COUNT_FOLD,
+  ENEMY_AI_TABLE_FOLD,
+  ORB_FOLD,
+  SPAWN_REQUEST_BUFFER_FOLD,
+  STAT_MODIFIER_FOLD,
+} from "./record-folds";
 
 export { HASH_STORE_ORDER } from "./store-order";
 export type { HashStoreName } from "./store-order";
@@ -211,7 +217,9 @@ export type WorldFoldStep =
  * `run` is the run-state group: `R-16.5` step 3 is "the run state enum", and
  * `02` §7.4 lists `runTimeS`, `outcome` and `regionIndex` alongside it, so the
  * four fold together at `"step3-run"`. `budget.budget` feeds spawn cadence
- * (`R-11.12`) and folds at `"after-stores"` (`02` §7.4 step 2b).
+ * (`R-11.12`) and folds at `"after-stores"` (`02` §7.4 step 2b), followed at the
+ * same step by `spawnRequests` and `enemyAi` (state carried across ticks that is
+ * not a `02` §4.4 store).
  */
 export const WORLD_FIELD_PLACEMENT = {
   tick: { hashed: true, step: "step1-tick", paths: [["tick"]] },
@@ -339,6 +347,32 @@ export const WORLD_FIELD_PLACEMENT = {
     excluded: "pool registry: allocation bookkeeping, never read by gameplay logic",
   },
   budget: { hashed: true, step: "after-stores", paths: [["budget", "budget"]] },
+  // The spawn requests funded but not yet realised (`R-11.12`/`R-11.13`): filled at
+  // orders 300 and 1375, realised by the drain at order 250 on the next tick, so
+  // they cross the tick boundary. Folded at step 2b, after the accumulator that
+  // funded them: the count, then every column for the `count` live rows, through
+  // `SPAWN_REQUEST_BUFFER_FOLD` (keyed by `SpawnRequestBuffer`, so a new column is
+  // a compile error until it is classified).
+  spawnRequests: {
+    hashed: true,
+    step: "after-stores",
+    paths: [["spawnRequests"]],
+    reader: (world: World): unknown =>
+      foldRecordFields(world.spawnRequests, SPAWN_REQUEST_BUFFER_FOLD),
+  },
+  // The enemy AI table (`R-11.7`, `06` §3–§5): per occupied slot in ascending
+  // order, every AI-record field the AI, attack and hit-reaction systems read on a
+  // later tick — the aggro FSM, the `R-11.6` move speed and damage, the attack
+  // timers, the stored intent, the neighbours the last think found and the module
+  // memory. Folded
+  // at step 2b beside the other per-entity state that is not a `02` §4.4 store,
+  // through `ENEMY_AI_TABLE_FOLD`.
+  enemyAi: {
+    hashed: true,
+    step: "after-stores",
+    paths: [["enemyAi"]],
+    reader: (world: World): unknown => foldRecordFields(world.enemyAi, ENEMY_AI_TABLE_FOLD),
+  },
   progression: {
     hashed: true,
     step: "step4-progression",
@@ -387,6 +421,8 @@ export const WORLD_FIELD_FOLD_ORDER = [
   "spatialHash",
   "pools",
   "budget",
+  "spawnRequests",
+  "enemyAi",
   "progression",
   "slots",
   "input",

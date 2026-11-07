@@ -185,8 +185,31 @@ export interface SpawnDirectorScratch {
   readonly requests: SpawnRequestBuffer;
 }
 
-/** Builds the mutable scratch the per-tick path reuses. Called once per run. */
-export function createSpawnDirectorScratch(): SpawnDirectorScratch {
+/** An empty request buffer sized to `SPAWN_MAX_SPAWNS_PER_TICK`. Called once per run. */
+export function createSpawnRequestBuffer(): SpawnRequestBuffer {
+  return {
+    count: 0,
+    archetypeIds: new Array<EnemyDefId>(SPAWN_MAX_SPAWNS_PER_TICK).fill(NULL_ARCHETYPE_ID),
+    xs: new Array<number>(SPAWN_MAX_SPAWNS_PER_TICK).fill(0),
+    ys: new Array<number>(SPAWN_MAX_SPAWNS_PER_TICK).fill(0),
+    zs: new Array<number>(SPAWN_MAX_SPAWNS_PER_TICK).fill(0),
+    costs: new Array<number>(SPAWN_MAX_SPAWNS_PER_TICK).fill(0),
+    promotions: new Array<number>(SPAWN_MAX_SPAWNS_PER_TICK).fill(Promotion.None),
+    usedAnchor: new Array<boolean>(SPAWN_MAX_SPAWNS_PER_TICK).fill(false),
+    ds: new Array<number>(SPAWN_MAX_SPAWNS_PER_TICK).fill(1),
+  };
+}
+
+/**
+ * Builds the mutable scratch the per-tick path reuses. Called once per run.
+ *
+ * `requests` is the buffer the director writes into. A sim passes its world's
+ * `spawnRequests`, so the pending requests are world state the `R-16.5` fold
+ * reads; a standalone caller (a step test, a dev lab) omits it and gets its own.
+ */
+export function createSpawnDirectorScratch(
+  requests: SpawnRequestBuffer = createSpawnRequestBuffer(),
+): SpawnDirectorScratch {
   return {
     throttle: { rateMultiplier: 0, waveSpawnMult: 1.0 },
     draw: { archetypeId: NULL_ARCHETYPE_ID, spawnCost: 0, empty: true },
@@ -196,17 +219,7 @@ export function createSpawnDirectorScratch(): SpawnDirectorScratch {
       tries: 0,
       usedAnchor: false,
     },
-    requests: {
-      count: 0,
-      archetypeIds: new Array<EnemyDefId>(SPAWN_MAX_SPAWNS_PER_TICK).fill(NULL_ARCHETYPE_ID),
-      xs: new Array<number>(SPAWN_MAX_SPAWNS_PER_TICK).fill(0),
-      ys: new Array<number>(SPAWN_MAX_SPAWNS_PER_TICK).fill(0),
-      zs: new Array<number>(SPAWN_MAX_SPAWNS_PER_TICK).fill(0),
-      costs: new Array<number>(SPAWN_MAX_SPAWNS_PER_TICK).fill(0),
-      promotions: new Array<number>(SPAWN_MAX_SPAWNS_PER_TICK).fill(Promotion.None),
-      usedAnchor: new Array<boolean>(SPAWN_MAX_SPAWNS_PER_TICK).fill(false),
-      ds: new Array<number>(SPAWN_MAX_SPAWNS_PER_TICK).fill(1),
-    },
+    requests,
   };
 }
 
