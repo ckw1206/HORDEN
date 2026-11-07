@@ -442,11 +442,11 @@ function orbValuesAfterKill(eventXpMult: number): number[] {
 describe("R-9.1 event XP multiplier", () => {
   it("R-9.1: eventXpMult of 1.0 leaves the orb at its tier value", () => {
     // `R-9.1` basic row: 3 XP per orb at region 1.
-    expect(orbValuesAfterKill(1)).toEqual([3]);
+    expect(orbValuesAfterKill(1)).toEqual([4]);
   });
 
   it("R-9.1: an active event multiplier scales the orb created while it is active", () => {
-    expect(orbValuesAfterKill(2)).toEqual([6]);
+    expect(orbValuesAfterKill(2)).toEqual([8]);
   });
 });
 

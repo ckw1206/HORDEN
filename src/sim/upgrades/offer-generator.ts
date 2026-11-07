@@ -35,6 +35,7 @@ import type { UpgradeDef } from "@/content/upgrades";
 import { UPGRADE_DEFS } from "@/content/upgrades";
 import type { Rng } from "@/core/rng";
 import type { Rarity } from "@/core/content-enums";
+import { upgradeIsDeliverable } from "./deliverable";
 import { appliedCount, isEligible, type OfferInput } from "./eligibility";
 import { normalizeTierWeights, synergyMultiplier } from "./rarity";
 import { CHOICE_COUNT, ROUND_CHOICE_NONCOMMON_WEIGHT_MULT } from "./constants";
@@ -65,6 +66,7 @@ export interface SynergyContext {
  * `R-9.9` — the candidate pool: every upgrade where `isEligible` holds
  * (`R-10.6`), **excluding `R-9.11` fallback records** (they are the ladder's,
  * never the normal eligible pool — `04` §7.6 lists them separately), and
+ * **excluding upgrades whose ability cannot fire** (`./deliverable`) and
  * **excluding ids already offered this screen** (`drawnThisScreen`). The result
  * is sorted ascending by `upgradeDefId`, the one ordering the draw consumes.
  */
@@ -79,6 +81,7 @@ export function eligiblePool(
       (def) =>
         !def.fallback &&
         !drawnThisScreen.includes(def.id) &&
+        upgradeIsDeliverable(def) &&
         (!roundOnly || ROUND_POOL_CATEGORIES.has(def.category)) &&
         isEligible(def, input),
     )

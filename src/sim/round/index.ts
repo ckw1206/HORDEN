@@ -10,7 +10,7 @@ export { createRoundState } from "./types";
 export type { RoundState } from "./types";
 export { classicRoundIndex, survivalRoundIndex } from "./round-index";
 export { drawRoundEvent } from "./event-draw";
-export { stepRound } from "./round-loop";
+export { roundChoiceDue, stepRound } from "./round-loop";
 export { ROUND_EVENT_EFFECTS } from "./effects/registry";
 export { createRoundScratch } from "./effects/scratch";
 export type { RoundScratch } from "./effects/scratch";

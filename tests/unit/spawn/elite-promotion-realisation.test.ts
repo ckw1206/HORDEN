@@ -160,10 +160,10 @@ describe("a guaranteed elite-wave spawn is realised, not refused (R-1.7, R-11.20
 });
 
 describe("seeded Classic runs promote and realise elites at the rule's cadence", () => {
-  // A zero-input run spawns its first wave's 54 enemies and then holds in
-  // WAVE_COMPLETE, so one seed is too few draws to measure a 2% rate; twelve fixed
+  // A zero-input run spawns its first wave's enemies and then holds in
+  // WAVE_COMPLETE, so one seed is too few draws to measure a 2% rate; twenty-four fixed
   // seeds give a deterministic sample of several hundred spawns.
-  const SEEDS = Array.from({ length: 12 }, (_, i) => (i + 1) * 7919);
+  const SEEDS = Array.from({ length: 24 }, (_, i) => (i + 1) * 7919);
 
   it("elites appear, publish an elite lane, and the promoted share tracks ELITE_RANDOM_CHANCE", () => {
     let realised = 0;

@@ -74,10 +74,12 @@ export {
   magnetRadius,
   orbValueAtSpawn,
   stepOrbMagnetAndPickup,
+  xpRegionIndex,
 } from "./xp-orb";
 export type { MagnetState, OrbState } from "./xp-orb";
 export {
   BANISHES_BASE,
+  SKIP_ESSENCE,
   DEFAULT_DROP_COUNT,
   DEFAULT_ESSENCE_DROP_CHANCE,
   LEVEL_UP_GRACE_TICKS,

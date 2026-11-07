@@ -27,6 +27,7 @@
  */
 
 import { idx, type EntityHandle } from "@/core/ecs";
+import type { TargetStrategy } from "@/content/keys";
 import type { Sim } from "../bootstrap";
 
 /** A resolved muzzle and aim for one ability instance's fire. */
@@ -148,4 +149,26 @@ export function targetHandleFor(sim: Sim, slotIndex: number): EntityHandle | nul
  */
 export function slotHasTarget(sim: Sim, slotIndex: number): boolean {
   return targetHandleFor(sim, slotIndex) !== null;
+}
+
+/**
+ * Whether a targeting strategy writes a target handle that {@link slotHasTarget}
+ * can see. `self_centered` resolves to the caster's own position with no handle
+ * (`R-5.6`), so the readiness test never finds a target for it and an ability
+ * using it never fires. A keyed table over the strategy union (a missing member
+ * is a compile error) rather than a branch on the strategy name (`AGENTS.md` §3).
+ */
+const STRATEGY_YIELDS_TARGET: Readonly<Record<TargetStrategy, boolean>> = {
+  nearest: true,
+  lowest_health: true,
+  highest_health: true,
+  random_valid: true,
+  directional: true,
+  ground_targeted: true,
+  self_centered: false,
+};
+
+/** Whether an ability with `strategy` can pass the `R-5.6` readiness test. */
+export function strategyYieldsTarget(strategy: TargetStrategy): boolean {
+  return STRATEGY_YIELDS_TARGET[strategy];
 }

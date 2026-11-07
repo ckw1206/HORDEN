@@ -199,8 +199,8 @@ describe("R-11.12 the spawn director runs in a live fixed-timestep tick", () => 
       seq: 0,
     };
 
-    for (let i = 0; i < 40 && !sawRequest; i += 1) {
-      stepSimulation(sim, 60, input);
+    for (let i = 0; i < 2400 && !sawRequest; i += 1) {
+      stepSimulation(sim, 1, input);
       const req = sim.spawnScratch.requests;
       if (req.count > 0) {
         sawRequest = true;

@@ -34,6 +34,7 @@ import {
   retainOffer,
   runMaxHealthFlat,
   runMaxHealthPct,
+  SKIP_ESSENCE,
   type ChoiceSource,
   type LevelUpContext,
   type LevelUpSelection,
@@ -225,9 +226,10 @@ const LEVEL_UP_OUTCOME_HANDLERS: Record<
       run,
       selection as { readonly kind: "apply"; readonly upgradeDefId: string },
     ),
-  skip: () => {
-    // R-9.10: the skip Essence award is a later milestone; the level is consumed
-    // regardless. A declared no-op, not a silent one.
+  skip: (_sim, run) => {
+    // R-9.10, R-19.10: a skip applies no upgrade and banks SKIP_ESSENCE into the
+    // run's Essence ledger; the level or round choice is consumed either way.
+    run.essenceEarned += SKIP_ESSENCE;
   },
   discard: (sim, run) => {
     discardLevelUp(run);

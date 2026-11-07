@@ -135,9 +135,6 @@ const scratchSteerInput: MutableSteerInput = {
   weights: DEFAULT_STEER_WEIGHTS,
 };
 
-/** The neighbours array the think step fills, reused across enemies and ticks. */
-const neighbourScratch: Neighbour[] = [];
-
 /**
  * Advance the enemy AI one tick: timers, the staggered think, and the movement
  * application.
@@ -191,11 +188,11 @@ function runEnemyAi(sim: Sim): void {
 
     // --- the staggered think (`R-11.7`) ---
     if (shouldThinkThisTick(index, tick)) {
-      thinkEnemy(sim, record, instances[index], selfX, selfZ, buffer, neighbourScratch);
+      thinkEnemy(sim, record, instances[index], selfX, selfZ, buffer, record.neighbours);
     }
 
     // --- application: `R-11.8`'s pipeline, every tick ---
-    applyMovement(record, selfX, selfZ, neighbourScratch, transform, velocity, index);
+    applyMovement(record, selfX, selfZ, record.neighbours, transform, velocity, index);
     record.lastTick = tick;
   }
 

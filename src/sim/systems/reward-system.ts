@@ -60,24 +60,14 @@ import {
   progressionFor,
   recordKill,
   spawnXpOrbs,
+  xpRegionIndex,
   type OrbState,
   type RunProgression,
 } from "../progression";
 import { enemyDefForArchetypeCode } from "../spawn";
 import { phaseMask, type SystemDef } from "./system-def";
 
-/**
- * `R-9.1` — the region index an orb's value is scaled by, from the stage
- * machine's `regionIndex` (`R-13.1`).
- *
- * Survival's stage index is `0` (`06` §8.3: no regions). `R-9.1`'s
- * `1 + 0.15 × (regionIndex - 1)` names no Survival case; `R-1.12` gives Survival
- * no region term, so `0` reads as region 1 (multiplier 1.0), the same treatment
- * `R-11.5`'s region factor gives it (`sim/spawn/difficulty` `regionMult`).
- */
-export function xpRegionIndex(stageRegionIndex: number): number {
-  return stageRegionIndex < 1 ? 1 : stageRegionIndex;
-}
+export { xpRegionIndex };
 
 /** The reward bookkeeping held on a `Sim`, created once and reused. */
 interface RewardState {

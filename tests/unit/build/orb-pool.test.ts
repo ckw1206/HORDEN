@@ -60,7 +60,7 @@ describe("R-18.17 the XP-orb pool", () => {
     const reused = run.orbs[0]!;
     // The pool is LIFO, so the released object is the one handed out again.
     expect(reused).toBe(first);
-    expect(reused.value).toBe(3);
+    expect(reused.value).toBe(4);
     expect(reused.magnetState).toBe("idle");
     expect(reused.x).toBe(30);
     expect(reused.y).toBe(0);

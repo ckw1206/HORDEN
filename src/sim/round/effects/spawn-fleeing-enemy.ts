@@ -21,11 +21,14 @@ import type { EnemyDefId } from "@/core/ids";
 import type { EntityHandle } from "@/core/ids";
 import type { EssenceReason } from "@/core/content-enums";
 import {
+  DIFFICULTY_SETTING_DEFAULT,
   Promotion,
   canSpawnUnderConcurrencyCap,
+  difficulty,
   enemiesAlive,
   enemyDefForArchetypeCode,
   placeSpawn,
+  roundWaveOf,
 } from "../../spawn";
 import { isDying } from "../../combat";
 import type { HealthStore } from "../../combat";
@@ -88,15 +91,28 @@ function discoverImp(ctx: RoundEffectContext): void {
   }
 }
 
+/**
+ * Whether the imp's spawn request can be queued: the request buffer has room and the
+ * world is under the `R-11.14` concurrency cap (the imp takes an `Enemy` row).
+ */
+function impCanSpawn(sim: Sim): boolean {
+  const requests = sim.spawnScratch.requests;
+  const at = requests.count;
+  if (at >= requests.archetypeIds.length) return false;
+  return canSpawnUnderConcurrencyCap(enemiesAlive(sim.world) + at);
+}
+
 export const spawnFleeingEnemyEffect: RoundEventEffect = {
+  canStart(ctx: RoundEffectContext): boolean {
+    return impCanSpawn(ctx.sim);
+  },
+
   start(ctx: RoundEffectContext): void {
     const { sim, scratch, def } = ctx;
     const { world } = sim;
     const requests = sim.spawnScratch.requests;
     const at = requests.count;
-    if (at >= requests.archetypeIds.length) return;
-    // `R-11.14`: the imp takes an `Enemy` row, so at the cap no spawn occurs.
-    if (!canSpawnUnderConcurrencyCap(enemiesAlive(world) + at)) return;
+    if (!impCanSpawn(sim)) return;
     const result = placeSpawn(
       scratch.placement,
       scratch.surface,
@@ -112,8 +128,15 @@ export const spawnFleeingEnemyEffect: RoundEventEffect = {
     requests.costs[at] = 0;
     requests.promotions[at] = Promotion.None;
     requests.usedAnchor[at] = result.usedAnchor;
-    // An event enemy is outside the director's budget; it spawns unscaled.
-    requests.ds[at] = 1;
+    // R-19.7: the imp is scaled by D like any non-boss (R-11.6). It costs no budget, but
+    // it is stamped with the D the director would use this tick (R-11.5).
+    requests.ds[at] = difficulty({
+      runTimeS: world.run.runTimeS,
+      regionIndex: world.budget.regionIndex,
+      playerLevel: world.progression.level,
+      setting: DIFFICULTY_SETTING_DEFAULT,
+      roundWave: roundWaveOf(world.budget.mode, world.stage.state, world.stage.waveIndex),
+    });
     requests.count = at + 1;
   },
 

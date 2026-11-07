@@ -9,6 +9,9 @@
  * rulebook's own names.
  */
 
+/** `R-19.9` — a round-end choice is offered whenever `roundIndex` is a multiple of this. */
+export const ROUND_CHOICE_EVERY_N_ROUNDS = 1;
+
 /** `R-11.22` — the per-wave step of the round factor in `D` (`R-11.5`). */
 export const ROUND_DIFFICULTY_STEP = 0.05;
 
