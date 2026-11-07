@@ -101,9 +101,9 @@ describe("05 §9.1, §10.1 the record shapes", () => {
     expect([ok, bad]).toHaveLength(2);
   });
 
-  it("the registries exist and are empty until the records land", () => {
-    expect(META_UPGRADE_DEFS).toEqual([]);
-    expect(UNLOCK_DEFS).toEqual([]);
+  it("the registries hold the authored records (R-15.5, R-15.7)", () => {
+    expect(META_UPGRADE_DEFS).toHaveLength(5);
+    expect(UNLOCK_DEFS).toHaveLength(3);
   });
 });
 
