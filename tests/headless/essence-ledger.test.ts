@@ -220,7 +220,9 @@ describe("R-15.4: every outcome's split sums to essenceEarned", () => {
       const result = endRun(h, outcome);
       expect(bySourceTotal(result)).toBe(result.essenceEarned);
       expect(essenceLedgerTotal(run.essenceLedger)).toBe(result.essenceEarned);
-      expect(result.essenceBySource.kill).toBeGreaterThanOrEqual(1 + 2);
+      expect(result.essenceBySource.kill + result.essenceBySource.elite).toBeGreaterThanOrEqual(
+        1 + 2,
+      );
     });
   }
 });
