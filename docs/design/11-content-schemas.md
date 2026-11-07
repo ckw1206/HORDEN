@@ -160,7 +160,7 @@ interface CharacterDef {
 
   // --- build identity (R-15.8) ---
   startingAbilityId: AbilityDefId;  // occupies active slot 0, unremovable (R-5.1, R-5.2)
-  passiveTraitId:string;            // always-on passive instance, slot -1 (04 §5.3)
+  passiveTraitId: string | null;    // always-on passive instance, slot -1 (04 §5.3); null = no passive (R-15.8's amendment, D-91)
   ultimateId: AbilityDefId;         // the creature's single ultimate (R-5.1, R-5.15)
 
   // --- compatibility (R-10.6) ---
@@ -199,7 +199,9 @@ interface StatModifier {            // R-15.8 modifiers; same pools as upgrades 
 
 **Validation rules that must fail.** Missing any required id/name; `baseMaxHealth <= 0`; `baseMoveSpeedMult <= 0`; a `statModifiers[].value` that makes any single derived stat exceed `CREATURE_STAT_MULT_MAX` (R-15.8, checked by the profile validator against `kinematics_default`); `tags` containing a member outside the closed R-10.13 vocabulary; duplicate `tags`; a `statModifiers[].mode` of `"pct"` with a value whose magnitude is ≥ 1 when the target stat is not a fraction stat.
 
-**Must resolve.** `startingAbilityId` and `ultimateId` → `AbilityDef` (§5.2/§5.3); `ultimateId`'s def must have `isUltimate: true`; `passiveTraitId` → an `UpgradeDef` of category `Passive` (§5.4); `unlockRequirementId` → an `UnlockDef` (§5.16); every `compatibleTags` entry across the whole registry must be a member of some character's `tags` (or `"any"`).
+**Must resolve.** `startingAbilityId` and `ultimateId` → `AbilityDef` (§5.2/§5.3); `ultimateId`'s def must have `isUltimate: true`; a **non-null** `passiveTraitId` → an `UpgradeDef` of category `Passive` (§5.4), and a null one resolves to nothing and is valid; `unlockRequirementId` → an `UnlockDef` (§5.16); every `compatibleTags` entry across the whole registry must be a member of some character's `tags` (or `"any"`).
+
+**P2 records (`DECISIONS.md` D-91).** The three MVP records carry equal `baseMaxHealth`, `baseMoveSpeedMult`, `statModifiers` and `tags` (`R-15.8`'s amendment) and differ only in `startingAbilityId` and `ultimateId`; each sets `passiveTraitId: null`, which `08` §2.4 shows as "not in this phase". The example above shows a record with a passive, as the schema allows; it is not a P2 record. The validator accepts a null passive and still rejects an empty string. A content test (not the validator, so a later record may differ) asserts that the three shipped records are equal in every field except `id`, `displayName`, `description`, `modelId`, `startingAbilityId`, `ultimateId` and `unlockRequirementId`.
 
 #### 5.1.1 Directory-per-creature: the `creatures/` layout
 

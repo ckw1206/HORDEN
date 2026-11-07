@@ -1,7 +1,7 @@
 # 03 — Combat
 
 **Status:** authoritative for combat mechanics; complete for MVP.
-**Physics:** Rapier (`R-2.9`) is deferred until a milestone needs it (`DECISIONS.md` D-14); no physics engine is installed, and Rapier text below describes the planned design.
+**Physics:** Rapier is **not adopted** (`DECISIONS.md` D-90): the player capsule is a custom kinematic controller (`R-2.9`'s amendment). Where text below names Rapier, read the kinematic controller; no physics engine is installed.
 **Owner layer(s):** L2 `sim` (`combat` module) — implementation owner. L1 `content` supplies all combat content records (ability, status, projectile behaviour). L0 `core` supplies math, RNG streams, ids, events. **Not** L4 `render` (reads combat events only) and **not** L5 `ui` (subscribes to the throttled UI-state projection).
 **Depends on:** `DESIGN-CHARTER.md` (binding), `01-core-rules.md` (all values and formulas), `horden_spec_and_development_plan_init.md` v1.1 (§4 combat, §15.3 systems, §16.3 collision/targeting). Reconciles its event names with `02-simulation.md` (see §12, Combat events — that file is the event-catalogue owner and did not exist at authoring time).
 **Rule IDs owned:** none. The rulebook owns every `R-*` and every number; this document implements and cites them. Where it defines implementation structure (object shapes, files, ordering guarantees) it does so without introducing new tunables — any capacity it needs is deferred to the owning doc.

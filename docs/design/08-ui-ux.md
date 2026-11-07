@@ -113,6 +113,12 @@ Per `AGENTS.md` §5, the only legal partial state is visible-and-disabled. In th
 | Locked creatures in the collection and character select | `CreatureCollection`, `CharacterSelect` | rendered, Select disabled | the unlock requirement text (R-15.7) |
 | Mode "Challenge" | `ModeRegionSelect` | not shipped at all — Challenge is declared out of MVP (R-1.3) | — (absent, not a disabled button) |
 | `INTERACT` binding | input config | declared in the `InputFrame` contract (`R-14.6`) but no MVP action consumes it; **not surfaced in any key-binding list** so it is not a fake control | — |
+| **Passive** of a creature whose `passiveTraitId` is null | `CharacterSelect` (§5.1 Passive row), `CreatureCollection` | the row renders, with no description and nothing to select | **`Passive — not in this phase`** |
+| **Current build inspector** | `PauseMenu` (§8.1) | panel rendered, **disabled**, no data bound | **`Current build — not in this phase`** |
+| **In-pause statistics** | `PauseMenu` (§8.1) | panel rendered, **disabled**, no data bound | **`Run statistics — not in this phase`** |
+| **Graphics quality tier** | `SettingsHub`, `SettingsOverlay` (§11.1) | dropdown rendered, **disabled**, no handler bound | **`Graphics quality — not in this phase`** |
+| **Master, Music and SFX volume** | `SettingsHub`, `SettingsOverlay` (§11.1) | three sliders rendered, **disabled**, no handler bound | **`Master volume — not in this phase`**, **`Music volume — not in this phase`**, **`SFX volume — not in this phase`** |
+| **Damage numbers** | `SettingsHub`, `SettingsOverlay` (§11.1) | toggle rendered, **disabled**, no handler bound | **`Damage numbers — not in this phase`** |
 
 No other control is disabled. A control that appears to work but does nothing is a defect (`AGENTS.md` §5).
 
@@ -120,6 +126,8 @@ Two constraints apply to the two account rows and to nothing else in this table:
 
 - **The label is carried by the control, not only by a tooltip.** Each of the two entries renders its full label string as visible text next to the disabled control. A hover-only tooltip is **not** sufficient: it is invisible to a keyboard-only or touch user and it disappears the moment focus moves, which would leave a control that renders and does nothing — the exact defect `AGENTS.md` §5 names.
 - **"Disabled" means no handler, and this is checkable.** The two entries are `<button disabled>` (or equivalent) with **no `onClick` bound at all** — not a handler that returns early, and not a route that exists but is unreachable. Neither writes to `ui`, `app`, `services` or storage, and neither is a `HubScreen` in §3.1's union. Disabled-by-convention ("the handler does nothing") is the fake functionality this table exists to prevent.
+
+**P2 rows (`DECISIONS.md` D-94, G9).** The last six rows above were appended for P2: each names a control whose backing service does not exist yet (no passive content, no UI-side build or run-stat reducer, no degradation controller, no audio module, no damage-number render path). Both constraints above apply to them as well: the full label is visible text beside or inside the control, and no `onClick` or `onChange` is bound. When the service lands, its row is removed from this table in the same change that binds the control. The controls that work in P2 are mouse sensitivity, invert Y, UI scale, screen shake, reduced motion and the difficulty read-out (§11.1, §11.4).
 
 ### 2.5 `Start` (N-1) — the three-option entry screen
 
@@ -375,7 +383,7 @@ A single settings component rendered in two hosts (full-screen in the hub, modal
 | Header | **description** | `CREATURE_DEFS[id].description` | original IP (init brief §1.2) |
 | Right (stats) | **stats** | base max health, base move-speed modifier, per-stat modifiers (`R-15.8`) | relative bars + numbers; values come from data, not from this doc |
 | Right | **starting ability** | `startingAbilityId` → name, element, description (occupies active slot 1, `R-5.1`) | labelled "Starting ability" |
-| Right | **passive** | `passiveId` → name + description | labelled "Passive" |
+| Right | **passive** | `passiveTraitId` → name + description; when it is null (`R-15.8`'s amendment, `11` §5.1) the row shows the §2.4 label and no description | labelled "Passive"; a null passive reads **`Passive — not in this phase`** |
 | Right | **ultimate** | `ultimateId` → name + description + its cooldown (`R-5.15`) | labelled "Ultimate" |
 | Right | **unlock status** | `UNLOCK_DEFS` (R-15.7, `05` §10.6) | unlocked → "Unlocked"; locked → requirement text |
 | Footer | **selection action** | "Select" button | enabled iff unlocked (§5.4) |
@@ -398,7 +406,7 @@ A locked creature is fully **inspectable** — name, description, stats, and all
 | Element | Options | Rule |
 |---|---|---|
 | **Mode** | `Classic`, `Survival` | R-1.3 (Challenge and co-op absent — out of MVP) |
-| **Region** (Classic only) | the three regions of the single map, in order, region 1 selectable | `R-13.1`, `R-1.4`; the run always starts at region 1 — the control is a *preview of the route*, not a free pick |
+| **Region** (Classic only) | the three region display names of the single map, in order (`RegionDef.displayName`, `07` §2), **read-only text**: no control, nothing selectable, nothing disabled | `R-13.1`, `R-1.4`; the run always starts at region 1 — the row is a *preview of the route*, not a free pick (`DECISIONS.md` D-94, G10) |
 | **Difficulty** | `Easy` / `Normal` / `Hard` | R-11.5 (`DIFFICULTY_SETTING_MULT_EASY` / `_NORMAL` / `_HARD`); a run-start setting (§11.4) |
 | Summary | the chosen creature, mode, difficulty | read-back |
 | **Begin run** | primary action | builds `SimDeps` and calls `createSim` (`02` §2.1) |
@@ -412,7 +420,7 @@ A locked creature is fully **inspectable** — name, description, stats, and all
 | `Select` (N2) | the highlighted creature is locked | R-15.7 — locked creatures cannot start a run |
 | `Begin run` (N3) | no creature selected, or no mode chosen | the sim cannot be built without a `creatureId` and a `mode` (`SimDeps`, `02` §2.2) |
 
-These are the only disabled controls on the two screens; each is disabled with a visible label explaining why.
+These are the only disabled controls on the two screens; each is disabled with a visible label explaining why. The null-passive row of §5.1 is a labelled display row (§2.4), not a control.
 
 ---
 
@@ -446,6 +454,7 @@ Numbers that a row displays are always `UiState` fields or event payload fields;
 | H11 | **Region/wave progress** | wave `k` of `WAVES_PER_WAVE_REGION` (wave regions) | events `WaveStarted` / `WaveCompleted` (`regionIndex`, `waveIndex`, `R-1.6`) | event | top-left, under the objective | hidden in the final-boss region and in Survival (no waves) |
 | H12 | **Portal prompt** | "Hold position to activate" + a charge ring | events `PortalSpawned`, `PortalChargeChanged` (`chargeTicks`, `R-1.9`) | event | bottom-centre, above the ability bar | hidden until `PortalSpawned`; charge ring fills with `chargeTicks / (PORTAL_CHARGE_TIME_S × 60)` |
 | H13 | **Status/effect chips** | active status kinds on the player with stack counts | events `StatusApplied { kind, stacks }` / `StatusExpired { kind }` (`02` §8.2) feeding a **UI-side status reducer** (see §6.2 note) | event | under the health bar | hidden when the player carries no status instances |
+| H14 | **Dash pip** | one pip per dash charge, `charges` lit of `chargesMax`, and a radial recharge sweep on the next pip while `charges < chargesMax` | projection `dash` = `{charges, chargesMax, rechargeLeft, rechargeMax}` (`R-3.8`, `R-3.9`, `R-3.16`) | projection (edge on a charge change + heartbeat) | bottom-left, beside the health bar | never hidden; shows every pip lit when the dash is ready |
 
 Notes constraining specific rows:
 
@@ -455,6 +464,7 @@ Notes constraining specific rows:
 - H6's radial sweep uses `cooldownLeft / cooldownMax` for the **interval/cooldown** of that ability (`R-5.3`); cooldowns persist across pause and transitions (`R-5.17`), and the projection carries them, so the sweep is correct on resume.
 - H3, H7, H8 use `R-1.15`, `R-5.15`, and the run ledger (`R-15.4`) respectively; the HUD never reads the ledger directly — `essenceRunTotal` is the projection's mirror of it.
 - **H13 has no projection field and no cumulative counter to read.** `UiState` declares no status field, and `StatusExpired` (`02` §8.2) carries `kind` but **not** the number of stacks that expired, while `03` §9 (Status effects) permits several live instances of one kind on the same entity. The chip set is therefore a **UI-side status reducer** over `StatusApplied`/`StatusExpired` filtered to `targetHandle === player`, keeping a per-kind instance count rather than summing `stacks` on apply; a chip is removed when its last instance expires. It is seeded empty at `Run` mount and is UI-only Zustand state. The count is a **display** of what the events said, never a recomputation of the stacking rule (`R-8.3`), and the chip is never the source of truth for gameplay — the sim owns statuses. Making the projection carry the live status set would be a `02` §9.2 amendment (see `## Deferred` item 11); this document does not invent one.
+- **P2 amendment to H4, H11, H12 (`DECISIONS.md` D-94, G8).** `02` §9.2 now carries `regionNameKey`, `waveIndex` and `portal`. H4 resolves the region's display name from `regionNameKey` (the `RegionDef.id`) through content, replacing its `regionIndex` lookup, and still updates on the projection edge. H11 reads `waveIndex` from the projection and H12 reads `portal` (`chargeTicks` of `chargeTicksMax` is the charge ring's fill), so neither needs an event reducer; their event columns above are superseded, and the events remain the triggers for the banner and the prompt's appearance. H14 reads `dash`. No HUD row reads a per-frame source (§6.3).
 
 ### 6.3 The 10 Hz heartbeat, restated as a rule
 
@@ -482,7 +492,7 @@ The boss bar (H9/H10) appears on `BossIntroStarted` and disappears on `BossDefea
 
 H11 is a **strip** in wave regions (region 1 and region 2, `R-1.5`): `WAVES_PER_WAVE_REGION` segments, `k` filled as `WaveCompleted` arrives for the current `regionIndex`. The elite final wave (`R-1.7`) is marked with an "Elite" tag on the last segment. During the inter-wave pause (`R-11.17`) the strip shows the completed count with no active sweep.
 
-Because the projection does not carry `waveIndex`, H11 is **event-driven**; it is seeded on `Run` mount from the current `objective` string and `regionIndex`, then advanced by `WaveStarted`/`WaveCompleted`. If an event is missed across a region transition the strip re-seeds from the post-transition `regionIndex` and `RegionTransitionCompleted`. This is a design note, not an invented field — see `## Deferred` item 5.
+H11 reads `waveIndex` from the projection (`02` §9.2, P2 amendment, §6.2): the segments below `waveIndex` are filled and segment `waveIndex` is marked current, and the strip needs no event reducer and no re-seed across a region transition, because the projection is always current. The projection carries no wave-completed flag, so a finished wave stays marked current until the next wave starts; the `objective` string says which state the stage is in. `## Deferred` item 5 recorded the earlier event-driven design and is closed by this amendment.
 
 ### 6.8 Round banner and round indicator (P1.5)
 
@@ -609,6 +619,8 @@ Opened by `Esc` during `RUN_ACTIVE`/`BOSS_INTRO`, which requests `PAUSED` (`R-14
 | Buttons | **Resume**, **Settings**, **Exit run** | — | Resume clears the accumulator (`R-14.9`, `R-18.9`) **and is the fresh user gesture that re-locks the pointer** (§10.3); it is a real activation, never a synthesised click |
 | **Current build inspector** | the player's actives (slot, ability, level, evolution state), passives, attributes | projection `activeAbilities[]` (declared, `02` §9.2) **plus a UI-side build reducer** fed by the `UpgradeApplied` and `AbilityEvolved` events (`02` §8.2) | read-only list; no reordering in MVP |
 | **In-pause statistics panel** | current run's live counters | projection `level`, `xp`, `runTimeS`, `essenceRunTotal`, `regionIndex` (all declared) **plus a UI-side run-stat reducer** fed by `EntityDied`, `DamageDealt` and `WaveStarted`/`WaveCompleted` (`02` §8.2) for kills, damage dealt/taken and wave | the same counters that seed the `RunResult` (`R-15.4`) |
+
+**P2 amendment (`DECISIONS.md` D-94, G9): the build inspector and the in-pause statistics panel ship disabled and labelled "not in this phase" (§2.4).** The two panels render as the labelled disabled rows of §2.4, with no data bound, until the UI-side reducers described below exist. The Resume, Settings and Exit run buttons and the header work as written.
 
 The build inspector is a **read-only** view of the current build — the player cannot drop or reorder abilities here (nothing in the rulebook grants it; adding it would be scope creep). It does not read `sim`; it renders the projection's `activeAbilities[]` and a **UI-side build reducer** that accumulates `UpgradeApplied` and `AbilityEvolved` into the passives/attributes/evolution lists. `UiState` carries **no** "build summary" field and this document does not ask `02` for one; the reducer is the legal workaround because those two events carry the category, the new level and the evolution output, which is the whole of what the inspector displays. The reducer is UI-only Zustand state, reset at each run (`Run` mount), so it never duplicates sim truth beyond the events it has seen.
 
@@ -1000,6 +1012,8 @@ If a later phase wants any of the eight to persist, **that is a `12-save.md` `Se
 
 **The one lossy case, stated rather than hidden.** `SettingsDoc.reduceMotion` is a **single boolean** (`12` §5.2), while this document exposes two independent controls — **Reduced motion** and **Screen shake** — and §12.2 has Screen shake "also set the rotation part of `reduceMotion`" (`R-4.5`). Two controls cannot round-trip through one persisted bit without a rule, so the rule is: on load, `reduceMotion: true` turns **both** toggles on; `reduceMotion: false` turns **both** off. On save, the persisted bit is `true` when **either** control is on. That mapping is total, deterministic and never invents a field — but it is lossy in one direction: a player who wants reduced motion *and* screen shake on cannot express that across a reload, and the Screen shake toggle's helper text says so. Removing the loss requires `12` to carry either two booleans or a `shakeEnabled` field, which is a `12` amendment, not a `08` decision.
 
+**P2 amendment (`DECISIONS.md` D-94, G9): five of the controls above are disabled and labelled "not in this phase" (§2.4).** The graphics quality tier has no degradation controller behind it, the three volume sliders have no audio module (`10` §3.2: `services/audio` is built when presentation needs it), and the damage-numbers toggle has no render path. Each renders as a disabled control with the §2.4 label and no handler, in `SettingsHub` and in `SettingsOverlay`. This supersedes this section's "Nothing ships disabled or fake: each control works" for those five; their "session-only (MVP)" rows and the helper text "not saved between sessions (not in this phase)" apply once the controls are enabled. The remaining controls work as written: mouse sensitivity, invert Y, UI scale, screen shake, reduced motion, difficulty and the read-only controls panel.
+
 No FOV slider, no resolution picker, no fullscreen toggle, and no key rebinding are shipped — none is asked for by init brief §12.6, and the browser owns fullscreen/resolution. `qualityTier` maps 1:1 onto `13-performance.md`'s tiers; this document **does not invent a tier** (`13` §3).
 
 ### 11.2 Where settings live
@@ -1220,7 +1234,7 @@ Each line names the gap, the minimal default this document uses inline, and — 
 2. **UI→sim command intake.** `RunUiBridge` (§3.4) sends pause/resume/abandon/restart/level-up/resolve/reroll/banish/skip down, but `02-simulation.md` §2.1's public surface exposes only `createSim` / `stepSimulation`; the **command sink** the bridge targets is unspecified. **Default used inline:** `app/run` injects a sink; the sim exposes one `ApplyRunCommand(sim, cmd)` entrypoint. **Decision needed:** name the command API in `02`.
 3. **`objective` string ownership.** `UiState` carries `objective: string` (`02` §9.2, sim-composed) while `07-world-stages.md` describes the objective text as UI-composed. **Default used inline:** the sim publishes `objective` and the HUD renders it verbatim (§6.2 H5). **Decision needed:** confirm the sim is the composer.
 4. **`ChoiceCandidate` field set.** `02` §9.2 references `ChoiceCandidate[]`; `05` §4.2 defines `UpgradeChoice { upgradeDefId, rarity, drawnIndex }`. **Default used inline:** a candidate carries exactly those three fields plus the def lookup.
-5. **`waveIndex` is not in the projection.** The wave progress strip (§6.7) needs the current wave; the projection carries only `regionIndex` and `objective`. **Default used inline:** H11 is event-driven off `WaveStarted`/`WaveCompleted`, re-seeded on `RegionTransitionCompleted`. **Decision needed:** if per-frame-ish accuracy is wanted, add `waveIndex`/`waveTotal` to `UiState`.
+5. **`waveIndex` is not in the projection.** The wave progress strip (§6.7) needs the current wave; the projection carries only `regionIndex` and `objective`. **Default used inline:** H11 is event-driven off `WaveStarted`/`WaveCompleted`, re-seeded on `RegionTransitionCompleted`. **Decision needed:** if per-frame-ish accuracy is wanted, add `waveIndex`/`waveTotal` to `UiState`. *Resolved for P2 (`DECISIONS.md` D-94, G8): `UiProjection` gains `waveIndex`, and §6.7 reads it.*
 6. **Default key bindings.** The rulebook fixes only ultimate (`R-5.15`) and lock-on (`R-4.4`). **Default used inline:** WASD / Space / Shift / R / Q / Esc per §10.2. **Decision needed:** ratify or move to the control settings source.
 7. **UI scale values and minimum viewport.** **Default used inline:** UI scale `{0.8, 1.0, 1.25, 1.5}`; minimum viewport `1280×720`. **Decision needed:** ratify (they are design constants with no rulebook ID).
 8. **Toast concurrency cap (damage-number overflow is *not* open).** The damage-number overflow policy is **settled and owned by `13`** — §3 row 8's "newest dropped + counted" / §5.5's "drop newest + count" — and is implementable in `09` as written; there is no merge window or merge radius to ratify, because the merge-at-cap policy was withdrawn (§9.2). What remains open is only the **floating-toast concurrency cap** of §9.3 (a screen-space UI constant `08` owns). **Default used inline:** a small fixed toast cap. **Decision needed:** ratify the toast cap value.

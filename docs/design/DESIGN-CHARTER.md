@@ -129,7 +129,7 @@ itself waits for the milestone that needs it.
 | React | installed (P1) | menus, HUD, overlays (`ui`, L5) |
 | Zustand | installed (P1) | the UI view-model store |
 | `@react-three/fiber`, `@react-three/drei` | **undecided** | named by the init brief §14.1; the 2026-11-07 decision names three.js and React only. Owner to confirm. |
-| Rapier | deferred | decided in the milestone that needs player physics (jump, dash, terrain; proposed P2). Scope when adopted: the player character and environment only. |
+| Rapier | **not adopted** (`DECISIONS.md` D-90) | P2 resolved player physics (jump, dash, terrain) with a custom kinematic controller in `sim`, swept per axis against the AABB colliders (`R-2.9`'s amendment). Adopting a physics engine later needs research, a pin and a new decision. |
 | Tailwind | deferred | decided when menu styling needs it |
 | Audio library | not decided | init brief §14.1 suggests Howler or Web Audio; no audio module exists |
 
