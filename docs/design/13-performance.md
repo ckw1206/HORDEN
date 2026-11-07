@@ -1,7 +1,7 @@
 # 13 — Performance
 
 **Status:** authoritative for performance; complete for MVP.
-**Physics:** Rapier is **not adopted** (`DECISIONS.md` D-34): the player capsule is a custom kinematic controller (`R-2.9`'s amendment). Where text below names Rapier, read the kinematic controller; no physics engine is installed.
+**Physics:** Rapier is **not adopted** (`DECISIONS.md` D-90): the player capsule is a custom kinematic controller (`R-2.9`'s amendment). Where text below names Rapier, read the kinematic controller; no physics engine is installed.
 **Owner layer(s):** cross-cutting — owns the **L2 `sim`** per-tick budget and the **L4 `render`** per-frame budget, and the pooling, spatial-partitioning, and degradation mechanisms that make both hold. Consumes `L0 core` contracts (time, ids, math) and constrains `L1 content` (budget validation at load).
 **Depends on:** `DESIGN-CHARTER.md` (binding: §2.1 fixed timestep + accumulator clamp, §2.3 layer model, §2.9 physics authority, §3 house style), `01-core-rules.md` (all numbers; this doc cites `R-*` and restates none), `docs/horden_spec_and_development_plan_init.md` §16 (performance architecture) and §20 (MVP ceiling), `02-simulation.md` (§12 tick budget, entity memory layout, §14.2 accumulator clamp), `03-combat.md` (damage-instance/zone/projectile pooling mechanisms, collider shapes), `06-enemies-bosses.md` (spawn director, steering cost, enemy caps), `07-world-stages.md` (§3.3 static-obstacle grid, decoration draw budget).
 **Rule IDs owned:** **no new `R-*`** (the rulebook owns every `R-` number). This document owns the **performance tunables** that `02` §12.1 (tick budget), `02` Deferred item 2 (UI heartbeat rate), `03` (Deferred items 2–3, §Zone cap), `06` §06.1.2, and `07` §15 explicitly defer to it. Those tunables use `PERF_*` and `POOL_*` names and are each marked **new (this document)** where introduced.
@@ -322,7 +322,7 @@ Unlike the earlier state of the set, `09-presentation.md` is **present** and has
 
 ### 8.1 The player physics scope (Rapier not adopted)
 
-*Rapier is not adopted (`DECISIONS.md` D-34); the scope below belongs to the custom kinematic controller of `R-2.9`'s amendment, and "Rapier" in this section and §8.5 reads "the kinematic controller". The name `PERF_RAPIER_STEP_BUDGET_MS` is kept and budgets the controller's per-tick step, which gate A6 measures.*
+*Rapier is not adopted (`DECISIONS.md` D-90); the scope below belongs to the custom kinematic controller of `R-2.9`'s amendment, and "Rapier" in this section and §8.5 reads "the kinematic controller". The name `PERF_RAPIER_STEP_BUDGET_MS` is kept and budgets the controller's per-tick step, which gate A6 measures.*
 
 Per `R-2.9` and charter §2.5, **Rapier owns exactly: the player capsule, the static environment, platforms, and ground detection** (`PLAYER_CAPSULE_*`, R-2.7). Rapier's world contains the player body and the region's static AABB colliders (`07` §3.3: "Rapier is fed the same colliders"). Nothing else.
 

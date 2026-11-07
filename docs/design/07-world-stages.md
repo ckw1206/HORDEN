@@ -1,7 +1,7 @@
 # 07 — World and Stages
 
 **Status:** authoritative for the world layer; MVP-complete.
-**Physics:** Rapier is **not adopted** (`DECISIONS.md` D-34): the player capsule is a custom kinematic controller (`R-2.9`'s amendment). Where text below names Rapier, read the kinematic controller; no physics engine is installed.
+**Physics:** Rapier is **not adopted** (`DECISIONS.md` D-90): the player capsule is a custom kinematic controller (`R-2.9`'s amendment). Where text below names Rapier, read the kinematic controller; no physics engine is installed.
 **Owner layer(s):** L1 `content` (map/region/hazard/obstacle definitions are data) + L2 `sim` (`StageSystem`, ground query, hazard ticks, portal logic).
 **Depends on:** `DESIGN-CHARTER.md` (binding), `01-core-rules.md` (authoritative numbers, cited by ID), `docs/horden_spec_and_development_plan_init.md` v1.1 (§11 world, §20.1 MVP scope).
 **Rule IDs owned:** none. `01-core-rules.md` owns every number; this document **implements** `R-1.*` (run structure and modes), `R-2.*` (world model and units), `R-13.*` (regions, progression, portals), and the world-facing parts of `R-3.*` (player kinematics against terrain), `R-11.*` (spawn placement and elevation), and `R-12.8` (boss arena mechanics). Every number used here is cited to its owning rule and never restated as a new definition.
@@ -195,7 +195,7 @@ The build step makes the JSON the only thing a designer edits, and makes it impo
 - The sim's static set is exactly `elevation[].aabb ∪ obstacles[].aabb ∪ walls(bounds, wallHeightM)` (`R-2.4`, `R-2.7`). No collider data originates in the GLB.
 - A CI check (`14-testing.md`) asserts that `<regionId>.colliders.json` equals the AABB projection of `<regionId>.json` and fails the build on drift. Changing an obstacle means editing the JSON and re-running the generator.
 - A second CI check asserts every obstacle AABB lies within `bounds` and every walkable platform top is `≤ MAX_ELEVATION_M` (`R-2.5`), and every ramp slope is within the walkable slope limit (§5.3).
-- The player controller (`R-2.9`, Rapier not adopted, `DECISIONS.md` D-34) sweeps the capsule against the same colliders for the static environment; the custom broad phase (below) uses the same AABB list for enemies, projectiles, and LoS.
+- The player controller (`R-2.9`, Rapier not adopted, `DECISIONS.md` D-90) sweeps the capsule against the same colliders for the static environment; the custom broad phase (below) uses the same AABB list for enemies, projectiles, and LoS.
 
 ### 3.3 Static-obstacle broad phase
 
@@ -233,7 +233,7 @@ function sampleGroundHeight(region: RegionStatic, x: number, z: number): number;
 
 ### 4.2 Player ground detection
 
-The kinematic player controller owns the player capsule and ground detection (`R-2.9`; Rapier is not adopted, `DECISIONS.md` D-34). A unit is grounded when its capsule bottom is within `GROUND_SNAP_TOLERANCE_M` of a surface top and it is moving downward or stationary (`R-2.5`). Gravity, jump, and the step-up rule are the rulebook's and are not redefined here:
+The kinematic player controller owns the player capsule and ground detection (`R-2.9`; Rapier is not adopted, `DECISIONS.md` D-90). A unit is grounded when its capsule bottom is within `GROUND_SNAP_TOLERANCE_M` of a surface top and it is moving downward or stationary (`R-2.5`). Gravity, jump, and the step-up rule are the rulebook's and are not redefined here:
 
 - Auto-step over obstacles of height ≤ `MAX_STEP_HEIGHT_M` (`R-2.5`).
 - Jump arc is `R-3.6`–`R-3.7`; the apex of `JUMP_APEX_HEIGHT_M` (`R-3.6`) is the design constraint on how tall a step-up "wall" must be to force a jump: any blocking obstacle taller than `JUMP_APEX_HEIGHT_M + MAX_STEP_HEIGHT_M` cannot be crossed at all (used to gate boss arenas).

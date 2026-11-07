@@ -5,7 +5,7 @@
 **Depends on:** `DESIGN-CHARTER.md` §2.3–§2.6; `01-core-rules.md` (`R-*` cited, never restated); the init brief (§14–§19).
 **Rule IDs owned:** none. The IR-/IA-/NS- identifiers below are architecture rules of this document.
 
-> **Built versus planned.** The tree in §3 is the real `src/` tree. Modules marked _planned_ do not exist yet and are built when a milestone needs them (`AGENTS.md` §5). **Adopted stack** (`DECISIONS.md` D-14): three.js rendering, React for menus/HUD/screens, a Zustand UI view-model store; the current renderer `src/render/game/renderer.ts` is an interim raw-WebGL2 implementation. **Rapier** is not adopted (`DECISIONS.md` D-34): player physics is a custom kinematic controller in `sim/physics`, built in P2. **Tailwind** is deferred until a milestone needs it. Only `idb` is a runtime dependency today.
+> **Built versus planned.** The tree in §3 is the real `src/` tree. Modules marked _planned_ do not exist yet and are built when a milestone needs them (`AGENTS.md` §5). **Adopted stack** (`DECISIONS.md` D-14): three.js rendering, React for menus/HUD/screens, a Zustand UI view-model store; the current renderer `src/render/game/renderer.ts` is an interim raw-WebGL2 implementation. **Rapier** is not adopted (`DECISIONS.md` D-90): player physics is a custom kinematic controller in `sim/physics`, built in P2. **Tailwind** is deferred until a milestone needs it. Only `idb` is a runtime dependency today.
 
 ---
 
@@ -143,7 +143,7 @@ Tests live outside `src/` except co-located unit tests; layout is `14-testing.md
 | `render/camera`, `render/actors`, `render/effects` on three.js | L4 | first-playable milestone |
 | `services/input`, `services/settings` | L3 | first-playable milestone |
 | `services/audio`, `services/assets` | L3 | when presentation needs them |
-| `sim/physics` (the custom kinematic player controller, `R-2.9`'s amendment; Rapier **not adopted**, `DECISIONS.md` D-34) | L2 | P2 (`15` §12, T1) |
+| `sim/physics` (the custom kinematic player controller, `R-2.9`'s amendment; Rapier **not adopted**, `DECISIONS.md` D-90) | L2 | P2 (`15` §12, T1) |
 | `app/routes`, `app/run` | L6 | first-playable milestone |
 
 `ui/sim-bridge` is the one L5 module allowed a type-only import of `sim/index.ts` (IR-5a). The dependency-cruiser and ESLint rules for it already exist and are inert until the directory exists.
@@ -213,7 +213,7 @@ The complete, enforceable list. Each rule is a named constant so it can be cited
 | **IR-7** | No module imports another module's `internal/` subtree (IA-2). | Internals are not a public contract; keeping them unreachable preserves the freedom rule. |
 | **IR-8** | No circular dependencies, at any granularity (module or file). | Cycles make the dependency graph unnavigable and defeat blast-radius reasoning. Enforced by dependency-cruiser `no-circular`. |
 | **IR-9** | No side-effectful top-level code in `sim/**` or `content/**`: no top-level `Math.random`, `Date.now`, `performance.now`, `setTimeout`/`setInterval`, `new Audio`, DOM access, or registry mutation that depends on import order. Registries are populated by explicit `register…()` calls from the module barrel or by declarative data, never by import side effects. | Any of these makes sim non-deterministic (R-16.1–R-16.3) or makes test order significant. |
-| **IR-10** | `sim` imports none of `three`, `@react-three/*`, `react`, `react-dom`, `zustand`, `idb`, or a physics engine package (Rapier is not adopted, `DECISIONS.md` D-34); `services` imports none of `three`, `@react-three/*`, `react`, `react-dom`, `zustand` or Rapier; `idb` is imported only under `services/save/`. `render`, `ui` and `app` are not restricted by package name. If a physics engine is ever adopted, `sim/physics` accepts it as an **injected** parameter and never `import`s it, and the package must be the determinism-bearing build (`R-16.5`'s physics artifact constraint, dormant until then). | Keeps the sim/graphics/IO dependency sets disjoint. Enforced by dependency-cruiser `sim-no-browser-libs`, `services-no-browser-libs`, `idb-only-in-save`. |
+| **IR-10** | `sim` imports none of `three`, `@react-three/*`, `react`, `react-dom`, `zustand`, `idb`, or a physics engine package (Rapier is not adopted, `DECISIONS.md` D-90); `services` imports none of `three`, `@react-three/*`, `react`, `react-dom`, `zustand` or Rapier; `idb` is imported only under `services/save/`. `render`, `ui` and `app` are not restricted by package name. If a physics engine is ever adopted, `sim/physics` accepts it as an **injected** parameter and never `import`s it, and the package must be the determinism-bearing build (`R-16.5`'s physics artifact constraint, dormant until then). | Keeps the sim/graphics/IO dependency sets disjoint. Enforced by dependency-cruiser `sim-no-browser-libs`, `services-no-browser-libs`, `idb-only-in-save`. |
 | **IR-11** | `content/**` may not import from any `sim/`, `render/`, `ui/`, `services/`, or `app/` module. | Content is authored data; the direction is always content → sim, never back. |
 | **IR-12** | Cross-layer communication is **commands down, events/snapshots up** (§10): a lower layer never calls an upper layer; an upper layer never mutates lower-layer state except through the layer's declared command API. | This is the rule that makes state ownership (§10) hold; everything else about layers is about *imports*, this one is about *writes*. |
 
@@ -678,7 +678,7 @@ Separability is not only about not breaking things; it is about being able to *p
 - `sim` imports only `core` + `content` (IR-2). It cannot reach `three`, `react`, `document`, `window`, or a real clock. So there is nothing to mock: a test constructs a `World`, injects a fake `ContentReader` (or the real `content/registry`), injects a `SimLoop`-free tick, and calls `stepSimulation`.
 - Time is a **tick count**, not wall-clock (R-16.2). A test advances N ticks deterministically; there is no `await`, no fake timers, no flakiness.
 - RNG is the 5 seeded streams (R-16.1); a test seeds them and gets identical output every run.
-- Player physics is `sim/physics`, a pure function of the world's colliders and the player's state (Rapier is not adopted, `DECISIONS.md` D-34), so a test needs no bridge or stub.
+- Player physics is `sim/physics`, a pure function of the world's colliders and the player's state (Rapier is not adopted, `DECISIONS.md` D-90), so a test needs no bridge or stub.
 - The session FSM exposes phase masks, so a test can drive the run from `BOOTSTRAP` to `RUN_RESULTS` in pure ticks.
 
 **The canonical test harness (a structural seam for tests only):**

@@ -32,7 +32,7 @@
 - **Why:** The design set was written for this stack, and the owner confirmed it. Deferring Rapier and Tailwind follows `AGENTS.md` §5 (no later phases early, no placeholder modules) and §4 with `DESIGN-CHARTER.md` §6.4 (physics only where it earns its cost: the player character and environment). Not installing a determinism-adjacent dependency until it is used also keeps the `R-16.5` state-hash surface small (see `19-client-security.md` §2).
 - **Undecided:** whether three.js is used through `@react-three/fiber`/`drei` or directly (owner).
 - **Consequence:** any text in the design set that presupposes Rapier or WASM (for example a CSP `wasm-unsafe-eval` token) is conditional on that dependency being adopted.
-- **Update (D-34, 2026-11-07):** Rapier is **not adopted**; the milestone that needed player physics, P2, resolved it with a custom kinematic controller. The "deferred" wording above is kept as the record of the decision at the time.
+- **Update (D-90, 2026-11-07):** Rapier is **not adopted**; the milestone that needed player physics, P2, resolved it with a custom kinematic controller. The "deferred" wording above is kept as the record of the decision at the time.
 
 ## D-15 — Working process: cap, review rounds, status file
 
@@ -137,7 +137,7 @@
 - **Consequences:** every pinned replay hash changes (the sixth stream is folded, content changes, `R-16.8`); the P1.5 integration task re-records the fixtures once (`15` §12, T9).
 - **Why:** the owner asked for more demons and a random event each round and a pick between rounds. Folding the escalation into `D` and the choice into the existing level-up machinery reuses what is built and tested rather than adding parallel mechanisms.
 
-## D-34 — Player physics is a custom kinematic controller; Rapier is not adopted
+## D-90 — Player physics is a custom kinematic controller; Rapier is not adopted
 
 - **Date:** 2026-11-07 (owner decision, P2).
 - **Decision:** the player capsule, the static environment, platforms and ground detection are resolved by `sim` code against the AABB collider set, moving one axis at a time with a continuous sweep, so a dash cannot tunnel through a collider. `R-2.9` is amended by appending the controller's contract. Rapier is marked "not adopted" in the charter §2.5 row, `07` §4.2 and §5.3, `10` §3.2 and `10` §5's IR-10 row, and the status lines of `02`, `03`, `07`, `13` and `14`.
@@ -146,15 +146,15 @@
 - **Research:** not required: the decision removes a dependency instead of choosing one (`AGENTS.md` §10).
 - **Reversal:** a later decision adopting a physics engine, researched and pinned per `AGENTS.md` §10; `R-2.9`'s amendment is then replaced and the dormant clauses bind.
 
-## D-35 — Three creature records that differ only by starting ability and ultimate
+## D-91 — Three creature records that differ only by starting ability and ultimate
 
 - **Date:** 2026-11-07 (owner decision, P2).
 - **Decision:** `src/content/creatures/` gets three records, `emberling`, `aquafin` and `thornback` (`R-15.7`). Their base max health, base move speed modifier, stat modifiers and tags are equal; they differ in `startingAbilityId` and `ultimateId`. `passiveTraitId` may be null, and a null passive shows on character select as "not in this phase" (`08` §2.4). `11` §5.1's `CharacterDef` makes `passiveTraitId` nullable, and `R-15.8` is amended.
 - **Why:** the init brief wants three creatures with distinct builds; the rulebook freezes no per-creature numbers (`01` Deferred item 1), and passive traits need new ability and upgrade content that `AGENTS.md` §5 does not license. Equal stats keep the difficulty measurements of P2 independent of the creature and keep `R-15.8`'s 1.30 cap trivially met. The starting ability and the ultimate are the identity a player feels in the first 30 seconds (`15` §11.5).
-- **Consequences:** the P1 stand-in `CREATURE_LOADOUT` is replaced by records read from the content registry. The three starting abilities count among the 8 standard abilities (D-36).
+- **Consequences:** the P1 stand-in `CREATURE_LOADOUT` is replaced by records read from the content registry. The three starting abilities count among the 8 standard abilities (D-92).
 - **Reversal:** later records may add stat differences within `R-15.8`'s cap and passives once content exists; the nullable field then holds ids.
 
-## D-36 — The 8 standard abilities include the three starters; offers must never be empty
+## D-92 — The 8 standard abilities include the three starters; offers must never be empty
 
 - **Date:** 2026-11-07 (owner decision, P2).
 - **Decision:** `MVP_STANDARD_ABILITY_COUNT` stays 8 and counts the three starting abilities. `R-10.15` is clarified by appending, and gains a test requirement: over a full Classic run and a Survival run to its first boss, no level-up or round offer is empty. The test also reports how many offer slots the `R-9.11` fallback filled, without gating on it.
@@ -162,7 +162,7 @@
 - **Consequences:** if the test shows an empty offer, the fix is three more abilities, a scope decision the owner takes (init brief §20.1). Nothing is added unasked.
 - **Reversal:** the owner raising the count.
 
-## D-37 — Boss damage scales with its own coefficient; the `R-12.11` cross-reference is corrected
+## D-93 — Boss damage scales with its own coefficient; the `R-12.11` cross-reference is corrected
 
 - **Date:** 2026-11-07 (owner decision, P2).
 - **Decision:** a new constant `BOSS_DAMAGE_SCALE_COEF` (value in `01` §17) multiplies boss damage by `1 + coef × (D − 1)`. Boss health is unchanged. `R-12.11` is amended by appending the formula and the correction that `D` is `R-11.5`'s scalar (the rule cited `R-11.6`).
@@ -170,7 +170,7 @@
 - **Open:** the value is a starting point. `D` is measured at each boss in the P2 gates and the number retuned from the measurement (`15` §12, T3 and T12); the retune is a rulebook edit, not a code change.
 - **Reversal:** set the coefficient to 1.0.
 
-## D-38 — P2 gap defaults, one decision (provisional)
+## D-94 — P2 gap defaults, one decision (provisional)
 
 - **Date:** 2026-11-07.
 - **Status:** each default is the smallest reversible option (`AGENTS.md` §8) chosen where the design was silent or self-contradictory; the owner is to confirm or replace them. Where a default needs a rule, the rule is appended to `01` (the IDs below); the rest are doc amendments.

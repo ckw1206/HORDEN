@@ -1,6 +1,6 @@
 # 14 — Testing
 
-**Physics:** Rapier is **not adopted** (`DECISIONS.md` D-34): the player capsule is a custom kinematic controller (`R-2.9`'s amendment). Where text below names Rapier, read the kinematic controller; no physics engine is installed.
+**Physics:** Rapier is **not adopted** (`DECISIONS.md` D-90): the player capsule is a custom kinematic controller (`R-2.9`'s amendment). Where text below names Rapier, read the kinematic controller; no physics engine is installed.
 
 **Status:** authoritative for testing; complete for MVP.
 **Owner layer(s):** cross-cutting. Owns the **test suite** (its structure, harness, fixtures, and gates) across every layer L0–L6, and the definition of "done" a phase must satisfy. It does not own any gameplay rule; it *verifies* the rules owned elsewhere.
