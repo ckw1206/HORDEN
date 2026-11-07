@@ -4,6 +4,7 @@
  * is expressed as a movement stat for the MVP surface.
  */
 
+import { SWIFT_STRIDE_DASH_RECHARGE_PCT_PER_LEVEL } from "./constants";
 import type { UpgradeDef } from "./types";
 
 export const swiftStride: UpgradeDef = {
@@ -19,6 +20,14 @@ export const swiftStride: UpgradeDef = {
   prerequisites: [],
   excludes: [],
   uniquePerRun: false,
-  effects: [{ kind: "statModifier", stat: "moveSpeedPct", mode: "pct", value: 0.06 }],
+  effects: [
+    { kind: "statModifier", stat: "moveSpeedPct", mode: "pct", value: 0.06 },
+    {
+      kind: "statModifier",
+      stat: "dashRechargePct",
+      mode: "pct",
+      value: SWIFT_STRIDE_DASH_RECHARGE_PCT_PER_LEVEL,
+    },
+  ],
   fallback: false,
 };

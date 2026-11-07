@@ -106,6 +106,11 @@ export function runMoveSpeedPct(run: RunProgression): number {
   return sumRunModifiers(run, "moveSpeedPct", "pctAdd");
 }
 
+/** `R-3.16` — `ΣdashRechargePct`, the sum the dash recharge period shrinks by. */
+export function runDashRechargePct(run: RunProgression): number {
+  return sumRunModifiers(run, "dashRechargePct", "pctAdd");
+}
+
 /**
  * `R-6.2` — the one multiplicative pool a player damage instance carries,
  * `1 + Σpct` over `damagePct`, `abilityPct` and `evolutionPct`, summed in the

@@ -1,0 +1,368 @@
+/**
+ * `sim/player/kinematics/controller` — the custom kinematic player controller
+ * (`R-2.9` amendment, `R-3.1`–`R-3.10`, `R-3.14`–`R-3.17`, `R-2.13`).
+ *
+ * One call advances the player one fixed tick in `R-3.14`'s order: (1) read the frame, (2)
+ * stun/freeze gating, (3) dash state, (4) integrate the desired horizontal velocity, (5)
+ * gravity and jump, (6) move-and-collide (X, then Z, then Y, each a continuous sweep), (7)
+ * ground snap. State lives on the `Player` row and on the run's body fields; the function holds
+ * none.
+ *
+ * ## Row encoding
+ *
+ * `controllerState` packs the controller's discrete state: bit 0 is the **stunned** flag
+ * (`R-8.9`, written by whoever applies a stun), and the rest is `seq + 1` of the last frame
+ * whose `pressed` edges were read. The latched frame repeats for every tick of a render frame
+ * (`R-14.6`), so an edge is honoured on the first tick that sees a new `seq` only
+ * (`DECISIONS.md` D-110).
+ *
+ * ## Determinism (`R-16.6`)
+ *
+ * `+ - * /`, comparisons and `Math.sqrt` only, plus `sin`/`cos` for the aim direction (`R-14.7`).
+ * No clock, no randomness, no iteration order. The only allocation is `clampToBounds`' result.
+ */
+
+import {
+  AIR_CONTROL_ACCEL_MPSS,
+  AIR_CONTROL_SPEED_MULT,
+  COYOTE_TIME_S,
+  DASH_CHARGES_BASE,
+  DASH_CHARGE_RECHARGE_S,
+  DASH_RECHARGE_FLOOR_MULT,
+  DASH_DISTANCE_M,
+  DASH_DURATION_S,
+  GRAVITY_MPSS,
+  GROUND_SNAP_TOLERANCE_M,
+  JUMP_BUFFER_S,
+  JUMP_RELEASE_VELOCITY_MPS,
+  JUMP_VELOCITY_MPS,
+  PLAYER_ACCEL_MPSS,
+  PLAYER_CAPSULE_HEIGHT_M,
+  PLAYER_CAPSULE_RADIUS_M,
+  PLAYER_DECEL_MPSS,
+  PLAYER_FRICTION_MPSS,
+  TERMINAL_FALL_MPS,
+} from "@/content/player";
+import { MAX_STEP_HEIGHT_M } from "@/content/hazards";
+import { INPUT_BUTTON, type InputFrame } from "@/core/input";
+import { moveTowards, type Vec3 } from "@/core/math";
+import { TICKS_PER_SECOND, secondsToTicks } from "@/core/time";
+import {
+  clampToBounds,
+  rampBlocks,
+  sampleSupportHeight,
+  sweepAxis,
+  type Bounds,
+  type SolidSet,
+} from "@/sim/world";
+
+/** One fixed timestep in seconds (`R-1.1`). */
+export const KINEMATICS_DT_S = 1 / TICKS_PER_SECOND;
+
+/** `R-3.6` — coyote window in ticks. */
+export const COYOTE_TICKS = secondsToTicks(COYOTE_TIME_S);
+/** `R-3.6` — jump buffer in ticks. */
+export const JUMP_BUFFER_TICKS = secondsToTicks(JUMP_BUFFER_S);
+/** `R-3.8` — dash duration in ticks. */
+export const DASH_DURATION_TICKS = secondsToTicks(DASH_DURATION_S);
+/** `R-3.16` — the chained recharge timer's period in ticks. */
+export const DASH_RECHARGE_TICKS = secondsToTicks(DASH_CHARGE_RECHARGE_S);
+/** `R-3.16` — the shortest recharge period, in ticks. */
+export const DASH_RECHARGE_MIN_TICKS = secondsToTicks(
+  DASH_CHARGE_RECHARGE_S * DASH_RECHARGE_FLOOR_MULT,
+);
+/** `R-3.8` — dash speed, m/s (`DASH_DISTANCE_M / DASH_DURATION_S`). */
+export const DASH_SPEED_MPS = DASH_DISTANCE_M / DASH_DURATION_S;
+
+/** `controllerState` bit 0: the player is stunned (`R-8.9`). */
+export const CONTROLLER_STUNNED = 1;
+/** `controllerState` is `flags + (seq + 1) × SEQ_UNIT`. */
+const SEQ_UNIT = 2;
+
+/** The run-body fields the controller reads and writes (a slice of `RunProgression`). */
+export interface KinematicBody {
+  playerX: number;
+  playerY: number;
+  playerZ: number;
+  playerVelX: number;
+  playerVelY: number;
+  playerVelZ: number;
+  playerGrounded: boolean;
+}
+
+/** The `Player` row columns the controller reads and writes (`PlayerRow`). */
+export interface KinematicRow {
+  controllerState: number;
+  dashTicksLeft: number;
+  dashDirX: number;
+  dashDirZ: number;
+  dashCharges: number;
+  dashRechargeTicks: number;
+  coyoteTicks: number;
+  jumpBufferTicks: number;
+}
+
+/** What the tick needs from the world; one reusable object per caller. */
+export interface KinematicEnv {
+  solids: SolidSet;
+  bounds: Bounds;
+  /** `R-3.1` — the speed cap for this tick, m/s. */
+  maxSpeed: number;
+  /** `ΣbonusCharges` (`R-3.9`). */
+  bonusCharges: number;
+  /** `ΣdashRechargePct` (`R-3.16`). */
+  dashRechargePct: number;
+  /** `R-8.6` — the player is frozen. */
+  frozen: boolean;
+  /** Per-sim scratch for the `R-3.3` direction (`SystemScratch.movement.desiredDir`). */
+  desired: Vec3;
+  /** Per-sim scratch for the arena clamp's input position. */
+  probe: Vec3;
+}
+
+/** The `R-3.3` camera-relative unit direction; zero when the input is zero. */
+function desiredInto(desired: Vec3, aimYaw: number, inputX: number, inputY: number): void {
+  const forwardX = Math.sin(aimYaw);
+  const forwardZ = Math.cos(aimYaw);
+  const x = forwardX * inputY + forwardZ * inputX;
+  const z = forwardZ * inputY - forwardX * inputX;
+  const lengthSq = x * x + z * z;
+  if (lengthSq <= 1e-12) {
+    desired.x = 0;
+    desired.z = 0;
+    return;
+  }
+  const inverse = 1 / Math.sqrt(lengthSq);
+  desired.x = x * inverse;
+  desired.z = z * inverse;
+}
+
+/**
+ * Advance the player one tick. Returns `true` on the tick a dash starts, so the caller can
+ * grant the `R-7.5` i-frame window.
+ */
+export function stepPlayerKinematics(
+  body: KinematicBody,
+  row: KinematicRow,
+  input: InputFrame,
+  env: KinematicEnv,
+): boolean {
+  const dt = KINEMATICS_DT_S;
+  const { desired, probe } = env;
+
+  // (1) Read the frame. `pressed` counts only on the first tick of a new frame (`R-14.6`).
+  const stored = Math.floor(row.controllerState / SEQ_UNIT);
+  const flags = row.controllerState - stored * SEQ_UNIT;
+  const seqKey = input.seq + 1;
+  const pressed = stored === seqKey ? 0 : input.pressed;
+  row.controllerState = flags + seqKey * SEQ_UNIT;
+  const jumpHeld = (input.buttons & INPUT_BUTTON.JUMP) !== 0;
+
+  // (2) Stun and freeze gating: no input-driven action, a running dash ends.
+  const blocked = env.frozen || (flags & CONTROLLER_STUNNED) !== 0;
+  const jumpEdge = !blocked && (pressed & INPUT_BUTTON.JUMP) !== 0;
+  const dashEdge = !blocked && (pressed & INPUT_BUTTON.DASH) !== 0;
+  if (blocked) {
+    row.dashTicksLeft = 0;
+    desired.x = 0;
+    desired.z = 0;
+  } else {
+    desiredInto(desired, input.aimYaw, input.move.x, input.move.y);
+  }
+  const hasInput = desired.x !== 0 || desired.z !== 0;
+
+  // (3) Dash state: the chained recharge timer (`R-3.16`), then the start test.
+  const maxCharges = DASH_CHARGES_BASE + env.bonusCharges;
+  // R-3.16: the period shrinks by `ΣdashRechargePct`, never below the floor.
+  let period = Math.round(DASH_RECHARGE_TICKS * (1 - env.dashRechargePct));
+  if (period < DASH_RECHARGE_MIN_TICKS) period = DASH_RECHARGE_MIN_TICKS;
+  if (row.dashCharges > maxCharges) row.dashCharges = maxCharges;
+  if (row.dashCharges < maxCharges) {
+    if (row.dashRechargeTicks <= 0) row.dashRechargeTicks = period;
+    row.dashRechargeTicks -= 1;
+    if (row.dashRechargeTicks <= 0) {
+      row.dashCharges += 1;
+      row.dashRechargeTicks = row.dashCharges < maxCharges ? period : 0;
+    }
+  } else {
+    row.dashRechargeTicks = 0;
+  }
+
+  let dashStarted = false;
+  if (dashEdge && row.dashTicksLeft === 0 && row.dashCharges > 0) {
+    row.dashCharges -= 1;
+    if (row.dashRechargeTicks <= 0) row.dashRechargeTicks = period;
+    row.dashTicksLeft = DASH_DURATION_TICKS;
+    // R-3.15: the movement direction, else the aim direction; fixed for the whole dash.
+    row.dashDirX = hasInput ? desired.x : Math.sin(input.aimYaw);
+    row.dashDirZ = hasInput ? desired.z : Math.cos(input.aimYaw);
+    dashStarted = true;
+  }
+  const dashing = row.dashTicksLeft > 0;
+  const wasGrounded = body.playerGrounded;
+
+  // (4) Horizontal velocity.
+  if (dashing) {
+    body.playerVelX = row.dashDirX * DASH_SPEED_MPS;
+    body.playerVelZ = row.dashDirZ * DASH_SPEED_MPS;
+  } else {
+    // R-3.4: airborne authority is reduced.
+    const speedMult = wasGrounded ? 1 : AIR_CONTROL_SPEED_MULT;
+    let rate = hasInput
+      ? desired.x * body.playerVelX + desired.z * body.playerVelZ < 0
+        ? PLAYER_DECEL_MPSS
+        : PLAYER_ACCEL_MPSS
+      : PLAYER_FRICTION_MPSS;
+    if (!wasGrounded && rate > AIR_CONTROL_ACCEL_MPSS) rate = AIR_CONTROL_ACCEL_MPSS;
+    if (!hasInput) {
+      const speed = Math.sqrt(
+        body.playerVelX * body.playerVelX + body.playerVelZ * body.playerVelZ,
+      );
+      if (speed > 0) {
+        const scale = moveTowards(speed, 0, rate * dt) / speed;
+        body.playerVelX *= scale;
+        body.playerVelZ *= scale;
+      }
+    } else {
+      const targetX = desired.x * env.maxSpeed * speedMult;
+      const targetZ = desired.z * env.maxSpeed * speedMult;
+      const dx = targetX - body.playerVelX;
+      const dz = targetZ - body.playerVelZ;
+      const distance = Math.sqrt(dx * dx + dz * dz);
+      if (distance > 0) {
+        const step = Math.min(distance, rate * dt) / distance;
+        body.playerVelX += dx * step;
+        body.playerVelZ += dz * step;
+      }
+    }
+  }
+
+  // (5) Jump and gravity. The buffer is set on a press and read on that tick, so a press is
+  // honoured up to `JUMP_BUFFER_TICKS` ticks later; the coyote counter is `COYOTE_TICKS + 1`
+  // while grounded, so a jump is legal up to `COYOTE_TICKS` ticks after leaving a surface.
+  if (jumpEdge) row.jumpBufferTicks = JUMP_BUFFER_TICKS + 1;
+  let grounded = wasGrounded;
+  if (row.jumpBufferTicks > 0) {
+    if (!dashing && !blocked && (grounded || row.coyoteTicks > 0)) {
+      body.playerVelY = JUMP_VELOCITY_MPS;
+      grounded = false;
+      row.coyoteTicks = 0;
+      row.jumpBufferTicks = 0;
+    } else {
+      row.jumpBufferTicks -= 1;
+    }
+  }
+  let dy: number;
+  if (dashing) {
+    // R-3.17: no gravity and no release clamp; a ground dash keeps vy at 0.
+    if (grounded) body.playerVelY = 0;
+    dy = body.playerVelY * dt;
+  } else if (grounded) {
+    body.playerVelY = 0;
+    dy = 0;
+  } else {
+    // R-3.7: releasing the key before the apex caps the upward velocity.
+    if (!jumpHeld && body.playerVelY > JUMP_RELEASE_VELOCITY_MPS) {
+      body.playerVelY = JUMP_RELEASE_VELOCITY_MPS;
+    }
+    // R-3.5: constant acceleration, positions on the exact parabola.
+    const v0 = body.playerVelY;
+    let v1 = v0 + GRAVITY_MPSS * dt;
+    if (v1 < -TERMINAL_FALL_MPS) v1 = -TERMINAL_FALL_MPS;
+    dy = 0.5 * (v0 + v1) * dt;
+    body.playerVelY = v1;
+  }
+
+  // (6) Move and collide: X, then Z (each swept), then the arena clamp, then Y.
+  const feet = body.playerY;
+  const r = PLAYER_CAPSULE_RADIUS_M;
+  const startX = body.playerX;
+  const startZ = body.playerZ;
+  const wantX = startX + body.playerVelX * dt;
+  let newX = sweepAxis(
+    env.solids,
+    "x",
+    startX,
+    startZ,
+    feet,
+    body.playerVelX * dt,
+    r,
+    PLAYER_CAPSULE_HEIGHT_M,
+    MAX_STEP_HEIGHT_M,
+  );
+  if (rampBlocks(env.solids, newX, startZ, feet, r, MAX_STEP_HEIGHT_M)) newX = startX;
+  if (newX !== wantX) body.playerVelX = 0; // R-3.10: remove the velocity into the surface.
+
+  const wantZ = startZ + body.playerVelZ * dt;
+  let newZ = sweepAxis(
+    env.solids,
+    "z",
+    startZ,
+    newX,
+    feet,
+    body.playerVelZ * dt,
+    r,
+    PLAYER_CAPSULE_HEIGHT_M,
+    MAX_STEP_HEIGHT_M,
+  );
+  if (rampBlocks(env.solids, newX, newZ, feet, r, MAX_STEP_HEIGHT_M)) newZ = startZ;
+  if (newZ !== wantZ) body.playerVelZ = 0;
+
+  probe.x = newX;
+  probe.y = feet;
+  probe.z = newZ;
+  const clamped = clampToBounds(probe, r, env.bounds);
+  if (clamped.x !== newX) body.playerVelX = 0;
+  if (clamped.z !== newZ) body.playerVelZ = 0;
+  body.playerX = clamped.x;
+  body.playerZ = clamped.z;
+
+  // (6)/(7) Vertical move and ground snap (`R-2.5`, `R-2.13`).
+  const support = sampleSupportHeight(
+    env.solids,
+    clamped.x,
+    clamped.z,
+    r,
+    feet + MAX_STEP_HEIGHT_M,
+  );
+  if (grounded && body.playerVelY <= 0) {
+    // Step up, or step down by at most one step; further down is a fall.
+    if (feet - support <= MAX_STEP_HEIGHT_M) {
+      body.playerY = support;
+      body.playerVelY = 0;
+    } else {
+      body.playerY = feet;
+      grounded = false;
+    }
+  } else {
+    const next = feet + dy;
+    if (next <= support) {
+      body.playerY = support;
+      if (body.playerVelY <= 0) {
+        body.playerVelY = 0;
+        grounded = true;
+      }
+    } else if (body.playerVelY <= 0 && next - support <= GROUND_SNAP_TOLERANCE_M) {
+      body.playerY = support;
+      body.playerVelY = 0;
+      grounded = true;
+    } else {
+      body.playerY = next;
+      grounded = false;
+    }
+  }
+  body.playerGrounded = grounded;
+
+  if (grounded) row.coyoteTicks = COYOTE_TICKS + 1;
+  else if (row.coyoteTicks > 0) row.coyoteTicks -= 1;
+
+  // A dash tick is spent; the last one hands back ground-speed momentum along the dash.
+  if (row.dashTicksLeft > 0) {
+    row.dashTicksLeft -= 1;
+    if (row.dashTicksLeft === 0) {
+      body.playerVelX = row.dashDirX * env.maxSpeed;
+      body.playerVelZ = row.dashDirZ * env.maxSpeed;
+    }
+  }
+  return dashStarted;
+}

@@ -80,7 +80,19 @@ function installSyntheticPlayer(h: ReturnType<typeof liveRun>) {
   const row = health.recordFor(handle);
   if (row === undefined) throw new Error("Health store returned no row");
   (h.sim.world.stores.byName as Map<string, unknown>).set("Player", {
-    forEachRow: (fn: (index: number, r: Record<string, number>) => void) => fn(handle, {}),
+    forEachRow: (fn: (index: number, r: Record<string, number>) => void) =>
+      fn(handle, {
+        controllerState: 0,
+        dashTicksLeft: 0,
+        dashDirX: 0,
+        dashDirZ: 0,
+        dashCharges: 0,
+        dashRechargeTicks: 0,
+        coyoteTicks: 0,
+        jumpBufferTicks: 0,
+      }),
+    // `PlayerMovementSystem` writes the controller's row back each tick.
+    set: () => {},
   });
   return row;
 }

@@ -487,6 +487,22 @@
 - **Consequences:** later briefs cite `CharacterDef`, `rechargeLeft` and `SeededRunSetup`.
 - **Reversal:** rename the one definition and its importers; the doc line named moves with it.
 
+## D-110 — Kinematic controller choices the rulebook leaves open
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** (1) **Button edges.** The latched frame repeats for every tick of a render frame (R-14.6) and no `InputSystem` exists to clear `pressed`, so the controller honours `pressed` only on the first tick that sees a new `seq`; `controllerState` stores `seq + 1` above its bit 0 (the stunned flag, R-8.9). (2) **Windows in ticks.** The coyote counter is set to `COYOTE_TICKS + 1` while grounded, so a jump is legal up to 6 ticks (0.10 s) after leaving a surface; the buffer is set to `JUMP_BUFFER_TICKS + 1` on a press and read that tick, so a press is honoured up to 7 ticks (0.12 s) later. (3) **Vertical integration** moves by the mean of the start and end velocity (the exact parabola), so the apex is 1.80 m (R-3.6). (4) **Dash edges.** A dash ends on freeze or stun; a jump cannot start during a dash; at the dash's last tick the horizontal velocity becomes the dash direction at the run's current max ground speed, not 40 m/s. (5) **Step-up** (R-2.5) applies in the air too: a box whose top is within `MAX_STEP_HEIGHT_M` of the capsule bottom does not block and lifts the capsule onto it, so the climbable top is the jump apex plus a step (07 §4.2). (6) **Ramp direction.** `ElevationVolume` has no direction field and `sampleGroundHeight` rises along the longer axis toward the max face, which is wrong for two of the three shipped ramps (a square ramp ties to X; the south ramp rises toward -Z). The player's solid set derives each ramp's direction from the flat platform of equal top that it meets, and falls back to the old rule. `sampleGroundHeight`, which enemies use, is unchanged. (7) **No bonus-charge or stun source exists** (R-3.9's `ΣbonusCharges`, R-8.9's player stun): the controller takes both as inputs and the movement system passes 0 and the `controllerState` flag.
+- **Why:** each is the smallest reversible option where R-3.6, R-3.8, R-3.14, R-3.17 or 07 §4 is silent (`AGENTS.md` §8); (6) is needed because without it the north and south ramps cannot be climbed once the player collides.
+- **Consequences:** open for the owner: enemies still read the wrong ramp height on those two ramps, which wants a direction field on `PlatformDef` and `ElevationVolume`.
+- **Reversal:** each point independently, in `sim/player/kinematics/controller.ts` or `sim/world/sweep.ts`.
+
+## D-111 — Swift Stride shortens the dash recharge
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** `swift_stride` adds `SWIFT_STRIDE_DASH_RECHARGE_PCT_PER_LEVEL = 0.06` to a new `dashRechargePct` stat key per level, additively. The dash recharge period (R-3.16) is `DASH_CHARGE_RECHARGE_S × (1 − ΣdashRechargePct)`, floored at `DASH_RECHARGE_FLOOR_MULT = 0.5` of the base, rounded to whole ticks; at `PASSIVE_LEVEL_MAX` that is 48% faster.
+- **Why:** `04` §7.6 names "dash recharge%" for Swift Stride and gives no number (`AGENTS.md` §8); the record promised "your dashes come back sooner" with no effect.
+- **Consequences:** the key is added to `UpgradeStatKey` and `StatKey`, `03` §4's table, and the `01` constants table.
+- **Reversal:** drop the effect from `swift-stride.ts` and the key; the controller reads 0.
+
 ## D-120 — The Essence ledger is a dense array on the run, folded, with the total kept beside it
 
 - **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).

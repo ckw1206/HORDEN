@@ -58,6 +58,7 @@ export type StatKey =
   | "damageReduction"
   | "resistance"
   | "moveSpeedPct"
+  | "dashRechargePct"
   | "pickupRadiusPct"
   | "fortune"
   | "healingEffectiveness"

@@ -177,6 +177,9 @@ describe("the player position has a writer, and it MOVES only on input", () => {
     // R-2.4: no unit may leave `bounds`. Driving one direction for 60 s would put
     // an unclamped player 360 m out; the clamp pins it inside the wall.
     const h = classic();
+    // Start in the clear lane at x = 15: the lane through the origin runs into the north
+    // ramp, platform and rock, which now block the player (R-2.13, R-3.10).
+    h.sim.world.progression.playerX = 15;
     h.step(3600, tape(0, 1));
     const p = pos(h);
 

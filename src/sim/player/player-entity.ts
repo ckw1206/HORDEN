@@ -43,6 +43,7 @@
  */
 
 import type { EntityHandle } from "@/core/ecs";
+import { DASH_CHARGES_BASE } from "@/content/player";
 import { PLAYER_BASE_HEALTH, computeMaxHealth, type HealthStore } from "@/sim/combat";
 import type { PlayerStore, PlayerRow } from "@/sim/combat";
 
@@ -108,7 +109,7 @@ export const PLAYER_INITIAL_ROW: PlayerRow = {
   dashTicksLeft: 0,
   dashDirX: 0,
   dashDirZ: 0,
-  dashCharges: 0,
+  dashCharges: DASH_CHARGES_BASE,
   dashRechargeTicks: 0,
   coyoteTicks: 0,
   jumpBufferTicks: 0,
