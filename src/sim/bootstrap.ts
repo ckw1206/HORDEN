@@ -34,7 +34,7 @@
 import type { DifficultySetting } from "@/content/balance";
 import type { ContentRegistry } from "@/content/registry";
 import type { RunMode, SessionPhase } from "@/core/content-enums";
-import type { EventSink } from "@/core/contracts";
+import type { EventSink, MetaStats } from "@/core/contracts";
 import { createPerfCounterChannel, type PerfCounterSink } from "@/core/perf";
 import type { InputFrame } from "@/core/input";
 import type { RngFactory, RngStreams } from "@/core/rng";
@@ -138,7 +138,7 @@ export interface RunConfig {
    * Permanent-upgrade stat multipliers carried from the meta layer (R-18.15).
    * Empty for a fresh profile.
    */
-  readonly metaStats: Readonly<Record<string, number>>;
+  readonly metaStats: MetaStats;
   /**
    * Render-motion reduction (R-14.11). It reaches sim only as the single
    * documented exception — the `BOSS_INTRO` duration (R-4.6, R-12.9) — and is

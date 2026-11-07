@@ -10,6 +10,18 @@ const PROFILE: ProfileReadModel = {
   essenceBalance: 5,
   ownedCreatureIds: ["emberling"],
   bestRunScore: 0,
+  metaLevels: { vitality: 0, power: 0, agility: 0, precision: 0, recovery: 0 },
+  statistics: {
+    totalRuns: 0,
+    totalKills: 0,
+    bossesDefeated: 0,
+    stagesCompleted: 0,
+    creaturesUnlocked: 1,
+    totalPlaytimeS: 0,
+    bestSurvivalTimeS: 0,
+    bestRunScore: 0,
+    totalEssenceEarned: 0,
+  },
 };
 
 function atCharacterSelect() {

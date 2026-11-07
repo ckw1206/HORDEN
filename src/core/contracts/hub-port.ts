@@ -10,6 +10,8 @@
 
 import type { RunMode } from "@/core/content-enums";
 
+import type { MetaUpgradeId } from "./meta";
+
 /** `R-11.5` — the starting difficulty, as the run setup and the settings control name it. */
 export type RunDifficulty = "Easy" | "Normal" | "Hard";
 
@@ -36,6 +38,34 @@ export interface RunSetup {
   readonly difficulty: RunDifficulty;
 }
 
+/**
+ * `08` §4.4 — the nine durable counters the Statistics screen shows (`R-15.1`, `05` §11.1),
+ * the two derived ones included, and no more. Field names are the `StatisticsDoc` keys.
+ */
+export interface StatisticsReadModel {
+  readonly totalRuns: number;
+  readonly totalKills: number;
+  readonly bossesDefeated: number;
+  readonly stagesCompleted: number;
+  /** Derived from the unlock-set size (`05` §11.4). */
+  readonly creaturesUnlocked: number;
+  readonly totalPlaytimeS: number;
+  readonly bestSurvivalTimeS: number;
+  readonly bestRunScore: number;
+  readonly totalEssenceEarned: number;
+}
+
+/**
+ * `08` §4.6 — the result of a purchase request. The screen re-reads the profile and draws the
+ * durable level (`05` §9.4); the outcome only selects the message.
+ */
+export type PurchaseOutcome =
+  | { readonly ok: true }
+  | {
+      readonly ok: false;
+      readonly reason: "MAX_LEVEL" | "INSUFFICIENT_ESSENCE" | "RUN_LIVE" | "WRITE_FAILED";
+    };
+
 /** The profile figures the hub screens show (`08` §3.1, §5.1); a read-only view. */
 export interface ProfileReadModel {
   /** `R-15.4` — the durable Essence balance (`CurrencyDoc.essenceBalance`). */
@@ -44,6 +74,10 @@ export interface ProfileReadModel {
   readonly ownedCreatureIds: readonly string[];
   /** `R-1.13` — the best run score (`StatisticsDoc.bestRunScore`). */
   readonly bestRunScore: number;
+  /** `R-15.5` — the durable level of each permanent upgrade (D2 `levels`, `12` §2.2). */
+  readonly metaLevels: Readonly<Record<MetaUpgradeId, number>>;
+  /** `08` §4.4 — the Statistics screen's counters. */
+  readonly statistics: StatisticsReadModel;
 }
 
 /**
@@ -78,4 +112,9 @@ export interface HubPort {
   readSettings(): SettingsModel;
   /** Change settings; fields absent from `patch` keep their value. */
   writeSettings(patch: Partial<SettingsModel>): void;
+  /**
+   * Buy the next level of `id` (`R-15.5`). Refused with `RUN_LIVE` while a run exists, and
+   * then nothing is written (`R-18.15`); a refusal never changes the profile.
+   */
+  purchaseUpgrade(id: MetaUpgradeId): Promise<PurchaseOutcome>;
 }

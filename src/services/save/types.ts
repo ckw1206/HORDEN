@@ -5,16 +5,18 @@
  * save envelope (§4), the per-domain payload documents (§5), the version
  * strings (§6.1) and the domain-id union (§2). Construction and structural
  * parse live in `envelope.ts`; defaults in `defaults.ts`; the integrity hash in
- * `integrity.ts`. No behaviour and no runtime import appears here at all.
+ * `integrity.ts`. No behaviour and no runtime import appears here at all (one type import, `MetaUpgradeId`, from `core/contracts`).
  *
  * Layer: L3 `services` (`10` §3.1; 12-save.md "`services/save/*`").
- * This file consumes no other layer — every type here is declared where the
- * save bytes are owned, and higher layers never export a save shape upward
+ * Every type here is declared where the save bytes are owned, except the shared
+ * `MetaUpgradeId`, which comes from the layer below; higher layers never export a save shape upward
  * (AGENTS §3's downward-only rule).
  *
  * The design source is `docs/design/12-save.md` §2–§6; each export cites its
  * lines. Rule IDs (R-*) are cited, never restated (AGENTS §1).
  */
+
+import type { MetaUpgradeId } from "@/core/contracts";
 
 /* ------------------------------------------------------------------ *
  * §6.1 — version strings                                              *
@@ -68,18 +70,10 @@ export type DomainId =
  * ------------------------------------------------------------------ */
 
 /**
- * The five permanent-upgrade ids of D2. §2.2: "The five MVP ids are fixed by
- * R-15.5" (`12-save.md`); the five keys are tabulated verbatim in the D2
- * default (`12-save.md`) and the §5.3 constructor (`12-save.md`).
- * The rulebook names the count and the cap in `R-15.5`
- * (`01-core-rules.md`, whose constant is `META_UPGRADE_LEVEL_MAX` — cited
- * by ID, never restated; AGENTS §1). The future
- * content registry (`11` §5.15 `MetaUpgradeDef.id`, named as the key owner at
- * `12-save.md`) will own the content-side union; this declaration is the
- * save-side key set only (AGENTS §1 ownership;
- * measured: no content-side meta-upgrade module exists yet).
+ * The five permanent-upgrade ids of D2 (`R-15.5`, `12-save.md` §2.2). Declared once, in
+ * `core/contracts` (`05` §9.1); re-exported so the save modules keep their local import.
  */
-export type MetaUpgradeId = "vitality" | "power" | "agility" | "precision" | "recovery";
+export type { MetaUpgradeId };
 
 /**
  * Stage content id (§2.5: "`StageId` is a content id string (for MVP, the

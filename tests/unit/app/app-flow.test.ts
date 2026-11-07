@@ -74,6 +74,8 @@ function createFakeSave(
       return Promise.resolve({ doc: profile, load: options.outcome ?? LOADED });
     },
     peekProfile: () => (loaded ? profile : null),
+    purchase: () =>
+      Promise.resolve({ doc: profile, event: null, outcome: "insufficient", cost: null }),
     loadSettings: () =>
       Promise.resolve({
         doc: defaultSettings(),

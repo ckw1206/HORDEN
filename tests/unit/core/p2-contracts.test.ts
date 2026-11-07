@@ -251,6 +251,8 @@ describe("hub port: the profile read model, the settings model and the run setup
       essenceBalance: true,
       ownedCreatureIds: true,
       bestRunScore: true,
+      metaLevels: true,
+      statistics: true,
     };
     const settings: Record<keyof SettingsModel, true> = {
       camSensitivity: true,
@@ -265,9 +267,10 @@ describe("hub port: the profile read model, the settings model and the run setup
       readProfile: true,
       readSettings: true,
       writeSettings: true,
+      purchaseUpgrade: true,
     };
     expect([profile, settings, setup, port].map((r) => Object.keys(r).length)).toEqual([
-      3, 6, 3, 3,
+      5, 6, 3, 4,
     ]);
   });
 

@@ -5,7 +5,7 @@
  * real handler props. A disabled control is unreachable by keyboard, so the driver refuses
  * to activate one.
  */
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import type { ReactElement, ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
@@ -62,6 +62,18 @@ const OWNED: ProfileReadModel = {
   essenceBalance: 120,
   ownedCreatureIds: ["emberling", "aquafin"],
   bestRunScore: 0,
+  metaLevels: { vitality: 0, power: 0, agility: 0, precision: 0, recovery: 0 },
+  statistics: {
+    totalRuns: 0,
+    totalKills: 0,
+    bossesDefeated: 0,
+    stagesCompleted: 0,
+    creaturesUnlocked: 1,
+    totalPlaytimeS: 0,
+    bestSurvivalTimeS: 0,
+    bestRunScore: 0,
+    totalEssenceEarned: 0,
+  },
 };
 
 interface Rig {
@@ -81,6 +93,7 @@ function rig(profile: ProfileReadModel = OWNED, loadContent?: () => Promise<void
     readProfile: vi.fn(() => Promise.resolve(profile)),
     readSettings: () => settingsStore.getState().settings,
     writeSettings: vi.fn(),
+    purchaseUpgrade: vi.fn(() => Promise.resolve({ ok: true as const })),
   };
   const onBeginRun = vi.fn<(setup: RunSetup) => void>();
   const load = vi.fn<() => Promise<void>>(loadContent ?? (() => Promise.resolve()));
@@ -461,7 +474,12 @@ describe("navigation graph (08 §2.2, §2.3)", () => {
 describe("module boundary (IR-5)", () => {
   it("imports nothing from sim in the hub, start, shell or the hub store", () => {
     const roots = ["src/ui/hub", "src/ui/start", "src/ui/shell"];
-    const files = roots.flatMap((dir) => readdirSync(dir).map((name) => join(dir, name)));
+    const filesUnder = (dir: string): string[] =>
+      readdirSync(dir).flatMap((name) => {
+        const path = join(dir, name);
+        return statSync(path).isDirectory() ? filesUnder(path) : [path];
+      });
+    const files = roots.flatMap(filesUnder);
     files.push("src/ui/store/hub-store.ts");
     expect(files.length).toBeGreaterThan(8);
     for (const file of files) {

@@ -39,6 +39,7 @@ const KNOWN_UNCOVERED: Readonly<Record<string, string>> = {
   "R-13.7": "enforced under R-1.10 (region-clear award); no test names R-13.7",
   "R-14.7": "implemented (aim direction); existing tests cite it outside their titles",
   "R-15.2": "tier Essence is content data (enemies/tier-values); no test names it",
+  "R-15.13": "owner L-C: the meta term per stat is not folded yet; no test names it",
   "R-15.9": "not implemented: no meta multiplier cap in src",
   "R-18.2":
     "not implemented: nothing latches or consumes `pressed` bits; the loop hands one frame to every tick",
@@ -46,7 +47,6 @@ const KNOWN_UNCOVERED: Readonly<Record<string, string>> = {
     "not implemented: no heal scheduling or tick ordering (only R-7.10's dead-target discard)",
   "R-18.11": "enforced through R-8.11's phase lock; no test names R-18.11",
   "R-18.13": "no source cites it; implementation unverified",
-  "R-18.15": "meta stats are carried at bootstrap; no test names the hub-only purchase rule",
   "R-18.20": "not implemented: reroll is not implemented",
 };
 

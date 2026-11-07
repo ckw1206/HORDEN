@@ -888,6 +888,34 @@
 - **Why:** the format change would touch every harness; `R-18.15`'s reproducibility needs the seed and `metaStats`, which the harness can carry.
 - **Reversal:** add a `metaStats` header to the tape and re-record.
 
+## D-320 — The meta stat key for healing is `healingEffectivenessPct`; the P3 plan's shorter name is not used
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** `MetaStatKey` is exactly the five keys of `R-15.13` and `05` §9.1: `maxHealthPct`, `damagePct`, `moveSpeedPct`, `critChance`, `healingEffectivenessPct`. The planner's sketch spelled the last one `healingEffectiveness`; the rulebook wins (`AGENTS.md` §1). `MetaStats` is `Readonly<Partial<Record<MetaStatKey, number>>>`, each value an additive fraction.
+- **Why:** a second spelling would be a duplicate definition of one key.
+- **Reversal:** amend `R-15.13` and `05` §9.1 and rename the key.
+
+## D-321 — Where the T0 meta types live
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** `MetaUpgradeId`, `MetaStatKey`, `MetaStats` and `UnlockId` are declared once in `src/core/contracts/meta.ts` (`05` §9.1). `services/save/types.ts` re-exports `MetaUpgradeId` instead of declaring it. `UnlockId` is the template type `` `unlock_${string}` `` (`05` §10.1: "`unlock_<creatureId>`"). `MetaUpgradeDef`, `UnlockTrigger` and `UnlockDef` are declared in `src/content/meta/types.ts`, with plain `string` ids for bosses, regions, challenges and achievements, as the content layer owns the records. `PurchaseOutcome` and `StatisticsReadModel` are in `core/contracts/hub-port.ts` (`08` §4.6). The save service's own `PurchaseOutcome` (`"ok" | "maxed" | "insufficient"`) is a different type for a different layer and keeps its name.
+- **Why:** the lowest layer that produces a shared type declares it (`AGENTS.md` §3); the record shapes are content.
+- **Reversal:** move the record types to `core/contracts` if a lower layer needs them.
+
+## D-322 — T0 ships the registries and the three view-model barrels empty; view-model types wait for their screens
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** `src/content/meta/index.ts` exports `META_UPGRADE_DEFS` and `UNLOCK_DEFS` as empty arrays (L-A fills them). The three hub screen barrels `src/ui/hub/{lab,collection,statistics}/index.ts` are `export {}`. The T0 row lists no view-model types, and `08` §4.6 has each screen build its own in its own folder, so none are frozen here.
+- **Why:** no placeholder behaviour, and no lane edits another lane's barrel.
+- **Reversal:** none needed.
+
+## D-323 — `createHubPort` takes `isRunLive`; the controller passes "a run route exists"
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** `HubPortDeps.isRunLive` is required. `app/shell/app-controller.ts` passes `() => route !== null`, the one line outside `src/app/hub` that T0 edits so the build compiles; L-L owns the rest of the wiring. `HubPortSave` gains `purchase`. A failed write maps to `WRITE_FAILED`, `maxed` to `MAX_LEVEL`, `insufficient` to `INSUFFICIENT_ESSENCE`. `R-18.15` leaves `KNOWN_UNCOVERED` because the purchase-refused-while-live test now names it, and `R-15.13` joins it with owner L-C.
+- **Why:** the guard must not rest on the Laboratory being unreachable (`08` §4.3).
+- **Reversal:** none needed.
+
 ## D-401 — The hash-locked replay fixtures are re-recorded for the difficulty fold, and the rich scenario records the campaign cycle's survivable window
 
 - **Date:** 2026-11-08 (decided by coordinator under owner delegation 2026-11-08).

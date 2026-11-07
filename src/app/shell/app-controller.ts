@@ -99,7 +99,7 @@ export function createAppController(deps: AppControllerDeps): AppController {
     input: relay,
     onNotice: deps.onNotice,
   });
-  const port = createHubPort({ save: deps.save, settings });
+  const port = createHubPort({ save: deps.save, settings, isRunLive: () => route !== null });
   const first = CHARACTER_DEFS[0];
   if (first === undefined) throw new Error("AppController: the build has no creature records");
   const hubStore = createHubStore({

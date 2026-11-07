@@ -205,9 +205,12 @@ export { CAM_SENSITIVITY_RANGE } from "./hub-port";
 export type {
   HubPort,
   ProfileReadModel,
+  PurchaseOutcome,
   RunDifficulty,
   RunSetup,
   SettingsModel,
+  StatisticsReadModel,
   UiScale,
 } from "./hub-port";
+export type { MetaStatKey, MetaStats, MetaUpgradeId, UnlockId } from "./meta";
 export { DEFAULT_CAMERA_PITCH_RAD } from "./camera";
