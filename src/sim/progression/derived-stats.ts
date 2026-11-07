@@ -30,7 +30,15 @@
  * downward only.
  */
 
-import { recomputeStatBlock, type StatBase, type StatBlock } from "@/sim/combat";
+import {
+  CRIT_CHANCE_CAP,
+  CRIT_MULT_CAP,
+  recomputeStatBlock,
+  type StatBase,
+  type StatBlock,
+  type StatKey,
+  type StatModifier,
+} from "@/sim/combat";
 import type { RunProgression } from "./run-progression";
 
 /**
@@ -48,4 +56,94 @@ const EMPTY_BASE: StatBase = Object.freeze({});
  */
 export function derivedStatBlock(run: RunProgression): StatBlock {
   return recomputeStatBlock(EMPTY_BASE, run.modifiers);
+}
+
+/**
+ * Sum the run's modifiers that name `stat` with `op`, in ascending `id` order
+ * (`R-16.4`), without allocating. This is `recomputeStatBlock`'s own fold
+ * (`sim/combat/stats`) for one stat, written as a scalar loop because the
+ * per-tick readers (movement, projectile damage) may not build a `StatBlock`
+ * (`AGENTS.md` §4). A `stackGroup` contributes its strongest member once
+ * (`R-8.8`), exactly as the block's fold does. The parity test
+ * `tests/unit/combat/player-stat-fold.test.ts` holds the two equal.
+ */
+export function sumRunModifiers(
+  run: RunProgression,
+  stat: StatKey,
+  op: StatModifier["op"],
+): number {
+  const mods = run.modifiers;
+  let total = 0;
+  for (let i = 0; i < mods.length; i += 1) {
+    const mod = mods[i]!;
+    if (mod.stat !== stat || mod.op !== op) continue;
+    if (mod.stackGroup === undefined) {
+      total += mod.value;
+      continue;
+    }
+    // A group counts once, at its first member, as the group's maximum.
+    let firstOfGroup = true;
+    let best = mod.value;
+    for (let j = 0; j < mods.length; j += 1) {
+      const other = mods[j]!;
+      if (other.stackGroup !== mod.stackGroup || other.stat !== stat || other.op !== op) continue;
+      if (j < i) {
+        firstOfGroup = false;
+        break;
+      }
+      if (other.value > best) best = other.value;
+    }
+    if (firstOfGroup) total += best;
+  }
+  return total;
+}
+
+/** `R-3.1` — `ΣmoveSpeedPct`, the sum the speed formula scales by. */
+export function runMoveSpeedPct(run: RunProgression): number {
+  return sumRunModifiers(run, "moveSpeedPct", "pctAdd");
+}
+
+/**
+ * `R-6.2` — the one multiplicative pool a player damage instance carries,
+ * `1 + Σpct` over `damagePct`, `abilityPct` and `evolutionPct`, summed in the
+ * block's order and evaluated once.
+ */
+export function runDamagePctPool(run: RunProgression): number {
+  const sum =
+    sumRunModifiers(run, "damagePct", "pctAdd") +
+    sumRunModifiers(run, "abilityPct", "pctAdd") +
+    sumRunModifiers(run, "evolutionPct", "pctAdd");
+  return 1 + sum;
+}
+
+/** `R-6.1` step 1 — `ΣdamageFlat`, the flat adds a player damage instance carries. */
+export function runDamageFlat(run: RunProgression): number {
+  return sumRunModifiers(run, "damageFlat", "flat");
+}
+
+/** `R-6.3` — the player's crit chance, clamped to `[0, CRIT_CHANCE_CAP]`. */
+export function runCritChance(run: RunProgression): number {
+  const value = sumRunModifiers(run, "critChance", "flat");
+  return value < 0 ? 0 : value > CRIT_CHANCE_CAP ? CRIT_CHANCE_CAP : value;
+}
+
+/** `R-6.3` — the player's crit multiplier (base 1.0), clamped to `[1.0, CRIT_MULT_CAP]`. */
+export function runCritMultiplier(run: RunProgression): number {
+  const value = 1 + sumRunModifiers(run, "critMultiplier", "flat");
+  return value < 1 ? 1 : value > CRIT_MULT_CAP ? CRIT_MULT_CAP : value;
+}
+
+/** `R-7.1` — `ΣmaxHealthPct`. */
+export function runMaxHealthPct(run: RunProgression): number {
+  return sumRunModifiers(run, "maxHealthPct", "pctAdd");
+}
+
+/** `R-7.1` — `ΣmaxHealthFlat`. */
+export function runMaxHealthFlat(run: RunProgression): number {
+  return sumRunModifiers(run, "maxHealthFlat", "flat");
+}
+
+/** `R-7.10` — the `healingEffectiveness` multiplier: the default 1.0 plus `Σpct`. */
+export function runHealingEffectiveness(run: RunProgression): number {
+  return 1 + sumRunModifiers(run, "healingEffectiveness", "pctAdd");
 }

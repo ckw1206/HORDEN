@@ -18,7 +18,7 @@ export {
   prerequisitesHold,
   slotAvailable,
 } from "./eligibility";
-export type { AppliedUpgradeCount, OfferInput, OwnedAbility } from "./eligibility";
+export type { AppliedUpgradeCount, OfferInput, OfferSource, OwnedAbility } from "./eligibility";
 
 export { normalizeTierWeights, synergyMultiplier, tierRawWeight, TIER_ORDER } from "./rarity";
 export type { TierProbability } from "./rarity";
@@ -52,5 +52,6 @@ export {
   RARITY_LEVEL_EPIC,
   RARITY_LEVEL_LEGENDARY,
   RARITY_LEVEL_RARE,
+  ROUND_CHOICE_NONCOMMON_WEIGHT_MULT,
   SYNERGY_WEIGHT_MULT,
 } from "./constants";

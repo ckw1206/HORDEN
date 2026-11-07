@@ -28,9 +28,20 @@ export type {
   LevelUpState,
   RunProgression,
 } from "./run-progression";
-export { advanceLevelUpFsm } from "./level-up";
-export type { LevelUpContext, SessionPhase } from "./level-up";
-export { derivedStatBlock } from "./derived-stats";
+export { advanceLevelUpFsm, openChoiceSource } from "./level-up";
+export type { ChoiceSource, LevelUpContext, SessionPhase } from "./level-up";
+export {
+  derivedStatBlock,
+  runCritChance,
+  runCritMultiplier,
+  runDamageFlat,
+  runDamagePctPool,
+  runHealingEffectiveness,
+  runMaxHealthFlat,
+  runMaxHealthPct,
+  runMoveSpeedPct,
+  sumRunModifiers,
+} from "./derived-stats";
 export { startRunLoadout } from "./loadout";
 // `publishStartingLoadout` / `loadoutAbilitiesAreLoaded` are
 // deliberately **NOT** re-exported here. Adding them to this barrel re-exports

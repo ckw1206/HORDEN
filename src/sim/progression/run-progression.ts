@@ -139,6 +139,13 @@ export interface RunProgression {
    * discarded; the UI projection copies it.
    */
   openOffer: ChoiceCandidate[];
+  /**
+   * `R-19.10` — the trigger of the offer in {@link openOffer}: `"level"` for an XP
+   * level-up, `"round"` for a round-end choice. Set with the offer by
+   * {@link retainOffer}, reset to `"level"` by {@link clearOffer}; the UI projection's
+   * `choice.source` copies it.
+   */
+  openOfferSource: "level" | "round";
   /** `R-10.11` — per-run applied counts keyed by `upgradeDefId`. */
   appliedCounts: AppliedUpgradeCount[];
   /**
@@ -225,6 +232,7 @@ export function createRunProgression(): RunProgression {
     graceTicksElapsed: 0,
     pendingLevelUpSelection: null,
     openOffer: [],
+    openOfferSource: "level",
     appliedCounts: [],
     appliedSelections: [],
     modifiers: [],
@@ -328,7 +336,12 @@ export function discardLevelUp(run: RunProgression): void {
  * candidates are copied into `run.openOffer` (a fresh object per candidate: the
  * event payload the caller emitted is a different array and stays untouched).
  */
-export function retainOffer(run: RunProgression, candidates: readonly ChoiceCandidate[]): void {
+export function retainOffer(
+  run: RunProgression,
+  candidates: readonly ChoiceCandidate[],
+  source: "level" | "round" = "level",
+): void {
+  run.openOfferSource = source;
   const open = run.openOffer;
   open.length = 0;
   for (let i = 0; i < candidates.length; i += 1) {
@@ -344,6 +357,7 @@ export function retainOffer(run: RunProgression, candidates: readonly ChoiceCand
 /** `R-9.9` — close the open offer (a selection was delivered, or the level-up was discarded). */
 export function clearOffer(run: RunProgression): void {
   run.openOffer.length = 0;
+  run.openOfferSource = "level";
 }
 
 /**

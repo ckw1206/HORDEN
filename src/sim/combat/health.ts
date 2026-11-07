@@ -274,11 +274,14 @@ export function grantShield(record: HealthRecord, amount: number): void {
  * `R-18.5` rule that "a pending heal on an entity that dies the same tick is
  * discarded" is the caller's, but a heal reaching an entity already at `≤ 0`
  * must not revive it (`R-7.2`: regen "never revives a dead entity").
+ * `effectiveness` is the receiver's `healingEffectiveness` multiplier (`R-7.10`).
  */
-export function applyHeal(record: HealthRecord, amount: number): void {
+export function applyHeal(record: HealthRecord, amount: number, effectiveness = 1): void {
   if (amount <= 0) return;
   if (record.health <= 0) return;
-  const next = record.health + amount;
+  // R-7.10: the amount is scaled by the receiver's `healingEffectiveness` stat
+  // (default 1.0) before the clamp.
+  const next = record.health + amount * effectiveness;
   record.health = next > record.maxHealth ? record.maxHealth : next;
 }
 
