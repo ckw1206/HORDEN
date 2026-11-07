@@ -11,6 +11,8 @@ export const HUD_STRINGS = {
   /** H2 at the level cap: "full + MAX" (`08` §6.2). */
   xpMax: "MAX",
   time: "Time",
+  /** H8: the run-currency label, the Essence banked this run (`08` §6.2). */
+  essence: "Essence",
   /** The round indicator label; the index follows it (`R-19.1`). */
   round: "Round",
   /** H9/H10: the boss bar label and phase readout (`08` §6.6). */

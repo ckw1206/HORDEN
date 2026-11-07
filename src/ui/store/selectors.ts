@@ -14,7 +14,7 @@ type Choice = NonNullable<UiProjection["choice"]>;
 
 const NO_ABILITIES: UiProjection["activeAbilities"] = [];
 
-/** The fields the HUD draws (`08` §6.2 H1–H3). */
+/** The fields the HUD draws (`08` §6.2 H1–H3, H8). */
 export interface HudFields {
   readonly hp: number;
   readonly hpMax: number;
@@ -24,6 +24,8 @@ export interface HudFields {
   readonly xpToNext: number;
   /** Whole seconds, so the timer's subscriber re-renders once a second, not per heartbeat. */
   readonly runTimeS: number;
+  /** The run ledger's Essence, as the projection mirrors it (`08` §6.2 H8, `R-15.4`). */
+  readonly essenceRunTotal: number;
 }
 
 /** The session phase, or `null` before the first projection. */
@@ -43,6 +45,7 @@ export function selectHudView(state: RunUiState): HudFields | null {
     xp: p.xp,
     xpToNext: p.xpToNext,
     runTimeS: Math.floor(p.runTimeS),
+    essenceRunTotal: p.essenceRunTotal,
   };
 }
 

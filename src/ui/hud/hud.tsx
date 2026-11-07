@@ -1,5 +1,6 @@
 /**
- * `ui/hud/hud` — the in-run HUD (`08` §6.2 H1 health, H2 XP + level, H3 timer, H6 ability bar, plus the round indicator and event banner;
+ * `ui/hud/hud` — the in-run HUD (`08` §6.2 H1 health, H2 XP + level, H3 timer, H8 run
+ * currency, H6 ability bar, plus the round indicator and event banner;
  * anchors per §6.5). Read-only display: no element is focusable (`08` §10.7).
  */
 
@@ -57,6 +58,9 @@ export function HudBars({
       <div className="hz-hud-top-right">
         <div className="hz-timer" data-testid="hud-timer">
           <span className="hz-label">{HUD_STRINGS.time}</span> {view.timerText}
+        </div>
+        <div className="hz-essence" data-testid="hud-essence">
+          <span className="hz-label">{HUD_STRINGS.essence}</span> {view.essenceText}
         </div>
       </div>
       <div className="hz-hud-bottom-left">

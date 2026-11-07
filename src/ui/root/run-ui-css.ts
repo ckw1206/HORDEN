@@ -58,6 +58,7 @@ export const RUN_UI_CSS = `
 .hz-label{color:var(--hz-ink-soft);font-size:.8em;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
 .hz-level{display:block;font-weight:800;margin-bottom:4px}
 .hz-timer{font-size:1.4em;font-weight:800;font-variant-numeric:tabular-nums}
+.hz-essence{margin-top:2px;font-weight:800;font-variant-numeric:tabular-nums}
 .hz-bar{position:relative;height:16px;margin:4px 0;background:var(--hz-track);border:2px solid var(--hz-edge);border-radius:999px;overflow:hidden}
 .hz-bar-fill{position:absolute;left:0;top:0;bottom:0;border-radius:999px}
 .hz-bar-xp .hz-bar-fill{background:var(--hz-xp)}

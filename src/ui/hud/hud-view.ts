@@ -17,6 +17,8 @@ export interface HudView {
   /** H2 at the level cap: the bar is full and reads "MAX" (`R-9.6`). */
   readonly xpMaxed: boolean;
   readonly timerText: string;
+  /** H8: the Essence banked so far this run, as text (`08` §6.2, `R-15.4`). */
+  readonly essenceText: string;
 }
 
 /** `value / max` as a percentage clamped to `[0, 100]`; `0` when `max` is not positive. */
@@ -55,5 +57,6 @@ export function buildHudView(fields: HudFields, maxLabel: string): HudView {
     xpFillPct: xpMaxed ? 100 : fillPercent(fields.xp, fields.xpToNext),
     xpMaxed,
     timerText: formatRunTimer(fields.runTimeS),
+    essenceText: formatWhole(fields.essenceRunTotal),
   };
 }
