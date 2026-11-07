@@ -728,6 +728,8 @@ _Why: with the bare factor, a boss's hit grew by the whole of `D` (up to R-11.5'
 
 **R-12.13 — Boss rewards.** On boss death the gate opens (R-1.8) and the reward step grants the tier Essence (R-9.1), any declared unlock (R-15.7), and emits `BossDefeated`. The final boss additionally sets the run outcome to `victory`.
 
+**R-12.14 — Boss move resolution (`DECISIONS.md` D-270).** (1) A boss move's `abilityRef` names a boss move record (`06` §11). On the tick the move's windup gives way to its active window, the record's shape (arc, circle or line, measured from the boss's centre and widened by the target's capsule radius) is tested once against the player's position on that tick; a player outside it takes nothing. (2) A hit enqueues one damage instance of `damageFrac × baseDamage × (1 + BOSS_DAMAGE_SCALE_COEF × (D − 1))` (R-12.11) with the record's Element, `critEligible = false`, and the record id as `abilityId`, so it runs the ordinary pipeline (R-5.14) and publishes `DamageDealt` (R-6.12). A `slamZone` eruption (R-12.8) deals its damage the same way under the id `boss_slam_zone`. (3) The boss turns to face the player through the first half of a windup and holds that aim through the second half. (4) In Survival, the enrage clock of R-12.7 starts on the tick the encounter first becomes `ACTIVE`. (5) A walking boss is swept against the region's obstacles and clamped to the arena by its capsule radius (R-2.4, R-2.9). (6) `finalboss_rootheart` hosts `slamZone` as well as `bossRift`, with R-12.8's slam numbers, so the ground hazard R-12.4 gives phase 2 exists for it. The numbers of the moves are `06` §11's boss move table.
+
 ---
 
 ## 13. Regions, progression, and portals

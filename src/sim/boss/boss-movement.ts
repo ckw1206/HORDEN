@@ -7,14 +7,18 @@
  * stops at its melee reach — the smallest `maxRangeM` among the current phase's
  * moves — so it never walks through the player.
  *
- * Movement is a plain per-tick step along the straight line to the player (no
+ * Movement is a per-tick step along the straight line to the player, swept against the
+ * region's obstacles and clamped to the arena so the boss slides along what blocks it (no
  * pathfinding, `R-11.4`). It uses only `+ - * /` and one `Math.sqrt`, which is
  * correctly rounded, so the result is identical on every engine (`R-16.3`).
  * Nothing here reads a clock or draws randomness.
  */
 
+import { clamp } from "@/core/math";
 import { TICKS_PER_SECOND } from "@/core/time";
+import { MAX_STEP_HEIGHT_M } from "@/content/hazards";
 import type { BossDef } from "@/content/bosses";
+import { sweepAxis, type Bounds, type SolidSet } from "../world";
 import { enrageSpeedMult, phaseAt, type BossFsmState } from "./boss-fsm";
 
 /** The slice of the `Transform` store a boss mover needs. */
@@ -62,6 +66,7 @@ export function stepBossMovement(
   targetX: number,
   targetZ: number,
   dtTicks: number,
+  env?: BossMoveEnv,
 ): number {
   if (!canBossWalk(fsm)) return 0;
   if (!transform.xzOf(slot, positionScratch)) return 0;
@@ -76,7 +81,186 @@ export function stepBossMovement(
   const step = wanted < room ? wanted : room;
   const nx = dx / distance;
   const nz = dz / distance;
-  transform.moveTo(slot, positionScratch.x + nx * step, positionScratch.z + nz * step);
   transform.setFacing(slot, nx, nz);
-  return step;
+  if (env === undefined) {
+    transform.moveTo(slot, positionScratch.x + nx * step, positionScratch.z + nz * step);
+    return step;
+  }
+  return slideStep(transform, slot, def.capsule.radius, def.capsule.height, nx, nz, step, env);
 }
+
+/**
+ * Turn the boss toward `(targetX, targetZ)` while it winds a move up. It tracks the player
+ * through the first half of the wind-up and holds its aim through the second half, so a player
+ * who moves late has left the shape the boss is about to strike. Does nothing outside a wind-up.
+ */
+export function aimBossDuringWindup(
+  transform: BossTransformView,
+  slot: number,
+  fsm: BossFsmState,
+  targetX: number,
+  targetZ: number,
+): void {
+  if (fsm.state !== "ACTIVE" || fsm.movePhase !== "windup") return;
+  if (fsm.moveTicksLeft * 2 <= fsm.moveTicksTotal) return;
+  if (!transform.xzOf(slot, positionScratch)) return;
+  const dx = targetX - positionScratch.x;
+  const dz = targetZ - positionScratch.z;
+  const distance = Math.sqrt(dx * dx + dz * dz);
+  if (!(distance > 0)) return;
+  transform.setFacing(slot, dx / distance, dz / distance);
+}
+
+/** The static geometry a walking boss collides with (`R-2.4`, `R-2.9`). */
+export interface BossMoveEnv {
+  readonly solids: SolidSet;
+  readonly bounds: Bounds;
+}
+
+/** How far one probe step along a wall is, metres. */
+const PROBE_STEP_M = 0.25;
+
+/** The most probe steps along a wall before a side is given up as a dead end. */
+const PROBE_STEPS_MAX = 80;
+
+/** A straight step this fraction of its length counts as free of the face. */
+const FREE_FRACTION = 0.999;
+
+const candidateScratch = { x: 0, z: 0 };
+const probeScratch = { x: 0, z: 0 };
+
+/**
+ * Move `step` metres along the unit direction `(nx, nz)`, swept against the obstacles axis by
+ * axis and clamped to the arena by the capsule radius, so the boss slides along a wall and
+ * stops at an obstacle's face.
+ *
+ * When the straight step covers less than half its length, the boss walks along the face
+ * instead. It measures, for each side, how many probe steps along the face it takes to reach
+ * a spot where the straight step is fully free again, and walks toward the side that needs fewer;
+ * a tie goes to the left. The measure depends only on the geometry, so each step along the
+ * face makes the same side cheaper and the choice holds until the boss is round. A side that
+ * is a dead end counts as unreachable. Returns the metres moved.
+ */
+function slideStep(
+  transform: BossTransformView,
+  slot: number,
+  radius: number,
+  heightM: number,
+  nx: number,
+  nz: number,
+  step: number,
+  env: BossMoveEnv,
+): number {
+  const startX = positionScratch.x;
+  const startZ = positionScratch.z;
+  sweepCandidate(startX, startZ, nx * step, nz * step, radius, heightM, env);
+  let bestX = candidateScratch.x;
+  let bestZ = candidateScratch.z;
+  if (distanceBetween(bestX, bestZ, startX, startZ) < step * 0.5) {
+    const leftCost = stepsAroundFace(startX, startZ, -nz, nx, nx, nz, step, radius, heightM, env);
+    const rightCost = stepsAroundFace(startX, startZ, nz, -nx, nx, nz, step, radius, heightM, env);
+    if (leftCost < Infinity || rightCost < Infinity) {
+      const side = leftCost <= rightCost ? 1 : -1;
+      sweepCandidate(startX, startZ, -nz * side * step, nx * side * step, radius, heightM, env);
+      bestX = candidateScratch.x;
+      bestZ = candidateScratch.z;
+    }
+  }
+  const moved = distanceBetween(bestX, bestZ, startX, startZ);
+  if (!(moved > 0)) return 0;
+  transform.moveTo(slot, bestX, bestZ);
+  return moved;
+}
+
+/**
+ * The number of {@link PROBE_STEP_M} steps along `(sideX, sideZ)` from `(fromX, fromZ)` until a
+ * straight step of `step` metres along `(nx, nz)` is free, or `Infinity`
+ * when the wall or an obstacle ends that way first.
+ */
+function stepsAroundFace(
+  fromX: number,
+  fromZ: number,
+  sideX: number,
+  sideZ: number,
+  nx: number,
+  nz: number,
+  step: number,
+  radius: number,
+  heightM: number,
+  env: BossMoveEnv,
+): number {
+  probeScratch.x = fromX;
+  probeScratch.z = fromZ;
+  for (let k = 1; k <= PROBE_STEPS_MAX; k += 1) {
+    const beforeX = probeScratch.x;
+    const beforeZ = probeScratch.z;
+    sweepCandidate(
+      beforeX,
+      beforeZ,
+      sideX * PROBE_STEP_M,
+      sideZ * PROBE_STEP_M,
+      radius,
+      heightM,
+      env,
+    );
+    if (distanceBetween(candidateScratch.x, candidateScratch.z, beforeX, beforeZ) < 1e-9) {
+      return Infinity;
+    }
+    probeScratch.x = candidateScratch.x;
+    probeScratch.z = candidateScratch.z;
+    sweepCandidate(probeScratch.x, probeScratch.z, nx * step, nz * step, radius, heightM, env);
+    if (
+      distanceBetween(candidateScratch.x, candidateScratch.z, probeScratch.x, probeScratch.z) >=
+      step * FREE_FRACTION
+    ) {
+      return k;
+    }
+  }
+  return Infinity;
+}
+
+function distanceBetween(ax: number, az: number, bx: number, bz: number): number {
+  const dx = ax - bx;
+  const dz = az - bz;
+  return Math.sqrt(dx * dx + dz * dz);
+}
+
+/** The position `(sx, sz)` reaches moving `(mx, mz)`, written to {@link candidateScratch}. */
+function sweepCandidate(
+  sx: number,
+  sz: number,
+  mx: number,
+  mz: number,
+  radius: number,
+  heightM: number,
+  env: BossMoveEnv,
+): void {
+  const newX = sweepAxis(
+    env.solids,
+    "x",
+    sx,
+    sz,
+    BOSS_FEET_Y,
+    mx,
+    radius,
+    heightM,
+    MAX_STEP_HEIGHT_M,
+  );
+  const newZ = sweepAxis(
+    env.solids,
+    "z",
+    sz,
+    newX,
+    BOSS_FEET_Y,
+    mz,
+    radius,
+    heightM,
+    MAX_STEP_HEIGHT_M,
+  );
+  const b = env.bounds;
+  candidateScratch.x = clamp(newX, b.minX + radius, b.maxX - radius);
+  candidateScratch.z = clamp(newZ, b.minZ + radius, b.maxZ - radius);
+}
+
+/** A boss walks the arena floor: its capsule's feet are at height `0`. */
+const BOSS_FEET_Y = 0;

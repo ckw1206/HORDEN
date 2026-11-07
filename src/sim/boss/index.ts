@@ -69,8 +69,16 @@ export { bossDamageMult, bossHealthMult, damageMultWith, scaleBossStats } from "
 export { appendAddRequests } from "./boss-adds";
 export type { AddRequestBuffer } from "./boss-adds";
 export { realiseAdds, resolveEruption } from "./boss-effects";
-export { bossStepMetres, canBossWalk, stepBossMovement, stopDistanceFor } from "./boss-movement";
-export type { BossTransformView } from "./boss-movement";
+export {
+  aimBossDuringWindup,
+  bossStepMetres,
+  canBossWalk,
+  stepBossMovement,
+  stopDistanceFor,
+} from "./boss-movement";
+export type { BossMoveEnv, BossTransformView } from "./boss-movement";
+export { BOSS_MOVE_BEHAVIOURS, bossMoveDamage, resolveBossMove } from "./boss-move-behaviours";
+export type { BossMoveContext, BossMoveShapeTest } from "./boss-move-behaviours";
 export type { ScaledBossStats } from "./boss-scaling";
 
 export {

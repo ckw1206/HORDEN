@@ -83,7 +83,7 @@ const phase1 = {
       // `06` §10.4 is binding: heavy ⇒ telegraph visible for the whole wind-up.
       heavy: true,
       requiresTelegraph: true,
-      cooldownS: 6.0,
+      cooldownS: 9.0,
       spawnsHazard: { kind: "slamZone" as const },
     },
     {
@@ -143,7 +143,7 @@ const phase2 = {
       recoveryS: BOSS_RECOVERY_DEFAULT_S,
       heavy: true,
       requiresTelegraph: true,
-      cooldownS: 5.0,
+      cooldownS: 9.0,
       spawnsHazard: { kind: "slamZone" as const },
     },
     {
@@ -203,7 +203,7 @@ const phase3 = {
       recoveryS: BOSS_RECOVERY_DEFAULT_S,
       heavy: true,
       requiresTelegraph: true,
-      cooldownS: 4.0,
+      cooldownS: 8.0,
       spawnsHazard: { kind: "slamZone" as const },
     },
     {
@@ -221,7 +221,6 @@ const phase3 = {
       heavy: true,
       requiresTelegraph: true,
       cooldownS: 9.0,
-      spawnsHazard: { kind: "slamZone" as const, radiusM: SLAM_ZONE_RADIUS_M },
     },
   ],
   summonBurstOnEnter: 6,

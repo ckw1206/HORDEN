@@ -1,0 +1,157 @@
+/**
+ * `sim/boss/boss-move-behaviours` — what a boss move does on its active frame (`R-12.6`,
+ * `06` §10.1, §11).
+ *
+ * A move names a record in `content/bosses/moves` through its `abilityRef`; the record's
+ * `kind` picks one behaviour from {@link BOSS_MOVE_BEHAVIOURS}. Nothing here compares a move
+ * id or a boss id: a new shape is one entry in the table and one record.
+ *
+ * The hit is tested once, on the tick the wind-up gives way to the active window, against the
+ * player's position on that tick. The boss does not walk during the wind-up or the active
+ * window (`canBossWalk`), and the telegraph is up for the whole wind-up (`R-12.6`), so a player
+ * who has left the shape by that tick is not hit.
+ *
+ * Damage is the record's `damageFrac` of the boss's `baseDamage`, times the boss damage factor
+ * (`R-12.11`), enqueued through the ordinary damage queue with the record id as `abilityId`, so
+ * the pipeline resolves it and publishes `DamageDealt` (`R-6.12`).
+ */
+
+import { PLAYER_CAPSULE_RADIUS_M } from "@/content/player";
+import { bossMoveEffectFor, type BossMoveEffectDef, type BossMoveKind } from "@/content/bosses";
+import { idx, type EntityHandle } from "@/core/ecs";
+import type { Sim } from "../bootstrap";
+import { createDamageInstance } from "../combat";
+import type { BossEncounter } from "./boss-encounter";
+import { bossDamageMult } from "./boss-scaling";
+
+/** The positions and aim a behaviour reads. Reused between moves; fully rewritten per call. */
+export interface BossMoveContext {
+  bossX: number;
+  bossZ: number;
+  /** The boss's facing, a unit vector, or `(0, 0)` when it has none. */
+  facingX: number;
+  facingZ: number;
+  playerX: number;
+  playerZ: number;
+}
+
+/** Whether the move's shape covers the player, for one record. */
+export type BossMoveShapeTest = (effect: BossMoveEffectDef, ctx: BossMoveContext) => boolean;
+
+/** The hit-test of each shape. The table is only looked up, never iterated. */
+export const BOSS_MOVE_BEHAVIOURS: ReadonlyMap<BossMoveKind, BossMoveShapeTest> = new Map<
+  BossMoveKind,
+  BossMoveShapeTest
+>([
+  [
+    "circle",
+    (effect, ctx): boolean => {
+      const dx = ctx.playerX - ctx.bossX;
+      const dz = ctx.playerZ - ctx.bossZ;
+      const reach = effect.reachM + PLAYER_CAPSULE_RADIUS_M;
+      return dx * dx + dz * dz <= reach * reach;
+    },
+  ],
+  [
+    "arc",
+    (effect, ctx): boolean => {
+      const dx = ctx.playerX - ctx.bossX;
+      const dz = ctx.playerZ - ctx.bossZ;
+      const reach = effect.reachM + PLAYER_CAPSULE_RADIUS_M;
+      const distSq = dx * dx + dz * dz;
+      if (distSq > reach * reach) return false;
+      // The player standing on the boss's centre is inside every arc.
+      if (!(distSq > 0)) return true;
+      const faceSq = ctx.facingX * ctx.facingX + ctx.facingZ * ctx.facingZ;
+      // A boss that has never faced anything strikes toward the player.
+      if (!(faceSq > 0)) return true;
+      const dot = dx * ctx.facingX + dz * ctx.facingZ;
+      if (dot <= 0) return false;
+      // cos(angle) >= cosHalf, squared on both sides so no root is taken.
+      return dot * dot >= effect.arcCosHalf * effect.arcCosHalf * distSq * faceSq;
+    },
+  ],
+  [
+    "line",
+    (effect, ctx): boolean => {
+      const faceSq = ctx.facingX * ctx.facingX + ctx.facingZ * ctx.facingZ;
+      if (!(faceSq > 0)) return false;
+      const dx = ctx.playerX - ctx.bossX;
+      const dz = ctx.playerZ - ctx.bossZ;
+      const norm = Math.sqrt(faceSq);
+      const fx = ctx.facingX / norm;
+      const fz = ctx.facingZ / norm;
+      const along = dx * fx + dz * fz;
+      if (along < 0 || along > effect.reachM + PLAYER_CAPSULE_RADIUS_M) return false;
+      const across = dx * -fz + dz * fx;
+      const half = effect.widthM / 2 + PLAYER_CAPSULE_RADIUS_M;
+      return across * across <= half * half;
+    },
+  ],
+  // A `none` move deals no damage of its own: its hazard or summon pack is its effect.
+  ["none", (): boolean => false],
+]);
+
+/** The `Transform` row columns a move reads, through the store's own `get`. */
+interface TransformReader {
+  get(
+    index: number,
+  ):
+    | { readonly x: number; readonly z: number; readonly facingX: number; readonly facingZ: number }
+    | undefined;
+}
+
+const context: BossMoveContext = {
+  bossX: 0,
+  bossZ: 0,
+  facingX: 0,
+  facingZ: 0,
+  playerX: 0,
+  playerZ: 0,
+};
+
+/** One move's damage to the player at difficulty `d`: the record's share of `baseDamage`. */
+export function bossMoveDamage(effect: BossMoveEffectDef, baseDamage: number, d: number): number {
+  return effect.damageFrac * baseDamage * bossDamageMult(d);
+}
+
+/**
+ * Resolve the active frame of the move whose record is `abilityRef`: test its shape against the
+ * player and enqueue one damage instance when it covers them. Returns whether the player was hit.
+ */
+export function resolveBossMove(
+  sim: Sim,
+  encounter: BossEncounter,
+  bossHandle: EntityHandle,
+  abilityRef: string,
+): boolean {
+  const effect = bossMoveEffectFor(abilityRef);
+  if (effect === undefined) return false;
+  const covers = BOSS_MOVE_BEHAVIOURS.get(effect.kind);
+  if (covers === undefined) return false;
+
+  const transforms = sim.world.stores.byName.get("Transform") as TransformReader | undefined;
+  const row = transforms?.get(idx(bossHandle));
+  if (row === undefined) return false;
+  context.bossX = row.x;
+  context.bossZ = row.z;
+  context.facingX = row.facingX;
+  context.facingZ = row.facingZ;
+  context.playerX = sim.world.progression.playerX;
+  context.playerZ = sim.world.progression.playerZ;
+  if (!covers(effect, context)) return false;
+
+  const instance = createDamageInstance();
+  instance.sourceHandle = bossHandle;
+  instance.targetHandle = encounter.playerHandle as EntityHandle;
+  instance.abilityId = effect.id;
+  instance.element = effect.element;
+  instance.tick = sim.world.tick;
+  instance.baseDamage = bossMoveDamage(effect, encounter.def.baseDamage, encounter.difficulty);
+  instance.pctPool = 1;
+  instance.critEligible = false;
+  instance.bypassShield = false;
+  instance.ignoresAttackerPools = false;
+  sim.world.queues.damage.enqueue(instance);
+  return true;
+}

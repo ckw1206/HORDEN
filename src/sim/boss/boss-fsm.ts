@@ -55,6 +55,7 @@ import {
   ENRAGE_INTERVAL_MULT,
   ENRAGE_SPEED_MULT,
   ENRAGE_WINDUP_MULT,
+  SURVIVAL_BOSS_ENRAGE_AFTER_S,
 } from "@/content/bosses";
 
 /**
@@ -98,6 +99,11 @@ export interface BossWorldView {
   readonly reduceMotion: boolean;
   /** Elapsed gameplay seconds (`R-1.15`), for `R-12.7`'s Survival enrage clock. */
   readonly runTimeS: number;
+  /**
+   * Seconds the encounter has been `ACTIVE`, supplied only in Survival (`R-12.7`: surviving
+   * `SURVIVAL_BOSS_ENRAGE_AFTER_S` enrages the boss). Absent in Classic, where phase 3 alone enrages.
+   */
+  readonly survivalElapsedS?: number;
 }
 
 /**
@@ -445,6 +451,16 @@ export function stepBoss(
         state.moveTicksLeft = 0;
         state.currentMoveId = null;
         break;
+      }
+
+      // R-12.7: in Survival, surviving the enrage clock raises the same flag phase 3 does.
+      if (
+        !state.enraged &&
+        world.survivalElapsedS !== undefined &&
+        world.survivalElapsedS >= SURVIVAL_BOSS_ENRAGE_AFTER_S
+      ) {
+        state.enraged = true;
+        enragedNow = true;
       }
 
       // R-12.3: thresholds are checked after each damage application, and at

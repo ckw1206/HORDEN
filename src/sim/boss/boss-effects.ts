@@ -18,7 +18,7 @@
 
 import type { EntityHandle } from "@/core/ecs";
 import { idx } from "@/core/ecs";
-import { BOSS_ADD_RING_M } from "@/content/bosses";
+import { BOSS_ADD_RING_M, BOSS_SLAM_ZONE_ABILITY_ID } from "@/content/bosses";
 import type { Sim } from "../bootstrap";
 import { createDamageInstance } from "../combat";
 import { Promotion } from "../spawn";
@@ -85,7 +85,7 @@ export function resolveEruption(
   const instance = createDamageInstance();
   instance.sourceHandle = bossHandle;
   instance.targetHandle = encounter.playerHandle as EntityHandle;
-  instance.abilityId = null;
+  instance.abilityId = BOSS_SLAM_ZONE_ABILITY_ID;
   instance.element = hazard.element;
   instance.tick = sim.world.tick;
   instance.baseDamage = hazard.damage * bossDamageMult(encounter.difficulty);

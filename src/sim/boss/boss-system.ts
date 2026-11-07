@@ -39,7 +39,15 @@ import {
 } from "@/content/bosses";
 import { createBossFsmState, phaseAt, stepBoss, type BossWorldView } from "./boss-fsm";
 import { realiseAdds, resolveEruption, transformViewOf } from "./boss-effects";
-import { stepBossMovement, type BossTransformView } from "./boss-movement";
+import {
+  aimBossDuringWindup,
+  stepBossMovement,
+  type BossMoveEnv,
+  type BossTransformView,
+} from "./boss-movement";
+import { resolveBossMove } from "./boss-move-behaviours";
+import { loadRegion } from "@/content/maps/verdant_wilds";
+import { solidsFor } from "../player";
 import { enemiesAlive } from "../spawn";
 import { BossStore } from "./boss-store";
 // Locally imported (not only re-exported) because this file uses these names in
@@ -320,6 +328,7 @@ export function startBossEncounter(
     playerHandle,
     difficulty: d,
     summons: { livingAdds: 0, burstsGranted: 0, totalGranted: 0 },
+    activeSinceS: null,
   };
   bossStoreFor(world).bind(bossHandle, encounter);
   return encounter;
@@ -354,6 +363,7 @@ export function bossWorldViewFor(
   triggerFired: boolean,
   distanceToPlayer: number,
   playerAlive: boolean,
+  survivalElapsedS?: number,
 ): BossWorldView {
   return {
     tick: sim.world.tick,
@@ -362,6 +372,7 @@ export function bossWorldViewFor(
     playerAlive,
     reduceMotion: sim.world.reduceMotion,
     runTimeS: sim.world.run.runTimeS,
+    ...(survivalElapsedS === undefined ? {} : { survivalElapsedS }),
   };
 }
 
@@ -393,6 +404,8 @@ export function stepBossEncounters(sim: Sim, dtTicks: number): void {
   // A world with no `Enemy` store has no count to reconcile against (a bare test
   // world); the ledger then stands on its own.
   const haveEnemyCount = sim.world.stores.byName.has("Enemy");
+  const moveEnv = moveEnvFor(sim);
+  const survival = (sim.world.stage as { readonly mode?: string } | undefined)?.mode === "survival";
 
   for (let i = 0; i < claimed.length; i += 1) {
     const encounter = claimed[i]!;
@@ -410,10 +423,21 @@ export function stepBossEncounters(sim: Sim, dtTicks: number): void {
     // boss-to-player distance (06 §10.2 step 1): the scheduler's range brackets
     // select a move by it.
     const distance = distanceToPlayer(transform, bossHandle, playerX, playerZ);
-    const view = bossWorldViewFor(sim, true, distance, true);
+    const view = bossWorldViewFor(
+      sim,
+      true,
+      distance,
+      true,
+      survival && encounter.activeSinceS !== null
+        ? sim.world.run.runTimeS - encounter.activeSinceS
+        : undefined,
+    );
 
     const before = fsm.phaseIndex;
     const result = stepBoss(fsm, view, dtTicks);
+    if (fsm.state === "ACTIVE" && encounter.activeSinceS === null) {
+      encounter.activeSinceS = sim.world.run.runTimeS;
+    }
 
     // R-12.5: the phase's `onEnter` effects run on the transition tick. Phase 1 is
     // entered by the intro ending, not by a crossing, so its effects run on that edge.
@@ -422,9 +446,12 @@ export function stepBossEncounters(sim: Sim, dtTicks: number): void {
       runPhaseEnter(sim, encounter, bossHandle, fsm.phaseIndex, nonBossAlive, playerX, playerZ);
     }
 
-    // R-12.7: the boss walks toward the player while it is not committed to a move.
+    // R-12.7: the boss walks toward the player while it is not committed to a move, and
+    // turns to face them through the first half of a wind-up.
     if (transform !== undefined) {
-      stepBossMovement(transform, idx(bossHandle), def, fsm, playerX, playerZ, dtTicks);
+      const slot = idx(bossHandle);
+      stepBossMovement(transform, slot, def, fsm, playerX, playerZ, dtTicks, moveEnv);
+      aimBossDuringWindup(transform, slot, fsm, playerX, playerZ);
     }
 
     // 06 §10.2: the scheduler runs inside ACTIVE. The draw comes from
@@ -509,6 +536,28 @@ function runPhaseEnter(
   }
 }
 
+/**
+ * The arena a walking boss collides with: the loaded region's solids and bounds (`R-2.4`,
+ * `R-2.9`), or `undefined` when the world's region is not an authored one (a bare test world),
+ * in which case the boss walks unobstructed. The solid set is cached per region record.
+ */
+function moveEnvFor(sim: Sim): BossMoveEnv | undefined {
+  // A bare test world has no stage machine; its boss walks unobstructed.
+  const stage = sim.world.stage as { readonly regionId?: string } | undefined;
+  if (stage?.regionId === undefined) return undefined;
+  const region = loadRegion(stage.regionId as Parameters<typeof loadRegion>[0]);
+  if (region === undefined) return undefined;
+  let env = moveEnvByRegion.get(region);
+  if (env === undefined) {
+    env = { solids: solidsFor(region), bounds: region.bounds };
+    moveEnvByRegion.set(region, env);
+  }
+  return env;
+}
+
+/** The env derived from each immutable region record; it holds no run state. */
+const moveEnvByRegion = new WeakMap<object, BossMoveEnv>();
+
 /** The boss-to-player distance in metres, or `0` when the boss has no position. */
 function distanceToPlayer(
   transform: BossTransformView | undefined,
@@ -550,6 +599,7 @@ function runMoveEffects(
   if (move.spawnsHazard !== undefined) {
     raisePhaseHazards(encounter.arena, [move.spawnsHazard], playerX, playerZ, mechanicFor(def));
   }
+  resolveBossMove(sim, encounter, bossHandle, move.abilityRef);
   if (move.summons !== undefined) {
     const granted = raiseSummonBurst(encounter, move.summons.count, worldAlive);
     if (granted !== null) {

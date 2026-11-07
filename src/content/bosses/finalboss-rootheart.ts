@@ -37,7 +37,9 @@ import {
   BOSS_WINDUP_DEFAULT_S,
   RIFT_EMIT_COUNT,
   RIFT_SPAWN_INTERVAL_S,
+  SLAM_ZONE_DAMAGE,
   SLAM_ZONE_RADIUS_M,
+  SLAM_ZONE_WINDUP_S,
 } from "./constants";
 import type { TelegraphStyleId } from "@/content/enemies";
 
@@ -188,7 +190,7 @@ const phase3 = {
       cooldownS: 4.5,
     },
     {
-      // The phase-3 signature (R-12.4): the whole arena, heavily telegraphed.
+      // The phase-3 signature (R-12.4): a wide circle about the boss, heavily telegraphed.
       id: "rh_heartburst",
       abilityRef: "rootheart_heartburst" as AbilityDefId,
       selectionWeight: 50,
@@ -200,7 +202,6 @@ const phase3 = {
       heavy: true,
       requiresTelegraph: true,
       cooldownS: 8.0,
-      spawnsHazard: { kind: "slamZone" as const, radiusM: SLAM_ZONE_RADIUS_M },
     },
   ],
   summonBurstOnEnter: 6,
@@ -230,6 +231,15 @@ export const finalbossRootheart: BossDef = {
   phases: [phase1, phase2, phase3],
   // R-12.8: the Final boss's MVP arena mechanic is `bossRift`.
   arenaMechanics: [
+    // Also hosted (R-12.8's numbers): phase 2's `onEnter` ground hazard (R-12.4) and the
+    // phase-3 signature's hazard name this mechanic.
+    {
+      kind: "slamZone",
+      placement: "at_player",
+      damage: SLAM_ZONE_DAMAGE,
+      radiusM: SLAM_ZONE_RADIUS_M,
+      windupS: SLAM_ZONE_WINDUP_S,
+    },
     {
       kind: "bossRift",
       placement: "anchored",

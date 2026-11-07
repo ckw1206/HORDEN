@@ -82,6 +82,12 @@ export interface BossEncounter {
    * so it tracks *living* adds rather than a lifetime total.
    */
   readonly summons: BossSummonLedger;
+  /**
+   * The gameplay second the encounter first became `ACTIVE`, or `null` before it did. It is
+   * the origin of `R-12.7`'s Survival enrage clock and derives from the hashed run time, so it
+   * is not a separate hashed field.
+   */
+  activeSinceS: number | null;
 }
 
 /**

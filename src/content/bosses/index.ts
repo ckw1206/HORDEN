@@ -64,7 +64,15 @@ export {
   BOSS_ADD_RING_M,
 } from "./constants";
 
-export { validateBoss, validateBossCatalog, assertValidBossCatalog } from "./validate";
+export { BOSS_MOVE_EFFECTS, BOSS_SLAM_ZONE_ABILITY_ID, bossMoveEffectFor } from "./moves";
+export type { BossMoveEffectDef, BossMoveKind } from "./moves";
+
+export {
+  validateBoss,
+  validateBossCatalog,
+  validateBossMoveRecords,
+  assertValidBossCatalog,
+} from "./validate";
 export type { BossContentIssue, BossSource } from "./validate";
 
 // The individual records, so a consumer (or a test) can name a def directly.

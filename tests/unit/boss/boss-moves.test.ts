@@ -1,0 +1,500 @@
+/**
+ * `R-12.6` / `R-12.7` / `R-12.8` / `R-12.11` / `R-12.14` — what a boss move does.
+ *
+ * - every authored move names a record, and a record that can hurt has a shape (`06` §11.1);
+ * - each shape hits inside it and misses outside it, both directions (arc, circle, line);
+ * - a move's active frame enqueues one pipeline instance scaled by the R-12.11 factor, tagged
+ *   with the record id so `DamageDealt` publishes, and a player who left the shape takes none;
+ * - the boss turns to the player through the first half of a windup and holds the aim;
+ * - in Survival the enrage clock fires after `SURVIVAL_BOSS_ENRAGE_AFTER_S` and not before,
+ *   and never in Classic.
+ */
+
+import { describe, expect, it } from "vitest";
+import { idx, type EntityHandle } from "@/core/ecs";
+import { PLAYER_CAPSULE_RADIUS_M } from "@/content/player";
+import {
+  BOSS_DAMAGE_SCALE_COEF,
+  BOSS_DEFS,
+  BOSS_MOVE_EFFECTS,
+  BOSS_SLAM_ZONE_ABILITY_ID,
+  SURVIVAL_BOSS_ENRAGE_AFTER_S,
+  bossMoveEffectFor,
+  guardianRootbeast,
+  validateBossCatalog,
+  validateBossMoveRecords,
+  type BossDef,
+  type BossMoveEffectDef,
+} from "@/content/bosses";
+import { setInvulnerable } from "@/sim/combat";
+import type { DamageInstance } from "@/sim/combat/damage-instance";
+import {
+  BOSS_MOVE_BEHAVIOURS,
+  aimBossDuringWindup,
+  bossEncountersFor,
+  bossMoveDamage,
+  bossStoreFor,
+  createBossFsmState,
+  raiseSlamZone,
+  startBossEncounter,
+  stepBoss,
+  stepBossEncounters,
+  resolveBossMove,
+  type BossMoveContext,
+  type BossTransformView,
+} from "@/sim/boss";
+import { playerHandleOf } from "@/sim/player";
+import { healthStoreFor } from "@/sim/systems/health-system";
+import type { InputFrame } from "@/core/input";
+import { createFixtureSpec } from "../../harness/content-fixture";
+import { makeSim, type SimHarness } from "../../harness/make-sim";
+
+const R = PLAYER_CAPSULE_RADIUS_M;
+
+function ctx(over: Partial<BossMoveContext>): BossMoveContext {
+  return { bossX: 0, bossZ: 0, facingX: 1, facingZ: 0, playerX: 0, playerZ: 0, ...over };
+}
+
+function effectOf(id: string): BossMoveEffectDef {
+  const effect = bossMoveEffectFor(id);
+  expect(effect, `record ${id}`).toBeDefined();
+  return effect!;
+}
+
+describe("R-12.6 / 06 §10.1 — every authored move names a record", () => {
+  it("every abilityRef of every phase of every boss resolves, and the catalogue validates", () => {
+    for (const def of BOSS_DEFS) {
+      for (const phase of def.phases) {
+        for (const move of phase.moves) {
+          expect(bossMoveEffectFor(move.abilityRef), `${def.id}/${move.id}`).toBeDefined();
+        }
+      }
+    }
+    const sources = BOSS_DEFS.map((def) => ({ file: `content/bosses/${def.id}.ts`, def }));
+    expect(validateBossCatalog(sources)).toEqual([]);
+  });
+
+  it("rejects a move whose abilityRef has no record, naming the file, field and rule (negative)", () => {
+    const phase = guardianRootbeast.phases[0]!;
+    const ghost = { ...phase.moves[0]!, abilityRef: "no_such_record" as never };
+    const bad: BossDef = { ...guardianRootbeast, phases: [{ ...phase, moves: [ghost] }] };
+    const issues = validateBossMoveRecords("content/bosses/__bad__.ts", bad);
+    expect(issues).toHaveLength(1);
+    expect(issues[0]!.file).toBe("content/bosses/__bad__.ts");
+    expect(issues[0]!.field).toBe("phases[0].moves[0].abilityRef");
+    expect(issues[0]!.ruleId).toBe("R-12.6");
+  });
+
+  it("rejects a shapeless record carried by a move with neither hazard nor summon pack (negative)", () => {
+    const phase = guardianRootbeast.phases[0]!;
+    const slam = phase.moves.find((m) => m.id === "rb_slam")!;
+    const { spawnsHazard: _dropped, ...bare } = slam;
+    void _dropped;
+    const bad: BossDef = { ...guardianRootbeast, phases: [{ ...phase, moves: [bare] }] };
+    expect(validateBossMoveRecords("x.ts", bad).map((i) => i.field)).toEqual([
+      "phases[0].moves[0].abilityRef",
+    ]);
+  });
+
+  it("rejects a hazard hook naming a mechanic the record does not host (R-12.8)", () => {
+    const phase = guardianRootbeast.phases[0]!;
+    const bad: BossDef = {
+      ...guardianRootbeast,
+      arenaMechanics: [],
+      phases: [phase],
+    };
+    const fields = validateBossCatalog([{ file: "x.ts", def: bad }])
+      .filter((i) => i.ruleId === "R-12.8")
+      .map((i) => i.field);
+    expect(fields).toContain("phases[0].moves[1].spawnsHazard");
+  });
+
+  it("every hazard hook of the authored bosses names a hosted mechanic (R-12.8)", () => {
+    for (const def of BOSS_DEFS) {
+      const hosted = def.arenaMechanics.map((m) => m.kind);
+      for (const phase of def.phases) {
+        for (const hook of phase.onEnterHazards ?? []) expect(hosted).toContain(hook.kind);
+        for (const move of phase.moves) {
+          if (move.spawnsHazard !== undefined) expect(hosted).toContain(move.spawnsHazard.kind);
+        }
+      }
+    }
+  });
+
+  it("no non-heavy move can take more than the heavy fraction of a 100 HP player at D = 4.5 (06 §10.4)", () => {
+    const d = 4.5;
+    for (const def of BOSS_DEFS) {
+      for (const phase of def.phases) {
+        for (const move of phase.moves) {
+          const effect = effectOf(move.abilityRef);
+          const hit = bossMoveDamage(effect, def.baseDamage, d);
+          if (!move.heavy) expect(hit, `${def.id}/${move.id}`).toBeLessThan(25);
+        }
+      }
+    }
+  });
+});
+
+describe("R-12.14 — the shapes", () => {
+  const arc = (id: string): BossMoveEffectDef => effectOf(id);
+  const hits = (id: string, c: BossMoveContext): boolean => {
+    const effect = effectOf(id);
+    return BOSS_MOVE_BEHAVIOURS.get(effect.kind)!(effect, c);
+  };
+
+  it("R-12.14: an arc hits inside its reach and half angle, and misses beyond either (both directions)", () => {
+    const swipe = arc("rootbeast_swipe");
+    expect(swipe.kind).toBe("arc");
+    const reach = swipe.reachM + R;
+    // Straight ahead, inside the reach.
+    expect(hits("rootbeast_swipe", ctx({ playerX: reach - 0.05 }))).toBe(true);
+    // Straight ahead, just beyond the reach.
+    expect(hits("rootbeast_swipe", ctx({ playerX: reach + 0.05 }))).toBe(false);
+    // Behind the boss, inside the reach.
+    expect(hits("rootbeast_swipe", ctx({ playerX: -2 }))).toBe(false);
+    // 120 degrees: half angle 60. 50 degrees off the facing hits, 70 degrees off misses.
+    const at = (deg: number): Partial<BossMoveContext> => {
+      const rad = (deg * Math.PI) / 180;
+      return { playerX: 3 * Math.cos(rad), playerZ: 3 * Math.sin(rad) };
+    };
+    expect(hits("rootbeast_swipe", ctx(at(50)))).toBe(true);
+    expect(hits("rootbeast_swipe", ctx(at(70)))).toBe(false);
+    expect(hits("rootbeast_swipe", ctx(at(-50)))).toBe(true);
+    expect(hits("rootbeast_swipe", ctx(at(-70)))).toBe(false);
+  });
+
+  it("a wider arc (140 degrees) hits at 65 degrees where the 120 degree arc misses", () => {
+    const rad = (65 * Math.PI) / 180;
+    const c = ctx({ playerX: 3 * Math.cos(rad), playerZ: 3 * Math.sin(rad) });
+    expect(hits("rootheart_cleave", c)).toBe(true);
+    expect(hits("rootbeast_swipe", c)).toBe(false);
+  });
+
+  it("a circle hits all around inside its radius and nowhere outside it", () => {
+    const quake = effectOf("rootbeast_rootquake");
+    const reach = quake.reachM + R;
+    for (const [x, z] of [
+      [reach - 0.05, 0],
+      [-(reach - 0.05), 0],
+      [0, reach - 0.05],
+      [0, -(reach - 0.05)],
+    ] as const) {
+      expect(hits("rootbeast_rootquake", ctx({ playerX: x, playerZ: z }))).toBe(true);
+    }
+    for (const [x, z] of [
+      [reach + 0.05, 0],
+      [-(reach + 0.05), 0],
+      [0, reach + 0.05],
+      [0, -(reach + 0.05)],
+    ] as const) {
+      expect(hits("rootbeast_rootquake", ctx({ playerX: x, playerZ: z }))).toBe(false);
+    }
+  });
+
+  it("a line hits along its length within its width, not beside, behind or beyond it", () => {
+    const lash = effectOf("rootheart_lash");
+    expect(lash.kind).toBe("line");
+    const half = lash.widthM / 2 + R;
+    expect(hits("rootheart_lash", ctx({ playerX: 6, playerZ: half - 0.05 }))).toBe(true);
+    expect(hits("rootheart_lash", ctx({ playerX: 6, playerZ: -(half - 0.05) }))).toBe(true);
+    expect(hits("rootheart_lash", ctx({ playerX: 6, playerZ: half + 0.05 }))).toBe(false);
+    expect(hits("rootheart_lash", ctx({ playerX: -1, playerZ: 0 }))).toBe(false);
+    expect(hits("rootheart_lash", ctx({ playerX: lash.reachM + R + 0.05, playerZ: 0 }))).toBe(
+      false,
+    );
+    expect(hits("rootheart_lash", ctx({ playerX: lash.reachM + R - 0.05, playerZ: 0 }))).toBe(true);
+  });
+
+  it("a shapeless move hits nothing; every record's kind has a behaviour", () => {
+    expect(hits("rootbeast_slam", ctx({}))).toBe(false);
+    expect(hits("boss_summon_pack", ctx({}))).toBe(false);
+    for (const effect of BOSS_MOVE_EFFECTS) {
+      expect(BOSS_MOVE_BEHAVIOURS.has(effect.kind), effect.id).toBe(true);
+    }
+  });
+});
+
+function frame(seq: number): InputFrame {
+  return { move: { x: 0, y: 0 }, aimYaw: 0, aimPitch: 0, buttons: 0, pressed: 0, seq };
+}
+const TAPE = { at: frame };
+
+function liveSim(mode: "classic" | "survival" = "classic"): SimHarness {
+  const h = makeSim({
+    content: createFixtureSpec().build(),
+    runSeed: 0xc1a5_51c0,
+    mode,
+    creatureId: "fix_creature",
+    difficulty: "Normal",
+  });
+  return h;
+}
+
+function atGate(h: SimHarness): void {
+  const stage = h.sim.world.stage;
+  stage.regionIndex = 2;
+  stage.regionId = "region_verdant_deep" as never;
+  stage.state = "GATE_ENCOUNTER";
+  h.step(1, TAPE);
+}
+
+interface Captured {
+  readonly base: number;
+  readonly abilityId: string | null;
+  readonly element: string;
+  readonly crit: boolean;
+  readonly source: number;
+  readonly target: number;
+}
+
+/** Record every damage instance enqueued while `run` executes. */
+function capture(h: SimHarness, run: () => void): Captured[] {
+  const queue = h.sim.world.queues.damage;
+  const original = queue.enqueue.bind(queue);
+  const out: Captured[] = [];
+  queue.enqueue = (instance: DamageInstance): void => {
+    out.push({
+      base: instance.baseDamage,
+      abilityId: instance.abilityId,
+      element: instance.element,
+      crit: instance.critEligible,
+      source: instance.sourceHandle as number,
+      target: instance.targetHandle as number,
+    });
+    original(instance);
+  };
+  try {
+    run();
+  } finally {
+    queue.enqueue = original;
+  }
+  return out;
+}
+
+function bossSlot(h: SimHarness): { handle: EntityHandle; slot: number } {
+  const store = bossStoreFor(h.sim.world);
+  for (const index of store.slots()) {
+    const handle = store.entryAt(index)!.handle;
+    return { handle, slot: idx(handle) };
+  }
+  throw new Error("no boss bound");
+}
+
+describe("R-12.14 — a move's active frame goes through the damage pipeline", () => {
+  function setup(d: number) {
+    const h = liveSim();
+    atGate(h);
+    h.step(200, TAPE);
+    const enc = bossEncountersFor(h.sim.world)[0]!;
+    expect(enc.fsm.state).toBe("ACTIVE");
+    // The scheduler stays out of the way: the boss is mid-recovery for good.
+    enc.fsm.movePhase = "recovery";
+    enc.fsm.moveTicksLeft = 1_000_000;
+    enc.fsm.moveTicksTotal = 1_000_000;
+    (enc as { difficulty: number }).difficulty = d;
+    const { handle, slot } = bossSlot(h);
+    const transform = h.sim.world.stores.byName.get("Transform") as BossTransformView & {
+      place(i: number, p: { x: number; z: number }, rotY: number): void;
+    };
+    transform.place(slot, { x: 0, z: 0 }, 0);
+    transform.setFacing(slot, 1, 0);
+    const player = playerHandleOf(h.sim.world)!;
+    return { h, enc, handle, player };
+  }
+
+  it("R-12.14: a hit enqueues damageFrac x baseDamage x the R-12.11 factor, tagged with the record id", () => {
+    for (const d of [1, 4.5, 8]) {
+      const { h, enc, handle, player } = setup(d);
+      h.sim.world.progression.playerX = 2;
+      h.sim.world.progression.playerZ = 0;
+      const got = capture(h, () => {
+        expect(resolveBossMove(h.sim, enc, handle, "rootbeast_swipe")).toBe(true);
+      });
+      expect(got).toHaveLength(1);
+      const swipe = effectOf("rootbeast_swipe");
+      const factor = 1 + BOSS_DAMAGE_SCALE_COEF * (d - 1);
+      expect(got[0]!.base).toBeCloseTo(swipe.damageFrac * guardianRootbeast.baseDamage * factor, 9);
+      expect(got[0]!.abilityId).toBe("rootbeast_swipe");
+      expect(got[0]!.element).toBe(swipe.element);
+      expect(got[0]!.crit).toBe(false);
+      expect(got[0]!.source).toBe(handle as number);
+      expect(got[0]!.target).toBe(player as number);
+    }
+  });
+
+  it("the player's health falls and DamageDealt publishes the record id once the tick runs", () => {
+    const { h, enc, handle, player } = setup(4.5);
+    h.sim.world.progression.playerX = 2;
+    h.sim.world.progression.playerZ = 0;
+    const record = healthStoreFor(h.sim.world).peek(player)!;
+    const before = record.health;
+    h.drainEvents();
+    resolveBossMove(h.sim, enc, handle, "rootbeast_swipe");
+    h.step(1, TAPE);
+    expect(record.health).toBeLessThan(before);
+    const dealt = h.drainEvents().filter((e) => e.kind === "DamageDealt") as unknown as {
+      abilityId: string;
+      amount: number;
+    }[];
+    const swipe = dealt.filter((e) => e.abilityId === "rootbeast_swipe");
+    expect(swipe).toHaveLength(1);
+    expect(swipe[0]!.amount).toBeGreaterThan(0);
+    expect(swipe[0]!.amount).toBeCloseTo(before - record.health, 6);
+  });
+
+  it("a player outside the shape takes nothing (dodge), and a dash i-frame blocks the hit", () => {
+    const { h, enc, handle, player } = setup(4.5);
+    h.sim.world.progression.playerX = 9;
+    h.sim.world.progression.playerZ = 0;
+    const record = healthStoreFor(h.sim.world).peek(player)!;
+    const before = record.health;
+    const missed = capture(h, () => {
+      expect(resolveBossMove(h.sim, enc, handle, "rootbeast_swipe")).toBe(false);
+    });
+    expect(missed).toHaveLength(0);
+    h.step(1, TAPE);
+    expect(record.health).toBe(before);
+
+    h.sim.world.progression.playerX = 2;
+    setInvulnerable(record, h.sim.world.tick + 100);
+    resolveBossMove(h.sim, enc, handle, "rootbeast_swipe");
+    h.step(1, TAPE);
+    expect(record.health, "an invulnerable player is not hurt").toBe(before);
+  });
+
+  it("a slamZone eruption deals its damage as boss_slam_zone, so DamageDealt publishes", () => {
+    const { h, enc, player } = setup(4.5);
+    const mechanic = guardianRootbeast.arenaMechanics[0]!;
+    h.sim.world.progression.playerX = 20;
+    h.sim.world.progression.playerZ = 20;
+    raiseSlamZone(enc.arena, 20, 20, mechanic);
+    const record = healthStoreFor(h.sim.world).peek(player)!;
+    const before = record.health;
+    h.drainEvents();
+    const got = capture(h, () => h.step(120, TAPE));
+    expect(got.some((c) => c.abilityId === (BOSS_SLAM_ZONE_ABILITY_ID as string))).toBe(true);
+    expect(record.health).toBeLessThan(before);
+    const ids = (
+      h.drainEvents().filter((e) => e.kind === "DamageDealt") as unknown as { abilityId: string }[]
+    ).map((e) => e.abilityId);
+    expect(ids).toContain(BOSS_SLAM_ZONE_ABILITY_ID as string);
+  });
+
+  it("the scheduler resolves a move on its active frame: a stationary player in reach is hurt", () => {
+    const h = liveSim();
+    atGate(h);
+    h.step(200, TAPE);
+    const enc = bossEncountersFor(h.sim.world)[0]!;
+    const { slot } = bossSlot(h);
+    const transform = h.sim.world.stores.byName.get("Transform") as BossTransformView & {
+      place(i: number, p: { x: number; z: number }, rotY: number): void;
+    };
+    transform.place(slot, { x: 0, z: 0 }, 0);
+    h.sim.world.progression.playerX = 2.5;
+    h.sim.world.progression.playerZ = 0;
+    const hurt = capture(h, () => h.step(600, TAPE)).filter(
+      (c) => c.abilityId === "rootbeast_swipe",
+    );
+    expect(enc.fsm.selectedMoves.length).toBeGreaterThan(0);
+    expect(hurt.length, "no swipe reached a player standing in its reach").toBeGreaterThan(0);
+  });
+});
+
+describe("R-12.14 — the boss faces the player through the first half of a windup", () => {
+  function view() {
+    const pos = { x: 0, z: 0 };
+    const facing = { x: 0, z: 0 };
+    const transform: BossTransformView = {
+      xzOf: (_i, out) => {
+        out.x = pos.x;
+        out.z = pos.z;
+        return true;
+      },
+      moveTo: () => {},
+      setFacing: (_i, fx, fz) => {
+        facing.x = fx;
+        facing.z = fz;
+      },
+    };
+    return { transform, facing };
+  }
+
+  it("tracks the player early in the windup and holds the aim late in it (control)", () => {
+    const { transform, facing } = view();
+    const fsm = createBossFsmState(guardianRootbeast, 1000);
+    fsm.state = "ACTIVE";
+    fsm.movePhase = "windup";
+    fsm.moveTicksTotal = 100;
+
+    fsm.moveTicksLeft = 80;
+    aimBossDuringWindup(transform, 1, fsm, 0, 10);
+    expect(facing).toEqual({ x: 0, z: 1 });
+
+    fsm.moveTicksLeft = 40;
+    aimBossDuringWindup(transform, 1, fsm, 10, 0);
+    expect(facing, "the aim holds in the second half").toEqual({ x: 0, z: 1 });
+
+    fsm.movePhase = "recovery";
+    fsm.moveTicksLeft = 90;
+    aimBossDuringWindup(transform, 1, fsm, 10, 0);
+    expect(facing, "no aiming outside a windup").toEqual({ x: 0, z: 1 });
+  });
+});
+
+describe("R-12.7 — the Survival enrage clock", () => {
+  function activeFsm() {
+    const fsm = createBossFsmState(guardianRootbeast, 1000);
+    fsm.state = "ACTIVE";
+    return fsm;
+  }
+  const world = (survivalElapsedS?: number) => ({
+    tick: 0,
+    triggerFired: true,
+    distanceToPlayer: 10,
+    playerAlive: true,
+    reduceMotion: false,
+    runTimeS: 0,
+    ...(survivalElapsedS === undefined ? {} : { survivalElapsedS }),
+  });
+
+  it("enrages once the encounter has been ACTIVE for SURVIVAL_BOSS_ENRAGE_AFTER_S, not before", () => {
+    const early = activeFsm();
+    expect(stepBoss(early, world(SURVIVAL_BOSS_ENRAGE_AFTER_S - 0.01), 1).enragedNow).toBe(false);
+    expect(early.enraged).toBe(false);
+
+    const due = activeFsm();
+    const result = stepBoss(due, world(SURVIVAL_BOSS_ENRAGE_AFTER_S), 1);
+    expect(result.enragedNow).toBe(true);
+    expect(due.enraged).toBe(true);
+    // Monotonic: it is not raised twice.
+    expect(stepBoss(due, world(SURVIVAL_BOSS_ENRAGE_AFTER_S + 5), 1).enragedNow).toBe(false);
+    expect(due.enraged).toBe(true);
+  });
+
+  it("never enrages in Classic, where the clock is absent (control)", () => {
+    const fsm = activeFsm();
+    for (let i = 0; i < 5; i += 1) stepBoss(fsm, world(), 1);
+    expect(fsm.enraged).toBe(false);
+  });
+
+  it("a Survival encounter enrages SURVIVAL_BOSS_ENRAGE_AFTER_S seconds after it turned ACTIVE; Classic never does", () => {
+    for (const mode of ["survival", "classic"] as const) {
+      const h = liveSim(mode);
+      h.step(1, TAPE);
+      const world = h.sim.world;
+      const enc = startBossEncounter(world, guardianRootbeast, 1, 1, world.handles.alloc());
+      for (let i = 0; i < 200; i += 1) stepBossEncounters(h.sim, 1);
+      expect(enc.fsm.state).toBe("ACTIVE");
+      expect(enc.activeSinceS).not.toBeNull();
+      // Keep the boss out of phase 3 and the player alive; only the clock varies.
+      enc.fsm.health = enc.fsm.maxHealth;
+      const run = h.sim.world.run;
+      run.runTimeS = enc.activeSinceS! + SURVIVAL_BOSS_ENRAGE_AFTER_S - 1;
+      stepBossEncounters(h.sim, 1);
+      expect(enc.fsm.enraged, `${mode}: before the clock`).toBe(false);
+      run.runTimeS = enc.activeSinceS! + SURVIVAL_BOSS_ENRAGE_AFTER_S + 1;
+      stepBossEncounters(h.sim, 1);
+      expect(enc.fsm.enraged, `${mode}: after the clock`).toBe(mode === "survival");
+    }
+  });
+});

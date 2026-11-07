@@ -155,7 +155,12 @@ describe("R-12.7 — a boss walks toward the player", () => {
     expect(enc.fsm.enraged).toBe(false);
     const calm = measure();
     expect(calm.length, "the boss never walked").toBeGreaterThan(20);
-    for (const d of calm) expect(d).toBeCloseTo(bossStepMetres(guardianRootbeast, false, 1), 9);
+    // A step is the full stride in the open and shorter where the boss slides along an
+    // obstacle (R-12.14), so the stride is the longest step and none exceeds it.
+    for (const d of calm) {
+      expect(d).toBeLessThanOrEqual(bossStepMetres(guardianRootbeast, false, 1) + 1e-9);
+    }
+    expect(Math.max(...calm)).toBeCloseTo(bossStepMetres(guardianRootbeast, false, 1), 9);
 
     // Force phase 3: two transitions, one per crossing (R-12.3).
     enc.fsm.health = enc.fsm.maxHealth * 0.2;
@@ -168,8 +173,11 @@ describe("R-12.7 — a boss walks toward the player", () => {
     expect(enc.fsm.enraged).toBe(true);
     const enraged = measure();
     expect(enraged.length).toBeGreaterThan(20);
-    for (const d of enraged) expect(d).toBeCloseTo(bossStepMetres(guardianRootbeast, true, 1), 9);
-    expect(enraged[0]! / calm[0]!).toBeCloseTo(ENRAGE_SPEED_MULT, 9);
+    for (const d of enraged) {
+      expect(d).toBeLessThanOrEqual(bossStepMetres(guardianRootbeast, true, 1) + 1e-9);
+    }
+    expect(Math.max(...enraged)).toBeCloseTo(bossStepMetres(guardianRootbeast, true, 1), 9);
+    expect(Math.max(...enraged) / Math.max(...calm)).toBeCloseTo(ENRAGE_SPEED_MULT, 9);
   });
 
   it("stepBossMovement: an enraged boss moves ENRAGE_SPEED_MULT times a calm one from the same spot", () => {

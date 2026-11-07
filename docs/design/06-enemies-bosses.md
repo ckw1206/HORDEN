@@ -719,7 +719,7 @@ const rootbeastPhase1: BossPhaseDef = {
       selectionWeight: 30, minRangeM: 2.0, maxRangeM: 7.0,
       windupS: BOSS_HEAVY_WINDUP_S, activeS: BOSS_ACTIVE_DEFAULT_S,
       recoveryS: BOSS_RECOVERY_DEFAULT_S,
-      heavy: true, requiresTelegraph: true, cooldownS: 6.0,
+      heavy: true, requiresTelegraph: true, cooldownS: 9.0,
       spawnsHazard: { kind: "slamZone" },        // R-12.8
     },
     {
@@ -745,6 +745,24 @@ Walk-through: at encounter start `rb_swipe`/`rb_slam`/`rb_seedpack` are all off 
 |---|---|---|---|---|
 | Briar Duke (`guardian_rootbeast`) | `region_verdant_deep` (region 2 gate) | Guardian | 3 (R-12.3) | `content/bosses/guardian_rootbeast.ts` |
 | Heartroot Archfiend (`finalboss_rootheart`) | `region_rootheart_sanctum` (region 3 gate) | Final boss | 3 (R-12.3) | `content/bosses/finalboss_rootheart.ts` |
+
+### 11.1 Boss move table (content; `DECISIONS.md` D-270)
+
+Each move's `abilityRef` names one record in `content/bosses/moves.ts`; `sim/boss/boss-move-behaviours` runs its shape through a registry keyed by `kind`, with no branch on a move or boss id (R-12.14). A hit deals `damageFrac × BossDef.baseDamage × (1 + BOSS_DAMAGE_SCALE_COEF × (D − 1))` (R-12.11). `baseDamage` is 26 for `guardian_rootbeast` and 34 for `finalboss_rootheart`. A move of `kind: "none"` is carried by the hazard or summon pack it declares.
+
+| record (`abilityRef`) | boss | kind | reach / shape | `damageFrac` | Element | heavy |
+|---|---|---|---|---|---|---|
+| `rootbeast_swipe` | Rootbeast | arc | 4.2 m, 120° | 0.10 | Physical | no |
+| `rootbeast_slam` | Rootbeast | none | its `slamZone` eruption (R-12.8) | — | Fire | yes |
+| `rootbeast_rootquake` | Rootbeast | circle | 7.0 m about the boss | 0.30 | Earth | yes |
+| `rootheart_cleave` | Heartroot Archfiend | arc | 4.8 m, 140° | 0.10 | Shadow | no |
+| `rootheart_lash` | Heartroot Archfiend | line | 9.5 m long, 1.8 m wide | 0.35 | Shadow | yes |
+| `rootheart_heartburst` | Heartroot Archfiend | circle | 10.0 m about the boss | 0.50 | Shadow | yes |
+| `boss_summon_pack` | both | none | its summon pack (R-12.12) | — | Physical | no |
+
+**Why these numbers.** The slam's 22 Fire (R-12.8) at the gate boss damage factor already removes about half of a 100 HP player per hit, so it sets the floor on how fast an un-dodging player dies. The other moves are sized so the whole script is a real but dodgeable threat: a light move (swipe, cleave) costs a small share of base health, a heavy move (rootquake, lash, heartburst) a larger one and always telegraphs for the whole heavy windup (§10.4). With the move cooldowns below, a 100 HP player who stands still next to the Rootbeast at `D` = 4.5 dies in 15 to 20 s in phase 1, 13 to 16 s in phase 2 and 9 to 12 s in phase 3 (measured, `DECISIONS.md` D-270). Reach is a few tenths of a metre beyond the boss's stopping distance (its smallest move `maxRangeM`), so a player who steps back once the windup starts is clear before the active frame.
+
+Rootbeast's slam cooldown is 9.0 / 9.0 / 8.0 s in phases 1 / 2 / 3. Its rootquake and the Archfiend's heartburst carry no `slamZone` hook: their own circle is their damage. The Archfiend hosts `slamZone` beside `bossRift`, so its phase 2 `onEnter` hazard (R-12.4) exists (R-12.14).
 
 No MVP mini-boss encounter exists — mini-boss is listed in R-11.1 for completeness but **no MVP encounter spawns it** (R-11.19) and it is deferred (§11). Region gates and portal wiring are owned by R-1.8/R-1.9 and `07-world-stages.md`. Survival's periodic bosses are the same two definitions drawn in cycle order (R-1.12) and do not add content.
 
@@ -813,6 +831,6 @@ Cited-but-not-owned rules this document depends on: R-1.6/R-1.7/R-1.9/R-1.12/R-1
 3. **Unstick teleport budgeting.** §4.5 credits the differential back to the director on an unstick respawn. **Needs a decision** whether re-spawn placement counts against the budget instantly or defers; minimal default: credit the differential on success, drop without credit on failure.
 4. **Elite modifier pool contents.** §6.2 lists four MVP modifiers as `[DEFAULT]`; the exact pool is content. Minimal default: the four listed.
 5. **Mini-boss encounter.** Deferred per R-11.19; no MVP encounter spawns it. Minimal default: none, tier row retained (R-9.1).
-6. **Boss move scripts beyond the worked example.** §10.5 fixes the shape and gives Briar Duke phase 1 only. Briar Duke phases 2–3 and Heartroot Archfiend phases 1–3 are content. Minimal default: one melee, one AoE/arena mechanic, one signature per phase (R-12.4, init brief §7).
+6. **Boss move scripts beyond the worked example.** §10.5 fixes the shape and gives Briar Duke phase 1 only. Briar Duke phases 2–3 and Heartroot Archfiend phases 1–3 are content. Minimal default: one melee, one AoE/arena mechanic, one signature per phase (R-12.4, init brief §7). Resolved: the scripts are authored in `content/bosses/**` and their move numbers are §11.1 (`DECISIONS.md` D-270).
 7. **Heavy-damage threshold (`HEAVY_DAMAGE_FRAC`).** §10.4 introduces a `[06-*]`-style content default for what counts as a "high-damage" move requiring a telegraph. **Needs a decision** whether this becomes a rulebook constant; minimal default: 25% of current max HP.
 8. **Behaviour-parameter defaults (`[06-A]`…`[06-S]`).** Advisory content defaults introduced where the rulebook fixes no value; they are balance data, not rules. **Needs a decision** to move any into `01-core-rules.md`.

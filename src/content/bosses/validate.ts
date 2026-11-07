@@ -27,6 +27,7 @@ import {
   BOSS_PHASE_THRESHOLDS,
   BOSS_SUMMON_CAP,
 } from "./constants";
+import { bossMoveEffectFor } from "./moves";
 import type { BossDef, BossMoveDef, BossPhaseDef } from "./types";
 
 /**
@@ -192,6 +193,28 @@ function validatePhase(
     }
   }
 
+  // R-12.8 — a hazard hook raises a mechanic the record hosts; a hook naming any other
+  // is skipped at runtime, so its phase would carry a hazard that never appears.
+  const hooks: { readonly field: string; readonly kind: string }[] = [];
+  for (let h = 0; h < (phase.onEnterHazards?.length ?? 0); h += 1) {
+    hooks.push({ field: `${at}.onEnterHazards[${h}]`, kind: phase.onEnterHazards![h]!.kind });
+  }
+  for (let m = 0; m < phase.moves.length; m += 1) {
+    const hazard = phase.moves[m]!.spawnsHazard;
+    if (hazard !== undefined)
+      hooks.push({ field: `${at}.moves[${m}].spawnsHazard`, kind: hazard.kind });
+  }
+  for (const hook of hooks) {
+    if (!def.arenaMechanics.some((mechanic) => mechanic.kind === hook.kind)) {
+      issues.push({
+        file,
+        field: hook.field,
+        ruleId: "R-12.8",
+        message: `boss "${def.id}" raises a "${hook.kind}" hazard here but declares no "${hook.kind}" arena mechanic — the hook would be skipped and the phase would carry a hazard that never appears (R-12.8).`,
+      });
+    }
+  }
+
   // R-12.3 — an empty script is a phase in which the boss does nothing.
   if (phase.moves.length === 0) {
     issues.push({
@@ -289,11 +312,59 @@ export function validateBoss(file: string, def: BossDef): readonly BossContentIs
   return issues;
 }
 
+/**
+ * `06` §10.1 — every move's `abilityRef` resolves to a record in `content/bosses/moves`, and
+ * a record that can hurt has a shape. {@link validateBossCatalog} runs it over the authored
+ * records; {@link validateBoss} stays structural, so a hand-built record can be checked alone.
+ */
+export function validateBossMoveRecords(file: string, def: BossDef): readonly BossContentIssue[] {
+  const issues: BossContentIssue[] = [];
+  for (let p = 0; p < def.phases.length; p += 1) {
+    const phase = def.phases[p]!;
+    for (let m = 0; m < phase.moves.length; m += 1) {
+      const move = phase.moves[m]!;
+      const at = `phases[${p}].moves[${m}]`;
+      // `06` §10.1 — the `abilityRef` resolves through the boss move records, so a move whose
+      // record is missing would be selected, telegraphed and then do nothing.
+      const effect = bossMoveEffectFor(move.abilityRef);
+      if (effect === undefined) {
+        issues.push({
+          file,
+          field: `${at}.abilityRef`,
+          ruleId: "R-12.6",
+          message: `move "${move.id}" names abilityRef "${move.abilityRef}", which has no record in content/bosses/moves — the move would telegraph and then deal nothing (06 §10.1).`,
+        });
+      } else if (!(effect.damageFrac > 0) && !(effect.reachM > 0)) {
+        // A shapeless record: its hazard or summon pack is the move's whole effect.
+        if (move.spawnsHazard === undefined && move.summons === undefined) {
+          issues.push({
+            file,
+            field: `${at}.abilityRef`,
+            ruleId: "R-12.6",
+            message: `move "${move.id}" uses the shapeless record "${effect.id}" but declares neither a hazard nor a summon pack, so nothing happens on its active frame (06 §10.1).`,
+          });
+        }
+      } else if (!(effect.damageFrac > 0) || !(effect.reachM > 0)) {
+        issues.push({
+          file,
+          field: `${at}.abilityRef`,
+          ruleId: "R-12.6",
+          message: `record "${effect.id}" is a ${effect.kind} with damageFrac ${effect.damageFrac} and reachM ${effect.reachM}; both must be positive or the move cannot hurt (06 §10.1).`,
+        });
+      }
+    }
+  }
+  return issues;
+}
+
 /** Validate a whole boss catalogue. An empty array means every record resolves. */
 export function validateBossCatalog(sources: readonly BossSource[]): readonly BossContentIssue[] {
   const issues: BossContentIssue[] = [];
   for (const source of sources) {
     for (const issue of validateBoss(source.file, source.def)) {
+      issues.push(issue);
+    }
+    for (const issue of validateBossMoveRecords(source.file, source.def)) {
       issues.push(issue);
     }
   }
