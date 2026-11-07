@@ -12,3 +12,15 @@
 export { PLAYER_INITIAL_ROW, allocatePlayerEntity, playerHandleOf } from "./player-entity";
 export type { PlayerWorldSlice } from "./player-entity";
 export { healPlayer, syncPlayerMaxHealth } from "./player-stats";
+export {
+  CONTROLLER_STUNNED,
+  COYOTE_TICKS,
+  DASH_DURATION_TICKS,
+  DASH_RECHARGE_TICKS,
+  DASH_SPEED_MPS,
+  JUMP_BUFFER_TICKS,
+  KINEMATICS_DT_S,
+  solidsFor,
+  stepPlayerKinematics,
+} from "./kinematics";
+export type { KinematicBody, KinematicEnv, KinematicRow } from "./kinematics";

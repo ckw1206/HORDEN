@@ -60,7 +60,7 @@ describe("per-run system scratch (02 §2.3)", () => {
     // Only A moved: B's scratch direction is untouched by A's ticks.
     expect(ma.desiredDir.x !== 0 || ma.desiredDir.z !== 0).toBe(true);
     expect(mb.desiredDir).toEqual({ x: 0, y: 0, z: 0 });
-    expect(ma.surfaceRegionId).not.toBeNull();
-    expect(mb.surfaceRegionId).toBeNull();
+    // The region's solid set is derived from immutable content and cached by record, so it is
+    // not per-sim state and has no scratch field to compare.
   });
 });

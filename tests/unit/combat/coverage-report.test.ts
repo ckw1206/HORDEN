@@ -26,25 +26,11 @@ const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "../../..");
 const KNOWN_UNCOVERED: Readonly<Record<string, string>> = {
   "R-1.3": "implemented; existing tests cite it outside their titles",
   "R-2.2": "implemented in src (arena bounds, placement); no test cites it",
-  "R-2.9": "not implemented as written: no Rapier capsule (deviation recorded in movement-system)",
-  "R-2.13": "owned by P2 T1: the top of every obstacle is standable by the player",
-  "R-3.15": "owned by P2 T1: a dash with no movement input goes along `aimYaw`",
-  "R-3.16": "owned by P2 T1: dash charges recharge on one chained timer",
-  "R-3.17": "owned by P2 T1: an airborne dash holds vertical velocity",
   "R-15.12":
     "owned by P2 T2 (no region or completion Essence in Survival) and T3 (boss tier Essence)",
-  "R-3.4": "not implemented: air control (no jump or airborne state)",
-  "R-3.5": "not implemented for the player: gravity applies to ballistic projectiles only",
-  "R-3.6":
-    "not implemented: jump (only an `it.fails` constant check names it, which the gate does not count)",
-  "R-3.7": "not implemented: variable jump height",
-  "R-3.8": "not implemented: dash (only the i-frame constant exists)",
-  "R-3.9": "not implemented: dash charges",
   "R-3.11": "not implemented: stun and knockback resistance",
   "R-3.12": "not implemented: knockback model (an ability content field only)",
   "R-3.13": "holds by absence (no cast roots or slows movement); no test names it",
-  "R-3.14":
-    "partly implemented: read input, move, clamp, snap; stun/freeze gating, dash and gravity absent",
   "R-4.1": "render camera constants; no unit test names the rig (browser evidence owns it)",
   "R-4.3": "not implemented: camera collision push-in",
   "R-4.5": "not implemented: screen shake",
