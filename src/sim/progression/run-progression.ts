@@ -411,6 +411,7 @@ export function spawnXpOrbs(
       return;
     }
     orb.value = value;
+    orb.healAmount = 0;
     orb.magnetState = "idle";
     orb.x = x;
     orb.y = 0;
@@ -420,19 +421,49 @@ export function spawnXpOrbs(
 }
 
 /**
+ * `R-9.3`/`R-19.7` — create one heal globe at (`x`,`z`) that restores `healAmount` HP
+ * on collection. It is a slot of the orb pool with `value` 0, so it counts against
+ * the pool's capacity and an exhausted pool drops it (`R-18.17`).
+ */
+export function spawnHealGlobe(
+  run: RunProgression,
+  healAmount: number,
+  x: number,
+  z: number,
+): void {
+  const orbPool = run.orbPool;
+  const orb = orbPool.pool.acquire();
+  if (orb === null) {
+    orbPool.droppedAtCapacity += 1;
+    return;
+  }
+  orb.value = 0;
+  orb.healAmount = healAmount;
+  orb.magnetState = "idle";
+  orb.x = x;
+  orb.y = 0;
+  orb.z = z;
+  run.orbs.push(orb);
+}
+
+/**
  * `R-9.4`/`R-9.7` — advance one tick of orb movement and collection (`05` §2.3,
  * §2.4). Each orb is visited in **ascending list index** (`R-2.11`); the magnet
  * is evaluated before the collection test (`R-9.4`); collected orbs are removed
  * and their values summed into **one** award for the tick (`05` §2.4 step 4), so
  * a multi-orb tick crosses at most the thresholds the summed XP warrants.
+ *
+ * Returns the HP the tick's collected heal globes restore (`R-9.3`), summed, for the
+ * caller to apply through `healPlayer` (`R-7.10`); `0` when none was collected.
  */
 export function stepOrbCollection(
   run: RunProgression,
   pickupRadiusPct: number,
   dt: number,
   emit?: EmitEvent,
-): void {
+): number {
   let collectedXp = 0;
+  let collectedHeal = 0;
   let write = 0;
   const orbs = run.orbs;
   for (let i = 0; i < orbs.length; i += 1) {
@@ -440,6 +471,7 @@ export function stepOrbCollection(
     const collected = stepOrbMagnetAndPickup(orb, run.playerX, run.playerZ, pickupRadiusPct, dt);
     if (collected) {
       collectedXp += orb.value;
+      collectedHeal += orb.healAmount ?? 0;
       run.orbPool.pool.release(orb);
     } else {
       orbs[write] = orb;
@@ -449,4 +481,5 @@ export function stepOrbCollection(
   orbs.length = write;
 
   if (collectedXp > 0) awardXp(run, collectedXp, emit);
+  return collectedHeal;
 }

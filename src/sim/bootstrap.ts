@@ -521,7 +521,9 @@ export function bootstrapSim(deps: SimDeps): World {
     // The director state IS the accumulator: one field, one truth.
     // `R-1.3`'s mode comes from the run config, so a Survival run starts with
     // Survival's wave/elite cadence rather than Classic's.
-    budget: createSpawnDirectorState(config.mode, 0),
+    // `R-11.5`/`R-11.16`: the director reads the region index the stage machine owns;
+    // Classic starts in region 1, Survival has none (`R-1.12`).
+    budget: createSpawnDirectorState(config.mode, config.mode === "classic" ? 1 : 0),
     queues: { destroy: new DestroyQueue(), damage: new DamageQueue() },
     input: emptyInputFrame(),
     progression: createRunProgression(),

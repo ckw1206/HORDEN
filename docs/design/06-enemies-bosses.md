@@ -74,7 +74,7 @@ interface EnemyDef {
 
   // behaviour
   behaviours: BehaviourRef[];     // ordered module list, §3
-  attack: {                       // reference + overrides, §5
+  attack: null | {                // reference + overrides, §5; `null` = never attacks (R-19.7 treasure imp)
     windupS: number;              // R-11.10 for melee / R-12.6 for boss
     activeS?: number;
     recoveryS?: number;
@@ -83,7 +83,6 @@ interface EnemyDef {
     | { kind: "melee" }
     | { kind: "ranged"; projectile: AbilityDefId }  // resolved via R-5.8
     | { kind: "detonate"; fuseS: number; radius: number } // R-11.10 rush_detonate
-    | { kind: "none" }                                  // never attacks; `stats.damage` must be 0 (R-19.7 treasure imp)
   );
 
   // rewards / economy
@@ -152,7 +151,7 @@ The roster's display names are **demon** names (the look is `09` §10): every ar
 
 | id | displayName | tier | behaviours | attack | flags |
 |---|---|---|---|---|---|
-| `treasure_imp` | Gilded Imp | basic | `[flee_low_hp]` with the flee threshold at its maximum (R-19.7), so it flees at all times | `none` | `elitePromotable: false`, `directorEligible: false`, `countsTowardConcurrency: true`, `ccImmune: none` |
+| `treasure_imp` | Gilded Imp | basic | `[flee_low_hp]` with the flee threshold at its maximum (R-19.7), so it flees at all times | `null` (never attacks; `stats.damage` is 0) | `elitePromotable: false`, `directorEligible: false`, `countsTowardConcurrency: true`, `ccImmune: none` |
 
 - **Gilded Imp** — spawned only by the `treasure_imp` round event (R-19.7), never by the director; its stats are the R-19.7 record, scaled by `D` like any non-boss (R-11.6). It takes an `Enemy` row, so it counts toward `MAX_ENEMIES_ALIVE` (R-11.14). Its Essence reward is banked by the event, not by `RewardTag` (R-19.7).
 

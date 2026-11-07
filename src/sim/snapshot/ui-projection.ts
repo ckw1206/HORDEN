@@ -39,6 +39,7 @@ import type { EntityHandle } from "@/core/ids";
 import { NULL_HANDLE } from "@/core/ecs";
 import { TICKS_PER_SECOND } from "@/core/time";
 import { SLOTS_ACTIVE_MAX } from "@/content/abilities";
+import { ROUND_EVENT_DEFS } from "@/content/events";
 import type { Sim } from "../bootstrap";
 import type { AbilityInstance } from "../abilities";
 import type { BossStore } from "../boss";
@@ -70,10 +71,6 @@ interface Scratch {
   readonly choice: ChoiceBlock;
   readonly round: RoundBlock;
   readonly roundEvent: RoundEventBlock;
-  /** The active event's id the duration below belongs to; `""` while none is active. */
-  eventSeen: string;
-  /** The most ticks the active event has shown left: its duration, seen at its start. */
-  eventTicksMax: number;
 }
 
 const SCRATCH = new WeakMap<object, Scratch>();
@@ -111,8 +108,6 @@ function scratchFor(out: UiProjection): Scratch {
       choice: { source: "level", level: 1, candidates: [], rerolls: 0, banishes: 0 },
       round: { index: 0 },
       roundEvent: { id: "", remainingS: 0, durationS: 0 },
-      eventSeen: "",
-      eventTicksMax: 0,
     };
     SCRATCH.set(out, scratch);
   }
@@ -163,11 +158,9 @@ export function publishUiProjection(sim: Sim, out: UiProjection): void {
   // FSM to `LU_APPLY` at once, which closes it.
   if (run.levelUpState === "LU_PRESENT" && world.run.phase === "LEVEL_UP") {
     const choice = scratch.choice;
-    // R-19.10: the round-end choice opens once the XP queue has drained, so a
-    // pending round choice with nothing queued ahead of it is what the open
-    // offer is; any other open offer is an XP level-up.
-    const roundOffer = world.round.pendingRoundChoice && run.pendingLevelCount === 0;
-    choice.source = roundOffer ? "round" : "level";
+    // R-19.10: the source is the one the offer was retained with, not inferred.
+    const roundOffer = run.openOfferSource === "round";
+    choice.source = run.openOfferSource;
     if (roundOffer) choice.roundIndex = world.round.roundIndex;
     else delete choice.roundIndex;
     choice.level = run.level; // matches `LevelUpOffered.level` (02 §8.2)
@@ -180,11 +173,19 @@ export function publishUiProjection(sim: Sim, out: UiProjection): void {
   }
 }
 
+/** The `durationS` of the event record `id` (`R-19.7`), or `0` for an unknown id. */
+function eventDurationS(id: string): number {
+  for (let i = 0; i < ROUND_EVENT_DEFS.length; i += 1) {
+    const def = ROUND_EVENT_DEFS[i]!;
+    if (def.id === id) return def.durationS;
+  }
+  return 0;
+}
+
 /**
  * `R-19.1`, `R-19.7` — the round index and the active event. `round` stays absent
- * until the first round starts. The event's duration is not on `world.round`
- * (only the ticks left are), so it is the most ticks the event has shown left:
- * the sim publishes every tick, so that is its length from its first tick.
+ * until the first round starts. The event's duration is its record's `durationS`
+ * (`ROUND_EVENT_DEFS`), which `world.round` does not copy.
  */
 function fillRound(round: Sim["world"]["round"], out: UiProjection, scratch: Scratch): void {
   if (round.roundIndex <= 0) {
@@ -194,18 +195,12 @@ function fillRound(round: Sim["world"]["round"], out: UiProjection, scratch: Scr
   const block = scratch.round;
   block.index = round.roundIndex;
   if (round.eventId === null) {
-    scratch.eventSeen = "";
-    scratch.eventTicksMax = 0;
     delete block.event;
   } else {
-    if (scratch.eventSeen !== round.eventId || round.eventTicksRemaining > scratch.eventTicksMax) {
-      scratch.eventSeen = round.eventId;
-      scratch.eventTicksMax = round.eventTicksRemaining;
-    }
     const event = scratch.roundEvent;
     event.id = round.eventId;
     event.remainingS = ticksToSeconds(round.eventTicksRemaining);
-    event.durationS = ticksToSeconds(scratch.eventTicksMax);
+    event.durationS = eventDurationS(round.eventId);
     block.event = event;
   }
   out.round = block;

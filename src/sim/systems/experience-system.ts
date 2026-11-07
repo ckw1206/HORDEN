@@ -43,7 +43,8 @@ import type { Sim } from "../bootstrap";
 import { phaseMask, type SystemDef } from "./system-def";
 import { ensureProgression } from "../progression/world-progression";
 import { stepOrbCollection } from "../progression/run-progression";
-import { derivedStatBlock } from "../progression/derived-stats";
+import { derivedStatBlock, runHealingEffectiveness } from "../progression/derived-stats";
+import { healPlayer } from "../player";
 
 /** One fixed step, in seconds (`02` §3.1: the timestep is `1 / TICKS_PER_SECOND`). */
 const DT_SECONDS = 1 / TICKS_PER_SECOND;
@@ -68,6 +69,10 @@ export const ExperienceSystem: SystemDef = {
     // literal it returns. It is reached per tick only when an orb exists.
     if (run.orbs.length === 0) return;
     const pickupRadiusPct = derivedStatBlock(run).pickupRadiusPct;
-    stepOrbCollection(run, pickupRadiusPct, DT_SECONDS, (event) => sim.events.emit(event));
+    const healed = stepOrbCollection(run, pickupRadiusPct, DT_SECONDS, (event) =>
+      sim.events.emit(event),
+    );
+    // `R-9.3`/`R-7.10`: a collected heal globe restores HP, scaled by `healingEffectiveness`.
+    if (healed > 0) healPlayer(sim.world, healed, runHealingEffectiveness(run));
   },
 };

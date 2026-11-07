@@ -154,7 +154,7 @@ function stepContext(sim: Sim): ProjectileStepContext {
       if (projectile.ownerFaction === "player") {
         const run = sim.world.progression;
         instance.flatAdds = runDamageFlat(run);
-        instance.pctPool = runDamagePctPool(run);
+        instance.pctPool = runDamagePctPool(run, sim.world.round.buffDamagePct);
         instance.critChance = runCritChance(run);
         instance.critMultiplier = runCritMultiplier(run);
       }
@@ -267,7 +267,7 @@ function archetypeCapsuleRadius(archetypeId: number): number {
 /** `R-11.2`'s capsule radius per catalogue index, in `ENEMY_DEFS` order. */
 const ARCHETYPE_CAPSULE_RADII: readonly number[] = ENEMY_DEFS.map((def) => {
   const stat = ARCHETYPE_STATS.get(def.id);
-  return stat?.capsule.radius ?? PROJECTILE_PROBE_RADIUS_M;
+  return stat?.capsule.radius ?? def.stats.capsule.radius;
 });
 
 /**

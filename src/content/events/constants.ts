@@ -16,7 +16,6 @@ export const BLESSING_REGEN_PER_S = 2.0;
 export const EVENT_TREASURE_WEIGHT = 25;
 export const EVENT_TREASURE_MIN_ROUND = 2;
 export const EVENT_TREASURE_DURATION_S = 20;
-export const TREASURE_IMP_ESSENCE = 25;
 
 /** Demon Surge (R-19.7). */
 export const EVENT_SURGE_WEIGHT = 25;

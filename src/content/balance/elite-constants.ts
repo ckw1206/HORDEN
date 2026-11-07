@@ -70,3 +70,9 @@ export const ELITE_TYPE_IDS = ["elite_alpha", "elite_stormshell"] as const;
 
 /** The `R-11.20` elite type id union, derived from the walk-order array. */
 export type EliteTypeId = (typeof ELITE_TYPE_IDS)[number];
+
+/**
+ * `R-9.3` — the HP a heal globe restores on pickup, before `healingEffectiveness`
+ * (`R-7.10`). The Star Fall event's heal globe (`R-19.7`) is the same pickup.
+ */
+export const ELITE_HEAL_AMOUNT = 15;

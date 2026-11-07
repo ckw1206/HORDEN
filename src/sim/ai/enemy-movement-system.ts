@@ -264,6 +264,7 @@ function thinkEnemy(
       // `06` §3.1: MVP always true unless in an obstacle shadow. There is no
       // obstacle-shadow model at M4, and inventing one would be scope the
       // milestone does not ask for, so this is the honest `true`.
+      selfHealthFraction: healthFractionOf(world, record.handle),
       hasLineOfSight: true,
       attackCooldownRemainingTicks: record.cooldownTicksLeft,
       aggroState: record.aggro,
@@ -506,6 +507,14 @@ function isEntityActive(health: HealthView, handle: EntityHandle, tick: number):
   // No health record: nothing declares it inactive, so it is active.
   if (record === undefined) return true;
   return isActive(record as never, tick);
+}
+
+/** `health / maxHealth` of an entity, or `1` when it has no `Health` row. */
+function healthFractionOf(world: object, handle: EntityHandle): number {
+  const record = healthStoreOf(world)?.peek(handle) as
+    { health: number; maxHealth: number } | undefined;
+  if (record === undefined || record.maxHealth <= 0) return 1;
+  return record.health / record.maxHealth;
 }
 
 /** The player's position, or the origin when the world has no player. */

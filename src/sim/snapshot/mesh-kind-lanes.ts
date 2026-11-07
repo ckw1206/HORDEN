@@ -80,6 +80,9 @@ export const LANE_FOR_PROJECTILE: MeshKindId = MESH_KIND.UNSPECIFIED_OR_PROJECTI
 /** XP orbs live in the run's orb list, not the entity table (`R-9.2`). */
 export const LANE_FOR_ORB: MeshKindId = MESH_KIND.XP_ORB;
 
+/** Heal globes share the orb list and are drawn in their own lane (`16` §12.1, `R-9.3`). */
+export const LANE_FOR_HEAL_GLOBE: MeshKindId = MESH_KIND.HEAL_GLOBE;
+
 interface HasRow {
   has?(index: number): boolean;
 }

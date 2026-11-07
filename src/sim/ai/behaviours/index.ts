@@ -16,6 +16,7 @@ export type { BehaviourRefIssue, BehaviourRegistry } from "./registry";
 export { makePursueMelee } from "./pursue-melee";
 export { makeKiteRanged } from "./kite-ranged";
 export { makeRushDetonate } from "./rush-detonate";
+export { makeFleeLowHp } from "./flee-low-hp";
 
 export { ZERO_INTENT } from "./behaviour";
 export type {

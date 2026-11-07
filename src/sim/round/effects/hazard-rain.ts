@@ -23,14 +23,14 @@
  * **End.** A telegraph still in flight is released with no damage and no pickups.
  */
 
-import { SPAWN_PLACEMENT_MAX_TRIES } from "@/content/balance";
+import { ELITE_HEAL_AMOUNT, SPAWN_PLACEMENT_MAX_TRIES } from "@/content/balance";
 import { idx } from "@/core/ecs";
 import type { EntityHandle } from "@/core/ids";
 import { secondsToTicks } from "@/core/time";
 import type { Sim } from "../../bootstrap";
 import { createDamageInstance, type HealthStore, type TransformStore } from "../../combat";
 import { isDying } from "../../combat";
-import { spawnXpOrbs } from "../../progression";
+import { spawnHealGlobe, spawnXpOrbs } from "../../progression";
 import { withinBounds } from "../../spawn";
 import { numberParam, type RoundEffectContext, type RoundEventEffect } from "./effect";
 
@@ -175,12 +175,11 @@ function impact(ctx: RoundEffectContext): void {
       x,
       z,
     );
-    // R-19.7's heal-globe roll. No heal-globe pickup exists in the tree to create on
-    // success, so the draw is made to keep the stream position the rule fixes and
-    // nothing more happens; a certain chance passes and an impossible one fails
-    // without a draw (R-9.3's gate).
+    // R-19.7's heal-globe roll: a success leaves a heal globe at the impact point. A
+    // certain chance passes and an impossible one fails without a draw (R-9.3's gate).
     const chance = numberParam(def, "healGlobeChance");
-    if (chance < 1 && chance > 0) world.rng.STREAM_EVENT.nextFloat();
+    const roll = chance >= 1 || (chance > 0 && world.rng.STREAM_EVENT.nextFloat() < chance);
+    if (roll) spawnHealGlobe(world.progression, ELITE_HEAL_AMOUNT, x, z);
   }
   releaseTelegraph(sim);
 }

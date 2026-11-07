@@ -9,18 +9,10 @@
  * `Enemy` row, so it counts toward `MAX_ENEMIES_ALIVE` (`R-11.14`). Its Essence
  * is banked by the event, not by the reward step (`R-19.7`).
  *
- * **Not in `ENEMY_DEFS` yet.** The record is authored and exported, but the
- * catalogue does not list it until the `flee_low_hp` behaviour module exists:
- * listing it earlier would make `R-18.16`'s load check fail by name, and the
- * module is a change to `sim/ai/behaviours` and to the behaviour vocabulary in
- * `content/keys`, which this record does not own. The key below is cast for the
- * same reason; it joins `EnemyBehaviourId` when the module lands (`06` §3.5).
- *
- * "Never attacks" is `attack: null` (the record's existing form for it): the
- * attack system skips a null attack, and `stats.damage` is `0`.
+ * "Never attacks" is `attack: null`: the attack system skips a null attack, and
+ * `stats.damage` is `0`.
  */
 
-import type { EnemyBehaviourId } from "@/content/keys";
 import type { EnemyDef } from "./types";
 import {
   TREASURE_IMP_HEIGHT_M,
@@ -54,7 +46,7 @@ export const treasureImp: EnemyDef = {
   },
 
   // `R-19.7`: the flee threshold is at its maximum, so it flees at all times.
-  behaviours: [{ key: "flee_low_hp" as EnemyBehaviourId, params: { fleeThreshold: 1 } }],
+  behaviours: [{ key: "flee_low_hp", params: { fleeHpFrac: 1 } }],
 
   attack: null,
 

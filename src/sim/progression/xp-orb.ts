@@ -36,8 +36,14 @@ export type MagnetState = "idle" | "pulled";
  * writes it, onto a pooled object ({@link resetOrb}).
  */
 export interface OrbState {
-  /** XP awarded on collection (`R-9.1`), fixed at spawn. */
+  /** XP awarded on collection (`R-9.1`), fixed at spawn; `0` for a heal globe. */
   value: number;
+  /**
+   * HP restored on collection (`R-9.3`), before `healingEffectiveness`; `0` for an XP
+   * orb; absent reads as `0`. A heal globe shares the orb pool and the collection
+   * test (`16` §4.6).
+   */
+  healAmount?: number;
   /** `R-9.4` — pulled or idle. */
   magnetState: MagnetState;
   /** Orb centre, metres (XZ is the collection plane, `R-9.2`). */
@@ -48,7 +54,7 @@ export interface OrbState {
 
 /** Build one orb slot for the run's orb pool. Called only at pool construction. */
 export function createOrb(): OrbState {
-  return { value: 0, magnetState: "idle", x: 0, y: 0, z: 0 };
+  return { value: 0, healAmount: 0, magnetState: "idle", x: 0, y: 0, z: 0 };
 }
 
 /**
@@ -57,6 +63,7 @@ export function createOrb(): OrbState {
  */
 export function resetOrb(orb: OrbState): void {
   orb.value = 0;
+  orb.healAmount = 0;
   orb.magnetState = "idle";
   orb.x = 0;
   orb.y = 0;

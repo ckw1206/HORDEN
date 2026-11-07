@@ -57,16 +57,20 @@ export const APPLIED_COUNT_FOLD = recordFoldFor<AppliedUpgradeCount>()(["id", "c
 });
 
 /**
- * The `OrbState` fold (`R-9.2`): `value`, `magnetState`, `x`, `y`, `z`, in that
+ * The `OrbState` fold (`R-9.2`): `value`, `healAmount`, `magnetState`, `x`, `y`, `z`, in that
  * declared order. The orb list decides the next tick's collection.
  */
-export const ORB_FOLD = recordFoldFor<OrbState>()(["value", "magnetState", "x", "y", "z"], {
-  value: { hashed: true, read: (orb: OrbState) => orb.value },
-  magnetState: { hashed: true, read: (orb: OrbState) => orb.magnetState },
-  x: { hashed: true, read: (orb: OrbState) => orb.x },
-  y: { hashed: true, read: (orb: OrbState) => orb.y },
-  z: { hashed: true, read: (orb: OrbState) => orb.z },
-});
+export const ORB_FOLD = recordFoldFor<OrbState>()(
+  ["value", "healAmount", "magnetState", "x", "y", "z"],
+  {
+    value: { hashed: true, read: (orb: OrbState) => orb.value },
+    healAmount: { hashed: true, read: (orb: OrbState) => orb.healAmount ?? 0 },
+    magnetState: { hashed: true, read: (orb: OrbState) => orb.magnetState },
+    x: { hashed: true, read: (orb: OrbState) => orb.x },
+    y: { hashed: true, read: (orb: OrbState) => orb.y },
+    z: { hashed: true, read: (orb: OrbState) => orb.z },
+  },
+);
 
 /**
  * The `AbilityInstance` fold (`04` §12, `R-16.5` step 4b): the `AbilityDef` id,
