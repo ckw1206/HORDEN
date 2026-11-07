@@ -77,10 +77,17 @@
  */
 
 import type { Sim } from "../bootstrap";
-import { buildRunResult, progressionFor } from "../progression";
+import {
+  buildRunResult,
+  finalizeRunEssence,
+  progressionFor,
+  runOutcomeFor,
+  unlocksEarnedFor,
+} from "../progression";
 import {
   createTerminationScratch,
   endRunManually,
+  finishRunVictory,
   playerDeathTick,
   playerIsDead,
   stepRunTermination,
@@ -100,14 +107,30 @@ import { phaseMask, type SystemDef } from "./system-def";
 const buildResult: RunResultBuilder<ReturnType<typeof buildRunResult>> = (world, abandoned) => {
   const typed = world as Sim["world"];
   const run = progressionFor(typed);
-  // `R-9.1`/`R-12.13`: the run's own tally, counted on the reward path.
+  // `R-15.3`/`R-15.6`/`R-15.10`: the end-of-run Essence is banked before the
+  // payload reads the ledger, once.
+  finalizeRunEssence(typed, abandoned);
+  const outcome = runOutcomeFor(typed.run.outcome, abandoned);
+  // `R-9.1`/`R-12.13`: the run's own tallies, counted on the reward and damage paths.
   return buildRunResult({
     world: typed,
     abandoned,
     killsByTier: run.killsByTier,
     bossesDefeated: run.bossesDefeated,
+    damageDealt: run.damageDealt,
+    damageTaken: run.damageTaken,
+    unlocksEarned:
+      outcome === null ? [] : unlocksEarnedFor(run.killsByTier, typed.stage.mode, outcome),
   });
 };
+
+/**
+ * `R-1.11(a)` — end a won run: `RunEnded` and the payload, once. Called by
+ * `StageSystem` on the tick it records the victory.
+ */
+export function endRunAsVictory(sim: Sim): void {
+  finishRunVictory(sim, sim.terminationScratch, buildResult);
+}
 
 /** Order key for `RunTerminationSystem`. Provenance in the file header. */
 export const RUN_TERMINATION_SYSTEM_ORDER = 1500;

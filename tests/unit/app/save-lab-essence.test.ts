@@ -22,7 +22,10 @@ describe("R-9.3 the save-lab runs bank their kills' Essence", () => {
       expect(due.allDropsCertain, "an uncertain essenceDropChance has no derivable value").toBe(
         true,
       );
-      expect(driveSaveLabRun(key).result.essenceEarned).toBe(due.essence);
+      const { result } = driveSaveLabRun(key);
+      // The lab runs are Survival: the scoreboard Essence (`R-15.6`) is paid at the
+      // run's end on top of the kills' Essence, abandoned runs included (`R-15.10`).
+      expect(result.essenceEarned).toBe(due.essence + Math.floor(result.score / 100));
     });
   }
 

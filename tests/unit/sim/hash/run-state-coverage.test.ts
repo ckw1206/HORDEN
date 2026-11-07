@@ -148,6 +148,12 @@ const RUN_PROGRESSION_MUTATIONS: Readonly<Record<string, (run: RunProgression) =
   essenceEarned: (run) => {
     run.essenceEarned += 1;
   },
+  essenceLedger: (run) => {
+    run.essenceLedger[0] = (run.essenceLedger[0] ?? 0) + 1;
+  },
+  essenceSettled: (run) => {
+    run.essenceSettled = !run.essenceSettled;
+  },
   orbs: (run) => {
     run.orbs.push({ value: 1, magnetState: "idle", x: 1, y: 0, z: 0 });
   },

@@ -10,6 +10,18 @@
 
 export { XP_CURVE, xpToNext } from "./xp-curve";
 export {
+  ESSENCE_RUN_COMPLETE_PER_REGION,
+  ESSENCE_SOURCES,
+  SURVIVAL_ESSENCE_DIVISOR,
+  attributeEssence,
+  bankEssence,
+  createEssenceLedger,
+  essenceFor,
+  essenceLedgerTotal,
+  settleRunEssence,
+} from "./essence-ledger";
+export type { EssenceBank, EssenceSettleInput, EssenceSource } from "./essence-ledger";
+export {
   awardXp,
   clearOffer,
   createRunProgression,
@@ -67,7 +79,10 @@ export {
   RULEBOOK_OUTCOME,
   RUN_OUTCOMES,
   buildRunResult,
+  finalizeRunEssence,
+  regionsClearedFor,
   runOutcomeFor,
+  unlocksEarnedFor,
 } from "./run-result";
 export type {
   BuildRunResultInput,

@@ -31,8 +31,6 @@ const KNOWN_UNCOVERED: Readonly<Record<string, string>> = {
   "R-3.15": "owned by P2 T1: a dash with no movement input goes along `aimYaw`",
   "R-3.16": "owned by P2 T1: dash charges recharge on one chained timer",
   "R-3.17": "owned by P2 T1: an airborne dash holds vertical velocity",
-  "R-15.12":
-    "owned by P2 T2 (no region or completion Essence in Survival) and T3 (boss tier Essence)",
   "R-3.4": "not implemented: air control (no jump or airborne state)",
   "R-3.5": "not implemented for the player: gravity applies to ballistic projectiles only",
   "R-3.6":
@@ -55,8 +53,6 @@ const KNOWN_UNCOVERED: Readonly<Record<string, string>> = {
   "R-13.7": "enforced under R-1.10 (region-clear award); no test names R-13.7",
   "R-14.7": "implemented (aim direction); existing tests cite it outside their titles",
   "R-15.2": "tier Essence is content data (enemies/tier-values); no test names it",
-  "R-15.3": "partly implemented: region-clear awards only; no run-completion ledger yet",
-  "R-15.6": "not implemented: Survival Essence award",
   "R-15.8": "creature stat schema; existing tests cite it outside their titles",
   "R-15.9": "not implemented: no meta multiplier cap in src",
   "R-18.2":

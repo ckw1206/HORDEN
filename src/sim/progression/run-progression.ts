@@ -29,6 +29,7 @@ import type { StatModifier } from "@/sim/combat";
 import { PLAYER_LEVEL_CAP, XP_ORB_VALUE_TO_ESSENCE } from "./constants";
 import { Pool, POOL_CAPACITIES } from "@/sim/ecs/pools";
 import { xpToNext } from "./xp-curve";
+import { bankEssence, createEssenceLedger } from "./essence-ledger";
 import {
   createOrb,
   dropCountFor,
@@ -169,6 +170,10 @@ export interface RunProgression {
   banishesRemaining: number;
   /** `R-15.4` — Essence banked this run (kill Essence, cap conversions, skips). */
   essenceEarned: number;
+  /** `R-15.4` — `essenceEarned` split by source, one slot per `ESSENCE_SOURCES` (`essence-ledger`). */
+  essenceLedger: number[];
+  /** `R-15.4` — set once the run-end awards are banked; freezes the ledger. */
+  essenceSettled: boolean;
   /** The live XP orbs (`R-9.2`); removed on collection. */
   orbs: OrbState[];
   /** The reusable storage `orbs` draws from; not gameplay state ({@link OrbPool}). */
@@ -206,6 +211,10 @@ export interface RunProgression {
   killsByTier: Record<EnemyTier, number>;
   /** `R-12.13` — bosses defeated this run (`recordBossDefeated`); feeds `RunResult.bossesDefeated`. */
   bossesDefeated: number;
+  /** Σ `DamageDealt.amount` against enemies this run (`R-6.12`); feeds `RunResult.damageDealt`. */
+  damageDealt: number;
+  /** Σ `DamageDealt.amount` against the player this run (`R-6.12`); feeds `RunResult.damageTaken`. */
+  damageTaken: number;
 }
 
 /** A zero-filled `R-9.1` per-tier tally: every tier present, none counted. */
@@ -252,6 +261,8 @@ export function createRunProgression(): RunProgression {
     rerollsRemaining: 0,
     banishesRemaining: 0,
     essenceEarned: 0,
+    essenceLedger: createEssenceLedger(),
+    essenceSettled: false,
     orbs: [],
     orbPool: createOrbPool(),
     playerX: 0,
@@ -263,6 +274,8 @@ export function createRunProgression(): RunProgression {
     playerGrounded: true,
     killsByTier: createKillTally(),
     bossesDefeated: 0,
+    damageDealt: 0,
+    damageTaken: 0,
   };
 }
 
@@ -282,7 +295,7 @@ export function awardXp(run: RunProgression, amount: number, emit?: EmitEvent): 
   if (run.level >= PLAYER_LEVEL_CAP) {
     // R-9.6: at the cap XP still counts, as Essence; no threshold is crossed.
     const converted = amount * XP_ORB_VALUE_TO_ESSENCE;
-    run.essenceEarned += converted;
+    bankEssence(run, "xpCap", converted);
     emitXpAwarded(amount, converted, emit);
     return;
   }
@@ -303,7 +316,7 @@ export function awardXp(run: RunProgression, amount: number, emit?: EmitEvent): 
   let converted = 0;
   if (run.level >= PLAYER_LEVEL_CAP && run.xpTotal > 0) {
     converted = run.xpTotal * XP_ORB_VALUE_TO_ESSENCE;
-    run.essenceEarned += converted;
+    bankEssence(run, "xpCap", converted);
     run.xpTotal = 0;
   }
 
