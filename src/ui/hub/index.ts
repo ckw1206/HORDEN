@@ -1,3 +1,11 @@
-// `src/ui/hub` module barrel. Re-exports only, by name, never `export *` (`10` §4.1). Empty until the
-// module lands; the task that builds it fills this file and no other task edits it.
-export {};
+// `src/ui/hub` module barrel. Re-exports only, by name, never `export *` (`10` §4.1).
+export { MainMenu, MainMenuView, SettingsScreen } from "./main-menu";
+export type { MainMenuViewProps, SettingsScreenProps } from "./main-menu";
+export { CharacterSelectView } from "./character-select";
+export type { CharacterSelectViewProps } from "./character-select";
+export { ModeRegionSelectView } from "./mode-region-select";
+export type { ModeRegionSelectViewProps } from "./mode-region-select";
+export { buildCreatureCards, regionNames, unlockRequirementText } from "./hub-view";
+export type { AbilityRowView, CreatureCardView } from "./hub-view";
+export { HUB_CSS } from "./hub-css";
+export { DIFFICULTY_CHOICES, HUB_STRINGS, MODE_CHOICES, UNLOCK_TEXT } from "./hub-strings";
