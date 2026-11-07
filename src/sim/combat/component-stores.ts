@@ -49,6 +49,9 @@ import { TargetStore } from "./target-store";
 // `sim/spawn`'s drain and `sim/player/player-entity`, both of which read the store
 // through `world.stores.byName` rather than through this module.
 import { TransformStore } from "./transform-store";
+// The `Velocity` store `02` §4.4 declares and §7.4.1 marks `=hashed`; the enemy
+// movement system carries each enemy's velocity across ticks through it.
+import { VelocityStore } from "./velocity-store";
 import { idx, type EntityHandle } from "@/core/ecs";
 import type { StoreRelease } from "../ecs/entity";
 import type { HashStoreName } from "../hash/store-order";
@@ -97,6 +100,10 @@ export const M2_STORE_KEYING = {
   // `Player`: a recycled slot must not inherit the dead entity's position, or the
   // AI steers and the `R-16.5` fold hashes a creature that is not there.
   Transform: "entity-index",
+  // The `Velocity` store `02` §4.4 declares and §7.4.1 marks `=hashed`.
+  // Entity-index keyed: a recycled slot must not inherit the dead enemy's carried
+  // velocity, or the next occupant would start its first tick already moving.
+  Velocity: "entity-index",
   // M7: the `Target` store `02` §4.4 declares and §7.4.1 marks `=hashed`
   // (`targetHandle`, `lockedAt`). Keyed by the **requester's** slot, so a recycled
   // slot must not inherit a stale target — otherwise an ability fires at whatever
@@ -227,6 +234,15 @@ export const PER_ENTITY_STORES: readonly PerEntityStore[] = [
     },
   },
   {
+    // The `Velocity` row is entity-index keyed, so a recycled slot would inherit the
+    // dead enemy's carried velocity. Reached in a live run for the same reason
+    // `Transform` is: every enemy death frees a slot the next spawn recycles.
+    name: "Velocity",
+    remove: (host, handle) => {
+      (host.stores.byName.get("Velocity") as VelocityStore | undefined)?.remove(idx(handle));
+    },
+  },
+  {
     // M7: the `Target` row is keyed by the *requester's* slot, so a recycled slot
     // would inherit a stale `targetHandle` and an ability would fire at whatever now
     // occupies that index — or at a handle whose generation has moved on (`R-16.7`).
@@ -303,5 +319,10 @@ export function createM2ComponentStores(): Map<string, unknown> {
     // writers; the fold covers the position and rotation that drive movement,
     // collision and targeting on future ticks (`02` §7.4.1's `=hashed` reason).
     ["Transform", new TransformStore()],
+    // The `Velocity` store: declared `=hashed` and named in `HASH_STORE_ORDER`.
+    // `sim/ai/enemy-movement-system` writes it every tick and the spawn drain
+    // creates each enemy's row; the fold covers the carried velocity the next tick
+    // integrates into `Transform` (`02` §7.4.1).
+    ["Velocity", new VelocityStore()],
   ]);
 }

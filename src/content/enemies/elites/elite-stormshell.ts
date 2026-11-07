@@ -83,6 +83,9 @@ const STORMSHELL_STATS: Partial<EnemyStats> = {
 export const eliteStormshell: EliteDef = {
   id: "elite_stormshell" as EliteDef["id"],
   displayName: "Thunderhorn",
+  // `06` §2.3: the fixed elite reuses `pursue_melee`; the tank archetype is the
+  // size class its absolute stats are authored against.
+  baseArchetypeId: "tank_bulwark" as EliteDef["baseArchetypeId"],
   tier: "elite",
   promotionOnly: false,
   // A fixed elite's stats come from `baseStatOverride`, not from this factor;

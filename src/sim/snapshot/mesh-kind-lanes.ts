@@ -23,6 +23,7 @@
 import { idx, type EntityHandle } from "@/core/ecs";
 import { MESH_KIND, type MeshKindId } from "@/core/contracts";
 import type { AbilitySlots } from "../abilities/slots";
+import { eliteDefForArchetypeCode } from "../combat";
 import { enemyDefForArchetypeCode } from "../spawn";
 
 /** An unknown model id gets the unspecified lane (`16` §12.1, lane 0). */
@@ -138,5 +139,8 @@ export function laneForEntity(
   }
   const code = (stores.get("Enemy") as EnemyArchetypeColumn | undefined)?.archetypeCodeAt?.(index);
   if (code === undefined) return UNKNOWN_LANE;
-  return laneFrom(LANE_BY_ENEMY_ID, enemyDefForArchetypeCode(code)?.id, UNKNOWN_LANE);
+  // An elite rides in the same column as a composite code (`sim/combat/elite-codes`)
+  // and is drawn with its own record's lane, not its base archetype's.
+  const id = eliteDefForArchetypeCode(code)?.id ?? enemyDefForArchetypeCode(code)?.id;
+  return laneFrom(LANE_BY_ENEMY_ID, id, UNKNOWN_LANE);
 }

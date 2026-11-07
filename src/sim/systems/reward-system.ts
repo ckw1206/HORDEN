@@ -36,7 +36,15 @@
 import { STREAM_SIM } from "@/core/rng";
 import { idx, type EntityHandle } from "@/core/ecs";
 import type { Sim, World } from "../bootstrap";
-import { HealthStore, isDying, type HealthRecord, type TransformStore } from "../combat";
+import { tierEssenceValue } from "@/content/enemies";
+import {
+  HealthStore,
+  baseArchetypeCode,
+  eliteDefForArchetypeCode,
+  isDying,
+  type HealthRecord,
+  type TransformStore,
+} from "../combat";
 import type { EnemyStore } from "../combat/enemy-store";
 import {
   createKillRewardClaim,
@@ -174,18 +182,22 @@ function visitDying(state: RewardState, handle: EntityHandle, record: HealthReco
 
   const code = state.enemies?.archetypeCodeAt(slot);
   if (code === undefined) return;
-  const def = enemyDefForArchetypeCode(code);
+  // An elite's column is a composite code (`sim/combat/elite-codes`): the drops come
+  // from its base archetype's record and the tier from the elite's own (`R-9.1`).
+  const def = enemyDefForArchetypeCode(baseArchetypeCode(code));
   if (def === undefined) return;
+  const elite = eliteDefForArchetypeCode(code);
   const position = state.transforms?.positionOf(slot);
   if (position === undefined) return;
 
   // `R-9.1`/`R-9.3`: every value is the dying enemy's own record's.
   const claim = state.claim;
-  claim.tier = def.tier;
+  const tier = elite === undefined ? def.tier : elite.tier;
+  claim.tier = tier;
   claim.xpOrbCount = def.drops.xpOrbCount;
-  claim.essenceValue = def.essenceValue;
+  claim.essenceValue = elite === undefined ? def.essenceValue : tierEssenceValue(tier);
   claim.essenceDropChance = def.drops.essenceDropChance;
-  claim.isElite = def.tier === "elite";
+  claim.isElite = tier === "elite";
   claim.lootTableId = def.drops.lootTableId;
   claim.x = position.x;
   claim.z = position.z;
@@ -196,7 +208,7 @@ function visitDying(state: RewardState, handle: EntityHandle, record: HealthReco
   // grants its rewards, so the tally and the granted XP cannot disagree. This
   // path only sees enemies in their `DYING` window, never a distance cull
   // (`R-7.9`), so every visit here is a kill.
-  recordKill(run, def.tier);
+  recordKill(run, tier);
 
   grantKillRewards(
     claim,

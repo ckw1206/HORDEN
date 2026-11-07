@@ -23,7 +23,7 @@
  * an omission.
  */
 
-import type { HealthRow, SummonRow, PlayerRow, TransformRow } from "@/sim/combat";
+import type { HealthRow, SummonRow, PlayerRow, TransformRow, VelocityRow } from "@/sim/combat";
 import { HASHED_FIELDS } from "./hashed-fields";
 
 /**
@@ -132,3 +132,13 @@ export const TRANSFORM_ROW_FULLY_CLASSIFIED: RowFullyClassified<
   TransformHashed,
   TransformExcluded
 > = true;
+
+type VelocityHashed = (typeof HASHED_FIELDS)["Velocity"][number];
+
+/**
+ * `Velocity`'s row is fully hashed: `02` §7.4.1 marks the whole store `=hashed`
+ * ("Integrated into `Transform` on the next tick"), so no exclusion is needed and
+ * a fifth column without classification is a compile error here.
+ */
+export const VELOCITY_ROW_FULLY_HASHED: RowFullyClassified<VelocityRow, VelocityHashed, never> =
+  true;
