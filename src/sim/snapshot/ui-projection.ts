@@ -26,9 +26,6 @@
  * invented:
  * - `objective` is `""`: no sim state holds objective text (`07` composes it in
  *   the UI; `08` Deferred item 3 is open).
- * - `choice.candidates` is `[]`: `LevelUpSystem` hands the generated offers to the
- *   `LevelUpOffered` event and keeps them nowhere, so the sim has nothing to read
- *   back (`R-9.9`).
  * - With no live `Player` row (after `R-7.6`'s despawn) `hp`, `hpMax` and `shield`
  *   are `0`.
  *
@@ -37,6 +34,7 @@
  */
 
 import type { UiProjection } from "@/core/contracts";
+import type { ChoiceCandidate } from "@/core/events";
 import type { EntityHandle } from "@/core/ids";
 import { NULL_HANDLE } from "@/core/ecs";
 import { TICKS_PER_SECOND } from "@/core/time";
@@ -153,13 +151,34 @@ export function publishUiProjection(sim: Sim, out: UiProjection): void {
   if (run.levelUpState === "LU_PRESENT" && world.run.phase === "LEVEL_UP") {
     const choice = scratch.choice;
     choice.level = run.level; // matches `LevelUpOffered.level` (02 §8.2)
-    choice.candidates.length = 0; // no sim source (module header)
+    copyOffer(run.openOffer, choice.candidates); // R-9.9
     choice.rerolls = run.rerollsRemaining; // R-9.10
     choice.banishes = run.banishesRemaining; // R-9.10
     out.choice = choice;
   } else {
     delete out.choice;
   }
+}
+
+/**
+ * `R-9.9` — copy the run's open offer into the projection's candidate list, in
+ * place: the candidate objects are reused (a grow allocates only the first time
+ * an offer is larger than any before), so a publish allocates nothing and the UI
+ * never holds a live sim object.
+ */
+function copyOffer(offer: readonly ChoiceCandidate[], into: ChoiceCandidate[]): void {
+  for (let i = 0; i < offer.length; i += 1) {
+    const source = offer[i]!;
+    let target = into[i];
+    if (target === undefined) {
+      target = { upgradeDefId: source.upgradeDefId, rarity: source.rarity, drawnIndex: 0 };
+      into[i] = target;
+    }
+    target.upgradeDefId = source.upgradeDefId;
+    target.rarity = source.rarity;
+    target.drawnIndex = source.drawnIndex;
+  }
+  into.length = offer.length;
 }
 
 /** `R-5.1`/`R-5.17` — the active slots in ascending index, and the ultimate. */
@@ -244,6 +263,8 @@ interface EdgeKey {
   bossPhase: number;
   /** `-1` when no level-up is open. */
   choiceLevel: number;
+  /** The open offer's upgrade ids, so a second offer at the same level is an edge. */
+  choiceIds: string[];
 }
 
 interface ThrottleState {
@@ -273,6 +294,7 @@ function throttleFor(sim: Sim): ThrottleState {
         abilityCount: 0,
         bossPhase: -1,
         choiceLevel: -1,
+        choiceIds: [],
       },
       published: false,
       lastTick: 0,
@@ -299,8 +321,18 @@ function edgeChanged(probe: UiProjection, last: EdgeKey): boolean {
     readyMask !== last.readyMask ||
     probe.activeAbilities.length !== last.abilityCount ||
     (probe.boss?.phase ?? -1) !== last.bossPhase ||
-    (probe.choice?.level ?? -1) !== last.choiceLevel
+    (probe.choice?.level ?? -1) !== last.choiceLevel ||
+    offerChanged(probe.choice?.candidates, last.choiceIds)
   );
+}
+
+function offerChanged(candidates: readonly ChoiceCandidate[] | undefined, ids: string[]): boolean {
+  const count = candidates?.length ?? 0;
+  if (count !== ids.length) return true;
+  for (let i = 0; i < count; i += 1) {
+    if (candidates![i]!.upgradeDefId !== ids[i]) return true;
+  }
+  return false;
 }
 
 function recordEdgeKey(probe: UiProjection, last: EdgeKey): void {
@@ -319,6 +351,10 @@ function recordEdgeKey(probe: UiProjection, last: EdgeKey): void {
   last.abilityCount = probe.activeAbilities.length;
   last.bossPhase = probe.boss?.phase ?? -1;
   last.choiceLevel = probe.choice?.level ?? -1;
+  const candidates = probe.choice?.candidates;
+  const count = candidates?.length ?? 0;
+  last.choiceIds.length = count;
+  for (let i = 0; i < count; i += 1) last.choiceIds[i] = candidates![i]!.upgradeDefId;
 }
 
 /**

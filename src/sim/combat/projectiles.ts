@@ -245,7 +245,7 @@ export class ProjectilePool {
    * the deterministic iteration order the update step relies on; no `Map`/`Set`
    * or key order is consulted (`R-16.4`).
    */
-  forEachLive(visitor: (projectile: Projectile) => void): void {
+  forEachLive(visitor: (projectile: Projectile, slotIndex: number) => void): void {
     this.pool.forEachLive(visitor);
   }
 }

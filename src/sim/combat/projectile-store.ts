@@ -167,7 +167,7 @@ export class ProjectileStore {
   }
 
   /** Visit live projectiles in ascending slot index (`R-2.11`). */
-  forEachLive(visitor: (projectile: Projectile) => void): void {
+  forEachLive(visitor: (projectile: Projectile, slotIndex: number) => void): void {
     this.pool.forEachLive(visitor);
   }
 }

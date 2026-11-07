@@ -11,9 +11,11 @@
 export { XP_CURVE, xpToNext } from "./xp-curve";
 export {
   awardXp,
+  clearOffer,
   createRunProgression,
   deliverLevelUpSelection,
   discardLevelUp,
+  retainOffer,
   spawnXpOrbs,
   stepOrbCollection,
 } from "./run-progression";
