@@ -413,7 +413,7 @@ test.describe("[P1] first playable, production build", () => {
     assertNoErrors(diagnostics);
   });
 
-  test("@P1 a Retry that cannot build its renderer shows the start-failure message", async ({
+  test("@P1 a Retry whose renderer cannot be built names the failure and returns to the live menu (08 §2.3, §8.5; 11 §8.3)", async ({
     page,
   }) => {
     test.setTimeout(420_000);
@@ -436,9 +436,14 @@ test.describe("[P1] first playable, production build", () => {
     });
     await page.getByTestId("results-restart").click();
 
-    const failure = page.getByTestId("start-failure");
+    // The shell names the failed build in its one-line notice strip: a dismissible line,
+    // not a modal (`08` §2.3, §8.5; 11 §8.3).
+    const failure = page.getByTestId("app-notice").filter({ hasText: /could not start/i });
     await expect(failure).toBeVisible();
-    await expect(failure).toHaveText(/could not start/i);
+    await expect(failure.getByRole("button", { name: "Dismiss" })).toBeVisible();
+    // The player is back on the live menu with its exits working while the line is still up.
+    await expect(page.getByTestId("main-menu")).toBeVisible();
+    await expect(page.getByTestId("menu-play")).toBeEnabled();
     // The dead run is gone: no results screen, HUD, canvas or game host is left behind.
     for (const id of ["results-screen", "hud", "run-ui"]) {
       await expect(page.getByTestId(id), id).toHaveCount(0);
