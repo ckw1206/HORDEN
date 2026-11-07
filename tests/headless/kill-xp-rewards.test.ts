@@ -64,8 +64,6 @@ interface Observed {
   awardedXp: number;
   /** XP the round events spawned as orbs (R-19.7 Star Fall shards), not kill drops (R-9.1). */
   eventXp: number;
-  /** XP lying on the ground when a region transition released the orbs (R-13.5, R-18.12). */
-  discardedXp: number;
   levelReached: number;
   /** Offer screens opened (level-up and round-end); the harness skips each one. */
   offersOpened: number;
@@ -84,19 +82,13 @@ function observe(h: SimHarness, ticks: number): Observed {
     expectedEssence: 0,
     awardedXp: 0,
     eventXp: 0,
-    discardedXp: 0,
     levelReached: 0,
     offersOpened: 0,
   };
   for (let t = 0; t < ticks; t += 1) {
     const orbsBefore = orbXp(h);
     const awardedBefore = out.awardedXp;
-    const regionBefore = h.sim.world.stage.regionIndex;
     h.step(1);
-    // A portal entry releases the uncollected orbs (R-13.5): that XP is neither awarded nor on
-    // the ground afterwards, so it is counted on its own.
-    const entered = h.sim.world.stage.regionIndex !== regionBefore;
-    if (entered) out.discardedXp += orbsBefore;
     const events: GameEvent[] = h.drainEvents();
     const killThisTick = events.some((e) => e.kind === "EntityDied");
     for (const e of events) {
@@ -129,7 +121,7 @@ function observe(h: SimHarness, ticks: number): Observed {
     }
     // XP spawned this tick = change in ground XP + XP collected this tick. A tick with no
     // enemy death can only have spawned it from a round event (R-19.7), never a kill (R-9.1).
-    if (!killThisTick && !entered) {
+    if (!killThisTick) {
       out.eventXp += orbXp(h) - orbsBefore + (out.awardedXp - awardedBefore);
     }
     // LEVEL_UP is a pause the harness answers on its next tick (R-9.8, R-9.10), not an end.
@@ -157,7 +149,7 @@ describe("R-5.14/R-9.3 kills award XP in a natural run", () => {
     // Every orb a death dropped is either collected (an `XpAwarded`) or still on
     // the ground. Their sum, less the shard XP the round events spawned (R-19.7),
     // is the XP the dying records declare (R-9.1).
-    expect(seen.awardedXp + orbXp(h) + seen.discardedXp - seen.eventXp).toBeCloseTo(seen.expectedXp, 9);
+    expect(seen.awardedXp + orbXp(h) - seen.eventXp).toBeCloseTo(seen.expectedXp, 9);
     expect(seen.expectedXp).toBeGreaterThan(0);
     // `R-9.3`: the Essence award is banked directly per kill.
     // R-9.10, R-19.10: each offer screen the harness skipped also banked SKIP_ESSENCE; a
