@@ -1,0 +1,73 @@
+/**
+ * `render/scene/instance-pool` — a fixed-capacity pool of instance slots (`09` §4.4,
+ * `13` §5.5). L4, headless.
+ *
+ * One pool backs one `InstancedMesh`: it owns the matrix and colour arrays the mesh
+ * reads, sized once from the kind's cap rule. A frame releases every slot, then
+ * acquires one per drawn row; at capacity {@link InstancePool.acquire} returns `-1` and
+ * the caller drops the row and counts it (the drop-and-count policy of `13` §3). Nothing
+ * here grows or allocates after construction.
+ */
+
+/** Floats per instance matrix (a column-major 4×4). */
+export const MATRIX_FLOATS = 16;
+
+/** Floats per instance colour (linear RGB). */
+export const COLOR_FLOATS = 3;
+
+/** One fixed-capacity pool of instance slots. */
+export interface InstancePool {
+  /** Slot count, fixed at creation. */
+  readonly capacity: number;
+  /** Slots acquired since the last release. */
+  readonly live: number;
+  /** Requests refused at capacity since the last release. */
+  readonly dropped: number;
+  /** Instance matrices, `capacity × 16` floats; a slot's matrix is at `slot × 16`. */
+  readonly matrices: Float32Array;
+  /** Instance colours, `capacity × 3` floats; a slot's colour is at `slot × 3`. */
+  readonly colors: Float32Array;
+  /** Take the next free slot, or `-1` when the pool is full. */
+  acquire(): number;
+  /** Release every slot and clear what they held. */
+  releaseAll(): void;
+}
+
+/** Build a pool of `capacity` slots (`capacity ≥ 1`). */
+export function createInstancePool(capacity: number): InstancePool {
+  if (!Number.isInteger(capacity) || capacity < 1) {
+    throw new RangeError(`render/scene: pool capacity must be a whole number ≥ 1, got ${capacity}`);
+  }
+  const matrices = new Float32Array(capacity * MATRIX_FLOATS);
+  const colors = new Float32Array(capacity * COLOR_FLOATS);
+  let live = 0;
+  let dropped = 0;
+
+  return {
+    capacity,
+    get live(): number {
+      return live;
+    },
+    get dropped(): number {
+      return dropped;
+    },
+    matrices,
+    colors,
+    acquire(): number {
+      if (live >= capacity) {
+        dropped += 1;
+        return -1;
+      }
+      const slot = live;
+      live += 1;
+      return slot;
+    },
+    releaseAll(): void {
+      // A full reset: the released range is zeroed so no stale transform survives.
+      matrices.fill(0, 0, live * MATRIX_FLOATS);
+      colors.fill(0, 0, live * COLOR_FLOATS);
+      live = 0;
+      dropped = 0;
+    },
+  };
+}
