@@ -35,6 +35,7 @@ export type { RoundBurstTarget } from "./round-burst";
 export {
   createSpawnDirectorState,
   createSpawnDirectorScratch,
+  createSpawnRequestBuffer,
   stepSpawnDirector,
   weightColumnFor,
   SPAWN_MAX_SPAWNS_PER_TICK,
@@ -58,6 +59,7 @@ export {
   enemyDefForArchetypeCode,
 } from "./spawn-drain";
 export type { SpawnDrainScratch } from "./spawn-drain";
+export { eliteFreezeImmunityTicks } from "./elite-freeze-immunity";
 
 // **Which boss a live run must start, and when** (`R-1.8`, `R-13.6`). The
 // decision is pure and keyed; the system that acts on it is

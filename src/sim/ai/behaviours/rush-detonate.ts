@@ -39,16 +39,19 @@ function readParams(ctx: BehaviourSpawnCtx): RushDetonateParams {
   return { detonationRadiusM: typeof authored === "number" ? authored : 2.0 };
 }
 
+/**
+ * The memory value meaning "committed to detonation" (`BehaviourInput.memory`).
+ * `R-11.10` makes the wind-up committed, so a rush that has entered the fuse must
+ * not re-decide when the player steps back out of radius. `0` at spawn means not
+ * committed. The latch is per enemy and decides later thinks, so it lives on the
+ * hashed AI record rather than in this instance (`R-16.5`).
+ */
+const COMMITTED = 1;
+
 /** The factory (`06` §3.1). Registered under `"rush_detonate"`. */
 export const makeRushDetonate: BehaviourFactory = (ctx) => {
   const params = readParams(ctx);
   const speed = ctx.def.stats.moveSpeed;
-  /**
-   * Whether this instance has already committed to detonation. `R-11.10` makes
-   * the wind-up committed, so a rush that has entered the fuse must not re-decide
-   * when the player steps back out of radius.
-   */
-  let committed = false;
   // Caller-owned scratch, allocated ONCE at spawn (`AGENTS.md` §4: no allocation
   // on the fixed-timestep path). `think` overwrites these in place, so a tick
   // allocates nothing but the returned intent object itself.
@@ -59,17 +62,16 @@ export const makeRushDetonate: BehaviourFactory = (ctx) => {
     kind: "rush_detonate",
 
     init(): void {
-      committed = false;
+      // No per-entity state: the commit latch is the record's memory slot.
     },
 
     think(_e: number, input: BehaviourInput): BehaviourIntent {
       directionXZInto(input.selfPos, input.playerPos, toPlayer);
       const inRange = input.distanceToPlayer <= params.detonationRadiusM;
 
-      if (inRange || committed) {
+      if (inRange || input.memory === COMMITTED) {
         // R-11.10: committed. Movement intent is zeroed for the wind-up duration
         // and the telegraph must be visible for its whole length.
-        committed = true;
         zeroInto(desiredVelocity);
         return {
           desiredVelocity,
@@ -77,6 +79,7 @@ export const makeRushDetonate: BehaviourFactory = (ctx) => {
           // The hook the executor resolves into the fuse-then-detonate sequence.
           attack: { aim: toPlayer },
           stateChange: "ATTACK",
+          memory: COMMITTED,
         };
       }
 
@@ -91,7 +94,7 @@ export const makeRushDetonate: BehaviourFactory = (ctx) => {
     },
 
     exit(): void {
-      committed = false;
+      // Nothing pooled and nothing retained.
     },
   };
 };

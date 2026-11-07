@@ -19,7 +19,10 @@
  *    inside each store, hashing **only** fields declared `=hashed`;
  * 2b. `world.budget.budget` — the spawn accumulator (`R-11.12`), world state
  *    feeding the next tick's spawn cadence, so it folds immediately after the
- *    store block (`WORLD_FIELD_PLACEMENT.budget.step === "after-stores"`);
+ *    store block (`WORLD_FIELD_PLACEMENT.budget.step === "after-stores"`); then
+ *    `world.spawnRequests`, the funded requests the drain realises next tick, and
+ *    `world.enemyAi`, the per-enemy AI records in ascending slot order — both
+ *    per-tick-carried state that is not a `02` §4.4 store, at the same step;
  * 3. the run state: the session phase enum (`R-1.14`) followed by `runTimeS`
  *    (`R-1.15`), `outcome` (`R-1.11`) and `regionIndex` (`R-13`) — the four
  *    `run` paths the manifest declares at `"step3-run"`, then the stage machine

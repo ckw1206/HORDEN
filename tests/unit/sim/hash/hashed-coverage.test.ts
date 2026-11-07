@@ -45,6 +45,7 @@ import type { EntityHandle } from "@/core/ids";
 import type { EventSink } from "@/core/contracts";
 import type { InputFrame } from "@/core/input";
 import { AoSStore } from "@/sim/ecs";
+import { createAiRecord } from "@/sim/ai/enemy-ai-core";
 import {
   HASHED_FIELDS,
   STORE_EXTRA_ROW_FIELDS,
@@ -240,6 +241,14 @@ const WORLD_MUTATIONS: Readonly<Record<string, WorldMutation>> = {
   },
   "budget.budget": (world) => {
     world.budget.budget += 1;
+  },
+  // A pending request funded this tick and realised by the drain next tick.
+  spawnRequests: (world) => {
+    world.spawnRequests.count = 1;
+  },
+  // An AI record for an enemy at slot 5.
+  enemyAi: (world) => {
+    world.enemyAi.records[5] = createAiRecord(5 as EntityHandle, 0, 0, 1);
   },
   contentVersion: (world) => {
     world.contentVersion = `${world.contentVersion}-mutated`;
@@ -744,11 +753,11 @@ const DESIGN_WORLD_MEMBERS: readonly string[] = (parseWorldMembers(SIM_DOC) ?? [
 );
 
 describe("sim/hash: WORLD_FIELD_PLACEMENT agrees with 02 §2.2", () => {
-  it("02 §2.2 parses its fifteen World members (non-vacuous)", () => {
+  it("02 §2.2 parses its seventeen World members (non-vacuous)", () => {
     // Anti-vacuity (requirement 3): a parser matching zero rows would make the
     // comparison below trivially pass (both sides empty after `?? []`). Assert
     // the count so a zero-match parser fails here.
-    expect(DESIGN_WORLD_MEMBERS, "02 §2.2 must declare 15 World members").toHaveLength(15);
+    expect(DESIGN_WORLD_MEMBERS, "02 §2.2 must declare 17 World members").toHaveLength(17);
   });
 
   it("classifies exactly the 02 §2.2 World members, no extras", () => {

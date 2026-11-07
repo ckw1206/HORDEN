@@ -132,6 +132,7 @@ function fixtureInput(overrides: Partial<BehaviourInput> = {}): BehaviourInput {
     attackCooldownRemainingTicks: 0,
     aggroState: "CHASE",
     neighbours: [],
+    memory: 0,
     ...overrides,
   };
 }

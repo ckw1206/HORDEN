@@ -17,7 +17,7 @@
 
 import { ROUND_EVENT_DEFS } from "@/content/events";
 import type { RoundEventDef } from "@/content/keys";
-import { ROUND_EVENT_EFFECTS, createRoundScratch, stepRound } from "../round";
+import { ROUND_EVENT_EFFECTS, createRoundScratch, stepRound, type RoundScratch } from "../round";
 import type { Sim } from "../bootstrap";
 import { phaseMask, type SystemDef } from "./system-def";
 
@@ -36,16 +36,35 @@ export function createRoundSystem(defs: readonly RoundEventDef[]): SystemDef {
       );
     }
   }
-  const scratch = createRoundScratch();
   return {
     id: "RoundSystem",
     order: 1375,
     phaseMask: phaseMask("RUN_ACTIVE"),
     needsRender: false,
     run(sim: Sim): void {
-      stepRound(sim, defs, scratch);
+      stepRound(sim, defs, roundScratchFor(sim));
     },
   };
+}
+
+/**
+ * The round effects' scratch, one per sim. A descriptor is a module-level value
+ * shared by every sim in the process, so a scratch built with the descriptor
+ * would be shared too, and its `context.sim` would keep the last sim stepped
+ * reachable from the descriptor (`02` §2.3: two sims share nothing). Keyed weakly
+ * by the sim, so a finished run's scratch goes with it. Built on first use, then
+ * reused every tick (`AGENTS.md` §4).
+ */
+const scratchBySim = new WeakMap<Sim, RoundScratch>();
+
+/** The round scratch of `sim`, built on its first tick. */
+export function roundScratchFor(sim: Sim): RoundScratch {
+  let scratch = scratchBySim.get(sim);
+  if (scratch === undefined) {
+    scratch = createRoundScratch();
+    scratchBySim.set(sim, scratch);
+  }
+  return scratch;
 }
 
 /** The production `RoundSystem`, over the content registry. */

@@ -65,7 +65,13 @@ import { idx, type EntityHandle } from "@/core/ecs";
 import type { EnemyDefId } from "@/core/ids";
 import type { EnemyTier } from "@/core/content-enums";
 import { ARCHETYPE_STATS, ENEMY_DEFS, type EnemyDef } from "@/content/enemies";
-import { ELITE_DEFS, eliteModifierIndexOf, type EliteDef } from "@/content/enemies/elites";
+import {
+  ELITE_DEFS,
+  ELITE_MODIFIER_DEFS,
+  eliteModifierIndexOf,
+  type EliteDef,
+} from "@/content/enemies/elites";
+import type { EliteModifierId } from "@/content/keys";
 import { ENEMY_FACTION_HOSTILE, type EnemyRow } from "@/sim/combat/enemy-store";
 import {
   NOT_ELITE,
@@ -77,7 +83,7 @@ import {
 } from "@/sim/combat/elite-codes";
 import { enemyModifierSpeedMult } from "@/sim/combat/enemy-defence";
 import type { StatusStore } from "@/sim/combat/status-store";
-import { secondsToTicks } from "@/core/time";
+import { eliteFreezeImmunityTicks } from "./elite-freeze-immunity";
 import { damageScaleOf, healthScaleOf, scaledMoveSpeed } from "./difficulty";
 import type { VelocityRow } from "@/sim/combat/velocity-store";
 import { Promotion, eliteAlphaId, eliteStormshellId } from "./elite-promotion";
@@ -91,8 +97,9 @@ import { Promotion, eliteAlphaId, eliteStormshellId } from "./elite-promotion";
 // remedy this module's own `SpawnDrainWorld` already applies in the other
 // direction — and `sim/ai/enemy-movement-system` re-exports the same functions, so
 // no consumer's behaviour changes.
-import { aiRecordsFor, attachEnemy } from "@/sim/ai/enemy-ai-registry";
+import { attachEnemy, type EnemyAiTable } from "@/sim/ai/enemy-ai-registry";
 import type { BehaviourFactory, BehaviourSpawnCtx } from "@/sim/ai/behaviours/behaviour";
+import type { EnemyAiRecord } from "@/sim/ai/enemy-ai-core";
 import { BEHAVIOURS } from "@/sim/ai/behaviours/registry";
 import type { SpawnRequestBuffer } from "./spawn-director";
 
@@ -130,6 +137,8 @@ export interface SpawnDrainWorld {
    * it draws nothing and takes the first modifier of the pool.
    */
   readonly rng?: { readonly STREAM_SIM: { nextFloat(): number } };
+  /** `02` §2.2's `enemyAi` row: the table `attachEnemy` writes each realised enemy into. */
+  readonly enemyAi: EnemyAiTable;
 }
 
 /**
@@ -267,18 +276,35 @@ const ELITE_ROW_BY_PROMOTION: readonly (EliteRow | undefined)[] = (() => {
 })();
 
 /**
+ * The `ELITE_MODIFIER_DEFS` indices of `pool`'s shipped modifiers, ascending.
+ *
+ * Built by walking the registry in ascending index and keeping each modifier the
+ * pool names, so the order is the registry's by construction rather than by a
+ * sort (`AGENTS.md` §4 forbids the built-in sort for an outcome-affecting order;
+ * `R-16.4`: weighted-table walks are ascending id). An id the registry does not
+ * ship is skipped, and a modifier is listed once however often the pool names it.
+ */
+export function elitePoolIndices(pool: readonly EliteModifierId[]): number[] {
+  const indices: number[] = [];
+  for (let at = 0; at < ELITE_MODIFIER_DEFS.length; at += 1) {
+    for (let i = 0; i < pool.length; i += 1) {
+      if (eliteModifierIndexOf(pool[i]!) === at) {
+        indices.push(at);
+        break;
+      }
+    }
+  }
+  return indices;
+}
+
+/**
  * Per elite (indexed as `ELITE_DEFS`), the `ELITE_MODIFIER_DEFS` indices of its
  * `modifierPool`, ascending. `R-11.3`'s draw indexes this list, so the order is
  * the registry's, not the order the record happens to list ids in (`R-16.4`).
  */
-const ELITE_POOL_INDICES: readonly (readonly number[])[] = ELITE_DEFS.map((def) => {
-  const indices: number[] = [];
-  for (let i = 0; i < def.modifierPool.length; i += 1) {
-    const at = eliteModifierIndexOf(def.modifierPool[i] as (typeof def.modifierPool)[number]);
-    if (at >= 0) indices.push(at);
-  }
-  return Object.freeze(indices.sort((a, b) => a - b));
-});
+const ELITE_POOL_INDICES: readonly (readonly number[])[] = ELITE_DEFS.map((def) =>
+  Object.freeze(elitePoolIndices(def.modifierPool)),
+);
 
 /**
  * `R-11.3`: draw the one modifier of the elite at `eliteIndex`. Exactly one
@@ -695,6 +721,7 @@ export function drainSpawnRequests(
     // subset.
     const def = enemyDefById(archetypeId);
     const factory = resolveBehaviourFactory(archetype.behaviourKey);
+    let aiRecord: EnemyAiRecord;
     if (def !== undefined && factory !== undefined) {
       // The reusable context is overwritten in place — no per-request allocation
       // (`AGENTS.md` §4). The factory reads `def`/`params` at this moment and
@@ -703,7 +730,7 @@ export function drainSpawnRequests(
       const mutable = scratch.spawnCtx as unknown as MutableSpawnCtx;
       mutable.def = def;
       mutable.params = def.behaviours[0]?.params ?? EMPTY_PARAMS;
-      attachEnemy(
+      aiRecord = attachEnemy(
         sim,
         handle,
         requests.xs[i] as number,
@@ -717,7 +744,7 @@ export function drainSpawnRequests(
       // No behaviour module, or no catalogue record behind the key: attach with no
       // instance. The record is still created, so the enemy is AI-addressable and
       // the acceptance count still equals the population.
-      attachEnemy(
+      aiRecord = attachEnemy(
         sim,
         handle,
         requests.xs[i] as number,
@@ -729,15 +756,16 @@ export function drainSpawnRequests(
     }
 
     // `R-11.6`: the attack system reads the scaled per-hit damage off the record.
-    const aiRecord = aiRecordsFor(sim)[slot];
-    if (aiRecord !== undefined) aiRecord.damage = damage;
+    aiRecord.damage = damage;
 
     // `R-8.6`/`R-11.18`: an elite's Freeze-Immunity flag lasts
-    // `FREEZE_IMMUNITY_ELITE_S` after a Freeze expires, not the default.
-    if (elite !== undefined && statusStore !== undefined) {
-      statusStore.containerFor(handle).freezeImmunityTicks = secondsToTicks(
-        elite.def.freezeImmunityS,
-      );
+    // `FREEZE_IMMUNITY_ELITE_S` after a Freeze expires, not the default. The
+    // duration is a function of the hashed `archetypeId` code alone, and
+    // `eliteFreezeImmunityTicks` is its one derivation; the container reads the
+    // value it is given here when the Freeze expires.
+    const immunityTicks = eliteFreezeImmunityTicks(code);
+    if (immunityTicks !== undefined && statusStore !== undefined) {
+      statusStore.containerFor(handle).freezeImmunityTicks = immunityTicks;
     }
 
     realised += 1;

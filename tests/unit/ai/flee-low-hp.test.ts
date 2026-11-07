@@ -34,6 +34,7 @@ function input(over: Partial<BehaviourInput>): BehaviourInput {
     attackCooldownRemainingTicks: 0,
     aggroState: "CHASE",
     neighbours: [],
+    memory: 0,
     ...over,
   };
 }
@@ -69,17 +70,43 @@ describe("flee_low_hp behaviour module (06 §3.3, R-19.7)", () => {
     ).toBe(0);
     const fleeing = instance.think(HANDLE, input({ tick: 10, selfHealthFraction: 0.2 }));
     expect(fleeing.desiredVelocity.x).toBeGreaterThan(0);
+    // The movement system threads the returned memory into the next think.
+    const deadline = fleeing.memory!;
     const hysteresis = secondsToTicks(1.0);
     const held = instance.think(
       HANDLE,
-      input({ tick: 10 + hysteresis - 1, selfHealthFraction: 0.9 }),
+      input({ tick: 10 + hysteresis - 1, selfHealthFraction: 0.9, memory: deadline }),
     );
     expect(held.desiredVelocity.x).toBeGreaterThan(0);
     const released = instance.think(
       HANDLE,
-      input({ tick: 10 + hysteresis, selfHealthFraction: 0.9 }),
+      input({ tick: 10 + hysteresis, selfHealthFraction: 0.9, memory: held.memory! }),
     );
     expect(released.desiredVelocity.x).toBe(0);
+  });
+
+  it("R-16.5: the flee deadline lives in the hashed memory slot, not in the instance", () => {
+    // The deadline decides later thinks, so it must be on the AI record the hash
+    // folds. An instance that kept it privately would still flee here although the
+    // memory it is handed says no flee is running.
+    const instance = fleeInstance({ fleeHpFrac: 0.25, fleeHysteresisS: 1.0 });
+    const fleeing = instance.think(HANDLE, input({ tick: 10, selfHealthFraction: 0.2 }));
+    expect(fleeing.memory).toBe(10 + secondsToTicks(1.0));
+
+    const forgotten = instance.think(
+      HANDLE,
+      input({ tick: 11, selfHealthFraction: 0.9, memory: 0 }),
+    );
+    expect(forgotten.desiredVelocity.x).toBe(0);
+
+    // A different instance handed the deadline keeps fleeing: the state travels
+    // with the enemy's record.
+    const other = fleeInstance({ fleeHpFrac: 0.25, fleeHysteresisS: 1.0 });
+    const resumed = other.think(
+      HANDLE,
+      input({ tick: 11, selfHealthFraction: 0.9, memory: fleeing.memory! }),
+    );
+    expect(resumed.desiredVelocity.x).toBeGreaterThan(0);
   });
 });
 

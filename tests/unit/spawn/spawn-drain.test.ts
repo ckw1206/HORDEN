@@ -276,6 +276,7 @@ describe("the spawn drain realises requests as entities", () => {
       handles: h.sim.world.handles,
       stores: { byName: { get: (): unknown => undefined } },
       tick: h.sim.world.tick,
+      enemyAi: h.sim.world.enemyAi,
     };
     const recordsBefore = aiRecordsFor(h.sim.world).filter(Boolean).length;
 

@@ -207,7 +207,15 @@ export type ProjectionSiteName =
   | "abilitySlots"
   | "levelUpSelection"
   | "appliedSelections"
-  | "banished";
+  | "banished"
+  | "enemyAiTable"
+  | "enemyAiRecord"
+  | "unstickState"
+  | "behaviourIntent"
+  | "attackRequest"
+  | "vec3"
+  | "neighbour"
+  | "spawnRequestBuffer";
 
 /**
  * The non-store field-wise projections the fold performs, keyed by
@@ -279,6 +287,46 @@ export const NON_STORE_PROJECTION_SITES = {
     description: "RunProgression.banished (string[])",
     detail: "a primitive array: no inner record field to classify, so no manifest applies",
   },
+  enemyAiTable: {
+    verdict: "typed",
+    description: "world.enemyAi, folded by ENEMY_AI_TABLE_FOLD (R-16.5 step 2b)",
+    detail: "keyed by EnemyAiTable (record-folds.ts); behaviours is a declared exclusion",
+  },
+  enemyAiRecord: {
+    verdict: "typed",
+    description: "world.enemyAi.records, per occupied slot, folded by ENEMY_AI_RECORD_FOLD",
+    detail: "keyed by EnemyAiRecord (record-folds.ts); a new field is a compile error",
+  },
+  unstickState: {
+    verdict: "typed",
+    description: "EnemyAiRecord.unstick, folded by UNSTICK_STATE_FOLD (06 §4.5)",
+    detail: "keyed by UnstickState (record-folds.ts)",
+  },
+  behaviourIntent: {
+    verdict: "typed",
+    description: "EnemyAiRecord.intent, folded by BEHAVIOUR_INTENT_FOLD (06 §3.1)",
+    detail: "keyed by BehaviourIntent (record-folds.ts); absent optionals fold a null marker",
+  },
+  attackRequest: {
+    verdict: "typed",
+    description: "BehaviourIntent.attack, folded by ATTACK_REQUEST_FOLD (06 §3.1)",
+    detail: "keyed by AttackRequest (record-folds.ts)",
+  },
+  vec3: {
+    verdict: "typed",
+    description: "the intent's desiredVelocity/facing and an attack's aim, folded by VEC3_FOLD",
+    detail: "keyed by Vec3 (record-folds.ts)",
+  },
+  neighbour: {
+    verdict: "typed",
+    description: "EnemyAiRecord.neighbours, each folded by NEIGHBOUR_FOLD (06 §3.1, R-11.8)",
+    detail: "keyed by Neighbour (record-folds.ts)",
+  },
+  spawnRequestBuffer: {
+    verdict: "typed",
+    description: "world.spawnRequests, folded by SPAWN_REQUEST_BUFFER_FOLD (R-16.5 step 2b)",
+    detail: "keyed by SpawnRequestBuffer (record-folds.ts); only the count live rows fold",
+  },
 } as const satisfies Record<ProjectionSiteName, ProjectionVerdict>;
 
 /**
@@ -308,6 +356,14 @@ export const PROJECTION_MANIFESTS = {
   worldMembers: "WORLD_FIELD_PLACEMENT",
   runProgression: "RUN_PROGRESSION_PLACEMENT",
   abilitySlots: "ABILITY_SLOTS_PLACEMENT",
+  enemyAiTable: "ENEMY_AI_TABLE_FOLD",
+  enemyAiRecord: "ENEMY_AI_RECORD_FOLD",
+  unstickState: "UNSTICK_STATE_FOLD",
+  behaviourIntent: "BEHAVIOUR_INTENT_FOLD",
+  attackRequest: "ATTACK_REQUEST_FOLD",
+  vec3: "VEC3_FOLD",
+  neighbour: "NEIGHBOUR_FOLD",
+  spawnRequestBuffer: "SPAWN_REQUEST_BUFFER_FOLD",
 } as const satisfies Partial<Record<ProjectionSiteName, string>>;
 
 /** The sites that claim a typed manifest (`keyof PROJECTION_MANIFESTS`). */
