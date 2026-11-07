@@ -97,3 +97,28 @@ export function selectHudVisible(state: RunUiState): boolean {
 export function selectResult(state: RunUiState): RunResultSummary | null {
   return state.result;
 }
+
+/** The current `RegionDef.id` (H4), or `null` before the first projection (`08` §6.2). */
+export function selectRegionNameKey(state: RunUiState): string | null {
+  return state.projection?.regionNameKey ?? null;
+}
+
+/** The 1-based wave of a wave region (H11), or `null` when the stage state carries none. */
+export function selectWaveIndex(state: RunUiState): number | null {
+  return state.projection?.waveIndex ?? null;
+}
+
+/** The boss bar's source (H9/H10): the projection's own record, or `null` when no boss is alive. */
+export function selectBoss(state: RunUiState): NonNullable<UiProjection["boss"]> | null {
+  return state.projection?.boss ?? null;
+}
+
+/** The portal's charge (H12), or `null` until it spawns. */
+export function selectPortal(state: RunUiState): NonNullable<UiProjection["portal"]> | null {
+  return state.projection?.portal ?? null;
+}
+
+/** The dash pip's source (H14), or `null` before the first projection. */
+export function selectDash(state: RunUiState): UiProjection["dash"] | null {
+  return state.projection?.dash ?? null;
+}

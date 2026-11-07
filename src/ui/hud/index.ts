@@ -13,3 +13,22 @@ export {
 export { HUD_STRINGS } from "./hud-strings";
 export { buildHudView, fillPercent, formatRunTimer, formatWhole } from "./hud-view";
 export type { HudView } from "./hud-view";
+export {
+  BossBarView,
+  ConnectedBossBar,
+  ConnectedDashPips,
+  ConnectedPortalPrompt,
+  ConnectedRegionInfo,
+  DashPipsView,
+  PortalPromptView,
+  RegionNameView,
+  WaveStripView,
+} from "./run-extras";
+export {
+  buildBossBarView,
+  buildDashView,
+  buildWaveSegments,
+  portalFillPercent,
+  regionDisplayName,
+} from "./run-extras-view";
+export type { BossBarModel, DashModel, WaveSegmentView } from "./run-extras-view";

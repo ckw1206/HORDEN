@@ -3,15 +3,20 @@ export { createRunUiStore } from "./run-ui-store";
 export type { RunUiSeed, RunUiState, RunUiStore } from "./run-ui-store";
 export {
   selectActiveAbilities,
+  selectBoss,
   selectChoice,
+  selectDash,
   selectEventBannerId,
   selectHudView,
   selectHudVisible,
   selectLevelUpOpen,
   selectPhase,
+  selectPortal,
+  selectRegionNameKey,
   selectResult,
   selectResultsOpen,
   selectRoundIndex,
+  selectWaveIndex,
 } from "./selectors";
 export { eventBannerVisible, PRES_EVENT_BANNER_S } from "./event-banner";
 export type { HudFields } from "./selectors";

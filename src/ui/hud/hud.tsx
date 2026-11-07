@@ -10,15 +10,24 @@ import type { ReactNode } from "react";
 import { ConnectedAbilityBar } from "./ability-bar";
 import { ConnectedEventBanner, ConnectedRoundIndicator } from "./event-banner";
 import { buildHudView, type HudView } from "./hud-view";
+import {
+  ConnectedBossBar,
+  ConnectedDashPips,
+  ConnectedPortalPrompt,
+  ConnectedRegionInfo,
+} from "./run-extras";
 
 /** The HUD for a given view. Pure: the same view always renders the same markup. */
 export function HudBars({
   view,
   banner = null,
+  boss = null,
 }: {
   readonly view: HudView;
   /** Drawn under the XP panel, so the two never overlap (`08` §6.5). */
   readonly banner?: ReactNode;
+  /** The boss bar, drawn between the XP panel and the banner (`08` §6.2 H9). */
+  readonly boss?: ReactNode;
 }) {
   return (
     <div className="hz-hud" data-testid="hud">
@@ -42,6 +51,7 @@ export function HudBars({
             {view.xpText}
           </span>
         </div>
+        {boss}
         {banner}
       </div>
       <div className="hz-hud-top-right">
@@ -95,7 +105,14 @@ export function ConnectedHud() {
   if (!visible || fields === null) return null;
   return (
     <>
-      <HudBars view={hudViewFromFields(fields)} banner={<ConnectedEventBanner />} />
+      <HudBars
+        view={hudViewFromFields(fields)}
+        banner={<ConnectedEventBanner />}
+        boss={<ConnectedBossBar />}
+      />
+      <ConnectedRegionInfo />
+      <ConnectedPortalPrompt />
+      <ConnectedDashPips />
       <ConnectedAbilityBar />
       <div className="hz-hud-round" data-testid="hud-round-layer">
         <ConnectedRoundIndicator />
