@@ -1,0 +1,473 @@
+/**
+ * `tests/harness/play-bot` — a deterministic player for whole-run headless gates.
+ *
+ * The bot is an **input producer**: each tick it reads the sim (player and enemy
+ * positions, the boss, the stage machine, the open offer) and returns an `InputFrame`
+ * for `stepSimulation`, and it answers an open level-up or round-end screen through
+ * `deliverLevelUpSelection`, the same entrypoint the overlay uses. It never writes sim
+ * state and has no clock, no unseeded randomness and no iteration-order dependence:
+ * every decision is a pure function of the sim's current state, so two runs of one seed
+ * produce identical frames (`AGENTS.md` §4).
+ *
+ * Behaviour, in priority order:
+ *  1. A live portal: walk onto its anchor and hold (`R-1.9`).
+ *  2. Region 3 before the boss trigger: walk away from the spawn point (`R-13.6`).
+ *  3. Otherwise kite: flee demons inside {@link THREAT_RADIUS_M}, orbit a live boss at
+ *     {@link BOSS_RING_M}, collect XP orbs, else close on the nearest demon so the
+ *     automatic fire reaches it.
+ *  4. Dash (away from the threat) when swarmed, fire the ultimate when the swarm is
+ *     dense or a boss is up, hop when a demon is on top of the player.
+ *
+ * Card choice: a fixed preference by upgrade category, powers (ability upgrades, new
+ * abilities, passives, specials) before attributes, ties broken by the offer's drawn
+ * order.
+ */
+
+import type { InputFrame } from "@/core/input";
+import { INPUT_BUTTON } from "@/core/input";
+import type { ContentRegistry } from "@/content/registry";
+import type { UpgradeDef } from "@/content/upgrades";
+import { requireRegion } from "@/content/maps/verdant_wilds";
+import { difficulty, roundWaveOf } from "@/sim/spawn";
+import { deliverLevelUpSelection } from "@/sim/progression";
+import { bossEncountersFor } from "@/sim/boss";
+import type { Sim } from "@/sim";
+
+/** Demons within this distance push the bot, metres. */
+export const THREAT_RADIUS_M = 7;
+/** Orbs inside this distance are collected when nothing threatens, metres. */
+export const ORB_SEEK_M = 9;
+/** The distance the bot holds from a live boss, metres. */
+export const BOSS_RING_M = 11;
+/** Inside this fraction of the arena half extent the walls exert nothing. */
+const WALL_FREE_FRACTION = 0.6;
+const HALF_EXTENT_M = 70;
+/** Demons this close count as "on top of" the player, metres. */
+const CLOSE_M = 2.5;
+/** Ticks between two dash presses. */
+const DASH_GAP_TICKS = 20;
+/** Ticks between two jump presses. */
+const JUMP_GAP_TICKS = 120;
+/** Margin kept outside a ground telegraph's radius, metres. */
+const HAZARD_MARGIN_M = 1.5;
+/** A telegraph this close to erupting while the player is inside it triggers a dash. */
+const HAZARD_DASH_TICKS = 45;
+/** Demons inside this radius count toward the ultimate trigger, metres. */
+const ULT_RADIUS_M = 8;
+/** Demons inside {@link ULT_RADIUS_M} that fire the ultimate. */
+const ULT_COUNT = 6;
+
+/** Offer categories, most wanted first. */
+const CATEGORY_RANK: Readonly<Record<string, number>> = Object.freeze({
+  AbilityUpgrade: 0,
+  NewAbility: 1,
+  Passive: 2,
+  Special: 3,
+  Attribute: 4,
+});
+
+interface Xz {
+  x: number;
+  z: number;
+}
+
+type StoreView<T> = { slots(): Iterable<number>; get(index: number): T | undefined };
+type TransformView = { positionOf(index: number): { x: number; z: number } | undefined };
+
+/** One record per stage transition the bot observed, for the run's trace. */
+export interface GateRecord {
+  readonly tick: number;
+  readonly regionIndex: number;
+  readonly state: string;
+  readonly d: number;
+  readonly level: number;
+  readonly health: number;
+  readonly maxHealth: number;
+  readonly kills: number;
+}
+
+/** The totals {@link PlayBot} keeps. */
+export interface BotStats {
+  dashes: number;
+  jumps: number;
+  ultimates: number;
+  picks: number;
+  roundPicks: number;
+  emptyOffers: number;
+  /** Offers whose every candidate was a fallback record. */
+  gates: GateRecord[];
+  minHealthFrac: number;
+}
+
+/** Fixed per-run bot state. */
+export class PlayBot {
+  readonly stats: BotStats = {
+    dashes: 0,
+    jumps: 0,
+    ultimates: 0,
+    picks: 0,
+    roundPicks: 0,
+    emptyOffers: 0,
+    gates: [],
+    minHealthFrac: 1,
+  };
+
+  readonly #sim: Sim;
+  readonly #content: ContentRegistry;
+  readonly #enemies: StoreView<{ faction?: number }>;
+  readonly #transforms: TransformView;
+  readonly #bosses: { slots(): Iterable<number> } | undefined;
+  readonly #players: StoreView<Record<string, number>>;
+  readonly #health: StoreView<{ health: number; maxHealth: number }>;
+  readonly #setting: "easy" | "normal" | "hard";
+  readonly #near: Xz[] = [];
+  #lastDash = -1e9;
+  #lastJump = -1e9;
+  #lastGateKey = "";
+  #lastHealth = -1;
+  #hurtTick = -1e9;
+
+  constructor(sim: Sim, content: ContentRegistry, setting: "easy" | "normal" | "hard") {
+    this.#sim = sim;
+    this.#content = content;
+    this.#setting = setting;
+    const stores = sim.world.stores.byName;
+    this.#enemies = stores.get("Enemy") as StoreView<{ faction?: number }>;
+    this.#transforms = stores.get("Transform") as TransformView;
+    this.#bosses = stores.get("Boss") as { slots(): Iterable<number> } | undefined;
+    this.#players = stores.get("Player") as StoreView<Record<string, number>>;
+    this.#health = stores.get("Health") as StoreView<{ health: number; maxHealth: number }>;
+  }
+
+  /** The `R-11.5` difficulty scalar the run would spawn at right now, at the run's own setting. */
+  currentD(): number {
+    const w = this.#sim.world;
+    return difficulty({
+      runTimeS: w.run.runTimeS,
+      regionIndex: w.stage.regionIndex,
+      playerLevel: w.progression.level,
+      setting: this.#setting,
+      roundWave: roundWaveOf(w.budget.mode, w.stage.state, w.stage.waveIndex),
+    });
+  }
+
+  /** The player's current and maximum HP, or null when no player row exists. */
+  playerHealth(): { health: number; maxHealth: number } | null {
+    for (const slot of this.#players.slots()) {
+      const h = this.#health.get(slot);
+      if (h !== undefined) return h;
+    }
+    return null;
+  }
+
+  /** The first live boss's position, or undefined. */
+  bossPosition(): Xz | undefined {
+    for (const slot of this.#bosses?.slots() ?? []) {
+      const p = this.#transforms.positionOf(slot);
+      if (p !== undefined) return { x: p.x, z: p.z };
+    }
+    return undefined;
+  }
+
+  /** The first boss's scaled maximum HP, or 0 when none is live. */
+  bossMaxHealth(): number {
+    const enc = bossEncountersFor(this.#sim.world);
+    return enc.length === 0 ? 0 : enc[0]!.fsm.maxHealth;
+  }
+
+  /** How many live bosses exist. */
+  bossCount(): number {
+    return Array.from(this.#bosses?.slots() ?? []).length;
+  }
+
+  /** Pick a card if a screen is open. Returns whether it answered. */
+  answerChoice(): boolean {
+    const run = this.#sim.world.progression;
+    if (run.levelUpState !== "LU_PRESENT") return false;
+    const offer = run.openOffer;
+    if (offer.length === 0) this.stats.emptyOffers += 1;
+    let best = -1;
+    let bestRank = 99;
+    for (let i = 0; i < offer.length; i += 1) {
+      const looked = this.#content.lookup<UpgradeDef>("upgrade", offer[i]!.upgradeDefId);
+      const rank = looked.found ? (CATEGORY_RANK[looked.record.category] ?? 50) : 90;
+      if (rank < bestRank) {
+        bestRank = rank;
+        best = i;
+      }
+    }
+    if (run.openOfferSource === "round") this.stats.roundPicks += 1;
+    else this.stats.picks += 1;
+    deliverLevelUpSelection(
+      run,
+      best < 0 ? { kind: "skip" } : { kind: "apply", upgradeDefId: offer[best]!.upgradeDefId },
+    );
+    return true;
+  }
+
+  /** Record a gate row when the (region, stage state) pair changes. */
+  observe(): void {
+    const w = this.#sim.world;
+    const key = `${w.stage.regionIndex}:${w.stage.state}`;
+    const hp = this.playerHealth();
+    if (hp !== null) {
+      const frac = hp.maxHealth > 0 ? hp.health / hp.maxHealth : 1;
+      if (frac < this.stats.minHealthFrac) this.stats.minHealthFrac = frac;
+      if (this.#lastHealth >= 0 && hp.health < this.#lastHealth) this.#hurtTick = w.tick;
+      this.#lastHealth = hp.health;
+    }
+    if (key === this.#lastGateKey) return;
+    this.#lastGateKey = key;
+    let kills = 0;
+    for (const k of Object.values(w.progression.killsByTier)) kills += k;
+    this.stats.gates.push({
+      tick: w.tick,
+      regionIndex: w.stage.regionIndex,
+      state: w.stage.state,
+      d: this.currentD(),
+      level: w.progression.level,
+      health: hp?.health ?? 0,
+      maxHealth: hp?.maxHealth ?? 0,
+      kills,
+    });
+  }
+
+  /** The input frame for the sim's current tick. */
+  frame(seq: number): InputFrame {
+    const sim = this.#sim;
+    const w = sim.world;
+    const here: Xz = { x: w.progression.playerX, z: w.progression.playerZ };
+
+    // Gather hostile positions (ascending slot index) into the reused buffer.
+    const near = this.#near;
+    let n = 0;
+    let closeCount = 0;
+    let ultCount = 0;
+    let nearest: Xz | null = null;
+    let nearestD = Infinity;
+    for (const slot of this.#enemies.slots()) {
+      if ((this.#enemies.get(slot)?.faction ?? 0) !== 0) continue;
+      const p = this.#transforms.positionOf(slot);
+      if (p === undefined) continue;
+      if (n < near.length) {
+        near[n]!.x = p.x;
+        near[n]!.z = p.z;
+      } else near.push({ x: p.x, z: p.z });
+      n += 1;
+      const d = Math.hypot(p.x - here.x, p.z - here.z);
+      if (d < CLOSE_M) closeCount += 1;
+      if (d < ULT_RADIUS_M) ultCount += 1;
+      if (d < nearestD) {
+        nearestD = d;
+        nearest = near[n - 1]!;
+      }
+    }
+
+    // Flee push from every near demon (inverse square), plus wall pull.
+    let fx = 0;
+    let fz = 0;
+    for (let i = 0; i < n; i += 1) {
+      const dx = here.x - near[i]!.x;
+      const dz = here.z - near[i]!.z;
+      const d2 = Math.max(dx * dx + dz * dz, 0.25);
+      if (d2 > THREAT_RADIUS_M * THREAT_RADIUS_M) continue;
+      fx += dx / d2;
+      fz += dz / d2;
+    }
+    const reach = Math.max(Math.abs(here.x), Math.abs(here.z));
+    const free = HALF_EXTENT_M * WALL_FREE_FRACTION;
+    if (reach > free) {
+      const pull = (reach - free) / (HALF_EXTENT_M - free);
+      const len = Math.hypot(here.x, here.z);
+      fx -= (here.x / len) * pull * 2;
+      fz -= (here.z / len) * pull * 2;
+    }
+    const fleeing = Math.hypot(fx, fz) >= 1e-6;
+
+    const region = requireRegion(w.stage.regionId);
+    const boss = this.bossPosition();
+
+    // A ground telegraph under or near the player: leave its radius before it erupts.
+    let hzx = 0;
+    let hzz = 0;
+    let hazardUrgent = false;
+    if (boss !== undefined) {
+      const encounters = bossEncountersFor(w);
+      for (let e = 0; e < encounters.length; e += 1) {
+        const hazards = encounters[e]!.arena.hazards;
+        for (let h = 0; h < hazards.length; h += 1) {
+          const hz = hazards[h]!;
+          if (hz.erupted) continue;
+          const dx = here.x - hz.x;
+          const dz = here.z - hz.z;
+          const d = Math.max(Math.hypot(dx, dz), 1e-3);
+          if (d > hz.radiusM + HAZARD_MARGIN_M) continue;
+          hzx += dx / d;
+          hzz += dz / d;
+          if (d <= hz.radiusM && hz.windupTicksLeft <= HAZARD_DASH_TICKS) hazardUrgent = true;
+        }
+      }
+    }
+    let mx = 0;
+    let mz = 0;
+
+    if (hzx !== 0 || hzz !== 0) {
+      mx = hzx;
+      mz = hzz;
+    } else if (w.stage.portalLive) {
+      const a = region.portalAnchors[0];
+      if (a !== undefined) {
+        const dx = a.x - here.x;
+        const dz = a.z - here.z;
+        if (Math.hypot(dx, dz) > 1.5) {
+          mx = dx;
+          mz = dz;
+        }
+      }
+    } else if (w.stage.state === "FINAL_REGION" && !w.stage.finalGateTriggered) {
+      const c = region.bossArena?.arenaCenter;
+      const tx = c?.x ?? 0;
+      const tz = c?.z ?? 0;
+      const gx = tx - here.x;
+      const gz = tz - here.z;
+      const gl = Math.max(Math.hypot(gx, gz), 1e-3);
+      mx = gx / gl;
+      mz = gz / gl;
+      if (fleeing) {
+        mx += fx * 4;
+        mz += fz * 4;
+      }
+    } else if (boss !== undefined) {
+      const bx = boss.x - here.x;
+      const bz = boss.z - here.z;
+      const bd = Math.max(Math.hypot(bx, bz), 1e-3);
+      // Radial term holds the ring; the tangential term orbits so the boss never lines up.
+      const radial = (bd - BOSS_RING_M) / BOSS_RING_M;
+      mx = (bx / bd) * radial * 2 + (-bz / bd) * 0.8;
+      mz = (bz / bd) * radial * 2 + (bx / bd) * 0.8;
+      if (fleeing) {
+        mx += fx * 6;
+        mz += fz * 6;
+      }
+    } else if (fleeing) {
+      mx = fx;
+      mz = fz;
+    } else {
+      let ob: Xz | null = null;
+      let obD = Infinity;
+      for (const o of w.progression.orbs) {
+        const d = Math.hypot(o.x - here.x, o.z - here.z);
+        if (d < obD) {
+          obD = d;
+          ob = o;
+        }
+      }
+      if (ob !== null && obD <= ORB_SEEK_M && obD > 0.3) {
+        mx = ob.x - here.x;
+        mz = ob.z - here.z;
+      } else if (nearest !== null) {
+        mx = nearest.x - here.x;
+        mz = nearest.z - here.z;
+      }
+    }
+
+    const mlen = Math.hypot(mx, mz);
+    const moveX = mlen < 1e-6 ? 0 : mx / mlen;
+    const moveZ = mlen < 1e-6 ? 0 : mz / mlen;
+
+    // Buttons: one-tick presses only, so each is a clean rising edge.
+    let pressed = 0;
+    const tick = w.tick;
+    const slots = w.slots;
+    const player = this.#firstPlayerRow();
+
+    const swarmed = closeCount >= 2 || (closeCount >= 1 && tick - this.#hurtTick < 10);
+    if (
+      (hazardUrgent || (swarmed && fleeing)) &&
+      player !== undefined &&
+      (player.dashCharges ?? 0) > 0 &&
+      tick - this.#lastDash >= DASH_GAP_TICKS
+    ) {
+      pressed |= INPUT_BUTTON.DASH;
+      this.#lastDash = tick;
+      this.stats.dashes += 1;
+    }
+    if (
+      closeCount >= 1 &&
+      tick - this.#lastJump >= JUMP_GAP_TICKS &&
+      (pressed & INPUT_BUTTON.DASH) === 0
+    ) {
+      pressed |= INPUT_BUTTON.JUMP;
+      this.#lastJump = tick;
+      this.stats.jumps += 1;
+    }
+    const ult = slots?.ultimate;
+    if (
+      ult !== null &&
+      ult !== undefined &&
+      ult.cooldownRemainingTicks === 0 &&
+      (ultCount >= ULT_COUNT ||
+        (boss !== undefined && Math.hypot(boss.x - here.x, boss.z - here.z) < 16))
+    ) {
+      pressed |= INPUT_BUTTON.ULTIMATE;
+      this.stats.ultimates += 1;
+    }
+
+    return {
+      move: { x: moveX, y: moveZ },
+      aimYaw: 0,
+      aimPitch: 0,
+      buttons: pressed,
+      pressed,
+      seq,
+    };
+  }
+
+  #firstPlayerRow(): Record<string, number> | undefined {
+    for (const slot of this.#players.slots()) return this.#players.get(slot);
+    return undefined;
+  }
+}
+
+/** What {@link driveRun} returns. */
+export interface DriveOutcome {
+  readonly ticks: number;
+  readonly ended: boolean;
+}
+
+/** Options for {@link driveRun}. */
+export interface DriveOptions {
+  readonly maxTicks: number;
+  /** Replace the frame at this tick with a zero-move frame (the vacuity control). */
+  readonly emptyInput?: boolean;
+  /** Called after each tick, before the run-end check; return true to stop early. */
+  readonly onTick?: (sim: Sim, bot: PlayBot) => boolean;
+}
+
+/**
+ * Step `sim` one tick at a time under `bot` until the run ends, `maxTicks` pass or `onTick`
+ * stops it. Open screens are answered after each tick; the run is over once the session
+ * phase is `RUN_RESULTS`.
+ */
+export function driveRun(
+  sim: Sim,
+  bot: PlayBot,
+  stepOne: (frame: InputFrame) => void,
+  opts: DriveOptions,
+): DriveOutcome {
+  const w = sim.world;
+  let t = 0;
+  for (; t < opts.maxTicks; t += 1) {
+    const live = bot.frame(w.tick);
+    const frame: InputFrame =
+      opts.emptyInput === true
+        ? { move: { x: 0, y: 0 }, aimYaw: 0, aimPitch: 0, buttons: 0, pressed: 0, seq: w.tick }
+        : live;
+    stepOne(frame);
+    bot.answerChoice();
+    bot.observe();
+    if (opts.onTick?.(sim, bot) === true) break;
+    if (w.run.phase === "RUN_RESULTS") return { ticks: t + 1, ended: true };
+  }
+  return { ticks: t, ended: false };
+}
