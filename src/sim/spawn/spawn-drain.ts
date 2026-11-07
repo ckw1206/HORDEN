@@ -82,8 +82,6 @@ import {
   encodeArchetypeCode,
 } from "@/sim/combat/elite-codes";
 import { enemyModifierSpeedMult } from "@/sim/combat/enemy-defence";
-import type { StatusStore } from "@/sim/combat/status-store";
-import { eliteFreezeImmunityTicks } from "./elite-freeze-immunity";
 import { damageScaleOf, healthScaleOf, scaledMoveSpeed } from "./difficulty";
 import type { VelocityRow } from "@/sim/combat/velocity-store";
 import { Promotion, eliteAlphaId, eliteStormshellId } from "./elite-promotion";
@@ -605,7 +603,6 @@ export function drainSpawnRequests(
   // world built without `createM2ComponentStores` has none, and the drain's
   // contract is to realise what it can rather than to crash on a missing store.
   const transformStore = transformStoreOf(sim);
-  const statusStore = sim.stores.byName.get("StatusEffects") as StatusStore | undefined;
   const velocityStore = sim.stores.byName.get("Velocity") as
     { set(index: number, row: VelocityRow): void } | undefined;
 
@@ -757,16 +754,6 @@ export function drainSpawnRequests(
 
     // `R-11.6`: the attack system reads the scaled per-hit damage off the record.
     aiRecord.damage = damage;
-
-    // `R-8.6`/`R-11.18`: an elite's Freeze-Immunity flag lasts
-    // `FREEZE_IMMUNITY_ELITE_S` after a Freeze expires, not the default. The
-    // duration is a function of the hashed `archetypeId` code alone, and
-    // `eliteFreezeImmunityTicks` is its one derivation; the container reads the
-    // value it is given here when the Freeze expires.
-    const immunityTicks = eliteFreezeImmunityTicks(code);
-    if (immunityTicks !== undefined && statusStore !== undefined) {
-      statusStore.containerFor(handle).freezeImmunityTicks = immunityTicks;
-    }
 
     realised += 1;
   }

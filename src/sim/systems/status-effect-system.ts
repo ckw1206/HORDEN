@@ -25,6 +25,7 @@
  * by `DamageSystem` on the following step, so no RNG is drawn here (`R-6.10`).
  */
 
+import { idx } from "@/core/ecs";
 import type { EntityHandle } from "@/core/ids";
 import type { World } from "../bootstrap";
 import type { Sim } from "../bootstrap";
@@ -127,7 +128,12 @@ export const StatusEffectSystem: SystemDef = {
         queueStatusDamage(world, target, amount, element, bypass);
       },
     };
-    store.forEachAscending((_handle, container) => {
+    const enemies = world.stores.byName.get("Enemy") as
+      { archetypeCodeAt(index: number): number | undefined } | undefined;
+    store.forEachAscending((handle, container) => {
+      // `R-8.6`/`R-11.18`: the Freeze-Immunity window derives from the owner's
+      // hashed `archetypeId` code, read here and not stored per enemy.
+      container.archetypeCode = enemies?.archetypeCodeAt(idx(handle)) ?? -1;
       // Expiry is evaluated after damage application each tick, in ascending
       // creation order (R-8.1); the container ticks due periodic instances after
       // its expiry pass (03 §9's within-tick order).

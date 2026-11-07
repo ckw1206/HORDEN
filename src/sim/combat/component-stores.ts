@@ -53,6 +53,7 @@ import { TransformStore } from "./transform-store";
 // movement system carries each enemy's velocity across ticks through it.
 import { VelocityStore } from "./velocity-store";
 import { idx, type EntityHandle } from "@/core/ecs";
+import { detachEnemy, type EnemyAiHost } from "../ai/enemy-ai-registry";
 import type { StoreRelease } from "../ecs/entity";
 import type { HashStoreName } from "../hash/store-order";
 
@@ -143,6 +144,8 @@ export const BUILT_STORES_ARE_FOLD_ORDERED: BuiltStoresAreFoldOrdered = true;
 export interface StoreHost {
   /** The world's component stores, keyed by `02` §4.4 name. */
   readonly stores: { readonly byName: ReadonlyMap<string, unknown> };
+  /** `02` §2.2's `enemyAi` table, released with the entity slot. Absent on a bare host. */
+  readonly enemyAi?: EnemyAiHost["enemyAi"];
 }
 
 /**
@@ -267,6 +270,11 @@ export function releaseEntityStores(host: StoreHost, handle: EntityHandle): void
   for (let i = 0; i < PER_ENTITY_STORES.length; i += 1) {
     PER_ENTITY_STORES[i]!.remove(host, handle);
   }
+  // The AI table is `World.enemyAi`, not a `byName` store, so it is released
+  // here beside them. Its record and behaviour instance are entity-index keyed:
+  // without this a dead enemy's record keeps being thought and hashed until a spawn
+  // reuses the slot (`R-7.7`). `detachEnemy` is the single teardown (`06` §3.1).
+  if (host.enemyAi !== undefined) detachEnemy({ enemyAi: host.enemyAi }, handle, "despawn");
 }
 
 /**

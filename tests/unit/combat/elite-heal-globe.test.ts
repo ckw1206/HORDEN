@@ -4,14 +4,9 @@
  * one seeded draw per elite kill; a non-elite never draws.
  */
 import { describe, expect, it } from "vitest";
-import { ELITE_HEAL_AMOUNT } from "@/content/balance";
+import { ELITE_HEAL_AMOUNT, ELITE_HEAL_GLOBE_CHANCE } from "@/content/balance";
 import { createRngStreams } from "@/core/rng";
-import {
-  ELITE_HEAL_GLOBE_CHANCE,
-  createRewardLedger,
-  grantKillRewards,
-  type KillRewardClaim,
-} from "@/sim/combat/drops";
+import { createRewardLedger, grantKillRewards, type KillRewardClaim } from "@/sim/combat/drops";
 import { createSim, type SimDeps } from "@/sim";
 import { progressionFor, spawnHealGlobe, spawnXpOrbs, stepOrbCollection } from "@/sim/progression";
 import { createFixtureSpec } from "../../harness/content-fixture";

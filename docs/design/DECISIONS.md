@@ -350,3 +350,59 @@
 - **Why:** a mesh with no live instance is not drawn and so not uploaded, leaving a stale last upload. With a near and a far mesh per lane, a demon crossing the LOD distance would leave a ghost reading in the buffer it left, inflating the kind and demon counts and the flee driver's positions.
 - **Consequences:** a reading reflects the frames just drawn.
 - **Reversal:** drop the stamp and the filter.
+
+## D-80 — `World.spawnRequests` and `World.enemyAi` fold at R-16.5 step 2b, after `budget`
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** the pending spawn-request buffer and the enemy AI table are hashed state, folded at `R-16.5` step 2b, after `budget`. `sim.spawnScratch.requests` is the same object as `world.spawnRequests`, so the director's queue and the folded buffer cannot differ.
+- **Why:** a queued but undrained request and an AI record's timers, intent and memory decide later ticks, yet neither reached the hash, so two runs could diverge there while their hashes compared equal.
+- **Consequences:** every golden hash moves (re-recorded). The AI table folds in ascending slot order, skipping empty slots.
+- **Reversal:** remove the two folds and the alias.
+
+## D-81 — A behaviour's per-entity state is one numeric `memory` slot on the hashed AI record
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** `BehaviourInput.memory` carries the module's memory as its last intent left it (`0` at spawn), and `BehaviourIntent.memory` writes it back. The movement system stores it on the AI record, which folds at `R-16.5`. A module keeps no per-entity state of its own. `06` §3.1 lists the field, and `selfHealthFraction`, which `flee_low_hp` reads.
+- **Why:** a hysteresis deadline held inside a module instance was invisible to the hash and to a replay restored mid-run.
+- **Consequences:** one number per enemy is the most a module can carry; a module that needs more asks for a rulebook-level design change.
+- **Reversal:** return the state to the instances and drop the field from the fold.
+
+## D-82 — The elite modifier pool is built by an ascending registry walk
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** an elite's modifier pool is built by walking the modifier registry in ascending index order and keeping the entries the elite type allows. The built-in sort is gone.
+- **Why:** `AGENTS.md` §4 bars the built-in sort for outcome-affecting results, and the registry order already is the tie-break.
+- **Consequences:** the pool order is the registry order, so a modifier draw is stable across engines.
+- **Reversal:** sort the pool again.
+
+## D-83 — Freeze immunity is derived from the elite code, in unhashed `StatusEffects`
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** `StatusContainer.grantFreezeImmunity` takes its window from `eliteFreezeImmunityTicks(code) ?? FREEZE_IMMUNITY_TICKS` (`R-8.6`, `R-11.18`). `StatusEffectSystem` refreshes each container's `archetypeCode` from the hashed `Enemy` row before its expiry pass (`-1` for a non-enemy). The spawn drain no longer writes a duration into the container.
+- **Why:** the container is unhashed, so a duration the drain wrote there was state outside the fold that two runs could not be compared on. The code is hashed and fixed for the entity's life, so the window is a pure function of hashed state.
+- **Consequences:** `poise-freeze.test.ts` drives the real system: an elite refreezes only after its own window, a plain enemy after the base one.
+- **Reversal:** store the duration again at spawn.
+
+## D-84 — A freed slot detaches the enemy's AI record
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** `releaseEntityStores` (the release `EntityTable.free` runs, reached from both `finalizeDying` and the destroy queue) calls `detachEnemy(…, "despawn")` after the `byName` stores. `StoreHost` carries the optional `enemyAi` table. The AI table is not a `byName` store, so it is released beside them rather than as a `PER_ENTITY_STORES` row.
+- **Why:** `detachEnemy` had no production caller, so a dead enemy's record kept thinking, and kept folding into the hash, until a spawn reused its slot.
+- **Consequences:** the folded AI table holds only live enemies. The release runs after the death window, so the `death` exit reason is not used.
+- **Reversal:** drop the call in `releaseEntityStores`.
+
+## D-85 — `ELITE_HEAL_GLOBE_CHANCE` lives in `content/balance`; the fallback surfaces use palette colours
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** `ELITE_HEAL_GLOBE_CHANCE` (`R-9.3`) is defined once in `content/balance/elite-constants.ts` beside `ELITE_HEAL_AMOUNT` (this closes the follow-up D-74 left). The shell's fallback surfaces (pause notice, start failure, save lab) take their colours from `app/fallback-colors`, which builds them from `PALETTE_HEX`, and the hex scan in `build.test.ts` now covers `src/app` (this closes the note in D-62).
+- **Why:** one definition per value, and `09` §10.8 puts hex only in `palette.ts`.
+- **Consequences:** the fallback colours shift slightly from the earlier literals.
+- **Reversal:** inline the literals and drop the scan on `src/app`.
+
+## D-86 — The save-lab seeds are `0x5ab1000a` and `0x5ab10006`
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** at 440 ticks, seed `a` (`0x5ab1000a`) kills six enemies and scores 133 and seed `b` (`0x5ab10006`) kills four and scores 113, with equal run time; neither levels up. The previous seeds tied at five kills.
+- **Why:** the rank-fold control and `m8-save-reload.spec.ts` need `b` to fold into `a`'s rank unchanged, which needs `a` strictly ahead in kills and score.
+- **Consequences:** the values are pinned in `save-lab-run.test.ts` and the spec; any later sim change that moves them re-opens this choice.
+- **Reversal:** re-pick by scanning seeds at the same tick count.

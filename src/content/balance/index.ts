@@ -60,6 +60,7 @@ export {
   ELITE_STORMSHELL_WEIGHT,
   ELITE_TYPE_IDS,
   ELITE_HEAL_AMOUNT,
+  ELITE_HEAL_GLOBE_CHANCE,
 } from "./elite-constants";
 export type { EliteTypeId } from "./elite-constants";
 

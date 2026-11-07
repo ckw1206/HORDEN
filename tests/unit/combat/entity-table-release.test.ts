@@ -22,6 +22,7 @@ import { idx, type EntityHandle } from "@/core/ecs";
 import { healthStoreFor } from "@/sim/systems/health-system";
 import { statusStoreFor } from "@/sim/systems/status-effect-system";
 import { releaseEntity } from "@/sim/systems/cleanup-system";
+import { aiRecordFor, attachEnemy } from "@/sim/ai/enemy-ai-registry";
 import {
   STREAM_CHOICE,
   STREAM_COMBAT,
@@ -150,5 +151,21 @@ describe("a slot free releases its per-entity stores, however it is freed (R-7.7
     expect(world.handles.isAlive(a)).toBe(false);
     expect(health.has(slot)).toBe(false);
     expect(statuses.size).toBe(0);
+  });
+
+  it("a freed enemy's AI record and behaviour slot are detached, so it stops thinking (R-7.7)", () => {
+    const sim = createSim(deps());
+    const { world } = sim;
+    const a = world.handles.alloc();
+    const slot = idx(a);
+    attachEnemy(world, a, 1, 2, 3, undefined, undefined);
+    expect(aiRecordFor(world, a)).toBeDefined();
+    expect(world.enemyAi.records[slot]).toBeDefined();
+
+    expect(world.handles.free(a)).toBe(true);
+
+    expect(aiRecordFor(world, a)).toBeUndefined();
+    expect(world.enemyAi.records[slot]).toBeUndefined();
+    expect(world.enemyAi.behaviours[slot]).toBeUndefined();
   });
 });

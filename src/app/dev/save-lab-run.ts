@@ -93,18 +93,24 @@ export type SaveLabRunKey = (typeof SAVE_LAB_RUN_KEYS)[number];
  * "expected value coincides with the buggy value" trap `AGENTS.md` §6 records.
  * The seeds are non-zero (§11.1: `lastSettledRunId` of 0 means "nothing
  * settled yet", so a zero seed could false-positive the guard) and distinct.
+ *
+ * Seed `a` is `0x5ab1000a` and `b` is `0x5ab10006`. Measured at {@link SAVE_LAB_TICKS}: `a`
+ * kills six enemies and scores 133, `b` kills four and scores 113, and both last the same
+ * run time. The rank-fold control needs `a` strictly ahead of `b` in both kills and score,
+ * so that `b` folds into `a`'s rank unchanged; neighbouring seeds tie at five kills (and
+ * 123), which would make that control vacuous. Pinned in `save-lab-run.test.ts`.
  */
 export const SAVE_LAB_FIXTURES: Readonly<Record<SaveLabRunKey, DevFixture>> = Object.freeze({
   a: Object.freeze({
     name: "save-lab-a",
-    runSeed: 0x5ab1_0002 as number,
+    runSeed: 0x5ab1_000a as number,
     mode: "survival",
     difficulty: "Normal",
     creatureId: SAVE_LAB_CREATURE_ID,
   }),
   b: Object.freeze({
     name: "save-lab-b",
-    runSeed: 0x5ab1_0001 as number,
+    runSeed: 0x5ab1_0006 as number,
     mode: "survival",
     difficulty: "Normal",
     creatureId: SAVE_LAB_CREATURE_ID,

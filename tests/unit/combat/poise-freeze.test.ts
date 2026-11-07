@@ -31,6 +31,7 @@ import {
 } from "@/sim/combat";
 import { drainSpawnRequests, Promotion } from "@/sim/spawn";
 import { DamageSystem } from "@/sim/systems/damage-system";
+import { StatusEffectSystem } from "@/sim/systems/status-effect-system";
 import { createFixtureSpec } from "../../harness/content-fixture";
 import { makeSim, type SimHarness } from "../../harness/make-sim";
 
@@ -136,8 +137,17 @@ describe("R-11.11 — poise gates hit-stagger on the enemy path", () => {
   });
 });
 
-/** Apply Freeze, run it to expiry, and return the container and the expiry tick. */
-function freezeThroughExpiry(container: StatusContainer): number {
+/**
+ * Apply Freeze to `slot`'s container and run the real `StatusEffectSystem` until it
+ * expires, returning the container and the expiry tick. The system supplies the
+ * owner's archetype code, so the window is whatever `R-8.6`/`R-11.18` derive.
+ */
+function freezeThroughExpiry(
+  h: SimHarness,
+  slot: number,
+): { container: StatusContainer; expiry: number } {
+  const store = h.sim.world.stores.byName.get("StatusEffects") as StatusStore;
+  const container = store.containerFor(h.sim.world.handles.handleAt(slot));
   container.applyStatus("Freeze", {
     sourceHandle: null,
     sourceDamage: 1,
@@ -147,49 +157,56 @@ function freezeThroughExpiry(container: StatusContainer): number {
   let tick = 0;
   while (container.countOf("Freeze") > 0) {
     tick += 1;
-    container.advanceAndExpire(tick, () => {});
+    h.sim.world.tick = tick;
+    StatusEffectSystem.run(h.sim, IDLE_FRAME);
   }
-  return tick;
+  return { container, expiry: tick };
+}
+
+function refreeze(container: StatusContainer, nowTick: number): void {
+  container.applyStatus("Freeze", {
+    sourceHandle: null,
+    sourceDamage: 1,
+    nowTick,
+    element: "Water",
+  });
 }
 
 describe("R-8.6/R-11.18 — an elite's Freeze-Immunity window is FREEZE_IMMUNITY_ELITE_S", () => {
   it("a plain enemy is immune for FREEZE_IMMUNITY_S after the Freeze expires", () => {
     const h = liveSim();
     const slot = realise(h, "basic_crawler", Promotion.None);
-    const store = h.sim.world.stores.byName.get("StatusEffects") as StatusStore;
-    const container = store.containerFor(h.sim.world.handles.handleAt(slot));
-    expect(container.freezeImmunityTicks).toBe(FREEZE_IMMUNITY_TICKS);
-    const expiry = freezeThroughExpiry(container);
+    const { container, expiry } = freezeThroughExpiry(h, slot);
     expect(container.isFreezeImmune(expiry + FREEZE_IMMUNITY_TICKS - 1)).toBe(true);
     expect(container.isFreezeImmune(expiry + FREEZE_IMMUNITY_TICKS)).toBe(false);
+    refreeze(container, expiry + FREEZE_IMMUNITY_TICKS);
+    expect(container.countOf("Freeze")).toBe(1);
   });
 
   it("an elite stays immune for the longer elite window, and a Freeze then becomes Slow", () => {
     const h = liveSim();
     const slot = realise(h, "elite_alpha", Promotion.Alpha);
-    const store = h.sim.world.stores.byName.get("StatusEffects") as StatusStore;
-    const container = store.containerFor(h.sim.world.handles.handleAt(slot));
     const eliteTicks = secondsToTicks(FREEZE_IMMUNITY_ELITE_S);
     expect(eliteTicks).toBeGreaterThan(FREEZE_IMMUNITY_TICKS);
-    expect(container.freezeImmunityTicks).toBe(eliteTicks);
 
-    const expiry = freezeThroughExpiry(container);
+    const { container, expiry } = freezeThroughExpiry(h, slot);
     // Inside the elite window but past a plain enemy's: still immune.
     expect(container.isFreezeImmune(expiry + FREEZE_IMMUNITY_TICKS)).toBe(true);
     expect(container.isFreezeImmune(expiry + eliteTicks - 1)).toBe(true);
     expect(container.isFreezeImmune(expiry + eliteTicks)).toBe(false);
 
-    container.applyStatus("Freeze", {
-      sourceHandle: null,
-      sourceDamage: 1,
-      nowTick: expiry + FREEZE_IMMUNITY_TICKS,
-      element: "Water",
-    });
+    refreeze(container, expiry + FREEZE_IMMUNITY_TICKS);
     expect(container.countOf("Freeze")).toBe(0);
     expect(container.countOf("Slow")).toBe(1);
+    // After its own window an elite freezes again.
+    refreeze(container, expiry + eliteTicks);
+    expect(container.countOf("Freeze")).toBe(1);
   });
 
-  it("a bare container keeps the R-8.6 default", () => {
-    expect(new StatusContainer().freezeImmunityTicks).toBe(FREEZE_IMMUNITY_TICKS);
+  it("a bare container (no enemy code) keeps the R-8.6 default", () => {
+    const container = new StatusContainer();
+    container.grantFreezeImmunity(10);
+    expect(container.isFreezeImmune(10 + FREEZE_IMMUNITY_TICKS - 1)).toBe(true);
+    expect(container.isFreezeImmune(10 + FREEZE_IMMUNITY_TICKS)).toBe(false);
   });
 });

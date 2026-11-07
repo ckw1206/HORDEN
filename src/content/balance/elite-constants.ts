@@ -76,3 +76,6 @@ export type EliteTypeId = (typeof ELITE_TYPE_IDS)[number];
  * (`R-7.10`). The Star Fall event's heal globe (`R-19.7`) is the same pickup.
  */
 export const ELITE_HEAL_AMOUNT = 15;
+
+/** `R-9.3` — the probability an elite's death drops a heal globe. */
+export const ELITE_HEAL_GLOBE_CHANCE = 0.25;

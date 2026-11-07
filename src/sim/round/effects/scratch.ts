@@ -4,8 +4,8 @@
  *
  * Every field is overwritten before it is read within the step that uses it, so
  * sharing one scratch between two sims in a process cannot carry state from one to
- * the other. It is created by `createRoundSystem` and passed down; there is no
- * module-level instance.
+ * the other. `roundScratchFor` builds one per sim
+ * on its first tick and passes it down; there is no module-level instance.
  */
 
 import { ARENA_CENTER_M, ARENA_EXTENT_MAIN_M } from "@/content/hazards";

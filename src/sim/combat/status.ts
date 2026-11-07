@@ -28,6 +28,7 @@
 import type { Element } from "@/core/content-enums";
 import type { EntityHandle } from "@/core/ids";
 import { secondsToTicks } from "@/core/time";
+import { eliteFreezeImmunityTicks } from "@/sim/spawn/elite-freeze-immunity";
 import type { EffectKind } from "@/content/keys";
 import {
   STATUS_MAX_INSTANCES,
@@ -97,11 +98,11 @@ export class StatusContainer {
   /** `R-8.6`: the tick the Freeze-Immunity flag clears; `-1` when not immune. */
   private freezeImmunityUntil = -1;
   /**
-   * `R-8.6`: how long the flag lasts after a Freeze expires. The default is
-   * `FREEZE_IMMUNITY_TICKS`; an elite's container is given
-   * `FREEZE_IMMUNITY_ELITE_S` (`R-11.18`) when it is realised.
+   * The owner's `Enemy.archetypeId` code, or `-1` for a non-enemy. The status
+   * system refreshes it before each expiry pass; the flag's duration derives from
+   * it (`eliteFreezeImmunityTicks`), so no duration is stored (`R-8.6`, `R-11.18`).
    */
-  freezeImmunityTicks = FREEZE_IMMUNITY_TICKS;
+  archetypeCode = -1;
 
   /**
    * The entity this container belongs to — the **status owner**. A container
@@ -161,11 +162,13 @@ export class StatusContainer {
   }
 
   /**
-   * Grant the Freeze-Immunity flag for `freezeImmunityTicks` from `nowTick`
-   * (`R-8.6`). Called by the Freeze module's `onExpire`.
+   * Grant the Freeze-Immunity flag from `nowTick` (`R-8.6`). Called by the Freeze
+   * module's `onExpire`. The window is the elite's own for an elite code
+   * (`R-11.18`), else `FREEZE_IMMUNITY_TICKS`.
    */
   grantFreezeImmunity(nowTick: number): void {
-    this.freezeImmunityUntil = nowTick + this.freezeImmunityTicks;
+    this.freezeImmunityUntil =
+      nowTick + (eliteFreezeImmunityTicks(this.archetypeCode) ?? FREEZE_IMMUNITY_TICKS);
   }
 
   /** The number of live instances of `kind` (a deterministic linear count). */

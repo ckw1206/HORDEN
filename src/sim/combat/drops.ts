@@ -19,10 +19,7 @@
  */
 
 import type { EntityHandle } from "@/core/ecs";
-import { ELITE_HEAL_AMOUNT } from "@/content/balance";
-
-/** `R-9.3` — the probability an elite's death drops a heal globe. */
-export const ELITE_HEAL_GLOBE_CHANCE = 0.25;
+import { ELITE_HEAL_AMOUNT, ELITE_HEAL_GLOBE_CHANCE } from "@/content/balance";
 
 /**
  * `R-9.3` — the per-kill reward inputs. `06` §2.1 defines them on the enemy

@@ -44,6 +44,7 @@
  * the only non-determinism in the file is *which* control the operator clicked.
  */
 
+import { FALLBACK_COLORS } from "@/app/fallback-colors";
 import type { RunResult } from "@/sim";
 import {
   SaveService,
@@ -357,8 +358,8 @@ export function createSaveLab(root: HTMLElement): SaveLab {
   surface.setAttribute(
     "style",
     "position:fixed;left:8px;top:8px;z-index:10;max-width:560px;padding:10px 12px;" +
-      "background:rgba(10,12,20,0.92);color:#e8ecf6;font:12px/1.45 ui-monospace,Menlo,monospace;" +
-      "border:1px solid #4b5a7a;border-radius:6px;",
+      `background:${FALLBACK_COLORS.panel};color:${FALLBACK_COLORS.text};font:12px/1.45 ui-monospace,Menlo,monospace;` +
+      `border:1px solid ${FALLBACK_COLORS.border};border-radius:6px;`,
   );
   root.appendChild(surface);
 
@@ -374,8 +375,8 @@ export function createSaveLab(root: HTMLElement): SaveLab {
   status.setAttribute("data-save-lab-status", "1");
   status.setAttribute(
     "style",
-    "white-space:pre-wrap;margin:8px 0 0;padding:6px;background:#080b13;" +
-      "border:1px solid #2a3348;color:#c9d4ea;max-height:260px;overflow:auto;",
+    `white-space:pre-wrap;margin:8px 0 0;padding:6px;background:${FALLBACK_COLORS.well};` +
+      `border:1px solid ${FALLBACK_COLORS.border};color:${FALLBACK_COLORS.textSoft};max-height:260px;overflow:auto;`,
   );
   status.textContent = "booting…";
   surface.appendChild(status);
@@ -394,7 +395,7 @@ export function createSaveLab(root: HTMLElement): SaveLab {
     el.setAttribute(
       "style",
       "font:12px ui-monospace,Menlo,monospace;padding:4px 8px;cursor:pointer;" +
-        "background:#1a2233;color:#e8ecf6;border:1px solid #4b5a7a;border-radius:4px;",
+        `background:${FALLBACK_COLORS.control};color:${FALLBACK_COLORS.text};border:1px solid ${FALLBACK_COLORS.border};border-radius:4px;`,
     );
     el.addEventListener("click", () => {
       void onClick();

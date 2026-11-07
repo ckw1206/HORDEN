@@ -96,8 +96,9 @@ describe("S-M8.1 save-lab run driver — the payload is the real terminal payloa
     // `essenceEarned` is the `R-9.3` Essence the run's kills bank, asserted against
     // its independent derivation in `tests/unit/app/save-lab-essence.test.ts`.
     // The run's kill tally is a real count (never the not-tallied -1): measured, the starting
-    // kit kills 3 of the drained enemies within the driven ticks, and no boss falls.
-    expect(run.result.totalKills).toBe(3);
+    // kit kills 6 of the drained enemies within the driven ticks, and no boss falls.
+    expect(run.result.totalKills).toBe(6);
+    expect(run.result.score).toBe(133);
     expect(run.result.bossesDefeated).toBe(0);
     expect(run.result.unlocksEarned).toEqual([]);
     expect(run.ticksDriven).toBe(SAVE_LAB_TICKS + 1);
@@ -198,7 +199,7 @@ describe("S-M8.1 foldCharacterRank — the D8 fold, and the two fields it refuse
   });
 
   it("measured: the two seeds differ in kills and score, and the weaker run folds into the stronger one's rank unchanged", () => {
-    // Seed a kills 3 enemies and scores above seed b, which kills none; both runs last the same
+    // Seed a kills 6 enemies and scores 133, above seed b (4 kills, 113); both runs last the same
     // number of ticks, so `survivalSeconds` is equal. Recorded here because it decides the
     // browser gate's design: the rank record keeps the best of each field, so once seed a has
     // written it, seed b's fold changes no byte and the rank lane commits nothing for the second
@@ -206,6 +207,9 @@ describe("S-M8.1 foldCharacterRank — the D8 fold, and the two fields it refuse
     // re-delivered run from a new one.
     const a = driveSaveLabRun("a").result;
     const b = driveSaveLabRun("b").result;
+    expect(a.totalKills).toBe(6);
+    expect(b.totalKills).toBe(4);
+    expect(b.score).toBe(113);
     expect(a.totalKills).toBeGreaterThan(b.totalKills);
     expect(a.score).toBeGreaterThan(b.score);
     expect(b.survivalSeconds).toBe(a.survivalSeconds);

@@ -70,6 +70,7 @@ describe("palette — 09 §10.8", () => {
     walk("src/render/models");
     walk("src/render/scene");
     walk("src/ui");
+    walk("src/app");
     expect(hits).toEqual([]);
   });
 });

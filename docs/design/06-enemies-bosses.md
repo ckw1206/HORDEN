@@ -212,10 +212,12 @@ interface BehaviourInput {
   selfPos: Vec3; selfVel: Vec3; selfFacing: Vec3;
   playerPos: Vec3; playerAlive: boolean;
   distanceToPlayer: number;
+  selfHealthFraction?: number; // own health / maxHealth in [0, 1]; absent = full; read by flee_low_hp
   hasLineOfSight: boolean;    // MVP: always true unless in an obstacle shadow
   attackCooldownRemainingTicks: number;
   aggroState: "IDLE" | "ALERT" | "CHASE" | "ATTACK" | "RANGED_KITE"; // R-11.7
   neighbours: ReadonlyArray<Neighbour>; // from spatial hash, ascending index (R-2.11)
+  memory: number;             // the module's per-enemy memory as its last intent left it (0 at spawn); hashed (R-16.5)
 }
 
 // per-tick OUTPUT: intent only, never mutation of transform
@@ -228,7 +230,10 @@ interface BehaviourIntent {
   };
   stateChange?: "IDLE" | "ALERT" | "CHASE" | "ATTACK" | "RANGED_KITE";
   useSpecialAbilityId?: AbilityDefId; // summoner/charge activation hooks
+  memory?: number;            // the new per-enemy memory; omitted leaves it unchanged. The movement system stores it on the AI record
 }
+
+A module keeps no per-entity state of its own: a hysteresis deadline or commit latch is read from `input.memory` and written back through `intent.memory` (one numeric slot, hashed with the AI record, R-16.5).
 ```
 
 ### 3.2 Registry
