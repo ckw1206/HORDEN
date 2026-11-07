@@ -61,7 +61,7 @@ import type { EntityHandle } from "@/core/ids";
 import { NULL_HANDLE } from "@/core/ecs";
 import type { Sim } from "../bootstrap";
 import type { Projectile } from "../combat";
-import type { OrbState } from "../progression/xp-orb";
+import type { OrbState } from "../progression";
 import { LANE_FOR_ORB, LANE_FOR_PROJECTILE, laneForEntity } from "./mesh-kind-lanes";
 
 /** The packed lanes of one `entities` row (`02` §9.1). */
@@ -282,8 +282,14 @@ export function publishRenderSnapshot(sim: Sim, alpha: number): RenderSnapshot {
   // this path is reached from the render loop (`AGENTS.md` §4: no allocation on
   // the hot path). The object was allocated once in `createSnapshotState`.
   const player = backSnapshot.player;
-  player.handle = handleAt(handles, PLAYER_SLOT_INDEX) as EntityHandle;
-  writePlayerPose(world, transform, player);
+  // The `Player` store gates both reads: a freed player slot can be recycled by
+  // another entity (`R-7.6`, `R-16.7`), and that entity's handle and `Transform`
+  // row must not be published as the player.
+  const playerBound = playerSlotBound(world.stores.byName);
+  player.handle = (
+    playerBound ? handleAt(handles, PLAYER_SLOT_INDEX) : NULL_HANDLE
+  ) as EntityHandle;
+  writePlayerPose(world, playerBound ? transform : undefined, player);
   player.grounded = true;
   backSnapshot.lockOnHandle = readLockOnHandle(world.stores.byName);
 
@@ -299,6 +305,11 @@ export function publishRenderSnapshot(sim: Sim, alpha: number): RenderSnapshot {
  * `NULL_HANDLE` (`sim/ecs/entity`) and the player is the first entity allocated.
  */
 const PLAYER_SLOT_INDEX = 1;
+
+/** Whether the `Player` store holds the player slot, i.e. the slot is still the player's. */
+function playerSlotBound(stores: ReadonlyMap<string, unknown>): boolean {
+  return (stores.get("Player") as PlayerReadStore | undefined)?.has?.(PLAYER_SLOT_INDEX) === true;
+}
 
 /**
  * Write the player's pose into `out`, in place. The player's position is the run's

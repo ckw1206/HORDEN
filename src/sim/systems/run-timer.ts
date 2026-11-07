@@ -83,27 +83,23 @@
 
 import { TICKS_PER_SECOND } from "@/core/time";
 import type { Sim } from "../bootstrap";
+import type { RunClockScratch } from "../system-scratch";
 import { phaseMask, runTimerAdvances, type SystemDef } from "./system-def";
 
 /** The seconds-per-tick step `runTimeS` advances by (`R-1.1`, `R-1.15`). */
 const SECONDS_PER_TICK = 1 / TICKS_PER_SECOND;
 
 /**
- * Whole ticks `runTimeS` has accumulated, kept beside it so the seconds value is
- * always `ticks × 1/60` and never a running float sum.
+ * `RunTimer`'s accumulator (`sim/system-scratch`'s {@link RunClockScratch}) keeps
+ * `runTimeS` drift-free: the seconds value is always `ticks × 1/60` and never a
+ * running float sum.
  *
- * **Why a module-level counter is safe here.** It is *not* gameplay state and it
- * is *not* hashed — `WORLD_FIELD_PLACEMENT` folds `world.run.runTimeS`, which is
- * the authoritative value. This counter is a **write-side accumulator** whose
- * only job is to keep that value drift-free, and it is re-derived from the world
- * on every tick, so it cannot diverge from the world it describes: {@link
- * runElapsedTicks} recomputes it whenever the world's `runTimeS` is not the value
- * this counter last produced (a fresh run, a hand-injected test value, or a
- * second sim in the same process — `02` §2.3). Nothing reads it except the next
- * tick's own write.
+ * It is *not* gameplay state and *not* hashed — `WORLD_FIELD_PLACEMENT` folds
+ * `world.run.runTimeS`, the authoritative value. It lives on the `Sim`, so two
+ * sims in one process share nothing (`02` §2.3), and it is re-derived from the
+ * world whenever the world's `runTimeS` is not the value it last wrote (a fresh
+ * run, or a hand-injected test value).
  */
-let elapsedTicks = 0;
-let lastWrittenSeconds = 0;
 
 /**
  * The drift-free tick count for `world.run.runTimeS`, re-derived from the world
@@ -114,11 +110,11 @@ let lastWrittenSeconds = 0;
  * it did not: a hand-injected `runTimeS` (a test, a debug harness) resynchronises
  * the accumulator rather than being silently overwritten with a stale count.
  */
-function runElapsedTicks(runTimeS: number): number {
-  if (runTimeS !== lastWrittenSeconds) {
-    elapsedTicks = Math.round(runTimeS * TICKS_PER_SECOND);
+function runElapsedTicks(clock: RunClockScratch, runTimeS: number): number {
+  if (runTimeS !== clock.lastWrittenSeconds) {
+    clock.elapsedTicks = Math.round(runTimeS * TICKS_PER_SECOND);
   }
-  return elapsedTicks;
+  return clock.elapsedTicks;
 }
 
 /**
@@ -141,15 +137,16 @@ export const RunTimer: SystemDef = {
       // The clock is frozen, but the accumulator must still resynchronise if the
       // world's value moved by another route — otherwise a later live tick would
       // resume from a count that no longer describes the world.
-      runElapsedTicks(sim.world.run.runTimeS);
+      runElapsedTicks(sim.systemScratch.runClock, sim.world.run.runTimeS);
       return;
     }
 
-    const ticks = runElapsedTicks(sim.world.run.runTimeS) + 1;
+    const clock = sim.systemScratch.runClock;
+    const ticks = runElapsedTicks(clock, sim.world.run.runTimeS) + 1;
     const seconds = ticks * SECONDS_PER_TICK;
 
-    elapsedTicks = ticks;
-    lastWrittenSeconds = seconds;
+    clock.elapsedTicks = ticks;
+    clock.lastWrittenSeconds = seconds;
     sim.world.run.runTimeS = seconds;
   },
 };

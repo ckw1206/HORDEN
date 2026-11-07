@@ -281,9 +281,11 @@ export const LevelUpSystem: SystemDef = {
         const input = buildOfferInput(state, abilitySlotsFor(sim.world));
         // R-9.9/R-16.1: the draw comes only from STREAM_CHOICE.
         const result = generateChoiceScreen(input, sim.world.rng.STREAM_CHOICE);
-        emitLevelUpOffered(sim, state, candidatesOf(result.offers));
+        const candidates = candidatesOf(result.offers);
+        emitLevelUpOffered(sim, state, candidates);
         // R-9.9: the open offer stays in the run so the UI projection can show it.
-        retainOffer(state, candidatesOf(result.offers));
+        // `retainOffer` copies each candidate, so the event's objects stay untouched.
+        retainOffer(state, candidates);
         return result.offers;
       },
       // R-10.11/R-9.10/R-9.13: the one required application seam.

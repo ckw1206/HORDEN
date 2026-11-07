@@ -296,14 +296,13 @@ export interface BuildRunResultInput {
    */
   readonly abandoned?: boolean;
   /**
-   * `R-9.1` — kills per tier this run, accumulated by the reward path.
+   * `R-9.1` — kills per tier this run, accumulated by the reward path (the run's
+   * `RunProgression.killsByTier`).
    *
    * **Absent means "not tallied", which is reported as {@link KILLS_NOT_TALLIED}
-   * and is not the same as zero.** No kill ledger exists in this tree: the
-   * `R-5.14` reward step banks XP/Essence (`sim/progression/run-progression`) and
-   * emits `EnemyDied` (`02` §8.2), but nothing counts per tier, and `02` §9's
-   * event buffer is drained per tick so it cannot be re-read at results. A caller
-   * that *has* counted passes the record.
+   * and is not the same as zero.** A caller that builds a payload without a run
+   * behind it (a test, a lab) omits the record; the termination system always
+   * passes the run's own tally.
    */
   readonly killsByTier?: Partial<Record<EnemyTier, number>>;
   /** `R-12.13` — boss kills this run, or absent for the not-tallied report. */

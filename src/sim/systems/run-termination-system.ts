@@ -77,7 +77,7 @@
  */
 
 import type { Sim } from "../bootstrap";
-import { buildRunResult } from "../progression";
+import { buildRunResult, progressionFor } from "../progression";
 import {
   createTerminationScratch,
   endRunManually,
@@ -97,8 +97,17 @@ import { phaseMask, type SystemDef } from "./system-def";
  * `RunState.outcome` cannot carry (see `sim/progression/run-result`'s
  * `RULEBOOK_OUTCOME`).
  */
-const buildResult: RunResultBuilder<ReturnType<typeof buildRunResult>> = (world, abandoned) =>
-  buildRunResult({ world: world as Sim["world"], abandoned });
+const buildResult: RunResultBuilder<ReturnType<typeof buildRunResult>> = (world, abandoned) => {
+  const typed = world as Sim["world"];
+  const run = progressionFor(typed);
+  // `R-9.1`/`R-12.13`: the run's own tally, counted on the reward path.
+  return buildRunResult({
+    world: typed,
+    abandoned,
+    killsByTier: run.killsByTier,
+    bossesDefeated: run.bossesDefeated,
+  });
+};
 
 /** Order key for `RunTerminationSystem`. Provenance in the file header. */
 export const RUN_TERMINATION_SYSTEM_ORDER = 1500;
