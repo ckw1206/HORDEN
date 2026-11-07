@@ -44,6 +44,7 @@
  */
 
 import type { Vec3 } from "@/core/math";
+import type { Neighbour } from "./behaviours/behaviour";
 import { EPS_NORM } from "@/core/math";
 import { TICKS_PER_SECOND } from "@/core/time";
 
@@ -126,7 +127,6 @@ export interface SteerWeights {
  * (`EnemyTier`, the spawn weights).
  */
 export type { Neighbour };
-import type { Neighbour } from "./behaviours/behaviour";
 
 /**
  * The steering inputs for one enemy on one think tick. Every field is a value:
