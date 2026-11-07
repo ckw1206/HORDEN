@@ -538,7 +538,7 @@ The implementation phase is complete for §7 when **every** row below exists as 
 - [ ] `keen_edge` (crit chance + crit multiplier)
 - [ ] `swift_stride` (mobility — move speed%, dash recharge%)
 - [ ] `stone_skin` (sustain — DR flat, HP regen)
-- [ ] `broodroot` (summoner — periodic summon, `summon` tag)
+- [ ] `broodroot` (summoner — on-hit capped, draining shield, `summon` tag; no guardian, D-72)
 
 **Other required records**
 - [ ] One `AbilityUpgrade` record per standard/starting ability (parameterised, §6.4) — 8 records

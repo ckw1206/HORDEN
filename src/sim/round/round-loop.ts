@@ -97,20 +97,16 @@ function startRound(
   // R-11.24 / R-19.2 step 1: the round's spawn burst lands right after `RoundStarted`.
   applyRoundBurst(world.budget, roundIndex);
 
-  let def = drawRoundEvent(
+  // R-19.5: exactly one draw. An event that cannot take effect (the imp at the
+  // R-11.14 cap) is taken out of the draw set before it, so the draw never lands on it.
+  const def = drawRoundEvent(
     defs,
     roundIndex,
     world.stage.mode,
     round.previousEventId,
     world.rng.STREAM_EVENT,
+    (candidate) => eventCanStart(sim, candidate, scratch),
   );
-  // R-19.5: an event that cannot take effect (the imp at the R-11.14 cap) is redrawn
-  // once with itself excluded, from the same stream; if that cannot start either, the
-  // round runs no event.
-  if (def !== null && !eventCanStart(sim, def, scratch)) {
-    def = drawRoundEvent(defs, roundIndex, world.stage.mode, def.id, world.rng.STREAM_EVENT);
-    if (def !== null && !eventCanStart(sim, def, scratch)) def = null;
-  }
   round.previousEventId = def === null ? null : def.id;
   if (def === null) return;
 

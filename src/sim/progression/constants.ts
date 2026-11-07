@@ -10,18 +10,19 @@
  * once here. The eventual home is `content/balance`.
  */
 
-/** `R-9.1` — an orb's base XP by enemy tier (`xpValue`). */
-export const XP_PER_TIER: Readonly<Record<string, number>> = Object.freeze({
-  basic: 4,
-  fast: 2,
-  tank: 6,
-  ranged: 4,
-  explosive: 4,
-  elite: 25,
-  miniboss: 60,
-  guardian: 250,
-  finalboss: 800,
-});
+import { TIER_VALUES } from "@/content/enemies";
+
+/**
+ * `R-9.1` — an orb's base XP by enemy tier (`xpValue`). The value is owned by the
+ * content rows in `content/enemies/tier-values`; this record only reads them.
+ */
+export const XP_PER_TIER: Readonly<Record<string, number>> = (() => {
+  const out: Record<string, number> = {};
+  TIER_VALUES.forEach((row, tier) => {
+    out[tier] = row.xpValue;
+  });
+  return Object.freeze(out);
+})();
 
 /** `R-9.1` — the region XP multiplier slope (`1 + 0.15 × (regionIndex - 1)`). */
 export const XP_REGION_MULTIPLIER_SLOPE = 0.15;
