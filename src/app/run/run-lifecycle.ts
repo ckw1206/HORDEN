@@ -37,11 +37,10 @@ import {
 } from "./run-settlement";
 
 /** What a lifecycle is built from. */
-export interface RunLifecycleDeps
-  extends Pick<
-    RunDriverDeps,
-    "createRenderer" | "createInput" | "newSeed" | "requestFrame" | "cancelFrame" | "onRestartFailure"
-  > {
+export interface RunLifecycleDeps extends Pick<
+  RunDriverDeps,
+  "createRenderer" | "createInput" | "newSeed" | "requestFrame" | "cancelFrame" | "onRestartFailure"
+> {
   /** The save boundary the run settles through. */
   readonly save: RunSaveSeam;
   /** False when the profile load was refused or unreadable: nothing is written. */
@@ -163,7 +162,13 @@ export function createRunLifecycle(host: HTMLElement, deps: RunLifecycleDeps): R
       { ownedCreatureIds: started.ownedCreatureIds, reduceMotion: started.reduceMotion },
     );
     // Only a sim that was built is a run: a refused creature leaves the previous state alone.
-    run = { seed: runSeed, creatureId: started.setup.creatureId, result: null, rankStarted: false, keep: "idle" };
+    run = {
+      seed: runSeed,
+      creatureId: started.setup.creatureId,
+      result: null,
+      rankStarted: false,
+      keep: "idle",
+    };
     setPersistence(GUEST_IDLE);
     return sim;
   }

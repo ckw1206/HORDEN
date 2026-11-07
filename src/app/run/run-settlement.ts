@@ -11,12 +11,7 @@
  */
 
 import type { RunResultSummary } from "@/core/contracts";
-import type {
-  CharacterDoc,
-  CharacterRankWrite,
-  LoadResult,
-  SettleResult,
-} from "@/services/save";
+import type { CharacterDoc, CharacterRankWrite, LoadResult, SettleResult } from "@/services/save";
 import type { RunResult } from "@/sim";
 
 /** The part of `SaveService` the run's save flow calls (a structural subset, so a test can fake it). */

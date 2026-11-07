@@ -580,7 +580,12 @@ describe("settings reach the run at its start (R-4.2, R-14.11, R-11.5)", () => {
 
 describe("the rank fold (`12` §2.9.3)", () => {
   it("only raises the two personal bests and carries runsCompleted and tier", () => {
-    const base: CharacterDoc = { bestRunScore: 100, bestSurvivalTimeS: 50, runsCompleted: 4, tier: 2 };
+    const base: CharacterDoc = {
+      bestRunScore: 100,
+      bestSurvivalTimeS: 50,
+      runsCompleted: 4,
+      tier: 2,
+    };
     expect(foldCharacterRank(base, { score: 300, survivalSeconds: 10 })).toEqual({
       bestRunScore: 300,
       bestSurvivalTimeS: 50,

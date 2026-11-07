@@ -669,6 +669,10 @@ const RUN_TIME_S = 441 / 60;
  * drive is 440 ticks because run `a` levels up at about tick 460, which freezes its run time
  * and would make the two runs last different times. */
 const RUN_SCORE = 133;
+/** Measured `RunResult.score` of run `b` (4 kills; `src/app/dev/save-lab-run.test.ts`). */
+const RUN_SCORE_B = 113;
+/** `R-15.6`: a Survival run's scoreboard Essence is `floor(score / 100)`; the lab runs are Survival. */
+const SURVIVAL_ESSENCE_DIVISOR = 100;
 /** What `tests/harness/lab-kill-essence` returns, named structurally. */
 interface LabKillEssence {
   readonly essence: number;
@@ -1330,8 +1334,9 @@ test.describe("[M8] save and reload (14 §8's scenario, §15.5's M8 row)", () =>
       const killA = await labKillEssenceInPage(page, "a");
       const killB = await labKillEssenceInPage(page, "b");
       expect(killA.allDropsCertain && killB.allDropsCertain).toBe(true);
-      const ESSENCE_A = killA.essence;
-      const ESSENCE_B = killB.essence;
+      // `R-15.6`: a Survival run also banks `floor(score / 100)`, on top of its kills' Essence.
+      const ESSENCE_A = killA.essence + Math.floor(RUN_SCORE / SURVIVAL_ESSENCE_DIVISOR);
+      const ESSENCE_B = killB.essence + Math.floor(RUN_SCORE_B / SURVIVAL_ESSENCE_DIVISOR);
       // Non-vacuity: run a must bank Essence, or a re-credit of it would add 0 and
       // the double-credit control below could not see it.
       expect(ESSENCE_A, "run a's kills bank no Essence").toBeGreaterThan(0);
@@ -1355,7 +1360,10 @@ test.describe("[M8] save and reload (14 §8's scenario, §15.5's M8 row)", () =>
       expect(runFacts?.runTimeS).toBe(RUN_TIME_S);
       expect(runFacts?.survivalSeconds).toBe(RUN_TIME_S);
       expect(runFacts?.score).toBe(RUN_SCORE);
-      expect(runFacts?.essenceEarned, "R-9.3: the Essence run a's kills banked").toBe(ESSENCE_A);
+      expect(
+        runFacts?.essenceEarned,
+        "R-9.3 and R-15.6: the Essence run a's kills and its score banked",
+      ).toBe(ESSENCE_A);
       expect(
         runFacts?.totalKills,
         "the run's real kill tally, as the lab's derivation counts it",

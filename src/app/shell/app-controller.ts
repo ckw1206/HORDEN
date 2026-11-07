@@ -47,11 +47,10 @@ export interface AppSave extends RunSaveSeam, SettingsSavePort, HubPortSave {}
 export const NOTICE_CREATURE_UNAVAILABLE = "That creature is not unlocked yet.";
 
 /** The browser seams and services the controller is built from. */
-export interface AppControllerDeps
-  extends Pick<
-    RunDriverDeps,
-    "createRenderer" | "newSeed" | "requestFrame" | "cancelFrame"
-  > {
+export interface AppControllerDeps extends Pick<
+  RunDriverDeps,
+  "createRenderer" | "newSeed" | "requestFrame" | "cancelFrame"
+> {
   readonly save: AppSave;
   /** Build the input service over a run's host (relayed to the settings). */
   readonly createInput: CreateInputService;
