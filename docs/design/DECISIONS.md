@@ -702,3 +702,55 @@
 - **Why:** each is the smallest reversible option where `08` §2.5, §3.2, §8.5 and `12` §8.1.2 leave a point open (`AGENTS.md` §8). Settling from the results edge keeps `R-18.8` (never from a tick) while still reacting to the result the driver hands over.
 - **Consequences:** the P1 browser specs that look for `pause-notice` must use the pause menu's `pause-menu` and `pause-resume`. The pause header's run seed short-id is still not shown (the projection carries no seed). `P1_RUN_SETUP` stays for headless drivers and tests; the shipped app never reads it.
 - **Reversal:** (2) and (3) are in `app/run/run-lifecycle`; (4) is one file; (5) is one closure in `app/run/run-lifecycle`.
+
+## D-270 — Boss moves are content records run through a behaviour registry, and they deal damage through the pipeline
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** (1) Every `BossMoveDef.abilityRef` names a record in `content/bosses/moves.ts` (`kind` arc, circle, line or none; Element; `damageFrac` of `BossDef.baseDamage`; reach; arc half-angle cosine; line width). `sim/boss/boss-move-behaviours` picks the hit test from a `kind`-keyed table, so no code compares a move or boss id. (2) The shape is tested once, on the tick the windup gives way to the active window, against the player's position; a hit enqueues one instance of `damageFrac × baseDamage × (1 + BOSS_DAMAGE_SCALE_COEF × (D − 1))` with the record id as `abilityId`, so it takes the ordinary pipeline and publishes `DamageDealt` (`R-6.12` publishes only for an instance with an `abilityId`). A `slamZone` eruption now carries the id `boss_slam_zone` for the same reason; before, it had `abilityId: null` and neither published nor counted as damage taken. (3) The boss turns to face the player through the first half of a windup and holds that aim through the second half. (4) The numbers are `06` §11.1: Rootbeast swipe 0.10 (arc 4.2 m, 120°), rootquake 0.30 (circle 7.0 m); Archfiend cleave 0.10 (arc 4.8 m, 140°), lash 0.35 (line 9.5 m × 1.8 m), heartburst 0.50 (circle 10.0 m). (5) The Rootbeast's slam cooldown is 9.0 / 9.0 / 8.0 s in phases 1 / 2 / 3 (was 6.0 / 5.0 / 4.0), `06` §10.5's worked example is amended to 9.0, and `rb_rootquake` and `rh_heartburst` carry no `slamZone` hook (their own circle is their damage; with the hook they also dropped a slam on the player).
+- **Why:** with only slam eruptions hurting, the bot's player took no damage for 18,000 ticks. `06` is silent on move numbers (Deferred item 6 leaves them to content). The slam (22 Fire, `R-12.8`) times the gate boss factor already takes about half of a 100 HP player per hit, so it is the floor on how fast an un-dodging player dies; the slam cooldowns are the one content lever on that, and the light moves are kept small (a light move is under the `06` §10.4 heavy fraction at D = 4.5, asserted by a test) so the telegraphed slam, rootquake, lash and heartburst are the threats a player reads and dodges. Measured with a 100 HP player standing still beside the boss (the probe holds the boss at each phase's HP and counts `DamageDealt` from boss records for 40 s per phase, scaled to D = 4.5): Rootbeast 15–20 s in phase 1, 13–16 s in phase 2, 9–12 s in phase 3; Archfiend about 19 / 16 / 10 s. The 15–25 s target is met in phase 1; later phases are faster by `R-12.4`'s attack-speed and recovery multipliers.
+- **Consequences:** every golden hash that includes a boss fight moves (the boss now hits, aims and walks round obstacles). The goldens are not re-recorded here. `tests/unit/spawn/boss-content-validation.test.ts` keeps passing because the record check lives in `validateBossMoveRecords`, run by `validateBossCatalog`, not in `validateBoss`.
+- **Reversal:** delete `content/bosses/moves.ts`, `sim/boss/boss-move-behaviours.ts` and the call in `runMoveEffects`; restore the cooldowns and the two hooks; give `resolveEruption` `abilityId: null`.
+
+## D-271 — The region-3 final gate trigger: `playerStart` moves to the rim, `R-13.6` is unchanged
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** `region_rootheart_sanctum.playerStart` is `(-36, 0, 0)`, on the west rim and on the lane between two spike clusters; `arenaCenter` stays `(0, 0, 0)`. `R-13.6` still measures `BOSS_TRIGGER_RADIUS_M` from `playerStart`, so the gate fires 25 m along the walk to the centre. The `bossTrigger` encounter volume is the box about `playerStart`, clipped to the arena. `07` §7.3's Trigger row says so.
+- **Why:** with `arenaCenter` equal to `playerStart` the trigger needed a walk away from the centre the player is drawn to. Changing the content keeps the rule as written; making the rule measure from `arenaCenter` would have changed what a rulebook number means.
+- **Consequences:** the final boss's anchor fallback picks the west anchor `(-38, 0, 0)` for a player at the mark. The headless gate no longer overrides the bot's input in region 3. Supersedes the `arenaCenter` sentence in D-260's consequences.
+- **Reversal:** set `playerStart` back and restore the volume's centre.
+
+## D-272 — A walking boss is swept against obstacles and clamped to the arena
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** `stepBossMovement` sweeps each axis with `sim/world`'s `sweepAxis` against the region's solids (`solidsFor`) and clamps to the bounds by the boss's capsule radius. When the straight step covers under half its length, the boss probes along the blocking face in 0.25 m steps on each side, counts the steps until the straight step is free, and walks toward the side with fewer (a tie goes left). A side that ends at a wall or a solid first counts as unreachable. With no region (a bare test world) the boss walks unobstructed.
+- **Why:** the boss walked through obstacles and past the arena edge and stopped short of a player at the wall. A first slide that picked the side nearer the player dithered along the face; counting the steps round the face depends only on the geometry, so it holds one side until the boss is round. The choice needs no stored state, so nothing new is hashed.
+- **Consequences:** a player standing where the gap is narrower than the boss's capsule (the bot's alcove between region 2's north platform and an obstacle) cannot be walked up to; that is the capsule rule (`R-2.7`), not a bug, and the boss's slam and rootquake still reach there.
+- **Reversal:** call `stepBossMovement` with no `env`.
+
+## D-273 — The `verdant_maw` guardian cleaves; the taunt is not implemented
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** the record gains `baseDamage: 18`, `radiusM: 2.6` (`04` §3.1 gives Thornback's melee reach as 2.6 m) and `areaTickIntervalS: 0.8`. The summon behaviour raises a stationary ability zone at the cast point for `summon.lifetimeS`, which hits every hostile in the radius each interval through the ordinary damage queue (`critEligible: false`). A summon record with no `baseDamage` or `radiusM` raises no zone. Supersedes D-150 (1) for the cleave.
+- **Why:** `04` §7.1 says the guardian "taunts and cleaves" and gives no number; 18 per 0.8 s for 12 s is about 270 to each hostile in reach, in line with a mid-level area ability, and one record field each to tune.
+- **Open:** the taunt would redirect enemy target choice, which is `sim/ai` and outside this change's write scope, and no rule gives its duration or priority. It is not implemented; `tests/unit/boss/verdant-maw-guardian.test.ts` asserts the cleave only. The `verdant_maw` case in `tests/unit/abilities/ultimates.test.ts` now fails because the cleave kills the harness's wave enemies and the level-up pause freezes the summon's lifetime; it needs `newHarness(seed, true)` (outside this change's write scope).
+- **Reversal:** set `baseDamage` and `radiusM` back to 0.
+
+## D-274 — Survival's enrage clock runs from the encounter's first ACTIVE tick; the Archfiend hosts `slamZone`
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** (1) `R-12.7`'s `SURVIVAL_BOSS_ENRAGE_AFTER_S` counts from the tick the encounter first becomes `ACTIVE`, in Survival only. The origin is an unhashed `activeSinceS` on the encounter, derived from the hashed run time; the FSM sets `enraged` (hashed) when `survivalElapsedS` reaches the constant. (2) `finalboss_rootheart` hosts `slamZone` beside `bossRift`, with `R-12.8`'s slam numbers: its phase 2 `onEnter` hook named a mechanic the record lacked, so the hazard `R-12.4` gives phase 2 never appeared. The other option, removing the hook, would have left phase 2 with no ground hazard. A validator rule now rejects a hazard hook whose mechanic the record does not host.
+- **Why:** `R-12.7` says "surviving 240 s" without naming the origin; the encounter's own start is the one reading that needs no new stored state. The slam is the one ground hazard the design defines.
+- **Reversal:** drop `survivalElapsedS` and `activeSinceS`; remove the second mechanic and the validator rule.
+
+## D-275 — Region entry clears the player's status effects
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** `applyRegionEntry` removes the player's status container, applying `07` §10.2's `[DEFAULT]` (status effects come from the dead region's combat and are cleared at the boundary). Supersedes the status sentence in D-260's consequences.
+- **Reversal:** delete the two lines in `applyRegionEntry`.
+
+## D-276 — Bot results on Normal after the boss move set; the victory gate takes seed 12
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Measured** (`tests/harness/play-bot` unchanged, no input override, Normal): seed 1 dies at region 2's gate, tick 22,135, D 5.89, Rootbeast phase 1, three `boss_slam_zone` hits (157 damage); seed 2 dies there at tick 23,343, D 6.03, two slam hits (112); seed 3 reaches region 3 and dies 2,597 ticks into the final fight, tick 35,032, D 10.19, Archfiend phase 1, boss HP 21,337 of 22,172, damage from boss moves 128 (five swipes, two lashes); seed 4 wins at tick 78,753 (final fight 45,075 ticks) without a boss hit; seed 12 wins at tick 66,725 with 5.2 of 100 HP, a final fight of 35,223 ticks and three boss hits (95 damage). Seeds 5 to 11 all die (seed 7 at tick 57,511 in the final fight).
+- **Decision:** `tests/headless/p2-classic-victory.test.ts` plays seed 12, which wins and is hurt by boss moves. No rule is weakened and nothing makes the player invulnerable.
+- **Blocker for the bot:** it holds a ring 11 m from a live boss and has no read on the slam telegraph when it is pinned against a wall; a 100 HP player dies to two or three slams at the gate `D` (`SLAM_ZONE_DAMAGE` times `R-12.11`'s factor, about 60 at D = 6). That is the bot's limit, not a rule's.

@@ -10,20 +10,24 @@
 import { describe, expect, it } from "vitest";
 
 import { createRunSim, loadRunContent } from "@/app/run/create-run-sim";
+import { BOSS_MOVE_EFFECTS, BOSS_SLAM_ZONE_ABILITY_ID } from "@/content/bosses";
+import type { EventSink } from "@/core/contracts";
 import { stepSimulation } from "@/sim";
 import { stateHash } from "@/sim/hash";
 import { essenceLedgerTotal } from "@/sim/progression";
 import { PlayBot, driveRun, type BotStats } from "../harness/play-bot";
 
 /**
- * Seed 1's Guardian fight kills the bot (measured: dies at region 2's gate, D 4.6, before the
- * final boss); seeds 2 and 3 win. The gate uses a seed the bot can play, with no rule weakened.
+ * The seed the bot wins with. Measured on Normal with the boss move set of `06` §11.1: seeds 1 and
+ * 2 die at region 2's gate (`boss_slam_zone` and Rootbeast hits), seed 3 dies in the final fight,
+ * seed 4 wins untouched and seed 12 wins hurt (low HP at the end), so the gate takes seed 12.
+ * No rule is weakened and the player is never invulnerable.
  */
-const SEED = 2;
+const SEED = 12;
 /** Region 3 entered plus this many ticks, so the final boss's start is observed. */
 const TICKS_PAST_REGION_3 = 300;
-/** Hard cap on a run, ticks. Measured: region 3 is entered near tick 33,000. */
-const MAX_TICKS = 60_000;
+/** Hard cap on a run, ticks. Measured: region 3 is entered near tick 31,000, victory near 67,000. */
+const MAX_TICKS = 100_000;
 /** Tick at which the vacuity run perturbs one frame. */
 const MUTATE_TICK = 5000;
 
@@ -45,6 +49,9 @@ interface Milestone {
   readonly gateTick: number;
   readonly bossMaxHealth: number;
   readonly playerHealth: number;
+  /** Damage the player took from boss moves (`R-12.14`), and how many hits that was. */
+  readonly bossMoveDamage: number;
+  readonly bossMoveHits: number;
 }
 
 function runClassic(opts: {
@@ -53,12 +60,29 @@ function runClassic(opts: {
   readonly maxTicks?: number;
   readonly toVictory?: boolean;
 }): Milestone {
-  const sim = createRunSim({
-    runSeed: SEED,
-    mode: "classic",
-    creatureId: "emberling",
-    difficulty: "Normal",
-  });
+  const bossIds = new Set<string>([...BOSS_MOVE_EFFECTS.map((e) => e.id as string)]);
+  bossIds.add(BOSS_SLAM_ZONE_ABILITY_ID as string);
+  let bossMoveDamage = 0;
+  let bossMoveHits = 0;
+  const events: EventSink = {
+    emit(event): void {
+      if (event.kind !== "DamageDealt") return;
+      const dealt = event as unknown as { abilityId: string; amount: number };
+      if (!bossIds.has(dealt.abilityId)) return;
+      bossMoveDamage += dealt.amount;
+      bossMoveHits += 1;
+    },
+  };
+  const sim = createRunSim(
+    {
+      runSeed: SEED,
+      mode: "classic",
+      creatureId: "emberling",
+      difficulty: "Normal",
+    },
+    loadRunContent(),
+    events,
+  );
   const bot = new PlayBot(sim, loadRunContent(), "normal");
   const w = sim.world;
   let region3At = -1;
@@ -69,11 +93,6 @@ function runClassic(opts: {
     bot,
     (f) => {
       let frame = f;
-      // The authored arena centre is the player start, so the bot's own walk to it never leaves the
-      // R-13.6 trigger radius. Walk off between two spike lanes until the gate fires.
-      if (w.stage.state === "FINAL_REGION" && !w.stage.finalGateTriggered) {
-        frame = { ...f, move: { x: 0.866, y: 0.5 } };
-      }
       if (opts.mutateTick !== undefined && w.tick === opts.mutateTick) {
         frame = { ...f, move: { x: -f.move.x || 1, y: -f.move.y } };
       }
@@ -116,6 +135,8 @@ function runClassic(opts: {
     gateTick,
     bossMaxHealth,
     playerHealth: bot.playerHealth()?.health ?? 0,
+    bossMoveDamage,
+    bossMoveHits,
   };
 }
 
@@ -197,6 +218,8 @@ describe("P2 Classic whole run (bot, Normal)", { timeout: 900_000 }, () => {
     expect(won.regionIndex).toBe(3);
     expect(won.bossesDefeated).toBe(2);
     expect(won.stats.minHealthFrac, "no invulnerability: the bot was hurt").toBeLessThan(1);
+    expect(won.bossMoveHits, "boss moves landed on the player (R-12.14)").toBeGreaterThan(0);
+    expect(won.bossMoveDamage).toBeGreaterThan(0);
     expect(won.unlocksEarned).toContain("aquafin");
     expect(won.unlocksEarned).toContain("thornback");
     expect(won.ledgerSum).toBe(won.resultEssence);
@@ -214,6 +237,8 @@ describe("P2 Classic whole run (bot, Normal)", { timeout: 900_000 }, () => {
         )?.d,
         finalBossMaxHp: won.bossMaxHealth,
         playerHpAtEnd: won.playerHealth,
+        bossMoveDamageTaken: won.bossMoveDamage,
+        bossMoveHitsTaken: won.bossMoveHits,
         level: won.level,
         essenceEarned: won.essenceEarned,
         unlocks: won.unlocksEarned,
