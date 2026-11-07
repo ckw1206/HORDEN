@@ -7,6 +7,7 @@
  */
 
 import type { RunResultSummary, UiProjection } from "@/core/contracts";
+import { eventBannerVisible } from "./event-banner";
 import type { RunUiState } from "./run-ui-store";
 
 type Choice = NonNullable<UiProjection["choice"]>;
@@ -52,6 +53,22 @@ export function selectChoice(state: RunUiState): Choice | null {
 export function selectLevelUpOpen(state: RunUiState): boolean {
   const p = state.projection;
   return p !== null && p.phase === "LEVEL_UP" && p.choice !== undefined;
+}
+
+/** The round index, or `null` while no round has started (`R-19.1`). */
+export function selectRoundIndex(state: RunUiState): number | null {
+  return state.projection?.round?.index ?? null;
+}
+
+/**
+ * The id of the round event whose banner is showing, or `null`. The banner shows for the
+ * first `PRES_EVENT_BANNER_S` of the event and not after it ends. Reading a primitive keeps
+ * the subscriber from re-rendering on every heartbeat.
+ */
+export function selectEventBannerId(state: RunUiState): string | null {
+  const event = state.projection?.round?.event;
+  if (event === undefined) return null;
+  return eventBannerVisible(event.durationS - event.remainingS) ? event.id : null;
 }
 
 /** The results screen is open: the session is in `RUN_RESULTS` (`08` §8.3). */

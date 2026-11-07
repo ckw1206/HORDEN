@@ -7,4 +7,6 @@ export const HUD_STRINGS = {
   /** H2 at the level cap: "full + MAX" (`08` §6.2). */
   xpMax: "MAX",
   time: "Time",
+  /** The round indicator label; the index follows it (`R-19.1`). */
+  round: "Round",
 } as const;

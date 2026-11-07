@@ -14,6 +14,8 @@ export const LEVEL_UP_STRINGS = {
   reroll: "Reroll",
   banish: "Banish focused card",
   skip: "Skip",
+  /** Round-end choice header (`R-19.9`, `R-19.10`): `Round N cleared — choose a reward`. */
+  roundHeading: (roundIndex: number): string => `Round ${roundIndex} cleared — choose a reward`,
 } as const;
 
 /** `08` §7.2: a rarity is a label word plus a shape glyph, never colour alone. */
