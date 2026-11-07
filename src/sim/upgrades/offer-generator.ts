@@ -37,7 +37,7 @@ import type { Rng } from "@/core/rng";
 import type { Rarity } from "@/core/content-enums";
 import { appliedCount, isEligible, type OfferInput } from "./eligibility";
 import { normalizeTierWeights, synergyMultiplier } from "./rarity";
-import { CHOICE_COUNT } from "./constants";
+import { CHOICE_COUNT, ROUND_CHOICE_NONCOMMON_WEIGHT_MULT } from "./constants";
 
 /** The result of one screen's generation (`04` §8.2's `OfferResult`). */
 export interface OfferResult {
@@ -73,10 +73,29 @@ export function eligiblePool(
   drawnThisScreen: readonly string[],
   defs: readonly UpgradeDef[] = UPGRADE_DEFS,
 ): readonly UpgradeDef[] {
+  const roundOnly = input.source === "round";
   return defs
-    .filter((def) => !def.fallback && !drawnThisScreen.includes(def.id) && isEligible(def, input))
+    .filter(
+      (def) =>
+        !def.fallback &&
+        !drawnThisScreen.includes(def.id) &&
+        (!roundOnly || ROUND_POOL_CATEGORIES.has(def.category)) &&
+        isEligible(def, input),
+    )
     .sort(compareById);
 }
+
+/**
+ * `R-19.9`/`04` §8.5 step 1 — the categories a round-end offer may hold: the
+ * powers and the attributes. `Passive` is offered only by a level-up. Lookup sets
+ * rather than `===` on a content kind (`10` §9, NS-1).
+ */
+const POWER_CATEGORIES: ReadonlySet<string> = new Set(["NewAbility", "AbilityUpgrade", "Special"]);
+const ATTRIBUTE_ONLY_CATEGORIES: ReadonlySet<string> = new Set(["Attribute"]);
+const ROUND_POOL_CATEGORIES: ReadonlySet<string> = new Set([
+  ...POWER_CATEGORIES,
+  ...ATTRIBUTE_ONLY_CATEGORIES,
+]);
 
 /** Ascending `upgradeDefId` — the `R-9.9`/`R-10.5` tie-break and walk order. */
 function compareById(a: UpgradeDef, b: UpgradeDef): number {
@@ -93,7 +112,8 @@ function tiersPresent(pool: readonly UpgradeDef[]): ReadonlySet<Rarity> {
 /**
  * `R-10.5` — draw one upgrade from `pool` (`04` §8.2 step 4), consuming at most
  * two `rng` values: one for the tier walk, one for the within-tier walk. The
- * pool must be non-empty. Returns the chosen record.
+ * pool must be non-empty. `nonCommonMult` is `R-19.9`'s round-end tier multiplier
+ * (1 for a level-up). Returns the chosen record.
  */
 export function drawOne(
   pool: readonly UpgradeDef[],
@@ -101,8 +121,9 @@ export function drawOne(
   level: number,
   fortune: number,
   ownedTags: ReadonlySet<string>,
+  nonCommonMult = 1,
 ): UpgradeDef {
-  const probabilities = normalizeTierWeights(tiersPresent(pool), level, fortune);
+  const probabilities = normalizeTierWeights(tiersPresent(pool), level, fortune, nonCommonMult);
 
   // R-10.5 step b: walk TIER_ORDER accumulating p(t); take the first tier whose
   // cumulative ≥ u. A tier contributing 0 width is skipped (empty → p = 0).
@@ -220,13 +241,16 @@ export function generateOffers(
   // R-10.5 — CHOICE_COUNT draws without replacement from the eligible pool.
   const pool = eligiblePool(input, excluded, defs);
   const working = [...pool];
+  const round = input.source === "round";
+  const nonCommonMult = round ? ROUND_CHOICE_NONCOMMON_WEIGHT_MULT : 1;
   for (let i = 0; i < CHOICE_COUNT && working.length > 0; i += 1) {
     const chosen = drawOne(
-      working,
+      round ? positionalSubset(working, i) : working,
       rng,
       input.playerLevel,
       currentFortune(input),
       synergy.ownedTags,
+      nonCommonMult,
     );
     offers.push(chosen);
     drawn.push(chosen.id);
@@ -246,6 +270,7 @@ export function generateOffers(
         input.playerLevel,
         currentFortune(input),
         synergy.ownedTags,
+        nonCommonMult,
       );
       offers.push(chosen);
       drawn.push(chosen.id);
@@ -278,6 +303,20 @@ export function generateOffers(
     shortfallFilled,
     unfilled: CHOICE_COUNT - offers.length,
   };
+}
+
+/**
+ * `R-19.9`/`04` §8.5 step 2 — the pool a round-end draw at `position` (0-based)
+ * is made from: draw 1 from the powers, draw 2 from the attributes, draw 3 from
+ * both. A subset with no member falls back to the whole remaining pool, and a
+ * candidate an earlier draw removed is already out of `working`.
+ */
+function positionalSubset(working: readonly UpgradeDef[], position: number): readonly UpgradeDef[] {
+  const categories =
+    position === 0 ? POWER_CATEGORIES : position === 1 ? ATTRIBUTE_ONLY_CATEGORIES : null;
+  if (categories === null) return working;
+  const subset = working.filter((def) => categories.has(def.category));
+  return subset.length > 0 ? subset : working;
 }
 
 /** In-place removal of `id` from `pool` (the draw is without replacement). */

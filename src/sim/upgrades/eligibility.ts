@@ -35,6 +35,9 @@ export interface OwnedAbility {
   readonly level: number;
 }
 
+/** `04` §8.5 — the trigger an offer screen is generated for (`R-9.9`, `R-19.9`). */
+export type OfferSource = "level" | "round";
+
 /**
  * The immutable input an offer screen is generated from (`04` §8.2's
  * `OfferInput`). It carries only what `R-10.6`'s predicates read: the build,
@@ -46,6 +49,11 @@ export interface OwnedAbility {
  * accidentally rely on.
  */
 export interface OfferInput {
+  /**
+   * `04` §8.5 — which trigger the screen is for. Absent means `"level"`, so every
+   * caller that predates the round-end choice keeps its output unchanged.
+   */
+  readonly source?: OfferSource;
   /** The current creature's character tags (`R-10.6`'s `compatibleTags` check). */
   readonly creatureTags: readonly string[];
   /** Abilities the build owns, with their levels. */

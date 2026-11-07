@@ -41,3 +41,9 @@ export const SYNERGY_WEIGHT_MULT = 1.5;
 
 /** `R-9.8` — the number of candidate cards a screen presents. */
 export const CHOICE_COUNT = 3;
+
+/**
+ * `R-19.9` — the multiplier applied to every non-common tier weight of a
+ * round-end offer, after fortune (`R-10.4`) and before normalising.
+ */
+export const ROUND_CHOICE_NONCOMMON_WEIGHT_MULT = 1.5;

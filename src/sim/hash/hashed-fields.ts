@@ -669,6 +669,11 @@ export const RUN_PROGRESSION_PLACEMENT = {
     excluded:
       "R-9.9 display copy of the generated offer; no sim code reads it (only the UI projection does)",
   },
+  openOfferSource: {
+    hashed: false,
+    excluded:
+      "R-19.10 display copy of the open offer's trigger; no sim code reads it (only the UI projection does)",
+  },
   appliedCounts: {
     hashed: true,
     // Field-wise from APPLIED_COUNT_FOLD, keyed by AppliedUpgradeCount, so a new
@@ -765,6 +770,7 @@ export const RUN_PROGRESSION_FOLD_ORDER = [
   "graceTicksElapsed",
   "pendingLevelUpSelection",
   "openOffer",
+  "openOfferSource",
   "appliedCounts",
   "appliedSelections",
   "modifiers",
