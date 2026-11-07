@@ -608,6 +608,17 @@ function generateOffers(
 
 `(runSeed, playerBuild, level, appliedCounts, banished, rerollsUsed, drawsWithinScreen)` fully determines the offered set and its order. Two runs with the same tape offer the same cards on the same screen. This is asserted by the offer-generation unit tests in `14-testing.md`.
 
+### 8.5 Round-end offers (R-19.9)
+
+`OfferInput` gains `source: "level" | "round"`. For `"level"` (the default) §8.2 is unchanged. For `"round"` the algorithm is §8.2 with exactly these differences; synergy weighting, the tier walk, the within-tier draw, the shortfall ladder (R-9.11), the output order and the `STREAM_CHOICE` stream are as in §8.2:
+
+1. **Pool filter (step 1).** Only categories `NewAbility`, `AbilityUpgrade`, `Special` and `Attribute` are eligible. `Passive` is never offered by a round-end choice. The fallback pool (step 5) is unchanged and still fills a shortfall.
+2. **Positional composition (step 4).** Draw 1 is made from the *power* subset (`NewAbility`, `AbilityUpgrade`, `Special`), draw 2 from the `Attribute` subset, and draw 3 from both. Each draw recomputes the tier probabilities over its own subset (empty tiers drop out and renormalise, as in step 4d). An empty subset draws from the union. A candidate removed by an earlier draw is out of every later subset.
+3. **Rarity multiplier (step 3).** After the Fortune multiplier (R-10.4), every non-common tier weight is multiplied by `ROUND_CHOICE_NONCOMMON_WEIGHT_MULT` before normalising.
+4. **Reroll (§8.3).** A reroll of a round screen re-runs this algorithm with `source: "round"` and the current stream state.
+
+`§8.4`'s determinism tuple gains `source`. Tests (in `14-testing.md`'s offer-generation set): a round offer never contains a `Passive`; position 1 is a power and position 2 an attribute whenever both subsets are non-empty; the same `(runSeed, state)` gives the same offer; a `level` offer is bit-identical to the pre-change output for the same inputs.
+
 ---
 
 ## 9. Evolution system

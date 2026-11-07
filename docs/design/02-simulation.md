@@ -80,9 +80,10 @@ The `World` is a plain data aggregate. It holds:
 | `tick` | `u32` | monotonic tick counter (R-1.1) |
 | `run` | `RunState` | session phase, `runTimeS` basis (R-1.15), outcome (R-1.11), `runSeed` (R-1.2) |
 | `stage` | `StageFsm` | the `07` §8 world-progression state machine (`R-1.5`, `R-1.6`, `R-1.10`, `R-1.12`, `R-13`): the stage state, the region index and id, the wave clock, the `R-1.10` award counter and the `R-1.9` portal charge. Hashed at `R-16.5` step 3 beside the run state (§7.4). **The single owner of `R-13`'s region index** |
+| `round` | `RoundState` | the round index, the active round event and its effect state, the previous event id, `pendingRoundChoice`, and the event-set modifiers (R-19.3). Hashed at `R-16.5` step 3 beside the stage machine (§7.4, step 3c) |
 | `stores` | `ComponentStores` | the SoA/AoS stores of §5 |
 | `handles` | `SparseSet<EntityMeta>` | index/generation + free-list (R-16.7) |
-| `rng` | `RngStreams` | the 5 stream states (R-16.1) |
+| `rng` | `RngStreams` | the stream states (R-16.1) |
 | `spatialHash` | `SpatialHash` | uniform grid, rebuilt per tick (R-2.10) |
 | `pools` | `PoolRegistry` | enemy/projectile/orb/effect pools (R-18.17) |
 | `budget` | `SpawnBudgetState` | spawn accumulator (R-11.12, R-11.13) |
@@ -279,7 +280,7 @@ interface SystemDef {
 const REGISTRY: SystemDef[] = [
   InputSystem, PlayerMovementSystem, EnemyAISystem, SpawnSystem, TargetingSystem,
   AbilitySystem, ProjectileSystem, CollisionSystem, DamageSystem, StatusEffectSystem,
-  ExperienceSystem, UpgradeSystem, BossSystem, StageSystem, CleanupSystem,
+  ExperienceSystem, UpgradeSystem, BossSystem, StageSystem, RoundSystem, CleanupSystem,
 ];
 ```
 
@@ -313,6 +314,7 @@ Every system in ascending `order`, with its rulebook responsibility. The `#` col
 | 13 | `UpgradeSystem` | *(unlanded)* | Generate candidates (R-9.9), apply a selection, run evolutions (R-10.11, R-10.12). |
 | 14 | `BossSystem` | 1300 | Boss FSM: intro framing gate, phases, telegraph windows, enrage, arena mechanics (R-12). |
 | 15 | `StageSystem` | **1350** | Wave progression, gate detection, portal spawn/charge, region transition (R-1.6, R-1.9, R-13.5, R-13.6). |
+| — | `RoundSystem` | 1375 | The round lifecycle: round start, the event draw and its effect `start`/`tick`/`end`, the round burst, the round-clear request for the round-end choice (R-19.2, R-19.5–R-19.9, R-11.24). Not a separate rank in this table; `1375` is `ORDER_GAP / 4` above `StageSystem`'s `1350` and below `RewardSystem`'s `1400`, so it reads the wave the stage machine just entered or completed on this tick. |
 | — | `RewardSystem` | 1400 | The `R-5.14`/`R-15.7` reward step: Essence and XP payloads on a death. Not a separate rank in this table; it runs after the stage machine so it reads the stage state that machine just moved. |
 | 16 | `CleanupSystem` | 1600 | Drain destroy queue, finalise `DYING`, free slots, emit `EntityDespawned` (R-7.6, R-7.7). |
 
@@ -334,6 +336,7 @@ Each `SystemDef` declares a `phaseMask` (bit per session phase). The scheduler e
 - `SpawnSystem`, `RunTimer`: `RUN_ACTIVE` + `BOSS_INTRO` (R-14.3, R-1.15).
 - `BossSystem`: `RUN_ACTIVE` + `BOSS_INTRO` (intro only).
 - `StageSystem`: `RUN_ACTIVE` + `BOSS_INTRO` + `REGION_TRANSITION`.
+- `RoundSystem`: `RUN_ACTIVE` only (R-14.3).
 - `UpgradeSystem`: `RUN_ACTIVE` (resolve) + `LEVEL_UP` (selection resolution only) + `REGION_TRANSITION` (forced choice) (R-14.3, R-1.10).
 - `CleanupSystem`: **all** phases (R-14.3).
 
@@ -374,6 +377,7 @@ Derived from R-14.3 (systems enabled by session state), R-14.4 (level-up redirec
 - `PORTAL_CHARGE`: **not a session phase in R-1.14.** Portal charging (R-1.9) happens *inside* `RUN_ACTIVE`; it is included here only to make explicit that charging does **not** pause gameplay — the player stands in the radius for `PORTAL_CHARGE_TIME_S` while the arena continues, and the spawn rate is unchanged (no new rule is introduced; the R-14.3 `RUN_ACTIVE` row governs).
 - `REGION_TRANSITION`: sim runs the arena teardown, player placement, and the **forced level-up choice** (R-1.10, R-13.5); gameplay systems frozen.
 - `RUN_RESULTS`: sim frozen except `CleanupSystem`; statistics read from a final snapshot, no sim mutation (R-14.10).
+- `RoundSystem` is not a column above: it ticks in `RUN_ACTIVE` only (R-14.3) and is frozen in every other phase, so an event's ticks pause with the rest of the sim and a round-end choice (session `LEVEL_UP`, R-19.10) does not consume them.
 - `TAB_BLURRED`: not a phase R-1.14 names; the clock service forces `PAUSED` on hide (R-14.5). If hidden while `LEVEL_UP` was open, the session stays `LEVEL_UP`, not `PAUSED` (R-18.10), and the tab-blur time does not advance. On return, `accumulator = 0` (R-18.9).
 
 No cell here introduces a value absent from R-14; the table is R-14.3 with the R-1.14 phase list as rows and the R-14.4/R-14.5/R-18.10 refinements folded in.
@@ -384,15 +388,16 @@ No cell here introduces a value absent from R-14; the table is R-14.3 with the R
 
 ### 7.1 Named stream layout
 
-Per R-16.1, `RNG_STREAM_COUNT = 5` independent PRNG instances, each with its own state, seeded at run start from `runSeed`. Each stream has exactly one consumer class; **no two system classes share a stream** (R-16.2).
+Per R-16.1, the independent PRNG instances below, each with its own state, seeded at run start from `runSeed`. Each stream has exactly one consumer class; **no two system classes share a stream** (R-16.2).
 
 | Index | Name | Consumed by | Why it must not be shared |
 |---|---|---|---|
 | 0 | `STREAM_SIM` | spawn placement, AI think jitter, arena mechanics | Draw count varies with the alive population and think staggering (R-11.7, R-11.15); sharing would couple spawn reproducibility to AI population. |
 | 1 | `STREAM_COMBAT` | crit rolls, status-proc rolls, projectile spread/jitter, `random_valid` targeting | Draw count varies with how many instances resolve and how many crits are rolled (R-5.6, R-5.10, R-6.3); sharing would make combat depend on spawn counts. |
 | 2 | `STREAM_LOOT` | drop counts, essence/heal drops, orb value variation | Draw count varies with kills; sharing would make loot depend on combat roll counts (R-9.3). |
-| 3 | `STREAM_CHOICE` | upgrade draw, rarity walking, rerolls | Drawn only when a level-up occurs; sharing would desync the whole replay on a single level-up (R-9.9, R-10.5). |
+| 3 | `STREAM_CHOICE` | upgrade draw, rarity walking, rerolls | Drawn only when a level-up or a round-end choice occurs; sharing would desync the whole replay on a single level-up (R-9.9, R-10.5, R-19.9). |
 | 4 | `STREAM_COSMETIC` | VFX/audio jitter — **excluded from the state hash**, may advance freely | Cosmetic-only; excluding it lets render-driven draws change without invalidating a replay (R-16.1, R-16.5). |
+| 5 | `STREAM_EVENT` | the round-event pick, and the placement and rolls inside round-event effects (R-19.4) | Draw count depends on how many rounds start and which event a round draws; sharing it would couple every later spawn or drop to the event history. Appended after index 4 so the indices and seeds of streams 0–4 are unchanged. |
 
 The reason a stream must have exactly one consumer class is R-16.2: because how many draws a system makes depends on runtime conditions, sharing a stream makes one system's output depend on another's draw count, breaking per-subsystem reproducibility and making unit tests non-deterministic. No author may merge streams "to save memory".
 
@@ -403,7 +408,7 @@ Per R-16.1: streams are seeded from `runSeed` via `SplitMix64(runSeed ^ (streamI
 ### 7.3 Saving streams for replay
 
 - A replay tape stores: `runSeed` (u32), the content version string (R-16.8), the ordered `InputFrame` sequence keyed by `seq` (R-14.6), and the `reduceMotion`/difficulty config needed at run start (R-14.11, R-11.5).
-- The four gameplay stream states (indices 0–3) are **not** stored as the source of truth — they are reconstructed by seeding from `runSeed` and replaying the input tape. They *are* included in the state hash (§7.4) as a divergence detector.
+- The five gameplay stream states (indices 0–3 and 5) are **not** stored as the source of truth — they are reconstructed by seeding from `runSeed` and replaying the input tape. They *are* included in the state hash (§7.4) as a divergence detector.
 - `STREAM_COSMETIC` (index 4) is never saved and never hashed.
 
 ### 7.4 Replay state hash — exact contents
@@ -415,11 +420,12 @@ Per R-16.5, `stateHash` is a 64-bit FNV-1a (or xxHash64) over, **in this order**
 2b. `world.budget.budget` — the spawn accumulator (R-11.12), per-tick world state feeding the next tick's spawn cadence, folded immediately after the store block;
 3. the run state: the session-phase enum (R-1.14) followed by `runTimeS` (R-1.15), `outcome` (R-1.11) and `regionIndex` (R-13) — all four are the run FSM's state, so they fold together at the enum's step, not as separate steps (R-16.5 step 3);
 3b. the stage machine (`world.stage`, §2.2's row): the `07` §8 stage state, its `regionIndex` (`R-13` — the fourth step-3 sub-field above, and the **only** copy of that number: `RunState` does not carry one), and the machine's live fields (region id, mode, wave index and clock, inter-wave pause, the `R-1.10` award counter, the `R-13.6` gate latch and the `R-1.9` portal's liveness and charge). It folds at the same step as the run state and **not** as a seventh step, because §7.4's placement note already places the wave/boss/stage FSM state with the run state at steps 2–3; folding it twice would hash one number twice;
+3c. the round state (`world.round`, §2.2's row): the round index, the active event id and its remaining ticks and effect state (the treasure imp's handle, the next star tick, the live telegraph), the previous event id, `pendingRoundChoice`, and the event-set modifiers (`eventSpawnMult`, `eventXpMult`, the buff). It folds at step 3 beside the stage machine, not as a sixth step, for the reason 3b gives; `WORLD_FIELD_PLACEMENT` classifies the new `World` member there, and its `satisfies Record<keyof World, ...>` makes an unclassified member a type error;
 4. the run's progression (`world.progression`, §2.2's row): the player level (R-9.6), the banked XP (R-9.7) and the per-run applied-count map (`04` §1672, R-10.11);
 4b. the run's ability slot arrays (`world.slots`, §2.2's row, `04` §1672): the active, passive and ultimate `AbilityInstance`s, folded in the layout's own addressing order (active, then passive, then ultimate), each instance's `defId`, slot index, level (R-10.8), evolved flag (R-10.12) and persisted cooldown (R-5.17);
-5. the four gameplay RNG stream states (`STREAM_SIM`, `STREAM_COMBAT`, `STREAM_LOOT`, `STREAM_CHOICE`).
+5. the five gameplay RNG stream states (`STREAM_SIM`, `STREAM_COMBAT`, `STREAM_LOOT`, `STREAM_CHOICE`, `STREAM_EVENT`), in that order.
 
-**Fields that must be `=hashed`** (this is the state that, if it diverged, would change a future tick): `Transform.x/y/z/rotY` (not `prevX`/`prevZ`/`prevRotY`; (see §7.4.1's `Transform` row for why `pos` cannot be folded as written*), `Velocity`, `Health` (all), `Player` controller/dash state, `Enemy` archetype/faction/tier, `Boss` FSM state/phaseIndex/`moveIndex`/`telegraphPhase`, `Target` `targetHandle`/`lockedAt`, `Movement.desiredDir`, `AbilityInstance` cooldown/trigger, all `Projectile` fields, `Lifetime`, `ExperiencePickup.xpValue`, `StatusEffects` instances, `Summon` (`ownerHandle`, `purpose`), `RewardTag` (`essenceValue`, `xpValue`, `tier`), `Invulnerability.untilTick`, `KnockbackState.immunityUntilTick`, `HazardVolume.tickTimer`, `Portal.chargeTicks`, spawn budget accumulator, `runTimeS`, wave/boss/stage FSM state, region index.
+**Fields that must be `=hashed`** (this is the state that, if it diverged, would change a future tick): `Transform.x/y/z/rotY` (not `prevX`/`prevZ`/`prevRotY`; (see §7.4.1's `Transform` row for why `pos` cannot be folded as written*), `Velocity`, `Health` (all), `Player` controller/dash state, `Enemy` archetype/faction/tier, `Boss` FSM state/phaseIndex/`moveIndex`/`telegraphPhase`, `Target` `targetHandle`/`lockedAt`, `Movement.desiredDir`, `AbilityInstance` cooldown/trigger, all `Projectile` fields, `Lifetime`, `ExperiencePickup.xpValue`, `StatusEffects` instances, `Summon` (`ownerHandle`, `purpose`), `RewardTag` (`essenceValue`, `xpValue`, `tier`), `Invulnerability.untilTick`, `KnockbackState.immunityUntilTick`, `HazardVolume.tickTimer`, `Portal.chargeTicks`, spawn budget accumulator, `runTimeS`, wave/boss/stage FSM state, region index, `world.round` (R-19.3).
 
 The `=hashed` set below is the rule; the fold reads only stores exposing the slot-indexed accessor (§7.4.1's closing note).
 
@@ -630,6 +636,18 @@ Every event type with its payload fields. Other docs (`03`–`14`) consume these
 | `RegionTransitionStarted` | `fromRegion: u8, toRegion: u8, tick` |
 | `RegionTransitionCompleted` | `regionIndex: u8, tick` |
 
+**Rounds** (R-19.2, R-19.10; lane S)
+
+| Event | Payload |
+|---|---|
+| `RoundStarted` | `roundIndex: u16, tick` |
+| `RoundEventStarted` | `eventId: string, roundIndex: u16, durationS: f64, tick` (the banner trigger; `durationS` is the R-19.7 value, read from the definition) |
+| `RoundEventEnded` | `eventId: string, tick` |
+| `RoundCleared` | `roundIndex: u16, tick` |
+| `RoundChoiceOffered` | `roundIndex: u16, candidates: ChoiceCandidate[], tick` |
+
+`EssenceReason` (the `EssenceBanked` payload) gains the member `roundEvent` (R-19.7, R-19.13). `TelegraphStarted`'s `telegraphKind` gains `starfall` for the star telegraph (`09` §8).
+
 **Boss**
 
 | Event | Payload |
@@ -702,6 +720,7 @@ interface RenderSnapshot {
 - **Double-buffered.** The sim writes into buffer A while render reads buffer B; the buffers swap after each completed tick batch. Render therefore never observes a partially-updated world.
 - **Interpolation is render-side.** Render blends the previous snapshot's `pos/rotY` with the current one using `alpha` (R-2.12). The sim stores `prevPos/prevRotY` (`Transform`) precisely so a snapshot can carry enough for render to interpolate; it never computes an interpolated value itself.
 - **Packed, not object-per-entity.** The entity block is a flat `Float32Array`/`Uint32Array` so render can feed `InstancedMesh` without allocating a JS object per enemy (init brief §16.1, §16.2).
+- **The `meshKind` lane names a model.** Its values are declared once in `core/contracts/mesh-kind` and extended by appending (`16` §12.1 lists the roster values); `sim` writes one value per roster model (an enemy's value follows its `EnemyDef`'s `presentation.modelId`), and `render` selects the model recipe from it (`09` §11.11). An undefined lane draws as the fallback kind, never as another archetype.
 - **`lockOnHandle` is publish-only sim truth.** The sim resolves the R-4.4 lock once, via the `nearest` selection of `13` §4.4's `queryNearest` with R-5.6's ascending-index tie-break — the same resolution it already performs for gameplay, so publishing it is a copy of an existing value and adds no query, system or per-tick work. The field is the packed handle of R-16.7, not a raw index or pool slot, so a stale value can never match a recycled entity. It sits beside `player` — a single field, deliberately **not** a lane of the packed `entities` block, because it describes the lock *relationship* rather than an entity row. It is **publish-only**: the sim writes it, `render/camera` reads it to frame the sim's actual target, and nothing else reads it. No gameplay system may read it back, and render must never write it — the lock state itself already lives in the sim (R-4.4), so this field is a display mirror and could be deleted without changing any simulation outcome. That is exactly what keeps a render-side value out of the replay contract: `render` no longer needs to re-derive a target itself, and therefore has no reason to push one into `InputFrame`, where R-14.7 turns it into gameplay aim and R-14.8 hashes it.
 - **Type ownership.** Because `RenderSnapshot` is read by `render` (L4) but produced by `sim` (L2), `lockOnHandle` is declared here, in the L2 snapshot type, and imported downward by its consumers — satisfying `AGENTS.md` §3's rule that *types shared across a layer boundary are declared at or below the lowest layer that produces them*. A type declared in `render` and passed down would invert the layer direction and is not an option; §9.3 states the read-only direction this field relies on.
 
@@ -720,13 +739,15 @@ interface UiState {
   activeAbilities: { slotIndex: u8; abilityId; level: u8; cooldownLeft: f64; cooldownMax: f64 }[];
   ultimate: { abilityId; cooldownLeft: f64; cooldownMax: f64; ready: bool };
   boss?: { handle; phase: u8; hp: f64; hpMax: f64 };
-  choice?: { level: u16; candidates: ChoiceCandidate[]; rerolls: u8; banishes: u8 }; // R-9.9
+  round?: { index: u16; event?: { id: string; remainingS: f64; durationS: f64 } }; // R-19.1, R-19.7
+  choice?: { source: 'level' | 'round'; level: u16; roundIndex?: u16; candidates: ChoiceCandidate[]; rerolls: u8; banishes: u8 }; // R-9.9, R-19.9
 }
 ```
 
 - **What**: the HUD fields of init brief §12.3 (health, XP/level, run timer, region, objective, ability icons/levels, ultimate cooldown, run currency, boss bar) plus the level-up candidate set (init brief §12.4).
 - **Cadence**: on the **transition edges** that change them (HP band change, level change, phase change, cooldown-ready change, boss phase change) plus a low-frequency heartbeat (default **10 Hz**) while `RUN_ACTIVE`. It is never published per tick.
 - **How UI subscribes**: through Zustand. The projection push lives in **`ui/sim-bridge` (L5)** — the sole module that may name `sim` from `ui`, and only as a *type-only* import of `UiProjection` from `sim/index` (`10-modules.md` §3.2 LAY-1 / rule IR-5a). It writes the projection into `ui/store` with a shallow selector compare; React components subscribe to slices. Because the projection only changes on edges/heartbeat, React renders are decoupled from the 60 Hz tick rate (init brief §15.1). *(Corrected: this read "a dedicated `simBridge` in L3/L5". After LAY-1 the bridge is L5-only — a module that writes `ui/store` must be at or above `ui`, so siting it at L3 would be an upward import. `services/sim-bridge` never exists, per `10`:74 and C19.)* The sim itself publishes the projection unchanged and is unaware of the bridge; `sim` still imports nothing from `ui`.
+- **Round fields.** `round` carries the steady-state numbers the event banner and the HUD round counter read; the banner's arrival is the `RoundEventStarted` event (§8.2). `choice.source` tells the overlay whether it is a level-up or a round-end choice (R-19.10); `choice.level` is the player level for both, and `roundIndex` is present for `source: 'round'`. `UiProjection` in `core/contracts` follows this block: adding these fields is the `02` §9.2 amendment that `DECISIONS.md` D-19 names as the way to change it.
 - **Event-driven pieces are separate.** Discrete moments (level-up offered, boss intro, run ended) arrive as events (§8) and are the trigger for opening overlays; the projection carries the steady-state numbers the overlay reads.
 
 ### 9.3 Render may only read, never write

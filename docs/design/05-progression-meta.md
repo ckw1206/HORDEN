@@ -231,6 +231,30 @@ Two orderings must be pinned:
 
 At `PLAYER_LEVEL_CAP` (R-9.6) no threshold is crossed, so a level-up is never requested; orbs award Essence directly (section 2.5). `LU_IDLE` persists for the rest of the run.
 
+### 3.7 The round-end choice
+
+The round-end choice (R-19.9) reuses this FSM and the `LEVEL_UP` session phase; it adds no state. Its rules are R-19.10; this section places it in the transitions of §3.2.
+
+```
+LU_IDLE --RoundCleared, pendingLevelCount==0, no choice open--> LU_PRESENT   [source: round, no grace]
+LU_IDLE --RoundCleared, pendingLevelCount>0--> (pendingRoundChoice = true; the XP queue runs first)
+LU_EXIT --pendingLevelCount==0 and pendingRoundChoice--> LU_PRESENT          [source: round; the session stays LEVEL_UP]
+LU_PRESENT --candidate selected or skip--> LU_APPLY --> LU_EXIT              [unchanged]
+```
+
+| | XP level-up | Round-end choice |
+|---|---|---|
+| Trigger | a threshold is crossed (R-9.8) | `RoundCleared` (R-19.2), every `ROUND_CHOICE_EVERY_N_ROUNDS` rounds |
+| Grace (`LU_GRACE`) | `LEVEL_UP_GRACE_TICKS` | none: the trigger is a timer |
+| Generator call (§4.2) | end of `LU_GRACE`, `source: "level"` | entry to `LU_PRESENT`, `source: "round"` (`04` §8.5) |
+| Offered event | `LevelUpOffered` | `RoundChoiceOffered` |
+| Queue counter | `pendingLevelCount` (progression) | `pendingRoundChoice` (`world.round`, R-19.3) |
+| Level, XP, `LevelReached` | change | none |
+| Death while queued or open | discarded (§3.5) | discarded (R-19.11) |
+
+Both sources draw from `STREAM_CHOICE` (§4.3) and spend the same per-run reroll and banish budgets (§4.5). The UI projection's `choice.source` tells the overlay which it is (`02` §9.2).
+
+
 ---
 
 ## 4. Upgrade choice generation

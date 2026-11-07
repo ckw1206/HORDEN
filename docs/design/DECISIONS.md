@@ -96,3 +96,42 @@
 - **Provisional: `RunResultSummary` is a subset of `RunResult`.** `RunResult` is a `sim` type (`05` §6), so `ui` cannot name it. The smallest reversible option is a `core` view-model whose fields carry the same names and types as `RunResult`'s, limited to what the minimal results screen needs (`mode`, `outcome`, `runTimeS`, `playerLevel`, `totalKills`, `essenceEarned`). A `RunResult` is assignable to it with no mapping, and `app/run`, the one layer that imports both, holds the assignment. The alternative is moving `RunResult` itself into `core` and re-exporting it from `sim`, which needs edits under `src/sim/`. The owner is to choose; the subset can grow by adding same-named fields.
 - **Not added to the projection.** `08` Deferred item 11 names fields `UiProjection` lacks (build summary, run counters, status set) and says no implementer may invent them. None was added; the UI reduces events for them as `08` §6.2 and §8.1 already specify.
 - **Reversal:** a `02` §9.2 amendment moving a field into `UiProjection`, or the `RunResult` hoist above.
+
+
+## D-30 — Art direction: an original bright anime-inspired fantasy-MMO look, described in generic terms (provisional)
+
+- **Date:** 2026-11-07.
+- **Status:** owner request; the owner accepts the result by capture (`15` §11.5, P1.5 row). The style is a design call the owner delegated to the coordinator.
+- **Decision:** `09` §10 gains §10.7–§10.12: chibi proportions (head at least `PRES_CHIBI_HEAD_FRAC` of height), cel shading with a `PRES_TOON_BANDS`-band nearest-filtered ramp, dark ink outlines by inverted hull, a saturated pastel palette as named tokens (§10.8), a soft rim light, a gradient sky dome and grassy fields. The three creatures are cute familiars; every enemy, elite and boss is a demon. Display names changed (ids did not): `basic_crawler` Gloomimp, `fast_skitter` Flitfiend, `tank_bulwark` Obsidian Brute, `ranged_spitter` Bogcaster, `explosive_bloom` Blastling, `elite_alpha` Gloomlord, `elite_stormshell` Thunderhorn, `guardian_rootbeast` Briar Duke, `finalboss_rootheart` Heartroot Archfiend, plus the new Gilded Imp.
+- **IP rule:** the style is described only by its properties. No existing work, studio, franchise or title is named in the repository, its docs or its commits, and no shape, name or palette is copied (`AGENTS.md` §5; `09` §10.6).
+- **Why:** the owner asked for an anime fantasy-MMO style; the init brief's §13.1 "stylized 3D fantasy" is the checklist it meets. Readability still outranks beauty (`09` §10.4): the ink line carries value contrast, and the demon hues avoid the reserved `warning` band.
+- **Reversal:** a new §10.7 palette and recipes; no sim change.
+
+## D-31 — Models are procedural, built in code from three.js primitives; no assets, no new dependency
+
+- **Date:** 2026-11-07.
+- **Decision:** each roster entry (`16` §12) is a `ModelRecipe`: a list of primitive parts merged into one geometry with vertex colours (`09` §11.11), drawn as one body `InstancedMesh` plus one outline `InstancedMesh` per mesh-kind. Animation is procedural and render-only: idle bob, walk squash and stretch, lean, hit flash, spawn pop (`09` §10.10). The merge helpers come from `three/examples/jsm/utils/BufferGeometryUtils.js`, which ships inside the pinned `three` 0.186.1 (D-18), so no dependency is added or re-pinned. A GLB replaces any recipe through the swap contract (`16` §6) with no code change.
+- **Why:** the owner wants real models now, and there are no external assets. One geometry per kind keeps instancing (`13` §7.4). Rigid merged geometry cannot animate limbs, so the motion is whole-body, which the chibi look suits.
+- **Research (`AGENTS.md` §10):** verified against the installed package source of `three` 0.186.1: `MeshToonMaterial.gradientMap` must be nearest-filtered in `NoColorSpace` (`src/materials/MeshToonMaterial.js`), `InstancedMesh.instanceColor` exists (`src/objects/InstancedMesh.js`), `BackSide` is exported (`src/constants.js`); and at tag r186 https://raw.githubusercontent.com/mrdoob/three.js/r186/examples/jsm/utils/BufferGeometryUtils.js exports `mergeGeometries` and `toCreasedNormals`.
+- **Unverified (named risk):** whether an `instanceColor` above 1.0 reads as a hit flash on a toon material. The renderer task proves it by capture and falls back to a white-mix uniform.
+- **Reversal:** none needed to add GLBs; replacing the toon material is a render-only change.
+
+## D-32 — Owner scope override for the P1.5 items
+
+- **Date:** 2026-11-07.
+- **Decision:** the owner asked for models, an art style, per-round escalation, per-round random events and a round-end choice, and explicitly left the design calls to the coordinator. That instruction overrides the init brief's scope ceiling (`AGENTS.md` §5, §1) for these five items **only**: the round events, the round-end choice and the escalation levers are designed in (`01` §19, R-11.22–R-11.24), and the charter lists them as an owner requirement. Nothing else is licensed: no audio, no new creatures or abilities, no events beyond the four of `R-19.7`.
+- **Rules changed under this override:** `RNG_STREAM_COUNT` 5 → 6 (`R-16.1`), the `R-16.5` hash fold gains the round state and the sixth stream, `R-11.5` gains the round factor, `R-11.16`, `R-11.17` and `R-9.1` gain a modifier each. Boss scaling (`R-12.11`) is unchanged.
+- **Reversal:** the owner narrowing the scope; the added rules are removed whole.
+
+## D-33 — The round loop: a round is a wave; events, escalation and the round-end choice (provisional)
+
+- **Date:** 2026-11-07.
+- **Status:** the owner confirmed the defaults below on 2026-11-07 (Q-18, Q-19, Q-20 are answered and closed). Two items stay open: the numeric defaults are untuned and to be retuned from play (Q-21), and the boss-HP question in `docs/STATUS.md` is untouched by this change (Q-22).
+- **Decision:**
+  - A **round** is a wave of a wave region (Classic rounds 1–10) or a `WAVE_DURATION_S` span of Survival (`R-19.1`). Region 3 and gate encounters have none.
+  - **Escalation** is three data levers, none a second formula: a wave term in `D` (`R-11.22`, equal to the old region step across a region, and 1.0 outside waves so boss scaling is unchanged), an unlock round per archetype (`R-11.23`), and a round burst into the spawn accumulator (`R-11.24`).
+  - **Events:** one seeded draw per round from a weighted registry (`R-19.5`), on a new stream `STREAM_EVENT` at index 5 appended after the cosmetic stream, so the indices and seeds of streams 0–4 do not change (`R-16.1`). The registry is data plus effect keys (`R-19.8`); four events ship (`R-19.7`).
+  - **Round-end choice:** the R-9.9 generator with a `round` source and a positional composition (a power, an attribute, either), drawn from `STREAM_CHOICE`, in session `LEVEL_UP`, queued behind XP level-ups, granting no level (`R-19.9`, `R-19.10`, `04` §8.5, `05` §3.7).
+- **Smallest-reversible choices made where the design was silent:** the round-end choice keeps the R-1.10 forced choice as well (Q-18); it is offered every round (Q-19); Survival gets the loop and no round term in its `D` (Q-20); the numeric defaults of `R-11.22`–`R-11.24` and `R-19.7` are untuned (Q-21); the boss HP question already open in `docs/STATUS.md` is untouched by this change (Q-22).
+- **Consequences:** every pinned replay hash changes (the sixth stream is folded, content changes, `R-16.8`); the P1.5 integration task re-records the fixtures once (`15` §12, T9).
+- **Why:** the owner asked for more demons and a random event each round and a pick between rounds. Folding the escalation into `D` and the choice into the existing level-up machinery reuses what is built and tested rather than adding parallel mechanisms.

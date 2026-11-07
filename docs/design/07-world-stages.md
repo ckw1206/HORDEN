@@ -498,6 +498,19 @@ type StageState =
 
 Every state above that implies a session-state change names the rulebook state (`BOSS_INTRO`, `REGION_TRANSITION`, `RUN_RESULTS`) and inherits its entire tick matrix from `R-14.3`. `StageSystem` itself ticks in `RUN_ACTIVE` and `REGION_TRANSITION` only (`R-14.3`); during `BOSS_INTRO` it ticks only to hold the gate encounter open (boss intro is boss-system-driven, `R-14.3` `BossSystem` row). Level-up can interrupt any `RUN_ACTIVE`-resident stage state and is handled by the session FSM, not the stage machine (`R-9.8`).
 
+### 8.4 Rounds inside the stage machine
+
+A *round* (`R-19.1`) is a wave. The stage machine gains no state: `RoundSystem` (`02` §5.3) observes it and acts on two edges.
+
+| Stage edge | Round meaning | What `RoundSystem` does (`R-19.2`) |
+|---|---|---|
+| entry to `WAVE_ACTIVE` (including after `INTER_WAVE_PAUSE_S`) | round start | `RoundStarted`, the round burst (`R-11.24`), the event draw and its `start` |
+| entry to `WAVE_COMPLETE` | round clear | end the event, `RoundCleared`, request the round-end choice (`R-19.9`) |
+| `REGION_ENTER`, `FINAL_REGION`, `GATE_ENCOUNTER`, `PORTAL_*`, `REGION_TRANSITION` | no round | nothing |
+
+The round-end choice opens in session `LEVEL_UP`, where `StageSystem` is frozen (`R-14.3`), so `INTER_WAVE_PAUSE_S` and the next wave start only after the player has chosen. Classic holds rounds 1–10 (regions 1 and 2); region 3 and the gate encounters hold none. Survival has no stage states: its rounds are the time-derived spans of `R-19.1`.
+
+
 ---
 
 ## 9. Portal mechanics
@@ -608,14 +621,14 @@ Essence is banked, not dropped (`R-9.3`); the run's total is credited once at `R
 
 ### 10.5 Difficulty stepping across regions
 
-Classic difficulty steps by **region index** through exactly one term, the `regionMult` in the difficulty scalar `D` (`R-11.5`, `R-13.3`):
+Classic difficulty steps by **region index** through the `regionMult` term of the difficulty scalar `D` (`R-11.5`, `R-13.3`), and inside a wave region by the wave through the `roundMult` term (`R-11.22`):
 
 - `regionMult = 1 + 0.25 × (regionIndex − 1)` (`R-11.5`) → region 1 = `1.00`, region 2 = `1.25`, region 3 = `1.50`.
 - This single factor drives enemy stat scaling (`R-11.6`), spawn rate (`R-11.13`), and boss scaling (`R-12.11`) — `R-13.3` forbids any other per-region hidden multiplier, and this document adds none.
 - The XP multiplier `1 + 0.15 × (regionIndex − 1)` (`R-9.1`) steps with the same index (1.00 / 1.15 / 1.30), applied at orb-spawn time.
 - Because both region terms live in `R-11.5`/`R-9.1`, region 3's boss meets `regionMult = 1.5` with the boss-health coefficient `BOSS_HEALTH_SCALE_COEF` (`R-12.11`) applied to `(D−1)` — bosses scale more slowly than trash by rule.
 
-Survival differs (`R-1.12`): the `region` term is fixed at `1.0` and difficulty is the pure time ramp `1 + t / SPAWN_RAMP_TIME_S` inside `D` (`R-11.5`), clamped by `DIFFICULTY_MAX` (`R-18.19`). Survival has no steps and no boundaries; its periodic elite waves (`SURVIVAL_ELITE_PERIOD_S`, `R-1.12`) and periodic bosses (`SURVIVAL_BOSS_PERIOD_S`, `R-1.12`) supply the pacing that Classic's regions supply, and its score is bounded by `SURVIVAL_SCORE_PER_SECOND` (`R-1.13`). So the design statement is: **Classic climbs three deliberate steps; Survival climbs one continuous ramp to a clamp.**
+Survival differs (`R-1.12`): the `region` term is fixed at `1.0` and difficulty is the pure time ramp `1 + t / SPAWN_RAMP_TIME_S` inside `D` (`R-11.5`), clamped by `DIFFICULTY_MAX` (`R-18.19`). Survival has no steps and no boundaries; its periodic elite waves (`SURVIVAL_ELITE_PERIOD_S`, `R-1.12`) and periodic bosses (`SURVIVAL_BOSS_PERIOD_S`, `R-1.12`) supply the pacing that Classic's regions supply, and its score is bounded by `SURVIVAL_SCORE_PER_SECOND` (`R-1.13`). So the design statement is: **Classic climbs three region steps, each subdivided by wave (`R-11.22`); Survival climbs one continuous ramp to a clamp.**
 
 ### 10.6 Survival arena built from region 1
 
@@ -646,6 +659,8 @@ The full Classic run as a node/edge sequence from character confirmation to end.
 | 14 | `RUN_COMPLETE` → session `RUN_RESULTS`, outcome `victory` | final boss dead | — | — | **yes (victory)** |
 | — | **Failure edge**: player health ≤ 0 at any `RUN_ACTIVE`/`BOSS_INTRO` node → `RUN_RESULTS`, outcome `failure` | any gameplay node | death lockout (`R-7.8`) | — | **yes (failure)** |
 | — | **Abandon edge**: confirm "Exit run" from pause → `RUN_RESULTS`, outcome `abandoned` | any `RUN_ACTIVE`/`BOSS_INTRO` node | — | — | **yes (abandoned)** |
+
+Each `WAVE_ACTIVE` node above is a round (§8.4): it starts with a round event and ends with a round-end choice (`R-19.2`, `R-19.9`).
 
 Edge summary (the graph):
 

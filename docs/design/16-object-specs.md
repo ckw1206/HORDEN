@@ -17,7 +17,7 @@ What did not exist — and still does not — is a **per-object record**: one au
 
 All of those are **class-level or file-level**. None of them names a concrete object. The three failures that gap causes:
 
-- **"Swap the model later" is guesswork.** A modeller handed "make a Groveller" has no stated size, so the mesh is authored at whatever feels right and the capsule and the silhouette disagree.
+- **"Swap the model later" is guesswork.** A modeller handed "make a Gloomimp" has no stated size, so the mesh is authored at whatever feels right and the capsule and the silhouette disagree.
 - **The placeholder's size is invented per implementer.** `09` §11.10 says "greybox primitives … a distinct colour per archetype" and `09` §11.9 says "a capsule for a unit … sized to the entity's `R-2.7` collision shape", but §11.9 is the **failure** path and §11.10 is the **MVP** path; neither enumerates *which* primitive at *which* dimensions for *which* object. Two implementers build two different greyboxes and the game's readability changes between them.
 - **An asset can pass intake for the wrong object.** `09` §11.5 validates a file against its *declared class*. Nothing in `09` knows the roster, so nothing there can reject a file whose `assetId` is not an object the game has, or whose declared class disagrees with the roster's. §7.4's IV-1…IV-15 are that gate, and IV-14/IV-15 are its two roster-dependent checks.
 
@@ -168,7 +168,7 @@ Two notes that matter:
 | `placeholderPrimitive`, `placeholderDimensions`, `placeholderTint` | **this document** | here |
 | `status`, `notes` | **this document** | here |
 
-**The drift guard, stated once:** a record in §4 may not print a number in the *derived* column. If a reader wants to know the Groveller's LOD0 tris, the answer is "`09` §11.3's Basic enemy row", and §4 points there. The roster prints only the `class` token, which is the join key into `09`'s table. That is the whole no-drift mechanism, and it is checkable by eye in one pass.
+**The drift guard, stated once:** a record in §4 may not print a number in the *derived* column. If a reader wants to know the Gloomimp's LOD0 tris, the answer is "`09` §11.3's Basic enemy row", and §4 points there. The roster prints only the `class` token, which is the join key into `09`'s table. That is the whole no-drift mechanism, and it is checkable by eye in one pass.
 
 ### 2.4 Where the record physically lives
 
@@ -225,7 +225,7 @@ Until `09` rules, intake (**IV-4**/**IV-5**, §7.4) enforces **this table**, so 
 
 ### 3.3 Mesh bounds versus capsule — worked example
 
-For `basic_crawler` (Groveller), `R-11.2` gives capsule `0.4 × 1.2` m.
+For `basic_crawler` (Gloomimp), `R-11.2` gives capsule `0.4 × 1.2` m.
 
 | Quantity | Value | Source |
 |---|---|---|
@@ -276,11 +276,11 @@ Source: `06` §2.3's "MVP enemy roster" tables (`06-enemies-bosses.md:105-146`),
 
 | `objectId` | `displayName` | `class` | `collisionShape` | placeholder | clips | `glbPath` | `modelId` | `status` |
 |---|---|---|---|---|---|---|---|---|
-| `basic_crawler` | Groveller | `basic_enemy` | `capsule`, `ruleId: R-11.2` — row `basic_crawler` | `capsule` | base 5 | `public/assets/models/enemies/basic_crawler.glb` | `TBD` — see note ² | `placeholder` |
-| `fast_skitter` | Skitterling | `basic_enemy` | `capsule`, `ruleId: R-11.2` — row `fast_skitter` | `capsule` | base 5 | `public/assets/models/enemies/fast_skitter.glb` | `TBD` — ² | `placeholder` |
-| `tank_bulwark` | Stonehusk | `tank_enemy` | `capsule`, `ruleId: R-11.2` — row `tank_bulwark` | `capsule` | base 5 | `public/assets/models/enemies/tank_bulwark.glb` | `TBD` — ² | `placeholder` |
-| `ranged_spitter` | Mire Spitter | `ranged_enemy` | `capsule`, `ruleId: R-11.2` — row `ranged_spitter` | `capsule` + `cone` muzzle marker | base 5 | `public/assets/models/enemies/ranged_spitter.glb` | `TBD` — ² | `placeholder` |
-| `explosive_bloom` | Cinderpod | `explosive_enemy` | `capsule`, `ruleId: R-11.2` — row `explosive_bloom` | `sphere` (radius = capsule radius) | `idle`,`move`,`death` — no `attack` (see §3.2) | `public/assets/models/enemies/explosive_bloom.glb` | `TBD` — ² | `placeholder` |
+| `basic_crawler` | Gloomimp | `basic_enemy` | `capsule`, `ruleId: R-11.2` — row `basic_crawler` | `capsule` | base 5 | `public/assets/models/enemies/basic_crawler.glb` | `TBD` — see note ² | `placeholder` |
+| `fast_skitter` | Flitfiend | `basic_enemy` | `capsule`, `ruleId: R-11.2` — row `fast_skitter` | `capsule` | base 5 | `public/assets/models/enemies/fast_skitter.glb` | `TBD` — ² | `placeholder` |
+| `tank_bulwark` | Obsidian Brute | `tank_enemy` | `capsule`, `ruleId: R-11.2` — row `tank_bulwark` | `capsule` | base 5 | `public/assets/models/enemies/tank_bulwark.glb` | `TBD` — ² | `placeholder` |
+| `ranged_spitter` | Bogcaster | `ranged_enemy` | `capsule`, `ruleId: R-11.2` — row `ranged_spitter` | `capsule` + `cone` muzzle marker | base 5 | `public/assets/models/enemies/ranged_spitter.glb` | `TBD` — ² | `placeholder` |
+| `explosive_bloom` | Blastling | `explosive_enemy` | `capsule`, `ruleId: R-11.2` — row `explosive_bloom` | `sphere` (radius = capsule radius) | `idle`,`move`,`death` — no `attack` (see §3.2) | `public/assets/models/enemies/explosive_bloom.glb` | `TBD` — ² | `placeholder` |
 
 ² **No enemy `modelId` is fixed in the docs.** `06` §2.3 gives every archetype an `id` and a `displayName` but no `modelId`; `11` §5.7's interface requires one (`11-content-schemas.md:597`) and its only example record is `grunt_melee`/`mdl_husk` (`11-content-schemas.md:646`) — an archetype that is **not** on `06` §2.3's MVP roster. `09` §11.1 keys the GLB by **archetype id**, not by `modelId` ("a file's name equals the content id it belongs to", `09-presentation.md:565`), so the GLB path is unambiguous today and the `modelId` string is a separate, unauthored field. Recorded `TBD`, owned by `11` §5.7 / `06` §2.3, **not invented**.
 
@@ -292,8 +292,8 @@ Source: `01` R-11.20 (`01-core-rules.md:577`) fixing `ELITE_TYPE_COUNT_MVP = 2` 
 
 | `objectId` | `displayName` | `class` | `collisionShape` | placeholder | clips | `glbPath` | `modelId` | `status` |
 |---|---|---|---|---|---|---|---|---|
-| `elite_alpha` | Elder Groveller | `elite` | `capsule`, `ruleId: R-11.2` — base archetype's row × `EliteDef.presentation.scale` | `capsule`, scaled | base archetype's | `public/assets/models/enemies/elite_alpha.glb` | `TBD` — ² | `placeholder` |
-| `elite_stormshell` | Stormhusk | `elite` | `capsule`, `ruleId: R-11.2` — base `shellback_brute` row × `presentation.scale` | `capsule`, scaled | base archetype's | `public/assets/models/enemies/elite_stormshell.glb` | `TBD` — ² | `placeholder` |
+| `elite_alpha` | Gloomlord | `elite` | `capsule`, `ruleId: R-11.2` — base archetype's row × `EliteDef.presentation.scale` | `capsule`, scaled | base archetype's | `public/assets/models/enemies/elite_alpha.glb` | `TBD` — ² | `placeholder` |
+| `elite_stormshell` | Thunderhorn | `elite` | `capsule`, `ruleId: R-11.2` — base `shellback_brute` row × `presentation.scale` | `capsule`, scaled | base archetype's | `public/assets/models/enemies/elite_stormshell.glb` | `TBD` — ² | `placeholder` |
 
 Two conflicts to flag rather than paper over:
 
@@ -302,16 +302,18 @@ Two conflicts to flag rather than paper over:
 
 Also note: `R-11.20` says both elites compose as "base archetype behavior + exactly one EliteModifier" (R-11.3), and `11` §5.8a distinguishes `statMode: "promoted"` (`elite_alpha`) from `"fixed"` (`elite_stormshell`). This matters to the **placeholder**: a promoted elite hosts an arbitrary base archetype's silhouette, so one greybox cannot serve every promotion. §5.3's shared-primitive rule handles this by keying the placeholder on the **resolved base archetype** at spawn, not on `elite_alpha`.
 
+**P1.5 supersedes two placeholder rules for elites.** Each elite has its own procedural model (§12.3), keyed by its own mesh-kind lane, not by the resolved base archetype; the shared-primitive rule above no longer applies, and `elite_stormshell`'s base capsule stays `TBD` as flagged (the model is authored against the `tank_bulwark` capsule until the record resolves, §12.3).
+
 ### 4.4 Bosses (2)
 
 Source: `01` R-11.2's boss rows (`01-core-rules.md:510-511`) for the capsules and the `06` §2.3 boss table (`06-enemies-bosses.md:151-155`) for ids/display names. `09` §3.1 (`09-presentation.md:94`) and `09` §11.1 (`09-presentation.md:543`) name both.
 
 | `objectId` | `displayName` | `class` | `collisionShape` | placeholder | clips | `glbPath` | `modelId` | `status` |
 |---|---|---|---|---|---|---|---|---|
-| `guardian_rootbeast` | Rootbeast | `boss` | `capsule`, `ruleId: R-11.2` — row `guardian_rootbeast` | `box` torso + `capsule` legs | base 5 **+** `windup`,`active`,`recovery`,`phase_break` | `public/assets/models/bosses/guardian_rootbeast.glb` | `TBD` — ² | `placeholder` |
-| `finalboss_rootheart` | Rootheart | `boss` | `capsule`, `ruleId: R-11.2` — row `finalboss_rootheart` | as above | base 5 **+** the four boss clips | `public/assets/models/bosses/finalboss_rootheart.glb` | `TBD` — ² | `placeholder` |
+| `guardian_rootbeast` | Briar Duke | `boss` | `capsule`, `ruleId: R-11.2` — row `guardian_rootbeast` | `box` torso + `capsule` legs | base 5 **+** `windup`,`active`,`recovery`,`phase_break` | `public/assets/models/bosses/guardian_rootbeast.glb` | `TBD` — ² | `placeholder` |
+| `finalboss_rootheart` | Heartroot Archfiend | `boss` | `capsule`, `ruleId: R-11.2` — row `finalboss_rootheart` | as above | base 5 **+** the four boss clips | `public/assets/models/bosses/finalboss_rootheart.glb` | `TBD` — ² | `placeholder` |
 
-**A name discrepancy, flagged not resolved.** `11` §5.9's worked example is `guardian_verdant` / "The Rootbound" with `modelId: "mdl_rootbound"` (`11-content-schemas.md:838-840`), while `01` R-11.2, `06` §2.3 and `09` §3.1/§11.1 all use `guardian_rootbeast` / "Rootbeast". **This roster uses `guardian_rootbeast`** because three documents agree on it and the fourth is an example; whether `11`'s example should be renamed is an `11` question, raised in Deferred. The same shape applies to `finalboss_rootheart`, which appears in `01`/`06`/`09` with no conflicting example.
+**A name discrepancy, flagged not resolved.** `11` §5.9's worked example is `guardian_verdant` / "The Rootbound" with `modelId: "mdl_rootbound"` (`11-content-schemas.md:838-840`), while `01` R-11.2, `06` §2.3 and `09` §3.1/§11.1 all use `guardian_rootbeast` / "Briar Duke". **This roster uses `guardian_rootbeast`** because three documents agree on it and the fourth is an example; whether `11`'s example should be renamed is an `11` question, raised in Deferred. The same shape applies to `finalboss_rootheart`, which appears in `01`/`06`/`09` with no conflicting example.
 
 **Boss arenas are not objects.** `07` §5.1's `arenaId` and `07` §2.2's `BossArenaDef` are region geometry, not a model; the boss arena's *visuals* come from the region GLB (`09` §11.1), which this roster does not enumerate.
 
@@ -427,6 +429,8 @@ Source: `01` R-13.4 (cited by `09` §3.1's portal row); `07` §2.2's `portalAnch
 `09` §11.10 establishes that greybox primitives **are** the shipped MVP art and that this is a legitimate state under `AGENTS.md` §5. `09` §11.9 establishes the *failure* fallback. This section is neither: it is the **build sheet** for the normal, working case, so that one implementer can build the whole greybox pass without a second decision.
 
 **Cross-reference, not duplication:** the primitives and the debug tint convention come from `09` §11.9/§11.10; the sizes come from §3.2 and §4 above; the "prototype art" labelling obligation comes from `09` §11.10.
+
+**From P1.5 the greybox build sheet below is superseded for every object that has a recipe in §12.** The sheet remains the specification for any object without one and for the `09` §11.9 failure fallback.
 
 ### 5.1 The build sheet
 
@@ -771,7 +775,7 @@ One line each. Items marked `[DEFAULT]` used a default inline; the rest are gaps
 11. **`D-11` — `elite_stormshell`'s base archetype is unresolvable.** §4.3 — `11` §5.8a's example names `shellback_brute`, which is on **no** `01` R-11.2 row and **no** `06` §2.3 roster entry, so this object's capsule and placeholder dimensions cannot be derived. **Needs `06`/`11` to name a real base archetype.** Blocks §5.1's row for this object.
 12. **`D-12` — no concrete summon object exists.** §4.7 — `04` §7.1's `verdant_maw` describes a summon but gives no `SummonDef.summonEnemyDefId`; `13` §10 needs a summon ability but names none. **Needs `04`/`11` to author the summon's `EnemyDef`.** The mechanism is specified; the object is not.
 13. **`D-13` — prop and interactive ids do not exist.** §4.8 — `07` §2.2 types `DecorationDef`/`InteractiveDef` but expands neither into a concrete id list; `07` §5.6 gives counts only. **Needs `07` to author the prop kinds.** The greybox pass needs no ids (the region AABB supplies the box); real prop art does.
-14. **`D-16` — `guardian_rootbeast` vs `guardian_verdant`.** §4.4 — `01`/`06`/`09` say `guardian_rootbeast`/Rootbeast; `11` §5.9's example says `guardian_verdant`/"The Rootbound" with `mdl_rootbound`. This roster follows the three-document majority. **Needs `11` to reconcile its example.** Not resolved here.
+14. **`D-16` — `guardian_rootbeast` vs `guardian_verdant`.** §4.4 — `01`/`06`/`09` say `guardian_rootbeast`/Briar Duke; `11` §5.9's example says `guardian_verdant`/"The Rootbound" with `mdl_rootbound`. This roster follows the three-document majority. **Needs `11` to reconcile its example.** Not resolved here.
 15. **`D-17` — `grunt_melee` is off-roster.** §4.2 — it appears as `11` §5.7's and §5.10's example but is absent from `06` §2.3's MVP roster. **Needs `06` to state whether it is an MVP archetype.** If yes it gains an object record with no further decision.
 16. **`D-14` — the orb entity's collision primitive.** §4.6 note ³ — `R-2.7` says pickups are AABB; `R-9.2` says orbs have "sphere radius `ORB_RADIUS_M`". **Resolved in favour of `R-2.7`**: the entity is `AABB`, the collection test is `R-9.2`'s radius test, and `03` §5 corroborates both. **What remains open is narrow:** whether `R-2.7`'s one-word "pickups" was intended to cover orb entities or only static props, and whether the AABB's extent is `2 × ORB_RADIUS_M` on each axis. **Needs an `01` clarification** of that; the shape decision is no longer in doubt.
 17. **`D-15` — `heal_globe`'s size.** §4.6 — `R-9.3` fixes its drop chance and heal amount but no radius; the collection test borrows `ORB_RADIUS_M`. **Needs an `01` value** if it should differ. `[DEFAULT]` `ORB_RADIUS_M`.
@@ -810,3 +814,237 @@ One line each. Items marked `[DEFAULT]` used a default inline; the rest are gaps
 
 ---
 
+
+---
+
+## 12. Procedural model recipes (P1.5)
+
+The model set for the look of `09` §10.7. Each recipe builds one merged geometry (`09` §11.11) and is registered under its mesh-kind lane. `ObjectSpec` rows keep `status: placeholder`: a recipe is a placeholder for a GLB, not final art, and the swap contract (§6) holds. Creatures are cute familiars; every enemy, elite and boss is a demon (`DECISIONS.md` D-30). Names are display strings; ids are unchanged.
+
+**Units.** `W` is the collider's width `2 × radius` and `H` its full height, read from the object's row: `R-2.7` for the creatures, `R-11.2` for each demon. A part's size is `(×W, ×H, ×W)` and its offset is `(×W, ×H, ×W)` from the feet centre, `+Z` forward, so the silhouette's lateral extent covers the collider by construction (`09` §3.4) and no gameplay number is restated here. The union of the parts must reach at least `W` laterally and may overhang `H`. Part colours are `09` §10.8 tokens. Triangle budgets are `09` §11.3's class rows. Every unit recipe has an `ink` outline (`09` §10.9); `anim` values are the multipliers of `09` §10.10 (`bobHz` in Hz, the rest unitless).
+
+### 12.1 Mesh-kind lanes
+
+Lane values live in `core/contracts/mesh-kind` and are extended by appending: 0–6 keep their meaning (`MESH_KIND` today), 7–16 are new.
+
+| Lane | Constant | Model (`objectId`) |
+|---|---|---|
+| 0 | `UNSPECIFIED_OR_PROJECTILE` | `bolt_friendly` (also the fallback for an unknown lane) |
+| 1 | `ENEMY_BASIC` | `basic_crawler` |
+| 2 | `ENEMY_ELITE` | `elite_alpha` |
+| 3 | `BOSS` | `guardian_rootbeast` |
+| 4 | `PLAYER` | `emberling` |
+| 5 | `XP_ORB` | `xp_orb` |
+| 6 | `HEAL_GLOBE` | `heal_globe` |
+| 7 | `ENEMY_FAST` | `fast_skitter` |
+| 8 | `ENEMY_TANK` | `tank_bulwark` |
+| 9 | `ENEMY_RANGED` | `ranged_spitter` |
+| 10 | `ENEMY_EXPLOSIVE` | `explosive_bloom` |
+| 11 | `ENEMY_TREASURE` | `treasure_imp` |
+| 12 | `ELITE_STORMSHELL` | `elite_stormshell` |
+| 13 | `BOSS_FINAL` | `finalboss_rootheart` |
+| 14 | `PLAYER_AQUAFIN` | `aquafin` |
+| 15 | `PLAYER_THORNBACK` | `thornback` |
+| 16 | `PROJECTILE_HOSTILE` | `bolt_hostile` |
+
+The sim writes an enemy's lane from its `EnemyDef.presentation.modelId`, the player's from the chosen creature, and a boss's from its `BossDef`. Today every enemy archetype shares lane 1; P1.5 gives each its own.
+
+### 12.2 Creatures (3 familiars)
+
+`W`, `H` from `R-2.7`. The head is at least `PRES_CHIBI_HEAD_FRAC` of the model's height.
+
+**`emberling`** — a fire-fox cub. `anim`: bobHz 1.4, squash 1.0, cyclesPerM 0.5, lean 1.0.
+
+| Part | Shape | Size | Offset | Token |
+|---|---|---|---|---|
+| torso | sphere | 1.0, 0.34, 0.9 | 0, 0.24, 0 | `ember_body` |
+| head | sphere | 1.15, 0.46, 1.05 | 0, 0.60, 0.05 | `ember_body` |
+| ears ×2 | cone | 0.30, 0.22, 0.30 | ±0.38, 0.90, 0 | `ember_body` |
+| muzzle | sphere | 0.42, 0.12, 0.36 | 0, 0.52, 0.50 | `ember_cream` |
+| nose | sphere | 0.10, 0.05, 0.08 | 0, 0.55, 0.66 | `ink` |
+| eyes ×2 | sphere | 0.17, 0.11, 0.10 | ±0.24, 0.62, 0.47 | `ink` |
+| glints ×2 | sphere | 0.06, 0.04, 0.04 | ±0.22, 0.66, 0.52 | `ember_cream` |
+| tail | cone, tilted −65° about X | 0.32, 0.46, 0.32 | 0, 0.34, −0.60 | `ember_flame` |
+| tail tip | octahedron | 0.20, 0.20, 0.20 | 0, 0.48, −0.90 | `ember_flame` |
+| paws ×4 | sphere | 0.24, 0.10, 0.24 | ±0.28, 0.05, ±0.22 | `ember_cream` |
+
+**`aquafin`** — a finned water sprite. `anim`: bobHz 1.0, squash 1.3, cyclesPerM 0.45, lean 0.8.
+
+| Part | Shape | Size | Offset | Token |
+|---|---|---|---|---|
+| torso | sphere | 1.0, 0.36, 0.95 | 0, 0.26, 0 | `aqua_body` |
+| belly | sphere | 0.7, 0.2, 0.6 | 0, 0.20, 0.30 | `aqua_pale` |
+| head | sphere | 1.2, 0.48, 1.1 | 0, 0.62, 0.05 | `aqua_body` |
+| gills ×4 (2 per side) | cone, tilted ∓50° about Z | 0.12, 0.26, 0.12 | ±0.62, 0.66 and 0.78, 0 | `aqua_fin` |
+| dorsal fin | wedge | 0.12, 0.30, 0.50 | 0, 0.82, −0.10 | `aqua_fin` |
+| eyes ×2 | sphere | 0.18, 0.12, 0.10 | ±0.26, 0.64, 0.48 | `ink` |
+| glints ×2 | sphere | 0.06, 0.04, 0.04 | ±0.24, 0.68, 0.53 | `aqua_pale` |
+| tail | wedge | 0.25, 0.28, 0.70 | 0, 0.28, −0.70 | `aqua_fin` |
+| flippers ×2 | sphere | 0.30, 0.08, 0.22 | ±0.50, 0.10, 0.10 | `aqua_fin` |
+
+**`thornback`** — a spined armour-shell cub. `anim`: bobHz 0.9, squash 0.7, cyclesPerM 0.4, lean 0.6.
+
+| Part | Shape | Size | Offset | Token |
+|---|---|---|---|---|
+| shell | sphere | 1.15, 0.42, 1.1 | 0, 0.28, −0.05 | `thorn_shell` |
+| head | sphere | 1.0, 0.42, 0.95 | 0, 0.55, 0.35 | `thorn_body` |
+| spines ×5 | cone | 0.22, 0.28, 0.22 | (0, 0.52, −0.30), (±0.30, 0.46, −0.15), (±0.32, 0.40, −0.45) | `leaf_light` |
+| muzzle | sphere | 0.40, 0.12, 0.34 | 0, 0.48, 0.70 | `thorn_belly` |
+| nose | sphere | 0.10, 0.05, 0.08 | 0, 0.50, 0.85 | `ink` |
+| eyes ×2 | sphere | 0.17, 0.11, 0.10 | ±0.24, 0.60, 0.74 | `ink` |
+| ears ×2 | sphere | 0.22, 0.16, 0.18 | ±0.40, 0.80, 0.30 | `thorn_body` |
+| paws ×4 | sphere | 0.26, 0.10, 0.26 | ±0.30, 0.05, ±0.22 | `thorn_belly` |
+
+### 12.3 Demons (5 archetypes, the Gilded Imp, 2 elites, 2 bosses)
+
+`W`, `H` from each object's `R-11.2` row (the Gilded Imp's from `R-19.7`). Horns are `demon_horn`, eyes `demon_glow` with `ink` pupils (`pupils` rows omitted below: each eye has an `ink` sphere 0.10, 0.07, 0.05 offset 0.05 forward). Silhouette classes stay distinct (`09` §10.2).
+
+**`basic_crawler` — Gloomimp** (squat, wide-grinning). `anim`: bobHz 1.6, squash 1.1, cyclesPerM 0.55, lean 1.0.
+
+| Part | Shape | Size | Offset | Token |
+|---|---|---|---|---|
+| body | sphere | 1.15, 0.50, 1.0 | 0, 0.28, 0 | `demon_imp` |
+| head | sphere | 1.25, 0.48, 1.1 | 0, 0.70, 0.05 | `demon_imp` |
+| grin | sphere | 0.70, 0.08, 0.30 | 0, 0.58, 0.52 | `ink` |
+| horns ×2 | cone, tilted ∓15° about Z | 0.16, 0.24, 0.16 | ±0.40, 0.96, 0 | `demon_horn` |
+| eyes ×2 | sphere | 0.20, 0.14, 0.12 | ±0.28, 0.74, 0.50 | `demon_glow` |
+| arms ×2 | sphere | 0.22, 0.20, 0.22 | ±0.62, 0.30, 0.15 | `demon_imp` |
+| feet ×2 | sphere | 0.34, 0.10, 0.40 | ±0.30, 0.05, 0.10 | `demon_imp` |
+| tail | cone, tilted −70° about X | 0.12, 0.35, 0.12 | 0, 0.20, −0.55 | `demon_imp` |
+
+**`fast_skitter` — Flitfiend** (tall, thin, fin-winged). `anim`: bobHz 2.4, squash 1.6, cyclesPerM 0.8, lean 1.6.
+
+| Part | Shape | Size | Offset | Token |
+|---|---|---|---|---|
+| body | sphere | 0.80, 0.34, 0.70 | 0, 0.44, 0 | `demon_fast` |
+| head | sphere | 0.95, 0.40, 0.90 | 0, 0.80, 0.05 | `demon_fast` |
+| ears ×2 | cone | 0.14, 0.40, 0.14 | ±0.30, 1.0, 0 | `demon_fast` |
+| eyes ×2 | sphere | 0.20, 0.14, 0.12 | ±0.24, 0.84, 0.45 | `demon_glow` |
+| legs ×2 | capsule | 0.14, 0.34, 0.14 | ±0.20, 0.17, 0 | `demon_fast` |
+| fins ×2 | wedge | 0.50, 0.30, 0.10 | ±0.60, 0.56, −0.10 | `demon_fast` |
+| tail | cone, tilted −60° about X | 0.10, 0.40, 0.10 | 0, 0.30, −0.45 | `demon_fast` |
+
+**`tank_bulwark` — Obsidian Brute** (a broad block). `anim`: bobHz 0.8, squash 0.5, cyclesPerM 0.35, lean 0.4.
+
+| Part | Shape | Size | Offset | Token |
+|---|---|---|---|---|
+| torso | box | 1.15, 0.50, 1.0 | 0, 0.40, 0 | `demon_tank` |
+| shoulders ×2 | sphere | 0.40, 0.30, 0.40 | ±0.62, 0.58, 0 | `stone` |
+| head | sphere | 0.80, 0.30, 0.75 | 0, 0.86, 0.10 | `demon_tank` |
+| horns ×2 | cone, tilted ∓25° about Z | 0.20, 0.34, 0.20 | ±0.38, 1.04, 0 | `demon_horn` |
+| eyes ×2 | sphere | 0.16, 0.10, 0.10 | ±0.22, 0.88, 0.40 | `demon_glow` |
+| fists ×2 | sphere | 0.40, 0.30, 0.40 | ±0.66, 0.22, 0.20 | `stone` |
+| legs ×2 | box | 0.40, 0.22, 0.50 | ±0.28, 0.11, 0 | `demon_tank` |
+| back plates ×3 | cone | 0.30, 0.30, 0.30 | (0, 0.72, −0.45), (±0.30, 0.56, −0.45) | `stone` |
+
+**`ranged_spitter` — Bogcaster** (elongated snout). `anim`: bobHz 1.2, squash 0.8, cyclesPerM 0.5, lean 0.8.
+
+| Part | Shape | Size | Offset | Token |
+|---|---|---|---|---|
+| body | sphere | 1.0, 0.40, 0.9 | 0, 0.30, 0 | `demon_ranged` |
+| pouch | sphere | 0.60, 0.20, 0.50 | 0, 0.22, 0.40 | `demon_glow` |
+| head | sphere | 1.1, 0.38, 1.0 | 0, 0.70, 0.05 | `demon_ranged` |
+| snout, tilted 90° about X | cylinder | 0.40, 0.30, 0.80 | 0, 0.68, 0.65 | `demon_ranged` |
+| snout rim | cylinder, tilted 90° about X | 0.46, 0.34, 0.12 | 0, 0.68, 1.05 | `demon_glow` |
+| ears ×2 | cone | 0.16, 0.26, 0.16 | ±0.40, 0.94, 0 | `demon_ranged` |
+| eyes ×2 | sphere | 0.18, 0.12, 0.10 | ±0.30, 0.78, 0.40 | `demon_glow` |
+| feet ×2 | sphere | 0.30, 0.10, 0.36 | ±0.26, 0.05, 0.05 | `demon_ranged` |
+
+**`explosive_bloom` — Blastling** (a bulbous sac with a fuse). `anim`: bobHz 3.0, squash 2.0, cyclesPerM 0.9, lean 0.5. The windup glow is a separate additive overlay kind (`09` §3.1, §8).
+
+| Part | Shape | Size | Offset | Token |
+|---|---|---|---|---|
+| sac | sphere | 1.25, 0.62, 1.25 | 0, 0.34, 0 | `demon_blast` |
+| belt, tilted 90° about X | torus | 1.20, 0.12, 1.20 | 0, 0.34, 0 | `demon_glow` |
+| fuse | cone | 0.12, 0.30, 0.12 | 0, 0.74, 0 | `demon_horn` |
+| spark | octahedron | 0.14, 0.14, 0.14 | 0, 0.92, 0 | `demon_glow` |
+| eyes ×2 | sphere | 0.22, 0.16, 0.12 | ±0.28, 0.42, 0.55 | `demon_glow` |
+| mouth | sphere | 0.50, 0.08, 0.20 | 0, 0.28, 0.58 | `ink` |
+| feet ×2 | sphere | 0.30, 0.10, 0.34 | ±0.30, 0.05, 0.10 | `demon_blast` |
+
+**`treasure_imp` — Gilded Imp** (a sack-carrying scamperer). `anim`: bobHz 2.2, squash 1.6, cyclesPerM 0.8, lean 1.4.
+
+| Part | Shape | Size | Offset | Token |
+|---|---|---|---|---|
+| body | sphere | 1.0, 0.40, 0.9 | 0, 0.30, 0 | `tint_imp_gold` |
+| head | sphere | 1.1, 0.42, 1.0 | 0, 0.68, 0.05 | `tint_imp_gold` |
+| ears ×2 | cone, tilted ∓60° about Z | 0.14, 0.40, 0.14 | ±0.55, 0.78, 0 | `tint_imp_gold` |
+| horns ×2 | cone | 0.12, 0.18, 0.12 | ±0.28, 0.92, 0 | `demon_horn` |
+| eyes ×2 | sphere | 0.20, 0.14, 0.12 | ±0.26, 0.70, 0.46 | `demon_glow` |
+| sack | sphere | 0.70, 0.30, 0.60 | 0, 0.28, −0.55 | `bark` |
+| coin, tilted 90° about X | cylinder | 0.30, 0.04, 0.30 | 0, 0.50, −0.55 | `flower_gold` |
+| feet ×2 | sphere | 0.30, 0.10, 0.34 | ±0.26, 0.05, 0.05 | `tint_imp_gold` |
+
+**`elite_alpha` — Gloomlord.** A Gloomimp grown regal: the same silhouette class scaled by the elite record's `presentation.scale` (`11` §5.8a), plus a crown. `anim`: bobHz 1.2, squash 0.8, cyclesPerM 0.45, lean 0.7. Parts: the `basic_crawler` parts, and a crown ring (torus 0.80, 0.16, 0.80 at 0, 0.98, 0, tilted 90° about X) with three cones (0.12, 0.24, 0.12 at (0, 1.06, 0.30) and (±0.30, 1.05, 0)), shoulder pads (sphere 0.42, 0.30, 0.42 at ±0.55, 0.52, 0), all `elite_gold`.
+
+**`elite_stormshell` — Thunderhorn.** A shelled demon crowned with lightning. The base capsule is unresolved (§4.3); until the record gives one the model is authored against the `tank_bulwark` capsule. `anim`: bobHz 0.9, squash 0.6, cyclesPerM 0.4, lean 0.5.
+
+| Part | Shape | Size | Offset | Token |
+|---|---|---|---|---|
+| shell | sphere | 1.3, 0.60, 1.3 | 0, 0.40, 0 | `demon_tank` |
+| plates ×4 | cone | 0.28, 0.26, 0.28 | (±0.40, 0.66, −0.20), (±0.30, 0.62, 0.30) | `stone` |
+| head | sphere | 0.85, 0.30, 0.80 | 0, 0.84, 0.30 | `demon_tank` |
+| horns ×2 | cone, tilted ∓30° about Z | 0.20, 0.40, 0.20 | ±0.38, 1.06, 0.30 | `demon_horn` |
+| horn tips ×2 | octahedron | 0.14, 0.14, 0.14 | ±0.52, 1.28, 0.30 | `lightning` |
+| crown bolts ×3 | octahedron | 0.12, 0.20, 0.12 | (0, 1.12, 0.30), (±0.20, 1.08, 0.30) | `lightning` |
+| eyes ×2 | sphere | 0.16, 0.10, 0.10 | ±0.22, 0.86, 0.66 | `lightning` |
+| feet ×2 | sphere | 0.34, 0.10, 0.40 | ±0.30, 0.05, 0.05 | `demon_tank` |
+
+**`guardian_rootbeast` — Briar Duke** (a thorned forest fiend). Outline `boss`. `anim`: bobHz 0.6, squash 0.4, cyclesPerM 0.25, lean 0.3. The renderer tints the instance by `bosses[].phase` (`09` §3.1), so no phase mesh exists.
+
+| Part | Shape | Size | Offset | Token |
+|---|---|---|---|---|
+| torso | sphere | 1.0, 0.42, 0.90 | 0, 0.36, 0 | `boss_main` |
+| head | sphere | 0.72, 0.30, 0.66 | 0, 0.76, 0.12 | `boss_main` |
+| brow ridge | box | 0.70, 0.06, 0.20 | 0, 0.82, 0.40 | `boss_dark` |
+| antlers ×4 | cone, splayed ±25° about Z | 0.10, 0.26, 0.10 | (±0.18, 1.0, 0), (±0.34, 0.96, 0) | `boss_dark` |
+| horns ×2 | cone | 0.12, 0.20, 0.12 | ±0.30, 0.94, 0.10 | `demon_horn` |
+| eyes ×2 | sphere | 0.14, 0.08, 0.08 | ±0.18, 0.80, 0.46 | `boss_glow` |
+| arms ×2 | capsule | 0.28, 0.34, 0.28 | ±0.62, 0.42, 0.15 | `boss_main` |
+| fists ×2 | sphere | 0.34, 0.24, 0.34 | ±0.66, 0.22, 0.25 | `boss_dark` |
+| legs ×2 | box | 0.34, 0.20, 0.44 | ±0.26, 0.10, 0 | `boss_dark` |
+| back thorns ×5 | cone | 0.22, 0.32, 0.22 | (0, 0.76, −0.40), (±0.30, 0.64, −0.40), (±0.50, 0.50, −0.30) | `boss_dark` |
+| chest core | icosahedron | 0.22, 0.10, 0.22 | 0, 0.40, 0.42 | `boss_glow` |
+| vine belt, tilted 90° about X | torus | 1.0, 0.10, 0.90 | 0, 0.28, 0 | `leaf_dark` |
+
+**`finalboss_rootheart` — Heartroot Archfiend** (a crowned archfiend around a glowing root-heart). Outline `boss`. `anim`: bobHz 0.5, squash 0.3, cyclesPerM 0.22, lean 0.25.
+
+| Part | Shape | Size | Offset | Token |
+|---|---|---|---|---|
+| torso | sphere | 0.95, 0.40, 0.85 | 0, 0.38, 0 | `boss_dark` |
+| heart core | icosahedron | 0.34, 0.14, 0.30 | 0, 0.42, 0.40 | `boss_glow` |
+| head | sphere | 0.66, 0.26, 0.62 | 0, 0.78, 0.10 | `boss_main` |
+| crown horns ×6 | cone | 0.10, 0.30, 0.10 | six on a ring of radius 0.28 at y 0.96 | `demon_horn` |
+| crown ring, tilted 90° about X | torus | 0.62, 0.08, 0.62 | 0, 0.94, 0.10 | `elite_gold` |
+| eyes ×2 | sphere | 0.14, 0.08, 0.08 | ±0.17, 0.80, 0.42 | `boss_glow` |
+| wings ×2 | wedge | 0.80, 0.50, 0.08 | ±0.80, 0.62, −0.30 | `boss_main` |
+| shoulder spikes ×2 | cone | 0.20, 0.36, 0.20 | ±0.58, 0.64, 0 | `boss_dark` |
+| arms ×2 | capsule | 0.26, 0.34, 0.26 | ±0.58, 0.40, 0.15 | `boss_main` |
+| claws ×2 | octahedron | 0.30, 0.22, 0.30 | ±0.62, 0.20, 0.25 | `boss_glow` |
+| legs ×2 | box | 0.32, 0.20, 0.42 | ±0.24, 0.10, 0 | `boss_dark` |
+| root coils ×3 | torus | 0.70, 0.06, 0.70 | 0, 0.10, 0 and tilted ±20° | `leaf_dark` |
+
+### 12.4 Projectiles, pickups, portal, props, ground
+
+Pickups and projectiles are unlit with no outline (`09` §10.9). Sizes are fractions of the colliding primitive's diameter `d` (`R-2.7`'s probe for projectiles, `R-9.2`'s orb radius for pickups); the visual stays at least the collider's size (`09` §3.4).
+
+| Model (lane) | Parts | Token |
+|---|---|---|
+| `bolt_friendly` (0) | core sphere `1.0d`; shell sphere `1.4d`; tail wedge `0.9d × 0.9d × 2.2d` at `−Z` | core `physical`, shell white (the `tint` lane writes the element colour), tail white |
+| `bolt_hostile` (16) | core sphere `1.0d` pale; shell sphere `1.4d` | shell `warning`, core `physical` |
+| `xp_orb` (5) | gem octahedron `1.4d`; inner icosahedron `0.7d`; spins about Y and bobs | `orb_xp`, inner `physical` |
+| `heal_globe` (6) | sphere `1.4d`; plus sign from two boxes `1.0d × 0.3d × 0.3d`; bobs | `orb_heal`, plus `flower_white` |
+
+`portal`: a torus ring of radius `OBJ_PORTAL_RADIUS_M`, a base cylinder, two crystal pillars (octahedra) beside it, and a face disc scaled by the charge fraction (`07` §9.4); tokens `sanctum_light`, `stone`, `sanctum_mid`, face `sky_horizon`. Outlined, an individual mesh (`09` §3.1).
+
+Props (instanced per kind, each fitting its decoration slot's AABB `(sx, sy, sz)`, `07` §2.2): **round tree** (trunk cylinder `0.2sx, 0.5sy` in `bark`; two crown spheres `0.9sx, 0.5sy` at `0.6sy` and `0.8sy` in `leaf_light` and `leaf_dark`); **rock** (icosahedron `sx, 0.8sy, sz`, `stone`); **bush** (three spheres of `0.6sx` in `leaf_light` and `leaf_dark`); **crystal cluster** for region 3 (three octahedra in `sanctum_light`); **flower dot** (a sphere `0.3sx` in a `flower_*` token); **grass tuft** (three crossed wedges in `grass_mid`). Outlined except tufts and flowers.
+
+Ground and sky are `09` §10.9, not recipes.
+
+### 12.5 Event and telegraph visuals
+
+The star telegraph's ground circle and falling star mesh (`flower_gold` octahedron with a white core) are render effects bound to `TelegraphStarted` (`09` §6.4), not mesh-kinds. The blessing ring is a flat torus in `flower_gold` that follows the player.
+
+### 12.6 What §12 deliberately does not do
+
+It adds no `R-*` ID and restates no gameplay number: capsules, radii and caps are cited by row. Its sizes are presentation values in the `PRES_` register (`09` §10.10) and the fractions above. It asserts nothing about final art.
