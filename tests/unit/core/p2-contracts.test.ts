@@ -23,6 +23,7 @@ import type {
   UiProjection,
 } from "@/core/contracts";
 import type { RunResult } from "@/sim";
+import { ESSENCE_SOURCES } from "@/sim/progression";
 import type { CharacterDef } from "@/content/creatures";
 import { CHARACTER_DEFS } from "@/content/creatures";
 import { CREATURE_STORE_KIND, createCreatureStore, loadContent } from "@/content/registry";
@@ -139,6 +140,23 @@ describe("08 §8.3: RunResultSummary is RunResult's results-screen fields, name 
   it("the two interfaces have the same keys", () => {
     const sameKeys: Equal<keyof RunResultSummary, keyof RunResult> = true;
     expect(sameKeys).toBe(true);
+  });
+
+  it("R-15.4: the Essence split has one key per ledger source in both types", () => {
+    const summaryKeys: Record<keyof RunResultSummary["essenceBySource"], true> = {
+      kill: true,
+      elite: true,
+      boss: true,
+      regionClear: true,
+      skip: true,
+      xpCap: true,
+      runComplete: true,
+      survivalScore: true,
+      roundEvent: true,
+    };
+    const resultKeys: Record<keyof RunResult["essenceBySource"], true> = summaryKeys;
+    expect(Object.keys(summaryKeys).sort()).toEqual([...ESSENCE_SOURCES].sort());
+    expect(Object.keys(resultKeys)).toHaveLength(ESSENCE_SOURCES.length);
   });
 
   it("each field has RunResult's type", () => {

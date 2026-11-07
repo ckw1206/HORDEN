@@ -175,27 +175,30 @@ export function runOutcomeFor(
 }
 
 /**
- * `R-15.4` — the run's Essence split in the shape `core/contracts`'
- * `EssenceBySourceSummary` freezes (`05` §6's `essenceBySource`). Σ of the five
- * fields is `essenceEarned` on every outcome.
- *
- * The contract has fewer keys than the ledger has sources
- * (`world.progression.essenceLedger` carries all nine), so the sources it has no
- * key for fold into `run`: boss, run-completion, Survival scoreboard and
- * round-event Essence. Widening the contract so the results screen can show them
- * apart is a contract change owned by `core/contracts`, not made here.
+ * `R-15.4` — the run's Essence split, one field per ledger source
+ * (`world.progression.essenceLedger`, in {@link ESSENCE_SOURCES} order), in the shape
+ * `core/contracts`' `EssenceBySourceSummary` freezes. Σ of the nine fields is
+ * `essenceEarned` on every outcome.
  */
 export interface EssenceBySource {
-  /** Boss tier, run-completion, Survival scoreboard and round-event Essence (`R-15.12`, `R-15.3`, `R-15.6`, `R-19.13`). */
-  readonly run: number;
-  /** `R-9.3`/`R-15.2` — kill Essence, elites included. */
+  /** `R-9.3`/`R-15.2` — kill Essence of non-elite enemies. */
   readonly kill: number;
+  /** `R-9.3` — elite-tier kill Essence. */
+  readonly elite: number;
+  /** `R-15.12` — guardian and final-boss Essence. */
+  readonly boss: number;
   /** `R-1.10` region-clear Essence (`ESSENCE_REGION_CLEAR`). */
   readonly regionClear: number;
   /** `R-9.10` level-up-skip Essence. */
   readonly skip: number;
   /** `R-9.6` XP-at-cap conversion. */
   readonly xpCap: number;
+  /** `R-15.3` run-completion bonus. */
+  readonly runComplete: number;
+  /** `R-15.6` Survival scoreboard Essence. */
+  readonly survivalScore: number;
+  /** `R-19.13` round-event Essence. */
+  readonly roundEvent: number;
 }
 
 /**
@@ -207,8 +210,8 @@ export interface EssenceBySource {
  * 1. `killsByTier` is `Readonly<Record<EnemyTier, number>>` with **all nine** of
  *    `R-9.1`'s tiers present, so a consumer indexes it without an
  *    `undefined`-check that would be a lie about the shape.
- * 2. `essenceBySource` is the contract-shaped split {@link EssenceBySource}
- *    explains; the full ledger stays on `world.progression`.
+ * 2. `essenceBySource` is the nine-way ledger split {@link EssenceBySource}
+ *    names, one field per source.
  * 3. `unlocksEarned` is `readonly string[]` (creature ids) — `content/unlocks`
  *    does not exist, so the member type has no declaration site to import and
  *    inventing a `CreatureId` union would be a competing declaration
@@ -414,11 +417,15 @@ export function buildRunResult(input: BuildRunResultInput): RunResult {
   const ledger = {} as Record<EssenceSource, number>;
   for (const source of ESSENCE_SOURCES) ledger[source] = essenceFor(world.progression, source);
   const essenceBySource: EssenceBySource = Object.freeze({
-    run: ledger.boss + ledger.runComplete + ledger.survivalScore + ledger.roundEvent,
-    kill: ledger.kill + ledger.elite,
+    kill: ledger.kill,
+    elite: ledger.elite,
+    boss: ledger.boss,
     regionClear: ledger.regionClear,
     skip: ledger.skip,
     xpCap: ledger.xpCap,
+    runComplete: ledger.runComplete,
+    survivalScore: ledger.survivalScore,
+    roundEvent: ledger.roundEvent,
   });
 
   return Object.freeze({

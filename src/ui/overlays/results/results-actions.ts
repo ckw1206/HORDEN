@@ -1,24 +1,40 @@
 /**
- * `ui/overlays/results/results-actions` — the results screen's handler (`08` §8.5).
- * Retry starts a genuinely new run through `bridge.restartRun()`. It fires once: a held
- * `Enter` on the focused button repeats `click`, and one restart is all the screen sends.
+ * `ui/overlays/results/results-actions` — the results screen's handlers (`08` §8.4, §8.5).
+ * Retry starts a genuinely new run through `bridge.restartRun()`, Main Menu leaves through
+ * `bridge.quitToMenu()`, and Keep progress asks the one conversion of the current run
+ * through `bridge.keepProgress()`. Each fires once: a held `Enter` on a focused button
+ * repeats `click`, and one request is all the screen sends.
  */
 
 import type { RunUiBridge } from "@/core/contracts";
 
-/** What the results screen's button does. */
+/** What the results screen's buttons do. */
 export interface ResultsActions {
   restart(): void;
+  mainMenu(): void;
+  keepProgress(): void;
 }
 
-/** Build the handler for one results screen. */
+/** Build the handlers for one results screen. */
 export function createResultsActions(bridge: RunUiBridge): ResultsActions {
-  let sent = false;
+  let restarted = false;
+  let left = false;
+  let kept = false;
   return {
     restart() {
-      if (sent) return;
-      sent = true;
+      if (restarted) return;
+      restarted = true;
       bridge.restartRun();
+    },
+    mainMenu() {
+      if (left) return;
+      left = true;
+      bridge.quitToMenu();
+    },
+    keepProgress() {
+      if (kept) return;
+      kept = true;
+      bridge.keepProgress();
     },
   };
 }

@@ -24,20 +24,29 @@ import type { EventPayload } from "@/core/events";
 export type RunSummaryOutcome = EventPayload["RunEnded"]["outcome"];
 
 /**
- * `R-15.4` — the Essence ledger split. Every field has the name and type of the same
- * field on `sim`'s `EssenceBySource`, so the assignment needs no mapping.
+ * `R-15.4` — the Essence ledger split, one field per ledger source. Every field has the
+ * name and type of the same field on `sim`'s `EssenceBySource`, so the assignment needs no
+ * mapping.
  */
 export interface EssenceBySourceSummary {
-  /** Banked Essence the run aggregates without a per-source split (`R-15.4`). */
-  readonly run: number;
-  /** `R-9.3`, `R-15.2` — kill Essence. */
+  /** `R-9.3`, `R-15.2` — kill Essence of non-elite enemies. */
   readonly kill: number;
+  /** `R-9.3` — elite-tier kill Essence. */
+  readonly elite: number;
+  /** `R-15.12` — guardian and final-boss Essence. */
+  readonly boss: number;
   /** `R-1.10` — region-clear Essence. */
   readonly regionClear: number;
   /** `R-9.10` — level-up-skip Essence. */
   readonly skip: number;
   /** `R-9.6` — XP-at-cap conversion. */
   readonly xpCap: number;
+  /** `R-15.3` — run-completion bonus. */
+  readonly runComplete: number;
+  /** `R-15.6` — Survival scoreboard Essence. */
+  readonly survivalScore: number;
+  /** `R-19.13` — round-event Essence. */
+  readonly roundEvent: number;
 }
 
 /** The figures the results screen shows for one finished run (`08` §8.3, `05` §6). */

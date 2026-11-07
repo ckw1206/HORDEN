@@ -1,3 +1,8 @@
-// `src/ui/overlays/pause` module barrel. Re-exports only, by name, never `export *` (`10` §4.1). Empty until the
-// module lands; the task that builds it fills this file and no other task edits it.
-export {};
+// `src/ui/overlays/pause` module barrel. Re-exports only, by name, never `export *` (`10` §4.1).
+export { ConnectedPause, PauseMenu, PauseMenuView } from "./pause-menu";
+export { createPauseActions, handlePauseKey } from "./pause-actions";
+export type { PauseActions, PauseKeyEvent, PauseStep } from "./pause-actions";
+export { PAUSE_CSS } from "./pause-css";
+export { PAUSE_STRINGS } from "./pause-strings";
+export { buildPauseView } from "./pause-view";
+export type { PauseView } from "./pause-view";
