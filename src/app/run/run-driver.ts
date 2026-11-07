@@ -50,6 +50,13 @@ export interface RunDriverDeps {
   readonly requestFrame: (callback: (nowMs: number) => void) => number;
   /** Cancel a scheduled frame. */
   readonly cancelFrame: (token: number) => void;
+  /**
+   * Called when a Retry from the UI cannot build the next run (for example the WebGL context
+   * was lost). The old run is already gone, so the caller must replace the page's content.
+   * Absent, the error propagates to the Retry's caller. The first {@link RunDriver.start}
+   * always throws instead: its caller owns the page.
+   */
+  readonly onRestartFailure?: (error: unknown) => void;
 }
 
 /** The driver over one page's runs. */
@@ -74,6 +81,8 @@ interface ActiveRun {
   readonly loop: SimLoop;
   /** The sim fills this in place; the store gets a copy of it. */
   readonly projection: UiProjection;
+  /** The frame callback, bound to this run once and handed to `requestFrame` every frame. */
+  readonly onFrame: (nowMs: number) => void;
   frameToken: number | null;
   lastFrameMs: number | null;
   disposed: boolean;
@@ -98,7 +107,7 @@ export function createRunDriver(
       // visibility edge; resuming is that same "do not bank the time away" rule.
       current?.loop.onVisibilityChange(false);
     },
-    restart: start,
+    restart: restartRun,
   });
 
   function disposeRun(run: ActiveRun): void {
@@ -111,15 +120,34 @@ export function createRunDriver(
     run.renderer.dispose();
   }
 
-  function handOverResult(run: ActiveRun): void {
-    if (run.sim.world.run.phase !== "RUN_RESULTS" || store.getState().result !== null) return;
+  /** The frozen result of a finished run that the store does not hold yet, else `null`. */
+  function resultToHandOver(run: ActiveRun): RunResultSummary | null {
+    if (run.sim.world.run.phase !== "RUN_RESULTS" || store.getState().result !== null) return null;
     // The termination system freezes the `RunResult` into the scratch the tick the session
     // enters `RUN_RESULTS` (`05` §6.4). Assigning it to the summary type is checked by the
     // compiler: every summary field has the name and type of the `RunResult` field.
     const result = run.sim.terminationScratch.result as RunResult | null;
-    if (result === null) return;
+    if (result === null) return null;
     const summary: RunResultSummary = result;
-    store.getState().setResult(summary);
+    return summary;
+  }
+
+  /**
+   * Push what this frame produced into the store. The results screen opens on the projection's
+   * phase and reads the result, so a frame that has both hands them over in one store update:
+   * no render sees `RUN_RESULTS` without its figures.
+   */
+  function publishToStore(run: ActiveRun): void {
+    const projectionDue = publishUiProjectionIfDue(run.sim, run.projection);
+    const result = resultToHandOver(run);
+    const state = store.getState();
+    if (projectionDue && result !== null) {
+      state.setProjectionAndResult(copyProjection(run.projection), result);
+    } else if (projectionDue) {
+      state.setProjection(copyProjection(run.projection));
+    } else if (result !== null) {
+      state.setResult(result);
+    }
   }
 
   function frame(run: ActiveRun, nowMs: number): void {
@@ -139,13 +167,10 @@ export function createRunDriver(
 
     run.renderer.draw(publishRenderSnapshot(sim, run.loop.alpha), deltaSeconds, input);
 
-    if (publishUiProjectionIfDue(sim, run.projection)) {
-      store.getState().setProjection(copyProjection(run.projection));
-    }
-    handOverResult(run);
+    publishToStore(run);
 
     // The frame's own work (a UI callback it triggered) may have disposed the run.
-    if (!run.disposed) run.frameToken = deps.requestFrame((ms) => frame(run, ms));
+    if (!run.disposed) run.frameToken = deps.requestFrame(run.onFrame);
   }
 
   function start(): void {
@@ -180,13 +205,24 @@ export function createRunDriver(
       input,
       loop,
       projection: createUiProjection(),
+      onFrame: (nowMs) => frame(run, nowMs),
       frameToken: null,
       lastFrameMs: null,
       disposed: false,
     };
     current = run;
     host.focus();
-    run.frameToken = deps.requestFrame((ms) => frame(run, ms));
+    run.frameToken = deps.requestFrame(run.onFrame);
+  }
+
+  /** A Retry from the UI: a run that cannot be built is reported to the page, not thrown into a click. */
+  function restartRun(): void {
+    try {
+      start();
+    } catch (error) {
+      if (deps.onRestartFailure === undefined) throw error;
+      deps.onRestartFailure(error);
+    }
   }
 
   return {

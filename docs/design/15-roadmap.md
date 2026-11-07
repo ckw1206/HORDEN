@@ -99,7 +99,7 @@ per-object spec (dimensions, budget, clips, collision volume, placeholder, `glbP
 `16-object-specs.md`; the intake path for glTF/GLB, FBX and OBJ is `09` §11.4–§11.6. The loader
 and converter belong at `src/services/assets/**` and are not built; they land with the first
 milestone that loads a real model. Today every object is a placeholder colour from
-`src/render/game/palette.ts`.
+`src/render/scene/palette.ts`.
 
 ---
 
@@ -197,8 +197,8 @@ deliverable lists for closed milestones are in git history.
   at every tier; every MVP object in `16` resolves to an asset or a labelled placeholder; the
   intake rejects a non-conforming model by name; `src/render/harness/**` deleted (§11.3.5).
 - **Not delivered.** No tier measurements, no asset intake, no audio; the harness still exists. The
-  renderer that exists (`src/render/game/`) is an interim raw-WebGL2 implementation, to be replaced
-  by three.js in P1 (charter §2.5).
+  run renderer is three.js in `src/render/scene/` (it replaced the interim raw-WebGL2 renderer in
+  P1, D-18); the harness keeps its own raw-WebGL2 lab renderer.
 
 ### M7 — UI and the playable loop
 
@@ -406,9 +406,10 @@ above already specify the surfaces, except P1.5, which the owner added after P1 
 
 - **Input service** (`src/services/`): keyboard and pointer produce a per-tick `InputFrame` fed to
   `stepSimulation` in the same tape format the determinism tests use, so replays still work.
-- **Composition root** in `src/app/main.tsx` for the production build: build the sim, drive the
-  fixed-step loop, publish the render snapshot each frame, rendered by **three.js** in place of the
-  interim raw-WebGL2 renderer (React and Zustand installed for the UI; charter §2.5).
+- **Composition root** in `src/app/main.tsx` for the production build (`src/app/run/`): build the
+  sim, drive the fixed-step loop, publish the render snapshot each frame, rendered by **three.js**
+  (`src/render/scene/`, which replaced the interim raw-WebGL2 renderer; React and Zustand drive the
+  UI; charter §2.5).
 - **HUD** (health, XP bar, level, timer) from the view-model only (`AGENTS.md` §3); a **level-up
   overlay** calling `deliverLevelUpSelection`; **death → minimal results screen → restart.**
 - **Gate:** a Playwright spec against the production build holds movement input, asserts that

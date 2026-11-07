@@ -49,6 +49,19 @@ describe("run UI store", () => {
     expect(selectResult(store.getState())).toBeNull();
   });
 
+  it("setProjectionAndResult changes both fields in one notification (08 §8.3)", () => {
+    const store = createRunUiStore();
+    const seen: Array<{ phase: string | null; hasResult: boolean }> = [];
+    store.subscribe((state) => {
+      seen.push({ phase: state.projection?.phase ?? null, hasResult: state.result !== null });
+    });
+    const p = projection({ phase: "RUN_RESULTS" });
+    store.getState().setProjectionAndResult(p, summary);
+    expect(seen).toEqual([{ phase: "RUN_RESULTS", hasResult: true }]);
+    expect(store.getState().projection).toBe(p);
+    expect(store.getState().result).toBe(summary);
+  });
+
   it("reset empties both fields for a fresh run (08 §8.5)", () => {
     const store = createRunUiStore({ projection: projection(), result: summary });
     store.getState().reset();

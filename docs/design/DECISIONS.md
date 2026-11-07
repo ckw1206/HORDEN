@@ -32,6 +32,7 @@
 - **Why:** The design set was written for this stack, and the owner confirmed it. Deferring Rapier and Tailwind follows `AGENTS.md` §5 (no later phases early, no placeholder modules) and §4 with `DESIGN-CHARTER.md` §6.4 (physics only where it earns its cost: the player character and environment). Not installing a determinism-adjacent dependency until it is used also keeps the `R-16.5` state-hash surface small (see `19-client-security.md` §2).
 - **Undecided:** whether three.js is used through `@react-three/fiber`/`drei` or directly (owner).
 - **Consequence:** any text in the design set that presupposes Rapier or WASM (for example a CSP `wasm-unsafe-eval` token) is conditional on that dependency being adopted.
+- **Note, 2026-11-07 (after P1; the decision above stands as written):** the planned stack is now in the tree. `three`, `react`, `react-dom` and `zustand` are installed and pinned (D-18); three.js is used directly, which answers the "Undecided" line above; `src/render/game/` (the interim raw-WebGL2 renderer) is gone, replaced by `src/render/scene/`; `src/render/harness/` keeps its own raw-WebGL2 lab renderer. Rapier and Tailwind remain deferred.
 
 ## D-15 — Working process: cap, review rounds, status file
 

@@ -9,16 +9,17 @@ unlocks creatures and permanent upgrades. The original intent and scope ceiling 
 
 ## Current state
 
-**Not playable yet.** The deterministic simulation runs headlessly and is well tested; the
-production build shows a blank canvas, and there is no player input, HUD or menu. Details, open
-questions and the proposed next milestones: **[`docs/STATUS.md`](docs/STATUS.md)**.
+**First playable (P1).** The production build opens a full-window three.js scene: move with
+WASD and the mouse, fight an auto-attacking horde, pick a level-up card, die, read the results
+screen and Retry. Jump, dash, menus, audio and meta progression are not built. The deterministic simulation also runs headlessly and is well tested. Details, open
+questions and the next milestones: **[`docs/STATUS.md`](docs/STATUS.md)**.
 
 ## Stack
 
 TypeScript (strict) on Vite, Vitest for headless tests, Playwright for browser tests, `idb` for
-IndexedDB saves. Rendering today is an interim raw-WebGL2 renderer; **three.js** (rendering),
-**React** (menus and HUD) and **Zustand** (UI view-model store) are adopted for the first-playable
-milestone. Rapier and Tailwind are deferred to the milestone that needs them. Source of truth:
+IndexedDB saves. **three.js** (rendering, used directly), **React** (HUD and overlays) and
+**Zustand** (UI view-model store) are in the tree. Rapier and Tailwind are deferred to the
+milestone that needs them. Source of truth:
 [`DESIGN-CHARTER.md`](docs/design/DESIGN-CHARTER.md) §2.5.
 
 ## Commands
@@ -99,10 +100,10 @@ src/
   core/      L0 contracts, math, RNG, IDs, events, time, input types
   content/   L1 data records and registries (abilities, enemies, bosses, maps, upgrades, …)
   sim/       L2 deterministic simulation (ecs, systems, combat, spawn, ai, boss, stage, session, …)
-  services/  L3 clock and save (IndexedDB)
-  render/    L4 canvas shell (scene/), interim WebGL2 renderer (game/), feel harness (harness/)
-  ui/        L5 debug overlay only
-  app/       L6 entry (main.tsx) and dev-only labs (dev/)
+  services/  L3 clock, input and save (IndexedDB)
+  render/    L4 three.js run renderer and canvas shell (scene/), feel harness (harness/)
+  ui/        L5 HUD, level-up overlay, results screen, dev debug overlay
+  app/       L6 entry (main.tsx), the run driver (run/) and dev-only labs (dev/)
 tests/       architecture, unit, headless, determinism, save, browser, fixtures, harness
 tools/       feel-lab.mjs (the `pnpm feel` launcher)
 docs/        STATUS.md, design/, the init brief

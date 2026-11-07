@@ -80,10 +80,9 @@
  * **Lane-D tick, stated plainly.** The design says a lane-D event "carries no
  * `tick`" (`05`, `02` §8.1.1 "there is no tick to correlate it
  * with", §8.2) while the `GameEvent<K>` envelope (`core/events`)
- * structurally requires a `tick: number` on every kind. The tree's own
- * sentinel for "no valid tick" is `-1` (`sim/snapshot/publish-render-snapshot`,
- * `render/game/renderer`), so the constructed value carries
- * `-1`: the PAYLOAD remains exactly `{ runId, essenceAdded, newBalance }`
+ * structurally requires a `tick: number` on every kind. The sentinel for
+ * "no valid tick" is `-1` (`LANE_D_NO_TICK`, below), so the constructed value
+ * carries `-1`: the PAYLOAD remains exactly `{ runId, essenceAdded, newBalance }`
  * (`core/events/index.ts`) with nothing added, and no code may order or
  * hash by that field (`02`). Retyping
  * `GameEvent` for lane D is `core/events`' owner's call, not this layer's.

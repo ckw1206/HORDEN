@@ -51,7 +51,7 @@ There is **exactly one WebGL canvas and exactly one frame loop.** The canvas is 
 | Lights, fog, tone mapping from `LightingDef` (`07` §2.4) | React (`render/scene`) | Rebuilt on region transition |
 | Ground, boundary walls, obstacle meshes, decoration `InstancedMesh`es | React builds the *skeleton* — the set of mesh-kind singletons — from the loaded region GLB | Rebuilt on region transition |
 | One `InstancedMesh` **handle** per mesh-kind (enemy/player/projectile/orb/particle/damage-number) | React creates the object + allocates its instance buffers **once** (`render/actors`, `render/effects`) | Created at run start; capacity from `13` §5.5 |
-| Camera rig hierarchy (`CameraRig` → `PitchNode` → `Camera`) | React (`render/camera`) | Mounted once per run |
+| Camera rig hierarchy (`CameraRig` → `PitchNode` → `Camera`) | React (`render/scene/camera-rig.ts`) | Mounted once per run |
 | Instance matrices, per-instance colour/tint, particle attributes, sprite positions, decal transforms, shake offsets | **Imperative render driver** (a plain function bound in `src/app/run/` _(planned)_), mutating refs directly | Every frame, zero React re-renders |
 | Any React state change during a run | **Forbidden** (AGENTS §4, `02` §1.2) | — |
 
@@ -69,7 +69,7 @@ The run scene has exactly three top-level children under the scene root (an R3F 
 2. **`ActorsRoot`** — the `InstancedMesh` set for dynamic entities (player, enemies, elites, bosses, projectiles, orbs, summons). One `InstancedMesh` per mesh-kind (§3), all driven by the instance data bridge (§4).
 3. **`EffectsRoot`** — VFX particle systems, telegraph decals, damage-number sprites, and the post-processing pass. All fill-rate-limited and tiered (§6, §7, §8).
 
-The camera rig (`render/camera`) and the shake controller (`render/shake`) sit outside `WorldRoot` (they transform the camera, not the world), and the audio graph (`services/audio`) is entirely outside the scene graph.
+The camera rig (`render/scene/camera-rig.ts`) and the shake controller (`render/shake`, not built) sit outside `WorldRoot` (they transform the camera, not the world), and the audio graph (`services/audio`) is entirely outside the scene graph.
 
 ### 2.5 Render modules (placement)
 
@@ -183,7 +183,9 @@ The camera-frustum cull and the distance cull (`PERF_RENDER_DISTANCE_M`, `13` §
 
 ## 5. Camera rig
 
-The camera is entirely L4 (`render/camera`), reads only the read-only snapshot, and **never writes sim state** (`01` §4 preamble; R-4.7). All numeric constants below are **cited** from the rulebook's camera-constants table (`01` §R-4.1–R-4.6) and are not restated with values here.
+The camera is entirely L4 (`render/scene/camera-rig.ts`), reads only the read-only snapshot, and **never writes sim state** (`01` §4 preamble; R-4.7). All numeric constants below are **cited** from the rulebook's camera-constants table (`01` §R-4.1–R-4.6) and are not restated with values here.
+
+**Built so far:** `src/render/scene/camera-rig.ts` holds the follow spring, the yaw/pitch smoothing and the pitch clamp as pure maths, and `create-run-renderer.ts` places the three.js camera from its pose. The `PitchNode`/`Camera` object hierarchy below is the design's shape, not the code's: the code computes one eye position and a look-at point. Collision push-in (§5.4), lock-on and boss framing (§5.5) and screen shake (§5.6) are not built. The default pitch before the first input frame is `DEFAULT_CAMERA_PITCH_RAD` (`src/core/contracts/camera.ts`), shared with `services/input` so the camera does not jump on the first sample; it has no rule ID and is the owner's to confirm.
 
 ### 5.1 Rig hierarchy
 
@@ -205,13 +207,13 @@ The pivot tracks `playerPos + (0, CAM_HEIGHT_M, 0)` with **exponential smoothing
 
 - **Pitch clamp:** elevation is clamped to `[CAM_PITCH_MIN_RAD, CAM_PITCH_MAX_RAD]` (R-4.2). Yaw is unclamped.
 - **Sensitivity:** mouse sensitivity is the player setting `camSensitivity ∈ [0.1, 5.0]`, default 1.0 (R-4.2); it scales the yaw/pitch *deltas* and never the clamp or distance constants.
-- **Input path (this is the one place render and sim meet, and it is one-directional):** the pointer's raw deltas are captured by `services/input` (L3, R-14.6). The **yaw/pitch accumulator lives in `services/input`**, which owns sensitivity, the pitch clamp (R-4.2), and any yaw bias the player's own input selection applies, and publishes `InputFrame.aimYaw`/`aimPitch` each frame (R-14.7). `render/camera` **reads** those values to orient the rig and never writes the sim. **Render contributes nothing to `aimYaw`.** Anything render-derived inside `InputFrame.aimYaw` would become a gameplay aim term through R-14.7, and R-14.8's guarantee — the same `InputFrame` sequence plus `runSeed` produces the same state hash — would stop holding, because the render camera is driven by real elapsed frame time, not by the fixed tick. Lock-on needs no such push: the **sim owns target selection and publishes its result**, and the camera reads that handle (§5.5).
+- **Input path (this is the one place render and sim meet, and it is one-directional):** the pointer's raw deltas are captured by `services/input` (L3, R-14.6). The **yaw/pitch accumulator lives in `services/input`**, which owns sensitivity, the pitch clamp (R-4.2), and any yaw bias the player's own input selection applies, and publishes `InputFrame.aimYaw`/`aimPitch` each frame (R-14.7). `render/scene/camera-rig.ts` **reads** those values to orient the rig and never writes the sim. **Render contributes nothing to `aimYaw`.** Anything render-derived inside `InputFrame.aimYaw` would become a gameplay aim term through R-14.7, and R-14.8's guarantee — the same `InputFrame` sequence plus `runSeed` produces the same state hash — would stop holding, because the render camera is driven by real elapsed frame time, not by the fixed tick. Lock-on needs no such push: the **sim owns target selection and publishes its result**, and the camera reads that handle (§5.5).
 
 ### 5.4 Collision push-in
 
 R-4.3 fixes the mechanism: each frame, a sphere-cast from the pivot toward the desired camera position at radius `CAM_PROBE_RADIUS_M`; if blocked, the camera is placed at the first-hit distance minus `CAM_COLLISION_PAD_M`, floored at `CAM_MIN_DISTANCE_M`. Push-in is **instant**; push-out returns to `CAM_DISTANCE_M` smoothed over `CAM_PUSHOUT_SMOOTH_S`.
 
-**What it queries (and how it stays in budget):** the sphere-cast is against the **region's static geometry only** — the same AABB set the sim builds from the JSON layout (`07` §3.2). Render does not own a physics world; it reads the static AABB list once at region load and runs a **custom ray-vs-AABB sweep** over it in the render driver (`render/camera`), sized by the obstacle budget of `07` §5.6 (8–18 blocking obstacles + 4–10 step AABBs + walls — a few dozen AABBs). A linear sweep over ~40 AABBs once per frame is well inside `PERF_RENDER_SUBMIT_BUDGET_MS` (`13` §2.1) and needs no spatial structure. It must **not** query the sim's dynamic grid (`03` §6, Collision — "Broad phase") — enemies do not push the camera, which matches R-4.3's "blocked" being about geometry, not creatures. The static AABB list is a read-only presentation copy; the authoritative collider set remains the sim's (`07` §3.2 "no collider data originates in the GLB").
+**What it queries (and how it stays in budget):** the sphere-cast is against the **region's static geometry only** — the same AABB set the sim builds from the JSON layout (`07` §3.2). Render does not own a physics world; it reads the static AABB list once at region load and runs a **custom ray-vs-AABB sweep** over it in the render driver (not built), sized by the obstacle budget of `07` §5.6 (8–18 blocking obstacles + 4–10 step AABBs + walls — a few dozen AABBs). A linear sweep over ~40 AABBs once per frame is well inside `PERF_RENDER_SUBMIT_BUDGET_MS` (`13` §2.1) and needs no spatial structure. It must **not** query the sim's dynamic grid (`03` §6, Collision — "Broad phase") — enemies do not push the camera, which matches R-4.3's "blocked" being about geometry, not creatures. The static AABB list is a read-only presentation copy; the authoritative collider set remains the sim's (`07` §3.2 "no collider data originates in the GLB").
 
 ### 5.5 Lock-on and boss framing
 
@@ -985,13 +987,13 @@ Each in-scope `R-` ID mapped to the section implementing it and the owning modul
 | R-2.6 (hazard kinds `lava`/`spikes`) | §3.1, §8.2 | `render/telegraphs`, `render/scene` (hazard decals via `hazardVfxIds`) |
 | R-2.7 (shapes per entity class) | §3.1, §3.4, §11.9 | `render/actors` (proxy sizing), `services/assets` (fallback primitive) |
 | R-2.12 (render interpolation) | §4.2, §4.3 | `render/snapshot`, `render/actors` |
-| R-4.1 (follow rig constants) | §5.1, §5.2 | `render/camera` |
-| R-4.2 (pitch clamp / sensitivity) | §5.3 | `render/camera`, `services/input` |
-| R-4.3 (camera collision push-in) | §5.4 | `render/camera` |
-| R-4.4 (lock-on) | §5.5 | `render/camera` |
+| R-4.1 (follow rig constants) | §5.1, §5.2 | `render/scene/camera-rig.ts` |
+| R-4.2 (pitch clamp / sensitivity) | §5.3 | `render/scene/camera-rig.ts`, `services/input` |
+| R-4.3 (camera collision push-in) | §5.4 | `render/scene/camera-rig.ts` |
+| R-4.4 (lock-on) | §5.5 | `render/scene/camera-rig.ts` |
 | R-4.5 (shake budget) | §5.6 | `render/shake` |
-| R-4.6 (boss framing) | §5.5 | `render/camera` |
-| R-4.7 (camera never drives damage) | §1, §5.3 | `render/camera`, `services/input` |
+| R-4.6 (boss framing) | §5.5 | `render/scene/camera-rig.ts` |
+| R-4.7 (camera never drives damage) | §1, §5.3 | `render/scene/camera-rig.ts`, `services/input` |
 | R-5.8 / R-5.10 (projectile visuals) | §3.1 | `render/actors` |
 | R-7.6 (`DYING` window → death visual) | §6.6 | `render/effects` |
 | R-9.2 (orb visuals) | §3.1 | `render/actors` |
@@ -1003,12 +1005,12 @@ Each in-scope `R-` ID mapped to the section implementing it and the owning modul
 | R-12.5 (phase-transition VFX) | §6.4, §8.2 | `render/effects` |
 | R-12.6 (telegraph windows) | §8.1, §8.2, §8.3 | `render/telegraphs` |
 | R-12.7 (enrage windup scaling) | §8.1 | `render/telegraphs` (reads `windupTicks`) |
-| R-12.9 (boss intro / framing gate) | §5.5 | `render/camera` |
+| R-12.9 (boss intro / framing gate) | §5.5 | `render/scene/camera-rig.ts` |
 | R-13.4 (portal visuals) | §3.1, §6.4 | `render/actors`, `render/effects` |
 | R-14.6 (input frame) | §5.3 | `services/input` |
 | R-14.7 (aim derivation from camera yaw) | §5.3 | `services/input` (owns `aimYaw`; nothing render-derived enters it) |
 | R-14.8 (determinism of control) | §5.3 | `services/input`, `sim/snapshot` (`lockOnHandle` is sim-authored, never render-authored) |
-| R-14.11 (`reduceMotion`) | §5.5, §5.6 | `render/camera`, `render/shake` |
+| R-14.11 (`reduceMotion`) | §5.5, §5.6 | `render/scene/camera-rig.ts`, `render/shake` |
 | R-16.1 (`STREAM_COSMETIC` cosmetic-only) | §9.5, §12.3 | `render/effects`, `render/audio` (jitter draws) |
 | R-18.16 (missing asset never alters sim) | §11.8, §11.9 | `services/assets`, `render/actors` |
 | R-2.7 + R-11.2 (per-class collision shape) | §11.5.2 (intake silhouette check) | build tooling (`tools/assets`), `render/actors` (consumes) |
@@ -1041,8 +1043,8 @@ One line each; the minimal default used inline is marked `[DEFAULT]`. Nothing he
 1. **Render driver loop integration with R3F** (whether R3F is used at all is undecided, `DECISIONS.md` D-14). §2.1 chooses `<Canvas frameloop="never">` plus an explicit `gl.render()` from the render driver, so there is one loop. `[DEFAULT]` that choice. **Needs a decision** if R3F's `useFrame` with a `SimLoop`-stepped sim proves simpler to wire (the frame ordering must stay: step → snapshot → events → driver → render).
 2. **Vertex-animation bake specifics.** §3.3 specifies a vertex-animation texture with `PRES_ANIM_PHASE_BUCKETS = 4` for skeleton-animated archetypes past `PERF_INSTANCE_THRESHOLD`, but the exact bake format (per-vertex offset texture vs pose texture) and whether three.js `BatchedMesh` could carry per-instance animation instead is unproven. `[DEFAULT]` the vertex-animation-texture bake. **Needs a decision** at the first archetype that must render >24 animated instances.
 3. **Exact `PRES_*` values.** §3.3 (`PRES_MESH_VARIANTS_MAX`, `PRES_ANIM_PHASE_BUCKETS`), §4.2 (`PRES_SPAWN_FADE_S`), §7.2 (`PRES_DMG_NUM_AGGREGATE_S`), §7.3 (`PRES_HIT_FLASH_S`), §9.4 (`PRES_MUSIC_XFADE_S`, `PRES_MUSIC_PAUSE_GAIN`), §9.5 (`PRES_SFX_RATE_PER_CATEGORY`), §3.1 (`PRES_ORB_CULL_M`), §11.5.2 (`PRES_IMPORT_SCALE_TOLERANCE`, `PRES_IMPORT_TRI_WARN_RATIO`) are this doc's tunables with proposed defaults. `[DEFAULT]` the values printed inline. **Needs a decision** at first playtest tuning; none is a rulebook number. The two §11.5.2 values are *intake* tunables, not runtime ones — changing them changes what the build accepts, never what the game does.
-4. **The lock-on aim seam.** `render/camera` never pushes a lock-on yaw bias into `services/input`: a render-derived value inside `InputFrame.aimYaw` would become gameplay aim through R-14.7 and be hashed by R-14.8, a determinism defect. The yaw/pitch accumulator stays in `services/input` and render reads it. **Needs a decision only** if playtest shows the lock-on *camera* reads oddly, which is a camera-only tuning question.
-5. **Lock-on target handle in the snapshot.** The sim publishes `lockOnHandle` (`EntityHandle | null`, the packed handle of R-16.7) beside `player` in `RenderSnapshot` (`02` §9.1 owns the field and `02` §9.3 states render never writes sim state). It is the sim's own R-4.4 selection (`13` §4.4's `queryNearest`, R-5.6's tie-break), publish-only, read by `render/camera` (§5.5) and nothing else. Render selects no target itself.
+4. **The lock-on aim seam.** `render/scene/camera-rig.ts` never pushes a lock-on yaw bias into `services/input`: a render-derived value inside `InputFrame.aimYaw` would become gameplay aim through R-14.7 and be hashed by R-14.8, a determinism defect. The yaw/pitch accumulator stays in `services/input` and render reads it. **Needs a decision only** if playtest shows the lock-on *camera* reads oddly, which is a camera-only tuning question.
+5. **Lock-on target handle in the snapshot.** The sim publishes `lockOnHandle` (`EntityHandle | null`, the packed handle of R-16.7) beside `player` in `RenderSnapshot` (`02` §9.1 owns the field and `02` §9.3 states render never writes sim state). It is the sim's own R-4.4 selection (`13` §4.4's `queryNearest`, R-5.6's tie-break), publish-only, read by `render/scene/camera-rig.ts` (§5.5) and nothing else. Render selects no target itself.
 6. **Region-transition visual sequence.** §11.8 prefetches the next region and `RegionTransitionStarted` begins a fade/crossfade, but the exact transition visual (fade-to-black duration, whether the player sees a load bar) overlaps `08-ui-ux.md`'s transition screen. `[DEFAULT]` a `fx_region_fade` with the screen handled by `08`. **Needs a decision** jointly with `08`.
 7. **Post-processing scope.** §10.5 and §12.1 restrict post-processing to the bloom/vignette the `13` §9.2 tiers name. `[DEFAULT]` bloom + vignette only. **Needs a decision** if a legibility need (e.g. an outline pass for silhouettes at distance) arises; any addition must be a presentation-only pass that fits the `13` §2.1 GPU budget and be approved as a `13` tier change.
 8. **Audio asset format specifics.** §11.1 uses `.ogg`; whether to add a second codec for Safari coverage (`.m4a`) is open. `[DEFAULT]` `.ogg` with a browser-feature check that drops audio rather than the run if unsupported. **Needs a decision** before the first non-developer build.
