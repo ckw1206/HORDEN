@@ -9,9 +9,10 @@ import {
   POOL_ORB_CAPACITY,
   PROJECTILE_INSTANCE_CAPACITY,
 } from "@/render/scene";
+import { SKIP_ESSENCE } from "@/sim/progression";
 import { assertNoErrors, collectErrors } from "./m0-canvas.assert";
 import { beginRun, beginRunFromMainMenu, openMainMenu } from "./p2-flow";
-import { calibrateAxes, fleeUntil, type KeyAxes } from "./p15-bot";
+import { calibrateAxes, fleeUntil, someDemonMoved, type DriveTally, type KeyAxes } from "./p15-bot";
 import { installProbe, kindsDrawn, readPositions, readProbe } from "./p15-probe";
 import { decodePngStats } from "./png-decode";
 
@@ -204,14 +205,18 @@ async function setHidden(page: Page, hidden: boolean): Promise<void> {
 
 /**
  * Pause the run the way a hidden page does (`R-14.5`). A choice overlay that opened in the
- * meantime is answered with Skip first: only a live phase (`RUN_ACTIVE`/`BOSS_INTRO`) pauses
- * when the page hides, so hiding over an open offer shows no pause menu.
+ * meantime is answered first, and answered until none is open: only a live phase
+ * (`RUN_ACTIVE`/`BOSS_INTRO`) pauses when the page hides, so hiding over an open offer shows
+ * no pause menu. Level-up offers are picked and round-end offers skipped, counted into the
+ * tally when one is given.
  */
-async function openPause(page: Page): Promise<void> {
+async function openPause(page: Page, tally?: DriveTally): Promise<void> {
   await expect
     .poll(
       async () => {
-        await skipOverlay(page);
+        while ((await page.getByTestId("level-up-overlay").count()) > 0) {
+          await answerOverlay(page, tally);
+        }
         await setHidden(page, true);
         const paused = (await page.getByTestId("pause-menu").count()) > 0;
         if (!paused) await setHidden(page, false);
@@ -230,31 +235,73 @@ async function menuEssence(page: Page): Promise<number> {
   return Number(match[1]);
 }
 
-/** Skip any open choice overlay once. */
+/** Skip any open choice overlay once (`R-9.10`). */
 async function skipOverlay(page: Page): Promise<void> {
-  if (await page.getByTestId("level-up-skip").isVisible()) {
+  const skip = page.getByTestId("level-up-skip");
+  if (await skip.isVisible()) await skip.click();
+}
+
+/**
+ * Answer any open choice overlay the way this gate plays the run: pick the first card of a
+ * level-up offer (`R-9.10`) and Skip a round-end offer (`R-19.10`); with a tally, record the
+ * answer. A level-up offer is never skipped on the save run's way somewhere else: the level
+ * threshold can cross while the pause menu or the settings screen is being reached, and the
+ * gate proves that offer was picked, so the surface that meets it must pick it too.
+ */
+async function answerOverlay(page: Page, tally?: DriveTally): Promise<void> {
+  const overlay = page.getByTestId("level-up-overlay");
+  if ((await overlay.count()) === 0) return;
+  const source = await overlay.getAttribute("data-source");
+  if (source === "level") {
+    await page.getByTestId("level-up-card-0").click();
+    if (tally !== undefined) tally.levelPicked += 1;
+  } else {
     await page.getByTestId("level-up-skip").click();
+    if (tally !== undefined) tally.roundSkipped += 1;
   }
 }
 
-/** Run away from the demons, kiting, until the player has reached `level`. */
+/** The HUD's level figure (`R-9.6`). */
+async function hudLevel(page: Page): Promise<number> {
+  return Number(((await page.getByTestId("hud-level").textContent()) ?? "").replace(/\D+/g, ""));
+}
+
+/**
+ * How long `done` must hold before {@link playUntilLevel} ends its drive. The level rises the
+ * instant the XP threshold crosses (`R-9.6`) while the offer screen opens only after the
+ * grace ticks elapse (`R-9.8`), so exiting on the first true `done` could hand the run back
+ * with the drive's own level-up offer about to open, unanswered.
+ */
+const OFFER_SETTLE_MS = 300;
+
+/**
+ * Run away from the demons, kiting, until the HUD level has risen past where the drive
+ * started and no choice offer is left open: every level-up offer is answered by picking a
+ * card (`R-9.10`) and every round-end offer by Skip (`R-19.10`), counted into `tally` as the
+ * bot clicks them.
+ */
 async function playUntilLevel(
   page: Page,
   axes: KeyAxes,
   level: number,
   what: string,
+  tally: DriveTally,
 ): Promise<void> {
-  const levelNow = async (): Promise<number> =>
-    Number(((await page.getByTestId("hud-level").textContent()) ?? "").replace(/\D+/g, ""));
   await fleeUntil(page, {
     axes,
     read: read(page),
-    done: async () => (await levelNow()) >= level,
-    // The bot earns XP only in kills by its auto-firing abilities, and a flee at the
-    // default 14 m threat radius holds the chasing pack along the 16 m ability-reach edge:
-    // measured drives crawled to 12/13 XP and then droughted for minutes at full HP. A
-    // 8 m radius keeps the pursuers inside the reach so kills — and XP — keep paying out;
-    // the budget still bounds the drive.
+    // The level figure alone cannot be the goal: an offer queued by the crossing still has
+    // to be answered, so the drive also waits for the offer screen to be gone and holds that
+    // for {@link OFFER_SETTLE_MS} (grace: `R-9.8`).
+    done: async () =>
+      (await hudLevel(page)) >= level && (await page.getByTestId("level-up-overlay").count()) === 0,
+    stableDoneMs: OFFER_SETTLE_MS,
+    tally,
+    // XP pays out only on kills by the auto-firing abilities (`R-9.3`), and the threshold
+    // grows with the level (`R-9.5`). At the bot's default threat radius a full-speed flee
+    // holds the chasing pack along the auto-ability's reach edge, where kills barely pay out;
+    // this smaller radius keeps the pursuers inside the reach so kills — and XP — keep
+    // landing. The budget still bounds the drive.
     budgetMs: 300_000,
     what,
     halfExtentM: ARENA_HALF_EXTENT_M,
@@ -282,9 +329,12 @@ async function expectRunningAgain(page: Page): Promise<void> {
     .toBeGreaterThan(before);
 }
 
-/** Pause, Exit, confirm; resolves on the results screen once its reveal has finished. */
-async function abandonRun(page: Page): Promise<void> {
-  await openPause(page);
+/**
+ * Pause, Exit, confirm; resolves on the results screen once its reveal has finished. With a
+ * tally it is passed down to {@link openPause}, so an offer answered on the way out is counted.
+ */
+async function abandonRun(page: Page, tally?: DriveTally): Promise<void> {
+  await openPause(page, tally);
   await page.getByTestId("pause-exit").click();
   await expect(page.getByTestId("pause-confirm")).toBeVisible();
   await page.getByTestId("pause-confirm-yes").click();
@@ -439,15 +489,10 @@ test.describe("[P2] menus, kinematics, saving and bosses on the production build
     await page.waitForTimeout(1_500);
     const huntAfter = await read(page)();
     expect(huntBefore.enemies.length, "demons spawn into the run").toBeGreaterThan(0);
-    let hunters = 0;
-    for (let i = 0; i < Math.min(huntBefore.enemies.length, huntAfter.enemies.length); i += 1) {
-      const a = huntBefore.enemies[i];
-      const b = huntAfter.enemies[i];
-      if (a !== undefined && b !== undefined && Math.hypot(b.x - a.x, b.z - a.z) > 0.2) {
-        hunters += 1;
-      }
-    }
-    expect(hunters, "demons chase a standing player: the pack moves").toBeGreaterThan(0);
+    expect(
+      someDemonMoved(huntBefore.enemies, huntAfter.enemies),
+      "demons chase a standing player: some drawn demon moves",
+    ).toBe(true);
 
     // Vacuity: a paused page ignores the same keys, so the readers report nothing.
     await setHidden(page, true);
@@ -534,9 +579,16 @@ test.describe("[P2] menus, kinematics, saving and bosses on the production build
     await page.locator("[data-game-host]").focus();
     await expect.poll(async () => (await playerMatrix(page)) !== null).toBe(true);
     const axes = await calibrateAxes(page, read(page));
+    // Every choice overlay answered in this run is counted, whichever surface clicks it: a
+    // pick applies an upgrade (`R-9.10`), a skip banks skip Essence (`R-9.10`, `R-19.10`),
+    // and only skips appear in the results-screen ledger (`R-15.4`), reconciled against these
+    // figures below. The bot's own drive is counted apart from the surfaces this spec drives
+    // between drives, so the drive's pick cannot be credited to another clicker.
+    const drive: DriveTally = { levelPicked: 0, levelSkipped: 0, roundSkipped: 0 };
+    const surface: DriveTally = { levelPicked: 0, levelSkipped: 0, roundSkipped: 0 };
 
     // (c) Pause -> Settings: sensitivity persists; unbuilt controls are disabled and labelled.
-    await openPause(page);
+    await openPause(page, surface);
     await shot(page, "P2-pause.png");
     for (const id of ["build-inspector", "run-statistics"]) {
       const panel = page.getByTestId(`pause-${id}`);
@@ -564,15 +616,30 @@ test.describe("[P2] menus, kinematics, saving and bosses on the production build
     await page.getByTestId("pause-resume").click();
     await expect(page.getByTestId("pause-menu")).toHaveCount(0);
 
-    // Earn Essence: play until a kill has paid out XP and the player has levelled, picking
-    // the first card of each level-up offer on the way (a round-end offer is skipped).
-    await playUntilLevel(page, axes, 2, "reaching level 2");
-    await skipOverlay(page);
+    // Earn Essence: play one level past where the drive starts (`R-9.6`) — a threshold may
+    // already have crossed and been answered on the way here — with every level-up offer
+    // answered by picking a card (`R-9.10`) and every round-end offer by Skip (`R-19.10`).
+    const driveGoal = (await hudLevel(page)) + 1;
+    await playUntilLevel(page, axes, driveGoal, `reaching level ${driveGoal}`, drive);
+    // The goal crossed after the drive began, so the drive itself met that offer: its own
+    // clicks must show a card. A level-up pick banks no skip Essence (`R-9.10`); a bot that
+    // skipped instead would show it in the skip total and unbalance the ledger below.
+    expect(drive.levelPicked, "the bot's drive clicked a card in a level-up offer").toBeGreaterThan(
+      0,
+    );
+    expect(
+      drive.levelSkipped + surface.levelSkipped,
+      "no level-up offer in this run was skipped",
+    ).toBe(0);
+    // Settle any late-offered choice the finished drive cannot answer: answer until none is open.
+    while ((await page.getByTestId("level-up-overlay").count()) > 0) {
+      await answerOverlay(page, surface);
+    }
     await expect(page.getByTestId("level-up-overlay"), "the pick closed the offer").toHaveCount(0);
     await expectRunningAgain(page);
 
     // (d) Pause -> Exit (confirm) -> results (abandoned) -> Keep progress.
-    await abandonRun(page);
+    await abandonRun(page, surface);
     await expect(page.getByTestId("results-screen")).toHaveAttribute("data-outcome", "abandoned");
     await expect(page.getByTestId("results-headline")).not.toHaveText("");
     await expect(page.getByTestId("results-stats")).toBeVisible();
@@ -582,6 +649,22 @@ test.describe("[P2] menus, kinematics, saving and bosses on the production build
       earned,
       "the abandoned run earned Essence, so a zero balance cannot pass",
     ).toBeGreaterThan(0);
+    // The results ledger (`R-15.4`) lists the run's Skip Essence (`R-9.10`) in its own row,
+    // and it must hold exactly the skips counted at the DOM above, by the bot's drive and by
+    // this spec's surfaces together. Every level-up offer was picked, so only round-up skips
+    // may appear: a surface that skipped a level-up instead of picking would bank Essence no
+    // tally accounts for, and any other skew between the row and the counted clicks breaks
+    // the same figure. With no skips at all the row is absent.
+    const skipRow = page.getByTestId("results-essence-skip");
+    let bankedSkip = 0;
+    if ((await skipRow.count()) > 0) {
+      const match = /(\d+)\s*$/.exec(((await skipRow.textContent()) ?? "").trim());
+      bankedSkip = match === null ? Number.NaN : Number(match[1]);
+    }
+    expect(
+      bankedSkip,
+      "the skip Essence on the results ledger is exactly the round-up skips of the run",
+    ).toBe((drive.roundSkipped + surface.roundSkipped) * SKIP_ESSENCE);
     await expect(page.getByTestId("results-unbanked")).toBeVisible();
     await shot(page, "P2-results.png");
     const savedBefore = await profileRecord(page);
@@ -625,8 +708,21 @@ test.describe("[P2] menus, kinematics, saving and bosses on the production build
     await page.locator("[data-game-host]").focus();
     await expect.poll(async () => (await playerMatrix(page)) !== null).toBe(true);
     const axesB = await calibrateAxes(page, read(page));
-    await playUntilLevel(page, axesB, 2, "reaching level 2 in the second run");
-    await skipOverlay(page);
+    const driveGoalB = (await hudLevel(page)) + 1;
+    await playUntilLevel(
+      page,
+      axesB,
+      driveGoalB,
+      `reaching level ${driveGoalB} in the second run`,
+      {
+        levelPicked: 0,
+        levelSkipped: 0,
+        roundSkipped: 0,
+      },
+    );
+    while ((await page.getByTestId("level-up-overlay").count()) > 0) {
+      await answerOverlay(page);
+    }
     await abandonRun(page);
     const earnedB = await resultsEssence(page);
     expect(

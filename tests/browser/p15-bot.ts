@@ -164,6 +164,21 @@ export async function calibrateAxes(page: Page, read: ReadPositions): Promise<Ke
 /** How often the keys are re-chosen, ms. */
 export const STEER_MS = 120;
 
+/**
+ * How {@link fleeUntil} answered the run's choice overlays, counted from the buttons the bot
+ * clicks on the offer screen: a gate reconciles these figures against the run's Essence ledger
+ * on the results screen (`R-15.4`), where a pick and a skip differ by the skip-sourced row
+ * (`R-9.10`).
+ */
+export interface DriveTally {
+  /** Level-up offers answered by clicking a card — the upgrade applies (`R-9.10`). */
+  levelPicked: number;
+  /** Level-up offers answered by Skip — each banks skip Essence (`R-9.10`). */
+  levelSkipped: number;
+  /** Round-end offers answered by Skip — each banks skip Essence (`R-9.10`, `R-19.10`). */
+  roundSkipped: number;
+}
+
 /** What {@link fleeUntil} needs. */
 export interface FleeOptions {
   readonly axes: KeyAxes;
@@ -181,11 +196,26 @@ export interface FleeOptions {
    */
   readonly skipOverlays: false | "level" | "any";
   /**
-   * How to answer an XP level-up overlay: Skip (the default), or pick the first card, so a
-   * gate can watch a real selection commit and the run phase resume. Round-end overlays are
-   * still answered by Skip.
+   * How to answer a level-up offer: Skip (the default), or click its first card, which applies
+   * the upgrade and returns the phase to `RUN_ACTIVE` (`R-9.10`, `R-1.14`). A skip banks the
+   * skip-sourced Essence into the run's ledger, which the results screen lists; a pick banks
+   * none there (`R-9.10`). Round-end offers are answered by Skip either way (`R-19.10`).
    */
   readonly answerLevelWith?: "skip" | "pick";
+  /**
+   * Count the overlay answers into this tally as the drive clicks them, so a gate can compare
+   * the drive against the run's Essence ledger afterwards (`R-15.4`). Absent: no counting, and
+   * the clicks are unchanged.
+   */
+  readonly tally?: DriveTally;
+  /**
+   * End the drive only once `done` has held continuously for this many ms (default 0: the
+   * first `done` ends it). A level-up raises the level the instant the XP threshold crosses
+   * (`R-9.6`) but its offer screen opens only after the grace ticks elapse (`R-9.8`), so a
+   * `done` that also watches the open offer can read true moments before that screen appears;
+   * holding `done` keeps the bot on the drive to answer it.
+   */
+  readonly stableDoneMs?: number;
   /**
    * Kite instead of only fleeing ({@link kiteVector}): with nothing inside the threat radius
    * the player stages on the `KeyS` side of the nearest demon and walks toward it, which wakes
@@ -214,9 +244,16 @@ export async function fleeUntil(page: Page, options: FleeOptions): Promise<void>
     for (const key of held) await page.keyboard.up(key);
     held.clear();
   };
+  let doneSince: number | null = null;
   try {
     while (Date.now() - started < options.budgetMs) {
-      if (await options.done()) return;
+      const now = Date.now();
+      if (await options.done()) {
+        if (doneSince === null) doneSince = now;
+        if (now - doneSince >= (options.stableDoneMs ?? 0)) return;
+      } else {
+        doneSince = null;
+      }
       if ((await page.getByTestId("results-screen").count()) > 0) {
         throw new Error(`${options.what}: the player died first`);
       }
@@ -226,10 +263,15 @@ export async function fleeUntil(page: Page, options: FleeOptions): Promise<void>
         (options.skipOverlays === "any" || (await overlay.getAttribute("data-source")) === "level")
       ) {
         await release();
-        const pickLevel =
-          options.answerLevelWith === "pick" &&
-          (await overlay.getAttribute("data-source")) === "level";
-        await page.getByTestId(pickLevel ? "level-up-card-0" : "level-up-skip").click();
+        const source = await overlay.getAttribute("data-source");
+        const pickLevel = options.answerLevelWith === "pick" && source === "level";
+        const target = pickLevel ? "level-up-card-0" : "level-up-skip";
+        await page.getByTestId(target).click();
+        if (options.tally !== undefined) {
+          if (source !== "level") options.tally.roundSkipped += 1;
+          else if (target === "level-up-card-0") options.tally.levelPicked += 1;
+          else options.tally.levelSkipped += 1;
+        }
       }
       const { player, enemies } = await options.read();
       const radius = options.threatRadiusM ?? THREAT_RADIUS_M;
