@@ -64,7 +64,7 @@ export const stoneEruption: AbilityDef = {
   upgradeTrack: [
     { level: 2, baseDamageMult: 1.2, effectText: "Stone Eruption tick damage +20%." },
     { level: 3, radiusAdd: 0.75, effectText: "Radius +0.75 m." },
-    { level: 4, effectText: "Lingering field lasts 1 s longer." },
+    { level: 4, areaDurationAddS: 1.0, effectText: "Lingering field lasts 1 s longer." },
     { level: 5, baseDamageMult: 1.35, effectText: "Stone Eruption tick damage +35%." },
   ],
   levelMax: ABILITY_LEVEL_MAX,

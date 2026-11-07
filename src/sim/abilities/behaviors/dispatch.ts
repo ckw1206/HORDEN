@@ -33,6 +33,9 @@ import type { AbilityDefId } from "@/core/ids";
 import { NULL_HANDLE } from "@/core/ecs";
 import { createSpawnTemplate, type MutableProjectileSpawn } from "@/sim/combat/projectile-store";
 import type { FireAim } from "../targeting-side";
+import { createAbilityStats, type AbilityStats } from "../stats";
+import { createAreaFire, type AreaFire } from "./area";
+import type { Behavior } from "./behavior";
 import type { BehaviorRegistry } from "./registry";
 import { behaviorFactoryFor, createBehaviorRegistry } from "./registry";
 import type { ProjectileBehaviorContext, ProjectileEmission } from "./projectile";
@@ -68,6 +71,10 @@ export interface FireScratch {
   readonly context: ProjectileBehaviorContext;
   /** Reused muzzle/aim record, filled by `resolveFireAim` per fire. */
   readonly aim: FireAim;
+  /** Reused per-fire inputs for the area delivery kinds. */
+  readonly area: AreaFire;
+  /** Reused level-scaled numbers for the instance being fired (`04` §6.1). */
+  readonly stats: AbilityStats;
 }
 
 /**
@@ -79,9 +86,14 @@ export interface FireScratch {
  * the fixed-timestep path.
  */
 export function createFireScratch(defs: readonly AbilityDef[]): FireScratch {
+  // The fan is sized for the widest count any def reaches at its top level.
   let widest = 1;
   for (let i = 0; i < defs.length; i += 1) {
-    const count = defs[i]!.projectileCount;
+    const def = defs[i]!;
+    let count = def.projectileCount;
+    for (let t = 0; t < def.upgradeTrack.length; t += 1) {
+      count += def.upgradeTrack[t]!.projectileCountAdd ?? 0;
+    }
     if (count > widest) widest = count;
   }
   const spreadAngles = new Array<number>(widest).fill(0);
@@ -102,10 +114,14 @@ export function createFireScratch(defs: readonly AbilityDef[]): FireScratch {
     spawnTemplate,
   };
 
+  const area = createAreaFire();
+  const stats = createAbilityStats();
   const context: ProjectileBehaviorContext = {
     defId: "" as AbilityDefId,
     def: defs[0]!,
     emission,
+    stats,
+    area,
   };
 
   const aim: FireAim = {
@@ -117,7 +133,7 @@ export function createFireScratch(defs: readonly AbilityDef[]): FireScratch {
     homingTarget: null,
   };
 
-  return { spreadAngles, spawnTemplate, emission, context, aim };
+  return { spreadAngles, spawnTemplate, emission, context, aim, area, stats };
 }
 
 /** Per-world scratch, keyed weakly so two sims never share one (`02` §2.3). */
@@ -160,10 +176,20 @@ export function fireInstance(
   def: AbilityDef,
   scratch: FireScratch,
 ): number {
-  const factory = behaviorFactoryFor(PRODUCTION_REGISTRY, def.deliveryKind);
   // `def` is the only context field that varies per instance; `defId` on the base
   // context is fixed at construction because the behaviour reads the *record*
   // (`ctx.def`), and `AbilityDef.id` is the def's own id — one source, no copy.
   scratch.context.def = def;
-  return factory(scratch.context, instance as never).fire(instance as never);
+  // One behaviour per instance, built on its first fire and reused, so a cast
+  // allocates nothing after that.
+  let behavior = behaviorByInstance.get(instance);
+  if (behavior === undefined) {
+    const factory = behaviorFactoryFor(PRODUCTION_REGISTRY, def.deliveryKind);
+    behavior = factory(scratch.context, instance as never);
+    behaviorByInstance.set(instance, behavior);
+  }
+  return behavior.fire(instance as never);
 }
+
+/** The behaviour built for each ability instance; keyed weakly so it dies with the instance. */
+const behaviorByInstance = new WeakMap<object, Behavior>();

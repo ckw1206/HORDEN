@@ -1,0 +1,154 @@
+import { describe, expect, it } from "vitest";
+import { bulwarkTide, cinderBolt, pyreCataclysm, verdantMaw } from "@/content/abilities";
+import { INPUT_BUTTON, type InputFrame } from "@/core/input";
+import { secondsToTicks } from "@/core/time";
+import type { GameEvent } from "@/core/events";
+import { createUiProjection, publishUiProjection } from "@/sim";
+import { casterHandleFor, summonStoreFor } from "@/sim/abilities";
+import { statusStoreFor } from "@/sim/systems/status-effect-system";
+import {
+  damageEvents,
+  drive,
+  equip,
+  healthOf,
+  immortal,
+  newHarness,
+  spawnDummy,
+  DUMMY_HP,
+} from "./ability-harness";
+
+/**
+ * `R-5.15`/`R-5.17`: each creature's ultimate casts on the latched `ULTIMATE`
+ * rising edge, restarts its cooldown, and is blocked while on cooldown or frozen.
+ */
+
+/** A tape that presses the ultimate only on the listed ticks. */
+function pressAt(ticks: readonly number[]): { at(seq: number): InputFrame } {
+  return {
+    at: (tick) => {
+      const down = ticks.includes(tick) ? INPUT_BUTTON.ULTIMATE : 0;
+      return {
+        move: { x: 0, y: 0 },
+        aimYaw: 0,
+        aimPitch: 0,
+        buttons: down,
+        pressed: down,
+        seq: 0,
+      };
+    },
+  };
+}
+
+function used(events: readonly GameEvent[], id: string): number {
+  return events.filter(
+    (e) => e.kind === "UltimateUsed" && (e as unknown as { abilityId: string }).abilityId === id,
+  ).length;
+}
+
+describe("pyre_cataclysm — Emberling (R-5.15, R-5.12)", () => {
+  it("casts on its button: three Fire waves spaced multiHitIntervalS, each burning the unit", () => {
+    const h = newHarness();
+    const unit = spawnDummy(h.sim, 8, 0);
+    const { ultimate } = equip(h.sim, [cinderBolt], pyreCataclysm);
+    // Keep the starter from firing so only the ultimate damages: no unit in 16 m would be too far.
+    drive(h, 10, pressAt([5]));
+    const events = h.drainEvents();
+    expect(used(events, "pyre_cataclysm")).toBe(1);
+    expect(ultimate!.cooldownRemainingTicks).toBeGreaterThan(0);
+    drive(h, secondsToTicks(1.5), pressAt([]));
+    const all = events.concat(h.drainEvents());
+    const waves = damageEvents(all, unit).filter((e) => e.abilityId === "pyre_cataclysm");
+    expect(waves).toHaveLength(3);
+    for (const w of waves) expect(w.amount).toBe(40 * (1 + 0)); // pool: no modifiers, buff 0 early
+    expect(waves[1]!.tick - waves[0]!.tick).toBe(secondsToTicks(0.4));
+    expect(waves[2]!.tick - waves[1]!.tick).toBe(secondsToTicks(0.4));
+    expect(all.filter((e) => e.kind === "StatusApplied").length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("does not cast without the button, and not again while on cooldown (R-5.17)", () => {
+    const h = newHarness();
+    spawnDummy(h.sim, 8, 0);
+    equip(h.sim, [], pyreCataclysm);
+    h.step(20, pressAt([]));
+    expect(used(h.drainEvents(), "pyre_cataclysm")).toBe(0);
+    h.step(20, pressAt([21, 30, 40]));
+    expect(used(h.drainEvents(), "pyre_cataclysm")).toBe(1);
+  });
+
+  it("is ready again after ultimateCooldownS and the HUD projection says so (R-5.17)", () => {
+    const h = newHarness(4242, true);
+    spawnDummy(h.sim, 8, 0);
+    equip(h.sim, [], pyreCataclysm);
+    immortal(h.sim);
+    const hud = createUiProjection();
+    publishUiProjection(h.sim, hud);
+    expect(hud.ultimate.ready).toBe(true);
+    h.step(5, pressAt([2]));
+    publishUiProjection(h.sim, hud);
+    expect(hud.ultimate.ready).toBe(false);
+    expect(hud.ultimate.cooldownLeft).toBeGreaterThan(29);
+    h.drainEvents();
+    h.step(secondsToTicks(30), pressAt([]));
+    publishUiProjection(h.sim, hud);
+    expect(
+      `${hud.ultimate.ready} phase=${h.sim.world.run.phase} left=${hud.ultimate.cooldownLeft}`,
+    ).toBe("true phase=RUN_ACTIVE left=0");
+    h.step(3, pressAt([h.sim.world.tick + 1]));
+    expect(used(h.drainEvents(), "pyre_cataclysm")).toBe(1);
+  });
+
+  it("is blocked while the caster is frozen (R-5.15, R-8.6)", () => {
+    const h = newHarness();
+    equip(h.sim, [], pyreCataclysm);
+    h.step(2, pressAt([]));
+    const caster = casterHandleFor(h.sim)!;
+    statusStoreFor(h.sim.world).containerFor(caster).instances.push({
+      id: 99,
+      kind: "Freeze",
+      stacks: 1,
+      sourceHandle: null,
+      sourceDamage: 0,
+      element: "Water",
+      remainingTicks: 600,
+      nextTickAt: 1_000_000,
+      magnitude: 0,
+    });
+    h.drainEvents();
+    h.step(5, pressAt([h.sim.world.tick + 1, h.sim.world.tick + 2]));
+    expect(used(h.drainEvents(), "pyre_cataclysm")).toBe(0);
+  });
+});
+
+describe("bulwark_tide — Aquafin (R-5.15, R-8.x)", () => {
+  it("applies Slow to units inside the aura radius without dealing damage", () => {
+    const h = newHarness();
+    const inside = spawnDummy(h.sim, 3, 0);
+    const outside = spawnDummy(h.sim, 15, 0);
+    equip(h.sim, [], bulwarkTide);
+    h.step(10, pressAt([3]));
+    const events = h.drainEvents();
+    expect(used(events, "bulwark_tide")).toBe(1);
+    const slows = events.filter(
+      (e) =>
+        e.kind === "StatusApplied" &&
+        (e as unknown as { statusKind: string }).statusKind === "Slow",
+    );
+    const targets = slows.map((e) => (e as unknown as { targetHandle: number }).targetHandle);
+    expect(targets).toContain(inside);
+    expect(targets).not.toContain(outside);
+    expect(healthOf(h.sim, inside)).toBe(DUMMY_HP);
+  });
+});
+
+describe("verdant_maw — Thornback (R-5.16)", () => {
+  it("summons a guardian that lives summon.lifetimeS and then expires", () => {
+    const h = newHarness();
+    equip(h.sim, [], verdantMaw);
+    h.step(10, pressAt([3]));
+    expect(used(h.drainEvents(), "verdant_maw")).toBe(1);
+    const store = summonStoreFor(h.sim.world);
+    expect(store.liveCount()).toBe(1);
+    h.step(secondsToTicks(12) + 5, pressAt([]));
+    expect(store.liveCount()).toBe(0);
+  });
+});

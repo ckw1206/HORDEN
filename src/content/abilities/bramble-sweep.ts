@@ -63,7 +63,8 @@ export const brambleSweep: AbilityDef = {
   levelDescriptions: [],
   upgradeTrack: [
     { level: 2, baseDamageMult: 1.25, effectText: "Bramble Sweep damage +25%." },
-    { level: 4, effectText: "Wider arc." },
+    { level: 3, angleDegAdd: 15, effectText: "Wider arc." },
+    { level: 4, knockbackAdd: 2, effectText: "Knockback +2." },
     { level: 5, baseDamageMult: 1.4, effectText: "Bramble Sweep damage +40%." },
   ],
   levelMax: ABILITY_LEVEL_MAX,

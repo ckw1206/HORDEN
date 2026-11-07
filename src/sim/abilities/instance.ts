@@ -30,6 +30,7 @@
 import type { AbilityDef } from "@/content/abilities";
 import type { AbilityTrigger } from "@/content/keys";
 import { secondsToTicks } from "@/core/time";
+import { cadenceTicksAtLevel } from "./stats";
 
 /**
  * The seconds→ticks conversion for each trigger, as a **keyed table** rather than
@@ -118,10 +119,18 @@ export class AbilityInstance {
 
   /**
    * The ticks between fires for this instance's trigger (`R-5.3`, `R-5.15`).
-   * Fixed at creation; a level-up changes effective cadence through the
-   * modifier sum, not by rewriting this.
+   * Derived from the def's cadence and the track's cumulative
+   * `attackIntervalMult`/`cooldownMult` at the current level (`04` §6.1), from a
+   * table built once at creation so a level-up allocates nothing.
    */
-  readonly cadenceTicks: number;
+  get cadenceTicks(): number {
+    const table = this.#cadenceByLevel;
+    const at = this.#level - 1;
+    return table[at < 0 ? 0 : at >= table.length ? table.length - 1 : at]!;
+  }
+
+  /** Cadence ticks for levels `1..def.levelMax` (`04` §6.1). */
+  readonly #cadenceByLevel: number[];
 
   /**
    * `R-5.17` — ticks until this instance may fire again. `#`-private so nothing
@@ -148,7 +157,12 @@ export class AbilityInstance {
     this.slotIndex = slotIndex;
     this.trigger = def.trigger;
     this.firesAutomatically = FIRES_AUTOMATICALLY[def.trigger];
-    this.cadenceTicks = cadenceTicksFor(def);
+    const baseSeconds = CADENCE_SECONDS[def.trigger](def);
+    const levels = def.levelMax < 1 ? 1 : def.levelMax;
+    this.#cadenceByLevel = [];
+    for (let lv = 1; lv <= levels; lv += 1) {
+      this.#cadenceByLevel.push(cadenceTicksAtLevel(def, baseSeconds, lv));
+    }
     this.#levelMax = def.levelMax;
     this.#level = level;
     this.#evolved = false;

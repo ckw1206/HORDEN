@@ -57,7 +57,10 @@ import {
   lifetimeSecondsToTicks,
 } from "@/sim/combat/projectiles";
 import type { MutableProjectileSpawn, ProjectileStore } from "@/sim/combat/projectile-store";
+import type { AbilityDefId } from "@/core/ids";
+import type { AreaFire } from "./area";
 import type { AbilityInstance } from "../instance";
+import { createAbilityStats, fillAbilityStats, type AbilityStats } from "../stats";
 import type { Behavior, BehaviorContext, BehaviorFactory } from "./behavior";
 
 /**
@@ -179,7 +182,17 @@ export interface ProjectileBehaviorContext extends BehaviorContext {
    * tick" — an honest idle, distinct from a fabricated empty fire.
    */
   emission: ProjectileEmission | null;
+  /**
+   * The instance's level-scaled numbers (`04` §6.1), filled by the firing path
+   * before each fire. `null` means level 1 of the def.
+   */
+  stats?: AbilityStats | null;
+  /** The per-fire inputs the area delivery kinds read (`04` §4.1). */
+  area?: AreaFire | null;
 }
+
+/** Level-1 stats for a context that carries none; filled in place per fire. */
+const LEVEL_ONE_STATS: AbilityStats = createAbilityStats();
 
 /**
  * The `"projectile"` {@link BehaviorFactory} (`04` §4.2). Returns a behaviour
@@ -193,10 +206,6 @@ export const projectileBehaviorFactory: BehaviorFactory = (ctx: BehaviorContext)
   const def = pctx.def;
   const behaviorKey = MOTION_BEHAVIOR_KEY[def.motion];
   const lifetimeTicks = projectileLifetimeTicks(def);
-  // `R-5.10`: the emission count is the def's authored `projectileCount`; a
-  // declared count below 1 still emits exactly one projectile, never a fan of
-  // zero (the loader rejects such a record, `11` §5.2 — this trusts its input).
-  const count = def.projectileCount > 1 ? def.projectileCount : 1;
 
   return {
     /**
@@ -221,7 +230,8 @@ export const projectileBehaviorFactory: BehaviorFactory = (ctx: BehaviorContext)
     fire(instance: AbilityInstance): number {
       const emission = pctx.emission;
       if (emission === null) return 0;
-      emitFan(def, emission, behaviorKey, lifetimeTicks, count);
+      const stats = pctx.stats ?? fillAbilityStats(def, 1, LEVEL_ONE_STATS);
+      emitFan(def, stats, emission, behaviorKey, lifetimeTicks);
       return instance.cadenceTicks;
     },
 
@@ -250,11 +260,14 @@ export const projectileBehaviorFactory: BehaviorFactory = (ctx: BehaviorContext)
  */
 function emitFan(
   def: AbilityDef,
+  stats: AbilityStats,
   emission: ProjectileEmission,
   behaviorKey: BehaviorKey,
   lifetimeTicks: number,
-  count: number,
 ): void {
+  // `R-5.10`: the emission count is the level-scaled `projectileCount`; a
+  // declared count below 1 still emits exactly one projectile, never a fan of zero.
+  const count = stats.projectileCount > 1 ? stats.projectileCount : 1;
   const store = emission.store;
   const stream = emission.stream;
   // A scratch record that has not been bound to a world yet (no store, no RNG
@@ -286,16 +299,19 @@ function emitFan(
     template.velocity.z = Math.sin(angle) * speed;
     template.lifetimeTicks = lifetimeTicks;
     // `R-5.11`: pierce starts at the ability's authored `piercing`.
-    template.pierceRemaining = def.piercing;
+    template.pierceRemaining = stats.piercing;
     template.homingTarget = emission.homingTarget;
     template.ballistic = def.ballistic;
-    template.damage.baseDamage = def.baseDamage;
+    template.damage.baseDamage = stats.baseDamage;
     template.damage.element = def.element;
     template.damage.critEligible = def.critEligible;
     template.damage.bypassShield = false;
     // `R-11.14`/`R-18.4`: at the live cap the store drops the spawn and counts it.
     // That is the store's policy and this factory does not override it by
     // recycling the oldest projectile.
-    emission.store?.spawn(template);
+    const spawned = store.spawn(template);
+    // `R-5.14`: the record carries its ability so the hit resolves statuses and
+    // emits `DamageDealt` for it.
+    if (spawned !== null) spawned.abilityId = def.id as AbilityDefId;
   }
 }

@@ -52,14 +52,9 @@ function abilitiesTouchedBy(def: UpgradeDef): AbilityDef[] {
   return out;
 }
 
-/** Calling a table row throws the named gap error iff the kind is unshipped. */
+/** A table row is a real factory iff it is a function and the kind is listed implemented. */
 function rowThrows(kind: AbilityDef["deliveryKind"]): boolean {
-  try {
-    PRODUCTION_BEHAVIOR_TABLE[kind]({} as never, {} as never);
-    return false;
-  } catch (error) {
-    return /no behaviour implementation/.test(String(error));
-  }
+  return typeof PRODUCTION_BEHAVIOR_TABLE[kind] !== "function" || !deliveryKindIsImplemented(kind);
 }
 
 /** An ability fires iff its table row does not throw and its strategy resolves a target. */
@@ -90,10 +85,11 @@ function inputOf(
 }
 
 describe("offer pool excludes upgrades whose delivery kind is unimplemented (AGENTS.md §5, R-9.9)", () => {
-  it("the shipped catalogue has both fireable and unfireable ability upgrades (the filter is exercised)", () => {
+  it("every shipped ability upgrade is deliverable now that every delivery kind is implemented (the filter still reads the table)", () => {
     const blocked = UPGRADE_DEFS.filter((d) => !upgradeIsDeliverable(d));
-    expect(blocked.map((d) => d.id)).toContain("up_new_stone_eruption");
-    expect(blocked.map((d) => d.id)).toContain("up_evo_inferno_maelstrom");
+    expect(blocked.map((d) => d.id)).toEqual([]);
+    expect(upgradeIsDeliverable(BY_ID.get("up_new_stone_eruption")!)).toBe(true);
+    expect(upgradeIsDeliverable(BY_ID.get("up_evo_inferno_maelstrom")!)).toBe(true);
     expect(upgradeIsDeliverable(BY_ID.get("up_new_frost_shard")!)).toBe(true);
     expect(UPGRADE_DEFS.some((d) => d.category === "Attribute" && upgradeIsDeliverable(d))).toBe(
       true,
@@ -157,19 +153,19 @@ describe("offer pool excludes upgrades whose delivery kind is unimplemented (AGE
     }
   });
 
-  it("an unimplemented NewAbility is never in the pool, for both sources", () => {
+  it("the ground-zone NewAbility is offered, for both sources", () => {
     const slots = createStartingLoadout(cinderBolt, pyreCataclysm, null);
     for (const source of ["level", "round"] as const) {
       const pool = eligiblePool(inputOf(slots, [], 10, source), []);
-      expect(pool.some((d) => d.id === "up_new_stone_eruption")).toBe(false);
+      expect(pool.some((d) => d.id === "up_new_stone_eruption")).toBe(true);
       expect(pool.some((d) => d.id === "up_new_frost_shard")).toBe(true);
     }
   });
 
-  it("a self_centered ability is blocked even if its delivery kind were implemented (R-5.6 readiness)", () => {
-    expect(strategyYieldsTarget("self_centered")).toBe(false);
+  it("a self_centered ability resolves (R-5.6: origin = the caster) and is deliverable", () => {
+    expect(strategyYieldsTarget("self_centered")).toBe(true);
     expect(strategyYieldsTarget("nearest")).toBe(true);
-    expect(upgradeIsDeliverable(BY_ID.get("up_new_flame_nova")!)).toBe(false);
+    expect(upgradeIsDeliverable(BY_ID.get("up_new_flame_nova")!)).toBe(true);
   });
 
   it("R-10.12: an evolution Special is ineligible until its recipe is armed, and eligible once it is", () => {

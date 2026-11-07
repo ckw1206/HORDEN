@@ -63,7 +63,8 @@ export const voltaicArc: AbilityDef = {
   levelDescriptions: [],
   upgradeTrack: [
     { level: 2, baseDamageMult: 1.2, effectText: "Voltaic Arc damage +20%." },
-    { level: 4, effectText: "Chains to one more foe." },
+    { level: 3, chainCountAdd: 1, effectText: "Chains to one more foe." },
+    { level: 4, chainRangeAddM: 1.5, effectText: "Chain range +1.5 m." },
     { level: 5, baseDamageMult: 1.35, effectText: "Voltaic Arc damage +35%." },
   ],
   levelMax: ABILITY_LEVEL_MAX,

@@ -1,0 +1,102 @@
+/**
+ * `sim/systems/ability-damage` — the one helper every player ability damage
+ * instance is built through (`R-6.1`–`R-6.3`, `R-5.14`, `R-19.7`).
+ *
+ * A player instance carries the run's flat adds, the single multiplicative pool
+ * (damage, ability, evolution and the instance's own `elementPct`, plus the round
+ * event's buff), the clamped crit stats and the ability's own crit bonus.
+ * Projectiles, melee arcs, bursts, zones, auras and chains all call
+ * {@link enqueuePlayerHit} or {@link stampPlayerDamage}, so none of them can omit
+ * a term. The instance carries the emitting ability's id, which is what the
+ * `R-5.14` status step and the `DamageDealt` event key on.
+ */
+
+import { ABILITY_DEFS, abilityDefsById } from "@/content/abilities";
+import type { AbilityDef } from "@/content/abilities";
+import type { Element } from "@/core/content-enums";
+import type { AbilityDefId, EntityHandle } from "@/core/ids";
+import type { Sim } from "../bootstrap";
+import { createDamageInstance } from "../combat";
+import type { DamageInstance } from "../combat";
+import { runCritChance, runCritMultiplier, runDamageFlat, runDamagePctPool } from "../progression";
+import { statusChanceAddAt } from "../abilities/stats";
+
+const ABILITY_BY_ID: ReadonlyMap<string, AbilityDef> = abilityDefsById(ABILITY_DEFS);
+
+/** The level of the owned ability `abilityId`, or `1` when it is not in a slot. */
+export function ownedAbilityLevel(sim: Sim, abilityId: string): number {
+  const slots = sim.world.slots;
+  if (slots === null) return 1;
+  for (let i = 0; i < slots.active.length; i += 1) {
+    const instance = slots.active[i];
+    if (instance !== null && instance !== undefined && instance.defId === abilityId) {
+      return instance.level;
+    }
+  }
+  const ultimate = slots.ultimate;
+  if (ultimate !== null && ultimate.defId === abilityId) return ultimate.level;
+  return 1;
+}
+
+/** `04` §6.1: the ability's cumulative `critChanceBonus` at its owned level. */
+export function abilityCritBonus(sim: Sim, abilityId: string): number {
+  const def = ABILITY_BY_ID.get(abilityId);
+  if (def === undefined) return 0;
+  let bonus = def.critChanceBonus;
+  const level = ownedAbilityLevel(sim, abilityId);
+  for (let i = 0; i < def.upgradeTrack.length; i += 1) {
+    const entry = def.upgradeTrack[i]!;
+    if (entry.level <= level && entry.critChanceAdd !== undefined) bonus += entry.critChanceAdd;
+  }
+  return bonus;
+}
+
+/** `04` §6.1: `statusApplications[statusIndex].chance` bonus at the owned level. */
+export function abilityStatusChanceBonus(sim: Sim, abilityId: string, statusIndex: number): number {
+  const def = ABILITY_BY_ID.get(abilityId);
+  if (def === undefined) return 0;
+  return statusChanceAddAt(def, ownedAbilityLevel(sim, abilityId), statusIndex);
+}
+
+/**
+ * Stamp the player's damage terms onto `instance` (`R-6.1` flat, `R-6.2` pool,
+ * `R-6.3` crit). The pipeline clamps the crit chance to its cap.
+ */
+export function stampPlayerDamage(
+  sim: Sim,
+  instance: DamageInstance,
+  element: Element,
+  critChanceBonus: number,
+  critMultOverride: number | null,
+): void {
+  const run = sim.world.progression;
+  instance.flatAdds = runDamageFlat(run);
+  instance.pctPool = runDamagePctPool(run, sim.world.round.buffDamagePct, element);
+  instance.critChance = runCritChance(run) + critChanceBonus;
+  instance.critMultiplier = critMultOverride === null ? runCritMultiplier(run) : critMultOverride;
+}
+
+/**
+ * Queue one player damage instance from ability `def` onto `target` (`R-5.14`
+ * step 1 onward happens in `DamageSystem`). `baseDamage` is the level-scaled value.
+ */
+export function enqueuePlayerHit(
+  sim: Sim,
+  def: AbilityDef,
+  owner: EntityHandle | null,
+  target: EntityHandle,
+  baseDamage: number,
+  critChanceBonus: number,
+): void {
+  const instance = createDamageInstance();
+  instance.sourceHandle = owner;
+  instance.targetHandle = target;
+  instance.abilityId = def.id as AbilityDefId;
+  instance.element = def.element;
+  instance.tick = sim.world.tick;
+  instance.baseDamage = baseDamage;
+  instance.critEligible = def.critEligible;
+  instance.bypassShield = false;
+  stampPlayerDamage(sim, instance, def.element, critChanceBonus, def.critMultOverride);
+  sim.world.queues.damage.enqueue(instance);
+}

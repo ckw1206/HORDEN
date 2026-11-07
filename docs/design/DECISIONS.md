@@ -518,6 +518,38 @@
 - **Consequences:** `RunConfig` does not yet carry the profile's owned list, so the app-level run start must pass it; until then the gate is exercised only by direct calls.
 - **Reversal:** rename the unlock ids in the three records; drop the optional argument.
 
+## D-150 — Delivery kinds the design gives no numbers for
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** (1) `verdant_maw` creates its `summon.count` player-owned entities with their lifetime and the `R-5.16` cap and oldest-replacement, and nothing more: the guardian's taunt and cleave have no authored damage, interval or reach in `01` or `04`, so the entity does not attack. (2) `bulwark_tide` applies its Slow aura for `areaDurationS` and does not grant the shield `04` §3.2 mentions, which has no amount. (3) `bramble_sweep` applies damage and the `R-3.12` knockback impulse (bosses immune, `R-12.10`); its `stunChance` is not rolled, because no enemy stun state exists to apply (`R-8.9` is the player's `StunState`, not wired to enemies).
+- **Why:** each is the smallest reversible option where the design is silent (`AGENTS.md` §8): adding the missing behaviour later is a data field plus a change inside one behaviour file.
+- **Consequences:** a guardian, a shield and an enemy stun each need a rulebook number before they can ship; until then each is reported as not implemented.
+- **Reversal:** none needed to extend; add the rule and the behaviour.
+
+## D-151 — How the area delivery kinds resolve their origin and readiness
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** (1) A `self_centered` ability has no target id (`R-5.6`); it is ready while a hostile unit's capsule is within `max(radiusM, range)` of the caster, so it does not spend its cooldown on an empty arena. (2) A `ground_zone` is placed at the centroid of the hostile units within `range` (the `ground_targeted` definition) and is not placed when none are in range. (3) An `aura` re-cast while the same ability's aura is live refreshes its expiry; auras do not stack. (4) `aoe_burst` waves, `aura` and `ground_zone` tick on the cast tick and then every interval; a `ground_zone` of duration `d` and interval `i` delivers `d / i` ticks. (5) The ultimate casts in `RUN_ACTIVE` on the latched `ULTIMATE` rising edge when its cooldown is ready and the caster is not frozen; a press while blocked is dropped, not buffered. (6) `directional` targeting reads the caster's aim yaw. (7) Zones are not in the `R-16.5` fold; their effect reaches the hash through the health and status rows they write.
+- **Why:** `01` R-5.3 and R-5.6, and `04` §4.1, fix the mechanism but not these edges.
+- **Consequences:** `tests/unit/abilities` pins each choice.
+- **Reversal:** each independently, inside its behaviour file.
+
+## D-152 — Ability levels scale every delivery path from the track
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** `sim/abilities/stats` folds the def and its `upgradeTrack` entries up to the instance level (`04` §6.1: multipliers multiply, adds sum) into the numbers every behaviour fires with, and `AbilityInstance.cadenceTicks` follows the level's cumulative `attackIntervalMult` or `cooldownMult`. `UpgradeTrackEntry` gains `angleDegAdd`, `knockbackAdd`, `chainCountAdd`, `chainRangeAddM` and `areaDurationAddS`, and the `bramble_sweep`, `voltaic_arc` and `stone_eruption` tracks carry the deltas `04` §3.1 authors for them (L3 angle +15 and L4 knockback +2; L3 chain +1 and L4 chain range +1.5 m; L4 duration +1 s). A status `chance` takes the track's `statusChanceAdd`, and an ability's crit bonus takes `critChanceAdd`. `frost_shard`'s L4 homing turn rate has no track field and is not applied.
+- **Why:** no code read `upgradeTrack` or the instance level, so an `AbilityUpgrade` card changed nothing (`04` §6.3 step 2).
+- **Consequences:** a level-5 `cinder_bolt` fires two bolts for the level-5 damage; `tests/unit/abilities/levels.test.ts` pins the exact values.
+- **Reversal:** none needed.
+
+## D-153 — Player damage carries its ability, and the status context is reused
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** every player damage instance is built through `sim/systems/ability-damage` (flat, pool, crit, ability crit bonus, the event buff) and carries its emitting ability's id, so `DamageDealt` (`02` §8.2) and the `R-5.14` status step see it. Projectile records are stamped with the ability id when spawned. `DamageSystem` builds its status application context once per sim.
+- **Why:** projectile damage carried `abilityId: null`, so a player projectile hit emitted no `DamageDealt` and applied none of its statuses.
+- **Consequences:** projectile statuses now roll from `STREAM_COMBAT`, which moves the replay hashes; the fixtures re-record at the wave's end.
+- **Reversal:** none needed.
+
 ## D-170 — The world reads six extra snapshot fields; reduce-motion skips boss framing
 
 - **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).

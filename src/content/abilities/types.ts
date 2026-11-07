@@ -86,6 +86,16 @@ export interface UpgradeTrackEntry {
   readonly multiHitTicksAdd?: number;
   /** Adds to `critChanceBonus`. */
   readonly critChanceAdd?: number;
+  /** Adds to the arc's total `angleDeg` (`04` §3.1 #3). */
+  readonly angleDegAdd?: number;
+  /** Adds to `knockback` (`04` §3.1 #3). */
+  readonly knockbackAdd?: number;
+  /** Adds to `chainCount` (`04` §3.1 #6). */
+  readonly chainCountAdd?: number;
+  /** Adds to `chainRangeM`, metres (`04` §3.1 #6). */
+  readonly chainRangeAddM?: number;
+  /** Adds to `areaDurationS`, seconds (`04` §3.1 #7). */
+  readonly areaDurationAddS?: number;
   /** Parallel to `statusApplications` by index; adds to each `chance`. */
   readonly statusChanceAdd?: readonly number[];
   /** Card copy for this level (`08-ui-ux`). */
