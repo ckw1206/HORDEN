@@ -597,3 +597,11 @@
 - **Why:** each is the smallest reversible option where the task brief and the docs differ or are silent (`AGENTS.md` §8). Moving the panel later is a barrel change.
 - **Consequences:** `15` §12's T7b row names `ui/hub/settings`; it should read `ui/settings`. The bounds in (4) must move with `R-4.2` and `CAM_SENSITIVITY_*`.
 - **Reversal:** move the directory and update the barrel; no other module imports it yet.
+
+## D-210 — The hub screens take one store, ship Play and Settings only, and read unlock text from a UI string table
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** (1) One store, `ui/store/hub-store.ts`, holds the whole pre-run screen stack (`start`, `boot`, `mainMenu`, `characterSelect`, `modeRegionSelect`, `settings`) and the node `run`, instead of `08` §2.5.1's separate `ui/start/start-store.ts`; its `BACK_TARGET` table is the Esc and Back rule, and the edge list is data in `ui/shell/screen-flow.ts`. `Start` still has no `signIn` or `createAccount` member. (2) `MainMenu` ships Play and Settings. Collection, Laboratory and Statistics are absent, not disabled, because `08` §2.4 lists no disabled row for them. (3) Unlock requirement text is a table keyed by `CharacterDef.unlockRequirementId` in `ui/hub/hub-strings.ts`, because no `UnlockDef` content exists yet; an id with no entry shows as itself. (4) `HubShell` takes `loadContent`, a `HubPort` and a settings store as props and builds no service; `Boot` runs `loadContent` then `port.readProfile()`, and a rejection of either shows the failure panel. (5) The mode starts unchosen, so Begin run is disabled until the player picks one (`08` §5.4); a difficulty change on `ModeRegionSelect` is also written through `port.writeSettings`. (6) The creature preview is a 2D chip; no 3D canvas exists outside the run.
+- **Why:** each is the smallest reversible option where `08` and the task differ or are silent (`AGENTS.md` §8).
+- **Consequences:** `08` §2.5.1's `StartStore` sketch and `08` §4.1's meta row are not built in P2. `HubShell.onBeginRun` hands the app a `RunSetup`; the app calls `returnToMainMenu(profile)` when a run ends.
+- **Reversal:** split the store, or move the unlock table into content once `UnlockDef` records exist; no other module imports either yet.
