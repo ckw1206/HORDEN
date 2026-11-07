@@ -1,11 +1,12 @@
 /**
- * `ui/hud/hud` — the in-run HUD (`08` §6.2 H1 health, H2 XP + level, H3 timer;
+ * `ui/hud/hud` — the in-run HUD (`08` §6.2 H1 health, H2 XP + level, H3 timer, plus the round indicator and event banner;
  * anchors per §6.5). Read-only display: no element is focusable (`08` §10.7).
  */
 
 import { useShallow } from "zustand/react/shallow";
 import { selectHudView, selectHudVisible, useRunUiSelector, type HudFields } from "../store";
 import { HUD_STRINGS } from "./hud-strings";
+import { ConnectedEventBanner, ConnectedRoundIndicator } from "./event-banner";
 import { buildHudView, type HudView } from "./hud-view";
 
 /** The HUD for a given view. Pure: the same view always renders the same markup. */
@@ -82,5 +83,13 @@ export function ConnectedHud() {
   const visible = useRunUiSelector(selectHudVisible);
   const fields = useRunUiSelector(useShallow(selectHudView));
   if (!visible || fields === null) return null;
-  return <HudBars view={hudViewFromFields(fields)} />;
+  return (
+    <>
+      <HudBars view={hudViewFromFields(fields)} />
+      <div className="hz-hud-round" data-testid="hud-round-layer">
+        <ConnectedRoundIndicator />
+      </div>
+      <ConnectedEventBanner />
+    </>
+  );
 }
