@@ -63,6 +63,10 @@ export interface ArchetypeCandidate {
   readonly spawnCost: number;
   /** `R-11.16`'s run-time unlock gate in seconds; `0` in the MVP. */
   readonly unlockAtRunTimeS: number;
+  /** `R-11.23`'s unlock round; omitted means `1`, spawnable from the first round. */
+  readonly unlockRound?: number;
+  /** `false` keeps the archetype out of the draw (`R-19.7`); omitted means `true`. */
+  readonly directorEligible?: boolean;
 }
 
 /**
@@ -89,6 +93,8 @@ export interface ArchetypeCandidate {
  * @param runTimeS elapsed run seconds, for the `unlockAtRunTimeS` gate.
  * @param accumulator the current budget, for the affordability gate.
  * @param rng the spawn stream (`STREAM_SIM`); the director's own consumer class.
+ * @param roundIndex the current round (`R-19.1`) for `R-11.23`'s unlock gate;
+ *   omitted means round 1.
  */
 export function drawArchetype(
   out: ArchetypeDraw,
@@ -97,13 +103,14 @@ export function drawArchetype(
   runTimeS: number,
   accumulator: number,
   rng: Rng,
+  roundIndex: number = 1,
 ): void {
   // Pass 1: total the eligible weights. `R-16.4` — this walk is over the
   // ascending-id candidate array the caller supplies, never over a Map.
   let total = 0;
   for (let i = 0; i < candidates.length; i += 1) {
     const candidate = candidates[i] as ArchetypeCandidate;
-    if (!isEligible(candidate, runTimeS, accumulator)) continue;
+    if (!isEligible(candidate, runTimeS, accumulator, roundIndex)) continue;
     total += spawnWeightFor(column, candidate.id);
   }
 
@@ -123,7 +130,7 @@ export function drawArchetype(
   // (`R-16.6`).
   for (let i = 0; i < candidates.length; i += 1) {
     const candidate = candidates[i] as ArchetypeCandidate;
-    if (!isEligible(candidate, runTimeS, accumulator)) continue;
+    if (!isEligible(candidate, runTimeS, accumulator, roundIndex)) continue;
     const weight = spawnWeightFor(column, candidate.id);
     if (weight <= 0) continue;
     target -= weight;
@@ -141,7 +148,7 @@ export function drawArchetype(
   // than throwing on the tick path.
   for (let i = candidates.length - 1; i >= 0; i -= 1) {
     const candidate = candidates[i] as ArchetypeCandidate;
-    if (!isEligible(candidate, runTimeS, accumulator)) continue;
+    if (!isEligible(candidate, runTimeS, accumulator, roundIndex)) continue;
     if (spawnWeightFor(column, candidate.id) <= 0) continue;
     out.archetypeId = candidate.id;
     out.spawnCost = candidate.spawnCost;
@@ -164,8 +171,11 @@ export function isEligible(
   candidate: ArchetypeCandidate,
   runTimeS: number,
   accumulator: number,
+  roundIndex: number = 1,
 ): boolean {
+  if (candidate.directorEligible === false) return false;
   if (!(runTimeS >= candidate.unlockAtRunTimeS)) return false;
+  if (!(roundIndex >= (candidate.unlockRound ?? 1))) return false;
   if (!(candidate.spawnCost >= 0)) return false;
   return candidate.spawnCost <= accumulator;
 }
@@ -182,11 +192,12 @@ export function drawsConsumed(
   column: RegionWeightKey,
   runTimeS: number,
   accumulator: number,
+  roundIndex: number = 1,
 ): number {
   let total = 0;
   for (let i = 0; i < candidates.length; i += 1) {
     const candidate = candidates[i] as ArchetypeCandidate;
-    if (!isEligible(candidate, runTimeS, accumulator)) continue;
+    if (!isEligible(candidate, runTimeS, accumulator, roundIndex)) continue;
     total += spawnWeightFor(column, candidate.id);
   }
   return total > 0 ? 1 : 0;

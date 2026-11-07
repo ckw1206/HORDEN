@@ -36,7 +36,7 @@ import type { EliteDef } from "./types";
  */
 export const eliteAlpha: EliteDef = {
   id: "elite_alpha" as EliteDef["id"],
-  displayName: "Alpha Groveller",
+  displayName: "Gloomlord",
   tier: "elite",
   promotionOnly: true,
   // `R-11.18`: base archetype stats x ELITE_STAT_MULT (health and damage; speed

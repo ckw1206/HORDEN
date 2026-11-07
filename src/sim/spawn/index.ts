@@ -16,8 +16,20 @@
  * registry (`06` §7.8).
  */
 
-export { difficulty, regionMult, levelMult, settingMult, scaleStatsByD } from "./difficulty";
+export {
+  difficulty,
+  regionMult,
+  roundMult,
+  roundWaveOf,
+  levelMult,
+  settingMult,
+  scaleStatsByD,
+} from "./difficulty";
 export type { DifficultyInputs, ScaledStatRow } from "./difficulty";
+
+// `R-11.24`'s round-start burst, called by the round system at a round start.
+export { applyRoundBurst, roundBurstPoints } from "./round-burst";
+export type { RoundBurstTarget } from "./round-burst";
 
 export {
   createSpawnDirectorState,

@@ -28,6 +28,7 @@ import {
   DIFFICULTY_SETTING_MULT_NORMAL,
   ENEMY_ATTACK_INTERVAL_FLOOR_S,
   ENEMY_SPEED_CAP_MPS,
+  ROUND_DIFFICULTY_STEP,
   SPAWN_RAMP_TIME_S,
   type DifficultySetting,
 } from "@/content/balance";
@@ -48,6 +49,39 @@ export interface DifficultyInputs {
   readonly playerLevel: number;
   /** The `R-11.5` difficulty setting. */
   readonly setting: DifficultySetting;
+  /**
+   * The stage machine's 1-based wave while a wave region's wave is running or just
+   * completed, from {@link roundWaveOf}; `0` in every other state (`R-11.22`).
+   * Omitted means `0`: a caller outside a wave region (a gate encounter, a Survival
+   * boss) gets the neutral round factor without naming it.
+   */
+  readonly roundWave?: number;
+}
+
+/**
+ * `R-11.22` — the wave that feeds the round factor, or `0` for "no round".
+ *
+ * The factor applies only while the stage machine is in `WAVE_ACTIVE` or
+ * `WAVE_COMPLETE` of a Classic wave region. Region 3, a gate encounter and the
+ * boss intro are other stage states, and Survival is excluded by its mode: its
+ * `D` already ramps with `runTimeS`, so a round term would count the ramp twice.
+ *
+ * `stageState` is the stage machine's state name; it is taken as a string so this
+ * module stays a leaf and does not import `sim/stage`.
+ */
+export function roundWaveOf(mode: string, stageState: string, stageWaveIndex: number): number {
+  if (mode === "survival") return 0;
+  if (stageState !== "WAVE_ACTIVE" && stageState !== "WAVE_COMPLETE") return 0;
+  return stageWaveIndex;
+}
+
+/**
+ * The `R-11.22` round factor: `1 + ROUND_DIFFICULTY_STEP × (roundWave - 1)`, and
+ * exactly `1.0` when no round is running (`roundWave <= 0`) and at wave 1.
+ */
+export function roundMult(roundWave: number): number {
+  if (roundWave <= 0) return 1.0;
+  return 1 + ROUND_DIFFICULTY_STEP * (roundWave - 1);
 }
 
 /**
@@ -89,7 +123,7 @@ export function settingMult(setting: DifficultySetting): number {
 /**
  * `R-11.5` — the difficulty scalar.
  *
- * `D = (1 + t / SPAWN_RAMP_TIME_S) × regionMult × levelMult × difficultySetting`,
+ * `D = (1 + t / SPAWN_RAMP_TIME_S) × regionMult × roundMult × levelMult × difficultySetting`,
  * clamped to `[DIFFICULTY_MIN, DIFFICULTY_MAX]`.
  *
  * The clamp is `R-18.19`'s: it is what makes a very long Survival run plateau
@@ -100,6 +134,7 @@ export function difficulty(inputs: DifficultyInputs): number {
   const raw =
     timeRamp *
     regionMult(inputs.regionIndex) *
+    roundMult(inputs.roundWave ?? 0) *
     levelMult(inputs.playerLevel) *
     settingMult(inputs.setting);
   if (raw < DIFFICULTY_MIN) return DIFFICULTY_MIN;

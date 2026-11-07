@@ -135,11 +135,11 @@ describe("the enemy catalogue (R-11.1, 06 §2.3)", () => {
 
   it("gives every record the displayName 06 §2.3 names", () => {
     const byId = enemyDefsById();
-    expect(byId.get("basic_crawler")?.displayName).toBe("Groveller");
-    expect(byId.get("fast_skitter")?.displayName).toBe("Skitterling");
-    expect(byId.get("tank_bulwark")?.displayName).toBe("Stonehusk");
-    expect(byId.get("ranged_spitter")?.displayName).toBe("Mire Spitter");
-    expect(byId.get("explosive_bloom")?.displayName).toBe("Cinderpod");
+    expect(byId.get("basic_crawler")?.displayName).toBe("Gloomimp");
+    expect(byId.get("fast_skitter")?.displayName).toBe("Flitfiend");
+    expect(byId.get("tank_bulwark")?.displayName).toBe("Obsidian Brute");
+    expect(byId.get("ranged_spitter")?.displayName).toBe("Bogcaster");
+    expect(byId.get("explosive_bloom")?.displayName).toBe("Blastling");
   });
 
   it("keys the catalogue by id, independent of array order (AGENTS.md §4)", () => {

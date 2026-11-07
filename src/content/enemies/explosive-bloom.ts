@@ -1,5 +1,5 @@
 /**
- * `explosive_bloom` — the Cinderpod (`06` §2.3, `R-11.1`). Explosive ·
+ * `explosive_bloom` — the Blastling (`06` §2.3, `R-11.1`). Explosive ·
  * `rush_detonate` · detonate.
  *
  * Per `06` §2.3's notes it reaches detonation range, fuses (`R-11.10`), detonates
@@ -9,6 +9,7 @@
  */
 
 import type { EnemyDef } from "./types";
+import { ARCHETYPE_UNLOCK_ROUND_EXPLOSIVE } from "@/content/balance";
 import { archetypeStatRow } from "./archetype-stats";
 import { tierXpValue, tierEssenceValue } from "./tier-values";
 import { EXPLOSIVE_FUSE_S, EXPLOSIVE_RADIUS_M } from "./constants";
@@ -18,7 +19,7 @@ const row = archetypeStatRow("explosive_bloom" as EnemyDef["id"]);
 
 export const explosiveBloom: EnemyDef = {
   id: "explosive_bloom" as EnemyDef["id"],
-  displayName: "Cinderpod",
+  displayName: "Blastling",
   tier: "explosive",
 
   presentation: {
@@ -67,6 +68,9 @@ export const explosiveBloom: EnemyDef = {
     spawnCost: row.spawnCost,
     // Weights owned by content/balance/spawn-weights.ts (10 §8 R12).
     unlockAtRunTimeS: 0,
+    // R-11.23: the round this archetype first enters the director's draw.
+    unlockRound: ARCHETYPE_UNLOCK_ROUND_EXPLOSIVE,
+    directorEligible: true,
   },
 
   flags: {
