@@ -31,6 +31,7 @@
  * (`02` §3.1).
  */
 
+import type { DifficultySetting } from "@/content/balance";
 import type { ContentRegistry } from "@/content/registry";
 import type { RunMode, SessionPhase } from "@/core/content-enums";
 import type { EventSink } from "@/core/contracts";
@@ -100,6 +101,18 @@ import {
 import { VERDANT_REGION_ORDER } from "@/content/maps/verdant_wilds";
 // `sim/round/types` imports only `core`/`content` leaves, so there is no cycle.
 import { createRoundState, type RoundState } from "./round/types";
+
+/** `RunConfig.difficulty` in the sim's lowercase `R-11.5` form. */
+function difficultySettingOf(difficulty: RunConfig["difficulty"]): DifficultySetting {
+  switch (difficulty) {
+    case "Easy":
+      return "easy";
+    case "Hard":
+      return "hard";
+    case "Normal":
+      return "normal";
+  }
+}
 
 /**
  * The per-run configuration `createSim` receives (`02` §2.1). These fields are
@@ -385,6 +398,14 @@ export interface World {
    * `R-16.5` hash has nothing to fold.
    */
   readonly reduceMotion: boolean;
+  /**
+   * The run's `R-11.5` difficulty setting in the sim's lowercase form, fixed at run start
+   * from `RunConfig.difficulty` and never written after `bootstrapSim`. Every `D` the run
+   * computes (the director, the boss encounters, the round-event spawns) reads it here.
+   * Hashed at the `R-16.5` seed step beside the content version: it is part of what makes
+   * two runs of one seed the same run.
+   */
+  readonly difficultySetting: DifficultySetting;
   /** The content fingerprint, folded into the hash seed (R-16.8). */
   contentVersion: string;
 }
@@ -592,6 +613,7 @@ export function bootstrapSim(deps: SimDeps): World {
     // R-10.6: the creature record's tags, or `["any"]` for an id with no record (a fixture).
     creatureTags: findCreatureLoadout(config.creatureId)?.record.tags ?? ["any"],
     reduceMotion: config.reduceMotion === true,
+    difficultySetting: difficultySettingOf(config.difficulty),
     contentVersion: content.contentVersion,
   };
 

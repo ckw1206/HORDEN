@@ -419,6 +419,7 @@ export const WORLD_FIELD_PLACEMENT = {
       "run constant from RunConfig, fixed at run start and never written; it is part of the " +
       "run's input, not state a tick produces (R-14.11)",
   },
+  difficultySetting: { hashed: true, step: "seed", paths: [["difficultySetting"]] },
   contentVersion: { hashed: true, step: "seed", paths: [["contentVersion"]] },
 } as const satisfies Record<keyof World, WorldMemberPlacement>;
 
@@ -450,6 +451,7 @@ export const WORLD_FIELD_FOLD_ORDER = [
   "queues",
   "creatureTags",
   "reduceMotion",
+  "difficultySetting",
   "contentVersion",
 ] as const satisfies readonly ClassifiedWorldField[];
 
