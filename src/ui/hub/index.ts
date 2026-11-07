@@ -12,4 +12,4 @@ export type { ModeRegionSelectViewProps } from "./mode-region-select";
 export { buildCreatureCards, regionNames, unlockRequirementText } from "./hub-view";
 export type { AbilityRowView, CreatureCardView } from "./hub-view";
 export { HUB_CSS } from "./hub-css";
-export { DIFFICULTY_CHOICES, HUB_STRINGS, MODE_CHOICES, UNLOCK_TEXT } from "./hub-strings";
+export { DIFFICULTY_CHOICES, HUB_STRINGS, MODE_CHOICES } from "./hub-strings";

@@ -28,6 +28,9 @@ export const HUB_STRINGS = {
   cooldown: "Cooldown",
   unlockStatus: "Unlock status",
 
+  collectionHeading: "Creature collection",
+  view: "View",
+
   modeHeading: "Choose a mode",
   mode: "Mode",
   difficulty: "Difficulty",
@@ -47,13 +50,3 @@ export const MODE_CHOICES: readonly { readonly id: RunMode; readonly label: stri
 
 /** `R-11.5` — the difficulties, in display order. */
 export const DIFFICULTY_CHOICES: readonly RunDifficulty[] = ["Easy", "Normal", "Hard"];
-
-/**
- * The unlock requirement text per `CharacterDef.unlockRequirementId` (`R-15.7`). An id with
- * no entry shows as itself, so a content gap is visible rather than blank.
- */
-export const UNLOCK_TEXT: Readonly<Record<string, string>> = {
-  unlock_emberling: "Starter creature",
-  unlock_aquafin: "Defeat the Rootbeast Guardian",
-  unlock_thornback: "Complete a Classic run",
-};

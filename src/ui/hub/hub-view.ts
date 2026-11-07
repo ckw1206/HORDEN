@@ -7,7 +7,8 @@
 import { ABILITY_DEFS, type AbilityDef } from "@/content/abilities";
 import type { CharacterDef } from "@/content/creatures";
 import { VERDANT_REGIONS } from "@/content/maps/verdant_wilds";
-import { HUB_STRINGS, UNLOCK_TEXT } from "./hub-strings";
+import { UNLOCK_DEFS, type UnlockDef } from "@/content/meta";
+import { HUB_STRINGS } from "./hub-strings";
 
 /** An ability row: name, element and copy, or the bare id when no record exists. */
 export interface AbilityRowView {
@@ -21,6 +22,8 @@ export interface CreatureCardView {
   readonly id: string;
   readonly name: string;
   readonly description: string;
+  /** `CharacterDef.modelId`; keys the chip palette. */
+  readonly modelId: string;
   readonly locked: boolean;
   /** The unlock requirement text; shown on a locked creature's banner and Select label. */
   readonly requirement: string;
@@ -34,9 +37,19 @@ export interface CreatureCardView {
   readonly ultimate: AbilityRowView & { readonly cooldown: string };
 }
 
-/** The authored text of an unlock requirement. */
-export function unlockRequirementText(unlockRequirementId: string): string {
-  return UNLOCK_TEXT[unlockRequirementId] ?? unlockRequirementId;
+/**
+ * The authored text of an unlock requirement: the `requirementText` of the `UnlockDef` with
+ * that id (`R-15.7`, `05` §10.1). An id with no record throws, so a content gap is loud.
+ */
+export function unlockRequirementText(
+  unlockRequirementId: string,
+  unlocks: readonly UnlockDef[] = UNLOCK_DEFS,
+): string {
+  const def = unlocks.find((candidate) => candidate.id === unlockRequirementId);
+  if (def === undefined) {
+    throw new Error(`hub: no UnlockDef "${unlockRequirementId}" (R-15.7, 05 §10.1)`);
+  }
+  return def.requirementText;
 }
 
 function abilityRow(
@@ -74,6 +87,7 @@ export function buildCreatureCards(
       id: def.id,
       name: def.displayName,
       description: def.description,
+      modelId: def.modelId,
       locked: !ownedCreatureIds.includes(def.id),
       requirement: unlockRequirementText(def.unlockRequirementId),
       maxHealth: String(def.baseMaxHealth),
