@@ -49,3 +49,6 @@ pnpm-debug.log*
 .idea/
 .DS_Store
 Thumbs.db
+
+# Local agent worktrees and tool state
+.claude/
