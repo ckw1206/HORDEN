@@ -1,6 +1,8 @@
 /**
  * `verdant_maw` — the Thornback ultimate (`04` §3.2, `R-5.15`). Earth · summon ·
- * `manual`. Summons a guardian entity that taunts and cleaves for its lifetime.
+ * `manual`. Summons a guardian entity that cleaves for its lifetime: the `baseDamage` hit lands
+ * on every hostile within `radiusM` of the cast point each `areaTickIntervalS`, for the summon's
+ * `lifetimeS` (`DECISIONS.md` D-273). The taunt is not implemented.
  */
 
 import type { AbilityDef } from "./types";
@@ -29,10 +31,10 @@ export const verdantMaw: AbilityDef = {
   aimInherit: false,
 
   shape: "point",
-  radiusM: 0,
+  radiusM: 2.6,
   angleDeg: 45,
   areaDurationS: 0,
-  areaTickIntervalS: 0.5,
+  areaTickIntervalS: 0.8,
 
   deliveryKind: "summon",
   motion: "straight",
@@ -41,7 +43,7 @@ export const verdantMaw: AbilityDef = {
   projectileSpeed: 0,
   lifetimeS: 3.0,
 
-  baseDamage: 0,
+  baseDamage: 18,
   critEligible: false,
   critChanceBonus: 0,
   critMultOverride: null,

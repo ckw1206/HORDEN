@@ -5,18 +5,23 @@
  * is replaced (the store evicts it and the destroy queue frees it). The expiry
  * sweep is `AbilitySystem`'s (`expireSummons`).
  *
- * The guardian's own combat behaviour (taunt, cleave) has no authored numbers in
- * `04` or `01`, so this creates the entity and its lifetime and nothing more
- * (`DECISIONS.md` D-150).
+ * The guardian's cleave is a stationary ability zone at the cast point that lives as long as
+ * the summon: every `areaTickIntervalS` it hits each hostile within `radiusM` for `baseDamage`
+ * through the ordinary damage queue (`DECISIONS.md` D-273). A summon ability whose record
+ * carries no `baseDamage` and `radiusM` raises no zone.
  */
 
 import { idx } from "@/core/ecs";
 import type { AbilityDefId } from "@/core/ids";
 import { secondsToTicks } from "@/core/time";
+import { spawnAbilityZone } from "../../systems/ability-zones";
+import { createAbilityStats, fillAbilityStats } from "../stats";
 import { summonStoreFor } from "../summon";
 import type { AbilityInstance } from "../instance";
 import type { Behavior, BehaviorContext, BehaviorFactory } from "./behavior";
 import type { ProjectileBehaviorContext } from "./projectile";
+
+const LEVEL_ONE = createAbilityStats();
 
 /** The `Transform` write used to place a new summon. */
 interface TransformWriter {
@@ -72,6 +77,18 @@ export const summonBehaviorFactory: BehaviorFactory = (ctx: BehaviorContext): Be
           lifetimeTicks,
         });
         if (evicted !== null) sim.world.queues.destroy.destroy(evicted);
+      }
+      if (def.baseDamage > 0 && def.radiusM > 0) {
+        const stats = pctx.stats ?? fillAbilityStats(def, 1, LEVEL_ONE);
+        spawnAbilityZone(sim, def, stats, area.ownerHandle, {
+          x: area.originX,
+          z: area.originZ,
+          follow: false,
+          durationTicks: lifetimeTicks,
+          hits: -1,
+          intervalTicks: secondsToTicks(def.areaTickIntervalS),
+          refresh: false,
+        });
       }
       return instance.cadenceTicks;
     },
