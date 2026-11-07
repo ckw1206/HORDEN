@@ -916,6 +916,13 @@
 - **Why:** the guard must not rest on the Laboratory being unreachable (`08` §4.3).
 - **Reversal:** none needed.
 
+## D-400 — The Statistics screen formats hours without a cap and shows the nine rows as read
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** `ui/hub/statistics` shows the nine `08` §4.4 rows in table order, each labelled with that table's text. The two time rows format `hh:mm:ss` with fractions dropped and hours not capped (25 h reads `25:00:00`, and hours keep at least two digits). Integer counters show as plain integers. The screen has one Back control and no clear or reset control (`08` §4.4).
+- **Why:** `08` §4.4 gives the labels and the `hh:mm:ss` format but does not say what happens past 99 hours or to fractional seconds; the uncapped form keeps every value visible and the drop of fractions matches the integer seconds the durable doc stores.
+- **Reversal:** change `formatDurationHms` in `src/ui/hub/statistics/statistics-view.ts`; no rule ID changes.
+
 ## D-401 — The hash-locked replay fixtures are re-recorded for the difficulty fold, and the rich scenario records the campaign cycle's survivable window
 
 - **Date:** 2026-11-08 (decided by coordinator under owner delegation 2026-11-08).
