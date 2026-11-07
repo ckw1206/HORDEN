@@ -79,7 +79,17 @@ export const summary: RunResultSummary = {
   damageDealt: 0,
   damageTaken: 0,
   score: 0,
-  essenceBySource: { run: 31, kill: 0, regionClear: 0, skip: 0, xpCap: 0 },
+  essenceBySource: {
+    kill: 20,
+    elite: 3,
+    boss: 0,
+    regionClear: 5,
+    skip: 1,
+    xpCap: 2,
+    runComplete: 0,
+    survivalScore: 0,
+    roundEvent: 0,
+  },
   essenceEarned: 31,
   unlocksEarned: [],
 };

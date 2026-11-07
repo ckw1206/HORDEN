@@ -14,10 +14,30 @@ export type { LevelUpCardView, LevelUpChoice, LevelUpView } from "./level-up/lev
 export { contentUpgradeCopy } from "./level-up/upgrade-copy";
 export type { UpgradeCopy, UpgradeCopyResolver } from "./level-up/upgrade-copy";
 export { ConnectedResults, ResultsScreen, ResultsScreenView } from "./results/results-screen";
+export type { ResultsPersistence } from "./results/results-screen";
+export {
+  finishedReveal,
+  initialReveal,
+  nextReveal,
+  revealDelayMs,
+  REVEAL_FINAL_STAGE,
+} from "./results/results-reveal";
+export type { RevealState } from "./results/results-reveal";
+export { RESULTS_EXTRA_STRINGS } from "./results/results-strings";
+export {
+  ConnectedPause,
+  createPauseActions,
+  handlePauseKey,
+  PAUSE_STRINGS,
+  PauseMenu,
+  PauseMenuView,
+} from "./pause";
+export type { PauseActions, PauseStep } from "./pause";
+export { CONTROL_BINDINGS, ControlsList, SettingsOverlay } from "./settings";
 export { createResultsActions } from "./results/results-actions";
 export type { ResultsActions } from "./results/results-actions";
 export { buildResultsView } from "./results/results-view";
-export type { ResultsRow, ResultsView } from "./results/results-view";
+export type { ResultsRow, ResultsUnlock, ResultsView } from "./results/results-view";
 export {
   CATEGORY_LABELS,
   LEVEL_UP_STRINGS,

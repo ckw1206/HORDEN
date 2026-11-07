@@ -97,7 +97,17 @@ function endRun(h: SimHarness, outcome: "victory" | "failure" | "abandoned"): Ru
 
 function bySourceTotal(result: RunResult): number {
   const s = result.essenceBySource;
-  return s.run + s.kill + s.regionClear + s.skip + s.xpCap;
+  return (
+    s.kill +
+    s.elite +
+    s.boss +
+    s.regionClear +
+    s.skip +
+    s.xpCap +
+    s.runComplete +
+    s.survivalScore +
+    s.roundEvent
+  );
 }
 
 describe("R-1.10/R-15.12: region-clear Essence", () => {
@@ -210,7 +220,9 @@ describe("R-15.4: every outcome's split sums to essenceEarned", () => {
       const result = endRun(h, outcome);
       expect(bySourceTotal(result)).toBe(result.essenceEarned);
       expect(essenceLedgerTotal(run.essenceLedger)).toBe(result.essenceEarned);
-      expect(result.essenceBySource.kill).toBeGreaterThanOrEqual(1 + 2);
+      expect(result.essenceBySource.kill + result.essenceBySource.elite).toBeGreaterThanOrEqual(
+        1 + 2,
+      );
     });
   }
 });
@@ -272,7 +284,7 @@ describe("R-19.13: round-event Essence", () => {
     expect(essenceFor(run, "roundEvent")).toBe(9);
     expect(run.essenceEarned - before).toBe(9);
     const result = endRun(h, "abandoned");
-    expect(result.essenceBySource.run).toBeGreaterThanOrEqual(9);
+    expect(result.essenceBySource.roundEvent).toBeGreaterThanOrEqual(9);
   });
 });
 

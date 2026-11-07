@@ -49,7 +49,17 @@ describe("R-15.4 run reward: the whole earned total is added to the balance and 
       runSeed: 777001,
       outcome: "victory",
       essenceEarned: 237,
-      essenceBySource: { run: 100, kill: 97, regionClear: 40, skip: 0, xpCap: 0 },
+      essenceBySource: {
+        kill: 97,
+        elite: 0,
+        boss: 0,
+        regionClear: 40,
+        skip: 0,
+        xpCap: 0,
+        runComplete: 100,
+        survivalScore: 0,
+        roundEvent: 0,
+      },
     });
     const settled = await service.settleRun(result);
     await drainWriteQueue();

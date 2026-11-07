@@ -244,19 +244,25 @@ describe("buildRunResult — 05 §6's payload", () => {
   });
 
   it("05 §6.4: the payload carries the essence actually earned, by source", () => {
-    // `essenceBySource` carries `05` §7.2's full shape. Only the `run` bucket is
-    // populated, because `sim/progression/essence-ledger` does not
-    // exist yet — the same refusal `stage-system.ts` makes. The other four are
-    // present at 0 so a consumer's read is total, and the `run` bucket tracks
-    // `RunProgression.essenceEarned` rather than being invented.
+    // `R-15.4`: one field per ledger source, in ledger order, summing to the total.
     const h = endedRun(600, "lost");
     const result: RunResult = buildRunResult({ world: h.sim.world });
-    const sources: (keyof EssenceBySource)[] = ["run", "kill", "regionClear", "skip", "xpCap"];
-    expect(Object.keys(result.essenceBySource).sort()).toEqual([...sources].sort());
-
-    const before = result.essenceBySource.run;
-    expect(before).toBe(h.sim.world.progression.essenceEarned);
-    expect(result.essenceEarned).toBe(before);
+    const sources: (keyof EssenceBySource)[] = [
+      "kill",
+      "elite",
+      "boss",
+      "regionClear",
+      "skip",
+      "xpCap",
+      "runComplete",
+      "survivalScore",
+      "roundEvent",
+    ];
+    expect(Object.keys(result.essenceBySource)).toEqual(sources);
+    let sum = 0;
+    for (const source of sources) sum += result.essenceBySource[source];
+    expect(sum).toBe(h.sim.world.progression.essenceEarned);
+    expect(result.essenceEarned).toBe(sum);
     // `unlocksEarned` is always empty: `content/unlocks` does not exist and `05`
     // §10.3 evaluates unlocks at settle. Asserted so the seam is visible.
     expect(result.unlocksEarned).toEqual([]);
