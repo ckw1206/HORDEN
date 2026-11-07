@@ -106,6 +106,14 @@ export function runMoveSpeedPct(run: RunProgression): number {
   return sumRunModifiers(run, "moveSpeedPct", "pctAdd");
 }
 
+/**
+ * `R-3.1` + `R-15.13` — the move-speed factor, `(1 + ΣmoveSpeedPct) × (1 + m_moveSpeed)`: the in-run
+ * sum first, the frozen meta term last. The caller clamps the product by `PLAYER_MAX_SPEED_CAP_MPS`.
+ */
+export function runMoveSpeedFactor(run: RunProgression): number {
+  return (1 + runMoveSpeedPct(run)) * (1 + run.metaStats.moveSpeedPct);
+}
+
 /** `R-3.16` — `ΣdashRechargePct`, the sum the dash recharge period shrinks by. */
 export function runDashRechargePct(run: RunProgression): number {
   return sumRunModifiers(run, "dashRechargePct", "pctAdd");
@@ -118,6 +126,9 @@ export function runDashRechargePct(run: RunProgression): number {
  * `damagePct` buff (`R-19.7`, `05` §5.4), a further entry of the same pool.
  * `element` adds the `elementPct` bonuses of the instance's own element to the
  * same pool (`R-6.2`); an instance of another element gains nothing from them.
+ *
+ * The permanent-upgrade term is not in the pool: it multiplies the evaluated pool last,
+ * `(in-run pool) × (1 + m_damage)` (`R-6.2` amendment, `R-15.13`).
  */
 export function runDamagePctPool(
   run: RunProgression,
@@ -131,7 +142,7 @@ export function runDamagePctPool(
     sumRunModifiers(run, "abilityPct", "pctAdd") +
     sumRunModifiers(run, "evolutionPct", "pctAdd") +
     elementSum;
-  return 1 + sum + eventDamagePct;
+  return (1 + sum + eventDamagePct) * (1 + run.metaStats.damagePct);
 }
 
 /**
@@ -152,9 +163,12 @@ export function runDamageFlat(run: RunProgression): number {
   return sumRunModifiers(run, "damageFlat", "flat");
 }
 
-/** `R-6.3` — the player's crit chance, clamped to `[0, CRIT_CHANCE_CAP]`. */
+/**
+ * `R-6.3` + `R-15.13` — the player's crit chance, the in-run sum plus the additive meta term,
+ * clamped to `[0, CRIT_CHANCE_CAP]`.
+ */
 export function runCritChance(run: RunProgression): number {
-  const value = sumRunModifiers(run, "critChance", "flat");
+  const value = sumRunModifiers(run, "critChance", "flat") + run.metaStats.critChance;
   return value < 0 ? 0 : value > CRIT_CHANCE_CAP ? CRIT_CHANCE_CAP : value;
 }
 
@@ -174,7 +188,18 @@ export function runMaxHealthFlat(run: RunProgression): number {
   return sumRunModifiers(run, "maxHealthFlat", "flat");
 }
 
-/** `R-7.10` — the `healingEffectiveness` multiplier: the default 1.0 plus `Σpct`. */
+/**
+ * `R-7.10` + `R-15.13` — the `healingEffectiveness` multiplier: the default 1.0 plus `Σpct`,
+ * times the frozen meta term `(1 + m_healing)`.
+ */
 export function runHealingEffectiveness(run: RunProgression): number {
-  return 1 + sumRunModifiers(run, "healingEffectiveness", "pctAdd");
+  return (
+    (1 + sumRunModifiers(run, "healingEffectiveness", "pctAdd")) *
+    (1 + run.metaStats.healingEffectivenessPct)
+  );
+}
+
+/** `R-15.13` — the max-health meta term `m_maxHealth`, the factor `(1 + m)` applied last (`R-7.1`). */
+export function runMaxHealthMeta(run: RunProgression): number {
+  return run.metaStats.maxHealthPct;
 }

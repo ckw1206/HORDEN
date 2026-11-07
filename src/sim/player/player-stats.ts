@@ -31,7 +31,8 @@ function playerHealthOf(world: PlayerWorldSlice) {
 
 /**
  * `R-7.1` — set the player's `maxHealth` to
- * `PLAYER_BASE_HEALTH × (1 + maxHealthPctSum) + maxHealthFlatSum`. `health` is
+ * `(PLAYER_BASE_HEALTH × (1 + maxHealthPctSum) + maxHealthFlatSum) × (1 + maxHealthMeta)`, the
+ * last factor being the run's frozen meta term (`R-15.13`, unchanged by in-run modifiers). `health` is
  * not raised, so taking a max-health upgrade does not heal; it is lowered only if
  * the new ceiling is below it.
  */
@@ -39,10 +40,16 @@ export function syncPlayerMaxHealth(
   world: PlayerWorldSlice,
   maxHealthPctSum: number,
   maxHealthFlatSum: number,
+  maxHealthMeta = 0,
 ): void {
   const record = playerHealthOf(world);
   if (record === undefined) return;
-  const maxHealth = computeMaxHealth(PLAYER_BASE_HEALTH, maxHealthPctSum, maxHealthFlatSum);
+  const maxHealth = computeMaxHealth(
+    PLAYER_BASE_HEALTH,
+    maxHealthPctSum,
+    maxHealthFlatSum,
+    maxHealthMeta,
+  );
   record.maxHealth = maxHealth;
   if (record.health > maxHealth) record.health = maxHealth;
 }

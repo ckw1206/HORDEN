@@ -360,6 +360,8 @@ export function stateHash(world: World): bigint {
       for (const field of RUN_PROGRESSION_FOLD_ORDER) {
         const placement = RUN_PROGRESSION_PLACEMENT[field];
         if (!placement.hashed) continue;
+        const foldWhen = (placement as { foldWhen?: (r: typeof run) => boolean }).foldWhen;
+        if (foldWhen !== undefined && !foldWhen(run)) continue;
         hash = fnv1a64String(hash, field);
         hash = foldValue(hash, placement.reader(run));
       }

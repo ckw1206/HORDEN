@@ -38,7 +38,7 @@ import { createFixedClock } from "../../../harness/clock-fixture";
 import { createRngStreams, type RngFactory, type RngStreams } from "@/core/rng";
 import type { EventKind, GameEvent } from "@/core/events";
 import type { EventSink } from "@/core/contracts";
-import { createRunProgression, type RunProgression } from "@/sim/progression";
+import { createRunProgression, resolveMetaStats, type RunProgression } from "@/sim/progression";
 import {
   createAbilityInstance,
   createStartingLoadout,
@@ -153,6 +153,12 @@ const RUN_PROGRESSION_MUTATIONS: Readonly<Record<string, (run: RunProgression) =
   },
   essenceSettled: (run) => {
     run.essenceSettled = !run.essenceSettled;
+  },
+  // R-15.13: the run's frozen permanent-upgrade term; the field is readonly in the type.
+  metaStats: (run) => {
+    (run as { metaStats: RunProgression["metaStats"] }).metaStats = resolveMetaStats({
+      damagePct: 0.1,
+    });
   },
   orbs: (run) => {
     run.orbs.push({ value: 1, magnetState: "idle", x: 1, y: 0, z: 0 });

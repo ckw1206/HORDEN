@@ -36,7 +36,7 @@ import { DASH_IFRAME_WINDOW_TICKS, setInvulnerable } from "@/sim/combat";
 import type { HealthStore, PlayerRow, PlayerStore, StatusStore } from "@/sim/combat";
 import { solidsFor, stepPlayerKinematics, type KinematicEnv } from "@/sim/player";
 import type { Sim } from "../bootstrap";
-import { runDashRechargePct, runMoveSpeedPct } from "../progression";
+import { runDashRechargePct, runMoveSpeedFactor } from "../progression";
 import { phaseMask, type SystemDef } from "./system-def";
 
 export { PLAYER_MAX_SPEED_CAP_MPS, PLAYER_MAX_SPEED_MPS };
@@ -113,7 +113,7 @@ export const PlayerMovementSystem: SystemDef = {
     env.solids = solidsFor(region);
     env.bounds = region.bounds;
     env.maxSpeed = Math.min(
-      PLAYER_MAX_SPEED_MPS * (1 + runMoveSpeedPct(run)),
+      PLAYER_MAX_SPEED_MPS * runMoveSpeedFactor(run),
       PLAYER_MAX_SPEED_CAP_MPS,
     );
     env.dashRechargePct = runDashRechargePct(run);

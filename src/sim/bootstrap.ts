@@ -50,6 +50,7 @@ import { allocatePlayerEntity } from "./player";
 import { createSystemScratch, type SystemScratch } from "./system-scratch";
 import { SpatialHashGrid } from "./spatial";
 import { createRunProgression, type RunProgression } from "./progression/run-progression";
+import { resolveMetaStats } from "./progression/meta-stats";
 // The run-start loadout publication and its load-time catalogue predicate
 // (`R-5.2`).
 //
@@ -608,7 +609,7 @@ export function bootstrapSim(deps: SimDeps): World {
     enemyAi: createEnemyAiTable(),
     queues: { destroy: new DestroyQueue(), damage: new DamageQueue() },
     input: emptyInputFrame(),
-    progression: createRunProgression(),
+    progression: createRunProgression(resolveMetaStats(config.metaStats)),
     slots: null,
     // R-10.6: the creature record's tags, or `["any"]` for an id with no record (a fixture).
     creatureTags: findCreatureLoadout(config.creatureId)?.record.tags ?? ["any"],
@@ -632,13 +633,11 @@ export function bootstrapSim(deps: SimDeps): World {
   // has already closed twice — `RunState.regionIndex` and `sim/abilities`' slot
   // `WeakMap`). The store row IS the handle's home.
   //
-  // `metaStats` is `R-18.15`'s permanent-upgrade carrier. It holds no
-  // `maxHealthPct`/`maxHealthFlat` today (a fresh profile is empty, and the
-  // permanent-upgrade layer is not built), so the sums stay `0` and `maxHealth`
-  // is exactly `PLAYER_BASE_HEALTH`. The parameterised call is deliberate: it is
-  // the seam a later milestone passes real sums through, rather than a constant
-  // this line would have to be revisited to change.
-  allocatePlayerEntity(world);
+  // `RunConfig.metaStats` is `R-18.15`'s permanent-upgrade carrier, frozen onto
+  // `world.progression.metaStats` above. Its max-health term scales the spawn
+  // health (`R-7.1`, `R-15.13`); the in-run sums are `0` at run start, and a fresh
+  // profile's term is `0`, so `maxHealth` is then exactly `PLAYER_BASE_HEALTH`.
+  allocatePlayerEntity(world, 0, 0, world.progression.metaStats.maxHealthPct);
 
   // --- Publish the run's starting ability loadout (`R-5.2`). ---
   //

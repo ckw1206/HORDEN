@@ -110,7 +110,8 @@ export interface HealthRecord {
 }
 
 /**
- * `R-7.1`: `maxHealth = baseMaxHealth × (1 + ΣmaxHealthPct) + ΣmaxHealthFlat`.
+ * `R-7.1`: `maxHealth = (baseMaxHealth × (1 + ΣmaxHealthPct) + ΣmaxHealthFlat) × (1 + m)`, where
+ * `m` is the permanent-upgrade term (`R-15.13`, `0` for an enemy and a fresh profile).
  * Pure; the caller resolves the stat sums (`stats.ts`) and passes them in,
  * so this module owns the formula and not the stat-block computation.
  */
@@ -118,8 +119,9 @@ export function computeMaxHealth(
   baseMaxHealth: number,
   maxHealthPctSum: number,
   maxHealthFlatSum: number,
+  maxHealthMeta = 0,
 ): number {
-  return baseMaxHealth * (1 + maxHealthPctSum) + maxHealthFlatSum;
+  return (baseMaxHealth * (1 + maxHealthPctSum) + maxHealthFlatSum) * (1 + maxHealthMeta);
 }
 
 /**

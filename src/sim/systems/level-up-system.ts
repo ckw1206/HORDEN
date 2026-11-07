@@ -34,6 +34,7 @@ import {
   ensureProgression,
   retainOffer,
   runMaxHealthFlat,
+  runMaxHealthMeta,
   runMaxHealthPct,
   SKIP_ESSENCE,
   type ChoiceSource,
@@ -210,7 +211,12 @@ function applySelectedUpgrade(
 
   // R-7.1: a max-health modifier raises the player's ceiling now; health is not
   // raised with it.
-  syncPlayerMaxHealth(sim.world, runMaxHealthPct(run), runMaxHealthFlat(run));
+  syncPlayerMaxHealth(
+    sim.world,
+    runMaxHealthPct(run),
+    runMaxHealthFlat(run),
+    runMaxHealthMeta(run),
+  );
 }
 
 /**

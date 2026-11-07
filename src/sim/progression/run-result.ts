@@ -86,6 +86,7 @@ import type { World } from "../bootstrap";
 // `R-1.13`'s scoreboard constant, from its single declaration site in this
 // module's own subtree (`./constants`) rather than restated here (`AGENTS.md` §1).
 import { SURVIVAL_SCORE_PER_SECOND } from "./constants";
+import { evaluateUnlocks } from "./unlock-eval";
 import {
   ESSENCE_SOURCES,
   essenceFor,
@@ -485,10 +486,7 @@ export function unlocksEarnedFor(
   mode: RunMode,
   outcome: RunOutcome,
 ): readonly string[] {
-  const earned: string[] = [];
-  if ((killsByTier.guardian ?? 0) > 0) earned.push("aquafin");
-  if (mode === "classic" && outcome === "victory") earned.push("thornback");
-  return earned;
+  return evaluateUnlocks({ killsByTier, mode, outcome });
 }
 
 /**

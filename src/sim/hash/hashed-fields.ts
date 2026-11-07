@@ -646,7 +646,15 @@ export type HashedWorldField = {
  * not a second one.
  */
 export type RunProgressionFieldPlacement =
-  | { readonly hashed: true; readonly reader: (run: RunProgression) => unknown }
+  | {
+      readonly hashed: true;
+      readonly reader: (run: RunProgression) => unknown;
+      /**
+       * When present and `false` for a run, the field folds nothing (no name, no value), so a run
+       * whose field holds its inert default hashes exactly as before the field existed.
+       */
+      readonly foldWhen?: (run: RunProgression) => boolean;
+    }
   | { readonly hashed: false; readonly excluded: string };
 
 /**
@@ -790,6 +798,15 @@ export const RUN_PROGRESSION_PLACEMENT = {
   // (`R-3.5`, `R-2.5`) decide the next tick's jump, fall and coyote outcome.
   playerVelY: { hashed: true, reader: (run: RunProgression) => run.playerVelY },
   playerGrounded: { hashed: true, reader: (run: RunProgression) => run.playerGrounded },
+  // The run's frozen permanent-upgrade term (`R-15.13`): five fractions folded in
+  // `META_STAT_KEYS` order. Two runs that differ only in `metaStats` are different runs
+  // (`R-16.5`). A fresh profile's all-zero term folds nothing, so a run with no permanent
+  // upgrades keeps the hash it had before the term existed.
+  metaStats: {
+    hashed: true,
+    reader: (run: RunProgression) => run.metaStats.vector,
+    foldWhen: (run: RunProgression) => !run.metaStats.isEmpty,
+  },
   killsByTier: {
     hashed: false,
     excluded:
@@ -873,6 +890,7 @@ export const RUN_PROGRESSION_FOLD_ORDER = [
   "playerX",
   "playerY",
   "playerZ",
+  "metaStats",
 ] as const;
 
 /** The element union of {@link RUN_PROGRESSION_FOLD_ORDER}. */

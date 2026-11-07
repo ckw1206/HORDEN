@@ -39,7 +39,6 @@ const KNOWN_UNCOVERED: Readonly<Record<string, string>> = {
   "R-13.7": "enforced under R-1.10 (region-clear award); no test names R-13.7",
   "R-14.7": "implemented (aim direction); existing tests cite it outside their titles",
   "R-15.2": "tier Essence is content data (enemies/tier-values); no test names it",
-  "R-15.13": "owner L-C: the meta term per stat is not folded yet; no test names it",
   "R-18.2":
     "not implemented: nothing latches or consumes `pressed` bits; the loop hands one frame to every tick",
   "R-18.5":

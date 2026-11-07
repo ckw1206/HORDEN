@@ -29,6 +29,7 @@ import type { StatModifier } from "@/sim/combat";
 import { PLAYER_LEVEL_CAP, XP_ORB_VALUE_TO_ESSENCE } from "./constants";
 import { Pool, POOL_CAPACITIES } from "@/sim/ecs/pools";
 import { xpToNext } from "./xp-curve";
+import { EMPTY_META_STATS, type ResolvedMetaStats } from "./meta-stats";
 import { bankEssence, createEssenceLedger } from "./essence-ledger";
 import {
   createOrb,
@@ -114,6 +115,12 @@ export type EmitEvent = (event: GameEvent) => void;
  * aggregate; no method hides a rule.
  */
 export interface RunProgression {
+  /**
+   * `R-15.13` — the run's frozen permanent-upgrade term, set once by `createRunProgression` from
+   * `RunConfig.metaStats` and never written after (`R-18.15`). The stat folds of `derived-stats`
+   * read it as the last factor after every in-run modifier (`R-6.2`). Hashed (`R-16.5`).
+   */
+  readonly metaStats: ResolvedMetaStats;
   /** `R-9.6` — the player's current level, `1..PLAYER_LEVEL_CAP`. */
   level: number;
   /** `R-9.7` — XP banked toward the next level (float; never rounded). */
@@ -243,8 +250,11 @@ export function recordBossDefeated(run: RunProgression): void {
 }
 
 /** A fresh run's progression state (`05` §1.1: level 1, nothing banked). */
-export function createRunProgression(): RunProgression {
+export function createRunProgression(
+  metaStats: ResolvedMetaStats = EMPTY_META_STATS,
+): RunProgression {
   return {
+    metaStats,
     level: 1,
     xpTotal: 0,
     pendingLevelCount: 0,
