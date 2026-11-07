@@ -125,6 +125,8 @@ import { idx as idxOf, type EntityHandle } from "@/core/ecs";
 import type { PlayerRow, PlayerStore } from "../combat";
 import { releaseEntity } from "./cleanup-system";
 import { healthStoreFor } from "./health-system";
+import { statusStoreFor } from "./status-effect-system";
+import { playerHandleOf } from "../player";
 import { projectileStoreFor } from "./projectile-system";
 import { endRunAsVictory } from "./run-termination-system";
 import { phaseMask, type SystemDef } from "./system-def";
@@ -396,7 +398,7 @@ function openPortal(fsm: StageFsm, scratch: StageScratch, region: RegionDef): vo
  *   velocity, the vertical velocity and the grounded flag are reset, and the
  *   `Player` row's dash in progress, dash direction, coyote window and jump buffer
  *   are cleared. Dash charges and their recharge carry over (`07` §10.2 keeps
- *   cooldowns).
+ *   cooldowns). The player's status effects are cleared (`07` §10.2).
  * - **Teardown.** Live projectiles are returned to their pool, uncollected orbs are
  *   released (`07` §10.2, `R-18.12`), and every enemy entity (anything with a
  *   `Health` row that is neither the player nor a bound boss encounter) is released
@@ -443,6 +445,11 @@ function applyRegionEntry(
   run.playerVelY = 0;
   run.playerVelZ = 0;
   run.playerGrounded = true;
+
+  // `07` §10.2 (default): the player's live status effects come from the dead region's combat
+  // and are cleared at the boundary.
+  const playerHandle = playerHandleOf(world);
+  if (playerHandle !== undefined) statusStoreFor(world).remove(playerHandle);
 
   if (players !== undefined && playerSlot >= 0) {
     const row = players.get(playerSlot) as PlayerRow;

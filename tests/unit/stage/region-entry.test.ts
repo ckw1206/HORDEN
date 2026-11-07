@@ -16,6 +16,8 @@ import type { EnemyStore } from "@/sim/combat/enemy-store";
 import { spawnXpOrbs } from "@/sim/progression";
 import { projectileStoreFor } from "@/sim/systems/projectile-system";
 import { healthStoreFor } from "@/sim/systems/health-system";
+import { statusStoreFor } from "@/sim/systems/status-effect-system";
+import { playerHandleOf } from "@/sim/player";
 import type { InputFrame } from "@/core/input";
 import { createFixtureSpec } from "../../harness/content-fixture";
 import { makeSim } from "../../harness/make-sim";
@@ -49,6 +51,15 @@ function enterRegion2() {
   h.step(1);
   world.stage.state = "PORTAL_SPAWNED";
   let enemy = world.handles.alloc();
+  const playerHandle = playerHandleOf(world)!;
+  const burn = (): void => {
+    statusStoreFor(world).containerFor(playerHandle).applyStatus("Burn", {
+      sourceHandle: null,
+      sourceDamage: 10,
+      nowTick: world.tick,
+      element: "Fire",
+    });
+  };
 
   for (let i = 0; i < 400 && world.stage.regionIndex === 1; i += 1) {
     const run = world.progression;
@@ -66,6 +77,7 @@ function enterRegion2() {
       coyoteTicks: 4,
       jumpBufferTicks: 4,
     });
+    burn();
     if (!world.handles.isAlive(enemy)) enemy = world.handles.alloc();
     healthStoreFor(world).recordFor(enemy).health = 10;
     enemies.set(idx(enemy), {
@@ -89,11 +101,11 @@ function enterRegion2() {
     });
     h.step(1, { at: () => IDLE });
   }
-  return { world, players, playerSlot, enemy };
+  return { world, players, playerSlot, enemy, playerHandle };
 }
 
 describe("region entry (R-13.5, 07 §10.1 steps 3-4)", () => {
-  const { world, players, playerSlot, enemy } = enterRegion2();
+  const { world, players, playerSlot, enemy, playerHandle } = enterRegion2();
   const start = requireRegion("region_verdant_deep" as never).playerStart;
 
   it("reaches region 2 through the portal", () => {
@@ -125,6 +137,12 @@ describe("region entry (R-13.5, 07 §10.1 steps 3-4)", () => {
     expect(world.handles.isAlive(enemy)).toBe(false);
     expect(projectileStoreFor(world).liveCount).toBe(0);
     expect(world.progression.orbs.length).toBe(0);
+  });
+
+  it("clears the player's live status effects at the boundary (07 §10.2 default)", () => {
+    // The probe re-applies Burn on every tick before the transition, so a Burn on the player
+    // after it can only mean the transition did not clear it.
+    expect(statusStoreFor(world).peek(playerHandle)?.countOf("Burn") ?? 0).toBe(0);
   });
 
   it("keeps the player entity across the boundary (07 §10.2)", () => {

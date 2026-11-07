@@ -438,7 +438,7 @@ The Guardian encounter (`guardian_rootbeast`) triggers on wave-5 completion; its
 | Budget scaling | no wave budget; boss scales by `D` at encounter start | `R-11.5`, `R-12.11` |
 | Enemy mix | none spawned by the wave system; boss summons adds (`bossRift`, `R-12.8`) | `R-12.8`, `R-12.12` |
 | Gate | **`finalboss_rootheart`** — its death sets run outcome `victory` | `R-1.8`, `R-13.6` |
-| Trigger | boss awakens when the player passes `BOSS_TRIGGER_RADIUS_M` from `playerStart` | `R-13.6` |
+| Trigger | boss awakens when the player passes `BOSS_TRIGGER_RADIUS_M` from `playerStart`. `playerStart` is on the west rim, 36 m from `arenaCenter`, on the lane between two spike clusters, so walking to the centre passes the mark (`DECISIONS.md` D-271) | `R-13.6` |
 | Portal | **none** — this is the last region | `R-1.4` |
 | Reward | boss Essence tier + run-completion bonus (`ESSENCE_RUN_COMPLETE_PER_REGION × regions cleared`) + outcome `victory` | `R-15.3`, `R-13.6` |
 | Music / ambience | `music_rootheart_sanctum`, `amb_sanctum` (presentation) | — |

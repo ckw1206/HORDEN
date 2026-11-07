@@ -582,6 +582,33 @@ describe("sim/stage -- the final-boss gate (R-13.6)", () => {
     expect(fsm.finalGateTriggered).toBe(true);
   });
 
+  it("the gate fires when the player walks from playerStart to the arena centre (R-13.6, 07 §7.3)", () => {
+    const centre = REGION_3.bossArena!.arenaCenter;
+    const start = REGION_3.playerStart;
+    // The centre is past the trigger radius from the start, so walking there fires the gate.
+    expect(hasPassedTriggerRadius(start, centre, BOSS_TRIGGER_RADIUS_M)).toBe(true);
+    const fsm = classicRun();
+    fsm.state = "FINAL_REGION";
+    const out = createFinalGateResult();
+    // The start itself does not fire it.
+    tickFinalGate(fsm, REGION_3, { x: start.x, y: 0, z: start.z }, out);
+    expect(out.triggered).toBe(false);
+    // A walk along the straight line from the start to the centre does, before arriving.
+    let firedAt = -1;
+    for (let step = 1; step <= 100; step += 1) {
+      const t = step / 100;
+      const p = {
+        x: start.x + (centre.x - start.x) * t,
+        y: 0,
+        z: start.z + (centre.z - start.z) * t,
+      };
+      tickFinalGate(fsm, REGION_3, p, out);
+      if (out.triggered && firedAt < 0) firedAt = step;
+    }
+    expect(firedAt).toBeGreaterThan(0);
+    expect(firedAt).toBeLessThan(100);
+  });
+
   it("uses the authored arena trigger radius, not a hardcoded one (R-13.6)", () => {
     // Region 3 authors bossArena.triggerRadiusM from BOSS_TRIGGER_RADIUS_M.
     expect(REGION_3.bossArena?.triggerRadiusM).toBe(BOSS_TRIGGER_RADIUS_M);
@@ -589,13 +616,10 @@ describe("sim/stage -- the final-boss gate (R-13.6)", () => {
   });
 
   it("measures from playerStart, not from the arena centre (R-13.6)", () => {
-    // The authored region 3 happens to put arenaCenter at the origin, the same
-    // point as playerStart -- so the real record CANNOT distinguish "measured
-    // from playerStart" from "measured from arenaCenter" (AGENTS.md §6: a test
-    // whose result is the same under both hypotheses is not evidence). Vary the
-    // two axes apart with a synthetic region whose centre differs from its
-    // playerStart, so the experiment can actually falsify the wrong hypothesis.
-    expect(REGION_3.bossArena?.arenaCenter).toEqual(REGION_3.playerStart);
+    // The authored region 3 puts playerStart on the west rim, away from arenaCenter, so the
+    // real record distinguishes the two hypotheses (AGENTS.md §6). This case varies the two
+    // axes further apart still, with a synthetic region whose centre is 50 m from its start.
+    expect(REGION_3.bossArena?.arenaCenter).not.toEqual(REGION_3.playerStart);
 
     const start = { x: 0, y: 0, z: 0 };
     // The arena centre sits 50 m along +Z. A point 26 m along +Z is past the

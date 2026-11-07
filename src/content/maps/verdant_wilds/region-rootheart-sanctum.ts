@@ -49,6 +49,9 @@ import type { RegionDef } from "./types";
 /** `R-2.3` — half of `ARENA_EXTENT_BOSS`; the arena is origin-centred. */
 const HALF_BOSS = ARENA_EXTENT_BOSS_M / 2;
 
+/** The west rim, where the player enters (`R-13.5`) and from where `R-13.6` measures. */
+const PLAYER_START_X_M = -36;
+
 export const regionRootheartSanctum: RegionDef = {
   id: "region_rootheart_sanctum",
   displayName: "Rootheart Sanctum",
@@ -204,17 +207,17 @@ export const regionRootheartSanctum: RegionDef = {
       role: "keepIn",
     },
     {
-      // `R-13.6`'s trigger region: a box circumscribing the trigger sphere, so
-      // the sim can bucket it in the static grid (`07` §3.3) without a sphere
-      // broad phase. Its half-extent is the imported radius, not a literal.
+      // `R-13.6`'s trigger region: a box circumscribing the trigger sphere about
+      // `playerStart`, clipped to the arena, so the sim can bucket it in the static grid
+      // (`07` §3.3) without a sphere broad phase. Its half-extent is the imported radius.
       id: "boss_trigger_sanctum",
       aabb: {
-        minX: ARENA_CENTER_M - BOSS_TRIGGER_RADIUS_M,
-        maxX: ARENA_CENTER_M + BOSS_TRIGGER_RADIUS_M,
+        minX: Math.max(PLAYER_START_X_M - BOSS_TRIGGER_RADIUS_M, -HALF_BOSS),
+        maxX: PLAYER_START_X_M + BOSS_TRIGGER_RADIUS_M,
         minY: 0,
         maxY: 8,
-        minZ: ARENA_CENTER_M - BOSS_TRIGGER_RADIUS_M,
-        maxZ: ARENA_CENTER_M + BOSS_TRIGGER_RADIUS_M,
+        minZ: -BOSS_TRIGGER_RADIUS_M,
+        maxZ: BOSS_TRIGGER_RADIUS_M,
       },
       role: "bossTrigger",
     },
@@ -234,7 +237,10 @@ export const regionRootheartSanctum: RegionDef = {
   // exercises the negative direction.
   portalAnchors: [],
 
-  playerStart: { x: 0, y: 0, z: 0 },
+  // `R-13.6` measures the trigger from here, so the player enters on the west rim (on the
+  // lane between two spike clusters, 36 m from `arenaCenter`) and passes the radius on the way
+  // to the centre. A start on the centre itself would never be left by walking to it.
+  playerStart: { x: PLAYER_START_X_M, y: 0, z: 0 },
 
   // `R-12.8` / `R-13.6` — the boss arena. `triggerRadiusM` is the imported
   // `BOSS_TRIGGER_RADIUS_M`, so the rulebook's 25.0 m appears once in `src/`.
