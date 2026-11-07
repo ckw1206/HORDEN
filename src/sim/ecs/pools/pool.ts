@@ -158,10 +158,11 @@ export class Pool<T> {
    * Visit every held slot in ascending slot-index order (R-2.11). A plain
    * indexed loop over the slot array — no `Map`/`Set` iteration, no key order
    * (R-16.4), and no closure created per call (the caller passes one visitor).
+   * The visitor also receives the slot index.
    */
-  forEachLive(visitor: (item: T) => void): void {
+  forEachLive(visitor: (item: T, slotIndex: number) => void): void {
     for (let i = 0; i < this.slots.length; i++) {
-      if (this.inUse[i]) visitor(this.slots[i]!);
+      if (this.inUse[i]) visitor(this.slots[i]!, i);
     }
   }
 }

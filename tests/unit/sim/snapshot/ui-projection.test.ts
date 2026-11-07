@@ -325,9 +325,6 @@ describe("publishUiProjection — the boss bar (R-12.2, R-12.3)", () => {
 describe("publishUiProjection — read-only (R-16.5)", () => {
   it("leaves the state hash identical whether or not it publishes every tick", () => {
     const TICKS = 2500; // spans the first level-up (tick 1334) and several fights
-    // The two sims run one after the other, never interleaved: the movement
-    // system's carried velocity is a module global (see the report), so
-    // interleaving two sims perturbs both with or without a publisher.
     const trace = (publish: boolean): { hashes: bigint[]; initial: bigint; level: number } => {
       const h = run(SEED, true);
       const tape = tapeFor(h);

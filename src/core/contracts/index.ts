@@ -131,5 +131,7 @@ export interface UiProjectionReader {
 }
 // `SaveBoundary` (`10` §11) is declared in `services/save/save-service.ts`, not here: its signatures name `ProfileDoc` (L3) and `RunResult` (L2), which core may not import (this header's scope note), so the boundary lives with its producer per AGENTS §3.
 
+export { MESH_KIND } from "./mesh-kind";
+export type { MeshKindId } from "./mesh-kind";
 export type { RunResultSummary, RunSummaryOutcome } from "./run-result-summary";
 export type { RunUiBridge } from "./run-ui-bridge";
