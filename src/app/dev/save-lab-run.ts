@@ -25,8 +25,8 @@
  * ends the run through `endRunManually` — `R-11.11(c)`, the pause menu's "Exit
  * run", a real production exit path — and the payload's `outcome` is
  * `abandoned` consequently. `essenceEarned` is the `R-9.3` Essence those kills
- * banked, and `totalKills`/`damageDealt`/`bossesDefeated` carry
- * `KILLS_NOT_TALLIED`. Both are measured in `save-lab-run.test.ts`.
+ * banked, and `totalKills` is the run's real kill tally; `damageDealt`
+ * carries `KILLS_NOT_TALLIED`. Both are measured in `save-lab-run.test.ts`.
  *
  * **Determinism (`AGENTS.md` §4).** Fixed seed, fixed tick count, the shared
  * zero-input lab frame (`LAB_NEUTRAL_INPUT`), and `fixture-loader`'s manual

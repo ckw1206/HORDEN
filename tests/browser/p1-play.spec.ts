@@ -396,8 +396,8 @@ test.describe("[P1] first playable, production build", () => {
     await standStillUntilResults(page);
     await expect(page.getByTestId("results-headline")).not.toHaveText("");
     await expect(page.getByTestId("results-restart")).toBeVisible();
-    // The kills row is a count or the "not measured" mark, never a negative number (`08` §8.3).
-    await expect(page.getByTestId("results-kills").locator("dd")).toHaveText(/^(\d+|—)$/);
+    // The kills row is the sim's real tally: digits, never the "not measured" mark (`08` §8.3).
+    await expect(page.getByTestId("results-kills").locator("dd")).toHaveText(/^\d+$/);
     const resultsShot = resolve(ARTIFACTS, "P1-results.png");
     await page.screenshot({ path: resultsShot });
     await assertPng(resultsShot);

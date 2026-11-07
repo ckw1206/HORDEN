@@ -111,7 +111,7 @@ import { decodePngStats, type PngStats } from "./png-decode";
  * - `statistics` — **discriminates from BOTH the fixture and the fold**: the seed
  *   already differs from the fresh default at capture via `creaturesUnlocked: 2`
  *   (forced by the derivation above, against `1`), and the convert then moves the
- *   group off it again (`totalRuns 1`, `bestRunScore 100`, playtime …), so a
+ *   group off it again (`totalRuns 1`, `bestRunScore 120`, playtime …), so a
  *   dropped-and-re-defaulted D4 is caught by the same deep-equal on both halves.
  * - `progress` — **discriminates** (the two-entry `stages` map ≠ the
  *   fresh `{ stages: {} }` of `defaults.ts`). Both entries are `completed: false`
@@ -662,9 +662,9 @@ const SEED_B = 1521549314;
  * 600 driven ticks plus the one tick `RunTerminationSystem@1500` needs to turn
  * the manual exit into the transition, which `RunTimer@50` has already counted). */
 const RUN_TIME_S = 10.016666666666666;
-/** Measured `RunResult.score` — R-1.13's Survival time term only (no content
- * registry exists in the dev lab, so nothing tallies a kill). */
-const RUN_SCORE = 100;
+/** Measured `RunResult.score` of run `a`: R-1.13's Survival time term plus the score its two
+ * kills earn (`src/app/dev/save-lab-run.test.ts` pins both runs' kills and scores). */
+const RUN_SCORE = 120;
 /** What `tests/harness/lab-kill-essence` returns, named structurally. */
 interface LabKillEssence {
   readonly essence: number;
@@ -1126,6 +1126,7 @@ const PROFILE_FOLD_FIELDS = [
   "lastSettledRunId",
   "statistics.bestRunScore",
   "statistics.bestSurvivalTimeS",
+  "statistics.totalKills",
   "statistics.totalPlaytimeS",
   "statistics.totalRuns",
 ].sort();
@@ -1330,6 +1331,10 @@ test.describe("[M8] save and reload (14 §8's scenario, §15.5's M8 row)", () =>
       // Non-vacuity: run a must bank Essence, or a re-credit of it would add 0 and
       // the double-credit control below could not see it.
       expect(ESSENCE_A, "run a's kills bank no Essence").toBeGreaterThan(0);
+      expect(
+        killA.kills,
+        "run a kills something, so the kill tally is not trivially 0",
+      ).toBeGreaterThan(0);
 
       // ==================================================================
       // 1. Settle a short run — the guest settle, `12` §8.1.2's T5-alone case.
@@ -1347,7 +1352,10 @@ test.describe("[M8] save and reload (14 §8's scenario, §15.5's M8 row)", () =>
       expect(runFacts?.survivalSeconds).toBe(RUN_TIME_S);
       expect(runFacts?.score).toBe(RUN_SCORE);
       expect(runFacts?.essenceEarned, "R-9.3: the Essence run a's kills banked").toBe(ESSENCE_A);
-      expect(runFacts?.totalKills, "nothing tallied kills").toBe(-1);
+      expect(
+        runFacts?.totalKills,
+        "the run's real kill tally, as the lab's derivation counts it",
+      ).toBe(killA.kills);
 
       const afterGuest = await readSaved(page);
       const guestJournal = await journalOf(page);
@@ -1462,9 +1470,10 @@ test.describe("[M8] save and reload (14 §8's scenario, §15.5's M8 row)", () =>
       );
       expect(afterConvert.profile?.lastSettledRunId).toBe(SEED_A);
       expect(afterConvert.profile?.statistics.totalRuns).toBe(1);
-      expect(afterConvert.profile?.statistics.totalKills, "KILLS_NOT_TALLIED contributes 0").toBe(
-        0,
-      );
+      expect(
+        afterConvert.profile?.statistics.totalKills,
+        "the converted run's kills land on the lifetime counter",
+      ).toBe((FIXTURE_STATISTICS["totalKills"] ?? 0) + killA.kills);
       expect(afterConvert.profile?.statistics.bestRunScore).toBe(RUN_SCORE);
       expect(afterConvert.settings, "no settle writes settings").toEqual(preRun.view.settings);
 
@@ -1638,7 +1647,7 @@ test.describe("[M8] save and reload (14 §8's scenario, §15.5's M8 row)", () =>
       expect(
         afterReload.profile?.statistics,
         "statistics: non-default at capture via the seeded creaturesUnlocked (2 vs the " +
-          "fresh 1) AND moved off it again by the convert (totalRuns 1, bestRunScore 100, " +
+          "fresh 1) AND moved off it again by the convert (totalRuns 1, bestRunScore 120, " +
           "playtime, best survival) — see the header: this group discriminates from BOTH " +
           "the fixture and the fold",
       ).not.toEqual(F1_FRESH_STATISTICS);
@@ -1857,8 +1866,8 @@ test.describe("[M8] save and reload (14 §8's scenario, §15.5's M8 row)", () =>
       expect(secondJournal.puts.profile ?? 0, "one profile record put").toBe(1);
       expect(
         secondJournal.committedTx[CHARACTERS_TX] ?? 0,
-        "measured, and pinned by src/app/dev/save-lab-run.test.ts: an empty content " +
-          "registry makes run duration the only score source, so seed b's rank fold is " +
+        "measured, and pinned by src/app/dev/save-lab-run.test.ts: " +
+          "seed b scores below seed a, and the rank record keeps the best, so seed b's fold is " +
           "byte-identical to what seed a already wrote. The rank lane commits nothing " +
           "here — which is precisely why the double-credit control keys on the account " +
           "lane, where the two runs DO differ.",

@@ -16,7 +16,6 @@
 
 import { describe, expect, it } from "vitest";
 import { stepSimulation, type RunResult } from "@/sim";
-import { KILLS_NOT_TALLIED } from "@/sim/progression";
 import type { CharacterDoc, ProfileDoc } from "@/services/save";
 import { LAB_NEUTRAL_INPUT } from "./feel-harness";
 import { buildFixtureSim } from "./fixture-loader";
@@ -82,7 +81,7 @@ describe("S-M8.1 save-lab run driver — the payload is the real terminal payloa
     expect(run.fixture.creatureId).toBe(SAVE_LAB_CREATURE_ID);
   });
 
-  it("measures the payload's fields: 601/60 s of run time, a non-zero score, no tallies", () => {
+  it("measures the payload's fields: 601/60 s of run time, a non-zero score, the kill tally", () => {
     // 600 ticks at 1/60 s, plus the one tick it takes the registered
     // `RunTerminationSystem` (order 1500) to turn the manual exit into the
     // transition: `RunTimer` (order 50) advances `runTimeS` earlier in that same
@@ -96,8 +95,10 @@ describe("S-M8.1 save-lab run driver — the payload is the real terminal payloa
     expect(run.result.score).toBeGreaterThan(0);
     // `essenceEarned` is the `R-9.3` Essence the run's kills bank, asserted against
     // its independent derivation in `tests/unit/app/save-lab-essence.test.ts`.
-    // Nothing tallies kills.
-    expect(run.result.totalKills).toBe(KILLS_NOT_TALLIED);
+    // The run's kill tally is a real count (never the not-tallied -1): measured, the starting
+    // kit kills 2 of the drained enemies within the driven ticks, and no boss falls.
+    expect(run.result.totalKills).toBe(2);
+    expect(run.result.bossesDefeated).toBe(0);
     expect(run.result.unlocksEarned).toEqual([]);
     expect(run.ticksDriven).toBe(SAVE_LAB_TICKS + 1);
   });
@@ -196,23 +197,21 @@ describe("S-M8.1 foldCharacterRank — the D8 fold, and the two fields it refuse
     expect(held).toEqual(holder);
   });
 
-  it("measured: the two seeds score IDENTICALLY, so the double-credit control keys on the profile lane, not on D8", () => {
-    // An empty content registry makes run duration the only score source
-    // (R-1.13's time term; the kill and boss terms are skipped while kills are
-    // untallied), and both lab runs last the same number of ticks. Seed is the
-    // ONLY difference between the two payloads. Recorded here because it decides
-    // the browser gate's design: a seed-b fold that produced different D8 bytes
-    // would let `characters` alone prove the second run banked, and it cannot —
-    // the account lane (`lastSettledRunId`, `statistics.totalRuns`) is what
-    // distinguishes a re-delivered run from a new one.
+  it("measured: the two seeds differ in kills and score, and the weaker run folds into the stronger one's rank unchanged", () => {
+    // Seed a kills 2 enemies and scores above seed b, which kills none; both runs last the same
+    // number of ticks, so `survivalSeconds` is equal. Recorded here because it decides the
+    // browser gate's design: the rank record keeps the best of each field, so once seed a has
+    // written it, seed b's fold changes no byte and the rank lane commits nothing for the second
+    // run. The account lane (`lastSettledRunId`, `statistics.totalRuns`) is what distinguishes a
+    // re-delivered run from a new one.
     const a = driveSaveLabRun("a").result;
     const b = driveSaveLabRun("b").result;
-    expect(b.score).toBe(a.score);
+    expect(a.totalKills).toBeGreaterThan(b.totalKills);
+    expect(a.score).toBeGreaterThan(b.score);
     expect(b.survivalSeconds).toBe(a.survivalSeconds);
     expect(b.runSeed).not.toBe(a.runSeed);
-    expect(foldCharacterRank(DEFAULT_CHARACTER, b)).toEqual(
-      foldCharacterRank(DEFAULT_CHARACTER, a),
-    );
+    const afterA = foldCharacterRank(DEFAULT_CHARACTER, a);
+    expect(foldCharacterRank(afterA, b)).toEqual(afterA);
   });
 });
 
