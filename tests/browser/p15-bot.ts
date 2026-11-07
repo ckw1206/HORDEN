@@ -211,9 +211,9 @@ export interface FleeOptions {
   /**
    * End the drive only once `done` has held continuously for this many ms (default 0: the
    * first `done` ends it). A level-up raises the level the instant the XP threshold crosses
-   * (`R-9.6`) but its offer screen opens only after the grace ticks elapse (`R-9.8`), so a
-   * `done` that also watches the open offer can read true moments before that screen appears;
-   * holding `done` keeps the bot on the drive to answer it.
+   * (`R-9.5`, `R-9.8`) but its offer screen opens only after the grace ticks elapse
+   * (`R-9.8`), so a `done` that also watches the open offer can read true moments before that
+   * screen appears; holding `done` keeps the bot on the drive to answer it.
    */
   readonly stableDoneMs?: number;
   /**

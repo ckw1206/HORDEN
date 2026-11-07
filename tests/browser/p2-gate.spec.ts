@@ -261,16 +261,16 @@ async function answerOverlay(page: Page, tally?: DriveTally): Promise<void> {
   }
 }
 
-/** The HUD's level figure (`R-9.6`). */
+/** The HUD's level figure (`08` §6.2). */
 async function hudLevel(page: Page): Promise<number> {
   return Number(((await page.getByTestId("hud-level").textContent()) ?? "").replace(/\D+/g, ""));
 }
 
 /**
  * How long `done` must hold before {@link playUntilLevel} ends its drive. The level rises the
- * instant the XP threshold crosses (`R-9.6`) while the offer screen opens only after the
- * grace ticks elapse (`R-9.8`), so exiting on the first true `done` could hand the run back
- * with the drive's own level-up offer about to open, unanswered.
+ * instant the XP threshold crosses (`R-9.5`, `R-9.8`) while the offer screen opens only after
+ * the grace ticks elapse (`R-9.8`), so exiting on the first true `done` could hand the run
+ * back with the drive's own level-up offer about to open, unanswered.
  */
 const OFFER_SETTLE_MS = 300;
 
@@ -616,7 +616,7 @@ test.describe("[P2] menus, kinematics, saving and bosses on the production build
     await page.getByTestId("pause-resume").click();
     await expect(page.getByTestId("pause-menu")).toHaveCount(0);
 
-    // Earn Essence: play one level past where the drive starts (`R-9.6`) — a threshold may
+    // Earn Essence: play one level past where the drive starts (`R-9.8`) — a threshold may
     // already have crossed and been answered on the way here — with every level-up offer
     // answered by picking a card (`R-9.10`) and every round-end offer by Skip (`R-19.10`).
     const driveGoal = (await hudLevel(page)) + 1;
@@ -651,10 +651,10 @@ test.describe("[P2] menus, kinematics, saving and bosses on the production build
     ).toBeGreaterThan(0);
     // The results ledger (`R-15.4`) lists the run's Skip Essence (`R-9.10`) in its own row,
     // and it must hold exactly the skips counted at the DOM above, by the bot's drive and by
-    // this spec's surfaces together. Every level-up offer was picked, so only round-up skips
-    // may appear: a surface that skipped a level-up instead of picking would bank Essence no
-    // tally accounts for, and any other skew between the row and the counted clicks breaks
-    // the same figure. With no skips at all the row is absent.
+    // this spec's surfaces together. Every level-up offer was picked, so only round-end skips
+    // (`R-19.10`) may appear: a surface that skipped a level-up instead of picking would bank
+    // Essence no tally accounts for, and any other skew between the row and the counted clicks
+    // breaks the same figure. With no skips at all the row is absent.
     const skipRow = page.getByTestId("results-essence-skip");
     let bankedSkip = 0;
     if ((await skipRow.count()) > 0) {
@@ -663,7 +663,7 @@ test.describe("[P2] menus, kinematics, saving and bosses on the production build
     }
     expect(
       bankedSkip,
-      "the skip Essence on the results ledger is exactly the round-up skips of the run",
+      "the skip Essence on the results ledger is exactly the round-end skips of the run",
     ).toBe((drive.roundSkipped + surface.roundSkipped) * SKIP_ESSENCE);
     await expect(page.getByTestId("results-unbanked")).toBeVisible();
     await shot(page, "P2-results.png");
