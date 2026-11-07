@@ -1014,6 +1014,27 @@
 - **Why:** `08` §4.1 gives the names and the meta-row order but no copy module.
 - **Reversal:** move the constants into `HUB_STRINGS`.
 
+## D-420 — The render-counter spec reads its budgets and target thresholds from the tables of `13`
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** `tests/browser/p3-perf-capture.ts` reads `PERF_DRAW_CALL_BUDGET_HIGH` from the `13` §7.1 table, `PERF_TRIANGLE_BUDGET_HIGH` from the §7.2 table and the A1 to A4 thresholds from the §12 table, at run time. The spec cross-checks the triangle budget against `PERF_TIERS.high.triangleBudget`, which the renderer's LOD plan is built on.
+- **Why:** `14` §15.3 requires the budgets "imported from the definition site". The draw-call budget has no declaration in code, so the document table is the one place the number lives, and a copy in the spec would be a second definition. The P1.5 gate's local literal is left as it is.
+- **Reversal:** declare the constants in `render/scene/scene-config.ts` and import them.
+
+## D-421 — The stress load is the enemy lane at `MAX_ENEMIES_ALIVE`, reached by playing the shipped game
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** The capture starts a Survival run on Normal through the menus (start screen, main menu, character select, mode select), steers with the P1.5 kiting bot and waits until a drawn frame's enemy lanes hold `MAX_ENEMIES_ALIVE` live rows, read from that frame's matrix-buffer uploads. The counters are judged on frames at that load, from the same per-frame table row. A buffer's first upload, which holds identity matrices in every slot, is ignored for the enemy lanes: their capacity (`POOL_ENEMY_CAPACITY`) is above the cap, so a fully live upload is the initial one. The projectile lane is recorded and not asserted at its cap: the starter creature's abilities do not fill 900 slots, and `lod.test.ts` proves the worst-case frame against the triangle budget.
+- **Why:** `13` §10 names the stress scene and `14` §15.3 requires the load and the counters in one sample, with no test API (D-306). The roadmap's L-M row says "enemy rows at the cap".
+- **Reversal:** a `?perf=1` overlay (D-306's reversal), or a lower required row count if the owner accepts a lighter load.
+
+## D-422 — The target window is the held load, at most 120 s, at least 10 s
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** With `P3_TARGET_HW=1` the spec holds the stress load for up to the `13` §10 duration (120 s) after it is reached and asserts A1 to A4 on the frame times of that window. A player death ends the window early; a window under the `13` §10 warmup length (10 s) fails instead of reporting a mean over too few frames. A12 (three runs) and L1 (the 30-minute heap check) are written `unmeasured on target`; the capture does not run them. The spec fails on a software renderer in this mode.
+- **Why:** the shipped game's player can die, so the 120 s window `13` §12 describes cannot be guaranteed from a played run; the owner reads `windowSeconds` in the file.
+- **Reversal:** a sturdier bot, or a harness build with an invulnerable player (a test hook, which D-306 rules out).
+
 ## D-430 — `test:perf:smoke` runs the two perf test files; the timing harness stays a separate command
 
 - **Date:** 2026-11-08 (decided by coordinator under owner delegation 2026-11-07).

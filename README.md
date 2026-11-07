@@ -39,6 +39,8 @@ Package manager: pnpm 10.33.0 (if `pnpm` is not on PATH, use `npx -y pnpm@10.33.
 | Perf smoke (headless) | `pnpm run test:perf:smoke` (the `13` §10 stress scene: the 10 s smoke and the ten wave pool cycles; sim timing harness: `node tools/perf-sim.mjs`) |
 | Browser tests | `pnpm run test:browser` (Playwright; starts `pnpm run dev` itself); one milestone: `pnpm exec playwright test --grep "@M8"` |
 | P1 and P1.5 gates | `pnpm exec playwright test --project=production` (builds and serves `dist/` itself; `@P1` and `@P15` write `artifacts/browser/`) |
+| P3 render counters | `pnpm exec playwright test --project production --grep "@P3-perf"` (production build; counts draw calls and triangles at the stress load, with two controls; writes `artifacts/perf/P3-render-counters.json`; takes several minutes on software GL) |
+| P3 target-hardware timings (owner, GPU machine) | `P3_TARGET_HW=1 pnpm exec playwright test --project production --grep "@P3-perf" --headed` (also asserts rows A1 to A4 of `13` §12 and writes `artifacts/perf/P3-target-timings.json`; refuses a software renderer) |
 | Typecheck | `pnpm run typecheck` |
 | Lint | `pnpm run lint` (eslint incl. layer and comment rules, `pnpm run depcruise`, `prettier --check`) |
 | Format check | `pnpm run format` |

@@ -3,10 +3,11 @@ import { defineConfig, devices } from "@playwright/test";
 /**
  * Playwright reads tests/browser/**. Two projects, each with its own server:
  *
- * - `chromium` runs every spec except the P1, P1.5 and P2 gates against the Vite dev server (`pnpm
- *   run dev`).
- * - `production` runs the P1 gate (`p1-*.spec.ts`), the P1.5 gate (`p15-*.spec.ts`) and the P2
- *   gate (`p2-*.spec.ts`) against the **production build**: `vite build`, then `vite preview` serving `dist/`. The dev server is never involved, so the
+ * - `chromium` runs every spec except the P1, P1.5, P2 and P3 gates against the Vite dev server
+ *   (`pnpm run dev`).
+ * - `production` runs the P1 gate (`p1-*.spec.ts`), the P1.5 gate (`p15-*.spec.ts`), the P2 gate
+ *   (`p2-*.spec.ts`) and the P3 gates (`p3-*.spec.ts`, among them the render-counter capture)
+ *   against the **production build**: `vite build`, then `vite preview` serving `dist/`. The dev server is never involved, so the
  *   gate observes the bundle a player would load (`DESIGN-CHARTER.md` §6.5).
  *
  * Each webServer block waits for the URL its server prints itself -- the port is captured from
@@ -38,12 +39,12 @@ export default defineConfig({
   projects: [
     {
       name: "chromium",
-      testIgnore: /p(?:1|15|2)-.*\.spec\.ts/,
+      testIgnore: /p(?:1|15|2|3)-.*\.spec\.ts/,
       use: { ...devices["Desktop Chrome"] },
     },
     {
       name: "production",
-      testMatch: /p(?:1|15|2)-.*\.spec\.ts/,
+      testMatch: /p(?:1|15|2|3)-.*\.spec\.ts/,
       use: {
         ...devices["Desktop Chrome"],
         // Captured from `vite preview`'s stdout below, in the same way as the dev port.
