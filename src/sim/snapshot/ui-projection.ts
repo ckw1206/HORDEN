@@ -60,12 +60,20 @@ export const UI_HEARTBEAT_TICKS = TICKS_PER_SECOND / UI_HEARTBEAT_HZ;
 type ActiveRow = UiProjection["activeAbilities"][number];
 type BossBlock = NonNullable<UiProjection["boss"]>;
 type ChoiceBlock = NonNullable<UiProjection["choice"]>;
+type RoundBlock = NonNullable<UiProjection["round"]>;
+type RoundEventBlock = NonNullable<RoundBlock["event"]>;
 
 /** The reusable blocks one `out` projection points at. */
 interface Scratch {
   readonly actives: ActiveRow[];
   readonly boss: BossBlock;
   readonly choice: ChoiceBlock;
+  readonly round: RoundBlock;
+  readonly roundEvent: RoundEventBlock;
+  /** The active event's id the duration below belongs to; `""` while none is active. */
+  eventSeen: string;
+  /** The most ticks the active event has shown left: its duration, seen at its start. */
+  eventTicksMax: number;
 }
 
 const SCRATCH = new WeakMap<object, Scratch>();
@@ -101,6 +109,10 @@ function scratchFor(out: UiProjection): Scratch {
       actives,
       boss: { handle: NULL_HANDLE, phase: 0, hp: 0, hpMax: 0 },
       choice: { source: "level", level: 1, candidates: [], rerolls: 0, banishes: 0 },
+      round: { index: 0 },
+      roundEvent: { id: "", remainingS: 0, durationS: 0 },
+      eventSeen: "",
+      eventTicksMax: 0,
     };
     SCRATCH.set(out, scratch);
   }
@@ -144,12 +156,20 @@ export function publishUiProjection(sim: Sim, out: UiProjection): void {
 
   fillAbilities(world.slots, out, scratch);
   fillBoss(stores.get("Boss") as BossStore | undefined, out, scratch);
+  fillRound(world.round, out, scratch);
 
   // R-9.8: the offer is open only in `LU_PRESENT`, while the session is in
   // `LEVEL_UP`. A selection delivered through `deliverLevelUpSelection` moves the
   // FSM to `LU_APPLY` at once, which closes it.
   if (run.levelUpState === "LU_PRESENT" && world.run.phase === "LEVEL_UP") {
     const choice = scratch.choice;
+    // R-19.10: the round-end choice opens once the XP queue has drained, so a
+    // pending round choice with nothing queued ahead of it is what the open
+    // offer is; any other open offer is an XP level-up.
+    const roundOffer = world.round.pendingRoundChoice && run.pendingLevelCount === 0;
+    choice.source = roundOffer ? "round" : "level";
+    if (roundOffer) choice.roundIndex = world.round.roundIndex;
+    else delete choice.roundIndex;
     choice.level = run.level; // matches `LevelUpOffered.level` (02 §8.2)
     copyOffer(run.openOffer, choice.candidates); // R-9.9
     choice.rerolls = run.rerollsRemaining; // R-9.10
@@ -158,6 +178,37 @@ export function publishUiProjection(sim: Sim, out: UiProjection): void {
   } else {
     delete out.choice;
   }
+}
+
+/**
+ * `R-19.1`, `R-19.7` — the round index and the active event. `round` stays absent
+ * until the first round starts. The event's duration is not on `world.round`
+ * (only the ticks left are), so it is the most ticks the event has shown left:
+ * the sim publishes every tick, so that is its length from its first tick.
+ */
+function fillRound(round: Sim["world"]["round"], out: UiProjection, scratch: Scratch): void {
+  if (round.roundIndex <= 0) {
+    delete out.round;
+    return;
+  }
+  const block = scratch.round;
+  block.index = round.roundIndex;
+  if (round.eventId === null) {
+    scratch.eventSeen = "";
+    scratch.eventTicksMax = 0;
+    delete block.event;
+  } else {
+    if (scratch.eventSeen !== round.eventId || round.eventTicksRemaining > scratch.eventTicksMax) {
+      scratch.eventSeen = round.eventId;
+      scratch.eventTicksMax = round.eventTicksRemaining;
+    }
+    const event = scratch.roundEvent;
+    event.id = round.eventId;
+    event.remainingS = ticksToSeconds(round.eventTicksRemaining);
+    event.durationS = ticksToSeconds(scratch.eventTicksMax);
+    block.event = event;
+  }
+  out.round = block;
 }
 
 /**
@@ -262,6 +313,12 @@ interface EdgeKey {
   bossPhase: number;
   /** `-1` when no level-up is open. */
   choiceLevel: number;
+  /** `0` before the first round. */
+  roundIndex: number;
+  /** `""` when no round event is active. */
+  eventId: string;
+  /** `""` when no choice is open. */
+  choiceSource: string;
   /** The open offer's upgrade ids, so a second offer at the same level is an edge. */
   choiceIds: string[];
 }
@@ -293,6 +350,9 @@ function throttleFor(sim: Sim): ThrottleState {
         abilityCount: 0,
         bossPhase: -1,
         choiceLevel: -1,
+        roundIndex: 0,
+        eventId: "",
+        choiceSource: "",
         choiceIds: [],
       },
       published: false,
@@ -321,6 +381,9 @@ function edgeChanged(probe: UiProjection, last: EdgeKey): boolean {
     probe.activeAbilities.length !== last.abilityCount ||
     (probe.boss?.phase ?? -1) !== last.bossPhase ||
     (probe.choice?.level ?? -1) !== last.choiceLevel ||
+    (probe.round?.index ?? 0) !== last.roundIndex ||
+    (probe.round?.event?.id ?? "") !== last.eventId ||
+    (probe.choice?.source ?? "") !== last.choiceSource ||
     offerChanged(probe.choice?.candidates, last.choiceIds)
   );
 }
@@ -350,6 +413,9 @@ function recordEdgeKey(probe: UiProjection, last: EdgeKey): void {
   last.abilityCount = probe.activeAbilities.length;
   last.bossPhase = probe.boss?.phase ?? -1;
   last.choiceLevel = probe.choice?.level ?? -1;
+  last.roundIndex = probe.round?.index ?? 0;
+  last.eventId = probe.round?.event?.id ?? "";
+  last.choiceSource = probe.choice?.source ?? "";
   const candidates = probe.choice?.candidates;
   const count = candidates?.length ?? 0;
   last.choiceIds.length = count;
@@ -362,7 +428,8 @@ function recordEdgeKey(probe: UiProjection, last: EdgeKey): void {
  * `RUN_ACTIVE`; otherwise leave `out` untouched and return `false`. The first
  * call for a sim always fills. The edges are the `02` §9.2 list — a change in HP,
  * max HP or shield, level, phase, a cooldown becoming ready or not, the boss's
- * phase — plus the region, the loadout size and the level-up screen opening.
+ * phase — plus the region, the loadout size, the level-up screen opening, a new
+ * round, a round event starting or ending, and the choice source changing.
  */
 export function publishUiProjectionIfDue(sim: Sim, out: UiProjection): boolean {
   const state = throttleFor(sim);
