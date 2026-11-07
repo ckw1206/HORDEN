@@ -21,6 +21,14 @@ export interface ResultsView {
   readonly rows: readonly ResultsRow[];
 }
 
+/** Shown in place of a figure the run did not measure (a count below zero). */
+const NOT_AVAILABLE = "—";
+
+/** A non-negative count as text; anything below zero is "not measured", never printed as a count. */
+function formatCount(value: number): string {
+  return value >= 0 ? String(value) : NOT_AVAILABLE;
+}
+
 /**
  * Build the results view. With no summary the screen still opens, with a neutral headline
  * and no figures, so the player is never left without the restart action.
@@ -36,7 +44,7 @@ export function buildResultsView(summary: RunResultSummary | null): ResultsView 
       { id: "mode", label: RESULTS_STRINGS.mode, value: MODE_LABELS[summary.mode] },
       { id: "run-time", label: RESULTS_STRINGS.runTime, value: formatRunTimer(summary.runTimeS) },
       { id: "level", label: RESULTS_STRINGS.playerLevel, value: String(summary.playerLevel) },
-      { id: "kills", label: RESULTS_STRINGS.kills, value: String(summary.totalKills) },
+      { id: "kills", label: RESULTS_STRINGS.kills, value: formatCount(summary.totalKills) },
       { id: "essence", label: RESULTS_STRINGS.essence, value: String(summary.essenceEarned) },
     ],
   };

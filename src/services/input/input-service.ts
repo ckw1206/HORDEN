@@ -9,6 +9,7 @@
  */
 
 import type { SessionPhase } from "@/core/content-enums";
+import { DEFAULT_CAMERA_PITCH_RAD } from "@/core/contracts";
 import type { InputFrame } from "@/core/input";
 import { clamp } from "@/core/math";
 import {
@@ -44,7 +45,7 @@ export const createInputService: CreateInputService = (deps: InputServiceDeps): 
   const frame: InputFrame = {
     move: { x: 0, y: 0 },
     aimYaw: 0,
-    aimPitch: 0,
+    aimPitch: DEFAULT_CAMERA_PITCH_RAD,
     buttons: 0,
     pressed: 0,
     seq: 0,
@@ -55,7 +56,7 @@ export const createInputService: CreateInputService = (deps: InputServiceDeps): 
   let held = 0; // every bound key currently down (tracked in every phase, so a key held across a pause is still held on resume)
   let pending = 0; // rising edges since the last sample (R-14.6)
   let yaw = 0;
-  let pitch = 0;
+  let pitch = DEFAULT_CAMERA_PITCH_RAD;
   let sensitivity = CAM_SENSITIVITY_DEFAULT;
   let seq = 0;
   let locked = doc.pointerLockElement === target;

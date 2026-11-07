@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { DEFAULT_CAMERA_PITCH_RAD } from "@/core/contracts";
 import {
   CAMERA_CONFIG,
   clampPitch,
@@ -158,5 +159,9 @@ describe("createCameraRig — R-4.1 follow rig", () => {
 
   it("starts at the presentation default pitch before any aim is supplied", () => {
     expect(createCameraRig().pose.pitch).toBe(CAMERA_CONFIG.defaultPitchRad);
+  });
+
+  it("takes its default pitch from the contract the input service also starts from (09 §5.3)", () => {
+    expect(CAMERA_CONFIG.defaultPitchRad).toBe(DEFAULT_CAMERA_PITCH_RAD);
   });
 });

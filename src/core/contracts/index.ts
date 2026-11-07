@@ -135,3 +135,4 @@ export { MESH_KIND } from "./mesh-kind";
 export type { MeshKindId } from "./mesh-kind";
 export type { RunResultSummary, RunSummaryOutcome } from "./run-result-summary";
 export type { RunUiBridge } from "./run-ui-bridge";
+export { DEFAULT_CAMERA_PITCH_RAD } from "./camera";

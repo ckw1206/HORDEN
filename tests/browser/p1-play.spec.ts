@@ -5,6 +5,13 @@ import { fileURLToPath } from "node:url";
 import { assertNoErrors, collectErrors } from "./m0-canvas.assert";
 import { decodePngStats } from "./png-decode";
 import { ENEMY_INSTANCE_CAPACITY } from "@/render/scene";
+import {
+  MIN_MOVERS,
+  enemyCount,
+  moversWithinOneKind,
+  type Point,
+  type Readings,
+} from "./p1-movement";
 
 /**
  * `[P1]` — the first-playable gate (`15-roadmap.md` §12 P1, `14` §15.5; charter §6.5).
@@ -16,19 +23,23 @@ import { ENEMY_INSTANCE_CAPACITY } from "@/render/scene";
  * - **HUD and overlays** are read from the DOM the player sees (`data-testid` values owned by
  *   `ui/**`).
  * - **The player and the enemies** are read from what the renderer uploads to the GPU. The
- *   renderer keeps one instanced mesh per kind; an init script wraps `bufferData` and
- *   `bufferSubData` and keeps the latest upload of the player's matrix buffer (one instance)
- *   and of the enemy matrix buffer (`ENEMY_INSTANCE_CAPACITY` instances). A live instance's
- *   matrix ends in a 1 (its `w`), a released slot is all zeros, and the translation is in
- *   elements 12..14. These are the positions the renderer was told to draw, so a player or
- *   an enemy that does not move in the sim cannot move here.
+ *   renderer keeps one instanced mesh, and so one matrix buffer, per kind. An init script wraps
+ *   `bindBuffer`, `bufferData` and `bufferSubData` and keeps the latest upload of each buffer,
+ *   keyed by the `WebGLBuffer` it went to: the player's (one instance) and each enemy kind's
+ *   (`ENEMY_INSTANCE_CAPACITY` instances; the three enemy kinds have equal capacity, so the
+ *   buffer, not its length, tells them apart). A live instance's matrix ends in a 1 (its `w`),
+ *   a released slot is all zeros, and the translation is in elements 12..14. These are the
+ *   positions the renderer was told to draw, so a player or an enemy that does not move in the
+ *   sim cannot move here. Enemy movement is judged inside one buffer (`./p1-movement`).
  * - **The seed** is pinned by replacing the page's `crypto.getRandomValues`, the app's
  *   session RNG (R-1.2), so a run is the same run each time the gate runs. The app is not
  *   told; only its entropy source is.
  *
  * **Vacuity controls (`14` §15.4).** The gate's movement and liveness readers are checked
  * against a frozen run: the page reports `visibilitychange → hidden`, which pauses the run
- * (R-14.5), and every reader must then report *no* movement and an unchanged HUD.
+ * (R-14.5), and every reader must then report *no* movement and an unchanged HUD, while the
+ * renderer's upload counter keeps advancing (a paused run still draws). The same test first
+ * shows the reader reporting movement while the run is live, so "none" is not an unread buffer.
  *
  * The grep tag `@P1` selects this file. Artifacts are written to `artifacts/browser/`.
  */
@@ -46,24 +57,6 @@ const LEG_MS = 900;
 
 /** A frame's worth of real time the sampler waits between two enemy reads, ms. */
 const SAMPLE_GAP_MS = 250;
-
-/** Furthest an enemy can plausibly travel between two reads, metres. Beyond it a row is a respawn. */
-const MAX_STEP_M = 3;
-
-/** Least displacement counted as movement, metres. */
-const MIN_STEP_M = 0.02;
-
-interface Point {
-  readonly x: number;
-  readonly z: number;
-}
-
-interface Readings {
-  readonly player: Point | null;
-  readonly enemies: Point[];
-  /** How many matrix uploads the probe has seen; proves the renderer is drawing. */
-  readonly uploads: number;
-}
 
 interface Hud {
   readonly hp: string;
@@ -88,11 +81,26 @@ function installProbes(args: { seed: number; enemyFloats: number }): void {
 
   const probe = {
     player: null as Float32Array | null,
-    enemy: null as Float32Array | null,
+    /** The latest upload of each enemy-sized matrix buffer, by buffer identity. */
+    enemyBuffers: [] as Array<{ id: number; data: Float32Array }>,
     uploads: 0,
   };
   (window as unknown as { __p1Probe: typeof probe }).__p1Probe = probe;
   const proto = WebGL2RenderingContext.prototype;
+
+  const ARRAY_BUFFER = 0x8892;
+  const ids = new WeakMap<object, number>();
+  let bound: object | null = null;
+  const realBind = proto.bindBuffer as (target: number, buffer: WebGLBuffer | null) => void;
+  proto.bindBuffer = function wrappedBind(
+    this: WebGL2RenderingContext,
+    target: number,
+    buffer: WebGLBuffer | null,
+  ): void {
+    if (target === ARRAY_BUFFER) bound = buffer;
+    realBind.call(this, target, buffer);
+  } as typeof proto.bindBuffer;
+
   for (const name of ["bufferData", "bufferSubData"] as const) {
     const original = proto[name] as (...a: unknown[]) => void;
     (proto as unknown as Record<string, unknown>)[name] = function wrapped(
@@ -100,12 +108,18 @@ function installProbes(args: { seed: number; enemyFloats: number }): void {
       ...a: unknown[]
     ): void {
       const data = a.find((value) => value instanceof Float32Array) as Float32Array | undefined;
-      if (data !== undefined) {
+      if (data !== undefined && a[0] === ARRAY_BUFFER) {
         if (data.length === 16) {
           probe.player = Float32Array.from(data);
           probe.uploads += 1;
-        } else if (data.length === args.enemyFloats) {
-          probe.enemy = Float32Array.from(data);
+        } else if (data.length === args.enemyFloats && bound !== null) {
+          const known0 = ids.get(bound);
+          const id: number = known0 ?? probe.enemyBuffers.length;
+          if (known0 === undefined) ids.set(bound, id);
+          const copy = Float32Array.from(data);
+          const known = probe.enemyBuffers.find((entry) => entry.id === id);
+          if (known === undefined) probe.enemyBuffers.push({ id, data: copy });
+          else known.data = copy;
           probe.uploads += 1;
         }
       }
@@ -114,12 +128,16 @@ function installProbes(args: { seed: number; enemyFloats: number }): void {
   }
 }
 
-/** What the renderer was last told to draw, as world positions. */
+/** What the renderer was last told to draw, as world positions, one list per enemy buffer. */
 async function readings(page: Page): Promise<Readings> {
   return page.evaluate(() => {
     const probe = (
       window as unknown as {
-        __p1Probe: { player: Float32Array | null; enemy: Float32Array | null; uploads: number };
+        __p1Probe: {
+          player: Float32Array | null;
+          enemyBuffers: Array<{ id: number; data: Float32Array }>;
+          uploads: number;
+        };
       }
     ).__p1Probe;
     const live = (m: Float32Array, base: number): boolean => m[base + 15] === 1;
@@ -127,14 +145,16 @@ async function readings(page: Page): Promise<Readings> {
     if (probe.player !== null && live(probe.player, 0)) {
       player = { x: probe.player[12]!, z: probe.player[14]! };
     }
-    const enemies: { x: number; z: number }[] = [];
-    if (probe.enemy !== null) {
-      for (let base = 0; base + 16 <= probe.enemy.length; base += 16) {
-        if (live(probe.enemy, base))
-          enemies.push({ x: probe.enemy[base + 12]!, z: probe.enemy[base + 14]! });
+    const enemyBuffers: Array<{ id: number; points: { x: number; z: number }[] }> = [];
+    for (const entry of probe.enemyBuffers) {
+      const points: { x: number; z: number }[] = [];
+      for (let base = 0; base + 16 <= entry.data.length; base += 16) {
+        if (live(entry.data, base))
+          points.push({ x: entry.data[base + 12]!, z: entry.data[base + 14]! });
       }
+      enemyBuffers.push({ id: entry.id, points });
     }
-    return { player, enemies, uploads: probe.uploads };
+    return { player, enemyBuffers, uploads: probe.uploads };
   });
 }
 
@@ -153,17 +173,14 @@ async function hud(page: Page): Promise<Hud> {
 const distance = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.z - b.z);
 
 /**
- * Whether some enemy in `after` is a moved copy of one in `before`: its nearest counterpart is
- * further than {@link MIN_STEP_M} and within {@link MAX_STEP_M}. Rows further than the upper
- * bound from every earlier enemy are spawns, not movement, and do not count.
+ * Two reads {@link SAMPLE_GAP_MS} apart: did at least {@link MIN_MOVERS} enemies of one kind
+ * move between them (see `./p1-movement`)? Spawns do not count.
  */
-function someEnemyMoved(before: readonly Point[], after: readonly Point[]): boolean {
-  for (const enemy of after) {
-    let nearest = Number.POSITIVE_INFINITY;
-    for (const earlier of before) nearest = Math.min(nearest, distance(enemy, earlier));
-    if (nearest > MIN_STEP_M && nearest <= MAX_STEP_M) return true;
-  }
-  return false;
+async function enemiesMoved(page: Page): Promise<boolean> {
+  const before = await readings(page);
+  await page.waitForTimeout(SAMPLE_GAP_MS);
+  const after = await readings(page);
+  return moversWithinOneKind(before, after) >= MIN_MOVERS;
 }
 
 /** Hold each of W, D, S, A in turn so the player circles among the enemies, until `done`. */
@@ -193,6 +210,21 @@ async function open(page: Page): Promise<void> {
   await page.locator("[data-game-host]").focus();
   // The renderer has drawn: it uploaded the player's matrix at least once.
   await expect.poll(async () => (await readings(page)).player).not.toBeNull();
+}
+
+/**
+ * Stand still: the enemies reach the player and the run ends (R-7.8). Each level-up is
+ * answered with Skip so that a level never holds the run frozen.
+ */
+async function standStillUntilResults(page: Page): Promise<void> {
+  const results = page.getByTestId("results-screen");
+  const skip = page.getByTestId("level-up-skip");
+  const started = Date.now();
+  while (!(await results.isVisible())) {
+    if (Date.now() - started > 360_000) throw new Error("the player did not die within 360 s");
+    if (await skip.isVisible()) await skip.click();
+    await page.waitForTimeout(250);
+  }
 }
 
 async function assertPng(path: string): Promise<void> {
@@ -275,20 +307,7 @@ test.describe("[P1] first playable, production build", () => {
     );
 
     // An enemy moves, and the player is still moving while it does.
-    let enemyMoved = false;
-    await playUntil(
-      page,
-      async () => {
-        const before = (await readings(page)).enemies;
-        await page.waitForTimeout(SAMPLE_GAP_MS);
-        const after = (await readings(page)).enemies;
-        enemyMoved = someEnemyMoved(before, after);
-        return enemyMoved;
-      },
-      60_000,
-      "an enemy moving",
-    );
-    expect(enemyMoved).toBe(true);
+    await playUntil(page, () => enemiesMoved(page), 60_000, "enemies of one kind moving");
 
     // HP or XP changes (R-9.7 XP from kills; R-7.1 damage from contact).
     await playUntil(
@@ -320,8 +339,18 @@ test.describe("[P1] first playable, production build", () => {
     // Let the run get going so there is something to freeze.
     await page.keyboard.down("KeyW");
     await expect
-      .poll(async () => (await readings(page)).enemies.length, { timeout: 30_000 })
+      .poll(async () => enemyCount(await readings(page)), { timeout: 30_000 })
       .toBeGreaterThan(0);
+
+    // Positive control: while the run is live the same reader reports movement, so the
+    // "no movement" below is a reading of a frozen run, not of an empty or unread buffer.
+    await expect.poll(() => enemiesMoved(page), { timeout: 60_000 }).toBe(true);
+    const liveUploads = (await readings(page)).uploads;
+    await page.waitForTimeout(500);
+    expect(
+      (await readings(page)).uploads,
+      "while live, the renderer uploads every frame",
+    ).toBeGreaterThan(liveUploads);
 
     // The page reports it is hidden: R-14.5 pauses a live run.
     await page.evaluate(() => {
@@ -335,11 +364,15 @@ test.describe("[P1] first playable, production build", () => {
     const frozenA = await readings(page);
     await page.waitForTimeout(1_000);
     const frozenB = await readings(page);
+    expect(frozenA.player, "the player is drawn while paused").not.toBeNull();
+    expect(enemyCount(frozenA), "enemies are still on screen while paused").toBeGreaterThan(0);
     expect(frozenB.player, "the player is where it was").toEqual(frozenA.player);
-    expect(someEnemyMoved(frozenA.enemies, frozenB.enemies), "no enemy moves while paused").toBe(
-      false,
-    );
+    expect(moversWithinOneKind(frozenA, frozenB), "no enemy moves while paused").toBe(0);
     expect(await hud(page), "the HUD is frozen while paused").toEqual(frozenHud);
+    // The agreed behaviour (`run-driver` frame loop): the sim stops, the renderer keeps drawing.
+    expect(frozenB.uploads, "a paused run still draws every frame").toBeGreaterThan(
+      frozenA.uploads,
+    );
 
     // Resume is a real control and the run moves again afterwards.
     await page.evaluate(() => {
@@ -360,50 +393,109 @@ test.describe("[P1] first playable, production build", () => {
     await open(page);
     mkdirSync(ARTIFACTS, { recursive: true });
 
-    // Stand still: the enemies reach the player and the run ends (R-7.8). Each level-up is
-    // answered with Skip so that a level never holds the run frozen.
-    const results = page.getByTestId("results-screen");
-    const skip = page.getByTestId("level-up-skip");
-    const started = Date.now();
-    while (!(await results.isVisible())) {
-      if (Date.now() - started > 360_000) throw new Error("the player did not die within 360 s");
-      if (await skip.isVisible()) await skip.click();
-      await page.waitForTimeout(250);
-    }
+    await standStillUntilResults(page);
     await expect(page.getByTestId("results-headline")).not.toHaveText("");
     await expect(page.getByTestId("results-restart")).toBeVisible();
+    // The kills row is a count or the "not measured" mark, never a negative number (`08` §8.3).
+    await expect(page.getByTestId("results-kills").locator("dd")).toHaveText(/^(\d+|—)$/);
     const resultsShot = resolve(ARTIFACTS, "P1-results.png");
     await page.screenshot({ path: resultsShot });
     await assertPng(resultsShot);
 
     // Retry disposes the old run and builds a new one: one canvas, full health, a fresh timer.
     await page.getByTestId("results-restart").click();
-    await expect(results).toHaveCount(0);
+    await expect(page.getByTestId("results-screen")).toHaveCount(0);
     await expect(page.locator("canvas")).toHaveCount(1);
     await expect.poll(async () => (await hud(page)).hp).toBe("100 / 100");
     await expect.poll(async () => (await hud(page)).timer, { timeout: 10_000 }).toMatch(/00:0\d$/);
     assertNoErrors(diagnostics);
   });
 
-  test("@P1 picks a level-up option and captures the HUD and the overlay", async ({ page }) => {
+  test("@P1 a Retry that cannot build its renderer shows the start-failure message", async ({
+    page,
+  }) => {
+    test.setTimeout(420_000);
+    const diagnostics = collectErrors(page);
+    await open(page);
+
+    await standStillUntilResults(page);
+
+    // From here the browser refuses every WebGL context, as a lost GPU would.
+    await page.evaluate(() => {
+      const real = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function getContext(
+        this: HTMLCanvasElement,
+        type: string,
+        ...rest: unknown[]
+      ) {
+        if (type === "webgl2" || type === "webgl" || type === "experimental-webgl") return null;
+        return (real as (...a: unknown[]) => unknown).call(this, type, ...rest);
+      } as typeof HTMLCanvasElement.prototype.getContext;
+    });
+    await page.getByTestId("results-restart").click();
+
+    const failure = page.getByTestId("start-failure");
+    await expect(failure).toBeVisible();
+    await expect(failure).toHaveText(/could not start/i);
+    // The dead run is gone: no results screen, HUD, canvas or game host is left behind.
+    for (const id of ["results-screen", "hud", "run-ui"]) {
+      await expect(page.getByTestId(id), id).toHaveCount(0);
+    }
+    await expect(page.locator("canvas")).toHaveCount(0);
+    await expect(page.locator("[data-game-host]")).toHaveCount(0);
+    // The failure is logged, not thrown into the click handler.
+    expect(diagnostics.errors.filter((e) => e.startsWith("pageerror:"))).toEqual([]);
+    expect(diagnostics.errors.some((e) => e.startsWith("console.error:"))).toBe(true);
+  });
+
+  test("@P1 picks a level-up option: the offer clears, the run resumes, nothing else is applied", async ({
+    page,
+  }) => {
     test.setTimeout(240_000);
     const diagnostics = collectErrors(page);
     await open(page);
     mkdirSync(ARTIFACTS, { recursive: true });
 
-    const levelBefore = (await hud(page)).level;
+    // Standing still keeps the run on the pinned seed's own course, so the first offer is the
+    // same offer each time the gate runs.
     const overlay = page.getByTestId("level-up-overlay");
-    await playUntil(page, async () => await overlay.isVisible(), 180_000, "a level-up offer");
+    const cards = page.locator("[data-testid^='level-up-card-']");
+    await expect(overlay).toBeVisible({ timeout: 200_000 });
+
+    // The level rises *before* the overlay opens, so the level to compare against is the one
+    // shown now, with the offer open (not the level at the start of the run).
+    const atOffer = await hud(page);
+    const offered = await cards.count();
+    expect(offered, "the offer lists candidates").toBeGreaterThan(0);
+
+    // Control: while the offer is open the run is frozen. Without this, "the timer advances
+    // after the pick" would also hold for a pick that did nothing.
+    await page.waitForTimeout(1_500);
+    expect((await hud(page)).timer, "the run is frozen while the offer is open").toBe(
+      atOffer.timer,
+    );
+    expect(await overlay.isVisible(), "the offer does not close by itself").toBe(true);
 
     const overlayShot = resolve(ARTIFACTS, "P1-level-up.png");
     await page.screenshot({ path: overlayShot });
     await assertPng(overlayShot);
 
     await page.getByTestId("level-up-card-0").click();
+
+    // Effect 1: the offer is cleared, and stays cleared (a stale offer would reopen).
     await expect(overlay).toHaveCount(0);
+    // Effect 2: the run resumes: the timer moves past the frozen value.
     await expect
-      .poll(async () => Number((await hud(page)).level))
-      .toBeGreaterThan(Number(levelBefore));
+      .poll(async () => (await hud(page)).timer, { timeout: 10_000 })
+      .not.toBe(atOffer.timer);
+    await page.waitForTimeout(1_000);
+    expect(await overlay.count(), "the same offer does not reopen").toBe(0);
+    // Effect 3: the pick does not level the player again or reset it.
+    const after = await hud(page);
+    expect(Number(after.level)).toBeGreaterThanOrEqual(Number(atOffer.level));
+    // The card's own effect (a new ability, a stat) has no surface in the P1 HUD, which shows
+    // health, XP, level and time. That it reaches the sim is asserted headlessly by
+    // `tests/unit/app/run-driver.test.ts`.
     assertNoErrors(diagnostics);
   });
 });
