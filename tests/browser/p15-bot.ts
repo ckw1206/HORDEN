@@ -80,6 +80,52 @@ export function fleeVector(
   return Math.hypot(x, z) < 1e-6 ? null : { x, z };
 }
 
+/** How far on the `KeyS` side of a demon {@link kiteVector} stages before it approaches, metres. */
+export const KITE_STAGING_M = 18;
+
+/** A demon within this much of the player's `KeyW` line counts as aligned for the approach, metres. */
+export const KITE_ALIGNED_M = 4;
+
+/**
+ * {@link fleeVector}, except that when nothing pushes the player works toward waking the pack
+ * from its `KeyS` side, so the pack that then chases it is ahead of the player (the way the
+ * camera looks, `KeyW`). With the nearest demon ahead and within {@link KITE_ALIGNED_M} of the
+ * player's `KeyW` line the direction is toward it; otherwise it is toward the point
+ * {@link KITE_STAGING_M} on that demon's `KeyS` side, clamped inside the arena. `null` with no
+ * demon at all. The flee push takes over inside {@link THREAT_RADIUS_M}.
+ */
+export function kiteVector(
+  player: Point,
+  enemies: readonly Point[],
+  halfExtentM: number,
+  axes: KeyAxes,
+): Point | null {
+  const flee = fleeVector(player, enemies, halfExtentM);
+  if (flee !== null) return flee;
+  let nearest: Point | null = null;
+  let nearestD2 = Number.POSITIVE_INFINITY;
+  for (const enemy of enemies) {
+    const dx = enemy.x - player.x;
+    const dz = enemy.z - player.z;
+    const d2 = dx * dx + dz * dz;
+    if (d2 < nearestD2) {
+      nearestD2 = d2;
+      nearest = enemy;
+    }
+  }
+  if (nearest === null) return null;
+  const dx = nearest.x - player.x;
+  const dz = nearest.z - player.z;
+  const ahead = dx * axes.KeyW.x + dz * axes.KeyW.z;
+  const side = dx * axes.KeyD.x + dz * axes.KeyD.z;
+  if (ahead > 0 && Math.abs(side) <= KITE_ALIGNED_M) return { x: dx, z: dz };
+  const limit = halfExtentM * 0.9;
+  const clamp = (v: number): number => Math.max(-limit, Math.min(limit, v));
+  const stageX = clamp(nearest.x + axes.KeyS.x * KITE_STAGING_M);
+  const stageZ = clamp(nearest.z + axes.KeyS.z * KITE_STAGING_M);
+  return { x: stageX - player.x, z: stageZ - player.z };
+}
+
 /** The keys to hold for a flee direction: every key carrying at least {@link KEY_SHARE} of it. */
 export function keysFor(direction: Point | null, axes: KeyAxes): MoveKey[] {
   if (direction === null) return [];
@@ -131,6 +177,14 @@ export interface FleeOptions {
    * `"level"` only, so the goal cannot be skipped between two checks.
    */
   readonly skipOverlays: false | "level" | "any";
+  /**
+   * Kite instead of only fleeing ({@link kiteVector}): with nothing inside the threat radius
+   * the player stages on the `KeyS` side of the nearest demon and walks toward it, which wakes
+   * the pack (an idle demon notices the player only within the detection radius, so a bot that
+   * always runs away never wakes one), and the flee push then draws the awake pack along in
+   * front of the player.
+   */
+  readonly kite?: boolean;
 }
 
 /**
@@ -163,7 +217,12 @@ export async function fleeUntil(page: Page, options: FleeOptions): Promise<void>
       const want = new Set(
         player === null
           ? []
-          : keysFor(fleeVector(player, enemies, options.halfExtentM), options.axes),
+          : keysFor(
+              options.kite === true
+                ? kiteVector(player, enemies, options.halfExtentM, options.axes)
+                : fleeVector(player, enemies, options.halfExtentM),
+              options.axes,
+            ),
       );
       for (const key of held) {
         if (!want.has(key)) {

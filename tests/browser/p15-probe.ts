@@ -35,11 +35,14 @@ export interface ProbeReading {
   readonly frames: number;
 }
 
-/** The number of mesh-kinds a reading shows drawn: matrix buffers with a live instance. */
+/**
+ * The number of mesh-kinds (lanes) a reading shows drawn: distinct matrix-buffer lengths with a
+ * live instance. A lane's near and far LOD buffers share one length and count once.
+ */
 export function kindsDrawn(reading: Pick<ProbeReading, "matrixBuffers">): number {
-  let kinds = 0;
-  for (const buffer of reading.matrixBuffers) if (buffer.live > 0) kinds += 1;
-  return kinds;
+  const lanes = new Set<number>();
+  for (const buffer of reading.matrixBuffers) if (buffer.live > 0) lanes.add(buffer.floats);
+  return lanes.size;
 }
 
 /** Live instances across the matrix buffers whose upload is `floats` long (one class of lane). */

@@ -10,6 +10,7 @@ import {
   fleeVector,
   inView,
   keysFor,
+  kiteVector,
 } from "../../browser/p15-bot";
 
 /** W moves +z, D moves +x: one possible camera. */
@@ -26,6 +27,26 @@ describe("axesFromCalibration", () => {
   it("refuses a calibration in which the player did not move", () => {
     expect(() => axesFromCalibration({ x: 0, z: 0 }, { x: 3, z: 0 })).toThrow(/KeyW/);
     expect(() => axesFromCalibration({ x: 0, z: 3 }, { x: 0.01, z: 0 })).toThrow(/KeyD/);
+  });
+});
+
+describe("kiteVector", () => {
+  const player = { x: 0, z: 0 };
+  it("walks toward the nearest demon when it is ahead on the player's line and nothing is inside the threat radius", () => {
+    expect(keysFor(kiteVector(player, [{ x: 2, z: 20 }], 60, AXES), AXES)).toEqual(["KeyW"]);
+  });
+  it("lines up first with a demon ahead but off to the side", () => {
+    const keys = keysFor(kiteVector(player, [{ x: 12, z: 16 }], 60, AXES), AXES);
+    expect(keys).toEqual(["KeyD"]);
+  });
+  it("stages on the KeyS side of a demon that is behind, so the pack ends up ahead", () => {
+    const behind = { x: 0, z: -20 };
+    // Staging point is KITE_STAGING_M further along KeyS: the player keeps going away from it.
+    expect(keysFor(kiteVector(player, [behind], 60, AXES), AXES)).toEqual(["KeyS"]);
+  });
+  it("has no direction with no demon, and flees like fleeVector inside the threat radius", () => {
+    expect(kiteVector(player, [], 60, AXES)).toBeNull();
+    expect(keysFor(kiteVector(player, [{ x: 0, z: 5 }], 60, AXES), AXES)).toEqual(["KeyS"]);
   });
 });
 
