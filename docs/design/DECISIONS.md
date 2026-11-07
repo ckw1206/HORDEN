@@ -340,6 +340,7 @@
 - **Decision:** `grantKillRewards` rolls `ELITE_HEAL_GLOBE_CHANCE` (`R-9.3`) once per elite kill and, on success, spawns a globe of `ELITE_HEAL_AMOUNT` where the elite fell, through `spawnHealGlobe`. The roll was gated on the record naming a loot table, and no enemy record names one, so no globe could ever drop. It is now one draw per elite whether or not a table is named, and a table adds no second draw. The constant is defined in `sim/combat/drops` with its rule ID; the rulebook table row is the owner of the value.
 - **Consequences:** an elite kill without a loot table now consumes one `STREAM_SIM` draw it did not before, so seed-measured tests and goldens move (re-recorded by the integration owner). Moving the constant to `content/balance` beside `ELITE_HEAL_AMOUNT` is a follow-up in a file this change did not own.
 - **Reversal:** restore the loot-table gate and drop the spawn.
+- **Correction (P2 T2):** the roll, and the Essence-chance roll beside it, drew from `STREAM_SIM`, which `R-16.1` gives to spawn placement and `R-16.2` forbids sharing; `RewardSystem` now passes `STREAM_LOOT` to `grantKillRewards`. An elite kill therefore draws `STREAM_LOOT` once and `STREAM_SIM` not at all (`tests/headless/essence-loot-stream.test.ts`). Spawn placement no longer shifts on an elite kill, so seed-measured tests and goldens move again (re-recorded by the integration owner).
 
 ## D-75 — The registry freezes systems on the live phase
 
@@ -485,6 +486,29 @@
 - **Why:** each is the smallest reversible option where the brief's wording and the doc disagree or the doc is silent (`AGENTS.md` §8). Renaming a type cited in six documents is the owner's call; the doc already fixes the projection shapes.
 - **Consequences:** later briefs cite `CharacterDef`, `rechargeLeft` and `SeededRunSetup`.
 - **Reversal:** rename the one definition and its importers; the doc line named moves with it.
+
+## D-120 — The Essence ledger is a dense array on the run, folded, with the total kept beside it
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** `RunProgression` gains `essenceLedger` (nine slots in `ESSENCE_SOURCES` order: kill, elite, boss, regionClear, skip, xpCap, runComplete, survivalScore, roundEvent) and `essenceSettled`. `essenceEarned` stays the running total and always equals the ledger's sum. Awards go through `bankEssence` (xp-cap conversion, skip, boss, region clear, round event); the kill path keeps `combat/drops`' write to the total and `RewardSystem` attributes the measured delta to `kill` or `elite` (`attributeEssence`). Both new fields are folded after `essenceEarned`; `damageDealt` and `damageTaken` are results tallies excluded from the fold, like `killsByTier`.
+- **Why:** a dense array has an explicit order, so the fold depends on no iteration order (`AGENTS.md` §4). Keeping the total avoids touching every reader of `essenceEarned`.
+- **Consequences:** every state hash moves; the replay fixtures re-record at the integration owner's pass. This change edited five files beyond its listed scope, each by one line or one block: `progression/run-progression.ts` (fields, xp-cap), `systems/level-up-system.ts` (skip), `round/effects/spawn-fleeing-enemy.ts` (round event), `boss/boss-system.ts` (boss Essence beside the existing tally) and `systems/damage-system.ts` (damage tallies); each is the only site that can write its award. T3 and T14 should expect a textual merge there.
+- **Reversal:** drop the two fields and route the calls back to `essenceEarned +=`.
+
+## D-121 — `RunResult.essenceBySource` keeps the frozen five keys; the rest fold into `run`
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** `EssenceBySourceSummary` is a frozen contract and `p2-contracts.test.ts` requires `RunResult` and `RunResultSummary` to have the same keys, so `RunResult` is not widened. `essenceBySource.kill` is kill plus elite Essence; `run` is boss, run-completion, Survival scoreboard and round-event Essence; their sum is `essenceEarned` on every outcome. The nine-way split lives on `world.progression.essenceLedger`. Widening the contract so the results screen can show boss, completion and scoreboard Essence apart is open for the owner of `core/contracts` (T9).
+- **Why:** smallest reversible option; no contract edit.
+- **Reversal:** add the keys to both interfaces and map them in `buildRunResult`.
+
+## D-122 — A Classic victory ends the run in `StageSystem`; `regionsCleared` is 3 on victory; `aquafin` reads the Guardian tier tally
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** (1) `StageSystem` wrote `run.outcome = "won"` but nothing emitted `RunEnded` or built a `RunResult` for it, because the termination system's mask excludes `RUN_RESULTS`. It now calls `endRunAsVictory`, which emits `RunEnded` and builds the payload once through the same builder a death uses (`sim/session` `finishRunVictory`). (2) `regionsCleared` is the portal entries made, plus the final region on a victory (`05` §6.2: 3); the completion bonus is `ESSENCE_RUN_COMPLETE_PER_REGION` times it. (3) `unlocksEarned` holds `aquafin` when the run killed any Guardian-tier enemy (the tier tally has no boss id) and `thornback` on a Classic victory.
+- **Why:** (1) a victory with no payload could not settle or show a results screen. (2) the worked example in `05` §7.5 uses 3. (3) the tally is the only per-run record of boss kills; with one Guardian record the tier identifies `guardian_rootbeast`.
+- **Consequences:** a whole-run victory is not yet reachable in a driven run (T3, T12 gate); this change drives the portal and the victory call directly.
+- **Reversal:** (1) remove the call; (2) use `regionClearAwards`; (3) key the unlock on the boss id once the run records it.
 
 ## D-140 — Creature records: unlock ids, reference move speed, run-setup gate
 

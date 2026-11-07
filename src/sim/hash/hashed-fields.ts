@@ -743,6 +743,10 @@ export const RUN_PROGRESSION_PLACEMENT = {
   rerollsRemaining: { hashed: true, reader: (run: RunProgression) => run.rerollsRemaining },
   banishesRemaining: { hashed: true, reader: (run: RunProgression) => run.banishesRemaining },
   essenceEarned: { hashed: true, reader: (run: RunProgression) => run.essenceEarned },
+  // `R-15.4` — the per-source split of `essenceEarned` (`essence-ledger`), a dense
+  // array in `ESSENCE_SOURCES` order, and the latch that freezes it at settle.
+  essenceLedger: { hashed: true, reader: (run: RunProgression) => run.essenceLedger },
+  essenceSettled: { hashed: true, reader: (run: RunProgression) => run.essenceSettled },
   orbs: {
     hashed: true,
     // Field-wise from ORB_FOLD, keyed by OrbState.
@@ -774,6 +778,16 @@ export const RUN_PROGRESSION_PLACEMENT = {
     hashed: false,
     excluded:
       "R-9.1 results tally; written on the reward path and read only by buildRunResult at run end, so no sim decision reads it",
+  },
+  damageDealt: {
+    hashed: false,
+    excluded:
+      "R-6.12 results tally; written on the damage path and read only by buildRunResult at run end, so no sim decision reads it",
+  },
+  damageTaken: {
+    hashed: false,
+    excluded:
+      "R-6.12 results tally; written on the damage path and read only by buildRunResult at run end, so no sim decision reads it",
   },
   bossesDefeated: {
     hashed: false,
@@ -828,10 +842,14 @@ export const RUN_PROGRESSION_FOLD_ORDER = [
   "rerollsRemaining",
   "banishesRemaining",
   "essenceEarned",
+  "essenceLedger",
+  "essenceSettled",
   "orbs",
   "orbPool",
   "killsByTier",
   "bossesDefeated",
+  "damageDealt",
+  "damageTaken",
   "playerVelX",
   "playerVelZ",
   "playerVelY",

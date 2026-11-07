@@ -33,6 +33,7 @@ import {
 import { isDying } from "../../combat";
 import type { HealthStore } from "../../combat";
 import type { Sim } from "../../bootstrap";
+import { bankEssence } from "../../progression";
 import {
   eventDurationTicks,
   numberParam,
@@ -64,7 +65,7 @@ function resolveKill(ctx: RoundEffectContext): void {
   if (handle === null || !impIsDead(sim, handle)) return;
   world.round.eventImpHandle = null;
   const amount = numberParam(def, "essence");
-  world.progression.essenceEarned += amount;
+  bankEssence(world.progression, "roundEvent", amount);
   sim.events.emit({
     kind: "EssenceBanked",
     tick: world.tick,

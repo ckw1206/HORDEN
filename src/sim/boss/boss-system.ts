@@ -28,7 +28,7 @@
 import { STREAM_SIM } from "@/core/rng";
 import type { EntityHandle } from "@/core/ecs";
 import type { Sim } from "../bootstrap";
-import { progressionFor, recordBossDefeated, recordKill } from "../progression";
+import { bankEssence, progressionFor, recordBossDefeated, recordKill } from "../progression";
 import { phaseMask, type SystemDef, type SessionPhaseMask } from "./../systems/system-def";
 import {
   BOSS_DEFS,
@@ -436,6 +436,9 @@ export function stepBossEncounters(sim: Sim, dtTicks: number): void {
         const run = progressionFor(sim.world);
         recordKill(run, def.tier);
         recordBossDefeated(run);
+        // R-12.13/R-15.12: the boss tier's Essence is banked at its death, in
+        // both modes.
+        bankEssence(run, "boss", rewards.essence);
       }
     }
 

@@ -33,7 +33,7 @@
  * copies the row internally, once per death.
  */
 
-import { STREAM_SIM } from "@/core/rng";
+import { STREAM_LOOT } from "@/core/rng";
 import { idx, type EntityHandle } from "@/core/ecs";
 import type { Sim, World } from "../bootstrap";
 import { tierEssenceValue } from "@/content/enemies";
@@ -57,6 +57,7 @@ import {
   type WritableKillRewardClaim,
 } from "../combat/drops";
 import {
+  attributeEssence,
   progressionFor,
   recordKill,
   spawnHealGlobe,
@@ -201,21 +202,25 @@ function visitDying(state: RewardState, handle: EntityHandle, record: HealthReco
   // (`R-7.9`), so every visit here is a kill.
   recordKill(run, tier);
 
+  // `R-9.3`: `grantKillRewards` adds the kill Essence to the run total; the delta
+  // is attributed to the ledger under the tier that paid it (`R-15.4`).
+  const essenceBefore = run.essenceEarned;
   grantKillRewards(
     claim,
     run,
     xpRegionIndex(sim.world.stage.regionIndex),
     state.ledger,
-    sim.world.rng[STREAM_SIM],
+    sim.world.rng[STREAM_LOOT],
     state.spawnOrbs,
     spawnHealGlobe,
   );
+  attributeEssence(run, tier === "elite" ? "elite" : "kill", run.essenceEarned - essenceBefore);
 }
 
 /**
  * `R-5.14` step 4 / `R-9.3` — the reward step's `SystemDef` (`02` §5.1).
  * Sweeps the `Health` store in ascending entity index (`R-2.11`), so two runs of
- * one seed grant, and draw from `STREAM_SIM`, in the same order.
+ * one seed grant, and draw from `STREAM_LOOT` (R-16.1), in the same order.
  */
 export const RewardSystem: SystemDef = {
   id: "RewardSystem",

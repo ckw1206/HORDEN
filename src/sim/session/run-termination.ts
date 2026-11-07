@@ -406,6 +406,35 @@ export function stepRunTermination<TResult>(
 }
 
 /**
+ * `R-1.11(a)` — end the run as a victory: emit `RunEnded` and build the payload,
+ * once. The caller (`StageSystem`) has already moved the session to `RUN_RESULTS`
+ * and written `run.outcome = "won"`, so the builder reads a world that carries the
+ * outcome, the same order {@link stepRunTermination} keeps for a death. A second
+ * call returns the latched scratch untouched (`05` §6.4).
+ */
+export function finishRunVictory<TResult>(
+  host: TerminationHost,
+  scratch: TerminationScratch<TResult>,
+  buildResult: RunResultBuilder<TResult>,
+): TerminationOutcome<TResult> {
+  if (scratch.ended) {
+    scratch.alreadyEnded = true;
+    return scratch;
+  }
+  const world = host.world;
+  host.events.emit({
+    kind: "RunEnded",
+    outcome: "victory",
+    runTimeS: world.run.runTimeS,
+    tick: world.tick,
+  });
+  scratch.result = buildResult(world, false);
+  scratch.ended = true;
+  scratch.outcome = "victory";
+  return scratch;
+}
+
+/**
  * `R-1.12` — whether **Survival** has any terminal state other than death or
  * manual exit.
  *

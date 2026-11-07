@@ -451,6 +451,11 @@ export const DamageSystem: SystemDef = {
  */
 function emitDamageDealt(sim: Sim, instance: DamageInstance): void {
   if (instance.sourceHandle === null || instance.abilityId === null) return;
+  // The run's damage tallies are Σ of the published `DamageDealt.amount`
+  // (`05` §6): against the player is damage taken, anything else damage dealt.
+  const run = sim.world.progression;
+  if (instance.targetHandle === playerHandleOf(sim.world)) run.damageTaken += instance.finalDamage;
+  else run.damageDealt += instance.finalDamage;
   sim.events.emit({
     kind: "DamageDealt",
     tick: instance.tick,

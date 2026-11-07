@@ -119,6 +119,8 @@ import {
   type SurvivalBossAdvance,
   type SurvivalCadenceState,
 } from "../spawn";
+import { bankEssence, progressionFor } from "../progression";
+import { endRunAsVictory } from "./run-termination-system";
 import { phaseMask, type SystemDef } from "./system-def";
 
 /**
@@ -391,12 +393,9 @@ function openPortal(fsm: StageFsm, scratch: StageScratch, region: RegionDef): vo
  *    `R-13.5` requires and `transitionRegion` names in
  *    {@link TransitionOutcome.sessionPhase}.
  *
- * The forced level-up (`R-1.10`) and the Essence banking are the *outcome's* data:
- * the forced level-up is carried by the region-clear award counter
- * `transitionRegion` already incremented (`regionClearAwards`, folded), and the
- * Essence ledger is `sim/progression/essence-ledger`'s — a module that does not
- * exist in the tree yet, so this system deliberately does not invent one. That
- * seam is reported, not faked.
+ * The forced level-up (`R-1.10`) is carried by the region-clear award counter
+ * `transitionRegion` already incremented (`regionClearAwards`, folded); the
+ * outcome's `essenceBanked` is banked into the run's ledger here (`R-1.10`).
  *
  * **Why the phase returns to `RUN_ACTIVE` on the same tick.** `R-13.5` says the
  * transition *"runs"* and *"the sim returns to `RUN_ACTIVE`"*. The intermediate
@@ -423,14 +422,13 @@ function completeRegionTransition(sim: Sim, scratch: StageScratch): void {
   world.budget.regionIndex = fsm.regionIndex;
 
   // `07` §10.1 steps 1 and 7 are the bracket events; step 2 is the session phase
-  // the caller must enter; step 5 is the `R-1.10` forced level-up. The award and
-  // the `R-13.3` difficulty step are recorded **on the machine and in the
-  // outcome** — `transitionRegion` already incremented `regionClearAwards`, which
-  // is folded, so the award is not lost by not being re-banked here. The Essence
-  // ledger is `sim/progression/essence-ledger`'s; that module does not exist in
-  // the tree yet, so banking `outcome.essenceBanked` would mean inventing a
-  // ledger. It is carried, unspent, and reported as a seam.
-  void outcome.essenceBanked;
+  // the caller must enter; step 5 is the `R-1.10` forced level-up and its Essence.
+  // `transitionRegion` already incremented `regionClearAwards` (folded) and
+  // returns `essenceBanked`, which is banked here into the run's ledger. Survival
+  // has no region Essence (`R-15.12`), so the bank is Classic-only.
+  if (world.stage.mode === "classic") {
+    bankEssence(progressionFor(world), "regionClear", outcome.essenceBanked);
+  }
 
   // The portal is consumed by the activation (R-13.4/R-1.9); the machine's own
   // `portalLive`/`portalChargeTicks` are reset by `transitionRegion`.
@@ -560,6 +558,9 @@ function stepFinalRegion(sim: Sim, scratch: StageScratch, region: RegionDef): vo
   // existing tree's and reconciling them is not this change's scope). Declared
   // rather than silently translated.
   sim.world.run.outcome = "won";
+  // `R-1.11(a)`/`02` §8.2: the run ends here, so `RunEnded` and the payload are
+  // produced on this tick, with the completion bonus settled into the ledger.
+  endRunAsVictory(sim);
 }
 
 /**

@@ -60,18 +60,9 @@
  *   returns a frozen payload; the run's end is the session FSM's
  *   (`R-1.14` — *"transitions are the only way state changes"*), driven by
  *   `sim/systems/run-termination-system`.
- * - **It does not invent an Essence ledger.** There is no
- *   `sim/progression/essence-ledger` module. §6's `essenceBySource`/`essenceEarned` are therefore
- *   reported as a **named seam**: the fields are present and typed, sourced from
- *   the one Essence value the tree actually banks (`RunProgression.essenceEarned`,
- *   `R-15.4`), and the per-source split is carried as a **single `run` row** with
- *   the source union's remaining members at `0`. That is the honest partial: the
- *   number is real, the split is coarse, and inventing four more buckets to look
- *   complete would be fake functionality (`AGENTS.md` §5).
- * - **It does not compute `unlocksEarned`.** `R-15.7`'s unlock predicates read
- *   the *definitions* (`content/unlocks`, which does not exist) and are evaluated
- *   at settle (`05` §10.3), not in the sim. The field is an empty frozen array
- *   with that reason named here rather than a guess.
+ * - **It does not bank Essence.** The ledger (`./essence-ledger`) is written as
+ *   awards happen and settled once by {@link finalizeRunEssence}; this module only
+ *   reads it into the payload.
  *
  * ## Determinism (`AGENTS.md` §4, `R-16.5`)
  *
@@ -95,6 +86,12 @@ import type { World } from "../bootstrap";
 // `R-1.13`'s scoreboard constant, from its single declaration site in this
 // module's own subtree (`./constants`) rather than restated here (`AGENTS.md` §1).
 import { SURVIVAL_SCORE_PER_SECOND } from "./constants";
+import {
+  ESSENCE_SOURCES,
+  essenceFor,
+  settleRunEssence,
+  type EssenceSource,
+} from "./essence-ledger";
 
 /**
  * `R-1.11` — the run's end condition, in the rulebook's own vocabulary. Also
@@ -178,35 +175,26 @@ export function runOutcomeFor(
 }
 
 /**
- * `R-15.4` — the run's Essence, split by source (`05` §6's `essenceBySource`,
- * `05` §7.2's award pipeline).
+ * `R-15.4` — the run's Essence split in the shape `core/contracts`'
+ * `EssenceBySourceSummary` freezes (`05` §6's `essenceBySource`). Σ of the five
+ * fields is `essenceEarned` on every outcome.
  *
- * **The split is coarse on purpose, and the reason is a missing module.**
- * `05` §7.2 names five sources: `kill`, `region_clear`, `skip`, `xp_cap`,
- * `run_complete`, plus Survival's `survival_score`. Only `run` is backed by a real
- * bank in this tree — `RunProgression.essenceEarned`, written by
- * `awardXp`'s cap conversion and by the `R-9.10` skip. No
- * `sim/progression/essence-ledger` module carries the per-source
- * split; `stage-system.ts` already carries
- * `outcome.essenceBanked` unspent rather than inventing a ledger, and that refusal
- * is correct.
- *
- * So the record carries the split's **shape** — every `05` §7.2 source is a key,
- * so a consumer written against the full shape compiles and a future ledger fills
- * one bucket rather than adding a field — with only `run` non-zero. The four `0`
- * buckets are not claims that nothing was earned; they are the same refusal
- * `stage-system` makes, expressed in the payload's own vocabulary.
+ * The contract has fewer keys than the ledger has sources
+ * (`world.progression.essenceLedger` carries all nine), so the sources it has no
+ * key for fold into `run`: boss, run-completion, Survival scoreboard and
+ * round-event Essence. Widening the contract so the results screen can show them
+ * apart is a contract change owned by `core/contracts`, not made here.
  */
 export interface EssenceBySource {
-  /** Banked Essence the tree aggregates without a per-source split (`R-15.4`). */
+  /** Boss tier, run-completion, Survival scoreboard and round-event Essence (`R-15.12`, `R-15.3`, `R-15.6`, `R-19.13`). */
   readonly run: number;
-  /** `R-9.3`/`R-15.2` kill Essence. `0` until `essence-ledger` exists. */
+  /** `R-9.3`/`R-15.2` — kill Essence, elites included. */
   readonly kill: number;
-  /** `R-1.10` region-clear Essence (`ESSENCE_REGION_CLEAR`). `0` — see above. */
+  /** `R-1.10` region-clear Essence (`ESSENCE_REGION_CLEAR`). */
   readonly regionClear: number;
-  /** `R-9.10` level-up-skip Essence. `0` — see above. */
+  /** `R-9.10` level-up-skip Essence. */
   readonly skip: number;
-  /** `R-9.6` XP-at-cap conversion. `0` — see above. */
+  /** `R-9.6` XP-at-cap conversion. */
   readonly xpCap: number;
 }
 
@@ -219,12 +207,12 @@ export interface EssenceBySource {
  * 1. `killsByTier` is `Readonly<Record<EnemyTier, number>>` with **all nine** of
  *    `R-9.1`'s tiers present, so a consumer indexes it without an
  *    `undefined`-check that would be a lie about the shape.
- * 2. `essenceBySource` is the coarse shape {@link EssenceBySource} explains.
+ * 2. `essenceBySource` is the contract-shaped split {@link EssenceBySource}
+ *    explains; the full ledger stays on `world.progression`.
  * 3. `unlocksEarned` is `readonly string[]` (creature ids) — `content/unlocks`
  *    does not exist, so the member type has no declaration site to import and
  *    inventing a `CreatureId` union would be a competing declaration
- *    (`AGENTS.md` §1). It is always empty in this change; `05` §10.3 evaluates
- *    unlocks at settle.
+ *    (`AGENTS.md` §1). {@link unlocksEarnedFor} evaluates `R-15.7`'s two rules.
  */
 export interface RunResult {
   // --- identity -----------------------------------------------------------
@@ -272,7 +260,7 @@ export interface RunResult {
   readonly essenceEarned: number;
 
   // --- unlocks ------------------------------------------------------------
-  /** `R-15.7` — creature ids unlocked this run. Always empty here; see the note. */
+  /** `R-15.7` — creature ids unlocked this run (`aquafin`, `thornback`). */
   readonly unlocksEarned: readonly string[];
 }
 
@@ -311,7 +299,7 @@ export interface BuildRunResultInput {
   readonly damageDealt?: number;
   /** Σ `DamageDealt.amount` against the player, or absent for not-tallied. */
   readonly damageTaken?: number;
-  /** `R-15.7` — unlock ids earned this run, or absent for "none in this change". */
+  /** `R-15.7` — unlock ids earned this run, or absent for none. */
   readonly unlocksEarned?: readonly string[];
 }
 
@@ -423,12 +411,14 @@ export function buildRunResult(input: BuildRunResultInput): RunResult {
   const runTimeS = world.run.runTimeS;
 
   const essenceEarned = world.progression.essenceEarned;
+  const ledger = {} as Record<EssenceSource, number>;
+  for (const source of ESSENCE_SOURCES) ledger[source] = essenceFor(world.progression, source);
   const essenceBySource: EssenceBySource = Object.freeze({
-    run: essenceEarned,
-    kill: 0,
-    regionClear: 0,
-    skip: 0,
-    xpCap: 0,
+    run: ledger.boss + ledger.runComplete + ledger.survivalScore + ledger.roundEvent,
+    kill: ledger.kill + ledger.elite,
+    regionClear: ledger.regionClear,
+    skip: ledger.skip,
+    xpCap: ledger.xpCap,
   });
 
   return Object.freeze({
@@ -441,7 +431,7 @@ export function buildRunResult(input: BuildRunResultInput): RunResult {
     survivalSeconds: runTimeS,
 
     playerLevel: world.progression.level,
-    regionsCleared: world.stage.regionClearAwards,
+    regionsCleared: regionsClearedFor(world, outcome),
 
     killsByTier: Object.freeze(killsByTier),
     totalKills,
@@ -461,5 +451,54 @@ export function buildRunResult(input: BuildRunResultInput): RunResult {
     essenceEarned,
 
     unlocksEarned: Object.freeze([...(input.unlocksEarned ?? [])]),
+  });
+}
+
+/** `R-1.10` — portal entries in a Classic run; the final region adds the third clear. */
+const CLASSIC_REGIONS = 3;
+
+/**
+ * `05` §6.1-§6.3 — regions cleared: the portal entries made, plus the final region
+ * on a Classic victory (`regionsCleared = 3`, the basis of the completion bonus,
+ * `R-15.3`). Survival has no regions (`R-1.12`).
+ */
+export function regionsClearedFor(world: World, outcome: RunOutcome): number {
+  if (world.stage.mode !== "classic") return 0;
+  const entries = world.stage.regionClearAwards;
+  return outcome === "victory" ? Math.min(CLASSIC_REGIONS, entries + 1) : entries;
+}
+
+/**
+ * `R-15.7` - creature ids a run unlocks: `aquafin` once a Guardian has died
+ * (victory, failure or abandoned alike), `thornback` on a Classic victory.
+ * Returned in the rule table's order.
+ */
+export function unlocksEarnedFor(
+  killsByTier: Readonly<Partial<Record<EnemyTier, number>>>,
+  mode: RunMode,
+  outcome: RunOutcome,
+): readonly string[] {
+  const earned: string[] = [];
+  if ((killsByTier.guardian ?? 0) > 0) earned.push("aquafin");
+  if (mode === "classic" && outcome === "victory") earned.push("thornback");
+  return earned;
+}
+
+/**
+ * Settle the run's end-of-run Essence (`R-15.3`, `R-15.6`, `R-15.10`) on
+ * `world.progression`, once, using the run's own tallies. Call it on the tick the
+ * run ends and before {@link buildRunResult}, so the payload reads the settled
+ * ledger. A second call changes nothing (`05` §7.3).
+ */
+export function finalizeRunEssence(world: World, abandoned: boolean): void {
+  const outcome = runOutcomeFor(world.run.outcome, abandoned);
+  if (outcome === null) return;
+  const run = world.progression;
+  const mode = world.stage.mode;
+  settleRunEssence(run, {
+    mode,
+    outcome,
+    regionsCleared: regionsClearedFor(world, outcome),
+    score: survivalScoreFor(mode, world.run.runTimeS, run.killsByTier, true, run.bossesDefeated),
   });
 }
