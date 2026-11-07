@@ -11,7 +11,7 @@ export default defineConfig({
     // Playwright owns `tests/browser/**` (`pnpm run test:browser`); vitest stays off it.
     //
     // `.agents/**` and `.pnpm-store/**` each hold a whole second copy of this repo
-    // (an agent worktree; pnpm's content-addressable store when it lives inside the
+    // (an agent worktree, under `.agents/` or `.claude/worktrees/`; pnpm's content-addressable store when it lives inside the
     // repo). Vitest would collect their tests and run them against this checkout,
     // reporting another tree's failures as ours. Both paths are also in `.gitignore`,
     // but ignoring a path does not stop vitest from collecting it.
@@ -19,6 +19,7 @@ export default defineConfig({
       ...configDefaults.exclude,
       "tests/browser/**",
       ".agents/**",
+      ".claude/**",
       ".pnpm-store/**",
       // Spawns `pnpm feel` and needs a real headless Chromium; it runs under
       // `pnpm run test:feel` (vitest.feel.config.ts).
