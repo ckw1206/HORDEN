@@ -4,7 +4,7 @@
  * port; a disabled row has no action at all (`08` §2.4).
  */
 
-import type { HubPort, RunDifficulty, SettingsModel, UiScale } from "@/core/contracts/hub-port";
+import type { HubPort, RunDifficulty, SettingsModel, UiScale } from "@/core/contracts";
 import type { SettingsStore } from "../store/settings-store";
 import { SETTINGS_STRINGS } from "./settings-strings";
 

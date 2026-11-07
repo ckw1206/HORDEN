@@ -1,6 +1,6 @@
 /** Settings store (`08` §11.2): in-memory values, merge-by-patch. */
 import { describe, expect, it } from "vitest";
-import type { SettingsModel } from "@/core/contracts/hub-port";
+import type { SettingsModel } from "@/core/contracts";
 import { createSettingsStore } from "@/ui/store/settings-store";
 
 const BASE: SettingsModel = {

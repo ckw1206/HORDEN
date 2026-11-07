@@ -7,9 +7,9 @@
  * arrow keys move within a radio group, space toggles a checkbox (`08` §10, §12).
  */
 
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
 import { useStore } from "zustand";
-import type { SettingsModel } from "@/core/contracts/hub-port";
+import type { SettingsModel } from "@/core/contracts";
 import type { SettingsStore } from "../store/settings-store";
 import { SETTINGS_STRINGS } from "./settings-strings";
 import {
@@ -31,6 +31,27 @@ export interface SettingsPanelViewProps {
   readonly inRun: boolean;
 }
 
+/** How each disabled kind draws its control; no handler is bound on any of them. */
+const DISABLED_CONTROLS: Record<DisabledRow["kind"], (id: string, testId: string) => ReactNode> = {
+  select: (id, testId) => (
+    <select id={id} disabled data-testid={testId}>
+      <option>Auto</option>
+    </select>
+  ),
+  slider: (id, testId) => (
+    <input
+      id={id}
+      type="range"
+      min={0}
+      max={100}
+      defaultValue={100}
+      disabled
+      data-testid={testId}
+    />
+  ),
+  toggle: (id, testId) => <input id={id} type="checkbox" disabled data-testid={testId} />,
+};
+
 function DisabledControl({ row }: { readonly row: DisabledRow }) {
   const id = `hz-set-${row.id}`;
   return (
@@ -38,23 +59,7 @@ function DisabledControl({ row }: { readonly row: DisabledRow }) {
       <label htmlFor={id} className="hz-setting-label" data-testid={`setting-${row.id}-label`}>
         {row.label}
       </label>
-      {row.kind === "select" ? (
-        <select id={id} disabled data-testid={`setting-${row.id}-control`}>
-          <option>Auto</option>
-        </select>
-      ) : row.kind === "slider" ? (
-        <input
-          id={id}
-          type="range"
-          min={0}
-          max={100}
-          defaultValue={100}
-          disabled
-          data-testid={`setting-${row.id}-control`}
-        />
-      ) : (
-        <input id={id} type="checkbox" disabled data-testid={`setting-${row.id}-control`} />
-      )}
+      {DISABLED_CONTROLS[row.kind](id, `setting-${row.id}-control`)}
     </div>
   );
 }

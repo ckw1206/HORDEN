@@ -6,7 +6,7 @@
  */
 
 import { createStore, type StoreApi } from "zustand/vanilla";
-import type { SettingsModel } from "@/core/contracts/hub-port";
+import type { SettingsModel } from "@/core/contracts";
 
 /** What the store holds and the setters that change it. */
 export interface SettingsState {

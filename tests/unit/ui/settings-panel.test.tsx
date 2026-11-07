@@ -6,7 +6,7 @@
 import type { ReactElement, ReactNode } from "react";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import type { SettingsModel } from "@/core/contracts/hub-port";
+import type { SettingsModel } from "@/core/contracts";
 import {
   CAM_SENSITIVITY_RANGE,
   createSettingsActions,
