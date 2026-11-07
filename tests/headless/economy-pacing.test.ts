@@ -1,0 +1,288 @@
+/**
+ * P3 L-J: Essence economy pacing, observed from seeded whole runs of the play bot
+ * (`tests/harness/play-bot`) on real content (`01` R-15.3-R-15.6, R-15.10, R-15.12, R-9.1).
+ *
+ * Hard assertions are the ledger invariants on every outcome. Pace is an observation: the
+ * distribution and the pacing verdict are written to `artifacts/playtest/P3-economy.json` and
+ * printed, and are not asserted (a bot measures pace, not feel).
+ *
+ * The pacing target (`DECISIONS.md` D-307): the cheapest permanent upgrade (R-15.5, level 0) is
+ * affordable after one median failed Normal region-1 run.
+ */
+
+import { mkdirSync, writeFileSync } from "node:fs";
+
+import { describe, expect, it } from "vitest";
+
+import { createRunSim, loadRunContent } from "@/app/run/create-run-sim";
+import { stepSimulation } from "@/sim";
+import type { RunResult } from "@/sim/progression";
+import { endRunManually } from "@/sim/systems/run-termination-system";
+import { PlayBot, driveRun } from "../harness/play-bot";
+
+const SEEDS = Number(process.env.ECONOMY_SEEDS ?? 10);
+const CLASSIC_FULL_CAP_TICKS = 50_000;
+const IDLE_CAP_TICKS = 20_000;
+const SURVIVAL_CAP_TICKS = 24_000;
+/** The early-quit variant stops the bot here: well inside region 1, before its wave rounds finish. */
+const EARLY_STOP_TICKS = 3_000;
+/** Ticks allowed for the termination step to latch a manual end. */
+const ABANDON_SETTLE_TICKS = 200;
+/** R-15.5 level-0 prices: `base × (0 + 1)`. */
+const PRICES: Readonly<Record<string, number>> = {
+  vitality: 50,
+  power: 50,
+  agility: 50,
+  precision: 60,
+  recovery: 40,
+};
+const CHEAPEST_PRICE = Math.min(...Object.values(PRICES));
+
+type Scenario =
+  | "classic-r1-bot"
+  | "classic-early-bot"
+  | "classic-idle"
+  | "classic-full-bot"
+  | "survival-bot"
+  | "survival-idle";
+
+interface Sample {
+  readonly scenario: Scenario;
+  readonly seed: number;
+  readonly outcome: string;
+  /** How the run ended: the player died, won, or the bot's stop point or cap was reached. */
+  readonly endedBy: "death" | "victory" | "stopped";
+  readonly ticks: number;
+  readonly regionAtEnd: number;
+  readonly essence: number;
+  readonly bySource: RunResult["essenceBySource"];
+  readonly regionsCleared: number;
+  readonly score: number;
+  /** Essence banked before the manual end was requested, when the run was abandoned. */
+  readonly bankedBeforeAbandon: number | null;
+}
+
+function bySourceTotal(s: RunResult["essenceBySource"]): number {
+  return (
+    s.kill +
+    s.elite +
+    s.boss +
+    s.regionClear +
+    s.skip +
+    s.xpCap +
+    s.runComplete +
+    s.survivalScore +
+    s.roundEvent
+  );
+}
+
+function runOne(scenario: Scenario, seed: number): Sample {
+  const survival = scenario.startsWith("survival");
+  const idle = scenario.endsWith("idle");
+  const sim = createRunSim({
+    runSeed: seed,
+    mode: survival ? "survival" : "classic",
+    creatureId: "emberling",
+    difficulty: "Normal",
+  });
+  const bot = new PlayBot(sim, loadRunContent(), "normal");
+  const w = sim.world;
+  const stopAtRegion1End = scenario === "classic-r1-bot";
+  let cap = IDLE_CAP_TICKS;
+  if (survival) cap = SURVIVAL_CAP_TICKS;
+  else if (scenario === "classic-full-bot" || stopAtRegion1End) cap = CLASSIC_FULL_CAP_TICKS;
+  const out = driveRun(sim, bot, (f) => stepSimulation(sim, 1, f), {
+    maxTicks: cap,
+    ...(idle ? { emptyInput: true } : {}),
+    onTick: () =>
+      (stopAtRegion1End && w.stage.regionIndex >= 2) ||
+      (scenario === "classic-early-bot" && w.tick >= EARLY_STOP_TICKS),
+  });
+  let bankedBeforeAbandon: number | null = null;
+  let endedBy: Sample["endedBy"] = "death";
+  if (!out.ended) {
+    bankedBeforeAbandon = w.progression.essenceEarned;
+    endRunManually(sim.terminationScratch);
+    for (let i = 0; i < ABANDON_SETTLE_TICKS && !sim.terminationScratch.ended; i += 1) {
+      stepSimulation(sim, 1, bot.frame(w.tick));
+    }
+    endedBy = "stopped";
+  }
+  const result = sim.terminationScratch.result as RunResult | null;
+  expect(result, `${scenario} seed ${seed}: no result latched`).not.toBeNull();
+  if (result!.outcome === "victory") endedBy = "victory";
+  return {
+    scenario,
+    seed,
+    outcome: result!.outcome,
+    endedBy,
+    ticks: w.tick,
+    regionAtEnd: w.stage.regionIndex,
+    essence: result!.essenceEarned,
+    bySource: result!.essenceBySource,
+    regionsCleared: result!.regionsCleared,
+    score: result!.score,
+    bankedBeforeAbandon,
+  };
+}
+
+function quantile(sorted: readonly number[], q: number): number {
+  if (sorted.length === 0) return 0;
+  const pos = (sorted.length - 1) * q;
+  const lo = Math.floor(pos);
+  const hi = Math.ceil(pos);
+  return sorted[lo]! + (sorted[hi]! - sorted[lo]!) * (pos - lo);
+}
+
+function distribution(samples: readonly Sample[]) {
+  const e = samples.map((s) => s.essence).sort((a, b) => a - b);
+  const median = quantile(e, 0.5);
+  const p10 = quantile(e, 0.1);
+  let runsUntilBankReaches: number | null = null;
+  let sum = 0;
+  for (let i = 0; i < samples.length && runsUntilBankReaches === null; i += 1) {
+    sum += samples[i]!.essence;
+    if (sum >= CHEAPEST_PRICE) runsUntilBankReaches = i + 1;
+  }
+  return {
+    n: e.length,
+    min: e[0] ?? 0,
+    p10,
+    median,
+    p90: quantile(e, 0.9),
+    max: e[e.length - 1] ?? 0,
+    mean: e.length === 0 ? 0 : e.reduce((a, b) => a + b, 0) / e.length,
+    deaths: samples.filter((s) => s.endedBy === "death").length,
+    victories: samples.filter((s) => s.endedBy === "victory").length,
+    medianTicks: quantile(
+      samples.map((s) => s.ticks).sort((a, b) => a - b),
+      0.5,
+    ),
+    /** Runs at the median (and at p10) amount needed to afford the cheapest price (R-15.5). */
+    runsToFirstPurchaseAtMedian: median > 0 ? Math.ceil(CHEAPEST_PRICE / median) : null,
+    runsToFirstPurchaseAtP10: p10 > 0 ? Math.ceil(CHEAPEST_PRICE / p10) : null,
+    /** Runs in seed order until the running bank first reaches the cheapest price. */
+    runsUntilBankReaches,
+  };
+}
+
+describe("P3 economy pacing (bot, Normal)", { timeout: 3_600_000 }, () => {
+  const seeds = Array.from({ length: SEEDS }, (_, i) => i + 1);
+  const samples: Record<Scenario, Sample[]> = {
+    "classic-r1-bot": [],
+    "classic-early-bot": [],
+    "classic-idle": [],
+    "classic-full-bot": [],
+    "survival-bot": [],
+    "survival-idle": [],
+  };
+
+  it("R-15.4: every outcome's ledger sums to essenceEarned, over every scenario and seed", () => {
+    for (const scenario of Object.keys(samples) as Scenario[]) {
+      for (const seed of seeds) {
+        const s = runOne(scenario, seed);
+        samples[scenario].push(s);
+        expect(bySourceTotal(s.bySource), `${scenario}#${seed} Σ essenceBySource`).toBe(s.essence);
+      }
+    }
+    expect(samples["classic-r1-bot"]).toHaveLength(SEEDS);
+  });
+
+  it("R-15.10: an abandoned run keeps its banked Essence and forfeits only the completion bonus", () => {
+    const stopped = [
+      ...samples["classic-r1-bot"],
+      ...samples["classic-early-bot"],
+      ...samples["classic-full-bot"],
+      ...samples["survival-bot"],
+      ...samples["classic-idle"],
+      ...samples["survival-idle"],
+    ].filter((s) => s.bankedBeforeAbandon !== null);
+    expect(stopped.length).toBeGreaterThan(0);
+    for (const s of stopped) {
+      expect(s.bySource.runComplete, `${s.scenario}#${s.seed} completion bonus`).toBe(0);
+      if (s.scenario.startsWith("classic")) {
+        expect(s.essence, `${s.scenario}#${s.seed}`).toBe(s.bankedBeforeAbandon);
+      } else {
+        // Survival adds exactly the scoreboard Essence (R-15.6) at the end.
+        expect(s.essence - s.bankedBeforeAbandon!, `${s.scenario}#${s.seed}`).toBe(
+          s.bySource.survivalScore,
+        );
+      }
+    }
+  });
+
+  it("R-15.12/R-15.6: Survival pays no region or completion Essence, and floor(score / 100) at the end", () => {
+    for (const s of [...samples["survival-bot"], ...samples["survival-idle"]]) {
+      expect(s.bySource.regionClear, `${s.scenario}#${s.seed}`).toBe(0);
+      expect(s.bySource.runComplete, `${s.scenario}#${s.seed}`).toBe(0);
+      expect(s.regionsCleared).toBe(0);
+      expect(s.bySource.survivalScore, `${s.scenario}#${s.seed}`).toBe(Math.floor(s.score / 100));
+    }
+  });
+
+  it("R-15.3/R-1.10: Classic pays region-clear and completion Essence only where earned", () => {
+    for (const s of samples["classic-r1-bot"]) {
+      expect(s.bySource.survivalScore).toBe(0);
+      expect(s.bySource.runComplete).toBe(0);
+      if (s.regionAtEnd >= 2)
+        expect(s.bySource.regionClear, `#${s.seed}`).toBeGreaterThanOrEqual(20);
+    }
+    for (const s of samples["classic-full-bot"]) {
+      expect(s.bySource.survivalScore).toBe(0);
+      if (s.endedBy === "victory") expect(s.bySource.runComplete).toBe(50 * s.regionsCleared);
+      else expect(s.bySource.runComplete).toBe(0);
+    }
+  });
+
+  it("control: an emptied input stream banks less than the bot (the bot's input matters)", () => {
+    const med = (xs: Sample[]) => distribution(xs).median;
+    expect(med(samples["classic-idle"])).toBeLessThan(med(samples["classic-r1-bot"]));
+    expect(med(samples["survival-idle"])).toBeLessThan(med(samples["survival-bot"]));
+  });
+
+  it("is deterministic: one seed repeated gives the same Essence split", () => {
+    const again = runOne("classic-r1-bot", 1);
+    expect(again.bySource).toEqual(samples["classic-r1-bot"][0]!.bySource);
+    expect(again.ticks).toBe(samples["classic-r1-bot"][0]!.ticks);
+  });
+
+  it("reports the distribution and the pacing verdict (observation, not asserted)", () => {
+    const dist = Object.fromEntries(
+      (Object.keys(samples) as Scenario[]).map((k) => [k, distribution(samples[k])]),
+    );
+    const failedR1 = distribution(samples["classic-r1-bot"]);
+    const idleFail = distribution(samples["classic-idle"]);
+    const earlyFail = distribution(samples["classic-early-bot"]);
+    const verdict = {
+      target:
+        "the cheapest R-15.5 upgrade is affordable after one median failed Normal region-1 run",
+      cheapestPrice: CHEAPEST_PRICE,
+      prices: PRICES,
+      botRegion1EndOrDeathMedian: failedR1.median,
+      botRegion1EndOrDeathHolds: failedR1.median >= CHEAPEST_PRICE,
+      botEarlyQuitMedian: earlyFail.median,
+      botEarlyQuitHolds: earlyFail.median >= CHEAPEST_PRICE,
+      botEarlyQuitMin: earlyFail.min,
+      idleToDeathMedian: idleFail.median,
+      idleToDeathMin: idleFail.min,
+      idleToDeathHolds: idleFail.median >= CHEAPEST_PRICE,
+    };
+    const report = {
+      generatedBy: "tests/headless/economy-pacing.test.ts",
+      seeds: SEEDS,
+      difficulty: "Normal",
+      caps: {
+        classicFull: CLASSIC_FULL_CAP_TICKS,
+        idle: IDLE_CAP_TICKS,
+        survival: SURVIVAL_CAP_TICKS,
+      },
+      distribution: dist,
+      verdict,
+      samples,
+    };
+    mkdirSync("artifacts/playtest", { recursive: true });
+    writeFileSync("artifacts/playtest/P3-economy.json", `${JSON.stringify(report, null, 2)}\n`);
+    console.log(JSON.stringify({ distribution: dist, verdict }, null, 2));
+    expect(samples["classic-r1-bot"].length).toBeGreaterThan(0);
+  });
+});
