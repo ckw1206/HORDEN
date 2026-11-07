@@ -66,6 +66,8 @@ import { BossStartSystem } from "./boss-start-system";
 // and the `IR-8` graph acyclic. Imported from the system file, never from
 // `sim/session`, so `registry`'s edge lands on a `sim/systems` sibling.
 import { RunTerminationSystem } from "./run-termination-system";
+// `02` §5.3: the round lifecycle (key 1375, `01` §19).
+import { RoundSystem } from "./round-system";
 import { maskIncludes, type SystemDef, type SystemId } from "./system-def";
 
 // The descriptor vocabulary lives in the `system-def` leaf so a system file can
@@ -208,6 +210,9 @@ const REGISTRY_DEFS: readonly SystemDef[] = [
   // reads this tick's boss death, and before `RewardSystem` (1400) so the reward
   // row reads the stage state the machine just moved.
   StageSystem,
+  // `02` §5.3 (key 1375): after `StageSystem` (1350) so it reads the wave the stage machine
+  // just entered or completed, and before `RewardSystem` (1400).
+  RoundSystem,
   // --- Spawn drain and gate-encounter start.
   // Key 250: the drainage of `SpawnSystem`'s request buffer into `Enemy` entities,
   // plus the `R-1.8`/`R-13.6` gate-encounter start. It sits strictly above
