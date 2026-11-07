@@ -14,6 +14,7 @@
  * least as large as the collision shape they stand for (`09` §3.4).
  */
 
+import { MESH_KIND, type MeshKindId } from "@/core/contracts";
 import { srgbToLinear } from "./palette";
 import {
   ENEMY_INSTANCE_CAPACITY,
@@ -22,20 +23,8 @@ import {
   PROJECTILE_INSTANCE_CAPACITY,
 } from "./scene-config";
 
-/** The mesh-kind lane values the renderer knows (the snapshot's `meshKind` lane). */
-export const MESH_KIND = {
-  /** Also the fallback for a lane the table does not define. */
-  UNSPECIFIED_OR_PROJECTILE: 0,
-  ENEMY_BASIC: 1,
-  ENEMY_ELITE: 2,
-  BOSS: 3,
-  PLAYER: 4,
-  XP_ORB: 5,
-  HEAL_GLOBE: 6,
-} as const;
-
-/** One defined mesh-kind lane value. */
-export type MeshKindId = (typeof MESH_KIND)[keyof typeof MESH_KIND];
+export { MESH_KIND };
+export type { MeshKindId };
 
 /** The unit shapes `shapes.ts` can build. */
 export type ShapeKey =

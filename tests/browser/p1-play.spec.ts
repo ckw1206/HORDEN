@@ -252,10 +252,7 @@ test.describe("[P1] first playable, production build", () => {
     assertNoErrors(diagnostics);
   });
 
-  // Needs `RenderSnapshot.player` to carry the player's real pose and the mesh-kind lanes to
-  // be the shared ones: until both are merged the player draws at the origin and enemies draw
-  // as the projectile kind, so neither reading below can see them move.
-  test.fixme("@P1 holding movement keys moves the player and an enemy, and HP or XP changes", async ({
+  test("@P1 holding movement keys moves the player and an enemy, and HP or XP changes", async ({
     page,
   }) => {
     test.setTimeout(240_000);
@@ -316,8 +313,7 @@ test.describe("[P1] first playable, production build", () => {
     assertNoErrors(diagnostics);
   });
 
-  // Reads enemies from the enemy matrix buffer, so it waits on the same mesh-kind fix.
-  test.fixme("@P1 control: a paused run shows no movement and no HUD change", async ({ page }) => {
+  test("@P1 control: a paused run shows no movement and no HUD change", async ({ page }) => {
     test.setTimeout(120_000);
     await open(page);
 
@@ -358,9 +354,7 @@ test.describe("[P1] first playable, production build", () => {
     await page.keyboard.up("KeyW");
   });
 
-  // Needs the sim to publish the offered candidates: a level opens the overlay mid-run and,
-  // with no cards, the run would wait in LEVEL_UP for good.
-  test.fixme("@P1 dying shows the results screen and Retry starts a new run", async ({ page }) => {
+  test("@P1 dying shows the results screen and Retry starts a new run", async ({ page }) => {
     test.setTimeout(420_000);
     const diagnostics = collectErrors(page);
     await open(page);
@@ -391,11 +385,7 @@ test.describe("[P1] first playable, production build", () => {
     assertNoErrors(diagnostics);
   });
 
-  // Needs the sim to publish the offered candidates (`UiProjection.choice.candidates`); until
-  // that fix lands the overlay has no cards to pick.
-  test.fixme("@P1 picks a level-up option and captures the HUD and the overlay", async ({
-    page,
-  }) => {
+  test("@P1 picks a level-up option and captures the HUD and the overlay", async ({ page }) => {
     test.setTimeout(240_000);
     const diagnostics = collectErrors(page);
     await open(page);
