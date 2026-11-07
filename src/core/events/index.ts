@@ -84,6 +84,12 @@ export type EventKind =
   | "BossPhaseChanged"
   | "BossEnraged"
   | "BossDefeated"
+  // Rounds (`02` §8.2, R-19.2)
+  | "RoundStarted"
+  | "RoundEventStarted"
+  | "RoundEventEnded"
+  | "RoundCleared"
+  | "RoundChoiceOffered"
   // Durable outcomes (lane D)
   | "RunResultCommitted"
   | "MetaUpgradePurchased"
@@ -165,6 +171,13 @@ export interface EventPayload {
   BossPhaseChanged: { handle: EntityHandle; phaseIndex: number };
   BossEnraged: { handle: EntityHandle };
   BossDefeated: { handle: EntityHandle; tier: EnemyTier };
+  // Rounds (lane S, R-19.2, R-19.10)
+  RoundStarted: { roundIndex: number };
+  /** The banner trigger; `durationS` is the R-19.7 value, read from the event definition. */
+  RoundEventStarted: { eventId: string; roundIndex: number; durationS: number };
+  RoundEventEnded: { eventId: string };
+  RoundCleared: { roundIndex: number };
+  RoundChoiceOffered: { roundIndex: number; candidates: ChoiceCandidate[] };
   // Durable outcomes (lane D, §8.1.1) — no tick
   RunResultCommitted: { runId: number; essenceAdded: number; newBalance: number };
   MetaUpgradePurchased: {

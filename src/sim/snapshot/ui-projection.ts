@@ -100,7 +100,7 @@ function scratchFor(out: UiProjection): Scratch {
     scratch = {
       actives,
       boss: { handle: NULL_HANDLE, phase: 0, hp: 0, hpMax: 0 },
-      choice: { level: 1, candidates: [], rerolls: 0, banishes: 0 },
+      choice: { source: "level", level: 1, candidates: [], rerolls: 0, banishes: 0 },
     };
     SCRATCH.set(out, scratch);
   }

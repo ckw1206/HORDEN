@@ -36,6 +36,7 @@ function filled(): UiProjection {
   ];
   source.boss = { handle: 5 as never, phase: 1, hp: 9, hpMax: 10 };
   source.choice = {
+    source: "level",
     level: 2,
     rerolls: 1,
     banishes: 0,

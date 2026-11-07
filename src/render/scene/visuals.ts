@@ -57,8 +57,11 @@ export interface VisualSpec {
 
 type VisualRow = Omit<VisualSpec, "meshKind">;
 
-/** One entry per defined kind; the `Record` type makes an omission a compile error. */
-const TABLE: Readonly<Record<MeshKindId, VisualRow>> = {
+/** The lanes this renderer has a visual for; the P1.5 lanes draw as kind 0 until it has more. */
+type DrawnMeshKindId = 0 | 1 | 2 | 3 | 4 | 5 | 6;
+
+/** One entry per drawn kind; the `Record` type makes an omission a compile error. */
+const TABLE: Readonly<Record<DrawnMeshKindId, VisualRow>> = {
   [MESH_KIND.UNSPECIFIED_OR_PROJECTILE]: {
     id: "projectile",
     shape: "sphere",
@@ -132,7 +135,7 @@ const TABLE: Readonly<Record<MeshKindId, VisualRow>> = {
 };
 
 /** The defined lane values, ascending. Index in {@link VISUALS} equals the lane value. */
-export const MESH_KIND_IDS: readonly MeshKindId[] = [0, 1, 2, 3, 4, 5, 6];
+export const MESH_KIND_IDS: readonly DrawnMeshKindId[] = [0, 1, 2, 3, 4, 5, 6];
 
 /** The registry, indexed by `meshKind` lane value. */
 export const VISUALS: readonly VisualSpec[] = MESH_KIND_IDS.map((meshKind) => ({

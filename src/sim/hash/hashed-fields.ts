@@ -25,6 +25,7 @@
 
 import type { StoreName } from "@/sim/ecs";
 import type { RunState, World } from "@/sim/bootstrap";
+import type { RoundState } from "@/sim/round/types";
 import type { RunProgression } from "@/sim/progression";
 import type { AbilitySlots } from "@/sim/abilities";
 import { foldRecordFields } from "./record-fold";
@@ -173,7 +174,7 @@ function readRunField(world: World, tail: string): unknown {
  * progression (`world.progression`) folds at step 4 (`R-16.5` step 4); the run's
  * ability slot arrays (`world.slots`) fold immediately after, at the step-4 tail
  * (`04` §12 groups the slot arrays with the applied-count map, which is part of
- * step 4's progression); the four gameplay stream states fold last (step 5).
+ * step 4's progression); the five gameplay stream states fold last (step 5).
  */
 export const WORLD_FOLD_STEP_ORDER: readonly WorldFoldStep[] = [
   "seed",
@@ -272,6 +273,31 @@ export const WORLD_FIELD_PLACEMENT = {
       ["stage", "portalChargeTicks"],
     ],
   },
+  // `01` R-19.3's round state (`02` §7.4 step 3c). Folded at `step3-run`, beside the
+  // stage machine and after it, for the same reason the stage machine folds with the run
+  // state: the design adds no sixth step. Every leaf of `RoundState` is a future-tick
+  // input (the index selects the unlock set and the burst, the event fields drive the
+  // effect's next tick, the modifiers scale spawning and orbs), so every field is
+  // folded; `ROUND_STATE_PLACEMENT` below makes a field added without a decision a type
+  // error and `ROUND_STATE_PLACEMENT_COMPLETE` ties its paths to this list.
+  round: {
+    hashed: true,
+    step: "step3-run",
+    paths: [
+      ["round", "roundIndex"],
+      ["round", "eventId"],
+      ["round", "eventTicksRemaining"],
+      ["round", "eventImpHandle"],
+      ["round", "eventNextStarTick"],
+      ["round", "eventTelegraphHandle"],
+      ["round", "previousEventId"],
+      ["round", "pendingRoundChoice"],
+      ["round", "eventSpawnMult"],
+      ["round", "eventXpMult"],
+      ["round", "buffDamagePct"],
+      ["round", "buffRegenPerS"],
+    ],
+  },
   stores: { hashed: true, step: "stores", paths: [] },
   handles: {
     hashed: false,
@@ -292,9 +318,15 @@ export const WORLD_FIELD_PLACEMENT = {
   rng: {
     hashed: true,
     step: "stream",
-    // The four gameplay stream states (indices 0-3); STREAM_COSMETIC (index 4)
-    // is excluded (R-16.1). RNG_STREAM_NAMES is the R-16.1 ordered list.
-    paths: [["STREAM_SIM"], ["STREAM_COMBAT"], ["STREAM_LOOT"], ["STREAM_CHOICE"]],
+    // The five gameplay stream states (indices 0-3 and 5), in that order;
+    // STREAM_COSMETIC (index 4) is excluded (R-16.1, R-16.5).
+    paths: [
+      ["STREAM_SIM"],
+      ["STREAM_COMBAT"],
+      ["STREAM_LOOT"],
+      ["STREAM_CHOICE"],
+      ["STREAM_EVENT"],
+    ],
     reader: (world, path) =>
       (world.rng as unknown as { peekState(name: string): bigint }).peekState(path[0]!),
   },
@@ -348,6 +380,7 @@ export const WORLD_FIELD_FOLD_ORDER = [
   "tick",
   "run",
   "stage",
+  "round",
   "stores",
   "handles",
   "rng",
@@ -473,6 +506,56 @@ type RunStatePlacementAgreesWithFold = HashedRunStateField extends RunStatePathT
  * agree exactly.
  */
 export const RUN_STATE_PLACEMENT_COMPLETE: RunStatePlacementAgreesWithFold = true;
+
+/**
+ * The `=hashed` decision for every field of `RoundState` (`world.round`, `01` R-19.3),
+ * **exhaustively** (`satisfies Record<keyof RoundState, ...>`): a field added to
+ * `RoundState` without a decision here is a type error. Every field is a future-tick
+ * input, so none is excluded. `path` is the `world.round` leaf the fold names; the row
+ * reuses the `RunState` placement shape, which is the same decision record.
+ */
+export const ROUND_STATE_PLACEMENT = {
+  roundIndex: { hashed: true, path: "roundIndex" },
+  eventId: { hashed: true, path: "eventId" },
+  eventTicksRemaining: { hashed: true, path: "eventTicksRemaining" },
+  eventImpHandle: { hashed: true, path: "eventImpHandle" },
+  eventNextStarTick: { hashed: true, path: "eventNextStarTick" },
+  eventTelegraphHandle: { hashed: true, path: "eventTelegraphHandle" },
+  previousEventId: { hashed: true, path: "previousEventId" },
+  pendingRoundChoice: { hashed: true, path: "pendingRoundChoice" },
+  eventSpawnMult: { hashed: true, path: "eventSpawnMult" },
+  eventXpMult: { hashed: true, path: "eventXpMult" },
+  buffDamagePct: { hashed: true, path: "buffDamagePct" },
+  buffRegenPerS: { hashed: true, path: "buffRegenPerS" },
+} as const satisfies Record<keyof RoundState, RunStateFieldPlacement>;
+
+/** The `RoundState` fields this manifest classifies. Exhaustive over the row. */
+export type ClassifiedRoundStateField = keyof typeof ROUND_STATE_PLACEMENT;
+
+/** Every `RoundState` field classified `hashed`. */
+export type HashedRoundStateField = {
+  [K in ClassifiedRoundStateField]: (typeof ROUND_STATE_PLACEMENT)[K] extends {
+    readonly hashed: true;
+  }
+    ? K
+    : never;
+}[ClassifiedRoundStateField];
+
+/** `WORLD_FIELD_PLACEMENT.round.paths`' tails as a union. */
+type RoundStatePathTail = PathTail<(typeof WORLD_FIELD_PLACEMENT)["round"]["paths"][number]>;
+
+/**
+ * `true` only while the hashed `RoundState` fields and `WORLD_FIELD_PLACEMENT.round.paths`
+ * name exactly the same leaves, in both directions.
+ */
+type RoundStatePlacementAgreesWithFold = HashedRoundStateField extends RoundStatePathTail
+  ? RoundStatePathTail extends HashedRoundStateField
+    ? true
+    : never
+  : never;
+
+/** A consumed binding making the `RoundState` check load-bearing. */
+export const ROUND_STATE_PLACEMENT_COMPLETE: RoundStatePlacementAgreesWithFold = true;
 
 /**
  * Every `World` member classified `hashed`, exhaustively. `stateHash` uses the

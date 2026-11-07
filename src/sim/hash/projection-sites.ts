@@ -199,6 +199,7 @@ export type ProjectionSiteName =
   | "orb"
   | "abilityInstance"
   | "runState"
+  | "roundState"
   | "worldMembers"
   | "runProgression"
   | "abilitySlots"
@@ -238,6 +239,11 @@ export const NON_STORE_PROJECTION_SITES = {
     verdict: "typed",
     description: "world.run sub-fields, keyed by RUN_STATE_PLACEMENT (R-16.5 step 3)",
     detail: "satisfies Record<keyof RunState, …> (a path-string list has no per-field check)",
+  },
+  roundState: {
+    verdict: "typed",
+    description: "world.round fields, keyed by ROUND_STATE_PLACEMENT (R-19.3, 02 §7.4 step 3c)",
+    detail: "satisfies Record<keyof RoundState, …> (a path-string list has no per-field check)",
   },
   worldMembers: {
     verdict: "typed",
@@ -296,6 +302,7 @@ export const PROJECTION_MANIFESTS = {
   orb: "ORB_FOLD",
   abilityInstance: "ABILITY_INSTANCE_FOLD",
   runState: "RUN_STATE_PLACEMENT",
+  roundState: "ROUND_STATE_PLACEMENT",
   worldMembers: "WORLD_FIELD_PLACEMENT",
   runProgression: "RUN_PROGRESSION_PLACEMENT",
   abilitySlots: "ABILITY_SLOTS_PLACEMENT",

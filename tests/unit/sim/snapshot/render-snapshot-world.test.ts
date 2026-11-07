@@ -155,7 +155,8 @@ describe("every published entity kind carries its mesh-kind lane (09 §3.1)", ()
       ["Player", 4],
       ["Boss", 3],
     ]);
-    expect(MESH_KIND).toEqual({
+    // Lanes 0-6 keep their P1 values; lanes 7 and up are appended (16 §12.1).
+    expect(MESH_KIND).toMatchObject({
       UNSPECIFIED_OR_PROJECTILE: 0,
       ENEMY_BASIC: 1,
       ENEMY_ELITE: 2,

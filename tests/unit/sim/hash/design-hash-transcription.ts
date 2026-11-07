@@ -23,9 +23,9 @@
  * parser. It reads exactly five lists, each in one documented shape:
  *  1. `02` §7.4.1's per-store table (the `=hashed` field lists) — the row shape
  *     `| \`Store\` | **Yes** — <spec> | <reason> |` / `| \`Store\` | **No** | ... |`.
- *  2. `R-16.5`'s stream list — "the four gameplay RNG stream states (indices
- *     0–3)", whose names come from `R-16.1`'s index table in `01-core-rules.md`.
- *  3. `02` §7.4 step 5's four explicitly backticked stream names.
+ *  2. `R-16.5`'s stream list — "the five gameplay RNG stream states (indices
+ *     0–3 and 5)", whose names come from `R-16.1`'s index table in `01-core-rules.md`.
+ *  3. `02` §7.4 step 5's five explicitly backticked stream names.
  *  4. `02` §2.2's `World` member table — the row shape `| \`member\` | \`Type\` | … |`.
  *  5. `02` §7.4 step 3's run sub-fields — the session-phase enum (mapped from the
  *     `R-1.14` cross-reference) followed by the backticked `runTimeS`, `outcome`
@@ -199,10 +199,11 @@ export function parseDesignHashedStores(simDoc: string): DesignHashedStores {
 }
 
 /**
- * Parse `R-16.5`'s stream list. R-16.5 says "the four gameplay RNG stream states
- * (indices 0–3)" and excludes `STREAM_COSMETIC`; the *names* are `R-16.1`'s
+ * Parse `R-16.5`'s stream list. R-16.5 says "the five gameplay RNG stream states
+ * (indices 0–3 and 5)" and excludes `STREAM_COSMETIC`; the *names* are `R-16.1`'s
  * index table in `01-core-rules.md`. This reads that table and returns the
- * entries whose index the R-16.5 range includes, in index order.
+ * entries whose index the R-16.5 range, or its trailing "and N" index, includes,
+ * in index order.
  *
  * Returns `null` if the R-16.5 sentence's index range cannot be read, so a
  * reworded rule fails loudly instead of yielding an empty list.
@@ -210,11 +211,12 @@ export function parseDesignHashedStores(simDoc: string): DesignHashedStores {
 export function parseR165StreamList(coreDoc: string): string[] | null {
   const rule = sliceRule(coreDoc, "R-16.5");
   if (rule === null) return null;
-  const range = rule.match(/indices\s+(\d+)\s*[–-]\s*(\d+)/);
+  const range = rule.match(/indices\s+(\d+)\s*[–-]\s*(\d+)((?:\s+and\s+\d+)*)/);
   if (range === null) return null;
-  const [, loRaw, hiRaw] = range;
+  const [, loRaw, hiRaw, extraRaw] = range;
   const lo = Number(loRaw);
   const hi = Number(hiRaw);
+  const extra = [...(extraRaw ?? "").matchAll(/\d+/g)].map((match) => Number(match[0]));
 
   // R-16.5 defers the names to R-16.1's index table.
   const section = sliceRule(coreDoc, "R-16.1");
@@ -225,14 +227,14 @@ export function parseR165StreamList(coreDoc: string): string[] | null {
     entries.push({ index: Number(match[1]), name: match[2]! });
   }
   return entries
-    .filter((entry) => entry.index >= lo && entry.index <= hi)
+    .filter((entry) => (entry.index >= lo && entry.index <= hi) || extra.includes(entry.index))
     .sort((a, b) => a.index - b.index)
     .map((entry) => entry.name);
 }
 
 /**
- * Parse `02` §7.4 step 5's four explicit stream names — the backticked tokens on
- * the "5. the four gameplay RNG stream states (…)" line. Returns `null` if the
+ * Parse `02` §7.4 step 5's explicit stream names — the backticked tokens on
+ * the "5. the five gameplay RNG stream states (…)" line. Returns `null` if the
  * line cannot be found.
  */
 export function parseStepFiveStreams(simDoc: string): string[] | null {
@@ -240,7 +242,7 @@ export function parseStepFiveStreams(simDoc: string): string[] | null {
   if (section === null) return null;
   const line = section
     .split("\n")
-    .find((l) => /^5\.\s+the four gameplay RNG stream states/.test(l));
+    .find((l) => /^5\.\s+the five gameplay RNG stream states/.test(l));
   if (line === undefined) return null;
   const names = [...line.matchAll(/`(STREAM_[A-Z]+)`/g)].map((match) => match[1]!);
   return names.length > 0 ? names : null;

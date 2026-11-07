@@ -29,6 +29,7 @@ export {
   STREAM_LOOT,
   STREAM_CHOICE,
   STREAM_COSMETIC,
+  STREAM_EVENT,
   type RngStreamName,
 } from "./names";
 
@@ -53,7 +54,7 @@ export type SplitMix64 = (seed: number) => number;
 // independent stateful stream per name. `createRngStreams` is the
 // concrete factory; `RngStreamSet` adds the per-stream state surface R-16.5's
 // hash and the dev overlay address.
-export { createRngStreams, RNG_STREAM_NAMES, type RngStreamSet } from "./streams";
+export { createRngStreams, RNG_STREAM_COUNT, RNG_STREAM_NAMES, type RngStreamSet } from "./streams";
 export {
   SPLITMIX64_GAMMA,
   STREAM_SEED_CONSTANT,

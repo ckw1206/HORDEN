@@ -22,7 +22,7 @@
  * **Non-vacuity is asserted, not assumed** (`AGENTS.md` §6). A parser that
  * extracts nothing and asserts nothing passes trivially, so the tests below
  * assert the **count** of entries the parser actually extracted — 21 §4.4 store
- * rows, 21 §7.4.1 decisions, four streams in each of the two places — and fail if
+ * rows, 21 §7.4.1 decisions, five streams in each of the two places — and fail if
  * a count collapses to zero.
  */
 
@@ -44,7 +44,7 @@ const CORE_DOC = readDesignDoc("01-core-rules.md");
 const MANIFEST_STORES = Object.keys(HASHED_FIELDS).sort();
 
 /**
- * The four gameplay streams, from `WORLD_FIELD_PLACEMENT.rng.paths` — the fold's
+ * The five gameplay streams, from `WORLD_FIELD_PLACEMENT.rng.paths` — the fold's
  * actual input. Derived from the manifest so the comparison is
  * design-vs-manifest, never design-vs-hand-typed-literal.
  */
@@ -94,25 +94,37 @@ describe("design transcription: 02 §7.4.1 agrees with HASHED_FIELDS (H-1)", () 
 });
 
 describe("design transcription: the RNG stream list (H-1, G-H1)", () => {
-  it("R-16.5's index range yields the four gameplay streams, STREAM_COSMETIC excluded", () => {
+  it("R-16.5's index range yields the five gameplay streams, STREAM_COSMETIC excluded", () => {
     const streams = parseR165StreamList(CORE_DOC);
     // Anti-vacuity: a reworded R-16.5 sentence yields null, not an empty list.
     expect(streams, "R-16.5's index range could not be parsed").not.toBeNull();
-    expect(streams!.length, "R-16.5 must name four gameplay streams").toBe(4);
-    expect(streams).toEqual(["STREAM_SIM", "STREAM_COMBAT", "STREAM_LOOT", "STREAM_CHOICE"]);
+    expect(streams!.length, "R-16.5 must name five gameplay streams").toBe(5);
+    expect(streams).toEqual([
+      "STREAM_SIM",
+      "STREAM_COMBAT",
+      "STREAM_LOOT",
+      "STREAM_CHOICE",
+      "STREAM_EVENT",
+    ]);
     expect(streams, "STREAM_COSMETIC must be excluded (R-16.5, R-16.1)").not.toContain(
       "STREAM_COSMETIC",
     );
   });
 
-  it("02 §7.4 step 5 names the same four streams, in order", () => {
+  it("02 §7.4 step 5 names the same five streams, in order", () => {
     const streams = parseStepFiveStreams(SIM_DOC);
     expect(streams, "02 §7.4 step 5 could not be parsed").not.toBeNull();
-    expect(streams!.length, "step 5 must name four streams").toBe(4);
-    expect(streams).toEqual(["STREAM_SIM", "STREAM_COMBAT", "STREAM_LOOT", "STREAM_CHOICE"]);
+    expect(streams!.length, "step 5 must name five streams").toBe(5);
+    expect(streams).toEqual([
+      "STREAM_SIM",
+      "STREAM_COMBAT",
+      "STREAM_LOOT",
+      "STREAM_CHOICE",
+      "STREAM_EVENT",
+    ]);
   });
 
-  it("WORLD_FIELD_PLACEMENT.rng folds exactly the design's four streams", () => {
+  it("WORLD_FIELD_PLACEMENT.rng folds exactly the design's five streams, in the design's order", () => {
     // The design on both sides — `R-16.5` (via `R-16.1`) and `02` §7.4 step 5 —
     // must equal the manifest. Drop `["STREAM_CHOICE"]` and this fails, because
     // the design still names it.
@@ -120,16 +132,18 @@ describe("design transcription: the RNG stream list (H-1, G-H1)", () => {
     const step5 = parseStepFiveStreams(SIM_DOC);
     expect([...MANIFEST_RNG_STREAMS].sort()).toEqual([...r165!].sort());
     expect([...MANIFEST_RNG_STREAMS].sort()).toEqual([...step5!].sort());
+    // The fold order is the design's order, not just its set (02 §7.4 step 5).
+    expect(MANIFEST_RNG_STREAMS).toEqual(step5);
   });
 });
 
 describe("design transcription: 02 §2.2 World members (F-I1)", () => {
-  it("extracts exactly the fourteen §2.2 rows (non-vacuous)", () => {
+  it("extracts exactly the fifteen §2.2 rows (non-vacuous)", () => {
     const rows = parseWorldMembers(SIM_DOC);
     // Anti-vacuity: a regex that matched no §2.2 row would make the comparison
     // below trivially pass. This asserts the parser found the declared members, so a zero-match parser fails.
     expect(rows, "02 §2.2 heading could not be parsed").not.toBeNull();
-    expect(rows!.length, "02 §2.2 must declare 14 World members").toBe(14);
+    expect(rows!.length, "02 §2.2 must declare 15 World members").toBe(15);
     expect(rows!.map((row) => row.field)).toContain("tick");
   });
 

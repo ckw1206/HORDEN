@@ -29,6 +29,7 @@ export function copyProjection(source: Readonly<UiProjection>): UiProjection {
   if (source.boss !== undefined) copy.boss = { ...source.boss };
   if (source.choice !== undefined) {
     copy.choice = {
+      source: source.choice.source,
       level: source.choice.level,
       candidates: source.choice.candidates.map((candidate) => ({ ...candidate })),
       rerolls: source.choice.rerolls,

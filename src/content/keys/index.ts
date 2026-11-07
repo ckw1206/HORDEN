@@ -428,3 +428,17 @@ export const ENEMY_ATTACK_KINDS: readonly EnemyAttackKind[] = ["melee", "ranged"
  * unbranded alias would silently accept any string and hide a typo.
  */
 export type EliteModifierId = string & { readonly __brand: "EliteModifierId" };
+
+// ---------------------------------------------------------------------------
+// P1.5 — round events (`11` §5.21, `01` R-19.5–R-19.8). Appended below the M4
+// unions; nothing above moves.
+// ---------------------------------------------------------------------------
+
+export {
+  ROUND_EVENT_EFFECT_KEYS,
+  ROUND_EVENT_IDS,
+  type RoundEventDef,
+  type RoundEventEffectKey,
+  type RoundEventId,
+  type RoundEventMode,
+} from "./round-events";

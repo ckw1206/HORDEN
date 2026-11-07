@@ -89,6 +89,8 @@ import {
   type WorldSessionFsm,
 } from "./session";
 import { VERDANT_REGION_ORDER } from "@/content/maps/verdant_wilds";
+// `sim/round/types` imports only `core`/`content` leaves, so there is no cycle.
+import { createRoundState, type RoundState } from "./round/types";
 
 /**
  * The per-run configuration `createSim` receives (`02` §2.1). These fields are
@@ -285,6 +287,13 @@ export interface World {
    * upgrade on first run.
    */
   stage: StageFsm;
+  /**
+   * The round loop's state (`R-19.3`, `02` §2.2): the round index, the active event and
+   * its effect state, the previous event id, `pendingRoundChoice` and the event-set
+   * modifiers. `RoundSystem` is the single writer. Hashed at `R-16.5` step 3, beside
+   * the stage machine.
+   */
+  round: RoundState;
   /** The SoA/AoS component stores (§4.4). */
   stores: ComponentStores;
   /** Index/generation + free-list; a free is a store release (R-16.7). */
@@ -492,6 +501,7 @@ export function bootstrapSim(deps: SimDeps): World {
     // starts in the endless arena's `WAVE_ACTIVE` and never leaves it. The start
     // region is the map's `regionOrder[0]`, its declaration site's own head.
     stage: createStageFsm(config.mode, VERDANT_REGION_ORDER[0]!),
+    round: createRoundState(),
     stores: { byName: createM2ComponentStores() },
     // The table frees through the world's store release: `free` releases
     // the handle's per-entity stores before the slot is recycled, so a direct
