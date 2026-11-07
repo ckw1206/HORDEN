@@ -8,14 +8,7 @@ import { deliveryKindIsImplemented } from "@/sim/abilities";
 import { assertNoErrors, collectErrors } from "./m0-canvas.assert";
 import { decodePngStats } from "./png-decode";
 import { kindsDrawn, liveInstances, installProbe, readPositions, readProbe } from "./p15-probe";
-import {
-  calibrateAxes,
-  fleeUntil,
-  framedDemons,
-  inView,
-  someDemonMoved,
-  type KeyAxes,
-} from "./p15-bot";
+import { calibrateAxes, fleeUntil, framedDemons, someDemonMoved, type KeyAxes } from "./p15-bot";
 import {
   ARENA_HALF_EXTENT_M,
   ENEMY_INSTANCE_CAPACITY,
@@ -81,16 +74,8 @@ const DRAW_CALL_BUDGET = 150;
 /** The demon count the crowd capture waits for (`15` §11.5: "at least 30 demons"). */
 const CROWD_MIN = 30;
 
-/** The least demons in front of the camera the crowd capture accepts after the grace period. */
-const CROWD_FLOOR = 15;
-
-/** How long the crowd capture waits for the full {@link CROWD_MIN} before settling for the best view. */
-const CROWD_GRACE_MS = 90_000;
-
-/** After this long the capture is taken as it stands; the screenshot is evidence, the drawn count is the assertion. */
-const CROWD_GIVE_UP_MS = 150_000;
-
-/** Wall time one held direction lasts in the movement pattern, ms. */
+/** How long the crowd capture waits for {@link CROWD_MIN} demons in frame before it fails, ms. */
+const CROWD_WAIT_MS = 150_000;
 
 async function open(page: Page, options: { waitForGame?: boolean } = {}): Promise<void> {
   await page.addInitScript(installProbe, {
@@ -121,6 +106,7 @@ const flee = (
   budgetMs: number,
   what: string,
   skipOverlays: "level" | "any" = "level",
+  kite = false,
 ): Promise<void> =>
   fleeUntil(page, {
     axes,
@@ -130,6 +116,7 @@ const flee = (
     what,
     halfExtentM: ARENA_HALF_EXTENT_M,
     skipOverlays,
+    kite,
   });
 
 /** One slot of the HUD's ability bar (`08` §6.2 H6), read from its `data-*` attributes. */
@@ -190,6 +177,15 @@ test.describe("[P15] look and the round loop, production build", () => {
     };
     expect(kindsDrawn(oneLane), "one repeated lane is one kind").toBe(1);
     expect(kindsDrawn(oneLane) >= 2, "so the two-kind assertion fails on it").toBe(false);
+    expect(
+      kindsDrawn({
+        matrixBuffers: [
+          { id: 0, floats: ENEMY_FLOATS, live: 30 },
+          { id: 1, floats: ENEMY_FLOATS, live: 20 },
+        ],
+      }),
+      "a lane's near and far LOD buffers are one kind",
+    ).toBe(1);
     expect(
       kindsDrawn({
         matrixBuffers: [
@@ -268,10 +264,6 @@ test.describe("[P15] look and the round loop, production build", () => {
     // 2. At least two mesh-kinds are drawn: the player's and a demon's. The capture waits for
     // a demon framed in front of the camera, so the picture shows a model.
     const axes = await calibrateAxes(page, read(page));
-    const demonsInView = async (): Promise<number> => {
-      const { player, enemies } = await readPositions(page, ENEMY_FLOATS);
-      return player === null ? 0 : inView(player, enemies, axes);
-    };
     const demonsFramed = async (): Promise<number> => {
       const { player, enemies } = await readPositions(page, ENEMY_FLOATS);
       return player === null ? 0 : framedDemons(player, enemies, axes);
@@ -356,6 +348,11 @@ test.describe("[P15] look and the round loop, production build", () => {
       const known = new Set(filledSlots(barBefore).map((slot) => slot.id));
       const added = filledSlots(await readBar(page)).filter((slot) => !known.has(slot.id));
       expect(added, "exactly one ability the bar did not show before").toHaveLength(1);
+      const upgrade = UPGRADE_DEFS.find((def) => def.id === offer[pick]!.upgradeId);
+      const grant = upgrade?.effects.find((e) => e.kind === "grantAbility");
+      expect(added[0]!.id, "the new slot holds the ability the picked card grants").toBe(
+        grant !== undefined && grant.kind === "grantAbility" ? grant.abilityId : null,
+      );
       effect = `new ability ${added[0]!.id} in slot ${added[0]!.index} (candidate ${pick + 1})`;
     } else if (pick >= 0) {
       await cards.nth(pick).click();
@@ -380,32 +377,28 @@ test.describe("[P15] look and the round loop, production build", () => {
     await expect(page.getByTestId("hud-round")).toContainText("2");
     await expect.poll(() => hudTimer(page), { timeout: 10_000 }).not.toBe(frozenAt);
 
-    // 5. A busy scene: keep playing until a crowd of demons is in front of the camera. How
-    // many the camera shows depends on where the run drifts, so after a grace period the
-    // capture takes the best view seen so far (at least CROWD_FLOOR demons) rather than waiting
-    // on one threshold; the drawn count is asserted separately below.
-    const crowdStarted = Date.now();
-    let bestView = 0;
+    // 5. A busy scene: keep playing until CROWD_MIN demons are framed in front of the camera
+    // (15 §11.5). The bot kites: it walks toward the nearest demon ahead to wake the pack
+    // (idle demons notice the player only within the detection radius), then flees, so the
+    // pack that chases it stays ahead of the player, in frame. There is no give-up: the wait fails on timeout.
     await flee(
       page,
       axes,
-      async () => {
-        const seen = await demonsInView();
-        bestView = Math.max(bestView, seen);
-        const grace = Date.now() - crowdStarted > CROWD_GRACE_MS;
-        const gaveUp = Date.now() - crowdStarted > CROWD_GIVE_UP_MS;
-        return (
-          seen >= CROWD_MIN || (grace && seen >= Math.max(CROWD_FLOOR, bestView * 0.85)) || gaveUp
-        );
-      },
-      240_000,
-      `${CROWD_FLOOR} demons in front of the camera`,
+      async () => (await demonsFramed()) >= CROWD_MIN,
+      CROWD_WAIT_MS,
+      `${CROWD_MIN} demons framed in front of the camera`,
       "any",
+      true,
     );
     const crowdShot = resolve(ARTIFACTS, "P15-crowd.png");
     await page.screenshot({ path: crowdShot });
     await assertPng(crowdShot);
     const crowd = await readProbe(page);
+    const framedAtCrowdShot = await demonsFramed();
+    expect(
+      framedAtCrowdShot,
+      "at least CROWD_MIN demons are framed right after the crowd capture (15 §11.5)",
+    ).toBeGreaterThanOrEqual(CROWD_MIN);
 
     expect(
       liveInstances(crowd, ENEMY_FLOATS),
@@ -434,7 +427,7 @@ test.describe("[P15] look and the round loop, production build", () => {
           meshKindsDrawnAtModelsShot: kindsDrawn(modelsReading),
           meshKindsDrawnAtCrowdShot: kindsDrawn(crowd),
           demonsDrawnAtCrowdShot: liveInstances(crowd, ENEMY_FLOATS),
-          demonsInViewEstimateAtCrowdShot: await demonsInView(),
+          demonsFramedAtCrowdShot: framedAtCrowdShot,
           framesObserved: crowd.frames,
           roundIndexAtCrowdShot: Number(roundText),
           offeredKinds: offer.map((card) => card.kind),

@@ -52,23 +52,21 @@ describe("palette — 09 §10.8", () => {
     }
   });
 
-  it("uses no hex literal outside palette.ts in the recipes, the scene or the UI (09 §10.8)", async () => {
+  it("uses no hex literal outside palette.ts anywhere in src/render, src/ui or src/app (09 §10.8)", async () => {
     const { readdirSync, readFileSync, statSync } = await import("node:fs");
     const { join } = await import("node:path");
     const hits: string[] = [];
+    // 3, 4, 6 and 8 digit forms; a longer run of hex digits is not a colour.
+    const hex = /#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})(?![0-9a-zA-Z_])/;
     const walk = (dir: string): void => {
       for (const name of readdirSync(dir)) {
         const path = join(dir, name);
         if (statSync(path).isDirectory()) walk(path);
-        else if (
-          /#[0-9a-fA-F]{6}\b/.test(readFileSync(path, "utf8")) &&
-          !path.endsWith("palette.ts")
-        )
+        else if (hex.test(readFileSync(path, "utf8")) && !path.endsWith("palette.ts"))
           hits.push(path);
       }
     };
-    walk("src/render/models");
-    walk("src/render/scene");
+    walk("src/render");
     walk("src/ui");
     walk("src/app");
     expect(hits).toEqual([]);

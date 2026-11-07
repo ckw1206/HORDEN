@@ -552,7 +552,7 @@ The look is **original** and described only by its properties. Nothing in the re
 
 ### 10.8 Palette tokens
 
-Colours are tokens, each an sRGB hex. A token name is the key `11` §5.18's `paletteId` and §5.21's `tint` resolve against. The `src/render/models/palette.ts` table is the only place a hex appears in code; the run UI's stylesheet generates its `--hz-*` custom properties from it (`src/ui/root/ui-tokens.ts`), and a test scans `src/render` and `src/ui` for a literal.
+Colours are tokens, each an sRGB hex. A token name is the key `11` §5.18's `paletteId` and §5.21's `tint` resolve against. The `src/render/models/palette.ts` table is the only place a hex appears in code; the run UI's stylesheet generates its `--hz-*` custom properties from it (`src/ui/root/ui-tokens.ts`), and a test scans every file under `src/render`, `src/ui` and `src/app` (except `palette.ts`) for a 3-, 4-, 6- or 8-digit hex literal.
 
 | Token | Hex | Use |
 |---|---|---|
