@@ -31,8 +31,9 @@ import { decodePngStats } from "./png-decode";
  *
  * - `flow`: Start, Boot, Main menu, Character select (a locked creature cannot advance, Emberling
  *   is selected), Mode select (Classic, Normal), Begin run; the HUD shows the region name, wave
- *   strip, dash pips and ability bar; a jump changes the player's drawn height and a dash moves
- *   it further than a walk of the same duration.
+ *   strip, dash pips, ability bar and the run-currency row, whose figure rises above zero as the
+ *   run banks Essence; a jump changes the player's drawn height and a dash moves it further than
+ *   a walk of the same duration.
  * - `save`: Pause, Settings (sensitivity persists across a reload, disabled controls are
  *   labelled), Exit (confirm), results (abandoned), Keep progress, Main menu shows the raised
  *   Essence balance and a reload keeps it; a second run that is not kept leaves it unchanged.
@@ -182,6 +183,14 @@ function sampleWindow(page: Page, ms: number): Promise<Sample> {
 
 const litPips = (page: Page): Promise<number> =>
   page.locator('[data-testid^="hud-dash-pip-"][data-state="lit"]').count();
+
+/** The H8 run-currency figure on the HUD ("Essence 11"). */
+async function hudEssence(page: Page): Promise<number> {
+  const text = ((await page.getByTestId("hud-essence").textContent()) ?? "").trim();
+  const match = /(\d+)\s*$/.exec(text);
+  if (match === null) throw new Error(`no run Essence figure in "${text}"`);
+  return Number(match[1]);
+}
 
 const planar = (s: Sample): number => Math.hypot(s.endX - s.startX, s.endZ - s.startZ);
 
@@ -384,6 +393,8 @@ test.describe("[P2] menus, kinematics, saving and bosses on the production build
     await expect(page.getByTestId("hud-dash")).toBeVisible();
     await expect(page.getByTestId("hud-abilities")).toBeVisible();
     await expect.poll(() => litPips(page), { message: "a dash pip starts lit" }).toBeGreaterThan(0);
+    // H8 is never hidden (`08` §6.2).
+    await expect(page.getByTestId("hud-essence")).toBeVisible();
 
     // Jump: the drawn height rises above its standing value and comes back.
     const ground = (await playerMatrix(page))![13]!;
@@ -482,6 +493,12 @@ test.describe("[P2] menus, kinematics, saving and bosses on the production build
     await expect
       .poll(async () => kindsDrawn(await readProbe(page)), { timeout: 30_000 })
       .toBeGreaterThanOrEqual(2);
+    // The run's kills bank Essence directly (`R-9.3`, `R-15.4`), so the H8 figure is above
+    // zero while the run is live; a run that earned nothing can never satisfy this (`08` §6.2).
+    await expect
+      .poll(() => hudEssence(page), { timeout: 60_000, message: "the run has earned Essence" })
+      .toBeGreaterThan(0);
+    const essenceOnHud = await hudEssence(page);
     await shot(page, "P2-run-hud.png");
     const probe = await readProbe(page);
     expect(probe.maxCalls, "no frame exceeds the draw-call budget").toBeLessThanOrEqual(
@@ -498,6 +515,7 @@ test.describe("[P2] menus, kinematics, saving and bosses on the production build
         noShiftMetres: planar(noShift),
         frozenRise: frozen.maxY - frozenGround,
         frozenMetres: planar(frozen),
+        hudEssence: essenceOnHud,
         kindsDrawn: kindsDrawn(probe),
         maxDrawCalls: probe.maxCalls,
         maxTriangles: probe.maxTriangles,

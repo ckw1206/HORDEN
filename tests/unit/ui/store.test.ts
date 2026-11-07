@@ -89,6 +89,7 @@ describe("selectors", () => {
           xp: 5,
           xpToNext: 50,
           runTimeS: 61.9,
+          essenceRunTotal: 27,
         }),
       }).getState(),
     );
@@ -100,6 +101,7 @@ describe("selectors", () => {
       xp: 5,
       xpToNext: 50,
       runTimeS: 61,
+      essenceRunTotal: 27,
     });
   });
 

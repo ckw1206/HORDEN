@@ -1,6 +1,7 @@
 /**
- * HUD output against fixture projections (`08` §6.2 H1–H3, §6.5, §10.7, §12.1). Rules:
- * R-1.15 (timer basis), R-9.5 (fill is xp / xpToNext), R-9.6 (MAX at the cap).
+ * HUD output against fixture projections (`08` §6.2 H1–H3, H8, §6.5, §10.7, §12.1). Rules:
+ * R-1.15 (timer basis), R-9.5 (fill is xp / xpToNext), R-9.6 (MAX at the cap),
+ * R-15.4 (the run's Essence figure, mirrored by the projection).
  */
 import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
@@ -26,6 +27,7 @@ const fields = (over: Partial<Parameters<typeof hudViewFromFields>[0]> = {}) => 
   xp: 40,
   xpToNext: 100,
   runTimeS: 75,
+  essenceRunTotal: 0,
   ...over,
 });
 
@@ -69,6 +71,11 @@ describe("HUD formatting", () => {
     expect(shielded.shieldText).toBe("+15");
     expect(shielded.shieldFillPct).toBe(15);
   });
+
+  it("formats the run currency as a whole number, reading 0 when the run has banked nothing (08 §6.2 H8, R-15.4)", () => {
+    expect(buildHudView(fields({ essenceRunTotal: 0 }), "MAX").essenceText).toBe("0");
+    expect(buildHudView(fields({ essenceRunTotal: 31 }), "MAX").essenceText).toBe("31");
+  });
 });
 
 describe("HudBars markup", () => {
@@ -85,6 +92,19 @@ describe("HudBars markup", () => {
   it("carries bar widths from the fill ratio", () => {
     expect(html).toContain("width:80%");
     expect(html).toContain("width:40%");
+  });
+
+  it("draws the run-currency row under the timer, reading 0 at run start (08 §6.2 H8, R-15.4)", () => {
+    expect(html).toMatch(
+      /data-testid="hud-timer".*data-testid="hud-essence"[^>]*>.*Essence<\/span> 0</,
+    );
+  });
+
+  it("draws the run-currency row's mirrored figure once the run has banked Essence (08 §6.2 H8, R-15.4)", () => {
+    const earned = plain(
+      renderToString(<HudBars view={hudViewFromFields(fields({ essenceRunTotal: 27 }))} />),
+    );
+    expect(earned).toMatch(/data-testid="hud-essence"[^>]*>.*Essence<\/span> 27</);
   });
 
   it("contains nothing focusable (08 §10.7)", () => {
@@ -104,6 +124,13 @@ describe("connected HUD", () => {
     expect(html).toContain('data-testid="hud"');
     expect(html).toContain("33 / 100");
     expect(html).toContain("10:00");
+  });
+
+  it("mirrors the projection's run Essence on the row (08 §6.2 H8, R-15.4, R-13.5)", () => {
+    const start = render(createRunUiStore({ projection: projection() }));
+    expect(start).toMatch(/data-testid="hud-essence"[^>]*>.*Essence<\/span> 0</);
+    const earned = render(createRunUiStore({ projection: projection({ essenceRunTotal: 31 }) }));
+    expect(earned).toMatch(/data-testid="hud-essence"[^>]*>.*Essence<\/span> 31</);
   });
 
   it("draws nothing before the first projection, in BOOTSTRAP, and on RUN_RESULTS", () => {
