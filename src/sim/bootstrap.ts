@@ -373,6 +373,18 @@ export interface World {
    * which is the honest "no loadout yet" state the `AbilitySystem` reads as idle.
    */
   slots: AbilitySlots | null;
+  /**
+   * The creature's own tag set (`R-10.6`), fixed at run start: the universe the level-up
+   * offers' `compatibleTags` resolve against. A run constant, never written after
+   * `bootstrapSim`, so the `R-16.5` hash has nothing to fold.
+   */
+  readonly creatureTags: readonly string[];
+  /**
+   * The run's `reduceMotion` flag (`R-14.11`), fixed at run start from `RunConfig`. Its one
+   * sim reader is the `BOSS_INTRO` length (`R-4.6`, `R-12.9`); a run constant, so the
+   * `R-16.5` hash has nothing to fold.
+   */
+  readonly reduceMotion: boolean;
   /** The content fingerprint, folded into the hash seed (R-16.8). */
   contentVersion: string;
 }
