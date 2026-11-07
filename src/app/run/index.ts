@@ -2,6 +2,8 @@
 // is built from. Re-exports by name only.
 export { createGame } from "./game";
 export { createRunDriver } from "./run-driver";
+export { createHitFlashSink } from "./hit-flash-sink";
+export type { HitFlashSink } from "./hit-flash-sink";
 export type { RunDriver, RunDriverDeps } from "./run-driver";
 export type { Game, GameDeps } from "./game";
 export { browserGameDeps, startGame } from "./start-game";

@@ -38,7 +38,7 @@ export const P1_RUN_SETUP: Omit<RunSetup, "runSeed"> = {
   difficulty: "Normal",
 };
 
-/** A sink that drops events: the app reads the phase and the frozen result, not lane S. */
+/** A sink that drops events, for runs whose caller reads only the phase and the result. */
 const DROP_EVENTS: EventSink = { emit: () => {} };
 
 let sharedContent: ContentRegistry | null = null;
@@ -49,8 +49,12 @@ export function loadRunContent(): ContentRegistry {
   return sharedContent;
 }
 
-/** Build a fresh sim for `setup`. Throws if the content fails validation. */
-export function createRunSim(setup: RunSetup, content: ContentRegistry = loadRunContent()): Sim {
+/** Build a fresh sim for `setup`, publishing its events to `events`. Throws if the content fails validation. */
+export function createRunSim(
+  setup: RunSetup,
+  content: ContentRegistry = loadRunContent(),
+  events: EventSink = DROP_EVENTS,
+): Sim {
   // The clock must report the world's tick, which does not exist until `createSim` returns;
   // the closure reads it lazily.
   let sim: Sim | null = null;
@@ -64,7 +68,7 @@ export function createRunSim(setup: RunSetup, content: ContentRegistry = loadRun
     rng: { create: (runSeed: number) => createRngStreams(runSeed) },
     clock,
     content,
-    events: DROP_EVENTS,
+    events,
     config: {
       mode: setup.mode,
       difficulty: setup.difficulty,

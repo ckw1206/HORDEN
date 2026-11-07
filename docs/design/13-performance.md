@@ -374,6 +374,8 @@ Tiers change **only presentation** (§11.5). Values are this document's (§7) un
 | Post-processing (bloom/vignette) | on | bloom on, others off | all off |
 | Effect density multiplier (`PERF_EFFECT_DENSITY`, new) | 1.0 | 0.6 | 0.35 |
 
+**Anti-aliasing and software GL.** Multisample anti-aliasing is requested only on a hardware GPU. When the context reports a software renderer (`isSoftwareRendered`, which reads `WEBGL_debug_renderer_info`), the renderer is created with MSAA off: a software rasteriser pays for every sample on the CPU, and the headless browser runs in CI and in the Docker image draw on one. The tier table above is unchanged by this; it is a device fact, not a tier.
+
 **Not changed by any tier:** enemies alive (250, R-11.14), projectiles alive (900, R-11.14), summons (6, R-5.16), boss adds (12, R-12.12), any spawn budget or rate (R-11.13), any damage/status/ability value, the fixed timestep, and `AI_THINK_INTERVAL_TICKS` (R-11.7). See §11.5.
 
 ### 9.3 Detection — the metric, the threshold, the window

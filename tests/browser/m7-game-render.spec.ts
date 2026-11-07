@@ -122,10 +122,16 @@ test.describe("[M7] run renderer", () => {
       probe.height = renderer.canvas.height;
       const probeContext = probe.getContext("2d", { willReadFrequently: true })!;
 
-      /** Draw `rows` twice (the camera spring settles on the second) and read the frame. */
+      /**
+       * Draw `rows` twice and read the frame. The render clock advances only by `dtSeconds`
+       * (the camera spring, the idle bob and the spawn pop all run on it), so every frame
+       * here passes 0: a frame is then a function of its snapshot alone, and drawing one
+       * snapshot twice is pixel-identical. The warm-up below, with a large step, settles
+       * the camera spring and finishes the crowd's spawn pop first.
+       */
       const frame = (tick: number, alpha: number, rows: readonly Row[]): Uint8ClampedArray => {
-        renderer.draw(snapshot(tick, alpha, rows), 0.016, null);
-        renderer.draw(snapshot(tick, alpha, rows), 0.016, null);
+        renderer.draw(snapshot(tick, alpha, rows), 0, null);
+        renderer.draw(snapshot(tick, alpha, rows), 0, null);
         probeContext.drawImage(renderer.canvas, 0, 0);
         return probeContext.getImageData(0, 0, probe.width, probe.height).data;
       };
@@ -142,6 +148,9 @@ test.describe("[M7] run renderer", () => {
           seen.add((a[i]! << 16) | (a[i + 1]! << 8) | a[i + 2]!);
         return seen.size;
       };
+
+      // --- Warm-up: one frame of the crowd on a large render step.
+      renderer.draw(snapshot(1, 0.5, crowd), 0.5, null);
 
       // --- Control 1: populated vs player-only, and each frame reproducing itself.
       const alone = frame(1, 1, [playerRow]);

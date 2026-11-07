@@ -483,6 +483,14 @@ H11 is a **strip** in wave regions (region 1 and region 2, `R-1.5`): `WAVES_PER_
 
 Because the projection does not carry `waveIndex`, H11 is **event-driven**; it is seeded on `Run` mount from the current `objective` string and `regionIndex`, then advanced by `WaveStarted`/`WaveCompleted`. If an event is missed across a region transition the strip re-seeds from the post-transition `regionIndex` and `RegionTransitionCompleted`. This is a design note, not an invented field — see `## Deferred` item 5.
 
+### 6.8 Round banner and round indicator (P1.5)
+
+Two HUD pieces read the projection's `round` block (`02` §9.2; `R-19.1`, `R-19.7`). Neither takes focus or the pointer, and both are plain text over the live scene.
+
+- **Round indicator.** The word "Round" and the round index, always on screen while a round exists; it renders nothing before the first round starts. The index is `round.index`, formatted and never computed.
+- **Round banner.** When a round's event starts, a centred banner shows the event's name and its one-line description for `PRES_EVENT_BANNER_S` (`09` §10, constants table), then hides. Both strings come from the event record (`11` §5.21: `displayName` and `description`), looked up by `round.event.id`; the UI holds no copy of its own. An event id with no record shows the id, so a content gap is visible rather than hidden (`AGENTS.md` §5). The banner is a status region (`role="status"`), so a screen reader announces it without moving focus.
+- **Reduced motion.** With reduced motion on (`§12.3`; until settings exist in P2 the app passes the `prefers-reduced-motion` media query), the banner appears and disappears without its slide-in.
+
 ---
 
 ## 7. Level-up overlay
@@ -576,6 +584,15 @@ The overlay is the UI face of the `LEVEL_UP` row of the pause matrix (`02-simula
 - The projection continues to publish `choice` while `LEVEL_UP` (the level-up candidate set is part of `UiState`, `02` §9.2), so the overlay is fed the same way the HUD is.
 - On resolution the session returns to `RUN_ACTIVE` (`05` §3.2) and the overlay unmounts; the accumulator was already cleared on state entry (`R-18.9`), so no paused time is banked.
 - A death during grace or with a queued level-up **discards** the level-up (`R-18.7`, `05` §3.5): the sim goes to `RUN_RESULTS` and the overlay is torn down by the route (→ `RunResults`); the UI must not fight this — it simply follows the `SessionPhaseChanged` event.
+
+### 7.8 The round-end choice (P1.5)
+
+After every round clears, the same overlay opens as a round-end choice (`R-19.9`, `R-19.10`). It is the level-up overlay with a different source, not a second screen: the cards, the keys, the reroll, banish and skip rules and the focus behaviour of §7.1–§7.7 all apply unchanged.
+
+- **Source.** `UiState.choice.source` is `"level"` or `"round"`; the overlay exposes it as `data-source` on its root. `choice.roundIndex` is present for `"round"`.
+- **Header.** A level-up reads "Level up N" with the prompt "Choose an upgrade". A round-end choice reads **"Round N cleared — choose a reward"**, with `N` from `choice.roundIndex`, and shows no separate prompt line.
+- **Composition.** Three cards, in the order the generator drew them (`R-9.9`); the UI never re-sorts.
+- **Queueing.** A round-end choice opens after the last pending level-up (`R-19.10`), so a player sees the level-ups first, then the round header.
 
 ---
 

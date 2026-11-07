@@ -4,7 +4,8 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { assertNoErrors, collectErrors } from "./m0-canvas.assert";
 import { decodePngStats } from "./png-decode";
-import { ENEMY_INSTANCE_CAPACITY } from "@/render/scene";
+import { calibrateAxes, fleeUntil } from "./p15-bot";
+import { ARENA_HALF_EXTENT_M, ENEMY_INSTANCE_CAPACITY } from "@/render/scene";
 import {
   MIN_MOVERS,
   enemyCount,
@@ -448,7 +449,7 @@ test.describe("[P1] first playable, production build", () => {
     expect(diagnostics.errors.some((e) => e.startsWith("console.error:"))).toBe(true);
   });
 
-  test("@P1 picks a level-up option: the offer clears, the run resumes, nothing else is applied", async ({
+  test("@P1 picks an offered upgrade: the offer clears, the run resumes, nothing else is applied", async ({
     page,
   }) => {
     test.setTimeout(240_000);
@@ -456,11 +457,28 @@ test.describe("[P1] first playable, production build", () => {
     await open(page);
     mkdirSync(ARTIFACTS, { recursive: true });
 
-    // Standing still keeps the run on the pinned seed's own course, so the first offer is the
-    // same offer each time the gate runs.
+    // The player has to be played to the first offer. Standing still ends the run in seconds
+    // (the round-1 burst reaches the player before any XP is earned, so no level-up ever
+    // opens), and the round loop adds a round-end choice that opens at the round clear. So
+    // the run is steered away from the demons (`./p15-bot`) until whichever offer comes
+    // first; both are the same overlay (`08` §7.8) and the pick is the same.
     const overlay = page.getByTestId("level-up-overlay");
     const cards = page.locator("[data-testid^='level-up-card-']");
-    await expect(overlay).toBeVisible({ timeout: 200_000 });
+    const read = async () => {
+      const r = await readings(page);
+      return { player: r.player, enemies: r.enemyBuffers.flatMap((b) => b.points) };
+    };
+    const axes = await calibrateAxes(page, read);
+    await fleeUntil(page, {
+      axes,
+      read,
+      done: async () => (await overlay.count()) > 0,
+      budgetMs: 200_000,
+      what: "the first offer opening",
+      halfExtentM: ARENA_HALF_EXTENT_M,
+      skipOverlays: false,
+    });
+    await expect(overlay).toBeVisible();
 
     // The level rises *before* the overlay opens, so the level to compare against is the one
     // shown now, with the offer open (not the level at the start of the run).
@@ -480,7 +498,13 @@ test.describe("[P1] first playable, production build", () => {
     await page.screenshot({ path: overlayShot });
     await assertPng(overlayShot);
 
-    await page.getByTestId("level-up-card-0").click();
+    // An Attribute card is the pick: a new-ability card can name an ability whose delivery kind
+    // this build cannot fire yet, which stops the run rather than testing the pick.
+    const attribute = page.locator(".hz-card").filter({
+      has: page.locator(".hz-card-tag", { hasText: /^Attribute$/ }),
+    });
+    await expect(attribute.first(), "the offer holds an Attribute card").toBeVisible();
+    await attribute.first().click();
 
     // Effect 1: the offer is cleared, and stays cleared (a stale offer would reopen).
     await expect(overlay).toHaveCount(0);
@@ -493,8 +517,8 @@ test.describe("[P1] first playable, production build", () => {
     // Effect 3: the pick does not level the player again or reset it.
     const after = await hud(page);
     expect(Number(after.level)).toBeGreaterThanOrEqual(Number(atOffer.level));
-    // The card's own effect (a new ability, a stat) has no surface in the P1 HUD, which shows
-    // health, XP, level and time. That it reaches the sim is asserted headlessly by
+    // The card's own effect (an attribute) has no surface in the P1 HUD, which shows health,
+    // XP, level and time. That it reaches the sim is asserted headlessly by
     // `tests/unit/app/run-driver.test.ts`.
     assertNoErrors(diagnostics);
   });

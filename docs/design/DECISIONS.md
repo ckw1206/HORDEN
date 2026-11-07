@@ -180,3 +180,20 @@
 - **Assumptions, the smallest reversible choices where the rules are silent:** `R-11.11` says "melee and large hits" stagger and "scaled by `poise`" but gives no hit-size threshold and no scaling formula, so every ability hit that deals damage staggers and `poise` acts as the `>= 1` threshold only. There is no knockback in the simulation, so `poise` has no knockback effect to reduce; the `R-11.11` stagger is the poise rule.
 - **Consequences:** basic enemies under sustained fire are held in stagger; seed-measured tests change (T9 re-records). The owner may want a hit-size threshold; that is a rulebook value to add.
 - **Reversal:** remove the stagger call in `DamageSystem` and the container assignment in the drain.
+
+## D-48 — The P1.5 gate drives the run by fleeing the demons and picks an Attribute card
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** the P1 pick test and the P1.5 gate play the run with a flee driver (`tests/browser/p15-bot.ts`), which reads the player's and the demons' drawn positions from the GPU uploads and holds the movement keys that point away from them. They pick the offer's Attribute card.
+- **Measured, in the production build on the pinned seed:** standing still, the player is dead in about 11 s with no XP earned, so no level-up ever opens; a fixed W/D/S/A pattern died at 19 s and 26 s, before the 30 s round clear. The round-end offer's first card was `up_new_stone_eruption`, whose ability has delivery kind `ground_zone`; `sim/abilities` throws a named error for every delivery kind but `projectile` when it fires, the page's frame loop stops and the overlay never closes. Both are real findings about the build, not about the gate.
+- **Why this and not a sim change:** the sim and content belong to another task. The driver and the Attribute pick make the gates test the overlay, the round index and the production bundle. The open defects are reported, not hidden: the offer generator can offer a New ability the build cannot fire, and round 1 is lethal to a player who does not move.
+- **Consequences:** the gate does not evidence that a New ability card applies. When the generator stops offering unfireable abilities, the pick can return to card 0.
+- **Reversal:** pick `level-up-card-0` and drop the driver once an idle player survives round 1 and every offered card applies.
+
+## D-49 — Hit flash through a bounded per-frame queue; reduced motion from the OS preference
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** `createRunSim` takes the event sink as a parameter. The run driver builds one `HitFlashSink` per run (a fixed `Float64Array` of target handles, `HIT_FLASH_QUEUE_CAPACITY`) and drains it into `RunRenderer.flashHit` once per frame, before the draw. A frame with more hits than the queue holds drops the rest: a flash is cosmetic and nothing reads it back. `browserGameDeps` passes `prefers-reduced-motion: reduce` as `reduceMotion` to `mountRunUi` until P2 adds settings.
+- **Why:** `09` §7.3 needs the hit target per frame without allocating per event, and the run needs no other event today.
+- **Consequences:** the queue's capacity is a presentation limit, not a rulebook cap. A later consumer of events (audio, damage numbers) needs its own sink or a fan-out in front of this one.
+- **Reversal:** pass the drop sink again and remove the drain call.

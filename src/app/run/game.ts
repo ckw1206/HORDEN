@@ -13,7 +13,10 @@ import { createRunDriver, type RunDriverDeps } from "./run-driver";
 import { showStartFailure } from "./start-failure";
 
 /** The browser seams a {@link Game} is built from. */
-export type GameDeps = RunDriverDeps;
+export interface GameDeps extends RunDriverDeps {
+  /** The reduce-motion setting the UI honours (`08` §12.3). Absent means motion is on. */
+  readonly reduceMotion?: boolean;
+}
 
 /** A started game. */
 export interface Game {
@@ -47,7 +50,12 @@ export function createGame(root: HTMLElement, deps: GameDeps): Game {
       failureMessage = showStartFailure(root, error);
     },
   });
-  const ui: RunUiHandle = mountRunUi(root, store, driver.bridge);
+  const ui: RunUiHandle = mountRunUi(
+    root,
+    store,
+    driver.bridge,
+    deps.reduceMotion === undefined ? {} : { reduceMotion: deps.reduceMotion },
+  );
   const notice: PauseNotice = mountPauseNotice(root, () => {
     driver.bridge.resume();
     // The click is the user gesture that re-locks the pointer (`08` §10.3).
