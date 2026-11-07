@@ -1,0 +1,258 @@
+/**
+ * `render/models/animate` — the procedural animation driver (`09` §10.10). L4, headless:
+ * typed arrays and arithmetic only.
+ *
+ * Render only. The driver reads the interpolated pose the snapshot bridge hands it and the
+ * render clock, and writes the instance matrix and the instance colour of one row. It reads
+ * no sim state, writes none, and draws no random number: a row's phase comes from a hash of
+ * its entity slot.
+ *
+ * Per-entity state (the last drawn position, walk phase, smoothed speed, flash end, pop
+ * start) lives in typed arrays allocated once, indexed by the entity's slot index masked to
+ * {@link ANIM_SLOTS}. {@link Animator.apply} allocates nothing.
+ */
+
+import {
+  PRES_BOB_AMP_FRAC,
+  PRES_HIT_FLASH_S,
+  PRES_LEAN_MAX_DEG,
+  PRES_SPAWN_POP_S,
+  PRES_WALK_SQUASH_FRAC,
+} from "./presentation";
+
+/** State slots; entity slot indices wrap onto them, which can only blur an effect, never the sim. */
+export const ANIM_SLOTS = 4096;
+
+const TWO_PI = Math.PI * 2;
+const TWO_POW_32 = 4294967296;
+const DEG_TO_RAD = Math.PI / 180;
+
+/**
+ * Presentation choices with no rule ID. A hit flash multiplies the instance colour by up to
+ * `1 + FLASH_GAIN`, which saturates the lit colour toward white. Speed below
+ * {@link WALK_FADE_SPEED_MPS} fades the walk motion out; the measured speed smooths at
+ * {@link SPEED_SMOOTH_PER_S}; a step longer than {@link TELEPORT_STEP_M} in one frame is a
+ * teleport, not a walk.
+ */
+const FLASH_GAIN = 3;
+const WALK_FADE_SPEED_MPS = 1;
+const SPEED_SMOOTH_PER_S = 12;
+const TELEPORT_STEP_M = 3;
+
+/** What the driver needs of one lane. */
+export interface AnimProfile {
+  /** Idle bob frequency, Hz. */
+  readonly bobHz: number;
+  /** Walk squash-and-stretch multiplier. */
+  readonly squash: number;
+  /** Walk cycles per metre travelled. */
+  readonly cyclesPerM: number;
+  /** Lean-into-heading multiplier. */
+  readonly lean: number;
+  /** Model height, metres: the bob's amplitude scales with it. */
+  readonly heightM: number;
+  /** Lift of the model above the entity's ground position, metres. */
+  readonly liftM: number;
+}
+
+/** The animation driver. */
+export interface Animator {
+  /** The render clock, seconds: the sum of the frame times passed to {@link Animator.begin}. */
+  readonly clock: number;
+  /** Start a frame of `dtSeconds` real time. */
+  begin(dtSeconds: number): void;
+  /** Flash the row of `handle` white for `PRES_HIT_FLASH_S` (`09` §7.3 owns the trigger). */
+  flash(handle: number): void;
+  /**
+   * Write the animated matrix into `matrices[matrixOffset..+15]` and scale the row's colour
+   * in `colors[colorOffset..+2]` by its flash. `lane` indexes the profiles; `(x, y, z, rotY)`
+   * is the interpolated ground pose.
+   */
+  apply(
+    matrices: Float32Array,
+    matrixOffset: number,
+    colors: Float32Array,
+    colorOffset: number,
+    lane: number,
+    handle: number,
+    x: number,
+    y: number,
+    z: number,
+    rotY: number,
+  ): void;
+  /** Forget every entity (a new run). */
+  reset(): void;
+  /** The state arrays, for an allocation-identity check. */
+  readonly buffers: readonly (Float32Array | Float64Array)[];
+}
+
+/** A hash of `n` into `[0, 1)`. */
+export function hash01(n: number): number {
+  let h = Math.imul(n + 1, 0x9e3779b1);
+  h ^= h >>> 15;
+  h = Math.imul(h, 0x85ebca6b);
+  h ^= h >>> 13;
+  return (h >>> 0) / TWO_POW_32;
+}
+
+/** Build a driver for the lanes described by `profiles`. */
+export function createAnimator(profiles: readonly AnimProfile[]): Animator {
+  const lanes = profiles.length;
+  const bobHz = new Float32Array(lanes);
+  const squash = new Float32Array(lanes);
+  const cyclesPerM = new Float32Array(lanes);
+  const lean = new Float32Array(lanes);
+  const heightM = new Float32Array(lanes);
+  const liftM = new Float32Array(lanes);
+  for (let i = 0; i < lanes; i += 1) {
+    const p = profiles[i]!;
+    bobHz[i] = p.bobHz;
+    squash[i] = p.squash;
+    cyclesPerM[i] = p.cyclesPerM;
+    lean[i] = p.lean;
+    heightM[i] = p.heightM;
+    liftM[i] = p.liftM;
+  }
+
+  const handleOf = new Float64Array(ANIM_SLOTS);
+  const lastX = new Float32Array(ANIM_SLOTS);
+  const lastZ = new Float32Array(ANIM_SLOTS);
+  const walkPhase = new Float32Array(ANIM_SLOTS);
+  const speed = new Float32Array(ANIM_SLOTS);
+  const flashUntil = new Float64Array(ANIM_SLOTS);
+  const popStart = new Float64Array(ANIM_SLOTS);
+  const bobPhase = new Float32Array(ANIM_SLOTS);
+  const seen = new Uint8Array(ANIM_SLOTS);
+
+  // The render clock and the frame time live in a typed array: a double held in a closure
+  // variable is boxed again on every write, which would allocate each frame.
+  const time = new Float64Array(2);
+  const CLOCK = 0;
+  const DT = 1;
+  const leanMaxRad = PRES_LEAN_MAX_DEG * DEG_TO_RAD;
+
+  /** Claim `slot` for `handle`, resetting it when a different entity held it. */
+  function claim(slot: number, handle: number, x: number, z: number): void {
+    if (seen[slot] === 1 && handleOf[slot] === handle) return;
+    seen[slot] = 1;
+    handleOf[slot] = handle;
+    lastX[slot] = x;
+    lastZ[slot] = z;
+    walkPhase[slot] = 0;
+    speed[slot] = 0;
+    flashUntil[slot] = 0;
+    popStart[slot] = time[CLOCK]!;
+    bobPhase[slot] = hash01(slot) * TWO_PI;
+  }
+
+  return {
+    get clock(): number {
+      return time[CLOCK]!;
+    },
+
+    buffers: [handleOf, lastX, lastZ, walkPhase, speed, flashUntil, popStart, bobPhase],
+
+    begin(dtSeconds: number): void {
+      const step = dtSeconds > 0 && Number.isFinite(dtSeconds) ? dtSeconds : 0;
+      time[DT] = step;
+      time[CLOCK] = time[CLOCK]! + step;
+    },
+
+    flash(handle: number): void {
+      const slot = (handle % TWO_POW_32) & (ANIM_SLOTS - 1);
+      // An entity not yet drawn keeps its flash: claim with a placeholder position that
+      // `apply` replaces on the entity's first frame without a reset.
+      claim(slot, handle, lastX[slot]!, lastZ[slot]!);
+      flashUntil[slot] = time[CLOCK]! + PRES_HIT_FLASH_S;
+    },
+
+    apply(
+      matrices: Float32Array,
+      matrixOffset: number,
+      colors: Float32Array,
+      colorOffset: number,
+      lane: number,
+      handle: number,
+      x: number,
+      y: number,
+      z: number,
+      rotY: number,
+    ): void {
+      const slot = (handle % TWO_POW_32) & (ANIM_SLOTS - 1);
+      claim(slot, handle, x, z);
+
+      // Distance walked since the last drawn frame; a jump is a teleport and walks nothing.
+      const stepX = x - lastX[slot]!;
+      const stepZ = z - lastZ[slot]!;
+      let step = Math.sqrt(stepX * stepX + stepZ * stepZ);
+      if (step > TELEPORT_STEP_M) step = 0;
+      lastX[slot] = x;
+      lastZ[slot] = z;
+
+      const clock = time[CLOCK]!;
+      const dt = time[DT]!;
+      if (dt > 0) {
+        const blend = Math.min(1, dt * SPEED_SMOOTH_PER_S);
+        speed[slot] = speed[slot]! + (step / dt - speed[slot]!) * blend;
+      }
+      const walkFade = Math.min(1, speed[slot]! / WALK_FADE_SPEED_MPS);
+      walkPhase[slot] = (walkPhase[slot]! + TWO_PI * cyclesPerM[lane]! * step) % TWO_PI;
+
+      const k = PRES_WALK_SQUASH_FRAC * squash[lane]! * walkFade;
+      const s = Math.sin(walkPhase[slot]!);
+      const scaleY = 1 + k * s;
+      const scaleXZ = 1 - (k * s) / 2;
+
+      const hz = bobHz[lane]!;
+      const bob =
+        hz > 0
+          ? PRES_BOB_AMP_FRAC * heightM[lane]! * Math.sin(TWO_PI * hz * clock + bobPhase[slot]!)
+          : 0;
+
+      const popAge = clock - popStart[slot]!;
+      const pop = popAge >= PRES_SPAWN_POP_S ? 1 : Math.max(0.001, popAge / PRES_SPAWN_POP_S);
+
+      const tilt = leanMaxRad * lean[lane]! * walkFade;
+      const sx = scaleXZ * pop;
+      const sy = scaleY * pop;
+      const sz = scaleXZ * pop;
+
+      // M = T · Ry(rotY) · Rx(tilt) · S. A positive tilt about local X leans +Z (forward) down.
+      const cy = Math.cos(rotY);
+      const sinY = Math.sin(rotY);
+      const ct = Math.cos(tilt);
+      const st = Math.sin(tilt);
+      const o = matrixOffset;
+      matrices[o] = cy * sx;
+      matrices[o + 1] = 0;
+      matrices[o + 2] = -sinY * sx;
+      matrices[o + 3] = 0;
+      matrices[o + 4] = st * sinY * sy;
+      matrices[o + 5] = ct * sy;
+      matrices[o + 6] = st * cy * sy;
+      matrices[o + 7] = 0;
+      matrices[o + 8] = ct * sinY * sz;
+      matrices[o + 9] = -st * sz;
+      matrices[o + 10] = ct * cy * sz;
+      matrices[o + 11] = 0;
+      matrices[o + 12] = x;
+      matrices[o + 13] = y + liftM[lane]! + bob;
+      matrices[o + 14] = z;
+      matrices[o + 15] = 1;
+
+      const remaining = flashUntil[slot]! - clock;
+      if (remaining > 0) {
+        const gain = 1 + FLASH_GAIN * Math.min(1, remaining / PRES_HIT_FLASH_S);
+        colors[colorOffset] = colors[colorOffset]! * gain;
+        colors[colorOffset + 1] = colors[colorOffset + 1]! * gain;
+        colors[colorOffset + 2] = colors[colorOffset + 2]! * gain;
+      }
+    },
+
+    reset(): void {
+      seen.fill(0);
+      handleOf.fill(0);
+      time.fill(0);
+    },
+  };
+}

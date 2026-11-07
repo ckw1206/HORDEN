@@ -5,10 +5,12 @@
  *
  * It mounts one canvas that fills its host, keeps the drawing buffer and the camera aspect in
  * step with the host's size and the device pixel ratio, and draws a `RenderSnapshot` per frame:
- * the snapshot bridge writes instance data into fixed-capacity pools, one `InstancedMesh` per
- * registry kind reads those pools, and a textured ground follows the camera. The scene is three
- * roots, as `09` §2.4 names them: the world (ground, lights, fog) and the actors; effects arrive
- * with a later phase.
+ * the snapshot bridge writes instance data into fixed-capacity pools, and per registry lane one
+ * body `InstancedMesh` (toon material, vertex colours) and, for an outlined model, one hull
+ * `InstancedMesh` read those pools (`09` §10.9, §11.11). The world is a gradient sky dome, a
+ * vertex-coloured grass field and scattered props, lit by a warm key light and a hemisphere
+ * light under horizon fog. The scene is three roots, as `09` §2.4 names them: the world and the
+ * actors; effects arrive with a later phase.
  *
  * The host needs a definite size (the app gives it the window). The canvas is `100% × 100%`, so
  * a host that sizes itself from its content would be sized by the canvas in turn.
@@ -17,23 +19,14 @@
  */
 
 import {
-  Color,
-  CanvasTexture,
+  DirectionalLight,
   DynamicDrawUsage,
   Fog,
   Group,
   HemisphereLight,
-  DirectionalLight,
   InstancedBufferAttribute,
   InstancedMesh,
-  LinearMipmapLinearFilter,
-  Mesh,
-  MeshBasicMaterial,
-  MeshLambertMaterial,
   PerspectiveCamera,
-  PlaneGeometry,
-  RepeatWrapping,
-  SRGBColorSpace,
   Scene,
   WebGLRenderer,
   type BufferGeometry,
@@ -41,70 +34,30 @@ import {
 } from "three";
 import type { RenderSnapshot } from "@/core/contracts";
 import type { InputFrame } from "@/core/input";
-import { BACKGROUND_COLOR } from "./canvas-host";
+import {
+  buildModelGeometry,
+  buildOutlineGeometry,
+  createAnimator,
+  outlineWidthM,
+} from "@/render/models";
 import { createCameraRig } from "./camera-rig";
+import { isSoftwareRendered } from "./gpu-probe";
+import { buildGroundGeometry, createGround } from "./ground";
 import { COLOR_FLOATS, MATRIX_FLOATS } from "./instance-pool";
+import { createProps } from "./props";
 import {
   CAMERA_CONFIG,
   FOG_CONFIG,
-  GROUND_CONFIG,
+  LIGHT_CONFIG,
   RENDER_DISTANCE_M,
   RESOLUTION_SCALE,
 } from "./scene-config";
 import type { CreateRunRenderer, RunRenderer } from "./run-renderer";
-import { buildShape } from "./shapes";
-import { createSnapshotBridge } from "./snapshot-bridge";
+import { createSky } from "./sky";
+import { MAX_SNAPSHOT_ROWS, createSnapshotBridge } from "./snapshot-bridge";
+import { createGradientMap, createOutlineMaterial, createToonMaterial, tokenColor } from "./toon";
 import { computeDrawingBuffer, type DrawingBufferSize } from "./viewport";
-import { VISUALS } from "./visuals";
-
-/** Edge length in pixels of the repeating ground tile, and the width of its grid line. */
-const TILE_PX = 64;
-const TILE_LINE_PX = 2;
-
-/** Ground and grid colours, sRGB (`09` §10.3: a low-value floor under mid-value actors). */
-const GROUND_SRGB = [0.1, 0.12, 0.16] as const;
-const GRID_SRGB = [0.3, 0.36, 0.46] as const;
-const SKY_SRGB = [0.75, 0.82, 0.95] as const;
-const BOUNCE_SRGB = [0.18, 0.2, 0.26] as const;
-
-function srgbColor(rgb: readonly [number, number, number]): Color {
-  return new Color().setRGB(rgb[0], rgb[1], rgb[2], SRGBColorSpace);
-}
-
-/** A CSS colour string for a 2D canvas from an sRGB triple. */
-function cssColor(rgb: readonly [number, number, number]): string {
-  const channel = (v: number): number => Math.round(Math.min(1, Math.max(0, v)) * 255);
-  return `rgb(${channel(rgb[0])}, ${channel(rgb[1])}, ${channel(rgb[2])})`;
-}
-
-/**
- * The ground texture: one grid cell, ground colour with a line along two edges, repeated
- * across the plane. Mip-mapped and anisotropic, so the grid stays clean toward the horizon.
- */
-function buildGroundTexture(doc: Document, maxAnisotropy: number): CanvasTexture {
-  const tile = doc.createElement("canvas");
-  tile.width = TILE_PX;
-  tile.height = TILE_PX;
-  const context = tile.getContext("2d");
-  if (context === null) {
-    throw new Error(
-      "render/scene: a 2D canvas is unavailable; the ground texture cannot be built.",
-    );
-  }
-  context.fillStyle = cssColor(GROUND_SRGB);
-  context.fillRect(0, 0, TILE_PX, TILE_PX);
-  context.fillStyle = cssColor(GRID_SRGB);
-  context.fillRect(0, 0, TILE_PX, TILE_LINE_PX);
-  context.fillRect(0, 0, TILE_LINE_PX, TILE_PX);
-  const texture = new CanvasTexture(tile);
-  texture.colorSpace = SRGBColorSpace;
-  texture.wrapS = RepeatWrapping;
-  texture.wrapT = RepeatWrapping;
-  texture.repeat.set(GROUND_CONFIG.cells, GROUND_CONFIG.cells);
-  texture.minFilter = LinearMipmapLinearFilter;
-  texture.anisotropy = maxAnisotropy;
-  return texture;
-}
+import { ANIM_PROFILES, VISUALS } from "./visuals";
 
 /**
  * Create the run renderer in `host`. Throws when the host has no window or WebGL is
@@ -126,7 +79,7 @@ export const createRunRenderer: CreateRunRenderer = (host: HTMLElement): RunRend
   try {
     renderer = new WebGLRenderer({
       canvas,
-      antialias: true,
+      antialias: !isSoftwareRendered(doc),
       powerPreference: "high-performance",
     });
   } catch (cause) {
@@ -137,7 +90,7 @@ export const createRunRenderer: CreateRunRenderer = (host: HTMLElement): RunRend
   renderer.setPixelRatio(1);
 
   try {
-    return assemble(host, doc, view, canvas, renderer);
+    return assemble(host, view, canvas, renderer);
   } catch (error) {
     // Anything that fails after the context exists must not leak it.
     renderer.dispose();
@@ -149,23 +102,17 @@ export const createRunRenderer: CreateRunRenderer = (host: HTMLElement): RunRend
 /** Build the scene and the per-frame driver around an existing renderer. */
 function assemble(
   host: HTMLElement,
-  doc: Document,
   view: Window & typeof globalThis,
   canvas: HTMLCanvasElement,
   renderer: WebGLRenderer,
 ): RunRenderer {
-  const background = new Color().setRGB(
-    BACKGROUND_COLOR.r,
-    BACKGROUND_COLOR.g,
-    BACKGROUND_COLOR.b,
-    SRGBColorSpace,
-  );
+  const horizon = tokenColor("sky_horizon");
 
-  // --- World root: ground, lights, fog (`09` §2.4). ---
+  // --- World root: sky, ground, props, lights, fog (`09` §2.4, §10.9). ---
   const scene = new Scene();
-  scene.background = background;
+  scene.background = horizon;
   scene.fog = new Fog(
-    background,
+    horizon,
     RENDER_DISTANCE_M * FOG_CONFIG.nearFraction,
     RENDER_DISTANCE_M * FOG_CONFIG.farFraction,
   );
@@ -173,30 +120,41 @@ function assemble(
   const actorsRoot = new Group();
   scene.add(worldRoot, actorsRoot);
 
-  const groundSize = GROUND_CONFIG.cells * GROUND_CONFIG.cellM;
-  const groundGeometry = new PlaneGeometry(groundSize, groundSize);
-  groundGeometry.rotateX(-Math.PI / 2);
-  const groundTexture = buildGroundTexture(doc, renderer.capabilities.getMaxAnisotropy());
-  const groundMaterial = new MeshLambertMaterial({ map: groundTexture });
-  const ground = new Mesh(groundGeometry, groundMaterial);
-  const hemisphere = new HemisphereLight(srgbColor(SKY_SRGB), srgbColor(BOUNCE_SRGB), 1.4);
-  const sun = new DirectionalLight(0xffffff, 1.8);
-  sun.position.set(30, 60, 20);
-  worldRoot.add(ground, hemisphere, sun);
+  const gradientMap = createGradientMap();
+  const bodyMaterial = createToonMaterial(gradientMap);
+  const outlineMaterial = createOutlineMaterial();
+  const sky = createSky();
+  const groundGeometry = buildGroundGeometry();
+  const ground = createGround(groundGeometry, bodyMaterial);
+  const props = createProps(bodyMaterial, outlineMaterial);
+  const hemisphere = new HemisphereLight(
+    tokenColor("sky_horizon"),
+    tokenColor("grass_dark"),
+    LIGHT_CONFIG.hemisphereIntensity,
+  );
+  const sun = new DirectionalLight(tokenColor("sun_warm"), LIGHT_CONFIG.keyIntensity);
+  sun.position.set(
+    LIGHT_CONFIG.keyPosition[0],
+    LIGHT_CONFIG.keyPosition[1],
+    LIGHT_CONFIG.keyPosition[2],
+  );
+  worldRoot.add(sky.mesh, ground, hemisphere, sun);
+  for (let i = 0; i < props.meshes.length; i += 1) worldRoot.add(props.meshes[i]!);
 
-  // --- Actors root: one InstancedMesh per registry kind, reading the bridge's pools. ---
-  const bridge = createSnapshotBridge();
-  const geometries: BufferGeometry[] = [];
-  const materials: Material[] = [];
+  // --- Actors root: per lane, a body InstancedMesh and, when the recipe has an outline, a
+  // hull InstancedMesh sharing the body's instance matrices; both read the bridge's pools. ---
+  const animator = createAnimator(ANIM_PROFILES);
+  const bridge = createSnapshotBridge(MAX_SNAPSHOT_ROWS, animator);
+  const geometries: BufferGeometry[] = [sky.geometry];
+  const materials: Material[] = [bodyMaterial, outlineMaterial, sky.material];
   const meshes: InstancedMesh[] = [];
+  const outlines: (InstancedMesh | null)[] = [];
   for (let i = 0; i < VISUALS.length; i += 1) {
     const visual = VISUALS[i]!;
     const pool = bridge.pools[i]!;
-    const geometry = buildShape(visual.shape);
-    const material = visual.lit
-      ? new MeshLambertMaterial({ flatShading: true })
-      : new MeshBasicMaterial();
-    const mesh = new InstancedMesh(geometry, material, pool.capacity);
+    const geometry = buildModelGeometry(visual.recipe);
+    geometries.push(geometry);
+    const mesh = new InstancedMesh(geometry, bodyMaterial, pool.capacity);
     mesh.instanceMatrix = new InstancedBufferAttribute(pool.matrices, MATRIX_FLOATS);
     mesh.instanceMatrix.setUsage(DynamicDrawUsage);
     mesh.instanceColor = new InstancedBufferAttribute(pool.colors, COLOR_FLOATS);
@@ -207,9 +165,22 @@ function assemble(
     mesh.count = 0;
     mesh.visible = false;
     actorsRoot.add(mesh);
-    geometries.push(geometry);
-    materials.push(material);
     meshes.push(mesh);
+
+    const width = outlineWidthM(visual.recipe.outline);
+    if (width > 0) {
+      const hull = buildOutlineGeometry(geometry, width);
+      geometries.push(hull);
+      const hullMesh = new InstancedMesh(hull, outlineMaterial, pool.capacity);
+      hullMesh.instanceMatrix = mesh.instanceMatrix;
+      hullMesh.frustumCulled = false;
+      hullMesh.count = 0;
+      hullMesh.visible = false;
+      actorsRoot.add(hullMesh);
+      outlines.push(hullMesh);
+    } else {
+      outlines.push(null);
+    }
   }
 
   const camera = new PerspectiveCamera(
@@ -272,6 +243,10 @@ function assemble(
 
     resize,
 
+    flashHit(handle: number): void {
+      if (!disposed) animator.flash(handle);
+    },
+
     draw(
       snapshot: Readonly<RenderSnapshot>,
       dtSeconds: number,
@@ -283,27 +258,27 @@ function assemble(
         aimPitch = input.aimPitch;
       }
 
+      animator.begin(dtSeconds);
       bridge.update(snapshot);
       const player = bridge.player;
       const pose = rig.update(dtSeconds, player.x, player.y, player.z, aimYaw, aimPitch);
       camera.position.set(pose.eyeX, pose.eyeY, pose.eyeZ);
       camera.lookAt(pose.pivotX, pose.pivotY, pose.pivotZ);
+      sky.mesh.position.set(camera.position.x, 0, camera.position.z);
 
       for (let i = 0; i < meshes.length; i += 1) {
-        const pool = bridge.pools[i]!;
+        const live = bridge.pools[i]!.live;
         const mesh = meshes[i]!;
-        const live = pool.live;
         mesh.count = live;
         mesh.visible = live > 0;
         mesh.instanceMatrix.needsUpdate = true;
         mesh.instanceColor!.needsUpdate = true;
+        const hull = outlines[i]!;
+        if (hull !== null) {
+          hull.count = live;
+          hull.visible = live > 0;
+        }
       }
-
-      // The ground follows in whole cells so the grid stays fixed in the world.
-      const cell = GROUND_CONFIG.cellM;
-      const groundX = Math.round(pose.pivotX / cell) * cell;
-      const groundZ = Math.round(pose.pivotZ / cell) * cell;
-      ground.position.set(groundX, 0, groundZ);
 
       renderer.render(scene, camera);
     },
@@ -316,12 +291,14 @@ function assemble(
       ratioQuery = null;
       for (let i = 0; i < meshes.length; i += 1) {
         meshes[i]!.dispose();
-        geometries[i]!.dispose();
-        materials[i]!.dispose();
+        outlines[i]?.dispose();
       }
+      for (let i = 0; i < props.meshes.length; i += 1) props.meshes[i]!.dispose();
+      for (let i = 0; i < geometries.length; i += 1) geometries[i]!.dispose();
+      for (let i = 0; i < props.geometries.length; i += 1) props.geometries[i]!.dispose();
+      for (let i = 0; i < materials.length; i += 1) materials[i]!.dispose();
       groundGeometry.dispose();
-      groundMaterial.dispose();
-      groundTexture.dispose();
+      gradientMap.dispose();
       canvas.remove();
       renderer.dispose();
       renderer.forceContextLoss();

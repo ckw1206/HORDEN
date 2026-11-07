@@ -1,0 +1,100 @@
+/**
+ * `render/models/palette` — the colour-token table (`09` §10.8). L4, headless.
+ *
+ * This table is the only place a hex colour appears in code. A recipe, the sky, the
+ * ground and the lights name a {@link PaletteToken}; they never carry a hex of their
+ * own. The type of the table makes a token without a colour a compile error.
+ *
+ * Hexes are sRGB. {@link PALETTE_LINEAR} holds the same colours in linear light, which is
+ * the working space three.js shades in, so a vertex colour written from it draws as the
+ * hex does.
+ */
+
+import type { PaletteToken } from "./types";
+
+/** Each token's sRGB hex (`09` §10.8). */
+export const PALETTE_HEX: Readonly<Record<PaletteToken, string>> = {
+  ink: "#2b2140",
+  sky_top: "#6db6ff",
+  sky_horizon: "#dff4ff",
+  sun_warm: "#fff1cf",
+  grass_light: "#a5e86b",
+  grass_mid: "#70cf5c",
+  grass_dark: "#3fa14f",
+  grove_light: "#7fd6a0",
+  grove_mid: "#3fae86",
+  grove_dark: "#25786b",
+  sanctum_light: "#c7b8f0",
+  sanctum_mid: "#8f7cd0",
+  sanctum_dark: "#5a4a9e",
+  path_sand: "#ecd9ab",
+  flower_pink: "#ff8fc2",
+  flower_gold: "#ffd45e",
+  flower_white: "#fff6ee",
+  bark: "#a9783f",
+  leaf_light: "#7fe07a",
+  leaf_dark: "#43b05b",
+  stone: "#b8b2c7",
+  ember_body: "#ff9d63",
+  ember_flame: "#ffd36e",
+  ember_cream: "#fff0d6",
+  aqua_body: "#63c9ff",
+  aqua_fin: "#a58bff",
+  aqua_pale: "#d2f4ff",
+  thorn_body: "#8fd36e",
+  thorn_shell: "#c99a5b",
+  thorn_belly: "#f3e6b8",
+  demon_imp: "#b878e0",
+  demon_fast: "#f08ac0",
+  demon_tank: "#7d74d6",
+  demon_ranged: "#6fd1c0",
+  demon_blast: "#9a7ae8",
+  demon_horn: "#f7efe0",
+  demon_glow: "#fff3a0",
+  elite_gold: "#ffd45e",
+  boss_main: "#6a52c2",
+  boss_dark: "#3a2d78",
+  boss_glow: "#ffe27a",
+  tint_imp_gold: "#ffcf4d",
+  orb_xp: "#59e0ff",
+  orb_heal: "#7dffb0",
+  fire: "#ff9040",
+  water: "#4fb9ff",
+  lightning: "#ffe84d",
+  earth: "#d1ac60",
+  shadow: "#a070ff",
+  physical: "#f6f2ea",
+  warning: "#ff4a2e",
+};
+
+/** One sRGB channel to linear light (IEC 61966-2-1). */
+export function srgbToLinear(channel: number): number {
+  if (channel <= 0.04045) return channel / 12.92;
+  return Math.pow((channel + 0.055) / 1.055, 2.4);
+}
+
+/** A colour as three linear-light floats, `0..1`. */
+export type LinearRgb = readonly [number, number, number];
+
+/** Parse `#rrggbb` into linear light. */
+function hexToLinear(hex: string): LinearRgb {
+  const value = Number.parseInt(hex.slice(1), 16);
+  return [
+    srgbToLinear(((value >> 16) & 0xff) / 255),
+    srgbToLinear(((value >> 8) & 0xff) / 255),
+    srgbToLinear((value & 0xff) / 255),
+  ];
+}
+
+/** Every token, in table order. */
+export const PALETTE_TOKENS: readonly PaletteToken[] = Object.keys(PALETTE_HEX) as PaletteToken[];
+
+/** Each token in linear light, built once at load. */
+export const PALETTE_LINEAR: Readonly<Record<PaletteToken, LinearRgb>> = (() => {
+  const out = {} as Record<PaletteToken, LinearRgb>;
+  for (let i = 0; i < PALETTE_TOKENS.length; i += 1) {
+    const token = PALETTE_TOKENS[i]!;
+    out[token] = hexToLinear(PALETTE_HEX[token]);
+  }
+  return out;
+})();

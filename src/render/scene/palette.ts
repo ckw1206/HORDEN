@@ -1,19 +1,23 @@
 /**
- * `render/scene/palette` — the tint lane's colour table (`09` §10.3, `16` §5.3
- * placeholder art). L4, headless.
+ * `render/scene/palette` — the tint lane's colour table (`09` §10.9, `09` §10.3). L4, headless.
  *
- * The snapshot's `tint` lane indexes this table. Lane 0 is the "no tint assigned"
- * grey, which is what the sim publishes for a slot without a `RenderReference` row.
- * Lanes 1–6 are archetype tints. Warm hues are reserved for threats (`09` §10.3), so
- * only enemy lanes use them.
+ * The snapshot's `tint` lane indexes this table, and the chosen colour multiplies the
+ * model's vertex colours as the instance colour. Lane 0 is white, which leaves a model
+ * untinted and is what the sim publishes for a slot without a `RenderReference` row.
+ * Lanes 1–6 are element and archetype tints, applied over white parts such as the
+ * projectile shell. Warm hues are reserved for threats (`09` §10.3).
  *
  * Authored in sRGB, converted once to linear at module load: three.js treats
  * per-instance colour as linear working space, so raw sRGB values would draw washed out.
  */
 
+import { srgbToLinear } from "@/render/models";
+
+export { srgbToLinear };
+
 /** The tint colours, sRGB `0..1` per channel. Index = tint lane. */
 export const TINT_PALETTE_SRGB: readonly (readonly [number, number, number])[] = [
-  [0.75, 0.75, 0.78], // 0 unassigned grey
+  [1, 1, 1], // 0 untinted
   [0.86, 0.42, 0.26], // 1 ember
   [0.3, 0.62, 0.86], // 2 aqua
   [0.46, 0.74, 0.36], // 3 thorn
@@ -24,12 +28,6 @@ export const TINT_PALETTE_SRGB: readonly (readonly [number, number, number])[] =
 
 /** How many tint lanes the table defines. */
 export const TINT_COUNT = TINT_PALETTE_SRGB.length;
-
-/** One sRGB channel to linear light (IEC 61966-2-1). */
-export function srgbToLinear(channel: number): number {
-  if (channel <= 0.04045) return channel / 12.92;
-  return Math.pow((channel + 0.055) / 1.055, 2.4);
-}
 
 /** The table in linear light, three floats per lane, built once. */
 export const TINT_PALETTE_LINEAR: Float32Array = (() => {

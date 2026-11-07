@@ -8,15 +8,12 @@ import {
   angleLerp,
   composeInstanceMatrix,
   createSnapshotBridge,
-  fixedLinearColor,
   slotOfHandle,
 } from "@/render/scene";
 import { allocHandle } from "@/core/ecs";
 import { makeSnapshot, translationOf, type RowSpec } from "./snapshot-fixture";
 
 const BASIC = MESH_KIND.ENEMY_BASIC;
-const PLAYER_VISUAL = VISUALS[MESH_KIND.PLAYER]!;
-const BASIC_VISUAL = VISUALS[BASIC]!;
 
 function basicRow(index: number, x: number, z = 0, extra: Partial<RowSpec> = {}): RowSpec {
   return { index, x, z, meshKind: BASIC, ...extra };
@@ -75,7 +72,7 @@ describe("snapshot bridge interpolation — R-2.12, 09 §4.2", () => {
     expect(pool.live).toBe(1);
     const [x, y, z] = translationOf(pool, 0);
     expect(x).toBeCloseTo(2.5, 5);
-    expect(y).toBeCloseTo(BASIC_VISUAL.height / 2, 5);
+    expect(y).toBeCloseTo(0, 5);
     expect(z).toBeCloseTo(0, 5);
     expect(bridge.stats.blended).toBe(1);
   });
@@ -209,33 +206,35 @@ describe("snapshot bridge routing through the registry — 09 §3.1, 10 §8 R14"
     expect(bridge.pools[MESH_KIND.UNSPECIFIED_OR_PROJECTILE]!.live).toBe(3);
   });
 
-  it("scales a row to its registry size and lifts it by half its height", () => {
-    const bridge = createSnapshotBridge();
-    bridge.update(makeSnapshot([basicRow(1, 0)], { tick: 1, alpha: 0 }));
-    const m = bridge.pools[BASIC]!.matrices;
-    expect(m[0]).toBeCloseTo(BASIC_VISUAL.halfX * 2, 5);
-    expect(m[5]).toBeCloseTo(BASIC_VISUAL.height, 5);
-    expect(m[10]).toBeCloseTo(BASIC_VISUAL.halfZ * 2, 5);
-    expect(m[13]).toBeCloseTo(BASIC_VISUAL.height / 2, 5);
-  });
-
-  it("colours a tint-mode row from the palette and a fixed-mode row from its registry colour", () => {
+  it("draws a row at its pose with the model's own scale, lifting only a centred model", () => {
     const bridge = createSnapshotBridge();
     bridge.update(
-      makeSnapshot(
-        [basicRow(1, 0, 0, { tint: 3 }), { index: 2, x: 5, z: 0, meshKind: MESH_KIND.XP_ORB }],
-        { tick: 1, alpha: 0 },
-      ),
+      makeSnapshot([basicRow(1, 0), { index: 2, x: 5, z: 0, meshKind: MESH_KIND.XP_ORB }], {
+        tick: 1,
+        alpha: 0,
+      }),
+    );
+    const m = bridge.pools[BASIC]!.matrices;
+    expect([m[0], m[5], m[10], m[13]]).toEqual([1, 1, 1, 0]);
+    const orb = bridge.pools[MESH_KIND.XP_ORB]!.matrices;
+    expect(orb[13]).toBeCloseTo(VISUALS[MESH_KIND.XP_ORB]!.liftM, 6);
+    expect(VISUALS[MESH_KIND.XP_ORB]!.liftM).toBeGreaterThan(0);
+    expect(VISUALS[BASIC]!.liftM).toBe(0);
+  });
+
+  it("writes the tint lane as the instance colour, white for lane 0 (09 §10.9)", () => {
+    const bridge = createSnapshotBridge();
+    bridge.update(
+      makeSnapshot([basicRow(1, 0, 0, { tint: 3 }), basicRow(2, 5, 0, { tint: 0 })], {
+        tick: 1,
+        alpha: 0,
+      }),
     );
     const enemy = bridge.pools[BASIC]!.colors;
     expect(enemy[0]).toBeCloseTo(TINT_PALETTE_LINEAR[9]!, 6);
     expect(enemy[1]).toBeCloseTo(TINT_PALETTE_LINEAR[10]!, 6);
     expect(enemy[2]).toBeCloseTo(TINT_PALETTE_LINEAR[11]!, 6);
-    const orb = bridge.pools[MESH_KIND.XP_ORB]!.colors;
-    const want = fixedLinearColor(VISUALS[MESH_KIND.XP_ORB]!)!;
-    expect(orb[0]).toBeCloseTo(want[0], 6);
-    expect(orb[1]).toBeCloseTo(want[1], 6);
-    expect(orb[2]).toBeCloseTo(want[2], 6);
+    expect(Array.from(enemy.slice(3, 6))).toEqual([1, 1, 1]);
   });
 });
 
@@ -271,7 +270,7 @@ describe("snapshot bridge player — 09 §3.1, 09 §5.2", () => {
     expect(bridge.player.x).toBe(4);
     const [x, y, z] = translationOf(bridge.pools[MESH_KIND.PLAYER]!, 0);
     expect(x).toBeCloseTo(4, 5);
-    expect(y).toBeCloseTo(1 + PLAYER_VISUAL.height / 2, 5);
+    expect(y).toBeCloseTo(1, 5);
     expect(z).toBeCloseTo(-2, 5);
   });
 });
