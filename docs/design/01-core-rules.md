@@ -290,8 +290,9 @@ _Why: deterministic, non-recursive trigger ordering prevents infinite chains and
 | 8 | events | emit `DamageDealt` then trigger ordering (R-5.14) |
 | 9 | death | if health ≤ 0, process death (R-7.6) |
 
-**R-6.2 — Additive vs multiplicative ordering.** Flat adds are summed first, then the single multiplicative percentage pool is applied once. All percentage damage bonuses from all sources (ability level, passives, permanent upgrades, evolution, crit excluded) live in the **one** multiplicative pool and are summed before multiplying: `Π(1 + pctAdd)` is diagonal only in the sense that each distinct bonus adds its own `pctAdd`; the pool is evaluated once.
+**R-6.2 — Additive vs multiplicative ordering.** Flat adds are summed first, then the single multiplicative percentage pool is applied once. All percentage damage bonuses from all in-run sources (ability level, passives, evolution, crit excluded) live in the **one** multiplicative pool and are summed before multiplying: `Π(1 + pctAdd)` is diagonal only in the sense that each distinct bonus adds its own `pctAdd`; the pool is evaluated once.
 _Why: init brief §4.4 step 4 requires "additive and multiplicative modifiers in a documented order"; one flat pool then one percentage pool is the simplest non-exploding scheme._
+**Amendment (`DECISIONS.md` D-300).** Permanent upgrades are **not** in this pool. They form a separate, last term, `1 + m`, where `m` is the capped meta sum for the stat (R-15.9, R-15.13), multiplied onto the in-run result: the damage a player instance carries is `base × (in-run pool) × (1 + m_damage)`. The in-run pool is still evaluated once and never contains a meta entry.
 
 **R-6.3 — Crit.** `critChance` is clamped to `[0, CRIT_CHANCE_CAP]` with `CRIT_CHANCE_CAP = 1.0`. `critMultiplier` is clamped to `[1.0, CRIT_MULT_CAP]` with `CRIT_MULT_CAP = 10.0`. Crit is rolled exactly once per damage instance and never on hazard ticks or DoT ticks.
 
@@ -844,11 +845,11 @@ InputFrame {
 **R-15.5 — Permanent upgrades (MVP).** Five upgrades (init brief §20.1). Level cap `META_UPGRADE_LEVEL_MAX = 10`. Effect per level is **additive-within-its-stat**; costs are per-level and monotonically increasing.
 | id | Effect per level | Cost formula (Essence) |
 |---|---|---|
-| `vitality` | `+4%` max health (multiplicative pool) | `50 × (level+1)` |
-| `power` | `+3%` damage (multiplicative pool) | `50 × (level+1)` |
-| `agility` | `+2%` move speed | `50 × (level+1)` |
-| `precision` | `+1.5%` crit chance | `60 × (level+1)` |
-| `recovery` | `+5%` healing effectiveness | `40 × (level+1)` |
+| `vitality` | `+4%` max health (meta term, R-15.13) | `50 × (level+1)` |
+| `power` | `+3%` damage (meta term, R-15.13) | `50 × (level+1)` |
+| `agility` | `+2%` move speed (meta term, R-15.13) | `50 × (level+1)` |
+| `precision` | `+1.5%` crit chance (additive, R-15.13) | `60 × (level+1)` |
+| `recovery` | `+5%` healing effectiveness (meta term, R-15.13) | `40 × (level+1)` |
 Each upgrade's levels are bought individually; total cost to max one upgrade = `Σ_{l=0..9} base × (l+1)` = `base × 55`. (The purchase ladder is `l = 0…9`, matching `META_UPGRADE_LEVEL_MAX = 10` and the cost column above.) `Fortune` and `Magnetism` (init brief §10.2) are **post-MVP** (see Deferred); the `fortune` stat exists in read paths and defaults to 0.
 
 **R-15.6 — Survival Essence.** Survival Essence is `floor(score / 100)` (R-15.3). It is awarded only at run end, never mid-run, to keep Survival from being a grind-at-death exploit.
@@ -864,7 +865,8 @@ Unlocks are one-way booleans, persisted, and never revocable.
 **R-15.8 — Creature stat schema.** Each creature record provides: base max health, base move speed modifier, starting ability id, passive trait id, ultimate id, per-stat modifiers, tags, and unlock requirement. Modifiers are additive percentages applied in the same pools as upgrades (R-6.2). No creature may exceed `CREATURE_STAT_MULT_MAX = 1.30` on any single derived stat relative to `kinematics_default`.
 **Amendment (`DECISIONS.md` D-91).** The three MVP creature records (R-15.7) have the **same** base max health, base move speed modifier, per-stat modifiers and tags, and differ only in their starting ability and their ultimate. Until passive content exists, a record's passive trait id may be null: a null passive grants nothing (R-5.2's "its passive trait active" applies only to a non-null id), and the character-select screen shows it as "not in this phase" (`08` §2.4). The R-15.8 cap holds trivially while the records are equal.
 
-**R-15.9 — Meta multiplier cap (the anti-trivialization rule).** The combined multiplicative contribution of all permanent upgrades to any one derived stat is capped so the meta contribution never exceeds `META_STAT_MULT_CAP = 1.25` (i.e. at most +25% from meta on any single stat). With the R-15.5 values, `vitality` at max contributes `1 + 0.04×10 = 1.40` before the cap, so the cap binds at level 6+ (`0.04 × 6 = 0.24`). Implementation: `metaStatMult = min(1 + Σ metaPct_for_stat, META_STAT_MULT_CAP)`, applied as its own pool **after** in-run upgrades.
+**R-15.9 — Meta multiplier cap (the anti-trivialization rule).** The contribution of all permanent upgrades to any one derived stat is capped so that it never exceeds `META_STAT_MULT_CAP = 1.25` (i.e. at most +25% from meta on any single stat). The cap acts on the **sum of the per-level effects for that stat** (R-15.5), not on a product: `m_stat = clamp(Σ metaPct_for_stat, 0, META_STAT_MULT_CAP − 1)`. The result, `m_stat`, is applied as its own term **after** every in-run pool (R-15.13). With the R-15.5 values the clamp first binds at the level whose sum exceeds `META_STAT_MULT_CAP − 1`: `vitality` at level 7 (`0.04 × 7 = 0.28`; level 6 gives `0.24`, below the cap), `power` at level 9 (`0.27`), `recovery` at level 6 (`0.30`; level 5 equals the cap exactly), and never for `agility` or `precision` (their level-10 sums are `0.20` and `0.15`). `vitality` at level 10 would contribute `1 + 0.04×10 = 1.40` before the cap and contributes `1.25` after it.
+**Amendment (`DECISIONS.md` D-300, D-301).** The earlier text read `metaStatMult = min(1 + Σ metaPct_for_stat, META_STAT_MULT_CAP)` and said the cap "binds at level 6+ (`0.04 × 6 = 0.24`)". The arithmetic was wrong (0.24 is below the cap) and the product form has no meaning for an additive stat such as crit chance, so the clamp is on `Σ metaPct` for each stat (owner answer 2026-11-07).
 _Why: init brief §10.2 requires permanent progression to help without trivializing; a hard 25% ceiling makes that a rule, not a hope._
 
 **R-15.10 — Currency is never lost.** Essence banked during a run is credited even on failure (init brief §1.3 pillar 6: failed runs contribute). Only an abandoned run's **unbanked** completion bonus is forfeited; kills already banked stay.
@@ -873,6 +875,12 @@ _Why: init brief §10.2 requires permanent progression to help without trivializ
 
 **R-15.12 — Which Essence each mode pays.** The boss tier Essence of R-9.1, `ESSENCE_GUARDIAN` and `ESSENCE_FINAL_BOSS` (R-15.3), is banked at the boss's death in **both** modes (R-12.13, R-9.3), including each periodic boss of Survival (R-1.12). Survival pays **no** region Essence: `ESSENCE_REGION_CLEAR` and `ESSENCE_RUN_COMPLETE_PER_REGION` (R-15.3) are Classic-only, and R-1.12's "Bosses do not award region Essence" means exactly this. Survival's one additional award is the scoreboard Essence (R-15.6), paid at run end. Kill Essence (R-15.2) is paid in both modes.
 _Why: R-1.12 says Survival bosses "do not award region Essence" and R-12.13 says a boss death grants "the tier Essence", and neither says whether a Survival boss pays its tier value. Paying it keeps a Survival run that reaches its first boss from losing its tier Essence to a wording gap._
+
+**R-15.13 — Meta term per stat.** The five permanent upgrades feed five meta stat keys, `maxHealthPct`, `damagePct`, `moveSpeedPct`, `critChance` and `healingEffectivenessPct` (the sum of `effectPerLevel × level` over the upgrades feeding the key, so two upgrades on one stat add before the clamp). Each key's sum is clamped by R-15.9 to `m_stat`, and the run carries the five clamped values as `RunConfig.metaStats`, a run constant read once at run start and never recomputed (R-18.15). `metaStats` is a hashed run constant (R-16.5), so two runs that differ only in `metaStats` hash differently; it is not part of the input tape, and a replay harness supplies it explicitly with the seed. Each stat takes its term by one rule, applied after the in-run result and before that stat's own clamp:
+- **Scaled stats** (`maxHealth`, damage, move speed, healing effectiveness) multiply the in-run result by `1 + m_stat`: `maxHealth = (creature base × (1 + Σ in-run pct) + Σ in-run flat) × (1 + m)` (R-7.1); the damage pool of R-6.2 is `(in-run pool) × (1 + m)`; max move speed is `base × (1 + Σ in-run pct) × (1 + m)`, then clamped by `PLAYER_MAX_SPEED_CAP_MPS` (R-3.1); healing effectiveness is `(1 + Σ in-run pct) × (1 + m)` (R-7.10).
+- **Additive stat** (`critChance`): `m` is added to the in-run chance, then R-6.3's clamp applies; a chance has no base to scale.
+A fresh profile (all levels 0) gives every `m = 0`, so an empty `metaStats` reproduces a run with no permanent upgrades exactly. Raising max health through `m` raises the ceiling and does not heal (R-7.1).
+_Why: R-6.2 puts every in-run bonus in one pool; R-15.9 and R-18.15 need the meta term separate, last and frozen. One rule per stat class keeps the cap meaningful for additive stats and keeps the vitality read-out (`100` versus `104`) checkable in the HUD._
 
 ---
 
@@ -1220,7 +1228,7 @@ Every named constant introduced above. Value, unit, owning rule.
 
 **R-18.14 — Elite promotion when elite type is banned.** If the elite archetype is not in the active content registry, promotion (R-11.18) is skipped and the normal spawn proceeds.
 
-**R-18.15 — Meta upgrade purchased mid-run.** Permanent upgrades may only be purchased from the hub, never during a run; the run's derived stats are frozen at run start except for in-run upgrades. This keeps a run's numbers reproducible from its input tape.
+**R-18.15 — Meta upgrade purchased mid-run.** Permanent upgrades may only be purchased from the hub, never during a run; the run's derived stats are frozen at run start except for in-run upgrades. This keeps a run's numbers reproducible from its input tape and its `metaStats` (R-15.13; `DECISIONS.md` D-300). The hub's purchase path refuses while a run is live; the run reads the profile's levels once, when it is built.
 
 **R-18.16 — Fetch/asset failure policy.** Asset load failure is a services-layer concern; it must not despawn entities or alter sim state. A missing behavior module reference is a content validation error caught at load, not a runtime branch (charter §2.4).
 

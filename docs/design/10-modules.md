@@ -92,7 +92,9 @@ src/
     maps/verdant_wilds/   region data
     keys/             closed key unions (behaviour, status, effect kinds)
     registry/         ContentRegistry, resolver, validation (load-time schema checks)
-    (planned) creatures, objects, equipment, skins, meta unlocks/upgrades records
+    creatures/        (P2) the three CharacterDef records
+    meta/             (P3) upgrades/ (five MetaUpgradeDef, 05 §9.1) and unlocks/ (three UnlockDef, 05 §10.1)
+    (planned) objects, equipment, skins
   sim/         L2
     index.ts          the only surface other layers may name (IR-4)
     bootstrap.ts      createSim(deps)
@@ -102,7 +104,7 @@ src/
     combat/ (+status-effects/)   damage pipeline, health, targeting, collision, projectiles
     abilities/ (+behaviors/)     ability instances and behaviour registry
     upgrades/         offer generator, eligibility, apply, evolution
-    progression/      XP curve, level-up FSM, loadout, RunResult
+    progression/      XP curve, level-up FSM, loadout, RunResult, Essence ledger; (P3) meta-stats (metaStatsFromLevels), unlock-eval
     ai/ (+behaviours/)           enemy behaviours
     spawn/            spawn director, wave controller, caps, elite promotion
     round/            (P1.5) RoundSystem, round state, event-effect registry and effects (R-19)
@@ -127,11 +129,17 @@ src/
     debug/            dev overlay and its view-model (no React)
     store/ hud/ overlays/ root/
                       Zustand view-model store, in-run HUD, level-up and results overlays, mount
-    (planned) hub screens; sim-bridge/ (the projection push lives in app/run today, below)
+    hub/              (P2) MainMenu, CharacterSelect, ModeRegionSelect; (P3) lab/, collection/, statistics/
+                      screens, one subfolder each, view-models pure over (read model, content)
+    (planned) sim-bridge/ (the projection push lives in app/run today, below)
   app/         L6
     main.tsx          Vite entry: mounts the game; dev labs behind import.meta.env.DEV
     run/              run composition: sim + input + clock + renderer + UI store, RunUiBridge,
-                      restart, results hand-over, the pause notice
+                      restart, results hand-over, the pause notice; (P3) the run's metaStats built once
+                      from the profile's durable levels
+    hub/              HubPort over the save and settings services (profile read model; P3: purchaseUpgrade,
+                      which refuses while a run is live, R-18.15)
+    shell/            app shell and run lifecycle
     dev/              feel/fight/save labs and fixtures (dev only; DECISIONS.md D-11)
     (planned) routes
 ```
@@ -150,6 +158,7 @@ Tests live outside `src/` except co-located unit tests; layout is `14-testing.md
 | `sim/physics` (the custom kinematic player controller, `R-2.9`'s amendment; Rapier **not adopted**, `DECISIONS.md` D-90) | L2 | P2 (`15` §12, T1) |
 | `ui/start`, `ui/hub`, `ui/settings`, `ui/shell`, `ui/overlays/pause`, `ui/overlays/settings`, `services/settings`, `content/creatures` (each an empty barrel since P2 T0, filled by its owning task so no two tasks edit one barrel; the hub reads `core/contracts`'s `HubPort`, `DECISIONS.md` D-101) | L5, L3, L1 | P2 (`15` §12) |
 | `app/routes`, `app/run` | L6 | first-playable milestone |
+| `content/meta`, `ui/hub/{lab,collection,statistics}`, `sim/progression/{meta-stats,unlock-eval}`, `app/hub` purchase port (`DECISIONS.md` D-302, D-305) | L1, L5, L2, L6 | P3 (`15` §12) |
 
 `ui/sim-bridge` is the one L5 module allowed a type-only import of `sim/index.ts` (IR-5a). The dependency-cruiser and ESLint rules for it already exist and are inert until the directory exists.
 
@@ -425,11 +434,12 @@ creature changes what every existing citation means. Rename the old record to a 
 
 | Step | Create / modify | Path | What |
 |---|---|---|---|
-| 1 | create | `src/content/meta/upgrades/<meta-upgrade-id>.ts` _(planned)_ | The permanent-upgrade def: tier ladder, cost per tier, the `StatModifier`/flag it grants, unlock-prerequisite id. |
-| 2 | modify (1 line) | `src/content/meta/upgrades/index.ts` _(planned)_ | Add to `META_UPGRADE_DEFS`. |
-| 3 | create *(test)* | `tests/unit/sim/progression/<meta-upgrade-id>.test.ts` | Asserts the modifier pool reaches the run at bootstrap. |
+| 1 | create | `src/content/meta/upgrades/<meta-upgrade-id>.ts` | The `MetaUpgradeDef` of `05` §9.1: `stat` (a `MetaStatKey`), `effectPerLevel`, `costBase`, `levelMax`. |
+| 2 | modify (1 line) | `src/content/meta/upgrades/index.ts` | Add to `META_UPGRADE_DEFS`. |
+| 3 | modify (1 line) | `src/core/contracts/meta.ts` | Add the id to `MetaUpgradeId`; a new `stat` also needs a `MetaStatKey` and a consumer, which is a rulebook change (R-15.13). |
+| 4 | create *(test)* | `tests/unit/sim/progression/meta-<meta-upgrade-id>.test.ts` | Asserts the clamped term reaches the run at bootstrap. |
 
-**Not touched:** `services/save/meta.ts` (it purchases from the table), `sim/progression/derived-stats.ts` (it folds whatever the meta pool supplies at run start), `ui/hub` (the laboratory renders the table). **Pure data, two files.** No save-schema change: the purchased tier is stored as `{id, tier}`, keyed by the def id, so a new id needs no migration (`12-save.md` owns the schema).
+**Not touched:** `services/save/meta.ts` (it purchases from `META_UPGRADE_DEFS`), `sim/progression/meta-stats.ts` (it folds whatever the table supplies at run start), `ui/hub` (the laboratory renders the table). **No save-schema change:** D2 holds one level per id (`12` §2.2) and a missing key reads as level `0`, so a new id needs no migration; only `MetaUpgradeId` in `core/contracts` grows. The earlier line "the purchased tier is stored as `{id, tier}`" described a shape the save does not have (`DECISIONS.md` D-302).
 
 ### 7.10 Add a new UI screen
 
@@ -487,8 +497,8 @@ The canonical list of every registry in the codebase. A **registry** is a data s
 | R13 | **Targeting strategies** | `src/sim/combat/targeting.ts` | `TargetingStrategy` | `(ctx, params) => EntityHandle[]` | `sim/systems/targeting-system.ts` | Add one map entry beside the existing strategies. |
 | R14 | **Actor renderers** (L4) | `src/render/actors/table.ts` _(planned)_ | `EnemyDefId` / visual key | renderer factory | `render/actors`, `syncActors` | Add one entry; **presentation only** — never affects sim. |
 | R15 | **Audio cues** (L3/L4) | `src/services/audio/cues.ts` _(planned)_ | `EventKind` / cue key | cue descriptor | `render/audio`, `services/audio` | Add one entry; **presentation only**. |
-| R16 | **Meta upgrades** | `src/content/meta/upgrades/index.ts` _(planned)_ | `MetaUpgradeId` | `MetaUpgradeDef` | `services/save/meta.ts`, `sim/progression/derived-stats.ts` | Create the def, add one line. (§7.9) |
-| R17 | **Unlocks** | `src/content/meta/unlocks/index.ts` _(planned)_ | `UnlockId` | `UnlockDef` | `services/save/unlocks.ts` | Create the def, add one line. |
+| R16 | **Meta upgrades** | `src/content/meta/upgrades/index.ts` _(P3)_ | `MetaUpgradeId` (`core/contracts`) | `MetaUpgradeDef` | `services/save/meta.ts`, `sim/progression/meta-stats.ts`, `ui/hub/lab` | Create the def, add one line, add the id to `MetaUpgradeId`. (§7.9) |
+| R17 | **Unlocks** | `src/content/meta/unlocks/index.ts` _(P3)_ | `UnlockId` (`core/contracts`) | `UnlockDef` | `sim/progression/unlock-eval.ts`, `services/save/unlocks.ts` (merges the earned ids), `ui/hub` | Create the def, add one line. |
 | R18 | **Round-event effects** | `src/sim/round/effects/registry.ts` _(P1.5)_ | `RoundEventEffectKey` (from `content/keys`) | `RoundEventEffect` — `{ start, tick, end }` | `sim/systems/round-system.ts` | Create the effect file, add one line, add the key to `content/keys`. |
 | R19 | **Round-event definitions** | `src/content/events/index.ts` _(P1.5)_ | `RoundEventId` | `RoundEventDef` | `sim/round/event-draw.ts` | Create the def file, add one line. (R-19.5) |
 | R20 | **Model recipes** (L4) | `src/render/models/registry.ts` _(P1.5)_ | `MeshKindId` | `ModelRecipe` | `render/scene` (mesh-kind registry) | Add one recipe file and one line; **presentation only** — never affects sim. |

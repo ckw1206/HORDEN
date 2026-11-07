@@ -414,7 +414,7 @@ Asymmetric: **step down fast, step up slow.**
 |---|---|
 | **Mode / region** | Survival mode (`RUN_MODE_SURVIVAL`, R-1.12) on `region_verdant_outer`'s arena (`ARENA_EXTENT_MAIN`, 140 × 140 m, R-2.3), no portal, no gate. |
 | **Seed** | Fixed `runSeed = 1` (deterministic, R-1.2, R-16.5). |
-| **Player build** | Fixed loadout: `fireball` at level 5 (single-target projectile), one 4-projectile fan ability (spread, R-5.10), one **persistent zone** ability (AoE cadence, R-5.13), one **summon** ability at cap 6 (R-5.16), and the creature ultimate on manual cooldown (R-5.15). This maximises projectiles, zones, summons, and VFX simultaneously. |
+| **Player build** | Fixed loadout: `fireball` at level 5 (single-target projectile), one 4-projectile fan ability (spread, R-5.10), one **persistent zone** ability (AoE cadence, R-5.13), one **summon** ability at cap 6 (R-5.16), and the creature ultimate on manual cooldown (R-5.15). This maximises projectiles, zones, summons, and VFX simultaneously. **The content has no ability named `fireball`** (`DECISIONS.md` D-308): the build is chosen by role, the single-projectile starter at level 5 and one existing ability each for the fan, the zone and the summon, and the mapping is recorded in the stress tape's JSON sidecar (`14` §9). |
 | **Enemy mix and count** | Held at the concurrency cap **250** (`MAX_ENEMIES_ALIVE`, R-11.14), archetype distribution per the Survival weight column of R-11.16 (basic 35 / fast 25 / tank 15 / ranged 15 / explosive 10). |
 | **Elites** | One `elite_alpha` alive at all times (promoted, R-11.18), plus a survivor elite wave every `SURVIVAL_ELITE_PERIOD_S = 60` s (R-1.12). |
 | **Boss load** | One periodic boss invoked at t = 60 s (R-1.12) so a 3-phase FSM, telegraph VFX, hazards, and `BOSS_SUMMON_CAP = 12` adds (R-12.12) are all live mid-measurement. |
@@ -482,7 +482,7 @@ These are the numeric gates `14-testing.md` automates against the §10 stress sc
 | A3 | Frame-time p99 | **≤ 33.3 ms** (a dropped frame may occur, rarely) |
 | A4 | Dropped-frame budget | **≤ 1%** of frames > 33.3 ms |
 | A5 | Sim time (per tick) p95 | **≤ 5.45 ms** (`PERF_SIM_BUDGET_MS`, §2.1 — the binding cap over `02` §12.1's rows, derivation there) |
-| A6 | Rapier step | **≤ 0.30 ms**/tick (§8.5) |
+| A6 | Player kinematic step (the row's name follows `PERF_RAPIER_STEP_BUDGET_MS`, §8.1 note) | **≤ 0.30 ms**/tick (§8.5) |
 | A7 | Draw calls | **≤ 150** (§7.1, High) |
 | A8 | Triangles | **≤ 1,500,000** (§7.2, High) |
 | A9 | Hot-path allocations | **= 0** (asserted at the primitive by the allocation-guard tests, §6.3) |
@@ -501,6 +501,23 @@ These are the numeric gates `14-testing.md` automates against the §10 stress sc
 A failed L-gate blocks release; a failed A-gate blocks the phase it gates in `15-roadmap.md`.
 
 > **What this table does *not* gate, stated so no prose can claim otherwise.** §11.1 reports several counters that have **no gate row here**: `grid.queryMs` and `grid.rebuildMs` (§4.3, §4.5), the per-pool `liveCount / capacity` utilisation figures, and the per-subsystem breakdown of `02` §12.1. They are **diagnostics, not gates** — a regression in any of them is caught *through* A5 (sim time per tick p95 ≤ 5.45 ms), which is the error budget they all live inside. This is deliberate and matches §15's split of ownership: the *binding total* is this document's, the *per-subsystem rows* are `02`'s, and a per-row gate would make this document fail on a number it does not own. If a per-counter gate is ever added, it must be **failable** and must name the row it gates (AGENTS.md §5: a gate that cannot fail is a defect); `grid.queryMs ≤ 0.4` would fail that test, because the 0.40 is `02`'s indicative allocation rather than a cap this document can hold `02` to.
+
+
+### 12.1 What each row needs, and the status word P3 may use (`DECISIONS.md` D-306, D-309)
+
+The thresholds above are for the target machine class (§1.2). Not every row can be evidenced on every machine, so each row has one of three evidence classes, and P3's report uses the word of its class and no other (`15` §12 P3, `DESIGN-CHARTER.md` §6.5).
+
+| Rows | Evidence class | Where it runs | Status word |
+|---|---|---|---|
+| A7, A8 | **hardware-independent counter**: CPU-side draw-call and triangle submission counts, identical under software GL (`14` §15.2) | the production build in headless Chromium, read by an init script that wraps the page's own WebGL calls (`14` §15.3); no test API ships | `counters-verified` |
+| A9 | primitive allocation guards (§6.3) | Vitest | `counters-verified` |
+| A10, A11, L2 | **headless counter**: pool growth, overflow counters, pool return to baseline | Vitest, the stress tape of `14` §9 | `counters-verified` |
+| A5, A6, L3 | **host-measured**: real time on whatever machine runs it, here an arm64 server, not the target class (§1.2) | Node, the stress tape; the report names the host | `host-measured (arm64 server), not target`: a pass is necessary and not sufficient, a fail is a real signal. L3's heap read is Node's, a proxy for the browser's |
+| A1, A2, A3, A4, A12, the GPU line and the render-submission line of §2.1, L1 | **needs real hardware**: frame times need a GPU, and software GL timings are not evidence (`14` §15.2) | the owner runs one Playwright command on a GPU machine (`14` §15.5, P3 row); the spec records frame times and writes `artifacts/perf/P3-target-timings.json` | `unmeasured` until that file exists; never asserted off the target |
+
+The degradation tiers of §9 and the dev `PerfOverlay` (`08` N13) are **not built in P3**: the run renderer stays at the High plan (§7.5, State), the Low re-measure of §10's "Tiers measured" row is `unmeasured`, and P3's report says "tiers not built". Building the detector is a later milestone and adds the §9.5 hash obligation with it.
+
+**Overall P3 word** when every machine-evidenced row passes: `complete-sim, production-build-gated / owner-pending` with the owner-pending list named (`15` §12 P3). It is never "done" while a row of the last line of the table is `unmeasured`.
 
 ---
 

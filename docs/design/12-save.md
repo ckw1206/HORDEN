@@ -87,7 +87,7 @@ Essence is **never lost** on a failed run (R-15.10); the balance only ever incre
 |---|---|---|---|
 | `levels` | `Record<MetaUpgradeId, number>` (int 0…`META_UPGRADE_LEVEL_MAX`) | `{ vitality: 0, power: 0, agility: 0, precision: 0, recovery: 0 }` | R-15.5 |
 
-Keyed by the `MetaUpgradeDef.id` from `content/meta-upgrades` (11 §5.15). A missing key on load reads as level `0`. The five MVP ids are fixed by R-15.5; a new meta upgrade is a new key and needs **no migration** (a new id maps to default 0, per 10-modules §7.8). `Fortune`/`Magnetism` are post-MVP (R-15.5, 05 §9.2) and are **not** keys in MVP.
+Keyed by the `MetaUpgradeDef.id` from `content/meta/upgrades` (`05` §9.1, `11` §5.15); the `MetaUpgradeId` type is declared once in `core/contracts` and imported here (`DECISIONS.md` D-302), so the save's key set and the registry's cannot drift. A missing key on load reads as level `0`. The five MVP ids are fixed by R-15.5; a new meta upgrade is a new key and needs **no migration** (a new id maps to default 0, per 10-modules §7.9). `Fortune`/`Magnetism` are post-MVP (R-15.5, 05 §9.2) and are **not** keys in MVP.
 
 ### 2.3 D3 Unlocks
 

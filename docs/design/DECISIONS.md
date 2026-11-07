@@ -670,15 +670,6 @@
 - **Consequences:** `sim/world`'s inference in `buildSolidSet` is now only a fixture fallback; making the new optional fields required needs three fixture edits (`tests/unit/app/run-support.test.ts`, `tests/unit/ui/hud-run-extras.test.tsx`). The R-3.16 period formula exists in the controller and in the projection and should move to one exported helper when `sim/player/kinematics/controller.ts` is next in scope.
 - **Reversal:** drop the fields from the contract and the publishers; restore the `solidsFor` body.
 
-## D-260 — Region entry places the player and tears the old region down; a boss always gets a position
-
-- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
-- **Decision:** (1) `StageSystem` applies `R-13.5` steps 3 and 4 to the world on every portal entry: `world.progression.playerX/Y/Z` is set to the new region's `playerStart`; the carried velocity, vertical velocity and grounded flag are reset; the `Player` row's dash in progress, dash direction, coyote window and jump buffer are cleared (dash charges and their recharge carry over, `07` §10.2); live projectiles go back to their pool, uncollected orbs are released, and every entity with a `Health` row that is neither the player nor a bound boss encounter is released through `releaseEntity`. (2) `materialiseBossEntity` still runs `R-11.21`'s strict anchor search first. When that finds nothing it takes `bossFallbackAnchorFor`: the nearest anchor that clears `SPAWN_MIN_PLAYER_DIST_M` at any distance, else the nearest anchor, else the region's `bossArena.arenaCenter`, else its `playerStart`. A boss is therefore never realised without a `Transform` row. `R-11.21`'s text is unchanged for the case it covers; the director path is untouched.
-- **Why:** nothing wrote `transitionRegion`'s `playerStart` to the world, so the player entered region 3 at the region-2 portal position; `R-13.6`'s gate fired on the first tick and every region-3 anchor was just outside `SPAWN_ANCHOR_MAX_M`, so the final boss had no `Transform` and Classic could not be won. (1) is the rule as written; (2) is the smallest reversible option where `R-11.21` says the spawn "still fails" and a one-shot boss cannot retry (`AGENTS.md` §8).
-- **Consequences:** `tests/unit/spawn/boss-materialisation.test.ts`'s empty-anchor case now expects a `Transform` row. Region 3's authored `arenaCenter` equals its `playerStart`, so `R-13.6`'s trigger needs the player to walk 25 m out; the headless gate does that in its own input. Status effects are not cleared at the boundary (`07` §10.2 marks that row `[DEFAULT]`).
-- **Bot difficulty:** the P2 bot gate plays on Normal (D-94 G12 allowed Easy, did not require it), now that `difficultySetting` is wired.
-- **Reversal:** delete `applyRegionEntry` and its call in `completeRegionTransition`; drop `bossFallbackAnchorFor` and the `??` in `materialiseBossEntity`.
-
 ## D-250 — Screen shake and reduced motion share the one persisted bit with the sense of shake inverted; the sim carries two run constants
 
 - **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
@@ -702,6 +693,15 @@
 - **Why:** each is the smallest reversible option where `08` §2.5, §3.2, §8.5 and `12` §8.1.2 leave a point open (`AGENTS.md` §8). Settling from the results edge keeps `R-18.8` (never from a tick) while still reacting to the result the driver hands over.
 - **Consequences:** the P1 browser specs that look for `pause-notice` must use the pause menu's `pause-menu` and `pause-resume`. The pause header's run seed short-id is still not shown (the projection carries no seed). `P1_RUN_SETUP` stays for headless drivers and tests; the shipped app never reads it.
 - **Reversal:** (2) and (3) are in `app/run/run-lifecycle`; (4) is one file; (5) is one closure in `app/run/run-lifecycle`.
+
+## D-260 — Region entry places the player and tears the old region down; a boss always gets a position
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** (1) `StageSystem` applies `R-13.5` steps 3 and 4 to the world on every portal entry: `world.progression.playerX/Y/Z` is set to the new region's `playerStart`; the carried velocity, vertical velocity and grounded flag are reset; the `Player` row's dash in progress, dash direction, coyote window and jump buffer are cleared (dash charges and their recharge carry over, `07` §10.2); live projectiles go back to their pool, uncollected orbs are released, and every entity with a `Health` row that is neither the player nor a bound boss encounter is released through `releaseEntity`. (2) `materialiseBossEntity` still runs `R-11.21`'s strict anchor search first. When that finds nothing it takes `bossFallbackAnchorFor`: the nearest anchor that clears `SPAWN_MIN_PLAYER_DIST_M` at any distance, else the nearest anchor, else the region's `bossArena.arenaCenter`, else its `playerStart`. A boss is therefore never realised without a `Transform` row. `R-11.21`'s text is unchanged for the case it covers; the director path is untouched.
+- **Why:** nothing wrote `transitionRegion`'s `playerStart` to the world, so the player entered region 3 at the region-2 portal position; `R-13.6`'s gate fired on the first tick and every region-3 anchor was just outside `SPAWN_ANCHOR_MAX_M`, so the final boss had no `Transform` and Classic could not be won. (1) is the rule as written; (2) is the smallest reversible option where `R-11.21` says the spawn "still fails" and a one-shot boss cannot retry (`AGENTS.md` §8).
+- **Consequences:** `tests/unit/spawn/boss-materialisation.test.ts`'s empty-anchor case now expects a `Transform` row. Region 3's authored `arenaCenter` equals its `playerStart`, so `R-13.6`'s trigger needs the player to walk 25 m out; the headless gate does that in its own input. Status effects are not cleared at the boundary (`07` §10.2 marks that row `[DEFAULT]`).
+- **Bot difficulty:** the P2 bot gate plays on Normal (D-94 G12 allowed Easy, did not require it), now that `difficultySetting` is wired.
+- **Reversal:** delete `applyRegionEntry` and its call in `completeRegionTransition`; drop `bossFallbackAnchorFor` and the `??` in `materialiseBossEntity`.
 
 ## D-270 — Boss moves are content records run through a behaviour registry, and they deal damage through the pipeline
 
@@ -794,6 +794,99 @@
 - **Decision:** the P2 exit gate is split. The headless bot gate (`tests/headless/p2-classic-victory.test.ts`) proves the full Classic victory: `victory`, the unlocks it earns and the ledger totals, on the pinned seed. The browser gate (`tests/browser/p2-gate.spec.ts`, `@P2`) proves the flow and the surfaces the headless gate cannot see: the hub path Start → Boot → Main menu → Character select → Mode select → Begin run; the HUD's region name, wave strip, dash pips and ability bar; a jump that changes the drawn player height and a dash that outruns a walk of equal duration, each with its paused no-change control (`R-14.5`); pause, settings persistence and the exit → results → keep-progress save flow with the balance surviving a reload; a second Classic run that is not kept; and a Survival run on Normal to the first periodic boss's bar (`15` §12 P2 goal: "…to the final boss **or** a Survival run to its first periodic boss").
 - **Why:** `15` §12 P2 item 3 runs the spec in real time and forbids changing the sim rate or a constant (§11.7 rule 4, D-94 G11). Driving the whole Classic run in the browser would be one ~18-minute test re-running, at browser cost and with browser flake, exactly what the headless gate already proves on the same seed; the split spends the browser minutes on the DOM, hub, save surfaces and GPU uploads instead, which nothing else evidences.
 - **Reversal:** `15` §12 P2 item 3 also allows `page.clock`; if that path is ever taken, the victory can re-enter the browser gate without real-time cost. Until then the headless victory gate stays as the victory proof and must not be weakened.
+
+## D-300 — Permanent upgrades are a separate, last term, not part of R-6.2's pool
+
+- **Date:** 2026-11-07 (owner answer 2026-11-07).
+- **Decision:** The meta effect on a stat is its own factor `1 + m`, applied after every in-run pool, never a member of the pool `R-6.2` evaluates. `R-6.2`'s text drops "permanent upgrades" from the sources of its single pool and gains an amendment saying so. `R-15.13` (new) states the term per stat; `R-18.15` gains the clause that a run reproduces from its input tape and its `metaStats`. `05` §5.3 step 4, §5.4's `maxHealth` row and §9 follow. Two statements in the earlier text were wrong and are corrected in the same change: `05` §9.3's "total cost to max is `base × 45`" (R-15.5's own sum is `base × 55`), and `05`'s `recomputeDerivedStats(world)` as a named function (`05` §5.3 now records where the sequence runs in the built sim).
+- **Why:** three rules already assumed the separate term (`R-15.9` "as its own pool after in-run upgrades", `R-18.15`, `05` §5.3 step 4) against one that put permanent upgrades inside the in-run pool (`R-6.2`). A separate last term is the only reading that keeps the meta contribution capped, frozen at run start and independent of in-run upgrades.
+- **Consequences:** `RunConfig.metaStats` becomes a typed five-key record (`MetaStats`, `core/contracts`) and a hashed run constant; every sim stat fold gains `metaStats` as its last factor (`15` §12 P3, L-C). The in-run stat sheet was wired by P1.5 (`sim/progression/derived-stats`, `sim/player/player-stats`); P3 builds no second "player stat sheet" type (a `PlayerStatSheet` contract was planned and is dropped, because the folds already are the sheet).
+- **Reversal:** a later decision folding meta into the pool amends `R-6.2`, `R-15.9`, `R-15.13` and `R-18.15` together.
+
+## D-301 — The cap clamps the per-stat sum of effects at +25%
+
+- **Date:** 2026-11-07 (owner answer 2026-11-07).
+- **Decision:** `R-15.9` clamps `Σ metaPct_for_stat` to `META_STAT_MULT_CAP − 1` for each stat, not a product. The earlier text, `min(1 + Σ metaPct, META_STAT_MULT_CAP)` with "binds at level 6+ (`0.04 × 6 = 0.24`)", was arithmetically wrong (0.24 is below the cap) and meaningless for an additive stat (`precision` adds `0.015` per level to a base chance of zero). With the R-15.5 values the clamp first binds at `vitality` level 7, `power` level 9, `recovery` level 6, and never for `agility` or `precision`. The Laboratory's "Effect capped" badge shows on a row whose next level would cross the clamp (`08` §4.3).
+- **Why:** the owner chose the +25% cap per stat. The sum form is the smallest change that makes the existing constant mean what `R-15.9` says.
+- **Reversal:** cap the final product of all sources, or raise `META_STAT_MULT_CAP`; both are rulebook changes needing the owner.
+
+## D-302 — Meta upgrade and unlock records follow `05`; `11` conforms; the types live in `core/contracts`
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** `05` §9.1's `MetaUpgradeDef` and `05` §10.1's `UnlockDef` are the one definition of each record. `MetaUpgradeDef` becomes `{ id, displayName, description, stat: MetaStatKey, effectPerLevel, costBase, levelMax, iconId }` (the earlier `cost(level)` function and `pool` field are removed: `cost = costBase × (level + 1)` is `R-15.5`, and R-15.13 gives each stat key one way to take its term). `UnlockDef` gains `id` (`unlock_<creatureId>`, the value of `CharacterDef.unlockRequirementId`) and `requirementText`. `11` §5.15 and §5.16 are rewritten to those shapes, their examples made `R-15.5`'s and `R-15.7`'s; the old sketches (`levels[]`, `maxLevel: 5`, `30/70/130`, `grants`, the `essenceTotal | runsCompleted | …` condition vocabulary) contradicted `R-15.5` and could not say "Classic victory". `MetaUpgradeId`, `UnlockId`, `MetaStatKey` and `MetaStats` are declared once in `core/contracts`. The records live in `src/content/meta/upgrades/` and `src/content/meta/unlocks/`; `evaluateUnlocks` (`05` §10.3) over `UNLOCK_DEFS` replaces the hard-coded `unlocksEarnedFor`. `10` §7.9 is corrected: a new meta upgrade needs no save migration (`12` §2.2: a missing key reads `0`), not the `{id, tier}` shape it described.
+- **Why:** `05`'s shapes match the saved data (`12` D2, D3) and `R-15.7`; `11`'s were a design-time sketch with no rule behind them. Following `05` has the smallest blast radius (`AGENTS.md` §1: the owner of the shared artifact wins, fix the consumer).
+- **Consequences:** `services/save/meta.ts` deletes its local base table and reads the def. The hub's `UNLOCK_TEXT` table (`D-210`'s reversal clause) is deleted when the records land. `11` §5.19 and §5.20's `grants` references are to unbuilt cosmetic records and are left, with a note in §5.16.
+- **Reversal:** follow `11` instead: amend `05`, `12` and the save validators, a larger change.
+
+## D-303 — The creature preview is a 2D silhouette chip; no hub canvas exists
+
+- **Date:** 2026-11-07 (owner answer 2026-11-07).
+- **Decision:** `CharacterSelect` and `CreatureCollection` show a still HTML and CSS chip in the creature's palette, desaturated when locked. No three.js canvas exists outside `Run`. `08` §3.2's "separate, hub-scoped canvas" and "the first WebGL context is created by the hub's preview canvas" are rewritten; `08` §4.2 and §5.1's "model plus slow idle turntable" rows and the turntable lines of §11 and §12.3 become the chip. This ratifies `D-210`(6), which already built the chip.
+- **Why:** `08` §3.2 said the canvas is mounted only by `Run`, and the node table agrees; the two preview rows contradicted it. The chip keeps the first GL context at the first run.
+- **Reversal:** a small three.js canvas in the hub, with `08` §3.2 amended back.
+
+## D-304 — The Statistics screen shows nine rows and no rank
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** `08` §4.4 renders exactly the nine `R-15.1` counters. The local rank and `12` D8's per-character record are not shown, although they are persisted. Times format `hh:mm:ss`; a fresh profile shows zeros.
+- **Why:** `08` §4.4 says "exactly the persisted set of `R-15.1` and nothing else"; `15` §12's "statistics screen" does not widen it.
+- **Reversal:** add a row to `R-15.1` first, then to the screen.
+
+## D-305 — The hub port gains the durable meta read and one purchase command
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** `ProfileReadModel` gains `metaLevels` and `statistics`; `HubPort` gains `purchaseUpgrade(id)` returning `PurchaseOutcome` (`MAX_LEVEL`, `INSUFFICIENT_ESSENCE`, `RUN_LIVE`, `WRITE_FAILED`). `app/hub` implements it over `SaveService.purchase` and refuses while a run is live (`R-18.15`). The screens re-read the profile after a purchase and draw the durable level (`05` §9.4). The screens read content records directly, as the P2 hub already does. Written in `08` §4.6 and `10` §3.1.
+- **Why:** `ui` may not import `services` (`IR-5`); one port, extended additively, is the smallest seam, and the refusal in `app` means the hub-only rule does not rest on the screen being unreachable.
+- **Reversal:** a separate `MetaPort`; the screens' prop type changes, nothing below does.
+
+## D-306 — Production performance counters come from an external init script; no test API ships
+
+- **Date:** 2026-11-07 (owner answer 2026-11-07).
+- **Decision:** The P3 render-counter spec runs in the `production` project and counts draw calls and triangles with an init script that wraps the page's WebGL draw calls, and records frame times by wrapping `requestAnimationFrame`. `window.__horden.renderStats()` is not added to the production bundle, and `Q-17` is left as it was: no dev surface ships. `14` §15.3 and §15.5 say so; `13` §12.1 classes A7 and A8 as counters, evidenced without a GPU.
+- **Why:** the shipped bundle publishes no test API (`D-11`); P1 and P2 already read the renderer from outside.
+- **Reversal:** a `?perf=1` overlay in the production bundle, which answers `Q-17` yes and is the owner's call.
+
+## D-307 — Economy pacing target: the cheapest upgrade after one median failed Normal region-1 run
+
+- **Date:** 2026-11-07 (owner answer 2026-11-07).
+- **Decision:** The pacing the P3 economy report measures against is: one median failed Normal region-1 run earns at least enough Essence to buy the cheapest upgrade at its first level (`R-15.5`). It is **reported, not asserted**: the economy report writes the distribution of Essence per run and of runs to first purchase, and states whether the target holds. A change to any Essence value or price is a rulebook change and the owner's (`AGENTS.md` §4).
+- **Why:** no doc stated how fast Essence should arrive; this is the owner's number.
+- **Reversal:** a different target in `15` §12 P3.
+
+## D-308 — The stress tape maps `fireball` by role
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** `13` §10 names `fireball` at level 5, and the content has no such ability. The stress build is chosen by role from existing abilities (the single-projectile starter at level 5, one fan, one zone, one summon) and the mapping is recorded in the JSON sidecar of the checked-in synthetic tape (`14` §9). The tape's key sequence is the default `13` Deferred item 4 gives: a synthetic auto-aim tape generated once from `runSeed = 1`.
+- **Why:** an unbuildable name would block the gate; the roles are what the scene stresses.
+- **Reversal:** the owner names an ability; the sidecar is regenerated.
+
+## D-309 — Target-hardware timings come from an owner command; the degradation tiers stay unbuilt; A6 is re-pointed, not void
+
+- **Date:** 2026-11-07 (owner answer 2026-11-07, except the A6 reading, decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** (1) Frame-time rows A1 to A4 and A12, the GPU and submission lines and L1 are measured by the owner running `P3_TARGET_HW=1 pnpm exec playwright test --project production --grep "@P3-perf" --headed` on a GPU machine; until `artifacts/perf/P3-target-timings.json` exists they are `unmeasured`. (2) The degradation tiers (`13` §9) and `PerfOverlay` are not built in P3; the run renderer stays at the High plan. (3) `13` §12.1 gives each row an evidence class and a status word; A5, A6 and L3 are `host-measured (arm64 server), not target`. (4) The planner's reading that gate A6 is void after "no Rapier" is not adopted: `D-90` and `13` §8.1 re-point A6 at the player's kinematic step, which exists (`sim/player/kinematics`), so A6 stays a row, renamed in `13` §12.
+- **Why:** this host has no GPU, and software-GL timings are a fake gate (`14` §15.2); a controller step is still a per-tick cost with a budget.
+- **Reversal:** build the tier detector (`13` §9.5 adds a hash obligation) or accept P3 with the rows `unmeasured`.
+
+## D-310 — The P3 gate keeps the guest rule: the loop includes "Keep progress?"
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** `15` §12's gate sentence "run → Essence → purchase" is read with `08` §2.5.2 and `D-252`: every session is a guest session, and Essence, levels and unlocks reach the profile only when the player accepts "Keep progress?". The gate spec clicks it. A run reads the profile's durable meta levels at run start (`R-18.15`); a profile has levels above zero only after a kept run, so no separate guest rule applies to `metaStats`.
+- **Why:** a gate that skipped the conversion would show a zero balance and call a correct build broken.
+- **Reversal:** none needed; amend `08` §2.5.2 to change the rule itself.
+
+## D-311 — P2 takes the first M8 capture; P3 re-captures with meta live
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** `15` §11.5's "M8 / P2" row keeps its `M8-results.png`; a new "M8 / P3" row re-captures it after meta is live, and the P3 word for that row is `captured / owner-pending` until a signed `artifacts/playtest/M8-verdict.md` exists.
+- **Why:** the P3 gate named "the §11.5 M8 row" while the row was P2's.
+- **Reversal:** fold the two rows.
+
+## D-312 — Replay tapes keep their format; the goldens are re-recorded once, at integration
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** `metaStats` is not part of the tape format. Harnesses pass it explicitly and the evidence JSON records it; a tape with an empty `metaStats` replays as before except where the `metaStats` hash fold changes the state hash. The replay fixtures are re-recorded once, by the integration task, with the reason in the commit; from the task that adds the hash fold to then the replay-fixture tests are the only tests allowed red (`D-94`, G13's pattern).
+- **Why:** the format change would touch every harness; `R-18.15`'s reproducibility needs the seed and `metaStats`, which the harness can carry.
+- **Reversal:** add a `metaStats` header to the tape and re-record.
 
 ## D-401 — The hash-locked replay fixtures are re-recorded for the difficulty fold, and the rich scenario records the campaign cycle's survivable window
 

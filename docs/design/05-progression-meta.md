@@ -214,9 +214,9 @@ Entry condition: `pendingLevelCount > 0` while `sessionState === RUN_ACTIVE`. Th
 
 ### 3.4 If the level-up UI is dismissed
 
-**Implementation status (`AGENTS.md` §5).** The **sim side** of `R-9.10` is partly built: banish-exclusion is tested (`offer-eligibility`, `offer-generator`), skip-Essence is untested because it is unbuilt, and reroll is unbuilt: the FSM's skip transition consumes the level with no upgrade, but **the skip Essence award (`SKIP_ESSENCE`) is planned, not implemented** (no constant or banking code exists in `src/`), and the generator's exclusion list accepts banish/reroll input (`OfferInput.banished`, `drawnThisScreen`). **The *player-facing* side is not, and is not M3's:** nothing in `src/` mutates `run.banished` or the reroll/banish budgets, because the reroll/banish/skip **input surface** belongs to the L3 input service (planned) — the same boundary M3 records for the ultimate's key binding. So the exclusions are correct and **inert**, and the generator's *"a reroll passes `[]`"* comment describes a caller that does not exist yet. **A checked, named, owed gap — not a silent one.** **Note the `streamAfter` dependency:** a reroll must be able to *discard* a draw, which is why `04` §8.2 step 7 specifies the copy-and-return contract; restoring it belongs to whichever milestone lands the reroll.
+**Implementation status (`AGENTS.md` §5).** The **sim side** of `R-9.10` is partly built: banish-exclusion is tested (`offer-eligibility`, `offer-generator`), reroll is unbuilt: the FSM's skip transition consumes the level with no upgrade and the level-up system banks `SKIP_ESSENCE` for it (`R-9.10`; built, with the P2 ledger), and the generator's exclusion list accepts banish/reroll input (`OfferInput.banished`, `drawnThisScreen`). **The *player-facing* side is not, and is not M3's:** nothing in `src/` mutates `run.banished` or the reroll/banish budgets, because the reroll/banish/skip **input surface** belongs to the L3 input service (planned) — the same boundary M3 records for the ultimate's key binding. So the exclusions are correct and **inert**, and the generator's *"a reroll passes `[]`"* comment describes a caller that does not exist yet. **A checked, named, owed gap — not a silent one.** **Note the `streamAfter` dependency:** a reroll must be able to *discard* a draw, which is why `04` §8.2 step 7 specifies the copy-and-return contract; restoring it belongs to whichever milestone lands the reroll.
 
-There is no "close" action. The overlay can only be left by **selecting** a candidate or by **Skip** (R-9.10). Skip is always available: it consumes the level with no upgrade (R-9.10), and (planned, not implemented) banks `SKIP_ESSENCE` Essence into the run ledger. If a UI-side error leaves the sim in `LU_PRESENT` with no selection, the sim does nothing — it stays frozen until the projection delivers a selection; there is no timeout that would silently drop a level. If the tab is hidden while `LEVEL_UP` is open, the session stays in `LEVEL_UP` (R-18.10) and the overlay is unchanged on return.
+There is no "close" action. The overlay can only be left by **selecting** a candidate or by **Skip** (R-9.10). Skip is always available: it consumes the level with no upgrade (R-9.10), and banks `SKIP_ESSENCE` Essence into the run ledger (R-9.10; built). If a UI-side error leaves the sim in `LU_PRESENT` with no selection, the sim does nothing — it stays frozen until the projection delivers a selection; there is no timeout that would silently drop a level. If the tab is hidden while `LEVEL_UP` is open, the session stays in `LEVEL_UP` (R-18.10) and the overlay is unchanged on return.
 
 ### 3.5 Level-up vs death on the same tick
 
@@ -296,7 +296,7 @@ All offer generation, rerolls, and banishes draw from `STREAM_CHOICE` (R-16.1 in
 |---|---|---|---|---|
 | Reroll | `REROLLS_BASE` (R-9.10) | Fortune skill line (post-MVP; see Deferred) | per use | fresh draw excluding nothing already seen this screen (R-9.10) — a second `generateOffers` call with `drawnThisScreen = []` and the current stream state (`04` §8.3) |
 | Banish | `BANISHES_BASE` (R-9.10) | (mechanic present, no MVP earner) | per use | permanently removes one offered upgrade from this run's pool for all future screens (R-9.10) |
-| Skip | unlimited | n/a | per level | no upgrade; banks `SKIP_ESSENCE` Essence (planned, not implemented) (R-9.10) |
+| Skip | unlimited | n/a | per level | no upgrade; banks `SKIP_ESSENCE` Essence (R-9.10; built, `sim/systems/level-up-system`) |
 
 Budgets are **per run** and live in run state (they are not durable). A reroll used when no eligible upgrade remains is refunded and the screen falls back to the shortfall ladder (R-18.20). Reroll/banish counts are sim state and therefore hashed (R-16.5 covers player level and XP; the run's reroll/banish counters are additional hashed scalars `[DEFAULT — see §Deferred Q-5.B]`).
 
@@ -333,18 +333,20 @@ All application is idempotent-guarded by the per-run `appliedCount` map keyed on
 1. **Base** from the creature record (R-15.8).
 2. **In-run flat adds** summed first (e.g. flat max-health).
 3. **In-run percentage pool** summed, then applied once (`1 + Σ pct`).
-4. **Meta percentage pool** applied **after** in-run pools, clamped by `META_STAT_MULT_CAP` (R-15.9).
+4. **Meta term** applied **after** the in-run pools: the result is multiplied by `1 + m_stat`, where `m_stat` is the sum of the stat's permanent-upgrade effects clamped by `META_STAT_MULT_CAP` (R-15.9, R-15.13). Crit chance adds `m` instead of scaling, because a chance has no base to scale (R-15.13).
 5. **Derived clamp** for that stat (e.g. move speed clamped by `PLAYER_MAX_SPEED_CAP_MPS`, R-3.1).
 
-Step 4 is what makes R-18.15 true: meta contributions are a *separate, last, capped* pool, so a mid-run upgrade never re-derives the meta term.
+Step 4 is what makes R-18.15 true: meta contributions are a *separate, last, capped* term, so a mid-run upgrade never re-derives the meta term.
+
+**Where this runs in code (`DECISIONS.md` D-300).** No function named `recomputeDerivedStats(world)` exists in `sim/progression`; the name above is this document's name for the sequence. In the built sim the in-run steps 1–3 are the allocation-free folds of `sim/progression/derived-stats` (`runMaxHealthPct`, `runMaxHealthFlat`, `runDamagePctPool`, `runDamageFlat`, `runCritChance`, `runMoveSpeedPct`, `runHealingEffectiveness`), each read at its consumer, plus `syncPlayerMaxHealth` (`sim/player/player-stats`), which stores `maxHealth` on the player's `Health` row. `upgrades/apply`'s `recomputeDerivedStats(state)` rebuilds only the ability-side `StatBlock`. The meta term is a run constant, `RunConfig.metaStats`, read once at `createSim` and folded into the same consumers at step 4; the folds above gain it as their last factor, and `allocatePlayerEntity` receives the meta-scaled `maxHealth` at spawn.
 
 ### 5.4 Recalculation checklist
 
-`recomputeDerivedStats(world)` must, in this order, recompute and cache:
+The sequence of §5.3 (the folds and `syncPlayerMaxHealth` named there) must, in this order, recompute and cache:
 
 | Derived stat | Sources | Consumed by | Rule |
 |---|---|---|---|
-| `maxHealth` | creature base + vitality meta + maxHealth% upgrades | health clamp (R-7.1) | R-7.1, R-15.5 |
+| `maxHealth` | creature base + maxHealth% upgrades, then the vitality meta term (R-15.13) | health clamp (R-7.1) | R-7.1, R-15.5 |
 | `health` clamp on maxHealth change | — | healing (R-7.10) | R-7.1 |
 | `healthRegenPerSecond` | upgrades | regen (R-7.2) | R-7.2 |
 | `shield`/`shieldMax` | upgrades | shields (R-7.3) | R-7.3 |
@@ -467,7 +469,7 @@ Essence has two faces:
 on run start        : ledger = new EssenceLedger(runId = runSeed)
 on enemy death      : ledger.bank('kill', tierEssence(tier))            // R-9.1, R-9.3
 on portal entry     : ledger.bank('region_clear', ESSENCE_REGION_CLEAR) // R-1.10
-on level-up Skip    : ledger.bank('skip', SKIP_ESSENCE)                 // R-9.10  [planned, not implemented]
+on level-up Skip    : ledger.bank('skip', SKIP_ESSENCE)                 // R-9.10
 on XP award @ cap   : ledger.bank('xp_cap', amount × XP_ORB_VALUE_TO_ESSENCE) // R-9.6
 on RunEnded         :
     if outcome == 'victory':
@@ -626,36 +628,44 @@ Guards:
 
 ### 9.1 Definition shape (content)
 
+One record per upgrade, in `src/content/meta/upgrades/` (`10` §3.1 R16). `11` §5.15 conforms to this shape (`DECISIONS.md` D-302).
+
 ```ts
+type MetaUpgradeId = 'vitality' | 'power' | 'agility' | 'precision' | 'recovery'; // = the D2 `levels` keys (12 §2.2)
+type MetaStatKey =                                                                  // R-15.13
+  'maxHealthPct' | 'damagePct' | 'moveSpeedPct' | 'critChance' | 'healingEffectivenessPct';
+
 interface MetaUpgradeDef {
-  id: 'vitality' | 'power' | 'agility' | 'precision' | 'recovery';
+  id: MetaUpgradeId;
   displayName: string;
-  stat: DerivedStatKey;          // which derived stat it feeds
-  effectPerLevel: number;        // e.g. 0.04 (fraction), per R-15.5
-  cost: (level: number) => number; // Essence cost to buy level (level -> level+1)
+  description: string;
+  stat: MetaStatKey;             // which meta stat it feeds; the key fixes scaled vs additive (R-15.13)
+  effectPerLevel: number;        // a fraction, e.g. 0.04, per R-15.5
+  costBase: number;              // cost to buy level l -> l+1 is costBase × (l + 1), R-15.5
   levelMax: number;              // META_UPGRADE_LEVEL_MAX (R-15.5)
-  pool: 'pct_multiplicative' | 'flat'; // how it combines (R-15.9)
-  icon: string;
+  iconId: string;
 }
 ```
+
+`MetaUpgradeId`, `UnlockId`, `MetaStatKey` and `MetaStats` (the five clamped values of R-15.13) are declared once, in `core/contracts` (the lowest layer that produces them), and imported by `content`, `services/save`, `sim` and `ui`. The `pool` field of the earlier sketch is removed: R-15.13 gives each stat key exactly one way to take its term, so a per-record pool would be a second definition. `cost(level)` is a function of `costBase`, defined once next to the record type, and `services/save/meta.ts` reads it instead of keeping its own base table.
 
 ### 9.2 The MVP tree (five upgrades)
 
 The MVP ships exactly the five upgrades in R-15.5 (init brief §20.1). Effects and cost formulas are defined **in R-15.5** and are cited here, not restated:
 
-| id | Stat fed | Pool | Cap |
+| id | Stat fed | Term (R-15.13) | Cap |
 |---|---|---|---|
-| `vitality` | max health | multiplicative % | `META_STAT_MULT_CAP` binds (R-15.9) |
-| `power` | damage | multiplicative % | as above |
-| `agility` | move speed | multiplicative % | as above |
-| `precision` | crit chance | additive % (crit has its own clamp, R-6.3) | as above |
-| `recovery` | healing effectiveness | multiplicative % | as above |
+| `vitality` | max health | scaled, `1 + m` | clamp binds (R-15.9) |
+| `power` | damage | scaled, `1 + m` | as above |
+| `agility` | move speed | scaled, `1 + m` | as above |
+| `precision` | crit chance | additive (R-6.3's clamp follows) | as above |
+| `recovery` | healing effectiveness | scaled, `1 + m` | as above |
 
 `Fortune` and `Magnetism` (init brief §10.2) are **post-MVP** (R-15.5, rulebook Deferred item 5); the `fortune` stat exists in read paths and defaults to 0. Do not design them in.
 
 ### 9.3 Per-level cost and effect
 
-Per-level cost is monotonically increasing and defined in R-15.5 (`50 × (level+1)` for most, `60 ×` for `precision`, `40 ×` for `recovery`); the total cost to max is `base × 45` (R-15.5). This document does not restate the numbers. The UI shows each level's next cost and the effect delta, computed from `MetaUpgradeDef`.
+Per-level cost is monotonically increasing and defined in R-15.5 (`50 × (level+1)` for most, `60 ×` for `precision`, `40 ×` for `recovery`); the total cost to max one upgrade is `base × 55` (R-15.5's sum over `l = 0 … 9`; the earlier `× 45` was an arithmetic slip, `DECISIONS.md` D-300). This document does not restate the numbers. The UI shows each level's next cost and the effect delta, computed from `MetaUpgradeDef`.
 
 ### 9.4 Purchase rules and validation
 
@@ -664,7 +674,7 @@ Purchases are hub-only (R-18.15) and validated in this order (first failure retu
 ```ts
 function canPurchase(meta: MetaUpgradeDef, currentLevel: number, balance: number): PurchaseCheck {
   if (currentLevel >= meta.levelMax) return { ok: false, reason: 'MAX_LEVEL' };       // R-15.5
-  const cost = meta.cost(currentLevel);
+  const cost = meta.costBase * (currentLevel + 1);                                   // R-15.5
   if (balance < cost) return { ok: false, reason: 'INSUFFICIENT_ESSENCE' };            // R-15.5, this section
   // R-15.5 defines no prerequisites between the five upgrades; none exist in MVP.
   return { ok: true, cost };
@@ -673,13 +683,13 @@ function canPurchase(meta: MetaUpgradeDef, currentLevel: number, balance: number
 
 Prerequisites: **none** in the MVP. R-15.5 defines five independent upgrades with per-level costs and no tree edges; the schema reserves a `prerequisites?: MetaPrereq[]` field for post-MVP but the validator rejects any MVP definition that uses it. `[DEFAULT — see §Deferred Q-5.E]`
 
-On a valid purchase the SaveService deducts cost, increments the level, recomputes the meta pool, persists (one write, R-18.8), and emits `MetaUpgradePurchased { upgradeDefId, newLevel, cost, newBalance }` — `02` §8.2's payload verbatim, with `upgradeDefId` (not `id`) naming the `MetaUpgradeDef` of R-15.5. Like every lane-D event it carries **no `tick`** and is emitted after the transaction commits (`02` §8.1.1). The purchase is *requested* by `UpgradePurchaseRequest` (§1.3); this event is the confirmation that the write landed, and the laboratory UI must gate its level display on this confirmation rather than on the request, or a failed write would show a level the durable document does not hold.
+On a valid purchase the SaveService deducts cost, increments the level, persists (one write, R-18.8), and emits `MetaUpgradePurchased { upgradeDefId, newLevel, cost, newBalance }` — `02` §8.2's payload verbatim, with `upgradeDefId` (not `id`) naming the `MetaUpgradeDef` of R-15.5. Like every lane-D event it carries **no `tick`** and is emitted after the transaction commits (`02` §8.1.1). The purchase is *requested* by `UpgradePurchaseRequest` (§1.3); this event is the confirmation that the write landed, and the laboratory UI must gate its level display on this confirmation rather than on the request, or a failed write would show a level the durable document does not hold.
 
 ### 9.5 Anti-trivialization: the meta multiplier cap
 
-R-15.9 is the explicit anti-trivialization rule: the combined multiplicative contribution of **all** permanent upgrades to any **one** derived stat is capped at `META_STAT_MULT_CAP` (at most +25% from meta on a single stat), applied as its own pool **after** in-run upgrades. Implementation is the formula in R-15.9 (`metaStatMult = min(1 + Σ metaPct_for_stat, META_STAT_MULT_CAP)`). This is the mechanism the nominal per-level effects hit at high levels (R-15.9's worked arithmetic shows `vitality` binding at level 6+). This document cites R-15.9 and does not restate its numbers.
+R-15.9 is the explicit anti-trivialization rule: the sum of **all** permanent-upgrade effects on any **one** stat is clamped at `META_STAT_MULT_CAP − 1` (at most +25% from meta on a single stat), and R-15.13 applies the clamped value as its own term **after** the in-run pools. This document cites both and does not restate their numbers.
 
-The cap is enforced inside `recomputeDerivedStats` step 4 (section 5.3), so an over-capped configured value silently clamps rather than being rejected at purchase time — the player may still buy levels past the binding point; the UI shows "effect capped" once the stat's meta contribution would exceed the cap. `[DEFAULT — see §Deferred Q-5.F]`
+`metaStatsFromLevels(levels, defs)` (in `sim/progression`, pure) is the one place the clamp runs: it sums `effectPerLevel × level` per `stat` over `META_UPGRADE_DEFS`, clamps each sum, and returns the five-key `MetaStats`. It is called once per run, at run start, by `app/run` from the profile's durable levels; the sim never reads the save (R-18.15). An over-capped configured value therefore clamps silently rather than being rejected at purchase time: the player may still buy levels past the binding point. The Laboratory shows an "Effect capped" badge on a row whose **next** level would carry the stat's sum past the clamp, and shows the effective (clamped) delta for that level, which falls to zero once the stat is saturated (`08` §4.3). `[DEFAULT — see §Deferred Q-5.F]`
 
 ---
 
@@ -698,10 +708,14 @@ type UnlockTrigger =
   | { kind: 'essencePurchase'; cost: number };               // post-MVP trigger type
 
 interface UnlockDef {
+  id: UnlockId;                  // 'unlock_<creatureId>'; equals CharacterDef.unlockRequirementId
   creatureId: CreatureId;
   trigger: UnlockTrigger;
+  requirementText: string;       // the line the Collection and CharacterSelect show for a locked creature (R-15.7)
 }
 ```
+
+One record per creature, in `src/content/meta/unlocks/` (`10` §3.1 R17). `11` §5.16 conforms to this shape (`DECISIONS.md` D-302). `requirementText` moves here from the hub's `UNLOCK_TEXT` table (`DECISIONS.md` D-210's reversal clause); that table is deleted when the records land. The validator rejects a purchasable unlock (`essencePurchase`) in the MVP (R-15.11).
 
 ### 10.2 Trigger types
 
@@ -736,6 +750,8 @@ function evaluateUnlocks(result: RunResult, defs: UnlockDef[], owned: Set<Creatu
 
 - `bossDefeat`: the run's kill set contains `bossId` (guardian or final boss, per R-12.13).
 - `stageCompletion`: `result.mode` is the required mode and `result.outcome === 'victory'` (`R-1.11`'s victory clause (a), R-1.12).
+
+**Built state and the P3 change.** `unlocksEarnedFor` (`sim/progression/run-result`) evaluates R-15.7's two rules with hard-coded checks. P3 replaces its body with `evaluateUnlocks` over `UNLOCK_DEFS`, so the trigger vocabulary is data and the guardian id lives in the record, not in a second spelling in code (`DECISIONS.md` D-302).
 
 ### 10.4 How a new unlock is surfaced
 

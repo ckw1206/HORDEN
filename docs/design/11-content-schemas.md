@@ -85,7 +85,7 @@ src/content/
 
 **Implementation status.** The shipped tree is flatter than this target pattern: `src/content/{abilities,balance,bosses,enemies,evolutions,hazards,keys,maps,player,registry,upgrades}/` hold kebab-case record files (e.g. `src/content/abilities/cinder-bolt.ts`) directly, with `types.ts`, `constants.ts` and an `index.ts` barrel beside them and no `schema.ts` / `data/` split. The `data/` layout, and the `creatures/`, `objects/`, `equipment/` and `skins/` directories, are the planned shape; paths in this document that name them are planned unless stated otherwise.
 
-Naming follows the sibling docs' content directories where they name them (`content/abilities/`, `content/upgrades/`, `content/evolutions/` in `04` §1; `content/enemies/` in `06` §12; `content/maps/verdant_wilds/` in `07` §3.1). The generic `<type>/` above is the *pattern*; the concrete directory names are: `creatures/`, `abilities/`, `ultimates/`, `upgrades/`, `evolutions/`, `statuses/`, `enemies/`, `elite-modifiers/`, `elites/` (§5.8a), `bosses/`, `boss-phases/` (§5.10 — phase scripts live with their boss's `data/`), `regions/`, `waves/`, `hazards/`, `drops/`, `meta-upgrades/`, `unlocks/`, `maps/`, `objects/` (§5.18), `equipment/` (§5.19), `skins/` (§5.20).
+Naming follows the sibling docs' content directories where they name them (`content/abilities/`, `content/upgrades/`, `content/evolutions/` in `04` §1; `content/enemies/` in `06` §12; `content/maps/verdant_wilds/` in `07` §3.1). The generic `<type>/` above is the *pattern*; the concrete directory names are: `creatures/`, `abilities/`, `ultimates/`, `upgrades/`, `evolutions/`, `statuses/`, `enemies/`, `elite-modifiers/`, `elites/` (§5.8a), `bosses/`, `boss-phases/` (§5.10 — phase scripts live with their boss's `data/`), `regions/`, `waves/`, `hazards/`, `drops/`, `meta/upgrades/` (§5.15), `meta/unlocks/` (§5.16), `maps/`, `objects/` (§5.18), `equipment/` (§5.19), `skins/` (§5.20).
 
 ### 3.3 Keeping the two in sync
 
@@ -1132,102 +1132,67 @@ interface DropEntry {
 
 **Must resolve.** The table id → every `EnemyDef.drops.lootTableId`, `EliteModifierDef.dropEscalation.guaranteedDropTableId`, `BossDef.dropTableId`, `RegionDef.dropTableId`. Every `item` rarity → the four-member set; a drop table is reachable iff at least one record references it (an orphan table is a warning).
 
-### 5.15 PermanentUpgrade (`meta-upgrades/`)
+### 5.15 PermanentUpgrade (`meta/upgrades/`)
 
-Owned by `05` §9 (R-15.5 permanent upgrades) and R-15.4 (Essence spent between runs). These are the meta-progression records: they are **not** in-run picks and are never offered mid-run; they are purchased in the hub with Essence and persist.
+Owned by `05` §9 (R-15.5 permanent upgrades), whose `MetaUpgradeDef` (`05` §9.1) is the one definition; this section carries the validation rules and cites the shape (`DECISIONS.md` D-302). The records are meta-progression data: never offered mid-run, purchased in the hub with Essence, persisted as one level per id in `12` D2.
 
 ```ts
-interface MetaUpgradeDef {
-  id: string;
-  name: string;
+interface MetaUpgradeDef {           // the shape of 05 §9.1, restated here as the schema's field list
+  id: MetaUpgradeId;                 // the D2 `levels` key; one of the five of R-15.5
+  displayName: string;
   description: string;
+  stat: MetaStatKey;                 // 'maxHealthPct' | 'damagePct' | 'moveSpeedPct' | 'critChance' | 'healingEffectivenessPct' (R-15.13)
+  effectPerLevel: number;            // a fraction, > 0
+  costBase: number;                  // Essence; cost(l) = costBase × (l + 1), R-15.5
+  levelMax: number;                  // META_UPGRADE_LEVEL_MAX (R-15.5)
   iconId: string;
-
-  category: "global_stat" | "utility" | "starting_loadout" | "character_specific";  // R-15.5
-  maxLevel: number;                  // R-15.5; levels purchasable
-  levels: MetaUpgradeLevel[];        // length == maxLevel; ascending cost
-
-  effect: MetaUpgradeEffect;         // applied at run start, folded into the initial stat profile
-  requiresUnlockId?: UnlockId | null;// default null; an unlock gate before it can be bought
-  characterId?: CharacterId | null;  // required when category="character_specific"
 }
-
-interface MetaUpgradeLevel {
-  level: number;                     // 1..maxLevel
-  essenceCost: number;               // Essence; R-15.4; ascending with level
-}
-
-type MetaUpgradeEffect =             // additive into the run-start stat sheet (R-15.5)
-  | { kind: "statModifier"; stat: StatKey; mode: "flat" | "pct"; valuePerLevel: number }
-  | { kind: "startAbility"; abilityId: AbilityDefId }         // starting_loadout: extra slot
-  | { kind: "startItem"; itemId: string }                     // starting_loadout: a guaranteed pickup
-  | { kind: "currencyMult"; currency: "essence" | "xp"; valuePerLevel: number };
 ```
 
-**Example record** — `meta-upgrades/data/meta_vitality.ts` (from `05` §9.x):
+**Example record** — `meta/upgrades/vitality.ts`. The numbers are R-15.5's and live in the record; this example is not a source for them.
 
 ```ts
 {
-  id: "meta_vitality", name: "Hardened Vessel", description: "+5 max health per level.",
-  iconId: "ico_meta_vitality", category: "global_stat", maxLevel: 5,
-  levels: [
-    { level: 1, essenceCost: 30 }, { level: 2, essenceCost: 70 },
-    { level: 3, essenceCost: 130 }, { level: 4, essenceCost: 220 },
-    { level: 5, essenceCost: 350 },
-  ],
-  effect: { kind: "statModifier", stat: "maxHealth", mode: "flat", valuePerLevel: 5 },
-  requiresUnlockId: null, characterId: null,
+  id: "vitality", displayName: "Hardened Vessel", description: "More maximum health.",
+  stat: "maxHealthPct", effectPerLevel: 0.04, costBase: 50, levelMax: META_UPGRADE_LEVEL_MAX,
+  iconId: "ico_meta_vitality",
 }
 ```
 
-**Validation rules that must fail.** Empty `levels`; `levels.length ≠ maxLevel`; a level index not contiguous from 1; `essenceCost < 0`; a later level whose cost is **not** greater than the previous (costs must ascend, R-15.4); `characterId` set while `category≠"character_specific"`, or absent while it is; `valuePerLevel ≤ 0` for a `statModifier`/`currencyMult`; a `statModifier` whose `stat` is not a purchasable meta stat (a per-run-only stat is rejected).
+The earlier sketch (`category`, a `levels[]` ladder, `effect` kinds `startAbility`, `startItem` and `currencyMult`, `requiresUnlockId`, `characterId`) had no rule behind it: R-15.5 prices every level as `costBase × (level + 1)`, gives no prerequisites, and ships no starting-loadout or currency upgrade. Its `maxLevel: 5`, "+5 max health" and `30/70/130` example contradicted R-15.5. A `startAbility` or `currencyMult` effect would be a rulebook change first (`AGENTS.md` §4).
 
-**Must resolve.** `effect.abilityId`/`itemId` → an ability/item; `characterId` → `CharacterDef`; `requiresUnlockId` → `UnlockDef`; the registry asserts each meta upgrade is reachable from the hub (it is always listed — no dependency graph among meta upgrades in the MVP).
+**Validation rules that must fail.** An `id` set that is not exactly the five of R-15.5 (and so not equal to the D2 default keys of `12` §2.2); a duplicate `id`; `levelMax ≠ META_UPGRADE_LEVEL_MAX`; `effectPerLevel ≤ 0`; `costBase ≤ 0` or not an integer; a `stat` outside `MetaStatKey`; a `prerequisites` field present (`05` §9.4). The derived cost ladder is strictly increasing for any `costBase > 0`, so the test asserts it on the cost function itself, and fails if that function is replaced by a non-increasing one. The error names the file, the field and the rule ID (`AGENTS.md` §4).
 
-### 5.16 Unlock (`unlocks/`)
+**Must resolve.** Every `MetaStatKey` named by a record has a consumer in `sim/progression/meta-stats.ts`; every D2 key resolves to a record (`12` §7).
 
-Owned by `05` §10 (R-15.7 unlocks) and `01` §15. An `UnlockDef` is the *condition* record that grants a character, meta-upgrade, or difficulty; it is data, evaluated by the progression system, never by bespoke code.
+### 5.16 Unlock (`meta/unlocks/`)
+
+Owned by `05` §10 (R-15.7 unlocks), whose `UnlockDef` (`05` §10.1) is the one definition (`DECISIONS.md` D-302). An `UnlockDef` is the condition that grants one creature; it is data, evaluated by `evaluateUnlocks` (`05` §10.3), never by bespoke code.
 
 ```ts
-interface UnlockDef {
-  id: string;
-  name: string;
-  description: string;
-  grants: UnlockGrant;               // what becomes available
-  condition: UnlockCondition;        // the tagged condition — data, evaluated at the meta layer
-  permanent: boolean;                // default true; R-15.7 unlocks persist
-  hidden: boolean;                   // default false; a hidden unlock is not shown until met (05 §10.3)
+interface UnlockDef {                // the shape of 05 §10.1
+  id: UnlockId;                      // 'unlock_<creatureId>'; equals CharacterDef.unlockRequirementId
+  creatureId: CreatureId;
+  trigger: UnlockTrigger;            // 05 §10.1: starter | bossDefeat | stageCompletion (MVP); the rest are schema only
+  requirementText: string;           // the locked-card line (R-15.7)
 }
-
-type UnlockGrant =
-  | { kind: "character"; characterId: CharacterId }
-  | { kind: "metaUpgrade"; metaUpgradeId: string }
-  | { kind: "difficulty"; difficulty: string }          // e.g. "hard" (R-1.3 run modes)
-  | { kind: "ability"; abilityId: AbilityDefId };
-
-type UnlockCondition =               // R-15.7 — the MVP condition vocabulary
-  | { kind: "essenceTotal"; atLeast: number }
-  | { kind: "runsCompleted"; atLeast: number }
-  | { kind: "bossDefeated"; bossId: BossId }
-  | { kind: "regionReached"; regionId: RegionId }
-  | { kind: "always" };
 ```
 
-**Example record** — `unlocks/data/unlock_thornback.ts`:
+**Example record** — `meta/unlocks/unlock_aquafin.ts`:
 
 ```ts
 {
-  id: "unlock_thornback", name: "Unlock: Thornback",
-  description: "Complete the Thornwild Verge to awaken Thornback.",
-  grants: { kind: "character", characterId: "thornback" },
-  condition: { kind: "bossDefeated", bossId: "guardian_verdant" },
-  permanent: true, hidden: false,
+  id: "unlock_aquafin", creatureId: "aquafin",
+  trigger: { kind: "bossDefeat", bossId: "guardian_rootbeast" },
+  requirementText: "Defeat the Rootbeast Guardian",
 }
 ```
 
-**Validation rules that must fail.** `grants` absent; a `condition` of kind `essenceTotal` with a negative threshold; a `bossDefeated`/`regionReached` condition whose reference does not resolve; `grants.kind="difficulty"` with a difficulty outside R-1.3's mode set; two unlock records granting the same target (a target may have at most one unlock — duplicates are an error).
+The earlier sketch (`grants`, an `essenceTotal | runsCompleted | bossDefeated | regionReached | always` condition vocabulary, `permanent`, `hidden`) could not say "complete a Classic run" and let an unlock grant a meta-upgrade, a difficulty or an ability, none of which R-15.7 has. §5.19 and §5.20 name `UnlockDef.grants` for cosmetic records; those records are not built, and if they are, `grants` joins `05` §10.2's closed trigger vocabulary as a schema change there, not here.
 
-**Must resolve.** `grants` target → `CharacterDef`/meta-upgrade/ability; `condition.bossId` → `BossDef`; `condition.regionId` → `RegionDef`; each `CharacterDef.unlockRequirementId` and `MetaUpgradeDef.requiresUnlockId` → an `UnlockDef` whose `grants` matches that record; the registry asserts every character and every gated meta-upgrade has exactly one unlock, or none if it is a starting default.
+**Validation rules that must fail.** A record whose `creatureId` is not a `CharacterDef`; two records for one creature; a creature with no record, or a record whose `id` is not the `unlockRequirementId` of its creature; `starter` on any creature but the one starter (`emberling`); a `bossDefeat` whose `bossId` does not resolve to a `BossDef`; a `stageCompletion` whose `mode` is not a `RunMode`; any `challenge`, `exploration`, `achievement` or `essencePurchase` trigger in the MVP (R-15.11); an empty `requirementText`. The set must equal R-15.7's table.
+
+**Must resolve.** `creatureId` → `CharacterDef`; `trigger.bossId` → `BossDef`; each `CharacterDef.unlockRequirementId` → the `UnlockDef` of that creature.
 
 ### 5.17 Map (`maps/`)
 

@@ -250,8 +250,8 @@ app/App.tsx                 providers
 
 - **The run canvas is mounted once per run**, inside `app/run` (`RunRoute`), and **stays mounted for the whole run**. `LevelUpOverlay`, `PauseMenu`, `SettingsOverlay`, `RunResults` and `PerfOverlay` all render as React overlays **over the live canvas**; none of them unmounts it. Unmounting the canvas on every level-up would destroy and rebuild the WebGL context and the pooled `InstancedMesh` buffers — a hitch the perf budget does not have room for (`13-performance.md` §4.3 rebuilds the *sim* grid per tick, but the render instance buffers are preallocated once, §5.4).
 - **The canvas unmounts exactly once per run**: when the run route is left for the hub (from `RunResults` → Main Menu, or `PauseMenu` → Exit → `RunResults` → Main Menu). Pools and the GL context are disposed at that point; the next run builds a fresh sim and a fresh canvas.
-- **Character preview is a separate, hub-scoped canvas.** `CharacterSelect` renders its model preview in its own small three.js canvas (an R3F `<Canvas>` if R3F is adopted, D-14) scoped to that screen; it uses the shared actor renderer but reads no sim (there is no sim in the hub). It does not share the run canvas.
-- **No WebGL context is created before the player has chosen.** `Start` (N-1) and `Boot` (N0) both render **without a `<Canvas>`**: the start screen is HTML only (§2.5.1), and `Boot`'s load gate is a status/failure panel, not a scene — a canvas mounted solely to show a spinner would allocate a GL context the safe-start window may never use, and on a load failure it would be allocated and torn down for nothing. **The first WebGL context in the app's life is created by the screen the player actually asked for** — the hub's `CharacterSelect` preview canvas on the first visit, or the run canvas on `Run` mount — and it is created **after** a deliberate player action (Play, then a selection), never on launch. The `PerfOverlay` (`N13`) is dev-gated and likewise does not create one.
+- **There is no hub canvas: the creature preview is a 2D chip** (`DECISIONS.md` D-210, D-303). `CharacterSelect` and `CreatureCollection` draw a still, HTML-and-CSS silhouette chip in the creature's palette (`CharacterDef.modelId` keys the colours), desaturated when locked; neither screen mounts a three.js canvas. This resolves the conflict between this section (the canvas is mounted only by `Run`, the node table of §2.1) and the earlier §4.2 and §5.1 rows that asked for a model with a turntable.
+- **No WebGL context is created before the player has chosen.** `Start` (N-1) and `Boot` (N0) both render **without a `<Canvas>`**: the start screen is HTML only (§2.5.1), and `Boot`'s load gate is a status/failure panel, not a scene — a canvas mounted solely to show a spinner would allocate a GL context the safe-start window may never use, and on a load failure it would be allocated and torn down for nothing. **The first WebGL context in the app's life is created by the run canvas on `Run` mount** (`DECISIONS.md` D-210, D-303), **after** a deliberate player action (Play, a creature, a mode, Begin run), never on launch. The `PerfOverlay` (`N13`) is dev-gated and likewise does not create one.
 - **The run route is the only place the sim exists.** The hub has no `Sim`, no `SimLoop`, and holds no run state. This is why navigating to a menu is safe (§3.3).
 
 ### 3.3 What happens to an in-progress run when the player navigates to a menu
@@ -302,7 +302,7 @@ All five hub screens are full-screen, live in `ui/hub`, read durable state throu
 |---|---|---|---|
 | Title / identity | game name, original-IP wordmark | none | static |
 | Primary action | **Play** | → `CharacterSelect` | — |
-| Meta row | **Creature Collection**, **Upgrade Laboratory**, **Statistics**, **Settings** | one button each → its screen | — |
+| Meta row | **Creature Collection**, **Upgrade Laboratory**, **Statistics**, **Settings** | one button each → its screen; enabled in P3 (`15` §12), absent before it, because §2.4 lists no disabled row for them (`DECISIONS.md` D-210) | — |
 | Currency chip | current **Essence** balance | read-only | durable balance (`R-15.1` tracks `totalEssenceEarned`; the balance is the save's Essence field, `05` §8) |
 | Build footer | `CONTENT_VERSION` string | read-only | `R-16.8` |
 
@@ -314,20 +314,20 @@ Every field from init brief §9.2, per creature in the roster (MVP: the three of
 
 | Field | Rendered from | Locked presentation |
 |---|---|---|
-| Creature preview | the creature's model + a slow idle turntable | preview shown **silhouetted / desaturated**, still identifiable |
+| Creature preview | a 2D silhouette chip in the creature's palette, no canvas and no turntable (§3.2) | the chip is **desaturated**, still identifiable |
 | Name | `CREATURE_DEFS[id].name` | same |
 | Description | `CREATURE_DEFS[id].description` (original IP, init brief §1.2) | same |
 | Statistics | the record's base max health, base move-speed modifier, and per-stat modifiers (`R-15.8`) | shown (a locked creature may be inspected) |
 | Starting ability | `startingAbilityId` → its `name` + `description` (`04` §3) | shown |
-| Passive | `passiveId` → name + description | shown |
+| Passive | `passiveTraitId` → name + description; a null id shows the §2.4 label `Passive — not in this phase` and no description | shown |
 | Ultimate | `ultimateId` → name + description | shown |
-| Unlock status + requirement | `UNLOCK_DEFS` (`05` §10.6): `starter` / `bossDefeat guardian_rootbeast` / `stageCompletion classic` | shown verbatim as the requirement text (R-15.7) |
+| Unlock status + requirement | `UNLOCK_DEFS` (`05` §10.1, §10.6): `starter` / `bossDefeat guardian_rootbeast` / `stageCompletion classic`; the line shown is the record's `requirementText` | shown verbatim as the requirement text (R-15.7) |
 
-The collection is **read-only**: it displays; it does not select or launch a run. Its only actions are Back → `MainMenu` and a per-card "View" that expands the full stat/ability panel in place. Locked cards show the requirement but have no Select control at all (not a disabled one) — the selection control lives only in `CharacterSelect` (§5).
+The collection renders exactly the three creatures of R-15.7, one card each, from `CREATURE_DEFS` (content) and the profile's `ownedCreatureIds` (the port, §4.6). The collection is **read-only**: it displays; it does not select or launch a run. Its only actions are Back → `MainMenu` and a per-card "View" that expands the full stat/ability panel in place. Locked cards show the requirement but have no Select control at all (not a disabled one) — the selection control lives only in `CharacterSelect` (§5).
 
 ### 4.3 `UpgradeLaboratory` (N5)
 
-The permanent-upgrade lab, driven by `META_UPGRADE_DEFS` (`10-modules.md` §3.1 R16). MVP ships exactly the five upgrades of `R-15.5` (`vitality`, `power`, `agility`, `precision`, `recovery`). `Fortune` and `Magnetism` are post-MVP (`R-15.5`, `01` Deferred item 5) and are **not shown**.
+The permanent-upgrade lab, driven by `META_UPGRADE_DEFS` (`10-modules.md` §3.1 R16; shape `05` §9.1) and the profile's durable `metaLevels` and `essenceBalance` (the port, §4.6). MVP ships exactly the five upgrades of `R-15.5` (`vitality`, `power`, `agility`, `precision`, `recovery`). `Fortune` and `Magnetism` are post-MVP (`R-15.5`, `01` Deferred item 5) and are **not shown**.
 
 Layout: one row per upgrade, each row showing name, icon, current level `L`, next-level effect delta, next-level cost, and a Purchase button.
 
@@ -338,12 +338,12 @@ Layout: one row per upgrade, each row showing name, icon, current level `L`, nex
 | Purchasable | below max level and balance ≥ cost | **enabled** | cost + effect delta |
 | `MAX_LEVEL` | `level >= META_UPGRADE_LEVEL_MAX` (R-15.5) | **disabled** | "Max level" |
 | `INSUFFICIENT_ESSENCE` | balance < `cost(level)` (`R-15.11` context) | **disabled** | "Insufficient Essence — need N" |
-| Effect capped *(orthogonal to the three)* | the level is buyable but this stat's meta contribution would exceed `META_STAT_MULT_CAP` (R-15.9) | **enabled** | "Effect capped" badge (`05-progression-meta.md` `§Deferred` `Q-5.F` default) |
+| Effect capped *(orthogonal to the three)* | the level is buyable but the **next** level would carry the stat's summed effect past the clamp of R-15.9 (the sum, not a product; R-15.13) | **enabled** | "Effect capped" badge, and the effective (clamped) delta shown for that level (`05-progression-meta.md` §9.5, `§Deferred` `Q-5.F` default) |
 | Locked | *(no prerequisites exist in MVP — `05` §9.4)* | never occurs | — |
 
-No prerequisites exist between the five upgrades in MVP (`05` §9.4), so there is no locked state. A purchase is **hub-only** (`R-18.15`): the Purchases button refuses to appear mid-run because the laboratory screen is unreachable from `Run`. On a valid purchase `services/save/meta` deducts the cost, increments the level, persists once (`R-18.8`), and the row re-renders from the new durable state. `MetaUpgradePurchased` is a **declared lane-D catalogue event** (`02` §8.2; emitted by the L3 `SaveService` on commit completion, carrying **no `tick`** — `02` §8.1.1), so the UI may subscribe to it to re-render the row on commit. It reads the new level and balance from the durable state, never from the event's own payload, which is a commit notification rather than a source of truth for display (`02` §8.1.1).
+The row shows the level as `L / META_UPGRADE_LEVEL_MAX` read from the durable level, never from the request (`05` §9.4). A refused purchase (maxed, insufficient, or a failed write) leaves the row unchanged and shows the refusal as text. No prerequisites exist between the five upgrades in MVP (`05` §9.4), so there is no locked state. A purchase is **hub-only** (`R-18.15`): the laboratory screen is unreachable from `Run`, and the app's port refuses `purchaseUpgrade` while a run is live (§4.6), so the guard does not rest on unreachability alone. On a valid purchase `services/save/meta` deducts the cost, increments the level, persists once (`R-18.8`), and the row re-renders from the new durable state. `MetaUpgradePurchased` is a **declared lane-D catalogue event** (`02` §8.2; emitted by the L3 `SaveService` on commit completion, carrying **no `tick`** — `02` §8.1.1), so the UI may subscribe to it to re-render the row on commit. It reads the new level and balance from the durable state, never from the event's own payload, which is a commit notification rather than a source of truth for display (`02` §8.1.1).
 
-The laboratory reflects the **anti-trivialization cap** honestly: it shows "Effect capped" and still allows buying past the binding level (`R-15.9`; the cap is applied later in `recomputeDerivedStats`, `05` §5.3), rather than pretending the purchase is blocked.
+The laboratory reflects the **anti-trivialization cap** honestly: it shows "Effect capped" and still allows buying past the binding level (`R-15.9`; the clamp runs once at run start in `metaStatsFromLevels`, `05` §9.5), rather than pretending the purchase is blocked.
 
 ### 4.4 `Statistics` (N6)
 
@@ -361,11 +361,21 @@ Renders exactly the persisted set of `R-15.1` / `05` §11.1, and nothing else (n
 | Best run score | `bestRunScore` |
 | Total Essence earned | `totalEssenceEarned` |
 
+The nine rows are the whole screen: the local rank and the per-character record (`12` D8) are not shown (`DECISIONS.md` D-304). `totalPlaytimeS` and `bestSurvivalTimeS` format as `hh:mm:ss`; the integer counters show as integers; a fresh profile shows every row as zero (`00:00:00` for the two times). The values come from the port's `StatisticsReadModel` (§4.6), which carries the durable `StatisticsDoc` fields and no more.
+
 This screen has no "clear statistics" control: nothing in the rulebook grants one and adding it would be scope creep (`AGENTS.md` §5).
 
 ### 4.5 `SettingsHub` (N7) and `SettingsOverlay` (N11)
 
 A single settings component rendered in two hosts (full-screen in the hub, modal over `PauseMenu`), backed by one settings store (§11). Closing either returns to its opener (§2.3). The full setting list is §11; nothing here mutates a run except a subset that is explicitly run-start-only (§11.4).
+
+### 4.6 The hub meta port (P3)
+
+The three meta screens read durable state through the one `HubPort` (`core/contracts/hub-port`, `10` §11); they hold no `services` import (IR-5) and read content records (`META_UPGRADE_DEFS`, `CREATURE_DEFS`, `UNLOCK_DEFS`) directly. P3 adds to the port, additively (`DECISIONS.md` D-305):
+
+- `ProfileReadModel` gains `metaLevels` (the D2 `levels` record, `MetaUpgradeId` keys) and `statistics` (a `StatisticsReadModel` with the nine D4 fields of §4.4, the two derived counters included). `essenceBalance` and `ownedCreatureIds` are already there.
+- `HubPort` gains `purchaseUpgrade(id: MetaUpgradeId): Promise<PurchaseOutcome>`, where `PurchaseOutcome` is `{ ok: true } | { ok: false, reason: 'MAX_LEVEL' | 'INSUFFICIENT_ESSENCE' | 'RUN_LIVE' | 'WRITE_FAILED' }`. `app/hub` implements it over `SaveService.purchase`, and refuses with `RUN_LIVE` while a run exists (`R-18.15`). The screen re-reads `readProfile()` after the call and draws the durable level (`05` §9.4); the outcome only selects the message.
+- Each screen's view-model is built by a pure function of `(profile read model, content records)` in its own `ui/hub` subfolder, so the screens test headless.
 
 ---
 
@@ -377,7 +387,7 @@ A single settings component rendered in two hosts (full-screen in the hub, modal
 
 | Panel | Field | Source | Notes |
 |---|---|---|---|
-| Left (preview) | **model preview** | the creature's GLB, hub-scoped canvas | slow idle turntable; the run canvas is not involved (§3.2) |
+| Left (preview) | **preview chip** | a 2D silhouette chip from the creature's palette (§3.2) | still; no canvas, no turntable |
 | Left | visual identity | model, silhouette, materials, animation (`R-15.8`) | distinct silhouettes are a design pillar (init brief §1.3) |
 | Header | **name** | `CREATURE_DEFS[id].name` | original IP |
 | Header | **description** | `CREATURE_DEFS[id].description` | original IP (init brief §1.2) |
@@ -385,7 +395,7 @@ A single settings component rendered in two hosts (full-screen in the hub, modal
 | Right | **starting ability** | `startingAbilityId` → name, element, description (occupies active slot 1, `R-5.1`) | labelled "Starting ability" |
 | Right | **passive** | `passiveTraitId` → name + description; when it is null (`R-15.8`'s amendment, `11` §5.1) the row shows the §2.4 label and no description | labelled "Passive"; a null passive reads **`Passive — not in this phase`** |
 | Right | **ultimate** | `ultimateId` → name + description + its cooldown (`R-5.15`) | labelled "Ultimate" |
-| Right | **unlock status** | `UNLOCK_DEFS` (R-15.7, `05` §10.6) | unlocked → "Unlocked"; locked → requirement text |
+| Right | **unlock status** | `UNLOCK_DEFS` (R-15.7, `05` §10.6) | unlocked → "Unlocked"; locked → the record's `requirementText` |
 | Footer | **selection action** | "Select" button | enabled iff unlocked (§5.4) |
 
 Angle values (none are shown on this screen) would follow `R-2.1` (degrees only in UI text); the only angle shown anywhere in the UI is the mouse-sensitivity note in settings (§11).
@@ -394,7 +404,7 @@ Angle values (none are shown on this screen) would follow `R-2.1` (degrees only 
 
 A locked creature is fully **inspectable** — name, description, stats, and all three abilities are shown — because the collection/select screens are how the player learns what they are working toward (init brief §9). The differences, and only these:
 
-- the preview is desaturated/silhouetted;
+- the preview chip is desaturated;
 - a single **locked banner** shows the unlock requirement verbatim from `UNLOCK_DEFS` (e.g. `bossDefeat guardian_rootbeast` → "Defeat the Rootbeast Guardian", `stageCompletion classic` → "Complete a Classic run");
 - the **Select** button is **disabled** and labelled with the requirement, never hidden-but-clickable;
 - keyboard/mouse can still move focus to it and read the panel (no trap).
@@ -1070,7 +1080,7 @@ The rule, applied everywhere status or category is shown: **every colour cue has
 
 | Toggle | Effect | Rule |
 |---|---|---|
-| **Reduced motion** | disables screen shake entirely (`R-4.5`); halves the boss-intro duration (`R-12.9`), which the run reads at construction (`R-14.11`); the boss framing follows (`R-4.6`); makes UI reveals/title-cards fade instead of slide/spring; disables the character-select turntable spin | `R-14.11` |
+| **Reduced motion** | disables screen shake entirely (`R-4.5`); halves the boss-intro duration (`R-12.9`), which the run reads at construction (`R-14.11`); the boss framing follows (`R-4.6`); makes UI reveals/title-cards fade instead of slide/spring; no turntable exists (§3.2), so there is nothing to stop | `R-14.11` |
 | **Screen shake** | a direct on/off that also sets the rotation part of `reduceMotion` (`R-4.5`) | `R-4.5` |
 | **Damage numbers** | hides the world-space numbers (owned by `09`), leaving only the HP bar motion | §9.2 |
 | **UI scale** | `0.8`–`1.5` (§11.1) — scales HUD, menus and card text | this doc |
@@ -1083,7 +1093,7 @@ With `reduceMotion` on:
 - the run-results reveal (§8.4) shows final values directly — no counting, no cards flying in;
 - toasts and the region-entry title card cross-fade in place (§9.3);
 - the level-up overlay opens/closes by fade, with no card-flip; this also covers the queued-reopen path (§7.6);
-- the character-select turntable does not auto-rotate.
+- the creature preview is a still chip and never animates (§3.2).
 
 The **sim-side** half of `reduceMotion` (the boss-intro duration handed to the sim) is read at run construction and is not live mid-run (`R-14.11`, §11.3) — the control's helper text says so.
 
