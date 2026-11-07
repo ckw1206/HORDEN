@@ -1,0 +1,71 @@
+/**
+ * Hub store (`08` §2.2, §5.3, §5.4). Rules: R-15.7 (unlock gating), R-1.3, R-11.5. The store
+ * is the enforcement point: an action with a precondition refuses and changes nothing.
+ */
+import { describe, expect, it } from "vitest";
+import type { ProfileReadModel } from "@/core/contracts";
+import { BACK_TARGET, createHubStore } from "@/ui/store/hub-store";
+
+const PROFILE: ProfileReadModel = {
+  essenceBalance: 5,
+  ownedCreatureIds: ["emberling"],
+  bestRunScore: 0,
+};
+
+function atCharacterSelect() {
+  const store = createHubStore({ difficulty: "Normal", defaultCreatureId: "emberling" });
+  store.getState().play();
+  store.getState().bootResolved(PROFILE);
+  store.getState().openCharacterSelect();
+  return store;
+}
+
+describe("hub store", () => {
+  it("starts on Start and only Play leaves it", () => {
+    const store = createHubStore({ difficulty: "Normal", defaultCreatureId: "emberling" });
+    store.getState().back();
+    store.getState().openCharacterSelect();
+    store.getState().bootResolved(PROFILE);
+    expect(store.getState().screen).toBe("start");
+    store.getState().play();
+    expect(store.getState().screen).toBe("boot");
+  });
+
+  it("refuses a locked creature and an unchosen mode, and builds the setup otherwise", () => {
+    const store = atCharacterSelect();
+    store.getState().highlight("aquafin");
+    expect(store.getState().selectCreature()).toBe(false);
+    expect(store.getState().screen).toBe("characterSelect");
+    store.getState().highlight("emberling");
+    expect(store.getState().selectCreature()).toBe(true);
+    expect(store.getState().beginRun()).toBeNull();
+    expect(store.getState().screen).toBe("modeRegionSelect");
+    store.getState().chooseMode("survival");
+    store.getState().chooseDifficulty("Easy");
+    expect(store.getState().beginRun()).toEqual({
+      mode: "survival",
+      creatureId: "emberling",
+      difficulty: "Easy",
+    });
+    expect(store.getState().screen).toBe("run");
+  });
+
+  it("seeds the difficulty and leaves a run only through returnToMainMenu", () => {
+    const store = createHubStore({ difficulty: "Hard", defaultCreatureId: "emberling" });
+    expect(store.getState().difficulty).toBe("Hard");
+    store.getState().returnToMainMenu(PROFILE);
+    expect(store.getState().screen).toBe("start");
+  });
+
+  it("names a back target for every screen that has one, and none for the roots", () => {
+    expect(BACK_TARGET).toEqual({
+      start: null,
+      boot: "start",
+      mainMenu: null,
+      characterSelect: "mainMenu",
+      modeRegionSelect: "characterSelect",
+      settings: "mainMenu",
+      run: null,
+    });
+  });
+});
