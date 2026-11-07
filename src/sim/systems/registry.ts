@@ -133,6 +133,9 @@ export function validateRegistry(defs: readonly SystemDef[]): void {
   }
 }
 
+/** The one system exempt from the live-phase freeze (see `run`). */
+const LATCHED_PHASE_ONLY_ID = "RewardSystem";
+
 /**
  * A validated, ordered registry: `02` §5.6's scheduler half. `defs` is frozen in
  * ascending order so the sequence any consumer reads is already total; `run`
@@ -162,9 +165,11 @@ export function createSystemRegistry(defs: readonly SystemDef[]): SystemRegistry
         // session (a level-up opening `LEVEL_UP`), and every later system whose
         // mask no longer includes the new phase is frozen from that point
         // (`07` §8.4, R-19.11), not one tick late.
+        // `RewardSystem` is the exception: it settles deaths that already happened
+        // this tick (R-5.14 step 4, R-9.3), so it runs on the latched phase alone.
         if (
           maskIncludes(def.phaseMask, phase) &&
-          maskIncludes(def.phaseMask, sim.world.run.phase)
+          (def.id === LATCHED_PHASE_ONLY_ID || maskIncludes(def.phaseMask, sim.world.run.phase))
         ) {
           def.run(sim, input);
         }

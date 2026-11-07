@@ -235,6 +235,7 @@
   - A round start whose drawn event cannot take effect (`canStart`, the imp with no room: buffer full or `R-11.14` cap) redraws once from `STREAM_EVENT` with that event excluded, then runs no event, so no banner is emitted for nothing. This amends D-40: at the cap the imp event no longer starts.
   - Star Fall's shard orbs use `xpRegionIndex` (`R-9.1`, `D-17`); Survival's stage region index 0 reads as region 1. `xpRegionIndex` moved to `sim/progression` so round code can read it.
   - `ROUND_CHOICE_EVERY_N_ROUNDS` is declared in `content/balance` and read by the round loop through `roundChoiceDue` (`R-19.9`).
+- **Correction (2026-11-07, decided by coordinator under owner delegation 2026-11-07):** the redraw above made a second `STREAM_EVENT` draw, against `R-19.5` ("exactly one draw"). A round start now makes one draw: the previous event is removed when more than one event is eligible (`R-19.5`), then any event whose `canStart` is false is taken out of the draw set, and if nothing is left no draw is made and no event runs. See D-181.
 - **Consequences:** tests in `tests/unit/round/` and `tests/unit/round-choice/skip-essence.test.ts` fail if any of these is reverted. The default cadence value is 1, so a run's choices are unchanged.
 - **Reversal:** each item is one self-contained edit named above.
 
@@ -346,11 +347,7 @@
 - **Decision:** `REGISTRY.run` ran each system against the phase latched at tick start, so on the tick that opened a choice `StageSystem` and `RoundSystem` still ran once, against `07` §8.4 and `R-19.11`. A system now runs only if its mask includes both the latched phase and the live `world.run.phase`. A tick that begins in `LEVEL_UP` and returns to `RUN_ACTIVE` still does not run the gameplay systems on that tick, so resume timing is unchanged.
 - **Consequences:** the opening tick runs fewer systems, so replay hashes of runs that open a choice move (re-recorded by the integration owner).
 - **Reversal:** drop the live-phase term.
-
-- **Decision:** the director's cap and pool guards read the live count plus the requests it has already queued this tick, and `spawn_fleeing_enemy` does not queue the imp at the `R-11.14` cap.
-- **Why:** both were real overshoots of `MAX_ENEMIES_ALIVE` that P1.5 made reachable. The round burst (`R-11.24`) funds several spawns in one tick, and the director read a count taken before any of them was drained; the event imp bypassed the guard altogether. A live run reached 251 enemies against a cap of 250.
-- **Consequences:** the cap now holds exactly in a live run. At the cap the imp event runs with nothing to catch, which its effect already allowed for (`R-19.7`). `spawn-cap-reachable.test.ts` pins the director half.
-- **Reversal:** drop the added terms in `stepSpawnDirector` and `spendGuaranteedElite`, and the guard in the imp effect.
+- **Correction (2026-11-07, decided by coordinator under owner delegation 2026-11-07):** the live-phase term froze `RewardSystem` (1400) on the tick `LevelUpSystem` (1150) opened `LEVEL_UP`, so an enemy that entered `DYING` that tick was finalised 24 ticks later by `CleanupSystem` with no reward, against `R-5.14` step 4 and `R-9.3`. `RewardSystem` is now exempt and runs on the latched phase alone; it only settles deaths already made this tick. `StageSystem`, `RoundSystem` and every other gameplay system keep the freeze. See D-181.
 
 ## D-80 — `World.spawnRequests` and `World.enemyAi` fold at R-16.5 step 2b, after `budget`
 
@@ -504,3 +501,19 @@
 - **Why:** (1) the publisher belongs to another task and the world must be buildable and testable now; optional fields that match the names the publisher will carry make a `RenderSnapshot` a `WorldFrame` with no cast. (3) the rulebook wins over the dispatch's "halved" wording, since `R-4.6` and `R-12.9` together say framing is skipped and the duration is halved. (4) a conservative sweep cannot put the eye in a box.
 - **Consequences:** the publisher adds the six names above with these types; `09` §5.4 and §5.5 lose their "not built" notes.
 - **Reversal:** rename a field in `types.ts` and its one reader in `create-world.ts`; switch the framing to hold under `reduceMotion` in `bossFramingActive`.
+
+## D-180 — The director's cap and pool guards count queued spawn requests
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** the director's cap and pool guards read the live count plus the requests it has already queued this tick, and `spawn_fleeing_enemy` does not queue the imp at the `R-11.14` cap.
+- **Why:** both were real overshoots of `MAX_ENEMIES_ALIVE` that P1.5 made reachable. The round burst (`R-11.24`) funds several spawns in one tick, and the director read a count taken before any of them was drained; the event imp bypassed the guard altogether. A live run reached 251 enemies against a cap of 250.
+- **Consequences:** the cap now holds exactly in a live run. At the cap the imp event runs with nothing to catch, which its effect already allowed for (`R-19.7`). `spawn-cap-reachable.test.ts` pins the director half.
+- **Reversal:** drop the added terms in `stepSpawnDirector` and `spendGuaranteedElite`, and the guard in the imp effect.
+
+## D-181 — Fix round 2: reward on the opening tick, one event draw, one XP definition
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** (1) the registry's live-phase freeze exempts `RewardSystem` by id (correction on D-75). (2) The event draw takes a `canStart` filter and makes one draw (correction on D-51). (3) `XP_PER_TIER` is derived from `TIER_VALUES`, the content rows, so `R-9.1`'s XP column has one definition. (4) `04` lists Broodroot as an on-hit draining shield (D-72), not a periodic summon.
+- **Why:** each removes a contradiction with the rulebook or with `AGENTS.md` §1.
+- **Consequences:** replay hashes of runs that open a choice with a death in flight move; the owner re-records goldens.
+- **Reversal:** each item is independent.

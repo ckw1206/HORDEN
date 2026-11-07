@@ -160,8 +160,8 @@ function emitOffered(
  *   `applyUpgrade` on a state built from the run's **persistent** core
  *   (`appliedCounts`, `appliedSelections`, `modifiers`, `nextModifierId`), so
  *   two applications accumulate and the idempotence guard survives the tick.
- * - `skip` (`R-9.10`) is the declared no-op of this milestone: the Essence award
- *   is a later milestone, and the level is still consumed by the FSM's `LU_EXIT`.
+ * - `skip` (`R-9.10`) grants `SKIP_ESSENCE`; the level is consumed by the FSM's
+ *   `LU_EXIT`.
  * - `discard` (`R-9.13`) clears the queue and returns the sub-FSM to idle.
  *
  * An unresolvable def id is a no-op, not a fabricated effect (`AGENTS.md` §4: the
