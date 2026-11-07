@@ -9,12 +9,12 @@
  * the hit flash is written into the drawn colour rather than a second pass
  * (`09` §7.3).
  *
- * **Why raw WebGL2 and not `three`.** No renderer library is a project dependency
- * at M2 (`package.json` has no `three`), and `15` §11.3.2 forbids the harness
- * needing a `13` §7 budget. M0's canvas host already draws with the raw
- * `WebGL2RenderingContext` for the same reason, so this follows the existing path
- * rather than pulling a renderer forward. The harness is deleted at M6
- * (`15` §11.3.5), which is when the real renderer arrives.
+ * **Why raw WebGL2 and not `three`.** The harness draws with the raw
+ * `WebGL2RenderingContext`, as M0's canvas host does, and shares nothing with the
+ * run renderer in `render/scene`, which uses three.js (D-18). `15` §11.3.2 forbids
+ * the harness needing a `13` §7 budget, so it keeps its own small path rather than
+ * the run renderer's scene, pools and budgets. The harness is deleted with the rest
+ * of `render/harness` (`15` §11.3.5).
  */
 
 import type { LabFrame } from "./lab-frame";

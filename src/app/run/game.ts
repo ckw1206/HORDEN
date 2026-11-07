@@ -10,6 +10,7 @@
 import { createRunUiStore, mountRunUi, type RunUiHandle, type RunUiStore } from "@/ui";
 import { mountPauseNotice, type PauseNotice } from "./pause-notice";
 import { createRunDriver, type RunDriverDeps } from "./run-driver";
+import { showStartFailure } from "./start-failure";
 
 /** The browser seams a {@link Game} is built from. */
 export type GameDeps = RunDriverDeps;
@@ -23,7 +24,9 @@ export interface Game {
 /**
  * Build the game in `root`. `root` is sized by the page; the host fills it, the renderer's
  * canvas fills the host and the run UI overlays both. Throws if the content fails
- * validation or the renderer cannot start, leaving `root` as it was.
+ * validation or the renderer cannot start, leaving `root` as it was. A later Retry that cannot
+ * build its run tears the game down and shows the same failure message the first start would
+ * (`./start-failure`), rather than leaving an empty page.
  */
 export function createGame(root: HTMLElement, deps: GameDeps): Game {
   const doc = root.ownerDocument;
@@ -35,7 +38,15 @@ export function createGame(root: HTMLElement, deps: GameDeps): Game {
   root.appendChild(host);
 
   const store: RunUiStore = createRunUiStore();
-  const driver = createRunDriver(host, store, deps);
+  let torndown = false;
+  let failureMessage: HTMLElement | null = null;
+  const driver = createRunDriver(host, store, {
+    ...deps,
+    onRestartFailure: (error) => {
+      teardown();
+      failureMessage = showStartFailure(root, error);
+    },
+  });
   const ui: RunUiHandle = mountRunUi(root, store, driver.bridge);
   const notice: PauseNotice = mountPauseNotice(root, () => {
     driver.bridge.resume();
@@ -49,6 +60,10 @@ export function createGame(root: HTMLElement, deps: GameDeps): Game {
   doc.addEventListener("visibilitychange", onVisibility);
 
   function teardown(): void {
+    if (torndown) return;
+    torndown = true;
+    failureMessage?.remove();
+    failureMessage = null;
     doc.removeEventListener("visibilitychange", onVisibility);
     unsubscribe();
     driver.dispose();

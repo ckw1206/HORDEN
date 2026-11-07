@@ -975,7 +975,7 @@ A row is evidence only when its **named artifact exists on disk**, and no gate m
 - The pinned headless build reports `browser.version()` = **`156.0.8078.4`** (build directory `chromium_headless_shell-1248`).
 - Headless Chromium reports **WebGL 2.0** with the SwiftShader renderer string quoted in §15.2 — i.e. §15.3's counter gate has a working context to read from.
 
-**Where evidence is written.** The M0 and M8 specs write to `artifacts/browser/`; the M2 feel-harness and M7 renderer specs write to `test-results/evidence/M<n>/`. All of these are gitignored build outputs. Committed lab JSON evidence lives in `tests/fixtures/evidence/`.
+**Where evidence is written.** The M0, M8 and P1 specs write to `artifacts/browser/`; the M2 feel-harness and M7 renderer specs write to `test-results/evidence/M<n>/`. All of these are gitignored build outputs. Committed lab JSON evidence lives in `tests/fixtures/evidence/`.
 
 ---
 

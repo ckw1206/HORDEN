@@ -15,6 +15,7 @@ import { publishRenderSnapshot } from "@/sim/snapshot";
 import { LANE_BY_ENEMY_TIER, STORE_LANES } from "@/sim/snapshot/mesh-kind-lanes";
 import { startBossEncounter, type BossStore } from "@/sim/boss";
 import type { TransformStore } from "@/sim/combat";
+import { releaseEntity } from "@/sim/systems/cleanup-system";
 import { BOSS_DEFS } from "@/content/bosses";
 import { MESH_KIND } from "@/core/contracts";
 import type { EnemyTier } from "@/core/content-enums";
@@ -87,6 +88,33 @@ describe("RenderSnapshot.player is the sim's player (02 §9.1)", () => {
   });
 });
 
+describe("RenderSnapshot.player after the player's slot is recycled (R-7.6, R-16.7)", () => {
+  it("R-16.7: an enemy recycled into the player's slot is not published as the player", () => {
+    const h = run();
+    h.step(30, held(0));
+    const world = h.sim.world;
+    const player = world.handles.handleAt(1);
+    const before = publishRenderSnapshot(h.sim, 0).player;
+    expect(before.handle, "control: the live player is published").toBe(player);
+
+    // The player despawns through the real free path, and the next allocation
+    // recycles slot 1 (new generation) for an entity that is not the player.
+    expect(releaseEntity(h.sim, player)).toBe(true);
+    const recycled = world.handles.alloc();
+    expect(recycled >>> 0, "the new entity did not take the player's slot").toBe(1);
+    expect(recycled).not.toBe(player);
+    (world.stores.byName.get("Transform") as TransformStore).place(1, { x: 77, z: 88 }, 1.5);
+
+    const after = publishRenderSnapshot(h.sim, 0).player;
+    expect(after.handle, "the recycled entity's handle was published as the player").not.toBe(
+      recycled,
+    );
+    expect(after.x, "the recycled entity's x was published as the player").not.toBe(77);
+    expect(after.z, "the recycled entity's z was published as the player").not.toBe(88);
+    expect(after.rotY).not.toBe(1.5);
+  });
+});
+
 describe("every published entity kind carries its mesh-kind lane (09 §3.1)", () => {
   it("lanes the player, enemies, projectiles and orbs of a live run by kind", () => {
     const h = run();
@@ -140,21 +168,22 @@ describe("every published entity kind carries its mesh-kind lane (09 §3.1)", ()
 
   it("maps every enemy tier and store kind to the expected lane", () => {
     const expected: Record<EnemyTier, number> = {
-      basic: 1,
-      fast: 1,
-      tank: 1,
-      ranged: 1,
-      explosive: 1,
-      elite: 2,
-      miniboss: 3,
-      guardian: 3,
-      finalboss: 3,
+      basic: MESH_KIND.ENEMY_BASIC,
+      fast: MESH_KIND.ENEMY_BASIC,
+      tank: MESH_KIND.ENEMY_BASIC,
+      ranged: MESH_KIND.ENEMY_BASIC,
+      explosive: MESH_KIND.ENEMY_BASIC,
+      elite: MESH_KIND.ENEMY_ELITE,
+      miniboss: MESH_KIND.BOSS,
+      guardian: MESH_KIND.BOSS,
+      finalboss: MESH_KIND.BOSS,
     };
     expect(LANE_BY_ENEMY_TIER).toEqual(expected);
     expect(STORE_LANES.map((entry) => [entry.store, entry.lane])).toEqual([
-      ["Player", 4],
-      ["Boss", 3],
+      ["Player", MESH_KIND.PLAYER],
+      ["Boss", MESH_KIND.BOSS],
     ]);
+    // The lane values themselves are the wire contract the renderer draws by.
     expect(MESH_KIND).toEqual({
       UNSPECIFIED_OR_PROJECTILE: 0,
       ENEMY_BASIC: 1,

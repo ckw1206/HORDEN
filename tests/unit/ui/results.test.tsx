@@ -66,17 +66,37 @@ describe("headline and rows (08 §8.4 step 1)", () => {
     const survival: RunResultSummary = {
       ...summary,
       mode: "survival",
-      totalKills: 0,
-      essenceEarned: 0,
+      totalKills: 12,
+      essenceEarned: 5,
     };
     const rows = Object.fromEntries(buildResultsView(survival).rows.map((r) => [r.id, r.value]));
     expect(rows).toEqual({
       mode: "Survival",
       "run-time": "02:05",
       level: "7",
-      kills: "0",
-      essence: "0",
+      kills: "12",
+      essence: "5",
     });
+  });
+
+  it("prints a real kill count, zero included, and never a negative one (08 §8.4)", () => {
+    const killsOf = (totalKills: number): string | undefined =>
+      buildResultsView({ ...summary, totalKills }).rows.find((row) => row.id === "kills")?.value;
+    expect(killsOf(143)).toBe("143");
+    expect(killsOf(0)).toBe("0");
+    for (const negative of [-1, -50, Number.NEGATIVE_INFINITY]) {
+      expect(killsOf(negative), `totalKills ${negative}`).toBe("—");
+    }
+    const html = plain(
+      renderToString(
+        <ResultsScreenView
+          view={buildResultsView({ ...summary, totalKills: -1 })}
+          actions={createResultsActions(fakeBridge())}
+        />,
+      ),
+    );
+    expect(html).not.toContain(">-1<");
+    expect(html).toContain(">—<");
   });
 });
 

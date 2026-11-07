@@ -54,16 +54,24 @@ interface FakeInput extends InputService {
   phases: string[];
 }
 
-function createHarness() {
+function createHarness(options: { reportRestartFailure?: boolean } = {}) {
   const scheduler = createScheduler();
   const renderers: Array<RunRenderer & { draws: RenderSnapshot[]; disposed: boolean }> = [];
   const inputs: FakeInput[] = [];
   const sims: Sim[] = [];
+  /** Every callback ever handed to `requestFrame`, in order. */
+  const requested: Array<(nowMs: number) => void> = [];
+  let failNextRenderer: Error | null = null;
   const seeds = [0xc1a5_51c0, 0x1234_5678, 0x0bad_f00d];
   let seedIndex = 0;
 
   const deps: RunDriverDeps = {
     createRenderer: () => {
+      if (failNextRenderer !== null) {
+        const error = failNextRenderer;
+        failNextRenderer = null;
+        throw error;
+      }
       const draws: RenderSnapshot[] = [];
       const renderer = {
         canvas: {} as HTMLCanvasElement,
@@ -118,12 +126,21 @@ function createHarness() {
       sims.push(sim);
       return sim;
     },
-    requestFrame: (callback) => scheduler.request(callback),
+    requestFrame: (callback) => {
+      requested.push(callback);
+      return scheduler.request(callback);
+    },
     cancelFrame: (token) => scheduler.cancel(token),
   };
 
   const store = createRunUiStore();
-  const driver = createRunDriver({ focus: vi.fn() } as unknown as HTMLElement, store, deps);
+  const restartFailures: unknown[] = [];
+  const driver = createRunDriver({ focus: vi.fn() } as unknown as HTMLElement, store, {
+    ...deps,
+    ...(options.reportRestartFailure
+      ? { onRestartFailure: (error: unknown) => void restartFailures.push(error) }
+      : {}),
+  });
   let clock = 0;
   /** Advance `frames` rendered frames of real time. */
   const run = (frames: number): void => {
@@ -132,7 +149,20 @@ function createHarness() {
       scheduler.flush(clock);
     }
   };
-  return { driver, store, scheduler, renderers, inputs, sims, run };
+  return {
+    driver,
+    store,
+    scheduler,
+    renderers,
+    inputs,
+    sims,
+    run,
+    requested,
+    restartFailures,
+    failNextRenderer(error: Error): void {
+      failNextRenderer = error;
+    },
+  };
 }
 
 describe("RunDriver — the frame loop", () => {
@@ -202,6 +232,24 @@ describe("RunDriver — the frame loop", () => {
   });
 });
 
+describe("RunDriver — hot path (AGENTS.md §4: no allocation per frame)", () => {
+  it("hands requestFrame one callback per run, the same one every frame", () => {
+    const h = createHarness();
+    h.driver.start();
+    h.run(40);
+    const first = h.requested.slice();
+    expect(first.length).toBeGreaterThanOrEqual(41);
+    expect(new Set(first).size).toBe(1);
+
+    h.driver.bridge.restartRun();
+    h.run(40);
+    // The second run has its own callback, bound once to that run.
+    expect(new Set(h.requested).size).toBe(2);
+    expect(new Set(h.requested.slice(first.length)).size).toBe(1);
+    h.driver.dispose();
+  });
+});
+
 describe("RunDriver — pause (R-14.5, R-14.9)", () => {
   it("a pointer-lock exit reported by the input service pauses the run", () => {
     const h = createHarness();
@@ -260,6 +308,22 @@ describe("RunDriver — results and Retry (R-1.11, R-1.2)", () => {
     h.driver.dispose();
   });
 
+  it("never lets a store update show RUN_RESULTS without the result (one atomic update)", () => {
+    const h = createHarness();
+    h.driver.start();
+    const seen: Array<{ phase: string | null; hasResult: boolean }> = [];
+    h.store.subscribe((state) => {
+      seen.push({ phase: state.projection?.phase ?? null, hasResult: state.result !== null });
+    });
+    endRun(h);
+    const onResults = seen.filter((state) => state.phase === "RUN_RESULTS");
+    expect(onResults.length).toBeGreaterThan(0);
+    expect(onResults.every((state) => state.hasResult)).toBe(true);
+    // The control: updates before the end did publish, so the filter above is not vacuous.
+    expect(seen.some((state) => state.phase === "RUN_ACTIVE")).toBe(true);
+    h.driver.dispose();
+  });
+
   it("restart disposes the old run first and builds a new run with a new seed", () => {
     const h = createHarness();
     h.driver.start();
@@ -314,6 +378,47 @@ describe("RunDriver — results and Retry (R-1.11, R-1.2)", () => {
   });
 });
 
+describe("RunDriver — a level-up pick reaches the sim (R-9.8, R-10.11)", () => {
+  it("opens an offer, applies exactly the picked card, clears the offer and resumes the run", () => {
+    const h = createHarness();
+    h.driver.start();
+    const sim = h.sims[0]!;
+    // Stand still until the first offer is published to the store.
+    for (let i = 0; i < 20_000 && h.store.getState().projection?.choice === undefined; i += 1) {
+      h.run(1);
+    }
+    const offer = h.store.getState().projection?.choice;
+    expect(offer, "the first level-up offer reached the store").toBeDefined();
+    const picked = offer!.candidates[0]!.upgradeDefId;
+    const levelAtOffer = h.store.getState().projection!.level;
+    const timerAtOffer = sim.world.run.runTimeS;
+
+    // The control: the offer is open, nothing is applied yet, and the run is frozen.
+    expect(
+      sim.world.progression.appliedCounts.find((entry) => entry.id === picked),
+    ).toBeUndefined();
+    h.run(30);
+    expect(sim.world.run.runTimeS).toBe(timerAtOffer);
+
+    h.driver.bridge.selectUpgrade(picked);
+    h.run(30);
+
+    expect(sim.world.progression.appliedCounts.find((entry) => entry.id === picked)?.count).toBe(1);
+    // Only the picked card was applied.
+    for (const other of offer!.candidates.slice(1)) {
+      expect(
+        sim.world.progression.appliedCounts.find((entry) => entry.id === other.upgradeDefId),
+      ).toBeUndefined();
+    }
+    const after = h.store.getState().projection!;
+    expect(after.phase).toBe("RUN_ACTIVE");
+    expect(after.choice).toBeUndefined();
+    expect(after.level).toBe(levelAtOffer);
+    expect(sim.world.run.runTimeS).toBeGreaterThan(timerAtOffer);
+    h.driver.dispose();
+  });
+});
+
 describe("RunDriver — lifecycle", () => {
   it("starting twice leaves exactly one live run (a repeated mount)", () => {
     const h = createHarness();
@@ -334,6 +439,33 @@ describe("RunDriver — lifecycle", () => {
     expect(h.scheduler.pendingCount).toBe(0);
     h.driver.start();
     expect(h.renderers).toHaveLength(1);
+  });
+
+  it("a Retry whose renderer cannot be built is reported through onRestartFailure, not thrown", () => {
+    const h = createHarness({ reportRestartFailure: true });
+    h.driver.start();
+    h.driver.bridge.abandonRun();
+    h.run(90);
+    const failure = new Error("WebGL context lost");
+    h.failNextRenderer(failure);
+
+    expect(() => h.driver.bridge.restartRun()).not.toThrow();
+
+    expect(h.restartFailures).toEqual([failure]);
+    // The old run is gone and nothing is left stepping.
+    expect(h.renderers[0]!.disposed).toBe(true);
+    expect(h.scheduler.pendingCount).toBe(0);
+  });
+
+  it("without onRestartFailure a failing Retry propagates, and the first start always throws", () => {
+    const h = createHarness();
+    const failure = new Error("WebGL is unavailable");
+    h.failNextRenderer(failure);
+    expect(() => h.driver.start()).toThrow(failure);
+
+    h.driver.start();
+    h.failNextRenderer(failure);
+    expect(() => h.driver.bridge.restartRun()).toThrow(failure);
   });
 
   it("an input service that fails to build releases the renderer it was given", () => {

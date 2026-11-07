@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { SessionPhase } from "@/core/content-enums";
+import { DEFAULT_CAMERA_PITCH_RAD } from "@/core/contracts";
 import { INPUT_BUTTON } from "@/core/input";
 import { createInputService, type InputService } from "@/services/input";
 import {
@@ -383,7 +384,19 @@ describe("aim (R-4.2, R-14.7, `09` §5.3)", () => {
     r.mouse(100_000, 0);
     expect(r.svc.sampleFrame().aimYaw).toBeGreaterThan(Math.PI * 2);
     r.mouse(0, 100);
-    expect(r.svc.sampleFrame().aimPitch).toBeCloseTo(100 * LOOK_RAD_PER_PIXEL, 12);
+    expect(r.svc.sampleFrame().aimPitch).toBeCloseTo(
+      DEFAULT_CAMERA_PITCH_RAD + 100 * LOOK_RAD_PER_PIXEL,
+      12,
+    );
+  });
+
+  it("the first sampled frame carries the contract's default pitch, which lies inside the R-4.2 clamp", () => {
+    const r = makeRig();
+    r.live();
+    expect(r.svc.sampleFrame().aimPitch).toBe(DEFAULT_CAMERA_PITCH_RAD);
+    expect(DEFAULT_CAMERA_PITCH_RAD).toBeGreaterThan(0);
+    expect(DEFAULT_CAMERA_PITCH_RAD).toBeGreaterThan(CAM_PITCH_MIN_RAD);
+    expect(DEFAULT_CAMERA_PITCH_RAD).toBeLessThan(CAM_PITCH_MAX_RAD);
   });
 
   it("negative deltas turn the other way", async () => {
@@ -391,7 +404,7 @@ describe("aim (R-4.2, R-14.7, `09` §5.3)", () => {
     r.mouse(-40, -10);
     const f = r.svc.sampleFrame();
     expect(f.aimYaw).toBeCloseTo(-40 * LOOK_RAD_PER_PIXEL, 12);
-    expect(f.aimPitch).toBeCloseTo(-10 * LOOK_RAD_PER_PIXEL, 12);
+    expect(f.aimPitch).toBeCloseTo(DEFAULT_CAMERA_PITCH_RAD - 10 * LOOK_RAD_PER_PIXEL, 12);
   });
 
   it("pitch clamps to the R-4.2 range in both directions", async () => {
@@ -448,7 +461,7 @@ describe("aim (R-4.2, R-14.7, `09` §5.3)", () => {
     r.mouse(500, 500);
     const f = r.svc.sampleFrame();
     expect(f.aimYaw).toBe(0);
-    expect(f.aimPitch).toBe(0);
+    expect(f.aimPitch).toBe(DEFAULT_CAMERA_PITCH_RAD);
   });
 
   it("aim persists across pause and resume (the accumulator is not reset by a phase change)", async () => {

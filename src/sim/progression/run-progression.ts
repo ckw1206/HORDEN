@@ -23,6 +23,7 @@
  * allocates no objects.
  */
 
+import type { EnemyTier } from "@/core/content-enums";
 import type { ChoiceCandidate, GameEvent } from "@/core/events";
 import type { StatModifier } from "@/sim/combat";
 import { PLAYER_LEVEL_CAP, XP_ORB_VALUE_TO_ESSENCE } from "./constants";
@@ -177,6 +178,41 @@ export interface RunProgression {
    */
   playerVelX: number;
   playerVelZ: number;
+  /**
+   * `R-9.1` — enemy kills this run per tier, counted on the reward path when a
+   * kill's rewards are granted (`recordKill`). All nine tiers are present and
+   * zero-filled, so a read never meets a missing key. Reset by construction: a
+   * new run builds a new row. Feeds `RunResult.killsByTier`; no sim decision
+   * reads it.
+   */
+  killsByTier: Record<EnemyTier, number>;
+  /** `R-12.13` — bosses defeated this run (`recordBossDefeated`); feeds `RunResult.bossesDefeated`. */
+  bossesDefeated: number;
+}
+
+/** A zero-filled `R-9.1` per-tier tally: every tier present, none counted. */
+function createKillTally(): Record<EnemyTier, number> {
+  return {
+    basic: 0,
+    fast: 0,
+    tank: 0,
+    ranged: 0,
+    explosive: 0,
+    elite: 0,
+    miniboss: 0,
+    guardian: 0,
+    finalboss: 0,
+  };
+}
+
+/** `R-9.1` — count one kill of `tier` on the run. Allocates nothing. */
+export function recordKill(run: RunProgression, tier: EnemyTier): void {
+  run.killsByTier[tier] += 1;
+}
+
+/** `R-12.13` — count one boss defeat on the run. Allocates nothing. */
+export function recordBossDefeated(run: RunProgression): void {
+  run.bossesDefeated += 1;
 }
 
 /** A fresh run's progression state (`05` §1.1: level 1, nothing banked). */
@@ -204,6 +240,8 @@ export function createRunProgression(): RunProgression {
     playerZ: 0,
     playerVelX: 0,
     playerVelZ: 0,
+    killsByTier: createKillTally(),
+    bossesDefeated: 0,
   };
 }
 

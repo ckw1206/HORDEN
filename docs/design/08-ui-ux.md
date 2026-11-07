@@ -616,7 +616,7 @@ Every field of init brief §12.5 plus the run-result payload:
 | Run time / survival time | `runTimeS`, `survivalSeconds` | `survivalSeconds` is the Survival-mode metric (`R-1.13`) |
 | Player level | `playerLevel` | |
 | Regions cleared | `regionsCleared` | |
-| Kills | `totalKills`, with the by-tier breakdown `killsByTier` | breakdown shown as a small table |
+| Kills | `totalKills`, with the by-tier breakdown `killsByTier` | breakdown shown as a small table. A `totalKills` below 0 is not a count and renders as "—", never as a number |
 | Bosses defeated | `bossesDefeated` (the guardian counts as a boss kill; the unlock it grants is `R-15.7`) | |
 | Damage dealt / taken | `damageDealt`, `damageTaken` | |
 | Score | `score` (`R-1.13` `score` formula) | Classic vs Survival scores are not compared (they use different formulas, `R-1.13`) |

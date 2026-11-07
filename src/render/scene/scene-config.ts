@@ -10,6 +10,7 @@
  */
 
 import { MAX_PROJECTILES_ALIVE, POOL_ENEMY_CAPACITY } from "@/content/balance";
+import { DEFAULT_CAMERA_PITCH_RAD } from "@/core/contracts";
 
 /** Degrees to radians. */
 export const DEG_TO_RAD = Math.PI / 180;
@@ -34,11 +35,10 @@ export const CAMERA_CONFIG = {
   /** `R-4.2` `CAM_PITCH_MAX_RAD`: the upper pitch clamp, +65°. */
   pitchMaxRad: 65 * DEG_TO_RAD,
   /**
-   * Presentation choice (no rule ID): the pitch held until the first `InputFrame`
-   * arrives. `R-4.2` fixes only the clamp. 30° keeps the horizon and the ground
-   * crowd in view (`09` §8.3 readability).
+   * The pitch held until the first `InputFrame` arrives: the contract value
+   * `services/input` also starts from (`core/contracts/camera`, `09` §5.3).
    */
-  defaultPitchRad: 30 * DEG_TO_RAD,
+  defaultPitchRad: DEFAULT_CAMERA_PITCH_RAD,
   /**
    * Presentation choice (no rule ID): the near plane, metres. A tenth of
    * `CAM_MIN_DISTANCE_M` (`R-4.3`) so nothing the rig can place is nearer.
@@ -53,7 +53,7 @@ export const CAMERA_CONFIG = {
 
 /**
  * `13` §7.5 `PERF_RENDER_DISTANCE_M`, High tier, metres: rows farther than this from
- * the camera pivot are not drawn (they are still simulated). The tier is fixed at
+ * the player's snapshot position are not drawn (they are still simulated). The tier is fixed at
  * High until a tier selector exists.
  */
 export const RENDER_DISTANCE_M = 120;

@@ -231,18 +231,17 @@ function fillActiveRow(row: ActiveRow, instance: AbilityInstance): void {
 
 /** `R-12.2`/`R-12.3` — the lowest-slot bound boss, if any. */
 function fillBoss(store: BossStore | undefined, out: UiProjection, scratch: Scratch): void {
-  if (store !== undefined && store.size > 0) {
-    for (const index of store.slots()) {
-      const entry = store.entryAt(index);
-      if (entry === undefined) continue;
-      const boss = scratch.boss;
-      boss.handle = entry.handle as EntityHandle;
-      boss.phase = entry.encounter.fsm.phaseIndex; // R-12.3
-      boss.hp = entry.encounter.fsm.health; // R-7.1
-      boss.hpMax = entry.encounter.fsm.maxHealth; // R-12.11
-      out.boss = boss;
-      return;
-    }
+  // `lowestEntry` is the first of the store's ascending-slot entries and
+  // allocates nothing, so a publish with a bound boss creates no iterator.
+  const entry = store?.lowestEntry();
+  if (entry !== undefined) {
+    const boss = scratch.boss;
+    boss.handle = entry.handle as EntityHandle;
+    boss.phase = entry.encounter.fsm.phaseIndex; // R-12.3
+    boss.hp = entry.encounter.fsm.health; // R-7.1
+    boss.hpMax = entry.encounter.fsm.maxHealth; // R-12.11
+    out.boss = boss;
+    return;
   }
   delete out.boss;
 }

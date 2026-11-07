@@ -33,8 +33,8 @@ Strict downward-only dependencies (charter §2.3). A module may import **only** 
 
 ```
 L6  app          composition root (Vite entry, providers, routing, the one place layers meet)   → all
-L5  ui           React + Zustand view-model: menus, HUD, overlays (built: debug overlay)                                      → L4,L3,L1,L0
-L4  render       three.js adapters (interim: raw WebGL2), VFX, camera, audio playback                         → L3,L2(read-only),L1,L0
+L5  ui           React + Zustand view-model: HUD, level-up overlay, results screen (built); debug overlay (dev-only)         → L4,L3,L1,L0
+L4  render       three.js run renderer (`render/scene`), camera rig, VFX, audio playback (VFX, audio not built)  → L3,L2(read-only),L1,L0
 L3  services     save, asset loading, input capture, audio bus, clock, sim driver              → L1,L0
 L2  sim          engine: ecs, systems, rules, spawn, combat, progression, ai, boss, stage      → L1,L0
 L1  content      data definitions + schemas + validation, balance tables                       → L0
@@ -140,7 +140,7 @@ Tests live outside `src/` except co-located unit tests; layout is `14-testing.md
 | Planned module | Layer | Built when |
 |---|---|---|
 | `ui/store`, `ui/sim-bridge`, `ui/hud`, `ui/overlays`, `ui/hub` (React + Zustand) | L5 | first-playable milestone |
-| `render/camera`, `render/actors`, `render/effects` on three.js | L4 | first-playable milestone |
+| `render/scene` (run renderer, camera rig, actor instancing), `render/effects` on three.js | L4 | first-playable milestone (`render/effects`: when presentation needs it) |
 | `services/input`, `services/settings` | L3 | first-playable milestone |
 | `services/audio`, `services/assets` | L3 | when presentation needs them |
 | `sim/physics` (injected Rapier, `R-2.9`) | L2 | when a milestone needs physics |
