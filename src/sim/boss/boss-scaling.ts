@@ -9,8 +9,8 @@
  *
  * **What that means arithmetically.** Trash scales linearly in `D`; a boss's
  * health scales in `D` only half as fast, so the multiplier is
- * `1 + BOSS_HEALTH_SCALE_COEF × (D - 1)`. Damage takes the plain `D` scalar.
- * `06` §8.2 restates the intent: *"bosses scale more slowly than trash"*.
+ * `1 + BOSS_HEALTH_SCALE_COEF × (D - 1)`, and damage takes its own coefficient
+ * (`BOSS_DAMAGE_SCALE_COEF`, `DECISIONS.md` D-93). `06` §8.2 restates the intent: *"bosses scale more slowly than trash"*.
  *
  * **`D` is not owned here.** `R-11.5` defines it and `sim/spawn/difficulty` owns
  * it (`06` §12's traceability row; `06` §13 is explicit that this document
@@ -20,7 +20,7 @@
  * and not a fifth difficulty implementation.
  */
 
-import { BOSS_HEALTH_SCALE_COEF } from "@/content/bosses";
+import { BOSS_DAMAGE_SCALE_COEF, BOSS_HEALTH_SCALE_COEF } from "@/content/bosses";
 
 /**
  * `R-12.11` — the boss health multiplier for a difficulty scalar `D`.
@@ -34,12 +34,21 @@ export function bossHealthMult(d: number): number {
 }
 
 /**
- * `R-12.11` — the boss damage multiplier for a difficulty scalar `D`. Damage
- * takes `D` itself: only *health* gets the `BOSS_HEALTH_SCALE_COEF` slowdown, and
- * `R-12.11` says so by scoping that coefficient to `"boss health only"`.
+ * `R-12.11` (amended, `DECISIONS.md` D-93) — the boss damage multiplier for a
+ * difficulty scalar `D`: `1 + BOSS_DAMAGE_SCALE_COEF × (D - 1)`. At `D = 1` it is
+ * exactly `1`; a coefficient of `1` would reproduce the earlier bare-`D` factor.
  */
 export function bossDamageMult(d: number): number {
-  return d;
+  return damageMultWith(d, BOSS_DAMAGE_SCALE_COEF);
+}
+
+/**
+ * The damage multiplier for an explicit coefficient, `1 + coef × (D - 1)`. Exposed
+ * so a test can show that a coefficient of `1` reproduces the bare-`D` factor the
+ * amendment replaced.
+ */
+export function damageMultWith(d: number, coef: number): number {
+  return 1 + coef * (d - 1);
 }
 
 /** A boss's scaled stats, as applied at spawn (`R-12.11`). */

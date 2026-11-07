@@ -526,6 +526,38 @@
 - **Consequences:** a whole-run victory is not yet reachable in a driven run (T3, T12 gate); this change drives the portal and the victory call directly.
 - **Reversal:** (1) remove the call; (2) use `regionClearAwards`; (3) key the unlock on the boss id once the run records it.
 
+## D-130 — A boss's base ground speed is authored per record; it stops at its melee reach
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** `BossDef` gains `moveSpeedMps`, the base speed in m/s that `R-12.7`'s `ENRAGE_SPEED_MULT` multiplies (`guardian_rootbeast` 3.2, `finalboss_rootheart` 3.6; the player's base is `PLAYER_MAX_SPEED_MPS`). The boss walks straight at the player (no pathfinding, `R-11.4`) while it is `ACTIVE` and not in a move's windup or active window, and stops at the smallest `maxRangeM` among the current phase's moves. The boss position is the `Transform` row, which the `R-16.5` fold already hashes.
+- **Why:** `R-12.7` gives a speed multiplier and no base speed, so the multiplier had nothing to act on and bosses never moved. Authoring the base on the record keeps the number in content (`AGENTS.md` §1) and adds no rulebook constant; deriving the stop distance from the moves means no second distance exists to drift from the move brackets.
+- **Consequences:** the two numbers are playtest-tunable by editing one record each. Walking during `recovery` is allowed; windup and active commit the boss in place.
+- **Reversal:** edit or remove the field; with no walk the boss is static again.
+
+## D-131 — Boss adds are spawn requests on a ring around the boss; the ledger follows the enemy count
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** a phase-entry burst, a summon move and a `bossRift` emission append `count` requests of the record's `addsEnemyDefId` (a mechanic's `emitEnemyDefId` wins) to the world's `SpawnRequestBuffer`, on a ring of `BOSS_ADD_RING_M` (a move uses its own `spread`) around the boss, at the boss's `D`. `BossStartSystem` drains them through the one drain path, so an add is an ordinary enemy. Phase 1's `onEnter` effects run when the intro ends (it is entered by the intro, not a crossing). Slam hazards raised by a phase entry or a move are placed at the player's position (`placement: at_player`). A slam eruption enqueues Fire damage to the player inside the radius, `SLAM_ZONE_DAMAGE` times the `R-12.11` factor. The boss's living-add ledger is capped each tick at the number of non-boss enemies alive, so it falls as the player kills adds instead of ratcheting shut at `BOSS_SUMMON_CAP`.
+- **Why:** `R-12.8` fixes counts and intervals and `R-12.12` the cap, but no placement and no way to know which enemies are a boss's. A ring with a fixed compass table needs no trigonometry or draw (`R-16.3`). The enemy-count bound is the one honest upper bound the tree can compute: adds alive cannot exceed enemies alive.
+- **Consequences:** `BOSS_ADD_RING_M` is a content constant with no rule ID; a Survival run's boss occupies one `Enemy` row, so `R-11.14`'s count is read net of bosses by the boss system and the spawn-cap test subtracts them. A rift or summon on a record that does not host the matching mechanic is skipped (`finalboss_rootheart`'s phase-2 and phase-3 `slamZone` hooks name a mechanic its record lacks).
+- **Reversal:** each piece independently: the ring constant, the ledger bound, or the phase-1 entry effects.
+
+## D-132 — Survival's periodic boss starts from the cadence mirror; the boss count is outside the enemy cap
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** in Survival, `BossStartSystem` starts the due boss when `world.budget.nextSurvivalBossAtS` (the hashed mirror `StageSystem` writes as the cadence advances) moves past the last value it acted on. The boss is the cycle entry the cadence consumed, `D` is `D(t)` at the second it was due (`R-12.11`), and it is placed and started by the same path as a Classic gate boss. `R-11.14`'s tests count non-boss enemies: a live boss holds an `Enemy` row and is subtracted.
+- **Why:** the cadence advanced its timer and spawned nothing. The mirror is the only boss-due signal that is hashed and visible at the start system's order; reading it keeps a replay of one seed reproducing every start. The owner call recorded in `sim/spawn/spawn-drain` ("honour the flag, or accept the boss inside the count") is taken as: the boss is outside the cap, as `R-11.14`'s qualifier says, and the consumers net it out.
+- **Consequences:** the start lags the cadence by one tick. `SURVIVAL_BOSS_ENRAGE_AFTER_S` (`R-12.7`'s Survival clock) is still not read by the FSM; that is open in `docs/STATUS.md`.
+- **Reversal:** remove the Survival branch of `BossStartSystem`; Survival has no boss again.
+
+## D-133 — A ramp names the direction it rises toward
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** `PlatformDef` gains `riseAxis`, one of `"+x"`, `"-x"`, `"+z"`, `"-z"`: the ramp is at `minY` on the opposite edge and at `maxY` on that one. It is required on a ramp and absent on a flat platform; the region validator holds both (`R-2.5`). `ElevationVolume` carries the same optional field, `sampleGroundHeight` interpolates toward it, and the movement system's surface view copies it. All nine authored ramps name the direction of the platform they climb to. A volume without the field (a hand-built fixture) keeps the earlier behaviour: rise along the longer XZ axis toward its maximum face, a tie going to X.
+- **Why:** `07` §3.2 and §4.1 fix ramps as AABBs with a linear slope but name no direction, and the longer-axis guess is wrong for the square ramps and for the ramps that rise toward -X or -Z, so enemies on them were placed at the wrong height. An explicit field removes the guess.
+- **Consequences:** `src/sim/world/sweep.ts` (the player's solids) can read `riseAxis` from the same `ElevationVolume` for integration; this change does not edit it. `07` §2.4's `PlatformDef` listing should gain the field when the doc is next amended.
+- **Reversal:** remove the field and the validator check; ramps fall back to the longer-axis rule.
+
 ## D-140 — Creature records: unlock ids, reference move speed, run-setup gate
 
 - **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).

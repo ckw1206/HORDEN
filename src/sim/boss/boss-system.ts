@@ -26,7 +26,7 @@
  */
 
 import { STREAM_SIM } from "@/core/rng";
-import type { EntityHandle } from "@/core/ecs";
+import { idx, type EntityHandle } from "@/core/ecs";
 import type { Sim } from "../bootstrap";
 import { bankEssence, progressionFor, recordBossDefeated, recordKill } from "../progression";
 import { phaseMask, type SystemDef, type SessionPhaseMask } from "./../systems/system-def";
@@ -35,8 +35,12 @@ import {
   type ArenaMechanicDef,
   type ArenaMechanicKind,
   type BossDef,
+  type BossMoveDef,
 } from "@/content/bosses";
-import { createBossFsmState, stepBoss, type BossWorldView } from "./boss-fsm";
+import { createBossFsmState, phaseAt, stepBoss, type BossWorldView } from "./boss-fsm";
+import { realiseAdds, resolveEruption, transformViewOf } from "./boss-effects";
+import { stepBossMovement, type BossTransformView } from "./boss-movement";
+import { enemiesAlive } from "../spawn";
 import { BossStore } from "./boss-store";
 // Locally imported (not only re-exported) because this file uses these names in
 // its own signatures; a bare `export type {...} from` does not bind them here.
@@ -138,6 +142,7 @@ export function worldEnemiesAliveFor(): number {
 export function raiseSummonBurst(
   encounter: BossEncounter,
   burstOnEnter: number | undefined,
+  worldAlive: number = worldEnemiesAliveFor(),
 ): SummonResolution | null {
   if (burstOnEnter === undefined) return null;
 
@@ -150,7 +155,7 @@ export function raiseSummonBurst(
   const resolution = resolveSummon(
     { requested, enemyDefId: null },
     encounter.summons.livingAdds,
-    worldEnemiesAliveFor(),
+    worldAlive,
   );
 
   if (resolution.granted > 0) {
@@ -313,6 +318,7 @@ export function startBossEncounter(
     arena: createArenaState(),
     rewards: createBossRewardState(),
     playerHandle,
+    difficulty: d,
     summons: { livingAdds: 0, burstsGranted: 0, totalGranted: 0 },
   };
   bossStoreFor(world).bind(bossHandle, encounter);
@@ -395,36 +401,58 @@ export function stepBossEncounters(sim: Sim, dtTicks: number): void {
   // the store's own array: an encounter that despawns this tick must not shift
   // the iteration under us, and the store must not be mutated while we walk it.
   const claimed = claimsOf(store);
+  const transform = transformViewOf(sim);
+  const playerX = sim.world.progression.playerX;
+  const playerZ = sim.world.progression.playerZ;
+  // Enemy rows include the bosses themselves; the adds' ceiling is everything else.
+  const nonBossAlive = Math.max(0, enemiesAlive(sim.world) - store.size);
+  // A world with no `Enemy` store has no count to reconcile against (a bare test
+  // world); the ledger then stands on its own.
+  const haveEnemyCount = sim.world.stores.byName.has("Enemy");
 
   for (let i = 0; i < claimed.length; i += 1) {
     const encounter = claimed[i]!;
+    const bossHandle = claimedHandles[i]!;
     const { def, fsm } = encounter;
 
-    // The view is rebuilt per tick from live world state.
-    const view = bossWorldViewFor(sim, true, 0, true);
+    // R-12.12: adds are ordinary enemies once drained, so the boss cannot have more
+    // of them alive than the world has non-boss enemies. This is what lets the
+    // ledger fall as the player kills adds, so the cap does not ratchet shut.
+    if (haveEnemyCount && encounter.summons.livingAdds > nonBossAlive) {
+      reapSummonLedger(encounter, encounter.summons.livingAdds - nonBossAlive);
+    }
+
+    // The view is rebuilt per tick from live world state. The distance is the real
+    // boss-to-player distance (06 §10.2 step 1): the scheduler's range brackets
+    // select a move by it.
+    const distance = distanceToPlayer(transform, bossHandle, playerX, playerZ);
+    const view = bossWorldViewFor(sim, true, distance, true);
 
     const before = fsm.phaseIndex;
     const result = stepBoss(fsm, view, dtTicks);
 
-    // R-12.5: the phase's `onEnter` effects run on the transition tick.
-    if (result.transitioned && result.newPhaseIndex !== before) {
-      const phase = def.phases[result.newPhaseIndex - 1];
-      if (phase !== undefined) {
-        if (phase.onEnterHazards !== undefined) {
-          raisePhaseHazards(encounter.arena, phase.onEnterHazards, 0, 0, mechanicFor(def));
-        }
-        // R-12.12 / R-12.5: the phase's add burst, beside its hazards. This is
-        // the production caller `resolveSummon` was missing — without it the
-        // authored `summonBurstOnEnter` on both bosses, and the validator that
-        // enforces it, had no runtime reader at all.
-        raiseSummonBurst(encounter, phase.summonBurstOnEnter);
-      }
+    // R-12.5: the phase's `onEnter` effects run on the transition tick. Phase 1 is
+    // entered by the intro ending, not by a crossing, so its effects run on that edge.
+    const introEnded = result.fromState === "INTRO" && result.toState === "ACTIVE";
+    if ((result.transitioned && result.newPhaseIndex !== before) || introEnded) {
+      runPhaseEnter(sim, encounter, bossHandle, fsm.phaseIndex, nonBossAlive, playerX, playerZ);
+    }
+
+    // R-12.7: the boss walks toward the player while it is not committed to a move.
+    if (transform !== undefined) {
+      stepBossMovement(transform, idx(bossHandle), def, fsm, playerX, playerZ, dtTicks);
     }
 
     // 06 §10.2: the scheduler runs inside ACTIVE. The draw comes from
     // `STREAM_SIM` — `R-16.4`'s stream, one consumer class per stream (R-16.2).
     if (fsm.state === "ACTIVE") {
+      const movePhaseBefore = fsm.movePhase;
       stepMoveScheduler(fsm, view, def, sim.world.rng[STREAM_SIM], dtTicks);
+      // R-12.8 / R-12.12: a move's hazard and summon pack are raised on its active
+      // frame, i.e. the tick its wind-up gives way to the active window.
+      if (movePhaseBefore !== "active" && fsm.movePhase === "active") {
+        runMoveEffects(sim, encounter, bossHandle, nonBossAlive, playerX, playerZ);
+      }
     }
 
     // R-5.14 / R-12.13: the reward step, once, on the death tick.
@@ -444,14 +472,112 @@ export function stepBossEncounters(sim: Sim, dtTicks: number): void {
 
     // R-12.8: arena mechanics tick with the system (06 §9.6).
     if (fsm.state === "ACTIVE") {
-      stepArena(encounter.arena, dtTicks);
+      const arena = stepArena(encounter.arena, dtTicks);
+      for (let h = 0; h < arena.erupted.length; h += 1) {
+        resolveEruption(sim, bossHandle, encounter, arena.erupted[h]!, playerX, playerZ);
+      }
+      if (arena.riftEmission !== null) {
+        const emission = arena.riftEmission;
+        const granted = raiseSummonBurst(encounter, emission.count, nonBossAlive);
+        if (granted !== null) {
+          realiseAdds(
+            sim,
+            bossHandle,
+            encounter,
+            granted.granted,
+            emission.enemyDefId ?? def.addsEnemyDefId,
+          );
+        }
+      }
     }
 
     // A resolved despawn is the encounter's end: it is unbound from the store, so
     // the state leaves the R-16.5 fold in the same tick the sim stops stepping it.
     // `take` is generation-checked, so a freed slot's stale index cannot unbind a
     // different, live encounter.
-    if (result.despawnNow) store.take(claimedHandles[i]!);
+    if (result.despawnNow) store.take(bossHandle);
+  }
+}
+
+/**
+ * `R-12.5` / `R-12.12` — a phase's `onEnter` effects: its hazards (at the player's
+ * position) and its add burst, beside each other so the arena is armed and the
+ * phase's pressure is present from its first tick.
+ */
+function runPhaseEnter(
+  sim: Sim,
+  encounter: BossEncounter,
+  bossHandle: EntityHandle,
+  phaseIndex: number,
+  worldAlive: number,
+  playerX: number,
+  playerZ: number,
+): void {
+  const { def } = encounter;
+  const phase = phaseAt(def, phaseIndex);
+  if (phase === undefined) return;
+  if (phase.onEnterHazards !== undefined) {
+    raisePhaseHazards(encounter.arena, phase.onEnterHazards, playerX, playerZ, mechanicFor(def));
+  }
+  const burst = raiseSummonBurst(encounter, phase.summonBurstOnEnter, worldAlive);
+  if (burst !== null) {
+    realiseAdds(sim, bossHandle, encounter, burst.granted, def.addsEnemyDefId);
+  }
+}
+
+/** The boss-to-player distance in metres, or `0` when the boss has no position. */
+function distanceToPlayer(
+  transform: BossTransformView | undefined,
+  bossHandle: EntityHandle,
+  playerX: number,
+  playerZ: number,
+): number {
+  if (transform === undefined || !transform.xzOf(idx(bossHandle), distanceScratch)) return 0;
+  const dx = playerX - distanceScratch.x;
+  const dz = playerZ - distanceScratch.z;
+  return Math.sqrt(dx * dx + dz * dz);
+}
+
+/** Reused position scratch; fully rewritten before every read. */
+const distanceScratch = { x: 0, z: 0 };
+
+/**
+ * `R-12.8` / `R-12.12` — raise the hazard and the summon pack the move that just
+ * went active declares. A hazard whose mechanic the record does not host is skipped,
+ * exactly as a phase-entry hazard is (`raisePhaseHazards`).
+ */
+function runMoveEffects(
+  sim: Sim,
+  encounter: BossEncounter,
+  bossHandle: EntityHandle,
+  worldAlive: number,
+  playerX: number,
+  playerZ: number,
+): void {
+  const { def, fsm } = encounter;
+  const phase = phaseAt(def, fsm.phaseIndex);
+  if (phase === undefined) return;
+  let move: BossMoveDef | undefined;
+  for (let i = 0; i < phase.moves.length; i += 1) {
+    if (phase.moves[i]!.id === fsm.currentMoveId) move = phase.moves[i];
+  }
+  if (move === undefined) return;
+
+  if (move.spawnsHazard !== undefined) {
+    raisePhaseHazards(encounter.arena, [move.spawnsHazard], playerX, playerZ, mechanicFor(def));
+  }
+  if (move.summons !== undefined) {
+    const granted = raiseSummonBurst(encounter, move.summons.count, worldAlive);
+    if (granted !== null) {
+      realiseAdds(
+        sim,
+        bossHandle,
+        encounter,
+        granted.granted,
+        def.addsEnemyDefId,
+        move.summons.spread,
+      );
+    }
   }
 }
 

@@ -122,8 +122,23 @@ export const BOSS_DAMAGE_CAP_PER_HIT = 0;
 export const BOSS_HEALTH_SCALE_COEF = 0.5;
 
 /**
+ * `R-12.11` (amended, `DECISIONS.md` D-93) — the boss damage-scaling coefficient.
+ * Boss damage is multiplied by `1 + BOSS_DAMAGE_SCALE_COEF × (D − 1)`, the same
+ * slope `R-11.6` gives every other enemy's damage.
+ */
+export const BOSS_DAMAGE_SCALE_COEF = 0.35;
+
+/**
  * `R-12.12` — the maximum living adds a boss may summon. Per-phase budgets in
  * `summonBudgetPerPhase` never exceed it, and summons are additionally bounded
  * by the global enemy cap (`R-11.14`).
  */
 export const BOSS_SUMMON_CAP = 12;
+
+/**
+ * The ring radius, in metres, on which a phase-entry burst and a `bossRift`
+ * emission place their adds around the boss (`R-12.5`, `R-12.8`). The rulebook
+ * gives no placement radius for either; a summon move authors its own `spread`
+ * (`DECISIONS.md` D-131).
+ */
+export const BOSS_ADD_RING_M = 4.0;

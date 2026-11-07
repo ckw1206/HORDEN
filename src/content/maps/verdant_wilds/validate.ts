@@ -275,6 +275,18 @@ export function validateRegion(source: RegionSource, issues: RegionContentIssue[
         message: `platform "${platform.id}" extends outside the region bounds ([${def.bounds.minX}..${def.bounds.maxX}] x [${def.bounds.minZ}..${def.bounds.maxZ}]) — 07 §3.2 requires every AABB within bounds, and a platform beyond the wall is geometry the player can never legally occupy.`,
       });
     }
+    // D-133 / 07 §3.2 — a ramp names the direction it rises toward; a flat platform
+    // names none, so the field cannot disagree with `isRamp`.
+    if (platform.isRamp !== (platform.riseAxis !== undefined)) {
+      issues.push({
+        file,
+        field: at(`elevation[${i}].riseAxis`),
+        ruleId: "R-2.5",
+        message: platform.isRamp
+          ? `ramp "${platform.id}" declares no riseAxis — sampleGroundHeight needs the direction the slope rises toward (+x, -x, +z or -z) and will not guess it from the footprint.`
+          : `platform "${platform.id}" is flat but declares riseAxis "${platform.riseAxis}" — only a ramp has a rise direction.`,
+      });
+    }
     if (!platform.enemyReachable) {
       issues.push({
         file,

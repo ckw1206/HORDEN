@@ -63,6 +63,12 @@ export interface BossEncounter {
   /** The player handle the encounter is fought by, once known. */
   readonly playerHandle: number;
   /**
+   * The `R-11.5` difficulty scalar `D` the encounter started at (`R-12.11`). Held so
+   * the boss's own damage and its adds scale from the one value; it is recoverable
+   * from the hashed `maxHealth`, so it needs no row of its own.
+   */
+  readonly difficulty: number;
+  /**
    * `R-12.12` — the adds this encounter has raised and not yet had reaped.
    *
    * This is the boss's **own** ledger, and it is the only count source that

@@ -96,6 +96,7 @@ import {
   isRunComplete,
   regionCompleteExit,
   regionIdAt,
+  shouldSpawnPortal,
   spawnPortal,
   stepStageClock,
   tickFinalGate,
@@ -680,7 +681,14 @@ export const StageSystem: SystemDef = {
         break;
       }
       case "GATE_ENCOUNTER": {
-        stepGateEncounter(sim, scratch, region);
+        // A gate that bears a portal (the Guardian's) opens it on the boss's death. The
+        // final gate bears none: its boss's death is the run's victory (`R-1.11(a)`),
+        // resolved by the same step that fired the gate.
+        if (shouldSpawnPortal(region.kind)) {
+          stepGateEncounter(sim, scratch, region);
+        } else {
+          stepFinalRegion(sim, scratch, region);
+        }
         break;
       }
       case "PORTAL_SPAWNED":

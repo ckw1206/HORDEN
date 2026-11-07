@@ -79,6 +79,13 @@ export interface Aabb extends Bounds {
 }
 
 /**
+ * The horizontal direction a ramp rises toward: `+x`, `-x`, `+z` or `-z`
+ * (`07` §3.2, `DECISIONS.md` D-133). The ramp is at `minY` on the opposite edge and
+ * at `maxY` on this one.
+ */
+export type RiseAxis = "+x" | "-x" | "+z" | "-z";
+
+/**
  * One walkable surface or ramp (`07` §2.4's `PlatformDef`, `R-2.5`).
  *
  * `R-2.5` fixes the elevation model: a platform is an axis-aligned box with a
@@ -98,6 +105,11 @@ export interface PlatformDef {
    * connected by at least one ramp, so no MVP surface is enemy-unreachable.
    */
   readonly isRamp: boolean;
+  /**
+   * The direction a ramp rises toward (D-133). Required on a ramp, absent on a
+   * flat platform; the validator holds both.
+   */
+  readonly riseAxis?: RiseAxis;
   /**
    * `07` §2.4 — whether enemies can reach this surface by walking.
    *
