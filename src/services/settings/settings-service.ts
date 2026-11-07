@@ -7,9 +7,12 @@
  * `invertY`, `uiScale` and whatever the bit cannot hold are session-only and never reach
  * the save service.
  *
- * `reduceMotion` is lossy by `08` §11.1's rule: on load `true` turns both `reducedMotion`
- * and `screenShake` on and `false` turns both off; on save the bit is `true` when either
- * is on. A write that leaves every persisted value as it was writes nothing.
+ * `reduceMotion` is the one persisted bit behind two toggles, and the mapping is lossy
+ * (`08` §11.1): the bit is `reducedMotion || !screenShake`, so it says "less motion" when
+ * reduced motion is on or screen shake is off. On load the bit sets `reducedMotion` and
+ * clears `screenShake` (`true`: reduced motion on, shake off; `false`: reduced motion off,
+ * shake on). Screen shake is on for a fresh session. A write that leaves every persisted
+ * value as it was writes nothing.
  */
 
 import type { SettingsModel } from "@/core/contracts";
@@ -54,7 +57,7 @@ const DEFAULT_MODEL: SettingsModel = {
   camSensitivity: 1.0,
   invertY: false,
   uiScale: 1,
-  screenShake: false,
+  screenShake: true,
   reducedMotion: false,
   difficulty: "Normal",
 };
@@ -77,7 +80,7 @@ function toDoc(model: SettingsModel): SettingsDoc {
   return {
     camSensitivity: model.camSensitivity,
     difficulty: toSaveDifficulty(model.difficulty),
-    reduceMotion: model.reducedMotion || model.screenShake,
+    reduceMotion: model.reducedMotion || !model.screenShake,
   };
 }
 
@@ -125,7 +128,7 @@ export function createSettingsService(deps: SettingsServiceDeps): SettingsServic
         camSensitivity: doc.camSensitivity,
         difficulty: fromSaveDifficulty(doc.difficulty),
         reducedMotion: doc.reduceMotion,
-        screenShake: doc.reduceMotion,
+        screenShake: !doc.reduceMotion,
       };
       persisted = toDoc(model);
       apply(model);

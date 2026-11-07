@@ -88,40 +88,59 @@ describe("settings service over the real save service", () => {
     });
   });
 
-  it("reduceMotion true on load turns both motion toggles on (`08` §11.1)", async () => {
+  it("reduceMotion true on load turns reduced motion on and screen shake off (`08` §11.1)", async () => {
     const on = await loaded(STORED);
     expect(on.model).toMatchObject({
       reducedMotion: true,
-      screenShake: true,
+      screenShake: false,
       difficulty: "Hard",
       camSensitivity: 2,
     });
     expect(on.input.setCamSensitivity).toHaveBeenLastCalledWith(2);
   });
 
-  it("reduceMotion false on load turns both off", async () => {
+  it("reduceMotion false on load turns reduced motion off and screen shake on", async () => {
     const off = await loaded({ ...STORED, reduceMotion: false });
-    expect(off.model).toMatchObject({ reducedMotion: false, screenShake: false });
+    expect(off.model).toMatchObject({ reducedMotion: false, screenShake: true });
   });
 
-  it("the saved bit is true when either toggle is on; a change that leaves it as it was writes nothing", async () => {
+  it("a fresh session has screen shake on and reduced motion off", async () => {
+    const { svc } = await loaded();
+    expect(svc.read()).toMatchObject({ screenShake: true, reducedMotion: false });
+  });
+
+  it("the saved bit is reducedMotion || !screenShake; a change that leaves it as it was writes nothing", async () => {
     const { svc, save } = await loaded();
-    svc.write({ screenShake: true });
+    svc.write({ screenShake: false }); // shake off: the bit turns true
     await svc.flush();
     expect(save.peekSettings()?.reduceMotion).toBe(true);
+    expect(spy.putsTo("settings")).toBe(1);
     spy.reset();
     svc.write({ reducedMotion: true }); // the bit is already true
     await svc.flush();
     await drainWriteQueue();
     expect(spy.putsTo("settings")).toBe(0);
-    svc.write({ screenShake: false }); // reducedMotion keeps it true
+    svc.write({ screenShake: true }); // reducedMotion keeps it true
     await svc.flush();
     await drainWriteQueue();
     expect(spy.putsTo("settings")).toBe(0);
-    svc.write({ reducedMotion: false }); // both off now
+    svc.write({ reducedMotion: false }); // shake on, reduced motion off: the bit turns false
     await svc.flush();
     expect(save.peekSettings()?.reduceMotion).toBe(false);
     expect(spy.putsTo("settings")).toBe(1);
+  });
+
+  it("the lossy bit round-trips: shake off reloads as reduced motion on, shake off", async () => {
+    const first = await loaded();
+    first.svc.write({ screenShake: false });
+    await first.svc.flush();
+    await drainWriteQueue();
+    const second = createSettingsService({
+      save: first.save,
+      input: inputSpy(),
+      onNotice: () => undefined,
+    });
+    expect(await second.load()).toMatchObject({ reducedMotion: true, screenShake: false });
   });
 
   it("a refused write surfaces C6 once for a coalesced burst (`08` §11.2)", async () => {

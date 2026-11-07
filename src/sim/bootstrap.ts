@@ -60,6 +60,7 @@ import { createRunProgression, type RunProgression } from "./progression/run-pro
 // `start-loadout-caller.ts` imports `World` as a **type only**, so this leaf edge
 // is genuinely acyclic rather than merely tolerated.
 import {
+  findCreatureLoadout,
   loadoutAbilitiesAreLoaded,
   publishStartingLoadout,
 } from "./progression/start-loadout-caller";
@@ -112,6 +113,12 @@ export interface RunConfig {
   readonly difficulty: "Easy" | "Normal" | "Hard";
   /** The creature the run starts as (R-15.8). */
   readonly creatureId: string;
+  /**
+   * The creature ids the profile owns (R-15.7). When supplied, a creature outside the list
+   * starts no loadout (the run is honestly idle) instead of borrowing another creature's
+   * kit. Absent means no profile gate, as in a headless run.
+   */
+  readonly ownedCreatureIds?: readonly string[];
   /** The run seed (u32) the RNG streams are seeded from (R-1.2, R-16.1). */
   readonly runSeed: number;
   /**
@@ -570,6 +577,9 @@ export function bootstrapSim(deps: SimDeps): World {
     input: emptyInputFrame(),
     progression: createRunProgression(),
     slots: null,
+    // R-10.6: the creature record's tags, or `["any"]` for an id with no record (a fixture).
+    creatureTags: findCreatureLoadout(config.creatureId)?.record.tags ?? ["any"],
+    reduceMotion: config.reduceMotion === true,
     contentVersion: content.contentVersion,
   };
 
@@ -647,7 +657,7 @@ export function bootstrapSim(deps: SimDeps): World {
   // creature records (or a validation at the point the creature id is chosen,
   // which is a UI/run-config concern above this layer) — not a throw in the
   // composition root that makes a headless world unbuildable.
-  publishStartingLoadout(world, config.creatureId);
+  publishStartingLoadout(world, config.creatureId, config.ownedCreatureIds);
 
   return world;
 }

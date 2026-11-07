@@ -4,15 +4,21 @@
  * port; a disabled row has no action at all (`08` §2.4).
  */
 
-import type { HubPort, RunDifficulty, SettingsModel, UiScale } from "@/core/contracts";
+import {
+  CAM_SENSITIVITY_RANGE,
+  type HubPort,
+  type RunDifficulty,
+  type SettingsModel,
+  type UiScale,
+} from "@/core/contracts";
 import type { SettingsStore } from "../store/settings-store";
 import { SETTINGS_STRINGS } from "./settings-strings";
 
 /** The port surface the panel touches: the settings read and write, nothing else. */
 export type SettingsPort = Pick<HubPort, "readSettings" | "writeSettings">;
 
-/** `R-4.2` — the `camSensitivity` range the slider offers. */
-export const CAM_SENSITIVITY_RANGE = { min: 0.1, max: 5.0, step: 0.1 } as const;
+// `R-4.2` — the range the slider offers is the contract's one definition.
+export { CAM_SENSITIVITY_RANGE };
 
 /** `08` §11.1 — the UI scale choices, in display order. */
 export const UI_SCALE_CHOICES: readonly UiScale[] = [0.8, 1, 1.25, 1.5];

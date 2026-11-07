@@ -4,6 +4,7 @@
  * (physical position), so WASD stays WASD on a non-QWERTY layout.
  */
 
+import { CAM_SENSITIVITY_RANGE } from "@/core/contracts";
 import { INPUT_BUTTON } from "@/core/input";
 
 /** Movement direction bits. They live above the `INPUT_BUTTON` bits so one mask holds every bound key. */
@@ -43,9 +44,9 @@ export const CAM_PITCH_MIN_RAD = (-35 * Math.PI) / 180;
 /** R-4.2: the upper pitch clamp, +65°, in radians. */
 export const CAM_PITCH_MAX_RAD = (65 * Math.PI) / 180;
 /** R-4.2: the `camSensitivity` range, lower bound. */
-export const CAM_SENSITIVITY_MIN = 0.1;
+export const CAM_SENSITIVITY_MIN = CAM_SENSITIVITY_RANGE.min;
 /** R-4.2: the `camSensitivity` range, upper bound. */
-export const CAM_SENSITIVITY_MAX = 5.0;
+export const CAM_SENSITIVITY_MAX = CAM_SENSITIVITY_RANGE.max;
 /** R-4.2: the `camSensitivity` default. */
 export const CAM_SENSITIVITY_DEFAULT = 1.0;
 

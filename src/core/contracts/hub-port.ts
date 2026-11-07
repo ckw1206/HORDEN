@@ -13,6 +13,12 @@ import type { RunMode } from "@/core/content-enums";
 /** `R-11.5` — the starting difficulty, as the run setup and the settings control name it. */
 export type RunDifficulty = "Easy" | "Normal" | "Hard";
 
+/**
+ * `R-4.2` — the `camSensitivity` range and the slider step. The one definition: the input
+ * service clamps to it and the settings panel offers it, so the two cannot drift.
+ */
+export const CAM_SENSITIVITY_RANGE = { min: 0.1, max: 5.0, step: 0.1 } as const;
+
 /** `08` §11.1 — the UI scale choices (`ui/theme` owns the default). */
 export type UiScale = 0.8 | 1 | 1.25 | 1.5;
 

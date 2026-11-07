@@ -175,6 +175,7 @@ export type {
   RunSummaryOutcome,
 } from "./run-result-summary";
 export type { RunUiBridge } from "./run-ui-bridge";
+export { CAM_SENSITIVITY_RANGE } from "./hub-port";
 export type {
   HubPort,
   ProfileReadModel,

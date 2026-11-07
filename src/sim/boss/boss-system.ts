@@ -360,26 +360,10 @@ export function bossWorldViewFor(
     triggerFired,
     distanceToPlayer,
     playerAlive,
-    reduceMotion: REDUCE_MOTION_FROM_WORLD,
+    reduceMotion: sim.world.reduceMotion,
     runTimeS: sim.world.run.runTimeS,
   };
 }
-
-/**
- * `R-4.6`'s `reduceMotion` input to the intro length, as `World` can supply it.
- *
- * **Known limitation, stated rather than hidden:** `World` (`02` §2.2) carries no
- * `reduceMotion` row, so there is nothing to read at tick time and this is
- * `false` — the intro runs its full `BOSS_INTRO_S` duration. The halving itself is
- * implemented and tested in `boss-fsm.introTicksFor`, and `06` §9.2's `INTRO` row
- * is honoured; only the *wiring of the flag* is missing, because adding a `World`
- * row is a `02` §2.2 amendment.
- *
- * This is a constant rather than an accessor taking an unused `Sim`: an accessor
- * that ignores its argument would be fake functionality (`AGENTS.md` §5) — it
- * would look like it reads the sim while reading nothing.
- */
-const REDUCE_MOTION_FROM_WORLD = false;
 
 /**
  * Advance every live encounter by one tick (`06` §9.2, `06` §10.2, `R-12.8`).
