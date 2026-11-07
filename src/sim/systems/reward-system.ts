@@ -47,7 +47,7 @@ import {
   type RewardLedger,
   type WritableKillRewardClaim,
 } from "../combat/drops";
-import { progressionFor, spawnXpOrbs } from "../progression";
+import { progressionFor, recordKill, spawnXpOrbs } from "../progression";
 import { enemyDefForArchetypeCode } from "../spawn";
 import { phaseMask, type SystemDef } from "./system-def";
 
@@ -153,9 +153,16 @@ function visitDying(state: RewardState, handle: EntityHandle, record: HealthReco
   claim.z = position.z;
   claim.culled = false;
 
+  const run = progressionFor(sim.world);
+  // `R-9.1`: the kill is tallied for the run's results on the same path that
+  // grants its rewards, so the tally and the granted XP cannot disagree. This
+  // path only sees enemies in their `DYING` window, never a distance cull
+  // (`R-7.9`), so every visit here is a kill.
+  recordKill(run, def.tier);
+
   grantKillRewards(
     claim,
-    progressionFor(sim.world),
+    run,
     xpRegionIndex(sim.world.stage.regionIndex),
     state.ledger,
     sim.world.rng[STREAM_SIM],

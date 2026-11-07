@@ -15,6 +15,8 @@ export {
   createRunProgression,
   deliverLevelUpSelection,
   discardLevelUp,
+  recordBossDefeated,
+  recordKill,
   retainOffer,
   spawnXpOrbs,
   stepOrbCollection,

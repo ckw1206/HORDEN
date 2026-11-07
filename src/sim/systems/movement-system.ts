@@ -89,8 +89,8 @@
  * which uses `hypot` and is therefore unusable from `sim`). Time enters as one
  * whole fixed timestep (`R-1.1`).
  *
- * **No per-tick allocation.** The module-level scratch vectors below are
- * overwritten and reused; `clampToBounds` returns a fresh object per call, so its
+ * **No per-tick allocation.** The scratch vectors held on `Sim`
+ * (`sim/system-scratch`) are overwritten and reused; `clampToBounds` returns a fresh object per call, so its
  * result is read field-by-field rather than retained, and the whole body runs
  * without allocating. One call per tick, not per entity.
  */
@@ -99,7 +99,8 @@ import { TICKS_PER_SECOND } from "@/core/time";
 import { moveTowards, type Vec3 } from "@/core/math";
 import { requireRegion, type RegionDef } from "@/content/maps/verdant_wilds";
 import type { Sim } from "../bootstrap";
-import { clampToBounds, sampleGroundHeight, type ElevationVolume } from "../world";
+import type { MovementScratch } from "../system-scratch";
+import { clampToBounds, sampleGroundHeight } from "../world";
 import { phaseMask, type SystemDef } from "./system-def";
 
 /** One fixed timestep in seconds (`R-1.1`, `R-3.14`). */
@@ -210,8 +211,9 @@ function currentRegion(id: RegionDef["id"] | string): RegionDef {
 }
 
 /**
- * A reusable view of the region's walkable surface, so the per-tick ground snap
- * does not allocate (`AGENTS.md` §4).
+ * Rebuild the reusable view of the region's walkable surface (held on
+ * `Sim.systemScratch`), so the per-tick ground snap does not allocate
+ * (`AGENTS.md` §4).
  *
  * **Why the volumes are flattened, and why it is not a second source of truth.**
  * `content/maps` authors a platform as `PlatformDef { id, aabb, isRamp, … }` —
@@ -222,17 +224,9 @@ function currentRegion(id: RegionDef["id"] | string): RegionDef {
  * that is not already on the region record. It is a view, not a copy: nothing here
  * is hashed, read back as state, or written.
  */
-const surfaceView = {
-  floorY: 0,
-  elevation: [] as ElevationVolume[],
-};
-
-/** The region id `surfaceView` currently describes, so the rebuild is cached. */
-let surfaceRegionId: string | null = null;
-
-/** Rebuild {@link surfaceView} from `region`'s authored surface, once per region. */
-function surfaceFor(region: RegionDef): typeof surfaceView {
-  if (surfaceRegionId === region.id) return surfaceView;
+function surfaceFor(scratch: MovementScratch, region: RegionDef): MovementScratch["surface"] {
+  const surfaceView = scratch.surface;
+  if (scratch.surfaceRegionId === region.id) return surfaceView;
   surfaceView.floorY = region.floorY;
   surfaceView.elevation.length = 0;
   for (let i = 0; i < region.elevation.length; i += 1) {
@@ -248,15 +242,9 @@ function surfaceFor(region: RegionDef): typeof surfaceView {
       isRamp: platform.isRamp,
     });
   }
-  surfaceRegionId = region.id;
+  scratch.surfaceRegionId = region.id;
   return surfaceView;
 }
-
-/** Module-level scratch for the tick's desired direction (`AGENTS.md` §4). */
-const desiredDir: Vec3 = { x: 0, y: 0, z: 0 };
-
-/** Module-level scratch for the pre-clamp position (`AGENTS.md` §4). */
-const scratch: Vec3 = { x: 0, y: 0, z: 0 };
 
 /**
  * The `PlayerMovementSystem` descriptor (`02` §5.1/§5.3 row 3).
@@ -276,6 +264,7 @@ export const PlayerMovementSystem: SystemDef = {
   run(sim: Sim, input): void {
     const { world } = sim;
     const run = world.progression;
+    const { desiredDir, position: scratch } = sim.systemScratch.movement;
 
     // R-3.14 step (1): read the InputFrame the scheduler passes (R-14.6).
     moveDirectionInto(input.aimYaw, input.move.x, input.move.y, desiredDir);
@@ -351,7 +340,11 @@ export const PlayerMovementSystem: SystemDef = {
 
     // R-3.14 step (7): ground snap (R-2.5). The walkable height at the new XZ is
     // the region's authored surface; the capsule is placed on it.
-    const groundY = sampleGroundHeight(surfaceFor(region), clamped.x, clamped.z);
+    const groundY = sampleGroundHeight(
+      surfaceFor(sim.systemScratch.movement, region),
+      clamped.x,
+      clamped.z,
+    );
 
     // The write: the run's one player position, the value `StageSystem`'s portal
     // and gate tests, the `R-9.2` orb magnet and the boss slam placement all read.

@@ -105,6 +105,30 @@ describe("determinism gate — the R-16.5 step 4 progression fold (M3 gate condi
     expect(stateHash(a.world)).not.toBe(stateHash(b.world));
   });
 
+  it("carried player velocity moves the hash, and is the only difference between the runs (R-16.5, 02 §7.4.1 Velocity row)", () => {
+    // The divergence this closes: two worlds with equal hashes but different
+    // carried velocity integrate to different positions on the next tick.
+    const a = runSim();
+    const b = runSim();
+    stepSimulation(a, 10, NEUTRAL_INPUT);
+    stepSimulation(b, 10, NEUTRAL_INPUT);
+    expect(stateHash(a.world)).toBe(stateHash(b.world));
+
+    b.world.progression.playerVelX = 5;
+    expect(stateHash(a.world), "playerVelX is folded").not.toBe(stateHash(b.world));
+
+    b.world.progression.playerVelX = 0;
+    expect(stateHash(a.world), "restoring the velocity restores the hash").toBe(stateHash(b.world));
+    b.world.progression.playerVelZ = -3;
+    expect(stateHash(a.world), "playerVelZ is folded").not.toBe(stateHash(b.world));
+
+    // The consequence the hash must predict: the carried velocity changes the
+    // next tick's position, so equal-hash worlds cannot disagree afterwards.
+    stepSimulation(a, 1, NEUTRAL_INPUT);
+    stepSimulation(b, 1, NEUTRAL_INPUT);
+    expect(stateHash(a.world)).not.toBe(stateHash(b.world));
+  });
+
   it("the positive direction still holds: same seed + tape → same hash (R-16.5)", () => {
     const a = runSim();
     const b = runSim();

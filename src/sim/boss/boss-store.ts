@@ -188,6 +188,16 @@ export class BossStore {
     }
   }
 
+  /**
+   * The bound entry with the lowest entity slot index, or `undefined` when the
+   * store is empty. Entries are held in ascending slot order, so this is the same
+   * entry `slots()` yields first, read without creating an iterator — the UI
+   * projection's per-publish read (`R-12.3`).
+   */
+  lowestEntry(): { readonly handle: EntityHandle; readonly encounter: BossEncounter } | undefined {
+    return this.entries[0];
+  }
+
   /** Number of bound encounters (diagnostics and tests). */
   get size(): number {
     return this.entries.length;

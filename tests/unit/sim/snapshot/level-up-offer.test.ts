@@ -135,3 +135,30 @@ describe("level-up offer retention (R-9.9)", () => {
     expect(out.choice!.candidates[0]!.upgradeDefId).toBe("another_offer");
   });
 });
+
+describe("level-up discard clears the open offer (R-9.13, R-9.9)", () => {
+  it("R-9.13: the run reaching RUN_RESULTS during LU_PRESENT drops the queue and clears the retained offer", () => {
+    const h = run();
+    stepToOffer(h);
+    const progression = h.sim.world.progression;
+    // Non-vacuous: the screen is open and the offer is retained before the end.
+    expect(progression.levelUpState).toBe("LU_PRESENT");
+    expect(progression.openOffer.length).toBeGreaterThan(0);
+
+    // The run ends while the screen is open. `LEVEL_UP → RUN_RESULTS` is not an
+    // `R-1.14` edge, so the phase is written directly: this reproduces the state
+    // `LevelUpSystem`'s `RUN_RESULTS` mask entry exists to handle.
+    h.sim.world.run.phase = "RUN_RESULTS";
+    h.step(1);
+
+    expect(progression.openOffer, "the retained offer outlived the discarded level-up").toEqual([]);
+    expect(progression.levelUpState).toBe("LU_IDLE");
+    expect(progression.pendingLevelCount).toBe(0);
+    expect(progression.pendingLevelUpSelection).toBeNull();
+
+    // The UI projection carries no stale offer either.
+    const out = createUiProjection();
+    publishUiProjection(h.sim, out);
+    expect(out.choice === undefined || out.choice.candidates.length === 0).toBe(true);
+  });
+});
