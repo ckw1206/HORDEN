@@ -32,6 +32,17 @@ export interface BridgeHost {
   onResumed(): void;
   /** Tear the current run down and build a new one with a new seed (R-1.2). */
   restart(): void;
+  /**
+   * Dispose the run and return to the main menu. Supplied by the app shell; a host built
+   * without a shell has no menu to return to, and the command does nothing.
+   */
+  quitToMenu?(): void;
+  /**
+   * Commit the finished run's Essence to the profile (`12` §8.1.2). Supplied by the run
+   * lifecycle; a host built without a save flow has nothing to commit, and the command
+   * does nothing.
+   */
+  keepProgress?(): void;
 }
 
 /** Build the bridge over `host`. */
@@ -70,6 +81,14 @@ export function createRunUiBridge(host: BridgeHost): RunUiBridge {
       const sim = host.sim();
       if (sim === null) return;
       deliverLevelUpSelection(sim.world.progression, { kind: "skip" });
+    },
+
+    quitToMenu(): void {
+      host.quitToMenu?.();
+    },
+
+    keepProgress(): void {
+      host.keepProgress?.();
     },
 
     reroll(): void {},

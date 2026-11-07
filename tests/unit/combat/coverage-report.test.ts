@@ -27,6 +27,12 @@ const KNOWN_UNCOVERED: Readonly<Record<string, string>> = {
   "R-1.3": "implemented; existing tests cite it outside their titles",
   "R-2.2": "implemented in src (arena bounds, placement); no test cites it",
   "R-2.9": "not implemented as written: no Rapier capsule (deviation recorded in movement-system)",
+  "R-2.13": "owned by P2 T1: the top of every obstacle is standable by the player",
+  "R-3.15": "owned by P2 T1: a dash with no movement input goes along `aimYaw`",
+  "R-3.16": "owned by P2 T1: dash charges recharge on one chained timer",
+  "R-3.17": "owned by P2 T1: an airborne dash holds vertical velocity",
+  "R-15.12":
+    "owned by P2 T2 (no region or completion Essence in Survival) and T3 (boss tier Essence)",
   "R-3.4": "not implemented: air control (no jump or airborne state)",
   "R-3.5": "not implemented for the player: gravity applies to ballistic projectiles only",
   "R-3.6":

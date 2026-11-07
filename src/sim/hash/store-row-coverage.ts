@@ -107,10 +107,10 @@ export const SUMMON_ROW_FULLY_CLASSIFIED: RowFullyClassified<
 
 /**
  * `Player`'s row is fully hashed. `02` §4.4 declares the row as
- * `(controllerState, dashState, coyote, buffer)` and §7.4.1 lists exactly those
- * four as `=hashed` ("Player controller/dash state" — *"this is the state that,
+ * `(controllerState, dashTicksLeft, dashDirX, dashDirZ, dashCharges, dashRechargeTicks, coyoteTicks, jumpBufferTicks)` and §7.4.1 lists exactly those
+ * fields as `=hashed` ("Player controller/dash state" — *"this is the state that,
  * if it diverged, would change a future tick"*). No exclusion is needed, and
- * adding a fifth column without classifying it is a compile error here.
+ * adding a column without classifying it is a compile error here.
  */
 export const PLAYER_ROW_FULLY_HASHED: RowFullyClassified<PlayerRow, PlayerHashed, never> = true;
 

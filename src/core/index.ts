@@ -19,9 +19,16 @@ export type {
   SnapshotReader,
   UiProjection,
   UiProjectionReader,
+  EssenceBySourceSummary,
+  HubPort,
+  ProfileReadModel,
+  RunDifficulty,
   RunResultSummary,
+  RunSetup,
   RunSummaryOutcome,
   RunUiBridge,
+  SettingsModel,
+  UiScale,
 } from "@/core/contracts";
 export type { Rng, RngStream, RngStreams, RngFactory, RngStreamName, SplitMix64 } from "@/core/rng";
 export { STREAM_SIM, STREAM_COMBAT, STREAM_LOOT, STREAM_CHOICE, STREAM_COSMETIC } from "@/core/rng";

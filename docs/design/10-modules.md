@@ -148,6 +148,7 @@ Tests live outside `src/` except co-located unit tests; layout is `14-testing.md
 | `services/input`, `services/settings` | L3 | first-playable milestone |
 | `services/audio`, `services/assets` | L3 | when presentation needs them |
 | `sim/physics` (the custom kinematic player controller, `R-2.9`'s amendment; Rapier **not adopted**, `DECISIONS.md` D-90) | L2 | P2 (`15` §12, T1) |
+| `ui/start`, `ui/hub`, `ui/settings`, `ui/shell`, `ui/overlays/pause`, `ui/overlays/settings`, `services/settings`, `content/creatures` (each an empty barrel since P2 T0, filled by its owning task so no two tasks edit one barrel; the hub reads `core/contracts`'s `HubPort`, `DECISIONS.md` D-101) | L5, L3, L1 | P2 (`15` §12) |
 | `app/routes`, `app/run` | L6 | first-playable milestone |
 
 `ui/sim-bridge` is the one L5 module allowed a type-only import of `sim/index.ts` (IR-5a). The dependency-cruiser and ESLint rules for it already exist and are inert until the directory exists.

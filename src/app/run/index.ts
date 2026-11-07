@@ -9,7 +9,7 @@ export type { Game, GameDeps } from "./game";
 export { browserGameDeps, startGame } from "./start-game";
 export { START_FAILURE_MESSAGE, showStartFailure } from "./start-failure";
 export { P1_RUN_SETUP, createRunSim, loadRunContent } from "./create-run-sim";
-export type { RunSetup } from "./create-run-sim";
+export type { SeededRunSetup } from "./create-run-sim";
 export { createRunUiBridge } from "./run-ui-bridge";
 export type { BridgeHost } from "./run-ui-bridge";
 export { newRunSeed } from "./run-seed";

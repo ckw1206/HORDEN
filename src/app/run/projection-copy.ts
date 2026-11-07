@@ -25,7 +25,11 @@ export function copyProjection(source: Readonly<UiProjection>): UiProjection {
     essenceRunTotal: source.essenceRunTotal,
     activeAbilities: source.activeAbilities.map((row) => ({ ...row })),
     ultimate: { ...source.ultimate },
+    dash: { ...source.dash },
+    regionNameKey: source.regionNameKey,
   };
+  if (source.waveIndex !== undefined) copy.waveIndex = source.waveIndex;
+  if (source.portal !== undefined) copy.portal = { ...source.portal };
   if (source.boss !== undefined) copy.boss = { ...source.boss };
   if (source.round !== undefined) {
     copy.round = { index: source.round.index };

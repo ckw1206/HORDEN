@@ -22,6 +22,7 @@ import type { UpgradeDef } from "@/content/upgrades";
 import { UPGRADE_DEFS, UPGRADE_SOURCES, upgradesById } from "@/content/upgrades";
 import { buildContentRegistry, type ContentRegistry } from "./registry";
 import { createAbilityStore } from "./abilities";
+import { CREATURE_STORE_KIND, createCreatureStore } from "./creatures";
 import { createEvolutionStore, EVOLUTION_STORE_KIND } from "./evolutions";
 import { createUpgradeStore, UPGRADE_STORE_KIND } from "./upgrades";
 import {
@@ -77,6 +78,7 @@ export function loadContent(): ContentRegistry {
     contentVersion: CONTENT_VERSION,
     stores: {
       ability: createAbilityStore(ABILITY_DEFS),
+      [CREATURE_STORE_KIND]: createCreatureStore(),
       [UPGRADE_STORE_KIND]: createUpgradeStore(UPGRADE_DEFS),
       [EVOLUTION_STORE_KIND]: createEvolutionStore(EVOLUTION_DEFS),
     },

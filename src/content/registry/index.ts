@@ -3,6 +3,7 @@
 // `./upgrades.ts`, `./evolutions.ts`, `./validate.ts` and `./resolver.ts`.
 export { ContentMissError, buildContentRegistry, isContentMiss } from "./registry";
 export { ABILITY_STORE_KIND, createAbilityStore } from "./abilities";
+export { CREATURE_STORE_KIND, createCreatureStore } from "./creatures";
 export { UPGRADE_STORE_KIND, createUpgradeStore } from "./upgrades";
 export { EVOLUTION_STORE_KIND, createEvolutionStore } from "./evolutions";
 export {

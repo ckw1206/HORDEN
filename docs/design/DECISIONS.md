@@ -472,3 +472,18 @@
 - **Why:** each row names the line it resolves in its home. Together they remove every point at which a P2 implementer would otherwise guess (`AGENTS.md` §8).
 - **Reversal:** each row independently, by amending the rule or the doc line named.
 
+## D-100 — The player's kinematic state is hashed in the `Player` row and on the run row
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** the `Player` row (`02` §4.4) drops its placeholder columns `dashState`, `coyote` and `buffer` and carries `controllerState`, `dashTicksLeft`, `dashDirX`, `dashDirZ`, `dashCharges`, `dashRechargeTicks`, `coyoteTicks` and `jumpBufferTicks`, all hashed (`02` §7.4.1). The vertical velocity and the ground flag join the horizontal velocity on the run row as `playerVelY` and `playerGrounded`, hashed at step 4. Every new field has an inert default (`0`, and `true` for the ground flag) and nothing reads or writes it until P2 T1.
+- **Why:** `02` §4.4 puts dash and coyote state in the `Player` component, and the tree already builds that store and folds it, so the dash fields are columns there, not run fields. The brief listed all nine fields under the run row; the design and the existing store win (`AGENTS.md` §1). The vertical velocity and ground flag have no row in `02` §4.4 and sit beside `playerVelX` and `playerVelZ`, which the movement system already carries on the run row.
+- **Consequences:** the replay fixtures and the lab recordings re-record once in T0 (`D-94`, G13). The three placeholder names are gone from the manifest, the store and the tests; no other code read them.
+- **Reversal:** restore the three columns and delete the new fields; the hash moves again.
+
+## D-101 — P2 contract names, where the brief and the design differ
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** (1) The creature record keeps the type name `CharacterDef` (`11` §5.1.1's ruling; the rename to `CreatureDef` is Escalation E-1, not taken); the brand is the existing `CreatureId`. (2) `UiProjection.dash` uses the `02` §9.2 names `rechargeLeft` and `rechargeMax`, in seconds, and `portal` and `waveIndex` stay optional as `02` §9.2 writes them. (3) `RunSetup` is `{ mode, creatureId, difficulty }` in `core/contracts`, the hub's output; `app/run` adds the seed as `SeededRunSetup`. (4) `HubPort` is `readProfile()` (a promise of `ProfileReadModel`: `essenceBalance`, `ownedCreatureIds`, `bestRunScore`), `readSettings()` and `writeSettings(patch)` over `SettingsModel` (`camSensitivity`, `invertY`, `uiScale`, `screenShake`, `reducedMotion`, `difficulty`); the five controls `08` §2.4 ships disabled are not in it. (5) `BridgeHost.quitToMenu` and `keepProgress` are optional until the app shell and the run lifecycle supply them; the bridge calls them when present and does nothing otherwise, and no control calls either before T11b and T9.
+- **Why:** each is the smallest reversible option where the brief's wording and the doc disagree or the doc is silent (`AGENTS.md` §8). Renaming a type cited in six documents is the owner's call; the doc already fixes the projection shapes.
+- **Consequences:** later briefs cite `CharacterDef`, `rechargeLeft` and `SeededRunSetup`.
+- **Reversal:** rename the one definition and its importers; the doc line named moves with it.

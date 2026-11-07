@@ -1,0 +1,75 @@
+/**
+ * `core/contracts/hub-port` — what the hub screens read and write (`08` §2.2, §5, §11).
+ *
+ * `ui` may not import `services` or `sim` (IR-5), and `app` sits above `ui`, so the
+ * surface the hub screens hold is declared here, below both. `app` (L6) implements it
+ * over the save service and the settings service and hands it to the hub; the hub reads
+ * a profile model and a settings model and calls back with a run setup. Commands down,
+ * plain data up (IR-12).
+ */
+
+import type { RunMode } from "@/core/content-enums";
+
+/** `R-11.5` — the starting difficulty, as the run setup and the settings control name it. */
+export type RunDifficulty = "Easy" | "Normal" | "Hard";
+
+/** `08` §11.1 — the UI scale choices (`ui/theme` owns the default). */
+export type UiScale = 0.8 | 1 | 1.25 | 1.5;
+
+/**
+ * What the hub hands the run to start it (`08` §3.1, §5.4): the creature, the mode and the
+ * starting difficulty. The run seed is not part of it: the run's owner draws one per run
+ * and per Retry (`R-1.2`).
+ */
+export interface RunSetup {
+  /** `R-1.3`. */
+  readonly mode: RunMode;
+  /** `R-15.8` — the `CharacterDef.id` the run starts as. */
+  readonly creatureId: string;
+  /** `R-11.5`. */
+  readonly difficulty: RunDifficulty;
+}
+
+/** The profile figures the hub screens show (`08` §3.1, §5.1); a read-only view. */
+export interface ProfileReadModel {
+  /** `R-15.4` — the durable Essence balance (`CurrencyDoc.essenceBalance`). */
+  readonly essenceBalance: number;
+  /** `R-15.7` — the `CharacterDef.id`s the profile owns. */
+  readonly ownedCreatureIds: readonly string[];
+  /** `R-1.13` — the best run score (`StatisticsDoc.bestRunScore`). */
+  readonly bestRunScore: number;
+}
+
+/**
+ * The settings the working controls of `08` §11.1 read and write. The five controls `08`
+ * §2.4 ships disabled (graphics tier, three volumes, damage numbers) are not here: there is
+ * nothing behind them to read or write.
+ *
+ * Only `camSensitivity`, `difficulty` and `reducedMotion` reach the durable record
+ * (`12` §5.2); `invertY`, `uiScale` and `screenShake` last for the session. `reducedMotion`
+ * and `screenShake` round-trip through the one persisted bit by `08` §11.1's lossy rule.
+ */
+export interface SettingsModel {
+  /** `R-4.2` — mouse sensitivity. */
+  readonly camSensitivity: number;
+  /** Mouse Y inversion. */
+  readonly invertY: boolean;
+  /** `08` §11.1. */
+  readonly uiScale: UiScale;
+  /** `R-4.5` — camera shake on or off. */
+  readonly screenShake: boolean;
+  /** `R-14.11` — reduced motion on or off. */
+  readonly reducedMotion: boolean;
+  /** `R-11.5` — the difficulty the next run starts at. */
+  readonly difficulty: RunDifficulty;
+}
+
+/** The hub's port to the profile and the settings (`08` §2.2). */
+export interface HubPort {
+  /** Read the current profile; resolves with the figures the hub shows. */
+  readProfile(): Promise<ProfileReadModel>;
+  /** The current settings. */
+  readSettings(): SettingsModel;
+  /** Change settings; fields absent from `patch` keep their value. */
+  writeSettings(patch: Partial<SettingsModel>): void;
+}

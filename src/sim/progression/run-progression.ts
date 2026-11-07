@@ -186,6 +186,17 @@ export interface RunProgression {
   playerVelX: number;
   playerVelZ: number;
   /**
+   * The player's vertical velocity, m/s (`R-3.5`, `R-3.6`): positive up, carried
+   * across ticks and written only by the kinematic controller. Zero while
+   * grounded.
+   */
+  playerVelY: number;
+  /**
+   * Whether the player's capsule bottom rests on a surface (`R-2.5`); the
+   * controller's ground-detection result, read by jump and coyote logic.
+   */
+  playerGrounded: boolean;
+  /**
    * `R-9.1` — enemy kills this run per tier, counted on the reward path when a
    * kill's rewards are granted (`recordKill`). All nine tiers are present and
    * zero-filled, so a read never meets a missing key. Reset by construction: a
@@ -248,6 +259,8 @@ export function createRunProgression(): RunProgression {
     playerZ: 0,
     playerVelX: 0,
     playerVelZ: 0,
+    playerVelY: 0,
+    playerGrounded: true,
     killsByTier: createKillTally(),
     bossesDefeated: 0,
   };

@@ -33,4 +33,14 @@ export interface RunUiBridge {
   reroll(): void;
   /** Remove one candidate from the pool for the rest of the run (`R-9.10`). */
   banish(upgradeDefId: UpgradeDefId): void;
+  /**
+   * Leave the results or pause screen for the main menu (`08` §2.2, §8.5). The run is
+   * disposed; whether its Essence was kept is `keepProgress`'s, never this call's.
+   */
+  quitToMenu(): void;
+  /**
+   * Commit the finished run's Essence to the durable profile (`08` §8.4, `12` §8.1.2): one
+   * settlement of the current run only, refused for an older run or a second call.
+   */
+  keepProgress(): void;
 }

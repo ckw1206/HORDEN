@@ -141,6 +141,24 @@ export interface UiProjection {
     rerolls: number;
     banishes: number;
   };
+  /**
+   * The dash pip's source (`02` §9.2, `08` §6.2 H14): `charges` of `chargesMax`, and the
+   * single chained recharge timer of `R-3.16` as `rechargeLeft` of `rechargeMax`, both in
+   * seconds (`R-1.1`).
+   */
+  dash: { charges: number; chargesMax: number; rechargeLeft: number; rechargeMax: number };
+  /**
+   * The 1-based wave of a wave region (`R-1.6`, `R-11.22`); absent in every other stage
+   * state. Replaces the event reducer `08` §6.2 H11 was built on.
+   */
+  waveIndex?: number;
+  /**
+   * The portal's charge (`R-1.9`), present from `PortalSpawned` until activation or leave.
+   * `chargeTicks` is zero whenever the player stands outside the radius.
+   */
+  portal?: { chargeTicks: number; chargeTicksMax: number };
+  /** The current `RegionDef.id` (`07` §2); the HUD resolves the display name from content. */
+  regionNameKey: string;
 }
 
 /** Read-only, throttled view for the UI (`02` §9.2, `10` §11). */
@@ -151,6 +169,18 @@ export interface UiProjectionReader {
 
 export { MESH_KIND } from "./mesh-kind";
 export type { MeshKindId } from "./mesh-kind";
-export type { RunResultSummary, RunSummaryOutcome } from "./run-result-summary";
+export type {
+  EssenceBySourceSummary,
+  RunResultSummary,
+  RunSummaryOutcome,
+} from "./run-result-summary";
 export type { RunUiBridge } from "./run-ui-bridge";
+export type {
+  HubPort,
+  ProfileReadModel,
+  RunDifficulty,
+  RunSetup,
+  SettingsModel,
+  UiScale,
+} from "./hub-port";
 export { DEFAULT_CAMERA_PITCH_RAD } from "./camera";

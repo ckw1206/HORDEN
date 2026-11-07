@@ -166,6 +166,12 @@ const RUN_PROGRESSION_MUTATIONS: Readonly<Record<string, (run: RunProgression) =
   playerVelZ: (run) => {
     run.playerVelZ += 1;
   },
+  playerVelY: (run) => {
+    run.playerVelY += 1;
+  },
+  playerGrounded: (run) => {
+    run.playerGrounded = !run.playerGrounded;
+  },
 };
 
 /**

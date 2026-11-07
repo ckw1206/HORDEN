@@ -160,9 +160,13 @@ const STORE_FIELD_MUTATIONS: Readonly<Record<string, FieldMutation>> = {
   "Health.dyingUntilTick": { base: 1, mutated: 2 },
 
   "Player.controllerState": { base: 1, mutated: 2 },
-  "Player.dashState": { base: 1, mutated: 2 },
-  "Player.coyote": { base: false, mutated: true },
-  "Player.buffer": { base: 1, mutated: 2 },
+  "Player.dashTicksLeft": { base: 1, mutated: 2 },
+  "Player.dashDirX": { base: 1, mutated: 2 },
+  "Player.dashDirZ": { base: 1, mutated: 2 },
+  "Player.dashCharges": { base: 1, mutated: 2 },
+  "Player.dashRechargeTicks": { base: 1, mutated: 2 },
+  "Player.coyoteTicks": { base: 1, mutated: 2 },
+  "Player.jumpBufferTicks": { base: 1, mutated: 2 },
 
   "Enemy.archetypeId": { base: 1, mutated: 2 },
   "Enemy.faction": { base: 1, mutated: 2 },
@@ -597,7 +601,16 @@ const DESIGN_HASHED_FIELDS: Readonly<Record<string, readonly string[]>> = {
     "invulnerableUntilTick",
     "dyingUntilTick",
   ], // "all fields" — §4.4 declares the two tick fields too
-  Player: ["controllerState", "dashState", "coyote", "buffer"], // controller/dash state
+  Player: [
+    "controllerState",
+    "dashTicksLeft",
+    "dashDirX",
+    "dashDirZ",
+    "dashCharges",
+    "dashRechargeTicks",
+    "coyoteTicks",
+    "jumpBufferTicks",
+  ], // controller/dash state
   Enemy: ["archetypeId", "faction", "spawnAnchorIdx", "tier"],
   Boss: ["phaseFsmState", "phaseIndex", "moveIndex", "telegraphPhase"],
   Target: ["targetHandle", "lockedAt"], // not lastThinkTick (cadence watermark)

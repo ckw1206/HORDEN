@@ -80,7 +80,16 @@ export const HASHED_FIELDS = {
     "invulnerableUntilTick",
     "dyingUntilTick",
   ],
-  Player: ["controllerState", "dashState", "coyote", "buffer"],
+  Player: [
+    "controllerState",
+    "dashTicksLeft",
+    "dashDirX",
+    "dashDirZ",
+    "dashCharges",
+    "dashRechargeTicks",
+    "coyoteTicks",
+    "jumpBufferTicks",
+  ],
   Enemy: ["archetypeId", "faction", "spawnAnchorIdx", "tier"],
   Boss: ["phaseFsmState", "phaseIndex", "moveIndex", "telegraphPhase"],
   Target: ["targetHandle", "lockedAt"],
@@ -757,6 +766,10 @@ export const RUN_PROGRESSION_PLACEMENT = {
   // fold.
   playerVelX: { hashed: true, reader: (run: RunProgression) => run.playerVelX },
   playerVelZ: { hashed: true, reader: (run: RunProgression) => run.playerVelZ },
+  // The vertical half of the carried velocity and the ground-contact flag
+  // (`R-3.5`, `R-2.5`) decide the next tick's jump, fall and coyote outcome.
+  playerVelY: { hashed: true, reader: (run: RunProgression) => run.playerVelY },
+  playerGrounded: { hashed: true, reader: (run: RunProgression) => run.playerGrounded },
   killsByTier: {
     hashed: false,
     excluded:
@@ -821,6 +834,8 @@ export const RUN_PROGRESSION_FOLD_ORDER = [
   "bossesDefeated",
   "playerVelX",
   "playerVelZ",
+  "playerVelY",
+  "playerGrounded",
   "playerX",
   "playerY",
   "playerZ",

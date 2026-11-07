@@ -25,6 +25,8 @@ export function projection(over: Partial<UiProjection> = {}): UiProjection {
     essenceRunTotal: 0,
     activeAbilities: [],
     ultimate: { abilityId: "ult", cooldownLeft: 0, cooldownMax: 10, ready: true },
+    dash: { charges: 1, chargesMax: 1, rechargeLeft: 0, rechargeMax: 0 },
+    regionNameKey: "",
     ...over,
   };
 }
@@ -53,12 +55,33 @@ export function levelUpProjection(
 }
 
 export const summary: RunResultSummary = {
+  runSeed: 7,
+  contentVersion: "fixture",
   mode: "classic",
   outcome: "failure",
   runTimeS: 125.4,
+  survivalSeconds: 125.4,
   playerLevel: 7,
+  regionsCleared: 1,
+  killsByTier: {
+    basic: 143,
+    fast: 0,
+    tank: 0,
+    ranged: 0,
+    explosive: 0,
+    elite: 0,
+    miniboss: 0,
+    guardian: 0,
+    finalboss: 0,
+  },
   totalKills: 143,
+  bossesDefeated: 0,
+  damageDealt: 0,
+  damageTaken: 0,
+  score: 0,
+  essenceBySource: { run: 31, kill: 0, regionClear: 0, skip: 0, xpCap: 0 },
   essenceEarned: 31,
+  unlocksEarned: [],
 };
 
 export const fixtureCopy: UpgradeCopyResolver = (id) => {
@@ -83,6 +106,8 @@ export function fakeBridge() {
     skipLevelUp: vi.fn(),
     reroll: vi.fn(),
     banish: vi.fn(),
+    quitToMenu: vi.fn(),
+    keepProgress: vi.fn(),
   };
   return bridge satisfies RunUiBridge;
 }

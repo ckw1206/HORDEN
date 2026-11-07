@@ -242,7 +242,7 @@ Criterion: a component is SoA if a system iterates *all* its rows every tick and
 | `Transform` (pos, prevPos, rotY, prevRotY) | **SoA** | Swept by movement, collision, spatial-hash rebuild, and interpolation every tick; fixed 5 floats. |
 | `Velocity` (vx, vy, vz, grounded) | **SoA** | Fixed small vector, swept by movement/gravity for all movers. |
 | `Health` (health, maxHealth, shield, shieldMax, regen, invulnerableUntilTick, dyingUntilTick) | **SoA** | Fixed row, read by damage/regen/UI projection for all damageables. `regen` is the regen-per-second scalar; the two tick fields are the `R-7.5` i-frame clock and the `R-7.6` death clock. |
-| `Player` (controllerState, dashState, coyote, buffer) | **SoA** | Exactly one live instance but hot every tick; a fixed row keeps hot fields contiguous with `Transform`. |
+| `Player` (controllerState, dashTicksLeft, dashDirX, dashDirZ, dashCharges, dashRechargeTicks, coyoteTicks, jumpBufferTicks) | **SoA** | Exactly one live instance but hot every tick; a fixed row keeps hot fields contiguous with `Transform`. |
 | `Enemy` (archetypeId, faction, spawnAnchorIdx, tier) | **SoA** | Nullable row on many entities, swept by AI/spawn/cull; small fixed set. `archetypeId` is a mixed-radix code, not a bare catalogue index: see the note after this table. |
 | `Boss` (phaseFsm state, phaseIndex, moveIndex, telegraphPhase) | **AoS** | ≤2 live instances, large heterogeneous state, accessed by handle never swept. |
 | `Target` (targetHandle, lockedAt, lastThinkTick) | **SoA** | Per-enemy bookkeeping read/written by AI each think; small fixed row. |
@@ -260,6 +260,8 @@ Criterion: a component is SoA if a system iterates *all* its rows every tick and
 | `Invulnerability` (untilTick, reason) | **SoA** | One small row read by the damage gate every tick (R-7.5). |
 | `KnockbackState` (immunityUntilTick) | **SoA** | One scalar read by knockback application each tick (R-3.12). |
 | `RewardTag` (essenceValue, xpValue, tier) | **SoA** | Fixed reward fields read once by the reward step on death (R-5.14, R-9.1). |
+
+**The `Player` row's columns (P2, `DECISIONS.md` D-100).** `controllerState` is the controller's discrete state code. `dashTicksLeft` counts the active dash's remaining ticks (`R-3.8`), `dashDirX` and `dashDirZ` hold its fixed horizontal direction (`R-3.15`), `dashCharges` the charges available and `dashRechargeTicks` the single chained recharge timer (`R-3.9`, `R-3.16`). `coyoteTicks` and `jumpBufferTicks` count the two jump windows down (`R-3.6`). All are numeric columns and all are `=hashed` (§7.4.1). Their inert default is `0`; the controller that writes them is P2 T1, and until it lands no system reads or writes them, so a tape's hash moves only by the fold itself. The player's vertical velocity and ground flag are not columns of this row: like the horizontal velocity they are carried on `world.progression` (`playerVelY`, `playerGrounded`), beside the position the movement system already writes there.
 
 The rule: a component is **AoS only** when it is (a) low-count by construction (`Boss`, `Portal`, `HazardVolume`), or (b) has a large irregular payload. Everything else is SoA, because the tick sweeps it.
 
@@ -432,7 +434,7 @@ Per R-16.5, `stateHash` is a 64-bit FNV-1a (or xxHash64) over, **in this order**
 3. the run state: the session-phase enum (R-1.14) followed by `runTimeS` (R-1.15), `outcome` (R-1.11) and `regionIndex` (R-13) — all four are the run FSM's state, so they fold together at the enum's step, not as separate steps (R-16.5 step 3);
 3b. the stage machine (`world.stage`, §2.2's row): the `07` §8 stage state, its `regionIndex` (`R-13` — the fourth step-3 sub-field above, and the **only** copy of that number: `RunState` does not carry one), and the machine's live fields (region id, mode, wave index and clock, inter-wave pause, the `R-1.10` award counter, the `R-13.6` gate latch and the `R-1.9` portal's liveness and charge). It folds at the same step as the run state and **not** as a seventh step, because §7.4's placement note already places the wave/boss/stage FSM state with the run state at steps 2–3; folding it twice would hash one number twice;
 3c. the round state (`world.round`, §2.2's row): the round index, the active event id and its remaining ticks and effect state (the treasure imp's handle, the next star tick, the live telegraph), the previous event id, `pendingRoundChoice`, and the event-set modifiers (`eventSpawnMult`, `eventXpMult`, the buff). It folds at step 3 beside the stage machine, not as a sixth step, for the reason 3b gives; `WORLD_FIELD_PLACEMENT` classifies the new `World` member there, and its `satisfies Record<keyof World, ...>` makes an unclassified member a type error;
-4. the run's progression (`world.progression`, §2.2's row): the player level (R-9.6), the banked XP (R-9.7) and the per-run applied-count map (`04` §1672, R-10.11);
+4. the run's progression (`world.progression`, §2.2's row): the player level (R-9.6), the banked XP (R-9.7) and the per-run applied-count map (`04` §1672, R-10.11), and the player's carried kinematic state on the same row: position, horizontal velocity, vertical velocity (`playerVelY`, `R-3.5`) and the ground flag (`playerGrounded`, `R-2.5`), which decide the next tick's jump, fall and coyote outcome (`DECISIONS.md` D-100);
 4b. the run's ability slot arrays (`world.slots`, §2.2's row, `04` §1672): the active, passive and ultimate `AbilityInstance`s, folded in the layout's own addressing order (active, then passive, then ultimate), each instance's `defId`, slot index, level (R-10.8), evolved flag (R-10.12) and persisted cooldown (R-5.17);
 5. the five gameplay RNG stream states (`STREAM_SIM`, `STREAM_COMBAT`, `STREAM_LOOT`, `STREAM_CHOICE`, `STREAM_EVENT`), in that order.
 
@@ -752,7 +754,7 @@ interface UiState {
   boss?: { handle; phase: u8; hp: f64; hpMax: f64 };
   round?: { index: u16; event?: { id: string; remainingS: f64; durationS: f64 } }; // R-19.1, R-19.7
   choice?: { source: 'level' | 'round'; level: u16; roundIndex?: u16; candidates: ChoiceCandidate[]; rerolls: u8; banishes: u8 }; // R-9.9, R-19.9
-  dash: { charges: u8; chargesMax: u8; rechargeLeft: f64; rechargeMax: f64 };       // R-3.8, R-3.9, R-3.16
+  dash: { charges: u8; chargesMax: u8; rechargeLeft: f64; rechargeMax: f64 };       // R-3.8, R-3.9, R-3.16; the two timers are seconds, like cooldownLeft
   waveIndex?: u16;                // 1-based wave of a wave region; absent in every other stage state (R-1.6, R-11.22)
   portal?: { chargeTicks: u16; chargeTicksMax: u16 };  // present from PortalSpawned until activation or leave (R-1.9)
   regionNameKey: string;          // the current RegionDef.id; the HUD resolves the display name from content (07 §2)

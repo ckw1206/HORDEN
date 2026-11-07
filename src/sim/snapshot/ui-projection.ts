@@ -91,7 +91,10 @@ export function createUiProjection(): UiProjection {
     essenceRunTotal: 0,
     activeAbilities: [],
     ultimate: { abilityId: "", cooldownLeft: 0, cooldownMax: 0, ready: false },
-    // A pre-run projection is not in the level-up screen: `choice` and `boss` stay absent.
+    dash: { charges: 0, chargesMax: 0, rechargeLeft: 0, rechargeMax: 0 },
+    regionNameKey: "",
+    // A pre-run projection is not in the level-up screen: `choice`, `boss`, `waveIndex` and
+    // `portal` stay absent.
   };
 }
 

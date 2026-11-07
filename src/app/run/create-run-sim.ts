@@ -13,26 +13,22 @@
 
 import { loadContent } from "@/content/registry";
 import type { ContentRegistry } from "@/content/registry";
-import type { RunMode } from "@/core/content-enums";
-import type { EventSink } from "@/core/contracts";
+import type { EventSink, RunSetup } from "@/core/contracts";
 import { createRngStreams } from "@/core/rng";
 import type { SimClock } from "@/core/time";
 import { createSim, type Sim, type SimDeps } from "@/sim";
 
-/** What a run is built from. The seed is the only field that changes between Retry runs. */
-export interface RunSetup {
+/**
+ * What a run is built from: the hub's {@link RunSetup} and a seed. The seed is the only
+ * field that changes between Retry runs.
+ */
+export interface SeededRunSetup extends RunSetup {
   /** R-1.2: a u32. */
   readonly runSeed: number;
-  /** R-1.3. */
-  readonly mode: RunMode;
-  /** R-15.8: the creature the run starts as. */
-  readonly creatureId: string;
-  /** The starting difficulty. */
-  readonly difficulty: "Easy" | "Normal" | "Hard";
 }
 
 /** The P1 run: Classic, the first startable creature, Normal difficulty. */
-export const P1_RUN_SETUP: Omit<RunSetup, "runSeed"> = {
+export const P1_RUN_SETUP: RunSetup = {
   mode: "classic",
   creatureId: "emberling",
   difficulty: "Normal",
@@ -51,7 +47,7 @@ export function loadRunContent(): ContentRegistry {
 
 /** Build a fresh sim for `setup`, publishing its events to `events`. Throws if the content fails validation. */
 export function createRunSim(
-  setup: RunSetup,
+  setup: SeededRunSetup,
   content: ContentRegistry = loadRunContent(),
   events: EventSink = DROP_EVENTS,
 ): Sim {

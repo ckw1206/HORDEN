@@ -1,6 +1,6 @@
 /**
  * `sim/combat/player-store` — the `Player` component store (`02` §4.4's `Player`
- * row, SoA: `(controllerState, dashState, coyote, buffer)` — *"Exactly one live
+ * row, SoA: `(controllerState, dashTicksLeft, dashDirX, dashDirZ, dashCharges, dashRechargeTicks, coyoteTicks, jumpBufferTicks)` — *"Exactly one live
  * instance but hot every tick; a fixed row keeps hot fields contiguous with
  * `Transform`"*).
  *
@@ -21,9 +21,9 @@
  * `sim/player` instead would make `sim/combat`'s store set import a sibling
  * subtree that itself imports `sim/combat` back, closing an `IR-8` cycle.
  *
- * **Which fields, and why exactly these four.** `HASHED_FIELDS.Player`
- * (`HASHED_FIELDS` in `sim/hash/hashed-fields.ts`) names `controllerState`, `dashState`,
- * `coyote`, `buffer`. The store exposes a row with exactly those four names, so
+ * **Which fields, and why exactly these.** `HASHED_FIELDS.Player`
+ * (`HASHED_FIELDS` in `sim/hash/hashed-fields.ts`) names the eight fields of
+ * {@link PLAYER_STORE_FIELDS}. The store exposes a row with exactly those names, so
  * the fold's field list and the store's columns cannot drift apart: a field added
  * to the manifest with no column is a compile error through {@link PLAYER_STORE_FIELDS}'s
  * `satisfies`, and a column with no manifest entry is the unused-name error in
@@ -46,15 +46,24 @@ import { SoAStore } from "@/sim/ecs";
 
 /**
  * `02` §4.4 — the `Player` store's field names, in `HASHED_FIELDS.Player`'s
- * order. The store's columns and the fold's field list are the same four names
+ * order. The store's columns and the fold's field list are the same names
  * and cannot drift apart silently.
  *
- * All four are `number`-valued: `SoAStore`'s columns are `Float64Array`s, so an
+ * All are `number`-valued: `SoAStore`'s columns are `Float64Array`s, so an
  * enum-like state is carried as its code (`R-2.11` keeps stores index-keyed and
  * numeric). The codes are **column values, not rulebook numbers** — the same
  * distinction `EnemyStore`'s `ENEMY_FACTION_HOSTILE` makes.
  */
-export const PLAYER_STORE_FIELDS = ["controllerState", "dashState", "coyote", "buffer"] as const;
+export const PLAYER_STORE_FIELDS = [
+  "controllerState",
+  "dashTicksLeft",
+  "dashDirX",
+  "dashDirZ",
+  "dashCharges",
+  "dashRechargeTicks",
+  "coyoteTicks",
+  "jumpBufferTicks",
+] as const;
 
 /** The `Player` store's row shape. */
 export type PlayerRow = Record<(typeof PLAYER_STORE_FIELDS)[number], number>;

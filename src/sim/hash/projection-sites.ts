@@ -85,7 +85,8 @@ export const STORE_ROW_SITES = {
   },
   Player: {
     verdict: "exception",
-    description: "02 §4.4 Player row (controllerState, dashState, coyote, buffer)",
+    description:
+      "02 §4.4 Player row (controllerState, dashTicksLeft, dashDirX, dashDirZ, dashCharges, dashRechargeTicks, coyoteTicks, jumpBufferTicks)",
     detail: "no PlayerRow interface exists at M3 (store not built)",
   },
   Enemy: {
