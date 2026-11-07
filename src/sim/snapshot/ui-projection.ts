@@ -1,0 +1,346 @@
+/**
+ * `sim/snapshot/ui-projection` — the `UiProjection` producer (`02` §9.2,
+ * `10-modules.md` §10).
+ *
+ * **What it is.** `publishUiProjection(sim, out)` fills a caller-owned
+ * `UiProjection` (declared at L0 in `core/contracts`, imported downward and never
+ * redeclared) from the sim's current state. `ui/sim-bridge` copies the result into
+ * the UI store; the sim is unaware of the bridge (`02` §9.2).
+ *
+ * **Read-only.** Nothing here writes a `World` or `Sim` field, draws from an RNG
+ * stream, or advances a clock. Per-sim scratch lives in `WeakMap`s off the sim,
+ * the same device as `publishRenderSnapshot`, and is never read by gameplay, so
+ * publishing every tick leaves the `R-16.5` hash identical to not publishing.
+ *
+ * **No per-call allocation (`AGENTS.md` §4).** The `activeAbilities` rows, the
+ * `boss` block, the `choice` block and the throttle's probe projection are
+ * allocated once and reused; `activeAbilities.length` is resized in place. The one
+ * remaining allocation is the iterator of the `Boss` store's `slots()` generator,
+ * and only while a boss is bound.
+ *
+ * **Cadence (`02` §9.2).** `publishUiProjection` fills unconditionally.
+ * `publishUiProjectionIfDue` is the throttled entry: it fills only on a
+ * transition edge or the heartbeat, and returns whether it did.
+ *
+ * **Fields with no sim source today** are set to their neutral value, never
+ * invented:
+ * - `objective` is `""`: no sim state holds objective text (`07` composes it in
+ *   the UI; `08` Deferred item 3 is open).
+ * - `choice.candidates` is `[]`: `LevelUpSystem` hands the generated offers to the
+ *   `LevelUpOffered` event and keeps them nowhere, so the sim has nothing to read
+ *   back (`R-9.9`).
+ * - With no live `Player` row (after `R-7.6`'s despawn) `hp`, `hpMax` and `shield`
+ *   are `0`.
+ *
+ * Determinism (`AGENTS.md` §4): plain reads and `+ - * /`, ascending-index loops,
+ * no `Map`/`Set` iteration, no sort, no clock.
+ */
+
+import type { UiProjection } from "@/core/contracts";
+import type { EntityHandle } from "@/core/ids";
+import { NULL_HANDLE } from "@/core/ecs";
+import { TICKS_PER_SECOND } from "@/core/time";
+import { SLOTS_ACTIVE_MAX } from "@/content/abilities";
+import type { Sim } from "../bootstrap";
+import type { AbilityInstance } from "../abilities";
+import type { BossStore } from "../boss";
+import type { HealthStore } from "../combat";
+import { xpToNext } from "../progression";
+
+/** The player is entity slot 1 in every `createSim` world (slot 0 is `NULL_HANDLE`). */
+const PLAYER_SLOT_INDEX = 1;
+
+/**
+ * `02` §9.2's idle heartbeat while `RUN_ACTIVE`. The design states a default
+ * rate, not a rulebook value (`02` Deferred item 2), so it is named once here.
+ */
+const UI_HEARTBEAT_HZ = 10;
+
+/** Ticks between heartbeats (`R-1.1`: ticks are the sim's time). */
+export const UI_HEARTBEAT_TICKS = TICKS_PER_SECOND / UI_HEARTBEAT_HZ;
+
+type ActiveRow = UiProjection["activeAbilities"][number];
+type BossBlock = NonNullable<UiProjection["boss"]>;
+type ChoiceBlock = NonNullable<UiProjection["choice"]>;
+
+/** The reusable blocks one `out` projection points at. */
+interface Scratch {
+  readonly actives: ActiveRow[];
+  readonly boss: BossBlock;
+  readonly choice: ChoiceBlock;
+}
+
+const SCRATCH = new WeakMap<object, Scratch>();
+
+/** A fresh neutral projection: a run that has not started publishing yet. */
+export function createUiProjection(): UiProjection {
+  return {
+    phase: "BOOTSTRAP",
+    hp: 0,
+    hpMax: 0,
+    shield: 0,
+    level: 1,
+    xp: 0,
+    xpToNext: 0,
+    runTimeS: 0,
+    regionIndex: 0,
+    objective: "",
+    essenceRunTotal: 0,
+    activeAbilities: [],
+    ultimate: { abilityId: "", cooldownLeft: 0, cooldownMax: 0, ready: false },
+    // A pre-run projection is not in the level-up screen: `choice` and `boss` stay absent.
+  };
+}
+
+function scratchFor(out: UiProjection): Scratch {
+  let scratch = SCRATCH.get(out);
+  if (scratch === undefined) {
+    const actives: ActiveRow[] = [];
+    for (let i = 0; i < SLOTS_ACTIVE_MAX; i += 1) {
+      actives.push({ slotIndex: 0, abilityId: "", level: 1, cooldownLeft: 0, cooldownMax: 0 });
+    }
+    scratch = {
+      actives,
+      boss: { handle: NULL_HANDLE, phase: 0, hp: 0, hpMax: 0 },
+      choice: { level: 1, candidates: [], rerolls: 0, banishes: 0 },
+    };
+    SCRATCH.set(out, scratch);
+  }
+  return scratch;
+}
+
+/** `R-5.17` — a cooldown held in ticks, shown in seconds (`R-1.1`). */
+function ticksToSeconds(ticks: number): number {
+  return ticks / TICKS_PER_SECOND;
+}
+
+/**
+ * Fill `out` from the sim's current state, in place. Every field cites the rule
+ * that owns its value; `out` is the only thing written.
+ */
+export function publishUiProjection(sim: Sim, out: UiProjection): void {
+  const world = sim.world;
+  const run = world.progression;
+  const scratch = scratchFor(out);
+  const stores = world.stores.byName;
+
+  out.phase = world.run.phase; // R-1.14
+  out.runTimeS = world.run.runTimeS; // R-1.15
+
+  // R-7.1 health, R-7.3 shield. The `Player` row gates the read because a freed
+  // slot 1 can be recycled by another entity (R-7.6, R-16.7).
+  const player = stores.get("Player") as { has(index: number): boolean } | undefined;
+  const health = stores.get("Health") as HealthStore | undefined;
+  const record =
+    player?.has(PLAYER_SLOT_INDEX) === true ? health?.recordAt(PLAYER_SLOT_INDEX) : undefined;
+  out.hp = record?.health ?? 0;
+  out.hpMax = record?.maxHealth ?? 0;
+  out.shield = record?.shield ?? 0;
+
+  out.level = run.level; // R-9.6
+  out.xp = run.xpTotal; // R-9.7
+  out.xpToNext = xpToNext(run.level); // R-9.5
+  out.regionIndex = world.stage.regionIndex; // R-13.1; 0 in Survival (R-1.12)
+  out.objective = ""; // no sim source (module header)
+  out.essenceRunTotal = run.essenceEarned; // R-15.4
+
+  fillAbilities(world.slots, out, scratch);
+  fillBoss(stores.get("Boss") as BossStore | undefined, out, scratch);
+
+  // R-9.8: the offer is open only in `LU_PRESENT`, while the session is in
+  // `LEVEL_UP`. A selection delivered through `deliverLevelUpSelection` moves the
+  // FSM to `LU_APPLY` at once, which closes it.
+  if (run.levelUpState === "LU_PRESENT" && world.run.phase === "LEVEL_UP") {
+    const choice = scratch.choice;
+    choice.level = run.level; // matches `LevelUpOffered.level` (02 §8.2)
+    choice.candidates.length = 0; // no sim source (module header)
+    choice.rerolls = run.rerollsRemaining; // R-9.10
+    choice.banishes = run.banishesRemaining; // R-9.10
+    out.choice = choice;
+  } else {
+    delete out.choice;
+  }
+}
+
+/** `R-5.1`/`R-5.17` — the active slots in ascending index, and the ultimate. */
+function fillAbilities(slots: Sim["world"]["slots"], out: UiProjection, scratch: Scratch): void {
+  const rows = out.activeAbilities;
+  let count = 0;
+  if (slots !== null) {
+    for (let i = 0; i < slots.active.length; i += 1) {
+      const instance = slots.active[i];
+      if (instance === null || instance === undefined) continue;
+      if (count >= scratch.actives.length) {
+        scratch.actives.push({
+          slotIndex: 0,
+          abilityId: "",
+          level: 1,
+          cooldownLeft: 0,
+          cooldownMax: 0,
+        });
+      }
+      const row = scratch.actives[count]!;
+      fillActiveRow(row, instance);
+      rows[count] = row;
+      count += 1;
+    }
+  }
+  rows.length = count;
+
+  const ultimate = out.ultimate;
+  const instance = slots?.ultimate ?? null;
+  if (instance === null) {
+    ultimate.abilityId = "";
+    ultimate.cooldownLeft = 0;
+    ultimate.cooldownMax = 0;
+    ultimate.ready = false;
+  } else {
+    ultimate.abilityId = instance.defId;
+    ultimate.cooldownLeft = ticksToSeconds(instance.cooldownRemainingTicks);
+    ultimate.cooldownMax = ticksToSeconds(instance.cadenceTicks); // R-5.15
+    ultimate.ready = instance.cooldownRemainingTicks === 0; // R-5.17 cooldown readiness
+  }
+}
+
+function fillActiveRow(row: ActiveRow, instance: AbilityInstance): void {
+  row.slotIndex = instance.slotIndex;
+  row.abilityId = instance.defId;
+  row.level = instance.level; // R-10.8
+  row.cooldownLeft = ticksToSeconds(instance.cooldownRemainingTicks); // R-5.17
+  row.cooldownMax = ticksToSeconds(instance.cadenceTicks); // R-5.3
+}
+
+/** `R-12.2`/`R-12.3` — the lowest-slot bound boss, if any. */
+function fillBoss(store: BossStore | undefined, out: UiProjection, scratch: Scratch): void {
+  if (store !== undefined && store.size > 0) {
+    for (const index of store.slots()) {
+      const entry = store.entryAt(index);
+      if (entry === undefined) continue;
+      const boss = scratch.boss;
+      boss.handle = entry.handle as EntityHandle;
+      boss.phase = entry.encounter.fsm.phaseIndex; // R-12.3
+      boss.hp = entry.encounter.fsm.health; // R-7.1
+      boss.hpMax = entry.encounter.fsm.maxHealth; // R-12.11
+      out.boss = boss;
+      return;
+    }
+  }
+  delete out.boss;
+}
+
+/** The scalars whose change is a transition edge (`02` §9.2), as last published. */
+interface EdgeKey {
+  phase: string;
+  level: number;
+  hp: number;
+  hpMax: number;
+  shield: number;
+  regionIndex: number;
+  ultimateReady: boolean;
+  /** Bit `i` set when active row `i` is off cooldown. */
+  readyMask: number;
+  abilityCount: number;
+  /** `-1` when no boss is bound. */
+  bossPhase: number;
+  /** `-1` when no level-up is open. */
+  choiceLevel: number;
+}
+
+interface ThrottleState {
+  /** The projection the edge test reads, so `out` is untouched on a skipped call. */
+  readonly probe: UiProjection;
+  readonly last: EdgeKey;
+  published: boolean;
+  lastTick: number;
+}
+
+const THROTTLES = new WeakMap<object, ThrottleState>();
+
+function throttleFor(sim: Sim): ThrottleState {
+  let state = THROTTLES.get(sim);
+  if (state === undefined) {
+    state = {
+      probe: createUiProjection(),
+      last: {
+        phase: "",
+        level: 0,
+        hp: 0,
+        hpMax: 0,
+        shield: 0,
+        regionIndex: 0,
+        ultimateReady: false,
+        readyMask: 0,
+        abilityCount: 0,
+        bossPhase: -1,
+        choiceLevel: -1,
+      },
+      published: false,
+      lastTick: 0,
+    };
+    THROTTLES.set(sim, state);
+  }
+  return state;
+}
+
+/** Whether `probe` differs from `last` on any `02` §9.2 transition edge. */
+function edgeChanged(probe: UiProjection, last: EdgeKey): boolean {
+  let readyMask = 0;
+  for (let i = 0; i < probe.activeAbilities.length; i += 1) {
+    if (probe.activeAbilities[i]!.cooldownLeft === 0) readyMask |= 1 << i;
+  }
+  return (
+    probe.phase !== last.phase ||
+    probe.level !== last.level ||
+    probe.hp !== last.hp ||
+    probe.hpMax !== last.hpMax ||
+    probe.shield !== last.shield ||
+    probe.regionIndex !== last.regionIndex ||
+    probe.ultimate.ready !== last.ultimateReady ||
+    readyMask !== last.readyMask ||
+    probe.activeAbilities.length !== last.abilityCount ||
+    (probe.boss?.phase ?? -1) !== last.bossPhase ||
+    (probe.choice?.level ?? -1) !== last.choiceLevel
+  );
+}
+
+function recordEdgeKey(probe: UiProjection, last: EdgeKey): void {
+  let readyMask = 0;
+  for (let i = 0; i < probe.activeAbilities.length; i += 1) {
+    if (probe.activeAbilities[i]!.cooldownLeft === 0) readyMask |= 1 << i;
+  }
+  last.phase = probe.phase;
+  last.level = probe.level;
+  last.hp = probe.hp;
+  last.hpMax = probe.hpMax;
+  last.shield = probe.shield;
+  last.regionIndex = probe.regionIndex;
+  last.ultimateReady = probe.ultimate.ready;
+  last.readyMask = readyMask;
+  last.abilityCount = probe.activeAbilities.length;
+  last.bossPhase = probe.boss?.phase ?? -1;
+  last.choiceLevel = probe.choice?.level ?? -1;
+}
+
+/**
+ * The throttled entry (`02` §9.2): fill `out` and return `true` when a transition
+ * edge occurred since the last fill, or when the heartbeat is due while
+ * `RUN_ACTIVE`; otherwise leave `out` untouched and return `false`. The first
+ * call for a sim always fills. The edges are the `02` §9.2 list — a change in HP,
+ * max HP or shield, level, phase, a cooldown becoming ready or not, the boss's
+ * phase — plus the region, the loadout size and the level-up screen opening.
+ */
+export function publishUiProjectionIfDue(sim: Sim, out: UiProjection): boolean {
+  const state = throttleFor(sim);
+  const probe = state.probe;
+  publishUiProjection(sim, probe);
+
+  const tick = sim.world.tick;
+  const heartbeatDue = probe.phase === "RUN_ACTIVE" && tick - state.lastTick >= UI_HEARTBEAT_TICKS;
+  if (state.published && !heartbeatDue && !edgeChanged(probe, state.last)) return false;
+
+  publishUiProjection(sim, out);
+  recordEdgeKey(probe, state.last);
+  state.published = true;
+  state.lastTick = tick;
+  return true;
+}
