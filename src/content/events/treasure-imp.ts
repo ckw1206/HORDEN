@@ -3,12 +3,12 @@
  * Essence if it dies before the event ends, through `spawn_fleeing_enemy`.
  */
 
+import { TREASURE_IMP_ESSENCE } from "@/content/balance";
 import type { RoundEventDef } from "@/content/keys";
 import {
   EVENT_TREASURE_DURATION_S,
   EVENT_TREASURE_MIN_ROUND,
   EVENT_TREASURE_WEIGHT,
-  TREASURE_IMP_ESSENCE,
 } from "./constants";
 
 export const treasureImp: RoundEventDef = {

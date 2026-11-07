@@ -10,7 +10,7 @@
  *   `pendingRoundChoice` is set (R-19.2 step 2, R-19.10).
  * - **Round start.** Classic: the stage machine is in `WAVE_ACTIVE` for a round index
  *   not yet started. Survival: the same boundary as the clear, the clear first
- *   (R-19.2 step 3). `RoundStarted` is emitted, then the event is drawn and started.
+ *   (R-19.2 step 3). `RoundStarted` is emitted, the R-11.24 burst is applied, then the event is drawn and started.
  *
  * Otherwise an active event ticks, and ends when its ticks run out (R-19.6). The event
  * counts down only on ticks this system runs, which is `RUN_ACTIVE` only (R-14.3).
@@ -20,6 +20,7 @@
  */
 
 import type { RoundEventDef } from "@/content/keys";
+import { applyRoundBurst } from "../spawn";
 import { INTER_WAVE_PAUSE_TICKS } from "../stage";
 import type { Sim } from "../bootstrap";
 import { drawRoundEvent } from "./event-draw";
@@ -75,6 +76,8 @@ function startRound(
   const { round } = world;
   round.roundIndex = roundIndex;
   sim.events.emit({ kind: "RoundStarted", tick: world.tick, roundIndex });
+  // R-11.24 / R-19.2 step 1: the round's spawn burst lands right after `RoundStarted`.
+  applyRoundBurst(world.budget, roundIndex);
 
   const def = drawRoundEvent(
     defs,

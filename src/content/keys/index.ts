@@ -327,7 +327,7 @@ export const SYNERGY_TAGS: readonly SynergyTag[] = [
  *   content validation **by name** at load (`R-18.16`), which is the required
  *   behaviour — not a runtime branch, and not a silent no-op.
  *
- * The other ids `06` §3.2 sketches (`charge`, `strafe`, `flee_low_hp`,
+ * The other ids `06` §3.2 sketches (`charge`, `strafe`,
  * `summoner`) are **not declared here**: no MVP archetype consumes them, and
  * declaring a module nobody consumes is the placeholder scaffolding `AGENTS.md`
  * §5 forbids. They append to this union when a record first references them —
@@ -335,7 +335,7 @@ export const SYNERGY_TAGS: readonly SynergyTag[] = [
  * any existing system.
  */
 export type EnemyBehaviourId =
-  "pursue_melee" | "kite_ranged" | "rush_detonate" | "pattern_scripted";
+  "pursue_melee" | "kite_ranged" | "rush_detonate" | "flee_low_hp" | "pattern_scripted";
 
 /**
  * The behaviour keys as a runtime list, in `R-11.3`'s order (the three MVP
@@ -348,6 +348,7 @@ export const ENEMY_BEHAVIOUR_IDS: readonly EnemyBehaviourId[] = [
   "pursue_melee",
   "kite_ranged",
   "rush_detonate",
+  "flee_low_hp",
   "pattern_scripted",
 ];
 

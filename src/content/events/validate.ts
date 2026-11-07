@@ -12,7 +12,7 @@
  * Pure functions of the records: callable from a test with no world.
  */
 
-import { WAVE_DURATION_S } from "@/content/balance";
+import { TREASURE_IMP_ESSENCE, WAVE_DURATION_S } from "@/content/balance";
 import {
   ROUND_EVENT_EFFECT_KEYS,
   ROUND_EVENT_IDS,
@@ -44,7 +44,6 @@ import {
   STAR_TELEGRAPH_S,
   SURGE_SPAWN_MULT,
   SURGE_XP_MULT,
-  TREASURE_IMP_ESSENCE,
 } from "./constants";
 
 /** One content-validation failure: file, field, rule ID and a message. */

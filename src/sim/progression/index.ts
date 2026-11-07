@@ -19,6 +19,7 @@ export {
   recordKill,
   retainOffer,
   spawnXpOrbs,
+  spawnHealGlobe,
   stepOrbCollection,
 } from "./run-progression";
 export type {

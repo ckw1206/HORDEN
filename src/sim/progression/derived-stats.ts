@@ -106,14 +106,15 @@ export function runMoveSpeedPct(run: RunProgression): number {
 /**
  * `R-6.2` — the one multiplicative pool a player damage instance carries,
  * `1 + Σpct` over `damagePct`, `abilityPct` and `evolutionPct`, summed in the
- * block's order and evaluated once.
+ * block's order and evaluated once. `eventDamagePct` is the round event's in-run
+ * `damagePct` buff (`R-19.7`, `05` §5.4), a further entry of the same pool.
  */
-export function runDamagePctPool(run: RunProgression): number {
+export function runDamagePctPool(run: RunProgression, eventDamagePct = 0): number {
   const sum =
     sumRunModifiers(run, "damagePct", "pctAdd") +
     sumRunModifiers(run, "abilityPct", "pctAdd") +
     sumRunModifiers(run, "evolutionPct", "pctAdd");
-  return 1 + sum;
+  return 1 + sum + eventDamagePct;
 }
 
 /** `R-6.1` step 1 — `ΣdamageFlat`, the flat adds a player damage instance carries. */

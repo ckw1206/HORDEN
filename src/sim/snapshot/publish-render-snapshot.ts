@@ -62,7 +62,12 @@ import { NULL_HANDLE } from "@/core/ecs";
 import type { Sim } from "../bootstrap";
 import type { Projectile } from "../combat";
 import type { OrbState } from "../progression";
-import { LANE_FOR_ORB, LANE_FOR_PROJECTILE, laneForEntity } from "./mesh-kind-lanes";
+import {
+  LANE_FOR_HEAL_GLOBE,
+  LANE_FOR_ORB,
+  LANE_FOR_PROJECTILE,
+  laneForEntity,
+} from "./mesh-kind-lanes";
 
 /** The packed lanes of one `entities` row (`02` §9.1). */
 const LANES_PER_ENTITY = 7;
@@ -458,7 +463,7 @@ function scoutFor(sim: Sim): Scout {
         slot.y = orb.y;
         slot.z = orb.z;
         slot.rotY = 0;
-        slot.meshKind = LANE_FOR_ORB;
+        slot.meshKind = (orb.healAmount ?? 0) > 0 ? LANE_FOR_HEAL_GLOBE : LANE_FOR_ORB;
         slot.tint = 0;
       },
     };

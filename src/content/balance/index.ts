@@ -59,6 +59,7 @@ export {
   ELITE_ALPHA_WEIGHT,
   ELITE_STORMSHELL_WEIGHT,
   ELITE_TYPE_IDS,
+  ELITE_HEAL_AMOUNT,
 } from "./elite-constants";
 export type { EliteTypeId } from "./elite-constants";
 

@@ -100,6 +100,11 @@ export interface BehaviourInput {
   readonly playerAlive: boolean;
   /** Distance to the player, precomputed. */
   readonly distanceToPlayer: number;
+  /**
+   * The enemy's own `health / maxHealth`, in `[0, 1]`; absent reads as full health.
+   * Read by `flee_low_hp` (`06` §3.3).
+   */
+  readonly selfHealthFraction?: number;
   /** Line of sight; MVP always true unless in an obstacle shadow (`06` §3.1). */
   readonly hasLineOfSight: boolean;
   /** Remaining attack cooldown, in ticks (`R-11.9`). */
