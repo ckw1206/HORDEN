@@ -41,6 +41,8 @@ import {
 import type { DamageInstance, StatusWorldHooks, TriggerOrderContext } from "../combat";
 import { createCandidateBuffer } from "../spatial";
 import { applyAbilityStatuses } from "../abilities/status-application";
+import type { StatusApplicationContext } from "../abilities/status-application";
+import { abilityStatusChanceBonus } from "./ability-damage";
 import { ABILITY_DEFS, abilityDefsById, type AbilityDef } from "@/content/abilities";
 import { burstOnEliteDeath, enemyCodeOf, staggerEnemyOnHit } from "../ai/enemy-hit-effects";
 import { healthStoreFor } from "./health-system";
@@ -184,29 +186,43 @@ function statusWorldHooksFor(sim: Sim): StatusWorldHooks {
  * `applyStatusToEntity`, the one place the R-8 gate and the `StatusApplied`
  * emit live.
  */
-function statusApplicationContext(sim: Sim) {
-  return {
-    lookup: (defId: string): AbilityDef | undefined => ABILITY_BY_ID.get(defId),
-    rng: sim.world.rng.STREAM_COMBAT,
-    nowTick: sim.world.tick,
-    applyStatus: (
-      target: DamageInstance["targetHandle"],
-      kind: Parameters<typeof applyStatusToEntity>[2],
-      source: Parameters<typeof applyStatusToEntity>[3],
-    ) => {
-      const record = healthStoreFor(sim.world).peek(target);
-      const invulnerable = record !== undefined && isInvulnerable(record, sim.world.tick);
-      applyStatusToEntity(
-        sim,
-        target,
-        kind,
-        source,
-        { alive: true, invulnerable, cappedToZero: false },
-        statusWorldHooksFor(sim),
-      );
-    },
-  };
+export function statusApplicationContext(sim: Sim): StatusApplicationContext {
+  let ctx = statusApplicationContexts.get(sim);
+  if (ctx === undefined) {
+    ctx = {
+      lookup: (defId: string): AbilityDef | undefined => ABILITY_BY_ID.get(defId),
+      rng: sim.world.rng.STREAM_COMBAT,
+      nowTick: sim.world.tick,
+      chanceBonus: (defId: string, statusIndex: number): number =>
+        abilityStatusChanceBonus(sim, defId, statusIndex),
+      applyStatus: (
+        target: DamageInstance["targetHandle"],
+        kind: Parameters<typeof applyStatusToEntity>[2],
+        source: Parameters<typeof applyStatusToEntity>[3],
+      ) => {
+        const record = healthStoreFor(sim.world).peek(target);
+        const invulnerable = record !== undefined && isInvulnerable(record, sim.world.tick);
+        applyStatusToEntity(
+          sim,
+          target,
+          kind,
+          source,
+          { alive: true, invulnerable, cappedToZero: false },
+          statusWorldHooksFor(sim),
+        );
+      },
+    };
+    statusApplicationContexts.set(sim, ctx);
+  }
+  ctx.nowTick = sim.world.tick;
+  return ctx;
 }
+
+/** One status context per sim, refreshed with the current tick on each call. */
+const statusApplicationContexts = new WeakMap<
+  Sim,
+  { -readonly [K in keyof StatusApplicationContext]: StatusApplicationContext[K] }
+>();
 
 /** The reusable trigger runtime for one world and the instance it is firing for. */
 interface GrantedTriggerRuntime extends TriggerRuntime {

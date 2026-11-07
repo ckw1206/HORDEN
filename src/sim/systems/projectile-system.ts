@@ -55,8 +55,8 @@ import {
   stepProjectile,
 } from "../combat";
 import type { CapsuleXZ, Projectile, ProjectileStepContext } from "../combat";
-import { runCritChance, runCritMultiplier, runDamageFlat, runDamagePctPool } from "../progression";
 import { createCandidateBuffer } from "../spatial";
+import { abilityCritBonus, stampPlayerDamage } from "./ability-damage";
 import { rebuildSpatialHash } from "./collision-system";
 import { phaseMask, type SystemDef } from "./system-def";
 
@@ -152,15 +152,14 @@ function stepContext(sim: Sim): ProjectileStepContext {
       // modifiers; an enemy projectile carries the neutral values (the pipeline
       // rolls crit once, from STREAM_COMBAT, when `critEligible`).
       if (projectile.ownerFaction === "player") {
-        const run = sim.world.progression;
-        instance.flatAdds = runDamageFlat(run);
-        instance.pctPool = runDamagePctPool(
-          run,
-          sim.world.round.buffDamagePct,
+        const abilityId = projectile.abilityId;
+        stampPlayerDamage(
+          sim,
+          instance,
           projectile.damage.element,
+          abilityId === null ? 0 : abilityCritBonus(sim, abilityId),
+          null,
         );
-        instance.critChance = runCritChance(run);
-        instance.critMultiplier = runCritMultiplier(run);
       }
       instance.critEligible = projectile.damage.critEligible;
       instance.bypassShield = projectile.damage.bypassShield;

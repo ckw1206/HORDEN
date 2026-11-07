@@ -56,6 +56,7 @@ export {
   casterHandleFor,
   resolveFireAim,
   slotHasTarget,
+  strategyUsesTargetRow,
   strategyYieldsTarget,
   targetHandleFor,
 } from "./targeting-side";
@@ -100,3 +101,13 @@ export type {
   SummonSpec,
   SummonTargetFilter,
 } from "./summon";
+
+export {
+  cadenceMultiplierAt,
+  cadenceTicksAtLevel,
+  createAbilityStats,
+  fillAbilityStats,
+  statusChanceAddAt,
+} from "./stats";
+export type { AbilityStats } from "./stats";
+export type { AreaFire } from "./behaviors/area";

@@ -68,6 +68,11 @@ export interface StatusApplicationContext {
   readonly nowTick: number;
   /** The sink that resolves eligibility and writes the container. */
   readonly applyStatus: ApplyStatusSink;
+  /**
+   * The ability's level-scaled chance bonus for `statusApplications[index]`
+   * (`04` §6.1). Absent means no bonus.
+   */
+  readonly chanceBonus?: (defId: string, statusIndex: number) => number;
 }
 
 /**
@@ -97,10 +102,13 @@ export function applyAbilityStatuses(
     const application = applications[i]!;
     // A chance of 1 applies unconditionally (no draw); a chance in (0,1) rolls
     // from STREAM_COMBAT (R-8, R-16.1); a chance of 0 never applies.
-    if (application.chance <= 0) continue;
-    if (application.chance < 1) {
+    const chance =
+      application.chance +
+      (ctx.chanceBonus === undefined ? 0 : ctx.chanceBonus(instance.abilityId, i));
+    if (chance <= 0) continue;
+    if (chance < 1) {
       const roll = ctx.rng.nextFloat();
-      if (roll >= application.chance) continue;
+      if (roll >= chance) continue;
     }
     const magnitude =
       application.magnitudeOverride === undefined ? undefined : application.magnitudeOverride;

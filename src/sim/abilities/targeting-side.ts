@@ -152,13 +152,34 @@ export function slotHasTarget(sim: Sim, slotIndex: number): boolean {
 }
 
 /**
- * Whether a targeting strategy writes a target handle that {@link slotHasTarget}
- * can see. `self_centered` resolves to the caster's own position with no handle
- * (`R-5.6`), so the readiness test never finds a target for it and an ability
- * using it never fires. A keyed table over the strategy union (a missing member
- * is a compile error) rather than a branch on the strategy name (`AGENTS.md` §3).
+ * Whether a targeting strategy resolves for the `R-5.3` readiness test, as opposed
+ * to being unable to. Every strategy resolves: `self_centered` resolves to the
+ * caster itself (`R-5.6`: "origin = the caster; no target id"). A keyed table over
+ * the strategy union (a missing member is a compile error) rather than a branch on
+ * the strategy name (`AGENTS.md` §3). The offer filter (`sim/upgrades/deliverable`)
+ * reads this.
  */
 const STRATEGY_YIELDS_TARGET: Readonly<Record<TargetStrategy, boolean>> = {
+  nearest: true,
+  lowest_health: true,
+  highest_health: true,
+  random_valid: true,
+  directional: true,
+  ground_targeted: true,
+  self_centered: true,
+};
+
+/** Whether an ability with `strategy` can pass the `R-5.3` readiness test. */
+export function strategyYieldsTarget(strategy: TargetStrategy): boolean {
+  return STRATEGY_YIELDS_TARGET[strategy];
+}
+
+/**
+ * Whether a strategy's result lives in the slot's `Target` row. `self_centered`
+ * has no target id (`R-5.6`); its readiness is "a hostile unit is within the
+ * ability's reach of the caster" instead.
+ */
+const STRATEGY_USES_TARGET_ROW: Readonly<Record<TargetStrategy, boolean>> = {
   nearest: true,
   lowest_health: true,
   highest_health: true,
@@ -168,7 +189,7 @@ const STRATEGY_YIELDS_TARGET: Readonly<Record<TargetStrategy, boolean>> = {
   self_centered: false,
 };
 
-/** Whether an ability with `strategy` can pass the `R-5.6` readiness test. */
-export function strategyYieldsTarget(strategy: TargetStrategy): boolean {
-  return STRATEGY_YIELDS_TARGET[strategy];
+/** Whether `strategy` writes a handle into the slot's `Target` row. */
+export function strategyUsesTargetRow(strategy: TargetStrategy): boolean {
+  return STRATEGY_USES_TARGET_ROW[strategy];
 }

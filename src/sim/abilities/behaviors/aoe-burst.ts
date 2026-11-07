@@ -1,0 +1,47 @@
+/**
+ * `sim/abilities/behaviors/aoe-burst` — the **`aoe_burst`** delivery kind
+ * (`04` §4.1, `R-5.12`, `R-5.13`).
+ *
+ * An area centred on the caster that delivers `multiHitTicks` waves spaced
+ * `multiHitIntervalS` apart. Wave 0 lands on the cast tick; the zone runtime
+ * (`sim/systems/ability-zones`) delivers every wave, each one damage instance per
+ * intersecting hostile in ascending id order.
+ */
+
+import { secondsToTicks } from "@/core/time";
+import { spawnAbilityZone } from "../../systems/ability-zones";
+import type { AbilityInstance } from "../instance";
+import { createAbilityStats, fillAbilityStats } from "../stats";
+import type { Behavior, BehaviorContext, BehaviorFactory } from "./behavior";
+import type { ProjectileBehaviorContext } from "./projectile";
+
+const LEVEL_ONE = createAbilityStats();
+
+export const aoeBurstBehaviorFactory: BehaviorFactory = (ctx: BehaviorContext): Behavior => {
+  const pctx = ctx as ProjectileBehaviorContext;
+  const def = pctx.def;
+  const spacing = secondsToTicks(def.multiHitIntervalS);
+  return {
+    isReady(instance: AbilityInstance): boolean {
+      return instance.firesAutomatically && instance.cooldownRemainingTicks === 0;
+    },
+    fire(instance: AbilityInstance): number {
+      const area = pctx.area;
+      if (area === null || area === undefined || area.sim === null) return 0;
+      const stats = pctx.stats ?? fillAbilityStats(def, 1, LEVEL_ONE);
+      spawnAbilityZone(area.sim, def, stats, area.ownerHandle, {
+        x: area.originX,
+        z: area.originZ,
+        follow: false,
+        durationTicks: -1,
+        hits: stats.multiHitTicks > 1 ? stats.multiHitTicks : 1,
+        intervalTicks: spacing,
+        refresh: false,
+      });
+      return instance.cadenceTicks;
+    },
+    tick(): void {
+      // Waves are advanced by the zone runtime.
+    },
+  };
+};
