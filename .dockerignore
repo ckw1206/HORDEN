@@ -1,0 +1,30 @@
+# Keep the build context to the tracked source; everything here is either
+# rebuilt inside the image or is local state.
+.git
+node_modules
+**/node_modules
+dist
+dist-ssr
+coverage
+.vite
+*.tsbuildinfo
+.eslintcache
+vite.config.ts.timestamp-*
+playwright-report
+blob-report
+test-results
+playwright/.cache
+artifacts
+.pnpm-store
+.npm-cache
+.pw-browsers
+.agents
+.sdd
+.work
+.opencode
+.env
+.env.*
+*.log
+.vscode
+.idea
+.DS_Store
