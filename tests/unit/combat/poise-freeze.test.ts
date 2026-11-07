@@ -1,0 +1,172 @@
+/**
+ * `R-11.11` poise gates hit-stagger, and `R-8.6`/`R-11.18` give an elite its own
+ * Freeze-Immunity window. Both are record fields (`poise`, `freezeImmunityS`) that
+ * nothing read on the enemy path; these tests drive the real drain and the real
+ * `DamageSystem` / `StatusContainer`, so removing either wire fails them.
+ */
+
+import { describe, expect, it } from "vitest";
+import type { InputFrame } from "@/core/input";
+
+const IDLE_FRAME: InputFrame = {
+  move: { x: 0, y: 0 },
+  aimYaw: 0,
+  aimPitch: 0,
+  buttons: 0,
+  pressed: 0,
+  seq: 0,
+};
+import { FREEZE_IMMUNITY_ELITE_S } from "@/content/balance";
+import { ENEMY_DEFS } from "@/content/enemies";
+import { secondsToTicks } from "@/core/time";
+import { aiRecordFor } from "@/sim/ai/enemy-movement-system";
+import { HIT_STAGGER_TICKS } from "@/sim/ai/enemy-damage-reaction";
+import {
+  createDamageInstance,
+  enemyPoise,
+  FREEZE_IMMUNITY_TICKS,
+  StatusContainer,
+  type StatusStore,
+} from "@/sim/combat";
+import { drainSpawnRequests, Promotion } from "@/sim/spawn";
+import { DamageSystem } from "@/sim/systems/damage-system";
+import { createFixtureSpec } from "../../harness/content-fixture";
+import { makeSim, type SimHarness } from "../../harness/make-sim";
+
+function liveSim(): SimHarness {
+  return makeSim({
+    content: createFixtureSpec().build(),
+    runSeed: 0x9015e,
+    mode: "classic",
+    creatureId: "fix_creature",
+    difficulty: "Normal",
+  });
+}
+
+function realise(h: SimHarness, id: string, promotion: number): number {
+  const requests = h.sim.spawnScratch.requests;
+  requests.count = 1;
+  requests.archetypeIds[0] = id as never;
+  requests.xs[0] = 12;
+  requests.ys[0] = 0;
+  requests.zs[0] = 0;
+  requests.costs[0] = 1;
+  requests.promotions[0] = promotion;
+  requests.usedAnchor[0] = false;
+  requests.ds[0] = 1;
+  expect(drainSpawnRequests(h.sim.world, requests, h.sim.spawnDrainScratch)).toBe(1);
+  const enemies = h.sim.world.stores.byName.get("Enemy") as { slots(): Iterable<number> };
+  return [...enemies.slots()][0]!;
+}
+
+/** Queue one non-lethal ability hit (`abilityId` set) on `slot` and resolve it. */
+function hit(h: SimHarness, slot: number, abilityId: string | null): void {
+  const inst = createDamageInstance();
+  inst.sourceHandle = null;
+  inst.targetHandle = h.sim.world.handles.handleAt(slot);
+  inst.abilityId = abilityId as never;
+  inst.baseDamage = 1;
+  inst.pctPool = 1;
+  inst.critEligible = false;
+  inst.ignoresAttackerPools = true;
+  h.sim.world.queues.damage.enqueue(inst);
+  DamageSystem.run(h.sim, IDLE_FRAME);
+}
+
+function staggerOf(h: SimHarness, slot: number): number {
+  return aiRecordFor(h.sim.world, h.sim.world.handles.handleAt(slot))!.staggerTicksLeft;
+}
+
+describe("R-11.11 — poise gates hit-stagger on the enemy path", () => {
+  it("poise 0 (basic_crawler): an ability hit staggers for HIT_STAGGER_TICKS", () => {
+    const h = liveSim();
+    const slot = realise(h, "basic_crawler", Promotion.None);
+    expect(ENEMY_DEFS.find((d) => (d.id as string) === "basic_crawler")!.stats.poise).toBe(0);
+    expect(staggerOf(h, slot)).toBe(0);
+    hit(h, slot, "test_ability");
+    expect(staggerOf(h, slot)).toBe(HIT_STAGGER_TICKS);
+  });
+
+  it("poise 1 (an elite, R-11.18): the same hit does not stagger", () => {
+    const h = liveSim();
+    const slot = realise(h, "elite_alpha", Promotion.Alpha);
+    const store = h.sim.world.stores.byName.get("Enemy") as {
+      archetypeCodeAt(i: number): number | undefined;
+    };
+    expect(enemyPoise(store.archetypeCodeAt(slot)!)).toBe(1);
+    hit(h, slot, "test_ability");
+    expect(staggerOf(h, slot)).toBe(0);
+  });
+
+  it("poise 1 (tank_bulwark): the same hit does not stagger", () => {
+    const h = liveSim();
+    const slot = realise(h, "tank_bulwark", Promotion.None);
+    hit(h, slot, "test_ability");
+    expect(staggerOf(h, slot)).toBe(0);
+  });
+
+  it("a status tick (no ability) is not a melee or large hit and does not stagger", () => {
+    const h = liveSim();
+    const slot = realise(h, "basic_crawler", Promotion.None);
+    hit(h, slot, null);
+    expect(staggerOf(h, slot)).toBe(0);
+  });
+});
+
+/** Apply Freeze, run it to expiry, and return the container and the expiry tick. */
+function freezeThroughExpiry(container: StatusContainer): number {
+  container.applyStatus("Freeze", {
+    sourceHandle: null,
+    sourceDamage: 1,
+    nowTick: 0,
+    element: "Water",
+  });
+  let tick = 0;
+  while (container.countOf("Freeze") > 0) {
+    tick += 1;
+    container.advanceAndExpire(tick, () => {});
+  }
+  return tick;
+}
+
+describe("R-8.6/R-11.18 — an elite's Freeze-Immunity window is FREEZE_IMMUNITY_ELITE_S", () => {
+  it("a plain enemy is immune for FREEZE_IMMUNITY_S after the Freeze expires", () => {
+    const h = liveSim();
+    const slot = realise(h, "basic_crawler", Promotion.None);
+    const store = h.sim.world.stores.byName.get("StatusEffects") as StatusStore;
+    const container = store.containerFor(h.sim.world.handles.handleAt(slot));
+    expect(container.freezeImmunityTicks).toBe(FREEZE_IMMUNITY_TICKS);
+    const expiry = freezeThroughExpiry(container);
+    expect(container.isFreezeImmune(expiry + FREEZE_IMMUNITY_TICKS - 1)).toBe(true);
+    expect(container.isFreezeImmune(expiry + FREEZE_IMMUNITY_TICKS)).toBe(false);
+  });
+
+  it("an elite stays immune for the longer elite window, and a Freeze then becomes Slow", () => {
+    const h = liveSim();
+    const slot = realise(h, "elite_alpha", Promotion.Alpha);
+    const store = h.sim.world.stores.byName.get("StatusEffects") as StatusStore;
+    const container = store.containerFor(h.sim.world.handles.handleAt(slot));
+    const eliteTicks = secondsToTicks(FREEZE_IMMUNITY_ELITE_S);
+    expect(eliteTicks).toBeGreaterThan(FREEZE_IMMUNITY_TICKS);
+    expect(container.freezeImmunityTicks).toBe(eliteTicks);
+
+    const expiry = freezeThroughExpiry(container);
+    // Inside the elite window but past a plain enemy's: still immune.
+    expect(container.isFreezeImmune(expiry + FREEZE_IMMUNITY_TICKS)).toBe(true);
+    expect(container.isFreezeImmune(expiry + eliteTicks - 1)).toBe(true);
+    expect(container.isFreezeImmune(expiry + eliteTicks)).toBe(false);
+
+    container.applyStatus("Freeze", {
+      sourceHandle: null,
+      sourceDamage: 1,
+      nowTick: expiry + FREEZE_IMMUNITY_TICKS,
+      element: "Water",
+    });
+    expect(container.countOf("Freeze")).toBe(0);
+    expect(container.countOf("Slow")).toBe(1);
+  });
+
+  it("a bare container keeps the R-8.6 default", () => {
+    expect(new StatusContainer().freezeImmunityTicks).toBe(FREEZE_IMMUNITY_TICKS);
+  });
+});

@@ -51,6 +51,7 @@ export type {
 export {
   createSpawnDrainScratch,
   drainSpawnRequests,
+  drawEliteModifier,
   enemiesAlive,
   livePooledEnemies,
   enemyDefForArchetypeCode,

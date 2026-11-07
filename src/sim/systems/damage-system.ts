@@ -28,6 +28,7 @@ import {
   ENEMY_FACTION_HOSTILE,
   TriggerBus,
   absorbShield,
+  enemyArmorDR,
   enterDying,
   isActive,
   isInvulnerable,
@@ -40,6 +41,7 @@ import type { DamageInstance, StatusWorldHooks, TriggerOrderContext } from "../c
 import { createCandidateBuffer } from "../spatial";
 import { applyAbilityStatuses } from "../abilities/status-application";
 import { ABILITY_DEFS, abilityDefsById, type AbilityDef } from "@/content/abilities";
+import { burstOnEliteDeath, enemyCodeOf, staggerEnemyOnHit } from "../ai/enemy-hit-effects";
 import { healthStoreFor } from "./health-system";
 import { applyStatusToEntity, queueStatusDamage, statusStoreFor } from "./status-effect-system";
 import { phaseMask, type SystemDef } from "./system-def";
@@ -273,8 +275,22 @@ export const DamageSystem: SystemDef = {
       }
       // No event sink here: R-5.14 step 1 owns the DamageDealt publication, so
       // the pipeline only computes the output and the ordering emits it once.
+      // `R-6.4`: an enemy's flat damage reduction (archetype plus elite modifier).
+      const enemyCode = enemyCodeOf(world, instance.targetHandle);
+      if (enemyCode !== undefined) instance.defenderDR = enemyArmorDR(enemyCode);
       runPipeline(instance, world.rng.STREAM_COMBAT);
       if (record !== undefined) applyDamageInstance(record, instance);
+      // `R-11.11`: an ability hit (not a status tick) staggers an enemy whose
+      // `poise` is below the immune threshold; the enemy that just died is skipped.
+      if (
+        enemyCode !== undefined &&
+        instance.abilityId !== null &&
+        instance.finalDamage > 0 &&
+        !instance.friendlyFire &&
+        (record === undefined || record.health > 0)
+      ) {
+        staggerEnemyOnHit(world, instance.targetHandle, enemyCode);
+      }
 
       // The write that reaches `gateBossDefeated`. The value is the
       // pipeline's own `healthDamage` (step 6's `finalDamage − absorbed`, R-6.9),
@@ -302,6 +318,8 @@ export const DamageSystem: SystemDef = {
         emitEntityDied: (inst) => {
           if (record !== undefined) enterDying(record, nowTick);
           emitEntityDied(sim, inst);
+          // `R-11.3`: an elite modifier's on-death burst.
+          if (enemyCode !== undefined) burstOnEliteDeath(world, inst.targetHandle, enemyCode);
         },
         // Seam (M3/M4 content, R-9.3): the drop table is content-owned.
         grantDrops: () => {},

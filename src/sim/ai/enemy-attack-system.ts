@@ -76,6 +76,7 @@ import {
   baseArchetypeCode,
   eliteDamage,
   eliteDefForArchetypeCode,
+  enemyAttackIntervalS,
   isActive,
   type HealthRecord,
 } from "../combat";
@@ -263,7 +264,9 @@ function runEnemyAttacks(sim: Sim): void {
     const row = ATTACK_ROWS[baseArchetypeCode(code)];
     if (row === undefined || row.attack === null) continue;
     const elite = eliteDefForArchetypeCode(code);
-    const damage = elite === undefined ? row.damage : eliteDamage(elite, row.damage);
+    // `R-11.6`: the drain recorded the scaled damage when it realised the enemy.
+    const damage =
+      record.damage ?? (elite === undefined ? row.damage : eliteDamage(elite, row.damage));
     // No behaviour instance means the module that authors the attack request is
     // absent, so there is nothing to gate. See step 1's note.
     if (instances[slot] === undefined) continue;
@@ -292,7 +295,7 @@ function runEnemyAttacks(sim: Sim): void {
     // `attackInterval`. An interval of `null` — the explosive archetype, whose
     // cadence is its one-shot fuse (`R-11.10`) — converts to `0`, which is passed
     // through rather than floored to an invented minimum.
-    record.cooldownTicksLeft = secondsToTicks(row.attackIntervalS);
+    record.cooldownTicksLeft = secondsToTicks(enemyAttackIntervalS(code, row.attackIntervalS));
   }
 }
 

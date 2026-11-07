@@ -136,8 +136,8 @@ describe("Gilded Imp through the real drain (R-19.7, R-19.13)", () => {
     };
     const start = distance();
     run.step(180);
-    // Enemies move at the accelerator step per tick while the `Velocity` store is owed
-    // (store-construction), so the gain is small; the sign is the rule.
+    // The imp accelerates toward its speed through the carried `Velocity` store, so
+    // the sign of the gain is the rule.
     expect(distance()).toBeGreaterThan(start + 0.5);
   });
 

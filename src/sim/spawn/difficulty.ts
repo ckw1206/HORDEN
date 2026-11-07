@@ -162,19 +162,33 @@ export function difficulty(inputs: DifficultyInputs): number {
  * invented here.
  */
 export function scaleStatsByD<T extends ScaledStatRow>(base: T, d: number): T {
-  const over = d - 1;
-  const speed = base.moveSpeed * (1 + 0.05 * over);
   const interval =
     base.attackIntervalS === null
       ? null
       : Math.max(base.attackIntervalS, ENEMY_ATTACK_INTERVAL_FLOOR_S);
   return {
     ...base,
-    maxHealth: base.maxHealth * (1 + 0.6 * over),
-    damage: base.damage * (1 + 0.35 * over),
-    moveSpeed: speed > ENEMY_SPEED_CAP_MPS ? ENEMY_SPEED_CAP_MPS : speed,
+    maxHealth: base.maxHealth * healthScaleOf(d),
+    damage: base.damage * damageScaleOf(d),
+    moveSpeed: scaledMoveSpeed(base.moveSpeed, d),
     attackIntervalS: interval,
   };
+}
+
+/** `R-11.6`: the health multiplier, `1 + 0.6 × (D - 1)`. Allocates nothing. */
+export function healthScaleOf(d: number): number {
+  return 1 + 0.6 * (d - 1);
+}
+
+/** `R-11.6`: the damage multiplier, `1 + 0.35 × (D - 1)`. Allocates nothing. */
+export function damageScaleOf(d: number): number {
+  return 1 + 0.35 * (d - 1);
+}
+
+/** `R-11.6`: `baseSpeed × (1 + 0.05 × (D - 1))`, capped at `ENEMY_SPEED_CAP_MPS`. */
+export function scaledMoveSpeed(baseSpeed: number, d: number): number {
+  const speed = baseSpeed * (1 + 0.05 * (d - 1));
+  return speed > ENEMY_SPEED_CAP_MPS ? ENEMY_SPEED_CAP_MPS : speed;
 }
 
 /**

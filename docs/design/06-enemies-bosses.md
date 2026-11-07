@@ -421,6 +421,8 @@ const MVP_ELITE_MODIFIERS: EliteModifierDef[] = [
 
 Selection is deterministic: exactly one modifier is drawn from the pool using `STREAM_SIM` indexed in ascending modifier id (R-16.4). Only `mod_summoner` changes the behaviour module list (appends `summoner`); the others are applied by the generic modifier applier.
 
+**Implementation status (gap notes).** Three modifiers ship as `EliteModifierDef` records in `src/content/enemies/elites/modifiers/`: `mod_volatile`, `mod_warded` and `mod_frenzied`, applied by a generic reader of their `params`. **`mod_summoner` is not shipped.** This section gives it no numbers: `params` names only `addBehaviour: "summoner"`, and §3.3's `summoner` row needs a `summonAbilityRef`, an interval and a cap that no rule fixes for an elite, and the module itself is not built. It needs a rulebook value set before it can be added (`DECISIONS.md` D-37). The elite records' `modifierPool` lists the three shipped ids, so §6.2's "four listed" is three until then.
+
 ### 6.3 Stat scaling rules
 
 - Promoted elites: base stats × `ELITE_STAT_MULT` for health and damage, ×1.0 speed (R-11.18), then **additionally** scaled by `D` per R-11.6 (R-11.18).
