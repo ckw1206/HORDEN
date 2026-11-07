@@ -807,6 +807,8 @@
 
 ## D-402 — The P2 browser gate asserts the earned Essence on the results screen and in storage; the HUD's run-currency row has not shipped
 
+*Superseded in part by D-405: the run-currency row has shipped and the gate re-asserts the HUD figure; the results-screen and storage halves stand.*
+
 - **Date:** 2026-11-08 (decided by coordinator under owner delegation 2026-11-08).
 - **Measured:** `15` §12 P2 item 3 asks the spec to "play until the run has earned Essence (the HUD figure is above zero, asserted, so a zero balance can never satisfy the reload check)", but the run-currency row of `08` §6.2's H8 — named in T8's task line — is not shipped: `essenceRunTotal` is produced by the projection (`02` §9.2) and copied for the UI, and no component under `src/ui/hud/` reads it; the gate's own `P2-run-hud.png` shows the top-right holding the timer and objective only.
 - **Decision:** the spec proves the same figure (`R-15.4`'s `essenceEarned`, rendered as `results-essence-total`) above zero on the results screen before Keep, and then holds the storage side of the check: the `profile` store of the page's IndexedDB holds no record at all before Keep, equals the earned figure after Keep, and survives a reload (the M8 check, once). The HUD's region name, objective and dash pip are asserted on the HUD itself, as item 3 asks. Shipping H8 is a product change (`src/ui/hud/**`), outside the gate's fix scope.
@@ -828,3 +830,11 @@
 - **Decision:** `P2-saved-before.json` records the absence (`{"absent": true}`) and the spec asserts the record is absent before Keep and equals the earned figure after it, instead of asserting a stored zero-balance record.
 - **Why:** asserting a record with balance zero would demand an eager first-launch write the rulebook's F1 path deliberately does not make; the absence proves the same vacuity control more strongly — before Keep there is no balance to satisfy the reload check — and the after-Keep equality still pins the credit to Keep alone.
 - **Reversal:** if a future rule ever mandates a first-launch write-back, assert the zero-balance record instead; the artifact shape then reverts to the stored payload.
+
+## D-405 — H8 ships; the P2 browser gate re-asserts the run's Essence figure on the HUD
+
+- **Date:** 2026-11-08 (decided by coordinator under owner delegation 2026-11-08).
+- **Measured:** `08` §6.2's H8 row ships with zero consumers: the projection produces `essenceRunTotal` as the mirror of the run ledger (`R-15.4`; `02` §9.2) and `ui/store` is handed it by the run's projection copy, but no HUD element read it. Measured headless on the gate's pinned seed (`0xc1a5_51c0`, Classic/Normal, emberling, no input), the idle run banks its first kill's Essence at tick 142 — about 2.4 s of run time (`R-9.3` banks directly) — and reaches level 2 near tick 1,280, so the flow case's live window shows the figure above zero with margin.
+- **Decision:** H8 ships as designed: a `hud-essence` row in the top-right panel under the timer (`08` §6.5), reading only `essenceRunTotal` through `selectHudView` (`AGENTS` §3 — the UI never reads live core), formatted with the HUD's whole-number formatter and carrying the "Essence" label the hub already uses; it is never hidden and renders `0` at run start (`08` §6.2). The gate's flow case asserts the row is visible on the HUD and polls its figure above zero during the run, the assertion `15` §12 P2 item 3 originally asked for. D-402 is superseded on its "not shipped" half only: its results-screen and IndexedDB assertions, and D-404's, stay in the spec.
+- **Why:** the row closes the gap between the shipped HUD and its design row without touching the sim or the projection — the value already existed at the view-model seam. The HUD assertion proves the earned figure earlier in the run than the results screen does (a live run that has banked nothing can no longer pass), and the kept D-402 halves still pin the same figure through Keep and a reload.
+- **Reversal:** if H8 is ever dropped from `08` §6.2, remove the row, its unit tests and the two flow-case assertions; the results-screen and storage assertions stand on their own.
