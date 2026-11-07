@@ -1,0 +1,190 @@
+/**
+ * `services/input` — the input service (`08` §10, `09` §5.3; R-4.2, R-14.6–R-14.8,
+ * R-18.2). L3: it imports no three/react/zustand (IR-10) and never mutates the session.
+ *
+ * Keyboard and pointer events only update held-key state, the pending rising edges
+ * and the yaw/pitch accumulator. {@link InputService.sampleFrame} folds that state
+ * into the one reused `InputFrame` the sim consumes for every tick of the frame
+ * (R-14.6). Nothing render-derived enters `aimYaw` (`09` §5.3, R-14.8).
+ */
+
+import type { SessionPhase } from "@/core/content-enums";
+import type { InputFrame } from "@/core/input";
+import { clamp } from "@/core/math";
+import {
+  BUTTON_MASK,
+  CAM_PITCH_MAX_RAD,
+  CAM_PITCH_MIN_RAD,
+  CAM_SENSITIVITY_DEFAULT,
+  CAM_SENSITIVITY_MAX,
+  CAM_SENSITIVITY_MIN,
+  KEY_BINDINGS,
+  LOOK_RAD_PER_PIXEL,
+  MOVE_BIT,
+} from "./constants";
+import type { CreateInputService, InputService, InputServiceDeps } from "./types";
+
+/** u32 range for `InputFrame.seq` (R-14.6): the counter wraps rather than leaving it. */
+const SEQ_MODULUS = 0x1_0000_0000;
+
+/** The phases in which gameplay input is live (`08` §10.1, R-18.2). */
+function isLivePhase(phase: SessionPhase): boolean {
+  return phase === "RUN_ACTIVE" || phase === "BOSS_INTRO";
+}
+
+/**
+ * Build the input service over `deps.target`. Listeners installed here are all removed
+ * by `dispose` (`08` §10.3).
+ */
+export const createInputService: CreateInputService = (deps: InputServiceDeps): InputService => {
+  const { target, onPauseRequest } = deps;
+  const doc = target.ownerDocument;
+
+  // The single frame handed out by `sampleFrame` (valid until the next call).
+  const frame: InputFrame = {
+    move: { x: 0, y: 0 },
+    aimYaw: 0,
+    aimPitch: 0,
+    buttons: 0,
+    pressed: 0,
+    seq: 0,
+  };
+
+  let phase: SessionPhase = "BOOTSTRAP";
+  let live = false;
+  let held = 0; // every bound key currently down (tracked in every phase, so a key held across a pause is still held on resume)
+  let pending = 0; // rising edges since the last sample (R-14.6)
+  let yaw = 0;
+  let pitch = 0;
+  let sensitivity = CAM_SENSITIVITY_DEFAULT;
+  let seq = 0;
+  let locked = doc.pointerLockElement === target;
+  let disposed = false;
+
+  function onKeyDown(event: KeyboardEvent): void {
+    // A browser chord (Ctrl+W, Ctrl+R, ...) is not a gameplay key (`08` §10.5).
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    const bit = KEY_BINDINGS.get(event.code);
+    if (bit === undefined) return;
+    // Rising edge: a repeat, or a key already down, is not a new press (R-18.2).
+    const isEdge = (held & bit) === 0 && !event.repeat;
+    held |= bit;
+    if (!live) return; // the UI owns the key outside a live phase (`08` §10.1)
+    event.preventDefault();
+    if (isEdge) pending |= bit & BUTTON_MASK;
+  }
+
+  function onKeyUp(event: KeyboardEvent): void {
+    const bit = KEY_BINDINGS.get(event.code);
+    if (bit === undefined) return;
+    held &= ~bit;
+  }
+
+  /** Focus loss drops every key: the matching `keyup` would go to another element. */
+  function onBlur(): void {
+    held = 0;
+    pending = 0;
+  }
+
+  function onMouseMove(event: MouseEvent): void {
+    if (!locked || !live) return;
+    // Mouse right turns right: `aimYaw` grows towards +X (R-14.7: forward is `(sin, 0, cos)`).
+    // Mouse down raises the camera, which is a larger pitch (`09` §5.2).
+    const scale = LOOK_RAD_PER_PIXEL * sensitivity;
+    yaw += event.movementX * scale;
+    pitch = clamp(pitch + event.movementY * scale, CAM_PITCH_MIN_RAD, CAM_PITCH_MAX_RAD);
+  }
+
+  function onPointerLockChange(): void {
+    const wasLocked = locked;
+    locked = doc.pointerLockElement === target;
+    // `08` §10.3: lock -> unlock while live is the pause request. The service's own exit
+    // (`setSessionPhase`) happens after the phase left the live set, so it is outside
+    // this gate by construction.
+    if (wasLocked && !locked && live) onPauseRequest();
+  }
+
+  function onClick(): void {
+    // A click on the target is the user gesture that requests the lock (`08` §10.3).
+    // A refusal is the caller's to see through `requestPointerLock`; here the player
+    // simply clicks again.
+    if (live && !locked) void service.requestPointerLock().catch(() => undefined);
+  }
+
+  target.addEventListener("keydown", onKeyDown);
+  target.addEventListener("keyup", onKeyUp);
+  target.addEventListener("blur", onBlur);
+  target.addEventListener("mousemove", onMouseMove);
+  target.addEventListener("click", onClick);
+  doc.addEventListener("pointerlockchange", onPointerLockChange);
+
+  const service: InputService = {
+    sampleFrame(): Readonly<InputFrame> {
+      let x = 0;
+      let y = 0;
+      if (live) {
+        if ((held & MOVE_BIT.RIGHT) !== 0) x += 1;
+        if ((held & MOVE_BIT.LEFT) !== 0) x -= 1;
+        if ((held & MOVE_BIT.FORWARD) !== 0) y += 1;
+        if ((held & MOVE_BIT.BACK) !== 0) y -= 1;
+        // R-3.3: magnitude never exceeds 1, so a diagonal gets no speed bonus. Every
+        // value here is 0, ±1 or ±√½, well outside `INPUT_DEADZONE` (R-14.6).
+        if (x !== 0 && y !== 0) {
+          x *= Math.SQRT1_2;
+          y *= Math.SQRT1_2;
+        }
+      }
+      frame.move.x = x;
+      frame.move.y = y;
+      frame.aimYaw = yaw;
+      frame.aimPitch = pitch;
+      frame.buttons = live ? held & BUTTON_MASK : 0;
+      frame.pressed = live ? pending : 0;
+      frame.seq = seq;
+      pending = 0;
+      seq = (seq + 1) % SEQ_MODULUS;
+      return frame;
+    },
+
+    setSessionPhase(next: SessionPhase): void {
+      if (disposed || next === phase) return;
+      const wasLive = live;
+      phase = next;
+      live = isLivePhase(next);
+      pending = 0; // R-18.2: no press survives a session-state change
+      if (wasLive && !live && locked) doc.exitPointerLock();
+    },
+
+    setCamSensitivity(camSensitivity: number): void {
+      if (!Number.isFinite(camSensitivity)) return;
+      sensitivity = clamp(camSensitivity, CAM_SENSITIVITY_MIN, CAM_SENSITIVITY_MAX);
+    },
+
+    async requestPointerLock(): Promise<void> {
+      if (disposed) throw new Error("input service is disposed");
+      // Keys go to the focused element, so the lock target takes focus first.
+      target.focus();
+      // Platform-default (accelerated) deltas: the delta mode R-4.2's sensitivity is
+      // specified against is an open question (`08` § Deferred item 10).
+      await target.requestPointerLock();
+    },
+
+    dispose(): void {
+      if (disposed) return;
+      disposed = true;
+      target.removeEventListener("keydown", onKeyDown);
+      target.removeEventListener("keyup", onKeyUp);
+      target.removeEventListener("blur", onBlur);
+      target.removeEventListener("mousemove", onMouseMove);
+      target.removeEventListener("click", onClick);
+      doc.removeEventListener("pointerlockchange", onPointerLockChange);
+      if (doc.pointerLockElement === target) doc.exitPointerLock();
+      held = 0;
+      pending = 0;
+      locked = false;
+      live = false;
+    },
+  };
+
+  return service;
+};
