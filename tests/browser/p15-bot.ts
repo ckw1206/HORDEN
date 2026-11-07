@@ -49,14 +49,16 @@ export function axesFromCalibration(w: Point, d: Point): KeyAxes {
 }
 
 /**
- * The direction to move: away from every demon within {@link THREAT_RADIUS_M}, each weighted
- * by the inverse square of its distance, plus a pull toward the arena centre once the player
- * is past {@link WALL_FREE_FRACTION} of `halfExtentM`. `null` when nothing pushes.
+ * The direction to move: away from every demon within `threatRadiusM` (default
+ * {@link THREAT_RADIUS_M}), each weighted by the inverse square of its distance, plus a pull
+ * toward the arena centre once the player is past {@link WALL_FREE_FRACTION} of `halfExtentM`.
+ * `null` when nothing pushes.
  */
 export function fleeVector(
   player: Point,
   enemies: readonly Point[],
   halfExtentM: number,
+  threatRadiusM: number = THREAT_RADIUS_M,
 ): Point | null {
   let x = 0;
   let z = 0;
@@ -64,7 +66,7 @@ export function fleeVector(
     const dx = player.x - enemy.x;
     const dz = player.z - enemy.z;
     const d2 = Math.max(dx * dx + dz * dz, 0.25);
-    if (d2 > THREAT_RADIUS_M * THREAT_RADIUS_M) continue;
+    if (d2 > threatRadiusM * threatRadiusM) continue;
     x += dx / d2;
     z += dz / d2;
   }
@@ -99,8 +101,9 @@ export function kiteVector(
   enemies: readonly Point[],
   halfExtentM: number,
   axes: KeyAxes,
+  threatRadiusM: number = THREAT_RADIUS_M,
 ): Point | null {
-  const flee = fleeVector(player, enemies, halfExtentM);
+  const flee = fleeVector(player, enemies, halfExtentM, threatRadiusM);
   if (flee !== null) return flee;
   let nearest: Point | null = null;
   let nearestD2 = Number.POSITIVE_INFINITY;
@@ -178,6 +181,12 @@ export interface FleeOptions {
    */
   readonly skipOverlays: false | "level" | "any";
   /**
+   * How to answer an XP level-up overlay: Skip (the default), or pick the first card, so a
+   * gate can watch a real selection commit and the run phase resume. Round-end overlays are
+   * still answered by Skip.
+   */
+  readonly answerLevelWith?: "skip" | "pick";
+  /**
    * Kite instead of only fleeing ({@link kiteVector}): with nothing inside the threat radius
    * the player stages on the `KeyS` side of the nearest demon and walks toward it, which wakes
    * the pack (an idle demon notices the player only within the detection radius, so a bot that
@@ -185,6 +194,12 @@ export interface FleeOptions {
    * front of the player.
    */
   readonly kite?: boolean;
+  /**
+   * Override {@link THREAT_RADIUS_M} for the drive. A drive that must earn XP wants the awake
+   * pack kept inside the player's auto-ability reach — the default radius lets a full-speed
+   * flee hold the pack along the reach edge, where the auto-fire pays out almost nothing.
+   */
+  readonly threatRadiusM?: number;
 }
 
 /**
@@ -211,16 +226,20 @@ export async function fleeUntil(page: Page, options: FleeOptions): Promise<void>
         (options.skipOverlays === "any" || (await overlay.getAttribute("data-source")) === "level")
       ) {
         await release();
-        await page.getByTestId("level-up-skip").click();
+        const pickLevel =
+          options.answerLevelWith === "pick" &&
+          (await overlay.getAttribute("data-source")) === "level";
+        await page.getByTestId(pickLevel ? "level-up-card-0" : "level-up-skip").click();
       }
       const { player, enemies } = await options.read();
+      const radius = options.threatRadiusM ?? THREAT_RADIUS_M;
       const want = new Set(
         player === null
           ? []
           : keysFor(
               options.kite === true
-                ? kiteVector(player, enemies, options.halfExtentM, options.axes)
-                : fleeVector(player, enemies, options.halfExtentM),
+                ? kiteVector(player, enemies, options.halfExtentM, options.axes, radius)
+                : fleeVector(player, enemies, options.halfExtentM, radius),
               options.axes,
             ),
       );

@@ -193,9 +193,24 @@ async function setHidden(page: Page, hidden: boolean): Promise<void> {
   }, hidden);
 }
 
+/**
+ * Pause the run the way a hidden page does (`R-14.5`). A choice overlay that opened in the
+ * meantime is answered with Skip first: only a live phase (`RUN_ACTIVE`/`BOSS_INTRO`) pauses
+ * when the page hides, so hiding over an open offer shows no pause menu.
+ */
 async function openPause(page: Page): Promise<void> {
-  await setHidden(page, true);
-  await expect(page.getByTestId("pause-menu")).toBeVisible();
+  await expect
+    .poll(
+      async () => {
+        await skipOverlay(page);
+        await setHidden(page, true);
+        const paused = (await page.getByTestId("pause-menu").count()) > 0;
+        if (!paused) await setHidden(page, false);
+        return paused;
+      },
+      { timeout: 20_000, message: "the hidden page pauses" },
+    )
+    .toBe(true);
   await setHidden(page, false);
 }
 
@@ -222,32 +237,40 @@ async function playUntilLevel(
 ): Promise<void> {
   const levelNow = async (): Promise<number> =>
     Number(((await page.getByTestId("hud-level").textContent()) ?? "").replace(/\D+/g, ""));
-  let dbgCalls = 0;
   await fleeUntil(page, {
     axes,
     read: read(page),
-    done: async () => {
-      dbgCalls += 1;
-      if (process.env.P2_DEBUG !== undefined && dbgCalls % 40 === 0) {
-        const pos = await read(page)();
-        console.log(
-          "DBG",
-          await page.getByTestId("hud-timer").textContent(),
-          await page.getByTestId("hud-xp-text").textContent(),
-          await page.getByTestId("level-up-overlay").count(),
-          pos.player,
-          pos.enemies.length,
-          await page.getByTestId("hud-hp-text").textContent(),
-        );
-      }
-      return (await levelNow()) >= level;
-    },
-    budgetMs: 180_000,
+    done: async () => (await levelNow()) >= level,
+    // The bot earns XP only in kills by its auto-firing abilities, and a flee at the
+    // default 14 m threat radius holds the chasing pack along the 16 m ability-reach edge:
+    // measured drives crawled to 12/13 XP and then droughted for minutes at full HP. A
+    // 8 m radius keeps the pursuers inside the reach so kills — and XP — keep paying out;
+    // the budget still bounds the drive.
+    budgetMs: 300_000,
     what,
     halfExtentM: ARENA_HALF_EXTENT_M,
+    threatRadiusM: 8,
     skipOverlays: "any",
+    answerLevelWith: "pick",
     kite: true,
   });
+}
+
+/** The run timer, in whole seconds ("Time 01:23" on the HUD). */
+async function timerSeconds(page: Page): Promise<number> {
+  const match = /(\d+):(\d+)/.exec((await page.getByTestId("hud-timer").textContent()) ?? "");
+  return match === null ? -1 : Number(match[1]) * 60 + Number(match[2]);
+}
+
+/** Wait until the run timer advances: the sim is running again (phase `RUN_ACTIVE`). */
+async function expectRunningAgain(page: Page): Promise<void> {
+  const before = await timerSeconds(page);
+  await expect
+    .poll(() => timerSeconds(page), {
+      timeout: 15_000,
+      message: "the run timer advances after the pick: RUN_ACTIVE is back",
+    })
+    .toBeGreaterThan(before);
 }
 
 /** Pause, Exit, confirm; resolves on the results screen once its reveal has finished. */
@@ -266,6 +289,51 @@ async function resultsEssence(page: Page): Promise<number> {
   return Number(((await page.getByTestId("results-essence-total").textContent()) ?? "").trim());
 }
 
+/**
+ * The committed profile document as the page's IndexedDB holds it (db `horden-save`, store
+ * `profile`, key `local`, stored as the `12` §4 text envelope — the document is its payload),
+ * so a saved balance is proven in storage itself, not only on the menu. `null` while no record
+ * is committed: a true first launch leaves the slot absent until the first commit
+ * (`12` §7.1 F1 — nothing is written for an absent record).
+ */
+async function profileRecord(page: Page): Promise<Record<string, unknown> | null> {
+  return page.evaluate(
+    () =>
+      new Promise<Record<string, unknown> | null>((settled, failed) => {
+        const request = indexedDB.open("horden-save", 1);
+        request.addEventListener("error", () => failed(new Error("could not open horden-save")));
+        request.addEventListener("success", () => {
+          const db = request.result;
+          const get = db.transaction("profile", "readonly").objectStore("profile").get("local");
+          get.addEventListener("success", () => {
+            db.close();
+            const raw = get.result as unknown;
+            if (raw === undefined) {
+              settled(null);
+              return;
+            }
+            const envelope: Record<string, unknown> =
+              typeof raw === "string"
+                ? (JSON.parse(raw) as Record<string, unknown>)
+                : (JSON.parse(JSON.stringify(raw)) as Record<string, unknown>);
+            settled((envelope["payload"] ?? {}) as Record<string, unknown>);
+          });
+          get.addEventListener("error", () =>
+            failed(new Error("could not read the profile store")),
+          );
+        });
+      }),
+  );
+}
+
+/** The stored Essence balance in a profile record (`currency.essenceBalance`). */
+function storedEssence(record: Record<string, unknown>): number {
+  const currency = record["currency"] as { essenceBalance?: number } | undefined;
+  const balance = currency?.essenceBalance;
+  if (typeof balance !== "number") throw new Error("the profile record has no essenceBalance");
+  return balance;
+}
+
 test.describe("[P2] menus, kinematics, saving and bosses on the production build", () => {
   test("@P2 flow: hub screens, the run's HUD, a jump and a dash", async ({ page }) => {
     test.setTimeout(240_000);
@@ -277,7 +345,7 @@ test.describe("[P2] menus, kinematics, saving and bosses on the production build
     await expect(page.getByTestId("start-screen")).toBeVisible();
     await openMainMenu(page);
     await expect(page.getByTestId("menu-essence")).toContainText("0");
-    await shot(page, "P2-menu.png");
+    await shot(page, "P2-main-menu.png");
 
     // Character select: one creature is selectable on a fresh profile; a locked one cannot advance.
     await page.getByTestId("menu-play").click();
@@ -304,6 +372,7 @@ test.describe("[P2] menus, kinematics, saving and bosses on the production build
     await page.getByTestId("mode-survival").check();
     await expect(page.getByTestId("region-name")).toHaveCount(0);
     await page.getByTestId("mode-classic").check();
+    await shot(page, "P2-mode-select.png");
     await page.getByTestId("begin-run").click();
 
     // (b) The run: HUD surfaces.
@@ -352,6 +421,22 @@ test.describe("[P2] menus, kinematics, saving and bosses on the production build
     await expect
       .poll(() => litPips(page), { timeout: 10_000, message: "the dash pip returns" })
       .toBeGreaterThan(0);
+
+    // The pack hunts: the player stands still and the demons drawn on the field close in
+    // (`15-roadmap.md` §12 P2: the run shows the player and the enemies moving).
+    const huntBefore = await read(page)();
+    await page.waitForTimeout(1_500);
+    const huntAfter = await read(page)();
+    expect(huntBefore.enemies.length, "demons spawn into the run").toBeGreaterThan(0);
+    let hunters = 0;
+    for (let i = 0; i < Math.min(huntBefore.enemies.length, huntAfter.enemies.length); i += 1) {
+      const a = huntBefore.enemies[i];
+      const b = huntAfter.enemies[i];
+      if (a !== undefined && b !== undefined && Math.hypot(b.x - a.x, b.z - a.z) > 0.2) {
+        hunters += 1;
+      }
+    }
+    expect(hunters, "demons chase a standing player: the pack moves").toBeGreaterThan(0);
 
     // Vacuity: a paused page ignores the same keys, so the readers report nothing.
     await setHidden(page, true);
@@ -423,7 +508,7 @@ test.describe("[P2] menus, kinematics, saving and bosses on the production build
   });
 
   test("@P2 save: settings persist, an abandoned run is kept or not as asked", async ({ page }) => {
-    test.setTimeout(480_000);
+    test.setTimeout(900_000);
     const diagnostics = collectErrors(page);
     await prepare(page);
     await page.goto("/");
@@ -461,9 +546,12 @@ test.describe("[P2] menus, kinematics, saving and bosses on the production build
     await page.getByTestId("pause-resume").click();
     await expect(page.getByTestId("pause-menu")).toHaveCount(0);
 
-    // Earn Essence: play until a kill has paid out XP and the player has levelled.
+    // Earn Essence: play until a kill has paid out XP and the player has levelled, picking
+    // the first card of each level-up offer on the way (a round-end offer is skipped).
     await playUntilLevel(page, axes, 2, "reaching level 2");
     await skipOverlay(page);
+    await expect(page.getByTestId("level-up-overlay"), "the pick closed the offer").toHaveCount(0);
+    await expectRunningAgain(page);
 
     // (d) Pause -> Exit (confirm) -> results (abandoned) -> Keep progress.
     await abandonRun(page);
@@ -478,8 +566,28 @@ test.describe("[P2] menus, kinematics, saving and bosses on the production build
     ).toBeGreaterThan(0);
     await expect(page.getByTestId("results-unbanked")).toBeVisible();
     await shot(page, "P2-results.png");
+    const savedBefore = await profileRecord(page);
+    writeFileSync(
+      resolve(ARTIFACTS, "P2-saved-before.json"),
+      `${JSON.stringify(savedBefore ?? { absent: true }, null, 2)}\n`,
+      "utf8",
+    );
+    expect(
+      savedBefore,
+      "a first launch has no committed profile record at all (`12` §7.1 F1 writes nothing for an absent record), so no stored balance exists before Keep",
+    ).toBeNull();
     await page.getByTestId("results-keep").click();
     await expect(page.getByTestId("results-kept")).toBeVisible({ timeout: 30_000 });
+    const savedAfter = await profileRecord(page);
+    writeFileSync(
+      resolve(ARTIFACTS, "P2-saved-after.json"),
+      `${JSON.stringify(savedAfter, null, 2)}\n`,
+      "utf8",
+    );
+    if (savedAfter === null) throw new Error("Keep committed no profile record at all");
+    expect(storedEssence(savedAfter), "Keep writes the earned Essence into IndexedDB, once").toBe(
+      earned,
+    );
     await page.getByTestId("results-main-menu").click();
     await expect(page.getByTestId("main-menu")).toBeVisible();
     const kept = await menuEssence(page);
