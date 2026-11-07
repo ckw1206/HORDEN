@@ -20,7 +20,14 @@ export const STREAM_CHOICE = "STREAM_CHOICE";
 export const STREAM_COSMETIC = "STREAM_COSMETIC";
 
 /**
- * The gameplay stream names, in R-16.1 index order. A fixed union rather than a
+ * Stream name for the round-event draw and the placement and rolls inside round-event
+ * effects (R-16.1 index 5, R-19.4). Appended after the cosmetic stream so the indices
+ * and seeds of streams 0-4 never move.
+ */
+export const STREAM_EVENT = "STREAM_EVENT";
+
+/**
+ * The stream names, in R-16.1 index order. A fixed union rather than a
  * numerically-sized array: the count is the rulebook's (`RNG_STREAM_COUNT`,
  * `01` R-16.1) and is not restated as a literal here.
  */
@@ -29,4 +36,5 @@ export type RngStreamName =
   | typeof STREAM_COMBAT
   | typeof STREAM_LOOT
   | typeof STREAM_CHOICE
-  | typeof STREAM_COSMETIC;
+  | typeof STREAM_COSMETIC
+  | typeof STREAM_EVENT;

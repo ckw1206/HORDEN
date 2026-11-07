@@ -41,7 +41,7 @@ import { TICKS_PER_SECOND } from "@/core/time";
 import { ELITE_TYPE_IDS, SPAWN_BASE_RATE, SPAWN_BUDGET_BACKLOG_MAX } from "@/content/balance";
 import type { RegionWeightKey } from "@/content/keys";
 import type { EnemyDefId } from "@/core/ids";
-import { difficulty } from "./difficulty";
+import { difficulty, roundWaveOf } from "./difficulty";
 import type { DifficultyInputs } from "./difficulty";
 import { SpawnGuard, spawnGuard } from "./caps";
 import {
@@ -104,6 +104,17 @@ export interface SpawnDirectorWorld {
   readonly playerLevel: number;
   /** The `R-11.5` difficulty setting. */
   readonly difficultySetting: DifficultyInputs["setting"];
+  /**
+   * The stage machine's state name, for `R-11.22`'s round factor. Omitted means no
+   * round is running (the factor is `1.0`).
+   */
+  readonly stageState?: string;
+  /** The stage machine's 1-based wave (`R-11.22`); read only with {@link stageState}. */
+  readonly stageWaveIndex?: number;
+  /** `world.round.roundIndex` (`R-19.1`); `0` before the first round. Omitted means round 1. */
+  readonly roundIndex?: number;
+  /** `world.round.eventSpawnMult` (`R-11.17`); omitted means `1.0`. */
+  readonly eventSpawnMult?: number;
   /** Enemy rows alive (`R-11.14`; summons out per `R-5.16`, materialised boss in per `R-12.1`). */
   readonly concurrentEnemiesAlive: number;
   /** Live pooled enemies, versus `POOL_ENEMY_CAPACITY` (`R-18.17`). */
@@ -142,6 +153,12 @@ export interface SpawnRequestBuffer {
   readonly promotions: number[];
   /** Whether the spawn used the anchor fallback, per spawn. */
   readonly usedAnchor: boolean[];
+  /**
+   * The `R-11.5` difficulty scalar `D` the request was made under, per spawn. The
+   * drain runs a tick after the director, so `D` is captured here and `R-11.6`
+   * scales the enemy at realisation by the value that funded it.
+   */
+  readonly ds: number[];
 }
 
 /**
@@ -168,8 +185,31 @@ export interface SpawnDirectorScratch {
   readonly requests: SpawnRequestBuffer;
 }
 
-/** Builds the mutable scratch the per-tick path reuses. Called once per run. */
-export function createSpawnDirectorScratch(): SpawnDirectorScratch {
+/** An empty request buffer sized to `SPAWN_MAX_SPAWNS_PER_TICK`. Called once per run. */
+export function createSpawnRequestBuffer(): SpawnRequestBuffer {
+  return {
+    count: 0,
+    archetypeIds: new Array<EnemyDefId>(SPAWN_MAX_SPAWNS_PER_TICK).fill(NULL_ARCHETYPE_ID),
+    xs: new Array<number>(SPAWN_MAX_SPAWNS_PER_TICK).fill(0),
+    ys: new Array<number>(SPAWN_MAX_SPAWNS_PER_TICK).fill(0),
+    zs: new Array<number>(SPAWN_MAX_SPAWNS_PER_TICK).fill(0),
+    costs: new Array<number>(SPAWN_MAX_SPAWNS_PER_TICK).fill(0),
+    promotions: new Array<number>(SPAWN_MAX_SPAWNS_PER_TICK).fill(Promotion.None),
+    usedAnchor: new Array<boolean>(SPAWN_MAX_SPAWNS_PER_TICK).fill(false),
+    ds: new Array<number>(SPAWN_MAX_SPAWNS_PER_TICK).fill(1),
+  };
+}
+
+/**
+ * Builds the mutable scratch the per-tick path reuses. Called once per run.
+ *
+ * `requests` is the buffer the director writes into. A sim passes its world's
+ * `spawnRequests`, so the pending requests are world state the `R-16.5` fold
+ * reads; a standalone caller (a step test, a dev lab) omits it and gets its own.
+ */
+export function createSpawnDirectorScratch(
+  requests: SpawnRequestBuffer = createSpawnRequestBuffer(),
+): SpawnDirectorScratch {
   return {
     throttle: { rateMultiplier: 0, waveSpawnMult: 1.0 },
     draw: { archetypeId: NULL_ARCHETYPE_ID, spawnCost: 0, empty: true },
@@ -179,16 +219,7 @@ export function createSpawnDirectorScratch(): SpawnDirectorScratch {
       tries: 0,
       usedAnchor: false,
     },
-    requests: {
-      count: 0,
-      archetypeIds: new Array<EnemyDefId>(SPAWN_MAX_SPAWNS_PER_TICK).fill(NULL_ARCHETYPE_ID),
-      xs: new Array<number>(SPAWN_MAX_SPAWNS_PER_TICK).fill(0),
-      ys: new Array<number>(SPAWN_MAX_SPAWNS_PER_TICK).fill(0),
-      zs: new Array<number>(SPAWN_MAX_SPAWNS_PER_TICK).fill(0),
-      costs: new Array<number>(SPAWN_MAX_SPAWNS_PER_TICK).fill(0),
-      promotions: new Array<number>(SPAWN_MAX_SPAWNS_PER_TICK).fill(Promotion.None),
-      usedAnchor: new Array<boolean>(SPAWN_MAX_SPAWNS_PER_TICK).fill(false),
-    },
+    requests,
   };
 }
 
@@ -272,7 +303,11 @@ export function stepSpawnDirector(
     regionIndex: state.regionIndex,
     playerLevel: world.playerLevel,
     setting: world.difficultySetting,
+    roundWave: roundWaveOf(state.mode, world.stageState ?? "", world.stageWaveIndex ?? 0),
   });
+  // `R-19.1`: a reader that needs a round while none has started clamps to 1.
+  const roundIndex = world.roundIndex === undefined || world.roundIndex < 1 ? 1 : world.roundIndex;
+  const eventSpawnMult = world.eventSpawnMult ?? 1.0;
 
   // `R-1.12`: the Survival elite window advances on run time.
   if (state.mode === "survival") {
@@ -290,19 +325,23 @@ export function stepSpawnDirector(
     state.waveSpawnMult = scratch.throttle.waveSpawnMult;
 
     // `R-11.13`: accrue, then clamp — excess is discarded, never banked.
-    const rate = SPAWN_BASE_RATE * d * scratch.throttle.rateMultiplier;
+    // `R-11.17`: effective rate is `spawnBudgetRate × waveSpawnMult × eventSpawnMult`.
+    const rate = SPAWN_BASE_RATE * d * scratch.throttle.rateMultiplier * eventSpawnMult;
     const accrued = state.budget + rate / TICKS_PER_SECOND;
     state.budget = accrued > SPAWN_BUDGET_BACKLOG_MAX ? SPAWN_BUDGET_BACKLOG_MAX : accrued;
 
     // `R-1.7`: a pending guaranteed elite is spent before the weighted draw, so
     // the elite wave's promise is honoured on the first tick that can pay for it.
     if (state.guaranteedElitesPending > 0) {
-      spendGuaranteedElite(state, world, rng, scratch);
+      spendGuaranteedElite(state, world, rng, scratch, d);
     }
 
     // `R-11.12`/`R-11.13`: spend while affordable and under the cap.
     while (requests.count < SPAWN_MAX_SPAWNS_PER_TICK) {
-      const guard = spawnGuard(world.concurrentEnemiesAlive, world.livePooledEnemies);
+      const guard = spawnGuard(
+        world.concurrentEnemiesAlive + requests.count,
+        world.livePooledEnemies + requests.count,
+      );
       if (guard === SpawnGuard.AtConcurrencyCap) break;
       if (guard === SpawnGuard.PoolExhausted) {
         // `R-18.17`: pool exhaustion drops the request and counts it. This is a
@@ -311,7 +350,15 @@ export function stepSpawnDirector(
         break;
       }
 
-      drawArchetype(scratch.draw, world.candidates, column, world.runTimeS, state.budget, rng);
+      drawArchetype(
+        scratch.draw,
+        world.candidates,
+        column,
+        world.runTimeS,
+        state.budget,
+        rng,
+        roundIndex,
+      );
       state.spawnAttemptsThisTick += 1;
       if (scratch.draw.empty) break;
 
@@ -329,6 +376,7 @@ export function stepSpawnDirector(
       requests.costs[index] = scratch.draw.spawnCost;
       requests.promotions[index] = promotion;
       requests.usedAnchor[index] = scratch.placement.usedAnchor;
+      requests.ds[index] = d;
       requests.count = index + 1;
 
       // `R-11.13`: spend only after a successful placement.
@@ -358,11 +406,15 @@ function spendGuaranteedElite(
   world: SpawnDirectorWorld,
   rng: Rng,
   scratch: SpawnDirectorScratch,
+  d: number,
 ): void {
   const requests = scratch.requests;
   if (requests.count >= SPAWN_MAX_SPAWNS_PER_TICK) return;
 
-  const guard = spawnGuard(world.concurrentEnemiesAlive, world.livePooledEnemies);
+  const guard = spawnGuard(
+    world.concurrentEnemiesAlive + requests.count,
+    world.livePooledEnemies + requests.count,
+  );
   if (guard !== SpawnGuard.Ok) {
     if (guard === SpawnGuard.PoolExhausted) state.droppedByCap += 1;
     return;
@@ -390,6 +442,7 @@ function spendGuaranteedElite(
   requests.costs[index] = eliteCost;
   requests.promotions[index] = promotion;
   requests.usedAnchor[index] = scratch.placement.usedAnchor;
+  requests.ds[index] = d;
   requests.count = index + 1;
 
   state.budget -= eliteCost;

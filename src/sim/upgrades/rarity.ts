@@ -61,13 +61,21 @@ const TIER_TERMS: Record<Rarity, TierTerm> = {
  * `level` and `fortune` stat. Common is fortune-independent (`w_c` is not
  * modified by fortune, `R-10.4`); every other tier is scaled by
  * `(1 + FORTUNE_WEIGHT_COEF × fortune)`. The result is clamped to `≥ 0` — the
- * only clamp stated.
+ * only clamp stated. `nonCommonMult` is `R-19.9`'s round-end multiplier (1 for a
+ * level-up).
  */
-export function tierRawWeight(tier: Rarity, level: number, fortune: number): number {
+export function tierRawWeight(
+  tier: Rarity,
+  level: number,
+  fortune: number,
+  nonCommonMult = 1,
+): number {
   const { base, levelTerm } = TIER_TERMS[tier];
   const withLevel = base + levelTerm * level;
   if (tier === "Common") return Math.max(0, withLevel);
-  const scaled = withLevel * (1 + FORTUNE_WEIGHT_COEF * fortune);
+  // `R-19.9`: a round-end offer scales every non-common weight after fortune; the
+  // default 1 leaves a level-up's weight exactly as `R-10.4` computes it.
+  const scaled = withLevel * (1 + FORTUNE_WEIGHT_COEF * fortune) * nonCommonMult;
   return Math.max(0, scaled);
 }
 
@@ -93,9 +101,10 @@ export function normalizeTierWeights(
   present: ReadonlySet<Rarity>,
   level: number,
   fortune: number,
+  nonCommonMult = 1,
 ): readonly TierProbability[] {
   const raws = TIER_ORDER.map((tier) =>
-    present.has(tier) ? tierRawWeight(tier, level, fortune) : 0,
+    present.has(tier) ? tierRawWeight(tier, level, fortune, nonCommonMult) : 0,
   );
   const total = raws.reduce((sum, w) => sum + w, 0);
   return TIER_ORDER.map((tier, i) => ({

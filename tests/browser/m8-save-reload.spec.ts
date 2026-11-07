@@ -111,7 +111,7 @@ import { decodePngStats, type PngStats } from "./png-decode";
  * - `statistics` — **discriminates from BOTH the fixture and the fold**: the seed
  *   already differs from the fresh default at capture via `creaturesUnlocked: 2`
  *   (forced by the derivation above, against `1`), and the convert then moves the
- *   group off it again (`totalRuns 1`, `bestRunScore 120`, playtime …), so a
+ *   group off it again (`totalRuns 1`, `bestRunScore 133`, playtime …), so a
  *   dropped-and-re-defaulted D4 is caught by the same deep-equal on both halves.
  * - `progress` — **discriminates** (the two-entry `stages` map ≠ the
  *   fresh `{ stages: {} }` of `defaults.ts`). Both entries are `completed: false`
@@ -655,16 +655,20 @@ async function readCharacterStoreKeys(page: Page): Promise<string[]> {
  * ------------------------------------------------------------------ */
 
 /** `SAVE_LAB_FIXTURES.a.runSeed`. */
-const SEED_A = 1521549313;
+const SEED_A = 1521549322; // 0x5ab1000a
 /** `SAVE_LAB_FIXTURES.b.runSeed` — the arm that MUST credit. */
-const SEED_B = 1521549314;
-/** Measured `RunResult.runTimeS` == `survivalSeconds` (601 ticks at 1/60 s: the
- * 600 driven ticks plus the one tick `RunTerminationSystem@1500` needs to turn
+const SEED_B = 1521549318; // 0x5ab10006
+/** Measured `RunResult.runTimeS` == `survivalSeconds` (441 ticks at 1/60 s: the
+ * 440 driven ticks plus the one tick `RunTerminationSystem@1500` needs to turn
  * the manual exit into the transition, which `RunTimer@50` has already counted). */
-const RUN_TIME_S = 10.016666666666666;
-/** Measured `RunResult.score` of run `a`: R-1.13's Survival time term plus the score its two
- * kills earn (`src/app/dev/save-lab-run.test.ts` pins both runs' kills and scores). */
-const RUN_SCORE = 120;
+const RUN_TIME_S = 441 / 60;
+/** Measured `RunResult.score` of run `a`: R-1.13's Survival time term plus the score its six
+ * kills earn (`src/app/dev/save-lab-run.test.ts` pins both runs' kills and scores). The hashed
+ * AI and spawn state moved every seed's kill count, so the seeds were re-picked until run `a`
+ * (6 kills, 133) was strictly ahead of run `b` (4 kills, 113); the
+ * drive is 440 ticks because run `a` levels up at about tick 460, which freezes its run time
+ * and would make the two runs last different times. */
+const RUN_SCORE = 133;
 /** What `tests/harness/lab-kill-essence` returns, named structurally. */
 interface LabKillEssence {
   readonly essence: number;
@@ -1647,7 +1651,7 @@ test.describe("[M8] save and reload (14 §8's scenario, §15.5's M8 row)", () =>
       expect(
         afterReload.profile?.statistics,
         "statistics: non-default at capture via the seeded creaturesUnlocked (2 vs the " +
-          "fresh 1) AND moved off it again by the convert (totalRuns 1, bestRunScore 120, " +
+          "fresh 1) AND moved off it again by the convert (totalRuns 1, bestRunScore 133, " +
           "playtime, best survival) — see the header: this group discriminates from BOTH " +
           "the fixture and the fold",
       ).not.toEqual(F1_FRESH_STATISTICS);
@@ -1926,10 +1930,15 @@ test.describe("[M8] save and reload (14 §8's scenario, §15.5's M8 row)", () =>
       ).not.toBe(F1_FRESH_ESSENCE_BALANCE);
       expect(
         changedPaths(afterReload.profile, credited.profile).sort(),
-        "the second bank moved exactly the counter fields, and the Essence fields when run b banked any",
+        "the second bank moved exactly the counter fields (kills when run b made any), and the Essence fields when run b banked any",
       ).toEqual(
         withEssenceFields(
-          ["lastSettledRunId", "statistics.totalPlaytimeS", "statistics.totalRuns"],
+          [
+            "lastSettledRunId",
+            ...(killB.kills > 0 ? ["statistics.totalKills"] : []),
+            "statistics.totalPlaytimeS",
+            "statistics.totalRuns",
+          ],
           ESSENCE_B,
         ),
       );

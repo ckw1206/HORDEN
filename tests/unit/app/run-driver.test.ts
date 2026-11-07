@@ -383,13 +383,25 @@ describe("RunDriver — a level-up pick reaches the sim (R-9.8, R-10.11)", () =>
     const h = createHarness();
     h.driver.start();
     const sim = h.sims[0]!;
-    // Stand still until the first offer is published to the store.
+    // Walk a wide square until the first offer is published to the store. Standing still ends
+    // the run before any XP is earned, so no offer would ever open. The offer is either an XP
+    // level-up or the round-end choice; both are resolved by the same bridge command.
+    const legs = [
+      { x: 1, y: 0 },
+      { x: 0, y: 1 },
+      { x: -1, y: 0 },
+      { x: 0, y: -1 },
+    ];
     for (let i = 0; i < 20_000 && h.store.getState().projection?.choice === undefined; i += 1) {
+      h.inputs[0]!.move = legs[Math.floor(i / 240) % legs.length]!;
       h.run(1);
     }
+    h.inputs[0]!.move = { x: 0, y: 0 };
     const offer = h.store.getState().projection?.choice;
     expect(offer, "the first level-up offer reached the store").toBeDefined();
-    const picked = offer!.candidates[0]!.upgradeDefId;
+    // Position 2 of a round-end offer is an attribute (R-19.9). Position 1 can be a power whose
+    // delivery kind the build cannot fire yet, which would stop the run after the pick.
+    const picked = offer!.candidates[1]!.upgradeDefId;
     const levelAtOffer = h.store.getState().projection!.level;
     const timerAtOffer = sim.world.run.runTimeS;
 
@@ -405,7 +417,7 @@ describe("RunDriver — a level-up pick reaches the sim (R-9.8, R-10.11)", () =>
 
     expect(sim.world.progression.appliedCounts.find((entry) => entry.id === picked)?.count).toBe(1);
     // Only the picked card was applied.
-    for (const other of offer!.candidates.slice(1)) {
+    for (const other of offer!.candidates.filter((c) => c.upgradeDefId !== picked)) {
       expect(
         sim.world.progression.appliedCounts.find((entry) => entry.id === other.upgradeDefId),
       ).toBeUndefined();

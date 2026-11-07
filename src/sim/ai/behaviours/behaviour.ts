@@ -100,6 +100,11 @@ export interface BehaviourInput {
   readonly playerAlive: boolean;
   /** Distance to the player, precomputed. */
   readonly distanceToPlayer: number;
+  /**
+   * The enemy's own `health / maxHealth`, in `[0, 1]`; absent reads as full health.
+   * Read by `flee_low_hp` (`06` §3.3).
+   */
+  readonly selfHealthFraction?: number;
   /** Line of sight; MVP always true unless in an obstacle shadow (`06` §3.1). */
   readonly hasLineOfSight: boolean;
   /** Remaining attack cooldown, in ticks (`R-11.9`). */
@@ -108,6 +113,14 @@ export interface BehaviourInput {
   readonly aggroState: AggroState;
   /** Neighbours within the separation radius, ascending index (`R-2.11`). */
   readonly neighbours: readonly Neighbour[];
+  /**
+   * The module's per-enemy memory, as its last intent left it (`0` at spawn).
+   * It is held on the enemy's AI record and hashed (`R-16.5`), so a module keeps
+   * **no** per-entity state of its own: anything a later think depends on (a
+   * hysteresis deadline, a commit latch) is read here and written back through
+   * {@link BehaviourIntent.memory}.
+   */
+  readonly memory: number;
 }
 
 /** The aggro states of `R-11.7`, plus the ranged module's `RANGED_KITE`. */
@@ -132,6 +145,12 @@ export interface BehaviourIntent {
   readonly stateChange?: AggroState;
   /** An optional special-ability activation hook (`06` §3.1). */
   readonly useSpecialAbilityId?: AbilityDefId;
+  /**
+   * The module's new per-enemy memory ({@link BehaviourInput.memory}); omitted
+   * leaves it unchanged. The movement system stores it on the AI record — the
+   * module returns it as intent and never writes state itself (`06` §3.4).
+   */
+  readonly memory?: number;
 }
 
 /**
@@ -155,6 +174,10 @@ export interface AttackRequest {
 /**
  * The runtime behaviour of one living enemy (`06` §3.1), owned by
  * `EnemyAiSystem`. One instance per enemy.
+ *
+ * An instance holds its spawn-time parameters and its output scratch vectors and
+ * nothing else: per-entity state that a later think reads lives in the hashed
+ * {@link BehaviourInput.memory} slot, never in the instance (`R-16.5`).
  */
 export interface BehaviourInstance {
   /** The module key this instance implements (`06` §3.1). */

@@ -74,7 +74,7 @@ interface EnemyDef {
 
   // behaviour
   behaviours: BehaviourRef[];     // ordered module list, §3
-  attack: {                       // reference + overrides, §5
+  attack: null | {                // reference + overrides, §5; `null` = never attacks (R-19.7 treasure imp)
     windupS: number;              // R-11.10 for melee / R-12.6 for boss
     activeS?: number;
     recoveryS?: number;
@@ -99,6 +99,8 @@ interface EnemyDef {
     spawnCost: number;            // budget units, R-11.2 "spawnCost"
     spawnWeight: Record<RegionWeightKey, number>; // R-11.16 columns
     unlockAtRunTimeS: number;     // R-11.16 gate; 0 in MVP
+    unlockRound: number;          // R-11.23 gate; 1 = spawnable from the first round
+    directorEligible: boolean;    // false = spawned only by a round event (R-19.7); never in the R-11.16 draw
     minRegionIndex?: number;      // optional content gate (MVP: 0 = any)
     maxAliveOfType?: number;      // content-side concurrency guard per type
   };
@@ -119,7 +121,7 @@ interface EnemyDef {
 
 ### 2.2 Scaling and D
 
-All non-boss stats scale at spawn via R-11.6 using the difficulty scalar `D` (R-11.5). Boss stats scale via R-12.11. This document adds no scaling term; region, time, level, and setting scaling all live in the two cited formulas (R-13.3 forbids a third).
+All non-boss stats scale at spawn via R-11.6 using the difficulty scalar `D` (R-11.5). Boss stats scale via R-12.11. This document adds no scaling term; region, round, time, level, and setting scaling all live in the cited formulas (R-11.5 with its round term R-11.22; R-12.11).
 
 ### 2.3 MVP enemy roster
 
@@ -129,26 +131,36 @@ Stats live in `01-core-rules.md` R-11.2 and are **cited, not restated**. The rec
 
 | id | displayName | tier | behaviours | attack | flags |
 |---|---|---|---|---|---|
-| `basic_crawler` | Groveller | basic | `[pursue_melee]` | melee (R-11.10) | `elitePromotable`, `ccImmune: none` |
-| `fast_skitter` | Skitterling | fast | `[pursue_melee]` (fast profile) | melee | `elitePromotable`, `ccImmune: none` |
-| `tank_bulwark` | Stonehusk | tank | `[pursue_melee]` (slow profile), `poise: 1` | melee | `elitePromotable`, `poise` ignores stagger (R-11.11) |
-| `ranged_spitter` | Mire Spitter | ranged | `[kite_ranged]` | ranged projectile (R-5.8) | `elitePromotable`, `ccImmune: none` |
-| `explosive_bloom` | Cinderpod | explosive | `[rush_detonate]` | detonate (R-11.10) | `contactDamage`, `selfDetonates`, `ccImmune: none` |
+| `basic_crawler` | Gloomimp | basic | `[pursue_melee]` | melee (R-11.10) | `elitePromotable`, `ccImmune: none` |
+| `fast_skitter` | Flitfiend | fast | `[pursue_melee]` (fast profile) | melee | `elitePromotable`, `ccImmune: none` |
+| `tank_bulwark` | Obsidian Brute | tank | `[pursue_melee]` (slow profile), `poise: 1` | melee | `elitePromotable`, `poise` ignores stagger (R-11.11) |
+| `ranged_spitter` | Bogcaster | ranged | `[kite_ranged]` | ranged projectile (R-5.8) | `elitePromotable`, `ccImmune: none` |
+| `explosive_bloom` | Blastling | explosive | `[rush_detonate]` | detonate (R-11.10) | `contactDamage`, `selfDetonates`, `ccImmune: none` |
 
 Notes:
 
-- **Groveller** — the reference basic host. `pursue_melee` with default weights; the archetype every other basic is a parameter delta of.
-- **Skitterling** — same module, `moveSpeed` from R-11.2's fast row; behaviour treats speed as a first-class stat, no separate module.
-- **Stonehusk** — same module; `poise` is set (R-11.2 tank is stagger-resistant per R-11.11) and its higher `spawnCost`/`spawnWeight` come from R-11.2/R-11.16.
-- **Mire Spitter** — `kite_ranged`; fires the shared `spitter_bolt` ability (a projectile, resolved through R-5.6 targeting and R-5.8 motion). Element Earth (R-11.2).
-- **Cinderpod** — `rush_detonate`; reaches detonation range, fuses (R-11.10), detonates for `damage` in the explosive radius, then self-kills and drops normal rewards (R-11.10). Contact damage is tagged per R-3.10.
+- **Gloomimp** — the reference basic host. `pursue_melee` with default weights; the archetype every other basic is a parameter delta of.
+- **Flitfiend** — same module, `moveSpeed` from R-11.2's fast row; behaviour treats speed as a first-class stat, no separate module.
+- **Obsidian Brute** — same module; `poise` is set (R-11.2 tank is stagger-resistant per R-11.11) and its higher `spawnCost`/`spawnWeight` come from R-11.2/R-11.16.
+- **Bogcaster** — `kite_ranged`; fires the shared `spitter_bolt` ability (a projectile, resolved through R-5.6 targeting and R-5.8 motion). Element Earth (R-11.2).
+- **Blastling** — `rush_detonate`; reaches detonation range, fuses (R-11.10), detonates for `damage` in the explosive radius, then self-kills and drops normal rewards (R-11.10). Contact damage is tagged per R-3.10.
+
+The roster's display names are **demon** names (the look is `09` §10): every archetype is a small or large demon, the three creatures stay cute familiars (`16` §12). Names are display strings only; the ids above are the content keys and do not change.
+
+#### Event tier
+
+| id | displayName | tier | behaviours | attack | flags |
+|---|---|---|---|---|---|
+| `treasure_imp` | Gilded Imp | basic | `[flee_low_hp]` with the flee threshold at its maximum (R-19.7), so it flees at all times | `null` (never attacks; `stats.damage` is 0) | `elitePromotable: false`, `directorEligible: false`, `countsTowardConcurrency: true`, `ccImmune: none` |
+
+- **Gilded Imp** — spawned only by the `treasure_imp` round event (R-19.7), never by the director; its stats are the R-19.7 record, scaled by `D` like any non-boss (R-11.6). It takes an `Enemy` row, so it counts toward `MAX_ENEMIES_ALIVE` (R-11.14). Its Essence reward is banked by the event, not by `RewardTag` (R-19.7).
 
 #### Elite tier
 
 | id | displayName | base | eliteModifiers | flags |
 |---|---|---|---|---|
-| `elite_alpha` | Elder Groveller | promoted from any basic (R-11.18) | one modifier from the pool (§6.2) | `poise: 1` (R-11.18), `ccImmune: elite` |
-| `elite_stormshell` | Stormhusk | promotion pool, second elite type | one modifier from the pool (§6.2) | `poise: 1`, `ccImmune: elite` |
+| `elite_alpha` | Gloomlord | promoted from any basic (R-11.18) | one modifier from the pool (§6.2) | `poise: 1` (R-11.18), `ccImmune: elite` |
+| `elite_stormshell` | Thunderhorn | promotion pool, second elite type | one modifier from the pool (§6.2) | `poise: 1`, `ccImmune: elite` |
 
 R-11.1 already requires **two elite types** in the MVP and R-11.18 defines `elite_alpha` as the elite promotion modifier, so the rules are satisfied; what remains is purely **content** — the second elite, `elite_stormshell`, still needs its definition record authored (§2.3 defines it contextually; see the Deferred list). Both elites carry exactly one `EliteModifier` (§6), per R-11.3 ("base archetype behavior + exactly one EliteModifier"). Freeze immunity for elites uses `FREEZE_IMMUNITY_ELITE_S` (R-11.18).
 
@@ -156,8 +168,8 @@ R-11.1 already requires **two elite types** in the MVP and R-11.18 defines `elit
 
 | id | displayName | tier | FSM | behaviour |
 |---|---|---|---|---|
-| `guardian_rootbeast` | Rootbeast | guardian | `boss_fsm` (§7) | `pattern_scripted` phase scripts (§8) |
-| `finalboss_rootheart` | Rootheart | finalboss | `boss_fsm` (§7) | `pattern_scripted` phase scripts (§8) |
+| `guardian_rootbeast` | Briar Duke | guardian | `boss_fsm` (§7) | `pattern_scripted` phase scripts (§8) |
+| `finalboss_rootheart` | Heartroot Archfiend | finalboss | `boss_fsm` (§7) | `pattern_scripted` phase scripts (§8) |
 
 Mini-boss is listed in R-11.1 for completeness but **no MVP encounter spawns it** (R-11.19); it is deferred (§11).
 
@@ -200,10 +212,12 @@ interface BehaviourInput {
   selfPos: Vec3; selfVel: Vec3; selfFacing: Vec3;
   playerPos: Vec3; playerAlive: boolean;
   distanceToPlayer: number;
+  selfHealthFraction?: number; // own health / maxHealth in [0, 1]; absent = full; read by flee_low_hp
   hasLineOfSight: boolean;    // MVP: always true unless in an obstacle shadow
   attackCooldownRemainingTicks: number;
   aggroState: "IDLE" | "ALERT" | "CHASE" | "ATTACK" | "RANGED_KITE"; // R-11.7
   neighbours: ReadonlyArray<Neighbour>; // from spatial hash, ascending index (R-2.11)
+  memory: number;             // the module's per-enemy memory as its last intent left it (0 at spawn); hashed (R-16.5)
 }
 
 // per-tick OUTPUT: intent only, never mutation of transform
@@ -216,7 +230,10 @@ interface BehaviourIntent {
   };
   stateChange?: "IDLE" | "ALERT" | "CHASE" | "ATTACK" | "RANGED_KITE";
   useSpecialAbilityId?: AbilityDefId; // summoner/charge activation hooks
+  memory?: number;            // the new per-enemy memory; omitted leaves it unchanged. The movement system stores it on the AI record
 }
+
+A module keeps no per-entity state of its own: a hysteresis deadline or commit latch is read from `input.memory` and written back through `intent.memory` (one numeric slot, hashed with the AI record, R-16.5).
 ```
 
 ### 3.2 Registry
@@ -409,6 +426,8 @@ const MVP_ELITE_MODIFIERS: EliteModifierDef[] = [
 
 Selection is deterministic: exactly one modifier is drawn from the pool using `STREAM_SIM` indexed in ascending modifier id (R-16.4). Only `mod_summoner` changes the behaviour module list (appends `summoner`); the others are applied by the generic modifier applier.
 
+**Implementation status (gap notes).** Three modifiers ship as `EliteModifierDef` records in `src/content/enemies/elites/modifiers/`: `mod_volatile`, `mod_warded` and `mod_frenzied`, applied by a generic reader of their `params`. **`mod_summoner` is not shipped.** This section gives it no numbers: `params` names only `addBehaviour: "summoner"`, and §3.3's `summoner` row needs a `summonAbilityRef`, an interval and a cap that no rule fixes for an elite, and the module itself is not built. It needs a rulebook value set before it can be added (`DECISIONS.md` D-37). The elite records' `modifierPool` lists the three shipped ids, so §6.2's "four listed" is three until then.
+
 ### 6.3 Stat scaling rules
 
 - Promoted elites: base stats × `ELITE_STAT_MULT` for health and damage, ×1.0 speed (R-11.18), then **additionally** scaled by `D` per R-11.6 (R-11.18).
@@ -429,7 +448,8 @@ The spawn director implements R-11.12–R-11.18 and is the single system serving
 
 ### 7.1 Budget computation
 
-- Per tick: `accumulator += spawnBudgetRate(t) × waveSpawnMult × dt` where `spawnBudgetRate(t) = SPAWN_BASE_RATE × D` (R-11.13), `D` is R-11.5, and `waveSpawnMult` is R-11.17 (1.0 waves 1–4, `ELITE_WAVE_BUDGET_MULT` wave 5). In Survival the elite-window multiplier (R-1.12) applies to `waveSpawnMult`.
+- Per tick: `accumulator += spawnBudgetRate(t) × waveSpawnMult × dt` where `spawnBudgetRate(t) = SPAWN_BASE_RATE × D` (R-11.13), `D` is R-11.5, and `waveSpawnMult` is R-11.17 (also multiplied there by the active round event's `eventSpawnMult`, R-19.7; 1.0 waves 1–4, `ELITE_WAVE_BUDGET_MULT` wave 5). In Survival the elite-window multiplier (R-1.12) applies to `waveSpawnMult`.
+- At each round start the accumulator also gains the round burst (R-11.24) before the clamp below.
 - The accumulator is clamped to `SPAWN_BUDGET_BACKLOG_MAX`; excess is discarded, never banked past the cap (R-11.13).
 - Between waves the rate drops to 0 for `INTER_WAVE_PAUSE_S` (R-11.17) so orbs can be collected.
 
@@ -437,7 +457,7 @@ The spawn director implements R-11.12–R-11.18 and is the single system serving
 
 Each tick, while `aliveEnemies < MAX_ENEMIES_ALIVE` and the accumulator can afford an archetype's `spawnCost` (R-11.12):
 
-1. Choose archetype: weighted draw over the region's weight column (R-11.16), gated by `unlockAtRunTimeS` (R-11.16) and affordability (`spawnCost ≤ accumulator`, R-11.16).
+1. Choose archetype: weighted draw over the region's weight column (R-11.16), restricted to `directorEligible` archetypes whose `unlockAtRunTimeS` (R-11.16) and `unlockRound` (R-11.23) are met, and by affordability (`spawnCost ≤ accumulator`, R-11.16).
 2. Choose placement (§7.3).
 3. If placement succeeds, `accumulator -= spawnCost`, spawn via the enemy pool (R-11.14).
 4. If placement fails, skip this tick; points stay in the accumulator, clamped (R-18.3). The director itself does not retry within the tick — the next tick retries.
@@ -527,7 +547,7 @@ interface WaveDef {
 
 ### 8.2 Region index and elapsed time raise difficulty
 
-Difficulty rises through exactly two cited mechanisms: region index feeds `regionMult` and player-level feeds `levelMult` in the `D` formula (R-11.5), and `runTimeS` feeds the `t / SPAWN_RAMP_TIME_S` term (R-11.5). Region index also shifts the spawn-weight column (R-11.16) and the XP multiplier (R-9.1). R-13.3 forbids any third hidden per-region multiplier; this document adds none. Encounter progression is expressed as `waveIndex` (R-1.6) driving `budgetMult` and elite guarantees (R-1.7).
+Difficulty rises through the terms of the `D` formula (R-11.5): region index feeds `regionMult`, the wave within a region feeds `roundMult` (R-11.22), player level feeds `levelMult`, and `runTimeS` feeds the `t / SPAWN_RAMP_TIME_S` term. Two further per-round levers are data on the spawn side: the archetype unlock round (R-11.23) and the round burst (R-11.24). Region index also shifts the spawn-weight column (R-11.16) and the XP multiplier (R-9.1). R-13.3 forbids any third hidden per-region multiplier; this document adds none. Encounter progression is expressed as `waveIndex` (R-1.6) driving `budgetMult` and elite guarantees (R-1.7).
 
 ### 8.3 One director, two modes
 
@@ -675,7 +695,7 @@ The scheduler makes exactly one draw per move selection from `STREAM_SIM`, walks
 
 **06.10.1 — Every high-damage boss attack is telegraphed and avoidable.** Any move whose damage is "high" (heavy, or ≥ the phase's heavy threshold in `[06-R]` defined as any single instance that would remove more than `HEAVY_DAMAGE_FRAC` `[06-S] 0.25` of the player's current max HP) **must** set `heavy: true` and `requiresTelegraph: true`; its indicator is visible for the **entire** windup (R-12.6), and the windup is long enough to dodge at base movement (R-12.6 heavy windup). Content validation rejects a `heavy` move with `requiresTelegraph: false`. This implements init brief §7 and R-12.6.
 
-### 10.5 Worked example — Rootbeast phase 1
+### 10.5 Worked example — Briar Duke phase 1
 
 `content/bosses/guardian_rootbeast.ts`, `phases[0]`, three moves. Values cite R-12.6 defaults and R-12.8 mechanics; nothing bespoke.
 
@@ -715,7 +735,7 @@ const rootbeastPhase1: BossPhaseDef = {
 };
 ```
 
-Walk-through: at encounter start `rb_swipe`/`rb_slam`/`rb_seedpack` are all off cooldown; a weighted draw in id order picks a move; `rb_slam` (heavy) telegraphs for the entire heavy windup (R-12.6) before its `slamZone` hazard erupts (R-12.8); `rb_seedpack` telegraphs a summon and spawns three adds (R-12.12). The remaining bosses' phase scripts (Rootbeast phases 2–3, Rootheart phases 1–3) follow the same shape and are **content**, listed in §11.
+Walk-through: at encounter start `rb_swipe`/`rb_slam`/`rb_seedpack` are all off cooldown; a weighted draw in id order picks a move; `rb_slam` (heavy) telegraphs for the entire heavy windup (R-12.6) before its `slamZone` hazard erupts (R-12.8); `rb_seedpack` telegraphs a summon and spawns three adds (R-12.12). The remaining bosses' phase scripts (Briar Duke phases 2–3, Heartroot Archfiend phases 1–3) follow the same shape and are **content**, listed in §11.
 
 ---
 
@@ -723,8 +743,8 @@ Walk-through: at encounter start `rb_swipe`/`rb_slam`/`rb_seedpack` are all off 
 
 | encounter | region | kind | phases | data file (to be created) |
 |---|---|---|---|---|
-| Rootbeast (`guardian_rootbeast`) | `region_verdant_deep` (region 2 gate) | Guardian | 3 (R-12.3) | `content/bosses/guardian_rootbeast.ts` |
-| Rootheart (`finalboss_rootheart`) | `region_rootheart_sanctum` (region 3 gate) | Final boss | 3 (R-12.3) | `content/bosses/finalboss_rootheart.ts` |
+| Briar Duke (`guardian_rootbeast`) | `region_verdant_deep` (region 2 gate) | Guardian | 3 (R-12.3) | `content/bosses/guardian_rootbeast.ts` |
+| Heartroot Archfiend (`finalboss_rootheart`) | `region_rootheart_sanctum` (region 3 gate) | Final boss | 3 (R-12.3) | `content/bosses/finalboss_rootheart.ts` |
 
 No MVP mini-boss encounter exists — mini-boss is listed in R-11.1 for completeness but **no MVP encounter spawns it** (R-11.19) and it is deferred (§11). Region gates and portal wiring are owned by R-1.8/R-1.9 and `07-world-stages.md`. Survival's periodic bosses are the same two definitions drawn in cycle order (R-1.12) and do not add content.
 
@@ -793,6 +813,6 @@ Cited-but-not-owned rules this document depends on: R-1.6/R-1.7/R-1.9/R-1.12/R-1
 3. **Unstick teleport budgeting.** §4.5 credits the differential back to the director on an unstick respawn. **Needs a decision** whether re-spawn placement counts against the budget instantly or defers; minimal default: credit the differential on success, drop without credit on failure.
 4. **Elite modifier pool contents.** §6.2 lists four MVP modifiers as `[DEFAULT]`; the exact pool is content. Minimal default: the four listed.
 5. **Mini-boss encounter.** Deferred per R-11.19; no MVP encounter spawns it. Minimal default: none, tier row retained (R-9.1).
-6. **Boss move scripts beyond the worked example.** §10.5 fixes the shape and gives Rootbeast phase 1 only. Rootbeast phases 2–3 and Rootheart phases 1–3 are content. Minimal default: one melee, one AoE/arena mechanic, one signature per phase (R-12.4, init brief §7).
+6. **Boss move scripts beyond the worked example.** §10.5 fixes the shape and gives Briar Duke phase 1 only. Briar Duke phases 2–3 and Heartroot Archfiend phases 1–3 are content. Minimal default: one melee, one AoE/arena mechanic, one signature per phase (R-12.4, init brief §7).
 7. **Heavy-damage threshold (`HEAVY_DAMAGE_FRAC`).** §10.4 introduces a `[06-*]`-style content default for what counts as a "high-damage" move requiring a telegraph. **Needs a decision** whether this becomes a rulebook constant; minimal default: 25% of current max HP.
 8. **Behaviour-parameter defaults (`[06-A]`…`[06-S]`).** Advisory content defaults introduced where the rulebook fixes no value; they are balance data, not rules. **Needs a decision** to move any into `01-core-rules.md`.

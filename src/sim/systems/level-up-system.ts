@@ -26,17 +26,22 @@ import type { Sim } from "../bootstrap";
 import type { SessionPhase } from "@/core/content-enums";
 import { phaseMask, type SystemDef } from "./system-def";
 import { abilitySlotsFor, type AbilitySlots } from "../abilities";
+import { healPlayer, syncPlayerMaxHealth } from "../player";
 import {
   advanceLevelUpFsm,
   discardLevelUp,
   ensureProgression,
   retainOffer,
+  runMaxHealthFlat,
+  runMaxHealthPct,
+  SKIP_ESSENCE,
+  type ChoiceSource,
   type LevelUpContext,
   type LevelUpSelection,
   type RunProgression,
 } from "../progression";
 import { generateChoiceScreen } from "../progression/choice-gen";
-import { derivedStatBlock } from "../progression/derived-stats";
+import { derivedStatBlock, runHealingEffectiveness } from "../progression/derived-stats";
 import type { OfferInput, OwnedAbility } from "../upgrades";
 import { applyUpgrade, createUpgradeApplicationState } from "../upgrades";
 import { ABILITY_DEFS, abilityDefsById, type AbilityDef } from "@/content/abilities";
@@ -86,10 +91,15 @@ function ownedAbilities(slots: AbilitySlots | null): OwnedAbility[] {
  * reads the real stat rather than its `?? 0` default; leaving it unset would make
  * `R-10.4` inert and a fortune modifier produce a byte-identical screen.
  */
-export function buildOfferInput(run: RunProgression, slots: AbilitySlots | null): OfferInput {
+export function buildOfferInput(
+  run: RunProgression,
+  slots: AbilitySlots | null,
+  source: ChoiceSource = "level",
+): OfferInput {
   const active = slots?.active ?? [];
   const passive = slots?.passive ?? [];
   return {
+    source,
     creatureTags: ["any"],
     ownedAbilities: ownedAbilities(slots),
     activeSlotsFull: active.every((s) => s !== null),
@@ -110,8 +120,25 @@ function candidatesOf(defs: readonly UpgradeDef[]): ChoiceCandidate[] {
   }));
 }
 
-/** `02` §8.2 — `LevelUpOffered`; the candidate set equals the generated offers. */
-function emitLevelUpOffered(sim: Sim, run: RunProgression, candidates: ChoiceCandidate[]): void {
+/**
+ * `02` §8.2 — `LevelUpOffered` for an XP level-up, `RoundChoiceOffered` for a
+ * round-end choice (`R-19.10`); the candidate set equals the generated offers.
+ */
+function emitOffered(
+  sim: Sim,
+  run: RunProgression,
+  source: ChoiceSource,
+  candidates: ChoiceCandidate[],
+): void {
+  if (source === "round") {
+    sim.events.emit({
+      kind: "RoundChoiceOffered",
+      tick: sim.world.tick,
+      roundIndex: sim.world.round.roundIndex,
+      candidates,
+    });
+    return;
+  }
   sim.events.emit({
     kind: "LevelUpOffered",
     tick: sim.world.tick,
@@ -171,6 +198,7 @@ function applySelectedUpgrade(
     emit: (event) => sim.events.emit(event),
     abilityDef: (id) => ABILITY_BY_ID.get(id),
     evolutionDef: (id) => EVOLUTION_BY_ID.get(id),
+    healPlayer: (amount) => healPlayer(sim.world, amount, runHealingEffectiveness(run)),
   });
 
   applyUpgrade(state, def, { upgradeDefId: def.id, selectionId: nextLevelUpSelectionId(sim) });
@@ -178,6 +206,10 @@ function applySelectedUpgrade(
   // The state's live arrays are the run's arrays (passed by reference above);
   // copy the scalar back so the run's persistent core matches what applied.
   run.nextModifierId = state.nextModifierId;
+
+  // R-7.1: a max-health modifier raises the player's ceiling now; health is not
+  // raised with it.
+  syncPlayerMaxHealth(sim.world, runMaxHealthPct(run), runMaxHealthFlat(run));
 }
 
 /**
@@ -195,12 +227,15 @@ const LEVEL_UP_OUTCOME_HANDLERS: Record<
       run,
       selection as { readonly kind: "apply"; readonly upgradeDefId: string },
     ),
-  skip: () => {
-    // R-9.10: the skip Essence award is a later milestone; the level is consumed
-    // regardless. A declared no-op, not a silent one.
+  skip: (_sim, run) => {
+    // R-9.10, R-19.10: a skip applies no upgrade and banks SKIP_ESSENCE into the
+    // run's Essence ledger; the level or round choice is consumed either way.
+    run.essenceEarned += SKIP_ESSENCE;
   },
-  discard: (_sim, run) => {
+  discard: (sim, run) => {
     discardLevelUp(run);
+    // R-19.11: a round choice that is queued or open dies with the run.
+    sim.world.round.pendingRoundChoice = false;
   },
 };
 
@@ -277,16 +312,22 @@ export const LevelUpSystem: SystemDef = {
       setPhase: (phase) => {
         setSessionPhase(sim, phase);
       },
-      generateOffers: (state) => {
-        const input = buildOfferInput(state, abilitySlotsFor(sim.world));
-        // R-9.9/R-16.1: the draw comes only from STREAM_CHOICE.
+      generateOffers: (state, source) => {
+        const input = buildOfferInput(state, abilitySlotsFor(sim.world), source);
+        // R-9.9/R-16.1/R-19.9: the draw comes only from STREAM_CHOICE, for both sources.
         const result = generateChoiceScreen(input, sim.world.rng.STREAM_CHOICE);
         const candidates = candidatesOf(result.offers);
-        emitLevelUpOffered(sim, state, candidates);
+        emitOffered(sim, state, source, candidates);
         // R-9.9: the open offer stays in the run so the UI projection can show it.
         // `retainOffer` copies each candidate, so the event's objects stay untouched.
-        retainOffer(state, candidates);
+        retainOffer(state, candidates, source);
         return result.offers;
+      },
+      // R-19.10: `world.round.pendingRoundChoice` is set by `RoundSystem` at a round
+      // clear and cleared here when the choice opens (or by a discard, R-19.11).
+      roundChoicePending: () => sim.world.round.pendingRoundChoice,
+      consumeRoundChoice: () => {
+        sim.world.round.pendingRoundChoice = false;
       },
       // R-10.11/R-9.10/R-9.13: the one required application seam.
       applySelection: (state, selection) => applyLevelUpSelection(sim, state, selection),

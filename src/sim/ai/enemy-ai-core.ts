@@ -31,9 +31,9 @@
 
 import type { EntityHandle } from "@/core/ecs";
 import { idx } from "@/core/ecs";
-import { EPS_NORM } from "@/core/math";
+import { EPS_NORM, type Vec3 } from "@/core/math";
 import { TICKS_PER_SECOND } from "@/core/time";
-import type { AggroState, BehaviourIntent } from "./behaviours/behaviour";
+import type { AggroState, BehaviourIntent, Neighbour } from "./behaviours/behaviour";
 import { createUnstickState, type UnstickState } from "./steering";
 
 // ---------------------------------------------------------------------------
@@ -73,12 +73,24 @@ const DT_S = 1 / TICKS_PER_SECOND;
 // The per-enemy AI record.
 // ---------------------------------------------------------------------------
 
+/** A {@link Neighbour} a record owns and a think rewrites in place. */
+export interface PooledNeighbour {
+  handle: EntityHandle;
+  readonly position: Vec3;
+}
+
 /**
  * The per-enemy AI state `EnemyAISystem` owns, one record per living enemy
  * (L2). Every field is a plain number, a string from a closed union, or a small
- * value object, so the record is hashed by the `R-16.5` fold with no object
- * identity involved — `06` §4.5 requires unstick state to be hashed so a replay
- * reproduces it, and the same reasoning covers every timer here.
+ * value object, so the `R-16.5` fold reads it with no object identity involved —
+ * `06` §4.5 requires unstick state to be hashed so a replay reproduces it, and the
+ * same reasoning covers every timer here.
+ *
+ * **How it reaches the hash.** The records live on `World.enemyAi` (`02` §2.2)
+ * and fold at `R-16.5` step 2b, one record per occupied slot in ascending slot
+ * order, through `ENEMY_AI_RECORD_FOLD` (`sim/hash/record-folds`). That manifest
+ * is keyed by this interface, so a field added here is a compile error until it is
+ * classified there.
  *
  * `spawnAnchorX`/`spawnAnchorZ` are the `R-11.7` return point: on leash-break the
  * enemy goes back to `IDLE` *and its spawn anchor*, which is why the anchor is
@@ -106,6 +118,13 @@ export interface EnemyAiRecord {
    * the movement system, from one place.
    */
   moveSpeed: number;
+
+  /**
+   * `R-11.6`'s scaled per-hit damage for this enemy, written by the spawn drain
+   * (`R-11.18`'s elite multiplier and `D` included). Absent for a record built
+   * without the drain, which attacks for its archetype's base `R-11.2` damage.
+   */
+  damage?: number;
 
   /** `06` §4.5's unstick state. Per-entity and hashed, so a replay reproduces it. */
   unstick: UnstickState;
@@ -136,6 +155,35 @@ export interface EnemyAiRecord {
 
   /** The last intent a behaviour module produced; applied by the movement system. */
   intent: BehaviourIntent;
+
+  /**
+   * The behaviour module's per-enemy memory (`06` §3.1): one number the module
+   * reads as `BehaviourInput.memory` and replaces through
+   * `BehaviourIntent.memory`. A module keeps no per-entity state in its instance,
+   * so everything that decides its next think is here and hashed. `0` at spawn;
+   * each module documents its own encoding.
+   */
+  behaviourMemory: number;
+
+  /**
+   * The neighbours this enemy's own last think found (`R-11.7`), ascending entity index
+   * (`R-2.11`). Steering reads them on the ticks between thinks. They belong to the
+   * record, not to a module-level buffer, so what an enemy steers against is a function
+   * of this world alone and not of whichever enemy or world thought last.
+   *
+   * Read on every tick until the next think, so `R-16.5` folds them (each
+   * neighbour's handle and position). The entries are views into
+   * {@link neighbourPool}, so a think rewrites them in place.
+   */
+  neighbours: Neighbour[];
+
+  /**
+   * The neighbour objects this record has ever needed, reused by every think so a
+   * think allocates a neighbour only when it sees more than any think before it
+   * (`AGENTS.md` §4). Storage only: every live neighbour is folded through
+   * {@link neighbours}, so the pool is not hashed.
+   */
+  readonly neighbourPool: PooledNeighbour[];
 
   // --- committed-attack window (`06` §5.1 steps 2–4, all tick-counted) ---
   /**
@@ -197,6 +245,9 @@ export function createAiRecord(
       facing: { x: 0, y: 0, z: 1 },
       attack: null,
     },
+    behaviourMemory: 0,
+    neighbours: [],
+    neighbourPool: [],
     windupTicksLeft: 0,
     windupTicksTotal: 0,
     activeTicksLeft: 0,
@@ -417,15 +468,30 @@ export function shouldEmitTelegraph(record: EnemyAiRecord, requiresTelegraph: bo
  * separation-only sum leaves the enemy in place.
  */
 export function motionIntentXZ(record: EnemyAiRecord): { readonly x: number; readonly z: number } {
-  if (isCommitted(record)) return { x: 0, z: 0 };
+  return motionIntentXZInto(record, { x: 0, z: 0 });
+}
+
+/**
+ * {@link motionIntentXZ} written into a caller-owned `out`, for the per-tick
+ * enemy walk, which must not allocate (`AGENTS.md` §4). Returns `out`.
+ */
+export function motionIntentXZInto(
+  record: EnemyAiRecord,
+  out: { x: number; z: number },
+): { readonly x: number; readonly z: number } {
+  out.x = 0;
+  out.z = 0;
+  if (isCommitted(record)) return out;
   const v = record.intent.desiredVelocity;
   // Normalise to a direction: the module authors `desiredVelocity` at the
   // archetype's speed (`06` §3.3), while `R-11.8`'s model takes a *direction*
   // and multiplies by `moveSpeed` itself. Normalising here is what keeps the
   // speed applied exactly once.
   const magnitude = Math.sqrt(v.x * v.x + v.z * v.z);
-  if (magnitude < EPS_NORM) return { x: 0, z: 0 };
-  return { x: v.x / magnitude, z: v.z / magnitude };
+  if (magnitude < EPS_NORM) return out;
+  out.x = v.x / magnitude;
+  out.z = v.z / magnitude;
+  return out;
 }
 
 /**

@@ -29,6 +29,10 @@ export interface LevelUpCardView {
 
 /** The whole overlay. */
 export interface LevelUpView {
+  /** `"round"` for a round-end choice (`R-19.9`), `"level"` for an XP level-up (`R-19.10`). */
+  readonly source: "level" | "round";
+  /** The cleared round for `source: "round"`, else `null`. */
+  readonly roundIndex: number | null;
   readonly level: number;
   readonly cards: readonly LevelUpCardView[];
   readonly rerolls: number;
@@ -57,7 +61,14 @@ export function buildLevelUpView(
       hotkey: index < 9 ? String(index + 1) : null,
     };
   });
-  return { level: choice.level, cards, rerolls: choice.rerolls, banishes: choice.banishes };
+  return {
+    source: choice.source,
+    roundIndex: choice.source === "round" ? (choice.roundIndex ?? null) : null,
+    level: choice.level,
+    cards,
+    rerolls: choice.rerolls,
+    banishes: choice.banishes,
+  };
 }
 
 /**
@@ -67,5 +78,5 @@ export function buildLevelUpView(
  */
 export function offerKey(view: LevelUpView): string {
   const ids = view.cards.map((c) => `${c.upgradeDefId}:${c.drawnIndex}`).join(",");
-  return `${view.level}|${view.rerolls}|${view.banishes}|${ids}`;
+  return `${view.source}|${view.roundIndex ?? ""}|${view.level}|${view.rerolls}|${view.banishes}|${ids}`;
 }

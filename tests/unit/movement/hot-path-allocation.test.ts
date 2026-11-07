@@ -53,6 +53,7 @@ function livePortalTicks(ticks: number): number {
     mode: "classic",
     creatureId: "fix_creature",
     difficulty: "Normal",
+    answerLevelUps: true,
   });
   const anchorX = 25;
   const anchorZ = -25;

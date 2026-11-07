@@ -25,10 +25,17 @@
 
 import type { StoreName } from "@/sim/ecs";
 import type { RunState, World } from "@/sim/bootstrap";
+import type { RoundState } from "@/sim/round/types";
 import type { RunProgression } from "@/sim/progression";
 import type { AbilitySlots } from "@/sim/abilities";
 import { foldRecordFields } from "./record-fold";
-import { APPLIED_COUNT_FOLD, ORB_FOLD, STAT_MODIFIER_FOLD } from "./record-folds";
+import {
+  APPLIED_COUNT_FOLD,
+  ENEMY_AI_TABLE_FOLD,
+  ORB_FOLD,
+  SPAWN_REQUEST_BUFFER_FOLD,
+  STAT_MODIFIER_FOLD,
+} from "./record-folds";
 
 export { HASH_STORE_ORDER } from "./store-order";
 export type { HashStoreName } from "./store-order";
@@ -173,7 +180,7 @@ function readRunField(world: World, tail: string): unknown {
  * progression (`world.progression`) folds at step 4 (`R-16.5` step 4); the run's
  * ability slot arrays (`world.slots`) fold immediately after, at the step-4 tail
  * (`04` §12 groups the slot arrays with the applied-count map, which is part of
- * step 4's progression); the four gameplay stream states fold last (step 5).
+ * step 4's progression); the five gameplay stream states fold last (step 5).
  */
 export const WORLD_FOLD_STEP_ORDER: readonly WorldFoldStep[] = [
   "seed",
@@ -210,7 +217,9 @@ export type WorldFoldStep =
  * `run` is the run-state group: `R-16.5` step 3 is "the run state enum", and
  * `02` §7.4 lists `runTimeS`, `outcome` and `regionIndex` alongside it, so the
  * four fold together at `"step3-run"`. `budget.budget` feeds spawn cadence
- * (`R-11.12`) and folds at `"after-stores"` (`02` §7.4 step 2b).
+ * (`R-11.12`) and folds at `"after-stores"` (`02` §7.4 step 2b), followed at the
+ * same step by `spawnRequests` and `enemyAi` (state carried across ticks that is
+ * not a `02` §4.4 store).
  */
 export const WORLD_FIELD_PLACEMENT = {
   tick: { hashed: true, step: "step1-tick", paths: [["tick"]] },
@@ -272,6 +281,31 @@ export const WORLD_FIELD_PLACEMENT = {
       ["stage", "portalChargeTicks"],
     ],
   },
+  // `01` R-19.3's round state (`02` §7.4 step 3c). Folded at `step3-run`, beside the
+  // stage machine and after it, for the same reason the stage machine folds with the run
+  // state: the design adds no sixth step. Every leaf of `RoundState` is a future-tick
+  // input (the index selects the unlock set and the burst, the event fields drive the
+  // effect's next tick, the modifiers scale spawning and orbs), so every field is
+  // folded; `ROUND_STATE_PLACEMENT` below makes a field added without a decision a type
+  // error and `ROUND_STATE_PLACEMENT_COMPLETE` ties its paths to this list.
+  round: {
+    hashed: true,
+    step: "step3-run",
+    paths: [
+      ["round", "roundIndex"],
+      ["round", "eventId"],
+      ["round", "eventTicksRemaining"],
+      ["round", "eventImpHandle"],
+      ["round", "eventNextStarTick"],
+      ["round", "eventTelegraphHandle"],
+      ["round", "previousEventId"],
+      ["round", "pendingRoundChoice"],
+      ["round", "eventSpawnMult"],
+      ["round", "eventXpMult"],
+      ["round", "buffDamagePct"],
+      ["round", "buffRegenPerS"],
+    ],
+  },
   stores: { hashed: true, step: "stores", paths: [] },
   handles: {
     hashed: false,
@@ -292,9 +326,15 @@ export const WORLD_FIELD_PLACEMENT = {
   rng: {
     hashed: true,
     step: "stream",
-    // The four gameplay stream states (indices 0-3); STREAM_COSMETIC (index 4)
-    // is excluded (R-16.1). RNG_STREAM_NAMES is the R-16.1 ordered list.
-    paths: [["STREAM_SIM"], ["STREAM_COMBAT"], ["STREAM_LOOT"], ["STREAM_CHOICE"]],
+    // The five gameplay stream states (indices 0-3 and 5), in that order;
+    // STREAM_COSMETIC (index 4) is excluded (R-16.1, R-16.5).
+    paths: [
+      ["STREAM_SIM"],
+      ["STREAM_COMBAT"],
+      ["STREAM_LOOT"],
+      ["STREAM_CHOICE"],
+      ["STREAM_EVENT"],
+    ],
     reader: (world, path) =>
       (world.rng as unknown as { peekState(name: string): bigint }).peekState(path[0]!),
   },
@@ -307,6 +347,32 @@ export const WORLD_FIELD_PLACEMENT = {
     excluded: "pool registry: allocation bookkeeping, never read by gameplay logic",
   },
   budget: { hashed: true, step: "after-stores", paths: [["budget", "budget"]] },
+  // The spawn requests funded but not yet realised (`R-11.12`/`R-11.13`): filled at
+  // orders 300 and 1375, realised by the drain at order 250 on the next tick, so
+  // they cross the tick boundary. Folded at step 2b, after the accumulator that
+  // funded them: the count, then every column for the `count` live rows, through
+  // `SPAWN_REQUEST_BUFFER_FOLD` (keyed by `SpawnRequestBuffer`, so a new column is
+  // a compile error until it is classified).
+  spawnRequests: {
+    hashed: true,
+    step: "after-stores",
+    paths: [["spawnRequests"]],
+    reader: (world: World): unknown =>
+      foldRecordFields(world.spawnRequests, SPAWN_REQUEST_BUFFER_FOLD),
+  },
+  // The enemy AI table (`R-11.7`, `06` §3–§5): per occupied slot in ascending
+  // order, every AI-record field the AI, attack and hit-reaction systems read on a
+  // later tick — the aggro FSM, the `R-11.6` move speed and damage, the attack
+  // timers, the stored intent, the neighbours the last think found and the module
+  // memory. Folded
+  // at step 2b beside the other per-entity state that is not a `02` §4.4 store,
+  // through `ENEMY_AI_TABLE_FOLD`.
+  enemyAi: {
+    hashed: true,
+    step: "after-stores",
+    paths: [["enemyAi"]],
+    reader: (world: World): unknown => foldRecordFields(world.enemyAi, ENEMY_AI_TABLE_FOLD),
+  },
   progression: {
     hashed: true,
     step: "step4-progression",
@@ -348,12 +414,15 @@ export const WORLD_FIELD_FOLD_ORDER = [
   "tick",
   "run",
   "stage",
+  "round",
   "stores",
   "handles",
   "rng",
   "spatialHash",
   "pools",
   "budget",
+  "spawnRequests",
+  "enemyAi",
   "progression",
   "slots",
   "input",
@@ -475,6 +544,56 @@ type RunStatePlacementAgreesWithFold = HashedRunStateField extends RunStatePathT
 export const RUN_STATE_PLACEMENT_COMPLETE: RunStatePlacementAgreesWithFold = true;
 
 /**
+ * The `=hashed` decision for every field of `RoundState` (`world.round`, `01` R-19.3),
+ * **exhaustively** (`satisfies Record<keyof RoundState, ...>`): a field added to
+ * `RoundState` without a decision here is a type error. Every field is a future-tick
+ * input, so none is excluded. `path` is the `world.round` leaf the fold names; the row
+ * reuses the `RunState` placement shape, which is the same decision record.
+ */
+export const ROUND_STATE_PLACEMENT = {
+  roundIndex: { hashed: true, path: "roundIndex" },
+  eventId: { hashed: true, path: "eventId" },
+  eventTicksRemaining: { hashed: true, path: "eventTicksRemaining" },
+  eventImpHandle: { hashed: true, path: "eventImpHandle" },
+  eventNextStarTick: { hashed: true, path: "eventNextStarTick" },
+  eventTelegraphHandle: { hashed: true, path: "eventTelegraphHandle" },
+  previousEventId: { hashed: true, path: "previousEventId" },
+  pendingRoundChoice: { hashed: true, path: "pendingRoundChoice" },
+  eventSpawnMult: { hashed: true, path: "eventSpawnMult" },
+  eventXpMult: { hashed: true, path: "eventXpMult" },
+  buffDamagePct: { hashed: true, path: "buffDamagePct" },
+  buffRegenPerS: { hashed: true, path: "buffRegenPerS" },
+} as const satisfies Record<keyof RoundState, RunStateFieldPlacement>;
+
+/** The `RoundState` fields this manifest classifies. Exhaustive over the row. */
+export type ClassifiedRoundStateField = keyof typeof ROUND_STATE_PLACEMENT;
+
+/** Every `RoundState` field classified `hashed`. */
+export type HashedRoundStateField = {
+  [K in ClassifiedRoundStateField]: (typeof ROUND_STATE_PLACEMENT)[K] extends {
+    readonly hashed: true;
+  }
+    ? K
+    : never;
+}[ClassifiedRoundStateField];
+
+/** `WORLD_FIELD_PLACEMENT.round.paths`' tails as a union. */
+type RoundStatePathTail = PathTail<(typeof WORLD_FIELD_PLACEMENT)["round"]["paths"][number]>;
+
+/**
+ * `true` only while the hashed `RoundState` fields and `WORLD_FIELD_PLACEMENT.round.paths`
+ * name exactly the same leaves, in both directions.
+ */
+type RoundStatePlacementAgreesWithFold = HashedRoundStateField extends RoundStatePathTail
+  ? RoundStatePathTail extends HashedRoundStateField
+    ? true
+    : never
+  : never;
+
+/** A consumed binding making the `RoundState` check load-bearing. */
+export const ROUND_STATE_PLACEMENT_COMPLETE: RoundStatePlacementAgreesWithFold = true;
+
+/**
  * Every `World` member classified `hashed`, exhaustively. `stateHash` uses the
  * whole map, not this list; the list exists so the coverage test can derive the
  * required mutation set without re-implementing the `hashed: true` filter.
@@ -586,6 +705,11 @@ export const RUN_PROGRESSION_PLACEMENT = {
     excluded:
       "R-9.9 display copy of the generated offer; no sim code reads it (only the UI projection does)",
   },
+  openOfferSource: {
+    hashed: false,
+    excluded:
+      "R-19.10 display copy of the open offer's trigger; no sim code reads it (only the UI projection does)",
+  },
   appliedCounts: {
     hashed: true,
     // Field-wise from APPLIED_COUNT_FOLD, keyed by AppliedUpgradeCount, so a new
@@ -626,11 +750,11 @@ export const RUN_PROGRESSION_PLACEMENT = {
   playerX: { hashed: true, reader: (run: RunProgression) => run.playerX },
   playerY: { hashed: true, reader: (run: RunProgression) => run.playerY },
   playerZ: { hashed: true, reader: (run: RunProgression) => run.playerZ },
-  // The carried velocity is the `Velocity` row's `vx`/`vz` held on the run until
-  // that store has a writer (`store-construction`: `Velocity` is `owed`). `02`
-  // §7.4.1 marks `Velocity` `=hashed` because the next tick integrates it into the
-  // position: two worlds with equal positions and different carried velocity
-  // diverge on the next tick, so both components fold.
+  // The player's carried velocity is held on the run (`vx`/`vz`); enemies carry
+  // theirs in the `Velocity` store. `02` §7.4.1 marks `Velocity` `=hashed` because
+  // the next tick integrates it into the position: two worlds with equal positions
+  // and different carried velocity diverge on the next tick, so both components
+  // fold.
   playerVelX: { hashed: true, reader: (run: RunProgression) => run.playerVelX },
   playerVelZ: { hashed: true, reader: (run: RunProgression) => run.playerVelZ },
   killsByTier: {
@@ -682,6 +806,7 @@ export const RUN_PROGRESSION_FOLD_ORDER = [
   "graceTicksElapsed",
   "pendingLevelUpSelection",
   "openOffer",
+  "openOfferSource",
   "appliedCounts",
   "appliedSelections",
   "modifiers",

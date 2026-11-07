@@ -36,8 +36,14 @@ export type MagnetState = "idle" | "pulled";
  * writes it, onto a pooled object ({@link resetOrb}).
  */
 export interface OrbState {
-  /** XP awarded on collection (`R-9.1`), fixed at spawn. */
+  /** XP awarded on collection (`R-9.1`), fixed at spawn; `0` for a heal globe. */
   value: number;
+  /**
+   * HP restored on collection (`R-9.3`), before `healingEffectiveness`; `0` for an XP
+   * orb; absent reads as `0`. A heal globe shares the orb pool and the collection
+   * test (`16` §4.6).
+   */
+  healAmount?: number;
   /** `R-9.4` — pulled or idle. */
   magnetState: MagnetState;
   /** Orb centre, metres (XZ is the collection plane, `R-9.2`). */
@@ -48,7 +54,7 @@ export interface OrbState {
 
 /** Build one orb slot for the run's orb pool. Called only at pool construction. */
 export function createOrb(): OrbState {
-  return { value: 0, magnetState: "idle", x: 0, y: 0, z: 0 };
+  return { value: 0, healAmount: 0, magnetState: "idle", x: 0, y: 0, z: 0 };
 }
 
 /**
@@ -57,6 +63,7 @@ export function createOrb(): OrbState {
  */
 export function resetOrb(orb: OrbState): void {
   orb.value = 0;
+  orb.healAmount = 0;
   orb.magnetState = "idle";
   orb.x = 0;
   orb.y = 0;
@@ -72,6 +79,19 @@ export function resetOrb(orb: OrbState): void {
 export function orbValueAtSpawn(tier: string, regionIndex: number): number {
   const base = XP_PER_TIER[tier] ?? 0;
   return base * (1 + XP_REGION_MULTIPLIER_SLOPE * (regionIndex - 1));
+}
+
+/**
+ * `R-9.1` — the region index an orb's value is scaled by, from the stage
+ * machine's `regionIndex` (`R-13.1`).
+ *
+ * Survival's stage index is `0` (`06` §8.3: no regions). `R-9.1`'s
+ * `1 + 0.15 × (regionIndex - 1)` names no Survival case; `R-1.12` gives Survival
+ * no region term, so `0` reads as region 1 (multiplier 1.0), the same treatment
+ * `R-11.5`'s region factor gives it (`sim/spawn/difficulty` `regionMult`).
+ */
+export function xpRegionIndex(stageRegionIndex: number): number {
+  return stageRegionIndex < 1 ? 1 : stageRegionIndex;
 }
 
 /** `R-9.3` — the orb count a death creates (`dropCount`), defaulting to 1. */

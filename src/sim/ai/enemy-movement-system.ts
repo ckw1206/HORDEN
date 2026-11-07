@@ -34,12 +34,18 @@
  * the milestone forbids.
  *
  * **Hot-path discipline (`AGENTS.md` §4).** The per-tick body walks one array
- * ascending and allocates nothing: the scratch vectors are hoisted out of the
- * loop, the neighbour buffer is created once per system call, and the steering
- * primitives write into the hoisted scratch rather than returning literals. The
- * expensive half — the neighbour query and the behaviour `think` — runs only on
- * the staggered think tick (`R-11.7`, `06` §4.3), so per-tick cost is
- * ≈`aliveEnemies / AI_THINK_INTERVAL_TICKS`, not `aliveEnemies`.
+ * ascending and allocates no object of its own: every buffer it writes — the
+ * candidate and neighbour buffers, the behaviour input, the steering input and
+ * result — is the sim's `enemyAiScratch` (`sim/ai/enemy-ai-scratch`), built once
+ * per run, and the steering primitives write into it rather than returning
+ * literals. The expensive half — the neighbour query and the behaviour `think` —
+ * runs only on the staggered think tick (`R-11.7`, `06` §4.3), so per-tick cost
+ * is ≈`aliveEnemies / AI_THINK_INTERVAL_TICKS`, not `aliveEnemies`.
+ *
+ * **No state at module scope.** The scratch is per sim, and the only per-enemy
+ * result that outlives a think — the neighbours it found — is stored on that
+ * enemy's own AI record, which `R-16.5` hashes. Two sims stepped in one process
+ * therefore share nothing through this module (`02` §2.3).
  */
 
 import type { EntityHandle } from "@/core/ecs";
@@ -47,31 +53,27 @@ import { idx, NULL_HANDLE } from "@/core/ecs";
 import type { Vec3 } from "@/core/math";
 import { TICKS_PER_SECOND } from "@/core/time";
 import type { Sim } from "../bootstrap";
-import { createCandidateBuffer } from "../spatial";
 import { isActive, type HealthRecord } from "../combat";
-import type { BehaviourInput, BehaviourInstance } from "./behaviours/behaviour";
-// The AI record registry and its attach/detach lifecycle live in a leaf module so
+import type { BehaviourInstance } from "./behaviours/behaviour";
+// The AI record table and its attach/detach lifecycle live in a leaf module so
 // `sim/spawn`'s drain can reach `attachEnemy` without closing an `IR-8` cycle
 // through `bootstrap` (`AGENTS.md` §3). Only what this module's own body *calls*
-// is imported here; the full surface is re-exported below, so this module's public
-// API is unchanged and no existing consumer needs an edit.
+// is imported here; the full surface is re-exported below.
 import { aiRecordsFor, behaviourInstancesFor } from "./enemy-ai-registry";
 import {
-  AI_THINK_INTERVAL_TICKS,
   advanceAggro,
-  motionIntentXZ,
+  motionIntentXZInto,
   shouldThinkThisTick,
   tickAttackTimers,
   type EnemyAiRecord,
 } from "./enemy-ai-core";
+import { collectNeighbours, type EnemyAiScratch } from "./enemy-ai-scratch";
 import {
-  DEFAULT_STEER_WEIGHTS,
   integrateAxis,
-  steer,
+  separation,
+  steerWithSeparation,
   stepUnstick,
   unstickVelocity,
-  type Neighbour,
-  type MutableSteerInput,
 } from "./steering";
 import { phaseMask, type SystemDef } from "../systems/system-def";
 
@@ -117,27 +119,6 @@ export {
 // The per-tick body.
 // ---------------------------------------------------------------------------
 
-// Hoisted scratch (`AGENTS.md` §4: no allocation on the hot path). These are
-// module-level because `steer` writes into them and a per-call allocation would
-// be one per enemy per tick. They hold no state across a call.
-const scratchSeparation: Vec3 = { x: 0, y: 0, z: 0 };
-const scratchNudge: Vec3 = { x: 0, y: 0, z: 0 };
-const scratchSteerInput: MutableSteerInput = {
-  selfX: 0,
-  selfZ: 0,
-  moveSpeed: 0,
-  desiredX: 0,
-  desiredZ: 0,
-  neighbours: [],
-  blocked: false,
-  avoidX: 0,
-  avoidZ: 0,
-  weights: DEFAULT_STEER_WEIGHTS,
-};
-
-/** The neighbours array the think step fills, reused across enemies and ticks. */
-const neighbourScratch: Neighbour[] = [];
-
 /**
  * Advance the enemy AI one tick: timers, the staggered think, and the movement
  * application.
@@ -149,9 +130,17 @@ const neighbourScratch: Neighbour[] = [];
  * also runs every tick (`06` §4.3: *"Integration (`moveTowards`, `R-11.8`) runs
  * every tick but is branch-free arithmetic with no neighbour queries"*), so an
  * enemy keeps accelerating toward the intent its last think produced.
+ *
+ * **Each enemy steers by its own neighbours.** The think writes this enemy's
+ * neighbour query into this enemy's record (`EnemyAiRecord.neighbours`), and
+ * application folds separation over that set on every tick until the enemy
+ * thinks again. No neighbour set is shared between enemies or sims, so a
+ * non-thinking enemy cannot steer by another enemy's — or another sim's —
+ * neighbours; and because the set is read across ticks, `R-16.5` folds it.
  */
 function runEnemyAi(sim: Sim): void {
   const world = sim.world;
+  const scratch = sim.enemyAiScratch;
   const records = aiRecordsFor(world);
   const instances = behaviourInstancesFor(world);
   const transform = transformStoreOf(world);
@@ -159,7 +148,6 @@ function runEnemyAi(sim: Sim): void {
   if (transform === undefined) return;
 
   const tick = world.tick;
-  const buffer = createCandidateBuffer();
   const health = healthStoreOf(world);
 
   // The `R-2.10` broad phase this system queries must hold **this tick's**
@@ -169,6 +157,12 @@ function runEnemyAi(sim: Sim): void {
   // `projectile-system` (order 800) rebuilds it for the same reason before its
   // own query; this is the same pattern at the tick's first consumer.
   rebuildSpatialHash(world);
+
+  // The player is read once per tick: this system writes enemy rows only, so the
+  // player's position and liveness are the same for every enemy's think.
+  const playerHandle = playerHandleOf(world);
+  const playerAlive = playerHandle !== undefined;
+  readPlayerPosition(transform, playerHandle, scratch.playerPos);
 
   // Ascending entity index (`R-2.11`). `records` is a sparse array; the walk is
   // by index so a hole is skipped without changing the order of the rest.
@@ -191,43 +185,39 @@ function runEnemyAi(sim: Sim): void {
 
     // --- the staggered think (`R-11.7`) ---
     if (shouldThinkThisTick(index, tick)) {
-      thinkEnemy(sim, record, instances[index], selfX, selfZ, buffer, neighbourScratch);
+      thinkEnemy(world, scratch, record, instances[index], selfX, selfZ, playerAlive, velocity);
     }
 
     // --- application: `R-11.8`'s pipeline, every tick ---
-    applyMovement(record, selfX, selfZ, neighbourScratch, transform, velocity, index);
+    applyMovement(scratch, record, selfX, selfZ, transform, velocity, index);
     record.lastTick = tick;
   }
-
-  // A nudge is a *velocity* contribution, so it is applied inside
-  // `applyMovement`; nothing else here mutates state.
-  void AI_THINK_INTERVAL_TICKS;
 }
 
 /**
- * One enemy's think tick (`R-11.7`): gather neighbours from the spatial hash,
- * build the `06` §3.1 `BehaviourInput`, call the module, and **store the intent**
- * (`06` §3.4 — the module returns intent; nothing here writes a transform).
+ * One enemy's think tick (`R-11.7`): gather neighbours from the spatial hash
+ * into this enemy's record, build the `06` §3.1 `BehaviourInput`, call
+ * the module, and **store the intent** (`06` §3.4 — the module returns intent;
+ * nothing here writes a transform).
  *
  * `06` §4.3's budget is what shapes this function: the neighbour query is one
  * `queryRadius` against the shared grid, and it happens here — once per enemy per
  * think tick — rather than per frame.
  */
 function thinkEnemy(
-  sim: Sim,
+  world: Sim["world"],
+  scratch: EnemyAiScratch,
   record: EnemyAiRecord,
   instance: BehaviourInstance | undefined,
   selfX: number,
   selfZ: number,
-  buffer: ReturnType<typeof createCandidateBuffer>,
-  neighbours: Neighbour[],
+  playerAlive: boolean,
+  velocity: VelocityView | undefined,
 ): void {
-  const world = sim.world;
-  const playerPos = playerPositionOf(world);
+  const playerPos = scratch.playerPos;
   const dx = playerPos.x - selfX;
   const dz = playerPos.z - selfZ;
   const distance = Math.sqrt(dx * dx + dz * dz);
-  const playerAlive = playerHandleOf(world) !== undefined;
 
   // The aggro FSM (`R-11.7`). The module's `stateChange` is applied on top by
   // `advanceAggro`, which also owns the leash return to IDLE.
@@ -238,40 +228,42 @@ function thinkEnemy(
   // home. An enemy that was already IDLE stays under its module's control.
   if (wasEngaged && record.aggro === "IDLE") record.returningHome = true;
 
-  neighbours.length = 0;
+  // An enemy with no module runs no neighbour query and so steers by no
+  // neighbours: the query feeds the module's input and the steering its intent drives.
+  record.neighbours.length = 0;
   if (instance !== undefined) {
-    // `R-2.11`: candidates come back ascending by entity index, and the AI's own
+    // `R-2.11`: candidates come back ascending by entity index, and the
     // separation fold preserves that order, so float accumulation is
     // reproducible.
-    world.spatialHash.queryRadius(selfX, selfZ, NEIGHBOUR_QUERY_RADIUS_M, buffer);
-    for (let i = 0; i < buffer.length; i += 1) {
-      const entry = buffer.entries[i]!;
-      // Self is excluded: an entity is never its own neighbour.
-      if (entry.handle === record.handle) continue;
-      neighbours.push({ handle: entry.handle, position: { x: entry.x, y: 0, z: entry.z } });
-    }
+    world.spatialHash.queryRadius(selfX, selfZ, NEIGHBOUR_QUERY_RADIUS_M, scratch.candidates);
+    collectNeighbours(record, scratch.candidates);
 
-    const velocity = velocityStoreOf(world);
-    const row = velocity?.get(idx(record.handle));
-    const input: BehaviourInput = {
-      tick: world.tick,
-      selfPos: { x: selfX, y: 0, z: selfZ },
-      selfVel: { x: row?.["x"] ?? 0, y: 0, z: row?.["z"] ?? 0 },
-      selfFacing: record.intent.facing,
-      playerPos,
-      playerAlive,
-      distanceToPlayer: distance,
-      // `06` §3.1: MVP always true unless in an obstacle shadow. There is no
-      // obstacle-shadow model at M4, and inventing one would be scope the
-      // milestone does not ask for, so this is the honest `true`.
-      hasLineOfSight: true,
-      attackCooldownRemainingTicks: record.cooldownTicksLeft,
-      aggroState: record.aggro,
-      neighbours,
-    };
+    const slot = idx(record.handle);
+    const input = scratch.input;
+    input.tick = world.tick;
+    scratch.selfPos.x = selfX;
+    scratch.selfPos.y = 0;
+    scratch.selfPos.z = selfZ;
+    scratch.selfVel.x = velocity?.vxOf(slot) ?? 0;
+    scratch.selfVel.y = 0;
+    scratch.selfVel.z = velocity?.vzOf(slot) ?? 0;
+    input.selfFacing = record.intent.facing;
+    input.playerAlive = playerAlive;
+    input.distanceToPlayer = distance;
+    input.selfHealthFraction = healthFractionOf(world, record.handle);
+    // `06` §3.1: MVP always true unless in an obstacle shadow. There is no
+    // obstacle-shadow model at M4, and inventing one would be scope the
+    // milestone does not ask for, so this is the honest `true`.
+    input.hasLineOfSight = true;
+    input.attackCooldownRemainingTicks = record.cooldownTicksLeft;
+    input.aggroState = record.aggro;
+    input.memory = record.behaviourMemory;
+    input.neighbours = record.neighbours;
 
     const intent = instance.think(record.handle, input);
     record.intent = intent;
+    // `06` §3.4: the module returned its new memory as intent; the system stores it.
+    if (intent.memory !== undefined) record.behaviourMemory = intent.memory;
   }
 
   // The leash return (`R-11.7`): back to IDLE **and the spawn anchor**.
@@ -280,8 +272,7 @@ function thinkEnemy(
   // — which `returningHome` records. It must NOT apply to a merely-IDLE enemy:
   // `IDLE` is every enemy's initial state, and overriding the module's intent
   // there would silently discard what the module returned, so an unalerted enemy
-  // would never do anything at all. That defect was invisible until a test drove
-  // the real system and asserted the transform actually moved.
+  // would never do anything at all.
   //
   // Returning on foot rather than by teleport is deliberate: `06` §4.6 prefers
   // "ring/anchor spawn placement so enemies never start behind walls" over any
@@ -315,45 +306,57 @@ function thinkEnemy(
  *
  * `06` §5.1 step 2 is honoured before steering: a **committed** enemy (wind-up,
  * active frame, recovery, stagger or fuse) contributes no desired direction, so
- * `motionIntentXZ` returns zero. Separation and avoidance still apply, which is
- * what lets a swarm settle around a winding-up enemy instead of stacking on it.
+ * `motionIntentXZInto` writes zero. Separation over the neighbours this enemy's
+ * last think found still applies, which is what lets a swarm settle around a
+ * winding-up enemy instead of stacking on it.
  */
 function applyMovement(
+  scratch: EnemyAiScratch,
   record: EnemyAiRecord,
   selfX: number,
   selfZ: number,
-  neighbours: Neighbour[],
   transform: StoreView,
-  velocity: StoreView | undefined,
+  velocity: VelocityView | undefined,
   index: number,
 ): void {
-  const desired = motionIntentXZ(record);
+  const desired = motionIntentXZInto(record, scratch.desired);
 
-  scratchSteerInput.selfX = selfX;
-  scratchSteerInput.selfZ = selfZ;
-  scratchSteerInput.moveSpeed = record.moveSpeed;
-  scratchSteerInput.desiredX = desired.x;
-  scratchSteerInput.desiredZ = desired.z;
-  scratchSteerInput.neighbours = neighbours;
+  const steerInput = scratch.steerInput;
+  steerInput.selfX = selfX;
+  steerInput.selfZ = selfZ;
+  steerInput.moveSpeed = record.moveSpeed;
+  steerInput.desiredX = desired.x;
+  steerInput.desiredZ = desired.z;
   // The world probe (`06` §4.3) is an O(1) raycast the physics layer owns; at
   // M4 there is no world-collider query wired into the AI, so the honest value
   // is "unblocked". Wall-slide still applies to whatever the collision system
   // resolves (`R-3.10`), and the unstick rules below recover a genuine stuck
   // state, so this is a declared limitation rather than a silent one.
-  scratchSteerInput.blocked = false;
-  scratchSteerInput.avoidX = 0;
-  scratchSteerInput.avoidZ = 0;
+  steerInput.blocked = false;
+  steerInput.avoidX = 0;
+  steerInput.avoidZ = 0;
 
-  const result = steer(scratchSteerInput, scratchSeparation);
+  // `06` §4.1 separation over this enemy's own last-think neighbours, from its
+  // current position, in their ascending-index order (`R-2.11`).
+  separation(selfX, selfZ, record.neighbours, scratch.separation);
+  const result = steerWithSeparation(
+    steerInput,
+    scratch.separation.x,
+    scratch.separation.z,
+    scratch.steerResult,
+  );
 
-  const velRow = velocity?.get(index);
-  const currentVX = velRow?.["x"] ?? 0;
-  const currentVZ = velRow?.["z"] ?? 0;
+  // The velocity carried from the previous tick (`Velocity` store, `02` §7.4.1:
+  // "integrated into `Transform` on the next tick"). A slot with no row reads 0.
+  const currentVX = velocity?.vxOf(index) ?? 0;
+  const currentVZ = velocity?.vzOf(index) ?? 0;
 
   // `R-11.8`'s integrator: accelerate toward the target by at most
-  // `ENEMY_ACCEL_MPSS × dt`, every tick, branch-free.
-  let nextVX = integrateAxis(currentVX, result.velX, DT_S);
-  let nextVZ = integrateAxis(currentVZ, result.velZ, DT_S);
+  // `ENEMY_ACCEL_MPSS × dt`, every tick, branch-free. The target is capped at
+  // `moveSpeed` by the combination, so the carried velocity converges on the
+  // archetype's speed and never exceeds it.
+  const nextVX = integrateAxis(currentVX, result.velX, DT_S);
+  const nextVZ = integrateAxis(currentVZ, result.velZ, DT_S);
 
   // `06` §4.5's unstick is measured against the **desired** magnitude: an enemy
   // that was told to move and did not is stuck, while one standing still on
@@ -377,32 +380,28 @@ function applyMovement(
   }
 
   // `06` §4.5's nudge is a velocity contribution, added after integration so it
-  // is not smoothed away by the accelerator.
-  unstickVelocity(record.unstick, scratchNudge);
-  nextVX += scratchNudge.x;
-  nextVZ += scratchNudge.z;
+  // is not smoothed away by the accelerator. It moves the position this tick but is
+  // not carried: the stored velocity is the integrated one, so a nudge cannot
+  // accumulate across ticks.
+  unstickVelocity(record.unstick, scratch.nudge);
+  const stepVX = nextVX + scratch.nudge.x;
+  const stepVZ = nextVZ + scratch.nudge.z;
 
   // **The write must go through the store, not through the row `get()` returned.**
-  // `SoAStore.get()` builds a fresh copy on every call (`ecs/stores.ts`), so the
-  // previous form of this code — `const row = transform.get(index); row["x"] = …` —
-  // wrote into a throwaway object and **discarded every enemy's movement
-  // integration**. No enemy ever moved; `record.intent` stayed correct because it
-  // lives on the AI record rather than the row, so the AI believed it was stuck
-  // (`stuckSinceTick = 72`) while `nearestEnemyDist` stayed frozen at 18.05 m
-  // between ticks 2,000 and 12,000. `moveTo`/`setFacing` are the store's own
-  // `set`-back write path, which is the only way a write reaches a column.
-  transform.moveTo?.(index, selfX + nextVX * DT_S, selfZ + nextVZ * DT_S);
+  // `SoAStore.get()` builds a fresh copy on every call (`ecs/stores.ts`), so a
+  // write into that copy would be discarded and no enemy would move.
+  // `moveTo`/`setFacing` are the store's own `set`-back write path, which is the
+  // only way a write reaches a column.
+  transform.moveTo?.(index, selfX + stepVX * DT_S, selfZ + stepVZ * DT_S);
   // `R-11.7`'s aggro state is mirrored onto the transform row for the renderer's
   // read-only snapshot. This is a *write of state the sim owns*, never a behaviour
   // module writing a transform (06.3.1): the module's output was the intent
   // consumed above.
   transform.setFacing?.(index, record.intent.facing.x, record.intent.facing.z);
 
-  if (velRow !== undefined) {
-    // Same copy-vs-live hazard: `VelStore.set` is the write path, so the row
-    // `get()` returned is a destination to copy from, never one to mutate.
-    velocity?.set?.(index, { x: nextVX, z: nextVZ });
-  }
+  // Carry the integrated velocity to the next tick. `setXZ` writes the two
+  // columns through the store (same copy-vs-live hazard as the transform write).
+  velocity?.setXZ(index, nextVX, nextVZ);
 }
 
 // ---------------------------------------------------------------------------
@@ -428,8 +427,16 @@ interface StoreView {
   moveTo?(index: number, x: number, z: number): void;
   /** Write the `R-11.7` intent facing mirror back through the store. */
   setFacing?(index: number, facingX: number, facingZ: number): void;
-  /** Write a velocity row back through the store. */
-  set?(index: number, row: Record<string, number>): void;
+}
+
+/**
+ * The `Velocity` store view (`02` §4.4). Reads and writes go through the store's
+ * own allocation-free accessors; a slot with no row reads `0` and ignores a write.
+ */
+interface VelocityView {
+  vxOf(index: number): number;
+  vzOf(index: number): number;
+  setXZ(index: number, vx: number, vz: number): void;
 }
 
 function transformStoreOf(world: object): StoreView | undefined {
@@ -473,10 +480,10 @@ function rebuildSpatialHash(world: object): void {
   });
 }
 
-function velocityStoreOf(world: object): StoreView | undefined {
+function velocityStoreOf(world: object): VelocityView | undefined {
   return (world as { stores: { byName: ReadonlyMap<string, unknown> } }).stores.byName.get(
     "Velocity",
-  ) as StoreView | undefined;
+  ) as VelocityView | undefined;
 }
 
 /** The `Health` store view the activity gate needs (`R-7.6`). */
@@ -508,13 +515,27 @@ function isEntityActive(health: HealthView, handle: EntityHandle, tick: number):
   return isActive(record as never, tick);
 }
 
-/** The player's position, or the origin when the world has no player. */
-function playerPositionOf(world: object): Vec3 {
-  const handle = playerHandleOf(world);
-  if (handle === undefined) return { x: 0, y: 0, z: 0 };
-  const transform = transformStoreOf(world);
-  const row = transform?.get(idx(handle));
-  return { x: row?.["x"] ?? 0, y: 0, z: row?.["z"] ?? 0 };
+/** `health / maxHealth` of an entity, or `1` when it has no `Health` row. */
+function healthFractionOf(world: object, handle: EntityHandle): number {
+  const record = healthStoreOf(world)?.peek(handle) as
+    { health: number; maxHealth: number } | undefined;
+  if (record === undefined || record.maxHealth <= 0) return 1;
+  return record.health / record.maxHealth;
+}
+
+/** Write the player's position into `out`, or the origin when the world has no player. */
+function readPlayerPosition(
+  transform: StoreView,
+  handle: EntityHandle | undefined,
+  out: Vec3,
+): void {
+  out.x = 0;
+  out.y = 0;
+  out.z = 0;
+  if (handle === undefined) return;
+  const row = transform.get(idx(handle));
+  out.x = row?.["x"] ?? 0;
+  out.z = row?.["z"] ?? 0;
 }
 
 /**

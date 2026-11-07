@@ -31,6 +31,12 @@ export interface RunRenderer {
     input: Readonly<InputFrame> | null,
   ): void;
   /**
+   * Flash the model of `handle` white for a moment (`09` §7.3, §10.10). Render only: it
+   * changes the instance colour and nothing the sim reads. A handle that is not drawn
+   * is ignored.
+   */
+  flashHit?(handle: number): void;
+  /**
    * Re-measure the host and resize the canvas, the drawing buffer and the camera
    * aspect to match. The renderer also does this by itself whenever the host's size
    * or the device pixel ratio changes, so the canvas always fills the host; calling

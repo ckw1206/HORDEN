@@ -20,6 +20,8 @@ export function browserGameDeps(): GameDeps {
     newSeed: () => newRunSeed(),
     requestFrame: (callback) => requestAnimationFrame(callback),
     cancelFrame: (token) => cancelAnimationFrame(token),
+    // Until P2 adds settings, the OS preference is the reduce-motion setting.
+    reduceMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
   };
 }
 

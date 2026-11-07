@@ -72,9 +72,14 @@ describe("harness/make-sim", () => {
 
   it("drainEvents returns the captured buffer and clears it (02 §8.3)", () => {
     const h = makeSim(opts);
-    // M1's capsule world emits nothing yet, so the buffer is empty and stays so.
+    // Nothing has ticked yet, so the buffer is empty.
     expect(h.drainEvents()).toEqual([]);
     h.step(3);
+    // The round loop (R-19.2) opens round 1 on the first tick: it emits RoundStarted, then
+    // RoundEventStarted. Nothing else is emitted in three neutral ticks.
+    const drained = h.drainEvents();
+    expect(drained.map((e) => e.kind)).toEqual(["RoundStarted", "RoundEventStarted"]);
+    // Draining clears the buffer.
     expect(h.drainEvents()).toEqual([]);
   });
   describe("answerLevelUps (R-9.8, R-9.10)", () => {

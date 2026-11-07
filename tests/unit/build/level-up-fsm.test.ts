@@ -51,6 +51,10 @@ function makeCtx(): Harness {
       h.offeredLevels.push(0);
       return [];
     },
+    // No round-end choice in these level-up scenarios (R-19.10 is covered in
+    // tests/unit/round-choice).
+    roundChoicePending: () => false,
+    consumeRoundChoice: () => {},
     // Required: the context cannot be built without it, so this test
     // records every outcome the FSM routes here.
     applySelection: (_run, selection) => {

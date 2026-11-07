@@ -295,6 +295,7 @@ Average overdraw ≤ **2.5×** screen fill (`PERF_OVERDRAW_BUDGET`, new) at the 
 ### 7.5 LOD and culling expectations
 
 - **LOD:** every mesh kind whose source mesh exceeds **500 triangles** declares ≥ 2 LOD levels; LOD selection is distance-based with a per-tier bias `PERF_LOD_BIAS` = 1.0 (high) / 1.5 (medium) / 2.2 (low), where a higher bias switches to coarse LOD *sooner*. Below 500 triangles, no LOD required.
+  - **State (P1.5).** Every lane whose body exceeds the threshold (every unit lane) has a coarse level: the same recipe at half the radial segments with no outline hull (`buildModelGeometry(recipe, 1)`), drawn from its own far `InstancedMesh` over a far instance pool. `snapshot-bridge` picks per row: a row beyond `LOD_BASE_DISTANCE_M / PERF_LOD_BIAS` from the player (`LOD_BASE_DISTANCE_M` is a presentation choice, not a rulebook value) draws coarse, and so does every enemy row once the frame's near-enemy cap is spent. The cap is the largest count whose worst-case frame (every enemy slot the heaviest lane, plus the fixed load of projectiles, pickups, props and ground) fits the tier's §7.2 budget, computed by `render/scene/lod.ts` and proven for High, Medium and Low by `tests/unit/render/scene/lod.test.ts`. The run renderer is fixed at the High plan until a tier selector exists; the Medium and Low plans are exercised by the test, not drawn.
 - **Frustum culling:** always on (three.js default). It is not a degradation knob.
 - **Distance culling (render only):** entities beyond `PERF_RENDER_DISTANCE_M` = 120 (high) / 80 (medium) / 55 (low) are **not drawn** — but they are **still simulated** (§11.5). This is the honest reading of the task's "enemy count cap per tier": a tier reduces the number of enemies *rendered*, never the number *simulated*. Note this is adjacent to `ENEMY_CULL_DISTANCE_M = 120.0` (R-7.9), which *despawns* enemies far away — that is a sim rule bounded by the arena (R-2.3) and is **not tier-dependent**.
 
@@ -373,6 +374,8 @@ Tiers change **only presentation** (§11.5). Values are this document's (§7) un
 | Shadows | on (single cascade) | on (reduced radius, half res) | off |
 | Post-processing (bloom/vignette) | on | bloom on, others off | all off |
 | Effect density multiplier (`PERF_EFFECT_DENSITY`, new) | 1.0 | 0.6 | 0.35 |
+
+**Anti-aliasing and software GL.** Multisample anti-aliasing is requested only on a hardware GPU. When the context reports a software renderer (`isSoftwareRendered`, which reads `WEBGL_debug_renderer_info`), the renderer is created with MSAA off: a software rasteriser pays for every sample on the CPU, and the headless browser runs in CI and in the Docker image draw on one. The tier table above is unchanged by this; it is a device fact, not a tier.
 
 **Not changed by any tier:** enemies alive (250, R-11.14), projectiles alive (900, R-11.14), summons (6, R-5.16), boss adds (12, R-12.12), any spawn budget or rate (R-11.13), any damage/status/ability value, the fixed timestep, and `AI_THINK_INTERVAL_TICKS` (R-11.7). See §11.5.
 

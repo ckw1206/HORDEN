@@ -27,13 +27,19 @@ export function copyProjection(source: Readonly<UiProjection>): UiProjection {
     ultimate: { ...source.ultimate },
   };
   if (source.boss !== undefined) copy.boss = { ...source.boss };
+  if (source.round !== undefined) {
+    copy.round = { index: source.round.index };
+    if (source.round.event !== undefined) copy.round.event = { ...source.round.event };
+  }
   if (source.choice !== undefined) {
     copy.choice = {
+      source: source.choice.source,
       level: source.choice.level,
       candidates: source.choice.candidates.map((candidate) => ({ ...candidate })),
       rerolls: source.choice.rerolls,
       banishes: source.choice.banishes,
     };
+    if (source.choice.roundIndex !== undefined) copy.choice.roundIndex = source.choice.roundIndex;
   }
   return copy;
 }

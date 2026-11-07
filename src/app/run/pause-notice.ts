@@ -8,6 +8,8 @@
  * session is paused.
  */
 
+import { FALLBACK_COLORS } from "@/app/fallback-colors";
+
 /** Copy for the notice. */
 export const PAUSE_NOTICE_STRINGS = {
   title: "Paused",
@@ -24,12 +26,12 @@ export interface PauseNotice {
 
 const PANEL_STYLE =
   "position:absolute;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;" +
-  "justify-content:center;gap:16px;background:rgba(6,9,8,.72);color:#eef2e6;" +
+  `justify-content:center;gap:16px;background:${FALLBACK_COLORS.scrim};color:${FALLBACK_COLORS.text};` +
   'font:16px/1.35 system-ui,"Segoe UI",Roboto,sans-serif';
 
 const BUTTON_STYLE =
-  "cursor:pointer;padding:9px 18px;border:1px solid #3c4a40;border-radius:4px;" +
-  "background:#27402a;color:#eef2e6;font:inherit;font-weight:700";
+  `cursor:pointer;padding:9px 18px;border:1px solid ${FALLBACK_COLORS.buttonBorder};border-radius:4px;` +
+  `background:${FALLBACK_COLORS.control};color:${FALLBACK_COLORS.text};font:inherit;font-weight:700`;
 
 /** Mount the notice's controller into `root`. `onResume` runs on a Resume click. */
 export function mountPauseNotice(root: HTMLElement, onResume: () => void): PauseNotice {

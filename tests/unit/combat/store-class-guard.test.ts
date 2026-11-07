@@ -362,26 +362,34 @@ describe("store defect class — enumerated by mechanism, not by instance", () =
       "Summon",
       "Target",
       "Transform",
+      "Velocity",
     ]);
 
     // Derived cross-check, not the primary assertion. Every number is read off
     // `createM2ComponentStores()` and `STORE_STORAGE_SIDE` at runtime, so it is a
     // check rather than a restatement of a table.
     expect(built.size).toBe(builtNames.length);
-    expect(built.size).toBe(9);
-    expect(absent.length).toBe(12);
+    expect(built.size).toBe(10);
+    expect(absent.length).toBe(11);
 
-    // Five of the class's six named instances are now BUILT — `Boss`, `Enemy`,
-    // `Player`, `Transform`, `Target`. Naming them individually is the point: a
+    // All six of the class's named instances are now BUILT — `Boss`, `Enemy`,
+    // `Player`, `Transform`, `Target` and `Velocity` (`DECISIONS.md` D-34: the enemy
+    // movement system is its writer). Naming them individually is the point: a
     // refactor that dropped one from `createM2ComponentStores` would keep the sizes
     // above correct only if it added another, and this pins the identity too.
-    for (const name of ["Boss", "Enemy", "Player", "Transform", "Target"] as StoreName[]) {
+    for (const name of [
+      "Boss",
+      "Enemy",
+      "Player",
+      "Transform",
+      "Target",
+      "Velocity",
+    ] as StoreName[]) {
       expect(built.has(name)).toBe(true);
     }
 
-    // The sixth named instance, `Velocity`, is still ABSENT — and that is asserted
-    // rather than left implied, so this test states the one live remainder of the
-    // costume-5 shape instead of reading as a clean bill for all six.
+    // `Velocity` was the last absent named instance; it is built, so the test
+    // reads as a clean bill for all six.
     //
     // SCOPE: this asserts the *inventory* of the declaration, not the fold's
     // behaviour on a missing store. The loud-failure half (`stateHash` throws for a

@@ -19,6 +19,7 @@ export {
   recordKill,
   retainOffer,
   spawnXpOrbs,
+  spawnHealGlobe,
   stepOrbCollection,
 } from "./run-progression";
 export type {
@@ -28,9 +29,28 @@ export type {
   LevelUpState,
   RunProgression,
 } from "./run-progression";
-export { advanceLevelUpFsm } from "./level-up";
-export type { LevelUpContext, SessionPhase } from "./level-up";
-export { derivedStatBlock } from "./derived-stats";
+export { advanceLevelUpFsm, openChoiceSource } from "./level-up";
+export type { ChoiceSource, LevelUpContext, SessionPhase } from "./level-up";
+export {
+  derivedStatBlock,
+  runCritChance,
+  runCritMultiplier,
+  runDamageFlat,
+  runDamagePctPool,
+  runDamageReduction,
+  runHealthRegenPerSecond,
+  runHealingEffectiveness,
+  runMaxHealthFlat,
+  runMaxHealthPct,
+  runMoveSpeedPct,
+  sumRunModifiers,
+} from "./derived-stats";
+export {
+  fireGrantedTriggers,
+  grantedShieldCap,
+  grantedShieldDrainPerSecond,
+} from "./granted-triggers/registry";
+export type { TriggerRuntime } from "./granted-triggers/registry";
 export { startRunLoadout } from "./loadout";
 // `publishStartingLoadout` / `loadoutAbilitiesAreLoaded` are
 // deliberately **NOT** re-exported here. Adding them to this barrel re-exports
@@ -62,10 +82,12 @@ export {
   magnetRadius,
   orbValueAtSpawn,
   stepOrbMagnetAndPickup,
+  xpRegionIndex,
 } from "./xp-orb";
 export type { MagnetState, OrbState } from "./xp-orb";
 export {
   BANISHES_BASE,
+  SKIP_ESSENCE,
   DEFAULT_DROP_COUNT,
   DEFAULT_ESSENCE_DROP_CHANCE,
   LEVEL_UP_GRACE_TICKS,

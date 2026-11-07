@@ -130,6 +130,7 @@ describe("debug host — driving stepSimulation, never mutating sim state", () =
       "STREAM_LOOT",
       "STREAM_CHOICE",
       "STREAM_COSMETIC",
+      "STREAM_EVENT",
     ]);
   });
 

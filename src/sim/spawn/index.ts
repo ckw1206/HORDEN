@@ -16,12 +16,26 @@
  * registry (`06` §7.8).
  */
 
-export { difficulty, regionMult, levelMult, settingMult, scaleStatsByD } from "./difficulty";
+export {
+  DIFFICULTY_SETTING_DEFAULT,
+  difficulty,
+  regionMult,
+  roundMult,
+  roundWaveOf,
+  levelMult,
+  settingMult,
+  scaleStatsByD,
+} from "./difficulty";
 export type { DifficultyInputs, ScaledStatRow } from "./difficulty";
+
+// `R-11.24`'s round-start burst, called by the round system at a round start.
+export { applyRoundBurst, roundBurstPoints } from "./round-burst";
+export type { RoundBurstTarget } from "./round-burst";
 
 export {
   createSpawnDirectorState,
   createSpawnDirectorScratch,
+  createSpawnRequestBuffer,
   stepSpawnDirector,
   weightColumnFor,
   SPAWN_MAX_SPAWNS_PER_TICK,
@@ -39,11 +53,13 @@ export type {
 export {
   createSpawnDrainScratch,
   drainSpawnRequests,
+  drawEliteModifier,
   enemiesAlive,
   livePooledEnemies,
   enemyDefForArchetypeCode,
 } from "./spawn-drain";
 export type { SpawnDrainScratch } from "./spawn-drain";
+export { eliteFreezeImmunityTicks } from "./elite-freeze-immunity";
 
 // **Which boss a live run must start, and when** (`R-1.8`, `R-13.6`). The
 // decision is pure and keyed; the system that acts on it is

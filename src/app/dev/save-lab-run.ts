@@ -44,6 +44,7 @@
  */
 
 import { stepSimulation, type RunResult, type Sim } from "@/sim";
+import { deliverLevelUpSelection } from "@/sim/progression";
 import { endRunManually } from "@/sim/session";
 import { LAB_NEUTRAL_INPUT } from "./feel-harness";
 import { buildFixtureSim, type DevFixture } from "./fixture-loader";
@@ -65,16 +66,21 @@ import { buildFixtureSim, type DevFixture } from "./fixture-loader";
 export const SAVE_LAB_CREATURE_ID = "emberling";
 
 /**
- * The driven tick count. `R-1.16`'s `MIN_RUN_TICKS = 60` guards the
- * `RUN_RESULTS` entry, so a shorter drive could not end; 600 ticks is 10 s of
- * run time — long enough that every `RunResult` field the double-credit control
- * keys on (`runTimeS`, `survivalSeconds`, `score`) is measurably non-zero, short
- * enough to drive synchronously in a page.
+ * The driven tick count. `R-1.16`'s `MIN_RUN_TICKS = 60` guards the `RUN_RESULTS` entry, so a
+ * shorter drive could not end; 440 ticks is 7.3 s of run time, long enough that every
+ * `RunResult` field the double-credit control keys on (`runTimeS`, `survivalSeconds`, `score`)
+ * is measurably non-zero and run `a` has kills, and short enough that neither seed's run has
+ * levelled up yet: a level-up freezes run time (`R-1.15`) and would make the two runs last
+ * different times, which the rank-fold control depends on being equal. Measured in
+ * `save-lab-run.test.ts`.
  */
-export const SAVE_LAB_TICKS = 600;
+export const SAVE_LAB_TICKS = 440;
 
 /** The bounded wait for the registered termination system to build the payload. */
 export const SAVE_LAB_END_WAIT_TICKS = 8;
+
+/** Ticks spent answering level-ups on the way out; past this the run is refused as unendable. */
+const SAVE_LAB_ANSWER_LIMIT_TICKS = 600;
 
 /** The two lab run keys. `a` is the re-delivery arm, `b` the must-credit arm. */
 export const SAVE_LAB_RUN_KEYS = ["a", "b"] as const;
@@ -87,18 +93,24 @@ export type SaveLabRunKey = (typeof SAVE_LAB_RUN_KEYS)[number];
  * "expected value coincides with the buggy value" trap `AGENTS.md` §6 records.
  * The seeds are non-zero (§11.1: `lastSettledRunId` of 0 means "nothing
  * settled yet", so a zero seed could false-positive the guard) and distinct.
+ *
+ * Seed `a` is `0x5ab1000a` and `b` is `0x5ab10006`. Measured at {@link SAVE_LAB_TICKS}: `a`
+ * kills six enemies and scores 133, `b` kills four and scores 113, and both last the same
+ * run time. The rank-fold control needs `a` strictly ahead of `b` in both kills and score,
+ * so that `b` folds into `a`'s rank unchanged; neighbouring seeds tie at five kills (and
+ * 123), which would make that control vacuous. Pinned in `save-lab-run.test.ts`.
  */
 export const SAVE_LAB_FIXTURES: Readonly<Record<SaveLabRunKey, DevFixture>> = Object.freeze({
   a: Object.freeze({
     name: "save-lab-a",
-    runSeed: 0x5ab1_0001 as number,
+    runSeed: 0x5ab1_000a as number,
     mode: "survival",
     difficulty: "Normal",
     creatureId: SAVE_LAB_CREATURE_ID,
   }),
   b: Object.freeze({
     name: "save-lab-b",
-    runSeed: 0x5ab1_0002 as number,
+    runSeed: 0x5ab1_0006 as number,
     mode: "survival",
     difficulty: "Normal",
     creatureId: SAVE_LAB_CREATURE_ID,
@@ -143,7 +155,7 @@ function isRunResult(value: unknown): value is RunResult {
  * exit, and return the `RunResult` the registered termination system built.
  *
  * @throws Error when the payload never appears inside
- * {@link SAVE_LAB_END_WAIT_TICKS} ticks, or arrives with the wrong shape. A
+ * {@link SAVE_LAB_END_WAIT_LIMIT_TICKS} ticks, or arrives with the wrong shape. A
  * silent `null` here would hand the caller a run that never ended, and a save
  * written against it would be a fabricated durable record.
  */
@@ -161,10 +173,20 @@ export function driveSaveLabRun(key: SaveLabRunKey, ticks: number = SAVE_LAB_TIC
   endRunManually(sim.terminationScratch);
   let result: unknown = sim.terminationScratch.result;
   let waited = 0;
+  let answering = 0;
   while (result === null && waited < SAVE_LAB_END_WAIT_TICKS) {
+    // A run that levelled up waits in `LEVEL_UP` (`R-9.8`), where the termination system does
+    // not run. The lab answers the open screen with `R-9.10`'s skip, as a player could; those
+    // ticks do not count against the wait for the payload, and are bounded on their own.
+    if (sim.world.progression.levelUpState === "LU_PRESENT") {
+      if (answering >= SAVE_LAB_ANSWER_LIMIT_TICKS) break;
+      answering += 1;
+      deliverLevelUpSelection(sim.world.progression, { kind: "skip" });
+    } else {
+      waited += 1;
+    }
     stepSimulation(sim, 1, LAB_NEUTRAL_INPUT);
     driven += 1;
-    waited += 1;
     result = sim.terminationScratch.result;
   }
 

@@ -13,6 +13,8 @@
  *   - `STREAM_LOOT`     — drop counts, essence/heal drops, orb value variation.
  *   - `STREAM_CHOICE`   — upgrade draw, rarity walking, rerolls.
  *   - `STREAM_COSMETIC` — VFX/audio jitter; excluded from the state hash.
+ *   - `STREAM_EVENT`    — the round-event pick and the placement and rolls inside
+ *                         round-event effects (R-19.4).
  *
  * L0 (`core/rng`): this module imports only its sibling `splitmix64`.
  */
@@ -22,6 +24,7 @@ import {
   STREAM_CHOICE,
   STREAM_COMBAT,
   STREAM_COSMETIC,
+  STREAM_EVENT,
   STREAM_LOOT,
   STREAM_SIM,
   type RngStreamName,
@@ -39,7 +42,15 @@ export const RNG_STREAM_NAMES: readonly RngStreamName[] = [
   STREAM_LOOT,
   STREAM_CHOICE,
   STREAM_COSMETIC,
+  STREAM_EVENT,
 ];
+
+/**
+ * The number of streams (R-16.1). Derived from the name list `core/rng` owns, so the
+ * count and the list cannot disagree. Index order is append-only: streams 0-4 keep
+ * their indices and therefore their seeds when a stream is appended.
+ */
+export const RNG_STREAM_COUNT: number = RNG_STREAM_NAMES.length;
 
 /**
  * The stream set plus the per-stream state surface R-16.5's hash and
@@ -86,7 +97,7 @@ function makeStream(initial: SplitMix64State): {
 }
 
 /**
- * Build the five named streams for a run, each seeded from `runSeed` by the
+ * Build the named streams for a run, each seeded from `runSeed` by the
  * R-16.1 formula `SplitMix64(runSeed ^ (index × 0x9E3779B9))`. Pure: the same
  * `runSeed` yields identical stream states (task brief requirement 7). No
  * module-global state is read, so two sets in one process are independent

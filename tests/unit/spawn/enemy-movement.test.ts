@@ -49,6 +49,7 @@ import {
   STREAM_CHOICE,
   STREAM_COMBAT,
   STREAM_COSMETIC,
+  STREAM_EVENT,
   STREAM_LOOT,
   STREAM_SIM,
   type Rng,
@@ -83,6 +84,7 @@ function rngFactory(): RngFactory {
         STREAM_LOOT,
         STREAM_CHOICE,
         STREAM_COSMETIC,
+        STREAM_EVENT,
       ];
       const streams = {} as Record<RngStreamName, Rng>;
       names.forEach((name, i) => {
@@ -130,6 +132,7 @@ function fixtureInput(overrides: Partial<BehaviourInput> = {}): BehaviourInput {
     attackCooldownRemainingTicks: 0,
     aggroState: "CHASE",
     neighbours: [],
+    memory: 0,
     ...overrides,
   };
 }
@@ -242,8 +245,10 @@ describe("06 §3.4 (binding) — behaviour intent is pure and application is the
     const registry = createBehaviourRegistry();
     const registered = registry.registeredIds();
     // Guard the guard: an empty registry would make this test vacuously pass.
-    expect(registered.length).toBe(3);
-    expect([...registered].sort()).toEqual(["kite_ranged", "pursue_melee", "rush_detonate"].sort());
+    expect(registered.length).toBe(4);
+    expect([...registered].sort()).toEqual(
+      ["flee_low_hp", "kite_ranged", "pursue_melee", "rush_detonate"].sort(),
+    );
 
     const defs = [...enemyDefsById().values()];
     for (const id of registered) {

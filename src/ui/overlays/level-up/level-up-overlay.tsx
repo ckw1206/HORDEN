@@ -32,6 +32,7 @@ export function LevelUpOverlayView(props: LevelUpOverlayViewProps) {
   return (
     <div
       className="hz-overlay hz-level-up"
+      data-source={view.source}
       role="dialog"
       aria-modal="true"
       aria-labelledby="hz-level-up-title"
@@ -39,9 +40,11 @@ export function LevelUpOverlayView(props: LevelUpOverlayViewProps) {
     >
       <div className="hz-panel">
         <h2 id="hz-level-up-title" className="hz-title" data-testid="level-up-title">
-          {LEVEL_UP_STRINGS.heading} {view.level}
+          {view.source === "round"
+            ? LEVEL_UP_STRINGS.roundHeading(view.roundIndex ?? 0)
+            : `${LEVEL_UP_STRINGS.heading} ${view.level}`}
         </h2>
-        <p className="hz-subtitle">{LEVEL_UP_STRINGS.prompt}</p>
+        {view.source === "round" ? null : <p className="hz-subtitle">{LEVEL_UP_STRINGS.prompt}</p>}
         <div className="hz-cards">
           {view.cards.map((card, index) => (
             <button
@@ -51,6 +54,7 @@ export function LevelUpOverlayView(props: LevelUpOverlayViewProps) {
               data-testid={`level-up-card-${index}`}
               data-upgrade-id={card.upgradeDefId}
               data-rarity={card.rarity}
+              data-kind={card.category ?? undefined}
               data-focused={focused === card ? "true" : "false"}
               aria-keyshortcuts={card.hotkey ?? undefined}
               ref={(element) => {

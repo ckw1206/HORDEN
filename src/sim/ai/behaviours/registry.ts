@@ -33,6 +33,7 @@ import type { BehaviourFactory } from "./behaviour";
 import { makePursueMelee } from "./pursue-melee";
 import { makeKiteRanged } from "./kite-ranged";
 import { makeRushDetonate } from "./rush-detonate";
+import { makeFleeLowHp } from "./flee-low-hp";
 
 /**
  * The behaviour ids the MVP implements — the ones `06` §2.3's five archetypes
@@ -44,6 +45,7 @@ export const IMPLEMENTED_BEHAVIOUR_IDS: readonly EnemyBehaviourId[] = [
   "pursue_melee",
   "kite_ranged",
   "rush_detonate",
+  "flee_low_hp",
 ];
 
 /**
@@ -55,6 +57,7 @@ const REGISTERED: readonly (readonly [EnemyBehaviourId, BehaviourFactory])[] = [
   ["pursue_melee", makePursueMelee],
   ["kite_ranged", makeKiteRanged],
   ["rush_detonate", makeRushDetonate],
+  ["flee_low_hp", makeFleeLowHp],
 ];
 
 /** The behaviour registry: the lookup a consumer uses (`06` §3.2). */

@@ -17,13 +17,23 @@
 
 import { idx, type EntityHandle } from "@/core/ecs";
 import { stepSimulation, type Sim } from "@/sim";
-import { isDying, type HealthStore } from "@/sim/combat";
+import {
+  baseArchetypeCode,
+  eliteDefForArchetypeCode,
+  isDying,
+  type HealthStore,
+} from "@/sim/combat";
+import { tierEssenceValue } from "@/content/enemies";
 import type { EnemyStore } from "@/sim/combat/enemy-store";
 import { endRunManually } from "@/sim/session";
 import { enemyDefForArchetypeCode } from "@/sim/spawn";
+import { answerOpenLevelUp } from "./level-up-responder";
 import { LAB_NEUTRAL_INPUT } from "@/app/dev/feel-harness";
 import { buildFixtureSim } from "@/app/dev/fixture-loader";
 import { SAVE_LAB_FIXTURES, SAVE_LAB_TICKS, type SaveLabRunKey } from "@/app/dev/save-lab-run";
+
+/** Ticks the manual exit may take, level-up answers included, before the harness gives up. */
+const END_WAIT_LIMIT_TICKS = 600;
 
 /** What {@link labKillEssence} measured. */
 export interface LabKillEssence {
@@ -49,10 +59,14 @@ export function labKillEssence(key: SaveLabRunKey): LabKillEssence {
       if (!isDying(record, s.world.tick) || seen.has(handle)) return;
       seen.add(handle);
       const code = enemies.archetypeCodeAt(idx(handle));
-      const def = code === undefined ? undefined : enemyDefForArchetypeCode(code);
-      if (def === undefined) return;
+      // An elite's column is a composite code: drops come from its base archetype, the
+      // tier (hence the Essence) from the elite's own record (R-9.1, R-11.20).
+      const def =
+        code === undefined ? undefined : enemyDefForArchetypeCode(baseArchetypeCode(code));
+      if (def === undefined || code === undefined) return;
+      const elite = eliteDefForArchetypeCode(code);
       if (def.drops.essenceDropChance !== 1) allDropsCertain = false;
-      essence += def.essenceValue;
+      essence += elite === undefined ? def.essenceValue : tierEssenceValue(elite.tier);
       kills += 1;
     });
   };
@@ -62,9 +76,22 @@ export function labKillEssence(key: SaveLabRunKey): LabKillEssence {
     tally(sim);
   }
   endRunManually(sim.terminationScratch);
+  // A run that levels up waits in `LEVEL_UP` (`R-9.8`) and the termination system
+  // does not run there, so the exit would never resolve. Each pass answers an open
+  // level-up with `R-9.10`'s skip; the loop is bounded so a run that cannot end
+  // fails instead of hanging.
+  let waited = 0;
   while (sim.terminationScratch.result === null) {
+    if (waited >= END_WAIT_LIMIT_TICKS) {
+      throw new Error(
+        `labKillEssence: the run "${key}" produced no RunResult within ${END_WAIT_LIMIT_TICKS} ticks ` +
+          `(phase "${sim.world.run.phase}").`,
+      );
+    }
+    answerOpenLevelUp(sim);
     stepSimulation(sim, 1, LAB_NEUTRAL_INPUT);
     tally(sim);
+    waited += 1;
   }
   return { essence, kills, allDropsCertain };
 }

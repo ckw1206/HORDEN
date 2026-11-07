@@ -28,6 +28,8 @@ import {
   ENEMY_FACTION_HOSTILE,
   TriggerBus,
   absorbShield,
+  enemyArmorDR,
+  grantShield,
   enterDying,
   isActive,
   isInvulnerable,
@@ -40,8 +42,17 @@ import type { DamageInstance, StatusWorldHooks, TriggerOrderContext } from "../c
 import { createCandidateBuffer } from "../spatial";
 import { applyAbilityStatuses } from "../abilities/status-application";
 import { ABILITY_DEFS, abilityDefsById, type AbilityDef } from "@/content/abilities";
+import { burstOnEliteDeath, enemyCodeOf, staggerEnemyOnHit } from "../ai/enemy-hit-effects";
 import { healthStoreFor } from "./health-system";
 import { applyStatusToEntity, queueStatusDamage, statusStoreFor } from "./status-effect-system";
+import { healPlayer, playerHandleOf } from "../player";
+import {
+  fireGrantedTriggers,
+  grantedShieldCap,
+  runDamageReduction,
+  runHealingEffectiveness,
+  type TriggerRuntime,
+} from "../progression";
 import { phaseMask, type SystemDef } from "./system-def";
 // The boss bridge. `bossStoreFor` resolves the live
 // encounter for a target handle; `applyBossDamagePolicy`/`recordBossDamage` are
@@ -197,6 +208,93 @@ function statusApplicationContext(sim: Sim) {
   };
 }
 
+/** The reusable trigger runtime for one world and the instance it is firing for. */
+interface GrantedTriggerRuntime extends TriggerRuntime {
+  instance: DamageInstance | null;
+}
+
+const grantedTriggerRuntimes = new WeakMap<object, GrantedTriggerRuntime>();
+
+/**
+ * The `grantTrigger` runtime for `sim` (`04` §7.3, `R-5.14`): the world-facing
+ * half of `sim/progression/granted-triggers`. Built once per world and pointed at
+ * the instance being resolved, so a firing allocates no closure. A chance draws
+ * from `STREAM_COMBAT`; a status goes through the same R-8 gate as an ability's.
+ */
+function grantedTriggerRuntimeFor(sim: Sim): GrantedTriggerRuntime {
+  const { world } = sim;
+  let runtime = grantedTriggerRuntimes.get(world);
+  if (runtime !== undefined) return runtime;
+  const created: GrantedTriggerRuntime = {
+    instance: null,
+    rollChance: (chance) => {
+      if (chance >= 1) return true;
+      if (chance <= 0) return false;
+      return world.rng.STREAM_COMBAT.nextFloat() < chance;
+    },
+    applyStatus: (kind) => {
+      const inst = created.instance;
+      if (inst === null) return;
+      statusApplicationContext(sim).applyStatus(inst.targetHandle, kind, {
+        sourceHandle: inst.sourceHandle,
+        sourceDamage: inst.finalDamage,
+        nowTick: world.tick,
+        element: inst.element,
+      });
+    },
+    dealDamage: (baseDamage, element) => {
+      const inst = created.instance;
+      if (inst === null) return;
+      queueStatusDamage(world, inst.targetHandle, baseDamage, element, false);
+    },
+    grantShield: (amount) => {
+      const record = playerHealthRecord(sim);
+      if (record === undefined) return;
+      record.shieldMax = grantedShieldCap(world.progression);
+      grantShield(record, amount);
+    },
+    heal: (amount) => {
+      healPlayer(world, amount, runHealingEffectiveness(world.progression));
+    },
+  };
+  grantedTriggerRuntimes.set(world, created);
+  runtime = created;
+  return runtime;
+}
+
+/** The player's `Health` row, or `undefined` before the player exists. */
+function playerHealthRecord(sim: Sim) {
+  const handle = playerHandleOf(sim.world);
+  return handle === undefined ? undefined : healthStoreFor(sim.world).peek(handle);
+}
+
+/**
+ * `R-5.14` step 2 — the attacker's `onHit` triggers for a resolved player hit on
+ * an enemy. A status tick, a hazard or an enemy hit has no player attacker and
+ * fires nothing.
+ */
+function fireOnHitTriggers(sim: Sim, instance: DamageInstance): void {
+  const player = playerHandleOf(sim.world);
+  if (player === undefined || instance.sourceHandle !== player) return;
+  if (instance.targetHandle === player || instance.finalDamage <= 0) return;
+  const runtime = grantedTriggerRuntimeFor(sim);
+  runtime.instance = instance;
+  fireGrantedTriggers(sim.world.progression, "onHit", runtime);
+  runtime.instance = null;
+}
+
+/** `R-5.14` step 1 — the defender's `onDamaged` triggers, when the defender is the player. */
+function fireOnDamagedTriggers(sim: Sim, instance: DamageInstance): void {
+  const player = playerHandleOf(sim.world);
+  if (player === undefined || instance.targetHandle !== player || instance.finalDamage <= 0) {
+    return;
+  }
+  const runtime = grantedTriggerRuntimeFor(sim);
+  runtime.instance = instance;
+  fireGrantedTriggers(sim.world.progression, "onDamaged", runtime);
+  runtime.instance = null;
+}
+
 /**
  * The `DamageSystem` descriptor (`02` §5.1/§5.3). Its `run` drains
  * `world.queues.damage` through the pipeline and applies the result to the
@@ -273,8 +371,34 @@ export const DamageSystem: SystemDef = {
       }
       // No event sink here: R-5.14 step 1 owns the DamageDealt publication, so
       // the pipeline only computes the output and the ordering emits it once.
+      // `R-6.4`: an enemy's flat damage reduction (archetype plus elite modifier).
+      const enemyCode = enemyCodeOf(world, instance.targetHandle);
+      if (enemyCode !== undefined) instance.defenderDR = enemyArmorDR(enemyCode);
+      // `R-6.4`: the player's flat damage reduction comes from its run modifiers.
+      else if (instance.targetHandle === playerHandleOf(world)) {
+        instance.defenderDR = runDamageReduction(world.progression);
+      }
       runPipeline(instance, world.rng.STREAM_COMBAT);
       if (record !== undefined) applyDamageInstance(record, instance);
+      // `R-11.11`: an ability hit (not a status tick) staggers an enemy whose
+      // `poise` is below the immune threshold and the hit is at least
+      // `STAGGER_MIN_HIT_FRAC` of its max health; the enemy that just died is skipped.
+      if (
+        enemyCode !== undefined &&
+        instance.abilityId !== null &&
+        instance.finalDamage > 0 &&
+        !instance.friendlyFire &&
+        record !== undefined &&
+        record.health > 0
+      ) {
+        staggerEnemyOnHit(
+          world,
+          instance.targetHandle,
+          enemyCode,
+          instance.finalDamage,
+          record.maxHealth,
+        );
+      }
 
       // The write that reaches `gateBossDefeated`. The value is the
       // pipeline's own `healthDamage` (step 6's `finalDamage − absorbed`, R-6.9),
@@ -294,14 +418,22 @@ export const DamageSystem: SystemDef = {
         attackerHandle: instance.sourceHandle,
         defenderHandle: instance.targetHandle,
         defenderReachedZero,
-        emitDamageDealt: (inst) => emitDamageDealt(sim, inst),
+        emitDamageDealt: (inst) => {
+          emitDamageDealt(sim, inst);
+          fireOnDamagedTriggers(sim, inst);
+        },
         // Step 3 (R-5.14, R-8): an ability's status applications are resolved
         // from its content record and applied here, in the rule's position
         // (`sim/abilities/status-application`).
-        applyStatuses: (inst) => applyAbilityStatuses(inst, statusApplicationContext(sim)),
+        applyStatuses: (inst) => {
+          fireOnHitTriggers(sim, inst);
+          applyAbilityStatuses(inst, statusApplicationContext(sim));
+        },
         emitEntityDied: (inst) => {
           if (record !== undefined) enterDying(record, nowTick);
           emitEntityDied(sim, inst);
+          // `R-11.3`: an elite modifier's on-death burst.
+          if (enemyCode !== undefined) burstOnEliteDeath(world, inst.targetHandle, enemyCode);
         },
         // Seam (M3/M4 content, R-9.3): the drop table is content-owned.
         grantDrops: () => {},

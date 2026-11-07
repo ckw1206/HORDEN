@@ -7,7 +7,7 @@
  * to the fold (such as `AbilityInstance` or `RunState`) is invisible.
  *
  * **This file.** It ties `projection-sites.ts` to the design's own lists — the 21
- * `02` §4.4 store rows and the 13 `02` §2.2 `World` members, read from disk
+ * `02` §4.4 store rows and the 17 `02` §2.2 `World` members, read from disk
  * through the existing `design-hash-transcription` parsers, which are not authored
  * by the party being checked. A store the design names but the enumeration omits
  * (or vice versa) fails the store test here; a `World` member is closed instead by
@@ -27,7 +27,7 @@
  * row).
  *
  * Non-vacuity (`AGENTS.md` §6) is asserted, not assumed: the parsers' counts (21,
- * 13) are checked, the manifest scan must find exactly 8, and the tests fail if a
+ * 15) are checked, the manifest scan must find exactly 9, and the tests fail if a
  * count collapses.
  */
 
@@ -69,14 +69,17 @@ function readFoldModule(relative: string): string {
 
 /**
  * The manifest identifiers the fold's own modules name — `*_FOLD` (record folds)
- * and `*_PLACEMENT` (`World`/record row manifests) — scanned from source. This is
+ * and `*_PLACEMENT` (`World`/record row manifests) — scanned from source.
+ * `record-folds.ts` is scanned with the two fold modules because a record fold
+ * can be reached only through another one (`UNSTICK_STATE_FOLD` inside
+ * `ENEMY_AI_RECORD_FOLD`), and a nested fold must have a site row too. This is
  * the independent reference `PROJECTION_MANIFESTS` is checked against: adding a
  * manifest the fold imports but the enumeration never recorded makes the two sets
  * differ, so the omission fails a test rather than a later review.
  */
 function manifestsInFoldSource(): string[] {
   const found = new Set<string>();
-  for (const module of ["hashed-fields.ts", "state-hash.ts"]) {
+  for (const module of ["hashed-fields.ts", "state-hash.ts", "record-folds.ts"]) {
     for (const match of readFoldModule(module).matchAll(
       /\b[A-Z][A-Z0-9_]*_(?:FOLD|PLACEMENT)\b/g,
     )) {
@@ -101,7 +104,7 @@ describe("R-16.5: the projection enumeration is complete and anchored to the des
   it("R-16.5: every 02 §2.2 World member has a verdict row", () => {
     const members = parseWorldMembers(SIM_DOC);
     expect(members, "02 §2.2 heading could not be parsed").not.toBeNull();
-    expect(members!.length, "02 §2.2 must declare 14 World members").toBe(14);
+    expect(members!.length, "02 §2.2 must declare 17 World members").toBe(17);
     // `worldMembers` is a `satisfies Record<keyof World, …>` manifest, so the
     // compile-time half is the guard; this asserts the enumeration names it and it
     // is non-vacuous.
@@ -150,9 +153,9 @@ describe("R-16.5: the non-store site set is closed and its typed verdicts are re
     // (an unlisted manifest), or a row names a manifest that no longer exists,
     // these two sets differ and this fails.
     const inFold = manifestsInFoldSource();
-    // Non-vacuity (AGENTS.md §6): the scan must find the 8 known manifests; a scan
+    // Non-vacuity (AGENTS.md §6): the scan must find the 9 known manifests; a scan
     // that silently matched nothing would make the comparison trivially pass.
-    expect(inFold.length, "the fold names 8 manifests (4 folds, 4 placements)").toBe(8);
+    expect(inFold.length, "the fold names 17 manifests (12 folds, 5 placements)").toBe(17);
     expect([...Object.values(PROJECTION_MANIFESTS)].sort()).toEqual(inFold);
   });
 

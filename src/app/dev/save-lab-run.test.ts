@@ -81,11 +81,11 @@ describe("S-M8.1 save-lab run driver — the payload is the real terminal payloa
     expect(run.fixture.creatureId).toBe(SAVE_LAB_CREATURE_ID);
   });
 
-  it("measures the payload's fields: 601/60 s of run time, a non-zero score, the kill tally", () => {
-    // 600 ticks at 1/60 s, plus the one tick it takes the registered
+  it("measures the payload's fields: 441/60 s of run time, a non-zero score, the kill tally", () => {
+    // 440 ticks at 1/60 s, plus the one tick it takes the registered
     // `RunTerminationSystem` (order 1500) to turn the manual exit into the
     // transition: `RunTimer` (order 50) advances `runTimeS` earlier in that same
-    // tick, so the measured run time is 601/60 = 10.0166… s, not 10 s. Measured,
+    // tick, so the measured run time is 441/60 = 7.35 s, not 7.33 s. Measured,
     // not assumed — these are the numbers the browser spec is written against.
     expect(run.result.runTimeS).toBeCloseTo((SAVE_LAB_TICKS + 1) / 60, 9);
     expect(run.result.survivalSeconds).toBe(run.result.runTimeS);
@@ -96,8 +96,9 @@ describe("S-M8.1 save-lab run driver — the payload is the real terminal payloa
     // `essenceEarned` is the `R-9.3` Essence the run's kills bank, asserted against
     // its independent derivation in `tests/unit/app/save-lab-essence.test.ts`.
     // The run's kill tally is a real count (never the not-tallied -1): measured, the starting
-    // kit kills 2 of the drained enemies within the driven ticks, and no boss falls.
-    expect(run.result.totalKills).toBe(2);
+    // kit kills 6 of the drained enemies within the driven ticks, and no boss falls.
+    expect(run.result.totalKills).toBe(6);
+    expect(run.result.score).toBe(133);
     expect(run.result.bossesDefeated).toBe(0);
     expect(run.result.unlocksEarned).toEqual([]);
     expect(run.ticksDriven).toBe(SAVE_LAB_TICKS + 1);
@@ -198,7 +199,7 @@ describe("S-M8.1 foldCharacterRank — the D8 fold, and the two fields it refuse
   });
 
   it("measured: the two seeds differ in kills and score, and the weaker run folds into the stronger one's rank unchanged", () => {
-    // Seed a kills 2 enemies and scores above seed b, which kills none; both runs last the same
+    // Seed a kills 6 enemies and scores 133, above seed b (4 kills, 113); both runs last the same
     // number of ticks, so `survivalSeconds` is equal. Recorded here because it decides the
     // browser gate's design: the rank record keeps the best of each field, so once seed a has
     // written it, seed b's fold changes no byte and the rank lane commits nothing for the second
@@ -206,6 +207,9 @@ describe("S-M8.1 foldCharacterRank — the D8 fold, and the two fields it refuse
     // re-delivered run from a new one.
     const a = driveSaveLabRun("a").result;
     const b = driveSaveLabRun("b").result;
+    expect(a.totalKills).toBe(6);
+    expect(b.totalKills).toBe(4);
+    expect(b.score).toBe(113);
     expect(a.totalKills).toBeGreaterThan(b.totalKills);
     expect(a.score).toBeGreaterThan(b.score);
     expect(b.survivalSeconds).toBe(a.survivalSeconds);

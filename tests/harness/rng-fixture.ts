@@ -25,6 +25,7 @@ import {
   STREAM_CHOICE,
   STREAM_COMBAT,
   STREAM_COSMETIC,
+  STREAM_EVENT,
   STREAM_LOOT,
   STREAM_SIM,
   type Rng,
@@ -41,6 +42,7 @@ export const RNG_STREAM_NAMES: readonly RngStreamName[] = [
   STREAM_LOOT,
   STREAM_CHOICE,
   STREAM_COSMETIC,
+  STREAM_EVENT,
 ];
 
 /** The stream count, read from the declaration site rather than restated. */

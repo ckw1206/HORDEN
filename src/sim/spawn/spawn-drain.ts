@@ -64,8 +64,27 @@
 import { idx, type EntityHandle } from "@/core/ecs";
 import type { EnemyDefId } from "@/core/ids";
 import type { EnemyTier } from "@/core/content-enums";
-import { ENEMY_DEFS, type EnemyDef } from "@/content/enemies";
+import { ARCHETYPE_STATS, ENEMY_DEFS, type EnemyDef } from "@/content/enemies";
+import {
+  ELITE_DEFS,
+  ELITE_MODIFIER_DEFS,
+  eliteModifierIndexOf,
+  type EliteDef,
+} from "@/content/enemies/elites";
+import type { EliteModifierId } from "@/content/keys";
 import { ENEMY_FACTION_HOSTILE, type EnemyRow } from "@/sim/combat/enemy-store";
+import {
+  NOT_ELITE,
+  NO_MODIFIER,
+  eliteDamage,
+  eliteMaxHealth,
+  eliteMoveSpeed,
+  encodeArchetypeCode,
+} from "@/sim/combat/elite-codes";
+import { enemyModifierSpeedMult } from "@/sim/combat/enemy-defence";
+import { damageScaleOf, healthScaleOf, scaledMoveSpeed } from "./difficulty";
+import type { VelocityRow } from "@/sim/combat/velocity-store";
+import { Promotion, eliteAlphaId, eliteStormshellId } from "./elite-promotion";
 // `sim/ai/enemy-ai-registry`, **not** `sim/ai/enemy-movement-system`: the latter
 // imports `Sim` (`bootstrap`) and `SystemDef`, so importing it here closes an
 // `IR-8` cycle —
@@ -76,8 +95,9 @@ import { ENEMY_FACTION_HOSTILE, type EnemyRow } from "@/sim/combat/enemy-store";
 // remedy this module's own `SpawnDrainWorld` already applies in the other
 // direction — and `sim/ai/enemy-movement-system` re-exports the same functions, so
 // no consumer's behaviour changes.
-import { attachEnemy } from "@/sim/ai/enemy-ai-registry";
+import { attachEnemy, type EnemyAiTable } from "@/sim/ai/enemy-ai-registry";
 import type { BehaviourFactory, BehaviourSpawnCtx } from "@/sim/ai/behaviours/behaviour";
+import type { EnemyAiRecord } from "@/sim/ai/enemy-ai-core";
 import { BEHAVIOURS } from "@/sim/ai/behaviours/registry";
 import type { SpawnRequestBuffer } from "./spawn-director";
 
@@ -110,6 +130,13 @@ export interface SpawnDrainWorld {
   };
   /** The world's current tick (`R-16.3`), for the spawn context's `world.tick`. */
   readonly tick: number;
+  /**
+   * The seeded streams. `R-11.3`'s modifier draw uses `STREAM_SIM`; a world without
+   * it draws nothing and takes the first modifier of the pool.
+   */
+  readonly rng?: { readonly STREAM_SIM: { nextFloat(): number } };
+  /** `02` §2.2's `enemyAi` row: the table `attachEnemy` writes each realised enemy into. */
+  readonly enemyAi: EnemyAiTable;
 }
 
 /**
@@ -184,6 +211,8 @@ interface ArchetypeRow {
   readonly tier: number;
   /** `R-11.2` base max health, read from the record that owns it. */
   readonly maxHealth: number;
+  /** `R-11.2` base damage per hit. */
+  readonly damage: number;
   /**
    * `R-11.2` base `moveSpeed`, m/s — the value `attachEnemy` seeds the AI record
    * with. `06` §2.1's record carries it and `R-11.6`'s per-spawn scaling is not
@@ -197,19 +226,98 @@ interface ArchetypeRow {
    * caller** — `attachEnemy` itself never branches on a behaviour kind.
    */
   readonly behaviourKey: string | undefined;
+  /** `06` §2.1's `flags.elitePromotable`: whether `R-11.18` may promote this archetype. */
+  readonly elitePromotable: boolean;
 }
 
 const ARCHETYPE_ROWS: readonly ArchetypeRow[] = ENEMY_DEFS.map((def, code) => ({
   id: def.id,
   code,
+  elitePromotable: def.flags.elitePromotable,
   tier: ENEMY_TIER_CODES[def.tier],
   maxHealth: def.stats.maxHealth,
+  damage: ARCHETYPE_STATS.get(def.id)?.damage ?? def.stats.damage,
   moveSpeed: def.stats.moveSpeed,
   // `06` §3.3: modules compose by priority order and the **first** entry is the
   // module that owns the velocity intent for every MVP archetype (each record in
   // `06` §2.3 declares exactly one). Read at module load, never per tick.
   behaviourKey: def.behaviours.length > 0 ? def.behaviours[0]!.key : undefined,
 }));
+
+/** An `EliteDef` and its index in `ELITE_DEFS` (the index the `archetypeId` encoding carries). */
+interface EliteRow {
+  readonly index: number;
+  readonly def: EliteDef;
+}
+
+/** The elite row for `id`, or `undefined` when the catalogue does not declare it (`R-18.14`). */
+function eliteRowFor(id: EnemyDefId): EliteRow | undefined {
+  for (let index = 0; index < ELITE_DEFS.length; index += 1) {
+    const def = ELITE_DEFS[index] as EliteDef;
+    if ((def.id as string) === (id as string)) return { index, def };
+  }
+  return undefined;
+}
+
+/**
+ * The elite a request's `promotions[i]` code selects, indexed by the code
+ * (`Promotion.Alpha` → `elite_alpha`, `Promotion.Stormshell` → `elite_stormshell`);
+ * `Promotion.None` has no entry. Projected once at module load and frozen, so the
+ * per-request path is one indexed read.
+ */
+const ELITE_ROW_BY_PROMOTION: readonly (EliteRow | undefined)[] = (() => {
+  const rows: (EliteRow | undefined)[] = [];
+  rows[Promotion.None] = undefined;
+  rows[Promotion.Alpha] = eliteRowFor(eliteAlphaId());
+  rows[Promotion.Stormshell] = eliteRowFor(eliteStormshellId());
+  return Object.freeze(rows);
+})();
+
+/**
+ * The `ELITE_MODIFIER_DEFS` indices of `pool`'s shipped modifiers, ascending.
+ *
+ * Built by walking the registry in ascending index and keeping each modifier the
+ * pool names, so the order is the registry's by construction rather than by a
+ * sort (`AGENTS.md` §4 forbids the built-in sort for an outcome-affecting order;
+ * `R-16.4`: weighted-table walks are ascending id). An id the registry does not
+ * ship is skipped, and a modifier is listed once however often the pool names it.
+ */
+export function elitePoolIndices(pool: readonly EliteModifierId[]): number[] {
+  const indices: number[] = [];
+  for (let at = 0; at < ELITE_MODIFIER_DEFS.length; at += 1) {
+    for (let i = 0; i < pool.length; i += 1) {
+      if (eliteModifierIndexOf(pool[i]!) === at) {
+        indices.push(at);
+        break;
+      }
+    }
+  }
+  return indices;
+}
+
+/**
+ * Per elite (indexed as `ELITE_DEFS`), the `ELITE_MODIFIER_DEFS` indices of its
+ * `modifierPool`, ascending. `R-11.3`'s draw indexes this list, so the order is
+ * the registry's, not the order the record happens to list ids in (`R-16.4`).
+ */
+const ELITE_POOL_INDICES: readonly (readonly number[])[] = ELITE_DEFS.map((def) =>
+  Object.freeze(elitePoolIndices(def.modifierPool)),
+);
+
+/**
+ * `R-11.3`: draw the one modifier of the elite at `eliteIndex`. Exactly one
+ * `STREAM_SIM` draw is consumed per elite whose pool holds a shipped modifier.
+ */
+export function drawEliteModifier(
+  eliteIndex: number,
+  rng: { nextFloat(): number } | undefined,
+): number {
+  const pool = ELITE_POOL_INDICES[eliteIndex];
+  if (pool === undefined || pool.length === 0) return NO_MODIFIER;
+  if (rng === undefined) return pool[0] as number;
+  const at = Math.floor(rng.nextFloat() * pool.length);
+  return pool[at >= pool.length ? pool.length - 1 : at] as number;
+}
 
 /**
  * The `EnemyDef` record an `Enemy` row's `archetypeId` column names, or
@@ -292,6 +400,10 @@ export interface SpawnDrainScratch {
   refusedUnknownArchetype: number;
   /** The `Enemy` row written per entity — reused, never allocated per request. */
   readonly enemyRow: EnemyRow;
+  /** The `Velocity` row written per entity (`02` §4.4) — reused, never allocated per request. */
+  readonly velocityRow: VelocityRow;
+  /** Requests realised as an elite this tick (`R-11.18`; diagnostic). */
+  elitesThisTick: number;
   /**
    * Requests whose archetype declares a behaviour **and** for which a factory was
    * resolved. A request realised without one is counted here, so "the enemy has no
@@ -382,6 +494,9 @@ export function createSpawnDrainScratch(world?: SpawnDrainWorld): SpawnDrainScra
       spawnAnchorIdx: 0,
       tier: 0,
     },
+    // A spawn starts at rest on the ground (`R-11.8`'s integrator accelerates it).
+    velocityRow: { vx: 0, vy: 0, vz: 0, grounded: 1 },
+    elitesThisTick: 0,
     attachedBehaviours: 0,
     spawnCtx,
   };
@@ -471,6 +586,7 @@ export function drainSpawnRequests(
   scratch: SpawnDrainScratch,
 ): number {
   scratch.spawnedThisTick = 0;
+  scratch.elitesThisTick = 0;
   const count = requests.count;
 
   // Consume first. Every exit path below leaves the buffer empty, which is what
@@ -487,6 +603,8 @@ export function drainSpawnRequests(
   // world built without `createM2ComponentStores` has none, and the drain's
   // contract is to realise what it can rather than to crash on a missing store.
   const transformStore = transformStoreOf(sim);
+  const velocityStore = sim.stores.byName.get("Velocity") as
+    { set(index: number, row: VelocityRow): void } | undefined;
 
   // A world with no `Enemy` store cannot realise spawns. That absence is a named
   // register state (`sim/hash/store-construction`), not a per-tick fault, so the
@@ -496,12 +614,46 @@ export function drainSpawnRequests(
 
   let realised = 0;
   for (let i = 0; i < count; i += 1) {
-    const archetypeId = requests.archetypeIds[i] as EnemyDefId;
+    // `R-11.18`/`R-11.20`: resolve the elite this request realises, if any.
+    //
+    // A guaranteed elite-wave request names the elite itself, so its base is the
+    // elite record's `baseArchetypeId`; a random promotion names the drawn base and
+    // only takes effect when that base is `elitePromotable` (`06` §2.1) — the
+    // director rolls the chance without consulting the flag, so the gate is here.
+    // The promotion draw was already consumed by the director either way.
+    const requestedId = requests.archetypeIds[i] as EnemyDefId;
+    const selected = ELITE_ROW_BY_PROMOTION[requests.promotions[i] as number];
+    const guaranteed =
+      selected !== undefined && (selected.def.id as string) === (requestedId as string);
+    const archetypeId = guaranteed ? selected.def.baseArchetypeId : requestedId;
     const archetype = archetypeRowFor(archetypeId);
     if (archetype === undefined) {
       scratch.refusedUnknownArchetype += 1;
       continue;
     }
+    const elite = guaranteed || archetype.elitePromotable ? selected : undefined;
+    const eliteIndex = elite === undefined ? NOT_ELITE : elite.index;
+    // `R-11.3`: an elite draws its one modifier from `STREAM_SIM`.
+    const modifierIndex =
+      elite === undefined ? NO_MODIFIER : drawEliteModifier(elite.index, sim.rng?.STREAM_SIM);
+    const code = encodeArchetypeCode(archetype.code, eliteIndex, modifierIndex);
+    // `R-11.6`: the request carries the `D` it was funded under; a request that
+    // names none (a hand-built buffer) is unscaled.
+    const d = Number.isFinite(requests.ds[i]) ? (requests.ds[i] as number) : 1;
+    // `R-11.18`: an elite's health is its multiplied base, then scaled by `D` like
+    // any non-boss enemy.
+    const maxHealth =
+      (elite === undefined ? archetype.maxHealth : eliteMaxHealth(elite.def, archetype.maxHealth)) *
+      healthScaleOf(d);
+    const damage =
+      (elite === undefined ? archetype.damage : eliteDamage(elite.def, archetype.damage)) *
+      damageScaleOf(d);
+    const moveSpeed = scaledMoveSpeed(
+      (elite === undefined ? archetype.moveSpeed : eliteMoveSpeed(elite.def, archetype.moveSpeed)) *
+        enemyModifierSpeedMult(code),
+      d,
+    );
+    if (elite !== undefined) scratch.elitesThisTick += 1;
 
     // `R-16.7`: the one allocator. The handle's slot index keys every per-entity
     // store, and its generation travels with the handle so a stale handle can
@@ -510,24 +662,27 @@ export function drainSpawnRequests(
     const slot = idx(handle);
 
     const enemyRow = scratch.enemyRow;
-    enemyRow.archetypeId = archetype.code;
+    enemyRow.archetypeId = code;
     enemyRow.faction = ENEMY_FACTION_HOSTILE;
     enemyRow.spawnAnchorIdx = requests.usedAnchor[i] === true ? 1 : 0;
-    enemyRow.tier = archetype.tier;
+    enemyRow.tier = elite === undefined ? archetype.tier : ENEMY_TIER_CODES[elite.def.tier];
     enemyStore.set(slot, enemyRow);
 
+    // `02` §4.4's `Velocity` row: a spawn starts at rest, and the movement system
+    // carries the integrated velocity from here on (`R-11.8`).
+    velocityStore?.set(slot, scratch.velocityRow);
+
     if (healthStore !== undefined) {
-      // A new enemy starts at full health. `R-11.6`'s per-spawn scaling is not
-      // applied here — the director's request carries placement, not stats — so
-      // the base `R-11.2` row is the honest value, with `health === maxHealth` so
-      // the entity is alive rather than born at zero.
+      // A new enemy starts at full health: `maxHealth` above is the `R-11.2` row
+      // scaled by `R-11.6`, with `health === maxHealth` so the entity is alive
+      // rather than born at zero.
       //
       // `recordFor` is the store's own create-or-get (health-store.ts), so
       // this writes through the component's single mutation surface rather than
       // reaching into its internals.
       const record = healthStore.recordFor(handle);
-      record.maxHealth = archetype.maxHealth;
-      record.health = archetype.maxHealth;
+      record.maxHealth = maxHealth;
+      record.health = maxHealth;
     }
 
     // --- Step 4: the `Transform` row, at the request's own
@@ -563,6 +718,7 @@ export function drainSpawnRequests(
     // subset.
     const def = enemyDefById(archetypeId);
     const factory = resolveBehaviourFactory(archetype.behaviourKey);
+    let aiRecord: EnemyAiRecord;
     if (def !== undefined && factory !== undefined) {
       // The reusable context is overwritten in place — no per-request allocation
       // (`AGENTS.md` §4). The factory reads `def`/`params` at this moment and
@@ -571,12 +727,12 @@ export function drainSpawnRequests(
       const mutable = scratch.spawnCtx as unknown as MutableSpawnCtx;
       mutable.def = def;
       mutable.params = def.behaviours[0]?.params ?? EMPTY_PARAMS;
-      attachEnemy(
+      aiRecord = attachEnemy(
         sim,
         handle,
         requests.xs[i] as number,
         requests.zs[i] as number,
-        archetype.moveSpeed,
+        moveSpeed,
         factory,
         scratch.spawnCtx,
       );
@@ -585,16 +741,19 @@ export function drainSpawnRequests(
       // No behaviour module, or no catalogue record behind the key: attach with no
       // instance. The record is still created, so the enemy is AI-addressable and
       // the acceptance count still equals the population.
-      attachEnemy(
+      aiRecord = attachEnemy(
         sim,
         handle,
         requests.xs[i] as number,
         requests.zs[i] as number,
-        archetype.moveSpeed,
+        moveSpeed,
         undefined,
         undefined,
       );
     }
+
+    // `R-11.6`: the attack system reads the scaled per-hit damage off the record.
+    aiRecord.damage = damage;
 
     realised += 1;
   }

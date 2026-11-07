@@ -107,6 +107,11 @@ export const STORE_STATUS = {
   // player bootstrap are its writers. Building it does not by itself create an AI
   // record: that needs `attachEnemy` (`sim/ai/enemy-ai-registry`).
   Transform: "built",
+  // The `Velocity` store. `02` §7.4.1 marks it `=hashed` ("Integrated into
+  // `Transform` on the next tick"). `sim/ai/enemy-movement-system` is its writer:
+  // it carries each enemy's velocity across ticks, and the spawn drain creates the
+  // row. Moved from owed to built by the register's own rule.
+  Velocity: "built",
 
   // --- owed: declared =hashed by `02` §7.4.1, not foldable today -------------
   // Each is a real, named gap. `OWED_STORES` below records why and who owes it.
@@ -122,7 +127,6 @@ export const STORE_STATUS = {
   Projectile: "owed",
   StatusEffects: "owed",
 
-  Velocity: "owed",
   Target: "built",
   Movement: "owed",
   AbilityInstance: "owed",
@@ -172,7 +176,6 @@ export const OWED_STORES: Readonly<Record<string, string>> = {
   // `R-11.14`'s concurrency counter is still the documented `0` for this reason.
   //
   // `Transform` is not here: it is built (see the `built` entry above).
-  Velocity: "entity system — no writer yet",
   Movement: "entity system — no writer yet",
   Target: "targeting pass writes it (order 600); sim/abilities fills sim.targetRequests — M7",
   AbilityInstance: "ability instance store — not yet built",

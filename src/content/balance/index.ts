@@ -26,6 +26,7 @@
  * - `R-11.15` placement → `./placement-constants`
  * - `R-11.16` spawn weights → `./spawn-weights`
  * - `R-1.6`/`R-1.7`/`R-1.12`/`R-11.17` waves → `./wave-constants`
+ * - `R-11.22`–`R-11.24` round escalation, `R-19.7` Gilded Imp → `./round-constants`
  */
 
 // `R-11.13` — the spawn budget rate and the accumulator's clamp.
@@ -58,6 +59,8 @@ export {
   ELITE_ALPHA_WEIGHT,
   ELITE_STORMSHELL_WEIGHT,
   ELITE_TYPE_IDS,
+  ELITE_HEAL_AMOUNT,
+  ELITE_HEAL_GLOBE_CHANCE,
 } from "./elite-constants";
 export type { EliteTypeId } from "./elite-constants";
 
@@ -93,3 +96,22 @@ export {
   SURVIVAL_BOSS_CYCLE,
 } from "./wave-constants";
 export type { SurvivalBossId } from "./wave-constants";
+
+// `R-11.22`–`R-11.24` round escalation and `R-19.7`'s Gilded Imp record constants.
+export {
+  ROUND_DIFFICULTY_STEP,
+  ARCHETYPE_UNLOCK_ROUND_BASIC,
+  ARCHETYPE_UNLOCK_ROUND_FAST,
+  ARCHETYPE_UNLOCK_ROUND_RANGED,
+  ARCHETYPE_UNLOCK_ROUND_TANK,
+  ARCHETYPE_UNLOCK_ROUND_EXPLOSIVE,
+  ROUND_BURST_BASE_POINTS,
+  ROUND_CHOICE_EVERY_N_ROUNDS,
+  ROUND_BURST_STEP_POINTS,
+  TREASURE_IMP_HP,
+  TREASURE_IMP_SPEED_MPS,
+  TREASURE_IMP_RADIUS_M,
+  TREASURE_IMP_HEIGHT_M,
+  TREASURE_IMP_XP_ORBS,
+  TREASURE_IMP_ESSENCE,
+} from "./round-constants";

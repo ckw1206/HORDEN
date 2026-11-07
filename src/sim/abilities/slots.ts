@@ -127,6 +127,19 @@ export function isStartingSlot(index: number): boolean {
 }
 
 /**
+ * `R-10.9` — the lowest free active slot `1..max-1`, or `-1` when every one is
+ * full. A new instance is constructed at this index so its `slotIndex` names the
+ * slot it will occupy: the fire order (`R-5.5`), the `Target` row keyed by the
+ * requester slot and the ability bar all read `slotIndex`.
+ */
+export function lowestFreeActiveSlot(slots: AbilitySlots): number {
+  for (let i = 1; i < SLOTS_ACTIVE_MAX; i += 1) {
+    if (slots.active[i] === null) return i;
+  }
+  return -1;
+}
+
+/**
  * `R-10.9` — place `instance` in the **lowest free active slot** `1..max-1`,
  * leaving the pinned starting slot untouched. Returns the index used, or `-1`
  * when every active slot is full (the caller then skips the offer, `R-10.9`).

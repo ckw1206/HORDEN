@@ -121,8 +121,26 @@ export interface UiProjection {
   }[];
   ultimate: { abilityId: string; cooldownLeft: number; cooldownMax: number; ready: boolean };
   boss?: { handle: EntityHandle; phase: number; hp: number; hpMax: number };
-  /** Level-up candidate set (R-9.9). */
-  choice?: { level: number; candidates: ChoiceCandidate[]; rerolls: number; banishes: number };
+  /**
+   * The round index and the active round event (R-19.1, R-19.7). Absent until the
+   * first round starts. `event` is present while an event is active.
+   */
+  round?: {
+    index: number;
+    event?: { id: string; remainingS: number; durationS: number };
+  };
+  /**
+   * The open choice's candidate set (R-9.9, R-19.9). `source` says whether it is an XP
+   * level-up or a round-end choice (R-19.10); `roundIndex` is present for `"round"`.
+   */
+  choice?: {
+    source: "level" | "round";
+    level: number;
+    roundIndex?: number;
+    candidates: ChoiceCandidate[];
+    rerolls: number;
+    banishes: number;
+  };
 }
 
 /** Read-only, throttled view for the UI (`02` §9.2, `10` §11). */

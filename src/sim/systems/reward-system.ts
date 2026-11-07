@@ -36,7 +36,15 @@
 import { STREAM_SIM } from "@/core/rng";
 import { idx, type EntityHandle } from "@/core/ecs";
 import type { Sim, World } from "../bootstrap";
-import { HealthStore, isDying, type HealthRecord, type TransformStore } from "../combat";
+import { tierEssenceValue } from "@/content/enemies";
+import {
+  HealthStore,
+  baseArchetypeCode,
+  eliteDefForArchetypeCode,
+  isDying,
+  type HealthRecord,
+  type TransformStore,
+} from "../combat";
 import type { EnemyStore } from "../combat/enemy-store";
 import {
   createKillRewardClaim,
@@ -45,24 +53,22 @@ import {
   latchReward,
   rewardLatched,
   type RewardLedger,
+  type SpawnXpOrbsFn,
   type WritableKillRewardClaim,
 } from "../combat/drops";
-import { progressionFor, recordKill, spawnXpOrbs } from "../progression";
+import {
+  progressionFor,
+  recordKill,
+  spawnHealGlobe,
+  spawnXpOrbs,
+  xpRegionIndex,
+  type OrbState,
+  type RunProgression,
+} from "../progression";
 import { enemyDefForArchetypeCode } from "../spawn";
 import { phaseMask, type SystemDef } from "./system-def";
 
-/**
- * `R-9.1` — the region index an orb's value is scaled by, from the stage
- * machine's `regionIndex` (`R-13.1`).
- *
- * Survival's stage index is `0` (`06` §8.3: no regions). `R-9.1`'s
- * `1 + 0.15 × (regionIndex - 1)` names no Survival case; `R-1.12` gives Survival
- * no region term, so `0` reads as region 1 (multiplier 1.0), the same treatment
- * `R-11.5`'s region factor gives it (`sim/spawn/difficulty` `regionMult`).
- */
-export function xpRegionIndex(stageRegionIndex: number): number {
-  return stageRegionIndex < 1 ? 1 : stageRegionIndex;
-}
+export { xpRegionIndex };
 
 /** The reward bookkeeping held on a `Sim`, created once and reused. */
 interface RewardState {
@@ -77,6 +83,34 @@ interface RewardState {
   transforms: TransformStore | null;
   /** The `Health` sweep callback, bound once to this state. */
   readonly visit: (handle: EntityHandle, record: HealthRecord) => void;
+  /**
+   * `spawnXpOrbs` with `R-9.1`'s round-event XP multiplier applied to the orbs it
+   * creates; bound once to this state so the sweep allocates nothing.
+   */
+  readonly spawnOrbs: SpawnXpOrbsFn<RunProgression>;
+}
+
+/**
+ * `R-9.1` — scales the orbs `spawnXpOrbs` just created by the active round event's
+ * XP multiplier (`world.round.eventXpMult`, `R-19.3`). A multiplier of `1` leaves
+ * every value untouched, so a run with no event spawns the orbs it always did.
+ */
+function spawnOrbsScaled(
+  sim: Sim,
+  run: RunProgression,
+  tier: string,
+  regionIndex: number,
+  dropCount: number | undefined,
+  x: number,
+  z: number,
+): void {
+  const before = run.orbs.length;
+  spawnXpOrbs(run, tier, regionIndex, dropCount, x, z);
+  const mult = sim.world.round.eventXpMult;
+  if (mult === 1) return;
+  for (let i = before; i < run.orbs.length; i += 1) {
+    (run.orbs[i] as OrbState).value *= mult;
+  }
 }
 
 const REWARD_STATE_KEY = "__rewardState";
@@ -100,6 +134,9 @@ export function rewardStateFor(sim: Sim): RewardState {
     transforms: null,
     visit: (handle: EntityHandle, record: HealthRecord): void => {
       visitDying(state, handle, record);
+    },
+    spawnOrbs: (run, tier, regionIndex, dropCount, x, z): void => {
+      if (state.sim !== null) spawnOrbsScaled(state.sim, run, tier, regionIndex, dropCount, x, z);
     },
   };
   host[REWARD_STATE_KEY] = state;
@@ -136,18 +173,22 @@ function visitDying(state: RewardState, handle: EntityHandle, record: HealthReco
 
   const code = state.enemies?.archetypeCodeAt(slot);
   if (code === undefined) return;
-  const def = enemyDefForArchetypeCode(code);
+  // An elite's column is a composite code (`sim/combat/elite-codes`): the drops come
+  // from its base archetype's record and the tier from the elite's own (`R-9.1`).
+  const def = enemyDefForArchetypeCode(baseArchetypeCode(code));
   if (def === undefined) return;
+  const elite = eliteDefForArchetypeCode(code);
   const position = state.transforms?.positionOf(slot);
   if (position === undefined) return;
 
   // `R-9.1`/`R-9.3`: every value is the dying enemy's own record's.
   const claim = state.claim;
-  claim.tier = def.tier;
+  const tier = elite === undefined ? def.tier : elite.tier;
+  claim.tier = tier;
   claim.xpOrbCount = def.drops.xpOrbCount;
-  claim.essenceValue = def.essenceValue;
+  claim.essenceValue = elite === undefined ? def.essenceValue : tierEssenceValue(tier);
   claim.essenceDropChance = def.drops.essenceDropChance;
-  claim.isElite = def.tier === "elite";
+  claim.isElite = tier === "elite";
   claim.lootTableId = def.drops.lootTableId;
   claim.x = position.x;
   claim.z = position.z;
@@ -158,7 +199,7 @@ function visitDying(state: RewardState, handle: EntityHandle, record: HealthReco
   // grants its rewards, so the tally and the granted XP cannot disagree. This
   // path only sees enemies in their `DYING` window, never a distance cull
   // (`R-7.9`), so every visit here is a kill.
-  recordKill(run, def.tier);
+  recordKill(run, tier);
 
   grantKillRewards(
     claim,
@@ -166,7 +207,8 @@ function visitDying(state: RewardState, handle: EntityHandle, record: HealthReco
     xpRegionIndex(sim.world.stage.regionIndex),
     state.ledger,
     sim.world.rng[STREAM_SIM],
-    spawnXpOrbs,
+    state.spawnOrbs,
+    spawnHealGlobe,
   );
 }
 

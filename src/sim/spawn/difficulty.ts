@@ -28,6 +28,7 @@ import {
   DIFFICULTY_SETTING_MULT_NORMAL,
   ENEMY_ATTACK_INTERVAL_FLOOR_S,
   ENEMY_SPEED_CAP_MPS,
+  ROUND_DIFFICULTY_STEP,
   SPAWN_RAMP_TIME_S,
   type DifficultySetting,
 } from "@/content/balance";
@@ -48,6 +49,39 @@ export interface DifficultyInputs {
   readonly playerLevel: number;
   /** The `R-11.5` difficulty setting. */
   readonly setting: DifficultySetting;
+  /**
+   * The stage machine's 1-based wave while a wave region's wave is running or just
+   * completed, from {@link roundWaveOf}; `0` in every other state (`R-11.22`).
+   * Omitted means `0`: a caller outside a wave region (a gate encounter, a Survival
+   * boss) gets the neutral round factor without naming it.
+   */
+  readonly roundWave?: number;
+}
+
+/**
+ * `R-11.22` — the wave that feeds the round factor, or `0` for "no round".
+ *
+ * The factor applies only while the stage machine is in `WAVE_ACTIVE` or
+ * `WAVE_COMPLETE` of a Classic wave region. Region 3, a gate encounter and the
+ * boss intro are other stage states, and Survival is excluded by its mode: its
+ * `D` already ramps with `runTimeS`, so a round term would count the ramp twice.
+ *
+ * `stageState` is the stage machine's state name; it is taken as a string so this
+ * module stays a leaf and does not import `sim/stage`.
+ */
+export function roundWaveOf(mode: string, stageState: string, stageWaveIndex: number): number {
+  if (mode === "survival") return 0;
+  if (stageState !== "WAVE_ACTIVE" && stageState !== "WAVE_COMPLETE") return 0;
+  return stageWaveIndex;
+}
+
+/**
+ * The `R-11.22` round factor: `1 + ROUND_DIFFICULTY_STEP × (roundWave - 1)`, and
+ * exactly `1.0` when no round is running (`roundWave <= 0`) and at wave 1.
+ */
+export function roundMult(roundWave: number): number {
+  if (roundWave <= 0) return 1.0;
+  return 1 + ROUND_DIFFICULTY_STEP * (roundWave - 1);
 }
 
 /**
@@ -87,9 +121,29 @@ export function settingMult(setting: DifficultySetting): number {
 }
 
 /**
+ * The `R-11.5` difficulty setting every run uses, in the sim's lowercase form. The director
+ * and the round events that spawn scaled enemies both read it here, so they agree on `D`.
+ *
+ * **Known seam, reported rather than faked.** `RunConfig.difficulty`
+ * (`"Easy" | "Normal" | "Hard"`) is the rulebook's run-start input, but it has
+ * **no `World` member** — `World` carries no `config` field, and `RunConfig` is
+ * not reachable from `Sim` after construction. So this system cannot read the
+ * run's real setting today. It uses the neutral `normal` multiplier
+ * (`DIFFICULTY_SETTING_MULT_NORMAL`) and says so, rather than inventing a
+ * `World.config` member to plumb it through — a wrong-but-plausible member would be worse than an honest gap.
+ *
+ * `World.budget`'s director state does carry the real `R-1.3` mode, which the
+ * director needs for the Survival path; only the *difficulty setting* is
+ * unavailable. Wiring it is a small follow-up: add a `World` member seeded from
+ * `RunConfig.difficulty` in `bootstrapSim`, exactly as `mode` reaches the
+ * director state.
+ */
+export const DIFFICULTY_SETTING_DEFAULT: DifficultyInputs["setting"] = "normal";
+
+/**
  * `R-11.5` — the difficulty scalar.
  *
- * `D = (1 + t / SPAWN_RAMP_TIME_S) × regionMult × levelMult × difficultySetting`,
+ * `D = (1 + t / SPAWN_RAMP_TIME_S) × regionMult × roundMult × levelMult × difficultySetting`,
  * clamped to `[DIFFICULTY_MIN, DIFFICULTY_MAX]`.
  *
  * The clamp is `R-18.19`'s: it is what makes a very long Survival run plateau
@@ -100,6 +154,7 @@ export function difficulty(inputs: DifficultyInputs): number {
   const raw =
     timeRamp *
     regionMult(inputs.regionIndex) *
+    roundMult(inputs.roundWave ?? 0) *
     levelMult(inputs.playerLevel) *
     settingMult(inputs.setting);
   if (raw < DIFFICULTY_MIN) return DIFFICULTY_MIN;
@@ -127,19 +182,33 @@ export function difficulty(inputs: DifficultyInputs): number {
  * invented here.
  */
 export function scaleStatsByD<T extends ScaledStatRow>(base: T, d: number): T {
-  const over = d - 1;
-  const speed = base.moveSpeed * (1 + 0.05 * over);
   const interval =
     base.attackIntervalS === null
       ? null
       : Math.max(base.attackIntervalS, ENEMY_ATTACK_INTERVAL_FLOOR_S);
   return {
     ...base,
-    maxHealth: base.maxHealth * (1 + 0.6 * over),
-    damage: base.damage * (1 + 0.35 * over),
-    moveSpeed: speed > ENEMY_SPEED_CAP_MPS ? ENEMY_SPEED_CAP_MPS : speed,
+    maxHealth: base.maxHealth * healthScaleOf(d),
+    damage: base.damage * damageScaleOf(d),
+    moveSpeed: scaledMoveSpeed(base.moveSpeed, d),
     attackIntervalS: interval,
   };
+}
+
+/** `R-11.6`: the health multiplier, `1 + 0.6 × (D - 1)`. Allocates nothing. */
+export function healthScaleOf(d: number): number {
+  return 1 + 0.6 * (d - 1);
+}
+
+/** `R-11.6`: the damage multiplier, `1 + 0.35 × (D - 1)`. Allocates nothing. */
+export function damageScaleOf(d: number): number {
+  return 1 + 0.35 * (d - 1);
+}
+
+/** `R-11.6`: `baseSpeed × (1 + 0.05 × (D - 1))`, capped at `ENEMY_SPEED_CAP_MPS`. */
+export function scaledMoveSpeed(baseSpeed: number, d: number): number {
+  const speed = baseSpeed * (1 + 0.05 * (d - 1));
+  return speed > ENEMY_SPEED_CAP_MPS ? ENEMY_SPEED_CAP_MPS : speed;
 }
 
 /**

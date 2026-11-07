@@ -36,11 +36,13 @@ function filled(): UiProjection {
   ];
   source.boss = { handle: 5 as never, phase: 1, hp: 9, hpMax: 10 };
   source.choice = {
+    source: "level",
     level: 2,
     rerolls: 1,
     banishes: 0,
     candidates: [{ upgradeDefId: "u" as never, rarity: "Common", drawnIndex: 0 }],
   };
+  source.round = { index: 3, event: { id: "dawn-blessing", remainingS: 4, durationS: 10 } };
   return source;
 }
 
@@ -59,17 +61,47 @@ describe("copyProjection", () => {
     source.boss!.hp = 0;
     source.choice!.candidates[0]!.rarity = "Legendary";
     source.choice!.candidates.length = 0;
+    source.round!.index = 9;
+    source.round!.event!.remainingS = 0;
     expect(copy.hp).toBe(7);
     expect(copy.activeAbilities[0]!.level).toBe(2);
     expect(copy.ultimate.ready).toBe(false);
     expect(copy.boss!.hp).toBe(9);
     expect(copy.choice!.candidates).toHaveLength(1);
     expect(copy.choice!.candidates[0]!.rarity).toBe("Common");
+    expect(copy.round).toEqual({
+      index: 3,
+      event: { id: "dawn-blessing", remainingS: 4, durationS: 10 },
+    });
+  });
+
+  it("carries the round index, the round event and a round choice's roundIndex (R-19.1, R-19.10)", () => {
+    const source = createUiProjection();
+    source.round = { index: 2 };
+    source.choice = {
+      source: "round",
+      level: 5,
+      roundIndex: 2,
+      rerolls: 0,
+      banishes: 0,
+      candidates: [],
+    };
+    const copy = copyProjection(source);
+    expect(copy.round).toEqual({ index: 2 });
+    expect("event" in copy.round!).toBe(false);
+    expect(copy.choice!.roundIndex).toBe(2);
+    expect(
+      copyProjection({ ...source, choice: { ...source.choice, source: "level" } }).choice,
+    ).toEqual({
+      ...source.choice,
+      source: "level",
+    });
   });
 
   it("leaves boss and choice absent when the source has none", () => {
     const copy = copyProjection(createUiProjection());
     expect("boss" in copy).toBe(false);
     expect("choice" in copy).toBe(false);
+    expect("round" in copy).toBe(false);
   });
 });

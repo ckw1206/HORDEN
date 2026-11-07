@@ -418,6 +418,10 @@ function completeRegionTransition(sim: Sim, scratch: StageScratch): void {
   // exactly-twice arithmetic provable.
   const outcome = transitionRegion(fsm, from, to);
 
+  // `R-11.5`/`R-11.16`: the director's region factor and weight column follow the
+  // stage machine's region index, written once here on the transition.
+  world.budget.regionIndex = fsm.regionIndex;
+
   // `07` §10.1 steps 1 and 7 are the bracket events; step 2 is the session phase
   // the caller must enter; step 5 is the `R-1.10` forced level-up. The award and
   // the `R-13.3` difficulty step are recorded **on the machine and in the

@@ -75,6 +75,29 @@ export type { TargetRow } from "./target-store";
 // than as one column (`02` §7.4.1).
 export { TRANSFORM_STORE_FIELDS, TransformStore } from "./transform-store";
 export type { TransformPosition, TransformRow } from "./transform-store";
+// How an elite rides in the `Enemy` row's `archetypeId` column, and its stats.
+export {
+  NOT_ELITE,
+  baseArchetypeCode,
+  eliteDamage,
+  eliteDefForArchetypeCode,
+  eliteIndexOfCode,
+  eliteMaxHealth,
+  eliteModifierForArchetypeCode,
+  eliteModifierIndexOfCode,
+  NO_MODIFIER,
+  eliteMoveSpeed,
+  encodeArchetypeCode,
+} from "./elite-codes";
+export {
+  enemyArmorDR,
+  enemyAttackIntervalS,
+  enemyModifierSpeedMult,
+  enemyPoise,
+} from "./enemy-defence";
+// The `Velocity` store `02` §4.4 declares and §7.4.1 marks `=hashed`.
+export { VELOCITY_STORE_FIELDS, VelocityStore } from "./velocity-store";
+export type { VelocityRow } from "./velocity-store";
 export { createM2ComponentStores, M2_STORE_KEYING } from "./component-stores";
 export { BUILT_STORES_ARE_FOLD_ORDERED } from "./component-stores";
 export { PER_ENTITY_STORES, releaseEntityStores, storeReleaseForWorld } from "./component-stores";

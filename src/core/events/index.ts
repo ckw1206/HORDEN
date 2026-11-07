@@ -84,6 +84,12 @@ export type EventKind =
   | "BossPhaseChanged"
   | "BossEnraged"
   | "BossDefeated"
+  // Rounds (`02` §8.2, R-19.2)
+  | "RoundStarted"
+  | "RoundEventStarted"
+  | "RoundEventEnded"
+  | "RoundCleared"
+  | "RoundChoiceOffered"
   // Durable outcomes (lane D)
   | "RunResultCommitted"
   | "MetaUpgradePurchased"
@@ -165,6 +171,13 @@ export interface EventPayload {
   BossPhaseChanged: { handle: EntityHandle; phaseIndex: number };
   BossEnraged: { handle: EntityHandle };
   BossDefeated: { handle: EntityHandle; tier: EnemyTier };
+  // Rounds (lane S, R-19.2, R-19.10)
+  RoundStarted: { roundIndex: number };
+  /** The banner trigger; `durationS` is the R-19.7 value, read from the event definition. */
+  RoundEventStarted: { eventId: string; roundIndex: number; durationS: number };
+  RoundEventEnded: { eventId: string };
+  RoundCleared: { roundIndex: number };
+  RoundChoiceOffered: { roundIndex: number; candidates: ChoiceCandidate[] };
   // Durable outcomes (lane D, §8.1.1) — no tick
   RunResultCommitted: { runId: number; essenceAdded: number; newBalance: number };
   MetaUpgradePurchased: {
@@ -191,6 +204,18 @@ export type GameEvent<K extends EventKind = EventKind> = {
   kind: K;
   tick: number;
 } & EventPayload[K];
+
+/**
+ * Narrow an event to `DamageDealt` so its payload fields type-check. The check is
+ * **structural**, not a comparison on `.kind`: `10-modules.md` §9's NS-1 forbids
+ * branching on a discriminator outside the registry that owns it, and the
+ * sanctioned way to obtain one specific event kind is the `EventSource`
+ * subscription (`core/contracts`). `DamageDealt` carries `amount` and `wasCrit`, which
+ * no other event does (`02` §8.2).
+ */
+export function isDamageDealt(event: GameEvent): event is GameEvent<"DamageDealt"> {
+  return "wasCrit" in event && "amount" in event;
+}
 
 /** Unsubscribe handle returned by `EventSource.subscribe` (`02` §8.1). */
 export type Unsubscribe = () => void;

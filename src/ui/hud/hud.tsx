@@ -1,15 +1,25 @@
 /**
- * `ui/hud/hud` — the in-run HUD (`08` §6.2 H1 health, H2 XP + level, H3 timer;
+ * `ui/hud/hud` — the in-run HUD (`08` §6.2 H1 health, H2 XP + level, H3 timer, H6 ability bar, plus the round indicator and event banner;
  * anchors per §6.5). Read-only display: no element is focusable (`08` §10.7).
  */
 
 import { useShallow } from "zustand/react/shallow";
 import { selectHudView, selectHudVisible, useRunUiSelector, type HudFields } from "../store";
 import { HUD_STRINGS } from "./hud-strings";
+import type { ReactNode } from "react";
+import { ConnectedAbilityBar } from "./ability-bar";
+import { ConnectedEventBanner, ConnectedRoundIndicator } from "./event-banner";
 import { buildHudView, type HudView } from "./hud-view";
 
 /** The HUD for a given view. Pure: the same view always renders the same markup. */
-export function HudBars({ view }: { readonly view: HudView }) {
+export function HudBars({
+  view,
+  banner = null,
+}: {
+  readonly view: HudView;
+  /** Drawn under the XP panel, so the two never overlap (`08` §6.5). */
+  readonly banner?: ReactNode;
+}) {
   return (
     <div className="hz-hud" data-testid="hud">
       <div className="hz-hud-top-centre">
@@ -32,6 +42,7 @@ export function HudBars({ view }: { readonly view: HudView }) {
             {view.xpText}
           </span>
         </div>
+        {banner}
       </div>
       <div className="hz-hud-top-right">
         <div className="hz-timer" data-testid="hud-timer">
@@ -82,5 +93,13 @@ export function ConnectedHud() {
   const visible = useRunUiSelector(selectHudVisible);
   const fields = useRunUiSelector(useShallow(selectHudView));
   if (!visible || fields === null) return null;
-  return <HudBars view={hudViewFromFields(fields)} />;
+  return (
+    <>
+      <HudBars view={hudViewFromFields(fields)} banner={<ConnectedEventBanner />} />
+      <ConnectedAbilityBar />
+      <div className="hz-hud-round" data-testid="hud-round-layer">
+        <ConnectedRoundIndicator />
+      </div>
+    </>
+  );
 }

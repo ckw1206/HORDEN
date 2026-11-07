@@ -41,9 +41,11 @@ import { createFixtureSpec } from "../../../harness/content-fixture";
 import { createFixedClock } from "../../../harness/clock-fixture";
 import { createRngStreams, type RngFactory, type RngStreams } from "@/core/rng";
 import type { EventKind, GameEvent } from "@/core/events";
+import type { EntityHandle } from "@/core/ids";
 import type { EventSink } from "@/core/contracts";
 import type { InputFrame } from "@/core/input";
 import { AoSStore } from "@/sim/ecs";
+import { createAiRecord } from "@/sim/ai/enemy-ai-core";
 import {
   HASHED_FIELDS,
   STORE_EXTRA_ROW_FIELDS,
@@ -240,6 +242,14 @@ const WORLD_MUTATIONS: Readonly<Record<string, WorldMutation>> = {
   "budget.budget": (world) => {
     world.budget.budget += 1;
   },
+  // A pending request funded this tick and realised by the drain next tick.
+  spawnRequests: (world) => {
+    world.spawnRequests.count = 1;
+  },
+  // An AI record for an enemy at slot 5.
+  enemyAi: (world) => {
+    world.enemyAi.records[5] = createAiRecord(5 as EntityHandle, 0, 0, 1);
+  },
   contentVersion: (world) => {
     world.contentVersion = `${world.contentVersion}-mutated`;
   },
@@ -254,6 +264,9 @@ const WORLD_MUTATIONS: Readonly<Record<string, WorldMutation>> = {
   },
   "rng.STREAM_CHOICE": (world) => {
     (world.rng as RngStreams).STREAM_CHOICE.nextU32();
+  },
+  "rng.STREAM_EVENT": (world) => {
+    (world.rng as RngStreams).STREAM_EVENT.nextU32();
   },
   "run.phase": (world) => {
     world.run.phase = "PAUSED";
@@ -307,6 +320,44 @@ const WORLD_MUTATIONS: Readonly<Record<string, WorldMutation>> = {
   },
   "stage.portalChargeTicks": (world) => {
     world.stage.portalChargeTicks += 1;
+  },
+  // R-19.3's round state (`02` §7.4 step 3c): one mutator per leaf, each to a value
+  // distinct from the inert default.
+  "round.roundIndex": (world) => {
+    world.round.roundIndex += 1;
+  },
+  "round.eventId": (world) => {
+    world.round.eventId = "blessing_aura";
+  },
+  "round.eventTicksRemaining": (world) => {
+    world.round.eventTicksRemaining += 1;
+  },
+  "round.eventImpHandle": (world) => {
+    world.round.eventImpHandle = 5 as EntityHandle;
+  },
+  "round.eventNextStarTick": (world) => {
+    world.round.eventNextStarTick += 1;
+  },
+  "round.eventTelegraphHandle": (world) => {
+    world.round.eventTelegraphHandle = 7 as EntityHandle;
+  },
+  "round.previousEventId": (world) => {
+    world.round.previousEventId = "star_fall";
+  },
+  "round.pendingRoundChoice": (world) => {
+    world.round.pendingRoundChoice = !world.round.pendingRoundChoice;
+  },
+  "round.eventSpawnMult": (world) => {
+    world.round.eventSpawnMult += 0.6;
+  },
+  "round.eventXpMult": (world) => {
+    world.round.eventXpMult += 1;
+  },
+  "round.buffDamagePct": (world) => {
+    world.round.buffDamagePct += 0.25;
+  },
+  "round.buffRegenPerS": (world) => {
+    world.round.buffRegenPerS += 2;
   },
 };
 
@@ -626,21 +677,22 @@ describe("sim/hash: the run group's sub-fields agree with 02 §7.4", () => {
  * design's list and the manifest must conform to it.
  *
  * The design states the list in two places, cited here:
- *   - `01-core-rules.md` `R-16.5`: "the four gameplay RNG stream states
- *     (indices 0–3). `STREAM_COSMETIC` is excluded (R-16.1)."
- *   - `02-simulation.md` §7.4 step 5: "the four gameplay RNG stream states
- *     (`STREAM_SIM`, `STREAM_COMBAT`, `STREAM_LOOT`, `STREAM_CHOICE`)."
- * Ordered by `R-16.1` index (0–3), the fold order the design fixes.
+ *   - `01-core-rules.md` `R-16.5`: "the five gameplay RNG stream states
+ *     (indices 0–3 and 5). `STREAM_COSMETIC` is excluded (R-16.1)."
+ *   - `02-simulation.md` §7.4 step 5: "the five gameplay RNG stream states
+ *     (`STREAM_SIM`, `STREAM_COMBAT`, `STREAM_LOOT`, `STREAM_CHOICE`, `STREAM_EVENT`)."
+ * Ordered by `R-16.1` index (0–3, then 5), the fold order the design fixes.
  */
 const DESIGN_RNG_STREAMS: readonly string[] = [
   "STREAM_SIM",
   "STREAM_COMBAT",
   "STREAM_LOOT",
   "STREAM_CHOICE",
+  "STREAM_EVENT",
 ];
 
 describe("sim/hash: WORLD_FIELD_PLACEMENT.rng agrees with R-16.5 / 02 §7.4 (G-H1)", () => {
-  it("rng.paths lists exactly the design's four gameplay streams", () => {
+  it("rng.paths lists exactly the design's five gameplay streams", () => {
     // The direction that catches un-folding (G-H1): drop `["STREAM_CHOICE"]` from
     // the manifest and this fails, because the design's literal still names it —
     // the manifest cannot satisfy both the design and the coverage derivation.
@@ -701,11 +753,11 @@ const DESIGN_WORLD_MEMBERS: readonly string[] = (parseWorldMembers(SIM_DOC) ?? [
 );
 
 describe("sim/hash: WORLD_FIELD_PLACEMENT agrees with 02 §2.2", () => {
-  it("02 §2.2 parses its fourteen World members (non-vacuous)", () => {
+  it("02 §2.2 parses its seventeen World members (non-vacuous)", () => {
     // Anti-vacuity (requirement 3): a parser matching zero rows would make the
     // comparison below trivially pass (both sides empty after `?? []`). Assert
     // the count so a zero-match parser fails here.
-    expect(DESIGN_WORLD_MEMBERS, "02 §2.2 must declare 14 World members").toHaveLength(14);
+    expect(DESIGN_WORLD_MEMBERS, "02 §2.2 must declare 17 World members").toHaveLength(17);
   });
 
   it("classifies exactly the 02 §2.2 World members, no extras", () => {

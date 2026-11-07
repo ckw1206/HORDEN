@@ -80,6 +80,7 @@ describe("e2e — a Classic run reaches the portal and charges it (R-1.9)", () =
       mode: "classic",
       creatureId: "fix_creature",
       difficulty: "Normal",
+      answerLevelUps: true,
     });
 
     let portalSpawnTick = -1;

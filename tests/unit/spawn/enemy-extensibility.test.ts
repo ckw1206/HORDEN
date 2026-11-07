@@ -103,6 +103,7 @@ describe("adding a 6th archetype needs no edit to any system (charter §2.4, 10 
       attackCooldownRemainingTicks: 0,
       aggroState: "CHASE",
       neighbours: [],
+      memory: 0,
     });
 
     // Out of range: seeking toward the player at the record's own move speed.
@@ -138,7 +139,9 @@ describe("adding a 6th archetype needs no edit to any system (charter §2.4, 10 
   it("keeps the shipped catalogue at five records (AGENTS.md §5)", () => {
     // The fixture above is test-local. Nothing is added to the shipped
     // catalogue, so no unrequested content exists in the game.
-    expect(ENEMY_DEFS).toHaveLength(5);
+    // Five roster records (R-11.1) plus the event-tier `treasure_imp` (R-19.7).
+    expect(ENEMY_DEFS).toHaveLength(6);
+    expect(ENEMY_DEFS.filter((d) => d.spawn.directorEligible)).toHaveLength(5);
     expect(enemyDefsById().has("fixture_brute")).toBe(false);
   });
 });
@@ -151,6 +154,7 @@ describe("behaviour selection is a lookup, never a branch (10 §9, AGENTS.md §3
       ["pursue_melee", makePursueMelee],
       ["kite_ranged", makePursueMelee],
       ["rush_detonate", makePursueMelee],
+      ["flee_low_hp", makePursueMelee],
     ]);
 
     for (const def of ENEMY_DEFS) {

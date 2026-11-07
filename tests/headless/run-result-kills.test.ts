@@ -15,6 +15,7 @@ import { ENEMY_DEFS } from "@/content/enemies";
 import type { EnemyTier } from "@/core/content-enums";
 import type { GameEvent } from "@/core/events";
 import { idx } from "@/core/ecs";
+import { baseArchetypeCode, eliteDefForArchetypeCode } from "@/sim/combat";
 import type { EnemyStore } from "@/sim/combat/enemy-store";
 import { KILLS_NOT_TALLIED, type RunResult } from "@/sim/progression";
 import { endRunManually } from "@/sim/systems/run-termination-system";
@@ -51,10 +52,14 @@ function driveCounting(h: SimHarness, ticks: number, tally: Map<EnemyTier, numbe
       if (e.kind !== "EntityDied") continue;
       const row = enemies.get(idx((e as GameEvent<"EntityDied">).handle));
       if (row === undefined) continue;
-      const def = ENEMY_DEFS[row.archetypeId];
+      // An elite's column is a composite code: the base record decodes the archetype and
+      // the elite record names the tier the kill counts under (R-9.1, R-11.20).
+      const def = ENEMY_DEFS[baseArchetypeCode(row.archetypeId)];
       if (def === undefined) continue;
+      const elite = eliteDefForArchetypeCode(row.archetypeId);
+      const tier = elite === undefined ? def.tier : elite.tier;
       deaths += 1;
-      tally.set(def.tier, (tally.get(def.tier) ?? 0) + 1);
+      tally.set(tier, (tally.get(tier) ?? 0) + 1);
     }
     if (h.sim.world.run.phase === "RUN_RESULTS") break;
   }

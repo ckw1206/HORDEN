@@ -62,7 +62,9 @@ browser half was not evidenced; only the owner accepts it.
 | **M8** | Persistence and meta | **Complete-sim**, owner-accepted 2026-11-05; meta effects not wired | Profile survives reload; a 1.0 fixture migrates forward |
 | **M8.1** | Save lab and reload gate | **DONE** | `@M8` browser specs: settle, reload, read back the same durable state |
 | **M8.2** | Run and results UI | Scoped 2026-11-06, no code landed; overlaps P1/P2 (§12) | Menu → run → level-up → results → keep progress, all in UI |
-| **P1–P3** | First playable, whole run, meta loop | **Proposed, owner to confirm** (§12) | Playwright on the production build |
+| **P1** | First playable | Owner-confirmed 2026-11-07, in progress (§12) | Playwright on the production build |
+| **P1.5** | Look and the round loop | **Designed**, owner-requested; not started (§12) | Playwright on the production build: models, an event banner, the round-end choice |
+| **P2–P3** | Whole run, meta loop | Owner-confirmed 2026-11-07 (§12) | Playwright on the production build |
 
 M8 and M8.1 were built while M7 was PARTIAL, against this ladder's own ordering rule. The
 proposed P1–P3 return to the unmet M7 goal first.
@@ -76,6 +78,7 @@ proposed P1–P3 return to the unmet M7 goal first.
 | M6–M7.5 | No change in the production build | No | The renderer draws only under a synthetic snapshot in the `@M7` spec |
 | M8–M8.1 | Dev server only: the save lab (`?save=1`) | No | A text-only lab that drives a scripted run and reloads the profile |
 | **P1** (proposed) | **Yes: the game** | **Yes: first playable** | Walk, fight, level up, die, restart, in the production build |
+| **P1.5** | Yes | Yes | The same game with bright cel-shaded familiar and demon models, a per-round event banner, rising difficulty, and a pick-one reward after every round |
 
 ### 3.2 Development mode
 
@@ -95,8 +98,8 @@ be importable later. The GLB authoring contract and per-class budgets are `09` �
 per-object spec (dimensions, budget, clips, collision volume, placeholder, `glbPath`) is
 `16-object-specs.md`; the intake path for glTF/GLB, FBX and OBJ is `09` §11.4–§11.6. The loader
 and converter belong at `src/services/assets/**` and are not built; they land with the first
-milestone that loads a real model. Today every object is a placeholder colour from
-`src/render/scene/palette.ts`.
+milestone that loads a real model. Today every object is a procedural model built from primitives (`src/render/models`, `D-31`),
+coloured from the palette in `src/render/models/palette.ts`.
 
 ---
 
@@ -253,7 +256,7 @@ deliverable lists for closed milestones are in git history.
 
 ```
 M⁻¹ ─► M0 ─► M1 ─► M2 ─► M3 ─► M4 ─► M5 ─► M6 ─► M7 ─► M7.5 ─► M8 ─► M8.1
-                                                   └──────────► P1 ─► P2 ─► P3   (proposed)
+                                                   └──────────► P1 ─► P1.5 ─► P2 ─► P3
 ```
 
 All of M0–M8.1 has landed in some state (§3). From here the path is serial: P1, then P2, then
@@ -367,6 +370,7 @@ Artifacts go under `artifacts/playtest/` (gitignored).
 | M5 | `pnpm feel --run classic`, `--run survival` | The regions hold attention; Survival visibly escalates. **Fail** on a stretch with nothing to decide. | `M5-classic.png`, `M5-survival.webm` |
 | M6 | per `14` §15.5 | The camera and VFX serve the fight; telegraphs stay visible. **Fail** if the observer loses the player. | `M6-camera.webm` |
 | M7 / P1–P2 | per `14` §15.5 | A full Classic run completes; the player can name the ability that killed them; the level-up choice is clear; each creature feels distinct in its first 30 s; the observer wants a second run. **Fail** on the killer question or the second-run question. | `M7-run.webm` + `M7-verdict.md` |
+| P1.5 | per `14` §15.5 | In a screenshot with at least 30 demons the observer finds the player at once; reads the event banner and names the event; says what each round-end card does without a doc; sees outlined, bright, readable models. **Fail** if the player is lost in the crowd, a banner is unreadable, or the observer needs a doc for a card. | `P15-crowd.png` + `P15-verdict.md` |
 | M8 / P2 | per `14` §15.5 | The post-run Essence screen makes a failed run feel like it contributed. | `M8-results.png` |
 
 None of the M2–M5 captures has been taken. `pnpm feel` accepts `--lab damage|status`, `--fight`
@@ -389,14 +393,14 @@ asserted by a machine. A gate phrased that way converts a real question into a c
 
 ---
 
-## 12. Next milestones P1–P3 (owner-confirmed 2026-11-07)
+## 12. Next milestones P1–P3 and P1.5 (owner-confirmed 2026-11-07; P1.5 owner-requested)
 
 P1, P2 and P3 were proposed by the 2026-11-07 review and **confirmed by the owner on
 2026-11-07**, with the instruction to finish the project as a full-screen game. Whether M8.2 is
 folded in remains the owner's call. Each is a vertical slice gated by Playwright on the
 **production build** (`pnpm run build`, then served), plus a human playing it. Every existing
 headless gate stays as a regression suite. Nothing new is designed: `08`, `09` and the M7 entry
-above already specify the surfaces.
+above already specify the surfaces, except P1.5, which the owner added after P1 and whose design is in `01` §19, `09` §10.7–§11.11, `16` §12 and `DECISIONS.md` D-30–D-33.
 
 ### P1 — Walk, fight, level, die (one region, Classic)
 
@@ -413,6 +417,46 @@ above already specify the surfaces.
   captures the HUD and the overlay; a headless liveness test asserts that after N ticks with
   input the player's and an enemy's positions differ from tick 0. A human plays for five minutes
   and records three sentences.
+
+### P1.5 — Look and the round loop
+
+The owner asked for real models instead of squares, an anime fantasy-MMO art style, more and stronger demons each round, a random event each round with a reward or buff, and a pick-one reward between rounds. The owner left the design calls to the coordinator, which overrides the init brief's scope ceiling (`AGENTS.md` §5) for these items only (`DECISIONS.md` D-32).
+
+- **Goal.** After P1's game runs, a player sees bright cel-shaded familiar and demon models, meets a named event at the start of every round, faces more and stronger demons each round, and picks one of three rewards after every round, all in the production build.
+- **Read** (closed list). `AGENTS.md`; this document §4, §11.5, §12; `01` R-11.5, R-11.16, R-11.17, R-11.22–R-11.24, R-16.1, R-16.5, §19; `02` §2.2, §5.3, §7.1, §7.4, §8.2 (Rounds), §9.1, §9.2; `04` §8.2, §8.5; `05` §3, §3.7; `06` §2.1, §2.3, §7; `07` §8.4; `09` §10.7–§10.12, §11.11; `10` §3.1, §8; `11` §5.7, §5.21; `13` §7; `16` §12; `DECISIONS.md` D-18, D-30–D-33.
+- **Write scope.** Per task below; the scopes are disjoint by path.
+- **Deliverables.** The tasks below.
+- **Exit gate.** See the gate below.
+- **Non-goals.** No audio; no new creatures, enemies, abilities or upgrades; no more than the four events of `R-19.7`; no GLB import or asset intake (the swap contract stays, `16` §6); no meta effects; no jump or dash (P2); no change to any rulebook value except the three the design names (`R-11.5`'s round factor, `R-16.1`'s stream count, `R-16.5`'s fold).
+- **Blocks.** P2. **Owner.** The coordinator for design calls; the owner accepts the look (§11.5 row).
+
+**Tasks.** Roles are `AGENTS.md` §2.1. At most three run at once (`AGENTS.md` §2.2). "Rules" are the rule IDs the task must satisfy. "Proves" is the check that fails if the implementation is deleted.
+
+| # | Task | Role | Write scope | Rules | Proves |
+|---|---|---|---|---|---|
+| T0 | **Contract freeze** (types, the sixth stream, the hash fold, stubs). Adds the mesh-kind lanes 7–16, the `Round*` events, the `UiProjection` round and choice fields, `STREAM_EVENT` (index 5) and `RNG_STREAM_COUNT = 6`, `RoundState` on `World` with inert defaults and its `R-16.5` fold, `ModelRecipe` types, and empty stubs for the three recipe directories | Implementer (strong: determinism) | `src/core/contracts/**`, `src/core/events/**`, `src/core/rng/**`, `src/content/keys/**`, `src/sim/round/types.ts`, `src/sim/ecs/**`, `src/sim/hash/**`, `src/render/models/types.ts`, `src/render/models/recipes/*/index.ts`, `tests/unit/core/**`, `tests/unit/sim/hash/**`, `tests/determinism/hash-round-fold.test.ts` | R-16.1, R-16.5, R-19.3, R-19.4; `02` §7.1, §7.4, §8.2, §9.2; `16` §12.1 | A test that seeds streams 0–4 from fixed seeds and compares them to the pre-change values (deleting the "append, don't renumber" rule changes them); a hash test where mutating `world.round` or `STREAM_EVENT` changes the hash (and the inert state leaves a tape's per-tick hash equal across two runs); the architecture test that `EventKind` has one definition; `tests/unit/sim/hash/hashed-coverage.test.ts`, which parses `02` §2.2's `World` table and today expects fourteen members, expects fifteen (it is red from the day this design lands until T0 does) |
+| T1 | **Round loop** (`RoundSystem`, round index, event draw, the four effects, the round-clear request) | Implementer (strong: determinism) | `src/sim/round/**` (not `types.ts`), `src/sim/systems/round-system.ts`, `src/sim/systems/registry.ts`, `src/content/events/**`, `tests/unit/round/**`, `tests/determinism/round-events.test.ts` | R-19.1, R-19.2, R-19.4–R-19.8, R-19.13, R-16.2, R-16.4 | The same `(runSeed, tape)` gives the same event sequence twice; a mutated `STREAM_EVENT` draw changes the hash (vacuity control); with the event registry emptied, streams 0–3 after N ticks equal the baseline run (stream isolation); round 1's only eligible event is `blessing_aura`; each effect has a test for its start, tick and end; the treasure imp pays Essence only if killed before the event ends; a star telegraph unresolved at round clear deals no damage |
+| T2 | **Escalation** (the round factor in `D`, unlock rounds, the round burst, the event spawn and XP multiplier read sites, the Gilded Imp record, demon display names) | Implementer (standard) | `src/sim/spawn/**`, `src/sim/systems/reward-system.ts`, `src/content/balance/**`, `src/content/enemies/**`, `tests/unit/spawn/round-*.test.ts` | R-11.5, R-11.16, R-11.17, R-11.22–R-11.24, R-9.1, R-12.11 (unchanged) | `D` at wave 5 exceeds `D` at wave 1 at equal time and level, and `roundMult` is 1.0 in a gate encounter and in Survival; the archetype set at round 1 is `basic_crawler` only and grows by the R-11.23 table; the burst never lifts the accumulator past the backlog clamp; `eventSpawnMult` and `eventXpMult` of 1.0 reproduce the pre-change spawn and orb values |
+| T3 | **Round-end choice** (the generator's `round` source, the FSM entry and queueing) | Implementer (strong: offer machinery) | `src/sim/upgrades/**`, `src/sim/progression/**`, `tests/unit/round-choice/**` | R-9.9, R-9.10, R-19.9–R-19.11, R-18.7; `04` §8.5; `05` §3.7 | A round offer never contains a `Passive`; position 1 is a power and position 2 an attribute when both are eligible; the same state gives the same offer; a `level` offer is unchanged; a round choice with `pendingLevelCount > 0` opens after the last level-up; a death discards it; it grants no level or XP |
+| T4 | **Snapshot and projection** (the per-model `meshKind` lane, the round and `choice.source` fields) | Implementer (standard) | `src/sim/snapshot/**`, `tests/unit/snapshot/**` | `02` §9.1, §9.2; `16` §12.1 | The lane for each roster `EnemyDef`, creature and boss equals `16` §12.1's value, and an unknown model gives lane 0; `choice.source` is `round` for a round choice and `level` otherwise |
+| T5 | **Render infrastructure** (palette, model builder, registry, toon material, outline, sky, ground, lights, animation driver, mesh-kind registry now fed by the model registry) | Implementer (standard) | `src/render/scene/**`, `src/render/models/build/**`, `src/render/models/palette.ts`, `src/render/models/registry.ts`, `src/render/models/index.ts`, `tests/unit/render/**` (not `models/recipes-*`) | `09` §10.8–§10.10, §11.11, §4.4 | The builder merges N parts into one geometry with a vertex-colour attribute and counts its triangles; the toon gradient map is nearest-filtered with no colour space; the animation driver allocates nothing per frame (allocation-guard test); an unknown lane draws as kind 0; no `render` import of `sim` beyond the snapshot type |
+| T6 | **Recipes: familiars and objects** (3 creatures, 2 projectiles, 2 pickups, the portal, props) | Implementer (light or standard) | `src/render/models/recipes/familiars/**`, `src/render/models/recipes/objects/**`, `tests/unit/render/models/recipes-familiars.test.ts`, `tests/unit/render/models/recipes-objects.test.ts` | `09` §11.3, §3.4; `16` §12.2, §12.4 | Each recipe's triangle count is within its class row, its lateral extent covers the collider, its pivot is the feet centre and its forward `+Z`, and it has one geometry |
+| T7 | **Recipes: demons** (5 archetypes, the Gilded Imp, 2 elites, 2 bosses) | Implementer (light or standard) | `src/render/models/recipes/demons/**`, `tests/unit/render/models/recipes-demons.test.ts` | `09` §11.3, §3.4; `16` §12.3 | As T6; and the nine demon silhouettes differ pairwise (a test compares their projected outlines on the XZ and XY planes and fails if two coincide) |
+| T8 | **UI** (event banner, round counter, the overlay's `round` source) | Implementer (standard) | `src/ui/**` (not `src/ui/debug/**`), `tests/unit/ui/**` | `08` level-up UI; `02` §9.2; `R-19.9`, `R-19.10` | The banner renders from `RoundEventStarted` and `round.event` and hides after `PRES_EVENT_BANNER_S`; the overlay shows the `round` title for `source: "round"` and the same card interactions as a level-up; it reads only the view-model |
+| T9 | **Integration and gate** (wiring, the lane-coverage test, the replay fixtures, the Playwright spec) | Implementer (strong) then Tester | `src/app/**`, `tests/browser/p15-*.spec.ts`, `tests/architecture/mesh-kind-coverage.test.ts`, `tests/fixtures/replays/**` | all above | The gate below |
+
+**Order.** T0 first and alone. Then, within the cap of three: {T1, T2, T5}, then {T3, T6, T7}, then {T4, T8} (these two depend only on T0 and may move earlier when a lane is free), then T9. The sim tasks T1–T4 change simulation outcomes, so none rewrites a replay fixture: T9 re-records `tests/fixtures/replays/**` once, after they have all landed. Each task gets an independent review (`AGENTS.md` §2.3) before the next wave starts.
+
+**Doc-parsing tests that go red when this design lands, and who turns them green.** Four existing tests read the design and compare it to the code: `tests/unit/sim/hash/{hashed-coverage,design-transcription,projection-coverage}.test.ts` (the `World` member list of `02` §2.2 and the stream list of `02` §7.4 step 5, which now name `round` and `STREAM_EVENT`) and `tests/unit/combat/coverage-report.test.ts` (every in-scope rule ID, including R-11.22–R-11.24 and R-19.1–R-19.13, must be named by a test). T0 updates the first three in the same change as the code; T1–T3 turn the fourth green by naming the IDs they implement in their test names; T9 confirms `pnpm run test` is green.
+
+**Gate.** All of these exit 0, with their named artifacts read back from disk:
+
+1. `pnpm run typecheck`, `pnpm run lint`, `pnpm run test` (includes the headless tests named under "Proves" for escalation, event determinism and the choice), `pnpm run test:determinism`.
+2. `pnpm run build`, then `pnpm exec playwright test --grep "@P15"` against the served production build. The spec, in one run: starts a run; asserts that at least two distinct mesh-kinds are drawn (the player's and a demon's), that a demon lane has a live instance and a demon is framed in front of the camera when the models picture is taken, and that `renderer.info.render.calls` is non-zero and within the tier value of `13` §7.1; asserts that the event banner shows **Dawn Blessing** within the first seconds (round 1's only eligible event, `R-19.5`), and captures it; holds movement input until the round clears, asserts that the round-end overlay opens with `choice.source = "round"`, three cards (a power, an attribute, a third), and captures it; picks a power (candidate 1 when it qualifies) and asserts that the phase returns to `RUN_ACTIVE`, the round index is 2 and the upgrade is applied, shown on the HUD's ability bar (`08` §6.2 H6); asserts that the player and an enemy moved and that there were zero console errors. **Vacuity control:** the mesh-kind assertion is also run against a synthetic snapshot of one repeated lane and must fail.
+3. Artifacts: `artifacts/browser/P15-models.png`, `P15-event-banner.png`, `P15-round-choice.png`, `P15-crowd.png`, `P15-counters.json` (calls, triangles, mesh-kinds drawn, round index, the pick and its effect on the bar).
+4. The §11.5 P1.5 row, owner-accepted: `artifacts/browser/P15-crowd.png` (written by the gate) and `P15-verdict.md`. Taste cannot be machine-gated (§11.6).
+
+**Status words.** P1.5 is DONE when items 1–3 pass and the artifacts exist; the look is owner-accepted separately. With item 2 not evidenced it is complete-sim / unverified-render.
 
 ### P2 — A whole run
 

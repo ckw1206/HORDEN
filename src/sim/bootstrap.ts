@@ -71,10 +71,17 @@ import {
   createSpawnDirectorScratch,
   createSpawnDirectorState,
   createSpawnDrainScratch,
+  createSpawnRequestBuffer,
   type SpawnDirectorScratch,
   type SpawnDirectorState,
   type SpawnDrainScratch,
+  type SpawnRequestBuffer,
 } from "./spawn";
+// The AI table and the AI system's scratch, from their leaf modules: neither
+// imports `bootstrap` (the system that does, `enemy-movement-system`, is not
+// imported here), so there is no `IR-8` cycle.
+import { createEnemyAiTable, type EnemyAiTable } from "./ai/enemy-ai-registry";
+import { createEnemyAiScratch, type EnemyAiScratch } from "./ai/enemy-ai-scratch";
 // `sim/stage` and `sim/session` are value-imported for the same `IR-8`-safe
 // reason as `sim/spawn` above: neither imports `bootstrap` (measured —
 // `sim/session` imports zero sim siblings; `sim/stage` imports only itself and
@@ -90,6 +97,8 @@ import {
   type WorldSessionFsm,
 } from "./session";
 import { VERDANT_REGION_ORDER } from "@/content/maps/verdant_wilds";
+// `sim/round/types` imports only `core`/`content` leaves, so there is no cycle.
+import { createRoundState, type RoundState } from "./round/types";
 
 /**
  * The per-run configuration `createSim` receives (`02` §2.1). These fields are
@@ -286,6 +295,13 @@ export interface World {
    * upgrade on first run.
    */
   stage: StageFsm;
+  /**
+   * The round loop's state (`R-19.3`, `02` §2.2): the round index, the active event and
+   * its effect state, the previous event id, `pendingRoundChoice` and the event-set
+   * modifiers. `RoundSystem` is the single writer. Hashed at `R-16.5` step 3, beside
+   * the stage machine.
+   */
+  round: RoundState;
   /** The SoA/AoS component stores (§4.4). */
   stores: ComponentStores;
   /** Index/generation + free-list; a free is a store release (R-16.7). */
@@ -307,6 +323,28 @@ export interface World {
    * exactly what `R-16.5` hashes.
    */
   budget: SpawnBudgetState;
+  /**
+   * The spawn requests the director has funded and the drain has not yet
+   * realised (`R-11.12`, `R-11.13`): `SpawnSystem` (order 300) and the round
+   * effects (order 1375) fill it, and the drain (`BossStartSystem`, order 250)
+   * realises it on the **next** tick. It therefore carries state across the tick
+   * boundary — placement, archetype, promotion and the `R-11.5` `D` each enemy is
+   * scaled by (`R-11.6`) — so it is a `World` member and `R-16.5` folds every
+   * column for its `count` rows (step 2b).
+   *
+   * `Sim.spawnScratch.requests` is **this same object**, so the director and the
+   * drain keep writing and reading it through the scratch they already take.
+   */
+  spawnRequests: SpawnRequestBuffer;
+  /**
+   * The enemy AI table (`06` §3, `R-11.7`): one `EnemyAiRecord` and one
+   * behaviour instance per enemy, by slot index. The records hold the aggro FSM,
+   * the attack timers, the scaled damage and move speed (`R-11.6`), the stored
+   * intent, the neighbours each enemy's last think found and the module memory —
+   * all read on later ticks — so `R-16.5`
+   * folds them, per occupied slot in ascending order (step 2b).
+   */
+  enemyAi: EnemyAiTable;
   /** The latched frame for this frame's ticks (R-14.6). */
   input: InputFrame;
   /** The damage, spawn, destroy and event queues (§4.3, §5.4, §9). */
@@ -373,15 +411,16 @@ export interface Sim {
    * The spawn director's reusable per-tick scratch: the throttle, the
    * archetype draw and the `SpawnRequestBuffer` the director fills.
    *
-   * **On `Sim`, not `World`, and that is deliberate.** It is *allocation
-   * bookkeeping*, not gameplay state — the buffers are allocated once and
-   * refilled every tick, and their contents are re-derived from `World.budget`
-   * plus the tick's draws. Putting it on `World` would force `R-16.5` to
-   * classify it, and hashing a scratch buffer whose contents are per-tick
-   * byproducts would either duplicate the accumulator's information or make the
-   * digest depend on buffer padding (`AGENTS.md` §4: no allocation on the hot
-   * path; the scratch exists precisely so the hot path does not allocate).
-   * The same reasoning as `targetRequests` above and `perf` below.
+   * **The throttle, draw and placement are on `Sim`, not `World`.** They are
+   * allocation bookkeeping: each is rewritten inside the director's call before
+   * it is read, so nothing in them reaches a later tick (`AGENTS.md` §4: the
+   * scratch exists so the hot path does not allocate).
+   *
+   * **`requests` is not scratch.** It is the world's `spawnRequests` member, the
+   * same object: the drain realises it on the next tick, from the placement,
+   * promotion and `D` it carries, so it is gameplay state that crosses the tick
+   * boundary and `R-16.5` folds it there. It is reachable here only so the
+   * director and the drain keep the signatures they have.
    */
   readonly spawnScratch: SpawnDirectorScratch;
   /**
@@ -397,6 +436,16 @@ export interface Sim {
    * depend on stale row padding.
    */
   readonly spawnDrainScratch: SpawnDrainScratch;
+  /**
+   * `EnemyAISystem`'s reusable buffers (`sim/ai/enemy-ai-scratch`): the neighbour
+   * query, the behaviour input and the steering input and result.
+   *
+   * **On `Sim`, not `World`, and not at module scope.** Every member is rewritten
+   * before it is read inside the call that reads it, so it carries nothing across
+   * enemies or ticks and is not hashed; and holding it per sim is what keeps one
+   * sim's neighbours out of another's steering (`02` §2.3).
+   */
+  readonly enemyAiScratch: EnemyAiScratch;
   /**
    * The run-termination system's reusable per-tick record: whether the
    * run has already ended, the outcome it ended with, the frozen `RunResult`, and
@@ -500,6 +549,7 @@ export function bootstrapSim(deps: SimDeps): World {
     // starts in the endless arena's `WAVE_ACTIVE` and never leaves it. The start
     // region is the map's `regionOrder[0]`, its declaration site's own head.
     stage: createStageFsm(config.mode, VERDANT_REGION_ORDER[0]!),
+    round: createRoundState(),
     stores: { byName: createM2ComponentStores() },
     // The table frees through the world's store release: `free` releases
     // the handle's per-entity stores before the slot is recycled, so a direct
@@ -511,7 +561,11 @@ export function bootstrapSim(deps: SimDeps): World {
     // The director state IS the accumulator: one field, one truth.
     // `R-1.3`'s mode comes from the run config, so a Survival run starts with
     // Survival's wave/elite cadence rather than Classic's.
-    budget: createSpawnDirectorState(config.mode, 0),
+    // `R-11.5`/`R-11.16`: the director reads the region index the stage machine owns;
+    // Classic starts in region 1, Survival has none (`R-1.12`).
+    budget: createSpawnDirectorState(config.mode, config.mode === "classic" ? 1 : 0),
+    spawnRequests: createSpawnRequestBuffer(),
+    enemyAi: createEnemyAiTable(),
     queues: { destroy: new DestroyQueue(), damage: new DamageQueue() },
     input: emptyInputFrame(),
     progression: createRunProgression(),
@@ -621,9 +675,11 @@ export function createSim(deps: SimDeps): Sim {
     clock: deps.clock,
     events: deps.events,
     targetRequests: [],
-    // Allocated once per run, never on the hot path (`AGENTS.md` §4).
-    spawnScratch: createSpawnDirectorScratch(),
+    // Allocated once per run, never on the hot path (`AGENTS.md` §4). The
+    // director's request buffer is the world's own `spawnRequests`.
+    spawnScratch: createSpawnDirectorScratch(world.spawnRequests),
     spawnDrainScratch: createSpawnDrainScratch(),
+    enemyAiScratch: createEnemyAiScratch(),
     // The termination system's scratch, allocated once per run.
     terminationScratch: createTerminationScratch(),
     systemScratch: createSystemScratch(),

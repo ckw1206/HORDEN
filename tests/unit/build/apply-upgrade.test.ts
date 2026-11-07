@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { cinderBolt, tideLance } from "@/content/abilities";
 import {
+  newFrostShard,
   attrCrit,
   attrDamage,
   attrMaxHealth,
@@ -131,5 +132,39 @@ describe("sim/upgrades applyUpgrade", () => {
     expect(appliedCountOf(state, attrMaxHealth.id)).toBe(ATTRIBUTE_LEVEL_MAX);
     expect(state.modifiers).toHaveLength(modifiersAtCap);
     expect(events.filter((e) => e.kind === "UpgradeApplied")).toHaveLength(eventsAtCap);
+  });
+
+  it("R-10.9: a granted ability's slotIndex is the slot it occupies, so the bar, fire order and Target row see distinct slots", () => {
+    const frost = { ...tideLance, id: "frost_shard" as typeof tideLance.id };
+    const { state } = makeState({
+      abilityDef: (id) =>
+        id === "cinder_bolt"
+          ? cinderBolt
+          : id === "tide_lance"
+            ? tideLance
+            : id === "frost_shard"
+              ? frost
+              : undefined,
+    });
+    applyUpgrade(state, abilityUpgradeCinderBolt, choice(abilityUpgradeCinderBolt.id));
+    applyUpgrade(
+      state,
+      { ...newFrostShard, effects: [{ kind: "grantAbility", abilityId: "tide_lance" as never }] },
+      choice(newFrostShard.id),
+    );
+    applyUpgrade(
+      state,
+      {
+        ...newFrostShard,
+        id: "up_new_two" as never,
+        effects: [{ kind: "grantAbility", abilityId: "frost_shard" as never }],
+      },
+      choice("up_new_two"),
+    );
+    const active = state.slots.active;
+    expect(active[1]?.defId).toBe("tide_lance");
+    expect(active[1]?.slotIndex).toBe(1);
+    expect(active[2]?.defId).toBe("frost_shard");
+    expect(active[2]?.slotIndex).toBe(2);
   });
 });

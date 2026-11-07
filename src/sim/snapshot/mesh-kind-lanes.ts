@@ -4,33 +4,58 @@
  * `core/contracts`' {@link MESH_KIND}; this module owns only the mapping from the
  * sim's own kinds onto them, as data:
  *
- * - {@link LANE_BY_ENEMY_TIER} — an `Enemy` row's tier, a total `Record` over the
- *   closed `EnemyTier` union, so a new tier is a compile error here rather than a
- *   silent fall to the unspecified lane.
+ * - {@link LANE_BY_ENEMY_ID} — an `Enemy` row's `EnemyDef` id, one lane per model
+ *   (`16` §12.1): each demon archetype, the elites and the Gilded Imp.
+ * - {@link LANE_BY_BOSS_ID} — a bound `Boss` row's `BossDef` id.
+ * - {@link LANE_BY_CREATURE_ULTIMATE_ID} — the player's creature, read from the
+ *   one ability that is unique to it (its ultimate).
  * - {@link STORE_LANES} — kinds identified by the store that holds them, first
- *   match wins: the player's `Player` row and a boss's `Boss` row.
+ *   match wins: the player's `Player` row and a boss's `Boss` row. Their lane is
+ *   the generic one, refined by the tables above.
  * - {@link LANE_FOR_PROJECTILE} and {@link LANE_FOR_ORB} — the kinds that are not
  *   entity-table rows at all.
  *
- * An explicit `RenderReference` row still overrides all of this (the publisher
- * reads it first); nothing in `sim` reads a lane back, and none is hashed.
+ * An unknown model id gets lane 0 (`16` §12.1). An explicit `RenderReference` row
+ * still overrides all of this (the publisher reads it first); nothing in `sim`
+ * reads a lane back, and none is hashed.
  */
 
-import type { EnemyTier } from "@/core/content-enums";
+import { idx, type EntityHandle } from "@/core/ecs";
 import { MESH_KIND, type MeshKindId } from "@/core/contracts";
+import type { AbilitySlots } from "../abilities/slots";
+import { eliteDefForArchetypeCode } from "../combat";
 import { enemyDefForArchetypeCode } from "../spawn";
 
-/** An `Enemy` row's tier → the lane it is drawn with. */
-export const LANE_BY_ENEMY_TIER: Readonly<Record<EnemyTier, MeshKindId>> = {
-  basic: MESH_KIND.ENEMY_BASIC,
-  fast: MESH_KIND.ENEMY_BASIC,
-  tank: MESH_KIND.ENEMY_BASIC,
-  ranged: MESH_KIND.ENEMY_BASIC,
-  explosive: MESH_KIND.ENEMY_BASIC,
-  elite: MESH_KIND.ENEMY_ELITE,
-  miniboss: MESH_KIND.BOSS,
-  guardian: MESH_KIND.BOSS,
-  finalboss: MESH_KIND.BOSS,
+/** An unknown model id gets the unspecified lane (`16` §12.1, lane 0). */
+const UNKNOWN_LANE: MeshKindId = MESH_KIND.UNSPECIFIED_OR_PROJECTILE;
+
+/** An `EnemyDef` id → the lane its model is drawn with (`16` §12.1). */
+export const LANE_BY_ENEMY_ID: Readonly<Record<string, MeshKindId>> = {
+  basic_crawler: MESH_KIND.ENEMY_BASIC,
+  fast_skitter: MESH_KIND.ENEMY_FAST,
+  tank_bulwark: MESH_KIND.ENEMY_TANK,
+  ranged_spitter: MESH_KIND.ENEMY_RANGED,
+  explosive_bloom: MESH_KIND.ENEMY_EXPLOSIVE,
+  treasure_imp: MESH_KIND.ENEMY_TREASURE,
+  elite_alpha: MESH_KIND.ENEMY_ELITE,
+  elite_stormshell: MESH_KIND.ELITE_STORMSHELL,
+};
+
+/** A `BossDef` id → the lane its model is drawn with (`16` §12.1). */
+export const LANE_BY_BOSS_ID: Readonly<Record<string, MeshKindId>> = {
+  guardian_rootbeast: MESH_KIND.BOSS,
+  finalboss_rootheart: MESH_KIND.BOSS_FINAL,
+};
+
+/**
+ * A creature's ultimate ability id → the creature's lane (`16` §12.1). The ultimate
+ * is fixed per creature for the whole run (`R-5.2`), so it names the creature
+ * without a second copy of the run's creature id.
+ */
+export const LANE_BY_CREATURE_ULTIMATE_ID: Readonly<Record<string, MeshKindId>> = {
+  pyre_cataclysm: MESH_KIND.PLAYER,
+  bulwark_tide: MESH_KIND.PLAYER_AQUAFIN,
+  verdant_maw: MESH_KIND.PLAYER_THORNBACK,
 };
 
 /** A store whose row marks an entity as one kind. Checked in order. */
@@ -56,6 +81,9 @@ export const LANE_FOR_PROJECTILE: MeshKindId = MESH_KIND.UNSPECIFIED_OR_PROJECTI
 /** XP orbs live in the run's orb list, not the entity table (`R-9.2`). */
 export const LANE_FOR_ORB: MeshKindId = MESH_KIND.XP_ORB;
 
+/** Heal globes share the orb list and are drawn in their own lane (`16` §12.1, `R-9.3`). */
+export const LANE_FOR_HEAL_GLOBE: MeshKindId = MESH_KIND.HEAL_GLOBE;
+
 interface HasRow {
   has?(index: number): boolean;
 }
@@ -64,18 +92,55 @@ interface EnemyArchetypeColumn {
   archetypeCodeAt?(index: number): number | undefined;
 }
 
+interface BossLowestEntry {
+  lowestEntry?():
+    | { readonly handle: number; readonly encounter: { readonly def: { readonly id: string } } }
+    | undefined;
+}
+
+/** The lane in `table` for `id`, or `fallback`. Allocates nothing. */
+function laneFrom(
+  table: Readonly<Record<string, MeshKindId>>,
+  id: string | undefined,
+  fallback: MeshKindId,
+): MeshKindId {
+  return id !== undefined && Object.hasOwn(table, id) ? table[id]! : fallback;
+}
+
+/**
+ * A boss's lane: the lowest bound encounter's `BossDef` when it is the one in slot
+ * `index` (one gate boss is live at a time), else the generic boss lane. Reads
+ * `lowestEntry`, which allocates nothing.
+ */
+function bossLane(store: unknown, index: number, fallback: MeshKindId): MeshKindId {
+  const entry = (store as BossLowestEntry | undefined)?.lowestEntry?.();
+  if (entry === undefined || idx(entry.handle as EntityHandle) !== index) return fallback;
+  return laneFrom(LANE_BY_BOSS_ID, entry.encounter.def.id, fallback);
+}
+
 /**
  * The lane for entity slot `index`: the first {@link STORE_LANES} store holding
- * it, else its `Enemy` row's tier lane, else the unspecified lane. Allocates
- * nothing.
+ * it (refined per creature or boss model), else its `Enemy` row's model lane, else
+ * the unspecified lane. Allocates nothing.
  */
-export function laneForEntity(stores: ReadonlyMap<string, unknown>, index: number): MeshKindId {
+export function laneForEntity(
+  stores: ReadonlyMap<string, unknown>,
+  index: number,
+  slots?: AbilitySlots | null,
+): MeshKindId {
   for (let i = 0; i < STORE_LANES.length; i += 1) {
     const entry = STORE_LANES[i]!;
-    if ((stores.get(entry.store) as HasRow | undefined)?.has?.(index) === true) return entry.lane;
+    if ((stores.get(entry.store) as HasRow | undefined)?.has?.(index) !== true) continue;
+    if (entry.store === "Player") {
+      return laneFrom(LANE_BY_CREATURE_ULTIMATE_ID, slots?.ultimate?.defId, entry.lane);
+    }
+    if (entry.store === "Boss") return bossLane(stores.get("Boss"), index, entry.lane);
+    return entry.lane;
   }
   const code = (stores.get("Enemy") as EnemyArchetypeColumn | undefined)?.archetypeCodeAt?.(index);
-  if (code === undefined) return MESH_KIND.UNSPECIFIED_OR_PROJECTILE;
-  const def = enemyDefForArchetypeCode(code);
-  return def === undefined ? MESH_KIND.UNSPECIFIED_OR_PROJECTILE : LANE_BY_ENEMY_TIER[def.tier];
+  if (code === undefined) return UNKNOWN_LANE;
+  // An elite rides in the same column as a composite code (`sim/combat/elite-codes`)
+  // and is drawn with its own record's lane, not its base archetype's.
+  const id = eliteDefForArchetypeCode(code)?.id ?? enemyDefForArchetypeCode(code)?.id;
+  return laneFrom(LANE_BY_ENEMY_ID, id, UNKNOWN_LANE);
 }

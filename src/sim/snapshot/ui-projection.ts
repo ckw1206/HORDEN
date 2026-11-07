@@ -39,6 +39,7 @@ import type { EntityHandle } from "@/core/ids";
 import { NULL_HANDLE } from "@/core/ecs";
 import { TICKS_PER_SECOND } from "@/core/time";
 import { SLOTS_ACTIVE_MAX } from "@/content/abilities";
+import { ROUND_EVENT_DEFS } from "@/content/events";
 import type { Sim } from "../bootstrap";
 import type { AbilityInstance } from "../abilities";
 import type { BossStore } from "../boss";
@@ -60,12 +61,16 @@ export const UI_HEARTBEAT_TICKS = TICKS_PER_SECOND / UI_HEARTBEAT_HZ;
 type ActiveRow = UiProjection["activeAbilities"][number];
 type BossBlock = NonNullable<UiProjection["boss"]>;
 type ChoiceBlock = NonNullable<UiProjection["choice"]>;
+type RoundBlock = NonNullable<UiProjection["round"]>;
+type RoundEventBlock = NonNullable<RoundBlock["event"]>;
 
 /** The reusable blocks one `out` projection points at. */
 interface Scratch {
   readonly actives: ActiveRow[];
   readonly boss: BossBlock;
   readonly choice: ChoiceBlock;
+  readonly round: RoundBlock;
+  readonly roundEvent: RoundEventBlock;
 }
 
 const SCRATCH = new WeakMap<object, Scratch>();
@@ -100,7 +105,9 @@ function scratchFor(out: UiProjection): Scratch {
     scratch = {
       actives,
       boss: { handle: NULL_HANDLE, phase: 0, hp: 0, hpMax: 0 },
-      choice: { level: 1, candidates: [], rerolls: 0, banishes: 0 },
+      choice: { source: "level", level: 1, candidates: [], rerolls: 0, banishes: 0 },
+      round: { index: 0 },
+      roundEvent: { id: "", remainingS: 0, durationS: 0 },
     };
     SCRATCH.set(out, scratch);
   }
@@ -144,12 +151,18 @@ export function publishUiProjection(sim: Sim, out: UiProjection): void {
 
   fillAbilities(world.slots, out, scratch);
   fillBoss(stores.get("Boss") as BossStore | undefined, out, scratch);
+  fillRound(world.round, out, scratch);
 
   // R-9.8: the offer is open only in `LU_PRESENT`, while the session is in
   // `LEVEL_UP`. A selection delivered through `deliverLevelUpSelection` moves the
   // FSM to `LU_APPLY` at once, which closes it.
   if (run.levelUpState === "LU_PRESENT" && world.run.phase === "LEVEL_UP") {
     const choice = scratch.choice;
+    // R-19.10: the source is the one the offer was retained with, not inferred.
+    const roundOffer = run.openOfferSource === "round";
+    choice.source = run.openOfferSource;
+    if (roundOffer) choice.roundIndex = world.round.roundIndex;
+    else delete choice.roundIndex;
     choice.level = run.level; // matches `LevelUpOffered.level` (02 §8.2)
     copyOffer(run.openOffer, choice.candidates); // R-9.9
     choice.rerolls = run.rerollsRemaining; // R-9.10
@@ -158,6 +171,39 @@ export function publishUiProjection(sim: Sim, out: UiProjection): void {
   } else {
     delete out.choice;
   }
+}
+
+/** The `durationS` of the event record `id` (`R-19.7`), or `0` for an unknown id. */
+function eventDurationS(id: string): number {
+  for (let i = 0; i < ROUND_EVENT_DEFS.length; i += 1) {
+    const def = ROUND_EVENT_DEFS[i]!;
+    if (def.id === id) return def.durationS;
+  }
+  return 0;
+}
+
+/**
+ * `R-19.1`, `R-19.7` — the round index and the active event. `round` stays absent
+ * until the first round starts. The event's duration is its record's `durationS`
+ * (`ROUND_EVENT_DEFS`), which `world.round` does not copy.
+ */
+function fillRound(round: Sim["world"]["round"], out: UiProjection, scratch: Scratch): void {
+  if (round.roundIndex <= 0) {
+    delete out.round;
+    return;
+  }
+  const block = scratch.round;
+  block.index = round.roundIndex;
+  if (round.eventId === null) {
+    delete block.event;
+  } else {
+    const event = scratch.roundEvent;
+    event.id = round.eventId;
+    event.remainingS = ticksToSeconds(round.eventTicksRemaining);
+    event.durationS = eventDurationS(round.eventId);
+    block.event = event;
+  }
+  out.round = block;
 }
 
 /**
@@ -262,6 +308,12 @@ interface EdgeKey {
   bossPhase: number;
   /** `-1` when no level-up is open. */
   choiceLevel: number;
+  /** `0` before the first round. */
+  roundIndex: number;
+  /** `""` when no round event is active. */
+  eventId: string;
+  /** `""` when no choice is open. */
+  choiceSource: string;
   /** The open offer's upgrade ids, so a second offer at the same level is an edge. */
   choiceIds: string[];
 }
@@ -293,6 +345,9 @@ function throttleFor(sim: Sim): ThrottleState {
         abilityCount: 0,
         bossPhase: -1,
         choiceLevel: -1,
+        roundIndex: 0,
+        eventId: "",
+        choiceSource: "",
         choiceIds: [],
       },
       published: false,
@@ -321,6 +376,9 @@ function edgeChanged(probe: UiProjection, last: EdgeKey): boolean {
     probe.activeAbilities.length !== last.abilityCount ||
     (probe.boss?.phase ?? -1) !== last.bossPhase ||
     (probe.choice?.level ?? -1) !== last.choiceLevel ||
+    (probe.round?.index ?? 0) !== last.roundIndex ||
+    (probe.round?.event?.id ?? "") !== last.eventId ||
+    (probe.choice?.source ?? "") !== last.choiceSource ||
     offerChanged(probe.choice?.candidates, last.choiceIds)
   );
 }
@@ -350,6 +408,9 @@ function recordEdgeKey(probe: UiProjection, last: EdgeKey): void {
   last.abilityCount = probe.activeAbilities.length;
   last.bossPhase = probe.boss?.phase ?? -1;
   last.choiceLevel = probe.choice?.level ?? -1;
+  last.roundIndex = probe.round?.index ?? 0;
+  last.eventId = probe.round?.event?.id ?? "";
+  last.choiceSource = probe.choice?.source ?? "";
   const candidates = probe.choice?.candidates;
   const count = candidates?.length ?? 0;
   last.choiceIds.length = count;
@@ -362,7 +423,8 @@ function recordEdgeKey(probe: UiProjection, last: EdgeKey): void {
  * `RUN_ACTIVE`; otherwise leave `out` untouched and return `false`. The first
  * call for a sim always fills. The edges are the `02` §9.2 list — a change in HP,
  * max HP or shield, level, phase, a cooldown becoming ready or not, the boss's
- * phase — plus the region, the loadout size and the level-up screen opening.
+ * phase — plus the region, the loadout size, the level-up screen opening, a new
+ * round, a round event starting or ending, and the choice source changing.
  */
 export function publishUiProjectionIfDue(sim: Sim, out: UiProjection): boolean {
   const state = throttleFor(sim);

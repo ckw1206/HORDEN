@@ -20,7 +20,7 @@
  *   is handed to the store as a `RunResultSummary` (`08` §8.3).
  */
 
-import type { RunResultSummary, RunUiBridge, UiProjection } from "@/core/contracts";
+import type { EventSink, RunResultSummary, RunUiBridge, UiProjection } from "@/core/contracts";
 import {
   createUiProjection,
   publishRenderSnapshot,
@@ -32,6 +32,7 @@ import { createSimLoop, type SimLoop } from "@/services/clock";
 import type { CreateInputService, InputService } from "@/services/input";
 import type { CreateRunRenderer, RunRenderer } from "@/render/scene";
 import type { RunUiStore } from "@/ui";
+import { createHitFlashSink, type HitFlashSink } from "./hit-flash-sink";
 import { copyProjection } from "./projection-copy";
 import { createRunSim, loadRunContent, P1_RUN_SETUP } from "./create-run-sim";
 import { createRunUiBridge } from "./run-ui-bridge";
@@ -44,8 +45,11 @@ export interface RunDriverDeps {
   readonly createInput: CreateInputService;
   /** A new u32 run seed, from the session RNG (R-1.2). */
   readonly newSeed: () => number;
-  /** Build the sim for a seed. Defaults to the Classic run over the authored content. */
-  readonly buildSim?: (runSeed: number) => Sim;
+  /**
+   * Build the sim for a seed, publishing its events to `events`. Defaults to the Classic run
+   * over the authored content.
+   */
+  readonly buildSim?: (runSeed: number, events: EventSink) => Sim;
   /** Schedule `callback` for the next frame; returns a cancel token. */
   readonly requestFrame: (callback: (nowMs: number) => void) => number;
   /** Cancel a scheduled frame. */
@@ -76,6 +80,8 @@ export interface RunDriver {
 /** Everything one run owns. */
 interface ActiveRun {
   readonly sim: Sim;
+  /** The sim's events: each frame drains its hit targets into the renderer's flash. */
+  readonly hits: HitFlashSink;
   readonly renderer: RunRenderer;
   readonly input: InputService;
   readonly loop: SimLoop;
@@ -83,6 +89,8 @@ interface ActiveRun {
   readonly projection: UiProjection;
   /** The frame callback, bound to this run once and handed to `requestFrame` every frame. */
   readonly onFrame: (nowMs: number) => void;
+  /** Flashes one handle on this run's renderer; bound once so a frame allocates no closure. */
+  readonly flashTarget: (handle: number) => void;
   frameToken: number | null;
   lastFrameMs: number | null;
   disposed: boolean;
@@ -96,7 +104,8 @@ export function createRunDriver(
 ): RunDriver {
   const buildSim =
     deps.buildSim ??
-    ((runSeed: number): Sim => createRunSim({ ...P1_RUN_SETUP, runSeed }, loadRunContent()));
+    ((runSeed: number, events: EventSink): Sim =>
+      createRunSim({ ...P1_RUN_SETUP, runSeed }, loadRunContent(), events));
   let current: ActiveRun | null = null;
   let disposed = false;
 
@@ -165,6 +174,7 @@ export function createRunDriver(
     // service releases the pointer lock on leaving a live phase, so tell it before the draw.
     run.input.setSessionPhase(sim.world.run.phase);
 
+    run.hits.drain(run.flashTarget);
     run.renderer.draw(publishRenderSnapshot(sim, run.loop.alpha), deltaSeconds, input);
 
     publishToStore(run);
@@ -180,7 +190,8 @@ export function createRunDriver(
     current = null;
     store.getState().reset();
 
-    const sim = buildSim(deps.newSeed());
+    const hits = createHitFlashSink();
+    const sim = buildSim(deps.newSeed(), hits);
     const renderer = deps.createRenderer(host);
     let input: InputService;
     try {
@@ -201,11 +212,13 @@ export function createRunDriver(
 
     const run: ActiveRun = {
       sim,
+      hits,
       renderer,
       input,
       loop,
       projection: createUiProjection(),
       onFrame: (nowMs) => frame(run, nowMs),
+      flashTarget: (handle) => renderer.flashHit?.(handle),
       frameToken: null,
       lastFrameMs: null,
       disposed: false,

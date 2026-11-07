@@ -1,8 +1,9 @@
 /**
- * `broodroot` — the summoner passive (`04` §7.6). The fifth MVP passive
- * (`R-10.15`). It attaches an on-damaged trigger and carries the `summon` tag;
- * the periodic-summon behaviour itself arrives with the summon path (`R-5.16`)
- * and is expressed here as data, not code.
+ * `broodroot` — the sustain/summon passive (`04` §7.6). The fifth MVP passive
+ * (`R-10.15`). It attaches an on-damaged shield trigger, which `DamageSystem`
+ * fires through `sim/progression/granted-triggers`; the shield drains over its
+ * `durationS`. It carries the `summon` tag for offer weighting only: no summon is
+ * spawned by this record.
  */
 
 import type { UpgradeDef } from "./types";
@@ -10,7 +11,7 @@ import type { UpgradeDef } from "./types";
 export const broodroot: UpgradeDef = {
   id: "broodroot" as UpgradeDef["id"],
   name: "Broodroot",
-  description: "Rooted growth answers harm with a summoned guardian.",
+  description: "Rooted growth answers harm with a brief barrier.",
   iconId: "ico_broodroot",
   category: "Passive",
   rarity: "Epic",

@@ -12,7 +12,7 @@
 
 /** `R-9.1` — an orb's base XP by enemy tier (`xpValue`). */
 export const XP_PER_TIER: Readonly<Record<string, number>> = Object.freeze({
-  basic: 3,
+  basic: 4,
   fast: 2,
   tank: 6,
   ranged: 4,
@@ -81,6 +81,9 @@ export const LEVEL_UP_GRACE_TICKS = 6;
  * and `spawn-director` already advances the elite window.
  */
 export const SURVIVAL_SCORE_PER_SECOND = 10;
+
+/** `R-9.10`/`R-19.10` — the Essence a skipped level-up or round-end choice banks. */
+export const SKIP_ESSENCE = 2;
 
 /** `R-9.10` — the base banish budget for a run. */
 export const BANISHES_BASE = 0;

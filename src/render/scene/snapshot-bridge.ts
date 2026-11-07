@@ -18,6 +18,12 @@
  * snapshot is drawn at its current transform (it pops in); a row present only in `prev` is
  * not drawn.
  *
+ * ## Animation
+ *
+ * With an {@link Animator} the bridge hands it each drawn row's interpolated pose, and the
+ * animator writes the instance matrix (idle bob, walk squash, lean, spawn pop) and scales
+ * the colour for a hit flash (`09` §10.10). Without one a row is drawn at its pose.
+ *
  * ## Allocation
  *
  * Every buffer is sized once from the cap rules and reused. {@link SnapshotBridge.update}
@@ -25,6 +31,7 @@
  */
 
 import type { RenderSnapshot } from "@/core/contracts";
+import type { Animator } from "@/render/models";
 import {
   COLOR_FLOATS,
   MATRIX_FLOATS,
@@ -34,13 +41,22 @@ import {
 import { writeTintColor } from "./palette";
 import {
   ENEMY_INSTANCE_CAPACITY,
+  PERF_TIERS,
   PLAYER_INSTANCE_CAPACITY,
   POOL_ORB_CAPACITY,
   PROJECTILE_INSTANCE_CAPACITY,
   RENDER_DISTANCE_M,
   TWO_PI,
+  lodDistanceM,
 } from "./scene-config";
-import { MESH_KIND, VISUALS, fixedLinearColor, visualIndexForMeshKind } from "./visuals";
+import type { LodPlan } from "./lod";
+import { MESH_KIND, VISUALS, visualIndexForMeshKind } from "./visuals";
+
+/** High tier, no near-enemy cap: the plan a bridge uses when none is given (`13` §9.2). */
+const DEFAULT_LOD_PLAN: LodPlan = {
+  distanceM: lodDistanceM(PERF_TIERS.high.lodBias),
+  nearCap: ENEMY_INSTANCE_CAPACITY,
+};
 
 /** Lanes per packed entity row: `[index, x, y, z, rotY, meshKind, tint]` (`02` §9.1). */
 export const ENTITY_LANES = 7;
@@ -71,6 +87,8 @@ export interface BridgeStats {
   drawn: number;
   /** Rows skipped by the distance cull (`13` §7.5). */
   culled: number;
+  /** Drawn rows that took the coarse level of their lane (`13` §7.5). */
+  coarse: number;
   /** Rows refused by a full pool (drop and count, `13` §3). */
   dropped: number;
   /** Rows beyond {@link MAX_SNAPSHOT_ROWS}, or with a non-finite transform. */
@@ -83,8 +101,15 @@ export interface BridgeStats {
 
 /** The bridge: one pool per registry kind, refilled each frame. */
 export interface SnapshotBridge {
+  /** The animation driver the bridge feeds, or `null` when rows are drawn static. */
+  readonly animator: Animator | null;
   /** One pool per entry of `VISUALS`, in registry order. */
   readonly pools: readonly InstancePool[];
+  /**
+   * One pool per entry of `VISUALS` for the coarse level, or `null` for a lane that declares
+   * none (`13` §7.5).
+   */
+  readonly farPools: readonly (InstancePool | null)[];
   /** The player's pose from the last update. */
   readonly player: Readonly<PlayerPose>;
   readonly stats: Readonly<BridgeStats>;
@@ -172,15 +197,20 @@ export function composeInstanceMatrix(
  * Build the bridge. `rowCapacity` bounds the rows read per snapshot and defaults to
  * {@link MAX_SNAPSHOT_ROWS}; pool capacities come from the registry.
  */
-export function createSnapshotBridge(rowCapacity: number = MAX_SNAPSHOT_ROWS): SnapshotBridge {
+export function createSnapshotBridge(
+  rowCapacity: number = MAX_SNAPSHOT_ROWS,
+  animator: Animator | null = null,
+  lod: LodPlan = DEFAULT_LOD_PLAN,
+): SnapshotBridge {
   const pools: InstancePool[] = [];
-  const fixedColors: (readonly [number, number, number] | null)[] = [];
+  const farPools: (InstancePool | null)[] = [];
   for (let i = 0; i < VISUALS.length; i += 1) {
     const visual = VISUALS[i]!;
     pools.push(createInstancePool(visual.capacity));
-    fixedColors.push(fixedLinearColor(visual));
+    farPools.push(visual.hasLod ? createInstancePool(visual.capacity) : null);
   }
-  const playerVisual = MESH_KIND.PLAYER;
+  const lodDistanceSq = lod.distanceM * lod.distanceM;
+  const playerVisual: number = MESH_KIND.PLAYER;
 
   let prev = createTickBlock(rowCapacity);
   let last = createTickBlock(rowCapacity);
@@ -192,54 +222,66 @@ export function createSnapshotBridge(rowCapacity: number = MAX_SNAPSHOT_ROWS): S
   const stats: BridgeStats = {
     drawn: 0,
     culled: 0,
+    coarse: 0,
     dropped: 0,
     skipped: 0,
     blended: 0,
     spawned: 0,
   };
 
-  /** Write one drawn row into the pool of `visualIndex`; returns whether a slot was free. */
+  /** Write one drawn row into `pool` (a lane's near or far pool); returns whether a slot was free. */
   function emit(
+    pool: InstancePool,
     visualIndex: number,
+    handle: number,
     x: number,
     y: number,
     z: number,
     rotY: number,
     tint: number,
   ): boolean {
-    const pool = pools[visualIndex]!;
     const slot = pool.acquire();
     if (slot < 0) return false;
-    const visual = VISUALS[visualIndex]!;
-    composeInstanceMatrix(
-      pool.matrices,
-      slot * MATRIX_FLOATS,
-      x,
-      y + visual.height * 0.5,
-      z,
-      rotY,
-      visual.halfX * 2,
-      visual.height,
-      visual.halfZ * 2,
-    );
-    const fixed = fixedColors[visualIndex]!;
     const colorBase = slot * COLOR_FLOATS;
-    if (fixed === null) {
-      writeTintColor(pool.colors, colorBase, tint);
+    writeTintColor(pool.colors, colorBase, tint);
+    if (animator !== null) {
+      animator.apply(
+        pool.matrices,
+        slot * MATRIX_FLOATS,
+        pool.colors,
+        colorBase,
+        visualIndex,
+        handle,
+        x,
+        y,
+        z,
+        rotY,
+      );
     } else {
-      pool.colors[colorBase] = fixed[0];
-      pool.colors[colorBase + 1] = fixed[1];
-      pool.colors[colorBase + 2] = fixed[2];
+      composeInstanceMatrix(
+        pool.matrices,
+        slot * MATRIX_FLOATS,
+        x,
+        y + VISUALS[visualIndex]!.liftM,
+        z,
+        rotY,
+        1,
+        1,
+        1,
+      );
     }
     return true;
   }
 
   return {
+    animator,
     pools,
+    farPools,
     player,
     stats,
 
     reset(): void {
+      animator?.reset();
       hasPrev = false;
       hasLast = false;
       prev.count = 0;
@@ -271,8 +313,13 @@ export function createSnapshotBridge(rowCapacity: number = MAX_SNAPSHOT_ROWS): S
         hasLast = true;
       }
 
-      for (let v = 0; v < pools.length; v += 1) pools[v]!.releaseAll();
+      for (let v = 0; v < pools.length; v += 1) {
+        pools[v]!.releaseAll();
+        farPools[v]?.releaseAll();
+      }
+      let nearEnemyRows = 0;
       stats.drawn = 0;
+      stats.coarse = 0;
       stats.culled = 0;
       stats.dropped = 0;
       stats.skipped = rows - count;
@@ -335,7 +382,9 @@ export function createSnapshotBridge(rowCapacity: number = MAX_SNAPSHOT_ROWS): S
           player.y = y;
           player.z = z;
           player.rotY = rotY;
-          if (emit(playerVisual, x, y, z, rotY, 0)) stats.drawn += 1;
+          const rowLane = visualIndexForMeshKind(lanes[base + 5]!);
+          const lane = VISUALS[rowLane]!.cls === "player" ? rowLane : playerVisual;
+          if (emit(pools[lane]!, lane, handle, x, y, z, rotY, 0)) stats.drawn += 1;
           else stats.dropped += 1;
           continue;
         }
@@ -343,14 +392,29 @@ export function createSnapshotBridge(rowCapacity: number = MAX_SNAPSHOT_ROWS): S
         const dx = x - cx;
         const dy = y - cy;
         const dz = z - cz;
-        if (dx * dx + dy * dy + dz * dz > maxSq) {
+        const distanceSq = dx * dx + dy * dy + dz * dz;
+        if (distanceSq > maxSq) {
           stats.culled += 1;
           continue;
         }
 
+        // LOD (`13` §7.5): a lane with a coarse level draws it beyond the tier's distance, and
+        // once the frame's near-enemy cap is spent, so the worst case stays inside the budget.
         const visualIndex = visualIndexForMeshKind(lanes[base + 5]!);
-        if (emit(visualIndex, x, y, z, rotY, lanes[base + 6]!)) stats.drawn += 1;
-        else stats.dropped += 1;
+        const farPool = farPools[visualIndex]!;
+        let pool = pools[visualIndex]!;
+        if (farPool !== null) {
+          const isEnemy = VISUALS[visualIndex]!.cls === "enemy";
+          if (distanceSq > lodDistanceSq || (isEnemy && nearEnemyRows >= lod.nearCap)) {
+            pool = farPool;
+          } else if (isEnemy) {
+            nearEnemyRows += 1;
+          }
+        }
+        if (emit(pool, visualIndex, handle, x, y, z, rotY, lanes[base + 6]!)) {
+          stats.drawn += 1;
+          if (pool === farPool) stats.coarse += 1;
+        } else stats.dropped += 1;
       }
 
       if (!playerSeen) {
@@ -360,7 +424,8 @@ export function createSnapshotBridge(rowCapacity: number = MAX_SNAPSHOT_ROWS): S
         player.y = sp.y;
         player.z = sp.z;
         player.rotY = sp.rotY;
-        if (emit(playerVisual, sp.x, sp.y, sp.z, sp.rotY, 0)) stats.drawn += 1;
+        if (emit(pools[playerVisual]!, playerVisual, playerHandle, sp.x, sp.y, sp.z, sp.rotY, 0))
+          stats.drawn += 1;
         else stats.dropped += 1;
       }
     },

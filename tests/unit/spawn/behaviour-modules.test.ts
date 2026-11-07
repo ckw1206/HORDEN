@@ -69,6 +69,7 @@ function inputWith(over: Partial<BehaviourInput>): BehaviourInput {
     attackCooldownRemainingTicks: 0,
     aggroState: "CHASE",
     neighbours: [] as readonly Neighbour[],
+    memory: 0,
     ...over,
   };
 }
@@ -251,26 +252,38 @@ describe("rush_detonate (06 §3.3, R-11.10)", () => {
   it("stays committed once the fuse has started, even if the player retreats (R-11.10)", () => {
     // R-11.10 makes the wind-up committed; a rush that re-decided when the player
     // stepped back would not be committed. This is the direction a naive
-    // "in range?" check gets wrong.
+    // "in range?" check gets wrong. The latch is the memory the intent returns,
+    // threaded into the next think the way the movement system threads it.
     const instance = instanceOf(factory, def, params);
-    instance.think(HANDLE, inputWith({ distanceToPlayer: 1.5 }));
+    const entered = instance.think(HANDLE, inputWith({ distanceToPlayer: 1.5 }));
+    expect(entered.memory, "entering the radius latches the commit").toBeDefined();
 
-    const afterRetreat = instance.think(HANDLE, inputWith({ distanceToPlayer: 9 }));
+    const afterRetreat = instance.think(
+      HANDLE,
+      inputWith({ distanceToPlayer: 9, memory: entered.memory! }),
+    );
     expect(afterRetreat.attack).not.toBeNull();
     expect(afterRetreat.stateChange).toBe("ATTACK");
     expect(afterRetreat.desiredVelocity.x).toBe(0);
   });
 
-  it("re-arms on exit so a pooled instance starts uncommitted (AGENTS.md §4 pooling)", () => {
-    // The instance is reusable: `exit` clears the per-entity commitment, so a
-    // recycled instance does not inherit the previous enemy's fuse.
+  it("R-16.5: keeps the commit latch in the hashed memory slot, not in the instance", () => {
+    // The commit decides later thinks, so it must live on the AI record the hash
+    // folds. An instance that latched it privately would stay committed here even
+    // though the memory it is handed says it is not.
     const instance = instanceOf(factory, def, params);
     instance.think(HANDLE, inputWith({ distanceToPlayer: 1.5 }));
-    instance.exit(HANDLE, "despawn");
 
-    const afterReuse = instance.think(HANDLE, inputWith({ distanceToPlayer: 9 }));
-    expect(afterReuse.attack).toBeNull();
-    expect(afterReuse.stateChange).toBe("CHASE");
+    const fresh = instance.think(HANDLE, inputWith({ distanceToPlayer: 9, memory: 0 }));
+    expect(fresh.attack).toBeNull();
+    expect(fresh.stateChange).toBe("CHASE");
+
+    // And a different instance handed the latched memory is committed: the state
+    // travels with the enemy's record, not with the module object.
+    const other = instanceOf(factory, def, params);
+    const committed = instance.think(HANDLE, inputWith({ distanceToPlayer: 1.5 })).memory!;
+    const resumed = other.think(HANDLE, inputWith({ distanceToPlayer: 9, memory: committed }));
+    expect(resumed.attack).not.toBeNull();
   });
 });
 

@@ -15,6 +15,9 @@ import { describe, expect, it } from "vitest";
 import { makeSim, type SimHarness } from "../harness/make-sim";
 import { createFixtureSpec } from "../harness/content-fixture";
 import type { InputFrame } from "@/core/input";
+import type { EnemyDefId } from "@/core/ids";
+import { aiRecordsFor } from "@/sim/ai/enemy-ai-registry";
+import { createSpawnRequestBuffer, drainSpawnRequests } from "@/sim/spawn";
 
 const SEED = 0xc1a5_51c0;
 const OTHER_SEED = 2;
@@ -53,6 +56,52 @@ function build(seed: number = SEED): SimHarness {
     difficulty: "Normal",
     answerLevelUps: true,
   });
+}
+
+/** Ticks the crowded case runs: past several full `R-11.7` think cycles. */
+const CROWD_TICKS = 240;
+/** How far sim B's pack sits from sim A's: inside `SEPARATION_RADIUS_M`. */
+const CROWD_OFFSET_M = 0.17;
+/** The pack: a grid of `CROWD_COLUMNS × CROWD_ROWS` enemies, `CROWD_SPACING_M` apart. */
+const CROWD_COLUMNS = 4;
+const CROWD_ROWS = 4;
+const CROWD_SPACING_M = 0.25;
+
+/**
+ * A sim with a dense pack of `basic_crawler`s realised at tick 0 through the
+ * production drain, offset along X by `offsetM`.
+ */
+function crowded(seed: number, offsetM: number): SimHarness {
+  const h = build(seed);
+  const requests = createSpawnRequestBuffer();
+  let n = 0;
+  for (let row = 0; row < CROWD_ROWS; row += 1) {
+    for (let column = 0; column < CROWD_COLUMNS; column += 1) {
+      requests.archetypeIds[n] = "basic_crawler" as EnemyDefId;
+      requests.xs[n] = 4 + offsetM + column * CROWD_SPACING_M;
+      requests.ys[n] = 0;
+      requests.zs[n] = row * CROWD_SPACING_M;
+      requests.costs[n] = 1;
+      requests.promotions[n] = 0;
+      requests.usedAnchor[n] = false;
+      requests.ds[n] = 1;
+      n += 1;
+    }
+  }
+  requests.count = n;
+  drainSpawnRequests(h.sim.world, requests, h.sim.spawnDrainScratch);
+  return h;
+}
+
+/** The per-tick hash trace of one crowded sim stepped alone. */
+function crowdedTrace(seed: number, offsetM: number): bigint[] {
+  const solo = crowded(seed, offsetM);
+  const hashes: bigint[] = [];
+  for (let tick = 1; tick <= CROWD_TICKS; tick += 1) {
+    solo.step(1, TAPE);
+    hashes.push(solo.hash());
+  }
+  return hashes;
 }
 
 /** The per-tick hash trace of one sim stepped alone. */
@@ -97,6 +146,34 @@ describe("determinism/interleaved-sims — sims in one process share no state (R
       expect(b.hash(), `sim B diverged from its solo run at tick ${tick}`).toBe(soloB[tick - 1]);
     }
     expect(soloA[TICKS - 1], "the two seeds produced the same run").not.toBe(soloB[TICKS - 1]);
+  });
+
+  it("R-11.7/R-11.8: keeps two crowded sims on their own solo traces, stepped alternately", () => {
+    // A dense pack makes separation (`R-11.8`) non-zero on every tick, and the
+    // `R-11.7` stagger means most enemies steer on ticks they do not think. Any
+    // neighbour set shared between enemies or sims then moves an enemy off its solo
+    // trace within a few ticks: the two packs overlap in space but differ in
+    // position, so another sim's neighbours fall inside this sim's separation radius.
+    const soloA = crowdedTrace(SEED, 0);
+    const soloB = crowdedTrace(OTHER_SEED, CROWD_OFFSET_M);
+    const a = crowded(SEED, 0);
+    const b = crowded(OTHER_SEED, CROWD_OFFSET_M);
+
+    for (let tick = 1; tick <= CROWD_TICKS; tick += 1) {
+      a.step(1, TAPE);
+      b.step(1, TAPE);
+      expect(a.hash(), `crowded sim A diverged from its solo run at tick ${tick}`).toBe(
+        soloA[tick - 1],
+      );
+      expect(b.hash(), `crowded sim B diverged from its solo run at tick ${tick}`).toBe(
+        soloB[tick - 1],
+      );
+    }
+    // Non-vacuity: the packs really are dense enough that enemies have neighbours.
+    const withNeighbours = aiRecordsFor(a.sim.world).filter(
+      (record) => record !== undefined && record.neighbours.length > 0,
+    ).length;
+    expect(withNeighbours, "no enemy in the pack found a neighbour").toBeGreaterThan(0);
   });
 
   it("moves the player in the run it exercises, so the movement path is covered", () => {

@@ -27,6 +27,8 @@ export {
   WORLD_FIELD_ORDER_COMPLETE,
   RUN_STATE_PLACEMENT,
   RUN_STATE_PLACEMENT_COMPLETE,
+  ROUND_STATE_PLACEMENT,
+  ROUND_STATE_PLACEMENT_COMPLETE,
   hashedFieldsFor,
   hashedRowFieldsFor,
   foldFieldNamesFor,
@@ -37,10 +39,12 @@ export {
   type HashedRunProgressionField,
   type HashedAbilitySlotsField,
   type HashedRunStateField,
+  type HashedRoundStateField,
   type ClassifiedWorldField,
   type ClassifiedRunProgressionField,
   type ClassifiedAbilitySlotsField,
   type ClassifiedRunStateField,
+  type ClassifiedRoundStateField,
   type RunProgressionFoldField,
   type RunProgressionFieldPlacement,
   type AbilitySlotsFieldPlacement,
@@ -52,8 +56,16 @@ export {
 export {
   ABILITY_INSTANCE_FOLD,
   APPLIED_COUNT_FOLD,
+  ATTACK_REQUEST_FOLD,
+  BEHAVIOUR_INTENT_FOLD,
+  ENEMY_AI_RECORD_FOLD,
+  ENEMY_AI_TABLE_FOLD,
+  NEIGHBOUR_FOLD,
   ORB_FOLD,
+  SPAWN_REQUEST_BUFFER_FOLD,
   STAT_MODIFIER_FOLD,
+  UNSTICK_STATE_FOLD,
+  VEC3_FOLD,
 } from "./record-folds";
 export { defineRecordFold, foldRecordFields, recordFoldFor } from "./record-fold";
 export type { RecordFieldFold, RecordFold } from "./record-fold";

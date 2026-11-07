@@ -16,11 +16,17 @@ export function RunUiRoot(props: {
   readonly store: RunUiStore;
   readonly bridge: RunUiBridge;
   readonly resolveCopy?: UpgradeCopyResolver;
+  /** Turns the banner animation off (`08` §12.3); the media query covers the OS setting. */
+  readonly reduceMotion?: boolean;
 }) {
   return (
     <RunUiProvider store={props.store} bridge={props.bridge}>
       <style>{RUN_UI_CSS}</style>
-      <div className="hz-root" data-testid="run-ui">
+      <div
+        className="hz-root"
+        data-testid="run-ui"
+        data-reduce-motion={props.reduceMotion === true ? "true" : "false"}
+      >
         <ConnectedHud />
         <ConnectedLevelUp
           {...(props.resolveCopy === undefined ? {} : { resolveCopy: props.resolveCopy })}
@@ -35,6 +41,8 @@ export function RunUiRoot(props: {
 export interface MountRunUiOptions {
   /** Override how an offered upgrade id resolves to card copy. Defaults to the shipped content. */
   readonly resolveCopy?: UpgradeCopyResolver;
+  /** The persisted reduce-motion setting (`08` §12.3). */
+  readonly reduceMotion?: boolean;
 }
 
 /** A mounted run UI. */
@@ -62,6 +70,7 @@ export function mountRunUi(
       store={store}
       bridge={bridge}
       {...(options.resolveCopy === undefined ? {} : { resolveCopy: options.resolveCopy })}
+      {...(options.reduceMotion === undefined ? {} : { reduceMotion: options.reduceMotion })}
     />,
   );
   return {

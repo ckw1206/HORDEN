@@ -1,11 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createSim, stepSimulation, type SimDeps } from "@/sim";
 import {
-  STREAM_CHOICE,
-  STREAM_COMBAT,
-  STREAM_COSMETIC,
-  STREAM_LOOT,
-  STREAM_SIM,
+  RNG_STREAM_NAMES,
   type Rng,
   type RngFactory,
   type RngStreamName,
@@ -41,17 +37,11 @@ function stream(seed: number): Rng {
   };
 }
 
-/** A stub `RngFactory` building five independent named streams from the seed. */
+/** A stub `RngFactory` building one independent stream per R-16.1 name from the seed. */
 function rngFactory(): RngFactory {
   return {
     create(runSeed: number): RngStreams {
-      const names: readonly RngStreamName[] = [
-        STREAM_SIM,
-        STREAM_COMBAT,
-        STREAM_LOOT,
-        STREAM_CHOICE,
-        STREAM_COSMETIC,
-      ];
+      const names: readonly RngStreamName[] = RNG_STREAM_NAMES;
       const streams = {} as Record<RngStreamName, Rng>;
       names.forEach((name, i) => {
         streams[name] = stream(runSeed + i + 1);

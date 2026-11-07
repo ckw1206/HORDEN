@@ -19,10 +19,15 @@
  *    inside each store, hashing **only** fields declared `=hashed`;
  * 2b. `world.budget.budget` — the spawn accumulator (`R-11.12`), world state
  *    feeding the next tick's spawn cadence, so it folds immediately after the
- *    store block (`WORLD_FIELD_PLACEMENT.budget.step === "after-stores"`);
+ *    store block (`WORLD_FIELD_PLACEMENT.budget.step === "after-stores"`); then
+ *    `world.spawnRequests`, the funded requests the drain realises next tick, and
+ *    `world.enemyAi`, the per-enemy AI records in ascending slot order — both
+ *    per-tick-carried state that is not a `02` §4.4 store, at the same step;
  * 3. the run state: the session phase enum (`R-1.14`) followed by `runTimeS`
  *    (`R-1.15`), `outcome` (`R-1.11`) and `regionIndex` (`R-13`) — the four
- *    `run` paths the manifest declares at `"step3-run"`;
+ *    `run` paths the manifest declares at `"step3-run"`, then the stage machine
+ *    and the round state (`world.round`, `R-19.3`, `02` §7.4 step 3c), which fold
+ *    at the same step in that order;
  * 4. the run's progression (`world.progression`, `02` §7.4 step 4): the player
  *    level (`R-9.6`), the banked XP (`R-9.7`), the `R-10.11` per-run
  *    applied-count map, the `R-10.7`/`R-16.4` modifier list and its next-id, the
@@ -32,9 +37,9 @@
  * 4b. the run's ability slot arrays (`world.slots`, `04` §12), folded at the
  *    step-4 tail: `04` §12 groups the slot arrays with the applied-count map;
  *    every `AbilitySlots` field is folded, driven by `ABILITY_SLOTS_PLACEMENT`;
- * 5. the four gameplay RNG stream states (`STREAM_SIM`, `STREAM_COMBAT`,
- *    `STREAM_LOOT`, `STREAM_CHOICE`, indices 0–3). `STREAM_COSMETIC` (index 4)
- *    is excluded (`R-16.1`).
+ * 5. the five gameplay RNG stream states (`STREAM_SIM`, `STREAM_COMBAT`,
+ *    `STREAM_LOOT`, `STREAM_CHOICE`, `STREAM_EVENT`: indices 0–3 and 5).
+ *    `STREAM_COSMETIC` (index 4) is excluded (`R-16.1`).
  *
  * The content version is folded in as the *seed* first, per `R-16.8`, so a
  * content change invalidates old replay hashes deliberately rather than

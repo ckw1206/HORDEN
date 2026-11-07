@@ -19,6 +19,18 @@ export const MESH_KIND = {
   PLAYER: 4,
   XP_ORB: 5,
   HEAL_GLOBE: 6,
+  // Lanes 7-16 give each P1.5 model its own lane (`16` §12.1); appended, never
+  // renumbered, so lanes 0-6 keep their meaning.
+  ENEMY_FAST: 7,
+  ENEMY_TANK: 8,
+  ENEMY_RANGED: 9,
+  ENEMY_EXPLOSIVE: 10,
+  ENEMY_TREASURE: 11,
+  ELITE_STORMSHELL: 12,
+  BOSS_FINAL: 13,
+  PLAYER_AQUAFIN: 14,
+  PLAYER_THORNBACK: 15,
+  PROJECTILE_HOSTILE: 16,
 } as const;
 
 /** One defined mesh-kind lane value. */

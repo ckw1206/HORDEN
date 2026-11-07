@@ -43,13 +43,14 @@ describe("behaviour registry (R-11.3, R-18.16)", () => {
   });
 
   it("does not register a module no MVP archetype consumes (AGENTS.md §5)", () => {
-    // The four ids 06 §3.2 sketches beyond the MVP set are not declared at all.
+    // The ids 06 §3.2 sketches beyond the shipped set are not declared at all.
     // Declaring a module nobody consumes is placeholder scaffolding; this asserts
-    // the vocabulary is exactly R-11.3's four modules.
+    // the vocabulary is R-11.3's four modules plus `flee_low_hp`, which the
+    // event-tier `treasure_imp` (R-19.7) consumes.
     expect([...ENEMY_BEHAVIOUR_IDS].sort()).toEqual(
-      ["kite_ranged", "pattern_scripted", "pursue_melee", "rush_detonate"].sort(),
+      ["flee_low_hp", "kite_ranged", "pattern_scripted", "pursue_melee", "rush_detonate"].sort(),
     );
-    for (const absent of ["charge", "strafe", "flee_low_hp", "summoner"]) {
+    for (const absent of ["charge", "strafe", "summoner"]) {
       expect(BEHAVIOUR_IDS_INCLUDES(absent as EnemyBehaviourId)).toBe(false);
       expect(BEHAVIOURS.has(absent as EnemyBehaviourId)).toBe(false);
     }
@@ -126,20 +127,24 @@ describe("catalogue behaviour references (R-18.16)", () => {
 });
 
 describe("the enemy catalogue (R-11.1, 06 §2.3)", () => {
-  it("holds exactly the five MVP basic archetypes (R-11.1)", () => {
-    expect(ENEMY_DEFS).toHaveLength(5);
-    expect(ENEMY_DEFS.map((d) => d.id).sort()).toEqual(
+  it("holds exactly the five MVP basic archetypes (R-11.1) plus the R-19.7 event record", () => {
+    expect(ENEMY_DEFS).toHaveLength(6);
+    expect(
+      ENEMY_DEFS.filter((d) => d.spawn.directorEligible)
+        .map((d) => d.id)
+        .sort(),
+    ).toEqual(
       ["basic_crawler", "explosive_bloom", "fast_skitter", "ranged_spitter", "tank_bulwark"].sort(),
     );
   });
 
   it("gives every record the displayName 06 §2.3 names", () => {
     const byId = enemyDefsById();
-    expect(byId.get("basic_crawler")?.displayName).toBe("Groveller");
-    expect(byId.get("fast_skitter")?.displayName).toBe("Skitterling");
-    expect(byId.get("tank_bulwark")?.displayName).toBe("Stonehusk");
-    expect(byId.get("ranged_spitter")?.displayName).toBe("Mire Spitter");
-    expect(byId.get("explosive_bloom")?.displayName).toBe("Cinderpod");
+    expect(byId.get("basic_crawler")?.displayName).toBe("Gloomimp");
+    expect(byId.get("fast_skitter")?.displayName).toBe("Flitfiend");
+    expect(byId.get("tank_bulwark")?.displayName).toBe("Obsidian Brute");
+    expect(byId.get("ranged_spitter")?.displayName).toBe("Bogcaster");
+    expect(byId.get("explosive_bloom")?.displayName).toBe("Blastling");
   });
 
   it("keys the catalogue by id, independent of array order (AGENTS.md §4)", () => {

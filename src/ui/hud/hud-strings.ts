@@ -3,8 +3,14 @@ export const HUD_STRINGS = {
   health: "Health",
   shield: "Shield",
   level: "Level",
+  /** H6 ability bar: the list's label, an empty socket's label and the slot's level prefix. */
+  abilities: "Abilities",
+  emptySlot: "Empty ability slot",
+  levelShort: "Lv",
   xp: "XP",
   /** H2 at the level cap: "full + MAX" (`08` §6.2). */
   xpMax: "MAX",
   time: "Time",
+  /** The round indicator label; the index follows it (`R-19.1`). */
+  round: "Round",
 } as const;

@@ -57,7 +57,6 @@ const KNOWN_UNCOVERED: Readonly<Record<string, string>> = {
     "not implemented: nothing latches or consumes `pressed` bits; the loop hands one frame to every tick",
   "R-18.5":
     "not implemented: no heal scheduling or tick ordering (only R-7.10's dead-target discard)",
-  "R-18.7": "implemented in level-up-system; existing tests cite it outside their titles",
   "R-18.11": "enforced through R-8.11's phase lock; no test names R-18.11",
   "R-18.12": "no source cites it; implementation unverified",
   "R-18.13": "no source cites it; implementation unverified",

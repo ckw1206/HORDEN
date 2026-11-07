@@ -18,6 +18,7 @@ import {
 } from "@/content/balance";
 import { createFixtureSpec } from "../../harness/content-fixture";
 import { createFixedClock } from "../../harness/clock-fixture";
+import { answerOpenLevelUp } from "../../harness/level-up-responder";
 
 /**
  * `budget-wiring` — the end-to-end proof that the `R-11.12` spawn director is
@@ -118,8 +119,8 @@ describe("R-11.12 the spawn director runs in a live fixed-timestep tick", () => 
     // spawn drain and the `R-1.8` gate starter), `RunTerminationSystem@1500` (the
     // run's terminal `RUN_RESULTS` transition) and `EnemyAttackSystem@210` (the
     // production caller of `tryBeginAttack`/`resolveMeleeAttack`, which opens
-    // `R-7.8`'s failure path) are among the 20.
-    expect(orders.length).toBe(20);
+    // `R-7.8`'s failure path) are among the 21 (`RoundSystem@1375`, R-19.2, is the newest).
+    expect(orders.length).toBe(21);
     // Pairwise, so no indexed read is needed (`noUncheckedIndexedAccess` is on).
     const ascending = orders.every((order, i) => i === 0 || order > (orders[i - 1] ?? order));
     expect(ascending, `orders must strictly ascend: ${orders.join(", ")}`).toBe(true);
@@ -198,8 +199,8 @@ describe("R-11.12 the spawn director runs in a live fixed-timestep tick", () => 
       seq: 0,
     };
 
-    for (let i = 0; i < 40 && !sawRequest; i += 1) {
-      stepSimulation(sim, 60, input);
+    for (let i = 0; i < 2400 && !sawRequest; i += 1) {
+      stepSimulation(sim, 1, input);
       const req = sim.spawnScratch.requests;
       if (req.count > 0) {
         sawRequest = true;
@@ -340,7 +341,13 @@ describe("R-11.13 the clamp bound holds in a live tick (R-11.14 is NOT exercised
     // still earn the clamp by saturating the cap itself.
     const player = playerHandleOf(sim.world);
     if (player !== undefined) setInvulnerable(healthStoreFor(sim.world).recordFor(player), 1e12);
-    step(sim, 60 * 400); // 400 s — past the ramp, so the cap is reached
+    // Round-event shard orbs (R-19.7) level the player up; an unanswered level-up
+    // freezes the spawn director (R-14.3), so each tick's open screen is skipped (R-9.10).
+    for (let t = 0; t < 60 * 400; t += 1) {
+      // 400 s — past the ramp, so the cap is reached
+      step(sim, 1);
+      answerOpenLevelUp(sim);
+    }
 
     const state = sim.world.budget;
     // The concurrency cap is not the drop path; the pool guard
@@ -486,7 +493,18 @@ describe("the wiring is a real registration, not a duplicate state", () => {
     // time is one wave, so the live tick and the constant agree.
     expect(WAVE_DURATION_S).toBe(30);
     const sim = liveSim();
-    step(sim, 60 * WAVE_DURATION_S);
+    // Fixture condition: with real enemy velocity (R-11.8) and difficulty stat
+    // scaling (R-11.6) the idle player dies at run time 11.42 s, and the run
+    // clock stops in RUN_RESULTS (R-14.3). The clock, not survival, is the
+    // subject, so R-7.5 invulnerability keeps the run live. The run also levels
+    // up inside the wave (R-9.7), and the clock stops while a level-up is open,
+    // so each tick's open screen is skipped (R-9.10).
+    const player = playerHandleOf(sim.world);
+    if (player !== undefined) setInvulnerable(healthStoreFor(sim.world).recordFor(player), 1e12);
+    for (let t = 0; t < 60 * WAVE_DURATION_S; t += 1) {
+      step(sim, 1);
+      answerOpenLevelUp(sim);
+    }
     // At exactly one wave period the clock has either just completed the wave or
     // is at its boundary; either way the run time must be one wave long.
     expect(sim.world.run.runTimeS).toBeCloseTo(WAVE_DURATION_S, 9);

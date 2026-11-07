@@ -62,7 +62,12 @@ import { NULL_HANDLE } from "@/core/ecs";
 import type { Sim } from "../bootstrap";
 import type { Projectile } from "../combat";
 import type { OrbState } from "../progression";
-import { LANE_FOR_ORB, LANE_FOR_PROJECTILE, laneForEntity } from "./mesh-kind-lanes";
+import {
+  LANE_FOR_HEAL_GLOBE,
+  LANE_FOR_ORB,
+  LANE_FOR_PROJECTILE,
+  laneForEntity,
+} from "./mesh-kind-lanes";
 
 /** The packed lanes of one `entities` row (`02` §9.1). */
 const LANES_PER_ENTITY = 7;
@@ -197,6 +202,8 @@ interface Scout {
   count: number;
   stores: ReadonlyMap<string, unknown> | undefined;
   renderRef: RenderRefReadStore | undefined;
+  /** The run's ability slots, whose ultimate names the player's creature lane. */
+  slots: Sim["world"]["slots"] | undefined;
   handles: HandlesReadStore | undefined;
   readonly onTransformRow: (index: number, row: TransformRow) => void;
   readonly onProjectile: (projectile: Projectile, slotIndex: number) => void;
@@ -232,6 +239,7 @@ export function publishRenderSnapshot(sim: Sim, alpha: number): RenderSnapshot {
 
   const scout = scoutFor(sim);
   scout.stores = world.stores.byName;
+  scout.slots = world.slots;
   scout.renderRef = world.stores.byName.get("RenderReference") as RenderRefReadStore | undefined;
   scout.handles = handles;
   const count = collectRows(world, transform, scout);
@@ -417,12 +425,15 @@ function scoutFor(sim: Sim): Scout {
       count: 0,
       stores: undefined,
       renderRef: undefined,
+      slots: undefined,
       handles: undefined,
       onTransformRow: (index, row) => {
         const ref = made.renderRef?.get?.(index);
         const kind =
           ref?.meshKind ??
-          (made.stores === undefined ? LANE_FOR_PROJECTILE : laneForEntity(made.stores, index));
+          (made.stores === undefined
+            ? LANE_FOR_PROJECTILE
+            : laneForEntity(made.stores, index, made.slots));
         const slot = nextRow(made);
         slot.slot = index;
         slot.handle = handleAt(made.handles, index);
@@ -452,7 +463,7 @@ function scoutFor(sim: Sim): Scout {
         slot.y = orb.y;
         slot.z = orb.z;
         slot.rotY = 0;
-        slot.meshKind = LANE_FOR_ORB;
+        slot.meshKind = (orb.healAmount ?? 0) > 0 ? LANE_FOR_HEAL_GLOBE : LANE_FOR_ORB;
         slot.tint = 0;
       },
     };
@@ -531,7 +542,7 @@ function collectRows(
     row.y = run?.playerY ?? 0;
     row.z = run?.playerZ ?? 0;
     row.rotY = (world.input as { readonly aimYaw: number } | undefined)?.aimYaw ?? 0;
-    row.meshKind = ref?.meshKind ?? laneForEntity(stores, PLAYER_SLOT_INDEX);
+    row.meshKind = ref?.meshKind ?? laneForEntity(stores, PLAYER_SLOT_INDEX, scout.slots);
     row.tint = ref?.tint ?? 0;
   }
 

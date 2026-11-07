@@ -46,7 +46,6 @@
 - **Decision:** Plans, evidence write-ups, review registers, handoffs and open-question ledgers are not kept in the tree. History is read with `git show <rev>:<path>`. Still-open items live in `docs/STATUS.md`; `Q-n` identifiers cited in design docs and source comments stay permanent: open ones are listed in `docs/STATUS.md`; resolved ones live in git history (`dev` before 2026-11-07), and code states the resolved fact directly.
 - **Why:** The design set describes the current contract; history belongs in version control.
 
-
 ## D-17 — Survival reads region index 0 as region 1 for the R-9.1 XP multiplier (provisional)
 
 - **Date:** 2026-11-07.
@@ -97,3 +96,321 @@
 - **Provisional: `RunResultSummary` is a subset of `RunResult`.** `RunResult` is a `sim` type (`05` §6), so `ui` cannot name it. The smallest reversible option is a `core` view-model whose fields carry the same names and types as `RunResult`'s, limited to what the minimal results screen needs (`mode`, `outcome`, `runTimeS`, `playerLevel`, `totalKills`, `essenceEarned`). A `RunResult` is assignable to it with no mapping, and `app/run`, the one layer that imports both, holds the assignment. The alternative is moving `RunResult` itself into `core` and re-exporting it from `sim`, which needs edits under `src/sim/`. The owner is to choose; the subset can grow by adding same-named fields.
 - **Not added to the projection.** `08` Deferred item 11 names fields `UiProjection` lacks (build summary, run counters, status set) and says no implementer may invent them. None was added; the UI reduces events for them as `08` §6.2 and §8.1 already specify.
 - **Reversal:** a `02` §9.2 amendment moving a field into `UiProjection`, or the `RunResult` hoist above.
+
+## D-30 — Art direction: an original bright anime-inspired fantasy-MMO look, described in generic terms (provisional)
+
+- **Date:** 2026-11-07.
+- **Status:** owner request; the owner accepts the result by capture (`15` §11.5, P1.5 row). The style is a design call the owner delegated to the coordinator.
+- **Decision:** `09` §10 gains §10.7–§10.12: chibi proportions (head at least `PRES_CHIBI_HEAD_FRAC` of height), cel shading with a `PRES_TOON_BANDS`-band nearest-filtered ramp, dark ink outlines by inverted hull, a saturated pastel palette as named tokens (§10.8), a soft rim light, a gradient sky dome and grassy fields. The three creatures are cute familiars; every enemy, elite and boss is a demon. Display names changed (ids did not): `basic_crawler` Gloomimp, `fast_skitter` Flitfiend, `tank_bulwark` Obsidian Brute, `ranged_spitter` Bogcaster, `explosive_bloom` Blastling, `elite_alpha` Gloomlord, `elite_stormshell` Thunderhorn, `guardian_rootbeast` Briar Duke, `finalboss_rootheart` Heartroot Archfiend, plus the new Gilded Imp.
+- **IP rule:** the style is described only by its properties. No existing work, studio, franchise or title is named in the repository, its docs or its commits, and no shape, name or palette is copied (`AGENTS.md` §5; `09` §10.6).
+- **Why:** the owner asked for an anime fantasy-MMO style; the init brief's §13.1 "stylized 3D fantasy" is the checklist it meets. Readability still outranks beauty (`09` §10.4): the ink line carries value contrast, and the demon hues avoid the reserved `warning` band.
+- **Reversal:** a new §10.7 palette and recipes; no sim change.
+
+## D-31 — Models are procedural, built in code from three.js primitives; no assets, no new dependency
+
+- **Date:** 2026-11-07.
+- **Decision:** each roster entry (`16` §12) is a `ModelRecipe`: a list of primitive parts merged into one geometry with vertex colours (`09` §11.11), drawn as one body `InstancedMesh` plus one outline `InstancedMesh` per mesh-kind. Animation is procedural and render-only: idle bob, walk squash and stretch, lean, hit flash, spawn pop (`09` §10.10). The merge helpers come from `three/examples/jsm/utils/BufferGeometryUtils.js`, which ships inside the pinned `three` 0.186.1 (D-18), so no dependency is added or re-pinned. A GLB replaces any recipe through the swap contract (`16` §6) with no code change.
+- **Why:** the owner wants real models now, and there are no external assets. One geometry per kind keeps instancing (`13` §7.4). Rigid merged geometry cannot animate limbs, so the motion is whole-body, which the chibi look suits.
+- **Research (`AGENTS.md` §10):** verified against the installed package source of `three` 0.186.1: `MeshToonMaterial.gradientMap` must be nearest-filtered in `NoColorSpace` (`src/materials/MeshToonMaterial.js`), `InstancedMesh.instanceColor` exists (`src/objects/InstancedMesh.js`), `BackSide` is exported (`src/constants.js`); and at tag r186 https://raw.githubusercontent.com/mrdoob/three.js/r186/examples/jsm/utils/BufferGeometryUtils.js exports `mergeGeometries` and `toCreasedNormals`.
+- **Unverified (named risk):** whether an `instanceColor` above 1.0 reads as a hit flash on a toon material. The renderer task proves it by capture and falls back to a white-mix uniform.
+- **Reversal:** none needed to add GLBs; replacing the toon material is a render-only change.
+
+## D-32 — Owner scope override for the P1.5 items
+
+- **Date:** 2026-11-07.
+- **Decision:** the owner asked for models, an art style, per-round escalation, per-round random events and a round-end choice, and explicitly left the design calls to the coordinator. That instruction overrides the init brief's scope ceiling (`AGENTS.md` §5, §1) for these five items **only**: the round events, the round-end choice and the escalation levers are designed in (`01` §19, R-11.22–R-11.24), and the charter lists them as an owner requirement. Nothing else is licensed: no audio, no new creatures or abilities, no events beyond the four of `R-19.7`.
+- **Rules changed under this override:** `RNG_STREAM_COUNT` 5 → 6 (`R-16.1`), the `R-16.5` hash fold gains the round state and the sixth stream, `R-11.5` gains the round factor, `R-11.16`, `R-11.17` and `R-9.1` gain a modifier each. Boss scaling (`R-12.11`) is unchanged.
+- **Reversal:** the owner narrowing the scope; the added rules are removed whole.
+
+## D-33 — The round loop: a round is a wave; events, escalation and the round-end choice (provisional)
+
+- **Date:** 2026-11-07.
+- **Status:** the owner confirmed the defaults below on 2026-11-07 (Q-18, Q-19, Q-20 are answered and closed). Two items stay open: the numeric defaults are untuned and to be retuned from play (Q-21), and the boss-HP question in `docs/STATUS.md` is untouched by this change (Q-22).
+- **Decision:**
+  - A **round** is a wave of a wave region (Classic rounds 1–10) or a `WAVE_DURATION_S` span of Survival (`R-19.1`). Region 3 and gate encounters have none.
+  - **Escalation** is three data levers, none a second formula: a wave term in `D` (`R-11.22`, equal to the old region step across a region, and 1.0 outside waves so boss scaling is unchanged), an unlock round per archetype (`R-11.23`), and a round burst into the spawn accumulator (`R-11.24`).
+  - **Events:** one seeded draw per round from a weighted registry (`R-19.5`), on a new stream `STREAM_EVENT` at index 5 appended after the cosmetic stream, so the indices and seeds of streams 0–4 do not change (`R-16.1`). The registry is data plus effect keys (`R-19.8`); four events ship (`R-19.7`).
+  - **Round-end choice:** the R-9.9 generator with a `round` source and a positional composition (a power, an attribute, either), drawn from `STREAM_CHOICE`, in session `LEVEL_UP`, queued behind XP level-ups, granting no level (`R-19.9`, `R-19.10`, `04` §8.5, `05` §3.7).
+- **Smallest-reversible choices made where the design was silent:** the round-end choice keeps the R-1.10 forced choice as well (Q-18); it is offered every round (Q-19); Survival gets the loop and no round term in its `D` (Q-20); the numeric defaults of `R-11.22`–`R-11.24` and `R-19.7` are untuned (Q-21); the boss HP question already open in `docs/STATUS.md` is untouched by this change (Q-22).
+- **Consequences:** every pinned replay hash changes (the sixth stream is folded, content changes, `R-16.8`); the P1.5 integration task re-records the fixtures once (`15` §12, T9).
+- **Why:** the owner asked for more demons and a random event each round and a pick between rounds. Folding the escalation into `D` and the choice into the existing level-up machinery reuses what is built and tested rather than adding parallel mechanisms.
+
+## D-34 — Enemies carry velocity across ticks through a built `Velocity` store
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** the `Velocity` store (`02` §4.4, `(vx, vy, vz, grounded)`) is built, hashed (`02` §7.4.1: all four columns) and released with its entity slot. `sim/ai/enemy-movement-system` reads last tick's `vx`/`vz`, integrates toward `normalize(desired + separation + avoidance) × moveSpeed` by at most `ENEMY_ACCEL_MPSS × dt` (`R-11.8`), and writes the result back; the spawn drain creates each enemy's row at rest. The `06` §4.5 unstick nudge moves the position but is not carried.
+- **Why:** the store had no writer, so every tick integrated from zero and every enemy moved at `ENEMY_ACCEL_MPSS × dt` (about 0.4 m/s) whatever its archetype. With the velocity carried, an enemy reaches its archetype speed after `moveSpeed ÷ (ENEMY_ACCEL_MPSS × dt)` ticks and never exceeds it, and the Gilded Imp flees at its own speed.
+- **Consequences:** `Velocity` moves from `owed` to `built` in `STORE_STATUS`; every pinned replay hash and every seed-measured enemy position changes (T9 re-records). The player's carried velocity stays on `RunProgression.playerVelX/Z`.
+- **Reversal:** remove the store and the write; enemies return to the zero-carry behaviour.
+
+## D-35 — Elites are realised by the spawn drain from `EliteDef` records; the elite rides in the `archetypeId` column
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** the drain consumes `requests.promotions`. A random promotion (`R-11.18`) realises the drawn base archetype as `elite_alpha` when that base is `elitePromotable` (`06` §2.1); the director rolls the chance without consulting the flag, so the gate lives in the drain. A guaranteed elite-wave request (`R-1.7`, `R-11.20`) names the elite itself and composes onto `EliteDef.baseArchetypeId` (new field: `basic_crawler` for `elite_alpha`, `tank_bulwark` for `elite_stormshell`, whose behaviour is `pursue_melee` per `06` §2.3). Elites stay `EliteDef` records (`11` §5.7 forbids elite tiers on `EnemyDef`). Health and damage are the base archetype's × `statMultiplier` with speed ×1.0 (`R-11.18`), or the absolute `baseStatOverride` values for the fixed elite (`R-11.20`).
+- **How the elite is visible:** the `Enemy` row keeps its four hashed columns. `archetypeId` becomes a mixed-radix code, `base + N × (eliteIndex + 1)` with `N = ENEMY_DEFS.length` and `eliteIndex` an index into `ELITE_DEFS` (`sim/combat/elite-codes`); a plain archetype's code is unchanged. `tier` carries the elite tier code. The snapshot lane reads the elite id (`elite_alpha`, `elite_stormshell`), the reward step takes the elite tier and the base archetype's drops, and the attack step uses the elite's damage.
+- **Why:** the smallest reversible choice: no new column in a shared hashed schema, no elite fields on `EnemyDef`, no change to existing consumers of a plain code.
+- **Not done, named:** the `06` §6.2 modifier is not applied (`R-11.3`): the content has no `EliteModifierDef` records, only pool ids. The `R-11.6` `D` scale is not applied to elites because the drain applies none to any enemy. `poise = 1` and elite Freeze immunity (`R-11.18`) are record fields with no reader on the enemy path yet. `02` §4.4/§7.4.1 should note the `archetypeId` encoding; it was not amended here because that file is outside this change's write scope.
+- **Superseded in part by D-36 to D-38:** the "Not done, named" paragraph above is stale for four of its items. The `R-11.6` `D` scale is applied (D-36), the elite modifier is applied (D-37; `mod_summoner` still waits on numbers), and `poise` and the elite Freeze-Immunity window have readers (D-38). Only the `02` §4.4/§7.4.1 note on the `archetypeId` encoding remains open.
+- **Consequences:** elite spawns change the hash of any run that promotes one (T9 re-records).
+- **Reversal:** drop the drain's promotion handling and the code module; elites return to never spawning.
+
+## D-36 — `R-11.6` stat scaling is applied by the spawn drain, with the `D` the request was funded under
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** every spawn request carries the `R-11.5` difficulty scalar `D` (`R-11.22`'s round factor included) that the director computed when it made the request (`SpawnRequestBuffer.ds`). The drain, which runs a tick later, realises the enemy with `maxHealth × (1 + 0.6 (D - 1))`, per-hit damage `× (1 + 0.35 (D - 1))` and move speed `× (1 + 0.05 (D - 1))` capped at `ENEMY_SPEED_CAP_MPS` (`R-11.6`). An elite's health is its `statMultiplier` base (or `baseStatOverride`) and then the same scale (`R-11.18`, `R-11.20`). The scaled damage is stored on the enemy's AI record and read by the attack system; the scaled health is the hashed `Health.maxHealth`. Survival has no round factor because `roundWaveOf` returns `0` for it (`R-11.22`). An event enemy (the fleeing imp) is not funded by the director and carries `D = 1`.
+- **Bosses:** unchanged. `R-12.11` keeps its own path, and the rulebook has no `BOSS_DAMAGE_SCALE_COEF`, so nothing was added for boss damage.
+- **Why:** the drain applied no `D` to any enemy, so difficulty changed spawn counts but never enemy strength. Stamping `D` on the request keeps the drain free of the world's difficulty inputs and uses the value that funded the spawn.
+- **Consequences:** enemies are stronger and faster as `D` rises; seed-measured tests and replay hashes change (T9 re-records). The AI record's `damage` is not folded into the state hash (like its `moveSpeed`); the hashed `maxHealth` and the stream positions reflect the same inputs.
+- **Reversal:** drop the `ds` column and the three multipliers in the drain.
+- **Correction (2026-11-07, decided by coordinator under owner delegation 2026-11-07):** the Gilded Imp was the one exception: `spawn_fleeing_enemy` stamped `ds = 1`. `R-19.7` says the imp is "scaled by D like any non-boss (R-11.6)" and the rulebook wins, so the effect now stamps the same `D` the director computes this tick (`R-11.5`, through `difficulty()` and `DIFFICULTY_SETTING_DEFAULT`). It still costs no budget. See D-51.
+
+## D-37 — Elite modifiers: three ship, one is drawn per elite at realisation, the rest wait on numbers
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** `EliteModifierDef` records (`06` §6.2) live in `src/content/enemies/elites/modifiers/`, one file per modifier plus a registry in ascending id order, validated at load. `mod_volatile` (on death, a Fire burst of `damageFrac` × the elite's damage within `radiusM` of the elite, damaging the player if inside), `mod_warded` (`armorDRAdd` added to the elite's `R-6.4` DR) and `mod_frenzied` (`moveSpeedPct`, and `attackIntervalPct` with `R-11.6`'s interval floor) ship. The drain draws exactly one modifier per elite from `STREAM_SIM` as `floor(nextFloat() × poolLength)` over the pool in ascending registry order (`R-11.3`, `R-16.4`). The modifier index rides in the `Enemy.archetypeId` code (`02` §4.4 note), so it is hashed and costs no column.
+- **Gap, not invented:** `mod_summoner` has no numbers in `06` §6.2 (no add archetype, count, interval or cap for an elite) and the `summoner` module is not built, so it is not shipped. The elite records' pools list the three shipped ids. Adding it needs a rulebook value set first.
+- **Armor wiring:** `warded` needs enemies' `R-6.4` damage reduction to be read at all, and nothing read an enemy's `armorDR`. `DamageSystem` now sets `defenderDR` for every enemy target from its archetype `armorDR` plus any modifier add. This also activates `tank_bulwark`'s and `elite_stormshell`'s existing `armorDR`; their `resistances` stay unread.
+- **Consequences:** an elite consumes one more `STREAM_SIM` draw at realisation; elite codes, enemy armor and elite behaviour change hashes (T9 re-records).
+- **Reversal:** drop the modifier digit from the code and the drain's draw; remove the three records.
+
+## D-38 — `poise` gates hit-stagger and an elite has its own Freeze-Immunity window
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** `DamageSystem` staggers an enemy through `applyHitStagger` when an ability hit lands (`R-11.11`), and `poise >= 1` ignores it, so elites (`R-11.18`) and tanks are unshakeable. A status tick (no ability) does not stagger. A container created for an elite carries `freezeImmunityTicks` from the elite's `freezeImmunityS` (`FREEZE_IMMUNITY_ELITE_S`, `R-11.18`), so the `R-8.6` immunity flag after a Freeze expires lasts that long instead of `FREEZE_IMMUNITY_S`, and a Freeze inside it becomes Slow. This is the rule's wording ("elites use modified values"): an elite can still be frozen once, it is not Freeze-immune outright.
+- **Assumptions, the smallest reversible choices where the rules are silent:** `R-11.11` says "melee and large hits" stagger and "scaled by `poise`" but gives no hit-size threshold and no scaling formula, so every ability hit that deals damage staggers and `poise` acts as the `>= 1` threshold only. There is no knockback in the simulation, so `poise` has no knockback effect to reduce; the `R-11.11` stagger is the poise rule.
+- **Consequences:** basic enemies under sustained fire are held in stagger; seed-measured tests change (T9 re-records). The owner may want a hit-size threshold; that is a rulebook value to add.
+- **Superseded in part by D-39:** the "no hit-size threshold" assumption above no longer holds. `R-11.11` now carries `STAGGER_MIN_HIT_FRAC`, and a hit staggers only at or above it.
+- **Reversal:** remove the stagger call in `DamageSystem` and the container assignment in the drain.
+
+## D-39 — A hit staggers only if it is at least `STAGGER_MIN_HIT_FRAC` of the target's max health
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** `R-11.11` gains `STAGGER_MIN_HIT_FRAC = 0.25`: `DamageSystem` calls the stagger only when the hit's final damage is `>= STAGGER_MIN_HIT_FRAC` times the target's `maxHealth`, on top of the `D-38` poise gate. The value is in `R-11.11` and its constants table.
+- **Why:** `D-38` staggered a poise-0 enemy on every damaging ability hit, so a sustained stream of small hits kept a basic enemy frozen. `R-11.11` says "melee and large hits", and the threshold is what makes "large" a number.
+- **Consequences:** small hits never stagger; seed-measured tests and replay hashes change (re-recorded with the rest of P1.5). `tests/unit/combat/poise-freeze.test.ts` covers a hit below and a hit above the threshold.
+- **Reversal:** drop the threshold test in `staggerEnemyOnHit` and the rulebook sentence and table row.
+
+## D-40 — Spawns already queued this tick, and the Gilded Imp, count toward the `R-11.14` cap
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** the director's cap and pool guards read the live count plus the requests it has already queued this tick, and `spawn_fleeing_enemy` does not queue the imp at the `R-11.14` cap.
+- **Why:** both were real overshoots of `MAX_ENEMIES_ALIVE` that P1.5 made reachable. The round burst (`R-11.24`) funds several spawns in one tick, and the director read a count taken before any of them was drained; the event imp bypassed the guard altogether. A live run reached 251 enemies against a cap of 250.
+- **Consequences:** the cap now holds exactly in a live run. At the cap the imp event runs with nothing to catch, which its effect already allowed for (`R-19.7`). `spawn-cap-reachable.test.ts` pins the director half.
+- **Reversal:** drop the added terms in `stepSpawnDirector` and `spendGuaranteedElite`, and the guard in the imp effect.
+
+## D-48 — The P1.5 gate drives the run by fleeing the demons and picks an Attribute card
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** the P1 pick test and the P1.5 gate play the run with a flee driver (`tests/browser/p15-bot.ts`), which reads the player's and the demons' drawn positions from the GPU uploads and holds the movement keys that point away from them. They pick the offer's Attribute card.
+- **Measured, in the production build on the pinned seed:** standing still, the player is dead in about 11 s with no XP earned, so no level-up ever opens; a fixed W/D/S/A pattern died at 19 s and 26 s, before the 30 s round clear. The round-end offer's first card was `up_new_stone_eruption`, whose ability has delivery kind `ground_zone`; `sim/abilities` throws a named error for every delivery kind but `projectile` when it fires, the page's frame loop stops and the overlay never closes. Both are real findings about the build, not about the gate.
+- **Why this and not a sim change:** the sim and content belong to another task. The driver and the Attribute pick make the gates test the overlay, the round index and the production bundle. The open defects are reported, not hidden: the offer generator can offer a New ability the build cannot fire, and round 1 is lethal to a player who does not move.
+- **Consequences:** the gate does not evidence that a New ability card applies. When the generator stops offering unfireable abilities, the pick can return to card 0. (Superseded in part by D-61: the gate now picks the power card and reads the ability bar.)
+- **Reversal:** pick `level-up-card-0` and drop the driver once an idle player survives round 1 and every offered card applies.
+
+## D-49 — Hit flash through a bounded per-frame queue; reduced motion from the OS preference
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** `createRunSim` takes the event sink as a parameter. The run driver builds one `HitFlashSink` per run (a fixed `Float64Array` of target handles, `HIT_FLASH_QUEUE_CAPACITY`) and drains it into `RunRenderer.flashHit` once per frame, before the draw. A frame with more hits than the queue holds drops the rest: a flash is cosmetic and nothing reads it back. `browserGameDeps` passes `prefers-reduced-motion: reduce` as `reduceMotion` to `mountRunUi` until P2 adds settings.
+- **Why:** `09` §7.3 needs the hit target per frame without allocating per event, and the run needs no other event today.
+- **Consequences:** the queue's capacity is a presentation limit, not a rulebook cap. A later consumer of events (audio, damage numbers) needs its own sink or a fan-out in front of this one.
+- **Reversal:** pass the drop sink again and remove the drain call.
+
+## D-50 — Offers hold only abilities that can fire; an evolution Special waits for its recipe
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** `eligiblePool` (level and round screens) drops any upgrade that grants, raises or evolves into an ability that cannot fire, through `upgradeIsDeliverable` (`sim/upgrades/deliverable`). An ability fires when its `deliveryKind` is in `IMPLEMENTED_DELIVERY_KINDS` (the one source of truth, `sim/abilities`) and its `targetStrategy` yields a target handle the readiness test can see (`strategyYieldsTarget`; `self_centered` resolves to no handle, so it never passes `R-5.6`). A `Special` that carries an evolution is eligible only while its recipe is armed (`R-10.12`): every ingredient owned at its `minLevel` and every required passive applied. The `R-9.11` ladder still fills `CHOICE_COUNT` (attribute upgrades and the heal fallback are unaffected).
+- **Why:** picking Stone Eruption (`ground_zone`) made the behaviour table throw and froze the run, and `chain`, `aoe_burst`, `aura`, `melee_arc` and `summon` abilities were offered the same way (`AGENTS.md` §5). `self_centered` abilities never fire even where the delivery exists. `up_evo_inferno_maelstrom` had no prerequisite and `Special: () => true`, so it was offerable from tick 0 and granted an evolution with an unmet recipe; it also evolves into an `aura`.
+- **What is offered now:** `cinder_bolt` upgrades, the `projectile` New abilities (`frost_shard`, `umbral_darts`), attributes and passives. Held back: `flame_nova` (`aoe_burst`, `self_centered`), `voltaic_arc` (`chain`), `stone_eruption` (`ground_zone`) and the Inferno Maelstrom evolution (`aura`, `self_centered`).
+- **Not fixed here (P2):** the missing delivery kinds (`melee_arc`, `aoe_burst`, `aura`, `ground_zone`, `chain`, `summon`) and the `self_centered` readiness path are implemented in P2; the filter then lifts by itself because it reads the same table. The Emberling ultimate (`pyre_cataclysm`, `aoe_burst`, `self_centered`) is bound to a key but nothing in the sim consumes the button, so it is not castable; that is the same P2 work. Thornback's starter (`bramble_sweep`, `melee_arc`) is unfireable, but only Emberling is startable (`createRunSim`).
+- **Consequences:** `tests/unit/build/offer-deliverable.test.ts` runs 12 seeds over 60 level-ups on both sources and applies every pick without a throw; the offer pool is smaller, so seed-measured draws change.
+- **Reversal:** remove the `upgradeIsDeliverable` clause in `eligiblePool` and the `evolutionArmed` Special predicate.
+
+## D-51 — Round-event, skip and choice-cadence fixes
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:**
+  - A skipped level-up or round-end choice banks `SKIP_ESSENCE = 2` into `essenceEarned` (`R-9.10`, `R-19.10`).
+  - The Gilded Imp's spawn request is stamped with the current `D` (`R-19.7`, `R-11.6`); see the correction on D-36.
+  - A round start whose drawn event cannot take effect (`canStart`, the imp with no room: buffer full or `R-11.14` cap) redraws once from `STREAM_EVENT` with that event excluded, then runs no event, so no banner is emitted for nothing. This amends D-40: at the cap the imp event no longer starts.
+  - Star Fall's shard orbs use `xpRegionIndex` (`R-9.1`, `D-17`); Survival's stage region index 0 reads as region 1. `xpRegionIndex` moved to `sim/progression` so round code can read it.
+  - `ROUND_CHOICE_EVERY_N_ROUNDS` is declared in `content/balance` and read by the round loop through `roundChoiceDue` (`R-19.9`).
+- **Consequences:** tests in `tests/unit/round/` and `tests/unit/round-choice/skip-essence.test.ts` fail if any of these is reverted. The default cadence value is 1, so a run's choices are unchanged.
+- **Reversal:** each item is one self-contained edit named above.
+
+## D-52 — Round 1 is a gentle start: three rulebook values change
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** `SPAWN_BASE_RATE` (`R-11.13`) 1.5 → 0.7; `cinder_bolt` `baseDamage` (`04` §3.1) 12 → 28; Basic `xpValue` (`R-9.1`) 3 → 4. Nothing else moves (`ROUND_DIFFICULTY_STEP`, the round burst, player health, enemy stats and contact cadence are unchanged). The notes sit under each rule and `04` §3.1.
+- **Targets (coordinator), on Normal:** (a) an idle player survives round 1 (at least 30 s); (b) a kiting driver reaches round 4 or later in most of 10 seeds; (c) its first level-up offer opens before 20 s.
+- **Measured with `node tools/balance-probe.mjs --seeds 10` (seeds 1..10, headless, real content, level-ups and round choices answered with Skip; `kps` is kills per second because no per-hit damage event is emitted).** The kiting driver flees demons inside 6 m with the gate driver's inverse-square push, collects an orb inside 8 m, and otherwise stands, so the demons come to it.
+
+| | idle: time to death (median / min) | idle: seeds past 30 s | idle: kills / kps (median) | kite: round at 132 s (stop at 5) | kite: first offer (median) | kite: offer before 20 s | kite: kills / kps (median) |
+|---|---|---|---|---|---|---|---|
+| before | 13.7 s / 11.8 s | 0/10 | 4 / 0.29 | 5 in 10/10 | 79.2 s (2 seeds none) | 0/10 | 20 / 0.15 |
+| after | 48.1 s / 40.3 s | 10/10 | 39 / 0.81 | 5 in 10/10 | 13.1 s | 9/10 | 47 / 0.35 |
+
+- **Why these three:** the player's output was the limit. At 12 damage the bolt needs two hits for a 20 HP crawler and an idle player killed 0.3 enemies/s against 1.5 points/s of spawns. `SPAWN_BASE_RATE` alone to 0.5 still left 0/10 idle seeds past 30 s, and ability cadence is hard-coded in 11 tests, so damage was the cheaper lever. The XP change moves the first offer from "needs about 5 kills and the orbs" to 4.
+- **Not met in one case:** kite seed 1 opens its first offer at 22.4 s (9 of 10 are under 20 s). The idle player is not asked for an offer; it opens one between 24 s and 48 s in 8 of 10 seeds.
+- **Consequences:** seed-measured tests and replay hashes move. The golden and replay fixtures are not re-recorded in this change; they stay red until the coordinator's single re-record.
+- **Reversal:** restore the three values and delete the notes under them.
+
+## D-53 — An enemy steers against its own last-think neighbours, held on its AI record
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** `EnemyAiRecord.neighbours` holds the neighbours that enemy's last think (`R-11.7`) found, and `applyMovement` reads that array. The module-level `neighbourScratch` is removed.
+- **Found by:** `tests/determinism/interleaved-sims.test.ts` failed once the round-1 balance change (D-52) shifted the spawn schedule: two same-seed worlds stepped alternately diverged at tick 522, in one enemy's `Transform`. An enemy that did not think on a tick steered against the neighbours of whichever enemy thought last, in whichever world stepped last, so a run's trace depended on what another run had done in the same process (`R-16.5`). The bug is older than D-52; the old schedule did not reach it.
+- **Why a record field:** the steering reads neighbours on every tick but they are gathered only on the think cadence (`R-11.7`); the neighbours of the same enemy's last think are the value the design describes (`06` §4.3), and a record field makes it a function of that world alone. The array is created with the record and refilled in place, so the think step allocates what it allocated before.
+- **Consequences:** between thinks an enemy now separates from its own neighbours instead of another enemy's, so positions, and replay hashes, change. `tests/determinism/enemy-steering-isolation.test.ts` fails if the buffer is shared again (checked by restoring it).
+- **Reversal:** none intended. Restoring the shared buffer reintroduces the cross-world leak.
+
+## D-70 — `grantTrigger` effects run: `onLevelUp` at selection, `onHit` and `onDamaged` from `DamageSystem`
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** `grantTrigger` was a declared no-op, so Field Ration (`fallback_heal`), Flame Core's burn and Broodroot's shield were offered and did nothing. A trigger now has two firing points. A hook on `onLevelUp` fires when the upgrade is selected, in `applyUpgrade`, through a `healPlayer` hook on the application state; the level-up seam passes `healPlayer` with the run's `healingEffectiveness` (`R-7.10`), so both the level-up and the round-end choice (which share that seam) heal. A hook on `onHit` or `onDamaged` fires on a damage instance: `DamageSystem` calls `fireGrantedTriggers` at `R-5.14` step 2 (a player hit on an enemy) and step 1 (a hit on the player). The live hooks are derived from `RunProgression.appliedCounts`, so there is no second registration list, nothing new to hash, and a def applied `n` times fires `n` times. Chances draw from `STREAM_COMBAT`. A Burn goes through the same status gate as an ability's status (`applyStatusToEntity`, `R-8.2`).
+- **Why:** deriving from the hashed applied counts is the smallest reversible choice. A `TriggerBus` registration needs a world at apply time that the application state does not hold, and a registration list would need hash and save handling.
+- **Consequences:** a player with Flame Core or Broodroot draws extra `STREAM_COMBAT` numbers per hit, so seed-measured tests and goldens move (re-recorded by the integration owner). `durationS` on an `applyStatus` trigger is not read: statuses carry their own durations (`R-8`).
+- **Reversal:** make the `grantTrigger` handler a no-op and remove the two `DamageSystem` calls.
+
+## D-71 — Stone Skin and `elementPct` are wired for the player
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** `DamageSystem` sets the player's `defenderDR` from its run modifiers (`damageReduction`, summed, then the pipeline's `R-6.4` clamp); `HealthSystem` heals the player each tick by `healthRegenPerSecond × dt` through `healPlayer`, so `healingEffectiveness` scales it (`R-7.10`) and the player's own `Health.healthRegenPerSecond` stays 0. `elementPct` joins the damage pool of an instance of the same element (`R-6.2`): the projectile system passes the projectile's element to `runDamagePctPool`. A `statModifier` on `elementPct` takes its element from the def's own `element:*` synergy tag, because `UpgradeEffect.statModifier` has no element field; Flame Core's `element:fire` tag makes it Fire.
+- **Why:** the stats were folded into the stat block but no player-side reader used them. Reading the element from the existing tag adds no field to a shared content type.
+- **Consequences:** a Stone Skin run takes less damage and regenerates; a Flame Core run deals more Fire damage. Only the projectile path carries the player's pool today, so a non-projectile ability does not yet gain `elementPct` (it gains no player pool at all).
+- **Reversal:** drop the `defenderDR` branch, the regen call and the `element` argument.
+
+## D-72 — Broodroot's shield is a capped, draining shield; it spawns no guardian
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** the record is `onDamaged: grantShield { amount, durationS }`. Taking a hit raises the player's shield by `amount` per applied level, capped at the sum of the applied amounts (`shieldMax` is set to that sum, because the player has no shield ceiling of its own). `HealthSystem` drains the shield each tick at the sum of `amount / durationS`, so a grant lasts its `durationS`. `R-7.3` says shields do not regenerate; draining is the record's own duration, not a rate the rulebook forbids. The card text no longer promises a "summoned guardian": the summon path does not exist, and the `summon` synergy tag stays for offer weighting only.
+- **Why:** a shield with a duration needs no new hashed state this way (a per-grant expiry tick would add one to the `Health` row and the hash manifest). The passive stays in the pool, which `R-10.15` counts.
+- **Reversal:** remove the drain and the `shieldMax` write, and drop the passive from the pool.
+
+## D-73 — `up_passive_area` is relabelled "Focused Craft", an ability-damage bonus
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** the card said "+6% ability area" but its effect is `abilityPct`, a damage-pool entry (`R-6.2`). No ability radius is scaled anywhere, and scaling one means a new stat read in every area path. The card is renamed "Focused Craft", reads "+6% ability damage", and drops the `area` synergy tag, which would have weighted it toward area abilities it does not help. The id is kept, so saves and counts are unaffected.
+- **Reversal:** read a `radiusPct` stat in the zone and nova spawns and restore the old text.
+
+## D-74 — Elites roll the heal-globe chance on every kill, one draw
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** `grantKillRewards` rolls `ELITE_HEAL_GLOBE_CHANCE` (`R-9.3`) once per elite kill and, on success, spawns a globe of `ELITE_HEAL_AMOUNT` where the elite fell, through `spawnHealGlobe`. The roll was gated on the record naming a loot table, and no enemy record names one, so no globe could ever drop. It is now one draw per elite whether or not a table is named, and a table adds no second draw. The constant is defined in `sim/combat/drops` with its rule ID; the rulebook table row is the owner of the value.
+- **Consequences:** an elite kill without a loot table now consumes one `STREAM_SIM` draw it did not before, so seed-measured tests and goldens move (re-recorded by the integration owner). Moving the constant to `content/balance` beside `ELITE_HEAL_AMOUNT` is a follow-up in a file this change did not own.
+- **Reversal:** restore the loot-table gate and drop the spawn.
+
+## D-75 — The registry freezes systems on the live phase
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** `REGISTRY.run` ran each system against the phase latched at tick start, so on the tick that opened a choice `StageSystem` and `RoundSystem` still ran once, against `07` §8.4 and `R-19.11`. A system now runs only if its mask includes both the latched phase and the live `world.run.phase`. A tick that begins in `LEVEL_UP` and returns to `RUN_ACTIVE` still does not run the gameplay systems on that tick, so resume timing is unchanged.
+- **Consequences:** the opening tick runs fewer systems, so replay hashes of runs that open a choice move (re-recorded by the integration owner).
+- **Reversal:** drop the live-phase term.
+
+- **Decision:** the director's cap and pool guards read the live count plus the requests it has already queued this tick, and `spawn_fleeing_enemy` does not queue the imp at the `R-11.14` cap.
+- **Why:** both were real overshoots of `MAX_ENEMIES_ALIVE` that P1.5 made reachable. The round burst (`R-11.24`) funds several spawns in one tick, and the director read a count taken before any of them was drained; the event imp bypassed the guard altogether. A live run reached 251 enemies against a cap of 250.
+- **Consequences:** the cap now holds exactly in a live run. At the cap the imp event runs with nothing to catch, which its effect already allowed for (`R-19.7`). `spawn-cap-reachable.test.ts` pins the director half.
+- **Reversal:** drop the added terms in `stepSpawnDirector` and `spendGuaranteedElite`, and the guard in the imp effect.
+
+## D-60 — Unit lanes draw a coarse level beyond a distance and past a per-frame near-enemy cap
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** each lane whose body exceeds the `13` §7.5 threshold gets a coarse level (the recipe at half the radial segments, no outline hull) in a far `InstancedMesh` over a far instance pool. `snapshot-bridge` picks per row: beyond `LOD_BASE_DISTANCE_M / PERF_LOD_BIAS` from the player draws coarse; so does every enemy row after the frame's near-enemy cap. The cap per tier is computed from the worst-case frame (`render/scene/lod.ts`). `LOD_BASE_DISTANCE_M` is a presentation choice with no rule ID.
+- **Why:** the full model of an enemy (body plus hull) exceeded the Low and Medium budgets of `13` §7.2 at the `R-11.14` cap. Distance alone cannot bound the frame, because a crowd can stand inside any radius; a cap on near rows can, and the render drops nothing it simulates.
+- **Consequences:** the fit is proven for all three tiers by `tests/unit/render/scene/lod.test.ts`; the renderer uses the High plan until a tier selector exists. Rows past the cap switch to the coarse model in row order, so a crowd inside the near radius at Medium or Low may show coarse models next to full ones.
+- **Reversal:** build one mesh per lane and drop the far pools and the cap.
+
+## D-61 — The HUD gets the ability bar (08 H6) and the gate picks the power card and reads the bar
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** `ui/hud/ability-bar` draws `activeAbilities` as `SLOTS_ACTIVE_MAX` slots with name, level and cooldown sweep, and empty sockets. The level-up card carries `data-kind` (its upgrade category). The P1.5 gate picks candidate 1 (a power, `R-19.9`) when the bar can show it and the build can fire it (a New ability whose delivery kind `deliveryKindIsImplemented` rejects is skipped, since firing it throws), else the next candidate that qualifies, and asserts a new ability fills a slot or an ability level rises. With no qualifying candidate it picks the Attribute card and records in `P15-counters.json` that the bar was not the evidence.
+- **Why:** `15` §12 P1.5 requires "the upgrade is applied", and the gate only showed that the overlay closed.
+- **Consequences:** there is no icon art, so the ability's display name stands in for the icon. Until the offer generator stops offering abilities the build cannot fire, the pinned seed's offer decides whether the bar is the evidence.
+- **Reversal:** remove the bar and the `data-kind` attribute and return the gate to the Attribute pick (D-48).
+
+## D-62 — The run UI's colours are generated from the palette module
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** `ui/root/ui-tokens` names palette tokens and builds the `--hz-*` custom properties from `PALETTE_HEX`; mixes and alpha variants are derived from them, so the stylesheet holds no hex. `ui` (L5) imports `render` (L4) through `@/render/models`, which `10` §2 allows. The hex scan in `tests/unit/render/models/build.test.ts` covers `src/ui`.
+- **Why:** `09` §10.8 puts hex only in `palette.ts`; the stylesheet had about fifteen.
+- **Consequences:** `--hz-ink-soft` and a few tints are now mixes of tokens, a small shift from the earlier literals. `src/app` still holds a few hex literals in its pre-UI fallback styles; the scan does not cover `src/app`.
+- **Reversal:** inline the literals again and drop the scan on `src/ui`.
+
+## D-63 — The `DamageDealt` guard lives in `core/events`
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** `isDamageDealt` moves from the lab module `render/harness` to `core/events`, beside `GameEvent`. The run's hit-flash sink and the lab both import it from there.
+- **Why:** production code in `app/run` imported a guard from a lab harness that is deleted with the rest of the lab. The guard is a function of the event type, so the lowest layer that produces the type owns it (`AGENTS.md` §3).
+- **Consequences:** `render/harness` no longer exports it.
+- **Reversal:** move it back and re-export.
+
+## D-64 — The gate's probe ignores a buffer that stopped being uploaded
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** `tests/browser/p15-probe.ts` stamps each matrix upload with the animation-frame count and reads a buffer as not live when it was not uploaded in the last few frames. The first-reading control the spec header claimed is removed; the demon-lane assertion and its synthetic control replace it.
+- **Why:** a mesh with no live instance is not drawn and so not uploaded, leaving a stale last upload. With a near and a far mesh per lane, a demon crossing the LOD distance would leave a ghost reading in the buffer it left, inflating the kind and demon counts and the flee driver's positions.
+- **Consequences:** a reading reflects the frames just drawn.
+- **Reversal:** drop the stamp and the filter.
+
+## D-80 — `World.spawnRequests` and `World.enemyAi` fold at R-16.5 step 2b, after `budget`
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** the pending spawn-request buffer and the enemy AI table are hashed state, folded at `R-16.5` step 2b, after `budget`. `sim.spawnScratch.requests` is the same object as `world.spawnRequests`, so the director's queue and the folded buffer cannot differ.
+- **Why:** a queued but undrained request and an AI record's timers, intent and memory decide later ticks, yet neither reached the hash, so two runs could diverge there while their hashes compared equal.
+- **Consequences:** every golden hash moves (re-recorded). The AI table folds in ascending slot order, skipping empty slots.
+- **Reversal:** remove the two folds and the alias.
+
+## D-81 — A behaviour's per-entity state is one numeric `memory` slot on the hashed AI record
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** `BehaviourInput.memory` carries the module's memory as its last intent left it (`0` at spawn), and `BehaviourIntent.memory` writes it back. The movement system stores it on the AI record, which folds at `R-16.5`. A module keeps no per-entity state of its own. `06` §3.1 lists the field, and `selfHealthFraction`, which `flee_low_hp` reads.
+- **Why:** a hysteresis deadline held inside a module instance was invisible to the hash and to a replay restored mid-run.
+- **Consequences:** one number per enemy is the most a module can carry; a module that needs more asks for a rulebook-level design change.
+- **Reversal:** return the state to the instances and drop the field from the fold.
+
+## D-82 — The elite modifier pool is built by an ascending registry walk
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** an elite's modifier pool is built by walking the modifier registry in ascending index order and keeping the entries the elite type allows. The built-in sort is gone.
+- **Why:** `AGENTS.md` §4 bars the built-in sort for outcome-affecting results, and the registry order already is the tie-break.
+- **Consequences:** the pool order is the registry order, so a modifier draw is stable across engines.
+- **Reversal:** sort the pool again.
+
+## D-83 — Freeze immunity is derived from the elite code, in unhashed `StatusEffects`
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** `StatusContainer.grantFreezeImmunity` takes its window from `eliteFreezeImmunityTicks(code) ?? FREEZE_IMMUNITY_TICKS` (`R-8.6`, `R-11.18`). `StatusEffectSystem` refreshes each container's `archetypeCode` from the hashed `Enemy` row before its expiry pass (`-1` for a non-enemy). The spawn drain no longer writes a duration into the container.
+- **Why:** the container is unhashed, so a duration the drain wrote there was state outside the fold that two runs could not be compared on. The code is hashed and fixed for the entity's life, so the window is a pure function of hashed state.
+- **Consequences:** `poise-freeze.test.ts` drives the real system: an elite refreezes only after its own window, a plain enemy after the base one.
+- **Reversal:** store the duration again at spawn.
+
+## D-84 — A freed slot detaches the enemy's AI record
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** `releaseEntityStores` (the release `EntityTable.free` runs, reached from both `finalizeDying` and the destroy queue) calls `detachEnemy(…, "despawn")` after the `byName` stores. `StoreHost` carries the optional `enemyAi` table. The AI table is not a `byName` store, so it is released beside them rather than as a `PER_ENTITY_STORES` row.
+- **Why:** `detachEnemy` had no production caller, so a dead enemy's record kept thinking, and kept folding into the hash, until a spawn reused its slot.
+- **Consequences:** the folded AI table holds only live enemies. The release runs after the death window, so the `death` exit reason is not used.
+- **Reversal:** drop the call in `releaseEntityStores`.
+
+## D-85 — `ELITE_HEAL_GLOBE_CHANCE` lives in `content/balance`; the fallback surfaces use palette colours
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** `ELITE_HEAL_GLOBE_CHANCE` (`R-9.3`) is defined once in `content/balance/elite-constants.ts` beside `ELITE_HEAL_AMOUNT` (this closes the follow-up D-74 left). The shell's fallback surfaces (pause notice, start failure, save lab) take their colours from `app/fallback-colors`, which builds them from `PALETTE_HEX`, and the hex scan in `build.test.ts` now covers `src/app` (this closes the note in D-62).
+- **Why:** one definition per value, and `09` §10.8 puts hex only in `palette.ts`.
+- **Consequences:** the fallback colours shift slightly from the earlier literals.
+- **Reversal:** inline the literals and drop the scan on `src/app`.
+
+## D-86 — The save-lab seeds are `0x5ab1000a` and `0x5ab10006`
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** at 440 ticks, seed `a` (`0x5ab1000a`) kills six enemies and scores 133 and seed `b` (`0x5ab10006`) kills four and scores 113, with equal run time; neither levels up. The previous seeds tied at five kills.
+- **Why:** the rank-fold control and `m8-save-reload.spec.ts` need `b` to fold into `a`'s rank unchanged, which needs `a` strictly ahead in kills and score.
+- **Consequences:** the values are pinned in `save-lab-run.test.ts` and the spec; any later sim change that moves them re-opens this choice.
+- **Reversal:** re-pick by scanning seeds at the same tick count.
+
+## D-87 — A granted or evolved ability is constructed at the slot it will occupy
+
+- **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** `lowestFreeActiveSlot` (`sim/abilities`) names the slot `assignActiveSlot` will use, and `grantAbility` and `applyEvolution` construct the instance at that index. Passive grants take `PASSIVE_SLOT`, as the starting loadout does.
+- **Why:** both constructed the instance at slot `0`, and `slotIndex` is read-only, so a granted ability reported slot `0` beside the starting ability. The ability bar drew only the first row for slot `0`, so a new ability never showed (the P1.5 gate caught this); the fire order (`R-5.5`) and the `Target` row keyed by requester slot had two abilities on slot `0`.
+- **Consequences:** a granted ability has its own `Target` row and fire position. `apply-upgrade.test.ts` pins `slotIndex` against the slot. The goldens do not move, as no tape grants an ability.
+- **Reversal:** construct at `0` again.

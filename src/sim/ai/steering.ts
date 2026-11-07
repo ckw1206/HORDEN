@@ -44,6 +44,7 @@
  */
 
 import type { Vec3 } from "@/core/math";
+import type { Neighbour } from "./behaviours/behaviour";
 import { EPS_NORM } from "@/core/math";
 import { TICKS_PER_SECOND } from "@/core/time";
 
@@ -126,7 +127,6 @@ export interface SteerWeights {
  * (`EnemyTier`, the spawn weights).
  */
 export type { Neighbour };
-import type { Neighbour } from "./behaviours/behaviour";
 
 /**
  * The steering inputs for one enemy on one think tick. Every field is a value:
@@ -187,6 +187,15 @@ export interface SteerResult {
   /** The desired direction's Z component. */
   readonly dirZ: number;
 }
+
+/**
+ * {@link SteerResult} with its fields writable: the caller-owned output of
+ * {@link steerWithSeparation}, reused across the per-tick enemy walk so the walk
+ * allocates nothing (`AGENTS.md` §4).
+ */
+export type MutableSteerResult = {
+  -readonly [K in keyof SteerResult]: SteerResult[K];
+};
 
 // ---------------------------------------------------------------------------
 // `06` §4.1 steering primitives.
@@ -439,21 +448,50 @@ export function avoidance(
  * the primitive's output, which already carries `SEPARATION_STRENGTH` — the two
  * are not the same number and neither is applied twice.
  *
- * Returns a fresh small result object; it is called per enemy per think tick
- * (`R-11.7`), not per frame, which is the cost `06` §4.3's budget statement
- * accounts for.
+ * Returns a fresh small result object, so it is the form for a caller that steers
+ * once; the per-tick walk computes {@link separation} into its own scratch and
+ * calls {@link steerWithSeparation} with a caller-owned result.
  */
 export function steer(input: SteerInput, scratch: Vec3): SteerResult {
+  // Term 2: separation over the ascending-index neighbour array (`R-2.11`).
+  separation(input.selfX, input.selfZ, input.neighbours, scratch);
+  return steerWithSeparation(input, scratch.x, scratch.z, {
+    velX: 0,
+    velZ: 0,
+    dirX: 0,
+    dirZ: 0,
+  });
+}
+
+/**
+ * `06` §4.2's combination with the separation term already computed:
+ * `steer = desired × w.desired + (sepX, sepZ) × w.separation (+ avoidance)`,
+ * normalised and scaled by `moveSpeed`. Writes into `out` and returns it.
+ *
+ * `06` §4.3 puts the neighbour query on the **think tick** (`R-11.7`); the
+ * movement system keeps each enemy's last-think neighbours on its own AI record
+ * and sums separation over them on every tick, so it splits the two halves to
+ * write both into its per-sim scratch. `input.neighbours` is not read: the
+ * separation arrives as `sepX`/`sepZ`.
+ *
+ * The arithmetic is {@link steer}'s, term for term and in the same order, so the
+ * two forms produce bit-identical results for the same separation.
+ */
+export function steerWithSeparation(
+  input: SteerInput,
+  sepX: number,
+  sepZ: number,
+  out: MutableSteerResult,
+): SteerResult {
   const w = input.weights;
 
   // Term 1: the behaviour intent's desired direction, already unit-ish.
   let sx = input.desiredX * w.desired;
   let sz = input.desiredZ * w.desired;
 
-  // Term 2: separation over the ascending-index neighbour array (`R-2.11`).
-  separation(input.selfX, input.selfZ, input.neighbours, scratch);
-  sx += scratch.x * w.separation;
-  sz += scratch.z * w.separation;
+  // Term 2: separation, computed over the ascending-index neighbour set (`R-2.11`).
+  sx += sepX * w.separation;
+  sz += sepZ * w.separation;
 
   // Term 3: local avoidance, present only when the forward probe was blocked.
   if (input.blocked) {
@@ -464,16 +502,19 @@ export function steer(input: SteerInput, scratch: Vec3): SteerResult {
   // R-18.18's guard: a sub-epsilon sum is zero, not a NaN direction.
   const magnitude = Math.sqrt(sx * sx + sz * sz);
   if (magnitude < EPS_NORM) {
-    return { velX: 0, velZ: 0, dirX: 0, dirZ: 0 };
+    out.velX = 0;
+    out.velZ = 0;
+    out.dirX = 0;
+    out.dirZ = 0;
+    return out;
   }
   const dirX = sx / magnitude;
   const dirZ = sz / magnitude;
-  return {
-    velX: dirX * input.moveSpeed,
-    velZ: dirZ * input.moveSpeed,
-    dirX,
-    dirZ,
-  };
+  out.velX = dirX * input.moveSpeed;
+  out.velZ = dirZ * input.moveSpeed;
+  out.dirX = dirX;
+  out.dirZ = dirZ;
+  return out;
 }
 
 /**

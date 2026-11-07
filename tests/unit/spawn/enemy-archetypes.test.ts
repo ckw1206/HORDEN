@@ -29,7 +29,9 @@ import {
 
 describe("R-11.2 is declared exactly once", () => {
   it("exposes a row for every catalogued archetype (R-11.2)", () => {
-    for (const def of ENEMY_DEFS) {
+    // The event-tier record `treasure_imp` takes its stats from R-19.7's record
+    // constants, not an R-11.2 row, so only the roster has a row.
+    for (const def of ENEMY_DEFS.filter((d) => d.spawn.directorEligible)) {
       const row = archetypeStatRow(def.id);
       expect(row).toBeDefined();
       expect(ARCHETYPE_STATS.get(def.id)).toBe(row);
@@ -40,7 +42,8 @@ describe("R-11.2 is declared exactly once", () => {
     // The record's stats must be identity-equal to the shared row's values. If a
     // record inlined its own copy, editing the row would silently stop affecting
     // the record — this asserts the record tracks the row.
-    for (const def of ENEMY_DEFS) {
+    // Roster records only: the event-tier record has no R-11.2 row (R-19.7).
+    for (const def of ENEMY_DEFS.filter((d) => d.spawn.directorEligible)) {
       const row = archetypeStatRow(def.id);
       expect(def.stats.maxHealth, `${def.id}.maxHealth`).toBe(row.maxHealth);
       expect(def.stats.damage, `${def.id}.damage`).toBe(row.damage);

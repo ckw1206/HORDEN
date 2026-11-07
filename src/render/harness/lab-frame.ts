@@ -18,21 +18,8 @@
  */
 
 import type { RenderSnapshot } from "@/core/contracts";
-import type { GameEvent } from "@/core/events";
+import { isDamageDealt, type GameEvent } from "@/core/events";
 import { idx } from "@/core/ecs";
-
-/**
- * Narrow an event to `DamageDealt` so its payload fields type-check. The check is
- * **structural**, not a comparison on `.kind`: `10-modules.md` §9's NS-1 forbids
- * branching on a discriminator outside the registry that owns it, and the
- * sanctioned way to obtain one specific event kind is the `EventSource`
- * subscription (`core/contracts`), which this lab's drained buffer stands in for.
- * `DamageDealt` carries `amount` and `wasCrit`, which no other event does
- * (`02` §8.2).
- */
-export function isDamageDealt(event: GameEvent): event is GameEvent<"DamageDealt"> {
-  return "wasCrit" in event && "amount" in event;
-}
 
 /** `09` §7.3: `PRES_HIT_FLASH_S = 0.08` s — the hit-flash decay window (new). */
 export const HIT_FLASH_S = 0.08;

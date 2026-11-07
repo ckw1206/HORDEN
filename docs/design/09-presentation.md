@@ -86,11 +86,11 @@ The entity classes below are exactly the ones `03-combat.md` §6 (Collision) cla
 | Entity class | Representation | Material strategy | Per-frame data transferred | LOD policy (`13` §7.5) | Culling |
 |---|---|---|---|---|---|
 | **Player** (1 per run, 3 creatures) | Individual `SkinnedMesh` (count 1, always < threshold); rig + `AnimationMixer` | 1–2 PBR materials, per-creature texture atlas | `snapshot.player` (x, y, z, rotY, grounded) + `alpha` | none (always near camera) | none |
-| **Basic enemies** (`basic_crawler` Groveller, `fast_skitter` Skitterling) | `InstancedMesh`, one per mesh-kind (`core/contracts` `MESH_KIND`); every non-elite enemy tier currently shares `ENEMY_BASIC`, so per-archetype kinds arrive with real models | 1 PBR material per archetype; per-instance tint via instance colour attribute (elite/status read-out) | packed `[handle…rotY, meshKind, tint]` rows → matrices | 2 levels (LOD0 ≤2.5k tris, LOD1 ≤800) | frustum + distance (`PERF_RENDER_DISTANCE_M`) |
-| **Tank enemy** (`tank_bulwark` Stonehusk) | `InstancedMesh` (its own mesh-kind) | 1 PBR material | as above | 2 levels (LOD0 ≤4k, LOD1 ≤1.2k) | frustum + distance |
-| **Ranged enemy** (`ranged_spitter` Mire Spitter) | `InstancedMesh` (its own mesh-kind) | 1 PBR material | as above | 2 levels (LOD0 ≤3k, LOD1 ≤1k) | frustum + distance |
+| **Basic enemies** (`basic_crawler` Gloomimp, `fast_skitter` Flitfiend) | `InstancedMesh`, one per archetype mesh-kind | 1 PBR material per archetype; per-instance tint via instance colour attribute (elite/status read-out) | packed `[handle…rotY, meshKind, tint]` rows → matrices | 2 levels (LOD0 ≤2.5k tris, LOD1 ≤800) | frustum + distance (`PERF_RENDER_DISTANCE_M`) |
+| **Tank enemy** (`tank_bulwark` Obsidian Brute) | `InstancedMesh` (its own mesh-kind) | 1 PBR material | as above | 2 levels (LOD0 ≤4k, LOD1 ≤1.2k) | frustum + distance |
+| **Ranged enemy** (`ranged_spitter` Bogcaster) | `InstancedMesh` (its own mesh-kind) | 1 PBR material | as above | 2 levels (LOD0 ≤3k, LOD1 ≤1k) | frustum + distance |
 | **Explosive enemy** (`explosive_bloom`, R-11.10) | `InstancedMesh` + a **separate** windup emissive overlay mesh-kind (telegraph, §8) | 1 PBR material; overlay is additive unlit | matrix rows + windup phase from `TelegraphStarted` | 2 levels | frustum + distance |
-| **Elites** (`elite_alpha` Elder Groveller, `elite_stormshell` Stormhusk, R-11.18) | `InstancedMesh` (own mesh-kind; **not** a per-instance scale of a basic) | 1 PBR material + a rim/emissive elite overlay mesh-kind | matrix rows; elite flag from the entity's `tint` lane | 2 levels (LOD0 ≤5k, LOD1 ≤1.6k) | frustum + distance; never distance-culled below `PERF_RENDER_DISTANCE_M` when the HUD boss/elite marker is active |
+| **Elites** (`elite_alpha` Gloomlord, `elite_stormshell` Thunderhorn, R-11.18) | `InstancedMesh` (own mesh-kind; **not** a per-instance scale of a basic) | 1 PBR material + a rim/emissive elite overlay mesh-kind | matrix rows; elite flag from the entity's `tint` lane | 2 levels (LOD0 ≤5k, LOD1 ≤1.6k) | frustum + distance; never distance-culled below `PERF_RENDER_DISTANCE_M` when the HUD boss/elite marker is active |
 | **Bosses** (`guardian_rootbeast`, `finalboss_rootheart`) | Individual `SkinnedMesh` (count ≤ 2, always < threshold); rig + `AnimationMixer` + phase material swap | 2–4 PBR materials; per-phase emissive swap on `BossPhaseChanged` | `snapshot.bosses[]` (handle, hp, hpMax, phase) + transform | 2 levels (LOD0 ≤25k, LOD1 ≤8k) | never culled (focal entity; `R-4.6` framing keeps it in view) |
 | **Summons** (player-owned, ≤ `SUMMON_MAX_ACTIVE` = 6, R-5.16) | `InstancedMesh` (own mesh-kind, per summon type) | 1 PBR material | matrix rows | 2 levels | frustum + distance |
 | **Projectiles** (player + enemy faction) | `InstancedMesh` per projectile mesh-kind (once a kind exceeds 24 live); emissive unlit | unlit emissive; additive trail billboard in a separate mesh-kind | matrix rows (pos, rotY). Trail is a screen-space/afterimage effect (§6), not per-projectile geometry | 1 level (projectiles are small; none > 500 tris → no LOD required per `13` §7.5) | frustum + distance |
@@ -101,6 +101,8 @@ The entity classes below are exactly the ones `03-combat.md` §6 (Collision) cla
 | **Decorations** (`RegionDef.decoration[]`, `07` §2.2) | `InstancedMesh` per prop mesh-kind; merged where a kind has one instance per region | 1 material per prop kind; region palette | static matrices (built once) | 2 levels for props > 500 tris; others none | frustum + distance; **culled hardest first** under degradation (§12.6) |
 | **Portals** (`R-13.4`, one per wave region) | Individual mesh + a glow shader-free billboard | unlit emissive + `portalFxId` VFX (`07` §2.2) | transform + charge fraction from `PortalChargeChanged` | none (single) | never culled when charged |
 | **Projectile trails / afterimages** | Screen-space afterimage / additive trail ribbon mesh-kind, pooled | unlit additive | per-trail vertex ring | none | frustum |
+
+**Representation until a GLB lands (P1.5).** Every row above names the target representation for an imported GLB. Until a rig-bearing GLB replaces a recipe (§11.4), each class is drawn from its procedural model (§11.11): one rigid merged geometry per mesh-kind, one `InstancedMesh` for the body and one for its outline, animated by the instance matrix (§10.10). That includes the player and the bosses, whose count is below the §3.2 threshold: the threshold says when instancing is required, not when it is forbidden. The `SkinnedMesh` and vertex-bake paths of §3.3 apply only once a GLB with a skeleton is imported.
 
 ### 3.2 Justifying the instancing choices
 
@@ -113,7 +115,7 @@ The entity classes below are exactly the ones `03-combat.md` §6 (Collision) cla
 
 `13` §7.4's threshold governs **how many instances share one mesh**. A different question is **how many distinct meshes one archetype needs** — because `InstancedMesh` carries exactly one geometry and one material set, and an archetype that is "one creature made of many animated parts" does not fit the model.
 
-**Rule (new, this document):** an archetype whose visual decomposes into ≤ `PRES_MESH_VARIANTS_MAX = 8` distinct geometry+material pairs of **static** parts (rigid limbs, bone-baked poses, or a single shared pose) is instanced — one `InstancedMesh` per part, one draw call per part, all reading the same per-instance transform. Example: the Groveller is a body + a jaw + two legs + a tail = 5 parts, so it is 5 instanced draws for the whole population, not 250.
+**Rule (new, this document):** an archetype whose visual decomposes into ≤ `PRES_MESH_VARIANTS_MAX = 8` distinct geometry+material pairs of **static** parts (rigid limbs, bone-baked poses, or a single shared pose) is instanced — one `InstancedMesh` per part, one draw call per part, all reading the same per-instance transform. Example: the Gloomimp is a body + a jaw + two legs + a tail = 5 parts, so it is 5 instanced draws for the whole population, not 250.
 
 **When instancing cannot carry per-instance animation.** `InstancedMesh` cannot run a different skeletal pose per instance — all instances of one mesh share one bone pose. Skeleton-animated enemies are therefore handled in exactly two ways, size-gated by `PERF_INSTANCE_THRESHOLD`:
 
@@ -303,6 +305,10 @@ Limits are **adopted from `13`** and never re-invented:
 | `RegionTransitionStarted` | `fx_region_fade` (screen fade; §12.6) | 2 | screen-anchored |
 | `RunEnded` | `fx_boss_death`-class victory/defeat flourish | 2 | screen-anchored |
 | `WaveStarted` | `fx_wave_start` (edge flourish) | 0 | screen-anchored |
+| `RoundEventStarted` | `fx_event_<eventId>` (the banner is UI, `08`; this is the world effect: `blessing_aura` a pulsing ground ring that follows the player, `demon_surge` a violet screen-edge tint, `treasure_imp` a gold sparkle trail on the imp, `star_fall` none until a telegraph) | 2 | player-anchored or screen-anchored; ends on `RoundEventEnded` |
+| `RoundEventEnded` | `fx_event_<eventId>_end` | 0 | as the start effect |
+| `RoundCleared` | `fx_round_clear` (edge flourish) | 0 | screen-anchored |
+| `TelegraphStarted` (`telegraphKind: starfall`) | `fx_telegraph_starfall`: the ground circle fills over the windup while a star mesh descends to it, then an impact burst | 2 | attached to `handle` for the whole windup |
 
 Events not listed (e.g. `EntitySpawned`, `EssenceBanked`, `RerollUsed`) have **no VFX binding** in the MVP and are handled by UI or by nothing. A `TelegraphStarted`'s `kind` and `windupTicks` payload drive the indicator's **duration**, which stays sim-owned (§8.1).
 
@@ -503,17 +509,19 @@ Browsers suspend an `AudioContext` created before a user gesture. Handling:
 
 **Stylized 3D fantasy** (init brief §13.1): colourful but coherent environments, distinct creature silhouettes, readable enemy animations, high-visibility attack effects, clear damage feedback, unique boss identities, smooth character animation. The look is **low-poly with flat-ish shading and strong value contrast** — a look that reads at a glance from a third-person distance, matches the low triangle budgets (§12), and renders fast on the target machine class. **Favour a consistent art direction over realistic graphics** (init brief §13.1, verbatim).
 
+**The shipped look (P1.5)** is the original, bright, anime-inspired fantasy-MMO style defined in §10.7–§10.12: chibi proportions, cel shading, ink outlines, a saturated pastel palette, a gradient sky and grassy fields. §10.1's init-brief list stays the checklist; §10.7 is how it is met.
+
 ### 10.2 Readable silhouettes and distinct creature identities
 
-- **Silhouette first, detail second.** Every archetype must be identifiable from its **outline alone** at `PERF_RENDER_DISTANCE_M`: the Groveller is squat and wide-jawed, the Skitterling is tall and thin-limbed, the Stonehusk is a broad block, the Mire Spitter has an elongated snout/barrel, the explosive enemy is a bulbous sac. No two archetypes share a silhouette class.
-- **Distinct creature identities** extend to **animation personality**: the Skitterling's walk is a fast scuttle, the Stonehusk's is a deliberate plod, the boss is heavy and weighty. Motion is part of identity, not decoration.
+- **Silhouette first, detail second.** Every archetype must be identifiable from its **outline alone** at `PERF_RENDER_DISTANCE_M`: the Gloomimp is squat and wide-jawed, the Flitfiend is tall and thin-limbed, the Obsidian Brute is a broad block, the Bogcaster has an elongated snout/barrel, the explosive enemy is a bulbous sac. No two archetypes share a silhouette class.
+- **Distinct creature identities** extend to **animation personality**: the Flitfiend's walk is a fast scuttle, the Obsidian Brute's is a deliberate plod, the boss is heavy and weighty. Motion is part of identity, not decoration.
 - **Elites read as elites:** a distinct rim/emissive and a slight scale-up over their base archetype (R-11.18 stat multiplier carries to the visual), never merely a recolour of a basic.
 
 ### 10.3 Colour usage that keeps threats readable
 
 - **Threat colour is reserved.** The palette assigns telegraph/warning hues to *nothing else*: hostile telegraphs, hazard decals, and incoming projectiles use the warning band; friendly and neutral props never do. This keeps "orange means danger" true everywhere.
 - **Element colour is consistent** across VFX, trails, damage numbers and hit flashes (Fire = one hue family, Physical = another, etc.), so a player learns the vocabulary once.
-- **Value contrast over saturation:** readability comes from light/dark contrast, not from maximum saturation; a busy arena at 250 enemies stays legible because the crowd is mid-value and the threats are high-value against a low-value floor.
+- **Value contrast over saturation:** readability comes from light/dark contrast, not from maximum saturation (the pastel palette of §10.8 is bright but keeps a dark ink outline on every unit, so every silhouette keeps its value contrast); a busy arena at 250 enemies stays legible because the crowd is mid-value and the threats are high-value against a low-value floor.
 - **Region palettes are differentiated but share a warning band:** the three MVP regions (`07` §7) each get a distinct ambient/bed palette, but the warning/telegraph band is identical across them so the "danger" signal transfers between regions unchanged.
 
 ### 10.4 The constraint: readability outranks beauty
@@ -527,6 +535,102 @@ Browsers suspend an `AudioContext` created before a user gesture. Handling:
 ### 10.6 Original IP only
 
 Per AGENTS §5: **original intellectual property only.** No franchise names, designs, silhouettes, sounds, maps or lore — and nothing recognizably derivative. Every creature, boss, region, effect and cue is original. Asset intake (§11.3) rejects anything that fails this check; there is no "homage" exception.
+
+### 10.7 The style, in generic terms
+
+The look is **original** and described only by its properties. Nothing in the repository, its docs or its commits names an existing work, studio or franchise as a reference, and no shape, name, palette or composition is copied from one (`AGENTS.md` §5, §10.6; `DECISIONS.md` D-30).
+
+| Property | Specification |
+|---|---|
+| Proportions | **Chibi (super-deformed):** the head is at least `PRES_CHIBI_HEAD_FRAC` of the model's visual height, the body is short and rounded, limbs are stubs, eyes are large. Applies to the three creatures and to the demons; bosses keep a large head but a taller body. |
+| Shading | **Cel shading:** `PRES_TOON_BANDS` discrete light bands from a nearest-filtered ramp (§10.9), no specular, no normal maps. |
+| Line | A **dark ink outline** on every lit unit (inverted hull, §10.9), thicker on bosses. |
+| Colour | A saturated **pastel** palette (§10.8): light, clean hues, with the ink line carrying the value contrast. |
+| Light | A warm key light, a sky/ground hemisphere ambient, and a soft **rim light** (`PRES_RIM_STRENGTH`) on lit units. |
+| World | A **gradient sky** dome (no texture), horizon fog in the sky's horizon colour, and **grassy fantasy fields** with scattered flowers, rocks and round-crowned trees. |
+| Motion | Bouncy and readable: idle bob, walk squash and stretch, a short hit flash (§10.10). |
+
+### 10.8 Palette tokens
+
+Colours are tokens, each an sRGB hex. A token name is the key `11` §5.18's `paletteId` and §5.21's `tint` resolve against. The `src/render/models/palette.ts` table is the only place a hex appears in code; the run UI's stylesheet generates its `--hz-*` custom properties from it (`src/ui/root/ui-tokens.ts`), and a test scans `src/render` and `src/ui` for a literal.
+
+| Token | Hex | Use |
+|---|---|---|
+| `ink` | `#2b2140` | outlines, eyes, noses |
+| `sky_top` / `sky_horizon` | `#6db6ff` / `#dff4ff` | gradient dome and fog |
+| `sun_warm` | `#fff1cf` | key light colour |
+| `grass_light` / `grass_mid` / `grass_dark` | `#a5e86b` / `#70cf5c` / `#3fa14f` | field patches |
+| `grove_light` / `grove_mid` / `grove_dark` | `#7fd6a0` / `#3fae86` / `#25786b` | region 2 ground |
+| `sanctum_light` / `sanctum_mid` / `sanctum_dark` | `#c7b8f0` / `#8f7cd0` / `#5a4a9e` | region 3 ground |
+| `path_sand` | `#ecd9ab` | arena edge, trodden ground |
+| `flower_pink` / `flower_gold` / `flower_white` | `#ff8fc2` / `#ffd45e` / `#fff6ee` | meadow detail |
+| `bark` / `leaf_light` / `leaf_dark` / `stone` | `#a9783f` / `#7fe07a` / `#43b05b` / `#b8b2c7` | props |
+| `ember_body` / `ember_flame` / `ember_cream` | `#ff9d63` / `#ffd36e` / `#fff0d6` | Emberling |
+| `aqua_body` / `aqua_fin` / `aqua_pale` | `#63c9ff` / `#a58bff` / `#d2f4ff` | Aquafin |
+| `thorn_body` / `thorn_shell` / `thorn_belly` | `#8fd36e` / `#c99a5b` / `#f3e6b8` | Thornback |
+| `demon_imp` / `demon_fast` / `demon_tank` / `demon_ranged` / `demon_blast` | `#b878e0` / `#f08ac0` / `#7d74d6` / `#6fd1c0` / `#9a7ae8` | the five demon archetypes |
+| `demon_horn` / `demon_glow` | `#f7efe0` / `#fff3a0` | horns, eyes, mouths |
+| `elite_gold` | `#ffd45e` | elite crown and trim |
+| `boss_main` / `boss_dark` / `boss_glow` | `#6a52c2` / `#3a2d78` / `#ffe27a` | bosses |
+| `tint_imp_gold` | `#ffcf4d` | Gilded Imp |
+| `orb_xp` / `orb_heal` | `#59e0ff` / `#7dffb0` | pickups |
+| `fire` / `water` / `lightning` | `#ff9040` / `#4fb9ff` / `#ffe84d` | friendly projectile elements, hit flashes |
+| `earth` / `shadow` / `physical` | `#d1ac60` / `#a070ff` / `#f6f2ea` | friendly projectile elements, hit flashes |
+| `warning` | `#ff4a2e` | **reserved:** hostile telegraphs, hazard decals, hostile projectiles (§10.3) |
+
+The demon hues avoid the `warning` band, so "red-orange means danger" stays true (§10.3). A model never uses `warning`. This table is the machine-readable vocabulary `11` Deferred item 31 asked for.
+
+### 10.9 Toon shading, outline, light, sky and ground
+
+- **Body material.** `MeshToonMaterial` with `vertexColors: true` and a `gradientMap`: a `DataTexture` of `PRES_TOON_BANDS` texels, `NearestFilter` for `minFilter` and `magFilter`, no mipmaps, the default `NoColorSpace` (three.js requires this of a gradient map). The `InstancedMesh`'s per-instance colour multiplies the vertex colour; the snapshot's `tint` lane writes it (white is untinted).
+- **Rim light.** A fresnel term added to the toon fragment stage (an `onBeforeCompile` patch), strength `PRES_RIM_STRENGTH`, in `sun_warm`. Render only.
+- **Outline.** A second `InstancedMesh` per kind sharing the body's instance matrices, drawn with a `BackSide` `MeshBasicMaterial` in `ink`. The outline width is baked into the hull geometry: `buildOutlineGeometry` copies the body's geometry, gives the copy creased smooth normals (`toCreasedNormals`, so the line has no gaps at hard edges) and offsets each vertex along its normal by `PRES_OUTLINE_WIDTH_M` (`PRES_OUTLINE_WIDTH_BOSS_M` for bosses), once, when the renderer is built. The material therefore has no width uniform and the line costs no per-frame vertex work. Pickups, projectiles and telegraphs have no outline.
+- **Light.** One directional key light and one hemisphere light (sky colour above, ground colour below). Shadows follow the tier table (`13` §9.2): a single shadow-map cascade on High, reduced on Medium, none on Low.
+- **Sky.** One inside-out sphere with a vertical gradient `sky_top` → `sky_horizon`, drawn first with depth writes off, and linear fog in `sky_horizon`. One draw call.
+- **Ground.** A single plane for the arena extent with a vertex-colour patchwork of the region's three ground tokens, the patch pattern a pure function of position (a hash, not a random draw), plus one instanced mesh of grass tufts (`PRES_GRASS_TUFT_MAX` at most) and flower dots. Props (round trees, rocks, bushes, crystals) are instanced per prop kind from the region's decoration slots (`07` §2.2). Region 1 uses the `grass_*` tokens, region 2 the `grove_*`, region 3 the `sanctum_*`.
+- **Post.** Bloom and vignette only, as `13` §9.2 allows.
+
+### 10.10 Procedural animation (render only)
+
+Animation is a function of the snapshot, the events and the **render clock** (the frame time), never of sim state it could change, and it writes only the instance matrix and the instance colour lane. It reads no sim stream (`STREAM_COSMETIC` is the only random source the layer may use, §12.3, and a per-instance phase comes from the entity handle instead).
+
+| Motion | Rule |
+|---|---|
+| Idle bob | `y += PRES_BOB_AMP_FRAC × height × sin(2π × bobHz × t + φ)`, `φ` a hash of the handle index so a crowd does not bob in step. `bobHz` is the recipe's. |
+| Walk squash and stretch | The speed comes from the displacement between the previous and current snapshot positions. The walk phase advances by `2π × cyclesPerM × distance`, so feet do not skate. Scale `Y × (1 + k·s)` and `XZ × (1 − k·s/2)` with `s = sin(phase)` and `k = PRES_WALK_SQUASH_FRAC × recipe.squash`, faded in with speed. |
+| Lean | The model leans toward its heading by up to `PRES_LEAN_MAX_DEG × recipe.lean`, proportional to speed. |
+| Hit flash | `DamageDealt` on a handle sets its instance colour to flash white for `PRES_HIT_FLASH_S` (`09` §7.3 owns the trigger). |
+| Spawn pop | A newly seen handle scales from 0 to 1 over `PRES_SPAWN_POP_S`. |
+
+Per-instance state (phase, flash-until, pop-start) lives in typed arrays preallocated at each kind's instance capacity, so the animation driver allocates nothing per frame (§4.4).
+
+| Tunable (new, this document) | Value |
+|---|---|
+| `PRES_CHIBI_HEAD_FRAC` | 0.42 |
+| `PRES_TOON_BANDS` | 3 (ramp texels 0.55, 0.8, 1.0) |
+| `PRES_RIM_STRENGTH` | 0.25 |
+| `PRES_OUTLINE_WIDTH_M` | 0.035 |
+| `PRES_OUTLINE_WIDTH_BOSS_M` | 0.06 |
+| `PRES_GRASS_TUFT_MAX` | 600 |
+| `PRES_BOB_AMP_FRAC` | 0.03 |
+| `PRES_WALK_SQUASH_FRAC` | 0.10 |
+| `PRES_LEAN_MAX_DEG` | 10 |
+| `PRES_HIT_FLASH_S` | 0.12 |
+| `PRES_SPAWN_POP_S` | 0.2 |
+| `PRES_EVENT_BANNER_S` | 3.0 (how long the round-event banner stays; presentation, `08` owns the widget) |
+
+These are presentation tunables with no rulebook ID, in the register of `PRES_MESH_VARIANTS_MAX`.
+
+### 10.11 Readability under the style
+
+- Outline plus the demon hues keep the player distinct from the crowd; the creatures are warm or cool and glossy, the demons are violet, magenta and teal with glowing eyes (§10.8).
+- Elites carry the `elite_gold` crown or horn trim; bosses are larger and use the thicker outline. Neither is a recolour of a basic (`09` §3.1).
+- A hostile projectile is `warning` with a pale core; a friendly projectile is its element colour with a white core.
+- Where this section's beauty and §10.4's readability conflict, readability wins.
+
+### 10.12 What the style does not include
+
+No texture authoring, no normal or specular maps, no skeletal animation, no per-instance unique geometry, no post-processing beyond §10.9. The look is the P1.5 deliverable, not final art: the models keep `status: placeholder` in `16` and a GLB replaces any of them by the swap contract (`16` §6) with no code change.
 
 ---
 
@@ -774,11 +878,49 @@ The fallback path exists so that a content/asset mismatch degrades to "ugly but 
 
 **Final art may not exist yet, and this document says so.** The MVP ships with what it actually has:
 
-- **Units and bosses:** greybox / procedurally-tinted low-poly primitives (capsule bodies with silhouette-defining boxes/limbs, a distinct colour per archetype) with placeholder Idle/Move/Attack clips. This is a legitimate shipped state (an "unfinished surface ships visibly disabled and labelled" state per AGENTS §5) — the loading screen and a small in-world marker label the build "prototype art".
+- **Units and bosses:** the procedural models of §11.11 (from P1.5; before it, greybox primitives), drawn in the style of §10.7. Their idle, walk and hit motion is procedural (§10.10), not clip playback. This is a legitimate shipped state (an "unfinished surface ships visibly disabled and labelled" state per AGENTS §5) — the loading screen and a small in-world marker label the build "prototype art".
 - **Orbs, projectiles, particles, decals, telegraphs:** procedural unlit primitives (spheres, quads, rings) — these are cheap to author well even as placeholders and often survive into the final build.
 - **Environments:** greybox arenas built directly from the region JSON's `obstacles`/`elevation` AABBs, with a flat region-palette ground and simple instanced box props in the decoration slots.
 - **There is no finished art to describe.** This document does **not** describe art that does not exist as if it were done (AGENTS §5). The art-direction rules in §10 are the **target** the placeholder work moves toward; a reader must not mistake §10's descriptions for shipped assets.
 - **Fake functionality is forbidden:** an effect record, cue record, or renderer entry that is registered but does nothing is a defect; every registered effect/cue either plays or is not registered.
+
+### 11.11 Procedural models
+
+**Decision** (`DECISIONS.md` D-31): the units, pickups, projectiles, props and ground of the MVP are built in code from three.js primitive geometry. There are no external asset files and no new dependency; the helpers used ship inside `three` (`three/examples/jsm/utils/BufferGeometryUtils.js`).
+
+**The recipe.** One `ModelRecipe` per mesh-kind, in `src/render/models/` (registry R20, `10` §8):
+
+```ts
+interface ModelRecipe {
+  meshKind: MeshKindId;            // the snapshot lane (16 §12.1)
+  id: string;                      // the roster objectId (16 §4)
+  parts: ModelPart[];              // merged into one geometry
+  outline: "none" | "unit" | "boss";
+  anim: { bobHz: number; squash: number; cyclesPerM: number; lean: number }; // §10.10 multipliers
+}
+interface ModelPart {
+  shape: "sphere" | "box" | "cylinder" | "cone" | "capsule" | "torus" | "octahedron" | "icosahedron" | "wedge";
+  size: [number, number, number];  // extents in metres
+  offset: [number, number, number];
+  rotationDeg?: [number, number, number];
+  color: PaletteToken;             // §10.8; written to the vertex colour attribute
+  segments?: number;               // radial segments; default from the class budget
+}
+```
+
+**The build.** At scene creation, once per kind and never per frame: build each part from the matching three.js primitive, apply its transform, write its token as a linear-light vertex colour, and merge the parts with `mergeGeometries` into one `BufferGeometry` (all parts carry the same attribute set, which `mergeGeometries` requires). The outline hull is a clone with `toCreasedNormals` applied. Geometry is disposed at teardown.
+
+**Rules.**
+1. **One geometry per kind.** Instancing is preserved (`13` §7.4): per kind, one `InstancedMesh` for the body and one for the outline.
+2. **Pivot and axes** are `09` §11.3's: feet centre, Y-up, forward `+Z`, uniform scale 1.
+3. **Fit.** The model's lateral extent is at least the collider's (`09` §3.4); the roster tables of `16` §12 size parts from the `R-2.7` and `R-11.2` capsule so this holds by construction.
+4. **Budget.** Triangles per kind are within `09` §11.3's class row, counted from the built geometry in a headless test (the builder uses no WebGL).
+5. **Fallback.** A lane with no recipe draws as kind 0 (`09` §11.9), never as another archetype.
+6. **Swap.** A GLB that conforms to §11.3 replaces a recipe through the same lane with no code change (`16` §6).
+
+**Draw cost.** Two draws per outlined kind and one per un-outlined kind. With the roster of `16` §12 the models cost well under the Medium budget of `13` §7.1, before the sky, the ground, the tufts, the props, the portal and the zones; the P1.5 gate reads `renderer.info.render.calls` and asserts the measured value against `13` §7.1.
+
+**Sources (verified).** `MeshToonMaterial.gradientMap` must be a nearest-filtered texture in `NoColorSpace`, and `InstancedMesh.instanceColor` exists: `node_modules/three/src/materials/MeshToonMaterial.js` and `src/objects/InstancedMesh.js` at the pinned `three` 0.186.1 (`DECISIONS.md` D-18). `mergeGeometries` and `toCreasedNormals` are exported by `examples/jsm/utils/BufferGeometryUtils.js` at tag r186: https://raw.githubusercontent.com/mrdoob/three.js/r186/examples/jsm/utils/BufferGeometryUtils.js . The `BackSide` constant is in `src/constants.js` of the same package. Whether `instanceColor` values above 1.0 brighten a toon material enough to read as a flash is not verified; the renderer task proves the flash by capture and falls back to a white-mix uniform if it does not.
 
 ---
 

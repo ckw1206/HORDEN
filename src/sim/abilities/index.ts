@@ -19,6 +19,7 @@ export type { SlotIndex } from "./instance";
 
 export {
   assignActiveSlot,
+  lowestFreeActiveSlot,
   assignPassiveSlot,
   createStartingLoadout,
   isStartingSlot,
@@ -51,7 +52,13 @@ export {
 export type { FireScratch } from "./behaviors/dispatch";
 export { homingTargetForMotion, projectileBehaviorFactory } from "./behaviors/projectile";
 export type { ProjectileBehaviorContext, ProjectileEmission } from "./behaviors/projectile";
-export { casterHandleFor, resolveFireAim, slotHasTarget, targetHandleFor } from "./targeting-side";
+export {
+  casterHandleFor,
+  resolveFireAim,
+  slotHasTarget,
+  strategyYieldsTarget,
+  targetHandleFor,
+} from "./targeting-side";
 export type { FireAim } from "./targeting-side";
 
 export {

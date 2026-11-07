@@ -1,0 +1,96 @@
+/**
+ * `render/scene/toon` — the cel-shading materials (`09` §10.9). L4. Creating a material
+ * or a texture needs no GL context, so these are built and inspected headless.
+ *
+ * - The ramp is a `DataTexture` of `PRES_TOON_BANDS` texels, nearest-filtered, no mipmaps and
+ *   no colour space, which is what `MeshToonMaterial.gradientMap` requires.
+ * - The body material is a `MeshToonMaterial` reading vertex colours, with a fresnel rim term
+ *   added to the fragment stage.
+ * - The outline material draws back faces in `ink`; the hull geometry carries the width.
+ */
+
+import {
+  BackSide,
+  Color,
+  DataTexture,
+  MeshBasicMaterial,
+  MeshToonMaterial,
+  NearestFilter,
+  NoColorSpace,
+  RedFormat,
+  UnsignedByteType,
+  type WebGLProgramParametersWithUniforms,
+} from "three";
+import {
+  PALETTE_LINEAR,
+  PRES_RIM_STRENGTH,
+  PRES_TOON_BANDS,
+  PRES_TOON_RAMP,
+  type PaletteToken,
+} from "@/render/models";
+
+/** A three.js colour from a palette token, in linear light. */
+export function tokenColor(token: PaletteToken): Color {
+  const [r, g, b] = PALETTE_LINEAR[token];
+  return new Color(r, g, b);
+}
+
+/** The nearest-filtered `PRES_TOON_BANDS`-texel ramp. The caller disposes it. */
+export function createGradientMap(): DataTexture {
+  const texels = new Uint8Array(PRES_TOON_BANDS);
+  for (let i = 0; i < PRES_TOON_BANDS; i += 1) {
+    texels[i] = Math.round((PRES_TOON_RAMP[i] ?? 1) * 255);
+  }
+  const texture = new DataTexture(texels, PRES_TOON_BANDS, 1, RedFormat, UnsignedByteType);
+  texture.minFilter = NearestFilter;
+  texture.magFilter = NearestFilter;
+  texture.generateMipmaps = false;
+  texture.colorSpace = NoColorSpace;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+/**
+ * The rim term: `rimStrength × sun_warm × smoothstep` of the view-grazing fresnel, added to
+ * the outgoing light before the output stage. `normal` and `vViewPosition` are the toon
+ * fragment shader's own.
+ */
+const RIM_FRAGMENT = `
+	{
+		float rimFacing = 1.0 - saturate( dot( normalize( normal ), normalize( vViewPosition ) ) );
+		float rimTerm = smoothstep( 0.55, 1.0, rimFacing );
+		outgoingLight += uRimColor * ( uRimStrength * rimTerm );
+	}
+	#include <opaque_fragment>`;
+
+/**
+ * Patch a toon fragment shader with the rim term. Exported so a headless test can run it
+ * on the stock shader text.
+ */
+export function patchRimShader(
+  shader: Pick<WebGLProgramParametersWithUniforms, "uniforms" | "fragmentShader">,
+  rimColor: Color,
+  rimStrength: number,
+): void {
+  shader.uniforms.uRimColor = { value: rimColor };
+  shader.uniforms.uRimStrength = { value: rimStrength };
+  shader.fragmentShader = shader.fragmentShader
+    .replace("void main() {", "uniform vec3 uRimColor;\nuniform float uRimStrength;\nvoid main() {")
+    .replace("#include <opaque_fragment>", RIM_FRAGMENT);
+}
+
+/** The body material shared by every lit model: vertex colours, the ramp and the rim. */
+export function createToonMaterial(gradientMap: DataTexture): MeshToonMaterial {
+  const material = new MeshToonMaterial({ vertexColors: true, gradientMap });
+  const rimColor = tokenColor("sun_warm");
+  material.onBeforeCompile = (shader): void => {
+    patchRimShader(shader, rimColor, PRES_RIM_STRENGTH);
+  };
+  material.customProgramCacheKey = (): string => "horden-toon-rim";
+  return material;
+}
+
+/** The outline material: back faces in `ink`, fogged like the body. */
+export function createOutlineMaterial(): MeshBasicMaterial {
+  return new MeshBasicMaterial({ color: tokenColor("ink"), side: BackSide });
+}

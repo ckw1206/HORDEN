@@ -204,6 +204,10 @@ export interface EnemySpawnData {
   readonly spawnWeight?: Readonly<Record<RegionWeightKey, number>>;
   /** Run-time unlock gate in seconds (`R-11.16`); 0 in the MVP. */
   readonly unlockAtRunTimeS: number;
+  /** The round the archetype first enters the director's draw (`R-11.23`); `1` = from the first round. */
+  readonly unlockRound: number;
+  /** `false` = spawned only by a round event (`R-19.7`), never in the `R-11.16` draw. */
+  readonly directorEligible: boolean;
   /** Optional minimum region index; MVP 0 = any (`06` §2.1). */
   readonly minRegionIndex?: number;
   /** Optional content-side concurrency guard per type (`06` §2.1). */

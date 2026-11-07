@@ -12,17 +12,30 @@ import { describe, expect, it } from "vitest";
 import { makeSim, type SimHarness } from "../../../harness/make-sim";
 import { createFixtureSpec } from "../../../harness/content-fixture";
 import { publishRenderSnapshot } from "@/sim/snapshot";
-import { LANE_BY_ENEMY_TIER, STORE_LANES } from "@/sim/snapshot/mesh-kind-lanes";
+import { STORE_LANES } from "@/sim/snapshot/mesh-kind-lanes";
 import { startBossEncounter, type BossStore } from "@/sim/boss";
 import type { TransformStore } from "@/sim/combat";
 import { releaseEntity } from "@/sim/systems/cleanup-system";
 import { BOSS_DEFS } from "@/content/bosses";
 import { MESH_KIND } from "@/core/contracts";
-import type { EnemyTier } from "@/core/content-enums";
 import type { InputFrame } from "@/core/input";
 
 const SEED = 0xc1a5_51c0;
 const LANES = 7;
+/**
+ * The lanes an enemy row can carry (16 §12.1): the five roster archetypes, the elites
+ * (R-11.20) and the Gilded Imp (R-19.7), which a live run now spawns.
+ */
+const ENEMY_LANES: readonly number[] = [
+  MESH_KIND.ENEMY_BASIC,
+  MESH_KIND.ENEMY_FAST,
+  MESH_KIND.ENEMY_TANK,
+  MESH_KIND.ENEMY_RANGED,
+  MESH_KIND.ENEMY_EXPLOSIVE,
+  MESH_KIND.ENEMY_TREASURE,
+  MESH_KIND.ENEMY_ELITE,
+  MESH_KIND.ELITE_STORMSHELL,
+];
 
 function run(): SimHarness {
   return makeSim({
@@ -135,7 +148,9 @@ describe("every published entity kind carries its mesh-kind lane (09 §3.1)", ()
       const lanes = lanesOf(publishRenderSnapshot(h.sim, 0).entities);
       const count = (lane: number): number => lanes.filter((l) => l === lane).length;
       expect(count(MESH_KIND.PLAYER), "player rows").toBe(1);
-      expect(count(MESH_KIND.ENEMY_BASIC), "enemy rows").toBe(enemies);
+      // Each archetype has its own lane (16 §12.1): count the demon lanes together.
+      const demonRows = ENEMY_LANES.reduce((sum, lane) => sum + count(lane), 0);
+      expect(demonRows, "enemy rows").toBe(enemies);
       expect(count(MESH_KIND.UNSPECIFIED_OR_PROJECTILE), "projectile rows").toBe(projectiles);
       expect(count(MESH_KIND.XP_ORB), "orb rows").toBe(orbs);
       expect(lanes.length, "a row with no lane").toBe(1 + enemies + projectiles + orbs);
@@ -166,25 +181,13 @@ describe("every published entity kind carries its mesh-kind lane (09 §3.1)", ()
     expect(snap.entities[row * LANES + 5]).toBe(MESH_KIND.BOSS);
   });
 
-  it("maps every enemy tier and store kind to the expected lane", () => {
-    const expected: Record<EnemyTier, number> = {
-      basic: MESH_KIND.ENEMY_BASIC,
-      fast: MESH_KIND.ENEMY_BASIC,
-      tank: MESH_KIND.ENEMY_BASIC,
-      ranged: MESH_KIND.ENEMY_BASIC,
-      explosive: MESH_KIND.ENEMY_BASIC,
-      elite: MESH_KIND.ENEMY_ELITE,
-      miniboss: MESH_KIND.BOSS,
-      guardian: MESH_KIND.BOSS,
-      finalboss: MESH_KIND.BOSS,
-    };
-    expect(LANE_BY_ENEMY_TIER).toEqual(expected);
+  it("maps every store kind to the expected generic lane", () => {
     expect(STORE_LANES.map((entry) => [entry.store, entry.lane])).toEqual([
       ["Player", MESH_KIND.PLAYER],
       ["Boss", MESH_KIND.BOSS],
     ]);
-    // The lane values themselves are the wire contract the renderer draws by.
-    expect(MESH_KIND).toEqual({
+    // Lanes 0-6 keep their P1 values; lanes 7 and up are appended (16 §12.1).
+    expect(MESH_KIND).toMatchObject({
       UNSPECIFIED_OR_PROJECTILE: 0,
       ENEMY_BASIC: 1,
       ENEMY_ELITE: 2,

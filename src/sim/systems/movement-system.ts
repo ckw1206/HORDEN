@@ -100,6 +100,7 @@ import { moveTowards, type Vec3 } from "@/core/math";
 import { requireRegion, type RegionDef } from "@/content/maps/verdant_wilds";
 import type { Sim } from "../bootstrap";
 import type { MovementScratch } from "../system-scratch";
+import { runMoveSpeedPct } from "../progression";
 import { clampToBounds, sampleGroundHeight } from "../world";
 import { phaseMask, type SystemDef } from "./system-def";
 
@@ -126,10 +127,8 @@ export const PLAYER_MAX_SPEED_MPS = 6.0;
  * `R-3.1` — `PLAYER_MAX_SPEED_CAP_MPS`, the clamp on
  * `PLAYER_MAX_SPEED_MPS × (1 + ΣmoveSpeedPct)`.
  *
- * In this change no upgrade can raise `ΣmoveSpeedPct` above zero
- * (`RunProgression.modifiers` is not folded into a stat block on this path yet),
- * so the cap is not reachable from a live tick — but the clamp is applied so the
- * clamp and the rule are the same statement rather than a comment.
+ * `ΣmoveSpeedPct` is read from the run's modifier list (`runMoveSpeedPct`), so
+ * a move-speed Attribute raises the speed and the clamp bounds it.
  */
 export const PLAYER_MAX_SPEED_CAP_MPS = 14.0;
 
@@ -272,7 +271,10 @@ export const PlayerMovementSystem: SystemDef = {
     // R-3.3: the desired *velocity* is the unit direction at max speed. The cap
     // (R-3.1) is applied here, so raising ΣmoveSpeedPct can never exceed it.
     const hasInput = desiredDir.x !== 0 || desiredDir.z !== 0;
-    const maxSpeed = Math.min(PLAYER_MAX_SPEED_MPS, PLAYER_MAX_SPEED_CAP_MPS);
+    const maxSpeed = Math.min(
+      PLAYER_MAX_SPEED_MPS * (1 + runMoveSpeedPct(run)),
+      PLAYER_MAX_SPEED_CAP_MPS,
+    );
 
     // R-3.2's rate selection, and the rule names exactly three cases:
     //   - no input          -> friction (`PLAYER_FRICTION_MPSS`)

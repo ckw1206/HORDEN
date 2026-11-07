@@ -15,29 +15,46 @@
 
 import { describe, expect, it } from "vitest";
 
-import { ENEMY_DEFS } from "@/content/enemies";
+import { ENEMY_DEFS, tierEssenceValue, tierXpValue } from "@/content/enemies";
 import type { GameEvent } from "@/core/events";
 import { idx } from "@/core/ecs";
 import type { EnemyStore } from "@/sim/combat/enemy-store";
-import { XP_REGION_MULTIPLIER_SLOPE } from "@/sim/progression/constants";
+import { baseArchetypeCode, eliteDefForArchetypeCode, setInvulnerable } from "@/sim/combat";
+import { healthStoreFor } from "@/sim/systems/health-system";
+import { playerHandleOf } from "@/sim/player";
+import { SKIP_ESSENCE, XP_REGION_MULTIPLIER_SLOPE } from "@/sim/progression/constants";
 
 import { createFixtureSpec } from "../harness/content-fixture";
 import { makeSim, type SimHarness } from "../harness/make-sim";
 
-/** The survival seed `campaign-driving.test.ts` measures; the player lives past the window. */
+/** The seed `campaign-driving.test.ts` measures. */
 const SEED = 0x0f0f_0f0f;
 
-/** Ticks driven. The first enemy death on this seed lands near tick 600. */
+/**
+ * Ticks driven. The first enemy death on this seed lands near tick 195 and the first
+ * orb is collected near tick 553 (measured on the P1.5 sim).
+ */
 const WATCH_TICKS = 6000;
 
 function harness(): SimHarness {
-  return makeSim({
+  const h = makeSim({
     content: createFixtureSpec().build(),
     runSeed: SEED,
     mode: "classic",
     creatureId: "emberling",
     difficulty: "Normal",
+    // Round-event shard orbs (R-19.7) can level the player up mid-run; an unanswered
+    // level-up screen would stall the run, so each is skipped (R-9.10).
+    answerLevelUps: true,
   });
+  // Fixture condition: with real enemy velocity (R-11.8) and difficulty stat scaling
+  // (R-11.6) the idle player is killed by about tick 800-900 on this seed, and
+  // RUN_RESULTS freezes the spawn systems (R-14.3) before the XP that reaches a
+  // level threshold (R-9.7) is collected. Kills and rewards are the subject, not
+  // survival, so R-7.5 invulnerability keeps the run live through the production setter.
+  const player = playerHandleOf(h.sim.world);
+  if (player !== undefined) setInvulnerable(healthStoreFor(h.sim.world).recordFor(player), 1e12);
+  return h;
 }
 
 interface Observed {
@@ -45,7 +62,11 @@ interface Observed {
   expectedXp: number;
   expectedEssence: number;
   awardedXp: number;
+  /** XP the round events spawned as orbs (R-19.7 Star Fall shards), not kill drops (R-9.1). */
+  eventXp: number;
   levelReached: number;
+  /** Offer screens opened (level-up and round-end); the harness skips each one. */
+  offersOpened: number;
 }
 
 /**
@@ -60,30 +81,52 @@ function observe(h: SimHarness, ticks: number): Observed {
     expectedXp: 0,
     expectedEssence: 0,
     awardedXp: 0,
+    eventXp: 0,
     levelReached: 0,
+    offersOpened: 0,
   };
   for (let t = 0; t < ticks; t += 1) {
+    const orbsBefore = orbXp(h);
+    const awardedBefore = out.awardedXp;
     h.step(1);
     const events: GameEvent[] = h.drainEvents();
+    const killThisTick = events.some((e) => e.kind === "EntityDied");
     for (const e of events) {
       if (e.kind === "EntityDied") {
         const row = enemies.get(idx((e as GameEvent<"EntityDied">).handle));
         if (row === undefined) continue;
-        const def = ENEMY_DEFS[row.archetypeId];
+        // An elite's column is a composite code: drops come from its base archetype and
+        // the tier, hence the XP and Essence, from the elite's own record (R-9.1, R-11.20).
+        const def = ENEMY_DEFS[baseArchetypeCode(row.archetypeId)];
         if (def === undefined) continue;
+        const elite = eliteDefForArchetypeCode(row.archetypeId);
+        const xpValue = elite === undefined ? def.xpValue : tierXpValue(elite.tier);
+        const essenceValue = elite === undefined ? def.essenceValue : tierEssenceValue(elite.tier);
         out.enemyDeaths += 1;
         // `R-9.1`: per-orb value × `xpOrbCount`, scaled by the region at spawn.
         const regionMult = 1 + XP_REGION_MULTIPLIER_SLOPE * (h.sim.world.stage.regionIndex - 1);
-        out.expectedXp += def.xpValue * def.drops.xpOrbCount * regionMult;
+        // R-9.1 and R-19.7: the active round event's XP multiplier (1.0 unless Demon Surge is
+        // running) scales the orbs at spawn; the drop happens on the death tick.
+        const eventMult = h.sim.world.round.eventXpMult;
+        out.expectedXp += xpValue * def.drops.xpOrbCount * regionMult * eventMult;
         // `R-9.3`: every MVP record's `essenceDropChance` is 1.0, so each kill banks.
-        out.expectedEssence += def.essenceValue;
+        out.expectedEssence += essenceValue;
       } else if (e.kind === "XpAwarded") {
         out.awardedXp += (e as GameEvent<"XpAwarded">).amount;
+      } else if (e.kind === "LevelUpOffered" || e.kind === "RoundChoiceOffered") {
+        out.offersOpened += 1;
       } else if (e.kind === "LevelReached") {
         out.levelReached += 1;
       }
     }
-    if (h.sim.world.run.phase !== "RUN_ACTIVE") break;
+    // XP spawned this tick = change in ground XP + XP collected this tick. A tick with no
+    // enemy death can only have spawned it from a round event (R-19.7), never a kill (R-9.1).
+    if (!killThisTick) {
+      out.eventXp += orbXp(h) - orbsBefore + (out.awardedXp - awardedBefore);
+    }
+    // LEVEL_UP is a pause the harness answers on its next tick (R-9.8, R-9.10), not an end.
+    const phase = h.sim.world.run.phase;
+    if (phase !== "RUN_ACTIVE" && phase !== "LEVEL_UP") break;
   }
   return out;
 }
@@ -104,11 +147,19 @@ describe("R-5.14/R-9.3 kills award XP in a natural run", () => {
       0,
     );
     // Every orb a death dropped is either collected (an `XpAwarded`) or still on
-    // the ground. Their sum is the XP the dying records declare.
-    expect(seen.awardedXp + orbXp(h)).toBeCloseTo(seen.expectedXp, 9);
+    // the ground. Their sum, less the shard XP the round events spawned (R-19.7),
+    // is the XP the dying records declare (R-9.1).
+    expect(seen.awardedXp + orbXp(h) - seen.eventXp).toBeCloseTo(seen.expectedXp, 9);
     expect(seen.expectedXp).toBeGreaterThan(0);
     // `R-9.3`: the Essence award is banked directly per kill.
-    expect(h.sim.world.progression.essenceEarned).toBeCloseTo(seen.expectedEssence, 9);
+    // R-9.10, R-19.10: each offer screen the harness skipped also banked SKIP_ESSENCE; a
+    // screen still open at the end has not been skipped yet.
+    const skipped =
+      seen.offersOpened - (h.sim.world.progression.levelUpState === "LU_PRESENT" ? 1 : 0);
+    expect(h.sim.world.progression.essenceEarned).toBeCloseTo(
+      seen.expectedEssence + skipped * SKIP_ESSENCE,
+      9,
+    );
   });
 
   it("R-9.7/R-9.8: collected kill XP reaches the player and queues a level-up", () => {

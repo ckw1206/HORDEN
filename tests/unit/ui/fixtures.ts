@@ -33,6 +33,7 @@ export function choice(
   over: Partial<NonNullable<UiProjection["choice"]>> = {},
 ): NonNullable<UiProjection["choice"]> {
   return {
+    source: "level",
     level: 4,
     rerolls: 0,
     banishes: 0,

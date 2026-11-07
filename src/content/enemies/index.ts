@@ -24,6 +24,7 @@ import { fastSkitter } from "./fast-skitter";
 import { tankBulwark } from "./tank-bulwark";
 import { rangedSpitter } from "./ranged-spitter";
 import { explosiveBloom } from "./explosive-bloom";
+import { treasureImp } from "./treasure-imp";
 
 export type {
   EnemyDef,
@@ -65,11 +66,14 @@ export { fastSkitter } from "./fast-skitter";
 export { tankBulwark } from "./tank-bulwark";
 export { rangedSpitter } from "./ranged-spitter";
 export { explosiveBloom } from "./explosive-bloom";
+export { treasureImp } from "./treasure-imp";
 
 /**
  * Every authored enemy record, in declaration order — `06` §2.3's five basic
- * archetypes. The MVP *basic* count (`R-11.1`) is measured over the catalogue by
- * a test, not hardcoded here.
+ * archetypes, then the event-tier `treasure_imp` last. The position is the
+ * archetype code the `Enemy` row stores, so a new record appends and never reorders.
+ * The MVP *basic* count (`R-11.1`) is measured over the catalogue by a test, not
+ * hardcoded here.
  */
 export const ENEMY_DEFS: readonly EnemyDef[] = [
   basicCrawler,
@@ -77,6 +81,7 @@ export const ENEMY_DEFS: readonly EnemyDef[] = [
   tankBulwark,
   rangedSpitter,
   explosiveBloom,
+  treasureImp,
 ];
 
 /**
