@@ -89,6 +89,14 @@ import type {
  * (`12-save.md`) re-adds it in the D3 repair below.
  */
 import { STARTER_CREATURE_ID } from "./unlocks";
+/**
+ * R-15.5's level cap is owned by `content/meta/constants.ts` and reached
+ * here through the `content/meta` barrel — a downward import through the
+ * module's public entrypoint (`10` §4.1). The re-export under
+ * "Rulebook references used as grammar" keeps every save-side consumer on
+ * the owner's single value (AGENTS §1: one thing, defined once).
+ */
+import { META_UPGRADE_LEVEL_MAX } from "@/content/meta";
 
 /* ------------------------------------------------------------------ *
  * §7.1 step 5–6 outcome types                                         *
@@ -147,14 +155,12 @@ export type SaveValidationOutcome<T> =
  * ------------------------------------------------------------------ */
 
 /**
- * The R-15.5 meta-upgrade level cap (`01-core-rules.md`; constants
- * table `01-core-rules.md`), cited not restated per AGENTS §1; the clamp
- * it powers is §7.4's and §5.4's row `12-save.md`. This is the
- * save-side single source for the cap value: the load-side clamp lives here,
- * and the purchase path (05 §9.4) must consume this binding rather
- * than restate the number.
+ * The R-15.5 meta-upgrade level cap, re-exported from its owner
+ * `content/meta/constants.ts` (the import above). The grammar table below clamps
+ * with it, and the purchase path (05 §9.4) consumes the same binding, so the
+ * number is defined once and every save-side name denotes the owner's value.
  */
-export const META_UPGRADE_LEVEL_MAX = 10;
+export { META_UPGRADE_LEVEL_MAX };
 
 /** The `u32` upper bound of `lastSettledRunId` (§5.1's `lastSettledRunId` sketch
  * line in `12-save.md` — "u32"; §11.1). */
