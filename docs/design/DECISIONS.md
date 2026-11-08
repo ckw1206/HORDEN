@@ -1013,3 +1013,31 @@
 - **Decision:** the menu lists Play, Creature Collection, Upgrade Laboratory, Statistics, Settings, in that order, with `08` §4.1's button names as the label text. The labels are constants in `ui/hub/main-menu.tsx` (not `HUB_STRINGS`, which L-H owns). The Collection and Laboratory stylesheets (`COLLECTION_CSS`, `LAB_CSS`) are appended after `HUB_CSS` in the shell's `<style>`. Statistics uses the `HUB_CSS` classes and has no stylesheet of its own.
 - **Why:** `08` §4.1 gives the names and the meta-row order but no copy module.
 - **Reversal:** move the constants into `HUB_STRINGS`.
+
+## D-430 — `test:perf:smoke` runs the two perf test files; the timing harness stays a separate command
+
+- **Date:** 2026-11-08 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** `pnpm run test:perf:smoke` runs `vitest run` over exactly `tests/headless/perf-stress-smoke.test.ts` and `tests/headless/perf-pool-cycles.test.ts` on the default `vitest.config.ts` — its test timeout covers the ten-cycle test, and that test's `--expose-gc` needs no special pool. `tools/perf-sim.mjs` stays the separate `node tools/perf-sim.mjs` command named in `15` §12's gate. The commands table carries one row for the script and names the harness in it.
+- **Why:** `13` §12.1 classes the harness's rows as host-measured observations that carry no pass/fail; folding the harness into a test script turns a measurement into a gate. The two files are the whole L-K test scope, and the default config is what `pnpm run test` already runs them under, so the script exercises the same code path as the suite.
+- **Reversal:** add the harness to the script, or match `tests/headless/perf-*.test.ts` by glob when a third perf file lands.
+
+## D-431 — The save grammar reads R-15.5's level cap from `content/meta` and re-exports the owner's binding
+
+- **Date:** 2026-11-08 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** `services/save/validate.ts` declares no cap number of its own: it imports `META_UPGRADE_LEVEL_MAX` through the `content/meta` barrel — the owner of the `R-15.5` level cap — and re-exports that binding, so the save-side grammar table and every existing `META_UPGRADE_LEVEL_MAX` import from `@/services/save/validate` denote the owner's value. `content/meta/constants.ts` is the single `META_UPGRADE_LEVEL_MAX` declaration in `src/`; the edge runs downward through the public entrypoint (`10` §4.1).
+- **Why:** one thing, defined once (`AGENTS.md` §1's duplicate-definition rule). The re-export holds the save surface stable for the save tests outside this change's scope, so no consumer changes and no number appears twice.
+- **Reversal:** point consumers at `@/content/meta` directly and drop the re-export; the save barrel's export list is untouched either way.
+
+## D-432 — The meta-loop browser gate and its production routing ship with the hub's app wiring, not before
+
+- **Date:** 2026-11-08 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** `tests/browser/p3-meta-loop.spec.ts` and the two `testMatch` lines in `playwright.config.ts` that route it to the `production` project ship with the hub's app wiring (`15` §12's L-L), not before it. That change adds the Laboratory, Collection and Statistics nodes to the screen graph, enables the main-menu controls, and builds a run's `metaStats` from the profile's kept levels. Until it lands, the production hub routes no Laboratory screen (`08` §2.2's set has no such node), the built run passes an empty `metaStats` (`R-15.13`), and the gate loop — menu to Laboratory, purchase, reload, second-run denominator (`R-15.9`) — has no reachable path to assert; a spec written now would fake navigation or an outcome (`AGENTS.md` §5). The rest of the integration prep ships without it.
+- **Why:** the gate assumes the wiring's edges and the run-start read as existing (`15` §12's gate item 3); reimplementing them inside a test spec duplicates another change's screens, and a passing spec over a fake path is the defect `AGENTS.md` §4 names for a check that cannot fail honestly.
+- **Reversal:** none needed; the spec and the two routing lines land together once the hub exposes the menu controls.
+
+## D-433 — The pacing report's first-purchase prices stay test-side literals until `services/save` exports `priceOf` at its barrel
+
+- **Date:** 2026-11-08 (decided by coordinator under owner delegation 2026-11-07).
+- **Decision:** `tests/headless/economy-pacing.test.ts` keeps its `PRICES` table (each entry cited to `R-15.5`'s level-0 column) until `services/save` exports `priceOf` through its public barrel; the test then reads the same figures from `priceOf` at the ladder's level 0 and deletes the table. The deep path `@/services/save/meta` stays reserved for the save tests written against it, and no consumer deep-imports from outside the save tests.
+- **Why:** `priceOf` owns the price formula; re-deriving `costBase × (level + 1)` in the test would duplicate the formula, not dedupe the number. Widening a module's public surface is that module's boundary call, outside this prep's scope.
+- **Reversal:** one export line in `src/services/save/index.ts` plus the test's import swap; the assertions and rule citations do not move.
