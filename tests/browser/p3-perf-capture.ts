@@ -500,6 +500,14 @@ export interface HostFingerprint {
   readonly softwareGl: boolean;
 }
 
+/**
+ * Whether a renderer string names a software rasteriser. The capture also refuses Windows' WARP
+ * ("Microsoft Basic Render Driver"), which the renderer's own probe does not count (`14` §15.2).
+ */
+export function isSoftwareGl(renderer: string): boolean {
+  return isSoftwareRendererName(renderer) || /microsoft basic render/i.test(renderer);
+}
+
 /** The host's fingerprint; `renderer` and `browser` come from the page. */
 export function hostFingerprint(browser: string, renderer: string): HostFingerprint {
   const cores = cpus();
@@ -513,7 +521,7 @@ export function hostFingerprint(browser: string, renderer: string): HostFingerpr
     node: process.version,
     browser,
     renderer,
-    softwareGl: isSoftwareRendererName(renderer),
+    softwareGl: isSoftwareGl(renderer),
   };
 }
 

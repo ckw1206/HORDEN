@@ -43,12 +43,13 @@ import {
  * With `P3_TARGET_HW=1` the spec also asserts rows A1 to A4 of `13` §12 on the frame times it
  * recorded and writes `artifacts/perf/P3-target-timings.json`. `13` §12 gates those rows on the
  * full measured window the stress scene defines (`13` §10), so a target run plays on for that
- * window from the first frame at the load and refuses to record or assert anything when the
- * window comes up short — a player death ends it quietly, and the run then fails on the window
- * instead. The window is not held at the load: the bot keeps playing and the enemy count moves,
- * so both artifacts report the window's load profile (frames at the cap, their share, the
- * fewest enemy rows) beside the rows judged on it. A target run fails at once on a software
- * renderer, before the window starts. Without
+ * window from the frame last drawn when the spec's poll first sees the enemy lane at the cap
+ * (possibly a few frames after the first frame at the cap) and refuses to record or assert
+ * anything when the window comes up short — a player death ends it quietly, and the run then
+ * fails on the window instead. The window is not held at the load: the bot keeps playing and the
+ * enemy count moves, so both artifacts report the window's load profile (frames at the cap, their
+ * share, the fewest enemy rows) beside the rows judged on it. A target run fails at once on a
+ * software renderer, before the window starts. Without
  * `P3_TARGET_HW` frame times are only recorded: this host's headless Chromium draws on a
  * software rasteriser, whose timings are not evidence (`14` §15.2), so the A1 to A4 rows are
  * written `"unmeasured on target"`.
@@ -288,7 +289,8 @@ test.describe("[P3-perf] render counters on the production build", () => {
     );
     const loadFrame = (await readLastSample(page))!.index;
 
-    // Play on from the first frame at the load: a short span on any host, the measured window on
+    // Play on from the frame last drawn when the poll above first saw the cap (possibly a few
+    // frames after the first frame at the cap): a short span on any host, the measured window on
     // target hardware. The enemy count is not held; it is recorded per frame.
     const holdMs = TARGET_HW ? TARGET_WINDOW_MS : HOLD_MS;
     const heldStart = Date.now();
@@ -330,7 +332,7 @@ test.describe("[P3-perf] render counters on the production build", () => {
       maxTriangles = Math.max(maxTriangles, atLoad.triangles[i]!);
     }
     const first = sampleAt(all, 0);
-    // The window's load profile: every frame from the first at the load to the end of the run,
+    // The window's load profile: every frame from that observed frame to the end of the run,
     // and how many of them the enemy lane drew at the cap. Reported, not asserted.
     const windowLoad = {
       framesInWindow: atLoad.calls.length,

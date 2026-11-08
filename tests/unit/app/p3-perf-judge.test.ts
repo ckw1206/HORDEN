@@ -7,6 +7,7 @@
 import { describe, expect, it } from "vitest";
 import {
   evaluateTargetRows,
+  isSoftwareGl,
   loadMeasuredWindowSeconds,
   loadTargetThresholds,
   summariseFrameTimes,
@@ -69,6 +70,31 @@ describe("summariseFrameTimes (13 §12 A1–A4 inputs)", () => {
     // 91..100 are over 90 ms; 90 itself is not.
     expect(summary.droppedPercent).toBe(10);
     expect(summary.overMs).toBe(90);
+  });
+
+  it("takes the nearest rank, ceil(p/100 * n), where it differs from the floor rank", () => {
+    // n = 10: ceil(9.5) = ceil(9.9) = 10, while a floor rank would give 9 for both.
+    const summary = summariseFrameTimes([3, 10, 1, 7, 5, 2, 9, 4, 8, 6], 90)!;
+    expect(summary.p95Ms).toBe(10);
+    expect(summary.p99Ms).toBe(10);
+  });
+});
+
+describe("isSoftwareGl (no A1–A4 verdict on a software renderer)", () => {
+  it("counts SwiftShader and Windows' WARP as software, a real GPU as not", () => {
+    expect(
+      isSoftwareGl(
+        "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero)), SwiftShader driver)",
+      ),
+    ).toBe(true);
+    expect(
+      isSoftwareGl(
+        "ANGLE (Microsoft, Microsoft Basic Render Driver Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      ),
+    ).toBe(true);
+    expect(
+      isSoftwareGl("ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 Direct3D11 vs_5_0 ps_5_0, D3D11)"),
+    ).toBe(false);
   });
 });
 
