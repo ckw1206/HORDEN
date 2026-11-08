@@ -28,7 +28,7 @@ import { decodePngStats } from "./png-decode";
  *
  * A full Classic victory takes about 18 real minutes in a browser, so it is proven by the
  * headless bot gate (`tests/headless/p2-classic-victory.test.ts`); this gate proves the flow and
- * the surfaces (`DECISIONS.md` D-285):
+ * the surfaces (`DECISIONS.md` D-285; the HUD objective is not asserted, D-407):
  *
  * - `flow`: Start, Boot, Main menu, Character select (a locked creature cannot advance, Emberling
  *   is selected), Mode select (Classic, Normal), Begin run; the HUD shows the region name, wave
