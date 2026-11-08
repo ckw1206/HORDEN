@@ -781,11 +781,12 @@ lines — each labeled as what it is. Nothing below is quoted from memory.
   foreground as the promise — Hades II's "EVERY RUN IS ITS OWN ADVENTURE", Dead Cells' kept
   "some progress" (§11) — and friction is visible where a studio publicly reacted to players:
   Ravenswatch's full economy walk-back, "this drastic change was not in line with the
-  community's expectations… this solution was not adapted and fair to players" (§3, §7.3 [S15]),
-  is the clearest documented player-complaint record in this corpus, and it is about
-  permanent-power faucets — this doc's L1/L2 territory. Rogue Legacy 2's EA balance pass admits
-  early content had become "a touch too easy" and re-tunes the curve (§7.3 [S8]) — the
-  trivialization complaint answered while it was still fixable (§16 pitfall row L14).
+  community's expectations… this solution was not adapted and fair to players" (§1, §5; tail
+  fragment §7.3; [S15]), is the clearest documented player-complaint record in this corpus, and
+  it is about permanent-power faucets — this doc's L1/L2 territory. Rogue Legacy 2's EA
+  balance pass admits early content had become "a touch too easy" and re-tunes the curve
+  (§7.3 [S8]) — the trivialization complaint answered while it was still fixable (§16 pitfall
+  row L14).
 
 ### 21.2 New third-party reception fetches (2026-11-09, this pass; Wikipedia via MediaWiki api.php)
 

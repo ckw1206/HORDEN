@@ -171,10 +171,15 @@ read from its `contents` field during this pass).
 
 - Early Access 2023-04-06, release 2024-09-26 (store page fields; primary). Cadence angle
   (≈18-month EA) → lane 1. [P]
-- The store page pitches the co-op roguelite fusion in its own about-text — "solo or in co-op with
-  up to 4 players" (store copy, primary). [P] The "Diablo + Hades" phrase the store's news feed
-  repeats is press coverage syndicated into the developer's announcements — third-party wording
-  republished, not the store's own framing. [3P]
+- The store page pitches co-op play in its own about-text — "It can be played solo or with up to
+  four players in co-op" (store copy, primary: appdetails `detailed_description`, accessed
+  2026-11-09). [P] The line "Ravenswatch can be played solo or in co-op with up to 4 players" is
+  feed copy, not about-text — verbatim from a "Free Weekend on Ravenswatch!" news-feed
+  announcement (primary). [P] The Diablo-and-Hades comparison the store's news feed repeats is
+  press coverage syndicated into the developer's announcements, in wording like PCGamesN's item
+  title "A fairy-tale fusion of Diablo and Hades action" (`is_external_url: true`) — the literal
+  "Diablo + Hades" string does not appear in the feed; third-party wording republished, not the
+  store's own framing. [3P]
 - A co-op quality-of-life patch in the "Songs of Thieves" update cycle made it so any player can
   pause during a multiplayer run (news feed, primary). Small, but it names the class of promise
   co-op adds: every single-player courtesy has to be re-decided per co-op seat. [P]

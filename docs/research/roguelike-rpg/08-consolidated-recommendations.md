@@ -308,7 +308,11 @@ Section list annotated by supplying doc (§ = that doc's section).
 
 Every pack-09 open decision stays **open** here, with the studies' leans and the experiment
 that would close it — full §1–§6 coverage: §1 → D1–D2; §2 → D3–D4; §3 → D5 (+D12 for the
-telemetry bands); §4 → D6–D7 (+D13); §5 → D9, which carries both the online-vs-local-first
+telemetry bands); §4 → D6–D7 (+D13) — pack 09's "Which equipment is persistent versus
+run-only?" is carried by D6's five-layer spine (05 §4: the weapon pool persists as L1, run
+power fully resets as L4), and "Are classes unlocked through milestones or available from
+the start?" by D6's unlock-pacing material (05 §7, esp. Fact 7.1 and its pacing plan);
+§5 → D9, which carries both the online-vs-local-first
 bullet and the drop-in/drop-out bullet; §6 → D10–D11 (engine, platforms), D15 (team size and
 content-authoring capacity), D16 (production budget), D17 (total game length — the run-duration
 half lives in D5/D12), D18 (online-infrastructure availability; the "required" half is scoped at
