@@ -36,6 +36,7 @@ Package manager: pnpm 10.33.0 (if `pnpm` is not on PATH, use `npx -y pnpm@10.33.
 | One test file | `pnpm exec vitest run <path>` (not `pnpm run test -- <path>`, which runs the whole suite) |
 | Determinism gate | `pnpm run test:determinism` (replays `tests/fixtures/replays/golden.bin` and the long `rich.bin` run twice each, compares the `R-16.5` hash, plus mutated-tick controls) |
 | Feel-harness exit test | `pnpm run test:feel` (needs headless Chromium) |
+| Perf smoke (headless) | `pnpm run test:perf:smoke` (the `13` §10 stress scene: the 10 s smoke and the ten wave pool cycles; sim timing harness: `node tools/perf-sim.mjs`) |
 | Browser tests | `pnpm run test:browser` (Playwright; starts `pnpm run dev` itself); one milestone: `pnpm exec playwright test --grep "@M8"` |
 | P1 and P1.5 gates | `pnpm exec playwright test --project=production` (builds and serves `dist/` itself; `@P1` and `@P15` write `artifacts/browser/`) |
 | Typecheck | `pnpm run typecheck` |
