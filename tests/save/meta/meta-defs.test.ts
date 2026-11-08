@@ -35,7 +35,7 @@ describe("meta.ts reads the content defs (R-15.5)", () => {
     expect(src).toMatch(/@\/content\/meta/);
   });
 
-  it("the load-side clamp enforces the content cap: the cap level reads ok, the cap plus one is refused and clamped to the cap (R-15.5)", () => {
+  it("the load-side clamp enforces the content cap: the cap level reads ok, the cap plus one is repaired and clamped to the cap (R-15.5)", () => {
     const atCap = makeProfile({ levels: { vitality: META_UPGRADE_LEVEL_MAX } });
     expect(validateProfileDoc(atCap).status).toBe("ok");
     const overCap = validateProfileDoc(
