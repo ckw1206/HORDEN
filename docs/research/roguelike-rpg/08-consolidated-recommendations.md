@@ -20,6 +20,10 @@
 
 ## 1. Recommendations by theme
 
+"/30"-style totals in the Sources & rank columns are single-doc internal scores computed on each
+study's own axes and weights; their ordering means something only inside the scoring doc, and the
+totals are never comparable across docs.
+
 ### 1.1 Combat & readability
 
 Sources: the combat study (02) and the UX study (06) primarily; market (01) and runs (04)
@@ -115,7 +119,7 @@ theme is the program's densest convergence (00 C1/C2/C3).
 | E1 | **Sim/event split with a semantic event vocabulary as the only outward language** — damage events carry attribution `(sourcePlayer, sourceAbility, damageClass)`; nothing downstream re-derives causation | 07 §9.1/§9.3, §11 item 3; 02 R10 (**#1 in 02**); 06 §7.4; 05 C4 (ledgers consume events) | [convergent ×4] |
 | E2 | **Entity ownership + stable IDs from day 1**: `owner_slot` on entities from the first spawn ("literally the replicated concept in both engine stacks" [P]); stable string content IDs in all persisted/replicated data | 07 §9.2, §11 items 4–5; 03 §8.1 (`payerId`/`contributorIds`); 06 R11 | [convergent ×3] |
 | E3 | **Deterministic core from tick 1**: fixed-tick sim, input queue, no clock reads, seeded *named* RNG streams (separate streams so one system's draws can't shift another's); golden-replay harness (seed + content version + ordered inputs → headless run → final-state hash) wired as a CI gate from M1 — "the genre's cheapest QA forever, and ghost/replay infrastructure falls out for free" | 07 §9.1, §11 items 1–2, 8 (+ §6.1 criterion 1); AGENTS.md §4 (the host rule this implements); Isaac conventions [3P] (07 §4.3) | [convergent ×2] (07 + the repo rulebook) |
-| E4 | **Two save stores with versions from the first file written**: run store (snapshot/restore, disposable) vs bank store (permanent); `{schema_version, content_version}` in both; atomic write (temp+rename) for the bank; pure `v(n)→v(n+1)` migrations with golden tests; engine-bundled SQLite must be pinned or replaced (published WAL index-reset corruption, announced 2026-03-03, fixed 3.51.3 with reproducer [P sqlite.org/wal.html, 07 §4.4]); cloud-conflict policy decided **before** Steam Cloud (smallest reversible: bank-only sync, keep-both on conflict — Ravenswatch cloud-save breakage 2026-08-05 [P] as the caution) | 07 §4.4/§9.5, §11 items 7, 9; 05 §9 C4 + R8; 04 §7 R4 (the two-bank economy maps onto it) | [convergent ×3] |
+| E4 | **Two save stores with versions from the first file written**: run store (snapshot/restore, disposable) vs bank store (permanent); `{schema_version, content_version}` in both; atomic write (temp+rename) for the bank; pure `v(n)→v(n+1)` migrations with golden tests; engine-bundled SQLite must be pinned or replaced (WAL index-reset corruption: found and fixed 2026-03-03, likely present 3.7.0 (2010-07-21) through 3.51.2 (2026-01-09), fixed in 3.51.3 (2026-03-13), reproducer published 2026-08-24 [P sqlite.org/wal.html, accessed 2026-11-09, 07 §4.4]); cloud-conflict policy decided **before** Steam Cloud (smallest reversible: bank-only sync, keep-both on conflict — Ravenswatch's support-page guidance for when "the local save and Steam Cloud save disagree" [P via 07 §4.4] as the caution) | 07 §4.4/§9.5, §11 items 7, 9; 05 §9 C4 + R8; 04 §7 R4 (the two-bank economy maps onto it) | [convergent ×3] |
 | E5 | **Registries + load-time validation**: data-driven content behind registries; a content item = one file + one entry, no `switch` on content kind outside its registry (AGENTS.md §3); validation at load names file/field/rule ID; run/boundary lint rules from day 1 (07 §6.1 criterion 4) | 07 §4.5, §11 item 6; 02 §4 I (status registry, attribution tuple — marked rule-derived); 04 §9.1 (template-tag vocabulary + reward taxonomy are shared artifacts needing one owner each, AGENTS.md §1) | [convergent ×3] |
 | E6 | **Path queries behind one interface from day 1** — navigation is the engine layer most likely to be replaced; stress 150–300 chasers early (the concrete number both spike candidates must pass) | 07 §4.6/§9.8, §11 item 10 | single (07) |
 | E7 | **Co-op posture: authoritative listen-server + client prediction** (one candidate for the M5 spike); lockstep and rollback **deferred, not forbidden**; **no dedicated-server promises** — nothing shipped in this genre has one (Ravenswatch is host-model [P]; DRG runs P2P without dedicated servers [3P]; Godot docs: server is source of truth [P via-repo]) | 07 §4.2/§9.6, §7 "what this document recommends", §11 deferred list | single (07); evidence-backed |
@@ -146,7 +150,7 @@ networking, accounts or co-op to exist.
 | 7 | **Two-store save split (run vs bank) + `{schema_version, content_version}` from the first file written**; pure `v(n)→v(n+1)` migration path with golden tests | The split mirrors how the game already thinks (run resets, bank persists) | Single-file saves cannot be split later without writing a migration for a format that never had versions; 05 R8: "the schema is being cut in this milestone anyway" | 07 §11-7, §9.5; 04 R4; 05 R1/R8 |
 | 8 | **Per-player ledger shapes** in the bank store (personal share floors/caps live as data; 60%/100% are 05's placeholders pending sim) | Empty singleton set = solo behavior is a special case of the plural shape | Co-op retrofit invents ledger semantics under spike time-pressure | 05 C4/R8; 07 §9.5; 03 §8.1 |
 | 9 | Golden-replay harness (seed + content version + ordered inputs → headless run → final-state hash) as a **CI gate from M1** | Same machinery as the determinism test; the sim is already headless-safe | Without it, every later feature ships without a regression net for determinism; ghosts/replays get built against the wrong assumptions | 07 §11-8, §6.1-1 |
-| 10 | Atomic writes (temp+rename) for the bank store; **pinned or replaced SQLite** (3.50.2 WAL index-reset corruption line, fixed 3.51.3 [P]) | One write path while there is one write path | Save corruption users can reproduce is the most expensive bug class a roguelite can ship (07 §4.4 hazard catalog + Ravenswatch cloud-save breakage [P]) | 07 §11-9, §4.4 |
+| 10 | Atomic writes (temp+rename) for the bank store; **pinned or replaced SQLite** (the WAL-reset bug: likely present 3.7.0 (2010-07-21) through 3.51.2 (2026-01-09), fixed in 3.51.3, backports 3.44.6 and 3.50.7 [P sqlite.org/wal.html, accessed 2026-11-09]) | One write path while there is one write path | Save corruption users can reproduce is the most expensive bug class a roguelite can ship (07 §4.4 hazard catalog + the Ravenswatch cloud-save conflict guidance [P]) | 07 §11-9, §4.4 |
 | 11 | Path/navigation queries behind **one interface** | Single choke point exists at first nav call | Nav is the layer most likely to be engine-replaced (07 §4.6); call sites scattered = multi-week port | 07 §11-10 |
 | 12 | **Damage-number pipeline as staged channels** (self / environment / DoT / teammate) with one clutter cap + toggle set, and **loot labels as a filter-capable data channel** | Channel split exists at first number rendered; labels ride the affix data being authored anyway | 06 §7.4: retrofit = Hades II's multi-year number-patch trail [P]; D4's loot guarantee landed late 2026 [P]; 06 §A1: a retrofit collapses all numbers into "one channel that has to be re-partitioned" | 06 R1/R9, §7.4; 03 R7 |
 | 13 | **Input abstraction: actions-not-keys single map** + assist values as per-attack/per-device data; juice toggles + telegraph intensity as settings-as-data with regression tests | The prototype consumes the map from day 1; per-attack snap fields ride attack data | Rebinding-after-the-fact touches every bind site; device-polarized complaints arrive before settings exist (06 §G [P] evidence) | 06 R8/R12; 02 R4, §4 B |
@@ -303,8 +307,13 @@ Section list annotated by supplying doc (§ = that doc's section).
 ## 5. Owner decisions needed — the register
 
 Every pack-09 open decision stays **open** here, with the studies' leans and the experiment
-that would close it — plus six new rows the studies generated that pack 09 does not yet have
-(marked **NEW**). This file decides nothing; D-numbers are anchors for the other docs.
+that would close it — full §1–§6 coverage: §1 → D1–D2; §2 → D3–D4; §3 → D5 (+D12 for the
+telemetry bands); §4 → D6–D7 (+D13); §5 → D9, which carries both the online-vs-local-first
+bullet and the drop-in/drop-out bullet; §6 → D10–D11 (engine, platforms), D15 (team size and
+content-authoring capacity), D16 (production budget), D17 (total game length — the run-duration
+half lives in D5/D12), D18 (online-infrastructure availability; the "required" half is scoped at
+§1.6 E7) — plus the five new rows the studies generated that pack 09 does not yet have (marked
+**NEW**: D7, D8, D10, D12, D14). This file decides nothing; D-numbers are anchors for the other docs.
 
 ### D1 — Presentation shelf (pack 09 §1) — OPEN
 2.5D-vs-3D, camera angle/zoom/occlusion rules; plus the style shelf: stylized (Hades-adjacent,
@@ -375,7 +384,12 @@ per 01 §10; fields reserved, rules at the spike); shared camera vs per-player U
 (06 §I sextet defines what must be decidable); mixed-unlock co-op = 05 C3 (joining never
 unlock-gated; loaner kit = smallest-reversible) with 05 §18 Q3's honest caveat: "**no
 primary-source evidence exists… this is design, close it in playtests, expect it to be
-challenged.**" Closure instrument: the M5 spike (§3) delivers the decision pack.
+challenged.**" **Co-op topology — online or local, or both: OPEN** — pack-09 §5's first bullet;
+the only lean any lane supplies is 01 §12 item 4 verbatim: "§8 argues for local-2P-first as
+*smaller*, not as decided." **Drop-in/drop-out support: OPEN** — named so far only as an M5
+written-decision item (§3's per-seat courtesy audit list); 05 C6's rejoin rule is lean material,
+not a decision: "Guest disconnect mid-run: run continues, guest's banked share freezes at last
+checkpoint — no all-or-nothing cliff". Closure instrument: the M5 spike (§3) delivers the decision pack.
 
 ### D10 — Engine **NEW as an actionable ask** (pack 09 §6 keeps the choice itself open)
 The actionable decision is not "pick an engine" — it is **authorize the one-week Godot-vs-Unity
@@ -403,6 +417,37 @@ L4, costs nothing if later moved to L1 unlocks).
 Isaac disables trophies on seeded runs [3P] (07 §4.3) — precedent exists both ways; the call
 (achievements on seeds or off) is owner-side "when specced" (07 §12 **[U]**). Decide before
 first store integration, not before.
+
+### D15 — Team size and content-authoring capacity (pack 09 §6) — OPEN, owner input
+Not evidence-closable: this is an input the owner supplies, not a research question. The engine
+lane already prices its engine tax against a small-team assumption — "console reach is
+effectively nil for this team size, and netcode/animation/nav are all DIY" (07 §7 item 3, [U]) —
+so 07's cost readings are **input-dependent**: they hold only at the team size the owner states,
+and are not evidence about the team size itself. Closure instrument: the owner states team size
+and content-authoring capacity; the engine spike (D10) and the content seed (D7) are re-priced
+against it.
+
+### D16 — Production budget (pack 09 §6) — OPEN, input to D10
+Art direction stays in D1/D3; the budget half of pack-09 §6's first bullet is an owner input
+that feeds the engine ask. The Unity licensing cliff — "trivially fine below US$200k revenue
+(US$2,200/seat/yr Pro cliff [P])" as restated at §1.6 E8 from 07 — makes the expected revenue
+band and seat count part of D10's premises: the budget decides which engines are commercially
+comfortable, it does not decide the engine. Closure instrument: owner states the budget band;
+D10's spike premises are restated accordingly.
+
+### D17 — Total game length (pack 09 §6) — OPEN, content-volume target
+Pack-09 §6 pairs run duration with total game length. Run duration lives at D5 and D12; the
+**total-length half has no lane evidence** — 05 §7's unlock-pacing tables pace the climb within
+and across runs, they do not set a game-length target, and treating them as one would be a
+category error. Closure instrument: owner sets a content-volume target (hero/weapon-count band +
+narrative arc length); D6's pacing math is then bounded by it.
+
+### D18 — Online infrastructure: available or required? (pack 09 §6) — half scoped, owner half OPEN
+The "required" half is answered by scope: §1.6 E7 makes **no dedicated-server promises** (the
+M5 spike is listen-server family; nothing shipped in this genre has dedicated servers). The
+"available" half is owner-side — what hosting, accounts and budget the owner can actually bring —
+and bounds D9's topology options without any study closing it. Closure instrument: owner
+inventory of available infrastructure; D9 and D10 consume it.
 
 ---
 

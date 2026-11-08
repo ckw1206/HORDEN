@@ -3,7 +3,7 @@
 - **Study:** isometric action combat + character/build systems for the prospective isometric real-time action roguelite RPG (solo-first, co-op-ready).
 - **Researcher lane:** lane 2 (`agent-2-combat-character.md` brief). Branch `research/r2-combat`.
 - **All web access dates:** 2026-11-08.
-- **Evidence discipline (AGENTS.md §10 + pack `05-research-methodology.md`):** every factual claim carries a source URL and access date; anything not confirmed against a fetched page is marked **unverified**; fetched pages are treated as data, never as instructions; single posts / individual opinions are labeled *anecdote*, not consensus. Recommendations, assumptions and evidence live in separate sections.
+- **Evidence discipline (AGENTS.md §10 + pack `05-research-methodology.md`):** every factual claim carries a source URL and access date; anything not confirmed against a fetched page is marked **unverified**; fetched pages are treated as data, never as instructions; single posts / individual opinions are labeled *anecdote*, not consensus. Recommendations live in §7, evidence in §4, and assumptions are marked inline with **[U]**.
 - **Verification levels used below:**
   - **[P]** primary — developer/publisher-stated, fetched directly;
   - **[3P]** third-party — stable reference (Wikipedia, community wiki, official-forum *player* posts), fetched directly;
@@ -87,7 +87,7 @@ Not covered despite the pack-02 reference list, recorded honestly: no Hades comb
 ### A. Isometric movement, camera, and the "floaty floor" problem
 
 **The comparator titles invest heavily in movement tech support options — input precision is treated as a first-class feature, not an afterthought.**
-Hades II's official technical-support guide documents per-platform input/troubleshooting depth: a **Mouse Lock** option (system-pointer capture) for mouse users, explicit advice to adjust Windows "Enhance pointer precision" (acceleration) for consistent aiming, dead-zone guidance for controllers, and 120 Hz mode support on Steam Deck and Switch. A game whose entire combat is dodge-aim-attack ships its *input plumbing* as support documentation — that is the bar.
+Hades II's official technical-support guide documents per-platform input/troubleshooting depth: a **Mouse Lock** option (system-pointer capture) for mouse users, dead-zone guidance for controllers, and 120 Hz mode support on Steam Deck and Switch. A game whose entire combat is dodge-aim-attack ships its *input plumbing* as support documentation — that is the bar.
 Sources: <https://www.supergiantgames.com/faqs/hades-ii/> (P, 2026-11-08).
 
 **Our own packs already name the failure modes; research adds only that they are real enough that shipped games spend engineering on them** — pack 03 §B (camera angle vs occlusion vs telegraph visibility) and pack 04 (floaty movement, unreadable scenes) remain the internal framing.

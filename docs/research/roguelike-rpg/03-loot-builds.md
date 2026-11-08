@@ -156,7 +156,8 @@ https://en.wikipedia.org/wiki/Hades_II and the studio blog https://www.supergian
   Oath of the Unseen — Vows (e.g. Vows of Fangs, of Rivals) that add self-imposed constraints in
   exchange for named Perks (Stopper, Drainer, Shielder). [P]
 - Boons themselves have Rarity tiers that scale the bonus, quoted from the notes: "Wave Flourish
-  (Apollo): reduced bonus from Rarity". Rarity sits on the run reward, not only on items. [P]
+  (Poseidon): reduced bonus from Rarity to compensate for the previous change". Rarity sits on the
+  run reward, not only on items. [P]
 - The notes carry a marker (📢) on entries that came from community feedback — the studio ships a
   visible audit trail of which balance changes players asked for. [P]
 - The mode column in the article reads single-player; the fetched primary posts do not discuss
@@ -170,9 +171,10 @@ read from its `contents` field during this pass).
 
 - Early Access 2023-04-06, release 2024-09-26 (store page fields; primary). Cadence angle
   (≈18-month EA) → lane 1. [P]
-- The store page and its announcements pitch the game as a co-op roguelite fusion — "Diablo +
-  Hades" in the store's own framing — solo or online co-op with up to 4 players (store copy,
-  primary). [P]
+- The store page pitches the co-op roguelite fusion in its own about-text — "solo or in co-op with
+  up to 4 players" (store copy, primary). [P] The "Diablo + Hades" phrase the store's news feed
+  repeats is press coverage syndicated into the developer's announcements — third-party wording
+  republished, not the store's own framing. [3P]
 - A co-op quality-of-life patch in the "Songs of Thieves" update cycle made it so any player can
   pause during a multiplayer run (news feed, primary). Small, but it names the class of promise
   co-op adds: every single-player courtesy has to be re-decided per co-op seat. [P]
