@@ -1,6 +1,6 @@
 /**
  * The P3 render-counter capture: an init script, its reader and the pure functions that judge
- * what it read (`15-roadmap.md` §12 P3 task L-M, `14` §15.3, `13` §7.1, §7.2, §12, §12.1).
+ * what it read (`15-roadmap.md` §12 P3, `14` §15.3, `13` §7.1, §7.2, §12, §12.1).
  *
  * The shipped bundle publishes no test API (`DECISIONS.md` D-306), so everything is observed from
  * outside the page. {@link installPerfCapture} runs before any page script and wraps
@@ -31,6 +31,7 @@ import { readFileSync } from "node:fs";
 import { arch, cpus, platform, release, totalmem } from "node:os";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { isSoftwareRendererName } from "@/render/scene";
 
 /** What the init script is told: the entropy seed and the float length of each matrix buffer. */
 export interface CaptureArgs {
@@ -485,11 +486,6 @@ export function evaluateTargetRows(
   ];
 }
 
-/** A renderer string that names a software rasteriser (`14` §15.2). */
-export function isSoftwareRenderer(renderer: string): boolean {
-  return /swiftshader|llvmpipe|software|softpipe|microsoft basic render/i.test(renderer);
-}
-
 /** Who ran the capture: enough to read a timing against its machine. */
 export interface HostFingerprint {
   readonly platform: string;
@@ -517,7 +513,7 @@ export function hostFingerprint(browser: string, renderer: string): HostFingerpr
     node: process.version,
     browser,
     renderer,
-    softwareGl: isSoftwareRenderer(renderer),
+    softwareGl: isSoftwareRendererName(renderer),
   };
 }
 

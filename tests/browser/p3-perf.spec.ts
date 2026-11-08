@@ -32,8 +32,8 @@ import {
 } from "./p3-perf-capture";
 
 /**
- * `[P3-perf]` — the render-counter capture on the production build (`15-roadmap.md` §12 P3
- * task L-M, `13` §7.1, §7.2, §12.1, `14` §15.3, §15.5; `DECISIONS.md` D-306, D-309).
+ * `[P3-perf]` — the render-counter capture on the production build (`15-roadmap.md` §12 P3,
+ * `13` §7.1, §7.2, §12.1, `14` §15.3, §15.5; `DECISIONS.md` D-306, D-309).
  *
  * Owner command, on a machine with a GPU (the production server is started by the config, which
  * builds `dist/` and serves it with `vite preview`):
@@ -42,9 +42,13 @@ import {
  *
  * With `P3_TARGET_HW=1` the spec also asserts rows A1 to A4 of `13` §12 on the frame times it
  * recorded and writes `artifacts/perf/P3-target-timings.json`. `13` §12 gates those rows on the
- * full measured window the stress scene defines (`13` §10), so a target run holds the load for
- * exactly that window and refuses to record or assert anything when the window comes up short —
- * a player death ends the hold quietly, and the run then fails on the window instead. Without
+ * full measured window the stress scene defines (`13` §10), so a target run plays on for that
+ * window from the first frame at the load and refuses to record or assert anything when the
+ * window comes up short — a player death ends it quietly, and the run then fails on the window
+ * instead. The window is not held at the load: the bot keeps playing and the enemy count moves,
+ * so both artifacts report the window's load profile (frames at the cap, their share, the
+ * fewest enemy rows) beside the rows judged on it. A target run fails at once on a software
+ * renderer, before the window starts. Without
  * `P3_TARGET_HW` frame times are only recorded: this host's headless Chromium draws on a
  * software rasteriser, whose timings are not evidence (`14` §15.2), so the A1 to A4 rows are
  * written `"unmeasured on target"`.
@@ -247,6 +251,12 @@ test.describe("[P3-perf] render counters on the production build", () => {
     await page.setViewportSize({ width: 1280, height: 720 });
     await open(page);
     mkdirSync(ARTIFACTS, { recursive: true });
+    const browser = page.context().browser()?.version() ?? "unknown";
+    const renderer = await page.evaluate(readRendererString);
+    const host = hostFingerprint(browser, renderer);
+    if (TARGET_HW) {
+      expect(host.softwareGl, `target timings need a GPU, the renderer is ${renderer}`).toBe(false);
+    }
 
     const axes = await calibrateAxes(page, read(page));
     const drive = (done: () => Promise<boolean>, budgetMs: number, what: string): Promise<void> =>
@@ -278,7 +288,8 @@ test.describe("[P3-perf] render counters on the production build", () => {
     );
     const loadFrame = (await readLastSample(page))!.index;
 
-    // Hold the load: a short hold on any host, the measured window on target hardware.
+    // Play on from the first frame at the load: a short span on any host, the measured window on
+    // target hardware. The enemy count is not held; it is recorded per frame.
     const holdMs = TARGET_HW ? TARGET_WINDOW_MS : HOLD_MS;
     const heldStart = Date.now();
     try {
@@ -310,21 +321,28 @@ test.describe("[P3-perf] render counters on the production build", () => {
     let framesAtLoad = 0;
     let maxCalls = 0;
     let maxTriangles = 0;
+    let minEnemyRows = Infinity;
     for (let i = 0; i < atLoad.calls.length; i++) {
+      minEnemyRows = Math.min(minEnemyRows, atLoad.enemyLive[i]!);
       if (atLoad.enemyLive[i]! < STRESS_ENEMY_ROWS) continue;
       framesAtLoad += 1;
       maxCalls = Math.max(maxCalls, atLoad.calls[i]!);
       maxTriangles = Math.max(maxTriangles, atLoad.triangles[i]!);
     }
     const first = sampleAt(all, 0);
+    // The window's load profile: every frame from the first at the load to the end of the run,
+    // and how many of them the enemy lane drew at the cap. Reported, not asserted.
+    const windowLoad = {
+      framesInWindow: atLoad.calls.length,
+      framesAtCap: framesAtLoad,
+      shareAtCap: atLoad.calls.length > 0 ? framesAtLoad / atLoad.calls.length : 0,
+      minEnemyRowsInWindow: minEnemyRows,
+    };
 
     // Frame times: recorded, asserted only on target hardware, and judged on A4's own
     // dropped-frame line.
     const summary = summariseFrameTimes(atLoad.frameMs, thresholds.droppedMs);
     const wholeRun = summariseFrameTimes(all.frameMs, thresholds.droppedMs);
-    const browser = page.context().browser()?.version() ?? "unknown";
-    const renderer = await page.evaluate(readRendererString);
-    const host = hostFingerprint(browser, renderer);
     const softwareLabel = "software GL, timings not target";
     const unmeasured = "unmeasured on target";
     // Whether this run really held `13` §10's full measured window, the span §12 judges A1 to
@@ -333,13 +351,21 @@ test.describe("[P3-perf] render counters on the production build", () => {
     const windowIsFull =
       heldMs >= TARGET_WINDOW_MS && summary !== null && summary.windowSeconds * 1000 >= heldMs;
     const shortWindow = "not judged: the hold did not run the full measured window (13 §12)";
-    const targetRows = TARGET_HW && windowIsFull ? evaluateTargetRows(summary!, thresholds) : null;
+    const judged = TARGET_HW && !host.softwareGl && windowIsFull;
+    const targetRows = judged ? evaluateTargetRows(summary!, thresholds) : null;
     const targetRow = (id: string): unknown =>
       !TARGET_HW
         ? unmeasured
-        : windowIsFull
-          ? targetRows!.find((row) => row.id === id)
-          : shortWindow;
+        : host.softwareGl
+          ? softwareLabel
+          : windowIsFull
+            ? targetRows!.find((row) => row.id === id)
+            : shortWindow;
+
+    const scene =
+      "The page plays Survival on Normal with the pinned test seed and the kiting bot; " +
+      "this is the browser load, not the 13 §10 stress scene, so no row here measures " +
+      "that scene (14 §15.5).";
 
     // Written before the assertions, so a failing run still leaves its evidence.
     writeFileSync(
@@ -347,10 +373,7 @@ test.describe("[P3-perf] render counters on the production build", () => {
       `${JSON.stringify(
         {
           host,
-          scene:
-            "The page plays Survival on Normal with the pinned test seed and the kiting bot; " +
-            "this is the browser load, not the 13 §10 stress scene, so no row here measures " +
-            "that scene (14 §15.5).",
+          scene,
           timings: host.softwareGl ? softwareLabel : TARGET_HW ? "target hardware" : unmeasured,
           budgets: {
             drawCallsHigh: budgets.drawCalls,
@@ -363,6 +386,7 @@ test.describe("[P3-perf] render counters on the production build", () => {
             projectileRowsAtSample: sample.projectileLive,
             framesAtLoad,
             peakEnemyRowsSeen: Math.max(peakSeen.enemyLive, ...atLoad.enemyLive),
+            ...windowLoad,
           },
           counters: {
             sampleFrame: sample.index + loadFrame,
@@ -446,16 +470,23 @@ test.describe("[P3-perf] render counters on the production build", () => {
         "the frames recorded inside the hold cover the full measured window the A1 to A4 rows " +
           "are judged on (13 §12)",
       ).toBeGreaterThanOrEqual(heldMs);
-      expect(host.softwareGl, `target timings need a GPU, the renderer is ${renderer}`).toBe(false);
       writeFileSync(
         resolve(ARTIFACTS, "P3-target-timings.json"),
         `${JSON.stringify(
-          { host, thresholdsSource: "13-performance.md section 12", summary, rows: targetRows },
+          {
+            host,
+            scene,
+            thresholdsSource: "13-performance.md section 12",
+            windowLoad: { requiredEnemyRows: STRESS_ENEMY_ROWS, ...windowLoad },
+            summary,
+            rows: targetRows,
+          },
           null,
           2,
         )}\n`,
         "utf8",
       );
+      expect(targetRows, "A1 to A4 are judged (13 §12)").toHaveLength(4);
       for (const row of targetRows!) {
         expect(row.pass, `${row.id} ${row.criterion}: ${row.measured} (${row.threshold})`).toBe(
           true,

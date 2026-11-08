@@ -14,6 +14,12 @@ import { defineConfig, devices } from "@playwright/test";
  * the server's own stdout (`wait.stdout`), never hard-coded, so a port change in either server
  * cannot silently desynchronise this config.
  */
+/**
+ * The gate specs, matched on the file's basename: Playwright tests the pattern against the
+ * absolute path, so an unanchored `p3-` would also match a checkout directory named `…p3-…`.
+ */
+const GATE_SPEC = /(?:^|[\\/])p(?:1|15|2|3)-[^\\/]*\.spec\.ts$/;
+
 export default defineConfig({
   testDir: "tests/browser",
   fullyParallel: false,
@@ -39,12 +45,12 @@ export default defineConfig({
   projects: [
     {
       name: "chromium",
-      testIgnore: /p(?:1|15|2|3)-.*\.spec\.ts/,
+      testIgnore: GATE_SPEC,
       use: { ...devices["Desktop Chrome"] },
     },
     {
       name: "production",
-      testMatch: /p(?:1|15|2|3)-.*\.spec\.ts/,
+      testMatch: GATE_SPEC,
       use: {
         ...devices["Desktop Chrome"],
         // Captured from `vite preview`'s stdout below, in the same way as the dev port.
