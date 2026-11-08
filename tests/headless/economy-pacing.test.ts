@@ -15,6 +15,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import { createRunSim, loadRunContent } from "@/app/run/create-run-sim";
+import { priceOf } from "@/services/save";
 import { stepSimulation } from "@/sim";
 import type { RunResult } from "@/sim/progression";
 import { endRunManually } from "@/sim/systems/run-termination-system";
@@ -28,13 +29,25 @@ const SURVIVAL_CAP_TICKS = 24_000;
 const EARLY_STOP_TICKS = 3_000;
 /** Ticks allowed for the termination step to latch a manual end. */
 const ABANDON_SETTLE_TICKS = 200;
-/** R-15.5 level-0 prices: `base × (0 + 1)`. */
-const PRICES: Readonly<Record<string, number>> = {
+/**
+ * R-15.5's level-0 price column, kept as the literal expectations: `base × (0 + 1)`.
+ * The pacing target anchors on the cheapest of them, so the anchor test holds the
+ * derived ladder prices to this column before any run spends a tick.
+ */
+const LEVEL_0_PRICES: Readonly<Record<string, number>> = {
   vitality: 50,
   power: 50,
   agility: 50,
   precision: 60,
   recovery: 40,
+};
+/** The same level-0 prices, read from `priceOf` — the pricing function the purchase path charges with. */
+const PRICES: Readonly<Record<string, number>> = {
+  vitality: priceOf("vitality", 0),
+  power: priceOf("power", 0),
+  agility: priceOf("agility", 0),
+  precision: priceOf("precision", 0),
+  recovery: priceOf("recovery", 0),
 };
 const CHEAPEST_PRICE = Math.min(...Object.values(PRICES));
 
@@ -176,6 +189,12 @@ describe("P3 economy pacing (bot, Normal)", { timeout: 3_600_000 }, () => {
     "survival-bot": [],
     "survival-idle": [],
   };
+
+  it("R-15.5 anchor: the purchase path's level-0 prices equal this report's expectations", () => {
+    // The pacing target reads through `priceOf`; this assertion fails when the pricing
+    // function changes, before a single run tick is spent.
+    expect(PRICES).toEqual(LEVEL_0_PRICES);
+  });
 
   it("R-15.4: every outcome's ledger sums to essenceEarned, over every scenario and seed", () => {
     for (const scenario of Object.keys(samples) as Scenario[]) {
