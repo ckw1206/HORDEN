@@ -1035,7 +1035,7 @@
 - **Why:** the gate assumes the wiring's edges and the run-start read as existing (`15` §12's gate item 3); reimplementing them inside a test spec duplicates another change's screens, and a passing spec over a fake path is the defect `AGENTS.md` §4 names for a check that cannot fail honestly.
 - **Reversal:** none needed; the spec and the two routing lines land together once the hub exposes the menu controls.
 
-## D-433 — The pacing report's first-purchase prices stay test-side literals until `services/save` exports `priceOf` at its barrel
+## D-433 — The pacing report reads its prices through the save barrel's `priceOf`, anchored to R-15.5's level-0 literals
 
 - **Date:** 2026-11-08 (decided by coordinator under owner delegation 2026-11-07).
 - **Decision:** `tests/headless/economy-pacing.test.ts` reads its `PRICES` table through `priceOf` at the ladder's level 0, with `priceOf` exported from the `services/save` barrel (`src/services/save/index.ts`); an anchor assertion holds the derived table to the literals cited from `R-15.5`'s level-0 column, so a pricing change fails the pacing test before a run tick is spent, and the artifact records the derived figures. The deep path `@/services/save/meta` stays reserved for the save tests written against it, and no consumer deep-imports from outside the save tests.
