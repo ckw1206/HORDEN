@@ -688,4 +688,28 @@ describe("permanent upgrades reach the next run (R-15.9, R-15.13, R-18.15)", () 
     expect(await h.controller.port.purchaseUpgrade("vitality")).toEqual({ ok: true });
     expect(h.save.purchaseCalls).toBe(1);
   });
+
+  it("R-18.15: a Retry rebuilds from the levels read at run start, not the hub's current profile", async () => {
+    const h = createHarness({ save: createFakeSave({ essence: 500 }) });
+    await toMainMenu(h);
+    const hub = h.controller.hubStore;
+    beginFromMenu(h);
+    const base = startingMaxHealth(h);
+    await h.controller.quitRun();
+    hub.getState().openLaboratory();
+    expect(await h.controller.port.purchaseUpgrade("vitality")).toEqual({ ok: true });
+    hub.getState().back();
+
+    beginFromMenu(h);
+    const boosted = startingMaxHealth(h);
+    expect(boosted).toBeGreaterThan(base);
+    const profile = hub.getState().profile!;
+    hub
+      .getState()
+      .profileRefreshed({ ...profile, metaLevels: { ...profile.metaLevels, vitality: 0 } });
+    h.endRun();
+    await flush();
+    h.controller.activeRun()!.bridge.restartRun();
+    expect(startingMaxHealth(h)).toBeCloseTo(boosted, 6);
+  });
 });
