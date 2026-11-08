@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { META_UPGRADE_DEFS, META_UPGRADE_LEVEL_MAX } from "@/content/meta";
 import { applyPurchase, priceOf } from "@/services/save/meta";
-import { META_UPGRADE_LEVEL_MAX as SAVE_LEVEL_MAX } from "@/services/save/validate";
+import { validateProfileDoc } from "@/services/save/validate";
 import { makeProfile } from "./fixtures";
 
 describe("meta.ts reads the content defs (R-15.5)", () => {
@@ -35,8 +35,19 @@ describe("meta.ts reads the content defs (R-15.5)", () => {
     expect(src).toMatch(/@\/content\/meta/);
   });
 
-  it("the load-side clamp cap equals the content cap", () => {
-    expect(SAVE_LEVEL_MAX).toBe(META_UPGRADE_LEVEL_MAX);
+  it("the load-side clamp enforces the content cap: the cap level reads ok, the cap plus one is refused and clamped to the cap (R-15.5)", () => {
+    const atCap = makeProfile({ levels: { vitality: META_UPGRADE_LEVEL_MAX } });
+    expect(validateProfileDoc(atCap).status).toBe("ok");
+    const overCap = validateProfileDoc(
+      makeProfile({ levels: { vitality: META_UPGRADE_LEVEL_MAX + 1 } }),
+    );
+    expect(overCap.status).toBe("repaired");
+    if (overCap.status !== "repaired") return;
+    const repair = overCap.repairs.find((r) => r.path === "metaUpgrades.levels.vitality");
+    expect(repair?.action).toBe("out-of-range-clamped");
+    expect(repair?.rule).toContain("R-15.5");
+    expect(repair?.to).toBe(META_UPGRADE_LEVEL_MAX);
+    expect(overCap.value.metaUpgrades.levels.vitality).toBe(META_UPGRADE_LEVEL_MAX);
   });
 });
 

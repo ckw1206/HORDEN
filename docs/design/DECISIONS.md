@@ -1025,7 +1025,7 @@
 
 - **Date:** 2026-11-08 (decided by coordinator under owner delegation 2026-11-07).
 - **Decision:** `services/save/validate.ts` declares no cap number of its own: it imports `META_UPGRADE_LEVEL_MAX` through the `content/meta` barrel — the owner of the `R-15.5` level cap — and re-exports that binding, so the save-side grammar table and every existing `META_UPGRADE_LEVEL_MAX` import from `@/services/save/validate` denote the owner's value. `content/meta/constants.ts` is the single `META_UPGRADE_LEVEL_MAX` declaration in `src/`; the edge runs downward through the public entrypoint (`10` §4.1).
-- **Why:** one thing, defined once (`AGENTS.md` §1's duplicate-definition rule). The re-export holds the save surface stable for the save tests outside this change's scope, so no consumer changes and no number appears twice.
+- **Why:** one thing, defined once (`AGENTS.md` §1's duplicate-definition rule). The re-export holds the save-side binding the remaining save tests read, and the cap's protection is the validator's own range pass: a level at the cap reads `ok` and a level of cap plus one comes back repaired and clamped to the cap (`R-15.5`), so no number appears twice.
 - **Reversal:** point consumers at `@/content/meta` directly and drop the re-export; the save barrel's export list is untouched either way.
 
 ## D-432 — The meta-loop browser gate and its production routing ship with the hub's app wiring, not before
