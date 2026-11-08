@@ -138,9 +138,9 @@ export function installPerfCapture(args: CaptureArgs): void {
         args.matrixFloats.includes(data.length)
       ) {
         let live = liveRows(data);
-        // A buffer's first upload holds identity matrices, every row ending in a 1, before any
-        // row was written. An enemy lane has more slots than `R-11.14` lets live, so an upload
-        // with every slot live is that initial one, not a crowd.
+        // An enemy lane holds more slots than `R-11.14` lets live, so an upload with every
+        // slot live can never be a real crowd: it is treated as not-a-crowd and counts no
+        // live rows.
         if (live === data.length / 16 && data.length === args.enemyFloats) live = 0;
         if (live >= 0) {
           let id = ids.get(bound);
