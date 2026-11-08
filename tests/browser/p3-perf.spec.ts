@@ -21,6 +21,7 @@ import {
   hostFingerprint,
   installPerfCapture,
   loadBudgets,
+  loadMeasuredWindowSeconds,
   loadTargetThresholds,
   readLastSample,
   readRendererString,
@@ -40,9 +41,13 @@ import {
  *     P3_TARGET_HW=1 pnpm exec playwright test --project production --grep "@P3-perf" --headed
  *
  * With `P3_TARGET_HW=1` the spec also asserts rows A1 to A4 of `13` §12 on the frame times it
- * recorded and writes `artifacts/perf/P3-target-timings.json`. Without it frame times are only
- * recorded: this host's headless Chromium draws on a software rasteriser, whose timings are not
- * evidence (`14` §15.2), so the A1 to A4 rows are written `"unmeasured on target"`.
+ * recorded and writes `artifacts/perf/P3-target-timings.json`. `13` §12 gates those rows on the
+ * full measured window the stress scene defines (`13` §10), so a target run holds the load for
+ * exactly that window and refuses to record or assert anything when the window comes up short —
+ * a player death ends the hold quietly, and the run then fails on the window instead. Without
+ * `P3_TARGET_HW` frame times are only recorded: this host's headless Chromium draws on a
+ * software rasteriser, whose timings are not evidence (`14` §15.2), so the A1 to A4 rows are
+ * written `"unmeasured on target"`.
  *
  * Everything is observed from outside the page (`./p3-perf-capture`): the shipped bundle has no
  * test API. The run is the shipped game, played by the P1.5 bot (`./p15-bot`), which kites the
@@ -72,11 +77,12 @@ const STRESS_ENEMY_ROWS = MAX_ENEMIES_ALIVE;
 /** How long the crowd is given to reach {@link STRESS_ENEMY_ROWS}, ms of play. */
 const LOAD_WAIT_MS = 600_000;
 
-/** The measured window on target hardware (`13` §10 Duration), ms of play at the load. */
-const TARGET_WINDOW_MS = 120_000;
-
-/** On target hardware a window shorter than this is not a measurement (`13` §10 warmup), ms. */
-const TARGET_WINDOW_MIN_MS = 10_000;
+/**
+ * The measured window on target hardware, ms of play at the load: the window of `13` §10's
+ * stress scene, read from the Duration row at run time the way the budgets are, so the hold is
+ * the window the document defines and never a copy of it.
+ */
+const TARGET_WINDOW_MS = loadMeasuredWindowSeconds() * 1000;
 
 /** A short hold at the load on any host, so more than one frame is judged, ms. */
 const HOLD_MS = 3_000;
@@ -278,10 +284,22 @@ test.describe("[P3-perf] render counters on the production build", () => {
     try {
       await drive(async () => Date.now() - heldStart >= holdMs, holdMs + 10_000, "the hold");
     } catch (error) {
-      // The player dying inside the hold ends the window; what was recorded still stands.
+      // A player death inside the hold ends it early, leaving heldMs short of holdMs; on a
+      // target run the window checks below fail on it (`13` §12 judges A1 to A4 over the full
+      // measured window). A record-only run keeps what it recorded.
       if (!/died first/.test(String(error))) throw error;
     }
     const heldMs = Date.now() - heldStart;
+
+    // Let the frame in flight land before reading the rows, so the recorded window reaches the
+    // end of the hold: the first callback runs after the last one was drawn, the second after
+    // that row was pushed.
+    await page.evaluate(
+      () =>
+        new Promise<void>((settled) => {
+          requestAnimationFrame(() => requestAnimationFrame(() => settled()));
+        }),
+    );
 
     const all = await readRows(page);
     const atLoad = slice(all, loadFrame);
@@ -300,18 +318,28 @@ test.describe("[P3-perf] render counters on the production build", () => {
     }
     const first = sampleAt(all, 0);
 
-    // Frame times: recorded, asserted only on target hardware.
-    const summary = summariseFrameTimes(atLoad.frameMs, thresholds.p99MsMax);
-    const wholeRun = summariseFrameTimes(all.frameMs, thresholds.p99MsMax);
+    // Frame times: recorded, asserted only on target hardware, and judged on A4's own
+    // dropped-frame line.
+    const summary = summariseFrameTimes(atLoad.frameMs, thresholds.droppedMs);
+    const wholeRun = summariseFrameTimes(all.frameMs, thresholds.droppedMs);
     const browser = page.context().browser()?.version() ?? "unknown";
     const renderer = await page.evaluate(readRendererString);
     const host = hostFingerprint(browser, renderer);
     const softwareLabel = "software GL, timings not target";
     const unmeasured = "unmeasured on target";
-    const targetRows =
-      TARGET_HW && summary !== null ? evaluateTargetRows(summary, thresholds) : null;
+    // Whether this run really held `13` §10's full measured window, the span §12 judges A1 to
+    // A4 on. The target block below turns a "no" into a failing check; until then it keeps an
+    // unmet window from being recorded as a verdict anywhere.
+    const windowIsFull =
+      heldMs >= TARGET_WINDOW_MS && summary !== null && summary.windowSeconds * 1000 >= heldMs;
+    const shortWindow = "not judged: the hold did not run the full measured window (13 §12)";
+    const targetRows = TARGET_HW && windowIsFull ? evaluateTargetRows(summary!, thresholds) : null;
     const targetRow = (id: string): unknown =>
-      TARGET_HW ? (targetRows?.find((row) => row.id === id) ?? unmeasured) : unmeasured;
+      !TARGET_HW
+        ? unmeasured
+        : windowIsFull
+          ? targetRows!.find((row) => row.id === id)
+          : shortWindow;
 
     // Written before the assertions, so a failing run still leaves its evidence.
     writeFileSync(
@@ -319,6 +347,10 @@ test.describe("[P3-perf] render counters on the production build", () => {
       `${JSON.stringify(
         {
           host,
+          scene:
+            "The page plays Survival on Normal with the pinned test seed and the kiting bot; " +
+            "this is the browser load, not the 13 §10 stress scene, so no row here measures " +
+            "that scene (14 §15.5).",
           timings: host.softwareGl ? softwareLabel : TARGET_HW ? "target hardware" : unmeasured,
           budgets: {
             drawCallsHigh: budgets.drawCalls,
@@ -399,10 +431,21 @@ test.describe("[P3-perf] render counters on the production build", () => {
 
     if (TARGET_HW) {
       expect(summary, "frame times were recorded at the load").not.toBeNull();
+      // `13` §12 gates A1 to A4 over the full measured window of `13` §10's stress scene, so a
+      // target run must hold that window completely before any row of it is recorded or
+      // asserted. A hold that ended early — the player dying, or the page stopping drawing
+      // inside the hold — is a truncated window, not a measurement.
+      expect(
+        heldMs,
+        "the hold ran the full measured window before A1 to A4 are recorded or asserted " +
+          "(13 §12 judges those rows over the full measured window of 13 §10's scene; a window " +
+          "cut short, by a player death for one, is not a measurement)",
+      ).toBeGreaterThanOrEqual(TARGET_WINDOW_MS);
       expect(
         summary!.windowSeconds * 1000,
-        "the measured window is long enough to mean something (13 §10 warmup)",
-      ).toBeGreaterThanOrEqual(TARGET_WINDOW_MIN_MS);
+        "the frames recorded inside the hold cover the full measured window the A1 to A4 rows " +
+          "are judged on (13 §12)",
+      ).toBeGreaterThanOrEqual(heldMs);
       expect(host.softwareGl, `target timings need a GPU, the renderer is ${renderer}`).toBe(false);
       writeFileSync(
         resolve(ARTIFACTS, "P3-target-timings.json"),

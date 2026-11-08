@@ -13,7 +13,10 @@
  *   read them (`./p15-probe`), so the load a frame drew is read from the same frame's uploads;
  * - `requestAnimationFrame`: a frame is the span between two animation-frame callbacks, so the
  *   draw calls issued inside one callback are one frame's, and the gap between two callbacks is
- *   that frame's time.
+ *   that frame's time. An upload is stamped with the callback it ran inside, and a frame's row
+ *   counts only the buffers stamped with the callback that issued that frame's draw calls:
+ *   three.js never uploads the attributes of an object it does not draw, so a lane that stops
+ *   being drawn leaves the live count instead of repeating its last upload.
  *
  * Each completed frame becomes one row of per-frame arrays holding its calls, triangles, live
  * enemy rows, live projectile rows and frame time, so a counter and the load it was drawn under
@@ -46,9 +49,13 @@ export interface FrameRows {
   readonly calls: readonly number[];
   /** Triangles those calls submitted. */
   readonly triangles: readonly number[];
-  /** Live enemy rows in the frame's latest enemy-lane uploads (near and far LOD levels summed). */
+  /**
+   * Live enemy rows summed over the enemy-lane buffers uploaded during the animation callback
+   * that issued this frame's draw calls — every enemy lane drawn that callback, whatever bucket
+   * it belongs to, and nothing that merely had an earlier upload.
+   */
   readonly enemyLive: readonly number[];
-  /** Live projectile rows in the frame's latest projectile-lane upload. */
+  /** Live projectile rows, summed the same way over the projectile lane's buffers. */
   readonly projectileLive: readonly number[];
   /** Time between this frame's animation-frame callback and the previous one, ms (0 for the first). */
   readonly frameMs: readonly number[];
@@ -172,12 +179,16 @@ export function installPerfCapture(args: CaptureArgs): void {
   countDraw("drawArrays", (a) => trianglesOf(a[0]!, a[2]!, 1));
   countDraw("drawArraysInstanced", (a) => trianglesOf(a[0]!, a[2]!, a[3]!));
 
-  // A buffer whose upload is more than three callbacks old is not being drawn: a mesh with no
-  // live instance is not uploaded, so its last upload goes stale.
+  // A lane's live count is the sum of the latest upload of every buffer of that lane stamped
+  // with the callback whose draws the row being built counts — the callback before this one,
+  // because the row is built before this callback runs. The same float length in more than one
+  // buffer makes several buckets of one lane, and all of them are drawn in the same callback.
+  // three.js uploads nothing for an object it does not draw, so a lane that stops being drawn
+  // drops out of the count from the next row on instead of repeating its last upload.
   const liveOf = (floats: number): number => {
     let live = 0;
     for (const buffer of buffers) {
-      if (buffer.floats === floats && state.callbacks - buffer.stamp <= 3) live += buffer.live;
+      if (buffer.floats === floats && state.callbacks - buffer.stamp === 1) live += buffer.live;
     }
     return live;
   };
@@ -315,17 +326,19 @@ function tableRow(doc: string, section: RegExp, label: string): string[] {
   throw new Error(`13-performance.md: no "${label}" row under ${String(section)}`);
 }
 
-/** The first number in a table cell, thousands separators removed. */
-function numberIn(cell: string): number {
-  const match = /(\d[\d,]*(?:\.\d+)?)/.exec(cell);
-  if (match === null) throw new Error(`13-performance.md: no number in "${cell}"`);
-  return Number(match[1]!.replace(/,/g, ""));
+/** The nth number in a table cell, 1-based, thousands separators removed. */
+function numberIn(cell: string, nth = 1): number {
+  const found = cell.match(/\d[\d,]*(?:\.\d+)?/g);
+  const match = found !== null && nth <= found.length ? found[nth - 1]! : null;
+  if (match === null) throw new Error(`13-performance.md: no number ${nth} in "${cell}"`);
+  return Number(match.replace(/,/g, ""));
 }
 
 /**
  * The High tier's budgets, read from their definition site: the tables of `13` §7.1 and §7.2.
- * `PERF_DRAW_CALL_BUDGET_HIGH` has no declaration in code, so the document is the one place the
- * number lives; reading it here keeps a second copy from drifting.
+ * No code module declares `PERF_DRAW_CALL_BUDGET_HIGH`, so the document table is its only
+ * declaration and specs read it from the table; reading it here keeps the capture free of a
+ * copy of its own.
  */
 export function loadBudgets(): Budgets {
   const doc = readFileSync(resolve(DOCS, "13-performance.md"), "utf8");
@@ -343,7 +356,9 @@ export interface TargetThresholds {
   readonly p95MsMax: number;
   /** A3: frame-time p99 at most, ms. */
   readonly p99MsMax: number;
-  /** A4: the share of frames over {@link p99MsMax}, at most, percent. */
+  /** A4: a frame counts as dropped above this frame time, ms — A4's own row names it. */
+  readonly droppedMs: number;
+  /** A4: the share of frames over {@link droppedMs}, at most, percent. */
   readonly droppedPercentMax: number;
 }
 
@@ -357,7 +372,25 @@ export function loadTargetThresholds(): TargetThresholds {
     p95MsMax: numberIn(cell("A2")),
     p99MsMax: numberIn(cell("A3")),
     droppedPercentMax: numberIn(cell("A4")),
+    // A4's row states the dropped-frame line itself — the percent first, then the frame time
+    // a frame must exceed to count as dropped — so A4 is judged on its own threshold, not on
+    // A3's p99 ceiling, which is a different row that happens to carry the same figure.
+    droppedMs: numberIn(cell("A4"), 2),
   };
+}
+
+/**
+ * The stress scene's measured window in seconds, read from the `13` §10 Duration row at run
+ * time like the budgets and the A1 to A4 thresholds, so a target run holds and requires the
+ * window the document defines instead of a copy of it. The warmup the same row names is
+ * excluded: it precedes the measured window and nothing is judged on it.
+ */
+export function loadMeasuredWindowSeconds(): number {
+  const doc = readFileSync(resolve(DOCS, "13-performance.md"), "utf8");
+  const cell = tableRow(doc, /^## 10\. /m, "**Duration**")[1]!;
+  const match = /(\d[\d,]*)\s*s measured window/.exec(cell);
+  if (match === null) throw new Error(`13-performance.md: no measured window in "${cell}"`);
+  return Number(match[1]!.replace(/,/g, ""));
 }
 
 /** Frame-time statistics over a window of frames. */
@@ -382,7 +415,7 @@ function percentile(sorted: readonly number[], p: number): number {
 
 /**
  * Summarise frame times, ignoring the first frame's zero. `overMs` is the dropped-frame line
- * (A3's 99th-percentile ceiling). Null with no frame time to read.
+ * (A4's own frame time above which a frame counts as dropped). Null with no frame time to read.
  */
 export function summariseFrameTimes(
   frameMs: readonly number[],
@@ -445,7 +478,7 @@ export function evaluateTargetRows(
     {
       id: "A4",
       criterion: "Dropped-frame budget",
-      threshold: `<= ${thresholds.droppedPercentMax}% of frames over ${thresholds.p99MsMax} ms`,
+      threshold: `<= ${thresholds.droppedPercentMax}% of frames over ${thresholds.droppedMs} ms`,
       measured: summary.droppedPercent,
       pass: summary.droppedPercent <= thresholds.droppedPercentMax,
     },
