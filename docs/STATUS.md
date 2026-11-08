@@ -53,3 +53,27 @@ The owner's milestone list replaced the old M-ladder for the remaining work (`15
 - Review the delegated decisions in `docs/design/DECISIONS.md` ("decided by coordinator under owner
   delegation 2026-11-07").
 - Playtests and the M8 verdict; GPU frame timings via the P3 command in `docs/HANDOFF.md` §2.
+
+## Roguelike research program (branch `research/roguelike-rpg`, measured 2026-11-09)
+
+- Works: nine documents under `docs/research/roguelike-rpg/` — seven lane studies (01–07), the
+  cross-study overview (00) and the consolidation with the owner-decision register D1–D18 (08).
+  Docs only; no code touched. `pnpm run typecheck` and `pnpm run lint` exit 0 at tip `29a2833`;
+  two independent review rounds ran, the second closing with zero Blockers and zero Highs.
+- Not pushed and not merged into `dev`: owner reviews the branch first and authorizes any push.
+- Residual findings (Medium/Low, adjudicated, deferred):
+  - 03 §4.4 quotes "Diablo + Hades"; the syndicated press wording in the feed reads "fusion of
+    Diablo and Hades" — fix by quoting the feed form verbatim.
+  - 03 §4.4 marks "solo or in co-op with up to 4 players" as store about-text; that exact wording
+    is from the store news-feed channel (about-text: "It can be played solo or with up to four
+    players in co-op") — fix by naming the channel.
+  - 05 §21.1 attributes its walk-back quote to §3/§7.3; the full sentence sits verbatim in §1/§5
+    — fix by re-pointing the anchors.
+  - 08 §5 claims full pack-09 §1–§6 coverage; two §4 items (persistent-vs-run-only equipment,
+    class-unlock shape) anchor only inside D6/05 §7 — fix by naming them on the coverage line.
+- Evidence deviations, disclosed in the docs: the harness `web_search` returned 401 all days, so
+  discovery ran through DDG-HTML routes; 05 §21 player voices are thin by necessity (direct
+  review-text routes unreachable from this host; attempts recorded in its §19/S20 ledgers).
+- Open for the owner: the register at 08 §5 — engine spike authorization (D10), co-op scope and
+  topology (D9), run-length bands (D5/D12), pause/hit-stop (D8), and the owner-side inputs
+  D15–D18 (team size, budget band, total-length target, available infrastructure).
