@@ -37,6 +37,16 @@ export function handleShellKey(key: string, store: HubStore): boolean {
   return store.getState().screen !== before;
 }
 
+/**
+ * Focus a new screen's `data-autofocus` control; when there is none, or it cannot take focus
+ * (a disabled button), focus the shell itself, so the shell's key handler still receives Esc
+ * (`08` §2.1, §10.2).
+ */
+export function focusScreen(root: HTMLElement): void {
+  root.querySelector<HTMLElement>('[data-autofocus="true"]')?.focus();
+  if (!root.contains(root.ownerDocument.activeElement)) root.focus();
+}
+
 export interface HubShellProps {
   readonly store: HubStore;
   /** The profile and settings port; the app implements it. */
@@ -140,7 +150,7 @@ export function HubShell(props: HubShellProps) {
   const [regions] = useState(regionNames);
 
   useEffect(() => {
-    root.current?.querySelector<HTMLElement>('[data-autofocus="true"]')?.focus();
+    if (root.current !== null) focusScreen(root.current);
   }, [state.screen]);
 
   if (state.screen === "run") return null;
@@ -151,6 +161,8 @@ export function HubShell(props: HubShellProps) {
       className="hz-root hz-shell"
       data-testid="hub-shell"
       data-screen={state.screen}
+      tabIndex={-1}
+      style={{ outline: "none" }}
       onKeyDown={(event: KeyboardEvent<HTMLDivElement>) => {
         if (handleShellKey(event.key, props.store)) event.preventDefault();
       }}

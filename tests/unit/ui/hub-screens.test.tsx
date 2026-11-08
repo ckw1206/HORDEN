@@ -14,7 +14,7 @@ import { VERDANT_REGIONS } from "@/content/maps/verdant_wilds";
 import type { HubPort, ProfileReadModel, RunSetup, SettingsModel } from "@/core/contracts";
 import { BootGate, BootScreenView, START_STRINGS } from "@/ui/start";
 import { HUB_STRINGS, SettingsScreen, UpgradeLaboratory } from "@/ui/hub";
-import { HubScreens, handleShellKey, SCREEN_EDGES, screensWithExit } from "@/ui/shell";
+import { focusScreen, HubScreens, handleShellKey, SCREEN_EDGES, screensWithExit } from "@/ui/shell";
 import { BACK_TARGET, createHubStore, type HubStore, type ShellScreen } from "@/ui/store/hub-store";
 import { createSettingsStore } from "@/ui/store/settings-store";
 
@@ -570,6 +570,36 @@ describe("navigation graph (08 §2.2, §2.3)", () => {
       if (node === "run") continue;
       expect(exits.has(node), `${node} is a dead end`).toBe(true);
     }
+  });
+
+  it("08 §2.1: a screen whose autofocus control is missing or disabled focuses the shell, so Esc still reaches it", () => {
+    function fakeRoot(target: "none" | "disabled" | "enabled") {
+      const doc = { activeElement: null as unknown };
+      const root = {
+        ownerDocument: doc,
+        focus: vi.fn(() => {
+          doc.activeElement = root;
+        }),
+        contains: (el: unknown) => el === root || el === button,
+        querySelector: () => (target === "none" ? null : button),
+      };
+      const button = {
+        focus: vi.fn(() => {
+          if (target === "enabled") doc.activeElement = button;
+        }),
+      };
+      focusScreen(root as unknown as HTMLElement);
+      return { root, button, doc };
+    }
+    for (const target of ["none", "disabled"] as const) {
+      const { root, doc } = fakeRoot(target);
+      expect(root.focus, target).toHaveBeenCalledTimes(1);
+      expect(doc.activeElement).toBe(root);
+    }
+    const ok = fakeRoot("enabled");
+    expect(ok.button.focus).toHaveBeenCalledTimes(1);
+    expect(ok.root.focus).not.toHaveBeenCalled();
+    expect(ok.doc.activeElement).toBe(ok.button);
   });
 });
 
