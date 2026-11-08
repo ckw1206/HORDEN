@@ -58,12 +58,18 @@ const L3_CYCLES = 3;
  * director's trickle of new enemies, so the count is a few, not zero. Far below the load.
  */
 const PROJECTILE_RESIDUE_MAX = 40;
+/** The summon ultimate the stress scene casts (`13` §10, D-308). */
+const GUARDIAN = ABILITY_DEFS.find((d) => d.id === "verdant_maw");
 /**
- * Live zones allowed at a wave's end: the summon ultimate's guardian cleaves through an ability
- * zone that lives as long as the guardian (`DECISIONS.md` D-273), and the guardian outlives the
- * drain, so its zones are residue, not a leak. Every other zone has expired by then.
+ * Live zones allowed at a wave's end: each cast of the summon ultimate raises one cleave zone that
+ * lives as long as its guardian (`DECISIONS.md` D-273), and the guardian outlives the drain, so
+ * those zones are residue, not a leak. Casts overlap at most `ceil(lifetime / cooldown)` times.
+ * Every other zone has expired by then.
  */
-const ZONE_RESIDUE_MAX = ABILITY_DEFS.find((d) => d.id === "verdant_maw")?.summon?.count ?? 0;
+const ZONE_RESIDUE_MAX =
+  GUARDIAN?.summon == null || GUARDIAN.ultimateCooldownS === undefined
+    ? 0
+    : Math.ceil(GUARDIAN.summon.lifetimeS / GUARDIAN.ultimateCooldownS);
 /**
  * Allowance on the L3 comparison, in bytes. Run cold, the third cycle sat 0.44 MiB above the first (the
  * second cycle fills the XP-orb pool), so the strict reading ("not above") is order-dependent

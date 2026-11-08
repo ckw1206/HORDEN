@@ -40,7 +40,7 @@ export function handleShellKey(key: string, store: HubStore): boolean {
 /**
  * Focus a new screen's `data-autofocus` control; when there is none, or it cannot take focus
  * (a disabled button), focus the shell itself, so the shell's key handler still receives Esc
- * (`08` §2.1, §10.2).
+ * (`08` §2.1, §10.2, §10.7).
  */
 export function focusScreen(root: HTMLElement): void {
   root.querySelector<HTMLElement>('[data-autofocus="true"]')?.focus();
