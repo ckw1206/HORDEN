@@ -56,7 +56,7 @@ Every screen the MVP needs, as nodes; every legal move between them, as edges. A
 | N1 | `MainMenu` | `ui/hub` | full-screen | `Boot`; `RunResults`; any hub screen | none needed — it is the root; `Esc` is inert here |
 | N2 | `CharacterSelect` | `ui/hub` | full-screen | `MainMenu` | `Esc` / Back → `MainMenu` (preserves the highlighted creature) |
 | N3 | `ModeRegionSelect` | `ui/hub` | full-screen | `CharacterSelect` (after a creature is selected) | `Esc` / Back → `CharacterSelect` |
-| N4 | `CreatureCollection` | `ui/hub` | full-screen | `MainMenu`; `Statistics` | `Esc` / Back → `MainMenu` |
+| N4 | `CreatureCollection` | `ui/hub` | full-screen | `MainMenu` (`DECISIONS.md` D-412) | `Esc` / Back → `MainMenu` |
 | N5 | `UpgradeLaboratory` | `ui/hub` | full-screen | `MainMenu` | `Esc` / Back → `MainMenu` |
 | N6 | `Statistics` | `ui/hub` | full-screen | `MainMenu` | `Esc` / Back → `MainMenu` |
 | N7 | `SettingsHub` | `ui/hub` | full-screen | `MainMenu` | `Esc` / Back → `MainMenu` (same settings store as `SettingsOverlay`) |

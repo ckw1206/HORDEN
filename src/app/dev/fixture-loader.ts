@@ -144,6 +144,7 @@ export function buildFixtureSim(fixture: DevFixture, content = emptyContent()): 
       difficulty: fixture.difficulty,
       creatureId: fixture.creatureId,
       runSeed: fixture.runSeed,
+      // A fixture names no profile, so its run carries no permanent upgrades (R-15.13).
       metaStats: {},
     },
   };

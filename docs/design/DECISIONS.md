@@ -1003,13 +1003,13 @@
 ## D-412 — The three meta screens open from the main menu only
 
 - **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
-- **Decision:** `collection`, `laboratory` and `statistics` are `ShellScreen` members, each opened from `mainMenu` by its own store action and left by Back or Esc to `mainMenu` (`BACK_TARGET`). The `08` §2.1 row N4 also lists `Statistics` as a source of `CreatureCollection`; no such edge ships, because the Statistics screen (`08` §4.4) has no control that opens it and `08` §2.4 allows no dead control. `SCREEN_EDGES` lists the six new edges.
+- **Decision:** `collection`, `laboratory` and `statistics` are `ShellScreen` members, each opened from `mainMenu` by its own store action and left by Back or Esc to `mainMenu` (`BACK_TARGET`). The `08` §2.1 row N4 listed `Statistics` as a source of `CreatureCollection` and is amended to `MainMenu` only; no such edge ships, because the Statistics screen (`08` §4.4) has no control that opens it and `08` §2.4 allows no dead control. `SCREEN_EDGES` lists the six new edges.
 - **Why:** the no-dead-ends rule (`08` §2.3) holds with the menu as the single source; an extra edge would need a control `08` §4.4 does not describe.
-- **Reversal:** add a Collection control to `StatisticsScreen`, an edge in `SCREEN_EDGES` and a `BACK_TARGET` of `statistics` for `collection`; amend `08` §2.1 and §4.4 with it. Until then `08` §2.1's "Reached from" cell for N4 is wider than the build.
+- **Reversal:** add a Collection control to `StatisticsScreen`, an edge in `SCREEN_EDGES` and a `BACK_TARGET` of `statistics` for `collection`; amend `08` §2.1 and §4.4 with it.
 
 ## D-413 — Menu order and copy of the meta row
 
 - **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
-- **Decision:** the menu lists Play, Creature Collection, Upgrade Laboratory, Statistics, Settings, in that order, with `08` §4.1's button names as the label text. The labels are constants in `ui/hub/main-menu.tsx` (not `HUB_STRINGS`, which L-H owns). The Collection, Laboratory and Statistics screens' stylesheets (`COLLECTION_CSS`, `LAB_CSS`) are appended after `HUB_CSS` in the shell's `<style>`.
+- **Decision:** the menu lists Play, Creature Collection, Upgrade Laboratory, Statistics, Settings, in that order, with `08` §4.1's button names as the label text. The labels are constants in `ui/hub/main-menu.tsx` (not `HUB_STRINGS`, which L-H owns). The Collection and Laboratory stylesheets (`COLLECTION_CSS`, `LAB_CSS`) are appended after `HUB_CSS` in the shell's `<style>`. Statistics uses the `HUB_CSS` classes and has no stylesheet of its own.
 - **Why:** `08` §4.1 gives the names and the meta-row order but no copy module.
 - **Reversal:** move the constants into `HUB_STRINGS`.
