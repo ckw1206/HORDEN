@@ -35,6 +35,14 @@ describe("meta.ts reads the content defs (R-15.5)", () => {
     expect(src).toMatch(/@\/content\/meta/);
   });
 
+  it("validate.ts declares no META_UPGRADE_LEVEL_MAX of its own and imports it from the owner (R-15.5; AGENTS §1 duplicate definition)", () => {
+    const src = readFileSync("src/services/save/validate.ts", "utf8");
+    expect(src).not.toMatch(/\b(const|let|var)\s+META_UPGRADE_LEVEL_MAX\b/);
+    expect(src).toMatch(
+      /import\s*\{[^}]*\bMETA_UPGRADE_LEVEL_MAX\b[^}]*\}\s*from\s*["']@\/content\/meta["']/,
+    );
+  });
+
   it("the load-side clamp enforces the content cap: the cap level reads ok, the cap plus one is repaired and clamped to the cap (R-15.5)", () => {
     const atCap = makeProfile({ levels: { vitality: META_UPGRADE_LEVEL_MAX } });
     expect(validateProfileDoc(atCap).status).toBe("ok");

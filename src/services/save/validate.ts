@@ -157,8 +157,9 @@ export type SaveValidationOutcome<T> =
 /**
  * The R-15.5 meta-upgrade level cap, re-exported from its owner
  * `content/meta/constants.ts` (the import above). The grammar table below clamps
- * with it, and the purchase path (05 §9.4) consumes the same binding, so the
- * number is defined once and every save-side name denotes the owner's value.
+ * with it, and the purchase path (05 §9.4) reads the same owner through
+ * `@/content/meta`, so the number is defined once and every save-side name
+ * denotes the owner's value.
  */
 export { META_UPGRADE_LEVEL_MAX };
 
