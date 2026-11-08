@@ -484,9 +484,11 @@ test.describe("[P2] menus, kinematics, saving and bosses on the production build
       .toBeGreaterThan(0);
 
     // The pack hunts: the player stands still and the demons drawn on the field close in
-    // (`15-roadmap.md` §12 P2: the run shows the player and the enemies moving).
+    // (`15-roadmap.md` §12 P2: the run shows the player and the enemies moving). The two
+    // readings sit close enough that a chasing demon stays within `SAME_DEMON_MAX_M` of its
+    // first reading; over a longer gap it reads as a fresh spawn and the check cannot pass.
     const huntBefore = await read(page)();
-    await page.waitForTimeout(1_500);
+    await page.waitForTimeout(600);
     const huntAfter = await read(page)();
     expect(huntBefore.enemies.length, "demons spawn into the run").toBeGreaterThan(0);
     expect(
