@@ -13,7 +13,8 @@ Verdict vocabulary for pack-01 items: **confirmed** (evidence supports it), **ch
 model §5 · hub proposal §6 · unlock pacing §7 · difficulty tiers §8 · co-op rules §9 ·
 run summary & failure motivation §10 · comparison matrix §11 · ranked recommendations §12 ·
 endgame options §13 · anti-grind safeguards §14 · MVP vs milestones §15 · pack-01 verdicts §16
-· dependencies & risks §17 · open decisions §18 · evidence hygiene §19 · sources §20.
+· dependencies & risks §17 · open decisions §18 · evidence hygiene §19 · sources §20 · what
+players praise and complain about (methodology part 5) §21.
 
 ---
 
@@ -714,6 +715,12 @@ This lane proposes directions; the owner decides.
   decisions" blog post 404 with no sitemap — dropped as a source; gids/URLs in §20 were
   re-verified against a fresh `ISteamNews` pull before publication (one earlier note-taking
   slip caught and corrected: v1.0 patch-notes gid is 1811772772248733).
+- **Player-feedback pass attempts (2026-11-09, disclosed in full):** Steam Community per-title
+  all-review pages render a login-walled shell with no review text — **attempted, not usable**;
+  old.reddit search (HTTP 403 network policy) and r.jina.ai-wrapped reddit (403) — **attempted,
+  not usable**; `html.duckduckgo.com` (HTTP 202 anomaly challenge) — **attempted, not usable**;
+  the usable prose came from `en.wikipedia.org/w/api.php` (MediaWiki API) — third-party reception
+  text (§21.2), quoted with wiki link markup stripped and wording otherwise unchanged.
 - **Access date.** Every URL in §20 was fetched on **2026-11-09** (Asia/Taipei).
 
 ---
@@ -752,6 +759,56 @@ page URLs given for human verification. Patch bodies cited from Steam's `ISteamN
 | S16 | Ravenswatch Patch Note (Version 1.0), gid 6341720536520746031 (2024-09-24) | https://steamstore-a.akamaihd.net/news/externalpost/steam_community_announcements/6341720536520746031 | P |
 | S17 | SteamSpy per-app records (owner bands, review estimates) for appids 1145360/1145350/588650/1253920/330020/2071280 | https://steamspy.com/api.php?request=appdetails&appid=<id> | S — estimates only |
 | S18 | Attempted, not usable: Steam appreviews JSON (`store.steampowered.com/appreviews/588650?json=1…` → HTTP 302, empty); Dead Cells fandom wiki (HTTP 403); DuckDuckGo html/lite, Bing, Mojeek (bot walls); Supergiant vault post (404) | — | — |
+| S19 | Wikipedia (en) via MediaWiki api.php, fetched 2026-11-09: "Hades II" (Post-release subsection), "Diablo IV" (Gameplay subsection); prose quoted with wiki link markup stripped only | https://en.wikipedia.org/wiki/Hades_II · https://en.wikipedia.org/wiki/Diablo_IV | 3P |
+| S20 | Attempted this pass, not usable: Steam Community per-title all-review pages (login-walled shell renders, no review text); old.reddit search and r.jina.ai-wrapped reddit (HTTP 403); `html.duckduckgo.com` (HTTP 202 anomaly challenge) | — | — |
+
+## 21. What players praise and complain about (methodology part 5)
+
+The methodology brief's part 5 asks for positive and negative player feedback. Disclosed
+limit first: this host could not fetch raw player review text this pass (§19 attempts ledger +
+S20), so this section is built from what actually exists — ratio-level proxies already in this
+doc, studio-side records of player complaints, and two newly fetched third-party reception
+lines — each labeled as what it is. Nothing below is quoted from memory.
+
+### 21.1 Praise and complaint at ratio level (proxies from §3 and §11, not voices)
+
+- The §3/§11 estimated positive ratios (§11 column "Est. positive ratio", SteamSpy **estimates**
+  [S17]): Hades ≈98%, Dead Cells ≈97%, Hades II ≈95%, Rogue Legacy 2 ≈91%, Children of Morta
+  ≈89%, Ravenswatch ≈80%. Direction is consistent with fetched Steam-native recommendation
+  counts, but these aggregates measure *how much* goodwill, not *what about*; nothing in
+  §4–§16 is load-bearing on them (§19, "Estimates labeled").
+- Where goodwill concentrates can be triangulated from fetched store copy that studios themselves
+  foreground as the promise — Hades II's "EVERY RUN IS ITS OWN ADVENTURE", Dead Cells' kept
+  "some progress" (§11) — and friction is visible where a studio publicly reacted to players:
+  Ravenswatch's full economy walk-back, "this drastic change was not in line with the
+  community's expectations… this solution was not adapted and fair to players" (§3, §7.3 [S15]),
+  is the clearest documented player-complaint record in this corpus, and it is about
+  permanent-power faucets — this doc's L1/L2 territory. Rogue Legacy 2's EA balance pass admits
+  early content had become "a touch too easy" and re-tunes the curve (§7.3 [S8]) — the
+  trivialization complaint answered while it was still fixable (§16 pitfall row L14).
+
+### 21.2 New third-party reception fetches (2026-11-09, this pass; Wikipedia via MediaWiki api.php)
+
+- Hades II, Post-release subsection: "Several outlets reported widespread backlash against the
+  ending among audiences online, who expressed frustration with Zagreus's character taking
+  precedence over Melinoë in her own game." [S19] — the biggest player-negative reception event
+  recorded for the title, and it landed on the hub/narrative layer (§6's territory), not on the
+  Arcana/power math: consistent with §7–§8, where this title's numbers layer drew no recorded
+  player anger.
+- Diablo IV, Gameplay subsection: "The game cannot be played offline and requires an internet
+  connection." [S19] — the contrast model's authentication constraint, fetched so the
+  always-online dimension sits on the evidence ledger: account-linked persistence (§4's L3) buys
+  the bank across machines at exactly this price, which the pack-09 save/co-op decision family
+  will eventually have to pay or refuse.
+
+### 21.3 What is thin, said plainly
+
+No fetched text names player complaints about **boss difficulty** or **farming/grind rates** in
+any of the six studied titles; every direct player-voice route failed (§19 + S20). The nearest
+evidence is the two studio-side complaint records above [S15, S8] — secondhand accounts of
+complaints, not player quotes. Player voices on alternative-authentication / always-online
+demands are absent beyond the D4 factual constraint quoted in §21.2. This section stays thin
+until a host with review-text access refills it; no gap here was filled from memory.
 
 *End of pack 05.*
 

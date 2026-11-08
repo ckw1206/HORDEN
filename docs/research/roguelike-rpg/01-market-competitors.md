@@ -308,7 +308,7 @@ ratios as approximate. All URLs accessed 2026-11-08.
 
 ### 5.9 Path of Exile 2 — the isometric loot-audience bar in 2025–26
 
-- Isometric ARPG in early access since 2024-12-06 (free-to-play, $0 US entry), 1.0
+- Isometric ARPG in early access since 2024-12-06 (paid early access, $29.99 US entry), 1.0
   announced for 2026-12-11; online co-op categories listed; EA shipped 6 of 12 planned
   classes and 3 of 6 acts with an "evolved endgame"; ≈118,511 positive / 50,510
   negative *(est.)* — ≈70%: the ARPG audience is the harshest reviewer pool in this
