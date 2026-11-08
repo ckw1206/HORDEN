@@ -27,6 +27,7 @@ import {
   MAX_PROJECTILES_ALIVE,
   SPAWN_BUDGET_BACKLOG_MAX,
 } from "@/content/balance";
+import { ABILITY_DEFS } from "@/content/abilities";
 import { POOL_CAPACITIES } from "@/sim/ecs/pools";
 import type { ProjectileStore } from "@/sim/combat";
 import type { InputTape } from "../harness/tape";
@@ -44,7 +45,7 @@ import {
 
 /** Ticks of full load per cycle. */
 const LOAD_TICKS = 180;
-/** Ticks after the wave end for projectiles and zones to expire (past the longest lifetime). */
+/** Ticks after the wave end for projectiles and timed zones to expire (past their longest lifetime). */
 const DRAIN_TICKS = 240;
 /** Ticks after a second wave-end hit for the deaths to clear. */
 const SETTLE_TICKS = 3;
@@ -57,6 +58,12 @@ const L3_CYCLES = 3;
  * director's trickle of new enemies, so the count is a few, not zero. Far below the load.
  */
 const PROJECTILE_RESIDUE_MAX = 40;
+/**
+ * Live zones allowed at a wave's end: the summon ultimate's guardian cleaves through an ability
+ * zone that lives as long as the guardian (`DECISIONS.md` D-273), and the guardian outlives the
+ * drain, so its zones are residue, not a leak. Every other zone has expired by then.
+ */
+const ZONE_RESIDUE_MAX = ABILITY_DEFS.find((d) => d.id === "verdant_maw")?.summon?.count ?? 0;
 /**
  * Allowance on the L3 comparison, in bytes. Run cold, the third cycle sat 0.44 MiB above the first (the
  * second cycle fills the XP-orb pool), so the strict reading ("not above") is order-dependent
@@ -95,7 +102,7 @@ function returnedToBaseline(s: LoadSample): boolean {
   return (
     s.enemies <= SPAWN_BUDGET_BACKLOG_MAX &&
     s.projectiles <= PROJECTILE_RESIDUE_MAX &&
-    s.zones === 0
+    s.zones <= ZONE_RESIDUE_MAX
   );
 }
 
@@ -133,7 +140,7 @@ describe("L2 pool cycles over ten waves (13 §12 L2)", { timeout: 300_000 }, () 
         PROJECTILE_RESIDUE_MAX,
       ),
     );
-    expect(peak(last, (s) => s.zones)).toBe(0);
+    expect(peak(last, (s) => s.zones)).toBeLessThanOrEqual(ZONE_RESIDUE_MAX);
   });
 
   it("grows no pool: the growth counter is zero and the capacities are unchanged (A10)", () => {
