@@ -126,7 +126,9 @@ namespace Game.Core
     public sealed class RuleSet { public Fix GetFix(string id); public int GetInt(string id); public int GetEnum(string id); public IReadOnlyList<string> Placeholders { get; } public RuleValue[] Snapshot(); public static RuleSet FromSnapshot(RuleValue[] values); }
     public struct RuleValue { public string Id; public int Raw; public RuleKind Kind; public bool Placeholder; } // RuleKind: Int | Fix | Enum
     public struct SpawnRecord { public ContentId Type; public OwnerSlot Owner; public Fix X, Y; }
-    public struct RunStart { public ContentId Biome; public ContentId Tier; public byte AssistLevel; public ItemInstance[] StartGear; } // StartGear: each player slot's persistent-slot items taken from the bank at run start (empty at M0); SimFactory.Create fills the persistent slots from it, so a replay or resume rebuilds the same gear. AssistLevel: the assist dial, 0 = off; M0's golden records (None, None, 0)
+    public struct RunStart { public ContentId Biome; public ContentId Tier; public byte AssistLevel; public RunLoadout Loadout; } // Loadout: what the player brings into the run from the bank; SimFactory.Create applies it at construction and ReplayRecord.Start carries it, so a replay or resume rebuilds it. AssistLevel: the assist dial, 0 = off; M0's golden records (None, None, 0, empty Loadout)
+    public sealed class RunLoadout : IHashContributor { } // empty at M0; extended (never redefined) by M3 Task 7 (StartGear) and M4 Tasks 4–6 (Ranks, Unlocked, ActiveHouseRules); serialized by stable ids (ReplayFile); the only path by which bank state reaches the sim
+    public interface IHashContributor { void Hash(ref Fnv64 h); } // StateHasher folds in every system that implements it, in system order, and SimConfig.Start.Loadout
     public sealed class SimConfig { public ulong RunSeed; public string ContentVersion; public string RulesetVersion; public int EntityCapacity; public int EventCapacity; public RuleSet Rules; public RunStart Start; public ContentId[] AssistProfileIds; } // AssistProfileIds[0] = ContentId.None
     public sealed class ReplayRecord { public ulong Seed; public RunStart Start; public string ContentVersion; public string RulesetVersion; public RuleValue[] Rules; public int EntityCapacity; public int EventCapacity; public SpawnRecord[] Spawns; public ContentId[] AssistProfileIds; public InputIntent[][] Frames; } // AssistProfileIds: the record's own table (index 0 reserved for none), so a frame's AssistProfile index resolves by stable id (day-1 item 5), never by the current registry order
 }
@@ -139,7 +141,7 @@ M1 Task 1 extends them with new record kinds and checks, and never redefines the
 
 `ReplayRecord` carries everything needed to rebuild a run: seed, content and ruleset versions,
 the `RuleSet` value snapshot (`Rules`), entity and event capacities, the initial spawn list and
-the run-start choices (`Start`: biome, difficulty tier and assist level), the assist-profile
+the run-start choices (`Start`: biome, difficulty tier, assist level and loadout), the assist-profile
 table (`AssistProfileIds`) and one input frame per tick. `Replay.Run` builds its `RuleSet` from
 `Rules`, never from the content folder, and passes `r.Start` and `r.AssistProfileIds` into
 `SimConfig` unchanged. Each frame's `InputIntent.AssistProfile` is recorded, so a device-dependent
