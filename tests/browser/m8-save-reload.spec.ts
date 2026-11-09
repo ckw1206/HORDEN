@@ -77,7 +77,8 @@ import { decodePngStats, type PngStats } from "./png-decode";
  * ("0 = no run settled yet", `12-save.md` §5.1's `lastSettledRunId` sketch line; the field's grammar is `u32`
  * (`validate.ts`) so `null` is out-of-grammar and would be repaired to 0 —
  * 0 is the legal spelling of "nothing settled"). The settings record it also seeds
- * carries `{camSensitivity: 1.5, difficulty: "hard", reduceMotion: true}` — every
+ * carries `{camSensitivity: 1.5, difficulty: "hard", reduceMotion: true, locale: "zh-Hant-TW",
+ * highContrastHud: true}` — every
  * field off its §2.6 default and every value inside the §2.6 grammar as
  * `validate.ts` enforces it. Every account-lane expectation below
  * (`totalRuns` 0→1→2, playtime, `lastSettledRunId` = SEED_A/SEED_B) therefore holds
@@ -385,6 +386,8 @@ const FIXTURE_SETTINGS: Readonly<Record<string, unknown>> = {
   camSensitivity: 1.5,
   difficulty: "hard",
   reduceMotion: true,
+  locale: "zh-Hant-TW",
+  highContrastHud: true,
 };
 /** The `domainSchemas` map a real SETTINGS write carries: `composeWriteText` gives a
  * settings-kind record `{ ...(prior?.domainSchemas ?? {}) }` — an EMPTY map, because
@@ -439,6 +442,8 @@ const F1_FRESH_SETTINGS: Readonly<Record<string, unknown>> = {
   camSensitivity: 1.0,
   difficulty: "normal",
   reduceMotion: false,
+  locale: "en-US",
+  highContrastHud: false,
 };
 /** What `saved()` must read back for the profile on every read of the pre-run
  * baseline: the fixture accepted UNCHANGED. If the loader repaired anything, this
@@ -730,6 +735,8 @@ interface DurableSettings {
   camSensitivity: number;
   difficulty: string;
   reduceMotion: boolean;
+  locale: string;
+  highContrastHud: boolean;
 }
 /** `window.__horden.saved()` — `14` §8's `PersistedStateView`. */
 interface DurableView {

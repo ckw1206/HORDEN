@@ -5,7 +5,7 @@
  * save envelope (§4), the per-domain payload documents (§5), the version
  * strings (§6.1) and the domain-id union (§2). Construction and structural
  * parse live in `envelope.ts`; defaults in `defaults.ts`; the integrity hash in
- * `integrity.ts`. No behaviour and no runtime import appears here at all (one type import, `MetaUpgradeId`, from `core/contracts`).
+ * `integrity.ts`. No behaviour and no runtime import appears here at all (type imports only, `MetaUpgradeId` and `UiLocale`, from `core/contracts`).
  *
  * Layer: L3 `services` (`10` §3.1; 12-save.md "`services/save/*`").
  * Every type here is declared where the save bytes are owned, except the shared
@@ -16,7 +16,7 @@
  * lines. Rule IDs (R-*) are cited, never restated (AGENTS §1).
  */
 
-import type { MetaUpgradeId } from "@/core/contracts";
+import type { MetaUpgradeId, UiLocale } from "@/core/contracts";
 
 /* ------------------------------------------------------------------ *
  * §6.1 — version strings                                              *
@@ -249,13 +249,12 @@ export interface ProfileDoc {
  * ------------------------------------------------------------------ */
 
 /**
- * D6 settings (§2.6, `12-save.md`; §5.2, `12-save.md`).
- * "**A5 — this is the complete durable settings set, and it is deliberately
- * three fields**" (`12-save.md`): each is read across a run boundary by
- * a named consumer; the other nine settings are session-only or
- * lossy and "no implementer may write an undeclared key to the durable
- * record". Ranges/closed-set repairs (§7.4, `12-save.md`)
- * belong to the load pipeline.
+ * D6 settings (§2.6, `12-save.md`; §5.2, `12-save.md`). §5.2 A5 declares
+ * the complete durable set: the three run-facing fields plus the two UI
+ * fields of the UI v2 amendment (`locale`, `highContrastHud`), additive with
+ * defaults and no `saveVersion` bump (§6.7's rule). "No implementer may
+ * write an undeclared key to the durable record". Ranges/closed-set repairs
+ * (§7.4, `12-save.md`) belong to the load pipeline.
  */
 export interface SettingsDoc {
   /** float, clamped `[0.1, 5.0]`; R-4.2 (`12-save.md`). */
@@ -264,6 +263,10 @@ export interface SettingsDoc {
   difficulty: Difficulty;
   /** R-14.11 (`12-save.md`). */
   reduceMotion: boolean;
+  /** closed set; the interface language, never read by a run (§5.2, `12-save.md`). */
+  locale: UiLocale;
+  /** the high-contrast HUD toggle, never read by a run (§5.2, `12-save.md`). */
+  highContrastHud: boolean;
 }
 
 /* ------------------------------------------------------------------ *

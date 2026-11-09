@@ -10,6 +10,8 @@ const BASE: SettingsModel = {
   screenShake: true,
   reducedMotion: false,
   difficulty: "Normal",
+  locale: "en-US",
+  highContrastHud: false,
 };
 
 describe("settings store", () => {
@@ -30,5 +32,21 @@ describe("settings store", () => {
     const next = { ...BASE, uiScale: 1.5 as const, difficulty: "Hard" as const };
     store.getState().replace(next);
     expect(seen).toEqual([next]);
+  });
+
+  it("a locale change applies live: subscribers see it at once, other fields kept (UI v2 F9)", () => {
+    const store = createSettingsStore(BASE);
+    const seen: string[] = [];
+    store.subscribe((s) => seen.push(s.settings.locale));
+    store.getState().update({ locale: "zh-Hant-TW" });
+    expect(seen).toEqual(["zh-Hant-TW"]);
+    expect(store.getState().settings).toEqual({ ...BASE, locale: "zh-Hant-TW" });
+  });
+
+  it("holds the high-contrast HUD toggle beside the other settings (UI v2 §8)", () => {
+    const store = createSettingsStore(BASE);
+    expect(store.getState().settings.highContrastHud).toBe(false);
+    store.getState().update({ highContrastHud: true });
+    expect(store.getState().settings).toEqual({ ...BASE, highContrastHud: true });
   });
 });

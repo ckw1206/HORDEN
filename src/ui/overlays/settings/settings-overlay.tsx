@@ -26,7 +26,8 @@ export function SettingsOverlay(props: SettingsOverlayProps) {
       <div className="hz-actions">
         <button
           type="button"
-          className="hz-button hz-button-primary"
+          className="hz-btn"
+          data-variant="primary"
           data-testid="settings-back"
           ref={(element) => {
             props.registerBack?.(element);

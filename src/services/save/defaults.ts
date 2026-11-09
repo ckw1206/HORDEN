@@ -81,13 +81,19 @@ export function defaultProfile(): ProfileDoc {
 }
 
 /**
- * The D6 default settings record — §5.3 (`12-save.md`) verbatim:
- * "defaultSettings() yields `{ camSensitivity: 1.0, difficulty: "normal",
- * reduceMotion: false }`" (rulebook defaults R-4.2, R-11.5, R-14.11; table
- * rows `12-save.md`).
+ * The D6 default settings record — §5.3 (`12-save.md`): `camSensitivity`
+ * 1.0, `difficulty` "normal", `reduceMotion` false (rulebook defaults R-4.2,
+ * R-11.5, R-14.11), `locale` "en-US" and `highContrastHud` false (§5.2's
+ * UI v2 fields).
  */
 export function defaultSettings(): SettingsDoc {
-  return { camSensitivity: 1.0, difficulty: "normal", reduceMotion: false };
+  return {
+    camSensitivity: 1.0,
+    difficulty: "normal",
+    reduceMotion: false,
+    locale: "en-US",
+    highContrastHud: false,
+  };
 }
 
 /**

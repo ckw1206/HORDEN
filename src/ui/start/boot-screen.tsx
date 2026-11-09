@@ -6,7 +6,8 @@
  */
 
 import { useEffect, useRef, useState } from "react";
-import { BOOT_STRINGS } from "./start-strings";
+import { DEFAULT_LOCALE, type Locale } from "../root/kit";
+import { bootStrings } from "./start-strings";
 
 export type BootStatus = "loading" | "failed";
 
@@ -16,56 +17,74 @@ export interface BootScreenViewProps {
   readonly message: string;
   readonly onRetry: () => void;
   readonly onBack: () => void;
+  /** The settings store's locale; English when absent. */
+  readonly locale?: Locale;
 }
 
 /** The markup of both states. Back is live in both, so the node is never a trap. */
-export function BootScreenView({ status, message, onRetry, onBack }: BootScreenViewProps) {
+export function BootScreenView({
+  status,
+  message,
+  onRetry,
+  onBack,
+  locale = DEFAULT_LOCALE,
+}: BootScreenViewProps) {
   const failed = status === "failed";
+  const strings = bootStrings(locale);
   return (
     <main
+      lang={locale}
       className="hz-screen hz-boot"
       data-testid="boot-screen"
       data-status={status}
       aria-labelledby="hz-boot-title"
     >
       <h1 id="hz-boot-title" className="hz-title" tabIndex={-1}>
-        {failed ? BOOT_STRINGS.failedHeading : BOOT_STRINGS.heading}
+        {failed ? strings.failedHeading : strings.heading}
       </h1>
       {failed ? (
         <section role="alert" className="hz-panel" data-testid="boot-failure">
-          <p>{BOOT_STRINGS.failedDetail}</p>
+          <p>{strings.failedDetail}</p>
           <p className="hz-help" data-testid="boot-failure-message">
             {message}
           </p>
           <div className="hz-row">
             <button
               type="button"
-              className="hz-btn hz-btn-primary"
+              className="hz-btn"
+              data-variant="primary"
               data-autofocus="true"
               data-testid="boot-retry"
               onClick={onRetry}
             >
-              {BOOT_STRINGS.retry}
+              {strings.retry}
             </button>
-            <button type="button" className="hz-btn" data-testid="boot-back" onClick={onBack}>
-              {BOOT_STRINGS.back}
+            <button
+              type="button"
+              className="hz-btn"
+              data-variant="secondary"
+              data-testid="boot-back"
+              onClick={onBack}
+            >
+              {strings.back}
             </button>
           </div>
         </section>
       ) : (
         <>
           <p role="status" data-testid="boot-loading">
-            {BOOT_STRINGS.loading}
+            {strings.loading}
           </p>
           <div className="hz-row">
             <button
               type="button"
               className="hz-btn"
+              data-variant="secondary"
               data-autofocus="true"
               data-testid="boot-back"
               onClick={onBack}
             >
-              {BOOT_STRINGS.back}
+              {strings.back}
             </button>
           </div>
         </>
@@ -79,10 +98,12 @@ export interface BootGateProps {
   readonly load: () => Promise<void>;
   readonly onLoaded: () => void;
   readonly onBack: () => void;
+  /** The settings store's locale; English when absent. */
+  readonly locale?: Locale;
 }
 
 /** Runs `load` on mount and on every Retry; a result that arrives after Back is dropped. */
-export function BootGate({ load, onLoaded, onBack }: BootGateProps) {
+export function BootGate({ load, onLoaded, onBack, locale }: BootGateProps) {
   const [attempt, setAttempt] = useState(0);
   const [status, setStatus] = useState<BootStatus>("loading");
   const [message, setMessage] = useState("");
@@ -114,6 +135,7 @@ export function BootGate({ load, onLoaded, onBack }: BootGateProps) {
       message={message}
       onRetry={() => setAttempt((n) => n + 1)}
       onBack={onBack}
+      {...(locale === undefined ? {} : { locale })}
     />
   );
 }

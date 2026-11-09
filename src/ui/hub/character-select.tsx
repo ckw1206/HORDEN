@@ -143,7 +143,13 @@ export function CharacterSelectView({
       )}
       <div className="hz-row">
         {card === undefined || card.locked ? (
-          <button type="button" className="hz-btn hz-btn-primary" disabled data-testid="select">
+          <button
+            type="button"
+            className="hz-btn"
+            data-variant="primary"
+            disabled
+            data-testid="select"
+          >
             {card === undefined
               ? HUB_STRINGS.select
               : `${HUB_STRINGS.select} — ${card.requirement}`}
@@ -151,14 +157,21 @@ export function CharacterSelectView({
         ) : (
           <button
             type="button"
-            className="hz-btn hz-btn-primary"
+            className="hz-btn"
+            data-variant="primary"
             data-testid="select"
             onClick={onSelect}
           >
             {HUB_STRINGS.select}
           </button>
         )}
-        <button type="button" className="hz-btn" data-testid="select-back" onClick={onBack}>
+        <button
+          type="button"
+          className="hz-btn"
+          data-variant="secondary"
+          data-testid="select-back"
+          onClick={onBack}
+        >
           {HUB_STRINGS.back}
         </button>
       </div>

@@ -17,7 +17,40 @@ export const UI_COLOR_TOKENS: Readonly<Record<string, PaletteToken>> = {
   gold: "flower_gold",
   accent: "aqua_fin",
   warm: "ember_cream",
+  sand: "path_sand",
+  bark: "bark",
+  go: "grass_mid",
+  boss: "boss_main",
+  danger: "warning",
+  ground: "sun_warm",
 };
+
+/**
+ * The spacing steps of the v2 interface, on a 4px base, as `--hz-space-1` … `--hz-space-7`
+ * (`docs/design/ui-v2` foundations, space).
+ */
+export const UI_SPACE: readonly number[] = [4, 8, 12, 16, 24, 32, 48];
+
+/** The HUD's safe margin at 1× UI scale, as `--hz-safe`. */
+export const UI_SAFE_MARGIN_PX = 24;
+
+/**
+ * The type sizes, each as `--hz-fs-<px>`: Silkscreen labels at 11, 13, 16, 22, 32 and 56;
+ * Pixelify Sans body at 14, 16 and 20. Effect text is never below 16.
+ */
+export const UI_TYPE_SIZES: readonly number[] = [11, 13, 14, 16, 20, 22, 32, 56];
+
+/**
+ * The font stacks. The faces are self-hosted under `public/fonts/` and declared by the kit's
+ * `FONT_FACE_CSS`. Cubic 11 follows each Latin face so CJK glyphs resolve to it; the
+ * `:lang(zh-Hant)` rule of the kit stylesheet puts it first for body text.
+ */
+export const UI_FONT_STACKS = {
+  label: '"Silkscreen","Cubic 11",ui-monospace,monospace',
+  body: '"Pixelify Sans","Cubic 11",system-ui,sans-serif',
+  flavour: '"Lora","Cubic 11",Georgia,serif',
+  cjk: '"Cubic 11","Pixelify Sans",system-ui,sans-serif',
+} as const;
 
 /** `#rrggbb` as `r,g,b`, for an `rgba()` with an alpha. */
 function rgbTriplet(hex: string): string {
@@ -49,6 +82,21 @@ export function buildUiCustomProperties(): string {
     `--hz-track:${rgba("ink", 0.18)}`,
     "--hz-edge:var(--hz-ink)",
     "--hz-outline:-1px -1px 0 var(--hz-cream),1px -1px 0 var(--hz-cream),-1px 1px 0 var(--hz-cream),1px 1px 0 var(--hz-cream)",
+    "--hz-bar:color-mix(in srgb,var(--hz-bark) 55%,var(--hz-sand))",
+    `--hz-shadow:4px 4px 0 ${rgba("ink", 0.25)}`,
+    `--hz-shadow-scrim:4px 4px 0 ${rgba("ink", 0.35)}`,
+    `--hz-well-inset:inset 0 3px 0 ${rgba("ink", 0.12)}`,
+    `--hz-lip:inset 0 -4px 0 ${rgba("ink", 0.18)}`,
+    `--hz-lip-soft:inset 0 -4px 0 ${rgba("ink", 0.12)}`,
+    ...UI_SPACE.map((px, i) => `--hz-space-${i + 1}:${px}px`),
+    `--hz-safe:${UI_SAFE_MARGIN_PX}px`,
+    ...UI_TYPE_SIZES.map((px) => `--hz-fs-${px}:${px}px`),
+    `--hz-font-label:${UI_FONT_STACKS.label}`,
+    `--hz-font-body:${UI_FONT_STACKS.body}`,
+    `--hz-font-flavour:${UI_FONT_STACKS.flavour}`,
+    `--hz-font-cjk-body:${UI_FONT_STACKS.cjk}`,
+    "--hz-label-case:uppercase",
+    "--hz-label-tracking:.12em",
   );
   return `${declarations.join(";")}`;
 }
