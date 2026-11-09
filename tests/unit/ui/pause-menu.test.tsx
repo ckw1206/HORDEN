@@ -33,6 +33,8 @@ const SETTINGS: SettingsModel = {
   screenShake: true,
   reducedMotion: false,
   difficulty: "Hard",
+  locale: "en-US",
+  highContrastHud: false,
 };
 
 const VIEW: PauseView = {

@@ -90,7 +90,8 @@ export function ModeRegionSelectView({
           <>
             <button
               type="button"
-              className="hz-btn hz-btn-primary"
+              className="hz-btn"
+              data-variant="primary"
               disabled
               data-testid="begin-run"
             >
@@ -103,14 +104,21 @@ export function ModeRegionSelectView({
         ) : (
           <button
             type="button"
-            className="hz-btn hz-btn-primary"
+            className="hz-btn"
+            data-variant="primary"
             data-testid="begin-run"
             onClick={onBegin}
           >
             {HUB_STRINGS.beginRun}
           </button>
         )}
-        <button type="button" className="hz-btn" data-testid="mode-back" onClick={onBack}>
+        <button
+          type="button"
+          className="hz-btn"
+          data-variant="secondary"
+          data-testid="mode-back"
+          onClick={onBack}
+        >
           {HUB_STRINGS.back}
         </button>
       </div>
