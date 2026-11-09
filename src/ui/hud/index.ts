@@ -9,7 +9,7 @@ export { abilityName, buildAbilityBarView, buildUltimateView, monogram } from ".
 export type { AbilitySlotView, UltimateView } from "./ability-view";
 export { ConnectedHud, HudBars, hudViewFromFields } from "./hud";
 export type { HudSlots } from "./hud";
-export { HudEnvContext, useHudStrings, useUltimateKey } from "./hud-context";
+export { HudEnvContext, useHudLocale, useHudStrings, useUltimateKey } from "./hud-context";
 export type { HudEnv } from "./hud-context";
 export {
   ConnectedEventBanner,
@@ -18,7 +18,7 @@ export {
   eventCopy,
   RoundIndicatorView,
 } from "./event-banner";
-export { HUD_STRINGS } from "./hud-strings";
+export { HUD_CATALOG, HUD_STRINGS, hudStrings } from "./hud-strings";
 export type { HudStrings } from "./hud-strings";
 export { buildHudView, fillPercent, formatRunTimer, formatWhole } from "./hud-view";
 export type { HudView } from "./hud-view";

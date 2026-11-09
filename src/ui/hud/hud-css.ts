@@ -30,10 +30,14 @@ const NO_MOTION = [
 
 export const HUD_CSS = `
 .hz-hud{position:absolute;inset:0;pointer-events:none;user-select:none;zoom:var(--hz-ui-scale,1);font-family:var(--hz-font-body);font-size:var(--hz-fs-14)}
+.hz-hud:lang(zh-Hant){--hz-font-body:var(--hz-font-cjk-body);--hz-label-case:none;--hz-label-tracking:0;--hz-fs-11:14px;--hz-fs-13:14px}
+.hz-hud .hz-tag{display:inline-block;padding:1px 6px;${LABEL};font-size:var(--hz-fs-11);color:var(--hz-ink);background:var(--hz-cream);border:2px solid var(--hz-ink)}
+.hz-hud .hz-tag[data-kind="category"]{color:var(--hz-cream);background:var(--hz-ink)}
+.hz-hud .hz-tag[data-kind="status"]{background:var(--hz-sand)}
+.hz-hud .hz-key{display:inline-block;min-width:18px;padding:1px 5px;text-align:center;font-family:var(--hz-font-label);font-size:var(--hz-fs-11);color:var(--hz-cream);background:var(--hz-ink);border-bottom:2px solid var(--hz-bark)}
 .hz-hud-window{background:var(--hz-panel);border:3px solid var(--hz-ink);box-shadow:var(--hz-shadow);padding:var(--hz-space-2) var(--hz-space-3)}
 .hz-root[data-high-contrast="true"] .hz-hud-window{background:var(--hz-cream);border-width:4px}
 .hz-label{${LABEL};font-size:var(--hz-fs-11);color:var(--hz-ink-soft)}
-.hz-hud .hz-tag{display:inline-block;padding:1px 6px;${LABEL};font-size:var(--hz-fs-11);color:var(--hz-cream);background:var(--hz-ink)}
 .hz-bar-text{display:inline-block;font-family:var(--hz-font-label);font-size:var(--hz-fs-13);font-variant-numeric:tabular-nums}
 .hz-bar{position:relative;height:18px;background:var(--hz-sand);border:2px solid var(--hz-ink);box-shadow:var(--hz-well-inset);overflow:hidden}
 .hz-bar-fill,.hz-bar-ghost{position:absolute;left:0;top:0;bottom:0;transition:width .2s steps(4)}
@@ -103,7 +107,6 @@ export const HUD_CSS = `
 .hz-ult[data-ready="true"] .hz-slot-ult::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 35%,var(--hz-cream) 50%,transparent 65%);transform:translateX(-120%);animation:hz-ult-shine .4s steps(8) 1 forwards}
 @keyframes hz-ult-shine{to{transform:translateX(120%)}}
 .hz-ult-caption{display:flex;align-items:center;gap:var(--hz-space-1);font-family:var(--hz-font-label);font-size:var(--hz-fs-11)}
-.hz-ult-caption .hz-key{display:inline-block;min-width:18px;padding:1px 5px;text-align:center;font-family:var(--hz-font-label);font-size:var(--hz-fs-11);color:var(--hz-cream);background:var(--hz-ink);box-shadow:0 2px 0 var(--hz-bark)}
 .hz-hud-portal{position:absolute;bottom:calc(100% + var(--hz-space-4));left:50%;transform:translateX(-50%)}
 .hz-portal{display:flex;align-items:center;gap:var(--hz-space-2);white-space:nowrap}
 .hz-portal-ring{width:26px;height:26px;border:2px solid var(--hz-ink);border-radius:50%;background:conic-gradient(var(--hz-go) calc(var(--hz-charge,0) * 1%),var(--hz-sand) 0)}

@@ -9,7 +9,15 @@ import { readFileSync } from "node:fs";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { SettingsModel, UiProjection } from "@/core/contracts";
-import { buildBossBarView, buildUltimateView, HUD_CSS, monogram, StatusChipsView } from "@/ui/hud";
+import {
+  buildBossBarView,
+  buildUltimateView,
+  HUD_CATALOG,
+  HUD_CSS,
+  monogram,
+  StatusChipsView,
+} from "@/ui/hud";
+import { missingKeys } from "@/ui/root/kit";
 import { CONTROL_BINDINGS } from "@/ui/overlays";
 import { RunUiRoot } from "@/ui/root";
 import { createRunUiStore, createSettingsStore } from "@/ui/store";
@@ -22,6 +30,8 @@ const SETTINGS: SettingsModel = {
   screenShake: true,
   reducedMotion: false,
   difficulty: "Normal",
+  locale: "en-US",
+  highContrastHud: false,
 };
 
 function render(over: Partial<UiProjection>, settings?: Partial<SettingsModel>): string {
@@ -211,5 +221,33 @@ describe("HUD stylesheet", () => {
         `.hz-root[data-reduce-motion="true"] ${sel.startsWith(".hz-slot") ? '.hz-ult[data-ready="true"] ' : ""}${sel}`,
       );
     }
+  });
+});
+
+describe("settings applied to the HUD (08 §11.1, UI v2 §8, F9)", () => {
+  it("marks the root high-contrast only while highContrastHud is on", () => {
+    expect(render({}, { highContrastHud: true })).toContain('data-high-contrast="true"');
+    expect(render({}, { highContrastHud: false })).toContain('data-high-contrast="false"');
+    expect(render({})).toContain('data-high-contrast="false"');
+    expect(HUD_CSS).toMatch(
+      /\.hz-root\[data-high-contrast="true"\] \.hz-hud-window\{background:var\(--hz-cream\);border-width:4px\}/,
+    );
+    expect(HUD_CSS).toMatch(
+      /\.hz-root\[data-high-contrast="true"\] \.hz-slot-sweep\{background:repeating-linear-gradient/,
+    );
+  });
+
+  it("draws the HUD in the active locale, with its lang for the CJK font rule", () => {
+    const zh = render({ objective: "x" }, { locale: "zh-Hant-TW" });
+    expect(zh).toMatch(/class="hz-hud" lang="zh-Hant-TW"/);
+    expect(zh).toContain(">生命<");
+    expect(zh).not.toContain(">Health<");
+    const en = render({});
+    expect(en).toMatch(/lang="en-US"/);
+    expect(en).toContain(">Health<");
+  });
+
+  it("has a zh-Hant-TW draft for every HUD key", () => {
+    expect(missingKeys(HUD_CATALOG, "zh-Hant-TW")).toEqual([]);
   });
 });

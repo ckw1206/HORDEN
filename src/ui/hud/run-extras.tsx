@@ -71,7 +71,11 @@ export function WaveStripView({ waveIndex }: { readonly waveIndex: number }) {
             data-state={seg.state}
             data-elite={seg.elite ? "true" : "false"}
           >
-            {seg.elite ? <span className="hz-tag hz-wave-elite">{strings.elite}</span> : null}
+            {seg.elite ? (
+              <span className="hz-tag hz-wave-elite" data-kind="category">
+                {strings.elite}
+              </span>
+            ) : null}
           </div>
         ))}
       </div>
@@ -170,6 +174,7 @@ export function StatusChipsView({ chips }: { readonly chips: readonly StatusChip
         <span
           key={chip.kind}
           className="hz-tag hz-status-chip"
+          data-kind="status"
           role="listitem"
           data-testid={`hud-status-${chip.kind}`}
           data-stacks={chip.stacks}

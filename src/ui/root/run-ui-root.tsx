@@ -7,7 +7,7 @@
 import { useSyncExternalStore, type CSSProperties } from "react";
 import { createRoot } from "react-dom/client";
 import type { SettingsModel } from "@/core/contracts";
-import { ConnectedHud, HUD_STRINGS, HudEnvContext, type HudEnv } from "../hud";
+import { ConnectedHud, hudStrings, HudEnvContext, type HudEnv } from "../hud";
 import {
   CONTROL_BINDINGS,
   ConnectedLevelUp,
@@ -20,6 +20,7 @@ import type { SettingsPort } from "../settings";
 import { RunUiProvider, type RunUiStore } from "../store";
 import type { SettingsStore } from "../store/settings-store";
 import type { RunUiBridge } from "@/core/contracts";
+import { DEFAULT_LOCALE, FONT_FACE_CSS, type Locale } from "./kit";
 import { RUN_UI_CSS } from "./run-ui-css";
 
 const noSubscription = (): (() => void) => () => undefined;
@@ -39,7 +40,17 @@ function ultimateKeyLabel(): string {
   return "";
 }
 
-const HUD_ENV: HudEnv = { strings: HUD_STRINGS, ultimateKey: ultimateKeyLabel() };
+const hudEnvs = new Map<Locale, HudEnv>();
+
+/** The HUD's environment for a locale, built once per locale so the context value is stable. */
+function hudEnv(locale: Locale): HudEnv {
+  let env = hudEnvs.get(locale);
+  if (env === undefined) {
+    env = { locale, strings: hudStrings(locale), ultimateKey: ultimateKeyLabel() };
+    hudEnvs.set(locale, env);
+  }
+  return env;
+}
 
 /** At this UI scale and above the dock wraps its ability slots (UI v2 §8, `08` §6.5). */
 const DOCK_WRAP_SCALE = 1.3;
@@ -58,17 +69,19 @@ export function RunUiRoot(props: {
 }) {
   const settings = useRunSettings(props.settings?.store);
   const uiScale = settings?.uiScale ?? 1;
+  const locale = settings?.locale ?? DEFAULT_LOCALE;
   return (
     <RunUiProvider store={props.store} bridge={props.bridge}>
-      <style>{RUN_UI_CSS}</style>
+      <style>{FONT_FACE_CSS + RUN_UI_CSS}</style>
       <div
         className="hz-root"
         data-testid="run-ui"
         data-reduce-motion={props.reduceMotion === true ? "true" : "false"}
         data-ui-wrap={uiScale >= DOCK_WRAP_SCALE ? "true" : "false"}
+        data-high-contrast={settings?.highContrastHud === true ? "true" : "false"}
         style={{ "--hz-ui-scale": uiScale } as CSSProperties}
       >
-        <HudEnvContext.Provider value={HUD_ENV}>
+        <HudEnvContext.Provider value={hudEnv(locale)}>
           <ConnectedHud />
         </HudEnvContext.Provider>
         <ConnectedLevelUp

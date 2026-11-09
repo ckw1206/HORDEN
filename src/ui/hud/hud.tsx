@@ -11,7 +11,7 @@ import { useShallow } from "zustand/react/shallow";
 import type { ReactNode } from "react";
 import { selectHudView, selectHudVisible, useRunUiSelector, type HudFields } from "../store";
 import { HUD_STRINGS } from "./hud-strings";
-import { useHudStrings } from "./hud-context";
+import { useHudLocale, useHudStrings } from "./hud-context";
 import { ConnectedAbilityBar, ConnectedUltimate } from "./ability-bar";
 import { ConnectedEventBanner, ConnectedRoundIndicator } from "./event-banner";
 import { buildHudView, type HudView } from "./hud-view";
@@ -45,8 +45,9 @@ export function HudBars({
   readonly slots?: HudSlots;
 }) {
   const strings = useHudStrings();
+  const locale = useHudLocale();
   return (
-    <div className="hz-hud" data-testid="hud">
+    <div className="hz-hud" lang={locale} data-testid="hud">
       {slots.topLeft}
       <div className="hz-hud-top-right hz-hud-window">
         <div className="hz-timer" data-testid="hud-timer">
