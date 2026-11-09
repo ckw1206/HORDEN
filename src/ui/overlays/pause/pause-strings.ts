@@ -1,20 +1,73 @@
 /**
- * `ui/overlays/pause/pause-strings` — the pause menu's copy. The confirm line is the exact
- * string `08` §8.1 fixes; the two disabled-panel labels are the exact strings of `08` §2.4.
+ * `ui/overlays/pause/pause-strings` — the pause menu's copy as a keyed catalog per locale
+ * (UI v2 F9). The confirm line is the exact string `08` §8.1 fixes; the tab and panel names
+ * are UI v2 §5.6's. A `{name}` is a placeholder for `fill`. The zh-Hant-TW strings are drafts
+ * awaiting the owner's ratification (`DECISIONS.md` D-442).
  */
 
-import { NOT_IN_PHASE } from "../../settings";
+import { defineCatalog, resolveStrings, type Locale, type Strings } from "../../root/kit";
 
-export const PAUSE_STRINGS = {
-  heading: "Paused",
-  resume: "Resume",
-  settings: "Settings",
-  exitRun: "Exit run",
-  confirm: "Abandon this run? Essence earned is kept.",
-  confirmYes: "Abandon run",
-  confirmNo: "Keep playing",
-  region: "Region",
-  time: "Time",
-  buildInspector: `Current build — ${NOT_IN_PHASE}`,
-  runStatistics: `Run statistics — ${NOT_IN_PHASE}`,
-} as const;
+export const PAUSE_CATALOG = defineCatalog(
+  {
+    heading: "Paused",
+    resume: "Resume",
+    settings: "Settings",
+    exitRun: "Exit run",
+    confirmTitle: "Exit run",
+    confirm: "Abandon this run? Essence earned is kept.",
+    confirmYes: "Abandon",
+    confirmNo: "Keep playing",
+    region: "Region",
+    time: "Time",
+    seed: "Seed",
+    tabBuild: "Build",
+    tabRunSoFar: "Run so far",
+    activeCount: "Active · {used} / {max}",
+    picksHeading: "Attributes & passives · in pick order",
+    noPicks: "No attributes or passives yet",
+    nextLevel: "Next Lv {level}",
+    evolves: "Evolves →",
+    max: "Max",
+    level: "Lv {level}",
+    kills: "Kills",
+    dealt: "Dealt",
+    taken: "Taken",
+    wave: "Wave",
+  },
+  {
+    heading: "暫停",
+    resume: "繼續",
+    settings: "設定",
+    exitRun: "離開冒險",
+    confirmTitle: "離開冒險",
+    confirm: "放棄這次冒險？已獲得的精華會保留。",
+    confirmYes: "放棄",
+    confirmNo: "繼續遊玩",
+    region: "區域",
+    time: "時間",
+    seed: "種子",
+    tabBuild: "配置",
+    tabRunSoFar: "本次戰況",
+    activeCount: "主動 · {used} / {max}",
+    picksHeading: "屬性與被動 · 依選取順序",
+    noPicks: "尚無屬性或被動",
+    nextLevel: "下一級 Lv {level}",
+    evolves: "可進化 →",
+    max: "已滿級",
+    level: "Lv {level}",
+    kills: "擊殺",
+    dealt: "造成",
+    taken: "承受",
+    wave: "波次",
+  },
+);
+
+export type PauseStrings = Strings<keyof (typeof PAUSE_CATALOG)["en-US"]>;
+
+/** The pause copy in `locale`; a missing key falls back to English. */
+export function pauseStrings(locale: Locale): PauseStrings {
+  return resolveStrings(PAUSE_CATALOG, locale);
+}
+
+/** The ratified English copy, for tests and callers with no locale. */
+export const PAUSE_STRINGS: PauseStrings = pauseStrings("en-US");

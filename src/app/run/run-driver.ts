@@ -18,6 +18,9 @@
  *   leaves exactly one run stepping.
  * - **Results.** When the session reaches `RUN_RESULTS` the frozen `RunResult` the sim built
  *   is handed to the store as a `RunResultSummary` (`08` §8.3).
+ * - **F2 tally.** The sim's events fan out to the hit-flash sink and to the UI-side build and
+ *   run-stat tally (`08` §8.1). The tally is reset at each run start with the player's handle
+ *   and the run seed, and its snapshot is pushed into the store with the frame's other figures.
  */
 
 import type { EventSink, RunResultSummary, RunUiBridge, UiProjection } from "@/core/contracts";
@@ -31,7 +34,9 @@ import type { RunResult, Sim } from "@/sim";
 import { createSimLoop, type SimLoop } from "@/services/clock";
 import type { CreateInputService, InputService } from "@/services/input";
 import type { CreateRunRenderer, RunRenderer } from "@/render/scene";
-import type { RunUiStore } from "@/ui";
+import { playerHandleOf } from "@/sim/player";
+import type { EntityHandle } from "@/core/ids";
+import { createRunTally, type RunUiStore } from "@/ui";
 import { createHitFlashSink, type HitFlashSink } from "./hit-flash-sink";
 import { copyProjection } from "./projection-copy";
 import { createRunSim, loadRunContent, P1_RUN_SETUP } from "./create-run-sim";
@@ -115,6 +120,8 @@ export function createRunDriver(
       createRunSim({ ...P1_RUN_SETUP, runSeed }, loadRunContent(), events));
   let current: ActiveRun | null = null;
   let disposed = false;
+  // One tally for the driver's life; each run resets it (`08` §8.1).
+  const tally = createRunTally();
 
   const bridge = createRunUiBridge({
     sim: () => current?.sim ?? null,
@@ -166,6 +173,7 @@ export function createRunDriver(
     const projectionDue = publishUiProjectionIfDue(run.sim, run.projection);
     const result = resultToHandOver(run);
     const state = store.getState();
+    state.setTally(tally.snapshot());
     if (projectionDue && result !== null) {
       state.setProjectionAndResult(copyProjection(run.projection), result);
     } else if (projectionDue) {
@@ -207,7 +215,15 @@ export function createRunDriver(
     store.getState().reset();
 
     const hits = createHitFlashSink();
-    const sim = buildSim(deps.newSeed(), hits);
+    const runSeed = deps.newSeed();
+    const sim = buildSim(runSeed, {
+      emit(event) {
+        hits.emit(event);
+        tally.ingest(event);
+      },
+    });
+    // The sim emits nothing while it is built, so the player exists before the first event.
+    tally.reset(playerHandleOf(sim.world) ?? (-1 as EntityHandle), runSeed);
     const renderer = deps.createRenderer(host);
     let input: InputService;
     try {

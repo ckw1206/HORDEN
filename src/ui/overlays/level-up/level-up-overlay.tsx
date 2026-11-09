@@ -3,14 +3,26 @@
  * projection reports `LEVEL_UP` with an offer; lists the candidates; selection by click
  * or the digit keys calls the bridge through {@link LevelUpActions}.
  *
- * Reroll and banish render only while their budget is above zero; there is no disabled
- * stand-in (`AGENTS.md` §5). Skip is always rendered: it has no budget and is always
- * available (`R-9.10`, `08` §7.3).
+ * Reroll and Banish are always rendered; while their budget is 0 they are disabled and read
+ * "No rerolls" / "No banishes", the legal partial state of `08` §7.3. Skip is always enabled
+ * (`R-9.10`). There is no close and `Esc` is inert (`08` §7.4).
+ *
+ * Cards deal in, in drawn order (UI v2 §7), on the first offer this overlay shows; a queued
+ * next level or a reroll reopens with no entry motion (`08` §7.6). Reduced motion is the CSS
+ * media query's job.
  */
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import { selectChoice, selectLevelUpOpen, useRunUiBridge, useRunUiSelector } from "../../store";
-import { LEVEL_UP_STRINGS } from "../overlay-strings";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import {
+  selectActiveAbilities,
+  selectChoice,
+  selectLevelUpOpen,
+  selectTally,
+  useRunUiBridge,
+  useRunUiSelector,
+} from "../../store";
+import { type Locale } from "../../root/kit";
+import { LEVEL_UP_CSS } from "./level-up-css";
 import { createLevelUpActions, type LevelUpActions } from "./level-up-actions";
 import { clampIndex, handleLevelUpKey, type LevelUpKeyContext } from "./level-up-keys";
 import { buildLevelUpView, offerKey, type LevelUpView } from "./level-up-view";
@@ -22,7 +34,20 @@ export interface LevelUpOverlayViewProps {
   readonly focusedIndex: number;
   readonly actions: LevelUpActions;
   readonly onFocusCard?: (index: number) => void;
+  /** Hover moves real focus too, so one card holds the ring (`08` §7.4 "hover / click: focus"). */
+  readonly onHoverCard?: (index: number) => void;
   readonly registerCard?: (index: number, element: HTMLButtonElement | null) => void;
+  /** Play the deal-in; false for a queued reopen (`08` §7.6). */
+  readonly dealIn?: boolean;
+}
+
+/** Two-letter monogram standing in for the def's icon until the art lands (UI v2 §11.1). */
+function monogram(name: string): string {
+  const words = name.split(/\s+/).filter((w) => /[A-Za-z]/.test(w));
+  return words
+    .slice(0, 2)
+    .map((w) => w.charAt(0).toUpperCase())
+    .join("");
 }
 
 /** Render the overlay for a view. Every control calls the handler in `actions`. */
@@ -31,91 +56,122 @@ export function LevelUpOverlayView(props: LevelUpOverlayViewProps) {
   const focused = view.cards[clampIndex(props.focusedIndex, view.cards.length)];
   return (
     <div
-      className="hz-overlay hz-level-up"
+      className="hz-overlay hz-level-up hz-v2"
+      lang={view.locale}
       data-source={view.source}
       role="dialog"
       aria-modal="true"
       aria-labelledby="hz-level-up-title"
       data-testid="level-up-overlay"
     >
-      <div className="hz-panel">
-        <h2 id="hz-level-up-title" className="hz-title" data-testid="level-up-title">
-          {view.source === "round"
-            ? LEVEL_UP_STRINGS.roundHeading(view.roundIndex ?? 0)
-            : `${LEVEL_UP_STRINGS.heading} ${view.level}`}
+      <style>{LEVEL_UP_CSS}</style>
+      <header className="hz-level-up-head">
+        <h2 id="hz-level-up-title" className="hz-level-up-title" data-testid="level-up-title">
+          {view.heading}
         </h2>
-        {view.source === "round" ? null : <p className="hz-subtitle">{LEVEL_UP_STRINGS.prompt}</p>}
-        <div className="hz-cards">
-          {view.cards.map((card, index) => (
-            <button
-              key={`${card.upgradeDefId}:${card.drawnIndex}`}
-              type="button"
-              className="hz-card"
-              data-testid={`level-up-card-${index}`}
-              data-upgrade-id={card.upgradeDefId}
-              data-rarity={card.rarity}
-              data-kind={card.category ?? undefined}
-              data-focused={focused === card ? "true" : "false"}
-              aria-keyshortcuts={card.hotkey ?? undefined}
-              ref={(element) => {
-                props.registerCard?.(index, element);
-              }}
-              onFocus={() => props.onFocusCard?.(index)}
-              onMouseEnter={() => props.onFocusCard?.(index)}
-              onClick={() => actions.select(card.upgradeDefId)}
-            >
-              <span className="hz-card-head">
-                {card.hotkey !== null ? <span className="hz-hotkey">{card.hotkey}</span> : null}
-                <span className="hz-rarity" data-testid={`level-up-rarity-${index}`}>
-                  <span aria-hidden="true">{card.rarityGlyph}</span> {card.rarity}
-                </span>
+        {view.prompt === null ? null : <p className="hz-level-up-prompt">{view.prompt}</p>}
+      </header>
+      <div className="hz-cards" data-deal={props.dealIn === true ? "in" : "none"}>
+        {view.cards.map((card, index) => (
+          <button
+            key={`${card.upgradeDefId}:${card.drawnIndex}`}
+            type="button"
+            className="hz-card"
+            style={{ "--hz-deal-i": index } as CSSProperties}
+            data-testid={`level-up-card-${index}`}
+            data-upgrade-id={card.upgradeDefId}
+            data-rarity={card.rarity}
+            data-kind={card.category ?? undefined}
+            data-focused={focused === card ? "true" : "false"}
+            aria-keyshortcuts={card.hotkey ?? undefined}
+            ref={(element) => {
+              props.registerCard?.(index, element);
+            }}
+            onFocus={() => props.onFocusCard?.(index)}
+            onMouseEnter={() => (props.onHoverCard ?? props.onFocusCard)?.(index)}
+            onClick={() => actions.select(card.upgradeDefId)}
+          >
+            <span className="hz-card-head">
+              {card.hotkey !== null ? <kbd className="hz-key">{card.hotkey}</kbd> : null}
+              <span
+                className="hz-tag"
+                data-rarity={card.rarity}
+                data-testid={`level-up-rarity-${index}`}
+              >
+                <span aria-hidden="true">{card.rarityGlyph}</span> {card.rarityLabel}
+              </span>
+            </span>
+            <span className="hz-card-id">
+              <span className="hz-card-icon" aria-hidden="true">
+                {monogram(card.name)}
               </span>
               <span className="hz-card-name">{card.name}</span>
-              {card.description !== "" ? (
-                <span className="hz-card-desc">{card.description}</span>
+              {card.levelLine !== null ? (
+                <span className="hz-card-level" data-testid={`level-up-level-${index}`}>
+                  {card.levelLine}
+                </span>
               ) : null}
-              {card.categoryLabel !== null ? (
-                <span className="hz-card-tag">{card.categoryLabel}</span>
-              ) : null}
-            </button>
-          ))}
-        </div>
-        <div className="hz-actions">
-          {view.rerolls > 0 ? (
-            <button
-              type="button"
-              className="hz-btn"
-              data-variant="secondary"
-              data-testid="level-up-reroll"
-              aria-keyshortcuts="R"
-              onClick={() => actions.reroll()}
-            >
-              {LEVEL_UP_STRINGS.reroll} ({view.rerolls}) <span className="hz-hotkey">R</span>
-            </button>
-          ) : null}
-          {view.banishes > 0 && focused !== undefined ? (
-            <button
-              type="button"
-              className="hz-btn"
-              data-variant="secondary"
-              data-testid="level-up-banish"
-              aria-keyshortcuts="B"
-              onClick={() => actions.banish(focused.upgradeDefId)}
-            >
-              {LEVEL_UP_STRINGS.banish} ({view.banishes}) <span className="hz-hotkey">B</span>
-            </button>
-          ) : null}
-          <button
-            type="button"
-            className="hz-btn"
-            data-variant="secondary"
-            data-testid="level-up-skip"
-            aria-keyshortcuts="S"
-            onClick={() => actions.skip()}
-          >
-            {LEVEL_UP_STRINGS.skip} <span className="hz-hotkey">S</span>
+            </span>
+            <span className="hz-card-effect">{card.effectText ?? card.description}</span>
+            {card.compare !== null ? (
+              <span className="hz-card-compare" data-testid={`level-up-compare-${index}`}>
+                {card.compare.now !== null ? (
+                  <>
+                    <span>{card.compare.now}</span>
+                    <span aria-hidden="true"> → </span>
+                  </>
+                ) : null}
+                <strong>{card.compare.next}</strong>
+              </span>
+            ) : null}
+            {card.effectText !== null && card.description !== "" ? (
+              <span className="hz-card-desc">{card.description}</span>
+            ) : null}
+            {card.categoryLabel !== null ? (
+              <span className="hz-tag" data-kind="category">
+                {card.categoryLabel}
+              </span>
+            ) : null}
           </button>
-        </div>
+        ))}
+      </div>
+      <div className="hz-level-up-actions">
+        <button
+          type="button"
+          className="hz-btn"
+          data-variant="secondary"
+          data-testid="level-up-reroll"
+          aria-keyshortcuts="R"
+          disabled={view.rerolls <= 0}
+          onClick={() => actions.reroll()}
+        >
+          {view.rerollLabel}
+          {view.rerolls > 0 ? <kbd className="hz-key">R</kbd> : null}
+        </button>
+        <button
+          type="button"
+          className="hz-btn"
+          data-variant="secondary"
+          data-testid="level-up-banish"
+          aria-keyshortcuts="B"
+          disabled={view.banishes <= 0 || focused === undefined}
+          onClick={() => {
+            if (focused !== undefined) actions.banish(focused.upgradeDefId);
+          }}
+        >
+          {view.banishLabel}
+          {view.banishes > 0 ? <kbd className="hz-key">B</kbd> : null}
+        </button>
+        <button
+          type="button"
+          className="hz-btn"
+          data-variant="secondary"
+          data-testid="level-up-skip"
+          aria-keyshortcuts="S"
+          onClick={() => actions.skip()}
+        >
+          {view.skipLabel} <kbd className="hz-key">S</kbd>
+        </button>
       </div>
     </div>
   );
@@ -134,6 +190,7 @@ export function LevelUpOverlay(props: {
   const [focusedIndex, setFocusedIndex] = useState(0);
   const cardRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const key = offerKey(view);
+  const firstKey = useRef(key);
 
   const focusCard = (index: number): void => {
     setFocusedIndex(index);
@@ -168,7 +225,9 @@ export function LevelUpOverlay(props: {
       view={view}
       focusedIndex={focusedIndex}
       actions={actions}
+      dealIn={key === firstKey.current}
       onFocusCard={setFocusedIndex}
+      onHoverCard={focusCard}
       registerCard={(index, element) => {
         cardRefs.current[index] = element;
       }}
@@ -177,14 +236,24 @@ export function LevelUpOverlay(props: {
 }
 
 /** The overlay wired to the store and the bridge. Renders nothing unless `LEVEL_UP` has an offer. */
-export function ConnectedLevelUp(props: { readonly resolveCopy?: UpgradeCopyResolver }) {
+export function ConnectedLevelUp(props: {
+  readonly resolveCopy?: UpgradeCopyResolver;
+  /** The active UI locale (UI v2 F9); English when absent. */
+  readonly locale?: Locale;
+}) {
+  const locale = props.locale ?? "en-US";
   const open = useRunUiSelector(selectLevelUpOpen);
   const choice = useRunUiSelector(selectChoice);
+  const activeAbilities = useRunUiSelector(selectActiveAbilities);
+  const tally = useRunUiSelector(selectTally);
   const bridge = useRunUiBridge();
   const resolveCopy = props.resolveCopy ?? contentUpgradeCopy;
   const view = useMemo(
-    () => (open && choice !== null ? buildLevelUpView(choice, resolveCopy) : null),
-    [open, choice, resolveCopy],
+    () =>
+      open && choice !== null
+        ? buildLevelUpView(choice, resolveCopy, { activeAbilities, picks: tally.picks }, locale)
+        : null,
+    [open, choice, resolveCopy, activeAbilities, tally.picks, locale],
   );
   const key = view === null ? null : offerKey(view);
   // One actions object per offer, so the resolved latch resets exactly when the offer changes.

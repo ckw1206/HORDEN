@@ -1,18 +1,32 @@
 /**
- * `ui/overlays/results/results-screen` — the run-results screen (N12, `08` §8.3-§8.5).
- * It opens on `RUN_RESULTS` and plays the reveal sequence of §8.4: the headline, every
- * figure of §8.3, the Essence split ticking into its total, the unlock cards, then the
- * actions. Any key or click skips to the end; under reduced motion it opens finished.
- * Retry and Main Menu are live from the first frame. On the guest path a third action,
- * Keep progress?, asks the current run's one conversion, and the §2.5.5 notices render
- * beside it; the "Saving…" chip never appears against a lane that has nothing to save.
+ * `ui/overlays/results/results-screen` — the run-results screen (N12, `08` §8.3-§8.5, UI v2
+ * §5.7). It opens on `RUN_RESULTS` and plays the §8.4 reveal left to right across three
+ * windows (This run, Essence, Unlocked · Recap), with a 1–5 step rail. Any key or click
+ * skips to the end; under reduced motion it opens finished. The actions are live from the
+ * first frame. Profile path: Retry is the primary and the committed balance shows once it
+ * arrives. Guest path: Keep progress? is the primary, the §2.5.5 notices sit beside it, and
+ * the "Saving…" chip shows only while an accepted conversion is in flight (`08` §2.5.5).
  */
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { RunResultSummary } from "@/core/contracts";
-import { selectResult, selectResultsOpen, useRunUiBridge, useRunUiSelector } from "../../store";
-import { RESULTS_STRINGS } from "../overlay-strings";
-import { createResultsActions, type ResultsActions } from "./results-actions";
+import {
+  selectResult,
+  selectResultsOpen,
+  selectTally,
+  useRunUiBridge,
+  useRunUiSelector,
+  type BuildPick,
+} from "../../store";
+import { contentUpgradeCopy } from "../level-up/upgrade-copy";
+import { fill } from "../overlay-strings";
+import { formatNumber, Notice, type Locale } from "../../root/kit";
+import {
+  createResultsActions,
+  handleResultsKey,
+  type ResultsActions,
+  type ResultsKeyContext,
+} from "./results-actions";
 import { RESULTS_CSS } from "./results-css";
 import {
   initialReveal,
@@ -22,7 +36,7 @@ import {
   finishedReveal,
   type RevealState,
 } from "./results-reveal";
-import { RESULTS_EXTRA_STRINGS } from "./results-strings";
+import { STEP_RAIL } from "./results-strings";
 import { buildResultsView, type ResultsRow, type ResultsView } from "./results-view";
 
 /** Where this run's progress stands (`08` §2.5.5, §8.4); fed by the run owner. */
@@ -33,15 +47,32 @@ export interface ResultsPersistence {
   readonly saving: boolean;
   /** The commit notification arrived: the run's progress is durable. */
   readonly kept: boolean;
+  /** The committed balance from `RunResultCommitted`, once it arrived (`08` §8.4 step 3). */
+  readonly balance?: number;
 }
+
+const NO_PICKS: readonly BuildPick[] = [];
 
 const PROFILE_PATH: ResultsPersistence = { guest: false, saving: false, kept: false };
 
-function RowList(props: { readonly rows: readonly ResultsRow[]; readonly testId: string }) {
+function Cells(props: { readonly rows: readonly ResultsRow[]; readonly testId: string }) {
   return (
-    <dl className="hz-stats" data-testid={props.testId}>
+    <dl className="hz-results-cells" data-testid={props.testId}>
       {props.rows.map((row) => (
         <div className="hz-stat" key={row.id} data-testid={`results-${row.id}`}>
+          <dt>{row.label}</dt>
+          <dd>{row.value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function Ledger(props: { readonly rows: readonly ResultsRow[]; readonly testId: string }) {
+  return (
+    <dl className="hz-ledger" data-testid={props.testId}>
+      {props.rows.map((row) => (
+        <div className="hz-ledger-row" key={row.id} data-testid={`results-${row.id}`}>
           <dt>{row.label}</dt>
           <dd>{row.value}</dd>
         </div>
@@ -53,7 +84,7 @@ function RowList(props: { readonly rows: readonly ResultsRow[]; readonly testId:
 /** The sum of the first `count` rows' values; the partial total while the rows tick in. */
 function partialTotal(rows: readonly ResultsRow[], count: number): number {
   let total = 0;
-  for (let i = 0; i < count && i < rows.length; i += 1) total += Number(rows[i]?.value ?? 0);
+  for (let i = 0; i < count && i < rows.length; i += 1) total += rows[i]?.amount ?? 0;
   return total;
 }
 
@@ -67,130 +98,228 @@ export function ResultsScreenView(props: {
   /** The player pressed Keep progress? (the one-shot request is in flight). */
   readonly keepRequested?: boolean;
   readonly onSkip?: () => void;
-  readonly registerRestart?: (element: HTMLButtonElement | null) => void;
+  /** Receives the primary action, which takes initial focus (UI v2 §6). */
+  readonly registerPrimary?: (element: HTMLButtonElement | null) => void;
 }) {
   const { view, actions } = props;
+  const t = view.strings;
   const persistence = props.persistence ?? PROFILE_PATH;
+  const guest = persistence.guest;
   const keepRequested = props.keepRequested === true;
   const reveal = props.reveal ?? finishedReveal(view.essenceRows.length);
   const stage = reveal.stage;
   const ticking = stage === 2 && reveal.tick < view.essenceRows.length;
   const essenceRows = stage === 2 ? view.essenceRows.slice(0, reveal.tick) : view.essenceRows;
   const essenceTotal = ticking
-    ? String(partialTotal(view.essenceRows, reveal.tick))
+    ? formatNumber(partialTotal(view.essenceRows, reveal.tick), view.locale)
     : view.essenceTotal;
-  const showChip =
-    (!persistence.guest && persistence.saving) ||
-    (persistence.guest && keepRequested && !persistence.kept);
+  // `08` §2.5.5: on the guest path the chip renders only while an accepted conversion is in
+  // flight, never against a lane that has nothing to save.
+  const showChip = (!guest && persistence.saving) || (guest && keepRequested && !persistence.kept);
+  const canKeep = guest && !persistence.kept;
+  const register = (element: HTMLButtonElement | null): void => {
+    props.registerPrimary?.(element);
+  };
 
   return (
     <div
-      className="hz-overlay hz-results"
+      className="hz-overlay hz-results hz-v2"
+      lang={view.locale}
       role="dialog"
       aria-modal="true"
       aria-labelledby="hz-results-title"
       data-testid="results-screen"
       data-outcome={view.outcome ?? "none"}
+      data-path={guest ? "guest" : "profile"}
       data-stage={stage}
       onClick={() => props.onSkip?.()}
     >
       <style>{RESULTS_CSS}</style>
-      <div className="hz-panel" data-outcome={view.outcome ?? "none"}>
-        <h2 id="hz-results-title" className="hz-title" data-testid="results-headline">
+      <header className="hz-results-head">
+        <h2 id="hz-results-title" className="hz-results-headline" data-testid="results-headline">
           {view.headline}
         </h2>
         {view.subline !== "" ? (
-          <p className="hz-subtitle" data-testid="results-subline">
+          <p className="hz-results-subline" data-testid="results-subline">
             {view.subline}
           </p>
         ) : null}
+      </header>
+      <ol className="hz-results-rail" data-testid="results-rail" aria-label="Reveal">
+        {STEP_RAIL.map((key, index) => (
+          <li
+            key={key}
+            data-state={index < stage ? "done" : index === stage ? "current" : "todo"}
+            aria-current={index === stage ? "step" : undefined}
+          >
+            <span className="hz-results-rail-n">{index + 1}</span> {t[key]}
+          </li>
+        ))}
+      </ol>
 
-        {stage >= 1 && view.rows.length > 0 ? (
-          <section aria-label="Run figures" data-testid="results-stats">
-            <RowList rows={view.rows} testId="results-stats-list" />
-            <h3 className="hz-results-heading">{RESULTS_EXTRA_STRINGS.killsHeading}</h3>
-            <RowList rows={view.kills} testId="results-kills-table" />
-            <RowList rows={view.identity} testId="results-identity" />
-          </section>
-        ) : null}
-
-        {stage >= 2 && view.outcome !== null ? (
-          <section aria-label="Essence" data-testid="results-essence-section">
-            <h3 className="hz-results-heading">{RESULTS_EXTRA_STRINGS.essenceHeading}</h3>
-            {view.essenceRows.length === 0 ? (
-              <p className="hz-help" data-testid="results-essence-none">
-                {RESULTS_EXTRA_STRINGS.essenceNone}
-              </p>
-            ) : (
-              <RowList rows={essenceRows} testId="results-essence-breakdown" />
-            )}
-            <div className="hz-stat hz-results-total">
-              <dt>{RESULTS_EXTRA_STRINGS.essenceTotal}</dt>
-              <dd data-testid="results-essence-total">{essenceTotal}</dd>
+      <div className="hz-results-windows">
+        {stage >= 1 && view.cells.length > 0 ? (
+          <section className="hz-window" data-testid="results-stats" aria-labelledby="hz-r-run">
+            <div className="hz-window-bar">
+              <h3 id="hz-r-run" className="hz-window-title">
+                {t.thisRunHeading}
+              </h3>
+            </div>
+            <div className="hz-window-body">
+              <Cells rows={view.cells} testId="results-stats-list" />
+              <details className="hz-results-details" data-testid="results-details">
+                <summary>{t.details}</summary>
+                <Ledger rows={view.details} testId="results-details-list" />
+                <h4 className="hz-results-sub">{t.killsHeading}</h4>
+                <Ledger rows={view.kills} testId="results-kills-table" />
+                <Ledger rows={view.identity} testId="results-identity" />
+              </details>
             </div>
           </section>
         ) : null}
 
-        {stage >= 3 && view.unlocks.length > 0 ? (
-          <section aria-label="Unlocks" data-testid="results-unlocks">
-            <h3 className="hz-results-heading">{RESULTS_EXTRA_STRINGS.unlocksHeading}</h3>
-            <ul className="hz-results-cards">
-              {view.unlocks.map((unlock) => (
-                <li
-                  className="hz-results-card"
-                  key={unlock.id}
-                  data-testid={`results-unlock-${unlock.id}`}
-                >
-                  <strong>{unlock.name}</strong>
-                  <span>
-                    {persistence.guest
-                      ? persistence.kept
-                        ? RESULTS_EXTRA_STRINGS.unlockKept
-                        : RESULTS_EXTRA_STRINGS.unlockNotKept
-                      : RESULTS_EXTRA_STRINGS.unlockEarned}
-                  </span>
-                </li>
-              ))}
-            </ul>
+        {stage >= 2 && view.outcome !== null ? (
+          <section
+            className="hz-window"
+            data-testid="results-essence-section"
+            aria-labelledby="hz-r-essence"
+          >
+            <div className="hz-window-bar">
+              <h3 id="hz-r-essence" className="hz-window-title">
+                {t.essenceHeading}
+              </h3>
+            </div>
+            <div className="hz-window-body">
+              {view.essenceRows.length === 0 ? (
+                <p className="hz-results-none" data-testid="results-essence-none">
+                  {t.essenceNone}
+                </p>
+              ) : (
+                <Ledger rows={essenceRows} testId="results-essence-breakdown" />
+              )}
+              {!ticking && view.essenceZeroLabel !== null ? (
+                <div className="hz-ledger-row hz-ledger-zero" data-testid="results-essence-zero">
+                  <dt>{view.essenceZeroLabel}</dt>
+                  <dd>0</dd>
+                </div>
+              ) : null}
+              <div className="hz-ledger-row hz-ledger-total">
+                <dt>{t.essenceTotal}</dt>
+                <dd>
+                  <span aria-hidden="true">◆ </span>
+                  <span data-testid="results-essence-total">{essenceTotal}</span>
+                </dd>
+              </div>
+            </div>
           </section>
         ) : null}
 
-        {persistence.guest && stage >= 3 ? (
+        {stage >= 3 ? (
+          <section className="hz-window" data-testid="results-recap" aria-labelledby="hz-r-recap">
+            <div className="hz-window-bar">
+              <h3 id="hz-r-recap" className="hz-window-title">
+                {t.recapHeading}
+              </h3>
+            </div>
+            <div className="hz-window-body">
+              {view.unlocks.length > 0 ? (
+                <ul className="hz-results-cards" data-testid="results-unlocks">
+                  {view.unlocks.map((unlock) => (
+                    <li
+                      className="hz-results-card"
+                      key={unlock.id}
+                      data-testid={`results-unlock-${unlock.id}`}
+                    >
+                      <strong>{unlock.name}</strong>
+                      <span className="hz-tag" data-kind={persistence.kept ? "kept" : undefined}>
+                        {guest
+                          ? persistence.kept
+                            ? t.unlockKept
+                            : t.unlockNotKept
+                          : t.unlockEarned}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+              <div data-testid="results-picks">
+                <h4 className="hz-results-sub">{t.picksHeading}</h4>
+                {view.recap.length === 0 ? (
+                  <p className="hz-results-none">{t.noPicks}</p>
+                ) : (
+                  <ol className="hz-results-recap">
+                    {view.recap.map((pick, index) => (
+                      <li key={`${pick.mark}-${index}`} title={pick.name}>
+                        <span className="hz-results-mark" aria-hidden="true">
+                          {pick.mark}
+                        </span>
+                        <span className="hz-visually-hidden">{pick.name}</span>
+                      </li>
+                    ))}
+                    {view.recapMore > 0 ? (
+                      <li className="hz-results-more" data-testid="results-picks-more">
+                        +{view.recapMore}
+                      </li>
+                    ) : null}
+                  </ol>
+                )}
+              </div>
+            </div>
+          </section>
+        ) : null}
+      </div>
+
+      <div className="hz-results-actions" data-testid="results-actions">
+        {guest && stage >= 3 ? (
           <div className="hz-results-notes" data-testid="results-guest-notes">
-            <p className="hz-help" data-testid="results-rank-kept">
-              {RESULTS_EXTRA_STRINGS.rankKept}
-            </p>
-            {persistence.kept ? null : (
-              <p className="hz-help" data-testid="results-unbanked">
-                {RESULTS_EXTRA_STRINGS.unbanked}
-              </p>
-            )}
+            <Notice text={t.rankKept} tone="kept" testId="results-rank-kept" />
+            {persistence.kept ? null : <Notice text={t.unbanked} testId="results-unbanked" />}
           </div>
         ) : null}
-
         {showChip ? (
           <p className="hz-results-chip" role="status" data-testid="results-saving">
-            {RESULTS_EXTRA_STRINGS.saving}
+            {t.saving}
           </p>
         ) : null}
-        {persistence.guest && persistence.kept ? (
+        {guest && persistence.kept ? (
           <p className="hz-results-chip" role="status" data-testid="results-kept">
-            {RESULTS_EXTRA_STRINGS.kept}
+            {t.kept}
           </p>
         ) : null}
-
-        <div className="hz-actions">
+        {!guest && persistence.balance !== undefined ? (
+          <p className="hz-results-chip" role="status" data-testid="results-balance">
+            {fill(t.balanceKept, { balance: formatNumber(persistence.balance, view.locale) })}
+          </p>
+        ) : null}
+        <div className="hz-results-buttons">
+          {canKeep ? (
+            <button
+              type="button"
+              className="hz-btn"
+              data-variant="primary"
+              data-testid="results-keep"
+              disabled={keepRequested}
+              ref={register}
+              onClick={keepRequested ? undefined : () => actions.keepProgress()}
+            >
+              {keepRequested ? (
+                t.keepRequested
+              ) : (
+                <>
+                  {t.keepProgress} <kbd className="hz-key">K</kbd>
+                </>
+              )}
+            </button>
+          ) : null}
           <button
             type="button"
             className="hz-btn"
-            data-variant="primary"
+            data-variant={canKeep ? "secondary" : "primary"}
             data-testid="results-restart"
-            ref={(element) => {
-              props.registerRestart?.(element);
-            }}
+            ref={canKeep ? undefined : register}
             onClick={() => actions.restart()}
           >
-            {RESULTS_STRINGS.restart}
+            {t.restart} <kbd className="hz-key">R</kbd>
           </button>
           <button
             type="button"
@@ -199,31 +328,8 @@ export function ResultsScreenView(props: {
             data-testid="results-main-menu"
             onClick={() => actions.mainMenu()}
           >
-            {RESULTS_EXTRA_STRINGS.mainMenu}
+            {t.camp} <kbd className="hz-key">Esc</kbd>
           </button>
-          {persistence.guest && !persistence.kept ? (
-            keepRequested ? (
-              <button
-                type="button"
-                className="hz-btn"
-                data-variant="secondary"
-                data-testid="results-keep"
-                disabled
-              >
-                {RESULTS_EXTRA_STRINGS.keepRequested}
-              </button>
-            ) : (
-              <button
-                type="button"
-                className="hz-btn"
-                data-variant="secondary"
-                data-testid="results-keep"
-                onClick={() => actions.keepProgress()}
-              >
-                {RESULTS_EXTRA_STRINGS.keepProgress}
-              </button>
-            )
-          ) : null}
         </div>
       </div>
     </div>
@@ -242,21 +348,29 @@ function osPrefersReducedMotion(): boolean {
 /** The screen with its reveal timer, skip and focus behaviour. */
 export function ResultsScreen(props: {
   readonly summary: RunResultSummary | null;
+  /** The F2 build tally's picks, frozen at `RunEnded` (F5). */
+  readonly picks?: readonly BuildPick[];
   readonly persistence?: ResultsPersistence;
   readonly reduceMotion?: boolean;
+  readonly locale?: Locale;
 }) {
   const bridge = useRunUiBridge();
-  const view = useMemo(() => buildResultsView(props.summary), [props.summary]);
+  const locale = props.locale ?? "en-US";
+  const picks = props.picks ?? NO_PICKS;
+  const view = useMemo(
+    () => buildResultsView(props.summary, picks, contentUpgradeCopy, locale),
+    [props.summary, picks, locale],
+  );
   const actions = useMemo(() => createResultsActions(bridge), [bridge]);
   const rowCount = view.essenceRows.length;
   const [reveal, setReveal] = useState<RevealState>(() =>
     initialReveal(props.reduceMotion === true || osPrefersReducedMotion(), rowCount),
   );
   const [keepRequested, setKeepRequested] = useState(false);
-  const restartButton = useRef<HTMLButtonElement | null>(null);
+  const primaryButton = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
-    restartButton.current?.focus();
+    primaryButton.current?.focus();
   }, []);
 
   useEffect(() => {
@@ -270,17 +384,6 @@ export function ResultsScreen(props: {
     setReveal((state) => (state.stage >= REVEAL_FINAL_STAGE ? state : finishedReveal(rowCount)));
   };
 
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.ctrlKey || event.altKey || event.metaKey || event.key === "Tab") return;
-      // Enter and Space on a focused button are that button's own activation.
-      if (event.target instanceof HTMLButtonElement) return;
-      setReveal((state) => (state.stage >= REVEAL_FINAL_STAGE ? state : finishedReveal(rowCount)));
-    };
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [rowCount]);
-
   const wired: ResultsActions = useMemo(
     () => ({
       restart: () => actions.restart(),
@@ -293,6 +396,33 @@ export function ResultsScreen(props: {
     [actions],
   );
 
+  const keyContext = useRef<ResultsKeyContext | null>(null);
+  keyContext.current = {
+    finished: reveal.stage >= REVEAL_FINAL_STAGE,
+    canKeep: props.persistence?.guest === true && !props.persistence.kept && !keepRequested,
+    actions: wired,
+    skip,
+  };
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (keyContext.current === null) return;
+      handleResultsKey(
+        {
+          key: event.key,
+          repeat: event.repeat,
+          ctrlKey: event.ctrlKey,
+          altKey: event.altKey,
+          metaKey: event.metaKey,
+          onButton: event.target instanceof HTMLButtonElement,
+          preventDefault: () => event.preventDefault(),
+        },
+        keyContext.current,
+      );
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, []);
+
   return (
     <ResultsScreenView
       view={view}
@@ -301,8 +431,8 @@ export function ResultsScreen(props: {
       keepRequested={keepRequested}
       onSkip={skip}
       {...(props.persistence === undefined ? {} : { persistence: props.persistence })}
-      registerRestart={(element) => {
-        restartButton.current = element;
+      registerPrimary={(element) => {
+        primaryButton.current = element;
       }}
     />
   );
@@ -316,13 +446,18 @@ export function ResultsScreen(props: {
 export function ConnectedResults(props: {
   readonly persistence?: ResultsPersistence;
   readonly reduceMotion?: boolean;
+  /** The active UI locale (UI v2 F9); English when absent. */
+  readonly locale?: Locale;
 }) {
   const open = useRunUiSelector(selectResultsOpen);
   const summary = useRunUiSelector(selectResult);
+  const tally = useRunUiSelector(selectTally);
   if (!open) return null;
   return (
     <ResultsScreen
       summary={summary}
+      picks={tally.picks}
+      {...(props.locale === undefined ? {} : { locale: props.locale })}
       {...(props.persistence === undefined ? {} : { persistence: props.persistence })}
       {...(props.reduceMotion === undefined ? {} : { reduceMotion: props.reduceMotion })}
     />

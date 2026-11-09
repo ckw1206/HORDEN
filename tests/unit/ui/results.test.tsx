@@ -12,13 +12,15 @@ import {
   finishedReveal,
   initialReveal,
   nextReveal,
-  OUTCOME_HEADLINES,
+  overlayStrings,
   revealDelayMs,
   RESULTS_EXTRA_STRINGS,
   ResultsScreenView,
   type ResultsPersistence,
   type RevealState,
 } from "@/ui/overlays";
+import { handleResultsKey, type ResultsKeyEvent } from "@/ui/overlays/results/results-actions";
+import type { BuildPick } from "@/ui/store";
 import { createRunUiStore, RunUiProvider } from "@/ui/store";
 import { byTestId, fakeBridge, plain, projection, summary } from "./fixtures";
 
@@ -80,13 +82,13 @@ describe("results visibility (08 §8.3)", () => {
       "Survival time",
       "02:05",
       "Regions cleared",
-      "Bosses defeated",
+      ">Bosses<",
       "Damage dealt",
-      ">1234<",
+      ">1,234<",
       "Damage taken",
       ">321<",
       "Score",
-      ">4567<",
+      ">4,567<",
       "Final boss",
       "Guardian",
       "Seed",
@@ -94,7 +96,7 @@ describe("results visibility (08 §8.3)", () => {
       "fixture",
       "Aquafin",
       "Retry",
-      "Main Menu",
+      "Camp",
     ]) {
       expect(html, text).toContain(text);
     }
@@ -120,12 +122,24 @@ describe("results visibility (08 §8.3)", () => {
   });
 
   it("shows the score in Survival only, never beside a Classic run (R-1.13)", () => {
-    const rows = (mode: "classic" | "survival") =>
-      buildResultsView({ ...summary, mode, score: 99 }).rows.map((r) => r.id);
-    expect(rows("survival")).toContain("score");
-    expect(rows("survival")).toContain("survival-time");
-    expect(rows("classic")).not.toContain("score");
-    expect(rows("classic")).not.toContain("survival-time");
+    const ids = (mode: "classic" | "survival") => {
+      const v = buildResultsView({ ...summary, mode, score: 99 });
+      return [...v.cells, ...v.details].map((r) => r.id);
+    };
+    expect(ids("survival")).toContain("score");
+    expect(ids("survival")).toContain("survival-time");
+    expect(ids("classic")).not.toContain("score");
+    expect(ids("classic")).not.toContain("survival-time");
+  });
+
+  it("This run holds six stat cells in both modes (UI v2 §5.7)", () => {
+    for (const mode of ["classic", "survival"] as const) {
+      const cells = buildResultsView({ ...summary, mode }).cells.map((c) => c.id);
+      expect(cells).toHaveLength(6);
+      expect(cells).toEqual(
+        expect.arrayContaining(["run-time", "level", "kills", "regions", "bosses"]),
+      );
+    }
   });
 });
 
@@ -135,7 +149,7 @@ describe("headline and rows (08 §8.4 step 1)", () => {
     const headlines = outcomes.map((outcome) => buildResultsView({ ...summary, outcome }).headline);
     expect(headlines).toEqual(["Region Cleared", "Defeated", "Run Abandoned"]);
     expect(new Set(headlines).size).toBe(3);
-    expect(OUTCOME_HEADLINES.abandoned).toBe("Run Abandoned");
+    expect(overlayStrings("en-US").outcomeAbandoned).toBe("Run Abandoned");
     expect(buildResultsView({ ...summary, outcome: "abandoned" }).abandoned).toBe(true);
     expect(buildResultsView({ ...summary, outcome: "failure" }).abandoned).toBe(false);
   });
@@ -155,10 +169,10 @@ describe("headline and rows (08 §8.4 step 1)", () => {
 
   it("shows the summary fields as given and computes nothing", () => {
     const rows = Object.fromEntries(
-      buildResultsView({ ...summary, mode: "survival", totalKills: 12 }).rows.map((r) => [
-        r.id,
-        r.value,
-      ]),
+      [
+        ...buildResultsView({ ...summary, mode: "survival", totalKills: 12 }).cells,
+        ...buildResultsView({ ...summary, mode: "survival", totalKills: 12 }).details,
+      ].map((r) => [r.id, r.value]),
     );
     expect(rows).toMatchObject({
       mode: "Survival",
@@ -173,7 +187,7 @@ describe("headline and rows (08 §8.4 step 1)", () => {
 
   it("prints a real kill count, zero included, and never a negative one (08 §8.3)", () => {
     const killsOf = (totalKills: number): string | undefined =>
-      buildResultsView({ ...summary, totalKills }).rows.find((row) => row.id === "kills")?.value;
+      buildResultsView({ ...summary, totalKills }).cells.find((row) => row.id === "kills")?.value;
     expect(killsOf(143)).toBe("143");
     expect(killsOf(0)).toBe("0");
     for (const negative of [-1, -50, Number.NEGATIVE_INFINITY]) {
@@ -320,8 +334,10 @@ describe("actions (08 §8.4 step 5, §8.5)", () => {
     expect(bridge.quitToMenu).not.toHaveBeenCalled();
   });
 
-  it("Main Menu calls bridge.quitToMenu once and keeps nothing", () => {
-    const { props, bridge } = screen();
+  it("Camp (formerly Main Menu) calls bridge.quitToMenu once and keeps nothing", () => {
+    const { props, bridge, html } = screen();
+    expect(html).toContain("Camp");
+    expect(html).not.toContain("Main Menu");
     const [button] = byTestId(ResultsScreenView(props), "results-main-menu");
     (button?.props["onClick"] as () => void)();
     props.actions.mainMenu();
@@ -388,6 +404,15 @@ describe("guest path (08 §2.5.5, §8.4)", () => {
     expect(kept.html).not.toContain('results-keep"');
   });
 
+  it("Keep progress? is the one primary on the guest path; Retry is on the profile path", () => {
+    const variant = (html: string, id: string) =>
+      new RegExp(`data-variant="(\\w+)"[^>]*data-testid="${id}"`).exec(html)?.[1];
+    const guest = screen({}, { persistence: GUEST }).html;
+    expect(variant(guest, "results-keep")).toBe("primary");
+    expect(variant(guest, "results-restart")).toBe("secondary");
+    expect(variant(screen().html, "results-restart")).toBe("primary");
+  });
+
   it("the exits stay live whether or not Keep progress? is pressed", () => {
     const { props, bridge } = screen({}, { persistence: GUEST });
     props.actions.restart();
@@ -403,5 +428,166 @@ describe("profile path settle chip (08 §8.4)", () => {
     const flight = screen({}, { persistence: { guest: false, saving: true, kept: false } });
     expect(flight.html).toContain("Saving…");
     expect(screen().html).not.toContain("Saving…");
+  });
+
+  it("shows the committed balance once it arrived, and only on the profile path", () => {
+    const kept = screen(
+      {},
+      { persistence: { guest: false, saving: false, kept: true, balance: 1344 } },
+    );
+    expect(kept.html).toContain("Progress kept · balance ◆ 1,344");
+    expect(screen().html).not.toContain("results-balance");
+  });
+});
+
+describe("Essence ledger collapse (R-15.4, UI v2 §5.7)", () => {
+  it("lists the non-zero sources in ledger order and folds the zero ones into one line", () => {
+    const view = buildResultsView({
+      ...summary,
+      essenceBySource: {
+        kill: 42,
+        elite: 12,
+        boss: 30,
+        regionClear: 20,
+        skip: 0,
+        xpCap: 0,
+        runComplete: 0,
+        survivalScore: 0,
+        roundEvent: 0,
+      },
+      essenceEarned: 104,
+    });
+    expect(view.essenceRows.map((r) => r.id)).toEqual([
+      "essence-kill",
+      "essence-elite",
+      "essence-boss",
+      "essence-regionClear",
+    ]);
+    expect(view.essenceZeroCount).toBe(5);
+    const html = plain(
+      renderToString(
+        <ResultsScreenView view={view} actions={createResultsActions(fakeBridge())} />,
+      ),
+    );
+    expect(html).toContain("5 sources at zero");
+  });
+});
+
+describe("F5 recap (UI v2 §5.7)", () => {
+  const pick = (id: string) => ({
+    upgradeDefId: id as BuildPick["upgradeDefId"],
+    category: "Passive" as const,
+    newLevel: 1,
+  });
+  const copy = (id: string) =>
+    ({ a: "Cinder Bolt", b: "Flame Nova", c: "tempered force" })[id] === undefined
+      ? undefined
+      : {
+          name:
+            ({ a: "Cinder Bolt", b: "Flame Nova", c: "tempered force" } as Record<string, string>)[
+              id
+            ] ?? "",
+          description: "",
+          category: "Passive" as const,
+          ability: null,
+          replaces: [],
+        };
+
+  it("marks the picks in order and folds those past five into +N", () => {
+    const picks = ["a", "b", "c", "a", "b", "c", "a"].map(pick);
+    const view = buildResultsView(summary, picks, copy);
+    expect(view.recap.map((p) => p.mark)).toEqual(["CB", "FN", "TF", "CB", "FN"]);
+    expect(view.recapMore).toBe(2);
+    expect(view.recap[0]?.name).toBe("Cinder Bolt");
+  });
+
+  it("an empty build says so", () => {
+    const html = plain(
+      renderToString(
+        <ResultsScreenView
+          view={buildResultsView(summary)}
+          actions={createResultsActions(fakeBridge())}
+        />,
+      ),
+    );
+    expect(html).toContain("No picks this run");
+  });
+});
+
+describe("keys (UI v2 §6, 08 §10.2)", () => {
+  const ev = (key: string, over: Partial<ResultsKeyEvent> = {}) => {
+    let prevented = false;
+    const e: ResultsKeyEvent = {
+      key,
+      repeat: false,
+      ctrlKey: false,
+      altKey: false,
+      metaKey: false,
+      onButton: false,
+      preventDefault: () => {
+        prevented = true;
+      },
+      ...over,
+    };
+    return { e, prevented: () => prevented };
+  };
+  function ctx(finished: boolean, canKeep = false) {
+    const bridge = fakeBridge();
+    let skipped = 0;
+    return {
+      bridge,
+      skipped: () => skipped,
+      ctx: {
+        finished,
+        canKeep,
+        actions: createResultsActions(bridge),
+        skip: () => {
+          skipped += 1;
+        },
+      },
+    };
+  }
+
+  it("while revealing, any key only advances; R never retries (advancing never activates)", () => {
+    const c = ctx(false, true);
+    for (const key of ["r", "k", "Escape", "x"]) handleResultsKey(ev(key).e, c.ctx);
+    expect(c.skipped()).toBe(4);
+    expect(c.bridge.restartRun).not.toHaveBeenCalled();
+    expect(c.bridge.keepProgress).not.toHaveBeenCalled();
+    expect(c.bridge.quitToMenu).not.toHaveBeenCalled();
+  });
+
+  it("while revealing, Enter on a focused button stays that button's activation", () => {
+    const c = ctx(false);
+    expect(handleResultsKey(ev("Enter", { onButton: true }).e, c.ctx)).toBe(false);
+    expect(c.skipped()).toBe(0);
+  });
+
+  it("once finished, R retries, K keeps (guest only) and Esc goes to Camp", () => {
+    const c = ctx(true, true);
+    handleResultsKey(ev("R").e, c.ctx);
+    handleResultsKey(ev("k").e, c.ctx);
+    handleResultsKey(ev("Escape").e, c.ctx);
+    expect(c.bridge.restartRun).toHaveBeenCalledTimes(1);
+    expect(c.bridge.keepProgress).toHaveBeenCalledTimes(1);
+    expect(c.bridge.quitToMenu).toHaveBeenCalledTimes(1);
+    const profile = ctx(true, false);
+    const k = ev("k");
+    expect(handleResultsKey(k.e, profile.ctx)).toBe(false);
+    expect(k.prevented()).toBe(false);
+    expect(profile.bridge.keepProgress).not.toHaveBeenCalled();
+  });
+
+  it("drops repeats, chords and Tab", () => {
+    const c = ctx(true, true);
+    for (const e of [
+      ev("r", { repeat: true }).e,
+      ev("r", { ctrlKey: true }).e,
+      ev("r", { metaKey: true }).e,
+      ev("Tab").e,
+    ]) {
+      expect(handleResultsKey(e, c.ctx)).toBe(false);
+    }
+    expect(c.bridge.restartRun).not.toHaveBeenCalled();
   });
 });

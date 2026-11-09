@@ -1,6 +1,6 @@
 /**
  * `ui/overlays/results/results-actions` — the results screen's handlers (`08` §8.4, §8.5).
- * Retry starts a genuinely new run through `bridge.restartRun()`, Main Menu leaves through
+ * Retry starts a genuinely new run through `bridge.restartRun()`, Camp leaves through
  * `bridge.quitToMenu()`, and Keep progress asks the one conversion of the current run
  * through `bridge.keepProgress()`. Each fires once: a held `Enter` on a focused button
  * repeats `click`, and one request is all the screen sends.
@@ -37,4 +37,62 @@ export function createResultsActions(bridge: RunUiBridge): ResultsActions {
       bridge.keepProgress();
     },
   };
+}
+
+/** The slice of a `KeyboardEvent` the results keys read. */
+export interface ResultsKeyEvent {
+  readonly key: string;
+  readonly repeat: boolean;
+  readonly ctrlKey: boolean;
+  readonly altKey: boolean;
+  readonly metaKey: boolean;
+  /** The key landed on a focused button, whose own `Enter`/`Space` activation applies. */
+  readonly onButton: boolean;
+  preventDefault(): void;
+}
+
+/** What the results keys may act on. */
+export interface ResultsKeyContext {
+  /** The reveal has finished (`08` §8.4). */
+  readonly finished: boolean;
+  /** Keep progress? is on offer: the guest path, not yet kept or requested. */
+  readonly canKeep: boolean;
+  readonly actions: ResultsActions;
+  /** Jump the reveal to its end. */
+  skip(): void;
+}
+
+/**
+ * The Results keys (UI v2 §6, `08` §10.2). While the reveal plays, any key only advances it:
+ * advancing never activates an action. Once finished, `R` retries, `K` keeps progress on
+ * the guest path and `Esc` goes to Camp. Rising edge only; never a chord (`08` §10.6,
+ * §10.8). `Tab` and a focused button's `Enter`/`Space` stay the browser's.
+ */
+export function handleResultsKey(event: ResultsKeyEvent, ctx: ResultsKeyContext): boolean {
+  if (event.repeat || event.ctrlKey || event.altKey || event.metaKey) return false;
+  if (event.key === "Tab") return false;
+  const activation = event.key === "Enter" || event.key === " ";
+  if (!ctx.finished) {
+    if (activation && event.onButton) return false;
+    event.preventDefault();
+    ctx.skip();
+    return true;
+  }
+  const letter = event.key.toLowerCase();
+  if (letter === "r") {
+    event.preventDefault();
+    ctx.actions.restart();
+    return true;
+  }
+  if (letter === "k" && ctx.canKeep) {
+    event.preventDefault();
+    ctx.actions.keepProgress();
+    return true;
+  }
+  if (event.key === "Escape") {
+    event.preventDefault();
+    ctx.actions.mainMenu();
+    return true;
+  }
+  return false;
 }

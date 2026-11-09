@@ -1,71 +1,202 @@
 /**
- * `ui/overlays/results/results-strings` — the results screen's copy beyond the headline and
- * the first five labels in `overlay-strings`. The four guest-path strings are the
- * owner-ratified C3, C4 and C5 of `08` §2.5.5 and §8.4, verbatim.
+ * `ui/overlays/results/results-strings` — the results screen's copy as a keyed catalog per
+ * locale (UI v2 F9). The guest-path strings `rankKept` (C3), `unbanked` (C4) and
+ * `keepProgress` (C5) are the owner-ratified English of `08` §2.5.5 and §8.4, verbatim. A
+ * `{name}` is a placeholder for `fill`. The zh-Hant-TW strings, C3–C5 included, are drafts
+ * awaiting the owner's ratification (`DECISIONS.md` D-442).
  */
 
 import type { EnemyTier } from "@/core/content-enums";
-import type { EssenceBySourceSummary, RunSummaryOutcome } from "@/core/contracts";
+import type { EssenceBySourceSummary } from "@/core/contracts";
+import { defineCatalog, resolveStrings, type Locale, type Strings } from "../../root/kit";
 
-export const RESULTS_EXTRA_STRINGS = {
-  survivalTime: "Survival time",
-  regionsCleared: "Regions cleared",
-  bossesDefeated: "Bosses defeated",
-  damageDealt: "Damage dealt",
-  damageTaken: "Damage taken",
-  score: "Score",
-  killsHeading: "Kills by type",
-  essenceHeading: "Essence",
-  essenceNone: "No Essence earned",
-  essenceTotal: "Total",
-  unlocksHeading: "Unlocked",
-  seed: "Seed",
-  contentVersion: "Content version",
-  mainMenu: "Main Menu",
-  /** `08` §8.4 step 5, label C5. */
-  keepProgress: "Keep progress?",
-  keepRequested: "Keep progress? requested",
-  saving: "Saving…",
-  kept: "Progress kept",
-  unlockEarned: "Earned this run",
-  unlockNotKept: "Earned, not kept yet",
-  unlockKept: "Kept",
-  /** C3, `08` §2.5.5. */
-  rankKept: "Your character's rank was kept on this device.",
-  /** C4, `08` §2.5.5. */
-  unbanked: "Unlocks and Essence from this run are kept only if you choose Keep progress.",
-} as const;
+export const RESULTS_CATALOG = defineCatalog(
+  {
+    /** Shown when the run has ended but no summary has been handed over. */
+    fallbackHeadline: "Run ended",
+    sublineVictory: "The final region is clear.",
+    sublineFailure: "Your creature was defeated.",
+    sublineAbandoned: "You left this run early.",
+    mode: "Mode",
+    runTime: "Run time",
+    playerLevel: "Level",
+    kills: "Kills",
+    survivalTime: "Survival time",
+    regionsCleared: "Regions",
+    bossesDefeated: "Bosses",
+    damageDealt: "Damage dealt",
+    damageTaken: "Damage taken",
+    score: "Score",
+    killsHeading: "Kills by type",
+    essenceHeading: "Essence",
+    essenceNone: "No Essence earned",
+    essenceTotal: "Total",
+    seed: "Seed",
+    contentVersion: "Content version",
+    /** `08` §8.4 step 5 names the action "Retry"; it calls `restartRun` (`08` §8.5). */
+    restart: "Retry",
+    /** `08` §4.1, §8.4 step 5: the action formerly labelled "Main Menu". */
+    camp: "Camp",
+    thisRunHeading: "This run",
+    recapHeading: "Unlocked · Recap",
+    picksHeading: "Picks in order",
+    noPicks: "No picks this run",
+    details: "Kills by type, damage, seed · details",
+    zeroSourceOne: "1 source at zero",
+    zeroSourcesMany: "{count} sources at zero",
+    balanceKept: "Progress kept · balance ◆ {balance}",
+    /** C5, `08` §8.4 step 5. */
+    keepProgress: "Keep progress?",
+    keepRequested: "Keep progress? requested",
+    saving: "Saving…",
+    kept: "Progress kept",
+    unlockEarned: "Earned this run",
+    unlockNotKept: "Earned, not kept yet",
+    unlockKept: "Kept ✓",
+    /** C3, `08` §2.5.5. */
+    rankKept: "Your character's rank was kept on this device.",
+    /** C4, `08` §2.5.5. */
+    unbanked: "Unlocks and Essence from this run are kept only if you choose Keep progress.",
+    railOutcome: "Outcome",
+    railStats: "Stats",
+    railEssence: "Essence",
+    railUnlocks: "Unlocks",
+    railActions: "Actions",
+    tierBasic: "Basic",
+    tierFast: "Fast",
+    tierTank: "Tank",
+    tierRanged: "Ranged",
+    tierExplosive: "Explosive",
+    tierElite: "Elite",
+    tierMiniboss: "Mini-boss",
+    tierGuardian: "Guardian",
+    tierFinalboss: "Final boss",
+    essenceKill: "Kills",
+    essenceElite: "Elites",
+    essenceBoss: "Bosses",
+    essenceRegionClear: "Regions cleared",
+    essenceSkip: "Level-up skips",
+    essenceXpCap: "Extra XP",
+    essenceRunComplete: "Run completion",
+    essenceSurvivalScore: "Survival score",
+    essenceRoundEvent: "Round events",
+  },
+  {
+    fallbackHeadline: "冒險結束",
+    sublineVictory: "最後的區域已經淨空。",
+    sublineFailure: "你的生物被擊倒了。",
+    sublineAbandoned: "你提前離開了這次冒險。",
+    mode: "模式",
+    runTime: "冒險時間",
+    playerLevel: "等級",
+    kills: "擊殺",
+    survivalTime: "存活時間",
+    regionsCleared: "區域",
+    bossesDefeated: "首領",
+    damageDealt: "造成傷害",
+    damageTaken: "承受傷害",
+    score: "分數",
+    killsHeading: "依類型擊殺數",
+    essenceHeading: "精華",
+    essenceNone: "沒有獲得精華",
+    essenceTotal: "合計",
+    seed: "種子",
+    contentVersion: "內容版本",
+    restart: "重試",
+    camp: "營地",
+    thisRunHeading: "本次冒險",
+    recapHeading: "解鎖 · 回顧",
+    picksHeading: "選取順序",
+    noPicks: "本次冒險沒有選取",
+    details: "依類型擊殺、傷害、種子 · 詳細",
+    zeroSourceOne: "1 個來源為零",
+    zeroSourcesMany: "{count} 個來源為零",
+    balanceKept: "進度已保留 · 餘額 ◆ {balance}",
+    keepProgress: "保留進度？",
+    keepRequested: "已要求保留進度",
+    saving: "儲存中…",
+    kept: "進度已保留",
+    unlockEarned: "本次獲得",
+    unlockNotKept: "已獲得，尚未保留",
+    unlockKept: "已保留 ✓",
+    rankKept: "你的角色等級已保留在這台裝置上。",
+    unbanked: "只有選擇「保留進度？」，這次冒險的解鎖與精華才會保留。",
+    railOutcome: "結果",
+    railStats: "數據",
+    railEssence: "精華",
+    railUnlocks: "解鎖",
+    railActions: "行動",
+    tierBasic: "基本",
+    tierFast: "迅捷",
+    tierTank: "重裝",
+    tierRanged: "遠程",
+    tierExplosive: "爆裂",
+    tierElite: "菁英",
+    tierMiniboss: "小首領",
+    tierGuardian: "守護者",
+    tierFinalboss: "最終首領",
+    essenceKill: "擊殺",
+    essenceElite: "菁英",
+    essenceBoss: "首領",
+    essenceRegionClear: "區域淨空",
+    essenceSkip: "略過升級",
+    essenceXpCap: "額外經驗",
+    essenceRunComplete: "完成冒險",
+    essenceSurvivalScore: "生存分數",
+    essenceRoundEvent: "回合事件",
+  },
+);
+
+export type ResultsStrings = Strings<keyof (typeof RESULTS_CATALOG)["en-US"]>;
+type Key = keyof ResultsStrings;
+
+/** The results copy in `locale`; a missing key falls back to English. */
+export function resultsStrings(locale: Locale): ResultsStrings {
+  return resolveStrings(RESULTS_CATALOG, locale);
+}
+
+/** The ratified English copy, for tests and callers with no locale. */
+export const RESULTS_EXTRA_STRINGS: ResultsStrings = resultsStrings("en-US");
+
+/** The reveal's five steps, `08` §8.4, as the step rail names them (UI v2 §5.7). */
+export const STEP_RAIL: readonly Key[] = [
+  "railOutcome",
+  "railStats",
+  "railEssence",
+  "railUnlocks",
+  "railActions",
+];
 
 /** One line under the headline; the abandoned line differs from the dead one. */
-export const OUTCOME_SUBLINES: Readonly<Record<RunSummaryOutcome, string>> = {
-  victory: "The final region is clear.",
-  failure: "Your creature was defeated.",
-  abandoned: "You left this run early.",
+export const OUTCOME_SUBLINE_KEYS = {
+  victory: "sublineVictory",
+  failure: "sublineFailure",
+  abandoned: "sublineAbandoned",
+} as const satisfies Readonly<Record<string, Key>>;
+
+export const TIER_KEYS: Readonly<Record<EnemyTier, Key>> = {
+  basic: "tierBasic",
+  fast: "tierFast",
+  tank: "tierTank",
+  ranged: "tierRanged",
+  explosive: "tierExplosive",
+  elite: "tierElite",
+  miniboss: "tierMiniboss",
+  guardian: "tierGuardian",
+  finalboss: "tierFinalboss",
 };
 
-export const TIER_LABELS: Readonly<Record<EnemyTier, string>> = {
-  basic: "Basic",
-  fast: "Fast",
-  tank: "Tank",
-  ranged: "Ranged",
-  explosive: "Explosive",
-  elite: "Elite",
-  miniboss: "Mini-boss",
-  guardian: "Guardian",
-  finalboss: "Final boss",
-};
-
-/** `R-15.4` ledger sources, in ledger order. */
-export const ESSENCE_SOURCE_LABELS: Readonly<Record<keyof EssenceBySourceSummary, string>> = {
-  kill: "Kills",
-  elite: "Elites",
-  boss: "Bosses",
-  regionClear: "Regions cleared",
-  skip: "Level-up skips",
-  xpCap: "Extra XP",
-  runComplete: "Run completion",
-  survivalScore: "Survival score",
-  roundEvent: "Round events",
+/** `R-15.4` ledger sources: their catalog keys. */
+export const ESSENCE_SOURCE_KEYS: Readonly<Record<keyof EssenceBySourceSummary, Key>> = {
+  kill: "essenceKill",
+  elite: "essenceElite",
+  boss: "essenceBoss",
+  regionClear: "essenceRegionClear",
+  skip: "essenceSkip",
+  xpCap: "essenceXpCap",
+  runComplete: "essenceRunComplete",
+  survivalScore: "essenceSurvivalScore",
+  roundEvent: "essenceRoundEvent",
 };
 
 /** Display order of `EnemyTier` (`R-9.1`). */

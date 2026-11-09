@@ -1,13 +1,34 @@
 /**
- * `ui/overlays/pause/pause-css` — the pause menu's rules, read from the `--hz-*` properties of
- * `ui/root/ui-tokens`; no colour literal.
+ * `ui/overlays/pause/pause-css` — the pause menu's two windows (UI v2 §5.6), read from the
+ * `--hz-*` properties of `ui/root/ui-tokens`; no colour literal.
  */
 
 export const PAUSE_CSS = `
-.hz-pause-buttons{margin-top:8px}
-.hz-pause-disabled{display:grid;gap:8px;margin-top:20px}
-.hz-pause-panel{margin:0;padding:10px 14px;border:3px dashed var(--hz-track);border-radius:16px;color:var(--hz-ink-soft);background:var(--hz-white);cursor:not-allowed}
-.hz-pause-confirm-text{margin:12px 0 0;font-weight:800;text-align:center}
+.hz-pause.hz-v2{position:fixed;inset:0;background:var(--hz-scrim);container-type:inline-size;color:var(--hz-ink)}
+.hz-pause .hz-pause-main{position:absolute;left:6cqw;top:6cqw;width:max(260px,28cqw);max-height:calc(100% - 12cqw);overflow:auto}
+.hz-pause .hz-pause-inspector{position:absolute;left:38cqw;right:6cqw;top:6cqw;bottom:6cqw;overflow:auto}
+.hz-pause-header{display:flex;flex-direction:column;gap:var(--hz-space-1);margin:0}
+.hz-pause-header .hz-stat{display:flex;justify-content:space-between;align-items:baseline;gap:var(--hz-space-2)}
+.hz-pause-header .hz-stat dd{font-size:var(--hz-fs-14);text-align:right}
+.hz-pause .hz-stat{margin:0}
+.hz-pause .hz-stat dt{font-family:var(--hz-font-label);font-size:var(--hz-fs-11);text-transform:var(--hz-label-case);letter-spacing:var(--hz-label-tracking)}
+.hz-pause .hz-stat dd{margin:0;font-family:var(--hz-font-label);font-size:var(--hz-fs-16);font-variant-numeric:tabular-nums}
+.hz-pause-buttons{display:flex;flex-direction:column;gap:var(--hz-space-2)}
+.hz-pause-tab{min-height:44px;padding:0 var(--hz-space-3);font:inherit;color:var(--hz-ink);background:transparent;border:0;border-bottom:3px solid transparent;cursor:pointer}
+.hz-pause-tab[aria-selected="true"]{border-bottom-color:var(--hz-ink)}
+.hz-pause-tab:focus-visible{outline:3px solid var(--hz-go);outline-offset:-3px}
+.hz-pause-sub{margin:0;font-family:var(--hz-font-label);font-size:var(--hz-fs-13);text-transform:var(--hz-label-case);letter-spacing:var(--hz-label-tracking)}
+.hz-pause-actives,.hz-pause-chips{display:flex;flex-direction:column;gap:var(--hz-space-1);margin:0;padding:0;list-style:none}
+.hz-pause-chips{flex-direction:row;flex-wrap:wrap}
+.hz-pause-active{display:flex;min-height:44px;align-items:center;justify-content:space-between;gap:var(--hz-space-2);padding:var(--hz-space-2);background:var(--hz-sand);border:3px solid var(--hz-ink)}
+.hz-pause-name{font-weight:800}
+.hz-pause-level{font-family:var(--hz-font-label);font-size:var(--hz-fs-11);text-transform:var(--hz-label-case)}
+.hz-pause-none{margin:0;font-family:var(--hz-font-flavour);font-style:italic}
+.hz-pause-build{display:flex;flex-direction:column;gap:var(--hz-space-3)}
+.hz-pause-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:var(--hz-space-3);margin:0}
+.hz-pause-confirm-scrim{position:absolute;inset:0;display:grid;place-items:center;background:var(--hz-scrim)}
+.hz-pause .hz-confirm{width:min(420px,90%)}
+.hz-pause-active:focus-visible{outline:3px solid var(--hz-go);outline-offset:2px}
 .hz-settings-overlay{display:flex;flex-direction:column;gap:14px;margin-top:8px}
 .hz-controls{padding:12px 16px;background:var(--hz-white);border:3px solid var(--hz-edge);border-radius:16px}
 .hz-controls kbd{font:inherit;font-weight:800;padding:1px 8px;border:2px solid var(--hz-ink);border-radius:8px}
