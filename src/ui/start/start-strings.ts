@@ -6,18 +6,20 @@
 
 export const START_STRINGS = {
   title: "HORDEN",
+  window: "Begin",
   play: "Play",
+  later: "Later",
+  version: "Content version",
   signIn: "Sign in — not in this phase",
   createAccount: "Create account — not in this phase",
   /** C2, the short variant, under the wordmark. */
   tagline: "No account needed — runs are kept only if you keep them. Rank is always kept.",
-  /** C1, the helper text, under the entries. */
+  /** C1, the helper text, under Play. */
   helper:
     'No account needed — a run is kept only if you choose "Keep progress?" at its end; your character\'s rank is always kept on this device',
 } as const;
 
 export const BOOT_STRINGS = {
-  heading: "Loading",
   loading: "Loading content…",
   failedHeading: "The game could not start",
   failedDetail: "The content did not load.",

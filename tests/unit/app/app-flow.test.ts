@@ -226,7 +226,7 @@ function createHarness(
     }
   };
 
-  /** Walk Start → Boot → MainMenu → CharacterSelect → ModeSelect, stopping before Begin run. */
+  /** Walk Start → Boot → Camp and choose the creature and mode, stopping before Begin run. */
   async function walkToModeSelect(creatureId: string, mode: "classic" | "survival"): Promise<void> {
     const hub = controller.hubStore;
     expect(hub.getState().screen).toBe("start");
@@ -234,12 +234,8 @@ function createHarness(
     expect(hub.getState().screen).toBe("boot");
     await controller.loadContent();
     hub.getState().bootResolved(await controller.port.readProfile());
-    expect(hub.getState().screen).toBe("mainMenu");
-    hub.getState().openCharacterSelect();
-    expect(hub.getState().screen).toBe("characterSelect");
-    hub.getState().highlight(creatureId);
-    hub.getState().selectCreature();
-    expect(hub.getState().screen).toBe("modeRegionSelect");
+    expect(hub.getState().screen).toBe("camp");
+    hub.getState().selectCreature(creatureId);
     hub.getState().chooseMode(mode);
   }
 
@@ -270,7 +266,7 @@ function createHarness(
   };
 }
 
-describe("the full flow: Start → Boot → MainMenu → CharacterSelect → ModeSelect → Run → Results → MainMenu", () => {
+describe("the full flow: Start → Boot → Camp → Run → Results → Camp", () => {
   it("walks every screen, settles the rank once, keeps once, and returns with the profile as the run left it", async () => {
     const h = createHarness();
     // No WebGL context, and no run route, before the player begins a run (`08` §3.2).
@@ -316,14 +312,14 @@ describe("the full flow: Start → Boot → MainMenu → CharacterSelect → Mod
     expect(h.save.settles[0]!.runSeed).toBe(SEEDS[0]);
     expect(lifecycle.persistence()).toEqual({ guest: true, saving: false, kept: true });
 
-    // Main Menu: the run is disposed and the hub shows the profile as the run left it.
+    // Camp: the run is disposed and the hub shows the profile as the run left it.
     lifecycle.bridge.quitToMenu();
     await flush();
     expect(h.renderers[0]!.disposed).toBe(true);
     expect(h.inputs[0]!.disposed).toBe(true);
     expect(h.surfaces[0]!.disposed).toBe(true);
     expect(h.controller.activeRun()).toBeNull();
-    expect(h.controller.hubStore.getState().screen).toBe("mainMenu");
+    expect(h.controller.hubStore.getState().screen).toBe("camp");
     expect(h.controller.hubStore.getState().essenceBalance).toBe(50 + FAKE_BANKED);
   });
 
@@ -338,7 +334,7 @@ describe("the full flow: Start → Boot → MainMenu → CharacterSelect → Mod
     expect(h.save.rankWrites).toHaveLength(1);
     expect(h.save.settles).toHaveLength(0);
     expect(h.controller.hubStore.getState().essenceBalance).toBe(50);
-    expect(h.controller.hubStore.getState().screen).toBe("mainMenu");
+    expect(h.controller.hubStore.getState().screen).toBe("camp");
   });
 
   it("a second run from the menu starts a fresh route (the first was disposed)", async () => {
@@ -349,8 +345,6 @@ describe("the full flow: Start → Boot → MainMenu → CharacterSelect → Mod
     h.controller.activeRun()!.bridge.quitToMenu();
     await flush();
     const hub = h.controller.hubStore.getState();
-    hub.openCharacterSelect();
-    hub.selectCreature();
     hub.chooseMode("survival");
     h.begin();
     expect(h.surfaces).toHaveLength(2);
@@ -529,17 +523,16 @@ describe("a locked creature cannot start a run (R-15.7)", () => {
     const hub = h.controller.hubStore;
     hub.setState({ ownedCreatureIds: [] });
     expect(hub.getState().beginRun()).toBeNull();
-    expect(hub.getState().screen).toBe("modeRegionSelect");
+    expect(hub.getState().screen).toBe("camp");
   });
 });
 
 describe("no WebGL before the first run, and a failed start (`08` §3.2)", () => {
-  it("boot, menu, select and settings create no renderer and no run surface", async () => {
+  it("boot, Camp and the hub tabs create no renderer and no run surface", async () => {
     const h = createHarness();
     await h.walkToModeSelect("emberling", "classic");
-    h.controller.hubStore.getState().back();
-    h.controller.hubStore.getState().back();
-    h.controller.hubStore.getState().openSettings();
+    h.controller.hubStore.getState().setScreen("collection");
+    h.controller.hubStore.getState().setScreen("settings");
     expect(h.renderers).toHaveLength(0);
     expect(h.surfaces).toHaveLength(0);
   });
@@ -552,7 +545,7 @@ describe("no WebGL before the first run, and a failed start (`08` §3.2)", () =>
     expect(h.notices).toContain(START_FAILURE_MESSAGE);
     expect(h.controller.activeRun()).toBeNull();
     expect(h.surfaces[0]!.disposed).toBe(true);
-    expect(h.controller.hubStore.getState().screen).toBe("mainMenu");
+    expect(h.controller.hubStore.getState().screen).toBe("camp");
   });
 });
 
@@ -619,7 +612,7 @@ describe("permanent upgrades reach the next run (R-15.9, R-15.13, R-18.15)", () 
     return h.controller.activeRun()!.store.getState().projection!.hpMax;
   }
 
-  async function toMainMenu(h: ReturnType<typeof createHarness>): Promise<void> {
+  async function toCamp(h: ReturnType<typeof createHarness>): Promise<void> {
     const hub = h.controller.hubStore;
     hub.getState().play();
     await h.controller.loadContent();
@@ -628,9 +621,7 @@ describe("permanent upgrades reach the next run (R-15.9, R-15.13, R-18.15)", () 
 
   function beginFromMenu(h: ReturnType<typeof createHarness>): void {
     const hub = h.controller.hubStore;
-    hub.getState().openCharacterSelect();
-    hub.getState().highlight("emberling");
-    hub.getState().selectCreature();
+    hub.getState().selectCreature("emberling");
     hub.getState().chooseMode("classic");
     const setup = hub.getState().beginRun();
     h.controller.beginRun(setup!);
@@ -638,15 +629,15 @@ describe("permanent upgrades reach the next run (R-15.9, R-15.13, R-18.15)", () 
 
   it("R-15.13: a purchased vitality level raises the next run's starting max health, and a fresh profile does not", async () => {
     const h = createHarness({ save: createFakeSave({ essence: 500 }) });
-    await toMainMenu(h);
+    await toCamp(h);
     const hub = h.controller.hubStore;
 
     beginFromMenu(h);
     const base = startingMaxHealth(h);
     await h.controller.quitRun();
-    expect(hub.getState().screen).toBe("mainMenu");
+    expect(hub.getState().screen).toBe("camp");
 
-    hub.getState().openLaboratory();
+    hub.getState().setScreen("laboratory");
     expect(hub.getState().screen).toBe("laboratory");
     expect(await h.controller.port.purchaseUpgrade("vitality")).toEqual({ ok: true });
     expect(await h.controller.port.purchaseUpgrade("vitality")).toEqual({ ok: true });
@@ -660,10 +651,10 @@ describe("permanent upgrades reach the next run (R-15.9, R-15.13, R-18.15)", () 
 
   it("R-15.5: after a purchase the hub's profile shows the new level and balance without a reboot", async () => {
     const h = createHarness({ save: createFakeSave({ essence: 500 }) });
-    await toMainMenu(h);
+    await toCamp(h);
     const hub = h.controller.hubStore;
     expect(hub.getState().essenceBalance).toBe(500);
-    hub.getState().openLaboratory();
+    hub.getState().setScreen("laboratory");
     expect(await h.controller.port.purchaseUpgrade("power")).toEqual({ ok: true });
     expect(hub.getState().profile?.metaLevels.power).toBe(1);
     expect(hub.getState().essenceBalance).toBe(h.save.profile.currency.essenceBalance);
@@ -672,7 +663,7 @@ describe("permanent upgrades reach the next run (R-15.9, R-15.13, R-18.15)", () 
 
   it("R-18.15: a purchase while a run is live is refused and writes nothing; it succeeds after the run is left", async () => {
     const h = createHarness({ save: createFakeSave({ essence: 500 }) });
-    await toMainMenu(h);
+    await toCamp(h);
     beginFromMenu(h);
     h.run(3);
     const before = structuredClone(h.save.profile);
@@ -691,12 +682,12 @@ describe("permanent upgrades reach the next run (R-15.9, R-15.13, R-18.15)", () 
 
   it("R-18.15: a Retry rebuilds from the levels read at run start, not the hub's current profile", async () => {
     const h = createHarness({ save: createFakeSave({ essence: 500 }) });
-    await toMainMenu(h);
+    await toCamp(h);
     const hub = h.controller.hubStore;
     beginFromMenu(h);
     const base = startingMaxHealth(h);
     await h.controller.quitRun();
-    hub.getState().openLaboratory();
+    hub.getState().setScreen("laboratory");
     expect(await h.controller.port.purchaseUpgrade("vitality")).toEqual({ ok: true });
     hub.getState().back();
 

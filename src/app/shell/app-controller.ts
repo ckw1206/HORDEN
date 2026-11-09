@@ -151,7 +151,7 @@ export function createAppController(deps: AppControllerDeps): AppController {
     if (loaded.load.notice !== null) deps.onNotice(loaded.load.notice);
     const model = await settings.load();
     settingsStore.getState().replace(model);
-    hubStore.setState({ difficulty: model.difficulty });
+    hubStore.setState({ selectedDifficulty: model.difficulty });
   }
 
   const controller: AppController = {

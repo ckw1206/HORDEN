@@ -1,22 +1,22 @@
 /**
- * `ui/hub/hub-strings` — the copy of `MainMenu`, `CharacterSelect` and `ModeRegionSelect`
- * (`08` §2.4, §4.1, §5). The passive label is the exact string of `08` §2.4.
+ * `ui/hub/hub-strings` — the copy of the hub top bar, Camp and Collection (`08` §2.4, §4.1,
+ * §4.2, §5; UI v2 §5.2, §5.3). The passive and Bestiary labels are the exact strings of
+ * `08` §2.4.
  */
 
 import type { RunMode } from "@/core/content-enums";
 import type { RunDifficulty } from "@/core/contracts";
+import type { HubTab } from "../store";
 
 export const HUB_STRINGS = {
   title: "HORDEN",
-  play: "Play",
-  settings: "Settings",
   essence: "Essence",
-  build: "Content version",
+  tabs: "Hub",
   back: "Back",
 
-  characterHeading: "Choose a creature",
   roster: "Creatures",
-  select: "Select",
+  rosterHint: "← → to switch",
+  portrait: "Creature portrait",
   unlocked: "Unlocked",
   locked: "Locked",
   startingAbility: "Starting ability",
@@ -26,21 +26,27 @@ export const HUB_STRINGS = {
   maxHealth: "Max health",
   moveSpeed: "Move speed",
   cooldown: "Cooldown",
-  unlockStatus: "Unlock status",
 
-  collectionHeading: "Creature collection",
-  view: "View",
-
-  modeHeading: "Choose a mode",
   mode: "Mode",
   difficulty: "Difficulty",
-  regions: "Regions",
-  regionsHelp: "A Classic run visits these regions in order.",
-  summary: "Summary",
+  route: "Route · a Classic run visits these in order",
   beginRun: "Begin run",
-  beginRunNeedsMode: "Choose a mode to begin",
-  settingsHeading: "Settings",
+
+  collectionHeading: "Creature collection",
+  /** The progress line over the grid: owned / total (`08` §4.2). */
+  collectionProgress: (owned: number, total: number): string => `${owned} / ${total} creatures`,
+  bestiaryNotInPhase: "Bestiary — not in this phase",
+  later: "Later · not in this phase",
 } as const;
+
+/** The top-bar label of each tab (`08` §4.1). */
+export const TAB_LABELS: Readonly<Record<HubTab, string>> = {
+  camp: "Camp",
+  collection: "Collection",
+  laboratory: "Laboratory",
+  statistics: "Statistics",
+  settings: "Settings",
+};
 
 /** `R-1.3` — the two modes, in display order. */
 export const MODE_CHOICES: readonly { readonly id: RunMode; readonly label: string }[] = [

@@ -4,3 +4,4 @@ export type { StartScreenProps } from "./start-screen";
 export { BootGate, BootScreenView } from "./boot-screen";
 export type { BootGateProps, BootScreenViewProps, BootStatus } from "./boot-screen";
 export { BOOT_STRINGS, START_STRINGS } from "./start-strings";
+export { START_CSS } from "./start-css";

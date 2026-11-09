@@ -1,7 +1,7 @@
 /**
- * Hub screens (`08` §2.2–§2.5, §4.1, §5, §10). Rules: R-15.7 (a locked creature cannot start
- * a run), R-1.3 (modes), R-1.12 (Survival has no regions), R-11.5 (difficulty), R-13.1 (the
- * three regions). The screens are hook-free trees, so these tests expand them and call the
+ * Hub screens (`08` §2.2–§2.5, §4.1, §5, §10; UI v2 §5.0–§5.3, §6). Rules: R-15.7 (a locked
+ * creature cannot start a run), R-1.3 (modes), R-1.12 (Survival has no regions), R-11.5
+ * (difficulty), R-13.1 (the three regions). The screens are hook-free trees, so these tests expand them and call the
  * real handler props. A disabled control is unreachable by keyboard, so the driver refuses
  * to activate one.
  */
@@ -13,15 +13,27 @@ import { CHARACTER_DEFS } from "@/content/creatures";
 import { VERDANT_REGIONS } from "@/content/maps/verdant_wilds";
 import type { HubPort, ProfileReadModel, RunSetup, SettingsModel } from "@/core/contracts";
 import { BootGate, BootScreenView, START_STRINGS } from "@/ui/start";
-import { HUB_STRINGS, SettingsScreen, UpgradeLaboratory } from "@/ui/hub";
+import {
+  CreatureCollection,
+  CreatureCollectionView,
+  SettingsScreen,
+  StatisticsScreen,
+  UpgradeLaboratory,
+} from "@/ui/hub";
+import { CONTENT_VERSION } from "@/content/registry";
 import { focusScreen, HubScreens, handleShellKey, SCREEN_EDGES, screensWithExit } from "@/ui/shell";
-import { BACK_TARGET, createHubStore, type HubStore, type ShellScreen } from "@/ui/store/hub-store";
+import { createHubStore, HUB_TABS, type HubStore, type ShellScreen } from "@/ui/store/hub-store";
 import { createSettingsStore } from "@/ui/store/settings-store";
 
 type El = ReactElement<Record<string, unknown>>;
 
 /** Components that use hooks stay opaque; everything else expands to host elements. */
-const OPAQUE: readonly unknown[] = [BootGate, SettingsScreen, UpgradeLaboratory];
+const OPAQUE: readonly unknown[] = [
+  BootGate,
+  CreatureCollection,
+  SettingsScreen,
+  UpgradeLaboratory,
+];
 
 function expand(node: ReactNode, out: El[] = []): El[] {
   if (Array.isArray(node)) {
@@ -135,33 +147,29 @@ function activate(el: El): void {
   handler({ currentTarget: {} });
 }
 
-async function bootTo(r: Rig, screen: ShellScreen): Promise<void> {
+async function toCamp(r: Rig): Promise<void> {
   r.store.getState().play();
   const gate = r.screen().find((el) => el.type === BootGate);
   await (gate?.props["load"] as () => Promise<void>)();
-  if (screen === "mainMenu") return;
-  if (screen === "settings") return r.store.getState().openSettings();
-  if (screen === "collection") return r.store.getState().openCollection();
-  if (screen === "laboratory") return r.store.getState().openLaboratory();
-  if (screen === "statistics") return r.store.getState().openStatistics();
-  r.store.getState().openCharacterSelect();
-  if (screen === "characterSelect") return;
-  r.store.getState().selectCreature();
 }
 
-describe("Start (08 §2.4, §2.5)", () => {
-  it("shows C1 and C2 and the two exact account labels", () => {
+const IDS = CHARACTER_DEFS.map((def) => def.id);
+
+describe("Start (08 §2.4, §2.5; UI v2 §5.1)", () => {
+  it("shows C1 and C2, the two exact account labels on the Later shelf, and the content version", () => {
     const r = rig();
     expect(textOf(r.byId("start-helper"))).toBe(START_STRINGS.helper);
     expect(START_STRINGS.helper).toContain('"Keep progress?"');
     expect(textOf(r.byId("start-tagline"))).toBe(
       "No account needed — runs are kept only if you keep them. Rank is always kept.",
     );
-    expect(textOf(r.byId("start-sign-in"))).toBe("Sign in — not in this phase");
-    expect(textOf(r.byId("start-create-account"))).toBe("Create account — not in this phase");
+    const shelf = expand(r.byId("start-later").props["children"] as ReactNode);
+    const labels = shelf.filter((el) => el.type === "button").map((el) => textOf(el));
+    expect(labels).toEqual(["Sign in — not in this phase", "Create account — not in this phase"]);
+    expect(textOf(r.byId("start-version"))).toContain(CONTENT_VERSION);
   });
 
-  it("renders the account rows disabled with no handler of any kind", () => {
+  it("renders the account rows disabled with no handler of any kind, and Play is the one primary control", () => {
     const r = rig();
     for (const id of ["start-sign-in", "start-create-account"]) {
       const el = r.byId(id);
@@ -169,6 +177,19 @@ describe("Start (08 §2.4, §2.5)", () => {
       expect(Object.keys(el.props).filter((key) => /^on[A-Z]/.test(key))).toEqual([]);
     }
     expect(() => activate(r.byId("start-sign-in"))).toThrow();
+    const primaries = r.screen().filter((el) => el.props["data-variant"] === "primary");
+    expect(primaries.map((el) => el.props["data-testid"])).toEqual(["start-play"]);
+    expect(r.byId("start-play").props["data-autofocus"]).toBe("true");
+  });
+
+  it("Boot renders inside the Start window in place of its body (08 §2.5)", () => {
+    const r = rig();
+    activate(r.byId("start-play"));
+    expect(r.store.getState().screen).toBe("boot");
+    expect(r.has("start-screen")).toBe(true);
+    expect(r.screen().some((el) => el.type === BootGate)).toBe(true);
+    expect(r.has("start-play")).toBe(false);
+    expect(r.has("start-sign-in")).toBe(false);
   });
 
   it("has no disabled control with a handler on any screen (08 §2.4)", async () => {
@@ -180,13 +201,15 @@ describe("Start (08 §2.4, §2.5)", () => {
       }
     };
     check();
-    await bootTo(r, "characterSelect");
-    r.store.getState().highlight("thornback");
-    check();
-    r.store.getState().selectCreature();
-    r.store.getState().highlight("aquafin");
-    r.store.getState().selectCreature();
-    check();
+    await toCamp(r);
+    for (const id of IDS) {
+      r.store.getState().selectCreature(id);
+      check();
+    }
+    for (const tab of HUB_TABS) {
+      r.store.getState().setScreen(tab);
+      check();
+    }
   });
 });
 
@@ -214,7 +237,7 @@ describe("Boot (08 §2.3, §2.5.3)", () => {
     expect(onBack).toHaveBeenCalledTimes(1);
   });
 
-  it("stays on Boot when the content load fails, and reaches the menu once it resolves", async () => {
+  it("stays on Boot when the content load fails, and reaches Camp once it resolves", async () => {
     let fail = true;
     const r = rig(
       OWNED,
@@ -227,145 +250,99 @@ describe("Boot (08 §2.3, §2.5.3)", () => {
     expect(r.store.getState().screen).toBe("boot");
     fail = false;
     await gate()();
-    expect(r.store.getState().screen).toBe("mainMenu");
+    expect(r.store.getState().screen).toBe("camp");
     expect(r.store.getState().essenceBalance).toBe(120);
   });
 });
 
-describe("MainMenu (08 §4.1)", () => {
-  it("ships Play and the meta row, each live and none disabled", async () => {
+describe("top bar (08 §4.1, UI v2 §5.2)", () => {
+  it("is on every hub tab with one live button per tab, the active one marked, and the Essence chip", async () => {
     const r = rig();
-    await bootTo(r, "mainMenu");
-    const buttons = r
-      .screen()
-      .filter((el) => el.type === "button")
-      .map((el) => el.props["data-testid"]);
-    expect(buttons).toEqual([
-      "menu-play",
-      "menu-collection",
-      "menu-laboratory",
-      "menu-statistics",
-      "menu-settings",
-    ]);
-    for (const id of buttons) {
-      const button = r.byId(id as string);
-      expect(button.props["disabled"], `${String(id)} is disabled`).not.toBe(true);
-      expect(typeof button.props["onClick"], `${String(id)} has no handler`).toBe("function");
+    await toCamp(r);
+    for (const tab of HUB_TABS) {
+      r.store.getState().setScreen(tab);
+      expect(textOf(r.byId("hub-essence"))).toContain("120");
+      for (const other of HUB_TABS) {
+        const button = r.byId(`tab-${other}`);
+        expect(button.props["disabled"]).not.toBe(true);
+        expect(button.props["aria-current"]).toBe(other === tab ? "page" : undefined);
+      }
     }
-    expect(textOf(r.byId("menu-essence"))).toContain("120");
-    activate(r.byId("menu-settings"));
-    expect(r.store.getState().screen).toBe("settings");
-  });
-
-  it("Creature Collection draws one card per creature of the profile and its Back reaches the menu", async () => {
-    const r = rig();
-    await bootTo(r, "mainMenu");
-    activate(r.byId("menu-collection"));
-    expect(r.store.getState().screen).toBe("collection");
-    for (const def of CHARACTER_DEFS) expect(r.has(`collection-${def.id}`)).toBe(true);
-    expect(r.byId("collection-aquafin").props["data-locked"]).toBe("false");
-    expect(r.byId("collection-thornback").props["data-locked"]).toBe("true");
-    activate(r.byId("collection-back"));
-    expect(r.store.getState().screen).toBe("mainMenu");
-  });
-
-  it("Upgrade Laboratory mounts the real screen on the hub's profile and the port", async () => {
-    const r = rig();
-    await bootTo(r, "mainMenu");
-    activate(r.byId("menu-laboratory"));
+    activate(r.byId("tab-laboratory"));
     expect(r.store.getState().screen).toBe("laboratory");
+    activate(r.byId("tab-camp"));
+    expect(r.store.getState().screen).toBe("camp");
+  });
+
+  it("mounts the real Laboratory, Statistics and Settings on the hub's profile and port", async () => {
+    const r = rig({ ...OWNED, statistics: { ...OWNED.statistics, totalKills: 321 } });
+    await toCamp(r);
+    r.store.getState().setScreen("laboratory");
     const lab = r.screen().find((el) => el.type === UpgradeLaboratory);
-    expect(lab?.props["profile"]).toBe(OWNED);
     expect(lab?.props["port"]).toBe(r.port);
-    (lab?.props["onBack"] as () => void)();
-    expect(r.store.getState().screen).toBe("mainMenu");
-  });
-
-  it("Statistics draws the profile's nine counters and its Back reaches the menu", async () => {
-    const r = rig({
-      ...OWNED,
-      statistics: { ...OWNED.statistics, totalKills: 321, totalPlaytimeS: 3725 },
-    });
-    await bootTo(r, "mainMenu");
-    activate(r.byId("menu-statistics"));
-    expect(r.store.getState().screen).toBe("statistics");
+    expect((lab?.props["profile"] as ProfileReadModel).essenceBalance).toBe(120);
+    r.store.getState().setScreen("statistics");
     expect(textOf(r.byId("statistics-value-totalKills"))).toBe("321");
-    expect(textOf(r.byId("statistics-value-totalPlaytimeS"))).toBe("01:02:05");
-    activate(r.byId("statistics-back"));
-    expect(r.store.getState().screen).toBe("mainMenu");
+    r.store.getState().setScreen("settings");
+    expect(r.screen().some((el) => el.type === SettingsScreen)).toBe(true);
+    expect(StatisticsScreen).toBeTypeOf("function");
   });
 
-  it("the meta screens open only from the menu", async () => {
+  it("the Collection tab mounts the collection with every creature card", async () => {
     const r = rig();
-    await bootTo(r, "characterSelect");
-    r.store.getState().openCollection();
-    r.store.getState().openLaboratory();
-    r.store.getState().openStatistics();
-    expect(r.store.getState().screen).toBe("characterSelect");
+    await toCamp(r);
+    r.store.getState().setScreen("collection");
+    const collection = r.screen().find((el) => el.type === CreatureCollection);
+    const cards = collection?.props["cards"] as readonly { id: string; locked: boolean }[];
+    expect(cards.map((card) => card.id)).toEqual(IDS);
+    expect(cards.find((card) => card.id === "thornback")?.locked).toBe(true);
   });
 });
 
-describe("CharacterSelect (08 §5, R-15.7)", () => {
-  it("draws one roster card per record and the passive label for a null passive", async () => {
+describe("Camp (08 §5, R-15.7, UI v2 §5.2)", () => {
+  it("draws the roster strip, the details window and the passive label for a null passive", async () => {
     const r = rig();
-    await bootTo(r, "characterSelect");
-    for (const def of CHARACTER_DEFS) expect(r.has(`roster-${def.id}`)).toBe(true);
+    await toCamp(r);
+    for (const id of IDS) expect(r.has(`roster-${id}`)).toBe(true);
+    expect(r.byId("roster-emberling").props["data-selected"]).toBe("true");
     expect(textOf(r.byId("detail-passive"))).toBe("Passive — not in this phase");
     expect(textOf(r.byId("detail-ultimate"))).toContain("Pyre Cataclysm");
   });
 
-  it("cannot advance on a locked creature: Select is disabled, unhandled, and the store refuses", async () => {
+  it("a locked creature is inspectable; Begin run is disabled, unhandled and labelled with the requirement", async () => {
     const r = rig();
-    await bootTo(r, "characterSelect");
+    await toCamp(r);
     activate(r.byId("roster-thornback-radio"));
-    const select = r.byId("select");
-    expect(select.props["disabled"]).toBe(true);
-    expect(select.props["onClick"]).toBeUndefined();
-    expect(textOf(select)).toContain("Complete a Classic run");
-    expect(textOf(r.byId("locked-banner"))).toContain("Complete a Classic run");
-    expect(() => activate(select)).toThrow();
-    expect(r.store.getState().selectCreature()).toBe(false);
-    expect(r.store.getState().screen).toBe("characterSelect");
-    expect(r.store.getState().selectedCreatureId).toBeNull();
-  });
-
-  it("keeps the highlight across Back", async () => {
-    const r = rig();
-    await bootTo(r, "characterSelect");
-    activate(r.byId("roster-aquafin-radio"));
-    activate(r.byId("select"));
-    activate(r.byId("mode-back"));
-    expect(r.store.getState().screen).toBe("characterSelect");
-    expect(r.store.getState().highlightedCreatureId).toBe("aquafin");
-  });
-});
-
-describe("ModeRegionSelect (08 §5.3, §5.4)", () => {
-  it("disables Begin run until a mode is chosen, with the reason shown", async () => {
-    const r = rig();
-    await bootTo(r, "modeRegionSelect");
+    expect(r.byId("creature-detail").props["data-creature"]).toBe("thornback");
+    expect(r.byId("creature-detail").props["data-locked"]).toBe("true");
     const begin = r.byId("begin-run");
     expect(begin.props["disabled"]).toBe(true);
     expect(begin.props["onClick"]).toBeUndefined();
-    expect(textOf(r.byId("begin-run-reason"))).toBe(HUB_STRINGS.beginRunNeedsMode);
+    expect(textOf(begin)).toContain("Complete a Classic run");
+    expect(textOf(r.byId("detail-status"))).toContain("Complete a Classic run");
+    expect(() => activate(begin)).toThrow();
     expect(r.store.getState().beginRun()).toBeNull();
-    expect(r.store.getState().screen).toBe("modeRegionSelect");
     expect(r.onBeginRun).not.toHaveBeenCalled();
+  });
+
+  it("Begin run is the one primary control and takes initial focus on an unlocked creature", async () => {
+    const r = rig();
+    await toCamp(r);
+    const primaries = r.screen().filter((el) => el.props["data-variant"] === "primary");
+    expect(primaries.map((el) => el.props["data-testid"])).toEqual(["begin-run"]);
+    expect(r.byId("begin-run").props["data-autofocus"]).toBe("true");
   });
 
   it("shows the three region names as plain text for Classic and no region row for Survival", async () => {
     const r = rig();
-    await bootTo(r, "modeRegionSelect");
-    expect(r.has("region-row")).toBe(false);
-    activate(r.byId("mode-classic"));
+    await toCamp(r);
     const names = r
       .screen()
       .filter((el) => el.props["data-testid"] === "region-name")
       .map((el) => textOf(el));
     expect(names).toEqual(VERDANT_REGIONS.map((region) => region.displayName));
     expect(names).toHaveLength(3);
-    const row = r.byId("region-row");
-    const inside = expand(row.props["children"] as ReactNode);
+    const inside = expand(r.byId("region-row").props["children"] as ReactNode);
     expect(
       inside.filter((el) => ["input", "button", "select"].includes(el.type as string)),
     ).toEqual([]);
@@ -375,22 +352,98 @@ describe("ModeRegionSelect (08 §5.3, §5.4)", () => {
 
   it("writes a changed difficulty through the port", async () => {
     const r = rig();
-    await bootTo(r, "modeRegionSelect");
+    await toCamp(r);
     activate(r.byId("difficulty-Hard"));
-    expect(r.store.getState().difficulty).toBe("Hard");
+    expect(r.store.getState().selectedDifficulty).toBe("Hard");
     expect(r.port.writeSettings).toHaveBeenCalledWith({ difficulty: "Hard" });
   });
 });
 
-describe("keyboard-only route (08 §10)", () => {
-  it("walks Start to Begin run and produces the chosen RunSetup", async () => {
+describe("Collection (08 §4.2, UI v2 §5.3)", () => {
+  it("is read-only: no primary or launch control, a progress line, and the Bestiary on the Later shelf", async () => {
+    const r = rig();
+    await toCamp(r);
+    r.store.getState().setScreen("collection");
+    const collection = r.screen().find((el) => el.type === CreatureCollection);
+    const els = expand(
+      <CreatureCollectionView
+        cards={collection?.props["cards"] as never}
+        viewedId="thornback"
+        onView={vi.fn()}
+      />,
+    );
+    const byId = (id: string): El => els.find((el) => el.props["data-testid"] === id) as El;
+    expect(textOf(byId("collection-progress"))).toBe("2 / 3 creatures");
+    expect(els.some((el) => el.props["data-testid"] === "begin-run")).toBe(false);
+    expect(els.some((el) => el.props["data-variant"] === "primary")).toBe(false);
+    const bestiary = byId("later-bestiary");
+    expect(textOf(bestiary)).toBe("Bestiary — not in this phase");
+    expect(bestiary.props["disabled"]).toBe(true);
+    expect(Object.keys(bestiary.props).filter((key) => /^on[A-Z]/.test(key))).toEqual([]);
+    expect(byId("creature-detail").props["data-creature"]).toBe("thornback");
+  });
+});
+
+describe("hub keys (UI v2 §6, 08 §2.2)", () => {
+  const ctx = { creatureIds: IDS, inField: false };
+
+  it("Q and E cycle the tabs; Esc returns a non-Camp tab to Camp and is inert on Camp, Start and the run", async () => {
+    const r = rig();
+    expect(handleShellKey("Escape", r.store, ctx)).toBe(false);
+    expect(handleShellKey("e", r.store, ctx)).toBe(false);
+    expect(r.store.getState().screen).toBe("start");
+    await toCamp(r);
+    expect(handleShellKey("Escape", r.store, ctx)).toBe(false);
+    expect(handleShellKey("e", r.store, ctx)).toBe(true);
+    expect(r.store.getState().screen).toBe("collection");
+    expect(handleShellKey("E", r.store, ctx)).toBe(true);
+    expect(r.store.getState().screen).toBe("laboratory");
+    expect(handleShellKey("q", r.store, ctx)).toBe(true);
+    expect(r.store.getState().screen).toBe("collection");
+    expect(handleShellKey("Escape", r.store, ctx)).toBe(true);
+    expect(r.store.getState().screen).toBe("camp");
+    r.store.getState().beginRun();
+    expect(handleShellKey("Escape", r.store, ctx)).toBe(false);
+    expect(handleShellKey("e", r.store, ctx)).toBe(false);
+    expect(r.store.getState().screen).toBe("run");
+  });
+
+  it("←/→ switch Camp's creature, wrapping, except inside a field or on another tab", async () => {
+    const r = rig();
+    await toCamp(r);
+    expect(handleShellKey("ArrowRight", r.store, ctx)).toBe(true);
+    expect(r.store.getState().selectedCreatureId).toBe(IDS[1]);
+    expect(handleShellKey("ArrowLeft", r.store, ctx)).toBe(true);
+    expect(handleShellKey("ArrowLeft", r.store, ctx)).toBe(true);
+    expect(r.store.getState().selectedCreatureId).toBe(IDS[IDS.length - 1]);
+    expect(handleShellKey("ArrowRight", r.store, { ...ctx, inField: true })).toBe(false);
+    expect(r.store.getState().selectedCreatureId).toBe(IDS[IDS.length - 1]);
+    r.store.getState().setScreen("collection");
+    expect(handleShellKey("ArrowRight", r.store, ctx)).toBe(false);
+    expect(handleShellKey("Enter", r.store, ctx)).toBe(false);
+  });
+});
+
+describe("keyboard-only route (08 §10, UI v2 §5.0)", () => {
+  it("reaches the first run in two activations: Play, then Begin run", async () => {
     const r = rig();
     activate(r.byId("start-play"));
     const gate = r.screen().find((el) => el.type === BootGate);
     await (gate?.props["load"] as () => Promise<void>)();
-    activate(r.byId("menu-play"));
+    activate(r.byId("begin-run"));
+    expect(r.onBeginRun).toHaveBeenCalledWith({
+      mode: "classic",
+      creatureId: "emberling",
+      difficulty: "Normal",
+    });
+    expect(r.store.getState().screen).toBe("run");
+    expect(r.screen()).toEqual([]);
+  });
+
+  it("produces the setup the choices name", async () => {
+    const r = rig();
+    await toCamp(r);
     activate(r.byId("roster-aquafin-radio"));
-    activate(r.byId("select"));
     activate(r.byId("mode-survival"));
     activate(r.byId("difficulty-Hard"));
     activate(r.byId("begin-run"));
@@ -400,174 +453,59 @@ describe("keyboard-only route (08 §10)", () => {
       creatureId: "aquafin",
       difficulty: "Hard",
     });
-    expect(r.store.getState().screen).toBe("run");
-    expect(r.screen()).toEqual([]);
-  });
-
-  it("produces a different setup for a different route (the setup follows the choices)", async () => {
-    const r = rig();
-    await bootTo(r, "characterSelect");
-    activate(r.byId("select"));
-    activate(r.byId("mode-classic"));
-    activate(r.byId("begin-run"));
-    expect(r.onBeginRun).toHaveBeenCalledWith({
-      mode: "classic",
-      creatureId: "emberling",
-      difficulty: "Normal",
-    });
   });
 });
 
 describe("navigation graph (08 §2.2, §2.3)", () => {
-  /** The control that takes each edge, by the screen it is on. */
-  const CONTROL: Readonly<Record<string, string>> = {
-    "start>boot": "start-play",
-    "mainMenu>characterSelect": "menu-play",
-    "mainMenu>settings": "menu-settings",
-    "mainMenu>collection": "menu-collection",
-    "mainMenu>laboratory": "menu-laboratory",
-    "mainMenu>statistics": "menu-statistics",
-    "characterSelect>modeRegionSelect": "select",
-    "modeRegionSelect>run": "begin-run",
-    "boot>start": "boot-back",
-    "characterSelect>mainMenu": "select-back",
-    "modeRegionSelect>characterSelect": "mode-back",
-    "settings>mainMenu": "settings-back",
-    "collection>mainMenu": "collection-back",
-    "laboratory>mainMenu": "lab-back",
-    "statistics>mainMenu": "statistics-back",
-  };
-
   async function arrive(r: Rig, screen: ShellScreen): Promise<void> {
     if (screen === "start") return;
     if (screen === "boot") return r.store.getState().play();
-    if (screen === "modeRegionSelect") {
-      await bootTo(r, "modeRegionSelect");
-      return r.store.getState().chooseMode("classic");
-    }
+    await toCamp(r);
     if (screen === "run") {
-      await arrive(r, "modeRegionSelect");
       r.store.getState().beginRun();
       return;
     }
-    await bootTo(r, screen);
+    r.store.getState().setScreen(screen);
   }
 
-  function settingsBack(r: Rig): void {
-    const screen = r.screen().find((el) => el.type === SettingsScreen);
-    (screen?.props["onBack"] as () => void)();
-  }
-
-  function laboratoryBack(r: Rig): void {
-    const screen = r.screen().find((el) => el.type === UpgradeLaboratory);
-    (screen?.props["onBack"] as () => void)();
-  }
-
-  it("takes every edge by its control, forward and back", async () => {
+  it("takes every edge by its control or key", async () => {
     for (const edge of SCREEN_EDGES) {
       const r = rig();
       await arrive(r, edge.from);
       expect(r.store.getState().screen).toBe(edge.from);
       const key = `${edge.from}>${edge.to}`;
-      if (edge.from === "boot" && edge.to === "mainMenu") {
+      if (edge.from === "start") activate(r.byId("start-play"));
+      else if (edge.from === "boot") {
         const gate = r.screen().find((el) => el.type === BootGate);
-        await (gate?.props["load"] as () => Promise<void>)();
-      } else if (edge.from === "run") {
-        r.store.getState().returnToMainMenu(OWNED);
-      } else if (edge.from === "settings") {
-        settingsBack(r);
-      } else if (edge.from === "laboratory") {
-        laboratoryBack(r);
-      } else if (edge.from === "boot") {
-        const gate = r.screen().find((el) => el.type === BootGate);
-        (gate?.props["onBack"] as () => void)();
-      } else {
-        const id = CONTROL[key];
-        expect(id, `no control mapped for ${key}`).toBeDefined();
-        activate(r.byId(id as string));
-      }
+        if (edge.to === "camp") await (gate?.props["load"] as () => Promise<void>)();
+        else (gate?.props["onBack"] as () => void)();
+      } else if (edge.from === "run") r.store.getState().returnToMainMenu(OWNED);
+      else if (edge.trigger === "Begin run") activate(r.byId("begin-run"));
+      else if (edge.trigger === "tab") activate(r.byId(`tab-${edge.to}`));
+      else if (edge.trigger === "Esc") {
+        expect(handleShellKey("Escape", r.store)).toBe(true);
+      } else throw new Error(`no driver for ${key}`);
       expect(r.store.getState().screen, key).toBe(edge.to);
     }
   });
 
-  it("reaches the stated node with Esc from every Back edge, and Esc is inert on the roots", async () => {
-    for (const edge of SCREEN_EDGES.filter((candidate) => candidate.trigger === "Back")) {
-      const r = rig();
-      await arrive(r, edge.from);
-      expect(handleShellKey("Escape", r.store)).toBe(true);
-      expect(r.store.getState().screen).toBe(edge.to);
-    }
-    for (const root of ["start", "mainMenu", "run"] as const) {
-      const r = rig();
-      await arrive(r, root);
-      expect(handleShellKey("Escape", r.store)).toBe(false);
-      expect(r.store.getState().screen).toBe(root);
-    }
-    expect(handleShellKey("Enter", rig().store)).toBe(false);
-  });
-
-  it("gives every node an exit that is live on the rendered screen", async () => {
-    const exits = screensWithExit();
-    const screens: ShellScreen[] = [
-      "start",
-      "mainMenu",
-      "characterSelect",
-      "modeRegionSelect",
-      "statistics",
-      "collection",
-    ];
-    for (const screen of screens) {
-      expect(exits.has(screen)).toBe(true);
-      const r = rig();
-      await arrive(r, screen);
-      if (screen === "modeRegionSelect") r.store.getState().chooseMode("classic");
-      const live = r
-        .screen()
-        .filter(
-          (el) =>
-            el.type === "button" &&
-            el.props["disabled"] !== true &&
-            typeof el.props["onClick"] === "function",
-        );
-      const before = r.store.getState().screen;
-      expect(live.length, `${screen} has no live control`).toBeGreaterThan(0);
-      {
-        // At least one live control leaves the node.
-        let left = false;
-        for (const button of live) {
-          const probe = rig();
-          await arrive(probe, screen);
-          if (screen === "modeRegionSelect") probe.store.getState().chooseMode("classic");
-          const target = probe
-            .screen()
-            .find((el) => el.props["data-testid"] === button.props["data-testid"]);
-          if (target !== undefined) activate(target);
-          if (probe.store.getState().screen !== before) left = true;
-        }
-        expect(left, `${screen} cannot be left`).toBe(true);
+  it("has a tab edge between every ordered pair of tabs and an Esc edge to Camp from every other tab", () => {
+    for (const from of HUB_TABS) {
+      for (const to of HUB_TABS) {
+        if (from === to) continue;
+        expect(
+          SCREEN_EDGES.some((e) => e.from === from && e.to === to && e.trigger === "tab"),
+        ).toBe(true);
       }
+      expect(SCREEN_EDGES.some((e) => e.from === from && e.trigger === "Esc")).toBe(
+        from !== "camp",
+      );
     }
-    expect(exits.has("boot")).toBe(true);
-    expect(exits.has("settings")).toBe(true);
   });
 
-  it("every meta screen (Collection, Laboratory, Statistics) has a live Back control and an Esc edge to the menu, and no node lacks an exit", async () => {
+  it("gives every node but the app-owned run an exit", () => {
     const exits = screensWithExit();
-    for (const screen of ["collection", "laboratory", "statistics"] as const) {
-      expect(exits.has(screen)).toBe(true);
-      expect(BACK_TARGET[screen]).toBe("mainMenu");
-      const r = rig();
-      await arrive(r, screen);
-      expect(r.store.getState().screen).toBe(screen);
-      expect(handleShellKey("Escape", r.store)).toBe(true);
-      expect(r.store.getState().screen).toBe("mainMenu");
-      // Forward and back through the menu's own control reaches the same node.
-      activate(r.byId(`menu-${screen}`));
-      expect(r.store.getState().screen).toBe(screen);
-    }
-    // Every routed node but the run (app-owned) has an outgoing edge.
-    for (const node of Object.keys(BACK_TARGET) as ShellScreen[]) {
-      if (node === "run") continue;
+    for (const node of ["start", "boot", ...HUB_TABS] as const) {
       expect(exits.has(node), `${node} is a dead end`).toBe(true);
     }
   });

@@ -1,6 +1,6 @@
 /**
- * `ui/hub/hub-view` — the view-models of `CharacterSelect` and `ModeRegionSelect`
- * (`08` §5.1, §5.3). Every figure is a formatting of an authored record or a profile value;
+ * `ui/hub/hub-view` — the view-models of Camp and the Collection
+ * (`08` §4.2, §5.1, §5.3). Every figure is a formatting of an authored record or a profile value;
  * none is a game rule. Locked means "not in `ownedCreatureIds`" (`R-15.7`).
  */
 
