@@ -6,7 +6,7 @@
  */
 
 import { ROUND_EVENT_DEFS } from "@/content/events";
-import { HUD_STRINGS } from "./hud-strings";
+import { useHudStrings } from "./hud-context";
 import { selectEventBannerId, selectRoundIndex, useRunUiSelector } from "../store";
 
 /** The authored copy for an event id, or `undefined` for an id with no record. */
@@ -52,9 +52,10 @@ export function ConnectedEventBanner() {
 
 /** The "Round N" indicator for a round index. */
 export function RoundIndicatorView({ index }: { readonly index: number }) {
+  const strings = useHudStrings();
   return (
     <div className="hz-round" data-testid="hud-round">
-      <span className="hz-label">{HUD_STRINGS.round}</span> {index}
+      <span className="hz-label">{strings.round}</span> {index}
     </div>
   );
 }

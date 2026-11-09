@@ -9,6 +9,7 @@ import { RUN_UI_CSS } from "@/ui/root";
 import { UI_COLOR_TOKENS, buildUiCustomProperties } from "@/ui/root/ui-tokens";
 import { createRunUiStore } from "@/ui/store";
 import { RunUiRoot } from "@/ui/root";
+import type { UiProjection } from "@/core/contracts";
 import { fakeBridge, plain, projection } from "./fixtures";
 
 describe("run UI colour tokens — 09 §10.8", () => {
@@ -34,17 +35,25 @@ describe("run UI colour tokens — 09 §10.8", () => {
 describe("event banner layout — 08 §6.5", () => {
   const banner = projection({
     round: { index: 1, event: { id: "dawn_blessing", remainingS: 24.5, durationS: 25 } },
+    boss: {
+      handle: 1 as unknown as NonNullable<UiProjection["boss"]>["handle"],
+      phase: 1,
+      hp: 50,
+      hpMax: 100,
+    },
   });
 
-  it("renders the banner after the XP panel inside the same top-centre stack", () => {
+  it("renders the banner after the boss bar inside the same top-centre stack (UI v2 §5.4)", () => {
     const store = createRunUiStore({ projection: banner });
     const html = plain(renderToString(<RunUiRoot store={store} bridge={fakeBridge()} />));
     const stack = html.indexOf('class="hz-hud-top-centre"');
-    const xp = html.indexOf('data-testid="hud-xp"');
+    const boss = html.indexOf('data-testid="hud-boss"');
     const bannerAt = html.indexOf('data-testid="event-banner"');
+    const dock = html.indexOf('data-testid="hud-dock"');
     expect(stack).toBeGreaterThanOrEqual(0);
-    expect(xp).toBeGreaterThan(stack);
-    expect(bannerAt).toBeGreaterThan(xp);
+    expect(boss).toBeGreaterThan(stack);
+    expect(bannerAt).toBeGreaterThan(boss);
+    expect(dock).toBeGreaterThan(bannerAt);
   });
 
   it("positions the banner in flow, not absolutely over the XP panel", () => {

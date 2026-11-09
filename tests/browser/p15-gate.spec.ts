@@ -251,13 +251,13 @@ test.describe("[P15] look and the round loop, production build", () => {
     await expect(banner).toBeVisible({ timeout: 20_000 });
     await expect(page.getByTestId("event-banner-name")).toHaveText("Dawn Blessing");
     await expect(page.getByTestId("hud-round")).toContainText("1");
-    // The banner sits under the XP panel and never over it (08 §6.5).
-    const xpBox = (await page.getByTestId("hud-xp").boundingBox())!;
+    // The banner sits at top-centre and never over the dock (08 §6.5, UI v2 §5.4).
+    const dockBox = (await page.getByTestId("hud-dock").boundingBox())!;
     const bannerBox = (await banner.boundingBox())!;
     expect(
-      bannerBox.y,
-      "the banner starts below the XP panel's bottom edge",
-    ).toBeGreaterThanOrEqual(xpBox.y + xpBox.height - 1);
+      bannerBox.y + bannerBox.height,
+      "the banner ends above the dock's top edge",
+    ).toBeLessThanOrEqual(dockBox.y + 1);
     const bannerShot = resolve(ARTIFACTS, "P15-event-banner.png");
     await page.screenshot({ path: bannerShot });
     await assertPng(bannerShot);

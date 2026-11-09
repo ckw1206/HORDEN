@@ -21,6 +21,8 @@ export interface AbilitySlotView {
   readonly abilityId: string;
   /** Display name, or `""` for an empty socket. */
   readonly name: string;
+  /** The two-letter stand-in for the icon (UI v2 §3.3), or `""` for an empty socket. */
+  readonly monogram: string;
   /** The ability's level, or `0` for an empty socket. */
   readonly level: number;
   /** Percentage of the cooldown still to run, `0..100`; `0` when ready. */
@@ -37,6 +39,19 @@ export function abilityName(id: string): string {
     nameById = built;
   }
   return nameById.get(id) ?? id;
+}
+
+/**
+ * The two-letter monogram of a display name (UI v2 §3.3): the initials of its first two
+ * words, or the first two letters of a one-word name, upper-cased.
+ */
+export function monogram(name: string): string {
+  const words = name.trim().split(/[\s_-]+/);
+  const first = words[0] ?? "";
+  const second = words[1];
+  const letters =
+    second !== undefined && second !== "" ? first.charAt(0) + second.charAt(0) : first.slice(0, 2);
+  return letters.toUpperCase();
 }
 
 /** `left / max` as a percentage clamped to `[0, 100]`; `0` when `max` is not positive. */
@@ -66,16 +81,39 @@ export function buildAbilityBarView(
     }
     slots.push(
       row === undefined
-        ? { index, state: "empty", abilityId: "", name: "", level: 0, cooldownPct: 0 }
+        ? { index, state: "empty", abilityId: "", name: "", monogram: "", level: 0, cooldownPct: 0 }
         : {
             index,
             state: "filled",
             abilityId: row.abilityId,
             name: abilityName(row.abilityId),
+            monogram: monogram(abilityName(row.abilityId)),
             level: row.level,
             cooldownPct: cooldownPercent(row.cooldownLeft, row.cooldownMax),
           },
     );
   }
   return slots;
+}
+
+/** The ultimate slot's drawn values (`08` §6.2 H7, `R-5.15`). */
+export interface UltimateView {
+  readonly abilityId: string;
+  readonly name: string;
+  readonly monogram: string;
+  /** Percentage of the cooldown still to run, `0..100`; `0` when ready. */
+  readonly cooldownPct: number;
+  /** The projection's own `ready` flag; the UI never derives it from the cooldown. */
+  readonly ready: boolean;
+}
+
+export function buildUltimateView(ultimate: UiProjection["ultimate"]): UltimateView {
+  const name = abilityName(ultimate.abilityId);
+  return {
+    abilityId: ultimate.abilityId,
+    name,
+    monogram: monogram(name),
+    cooldownPct: ultimate.ready ? 0 : cooldownPercent(ultimate.cooldownLeft, ultimate.cooldownMax),
+    ready: ultimate.ready,
+  };
 }

@@ -4,9 +4,12 @@
  * projection at most once per frame, and calls {@link mountRunUi} once.
  */
 
+import { useSyncExternalStore, type CSSProperties } from "react";
 import { createRoot } from "react-dom/client";
-import { ConnectedHud } from "../hud";
+import type { SettingsModel } from "@/core/contracts";
+import { ConnectedHud, HUD_STRINGS, HudEnvContext, type HudEnv } from "../hud";
 import {
+  CONTROL_BINDINGS,
   ConnectedLevelUp,
   ConnectedPause,
   ConnectedResults,
@@ -18,6 +21,28 @@ import { RunUiProvider, type RunUiStore } from "../store";
 import type { SettingsStore } from "../store/settings-store";
 import type { RunUiBridge } from "@/core/contracts";
 import { RUN_UI_CSS } from "./run-ui-css";
+
+const noSubscription = (): (() => void) => () => undefined;
+
+/** The settings the run UI reads, or `null` when it was mounted without a settings store. */
+function useRunSettings(store: SettingsStore | undefined): SettingsModel | null {
+  const read = (): SettingsModel | null => (store === undefined ? null : store.getState().settings);
+  return useSyncExternalStore(store === undefined ? noSubscription : store.subscribe, read, read);
+}
+
+/** The ultimate's key from the `08` §10.2 binding table (`R-5.15`), for the dock's keycap. */
+function ultimateKeyLabel(): string {
+  for (let i = 0; i < CONTROL_BINDINGS.length; i += 1) {
+    const binding = CONTROL_BINDINGS[i]!;
+    if (binding.id === "ultimate") return binding.keys;
+  }
+  return "";
+}
+
+const HUD_ENV: HudEnv = { strings: HUD_STRINGS, ultimateKey: ultimateKeyLabel() };
+
+/** At this UI scale and above the dock wraps its ability slots (UI v2 §8, `08` §6.5). */
+const DOCK_WRAP_SCALE = 1.3;
 
 /** The whole run UI, reading only the store and sending commands only through the bridge. */
 export function RunUiRoot(props: {
@@ -31,6 +56,8 @@ export function RunUiRoot(props: {
   /** The settings store and port the pause menu's Settings step edits. */
   readonly settings?: { readonly store: SettingsStore; readonly port: SettingsPort };
 }) {
+  const settings = useRunSettings(props.settings?.store);
+  const uiScale = settings?.uiScale ?? 1;
   return (
     <RunUiProvider store={props.store} bridge={props.bridge}>
       <style>{RUN_UI_CSS}</style>
@@ -38,8 +65,12 @@ export function RunUiRoot(props: {
         className="hz-root"
         data-testid="run-ui"
         data-reduce-motion={props.reduceMotion === true ? "true" : "false"}
+        data-ui-wrap={uiScale >= DOCK_WRAP_SCALE ? "true" : "false"}
+        style={{ "--hz-ui-scale": uiScale } as CSSProperties}
       >
-        <ConnectedHud />
+        <HudEnvContext.Provider value={HUD_ENV}>
+          <ConnectedHud />
+        </HudEnvContext.Provider>
         <ConnectedLevelUp
           {...(props.resolveCopy === undefined ? {} : { resolveCopy: props.resolveCopy })}
         />
