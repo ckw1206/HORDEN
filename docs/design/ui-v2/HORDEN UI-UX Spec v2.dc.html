@@ -618,7 +618,7 @@ code{font-size:.88em;background:var(--color-neutral-200);padding:1px 4px}
         <div style="position:absolute;left:50%;bottom:2.6cqw;transform:translateX(-50%);display:flex;gap:1cqw;align-items:center">
           <span style="font-family:Silkscreen;font-size:1cqw;padding:0.8cqw 1.2cqw;background:#ecd9ab;border:0.3cqw solid #2b2140;opacity:.55">NO REROLLS</span>
           <span style="font-family:Silkscreen;font-size:1cqw;padding:0.8cqw 1.2cqw;background:#ecd9ab;border:0.3cqw solid #2b2140;opacity:.55">NO BANISHES</span>
-          <span style="display:flex;gap:0.6cqw;align-items:center;font-family:Silkscreen;font-size:1cqw;padding:0.8cqw 1.2cqw;background:#fff6ee;border:0.3cqw solid #2b2140">SKIP · +◆ ESSENCE <span style="font-size:0.75cqw;padding:0.15cqw 0.4cqw;background:#2b2140;color:#fff6ee">S</span></span>
+          <span style="display:flex;gap:0.6cqw;align-items:center;font-family:Silkscreen;font-size:1cqw;padding:0.8cqw 1.2cqw;background:#fff6ee;border:0.3cqw solid #2b2140">SKIP · +◆ ESSENCE <span style="font-size:0.75cqw;padding:0.15cqw 0.4cqw;background:#2b2140;color:#fff6ee">Esc</span></span>
         </div>
       </div>
     </div>
@@ -627,7 +627,7 @@ code{font-size:.88em;background:var(--color-neutral-200);padding:1px 4px}
       <li>Cards keep the drawn order. The focused card lifts 8px and takes the grass ring, and its hotkey is drawn in the rarity header.</li>
       <li>The <b>F3 compare row</b> (dashed) answers "what changes?": <i>Now → Next</i> for upgrades, free slots for a new ability, and the replaced ability for an evolution.</li>
       <li>Reroll and Banish show disabled with their "No …" label while the budget is 0 (08 §7.3). <code>level-up-overlay.tsx</code> currently hides them; align the code with 08.</li>
-      <li>There is no close and <code>Esc</code> is inert (08 §7.4). Queued levels reopen with no entry animation (08 §7.6).</li>
+      <li>There is no close; <code>Esc</code> skips the offer (08 §7.4). Queued levels reopen with no entry animation (08 §7.6).</li>
     </ol>
   </div>
 
@@ -760,7 +760,7 @@ code{font-size:.88em;background:var(--color-neutral-200);padding:1px 4px}
       <tr><td>Any window</td><td><code>Tab</code>/<code>Shift+Tab</code> focus · <code>Enter</code>/<code>Space</code> activate · <code>Esc</code> back</td><td>Focus is a grass ring with a 2px ink outline, never the browser default</td></tr>
       <tr><td>Hub</td><td><code>Q</code>/<code>E</code> previous/next tab · <code>←</code>/<code>→</code> creature · <code>Enter</code> Begin run</td><td>New; replaces the Back chain</td></tr>
       <tr><td>Run</td><td>The 08 §10.2 map, unchanged · <code>Esc</code> pause</td><td>The dock shows the ultimate keycap from the binding table</td></tr>
-      <tr><td>Level-up</td><td><code>1</code>–<code>3</code> pick · <code>←</code>/<code>→</code> focus · <code>R</code> reroll · <code>B</code> banish · <code>S</code> skip</td><td><code>Esc</code> inert (08 §7.4)</td></tr>
+      <tr><td>Level-up</td><td><code>1</code>–<code>3</code> pick · <code>←</code>/<code>→</code> focus · <code>R</code> reroll · <code>B</code> banish · <code>Esc</code> skip</td><td>No close: <code>Esc</code> resolves the offer (08 §7.4)</td></tr>
       <tr><td>Pause</td><td><code>Esc</code> resume · <code>Tab</code> moves between Build and Run so far</td><td>—</td></tr>
       <tr><td>Results</td><td>Any key advances the reveal · <code>R</code> retry · <code>K</code> keep progress (guest) · <code>Esc</code> Camp</td><td>Advancing never activates an action</td></tr>
     </tbody>

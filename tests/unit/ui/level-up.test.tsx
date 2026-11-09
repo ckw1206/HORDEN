@@ -137,15 +137,17 @@ describe("controls at count 0 versus above 0 (R-9.10, 08 §7.3; AGENTS.md §5)",
     expect(button(html, "level-up-reroll")).toContain("No rerolls");
   });
 
-  it("always renders skip enabled: it has no budget (R-9.10)", () => {
+  it("always renders skip enabled with its Esc keycap: it has no budget (R-9.10, 08 §7.3)", () => {
     for (const p of [levelUpProjection(), levelUpProjection({ rerolls: 3, banishes: 3 })]) {
       const skip = button(rootHtml(p), "level-up-skip");
       expect(skip).not.toBe("");
       expect(skip).not.toMatch(/disabled/);
+      expect(skip).toContain('aria-keyshortcuts="Escape"');
+      expect(skip).toContain('<kbd class="hz-key">Esc</kbd>');
     }
   });
 
-  it("has no close control and Esc stays inert (08 §7.4)", () => {
+  it("has no close control: skip resolves the offer, nothing closes it (08 §7.4)", () => {
     const html = rootHtml(levelUpProjection());
     expect(html).not.toMatch(/aria-label="Close"|level-up-close/);
   });
@@ -342,11 +344,24 @@ describe("keyboard (08 §7.4, §10.6, §10.8)", () => {
     expect(bridge.selectUpgrade).not.toHaveBeenCalled();
   });
 
-  it("S skips whatever the case", () => {
+  it("s/S are unbound — skip has no hotkey, both cases fall through unprevented (08 §7.4)", () => {
     for (const key of ["s", "S"]) {
       const { bridge, ctx } = setup();
-      expect(handleLevelUpKey(keyEvent(key), ctx)).toBe(true);
+      const event = keyEvent(key);
+      expect(handleLevelUpKey(event, ctx)).toBe(false);
+      expect(event.preventDefault).not.toHaveBeenCalled();
+      expect(bridge.skipLevelUp).not.toHaveBeenCalled();
+    }
+  });
+
+  it("Escape skips the offer at any budget (08 §7.3, §7.4)", () => {
+    for (const over of [{}, { rerolls: 2, banishes: 1 }]) {
+      const { bridge, ctx } = setup(over);
+      const event = keyEvent("Escape");
+      expect(handleLevelUpKey(event, ctx)).toBe(true);
+      expect(event.preventDefault).toHaveBeenCalledTimes(1);
       expect(bridge.skipLevelUp).toHaveBeenCalledTimes(1);
+      expect(bridge.selectUpgrade).not.toHaveBeenCalled();
     }
   });
 
@@ -385,7 +400,7 @@ describe("keyboard (08 §7.4, §10.6, §10.8)", () => {
 
   it("drops auto-repeat before anything runs (08 §10.6)", () => {
     const { bridge, ctx, focused } = setup({ rerolls: 1, banishes: 1 });
-    for (const key of ["1", "s", "r", "b", "ArrowRight"]) {
+    for (const key of ["1", "Escape", "r", "b", "ArrowRight"]) {
       const event = keyEvent(key, { repeat: true });
       expect(handleLevelUpKey(event, ctx)).toBe(false);
       expect(event.preventDefault).not.toHaveBeenCalled();
@@ -404,9 +419,9 @@ describe("keyboard (08 §7.4, §10.6, §10.8)", () => {
     }
   });
 
-  it("Esc, Tab and unbound keys are inert and unprevented (08 §7.4, §10.8)", () => {
+  it("Tab, Enter, Space and unbound keys are inert and unprevented (08 §7.4, §10.8)", () => {
     const { bridge, ctx } = setup({ rerolls: 1, banishes: 1 });
-    for (const key of ["Escape", "Tab", "x", "F5", "Enter", " "]) {
+    for (const key of ["Tab", "x", "F5", "Enter", " "]) {
       const event = keyEvent(key);
       expect(handleLevelUpKey(event, ctx)).toBe(false);
       expect(event.preventDefault).not.toHaveBeenCalled();

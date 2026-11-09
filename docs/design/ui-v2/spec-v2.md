@@ -454,7 +454,7 @@ Three C10 cards in a row (from 12cqw, 2cqw apart):
    compare row `Replaces FLAME NOVA`; italic "Description from the def."; tag `SPECIAL`.
 
 Footer (centred, 2.6cqw from the bottom): disabled `NO REROLLS`, disabled `NO BANISHES`, and
-`SKIP · +◆ ESSENCE` with keycap `S`.
+`SKIP · +◆ ESSENCE` with keycap `Esc`.
 
 Notes:
 
@@ -466,7 +466,7 @@ Notes:
    for a new ability, and the replaced ability for an evolution.
 4. Reroll and Banish show disabled with their "No …" label while the budget is 0 (08 §7.3).
    `level-up-overlay.tsx` currently hides them; align the code with 08.
-5. There is no close and `Esc` is inert (08 §7.4). Queued levels reopen with no entry animation
+5. There is no close; `Esc` skips the offer (08 §7.4). Queued levels reopen with no entry animation
    (08 §7.6).
 
 ### 5.6 Pause (N10) with build inspector
@@ -537,7 +537,7 @@ Notes:
 | Any window | `Tab`/`Shift+Tab` focus · `Enter`/`Space` activate · `Esc` back                          | Focus is a grass ring with a 2px ink outline, never the browser default                 |
 | Hub        | `Q`/`E` previous/next tab · `←`/`→` creature · `Enter` Begin run                         | New; replaces the Back chain                                                            |
 | Run        | The 08 §10.2 map, unchanged · `Esc` pause                                                | The dock shows the ultimate keycap from the binding table                               |
-| Level-up   | `1`–`3` pick · `←`/`→` focus · `R` reroll · `B` banish · `S` skip                        | `Esc` inert (08 §7.4)                                                                   |
+| Level-up   | `1`–`3` pick · `←`/`→` focus · `R` reroll · `B` banish · `Esc` skip                      | No close: `Esc` resolves the offer (08 §7.4)                                            |
 | Pause      | `Esc` resume · `Tab` moves between Build and Run so far                                  | —                                                                                       |
 | Results    | Any key advances the reveal · `R` retry · `K` keep progress (guest) · `Esc` Camp         | Advancing never activates an action                                                     |
 

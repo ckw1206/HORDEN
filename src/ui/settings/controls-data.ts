@@ -89,7 +89,7 @@ const BINDINGS: readonly (readonly [
   ["back", "back", { literal: "Esc" }],
   ["card", "card", { literal: "1 2 3" }],
   ["card-focus", "cardFocus", "keysCardFocus"],
-  ["level-up-actions", "levelUpActions", { literal: "R / B / S" }],
+  ["level-up-actions", "levelUpActions", { literal: "R / B / Esc" }],
 ];
 
 /** The Controls copy in `locale`; a missing key falls back to English. */
