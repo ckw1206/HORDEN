@@ -1,0 +1,904 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="_ds/classical-44432b20-1108-412e-8212-fe1f75c35411/styles.css">
+<script src="_ds/classical-44432b20-1108-412e-8212-fe1f75c35411/_ds_bundle.js"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=Pixelify+Sans:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:var(--color-accent-700);text-underline-offset:3px}a:hover{color:var(--color-text)}
+p,li,td{text-wrap:pretty}
+code{font-size:.88em;background:var(--color-neutral-200);padding:1px 4px}
+</style>
+</helmet>
+
+<div style="max-width:1180px;margin:0 auto;padding:56px 28px 120px;display:flex;flex-direction:column;gap:56px">
+
+<header data-screen-label="Cover" style="display:flex;flex-direction:column;gap:var(--space-4)">
+  <span style="font-size:13px;letter-spacing:.16em;text-transform:uppercase;color:var(--color-accent-700)">HORDEN · Interface specification</span>
+  <h1 style="margin:0;font-size:clamp(44px,6vw,76px);font-weight:400;line-height:1">UI/UX Specification, v2</h1>
+  <p style="margin:0;max-width:720px;font-family:var(--font-heading);font-style:italic;font-size:24px;line-height:1.35">A cozy storybook interface for a horde-survivor: components, screens, interaction and the features we think are worth building next.</p>
+  <table class="table" style="max-width:760px;font-size:14px">
+    <tbody>
+      <tr><td style="width:180px;color:var(--color-neutral-700)">Status</td><td>Draft for engineering review · 2026-11-08</td></tr>
+      <tr><td style="color:var(--color-neutral-700)">Supersedes</td><td>The visual, layout and flow layer of <code>docs/design/08-ui-ux.md</code>. Every rule source, number source and honesty constraint in 08 stands unless §10 lists an amendment.</td></tr>
+      <tr><td style="color:var(--color-neutral-700)">Owner layer</td><td>L5 <code>ui</code> (screens, HUD, overlays); L6 <code>app</code> for routing changes in §5.0</td></tr>
+      <tr><td style="color:var(--color-neutral-700)">Reads</td><td><code>src/ui/**</code>, <code>render/models/palette.ts</code>, <code>content/**</code> on <code>dev</code></td></tr>
+    </tbody>
+  </table>
+  <nav style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 32px;max-width:900px;padding-top:var(--space-3);border-top:1px solid var(--color-divider);font-size:15px">
+    <a href="#s1">§1 Review of today's UI</a>
+    <a href="#s2">§2 Principles</a>
+    <a href="#s3">§3 Foundations</a>
+    <a href="#s4">§4 Components</a>
+    <a href="#s5">§5 Screens</a>
+    <a href="#s6">§6 Interaction &amp; input</a>
+    <a href="#s7">§7 Motion &amp; feedback</a>
+    <a href="#s8">§8 Accessibility</a>
+    <a href="#s9">§9 New features</a>
+    <a href="#s10">§10 Amendments to 08</a>
+    <a href="#s11">§11 Engineering handoff</a>
+  </nav>
+</header>
+
+<!-- §1 -->
+<section id="s1" data-screen-label="1 Review" style="display:flex;flex-direction:column;gap:var(--space-4);padding-top:var(--space-6);border-top:1px solid var(--color-divider)">
+  <div style="display:flex;align-items:baseline;gap:16px"><span style="font-family:var(--font-heading);font-size:22px;color:var(--color-accent-700);font-feature-settings:'tnum'">§1</span><h2 style="margin:0;font-size:40px;font-weight:400">Review of today's UI</h2></div>
+  <p style="margin:0;max-width:72ch;text-align:justify;hyphens:auto">The architecture is right and stays: view-models built by pure functions, a 10 Hz projection, commands down and events up, and honest disabled states. What fails is the surface. It reads as a form-based prototype, not a game.</p>
+  <table class="table" style="font-size:14px">
+    <thead><tr><th style="width:56px">#</th><th style="width:220px">Finding</th><th>Evidence</th><th style="width:200px">Addressed in</th></tr></thead>
+    <tbody>
+      <tr><td>R1</td><td>Every screen is a centred button stack</td><td><code>.hz-stack</code> in <code>hub-css.ts</code>: Start, Main Menu and Settings show 3–5 buttons of equal weight with no focal point and no world behind them.</td><td>§2.1, §5.1, §5.2</td></tr>
+      <tr><td>R2</td><td>Five screens before the first enemy</td><td>Start → Boot → Main Menu → Character Select → Mode/Region → Run (08 §2.2).</td><td>§5.0 Camp, F1 Quick Run</td></tr>
+      <tr><td>R3</td><td>"Not in this phase" rows are as loud as live ones</td><td>Eleven disabled surfaces (08 §2.4) at full size next to working controls.</td><td>C16 Later shelf</td></tr>
+      <tr><td>R4</td><td>The HUD tours the screen</td><td>Health bottom-left, XP top-centre, abilities bottom-centre, ultimate bottom-right (08 §6.5).</td><td>§5.4 Dock HUD</td></tr>
+      <tr><td>R5</td><td>Upgrade cards bury the decision</td><td><code>level-up-overlay.tsx</code> stacks name, rarity and description; the level change and the real effect have no emphasis.</td><td>C10, §5.5</td></tr>
+      <tr><td>R6</td><td>Results is one long column</td><td>Outcome, a 9-row ledger, kills by tier and the guest notices share one column; <i>Keep progress?</i> is easy to miss.</td><td>§5.7</td></tr>
+      <tr><td>R7</td><td>No in-run build visibility</td><td>The pause build inspector and run stats ship disabled (08 §8.1, P2 amendment).</td><td>F2</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- §2 -->
+<section id="s2" data-screen-label="2 Principles" style="display:flex;flex-direction:column;gap:var(--space-4);padding-top:var(--space-6);border-top:1px solid var(--color-divider)">
+  <div style="display:flex;align-items:baseline;gap:16px"><span style="font-family:var(--font-heading);font-size:22px;color:var(--color-accent-700)">§2</span><h2 style="margin:0;font-size:40px;font-weight:400">Principles</h2></div>
+  <ol style="margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:var(--space-4) 40px">
+    <li style="display:flex;flex-direction:column;gap:4px;padding-top:var(--space-2);border-top:1px solid var(--color-accent)"><span style="font-family:var(--font-heading);font-size:24px">1 · The world is the menu</span><span style="text-align:justify;hyphens:auto;font-size:15px">Screens are framed windows over a living scene, never blank pages. The hub keeps the meadow in view; overlays dim the run but never hide it entirely.</span></li>
+    <li style="display:flex;flex-direction:column;gap:4px;padding-top:var(--space-2);border-top:1px solid var(--color-accent)"><span style="font-family:var(--font-heading);font-size:24px">2 · One gold button per view</span><span style="text-align:justify;hyphens:auto;font-size:15px">A gold fill marks the single primary action. Everything else is cream, sand or outline. If two things are gold, one is wrong.</span></li>
+    <li style="display:flex;flex-direction:column;gap:4px;padding-top:var(--space-2);border-top:1px solid var(--color-accent)"><span style="font-family:var(--font-heading);font-size:24px">3 · Glance, then read</span><span style="text-align:justify;hyphens:auto;font-size:15px">Everything you need to survive the next second lives in one dock under your eye line. Everything else can wait for the pause.</span></li>
+    <li style="display:flex;flex-direction:column;gap:4px;padding-top:var(--space-2);border-top:1px solid var(--color-accent)"><span style="font-family:var(--font-heading);font-size:24px">4 · Honest, but quiet</span><span style="text-align:justify;hyphens:auto;font-size:15px">Disabled controls keep their exact 08 §2.4 label and stay inert with no handler bound. They are grouped onto one shelf and set smaller, never hidden.</span></li>
+    <li style="display:flex;flex-direction:column;gap:4px;padding-top:var(--space-2);border-top:1px solid var(--color-accent)"><span style="font-family:var(--font-heading);font-size:24px">5 · Never colour alone</span><span style="text-align:justify;hyphens:auto;font-size:15px">Every bar shows its number, every rarity has a word, a glyph and a border, and every state has a text label (08 §12.1).</span></li>
+    <li style="display:flex;flex-direction:column;gap:4px;padding-top:var(--space-2);border-top:1px solid var(--color-accent)"><span style="font-family:var(--font-heading);font-size:24px">6 · Keys on everything</span><span style="text-align:justify;hyphens:auto;font-size:15px">Each actionable control shows its keycap. The whole game can be played from the keyboard without opening a menu with the mouse.</span></li>
+  </ol>
+</section>
+
+<!-- §3 -->
+<section id="s3" data-screen-label="3 Foundations" style="display:flex;flex-direction:column;gap:var(--space-4);padding-top:var(--space-6);border-top:1px solid var(--color-divider)">
+  <div style="display:flex;align-items:baseline;gap:16px"><span style="font-family:var(--font-heading);font-size:22px;color:var(--color-accent-700)">§3</span><h2 style="margin:0;font-size:40px;font-weight:400">Foundations</h2></div>
+  <p style="margin:0;max-width:72ch;text-align:justify;hyphens:auto">The in-game language is a <i>storybook pixel cabin</i>: parchment windows, carved tan title bars, ink outlines, square corners and a hard offset shadow. Every colour is an existing token in <code>render/models/palette.ts</code>. The UI keeps naming palette tokens through <code>ui-tokens.ts</code> and never uses literals. Mixes are <code>color-mix()</code> of tokens.</p>
+
+  <h3 style="margin:var(--space-3) 0 0;font-size:26px;font-weight:400">3.1 Colour roles</h3>
+  <table class="table" style="font-size:14px">
+    <thead><tr><th style="width:70px">Swatch</th><th style="width:170px">UI token → palette</th><th>Role</th><th style="width:260px">Rule</th></tr></thead>
+    <tbody>
+      <tr><td><span style="display:block;width:44px;height:24px;background:#2b2140"></span></td><td><code>--hz-ink</code> → ink</td><td>Outlines, text, keycaps, scrim base</td><td>All outlines 3px at 1× UI scale</td></tr>
+      <tr><td><span style="display:block;width:44px;height:24px;background:#fff6ee;outline:1px solid var(--color-divider)"></span></td><td><code>--hz-cream</code> → flower_white</td><td>Window body, secondary buttons</td><td>Default surface</td></tr>
+      <tr><td><span style="display:block;width:44px;height:24px;background:#ecd9ab"></span></td><td><code>--hz-sand</code> → path_sand <b>new</b></td><td>Wells, slots, inputs, the Later shelf</td><td>Recessed areas only</td></tr>
+      <tr><td><span style="display:block;width:44px;height:24px;background:color-mix(in srgb,#a9783f 55%,#ecd9ab)"></span></td><td><code>--hz-bar</code> = bark 55% + sand <b>new</b></td><td>Window title bars</td><td>Never used for buttons</td></tr>
+      <tr><td><span style="display:block;width:44px;height:24px;background:#ffd45e"></span></td><td><code>--hz-gold</code> → flower_gold</td><td>Primary action, ultimate ready, Legendary</td><td>One primary per view</td></tr>
+      <tr><td><span style="display:block;width:44px;height:24px;background:#ff8fc2"></span></td><td><code>--hz-hp</code> → flower_pink</td><td>Health fill</td><td>Always with a numeric readout</td></tr>
+      <tr><td><span style="display:block;width:44px;height:24px;background:#63c9ff"></span></td><td><code>--hz-shield</code> → aqua_body</td><td>Shield segment</td><td>Sits after HP, divided by a 2px ink rule</td></tr>
+      <tr><td><span style="display:block;width:44px;height:24px;background:#59e0ff"></span></td><td><code>--hz-xp</code> → orb_xp</td><td>XP fill, XP pickups toast</td><td>—</td></tr>
+      <tr><td><span style="display:block;width:44px;height:24px;background:#70cf5c"></span></td><td><code>--hz-go</code> → grass_mid <b>new</b></td><td>Progress, focus ring in game UI, "kept" states</td><td>Focus is a 3px ring plus a 2px ink outline</td></tr>
+      <tr><td><span style="display:block;width:44px;height:24px;background:#6a52c2"></span></td><td><code>--hz-boss</code> → boss_main <b>new</b></td><td>Boss bar fill, phase pips</td><td>—</td></tr>
+      <tr><td><span style="display:block;width:44px;height:24px;background:#ff4a2e"></span></td><td><code>--hz-danger</code> → warning <b>new</b></td><td>Destructive outline, low-HP pulse, off-screen threat</td><td>Never a fill behind text</td></tr>
+    </tbody>
+  </table>
+
+  <h3 style="margin:var(--space-3) 0 0;font-size:26px;font-weight:400">3.2 Type</h3>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:var(--space-4) 40px">
+    <div style="display:flex;flex-direction:column;gap:6px;padding:var(--space-4);border:1px solid var(--color-divider)"><span style="font-family:Silkscreen;font-size:30px;letter-spacing:.06em;color:#2b2140">LEVEL UP 8</span><span style="font-size:14px"><b>Silkscreen</b> covers titles, labels, keycaps and every number. It is always set in uppercase with +0.12em tracking, at 11 / 13 / 16 / 22 / 32 / 56px.</span></div>
+    <div style="display:flex;flex-direction:column;gap:6px;padding:var(--space-4);border:1px solid var(--color-divider)"><span style="font-family:'Pixelify Sans';font-weight:600;font-size:22px;color:#2b2140">Cinder Bolt fires one extra ember.</span><span style="font-size:14px"><b>Pixelify Sans</b> covers names, effect text and body, at 14 / 16 / 20px, weight 500–600. Effect text is never smaller than 16px.</span></div>
+    <div style="display:flex;flex-direction:column;gap:6px;padding:var(--space-4);border:1px solid var(--color-divider)"><span style="font-family:Lora;font-style:italic;font-size:18px;color:#2b2140">A small fire spirit that burns its foes with embers.</span><span style="font-size:14px"><b>Lora italic</b> is for flavour, descriptions and one-line notices only. It never carries a number or an action.</span></div>
+  </div>
+
+  <h3 style="margin:var(--space-3) 0 0;font-size:26px;font-weight:400">3.3 Space, edges, elevation, scale</h3>
+  <table class="table" style="font-size:14px">
+    <tbody>
+      <tr><td style="width:200px">Grid</td><td>A 4px base with steps of 4 · 8 · 12 · 16 · 24 · 32 · 48. The HUD safe margin is 24px at 1× and scales with UI scale (08 §11).</td></tr>
+      <tr><td>Edges</td><td>Square corners everywhere. Outer outline 3px ink. Inner wells have a 2px ink border with an inset shadow of <code>inset 0 3px 0 rgba(ink,.12)</code>.</td></tr>
+      <tr><td>Elevation</td><td>One step only: a hard <code>4px 4px 0 rgba(ink,.25)</code> under windows. Buttons carry an inset bottom lip, <code>inset 0 -4px 0 rgba(ink,.18)</code>, which collapses to 0 when pressed (a 2px drop).</td></tr>
+      <tr><td>Scrim</td><td><code>--hz-scrim</code> (ink 55%) under the Level-up, Pause and Results overlays.</td></tr>
+      <tr><td>Iconography</td><td>Pixel icons on a 16px grid, drawn at 32px and scaled 1×/2× with <code>image-rendering: pixelated</code>. Resolved through each def's <code>iconId</code>. Until art lands, slots show a 2-letter monogram of the name (today's behaviour, made consistent).</td></tr>
+      <tr><td>Minimum viewport</td><td>1280×720 is designed. At 1024×600 the dock compresses: ability names drop and keycaps stay.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- §4 COMPONENTS -->
+<section id="s4" data-screen-label="4 Components" style="display:flex;flex-direction:column;gap:var(--space-4);padding-top:var(--space-6);border-top:1px solid var(--color-divider)">
+  <div style="display:flex;align-items:baseline;gap:16px"><span style="font-family:var(--font-heading);font-size:22px;color:var(--color-accent-700)">§4</span><h2 style="margin:0;font-size:40px;font-weight:400">Components</h2></div>
+  <p style="margin:0;max-width:72ch;text-align:justify;hyphens:auto">There are seventeen components, each shown with its states. C17, the language menu, is specified with <a href="#f9">F9</a>. Names map to <code>hz-*</code> classes (§11). The specimens are drawn at 1× UI scale.</p>
+
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr));gap:32px;font-family:'Pixelify Sans';color:#2b2140">
+
+    <!-- C1 Window -->
+    <figure style="margin:0;display:flex;flex-direction:column;gap:12px">
+      <div style="padding:28px;background:color-mix(in srgb,#70cf5c 45%,#fff1cf);display:flex;justify-content:center">
+        <div style="width:340px;border:3px solid #2b2140;background:#fff6ee;box-shadow:4px 4px 0 rgba(43,33,64,.25)">
+          <div style="display:flex;align-items:center;gap:8px;padding:6px 6px 6px 12px;background:color-mix(in srgb,#a9783f 55%,#ecd9ab);border-bottom:3px solid #2b2140">
+            <span style="font-family:Silkscreen;font-size:13px;letter-spacing:.14em;flex:1">PANTRY OF SKILLS</span>
+            <span style="width:26px;height:26px;border:2px solid #2b2140;background:#fff6ee;display:grid;place-items:center;font-family:Silkscreen;font-size:12px">×</span>
+          </div>
+          <div style="padding:12px;display:flex;flex-direction:column;gap:10px">
+            <span style="font-family:Silkscreen;font-size:10px;letter-spacing:.12em">3 / 8 ABILITIES DISCOVERED</span>
+            <div style="height:10px;border:2px solid #2b2140;background:#ecd9ab"><div style="width:38%;height:100%;background:#70cf5c"></div></div>
+            <div style="padding:10px;border:2px solid #2b2140;background:#ecd9ab;box-shadow:inset 0 3px 0 rgba(43,33,64,.12);font-size:14px">Well · recessed content</div>
+          </div>
+        </div>
+      </div>
+      <figcaption style="font-family:Lora;font-size:14px;color:var(--color-text)"><b style="font-family:var(--font-heading);font-size:20px;font-weight:600">C1 · Window</b>: a title bar (Silkscreen 13, optional close or Back), a cream body with 12px padding, and optional wells. Every screen and overlay is built from windows. Close is shown only where 08 grants an exit. The Level-up window has no close (08 §7.4).</figcaption>
+    </figure>
+
+    <!-- C2 Buttons -->
+    <figure style="margin:0;display:flex;flex-direction:column;gap:12px">
+      <div style="padding:28px;background:#fff1cf;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:center">
+        <span style="display:inline-flex;gap:10px;align-items:center;font-family:Silkscreen;font-size:14px;letter-spacing:.1em;padding:12px 18px;background:#ffd45e;border:3px solid #2b2140;box-shadow:inset 0 -4px 0 rgba(43,33,64,.18)">BEGIN RUN <span style="font-size:10px;padding:2px 6px;background:#2b2140;color:#fff6ee">ENTER</span></span>
+        <span style="font-family:Silkscreen;font-size:14px;letter-spacing:.1em;padding:12px 18px;background:#fff6ee;border:3px solid #2b2140;box-shadow:inset 0 -4px 0 rgba(43,33,64,.12)">SETTINGS</span>
+        <span style="font-family:Silkscreen;font-size:14px;letter-spacing:.1em;padding:12px 18px;background:#fff6ee;border:3px solid #ff4a2e;outline:2px solid #2b2140;outline-offset:-5px">EXIT RUN</span>
+        <span style="font-family:Silkscreen;font-size:14px;letter-spacing:.1em;padding:12px 18px;background:#fff6ee;border:3px solid #2b2140;outline:3px solid #70cf5c;outline-offset:2px">FOCUSED</span>
+        <span style="font-family:Silkscreen;font-size:14px;letter-spacing:.1em;padding:12px 18px;background:#ecd9ab;border:3px solid #2b2140;opacity:.5">NO REROLLS</span>
+      </div>
+      <figcaption style="font-family:Lora;font-size:14px"><b style="font-family:var(--font-heading);font-size:20px;font-weight:600">C2 · Button</b>: primary (gold, one per view), secondary (cream), destructive (warning outline that opens a confirm first) and disabled (50%, sand, and its reason as the label). Hover tints cream 8% toward sand. Pressed removes the lip and drops 2px. Minimum height 44px.</figcaption>
+    </figure>
+
+    <!-- C3/C4 icon button + keycap -->
+    <figure style="margin:0;display:flex;flex-direction:column;gap:12px">
+      <div style="padding:28px;background:#fff1cf;display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:center">
+        <span style="width:44px;height:44px;border:3px solid #2b2140;background:#fff6ee;display:grid;place-items:center;font-family:Silkscreen;font-size:16px;box-shadow:inset 0 -4px 0 rgba(43,33,64,.12)">?</span>
+        <span style="width:44px;height:44px;border:3px solid #2b2140;background:#fff6ee;display:grid;place-items:center;font-family:Silkscreen;font-size:16px;box-shadow:inset 0 -4px 0 rgba(43,33,64,.12)">♪</span>
+        <span style="width:44px;height:44px;border:3px solid #2b2140;background:#fff6ee;display:grid;place-items:center;font-family:Silkscreen;font-size:16px;box-shadow:inset 0 -4px 0 rgba(43,33,64,.12)">⌂</span>
+        <span style="display:flex;gap:6px">
+          <span style="font-family:Silkscreen;font-size:11px;padding:3px 7px;background:#2b2140;color:#fff6ee;box-shadow:0 2px 0 #a9783f">1</span>
+          <span style="font-family:Silkscreen;font-size:11px;padding:3px 7px;background:#2b2140;color:#fff6ee;box-shadow:0 2px 0 #a9783f">R</span>
+          <span style="font-family:Silkscreen;font-size:11px;padding:3px 7px;background:#2b2140;color:#fff6ee;box-shadow:0 2px 0 #a9783f">ESC</span>
+          <span style="font-family:Silkscreen;font-size:11px;padding:3px 7px;background:#2b2140;color:#fff6ee;box-shadow:0 2px 0 #a9783f">SPACE</span>
+        </span>
+      </div>
+      <figcaption style="font-family:Lora;font-size:14px"><b style="font-family:var(--font-heading);font-size:20px;font-weight:600">C3 · Icon button</b> (44×44, needs an <code>aria-label</code>) and <b style="font-family:var(--font-heading);font-size:20px;font-weight:600">C4 · Keycap</b>: an ink chip with a bark lip. A keycap reads from the binding table (08 §10.2), so a rebind changes every keycap.</figcaption>
+    </figure>
+
+    <!-- C5 Slot -->
+    <figure style="margin:0;display:flex;flex-direction:column;gap:12px">
+      <div style="padding:28px;background:#fff1cf;display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end;justify-content:center">
+        <div style="display:flex;flex-direction:column;align-items:center;gap:4px"><div style="position:relative;width:56px;height:56px;border:3px solid #2b2140;background:#ecd9ab;display:grid;place-items:center;font-family:Silkscreen;font-size:16px">CB<span style="position:absolute;right:-3px;bottom:-3px;font-size:10px;padding:1px 4px;background:#2b2140;color:#fff6ee">3</span></div><span style="font-family:Silkscreen;font-size:9px;letter-spacing:.1em">READY</span></div>
+        <div style="display:flex;flex-direction:column;align-items:center;gap:4px"><div style="position:relative;width:56px;height:56px;border:3px solid #2b2140;background:conic-gradient(rgba(43,33,64,.55) 0 62%,#ecd9ab 62% 100%);display:grid;place-items:center;font-family:Silkscreen;font-size:16px;color:#fff6ee">FN<span style="position:absolute;right:-3px;bottom:-3px;font-size:10px;padding:1px 4px;background:#2b2140;color:#fff6ee">1</span></div><span style="font-family:Silkscreen;font-size:9px;letter-spacing:.1em">COOLDOWN</span></div>
+        <div style="display:flex;flex-direction:column;align-items:center;gap:4px"><div style="width:72px;height:72px;border:3px solid #2b2140;outline:3px solid #ffd45e;background:#ffd45e;display:grid;place-items:center;font-family:Silkscreen;font-size:18px">PC</div><span style="font-family:Silkscreen;font-size:9px;letter-spacing:.1em">ULT READY</span></div>
+        <div style="display:flex;flex-direction:column;align-items:center;gap:4px"><div style="width:56px;height:56px;border:3px dashed color-mix(in srgb,#2b2140 45%,#ecd9ab);background:#ecd9ab"></div><span style="font-family:Silkscreen;font-size:9px;letter-spacing:.1em">EMPTY</span></div>
+        <div style="display:flex;flex-direction:column;align-items:center;gap:4px"><div style="width:56px;height:56px;border:3px solid #70cf5c;outline:2px solid #2b2140;background:#ecd9ab;display:grid;place-items:center;font-family:Silkscreen;font-size:16px">TL</div><span style="font-family:Silkscreen;font-size:9px;letter-spacing:.1em">FOCUSED</span></div>
+      </div>
+      <figcaption style="font-family:Lora;font-size:14px"><b style="font-family:var(--font-heading);font-size:20px;font-weight:600">C5 · Slot</b>: holds abilities, the ultimate, upgrades and creatures. The level badge sits bottom-right. Cooldown is an ink conic sweep of <code>cooldownLeft / cooldownMax</code> (08 §6.2 H6). Ultimate ready adds a gold ring and fill (H7). An empty slot is a dashed socket and never a fake ability.</figcaption>
+    </figure>
+
+    <!-- C6 Bars -->
+    <figure style="margin:0;display:flex;flex-direction:column;gap:12px">
+      <div style="padding:24px 28px;background:#fff1cf;display:flex;flex-direction:column;gap:14px">
+        <div style="display:flex;flex-direction:column;gap:4px"><div style="display:flex;justify-content:space-between;font-family:Silkscreen;font-size:11px;letter-spacing:.1em"><span>HEALTH</span><span>84 / 120 · +18</span></div><div style="height:18px;border:3px solid #2b2140;background:#ecd9ab;display:flex"><span style="width:62%;background:#ff8fc2"></span><span style="width:13%;background:#63c9ff;border-left:2px solid #2b2140"></span></div></div>
+        <div style="display:flex;flex-direction:column;gap:4px"><div style="display:flex;justify-content:space-between;font-family:Silkscreen;font-size:11px;letter-spacing:.1em"><span>LV 8</span><span>340 / 520 XP</span></div><div style="height:10px;border:2px solid #2b2140;background:#ecd9ab"><div style="width:65%;height:100%;background:#59e0ff"></div></div></div>
+        <div style="display:flex;flex-direction:column;gap:4px"><div style="display:flex;justify-content:space-between;align-items:center;font-family:Silkscreen;font-size:11px;letter-spacing:.1em"><span>ROOTBEAST</span><span style="display:flex;gap:6px;align-items:center">PHASE 2 / 3 <span style="width:10px;height:10px;background:#6a52c2;border:2px solid #2b2140"></span><span style="width:10px;height:10px;background:#6a52c2;border:2px solid #2b2140"></span><span style="width:10px;height:10px;background:#fff6ee;border:2px solid #2b2140"></span><span style="padding:1px 5px;border:2px solid #ff4a2e;background:#fff6ee">ENRAGED</span></span></div><div style="height:16px;border:3px solid #2b2140;background:#ecd9ab"><div style="width:48%;height:100%;background:#6a52c2"></div></div></div>
+      </div>
+      <figcaption style="font-family:Lora;font-size:14px"><b style="font-family:var(--font-heading);font-size:20px;font-weight:600">C6 · Bar</b>: health with a shield segment (H1), XP that shows full + <i>MAX</i> at the cap (H2), and the boss bar with phase pips and an Enraged marker (H9, H10). Bars draw no threshold notches of their own (08 §6.6). Each bar's number is always rendered as text.</figcaption>
+    </figure>
+
+    <!-- C7 Tags -->
+    <figure style="margin:0;display:flex;flex-direction:column;gap:12px">
+      <div style="padding:28px;background:#fff1cf;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;font-family:Silkscreen;font-size:11px;letter-spacing:.08em">
+        <span style="padding:3px 8px;border:2px solid #2b2140;background:#fff6ee">◇ COMMON</span>
+        <span style="padding:3px 8px;border:3px double #2b2140;background:#fff6ee">◆ RARE</span>
+        <span style="padding:3px 8px;border:3px solid #2b2140;background:#ecd9ab;box-shadow:inset 0 0 0 2px #fff6ee">✦ EPIC</span>
+        <span style="padding:3px 8px;border:3px solid #2b2140;background:#ffd45e">★ LEGENDARY</span>
+        <span style="padding:3px 8px;background:#2b2140;color:#fff6ee">NEW ABILITY</span>
+        <span style="padding:3px 8px;background:#ecd9ab;border:2px solid #2b2140">BURN ×2</span>
+        <span style="padding:3px 8px;background:#fff6ee;border:2px solid #70cf5c">KEPT ✓</span>
+      </div>
+      <figcaption style="font-family:Lora;font-size:14px"><b style="font-family:var(--font-heading);font-size:20px;font-weight:600">C7 · Tag</b>: rarity uses three channels (word, glyph and border, 08 §7.2). There are also category tags, status chips with stack counts (H13) and state tags. Rarity changes the accent and never the layout.</figcaption>
+    </figure>
+
+    <!-- C8/C9 Seg / toggle / slider -->
+    <figure style="margin:0;display:flex;flex-direction:column;gap:12px">
+      <div style="padding:24px 28px;background:#fff1cf;display:flex;flex-direction:column;gap:16px;align-items:flex-start">
+        <div style="display:flex;border:3px solid #2b2140;font-family:Silkscreen;font-size:12px;letter-spacing:.08em"><span style="padding:9px 14px;background:#fff6ee">EASY</span><span style="padding:9px 14px;background:#2b2140;color:#fff6ee;border-left:3px solid #2b2140">NORMAL</span><span style="padding:9px 14px;background:#fff6ee;border-left:3px solid #2b2140">HARD</span></div>
+        <div style="display:flex;gap:12px;align-items:center;font-size:15px"><span style="width:48px;height:24px;border:3px solid #2b2140;background:#70cf5c;display:flex;justify-content:flex-end"><span style="width:18px;height:100%;background:#fff6ee;border-left:3px solid #2b2140"></span></span>Reduce motion <span style="font-family:Silkscreen;font-size:10px">ON</span></div>
+        <div style="display:flex;gap:12px;align-items:center;font-size:15px;width:100%"><span style="width:120px">UI scale</span><span style="flex:1;height:10px;border:2px solid #2b2140;background:#ecd9ab;position:relative"><span style="position:absolute;left:0;top:0;bottom:0;width:55%;background:#59e0ff"></span><span style="position:absolute;left:55%;top:-7px;width:14px;height:20px;margin-left:-7px;background:#fff6ee;border:3px solid #2b2140"></span></span><span style="font-family:Silkscreen;font-size:11px">110%</span></div>
+      </div>
+      <figcaption style="font-family:Lora;font-size:14px"><b style="font-family:var(--font-heading);font-size:20px;font-weight:600">C8 · Segmented</b> (mode, difficulty, arrow keys move between options) and <b style="font-family:var(--font-heading);font-size:20px;font-weight:600">C9 · Toggle and slider</b> (settings). Toggles always show ON/OFF as text. Sliders show their value and step by 5% on ←/→.</figcaption>
+    </figure>
+
+    <!-- C10 Upgrade card -->
+    <figure style="margin:0;display:flex;flex-direction:column;gap:12px">
+      <div style="padding:24px;background:color-mix(in srgb,#2b2140 55%,#70cf5c);display:flex;justify-content:center">
+        <div style="width:240px;border:3px solid #2b2140;outline:3px solid #ffd45e;background:#fff6ee;box-shadow:4px 4px 0 rgba(43,33,64,.35);display:flex;flex-direction:column">
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:6px 8px;background:#ffd45e;border-bottom:3px solid #2b2140;font-family:Silkscreen;font-size:11px;letter-spacing:.08em"><span style="padding:2px 6px;background:#2b2140;color:#fff6ee">1</span><span>★ LEGENDARY</span></div>
+          <div style="padding:12px;display:flex;flex-direction:column;gap:8px">
+            <div style="display:flex;gap:10px;align-items:center"><span style="width:48px;height:48px;border:3px solid #2b2140;background:#ecd9ab;display:grid;place-items:center;font-family:Silkscreen">IM</span><div style="display:flex;flex-direction:column"><span style="font-weight:700;font-size:18px">Inferno Maelstrom</span><span style="font-family:Silkscreen;font-size:10px;letter-spacing:.1em">EVOLVE</span></div></div>
+            <div style="padding:8px;border:2px solid #2b2140;background:#ecd9ab;font-weight:600;font-size:15px">Effect text from the def, verbatim</div>
+            <span style="font-family:Lora;font-style:italic;font-size:13px">Description from UpgradeDef.description</span>
+            <span style="align-self:flex-start;font-family:Silkscreen;font-size:10px;padding:2px 6px;background:#2b2140;color:#fff6ee">SPECIAL</span>
+          </div>
+        </div>
+      </div>
+      <figcaption style="font-family:Lora;font-size:14px"><b style="font-family:var(--font-heading);font-size:20px;font-weight:600">C10 · Upgrade card</b>: the rarity header carries the hotkey. The icon and name sit with a level line (<i>Lv 2 → 3</i>, <i>New</i> or <i>Evolve</i>, 08 §7.1). The effect well is the largest text on the card. Then come the italic description and the category tag. <b>New:</b> an owned ability shows a "+Δ" compare row (F3).</figcaption>
+    </figure>
+
+    <!-- C11 Creature chip -->
+    <figure style="margin:0;display:flex;flex-direction:column;gap:12px">
+      <div style="padding:28px;background:#fff1cf;display:flex;gap:14px;justify-content:center;flex-wrap:wrap">
+        <div style="width:110px;border:3px solid #2b2140;outline:3px solid #70cf5c;background:#ffd45e;display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 6px"><span style="width:56px;height:56px;border:3px solid #2b2140;background:#ff9d63"></span><span style="font-family:Silkscreen;font-size:11px">EMBERLING</span></div>
+        <div style="width:110px;border:3px solid #2b2140;background:#fff6ee;display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 6px"><span style="width:56px;height:56px;border:3px solid #2b2140;background:#63c9ff"></span><span style="font-family:Silkscreen;font-size:11px">AQUAFIN</span></div>
+        <div style="width:110px;border:3px solid #2b2140;background:#ecd9ab;display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 6px"><span style="width:56px;height:56px;border:3px solid #2b2140;background:#b8b2c7;display:grid;place-items:center;font-family:Silkscreen;font-size:14px">🔒︎</span><span style="font-family:Silkscreen;font-size:11px">THORNBACK</span></div>
+      </div>
+      <figcaption style="font-family:Lora;font-size:14px"><b style="font-family:var(--font-heading);font-size:20px;font-weight:600">C11 · Creature chip</b>: a 2D portrait in the creature's palette (08 §3.2, no canvas), with states selected, idle and locked (desaturated, still identifiable, still inspectable, 08 §5.2). Swatches stand in for portrait art.</figcaption>
+    </figure>
+
+    <!-- C12 Stat cell / ledger -->
+    <figure style="margin:0;display:flex;flex-direction:column;gap:12px">
+      <div style="padding:24px 28px;background:#fff1cf;display:grid;grid-template-columns:1fr 1fr;gap:12px">
+        <div style="border:3px solid #2b2140;background:#fff6ee;padding:10px 12px;display:flex;flex-direction:column;gap:2px"><span style="font-family:Silkscreen;font-size:10px;letter-spacing:.12em">BEST SURVIVAL</span><span style="font-family:Silkscreen;font-size:26px">00:18:42</span></div>
+        <div style="border:3px solid #2b2140;background:#fff6ee;padding:10px 12px;display:flex;flex-direction:column;gap:2px"><span style="font-family:Silkscreen;font-size:10px;letter-spacing:.12em">TOTAL KILLS</span><span style="font-family:Silkscreen;font-size:26px">12,904</span></div>
+        <div style="grid-column:1/-1;border:2px solid #2b2140;background:#ecd9ab;font-size:14px">
+          <div style="display:flex;justify-content:space-between;padding:6px 10px;border-bottom:1px dashed rgba(43,33,64,.35)"><span>Kills</span><span style="font-family:Silkscreen">42</span></div>
+          <div style="display:flex;justify-content:space-between;padding:6px 10px;border-bottom:1px dashed rgba(43,33,64,.35)"><span>Bosses</span><span style="font-family:Silkscreen">30</span></div>
+          <div style="display:flex;justify-content:space-between;padding:6px 10px;font-weight:700;background:#fff6ee"><span>Total</span><span style="font-family:Silkscreen">◆ 86</span></div>
+        </div>
+      </div>
+      <figcaption style="font-family:Lora;font-size:14px"><b style="font-family:var(--font-heading);font-size:20px;font-weight:600">C12 · Stat cell and ledger</b>: used by Statistics (the nine fields, 08 §4.4) and the Results Essence ledger (R-15.4 order). Numbers are set in Silkscreen with tabular figures, and a value below zero renders as "—".</figcaption>
+    </figure>
+
+    <!-- C13/C14 Notice, toast, confirm -->
+    <figure style="margin:0;display:flex;flex-direction:column;gap:12px">
+      <div style="padding:24px 28px;background:#fff1cf;display:flex;flex-direction:column;gap:12px;align-items:flex-start">
+        <div style="display:flex;gap:10px;align-items:center;padding:8px 12px;border-left:6px solid #70cf5c;border-top:2px solid #2b2140;border-right:2px solid #2b2140;border-bottom:2px solid #2b2140;background:#fff6ee;font-family:Lora;font-style:italic;font-size:14px">Your character's rank was kept on this device.</div>
+        <div style="display:flex;gap:10px;align-items:center;padding:8px 12px;border:3px solid #2b2140;background:#2b2140;color:#fff6ee;font-family:Silkscreen;font-size:11px;letter-spacing:.1em;box-shadow:4px 4px 0 rgba(43,33,64,.25)">✓ UPGRADE PURCHASED · HARDENED VESSEL 3/5</div>
+        <div style="width:100%;max-width:360px;border:3px solid #2b2140;background:#fff6ee;box-shadow:4px 4px 0 rgba(43,33,64,.25)">
+          <div style="padding:6px 12px;background:color-mix(in srgb,#a9783f 55%,#ecd9ab);border-bottom:3px solid #2b2140;font-family:Silkscreen;font-size:12px;letter-spacing:.14em">EXIT RUN</div>
+          <div style="padding:12px;display:flex;flex-direction:column;gap:12px"><span style="font-size:15px">Abandon this run? Essence earned is kept.</span><div style="display:flex;gap:8px;justify-content:flex-end"><span style="font-family:Silkscreen;font-size:12px;padding:8px 12px;border:3px solid #2b2140;background:#ffd45e">KEEP PLAYING</span><span style="font-family:Silkscreen;font-size:12px;padding:8px 12px;border:3px solid #ff4a2e;background:#fff6ee">ABANDON</span></div></div>
+        </div>
+      </div>
+      <figcaption style="font-family:Lora;font-size:14px"><b style="font-family:var(--font-heading);font-size:20px;font-weight:600">C13 · Notice and toast</b>: a notice is a one-line, non-modal message (08 §7.5 class). A toast auto-dismisses after 2.4s and is announced by <code>role="status"</code>. <b style="font-family:var(--font-heading);font-size:20px;font-weight:600">C14 · Confirm</b>: the safe option is the primary and holds focus by default.</figcaption>
+    </figure>
+
+    <!-- C15 Tooltip -->
+    <figure style="margin:0;display:flex;flex-direction:column;gap:12px">
+      <div style="padding:28px;background:#fff1cf;display:flex;gap:16px;align-items:flex-start;justify-content:center">
+        <div style="position:relative;width:56px;height:56px;border:3px solid #70cf5c;outline:2px solid #2b2140;background:#ecd9ab;display:grid;place-items:center;font-family:Silkscreen;font-size:16px">CB</div>
+        <div style="width:240px;border:3px solid #2b2140;background:#fff6ee;box-shadow:4px 4px 0 rgba(43,33,64,.25);padding:10px;display:flex;flex-direction:column;gap:6px">
+          <div style="display:flex;justify-content:space-between"><span style="font-weight:700;font-size:16px">Cinder Bolt</span><span style="font-family:Silkscreen;font-size:10px;padding:2px 5px;background:#2b2140;color:#fff6ee">LV 3</span></div>
+          <span style="font-size:13px">Current track effect text (04 §6)</span>
+          <span style="font-family:Silkscreen;font-size:10px;letter-spacing:.1em;color:#25786b">NEXT · LV 4</span>
+          <span style="font-size:13px">Next-level effect text, verbatim</span>
+        </div>
+      </div>
+      <figcaption style="font-family:Lora;font-size:14px"><b style="font-family:var(--font-heading);font-size:20px;font-weight:600">C15 · Tooltip</b> <span class="tag tag-accent">new</span>: appears on hover or focus after 300ms, anchored to the side away from the screen edge, and is never needed to understand an action. It is used for HUD slots in pause, Laboratory rows and Collection cards.</figcaption>
+    </figure>
+
+    <!-- C16 Later shelf -->
+    <figure style="margin:0;display:flex;flex-direction:column;gap:12px;grid-column:1/-1">
+      <div style="padding:24px 28px;background:#fff1cf;display:flex;justify-content:center">
+        <div style="width:min(100%,620px);border:2px dashed color-mix(in srgb,#2b2140 50%,#ecd9ab);background:#ecd9ab;padding:10px 12px;display:flex;flex-direction:column;gap:8px">
+          <span style="font-family:Silkscreen;font-size:10px;letter-spacing:.14em">LATER · NOT IN THIS PHASE</span>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;opacity:.6;font-size:13px">
+            <span style="padding:5px 8px;border:2px solid #2b2140;background:#fff6ee">Master volume — not in this phase</span>
+            <span style="padding:5px 8px;border:2px solid #2b2140;background:#fff6ee">Music volume — not in this phase</span>
+            <span style="padding:5px 8px;border:2px solid #2b2140;background:#fff6ee">SFX volume — not in this phase</span>
+            <span style="padding:5px 8px;border:2px solid #2b2140;background:#fff6ee">Graphics quality — not in this phase</span>
+          </div>
+        </div>
+      </div>
+      <figcaption style="font-family:Lora;font-size:14px;max-width:80ch"><b style="font-family:var(--font-heading);font-size:20px;font-weight:600">C16 · Later shelf</b> <span class="tag tag-accent">new</span>: the one home for 08 §2.4 surfaces on a screen. It is a dashed sand well titled <i>Later</i>. Each entry is a <code>&lt;button disabled&gt;</code> with no handler, its full exact label as visible text, at 13px and 60% opacity. The shelf always sits last in focus order. When a service ships, its entry leaves the shelf in the same change that binds the control.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<!-- §5 SCREENS -->
+<section id="s5" data-screen-label="5 Screens" style="display:flex;flex-direction:column;gap:var(--space-6);padding-top:var(--space-6);border-top:1px solid var(--color-divider)">
+  <div style="display:flex;align-items:baseline;gap:16px"><span style="font-family:var(--font-heading);font-size:22px;color:var(--color-accent-700)">§5</span><h2 style="margin:0;font-size:40px;font-weight:400">Screens</h2></div>
+
+  <div style="display:flex;flex-direction:column;gap:var(--space-3)">
+    <h3 style="margin:0;font-size:26px;font-weight:400">5.0 Navigation graph</h3>
+    <p style="margin:0;max-width:72ch;text-align:justify;hyphens:auto">Main Menu, Character Select and Mode/Region merge into one <b>Camp</b> screen. Collection, Laboratory, Statistics and Settings become tabs of the hub's top bar, with no Back chain. Boot keeps its load-gate contract (08 §2.5.3) but renders inside the Start window. From launch to the first enemy now takes <b>2 activations</b> (Play, Begin run), down from 5.</p>
+    <div style="display:flex;flex-direction:column;gap:14px;padding:var(--space-4);border:1px solid var(--color-divider);font-family:Silkscreen;font-size:12px;letter-spacing:.06em;color:#2b2140">
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><span style="width:90px;font-size:10px;opacity:.6">TODAY</span><span style="padding:6px 9px;border:2px solid #2b2140">START</span>→<span style="padding:6px 9px;border:2px solid #2b2140">BOOT</span>→<span style="padding:6px 9px;border:2px solid #2b2140">MAIN MENU</span>→<span style="padding:6px 9px;border:2px solid #2b2140">CHARACTER</span>→<span style="padding:6px 9px;border:2px solid #2b2140">MODE</span>→<span style="padding:6px 9px;border:2px solid #2b2140;background:#ffd45e">RUN</span></div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><span style="width:90px;font-size:10px;color:#25786b">PROPOSED</span><span style="padding:6px 9px;border:2px solid #2b2140">START · BOOT INLINE</span>→<span style="padding:6px 9px;border:3px solid #2b2140;background:#fff6ee">CAMP</span><span style="opacity:.6">⇄ COLLECTION · LAB · STATS · SETTINGS</span>→<span style="padding:6px 9px;border:2px solid #2b2140;background:#ffd45e">RUN</span><span style="opacity:.6">⇄ LEVEL-UP · PAUSE</span>→<span style="padding:6px 9px;border:2px solid #2b2140">RESULTS</span>→<span style="opacity:.6">RETRY ↺ RUN · CAMP</span></div>
+    </div>
+  </div>
+
+  <!-- 5.1 START -->
+  <div data-screen-label="5.1 Start" style="display:flex;flex-direction:column;gap:var(--space-3)">
+    <h3 style="margin:0;font-size:26px;font-weight:400">5.1 Start (N-1) with Boot inline (N0)</h3>
+    <div style="container-type:inline-size;border:1px solid var(--color-divider)">
+      <div style="position:relative;width:100cqw;height:56.25cqw;overflow:hidden;background:color-mix(in srgb,#70cf5c 50%,#fff1cf);font-family:'Pixelify Sans';color:#2b2140">
+        <span style="position:absolute;left:2.4cqw;top:1.6cqw;font-family:Silkscreen;font-size:0.9cqw;letter-spacing:.12em;opacity:.55">LIVE SCENE · MEADOW IDLE CAMERA</span>
+        <div style="position:absolute;right:2.4cqw;top:2.4cqw;display:flex;flex-direction:column;align-items:flex-end;gap:0.6cqw">
+          <span style="display:inline-flex;align-items:center;gap:0.6cqw;padding:0.6cqw 0.9cqw;background:#fff6ee;border:0.3cqw solid #2b2140;outline:0.3cqw solid #70cf5c;outline-offset:0.2cqw;font-family:Silkscreen;font-size:1cqw;letter-spacing:.08em"><span style="width:2.2cqw;height:1.5cqw;flex:none;border:0.2cqw solid #2b2140;background:linear-gradient(#3c3b6e,#3c3b6e) 0 0/42% 54% no-repeat,repeating-linear-gradient(#b22234 0 7.69%,#ffffff 7.69% 15.38%)"></span>EN ▾</span>
+          <div style="width:19cqw;border:0.3cqw solid #2b2140;background:#fff6ee;box-shadow:0.4cqw 0.4cqw 0 rgba(43,33,64,.25)">
+            <div style="padding:0.5cqw 0.9cqw;background:color-mix(in srgb,#a9783f 55%,#ecd9ab);border-bottom:0.3cqw solid #2b2140;font-family:Silkscreen;font-size:0.85cqw;letter-spacing:.14em">LANGUAGE · 語言</div>
+            <div style="padding:0.5cqw;display:flex;flex-direction:column;gap:0.3cqw">
+              <div style="display:flex;align-items:center;gap:0.8cqw;padding:0.7cqw 0.8cqw;background:#ecd9ab;border:0.2cqw solid #2b2140"><span style="width:2.6cqw;height:1.7cqw;flex:none;border:0.2cqw solid #2b2140;background:linear-gradient(#3c3b6e,#3c3b6e) 0 0/42% 54% no-repeat,repeating-linear-gradient(#b22234 0 7.69%,#ffffff 7.69% 15.38%)"></span><span style="flex:1;font-weight:600;font-size:1.25cqw">English</span><span style="font-family:Silkscreen;font-size:1cqw">✓</span></div>
+              <div style="display:flex;align-items:center;gap:0.8cqw;padding:0.7cqw 0.8cqw;border:0.2cqw solid transparent"><span style="width:2.6cqw;height:1.7cqw;flex:none;border:0.2cqw solid #2b2140;background:radial-gradient(circle at 25% 25%,#ffffff 0 0.22cqw,transparent 0.27cqw),linear-gradient(#000095,#000095) 0 0/50% 50% no-repeat,#fe0000"></span><span style="flex:1;font-weight:600;font-size:1.25cqw;font-family:'Cubic 11','Noto Sans TC','Pixelify Sans',sans-serif">繁體中文</span></div>
+            </div>
+          </div>
+        </div>
+        <div style="position:absolute;left:6cqw;top:4.5cqw;display:flex;flex-direction:column;gap:1cqw">
+          <span style="font-family:Silkscreen;font-weight:700;font-size:8.4cqw;line-height:.9;letter-spacing:.04em;text-shadow:0.4cqw 0.4cqw 0 #fff6ee">HORDEN</span>
+          <span style="font-family:Lora;font-style:italic;font-size:1.5cqw;max-width:40cqw">No account needed — runs are kept only if you keep them. Rank is always kept.</span>
+        </div>
+        <div style="position:absolute;left:6cqw;top:20.5cqw;width:36cqw;border:0.3cqw solid #2b2140;background:#fff6ee;box-shadow:0.4cqw 0.4cqw 0 rgba(43,33,64,.25)">
+          <div style="padding:0.7cqw 1.2cqw;background:color-mix(in srgb,#a9783f 55%,#ecd9ab);border-bottom:0.3cqw solid #2b2140;font-family:Silkscreen;font-size:1.2cqw;letter-spacing:.14em">BEGIN</div>
+          <div style="padding:1.4cqw;display:flex;flex-direction:column;gap:1.2cqw">
+            <div style="display:flex;justify-content:center;align-items:center;gap:1cqw;padding:1.3cqw;background:#ffd45e;border:0.3cqw solid #2b2140;box-shadow:inset 0 -0.4cqw 0 rgba(43,33,64,.18);font-family:Silkscreen;font-size:1.7cqw;letter-spacing:.12em">PLAY <span style="font-size:0.9cqw;padding:0.2cqw 0.6cqw;background:#2b2140;color:#fff6ee">ENTER</span></div>
+            <span style="font-family:Lora;font-style:italic;font-size:1.15cqw;line-height:1.4">No account needed — a run is kept only if you choose "Keep progress?" at its end; your character's rank is always kept on this device</span>
+            <div style="border:0.2cqw dashed color-mix(in srgb,#2b2140 50%,#ecd9ab);background:#ecd9ab;padding:0.8cqw;display:flex;flex-direction:column;gap:0.6cqw">
+              <span style="font-family:Silkscreen;font-size:0.8cqw;letter-spacing:.14em">LATER</span>
+              <div style="display:flex;gap:0.6cqw;flex-wrap:wrap;opacity:.6;font-size:1cqw"><span style="padding:0.4cqw 0.7cqw;border:0.2cqw solid #2b2140;background:#fff6ee">Sign in — not in this phase</span><span style="padding:0.4cqw 0.7cqw;border:0.2cqw solid #2b2140;background:#fff6ee">Create account — not in this phase</span></div>
+            </div>
+          </div>
+        </div>
+        <span style="position:absolute;left:50%;transform:translateX(-50%);bottom:1.6cqw;font-family:Silkscreen;font-size:0.9cqw;letter-spacing:.1em;opacity:.7">CONTENT VERSION 0.3.0</span>
+        <div style="position:absolute;right:6cqw;top:30cqw;width:30cqw;display:flex;flex-direction:column;gap:1.4cqw">
+          <div style="border:0.3cqw solid #2b2140;background:#fff6ee;padding:1.2cqw;display:flex;flex-direction:column;gap:0.8cqw;box-shadow:0.4cqw 0.4cqw 0 rgba(43,33,64,.25)"><span style="font-family:Silkscreen;font-size:0.9cqw;letter-spacing:.12em">STATE B · LOADING</span><span style="font-size:1.3cqw">Loading content…</span><div style="height:1.2cqw;border:0.2cqw solid #2b2140;background:#ecd9ab"><div style="width:58%;height:100%;background:#70cf5c"></div></div></div>
+          <div style="border:0.3cqw solid #2b2140;background:#fff6ee;padding:1.2cqw;display:flex;flex-direction:column;gap:0.8cqw;box-shadow:0.4cqw 0.4cqw 0 rgba(43,33,64,.25)"><span style="font-family:Silkscreen;font-size:0.9cqw;letter-spacing:.12em;color:#ff4a2e">STATE C · FAILED</span><span style="font-weight:600;font-size:1.4cqw">The game could not start</span><span style="font-size:1.15cqw">The content did not load.</span><div style="display:flex;gap:0.8cqw"><span style="font-family:Silkscreen;font-size:1.1cqw;padding:0.7cqw 1.1cqw;background:#ffd45e;border:0.3cqw solid #2b2140">RETRY</span><span style="font-family:Silkscreen;font-size:1.1cqw;padding:0.7cqw 1.1cqw;background:#fff6ee;border:0.3cqw solid #2b2140">BACK</span></div></div>
+        </div>
+      </div>
+    </div>
+    <ol style="margin:0;padding-left:1.2em;columns:2 340px;column-gap:40px;font-size:15px;text-align:justify;hyphens:auto">
+      <li>The wordmark and the C2 tagline sit over the live meadow, so the game is visible before the first click.</li>
+      <li>Play is the only gold control. <code>Enter</code> activates it because it has autofocus.</li>
+      <li>The two account entries move onto a C16 shelf with their labels exact and no handler bound (08 §2.4).</li>
+      <li>On Play, the window body swaps to state B in place. A failure shows state C with Retry and Back, which keeps Boot's two exits (08 §2.5.3).</li>
+      <li>The scene is a read-only idle camera that needs no content (F8). Until F8 ships, a flat ground colour is used.</li>
+      <li>The language menu (C17, <a href="#f9">F9</a>) sits top-right and is shown open here. It is available before Boot because it reads only the settings store.</li>
+    </ol>
+  </div>
+
+  <!-- 5.2 CAMP -->
+  <div data-screen-label="5.2 Camp" style="display:flex;flex-direction:column;gap:var(--space-3)">
+    <h3 style="margin:0;font-size:26px;font-weight:400">5.2 Camp: Main Menu + Character Select + Mode (N1–N3 merged)</h3>
+    <div style="container-type:inline-size;border:1px solid var(--color-divider)">
+      <div style="position:relative;width:100cqw;height:56.25cqw;overflow:hidden;background:color-mix(in srgb,#70cf5c 50%,#fff1cf);font-family:'Pixelify Sans';color:#2b2140">
+        <div style="position:absolute;left:0;right:0;top:0;height:5cqw;display:flex;align-items:center;gap:0.6cqw;padding:0 1.6cqw;background:#fff6ee;border-bottom:0.3cqw solid #2b2140">
+          <span style="font-family:Silkscreen;font-weight:700;font-size:1.8cqw;letter-spacing:.06em;margin-right:2cqw">HORDEN</span>
+          <span style="font-family:Silkscreen;font-size:1.05cqw;letter-spacing:.1em;padding:0.8cqw 1.2cqw;background:#ffd45e;border:0.3cqw solid #2b2140">CAMP</span>
+          <span style="font-family:Silkscreen;font-size:1.05cqw;letter-spacing:.1em;padding:0.8cqw 1.2cqw;border:0.3cqw solid transparent">COLLECTION</span>
+          <span style="font-family:Silkscreen;font-size:1.05cqw;letter-spacing:.1em;padding:0.8cqw 1.2cqw;border:0.3cqw solid transparent">LABORATORY</span>
+          <span style="font-family:Silkscreen;font-size:1.05cqw;letter-spacing:.1em;padding:0.8cqw 1.2cqw;border:0.3cqw solid transparent">STATISTICS</span>
+          <span style="font-family:Silkscreen;font-size:1.05cqw;letter-spacing:.1em;padding:0.8cqw 1.2cqw;border:0.3cqw solid transparent">SETTINGS</span>
+          <span style="flex:1"></span>
+          <span style="display:inline-flex;align-items:center;gap:0.6cqw;padding:0.6cqw 0.9cqw;background:#fff6ee;border:0.3cqw solid #2b2140;font-family:Silkscreen;font-size:1cqw;letter-spacing:.08em"><span style="width:2.2cqw;height:1.5cqw;flex:none;border:0.2cqw solid #2b2140;background:linear-gradient(#3c3b6e,#3c3b6e) 0 0/42% 54% no-repeat,repeating-linear-gradient(#b22234 0 7.69%,#ffffff 7.69% 15.38%)"></span>EN ▾</span>
+          <span style="font-family:Silkscreen;font-size:1.2cqw;padding:0.6cqw 1.1cqw;border:0.3cqw solid #2b2140;background:#ecd9ab">◆ 1,240 ESSENCE</span>
+        </div>
+        <div style="position:absolute;left:4cqw;top:8cqw;width:40cqw;height:26cqw;border:0.3cqw dashed #2b2140;background:color-mix(in srgb,#fff6ee 40%,transparent);display:grid;place-items:center;font-family:Silkscreen;font-size:1cqw;letter-spacing:.12em;opacity:.8">CREATURE PORTRAIT · 2D ART</div>
+        <div style="position:absolute;left:4cqw;top:36cqw;display:flex;gap:1.2cqw">
+          <sc-if value="{{ unlocked }}" hint-placeholder-val="{{ true }}">
+            <div style="width:11cqw;border:0.3cqw solid #2b2140;outline:0.3cqw solid #70cf5c;background:#ffd45e;display:flex;flex-direction:column;align-items:center;gap:0.5cqw;padding:0.8cqw"><span style="width:5cqw;height:5cqw;border:0.3cqw solid #2b2140;background:#ff9d63"></span><span style="font-family:Silkscreen;font-size:0.95cqw">EMBERLING</span></div>
+            <div style="width:11cqw;border:0.3cqw solid #2b2140;background:#fff6ee;display:flex;flex-direction:column;align-items:center;gap:0.5cqw;padding:0.8cqw"><span style="width:5cqw;height:5cqw;border:0.3cqw solid #2b2140;background:#63c9ff"></span><span style="font-family:Silkscreen;font-size:0.95cqw">AQUAFIN</span></div>
+            <div style="width:11cqw;border:0.3cqw solid #2b2140;background:#ecd9ab;display:flex;flex-direction:column;align-items:center;gap:0.5cqw;padding:0.8cqw"><span style="width:5cqw;height:5cqw;border:0.3cqw solid #2b2140;background:#b8b2c7"></span><span style="font-family:Silkscreen;font-size:0.95cqw">THORNBACK</span></div>
+          </sc-if>
+          <sc-if value="{{ locked }}" hint-placeholder-val="{{ false }}">
+            <div style="width:11cqw;border:0.3cqw solid #2b2140;background:#fff6ee;display:flex;flex-direction:column;align-items:center;gap:0.5cqw;padding:0.8cqw"><span style="width:5cqw;height:5cqw;border:0.3cqw solid #2b2140;background:#ff9d63"></span><span style="font-family:Silkscreen;font-size:0.95cqw">EMBERLING</span></div>
+            <div style="width:11cqw;border:0.3cqw solid #2b2140;background:#fff6ee;display:flex;flex-direction:column;align-items:center;gap:0.5cqw;padding:0.8cqw"><span style="width:5cqw;height:5cqw;border:0.3cqw solid #2b2140;background:#63c9ff"></span><span style="font-family:Silkscreen;font-size:0.95cqw">AQUAFIN</span></div>
+            <div style="width:11cqw;border:0.3cqw solid #2b2140;outline:0.3cqw solid #70cf5c;background:#ecd9ab;display:flex;flex-direction:column;align-items:center;gap:0.5cqw;padding:0.8cqw"><span style="width:5cqw;height:5cqw;border:0.3cqw solid #2b2140;background:#b8b2c7"></span><span style="font-family:Silkscreen;font-size:0.95cqw">THORNBACK</span></div>
+          </sc-if>
+          <span style="align-self:center;font-family:Silkscreen;font-size:0.9cqw;letter-spacing:.1em;opacity:.7">← → TO SWITCH</span>
+        </div>
+        <div style="position:absolute;right:4cqw;top:8cqw;width:48cqw;border:0.3cqw solid #2b2140;background:#fff6ee;box-shadow:0.4cqw 0.4cqw 0 rgba(43,33,64,.25)">
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:0.7cqw 1.2cqw;background:color-mix(in srgb,#a9783f 55%,#ecd9ab);border-bottom:0.3cqw solid #2b2140;font-family:Silkscreen;font-size:1.2cqw;letter-spacing:.14em">
+            <sc-if value="{{ unlocked }}" hint-placeholder-val="{{ true }}"><span>EMBERLING</span><span style="font-size:0.85cqw;padding:0.3cqw 0.6cqw;background:#fff6ee;border:0.2cqw solid #70cf5c">UNLOCKED ✓</span></sc-if>
+            <sc-if value="{{ locked }}" hint-placeholder-val="{{ false }}"><span>THORNBACK</span><span style="font-size:0.85cqw;padding:0.3cqw 0.6cqw;background:#ecd9ab;border:0.2cqw solid #2b2140">LOCKED</span></sc-if>
+          </div>
+          <div style="padding:1.3cqw;display:flex;flex-direction:column;gap:1cqw">
+            <sc-if value="{{ unlocked }}" hint-placeholder-val="{{ true }}"><span style="font-family:Lora;font-style:italic;font-size:1.2cqw">A small fire spirit that burns its foes with embers and a cataclysmic pyre.</span></sc-if>
+            <sc-if value="{{ locked }}" hint-placeholder-val="{{ false }}"><span style="font-family:Lora;font-style:italic;font-size:1.2cqw">A hardy bramble beast that sweeps its foes aside and summons a verdant maw.</span></sc-if>
+            <div style="display:grid;grid-template-columns:9cqw 1fr 4cqw;gap:0.6cqw 1cqw;align-items:center;font-size:1.1cqw">
+              <span style="font-family:Silkscreen;font-size:0.85cqw;letter-spacing:.1em">MAX HEALTH</span><span style="height:1cqw;border:0.2cqw solid #2b2140;background:#ecd9ab"><span style="display:block;width:55%;height:100%;background:#ff8fc2"></span></span><span style="font-family:Silkscreen;font-size:0.95cqw">—</span>
+              <span style="font-family:Silkscreen;font-size:0.85cqw;letter-spacing:.1em">MOVE SPEED</span><span style="height:1cqw;border:0.2cqw solid #2b2140;background:#ecd9ab"><span style="display:block;width:70%;height:100%;background:#59e0ff"></span></span><span style="font-family:Silkscreen;font-size:0.95cqw">—</span>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.8cqw">
+              <div style="border:0.2cqw solid #2b2140;background:#ecd9ab;padding:0.8cqw;display:flex;gap:0.8cqw;align-items:center"><span style="width:3.6cqw;height:3.6cqw;flex:none;border:0.25cqw solid #2b2140;background:#fff6ee;display:grid;place-items:center;font-family:Silkscreen;font-size:1cqw">CB</span><div style="display:flex;flex-direction:column"><span style="font-family:Silkscreen;font-size:0.75cqw;letter-spacing:.1em">STARTING ABILITY</span><span style="font-weight:600;font-size:1.2cqw">Cinder Bolt</span></div></div>
+              <div style="border:0.2cqw solid #2b2140;background:#ecd9ab;padding:0.8cqw;display:flex;gap:0.8cqw;align-items:center"><span style="width:3.6cqw;height:3.6cqw;flex:none;border:0.25cqw solid #2b2140;background:#ffd45e;display:grid;place-items:center;font-family:Silkscreen;font-size:1cqw">PC</span><div style="display:flex;flex-direction:column"><span style="font-family:Silkscreen;font-size:0.75cqw;letter-spacing:.1em">ULTIMATE</span><span style="font-weight:600;font-size:1.2cqw">Pyre Cataclysm</span></div></div>
+            </div>
+            <span style="font-size:1cqw;opacity:.6;padding:0.5cqw 0.8cqw;border:0.2cqw dashed #2b2140;align-self:flex-start">Passive — not in this phase</span>
+          </div>
+        </div>
+        <div style="position:absolute;left:4cqw;right:4cqw;bottom:2.4cqw;border:0.3cqw solid #2b2140;background:#fff6ee;box-shadow:0.4cqw 0.4cqw 0 rgba(43,33,64,.25);display:flex;align-items:center;gap:2cqw;padding:1.2cqw 1.4cqw">
+          <div style="display:flex;flex-direction:column;gap:0.4cqw"><span style="font-family:Silkscreen;font-size:0.8cqw;letter-spacing:.12em">MODE</span><div style="display:flex;border:0.25cqw solid #2b2140;font-family:Silkscreen;font-size:1cqw"><span style="padding:0.6cqw 1cqw;background:#2b2140;color:#fff6ee">CLASSIC</span><span style="padding:0.6cqw 1cqw">SURVIVAL</span></div></div>
+          <div style="display:flex;flex-direction:column;gap:0.4cqw"><span style="font-family:Silkscreen;font-size:0.8cqw;letter-spacing:.12em">DIFFICULTY</span><div style="display:flex;border:0.25cqw solid #2b2140;font-family:Silkscreen;font-size:1cqw"><span style="padding:0.6cqw 1cqw">EASY</span><span style="padding:0.6cqw 1cqw;background:#2b2140;color:#fff6ee">NORMAL</span><span style="padding:0.6cqw 1cqw">HARD</span></div></div>
+          <div style="flex:1;display:flex;flex-direction:column;gap:0.4cqw;min-width:0"><span style="font-family:Silkscreen;font-size:0.8cqw;letter-spacing:.12em">ROUTE · A CLASSIC RUN VISITS THESE IN ORDER</span><span style="font-size:1.15cqw">The Outer Reaches → The Deeper Grove → Rootheart Sanctum</span></div>
+          <sc-if value="{{ unlocked }}" hint-placeholder-val="{{ true }}"><span style="display:flex;align-items:center;gap:0.8cqw;padding:1.1cqw 1.8cqw;background:#ffd45e;border:0.3cqw solid #2b2140;box-shadow:inset 0 -0.4cqw 0 rgba(43,33,64,.18);font-family:Silkscreen;font-size:1.5cqw;letter-spacing:.1em">BEGIN RUN <span style="font-size:0.8cqw;padding:0.2cqw 0.5cqw;background:#2b2140;color:#fff6ee">ENTER</span></span></sc-if>
+          <sc-if value="{{ locked }}" hint-placeholder-val="{{ false }}"><span style="padding:1.1cqw 1.4cqw;background:#ecd9ab;border:0.3cqw solid #2b2140;opacity:.6;font-family:Silkscreen;font-size:1.05cqw;letter-spacing:.06em">🔒︎ COMPLETE A CLASSIC RUN</span></sc-if>
+        </div>
+      </div>
+    </div>
+    <ol style="margin:0;padding-left:1.2em;columns:2 340px;column-gap:40px;font-size:15px;text-align:justify;hyphens:auto">
+      <li>The top bar replaces the meta row (08 §4.1). The tabs are full-screen hub screens, so switching tabs needs no Back chain, and <code>Q</code>/<code>E</code> cycle through them. The Essence chip is always visible.</li>
+      <li>The roster strip and the details window are 08 §5.1, field for field. A locked creature is still fully inspectable (toggle <i>Locked creature</i> in Tweaks).</li>
+      <li>The launch bar holds Mode, Difficulty and the read-only route (08 §5.3). Survival removes the route text instead of disabling it.</li>
+      <li>Begin run is the only gold control. While locked it is disabled and carries the requirement text from <code>UNLOCK_DEFS</code> as its label (08 §5.4).</li>
+      <li>The last creature, mode and difficulty are remembered in UI settings, so returning players see <code>Enter</code> → run (F1).</li>
+      <li>The language button sits at the right end of the top bar, before the Essence chip, on every hub tab (C17, <a href="#f9">F9</a>).</li>
+      <li>Stat numbers come from <code>CREATURE_DEFS</code>. The em-dashes are placeholders; this spec states no game values.</li>
+    </ol>
+  </div>
+
+  <!-- 5.3 OTHER HUB TABS -->
+  <div data-screen-label="5.3 Hub tabs" style="display:flex;flex-direction:column;gap:var(--space-3)">
+    <h3 style="margin:0;font-size:26px;font-weight:400">5.3 Hub tabs: Laboratory (drawn), Collection, Statistics, Settings</h3>
+    <div style="container-type:inline-size;border:1px solid var(--color-divider)">
+      <div style="position:relative;width:100cqw;height:56.25cqw;overflow:hidden;background:color-mix(in srgb,#70cf5c 50%,#fff1cf);font-family:'Pixelify Sans';color:#2b2140">
+        <div style="position:absolute;left:0;right:0;top:0;height:5cqw;display:flex;align-items:center;gap:0.6cqw;padding:0 1.6cqw;background:#fff6ee;border-bottom:0.3cqw solid #2b2140">
+          <span style="font-family:Silkscreen;font-weight:700;font-size:1.8cqw;letter-spacing:.06em;margin-right:2cqw">HORDEN</span>
+          <span style="font-family:Silkscreen;font-size:1.05cqw;letter-spacing:.1em;padding:0.8cqw 1.2cqw;border:0.3cqw solid transparent">CAMP</span>
+          <span style="font-family:Silkscreen;font-size:1.05cqw;letter-spacing:.1em;padding:0.8cqw 1.2cqw;border:0.3cqw solid transparent">COLLECTION</span>
+          <span style="font-family:Silkscreen;font-size:1.05cqw;letter-spacing:.1em;padding:0.8cqw 1.2cqw;background:#ffd45e;border:0.3cqw solid #2b2140">LABORATORY</span>
+          <span style="font-family:Silkscreen;font-size:1.05cqw;letter-spacing:.1em;padding:0.8cqw 1.2cqw;border:0.3cqw solid transparent">STATISTICS</span>
+          <span style="font-family:Silkscreen;font-size:1.05cqw;letter-spacing:.1em;padding:0.8cqw 1.2cqw;border:0.3cqw solid transparent">SETTINGS</span>
+          <span style="flex:1"></span>
+          <span style="display:inline-flex;align-items:center;gap:0.6cqw;padding:0.6cqw 0.9cqw;background:#fff6ee;border:0.3cqw solid #2b2140;font-family:Silkscreen;font-size:1cqw;letter-spacing:.08em"><span style="width:2.2cqw;height:1.5cqw;flex:none;border:0.2cqw solid #2b2140;background:linear-gradient(#3c3b6e,#3c3b6e) 0 0/42% 54% no-repeat,repeating-linear-gradient(#b22234 0 7.69%,#ffffff 7.69% 15.38%)"></span>EN ▾</span>
+          <span style="font-family:Silkscreen;font-size:1.2cqw;padding:0.6cqw 1.1cqw;border:0.3cqw solid #2b2140;background:#ecd9ab">◆ 1,240 ESSENCE</span>
+        </div>
+        <div style="position:absolute;left:12cqw;right:12cqw;top:8cqw;border:0.3cqw solid #2b2140;background:#fff6ee;box-shadow:0.4cqw 0.4cqw 0 rgba(43,33,64,.25)">
+          <div style="display:flex;justify-content:space-between;padding:0.7cqw 1.2cqw;background:color-mix(in srgb,#a9783f 55%,#ecd9ab);border-bottom:0.3cqw solid #2b2140;font-family:Silkscreen;font-size:1.2cqw;letter-spacing:.14em"><span>UPGRADE LABORATORY</span><span style="font-size:0.9cqw">PERMANENT · HUB ONLY</span></div>
+          <div style="padding:1.2cqw;display:flex;flex-direction:column;gap:0.8cqw">
+            <div style="display:grid;grid-template-columns:4.4cqw 1fr 12cqw 14cqw 13cqw;align-items:center;gap:1.2cqw;padding:0.8cqw;border:0.2cqw solid #2b2140;background:#ecd9ab">
+              <span style="width:4.4cqw;height:4.4cqw;border:0.25cqw solid #2b2140;background:#fff6ee;display:grid;place-items:center;font-family:Silkscreen;font-size:1.1cqw">HV</span>
+              <div style="display:flex;flex-direction:column"><span style="font-weight:600;font-size:1.4cqw">Hardened Vessel</span><span style="font-size:1cqw">Next: +Δ max health</span></div>
+              <div style="display:flex;gap:0.4cqw"><span style="width:1.6cqw;height:1.6cqw;background:#70cf5c;border:0.2cqw solid #2b2140"></span><span style="width:1.6cqw;height:1.6cqw;background:#70cf5c;border:0.2cqw solid #2b2140"></span><span style="width:1.6cqw;height:1.6cqw;background:#fff6ee;border:0.2cqw solid #2b2140"></span><span style="width:1.6cqw;height:1.6cqw;background:#fff6ee;border:0.2cqw solid #2b2140"></span><span style="width:1.6cqw;height:1.6cqw;background:#fff6ee;border:0.2cqw solid #2b2140"></span></div>
+              <span style="font-family:Silkscreen;font-size:1.1cqw">◆ 300</span>
+              <span style="text-align:center;font-family:Silkscreen;font-size:1.05cqw;padding:0.8cqw;background:#ffd45e;border:0.3cqw solid #2b2140">PURCHASE</span>
+            </div>
+            <div style="display:grid;grid-template-columns:4.4cqw 1fr 12cqw 14cqw 13cqw;align-items:center;gap:1.2cqw;padding:0.8cqw;border:0.2cqw solid #2b2140;background:#ecd9ab">
+              <span style="width:4.4cqw;height:4.4cqw;border:0.25cqw solid #2b2140;background:#fff6ee;display:grid;place-items:center;font-family:Silkscreen;font-size:1.1cqw">KS</span>
+              <div style="display:flex;flex-direction:column"><span style="font-weight:600;font-size:1.4cqw">Kindled Strength</span><span style="font-size:1cqw">Max level</span></div>
+              <div style="display:flex;gap:0.4cqw"><span style="width:1.6cqw;height:1.6cqw;background:#70cf5c;border:0.2cqw solid #2b2140"></span><span style="width:1.6cqw;height:1.6cqw;background:#70cf5c;border:0.2cqw solid #2b2140"></span><span style="width:1.6cqw;height:1.6cqw;background:#70cf5c;border:0.2cqw solid #2b2140"></span><span style="width:1.6cqw;height:1.6cqw;background:#70cf5c;border:0.2cqw solid #2b2140"></span><span style="width:1.6cqw;height:1.6cqw;background:#70cf5c;border:0.2cqw solid #2b2140"></span></div>
+              <span style="font-family:Silkscreen;font-size:1.1cqw">—</span>
+              <span style="text-align:center;font-family:Silkscreen;font-size:1cqw;padding:0.8cqw;background:#ecd9ab;border:0.3cqw solid #2b2140;opacity:.55">MAX LEVEL</span>
+            </div>
+            <div style="display:grid;grid-template-columns:4.4cqw 1fr 12cqw 14cqw 13cqw;align-items:center;gap:1.2cqw;padding:0.8cqw;border:0.2cqw solid #2b2140;background:#ecd9ab">
+              <span style="width:4.4cqw;height:4.4cqw;border:0.25cqw solid #2b2140;background:#fff6ee;display:grid;place-items:center;font-family:Silkscreen;font-size:1.1cqw">FS</span>
+              <div style="display:flex;flex-direction:column"><span style="font-weight:600;font-size:1.4cqw">Fleet Step</span><span style="font-size:1cqw">Next: +Δ move speed</span></div>
+              <div style="display:flex;gap:0.4cqw"><span style="width:1.6cqw;height:1.6cqw;background:#70cf5c;border:0.2cqw solid #2b2140"></span><span style="width:1.6cqw;height:1.6cqw;background:#70cf5c;border:0.2cqw solid #2b2140"></span><span style="width:1.6cqw;height:1.6cqw;background:#70cf5c;border:0.2cqw solid #2b2140"></span><span style="width:1.6cqw;height:1.6cqw;background:#fff6ee;border:0.2cqw solid #2b2140"></span><span style="width:1.6cqw;height:1.6cqw;background:#fff6ee;border:0.2cqw solid #2b2140"></span></div>
+              <span style="font-family:Silkscreen;font-size:1.1cqw">◆ 1,600</span>
+              <span style="text-align:center;font-family:Silkscreen;font-size:0.85cqw;padding:0.8cqw 0.4cqw;background:#ecd9ab;border:0.3cqw solid #2b2140;opacity:.55">NEED ◆ 360 MORE</span>
+            </div>
+            <div style="display:grid;grid-template-columns:4.4cqw 1fr 12cqw 14cqw 13cqw;align-items:center;gap:1.2cqw;padding:0.8cqw;border:0.2cqw solid #2b2140;background:#ecd9ab">
+              <span style="width:4.4cqw;height:4.4cqw;border:0.25cqw solid #2b2140;background:#fff6ee;display:grid;place-items:center;font-family:Silkscreen;font-size:1.1cqw">KE</span>
+              <div style="display:flex;flex-direction:column"><span style="font-weight:600;font-size:1.4cqw">Keen Eye <span style="font-family:Silkscreen;font-size:0.8cqw;padding:0.2cqw 0.5cqw;border:0.2cqw solid #ff4a2e;background:#fff6ee">EFFECT CAPPED</span></span><span style="font-size:1cqw">Next: +Δ (clamped) precision</span></div>
+              <div style="display:flex;gap:0.4cqw"><span style="width:1.6cqw;height:1.6cqw;background:#70cf5c;border:0.2cqw solid #2b2140"></span><span style="width:1.6cqw;height:1.6cqw;background:#70cf5c;border:0.2cqw solid #2b2140"></span><span style="width:1.6cqw;height:1.6cqw;background:#70cf5c;border:0.2cqw solid #2b2140"></span><span style="width:1.6cqw;height:1.6cqw;background:#70cf5c;border:0.2cqw solid #2b2140"></span><span style="width:1.6cqw;height:1.6cqw;background:#fff6ee;border:0.2cqw solid #2b2140"></span></div>
+              <span style="font-family:Silkscreen;font-size:1.1cqw">◆ 900</span>
+              <span style="text-align:center;font-family:Silkscreen;font-size:1.05cqw;padding:0.8cqw;background:#fff6ee;border:0.3cqw solid #2b2140">PURCHASE</span>
+            </div>
+            <div style="display:grid;grid-template-columns:4.4cqw 1fr 12cqw 14cqw 13cqw;align-items:center;gap:1.2cqw;padding:0.8cqw;border:0.2cqw solid #2b2140;background:#ecd9ab">
+              <span style="width:4.4cqw;height:4.4cqw;border:0.25cqw solid #2b2140;background:#fff6ee;display:grid;place-items:center;font-family:Silkscreen;font-size:1.1cqw">MT</span>
+              <div style="display:flex;flex-direction:column"><span style="font-weight:600;font-size:1.4cqw">Mending Touch</span><span style="font-size:1cqw">Next: +Δ recovery</span></div>
+              <div style="display:flex;gap:0.4cqw"><span style="width:1.6cqw;height:1.6cqw;background:#fff6ee;border:0.2cqw solid #2b2140"></span><span style="width:1.6cqw;height:1.6cqw;background:#fff6ee;border:0.2cqw solid #2b2140"></span><span style="width:1.6cqw;height:1.6cqw;background:#fff6ee;border:0.2cqw solid #2b2140"></span><span style="width:1.6cqw;height:1.6cqw;background:#fff6ee;border:0.2cqw solid #2b2140"></span><span style="width:1.6cqw;height:1.6cqw;background:#fff6ee;border:0.2cqw solid #2b2140"></span></div>
+              <span style="font-family:Silkscreen;font-size:1.1cqw">◆ 100</span>
+              <span style="text-align:center;font-family:Silkscreen;font-size:1.05cqw;padding:0.8cqw;background:#fff6ee;border:0.3cqw solid #2b2140">PURCHASE</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <table class="table" style="font-size:14px">
+      <thead><tr><th style="width:150px">Tab</th><th>Layout</th><th style="width:240px">Source (unchanged)</th></tr></thead>
+      <tbody>
+        <tr><td>Laboratory</td><td>One row per upgrade: icon, name with next delta, level pips <i>L / max</i>, cost, and action. The first purchasable row holds the gold Purchase; the other Purchase buttons are cream. Refusals render as the button label. A purchase fires a C13 toast and updates the Essence chip.</td><td>08 §4.3, <code>META_UPGRADE_DEFS</code>. Costs shown are illustrative.</td></tr>
+        <tr><td>Collection</td><td>A 3-column grid of C11 chips over a pantry-style progress line, <i>"2 / 3 creatures"</i>. Selecting one opens a details window identical to Camp's, read-only. It never launches a run.</td><td>08 §4.2</td></tr>
+        <tr><td>Statistics</td><td>A 3×3 grid of C12 stat cells holding exactly the nine fields. A fresh profile shows zeros and <code>00:00:00</code>.</td><td>08 §4.4</td></tr>
+        <tr><td>Settings</td><td>Left: section list (Controls, Display, Accessibility). Right: rows of C9 controls. A C16 Later shelf at the bottom holds audio, graphics quality and damage numbers. In-run, the same panel opens as a window over Pause.</td><td>08 §11, §4.5</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- 5.4 HUD -->
+  <div data-screen-label="5.4 HUD" style="display:flex;flex-direction:column;gap:var(--space-3)">
+    <h3 style="margin:0;font-size:26px;font-weight:400">5.4 In-run HUD (N8)</h3>
+    <p style="margin:0;max-width:72ch;text-align:justify;hyphens:auto">The <b>Dock</b> layout gathers H1, H2, H6, H7 and H14 into one bottom-centre window. Tweaks toggles to the 08 §6.5 corner layout for comparison. Data channels are unchanged: everything reads the 10 Hz projection and nothing is per-frame (08 §6.3).</p>
+    <div style="container-type:inline-size;border:1px solid var(--color-divider)">
+      <div style="position:relative;width:100cqw;height:56.25cqw;overflow:hidden;background:color-mix(in srgb,#70cf5c 70%,#ecd9ab);font-family:'Pixelify Sans';color:#2b2140">
+        <span style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-family:Silkscreen;font-size:1cqw;letter-spacing:.14em;opacity:.5">3D RUN SCENE</span>
+        <div style="position:absolute;left:2.4cqw;top:2.4cqw;border:0.3cqw solid #2b2140;background:#fff6ee;padding:0.9cqw 1.2cqw;display:flex;flex-direction:column;gap:0.5cqw;box-shadow:0.4cqw 0.4cqw 0 rgba(43,33,64,.25)">
+          <span style="font-family:Silkscreen;font-size:1.1cqw;letter-spacing:.1em">THE OUTER REACHES</span>
+          <span style="font-size:1.05cqw">Objective string, verbatim</span>
+          <div style="display:flex;gap:0.3cqw;align-items:center"><span style="font-family:Silkscreen;font-size:0.75cqw;margin-right:0.4cqw">WAVE</span><span style="width:2.4cqw;height:0.9cqw;background:#70cf5c;border:0.2cqw solid #2b2140"></span><span style="width:2.4cqw;height:0.9cqw;background:#70cf5c;border:0.2cqw solid #2b2140"></span><span style="width:2.4cqw;height:0.9cqw;background:#ffd45e;border:0.2cqw solid #2b2140"></span><span style="width:2.4cqw;height:0.9cqw;background:#fff6ee;border:0.2cqw solid #2b2140"></span><span style="font-family:Silkscreen;font-size:0.7cqw;padding:0.1cqw 0.4cqw;background:#2b2140;color:#fff6ee">ELITE</span></div>
+        </div>
+        <div style="position:absolute;right:2.4cqw;top:2.4cqw;border:0.3cqw solid #2b2140;background:#fff6ee;padding:0.9cqw 1.2cqw;display:flex;flex-direction:column;align-items:flex-end;gap:0.3cqw;box-shadow:0.4cqw 0.4cqw 0 rgba(43,33,64,.25)">
+          <span style="font-family:Silkscreen;font-size:2cqw">07:42</span>
+          <span style="font-family:Silkscreen;font-size:1cqw">◆ 86 · ROUND 4</span>
+        </div>
+        <div style="position:absolute;left:50%;top:2.4cqw;transform:translateX(-50%);width:42cqw;display:flex;flex-direction:column;gap:0.8cqw;align-items:center">
+          <div style="width:100%;border:0.3cqw solid #2b2140;background:#fff6ee;padding:0.7cqw 1cqw;display:flex;flex-direction:column;gap:0.4cqw;box-shadow:0.4cqw 0.4cqw 0 rgba(43,33,64,.25)">
+            <div style="display:flex;justify-content:space-between;align-items:center;font-family:Silkscreen;font-size:0.95cqw"><span>ROOTBEAST</span><span style="display:flex;gap:0.4cqw;align-items:center">PHASE 2/3 <span style="width:0.9cqw;height:0.9cqw;background:#6a52c2;border:0.2cqw solid #2b2140"></span><span style="width:0.9cqw;height:0.9cqw;background:#6a52c2;border:0.2cqw solid #2b2140"></span><span style="width:0.9cqw;height:0.9cqw;background:#fff6ee;border:0.2cqw solid #2b2140"></span></span></div>
+            <div style="height:1.3cqw;border:0.25cqw solid #2b2140;background:#ecd9ab"><div style="width:48%;height:100%;background:#6a52c2"></div></div>
+          </div>
+          <span style="font-family:Silkscreen;font-size:1.3cqw;letter-spacing:.12em;padding:0.6cqw 1.4cqw;background:#2b2140;color:#fff6ee">DEMON SURGE</span>
+        </div>
+        <span style="position:absolute;right:0;top:24cqw;display:flex;align-items:center;gap:0.4cqw;padding:0.5cqw 0.8cqw;background:#fff6ee;border:0.3cqw solid #ff4a2e;border-right:none;font-family:Silkscreen;font-size:0.85cqw">◀ ELITE · 18M</span>
+
+        <sc-if value="{{ hudDock }}" hint-placeholder-val="{{ true }}">
+          <div style="position:absolute;left:50%;bottom:17.5cqw;transform:translateX(-50%);display:flex;align-items:center;gap:0.8cqw;padding:0.5cqw 1cqw;background:#fff6ee;border:0.3cqw solid #2b2140;font-size:1.05cqw"><span style="width:1.8cqw;height:1.8cqw;border-radius:50%;background:conic-gradient(#70cf5c 0 40%,#ecd9ab 40%);border:0.2cqw solid #2b2140"></span>Hold position to activate</div>
+          <div style="position:absolute;left:50%;bottom:2.4cqw;transform:translateX(-50%);width:62cqw;border:0.3cqw solid #2b2140;background:#fff6ee;box-shadow:0.4cqw 0.4cqw 0 rgba(43,33,64,.25)">
+            <div style="display:flex;align-items:center;gap:0.8cqw;padding:0.4cqw 1cqw;border-bottom:0.25cqw solid #2b2140;background:#ecd9ab"><span style="font-family:Silkscreen;font-size:0.9cqw">LV 8</span><div style="flex:1;height:0.8cqw;border:0.2cqw solid #2b2140;background:#fff6ee"><div style="width:65%;height:100%;background:#59e0ff"></div></div><span style="font-family:Silkscreen;font-size:0.8cqw">340/520</span></div>
+            <div style="display:flex;align-items:center;gap:1.4cqw;padding:0.9cqw 1cqw">
+              <div style="flex:1;display:flex;flex-direction:column;gap:0.4cqw;min-width:0">
+                <div style="display:flex;gap:0.4cqw"><span style="font-family:Silkscreen;font-size:0.75cqw;padding:0.15cqw 0.4cqw;background:#ecd9ab;border:0.15cqw solid #2b2140">BURN ×2</span></div>
+                <div style="display:flex;justify-content:space-between;font-family:Silkscreen;font-size:0.85cqw"><span>HEALTH</span><span>84/120 +18</span></div>
+                <div style="height:1.6cqw;border:0.25cqw solid #2b2140;background:#ecd9ab;display:flex"><span style="width:62%;background:#ff8fc2"></span><span style="width:13%;background:#63c9ff;border-left:0.2cqw solid #2b2140"></span></div>
+                <div style="display:flex;gap:0.4cqw;align-items:center"><span style="font-family:Silkscreen;font-size:0.75cqw">DASH</span><span style="width:1.4cqw;height:0.8cqw;background:#ffd45e;border:0.2cqw solid #2b2140"></span><span style="width:1.4cqw;height:0.8cqw;background:conic-gradient(#ffd45e 0 30%,#ecd9ab 30%);border:0.2cqw solid #2b2140"></span></div>
+              </div>
+              <div style="display:flex;gap:0.6cqw">
+                <div style="position:relative;width:5cqw;height:5cqw;border:0.3cqw solid #2b2140;background:#ecd9ab;display:grid;place-items:center;font-family:Silkscreen;font-size:1.2cqw">CB<span style="position:absolute;right:-0.3cqw;bottom:-0.3cqw;font-size:0.75cqw;padding:0.1cqw 0.35cqw;background:#2b2140;color:#fff6ee">3</span></div>
+                <div style="position:relative;width:5cqw;height:5cqw;border:0.3cqw solid #2b2140;background:conic-gradient(rgba(43,33,64,.55) 0 62%,#ecd9ab 62%);display:grid;place-items:center;font-family:Silkscreen;font-size:1.2cqw;color:#fff6ee">FN<span style="position:absolute;right:-0.3cqw;bottom:-0.3cqw;font-size:0.75cqw;padding:0.1cqw 0.35cqw;background:#2b2140;color:#fff6ee">1</span></div>
+                <div style="width:5cqw;height:5cqw;border:0.3cqw dashed color-mix(in srgb,#2b2140 45%,#ecd9ab);background:#ecd9ab"></div>
+                <div style="width:5cqw;height:5cqw;border:0.3cqw dashed color-mix(in srgb,#2b2140 45%,#ecd9ab);background:#ecd9ab"></div>
+              </div>
+              <div style="display:flex;flex-direction:column;align-items:center;gap:0.3cqw"><div style="width:6.4cqw;height:6.4cqw;border:0.3cqw solid #2b2140;outline:0.3cqw solid #ffd45e;background:#ffd45e;display:grid;place-items:center;font-family:Silkscreen;font-size:1.4cqw">PC</div><span style="font-family:Silkscreen;font-size:0.7cqw;padding:0.1cqw 0.4cqw;background:#2b2140;color:#fff6ee">Q · READY</span></div>
+            </div>
+          </div>
+        </sc-if>
+        <sc-if value="{{ hudCorners }}" hint-placeholder-val="{{ false }}">
+          <div style="position:absolute;left:2.4cqw;bottom:2.4cqw;width:24cqw;border:0.3cqw solid #2b2140;background:#fff6ee;padding:0.9cqw;display:flex;flex-direction:column;gap:0.4cqw"><div style="display:flex;justify-content:space-between;font-family:Silkscreen;font-size:0.85cqw"><span>HEALTH</span><span>84/120 +18</span></div><div style="height:1.6cqw;border:0.25cqw solid #2b2140;background:#ecd9ab;display:flex"><span style="width:62%;background:#ff8fc2"></span><span style="width:13%;background:#63c9ff;border-left:0.2cqw solid #2b2140"></span></div></div>
+          <div style="position:absolute;left:50%;bottom:2.4cqw;transform:translateX(-50%);display:flex;gap:0.6cqw;padding:0.8cqw;border:0.3cqw solid #2b2140;background:#fff6ee">
+            <div style="width:5cqw;height:5cqw;border:0.3cqw solid #2b2140;background:#ecd9ab;display:grid;place-items:center;font-family:Silkscreen;font-size:1.2cqw">CB</div>
+            <div style="width:5cqw;height:5cqw;border:0.3cqw solid #2b2140;background:#ecd9ab;display:grid;place-items:center;font-family:Silkscreen;font-size:1.2cqw">FN</div>
+            <div style="width:5cqw;height:5cqw;border:0.3cqw dashed #2b2140;background:#ecd9ab"></div>
+            <div style="width:5cqw;height:5cqw;border:0.3cqw dashed #2b2140;background:#ecd9ab"></div>
+          </div>
+          <div style="position:absolute;right:2.4cqw;bottom:2.4cqw;width:7cqw;height:7cqw;border:0.3cqw solid #2b2140;background:#ffd45e;display:grid;place-items:center;font-family:Silkscreen;font-size:1.4cqw">PC</div>
+          <div style="position:absolute;left:50%;top:16cqw;transform:translateX(-50%);width:30cqw;border:0.3cqw solid #2b2140;background:#fff6ee;padding:0.5cqw 0.8cqw;display:flex;gap:0.6cqw;align-items:center"><span style="font-family:Silkscreen;font-size:0.9cqw">LV 8</span><div style="flex:1;height:0.8cqw;border:0.2cqw solid #2b2140;background:#ecd9ab"><div style="width:65%;height:100%;background:#59e0ff"></div></div></div>
+        </sc-if>
+      </div>
+    </div>
+    <ol style="margin:0;padding-left:1.2em;columns:2 340px;column-gap:40px;font-size:15px;text-align:justify;hyphens:auto">
+      <li><b>Dock</b> (bottom-centre, 62% width): an XP strip on top, then health with shield, status chips (H13) and dash pips (H14), then four ability slots (H6), then the ultimate (H7) with its keycap.</li>
+      <li>Top-left: region (H4), objective (H5) and wave strip (H11) with the Elite tag. Top-right: timer (H3), run Essence (H8) and round index.</li>
+      <li>Top-centre: the boss bar (H9/H10), visible only while <code>boss</code> is defined, with the round banner beneath it (<code>role="status"</code>).</li>
+      <li>The portal prompt (H12) floats just above the dock, where the eye already is.</li>
+      <li><b>New F6:</b> edge markers for off-screen elites and bosses show the direction and an integer distance from the projection.</li>
+      <li><b>New F7:</b> at ≤25% HP the health bar pulses and a warning-tinted vignette shows. Reduced motion makes both static.</li>
+    </ol>
+  </div>
+
+  <!-- 5.5 LEVEL UP -->
+  <div data-screen-label="5.5 Level-up" style="display:flex;flex-direction:column;gap:var(--space-3)">
+    <h3 style="margin:0;font-size:26px;font-weight:400">5.5 Level-up and round-end choice (N9)</h3>
+    <div style="container-type:inline-size;border:1px solid var(--color-divider)">
+      <div style="position:relative;width:100cqw;height:56.25cqw;overflow:hidden;background:color-mix(in srgb,#2b2140 55%,#70cf5c);font-family:'Pixelify Sans';color:#2b2140">
+        <div style="position:absolute;left:50%;top:3cqw;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:0.4cqw;color:#fff6ee">
+          <span style="font-family:Silkscreen;font-weight:700;font-size:3.6cqw;letter-spacing:.06em;text-shadow:0.3cqw 0.3cqw 0 #2b2140">LEVEL UP 8</span>
+          <span style="font-family:Lora;font-style:italic;font-size:1.4cqw">Choose an upgrade</span>
+        </div>
+        <div style="position:absolute;left:50%;top:12cqw;transform:translateX(-50%);display:flex;gap:2cqw;align-items:stretch">
+          <div style="width:25cqw;border:0.3cqw solid #2b2140;background:#fff6ee;box-shadow:0.5cqw 0.5cqw 0 rgba(43,33,64,.4);display:flex;flex-direction:column">
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:0.6cqw 0.9cqw;background:#fff6ee;border-bottom:0.3cqw solid #2b2140;font-family:Silkscreen;font-size:0.95cqw"><span style="padding:0.2cqw 0.6cqw;background:#2b2140;color:#fff6ee">1</span><span>◇ COMMON</span></div>
+            <div style="padding:1.2cqw;display:flex;flex-direction:column;gap:1cqw;flex:1">
+              <div style="display:flex;gap:1cqw;align-items:center"><span style="width:4.6cqw;height:4.6cqw;flex:none;border:0.3cqw solid #2b2140;background:#ecd9ab;display:grid;place-items:center;font-family:Silkscreen;font-size:1.2cqw">CB</span><div style="display:flex;flex-direction:column"><span style="font-weight:700;font-size:1.6cqw">Cinder Bolt</span><span style="font-family:Silkscreen;font-size:0.85cqw">LV 3 → 4</span></div></div>
+              <div style="padding:0.9cqw;border:0.2cqw solid #2b2140;background:#ecd9ab;font-weight:600;font-size:1.3cqw;line-height:1.3">Track effect text for Lv 4</div>
+              <div style="display:flex;justify-content:space-between;font-size:1cqw;padding:0.4cqw 0.6cqw;border:0.15cqw dashed #2b2140"><span>Now</span><span style="font-family:Silkscreen;font-size:0.9cqw">→ NEXT +Δ</span></div>
+              <span style="font-family:Lora;font-style:italic;font-size:1.05cqw;flex:1">Description from the def.</span>
+              <span style="align-self:flex-start;font-family:Silkscreen;font-size:0.8cqw;padding:0.2cqw 0.5cqw;background:#2b2140;color:#fff6ee">ABILITY UPGRADE</span>
+            </div>
+          </div>
+          <div style="width:25cqw;border:0.3cqw solid #2b2140;outline:0.35cqw solid #70cf5c;outline-offset:0.3cqw;background:#fff6ee;box-shadow:0.5cqw 0.5cqw 0 rgba(43,33,64,.4);display:flex;flex-direction:column;transform:translateY(-0.8cqw)">
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:0.6cqw 0.9cqw;background:#ecd9ab;border-bottom:0.3cqw double #2b2140;font-family:Silkscreen;font-size:0.95cqw"><span style="padding:0.2cqw 0.6cqw;background:#2b2140;color:#fff6ee">2</span><span>◆ RARE</span></div>
+            <div style="padding:1.2cqw;display:flex;flex-direction:column;gap:1cqw;flex:1">
+              <div style="display:flex;gap:1cqw;align-items:center"><span style="width:4.6cqw;height:4.6cqw;flex:none;border:0.3cqw solid #2b2140;background:#ecd9ab;display:grid;place-items:center;font-family:Silkscreen;font-size:1.2cqw">FS</span><div style="display:flex;flex-direction:column"><span style="font-weight:700;font-size:1.6cqw">Frost Shard</span><span style="font-family:Silkscreen;font-size:0.85cqw">NEW</span></div></div>
+              <div style="padding:0.9cqw;border:0.2cqw solid #2b2140;background:#ecd9ab;font-weight:600;font-size:1.3cqw;line-height:1.3">Def effect text, verbatim</div>
+              <div style="display:flex;justify-content:space-between;font-size:1cqw;padding:0.4cqw 0.6cqw;border:0.15cqw dashed #2b2140"><span>Slot</span><span style="font-family:Silkscreen;font-size:0.9cqw">3 OF 4 FREE</span></div>
+              <span style="font-family:Lora;font-style:italic;font-size:1.05cqw;flex:1">Description from the def.</span>
+              <span style="align-self:flex-start;font-family:Silkscreen;font-size:0.8cqw;padding:0.2cqw 0.5cqw;background:#2b2140;color:#fff6ee">NEW ABILITY</span>
+            </div>
+          </div>
+          <div style="width:25cqw;border:0.3cqw solid #2b2140;outline:0.3cqw solid #ffd45e;background:#fff6ee;box-shadow:0.5cqw 0.5cqw 0 rgba(43,33,64,.4);display:flex;flex-direction:column">
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:0.6cqw 0.9cqw;background:#ffd45e;border-bottom:0.3cqw solid #2b2140;font-family:Silkscreen;font-size:0.95cqw"><span style="padding:0.2cqw 0.6cqw;background:#2b2140;color:#fff6ee">3</span><span>★ LEGENDARY</span></div>
+            <div style="padding:1.2cqw;display:flex;flex-direction:column;gap:1cqw;flex:1">
+              <div style="display:flex;gap:1cqw;align-items:center"><span style="width:4.6cqw;height:4.6cqw;flex:none;border:0.3cqw solid #2b2140;background:#ecd9ab;display:grid;place-items:center;font-family:Silkscreen;font-size:1.2cqw">IM</span><div style="display:flex;flex-direction:column"><span style="font-weight:700;font-size:1.6cqw">Inferno Maelstrom</span><span style="font-family:Silkscreen;font-size:0.85cqw">EVOLVE</span></div></div>
+              <div style="padding:0.9cqw;border:0.2cqw solid #2b2140;background:#ecd9ab;font-weight:600;font-size:1.3cqw;line-height:1.3">Evolution output effect</div>
+              <div style="display:flex;justify-content:space-between;font-size:1cqw;padding:0.4cqw 0.6cqw;border:0.15cqw dashed #2b2140"><span>Replaces</span><span style="font-family:Silkscreen;font-size:0.9cqw">FLAME NOVA</span></div>
+              <span style="font-family:Lora;font-style:italic;font-size:1.05cqw;flex:1">Description from the def.</span>
+              <span style="align-self:flex-start;font-family:Silkscreen;font-size:0.8cqw;padding:0.2cqw 0.5cqw;background:#2b2140;color:#fff6ee">SPECIAL</span>
+            </div>
+          </div>
+        </div>
+        <div style="position:absolute;left:50%;bottom:2.6cqw;transform:translateX(-50%);display:flex;gap:1cqw;align-items:center">
+          <span style="font-family:Silkscreen;font-size:1cqw;padding:0.8cqw 1.2cqw;background:#ecd9ab;border:0.3cqw solid #2b2140;opacity:.55">NO REROLLS</span>
+          <span style="font-family:Silkscreen;font-size:1cqw;padding:0.8cqw 1.2cqw;background:#ecd9ab;border:0.3cqw solid #2b2140;opacity:.55">NO BANISHES</span>
+          <span style="display:flex;gap:0.6cqw;align-items:center;font-family:Silkscreen;font-size:1cqw;padding:0.8cqw 1.2cqw;background:#fff6ee;border:0.3cqw solid #2b2140">SKIP · +◆ ESSENCE <span style="font-size:0.75cqw;padding:0.15cqw 0.4cqw;background:#2b2140;color:#fff6ee">S</span></span>
+        </div>
+      </div>
+    </div>
+    <ol style="margin:0;padding-left:1.2em;columns:2 340px;column-gap:40px;font-size:15px;text-align:justify;hyphens:auto">
+      <li>The header reads <i>Level up N</i> with the italic prompt, or <i>Round N cleared — choose a reward</i> with no prompt (08 §7.8).</li>
+      <li>Cards keep the drawn order. The focused card lifts 8px and takes the grass ring, and its hotkey is drawn in the rarity header.</li>
+      <li>The <b>F3 compare row</b> (dashed) answers "what changes?": <i>Now → Next</i> for upgrades, free slots for a new ability, and the replaced ability for an evolution.</li>
+      <li>Reroll and Banish show disabled with their "No …" label while the budget is 0 (08 §7.3). <code>level-up-overlay.tsx</code> currently hides them; align the code with 08.</li>
+      <li>There is no close and <code>Esc</code> is inert (08 §7.4). Queued levels reopen with no entry animation (08 §7.6).</li>
+    </ol>
+  </div>
+
+  <!-- 5.6 PAUSE -->
+  <div data-screen-label="5.6 Pause" style="display:flex;flex-direction:column;gap:var(--space-3)">
+    <h3 style="margin:0;font-size:26px;font-weight:400">5.6 Pause (N10) with build inspector</h3>
+    <div style="container-type:inline-size;border:1px solid var(--color-divider)">
+      <div style="position:relative;width:100cqw;height:56.25cqw;overflow:hidden;background:color-mix(in srgb,#2b2140 55%,#70cf5c);font-family:'Pixelify Sans';color:#2b2140">
+        <div style="position:absolute;left:6cqw;top:6cqw;width:28cqw;border:0.3cqw solid #2b2140;background:#fff6ee;box-shadow:0.4cqw 0.4cqw 0 rgba(43,33,64,.35)">
+          <div style="padding:0.7cqw 1.2cqw;background:color-mix(in srgb,#a9783f 55%,#ecd9ab);border-bottom:0.3cqw solid #2b2140;font-family:Silkscreen;font-size:1.2cqw;letter-spacing:.14em">PAUSED</div>
+          <div style="padding:1.3cqw;display:flex;flex-direction:column;gap:1cqw">
+            <div style="display:grid;grid-template-columns:auto 1fr;gap:0.3cqw 1cqw;font-size:1.05cqw"><span style="font-family:Silkscreen;font-size:0.8cqw">REGION</span><span>The Outer Reaches</span><span style="font-family:Silkscreen;font-size:0.8cqw">TIME</span><span style="font-family:Silkscreen;font-size:0.95cqw">07:42</span><span style="font-family:Silkscreen;font-size:0.8cqw">SEED</span><span style="font-family:Silkscreen;font-size:0.95cqw">#A3F2</span></div>
+            <span style="display:flex;justify-content:space-between;align-items:center;padding:1cqw 1.2cqw;background:#ffd45e;border:0.3cqw solid #2b2140;font-family:Silkscreen;font-size:1.3cqw">RESUME <span style="font-size:0.75cqw;padding:0.15cqw 0.4cqw;background:#2b2140;color:#fff6ee">ESC</span></span>
+            <span style="padding:1cqw 1.2cqw;background:#fff6ee;border:0.3cqw solid #2b2140;font-family:Silkscreen;font-size:1.3cqw">SETTINGS</span>
+            <span style="padding:1cqw 1.2cqw;background:#fff6ee;border:0.3cqw solid #ff4a2e;font-family:Silkscreen;font-size:1.3cqw">EXIT RUN</span>
+          </div>
+        </div>
+        <div style="position:absolute;left:38cqw;right:6cqw;top:6cqw;bottom:6cqw;border:0.3cqw solid #2b2140;background:#fff6ee;box-shadow:0.4cqw 0.4cqw 0 rgba(43,33,64,.35);display:flex;flex-direction:column">
+          <div style="display:flex;gap:0;border-bottom:0.3cqw solid #2b2140;font-family:Silkscreen;font-size:1.1cqw;letter-spacing:.12em"><span style="padding:0.8cqw 1.4cqw;background:#fff6ee;border-right:0.3cqw solid #2b2140">BUILD</span><span style="padding:0.8cqw 1.4cqw;background:color-mix(in srgb,#a9783f 55%,#ecd9ab);border-right:0.3cqw solid #2b2140">RUN SO FAR</span><span style="flex:1;background:color-mix(in srgb,#a9783f 55%,#ecd9ab)"></span></div>
+          <div style="padding:1.4cqw;display:flex;flex-direction:column;gap:1.2cqw">
+            <span style="font-family:Silkscreen;font-size:0.85cqw;letter-spacing:.12em">ACTIVE · 2 / 4</span>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.8cqw">
+              <div style="display:flex;gap:0.8cqw;align-items:center;padding:0.7cqw;border:0.2cqw solid #2b2140;background:#ecd9ab"><span style="width:4cqw;height:4cqw;border:0.25cqw solid #2b2140;background:#fff6ee;display:grid;place-items:center;font-family:Silkscreen;font-size:1cqw">CB</span><div style="display:flex;flex-direction:column"><span style="font-weight:600;font-size:1.25cqw">Cinder Bolt</span><span style="font-family:Silkscreen;font-size:0.8cqw">LV 3 · NEXT LV 4</span></div></div>
+              <div style="display:flex;gap:0.8cqw;align-items:center;padding:0.7cqw;border:0.2cqw solid #2b2140;background:#ecd9ab"><span style="width:4cqw;height:4cqw;border:0.25cqw solid #2b2140;background:#fff6ee;display:grid;place-items:center;font-family:Silkscreen;font-size:1cqw">FN</span><div style="display:flex;flex-direction:column"><span style="font-weight:600;font-size:1.25cqw">Flame Nova</span><span style="font-family:Silkscreen;font-size:0.8cqw">LV 1 · EVOLVES →</span></div></div>
+            </div>
+            <span style="font-family:Silkscreen;font-size:0.85cqw;letter-spacing:.12em">ATTRIBUTES &amp; PASSIVES · IN PICK ORDER</span>
+            <div style="display:flex;flex-wrap:wrap;gap:0.6cqw;font-size:1.05cqw">
+              <span style="padding:0.4cqw 0.7cqw;border:0.2cqw solid #2b2140;background:#fff6ee">Tempered Force ×2</span>
+              <span style="padding:0.4cqw 0.7cqw;border:0.2cqw solid #2b2140;background:#fff6ee">Light Step</span>
+              <span style="padding:0.4cqw 0.7cqw;border:0.2cqw solid #2b2140;background:#fff6ee">Flame Core</span>
+              <span style="padding:0.4cqw 0.7cqw;border:0.2cqw solid #2b2140;background:#fff6ee">Swift Stride</span>
+            </div>
+            <span style="font-family:Silkscreen;font-size:0.85cqw;letter-spacing:.12em">RUN SO FAR</span>
+            <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:0.8cqw">
+              <div style="border:0.25cqw solid #2b2140;padding:0.7cqw;display:flex;flex-direction:column"><span style="font-family:Silkscreen;font-size:0.75cqw">KILLS</span><span style="font-family:Silkscreen;font-size:1.8cqw">214</span></div>
+              <div style="border:0.25cqw solid #2b2140;padding:0.7cqw;display:flex;flex-direction:column"><span style="font-family:Silkscreen;font-size:0.75cqw">DEALT</span><span style="font-family:Silkscreen;font-size:1.8cqw">18.2K</span></div>
+              <div style="border:0.25cqw solid #2b2140;padding:0.7cqw;display:flex;flex-direction:column"><span style="font-family:Silkscreen;font-size:0.75cqw">TAKEN</span><span style="font-family:Silkscreen;font-size:1.8cqw">640</span></div>
+              <div style="border:0.25cqw solid #2b2140;padding:0.7cqw;display:flex;flex-direction:column"><span style="font-family:Silkscreen;font-size:0.75cqw">WAVE</span><span style="font-family:Silkscreen;font-size:1.8cqw">3/4</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <ol style="margin:0;padding-left:1.2em;columns:2 340px;column-gap:40px;font-size:15px;text-align:justify;hyphens:auto">
+      <li>The left window holds the header (region, time and seed short-id) and the three live buttons. Resume is gold and also bound to <code>Esc</code>, which is the fresh gesture that re-locks the pointer (08 §10.3).</li>
+      <li>Exit run is destructive: it opens the C14 confirm, whose default focus is <i>Keep playing</i>.</li>
+      <li>The right window is <b>F2</b>: the build inspector and run-so-far, fed by the UI-side reducers 08 §8.1 already specifies. Until F2 ships, both tabs render as C16 shelf entries with their exact labels.</li>
+      <li>Hovering a build entry shows a C15 tooltip with its current and next effect text.</li>
+    </ol>
+  </div>
+
+  <!-- 5.7 RESULTS -->
+  <div data-screen-label="5.7 Results" style="display:flex;flex-direction:column;gap:var(--space-3)">
+    <h3 style="margin:0;font-size:26px;font-weight:400">5.7 Run results (N12)</h3>
+    <div style="container-type:inline-size;border:1px solid var(--color-divider)">
+      <div style="position:relative;width:100cqw;height:56.25cqw;overflow:hidden;background:color-mix(in srgb,#2b2140 55%,#70cf5c);font-family:'Pixelify Sans';color:#2b2140">
+        <div style="position:absolute;left:4cqw;top:3cqw;display:flex;flex-direction:column;gap:0.3cqw;color:#fff6ee">
+          <span style="font-family:Silkscreen;font-weight:700;font-size:4.4cqw;letter-spacing:.05em;text-shadow:0.3cqw 0.3cqw 0 #2b2140">DEFEATED</span>
+          <span style="font-family:Lora;font-style:italic;font-size:1.4cqw">Your creature was defeated.</span>
+        </div>
+        <div style="position:absolute;right:4cqw;top:4cqw;display:flex;gap:0.5cqw;font-family:Silkscreen;font-size:0.8cqw;letter-spacing:.08em">
+          <span style="padding:0.4cqw 0.7cqw;background:#ffd45e;border:0.2cqw solid #2b2140">1 OUTCOME</span><span style="padding:0.4cqw 0.7cqw;background:#ffd45e;border:0.2cqw solid #2b2140">2 STATS</span><span style="padding:0.4cqw 0.7cqw;background:#ffd45e;border:0.2cqw solid #2b2140">3 ESSENCE</span><span style="padding:0.4cqw 0.7cqw;background:#fff6ee;border:0.2cqw solid #2b2140">4 UNLOCKS</span><span style="padding:0.4cqw 0.7cqw;background:#fff6ee;border:0.2cqw solid #2b2140;opacity:.7">5 ACTIONS</span>
+        </div>
+        <div style="position:absolute;left:4cqw;top:13cqw;width:30cqw;border:0.3cqw solid #2b2140;background:#fff6ee;box-shadow:0.4cqw 0.4cqw 0 rgba(43,33,64,.35)">
+          <div style="padding:0.7cqw 1.2cqw;background:color-mix(in srgb,#a9783f 55%,#ecd9ab);border-bottom:0.3cqw solid #2b2140;font-family:Silkscreen;font-size:1.1cqw;letter-spacing:.14em">THIS RUN</div>
+          <div style="padding:1.2cqw;display:grid;grid-template-columns:1fr 1fr;gap:0.8cqw">
+            <div style="border:0.25cqw solid #2b2140;padding:0.7cqw;display:flex;flex-direction:column"><span style="font-family:Silkscreen;font-size:0.75cqw">RUN TIME</span><span style="font-family:Silkscreen;font-size:1.9cqw">12:08</span></div>
+            <div style="border:0.25cqw solid #2b2140;padding:0.7cqw;display:flex;flex-direction:column"><span style="font-family:Silkscreen;font-size:0.75cqw">LEVEL</span><span style="font-family:Silkscreen;font-size:1.9cqw">14</span></div>
+            <div style="border:0.25cqw solid #2b2140;padding:0.7cqw;display:flex;flex-direction:column"><span style="font-family:Silkscreen;font-size:0.75cqw">KILLS</span><span style="font-family:Silkscreen;font-size:1.9cqw">512</span></div>
+            <div style="border:0.25cqw solid #2b2140;padding:0.7cqw;display:flex;flex-direction:column"><span style="font-family:Silkscreen;font-size:0.75cqw">SCORE</span><span style="font-family:Silkscreen;font-size:1.9cqw">8,340</span></div>
+            <div style="border:0.25cqw solid #2b2140;padding:0.7cqw;display:flex;flex-direction:column"><span style="font-family:Silkscreen;font-size:0.75cqw">REGIONS</span><span style="font-family:Silkscreen;font-size:1.9cqw">1</span></div>
+            <div style="border:0.25cqw solid #2b2140;padding:0.7cqw;display:flex;flex-direction:column"><span style="font-family:Silkscreen;font-size:0.75cqw">BOSSES</span><span style="font-family:Silkscreen;font-size:1.9cqw">1</span></div>
+            <span style="grid-column:1/-1;font-size:1cqw;opacity:.8">Kills by type, damage, seed · <u>details</u></span>
+          </div>
+        </div>
+        <div style="position:absolute;left:36cqw;top:13cqw;width:28cqw;border:0.3cqw solid #2b2140;background:#fff6ee;box-shadow:0.4cqw 0.4cqw 0 rgba(43,33,64,.35)">
+          <div style="padding:0.7cqw 1.2cqw;background:color-mix(in srgb,#a9783f 55%,#ecd9ab);border-bottom:0.3cqw solid #2b2140;font-family:Silkscreen;font-size:1.1cqw;letter-spacing:.14em">ESSENCE</div>
+          <div style="margin:1.2cqw;border:0.2cqw solid #2b2140;background:#ecd9ab;font-size:1.1cqw">
+            <div style="display:flex;justify-content:space-between;padding:0.5cqw 0.9cqw;border-bottom:0.1cqw dashed rgba(43,33,64,.35)"><span>Kills</span><span style="font-family:Silkscreen;font-size:1cqw">42</span></div>
+            <div style="display:flex;justify-content:space-between;padding:0.5cqw 0.9cqw;border-bottom:0.1cqw dashed rgba(43,33,64,.35)"><span>Elites</span><span style="font-family:Silkscreen;font-size:1cqw">12</span></div>
+            <div style="display:flex;justify-content:space-between;padding:0.5cqw 0.9cqw;border-bottom:0.1cqw dashed rgba(43,33,64,.35)"><span>Bosses</span><span style="font-family:Silkscreen;font-size:1cqw">30</span></div>
+            <div style="display:flex;justify-content:space-between;padding:0.5cqw 0.9cqw;border-bottom:0.1cqw dashed rgba(43,33,64,.35)"><span>Regions cleared</span><span style="font-family:Silkscreen;font-size:1cqw">20</span></div>
+            <div style="display:flex;justify-content:space-between;padding:0.5cqw 0.9cqw;border-bottom:0.1cqw dashed rgba(43,33,64,.35);opacity:.55"><span>5 sources at zero</span><span style="font-family:Silkscreen;font-size:1cqw">0</span></div>
+            <div style="display:flex;justify-content:space-between;padding:0.6cqw 0.9cqw;background:#fff6ee;font-weight:700"><span>Total</span><span style="font-family:Silkscreen;font-size:1.2cqw">◆ 104</span></div>
+          </div>
+        </div>
+        <div style="position:absolute;right:4cqw;top:13cqw;width:28cqw;border:0.3cqw solid #2b2140;background:#fff6ee;box-shadow:0.4cqw 0.4cqw 0 rgba(43,33,64,.35)">
+          <div style="padding:0.7cqw 1.2cqw;background:color-mix(in srgb,#a9783f 55%,#ecd9ab);border-bottom:0.3cqw solid #2b2140;font-family:Silkscreen;font-size:1.1cqw;letter-spacing:.14em">UNLOCKED · RECAP</div>
+          <div style="padding:1.2cqw;display:flex;flex-direction:column;gap:1cqw">
+            <div style="display:flex;gap:1cqw;align-items:center;padding:0.7cqw;border:0.25cqw solid #2b2140;background:#ecd9ab"><span style="width:4.4cqw;height:4.4cqw;border:0.25cqw solid #2b2140;background:#63c9ff"></span><div style="display:flex;flex-direction:column;gap:0.2cqw"><span style="font-weight:700;font-size:1.3cqw">Aquafin</span><sc-if value="{{ guest }}" hint-placeholder-val="{{ true }}"><span style="font-family:Silkscreen;font-size:0.75cqw;padding:0.15cqw 0.4cqw;border:0.15cqw dashed #2b2140;align-self:flex-start">EARNED, NOT KEPT YET</span></sc-if><sc-if value="{{ notGuest }}" hint-placeholder-val="{{ false }}"><span style="font-family:Silkscreen;font-size:0.75cqw;padding:0.15cqw 0.4cqw;border:0.15cqw solid #70cf5c;align-self:flex-start">KEPT ✓</span></sc-if></div></div>
+            <span style="font-family:Silkscreen;font-size:0.75cqw;letter-spacing:.12em">F5 · PICKS IN ORDER</span>
+            <div style="display:flex;gap:0.4cqw;align-items:center;flex-wrap:wrap;font-family:Silkscreen;font-size:0.8cqw">
+              <span style="width:2.6cqw;height:2.6cqw;border:0.2cqw solid #2b2140;background:#ecd9ab;display:grid;place-items:center">CB</span>›<span style="width:2.6cqw;height:2.6cqw;border:0.2cqw solid #2b2140;background:#ecd9ab;display:grid;place-items:center">FN</span>›<span style="width:2.6cqw;height:2.6cqw;border:0.2cqw solid #2b2140;background:#ecd9ab;display:grid;place-items:center">TF</span>›<span style="width:2.6cqw;height:2.6cqw;border:0.2cqw solid #2b2140;background:#ecd9ab;display:grid;place-items:center">LS</span>›<span style="width:2.6cqw;height:2.6cqw;border:0.2cqw solid #2b2140;background:#ffd45e;display:grid;place-items:center">FC</span>›<span>+9</span>
+            </div>
+          </div>
+        </div>
+        <div style="position:absolute;left:4cqw;right:4cqw;bottom:2.6cqw;border:0.3cqw solid #2b2140;background:#fff6ee;box-shadow:0.4cqw 0.4cqw 0 rgba(43,33,64,.35);display:flex;align-items:center;gap:1.2cqw;padding:1cqw 1.2cqw">
+          <sc-if value="{{ guest }}" hint-placeholder-val="{{ true }}">
+            <div style="flex:1;display:flex;flex-direction:column;gap:0.4cqw;font-family:Lora;font-style:italic;font-size:1.05cqw;min-width:0">
+              <span style="padding-left:0.8cqw;border-left:0.5cqw solid #70cf5c">Your character's rank was kept on this device.</span>
+              <span style="padding-left:0.8cqw;border-left:0.5cqw solid #ffd45e">Unlocks and Essence from this run are kept only if you choose Keep progress.</span>
+            </div>
+            <span style="padding:1cqw 1.4cqw;background:#ffd45e;border:0.3cqw solid #2b2140;font-family:Silkscreen;font-size:1.25cqw;box-shadow:inset 0 -0.4cqw 0 rgba(43,33,64,.18)">KEEP PROGRESS? <span style="font-size:0.75cqw;padding:0.15cqw 0.4cqw;background:#2b2140;color:#fff6ee">K</span></span>
+            <span style="padding:1cqw 1.4cqw;background:#fff6ee;border:0.3cqw solid #2b2140;font-family:Silkscreen;font-size:1.25cqw">RETRY <span style="font-size:0.75cqw;padding:0.15cqw 0.4cqw;background:#2b2140;color:#fff6ee">R</span></span>
+          </sc-if>
+          <sc-if value="{{ notGuest }}" hint-placeholder-val="{{ false }}">
+            <div style="flex:1;font-family:Lora;font-style:italic;font-size:1.05cqw;padding-left:0.8cqw;border-left:0.5cqw solid #70cf5c">Progress kept · balance ◆ 1,344</div>
+            <span style="padding:1cqw 1.4cqw;background:#ffd45e;border:0.3cqw solid #2b2140;font-family:Silkscreen;font-size:1.25cqw;box-shadow:inset 0 -0.4cqw 0 rgba(43,33,64,.18)">RETRY <span style="font-size:0.75cqw;padding:0.15cqw 0.4cqw;background:#2b2140;color:#fff6ee">R</span></span>
+          </sc-if>
+          <span style="padding:1cqw 1.4cqw;background:#fff6ee;border:0.3cqw solid #2b2140;font-family:Silkscreen;font-size:1.25cqw">CAMP <span style="font-size:0.75cqw;padding:0.15cqw 0.4cqw;background:#2b2140;color:#fff6ee">ESC</span></span>
+        </div>
+      </div>
+    </div>
+    <ol style="margin:0;padding-left:1.2em;columns:2 340px;column-gap:40px;font-size:15px;text-align:justify;hyphens:auto">
+      <li>Three windows (This run, Essence, Unlocked · Recap) replace the single column. The 08 §8.4 reveal plays left to right, and any key advances it. The step rail at top-right shows where you are.</li>
+      <li>The ledger lists the nine sources in R-15.4 order and collapses zero-value rows into one line. Kills by type, damage and seed open in a details drawer.</li>
+      <li><b>Guest path</b> (Tweaks → Guest run): <i>Keep progress?</i> becomes the one gold action, and C3 and C4 sit beside it as notices. No <i>Saving…</i> chip renders (08 §2.5.5).</li>
+      <li>Profile path: Retry is gold, and the committed balance shows after <code>RunResultCommitted</code>. "Main Menu" is renamed <b>Camp</b>.</li>
+      <li><b>F5 recap</b>: the picks in order, read from the F2 build reducer.</li>
+    </ol>
+  </div>
+</section>
+
+<!-- §6 INPUT -->
+<section id="s6" data-screen-label="6 Input" style="display:flex;flex-direction:column;gap:var(--space-4);padding-top:var(--space-6);border-top:1px solid var(--color-divider)">
+  <div style="display:flex;align-items:baseline;gap:16px"><span style="font-family:var(--font-heading);font-size:22px;color:var(--color-accent-700)">§6</span><h2 style="margin:0;font-size:40px;font-weight:400">Interaction &amp; input</h2></div>
+  <table class="table" style="font-size:14px">
+    <thead><tr><th style="width:180px">Context</th><th>Keys</th><th style="width:300px">Notes</th></tr></thead>
+    <tbody>
+      <tr><td>Any window</td><td><code>Tab</code>/<code>Shift+Tab</code> focus · <code>Enter</code>/<code>Space</code> activate · <code>Esc</code> back</td><td>Focus is a grass ring with a 2px ink outline, never the browser default</td></tr>
+      <tr><td>Hub</td><td><code>Q</code>/<code>E</code> previous/next tab · <code>←</code>/<code>→</code> creature · <code>Enter</code> Begin run</td><td>New; replaces the Back chain</td></tr>
+      <tr><td>Run</td><td>The 08 §10.2 map, unchanged · <code>Esc</code> pause</td><td>The dock shows the ultimate keycap from the binding table</td></tr>
+      <tr><td>Level-up</td><td><code>1</code>–<code>3</code> pick · <code>←</code>/<code>→</code> focus · <code>R</code> reroll · <code>B</code> banish · <code>S</code> skip</td><td><code>Esc</code> inert (08 §7.4)</td></tr>
+      <tr><td>Pause</td><td><code>Esc</code> resume · <code>Tab</code> moves between Build and Run so far</td><td>—</td></tr>
+      <tr><td>Results</td><td>Any key advances the reveal · <code>R</code> retry · <code>K</code> keep progress (guest) · <code>Esc</code> Camp</td><td>Advancing never activates an action</td></tr>
+    </tbody>
+  </table>
+  <p style="margin:0;max-width:72ch;text-align:justify;hyphens:auto">Pointer targets are at least 44×44px. A hover is never the only way to reveal information, because tooltips also open on focus. Every window gives initial focus to its primary action, except a confirm, which focuses its safe option.</p>
+</section>
+
+<!-- §7 MOTION -->
+<section id="s7" data-screen-label="7 Motion" style="display:flex;flex-direction:column;gap:var(--space-4);padding-top:var(--space-6);border-top:1px solid var(--color-divider)">
+  <div style="display:flex;align-items:baseline;gap:16px"><span style="font-family:var(--font-heading);font-size:22px;color:var(--color-accent-700)">§7</span><h2 style="margin:0;font-size:40px;font-weight:400">Motion &amp; feedback</h2></div>
+  <table class="table" style="font-size:14px">
+    <thead><tr><th style="width:200px">Moment</th><th>Motion</th><th style="width:120px">Duration</th><th style="width:220px">Reduced motion</th></tr></thead>
+    <tbody>
+      <tr><td>Window open</td><td>Rises 8px with an opacity fade, using stepped easing (<code>steps(4)</code>) for a pixel feel</td><td>160ms</td><td>Fade only</td></tr>
+      <tr><td>Button press</td><td>The lip collapses and the button drops 2px</td><td>60ms</td><td>Unchanged; this is not motion</td></tr>
+      <tr><td>Level-up cards</td><td>Cards deal in drawn order, 40ms apart. Queued levels skip this (08 §7.6)</td><td>220ms</td><td>Cards appear together</td></tr>
+      <tr><td>Bar change</td><td>Fill moves to the new value and a ghost segment trails a damage loss</td><td>200ms</td><td>Instant</td></tr>
+      <tr><td>Ultimate ready</td><td>Gold ring and a one-shot shine</td><td>400ms</td><td>Gold ring only</td></tr>
+      <tr><td>Round banner</td><td>Slides down from under the boss bar</td><td><code>PRES_EVENT_BANNER_S</code></td><td>Appears in place (08 §6.8)</td></tr>
+      <tr><td>Results reveal</td><td>Ledger rows tick in and the total counts up</td><td>≤1.2s total</td><td>Shown static (08 §8.4)</td></tr>
+      <tr><td>Low HP (F7)</td><td>Health bar pulse and vignette</td><td>900ms loop</td><td>Static vignette with a "LOW" tag</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- §8 A11Y -->
+<section id="s8" data-screen-label="8 Accessibility" style="display:flex;flex-direction:column;gap:var(--space-4);padding-top:var(--space-6);border-top:1px solid var(--color-divider)">
+  <div style="display:flex;align-items:baseline;gap:16px"><span style="font-family:var(--font-heading);font-size:22px;color:var(--color-accent-700)">§8</span><h2 style="margin:0;font-size:40px;font-weight:400">Accessibility</h2></div>
+  <ul style="margin:0;padding-left:1.2em;columns:2 360px;column-gap:40px;font-size:15px;text-align:justify;hyphens:auto;display:block">
+    <li>Ink on cream, sand and gold all exceed 4.5:1. Cream text is used only on ink. Text is never set on bark, pink or aqua fills.</li>
+    <li>Bars carry numbers. Rarity, status and states each carry a word. Shield is told apart from health by a divider rule as well as by colour.</li>
+    <li>UI scale runs 80–150% (08 §11) and scales every dimension in this spec, the dock included. At ≥130% the dock wraps the ability slots onto a second row.</li>
+    <li>Silkscreen is never smaller than 11px at 1× scale. Body and effect text is never smaller than 14px.</li>
+    <li>HUD elements are not focusable (08 §10.7). Banners and toasts use <code>role="status"</code>. Overlays are <code>role="dialog"</code> with <code>aria-modal</code>.</li>
+    <li><b>New toggle:</b> <i>High-contrast HUD</i> gives dock windows a 100% opaque cream and a 4px outline, and adds hatching to the cooldown sweep.</li>
+  </ul>
+</section>
+
+<!-- §9 FEATURES -->
+<section id="s9" data-screen-label="9 New features" style="display:flex;flex-direction:column;gap:var(--space-4);padding-top:var(--space-6);border-top:1px solid var(--color-divider)">
+  <div style="display:flex;align-items:baseline;gap:16px"><span style="font-family:var(--font-heading);font-size:22px;color:var(--color-accent-700)">§9</span><h2 style="margin:0;font-size:40px;font-weight:400">New features for engineering</h2></div>
+  <p style="margin:0;max-width:72ch;text-align:justify;hyphens:auto">These features are worth building. Each one lists its data source so nothing renders that the sim or save cannot back (AGENTS.md §5). The priority is our recommendation. <b>Sim</b> means it needs a <code>02</code> §9.2 projection change and <b>Save</b> means it needs a <code>12</code> schema change. Everything else is UI-only.</p>
+  <table class="table" style="font-size:14px">
+    <thead><tr><th style="width:44px">ID</th><th style="width:190px">Feature</th><th>What it does</th><th style="width:230px">Data / dependency</th><th style="width:70px">Priority</th></tr></thead>
+    <tbody>
+      <tr><td>F1</td><td>Camp + Quick Run</td><td>Merges N1–N3 (§5.2) and remembers the last creature, mode and difficulty, so a returning player goes from Play to Enter to the run.</td><td>UI settings store · <code>app/routes</code> edge change</td><td>P0</td></tr>
+      <tr><td>F2</td><td>Build inspector &amp; Run so far</td><td>Pause shows actives, attributes and passives in pick order, plus live kills, damage and wave.</td><td>UI-side reducers over <code>UpgradeApplied</code>, <code>AbilityEvolved</code>, <code>EntityDied</code>, <code>DamageDealt</code> (08 §8.1)</td><td>P0</td></tr>
+      <tr><td>F3</td><td>Upgrade compare</td><td>A <i>Now → Next</i> row on cards and C15 tooltips on slots.</td><td>Effect text of the current and next level (04 §6)</td><td>P0</td></tr>
+      <tr><td>F4</td><td>Bestiary</td><td>A pantry-style grid of foes and bosses with a "6 / 9 discovered" progress line. Undiscovered foes show as silhouettes, and each entry has flavour text and where it was found.</td><td><b>Save</b>: a per-tier "seen" set · content <code>displayName</code></td><td>P2</td></tr>
+      <tr><td>F5</td><td>Run recap</td><td>The Results screen shows the picks in order.</td><td>The F2 reducer, frozen at <code>RunEnded</code></td><td>P1</td></tr>
+      <tr><td>F6</td><td>Off-screen threat markers</td><td>Screen-edge arrows for elites and bosses, with distance.</td><td><b>Sim</b>: a projected list of threat bearings at 10 Hz</td><td>P1</td></tr>
+      <tr><td>F7</td><td>Low-health warning</td><td>A pulse and vignette at ≤25% HP, with an audio cue once audio exists.</td><td>Projection <code>hp</code>/<code>hpMax</code>; the threshold is a new <code>R-*</code> value</td><td>P1</td></tr>
+      <tr><td>F8</td><td>Living title scene</td><td>The meadow idle camera behind Start and Camp.</td><td>A render-only scene that loads no content (§5.1)</td><td>P2</td></tr>
+      <tr><td>F9</td><td>Language menu</td><td>English and 繁體中文 (Traditional Chinese), switchable live from Start, the Camp top bar and Settings (C17).</td><td>Keyed string catalogs · settings <code>locale</code> · a CJK pixel font</td><td>P1</td></tr>
+      <tr><td>F10</td><td>First-run hints</td><td>One-line, dismissible hints the first time a player dashes, levels up or sees a portal.</td><td>UI settings flags, never sim state</td><td>P2</td></tr>
+    </tbody>
+  </table>
+
+  <h3 id="f9" style="margin:var(--space-3) 0 0;font-size:26px;font-weight:400">F9 · Language menu (C17)</h3>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:32px;align-items:start">
+    <div style="padding:28px;background:color-mix(in srgb,#70cf5c 45%,#fff1cf);display:flex;gap:28px;flex-wrap:wrap;align-items:flex-start;font-family:'Pixelify Sans';color:#2b2140">
+      <span style="display:inline-flex;align-items:center;gap:8px;padding:8px 12px;background:#fff6ee;border:3px solid #2b2140;box-shadow:inset 0 -4px 0 rgba(43,33,64,.12);font-family:Silkscreen;font-size:12px;letter-spacing:.08em">
+        <span style="width:24px;height:16px;flex:none;border:2px solid #2b2140;background:linear-gradient(#3c3b6e,#3c3b6e) 0 0/42% 54% no-repeat,repeating-linear-gradient(#b22234 0 7.69%,#ffffff 7.69% 15.38%)"></span>EN ▾
+      </span>
+      <div style="width:230px;border:3px solid #2b2140;background:#fff6ee;box-shadow:4px 4px 0 rgba(43,33,64,.25)">
+        <div style="padding:6px 10px;background:color-mix(in srgb,#a9783f 55%,#ecd9ab);border-bottom:3px solid #2b2140;font-family:Silkscreen;font-size:11px;letter-spacing:.14em">LANGUAGE · 語言</div>
+        <div style="padding:6px;display:flex;flex-direction:column;gap:4px">
+          <div style="display:flex;align-items:center;gap:10px;padding:9px 10px;background:#ecd9ab;border:2px solid #2b2140;outline:3px solid #70cf5c;outline-offset:1px">
+            <span style="width:30px;height:20px;flex:none;border:2px solid #2b2140;background:linear-gradient(#3c3b6e,#3c3b6e) 0 0/42% 54% no-repeat,repeating-linear-gradient(#b22234 0 7.69%,#ffffff 7.69% 15.38%)"></span>
+            <span style="flex:1;font-weight:600;font-size:16px">English</span><span style="font-family:Silkscreen;font-size:12px">✓</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px;padding:9px 10px;border:2px solid transparent">
+            <span style="width:30px;height:20px;flex:none;border:2px solid #2b2140;background:radial-gradient(circle at 25% 25%,#ffffff 0 3px,transparent 3.5px),linear-gradient(#000095,#000095) 0 0/50% 50% no-repeat,#fe0000"></span>
+            <span style="flex:1;font-weight:600;font-size:16px;font-family:'Cubic 11','Noto Sans TC','Pixelify Sans',sans-serif">繁體中文</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <ul style="margin:0;padding-left:1.2em;font-size:15px;text-align:justify;hyphens:auto;display:flex;flex-direction:column;gap:6px">
+      <li><b>Placement.</b> The language button appears in three places: the top-right corner of Start (§5.1), the hub top bar just before the Essence chip on every tab (§5.2, §5.3), and the first row of Settings → Display. It is hidden during a run; to change language mid-run, open Pause → Settings.</li>
+      <li><b>Control.</b> A C3-sized button shows the current flag and code (<code>EN</code> / <code>中文</code>). It opens a C1 dropdown window with one row per locale, each row showing its flag and its endonym. Arrow keys move, <code>Enter</code> picks and <code>Esc</code> closes. The check mark and focus ring give the selected state, so it is not told by colour alone.</li>
+      <li><b>Locales.</b> <code>en-US</code> (default) shows the US flag. <code>zh-Hant-TW</code> shows the 中華民國 (Republic of China) flag. Each row's label is always written in its own language and is never translated.</li>
+      <li><b>Strings.</b> Every <code>*-strings.ts</code> becomes a keyed catalog per locale. The owner-ratified strings C1–C5 and the 08 §2.4 "not in this phase" labels need owner-ratified zh-Hant translations before shipping. Content text (<code>displayName</code>, <code>description</code>) gains per-locale fields in <code>11</code>. A missing key falls back to English and is visible in dev.</li>
+      <li><b>Type.</b> Silkscreen and Pixelify Sans have no CJK glyphs. For zh-Hant, use <i>Cubic 11</i> (an open-source Traditional Chinese pixel font) at ≥14px, turn off uppercase and tracking, and keep Silkscreen for digits and keycaps.</li>
+      <li><b>Layout.</b> Buttons size to their content and wrap to a second line rather than truncating. Numbers and times format through <code>Intl</code> with the active locale.</li>
+      <li><b>Persistence.</b> The locale is stored in the settings store, applies live with no reload, and is read before Start renders. It does not touch the run hash.</li>
+    </ul>
+  </div>
+</section>
+
+<!-- §10 AMENDMENTS -->
+<section id="s10" data-screen-label="10 Amendments" style="display:flex;flex-direction:column;gap:var(--space-4);padding-top:var(--space-6);border-top:1px solid var(--color-divider)">
+  <div style="display:flex;align-items:baseline;gap:16px"><span style="font-family:var(--font-heading);font-size:22px;color:var(--color-accent-700)">§10</span><h2 style="margin:0;font-size:40px;font-weight:400">Amendments to 08</h2></div>
+  <table class="table" style="font-size:14px">
+    <thead><tr><th style="width:120px">08 §</th><th>Change</th><th style="width:220px">Needs</th></tr></thead>
+    <tbody>
+      <tr><td>§2.1, §2.2, §3.1</td><td>N1–N3 become one <code>camp</code> hub screen. The hub stack becomes tabs <code>camp | collection | laboratory | statistics | settings</code>. Boot renders inside the Start window and keeps its states and both exits.</td><td>Owner sign-off · <code>HubStore</code> type change</td></tr>
+      <tr><td>§2.4</td><td>All disabled surfaces render inside a C16 Later shelf. The strings and the no-handler rule are unchanged.</td><td>—</td></tr>
+      <tr><td>§4.1</td><td>The meta row becomes the top bar, and "Main Menu" is renamed "Camp" on Results.</td><td>Copy change in <code>results-strings.ts</code></td></tr>
+      <tr><td>§6.5</td><td>The anchors move to the Dock layout (§5.4), keeping the same elements and sources.</td><td>—</td></tr>
+      <tr><td>§7.3</td><td>No change, but the code must render Reroll and Banish disabled with "No …" labels instead of hiding them.</td><td>Bug in <code>level-up-overlay.tsx</code></td></tr>
+      <tr><td>§8.1</td><td>The build inspector and run stats ship as F2.</td><td>Reducers already specified</td></tr>
+      <tr><td>§11.1</td><td>Adds <i>Language</i> (F9) and <i>High-contrast HUD</i> (§8).</td><td>Settings schema</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- §11 HANDOFF -->
+<section id="s11" data-screen-label="11 Handoff" style="display:flex;flex-direction:column;gap:var(--space-4);padding-top:var(--space-6);border-top:1px solid var(--color-divider)">
+  <div style="display:flex;align-items:baseline;gap:16px"><span style="font-family:var(--font-heading);font-size:22px;color:var(--color-accent-700)">§11</span><h2 style="margin:0;font-size:40px;font-weight:400">Engineering handoff</h2></div>
+  <table class="table" style="font-size:14px">
+    <thead><tr><th style="width:60px">C#</th><th style="width:180px">Component</th><th>Class / file</th></tr></thead>
+    <tbody>
+      <tr><td>C1</td><td>Window</td><td><code>.hz-window</code>, <code>.hz-window-bar</code>, <code>.hz-well</code> → new <code>ui/root/window-css.ts</code></td></tr>
+      <tr><td>C2–C4</td><td>Button, icon button, keycap</td><td>Replace <code>.hz-btn</code>/<code>.hz-button</code> with <code>.hz-btn[data-variant=primary|secondary|danger]</code>, <code>.hz-icon-btn</code>, <code>.hz-key</code></td></tr>
+      <tr><td>C5–C6</td><td>Slot, bar</td><td><code>ui/hud/ability-bar</code>, <code>.hz-bar</code> · new <code>.hz-slot</code></td></tr>
+      <tr><td>C7–C9</td><td>Tag, segmented, toggle/slider</td><td><code>.hz-tag[data-rarity]</code>, <code>.hz-seg</code>, <code>settings-css.ts</code></td></tr>
+      <tr><td>C10–C12</td><td>Upgrade card, creature chip, stat cell</td><td><code>.hz-card</code> (rework), <code>creature-chip.tsx</code>, <code>.hz-stat</code></td></tr>
+      <tr><td>C13–C17</td><td>Notice/toast, confirm, tooltip, Later shelf, language menu</td><td>New: <code>ui/root/notice.tsx</code>, <code>confirm.tsx</code>, <code>tooltip.tsx</code>, <code>later-shelf.tsx</code>, <code>locale-menu.tsx</code></td></tr>
+      <tr><td>Tokens</td><td>New palette mappings</td><td><code>ui-tokens.ts</code>: add <code>sand</code>, <code>bar</code>, <code>go</code>, <code>boss</code>, <code>danger</code> (§3.1)</td></tr>
+    </tbody>
+  </table>
+  <p style="margin:0;max-width:72ch;font-family:var(--font-heading);font-style:italic;font-size:20px">Open questions for the owner: sign-off on the Camp merge (§10), the F7 threshold value, the F4 save-schema change, and zh-Hant translations of C1–C5.</p>
+</section>
+
+</div>
+              
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;hudLayout&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;dock&quot;,&quot;corners&quot;],&quot;default&quot;:&quot;dock&quot;,&quot;tsType&quot;:&quot;'dock'|'corners'&quot;},&quot;guestRun&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:true,&quot;tsType&quot;:&quot;boolean&quot;},&quot;lockedCreature&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:false,&quot;tsType&quot;:&quot;boolean&quot;}}">
+class Component extends DCLogic {
+  renderVals() {
+    const p = this.props;
+    const dock = (p.hudLayout ?? 'dock') === 'dock';
+    const guest = p.guestRun ?? true;
+    const locked = p.lockedCreature ?? false;
+    return { hudDock: dock, hudCorners: !dock, guest, notGuest: !guest, locked, unlocked: !locked };
+  }
+}
+</script>
+</body>
+</html>

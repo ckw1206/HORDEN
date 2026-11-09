@@ -1062,3 +1062,32 @@
 - **Decision:** `tests/headless/economy-pacing.test.ts` reads its `PRICES` table through `priceOf` at the ladder's level 0, with `priceOf` exported from the `services/save` barrel (`src/services/save/index.ts`); an anchor assertion holds the derived table to the literals cited from `R-15.5`'s level-0 column, so a pricing change fails the pacing test before a run tick is spent, and the artifact records the derived figures. The deep path `@/services/save/meta` stays reserved for the save tests written against it; outside the save tests its deep importers are the app-layer tests `tests/unit/app/hub/hub-port-purchase.test.ts` and `tests/unit/app/app-flow.test.ts`.
 - **Why:** `priceOf` owns the price formula, so the pacing report's inputs are the prices the purchase path actually charges; the literal expectations keep the anchor sharp — a pricing change becomes a pacing decision, not a silent drift of the report's numbers.
 - **Reversal:** drop the barrel line and read the table from the content records through `@/content/meta` directly; the report's shape does not move.
+
+## D-440 — UI/UX v2 is the interface's visual and layout layer, and its §10 amendments to `08` are approved
+
+- **Date:** 2026-11-08 (owner decision).
+- **Decision:** `docs/design/ui-v2/spec-v2.md` (with the original `HORDEN UI-UX Spec v2.dc.html` beside it as the visual reference) owns the visual, layout and flow layer of the interface: tokens, type, components C1–C17, screen layouts, motion and per-screen keys. `08-ui-ux.md` keeps every rule source, number source and honesty constraint. All seven §10 amendments are approved and applied in `08`: N1–N3 become one `Camp` hub screen and the hub becomes tabs `camp | collection | laboratory | statistics | settings` with no Back chain (`08` §2.1, §2.2, §3.1); `Boot` renders inside the `Start` window and keeps its states and both exits; every §2.4 "not in this phase" surface renders in a C16 Later shelf; the meta row becomes the top bar and "Main Menu" becomes "Camp" (§4.1, §8.4); the HUD moves to the Dock layout (§6.5); Reroll and Banish render disabled as "No rerolls" / "No banishes" instead of hidden (§7.3); the build inspector and run stats ship as F2 (§8.1); Settings gains Language and High-contrast HUD (§11.1). This supersedes D-412 (the meta screens open from the main menu only) and D-413 (the meta row's order and copy): the tabs open from the top bar on every hub tab.
+- **Why:** the spec's review (§1) found the interface reads as a form-based prototype: five screens before the first enemy, disabled rows as loud as live ones, and a HUD spread over four corners. The amendments change layout and flow only; the data channel, the disabled-surface strings and the no-handler rule stand.
+- **Reversal:** restore `08`'s node table, hub stack and corner anchors from git; the spec folder can stay as a reference.
+
+## D-441 — F4 Bestiary, F6 threat markers and F7 low-HP pulse are deferred and render as C16 entries
+
+- **Date:** 2026-11-08 (owner decision).
+- **Decision:** the three features are not built in the UI v2 pass. Each renders as a C16 Later shelf entry, a `<button disabled>` with no handler and its label as visible text (`08` §2.4): `Bestiary — not in this phase` on the Collection tab, `Threat markers — not in this phase` and `Low-health warning — not in this phase` in Settings. No new `R-*` value (no F7 threshold), no save-schema change (no F4 "seen" set in `12`) and no projection change (no F6 threat bearings in `02` §9.2). The label strings are drafted by the team and are the owner's to confirm.
+- **Why:** each needs a change below the UI (a rulebook value, a save schema or a projection field) that the redesign does not ask for; a labelled disabled entry is the legal partial state (`AGENTS.md` §5).
+- **Reversal:** build a feature with its owning change (`01`, `12` or `02`), and remove its shelf entry in the same change.
+
+## D-442 — zh-Hant-TW strings are drafted by the team, pending owner review
+
+- **Date:** 2026-11-08 (owner decision).
+- **Decision:** the Traditional Chinese catalog for F9, including the owner-ratified strings C1–C6 and the `08` §2.4 "not in this phase" labels, is drafted by the team. The drafts ship in the `zh-Hant-TW` catalog and are pending owner review; the English strings stay the ratified source, and a missing key falls back to English (UI v2 §9 F9).
+- **Why:** the spec requires owner-ratified translations of C1–C5 and the §2.4 labels before shipping; the owner chose to review drafts rather than supply them.
+- **Reversal:** replace any draft with the owner's wording; the catalog key does not change.
+
+## D-443 — UI fonts are self-hosted OFL files
+
+- **Date:** 2026-11-08 (owner decision).
+- **Decision:** Silkscreen, Pixelify Sans, Lora and Cubic 11 (zh-Hant) ship as font files in the repo under their SIL Open Font License, loaded by `@font-face` from the app's own origin. No npm font package is added and no Google Fonts link is used; the HTML spec's Google Fonts link is for viewing the reference only.
+- **Why:** no new dependency (`AGENTS.md` §7, §8) and no third-party request at runtime. The OFL permits redistribution with the licence text alongside the files.
+- **Research:** not done in this change. The licence and source of each font file are to be confirmed against the font's primary source (its repository or foundry page) when the files are added, and the licence text committed with them (`AGENTS.md` §10).
+- **Reversal:** a font package or a CDN link, which is a dependency decision for the owner.
