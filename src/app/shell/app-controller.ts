@@ -70,6 +70,11 @@ export interface AppController {
   readonly settingsStore: SettingsStore;
   readonly port: HubPort;
   readonly settings: SettingsService;
+  /**
+   * The saved settings, read once at construction so the locale applies before Start renders
+   * (UI v2 F9). Resolves when the settings store holds them; safe to call again after a failure.
+   */
+  settingsReady(): Promise<void>;
   /** Boot's load: content, then profile and settings. Safe to call again after a failure. */
   loadContent(): Promise<void>;
   /** The hub's Begin run: start a run from `setup`. */
@@ -149,16 +154,32 @@ export function createAppController(deps: AppControllerDeps): AppController {
     refusalNotice = loaded.load.notice;
     writable = !refusesWrites(loaded.load);
     if (loaded.load.notice !== null) deps.onNotice(loaded.load.notice);
-    const model = await settings.load();
-    settingsStore.getState().replace(model);
-    hubStore.setState({ difficulty: model.difficulty });
+    await settingsReady();
   }
+
+  let settingsLoad: Promise<void> | null = null;
+  function settingsReady(): Promise<void> {
+    settingsLoad ??= settings.load().then(
+      (model) => {
+        settingsStore.getState().replace(model);
+        hubStore.setState({ selectedDifficulty: model.difficulty });
+      },
+      (error: unknown) => {
+        settingsLoad = null;
+        throw error;
+      },
+    );
+    return settingsLoad;
+  }
+  // Started now, before Start renders; a failure here is reported by Boot's own call.
+  void settingsReady().catch(() => undefined);
 
   const controller: AppController = {
     hubStore,
     settingsStore,
     port,
     settings,
+    settingsReady,
     loadContent() {
       booted ??= boot().catch((error: unknown) => {
         booted = null;

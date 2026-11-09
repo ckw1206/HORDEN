@@ -1,111 +1,85 @@
 /**
- * `ui/hub/collection/creature-collection` — `CreatureCollection` (N4, `08` §4.2). One card per
- * creature: chip, name, starting ability, passive, ultimate and the unlock status. The screen
- * is read-only: a locked card shows its requirement text and has no Select control at all;
- * selection lives only in `CharacterSelect`. A card's "View" is a native disclosure, so it
- * is keyboard operable with no state. No canvas exists on this screen (`08` §3.2).
+ * `ui/hub/collection/creature-collection` — `CreatureCollection` (N4, `08` §4.2; UI v2 §5.3).
+ * A grid of creature chips over the "owned / total" progress line; selecting a chip shows the
+ * same details window as Camp, read-only. The tab never launches a run and never changes
+ * Camp's selection: it has no Select or Begin run control at all, and which chip it shows is
+ * this component's own state. The Bestiary (UI v2 F4) is a Later-shelf entry (`08` §2.4).
  */
 
-import { HUB_STRINGS } from "../hub-strings";
+import { useState } from "react";
+import { CreatureDetails, RosterStrip } from "../creature-details";
+import { DEFAULT_LOCALE, LaterShelf, type Locale } from "../../root/kit";
+import { collectionProgress, hubStrings, type HubStrings } from "../hub-strings";
 import type { CreatureCardView } from "../hub-view";
-import { CreatureChip } from "./creature-chip";
+
+/** The Later-shelf entries of this tab (`08` §2.4). */
+export function collectionLater(strings: HubStrings) {
+  return [{ label: strings.bestiaryNotInPhase, testId: "later-bestiary" }];
+}
 
 export interface CreatureCollectionViewProps {
   readonly cards: readonly CreatureCardView[];
-  readonly onBack: () => void;
+  /** The chip whose details are shown. */
+  readonly viewedId: string;
+  readonly onView: (creatureId: string) => void;
+  /** The settings store's locale; English when absent. */
+  readonly locale?: Locale;
 }
 
-function Row(props: { readonly label: string; readonly children: string; readonly id: string }) {
-  return (
-    <div className="hz-detail-row" data-testid={props.id}>
-      <span className="hz-detail-label">{props.label}</span>
-      <span>{props.children}</span>
-    </div>
-  );
-}
-
-function CollectionCard({ card }: { readonly card: CreatureCardView }) {
-  const passiveEmpty = card.passive === HUB_STRINGS.passiveNotInPhase;
-  return (
-    <li
-      className="hz-collection-card"
-      data-testid={`collection-${card.id}`}
-      data-locked={card.locked ? "true" : "false"}
-    >
-      <div className="hz-collection-head">
-        <CreatureChip modelId={card.modelId} locked={card.locked} />
-        <h2 className="hz-subtitle" data-testid="collection-name">
-          {card.name}
-        </h2>
-      </div>
-      {card.locked ? (
-        <p className="hz-banner" data-testid="collection-locked">
-          {HUB_STRINGS.locked}: {card.requirement}
-        </p>
-      ) : (
-        <p className="hz-help" data-testid="collection-unlocked">
-          {HUB_STRINGS.unlocked}
-        </p>
-      )}
-      <Row id="collection-starting" label={HUB_STRINGS.startingAbility}>
-        {card.startingAbility.name}
-      </Row>
-      <div className="hz-detail-row" data-testid="collection-passive">
-        {passiveEmpty ? (
-          <span className="hz-detail-label">{card.passive}</span>
-        ) : (
-          <>
-            <span className="hz-detail-label">{HUB_STRINGS.passive}</span>
-            <span>{card.passive}</span>
-          </>
-        )}
-      </div>
-      <Row id="collection-ultimate" label={HUB_STRINGS.ultimate}>
-        {card.ultimate.name}
-      </Row>
-      <details data-testid="collection-view">
-        <summary>{HUB_STRINGS.view}</summary>
-        <p>{card.description}</p>
-        <Row id="collection-health" label={HUB_STRINGS.maxHealth}>
-          {card.maxHealth}
-        </Row>
-        <Row id="collection-speed" label={HUB_STRINGS.moveSpeed}>
-          {card.moveSpeed}
-        </Row>
-        {card.modifiers.map((line) => (
-          <p key={line}>{line}</p>
-        ))}
-        <p>{card.startingAbility.description}</p>
-        <p>{card.ultimate.description}</p>
-      </details>
-    </li>
-  );
-}
-
-export function CreatureCollectionView({ cards, onBack }: CreatureCollectionViewProps) {
+export function CreatureCollectionView({
+  cards,
+  viewedId,
+  onView,
+  locale = DEFAULT_LOCALE,
+}: CreatureCollectionViewProps) {
+  const strings = hubStrings(locale);
+  const card = cards.find((candidate) => candidate.id === viewedId) ?? cards[0];
+  const owned = cards.filter((entry) => !entry.locked).length;
   return (
     <main
-      className="hz-screen"
+      lang={locale}
+      className="hz-tab hz-collection"
       data-testid="creature-collection"
       aria-labelledby="hz-collection-title"
     >
-      <h1 id="hz-collection-title" className="hz-title" tabIndex={-1}>
-        {HUB_STRINGS.collectionHeading}
-      </h1>
-      <ul className="hz-collection" aria-label={HUB_STRINGS.roster}>
-        {cards.map((card) => (
-          <CollectionCard key={card.id} card={card} />
-        ))}
-      </ul>
-      <button
-        type="button"
-        className="hz-btn"
-        data-variant="secondary"
-        data-testid="collection-back"
-        onClick={onBack}
-      >
-        {HUB_STRINGS.back}
-      </button>
+      <section className="hz-panel hz-collection-grid">
+        <h1 id="hz-collection-title" className="hz-subtitle">
+          {strings.collectionHeading}
+        </h1>
+        <p className="hz-help" data-testid="collection-progress">
+          {collectionProgress(strings, owned, cards.length)}
+        </p>
+        <RosterStrip
+          cards={cards}
+          selectedId={card?.id ?? viewedId}
+          name="hz-collection"
+          prefix="collection"
+          onSelect={onView}
+          strings={strings}
+          autofocus
+        />
+      </section>
+      {card === undefined ? null : <CreatureDetails card={card} strings={strings} />}
+      <LaterShelf locale={locale} testId="collection-later" items={collectionLater(strings)} />
     </main>
+  );
+}
+
+/** The tab with its own "which chip is shown" state, starting on the first creature. */
+export function CreatureCollection({
+  cards,
+  locale,
+}: {
+  readonly cards: readonly CreatureCardView[];
+  readonly locale?: Locale;
+}) {
+  const [viewedId, setViewedId] = useState(cards[0]?.id ?? "");
+  return (
+    <CreatureCollectionView
+      cards={cards}
+      viewedId={viewedId}
+      onView={setViewedId}
+      {...(locale === undefined ? {} : { locale })}
+    />
   );
 }

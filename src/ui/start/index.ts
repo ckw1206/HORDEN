@@ -12,3 +12,4 @@ export {
   startStrings,
 } from "./start-strings";
 export type { BootStrings, StartStrings } from "./start-strings";
+export { START_CSS } from "./start-css";

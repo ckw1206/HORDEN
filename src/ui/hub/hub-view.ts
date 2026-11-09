@@ -1,6 +1,6 @@
 /**
- * `ui/hub/hub-view` — the view-models of `CharacterSelect` and `ModeRegionSelect`
- * (`08` §5.1, §5.3). Every figure is a formatting of an authored record or a profile value;
+ * `ui/hub/hub-view` — the view-models of Camp and the Collection
+ * (`08` §4.2, §5.1, §5.3). Every figure is a formatting of an authored record or a profile value;
  * none is a game rule. Locked means "not in `ownedCreatureIds`" (`R-15.7`).
  */
 
@@ -8,7 +8,6 @@ import { ABILITY_DEFS, type AbilityDef } from "@/content/abilities";
 import type { CharacterDef } from "@/content/creatures";
 import { VERDANT_REGIONS } from "@/content/maps/verdant_wilds";
 import { UNLOCK_DEFS, type UnlockDef } from "@/content/meta";
-import { HUB_STRINGS } from "./hub-strings";
 
 /** An ability row: name, element and copy, or the bare id when no record exists. */
 export interface AbilityRowView {
@@ -32,8 +31,8 @@ export interface CreatureCardView {
   /** One line per `statModifiers` entry. */
   readonly modifiers: readonly string[];
   readonly startingAbility: AbilityRowView;
-  /** `HUB_STRINGS.passiveNotInPhase` when the record's passive is `null`. */
-  readonly passive: string;
+  /** The passive trait id, or `null` when the record has none (`08` §2.4 label). */
+  readonly passive: string | null;
   readonly ultimate: AbilityRowView & { readonly cooldown: string };
 }
 
@@ -94,7 +93,7 @@ export function buildCreatureCards(
       moveSpeed: `×${def.baseMoveSpeedMult.toFixed(2)}`,
       modifiers: def.statModifiers.map(modifierLine),
       startingAbility: abilityRow(abilities, def.startingAbilityId),
-      passive: def.passiveTraitId === null ? HUB_STRINGS.passiveNotInPhase : def.passiveTraitId,
+      passive: def.passiveTraitId,
       ultimate,
     };
   });

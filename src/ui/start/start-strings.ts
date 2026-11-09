@@ -11,18 +11,24 @@ import { defineCatalog, resolveStrings, type Locale, type Strings } from "../roo
 export const START_CATALOG = defineCatalog(
   {
     title: "HORDEN",
+    window: "Begin",
     play: "Play",
+    later: "Later",
+    version: "Content version",
     signIn: "Sign in — not in this phase",
     createAccount: "Create account — not in this phase",
     /** C2, the short variant, under the wordmark. */
     tagline: "No account needed — runs are kept only if you keep them. Rank is always kept.",
-    /** C1, the helper text, under the entries. */
+    /** C1, the helper text, under Play. */
     helper:
       'No account needed — a run is kept only if you choose "Keep progress?" at its end; your character\'s rank is always kept on this device',
   },
   {
     title: "HORDEN",
-    play: "開始",
+    window: "開始",
+    play: "開始遊戲",
+    later: "稍後",
+    version: "內容版本",
     signIn: "登入 — 本階段尚未開放",
     createAccount: "建立帳號 — 本階段尚未開放",
     tagline: "無需帳號 — 只有你選擇保留，冒險紀錄才會保留。等級一律保留。",
@@ -33,7 +39,6 @@ export const START_CATALOG = defineCatalog(
 
 export const BOOT_CATALOG = defineCatalog(
   {
-    heading: "Loading",
     loading: "Loading content…",
     failedHeading: "The game could not start",
     failedDetail: "The content did not load.",
@@ -41,7 +46,6 @@ export const BOOT_CATALOG = defineCatalog(
     back: "Back",
   },
   {
-    heading: "載入中",
     loading: "正在載入內容…",
     failedHeading: "遊戲無法啟動",
     failedDetail: "內容未能載入。",

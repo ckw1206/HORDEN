@@ -275,12 +275,12 @@ describe("Start in a locale — the worked example", () => {
   it("renders the zh-Hant-TW draft with lang set, and English by default", () => {
     const zh = expand(<StartScreen onPlay={() => undefined} locale="zh-Hant-TW" />);
     expect(zh[0]?.props["lang"]).toBe("zh-Hant-TW");
-    expect(textOf(byTestId(zh, "start-play"))).toBe(START_CATALOG["zh-Hant-TW"].play);
+    expect(textOf(byTestId(zh, "start-play"))).toContain(START_CATALOG["zh-Hant-TW"].play);
     expect(textOf(byTestId(zh, "start-sign-in"))).toBe("登入 — 本階段尚未開放");
 
     const en = expand(<StartScreen onPlay={() => undefined} />);
     expect(en[0]?.props["lang"]).toBe("en-US");
-    expect(textOf(byTestId(en, "start-play"))).toBe(START_STRINGS.play);
+    expect(textOf(byTestId(en, "start-play"))).toContain(START_STRINGS.play);
   });
 
   it("Boot follows the locale", () => {

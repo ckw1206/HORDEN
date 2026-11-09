@@ -1,5 +1,6 @@
 /**
- * `ui/start/boot-screen` — `Boot` (N0), the content-load gate (`08` §2.1, §2.3, §2.5.3).
+ * `ui/start/boot-screen` — `Boot` (N0), the content-load gate (`08` §2.1, §2.3, §2.5.3), drawn
+ * inside the Start window (UI v2 §5.1).
  * {@link BootGate} runs the host's `load` on entry. On success it calls `onLoaded`; on
  * failure the panel stays, names the failure, and offers Retry and Back, so the node always
  * has two live exits. The screen builds no service: `load` is a prop.
@@ -21,7 +22,10 @@ export interface BootScreenViewProps {
   readonly locale?: Locale;
 }
 
-/** The markup of both states. Back is live in both, so the node is never a trap. */
+/**
+ * The Start window's body in both states. Back is live in both, so the node is never a trap.
+ * The loading bar is indeterminate: the load reports no progress, so none is drawn.
+ */
 export function BootScreenView({
   status,
   message,
@@ -32,18 +36,10 @@ export function BootScreenView({
   const failed = status === "failed";
   const strings = bootStrings(locale);
   return (
-    <main
-      lang={locale}
-      className="hz-screen hz-boot"
-      data-testid="boot-screen"
-      data-status={status}
-      aria-labelledby="hz-boot-title"
-    >
-      <h1 id="hz-boot-title" className="hz-title" tabIndex={-1}>
-        {failed ? strings.failedHeading : strings.heading}
-      </h1>
+    <div className="hz-boot" data-testid="boot-screen" data-status={status}>
       {failed ? (
-        <section role="alert" className="hz-panel" data-testid="boot-failure">
+        <section role="alert" data-testid="boot-failure">
+          <p className="hz-boot-heading">{strings.failedHeading}</p>
           <p>{strings.failedDetail}</p>
           <p className="hz-help" data-testid="boot-failure-message">
             {message}
@@ -75,6 +71,7 @@ export function BootScreenView({
           <p role="status" data-testid="boot-loading">
             {strings.loading}
           </p>
+          <progress className="hz-boot-progress" aria-label={strings.loading} />
           <div className="hz-row">
             <button
               type="button"
@@ -89,7 +86,7 @@ export function BootScreenView({
           </div>
         </>
       )}
-    </main>
+    </div>
   );
 }
 
