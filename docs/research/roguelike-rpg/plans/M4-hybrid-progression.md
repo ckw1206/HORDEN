@@ -4,7 +4,7 @@
 
 **Goal:** Runs feed a persistent bank — content unlocks, bounded permanent power and a hub with three services — through the persistent currencies (two at MVP, pending the owner's D6 confirmation), so that a failed run still pays into something the player wants, and the 3-death playtest passes.
 
-**Architecture:** The five-layer persistence model (05 §4) becomes a per-field `Layer` tag checked by a sim test: L4 data must reset on run end, L1–L3 data lives only in the bank. `BankState` and every rule that changes it are Core types (`src/Core/Progression/`); Persistence references Core and only serializes them (AGENTS.md §3: a shared type is declared in the lowest layer that produces it). The bank store is a single small versioned file with atomic writes and pure migrations; it commits only on run-end transactions, each settled exactly once by `RunId`. The economy is simulated headless as a test fixture, not measured by telemetry.
+**Architecture:** The five-layer persistence model (05 §4) becomes a per-field `Layer` tag checked by a sim test: L4 data must reset on run end, L1–L3 data lives only in the bank. `BankState` and every rule that changes it are Core types (`src/Core/Progression/`); Persistence references Core and only serializes them (AGENTS.md §3: a shared type is declared in the lowest layer that produces it). The bank store is a single small versioned file with atomic writes and pure migrations. It is written at two kinds of commit and never mid-run: a run-end transaction, settled exactly once by `RunId`, and a hub transaction after each hub purchase or House-Rule change. View settings are not bank data: Persistence writes them to a separate settings file whose contents it does not interpret. The economy is simulated headless as a test fixture, not measured by telemetry.
 
 **Tech Stack:** M0–M3 stack.
 
@@ -13,8 +13,8 @@
 ## Global Constraints
 
 - Five layers: L1 content unlocks, L2 bounded permanent power, L3 hub + narrative, L4 run power (fully reset), L5 player skill (no currency) (05 §4).
-- **Gate before Task 4: the owner confirms the persistent currency count.** 08 D6 leaves "Currency count 2-vs-3 persistent" open; the plan builds 05 §18 Q1's lean — 2 persistent (Essence → L2 lines; Tokens → L1 unlocks) + the 2 run-scoped from M2, Favor not built (08 P2). One job, one faucet, one sink each. A "3" answer adds one currency record and its sink; no schema change.
-- **The L2 total-power budget fraction has no value anywhere (05 §18 Q2, 08 D6).** Task 4 implements the cap mechanism; the fraction stays a PA-4 placeholder until the owner sets it, and Task 8's bot sweep is the instrument that bounds it. The fraction therefore gates M4's **exit**, not its start. The plans README's "Blocked until" cell for M4 ("D6 L2 budget fraction set") needs the same correction.
+- **Gate before Task 4: the owner confirms the persistent currency count.** 08 D6 leaves "Currency count 2-vs-3 persistent" open; the plan builds 05 §18 Q1's lean — 2 persistent (Essence → L2 lines; Tokens → L1 unlocks) + the 2 run-scoped from M2, Favor not built (08 P2). One job, one faucet, one sink each. The bank keys persistent balances by currency `ContentId` (Task 2), so a "3" answer adds one currency record and its sink, and existing saves load the new balance as 0 with no migration.
+- **The L2 total-power budget fraction has no value anywhere (05 §18 Q2, 08 D6).** Task 4 implements the cap mechanism; the fraction stays a PA-4 placeholder until the owner sets it, and Task 8's bot sweep is the instrument that bounds it. The fraction therefore gates M4's **exit**, not its start.
 - Unlocks are milestone-shaped, not drop-shaped: ≈6–10 visible unlocks at MVP, carrying 05 §7's own ⚠ estimate flag (08 P6).
 - Hub = 3 services + a House-Rules board (05 §6); no hub mini-games.
 - Difficulty T1 modifier dial and T2 (≥2 new mechanics + assist floor); tiers never cut faucet rates (08 P7).
@@ -23,10 +23,14 @@
 - Player-slot arrays are sized from placeholder rule `party.max_slots` (08 D9 open); solo uses slot 0.
 - Death-loss strictness lean: pure inheritance at MVP (05 §18 Q5) — owner confirms (08 P10/D6).
 - Scope out: Favor, seasons, NG+, endgame modes, a third persistent currency (08 §3 M4).
+- Event kinds: M4 emits no event kinds and creates no events file. Settlement, milestones and hub purchases run outside `Step` and read M3's `RunResult`; they consume only kinds defined in M0–M3 (README "Event kinds").
+- Systems: settlement, `Milestones.Apply` (it reads `RunResult.Counts` at settlement) and hub purchases run outside `Step`, so they have no `content/systems.json` record. The only per-tick additions are T2 mechanics (Task 7); each is an `ISimSystem` with its own `{ id, order }` record in its kind's band (200–299 combat, 300–399 status, 400–499 AI), added in the task that creates it.
 
 ## Review Focus
 
-- The game is killed between the bank write and the run-store clear, or the run store's `Ended` record is lost and an older snapshot resumes → Task 2 test: relaunch, resume and a second victory under the same `RunId` credit nothing.
+- The game is killed between the bank write and the run-store clear, or the run store's `Ended` record is lost and an older `InProgress` snapshot of a banked run remains → Task 2 test: on relaunch that record is discarded, never offered for resume, and the bank is unchanged.
+- A hub purchase is lost on quit → Task 2 and Task 6 tests: buy → quit → relaunch → purchase present.
+- A new currency breaks old saves → Task 2 test: an old save loads with the new balance at 0 and no error.
 - An old save from a previous schema version is loaded → Task 3 golden migration tests from every past version to current.
 - A run-scoped field is accidentally persisted (L4 leak) → Task 1 test enumerates every field tagged L4 and asserts it is zero/empty after `run.victory` and after `run.defeat`.
 - A difficulty tier reduces Essence or Token income → Task 7 test: faucet rates are identical across T1/T2 for the same scripted run.
@@ -38,7 +42,7 @@
 
 **Files:**
 - Create: `<game>/src/Core/Progression/Layer.cs` (`enum Layer { L1, L2, L3, L4 }`), `[Layer(Layer.X)]` attribute; tag every persisted or run-scoped field added so far
-- Test: `<game>/tests/Core.Tests/LayerResetTests.cs`
+- Test: `<game>/tests/Core.Tests/LayerResetTests.cs`; `<game>/tests/Persistence.Tests/LayerTagTests.cs` (the `RunSnapshot` half, since `RunSnapshot` is a Persistence type)
 
 **Interfaces:**
 - Consumes: events `run.victory`, `run.defeat` (M3).
@@ -48,21 +52,21 @@
 - [ ] **Step 2–4:** FAIL → tag fields, implement reset in `RunOutcome` → PASS.
 - [ ] **Step 5: Commit** — `"Progression: layer tags with an L4-reset sim test"`
 
-### Task 2: Bank state, settlement and exactly-once run-end transactions
+### Task 2: Bank state, settlement, exactly-once run-end transactions and hub commits
 
 **Files:**
-- Create: `<game>/src/Core/Progression/BankState.cs`, `Settlement.cs` (Core: types and pure rules); `<game>/src/Persistence/BankStore.cs`, `RunEndTransaction.cs` (Persistence: serialize, write, order); `<game>/content/rules/progression.rules.json` (`bank.committed_run_ids_max` — K, PA-4 placeholder)
+- Create: `<game>/src/Core/Progression/BankState.cs`, `Settlement.cs` (Core: types and pure rules); `<game>/src/Persistence/BankStore.cs`, `RunEndTransaction.cs`, `SettingsStore.cs` (Persistence: serialize, write, order); `<game>/content/rules/progression.rules.json` (`bank.committed_run_ids_max` — K, PA-4 placeholder)
 - Test: `<game>/tests/Core.Tests/SettlementTests.cs`, `<game>/tests/Persistence.Tests/BankStoreTests.cs`
 
 **Interfaces:**
-- Consumes: `RunResult` (M3 Task 6); `AtomicFile`, `SaveHeader`, `RunStore`, `RunSnapshot` with `RunId` and `Phase = Ended` (M3 Task 7).
-- Produces (Core): `BankState { SaveHeader Header; PlayerBank[] Players /* sized from party.max_slots; solo uses slot 0 — 08 day-1 item 8 */; UnlockSet Unlocks; MilestoneCounters Milestones; L2Ranks Ranks; HubState Hub; Settings Settings; Stats Stats; Guid[] CommittedRunIds /* most recent K, oldest evicted first */; }`; `PlayerBank { int Essence; int Tokens; }`; `bool Settlement.Apply(ref BankState b, Guid runId, in RunResult r, RuleSet rules)` — returns false and changes nothing when `runId` ∈ `CommittedRunIds`; otherwise runs the credit steps, appends `runId` and evicts beyond `bank.committed_run_ids_max`. Settlement runs from `RunResult` at run end only, so the bank never changes mid-run. Task 2 ships the guard and the `RunId` log with an empty credit list (its tests credit through a test-injected step); Task 4 adds the Essence deposit and Task 5 the milestone Token awards as steps inside `Settlement.Apply`.
-- Produces (Persistence): `BankStore.Load()/Write(in BankState)`; `RunEndTransaction.Commit(BankStore bank, RunStore run)` — reads the run store's `Ended` record → `Settlement.Apply` → write bank (atomic) if applied → `RunStore.Clear()`. Runs at run end and at every launch that finds an `Ended` record, under both `run.crash_policy` values (M3 Task 7 already closes a `lose_run` in-progress record as `Ended`). This replaces M3's "clear when the hub opens".
-- **Known limit:** a stale run record that survives more than K later commits could credit twice; K is the owner's placeholder.
+- Consumes: `RunResult`, `SaveHeader` (Core, M3 Tasks 6–7); `AtomicFile`, `RunStore`, `RunSnapshot` with `RunId` and `Phase` (Persistence, M3 Task 7); the `CurrencyDef` registry (M2), its `Scope = Persistent` records.
+- Produces (Core): `BankState { SaveHeader Header; PlayerBank[] Players /* sized from party.max_slots; solo uses slot 0 — 08 day-1 item 8 */; MilestoneCounters Milestones; HubState Hub; Guid[] CommittedRunIds /* most recent K, oldest evicted first */; }`; `PlayerBank { int[] Balances; L2Ranks Ranks; UnlockSet Unlocks; }` — `Balances` is dense by index in the registry of persistent currencies (ascending id), so no currency is a named field; `L2Ranks { int[] Rank; }` by L2-line registry index (Task 4); `UnlockSet { bool[] Owned; }` by unlock registry index (Task 5); `MilestoneCounters { int[] Count; bool[] Awarded; }` by milestone registry index (Task 5); `HubState { ContentId[] ActiveHouseRules /* ascending id */; }` (Task 6). The registries are filled by Tasks 4–6, so Task 2's arrays are empty and Task 2 fixes no currency count (gate before Task 4). `BankState.Clone()` deep-copies for hub transactions. `bool Settlement.Apply(ref BankState b, Guid runId, in RunResult r, RuleSet rules)` — returns false and changes nothing when `runId` ∈ `CommittedRunIds`; otherwise runs the credit steps, appends `runId` and evicts beyond `bank.committed_run_ids_max`. Settlement runs from `RunResult` at run end only, so the bank never changes mid-run. Task 2 ships the guard and the `RunId` log with an empty credit list (its tests credit through a test-injected step); Task 4 adds the Essence deposit and Task 5 the milestone Token awards as steps inside `Settlement.Apply`. Validator rule `bank.committed_run_ids_min`: `bank.committed_run_ids_max` ≥ 1.
+- Produces (Persistence): `BankStore.Load() -> BankState` — the file stores every content reference by `ContentId` (08 day-1 item 5), never an index: balances as `{ id, amount }` entries, ranks as `{ id, rank }`, owned unlocks as an id list, milestones as `{ id, count, awarded }`, house rules as an id list; `Load` maps them to registry indices. A registered id with no entry loads as 0 / unowned / not awarded with no migration, so an added currency starts at balance 0. An entry whose id is not registered fails the load with rule `bank.unknown_content_id`, naming the file and field (removing content needs a migration, Task 3). `bool BankStore.Write(in BankState b)` = `AtomicFile.Write`, then read back with `Load` and return true only when the read-back equals `b`. `bool BankStore.CommitHub(in BankState next)` — the hub transaction: the hub applies a purchase in Core on a `Clone()` (`L2Lines.TryBuy`, `Unlocks.TryBuy`, a House-Rule change), then `CommitHub(next)` writes it through `Write`; the caller swaps its in-memory bank to `next` only when `CommitHub` returns true, so a failed write leaves memory and disk on the previous bank. `bool RunEndTransaction.Commit(BankStore bank, RunStore run)` — reads the run store's `Ended` record → `Settlement.Apply` on a clone → `bank.Write` if applied → confirm the read-back header matches and its `CommittedRunIds` contains the record's `RunId` → only then `RunStore.Clear()`. If the confirmation fails, the run record stays and the next launch retries; settlement is idempotent by `RunId`. Runs at run end and at every launch that finds an `Ended` record, under both `run.crash_policy` values (M3 Task 7 already closes a `lose_run` or content-mismatched in-progress record as `Ended`). At launch, an `InProgress` record whose `RunId` is already in `CommittedRunIds` is a stale snapshot of a banked run (as after a lost rename of its `Ended` record): it is discarded with `RunStore.Clear()` and never offered for resume. This replaces M3's "clear when the hub opens". `SettingsStore.Load() -> JsonObject` / `Write(JsonObject)` — View-owned settings (juice, accessibility, hint shown-once state) in a separate file through `AtomicFile`; Persistence does not interpret the object and references no View type.
+- **Known limits:** a stale run record that survives more than K later commits could credit twice; K is the owner's placeholder. The read-back confirms what the OS returns, not what is on disk; M3 Task 7's directory-durability limit applies (on Windows a power loss can still lose the last run's credit, never double it).
 
-- [ ] **Step 1: Failing tests** — `Settlement_is_noop_for_committed_RunId`; `CommittedRunIds_keeps_most_recent_K` (K injected); `Crash_after_bank_write_then_relaunch_resume_and_second_victory_credits_once` (win a run; crash after the bank write with the run store still holding the last room-boundary `InProgress` snapshot, as after a lost rename; relaunch → resume under `resume_room` → play to victory again → commit → bank equals the bank after the first commit and the run store is cleared); `Killed_before_bank_write_credits_on_next_launch` (both `run.crash_policy` values: the `Ended` record is on disk, the bank is not written; relaunch → credited once); `Lose_run_crash_still_banks_earnings` (`InProgress` record under `lose_run` → relaunch → no resume offered, earnings credited); `Bank_is_never_written_mid_run`.
+- [ ] **Step 1: Failing tests** — `Settlement_is_noop_for_committed_RunId`; `CommittedRunIds_keeps_most_recent_K` (K injected); `Committed_run_ids_max_below_1_rejected` (validator `bank.committed_run_ids_min`: 0 fails, 1 passes); `Stale_InProgress_record_with_committed_RunId_discarded_not_resumed` (win a run and commit; restore that run's last room-boundary `InProgress` snapshot to the run store, as after a lost rename; relaunch under each `run.crash_policy` value → no resume offered, run store cleared, bank bytes equal the bank after the first commit); `Killed_before_bank_write_credits_on_next_launch` (both `run.crash_policy` values: the `Ended` record is on disk, the bank is not written; relaunch → credited once); `Lose_run_crash_still_banks_earnings` (`InProgress` record under `lose_run` → relaunch → no resume offered, earnings credited); `Run_store_cleared_only_after_bank_readback_confirms_RunId` (fault-injected `AtomicFile` that skips the rename → `Commit` returns false and the run record is still on disk; next launch with a working `AtomicFile` credits once); `Hub_commit_survives_quit_and_relaunch` (test-injected purchase on a clone → `CommitHub` → drop the store → a new `BankStore` on the same directory → `Load` shows the purchase); `Failed_hub_commit_leaves_previous_bank`; `Added_currency_record_loads_as_zero_without_migration` (write a bank with one persistent currency registered; load with a content set that registers a second → its balance is 0, the first is unchanged, no error); `Unknown_bank_content_id_refused_with_named_reason`; `Settings_object_round_trips_unchanged`; `Bank_is_never_written_mid_run`.
 - [ ] **Step 2–4:** FAIL → implement → PASS.
-- [ ] **Step 5: Commit** — `"Progression: bank state with exactly-once run-end settlement"`
+- [ ] **Step 5: Commit** — `"Progression: bank state with exactly-once run-end settlement and hub commits"`
 
 ### Task 3: Migrations with golden save files
 
@@ -82,14 +86,14 @@
 Starts after the owner's currency-count answer (Global Constraints).
 
 **Files:**
-- Create: `<game>/content/currencies/essence.json`, `tokens.json`; `<game>/src/Core/Progression/L2Lines.cs`, `Deposits.cs`; `<game>/content/l2_lines/*.json`; add `l2.budget_fraction` (placeholder) to `<game>/content/rules/progression.rules.json`
+- Create: `<game>/content/currencies/essence.json`, `tokens.json`; `<game>/src/Core/Progression/L2Lines.cs`, `Deposits.cs`; `<game>/content/l2_lines/*.json`; add `l2.budget_fraction` and `l2.run_power_reference` (both PA-4 placeholders) to `<game>/content/rules/progression.rules.json`
 - Test: `<game>/tests/Core.Tests/L2Tests.cs`
 
 **Interfaces:**
 - Consumes: `CurrencyDef` (M2), `BankState`, `RunResult`.
-- Produces: `L2LineDef { ContentId Id; int MaxRank; int[] CostPerRank; int[] PowerPerRank; }`; `L2Lines.TryBuy(ref BankState b, int player, ContentId line)` rejects on rank cap, insufficient Essence, or when `sum(PowerPerRank bought) > budget` where budget = `l2.budget_fraction` × `run_power_reference` (both injected in tests); `Deposits.Essence(in RunResult r, RuleSet rules) -> int` — the Essence faucet is the run-end deposit proportional to run achievement (05 §5), sink = L2 lines; the Token faucet is milestone triggers (Task 5), sink = unlock purchases (Task 5). No new event kinds.
+- Produces: `L2LineDef { ContentId Id; int MaxRank; int[] CostPerRank; int[] PowerPerRank; }`; `L2Lines.TryBuy(ref BankState b, int player, ContentId line)` raises `Players[player].Ranks` and debits the Essence entry of `Players[player].Balances`; it rejects on rank cap, insufficient Essence, or when `sum(PowerPerRank bought) > budget` where budget = `l2.budget_fraction` × `l2.run_power_reference` (both injected in tests); the hub commits a successful buy through `BankStore.CommitHub` (Task 2); `Deposits.Essence(in RunResult r, RuleSet rules) -> int` — the Essence faucet is the run-end deposit proportional to run achievement (05 §5), sink = L2 lines; the Token faucet is milestone triggers (Task 5), sink = unlock purchases (Task 5). No new event kinds.
 
-- [ ] **Step 1: Failing tests** — `Rank_cap_enforced`; `Budget_cap_enforced_with_injected_fraction`; `Essence_only_from_run_end_deposit`; `Tokens_only_from_milestones`; `Tooltip_names_single_sink`.
+- [ ] **Step 1: Failing tests** — `Rank_cap_enforced`; `Budget_cap_enforced_with_injected_fraction`; `Essence_only_from_run_end_deposit`; `Tooltip_names_single_sink`. (`Tokens_only_from_milestones` is Task 5's: before Task 5 no Token faucet exists, so the test would pass vacuously.)
 - [ ] **Step 2–4:** FAIL → implement → PASS.
 - [ ] **Step 5: Commit** — `"Progression: Essence, Tokens and budget-capped L2 lines"`
 
@@ -101,9 +105,9 @@ Starts after the owner's currency-count answer (Global Constraints).
 
 **Interfaces:**
 - Consumes: `RunResult.Counts` (M3 Task 6), which counts event kinds defined by M1–M3 (e.g. `run.victory`, `room.cleared`, `stagger.broken`).
-- Produces: `MilestoneDef { ContentId Id; ContentId TriggerEvent; int TriggerCount; int TokenAward; }`; `Milestones.Apply(in RunResult r, ref BankState b)` — called only from `Settlement.Apply`; advances counters and awards Tokens (the Token faucet, 05 §5 "achievement-shaped milestones"); `UnlockDef { ContentId Id; ContentId Grants /* weapon, path, mode */; int TokenCost; }`; `Unlocks.TryBuy(ref BankState b, int player, ContentId unlock)` spends Tokens (the Token sink, 05 §5 "unlock purchases in hub"). No new event kinds.
+- Produces: `MilestoneDef { ContentId Id; ContentId TriggerEvent; int TriggerCount; int TokenAward; }`; `Milestones.Apply(in RunResult r, ref BankState b)` — called only from `Settlement.Apply`; advances `MilestoneCounters` and awards Tokens (the Token faucet, 05 §5 "achievement-shaped milestones") to slot 0, because `RunResult.Counts` is not per player (per-slot attribution waits on 08 D9); `UnlockDef { ContentId Id; ContentId Grants /* weapon, path, mode */; int TokenCost; }`; `Unlocks.TryBuy(ref BankState b, int player, ContentId unlock)` spends the Tokens entry of `Players[player].Balances` and sets `Players[player].Unlocks` (the Token sink, 05 §5 "unlock purchases in hub"); the hub commits a successful buy through `BankStore.CommitHub` (Task 2); the validator prints the line `unlocks.visible_count: <n>` with its placeholder list. No new event kinds.
 
-- [ ] **Step 1: Failing tests** — `Milestone_awards_tokens_at_trigger_count`; `No_token_from_random_drop` (validator `unlock.milestone_shaped`: every Token award is an event-count milestone); `Unlock_purchase_spends_tokens_and_grants`; `Unlock_count_reported_by_validator` (prints total so the 6–10 band is visible; no assertion on the ⚠ estimate).
+- [ ] **Step 1: Failing tests** — `Milestone_awards_tokens_at_trigger_count`; `No_token_from_random_drop` (validator `unlock.milestone_shaped`: every Token award is an event-count milestone); `Unlock_purchase_spends_tokens_and_grants`; `Tokens_only_from_milestones` (a scripted run with no milestone reached credits no Tokens; the only Token credit path is `Milestones.Apply`); `Validator_output_contains_unlock_count_line` (fixture with 3 unlock records → output contains `unlocks.visible_count: 3`; nothing asserts the 6–10 band, which is a ⚠ estimate).
 - [ ] **Step 2–4:** FAIL → implement → PASS.
 - [ ] **Step 5: Commit** — `"Progression: milestone Token awards and Token-priced unlocks"`
 
@@ -111,12 +115,12 @@ Starts after the owner's currency-count answer (Global Constraints).
 
 **Files:**
 - Create: `<game>/src/View/HubModel.cs`, `<game>/content/hub/services.json`, `<game>/content/hub/house_rules.json`; adapter hub scene under `<game>/engines/<engine>/`
-- Test: `<game>/tests/View.Tests/HubTests.cs`
+- Test: `<game>/tests/View.Tests/HubTests.cs`, `<game>/tests/Persistence.Tests/HubCommitTests.cs`
 
 **Interfaces:**
-- Produces: `HubVm { ServiceVm[] Services /* exactly 3 at MVP: L2 upgrade terminal, smith (M2 UpgradeService), unlock board */; HouseRuleVm[] Rules; }` — the third service is the unlock board unless the owner's D6 hub list says otherwise; House Rules are settings records (05 §6 Fact 6.3) that change rules, never grant currency. No new event kinds.
+- Produces: `HubVm { ServiceVm[] Services /* exactly 3 at MVP: L2 upgrade terminal, smith (M2 UpgradeService), unlock board */; HouseRuleVm[] Rules; }` with `ServiceVm { ContentId Id; bool Enabled; }` and `HouseRuleVm { ContentId Id; bool Active; }` — the third service is the unlock board unless the owner's D6 hub list says otherwise; House Rules are records (05 §6 Fact 6.3) that change rules, never grant currency; the active set is `BankState.Hub.ActiveHouseRules` (Core). `HubModel` builds the view-model from a `BankState`; the adapter applies each purchase or House-Rule change in Core on a `Clone()` and commits it with `BankStore.CommitHub` (Task 2) — View references no Persistence type. No new event kinds.
 
-- [ ] **Step 1: Failing tests** — `Hub_lists_exactly_the_configured_services`; `House_rule_toggle_changes_rules_record_not_bank_currency`; `Death_to_hub_to_rerun_screen_chain_has_at_most_N_screens` (N injected; 06 R2 target ≤ ~2 min is a playtest measure, not a unit test).
+- [ ] **Step 1: Failing tests** — `Hub_lists_exactly_the_configured_services`; `House_rule_toggle_changes_active_rules_not_balances`; `Hub_purchases_survive_quit_and_relaunch` (Persistence: buy an L2 rank, buy an unlock and toggle a House Rule, each committed with `CommitHub` → quit → a new `BankStore` on the same directory → `Load` → all three present); `Death_to_hub_to_rerun_screen_chain_has_at_most_N_screens` (N injected; 06 R2 target ≤ ~2 min is a playtest measure, not a unit test).
 - [ ] **Step 2–4:** FAIL → implement → PASS.
 - [ ] **Step 5: Commit** — `"Hub: three services and the House-Rules board"`
 
@@ -127,7 +131,7 @@ Starts after the owner's currency-count answer (Global Constraints).
 - Test: `<game>/tests/Core.Tests/DifficultyTests.cs`
 
 **Interfaces:**
-- Produces: `TierDef { ContentId Id; ContentId[] AddedMechanics; ContentId[] ModifierDials; }` (validator: T2 has ≥2 `AddedMechanics`, 08 P7); assist dial = one additive-resilience setting, opt-in, never shown as a score (06 §D). No new event kinds.
+- Produces: `TierDef { ContentId Id; ContentId[] AddedMechanics; ContentId[] ModifierDials; }` (validator: T2 has ≥2 `AddedMechanics`, 08 P7); the run's tier is `ReplayRecord.Start.Tier` (`RunStart`, README shared interfaces), so a golden replays its tier; an added mechanic that runs per tick is an `ISimSystem` whose `content/systems.json` record (in its kind's band) and `SystemCatalog` entry are added in this task; assist dial = one additive-resilience setting, opt-in, never shown as a score (06 §D). No new event kinds.
 
 - [ ] **Step 1: Failing tests** — `Faucet_rates_identical_across_tiers` (same scripted run on T1 and T2 → same Essence/Token deposits for the same achievements); `T2_requires_two_added_mechanics`; `Assist_changes_damage_taken_only` (no change to rewards or summary score fields).
 - [ ] **Step 2–4:** FAIL → implement → PASS.
@@ -136,7 +140,8 @@ Starts after the owner's currency-count answer (Global Constraints).
 ### Task 8: Economy-sim fixture and L2 bot sweep
 
 **Files:**
-- Create: `<game>/tools/EconSim/` (headless runner over the core with scripted bots), `<game>/tests/Core.Tests/EconomyFixtureTests.cs`, `<game>/docs/playtests/M4-econ.md`
+- Create: `<game>/tools/EconSim/EconSim.csproj` (headless runner over the core with scripted bots), `<game>/tests/EconSim.Tests/EconSim.Tests.csproj` (`net8.0`, xUnit, references EconSim) with `EconomyFixtureTests.cs`, `<game>/docs/playtests/M4-econ.md`
+- Modify: `<game>/Game.sln` — add `EconSim.csproj` and `EconSim.Tests.csproj`
 
 **Interfaces:**
 - Consumes: the whole core headless; bots are `IBrain`-style input generators for player slots.

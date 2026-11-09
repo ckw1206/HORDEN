@@ -4,7 +4,7 @@
 
 **Goal:** A full seeded run through one biome — authored room templates assembled by a constrained generator, route choice through door reward telegraphs, a boss, victory and defeat, a resumable run store and a four-deposit run summary — that playtesters describe as authored, not random.
 
-**Architecture:** Two-level seeded generation (07 §9.4): a per-biome concept graph is walked on the `"layout"` stream to place room templates; each room's interior (spawns, pickups) is a second pass on `"spawns"`, so interiors reroll without moving the layout. Pacing anchors are data; the probability governor is core data that never reaches the UI. The core serializes its own state to bytes; the run store (Persistence, which references Core) writes those bytes at room boundaries and at the run outcome.
+**Architecture:** Two-level seeded generation (07 §9.4): a per-biome concept graph is walked on the `"layout"` stream to place room templates; each room's interior (spawns, pickups) is a second pass on `"spawns"`, so interiors reroll without moving the layout. Pacing anchors are data; the probability governor is core data that never reaches the UI. The core serializes its own state to bytes and owns every type a save carries (`SaveHeader`, `RunResult`); the run store (Persistence, which references Core) writes those bytes at room boundaries and at the run outcome, and no Core type references Persistence or View (AGENTS.md §3).
 
 **Tech Stack:** M0–M2 stack.
 
@@ -21,6 +21,9 @@
 - The readable camera area is room-template data (04 §4.6: the default arena fits one camera view), validated at load against the D1 camera constants. The core reads only template data; the adapter's window, aspect ratio and zoom never reach the core and never affect spawns.
 - Player-slot arrays are sized from placeholder rule `party.max_slots` (08 D9 open); solo uses slot 0.
 - Crash-during-run rule (resume-from-room vs lose-run) is an owner call at this milestone (08 D5, 07 §12). Task 7 implements both behind one rules flag; the flag's value is the owner's. Under both values the run's outcome record survives a crash, so earnings are still banked (08 W4: "death = run over → hub, meta currency banked"); `lose_run` loses only the in-progress resume.
+- Event kinds: every kind a task emits is registered in `<game>/content/events/world.events.json` in that task, and the emitting system lists it in its `static readonly string[] Emits` (README "Event kinds"; unregistered kinds fail at sim construction with `content.event_registered`). M3 emits `room.entered`, `room.cleared` (Task 2), `run.victory`, `run.defeat` (Task 6) and consumes only kinds defined in M0–M3.
+- Systems: every new per-tick system is an `ISimSystem` (`void Run(Simulation sim)`) with one `{ id, order }` record in `<game>/content/systems.json`, added by the task that creates it, in its order band (100–199 input, 200–299 combat, 300–399 status, 400–499 AI, 500–599 rewards/economy, 600–699 run flow). M3 adds `sys.room_flow` (600, Task 2), `sys.encounter_waves` (610, Task 4), `sys.room_rewards` (620, Task 3; after `sys.room_flow` so it reads `room.entered`/`room.cleared` in the tick they are emitted, and clear of M2's `sys.ledger` 510) and `sys.run_outcome` (650, Task 6).
+- The run's biome comes from `ReplayRecord.Start.Biome` (`RunStart { ContentId Biome; ContentId Tier; }`, README shared interfaces); M3 sets `Tier` to `ContentId.None` and M4 Task 7 fills it.
 
 ## Review Focus
 
@@ -28,7 +31,7 @@
 - The same seed generates different layouts after a template is added to a *different* biome → Task 2 test: biome registries are filtered by biome id before any draw.
 - A door telegraph shows a reward the room then doesn't give → Task 3 test: the reward assigned at assembly is the one granted on clear.
 - The game crashes or is killed mid-write of the run store → Task 7 test: partially written temp file is ignored and the previous snapshot loads.
-- A restored run diverges from an uninterrupted one → Task 7 test: save mid-run, restore, continue → same final hash.
+- A restored run diverges from an uninterrupted one, or the codec silently drops a run-scoped field → Task 7 tests: save → load → save is byte-equal; each run-scoped component changes the saved bytes; save mid-run, restore, continue → same final hash and RNG positions.
 - An enemy spawns outside the camera area or inside the player's attack → Task 5 test: every spawn point lies inside the template's `CameraArea` and passes the minimum-distance rule.
 - A different window aspect ratio changes where enemies spawn → Task 5 test: no core input or snapshot field carries camera or window data.
 
@@ -50,44 +53,50 @@
 ### Task 2: Concept graph, seeded room-graph assembler and room flow
 
 **Files:**
-- Create: `<game>/src/Core/World/ConceptGraph.cs`, `Assembler.cs`, `RunLayout.cs`, `RoomFlow.cs`; `<game>/content/biomes/<biome>/concept_graph.json`, `pacing.json`
+- Create: `<game>/src/Core/World/ConceptGraph.cs`, `Assembler.cs`, `RunLayout.cs`, `RoomFlow.cs`; `<game>/content/biomes/<biome>/concept_graph.json`, `pacing.json`; `<game>/content/events/world.events.json`
+- Modify: `<game>/content/systems.json` (add `sys.room_flow`), `<game>/src/Core/Systems/SystemCatalog.cs`
 - Test: `<game>/tests/Core.Tests/AssemblerTests.cs`, `RoomFlowTests.cs`
 
 **Interfaces:**
-- Consumes: `Registry<RoomTemplate>`, `RngStreams` (`"layout"`), event `died` (M1).
-- Produces: `ConceptGraph { Node[] Nodes; Edge[] Edges; }` where a node names a room *kind* or a fixed frame position (entry, treasure, recovery, boss); `PacingDef { int RoomsToBoss; int TreasureAt; int RecoveryAt; KindCount[] Mix; }`; `RunLayout Assembler.Build(ContentId biome, ulong runSeed, ContentSet content)` → `RunLayout { RoomSlot[] Rooms; Link[] Links; }` with `RoomSlot { ContentId Template; ContentId Variant; ContentId RewardType; }`; `RoomFlow` holds `int RoomIndex` and advances it through `RunLayout.Links` on the chosen door; events `room.entered` (`Amount` = room index, `A` = template id, `B` = the slot's reward type) and `room.cleared` (`Amount` = room index; emitted on the tick the room's last spawned enemy emits `died`).
+- Consumes: `Registry<RoomTemplate>`, `RngStreams` (`"layout"`), `RunStart.Biome` (from `ReplayRecord.Start`), event `died` (M1).
+- Produces: `ConceptGraph { Node[] Nodes; Edge[] Edges; }` with `Node { ContentId Kind; ContentId Frame; }` (`Kind` ∈ `room_kinds`; `Frame` ∈ {entry, treasure, recovery, boss} for a fixed frame position, else `ContentId.None`) and `Edge { int From; int To; }` (indices into `Nodes`); `PacingDef { int RoomsToBoss; int TreasureAt; int RecoveryAt; KindCount[] Mix; }` with `KindCount { ContentId Kind; int Count; }`; `RunLayout Assembler.Build(in RunStart start, ulong runSeed, ContentSet content)` (reads `start.Biome`) → `RunLayout { RoomSlot[] Rooms; Link[] Links; }` with `RoomSlot { ContentId Template; ContentId Variant; ContentId RewardType; }` and `Link { int FromRoom; byte Door; int ToRoom; }` (`Door` indexes the source template's `Doors`; ascending `FromRoom`, then `Door`); `RoomFlow` (`ISimSystem` `sys.room_flow`, order 600) holds `int RoomIndex` and advances it through `RunLayout.Links` on the chosen door; events `room.entered` (`Amount` = room index, `A` = template id, `B` = the slot's reward type) and `room.cleared` (`Amount` = room index; emitted on the tick the room's last spawned enemy emits `died`). Emits: `RoomFlow.Emits = { "room.entered", "room.cleared" }`.
 
 - [ ] **Step 1: Failing tests** — `Same_seed_same_layout`; `Boss_at_RoomsToBoss_treasure_at_TreasureAt_recovery_at_RecoveryAt` (values injected by the test, not read from the placeholder); `Mix_counts_match_pacing_record`; `Every_room_reachable_and_boss_reachable_over_10k_seeds`; `Adding_template_to_other_biome_does_not_change_layout`; `Templates_with_unmatched_doors_never_linked`; `Room_entered_then_cleared_once_per_room_in_order`.
-- [ ] **Step 2–4:** FAIL → implement → PASS. Template choice per node: draw from the biome's templates of that kind, filtered by door compatibility, ascending id order before the draw.
-- [ ] **Step 5: Commit** — `"World: concept graph, seeded two-level assembler (layout pass) and room flow"`
+- [ ] **Step 2: Register** — create `world.events.json` with `room.entered` and `room.cleared`; add `{ "id": "sys.room_flow", "order": 600 }` to `content/systems.json` and the `SystemCatalog` entry `sys.room_flow` → `RoomFlow` (M0 Task 5). Run `tools/Validate` — Expected: exit 0 (no `systems.unique_order` or `content.event_registered` error).
+- [ ] **Step 3–5:** FAIL → implement → PASS. Template choice per node: draw from the biome's templates of that kind, filtered by door compatibility, ascending id order before the draw.
+- [ ] **Step 6: Commit** — `"World: concept graph, seeded two-level assembler (layout pass) and room flow"`
 
 ### Task 3: Reward assignment, door telegraphs and the invisible governor
 
 **Files:**
 - Create: `<game>/src/Core/World/RewardAssigner.cs`, `Governor.cs`; `<game>/content/reward_types/*.json`; `<game>/docs/rules/reward-types.md`
+- Modify: `<game>/content/systems.json` (add `sys.room_rewards`), `<game>/src/Core/Systems/SystemCatalog.cs`
 - Test: `<game>/tests/Core.Tests/RewardAssignmentTests.cs`
 
 **Interfaces:**
 - Consumes: `RunLayout`, `OfferSystem` (M2), `RngStreams` (`"events"`), events `room.entered`, `room.cleared` (Task 2).
-- Produces: `RewardTypeDef { ContentId Id; ContentId Icon; ContentId GrantKind; Scope Scope /* Run | Persistent — 04 §4.9 two-bank encoding */; }`; `RunHistory { int[] RoomsSinceKind; }` (indexed by room-kind registry index, updated on `room.entered`); `Governor.Weights(in RunHistory h) -> int[]` (self-correcting event weights, 04 R3); door snapshot field `RewardType` for render; the governor's weights are **never** written to the snapshot or view-model. No new event kinds (grants go through M2's `reward.offered`/`reward.taken`).
+- Produces: `RewardTypeDef { ContentId Id; ContentId Icon; ContentId GrantKind; Scope Scope /* Run | Persistent — 04 §4.9 two-bank encoding */; }`; `RunHistory { int[] RoomsSinceKind; }` (indexed by room-kind registry index, updated on `room.entered`); `Governor.Weights(in RunHistory h) -> int[]` (self-correcting event weights, 04 R3); door snapshot field `RewardType` for render; the governor's weights are **never** written to the snapshot or view-model; `RewardAssigner` runs as `ISimSystem` `sys.room_rewards` (order 620): it updates `RunHistory` on `room.entered` and opens the slot's reward on `room.cleared`. No new event kinds (grants go through M2's `reward.offered`/`reward.taken`). Emits: `RewardAssigner.Emits` is empty; the offer kinds are declared by M2's `OfferSystem`.
 
 - [ ] **Step 1: Failing tests** — `Door_shows_assigned_reward_type`; `Clear_grants_the_telegraphed_type`; `Governor_weights_absent_from_snapshot` (reflection over `Snapshot` fields finds no governor data); `Governor_raises_weight_after_N_misses` (N injected); `At_most_6_reward_types_registered` (validator `reward_types.max_count`, value from the taxonomy doc).
-- [ ] **Step 2–4:** FAIL → implement → PASS.
-- [ ] **Step 5: Commit** — `"World: door reward telegraphs and an invisible governor"`
+- [ ] **Step 2: Register** — add `{ "id": "sys.room_rewards", "order": 620 }` to `content/systems.json` and the `SystemCatalog` entry `sys.room_rewards` → `RewardAssigner` (M0 Task 5); `tools/Validate` exit 0.
+- [ ] **Step 3–5:** FAIL → implement → PASS.
+- [ ] **Step 6: Commit** — `"World: door reward telegraphs and an invisible governor"`
 
 ### Task 4: Interior pass — encounter waves per room
 
 **Files:**
-- Create: `<game>/src/Core/World/InteriorBuilder.cs`, `EncounterDef.cs`; `<game>/content/encounters/*.json`
+- Create: `<game>/src/Core/World/InteriorBuilder.cs`, `EncounterDef.cs`, `EncounterWaves.cs`; `<game>/content/encounters/*.json`
+- Modify: `<game>/content/systems.json` (add `sys.encounter_waves`), `<game>/src/Core/Systems/SystemCatalog.cs`
 - Test: `<game>/tests/Core.Tests/InteriorTests.cs`
 
 **Interfaces:**
 - Consumes: `RoomSlot`, `RngStreams` (`"spawns"`), event `died` (M1).
-- Produces: `EncounterDef { ContentId Id; Wave[] Waves; int PlayerCountVariant /* 1 at MVP; larger party variants reserved, 02 R9; party size bounded by `party.max_slots` */; }`; `Wave { (ContentId Enemy, int Count, ContentId Role)[] Members; }`; `InteriorBuilder.Build(in RoomSlot slot, ulong runSeed, int roomIndex) -> RoomInterior`. No new event kinds.
+- Produces: `EncounterDef { ContentId Id; Wave[] Waves; int PlayerCountVariant /* 1 at MVP; larger party variants reserved, 02 R9; party size bounded by `party.max_slots` */; }`; `Wave { (ContentId Enemy, int Count, ContentId Role)[] Members; }`; `RoomInterior { ContentId Encounter; SpawnRecord[] Spawns; int SpawnCount; int[] WaveStart; int WaveCount; int CurrentWave; }` — `Spawns` and `WaveStart` are preallocated once at sim construction, sized from the largest encounter in the biome's content (computed at load, not a rule value), so building an interior allocates nothing; `InteriorBuilder.Build(in RoomSlot slot, ulong runSeed, int roomIndex, RoomInterior into)` fills `into`; `EncounterWaves` (`ISimSystem` `sys.encounter_waves`, order 610) spawns wave `CurrentWave + 1` when every enemy of the current wave has emitted `died`. No new event kinds. Emits: `EncounterWaves.Emits = { "entity.spawned" }` (M0's kind).
 
-- [ ] **Step 1: Failing tests** — `Rerolling_spawns_stream_keeps_layout_identical` (07 §9.4 two-level property); `Waves_spawn_in_order_after_previous_cleared`; `Encounter_with_party_variant_2_ignored_in_solo`.
-- [ ] **Step 2–4:** FAIL → implement → PASS.
-- [ ] **Step 5: Commit** — `"World: seeded interior pass with wave encounters"`
+- [ ] **Step 1: Failing tests** — `Rerolling_spawns_stream_keeps_layout_identical` (07 §9.4 two-level property); `Waves_spawn_in_order_after_previous_cleared`; `Encounter_with_party_variant_2_ignored_in_solo`; `Build_allocates_nothing` (allocated-bytes counter unchanged across `Build`).
+- [ ] **Step 2: Register** — add `{ "id": "sys.encounter_waves", "order": 610 }` to `content/systems.json` and the `SystemCatalog` entry `sys.encounter_waves` → `EncounterWaves` (M0 Task 5); `tools/Validate` exit 0.
+- [ ] **Step 3–5:** FAIL → implement → PASS.
+- [ ] **Step 6: Commit** — `"World: seeded interior pass with wave encounters"`
 
 ### Task 5: Area-budget spawns and the on-camera fairness rule
 
@@ -107,28 +116,32 @@
 
 **Files:**
 - Create: `<game>/content/enemies/*.json` (archetypes 2–6), `content/elites/*.json` (1–2, encounter-rule variants per 04 R6), `content/enemies/boss_<biome>.json`, `content/biomes/<biome>/rooms/boss_arena.json`, `<game>/src/Core/Run/RunOutcome.cs`, `<game>/src/Core/Run/RunResult.cs`
+- Modify: `<game>/content/events/world.events.json` (add `run.victory`, `run.defeat`), `<game>/content/systems.json` (add `sys.run_outcome`), `<game>/src/Core/Systems/SystemCatalog.cs`
 - Test: `<game>/tests/Core.Tests/RunOutcomeTests.cs`, `golden/m3-full-run.replay.json`
 
 **Interfaces:**
 - Consumes: event `died` (M1), `room.entered`/`room.cleared` (Task 2).
-- Produces: events `run.victory` (boss `died`), `run.defeat` (last player `died`, with the killing event's attribution as cause); `RunResult { bool Victory; int RoomReached; ContentId Cause; EventCount[] Counts /* (ContentId Kind, int Count) per event kind emitted this run, ascending Kind */; }` built by `RunOutcome` from run-scoped counters on the outcome tick, before the reset; then run-scoped ledgers reset and the relic slot clears (M2). `RunOutcome.Abandon(Simulation sim) -> RunResult` builds a defeat result (empty `Cause`) from a restored state without stepping it (used by Task 7's `lose_run`). `RunResult` is Core data; Persistence (Task 7) and M4 consume it.
+- Produces: `RunOutcome` (`ISimSystem` `sys.run_outcome`, order 650) — each tick it adds the tick's events to run-scoped counters (a dense `int[]` indexed by event-kind registry index), then emits `run.victory` (boss `died`) or `run.defeat` (last player `died`, with the killing event's attribution as cause); `RunResult { bool Victory; int RoomReached; ContentId Cause; EventCount[] Counts; }` with `EventCount { ContentId Kind; int Count; }` (one entry per kind with a non-zero count, ascending `Kind`), built from the counters on the outcome tick, before the reset; then run-scoped ledgers reset and the relic slot clears (M2). `RunOutcome.Current(Simulation sim) -> RunResult` builds the running result so far (`Victory` false, `RoomReached` = `RoomFlow.RoomIndex`, empty `Cause`, current counts) without changing state — Task 7 stores it with every room-boundary snapshot. `RunOutcome.Abandon(Simulation sim) -> RunResult` builds a defeat result (empty `Cause`) from a restored state without stepping it (used by Task 7's `lose_run`). `RunResult` and `EventCount` are Core data; Persistence (Task 7) and M4 consume them. Emits: `RunOutcome.Emits = { "run.victory", "run.defeat" }`.
 
-- [ ] **Step 1: Failing tests** — `Boss_death_emits_victory`; `Player_death_emits_defeat_with_cause_attribution`; `Run_scope_reset_on_both_outcomes`; `RunResult_built_before_reset` (counts are non-zero after a scripted run); `Elite_variant_changes_encounter_rule_not_only_hp` (validator `elite.has_rule_variant`); golden `M3_full_run_hash_stable` (scripted 12-room run).
-- [ ] **Step 2–4:** FAIL → implement → PASS; record the golden file.
-- [ ] **Step 5: Commit** — `"Run: biome content, boss arena and victory/defeat outcomes"`
+- [ ] **Step 1: Failing tests** — `Boss_death_emits_victory`; `Player_death_emits_defeat_with_cause_attribution`; `Run_scope_reset_on_both_outcomes`; `RunResult_built_before_reset` (counts are non-zero after a scripted run); `Current_equals_outcome_counts_at_the_same_tick` (and leaves `StateHasher.Hash` unchanged); `Elite_variant_changes_encounter_rule_not_only_hp` (validator `elite.has_rule_variant`); golden `M3_full_run_hash_stable` (scripted 12-room run; the golden's `ReplayRecord.Start.Biome` names the biome and `Start.Tier` is `ContentId.None`).
+- [ ] **Step 2: Register** — add `run.victory`, `run.defeat` to `world.events.json` and `{ "id": "sys.run_outcome", "order": 650 }` to `content/systems.json` and the `SystemCatalog` entry `sys.run_outcome` → `RunOutcome` (M0 Task 5); `tools/Validate` exit 0.
+- [ ] **Step 3–5:** FAIL → implement → PASS; record the golden file.
+- [ ] **Step 6: Commit** — `"Run: biome content, boss arena and victory/defeat outcomes"`
 
 ### Task 7: Core state codec and run store — room boundaries and outcome, atomic, versioned
 
 **Files:**
-- Create: `<game>/src/Core/StateCodec.cs` (Core; bytes only, no file I/O); `<game>/src/Persistence/Persistence.csproj` (references Core; file I/O lives here, not in Core), `AtomicFile.cs`, `SaveHeader.cs`, `RunStore.cs`
+- Create: `<game>/src/Core/StateCodec.cs` (Core; bytes only, no file I/O), `<game>/src/Core/Save/SaveHeader.cs` (Core: a save's header is Core data that M4's Core `BankState` also carries); `<game>/src/Persistence/Persistence.csproj` (references Core; file I/O lives here, not in Core), `AtomicFile.cs`, `RunStore.cs`; `<game>/tests/Persistence.Tests/Persistence.Tests.csproj` (`net8.0`, xUnit, references Persistence and Core)
+- Modify: `<game>/Game.sln` — add `Persistence.csproj` and `Persistence.Tests.csproj` (`dotnet sln <game>/Game.sln add …`)
 - Test: `<game>/tests/Core.Tests/CoreStateTests.cs`, `<game>/tests/Persistence.Tests/RunStoreTests.cs`
 
 **Interfaces:**
-- Consumes: events `room.cleared` (Task 2), `run.victory`/`run.defeat` (Task 6); `RunResult` (Task 6).
-- Produces: `Simulation.SaveState(IBufferWriter<byte> into)` and `Simulation.LoadState(ReadOnlySpan<byte> state)` (extensions of M0's `Simulation`, not a redefinition) covering entity columns and pool free lists, every RNG stream position, `RoomFlow.RoomIndex`, `RunLayout`, `RunHistory`, run-scoped ledgers and counters, inventory, and `Tick`; `SaveHeader { int SchemaVersion; string ContentVersion; }` (08 day-1 item 7); `AtomicFile.Write(string path, ReadOnlySpan<byte> bytes)` = write `path.tmp` through a `FileStream`, `FileStream.Flush(flushToDisk: true)`, then rename over `path` (`File.Replace` when `path` exists, else `File.Move`; confirm the overloads against the Persistence target framework); `RunSnapshot { SaveHeader Header; Guid RunId; ulong Seed; string RulesetVersion; RunPhase Phase /* InProgress | Ended */; int RoomIndex; byte[] CoreState; RunResult Result /* set when Phase = Ended */; }`; `RunStore.Save(in RunSnapshot s)` at run start, at each `room.cleared` (`InProgress`) and on `run.victory`/`run.defeat` (`Ended`, carrying the `RunResult`); `RunStore.TryLoad(out RunSnapshot s)`; `RunStore.Clear()`; rules flag `run.crash_policy` ∈ {`resume_room`, `lose_run`} (owner value). `RunStore.BeginRun(ulong seed) -> Guid` generates `RunId` at run start (`Guid.NewGuid()`, in Persistence, outside Core), written in the first snapshot and copied into every later one, so a resumed run keeps it. On launch: an `Ended` record is kept for settlement under both policies; an `InProgress` record is resumed under `resume_room`, and under `lose_run` it is restored, closed with `RunOutcome.Abandon` and rewritten as `Ended`. Until M4, `RunStore.Clear()` runs when the hub opens; M4 moves it after the bank write.
-- **Known limit (directory durability):** .NET has no portable API to fsync a directory. On Linux and macOS the store opens the directory and fsyncs it after the rename through a small native call; on Windows the rename is not followed by a directory flush. Where that flush is missing, a power loss can roll the rename back and leave the previous file in place. That file is always complete, so the store loads an older consistent snapshot. M4's `CommittedRunIds` stops this from double-crediting a run.
+- Consumes: events `room.cleared` (Task 2), `run.victory`/`run.defeat` (Task 6); `RunResult`, `RunOutcome.Current`, `RunOutcome.Abandon` (Task 6).
+- Produces (Core): `Simulation.SaveState(IBufferWriter<byte> into)` and `Simulation.LoadState(ReadOnlySpan<byte> state)` (extensions of M0's `Simulation`, not a redefinition) covering everything run-scoped: entity columns and pool free lists; every RNG stream position; `RoomFlow.RoomIndex`, `RunLayout`, `RunHistory` (Tasks 2–3); the current `RoomInterior` and its wave progress (Task 4); `RunOutcome`'s event counters (Task 6); `RunLedger` rows, inventory (relic slot included), open offers with their reroll counts, the `RewardMeta` table and its contributor buffer, and bought build modifiers (M2); `InputBuffer`, status slots, `CcState` and `StaggerState` (M1); and `Tick`. `SaveHeader { int SchemaVersion; string ContentVersion; }` (08 day-1 item 7), declared in Core because Core types (M4 `BankState`) carry it; Persistence only serializes it.
+- Produces (Persistence): `AtomicFile.Write(string path, ReadOnlySpan<byte> bytes)` = write `path.tmp` through a `FileStream`, `FileStream.Flush(flushToDisk: true)`, then rename over `path` (`File.Replace` when `path` exists, else `File.Move`; confirm the overloads against the Persistence target framework); `RunPhase` = `enum RunPhase : byte { InProgress, Ended }`; `RunSnapshot { SaveHeader Header; Guid RunId; ulong Seed; string RulesetVersion; RunPhase Phase; int RoomIndex; byte[] CoreState; RunResult Result; }` — `Result` is the running result from `RunOutcome.Current` while `InProgress` and the final result once `Ended`, so every record on disk carries the earnings so far; `RunStore.Save(in RunSnapshot s)` at run start, at each `room.cleared` (`InProgress`) and on `run.victory`/`run.defeat` (`Ended`); `RunStore.TryLoad(out RunSnapshot s)`; `RunStore.Clear()`; rules flag `run.crash_policy` ∈ {`resume_room`, `lose_run`} (owner value). `RunStore.BeginRun(ulong seed) -> Guid` generates `RunId` at run start (`Guid.NewGuid()`, in Persistence, outside Core), written in the first snapshot and copied into every later one, so a resumed run keeps it. On launch: an `Ended` record is kept for settlement under both policies; an `InProgress` record is resumed under `resume_room`, and under `lose_run` it is restored, closed with `RunOutcome.Abandon` and rewritten as `Ended`. An `InProgress` record whose `ContentVersion` differs from the loaded content cannot be restored: under both policies it is refused for resume with a named reason and rewritten as `Ended` carrying its stored running `Result` (as a defeat), so the earnings up to its last room boundary are still banked. Until M4, `RunStore.Clear()` runs when the hub opens; M4 Task 2 moves it after the bank write is read back and confirmed.
+- **Known limit (directory durability):** .NET has no portable API to fsync a directory. On Linux and macOS the store opens the directory and fsyncs it after the rename through a small native call (confirm the call on each target when implementing). Windows has no directory fsync, so there the rename is not followed by a directory flush. Where the flush is missing, a power loss can roll the rename back and leave the previous file in place; that file is always complete, so the store loads an older consistent snapshot. Ordering limits the damage: nothing that depends on a write happens until the written file has been read back and checked (M4 Task 2 clears the run snapshot only after reading back the bank). A read-back proves the new file is what the OS returns, not that it is on disk, so on Windows a power loss after the read-back can still revert the bank while the run-store clear survives, losing that one run's credit. It never credits a run twice (M4's `CommittedRunIds`). This residual risk is stated, not solved.
 
-- [ ] **Step 1: Failing tests** — `Save_mid_run_restore_continue_hash_equals_uninterrupted_run` (Core, headless: run N ticks, `SaveState`, `LoadState` into a fresh `Simulation`, run M more ticks with the same inputs → same `StateHasher.Hash` and same next draw on every RNG stream as one run of N + M ticks); `Save_then_load_round_trips_and_hash_matches`; `Truncated_tmp_file_ignored_previous_snapshot_loads`; `Lost_rename_leaves_previous_file_loadable` (complete `path.tmp`, old `path`, no rename → loader returns the old snapshot and ignores the temp file); `Content_version_mismatch_refuses_resume_with_named_reason`; `RunId_survives_resume`; `Outcome_writes_Ended_record_with_RunResult`; `Ended_record_kept_on_load_under_both_policies`; `Lose_run_policy_closes_InProgress_as_Ended_defeat_not_resumable` (earnings stay in the `Ended` record for M4 to bank); `Resume_policy_restores_room_start`.
+- [ ] **Step 1: Failing tests** — `Save_load_save_bytes_identical` (Core: run N ticks of a fixture that touches every component listed above, `SaveState` → `LoadState` into a fresh `Simulation` → `SaveState` again → the two byte arrays are equal); `Each_run_scoped_component_changes_saved_bytes` (one case per component in the list: mutate only that component → saved bytes differ, so a component the codec drops fails); `Save_mid_run_restore_continue_hash_equals_uninterrupted_run` (run N ticks, save, load into a fresh `Simulation`, run M more ticks with the same inputs → same `StateHasher.Hash`, same `SaveState` bytes and same next draw on every RNG stream as one run of N + M ticks); `Truncated_tmp_file_ignored_previous_snapshot_loads`; `Lost_rename_leaves_previous_file_loadable` (complete `path.tmp`, old `path`, no rename → loader returns the old snapshot and ignores the temp file); `Content_version_mismatch_refuses_resume_with_named_reason`; `Content_version_mismatch_banks_running_result_under_both_policies` (`InProgress` record after room k with non-zero counts, content version changed → for each `run.crash_policy` value the record is rewritten `Ended` with the stored `Result`, counts unchanged); `Every_InProgress_record_carries_running_result`; `RunId_survives_resume`; `Outcome_writes_Ended_record_with_RunResult`; `Ended_record_kept_on_load_under_both_policies`; `Lose_run_policy_closes_InProgress_as_Ended_defeat_not_resumable` (earnings stay in the `Ended` record for M4 to bank); `Resume_policy_restores_room_start`.
 - [ ] **Step 2–4:** FAIL → implement → PASS.
 - [ ] **Step 5: Commit** — `"Persistence: core state codec and atomic, versioned run store"`
 
@@ -140,7 +153,7 @@
 
 **Interfaces:**
 - Consumes: semantic events of the run (never live core objects): `room.entered` (doors taken), `reward.taken` (M2), `damage.applied`/`died` (M1), `run.victory`/`run.defeat` (Task 6).
-- Produces: `RunSummaryVm { BuildVm Build; ChoiceVm[] KeyChoices; RewardVm[] Rewards; CauseVm CauseOfDeath; PlayerRowVm[] Rows; }` — the four deposits (05 §10); `Rows` sized from `party.max_slots`, solo uses slot 0 (06 R11 reservation).
+- Produces: `RunSummaryVm { BuildVm Build; ChoiceVm[] KeyChoices; RewardVm[] Rewards; CauseVm CauseOfDeath; PlayerRowVm[] Rows; }` — the four deposits (05 §10); `BuildVm { ContentId[] Equipped /* item base per slot, ascending slot index */; ContentId[] Modifiers /* ascending id */; }` (rebuilt from `reward.taken` events); `ChoiceVm { ulong Tick; ContentId Kind /* door | offer */; ContentId Taken; }` (a door from `room.entered`'s `B`, an offer from `reward.taken`), in tick order; `RewardVm { ContentId Item; ContentId RewardType; }`; `CauseVm { OwnerSlot SourceOwner; ContentId SourceAbility; ContentId DamageClass; }` (the killing `damage.applied`'s attribution tuple; empty on victory); `PlayerRowVm { byte Slot; int DamageDealt; int DamageTaken; bool Died; }` (summed from `damage.applied`/`died`); `Rows` sized from `party.max_slots`, solo uses slot 0 (06 R11 reservation).
 
 - [ ] **Step 1: Failing tests** — `Cause_of_death_names_source_ability_and_class`; `Key_choices_list_taken_offers_and_doors_in_order`; `Summary_built_only_from_events` (constructing it from a recorded event log equals constructing it live).
 - [ ] **Step 2–4:** FAIL → implement → PASS.
@@ -160,12 +173,12 @@
 - [ ] **Step 2–4:** FAIL → implement → PASS. Author hints for the 06 §7.7 first-hour sequence (move, attack, first build choice); hint timing is tuned by playtest, not asserted.
 - [ ] **Step 5: Commit** — `"View: onboarding hint channel"`
 
-### Task 10: Exit instruments
+### Task 10: Exit playtest record
 
 **Files:**
 - Create: `<game>/docs/playtests/M3.md`
 
-- [ ] **Step 1:** Instrument drop-off: log (locally, playtest builds only — no telemetry service, AGENTS.md §5) the room index at quit/death for every playtest run; report counts at room 6 and at the boss (04 §9.3(1)). This feeds D5/D12.
+- [ ] **Step 1:** Observe drop-off: for every playtest run the facilitator records in `M3.md` the room index at quit or death, noted by hand or read from the run's replay file when one was saved (M0 `ReplayFile`); report counts at room 6 and at the boss (04 §9.3(1)). No logging code is added to the build (AGENTS.md §5). This feeds D5/D12.
 - [ ] **Step 2:** Ask each playtester to state their last route choice and why (W2 closure, 04 §9.3(4)).
 - [ ] **Step 3:** Ask the M3 criterion verbatim: "Procedural room sequences feel authored rather than arbitrary." Record answers.
 - [ ] **Step 4:** Record the time to first death against the 10–12 min target, labelled **[U]** (06 §F), and which hints each new playtester saw before it.
@@ -173,4 +186,4 @@
 
 ## Exit
 
-M3 is done when the full run plays start to end from a seed, the golden full-run replay is in CI, a mid-run save/restore matches the uninterrupted hash, and the playtest record answers the route and authored-feel questions.
+M3 is done when the full run plays start to end from a seed, the golden full-run replay is in CI, a mid-run save → load → save is byte-equal and the restored run matches the uninterrupted hash, and the playtest record answers the route and authored-feel questions.

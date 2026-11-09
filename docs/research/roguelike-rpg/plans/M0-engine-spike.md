@@ -27,7 +27,8 @@
 - Frame-rate spikes change sim outcomes (adapter calls `Step` a variable number of times) → Task 6 tests: exact tick counts and remainders for 1×33 ms and 2×16.5 ms, and excess time dropped on overload.
 - A golden changes when a placeholder rule file changes → Task 5 `Golden_ignores_rule_file_changes` (the record embeds its `RuleSet` snapshot).
 - The tick path allocates → Task 5 `Step_allocates_nothing`.
-- An adapter writes core state (e.g. snaps a position after a physics overlap) → Task 7/8 review check: adapters call only `Step`, `WriteSnapshot` and `IPathQuery`; assembly-reference test fails if Core references an engine assembly.
+- An adapter writes core state (e.g. snaps a position after a physics overlap) → Task 7/8 Step 2 adapter check: `tools/Validate --adapter` fails on any `Simulation` member outside the adapter allow-list (defined once, in Task 7 Step 2); assembly-reference test fails if Core references an engine assembly.
+- `ContentId` hashing allocates or throws on `None` → Task 2 `Fnv1a64_allocates_nothing`, Task 3 `None_hashes_to_zero_without_throwing`.
 
 ---
 
@@ -68,10 +69,11 @@
   - clocks: `T:System.Random`, `P:System.DateTime.Now`, `P:System.DateTime.UtcNow`, `P:System.DateTime.Today`, `P:System.DateTimeOffset.Now`, `P:System.DateTimeOffset.UtcNow`, `T:System.Diagnostics.Stopwatch`, `P:System.Environment.TickCount` (its 64-bit sibling is absent from `netstandard2.1`, so it is not listed);
   - `System.Math`, each `(System.Double)` overload unless shown: `Sin`, `Cos`, `Tan`, `Asin`, `Acos`, `Atan`, `Atan2(System.Double,System.Double)`, `Sinh`, `Cosh`, `Tanh`, `Sqrt`, `Cbrt`, `Pow(System.Double,System.Double)`, `Exp`, `Log`, `Log(System.Double,System.Double)`, `Log10`;
   - `System.MathF`: the same members with `(System.Single)` signatures;
-  - concurrency: `T:System.Threading.Tasks.Task`, `T:System.Threading.Tasks.ValueTask`, `T:System.Threading.Thread`, `T:System.Threading.ThreadPool`, `T:System.Threading.Tasks.Parallel`;
+  - concurrency and timers: `T:System.Threading.Tasks.Task`, ``T:System.Threading.Tasks.Task`1``, `T:System.Threading.Tasks.ValueTask`, ``T:System.Threading.Tasks.ValueTask`1``, `T:System.Threading.Thread`, `T:System.Threading.ThreadPool`, `T:System.Threading.Tasks.Parallel`, `T:System.Threading.Timer`;
+  - unseeded identity and entropy: `M:System.Guid.NewGuid`, `T:System.Security.Cryptography.RandomNumberGenerator`;
   - hashing: `M:System.String.GetHashCode` (randomized per process on .NET Core; `ContentId` hashing uses FNV-1a 64 over UTF-8, README).
 - [ ] **Step 4: Run** `dotnet test <game>/Game.sln` — Expected: PASS.
-- [ ] **Step 5: Prove the analyzer bites:** add `var r = new System.Random();` to `Fix.cs`, run `dotnet build <game>/Game.sln -warnaserror` — Expected: FAIL with the banned-API diagnostic (expected ID `RS0030`; verify at Task 1 and record the ID actually printed). Repeat with `"a".GetHashCode()` and `System.Math.Log10(2.0)` — Expected: FAIL each. Remove the lines, rebuild — Expected: exit 0.
+- [ ] **Step 5: Prove the analyzer bites:** add `var r = new System.Random();` to `Fix.cs`, run `dotnet build <game>/Game.sln -warnaserror` — Expected: FAIL with the banned-API diagnostic (expected ID `RS0030`; verify at Task 1 and record the ID actually printed). Repeat with `"a".GetHashCode()`, `System.Math.Log10(2.0)`, `System.Guid.NewGuid()` and `System.Threading.Tasks.Task.FromResult(1)` (a generic `Task<int>`) — Expected: FAIL each. Remove the lines, rebuild — Expected: exit 0.
 - [ ] **Step 6: Commit** — `git commit -m "Core: solution skeleton with banned-API and boundary checks"`
 
 ### Task 2: Fixed-point math and named seeded RNG streams
@@ -81,12 +83,18 @@
 - Test: `<game>/tests/Core.Tests/FixTests.cs`, `<game>/tests/Core.Tests/RngTests.cs`
 
 **Interfaces:**
-- Produces: `Fix` with `FromInt(int)`, `FromRatio(int num, int den)`, `+ - * /`, comparison operators, `Fix.Sqrt(Fix)` (integer Newton or bitwise method — no `Math.Sqrt`), `long Fix.LengthSq(Fix x, Fix y)` (exact Q32.32 raw: `(long)x.Raw*x.Raw + (long)y.Raw*y.Raw`; no overflow inside PA-3's coordinate range); `Rng.NextU32()`, `Rng.NextInt(min, maxExclusive)` (rejection sampling, no modulo bias), `internal static uint Rng.RejectionThreshold(uint range)`, `Rng.NextFix01()`; `RngStreams.Derive(ulong runSeed, string streamName)`; `static ulong Hash.Fnv1a64(string s)` (UTF-8 bytes; used by `Derive`, `ContentId` and `StateHasher`).
+- Produces: `Fix` with `FromInt(int)`, `FromRatio(int num, int den)` (`Raw = (int)(((long)num << 16) / den)`, truncating toward zero), `+ - * /`, comparison operators, `Fix.Sqrt(Fix)` (integer Newton or bitwise method — no `Math.Sqrt`), `long Fix.LengthSq(Fix x, Fix y)` (exact Q32.32 raw: `(long)x.Raw*x.Raw + (long)y.Raw*y.Raw`; no overflow inside PA-3's coordinate range); `Rng.NextU32()`, `Rng.NextInt(min, maxExclusive)` (precondition `min < maxExclusive`, else `ArgumentOutOfRangeException`; rejection sampling, no modulo bias), `internal static uint Rng.RejectionThreshold(uint range)`, `internal interface IRawSource { uint NextU32(); }` (implemented by `Rng`), `internal static int Rng.DrawInt<TSource>(TSource src, int min, int maxExclusive) where TSource : class, IRawSource` (the body of `NextInt`, which is `DrawInt(this, min, maxExclusive)`), `Rng.NextFix01()`; `RngStreams.Derive(ulong runSeed, string streamName)`; `static ulong Hash.Fnv1a64(string s)` (UTF-8 bytes, encoded by an allocation-free loop; used by `Derive`, `ContentId` and `StateHasher`). `Core.csproj` grants `InternalsVisibleTo("Core.Tests")`.
 
 - [ ] **Step 1: Write failing tests**
 
 ```csharp
 [Fact] public void Sqrt_of_four_is_two() => Assert.Equal(Fix.FromInt(2), Fix.Sqrt(Fix.FromInt(4)));
+[Fact] public void Sqrt_of_nine_is_three() => Assert.Equal(Fix.FromInt(3), Fix.Sqrt(Fix.FromInt(9))); // x/2 gives 4.5
+[Fact] public void Sqrt_of_two_is_within_one_raw_ulp() // true value: sqrt(2) * 65536 = 92681.90…
+{
+    double truth = System.Math.Sqrt(2.0) * 65536.0; // test-side only; Core never calls Math.Sqrt
+    Assert.InRange(Fix.Sqrt(Fix.FromInt(2)).Raw - truth, -1.0, 1.0);
+}
 [Fact] public void Mul_is_exact_on_halves() => Assert.Equal(Fix.FromRatio(1,4), Fix.FromRatio(1,2) * Fix.FromRatio(1,2));
 [Fact] public void Same_seed_same_stream_same_draws()
 {
@@ -107,6 +115,20 @@
 { /* 10_000 draws of NextInt(0,7) from Derive(42,"test"): assert 0 <= v < 7 for each, and every value 0..6 seen at least once (a stub returning min fails) */ }
 [Fact] public void NextInt_is_uniform_by_chi_square()
 { /* 70_000 draws of NextInt(0,7), fixed seed: chi-square over 7 bins < 22.46 (df 6, p = 0.001). Fixed seed → not flaky */ }
+[Fact] public void NextInt_rejects_raw_draws_below_the_threshold()
+{   // range 7 → threshold 4: raw 3 must be rejected, raw 11 accepted → 0 + 11 % 7 = 4 (without rejection: 3)
+    Assert.Equal(4, Rng.DrawInt(new QueueSource(3u, 11u), 0, 7));
+}
+[Fact] public void NextInt_requires_min_below_max()
+{
+    var rng = RngStreams.Derive(42, "test");
+    Assert.Throws<ArgumentOutOfRangeException>(() => rng.NextInt(5, 5));
+    Assert.Throws<ArgumentOutOfRangeException>(() => rng.NextInt(5, 4));
+}
+[Fact] public void Fnv1a64_matches_the_UTF8_encoding_of_the_string()
+{ /* for "weapon.starter", "é", "😀" (a surrogate pair) and "\uD800" (a lone surrogate): Hash.Fnv1a64(s) equals FNV-1a 64 computed in the test over the BCL's Encoding.UTF8 encoding of s (test-side only) */ }
+[Fact] public void Fnv1a64_allocates_nothing()
+{ /* warm up, then GC.GetAllocatedBytesForCurrentThread() delta over 10_000 Hash.Fnv1a64("enemy.chaser") calls == 0 */ }
 [Fact] public void Rejection_threshold_removes_modulo_bias()
 {   // threshold = (2^32 - range) mod range = 2^32 mod range; raw draws below it are rejected
     Assert.Equal(4u, Rng.RejectionThreshold(7)); Assert.Equal(1u, Rng.RejectionThreshold(3)); Assert.Equal(0u, Rng.RejectionThreshold(2));
@@ -117,15 +139,15 @@
     Assert.Equal(new uint[] { 3747658160, 2457420305, 285572144 }, Draw3(RngStreams.Derive(42, "spawns")));
 ```
 
-The chi-square test catches gross bias (a stub, a modulo of a narrow source); the threshold test pins the rejection rule, because modulo bias at range 7 (4 in 2³²) is too small for any chi-square to see. `Derive_matches_pinned_vector` was computed from the Step 3 definition by an independent reference implementation that also reproduces the PCG32 reference vector; if the C# disagrees, the C# is wrong.
+`QueueSource : IRawSource` (test project) returns its arguments in order. The chi-square test catches gross bias (a stub, a modulo of a narrow source); the threshold test pins the rejection rule, because modulo bias at range 7 (4 in 2³²) is too small for any chi-square to see. `Derive_matches_pinned_vector` was computed from the Step 3 definition by an independent reference implementation that also reproduces the PCG32 reference vector; if the C# disagrees, the C# is wrong.
 
 - [ ] **Step 2: Run** `dotnet test --filter "FullyQualifiedName~FixTests|FullyQualifiedName~RngTests"` — Expected: FAIL (types missing).
 - [ ] **Step 3: Implement**, exactly as pinned so two implementers produce identical streams (07 §9.4):
-  - `Hash.Fnv1a64(s)`: `h = 0xcbf29ce484222325`; for each byte `b` of `Encoding.UTF8.GetBytes(s)`: `h = (h ^ b) * 0x100000001b3` (wrapping `ulong`).
+  - `Hash.Fnv1a64(s)`: `h = 0xcbf29ce484222325`; for each UTF-8 byte `b` of `s`: `h = (h ^ b) * 0x100000001b3` (wrapping `ulong`). The bytes are produced inline, one `char` at a time, with no buffer: `c < 0x80` → 1 byte; `c < 0x800` → 2 bytes; a high surrogate followed by a low surrogate → code point `0x10000 + ((hi − 0xD800) << 10) + (lo − 0xDC00)`, 4 bytes, both chars consumed; a lone surrogate → `EF BF BD` (U+FFFD, what the BCL UTF-8 encoder emits by default); any other `char` → 3 bytes. A `null` string throws `ArgumentNullException`.
   - `SplitMix64(ref ulong x)`: `x += 0x9E3779B97F4A7C15; z = x; z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9; z = (z ^ (z >> 27)) * 0x94D049BB133111EB; return z ^ (z >> 31);`
   - `Derive(runSeed, name)`: `x = runSeed ^ Fnv1a64(name)`; `initState = SplitMix64(ref x)`; `initSeq = SplitMix64(ref x)` (second call). PCG32 reference seeding: `state = 0; inc = (initSeq << 1) | 1; Step(); state += initState; Step();`.
   - PCG32 `NextU32`: `old = state; state = old * 6364136223846793005 + inc; xorshifted = (uint)(((old >> 18) ^ old) >> 27); rot = (int)(old >> 59); return (xorshifted >> rot) | (xorshifted << ((-rot) & 31));`
-  - `NextInt(min, max)`: `range = (uint)(max - min)`; draw `r = NextU32()` until `r >= RejectionThreshold(range)` where `RejectionThreshold(range) = (0u - range) % range`; return `min + (int)(r % range)`.
+  - `NextInt(min, max)`: throw `ArgumentOutOfRangeException` unless `min < max`; `range = unchecked((uint)(max - min))`; draw `r = NextU32()` until `r >= RejectionThreshold(range)` where `RejectionThreshold(range) = (0u - range) % range`; return `min + (int)(r % range)`.
   - A pure function of `(seed, name)`, so stream order never matters.
 - [ ] **Step 4: Run** the same filter — Expected: PASS.
 - [ ] **Step 5: Commit** — `git commit -m "Core: fixed-point math and named seeded RNG streams"`
@@ -138,9 +160,9 @@ The chi-square test catches gross bias (a stub, a modulo of a narrow source); th
 
 **Interfaces:**
 - Consumes: `Fix`.
-- Produces: `EntityStore(int capacity)`; `EntityId Spawn(ContentId type, OwnerSlot owner, Fix x, Fix y)`; `bool IsAlive(EntityId)`; `void Despawn(EntityId)`; dense columns `Fix[] PosX, PosY, VelX, VelY; int[] Hp; OwnerSlot[] Owner; ContentId[] Type` indexed by `EntityId.Index`; `int LiveCount`; `OwnerSlot.Player(byte n)`, `OwnerSlot.World`, `OwnerSlot.Systems`; `ContentId` equality is ordinal on `Value`, and its `GetHashCode` is `Hash.Fnv1a64(Value)` folded to `int` (never `string.GetHashCode`, banned in Task 1); `ContentId.None`.
+- Produces: `EntityStore(int capacity)`; `EntityId Spawn(ContentId type, OwnerSlot owner, Fix x, Fix y)`; `bool IsAlive(EntityId)`; `void Despawn(EntityId)`; dense columns `Fix[] PosX, PosY, VelX, VelY; int[] Hp; OwnerSlot[] Owner; ContentId[] Type` indexed by `EntityId.Index`; `int LiveCount`; `OwnerSlot.Player(byte n)`, `OwnerSlot.World`, `OwnerSlot.Systems`; `ContentId(string value)` (rejects `null`) computes `Hash64 = Hash.Fnv1a64(value)` once, in the constructor; equality is ordinal on `Value`; `GetHashCode` returns `(int)(Hash64 ^ (Hash64 >> 32))` and never hashes the string again (never `string.GetHashCode`, banned in Task 1); `ContentId.None` = `default(ContentId)`: `Value` null, `Hash64` = 0, `GetHashCode` = 0, distinct from `new ContentId("")`.
 
-- [ ] **Step 1: Write failing tests** — `Spawn_assigns_owner_slot_from_first_spawn` (spawned entity's `Owner` equals the argument); `Stale_id_is_dead_after_reuse` (spawn A, despawn A, spawn B reusing the index; `IsAlive(A)` false, `IsAlive(B)` true, `A.Generation != B.Generation`); `Pool_invariant_spawn_all_release_all` (spawn to capacity, despawn all, `LiveCount == 0` and the next `capacity` spawns succeed); `Spawn_beyond_capacity_throws_with_capacity_in_message`.
+- [ ] **Step 1: Write failing tests** — `Spawn_assigns_owner_slot_from_first_spawn` (spawned entity's `Owner` equals the argument); `Stale_id_is_dead_after_reuse` (spawn A, despawn A, spawn B reusing the index; `IsAlive(A)` false, `IsAlive(B)` true, `A.Generation != B.Generation`); `Pool_invariant_spawn_all_release_all` (spawn to capacity, despawn all, `LiveCount == 0` and the next `capacity` spawns succeed); `Spawn_beyond_capacity_throws_with_capacity_in_message`; `None_hashes_to_zero_without_throwing` (`ContentId.None.Hash64 == 0`, `GetHashCode() == 0`, `None != new ContentId("")`); `ContentId_hash_is_Fnv1a64_of_value` (`new ContentId("enemy.chaser").Hash64 == Hash.Fnv1a64("enemy.chaser")`); `ContentId_GetHashCode_allocates_nothing` (10 000 calls, allocated-bytes delta 0).
 - [ ] **Step 2: Run** `dotnet test --filter FullyQualifiedName~EntityStoreTests` — Expected: FAIL.
 - [ ] **Step 3: Implement** with a free-list stack of indices, generation incremented on despawn, all arrays allocated in the constructor. Despawn fully resets the slot.
 - [ ] **Step 4: Run** the same filter — Expected: PASS.
@@ -160,39 +182,41 @@ The chi-square test catches gross bias (a stub, a modulo of a narrow source); th
 - [ ] **Step 2–4:** run (FAIL) → implement fixed array ring → run (PASS).
 - [ ] **Step 5: Commit** — `git commit -m "Core: bounded semantic event ring"`
 
-### Task 4a: Content registry, load-time validator and one weapon (07 §9.8 steps 2–3)
+### Task 4a: Content registry, load-time validator, one class and one weapon (07 §9.8 steps 2–3)
 
-Minimal on purpose: the record kinds the M0 slice needs, nothing more. M1 Task 1 extends this registry and validator (new record kinds, new checks) and never redefines it.
+Minimal on purpose: the record kinds the M0 slice needs, nothing more. 07 §9.8 step 3's "one class" is `class.starter`, the player archetype the M0 slice spawns; it carries one weapon, `weapon.starter`. M1 Task 1 extends this registry and validator (new record kinds, new checks) and never redefines it.
 
 **Files:**
-- Create: `<game>/src/Core/Content/Registry.cs`, `ContentLoader.cs`, `ValidationError.cs`, `RuleSetLoader.cs`; `<game>/tools/Validate/` (console app); `<game>/content/rules/core.rules.json`; `<game>/content/events/core.events.json`; `<game>/content/weapons/weapon.starter.json`; `<game>/content/enemies/enemy.chaser.json`
+- Create: `<game>/src/Core/Content/Registry.cs`, `ContentLoader.cs`, `ValidationError.cs`, `RuleSetLoader.cs`, `WeaponDef.cs` (the minimal record M2 extends), `ClassDef.cs`, `SystemDef.cs`, `EnemyDef.cs` (minimal: `EnemyDef { ContentId Id; int Hp; ContentId SpeedRule; }` — M1 Task 6 Step 0 extends it with brain, attacks and stagger fields); `<game>/tools/Validate/Validate.csproj` (`net8.0` console app; references Core; tools layering, README); `<game>/content/systems.json`; `<game>/content/rules/core.rules.json`; `<game>/content/events/core.events.json`; `<game>/content/classes/class.starter.json`; `<game>/content/weapons/weapon.starter.json`; `<game>/content/enemies/enemy.chaser.json`
+- Create: `<game>/tests/Validate.Tests/Validate.Tests.csproj` (`net8.0`, xUnit, references `tools/Validate`), `<game>/tests/Validate.Tests/ValidateCliTests.cs`; add `tools/Validate` and `Validate.Tests` to `Game.sln`
 - Test: `<game>/tests/Core.Tests/ContentTests.cs`, fixtures under `tests/Core.Tests/content-fixtures/{good,bad}/`
 
 **Interfaces:**
 - Consumes: `ContentId`, `Hash.Fnv1a64`, `RuleSet`.
-- Produces: `Registry<T> where T : IContentRecord` with `T Get(ContentId)`, `bool TryGet(ContentId, out T)`, `int Count`, `T ByIndex(int)` (ascending-id ordinal order, frozen at load); `IContentRecord { ContentId Id; }`; `ValidationError { string File; string Field; string RuleId; string Message; }`; `ContentLoader.Load(string root) -> (ContentSet set, IReadOnlyList<ValidationError> errors)`; `ContentSet { Registry<EventKindDef> Events; Registry<WeaponDef> Weapons; Registry<EnemyDef> Enemies; RuleSet Rules; string ContentVersion; string RulesetVersion; }` (versions = FNV-1a 64 over file bytes in sorted path order); `EventKindDef { ContentId Id; }`; `WeaponDef { ContentId Id; string DamageRule; string RangeRule; string CooldownRule; }` (rule IDs, not values).
+- Produces: `Registry<T> where T : IContentRecord` with `T Get(ContentId)`, `bool TryGet(ContentId, out T)`, `int Count`, `T ByIndex(int)` (ascending-id ordinal order, frozen at load); `IContentRecord { ContentId Id; }`; `ValidationError { string File; string Field; string RuleId; string Message; }`; `ContentLoader.Load(string root) -> (ContentSet set, IReadOnlyList<ValidationError> errors)`; `ContentSet { Registry<EventKindDef> Events; Registry<SystemDef> Systems; Registry<ClassDef> Classes; Registry<WeaponDef> Weapons; Registry<EnemyDef> Enemies; RuleSet Rules; string ContentVersion; string RulesetVersion; }` (versions = FNV-1a 64 over file bytes in sorted path order); `EventKindDef { ContentId Id; }`; `SystemDef { ContentId Id; int Order; }` (README systems registry; M0 records `sys.weapon` 200, `sys.chase` 400); `ClassDef { ContentId Id; ContentId Weapon; }` (`class.starter` → `weapon.starter`); `WeaponDef { ContentId Id; ContentId Attack; string DamageRule; string RangeRule; string CooldownRule; }` (rule IDs, not values; `weapon.starter`'s `Attack` is `atk.starter`, the id its hit reports — M0 has no attack registry, so the id is carried, not resolved); `RuleSet.GetEnum(string id)` and the JSON → `RuleValue.Raw` mapping (README "Rule value mapping"; a rule record may carry `"enum": [...]`).
 - Rules (all PA-4 placeholders, no test asserts their values): `move.chaser_speed`, `sim.tick_hz`, `party.max_slots` (PA-5), `weapon.starter.damage`, `weapon.starter.range`, `weapon.starter.cooldown_ticks`.
-- Event kinds registered (emitted from Task 5): `entity.spawned`, `entity.despawned`, `damage.applied`. M0 defines `damage.applied` with `A` = weapon id and `B` = `ContentId.None`; M1 fills `B` with its damage class and does not redefine the kind.
+- Event kinds registered (emitted from Task 5): `entity.spawned`, `entity.despawned`, `damage.applied`. M0 defines `damage.applied` with `A` = the attack's `ContentId` (`atk.starter`) and `B` = `ContentId.None`; M1 fills `B` with its damage class and does not redefine the kind.
 
-- [ ] **Step 1: Failing tests** — `Good_fixture_loads_with_zero_errors`; `Duplicate_id_reports_both_files_and_rule` (`RuleId == "content.unique_id"`); `Unknown_rule_reference_names_file_and_field` (a weapon whose `damage_rule` names a missing rule → `File` ends `weapon.starter.json`, `Field == "damage_rule"`); `Placeholder_rules_are_listed`; `Content_version_is_order_independent`. (The "emitted kind is registered" check runs at sim construction; its test is in Task 5.)
-- [ ] **Step 2: Run** `dotnet test --filter FullyQualifiedName~ContentTests` — Expected: FAIL.
-- [ ] **Step 3: Implement.** JSON parsing needs `System.Text.Json`, a package reference on `netstandard2.1`: adding it is a dependency change, so stop and get owner approval first (AGENTS.md §8). Records sorted by `Id` ordinal at load. `tools/Validate` prints `file:field [rule] message`, then the placeholder list, exit 1 on any error.
+- [ ] **Step 1: Failing tests** — `Good_fixture_loads_with_zero_errors`; `Duplicate_id_reports_both_files_and_rule` (`RuleId == "content.unique_id"`); `Unknown_rule_reference_names_file_and_field` (a weapon whose `damage_rule` names a missing rule → `File` ends `weapon.starter.json`, `Field == "damage_rule"`); `Placeholder_rules_are_listed`; `Content_version_is_order_independent`; `Duplicate_system_order_fails_naming_both_ids` (two records with order 200 → `RuleId == "systems.unique_order"`, message contains both ids); `Class_weapon_must_exist` (`class.starter` naming a missing weapon → `Field == "weapon"`, `RuleId == "content.unknown_reference"`); `Fix_rule_must_be_exact_in_Q16_16` (`0.25` loads with `Raw == 16384`; `0.1` fails with `RuleId == "rules.fix_precision"`); `Enum_rule_maps_string_to_list_index` (`"enum": ["a","b","c"]`, value `"c"` → `GetEnum == 2`; value `"d"` fails with `rules.enum_member`); `Getter_on_wrong_kind_throws` (`GetInt` on a `Fix` rule throws naming the rule ID). `ValidateCliTests`: the bad fixture → exit 1 and a `file:field [rule] message` line; the good fixture → exit 0 and the placeholder list. (The "emitted kind is registered" check runs at sim construction; its test is in Task 5.)
+- [ ] **Step 2: Run** `dotnet test --filter "FullyQualifiedName~ContentTests|FullyQualifiedName~ValidateCliTests"` — Expected: FAIL.
+- [ ] **Step 3: Implement.** JSON parsing needs `System.Text.Json`, a package reference on `netstandard2.1`: adding it is a dependency change, so stop and get owner approval first (AGENTS.md §8). The one request covers both `netstandard2.1` users: Core (`ContentLoader`, `RuleSetLoader`) and Host (`ReplayFile`, Task 5). The `net8.0` projects (`tools/Validate`, the test projects) get it from the shared framework; confirm that at this task. Records sorted by `Id` ordinal at load. `tools/Validate` prints `file:field [rule] message`, then the placeholder list, exit 1 on any error.
 - [ ] **Step 4: Run** tests — PASS; `dotnet run --project <game>/tools/Validate -- <game>/content` — exit 0, placeholder list printed.
 - [ ] **Step 5: Commit** — `git commit -m "Content: minimal registry, load-time validator and starter weapon"`
 
 ### Task 5: Simulation step, input queue, state hash and golden replay
 
 **Files:**
-- Create: `<game>/src/Core/Simulation.cs`, `<game>/src/Core/Snapshot.cs`, `<game>/src/Core/StateHasher.cs`, `<game>/src/Core/Replay.cs`, `<game>/src/Core/Systems/ChaseSystem.cs`, `<game>/src/Core/Systems/WeaponSystem.cs`; `<game>/src/Host/Host.csproj` (`netstandard2.1`, references Core), `<game>/src/Host/ReplayFile.cs`
-- Modify: `<game>/tests/Core.Tests/Core.Tests.csproj` — add `<ProjectReference Include="../../src/Host/Host.csproj" />` (used by `ReplayFile` here and `TickClockTests` in Task 6)
+- Create: `<game>/src/Core/Simulation.cs`, `<game>/src/Core/SimFactory.cs`, `<game>/src/Core/Snapshot.cs`, `<game>/src/Core/StateHasher.cs`, `<game>/src/Core/Replay.cs`, `<game>/src/Core/Systems/ISimSystem.cs`, `<game>/src/Core/Systems/SystemCatalog.cs`, `<game>/src/Core/Systems/ChaseSystem.cs`, `<game>/src/Core/Systems/WeaponSystem.cs`; `<game>/src/Host/Host.csproj` (`netstandard2.1`, references Core), `<game>/src/Host/ReplayFile.cs`, `<game>/src/Host/StraightLinePath.cs`
+- Create: `<game>/tests/Host.Tests/Host.Tests.csproj` (`net8.0`, xUnit, references Host and Core), `<game>/tests/Host.Tests/ReplayFileTests.cs`; add Host and Host.Tests to `Game.sln`
+- Modify: `<game>/tests/Core.Tests/Core.Tests.csproj` — add `<ProjectReference Include="../../src/Host/Host.csproj" />` (the golden tests load records through `ReplayFile` and use `StraightLinePath`)
 - Test: `<game>/tests/Core.Tests/GoldenReplayTests.cs` (`[Trait("Category","Golden")]`), `<game>/tests/Core.Tests/SimulationTests.cs`, `<game>/tests/Core.Tests/golden/m0-room.replay.json`
 
 **Interfaces:**
 - Consumes: Tasks 2–4a; `IPathQuery`.
-- Produces: `RuleSet.Snapshot()` and `RuleSet.FromSnapshot(RuleValue[])`; `Simulation(SimConfig config, ContentSet content, IPathQuery path)`; `SimConfig { ulong RunSeed; string ContentVersion; string RulesetVersion; int EntityCapacity; int EventCapacity; RuleSet Rules; }`; per-player arrays (input slots, weapon cooldowns) sized from `Rules.GetInt("party.max_slots")` (PA-5), solo = slot 0; `void Spawn(in SpawnRecord s)` (setup only, before the first `Step`); `void Step(ReadOnlySpan<InputIntent> inputs)` — applies inputs, runs systems in the order given by the `systems` registry (`content/systems.json`: a list of `{ id, order }` records; ties are a validator error, rule `systems.unique_order`; each id maps to an `ISimSystem` registered in code), which at M0 holds `WeaponSystem` then `ChaseSystem` — later plans add a system as one record plus one registration, never by editing `Step`; emits events, increments `Tick`; `void WriteSnapshot(Snapshot into)` copies positions/hp/owner/type into caller-owned arrays; `ReplayRecord` with exactly the README fields (`Seed`, `ContentVersion`, `RulesetVersion`, `Rules`, `EntityCapacity`, `EventCapacity`, `Spawns`, `Frames`); `static ulong Replay.Run(ReplayRecord r, ContentSet content, Func<IPathQuery> path)` builds `RuleSet.FromSnapshot(r.Rules)`, spawns `r.Spawns` in order, steps every frame, returns `StateHasher.Hash(sim)`; `StateHasher.Hash` = FNV-1a 64 over live entities in ascending index (id, generation, type, owner, pos, hp) plus `Tick`; `ReplayFile.Load(string path) -> ReplayRecord`, `ReplayFile.Save(string path, ReplayRecord r, ulong expectedHash)`, `ReplayFile.ExpectedHash(string path) -> ulong` (the file's top-level `expectedHash`, hex string).
-- Produces (events): `entity.spawned` (on `Spawn`), `damage.applied` (`WeaponSystem`; `Source` = player entity, `SourceOwner` = its `OwnerSlot`, `Target` = hit chaser, `Amount` = damage, `A` = weapon id, `B` = `ContentId.None`; one event per target, ascending `Target.Index`), `entity.despawned` (hp ≤ 0). Each system declares `static readonly string[] Emits`; the `Simulation` constructor throws, naming the kind and rule `content.event_registered`, if any declared kind is missing from `content.Events`.
-- `ChaseSystem`: each `World`-owned chaser moves toward the nearest `Player`-owned entity by ascending-index scan comparing `long` `Fix.LengthSq` values (ties → lower index), speed from `Rules.GetFix("move.chaser_speed")` (PA-4 placeholder), step via `IPathQuery`.
-- `WeaponSystem`: the one weapon (`weapon.starter`); on button bit 0 with cooldown 0, hits every `World`-owned entity within `weapon.starter.range` of the player, damage `weapon.starter.damage`, cooldown `weapon.starter.cooldown_ticks` (all PA-4 placeholders).
+- Produces: `RuleSet.Snapshot()` and `RuleSet.FromSnapshot(RuleValue[])`; `Simulation(SimConfig config, ContentSet content, IPathQuery path)`; `SimConfig { ulong RunSeed; string ContentVersion; string RulesetVersion; int EntityCapacity; int EventCapacity; RuleSet Rules; }`; per-player arrays (input slots, weapon cooldowns) sized from `Rules.GetInt("party.max_slots")` (PA-5), solo = slot 0; `internal void Spawn(in SpawnRecord s)` (internal to Core: used by `SimFactory.Create` for initial spawns and by Core systems at runtime, e.g. M3 encounter waves; never callable by adapters); `static Simulation SimFactory.Create(SimConfig config, ContentSet content, IPathQuery path, ReadOnlySpan<SpawnRecord> spawns)` (constructs, spawns in order; the one way `Replay.Run` and the adapters build a sim, so both build it identically); `ISimSystem { void Run(Simulation sim); }`; `SystemCatalog` = the code-side table from system id to `ISimSystem` (one entry per system: `sys.weapon` → `WeaponSystem`, `sys.chase` → `ChaseSystem`); the constructor resolves every `content.Systems` record through it, in ascending `Order`, into a preallocated array, and throws naming the id and rule `systems.registered` for an id with no entry; `void Step(ReadOnlySpan<InputIntent> inputs)` — applies inputs, runs that array in order (M0: `sys.weapon` 200, then `sys.chase` 400; README systems registry), emits events, increments `Tick`; `void WriteSnapshot(Snapshot into)` copies positions/hp/owner/type into caller-owned arrays; `ReplayRecord` with exactly the README fields (`Seed`, `Start`, `ContentVersion`, `RulesetVersion`, `Rules`, `EntityCapacity`, `EventCapacity`, `Spawns`, `Frames`; M0 records `Start` = `(ContentId.None, ContentId.None)` and `AssistProfile` = 0 in every frame, as no `assist_profiles` registry exists yet — M1 Task 9 creates it); `static ulong Replay.Run(ReplayRecord r, ContentSet content, Func<IPathQuery> path)` builds `RuleSet.FromSnapshot(r.Rules)`, builds the sim with `SimFactory.Create` from `r.Spawns`, steps every frame, returns `StateHasher.Hash(sim)`; `StateHasher.Hash` = FNV-1a 64 over live entities in ascending index (id, generation, type, owner, pos, hp) plus `Tick`; `ReplayFile.Load(string path) -> ReplayRecord`, `ReplayFile.Save(string path, ReplayRecord r, ulong expectedHash)`, `ReplayFile.ExpectedHash(string path) -> ulong` (the file's top-level `expectedHash`, hex string); `StraightLinePath : IPathQuery` (Host) returns the target as the only waypoint — the deterministic path query of the golden tests and the adapters' hash check.
+- Produces (events): `entity.spawned` (on `Spawn`), `damage.applied` (`WeaponSystem`; `Source` = player entity, `SourceOwner` = its `OwnerSlot`, `Target` = hit chaser, `Amount` = damage, `A` = the weapon's `Attack` (`atk.starter`), `B` = `ContentId.None`; one event per target, ascending `Target.Index`), `entity.despawned` (hp ≤ 0; README: it fires for every removal). Each system declares `static readonly string[] Emits`; the `Simulation` constructor throws, naming the kind and rule `content.event_registered`, if any declared kind is missing from `content.Events`.
+- `ChaseSystem` (`sys.chase`): each `World`-owned chaser moves toward the nearest `Player`-owned entity by ascending-index scan comparing `long` `Fix.LengthSq` values (ties → lower index), speed from `Rules.GetFix("move.chaser_speed")` (PA-4 placeholder), step via `IPathQuery`.
+- `WeaponSystem` (`sys.weapon`): the player's weapon is its class's (`class.starter` → `weapon.starter`); on button bit 0 with cooldown 0, hits every `World`-owned entity within `weapon.starter.range` of the player, damage `weapon.starter.damage`, cooldown `weapon.starter.cooldown_ticks` (all PA-4 placeholders). M1 retires `sys.weapon` in favour of its attack and combat systems (one `systems.json` record removed, its own records added) and re-records the M0 golden, giving that reason in the commit.
 
 - [ ] **Step 1: Write failing golden tests**
 
@@ -213,12 +237,15 @@ public void Replay_matches_recorded_hash() =>
 { /* build the golden sim, 60 warm-up steps, then GC.GetAllocatedBytesForCurrentThread() delta over 600 Step calls == 0 */ }
 [Fact] public void Unregistered_emitted_kind_fails_at_construction()
 { /* ContentSet without damage.applied → Simulation ctor throws; message contains "damage.applied" and "content.event_registered" */ }
-[Fact] public void Multi_target_hit_emits_one_event_per_target_ascending() { /* 3 chasers in range → 3 damage.applied, Target.Index ascending */ }
+[Fact] public void Multi_target_hit_emits_one_event_per_target_ascending() { /* 3 chasers in range → 3 damage.applied, Target.Index ascending, each A == atk.starter */ }
+[Fact] public void Unknown_system_id_fails_at_construction()
+{ /* ContentSet whose Systems holds sys.missing → Simulation ctor throws; message contains "sys.missing" and "systems.registered" */ }
+[Fact] public void Systems_run_in_ascending_order() { /* injected orders swapped (chase before weapon): a chaser that steps into range this tick is hit this tick, not next; assert the tick of the first damage.applied differs from the default order's */ }
 ```
 
-`StraightLinePath : IPathQuery` (in the test project) returns the target as the only waypoint.
+`ReplayFileTests` (Host.Tests): `Save` then `Load` round-trips every `ReplayRecord` field, including `Start` and each frame's `AssistProfile`; `ExpectedHash` returns the saved hash.
 
-- [ ] **Step 2: Run** `dotnet test --filter "Category=Golden|FullyQualifiedName~SimulationTests"` — Expected: FAIL.
+- [ ] **Step 2: Run** `dotnet test --filter "Category=Golden|FullyQualifiedName~SimulationTests|FullyQualifiedName~ReplayFileTests"` — Expected: FAIL.
 - [ ] **Step 3: Implement**, then record the golden file: 1 player + 10 chasers in `Spawns`, the current `RuleSet.Snapshot()` in `Rules`, 600 ticks of scripted input including weapon presses. Write the expected hash into the file once, by running the recorder (`ReplayFile.Save`), and commit it. The golden asserts its own embedded rule values, not the placeholder file (README).
 - [ ] **Step 4: Run** `dotnet test --filter Category=Golden` twice in separate `dotnet test` invocations — Expected: PASS both, same hash.
 - [ ] **Step 5: Commit** — `git commit -m "Core: fixed-tick step, snapshot, state hash and golden replay gate"`
@@ -226,17 +253,18 @@ public void Replay_matches_recorded_hash() =>
 ### Task 6: Fixed-timestep accumulator (adapter-side, engine-neutral)
 
 **Files:**
-- Create: `<game>/src/Host/TickClock.cs` (Host project and the Core.Tests → Host reference exist from Task 5)
-- Test: `<game>/tests/Core.Tests/TickClockTests.cs`
+- Create: `<game>/src/Host/TickClock.cs` (the Host project and Host.Tests exist from Task 5)
+- Test: `<game>/tests/Host.Tests/TickClockTests.cs`
 
 **Interfaces:**
-- Produces: `TickClock(int tickHz, int maxTicksPerFrame)`; `int Advance(long elapsedMicroseconds)` returns how many `Step` calls to make this frame; `long RemainderScaled` (carried time in µs × `tickHz`; one tick = 1 000 000); `ulong DroppedTicks`; `Fix Alpha` = `RemainderScaled / 1 000 000` for render interpolation (render-only, never fed back). `Host` is where the wall clock is allowed; Core stays clock-free.
+- Produces: `TickClock(int tickHz, int maxTicksPerFrame)`; `int Advance(long elapsedMicroseconds)` returns how many `Step` calls to make this frame; `long RemainderScaled` (carried time in µs × `tickHz`; one tick = 1 000 000); `ulong DroppedTicks`; `Fix Alpha` = `Fix.FromRatio((int)RemainderScaled, 1_000_000)` (fractional, never integer division; `RemainderScaled` < 1 000 000 fits `int`) for render interpolation (render-only, never fed back). `Host` is where the wall clock is allowed; Core stays clock-free.
 - Accumulator: `acc += elapsedµs × tickHz`; `ticks = acc / 1 000 000`; `acc %= 1 000 000`. If `ticks > maxTicksPerFrame`, return `maxTicksPerFrame` and add the excess to `DroppedTicks` — excess time is dropped, so the carried remainder is always below one tick.
 
 - [ ] **Step 1: Failing tests** (the tests inject 60 Hz and name `sim.tick_hz`; no test asserts the placeholder):
   - `One_33ms_frame_is_exactly_one_tick`: `Advance(33_000)` == 1; `RemainderScaled` == 980 000 (33 000 × 60 = 1 980 000; minus one tick = 980 000, i.e. 16 333⅓ µs carried). A stub returning 0 fails.
   - `Two_16_5ms_frames_match_one_33ms_frame`: `Advance(16_500)` == 0 (990 000 < 1 000 000), then `Advance(16_500)` == 1; `RemainderScaled` == 980 000.
   - `Overload_drops_excess_time`: `maxTicksPerFrame` = 4; `Advance(1_010_000)` (60 600 000 scaled = 60 ticks + 600 000) == 4; `DroppedTicks` == 56; `RemainderScaled` == 600 000; then `Advance(0)` == 0.
+  - `Alpha_is_the_fraction_of_a_tick_carried`: `tickHz` = 50; `Advance(10_000)` == 0, `RemainderScaled` == 500 000, `Alpha == Fix.FromRatio(1, 2)` exactly (raw 32 768; integer division gives 0).
 - [ ] **Step 2–4:** FAIL → implement the integer accumulator above → PASS. The runtime tick rate comes from `Rules.GetInt("sim.tick_hz")`, a PA-4 placeholder the spike measures.
 - [ ] **Step 5: Commit** — `git commit -m "Host: fixed-timestep accumulator outside the core"`
 
@@ -249,9 +277,9 @@ public void Replay_matches_recorded_hash() =>
 - Consumes: `Simulation`, `Snapshot`, `TickClock`, `IPathQuery`, `InputIntent`.
 - Produces: per-frame timing log `frame_ms,sim_ms,path_ms,entities` (CSV) written by a debug-only recorder in the adapter.
 
-- [ ] **Step 1:** Reference `Core` and `Host` assemblies from the Godot project; run `room.tscn` — Expected: player moves with KB+mouse and gamepad; one chaser follows.
-- [ ] **Step 2: Adapter purity check** — `grep -rn "sim\.\(Entities\|Store\)" <game>/engines/godot` returns nothing; the adapter calls only `Step`, `WriteSnapshot`, `Events`.
-- [ ] **Step 3: Determinism through the adapter** — configure the Godot run with `StraightLinePath`, record 600 ticks of live input to a `ReplayRecord`, log the in-engine final hash, then run `Replay.Run` headless on that record with `StraightLinePath`. Expected: equal hashes (proves the adapter adds nothing to core state).
+- [ ] **Step 1:** Reference `Core` and `Host` assemblies from the Godot project; build the sim with `SimFactory.Create`; run `room.tscn` — Expected: player moves with KB+mouse and gamepad; one chaser follows.
+- [ ] **Step 2: Adapter purity check.** The **adapter allow-list** (the one list; Review Focus cites it): of `Game.Core.Simulation`'s members, an adapter assembly may reference only its constructor, `Step`, `WriteSnapshot` and `Events` (`get_Events`); it may implement `IPathQuery` (`FindPath`). Add to `tools/Validate` an `--adapter <dll>` mode (`AdapterCheck.cs`) that reads the assembly's member references with `System.Reflection.Metadata` and exits 1, printing each one, for any `Game.Core.Simulation` member outside the list. `System.Reflection.Metadata` must come from the `net8.0` shared framework; confirm that first, and if it needs a package, stop and ask (AGENTS.md §8). Tests in `Validate.Tests/AdapterCheckTests.cs`, both directions: the built `Core.Tests.dll` (it calls `Simulation.Spawn`) → a violation naming `Spawn`; a fixture library `tests/Validate.Tests/fixtures/PureAdapter/` (a test input, not a product project) that calls only allow-listed members and implements `IPathQuery` → none. Then run `dotnet run --project <game>/tools/Validate -- --adapter <the Godot adapter's built .dll>` — Expected: exit 0. Bite check: add a read of `sim.Tick` to `GameNode.cs`, rebuild, rerun — Expected: exit 1 naming `get_Tick`; remove it.
+- [ ] **Step 3: Determinism through the adapter** — configure the Godot run with `StraightLinePath` (Host), record 600 ticks of live input to a `ReplayRecord`, log the in-engine final hash, then run `Replay.Run` headless on that record with `StraightLinePath`. Expected: equal hashes (proves the adapter adds nothing to core state).
 - [ ] **Step 4: Stress** — run `stress150.tscn` for 60 s on the min-spec machine the owner names (08 D15/D16 inputs; if none named, the dev machine, labelled as such). Record p50/p95/p99 frame time, sim ms, path ms.
 - [ ] **Step 5: Commit** — `git commit -m "Spike: Godot adapter, room and 150-chaser stress scene"`
 
@@ -268,7 +296,7 @@ public void Replay_matches_recorded_hash() =>
 ### Task 9: Spike report and engine ask
 
 **Files:**
-- Create: `<game>/docs/decisions/engine-spike.md`
+- Modify: `<game>/docs/decisions/engine-spike.md` (created in Task 0)
 
 - [ ] **Step 1:** Fill the comparison table: engine + exact version; hours to reach Task 7/8 Step 1; p50/p95/p99 frame ms at 150 chasers; path ms; hash check pass/fail; input feel notes (KB+mouse, gamepad) from at least two people; export targets confirmed by an actual export.
 - [ ] **Step 2:** Next to Task 0's up-front re-score, add the measured rows; rows not measured keep the label "re-scored consolidation judgment, not measurement" (08 §1.6 E8). Do not overwrite the up-front scores.
@@ -278,4 +306,4 @@ public void Replay_matches_recorded_hash() =>
 
 ## Exit
 
-M0 is done when Task 9 is committed and the owner has the report. The losing adapter folder is deleted in the first M1 commit; the core and its tests carry over unchanged.
+M0 is done when Task 9 is committed and the owner has the report. The losing adapter folder is deleted in the first M1 commit; the core and its tests carry over unchanged, except that M1's retirement of `sys.weapon` re-records the golden (Task 5).
