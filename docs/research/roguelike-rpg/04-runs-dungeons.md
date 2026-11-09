@@ -1,4 +1,4 @@
-# Research Pack 04 — Runs, Dungeons and Encounter Structure
+# 04 — Runs, Dungeons and Encounter Structure
 
 **Lane:** agent-4 (runs & dungeons) · **Date:** 2026-11-09 · **Status:** complete, web-evidenced (method deviation noted in §11)
 
@@ -10,11 +10,11 @@
 
 We reviewed eight titles — Hades, Hades II, Dead Cells, Slay the Spire, The Binding of Isaac, Deep Rock Galactic, Ravenswatch and Children of Morta — seven of them with deep mechanical evidence (Hades II only at franchise level), covering the exact design space of the proposed isometric real-time action roguelite. The strongest cross-game findings:
 
-1. **Nobody ships pure procedural generation.** Every successful action roguelite reviewed is an *authored-template + constrained-assembly* hybrid. Dead Cells calls it a "hybrid approach" explicitly [P]; Hades hand-authors every chamber and only randomizes connections, spawns and rewards [3P]; Children of Morta assembles hand-made rooms under an explicit rule/constraint system [P]; Slay the Spire fixes key floors and randomizes only the rest [3P]. **Lean: authored room templates assembled by a constrained generator — this is the industry-standard answer to pack-09's "authored vs procedural amount" question.**
+1. **Nobody ships pure procedural generation.** Every successful action roguelite reviewed is an *authored-template + constrained-assembly* hybrid. Dead Cells calls it a "hybrid approach" explicitly [P]; Hades hand-authors every chamber and only randomizes connections, spawns and rewards [3P]; Children of Morta assembles hand-made rooms under an explicit rule/constraint system [P]; Slay the Spire fixes key floors and randomizes only the rest [3P]. **Lean: authored room templates assembled by a constrained generator — this is the industry-standard answer to pack-09's "How much content is authored versus procedurally assembled?" question.**
 2. **Run-length bands are bimodal and the mid-band fits us.** Card-roguelike runs (Slay the Spire) run longer; action roguelite runs cluster at roughly 20–40 minutes (Hades) [3P], and Ravenswatch players publicly call 40–60 minutes the comfortable ceiling and complain past it [S]. **Lean: target 15–25 min solo MVP runs, treat 40 min as a hard ceiling — but keep pack-09's run-length question open (§9).**
 3. **Route choice is better in-world than on a map screen.** Hades puts the reward on the exit door itself and it doubles as the game's core decision surface [3P]; Slay the Spire's map screen is good but belongs to a turn-based, pause-and-plan game. For a real-time isometric game, door-telegraphing keeps the camera and the flow intact. **Lean: door/exit reward telegraph as primary route UI; a minimal map screen is a cheap later convenience, not MVP.**
 4. **Co-op scaling is multi-axis, not "×HP".** Ravenswatch publishes concrete per-player numbers: +13% enemy count, +30% standard and +60% elite HP, plus stagger scaling [3P]. Deep Rock Galactic scales enemy count, damage, resistance, special-swarm chance and even revive health by player count and hazard level [3P]. **Lean: scale enemy count and mechanics first; inflate health mainly for elites/bosses; never naive linear boss-HP inflation.**
-5. **Room density math exists and we should copy the method.** Dead Cells derives monster count from combat-room floor area (≈1 monster per 5 tiles in their side-scroller) and spaces dangerous monsters ~10 tiles apart [P]. An isometric game needs its own tuning constant, but *area-budgeted spawns with spacing constraints* is directly transferable and directly attacks the pack-04 "off-screen unfairness" pitfall.
+5. **Room density math exists and we should copy the method.** Dead Cells derives monster count from combat-room floor area (≈1 monster per 5 tiles in their side-scroller) and spaces dangerous monsters ~10 tiles apart [P]. An isometric game needs its own tuning constant, but *area-budgeted spawns with spacing constraints* is directly transferable and directly attacks the pack-04 "Unfair off-screen attacks" pitfall.
 6. **Victory/defeat conventions are consistent:** victory = kill the final boss of the run; death = run over, return to hub, persistent meta currency banked (Hades, Isaac, Spire, Dead Cells) [3P][P]. True extraction (leave early with rewards) exists mainly in the DRG lineage: DRG's mission succeeds only if the objective is done *and* someone boards the pod, and even failed missions pay 25% [3P]. **Lean: MVP = classic boss-victory + hub return; design data to allow an extraction variant later (stays open in pack-09).**
 
 ---
@@ -32,7 +32,7 @@ From the agent-4 brief:
 7. How does party/player-count scaling work — composition vs health inflation? → §4.8
 8. What are the extraction / victory / defeat rules in the reference games? → §4.9
 
-Scope guard: pack-09 §3 lists decisions that must stay open (chained zones vs biomes, typical run length, extraction before boss, map screen vs in-world choice, authored-vs-procedural amount). This pack supplies evidence and **leans with closure plans only** (§9); it does not decide them. Pack-08 is treated as binding frame: MVP = 1 biome, 8–12 room templates, 4–6 normal archetypes, 1–2 elites, 1 boss, 3–5 events (pack-08), Milestone 3 = "authored room templates assembled procedurally."
+Scope guard: pack-09 §3 lists decisions that must stay open (short room chains vs larger connected zones, typical run length, extraction before boss, map screen vs in-world choice, authored-vs-procedural amount). This document supplies evidence and **leans with closure plans only** (§9); it does not decide them. Pack-08 is treated as binding frame: MVP = 1 biome, 8–12 room templates, 4–6 normal archetypes, 1–2 elites, 1 boss, 3–5 events (pack-08), Milestone 3 = "Authored room templates assembled procedurally."
 
 ---
 
@@ -186,7 +186,7 @@ The two fetched scaling systems, side by side:
 
 DRG's full fetched table additionally shows the scaling is *deliberately uneven by enemy size class* — small/normal enemies keep mostly hazard-only resistance while Large/Elite classes get the player-count multipliers: the coop tax lands on the important targets, not on trash whose job is swarming [3P, S9].
 
-**Consensus model (this is the direct answer to pack-04's "co-op health inflation" pitfall):**
+**Consensus model (this is the direct answer to pack-04's "Co-op enemy-health inflation" pitfall):**
 
 1. **Count first**: extra players add spawns (Ravenswatch's +13%, DRG's count modifier) — preserves build fantasy, adds chaos, cheap to tune.
 2. **HP second, weighted to elites/bosses**: Ravenswatch's 2:1 elite-vs-standard ratio (+60 vs +30) is the concrete published precedent for "health inflation, but concentrated where it matters".
@@ -210,7 +210,7 @@ Sources: S1, S2, S3, S5, S6, S8, S9, S10, S11, S12, S15.
 
 ## 5. Player feedback — what the community praises and complains about
 
-*Coverage note: positive claims here rest on studio-published review quotes and design postmortems; negative-side coverage in this pack is thinner than ideal and leans on forum/Steam snippets tagged [S]. Treat this section as directional.*
+*Coverage note: positive claims here rest on studio-published review quotes and design postmortems; negative-side coverage in this document is thinner than ideal and leans on forum/Steam snippets tagged [S]. Treat this section as directional.*
 
 **Positive signals.**
 
@@ -223,7 +223,7 @@ Sources: S1, S2, S3, S5, S6, S8, S9, S10, S11, S12, S15.
 
 - **Runs that outstay their welcome.** Ravenswatch Steam discussions: "average run… closer to 60m–75m… making the runs faster would improve the general experience"; suggested fix targets the 18-minute zone timer and padding [S, S16]. → Our run-length ceiling and anti-padding stance (§4.1) is the direct mitigation.
 - **Readability at the iso camera.** Diablo IV: a widely-upvoted thread "Diablo IV has 'readability' problem with main character… Details are lost with its current lighting/shadows system. Sometimes it's even hard to see where our character is supposed to be" [S, S17]; separate Blizzard-forum feature-request threads ask for rotatable/orbital cameras against the fixed angle [S, S17]. → silhouette budget, outline rules, camera-band prop rules (§4.6) are the mitigation; note we are NOT proposing a rotatable camera — every fetched success story (Hades, Isaac, CoM) kept a fixed camera.
-- **Procedural sameness** is the genre's chronic complaint; in this pack the only direct evidence gathered is the Dead Cells postmortem's own admission that replayed content "needs variety" (their motivating problem) [P, S1]. We did not capture a strong direct player-quote of "same rooms every run" this session — logged as a gap, not as absence of the problem [U].
+- **Procedural sameness** is the genre's chronic complaint; in this document the only direct evidence gathered is the Dead Cells postmortem's own admission that replayed content "needs variety" (their motivating problem) [P, S1]. We did not capture a strong direct player-quote of "same rooms every run" this session — logged as a gap, not as absence of the problem [U].
 - **Difficulty tiers felt arbitrary where scaling was naive**: Ravenswatch's tier ladder works because each tier changes *rules* (lives, XP, healing, corruption) — the community conversation centers on those named effects [3P, S11/S12]; [U] the inverse (stat-slope-only tiers) is a common complaint we could not evidence in this session.
 
 Sources: S1, S2, S3, S4, S5, S10, S11, S12, S14, S16, S17.
@@ -248,7 +248,7 @@ Sources: S1, S2, S3, S4, S5, S10, S11, S12, S14, S16, S17.
 
 ## 7. Ranked recommendations
 
-Scoring rubric (pack-05 §rubric): each dimension 1–5. **Player value / replayability:** higher = better. **Cost:** higher = cheaper. **Technical risk:** higher = safer. **Identity fit:** higher = better fit for "isometric real-time action roguelite, hybrid progression, single-player first, co-op later". **Co-op readiness:** higher = more compatible with the later co-op milestone. Total is for ranking only; every recommendation is a lean for the design doc, not a decision.
+Scoring rubric (pack-05 "Scoring rubric"): each dimension 1–5. **Player value / replayability:** higher = better. **Cost:** higher = cheaper. **Technical risk:** higher = safer. **Identity fit:** higher = better fit for the pack's direction (isometric real-time action roguelite, hybrid progression, single-player first, co-op later). **Co-op readiness:** higher = more compatible with the later co-op milestone. Total is for ranking only; every recommendation is a lean for the design doc, not a decision.
 
 | # | Recommendation | Player value | Replayability | Identity fit | Cost | Tech risk | Co-op ready | Σ |
 |---|---|---|---|---|---|---|---|---|
@@ -268,7 +268,7 @@ Scoring rubric (pack-05 §rubric): each dimension 1–5. **Player value / replay
 
 ## 8. Solo MVP vs co-op milestone vs later
 
-Mapped onto pack-08's proposal (1 biome; 8–12 room templates; 4–6 normal archetypes; 1–2 elites; 1 boss; 3–5 events; Milestone 3 = templates assembled procedurally, victory/defeat outcomes, "feels authored" criterion):
+Mapped onto pack-08's proposal (1 biome; 8–12 room templates; 4–6 normal archetypes; 1–2 elites; 1 boss; 3–5 events; Milestone 3 = templates assembled procedurally, victory/defeat outcomes, "feel authored rather than arbitrary" criterion):
 
 **Solo MVP (build now).**
 - One biome-zone run: ~12 rooms to the boss; 100% hand-authored templates, procedural only in *assembly* (which template, which spawn set, which door reward) — Hades' exact split [3P S2] + Dead Cells' tagging/concept-graph method [P S1].
@@ -279,7 +279,7 @@ Mapped onto pack-08's proposal (1 biome; 8–12 room templates; 4–6 normal arc
 - Victory = kill the boss. Defeat = death, return to hub; bank persistent currency only (R4).
 - Data model carries the two-bank economy and (spawn, HP, poise) per-player multiplier fields *unused at 1P* — the cheap insurance so the co-op milestone is content+balance work, not engine surgery.
 
-**Co-op milestone (Milestone 3+/pack-08 co-op gate).**
+**Co-op milestone (pack-08 Milestone 5 co-op feasibility spike → Milestone 6 co-op production).**
 - Activate the three scaling dials (R6), starting values: spawn ×(1+0.13/player) (Ravenswatch's published constant), elite/boss HP ×1.3/player, trash HP ×1.15/player, poise ×1.3/player — all placeholders pending playtest, but copied-from-evidence placeholders [3P S9/S11].
 - Downed/revive rules as a designed surface (DRG scales revive health [3P S9]): define revive health, bleed-out, and whether high threat phases pause.
 - One coop-aware encounter mechanic (adds that force target separation, or a player-count-keyed clock like DRG's escort swarms [3P S9]).
@@ -301,7 +301,7 @@ Mapped onto pack-08's proposal (1 biome; 8–12 room templates; 4–6 normal arc
 
 ### 9.1 Dependencies between recommendations
 
-- R1 (door telegraphs) depends on the reward system owning a stable reward-**type** taxonomy (boon/currency/heal/shop/upgrade…), i.e. on the rewards pack (agent-3 lane), not on procgen.
+- R1 (door telegraphs) depends on the reward system owning a stable reward-**type** taxonomy (boon/currency/heal/shop/upgrade…), i.e. on the loot lane (agent-3, 03-loot-builds.md), not on procgen.
 - R2 (assembler) consumes the template-tag vocabulary — shared artifact; needs one owning doc (AGENTS.md §1 shared-artifact rule).
 - R3 (anchors/governor) is a thin rules layer over R2's assembler; keep it data (a "biome concept graph" record), not hardcoded floors.
 - R5 (spawn budgets) couples to the camera/occlusion system: "visible area" must be defined by the renderer's frustum + occluder set before density constants mean anything.
@@ -314,13 +314,13 @@ Mapped onto pack-08's proposal (1 biome; 8–12 room templates; 4–6 normal arc
 | Template pool feels samey once players hit 20+ runs | Dead Cells' motivating problem [P S1]; sameness complaint (§5, gap-flagged) | Concept graph variance budgets; event layer later; keep pool ≥ pack-08's 8–12 templates with 2–3 spawn/reward variants each |
 | Iso tuning constants (density, spacing, tell budget) unknown until prototype | Bénard's constants are side-view specific [P S1] | Build the *derivation* (area→count, spacing constraints), tune in Milestone 2–3 playtests; never hardcode a flat count per room |
 | Co-op scaling complexity arrives before co-op does | Ravenswatch/DRG multi-axis tables [3P S9/S11] | Fields at MVP, activation at co-op milestone; trash-scaling deliberately weak (DRG's size-class split) |
-| Door-telegraph UI could over-constrain variety (every reward needs an icon + readable name at a glance) | Hades' laurel/skull vocabulary took a full icon language [3P S3] | Cap MVP reward types to ~6; each gets an icon spec in the rewards pack |
+| Door-telegraph UI could over-constrain variety (every reward needs an icon + readable name at a glance) | Hades' laurel/skull vocabulary took a full icon language [3P S3] | Cap MVP reward types to ~6; each gets an icon spec in the loot lane (03-loot-builds.md) |
 | Probability governor feels manipulative if visible | Spire hides it entirely — resolves Unknown only on entry [3P S5] | Keep it invisible; never announce "we owe you a shop" |
 | Extraction spike could cannibalize boss-pushing | DRG needed a dedicated extraction escalation phase + 25% floor to balance [3P S9/S10] | Spike gates on telemetry: bail-rate target set before building |
 
 ### 9.3 Pack-09 §3 open questions — leans and closure plans ONLY (no decisions made here)
 
-1. **Chained zones vs single biome per run?** Lean: MVP single zone (~12 rooms + boss); post-MVP multi-zone chains of 2–3 zones (Hades cadence: boss every ~10–14 rooms). Closure: vertical-slice playtest with drop-off telemetry at room 6 and at the boss.
+1. **Short room chains or larger connected zones?** (read here as chained zones vs single biome per run) Lean: MVP single zone (~12 rooms + boss); post-MVP multi-zone chains of 2–3 zones (Hades cadence: boss every ~10–14 rooms). Closure: vertical-slice playtest with drop-off telemetry at room 6 and at the boss.
 2. **Typical run length?** Lean: 12–20 min solo MVP; ≤40 min at full game (Hades band [3P S2]); Ravenswatch player data says past ~60 min complaints start [S S16]. Closure: measure actual session lengths in beta, compare to the complaint band, adjust zone count (not room padding) first.
 3. **Extraction allowed before the boss?** Lean: not in MVP; data model ready (two-bank split + partial-payout rule hooks). Closure: 2-week spike with bail-vs-push rate instrumentation; ship only if bail-rate stays in a designed band (target TBD with the coordinator).
 4. **Map screen vs in-world route choice?** Lean: in-world door telegraphs are the decision surface; optional read-only map later. Closure: usability pass on the MVP slice — if players can state their last route *choice* and *why*, the door pattern works without any map screen.
@@ -360,7 +360,7 @@ Internal project inputs (no web evidence): agent-4 brief; research pack README +
 3. **Truncated fetches:** several wiki pages and long articles arrive with their middle pruned by the fetch tool's size limit. Where pruning cut content, this doc only cites text that was actually visible in the fetched output; nothing was reconstructed from model memory. Spire's Map_Generation page additionally self-labels "under construction" (noted at S5).
 4. **Attempted, not usable:** HowLongToBeat pages (guessed game ids resolved to wrong/empty games — no HLTB numbers used anywhere in this doc); Steam store pages for Ravenswatch/Hades II (mobile shell, body truncated — replaced by wiki infobox S13 and studio page S4); hades.fandom.com HTML page (403 → API route used); the Isaac GDC postmortem PDF mirror (not retrieved this session — Isaac conventions therefore rest on the wiki [3P S8] alone).
 5. **Anecdote discipline:** all run-length minutes attributed either to a fetched page (S2 for Hades) or marked as player anecdote (S16 for Ravenswatch players; S17 for the D4 threads). No HowLongToBeat/Steam-stats numbers are used.
-6. **Scope honesty:** this file is the pack's only artifact; DECISIONS.md was deliberately not touched (outside write scope) — the coordinator should carry §9.3 leans into decision records only after the closure experiments run.
+6. **Scope honesty:** this file is the lane's only artifact; DECISIONS.md was deliberately not touched (outside write scope) — the coordinator should carry §9.3 leans into decision records only after the closure experiments run.
 
 *Prepared by the runs & dungeons research lane, 2026-11-09.*
 

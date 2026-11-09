@@ -56,7 +56,7 @@ otherwise.
 
 ## 2. Questions and scope
 
-Questions (from the agent brief and research-pack 05):
+Questions (from the agent brief, research-pack 05 and the pack README):
 
 - Which shipped games are the closest competitors to an isometric, real-time action
   roguelite RPG with hybrid progression, and how have they actually been received?
@@ -262,7 +262,7 @@ ratios as approximate. All URLs accessed 2026-11-08.
   https://www.sportskeeda.com/mmo/why-last-epoch-getting-review-bombed-steam ;
   https://steamcommunity.com/app/899770/discussions/0/597398453436358184/
 - Implication: a loyal build-system audience still punishes changes that force content
-  or invalidate builds. Our permanent-power and seasonal-free design (pack 01 #7) should
+  or invalidate builds. Our bounded-permanent-power design (pack 01 P0 #7) and seasonal-free stance (ours; no pack file addresses seasons) should
   keep every added system opt-in per run where possible — that is cheaper than a
   apology patch.
 
@@ -304,7 +304,7 @@ ratios as approximate. All URLs accessed 2026-11-08.
   quantification unverified).
 - Implication: the thing players borrow from RoR2 is *asymmetric builds compounding in
   shared space*; the thing to avoid is scaling encounters by HP-stickies instead of
-  mechanics (matches pack 01 P2 "scaling by composition, not health").
+  mechanics (matches pack 01 P2 "Scale composition and mechanics, not just enemy health").
 
 ### 5.9 Path of Exile 2 — the isometric loot-audience bar in 2025–26
 
@@ -448,7 +448,7 @@ Explicit anti-recommendations (each contradicted by the evidence, not just taste
 ## 8. Solo MVP vs. co-op milestone vs. later expansion
 
 Mapped onto the vertical-slice scope from pack 08 (1 class, 3–5 weapons, 4–6 abilities,
-8–12 passives, 4–6 equip slots, 3 rarities, 1 biome, 8–12 rooms, 4–6 enemy archetypes,
+8–12 passives, 4–6 equip slots, 3 rarities, 1 biome, 8–12 room templates, 4–6 enemy archetypes,
 1–2 elites, 1 boss, 3–5 events, 3 build archetypes).
 
 **Solo MVP (the slice + launch-shaped loop):**
@@ -470,7 +470,7 @@ Mapped onto the vertical-slice scope from pack 08 (1 class, 3–5 weapons, 4–6
   says co-op arrives with a permanent tuning tax (§5.4/§5.8).
 - Scope: 2-player drop-in, individual cameras on a shared screen or split (Children of
   Morta ships both local and online, matrix row — local co-op is the smaller first step
-  for a small team), individual instanced loot (pack 01 P2 "test first"), encounters
+  for a small team), individual instanced loot (pack 01 P2 "Test instanced loot first"), encounters
   scaled by composition/mechanics not shared-HP inflation.
 - Every design question from pack 09 (shared vs individual camera/loot, revives,
   drop-in/out, mixed unlock levels) stays open; the evidence only says: decide them
@@ -480,7 +480,7 @@ Mapped onto the vertical-slice scope from pack 08 (1 class, 3–5 weapons, 4–6
 **Later expansion (post-milestone candidates only):**
 
 - 3–4 player online co-op; more classes/biomes; endgame mode(s); companions/party
-  synergies. PvP, trading/economy, settlement sim stay out of scope (pack 01 P3; also
+  synergies. PvP, trading/economy, settlement sim stay out of scope (pack 01 lists them as P3, optional or high-cost; also
   AGENTS.md §5 bans economy/social scope creep without an owner decision).
 - A seasonal cadence is **not** on the expansion list by default — R9 says plan the
   content end-state instead; seasons became debt, not differentiation, for both
@@ -515,7 +515,8 @@ Risks:
 - **R-3 Design-reversal exposure**: documented review-bomb waves after perceived
   forced changes (Last Epoch §5.6; Hades II ending patch §5.2). Mitigation: opt-in
   systems (R7), player-choice-preserving patches, and keeping permanent-power changes
-  reversible (pack 01 #7 framed as such).
+  reversible (pack 01 P0 #7 asks only that permanent power be bounded; reversibility is
+  this study's addition).
 - **R-4 Co-op tuning tax**: each co-op size multiplies balance surface (Ravenswatch
   2023–2025 complaint run, §5.4). Mitigation: milestone gating (§8), composition-based
   scaling (R8), co-op-aware core (R6).
@@ -528,7 +529,8 @@ Risks:
 
 ## 10. Pack 01 feature-priority hypotheses — verdicts
 
-Per the brief, each pack 01 priority hypothesis is marked **confirmed / challenged /
+The pack README calls all feature rankings hypotheses that agents must validate; each pack 01
+priority hypothesis is marked **confirmed / challenged /
 unverified** against this evidence (verdicts are analysis; anchors cite §5):
 
 | Pack 01 hypothesis | Verdict | Basis |
