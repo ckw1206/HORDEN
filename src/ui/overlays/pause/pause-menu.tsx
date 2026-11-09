@@ -62,7 +62,8 @@ export function PauseMenuView(props: {
             <div className="hz-actions hz-pause-buttons">
               <button
                 type="button"
-                className="hz-button hz-button-primary"
+                className="hz-btn"
+                data-variant="primary"
                 data-testid="pause-resume"
                 ref={(element) => {
                   props.registerFocus?.(element);
@@ -74,7 +75,8 @@ export function PauseMenuView(props: {
               {props.settings !== undefined ? (
                 <button
                   type="button"
-                  className="hz-button"
+                  className="hz-btn"
+                  data-variant="secondary"
                   data-testid="pause-settings"
                   onClick={() => actions.openSettings()}
                 >
@@ -83,7 +85,8 @@ export function PauseMenuView(props: {
               ) : null}
               <button
                 type="button"
-                className="hz-button"
+                className="hz-btn"
+                data-variant="secondary"
                 data-testid="pause-exit"
                 onClick={() => actions.askExit()}
               >
@@ -119,7 +122,8 @@ export function PauseMenuView(props: {
             <div className="hz-actions">
               <button
                 type="button"
-                className="hz-button hz-button-primary"
+                className="hz-btn"
+                data-variant="primary"
                 data-testid="pause-confirm-no"
                 ref={(element) => {
                   props.registerFocus?.(element);
@@ -130,7 +134,8 @@ export function PauseMenuView(props: {
               </button>
               <button
                 type="button"
-                className="hz-button"
+                className="hz-btn"
+                data-variant="secondary"
                 data-testid="pause-confirm-yes"
                 onClick={() => actions.confirmExit()}
               >

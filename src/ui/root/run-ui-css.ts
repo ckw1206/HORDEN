@@ -40,9 +40,9 @@ ${HUD_CSS}
 .hz-card-desc{color:var(--hz-ink-soft);font-size:.95em}
 .hz-card-tag{margin-top:auto;font-size:.8em;font-weight:700;color:var(--hz-ink-soft);text-transform:uppercase;letter-spacing:.06em}
 .hz-actions{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:20px}
-.hz-button{all:unset;box-sizing:border-box;cursor:pointer;padding:9px 18px;border:3px solid var(--hz-edge);border-radius:999px;background:var(--hz-white);color:var(--hz-ink);font-weight:700}
-.hz-button:hover,.hz-button:focus-visible{background:var(--hz-hover);outline:4px solid var(--hz-accent);outline-offset:2px}
-.hz-button-primary{background:var(--hz-gold);font-weight:800}
+.hz-overlay .hz-btn:not(.hz-v2 *){all:unset;box-sizing:border-box;cursor:pointer;padding:9px 18px;border:3px solid var(--hz-edge);border-radius:999px;background:var(--hz-white);color:var(--hz-ink);font-weight:700}
+.hz-overlay .hz-btn[data-variant="primary"]:not(.hz-v2 *){background:var(--hz-gold);font-weight:800}
+.hz-overlay .hz-btn:hover:not(.hz-v2 *),.hz-overlay .hz-btn:focus-visible:not(.hz-v2 *){background:var(--hz-hover);outline:4px solid var(--hz-accent);outline-offset:2px}
 .hz-stats{margin:18px 0 0;display:grid;gap:6px}
 .hz-stat{display:flex;justify-content:space-between;gap:32px;border-bottom:2px solid var(--hz-track);padding-bottom:4px}
 .hz-stat dt{color:var(--hz-ink-soft)}

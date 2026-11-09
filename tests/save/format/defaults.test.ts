@@ -114,14 +114,18 @@ const EXPECTED_SETTINGS: SettingsDoc = deepFreeze({
   camSensitivity: 1.0, // R-4.2 default, table
   difficulty: "normal", // R-11.5, table
   reduceMotion: false, // R-14.11, table
+  locale: "en-US", // §5.2, UI v2 settings
+  highContrastHud: false, // §5.2, UI v2 settings
 });
 
 describe("defaultSettings() — §5.3 verbatim", () => {
-  it("deep-equals the frozen §5.3 triple (12-save.md)", () => {
+  it("deep-equals the frozen §5.3 record (12-save.md)", () => {
     expect(defaultSettings()).toEqual(EXPECTED_SETTINGS);
     expect(Object.keys(defaultSettings()).sort()).toEqual([
       "camSensitivity",
       "difficulty",
+      "highContrastHud",
+      "locale",
       "reduceMotion",
     ]);
   });

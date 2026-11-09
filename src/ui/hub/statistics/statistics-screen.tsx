@@ -43,6 +43,7 @@ export function StatisticsScreen({ statistics, onBack }: StatisticsScreenProps) 
         <button
           type="button"
           className="hz-btn"
+          data-variant="secondary"
           data-autofocus="true"
           data-testid="statistics-back"
           onClick={onBack}

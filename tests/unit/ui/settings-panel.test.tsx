@@ -23,6 +23,8 @@ const BASE: SettingsModel = {
   screenShake: true,
   reducedMotion: false,
   difficulty: "Normal",
+  locale: "en-US",
+  highContrastHud: false,
 };
 
 type El = ReactElement<Record<string, unknown>>;
