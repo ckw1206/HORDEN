@@ -1,5 +1,12 @@
-/** HUD copy (`08` §6.2 H1–H3, §12.1: every bar carries its numeric value as text). */
-export const HUD_STRINGS = {
+/**
+ * HUD copy (`08` §6.2 H1–H14, §12.1: every bar carries its numeric value as text), as a keyed
+ * catalog per locale (UI v2 F9). The zh-Hant-TW strings are drafts awaiting the owner's
+ * ratification; until then the English strings are the ratified copy.
+ */
+
+import { defineCatalog, resolveStrings, type Locale } from "../root/kit";
+
+const EN = {
   health: "Health",
   shield: "Shield",
   level: "Level",
@@ -25,4 +32,68 @@ export const HUD_STRINGS = {
   portalPrompt: "Hold position to activate",
   /** H14: the dash pips label. */
   dash: "Dash",
+  /** H10: the persistent enrage tag (`08` §6.6, `R-12.7`). */
+  enraged: "Enraged",
+  /** H7: the ultimate slot's label and its states (`R-5.15`). */
+  ultimate: "Ultimate",
+  ready: "Ready",
+  cooldown: "Cooling down",
+  /** H13: the chip list label. */
+  statuses: "Status effects",
+  /** H13 chip words, one per `StatusKind` (`03` §9). */
+  statusBurn: "Burn",
+  statusSlow: "Slow",
+  statusShock: "Shock",
+  statusPoison: "Poison",
+  statusFreeze: "Freeze",
+  statusVulnerability: "Vulnerable",
 } as const;
+
+export const HUD_CATALOG = defineCatalog(EN, {
+  health: "生命",
+  shield: "護盾",
+  level: "等級",
+  abilities: "技能",
+  emptySlot: "空的技能欄",
+  levelShort: "等級",
+  xp: "經驗",
+  xpMax: "MAX",
+  time: "時間",
+  essence: "精華",
+  round: "回合",
+  boss: "首領",
+  phase: "階段",
+  wave: "波次",
+  elite: "菁英",
+  portalPrompt: "停留原地以啟動",
+  dash: "衝刺",
+  enraged: "狂暴",
+  ultimate: "終極技",
+  ready: "就緒",
+  cooldown: "冷卻中",
+  statuses: "狀態效果",
+  statusBurn: "燃燒",
+  statusSlow: "緩速",
+  statusShock: "感電",
+  statusPoison: "中毒",
+  statusFreeze: "冰凍",
+  statusVulnerability: "易傷",
+});
+
+/** The English strings, the fallback and the default. */
+export const HUD_STRINGS = HUD_CATALOG["en-US"];
+
+/** The HUD's resolved strings: one value per key. */
+export type HudStrings = { readonly [K in keyof typeof EN]: string };
+
+const resolved = new Map<Locale, HudStrings>();
+
+/** The HUD strings of `locale`, resolved once per locale and reused. */
+export function hudStrings(locale: Locale): HudStrings {
+  let strings = resolved.get(locale);
+  if (strings === undefined) {
+    strings = resolveStrings(HUD_CATALOG, locale);
+    resolved.set(locale, strings);
+  }
+  return strings;
+}

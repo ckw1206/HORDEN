@@ -4,6 +4,7 @@
 **Owner layer(s):** L5 `ui` (owner: screens, HUD, overlays, input mapping consumed by UI, settings surfaces, accessibility), with L6 `app` (`app/routes`, `app/run` — composition and routing) and L3 `services` (`services/input`, `services/settings`) as the named seams it depends on. The projection push is **`ui/sim-bridge` (L5)** — `services/sim-bridge` never exists (`10-modules.md` §3.2 LAY-1 / rule IR-5a).
 **Depends on:** `DESIGN-CHARTER.md` §2 (binding: layer model, the "UI reads a view-model, never per-frame sim state" rule, §3 house style); `01-core-rules.md` (all numbers, cited by `R-*` and never restated — this document states no game values); `02-simulation.md` (§3.5 `InputFrame`, §6 pause matrix, §8.2 the frozen event catalogue, §9.2 the throttled UI-state projection); `05-progression-meta.md` (the level-up FSM §3, the run-result payload §6, the laboratory §9, unlocks §10, statistics §11); `07-world-stages.md` (region names, portal prompt, the events the HUD consumes); `10-modules.md` (§3 module map — every screen named here lives in a module that document already defines); `13-performance.md` (§9 degradation tiers, §3 row 8 damage-number cap); `docs/horden_spec_and_development_plan_init.md` §12 (UI subject matter) and §20 (the MVP ceiling); `AGENTS.md` §3 (§ no per-frame React state) and §5 (no fake functionality).
 **Rule IDs owned:** none. Every number lives in `01-core-rules.md`; this document implements and cites `R-*`. Where it must fix a value the rulebook leaves open (default key bindings, UI scale bounds, minimum viewport), that value is marked `[DEFAULT — see §Deferred]` and recorded in the trailing `## Deferred` section.
+**Visual and layout layer:** `docs/design/ui-v2/spec-v2.md` (UI/UX v2) owns the look and layout of every screen in this document: tokens, type, the components C1–C17, the screen layouts, motion and the per-screen keys. This document keeps every rule source, number source and honesty constraint, with the spec's §10 amendments applied in the sections below (`DECISIONS.md` D-440). "UI v2 §n" cites a section of that spec.
 **Scope note (not a rule ID):** §2.5's `Start` (N-1) screen is a direct owner instruction; it overrides `AGENTS.md` §5's scope ceiling for this one screen (§1.3). No `R-*` ID exists for it.
 
 ---
@@ -52,20 +53,22 @@ Every screen the MVP needs, as nodes; every legal move between them, as edges. A
 | # | Node | Module (`10-modules.md` §3.1) | Presentation | Reached from | Back / cancel action |
 |---|---|---|---|---|---|
 | N-1 | `Start` | `ui/start` (mounted by `app/App.tsx`) | full-screen | app start / reload | none needed — it is the root; it has two live exits (§2.5) |
-| N0 | `Boot` | `app/App.tsx` (route shell) | full-screen | `Start` → **Play** | none — self-transitions to `MainMenu` when content load resolves; on load error, shows a labelled failure panel with a retry control (no dead end) |
-| N1 | `MainMenu` | `ui/hub` | full-screen | `Boot`; `RunResults`; any hub screen | none needed — it is the root; `Esc` is inert here |
-| N2 | `CharacterSelect` | `ui/hub` | full-screen | `MainMenu` | `Esc` / Back → `MainMenu` (preserves the highlighted creature) |
-| N3 | `ModeRegionSelect` | `ui/hub` | full-screen | `CharacterSelect` (after a creature is selected) | `Esc` / Back → `CharacterSelect` |
-| N4 | `CreatureCollection` | `ui/hub` | full-screen | `MainMenu` (`DECISIONS.md` D-412) | `Esc` / Back → `MainMenu` |
-| N5 | `UpgradeLaboratory` | `ui/hub` | full-screen | `MainMenu` | `Esc` / Back → `MainMenu` |
-| N6 | `Statistics` | `ui/hub` | full-screen | `MainMenu` | `Esc` / Back → `MainMenu` |
-| N7 | `SettingsHub` | `ui/hub` | full-screen | `MainMenu` | `Esc` / Back → `MainMenu` (same settings store as `SettingsOverlay`) |
-| N8 | `Run` | `app/run` (hosts `ui/hud`) | full-screen (canvas + HUD) | `ModeRegionSelect` → begin run | `Esc` → `PauseMenu` (never a bare exit: leaving the run is only ever through pause → Exit) |
+| N0 | `Boot` | `app/App.tsx` (route shell) | inside the `Start` window (UI v2 §5.1) | `Start` → **Play** | none — self-transitions to `Camp` when content load resolves; on load error, shows a labelled failure panel with a retry control (no dead end) |
+| N1 | `Camp` | `ui/hub` | full-screen hub tab (the default tab) | `Boot`; `RunResults`; any hub tab | none needed — it is the root; `Esc` is inert here |
+| N2 | *retired: merged into `Camp` (N1)* | — | — | — | the roster and the creature details are Camp's (§5.1) |
+| N3 | *retired: merged into `Camp` (N1)* | — | — | — | mode, difficulty and the route are Camp's launch bar (§5.3) |
+| N4 | `CreatureCollection` | `ui/hub` | full-screen hub tab | any hub tab (top bar, `Q`/`E`) | `Esc` → the `Camp` tab; any tab through the top bar |
+| N5 | `UpgradeLaboratory` | `ui/hub` | full-screen hub tab | any hub tab (top bar, `Q`/`E`) | `Esc` → the `Camp` tab; any tab through the top bar |
+| N6 | `Statistics` | `ui/hub` | full-screen hub tab | any hub tab (top bar, `Q`/`E`) | `Esc` → the `Camp` tab; any tab through the top bar |
+| N7 | `SettingsHub` | `ui/hub` | full-screen hub tab | any hub tab (top bar, `Q`/`E`) | `Esc` → the `Camp` tab; any tab through the top bar (same settings store as `SettingsOverlay`) |
+| N8 | `Run` | `app/run` (hosts `ui/hud`) | full-screen (canvas + HUD) | `Camp` → Begin run | `Esc` → `PauseMenu` (never a bare exit: leaving the run is only ever through pause → Exit) |
 | N9 | `LevelUpOverlay` | `ui/overlays` | modal over `Run` | `Run` (on the `LevelUpOffered` event) | **no cancel exists** (`05-progression-meta.md` §3.4): only a candidate selection or Skip leaves it |
 | N10 | `PauseMenu` | `ui/overlays` | modal over frozen `Run` | `Run` (`Esc`); `SettingsOverlay` Back | Resume → `Run`; Exit → `RunResults` (abandoned) |
 | N11 | `SettingsOverlay` | `ui/hub` render, mounted by `ui/overlays` | modal over `PauseMenu` | `PauseMenu` → Settings | `Esc` / Back → `PauseMenu` |
-| N12 | `RunResults` | `ui/overlays` | full-screen over frozen `Run` | `Run` (session enters `RUN_RESULTS`, R-1.14) | Retry → `Run` (new run); Main Menu → `MainMenu`; neither is a dead end |
+| N12 | `RunResults` | `ui/overlays` | full-screen over frozen `Run` | `Run` (session enters `RUN_RESULTS`, R-1.14) | Retry → `Run` (new run); Camp → `Camp`; neither is a dead end |
 | N13 | `PerfOverlay` | `render`/`ui` (dev only) | modal, dev-gated | `Run`, `F3` or `?perf=1` (`13-performance.md` §11.3) | `F3` again closes it |
+
+**The hub is one screen with five tabs (UI v2 §5.0).** `Camp` (N1) merges the former main menu, character select and mode/region select; `CreatureCollection`, `UpgradeLaboratory`, `Statistics` and `SettingsHub` (N4–N7) are tabs of its top bar, with no Back chain. N2 and N3 are retired IDs, kept so citations elsewhere resolve; they name no screen.
 
 The **boss health bar** and the **region/wave progress indicator** are not nodes: they are HUD elements that appear and disappear inside `Run` (§6.6, §6.7). The **level-up "forced choice" at a region transition** (R-1.10) reuses `N9` unchanged — the session is `REGION_TRANSITION` and the same overlay opens (`05-progression-meta.md` §3.1).
 
@@ -75,11 +78,9 @@ The **boss health bar** and the **region/wave progress indicator** are not nodes
 |---|---|---|
 | `Start` → `Boot` | **Play** | always — the only live edge out of `Start`; the two account entries are disabled and emit no edge (§2.5) |
 | `Boot` → `Start` | Back | always — including from the content-load failure panel, so the failure state still has two exits (§2.3, §2.5.3) |
-| `Boot` → `MainMenu` | content registry validated and loaded | on success; on failure `Boot` stays and shows the error panel |
-| `MainMenu` → `CharacterSelect` | "Play" | always |
-| `MainMenu` → `CreatureCollection` / `UpgradeLaboratory` / `Statistics` / `SettingsHub` | the respective button | always |
-| `CharacterSelect` → `ModeRegionSelect` | "Select" on an **unlocked** creature | locked creatures cannot advance (the Select control is disabled, §5.4) |
-| `ModeRegionSelect` → `Run` | "Begin run" | mode chosen (Classic or Survival, R-1.3); the app builds `SimDeps` and calls `createSim` (`02-simulation.md` §2.1) |
+| `Boot` → `Camp` | content registry validated and loaded | on success; on failure `Boot` stays and shows the error panel |
+| any hub tab → any other hub tab (`Camp`, `CreatureCollection`, `UpgradeLaboratory`, `Statistics`, `SettingsHub`) | the top-bar tab, or `Q`/`E` (previous/next) | always |
+| `Camp` → `Run` | "Begin run" | the highlighted creature is **unlocked** (Begin run is disabled with the requirement text otherwise, §5.4) and a mode is chosen (Classic or Survival, R-1.3); the app builds `SimDeps` and calls `createSim` (`02-simulation.md` §2.1) |
 | `Run` → `LevelUpOverlay` | `LevelUpOffered` event | session entered `LEVEL_UP` (R-9.8); the overlay is driven by `UiState.choice` |
 | `LevelUpOverlay` → `Run` | selection or Skip applied (`UpgradeApplied` / `LevelUpSkipped`) | `pendingLevelCount` reaches 0 (`05-progression-meta.md` §3.2); a queued multi-level re-opens `LevelUpOverlay` immediately |
 | `Run` → `PauseMenu` | `Esc` | session `RUN_ACTIVE`/`BOSS_INTRO`; requests `PAUSED` (R-14.9) |
@@ -88,8 +89,8 @@ The **boss health bar** and the **region/wave progress indicator** are not nodes
 | `PauseMenu` → `RunResults` | Exit run, **after a confirm** | outcome `abandoned` (`R-1.11`'s abandonment clause (c), `05-progression-meta.md` §6.1) |
 | `Run` → `RunResults` | session enters `RUN_RESULTS` | player death (R-7.8) or final-boss victory (`R-1.11`'s victory clause (a)) |
 | `RunResults` → `Run` | Retry | a **new** run: new `runSeed` (R-1.2), new `createSim` (§8.4) |
-| `RunResults` → `MainMenu` | Main Menu | after the settle write is acknowledged |
-| any hub node → `MainMenu` | `Esc` / Back | always |
+| `RunResults` → `Camp` | Camp | after the settle write is acknowledged |
+| any hub tab other than `Camp` → `Camp` | `Esc` | always; on `Camp` itself `Esc` is inert |
 
 ### 2.3 The no-dead-ends rule
 
@@ -98,9 +99,9 @@ The **boss health bar** and the **region/wave progress indicator** are not nodes
 - `Boot` on content-load failure shows the failure and a Retry control (a labelled, working control — not a dead spinner).
 - `Start` is the app root and has **no back action, and needs none**: its Play entry is always enabled and always reaches `Boot` (§2.5), so the root is never a trap. Its two account entries are disabled by construction, and **a disabled control is not an exit** — the rule is satisfied by Play alone, not by three working options.
 - `LevelUpOverlay` is the single node with no cancel, and this is deliberate and safe: **Skip is always available** (`R-9.10`) and the overlay can always be left by selecting a card or skipping (`05-progression-meta.md` §3.4). `Esc` is deliberately **inert** here so a reflex cancel cannot strand the run; it is never routed to a "close".
-- `PauseMenu` always reaches `Run` (Resume) and always reaches `MainMenu` (Exit run → `RunResults` → Main Menu).
-- `RunResults` → Main Menu is unconditional and does not wait on a network or a save beyond the single settle transaction (`R-18.8`).
-- Settings and hub screens never gate progression: closing them returns to the node they were opened from.
+- `PauseMenu` always reaches `Run` (Resume) and always reaches `Camp` (Exit run → `RunResults` → Camp).
+- `RunResults` → Camp is unconditional and does not wait on a network or a save beyond the single settle transaction (`R-18.8`).
+- Hub tabs never gate progression: every tab reaches every other tab through the top bar, and `SettingsOverlay` returns to `PauseMenu`.
 
 ### 2.4 Disabled-and-labelled surfaces
 
@@ -110,15 +111,18 @@ Per `AGENTS.md` §5, the only legal partial state is visible-and-disabled. In th
 |---|---|---|---|
 | **Sign in** | `Start` (N-1) | rendered, **disabled**, no handler bound | **`Sign in — not in this phase`** (exact string, §2.5) |
 | **Create account** | `Start` (N-1) | rendered, **disabled**, no handler bound | **`Create account — not in this phase`** (exact string, §2.5) |
-| Locked creatures in the collection and character select | `CreatureCollection`, `CharacterSelect` | rendered, Select disabled | the unlock requirement text (R-15.7) |
+| Locked creatures in the collection and on Camp | `CreatureCollection`, `Camp` (Begin run) | rendered, Begin run disabled on Camp | the unlock requirement text (R-15.7) |
 | Mode "Challenge" | `ModeRegionSelect` | not shipped at all — Challenge is declared out of MVP (R-1.3) | — (absent, not a disabled button) |
 | `INTERACT` binding | input config | declared in the `InputFrame` contract (`R-14.6`) but no MVP action consumes it; **not surfaced in any key-binding list** so it is not a fake control | — |
-| **Passive** of a creature whose `passiveTraitId` is null | `CharacterSelect` (§5.1 Passive row), `CreatureCollection` | the row renders, with no description and nothing to select | **`Passive — not in this phase`** |
+| **Passive** of a creature whose `passiveTraitId` is null | `Camp` (§5.1 Passive row), `CreatureCollection` | the row renders, with no description and nothing to select | **`Passive — not in this phase`** |
 | **Current build inspector** | `PauseMenu` (§8.1) | panel rendered, **disabled**, no data bound | **`Current build — not in this phase`** |
 | **In-pause statistics** | `PauseMenu` (§8.1) | panel rendered, **disabled**, no data bound | **`Run statistics — not in this phase`** |
 | **Graphics quality tier** | `SettingsHub`, `SettingsOverlay` (§11.1) | dropdown rendered, **disabled**, no handler bound | **`Graphics quality — not in this phase`** |
 | **Master, Music and SFX volume** | `SettingsHub`, `SettingsOverlay` (§11.1) | three sliders rendered, **disabled**, no handler bound | **`Master volume — not in this phase`**, **`Music volume — not in this phase`**, **`SFX volume — not in this phase`** |
 | **Damage numbers** | `SettingsHub`, `SettingsOverlay` (§11.1) | toggle rendered, **disabled**, no handler bound | **`Damage numbers — not in this phase`** |
+| **Bestiary** (UI v2 F4) | `CreatureCollection` tab | entry rendered, **disabled**, no handler bound | **`Bestiary — not in this phase`** |
+| **Threat markers** (UI v2 F6) | `SettingsHub`, `SettingsOverlay` (Display) | entry rendered, **disabled**, no handler bound | **`Threat markers — not in this phase`** |
+| **Low-health warning** (UI v2 F7) | `SettingsHub`, `SettingsOverlay` (Accessibility) | entry rendered, **disabled**, no handler bound | **`Low-health warning — not in this phase`** |
 
 No other control is disabled. A control that appears to work but does nothing is a defect (`AGENTS.md` §5).
 
@@ -127,8 +131,11 @@ Two constraints apply to the two account rows and to nothing else in this table:
 - **The label is carried by the control, not only by a tooltip.** Each of the two entries renders its full label string as visible text next to the disabled control. A hover-only tooltip is **not** sufficient: it is invisible to a keyboard-only or touch user and it disappears the moment focus moves, which would leave a control that renders and does nothing — the exact defect `AGENTS.md` §5 names.
 - **"Disabled" means no handler, and this is checkable.** The two entries are `<button disabled>` (or equivalent) with **no `onClick` bound at all** — not a handler that returns early, and not a route that exists but is unreachable. Neither writes to `ui`, `app`, `services` or storage, and neither is a `HubScreen` in §3.1's union. Disabled-by-convention ("the handler does nothing") is the fake functionality this table exists to prevent.
 
-**P2 rows (`DECISIONS.md` D-94, G9).** The last six rows above were appended for P2: each names a control whose backing service does not exist yet (no passive content, no UI-side build or run-stat reducer, no degradation controller, no audio module, no damage-number render path). Both constraints above apply to them as well: the full label is visible text beside or inside the control, and no `onClick` or `onChange` is bound. When the service lands, its row is removed from this table in the same change that binds the control. The controls that work in P2 are mouse sensitivity, invert Y, UI scale, screen shake, reduced motion and the difficulty read-out (§11.1, §11.4).
+**P2 rows (`DECISIONS.md` D-94, G9).** The six rows from **Passive** to **Damage numbers** were appended for P2: each names a control whose backing service does not exist yet (no passive content, no UI-side build or run-stat reducer, no degradation controller, no audio module, no damage-number render path). Both constraints above apply to them as well: the full label is visible text beside or inside the control, and no `onClick` or `onChange` is bound. When the service lands, its row is removed from this table in the same change that binds the control. The controls that work in P2 are mouse sensitivity, invert Y, UI scale, screen shake, reduced motion and the difficulty read-out (§11.1, §11.4).
 
+**UI v2 rows (`DECISIONS.md` D-441).** The last three rows name UI v2 features the owner deferred: the Bestiary (F4, needs a `12` save-schema change), off-screen threat markers (F6, needs a `02` §9.2 projection change) and the low-health warning (F7, needs a new `R-*` threshold). None of those changes is made; each row is a disabled entry only, under both constraints above. Their labels are drafts pending owner review (D-441).
+
+**Where these surfaces render (UI v2 C16).** On every screen, the "— not in this phase" entries of this table render inside that screen's one **Later shelf**: a dashed sand well titled `LATER · NOT IN THIS PHASE`, set at 13px and 60% opacity, last in focus order. Each entry is still a `<button disabled>` with no handler and its full label as visible text; the strings and the no-handler rule are unchanged, and the shelf only groups and quiets them. The locked-creature state and the null-passive row are not shelf entries: they stay where §5 places them (the disabled Begin run carrying the requirement text, and the Passive row of the details window).
 ### 2.5 `Start` (N-1) — the three-option entry screen
 
 Three options to start gaming: **Play**, **Sign in** and **Create account**. Play is live; the two account entries are the labelled, disabled entries of §2.4. Play opens a **guest session** (§2.5.2): an unconverted guest run credits no Essence, unlocks, meta-upgrade levels, statistics or stage completions (`12` §8.1.2); each run's results step offers a **"Keep progress?"** conversion into the one local profile (`12` §8.1's T6); and the one thing a guest run persists unprompted is the **personal rank** (`12` §2.9's D8 lane; the `05` §17 local rank).
@@ -140,11 +147,13 @@ Three options to start gaming: **Play**, **Sign in** and **Create account**. Pla
 3. **Composition is unchanged.** §3.1 fixes a two-route shell (hub route, run route) at `app/routes`. `Start` is not a route: it lives in `ui/start`, is mounted by `app/App.tsx` outside `RouterProvider`, and `N0` is already such a pre-route screen (§3.1a).
 4. **`ui` owns screen state.** `Start` is a UI-only screen with no sim and no storage.
 
+**`Boot` renders inside the `Start` window (UI v2 §5.1).** `N0` keeps its node, its job, its states and both exits; only its rendering moves. On Play the body of Start's `BEGIN` window swaps in place to the loading state ("Loading content…" with a progress bar); a failure swaps it to the failed state ("The game could not start" / "The content did not load.") with Retry and Back. `StartStore`'s `'boot'` screen is that swap. The layout of the three options (Play as the one gold control with C1 under it, the two account entries on a C16 shelf, C2 as the tagline under the wordmark) is UI v2 §5.1's.
+
 #### 2.5.1 The three options, exactly
 
 | Option | State | Behaviour | Module |
 |---|---|---|---|
-| **Play** | **live** | enters the single-profile flow `Start` → `Boot` → `N1 MainMenu`; the session it opens is **guest-mode**: it credits the local profile only when the player answers "Keep progress?" at a run's results step (`12` §8.1's T6), and its one unprompted persistence is the personal rank (`12` §8.1.2) | `ui/start` → `app/App.tsx` |
+| **Play** | **live** | enters the single-profile flow `Start` → `Boot` → `N1 Camp`; the session it opens is **guest-mode**: it credits the local profile only when the player answers "Keep progress?" at a run's results step (`12` §8.1's T6), and its one unprompted persistence is the personal rank (`12` §8.1.2) | `ui/start` → `app/App.tsx` |
 | **Sign in** | **disabled + labelled** | none. No handler, no route, no write. Label: **`Sign in — not in this phase`** | `ui/start` (inert) |
 | **Create account** | **disabled + labelled** | none. No handler, no route, no write. Label: **`Create account — not in this phase`** | `ui/start` (inert) |
 
@@ -169,7 +178,7 @@ There is deliberately **no `signIn()` and no `createAccount()`** on this store, 
 
 **Decision.** Play is a session-only mode. An unconverted guest run credits no Essence, unlocks, meta-upgrade levels, statistics or stage completions; its **rank is kept**; and its account half is kept only if the player says so at that run's results step (`12` §8.1.2). "Account" here is the one local profile (`12` §3.2's `"local"` key), not an account system: `12` §12.3's no-accounts position and the init brief §20 ceiling stand.
 
-- **Play enters the same flow regardless of persistence.** `Start` → `Boot` → `N1 MainMenu`, one local profile, no second profile. What differs is the persistence outcome, which `12` §8.1 owns: the T1 row suppresses the account half for a guest session, the guest settle writes the rank lane only (§8.1.1's T5-alone case), and T6 is the player-triggered conversion. A run is never resumable; a conversion folds the frozen in-memory `RunResult`.
+- **Play enters the same flow regardless of persistence.** `Start` → `Boot` → `N1 Camp`, one local profile, no second profile. What differs is the persistence outcome, which `12` §8.1 owns: the T1 row suppresses the account half for a guest session, the guest settle writes the rank lane only (§8.1.1's T5-alone case), and T6 is the player-triggered conversion. A run is never resumable; a conversion folds the frozen in-memory `RunResult`.
 - **The UI must state the persistence truth in both directions.** No sentence may claim progress is saved by default, and none may claim the rank is not kept. The sentence `No account needed — progress is saved on this device` is false under this decision and must not ship, and neither must a bare "saves nothing" / "nothing is saved".
 - **This document alters no `12` rule.** It states the interface half — what the player is told and what the results screen may claim.
 - **Cost.** A guest mode needs a save-trigger suppression (`12` §8.1), a `SaveBoundary` method for the L6 composition root to select the non-persisting path (`10-modules.md` §11 and `12` §12.1; the method's name and signature are `10` §11's to declare), and a discard policy. The owner accepted discarding the never-banked account half of an unconverted guest session against `12` §9.4's loss line (the fourth acceptable-loss bullet).
@@ -189,7 +198,7 @@ There is deliberately **no `signIn()` and no `createAccount()`** on this store, 
 - **It does not create, choose, or name a profile.** There is one local profile (`12` §3.2) and the screen has no concept of which one to load.
 - **It does not gate, delay, or replace `Boot`'s content wait.** Play is a transition, not a load; the registry work begins on entry to `Boot` exactly as it does today.
 - **It does not touch `services/save` directly.** It neither reads nor writes the durable record, and it adds no `12` §8.1 trigger — a screen that appears before any run cannot; **T6 hangs off the results screen (`N12`, §8.4), never off `Start`** (`12` §8.1.2). What guest mode does to persistence happens on the **run path below this screen** (the account-half suppression and the results-step conversion call `12` §8.1/§8.1.2 now specify — §2.5.5); the start screen itself still writes nothing, and its only guest-mode job is to say so truthfully, which includes the rank exception (§2.5.5).
-- **It does not persist the choice, and it does not need the hub's stack.** Which `StartScreen` is showing is UI-only Zustand state in `ui/start/start-store.ts` (§3.1a), discarded on reload; a reload returns to `Start`, which is the root. (§3.1's `history` stack is the **hub's** Back chain, not this one.)
+- **It does not persist the choice, and it does not need the hub's tab state.** Which `StartScreen` is showing is UI-only Zustand state in `ui/start/start-store.ts` (§3.1a), discarded on reload; a reload returns to `Start`, which is the root. (The hub has no Back chain; its tabs are §3.1's.)
 
 #### 2.5.5 What guest mode requires of the UI
 
@@ -213,20 +222,21 @@ Both notices are plain one-line notices in §7.5's class (a line, not a modal). 
 
 ### 3.1 Composition and the routing decision
 
-**Decision: a two-route shell at `app/routes` (hub route, run route) with a Zustand-driven screen stack for the hub's sub-screens.** One-line justification: the module map already fixes exactly two top-level routes (`10-modules.md` §3.1 `app/routes/` — "hub route, run route"; §7.10 adds a screen by a single line in `app/routes/index.tsx`), and a full router dependency is not needed for a linear hub — so the *route* granularity is fixed by the module map and the *sub-screen* navigation is plain Zustand state, which keeps the hub testable without a router and adds no dependency the MVP scope did not ask for.
+**Decision: a two-route shell at `app/routes` (hub route, run route) with Zustand-driven tab state for the hub's screens.** One-line justification: the module map already fixes exactly two top-level routes (`10-modules.md` §3.1 `app/routes/` — "hub route, run route"; §7.10 adds a screen by a single line in `app/routes/index.tsx`), and a full router dependency is not needed for a linear hub — so the *route* granularity is fixed by the module map and the *sub-screen* navigation is plain Zustand state, which keeps the hub testable without a router and adds no dependency the MVP scope did not ask for.
 
 ```ts
 // ui/store/hub-store.ts — UI-only state (no sim, no gameplay)
+type HubScreen = 'camp' | 'collection' | 'laboratory' | 'statistics' | 'settings';
 interface HubStore {
-  screen: 'mainMenu' | 'characterSelect' | 'modeRegionSelect'
-        | 'collection' | 'laboratory' | 'statistics' | 'settings';
+  screen: HubScreen;                      // the active top-bar tab; no history stack (UI v2 §5.0)
   selectedCreatureId: CreatureId | null;
   selectedMode: 'classic' | 'survival';
-  history: HubScreen[];          // a stack, so Back is always defined (§2.3)
-  push(s: HubScreen): void;
-  back(): void;
+  selectedDifficulty: 'easy' | 'normal' | 'hard'; // R-11.5
+  setScreen(s: HubScreen): void;          // top bar and Q/E (UI v2 §6)
 }
 ```
+
+The tabs replace the stack: every tab is reachable from every other, so Back needs no history (§2.3). UI v2 F1 also remembers the last creature, mode and difficulty (`lastLoadout`) so a returning player's Camp opens on them; whether that memory survives a reload is a durability question §11.1 answers (session-only until `12` declares a field).
 
 The run route owns its own UI store (§3.3) so a run and the hub never share a mutable screen field.
 
@@ -239,18 +249,18 @@ app/App.tsx                 providers
   └─ ui/start  (N-1)        screen === 'start'  → the three-option entry screen (§2.5)
   └─ App shell (N0)         screen === 'boot'   → content-load gate; on success mounts RouterProvider
        └─ app/routes/       hub route  |  run route      ← still exactly two routes (§3.1)
-            └─ ui/hub (N1…N7)         the hub screen stack (§3.1)
+            └─ ui/hub (N1, N4…N7)     the hub tabs (§3.1)
 ```
 
-- **`app/routes` gains no route.** The route granularity is still the two-route shell `10-modules.md` §3.1 fixes; `N-1` and `N0` are pre-route screens, and the hub screen stack is unchanged. Adding the start screen does **not** violate the decision §3.1 records, because the decision is about route granularity, not about how many full-screen components exist.
-- **`ui/start` is a sibling of `ui/hub`, not a `HubScreen`.** §3.1's store union (`screen: 'mainMenu' | … | 'settings'`) is the **hub's** stack and is left exactly as it is; the start/store boundary is `ui/start/start-store.ts` (§2.5.1). A `'signIn'` or `'createAccount'` member must never be added to either union — neither screen exists.
+- **`app/routes` gains no route.** The route granularity is still the two-route shell `10-modules.md` §3.1 fixes; `N-1` and `N0` are pre-route screens, and the hub tabs live inside the hub route. Adding the start screen does **not** violate the decision §3.1 records, because the decision is about route granularity, not about how many full-screen components exist.
+- **`ui/start` is a sibling of `ui/hub`, not a `HubScreen`.** §3.1's store union (`screen: 'camp' | … | 'settings'`) is the **hub's** tab state; the start/store boundary is `ui/start/start-store.ts` (§2.5.1). A `'signIn'` or `'createAccount'` member must never be added to either union — neither screen exists.
 - **`ui/start` sits at L5 `ui` and imports nothing below `services`.** It reads no sim, no save, no content: its three options are static copy plus one screen transition (§2.5.3). The composition is `app/App.tsx` (L6) reading `ui/start`'s screen state to decide whether to mount the route shell — the same downward direction as any other `app` → `ui` render, not an upward import.
 
 ### 3.2 Where the 3D canvas lives, and its lifetime
 
 - **The run canvas is mounted once per run**, inside `app/run` (`RunRoute`), and **stays mounted for the whole run**. `LevelUpOverlay`, `PauseMenu`, `SettingsOverlay`, `RunResults` and `PerfOverlay` all render as React overlays **over the live canvas**; none of them unmounts it. Unmounting the canvas on every level-up would destroy and rebuild the WebGL context and the pooled `InstancedMesh` buffers — a hitch the perf budget does not have room for (`13-performance.md` §4.3 rebuilds the *sim* grid per tick, but the render instance buffers are preallocated once, §5.4).
-- **The canvas unmounts exactly once per run**: when the run route is left for the hub (from `RunResults` → Main Menu, or `PauseMenu` → Exit → `RunResults` → Main Menu). Pools and the GL context are disposed at that point; the next run builds a fresh sim and a fresh canvas.
-- **There is no hub canvas: the creature preview is a 2D chip** (`DECISIONS.md` D-210, D-303). `CharacterSelect` and `CreatureCollection` draw a still, HTML-and-CSS silhouette chip in the creature's palette (`CharacterDef.modelId` keys the colours), desaturated when locked; neither screen mounts a three.js canvas. This resolves the conflict between this section (the canvas is mounted only by `Run`, the node table of §2.1) and the earlier §4.2 and §5.1 rows that asked for a model with a turntable.
+- **The canvas unmounts exactly once per run**: when the run route is left for the hub (from `RunResults` → Camp, or `PauseMenu` → Exit → `RunResults` → Camp). Pools and the GL context are disposed at that point; the next run builds a fresh sim and a fresh canvas.
+- **There is no hub canvas: the creature preview is a 2D chip** (`DECISIONS.md` D-210, D-303). `Camp` and `CreatureCollection` draw a still, HTML-and-CSS silhouette chip in the creature's palette (`CharacterDef.modelId` keys the colours), desaturated when locked; neither screen mounts a three.js canvas. This resolves the conflict between this section (the canvas is mounted only by `Run`, the node table of §2.1) and the earlier §4.2 and §5.1 rows that asked for a model with a turntable.
 - **No WebGL context is created before the player has chosen.** `Start` (N-1) and `Boot` (N0) both render **without a `<Canvas>`**: the start screen is HTML only (§2.5.1), and `Boot`'s load gate is a status/failure panel, not a scene — a canvas mounted solely to show a spinner would allocate a GL context the safe-start window may never use, and on a load failure it would be allocated and torn down for nothing. **The first WebGL context in the app's life is created by the run canvas on `Run` mount** (`DECISIONS.md` D-210, D-303), **after** a deliberate player action (Play, a creature, a mode, Begin run), never on launch. The `PerfOverlay` (`N13`) is dev-gated and likewise does not create one.
 - **The run route is the only place the sim exists.** The hub has no `Sim`, no `SimLoop`, and holds no run state. This is why navigating to a menu is safe (§3.3).
 
@@ -262,7 +272,7 @@ Three distinct cases, all explicit:
 |---|---|---|
 | `Run` → `PauseMenu` → `SettingsOverlay` → Back | **preserved, frozen** | session stays `PAUSED` (R-14.9); the panel is a modal over the same canvas; nothing is torn down |
 | `Run` → `PauseMenu` → Resume | **preserved, resumes** | accumulator cleared to 0 (`R-14.9`, `R-18.9`), so paused time is never banked |
-| `Run` → (`Esc`) → `PauseMenu` → **Exit run** → `RunResults` → Main Menu | **settled and discarded** | outcome `abandoned` (`R-1.11`'s abandonment clause (c)) → the single settle transaction (`R-18.8`) banks the run Essence and stats — killed-essence already banked is kept (`R-15.10`) and only the unearned completion bonus is forfeited (`05-progression-meta.md` §6.1); then the canvas unmounts |
+| `Run` → (`Esc`) → `PauseMenu` → **Exit run** → `RunResults` → Camp | **settled and discarded** | outcome `abandoned` (`R-1.11`'s abandonment clause (c)) → the single settle transaction (`R-18.8`) banks the run Essence and stats — killed-essence already banked is kept (`R-15.10`) and only the unearned completion bonus is forfeited (`05-progression-meta.md` §6.1); then the canvas unmounts |
 
 **There is no "navigate to a hub menu mid-run" path other than Exit.** From inside a run the only hub-facing exit is `PauseMenu → Exit run`, and it always goes through `RunResults` (so the settle happens and the player sees what they earned). The run timer only advances in `RUN_ACTIVE`/`BOSS_INTRO` (R-1.15), so a paused run loses no run time.
 
@@ -290,23 +300,26 @@ interface RunUiBridge {
 
 ---
 
-## 4. Main menu and the meta screens
+## 4. Camp and the meta screens
 
-All five hub screens are full-screen, live in `ui/hub`, read durable state through `services/save`, and never touch a sim.
+All five hub tabs are full-screen, live in `ui/hub`, read durable state through `services/save`, and never touch a sim.
 
-### 4.1 `MainMenu` (N1)
+### 4.1 `Camp` (N1)
 
-**Entry condition changed by §2.5:** `MainMenu` is now reached only from `Boot` (N0), which is itself reached only by choosing **Play** on `Start` (N-1). The three-option entry screen therefore sits *upstream* of this screen, not inside it. `MainMenu` is **not** the app root any more — `Start` is — and it does not restate the account entries: those belong to `N-1` alone and appear nowhere else (§2.5.4). Everything below is otherwise unchanged.
+**Entry condition changed by §2.5:** `Camp` is reached only from `Boot` (N0), which is itself reached only by choosing **Play** on `Start` (N-1), and from `RunResults`. The three-option entry screen therefore sits *upstream* of this screen, not inside it. `Camp` is **not** the app root — `Start` is — and it does not restate the account entries: those belong to `N-1` alone and appear nowhere else (§2.5.4).
+
+**`Camp` merges the main menu, character select and mode/region select (UI v2 §5.2).** It is the hub's default tab. Its creature panel and launch bar are §5; the hub-wide regions are:
 
 | Region | Content | Interaction | Source |
 |---|---|---|---|
-| Title / identity | game name, original-IP wordmark | none | static |
-| Primary action | **Play** | → `CharacterSelect` | — |
-| Meta row | **Creature Collection**, **Upgrade Laboratory**, **Statistics**, **Settings** | one button each → its screen; enabled in P3 (`15` §12), absent before it, because §2.4 lists no disabled row for them (`DECISIONS.md` D-210) | — |
-| Currency chip | current **Essence** balance | read-only | durable balance (`R-15.1` tracks `totalEssenceEarned`; the balance is the save's Essence field, `05` §8) |
-| Build footer | `CONTENT_VERSION` string | read-only | `R-16.8` |
+| Top bar: identity | game name, original-IP wordmark | none | static |
+| Top bar: tabs (replaces the meta row) | **Camp**, **Collection**, **Laboratory**, **Statistics**, **Settings**; the active tab is gold | one tab each → its screen; `Q`/`E` cycle; present on every hub tab | — |
+| Top bar: language | the C17 language button (UI v2 F9) | opens the language menu | settings store `locale` (§11.1) |
+| Top bar: currency chip | current **Essence** balance, at the right end of the bar | read-only | durable balance (`R-15.1` tracks `totalEssenceEarned`; the balance is the save's Essence field, `05` §8) |
+| Primary action | **Begin run**, in the launch bar | → `Run` (§5.3) | — |
+| Build version | `CONTENT_VERSION` string | read-only; shown bottom-centre on `Start` (UI v2 §5.1) and in the results seed row (§8.3) | `R-16.8` |
 
-No **Achievements** entry: achievements are out of MVP (`05-progression-meta.md` §12). No account or "store" affordance (init brief §9: no pay-to-win; `R-15.11`) — and no sign-in or create-account entry either: the two disabled account controls live on `N-1` and are **not duplicated here**, because a second copy would be a second surface to keep labelled and would misleadingly suggest the main menu is where accounts belong. Init brief §12.1's main-menu list is unchanged by §2.5.
+No **Achievements** entry: achievements are out of MVP (`05-progression-meta.md` §12). No account or "store" affordance (init brief §9: no pay-to-win; `R-15.11`) — and no sign-in or create-account entry either: the two disabled account controls live on `N-1` and are **not duplicated here**, because a second copy would be a second surface to keep labelled and would misleadingly suggest Camp is where accounts belong. Init brief §12.1's main-menu list is unchanged by §2.5; Camp carries it.
 
 ### 4.2 `CreatureCollection` (N4)
 
@@ -323,7 +336,7 @@ Every field from init brief §9.2, per creature in the roster (MVP: the three of
 | Ultimate | `ultimateId` → name + description | shown |
 | Unlock status + requirement | `UNLOCK_DEFS` (`05` §10.1, §10.6): `starter` / `bossDefeat guardian_rootbeast` / `stageCompletion classic`; the line shown is the record's `requirementText` | shown verbatim as the requirement text (R-15.7) |
 
-The collection renders exactly the three creatures of R-15.7, one card each, from `CREATURE_DEFS` (content) and the profile's `ownedCreatureIds` (the port, §4.6). The collection is **read-only**: it displays; it does not select or launch a run. Its only actions are Back → `MainMenu` and a per-card "View" that expands the full stat/ability panel in place. Locked cards show the requirement but have no Select control at all (not a disabled one) — the selection control lives only in `CharacterSelect` (§5).
+The collection renders exactly the three creatures of R-15.7, one card each, from `CREATURE_DEFS` (content) and the profile's `ownedCreatureIds` (the port, §4.6). The collection is **read-only**: it displays; it does not select or launch a run. It is a 3-column grid of creature chips over a progress line ("2 / 3 creatures"), and selecting a chip opens a read-only details window identical to Camp's (UI v2 §5.3). Locked cards show the requirement but have no launch control at all (not a disabled one) — the launch control lives only on `Camp` (§5).
 
 ### 4.3 `UpgradeLaboratory` (N5)
 
@@ -379,9 +392,9 @@ The three meta screens read durable state through the one `HubPort` (`core/contr
 
 ---
 
-## 5. Character selection
+## 5. Camp: creature, mode and launch
 
-`CharacterSelect` (N2) shows one creature at a time with a horizontal roster strip to switch; every field of init brief §12.2 is present. It reads the durable unlock set (R-15.7) and `CREATURE_DEFS` (`04`, `R-15.8`); it mutates nothing but the hub store's `selectedCreatureId`.
+`Camp` (N1) shows one creature at a time with a horizontal roster strip to switch (`←`/`→`) and a details window beside it, above a launch bar (UI v2 §5.2); every field of init brief §12.2 is present. It reads the durable unlock set (R-15.7) and `CREATURE_DEFS` (`04`, `R-15.8`); it mutates nothing but the hub store's `selectedCreatureId`, `selectedMode` and `selectedDifficulty`.
 
 ### 5.1 Layout and every displayed field
 
@@ -396,7 +409,7 @@ The three meta screens read durable state through the one `HubPort` (`core/contr
 | Right | **passive** | `passiveTraitId` → name + description; when it is null (`R-15.8`'s amendment, `11` §5.1) the row shows the §2.4 label and no description | labelled "Passive"; a null passive reads **`Passive — not in this phase`** |
 | Right | **ultimate** | `ultimateId` → name + description + its cooldown (`R-5.15`) | labelled "Ultimate" |
 | Right | **unlock status** | `UNLOCK_DEFS` (R-15.7, `05` §10.6) | unlocked → "Unlocked"; locked → the record's `requirementText` |
-| Footer | **selection action** | "Select" button | enabled iff unlocked (§5.4) |
+| Launch bar | **launch action** | "Begin run" button (§5.3) | enabled iff unlocked (§5.4) |
 
 Angle values (none are shown on this screen) would follow `R-2.1` (degrees only in UI text); the only angle shown anywhere in the UI is the mouse-sensitivity note in settings (§11).
 
@@ -406,31 +419,31 @@ A locked creature is fully **inspectable** — name, description, stats, and all
 
 - the preview chip is desaturated;
 - a single **locked banner** shows the unlock requirement verbatim from `UNLOCK_DEFS` (e.g. `bossDefeat guardian_rootbeast` → "Defeat the Rootbeast Guardian", `stageCompletion classic` → "Complete a Classic run");
-- the **Select** button is **disabled** and labelled with the requirement, never hidden-but-clickable;
+- the **Begin run** button is **disabled** and labelled with the requirement, never hidden-but-clickable;
 - keyboard/mouse can still move focus to it and read the panel (no trap).
 
-### 5.3 Selection → run transition
+### 5.3 The launch bar → run transition
 
-`Select` on an unlocked creature records `selectedCreatureId` and pushes `ModeRegionSelect` (N3). N3 shows:
+Camp's launch bar (UI v2 §5.2) shows, for the highlighted creature:
 
 | Element | Options | Rule |
 |---|---|---|
 | **Mode** | `Classic`, `Survival` | R-1.3 (Challenge and co-op absent — out of MVP) |
 | **Region** (Classic only) | the three region display names of the single map, in order (`RegionDef.displayName`, `07` §2), **read-only text**: no control, nothing selectable, nothing disabled | `R-13.1`, `R-1.4`; the run always starts at region 1 — the row is a *preview of the route*, not a free pick (`DECISIONS.md` D-94, G10) |
 | **Difficulty** | `Easy` / `Normal` / `Hard` | R-11.5 (`DIFFICULTY_SETTING_MULT_EASY` / `_NORMAL` / `_HARD`); a run-start setting (§11.4) |
-| Summary | the chosen creature, mode, difficulty | read-back |
+| Summary | the chosen creature, mode, difficulty | read-back: the details window and the two segmented controls show them |
 | **Begin run** | primary action | builds `SimDeps` and calls `createSim` (`02` §2.1) |
 
-"Begin run" is the only edge from N3 to `Run` (N8). Survival shows no region row (R-1.12: no regions) — the row is absent, not a disabled control.
+"Begin run" is the only edge from `Camp` (N1) to `Run` (N8), and `Enter` activates it. Survival shows no region row (R-1.12: no regions) — the row is absent, not a disabled control. The last creature, mode and difficulty are remembered (UI v2 F1, §3.1), so a returning player goes from Play to `Enter` to the run.
 
 ### 5.4 Disabled states on this screen
 
 | Control | Disabled when | Reason |
 |---|---|---|
-| `Select` (N2) | the highlighted creature is locked | R-15.7 — locked creatures cannot start a run |
-| `Begin run` (N3) | no creature selected, or no mode chosen | the sim cannot be built without a `creatureId` and a `mode` (`SimDeps`, `02` §2.2) |
+| `Begin run` (N1) | the highlighted creature is locked; its label is the record's `requirementText` | R-15.7 — locked creatures cannot start a run |
+| `Begin run` (N1) | no creature selected, or no mode chosen | the sim cannot be built without a `creatureId` and a `mode` (`SimDeps`, `02` §2.2) |
 
-These are the only disabled controls on the two screens; each is disabled with a visible label explaining why. The null-passive row of §5.1 is a labelled display row (§2.4), not a control.
+These are the only disabled states of the launch control on this screen; each is disabled with a visible label explaining why. The null-passive row of §5.1 is a labelled display row (§2.4), not a control.
 
 ---
 
@@ -469,7 +482,7 @@ Numbers that a row displays are always `UiState` fields or event payload fields;
 Notes constraining specific rows:
 
 - H1/H2/H8 read the **projection**, so a potion-fast HP change between heartbeats shows at the next edge or heartbeat — the UI is *not* a per-frame truth display, by design. This is a deliberate latency floor; the elements that must feel instantaneous (damage numbers, hit flashes) are event-driven and live in the render layer (§9).
-- **H6 is built (P1.5)** in `ui/hud/ability-bar`: one slot per `SLOTS_ACTIVE_MAX` entry, a filled slot showing the ability's display name and `Lv N` (the `AbilityDef` has an `iconId` but no icon asset exists, so the name stands in for the icon; it is never a fake ability), the cooldown sweep as a conic fill of `cooldownLeft / cooldownMax`, and an empty socket drawn dashed. Each slot carries `data-testid="hud-ability-slot-N"`, `data-state` and, when filled, `data-ability-id` and `data-level`, which the P1.5 gate reads to prove a picked upgrade took effect. The level-up card carries `data-kind` (its upgrade category) for the same gate.
+- **H6 is built (P1.5)** in `ui/hud/ability-bar`: one slot per `SLOTS_ACTIVE_MAX` entry, a filled slot showing a two-letter monogram of the ability's display name and `Lv N` (the `AbilityDef` has an `iconId` but no icon asset exists, so the monogram stands in for the icon, UI v2 §3.3; it is never a fake ability), the cooldown sweep as a conic fill of `cooldownLeft / cooldownMax`, and an empty socket drawn dashed. Each slot carries `data-testid="hud-ability-slot-N"`, `data-state` and, when filled, `data-ability-id` and `data-level`, which the P1.5 gate reads to prove a picked upgrade took effect. The level-up card carries `data-kind` (its upgrade category) for the same gate.
 - H2's fill is `xp / xpToNext` using the integer table (`R-9.5`, `R-16.6`); the UI does no `Math.pow`.
 - H6's radial sweep uses `cooldownLeft / cooldownMax` for the **interval/cooldown** of that ability (`R-5.3`); cooldowns persist across pause and transitions (`R-5.17`), and the projection carries them, so the sweep is correct on resume.
 - H3, H7, H8 use `R-1.15`, `R-5.15`, and the run ledger (`R-15.4`) respectively; the HUD never reads the ledger directly — `essenceRunTotal` is the projection's mirror of it.
@@ -486,7 +499,15 @@ H8 (`essenceRunTotal`) resets to 0 at each new run, not at region transitions (`
 
 ### 6.5 Screen anchors and layout
 
-The HUD is a fixed screen-space overlay on top of the canvas, organised as: **top-left** region + objective + wave progress; **top-centre** XP bar with the boss bar beneath; **top-right** timer with run currency beneath; **bottom-left** health with status chips; **bottom-centre** the ability bar with the portal prompt above it; **bottom-right** the ultimate. All anchors are CSS flex regions inside `ui/hud`, using `ui/theme` tokens, scaled by the UI-scale setting (§11).
+The HUD is a fixed screen-space overlay on top of the canvas in the **Dock** layout (UI v2 §5.4), with the same elements and the same sources as §6.2:
+
+- **Dock** (bottom-centre, 62% of the width): the XP strip on top (H2); then health with its shield segment (H1), the status chips (H13) and the dash pips (H14); then the ability slots (H6); then the ultimate (H7) with its keycap from the binding table (§10.2).
+- **Top-left:** region (H4), objective (H5) and the wave strip (H11) with the Elite tag.
+- **Top-right:** timer (H3), run Essence (H8) and the round indicator (§6.8).
+- **Top-centre:** the boss bar (H9/H10), only while `boss` is defined, with the round banner (§6.8) beneath it.
+- **Above the dock:** the portal prompt (H12).
+
+The **Screen anchor** column of §6.2 records the earlier corner layout and is superseded by this list. All anchors are CSS regions inside `ui/hud`, using the `--hz-*` tokens of `ui/root/ui-tokens.ts`, scaled by the UI-scale setting (§11); at UI scale ≥ 1.3 the dock wraps the ability slots onto a second row (UI v2 §8). The HUD safe margin is UI v2 §3.3's.
 
 ### 6.6 Boss health bar — phased presentation
 
@@ -531,6 +552,7 @@ Two HUD pieces read the projection's `round` block (`02` §9.2; `R-19.1`, `R-19.
 | **Current and new level** | `current` = the source's level (0 if the upgrade is unowned); `new` = `current + 1` | for `NewAbility` the level row reads "New"; for `Special`/evolution it reads "Evolve" |
 | **Actual effect** | the effect copy: for an `AbilityUpgrade` it is the ability track's `effectText` for the new level (`04` §6, verbatim); otherwise the def's effect text | the card shows the **real** delta, not flavour |
 | **Category tag** | the candidate's category (`R-10.1`) | helps the player read "is this a new ability or an upgrade" |
+| **Compare row** (UI v2 F3) | `AbilityUpgrade`: the current level's track `effectText` and the new level's (`04` §6); `NewAbility`: the free active slots (`R-5.1`); evolution: the ability it replaces (`R-10.12`) | answers "what changes?"; drawn as UI v2 C10's dashed row |
 
 ```ts
 // ui/overlays/level-up/level-up-view.ts — pure view model, no sim
@@ -568,7 +590,7 @@ Rarity (`R-10.2`) is conveyed by **three redundant channels** together: a rarity
 | **Banish** | `UiState.choice.banishes` (`BANISHES_BASE`) | `banishes > 0` **and** a card is focused/selected as the banish target | disabled + "No banishes" when 0 | `bridge.banish(id)` → permanently removes that offer for the run (`R-9.10`) |
 | **Skip** | n/a — always available (`R-9.10`) | always | never disabled | `bridge.skipLevelUp()` → banks `SKIP_ESSENCE` (`R-9.10`) |
 
-`REROLLS_BASE` and `BANISHES_BASE` are both zero in the MVP (`R-9.10`), so the reroll and banish controls render **present but disabled with the "No …" label** — this is the legal partial state (`AGENTS.md` §5): the mechanic exists as a settable count in the rulebook and the control is a labelled, disabled affordance, not a fake button. A reroll used when no eligible upgrade remains is refunded by the sim (`R-18.20`, `05` §4.5), so the UI never needs to model that case — it just reflects the returned budget.
+`REROLLS_BASE` and `BANISHES_BASE` are both zero in the MVP (`R-9.10`), so the reroll and banish controls render **present but disabled with the "No …" label** — this is the legal partial state (`AGENTS.md` §5): the mechanic exists as a settable count in the rulebook and the control is a labelled, disabled affordance, not a fake button. **The controls are rendered, never hidden** (UI v2 §5.5): a level-up overlay that omits Reroll and Banish while their budget is 0 contradicts this section and is a defect. A reroll used when no eligible upgrade remains is refunded by the sim (`R-18.20`, `05` §4.5), so the UI never needs to model that case — it just reflects the returned budget.
 
 ### 7.4 Keyboard and mouse interaction
 
@@ -632,6 +654,8 @@ Opened by `Esc` during `RUN_ACTIVE`/`BOSS_INTRO`, which requests `PAUSED` (`R-14
 
 **P2 amendment (`DECISIONS.md` D-94, G9): the build inspector and the in-pause statistics panel ship disabled and labelled "not in this phase" (§2.4).** The two panels render as the labelled disabled rows of §2.4, with no data bound, until the UI-side reducers described below exist. The Resume, Settings and Exit run buttons and the header work as written.
 
+**UI v2 amendment (F2, `DECISIONS.md` D-440): the build inspector and the in-pause statistics ship as UI v2 F2.** They render as the right-hand Pause window with two tabs, **Build** (actives with levels, then attributes and passives in pick order) and **Run so far** (kills, damage dealt, damage taken, wave), fed by the two reducers below (UI v2 §5.6). The change that binds them removes their two §2.4 rows; until then both tabs render as C16 shelf entries with their §2.4 labels. Results' pick recap (UI v2 F5) reads the build reducer, frozen at `RunEnded`.
+
 The build inspector is a **read-only** view of the current build — the player cannot drop or reorder abilities here (nothing in the rulebook grants it; adding it would be scope creep). It does not read `sim`; it renders the projection's `activeAbilities[]` and a **UI-side build reducer** that accumulates `UpgradeApplied` and `AbilityEvolved` into the passives/attributes/evolution lists. `UiState` carries **no** "build summary" field and this document does not ask `02` for one; the reducer is the legal workaround because those two events carry the category, the new level and the evolution output, which is the whole of what the inspector displays. The reducer is UI-only Zustand state, reset at each run (`Run` mount), so it never duplicates sim truth beyond the events it has seen.
 
 The in-pause counters use the same pattern and for the same reason: `UiState` declares **no** kills, damage, or wave field, so the panel's kills / damage dealt / damage taken / wave values come from a **UI-side run-stat reducer** subscribed to `EntityDied`, `DamageDealt` and the wave events. The projection supplies only the counters it actually declares. Both reducers are UI-only, reset at `Run` mount, and read nothing from `sim`. **If the sim would rather own these counters, the amendment belongs to `02` §9.2** (see `## Deferred` item 11) — this document does not invent a field.
@@ -648,7 +672,7 @@ The in-pause counters use the same pattern and for the same reason: `UiState` de
 
 Reached when the session enters `RUN_RESULTS` — player death (`R-7.8`) or final-boss victory (`R-1.11`'s victory clause (a)) — or via `PauseMenu → Exit run` (abandoned, `R-1.11`'s abandonment clause (c)). It is a full-screen overlay over the frozen run. Its trigger is the `RunEnded` lane-S event (`02` §8.2), which carries `outcome`, `runTimeS` and `tick` — **no `RunResult`**; the overlay is fed by the `RunResult` payload (`05` §6) that `RunResultSystem` computes and freezes synchronously inside the tick (`05` §6.4) and that `app/run` reads as a frozen in-memory payload alongside the trigger. It is a read of an already-owned payload, not an event field (`12-save.md` §3.5).
 
-Every field of init brief §12.5 plus the run-result payload:
+Its layout is UI v2 §5.7: three windows (This run, Essence, Unlocked · Recap) over an action bar, with the §8.4 reveal playing left to right. Every field of init brief §12.5 plus the run-result payload:
 
 | Field | Source (`RunResult`, `05` §6) | Notes |
 |---|---|---|
@@ -672,7 +696,7 @@ A short, **skippable** sequence (any key/click advances; nothing here is a timed
 2. **Stat roll-up** — the table above, revealed as a whole (no count-up animation for users with reduced motion, §12).
 3. **Essence reveal** — `essenceBySource` items tick into a total; the durable balance updates from the settle write. `RunResultCommitted` is a **declared lane-D catalogue event** (`02` §8.2; emitted by the L3 `SaveService` after the settle transaction commits, carrying **no `tick`**) and is the correct trigger for the durable-balance update. The *earned* total shown during the reveal is taken from `RunResult.essenceEarned`, which is available before the write resolves; the committed balance is only shown once the event or the settle acknowledgement arrives (`R-18.8`). With reduced motion, the total appears instantly. On the guest path there is no account-side commit for this step to wait for: the committed balance appears only after the player converts (`12` §8.1.2 makes the T6 commit the converted run's only `RunResultCommitted`); the §2.5.5 chip rule governs what may render meanwhile.
 4. **Unlock reveal** — one card per id in `unlocksEarned` (`RunResult`, declared), shown with the creature's silhouette resolving into full colour. The cards render from `RunResult.unlocksEarned`, which is authoritative for what the run earned and is available before any write resolves. `CreatureUnlocked` is a **declared lane-D catalogue event** (`02` §8.2; emitted per unlock as part of settle, carrying **no `tick`**) and is the correct signal for the card's "banked" transition once the write has committed — not a substitute for `unlocksEarned` during the reveal itself. With reduced motion, shown static. On the guest path the banked transition arrives only with the conversion's commit (`12` §8.1's T6); an unconverted run's cards stay earned-not-kept beside the §2.5.5 notice.
-5. **Actions** — **Retry** and **Main Menu**; on the guest path a third action is added: **Keep progress?** (label **C5**, owner-ratified, `## Deferred` item 14). Its rules, each cited to `12` §8.1.2 and restated here only as interface constraints: **one-shot, current run only** — the offer lives on this run's results step and ends when the player leaves it; **no surface may offer the conversion of a run older than the most recent** (`12` §8.1.2's soundness condition on the single `lastSettledRunId` guard — a persistence property the screen must not defeat by keeping an old offer around). Accepted, the conversion is a real durable write (T6) and this screen then behaves as the profile path's steps 3–4 — the committed balance and the banked cards arrive with its commit notification. Declined or ignored, no action on this screen waits on it, and at session end the never-banked account half is discarded as an owner-accepted, bounded loss (`12` §9.4's fourth bullet). The §2.5.5 rank-persisted and unbanked notices render beside this action, not inside a modal (§7.5's class).
+5. **Actions** — **Retry** and **Camp** (the action formerly labelled "Main Menu"); on the guest path a third action is added: **Keep progress?** (label **C5**, owner-ratified, `## Deferred` item 14). Its rules, each cited to `12` §8.1.2 and restated here only as interface constraints: **one-shot, current run only** — the offer lives on this run's results step and ends when the player leaves it; **no surface may offer the conversion of a run older than the most recent** (`12` §8.1.2's soundness condition on the single `lastSettledRunId` guard — a persistence property the screen must not defeat by keeping an old offer around). Accepted, the conversion is a real durable write (T6) and this screen then behaves as the profile path's steps 3–4 — the committed balance and the banked cards arrive with its commit notification. Declined or ignored, no action on this screen waits on it, and at session end the never-banked account half is discarded as an owner-accepted, bounded loss (`12` §9.4's fourth bullet). The §2.5.5 rank-persisted and unbanked notices render beside this action, not inside a modal (§7.5's class).
 
 The reveal is *presentation of data already in `RunResult`*; it never computes Essence or unlocks itself. If the settle write has not yet been acknowledged, the actions **wait briefly** (a labelled "Saving…" chip) rather than showing an uncommitted balance — the screen never displays a number it cannot stand behind. This holds only on a path where a settle write exists. On the guest path the chip must not render and the actions must not wait on an acknowledgement that will never arrive (§2.5.5); the cards may show what the run earned, and the screen says which lanes were not kept (account) beside the one that was (rank), in §2.5.5's notices.
 
@@ -688,7 +712,7 @@ The reveal is *presentation of data already in `RunResult`*; it never computes E
 
 Mechanically Retry calls `bridge.restartRun()`: the run route tears down the current sim and canvas, builds a fresh `SimDeps` from the same creature/mode/difficulty, generates a new seed, and calls `createSim` (`02` §2.1). A Retry from an `abandoned` result is identical to a Retry from a `dead` result.
 
-- **A Retry whose fresh run cannot be built is a notice and the menu, not a dead end.** If building the new run fails (no WebGL context, a refused setup), the shell names the failure in the one-line notice class (§7.5's class, a line, not a modal), tears the dead run's route down completely — no results screen, HUD, canvas or game host is left — logs the cause to the console, and returns the player to `MainMenu`, whose exits stay live (§2.3). `11` §8.3's production rule — fail closed, show the error, do not start a run — holds identically here. The labelled failure panel with Retry of §2.3 and §2.5.3 is `Boot`'s (N0) contract at the pre-hub content-load gate and stays there; below the hub the live hub is itself the exit, so no second failure surface is added and a failed Retry is never a silent no-op.
+- **A Retry whose fresh run cannot be built is a notice and the menu, not a dead end.** If building the new run fails (no WebGL context, a refused setup), the shell names the failure in the one-line notice class (§7.5's class, a line, not a modal), tears the dead run's route down completely — no results screen, HUD, canvas or game host is left — logs the cause to the console, and returns the player to `Camp`, whose exits stay live (§2.3). `11` §8.3's production rule — fail closed, show the error, do not start a run — holds identically here. The labelled failure panel with Retry of §2.3 and §2.5.3 is `Boot`'s (N0) contract at the pre-hub content-load gate and stays there; below the hub the live hub is itself the exit, so no second failure surface is added and a failed Retry is never a silent no-op.
 
 ---
 
@@ -786,6 +810,8 @@ The rulebook fixes the *ultimate* default key (`R-5.15`: `R`) and lock-on (`R-4.
 | Level-up reroll / banish / skip | `R` / `B` / `S` | **React UI** (only while `LEVEL_UP`) | §7.4 |
 
 The `InputFrame` button bits are fixed by `02` §3.5 — `JUMP=1`, `DASH=2`, `ULTIMATE=4`, `LOCK_ON=8`, `INTERACT=16`. `INTERACT` is declared in the contract but no MVP action consumes it; it is therefore **not bound to any key and not shown in the key list** (§2.4).
+
+**Hub, Pause and Results keys are UI v2 §6's**, all React UI keys bound only on their own screens: on the hub, `Q`/`E` previous/next tab, `←`/`→` creature and `Enter` Begin run; on Pause, `Esc` resume; on Results, any key advances the reveal (advancing never activates an action), `R` retry, `K` keep progress (guest path) and `Esc` Camp. The hub's `Q` never meets lock-on (`R-4.4`), which is bound only in `Run`; Results' `R` never meets the ultimate (`R-5.15`), because the run is in `RUN_RESULTS`. Every actionable control shows its keycap, read from this table.
 
 ### 10.3 Pointer lock and mouse sensitivity
 
@@ -903,7 +929,7 @@ So the overload is resolved by **ownership, not by the repeat policy**, and the 
 | **`PAUSED`** | released | **browser focus navigation** through the pause menu's controls | Resume, Settings, Exit run, plus the settings controls when the settings panel is open (§8.1, §11) | not prevented; native tab order is the navigation |
 | **`RUN_RESULTS`** | not held | **browser focus navigation** through the results actions | the results buttons (§8.3) | not prevented |
 | **Any hub screen** | not held | **browser focus navigation** | that screen's controls | not prevented |
-| **`Start` (N-1) / `Boot` (N0)** | not held | **browser focus navigation** | Play (`Start`), and Retry/Back on `Boot`'s failure panel | not prevented; §10.9 fixes the order |
+| **`Start` (N-1) / `Boot` (N0)** | not held | **browser focus navigation** | Play and the language button (`Start`), and Retry/Back on `Boot`'s failure panel | not prevented; §10.9 fixes the order |
 
 **Does `Tab` move DOM focus out of the canvas during a pointer-locked run? The honest answer: the browser will move focus, and the design accepts that.** While `RUN_ACTIVE` the run HUD has **no focusable element**, so the tab sequence carries focus off the canvas and onto the browser's own chrome (the address bar or the next focusable document). This is **not prevented, and it is not a defect**, for three reasons:
 
@@ -943,11 +969,12 @@ Nothing in this section is a shipped behaviour yet (`AGENTS.md` §5): it is the 
 
 §2.4 and §2.5.1 require that the two account entries are **not focusable and not in the tab order**, and §2.4 (`:122`) is strict that their label is visible text *"because ... a hover-only tooltip ... is invisible to a keyboard-only or touch user."* A document that reasons about keyboard-only users must then state the tab order of the screen they enter first — this section does, and it fixes the reachability question §2.5 left implicit.
 
-**The screen has exactly three focusable elements, in this order:**
+**The screen has these elements, in this order:**
 
 | # | Element | `Tab` order | Notes |
 |---|---|---|---|
 | 1 | **Play** | first, and the initial focus | a real `<button>`, always enabled, the only live edge (§2.5.1) |
+| 1a | **Language button** (UI v2 C17) | after Play | a real `<button>`; opens the language menu, which reads only the settings store |
 | 2 | *(disabled)* `Sign in — not in this phase` | **skipped** — a disabled button is not focusable and does not participate in the tab order | §2.4, §10.2's **unbound** row |
 | 3 | *(disabled)* `Create account — not in this phase` | **skipped** | §2.4 |
 | 4 | **(end of `Start`)** | focus leaves the document into the browser's own UI | normal browser behaviour; §10.7's "no trap" applies here too |
@@ -1026,6 +1053,15 @@ If a later phase wants any of the eight to persist, **that is a `12-save.md` `Se
 
 **P2 amendment (`DECISIONS.md` D-94, G9): five of the controls above are disabled and labelled "not in this phase" (§2.4).** The graphics quality tier has no degradation controller behind it, the three volume sliders have no audio module (`10` §3.2: `services/audio` is built when presentation needs it), and the damage-numbers toggle has no render path. Each renders as a disabled control with the §2.4 label and no handler, in `SettingsHub` and in `SettingsOverlay`. This supersedes this section's "Nothing ships disabled or fake: each control works" for those five; their "session-only (MVP)" rows and the helper text "not saved between sessions (not in this phase)" apply once the controls are enabled. The remaining controls work as written: mouse sensitivity, invert Y, UI scale, screen shake, reduced motion, difficulty and the read-only controls panel.
 
+**UI v2 rows (`DECISIONS.md` D-440).** UI v2 §10 adds two controls to the list above:
+
+| Setting | Control | Values / range | Owner of the value | Durability |
+|---|---|---|---|---|
+| **Language** | C17 menu, the first row of Display; also on `Start` and the hub top bar | `en-US` (default), `zh-Hant-TW` | `ui` (string catalogs) | **session-only (MVP)** |
+| **High-contrast HUD** | toggle | on/off: dock windows 100% opaque cream with a 4px outline, and hatching on the cooldown sweep (UI v2 §8) | `ui/hud` | **session-only (MVP)** |
+
+Both are live. Both are session-only until `12`'s `SettingsDoc` declares a field for them (a `12` amendment and save-version bump, `## Deferred` item 12), so each carries the "not saved between sessions (not in this phase)" helper text; the counts in this section's other paragraphs and in §11.2 refer to the twelve rows of the first table. The locale is read before `Start` renders, applies with no reload and is not folded into the run hash.
+
 No FOV slider, no resolution picker, no fullscreen toggle, and no key rebinding are shipped — none is asked for by init brief §12.6, and the browser owns fullscreen/resolution. `qualityTier` maps 1:1 onto `13-performance.md`'s tiers; this document **does not invent a tier** (`13` §3).
 
 ### 11.2 Where settings live
@@ -1046,7 +1082,7 @@ No FOV slider, no resolution picker, no fullscreen toggle, and no key rebinding 
 | UI scale | **live** | CSS-variable change on the root; no reload |
 | Screen shake / Damage numbers | **live** | render toggles (§9.2, `R-4.5`) |
 | Reduced motion | **live for rendering; run-start for simulation** | the render shadow is live, but the boss-intro duration it feeds is read once at run construction and passed into the sim (`R-14.11`: "never read from the DOM mid-run"), halving it (`R-12.9`) and framing (`R-4.6`) at the next boss intro. The control is labelled so this is not surprising |
-| Difficulty | **run-start only** | baked into the sim's `RunConfig` at `createSim`; changing it mid-run does **not** apply (the control is on `ModeRegionSelect`, §5.3, and is not offered inside a run) |
+| Difficulty | **run-start only** | baked into the sim's `RunConfig` at `createSim`; changing it mid-run does **not** apply (the control is on Camp's launch bar, §5.3, and is not offered inside a run) |
 
 The `Reduced motion` and `Difficulty` rows are the only two that are not fully live; both carry their timing in the control's helper text so the player is not misled.
 
@@ -1054,7 +1090,7 @@ The `Reduced motion` and `Difficulty` rows are the only two that are not fully l
 
 ### 11.4 The run-start-only controls, restated
 
-`Difficulty` is chosen on `ModeRegionSelect` (§5.3) and is fixed for the run. It is shown read-only in the pause settings so the player can see the current run's difficulty, but its control is disabled inside a run with the label "set at run start". No other setting is run-start-only.
+`Difficulty` is chosen on Camp's launch bar (§5.3) and is fixed for the run. It is shown read-only in the pause settings so the player can see the current run's difficulty, but its control is disabled inside a run with the label "set at run start". No other setting is run-start-only.
 
 ---
 
@@ -1084,6 +1120,7 @@ The rule, applied everywhere status or category is shown: **every colour cue has
 | **Screen shake** | a direct on/off that also sets the rotation part of `reduceMotion` (`R-4.5`) | `R-4.5` |
 | **Damage numbers** | hides the world-space numbers (owned by `09`), leaving only the HP bar motion | §9.2 |
 | **UI scale** | `0.8`–`1.5` (§11.1) — scales HUD, menus and card text | this doc |
+| **High-contrast HUD** | opaque dock windows, a 4px outline and a hatched cooldown sweep (§11.1, UI v2 §8) | this doc |
 
 ### 12.3 Reduced-motion behaviour, stated concretely
 
@@ -1093,13 +1130,14 @@ With `reduceMotion` on:
 - the run-results reveal (§8.4) shows final values directly — no counting, no cards flying in;
 - toasts and the region-entry title card cross-fade in place (§9.3);
 - the level-up overlay opens/closes by fade, with no card-flip; this also covers the queued-reopen path (§7.6);
-- the creature preview is a still chip and never animates (§3.2).
+- the creature preview is a still chip and never animates (§3.2);
+- every UI v2 motion takes the reduced-motion fallback in UI v2 §7's table.
 
 The **sim-side** half of `reduceMotion` (the boss-intro duration handed to the sim) is read at run construction and is not live mid-run (`R-14.11`, §11.3) — the control's helper text says so.
 
 ### 12.4 Explicitly out of MVP
 
-Screen-reader narration of gameplay, full key **rebinding**, colour-blind **palette** selection, subtitle/caption systems, and a dedicated high-contrast mode are **not in this phase** and are not rendered as disabled controls (they would be unimplemented menus). They are recorded in `## Deferred` as future work so the intent is not lost. Where a simple property already satisfies a concern (the colour redundancy in §12.1 satisfies the common colour-vision cases without a palette picker), that is preferred over adding a setting.
+Screen-reader narration of gameplay, full key **rebinding**, colour-blind **palette** selection, subtitle/caption systems, and a full high-contrast mode (beyond the dock-only High-contrast HUD toggle of §11.1) are **not in this phase** and are not rendered as disabled controls (they would be unimplemented menus). They are recorded in `## Deferred` as future work so the intent is not lost. Where a simple property already satisfies a concern (the colour redundancy in §12.1 satisfies the common colour-vision cases without a palette picker), that is preferred over adding a setting.
 
 ---
 
@@ -1109,7 +1147,7 @@ Screen-reader narration of gameplay, full key **rebinding**, colour-blind **pale
 
 | Concern | Policy |
 |---|---|
-| **Minimum supported viewport** | `1280 × 720` CSS px **`[DEFAULT]`** — the HUD's six anchor regions and the three-card level-up row are laid out to fit here without overlap |
+| **Minimum supported viewport** | `1280 × 720` CSS px **`[DEFAULT]`** — the HUD's Dock layout (§6.5) and the three-card level-up row are laid out to fit here without overlap |
 | **Below minimum** | between `960 × 540` and the minimum, the app runs and the HUD stays legible via the **UI-scale floor** (`0.8`) plus a single non-blocking banner ("Best played at 1280×720 or larger"); no feature is disabled |
 | **Unsupported floor** | below `960 × 540` the run route refuses to start a run and shows a labelled notice with the required minimum; the hub screens remain navigable |
 | **Aspect ratio** | any ≥ 16:9-ish desktop ratio; the HUD anchors to the viewport edges, and the canvas fills the route |
@@ -1135,7 +1173,7 @@ In-scope rule IDs, the section of this document that implements them, and the mo
 | `R-1.9` | portal charge prompt | §6.2 H12 | `ui/hud` |
 | `R-1.11` | run end conditions (results) | §8.3 | `ui/overlays` |
 | `R-1.13` | score & survival scoreboard | §8.3 | `ui/overlays` |
-| `R-1.14` | session phases / lifecycle (the start screen is **pre-session** — no `Run` exists until `ModeRegionSelect` → `Run`, so no session phase is entered, read, or published by `N-1` or `N0`) | §2, §7.7, §8.2 | `ui/store`, `ui/overlays` |
+| `R-1.14` | session phases / lifecycle (the start screen is **pre-session** — no `Run` exists until `Camp` → `Run`, so no session phase is entered, read, or published by `N-1` or `N0`) | §2, §7.7, §8.2 | `ui/store`, `ui/overlays` |
 | `R-1.15` | run timer semantics | §6.2 H3 | `ui/hud` |
 | `R-2.1` | angles in degrees only in UI text | §10.3 | `ui/hub` |
 | `R-3.3` | camera-relative movement | §10.1, §10.2, §10.10 | `services/input` |
@@ -1257,7 +1295,7 @@ Each line names the gap, the minimal default this document uses inline, and — 
 11. **Three `UiState` fields `02` §9.2 does not declare.** `08` conforms to the projection owner (`AGENTS.md` §1: `02` owns the projection; `08` conforms). All three are now handled **UI-side, with no sim change required**, so nothing here blocks the MVP: (a) a **build summary** (passives/attributes/evolution) — §8.1's inspector instead reduces `UpgradeApplied` + `AbilityEvolved`; (b) **live run counters** (kills, damage dealt/taken, wave) — §8.1's statistics panel instead reduces `EntityDied` + `DamageDealt` + the wave events; (c) the **player's live status set and per-kind stack counts** — §6.2 H13 instead reduces `StatusApplied`/`StatusExpired`, noting that `StatusExpired` carries no expired-stack count. **Decision needed:** if `02` would rather own any of these as projection fields (reducing replay/reducer divergence risk), that is a `02` §9.2 amendment and this document adopts it; the owner decides, and **no implementer may invent the field** in the meantime.
 12. **Seven settings that are session-only in the MVP, plus one lossy mapping.** `12-save.md`'s `SettingsDoc` (§5.2) declares **three** (`camSensitivity`, `difficulty`, `reduceMotion`), and `12` owns the schema, so §11.1 now marks **seven** of them **session-only** — graphics tier, master/music/SFX volume, invert-Y, UI scale, damage numbers — and records **Screen shake** as persisted only *lossily* through the single `reduceMotion` bit. **Default used inline:** the seven are in-memory only, each with a harmless default, each labelled "not saved between sessions (not in this phase)" so no control looks like it persists when it does not; the Screen shake toggle additionally says its setting cannot survive a reload independently of Reduced motion. **Decision needed:** if persistence is wanted for any of the seven, or if Screen shake needs its own durable bit, that is a `12` `SettingsDoc` amendment + save-version bump, and this table flips those rows; the owner decides, not this document. The three persisted fields need **no** amendment.
 13. **Guest play — the `SaveBoundary` method.** Guest play is the session-only mode of §2.5.2; §2.5.5 states its interface consequences. The persistence side is settled in `12` (§8.1 T1 suppression and T6, §8.1.2, §9.4's fourth acceptable-loss bullet). **Open on `10-modules.md` §11:** the `SaveBoundary` method that lets the L6 composition root select the non-persisting path; its name and signature are `10` §11's to declare, and no implementer may invent it (`12` §12.1). **Default used inline until the owning milestone implements guest mode:** the single persisted profile §2.5.4 describes (`AGENTS.md` §5: no phase early). No implementer may add a second profile, a session-scoped save cache, or any account/session/auth path from this document.
-14. **Play's helper-text arrangement and `ui/start`'s visual treatment.** §2.5.1 fixes the node, the three options and the two exact disabled label strings; §2.5.5 fixes the meaning of Play's helper text. **Strings ratified by the owner, verbatim:** **C1** `No account needed — a run is kept only if you choose "Keep progress?" at its end; your character's rank is always kept on this device` (start-screen helper), **C2** `No account needed — runs are kept only if you keep them. Rank is always kept.` (short variant), **C3** `Your character's rank was kept on this device.` (results rank-persisted notice), **C4** `Unlocks and Essence from this run are kept only if you choose Keep progress.` (results unbanked notice), **C5** `Keep progress?` (§8.4 step 5 action label), **C6** `Your settings could not be read on this device, so they were reset to defaults. Your progress is unaffected.` (§11.2 corrupt-settings notice). Bare "saves nothing" / "nothing is saved" claims remain barred. **Open (a later UI pass):** the layout, ordering and visual weight of the three entries, and which rendering carries C1 versus C2. **Default used inline:** the entries render in the order Play, Sign in, Create account, Play as the primary-weight control and the two disabled entries in one visually de-emphasised group carrying their labels as visible text.
+14. **Play's helper-text arrangement and `ui/start`'s visual treatment.** §2.5.1 fixes the node, the three options and the two exact disabled label strings; §2.5.5 fixes the meaning of Play's helper text. **Strings ratified by the owner, verbatim:** **C1** `No account needed — a run is kept only if you choose "Keep progress?" at its end; your character's rank is always kept on this device` (start-screen helper), **C2** `No account needed — runs are kept only if you keep them. Rank is always kept.` (short variant), **C3** `Your character's rank was kept on this device.` (results rank-persisted notice), **C4** `Unlocks and Essence from this run are kept only if you choose Keep progress.` (results unbanked notice), **C5** `Keep progress?` (§8.4 step 5 action label), **C6** `Your settings could not be read on this device, so they were reset to defaults. Your progress is unaffected.` (§11.2 corrupt-settings notice). Bare "saves nothing" / "nothing is saved" claims remain barred. **Open (a later UI pass):** the layout, ordering and visual weight of the three entries, and which rendering carries C1 versus C2. **Default used inline:** the entries render in the order Play, Sign in, Create account, Play as the primary-weight control and the two disabled entries in one visually de-emphasised group carrying their labels as visible text. *Resolved by UI v2 §5.1 (`DECISIONS.md` D-440): C2 is the tagline under the wordmark; C1 is the helper text under Play in the `BEGIN` window; the two account entries sit on that window's C16 shelf.*
 15. **`blur` as a pause trigger — an `01` `R-14.5` amendment this document does not make.** `R-14.5` names exactly one trigger: *"On `visibilitychange → hidden` the session force-enters `PAUSED`"* (`01-core-rules.md` §14, R-14.5). A `Tab` press mid-run moves DOM focus off the canvas (§10.7) while the document is still **visible**, so no pause occurs until the browser hides the tab; in that window the run continues with the player unable to aim. §10.7 deliberately does **not** close this by adding a `blur`-triggered pause: the rule is owned by `01`, and a `blur` trigger fires on benign focus changes (a click on a second monitor, a devtools switch) where pausing would be worse than the window it closes. **Default used inline:** the `visibilitychange` trigger only, exactly as `R-14.5` states; the short unfocused-but-visible window is accepted, and the run is never *lost* by it because the tab is still alive. **Decision needed (`01` owner):** whether `R-14.5` should be extended to `blur`, or whether `R-14.5` should state explicitly that `blur` alone does not pause. Until then no implementer may add a `blur` pause handler, and no implementer may cite `blur` as a pause guarantee.
 16. **"Which chords are browser-reserved" has no owner and should not get one.** §10.5 classifies the classes that matter (`Ctrl+W`/`Ctrl+T`/`Ctrl+N`, `F5`/`Ctrl+R`, `F6`/`F7`, `F12`, OS chords) and states the policy that holds for them, but the membership of that set is **browser and OS policy** and differs by browser, version, platform and user configuration. **Default used inline:** the §10.5 classes, with §10.8's unbound-key rule making the app's behaviour correct regardless of where a particular chord falls — an unbound key is never swallowed, so a chord this document failed to list behaves exactly like one it listed. **Decision needed:** none, unless the owner wants a browser-support matrix; **no implementer may hard-code a reserved-chord list as a gate**, because a list that is wrong in either direction (swallowing a chord the browser does not reserve, or assuming interception of one it does) is worse than the policy §10.5 states. This line exists so the absence of a list is a recorded decision rather than an oversight.
 17. **`ui` needs a named home for the shared UI key dispatcher and the focus moves of §10.7/§10.9.** §10.6 fixes the rising-edge rule at *one* shared dispatch layer and §10.7/§10.9 require explicit focus-on-open and initial-focus-on-mount behaviour, but `10-modules.md`'s module map does not name a module that owns them — the closest are `ui/store` and the per-screen folders (`ui/hub`, `ui/overlays`, `ui/start`). **Default used inline:** a single UI-side key-dispatch helper plus per-overlay focus effects, colocated with the screens that own the keys, so that no new module is invented here (`10-modules.md` owns the map). **Decision needed (`10-modules.md` owner):** whether that helper deserves a named module entry, since a shared dispatcher used by `ui/start`, `ui/hub` and `ui/overlays` is arguably cross-screen infrastructure rather than screen-local code. This document does not name a new module.

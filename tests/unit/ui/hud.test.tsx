@@ -85,7 +85,7 @@ describe("HudBars markup", () => {
     expect(html).toContain('data-testid="hud-hp-text">80 / 100');
     expect(html).toContain('data-testid="hud-xp-text">40 / 100');
     expect(html).toContain("01:15");
-    expect(html).toMatch(/data-testid="hud-level"[^>]*>.*Level.*3/);
+    expect(html).toMatch(/data-testid="hud-level"[^>]*>.*Lv.*3/);
     expect(html).toContain("Shield +10");
   });
 
