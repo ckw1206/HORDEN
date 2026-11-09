@@ -87,7 +87,7 @@ function factsFor(id: string): AbilityFacts | undefined {
   return abilityFacts.get(id);
 }
 
-/** The last four hex digits of the seed, `#A3F2` style (`08` §8.1 "seed short-id"). */
+/** The last four hex digits of the seed after a number sign (`08` §8.1 "seed short-id"). */
 export function seedShortId(seed: number): string {
   return `#${(seed >>> 0).toString(16).toUpperCase().padStart(4, "0").slice(-4)}`;
 }
