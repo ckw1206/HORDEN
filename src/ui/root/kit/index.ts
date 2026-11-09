@@ -1,0 +1,35 @@
+// `ui/root/kit` barrel: the UI v2 component kit, i18n and stylesheet. Re-exports by name only
+// (10-modules.md §4.1). Screens import the kit from here, not from `ui/root`, because
+// `ui/root` mounts the overlays and an overlay importing it would close a cycle.
+export {
+  DEFAULT_LOCALE,
+  defineCatalog,
+  formatClock,
+  formatNumber,
+  isLocale,
+  LOCALES,
+  MISSING_KEY_MARK,
+  missingKeys,
+  resolveStrings,
+  setMissingKeyFlag,
+} from "./i18n";
+export type { Catalog, Locale, Strings } from "./i18n";
+export { KIT_CATALOG, LANGUAGE_MENU_TITLE, LOCALE_CODES, LOCALE_ENDONYMS } from "./kit-strings";
+export { FONT_FACE_CSS, WINDOW_CSS } from "./window-css";
+export { Notice, scheduleDismiss, Toast, TOAST_DISMISS_MS, ToastView } from "./notice";
+export type { NoticeProps, NoticeTone, ToastProps, ToastViewProps } from "./notice";
+export { Confirm, handleConfirmKey } from "./confirm";
+export type { ConfirmProps } from "./confirm";
+export { Tooltip, TOOLTIP_DELAY_MS, tooltipPlacement, TooltipView } from "./tooltip";
+export type {
+  TooltipAlign,
+  TooltipPlacement,
+  TooltipProps,
+  TooltipSide,
+  TooltipViewProps,
+} from "./tooltip";
+export { LaterShelf } from "./later-shelf";
+export { monogram } from "./monogram";
+export type { LaterItem, LaterShelfProps } from "./later-shelf";
+export { LocaleMenu, LocaleMenuView, moveLocaleFocus } from "./locale-menu";
+export type { LocaleMenuProps, LocaleMenuViewProps } from "./locale-menu";

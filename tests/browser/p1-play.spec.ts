@@ -441,9 +441,9 @@ test.describe("[P1] first playable, production build", () => {
     const failure = page.getByTestId("app-notice").filter({ hasText: /could not start/i });
     await expect(failure).toBeVisible();
     await expect(failure.getByRole("button", { name: "Dismiss" })).toBeVisible();
-    // The player is back on the live menu with its exits working while the line is still up.
-    await expect(page.getByTestId("main-menu")).toBeVisible();
-    await expect(page.getByTestId("menu-play")).toBeEnabled();
+    // The player is back on Camp with its exits working while the line is still up.
+    await expect(page.getByTestId("camp")).toBeVisible();
+    await expect(page.getByTestId("begin-run")).toBeEnabled();
     // The dead run is gone: no results screen, HUD, canvas or game host is left behind.
     for (const id of ["results-screen", "hud", "run-ui"]) {
       await expect(page.getByTestId(id), id).toHaveCount(0);
@@ -510,9 +510,7 @@ test.describe("[P1] first playable, production build", () => {
 
     // An Attribute card is the pick: a new-ability card can name an ability whose delivery kind
     // this build cannot fire yet, which stops the run rather than testing the pick.
-    const attribute = page.locator(".hz-card").filter({
-      has: page.locator(".hz-card-tag", { hasText: /^Attribute$/ }),
-    });
+    const attribute = page.locator('.hz-card[data-kind="Attribute"]');
     await expect(attribute.first(), "the offer holds an Attribute card").toBeVisible();
     await attribute.first().click();
 

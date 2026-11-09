@@ -591,3 +591,19 @@ The owner answered the P3 questions on 2026-11-07 (`DECISIONS.md` D-300, D-301, 
 - **P3 overall**, when every machine gate passes: `complete-sim, production-build-gated / owner-pending (tuning, the M8 / P3 row, target-hardware timings)`. Never plain "done".
 
 **Then stop and ask the owner** whether the MVP is reached before opening another milestone.
+
+### UI v2 — Interface restyle (owner-requested)
+
+The owner asked for the UI/UX v2 redesign to be applied (`DECISIONS.md` D-440–D-443). It changes the
+interface layer only and adds no milestone rule.
+
+- **Goal.** Every screen of `08` drawn and navigated as `ui-v2/spec-v2.md` §5 specifies: Start with
+  Boot inline, the Camp hub with its five tabs, the Dock HUD, Level-up, Pause with F2 and Results
+  with F5, built from the components C1–C17, with F1, F3 and F9 (English and 繁體中文).
+- **Read** (closed list). `AGENTS.md`; `ui-v2/README.md`; `ui-v2/spec-v2.md`; `08` (as amended);
+  `DECISIONS.md` D-440–D-443.
+- **Non-goals.** F4, F6 and F7 (C16 entries only, D-441); F8 and F10 (not decided); any rulebook
+  value, save-schema field or projection field; any npm dependency (fonts are self-hosted, D-443).
+- **Tasks, write scopes and gate.** Set by the coordinator's plan before the build starts, in the
+  format of §4; the gate includes the browser test for every restyled screen (`AGENTS.md` §6).
+

@@ -210,6 +210,7 @@ export type {
   RunSetup,
   SettingsModel,
   StatisticsReadModel,
+  UiLocale,
   UiScale,
 } from "./hub-port";
 export type { MetaStatKey, MetaStats, MetaUpgradeId, UnlockId } from "./meta";

@@ -18,7 +18,7 @@
  */
 
 import { CHARACTER_DEFS } from "@/content/creatures";
-import type { HubPort, RunSetup } from "@/core/contracts";
+import type { HubPort, RunSetup, SettingsModel } from "@/core/contracts";
 import type { CreateInputService } from "@/services/input";
 import type { RunDriverDeps } from "@/app/run";
 import {
@@ -70,6 +70,11 @@ export interface AppController {
   readonly settingsStore: SettingsStore;
   readonly port: HubPort;
   readonly settings: SettingsService;
+  /**
+   * The saved settings, read once at construction so the locale applies before Start renders
+   * (UI v2 F9). Resolves when the settings store holds them; safe to call again after a failure.
+   */
+  settingsReady(): Promise<void>;
   /** Boot's load: content, then profile and settings. Safe to call again after a failure. */
   loadContent(): Promise<void>;
   /** The hub's Begin run: start a run from `setup`. */
@@ -149,16 +154,47 @@ export function createAppController(deps: AppControllerDeps): AppController {
     refusalNotice = loaded.load.notice;
     writable = !refusesWrites(loaded.load);
     if (loaded.load.notice !== null) deps.onNotice(loaded.load.notice);
-    const model = await settings.load();
-    settingsStore.getState().replace(model);
-    hubStore.setState({ difficulty: model.difficulty });
+    await settingsReady();
   }
+
+  // What the store held before the saved settings arrived: a field that differs from it by then
+  // was changed by the player (a language picked on Start while the read was slow), and the
+  // player's choice wins over the stored one.
+  const beforeLoad = settingsStore.getState().settings;
+  let settingsLoad: Promise<void> | null = null;
+  function settingsReady(): Promise<void> {
+    settingsLoad ??= settings.load().then(
+      (model) => {
+        const current = settingsStore.getState().settings;
+        const changed: Partial<Record<keyof SettingsModel, unknown>> = {};
+        let anyChanged = false;
+        for (const key of Object.keys(current) as (keyof SettingsModel)[]) {
+          if (current[key] === beforeLoad[key]) continue;
+          changed[key] = current[key];
+          anyChanged = true;
+        }
+        const patch = changed as Partial<SettingsModel>;
+        const merged: SettingsModel = { ...model, ...patch };
+        settingsStore.getState().replace(merged);
+        hubStore.setState({ selectedDifficulty: merged.difficulty });
+        if (anyChanged) settings.write(patch);
+      },
+      (error: unknown) => {
+        settingsLoad = null;
+        throw error;
+      },
+    );
+    return settingsLoad;
+  }
+  // Started now, before Start renders; a failure here is reported by Boot's own call.
+  void settingsReady().catch(() => undefined);
 
   const controller: AppController = {
     hubStore,
     settingsStore,
     port,
     settings,
+    settingsReady,
     loadContent() {
       booted ??= boot().catch((error: unknown) => {
         booted = null;

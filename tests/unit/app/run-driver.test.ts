@@ -8,7 +8,10 @@
  */
 import { describe, expect, it, vi } from "vitest";
 import { createRunDriver, createRunSim, P1_RUN_SETUP, type RunDriverDeps } from "@/app/run";
-import type { RenderSnapshot } from "@/core/contracts";
+import type { EventSink, RenderSnapshot } from "@/core/contracts";
+import type { GameEvent } from "@/core/events";
+import type { EntityHandle } from "@/core/ids";
+import { playerHandleOf } from "@/sim/player";
 import type { InputFrame } from "@/core/input";
 import type { InputService, InputServiceDeps } from "@/services/input";
 import type { RunRenderer } from "@/render/scene";
@@ -59,6 +62,7 @@ function createHarness(options: { reportRestartFailure?: boolean } = {}) {
   const renderers: Array<RunRenderer & { draws: RenderSnapshot[]; disposed: boolean }> = [];
   const inputs: FakeInput[] = [];
   const sims: Sim[] = [];
+  const sinks: EventSink[] = [];
   /** Every callback ever handed to `requestFrame`, in order. */
   const requested: Array<(nowMs: number) => void> = [];
   let failNextRenderer: Error | null = null;
@@ -122,9 +126,10 @@ function createHarness(options: { reportRestartFailure?: boolean } = {}) {
       return input;
     },
     newSeed: () => seeds[seedIndex++]!,
-    buildSim: (runSeed) => {
+    buildSim: (runSeed, events) => {
       const sim = createRunSim({ ...P1_RUN_SETUP, runSeed });
       sims.push(sim);
+      sinks.push(events);
       return sim;
     },
     requestFrame: (callback) => {
@@ -157,6 +162,7 @@ function createHarness(options: { reportRestartFailure?: boolean } = {}) {
     renderers,
     inputs,
     sims,
+    sinks,
     run,
     requested,
     restartFailures,
@@ -510,5 +516,82 @@ describe("RunDriver — lifecycle", () => {
     );
     expect(() => failing.start()).toThrow("no input");
     expect((h.renderers[0] as unknown as { disposed: boolean }).disposed).toBe(true);
+  });
+});
+
+describe("RunDriver — the F2 tally feed (08 §8.1)", () => {
+  const hit = (target: EntityHandle, amount: number): GameEvent<"DamageDealt"> => ({
+    kind: "DamageDealt",
+    tick: 1,
+    sourceHandle: 999 as EntityHandle,
+    targetHandle: target,
+    amount,
+    overkill: 0,
+    element: "Physical" as GameEvent<"DamageDealt">["element"],
+    wasCrit: false,
+    abilityId: "cinder_bolt" as GameEvent<"DamageDealt">["abilityId"],
+  });
+
+  it("fans the sim's events into the tally, split on the player, and publishes it with the projection", () => {
+    const h = createHarness();
+    h.driver.start();
+    const player = playerHandleOf(h.sims[0]!.world)!;
+    expect(player).toBeDefined();
+    const sink = h.sinks[0]!;
+    sink.emit(hit(999 as EntityHandle, 30));
+    sink.emit(hit(player, 4));
+    sink.emit({ kind: "EntityDied", tick: 1, handle: 999 as EntityHandle, sourceHandle: player });
+    h.run(1);
+    const tally = h.store.getState().tally;
+    expect([tally.damageDealt, tally.damageTaken, tally.kills]).toEqual([30, 4, 1]);
+    expect(tally.runSeed).toBe(0xc1a5_51c0);
+    h.driver.dispose();
+  });
+
+  it("a restart resets the tally to the new run's seed with nothing carried over", () => {
+    const h = createHarness();
+    h.driver.start();
+    h.sinks[0]!.emit(hit(999 as EntityHandle, 30));
+    h.run(1);
+    h.driver.start();
+    h.run(1);
+    const tally = h.store.getState().tally;
+    expect(tally.damageDealt).toBe(0);
+    expect(tally.runSeed).toBe(0x1234_5678);
+    h.driver.dispose();
+  });
+
+  it("08 §6.3: combat every frame publishes the tally on the projection cadence, not per frame, and keeps one statuses array", () => {
+    const h = createHarness();
+    h.driver.start();
+    h.run(1);
+    const sink = h.sinks[0]!;
+    const tallies = new Set<unknown>();
+    const statuses = new Set<unknown>();
+    const unsubscribe = h.store.subscribe((state) => {
+      tallies.add(state.tally);
+      statuses.add(state.tally.statuses);
+    });
+    for (let frame = 0; frame < 60; frame += 1) {
+      sink.emit(hit(999 as EntityHandle, 1));
+      h.run(1);
+    }
+    unsubscribe();
+    expect(h.store.getState().tally.damageDealt).toBeGreaterThan(40);
+    // The projection publishes on its heartbeat and its edges, about one frame in six.
+    expect(tallies.size, "distinct tally snapshots over 60 frames").toBeLessThanOrEqual(15);
+    expect(tallies.size).toBeGreaterThan(0);
+    expect(statuses.size, "damage alone never rebuilds the H13 statuses array").toBe(1);
+    h.driver.dispose();
+  });
+
+  it("a frame with no new events republishes the same snapshot object", () => {
+    const h = createHarness();
+    h.driver.start();
+    h.run(1);
+    const first = h.store.getState().tally;
+    h.run(3);
+    expect(h.store.getState().tally).toBe(first);
+    h.driver.dispose();
   });
 });

@@ -2,7 +2,7 @@
 // throttled projection, never the sim directly (IR-5; the sole carve-out is
 // `ui/sim-bridge`, IR-5a). The in-run UI (HUD, level-up overlay, results screen) is
 // mounted through `mountRunUi`; `ui/debug` keeps its own barrel.
-export { createRunUiStore } from "./store";
+export { createRunTally, createRunUiStore } from "./store";
 export type { RunUiSeed, RunUiState, RunUiStore } from "./store";
 export { mountRunUi } from "./root";
 export type { MountRunUiOptions, RunUiHandle } from "./root";

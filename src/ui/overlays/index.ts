@@ -23,7 +23,8 @@ export {
   REVEAL_FINAL_STAGE,
 } from "./results/results-reveal";
 export type { RevealState } from "./results/results-reveal";
-export { RESULTS_EXTRA_STRINGS } from "./results/results-strings";
+export { RESULTS_CATALOG, RESULTS_EXTRA_STRINGS, resultsStrings } from "./results/results-strings";
+export type { ResultsStrings } from "./results/results-strings";
 export {
   ConnectedPause,
   createPauseActions,
@@ -39,10 +40,13 @@ export type { ResultsActions } from "./results/results-actions";
 export { buildResultsView } from "./results/results-view";
 export type { ResultsRow, ResultsUnlock, ResultsView } from "./results/results-view";
 export {
-  CATEGORY_LABELS,
-  LEVEL_UP_STRINGS,
-  MODE_LABELS,
-  OUTCOME_HEADLINES,
+  CATEGORY_KEYS,
+  fill,
+  MODE_KEYS,
+  OUTCOME_KEYS,
+  OVERLAY_CATALOG,
+  overlayStrings,
   RARITY_GLYPHS,
-  RESULTS_STRINGS,
+  RARITY_KEYS,
 } from "./overlay-strings";
+export type { OverlayStrings } from "./overlay-strings";

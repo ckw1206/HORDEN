@@ -13,17 +13,37 @@ import {
 } from "../../save/service/env";
 
 // Rules protected: R-18.8 (a persisted setting is written once, debounced; a session-only one
-// writes nothing), `12` §5.2 (three durable fields), `08` §11.1 (the lossy reduceMotion rule),
+// writes nothing), `12` §5.2 (five durable fields), `08` §11.1 (the lossy reduceMotion rule),
 // `08` §11.2 (C6 on a refused or unreadable record), R-4.2 (live sensitivity), R-11.5.
 
 const KEY = "local";
-const STORED: SettingsDoc = { camSensitivity: 2, difficulty: "hard", reduceMotion: true };
+const STORED: SettingsDoc = {
+  camSensitivity: 2,
+  difficulty: "hard",
+  reduceMotion: true,
+  locale: "en-US",
+  highContrastHud: false,
+};
 
 function inputSpy() {
   return { setCamSensitivity: vi.fn(), setInvertY: vi.fn() };
 }
 
 describe("settings service over the real save service", () => {
+  it("starts in English with the high-contrast HUD off, before and after a first load (UI v2 F9, §8)", async () => {
+    freshIndexedDb();
+    const svc = createSettingsService({
+      save: quietService(),
+      input: inputSpy(),
+      onNotice: () => undefined,
+    });
+    expect(svc.read().locale).toBe("en-US");
+    expect(svc.read().highContrastHud).toBe(false);
+    await svc.load();
+    expect(svc.read().locale).toBe("en-US");
+    expect(svc.read().highContrastHud).toBe(false);
+  });
+
   let spy: WriteSpy;
   beforeEach(() => {
     freshIndexedDb();
@@ -61,7 +81,7 @@ describe("settings service over the real save service", () => {
     expect(spy.putsTo("settings")).toBe(1);
   });
 
-  it("a session-only change writes nothing and the record keeps only the three fields", async () => {
+  it("a session-only change writes nothing and the record keeps only the five fields", async () => {
     const { svc, save } = await loaded();
     svc.write({ invertY: true });
     svc.write({ uiScale: 1.5 });
@@ -73,8 +93,39 @@ describe("settings service over the real save service", () => {
     expect(Object.keys(save.peekSettings() ?? {}).sort()).toEqual([
       "camSensitivity",
       "difficulty",
+      "highContrastHud",
+      "locale",
       "reduceMotion",
     ]);
+  });
+
+  it("locale and the high-contrast HUD persist and come back on a reload (12 §5.2)", async () => {
+    const { svc } = await loaded();
+    svc.write({ locale: "zh-Hant-TW", highContrastHud: true });
+    await svc.flush();
+    await drainWriteQueue();
+    expect(spy.putsTo("settings")).toBe(1);
+    const again = createSettingsService({
+      save: quietService(),
+      input: inputSpy(),
+      onNotice: () => undefined,
+    });
+    const model = await again.load();
+    expect(model.locale).toBe("zh-Hant-TW");
+    expect(model.highContrastHud).toBe(true);
+  });
+
+  it("a record written before the two fields existed loads with their defaults (12 §6.7)", async () => {
+    const { model, notices } = await loaded({
+      camSensitivity: 2,
+      difficulty: "hard",
+      reduceMotion: true,
+    } as SettingsDoc);
+    expect(model.locale).toBe("en-US");
+    expect(model.highContrastHud).toBe(false);
+    expect(model.camSensitivity).toBe(2);
+    expect(model.difficulty).toBe("Hard");
+    expect(notices).toEqual([]);
   });
 
   it("a persisted write carries the lowercase difficulty and no session-only key", async () => {
@@ -85,6 +136,8 @@ describe("settings service over the real save service", () => {
       camSensitivity: 1,
       difficulty: "easy",
       reduceMotion: false,
+      locale: "en-US",
+      highContrastHud: false,
     });
   });
 
@@ -184,7 +237,13 @@ describe("settings service live effects over a stub save port", () => {
     return {
       loadSettings: vi.fn(() =>
         Promise.resolve({
-          doc: { camSensitivity: 1, difficulty: "normal", reduceMotion: false } as SettingsDoc,
+          doc: {
+            camSensitivity: 1,
+            difficulty: "normal",
+            reduceMotion: false,
+            locale: "en-US",
+            highContrastHud: false,
+          } as SettingsDoc,
           load: { class: "loaded", notice: null, writeBack: false } as const,
         }),
       ),
@@ -205,6 +264,8 @@ describe("settings service live effects over a stub save port", () => {
       camSensitivity: 5,
       difficulty: "normal",
       reduceMotion: false,
+      locale: "en-US",
+      highContrastHud: false,
     });
   });
 

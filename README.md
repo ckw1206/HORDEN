@@ -127,6 +127,7 @@ Imports go strictly downward (`core` → … → `app`), enforced by `pnpm run l
 | [`docs/design/01-core-rules.md`](docs/design/01-core-rules.md) | The rulebook: every number, with stable `R-*` IDs |
 | `docs/design/02`…`14`, `16`, `19` | Subsystem designs (index in the charter §1) |
 | [`docs/design/15-roadmap.md`](docs/design/15-roadmap.md) | Milestones, status, gates and commands |
+| [`docs/design/ui-v2/spec-v2.md`](docs/design/ui-v2/spec-v2.md) | UI/UX v2: the interface's visual and layout layer (tokens, components C1–C17, screens, motion); the HTML reference is beside it |
 | [`docs/design/17-backend-and-services.md`](docs/design/17-backend-and-services.md) | Post-MVP backend design; not built |
 | [`docs/design/DECISIONS.md`](docs/design/DECISIONS.md) | Decisions and their reasons |
 

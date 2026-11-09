@@ -132,8 +132,10 @@ Init brief §18 names "Completed stages" among the persisted set; R-15.1 require
 | `camSensitivity` | `number` (float, clamped `[0.1, 5.0]`) | `1.0` | R-4.2 |
 | `difficulty` | `"easy" \| "normal" \| "hard"` | `"normal"` | R-11.5 |
 | `reduceMotion` | `boolean` | `false` | R-14.11 |
+| `locale` | `"en-US" \| "zh-Hant-TW"` | `"en-US"` | §5.2 A5 (UI v2 F9) |
+| `highContrastHud` | `boolean` | `false` | §5.2 A5 (UI v2 §8) |
 
-Stored in a **separate record** (§3, §10). These are the three settings 10-modules §10 lists as owned by `services/settings`; the durable copy is this domain, and `services/settings` is the in-memory read surface. Only `reduceMotion` reaches the sim (via `RunConfig` at run start, R-14.11); the sim never reads the save.
+Stored in a **separate record** (§3, §10). The first three are the settings 10-modules §10 lists as owned by `services/settings`; `locale` and `highContrastHud` are the UI v2 additions (§5.2 A5). The durable copy is this domain, and `services/settings` is the in-memory read surface. Only `reduceMotion` reaches the sim (via `RunConfig` at run start, R-14.11); `locale` and `highContrastHud` never reach a run or the `R-16.5` hash; the sim never reads the save.
 
 ### 2.7 D7 Achievements — reserved, empty
 
@@ -510,15 +512,18 @@ interface SettingsDoc {
   camSensitivity: number;               // float, clamped [0.1, 5.0]; R-4.2
   difficulty: "easy" | "normal" | "hard";  // R-11.5
   reduceMotion: boolean;                // R-14.11
+  locale: "en-US" | "zh-Hant-TW";       // UI v2 F9; never read by a run
+  highContrastHud: boolean;             // UI v2 §8; never read by a run
 }
 ```
 
-**A5 — this is the complete durable settings set, and it is deliberately three fields.** `12` owns the persisted save schema, so `12` decides what is durable; `08-ui-ux.md` owns the *surfaces* (controls, copy, layout) and the in-memory settings store. The two are related by ownership, not by equal size: `08` §11.1 declares **twelve** settings rows, and the twelve are accounted for exactly — **three persisted** here, **seven session-only**, **one persisted lossily** (Screen shake, via the single `reduceMotion` bit), and **one static** (the read-only Controls panel, which is not a value at all). `3 + 7 + 1 + 1 = 12`. There is **no gap**, and no eighth field is owed to anyone.
+**A5 — this is the complete durable settings set.** It was three fields; the UI v2 amendment (approved by the owner through the UI v2 handoff's §10 amendments, row "§11.1 Adds Language (F9) and High-contrast HUD (§8) — Settings schema") adds `locale` and `highContrastHud`, for five. The paragraph and first bullet below describe the original three; the last bullet records the addition. `12` owns the persisted save schema, so `12` decides what is durable; `08-ui-ux.md` owns the *surfaces* (controls, copy, layout) and the in-memory settings store. The two are related by ownership, not by equal size: `08` §11.1 declares **twelve** settings rows, and the twelve are accounted for exactly — **three persisted** here, **seven session-only**, **one persisted lossily** (Screen shake, via the single `reduceMotion` bit), and **one static** (the read-only Controls panel, which is not a value at all). `3 + 7 + 1 + 1 = 12`. There is **no gap**, and no eighth field is owed to anyone.
 
 - **Why these three, and only these three.** Each is read *across a run boundary* by a consumer that would otherwise be wrong on the next launch: `difficulty` and `reduceMotion` are consumed by the sim at `createSim` (R-11.5, R-14.11, and R-14.11's single exception for `BOSS_INTRO` duration), and the camera reads `camSensitivity` at input sampling (R-4.2). A setting that nothing reads across a boundary has no durability requirement — persisting it would add schema surface, a migration line and a failure mode to buy nothing.
 - **Why the other nine are not fields here.** The seven session-only settings (graphics tier, master/music/SFX volume, invert-Y, UI scale, damage numbers) are owned by `services/audio`, `services/input`, `ui/theme`, `13` and `09`, and every one has a harmless default, so losing it on reload is a non-event (the same reasoning §10.1 uses to isolate settings in the first place). They are **in-memory for the session and never serialised** — so no durable record can carry an undeclared key. Screen shake is the one **lossy** case: `08` §11.1 exposes two independent controls (Reduced motion, Screen shake) while this document persists a **single** `reduceMotion` bit, so the mapping rule is `true` when **either** control is on and `false` when both are off, and the loss is stated in the UI rather than hidden. **The mapping rule and the requirement that it be total and deterministic are `08` §11.1's** (it owns the two controls); this document's contribution is that the persisted side is and stays one boolean.
 - **Session-only settings.** `08` §11.1 marks seven of the settings session-only, records Screen shake as lossy, and labels each session-only control "not saved between sessions (not in this phase)", so no control appears to persist when it does not (`AGENTS.md` §5, no fake functionality). The persisted settings payload therefore has fewer fields than `08` §11.1 has rows; that is intended.
-- **If persistence is later wanted for any of the nine**, that is a `SettingsDoc` amendment **plus a `saveVersion` bump** (§6.1's comparison rule; a new field is additive, so it is a `minor` bump with a default, per §6.3) — and the amendment belongs to this document, not to `08`. No implementer may write an undeclared key to the durable record in the meantime.
+- **If persistence is later wanted for any of the nine**, that is a `SettingsDoc` amendment — and the amendment belongs to this document, not to `08`. No implementer may write an undeclared key to the durable record in the meantime. A new field is additive with a default and, by §6.1's comparison rule and §6.7's precedent, **does not bump `saveVersion`**: a record without the field reads it as its default through §7.4's missing-field repair.
+- **The UI v2 fields (`locale`, `highContrastHud`), and why they do not bump `saveVersion`.** Both are read across a launch boundary: the locale before Start renders, the HUD toggle at every run. Both have a harmless default (`"en-US"`, `false`), so a record written before them loads with the defaults through §7.4's `missing-field-default` repair. An unknown `locale` value is an `enum-defaulted` repair to `"en-US"`, and a non-boolean `highContrastHud` is an `out-of-grammar-defaulted` repair to `false`. Each repair names its path (`settings.locale`, `settings.highContrastHud`) and this section, and the bad value is never stored. `SAVE_VERSION` stays `"1.1"` because of what the loaders do: `SAVE_VERSION` (`services/save/migrations`) is one number shared by the profile, settings and character records, and the settings and character loaders have an empty migration chain, so they accept only an **equal** version and refuse an older one as F5 (§7.3; `services/save/save-service.ts`, the empty-chain branch of the version check). A bump of any size would therefore refuse every existing settings record and drop every character record. This sits against §6.1 and §6.7, which treat adding a field as a change of the record's shape; that divergence is open for the owner (`## Deferred` item 16).
 
 ### 5.3 Default construction
 
@@ -534,7 +539,7 @@ A fresh profile is constructed by `defaultProfile()` (§7.2), not by patching a 
   lastSettledRunId: 0 }
 ```
 
-`defaultSettings()` yields `{ camSensitivity: 1.0, difficulty: "normal", reduceMotion: false }`.
+`defaultSettings()` yields `{ camSensitivity: 1.0, difficulty: "normal", reduceMotion: false, locale: "en-US", highContrastHud: false }`.
 
 `defaultCharacter()` yields the D8 default for one creature — the same object for every creature, since no D8 value is creature-specific in shape:
 
@@ -843,7 +848,7 @@ Validation happens **before** any run can start, and the loader is the only plac
 
 ### 7.2 Defaults
 
-Defaults come from exactly **three** constructors, never ad hoc: `defaultProfile()` (§5.3) for a whole missing profile, `defaultCharacter()` (§5.3) for a missing or unusable `characters[id]` entry, and the per-field defaults tabulated in §2 for a missing field within an existing domain. A default is always the rulebook-minimal value: Essence `0` (R-15.4), every meta level `0` (R-15.5), unlocks `["emberling"]` (R-15.7, 05 §10.6), every statistic `0` (R-15.1), settings `{1.0, "normal", false}` (R-4.2, R-11.5, R-14.11), and every D8 value `0` (§2.9.1). No default is invented where a rulebook value exists; no default is a fabricated achievement. **A D8 default is read, never written** — a missing `characters[id]` entry is materialised only by a real gameplay event (§5.3, §6.8).
+Defaults come from exactly **three** constructors, never ad hoc: `defaultProfile()` (§5.3) for a whole missing profile, `defaultCharacter()` (§5.3) for a missing or unusable `characters[id]` entry, and the per-field defaults tabulated in §2 for a missing field within an existing domain. A default is always the rulebook-minimal value: Essence `0` (R-15.4), every meta level `0` (R-15.5), unlocks `["emberling"]` (R-15.7, 05 §10.6), every statistic `0` (R-15.1), settings `{1.0, "normal", false, "en-US", false}` (R-4.2, R-11.5, R-14.11, §5.2 A5), and every D8 value `0` (§2.9.1). No default is invented where a rulebook value exists; no default is a fabricated achievement. **A D8 default is read, never written** — a missing `characters[id]` entry is materialised only by a real gameplay event (§5.3, §6.8).
 
 ### 7.3 Failure classes and their outcomes
 
@@ -907,7 +912,7 @@ A durable write happens on **exactly six** events, and no others:
 |---|---|---|---|
 | T1 | **Run end** — `RUN_RESULTS` reached and `RunResult` frozen, handed to `SaveService.settleRun` | profile (D1–D5 + `lastSettledRunId`) **and** `characters[charId]` (D8); **on a guest-session run the account half is suppressed — `characters[charId]` only (§8.1.2)** | R-15.4, R-18.8; 05 §8.2; §6.9; guest rule (§8.1.2) |
 | T2 | **Meta purchase** — a permanent upgrade is bought in the hub | profile (`essenceBalance` ↓, one `levels[id]` ↑) | 05 §9.4 |
-| T3 | **Settings change** — cam sensitivity, difficulty, reduce-motion | settings record only | R-4.2, R-11.5, R-14.11 |
+| T3 | **Settings change** — cam sensitivity, difficulty, reduce-motion, language, high-contrast HUD | settings record only | R-4.2, R-11.5, R-14.11, §5.2 A5 |
 | T4 | **Migration/repair write-back** — the load pipeline changed the document | profile (and/or settings), and **`characters[*]`** for any D8 entry the load repaired | §7.1 step 7 |
 | T5 | **Local rank / character-tier update** — a personal record or a per-character tier moves (a new best, a first completion, a tier crossing) | `characters[charId]` **only** | §2.9;  guest-run settles fire this row (§8.1.1, §8.1.2) |
 | T6 | **Convert at run end** — the player accepts the "keep progress?" offer on a guest run's results step, folding that frozen `RunResult`'s account half into the local profile | profile (D1–D5 + `lastSettledRunId`) **only** — the same shape as T1's account half (§8.1.2) | R-15.4, R-18.8; §11 (the dedupe machinery), §8.1.2; guest rule |
@@ -1118,8 +1123,8 @@ Settings live in their **own record** (`settings` / `settings_backup`), not insi
 
 1. **Blast-radius isolation.** A corrupt or unmigratable settings record must **never** take progression with it, and vice versa. Because they are separate records with separate integrity checks and separate backups, a failure in one is contained: a bad settings record falls back to `defaultSettings()` and the profile loads untouched; a bad profile falls back to the backup while settings survive.
 2. **Different write cadence.** Settings change on a debounced UI cadence (T3); progression changes on discrete gameplay events (T1/T2). Different cadences, different coalescing rules (§8.2), different transactions — one record would force the debounce onto progression or the immediacy onto settings.
-3. **Different migration lines.** A settings-shape change (a new setting) should not bump the profile's `saveVersion` and drag progression through a migration; separate records give settings their own `saveVersion` and its own (usually empty) chain.
-4. **Optionality.** Settings are the one domain with a *harmless* default for every field (R-4.2, R-11.5, R-14.11), so losing them is a non-event — which makes them exactly the data safe to isolate and reset independently.
+3. **Different migration lines.** A settings-shape change (a new setting) should not bump the profile's `saveVersion` and drag progression through a migration; separate records give settings their own `saveVersion` and its own (usually empty) chain. *As built, the three record kinds share one `SAVE_VERSION`, and the settings loader accepts only an equal version, so an additive settings field is added without a bump (§5.2 A5, the UI v2 fields).*
+4. **Optionality.** Settings are the one domain with a *harmless* default for every field (R-4.2, R-11.5, R-14.11, §5.2 A5), so losing them is a non-event — which makes them exactly the data safe to isolate and reset independently.
 
 ### 10.2 The rule
 
@@ -1323,6 +1328,8 @@ In-scope rule IDs mapped to the section implementing them and the owning module.
 14. **The local rank's presentation and any "compare" surface.** §5.5 stores the rank and states the honesty boundary; it designs **no** screen. If a UI ever compares two local characters, or shows a personal-best table, that is `08`'s and must not be mistaken for a leaderboard. **Owner: 08 (with 12/05).** *The rank lane survives even unconverted guest sessions (§8.1.2), and the convert offer at the results step is an additional surface — both presentation questions stay `08`'s, still governed by `05` §17.7 (cited there, not restated), and a rank board must still not be mistaken for a leaderboard.*
 
 15. **The lane-D envelope's `tick` field — the sentinel's retype is the `core/events` owner's, recorded deferred.** The lane-D envelope carries the structurally-required `tick` field, and the save side publishes the sentinel `-1` for "no valid tick" — the built, tested behavior, unchanged by this item. The honest fix is retyping `GameEvent` so `tick` is absent for lane-D events, and **that retype belongs to the `core/events` owner** (`02` §8.2's catalogue and the `core/events` type declaration), not to `12`: this document neither declares nor retypes `GameEvent`. Until the retype lands, `-1` remains the published sentinel by the existing convention; the conflict this item records lives in the envelope type, and it is recorded here because the save side is the sentinel's publisher.
+
+16. **Adding `locale` and `highContrastHud` without a `saveVersion` bump.** §5.2 A5 keeps `SAVE_VERSION` at `"1.1"` because the settings and character loaders accept only an equal version, so any bump would refuse every existing settings record and drop every character record. §6.1 and §6.7 treat adding a field as a change of the record's shape, which would call for a bump. The owner decides which rule governs: keep A5 as shipped, or bump the version together with a settings and character migration step that the loaders can follow.
 
 ## Escalations (recorded for their owners — no new `R-*` ID is minted)
 

@@ -1,58 +1,48 @@
 # HORDEN status
 
-Overwritten each session (`AGENTS.md` §2). Measured 2026-11-07 on `dev` at the pause for the
-machine move. Where work lives and what is left in detail: `docs/HANDOFF.md`.
+Overwritten each session (`AGENTS.md` §2). Measured 2026-11-09 on branch `feat/ui-v2` (UI/UX v2
+redesign, PR to `dev`). Where older work lives: `docs/HANDOFF.md`.
 
-## Where the ladder stands
-
-The owner's milestone list replaced the old M-ladder for the remaining work (`15-roadmap.md` §12).
+## Where the ladder stands (`15-roadmap.md` §12)
 
 | Milestone | Status |
 |---|---|
-| P1 walk, fight, level, die (full window) | complete-sim and browser-gated; owner playtest pending |
-| P1.5 procedural models, demon escalation, round events, round-end choice | complete; two review rounds closed; owner playtest pending |
-| P2 a whole run | implemented on `dev`; `@P2` browser gate unfinished (branch `p2-t13`); review round not run — **complete-sim / unverified-render** |
-| P3 meta loop, feel, performance | in progress on `p3-int` / `p3-ll` / `p3-lm`; not on `dev` |
+| P1 walk, fight, level, die | complete-sim and browser-gated (`@P1` passes on `feat/ui-v2`); owner playtest pending |
+| P1.5 models, escalation, round events, round-end choice | complete; `@P15` passes; owner playtest pending |
+| P2 a whole run | `@P2` flow, survival and save gates pass on `feat/ui-v2`; P2 review round still not run (`docs/HANDOFF.md` §3) |
+| P3 meta loop, feel, performance | Laboratory, Statistics and Collection screens are on `dev`; P3 perf gates not run this session |
 
-## Works today (on `dev`)
+## UI/UX v2 redesign (this session)
 
-- Main menu and hub (start screen, creature select, settings panel), run, pause menu, results with
-  the nine-way Essence split, settle into the save profile.
-- Three creatures differing by starter ability and ultimate; eight abilities with all seven
-  delivery kinds, ultimates and upgrade tracks.
-- Custom player kinematics (jump, dash with charges and i-frames, swept AABB against obstacles);
-  no physics engine (R-2.9 amendment, D-90).
-- Three Classic regions with bosses (moves deal damage, slide along obstacles, enrage), portal,
-  final boss and a Classic victory; Survival mode with its boss clock.
-- Procedural cel-shaded models with LOD, round banner, round events, round-end choice.
-- Deterministic sim with the R-16.5 hash (difficulty, reduce motion, creature tags folded in);
-  golden replays.
-- Headless whole-run bot: wins Classic on Normal with seed 12 (and 4); dies on seeds 1–3.
-- Measured at the pause, on `dev`: `pnpm run typecheck` exit 0; `pnpm run lint` exit 0;
-  `pnpm run test` 4420/4427 before the golden re-record; after re-recording `golden.bin` and
-  `rich.bin` for the R-16.5 difficulty fold, `pnpm run test:determinism` 122/125 — the three red
-  tests are listed below.
-
-## Does not work / not evidenced
-
-- **Three red determinism tests on `dev`** (first job on the next machine):
-  `rich-replay` "reaches combat, spawning, XP, a level-up and a boss" — with the difficulty folded
-  into the hash seed the rich scenario's run changes and the player dies before the boss (phase
-  `RUN_RESULTS`, expected `RUN_ACTIVE`): retune `tests/determinism/rich-scenario.ts`, then
-  `WRITE_RICH=1` re-record. `lab-recording` damage and status: re-record the M2 lab JSONs with
-  `FEEL_EVIDENCE_DIR=tests/fixtures/evidence pnpm feel --lab damage` (and `--lab status`), which
-  needs a headless Chromium.
-- No `@P2` browser gate run; P2 user flow not evidenced in a browser on this commit.
-- P2 review round not run; P2 review items queued in `docs/HANDOFF.md` §3.
-- P3 meta loop (Laboratory purchases, Statistics, Collection, meta stat pool) is not on `dev`.
-- No audio (volume sliders disabled "not in this phase").
-- Bot dies to the Guardian on most seeds; no owner balance pass yet.
+- Spec: `docs/design/ui-v2/spec-v2.md` (full transcription of the handoff, §1–§11) with the
+  original HTML beside it; 08 amended per spec §10; decisions D-440–D-443.
+- Built: kit (tokens, C1–C17 under `src/ui/root/kit/`, self-hosted OFL fonts), Start with Boot
+  inline, Camp hub with tabs (Camp, Collection, Laboratory, Statistics, Settings), Dock HUD,
+  Level-up / Pause / Results, F1 (last loadout), F2 (build inspector, run stats), F3 (compare
+  row), F5 (picks recap), F9 (en-US / zh-Hant-TW catalogs, language menu), High-contrast HUD.
+- Deferred as Later-shelf entries (owner): F4 Bestiary, F6 threat markers, F7 low-HP pulse.
+- Measured on `feat/ui-v2` at 754d0e9: `pnpm run typecheck` 0; `pnpm run lint` 0;
+  `pnpm run test` 4779/4779; `pnpm run test:determinism` 129/129; `pnpm run build` 0;
+  `@UIv2` browser specs 5/5; `@P1|@P15|@P2` production gates 11/11; keyboard e2e capture
+  `artifacts/ui-v2/e2e/` (12 frames). The three determinism tests earlier listed red now pass on
+  `dev` and on this branch.
+- Review: round 1 (three reviewers) raised two Highs (hub tabs ignored the locale; run tally
+  published every frame) and five Mediums; all fixed with failing-first tests. Round 2 on the
+  fix diff: see the PR.
 
 ## Open questions for the owner
 
-- Review the delegated decisions in `docs/design/DECISIONS.md` ("decided by coordinator under owner
-  delegation 2026-11-07").
-- Playtests and the M8 verdict; GPU frame timings via the P3 command in `docs/HANDOFF.md` §2.
+- zh-Hant-TW strings everywhere are drafts for review.
+- Save version: `locale` and `highContrastHud` were added to `SettingsDoc` without a
+  `saveVersion` bump (12 §5.2 A5, Deferred item 16); confirm or reverse.
+- Lab refusal copy: 08's "Insufficient Essence — need N" kept over the spec's "NEED ◆ N MORE".
+- The sim never emits WaveStarted/WaveCompleted, RunStarted or EntitySpawned; the UI reads the
+  wave from the projection and the app supplies the player handle and seed.
+- Input (pre-existing, outside this change): Esc pauses only by releasing pointer lock, so before
+  the first canvas click Esc does nothing; the Controls list says "Esc (or P)" but no P binding
+  exists.
+- Earlier items still open: delegated decisions in `docs/design/DECISIONS.md`, playtests and the
+  M8 verdict, GPU timings (`docs/HANDOFF.md` §2), no audio, bot balance against the Guardian.
 
 ## Roguelike research program (branch `research/roguelike-rpg`, measured 2026-11-09)
 

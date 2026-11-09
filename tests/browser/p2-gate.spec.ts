@@ -11,7 +11,7 @@ import {
 } from "@/render/scene";
 import { SKIP_ESSENCE } from "@/sim/progression";
 import { assertNoErrors, collectErrors } from "./m0-canvas.assert";
-import { beginRun, beginRunFromMainMenu, openMainMenu } from "./p2-flow";
+import { beginRun, beginRunFromCamp, openCamp } from "./p2-flow";
 import { calibrateAxes, fleeUntil, someDemonMoved, type DriveTally, type KeyAxes } from "./p15-bot";
 import { installProbe, kindsDrawn, readPositions, readProbe } from "./p15-probe";
 import { decodePngStats } from "./png-decode";
@@ -228,9 +228,9 @@ async function openPause(page: Page, tally?: DriveTally): Promise<void> {
   await setHidden(page, false);
 }
 
-async function menuEssence(page: Page): Promise<number> {
-  const text = (await page.getByTestId("menu-essence").textContent()) ?? "";
-  const match = /(\d+)\s*$/.exec(text.trim());
+async function hubEssence(page: Page): Promise<number> {
+  const text = (await page.getByTestId("hub-essence").textContent()) ?? "";
+  const match = /(\d+)/.exec(text);
   if (match === null) throw new Error(`no Essence balance in "${text}"`);
   return Number(match[1]);
 }
@@ -337,7 +337,7 @@ async function abandonRun(page: Page, tally?: DriveTally): Promise<void> {
   await openPause(page, tally);
   await page.getByTestId("pause-exit").click();
   await expect(page.getByTestId("pause-confirm")).toBeVisible();
-  await page.getByTestId("pause-confirm-yes").click();
+  await page.getByTestId("confirm-danger").click();
   await expect(page.getByTestId("results-screen")).toBeVisible();
   await expect(page.getByTestId("results-screen")).toHaveAttribute("data-stage", "4", {
     timeout: 30_000,
@@ -345,7 +345,9 @@ async function abandonRun(page: Page, tally?: DriveTally): Promise<void> {
 }
 
 async function resultsEssence(page: Page): Promise<number> {
-  return Number(((await page.getByTestId("results-essence-total").textContent()) ?? "").trim());
+  // The total is formatted through `Intl` (UI v2 F9), so digit grouping is stripped first.
+  const text = (await page.getByTestId("results-essence-total").textContent()) ?? "";
+  return Number(text.replace(/[^\d]/g, ""));
 }
 
 /**
@@ -400,37 +402,33 @@ test.describe("[P2] menus, kinematics, saving and bosses on the production build
     await prepare(page);
     await page.goto("/");
 
-    // (a) Start -> Boot -> Main menu.
+    // (a) Start -> Boot -> Camp.
     await expect(page.getByTestId("start-screen")).toBeVisible();
-    await openMainMenu(page);
-    await expect(page.getByTestId("menu-essence")).toContainText("0");
-    await shot(page, "P2-main-menu.png");
+    await openCamp(page);
+    await expect(page.getByTestId("hub-essence")).toContainText("0");
+    await shot(page, "P2-camp.png");
 
-    // Character select: one creature is selectable on a fresh profile; a locked one cannot advance.
-    await page.getByTestId("menu-play").click();
-    await expect(page.getByTestId("character-select")).toBeVisible();
+    // Roster: one creature can begin a run on a fresh profile; a locked one cannot.
     await expect(page.getByTestId("roster-emberling")).toHaveAttribute("data-locked", "false");
     for (const locked of ["aquafin", "thornback"]) {
       await expect(page.getByTestId(`roster-${locked}`)).toHaveAttribute("data-locked", "true");
-      await page.getByTestId(`roster-${locked}-radio`).check();
-      await expect(page.getByTestId("locked-banner")).toBeVisible();
-      await expect(page.getByTestId("select")).toBeDisabled();
+      await page.getByTestId(`roster-${locked}-radio`).check({ force: true });
+      await expect(page.getByTestId(`roster-${locked}`)).toHaveAttribute("data-selected", "true");
+      await expect(page.getByTestId("begin-run")).toBeDisabled();
     }
-    await page.getByTestId("roster-emberling-radio").check();
+    await page.getByTestId("roster-emberling-radio").check({ force: true });
     await expect(page.getByTestId("detail-name")).toHaveText(/Emberling/);
     await expect(page.getByTestId("detail-passive")).toContainText(NOT_IN_PHASE);
-    await expect(page.getByTestId("select")).toBeEnabled();
+    await expect(page.getByTestId("begin-run")).toBeEnabled();
     await shot(page, "P2-character-select.png");
-    await page.getByTestId("select").click();
 
-    // Mode select: three region names in Classic, none in Survival.
-    await expect(page.getByTestId("mode-select")).toBeVisible();
-    await page.getByTestId("mode-classic").check();
-    await page.getByTestId("difficulty-Normal").check();
+    // Mode: three region names in Classic, none in Survival.
+    await page.getByTestId("mode-classic").check({ force: true });
+    await page.getByTestId("difficulty-Normal").check({ force: true });
     await expect(page.getByTestId("region-name")).toHaveCount(3);
-    await page.getByTestId("mode-survival").check();
+    await page.getByTestId("mode-survival").check({ force: true });
     await expect(page.getByTestId("region-name")).toHaveCount(0);
-    await page.getByTestId("mode-classic").check();
+    await page.getByTestId("mode-classic").check({ force: true });
     await shot(page, "P2-mode-select.png");
     await page.getByTestId("begin-run").click();
 
@@ -592,11 +590,11 @@ test.describe("[P2] menus, kinematics, saving and bosses on the production build
     // (c) Pause -> Settings: sensitivity persists; unbuilt controls are disabled and labelled.
     await openPause(page, surface);
     await shot(page, "P2-pause.png");
-    for (const id of ["build-inspector", "run-statistics"]) {
-      const panel = page.getByTestId(`pause-${id}`);
-      await expect(panel).toHaveAttribute("data-disabled", "true");
-      await expect(panel).toContainText(NOT_IN_PHASE);
-    }
+    // UI v2 F2 binds the build inspector and the run-so-far panel (`08` §8.1): two live tabs.
+    await expect(page.getByTestId("pause-build")).toBeVisible();
+    await page.getByTestId("pause-tab-run").click();
+    await expect(page.getByTestId("pause-run-so-far")).toBeVisible();
+    await expect(page.getByTestId("pause-inspector")).not.toContainText(NOT_IN_PHASE);
     await page.getByTestId("pause-settings").click();
     await expect(page.getByTestId("settings-overlay")).toBeVisible();
     for (const id of [
@@ -605,9 +603,11 @@ test.describe("[P2] menus, kinematics, saving and bosses on the production build
       "music-volume",
       "sfx-volume",
       "damage-numbers",
+      "threat-markers",
+      "low-health-warning",
     ]) {
       await expect(page.getByTestId(`setting-${id}-control`), id).toBeDisabled();
-      await expect(page.getByTestId(`setting-${id}-label`), id).toContainText(NOT_IN_PHASE);
+      await expect(page.getByTestId(`setting-${id}-control`), id).toContainText(NOT_IN_PHASE);
     }
     const sensitivity = page.getByTestId("setting-cam-sensitivity-control");
     await expect(sensitivity).toBeEnabled();
@@ -692,20 +692,20 @@ test.describe("[P2] menus, kinematics, saving and bosses on the production build
       earned,
     );
     await page.getByTestId("results-main-menu").click();
-    await expect(page.getByTestId("main-menu")).toBeVisible();
-    const kept = await menuEssence(page);
-    expect(kept, "Main menu shows the kept Essence, once").toBe(earned);
+    await expect(page.getByTestId("camp")).toBeVisible();
+    const kept = await hubEssence(page);
+    expect(kept, "Camp shows the kept Essence, once").toBe(earned);
 
     // Reload: the balance and the sensitivity persist.
     await page.reload();
-    await openMainMenu(page);
-    expect(await menuEssence(page), "the balance persists after reload").toBe(kept);
-    await page.getByTestId("menu-settings").click();
+    await openCamp(page);
+    expect(await hubEssence(page), "the balance persists after reload").toBe(kept);
+    await page.getByTestId("tab-settings").click();
     await expect(page.getByTestId("setting-cam-sensitivity-control")).toHaveValue("2.5");
-    await page.getByTestId("settings-back").click();
+    await page.getByTestId("tab-camp").click();
 
     // (f) Vacuity: a run that is not kept credits nothing it was not asked to keep.
-    await beginRunFromMainMenu(page);
+    await beginRunFromCamp(page);
     await expect(page.getByTestId("hud")).toBeVisible({ timeout: 60_000 });
     await page.locator("[data-game-host]").focus();
     await expect.poll(async () => (await playerMatrix(page)) !== null).toBe(true);
@@ -732,11 +732,11 @@ test.describe("[P2] menus, kinematics, saving and bosses on the production build
       "the unkept run earned Essence, so an unchanged balance is not vacuous",
     ).toBeGreaterThan(0);
     await page.getByTestId("results-main-menu").click();
-    await expect(page.getByTestId("main-menu")).toBeVisible();
-    expect(await menuEssence(page), "no Keep click means the balance is unchanged").toBe(kept);
+    await expect(page.getByTestId("camp")).toBeVisible();
+    expect(await hubEssence(page), "no Keep click means the balance is unchanged").toBe(kept);
     await page.reload();
-    await openMainMenu(page);
-    expect(await menuEssence(page), "the balance is unchanged after reload").toBe(kept);
+    await openCamp(page);
+    expect(await hubEssence(page), "the balance is unchanged after reload").toBe(kept);
 
     mergeCounters({
       save: { earnedKept: earned, balanceAfterKeep: kept, earnedNotKept: earnedB },

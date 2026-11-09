@@ -16,12 +16,22 @@ export {
   selectResult,
   selectResultsOpen,
   selectRoundIndex,
+  selectStatuses,
+  selectTally,
   selectWaveIndex,
 } from "./selectors";
+export { createRunTally, EMPTY_RUN_TALLY } from "./run-tally";
+export type {
+  BuildEvolution,
+  BuildPick,
+  RunTally,
+  RunTallySnapshot,
+  StatusCount,
+} from "./run-tally";
 export { eventBannerVisible, PRES_EVENT_BANNER_S } from "./event-banner";
 export type { HudFields } from "./selectors";
 export { RunUiProvider, useRunUiBridge, useRunUiSelector } from "./run-ui-context";
-export { BACK_TARGET, createHubStore } from "./hub-store";
-export type { HubSeed, HubState, HubStore, ShellScreen } from "./hub-store";
+export { BACK_TARGET, createHubStore, HUB_TABS, isHubTab } from "./hub-store";
+export type { HubSeed, HubState, HubStore, HubTab, Loadout, ShellScreen } from "./hub-store";
 export { createSettingsStore } from "./settings-store";
 export type { SettingsState, SettingsStore } from "./settings-store";

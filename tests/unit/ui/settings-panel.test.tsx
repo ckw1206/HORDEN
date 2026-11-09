@@ -1,17 +1,24 @@
 /**
- * Settings panel (`08` §2.4, §10, §11.1, §11.4, §12). Rules: R-4.2 (sensitivity range),
- * R-11.5 (difficulty values), R-14.11 (reduced motion). The panel markup is a hook-free
- * tree, so these tests expand it and read the real handler props.
+ * Settings panel (`08` §2.4, §10, §11.1, §11.4, §12; UI v2 §4 C8/C9/C16, §5.3, F9). Rules:
+ * R-4.2 (sensitivity range), R-11.5 (difficulty values), R-14.11 (reduced motion). The panel
+ * markup is a hook-free tree apart from the kit's language menu, so these tests expand it,
+ * keep the menu as a leaf, and read the real handler props.
  */
 import type { ReactElement, ReactNode } from "react";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import type { SettingsModel } from "@/core/contracts";
+import { LocaleMenu, missingKeys } from "@/ui/root/kit";
 import {
   CAM_SENSITIVITY_RANGE,
+  CONTROLS_CATALOG,
+  controlBindings,
   createSettingsActions,
-  DISABLED_ROWS,
+  LATER_ROWS,
+  SETTINGS_CATALOG,
   SettingsPanelView,
+  stepChoice,
+  type SettingsSection,
 } from "@/ui/settings";
 import { createSettingsStore } from "@/ui/store/settings-store";
 import { plain } from "./fixtures";
@@ -23,11 +30,13 @@ const BASE: SettingsModel = {
   screenShake: true,
   reducedMotion: false,
   difficulty: "Normal",
+  locale: "en-US",
+  highContrastHud: false,
 };
 
 type El = ReactElement<Record<string, unknown>>;
 
-/** Expand function components and collect every host element, in document order. */
+/** Expand function components (the language menu stays a leaf) and collect elements in order. */
 function hostElements(node: ReactNode): El[] {
   const out: El[] = [];
   const walk = (n: ReactNode): void => {
@@ -37,7 +46,7 @@ function hostElements(node: ReactNode): El[] {
     }
     if (typeof n !== "object" || n === null || !("props" in n)) return;
     const el = n as El;
-    if (typeof el.type === "function") {
+    if (typeof el.type === "function" && el.type !== LocaleMenu) {
       walk((el.type as (props: unknown) => ReactNode)(el.props));
       return;
     }
@@ -54,72 +63,144 @@ const byId = (els: El[], id: string): El => {
   return found;
 };
 
-function setup(over: Partial<SettingsModel> = {}, inRun = false) {
+function setup(
+  over: Partial<SettingsModel> = {},
+  inRun = false,
+  section: SettingsSection = "controls",
+) {
   const settings = { ...BASE, ...over };
   const store = createSettingsStore(settings);
   const port = { readSettings: () => store.getState().settings, writeSettings: vi.fn() };
+  const onSection = vi.fn();
   const view = (
     <SettingsPanelView
       settings={settings}
       actions={createSettingsActions(store, port)}
       inRun={inRun}
+      section={section}
+      onSection={onSection}
     />
   );
-  return { store, port, view, els: hostElements(view) };
+  return { store, port, view, onSection, els: hostElements(view) };
 }
 
-const change = (value: Record<string, unknown>) => ({ currentTarget: value });
+const click = (el: El) => (el.props["onClick"] as () => void)();
 
-describe("disabled controls (08 §2.4)", () => {
+describe("Later shelf (08 §2.4, UI v2 C16)", () => {
   const { els, view } = setup();
   const html = plain(renderToString(view));
 
-  it("has the five rows the table names", () => {
-    expect(DISABLED_ROWS.map((r) => r.label)).toEqual([
+  it("holds the seven settings entries 08 §2.4 names, with their exact labels", () => {
+    expect(LATER_ROWS.map((r) => SETTINGS_CATALOG["en-US"][r.key])).toEqual([
       "Graphics quality — not in this phase",
       "Master volume — not in this phase",
       "Music volume — not in this phase",
       "SFX volume — not in this phase",
       "Damage numbers — not in this phase",
+      "Threat markers — not in this phase",
+      "Low-health warning — not in this phase",
     ]);
   });
 
-  it.each(DISABLED_ROWS.map((row) => [row.id, row.label] as const))(
-    "%s is disabled, shows its label and binds no handler",
+  it.each(LATER_ROWS.map((row) => [row.id, SETTINGS_CATALOG["en-US"][row.key]] as const))(
+    "%s is a disabled button with its label as text and no handler",
     (id, label) => {
       const control = byId(els, `setting-${id}-control`);
+      expect(control.type).toBe("button");
       expect(control.props["disabled"]).toBe(true);
       for (const handler of ["onClick", "onChange", "onInput", "onKeyDown"]) {
         expect(control.props[handler]).toBeUndefined();
       }
-      expect(html).toContain(`>${label}</label>`);
-      expect(byId(els, `setting-${id}-label`).props["htmlFor"]).toBe(control.props["id"]);
+      expect(html).toContain(`>${label}</button>`);
     },
   );
 
-  it("renders the disabled attribute in the markup", () => {
-    expect(html.match(/<(input|select)[^>]*disabled/g)?.length).toBe(5);
+  it("shows on every section and comes last, after every live control", () => {
+    for (const section of ["controls", "display", "accessibility"] as const) {
+      const { els: all } = setup({}, false, section);
+      const shelf = all.findIndex((el) => el.props["data-testid"] === "settings-later");
+      let lastLive = -1;
+      all.forEach((el, i) => {
+        if (el.type === "button" && el.props["disabled"] !== true) lastLive = i;
+      });
+      expect(shelf, section).toBeGreaterThan(lastLive);
+    }
   });
 });
 
-describe("live controls write the store and call the port", () => {
-  it("sensitivity: a slider change", () => {
-    const { store, port, els } = setup();
-    const onChange = byId(els, "setting-cam-sensitivity-control").props["onChange"] as (
-      e: unknown,
-    ) => void;
-    onChange(change({ valueAsNumber: 2.5 }));
+describe("sections (UI v2 §5.3)", () => {
+  it("lists Controls, Display and Accessibility and marks the shown one", () => {
+    const { els, onSection } = setup({}, false, "display");
+    expect(byId(els, "settings-section-display").props["aria-current"]).toBe("true");
+    expect(byId(els, "settings-section-controls").props["aria-current"]).toBeUndefined();
+    click(byId(els, "settings-section-accessibility"));
+    expect(onSection).toHaveBeenCalledExactlyOnceWith("accessibility");
+  });
+
+  it.each([
+    ["controls", ["cam-sensitivity", "invert-y", "difficulty"]],
+    ["display", ["language", "ui-scale", "screen-shake"]],
+    ["accessibility", ["reduced-motion", "high-contrast-hud"]],
+  ] as const)("%s shows exactly its rows", (section, rows) => {
+    const { els } = setup({}, false, section);
+    const shown = els
+      .filter((el) => el.props["className"] === "hz-setting")
+      .map((el) => el.props["data-testid"]);
+    expect(shown).toEqual(rows.map((r) => `setting-${r}`));
+  });
+
+  it("the Controls section carries the read-only key list", () => {
+    const html = plain(renderToString(setup().view));
+    expect(html).toContain('data-testid="controls-list"');
+    expect(html).toContain('<kbd class="hz-key">W A S D</kbd>');
+  });
+});
+
+describe("C9 toggles always read ON or OFF, and write the store then the port", () => {
+  it.each([
+    ["controls", "setting-invert-y-control", "invertY", false],
+    ["display", "setting-screen-shake-control", "screenShake", true],
+    ["accessibility", "setting-reduced-motion-control", "reducedMotion", false],
+    ["accessibility", "setting-high-contrast-hud-control", "highContrastHud", false],
+  ] as const)("%s %s flips %s", (section, testId, field, before) => {
+    const { store, port, els } = setup({}, false, section);
+    const control = byId(els, testId);
+    expect(control.props["aria-pressed"]).toBe(before);
+    expect(control.props["children"]).toBe(before ? "On" : "Off");
+    click(control);
+    expect(store.getState().settings[field]).toBe(!before);
+    expect(port.writeSettings).toHaveBeenCalledExactlyOnceWith({ [field]: !before });
+  });
+
+  it("the Language and High-contrast HUD rows carry no session-only label: both are durable (12 §5.2)", () => {
+    const display = plain(renderToString(setup({}, false, "display").view));
+    const access = plain(renderToString(setup({}, false, "accessibility").view));
+    for (const html of [display, access]) {
+      expect(html).not.toContain("not saved between sessions");
+    }
+    expect(display).toContain("setting-language");
+    expect(access).toContain("setting-high-contrast-hud");
+  });
+});
+
+describe("C9 slider: sensitivity (R-4.2)", () => {
+  it("writes a change and shows its value", () => {
+    const { store, port, els } = setup({ camSensitivity: 1.5 });
+    const slider = byId(els, "setting-cam-sensitivity-control");
+    expect(slider.props["className"]).toBe("hz-slider");
+    expect(plain(renderToString(setup({ camSensitivity: 1.5 }).view))).toContain(">1.5</output>");
+    (slider.props["onChange"] as (e: unknown) => void)({ currentTarget: { valueAsNumber: 2.5 } });
     expect(store.getState().settings.camSensitivity).toBe(2.5);
     expect(port.writeSettings).toHaveBeenCalledExactlyOnceWith({ camSensitivity: 2.5 });
   });
 
-  it("sensitivity is clamped to the R-4.2 range before it is written", () => {
+  it("clamps to the R-4.2 range before it is written", () => {
     const { store, port, els } = setup();
     const onChange = byId(els, "setting-cam-sensitivity-control").props["onChange"] as (
       e: unknown,
     ) => void;
-    onChange(change({ valueAsNumber: 99 }));
-    onChange(change({ valueAsNumber: Number.NaN }));
+    onChange({ currentTarget: { valueAsNumber: 99 } });
+    onChange({ currentTarget: { valueAsNumber: Number.NaN } });
     expect(port.writeSettings).toHaveBeenNthCalledWith(1, {
       camSensitivity: CAM_SENSITIVITY_RANGE.max,
     });
@@ -128,28 +209,53 @@ describe("live controls write the store and call the port", () => {
     });
     expect(store.getState().settings.camSensitivity).toBe(CAM_SENSITIVITY_RANGE.min);
   });
+});
 
-  it.each([
-    ["setting-invert-y-control", "invertY", true],
-    ["setting-screen-shake-control", "screenShake", false],
-    ["setting-reduced-motion-control", "reducedMotion", true],
-  ] as const)("%s toggles %s", (testId, field, checked) => {
-    const { store, port, els } = setup();
-    (byId(els, testId).props["onChange"] as (e: unknown) => void)(change({ checked }));
-    expect(store.getState().settings[field]).toBe(checked);
-    expect(port.writeSettings).toHaveBeenCalledExactlyOnceWith({ [field]: checked });
-  });
-
-  it("UI scale radios write the chosen scale and leave other fields alone", () => {
-    const { store, port, els } = setup();
-    (byId(els, "setting-ui-scale-1.25").props["onChange"] as () => void)();
+describe("C8 segmented: UI scale and difficulty", () => {
+  it("a click writes the chosen scale and leaves other fields alone", () => {
+    const { store, port, els } = setup({}, false, "display");
+    click(byId(els, "setting-ui-scale-1.25"));
     expect(store.getState().settings).toEqual({ ...BASE, uiScale: 1.25 });
     expect(port.writeSettings).toHaveBeenCalledExactlyOnceWith({ uiScale: 1.25 });
   });
 
-  it("difficulty radios write outside a run", () => {
+  it("only the chosen option is in the tab order (roving focus)", () => {
+    const { els } = setup({}, false, "display");
+    expect(byId(els, "setting-ui-scale-1").props["tabIndex"]).toBe(0);
+    expect(byId(els, "setting-ui-scale-0.8").props["tabIndex"]).toBe(-1);
+    expect(byId(els, "setting-ui-scale-1").props["aria-checked"]).toBe(true);
+  });
+
+  it("arrow keys step through the choices and stop at the ends", () => {
+    const scales = [0.8, 1, 1.25, 1.5];
+    expect(stepChoice(scales, 1, "ArrowRight")).toBe(1.25);
+    expect(stepChoice(scales, 1, "ArrowLeft")).toBe(0.8);
+    expect(stepChoice(scales, 0.8, "ArrowLeft")).toBe(0.8);
+    expect(stepChoice(scales, 1.5, "ArrowRight")).toBe(1.5);
+    expect(stepChoice(scales, 1, "Enter")).toBeNull();
+  });
+
+  it("an arrow key on the group writes the next choice", () => {
+    const { port, els } = setup({}, false, "display");
+    const group = els.find(
+      (el) =>
+        el.props["role"] === "radiogroup" &&
+        el.props["aria-labelledby"] === "hz-set-ui-scale-label",
+    );
+    if (group === undefined) throw new Error("no group");
+    const focus = vi.fn();
+    (group.props["onKeyDown"] as (e: unknown) => void)({
+      key: "ArrowRight",
+      preventDefault: () => undefined,
+      currentTarget: { querySelector: () => ({ focus }) },
+    });
+    expect(port.writeSettings).toHaveBeenCalledExactlyOnceWith({ uiScale: 1.25 });
+    expect(focus).toHaveBeenCalledOnce();
+  });
+
+  it("difficulty writes outside a run", () => {
     const { store, port, els } = setup();
-    (byId(els, "setting-difficulty-Hard").props["onChange"] as () => void)();
+    click(byId(els, "setting-difficulty-Hard"));
     expect(store.getState().settings.difficulty).toBe("Hard");
     expect(port.writeSettings).toHaveBeenCalledExactlyOnceWith({ difficulty: "Hard" });
   });
@@ -160,18 +266,22 @@ describe("difficulty inside a run (08 §11.4)", () => {
   const html = plain(renderToString(view));
 
   it("is disabled with no handler and reads 'set at run start'", () => {
-    expect(byId(els, "setting-difficulty").props["disabled"]).toBe(true);
+    expect(byId(els, "setting-difficulty").props["data-disabled"]).toBe("true");
     for (const d of ["Easy", "Normal", "Hard"]) {
-      expect(byId(els, `setting-difficulty-${d}`).props["onChange"]).toBeUndefined();
+      const option = byId(els, `setting-difficulty-${d}`);
+      expect(option.props["disabled"]).toBe(true);
+      expect(option.props["onClick"]).toBeUndefined();
     }
+    const group = els.find((el) => el.props["role"] === "radiogroup");
+    expect(group?.props["onKeyDown"]).toBeUndefined();
     expect(html).toContain("set at run start");
     expect(port.writeSettings).not.toHaveBeenCalled();
     expect(store.getState().settings.difficulty).toBe("Normal");
   });
 
   it("still shows the current value, and other controls stay live", () => {
-    expect(byId(els, "setting-difficulty-Normal").props["checked"]).toBe(true);
-    expect(byId(els, "setting-invert-y-control").props["onChange"]).toBeTypeOf("function");
+    expect(byId(els, "setting-difficulty-Normal").props["aria-checked"]).toBe(true);
+    expect(byId(els, "setting-invert-y-control").props["onClick"]).toBeTypeOf("function");
   });
 
   it("outside a run it does not claim the run-start note", () => {
@@ -181,43 +291,92 @@ describe("difficulty inside a run (08 §11.4)", () => {
   });
 });
 
+describe("Language (UI v2 F9, C17)", () => {
+  it("the Display section's first row is the language menu, wired to setLocale", () => {
+    const { store, port, els } = setup({}, false, "display");
+    const menu = els.find((el) => el.type === LocaleMenu);
+    if (menu === undefined) throw new Error("no menu");
+    expect(menu.props["locale"]).toBe("en-US");
+    (menu.props["onChange"] as (l: string) => void)("zh-Hant-TW");
+    expect(store.getState().settings.locale).toBe("zh-Hant-TW");
+    expect(port.writeSettings).toHaveBeenCalledExactlyOnceWith({ locale: "zh-Hant-TW" });
+  });
+
+  it("zh-Hant-TW renders the panel in Traditional Chinese, with every key drafted", () => {
+    expect(missingKeys(SETTINGS_CATALOG, "zh-Hant-TW")).toEqual([]);
+    expect(missingKeys(CONTROLS_CATALOG, "zh-Hant-TW")).toEqual([]);
+    const html = plain(renderToString(setup({ locale: "zh-Hant-TW" }).view));
+    expect(html).toContain('lang="zh-Hant-TW"');
+    expect(html).toContain(SETTINGS_CATALOG["zh-Hant-TW"].heading);
+    expect(html).toContain(SETTINGS_CATALOG["zh-Hant-TW"].graphics);
+    expect(html).not.toContain(">Settings<");
+    expect(html).toContain(`>${SETTINGS_CATALOG["zh-Hant-TW"].difficultyHard}</button>`);
+  });
+});
+
 describe("keyboard focus order (08 §10, §12)", () => {
   const FOCUSABLE = ["input", "select", "button", "textarea"];
-  const focusable = (els: El[]) =>
-    els.filter((el) => FOCUSABLE.includes(el.type as string) && el.props["disabled"] !== true);
+  const tabbable = (els: El[]) =>
+    els.filter(
+      (el) =>
+        FOCUSABLE.includes(el.type as string) &&
+        el.props["disabled"] !== true &&
+        el.props["tabIndex"] !== -1,
+    );
 
-  it("tabs through the working controls in the §11.1 order, skipping disabled rows", () => {
+  it("tabs through the section list, then the Controls rows, skipping the shelf", () => {
     const { els } = setup();
-    const ids = focusable(els).map((el) => el.props["data-testid"]);
-    expect(ids).toEqual([
+    expect(tabbable(els).map((el) => el.props["data-testid"])).toEqual([
+      "settings-section-controls",
+      "settings-section-display",
+      "settings-section-accessibility",
       "setting-cam-sensitivity-control",
       "setting-invert-y-control",
-      "setting-ui-scale-0.8",
-      "setting-ui-scale-1",
-      "setting-ui-scale-1.25",
-      "setting-ui-scale-1.5",
-      "setting-screen-shake-control",
-      "setting-reduced-motion-control",
-      "setting-difficulty-Easy",
       "setting-difficulty-Normal",
-      "setting-difficulty-Hard",
     ]);
   });
 
   it("uses no positive tabIndex, so document order is tab order", () => {
-    const { els } = setup();
-    expect(els.filter((el) => ((el.props["tabIndex"] as number | undefined) ?? 0) > 0)).toEqual([]);
+    for (const section of ["controls", "display", "accessibility"] as const) {
+      const { els } = setup({}, false, section);
+      expect(els.filter((el) => ((el.props["tabIndex"] as number | undefined) ?? 0) > 0)).toEqual(
+        [],
+      );
+    }
   });
 
-  it("gives every control a label that points at it, or a labelled group", () => {
-    const { els } = setup();
-    const labelFor = new Set(
-      els.filter((el) => el.type === "label").map((el) => el.props["htmlFor"]),
-    );
-    const standalone = els.filter(
-      (el) => FOCUSABLE.includes(el.type as string) && el.props["type"] !== "radio",
-    );
-    for (const el of standalone) expect(labelFor.has(el.props["id"])).toBe(true);
-    expect(els.filter((el) => el.type === "legend").length).toBe(2);
+  it("gives every live control a label that points at it, or a labelled group", () => {
+    for (const section of ["controls", "display", "accessibility"] as const) {
+      const { els } = setup({}, false, section);
+      const labelFor = new Set(
+        els.filter((el) => el.type === "label").map((el) => el.props["htmlFor"]),
+      );
+      const ids = new Set(els.map((el) => el.props["id"]));
+      for (const el of tabbable(els)) {
+        const id = el.props["data-testid"] as string;
+        if (id.startsWith("settings-section-")) continue;
+        if (el.props["role"] === "radio") {
+          const group = els.find(
+            (g) => g.props["role"] === "radiogroup" && ids.has(g.props["aria-labelledby"]),
+          );
+          expect(group, id).toBeDefined();
+          continue;
+        }
+        expect(labelFor.has(el.props["id"]), id).toBe(true);
+      }
+    }
+  });
+});
+
+describe("Controls key names in a locale (UI v2 F9)", () => {
+  it("names worded keys from the catalog, keeps key letters as they are, and leaves English unchanged", () => {
+    const zh = Object.fromEntries(controlBindings("zh-Hant-TW").map((b) => [b.id, b.keys]));
+    const en = Object.fromEntries(controlBindings("en-US").map((b) => [b.id, b.keys]));
+    expect(zh["jump"]).toBe("空白鍵");
+    expect(zh["dash"]).toBe("左 Shift");
+    expect(zh["move"]).toBe("W A S D");
+    expect(en["jump"]).toBe("Space");
+    expect(en["pause"]).toBe("Esc (or P)");
+    expect(missingKeys(CONTROLS_CATALOG, "zh-Hant-TW")).toEqual([]);
   });
 });

@@ -103,7 +103,13 @@ export const fixtureCopy: UpgradeCopyResolver = (id) => {
   const name = names[id];
   return name === undefined
     ? undefined
-    : { name, description: `Copy for ${name}`, category: "Attribute" };
+    : {
+        name,
+        description: `Copy for ${name}`,
+        category: "Attribute",
+        ability: null,
+        replaces: [],
+      };
 };
 
 export function fakeBridge() {

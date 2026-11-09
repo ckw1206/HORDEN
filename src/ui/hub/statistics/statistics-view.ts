@@ -5,6 +5,8 @@
  */
 
 import type { StatisticsReadModel } from "@/core/contracts";
+import { DEFAULT_LOCALE, formatNumber, type Locale } from "../../root/kit";
+import { statisticsStrings } from "./statistics-strings";
 
 /** One row of the screen: a `08` §4.4 label and its formatted value. */
 export interface StatisticsRowView {
@@ -13,17 +15,17 @@ export interface StatisticsRowView {
   readonly value: string;
 }
 
-/** The row labels of `08` §4.4, keyed by the `StatisticsReadModel` field each row shows. */
-const ROW_LABELS: readonly { readonly key: keyof StatisticsReadModel; readonly label: string }[] = [
-  { key: "totalRuns", label: "Total runs" },
-  { key: "totalKills", label: "Total kills" },
-  { key: "bossesDefeated", label: "Bosses defeated" },
-  { key: "stagesCompleted", label: "Stages completed" },
-  { key: "creaturesUnlocked", label: "Creatures unlocked" },
-  { key: "totalPlaytimeS", label: "Total playtime" },
-  { key: "bestSurvivalTimeS", label: "Best survival time" },
-  { key: "bestRunScore", label: "Best run score" },
-  { key: "totalEssenceEarned", label: "Total Essence earned" },
+/** The nine `R-15.1` fields, in `08` §4.4's table order. */
+const ROW_KEYS: readonly (keyof StatisticsReadModel)[] = [
+  "totalRuns",
+  "totalKills",
+  "bossesDefeated",
+  "stagesCompleted",
+  "creaturesUnlocked",
+  "totalPlaytimeS",
+  "bestSurvivalTimeS",
+  "bestRunScore",
+  "totalEssenceEarned",
 ];
 
 /** The two counters `08` §4.4 formats as `hh:mm:ss`. */
@@ -48,14 +50,23 @@ export function formatDurationHms(totalSeconds: number): string {
   return `${pad2(hours)}:${pad2(minutes)}:${pad2(seconds)}`;
 }
 
-/** The nine rows, in `08` §4.4 order. Integer counters show as integers. */
-export function buildStatisticsRows(statistics: StatisticsReadModel): readonly StatisticsRowView[] {
-  return ROW_LABELS.map(({ key, label }) => {
+/** What a value below zero renders as (UI v2 C12). */
+export const NO_VALUE = "—";
+
+/**
+ * The nine rows, in `08` §4.4 order. Integer counters show as integers in the locale's
+ * grouping; a value below zero renders as {@link NO_VALUE} (UI v2 C12).
+ */
+export function buildStatisticsRows(
+  statistics: StatisticsReadModel,
+  locale: Locale = DEFAULT_LOCALE,
+): readonly StatisticsRowView[] {
+  const strings = statisticsStrings(locale);
+  return ROW_KEYS.map((key) => {
     const raw = statistics[key];
-    return {
-      key,
-      label,
-      value: TIME_KEYS.has(key) ? formatDurationHms(raw) : String(raw),
-    };
+    let value: string;
+    if (raw < 0) value = NO_VALUE;
+    else value = TIME_KEYS.has(key) ? formatDurationHms(raw) : formatNumber(raw, locale);
+    return { key, label: strings[key], value };
   });
 }

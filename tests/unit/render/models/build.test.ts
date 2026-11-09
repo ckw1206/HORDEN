@@ -62,7 +62,12 @@ describe("palette — 09 §10.8", () => {
       for (const name of readdirSync(dir)) {
         const path = join(dir, name);
         if (statSync(path).isDirectory()) walk(path);
-        else if (hex.test(readFileSync(path, "utf8")) && !path.endsWith("palette.ts"))
+        else if (
+          hex.test(readFileSync(path, "utf8")) &&
+          !path.endsWith("palette.ts") &&
+          // UI v2 C17: national flag colours are not palette colours; the one exception.
+          path !== join("src", "ui", "root", "kit", "flag-colors.ts")
+        )
           hits.push(path);
       }
     };

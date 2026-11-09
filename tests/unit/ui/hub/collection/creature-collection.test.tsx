@@ -1,6 +1,7 @@
 /**
- * `CreatureCollection` (`08` §4.2, R-15.7, R-15.8): a locked card shows the `UnlockDef`
- * requirement text and has no Select control; an owned card shows its abilities; the text
+ * `CreatureCollection` (`08` §4.2, R-15.7, R-15.8; UI v2 §5.3): one chip per creature over the
+ * progress line; the viewed creature's details show the `UnlockDef` requirement text when it is
+ * locked and its abilities when it is owned; the tab has no select or launch control; the text
  * has one definition in `UNLOCK_DEFS`; the screen has no canvas and imports no `sim`.
  */
 import { readdirSync, readFileSync } from "node:fs";
@@ -40,37 +41,44 @@ function textOf(node: ReactNode): string {
   return textOf(el.props["children"] as ReactNode);
 }
 
-function screenOf(owned: readonly string[]): ReactNode {
+function screenOf(owned: readonly string[], viewedId = "emberling"): ReactNode {
   const cards = buildCreatureCards(CHARACTER_DEFS, owned);
-  return <CreatureCollectionView cards={cards} onBack={() => undefined} />;
+  return <CreatureCollectionView cards={cards} viewedId={viewedId} onView={() => undefined} />;
 }
 
-/** The card element for an id, found in the unexpanded host tree of the screen. */
-function cardNode(owned: readonly string[], id: string): El {
-  const found = expand(screenOf(owned)).find((e) => e.props["data-testid"] === `collection-${id}`);
-  if (found === undefined) throw new Error(`no card ${id}`);
+/** The element with a test id on the screen showing `viewedId`. */
+function nodeOf(owned: readonly string[], viewedId: string, testId: string): El {
+  const found = expand(screenOf(owned, viewedId)).find((e) => e.props["data-testid"] === testId);
+  if (found === undefined) throw new Error(`no ${testId}`);
   return found;
 }
 
 describe("CreatureCollection (08 §4.2, R-15.7)", () => {
-  it("draws one card per creature", () => {
-    for (const def of CHARACTER_DEFS) expect(cardNode(["emberling"], def.id)).toBeDefined();
+  it("draws one chip per creature and the owned / total progress line", () => {
+    for (const def of CHARACTER_DEFS) {
+      expect(nodeOf(["emberling"], "emberling", `collection-${def.id}`)).toBeDefined();
+    }
+    expect(textOf(nodeOf(["emberling"], "emberling", "collection-progress"))).toBe(
+      "1 / 3 creatures",
+    );
   });
 
-  it("a locked card shows the UnlockDef requirement text and has no select control", () => {
-    const node = cardNode(["emberling"], "thornback");
-    const inner = expand(node.props["children"] as ReactNode);
+  it("a locked creature's details show the UnlockDef requirement text, and the tab has no select or launch control", () => {
+    const node = nodeOf(["emberling"], "thornback", "creature-detail");
     const text = textOf(node);
     const thorn = UNLOCK_DEFS.find((d) => d.creatureId === "thornback");
     expect(thorn?.requirementText).toBeTruthy();
     expect(text).toContain(thorn?.requirementText);
+    const inner = expand(node.props["children"] as ReactNode);
     expect(inner.filter((e) => e.type === "button" || e.type === "input")).toHaveLength(0);
-    expect(inner.some((e) => String(e.props["data-testid"] ?? "").includes("select"))).toBe(false);
-    expect(text).not.toContain("Select");
+    const all = expand(screenOf(["emberling"], "thornback"));
+    const live = all.filter((e) => e.type === "button" && e.props["disabled"] !== true);
+    expect(live).toHaveLength(0);
+    expect(all.some((e) => e.props["data-testid"] === "begin-run")).toBe(false);
   });
 
-  it("an owned card shows Unlocked, the starting ability and the ultimate", () => {
-    const text = textOf(cardNode(["emberling"], "emberling"));
+  it("an owned creature's details show Unlocked, the starting ability and the ultimate", () => {
+    const text = textOf(nodeOf(["emberling"], "emberling", "creature-detail"));
     expect(text).toContain("Unlocked");
     expect(text).toContain("Cinder Bolt");
     expect(text).toContain("Pyre Cataclysm");

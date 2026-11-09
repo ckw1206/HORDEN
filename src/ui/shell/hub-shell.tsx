@@ -1,8 +1,10 @@
 /**
- * `ui/shell/hub-shell` — mounts the screen the hub store names (`08` §3.1, §3.1a) and routes
- * Esc. The shell builds no service: content loading, the profile and the settings arrive as
- * props, and starting a run is a callback with the {@link RunSetup} (`app` owns what follows).
- * Esc maps to the store's Back; it is inert on the roots and on the run node.
+ * `ui/shell/hub-shell` — mounts the screen the hub store names (`08` §3.1, §3.1a) and routes the
+ * hub keys (UI v2 §6). The shell builds no service: content loading, the profile and the settings
+ * arrive as props, and starting a run is a callback with the {@link RunSetup} (`app` owns what
+ * follows). Esc maps to the store's back target (a non-Camp tab → Camp; inert on Camp, Start and
+ * the run); `Q`/`E` cycle the tabs; `←`/`→` switch Camp's creature when focus is not in a control
+ * that uses the arrows itself.
  */
 
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
@@ -11,30 +13,71 @@ import { CHARACTER_DEFS, type CharacterDef } from "@/content/creatures";
 import type { HubPort, RunSetup } from "@/core/contracts";
 import {
   buildCreatureCards,
-  CharacterSelectView,
+  CampView,
   COLLECTION_CSS,
-  CreatureCollectionView,
+  CreatureCollection,
   HUB_CSS,
   LAB_CSS,
-  MainMenu,
-  ModeRegionSelectView,
   regionNames,
   SettingsScreen,
+  STATISTICS_CSS,
   StatisticsScreen,
   UpgradeLaboratory,
 } from "../hub";
 import { RUN_UI_CSS } from "../root";
-import { SETTINGS_CSS } from "../settings";
-import { BootGate, StartScreen } from "../start";
-import type { HubState, HubStore } from "../store/hub-store";
+import { setMissingKeyFlag, WINDOW_CSS, type Locale } from "../root/kit";
+import { BootGate, START_CSS, StartScreen } from "../start";
+import { isHubTab, type HubState, type HubStore } from "../store";
 import type { SettingsStore } from "../store/settings-store";
+import { TopBar } from "./top-bar";
 
-/** Esc is Back (`08` §10.2); returns true when the key was consumed. */
-export function handleShellKey(key: string, store: HubStore): boolean {
-  if (key !== "Escape") return false;
-  const before = store.getState().screen;
-  store.getState().back();
-  return store.getState().screen !== before;
+// A string a locale has not translated yet falls back to English; a dev build marks it with ⚠
+// so the gap is visible (UI v2 §11.3). Vite replaces the flag with `false` in production.
+setMissingKeyFlag(import.meta.env.DEV);
+
+/** Where a key press lands, as far as the hub keys care. */
+export interface ShellKeyContext {
+  /** The roster's creature ids, in strip order. */
+  readonly creatureIds: readonly string[];
+  /** True when focus is in an input that uses the arrow keys itself (a radio group, a slider). */
+  readonly inField: boolean;
+  /** True when focus is in the language menu, which owns every key but Esc while it has focus. */
+  readonly inMenu?: boolean;
+}
+
+const NO_CONTEXT: ShellKeyContext = { creatureIds: [], inField: false };
+
+/** The hub keys of UI v2 §6 and `08` §2.2; returns true when the key was consumed. */
+export function handleShellKey(
+  key: string,
+  store: HubStore,
+  context: ShellKeyContext = NO_CONTEXT,
+): boolean {
+  const state = store.getState();
+  if (key === "Escape") {
+    const before = state.screen;
+    state.back();
+    return store.getState().screen !== before;
+  }
+  if (!isHubTab(state.screen) || context.inMenu === true) return false;
+  if (key === "q" || key === "Q" || key === "e" || key === "E") {
+    state.cycleTab(key === "q" || key === "Q" ? -1 : 1);
+    return true;
+  }
+  if (state.screen !== "camp" || context.inField) return false;
+  if (key !== "ArrowLeft" && key !== "ArrowRight") return false;
+  const ids = context.creatureIds;
+  if (ids.length === 0) return false;
+  const index = Math.max(0, ids.indexOf(state.selectedCreatureId));
+  const next = ids[(index + (key === "ArrowLeft" ? -1 : 1) + ids.length) % ids.length];
+  if (next !== undefined) state.selectCreature(next);
+  return true;
+}
+
+/** True when focus is outside the shell or on a control that has become disabled. */
+export function focusLost(root: HTMLElement): boolean {
+  const active = root.ownerDocument.activeElement;
+  return !root.contains(active) || (active as { disabled?: boolean } | null)?.disabled === true;
 }
 
 /**
@@ -44,7 +87,7 @@ export function handleShellKey(key: string, store: HubStore): boolean {
  */
 export function focusScreen(root: HTMLElement): void {
   root.querySelector<HTMLElement>('[data-autofocus="true"]')?.focus();
-  if (!root.contains(root.ownerDocument.activeElement)) root.focus();
+  if (focusLost(root)) root.focus();
 }
 
 export interface HubShellProps {
@@ -71,49 +114,54 @@ export function HubScreens({
   onBeginRun,
   characters = CHARACTER_DEFS,
   regions,
-}: HubShellProps & { readonly state: HubState; readonly regions: readonly string[] }) {
+  locale,
+}: HubShellProps & {
+  readonly state: HubState;
+  readonly regions: readonly string[];
+  readonly locale: Locale;
+}) {
+  const onLocale = (next: Locale): void => {
+    settingsStore.getState().update({ locale: next });
+    port.writeSettings({ locale: next });
+  };
+  if (state.screen === "start" || state.screen === "boot") {
+    return (
+      <StartScreen onPlay={state.play} locale={locale} onLocale={onLocale}>
+        {state.screen === "boot" ? (
+          <BootGate
+            load={async () => {
+              await loadContent();
+              store.getState().bootResolved(await port.readProfile());
+            }}
+            onLoaded={() => undefined}
+            onBack={state.back}
+            locale={locale}
+          />
+        ) : null}
+      </StartScreen>
+    );
+  }
+  if (!isHubTab(state.screen)) return null;
   const cards = buildCreatureCards(characters, state.ownedCreatureIds);
-  const chosen = cards.find((card) => card.id === state.selectedCreatureId);
+  const tab = state.screen;
   return (
-    <>
-      {state.screen === "start" ? <StartScreen onPlay={state.play} /> : null}
-      {state.screen === "boot" ? (
-        <BootGate
-          load={async () => {
-            await loadContent();
-            store.getState().bootResolved(await port.readProfile());
-          }}
-          onLoaded={() => undefined}
-          onBack={state.back}
-        />
-      ) : null}
-      {state.screen === "mainMenu" ? (
-        <MainMenu
-          essenceBalance={state.essenceBalance}
-          onPlay={state.openCharacterSelect}
-          onCollection={state.openCollection}
-          onLaboratory={state.openLaboratory}
-          onStatistics={state.openStatistics}
-          onSettings={state.openSettings}
-        />
-      ) : null}
-      {state.screen === "characterSelect" ? (
-        <CharacterSelectView
+    <div lang={locale} className="hz-v2 hz-hub" data-testid="hub">
+      <TopBar
+        active={tab}
+        essenceBalance={state.essenceBalance}
+        onTab={state.setScreen}
+        locale={locale}
+        onLocale={onLocale}
+      />
+      {tab === "camp" ? (
+        <CampView
           cards={cards}
-          highlightedId={state.highlightedCreatureId}
-          onHighlight={state.highlight}
-          onSelect={() => {
-            store.getState().selectCreature();
-          }}
-          onBack={state.back}
-        />
-      ) : null}
-      {state.screen === "modeRegionSelect" ? (
-        <ModeRegionSelectView
-          creatureName={chosen === undefined ? "" : chosen.name}
-          mode={state.mode}
-          difficulty={state.difficulty}
+          selectedId={state.selectedCreatureId}
+          mode={state.selectedMode}
+          difficulty={state.selectedDifficulty}
           regions={regions}
+          locale={locale}
+          onSelect={state.selectCreature}
           onMode={state.chooseMode}
           onDifficulty={(next) => {
             store.getState().chooseDifficulty(next);
@@ -124,34 +172,56 @@ export function HubScreens({
             const setup = store.getState().beginRun();
             if (setup !== null) onBeginRun(setup);
           }}
-          onBack={state.back}
         />
       ) : null}
-      {state.screen === "settings" ? (
-        <SettingsScreen settings={{ store: settingsStore, port }} onBack={state.back} />
+      {tab === "collection" ? <CreatureCollection cards={cards} locale={locale} /> : null}
+      {tab === "laboratory" && state.profile !== null ? (
+        <UpgradeLaboratory
+          port={port}
+          profile={state.profile}
+          locale={locale}
+          onProfileChange={state.profileRefreshed}
+        />
       ) : null}
-      {state.screen === "collection" ? (
-        <CreatureCollectionView cards={cards} onBack={state.back} />
+      {tab === "statistics" && state.profile !== null ? (
+        <StatisticsScreen statistics={state.profile.statistics} locale={locale} />
       ) : null}
-      {state.screen === "laboratory" && state.profile !== null ? (
-        <UpgradeLaboratory port={port} profile={state.profile} onBack={state.back} />
-      ) : null}
-      {state.screen === "statistics" && state.profile !== null ? (
-        <StatisticsScreen statistics={state.profile.statistics} onBack={state.back} />
-      ) : null}
-    </>
+      {tab === "settings" ? <SettingsScreen settings={{ store: settingsStore, port }} /> : null}
+    </div>
   );
 }
 
-/** The shell: subscribes to the store, routes Esc, and moves focus to each screen's primary control. */
+/** True for a key target that uses the arrow keys itself. */
+function isField(target: EventTarget): boolean {
+  const tag = (target as { tagName?: string }).tagName;
+  return tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA";
+}
+
+/** True for a key target inside the language menu (C17). */
+function inLocaleMenu(target: EventTarget): boolean {
+  return (target as { closest?: (selector: string) => unknown }).closest?.(".hz-locale") != null;
+}
+
+/** The shell: subscribes to the store, routes the hub keys, and keeps focus inside the screen. */
 export function HubShell(props: HubShellProps) {
   const state = useStore(props.store);
   const root = useRef<HTMLDivElement>(null);
   const [regions] = useState(regionNames);
+  const characters = props.characters ?? CHARACTER_DEFS;
+  const locale = useStore(props.settingsStore, (s) => s.settings.locale);
 
   useEffect(() => {
     if (root.current !== null) focusScreen(root.current);
   }, [state.screen]);
+
+  // A selection change can disable the focused Begin run (a locked creature). A disabled
+  // control receives no key events, so the shell takes focus back and the hub keys keep working;
+  // while the shell itself holds focus, it hands it to the screen's primary control again as soon
+  // as that control is enabled, so Enter still begins the run.
+  useEffect(() => {
+    const el = root.current;
+    if (el !== null && (focusLost(el) || el.ownerDocument.activeElement === el)) focusScreen(el);
+  });
 
   if (state.screen === "run") return null;
 
@@ -164,11 +234,18 @@ export function HubShell(props: HubShellProps) {
       tabIndex={-1}
       style={{ outline: "none" }}
       onKeyDown={(event: KeyboardEvent<HTMLDivElement>) => {
-        if (handleShellKey(event.key, props.store)) event.preventDefault();
+        const context: ShellKeyContext = {
+          creatureIds: characters.map((def) => def.id),
+          inField: isField(event.target),
+          inMenu: inLocaleMenu(event.target),
+        };
+        if (handleShellKey(event.key, props.store, context)) event.preventDefault();
       }}
     >
-      <style>{RUN_UI_CSS + SETTINGS_CSS + HUB_CSS + COLLECTION_CSS + LAB_CSS}</style>
-      <HubScreens {...props} state={state} regions={regions} />
+      <style>
+        {RUN_UI_CSS + WINDOW_CSS + HUB_CSS + START_CSS + COLLECTION_CSS + LAB_CSS + STATISTICS_CSS}
+      </style>
+      <HubScreens {...props} state={state} regions={regions} locale={locale} />
     </div>
   );
 }

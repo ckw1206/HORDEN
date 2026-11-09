@@ -15,6 +15,7 @@
 
 import { createStore, type StoreApi } from "zustand/vanilla";
 import type { RunResultSummary, UiProjection } from "@/core/contracts";
+import { EMPTY_RUN_TALLY, type RunTallySnapshot } from "./run-tally";
 
 /** What the store holds and the setters that change it. */
 export interface RunUiState {
@@ -22,6 +23,8 @@ export interface RunUiState {
   readonly projection: UiProjection | null;
   /** The finished run's figures, or `null` while a run is in progress. */
   readonly result: RunResultSummary | null;
+  /** The F2 build and run-stat figures (`08` §8.1), published by the run owner once per frame. */
+  readonly tally: RunTallySnapshot;
   /** Replace the projection. Called by the frame owner, at most once per frame. */
   setProjection(projection: UiProjection): void;
   /** Hand over (or clear) the run-end figures. */
@@ -31,6 +34,8 @@ export interface RunUiState {
    * screen (which opens on the projection's phase) never renders without them.
    */
   setProjectionAndResult(projection: UiProjection, result: RunResultSummary): void;
+  /** Replace the F2 figures. A same-object call is a no-op for subscribers. */
+  setTally(tally: RunTallySnapshot): void;
   /** Back to the empty state, for a fresh run (`08` §8.5). */
   reset(): void;
 }
@@ -42,6 +47,7 @@ export type RunUiStore = StoreApi<RunUiState>;
 export interface RunUiSeed {
   readonly projection?: UiProjection;
   readonly result?: RunResultSummary;
+  readonly tally?: RunTallySnapshot;
 }
 
 /** Create an empty store, or one seeded with a projection and/or a result. */
@@ -49,9 +55,11 @@ export function createRunUiStore(seed: RunUiSeed = {}): RunUiStore {
   return createStore<RunUiState>()((set) => ({
     projection: seed.projection ?? null,
     result: seed.result ?? null,
+    tally: seed.tally ?? EMPTY_RUN_TALLY,
     setProjection: (projection) => set({ projection }),
     setResult: (result) => set({ result }),
     setProjectionAndResult: (projection, result) => set({ projection, result }),
-    reset: () => set({ projection: null, result: null }),
+    setTally: (tally) => set((state) => (state.tally === tally ? state : { tally })),
+    reset: () => set({ projection: null, result: null, tally: EMPTY_RUN_TALLY }),
   }));
 }

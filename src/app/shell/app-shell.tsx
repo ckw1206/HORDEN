@@ -39,6 +39,39 @@ export function browserShellDeps(): AppShellDeps {
   };
 }
 
+/**
+ * How long the first paint waits for the saved settings, so a returning player's language applies
+ * before Start renders (UI v2 F9). A presentation bound, not a game rule: a read that is slower,
+ * or fails, renders with the defaults, and the saved values then apply live when they arrive.
+ */
+export const SETTINGS_FIRST_PAINT_WAIT_MS = 1500;
+
+/** Resolves when `promise` settles, either way, or after `ms`; it never rejects. */
+export function settleWithin(promise: Promise<unknown>, ms: number): Promise<void> {
+  return new Promise<void>((resolve) => {
+    const timer = setTimeout(resolve, ms);
+    const done = (): void => {
+      clearTimeout(timer);
+      resolve();
+    };
+    promise.then(done, done);
+  });
+}
+
+/**
+ * The first paint: `paint` runs once the saved settings have settled (or the bound passed), and
+ * only while `alive()` holds, so Start never renders before the saved locale is known.
+ */
+export function paintAfterSettings(
+  controller: { settingsReady(): Promise<void> },
+  paint: () => void,
+  alive: () => boolean,
+): Promise<void> {
+  return settleWithin(controller.settingsReady(), SETTINGS_FIRST_PAINT_WAIT_MS).then(() => {
+    if (alive()) paint();
+  });
+}
+
 /** Mount the app into `root`. */
 export function mountApp(root: HTMLElement, deps: AppShellDeps = browserShellDeps()): AppHandle {
   const notices = mountNotices(root);
@@ -54,14 +87,20 @@ export function mountApp(root: HTMLElement, deps: AppShellDeps = browserShellDep
   container.setAttribute("data-hub-host", "");
   root.appendChild(container);
   const hub = createRoot(container);
-  hub.render(
-    <HubShell
-      store={controller.hubStore}
-      port={controller.port}
-      settingsStore={controller.settingsStore}
-      loadContent={controller.loadContent}
-      onBeginRun={controller.beginRun}
-    />,
+  let disposed = false;
+  void paintAfterSettings(
+    controller,
+    () =>
+      hub.render(
+        <HubShell
+          store={controller.hubStore}
+          port={controller.port}
+          settingsStore={controller.settingsStore}
+          loadContent={controller.loadContent}
+          onBeginRun={controller.beginRun}
+        />,
+      ),
+    () => !disposed,
   );
 
   // A durable setting changed just before the page goes away still reaches the save (`12` §8.2).
@@ -72,6 +111,7 @@ export function mountApp(root: HTMLElement, deps: AppShellDeps = browserShellDep
 
   return {
     dispose() {
+      disposed = true;
       window.removeEventListener("pagehide", onPageHide);
       controller.dispose();
       hub.unmount();

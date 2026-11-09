@@ -1,27 +1,37 @@
 /**
- * `ui/settings/settings-panel` — the settings control panel (`08` §4.5, §11), one component
- * for `SettingsHub` and `SettingsOverlay`. Working controls call {@link SettingsActions};
- * the five disabled rows carry their full label as visible text and no handler
- * (`08` §2.4). Inside a run the difficulty control is disabled and reads "set at run start"
- * (`08` §11.4). Native inputs give the keyboard behaviour: tab order is document order,
- * arrow keys move within a radio group, space toggles a checkbox (`08` §10, §12).
+ * `ui/settings/settings-panel` — the settings panel (`08` §4.5, §11; UI v2 §5.3), one
+ * component for `SettingsHub` and `SettingsOverlay`. A section list (Controls, Display,
+ * Accessibility) picks which rows show; the rows are C9 toggles that always read ON/OFF, a C9
+ * slider that shows its value, and C8 segmented choices that ←/→ move through. The `08` §2.4
+ * entries sit in one C16 Later shelf, last in focus order, with no handler. Inside a run the
+ * difficulty control is disabled and reads "set at run start" (`08` §11.4).
  */
 
-import { useMemo, type ReactNode } from "react";
+import { useMemo, useState, type KeyboardEvent, type ReactElement } from "react";
 import { useStore } from "zustand";
-import type { SettingsModel } from "@/core/contracts";
+import type { RunDifficulty, SettingsModel, UiScale } from "@/core/contracts";
+import { formatNumber, LaterShelf, LocaleMenu } from "../root/kit";
 import type { SettingsStore } from "../store/settings-store";
-import { SETTINGS_STRINGS } from "./settings-strings";
+import { ControlsList } from "./controls-list";
+import { settingsStrings, type SettingsStrings } from "./settings-strings";
 import {
   CAM_SENSITIVITY_RANGE,
   createSettingsActions,
   DIFFICULTY_CHOICES,
-  DISABLED_ROWS,
+  LATER_ROWS,
+  SETTINGS_SECTIONS,
+  stepChoice,
   UI_SCALE_CHOICES,
-  type DisabledRow,
   type SettingsActions,
   type SettingsPort,
+  type SettingsSection,
 } from "./settings-view";
+
+const SECTION_KEY: Readonly<Record<SettingsSection, keyof SettingsStrings>> = {
+  controls: "sectionControls",
+  display: "sectionDisplay",
+  accessibility: "sectionAccessibility",
+};
 
 /** The markup and the handlers it wires. Pure; no hooks. */
 export interface SettingsPanelViewProps {
@@ -29,70 +39,133 @@ export interface SettingsPanelViewProps {
   readonly actions: SettingsActions;
   /** True while a run is in progress: difficulty is then read-only. */
   readonly inRun: boolean;
+  /** The section whose rows show; Controls when omitted. */
+  readonly section?: SettingsSection;
+  readonly onSection?: (section: SettingsSection) => void;
 }
 
-/** How each disabled kind draws its control; no handler is bound on any of them. */
-const DISABLED_CONTROLS: Record<DisabledRow["kind"], (id: string, testId: string) => ReactNode> = {
-  select: (id, testId) => (
-    <select id={id} disabled data-testid={testId}>
-      <option>Auto</option>
-    </select>
-  ),
-  slider: (id, testId) => (
-    <input
-      id={id}
-      type="range"
-      min={0}
-      max={100}
-      defaultValue={100}
-      disabled
-      data-testid={testId}
-    />
-  ),
-  toggle: (id, testId) => <input id={id} type="checkbox" disabled data-testid={testId} />,
-};
+interface ToggleProps {
+  readonly id: string;
+  readonly label: string;
+  readonly value: boolean;
+  readonly strings: SettingsStrings;
+  readonly onChange: (value: boolean) => void;
+  readonly help?: string;
+}
 
-function DisabledControl({ row }: { readonly row: DisabledRow }) {
-  const id = `hz-set-${row.id}`;
+/** C9 toggle: a pressed button whose text is always ON or OFF. */
+function Toggle({ id, label, value, strings, onChange, help }: ToggleProps) {
+  const controlId = `hz-set-${id}`;
+  const helpId = `${controlId}-help`;
   return (
-    <div className="hz-setting" data-testid={`setting-${row.id}`} data-disabled="true">
-      <label htmlFor={id} className="hz-setting-label" data-testid={`setting-${row.id}-label`}>
-        {row.label}
+    <div className="hz-setting" data-testid={`setting-${id}`}>
+      <label htmlFor={controlId} className="hz-setting-label">
+        {label}
       </label>
-      {DISABLED_CONTROLS[row.kind](id, `setting-${row.id}-control`)}
+      <button
+        id={controlId}
+        type="button"
+        className="hz-toggle"
+        aria-pressed={value}
+        aria-describedby={help === undefined ? undefined : helpId}
+        data-testid={`setting-${id}-control`}
+        onClick={() => onChange(!value)}
+      >
+        {value ? strings.on : strings.off}
+      </button>
+      {help === undefined ? null : (
+        <p id={helpId} className="hz-help">
+          {help}
+        </p>
+      )}
     </div>
   );
 }
 
-function disabledRow(id: string): DisabledRow {
-  const row = DISABLED_ROWS.find((candidate) => candidate.id === id);
-  if (row === undefined) throw new Error(`unknown disabled settings row: ${id}`);
-  return row;
+interface SegmentedProps<T extends string | number> {
+  readonly id: string;
+  readonly label: string;
+  readonly choices: readonly T[];
+  readonly value: T;
+  /** `null` renders every option disabled with no handler. */
+  readonly onChange: ((value: T) => void) | null;
+  readonly note?: string;
+  /** The visible text of each choice; the choice itself when absent. */
+  readonly labels?: Readonly<Record<string, string>>;
 }
 
-/** Render the panel for a settings value. */
-export function SettingsPanelView({ settings, actions, inRun }: SettingsPanelViewProps) {
+/** C8 segmented: radio buttons in one group; ←/→ move the choice. */
+function Segmented<T extends string | number>({
+  id,
+  label,
+  choices,
+  value,
+  onChange,
+  note,
+  labels,
+}: SegmentedProps<T>) {
+  const labelId = `hz-set-${id}-label`;
+  const onKeyDown =
+    onChange === null
+      ? undefined
+      : (event: KeyboardEvent<HTMLDivElement>) => {
+          const next = stepChoice(choices, value, event.key);
+          if (next === null) return;
+          event.preventDefault();
+          if (next !== value) onChange(next);
+          const target = event.currentTarget.querySelector<HTMLButtonElement>(
+            `[data-choice="${String(next)}"]`,
+          );
+          target?.focus();
+        };
   return (
-    <section
-      className="hz-settings"
-      aria-labelledby="hz-settings-title"
-      data-testid="settings-panel"
+    <div
+      className="hz-setting"
+      data-testid={`setting-${id}`}
+      data-disabled={onChange === null ? "true" : "false"}
     >
-      <h2 id="hz-settings-title" className="hz-title">
-        {SETTINGS_STRINGS.heading}
-      </h2>
+      <span id={labelId} className="hz-setting-label">
+        {label}
+      </span>
+      <div className="hz-seg" role="radiogroup" aria-labelledby={labelId} onKeyDown={onKeyDown}>
+        {choices.map((choice) => {
+          const checked = choice === value;
+          return (
+            <button
+              key={String(choice)}
+              type="button"
+              role="radio"
+              aria-checked={checked}
+              tabIndex={checked ? 0 : -1}
+              disabled={onChange === null}
+              data-choice={String(choice)}
+              data-testid={`setting-${id}-${String(choice)}`}
+              onClick={onChange === null ? undefined : () => onChange(choice)}
+            >
+              {labels?.[String(choice)] ?? String(choice)}
+            </button>
+          );
+        })}
+      </div>
+      {note === undefined ? null : (
+        <p className="hz-help" data-testid={`setting-${id}-note`}>
+          {note}
+        </p>
+      )}
+    </div>
+  );
+}
 
-      <DisabledControl row={disabledRow("graphics")} />
-      <DisabledControl row={disabledRow("master-volume")} />
-      <DisabledControl row={disabledRow("music-volume")} />
-      <DisabledControl row={disabledRow("sfx-volume")} />
-
+function ControlsRows({ settings, actions, inRun, strings }: RowsProps) {
+  return (
+    <>
       <div className="hz-setting" data-testid="setting-cam-sensitivity">
         <label htmlFor="hz-set-cam-sensitivity" className="hz-setting-label">
-          {SETTINGS_STRINGS.camSensitivity}
+          {strings.camSensitivity}
         </label>
         <input
           id="hz-set-cam-sensitivity"
+          className="hz-slider"
           type="range"
           min={CAM_SENSITIVITY_RANGE.min}
           max={CAM_SENSITIVITY_RANGE.max}
@@ -101,99 +174,151 @@ export function SettingsPanelView({ settings, actions, inRun }: SettingsPanelVie
           data-testid="setting-cam-sensitivity-control"
           onChange={(event) => actions.setCamSensitivity(event.currentTarget.valueAsNumber)}
         />
-        <output htmlFor="hz-set-cam-sensitivity">{settings.camSensitivity.toFixed(1)}</output>
+        <output htmlFor="hz-set-cam-sensitivity" className="hz-slider-value">
+          {formatNumber(settings.camSensitivity, settings.locale)}
+        </output>
       </div>
+      <Toggle
+        id="invert-y"
+        label={strings.invertY}
+        value={settings.invertY}
+        strings={strings}
+        onChange={actions.setInvertY}
+      />
+      <Segmented<RunDifficulty>
+        id="difficulty"
+        label={strings.difficulty}
+        choices={DIFFICULTY_CHOICES}
+        value={settings.difficulty}
+        onChange={inRun ? null : actions.setDifficulty}
+        note={inRun ? strings.difficultyInRun : strings.difficultyHelp}
+        labels={{
+          Easy: strings.difficultyEasy,
+          Normal: strings.difficultyNormal,
+          Hard: strings.difficultyHard,
+        }}
+      />
+      <ControlsList locale={settings.locale} />
+    </>
+  );
+}
 
-      <div className="hz-setting" data-testid="setting-invert-y">
-        <label htmlFor="hz-set-invert-y" className="hz-setting-label">
-          {SETTINGS_STRINGS.invertY}
-        </label>
-        <input
-          id="hz-set-invert-y"
-          type="checkbox"
-          checked={settings.invertY}
-          data-testid="setting-invert-y-control"
-          onChange={(event) => actions.setInvertY(event.currentTarget.checked)}
+function DisplayRows({ settings, actions, strings }: RowsProps) {
+  return (
+    <>
+      <div className="hz-setting" data-testid="setting-language">
+        <span className="hz-setting-label">{strings.language}</span>
+        <LocaleMenu
+          locale={settings.locale}
+          onChange={actions.setLocale}
+          testId="setting-language-control"
         />
       </div>
+      <Segmented<UiScale>
+        id="ui-scale"
+        label={strings.uiScale}
+        choices={UI_SCALE_CHOICES}
+        value={settings.uiScale}
+        onChange={actions.setUiScale}
+      />
+      <Toggle
+        id="screen-shake"
+        label={strings.screenShake}
+        value={settings.screenShake}
+        strings={strings}
+        onChange={actions.setScreenShake}
+        help={strings.screenShakeHelp}
+      />
+    </>
+  );
+}
 
-      <fieldset className="hz-setting" data-testid="setting-ui-scale">
-        <legend className="hz-setting-label">{SETTINGS_STRINGS.uiScale}</legend>
-        {UI_SCALE_CHOICES.map((scale) => (
-          <label key={scale} className="hz-choice">
-            <input
-              type="radio"
-              name="hz-set-ui-scale"
-              checked={settings.uiScale === scale}
-              data-testid={`setting-ui-scale-${scale}`}
-              onChange={() => actions.setUiScale(scale)}
-            />
-            {scale}
-          </label>
-        ))}
-      </fieldset>
+function AccessibilityRows({ settings, actions, strings }: RowsProps) {
+  return (
+    <>
+      <Toggle
+        id="reduced-motion"
+        label={strings.reducedMotion}
+        value={settings.reducedMotion}
+        strings={strings}
+        onChange={actions.setReducedMotion}
+        help={strings.reducedMotionHelp}
+      />
+      <Toggle
+        id="high-contrast-hud"
+        label={strings.highContrastHud}
+        value={settings.highContrastHud}
+        strings={strings}
+        onChange={actions.setHighContrastHud}
+      />
+    </>
+  );
+}
 
-      <div className="hz-setting" data-testid="setting-screen-shake">
-        <label htmlFor="hz-set-screen-shake" className="hz-setting-label">
-          {SETTINGS_STRINGS.screenShake}
-        </label>
-        <input
-          id="hz-set-screen-shake"
-          type="checkbox"
-          checked={settings.screenShake}
-          aria-describedby="hz-set-screen-shake-help"
-          data-testid="setting-screen-shake-control"
-          onChange={(event) => actions.setScreenShake(event.currentTarget.checked)}
+interface RowsProps {
+  readonly settings: SettingsModel;
+  readonly actions: SettingsActions;
+  readonly inRun: boolean;
+  readonly strings: SettingsStrings;
+}
+
+const ROWS: Readonly<Record<SettingsSection, (props: RowsProps) => ReactElement>> = {
+  controls: ControlsRows,
+  display: DisplayRows,
+  accessibility: AccessibilityRows,
+};
+
+/** Render the panel for a settings value. */
+export function SettingsPanelView({
+  settings,
+  actions,
+  inRun,
+  section = "controls",
+  onSection,
+}: SettingsPanelViewProps) {
+  const strings = settingsStrings(settings.locale);
+  const Rows = ROWS[section];
+  return (
+    <section
+      className="hz-v2 hz-window hz-settings"
+      lang={settings.locale}
+      aria-labelledby="hz-settings-title"
+      data-testid="settings-panel"
+    >
+      <header className="hz-window-bar">
+        <h2 id="hz-settings-title" className="hz-window-title">
+          {strings.heading}
+        </h2>
+      </header>
+      <div className="hz-window-body">
+        <div className="hz-settings-layout">
+          <nav className="hz-settings-nav" aria-label={strings.sections}>
+            {SETTINGS_SECTIONS.map((id) => (
+              <button
+                key={id}
+                type="button"
+                className="hz-settings-tab"
+                aria-current={id === section ? "true" : undefined}
+                data-testid={`settings-section-${id}`}
+                onClick={onSection === undefined ? undefined : () => onSection(id)}
+              >
+                {strings[SECTION_KEY[id]]}
+              </button>
+            ))}
+          </nav>
+          <div className="hz-settings-rows" data-testid={`settings-rows-${section}`}>
+            <Rows settings={settings} actions={actions} inRun={inRun} strings={strings} />
+          </div>
+        </div>
+        <LaterShelf
+          items={LATER_ROWS.map((row) => ({
+            label: strings[row.key],
+            testId: `setting-${row.id}-control`,
+          }))}
+          locale={settings.locale}
+          testId="settings-later"
         />
-        <p id="hz-set-screen-shake-help" className="hz-help">
-          {SETTINGS_STRINGS.screenShakeHelp}
-        </p>
       </div>
-
-      <DisabledControl row={disabledRow("damage-numbers")} />
-
-      <div className="hz-setting" data-testid="setting-reduced-motion">
-        <label htmlFor="hz-set-reduced-motion" className="hz-setting-label">
-          {SETTINGS_STRINGS.reducedMotion}
-        </label>
-        <input
-          id="hz-set-reduced-motion"
-          type="checkbox"
-          checked={settings.reducedMotion}
-          aria-describedby="hz-set-reduced-motion-help"
-          data-testid="setting-reduced-motion-control"
-          onChange={(event) => actions.setReducedMotion(event.currentTarget.checked)}
-        />
-        <p id="hz-set-reduced-motion-help" className="hz-help">
-          {SETTINGS_STRINGS.reducedMotionHelp}
-        </p>
-      </div>
-
-      <fieldset
-        className="hz-setting"
-        data-testid="setting-difficulty"
-        data-disabled={inRun ? "true" : "false"}
-        disabled={inRun}
-      >
-        <legend className="hz-setting-label">{SETTINGS_STRINGS.difficulty}</legend>
-        {DIFFICULTY_CHOICES.map((difficulty) => (
-          <label key={difficulty} className="hz-choice">
-            <input
-              type="radio"
-              name="hz-set-difficulty"
-              checked={settings.difficulty === difficulty}
-              data-testid={`setting-difficulty-${difficulty}`}
-              {...(inRun
-                ? { readOnly: true }
-                : { onChange: () => actions.setDifficulty(difficulty) })}
-            />
-            {difficulty}
-          </label>
-        ))}
-        <p className="hz-help" data-testid="setting-difficulty-note">
-          {inRun ? SETTINGS_STRINGS.difficultyInRun : SETTINGS_STRINGS.difficultyHelp}
-        </p>
-      </fieldset>
     </section>
   );
 }
@@ -205,9 +330,18 @@ export interface SettingsPanelProps {
   readonly inRun: boolean;
 }
 
-/** The panel bound to a settings store and a port. */
+/** The panel bound to a settings store and a port; the section is local view state. */
 export function SettingsPanel({ store, port, inRun }: SettingsPanelProps) {
   const settings = useStore(store, (state) => state.settings);
   const actions = useMemo(() => createSettingsActions(store, port), [store, port]);
-  return <SettingsPanelView settings={settings} actions={actions} inRun={inRun} />;
+  const [section, setSection] = useState<SettingsSection>("controls");
+  return (
+    <SettingsPanelView
+      settings={settings}
+      actions={actions}
+      inRun={inRun}
+      section={section}
+      onSection={setSection}
+    />
+  );
 }
