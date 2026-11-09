@@ -286,7 +286,7 @@ export function ResultsScreenView(props: {
             {t.kept}
           </p>
         ) : null}
-        {!guest && persistence.balance !== undefined ? (
+        {persistence.balance !== undefined ? (
           <p className="hz-results-chip" role="status" data-testid="results-balance">
             {fill(t.balanceKept, { balance: formatNumber(persistence.balance, view.locale) })}
           </p>

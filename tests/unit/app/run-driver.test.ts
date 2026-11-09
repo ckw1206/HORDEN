@@ -532,7 +532,7 @@ describe("RunDriver — the F2 tally feed (08 §8.1)", () => {
     abilityId: "cinder_bolt" as GameEvent<"DamageDealt">["abilityId"],
   });
 
-  it("fans the sim's events into the tally, split on the player, and publishes it each frame", () => {
+  it("fans the sim's events into the tally, split on the player, and publishes it with the projection", () => {
     const h = createHarness();
     h.driver.start();
     const player = playerHandleOf(h.sims[0]!.world)!;
@@ -558,6 +558,30 @@ describe("RunDriver — the F2 tally feed (08 §8.1)", () => {
     const tally = h.store.getState().tally;
     expect(tally.damageDealt).toBe(0);
     expect(tally.runSeed).toBe(0x1234_5678);
+    h.driver.dispose();
+  });
+
+  it("08 §6.3: combat every frame publishes the tally on the projection cadence, not per frame, and keeps one statuses array", () => {
+    const h = createHarness();
+    h.driver.start();
+    h.run(1);
+    const sink = h.sinks[0]!;
+    const tallies = new Set<unknown>();
+    const statuses = new Set<unknown>();
+    const unsubscribe = h.store.subscribe((state) => {
+      tallies.add(state.tally);
+      statuses.add(state.tally.statuses);
+    });
+    for (let frame = 0; frame < 60; frame += 1) {
+      sink.emit(hit(999 as EntityHandle, 1));
+      h.run(1);
+    }
+    unsubscribe();
+    expect(h.store.getState().tally.damageDealt).toBeGreaterThan(40);
+    // The projection publishes on its heartbeat and its edges, about one frame in six.
+    expect(tallies.size, "distinct tally snapshots over 60 frames").toBeLessThanOrEqual(15);
+    expect(tallies.size).toBeGreaterThan(0);
+    expect(statuses.size, "damage alone never rebuilds the H13 statuses array").toBe(1);
     h.driver.dispose();
   });
 

@@ -41,6 +41,8 @@ export interface ShellKeyContext {
   readonly creatureIds: readonly string[];
   /** True when focus is in an input that uses the arrow keys itself (a radio group, a slider). */
   readonly inField: boolean;
+  /** True when focus is in the language menu, which owns every key but Esc while it has focus. */
+  readonly inMenu?: boolean;
 }
 
 const NO_CONTEXT: ShellKeyContext = { creatureIds: [], inField: false };
@@ -57,7 +59,7 @@ export function handleShellKey(
     state.back();
     return store.getState().screen !== before;
   }
-  if (!isHubTab(state.screen)) return false;
+  if (!isHubTab(state.screen) || context.inMenu === true) return false;
   if (key === "q" || key === "Q" || key === "e" || key === "E") {
     state.cycleTab(key === "q" || key === "Q" ? -1 : 1);
     return true;
@@ -195,6 +197,11 @@ function isField(target: EventTarget): boolean {
   return tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA";
 }
 
+/** True for a key target inside the language menu (C17). */
+function inLocaleMenu(target: EventTarget): boolean {
+  return (target as { closest?: (selector: string) => unknown }).closest?.(".hz-locale") != null;
+}
+
 /** The shell: subscribes to the store, routes the hub keys, and keeps focus inside the screen. */
 export function HubShell(props: HubShellProps) {
   const state = useStore(props.store);
@@ -230,6 +237,7 @@ export function HubShell(props: HubShellProps) {
         const context: ShellKeyContext = {
           creatureIds: characters.map((def) => def.id),
           inField: isField(event.target),
+          inMenu: inLocaleMenu(event.target),
         };
         if (handleShellKey(event.key, props.store, context)) event.preventDefault();
       }}

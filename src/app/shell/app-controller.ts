@@ -18,7 +18,7 @@
  */
 
 import { CHARACTER_DEFS } from "@/content/creatures";
-import type { HubPort, RunSetup } from "@/core/contracts";
+import type { HubPort, RunSetup, SettingsModel } from "@/core/contracts";
 import type { CreateInputService } from "@/services/input";
 import type { RunDriverDeps } from "@/app/run";
 import {
@@ -157,12 +157,27 @@ export function createAppController(deps: AppControllerDeps): AppController {
     await settingsReady();
   }
 
+  // What the store held before the saved settings arrived: a field that differs from it by then
+  // was changed by the player (a language picked on Start while the read was slow), and the
+  // player's choice wins over the stored one.
+  const beforeLoad = settingsStore.getState().settings;
   let settingsLoad: Promise<void> | null = null;
   function settingsReady(): Promise<void> {
     settingsLoad ??= settings.load().then(
       (model) => {
-        settingsStore.getState().replace(model);
-        hubStore.setState({ selectedDifficulty: model.difficulty });
+        const current = settingsStore.getState().settings;
+        const changed: Partial<Record<keyof SettingsModel, unknown>> = {};
+        let anyChanged = false;
+        for (const key of Object.keys(current) as (keyof SettingsModel)[]) {
+          if (current[key] === beforeLoad[key]) continue;
+          changed[key] = current[key];
+          anyChanged = true;
+        }
+        const patch = changed as Partial<SettingsModel>;
+        const merged: SettingsModel = { ...model, ...patch };
+        settingsStore.getState().replace(merged);
+        hubStore.setState({ selectedDifficulty: merged.difficulty });
+        if (anyChanged) settings.write(patch);
       },
       (error: unknown) => {
         settingsLoad = null;

@@ -16,7 +16,10 @@
  *
  * Events are dispatched through a kind-to-handler table, never a branch on `kind` (NS-1).
  * `DamageDealt` arrives many times a tick, so its path only adds to numbers. The snapshot is
- * rebuilt at most once per {@link RunTally.snapshot} call, and only after a change.
+ * rebuilt at most once per {@link RunTally.snapshot} call, and only after a change; its arrays
+ * are rebuilt only when their own events arrive (the H13 statuses on `StatusApplied` and
+ * `StatusExpired`, the build on `UpgradeApplied` and `AbilityEvolved`), so a snapshot taken
+ * after damage alone shares them with the one before.
  * UI-only state: reset at each run (`Run` mount), reads nothing from `sim`.
  */
 
@@ -104,10 +107,25 @@ interface TallyState {
   runSeed: number | null;
   statusCounts: Record<StatusKind, number>;
   dirty: boolean;
+  /** The build arrays changed since the last snapshot. */
+  buildDirty: boolean;
+  /** The status counts changed since the last snapshot. */
+  statusesDirty: boolean;
 }
 
 function zeroStatuses(): Record<StatusKind, number> {
   return { Burn: 0, Slow: 0, Shock: 0, Poison: 0, Freeze: 0, Vulnerability: 0 };
+}
+
+/** The live statuses in `R-8.3` order; built only when a status event arrived. */
+function liveStatuses(counts: Readonly<Record<StatusKind, number>>): readonly StatusCount[] {
+  const out: StatusCount[] = [];
+  for (let i = 0; i < STATUS_ORDER.length; i++) {
+    const kind = STATUS_ORDER[i]!;
+    const stacks = counts[kind];
+    if (stacks > 0) out.push({ kind, stacks });
+  }
+  return out;
 }
 
 type Handlers = { readonly [K in EventKind]?: (state: TallyState, event: GameEvent<K>) => void };
@@ -120,9 +138,11 @@ const HANDLERS: Handlers = {
       category: event.category,
       newLevel: event.newLevel,
     });
+    state.buildDirty = true;
   },
   AbilityEvolved(state, event) {
     state.evolutions.push({ abilityDefId: event.abilityDefId, outputId: event.outputId });
+    state.buildDirty = true;
   },
   EntityDied(state, event) {
     if (event.handle !== state.playerHandle) state.kills += 1;
@@ -132,12 +152,15 @@ const HANDLERS: Handlers = {
     else state.damageDealt += event.amount;
   },
   StatusApplied(state, event) {
-    if (event.targetHandle === state.playerHandle) state.statusCounts[event.statusKind] += 1;
+    if (event.targetHandle !== state.playerHandle) return;
+    state.statusCounts[event.statusKind] += 1;
+    state.statusesDirty = true;
   },
   StatusExpired(state, event) {
     if (event.targetHandle !== state.playerHandle) return;
     const left = state.statusCounts[event.statusKind] - 1;
     state.statusCounts[event.statusKind] = left > 0 ? left : 0;
+    state.statusesDirty = true;
   },
   RunEnded(state) {
     state.frozen = true;
@@ -157,6 +180,8 @@ export function createRunTally(playerHandle: EntityHandle = -1 as EntityHandle):
     runSeed: null,
     statusCounts: zeroStatuses(),
     dirty: false,
+    buildDirty: false,
+    statusesDirty: false,
   };
   let cached: RunTallySnapshot = EMPTY_RUN_TALLY;
   return {
@@ -170,17 +195,19 @@ export function createRunTally(playerHandle: EntityHandle = -1 as EntityHandle):
     snapshot() {
       if (!state.dirty) return cached;
       state.dirty = false;
+      const picks = state.buildDirty ? state.picks.slice() : cached.picks;
+      const evolutions = state.buildDirty ? state.evolutions.slice() : cached.evolutions;
+      const statuses = state.statusesDirty ? liveStatuses(state.statusCounts) : cached.statuses;
+      state.buildDirty = false;
+      state.statusesDirty = false;
       cached = {
-        picks: state.picks.slice(),
-        evolutions: state.evolutions.slice(),
+        picks,
+        evolutions,
         kills: state.kills,
         damageDealt: state.damageDealt,
         damageTaken: state.damageTaken,
         frozen: state.frozen,
-        statuses: STATUS_ORDER.filter((kind) => state.statusCounts[kind] > 0).map((kind) => ({
-          kind,
-          stacks: state.statusCounts[kind],
-        })),
+        statuses,
         runSeed: state.runSeed,
       };
       return cached;
@@ -196,6 +223,8 @@ export function createRunTally(playerHandle: EntityHandle = -1 as EntityHandle):
       state.frozen = false;
       state.statusCounts = zeroStatuses();
       state.dirty = true;
+      state.buildDirty = true;
+      state.statusesDirty = true;
       cached = EMPTY_RUN_TALLY;
     },
   };

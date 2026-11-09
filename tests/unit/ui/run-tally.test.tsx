@@ -169,6 +169,34 @@ describe("run tally: H13 status counts (08 §6.2 note, R-8.3)", () => {
     expect(t.snapshot().statuses).toEqual([{ kind: "Burn", stacks: 1 }]);
   });
 
+  it("damage between snapshots keeps the statuses and build arrays; a status event rebuilds only the statuses", () => {
+    const t = createRunTally(PLAYER);
+    t.ingest(applied(PLAYER, "Burn"));
+    const first = t.snapshot();
+    const seen = new Set<unknown>([first.statuses]);
+    for (let frame = 0; frame < 60; frame += 1) {
+      t.ingest({
+        kind: "DamageDealt",
+        tick: frame,
+        sourceHandle: PLAYER,
+        targetHandle: ENEMY,
+        amount: 1,
+        overkill: 0,
+        element: "Fire",
+        wasCrit: false,
+        abilityId: null,
+      } as unknown as GameEvent<"DamageDealt">);
+      const snap = t.snapshot();
+      seen.add(snap.statuses);
+      expect(snap.picks).toBe(first.picks);
+    }
+    expect(seen.size).toBe(1);
+    t.ingest(expired(PLAYER, "Burn"));
+    const after = t.snapshot();
+    expect(after.statuses).not.toBe(first.statuses);
+    expect(after.picks).toBe(first.picks);
+  });
+
   it("reset clears the statuses", () => {
     const t = createRunTally(PLAYER);
     t.ingest(applied(PLAYER, "Slow"));

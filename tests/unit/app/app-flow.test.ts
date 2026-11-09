@@ -13,7 +13,11 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { SETTINGS_FIRST_PAINT_WAIT_MS, settleWithin } from "@/app/shell/app-shell";
+import {
+  paintAfterSettings,
+  SETTINGS_FIRST_PAINT_WAIT_MS,
+  settleWithin,
+} from "@/app/shell/app-shell";
 import { START_STRINGS, StartScreen } from "@/ui/start";
 import {
   createAppController,
@@ -73,6 +77,8 @@ function createFakeSave(
     essence?: number;
     settings?: Partial<SettingsDoc>;
     failSettings?: boolean;
+    /** Holds the settings read until this resolves. */
+    settingsGate?: Promise<void>;
   } = {},
 ): FakeSave {
   const profile = defaultProfile();
@@ -99,10 +105,10 @@ function createFakeSave(
     loadSettings: () =>
       options.failSettings === true
         ? Promise.reject(new Error("settings store unavailable"))
-        : Promise.resolve({
+        : (options.settingsGate ?? Promise.resolve()).then(() => ({
             doc: { ...defaultSettings(), ...options.settings },
-            load: { class: "loaded", notice: null, writeBack: false },
-          }),
+            load: { class: "loaded" as const, notice: null, writeBack: false },
+          })),
     saveSettings: () => Promise.resolve(),
     flushSettings: () => Promise.resolve(),
     getCharacter: () =>
@@ -318,12 +324,18 @@ describe("the full flow: Start → Boot → Camp → Run → Results → Camp", 
     await flush();
     expect(h.save.rankWrites).toHaveLength(1);
 
-    // Keep progress? settles the run once and reports it kept.
+    // Keep progress? settles the run once and reports it kept, with the balance it committed
+    // (`08` §8.4 step 3, §2.5.5).
     lifecycle.bridge.keepProgress();
     await flush();
     expect(h.save.settles).toHaveLength(1);
     expect(h.save.settles[0]!.runSeed).toBe(SEEDS[0]);
-    expect(lifecycle.persistence()).toEqual({ guest: true, saving: false, kept: true });
+    expect(lifecycle.persistence()).toEqual({
+      guest: true,
+      saving: false,
+      kept: true,
+      balance: 50 + FAKE_BANKED,
+    });
 
     // Camp: the run is disposed and the hub shows the profile as the run left it.
     lifecycle.bridge.quitToMenu();
@@ -550,6 +562,67 @@ describe("settings before Start (UI v2 F9, 08 §11.1)", () => {
     expect(h.controller.hubStore.getState().selectedDifficulty).toBe("Hard");
     expect(h.controller.hubStore.getState().screen).toBe("start");
     expect(save.peekProfile()).toBeNull();
+  });
+
+  it("the run's setup carries exactly the creature, mode and difficulty, never a UI setting", async () => {
+    const save = createFakeSave({ settings: { locale: "zh-Hant-TW", highContrastHud: true } });
+    const h = createHarness({ save });
+    await h.walkToModeSelect("emberling", "classic");
+    h.begin();
+    const setup = h.controller.activeRun()!.setup();
+    expect(setup).not.toBeNull();
+    expect(Object.keys(setup!).sort()).toEqual(["creatureId", "difficulty", "mode"]);
+  });
+
+  it("a slow read keeps a language the player picked before it arrived, and takes the rest from the save", async () => {
+    let open!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      open = resolve;
+    });
+    const save = createFakeSave({
+      settings: { locale: "en-US", difficulty: "hard" },
+      settingsGate: gate,
+    });
+    const h = createHarness({ save });
+    // The player picks a language on Start, as the language menu does, before the read lands.
+    h.controller.settingsStore.getState().update({ locale: "zh-Hant-TW" });
+    h.controller.port.writeSettings({ locale: "zh-Hant-TW" });
+    open();
+    await h.controller.settingsReady();
+    expect(h.controller.settingsStore.getState().settings.locale).toBe("zh-Hant-TW");
+    expect(h.controller.settings.read().locale).toBe("zh-Hant-TW");
+    expect(h.controller.settingsStore.getState().settings.difficulty).toBe("Hard");
+    expect(h.controller.hubStore.getState().selectedDifficulty).toBe("Hard");
+  });
+
+  it("mountApp's first paint waits for the settings read, and never paints after dispose", async () => {
+    let open!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      open = resolve;
+    });
+    const h = createHarness({
+      save: createFakeSave({ settings: { locale: "zh-Hant-TW" }, settingsGate: gate }),
+    });
+    const localeAtPaint: string[] = [];
+    const painted = paintAfterSettings(
+      h.controller,
+      () => localeAtPaint.push(h.controller.settingsStore.getState().settings.locale),
+      () => true,
+    );
+    await flush();
+    expect(localeAtPaint, "nothing paints while the read is pending").toEqual([]);
+    open();
+    await painted;
+    expect(localeAtPaint).toEqual(["zh-Hant-TW"]);
+
+    const gone = createHarness();
+    let late = 0;
+    await paintAfterSettings(
+      gone.controller,
+      () => (late += 1),
+      () => false,
+    );
+    expect(late, "a disposed app never paints").toBe(0);
   });
 
   it("a failing settings read still lets the first paint go ahead, and Start renders in en-US", async () => {

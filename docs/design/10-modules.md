@@ -128,9 +128,15 @@ src/
   ui/          L5
     debug/            dev overlay and its view-model (no React)
     store/ hud/ overlays/ root/
-                      Zustand view-model store, in-run HUD, level-up and results overlays, mount
-    hub/              (P2) MainMenu, CharacterSelect, ModeRegionSelect; (P3) lab/, collection/, statistics/
-                      screens, one subfolder each, view-models pure over (read model, content)
+                      Zustand view-model store, in-run HUD, level-up, pause and results overlays, mount
+      root/kit/       (UI v2) the component kit: window/button/tag styles (WINDOW_CSS), Notice, Toast,
+                      Confirm, Tooltip, LaterShelf, LocaleMenu, the i18n catalogs and Intl formatters,
+                      monogram; imported as `../root/kit` (see the note below)
+    start/            Start (N-1) with Boot drawn inside its window
+    shell/            the hub shell: routes Start, Boot and the hub tabs; the top bar; the hub keys
+    hub/              Camp (camp.tsx, creature-details.tsx), the settings tab; lab/, collection/,
+                      statistics/ tabs, one subfolder each, view-models pure over (read model, content)
+    settings/         the settings panel shared by the hub tab and the pause overlay
     (planned) sim-bridge/ (the projection push lives in app/run today, below)
   app/         L6
     main.tsx          Vite entry: mounts the game; dev labs behind import.meta.env.DEV
@@ -161,6 +167,8 @@ Tests live outside `src/` except co-located unit tests; layout is `14-testing.md
 | `content/meta`, `ui/hub/{lab,collection,statistics}`, `sim/progression/{meta-stats,unlock-eval}`, `app/hub` purchase port (`DECISIONS.md` D-302, D-305) | L1, L5, L2, L6 | P3 (`15` §12) |
 
 `ui/sim-bridge` is the one L5 module allowed a type-only import of `sim/index.ts` (IR-5a). The dependency-cruiser and ESLint rules for it already exist and are inert until the directory exists.
+
+`ui/root/kit` is a module of its own inside `ui/root`, with its own barrel. Every `ui/**` sibling imports it through that barrel as `../root/kit` (or `../../root/kit`), never through `ui/root`'s barrel: `ui/root` mounts the HUD, the overlays, the settings panel and the store, so a module under them that imported `../root` would close an import cycle (rejected by dependency-cruiser's `no-circular`). The kit itself imports nothing from `ui/**` outside it.
 
 ---
 

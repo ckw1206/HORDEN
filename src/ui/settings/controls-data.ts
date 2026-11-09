@@ -34,6 +34,12 @@ export const CONTROLS_CATALOG = defineCatalog(
     card: "Level-up card 1 / 2 / 3",
     cardFocus: "Level-up focus",
     levelUpActions: "Level-up reroll / banish / skip",
+    keysMouseMove: "Mouse move",
+    keysSpace: "Space",
+    keysLeftShift: "Left Shift",
+    keysPause: "Esc (or P)",
+    keysConfirm: "Enter / click",
+    keysCardFocus: "Tab, Shift+Tab, Left, Right",
   },
   {
     heading: "操作",
@@ -51,25 +57,39 @@ export const CONTROLS_CATALOG = defineCatalog(
     card: "升級卡片 1 / 2 / 3",
     cardFocus: "升級卡片焦點",
     levelUpActions: "升級：重抽／放逐／略過",
+    keysMouseMove: "移動滑鼠",
+    keysSpace: "空白鍵",
+    keysLeftShift: "左 Shift",
+    keysPause: "Esc（或 P）",
+    keysConfirm: "Enter／點擊",
+    keysCardFocus: "Tab、Shift+Tab、←、→",
   },
 );
 
 export type ControlsStrings = Strings<keyof (typeof CONTROLS_CATALOG)["en-US"]>;
 
-/** `08` §10.2 default key map, in table order: binding id, catalog key, keys. */
-const BINDINGS: readonly (readonly [string, keyof ControlsStrings, string])[] = [
-  ["move", "move", "W A S D"],
-  ["look", "look", "Mouse move"],
-  ["jump", "jump", "Space"],
-  ["dash", "dash", "Left Shift"],
-  ["ultimate", "ultimate", "R"],
-  ["lock-on", "lockOn", "Q"],
-  ["pause", "pause", "Esc (or P)"],
-  ["confirm", "confirm", "Enter / click"],
-  ["back", "back", "Esc"],
-  ["card", "card", "1 2 3"],
-  ["card-focus", "cardFocus", "Tab, Shift+Tab, Left, Right"],
-  ["level-up-actions", "levelUpActions", "R / B / S"],
+/**
+ * `08` §10.2 default key map, in table order: binding id, catalog key of the action, and the
+ * keys, either as a catalog key (a key named in words) or as `{ literal }` (key letters and
+ * names that read the same in every locale).
+ */
+const BINDINGS: readonly (readonly [
+  string,
+  keyof ControlsStrings,
+  keyof ControlsStrings | { readonly literal: string },
+])[] = [
+  ["move", "move", { literal: "W A S D" }],
+  ["look", "look", "keysMouseMove"],
+  ["jump", "jump", "keysSpace"],
+  ["dash", "dash", "keysLeftShift"],
+  ["ultimate", "ultimate", { literal: "R" }],
+  ["lock-on", "lockOn", { literal: "Q" }],
+  ["pause", "pause", "keysPause"],
+  ["confirm", "confirm", "keysConfirm"],
+  ["back", "back", { literal: "Esc" }],
+  ["card", "card", { literal: "1 2 3" }],
+  ["card-focus", "cardFocus", "keysCardFocus"],
+  ["level-up-actions", "levelUpActions", { literal: "R / B / S" }],
 ];
 
 /** The Controls copy in `locale`; a missing key falls back to English. */
@@ -77,10 +97,14 @@ export function controlsStrings(locale: Locale): ControlsStrings {
   return resolveStrings(CONTROLS_CATALOG, locale);
 }
 
-/** The bindings with their action named in `locale`. */
+/** The bindings with their action and their worded keys in `locale`. */
 export function controlBindings(locale: Locale): readonly ControlBinding[] {
   const strings = controlsStrings(locale);
-  return BINDINGS.map(([id, key, keys]) => ({ id, action: strings[key], keys }));
+  return BINDINGS.map(([id, key, keys]) => ({
+    id,
+    action: strings[key],
+    keys: typeof keys === "string" ? strings[keys] : keys.literal,
+  }));
 }
 
 /** The English bindings and copy. */

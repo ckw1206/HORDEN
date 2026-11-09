@@ -104,6 +104,8 @@ interface RunState {
   result: RunResult | null;
   rankStarted: boolean;
   keep: "idle" | "saving" | "kept";
+  /** The profile balance the conversion committed (`08` §8.4 step 3); unknown until then. */
+  balance: number | undefined;
 }
 
 /** What `start` fixed for this route: the setup the driver rebuilds from on every Retry. */
@@ -128,7 +130,8 @@ export function createRunLifecycle(host: HTMLElement, deps: RunLifecycleDeps): R
     if (
       next.guest === persistence.guest &&
       next.saving === persistence.saving &&
-      next.kept === persistence.kept
+      next.kept === persistence.kept &&
+      next.balance === persistence.balance
     ) {
       return;
     }
@@ -139,7 +142,12 @@ export function createRunLifecycle(host: HTMLElement, deps: RunLifecycleDeps): R
   /** Publish `state` only while it is still the live run: a Retry has moved on otherwise. */
   function publish(state: RunState): void {
     if (run !== state) return;
-    setPersistence({ guest: true, saving: state.keep === "saving", kept: state.keep === "kept" });
+    setPersistence({
+      guest: true,
+      saving: state.keep === "saving",
+      kept: state.keep === "kept",
+      ...(state.balance === undefined ? {} : { balance: state.balance }),
+    });
   }
 
   function refusedWrite(): boolean {
@@ -184,6 +192,7 @@ export function createRunLifecycle(host: HTMLElement, deps: RunLifecycleDeps): R
       result: null,
       rankStarted: false,
       keep: "idle",
+      balance: undefined,
     };
     setPersistence(GUEST_IDLE);
     return sim;
@@ -196,8 +205,10 @@ export function createRunLifecycle(host: HTMLElement, deps: RunLifecycleDeps): R
     state.keep = "saving";
     publish(state);
     deps.save.settleRun(state.result).then(
-      () => {
+      (committed) => {
         state.keep = "kept";
+        // A re-delivered conversion commits nothing and reports no balance (`12` §8.1.2).
+        if (!committed.alreadySettled) state.balance = committed.newBalance;
         publish(state);
       },
       () => {

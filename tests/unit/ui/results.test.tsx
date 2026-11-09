@@ -430,13 +430,21 @@ describe("profile path settle chip (08 §8.4)", () => {
     expect(screen().html).not.toContain("Saving…");
   });
 
-  it("shows the committed balance once it arrived, and only on the profile path", () => {
+  it("shows the committed balance once it arrived, on the profile path and after a guest conversion", () => {
     const kept = screen(
       {},
       { persistence: { guest: false, saving: false, kept: true, balance: 1344 } },
     );
     expect(kept.html).toContain("Progress kept · balance ◆ 1,344");
+    const converted = screen(
+      {},
+      { persistence: { guest: true, saving: false, kept: true, balance: 77 } },
+    );
+    expect(converted.html).toContain("results-balance");
+    expect(converted.html).toContain("Progress kept · balance ◆ 77");
     expect(screen().html).not.toContain("results-balance");
+    const savingGuest = screen({}, { persistence: { guest: true, saving: true, kept: false } });
+    expect(savingGuest.html).not.toContain("results-balance");
   });
 });
 

@@ -10,7 +10,7 @@
 import { useMemo, useState, type KeyboardEvent, type ReactElement } from "react";
 import { useStore } from "zustand";
 import type { RunDifficulty, SettingsModel, UiScale } from "@/core/contracts";
-import { LaterShelf, LocaleMenu } from "../root/kit";
+import { formatNumber, LaterShelf, LocaleMenu } from "../root/kit";
 import type { SettingsStore } from "../store/settings-store";
 import { ControlsList } from "./controls-list";
 import { settingsStrings, type SettingsStrings } from "./settings-strings";
@@ -175,7 +175,7 @@ function ControlsRows({ settings, actions, inRun, strings }: RowsProps) {
           onChange={(event) => actions.setCamSensitivity(event.currentTarget.valueAsNumber)}
         />
         <output htmlFor="hz-set-cam-sensitivity" className="hz-slider-value">
-          {settings.camSensitivity.toFixed(1)}
+          {formatNumber(settings.camSensitivity, settings.locale)}
         </output>
       </div>
       <Toggle

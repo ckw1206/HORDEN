@@ -58,6 +58,20 @@ export function settleWithin(promise: Promise<unknown>, ms: number): Promise<voi
   });
 }
 
+/**
+ * The first paint: `paint` runs once the saved settings have settled (or the bound passed), and
+ * only while `alive()` holds, so Start never renders before the saved locale is known.
+ */
+export function paintAfterSettings(
+  controller: { settingsReady(): Promise<void> },
+  paint: () => void,
+  alive: () => boolean,
+): Promise<void> {
+  return settleWithin(controller.settingsReady(), SETTINGS_FIRST_PAINT_WAIT_MS).then(() => {
+    if (alive()) paint();
+  });
+}
+
 /** Mount the app into `root`. */
 export function mountApp(root: HTMLElement, deps: AppShellDeps = browserShellDeps()): AppHandle {
   const notices = mountNotices(root);
@@ -74,18 +88,20 @@ export function mountApp(root: HTMLElement, deps: AppShellDeps = browserShellDep
   root.appendChild(container);
   const hub = createRoot(container);
   let disposed = false;
-  void settleWithin(controller.settingsReady(), SETTINGS_FIRST_PAINT_WAIT_MS).then(() => {
-    if (disposed) return;
-    hub.render(
-      <HubShell
-        store={controller.hubStore}
-        port={controller.port}
-        settingsStore={controller.settingsStore}
-        loadContent={controller.loadContent}
-        onBeginRun={controller.beginRun}
-      />,
-    );
-  });
+  void paintAfterSettings(
+    controller,
+    () =>
+      hub.render(
+        <HubShell
+          store={controller.hubStore}
+          port={controller.port}
+          settingsStore={controller.settingsStore}
+          loadContent={controller.loadContent}
+          onBeginRun={controller.beginRun}
+        />,
+      ),
+    () => !disposed,
+  );
 
   // A durable setting changed just before the page goes away still reaches the save (`12` §8.2).
   const onPageHide = (): void => {

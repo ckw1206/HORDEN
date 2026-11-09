@@ -173,7 +173,9 @@ export function createRunDriver(
     const projectionDue = publishUiProjectionIfDue(run.sim, run.projection);
     const result = resultToHandOver(run);
     const state = store.getState();
-    state.setTally(tally.snapshot());
+    // The tally rides the projection's cadence (`08` §6.3: no HUD element reads a per-frame
+    // source): the 10 Hz heartbeat, every edge (a pause or a level-up opening) and the result.
+    if (projectionDue || result !== null) state.setTally(tally.snapshot());
     if (projectionDue && result !== null) {
       state.setProjectionAndResult(copyProjection(run.projection), result);
     } else if (projectionDue) {
@@ -223,7 +225,13 @@ export function createRunDriver(
       },
     });
     // The sim emits nothing while it is built, so the player exists before the first event.
-    tally.reset(playerHandleOf(sim.world) ?? (-1 as EntityHandle), runSeed);
+    const playerHandle = playerHandleOf(sim.world);
+    // A built sim always has its player; without one the tally cannot split damage or deaths
+    // on the player, so a dev build says so instead of counting silently against handle -1.
+    if (playerHandle === undefined && import.meta.env.DEV) {
+      console.warn("run-driver: the built sim has no player entity; the F2 tally counts no player");
+    }
+    tally.reset(playerHandle ?? (-1 as EntityHandle), runSeed);
     const renderer = deps.createRenderer(host);
     let input: InputService;
     try {

@@ -174,6 +174,12 @@ async function toCamp(r: Rig): Promise<void> {
 
 const IDS = CHARACTER_DEFS.map((def) => def.id);
 
+/** Server rendering reads a store's initial state; point it at the live one for the shell. */
+function liveForServer(store: HubStore): HubStore {
+  store.getInitialState = store.getState;
+  return store;
+}
+
 describe("Start (08 §2.4, §2.5; UI v2 §5.1)", () => {
   it("shows C1 and C2, the two exact account labels on the Later shelf, and the content version", () => {
     const r = rig();
@@ -333,13 +339,14 @@ describe("top bar (08 §4.1, UI v2 §5.2)", () => {
       r.store.getState().setScreen(tab);
       const html = renderToStaticMarkup(
         <HubShell
-          store={r.store}
+          store={liveForServer(r.store)}
           port={r.port}
           settingsStore={createSettingsStore(SETTINGS)}
           loadContent={r.loadContent}
           onBeginRun={r.onBeginRun}
         />,
       );
+      expect(html, tab).toContain(`data-screen="${tab}"`);
       for (const [name, css] of Object.entries(sheets)) {
         const probe = css.trim().slice(0, 120);
         expect(html.split(probe).length - 1, `${name} on ${tab}`).toBe(1);
@@ -465,6 +472,20 @@ describe("hub keys (UI v2 §6, 08 §2.2)", () => {
     expect(handleShellKey("Escape", r.store, ctx)).toBe(false);
     expect(handleShellKey("e", r.store, ctx)).toBe(false);
     expect(r.store.getState().screen).toBe("run");
+  });
+
+  it("while the language menu has focus, Q/E and ←/→ stay with it; Esc still leaves a tab", async () => {
+    const r = rig();
+    await toCamp(r);
+    const menu = { ...ctx, inMenu: true };
+    for (const key of ["q", "e", "ArrowLeft", "ArrowRight"]) {
+      expect(handleShellKey(key, r.store, menu), key).toBe(false);
+    }
+    expect(r.store.getState().screen).toBe("camp");
+    expect(r.store.getState().selectedCreatureId).toBe("emberling");
+    r.store.getState().setScreen("settings");
+    expect(handleShellKey("Escape", r.store, menu)).toBe(true);
+    expect(r.store.getState().screen).toBe("camp");
   });
 
   it("←/→ switch Camp's creature, wrapping, except inside a field or on another tab", async () => {
@@ -620,6 +641,32 @@ describe("module boundary (IR-5)", () => {
 });
 
 describe("hub copy in a locale (UI v2 F9)", () => {
+  it("the Laboratory and Statistics tabs follow the settings locale", async () => {
+    const r = rig();
+    await toCamp(r);
+    const zhStore = createSettingsStore({ ...SETTINGS, locale: "zh-Hant-TW" });
+    const render = (): string =>
+      renderToStaticMarkup(
+        <HubShell
+          store={liveForServer(r.store)}
+          port={r.port}
+          settingsStore={zhStore}
+          loadContent={r.loadContent}
+          onBeginRun={r.onBeginRun}
+        />,
+      );
+    r.store.getState().setScreen("laboratory");
+    const lab = render();
+    expect(lab).toContain("升級實驗室");
+    expect(lab).not.toContain("Upgrade Laboratory");
+    r.store.getState().setScreen("statistics");
+    const stats = render();
+    expect(stats).toMatch(
+      /data-testid="statistics-screen"[^>]*lang="zh-Hant-TW"|lang="zh-Hant-TW"[^>]*data-testid="statistics-screen"/,
+    );
+    expect(stats).toContain(">統計<");
+  });
+
   it("drafts every hub string in zh-Hant-TW and renders Camp and the top bar in it", async () => {
     expect(missingKeys(HUB_CATALOG, "zh-Hant-TW")).toEqual([]);
     const r = rig();

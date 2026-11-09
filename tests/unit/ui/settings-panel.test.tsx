@@ -12,6 +12,7 @@ import { LocaleMenu, missingKeys } from "@/ui/root/kit";
 import {
   CAM_SENSITIVITY_RANGE,
   CONTROLS_CATALOG,
+  controlBindings,
   createSettingsActions,
   LATER_ROWS,
   SETTINGS_CATALOG,
@@ -364,5 +365,18 @@ describe("keyboard focus order (08 §10, §12)", () => {
         expect(labelFor.has(el.props["id"]), id).toBe(true);
       }
     }
+  });
+});
+
+describe("Controls key names in a locale (UI v2 F9)", () => {
+  it("names worded keys from the catalog, keeps key letters as they are, and leaves English unchanged", () => {
+    const zh = Object.fromEntries(controlBindings("zh-Hant-TW").map((b) => [b.id, b.keys]));
+    const en = Object.fromEntries(controlBindings("en-US").map((b) => [b.id, b.keys]));
+    expect(zh["jump"]).toBe("空白鍵");
+    expect(zh["dash"]).toBe("左 Shift");
+    expect(zh["move"]).toBe("W A S D");
+    expect(en["jump"]).toBe("Space");
+    expect(en["pause"]).toBe("Esc (or P)");
+    expect(missingKeys(CONTROLS_CATALOG, "zh-Hant-TW")).toEqual([]);
   });
 });
