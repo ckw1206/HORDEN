@@ -461,7 +461,7 @@ co-op a transport problem later rather than an economy redesign.
 
 ---
 
-## 10. Finding G — Run summary & "a failed run still feels worthwhile" (pack 01 P1: confirmed)
+## 10. Finding G — Run summary & "Does a failed run still feel worthwhile?" (pack 04 playtest question; run summary is pack 01 P1: confirmed)
 
 **Fact 10.1 — The end-of-run screen is a shipped headline feature, not a debug dump.**
 Ravenswatch 1.0 lists "Detailed end-screen results" among its 1.0 feature set [P][S16].

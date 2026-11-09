@@ -324,7 +324,7 @@ Mapped onto pack-08's proposal (1 biome; 8–12 room templates; 4–6 normal arc
 2. **Typical run length?** Lean: 12–20 min solo MVP; ≤40 min at full game (Hades band [3P S2]); Ravenswatch player data says past ~60 min complaints start [S S16]. Closure: measure actual session lengths in beta, compare to the complaint band, adjust zone count (not room padding) first.
 3. **Extraction allowed before the boss?** Lean: not in MVP; data model ready (two-bank split + partial-payout rule hooks). Closure: 2-week spike with bail-vs-push rate instrumentation; ship only if bail-rate stays in a designed band (target TBD with the coordinator).
 4. **Map screen vs in-world route choice?** Lean: in-world door telegraphs are the decision surface; optional read-only map later. Closure: usability pass on the MVP slice — if players can state their last route *choice* and *why*, the door pattern works without any map screen.
-5. **How much authored vs procedural?** Lean: 100% authored room content; procedural = assembly order + spawn selection + reward assignment (the Hades/Dead Cells line). Closure: pack-08's own success criterion — playtesters must describe sequences as "authored-feeling"; if they call it "random soup", widen concept-graph constraints before adding content.
+5. **How much authored vs procedural?** Lean: 100% authored room content; procedural = assembly order + spawn selection + reward assignment (the Hades/Dead Cells line). Closure: pack-08's own success criterion, "Procedural room sequences feel authored rather than arbitrary." — playtesters must describe sequences as authored-feeling; if they call it "random soup", widen concept-graph constraints before adding content.
 
 ---
 

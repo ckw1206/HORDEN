@@ -346,7 +346,7 @@ T-def. Resource: **lean cooldown-primary**, closes at T4 (02 §4 G). Active coun
 MVP (bottom of pack-08 range; 02 §7's "no >6 buttons" gate). All four have dated tests in 02
 §8.2 — the owner picks after data, not before.
 
-### D4 — Crowd-control amount + hard-CC seconds cap **N** (pack 09 §2 has the "how much CC"
+### D4 — Crowd-control amount + hard-CC seconds cap **N** (pack 09 §2 has the "How much crowd control is acceptable?"
 row; the cap itself is a **rulebook gap**) — OPEN
 CC stacking is the program's only negatively-evidenced failure mode (02 §4 J, [3P] anecdote);
 the hard-cap value **N has no home** — 02 §10 item 5: "**Rulebook gap (§1): N needs a rule ID
