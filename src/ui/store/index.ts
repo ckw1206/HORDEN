@@ -16,8 +16,11 @@ export {
   selectResult,
   selectResultsOpen,
   selectRoundIndex,
+  selectTally,
   selectWaveIndex,
 } from "./selectors";
+export { createRunTally, EMPTY_RUN_TALLY } from "./run-tally";
+export type { BuildEvolution, BuildPick, RunTally, RunTallySnapshot } from "./run-tally";
 export { eventBannerVisible, PRES_EVENT_BANNER_S } from "./event-banner";
 export type { HudFields } from "./selectors";
 export { RunUiProvider, useRunUiBridge, useRunUiSelector } from "./run-ui-context";

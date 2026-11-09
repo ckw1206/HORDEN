@@ -9,6 +9,7 @@
 import type { RunResultSummary, UiProjection } from "@/core/contracts";
 import { eventBannerVisible } from "./event-banner";
 import type { RunUiState } from "./run-ui-store";
+import type { RunTallySnapshot } from "./run-tally";
 
 type Choice = NonNullable<UiProjection["choice"]>;
 
@@ -124,4 +125,9 @@ export function selectPortal(state: RunUiState): NonNullable<UiProjection["porta
 /** The dash pip's source (H14), or `null` before the first projection. */
 export function selectDash(state: RunUiState): UiProjection["dash"] | null {
   return state.projection?.dash ?? null;
+}
+
+/** The F2 build and run-stat figures (`08` §8.1); frozen at `RunEnded` for the F5 recap. */
+export function selectTally(state: RunUiState): RunTallySnapshot {
+  return state.tally;
 }

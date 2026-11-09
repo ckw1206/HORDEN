@@ -16,6 +16,11 @@ import {
   PauseMenuView,
   type PauseStep,
 } from "@/ui/overlays";
+import { buildPauseView, seedShortId, type PauseView } from "@/ui/overlays/pause";
+import { createRunTally } from "@/ui/store";
+import type { UpgradeCopyResolver } from "@/ui/overlays";
+import type { GameEvent } from "@/core/events";
+import type { EntityHandle, UpgradeDefId } from "@/core/ids";
 import { RunUiProvider, createRunUiStore } from "@/ui/store";
 import { ConnectedPause } from "@/ui/overlays/pause";
 import { createSettingsStore } from "@/ui/store/settings-store";
@@ -30,7 +35,11 @@ const SETTINGS: SettingsModel = {
   difficulty: "Hard",
 };
 
-const VIEW = { regionName: "Meadow", timer: "01:15" };
+const VIEW: PauseView = {
+  ...buildPauseView(null),
+  regionName: "Meadow",
+  timer: "01:15",
+};
 
 function menu(step: PauseStep, bridge = fakeBridge(), withSettings = true) {
   const steps: PauseStep[] = [];
@@ -111,19 +120,123 @@ describe("pause menu: Exit run needs the confirm (08 §8.1, R-1.11(c))", () => {
   });
 });
 
-describe("pause menu: disabled panels (08 §2.4, D-94)", () => {
-  it("renders the two exact labels with no handler bound", () => {
-    const { tree } = menu("menu");
-    const [build] = byTestId(tree, "pause-build-inspector");
-    const [stats] = byTestId(tree, "pause-run-statistics");
-    expect(build?.props["children"]).toBe("Current build — not in this phase");
-    expect(stats?.props["children"]).toBe("Run statistics — not in this phase");
-    for (const el of [build, stats]) {
-      expect(el?.props["aria-disabled"]).toBe("true");
-      expect(el?.props["onClick"]).toBeUndefined();
-      expect(el?.props["onKeyDown"]).toBeUndefined();
-      expect(el?.props["tabIndex"]).toBeUndefined();
+describe("pause menu: F2 build inspector and run so far (08 §8.1, UI v2 §5.6)", () => {
+  const PLAYER = 1 as EntityHandle;
+  const ENEMY = 2 as EntityHandle;
+  const pick = (id: string, category: "Attribute" | "Passive" | "NewAbility", newLevel = 1) =>
+    ({
+      kind: "UpgradeApplied",
+      tick: 1,
+      upgradeDefId: id as UpgradeDefId,
+      category,
+      newLevel,
+    }) satisfies GameEvent<"UpgradeApplied">;
+
+  function fedTally() {
+    const t = createRunTally();
+    t.reset(PLAYER, 0x1234a3f2);
+    t.ingest(pick("up_new_flame_nova", "NewAbility"));
+    t.ingest(pick("tempered", "Attribute"));
+    t.ingest(pick("light", "Passive"));
+    t.ingest(pick("tempered", "Attribute", 2));
+    for (const amount of [9000, 9200]) {
+      t.ingest({
+        kind: "DamageDealt",
+        tick: 1,
+        sourceHandle: PLAYER,
+        targetHandle: ENEMY,
+        amount,
+        overkill: 0,
+        element: "Physical" as GameEvent<"DamageDealt">["element"],
+        wasCrit: false,
+        abilityId: "cinder_bolt" as GameEvent<"DamageDealt">["abilityId"],
+      });
     }
+    t.ingest({ kind: "EntityDied", tick: 1, handle: ENEMY, sourceHandle: PLAYER });
+    return t.snapshot();
+  }
+
+  const names: UpgradeCopyResolver = (id) => {
+    const name = ({ tempered: "Tempered Force", light: "Light Step" } as Record<string, string>)[
+      id
+    ];
+    return name === undefined
+      ? undefined
+      : { name, description: "", category: "Attribute", ability: null, replaces: [] };
+  };
+
+  it("lists actives with level and next step, and attributes/passives in pick order", () => {
+    const p = projection({
+      phase: "PAUSED",
+      activeAbilities: [
+        { slotIndex: 0, abilityId: "cinder_bolt", level: 3, cooldownLeft: 0, cooldownMax: 1 },
+        { slotIndex: 1, abilityId: "cinder_bolt_x", level: 1, cooldownLeft: 0, cooldownMax: 1 },
+      ],
+    });
+    const view = buildPauseView(p, fedTally(), names);
+    expect(view.activeCount).toBe("Active · 2 / 4");
+    expect(view.actives[0]).toMatchObject({ name: "Cinder Bolt", level: 3, next: "Next Lv 4" });
+    expect(view.actives[0]?.nextText).toBe("Fires one extra bolt.");
+    expect(view.actives[1]?.name).toBe("cinder_bolt_x");
+    expect(view.picks.map((c) => c.label)).toEqual(["Tempered Force ×2", "Light Step"]);
+  });
+
+  it("a maxed evolution ingredient reads Evolves →", () => {
+    const p = projection({
+      activeAbilities: [
+        { slotIndex: 0, abilityId: "cinder_bolt", level: 5, cooldownLeft: 0, cooldownMax: 1 },
+      ],
+    });
+    expect(buildPauseView(p).actives[0]?.next).toBe("Evolves →");
+  });
+
+  it("run so far shows kills, compact damage, taken and the projection's wave", () => {
+    const view = buildPauseView(projection({ waveIndex: 3 }), fedTally(), names);
+    expect(Object.fromEntries(view.stats.map((s) => [s.id, s.value]))).toEqual({
+      kills: "1",
+      dealt: "18.2K",
+      taken: "0",
+      wave: "3",
+    });
+    expect(buildPauseView(projection()).stats.find((s) => s.id === "wave")?.value).toBe("—");
+  });
+
+  it("the header carries the seed short-id once the run owner supplied it", () => {
+    expect(seedShortId(0x1234a3f2)).toBe("#A3F2");
+    expect(seedShortId(0xf)).toBe("#000F");
+    expect(buildPauseView(projection(), fedTally()).seed).toBe("#A3F2");
+    expect(buildPauseView(projection()).seed).toBeNull();
+  });
+
+  it("renders both tabs; the Build tab by default, Run so far on request; no 'not in this phase' rows", () => {
+    const view = buildPauseView(projection({ waveIndex: 2 }), fedTally(), names);
+    const actions = createPauseActions(fakeBridge(), () => undefined);
+    const build = plain(
+      renderToString(<PauseMenuView view={view} step="menu" actions={actions} />),
+    );
+    expect(build).toContain("pause-tab-build");
+    expect(build).toContain("pause-tab-run");
+    expect(build).toContain("Tempered Force ×2");
+    expect(build).not.toContain("not in this phase");
+    const run = plain(
+      renderToString(<PauseMenuView view={view} step="menu" actions={actions} tab="run" />),
+    );
+    expect(run).toContain("18.2K");
+    expect(run).not.toContain("Tempered Force");
+  });
+
+  it("the tabs switch on focus, so Tab moves between Build and Run so far (UI v2 §6)", () => {
+    const seen: string[] = [];
+    const actions = createPauseActions(fakeBridge(), () => undefined);
+    const tree = PauseMenuView({
+      view: VIEW,
+      step: "menu",
+      actions,
+      onTab: (t) => seen.push(t),
+    });
+    const [runTab] = byTestId(tree, "pause-tab-run");
+    (runTab?.props["onFocus"] as () => void)();
+    expect(seen).toEqual(["run"]);
   });
 });
 

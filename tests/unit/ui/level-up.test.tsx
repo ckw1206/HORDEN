@@ -81,7 +81,7 @@ describe("cards (08 §7.1, §7.2)", () => {
     expect(html).toContain("Copy for Thick Hide");
     expect(html).toContain("Attribute");
     for (const word of ["Common", "Rare", "Legendary"]) expect(html).toContain(word);
-    for (const glyph of ["●", "◆", "★"]) expect(html).toContain(glyph);
+    for (const glyph of ["◇", "◆", "★"]) expect(html).toContain(glyph);
   });
 
   it("a candidate with no record shows its id, visibly", () => {
@@ -99,36 +99,112 @@ describe("cards (08 §7.1, §7.2)", () => {
     expect(def).toBeDefined();
     if (def === undefined) return;
     const copy = contentUpgradeCopy(def.id);
-    expect(copy).toEqual({ name: def.name, description: def.description, category: def.category });
+    expect(copy).toMatchObject({
+      name: def.name,
+      description: def.description,
+      category: def.category,
+    });
     expect(contentUpgradeCopy(uid("no_such_upgrade"))).toBeUndefined();
   });
 });
 
+/** The rendered `<button>` carrying `testId`, open tag through its label. */
+const button = (html: string, testId: string): string =>
+  new RegExp(`<button[^>]*data-testid="${testId}"[^>]*>.*?</button>`).exec(html)?.[0] ?? "";
+
 describe("controls at count 0 versus above 0 (R-9.10, 08 §7.3; AGENTS.md §5)", () => {
-  it("renders no reroll or banish control when both budgets are 0", () => {
+  it("renders reroll and banish disabled with their No … labels when both budgets are 0", () => {
     const html = rootHtml(levelUpProjection({ rerolls: 0, banishes: 0 }));
-    expect(html).not.toContain("level-up-reroll");
-    expect(html).not.toContain("level-up-banish");
-    expect(html).not.toMatch(/disabled/);
+    const reroll = button(html, "level-up-reroll");
+    const banish = button(html, "level-up-banish");
+    expect(reroll).toMatch(/disabled/);
+    expect(reroll).toContain("No rerolls");
+    expect(banish).toMatch(/disabled/);
+    expect(banish).toContain("No banishes");
   });
 
-  it("renders reroll only when rerolls > 0, showing the count", () => {
+  it("enables reroll when rerolls > 0, showing the count; banish stays disabled", () => {
     const html = rootHtml(levelUpProjection({ rerolls: 2, banishes: 0 }));
-    expect(html).toContain("level-up-reroll");
-    expect(html).toContain("Reroll (2)");
-    expect(html).not.toContain("level-up-banish");
+    expect(button(html, "level-up-reroll")).not.toMatch(/disabled/);
+    expect(button(html, "level-up-reroll")).toContain("Reroll (2)");
+    expect(button(html, "level-up-banish")).toMatch(/disabled/);
   });
 
-  it("renders banish only when banishes > 0, showing the count", () => {
+  it("enables banish when banishes > 0, showing the count; reroll stays disabled", () => {
     const html = rootHtml(levelUpProjection({ rerolls: 0, banishes: 1 }));
-    expect(html).toContain("level-up-banish");
-    expect(html).toContain("(1)");
-    expect(html).not.toContain("level-up-reroll");
+    expect(button(html, "level-up-banish")).not.toMatch(/disabled/);
+    expect(button(html, "level-up-banish")).toContain("(1)");
+    expect(button(html, "level-up-reroll")).toContain("No rerolls");
   });
 
-  it("always renders skip: it has no budget (R-9.10)", () => {
-    expect(rootHtml(levelUpProjection())).toContain("level-up-skip");
-    expect(rootHtml(levelUpProjection({ rerolls: 3, banishes: 3 }))).toContain("level-up-skip");
+  it("always renders skip enabled: it has no budget (R-9.10)", () => {
+    for (const p of [levelUpProjection(), levelUpProjection({ rerolls: 3, banishes: 3 })]) {
+      const skip = button(rootHtml(p), "level-up-skip");
+      expect(skip).not.toBe("");
+      expect(skip).not.toMatch(/disabled/);
+    }
+  });
+
+  it("has no close control and Esc stays inert (08 §7.4)", () => {
+    const html = rootHtml(levelUpProjection());
+    expect(html).not.toMatch(/aria-label="Close"|level-up-close/);
+  });
+});
+
+describe("F3 compare row and level line (08 §7.1, UI v2 C10)", () => {
+  const real = (id: string, rarity: "Common" | "Rare" | "Legendary" = "Common") => ({
+    upgradeDefId: uid(id),
+    rarity,
+    drawnIndex: 0,
+  });
+  const card = (id: string, build?: Parameters<typeof buildLevelUpView>[2]) =>
+    buildLevelUpView(choice({ candidates: [real(id)] }), contentUpgradeCopy, build).cards[0];
+  const slot = (abilityId: string, level: number) => ({
+    slotIndex: 0,
+    abilityId,
+    level,
+    cooldownLeft: 0,
+    cooldownMax: 1,
+  });
+
+  it("an ability upgrade shows Lv c → n and the track's now → next text (04 §6)", () => {
+    const c = card("up_ability_cinder_bolt", {
+      activeAbilities: [slot("cinder_bolt", 3)],
+      picks: [],
+    });
+    expect(c?.levelLine).toBe("Lv 3 → 4");
+    expect(c?.compare).toEqual({ now: "Burn chance +15%.", next: "Fires one extra bolt." });
+    expect(c?.effectText).toBe("Fires one extra bolt.");
+  });
+
+  it("a new ability shows New and the free active slots (R-5.1)", () => {
+    const c = card("up_new_flame_nova", {
+      activeAbilities: [slot("cinder_bolt", 1)],
+      picks: [],
+    });
+    expect(c?.levelLine).toBe("New");
+    expect(c?.compare?.next).toBe("3 of 4 slots free");
+  });
+
+  it("an evolution shows Evolve and the ability it replaces (R-10.12)", () => {
+    const special = UPGRADE_DEFS.find((d) => d.category === "Special");
+    expect(special).toBeDefined();
+    const c = card(special?.id ?? "");
+    expect(c?.levelLine).toBe("Evolve");
+    expect(c?.compare?.next).toBe("Replaces Cinder Bolt");
+  });
+
+  it("an attribute's level comes from the F2 picks; no compare row", () => {
+    const attr = UPGRADE_DEFS.find((d) => d.category === "Attribute");
+    expect(attr).toBeDefined();
+    const id = attr?.id ?? uid("");
+    expect(card(id)?.levelLine).toBe("New");
+    const picked = card(id, {
+      activeAbilities: [],
+      picks: [{ upgradeDefId: id, category: "Attribute", newLevel: 2 }],
+    });
+    expect(picked?.levelLine).toBe("Lv 2 → 3");
+    expect(picked?.compare).toBeNull();
   });
 });
 

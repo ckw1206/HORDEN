@@ -13,16 +13,26 @@ export const LEVEL_UP_STRINGS = {
   prompt: "Choose an upgrade",
   reroll: "Reroll",
   banish: "Banish focused card",
-  skip: "Skip",
+  /** `08` §7.3: the disabled label while the budget is 0. */
+  noRerolls: "No rerolls",
+  /** `08` §7.3: the disabled label while the budget is 0. */
+  noBanishes: "No banishes",
+  skip: "Skip · +◆ Essence",
+  levelNew: "New",
+  levelEvolve: "Evolve",
+  levels: (current: number, next: number): string => `Lv ${current} → ${next}`,
+  levelOnly: (level: number): string => `Lv ${level}`,
+  freeSlots: (free: number, max: number): string => `${free} of ${max} slots free`,
+  replaces: (names: string): string => `Replaces ${names}`,
   /** Round-end choice header (`R-19.9`, `R-19.10`): `Round N cleared — choose a reward`. */
   roundHeading: (roundIndex: number): string => `Round ${roundIndex} cleared — choose a reward`,
 } as const;
 
 /** `08` §7.2: a rarity is a label word plus a shape glyph, never colour alone. */
 export const RARITY_GLYPHS: Readonly<Record<Rarity, string>> = {
-  Common: "●",
+  Common: "◇",
   Rare: "◆",
-  Epic: "▲",
+  Epic: "✦",
   Legendary: "★",
 };
 

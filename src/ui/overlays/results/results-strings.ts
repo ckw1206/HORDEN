@@ -21,7 +21,15 @@ export const RESULTS_EXTRA_STRINGS = {
   unlocksHeading: "Unlocked",
   seed: "Seed",
   contentVersion: "Content version",
-  mainMenu: "Main Menu",
+  /** `08` §4.1, §8.4 step 5: the action formerly labelled "Main Menu". */
+  camp: "Camp",
+  thisRunHeading: "This run",
+  recapHeading: "Unlocked · Recap",
+  picksHeading: "Picks in order",
+  noPicks: "No picks this run",
+  details: "Kills by type, damage, seed · details",
+  zeroSources: (count: number): string => `${count} ${count === 1 ? "source" : "sources"} at zero`,
+  balanceKept: (balance: string): string => `Progress kept · balance ◆ ${balance}`,
   /** `08` §8.4 step 5, label C5. */
   keepProgress: "Keep progress?",
   keepRequested: "Keep progress? requested",
@@ -35,6 +43,9 @@ export const RESULTS_EXTRA_STRINGS = {
   /** C4, `08` §2.5.5. */
   unbanked: "Unlocks and Essence from this run are kept only if you choose Keep progress.",
 } as const;
+
+/** The reveal's five steps, `08` §8.4, as the step rail names them (UI v2 §5.7). */
+export const STEP_RAIL: readonly string[] = ["Outcome", "Stats", "Essence", "Unlocks", "Actions"];
 
 /** One line under the headline; the abandoned line differs from the dead one. */
 export const OUTCOME_SUBLINES: Readonly<Record<RunSummaryOutcome, string>> = {

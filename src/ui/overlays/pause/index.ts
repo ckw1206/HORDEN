@@ -4,5 +4,6 @@ export { createPauseActions, handlePauseKey } from "./pause-actions";
 export type { PauseActions, PauseKeyEvent, PauseStep } from "./pause-actions";
 export { PAUSE_CSS } from "./pause-css";
 export { PAUSE_STRINGS } from "./pause-strings";
-export { buildPauseView } from "./pause-view";
-export type { PauseView } from "./pause-view";
+export { buildPauseView, formatCompact, seedShortId } from "./pause-view";
+export type { PauseActiveRow, PausePickChip, PauseStat, PauseView } from "./pause-view";
+export type { PauseTab } from "./pause-menu";

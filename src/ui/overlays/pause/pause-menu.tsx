@@ -1,14 +1,16 @@
 /**
  * `ui/overlays/pause/pause-menu` — `PauseMenu` (N10, `08` §8.1). Opens while the session is
- * `PAUSED`. The header shows the region and the frozen timer; the buttons are Resume,
- * Settings and Exit run. Exit run asks to confirm before `bridge.abandonRun()`. The build
- * inspector and the in-pause statistics are rendered disabled and labelled, with no handler
- * (`08` §2.4, D-94).
+ * `PAUSED`. Left window (UI v2 §5.6): the header (region, frozen timer, seed short-id) and
+ * Resume, Settings and Exit run; Exit run opens the confirm, whose default focus is the safe
+ * option, before `bridge.abandonRun()`. Right window: the F2 build inspector and run-so-far
+ * tabs, fed by the UI-side tally (`08` §8.1).
  */
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { UiProjection } from "@/core/contracts";
-import { useRunUiBridge, useRunUiSelector } from "../../store";
+import { EMPTY_RUN_TALLY, selectTally, useRunUiBridge, useRunUiSelector } from "../../store";
+import type { RunTallySnapshot } from "../../store";
+import { contentUpgradeCopy } from "../level-up/upgrade-copy";
 import type { SettingsPort } from "../../settings";
 import type { SettingsStore } from "../../store/settings-store";
 import { SettingsOverlay } from "../settings/settings-overlay";
@@ -22,18 +24,76 @@ import { PAUSE_CSS } from "./pause-css";
 import { PAUSE_STRINGS } from "./pause-strings";
 import { buildPauseView, type PauseView } from "./pause-view";
 
+/** The two F2 tabs of the right-hand window (UI v2 §5.6). */
+export type PauseTab = "build" | "run";
+
+function BuildTab(props: { readonly view: PauseView }) {
+  const { view } = props;
+  return (
+    <div className="hz-pause-build" data-testid="pause-build">
+      <h3 className="hz-pause-sub">{view.activeCount}</h3>
+      <ul className="hz-pause-actives">
+        {view.actives.map((row) => (
+          <li
+            key={row.abilityId}
+            className="hz-pause-active"
+            data-testid={`pause-active-${row.abilityId}`}
+            title={[row.currentText, row.nextText].filter((t) => t !== null).join(" → ")}
+          >
+            <span className="hz-pause-name">{row.name}</span>
+            <span className="hz-pause-level">
+              {PAUSE_STRINGS.level(row.level)} · {row.next}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <h3 className="hz-pause-sub">{PAUSE_STRINGS.picksHeading}</h3>
+      {view.picks.length === 0 ? (
+        <p className="hz-pause-none">{PAUSE_STRINGS.noPicks}</p>
+      ) : (
+        <ul className="hz-pause-chips" data-testid="pause-picks">
+          {view.picks.map((chip) => (
+            <li key={chip.upgradeDefId} className="hz-tag">
+              {chip.label}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function RunTab(props: { readonly view: PauseView }) {
+  return (
+    <dl className="hz-pause-stats" data-testid="pause-run-so-far">
+      {props.view.stats.map((stat) => (
+        <div key={stat.id} className="hz-stat" data-testid={`pause-stat-${stat.id}`}>
+          <dt>{stat.label}</dt>
+          <dd>{stat.value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 /** The markup for one step. Pure; no hooks. Every enabled control calls `actions`. */
 export function PauseMenuView(props: {
   readonly view: PauseView;
   readonly step: PauseStep;
   readonly actions: PauseActions;
+  readonly tab?: PauseTab;
+  readonly onTab?: (tab: PauseTab) => void;
   readonly settings?: { readonly store: SettingsStore; readonly port: SettingsPort };
   readonly registerFocus?: (element: HTMLButtonElement | null) => void;
 }) {
   const { view, step, actions } = props;
+  const tab = props.tab ?? "build";
+  const register = (element: HTMLButtonElement | null): void => {
+    props.registerFocus?.(element);
+  };
   return (
     <div
-      className="hz-overlay hz-pause"
+      className="hz-overlay hz-pause hz-v2"
       role="dialog"
       aria-modal="true"
       aria-labelledby="hz-pause-title"
@@ -41,40 +101,49 @@ export function PauseMenuView(props: {
       data-step={step}
     >
       <style>{PAUSE_CSS}</style>
-      <div className="hz-panel">
-        <h2 id="hz-pause-title" className="hz-title" data-testid="pause-title">
-          {PAUSE_STRINGS.heading}
-        </h2>
-        <p className="hz-subtitle" data-testid="pause-header">
-          {view.regionName !== null ? (
-            <span data-testid="pause-region">
-              {PAUSE_STRINGS.region}: {view.regionName}
-              {" · "}
-            </span>
-          ) : null}
-          <span data-testid="pause-timer">
-            {PAUSE_STRINGS.time}: {view.timer}
-          </span>
-        </p>
+      <section className="hz-window hz-pause-main">
+        <div className="hz-window-bar">
+          <h2 id="hz-pause-title" className="hz-window-title" data-testid="pause-title">
+            {PAUSE_STRINGS.heading}
+          </h2>
+        </div>
+        <div className="hz-window-body">
+          <dl className="hz-pause-header" data-testid="pause-header">
+            {view.regionName !== null ? (
+              <div className="hz-stat">
+                <dt>{PAUSE_STRINGS.region}</dt>
+                <dd data-testid="pause-region">{view.regionName}</dd>
+              </div>
+            ) : null}
+            <div className="hz-stat">
+              <dt>{PAUSE_STRINGS.time}</dt>
+              <dd data-testid="pause-timer">{view.timer}</dd>
+            </div>
+            {view.seed !== null ? (
+              <div className="hz-stat">
+                <dt>{PAUSE_STRINGS.seed}</dt>
+                <dd data-testid="pause-seed">{view.seed}</dd>
+              </div>
+            ) : null}
+          </dl>
 
-        {step === "menu" ? (
-          <>
-            <div className="hz-actions hz-pause-buttons">
+          {step === "menu" ? (
+            <div className="hz-pause-buttons">
               <button
                 type="button"
-                className="hz-button hz-button-primary"
+                className="hz-btn"
+                data-variant="primary"
                 data-testid="pause-resume"
-                ref={(element) => {
-                  props.registerFocus?.(element);
-                }}
+                ref={register}
                 onClick={() => actions.resume()}
               >
-                {PAUSE_STRINGS.resume}
+                {PAUSE_STRINGS.resume} <kbd className="hz-key">Esc</kbd>
               </button>
               {props.settings !== undefined ? (
                 <button
                   type="button"
-                  className="hz-button"
+                  className="hz-btn"
+                  data-variant="secondary"
                   data-testid="pause-settings"
                   onClick={() => actions.openSettings()}
                 >
@@ -83,72 +152,101 @@ export function PauseMenuView(props: {
               ) : null}
               <button
                 type="button"
-                className="hz-button"
+                className="hz-btn"
+                data-variant="danger"
                 data-testid="pause-exit"
                 onClick={() => actions.askExit()}
               >
                 {PAUSE_STRINGS.exitRun}
               </button>
             </div>
-            <div className="hz-pause-disabled">
-              <p
-                className="hz-pause-panel"
-                aria-disabled="true"
-                data-disabled="true"
-                data-testid="pause-build-inspector"
-              >
-                {PAUSE_STRINGS.buildInspector}
-              </p>
-              <p
-                className="hz-pause-panel"
-                aria-disabled="true"
-                data-disabled="true"
-                data-testid="pause-run-statistics"
-              >
-                {PAUSE_STRINGS.runStatistics}
-              </p>
-            </div>
-          </>
-        ) : null}
+          ) : null}
 
-        {step === "confirm" ? (
-          <div role="alertdialog" aria-labelledby="hz-pause-confirm" data-testid="pause-confirm">
-            <p id="hz-pause-confirm" className="hz-pause-confirm-text">
-              {PAUSE_STRINGS.confirm}
-            </p>
-            <div className="hz-actions">
+          {step === "settings" && props.settings !== undefined ? (
+            <SettingsOverlay
+              store={props.settings.store}
+              port={props.settings.port}
+              onBack={() => actions.closeSettings()}
+              {...(props.registerFocus === undefined ? {} : { registerBack: props.registerFocus })}
+            />
+          ) : null}
+        </div>
+      </section>
+
+      {step !== "settings" ? (
+        <section className="hz-window hz-pause-inspector" data-testid="pause-inspector">
+          <div className="hz-window-bar" role="tablist" aria-label={PAUSE_STRINGS.heading}>
+            {(["build", "run"] as const).map((id) => (
               <button
+                key={id}
                 type="button"
-                className="hz-button hz-button-primary"
-                data-testid="pause-confirm-no"
-                ref={(element) => {
-                  props.registerFocus?.(element);
-                }}
-                onClick={() => actions.cancelExit()}
+                role="tab"
+                id={`hz-pause-tab-${id}`}
+                className="hz-pause-tab"
+                aria-selected={tab === id}
+                aria-controls="hz-pause-tabpanel"
+                data-testid={`pause-tab-${id}`}
+                onFocus={() => props.onTab?.(id)}
+                onClick={() => props.onTab?.(id)}
               >
-                {PAUSE_STRINGS.confirmNo}
+                {id === "build" ? PAUSE_STRINGS.tabBuild : PAUSE_STRINGS.tabRunSoFar}
               </button>
-              <button
-                type="button"
-                className="hz-button"
-                data-testid="pause-confirm-yes"
-                onClick={() => actions.confirmExit()}
-              >
-                {PAUSE_STRINGS.confirmYes}
-              </button>
-            </div>
+            ))}
           </div>
-        ) : null}
+          <div
+            className="hz-window-body"
+            role="tabpanel"
+            id="hz-pause-tabpanel"
+            aria-labelledby={`hz-pause-tab-${tab}`}
+          >
+            {tab === "build" ? <BuildTab view={view} /> : <RunTab view={view} />}
+          </div>
+        </section>
+      ) : null}
 
-        {step === "settings" && props.settings !== undefined ? (
-          <SettingsOverlay
-            store={props.settings.store}
-            port={props.settings.port}
-            onBack={() => actions.closeSettings()}
-            {...(props.registerFocus === undefined ? {} : { registerBack: props.registerFocus })}
-          />
-        ) : null}
-      </div>
+      {step === "confirm" ? (
+        <div className="hz-pause-confirm-scrim">
+          <section
+            className="hz-window hz-pause-confirm"
+            role="alertdialog"
+            aria-labelledby="hz-pause-confirm-title"
+            aria-describedby="hz-pause-confirm"
+            data-testid="pause-confirm"
+          >
+            <div className="hz-window-bar">
+              <h3 id="hz-pause-confirm-title" className="hz-window-title">
+                {PAUSE_STRINGS.confirmTitle}
+              </h3>
+            </div>
+            <div className="hz-window-body">
+              <p id="hz-pause-confirm" className="hz-pause-confirm-text">
+                {PAUSE_STRINGS.confirm}
+              </p>
+              <div className="hz-pause-confirm-actions">
+                <button
+                  type="button"
+                  className="hz-btn"
+                  data-variant="primary"
+                  data-testid="pause-confirm-no"
+                  ref={register}
+                  onClick={() => actions.cancelExit()}
+                >
+                  {PAUSE_STRINGS.confirmNo}
+                </button>
+                <button
+                  type="button"
+                  className="hz-btn"
+                  data-variant="danger"
+                  data-testid="pause-confirm-yes"
+                  onClick={() => actions.confirmExit()}
+                >
+                  {PAUSE_STRINGS.confirmYes}
+                </button>
+              </div>
+            </div>
+          </section>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -159,12 +257,18 @@ export function PauseMenuView(props: {
  */
 export function PauseMenu(props: {
   readonly projection: UiProjection | null;
+  readonly tally?: RunTallySnapshot;
   readonly settings?: { readonly store: SettingsStore; readonly port: SettingsPort };
 }) {
   const bridge = useRunUiBridge();
   const [step, setStep] = useState<PauseStep>("menu");
+  const [tab, setTab] = useState<PauseTab>("build");
+  const tally = props.tally ?? EMPTY_RUN_TALLY;
   const actions = useMemo(() => createPauseActions(bridge, setStep), [bridge]);
-  const view = useMemo(() => buildPauseView(props.projection), [props.projection]);
+  const view = useMemo(
+    () => buildPauseView(props.projection, tally, contentUpgradeCopy),
+    [props.projection, tally],
+  );
   const focusTarget = useRef<HTMLButtonElement | null>(null);
   const latest = useRef({ step, actions });
   latest.current = { step, actions };
@@ -186,6 +290,8 @@ export function PauseMenu(props: {
       view={view}
       step={step}
       actions={actions}
+      tab={tab}
+      onTab={setTab}
       {...(props.settings === undefined ? {} : { settings: props.settings })}
       registerFocus={(element) => {
         focusTarget.current = element;
@@ -202,10 +308,12 @@ export function ConnectedPause(props: {
   readonly settings?: { readonly store: SettingsStore; readonly port: SettingsPort };
 }) {
   const projection = useRunUiSelector((state) => state.projection);
+  const tally = useRunUiSelector(selectTally);
   if (projection === null || projection.phase !== "PAUSED") return null;
   return (
     <PauseMenu
       projection={projection}
+      tally={tally}
       {...(props.settings === undefined ? {} : { settings: props.settings })}
     />
   );
