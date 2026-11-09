@@ -84,7 +84,8 @@ export function LevelUpOverlayView(props: LevelUpOverlayViewProps) {
           {view.rerolls > 0 ? (
             <button
               type="button"
-              className="hz-button"
+              className="hz-btn"
+              data-variant="secondary"
               data-testid="level-up-reroll"
               aria-keyshortcuts="R"
               onClick={() => actions.reroll()}
@@ -95,7 +96,8 @@ export function LevelUpOverlayView(props: LevelUpOverlayViewProps) {
           {view.banishes > 0 && focused !== undefined ? (
             <button
               type="button"
-              className="hz-button"
+              className="hz-btn"
+              data-variant="secondary"
               data-testid="level-up-banish"
               aria-keyshortcuts="B"
               onClick={() => actions.banish(focused.upgradeDefId)}
@@ -105,7 +107,8 @@ export function LevelUpOverlayView(props: LevelUpOverlayViewProps) {
           ) : null}
           <button
             type="button"
-            className="hz-button"
+            className="hz-btn"
+            data-variant="secondary"
             data-testid="level-up-skip"
             aria-keyshortcuts="S"
             onClick={() => actions.skip()}

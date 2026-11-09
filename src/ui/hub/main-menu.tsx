@@ -47,7 +47,8 @@ export function MainMenuView({
       <div className="hz-stack">
         <button
           type="button"
-          className="hz-btn hz-btn-primary"
+          className="hz-btn"
+          data-variant="primary"
           data-autofocus="true"
           data-testid="menu-play"
           onClick={onPlay}
@@ -57,6 +58,7 @@ export function MainMenuView({
         <button
           type="button"
           className="hz-btn"
+          data-variant="secondary"
           data-testid="menu-collection"
           onClick={onCollection}
         >
@@ -65,6 +67,7 @@ export function MainMenuView({
         <button
           type="button"
           className="hz-btn"
+          data-variant="secondary"
           data-testid="menu-laboratory"
           onClick={onLaboratory}
         >
@@ -73,12 +76,19 @@ export function MainMenuView({
         <button
           type="button"
           className="hz-btn"
+          data-variant="secondary"
           data-testid="menu-statistics"
           onClick={onStatistics}
         >
           {MENU_STRINGS.statistics}
         </button>
-        <button type="button" className="hz-btn" data-testid="menu-settings" onClick={onSettings}>
+        <button
+          type="button"
+          className="hz-btn"
+          data-variant="secondary"
+          data-testid="menu-settings"
+          onClick={onSettings}
+        >
           {HUB_STRINGS.settings}
         </button>
       </div>
@@ -108,6 +118,7 @@ export function SettingsScreen({ settings, onBack }: SettingsScreenProps) {
         <button
           type="button"
           className="hz-btn"
+          data-variant="secondary"
           data-autofocus="true"
           data-testid="settings-back"
           onClick={onBack}

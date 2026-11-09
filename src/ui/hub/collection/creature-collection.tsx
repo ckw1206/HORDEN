@@ -97,7 +97,13 @@ export function CreatureCollectionView({ cards, onBack }: CreatureCollectionView
           <CollectionCard key={card.id} card={card} />
         ))}
       </ul>
-      <button type="button" className="hz-btn" data-testid="collection-back" onClick={onBack}>
+      <button
+        type="button"
+        className="hz-btn"
+        data-variant="secondary"
+        data-testid="collection-back"
+        onClick={onBack}
+      >
         {HUB_STRINGS.back}
       </button>
     </main>

@@ -28,6 +28,8 @@ const SETTINGS: SettingsModel = {
   screenShake: true,
   reducedMotion: false,
   difficulty: "Hard",
+  locale: "en-US",
+  highContrastHud: false,
 };
 
 const VIEW = { regionName: "Meadow", timer: "01:15" };

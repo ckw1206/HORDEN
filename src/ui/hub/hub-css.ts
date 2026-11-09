@@ -1,7 +1,8 @@
 /**
  * `ui/hub/hub-css` — the screens' rules, read from the `--hz-*` properties of the run UI
  * stylesheet (`ui/root`); no colour literal. The shell appends this to that stylesheet and
- * marks its container `.hz-shell` to take pointer input back from the run layer.
+ * marks its container `.hz-shell` to take pointer input back from the run layer. The button
+ * rules skip `.hz-v2` subtrees, which take the kit's look (`ui/root/kit`).
  */
 
 export const HUB_CSS = `
@@ -13,11 +14,11 @@ export const HUB_CSS = `
 .hz-stack{display:flex;flex-direction:column;gap:12px;width:min(420px,100%)}
 .hz-row{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
 .hz-panel{padding:16px 20px;background:var(--hz-panel);border:3px solid var(--hz-edge);border-radius:16px;width:min(720px,100%)}
-.hz-btn{font:inherit;font-weight:800;padding:12px 20px;color:var(--hz-ink);background:var(--hz-white);border:3px solid var(--hz-edge);border-radius:14px;cursor:pointer}
-.hz-btn-primary{background:var(--hz-gold-pale)}
-.hz-btn:hover:not(:disabled){background:var(--hz-hover)}
-.hz-btn:disabled{opacity:.55;cursor:not-allowed}
-.hz-btn:focus-visible,.hz-roster-card:focus-within,.hz-choice input:focus-visible{outline:3px solid var(--hz-accent);outline-offset:2px}
+.hz-shell .hz-btn:not(.hz-v2 *){font:inherit;font-weight:800;padding:12px 20px;color:var(--hz-ink);background:var(--hz-white);border:3px solid var(--hz-edge);border-radius:14px;cursor:pointer}
+.hz-shell .hz-btn[data-variant="primary"]:not(.hz-v2 *){background:var(--hz-gold-pale)}
+.hz-shell .hz-btn:hover:not(:disabled):not(.hz-v2 *){background:var(--hz-hover)}
+.hz-shell .hz-btn:disabled:not(.hz-v2 *){opacity:.55;cursor:not-allowed}
+.hz-shell .hz-btn:focus-visible:not(.hz-v2 *),.hz-roster-card:focus-within,.hz-choice input:focus-visible{outline:3px solid var(--hz-accent);outline-offset:2px}
 .hz-chip{margin:0;padding:4px 14px;background:var(--hz-panel);border:3px solid var(--hz-edge);border-radius:16px;font-weight:800}
 .hz-help{margin:0;font-size:.85em;color:var(--hz-ink-soft);max-width:42em;text-align:center}
 .hz-roster{display:flex;flex-wrap:wrap;justify-content:center;gap:12px}

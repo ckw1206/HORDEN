@@ -1,11 +1,11 @@
 /**
  * `services/settings` — the settings read/write (`08` §11.2, `12` §5.2, R-18.8).
  *
- * The service holds all six settings of `SettingsModel` in memory. Only three reach the
- * durable record, through `SaveService.saveSettings` (which owns the debounce,
- * `SETTINGS_DEBOUNCE_MS`): `camSensitivity`, `difficulty` and the one `reduceMotion` bit.
- * `invertY`, `uiScale` and whatever the bit cannot hold are session-only and never reach
- * the save service.
+ * The service holds every setting of `SettingsModel` in memory. Five reach the durable
+ * record, through `SaveService.saveSettings` (which owns the debounce,
+ * `SETTINGS_DEBOUNCE_MS`): `camSensitivity`, `difficulty`, the one `reduceMotion` bit,
+ * `locale` and `highContrastHud` (`12` §5.2). `invertY`, `uiScale` and whatever the bit
+ * cannot hold are session-only and never reach the save service.
  *
  * `reduceMotion` is the one persisted bit behind two toggles, and the mapping is lossy
  * (`08` §11.1): the bit is `reducedMotion || !screenShake`, so it says "less motion" when
@@ -60,6 +60,8 @@ const DEFAULT_MODEL: SettingsModel = {
   screenShake: true,
   reducedMotion: false,
   difficulty: "Normal",
+  locale: "en-US",
+  highContrastHud: false,
 };
 
 /** Load classes that mean the stored record was refused or unreadable (C6), not merely absent. */
@@ -81,6 +83,8 @@ function toDoc(model: SettingsModel): SettingsDoc {
     camSensitivity: model.camSensitivity,
     difficulty: toSaveDifficulty(model.difficulty),
     reduceMotion: model.reducedMotion || !model.screenShake,
+    locale: model.locale,
+    highContrastHud: model.highContrastHud,
   };
 }
 
@@ -88,7 +92,9 @@ function sameDoc(a: SettingsDoc, b: SettingsDoc): boolean {
   return (
     a.camSensitivity === b.camSensitivity &&
     a.difficulty === b.difficulty &&
-    a.reduceMotion === b.reduceMotion
+    a.reduceMotion === b.reduceMotion &&
+    a.locale === b.locale &&
+    a.highContrastHud === b.highContrastHud
   );
 }
 
@@ -129,6 +135,8 @@ export function createSettingsService(deps: SettingsServiceDeps): SettingsServic
         difficulty: fromSaveDifficulty(doc.difficulty),
         reducedMotion: doc.reduceMotion,
         screenShake: !doc.reduceMotion,
+        locale: doc.locale,
+        highContrastHud: doc.highContrastHud,
       };
       persisted = toDoc(model);
       apply(model);

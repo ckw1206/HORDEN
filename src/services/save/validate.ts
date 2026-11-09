@@ -65,6 +65,7 @@
  * recorded at `CharacterDoc` in `types.ts` is not settled here.
  */
 
+import type { UiLocale } from "@/core/contracts";
 import { defaultCharacter, defaultProfile, defaultSettings } from "./defaults";
 import type {
   AchievementsDoc,
@@ -785,7 +786,18 @@ function buildAchievementsDoc(raw: Record<string, unknown>): AchievementsDoc {
  * comparison is schema-driven, `15-roadmap.md`) and used here by
  * `collectUnknownKeys`, so the settings list has exactly one spelling.
  */
-export const SETTINGS_DECLARED = ["camSensitivity", "difficulty", "reduceMotion"] as const;
+export const SETTINGS_DECLARED = [
+  "camSensitivity",
+  "difficulty",
+  "reduceMotion",
+  "locale",
+  "highContrastHud",
+] as const;
+
+const LOCALE_VALUES: readonly UiLocale[] = ["en-US", "zh-Hant-TW"];
+
+/** The rule a repaired `locale` or `highContrastHud` names. */
+const UI_SETTINGS_RULE = "12-save.md §5.2 (UI v2 settings); 12-save.md §7.4";
 
 /**
  * D6 validator — a WHOLE-RECORD validator (the settings payload stands alone,
@@ -857,10 +869,55 @@ export function validateSettingsDoc(raw: unknown): SaveValidationOutcome<Setting
       });
       reduceMotion = defaults.reduceMotion;
     }
+    let locale = defaults.locale;
+    if (!hasOwn(raw, "locale")) {
+      repairs.push({
+        path: "settings.locale",
+        action: "missing-field-default",
+        rule: UI_SETTINGS_RULE,
+        from: undefined,
+        to: defaults.locale,
+      });
+    } else if (
+      typeof raw["locale"] === "string" &&
+      (LOCALE_VALUES as readonly string[]).includes(raw["locale"])
+    ) {
+      locale = raw["locale"] as UiLocale;
+    } else {
+      repairs.push({
+        path: "settings.locale",
+        action: "enum-defaulted",
+        rule: UI_SETTINGS_RULE,
+        from: raw["locale"],
+        to: defaults.locale,
+      });
+    }
+    let highContrastHud = defaults.highContrastHud;
+    if (!hasOwn(raw, "highContrastHud")) {
+      repairs.push({
+        path: "settings.highContrastHud",
+        action: "missing-field-default",
+        rule: UI_SETTINGS_RULE,
+        from: undefined,
+        to: defaults.highContrastHud,
+      });
+    } else if (typeof raw["highContrastHud"] === "boolean") {
+      highContrastHud = raw["highContrastHud"];
+    } else {
+      repairs.push({
+        path: "settings.highContrastHud",
+        action: "out-of-grammar-defaulted",
+        rule: UI_SETTINGS_RULE,
+        from: raw["highContrastHud"],
+        to: defaults.highContrastHud,
+      });
+    }
     const entries: [string, unknown][] = [
       ["camSensitivity", camSensitivity],
       ["difficulty", difficulty],
       ["reduceMotion", reduceMotion],
+      ["locale", locale],
+      ["highContrastHud", highContrastHud],
     ];
     collectUnknownKeys(raw, SETTINGS_DECLARED, entries);
     return Object.fromEntries(entries) as unknown as SettingsDoc;
