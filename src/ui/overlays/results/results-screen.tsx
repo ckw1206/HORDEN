@@ -182,7 +182,8 @@ export function ResultsScreenView(props: {
         <div className="hz-actions">
           <button
             type="button"
-            className="hz-button hz-button-primary"
+            className="hz-btn"
+            data-variant="primary"
             data-testid="results-restart"
             ref={(element) => {
               props.registerRestart?.(element);
@@ -193,7 +194,8 @@ export function ResultsScreenView(props: {
           </button>
           <button
             type="button"
-            className="hz-button"
+            className="hz-btn"
+            data-variant="secondary"
             data-testid="results-main-menu"
             onClick={() => actions.mainMenu()}
           >
@@ -201,13 +203,20 @@ export function ResultsScreenView(props: {
           </button>
           {persistence.guest && !persistence.kept ? (
             keepRequested ? (
-              <button type="button" className="hz-button" data-testid="results-keep" disabled>
+              <button
+                type="button"
+                className="hz-btn"
+                data-variant="secondary"
+                data-testid="results-keep"
+                disabled
+              >
                 {RESULTS_EXTRA_STRINGS.keepRequested}
               </button>
             ) : (
               <button
                 type="button"
-                className="hz-button"
+                className="hz-btn"
+                data-variant="secondary"
                 data-testid="results-keep"
                 onClick={() => actions.keepProgress()}
               >

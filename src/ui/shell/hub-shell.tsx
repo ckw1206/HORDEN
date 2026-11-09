@@ -24,6 +24,7 @@ import {
   UpgradeLaboratory,
 } from "../hub";
 import { RUN_UI_CSS } from "../root";
+import { WINDOW_CSS, type Locale } from "../root/kit";
 import { SETTINGS_CSS } from "../settings";
 import { BootGate, START_CSS, StartScreen } from "../start";
 import { isHubTab, type HubState, type HubStore } from "../store";
@@ -101,10 +102,19 @@ export function HubScreens({
   onBeginRun,
   characters = CHARACTER_DEFS,
   regions,
-}: HubShellProps & { readonly state: HubState; readonly regions: readonly string[] }) {
+  locale,
+}: HubShellProps & {
+  readonly state: HubState;
+  readonly regions: readonly string[];
+  readonly locale: Locale;
+}) {
+  const onLocale = (next: Locale): void => {
+    settingsStore.getState().update({ locale: next });
+    port.writeSettings({ locale: next });
+  };
   if (state.screen === "start" || state.screen === "boot") {
     return (
-      <StartScreen onPlay={state.play}>
+      <StartScreen onPlay={state.play} locale={locale} onLocale={onLocale}>
         {state.screen === "boot" ? (
           <BootGate
             load={async () => {
@@ -113,6 +123,7 @@ export function HubScreens({
             }}
             onLoaded={() => undefined}
             onBack={state.back}
+            locale={locale}
           />
         ) : null}
       </StartScreen>
@@ -122,8 +133,14 @@ export function HubScreens({
   const cards = buildCreatureCards(characters, state.ownedCreatureIds);
   const tab = state.screen;
   return (
-    <div className="hz-v2 hz-hub" data-testid="hub">
-      <TopBar active={tab} essenceBalance={state.essenceBalance} onTab={state.setScreen} />
+    <div lang={locale} className="hz-v2 hz-hub" data-testid="hub">
+      <TopBar
+        active={tab}
+        essenceBalance={state.essenceBalance}
+        onTab={state.setScreen}
+        locale={locale}
+        onLocale={onLocale}
+      />
       {tab === "camp" ? (
         <CampView
           cards={cards}
@@ -131,6 +148,7 @@ export function HubScreens({
           mode={state.selectedMode}
           difficulty={state.selectedDifficulty}
           regions={regions}
+          locale={locale}
           onSelect={state.selectCreature}
           onMode={state.chooseMode}
           onDifficulty={(next) => {
@@ -144,7 +162,7 @@ export function HubScreens({
           }}
         />
       ) : null}
-      {tab === "collection" ? <CreatureCollection cards={cards} /> : null}
+      {tab === "collection" ? <CreatureCollection cards={cards} locale={locale} /> : null}
       {tab === "laboratory" && state.profile !== null ? (
         <UpgradeLaboratory port={port} profile={state.profile} onBack={state.back} />
       ) : null}
@@ -168,6 +186,7 @@ export function HubShell(props: HubShellProps) {
   const root = useRef<HTMLDivElement>(null);
   const [regions] = useState(regionNames);
   const characters = props.characters ?? CHARACTER_DEFS;
+  const locale = useStore(props.settingsStore, (s) => s.settings.locale);
 
   useEffect(() => {
     if (root.current !== null) focusScreen(root.current);
@@ -198,8 +217,10 @@ export function HubShell(props: HubShellProps) {
         if (handleShellKey(event.key, props.store, context)) event.preventDefault();
       }}
     >
-      <style>{RUN_UI_CSS + SETTINGS_CSS + HUB_CSS + START_CSS + COLLECTION_CSS + LAB_CSS}</style>
-      <HubScreens {...props} state={state} regions={regions} />
+      <style>
+        {RUN_UI_CSS + WINDOW_CSS + SETTINGS_CSS + HUB_CSS + START_CSS + COLLECTION_CSS + LAB_CSS}
+      </style>
+      <HubScreens {...props} state={state} regions={regions} locale={locale} />
     </div>
   );
 }

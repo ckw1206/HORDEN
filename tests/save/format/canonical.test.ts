@@ -536,6 +536,8 @@ const BASE_SETTINGS: SettingsDoc = {
   camSensitivity: 1.0,
   difficulty: "normal",
   reduceMotion: false,
+  locale: "en-US",
+  highContrastHud: false,
 };
 
 const BASE_CHARACTER: CharacterDoc = {

@@ -11,7 +11,8 @@ import type { RunMode } from "@/core/content-enums";
 import type { RunDifficulty } from "@/core/contracts";
 import { CreatureChip } from "./collection/creature-chip";
 import { CreatureDetails, RosterStrip } from "./creature-details";
-import { DIFFICULTY_CHOICES, HUB_STRINGS, MODE_CHOICES } from "./hub-strings";
+import { DEFAULT_LOCALE, type Locale } from "../root/kit";
+import { DIFFICULTY_CHOICES, hubStrings, MODE_CHOICES } from "./hub-strings";
 import type { CreatureCardView } from "./hub-view";
 
 export interface CampViewProps {
@@ -25,6 +26,8 @@ export interface CampViewProps {
   readonly onMode: (mode: RunMode) => void;
   readonly onDifficulty: (difficulty: RunDifficulty) => void;
   readonly onBegin: () => void;
+  /** The settings store's locale; English when absent. */
+  readonly locale?: Locale;
 }
 
 function Segmented<T extends string>(props: {
@@ -65,10 +68,12 @@ export function CampView({
   onMode,
   onDifficulty,
   onBegin,
+  locale = DEFAULT_LOCALE,
 }: CampViewProps) {
+  const strings = hubStrings(locale);
   const card = cards.find((candidate) => candidate.id === selectedId) ?? cards[0];
   return (
-    <main className="hz-tab hz-camp" data-testid="camp" aria-label={HUB_STRINGS.title}>
+    <main lang={locale} className="hz-tab hz-camp" data-testid="camp" aria-label={strings.tab_camp}>
       <section className="hz-camp-roster">
         <div className="hz-portrait" data-testid="camp-portrait">
           {card === undefined ? null : <CreatureChip modelId={card.modelId} locked={card.locked} />}
@@ -79,30 +84,31 @@ export function CampView({
           name="hz-roster"
           prefix="roster"
           onSelect={onSelect}
+          strings={strings}
         />
-        <p className="hz-help">{HUB_STRINGS.rosterHint}</p>
+        <p className="hz-help">{strings.rosterHint}</p>
       </section>
-      {card === undefined ? null : <CreatureDetails card={card} />}
+      {card === undefined ? null : <CreatureDetails card={card} strings={strings} />}
       <section className="hz-launch" data-testid="launch-bar">
         <Segmented
-          legend={HUB_STRINGS.mode}
+          legend={strings.mode}
           name="mode"
           testId="mode-group"
-          options={MODE_CHOICES}
+          options={MODE_CHOICES.map((id) => ({ id, label: strings[`mode_${id}`] }))}
           value={mode}
           onChange={onMode}
         />
         <Segmented
-          legend={HUB_STRINGS.difficulty}
+          legend={strings.difficulty}
           name="difficulty"
           testId="difficulty-group"
-          options={DIFFICULTY_CHOICES.map((id) => ({ id, label: id }))}
+          options={DIFFICULTY_CHOICES.map((id) => ({ id, label: strings[`difficulty_${id}`] }))}
           value={difficulty}
           onChange={onDifficulty}
         />
         {mode === "classic" ? (
-          <section className="hz-route" data-testid="region-row" aria-label={HUB_STRINGS.route}>
-            <p className="hz-route-caption">{HUB_STRINGS.route}</p>
+          <section className="hz-route" data-testid="region-row" aria-label={strings.route}>
+            <p className="hz-route-caption">{strings.route}</p>
             <ol className="hz-regions">
               {regions.map((name) => (
                 <li key={name} data-testid="region-name">
@@ -120,7 +126,7 @@ export function CampView({
             disabled
             data-testid="begin-run"
           >
-            {card === undefined ? HUB_STRINGS.beginRun : `🔒︎ ${card.requirement}`}
+            {card === undefined ? strings.beginRun : `🔒︎ ${card.requirement}`}
           </button>
         ) : (
           <button
@@ -131,7 +137,7 @@ export function CampView({
             data-testid="begin-run"
             onClick={onBegin}
           >
-            {HUB_STRINGS.beginRun} <kbd className="hz-key">Enter</kbd>
+            {strings.beginRun} <kbd className="hz-key">Enter</kbd>
           </button>
         )}
       </section>

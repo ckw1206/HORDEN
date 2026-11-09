@@ -122,13 +122,11 @@ async function open(page: Page, options: { waitForGame?: boolean } = {}): Promis
   }
   await page.goto("/");
   if (options.waitForGame === false) return;
-  // The shipped menu path: the start screen's Play, the menu's Play, Select the default creature,
-  // a mode and a difficulty, Begin run.
+  // The shipped hub path: the start screen's Play, then on Camp the default creature, a mode and
+  // a difficulty, Begin run.
   await page.getByTestId("start-play").click();
-  await page.getByTestId("menu-play").click();
-  await page.getByTestId("select").click();
-  await page.getByTestId(`mode-${RUN_MODE}`).check();
-  await page.getByTestId(`difficulty-${RUN_DIFFICULTY}`).check();
+  await page.getByTestId(`mode-${RUN_MODE}`).check({ force: true });
+  await page.getByTestId(`difficulty-${RUN_DIFFICULTY}`).check({ force: true });
   await page.getByTestId("begin-run").click();
   await expect(page.getByTestId("hud")).toBeVisible();
   await page.locator("[data-game-host]").focus();

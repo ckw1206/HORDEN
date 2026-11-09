@@ -8,36 +8,46 @@
 
 import { useState } from "react";
 import { CreatureDetails, RosterStrip } from "../creature-details";
-import { HUB_STRINGS } from "../hub-strings";
+import { DEFAULT_LOCALE, LaterShelf, type Locale } from "../../root/kit";
+import { collectionProgress, hubStrings, type HubStrings } from "../hub-strings";
 import type { CreatureCardView } from "../hub-view";
 
 /** The Later-shelf entries of this tab (`08` §2.4). */
-export const COLLECTION_LATER: readonly { readonly label: string; readonly testId: string }[] = [
-  { label: HUB_STRINGS.bestiaryNotInPhase, testId: "later-bestiary" },
-];
+export function collectionLater(strings: HubStrings) {
+  return [{ label: strings.bestiaryNotInPhase, testId: "later-bestiary" }];
+}
 
 export interface CreatureCollectionViewProps {
   readonly cards: readonly CreatureCardView[];
   /** The chip whose details are shown. */
   readonly viewedId: string;
   readonly onView: (creatureId: string) => void;
+  /** The settings store's locale; English when absent. */
+  readonly locale?: Locale;
 }
 
-export function CreatureCollectionView({ cards, viewedId, onView }: CreatureCollectionViewProps) {
+export function CreatureCollectionView({
+  cards,
+  viewedId,
+  onView,
+  locale = DEFAULT_LOCALE,
+}: CreatureCollectionViewProps) {
+  const strings = hubStrings(locale);
   const card = cards.find((candidate) => candidate.id === viewedId) ?? cards[0];
   const owned = cards.filter((entry) => !entry.locked).length;
   return (
     <main
+      lang={locale}
       className="hz-tab hz-collection"
       data-testid="creature-collection"
       aria-labelledby="hz-collection-title"
     >
       <section className="hz-panel hz-collection-grid">
         <h1 id="hz-collection-title" className="hz-subtitle">
-          {HUB_STRINGS.collectionHeading}
+          {strings.collectionHeading}
         </h1>
         <p className="hz-help" data-testid="collection-progress">
-          {HUB_STRINGS.collectionProgress(owned, cards.length)}
+          {collectionProgress(strings, owned, cards.length)}
         </p>
         <RosterStrip
           cards={cards}
@@ -45,30 +55,31 @@ export function CreatureCollectionView({ cards, viewedId, onView }: CreatureColl
           name="hz-collection"
           prefix="collection"
           onSelect={onView}
+          strings={strings}
           autofocus
         />
       </section>
-      {card === undefined ? null : <CreatureDetails card={card} />}
-      <section className="hz-later" data-testid="collection-later">
-        <h2 className="hz-later-title">{HUB_STRINGS.later}</h2>
-        {COLLECTION_LATER.map((item) => (
-          <button
-            key={item.testId}
-            type="button"
-            className="hz-later-item"
-            disabled
-            data-testid={item.testId}
-          >
-            {item.label}
-          </button>
-        ))}
-      </section>
+      {card === undefined ? null : <CreatureDetails card={card} strings={strings} />}
+      <LaterShelf locale={locale} testId="collection-later" items={collectionLater(strings)} />
     </main>
   );
 }
 
 /** The tab with its own "which chip is shown" state, starting on the first creature. */
-export function CreatureCollection({ cards }: { readonly cards: readonly CreatureCardView[] }) {
+export function CreatureCollection({
+  cards,
+  locale,
+}: {
+  readonly cards: readonly CreatureCardView[];
+  readonly locale?: Locale;
+}) {
   const [viewedId, setViewedId] = useState(cards[0]?.id ?? "");
-  return <CreatureCollectionView cards={cards} viewedId={viewedId} onView={setViewedId} />;
+  return (
+    <CreatureCollectionView
+      cards={cards}
+      viewedId={viewedId}
+      onView={setViewedId}
+      {...(locale === undefined ? {} : { locale })}
+    />
+  );
 }

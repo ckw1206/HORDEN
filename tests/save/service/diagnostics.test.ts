@@ -119,7 +119,13 @@ describe("§7.5 / §7.4 — an applied F3 repair names its field paths — BOTH 
     await plant(
       "settings",
       SAVE_LOCAL_KEY,
-      envelopeText({ camSensitivity: 99, difficulty: "nightmare", reduceMotion: "yes" }),
+      envelopeText({
+        camSensitivity: 99,
+        difficulty: "nightmare",
+        reduceMotion: "yes",
+        locale: "en-US",
+        highContrastHud: false,
+      }),
     );
     const { entries, service } = capturing();
     const { load } = await service.loadSettings();
@@ -252,7 +258,13 @@ describe("the settings and character readers name their REFUSALS too (§7.5 symm
       "settings",
       SAVE_LOCAL_KEY,
       envelopeText(
-        { camSensitivity: 1, difficulty: "normal", reduceMotion: false },
+        {
+          camSensitivity: 1,
+          difficulty: "normal",
+          reduceMotion: false,
+          locale: "en-US",
+          highContrastHud: false,
+        },
         {
           saveVersion: "9.9",
         },
@@ -269,7 +281,13 @@ describe("the settings and character readers name their REFUSALS too (§7.5 symm
       "settings",
       SAVE_LOCAL_KEY,
       envelopeText(
-        { camSensitivity: 1, difficulty: "normal", reduceMotion: false },
+        {
+          camSensitivity: 1,
+          difficulty: "normal",
+          reduceMotion: false,
+          locale: "en-US",
+          highContrastHud: false,
+        },
         {
           saveVersion: "0.9",
         },
@@ -286,7 +304,13 @@ describe("the settings and character readers name their REFUSALS too (§7.5 symm
     await plant(
       "settings_backup",
       SAVE_LOCAL_KEY,
-      envelopeText({ camSensitivity: 2, difficulty: "hard", reduceMotion: true }),
+      envelopeText({
+        camSensitivity: 2,
+        difficulty: "hard",
+        reduceMotion: true,
+        locale: "en-US",
+        highContrastHud: false,
+      }),
     );
     const { entries, service } = capturing();
     const { load } = await service.loadSettings();
@@ -317,7 +341,13 @@ describe("the settings and character readers name their REFUSALS too (§7.5 symm
     await plant(
       "settings",
       SAVE_LOCAL_KEY,
-      envelopeText({ camSensitivity: 1, difficulty: "normal", reduceMotion: false }),
+      envelopeText({
+        camSensitivity: 1,
+        difficulty: "normal",
+        reduceMotion: false,
+        locale: "en-US",
+        highContrastHud: false,
+      }),
     );
     const clean = capturing();
     const loaded = await clean.service.loadSettings();

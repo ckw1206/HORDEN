@@ -16,11 +16,13 @@ import { BootGate, BootScreenView, START_STRINGS } from "@/ui/start";
 import {
   CreatureCollection,
   CreatureCollectionView,
+  HUB_CATALOG,
   SettingsScreen,
   StatisticsScreen,
   UpgradeLaboratory,
 } from "@/ui/hub";
 import { CONTENT_VERSION } from "@/content/registry";
+import { LocaleMenu, missingKeys } from "@/ui/root/kit";
 import { focusScreen, HubScreens, handleShellKey, SCREEN_EDGES, screensWithExit } from "@/ui/shell";
 import { createHubStore, HUB_TABS, type HubStore, type ShellScreen } from "@/ui/store/hub-store";
 import { createSettingsStore } from "@/ui/store/settings-store";
@@ -31,6 +33,7 @@ type El = ReactElement<Record<string, unknown>>;
 const OPAQUE: readonly unknown[] = [
   BootGate,
   CreatureCollection,
+  LocaleMenu,
   SettingsScreen,
   UpgradeLaboratory,
 ];
@@ -68,6 +71,8 @@ const SETTINGS: SettingsModel = {
   screenShake: true,
   reducedMotion: false,
   difficulty: "Normal",
+  locale: "en-US",
+  highContrastHud: false,
 };
 
 const OWNED: ProfileReadModel = {
@@ -119,6 +124,7 @@ function rig(profile: ProfileReadModel = OWNED, loadContent?: () => Promise<void
         loadContent={load}
         onBeginRun={onBeginRun}
         regions={VERDANT_REGIONS.map((region) => region.displayName)}
+        locale={settingsStore.getState().settings.locale}
       />,
     );
   const find = (id: string): El | undefined =>
@@ -557,5 +563,30 @@ describe("module boundary (IR-5)", () => {
       expect(source, file).not.toMatch(/from\s+["'][^"']*\/sim(\/|["'])/);
       expect(source, file).not.toMatch(/from\s+["']@\/(sim|services|app)/);
     }
+  });
+});
+
+describe("hub copy in a locale (UI v2 F9)", () => {
+  it("drafts every hub string in zh-Hant-TW and renders Camp and the top bar in it", async () => {
+    expect(missingKeys(HUB_CATALOG, "zh-Hant-TW")).toEqual([]);
+    const r = rig();
+    await toCamp(r);
+    const zh = expand(
+      <HubScreens
+        state={r.store.getState()}
+        store={r.store}
+        port={r.port}
+        settingsStore={createSettingsStore({ ...SETTINGS, locale: "zh-Hant-TW" })}
+        loadContent={r.loadContent}
+        onBeginRun={r.onBeginRun}
+        regions={VERDANT_REGIONS.map((region) => region.displayName)}
+        locale="zh-Hant-TW"
+      />,
+    );
+    const byId = (id: string): El => zh.find((el) => el.props["data-testid"] === id) as El;
+    expect(textOf(byId("tab-camp"))).toBe("營地");
+    expect(textOf(byId("begin-run"))).toContain("開始冒險");
+    expect(byId("camp").props["lang"]).toBe("zh-Hant-TW");
+    expect(textOf(byId("tab-camp"))).not.toBe(textOf(r.byId("tab-camp")));
   });
 });

@@ -7,7 +7,8 @@
  */
 
 import { useEffect, useRef, useState } from "react";
-import { BOOT_STRINGS } from "./start-strings";
+import { DEFAULT_LOCALE, type Locale } from "../root/kit";
+import { bootStrings } from "./start-strings";
 
 export type BootStatus = "loading" | "failed";
 
@@ -17,20 +18,29 @@ export interface BootScreenViewProps {
   readonly message: string;
   readonly onRetry: () => void;
   readonly onBack: () => void;
+  /** The settings store's locale; English when absent. */
+  readonly locale?: Locale;
 }
 
 /**
  * The Start window's body in both states. Back is live in both, so the node is never a trap.
  * The loading bar is indeterminate: the load reports no progress, so none is drawn.
  */
-export function BootScreenView({ status, message, onRetry, onBack }: BootScreenViewProps) {
+export function BootScreenView({
+  status,
+  message,
+  onRetry,
+  onBack,
+  locale = DEFAULT_LOCALE,
+}: BootScreenViewProps) {
   const failed = status === "failed";
+  const strings = bootStrings(locale);
   return (
     <div className="hz-boot" data-testid="boot-screen" data-status={status}>
       {failed ? (
         <section role="alert" data-testid="boot-failure">
-          <p className="hz-boot-heading">{BOOT_STRINGS.failedHeading}</p>
-          <p>{BOOT_STRINGS.failedDetail}</p>
+          <p className="hz-boot-heading">{strings.failedHeading}</p>
+          <p>{strings.failedDetail}</p>
           <p className="hz-help" data-testid="boot-failure-message">
             {message}
           </p>
@@ -43,7 +53,7 @@ export function BootScreenView({ status, message, onRetry, onBack }: BootScreenV
               data-testid="boot-retry"
               onClick={onRetry}
             >
-              {BOOT_STRINGS.retry}
+              {strings.retry}
             </button>
             <button
               type="button"
@@ -52,16 +62,16 @@ export function BootScreenView({ status, message, onRetry, onBack }: BootScreenV
               data-testid="boot-back"
               onClick={onBack}
             >
-              {BOOT_STRINGS.back}
+              {strings.back}
             </button>
           </div>
         </section>
       ) : (
         <>
           <p role="status" data-testid="boot-loading">
-            {BOOT_STRINGS.loading}
+            {strings.loading}
           </p>
-          <progress className="hz-boot-progress" aria-label={BOOT_STRINGS.loading} />
+          <progress className="hz-boot-progress" aria-label={strings.loading} />
           <div className="hz-row">
             <button
               type="button"
@@ -71,7 +81,7 @@ export function BootScreenView({ status, message, onRetry, onBack }: BootScreenV
               data-testid="boot-back"
               onClick={onBack}
             >
-              {BOOT_STRINGS.back}
+              {strings.back}
             </button>
           </div>
         </>
@@ -85,10 +95,12 @@ export interface BootGateProps {
   readonly load: () => Promise<void>;
   readonly onLoaded: () => void;
   readonly onBack: () => void;
+  /** The settings store's locale; English when absent. */
+  readonly locale?: Locale;
 }
 
 /** Runs `load` on mount and on every Retry; a result that arrives after Back is dropped. */
-export function BootGate({ load, onLoaded, onBack }: BootGateProps) {
+export function BootGate({ load, onLoaded, onBack, locale }: BootGateProps) {
   const [attempt, setAttempt] = useState(0);
   const [status, setStatus] = useState<BootStatus>("loading");
   const [message, setMessage] = useState("");
@@ -120,6 +132,7 @@ export function BootGate({ load, onLoaded, onBack }: BootGateProps) {
       message={message}
       onRetry={() => setAttempt((n) => n + 1)}
       onBack={onBack}
+      {...(locale === undefined ? {} : { locale })}
     />
   );
 }

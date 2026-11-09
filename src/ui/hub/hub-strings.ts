@@ -1,58 +1,119 @@
 /**
  * `ui/hub/hub-strings` — the copy of the hub top bar, Camp and Collection (`08` §2.4, §4.1,
- * §4.2, §5; UI v2 §5.2, §5.3). The passive and Bestiary labels are the exact strings of
- * `08` §2.4.
+ * §4.2, §5; UI v2 §5.2, §5.3), as a keyed catalog per locale (UI v2 F9). The passive and
+ * Bestiary labels are the exact strings of `08` §2.4. The zh-Hant-TW strings are drafts awaiting
+ * the owner's review; until then the English strings are the ratified copy.
  */
 
 import type { RunMode } from "@/core/content-enums";
 import type { RunDifficulty } from "@/core/contracts";
+import { defineCatalog, resolveStrings, type Locale, type Strings } from "../root/kit";
 import type { HubTab } from "../store";
 
-export const HUB_STRINGS = {
-  title: "HORDEN",
-  essence: "Essence",
-  tabs: "Hub",
-  back: "Back",
+export const HUB_CATALOG = defineCatalog(
+  {
+    title: "HORDEN",
+    essence: "Essence",
+    tabs: "Hub",
+    back: "Back",
+    tab_camp: "Camp",
+    tab_collection: "Collection",
+    tab_laboratory: "Laboratory",
+    tab_statistics: "Statistics",
+    tab_settings: "Settings",
 
-  roster: "Creatures",
-  rosterHint: "← → to switch",
-  portrait: "Creature portrait",
-  unlocked: "Unlocked",
-  locked: "Locked",
-  startingAbility: "Starting ability",
-  passive: "Passive",
-  passiveNotInPhase: "Passive — not in this phase",
-  ultimate: "Ultimate",
-  maxHealth: "Max health",
-  moveSpeed: "Move speed",
-  cooldown: "Cooldown",
+    roster: "Creatures",
+    rosterHint: "← → to switch",
+    portrait: "Creature portrait",
+    unlocked: "Unlocked",
+    locked: "Locked",
+    startingAbility: "Starting ability",
+    passive: "Passive",
+    passiveNotInPhase: "Passive — not in this phase",
+    ultimate: "Ultimate",
+    maxHealth: "Max health",
+    moveSpeed: "Move speed",
+    cooldown: "Cooldown",
 
-  mode: "Mode",
-  difficulty: "Difficulty",
-  route: "Route · a Classic run visits these in order",
-  beginRun: "Begin run",
+    mode: "Mode",
+    mode_classic: "Classic",
+    mode_survival: "Survival",
+    difficulty: "Difficulty",
+    difficulty_Easy: "Easy",
+    difficulty_Normal: "Normal",
+    difficulty_Hard: "Hard",
+    route: "Route · a Classic run visits these in order",
+    beginRun: "Begin run",
 
-  collectionHeading: "Creature collection",
-  /** The progress line over the grid: owned / total (`08` §4.2). */
-  collectionProgress: (owned: number, total: number): string => `${owned} / ${total} creatures`,
-  bestiaryNotInPhase: "Bestiary — not in this phase",
-  later: "Later · not in this phase",
-} as const;
+    collectionHeading: "Creature collection",
+    /** The progress line over the grid (`08` §4.2); `{owned}` and `{total}` are filled in. */
+    collectionProgress: "{owned} / {total} creatures",
+    bestiaryNotInPhase: "Bestiary — not in this phase",
+  },
+  {
+    title: "HORDEN",
+    essence: "精華",
+    tabs: "營地分頁",
+    back: "返回",
+    tab_camp: "營地",
+    tab_collection: "圖鑑",
+    tab_laboratory: "研究室",
+    tab_statistics: "統計",
+    tab_settings: "設定",
 
-/** The top-bar label of each tab (`08` §4.1). */
-export const TAB_LABELS: Readonly<Record<HubTab, string>> = {
-  camp: "Camp",
-  collection: "Collection",
-  laboratory: "Laboratory",
-  statistics: "Statistics",
-  settings: "Settings",
-};
+    roster: "生物",
+    rosterHint: "← → 切換",
+    portrait: "生物肖像",
+    unlocked: "已解鎖",
+    locked: "未解鎖",
+    startingAbility: "初始技能",
+    passive: "被動",
+    passiveNotInPhase: "被動 — 本階段尚未開放",
+    ultimate: "終極技",
+    maxHealth: "最大生命",
+    moveSpeed: "移動速度",
+    cooldown: "冷卻",
+
+    mode: "模式",
+    mode_classic: "經典",
+    mode_survival: "生存",
+    difficulty: "難度",
+    difficulty_Easy: "簡單",
+    difficulty_Normal: "普通",
+    difficulty_Hard: "困難",
+    route: "路線 · 經典模式依序經過",
+    beginRun: "開始冒險",
+
+    collectionHeading: "生物圖鑑",
+    collectionProgress: "{owned} / {total} 隻生物",
+    bestiaryNotInPhase: "怪物圖鑑 — 本階段尚未開放",
+  },
+);
+
+export type HubStrings = Strings<keyof (typeof HUB_CATALOG)["en-US"]>;
+
+/** The hub copy in `locale`; a missing key falls back to English. */
+export function hubStrings(locale: Locale): HubStrings {
+  return resolveStrings(HUB_CATALOG, locale);
+}
+
+/** The English copy, the ratified strings. */
+export const HUB_STRINGS = HUB_CATALOG["en-US"];
+
+/** The top-bar label of a tab (`08` §4.1). */
+export function tabLabel(strings: HubStrings, tab: HubTab): string {
+  return strings[`tab_${tab}`];
+}
+
+/** The Collection's progress line, "owned / total" (`08` §4.2). */
+export function collectionProgress(strings: HubStrings, owned: number, total: number): string {
+  return strings.collectionProgress
+    .replace("{owned}", String(owned))
+    .replace("{total}", String(total));
+}
 
 /** `R-1.3` — the two modes, in display order. */
-export const MODE_CHOICES: readonly { readonly id: RunMode; readonly label: string }[] = [
-  { id: "classic", label: "Classic" },
-  { id: "survival", label: "Survival" },
-];
+export const MODE_CHOICES: readonly RunMode[] = ["classic", "survival"];
 
 /** `R-11.5` — the difficulties, in display order. */
 export const DIFFICULTY_CHOICES: readonly RunDifficulty[] = ["Easy", "Normal", "Hard"];

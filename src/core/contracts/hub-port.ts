@@ -25,6 +25,12 @@ export const CAM_SENSITIVITY_RANGE = { min: 0.1, max: 5.0, step: 0.1 } as const;
 export type UiScale = 0.8 | 1 | 1.25 | 1.5;
 
 /**
+ * The interface languages (UI v2 F9): `en-US` is the default and the fallback for a missing
+ * string. A UI setting only: it never reaches the sim or the `R-16.5` run hash.
+ */
+export type UiLocale = "en-US" | "zh-Hant-TW";
+
+/**
  * What the hub hands the run to start it (`08` §3.1, §5.4): the creature, the mode and the
  * starting difficulty. The run seed is not part of it: the run's owner draws one per run
  * and per Retry (`R-1.2`).
@@ -85,8 +91,9 @@ export interface ProfileReadModel {
  * §2.4 ships disabled (graphics tier, three volumes, damage numbers) are not here: there is
  * nothing behind them to read or write.
  *
- * Only `camSensitivity`, `difficulty` and `reducedMotion` reach the durable record
- * (`12` §5.2); `invertY`, `uiScale` and `screenShake` last for the session. `reducedMotion`
+ * `camSensitivity`, `difficulty`, `reducedMotion`, `locale` and `highContrastHud` reach the
+ * durable record (`12` §5.2); `invertY`, `uiScale` and `screenShake` last for the session.
+ * Only `difficulty` and `reducedMotion` reach a run (`R-16.5`). `reducedMotion`
  * and `screenShake` round-trip through the one persisted bit by `08` §11.1's lossy rule.
  */
 export interface SettingsModel {
@@ -102,6 +109,10 @@ export interface SettingsModel {
   readonly reducedMotion: boolean;
   /** `R-11.5` — the difficulty the next run starts at. */
   readonly difficulty: RunDifficulty;
+  /** UI v2 F9 — the interface language, applied live. */
+  readonly locale: UiLocale;
+  /** UI v2 §8 — opaque dock windows, a heavier outline and a hatched cooldown sweep. */
+  readonly highContrastHud: boolean;
 }
 
 /** The hub's port to the profile and the settings (`08` §2.2). */

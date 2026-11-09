@@ -7,7 +7,7 @@ export { SettingsScreen } from "./settings-screen";
 export type { SettingsScreenProps } from "./settings-screen";
 export {
   COLLECTION_CSS,
-  COLLECTION_LATER,
+  collectionLater,
   CreatureCollection,
   CreatureCollectionView,
 } from "./collection";
@@ -19,4 +19,13 @@ export type { StatisticsScreenProps } from "./statistics";
 export { buildCreatureCards, regionNames, unlockRequirementText } from "./hub-view";
 export type { AbilityRowView, CreatureCardView } from "./hub-view";
 export { HUB_CSS } from "./hub-css";
-export { DIFFICULTY_CHOICES, HUB_STRINGS, MODE_CHOICES, TAB_LABELS } from "./hub-strings";
+export {
+  collectionProgress,
+  DIFFICULTY_CHOICES,
+  HUB_CATALOG,
+  HUB_STRINGS,
+  hubStrings,
+  MODE_CHOICES,
+  tabLabel,
+} from "./hub-strings";
+export type { HubStrings } from "./hub-strings";

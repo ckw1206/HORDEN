@@ -8,13 +8,14 @@
  */
 
 import { CreatureChip } from "./collection/creature-chip";
-import { HUB_STRINGS } from "./hub-strings";
+import type { HubStrings } from "./hub-strings";
 import type { AbilityRowView, CreatureCardView } from "./hub-view";
 
 function AbilityRow(props: {
   readonly label: string;
   readonly ability: AbilityRowView;
   readonly testId: string;
+  readonly cooldownLabel: string;
   readonly cooldown?: string;
 }) {
   const { name, element, description } = props.ability;
@@ -26,7 +27,7 @@ function AbilityRow(props: {
         {element === "" ? "" : ` · ${element}`}
         {props.cooldown === undefined || props.cooldown === ""
           ? ""
-          : ` · ${HUB_STRINGS.cooldown} ${props.cooldown}`}
+          : ` · ${props.cooldownLabel} ${props.cooldown}`}
         <br />
         {description}
       </span>
@@ -35,7 +36,13 @@ function AbilityRow(props: {
 }
 
 /** The details window of one creature. */
-export function CreatureDetails({ card }: { readonly card: CreatureCardView }) {
+export function CreatureDetails({
+  card,
+  strings,
+}: {
+  readonly card: CreatureCardView;
+  readonly strings: HubStrings;
+}) {
   return (
     <section
       className="hz-panel hz-detail"
@@ -49,38 +56,40 @@ export function CreatureDetails({ card }: { readonly card: CreatureCardView }) {
           {card.name}
         </h2>
         <span className="hz-tag" data-testid="detail-status">
-          {card.locked ? `${HUB_STRINGS.locked}: ${card.requirement}` : `${HUB_STRINGS.unlocked} ✓`}
+          {card.locked ? `${strings.locked}: ${card.requirement}` : `${strings.unlocked} ✓`}
         </span>
       </div>
       <p className="hz-detail-description" data-testid="detail-description">
         {card.description}
       </p>
       <div className="hz-detail-row" data-testid="detail-stats">
-        <span className="hz-detail-label">{HUB_STRINGS.maxHealth}</span>
+        <span className="hz-detail-label">{strings.maxHealth}</span>
         <span>{card.maxHealth}</span>
-        <span className="hz-detail-label">{HUB_STRINGS.moveSpeed}</span>
+        <span className="hz-detail-label">{strings.moveSpeed}</span>
         <span>{card.moveSpeed}</span>
         {card.modifiers.map((line) => (
           <span key={line}>{line}</span>
         ))}
       </div>
       <AbilityRow
-        label={HUB_STRINGS.startingAbility}
+        label={strings.startingAbility}
         testId="detail-starting-ability"
+        cooldownLabel={strings.cooldown}
         ability={card.startingAbility}
       />
       <AbilityRow
-        label={HUB_STRINGS.ultimate}
+        label={strings.ultimate}
         testId="detail-ultimate"
+        cooldownLabel={strings.cooldown}
         ability={card.ultimate}
         cooldown={card.ultimate.cooldown}
       />
       <div className="hz-detail-row" data-testid="detail-passive">
-        {card.passive === HUB_STRINGS.passiveNotInPhase ? (
-          <span className="hz-detail-label">{card.passive}</span>
+        {card.passive === null ? (
+          <span className="hz-detail-label">{strings.passiveNotInPhase}</span>
         ) : (
           <>
-            <span className="hz-detail-label">{HUB_STRINGS.passive}</span>
+            <span className="hz-detail-label">{strings.passive}</span>
             <span>{card.passive}</span>
           </>
         )}
@@ -97,6 +106,7 @@ export interface RosterStripProps {
   /** The test id prefix of each chip (`roster` on Camp, `collection` on the Collection). */
   readonly prefix: string;
   readonly onSelect: (creatureId: string) => void;
+  readonly strings: HubStrings;
   /** Gives the selected chip the screen's initial focus. */
   readonly autofocus?: boolean;
 }
@@ -108,10 +118,11 @@ export function RosterStrip({
   name,
   prefix,
   onSelect,
+  strings,
   autofocus = false,
 }: RosterStripProps) {
   return (
-    <div role="radiogroup" aria-label={HUB_STRINGS.roster} className="hz-roster">
+    <div role="radiogroup" aria-label={strings.roster} className="hz-roster">
       {cards.map((entry) => (
         <label
           key={entry.id}
