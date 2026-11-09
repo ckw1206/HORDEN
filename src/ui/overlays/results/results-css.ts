@@ -40,7 +40,6 @@ export const RESULTS_CSS = `
 .hz-visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .hz-results-actions{grid-column:1 / -1;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--hz-space-3)}
 .hz-results-notes{display:flex;flex-direction:column;gap:var(--hz-space-1);flex:1 1 320px}
-.hz-results .hz-notice{margin:0;padding:var(--hz-space-1) var(--hz-space-2);font-family:var(--hz-font-flavour);font-style:italic;background:var(--hz-cream);border-left:6px solid var(--hz-go)}
 .hz-results-chip{margin:0;padding:var(--hz-space-1) var(--hz-space-3);font-family:var(--hz-font-label);font-size:var(--hz-fs-13);color:var(--hz-cream);background:var(--hz-ink)}
 .hz-results-buttons{display:flex;flex-wrap:wrap;gap:var(--hz-space-2);margin-left:auto}
 @media (prefers-reduced-motion:no-preference){.hz-results .hz-window{animation:hz-results-in 160ms steps(4) both}}

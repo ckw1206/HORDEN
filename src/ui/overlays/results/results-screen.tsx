@@ -19,7 +19,8 @@ import {
   type BuildPick,
 } from "../../store";
 import { contentUpgradeCopy } from "../level-up/upgrade-copy";
-import { RESULTS_STRINGS } from "../overlay-strings";
+import { fill } from "../overlay-strings";
+import { formatNumber, Notice, WINDOW_CSS, type Locale } from "../../root/kit";
 import {
   createResultsActions,
   handleResultsKey,
@@ -35,7 +36,7 @@ import {
   finishedReveal,
   type RevealState,
 } from "./results-reveal";
-import { RESULTS_EXTRA_STRINGS, STEP_RAIL } from "./results-strings";
+import { STEP_RAIL } from "./results-strings";
 import { buildResultsView, type ResultsRow, type ResultsView } from "./results-view";
 
 /** Where this run's progress stands (`08` §2.5.5, §8.4); fed by the run owner. */
@@ -83,7 +84,7 @@ function Ledger(props: { readonly rows: readonly ResultsRow[]; readonly testId: 
 /** The sum of the first `count` rows' values; the partial total while the rows tick in. */
 function partialTotal(rows: readonly ResultsRow[], count: number): number {
   let total = 0;
-  for (let i = 0; i < count && i < rows.length; i += 1) total += Number(rows[i]?.value ?? 0);
+  for (let i = 0; i < count && i < rows.length; i += 1) total += rows[i]?.amount ?? 0;
   return total;
 }
 
@@ -101,6 +102,7 @@ export function ResultsScreenView(props: {
   readonly registerPrimary?: (element: HTMLButtonElement | null) => void;
 }) {
   const { view, actions } = props;
+  const t = view.strings;
   const persistence = props.persistence ?? PROFILE_PATH;
   const guest = persistence.guest;
   const keepRequested = props.keepRequested === true;
@@ -109,7 +111,7 @@ export function ResultsScreenView(props: {
   const ticking = stage === 2 && reveal.tick < view.essenceRows.length;
   const essenceRows = stage === 2 ? view.essenceRows.slice(0, reveal.tick) : view.essenceRows;
   const essenceTotal = ticking
-    ? String(partialTotal(view.essenceRows, reveal.tick))
+    ? formatNumber(partialTotal(view.essenceRows, reveal.tick), view.locale)
     : view.essenceTotal;
   // `08` §2.5.5: on the guest path the chip renders only while an accepted conversion is in
   // flight, never against a lane that has nothing to save.
@@ -122,6 +124,7 @@ export function ResultsScreenView(props: {
   return (
     <div
       className="hz-overlay hz-results hz-v2"
+      lang={view.locale}
       role="dialog"
       aria-modal="true"
       aria-labelledby="hz-results-title"
@@ -131,7 +134,10 @@ export function ResultsScreenView(props: {
       data-stage={stage}
       onClick={() => props.onSkip?.()}
     >
-      <style>{RESULTS_CSS}</style>
+      <style>
+        {WINDOW_CSS}
+        {RESULTS_CSS}
+      </style>
       <header className="hz-results-head">
         <h2 id="hz-results-title" className="hz-results-headline" data-testid="results-headline">
           {view.headline}
@@ -143,13 +149,13 @@ export function ResultsScreenView(props: {
         ) : null}
       </header>
       <ol className="hz-results-rail" data-testid="results-rail" aria-label="Reveal">
-        {STEP_RAIL.map((label, index) => (
+        {STEP_RAIL.map((key, index) => (
           <li
-            key={label}
+            key={key}
             data-state={index < stage ? "done" : index === stage ? "current" : "todo"}
             aria-current={index === stage ? "step" : undefined}
           >
-            <span className="hz-results-rail-n">{index + 1}</span> {label}
+            <span className="hz-results-rail-n">{index + 1}</span> {t[key]}
           </li>
         ))}
       </ol>
@@ -159,15 +165,15 @@ export function ResultsScreenView(props: {
           <section className="hz-window" data-testid="results-stats" aria-labelledby="hz-r-run">
             <div className="hz-window-bar">
               <h3 id="hz-r-run" className="hz-window-title">
-                {RESULTS_EXTRA_STRINGS.thisRunHeading}
+                {t.thisRunHeading}
               </h3>
             </div>
             <div className="hz-window-body">
               <Cells rows={view.cells} testId="results-stats-list" />
               <details className="hz-results-details" data-testid="results-details">
-                <summary>{RESULTS_EXTRA_STRINGS.details}</summary>
+                <summary>{t.details}</summary>
                 <Ledger rows={view.details} testId="results-details-list" />
-                <h4 className="hz-results-sub">{RESULTS_EXTRA_STRINGS.killsHeading}</h4>
+                <h4 className="hz-results-sub">{t.killsHeading}</h4>
                 <Ledger rows={view.kills} testId="results-kills-table" />
                 <Ledger rows={view.identity} testId="results-identity" />
               </details>
@@ -183,25 +189,25 @@ export function ResultsScreenView(props: {
           >
             <div className="hz-window-bar">
               <h3 id="hz-r-essence" className="hz-window-title">
-                {RESULTS_EXTRA_STRINGS.essenceHeading}
+                {t.essenceHeading}
               </h3>
             </div>
             <div className="hz-window-body">
               {view.essenceRows.length === 0 ? (
                 <p className="hz-results-none" data-testid="results-essence-none">
-                  {RESULTS_EXTRA_STRINGS.essenceNone}
+                  {t.essenceNone}
                 </p>
               ) : (
                 <Ledger rows={essenceRows} testId="results-essence-breakdown" />
               )}
-              {!ticking && view.essenceZeroCount > 0 ? (
+              {!ticking && view.essenceZeroLabel !== null ? (
                 <div className="hz-ledger-row hz-ledger-zero" data-testid="results-essence-zero">
-                  <dt>{RESULTS_EXTRA_STRINGS.zeroSources(view.essenceZeroCount)}</dt>
+                  <dt>{view.essenceZeroLabel}</dt>
                   <dd>0</dd>
                 </div>
               ) : null}
               <div className="hz-ledger-row hz-ledger-total">
-                <dt>{RESULTS_EXTRA_STRINGS.essenceTotal}</dt>
+                <dt>{t.essenceTotal}</dt>
                 <dd>
                   <span aria-hidden="true">◆ </span>
                   <span data-testid="results-essence-total">{essenceTotal}</span>
@@ -215,7 +221,7 @@ export function ResultsScreenView(props: {
           <section className="hz-window" data-testid="results-recap" aria-labelledby="hz-r-recap">
             <div className="hz-window-bar">
               <h3 id="hz-r-recap" className="hz-window-title">
-                {RESULTS_EXTRA_STRINGS.recapHeading}
+                {t.recapHeading}
               </h3>
             </div>
             <div className="hz-window-body">
@@ -231,18 +237,18 @@ export function ResultsScreenView(props: {
                       <span className="hz-tag" data-kind={persistence.kept ? "kept" : undefined}>
                         {guest
                           ? persistence.kept
-                            ? RESULTS_EXTRA_STRINGS.unlockKept
-                            : RESULTS_EXTRA_STRINGS.unlockNotKept
-                          : RESULTS_EXTRA_STRINGS.unlockEarned}
+                            ? t.unlockKept
+                            : t.unlockNotKept
+                          : t.unlockEarned}
                       </span>
                     </li>
                   ))}
                 </ul>
               ) : null}
               <div data-testid="results-picks">
-                <h4 className="hz-results-sub">{RESULTS_EXTRA_STRINGS.picksHeading}</h4>
+                <h4 className="hz-results-sub">{t.picksHeading}</h4>
                 {view.recap.length === 0 ? (
-                  <p className="hz-results-none">{RESULTS_EXTRA_STRINGS.noPicks}</p>
+                  <p className="hz-results-none">{t.noPicks}</p>
                 ) : (
                   <ol className="hz-results-recap">
                     {view.recap.map((pick, index) => (
@@ -269,29 +275,23 @@ export function ResultsScreenView(props: {
       <div className="hz-results-actions" data-testid="results-actions">
         {guest && stage >= 3 ? (
           <div className="hz-results-notes" data-testid="results-guest-notes">
-            <p className="hz-notice" data-testid="results-rank-kept">
-              {RESULTS_EXTRA_STRINGS.rankKept}
-            </p>
-            {persistence.kept ? null : (
-              <p className="hz-notice" data-testid="results-unbanked">
-                {RESULTS_EXTRA_STRINGS.unbanked}
-              </p>
-            )}
+            <Notice text={t.rankKept} tone="kept" testId="results-rank-kept" />
+            {persistence.kept ? null : <Notice text={t.unbanked} testId="results-unbanked" />}
           </div>
         ) : null}
         {showChip ? (
           <p className="hz-results-chip" role="status" data-testid="results-saving">
-            {RESULTS_EXTRA_STRINGS.saving}
+            {t.saving}
           </p>
         ) : null}
         {guest && persistence.kept ? (
           <p className="hz-results-chip" role="status" data-testid="results-kept">
-            {RESULTS_EXTRA_STRINGS.kept}
+            {t.kept}
           </p>
         ) : null}
         {!guest && persistence.balance !== undefined ? (
           <p className="hz-results-chip" role="status" data-testid="results-balance">
-            {RESULTS_EXTRA_STRINGS.balanceKept(persistence.balance.toLocaleString("en-US"))}
+            {fill(t.balanceKept, { balance: formatNumber(persistence.balance, view.locale) })}
           </p>
         ) : null}
         <div className="hz-results-buttons">
@@ -306,10 +306,10 @@ export function ResultsScreenView(props: {
               onClick={keepRequested ? undefined : () => actions.keepProgress()}
             >
               {keepRequested ? (
-                RESULTS_EXTRA_STRINGS.keepRequested
+                t.keepRequested
               ) : (
                 <>
-                  {RESULTS_EXTRA_STRINGS.keepProgress} <kbd className="hz-key">K</kbd>
+                  {t.keepProgress} <kbd className="hz-key">K</kbd>
                 </>
               )}
             </button>
@@ -322,7 +322,7 @@ export function ResultsScreenView(props: {
             ref={canKeep ? undefined : register}
             onClick={() => actions.restart()}
           >
-            {RESULTS_STRINGS.restart} <kbd className="hz-key">R</kbd>
+            {t.restart} <kbd className="hz-key">R</kbd>
           </button>
           <button
             type="button"
@@ -331,7 +331,7 @@ export function ResultsScreenView(props: {
             data-testid="results-main-menu"
             onClick={() => actions.mainMenu()}
           >
-            {RESULTS_EXTRA_STRINGS.camp} <kbd className="hz-key">Esc</kbd>
+            {t.camp} <kbd className="hz-key">Esc</kbd>
           </button>
         </div>
       </div>
@@ -355,12 +355,14 @@ export function ResultsScreen(props: {
   readonly picks?: readonly BuildPick[];
   readonly persistence?: ResultsPersistence;
   readonly reduceMotion?: boolean;
+  readonly locale?: Locale;
 }) {
   const bridge = useRunUiBridge();
+  const locale = props.locale ?? "en-US";
   const picks = props.picks ?? NO_PICKS;
   const view = useMemo(
-    () => buildResultsView(props.summary, picks, contentUpgradeCopy),
-    [props.summary, picks],
+    () => buildResultsView(props.summary, picks, contentUpgradeCopy, locale),
+    [props.summary, picks, locale],
   );
   const actions = useMemo(() => createResultsActions(bridge), [bridge]);
   const rowCount = view.essenceRows.length;
@@ -447,6 +449,8 @@ export function ResultsScreen(props: {
 export function ConnectedResults(props: {
   readonly persistence?: ResultsPersistence;
   readonly reduceMotion?: boolean;
+  /** The active UI locale (UI v2 F9); English when absent. */
+  readonly locale?: Locale;
 }) {
   const open = useRunUiSelector(selectResultsOpen);
   const summary = useRunUiSelector(selectResult);
@@ -456,6 +460,7 @@ export function ConnectedResults(props: {
     <ResultsScreen
       summary={summary}
       picks={tally.picks}
+      {...(props.locale === undefined ? {} : { locale: props.locale })}
       {...(props.persistence === undefined ? {} : { persistence: props.persistence })}
       {...(props.reduceMotion === undefined ? {} : { reduceMotion: props.reduceMotion })}
     />

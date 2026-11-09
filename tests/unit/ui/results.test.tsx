@@ -12,7 +12,7 @@ import {
   finishedReveal,
   initialReveal,
   nextReveal,
-  OUTCOME_HEADLINES,
+  overlayStrings,
   revealDelayMs,
   RESULTS_EXTRA_STRINGS,
   ResultsScreenView,
@@ -82,13 +82,13 @@ describe("results visibility (08 §8.3)", () => {
       "Survival time",
       "02:05",
       "Regions cleared",
-      "Bosses defeated",
+      ">Bosses<",
       "Damage dealt",
-      ">1234<",
+      ">1,234<",
       "Damage taken",
       ">321<",
       "Score",
-      ">4567<",
+      ">4,567<",
       "Final boss",
       "Guardian",
       "Seed",
@@ -149,7 +149,7 @@ describe("headline and rows (08 §8.4 step 1)", () => {
     const headlines = outcomes.map((outcome) => buildResultsView({ ...summary, outcome }).headline);
     expect(headlines).toEqual(["Region Cleared", "Defeated", "Run Abandoned"]);
     expect(new Set(headlines).size).toBe(3);
-    expect(OUTCOME_HEADLINES.abandoned).toBe("Run Abandoned");
+    expect(overlayStrings("en-US").outcomeAbandoned).toBe("Run Abandoned");
     expect(buildResultsView({ ...summary, outcome: "abandoned" }).abandoned).toBe(true);
     expect(buildResultsView({ ...summary, outcome: "failure" }).abandoned).toBe(false);
   });

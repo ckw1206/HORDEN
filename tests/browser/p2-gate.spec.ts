@@ -337,7 +337,7 @@ async function abandonRun(page: Page, tally?: DriveTally): Promise<void> {
   await openPause(page, tally);
   await page.getByTestId("pause-exit").click();
   await expect(page.getByTestId("pause-confirm")).toBeVisible();
-  await page.getByTestId("pause-confirm-yes").click();
+  await page.getByTestId("confirm-danger").click();
   await expect(page.getByTestId("results-screen")).toBeVisible();
   await expect(page.getByTestId("results-screen")).toHaveAttribute("data-stage", "4", {
     timeout: 30_000,
@@ -345,7 +345,9 @@ async function abandonRun(page: Page, tally?: DriveTally): Promise<void> {
 }
 
 async function resultsEssence(page: Page): Promise<number> {
-  return Number(((await page.getByTestId("results-essence-total").textContent()) ?? "").trim());
+  // The total is formatted through `Intl` (UI v2 F9), so digit grouping is stripped first.
+  const text = (await page.getByTestId("results-essence-total").textContent()) ?? "";
+  return Number(text.replace(/[^\d]/g, ""));
 }
 
 /**
@@ -592,11 +594,11 @@ test.describe("[P2] menus, kinematics, saving and bosses on the production build
     // (c) Pause -> Settings: sensitivity persists; unbuilt controls are disabled and labelled.
     await openPause(page, surface);
     await shot(page, "P2-pause.png");
-    for (const id of ["build-inspector", "run-statistics"]) {
-      const panel = page.getByTestId(`pause-${id}`);
-      await expect(panel).toHaveAttribute("data-disabled", "true");
-      await expect(panel).toContainText(NOT_IN_PHASE);
-    }
+    // UI v2 F2 binds the build inspector and the run-so-far panel (`08` §8.1): two live tabs.
+    await expect(page.getByTestId("pause-build")).toBeVisible();
+    await page.getByTestId("pause-tab-run").click();
+    await expect(page.getByTestId("pause-run-so-far")).toBeVisible();
+    await expect(page.getByTestId("pause-inspector")).not.toContainText(NOT_IN_PHASE);
     await page.getByTestId("pause-settings").click();
     await expect(page.getByTestId("settings-overlay")).toBeVisible();
     for (const id of [

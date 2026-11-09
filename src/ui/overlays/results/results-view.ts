@@ -13,14 +13,16 @@ import type { RunResultSummary, RunSummaryOutcome } from "@/core/contracts";
 import { formatRunTimer } from "../../hud";
 import type { BuildPick } from "../../store";
 import type { UpgradeCopyResolver } from "../level-up/upgrade-copy";
-import { MODE_LABELS, OUTCOME_HEADLINES, RESULTS_STRINGS } from "../overlay-strings";
+import { formatNumber, type Locale } from "../../root/kit";
+import { fill, MODE_KEYS, OUTCOME_KEYS, overlayStrings } from "../overlay-strings";
 import {
-  ESSENCE_SOURCE_LABELS,
+  ESSENCE_SOURCE_KEYS,
   ESSENCE_SOURCE_ORDER,
-  OUTCOME_SUBLINES,
-  RESULTS_EXTRA_STRINGS,
-  TIER_LABELS,
+  OUTCOME_SUBLINE_KEYS,
+  resultsStrings,
+  TIER_KEYS,
   TIER_ORDER,
+  type ResultsStrings,
 } from "./results-strings";
 
 /** One labelled figure. */
@@ -28,6 +30,8 @@ export interface ResultsRow {
   readonly id: string;
   readonly label: string;
   readonly value: string;
+  /** The raw figure, where the screen sums rows (the Essence tick-in). */
+  readonly amount?: number;
 }
 
 /** An unlocked creature card. */
@@ -70,14 +74,19 @@ export interface ResultsView {
   readonly recapMore: number;
   /** Seed, mode and content version, for reproducibility (`R-16.8`). */
   readonly identity: readonly ResultsRow[];
+  /** The collapsed zero-source line, or `null` when every source earned something. */
+  readonly essenceZeroLabel: string | null;
+  readonly locale: Locale;
+  /** The results copy in {@link locale}. */
+  readonly strings: ResultsStrings;
 }
 
 /** Shown in place of a figure the run did not measure (a count below zero). */
 const NOT_AVAILABLE = "—";
 
 /** A non-negative count as text; anything below zero is "not measured", never printed as a count. */
-function formatCount(value: number): string {
-  return value >= 0 ? String(Math.round(value)) : NOT_AVAILABLE;
+function formatCount(value: number, locale: Locale): string {
+  return value >= 0 ? formatNumber(Math.round(value), locale) : NOT_AVAILABLE;
 }
 
 /** Two capitals from the first two words, standing in for the icon (UI v2 §11.1). */
@@ -101,10 +110,14 @@ export function buildResultsView(
   summary: RunResultSummary | null,
   picks: readonly BuildPick[] = [],
   resolveCopy: UpgradeCopyResolver = () => undefined,
+  locale: Locale = "en-US",
 ): ResultsView {
+  const t = resultsStrings(locale);
+  const o = overlayStrings(locale);
+  const count = (value: number): string => formatCount(value, locale);
   if (summary === null) {
     return {
-      headline: RESULTS_STRINGS.fallbackHeadline,
+      headline: t.fallbackHeadline,
       subline: "",
       outcome: null,
       abandoned: false,
@@ -118,41 +131,40 @@ export function buildResultsView(
       recap: [],
       recapMore: 0,
       identity: [],
+      essenceZeroLabel: null,
+      locale,
+      strings: t,
     };
   }
   const survival = summary.mode === "survival";
   const dealt: ResultsRow = {
     id: "damage-dealt",
-    label: RESULTS_EXTRA_STRINGS.damageDealt,
-    value: formatCount(summary.damageDealt),
+    label: t.damageDealt,
+    value: count(summary.damageDealt),
   };
   const cells: ResultsRow[] = [
-    { id: "run-time", label: RESULTS_STRINGS.runTime, value: formatRunTimer(summary.runTimeS) },
-    { id: "level", label: RESULTS_STRINGS.playerLevel, value: String(summary.playerLevel) },
-    { id: "kills", label: RESULTS_STRINGS.kills, value: formatCount(summary.totalKills) },
+    { id: "run-time", label: t.runTime, value: formatRunTimer(summary.runTimeS) },
+    { id: "level", label: t.playerLevel, value: String(summary.playerLevel) },
+    { id: "kills", label: t.kills, value: count(summary.totalKills) },
     // Score is the Survival scoreboard only (`R-1.13`); Classic shows damage dealt instead.
-    survival
-      ? { id: "score", label: RESULTS_EXTRA_STRINGS.score, value: String(summary.score) }
-      : dealt,
+    survival ? { id: "score", label: t.score, value: formatNumber(summary.score, locale) } : dealt,
     {
       id: "regions",
-      label: RESULTS_EXTRA_STRINGS.regionsCleared,
-      value: formatCount(summary.regionsCleared),
+      label: t.regionsCleared,
+      value: count(summary.regionsCleared),
     },
     {
       id: "bosses",
-      label: RESULTS_EXTRA_STRINGS.bossesDefeated,
-      value: formatCount(summary.bossesDefeated),
+      label: t.bossesDefeated,
+      value: count(summary.bossesDefeated),
     },
   ];
-  const details: ResultsRow[] = [
-    { id: "mode", label: RESULTS_STRINGS.mode, value: MODE_LABELS[summary.mode] },
-  ];
+  const details: ResultsRow[] = [{ id: "mode", label: t.mode, value: o[MODE_KEYS[summary.mode]] }];
   if (survival) {
     details.push(
       {
         id: "survival-time",
-        label: RESULTS_EXTRA_STRINGS.survivalTime,
+        label: t.survivalTime,
         value: formatRunTimer(summary.survivalSeconds),
       },
       dealt,
@@ -160,8 +172,8 @@ export function buildResultsView(
   }
   details.push({
     id: "damage-taken",
-    label: RESULTS_EXTRA_STRINGS.damageTaken,
-    value: formatCount(summary.damageTaken),
+    label: t.damageTaken,
+    value: count(summary.damageTaken),
   });
 
   const recap: ResultsPick[] = picks.map((pick) => {
@@ -179,36 +191,45 @@ export function buildResultsView(
     }
     essenceRows.push({
       id: `essence-${source}`,
-      label: ESSENCE_SOURCE_LABELS[source],
-      value: String(amount),
+      label: t[ESSENCE_SOURCE_KEYS[source]],
+      value: formatNumber(amount, locale),
+      amount,
     });
   }
 
   return {
-    headline: OUTCOME_HEADLINES[summary.outcome],
-    subline: OUTCOME_SUBLINES[summary.outcome],
+    headline: o[OUTCOME_KEYS[summary.outcome]],
+    subline: t[OUTCOME_SUBLINE_KEYS[summary.outcome]],
     outcome: summary.outcome,
     abandoned: summary.outcome === "abandoned",
     cells,
     details,
     kills: TIER_ORDER.map((tier) => ({
       id: `kills-${tier}`,
-      label: TIER_LABELS[tier],
-      value: formatCount(summary.killsByTier[tier]),
+      label: t[TIER_KEYS[tier]],
+      value: count(summary.killsByTier[tier]),
     })),
     essenceRows,
     essenceZeroCount,
-    essenceTotal: String(summary.essenceEarned),
+    essenceTotal: formatNumber(summary.essenceEarned, locale),
     unlocks: summary.unlocksEarned.map((id) => ({ id, name: capitalise(id) })),
     recap: recap.slice(0, RECAP_SHOWN),
     recapMore: Math.max(0, recap.length - RECAP_SHOWN),
     identity: [
-      { id: "seed", label: RESULTS_EXTRA_STRINGS.seed, value: String(summary.runSeed) },
+      { id: "seed", label: t.seed, value: String(summary.runSeed) },
       {
         id: "content-version",
-        label: RESULTS_EXTRA_STRINGS.contentVersion,
+        label: t.contentVersion,
         value: summary.contentVersion,
       },
     ],
+    essenceZeroLabel:
+      essenceZeroCount === 0
+        ? null
+        : essenceZeroCount === 1
+          ? t.zeroSourceOne
+          : fill(t.zeroSourcesMany, { count: essenceZeroCount }),
+    locale,
+    strings: t,
   };
 }

@@ -16,7 +16,15 @@ import type { UiProjection } from "@/core/contracts";
 import type { UpgradeDefId } from "@/core/ids";
 import { SLOTS_ACTIVE_MAX } from "@/content/abilities";
 import type { BuildPick } from "../../store";
-import { CATEGORY_LABELS, LEVEL_UP_STRINGS, RARITY_GLYPHS } from "../overlay-strings";
+import type { Locale } from "../../root/kit";
+import {
+  CATEGORY_KEYS,
+  fill,
+  overlayStrings,
+  RARITY_GLYPHS,
+  RARITY_KEYS,
+  type OverlayStrings,
+} from "../overlay-strings";
 import type { UpgradeCopy, UpgradeCopyResolver } from "./upgrade-copy";
 
 /** The offer as published in the projection (`02` §9.2, `R-9.9`). */
@@ -35,6 +43,8 @@ export interface LevelUpCardView {
   readonly description: string;
   readonly rarity: Rarity;
   readonly rarityGlyph: string;
+  /** The rarity word in the active locale (`08` §7.2). */
+  readonly rarityLabel: string;
   readonly category: UpgradeCategory | null;
   readonly categoryLabel: string | null;
   readonly drawnIndex: number;
@@ -57,6 +67,15 @@ export interface LevelUpView {
   readonly cards: readonly LevelUpCardView[];
   readonly rerolls: number;
   readonly banishes: number;
+  /** "Level up N" or "Round N cleared — choose a reward" (`08` §7.8). */
+  readonly heading: string;
+  /** The italic prompt, or `null` for a round-end choice (`08` §7.8). */
+  readonly prompt: string | null;
+  /** The footer labels: a count while the budget lasts, the "No …" label at 0 (`08` §7.3). */
+  readonly rerollLabel: string;
+  readonly banishLabel: string;
+  readonly skipLabel: string;
+  readonly locale: Locale;
 }
 
 /** What the build looks like when the offer is read: the owned actives and the picks so far. */
@@ -73,7 +92,12 @@ interface CardFacts {
   readonly compare: CompareRow | null;
 }
 
-type FactsFor = (copy: UpgradeCopy, id: UpgradeDefId, build: LevelUpBuild) => CardFacts;
+type FactsFor = (
+  copy: UpgradeCopy,
+  id: UpgradeDefId,
+  build: LevelUpBuild,
+  t: OverlayStrings,
+) => CardFacts;
 
 function ownedLevel(build: LevelUpBuild, abilityId: string | undefined): number {
   return build.activeAbilities.find((a) => a.abilityId === abilityId)?.level ?? 0;
@@ -86,47 +110,46 @@ function pickedLevel(build: LevelUpBuild, id: UpgradeDefId): number {
 }
 
 /** An attribute or passive: its level from the picks; no compare row. */
-const stackable: FactsFor = (_copy, id, build) => {
+const stackable: FactsFor = (_copy, id, build, t) => {
   const current = pickedLevel(build, id);
   return {
-    levelLine:
-      current === 0 ? LEVEL_UP_STRINGS.levelNew : LEVEL_UP_STRINGS.levels(current, current + 1),
+    levelLine: current === 0 ? t.levelNew : fill(t.levels, { current, next: current + 1 }),
     effectText: null,
     compare: null,
   };
 };
 
 const FACTS: Readonly<Record<UpgradeCategory, FactsFor>> = {
-  AbilityUpgrade(copy, _id, build) {
+  AbilityUpgrade(copy, _id, build, t) {
     const track = copy.ability;
     const current = ownedLevel(build, track?.abilityId);
     const next = current + 1;
     const nextText = track?.effectByLevel[next] ?? null;
     return {
-      levelLine: LEVEL_UP_STRINGS.levels(current, next),
+      levelLine: fill(t.levels, { current, next }),
       effectText: nextText,
       compare: {
-        now: track?.effectByLevel[current] ?? LEVEL_UP_STRINGS.levelOnly(current),
-        next: nextText ?? LEVEL_UP_STRINGS.levelOnly(next),
+        now: track?.effectByLevel[current] ?? fill(t.levelOnly, { level: current }),
+        next: nextText ?? fill(t.levelOnly, { level: next }),
       },
     };
   },
-  NewAbility(_copy, _id, build) {
+  NewAbility(_copy, _id, build, t) {
     const free = Math.max(0, SLOTS_ACTIVE_MAX - build.activeAbilities.length);
     return {
-      levelLine: LEVEL_UP_STRINGS.levelNew,
+      levelLine: t.levelNew,
       effectText: null,
-      compare: { now: null, next: LEVEL_UP_STRINGS.freeSlots(free, SLOTS_ACTIVE_MAX) },
+      compare: { now: null, next: fill(t.freeSlots, { free, max: SLOTS_ACTIVE_MAX }) },
     };
   },
-  Special(copy) {
+  Special(copy, _id, _build, t) {
     return {
-      levelLine: LEVEL_UP_STRINGS.levelEvolve,
+      levelLine: t.levelEvolve,
       effectText: null,
       compare:
         copy.replaces.length === 0
           ? null
-          : { now: null, next: LEVEL_UP_STRINGS.replaces(copy.replaces.join(", ")) },
+          : { now: null, next: fill(t.replaces, { names: copy.replaces.join(", ") }) },
     };
   },
   Attribute: stackable,
@@ -141,19 +164,22 @@ export function buildLevelUpView(
   choice: LevelUpChoice,
   resolveCopy: UpgradeCopyResolver,
   build: LevelUpBuild = NO_BUILD,
+  locale: Locale = "en-US",
 ): LevelUpView {
+  const t = overlayStrings(locale);
   const cards = choice.candidates.map((candidate, index): LevelUpCardView => {
     const copy = resolveCopy(candidate.upgradeDefId);
     const facts =
-      copy === undefined ? null : FACTS[copy.category](copy, candidate.upgradeDefId, build);
+      copy === undefined ? null : FACTS[copy.category](copy, candidate.upgradeDefId, build, t);
     return {
       upgradeDefId: candidate.upgradeDefId,
       name: copy?.name ?? candidate.upgradeDefId,
       description: copy?.description ?? "",
       rarity: candidate.rarity,
       rarityGlyph: RARITY_GLYPHS[candidate.rarity],
+      rarityLabel: t[RARITY_KEYS[candidate.rarity]],
       category: copy?.category ?? null,
-      categoryLabel: copy === undefined ? null : CATEGORY_LABELS[copy.category],
+      categoryLabel: copy === undefined ? null : t[CATEGORY_KEYS[copy.category]],
       drawnIndex: candidate.drawnIndex,
       hotkey: index < 9 ? String(index + 1) : null,
       levelLine: facts?.levelLine ?? null,
@@ -161,13 +187,22 @@ export function buildLevelUpView(
       compare: facts?.compare ?? null,
     };
   });
+  const round = choice.source === "round";
   return {
     source: choice.source,
-    roundIndex: choice.source === "round" ? (choice.roundIndex ?? null) : null,
+    roundIndex: round ? (choice.roundIndex ?? null) : null,
     level: choice.level,
     cards,
     rerolls: choice.rerolls,
     banishes: choice.banishes,
+    heading: round
+      ? fill(t.roundHeading, { round: choice.roundIndex ?? 0 })
+      : fill(t.levelUpHeading, { level: choice.level }),
+    prompt: round ? null : t.levelUpPrompt,
+    rerollLabel: choice.rerolls > 0 ? fill(t.reroll, { count: choice.rerolls }) : t.noRerolls,
+    banishLabel: choice.banishes > 0 ? fill(t.banish, { count: choice.banishes }) : t.noBanishes,
+    skipLabel: t.skip,
+    locale,
   };
 }
 

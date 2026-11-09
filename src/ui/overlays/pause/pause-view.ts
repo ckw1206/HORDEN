@@ -16,7 +16,9 @@ import { ABILITY_DEFS, SLOTS_ACTIVE_MAX } from "@/content/abilities";
 import { formatRunTimer, regionDisplayName } from "../../hud";
 import { EMPTY_RUN_TALLY, type RunTallySnapshot } from "../../store";
 import type { UpgradeCopyResolver } from "../level-up/upgrade-copy";
-import { PAUSE_STRINGS } from "./pause-strings";
+import type { Locale } from "../../root/kit";
+import { fill } from "../overlay-strings";
+import { pauseStrings, type PauseStrings } from "./pause-strings";
 
 /** One active ability row. */
 export interface PauseActiveRow {
@@ -25,6 +27,8 @@ export interface PauseActiveRow {
   readonly level: number;
   /** "Next Lv n", "Evolves →" or "Max". */
   readonly next: string;
+  /** "Lv n · " plus {@link next}, as the row shows it. */
+  readonly levelLine: string;
   /** The track's effect text at this level and the next (`04` §6), for the C15 tooltip. */
   readonly currentText: string | null;
   readonly nextText: string | null;
@@ -52,6 +56,9 @@ export interface PauseView {
   readonly actives: readonly PauseActiveRow[];
   readonly picks: readonly PausePickChip[];
   readonly stats: readonly PauseStat[];
+  readonly locale: Locale;
+  /** The pause copy in {@link locale}. */
+  readonly strings: PauseStrings;
 }
 
 /** The categories the inspector lists as chips; actives come from the projection. */
@@ -99,18 +106,23 @@ export function formatCompact(value: number, locale = "en-US"): string {
   );
 }
 
-function activeRow(active: UiProjection["activeAbilities"][number]): PauseActiveRow {
+function activeRow(
+  active: UiProjection["activeAbilities"][number],
+  t: PauseStrings,
+): PauseActiveRow {
   const facts = factsFor(active.abilityId);
   const atMax = facts !== undefined && active.level >= facts.levelMax;
+  const next = atMax
+    ? facts.evolves
+      ? t.evolves
+      : t.max
+    : fill(t.nextLevel, { level: active.level + 1 });
   return {
     abilityId: active.abilityId,
     name: facts?.name ?? active.abilityId,
     level: active.level,
-    next: atMax
-      ? facts.evolves
-        ? PAUSE_STRINGS.evolves
-        : PAUSE_STRINGS.max
-      : PAUSE_STRINGS.nextLevel(active.level + 1),
+    next,
+    levelLine: `${fill(t.level, { level: active.level })} · ${next}`,
     currentText: facts?.effectByLevel.get(active.level) ?? null,
     nextText: facts?.effectByLevel.get(active.level + 1) ?? null,
   };
@@ -135,24 +147,28 @@ export function buildPauseView(
   projection: UiProjection | null,
   tally: RunTallySnapshot = EMPTY_RUN_TALLY,
   resolveCopy: UpgradeCopyResolver = () => undefined,
+  locale: Locale = "en-US",
 ): PauseView {
+  const t = pauseStrings(locale);
   const actives = projection?.activeAbilities ?? [];
   return {
     regionName: projection === null ? null : regionDisplayName(projection.regionNameKey),
     timer: formatRunTimer(projection?.runTimeS ?? 0),
     seed: tally.runSeed === null ? null : seedShortId(tally.runSeed),
-    activeCount: PAUSE_STRINGS.activeCount(actives.length, SLOTS_ACTIVE_MAX),
-    actives: actives.map(activeRow),
+    activeCount: fill(t.activeCount, { used: actives.length, max: SLOTS_ACTIVE_MAX }),
+    actives: actives.map((a) => activeRow(a, t)),
     picks: pickChips(tally, resolveCopy),
     stats: [
-      { id: "kills", label: PAUSE_STRINGS.kills, value: String(tally.kills) },
-      { id: "dealt", label: PAUSE_STRINGS.dealt, value: formatCompact(tally.damageDealt) },
-      { id: "taken", label: PAUSE_STRINGS.taken, value: formatCompact(tally.damageTaken) },
+      { id: "kills", label: t.kills, value: formatCompact(tally.kills, locale) },
+      { id: "dealt", label: t.dealt, value: formatCompact(tally.damageDealt, locale) },
+      { id: "taken", label: t.taken, value: formatCompact(tally.damageTaken, locale) },
       {
         id: "wave",
-        label: PAUSE_STRINGS.wave,
+        label: t.wave,
         value: projection?.waveIndex === undefined ? "—" : String(projection.waveIndex),
       },
     ],
+    locale,
+    strings: t,
   };
 }

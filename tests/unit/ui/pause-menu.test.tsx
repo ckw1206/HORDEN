@@ -18,6 +18,7 @@ import {
 } from "@/ui/overlays";
 import { buildPauseView, seedShortId, type PauseView } from "@/ui/overlays/pause";
 import { createRunTally } from "@/ui/store";
+import { Confirm } from "@/ui/root/kit";
 import type { UpgradeCopyResolver } from "@/ui/overlays";
 import type { GameEvent } from "@/core/events";
 import type { EntityHandle, UpgradeDefId } from "@/core/ids";
@@ -54,6 +55,21 @@ function menu(step: PauseStep, bridge = fakeBridge(), withSettings = true) {
     : undefined;
   const tree = PauseMenuView({ view: VIEW, step, actions, ...(settings ? { settings } : {}) });
   return { tree, bridge, steps, actions, settings };
+}
+
+/** The kit `Confirm` element's props (it is a component, so its buttons are not in the tree). */
+function confirmProps(tree: unknown): { onSafe: () => void; onConfirm: () => void } {
+  const found: Record<string, unknown>[] = [];
+  const walk = (n: unknown): void => {
+    if (Array.isArray(n)) return n.forEach(walk);
+    if (typeof n !== "object" || n === null || !("props" in n)) return;
+    const el = n as { type: unknown; props: Record<string, unknown> };
+    if (el.type === Confirm) found.push(el.props);
+    walk(el.props["children"]);
+  };
+  walk(tree);
+  expect(found).toHaveLength(1);
+  return found[0] as { onSafe: () => void; onConfirm: () => void };
 }
 
 function click(tree: unknown, id: string): void {
@@ -100,23 +116,25 @@ describe("pause menu: Exit run needs the confirm (08 §8.1, R-1.11(c))", () => {
     expect(bridge.abandonRun).not.toHaveBeenCalled();
   });
 
-  it("the confirm step carries the exact copy", () => {
+  it("the confirm step carries the exact copy, and the safe option is the focused primary (C14)", () => {
     const { tree } = menu("confirm");
     const html = plain(renderToString(tree));
     expect(html).toContain("Abandon this run? Essence earned is kept.");
+    expect(html).toMatch(/data-variant="primary"[^>]*data-testid="confirm-safe"[^>]*>Keep playing/);
+    expect(html).toMatch(/data-variant="danger"[^>]*data-testid="confirm-danger"[^>]*>Abandon</);
     expect(PAUSE_STRINGS.confirm).toBe("Abandon this run? Essence earned is kept.");
   });
 
   it("confirming calls abandonRun exactly once, even on a repeated activation", () => {
     const { tree, bridge, actions } = menu("confirm");
-    click(tree, "pause-confirm-yes");
+    confirmProps(tree).onConfirm();
     actions.confirmExit();
     expect(bridge.abandonRun).toHaveBeenCalledTimes(1);
   });
 
   it("declining returns to the menu and abandons nothing", () => {
     const { tree, steps, bridge } = menu("confirm");
-    click(tree, "pause-confirm-no");
+    confirmProps(tree).onSafe();
     expect(steps).toEqual(["menu"]);
     expect(bridge.abandonRun).not.toHaveBeenCalled();
   });

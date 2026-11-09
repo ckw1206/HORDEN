@@ -21,7 +21,7 @@ import {
   type PauseStep,
 } from "./pause-actions";
 import { PAUSE_CSS } from "./pause-css";
-import { PAUSE_STRINGS } from "./pause-strings";
+import { Confirm, Tooltip, WINDOW_CSS, type Locale } from "../../root/kit";
 import { buildPauseView, type PauseView } from "./pause-view";
 
 /** The two F2 tabs of the right-hand window (UI v2 §5.6). */
@@ -29,27 +29,38 @@ export type PauseTab = "build" | "run";
 
 function BuildTab(props: { readonly view: PauseView }) {
   const { view } = props;
+  const t = view.strings;
   return (
     <div className="hz-pause-build" data-testid="pause-build">
       <h3 className="hz-pause-sub">{view.activeCount}</h3>
       <ul className="hz-pause-actives">
         {view.actives.map((row) => (
-          <li
-            key={row.abilityId}
-            className="hz-pause-active"
-            data-testid={`pause-active-${row.abilityId}`}
-            title={[row.currentText, row.nextText].filter((t) => t !== null).join(" → ")}
-          >
-            <span className="hz-pause-name">{row.name}</span>
-            <span className="hz-pause-level">
-              {PAUSE_STRINGS.level(row.level)} · {row.next}
-            </span>
+          <li key={row.abilityId} data-testid={`pause-active-${row.abilityId}`}>
+            <Tooltip
+              id={`hz-pause-tip-${row.abilityId}`}
+              content={
+                <>
+                  <strong>{row.name}</strong>
+                  {row.currentText !== null ? <span>{row.currentText}</span> : null}
+                  {row.nextText !== null ? <span>→ {row.nextText}</span> : null}
+                </>
+              }
+            >
+              <span
+                className="hz-pause-active"
+                tabIndex={0}
+                aria-describedby={`hz-pause-tip-${row.abilityId}`}
+              >
+                <span className="hz-pause-name">{row.name}</span>
+                <span className="hz-pause-level">{row.levelLine}</span>
+              </span>
+            </Tooltip>
           </li>
         ))}
       </ul>
-      <h3 className="hz-pause-sub">{PAUSE_STRINGS.picksHeading}</h3>
+      <h3 className="hz-pause-sub">{t.picksHeading}</h3>
       {view.picks.length === 0 ? (
-        <p className="hz-pause-none">{PAUSE_STRINGS.noPicks}</p>
+        <p className="hz-pause-none">{t.noPicks}</p>
       ) : (
         <ul className="hz-pause-chips" data-testid="pause-picks">
           {view.picks.map((chip) => (
@@ -87,6 +98,7 @@ export function PauseMenuView(props: {
   readonly registerFocus?: (element: HTMLButtonElement | null) => void;
 }) {
   const { view, step, actions } = props;
+  const t = view.strings;
   const tab = props.tab ?? "build";
   const register = (element: HTMLButtonElement | null): void => {
     props.registerFocus?.(element);
@@ -94,34 +106,38 @@ export function PauseMenuView(props: {
   return (
     <div
       className="hz-overlay hz-pause hz-v2"
+      lang={view.locale}
       role="dialog"
       aria-modal="true"
       aria-labelledby="hz-pause-title"
       data-testid="pause-menu"
       data-step={step}
     >
-      <style>{PAUSE_CSS}</style>
+      <style>
+        {WINDOW_CSS}
+        {PAUSE_CSS}
+      </style>
       <section className="hz-window hz-pause-main">
         <div className="hz-window-bar">
           <h2 id="hz-pause-title" className="hz-window-title" data-testid="pause-title">
-            {PAUSE_STRINGS.heading}
+            {t.heading}
           </h2>
         </div>
         <div className="hz-window-body">
           <dl className="hz-pause-header" data-testid="pause-header">
             {view.regionName !== null ? (
               <div className="hz-stat">
-                <dt>{PAUSE_STRINGS.region}</dt>
+                <dt>{t.region}</dt>
                 <dd data-testid="pause-region">{view.regionName}</dd>
               </div>
             ) : null}
             <div className="hz-stat">
-              <dt>{PAUSE_STRINGS.time}</dt>
+              <dt>{t.time}</dt>
               <dd data-testid="pause-timer">{view.timer}</dd>
             </div>
             {view.seed !== null ? (
               <div className="hz-stat">
-                <dt>{PAUSE_STRINGS.seed}</dt>
+                <dt>{t.seed}</dt>
                 <dd data-testid="pause-seed">{view.seed}</dd>
               </div>
             ) : null}
@@ -137,7 +153,7 @@ export function PauseMenuView(props: {
                 ref={register}
                 onClick={() => actions.resume()}
               >
-                {PAUSE_STRINGS.resume} <kbd className="hz-key">Esc</kbd>
+                {t.resume} <kbd className="hz-key">Esc</kbd>
               </button>
               {props.settings !== undefined ? (
                 <button
@@ -147,7 +163,7 @@ export function PauseMenuView(props: {
                   data-testid="pause-settings"
                   onClick={() => actions.openSettings()}
                 >
-                  {PAUSE_STRINGS.settings}
+                  {t.settings}
                 </button>
               ) : null}
               <button
@@ -157,7 +173,7 @@ export function PauseMenuView(props: {
                 data-testid="pause-exit"
                 onClick={() => actions.askExit()}
               >
-                {PAUSE_STRINGS.exitRun}
+                {t.exitRun}
               </button>
             </div>
           ) : null}
@@ -175,7 +191,7 @@ export function PauseMenuView(props: {
 
       {step !== "settings" ? (
         <section className="hz-window hz-pause-inspector" data-testid="pause-inspector">
-          <div className="hz-window-bar" role="tablist" aria-label={PAUSE_STRINGS.heading}>
+          <div className="hz-window-bar" role="tablist" aria-label={t.heading}>
             {(["build", "run"] as const).map((id) => (
               <button
                 key={id}
@@ -189,7 +205,7 @@ export function PauseMenuView(props: {
                 onFocus={() => props.onTab?.(id)}
                 onClick={() => props.onTab?.(id)}
               >
-                {id === "build" ? PAUSE_STRINGS.tabBuild : PAUSE_STRINGS.tabRunSoFar}
+                {id === "build" ? t.tabBuild : t.tabRunSoFar}
               </button>
             ))}
           </div>
@@ -206,45 +222,15 @@ export function PauseMenuView(props: {
 
       {step === "confirm" ? (
         <div className="hz-pause-confirm-scrim">
-          <section
-            className="hz-window hz-pause-confirm"
-            role="alertdialog"
-            aria-labelledby="hz-pause-confirm-title"
-            aria-describedby="hz-pause-confirm"
-            data-testid="pause-confirm"
-          >
-            <div className="hz-window-bar">
-              <h3 id="hz-pause-confirm-title" className="hz-window-title">
-                {PAUSE_STRINGS.confirmTitle}
-              </h3>
-            </div>
-            <div className="hz-window-body">
-              <p id="hz-pause-confirm" className="hz-pause-confirm-text">
-                {PAUSE_STRINGS.confirm}
-              </p>
-              <div className="hz-pause-confirm-actions">
-                <button
-                  type="button"
-                  className="hz-btn"
-                  data-variant="primary"
-                  data-testid="pause-confirm-no"
-                  ref={register}
-                  onClick={() => actions.cancelExit()}
-                >
-                  {PAUSE_STRINGS.confirmNo}
-                </button>
-                <button
-                  type="button"
-                  className="hz-btn"
-                  data-variant="danger"
-                  data-testid="pause-confirm-yes"
-                  onClick={() => actions.confirmExit()}
-                >
-                  {PAUSE_STRINGS.confirmYes}
-                </button>
-              </div>
-            </div>
-          </section>
+          <Confirm
+            title={t.confirmTitle}
+            message={t.confirm}
+            safeLabel={t.confirmNo}
+            confirmLabel={t.confirmYes}
+            onSafe={() => actions.cancelExit()}
+            onConfirm={() => actions.confirmExit()}
+            testId="pause-confirm"
+          />
         </div>
       ) : null}
     </div>
@@ -258,16 +244,25 @@ export function PauseMenuView(props: {
 export function PauseMenu(props: {
   readonly projection: UiProjection | null;
   readonly tally?: RunTallySnapshot;
+  readonly locale?: Locale;
   readonly settings?: { readonly store: SettingsStore; readonly port: SettingsPort };
 }) {
   const bridge = useRunUiBridge();
   const [step, setStep] = useState<PauseStep>("menu");
   const [tab, setTab] = useState<PauseTab>("build");
   const tally = props.tally ?? EMPTY_RUN_TALLY;
+  // The language can change from the Settings step, so the locale follows the store live.
+  const settingsStore = props.settings?.store;
+  const [storeLocale, setStoreLocale] = useState(() => settingsStore?.getState().settings.locale);
+  useEffect(
+    () => settingsStore?.subscribe((state) => setStoreLocale(state.settings.locale)),
+    [settingsStore],
+  );
+  const locale = storeLocale ?? props.locale ?? "en-US";
   const actions = useMemo(() => createPauseActions(bridge, setStep), [bridge]);
   const view = useMemo(
-    () => buildPauseView(props.projection, tally, contentUpgradeCopy),
-    [props.projection, tally],
+    () => buildPauseView(props.projection, tally, contentUpgradeCopy, locale),
+    [props.projection, tally, locale],
   );
   const focusTarget = useRef<HTMLButtonElement | null>(null);
   const latest = useRef({ step, actions });
@@ -306,6 +301,8 @@ export function PauseMenu(props: {
  */
 export function ConnectedPause(props: {
   readonly settings?: { readonly store: SettingsStore; readonly port: SettingsPort };
+  /** The UI locale when no settings store is supplied (UI v2 F9). */
+  readonly locale?: Locale;
 }) {
   const projection = useRunUiSelector((state) => state.projection);
   const tally = useRunUiSelector(selectTally);
@@ -314,6 +311,7 @@ export function ConnectedPause(props: {
     <PauseMenu
       projection={projection}
       tally={tally}
+      {...(props.locale === undefined ? {} : { locale: props.locale })}
       {...(props.settings === undefined ? {} : { settings: props.settings })}
     />
   );

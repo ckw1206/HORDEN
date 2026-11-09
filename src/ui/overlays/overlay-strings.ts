@@ -1,34 +1,98 @@
 /**
- * Overlay copy. Affordance names and the rarity and category vocabulary come from
- * `08` §7.1–§7.4 (Reroll, Banish, Skip; Common/Rare/Epic/Legendary; the five
- * categories); the results headlines and the action name come from `08` §8.3–§8.4.
- * The two headings and the stat labels are plain descriptive copy.
+ * Overlay copy as a keyed catalog per locale (UI v2 F9). Affordance names and the rarity and
+ * category vocabulary come from `08` §7.1–§7.4 (Reroll, Banish, Skip; Common/Rare/Epic/
+ * Legendary; the five categories); the results headlines and mode names from `08` §8.3–§8.4.
+ * A `{name}` in a string is a placeholder that {@link fill} replaces.
+ *
+ * The zh-Hant-TW strings are drafts awaiting the owner's ratification (`DECISIONS.md` D-442);
+ * until then the English strings are the ratified copy.
  */
 
 import type { Rarity, RunMode, UpgradeCategory } from "@/core/content-enums";
 import type { RunSummaryOutcome } from "@/core/contracts";
+import { defineCatalog, resolveStrings, type Locale, type Strings } from "../root/kit";
 
-export const LEVEL_UP_STRINGS = {
-  heading: "Level up",
-  prompt: "Choose an upgrade",
-  reroll: "Reroll",
-  banish: "Banish focused card",
-  /** `08` §7.3: the disabled label while the budget is 0. */
-  noRerolls: "No rerolls",
-  /** `08` §7.3: the disabled label while the budget is 0. */
-  noBanishes: "No banishes",
-  skip: "Skip · +◆ Essence",
-  levelNew: "New",
-  levelEvolve: "Evolve",
-  levels: (current: number, next: number): string => `Lv ${current} → ${next}`,
-  levelOnly: (level: number): string => `Lv ${level}`,
-  freeSlots: (free: number, max: number): string => `${free} of ${max} slots free`,
-  replaces: (names: string): string => `Replaces ${names}`,
-  /** Round-end choice header (`R-19.9`, `R-19.10`): `Round N cleared — choose a reward`. */
-  roundHeading: (roundIndex: number): string => `Round ${roundIndex} cleared — choose a reward`,
-} as const;
+export const OVERLAY_CATALOG = defineCatalog(
+  {
+    levelUpHeading: "Level up {level}",
+    levelUpPrompt: "Choose an upgrade",
+    /** Round-end choice header (`R-19.9`, `R-19.10`). */
+    roundHeading: "Round {round} cleared — choose a reward",
+    reroll: "Reroll ({count})",
+    banish: "Banish focused card ({count})",
+    /** `08` §7.3: the disabled label while the budget is 0. */
+    noRerolls: "No rerolls",
+    /** `08` §7.3: the disabled label while the budget is 0. */
+    noBanishes: "No banishes",
+    skip: "Skip · +◆ Essence",
+    levelNew: "New",
+    levelEvolve: "Evolve",
+    levels: "Lv {current} → {next}",
+    levelOnly: "Lv {level}",
+    freeSlots: "{free} of {max} slots free",
+    replaces: "Replaces {names}",
+    rarityCommon: "Common",
+    rarityRare: "Rare",
+    rarityEpic: "Epic",
+    rarityLegendary: "Legendary",
+    categoryNewAbility: "New ability",
+    categoryAbilityUpgrade: "Ability upgrade",
+    categoryAttribute: "Attribute",
+    categoryPassive: "Passive",
+    categorySpecial: "Special",
+    outcomeVictory: "Region Cleared",
+    outcomeFailure: "Defeated",
+    outcomeAbandoned: "Run Abandoned",
+    modeClassic: "Classic",
+    modeSurvival: "Survival",
+  },
+  {
+    levelUpHeading: "升級 {level}",
+    levelUpPrompt: "選擇一項強化",
+    roundHeading: "第 {round} 回合完成 — 選擇一項獎勵",
+    reroll: "重抽（{count}）",
+    banish: "放逐選中的卡（{count}）",
+    noRerolls: "沒有重抽次數",
+    noBanishes: "沒有放逐次數",
+    skip: "跳過 · +◆ 精華",
+    levelNew: "新",
+    levelEvolve: "進化",
+    levels: "Lv {current} → {next}",
+    levelOnly: "Lv {level}",
+    freeSlots: "{max} 格中空 {free} 格",
+    replaces: "取代 {names}",
+    rarityCommon: "普通",
+    rarityRare: "稀有",
+    rarityEpic: "史詩",
+    rarityLegendary: "傳說",
+    categoryNewAbility: "新技能",
+    categoryAbilityUpgrade: "技能強化",
+    categoryAttribute: "屬性",
+    categoryPassive: "被動",
+    categorySpecial: "特殊",
+    outcomeVictory: "區域淨空",
+    outcomeFailure: "落敗",
+    outcomeAbandoned: "放棄冒險",
+    modeClassic: "經典",
+    modeSurvival: "生存",
+  },
+);
 
-/** `08` §7.2: a rarity is a label word plus a shape glyph, never colour alone. */
+export type OverlayStrings = Strings<keyof (typeof OVERLAY_CATALOG)["en-US"]>;
+
+/** The overlay copy in `locale`; a missing key falls back to English. */
+export function overlayStrings(locale: Locale): OverlayStrings {
+  return resolveStrings(OVERLAY_CATALOG, locale);
+}
+
+/** Replace each `{name}` in `template` with `values[name]`. */
+export function fill(template: string, values: Readonly<Record<string, string | number>>): string {
+  return template.replace(/\{(\w+)\}/g, (match, name: string) =>
+    name in values ? String(values[name]) : match,
+  );
+}
+
+/** `08` §7.2: a rarity is a label word plus a shape glyph, never colour alone (UI v2 C7). */
 export const RARITY_GLYPHS: Readonly<Record<Rarity, string>> = {
   Common: "◇",
   Rare: "◆",
@@ -36,35 +100,33 @@ export const RARITY_GLYPHS: Readonly<Record<Rarity, string>> = {
   Legendary: "★",
 };
 
-/** `08` §7.1 "Category tag" (`R-10.1`). */
-export const CATEGORY_LABELS: Readonly<Record<UpgradeCategory, string>> = {
-  NewAbility: "New ability",
-  AbilityUpgrade: "Ability upgrade",
-  Attribute: "Attribute",
-  Passive: "Passive",
-  Special: "Special",
+type Key = keyof OverlayStrings;
+
+/** `08` §7.2: the rarity word's catalog key. */
+export const RARITY_KEYS: Readonly<Record<Rarity, Key>> = {
+  Common: "rarityCommon",
+  Rare: "rarityRare",
+  Epic: "rarityEpic",
+  Legendary: "rarityLegendary",
 };
 
-/** `08` §8.4 step 1: "Defeated" / "Region Cleared" / "Run Abandoned". */
-export const OUTCOME_HEADLINES: Readonly<Record<RunSummaryOutcome, string>> = {
-  victory: "Region Cleared",
-  failure: "Defeated",
-  abandoned: "Run Abandoned",
+/** `08` §7.1 "Category tag" (`R-10.1`): the catalog key per category. */
+export const CATEGORY_KEYS: Readonly<Record<UpgradeCategory, Key>> = {
+  NewAbility: "categoryNewAbility",
+  AbilityUpgrade: "categoryAbilityUpgrade",
+  Attribute: "categoryAttribute",
+  Passive: "categoryPassive",
+  Special: "categorySpecial",
 };
 
-export const RESULTS_STRINGS = {
-  /** Shown when the run has ended but no summary has been handed over. */
-  fallbackHeadline: "Run ended",
-  mode: "Mode",
-  runTime: "Run time",
-  playerLevel: "Player level",
-  kills: "Kills",
-  essence: "Essence earned",
-  /** `08` §8.4 step 5 names the action "Retry"; it calls `restartRun` (`08` §8.5). */
-  restart: "Retry",
-} as const;
+/** `08` §8.4 step 1: the headline's catalog key per outcome. */
+export const OUTCOME_KEYS: Readonly<Record<RunSummaryOutcome, Key>> = {
+  victory: "outcomeVictory",
+  failure: "outcomeFailure",
+  abandoned: "outcomeAbandoned",
+};
 
-export const MODE_LABELS: Readonly<Record<RunMode, string>> = {
-  classic: "Classic",
-  survival: "Survival",
+export const MODE_KEYS: Readonly<Record<RunMode, Key>> = {
+  classic: "modeClassic",
+  survival: "modeSurvival",
 };

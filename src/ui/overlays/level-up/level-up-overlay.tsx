@@ -21,7 +21,7 @@ import {
   useRunUiBridge,
   useRunUiSelector,
 } from "../../store";
-import { LEVEL_UP_STRINGS } from "../overlay-strings";
+import { WINDOW_CSS, type Locale } from "../../root/kit";
 import { LEVEL_UP_CSS } from "./level-up-css";
 import { createLevelUpActions, type LevelUpActions } from "./level-up-actions";
 import { clampIndex, handleLevelUpKey, type LevelUpKeyContext } from "./level-up-keys";
@@ -34,6 +34,8 @@ export interface LevelUpOverlayViewProps {
   readonly focusedIndex: number;
   readonly actions: LevelUpActions;
   readonly onFocusCard?: (index: number) => void;
+  /** Hover moves real focus too, so one card holds the ring (`08` §7.4 "hover / click: focus"). */
+  readonly onHoverCard?: (index: number) => void;
   readonly registerCard?: (index: number, element: HTMLButtonElement | null) => void;
   /** Play the deal-in; false for a queued reopen (`08` §7.6). */
   readonly dealIn?: boolean;
@@ -55,22 +57,22 @@ export function LevelUpOverlayView(props: LevelUpOverlayViewProps) {
   return (
     <div
       className="hz-overlay hz-level-up hz-v2"
+      lang={view.locale}
       data-source={view.source}
       role="dialog"
       aria-modal="true"
       aria-labelledby="hz-level-up-title"
       data-testid="level-up-overlay"
     >
-      <style>{LEVEL_UP_CSS}</style>
+      <style>
+        {WINDOW_CSS}
+        {LEVEL_UP_CSS}
+      </style>
       <header className="hz-level-up-head">
         <h2 id="hz-level-up-title" className="hz-level-up-title" data-testid="level-up-title">
-          {view.source === "round"
-            ? LEVEL_UP_STRINGS.roundHeading(view.roundIndex ?? 0)
-            : `${LEVEL_UP_STRINGS.heading} ${view.level}`}
+          {view.heading}
         </h2>
-        {view.source === "round" ? null : (
-          <p className="hz-level-up-prompt">{LEVEL_UP_STRINGS.prompt}</p>
-        )}
+        {view.prompt === null ? null : <p className="hz-level-up-prompt">{view.prompt}</p>}
       </header>
       <div className="hz-cards" data-deal={props.dealIn === true ? "in" : "none"}>
         {view.cards.map((card, index) => (
@@ -89,7 +91,7 @@ export function LevelUpOverlayView(props: LevelUpOverlayViewProps) {
               props.registerCard?.(index, element);
             }}
             onFocus={() => props.onFocusCard?.(index)}
-            onMouseEnter={() => props.onFocusCard?.(index)}
+            onMouseEnter={() => (props.onHoverCard ?? props.onFocusCard)?.(index)}
             onClick={() => actions.select(card.upgradeDefId)}
           >
             <span className="hz-card-head">
@@ -99,7 +101,7 @@ export function LevelUpOverlayView(props: LevelUpOverlayViewProps) {
                 data-rarity={card.rarity}
                 data-testid={`level-up-rarity-${index}`}
               >
-                <span aria-hidden="true">{card.rarityGlyph}</span> {card.rarity}
+                <span aria-hidden="true">{card.rarityGlyph}</span> {card.rarityLabel}
               </span>
             </span>
             <span className="hz-card-id">
@@ -146,13 +148,8 @@ export function LevelUpOverlayView(props: LevelUpOverlayViewProps) {
           disabled={view.rerolls <= 0}
           onClick={() => actions.reroll()}
         >
-          {view.rerolls > 0 ? (
-            <>
-              {LEVEL_UP_STRINGS.reroll} ({view.rerolls}) <kbd className="hz-key">R</kbd>
-            </>
-          ) : (
-            LEVEL_UP_STRINGS.noRerolls
-          )}
+          {view.rerollLabel}
+          {view.rerolls > 0 ? <kbd className="hz-key">R</kbd> : null}
         </button>
         <button
           type="button"
@@ -165,13 +162,8 @@ export function LevelUpOverlayView(props: LevelUpOverlayViewProps) {
             if (focused !== undefined) actions.banish(focused.upgradeDefId);
           }}
         >
-          {view.banishes > 0 ? (
-            <>
-              {LEVEL_UP_STRINGS.banish} ({view.banishes}) <kbd className="hz-key">B</kbd>
-            </>
-          ) : (
-            LEVEL_UP_STRINGS.noBanishes
-          )}
+          {view.banishLabel}
+          {view.banishes > 0 ? <kbd className="hz-key">B</kbd> : null}
         </button>
         <button
           type="button"
@@ -181,7 +173,7 @@ export function LevelUpOverlayView(props: LevelUpOverlayViewProps) {
           aria-keyshortcuts="S"
           onClick={() => actions.skip()}
         >
-          {LEVEL_UP_STRINGS.skip} <kbd className="hz-key">S</kbd>
+          {view.skipLabel} <kbd className="hz-key">S</kbd>
         </button>
       </div>
     </div>
@@ -238,6 +230,7 @@ export function LevelUpOverlay(props: {
       actions={actions}
       dealIn={key === firstKey.current}
       onFocusCard={setFocusedIndex}
+      onHoverCard={focusCard}
       registerCard={(index, element) => {
         cardRefs.current[index] = element;
       }}
@@ -246,7 +239,12 @@ export function LevelUpOverlay(props: {
 }
 
 /** The overlay wired to the store and the bridge. Renders nothing unless `LEVEL_UP` has an offer. */
-export function ConnectedLevelUp(props: { readonly resolveCopy?: UpgradeCopyResolver }) {
+export function ConnectedLevelUp(props: {
+  readonly resolveCopy?: UpgradeCopyResolver;
+  /** The active UI locale (UI v2 F9); English when absent. */
+  readonly locale?: Locale;
+}) {
+  const locale = props.locale ?? "en-US";
   const open = useRunUiSelector(selectLevelUpOpen);
   const choice = useRunUiSelector(selectChoice);
   const activeAbilities = useRunUiSelector(selectActiveAbilities);
@@ -256,9 +254,9 @@ export function ConnectedLevelUp(props: { readonly resolveCopy?: UpgradeCopyReso
   const view = useMemo(
     () =>
       open && choice !== null
-        ? buildLevelUpView(choice, resolveCopy, { activeAbilities, picks: tally.picks })
+        ? buildLevelUpView(choice, resolveCopy, { activeAbilities, picks: tally.picks }, locale)
         : null,
-    [open, choice, resolveCopy, activeAbilities, tally.picks],
+    [open, choice, resolveCopy, activeAbilities, tally.picks, locale],
   );
   const key = view === null ? null : offerKey(view);
   // One actions object per offer, so the resolved latch resets exactly when the offer changes.
