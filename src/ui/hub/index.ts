@@ -14,7 +14,7 @@ export {
 export type { CreatureCollectionViewProps } from "./collection";
 export { LAB_CSS, UpgradeLaboratory } from "./lab";
 export type { UpgradeLaboratoryProps } from "./lab";
-export { StatisticsScreen } from "./statistics";
+export { STATISTICS_CSS, StatisticsScreen } from "./statistics";
 export type { StatisticsScreenProps } from "./statistics";
 export { buildCreatureCards, regionNames, unlockRequirementText } from "./hub-view";
 export type { AbilityRowView, CreatureCardView } from "./hub-view";

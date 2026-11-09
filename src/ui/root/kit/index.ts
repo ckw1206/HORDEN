@@ -29,6 +29,7 @@ export type {
   TooltipViewProps,
 } from "./tooltip";
 export { LaterShelf } from "./later-shelf";
+export { monogram } from "./monogram";
 export type { LaterItem, LaterShelfProps } from "./later-shelf";
 export { LocaleMenu, LocaleMenuView, moveLocaleFocus } from "./locale-menu";
 export type { LocaleMenuProps, LocaleMenuViewProps } from "./locale-menu";

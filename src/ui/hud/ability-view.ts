@@ -7,6 +7,7 @@
 
 import type { UiProjection } from "@/core/contracts";
 import { ABILITY_DEFS } from "@/content/abilities";
+import { monogram } from "../root/kit";
 
 /** The projection's active-ability rows (`02` §9.2). */
 export type ActiveAbilityRows = UiProjection["activeAbilities"];
@@ -39,19 +40,6 @@ export function abilityName(id: string): string {
     nameById = built;
   }
   return nameById.get(id) ?? id;
-}
-
-/**
- * The two-letter monogram of a display name (UI v2 §3.3): the initials of its first two
- * words, or the first two letters of a one-word name, upper-cased.
- */
-export function monogram(name: string): string {
-  const words = name.trim().split(/[\s_-]+/);
-  const first = words[0] ?? "";
-  const second = words[1];
-  const letters =
-    second !== undefined && second !== "" ? first.charAt(0) + second.charAt(0) : first.slice(0, 2);
-  return letters.toUpperCase();
 }
 
 /** `left / max` as a percentage clamped to `[0, 100]`; `0` when `max` is not positive. */

@@ -367,9 +367,7 @@ test.describe("[P15] look and the round loop, production build", () => {
       // cannot fire yet would stop the frame loop when it fires (`sim/abilities` throws a named
       // error), and a Special power shows nowhere on the bar. The Attribute card is the pick
       // and the report records that the bar was not the evidence.
-      const attributeCard = page.locator(".hz-card").filter({
-        has: page.locator(".hz-card-tag", { hasText: /^Attribute$/ }),
-      });
+      const attributeCard = page.locator('.hz-card[data-kind="Attribute"]');
       await expect(attributeCard.first(), "the offer has an Attribute card (R-19.9)").toBeVisible();
       await attributeCard.first().click();
       await expect(overlay).toHaveCount(0);

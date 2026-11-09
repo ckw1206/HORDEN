@@ -15,15 +15,28 @@ import type { HubPort, ProfileReadModel, RunSetup, SettingsModel } from "@/core/
 import { BootGate, BootScreenView, START_STRINGS } from "@/ui/start";
 import {
   CreatureCollection,
+  COLLECTION_CSS,
   CreatureCollectionView,
   HUB_CATALOG,
+  HUB_CSS,
+  LAB_CSS,
+  STATISTICS_CSS,
   SettingsScreen,
-  StatisticsScreen,
   UpgradeLaboratory,
 } from "@/ui/hub";
 import { CONTENT_VERSION } from "@/content/registry";
-import { LocaleMenu, missingKeys } from "@/ui/root/kit";
-import { focusScreen, HubScreens, handleShellKey, SCREEN_EDGES, screensWithExit } from "@/ui/shell";
+import { LocaleMenu, missingKeys, WINDOW_CSS } from "@/ui/root/kit";
+import {
+  focusScreen,
+  HubScreens,
+  HubShell,
+  handleShellKey,
+  SCREEN_EDGES,
+  screensWithExit,
+} from "@/ui/shell";
+import { renderToStaticMarkup } from "react-dom/server";
+import { SETTINGS_CSS } from "@/ui/settings";
+import { START_CSS } from "@/ui/start";
 import { createHubStore, HUB_TABS, type HubStore, type ShellScreen } from "@/ui/store/hub-store";
 import { createSettingsStore } from "@/ui/store/settings-store";
 
@@ -287,11 +300,51 @@ describe("top bar (08 §4.1, UI v2 §5.2)", () => {
     const lab = r.screen().find((el) => el.type === UpgradeLaboratory);
     expect(lab?.props["port"]).toBe(r.port);
     expect((lab?.props["profile"] as ProfileReadModel).essenceBalance).toBe(120);
+    expect(lab?.props["locale"]).toBe("en-US");
+    expect(lab?.props["onBack"]).toBeUndefined();
+    // A purchase hands the re-read profile back, and the top-bar chip shows its balance.
+    (lab?.props["onProfileChange"] as (p: ProfileReadModel) => void)({
+      ...(lab?.props["profile"] as ProfileReadModel),
+      essenceBalance: 7,
+    });
+    expect(textOf(r.byId("hub-essence"))).toContain("7");
+    expect(textOf(r.byId("hub-essence"))).not.toContain("120");
     r.store.getState().setScreen("statistics");
     expect(textOf(r.byId("statistics-value-totalKills"))).toBe("321");
+    expect(r.byId("statistics-screen").props["lang"]).toBe("en-US");
+    expect(r.has("statistics-back")).toBe(false);
     r.store.getState().setScreen("settings");
     expect(r.screen().some((el) => el.type === SettingsScreen)).toBe(true);
-    expect(StatisticsScreen).toBeTypeOf("function");
+  });
+
+  it("loads each stylesheet once on every hub tab", async () => {
+    const r = rig();
+    await toCamp(r);
+    const sheets = {
+      WINDOW_CSS,
+      HUB_CSS,
+      START_CSS,
+      COLLECTION_CSS,
+      LAB_CSS,
+      STATISTICS_CSS,
+      SETTINGS_CSS,
+    };
+    for (const tab of HUB_TABS) {
+      r.store.getState().setScreen(tab);
+      const html = renderToStaticMarkup(
+        <HubShell
+          store={r.store}
+          port={r.port}
+          settingsStore={createSettingsStore(SETTINGS)}
+          loadContent={r.loadContent}
+          onBeginRun={r.onBeginRun}
+        />,
+      );
+      for (const [name, css] of Object.entries(sheets)) {
+        const probe = css.trim().slice(0, 120);
+        expect(html.split(probe).length - 1, `${name} on ${tab}`).toBe(1);
+      }
+    }
   });
 
   it("the Collection tab mounts the collection with every creature card", async () => {

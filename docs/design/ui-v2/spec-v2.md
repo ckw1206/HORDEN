@@ -664,17 +664,18 @@ All seven are approved by the owner (`DECISIONS.md` D-440) and applied in `08-ui
 
 ## §11 Engineering handoff
 
-Class names are proposals; the implementing change may refine them and records the final names here.
+Class names were proposals; the table records the names and files that shipped.
 
-| C#       | Component                                                     | Class / file                                                                                                                  |
-| -------- | ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| C1       | Window                                                        | `.hz-window`, `.hz-window-bar`, `.hz-well` → new `ui/root/window-css.ts`                                                      |
-| C2–C4    | Button, icon button, keycap                                   | Replace `.hz-btn`/`.hz-button` with `.hz-btn[data-variant=primary\|secondary\|danger]`, `.hz-icon-btn`, `.hz-key`             |
-| C5–C6    | Slot, bar                                                     | `ui/hud/ability-bar`, `.hz-bar` · new `.hz-slot`                                                                              |
-| C7–C9    | Tag, segmented, toggle/slider                                 | `.hz-tag[data-rarity]`, `.hz-seg`, `settings-css.ts`                                                                          |
-| C10–C12  | Upgrade card, creature chip, stat cell                        | `.hz-card` (rework), `creature-chip.tsx`, `.hz-stat`                                                                          |
-| C13–C17  | Notice/toast, confirm, tooltip, Later shelf, language menu    | New: `ui/root/notice.tsx`, `confirm.tsx`, `tooltip.tsx`, `later-shelf.tsx`, `locale-menu.tsx`                                 |
-| Tokens   | New palette mappings                                          | `ui-tokens.ts`: add `sand`, `bar`, `go`, `boss`, `danger` (§3.1)                                                              |
+| C#       | Component                                                  | Class / file (as shipped)                                                                                                                                                       |
+| -------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| C1       | Window                                                     | `.hz-window`, `.hz-window-bar`, `.hz-window-title`, `.hz-window-body`, `.hz-well` in `ui/root/kit/window-css.ts` (`WINDOW_CSS`, with `FONT_FACE_CSS`); every rule is scoped under `.hz-v2` |
+| C2–C4    | Button, icon button, keycap                                | `.hz-btn[data-variant=primary\|secondary\|danger]`, `.hz-icon-btn`, `<kbd class="hz-key">` (`WINDOW_CSS`)                                                                    |
+| C5–C6    | Slot, bar                                                  | `ui/hud/ability-bar.tsx`: `.hz-slot` (`.hz-slot-mono`, `.hz-slot-badge`, `.hz-slot-sweep`), `.hz-slot-ult`, `.hz-ult`; `.hz-bar` with `.hz-bar-fill`, `.hz-bar-ghost`, `.hz-bar-shield`; the dock is `.hz-dock` made of `.hz-hud-window`s (`ui/hud/hud-css.ts`) |
+| C7–C9    | Tag, segmented, toggle/slider                              | `.hz-tag[data-rarity\|data-kind]` (H13 chips: `.hz-tag.hz-status-chip`), `.hz-seg`, `button.hz-toggle[aria-pressed]`, `input.hz-slider` + `.hz-slider-value`; Camp's mode and difficulty use native radios styled as `.hz-seg-option` (`ui/hub/hub-css.ts`) |
+| C10–C12  | Upgrade card, creature chip, stat cell                     | `.hz-card` (`ui/overlays/level-up`), `ui/hub/collection/creature-chip.tsx` (`.hz-silhouette`), `.hz-stat-cell` / `.hz-ledger` (`ui/hub/statistics`, `ui/overlays/results`) |
+| C13–C17  | Notice/toast, confirm, tooltip, Later shelf, language menu | `ui/root/kit/`: `notice.tsx` (`Notice`, `Toast`), `confirm.tsx`, `tooltip.tsx`, `later-shelf.tsx`, `locale-menu.tsx`; also `i18n.ts` (catalogs, `formatNumber`, `formatClock`) and `monogram.ts`. Screens import the kit from `ui/root/kit`, not `ui/root`, to keep the import graph acyclic |
+| Tokens   | New palette mappings                                       | `ui-tokens.ts`: `sand`, `bark`, `bar`, `go`, `boss`, `danger`, `ground`, plus the space, type and font tokens (§3.1)                                                         |
+| Screens  | Start, Camp, hub tabs                                      | `ui/start/start-screen.tsx` (Boot body from `boot-screen.tsx`), `ui/shell/hub-shell.tsx` + `top-bar.tsx`; `ui/hub/camp.tsx` (was `mode-region-select.tsx`), `creature-details.tsx` (was `character-select.tsx`), `settings-screen.tsx` (was `main-menu.tsx`) |
 
 ### 11.1 Implementation constraints
 
@@ -693,7 +694,8 @@ Class names are proposals; the implementing change may refine them and records t
 
 - **`HubStore`**: `screen` becomes `'camp' | 'collection' | 'laboratory' | 'statistics' |
   'settings'`, used as tabs with no history stack. Keep `selectedCreatureId`. Add
-  `selectedDifficulty` and `lastLoadout` (persisted in UI settings).
+  `selectedDifficulty` and `lastLoadout` (session memory; the difficulty alone is durable, through
+  `SettingsDoc.difficulty`, 08 §3.1).
 - **Settings store**: add `locale: 'en-US' | 'zh-Hant-TW'` (read before Start renders, applied live,
   not folded into the run hash) and `highContrastHud: boolean`.
 - **F2 reducers**: §9.
@@ -713,5 +715,5 @@ value, the F4 save-schema change, and zh-Hant translations of C1–C5. Answers (
 D-440–D-443): the Camp merge and every §10 amendment are approved; F4, F6 and F7 are deferred and
 render as C16 entries, so no F7 threshold and no F4 save change are needed now; zh-Hant strings are
 drafted by the team pending owner review. Still open: F8 and F10 (no decision; neither ships until
-one is taken), and whether the `lastLoadout`, `locale` and `highContrastHud` settings are
-session-only or persisted (persisting any of them is a `12` `SettingsDoc` amendment, 08 §11.1).
+one is taken). Durability is settled: `locale` and `highContrastHud` persist in `SettingsDoc`
+(`12` §5.2 A5); `lastLoadout` is session memory, and only its difficulty is durable (08 §3.1).

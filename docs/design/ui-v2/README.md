@@ -59,6 +59,21 @@ scaled by the UI-scale setting.
   package and no Google Fonts link (`DECISIONS.md` D-443).
 - No raster assets. Icons resolve through each def's `iconId`; flags are CSS gradients.
 
+## What shipped where
+
+The final class and file names are recorded in `spec-v2.md` §11. In short:
+
+- The component kit (C1–C4, C7–C9 styles; C13–C17 components; i18n catalogs; `monogram`) is
+  `src/ui/root/kit/`. Screens import it from `ui/root/kit`, never `ui/root`.
+- Start and Boot: `src/ui/start/`. The hub shell and its top bar: `src/ui/shell/`. Camp:
+  `src/ui/hub/camp.tsx` (was `mode-region-select.tsx`), with `creature-details.tsx` (was
+  `character-select.tsx`) shared with the Collection; the Settings tab is `settings-screen.tsx`
+  (was `main-menu.tsx`).
+- The Dock HUD: `src/ui/hud/` (`.hz-dock`, `.hz-hud-window`, `.hz-slot`, `.hz-slot-ult`, `.hz-ult`,
+  `.hz-bar-ghost`, `.hz-status-chip`).
+- Each stylesheet loads once, from its host: the hub shell carries the hub tabs' sheets and
+  `WINDOW_CSS`; the run root carries the HUD's and the settings panel's.
+
 ## Owner decisions on the spec
 
 - The §10 amendments are approved (D-440).

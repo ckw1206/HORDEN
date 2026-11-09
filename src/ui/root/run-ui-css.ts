@@ -9,6 +9,9 @@
  * contrast. The `--hz-*` custom properties are the UI's local names for those tokens; they
  * are generated from the palette (`./ui-tokens`), so this file holds no colour literal.
  *
+ * Each component stylesheet is loaded once, by its host: this sheet carries the HUD's and the
+ * settings panel's (the panel opens over Pause); the hub shell carries the hub tabs'.
+ *
  * The HUD's rules are `ui/hud`'s own (`HUD_CSS`, Dock layout), including its motion and their
  * reduced-motion fallbacks: the `prefers-reduced-motion` media query and
  * `data-reduce-motion="true"` on the root, which the app sets from the persisted setting
@@ -16,12 +19,14 @@
  */
 
 import { HUD_CSS } from "../hud";
+import { SETTINGS_CSS } from "../settings";
 import { buildUiCustomProperties } from "./ui-tokens";
 
 export const RUN_UI_CSS = `
 .hz-root{position:fixed;inset:0;z-index:10;pointer-events:none;font:16px/1.35 system-ui,"Segoe UI",Roboto,sans-serif;color:var(--hz-ink);${buildUiCustomProperties()}}
 .hz-root *{box-sizing:border-box}
 ${HUD_CSS}
+${SETTINGS_CSS}
 .hz-overlay{position:absolute;inset:0;pointer-events:auto;display:flex;align-items:center;justify-content:center;background:var(--hz-scrim);padding:16px}
 .hz-panel{background:var(--hz-panel);border:4px solid var(--hz-edge);border-radius:24px;padding:24px 28px;max-width:min(860px,96vw);max-height:96vh;overflow:auto;box-shadow:0 6px 0 var(--hz-edge)}
 .hz-level-up[data-source="round"] .hz-panel{background:var(--hz-warm)}
@@ -38,7 +43,6 @@ ${HUD_CSS}
 .hz-rarity{font-size:.85em;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
 .hz-card-name{font-size:1.15em;font-weight:800}
 .hz-card-desc{color:var(--hz-ink-soft);font-size:.95em}
-.hz-card-tag{margin-top:auto;font-size:.8em;font-weight:700;color:var(--hz-ink-soft);text-transform:uppercase;letter-spacing:.06em}
 .hz-actions{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:20px}
 .hz-overlay .hz-btn:not(.hz-v2 *){all:unset;box-sizing:border-box;cursor:pointer;padding:9px 18px;border:3px solid var(--hz-edge);border-radius:999px;background:var(--hz-white);color:var(--hz-ink);font-weight:700}
 .hz-overlay .hz-btn[data-variant="primary"]:not(.hz-v2 *){background:var(--hz-gold);font-weight:800}

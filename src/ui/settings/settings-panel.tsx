@@ -10,8 +10,7 @@
 import { useMemo, useState, type KeyboardEvent, type ReactElement } from "react";
 import { useStore } from "zustand";
 import type { RunDifficulty, SettingsModel, UiScale } from "@/core/contracts";
-import { LaterShelf, LocaleMenu, WINDOW_CSS } from "../root/kit";
-import { SETTINGS_CSS } from "./settings-css";
+import { LaterShelf, LocaleMenu } from "../root/kit";
 import type { SettingsStore } from "../store/settings-store";
 import { ControlsList } from "./controls-list";
 import { settingsStrings, type SettingsStrings } from "./settings-strings";
@@ -214,7 +213,6 @@ function DisplayRows({ settings, actions, strings }: RowsProps) {
           onChange={actions.setLocale}
           testId="setting-language-control"
         />
-        <p className="hz-help">{strings.sessionOnlyHelp}</p>
       </div>
       <Segmented<UiScale>
         id="ui-scale"
@@ -252,7 +250,6 @@ function AccessibilityRows({ settings, actions, strings }: RowsProps) {
         value={settings.highContrastHud}
         strings={strings}
         onChange={actions.setHighContrastHud}
-        help={strings.sessionOnlyHelp}
       />
     </>
   );
@@ -288,7 +285,6 @@ export function SettingsPanelView({
       aria-labelledby="hz-settings-title"
       data-testid="settings-panel"
     >
-      <style>{WINDOW_CSS + SETTINGS_CSS}</style>
       <header className="hz-window-bar">
         <h2 id="hz-settings-title" className="hz-window-title">
           {strings.heading}

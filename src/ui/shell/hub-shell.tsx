@@ -20,12 +20,12 @@ import {
   LAB_CSS,
   regionNames,
   SettingsScreen,
+  STATISTICS_CSS,
   StatisticsScreen,
   UpgradeLaboratory,
 } from "../hub";
 import { RUN_UI_CSS } from "../root";
 import { setMissingKeyFlag, WINDOW_CSS, type Locale } from "../root/kit";
-import { SETTINGS_CSS } from "../settings";
 import { BootGate, START_CSS, StartScreen } from "../start";
 import { isHubTab, type HubState, type HubStore } from "../store";
 import type { SettingsStore } from "../store/settings-store";
@@ -174,10 +174,15 @@ export function HubScreens({
       ) : null}
       {tab === "collection" ? <CreatureCollection cards={cards} locale={locale} /> : null}
       {tab === "laboratory" && state.profile !== null ? (
-        <UpgradeLaboratory port={port} profile={state.profile} onBack={state.back} />
+        <UpgradeLaboratory
+          port={port}
+          profile={state.profile}
+          locale={locale}
+          onProfileChange={state.profileRefreshed}
+        />
       ) : null}
       {tab === "statistics" && state.profile !== null ? (
-        <StatisticsScreen statistics={state.profile.statistics} onBack={state.back} />
+        <StatisticsScreen statistics={state.profile.statistics} locale={locale} />
       ) : null}
       {tab === "settings" ? <SettingsScreen settings={{ store: settingsStore, port }} /> : null}
     </div>
@@ -230,7 +235,7 @@ export function HubShell(props: HubShellProps) {
       }}
     >
       <style>
-        {RUN_UI_CSS + WINDOW_CSS + SETTINGS_CSS + HUB_CSS + START_CSS + COLLECTION_CSS + LAB_CSS}
+        {RUN_UI_CSS + WINDOW_CSS + HUB_CSS + START_CSS + COLLECTION_CSS + LAB_CSS + STATISTICS_CSS}
       </style>
       <HubScreens {...props} state={state} regions={regions} locale={locale} />
     </div>

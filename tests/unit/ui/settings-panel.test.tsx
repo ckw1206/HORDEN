@@ -171,12 +171,14 @@ describe("C9 toggles always read ON or OFF, and write the store then the port", 
     expect(port.writeSettings).toHaveBeenCalledExactlyOnceWith({ [field]: !before });
   });
 
-  it("the two UI v2 rows say they are not saved between sessions (08 §11.1)", () => {
+  it("the Language and High-contrast HUD rows carry no session-only label: both are durable (12 §5.2)", () => {
     const display = plain(renderToString(setup({}, false, "display").view));
     const access = plain(renderToString(setup({}, false, "accessibility").view));
     for (const html of [display, access]) {
-      expect(html).toContain("not saved between sessions (not in this phase)");
+      expect(html).not.toContain("not saved between sessions");
     }
+    expect(display).toContain("setting-language");
+    expect(access).toContain("setting-high-contrast-hud");
   });
 });
 

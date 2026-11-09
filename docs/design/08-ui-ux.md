@@ -234,7 +234,7 @@ interface HubStore {
 }
 ```
 
-The tabs replace the stack: every tab is reachable from every other, so Back needs no history (§2.3). UI v2 F1 also remembers the last creature, mode and difficulty (`lastLoadout`) so a returning player's Camp opens on them; whether that memory survives a reload is a durability question §11.1 answers (session-only until `12` declares a field).
+The tabs replace the stack: every tab is reachable from every other, so Back needs no history (§2.3). UI v2 F1 also remembers the last creature, mode and difficulty (`lastLoadout`) so a returning player's Camp opens on them; it lives in the hub store for the session; of its three fields only the difficulty survives a reload, through `SettingsDoc.difficulty` (§11.1), because `12` declares no field for the creature or the mode.
 
 The run route owns its own UI store (§3.3) so a run and the hub never share a mutable screen field.
 
@@ -480,7 +480,7 @@ Numbers that a row displays are always `UiState` fields or event payload fields;
 Notes constraining specific rows:
 
 - H1/H2/H8 read the **projection**, so a potion-fast HP change between heartbeats shows at the next edge or heartbeat — the UI is *not* a per-frame truth display, by design. This is a deliberate latency floor; the elements that must feel instantaneous (damage numbers, hit flashes) are event-driven and live in the render layer (§9).
-- **H6 is built (P1.5)** in `ui/hud/ability-bar`: one slot per `SLOTS_ACTIVE_MAX` entry, a filled slot showing a two-letter monogram of the ability's display name and `Lv N` (the `AbilityDef` has an `iconId` but no icon asset exists, so the monogram stands in for the icon, UI v2 §3.3; it is never a fake ability), the cooldown sweep as a conic fill of `cooldownLeft / cooldownMax`, and an empty socket drawn dashed. Each slot carries `data-testid="hud-ability-slot-N"`, `data-state` and, when filled, `data-ability-id` and `data-level`, which the P1.5 gate reads to prove a picked upgrade took effect. The level-up card carries `data-kind` (its upgrade category) for the same gate.
+- **H6 is built (P1.5)** in `ui/hud/ability-bar`: one slot per `SLOTS_ACTIVE_MAX` entry, a filled slot showing a two-letter monogram of the ability's display name and its level as a badge at the slot's bottom-right (UI v2 C5; the `AbilityDef` has an `iconId` but no icon asset exists, so the monogram stands in for the icon, UI v2 §3.3; it is never a fake ability), the cooldown sweep as a conic fill of `cooldownLeft / cooldownMax`, and an empty socket drawn dashed. Each slot carries `data-testid="hud-ability-slot-N"`, `data-state` and, when filled, `data-ability-id` and `data-level`, which the P1.5 gate reads to prove a picked upgrade took effect. The level-up card carries `data-kind` (its upgrade category) for the same gate.
 - H2's fill is `xp / xpToNext` using the integer table (`R-9.5`, `R-16.6`); the UI does no `Math.pow`.
 - H6's radial sweep uses `cooldownLeft / cooldownMax` for the **interval/cooldown** of that ability (`R-5.3`); cooldowns persist across pause and transitions (`R-5.17`), and the projection carries them, so the sweep is correct on resume.
 - H3, H7, H8 use `R-1.15`, `R-5.15`, and the run ledger (`R-15.4`) respectively; the HUD never reads the ledger directly — `essenceRunTotal` is the projection's mirror of it.
@@ -1024,7 +1024,7 @@ Two binding constraints follow, and they are what keep the finding true rather t
 
 ## 11. Settings
 
-One settings store, `ui/store/settings-store.ts`, backed by `services/settings`, persisted through `services/save` where §11.1 marks a field durable (`R-18.8`: a change to a persisted setting is written once, debounced). The persisted shape is owned by `12-save.md` and is exactly its three-field `SettingsDoc`; this document owns the **control set**, the **live-vs-restart** classification, and **which controls are durable** (§11.1).
+One settings store, `ui/store/settings-store.ts`, backed by `services/settings`, persisted through `services/save` where §11.1 marks a field durable (`R-18.8`: a change to a persisted setting is written once, debounced). The persisted shape is owned by `12-save.md` and is exactly its five-field `SettingsDoc` (`12` §5.2 A5: the original three plus `locale` and `highContrastHud`); this document owns the **control set**, the **live-vs-restart** classification, and **which controls are durable** (§11.1).
 
 ### 11.1 The setting list (MVP)
 
@@ -1055,17 +1055,17 @@ If a later phase wants any of the eight to persist, **that is a `12-save.md` `Se
 
 | Setting | Control | Values / range | Owner of the value | Durability |
 |---|---|---|---|---|
-| **Language** | C17 menu, the first row of Display; also on `Start` and the hub top bar | `en-US` (default), `zh-Hant-TW` | `ui` (string catalogs) | **session-only (MVP)** |
-| **High-contrast HUD** | toggle | on/off: dock windows 100% opaque cream with a 4px outline, and hatching on the cooldown sweep (UI v2 §8) | `ui/hud` | **session-only (MVP)** |
+| **Language** | C17 menu, the first row of Display; also on `Start` and the hub top bar | `en-US` (default), `zh-Hant-TW` | `ui` (string catalogs) | **persisted** (`SettingsDoc.locale`, `12` §5.2 A5) |
+| **High-contrast HUD** | toggle | on/off: dock windows 100% opaque cream with a 4px outline, and hatching on the cooldown sweep (UI v2 §8) | `ui/hud` | **persisted** (`SettingsDoc.highContrastHud`, `12` §5.2 A5) |
 
-Both are live. Both are session-only until `12`'s `SettingsDoc` declares a field for them (a `12` amendment and save-version bump, `## Deferred` item 12), so each carries the "not saved between sessions (not in this phase)" helper text; the counts in this section's other paragraphs and in §11.2 refer to the twelve rows of the first table. The locale is read before `Start` renders, applies with no reload and is not folded into the run hash.
+Both are live and both are durable: `12` §5.2 A5 adds them to `SettingsDoc` with no `saveVersion` bump, so neither carries the "not saved between sessions" helper text. The counts in this section's other paragraphs and in §11.2 refer to the twelve rows of the first table. The locale is read before `Start` renders, applies with no reload and is not folded into the run hash.
 
 No FOV slider, no resolution picker, no fullscreen toggle, and no key rebinding are shipped — none is asked for by init brief §12.6, and the browser owns fullscreen/resolution. `qualityTier` maps 1:1 onto `13-performance.md`'s tiers; this document **does not invent a tier** (`13` §3).
 
 ### 11.2 Where settings live
 
 - **UI store**: in-memory current values, the single source the screens read. It holds **all twelve** settings, persisted or not.
-- **Persistence**: `services/settings` serialises the store and hands it to `services/save`, which writes it in the durable `settings` record (`R-18.8`). **Only the three fields §11.1 marks "persisted" are written** — `camSensitivity`, `difficulty`, `reduceMotion`, exactly `12-save.md` §5.2's `SettingsDoc`. The settings shape and version are owned by `12-save.md`; this document names which of its controls map onto that shape. A session-only setting is never serialised, so no durable record can carry an undeclared key.
+- **Persistence**: `services/settings` serialises the store and hands it to `services/save`, which writes it in the durable `settings` record (`R-18.8`). **Only the fields §11.1 marks "persisted" are written** — `camSensitivity`, `difficulty`, `reduceMotion`, and the two UI v2 rows `locale` and `highContrastHud`: exactly `12-save.md` §5.2's `SettingsDoc` (A5). The settings shape and version are owned by `12-save.md`; this document names which of its controls map onto that shape. A session-only setting is never serialised, so no durable record can carry an undeclared key.
 - **Defaults**: applied on first boot when no durable document exists (the defaults themselves are rulebook values where the rulebook gives them, e.g. `camSensitivity`; UI-scale and the key map are this doc's `[DEFAULT]`s). Session-only settings take their default every boot; persisted settings take `12` §7.2's defaults.
 - A settings change is a **hub-level or pause-level** action; it is always allowed in the hub, and allowed from `PauseMenu` because settings are a non-gameplay service (§8.2). For a session-only setting the change is applied in memory and triggers **no** durable write — only a change to one of the three persisted fields is a `12` §8.1 T3 (debounced) write.
 - **Corrupt-settings notice (the copy is `08`'s; the behaviour stays `12`'s).** What `12` §10.2 guarantees is cited, not restated: a corrupt settings record **falls back to defaults, cannot touch progression, and never blocks play**. The player-visible line for that fallback is drafted here, in §7.5's class (a one-line notice, not a modal), and must stay true to those facts — it may not imply blocked play and may not mention what the fallback cannot affect as if at risk: **C6** `Your settings could not be read on this device, so they were reset to defaults. Your progress is unaffected.` C6 is owner-ratified and binds like C1–C5 (`## Deferred` item 14 holds only the arrangement call). A refused character record, if it ever gets a player-visible surface at all, belongs to this same notice class; no line for it is drafted here, because whether it surfaces is `12` §9's diagnostic question, not `08`'s copy question.

@@ -37,7 +37,6 @@ export const SETTINGS_CATALOG = defineCatalog(
     reducedMotionHelp:
       "Rendering changes now; the boss intro length applies at the next run start.",
     highContrastHud: "High-contrast HUD",
-    sessionOnlyHelp: `not saved between sessions (${NOT_IN_PHASE})`,
     difficulty: "Difficulty",
     difficultyHelp: "Applies at the next run start.",
     difficultyInRun: "set at run start",
@@ -70,7 +69,6 @@ export const SETTINGS_CATALOG = defineCatalog(
     reducedMotion: "減少動態效果",
     reducedMotionHelp: "畫面效果立即改變；首領登場的長度於下次冒險開始時套用。",
     highContrastHud: "高對比 HUD",
-    sessionOnlyHelp: "不會跨工作階段保存（本階段尚未開放）",
     difficulty: "難度",
     difficultyHelp: "於下次冒險開始時套用。",
     difficultyInRun: "於冒險開始時設定",

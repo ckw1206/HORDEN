@@ -6,8 +6,7 @@
  */
 
 import type { StatisticsReadModel } from "@/core/contracts";
-import { DEFAULT_LOCALE, WINDOW_CSS, type Locale } from "../../root/kit";
-import { STATISTICS_CSS } from "./statistics-css";
+import { DEFAULT_LOCALE, type Locale } from "../../root/kit";
 import { statisticsStrings } from "./statistics-strings";
 import { buildStatisticsRows } from "./statistics-view";
 
@@ -32,7 +31,6 @@ export function StatisticsScreen({
       data-testid="statistics-screen"
       aria-labelledby="hz-stats-title"
     >
-      <style>{WINDOW_CSS + STATISTICS_CSS}</style>
       <section className="hz-window hz-stats-window">
         <header className="hz-window-bar">
           <h1 id="hz-stats-title" className="hz-window-title" tabIndex={-1}>

@@ -14,10 +14,9 @@ import {
   buildUltimateView,
   HUD_CATALOG,
   HUD_CSS,
-  monogram,
   StatusChipsView,
 } from "@/ui/hud";
-import { missingKeys } from "@/ui/root/kit";
+import { missingKeys, monogram } from "@/ui/root/kit";
 import { CONTROL_BINDINGS } from "@/ui/overlays";
 import { RunUiRoot } from "@/ui/root";
 import { createRunUiStore, createSettingsStore } from "@/ui/store";

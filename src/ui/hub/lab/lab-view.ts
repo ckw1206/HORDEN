@@ -8,7 +8,7 @@
 
 import { META_STAT_MULT_CAP, META_UPGRADE_DEFS, type MetaUpgradeDef } from "@/content/meta";
 import type { ProfileReadModel } from "@/core/contracts";
-import { DEFAULT_LOCALE, formatNumber, type Locale } from "../../root/kit";
+import { DEFAULT_LOCALE, formatNumber, monogram, type Locale } from "../../root/kit";
 import type { LabRefusal } from "./lab-store";
 import { labStrings, REFUSAL_KEY, type LabStrings } from "./lab-strings";
 
@@ -54,12 +54,6 @@ function statSum(profile: ProfileReadModel, stat: MetaUpgradeDef["stat"], bump: 
     sum += def.effectPerLevel * (profile.metaLevels[def.id] + (def.id === bump ? 1 : 0));
   }
   return sum;
-}
-
-/** UI v2 §3.3 — the initials of the first two words, or the first two letters, upper-cased. */
-function monogram(name: string): string {
-  const [first = "", second = ""] = name.trim().split(/[\s_-]+/);
-  return (second === "" ? first.slice(0, 2) : first.charAt(0) + second.charAt(0)).toUpperCase();
 }
 
 function percent(fraction: number, locale: Locale): string {

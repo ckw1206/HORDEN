@@ -510,9 +510,7 @@ test.describe("[P1] first playable, production build", () => {
 
     // An Attribute card is the pick: a new-ability card can name an ability whose delivery kind
     // this build cannot fire yet, which stops the run rather than testing the pick.
-    const attribute = page.locator(".hz-card").filter({
-      has: page.locator(".hz-card-tag", { hasText: /^Attribute$/ }),
-    });
+    const attribute = page.locator('.hz-card[data-kind="Attribute"]');
     await expect(attribute.first(), "the offer holds an Attribute card").toBeVisible();
     await attribute.first().click();
 

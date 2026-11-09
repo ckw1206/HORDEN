@@ -11,6 +11,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { SETTINGS_DEBOUNCE_MS } from "@/services/save";
 import { assertNoErrors, collectErrors } from "./m0-canvas.assert";
 
 const ARTIFACTS = resolve(dirname(fileURLToPath(import.meta.url)), "../../artifacts/ui-v2");
@@ -75,6 +76,38 @@ test.describe("@UIv2-camp Start and Camp", () => {
     await begin.focus();
     await page.keyboard.press("Enter");
     await expect(page.getByTestId("hud")).toBeVisible({ timeout: 60_000 });
+    assertNoErrors(errors);
+  });
+
+  test("the language and the high-contrast HUD survive a reload, and the language applies before Start renders", async ({
+    page,
+  }) => {
+    const errors = collectErrors(page);
+    await page.goto("/");
+    await page.getByTestId("start-play").click();
+    await expect(page.getByTestId("camp")).toBeVisible({ timeout: 60_000 });
+    await page.getByTestId("tab-settings").click();
+    await page.getByTestId("settings-section-display").click();
+    await page.getByTestId("setting-language-control-button").click();
+    await page.getByTestId("setting-language-control-zh-Hant-TW").click();
+    await page.getByTestId("settings-section-accessibility").click();
+    const contrast = page.getByTestId("setting-high-contrast-hud-control");
+    await contrast.click();
+    await expect(contrast).toHaveAttribute("aria-pressed", "true");
+
+    // Settings writes are debounced (`12` §8.1 T3); wait past the debounce so the record is on disk.
+    await page.waitForTimeout(SETTINGS_DEBOUNCE_MS + 500);
+    await page.reload();
+    await expect(page.getByTestId("start-screen")).toHaveAttribute("lang", "zh-Hant-TW");
+    await expect(page.getByTestId("start-play")).toContainText("開始遊戲");
+    await page.getByTestId("start-play").click();
+    await expect(page.getByTestId("camp")).toBeVisible({ timeout: 60_000 });
+    await page.getByTestId("tab-settings").click();
+    await page.getByTestId("settings-section-accessibility").click();
+    await expect(page.getByTestId("setting-high-contrast-hud-control")).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
     assertNoErrors(errors);
   });
 });

@@ -21,7 +21,7 @@ import {
   useRunUiBridge,
   useRunUiSelector,
 } from "../../store";
-import { type Locale } from "../../root/kit";
+import { monogram, type Locale } from "../../root/kit";
 import { LEVEL_UP_CSS } from "./level-up-css";
 import { createLevelUpActions, type LevelUpActions } from "./level-up-actions";
 import { clampIndex, handleLevelUpKey, type LevelUpKeyContext } from "./level-up-keys";
@@ -39,15 +39,6 @@ export interface LevelUpOverlayViewProps {
   readonly registerCard?: (index: number, element: HTMLButtonElement | null) => void;
   /** Play the deal-in; false for a queued reopen (`08` §7.6). */
   readonly dealIn?: boolean;
-}
-
-/** Two-letter monogram standing in for the def's icon until the art lands (UI v2 §11.1). */
-function monogram(name: string): string {
-  const words = name.split(/\s+/).filter((w) => /[A-Za-z]/.test(w));
-  return words
-    .slice(0, 2)
-    .map((w) => w.charAt(0).toUpperCase())
-    .join("");
 }
 
 /** Render the overlay for a view. Every control calls the handler in `actions`. */

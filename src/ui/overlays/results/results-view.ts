@@ -13,7 +13,7 @@ import type { RunResultSummary, RunSummaryOutcome } from "@/core/contracts";
 import { formatRunTimer } from "../../hud";
 import type { BuildPick } from "../../store";
 import type { UpgradeCopyResolver } from "../level-up/upgrade-copy";
-import { formatNumber, type Locale } from "../../root/kit";
+import { formatNumber, monogram, type Locale } from "../../root/kit";
 import { fill, MODE_KEYS, OUTCOME_KEYS, overlayStrings } from "../overlay-strings";
 import {
   ESSENCE_SOURCE_KEYS,
@@ -87,15 +87,6 @@ const NOT_AVAILABLE = "—";
 /** A non-negative count as text; anything below zero is "not measured", never printed as a count. */
 function formatCount(value: number, locale: Locale): string {
   return value >= 0 ? formatNumber(Math.round(value), locale) : NOT_AVAILABLE;
-}
-
-/** Two capitals from the first two words, standing in for the icon (UI v2 §11.1). */
-function monogram(name: string): string {
-  const words = name.split(/[\s_]+/).filter((w) => /[A-Za-z]/.test(w));
-  return words
-    .slice(0, 2)
-    .map((w) => w.charAt(0).toUpperCase())
-    .join("");
 }
 
 function capitalise(id: string): string {

@@ -10,15 +10,7 @@
 import { useEffect, useState } from "react";
 import { useStore } from "zustand";
 import type { HubPort, ProfileReadModel } from "@/core/contracts";
-import {
-  DEFAULT_LOCALE,
-  Notice,
-  scheduleDismiss,
-  ToastView,
-  WINDOW_CSS,
-  type Locale,
-} from "../../root/kit";
-import { LAB_CSS } from "./lab-css";
+import { DEFAULT_LOCALE, Notice, scheduleDismiss, ToastView, type Locale } from "../../root/kit";
 import { labStrings } from "./lab-strings";
 import { createLabStore } from "./lab-store";
 import {
@@ -71,7 +63,6 @@ export function UpgradeLaboratoryView({
       data-testid="laboratory"
       aria-labelledby="hz-lab-title"
     >
-      <style>{WINDOW_CSS + LAB_CSS}</style>
       <section className="hz-window hz-lab-window">
         <header className="hz-window-bar">
           <h1 id="hz-lab-title" className="hz-window-title" tabIndex={-1}>
