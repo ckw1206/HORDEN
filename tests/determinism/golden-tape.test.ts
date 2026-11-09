@@ -12,7 +12,9 @@
  *
  * To regenerate after a *rule* change (`14` §6 — never to make a red replay
  * test green): run `WRITE_GOLDEN=1 pnpm exec vitest run tests/determinism/golden-tape.test.ts`,
- * then commit the new bytes with the rule change in the same commit. Reads no
+ * then commit the new bytes with the rule change in the same commit. Record it on
+ * the pinned CI engine (Linux x64, Node from `.nvmrc`): `sin`/`cos`/`atan2` differ in
+ * the last bit across CPU architectures, and the hash is exact only there (R-16.6). Reads no
  * wall clock and no unseeded randomness (`14` §3 binding rules): the tape and
  * the seed are literals in `replay-harness`.
  */
