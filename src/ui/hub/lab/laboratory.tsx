@@ -72,7 +72,8 @@ export function UpgradeLaboratoryView({
               </span>
               <button
                 type="button"
-                className={enabled ? "hz-btn hz-btn-primary" : "hz-btn"}
+                className="hz-btn"
+                data-variant={enabled ? "primary" : "secondary"}
                 data-testid={`lab-buy-${row.id}`}
                 data-autofocus={index === 0 ? "true" : undefined}
                 disabled={!enabled}
@@ -93,7 +94,13 @@ export function UpgradeLaboratoryView({
       >
         {notice ?? ""}
       </p>
-      <button type="button" className="hz-btn" data-testid="lab-back" onClick={onBack}>
+      <button
+        type="button"
+        className="hz-btn"
+        data-variant="secondary"
+        data-testid="lab-back"
+        onClick={onBack}
+      >
         {LAB_STRINGS.back}
       </button>
     </main>

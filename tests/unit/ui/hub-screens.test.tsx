@@ -56,6 +56,8 @@ const SETTINGS: SettingsModel = {
   screenShake: true,
   reducedMotion: false,
   difficulty: "Normal",
+  locale: "en-US",
+  highContrastHud: false,
 };
 
 const OWNED: ProfileReadModel = {

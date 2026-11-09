@@ -104,7 +104,13 @@ describe("F2 recovery then a write (§9.2, §9.3)", () => {
  * store that has a backup slot"): a digest-mismatch primary left in place by an
  * F2 recovery must not replace the good backup on the next write.
  */
-const GOOD_SETTINGS = { camSensitivity: 1.5, difficulty: "normal", reduceMotion: false };
+const GOOD_SETTINGS = {
+  camSensitivity: 1.5,
+  difficulty: "normal",
+  reduceMotion: false,
+  locale: "en-US",
+  highContrastHud: false,
+};
 const GOOD_CHARACTER = { bestRunScore: 10, bestSurvivalTimeS: 20, runsCompleted: 3, tier: 1 };
 
 function mismatched(payload: unknown): string {

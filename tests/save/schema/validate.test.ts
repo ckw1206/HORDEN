@@ -506,14 +506,70 @@ describe("D6 settings (§5.2)", () => {
     expect(value.difficulty).toBe("hard"); // untouched sibling
   });
 
-  it("an empty settings doc → all three missing-field defaults (§5.3)", () => {
+  it("an empty settings doc → every field's missing-field default (§5.3)", () => {
     const { value, repairs } = expectRepaired(validateSettingsDoc({}));
     expect(repairs).toEqual([
       ["settings.camSensitivity", "missing-field-default"],
       ["settings.difficulty", "missing-field-default"],
       ["settings.reduceMotion", "missing-field-default"],
+      ["settings.locale", "missing-field-default"],
+      ["settings.highContrastHud", "missing-field-default"],
     ]);
     expect(value).toEqual(defaultSettings());
+  });
+
+  it("a record from before the UI v2 fields keeps its values and gains their defaults (§5.2, §6.7)", () => {
+    const { value, repairs } = expectRepaired(
+      validateSettingsDoc({ camSensitivity: 2, difficulty: "hard", reduceMotion: true }),
+    );
+    expect(repairs).toEqual([
+      ["settings.locale", "missing-field-default"],
+      ["settings.highContrastHud", "missing-field-default"],
+    ]);
+    expect(value).toEqual({
+      camSensitivity: 2,
+      difficulty: "hard",
+      reduceMotion: true,
+      locale: "en-US",
+      highContrastHud: false,
+    });
+  });
+
+  it("an unknown locale is never stored: enum-defaulted to en-US, naming the field and rule", () => {
+    const outcome = validateSettingsDoc({
+      ...defaultSettings(),
+      locale: "fr-FR",
+      highContrastHud: "yes",
+    });
+    expect(outcome.status).toBe("repaired");
+    if (outcome.status !== "repaired") return;
+    expect(outcome.value.locale).toBe("en-US");
+    expect(outcome.value.highContrastHud).toBe(false);
+    expect(outcome.repairs).toEqual([
+      {
+        path: "settings.locale",
+        action: "enum-defaulted",
+        rule: "12-save.md §5.2 (UI v2 settings); 12-save.md §7.4",
+        from: "fr-FR",
+        to: "en-US",
+      },
+      {
+        path: "settings.highContrastHud",
+        action: "out-of-grammar-defaulted",
+        rule: "12-save.md §5.2 (UI v2 settings); 12-save.md §7.4",
+        from: "yes",
+        to: false,
+      },
+    ]);
+  });
+
+  it("both locales and both toggle values pass untouched", () => {
+    for (const locale of ["en-US", "zh-Hant-TW"] as const) {
+      for (const highContrastHud of [true, false]) {
+        const doc = { ...defaultSettings(), locale, highContrastHud };
+        expect(validateSettingsDoc(doc)).toEqual({ status: "ok", value: doc });
+      }
+    }
   });
 });
 
