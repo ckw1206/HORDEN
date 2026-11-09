@@ -7,7 +7,13 @@ import { join } from "node:path";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import type { StatisticsReadModel } from "@/core/contracts";
-import { StatisticsScreen } from "@/ui/hub/statistics";
+import {
+  buildStatisticsRows,
+  NO_VALUE,
+  STATISTICS_CATALOG,
+  StatisticsScreen,
+} from "@/ui/hub/statistics";
+import { missingKeys } from "@/ui/root/kit";
 
 const FRESH: StatisticsReadModel = {
   totalRuns: 0,
@@ -78,6 +84,37 @@ describe("08 §4.4 the Statistics screen has a Back control and no clear control
     expect(back).toBeDefined();
     back?.onClick?.();
     expect(onBack).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("UI v2 C12 stat cells (§5.3)", () => {
+  it("draws nine C12 cells in the 3x3 grid, with no Back when the tab host gives none", () => {
+    const html = renderToString(<StatisticsScreen statistics={SAMPLE} />);
+    expect(html).toContain('class="hz-window-body hz-stat-grid"');
+    expect(html.match(/class="hz-stat-cell"/g)).toHaveLength(9);
+    expect(html).not.toContain("<button");
+  });
+
+  it("renders a value below zero as the dash, for counters and times alike", () => {
+    const rows = buildStatisticsRows({ ...FRESH, totalKills: -1, bestSurvivalTimeS: -5 });
+    const value = (key: string) => rows.find((r) => r.key === key)?.value;
+    expect(value("totalKills")).toBe(NO_VALUE);
+    expect(value("bestSurvivalTimeS")).toBe(NO_VALUE);
+    expect(value("totalRuns")).toBe("0");
+    expect(NO_VALUE).toBe("—");
+  });
+
+  it("groups large counters through Intl in the locale", () => {
+    const rows = buildStatisticsRows({ ...FRESH, totalKills: 12904 });
+    expect(rows.find((r) => r.key === "totalKills")?.value).toBe("12,904");
+  });
+
+  it("zh-Hant-TW labels every row and keeps the values", () => {
+    expect(missingKeys(STATISTICS_CATALOG, "zh-Hant-TW")).toEqual([]);
+    const zh = buildStatisticsRows(SAMPLE, "zh-Hant-TW");
+    const en = buildStatisticsRows(SAMPLE);
+    expect(zh.map((r) => r.label)).not.toEqual(en.map((r) => r.label));
+    expect(zh.map((r) => r.value)).toEqual(en.map((r) => r.value));
   });
 });
 

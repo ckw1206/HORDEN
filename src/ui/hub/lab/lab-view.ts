@@ -8,7 +8,9 @@
 
 import { META_STAT_MULT_CAP, META_UPGRADE_DEFS, type MetaUpgradeDef } from "@/content/meta";
 import type { ProfileReadModel } from "@/core/contracts";
-import { LAB_STRINGS } from "./lab-strings";
+import { DEFAULT_LOCALE, formatNumber, type Locale } from "../../root/kit";
+import type { LabRefusal } from "./lab-store";
+import { labStrings, REFUSAL_KEY, type LabStrings } from "./lab-strings";
 
 export type LabRowState = "purchasable" | "maxed" | "insufficient";
 
@@ -17,6 +19,8 @@ export interface LabRowView {
   readonly name: string;
   readonly description: string;
   readonly iconId: string;
+  /** The slot's placeholder until art lands (UI v2 §3.3). */
+  readonly monogram: string;
   /** The durable level (`05` §9.4). */
   readonly level: number;
   readonly levelMax: number;
@@ -25,8 +29,12 @@ export interface LabRowView {
   readonly price: number | null;
   /** The next level's effective delta, e.g. "+4%"; `null` at the maximum. */
   readonly effectDelta: string | null;
+  /** The price as shown, in the locale's digits; "—" at the maximum. */
+  readonly priceText: string;
   readonly capped: boolean;
-  /** The Buy control's label: "Buy", "Max level" or "Insufficient Essence — need N". */
+  /** The first purchasable row holds the view's one primary (gold) action (UI v2 §5.3). */
+  readonly primary: boolean;
+  /** The Purchase control's label: "Purchase", "Max level" or "Insufficient Essence — need N". */
   readonly buyLabel: string;
 }
 
@@ -48,18 +56,29 @@ function statSum(profile: ProfileReadModel, stat: MetaUpgradeDef["stat"], bump: 
   return sum;
 }
 
-function percent(fraction: number): string {
-  const value = Math.round(fraction * 10000) / 100;
-  return `+${value}%`;
+/** UI v2 §3.3 — the initials of the first two words, or the first two letters, upper-cased. */
+function monogram(name: string): string {
+  const [first = "", second = ""] = name.trim().split(/[\s_-]+/);
+  return (second === "" ? first.slice(0, 2) : first.charAt(0) + second.charAt(0)).toUpperCase();
 }
 
-function rowFor(def: MetaUpgradeDef, profile: ProfileReadModel): LabRowView {
+function percent(fraction: number, locale: Locale): string {
+  return `+${formatNumber(Math.round(fraction * 10000) / 100, locale)}%`;
+}
+
+function rowFor(
+  def: MetaUpgradeDef,
+  profile: ProfileReadModel,
+  strings: LabStrings,
+  locale: Locale,
+): LabRowView {
   const level = profile.metaLevels[def.id];
   const base = {
     id: def.id,
     name: def.displayName,
     description: def.description,
     iconId: def.iconId,
+    monogram: monogram(def.displayName),
     level,
     levelMax: def.levelMax,
   };
@@ -69,8 +88,10 @@ function rowFor(def: MetaUpgradeDef, profile: ProfileReadModel): LabRowView {
       state: "maxed",
       price: null,
       effectDelta: null,
+      priceText: "—",
       capped: false,
-      buyLabel: LAB_STRINGS.max,
+      primary: false,
+      buyLabel: strings.max,
     };
   }
   const price = def.costBase * (level + 1);
@@ -82,16 +103,41 @@ function rowFor(def: MetaUpgradeDef, profile: ProfileReadModel): LabRowView {
     ...base,
     state: affordable ? "purchasable" : "insufficient",
     price,
-    effectDelta: percent(Math.max(delta, 0)),
+    effectDelta: percent(Math.max(delta, 0), locale),
+    priceText: formatNumber(price, locale),
     capped: after > CLAMP + EPS,
-    buyLabel: affordable ? LAB_STRINGS.buy : `${LAB_STRINGS.needPrefix} ${price}`,
+    primary: false,
+    buyLabel: affordable ? strings.buy : `${strings.needPrefix} ${formatNumber(price, locale)}`,
   };
 }
 
-/** One row per authored upgrade, in `META_UPGRADE_DEFS` order. */
-export function buildLabView(profile: ProfileReadModel): LabView {
+/**
+ * One row per authored upgrade, in `META_UPGRADE_DEFS` order. The first purchasable row is
+ * the primary one; every other Purchase is secondary (UI v2 §2, one primary per view).
+ */
+export function buildLabView(profile: ProfileReadModel, locale: Locale = DEFAULT_LOCALE): LabView {
+  const strings = labStrings(locale);
+  const rows = META_UPGRADE_DEFS.map((def) => rowFor(def, profile, strings, locale));
+  const first = rows.findIndex((row) => row.state === "purchasable");
   return {
     essenceBalance: profile.essenceBalance,
-    rows: META_UPGRADE_DEFS.map((def) => rowFor(def, profile)),
+    rows: first < 0 ? rows : rows.map((row, i) => (i === first ? { ...row, primary: true } : row)),
   };
+}
+
+/** The C13 toast after a purchase: "Upgrade purchased · <name> L/max", the level read durable. */
+export function labToastText(
+  id: MetaUpgradeDef["id"],
+  profile: ProfileReadModel,
+  locale: Locale = DEFAULT_LOCALE,
+): string {
+  const strings = labStrings(locale);
+  const def = META_UPGRADE_DEFS.find((candidate) => candidate.id === id);
+  if (def === undefined) return strings.purchased;
+  return `${strings.purchased} · ${def.displayName} ${profile.metaLevels[id]}/${def.levelMax}`;
+}
+
+/** The C13 notice line for a refused purchase (`08` §4.6). */
+export function labRefusalText(reason: LabRefusal, locale: Locale = DEFAULT_LOCALE): string {
+  return labStrings(locale)[REFUSAL_KEY[reason]];
 }

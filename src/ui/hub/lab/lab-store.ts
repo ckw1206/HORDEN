@@ -1,22 +1,27 @@
 /**
  * `ui/hub/lab/lab-store` — the laboratory's state: the durable profile and the last
- * purchase notice. A vanilla Zustand store with no sim and no services; the port is the
+ * purchase outcome. A vanilla Zustand store with no sim and no services; the port is the
  * only way out. After a purchase the profile is re-read, so every figure on screen is the
- * durable one (`05` §9.4) and a refusal leaves the rows as they were.
+ * durable one (`05` §9.4) and a refusal leaves the rows as they were. The outcome is held as
+ * data (at most one of `purchased` and `refusal` is set); the view words it in the locale.
  */
 
 import { createStore, type StoreApi } from "zustand/vanilla";
 import type { HubPort, MetaUpgradeId, ProfileReadModel, PurchaseOutcome } from "@/core/contracts";
-import { LAB_STRINGS, REFUSAL_TEXT } from "./lab-strings";
+
+export type LabRefusal = Extract<PurchaseOutcome, { ok: false }>["reason"];
 
 export interface LabState {
   readonly profile: ProfileReadModel;
-  /** The outcome text of the last request, or `null`. */
-  readonly notice: string | null;
-  readonly noticeKind: "success" | "refusal" | null;
-  /** A request is in flight; Buy is inert until it resolves. */
+  /** The upgrade the last request bought, until its toast is dismissed. */
+  readonly purchased: MetaUpgradeId | null;
+  /** Why the last request was refused, or `null`. */
+  readonly refusal: LabRefusal | null;
+  /** A request is in flight; Purchase is inert until it resolves. */
   readonly pending: boolean;
   buy(id: MetaUpgradeId): Promise<void>;
+  /** Clear the purchase toast (it has run its time, UI v2 C13). */
+  dismiss(): void;
 }
 
 export type LabStore = StoreApi<LabState>;
@@ -27,9 +32,10 @@ export function createLabStore(
 ): LabStore {
   return createStore<LabState>()((set, get) => ({
     profile,
-    notice: null,
-    noticeKind: null,
+    purchased: null,
+    refusal: null,
     pending: false,
+    dismiss: () => set({ purchased: null }),
     async buy(id) {
       if (get().pending) return;
       set({ pending: true });
@@ -40,19 +46,14 @@ export function createLabStore(
         outcome = { ok: false, reason: "WRITE_FAILED" };
       }
       if (!outcome.ok) {
-        set({ pending: false, notice: REFUSAL_TEXT[outcome.reason], noticeKind: "refusal" });
+        set({ pending: false, purchased: null, refusal: outcome.reason });
         return;
       }
       try {
         const fresh = await port.readProfile();
-        set({
-          profile: fresh,
-          pending: false,
-          notice: LAB_STRINGS.purchased,
-          noticeKind: "success",
-        });
+        set({ profile: fresh, pending: false, purchased: id, refusal: null });
       } catch {
-        set({ pending: false, notice: REFUSAL_TEXT.WRITE_FAILED, noticeKind: "refusal" });
+        set({ pending: false, purchased: null, refusal: "WRITE_FAILED" });
       }
     },
   }));

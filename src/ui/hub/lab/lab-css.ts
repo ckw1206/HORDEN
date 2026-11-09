@@ -1,10 +1,27 @@
 /**
- * `ui/hub/lab/lab-css` — the laboratory's rules, read from the `--hz-*` properties; no
- * colour literal. The shell appends this beside `HUB_CSS`.
+ * `ui/hub/lab/lab-css` — the Laboratory tab's rules (UI v2 §5.3), read from the `--hz-*`
+ * properties; no colour literal. The window, buttons, tags, toast and notice come from the kit
+ * (`WINDOW_CSS`); this file lays out the rows. The shell appends it beside `HUB_CSS`.
  */
 
 export const LAB_CSS = `
-.hz-lab-list{display:flex;flex-direction:column;gap:12px;margin:0;padding:0;list-style:none;width:min(720px,100%)}
-.hz-lab-row{display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px}
-.hz-lab-info{display:flex;flex-direction:column;gap:4px;flex:1 1 14em}
+.hz-v2.hz-lab{align-items:stretch;padding:var(--hz-space-5) max(8cqw,var(--hz-space-4))}
+.hz-v2 .hz-lab-window{width:100%;max-width:1100px;margin:0 auto}
+.hz-v2 .hz-lab-caption{font-size:var(--hz-fs-11);opacity:.8}
+.hz-v2 .hz-lab-list{margin:0;list-style:none;gap:var(--hz-space-2)}
+.hz-v2 .hz-lab-row{display:grid;grid-template-columns:auto minmax(12em,1fr) auto auto minmax(10em,auto);align-items:center;gap:var(--hz-space-3);padding:var(--hz-space-2) var(--hz-space-3);background:var(--hz-cream);border:2px solid var(--hz-ink);box-shadow:var(--hz-well-inset)}
+.hz-v2 .hz-slot{display:inline-grid;border-radius:0;place-items:center;width:48px;height:48px;background:var(--hz-sand);border:2px solid var(--hz-ink);font-family:var(--hz-font-label);font-size:var(--hz-fs-16)}
+.hz-v2 .hz-lab-info{display:flex;flex-direction:column;gap:2px;min-width:0}
+.hz-v2 .hz-lab-name{display:flex;flex-wrap:wrap;align-items:center;gap:var(--hz-space-2);font:600 var(--hz-fs-20)/1.2 var(--hz-font-body)}
+.hz-v2 .hz-lab-effect{font:500 var(--hz-fs-16)/1.3 var(--hz-font-body)}
+.hz-v2 .hz-lab-desc{font:italic var(--hz-fs-14)/1.3 var(--hz-font-flavour);opacity:.8}
+.hz-v2 .hz-lab-level{display:flex;flex-direction:column;align-items:center;gap:4px}
+.hz-v2 .hz-pips{display:flex;gap:3px}
+.hz-v2 .hz-pip{width:10px;height:10px;border:2px solid var(--hz-ink);background:var(--hz-cream)}
+.hz-v2 .hz-pip[data-on="true"]{background:var(--hz-go)}
+.hz-v2 .hz-lab-num{font-family:var(--hz-font-label);font-size:var(--hz-fs-13);font-variant-numeric:tabular-nums;white-space:nowrap}
+.hz-v2 .hz-lab-row .hz-btn{white-space:normal}
+.hz-v2 .hz-lab-notice{display:flex;justify-content:center;min-height:44px;margin-top:var(--hz-space-3)}
+.hz-v2 .hz-visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:1100px){.hz-v2 .hz-lab-row{grid-template-columns:auto 1fr auto;}.hz-v2 .hz-lab-row .hz-btn{grid-column:1/-1}}
 `;

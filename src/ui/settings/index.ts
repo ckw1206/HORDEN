@@ -2,13 +2,25 @@
 export { SettingsPanel, SettingsPanelView } from "./settings-panel";
 export type { SettingsPanelProps, SettingsPanelViewProps } from "./settings-panel";
 export { SETTINGS_CSS } from "./settings-css";
-export { SETTINGS_STRINGS, NOT_IN_PHASE } from "./settings-strings";
+export { NOT_IN_PHASE, SETTINGS_CATALOG, settingsStrings } from "./settings-strings";
+export type { SettingsStrings } from "./settings-strings";
 export {
   CAM_SENSITIVITY_RANGE,
   clampSensitivity,
   createSettingsActions,
   DIFFICULTY_CHOICES,
-  DISABLED_ROWS,
+  LATER_ROWS,
+  SETTINGS_SECTIONS,
+  stepChoice,
   UI_SCALE_CHOICES,
 } from "./settings-view";
-export type { DisabledRow, SettingsActions, SettingsPort } from "./settings-view";
+export type { LaterRow, SettingsActions, SettingsPort, SettingsSection } from "./settings-view";
+export {
+  CONTROL_BINDINGS,
+  CONTROLS_CATALOG,
+  CONTROLS_STRINGS,
+  controlBindings,
+  controlsStrings,
+} from "./controls-data";
+export type { ControlBinding, ControlsStrings } from "./controls-data";
+export { ControlsList } from "./controls-list";

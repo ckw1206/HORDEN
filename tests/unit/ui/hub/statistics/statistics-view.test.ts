@@ -62,13 +62,13 @@ describe("08 §4.4 the Statistics view-model shows exactly the nine R-15.1 rows"
     ]);
   });
 
-  it("shows integer counters as integers and never rounds them", () => {
+  it("shows integer counters as integers, grouped by the locale, and never rounds them", () => {
     const values = Object.fromEntries(
       buildStatisticsRows(SAMPLE).map((row) => [row.key, row.value]),
     );
     expect(values["totalRuns"]).toBe("12");
-    expect(values["totalKills"]).toBe("1480");
-    expect(values["bestRunScore"]).toBe("9120");
+    expect(values["totalKills"]).toBe("1,480");
+    expect(values["bestRunScore"]).toBe("9,120");
     expect(values["totalEssenceEarned"]).toBe("642");
     expect(values["creaturesUnlocked"]).toBe("2");
   });

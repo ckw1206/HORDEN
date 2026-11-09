@@ -13,10 +13,14 @@ import type { HubPort, MetaUpgradeId, ProfileReadModel, PurchaseOutcome } from "
 import {
   buildLabView,
   createLabStore,
-  REFUSAL_TEXT,
+  LAB_CATALOG,
+  labRefusalText,
+  labToastText,
+  REFUSAL_KEY,
   UpgradeLaboratoryView,
   type LabView,
 } from "@/ui/hub/lab";
+import { missingKeys } from "@/ui/root/kit";
 
 type El = ReactElement<Record<string, unknown>>;
 
@@ -67,15 +71,18 @@ function profile(
 
 function render(
   view: LabView,
-  props: { pending?: boolean; onBuy?: (id: MetaUpgradeId) => void } = {},
+  props: {
+    pending?: boolean;
+    onBuy?: (id: MetaUpgradeId) => void;
+    toast?: string;
+  } = {},
 ) {
   const tree = UpgradeLaboratoryView({
     view,
-    notice: null,
-    noticeKind: null,
+    toast: props.toast ?? null,
+    refusal: null,
     pending: props.pending ?? false,
     onBuy: props.onBuy ?? (() => undefined),
-    onBack: () => undefined,
   });
   const els = expand(tree);
   const byId = (id: string): El => {
@@ -108,7 +115,36 @@ describe("rows (R-15.5)", () => {
     expect(ui.text("lab-name-vitality")).toBe("Hardened Vessel");
     expect(ui.text("lab-level-vitality")).toBe("Level 2 / 10");
     expect(ui.text("lab-effect-vitality")).toContain("+4%");
-    expect(ui.text("lab-price-vitality")).toBe("Price: 150");
+    expect(ui.text("lab-price-vitality")).toBe("Price ◆ 150");
+  });
+
+  it("has no Back control when the host gives none (tabs have no history, UI v2 §5.3)", () => {
+    expect(render(buildLabView(profile(0))).has("lab-back")).toBe(false);
+  });
+});
+
+describe("one primary action (UI v2 §5.3)", () => {
+  it("the first purchasable row is primary and every other Purchase is secondary", () => {
+    // vitality maxed, power unaffordable at 50 (price 60), agility affordable.
+    const view = buildLabView(profile(50, { vitality: 10, power: 0 }));
+    const affordable = view.rows.filter((r) => r.state === "purchasable").map((r) => r.id);
+    const primary = view.rows.filter((r) => r.primary).map((r) => r.id);
+    expect(primary).toEqual([affordable[0]]);
+    expect(primary).not.toEqual(["vitality"]);
+    const ui = render(view);
+    for (const r of view.rows) {
+      expect(ui.byId(`lab-buy-${r.id}`).props["data-variant"]).toBe(
+        r.primary ? "primary" : "secondary",
+      );
+    }
+  });
+
+  it("no row is primary when nothing is purchasable", () => {
+    expect(buildLabView(profile(0)).rows.some((r) => r.primary)).toBe(false);
+  });
+
+  it("each slot shows the two-letter monogram of its name", () => {
+    expect(row(profile(0), "vitality").monogram).toBe("HV");
   });
 });
 
@@ -118,7 +154,7 @@ describe("purchase states (05 §9.4 order)", () => {
     const ui = render(buildLabView(profile(50)), { onBuy });
     const buy = ui.byId("lab-buy-vitality");
     expect(buy.props["disabled"]).toBe(false);
-    expect(ui.text("lab-buy-vitality")).toBe("Buy");
+    expect(ui.text("lab-buy-vitality")).toBe("Purchase");
     (buy.props["onClick"] as () => void)();
     expect(onBuy).toHaveBeenCalledWith("vitality");
   });
@@ -138,7 +174,7 @@ describe("purchase states (05 §9.4 order)", () => {
     expect(buy.props["disabled"]).toBe(true);
     expect(buy.props["onClick"]).toBeUndefined();
     expect(ui.text("lab-buy-agility")).toBe("Max level");
-    expect(ui.text("lab-price-agility")).toBe("—");
+    expect(ui.text("lab-price-agility")).toBe("Price —");
   });
 
   it("an in-flight request makes every Buy inert", () => {
@@ -218,8 +254,25 @@ describe("store outcomes (08 §4.6, R-18.15)", () => {
     const state = store.getState();
     const ui = render(buildLabView(state.profile));
     expect(ui.text("lab-level-vitality")).toBe("Level 1 / 10");
-    expect(ui.text("lab-essence")).toBe("Essence: 150");
-    expect(state.noticeKind).toBe("success");
+    expect(state.profile.essenceBalance).toBe(150);
+    expect(state.purchased).toBe("vitality");
+    expect(state.refusal).toBeNull();
+  });
+
+  it("a purchase is worded as the C13 toast with the durable level", async () => {
+    const start = profile(500, { vitality: 2 });
+    const store = createLabStore(fakePort(start), start);
+    await store.getState().buy("vitality");
+    const { purchased, profile: fresh } = store.getState();
+    if (purchased === null) throw new Error("no purchase");
+    const text = labToastText(purchased, fresh);
+    expect(text).toBe("Upgrade purchased · Hardened Vessel 3/10");
+    const ui = render(buildLabView(fresh), { toast: text });
+    expect(ui.text("lab-toast")).toBe(`✓ ${text}`);
+    expect(ui.byId("lab-toast").props["role"]).toBe("status");
+    expect(ui.has("lab-refusal")).toBe(false);
+    store.getState().dismiss();
+    expect(store.getState().purchased).toBeNull();
   });
 
   it("a request's own claim does not move the level: the read model decides", async () => {
@@ -240,8 +293,9 @@ describe("store outcomes (08 §4.6, R-18.15)", () => {
       const store = createLabStore(fakePort(start, { ok: false, reason }), start);
       await store.getState().buy("power");
       const state = store.getState();
-      expect(state.notice).toBe(REFUSAL_TEXT[reason]);
-      expect(state.noticeKind).toBe("refusal");
+      expect(state.refusal).toBe(reason);
+      expect(state.purchased).toBeNull();
+      expect(labRefusalText(reason)).toBe(LAB_CATALOG["en-US"][REFUSAL_KEY[reason]]);
       expect(state.profile).toBe(start);
       expect(state.pending).toBe(false);
     });
@@ -257,7 +311,7 @@ describe("store outcomes (08 §4.6, R-18.15)", () => {
       start,
     );
     await store.getState().buy("power");
-    expect(store.getState().notice).toBe(REFUSAL_TEXT.WRITE_FAILED);
+    expect(store.getState().refusal).toBe("WRITE_FAILED");
   });
 
   it("a second request while one is pending is ignored", async () => {
@@ -271,6 +325,16 @@ describe("store outcomes (08 §4.6, R-18.15)", () => {
     await store.getState().buy("vitality");
     await first;
     expect(purchase).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("locale (UI v2 F9)", () => {
+  it("zh-Hant-TW has every key and changes the visible copy", () => {
+    expect(missingKeys(LAB_CATALOG, "zh-Hant-TW")).toEqual([]);
+    const en = buildLabView(profile(0, { agility: 10 }));
+    const zh = buildLabView(profile(0, { agility: 10 }), "zh-Hant-TW");
+    expect(zh.rows[2]?.buyLabel).not.toBe(en.rows[2]?.buyLabel);
+    expect(zh.rows[0]?.buyLabel).toContain(LAB_CATALOG["zh-Hant-TW"].needPrefix);
   });
 });
 
