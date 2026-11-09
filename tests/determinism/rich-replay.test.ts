@@ -21,7 +21,9 @@
  * Regenerating the fixture is a deliberate act, done only after a rule change that
  * legitimately alters sim behaviour, never to turn a red replay green:
  * `WRITE_RICH=1 pnpm exec vitest run tests/determinism/rich-replay.test.ts`, then review
- * the changed hash and commit `rich.bin` with the rule change.
+ * the changed hash and commit `rich.bin` with the rule change. Record it on the pinned
+ * CI engine (Linux x64, Node from `.nvmrc`): `sin`/`cos`/`atan2` differ in the last bit
+ * across CPU architectures, and the hash is exact only on that engine (R-16.6).
  *
  * Reads no wall clock and no unseeded randomness: the seed, scenario and recording
  * rule are literals in `rich-scenario`.
