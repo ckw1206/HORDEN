@@ -20,7 +20,7 @@ import type { SettingsPort } from "../settings";
 import { RunUiProvider, type RunUiStore } from "../store";
 import type { SettingsStore } from "../store/settings-store";
 import type { RunUiBridge } from "@/core/contracts";
-import { DEFAULT_LOCALE, FONT_FACE_CSS, type Locale } from "./kit";
+import { DEFAULT_LOCALE, WINDOW_CSS, type Locale } from "./kit";
 import { RUN_UI_CSS } from "./run-ui-css";
 
 const noSubscription = (): (() => void) => () => undefined;
@@ -72,7 +72,7 @@ export function RunUiRoot(props: {
   const locale = settings?.locale ?? DEFAULT_LOCALE;
   return (
     <RunUiProvider store={props.store} bridge={props.bridge}>
-      <style>{FONT_FACE_CSS + RUN_UI_CSS}</style>
+      <style>{WINDOW_CSS + RUN_UI_CSS}</style>
       <div
         className="hz-root"
         data-testid="run-ui"
@@ -85,10 +85,15 @@ export function RunUiRoot(props: {
           <ConnectedHud />
         </HudEnvContext.Provider>
         <ConnectedLevelUp
+          locale={locale}
           {...(props.resolveCopy === undefined ? {} : { resolveCopy: props.resolveCopy })}
         />
-        <ConnectedPause {...(props.settings === undefined ? {} : { settings: props.settings })} />
+        <ConnectedPause
+          locale={locale}
+          {...(props.settings === undefined ? {} : { settings: props.settings })}
+        />
         <ConnectedResults
+          locale={locale}
           {...(props.persistence === undefined ? {} : { persistence: props.persistence })}
           {...(props.reduceMotion === undefined ? {} : { reduceMotion: props.reduceMotion })}
         />

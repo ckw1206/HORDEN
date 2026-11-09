@@ -21,7 +21,7 @@ import {
   useRunUiBridge,
   useRunUiSelector,
 } from "../../store";
-import { WINDOW_CSS, type Locale } from "../../root/kit";
+import { type Locale } from "../../root/kit";
 import { LEVEL_UP_CSS } from "./level-up-css";
 import { createLevelUpActions, type LevelUpActions } from "./level-up-actions";
 import { clampIndex, handleLevelUpKey, type LevelUpKeyContext } from "./level-up-keys";
@@ -64,10 +64,7 @@ export function LevelUpOverlayView(props: LevelUpOverlayViewProps) {
       aria-labelledby="hz-level-up-title"
       data-testid="level-up-overlay"
     >
-      <style>
-        {WINDOW_CSS}
-        {LEVEL_UP_CSS}
-      </style>
+      <style>{LEVEL_UP_CSS}</style>
       <header className="hz-level-up-head">
         <h2 id="hz-level-up-title" className="hz-level-up-title" data-testid="level-up-title">
           {view.heading}

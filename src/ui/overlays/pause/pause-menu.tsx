@@ -21,7 +21,7 @@ import {
   type PauseStep,
 } from "./pause-actions";
 import { PAUSE_CSS } from "./pause-css";
-import { Confirm, Tooltip, WINDOW_CSS, type Locale } from "../../root/kit";
+import { Confirm, Tooltip, type Locale } from "../../root/kit";
 import { buildPauseView, type PauseView } from "./pause-view";
 
 /** The two F2 tabs of the right-hand window (UI v2 §5.6). */
@@ -113,10 +113,7 @@ export function PauseMenuView(props: {
       data-testid="pause-menu"
       data-step={step}
     >
-      <style>
-        {WINDOW_CSS}
-        {PAUSE_CSS}
-      </style>
+      <style>{PAUSE_CSS}</style>
       <section className="hz-window hz-pause-main">
         <div className="hz-window-bar">
           <h2 id="hz-pause-title" className="hz-window-title" data-testid="pause-title">

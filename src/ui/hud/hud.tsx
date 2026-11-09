@@ -9,7 +9,13 @@
 
 import { useShallow } from "zustand/react/shallow";
 import type { ReactNode } from "react";
-import { selectHudView, selectHudVisible, useRunUiSelector, type HudFields } from "../store";
+import {
+  selectHudView,
+  selectHudVisible,
+  selectStatuses,
+  useRunUiSelector,
+  type HudFields,
+} from "../store";
 import { HUD_STRINGS } from "./hud-strings";
 import { useHudLocale, useHudStrings } from "./hud-context";
 import { ConnectedAbilityBar, ConnectedUltimate } from "./ability-bar";
@@ -20,6 +26,7 @@ import {
   ConnectedDashPips,
   ConnectedPortalPrompt,
   ConnectedRegionInfo,
+  StatusChipsView,
 } from "./run-extras";
 
 /** The pieces the HUD frame places; each is optional so a fixture can draw the frame alone. */
@@ -130,6 +137,12 @@ export function hudViewFromFields(fields: HudFields): HudView {
   return buildHudView(fields, HUD_STRINGS.xpMax);
 }
 
+/** H13: the player's status chips from the run tally's status counts (`08` §6.2 note). */
+function ConnectedStatusChips() {
+  const statuses = useRunUiSelector(selectStatuses);
+  return <StatusChipsView chips={statuses} />;
+}
+
 /** The HUD wired to the store: each piece re-renders only when what it displays changes. */
 export function ConnectedHud() {
   const visible = useRunUiSelector(selectHudVisible);
@@ -144,6 +157,7 @@ export function ConnectedHud() {
         boss: <ConnectedBossBar />,
         banner: <ConnectedEventBanner />,
         portal: <ConnectedPortalPrompt />,
+        statuses: <ConnectedStatusChips />,
         dash: <ConnectedDashPips />,
         abilities: <ConnectedAbilityBar />,
         ultimate: <ConnectedUltimate />,

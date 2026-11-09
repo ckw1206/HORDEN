@@ -5,7 +5,16 @@
 import { describe, expect, it } from "vitest";
 import type { GameEvent } from "@/core/events";
 import type { AbilityDefId, EntityHandle, UpgradeDefId } from "@/core/ids";
-import { createRunTally, createRunUiStore, EMPTY_RUN_TALLY, selectTally } from "@/ui/store";
+import { renderToString } from "react-dom/server";
+import {
+  createRunTally,
+  createRunUiStore,
+  EMPTY_RUN_TALLY,
+  selectTally,
+  type RunTallySnapshot,
+} from "@/ui/store";
+import { RunUiRoot } from "@/ui/root";
+import { fakeBridge, projection } from "./fixtures";
 
 const PLAYER = 7 as EntityHandle;
 const ENEMY = 12 as EntityHandle;
@@ -114,5 +123,75 @@ describe("run tally (F2)", () => {
     expect(selectTally(store.getState()).kills).toBe(1);
     store.getState().reset();
     expect(selectTally(store.getState())).toBe(EMPTY_RUN_TALLY);
+  });
+});
+
+describe("run tally: H13 status counts (08 §6.2 note, R-8.3)", () => {
+  const applied = (target: EntityHandle, statusKind: "Burn" | "Slow" | "Poison") =>
+    ({
+      kind: "StatusApplied",
+      tick: 1,
+      targetHandle: target,
+      statusKind,
+      stacks: 3,
+      sourceHandle: ENEMY,
+    }) satisfies GameEvent<"StatusApplied">;
+  const expired = (target: EntityHandle, statusKind: "Burn" | "Slow" | "Poison") =>
+    ({
+      kind: "StatusExpired",
+      tick: 2,
+      targetHandle: target,
+      statusKind,
+    }) satisfies GameEvent<"StatusExpired">;
+
+  it("counts live instances on the player per kind, in roster order, ignoring other targets", () => {
+    const t = createRunTally(PLAYER);
+    t.ingest(applied(PLAYER, "Poison"));
+    t.ingest(applied(PLAYER, "Burn"));
+    t.ingest(applied(PLAYER, "Burn"));
+    t.ingest(applied(ENEMY, "Slow"));
+    expect(t.snapshot().statuses).toEqual([
+      { kind: "Burn", stacks: 2 },
+      { kind: "Poison", stacks: 1 },
+    ]);
+  });
+
+  it("an expiry removes one instance; the chip leaves with the last, and never goes negative", () => {
+    const t = createRunTally(PLAYER);
+    t.ingest(applied(PLAYER, "Burn"));
+    t.ingest(applied(PLAYER, "Burn"));
+    t.ingest(expired(PLAYER, "Burn"));
+    expect(t.snapshot().statuses).toEqual([{ kind: "Burn", stacks: 1 }]);
+    t.ingest(expired(PLAYER, "Burn"));
+    t.ingest(expired(PLAYER, "Burn"));
+    expect(t.snapshot().statuses).toEqual([]);
+    t.ingest(applied(PLAYER, "Burn"));
+    expect(t.snapshot().statuses).toEqual([{ kind: "Burn", stacks: 1 }]);
+  });
+
+  it("reset clears the statuses", () => {
+    const t = createRunTally(PLAYER);
+    t.ingest(applied(PLAYER, "Slow"));
+    t.reset(PLAYER, 1);
+    expect(t.snapshot().statuses).toEqual([]);
+  });
+});
+
+describe("H13 chips reach the HUD from the tally (08 §6.2)", () => {
+  it("the connected HUD draws one chip per live status kind, and none without", () => {
+    const html = (statuses: RunTallySnapshot["statuses"]) =>
+      renderToString(
+        <RunUiRoot
+          store={createRunUiStore({
+            projection: projection(),
+            tally: { ...EMPTY_RUN_TALLY, statuses },
+          })}
+          bridge={fakeBridge()}
+        />,
+      );
+    const burning = html([{ kind: "Burn", stacks: 2 }]);
+    expect(burning).toContain('data-testid="hud-status-Burn"');
+    expect(burning).toContain('data-stacks="2"');
+    expect(html([])).not.toContain('data-testid="hud-status"');
   });
 });

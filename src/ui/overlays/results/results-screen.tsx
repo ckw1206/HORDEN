@@ -20,7 +20,7 @@ import {
 } from "../../store";
 import { contentUpgradeCopy } from "../level-up/upgrade-copy";
 import { fill } from "../overlay-strings";
-import { formatNumber, Notice, WINDOW_CSS, type Locale } from "../../root/kit";
+import { formatNumber, Notice, type Locale } from "../../root/kit";
 import {
   createResultsActions,
   handleResultsKey,
@@ -134,10 +134,7 @@ export function ResultsScreenView(props: {
       data-stage={stage}
       onClick={() => props.onSkip?.()}
     >
-      <style>
-        {WINDOW_CSS}
-        {RESULTS_CSS}
-      </style>
+      <style>{RESULTS_CSS}</style>
       <header className="hz-results-head">
         <h2 id="hz-results-title" className="hz-results-headline" data-testid="results-headline">
           {view.headline}

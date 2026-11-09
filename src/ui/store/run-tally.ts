@@ -4,6 +4,10 @@
  * - **Build**: every `UpgradeApplied` in pick order, and every `AbilityEvolved`.
  * - **Run stats**: kills (`EntityDied` of anything but the player), damage dealt and damage
  *   taken (`DamageDealt` split on the player handle, the same split `RunResult` uses, `R-6.12`).
+ * - **Statuses** (`08` §6.2 H13): a per-kind count of the live status instances on the player,
+ *   `+1` on `StatusApplied`, `-1` on `StatusExpired` (which carries no stack count), so a chip
+ *   leaves when its last instance expires. A display of what the events said, never the
+ *   stacking rule itself (`R-8.3`).
  * - **Frozen at `RunEnded`**: later events change nothing, so the Results recap (F5) reads
  *   the build as it stood when the run ended.
  *
@@ -16,7 +20,7 @@
  * UI-only state: reset at each run (`Run` mount), reads nothing from `sim`.
  */
 
-import type { UpgradeCategory } from "@/core/content-enums";
+import type { StatusKind, UpgradeCategory } from "@/core/content-enums";
 import type { EventKind, GameEvent } from "@/core/events";
 import type { AbilityDefId, EntityHandle, UpgradeDefId } from "@/core/ids";
 
@@ -33,6 +37,26 @@ export interface BuildEvolution {
   readonly outputId: AbilityDefId;
 }
 
+/** One H13 chip's source: a status kind on the player and its live instance count. */
+export interface StatusCount {
+  readonly kind: StatusKind;
+  readonly stacks: number;
+}
+
+/** The status roster in `R-8.3` order: the chips' display order. */
+const STATUS_ORDER = [
+  "Burn",
+  "Slow",
+  "Shock",
+  "Poison",
+  "Freeze",
+  "Vulnerability",
+] as const satisfies readonly StatusKind[];
+// Compile-time check that the roster above names every `StatusKind`.
+type MissingStatus = Exclude<StatusKind, (typeof STATUS_ORDER)[number]>;
+const ROSTER_COMPLETE: MissingStatus extends never ? true : never = true;
+void ROSTER_COMPLETE;
+
 /** What the pause panel and the Results recap read. Immutable; a change yields a new object. */
 export interface RunTallySnapshot {
   readonly picks: readonly BuildPick[];
@@ -42,6 +66,8 @@ export interface RunTallySnapshot {
   readonly damageTaken: number;
   /** `RunEnded` was seen; nothing changes after it. */
   readonly frozen: boolean;
+  /** The player's live statuses with a count above zero, in `R-8.3` order (H13). */
+  readonly statuses: readonly StatusCount[];
   /** The run seed the run owner started with (`R-1.2`), for the pause header's short-id. */
   readonly runSeed: number | null;
 }
@@ -63,6 +89,7 @@ export const EMPTY_RUN_TALLY: RunTallySnapshot = {
   damageDealt: 0,
   damageTaken: 0,
   frozen: false,
+  statuses: [],
   runSeed: null,
 };
 
@@ -75,7 +102,12 @@ interface TallyState {
   damageTaken: number;
   frozen: boolean;
   runSeed: number | null;
+  statusCounts: Record<StatusKind, number>;
   dirty: boolean;
+}
+
+function zeroStatuses(): Record<StatusKind, number> {
+  return { Burn: 0, Slow: 0, Shock: 0, Poison: 0, Freeze: 0, Vulnerability: 0 };
 }
 
 type Handlers = { readonly [K in EventKind]?: (state: TallyState, event: GameEvent<K>) => void };
@@ -99,6 +131,14 @@ const HANDLERS: Handlers = {
     if (event.targetHandle === state.playerHandle) state.damageTaken += event.amount;
     else state.damageDealt += event.amount;
   },
+  StatusApplied(state, event) {
+    if (event.targetHandle === state.playerHandle) state.statusCounts[event.statusKind] += 1;
+  },
+  StatusExpired(state, event) {
+    if (event.targetHandle !== state.playerHandle) return;
+    const left = state.statusCounts[event.statusKind] - 1;
+    state.statusCounts[event.statusKind] = left > 0 ? left : 0;
+  },
   RunEnded(state) {
     state.frozen = true;
   },
@@ -115,6 +155,7 @@ export function createRunTally(playerHandle: EntityHandle = -1 as EntityHandle):
     damageTaken: 0,
     frozen: false,
     runSeed: null,
+    statusCounts: zeroStatuses(),
     dirty: false,
   };
   let cached: RunTallySnapshot = EMPTY_RUN_TALLY;
@@ -136,6 +177,10 @@ export function createRunTally(playerHandle: EntityHandle = -1 as EntityHandle):
         damageDealt: state.damageDealt,
         damageTaken: state.damageTaken,
         frozen: state.frozen,
+        statuses: STATUS_ORDER.filter((kind) => state.statusCounts[kind] > 0).map((kind) => ({
+          kind,
+          stacks: state.statusCounts[kind],
+        })),
         runSeed: state.runSeed,
       };
       return cached;
@@ -149,6 +194,7 @@ export function createRunTally(playerHandle: EntityHandle = -1 as EntityHandle):
       state.damageDealt = 0;
       state.damageTaken = 0;
       state.frozen = false;
+      state.statusCounts = zeroStatuses();
       state.dirty = true;
       cached = EMPTY_RUN_TALLY;
     },
