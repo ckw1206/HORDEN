@@ -8,7 +8,7 @@ alone and ends in working, tested software.
 |---|---|---|---|
 | [M0-engine-spike.md](M0-engine-spike.md) | Engine-neutral sim core skeleton + the same one-room slice in Godot and Unity + 150-chaser nav stress | Written engine comparison with measured numbers | Owner authorizes the spike (08 D10); owner answers platforms (08 D11) — the PA-1 gate |
 | [M1-combat-feel.md](M1-combat-feel.md) | Content registries (extends M0's), attack timelines, dodge, damage + attribution, statuses, CC/stagger state, input map, damage-number channels, juice toggles | T-frame, T-def, T1 snap-window pass and T4 resource-fork data recorded (02 §8.2); CI gate green | M0 engine decision (D10); the owner names the CI host before Task 0; D8 (pause policy) accepted before Task 9 ships its rule. M1 Task 1a builds the camera prototype that feeds D1; T-read waits for D1, which the owner decides before M1 exits |
-| [M2-build-reward-loop.md](M2-build-reward-loop.md) | Weapons with behavior, 5 slots, rarity/affix model, reward offers, run currencies, smith upgrade, compare view-model, loot-label channel | T-purpose + T-build pass; "Players can explain their build identity." | M1 exit; D7 content seed ratified. Two owner gates, each ruled before M2 exits: the loud tier at MVP (only Task 1 Step 6 waits on it) and the smith currency (only Task 5's `upgrades.json` value waits on it) |
+| [M2-build-reward-loop.md](M2-build-reward-loop.md) | Weapons with behavior, 5 slots (4 persistent gear slots kept in the bank + 1 run-relic slot reset each run; 03 R2), rarity/affix model, reward offers, run currencies, upgrade service with preview (the hub smith that spends a persistent currency is M4's; there is no in-run smith), compare view-model, loot-label channel | T-purpose + T-build pass; T-read has a recorded result; the modifier count check runs with `modifiers.ratified` set; "Players can explain their build identity." | M1 exit; D7 content seed ratified. One owner gate, ruled before M2 exits: the loud tier at MVP (only Task 1 Step 6 waits on it) |
 | [M3-dungeon-run.md](M3-dungeon-run.md) | Room templates, concept graph, two-level seeded assembler, pacing anchors, invisible governor, door telegraphs, area-budget spawns, boss, run store, run summary | "Procedural room sequences feel authored rather than arbitrary." | M2 exit. The crash rule (08 D5) is not a start gate: M3 Task 7 builds both policies behind rules flag `run.crash_policy`, and the owner sets the flag value before M3 exits. The owner fixes the pacing mix (D5) before Task 2's record is `set` |
 | [M4-hybrid-progression.md](M4-hybrid-progression.md) | Bank store + migrations, five-layer persistence, Essence/Tokens, capped L2 upgrades, unlocks, hub services, difficulty T1–T2, economy sim | 3-death playtest: "Failure creates motivation to try again." | M3 exit; D6 currency count confirmed (before Task 4). The D6 L2 budget fraction gates the M4 **exit**: M4 Task 8's bot sweep produces it |
 
@@ -91,10 +91,16 @@ A getter called on a rule of another kind throws, naming the rule ID and both ki
   Core never validates View records.
 - **Rule-ID fields.** Every record or config field that names a `RuleSet` rule is a `string` whose
   name ends in `Rule` (e.g. `WeaponDef.DamageRule`, `EnemyDef.SpeedRule`); it holds the rule ID,
-  never the value.
+  never the value. Such a field may be empty only where its record's kind says the amount comes
+  from elsewhere. Validator rule `rules.empty_allowed_only_for_milestone_faucet` covers the one
+  current case: the Tokens faucet (`Kind = Milestone`), whose amounts come from
+  `MilestoneDef.TokenAward`; an empty `…Rule` field anywhere else is a load error.
 - **One dependency request.** The only dependency these plans request is `System.Text.Json`, asked
-  once in M0 Task 4a for Core and Host (`netstandard2.1`) and Persistence (`net8.0`, created in
-  M3 Task 7). Any other package is a stop-and-ask (AGENTS.md §8).
+  once in M0 Task 4a for Core, Host and Persistence (all `netstandard2.1`; Persistence is created
+  in M3 Task 7). Any other package is a stop-and-ask (AGENTS.md §8).
+- **Target frameworks.** Core, Host and Persistence target `netstandard2.1`, so whichever engine
+  D10 picks (Unity included) can load all three; their test projects and `tools/Validate` target
+  `net8.0`.
 - **Every project has its test project.** A task that creates a project also creates its test
   project and adds both to `Game.sln`.
 - Commits: one per task, message `<Area>: <what>`, no AI/agent/co-author mentions.
@@ -108,9 +114,9 @@ namespace Game.Core
 {
     public readonly struct Fix { public readonly int Raw; public static long LengthSq(Fix x, Fix y); } // Q16.16 (PA-3); LengthSq is Q32.32 raw
     public readonly struct ContentId { public readonly string Value; public readonly ulong Hash64; public static readonly ContentId None; } // Hash64 = FNV-1a 64, computed in the constructor; None.Hash64 == 0
-    public readonly struct EntityId { public readonly int Index; public readonly int Generation; }
+    public readonly struct EntityId { public readonly int Index; public readonly int Generation; public static readonly EntityId None; } // None: Index -1, Generation 0; never alive
     public readonly struct OwnerSlot { public readonly byte Kind; public readonly byte Player; } // Player(n) | World | Systems
-    public struct InputIntent { public byte Player; public Fix AimX, AimY, MoveX, MoveY; public ushort Buttons; public byte AssistProfile; } // AssistProfile: index into SimConfig.AssistProfileIds (the run's own table), 0 = none
+    public struct InputIntent { public byte Player; public Fix AimX, AimY, MoveX, MoveY; public ushort Buttons; public byte AssistProfile; public byte Choice; } // Choice: 1-based index of the option the player picks this tick in an open offer or shop (0 = none), so purchases and picks are replayed; AssistProfile: index into SimConfig.AssistProfileIds (the run's own table), 0 = none
     public struct SemanticEvent { public ulong Tick; public ContentId Kind; public EntityId Source; public OwnerSlot SourceOwner; public EntityId Target; public int Amount; public ContentId A; public ContentId B; }
     public sealed class Rng { public uint NextU32(); public int NextInt(int minInclusive, int maxExclusive); } // NextInt requires min < max, else throws
     public static class RngStreams { public static Rng Derive(ulong runSeed, string streamName); }
@@ -120,7 +126,7 @@ namespace Game.Core
     public sealed class RuleSet { public Fix GetFix(string id); public int GetInt(string id); public int GetEnum(string id); public IReadOnlyList<string> Placeholders { get; } public RuleValue[] Snapshot(); public static RuleSet FromSnapshot(RuleValue[] values); }
     public struct RuleValue { public string Id; public int Raw; public RuleKind Kind; public bool Placeholder; } // RuleKind: Int | Fix | Enum
     public struct SpawnRecord { public ContentId Type; public OwnerSlot Owner; public Fix X, Y; }
-    public struct RunStart { public ContentId Biome; public ContentId Tier; public byte AssistLevel; } // AssistLevel: the assist dial, 0 = off; M0's golden records (None, None, 0)
+    public struct RunStart { public ContentId Biome; public ContentId Tier; public byte AssistLevel; public ItemInstance[] StartGear; } // StartGear: each player slot's persistent-slot items taken from the bank at run start (empty at M0); SimFactory.Create fills the persistent slots from it, so a replay or resume rebuilds the same gear. AssistLevel: the assist dial, 0 = off; M0's golden records (None, None, 0)
     public sealed class SimConfig { public ulong RunSeed; public string ContentVersion; public string RulesetVersion; public int EntityCapacity; public int EventCapacity; public RuleSet Rules; public RunStart Start; public ContentId[] AssistProfileIds; } // AssistProfileIds[0] = ContentId.None
     public sealed class ReplayRecord { public ulong Seed; public RunStart Start; public string ContentVersion; public string RulesetVersion; public RuleValue[] Rules; public int EntityCapacity; public int EventCapacity; public SpawnRecord[] Spawns; public ContentId[] AssistProfileIds; public InputIntent[][] Frames; } // AssistProfileIds: the record's own table (index 0 reserved for none), so a frame's AssistProfile index resolves by stable id (day-1 item 5), never by the current registry order
 }
