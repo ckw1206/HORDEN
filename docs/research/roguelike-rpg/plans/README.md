@@ -6,11 +6,11 @@ alone and ends in working, tested software.
 
 | Plan | Builds | Exit gate (from 08 §3) | Blocked until |
 |---|---|---|---|
-| [M0-engine-spike.md](M0-engine-spike.md) | Engine-neutral sim core skeleton + the same one-room slice in Godot and Unity + 150-chaser nav stress | Written engine comparison with measured numbers | Owner authorizes the spike (08 D10) |
-| [M1-combat-feel.md](M1-combat-feel.md) | Content registries, attack timelines, dodge, damage + attribution, statuses, CC/stagger state, input map, damage-number channels, juice toggles | T-frame, T-def, T1 snap-window pass (02 §8.2) | M0 engine decision; D1 camera prototyped |
+| [M0-engine-spike.md](M0-engine-spike.md) | Engine-neutral sim core skeleton + the same one-room slice in Godot and Unity + 150-chaser nav stress | Written engine comparison with measured numbers | Owner authorizes the spike (08 D10); owner answers platforms (08 D11) — the PA-1 gate |
+| [M1-combat-feel.md](M1-combat-feel.md) | Content registries (extends M0's), attack timelines, dodge, damage + attribution, statuses, CC/stagger state, input map, damage-number channels, juice toggles | T-frame, T-def, T1 snap-window pass (02 §8.2) | M0 engine decision. M1 Task 1a builds the camera prototype that feeds D1; T-read waits for D1 |
 | [M2-build-reward-loop.md](M2-build-reward-loop.md) | Weapons with behavior, 5 slots, rarity/affix model, reward offers, run currencies, smith upgrade, compare view-model, loot-label channel | T-purpose + T-build pass; "Players can explain their build identity." | M1 exit; D7 content seed ratified |
 | [M3-dungeon-run.md](M3-dungeon-run.md) | Room templates, concept graph, two-level seeded assembler, pacing anchors, invisible governor, door telegraphs, area-budget spawns, boss, run store, run summary | "Procedural room sequences feel authored rather than arbitrary." | M2 exit; D5 crash rule decided |
-| [M4-hybrid-progression.md](M4-hybrid-progression.md) | Bank store + migrations, five-layer persistence, Essence/Tokens, capped L2 upgrades, unlocks, hub services, difficulty T1–T2, economy sim | 3-death playtest: "Failure creates motivation to try again." | M3 exit; D6 L2 budget fraction set |
+| [M4-hybrid-progression.md](M4-hybrid-progression.md) | Bank store + migrations, five-layer persistence, Essence/Tokens, capped L2 upgrades, unlocks, hub services, difficulty T1–T2, economy sim | 3-death playtest: "Failure creates motivation to try again." | M3 exit; D6 currency count confirmed (before Task 4). The D6 L2 budget fraction gates the M4 **exit**: M4 Task 8's bot sweep produces it |
 
 M5 (co-op spike) and M6 are out of scope here: 08 §3 makes M5 conditional on M1–M4 retention
 evidence, and its spec (07 §9.7) is already task-shaped.
@@ -29,20 +29,26 @@ reversible option, used only where a task cannot proceed without it.
 
 | ID | Assumption | Why this one | Reverse it by |
 |---|---|---|---|
-| PA-1 | The sim core is a C# class library targeting `netstandard2.1`; engine adapters are thin | C# is the one language both M0 spike engines run (07 §6.1 Language row), so one core serves both adapters and survives the D10 choice | Porting the core if the owner makes web distribution a requirement (D11; Godot C# has no web export, 07 §6.1) — decide before M1 starts |
+| PA-1 | **Gate, not a default.** Platforms (08 D11) are decided before M0 Task 1, because the platform decision gates the language question, not the reverse (07 §12). If the owner's D11 answer does not require web distribution, the sim core is a C# class library targeting `netstandard2.1` with thin engine adapters. If it does, the plans stop and the core language is re-planned | C# is the one language both M0 spike engines run (07 §6.1 Language row), so one core serves both adapters and survives the D10 choice — but C# blocks web export (07 §6.1, 08 D11) | Not reversible inside these plans: a later web requirement means re-planning and porting the core. That is why D11 is asked first (M0 Task 0) |
 | PA-2 | Headless tests run on .NET 8 with xUnit; banned APIs enforced by `Microsoft.CodeAnalysis.BannedApiAnalyzers` | Standard .NET test + analyzer stack; the analyzer turns the determinism rules into build errors | Swap test runner; the tests themselves are plain assertions |
-| PA-3 | Positions and speeds are fixed-point (`Fix`, Q16.16 in an `int`), not `float` | 07 §9.4 guarantees single-process determinism only; fixed-point removes float/transcendental drift from outcomes (AGENTS.md §4) and costs nothing to keep | Replace `Fix` with `float` inside one struct |
+| PA-3 | Positions and speeds are fixed-point (`Fix`, Q16.16 in an `int`), not `float` | 07 §9.4 guarantees single-process determinism only; fixed-point removes float/transcendental drift from outcomes (AGENTS.md §4). 1 world unit = `Fix.FromInt(1)` = one floor-tile edge; the render side maps units to pixels. Positions are valid in [−16 384, 16 384) units, so any coordinate difference is below 2¹⁵ units and `Fix.LengthSq` (Q32.32 raw in a `long`) cannot overflow — a format limit derived from Q16.16, not a gameplay number | Replace `Fix` with `float` inside one struct; goldens are re-recorded |
 | PA-4 | Every tunable number lives in `<game>/content/rules/*.rules.json` as `{ "id", "value", "status": "placeholder" \| "set", "source" }`; code reads it via `RuleSet.GetInt/GetFix(id)` | The research has no values for tick rate, latency ceilings, CC cap N, density constants, run-length band or L2 fraction (08 D4/D5/D6/D12); a placeholder record lets code ship without inventing a binding number | Set `status: "set"` with a source once the owner or a measurement decides |
+| PA-5 | Party-slot capacity comes from placeholder rule `party.max_slots` (08 D9 is open). Every array indexed by player slot (`OwnerSlot.Player`, `InputIntent.Player`) is sized from it at sim construction; solo play uses slot 0 | Co-op scope is open (08 D9); sizing from one rule keeps solo and co-op on one code path without inventing a player count | Set the rule once D9 closes; no code change |
 
 Placeholder values are never asserted by tests. A test that needs a number injects its own and
 names the rule ID it exercises. The validator lists every `placeholder` record at load so none
-is mistaken for a decision.
+is mistaken for a decision. Golden replays do not break this rule: a `ReplayRecord` embeds the
+`RuleSet` value snapshot it was recorded with, so a golden asserts its own embedded values and
+does not change when a placeholder file changes.
 
 ## Shared constraints (every task in every plan)
 
-- Core never references an engine assembly, `System.Random`, `DateTime`, `Stopwatch`,
-  `Environment.TickCount`, `Math.Sin/Cos/Tan/Atan2/Sqrt/Pow/Exp/Log` or `Task`/threads. Enforced by
-  `<game>/src/Core/BannedSymbols.txt` (M0 Task 1) and the assembly-reference test.
+- Core never references an engine assembly, `System.Random`, `DateTime`/`DateTimeOffset` clocks,
+  `Stopwatch`, `Environment.TickCount`, transcendental `Math`/`MathF` members, `string.GetHashCode`,
+  or `Task`/`ValueTask`/`Thread`/`ThreadPool`/`Parallel`. The full list is M0 Task 1 Step 3,
+  enforced by `<game>/src/Core/BannedSymbols.txt` and the assembly-reference test.
+- `string.GetHashCode` is randomized per process on .NET Core, so any hash of a `ContentId` (or
+  any string that reaches state, a hash or a stream seed) is FNV-1a 64 over its UTF-8 bytes.
 - No iteration over `Dictionary`, `HashSet` or object keys where the result affects state.
   Dense arrays, ascending index. Reviewers check this; there is no analyzer for it.
 - Content is referenced by stable string IDs (`ContentId`) in all persisted and replicated data
@@ -50,6 +56,11 @@ is mistaken for a decision.
 - Every entity carries `OwnerSlot` from the first spawn (08 day-1 item 4).
 - Semantic events are the only outward vocabulary of the core (08 day-1 item 3). Render, saves,
   replays and the run summary read events or snapshots, never live core objects.
+- **Event kinds.** Every plan names the event kinds it emits in each task's **Produces** line. A
+  plan may consume only event kinds that it or an earlier plan defines. Event kinds are
+  `ContentId`s registered in the validated `Events` registry (`<game>/content/events/*.json`,
+  created in M0 Task 4a). Each system declares the kinds it emits, and a declared kind missing
+  from the registry fails at sim construction (rule `content.event_registered`), never mid-play.
 - No allocation on the tick path: pools and preallocated buffers only.
 - Commits: one per task, message `<Area>: <what>`, no AI/agent/co-author mentions.
 
@@ -60,7 +71,7 @@ Defined in M0 and never redefined. Later plans extend through registries, not ed
 ```csharp
 namespace Game.Core
 {
-    public readonly struct Fix { public readonly int Raw; }                    // Q16.16 (PA-3)
+    public readonly struct Fix { public readonly int Raw; public static long LengthSq(Fix x, Fix y); } // Q16.16 (PA-3); LengthSq is Q32.32 raw
     public readonly struct ContentId { public readonly string Value; }         // stable string id
     public readonly struct EntityId { public readonly int Index; public readonly int Generation; }
     public readonly struct OwnerSlot { public readonly byte Kind; public readonly byte Player; } // Player(n) | World | Systems
@@ -70,20 +81,32 @@ namespace Game.Core
     public static class RngStreams { public static Rng Derive(ulong runSeed, string streamName); }
     public sealed class Simulation { public ulong Tick { get; } public void Step(ReadOnlySpan<InputIntent> inputs); public EventRing Events { get; } public void WriteSnapshot(Snapshot into); }
     public interface IPathQuery { int FindPath(Fix fromX, Fix fromY, Fix toX, Fix toY, Span<Fix> waypointsXY); }
-    public sealed class RuleSet { public Fix GetFix(string id); public int GetInt(string id); public IReadOnlyList<string> Placeholders { get; } }
+    public sealed class RuleSet { public Fix GetFix(string id); public int GetInt(string id); public IReadOnlyList<string> Placeholders { get; } public RuleValue[] Snapshot(); public static RuleSet FromSnapshot(RuleValue[] values); }
+    public struct RuleValue { public string Id; public int Raw; public bool Placeholder; }
+    public struct SpawnRecord { public ContentId Type; public OwnerSlot Owner; public Fix X, Y; }
+    public sealed class ReplayRecord { public ulong Seed; public string ContentVersion; public string RulesetVersion; public RuleValue[] Rules; public int EntityCapacity; public int EventCapacity; public SpawnRecord[] Spawns; public InputIntent[][] Frames; }
 }
 ```
 
 `RuleSet` is an instance passed in through `SimConfig.Rules`, never a static, so a test can
-inject its own values. In the plans, `Rules.GetInt("…")` means "the sim's `RuleSet`". M0 builds
-it from an in-memory table; M1 Task 1 loads it from `content/rules/*.rules.json`.
+inject its own values. In the plans, `Rules.GetInt("…")` means "the sim's `RuleSet`". M0 Task 4a
+owns the content registry, the load-time validator and the `content/rules/*.rules.json` loader;
+M1 Task 1 extends them with new record kinds and checks, and never redefines them.
+
+`ReplayRecord` carries everything needed to rebuild a run: seed, content and ruleset versions,
+the `RuleSet` value snapshot (`Rules`), entity and event capacities, the initial spawn list and
+one input frame per tick. `Replay.Run` builds its `RuleSet` from `Rules`, never from the content
+folder.
 
 Test helpers used in the plans' test sketches (`Fixture.*`, `Id("…")`, `sim.Events.Single(kind)`)
 live in `<game>/tests/Core.Tests/TestKit.cs` and are written by the first task that uses them.
 
 `SemanticEvent.A`/`B` carry the event's content references; for a damage event `A` is
 `sourceAbility` and `B` is `damageClass`, and `SourceOwner` is `sourcePlayer` — the
-`(sourcePlayer, sourceAbility, damageClass)` tuple of 08 day-1 item 3.
+`(sourcePlayer, sourceAbility, damageClass)` tuple of 08 day-1 item 3. `SemanticEvent` has one
+`Target`: a hit on several targets emits one event per target, in ascending `Target.Index`.
+07 §9.3's `seed_draws` field is not carried on the event; the named RNG streams (M0 Task 2) make
+every draw reproducible from seed plus inputs, which is what that field exists to guarantee.
 
 ## Commands (every plan)
 
