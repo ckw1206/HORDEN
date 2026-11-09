@@ -24,12 +24,16 @@ import {
   UpgradeLaboratory,
 } from "../hub";
 import { RUN_UI_CSS } from "../root";
-import { WINDOW_CSS, type Locale } from "../root/kit";
+import { setMissingKeyFlag, WINDOW_CSS, type Locale } from "../root/kit";
 import { SETTINGS_CSS } from "../settings";
 import { BootGate, START_CSS, StartScreen } from "../start";
 import { isHubTab, type HubState, type HubStore } from "../store";
 import type { SettingsStore } from "../store/settings-store";
 import { TopBar } from "./top-bar";
+
+// A string a locale has not translated yet falls back to English; a dev build marks it with ⚠
+// so the gap is visible (UI v2 §11.3). Vite replaces the flag with `false` in production.
+setMissingKeyFlag(import.meta.env.DEV);
 
 /** Where a key press lands, as far as the hub keys care. */
 export interface ShellKeyContext {
@@ -68,6 +72,12 @@ export function handleShellKey(
   return true;
 }
 
+/** True when focus is outside the shell or on a control that has become disabled. */
+export function focusLost(root: HTMLElement): boolean {
+  const active = root.ownerDocument.activeElement;
+  return !root.contains(active) || (active as { disabled?: boolean } | null)?.disabled === true;
+}
+
 /**
  * Focus a new screen's `data-autofocus` control; when there is none, or it cannot take focus
  * (a disabled button), focus the shell itself, so the shell's key handler still receives Esc
@@ -75,7 +85,7 @@ export function handleShellKey(
  */
 export function focusScreen(root: HTMLElement): void {
   root.querySelector<HTMLElement>('[data-autofocus="true"]')?.focus();
-  if (!root.contains(root.ownerDocument.activeElement)) root.focus();
+  if (focusLost(root)) root.focus();
 }
 
 export interface HubShellProps {
@@ -192,11 +202,13 @@ export function HubShell(props: HubShellProps) {
     if (root.current !== null) focusScreen(root.current);
   }, [state.screen]);
 
-  // A selection change can disable the focused Begin run (a locked creature); focus then falls
-  // out of the shell, and the shell takes it back so the hub keys keep working.
+  // A selection change can disable the focused Begin run (a locked creature). A disabled
+  // control receives no key events, so the shell takes focus back and the hub keys keep working;
+  // while the shell itself holds focus, it hands it to the screen's primary control again as soon
+  // as that control is enabled, so Enter still begins the run.
   useEffect(() => {
     const el = root.current;
-    if (el !== null && !el.contains(el.ownerDocument.activeElement)) focusScreen(el);
+    if (el !== null && (focusLost(el) || el.ownerDocument.activeElement === el)) focusScreen(el);
   });
 
   if (state.screen === "run") return null;

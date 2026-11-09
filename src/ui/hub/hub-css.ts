@@ -45,7 +45,7 @@ export const HUB_CSS = `
 .hz-v2 .hz-panel{background:var(--hz-cream);border:3px solid var(--hz-ink);border-radius:0;box-shadow:var(--hz-shadow);padding:var(--hz-space-4)}
 .hz-v2 .hz-subtitle{margin:0;font-family:var(--hz-font-label);font-size:var(--hz-fs-20);text-transform:var(--hz-label-case);letter-spacing:var(--hz-label-tracking)}
 .hz-v2 .hz-help{margin:0;font-size:var(--hz-fs-13);color:var(--hz-ink-soft);text-align:left}
-.hz-v2.hz-hub .hz-camp{display:grid;grid-template-columns:minmax(0,40fr) minmax(0,48fr);grid-template-areas:"roster detail" "launch launch";gap:var(--hz-space-4)}
+.hz-v2.hz-hub .hz-camp{display:grid;grid-template-columns:minmax(0,40fr) minmax(0,48fr);grid-template-areas:"roster detail" "launch launch";align-content:start;gap:var(--hz-space-4)}
 .hz-v2 .hz-camp-roster{grid-area:roster;display:flex;flex-direction:column;gap:var(--hz-space-3)}
 .hz-v2 .hz-camp .hz-detail{grid-area:detail;width:auto}
 .hz-v2 .hz-portrait{display:flex;align-items:center;justify-content:center;min-height:200px;background:var(--hz-sand);border:3px dashed var(--hz-ink)}
@@ -71,6 +71,7 @@ export const HUB_CSS = `
 .hz-v2 .hz-launch .hz-btn[data-variant="primary"]{margin-left:auto}
 .hz-v2.hz-hub .hz-collection{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--hz-space-4);align-items:start}
 .hz-v2 .hz-collection .hz-later{grid-column:1/-1}
+.hz-v2 .hz-collection-grid{display:flex;flex-direction:column;gap:var(--hz-space-2)}
 .hz-v2 .hz-collection-grid .hz-roster{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
 .hz-v2 .hz-collection-grid .hz-roster-card{flex-direction:column;padding:var(--hz-space-3)}
 .hz-v2 .hz-collection-grid .hz-silhouette{width:72px;height:72px}
