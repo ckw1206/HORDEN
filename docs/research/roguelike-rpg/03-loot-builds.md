@@ -1,7 +1,7 @@
 # 03 — Loot, Equipment, and Build Synergies (research lane 3)
 
 Research pass of 2026-11-09. **Audience: the prospective isometric real-time action roguelite RPG
-described by the research pack** (`scratchpad/attached/roguelike_rpg_research/` — README.md,
+described by the research pack** ([`pack/`](pack/README.md) — README.md,
 01-feature-priorities.md, 03-deep-dive-systems.md §D, 08-proposed-game-direction.md). This is not
 a HORDEN design document; the one HORDEN-adjacent note is explicitly labelled (§8.4).
 

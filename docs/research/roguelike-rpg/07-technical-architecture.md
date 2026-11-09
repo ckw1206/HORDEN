@@ -1223,9 +1223,8 @@ this session.
 - `docs/design/RESEARCH-browser-platform-facts.md` (house style + browser
   storage facts with MDN citations).
 - Pack files: README, 01 (P0 #8), 03 (§G/§H), 04, 05 (method), 08 (slice
-  scope), 09 (§5/§6 open) under
-  `scratchpad/attached/roguelike_rpg_research/research-agents/` and
-  `docs/research/roguelike-rpg/`.
+  scope), 09 (§5/§6 open) under [`pack/`](pack/README.md) (lane briefs in
+  `pack/research-agents/`).
 
 <!-- END-07 -->
 

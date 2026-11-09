@@ -90,24 +90,24 @@ store mechanics, 03 the codex interlock.
 | P5 | **Hub = 3 services + a House-Rules board at MVP**, fiction-tied (the Hades "room of trophies" pattern [01 §5.11 positive-theme 2]); no hub-mini-game scope | 05 §6, R6; 01 R3 | [convergent ×2] |
 | P6 | **Unlocks milestone-shaped, not drop-shaped** (≈6–10 visible unlocks at MVP ≈ 8–12 h, 05 §7 with its own ⚠ estimate flag); systems arrive opt-in — forced complexity has review-bombed bigger games (Last Epoch waves, 01 §5) | 05 R7; 01 §5 + §10 (Last Epoch opt-in lesson; note: 01 leaves the bomb-wave causes unverified) | [convergent ×2] |
 | P7 | **Difficulty = a mechanics ladder, never a stat treadmill**: T1 modifier dial → T2 ≥2 new mechanics + assist floor → T3 rules changes → T4 named relentless (post-MVP); **tiers never cut faucet rates** | 05 §8, R4 (#1 group, 26/30; 4-title cross-read [S6–S10]); 04 §7 R7 (rule-dial ladder, post-MVP); 01 R7 + §10 P1 tiers confirmed | [convergent ×3] |
-| P8 | **Run summary = four deposits** (build, key choices, rewards, cause-of-death) + a 3-death playtest measuring the pack-08 M4 criterion ("failure generates motivation to retry") verbatim as a test | 05 §10, R3 (26/30); 06 §C, R2 (**#2 in 06**) | [convergent ×2] |
+| P8 | **Run summary = four deposits** (build, key choices, rewards, cause-of-death) + a 3-death playtest measuring the pack-08 success criterion ("Failure creates motivation to try again.") verbatim as a test | 05 §10, R3 (26/30); 06 §C, R2 (**#2 in 06**) | [convergent ×2] |
 | P9 | **Seasons / live-ops are off the table by default** — market (01 §8: "not on the expansion list by default") and progression (05 §13) rule them out independently; a 2-year action-roguelite cadence fits a small team, a season cadence does not | 01 §7 R9/§8; 05 §13 | [convergent ×2] |
 | P10 | **Death-loss strictness stays open** — lean: pure inheritance at MVP (everything earned in-run converts or converts to the run-bank share), insurance-style mechanics only later; closure = the 3-death playtest's emotional read | 05 §18 Q5 | single (05); owner row (§6 D6) |
 
 ### 1.5 UX & accessibility
 
-Sources: the UX study (06) primarily; 02 contributes the in-combat toggles, pack 08 the
-accessibility requirement itself.
+Sources: the UX study (06) primarily; 02 contributes the in-combat toggles, the pack's lane-6
+brief (`pack/research-agents/agent-6-player-experience-ux.md`) the accessibility-checklist ask.
 
 | # | Recommendation | Sources & rank | Convergence |
 |---|---|---|---|
 | U1 | **Pause semantics decided day 1 as core-timer rules, not a presentation toggle**: solo ships menu-freeze + full timer stop; the co-op lockout rule is **specified but unbuilt**; telegraph timers live on the seeded tick so pause behavior is uniform. **Pause policy has no pack-09 row — 06 R5 recommends adding one** (§6 D8). Genre evidence: Dead Cells has a pause menu (06 §13 corrects the premise); Hades II auto-pauses near Charon with in-run pause behind an unlockable; Ravenswatch added multiplayer pause 2026-05-27 as a "highly requested" feature with abuse caps [P] | 06 §D, R5; 02 §9.1 (the seam 02 explicitly hands to an engine ruling — this is that seam) | [convergent ×2] that it must be decided; rule content is owner-side |
 | U2 | **Assist dial at launch** as opt-in additive resilience (never a score), one control on the main screen; complements 02's per-device aim-assist data | 06 §D, R6; 02 §4 B | [convergent ×2] |
 | U3 | **Onboarding through the hint channel, no tutorial walls**: first full run-loop ≤ ~30 min (first death ≈10–12 min **[U]** — treat as a playtest target, not a fact) | 06 §F, R7 | single (06) |
-| U4 | **Accessibility checklist as a feature-review gate**; settings-as-data with a regression suite (every setting = one simulated input pair, not a manual pass); aim-assist defaults documented per device; photosensitivity defaults safe | 06 §H, R12; 02 R4 (juice toggles as day-1 data); pack 08 lists colorblind/phot sensitivity/rebind/remap as day-1 requirements | [convergent ×2] |
+| U4 | **Accessibility checklist as a feature-review gate**; settings-as-data with a regression suite (every setting = one simulated input pair, not a manual pass); aim-assist defaults documented per device; photosensitivity defaults safe | 06 §H, R12; 02 R4 (juice toggles as day-1 data); the lane-6 brief asks for an "Accessibility checklist" and "Which controls should be remappable?" (no pack file sets day-1 accessibility requirements) | [convergent ×2] |
 | U5 | **Co-op reservation sextet behind the view-model seam** (§I3): player-slot index + per-slot color, per-target nameplate anchor slots, loot-ownership tags, interruptible interact states (revives), per-player results rows, the pause spec — "all six are data/view-model decisions: cheap now, invasive later" | 06 §I, R11; 07 §9.2/§9.3 (the core-side fields they bind to) | [convergent ×2] |
 | U6 | **Death→hub→re-run ≤ ~2 min** (screen chain budget) | 06 §C, R2 | single (06), [U]-flavored target |
-| U7 | **Console posture post-MVP** (Deck is "likely a day-one store product" for the shelf but the pack-08 slice is desktop): full rebinding + glyph selector + dash-to-cursor arrive with the input abstraction | 06 §E/§G, R8; 07 §4.1 (platform columns; the platform decision gates the engine-language choice, not vice versa [U]) | [convergent ×2] (sequencing) |
+| U7 | **Console posture post-MVP** (Deck is "likely a day-one store product" for the shelf; no pack file sets a platform — pack 09 §6 keeps "Target engine and platforms?" open): full rebinding + glyph selector + dash-to-cursor arrive with the input abstraction | 06 §E/§G, R8; 07 §4.1 (platform columns; the platform decision gates the engine-language choice, not vice versa [U]) | [convergent ×2] (sequencing) |
 
 ### 1.6 Architecture & engine
 
@@ -125,7 +125,7 @@ theme is the program's densest convergence (00 C1/C2/C3).
 | E7 | **Co-op posture: authoritative listen-server + client prediction** (one candidate for the M5 spike); lockstep and rollback **deferred, not forbidden**; **no dedicated-server promises** — nothing shipped in this genre has one (Ravenswatch is host-model [P]; DRG runs P2P without dedicated servers [3P]; Godot docs: server is source of truth [P via-repo]) | 07 §4.2/§9.6, §7 "what this document recommends", §11 deferred list | single (07); evidence-backed |
 | E8 | **Engine: run the one-week parallel spike (Godot vs Unity), decide on measured feel** — the ranking in 07 §7 (1 Godot 4.7-series, 2 Unity 6000.x, 3 custom TypeScript "the identity play", 4 Unreal 5.8 "last for this project") is the **spike's posture, not a decision**; pack 09 §6 keeps the engine open until the spike's numbers land. Godot's MIT removes the commercial-risk surface; Unity's license is trivially fine below US$200k revenue (US$2,200/seat/yr Pro cliff [P]) so it is a *trust/long-horizon* argument there, not a fee argument; UE5 is out on DX12-min hardware floor + 5% gross-royalty surface; C# is off the table only if web distribution becomes a requirement | 07 §7 (engine ranking: #1 Godot as spike primary), §4.1, §12 (spike spec: §9.8 steps 1–4, 1 room + 1 enemy archetype + 150-chaser nav stress, scored against the §6.2 rubric re-scored up front — "re-scored consolidation judgment, not measurement") | single (07) by design — 07 is the engine lane; owner authorizes the spike (§6 D10) |
 | E9 | **Performance: plan the frame around VFX overdraw, pathfinding churn and GC spikes** — entity counts (hundreds of actors) are *not* the binding constraint in mainstream engines (07 §4.6; Godot 2D-under-3D is a supported pattern with an official DOD-for-large-populations answer [P]) | 07 §4.1/§4.6 | single (07) |
-| E10 | **Explicitly deferred because the architecture makes them cheap later**: networking on the wire, cross-machine bit-level determinism, rollback machinery (GGPO exists MIT-licensed [P] — deferral is not prohibition), dedicated servers, interpolation libraries, host migration, matchmaking, anti-cheat, console certification, mod tooling, cloud sync at M5 | 07 §11 "Deliberately deferred" list; pack 08 "do not build at M1–M4" | [convergent ×2] (07 + pack 08) |
+| E10 | **Explicitly deferred because the architecture makes them cheap later**: networking on the wire, cross-machine bit-level determinism, rollback machinery (GGPO exists MIT-licensed [P] — deferral is not prohibition), dedicated servers, interpolation libraries, host migration, matchmaking, anti-cheat, console certification, mod tooling, cloud sync at M5 | 07 §11 "Deliberately deferred" list; pack 08 M5 "Do not build full matchmaking or social systems yet." (covers matchmaking only; the rest is 07's) | [convergent ×2] (07 + pack 08) on matchmaking; single (07) for the rest |
 
 ---
 
@@ -157,7 +157,8 @@ networking, accounts or co-op to exist.
 | 14 | **Pause/timer semantics rule written once** (solo menu-freeze + timer stop ships; co-op lockout spec written, unbuilt) | One rulebook entry; the seeded tick already makes timers uniform | Retro-fixed pause behavior changes gameplay outcomes retroactively (telegraph timers, 06 §D); the hit-stop seam (02 §9.1) stays undefined | 06 R5/§D; 02 §4 D/§9.1 |
 | 15 | **The co-op reservation sextet** (slot index+color, nameplate anchors, loot-ownership tags, interruptible interact states, per-player results rows, pause spec) behind the view-model seam | Six fields/enum tags in data the solo game already produces | 06 §I3: "cheap now, invasive later" — each becomes a UI-architecture change per surface when co-op arrives | 06 R11; 07 §9.2/§9.3 |
 
-**Deliberately NOT on this list** (cheap later, per 07 §11 + pack 08): the wire itself,
+**Deliberately NOT on this list** (cheap later, per 07 §11; pack 08 M5 excludes matchmaking and
+social systems): the wire itself,
 cross-machine determinism, rollback, dedicated servers, interpolation, host migration,
 matchmaking, anti-cheat, console certification, mod tooling, cloud sync.
 
@@ -170,7 +171,9 @@ run → M4 hybrid progression → M5 co-op feasibility spike → M6 co-op produc
 ceiling held verbatim from pack 05 §3: co-op must not inflate the first milestone; solo
 shortcuts must not make co-op prohibitively expensive — §2's day-1 list is exactly that
 truce. Vertical-slice quantities below are pack-08's binding table; the studies add *how*,
-never new totals.
+never new totals. Pack 08 gives its milestones no gates of their own; each heading below quotes
+the pack-08 "Success criteria" line this file maps to that milestone (the mapping is this
+file's, not the pack's).
 
 ### M0 — engine authorization spike (pre-M1; ~1 week; owner authorization = D10)
 
@@ -184,7 +187,7 @@ never new totals.
   the owner (pack 09 §6 stays open until this data exists — this file picks no winner).
 - **Feeding docs:** 07 §12 (spec), §4.1 (constraints), §6.2 (rubric), §9.8 (skeleton).
 
-### M1 — combat feel (pack-08 gate: "input → hit latency below ceiling; dodge reads")
+### M1 — combat feel (pack-08 criterion: "Combat feels responsive and readable.")
 
 - **Scope in:** the pack-08 slice's combat half — movement + camera prototype, hybrid attack
   model (1 basic + 4 actives + dodge), 3-phase attack authoring + hit-reaction ladder,
@@ -198,7 +201,7 @@ never new totals.
   (D1) is made — T-read depends on it (02 §9.1).
 - **Feeding docs:** 02 §4 A–J/§8.1–8.2; 06 §A–D/§G; 07 §9.1/§9.8/§11; pack 08 M1.
 
-### M2 — build & reward loop (pack-08 gate: "3 archetypes feel distinct")
+### M2 — build & reward loop (pack-08 criterion: "Players can explain their build identity.")
 
 - **Scope in:** 3 weapon archetypes with behavior change (B1), 5 slots incl. relic seam,
   3 rarities / ≤3 affixes / one loud tier, deterministic hub-smith upgrade + one reroll
@@ -212,7 +215,7 @@ never new totals.
   build, answered with playtest retention, not vibes.
 - **Feeding docs:** 03 §4/§7/§8.1; 01 §7–§8; 05 §5 (run half); 02 §8.1; pack 08 M2.
 
-### M3 — complete dungeon run (pack-08 gate: "a full run is fun start-to-end")
+### M3 — complete dungeon run (pack-08 criterion: "Procedural room sequences feel authored rather than arbitrary.")
 
 - **Scope in:** biome 1 — 8–12 authored templates + variants, per-biome concept graph +
   assembler (two-level seeded), door/exit telegraphs, pacing anchors + invisible governor,
@@ -228,7 +231,7 @@ never new totals.
   lose-run, 07 §12 **[U]**) is an owner call made at this milestone.
 - **Feeding docs:** 04 §4/§7/§8/§9.3; 06 §C/§F; 05 §10 (summary); 07 §9.4/§9.5; pack 08 M3.
 
-### M4 — hybrid progression (pack-08 gate: "failure generates motivation to retry")
+### M4 — hybrid progression (pack-08 criterion: "Failure creates motivation to try again.")
 
 - **Scope in:** five-layer spine live (P1), Essence + Tokens with one named faucet each,
   L2 permanent-power upgrades **within the owner's D6 budget number**, ~6–10
@@ -240,7 +243,7 @@ never new totals.
   measured question; bot-sweep of T1/T2 clear rates vs L2 rank bounds D6's number.
 - **Feeding docs:** 05 §4–§8/§10/§12/§18; 01 §10 P0-7; 07 §9.5; pack 08 M4.
 
-### M5 — co-op feasibility spike (~2 weeks on the M4 build; pack-08: *do not build co-op*)
+### M5 — co-op feasibility spike (~2 weeks on the M4 build; pack 08 M5: "Do not build full matchmaking or social systems yet.")
 
 - **Scope in:** the spike itself (07 §9.7): week 1 = host + 1 client, one room, one enemy
   wave — intent RPCs into the sim core, spawn/despawn replication, per-entity ownership,
@@ -263,11 +266,14 @@ never new totals.
 
 - **Scope in:** whatever the spike authorizes — party cap ≤4 as the evidence anchor (02
   §10 item 9 [P]); C1–C6 economy rules activated over the existing ledgers; the 2-player
-  test from pack 08 ("the same slice must stay readable with two players"); 2p/4p
+  test from pack 08 ("A two-player test remains readable and creates meaningful cooperation."); 2p/4p
   mechanical enemy variants ("reward without require").
 - **Scope out:** cross-play, host migration, anti-cheat, online accounts — added only as
   spike-forced, each its own owner row.
-- **Exit criteria:** pack-08 M6 criteria + the courtesy audit signed per 06 §I.
+- **Exit criteria:** pack-08 "Solo play is balanced and complete." and the two-player criterion
+  above still hold + the courtesy audit signed per 06 §I. (Pack 08 M6 itself sets only an entry
+  condition: "Proceed only after the solo loop is validated and the technical spike supports the
+  intended scope.")
 - **Feeding docs:** 07 §8; 05 §9; 06 §I; 02 §4 J; 01 §8.
 
 ### Post-M6 backlog (sequenced, not scheduled)
@@ -294,7 +300,7 @@ Section list annotated by supplying doc (§ = that doc's section).
 | 6. Loot, items & builds | 03 §4, §7 (R1–R8), §8.1 (MVP seed); 05 §4 L4; 01 §10 P0-5 (legible bounded loot) |
 | 7. Runs, rooms & world | 04 §4 (all), §7, §9.3 (leans + closure plans); 07 §9.4 (seeded assembly); pack 08 slice |
 | 8. Progression & economy | 05 §4 (five layers), §5 (currencies), §6 (hub), §12; 03 §8.1 (codex pattern); 01 §10 P0-7 |
-| 9. Difficulty, assists & accessibility | 05 §8 (ladder); 06 §D/§F/§H (assists, onboarding, gate); pack 08 day-1 accessibility list |
+| 9. Difficulty, assists & accessibility | 05 §8 (ladder); 06 §D/§F/§H (assists, onboarding, gate); lane-6 brief's accessibility-checklist ask (`pack/research-agents/agent-6-player-experience-ux.md`) |
 | 10. UI/UX & session flow | 06 §A–C, §G (HUD, summaries, input); 05 §10 (run summary deposits); 02 §4 D (in-world readability) |
 | 11. Co-op design (post-spike) | 05 §9 C1–C6; 02 §4 J; 06 §I; 07 §9.6–§9.7; pack 09 §5 (open rows) |
 | 12. Technical architecture | 07 §9 (all deliverables), §11 (day-1 list); engine section = M0 spike output (07 §12); AGENTS.md §3–§4 as binding engineering rules for the new project's own charter |
@@ -402,7 +408,8 @@ is spike posture; pack 09 §6 stays open until measured feel + the 150-chaser st
 GDScript-vs-C# web-export answer land. This file picks no winner.
 
 ### D11 — Platforms (pack 09 §6) — OPEN
-Desktop-first is implied by the pack-08 slice; the decision *order* is the finding: the
+No pack file names a platform (pack 09 §6 lists "Target engine and platforms?" as open); the
+decision *order* is the finding: the
 platform list gates the engine-language question (C# is off the table if web distribution
 becomes a requirement [U]), not the reverse (07 §12).
 
@@ -464,7 +471,7 @@ inventory of available infrastructure; D9 and D10 consume it.
 | Room-template tag vocabulary | Concept-graph assembler | M3 world gen | 04 §9.1 ("needs one owning doc, AGENTS.md §1") |
 | Attribution events (day-1 item 3) | Ledgers (item 8), loot rules, results rows, party synergies, M5 spike | Everything co-op-shaped | 02 §9.1: if it slips, "the co-op spike (M5) will invent ad-hoc attribution — the named rewrite risk" |
 | D6 L2 budget fraction | Codex guardrail (D7) checkability; unlock pacing | M4 scope | 03 R4; 05 §18 Q2 |
-| Solo retention evidence (M1–M4) | Starting M5 at all | All co-op scope | 01 §8 (gate); pack 08 M5 wording |
+| Solo retention evidence (M1–M4) | Starting M5 at all | All co-op scope | 01 §8 (gate); pack 08 M6 wording ("Proceed only after the solo loop is validated") |
 | M5 spike outputs | D9 loot/revive/camera rows; engine-adapter answer | M6 authorization | 07 §12 |
 | M0 spike output | D10 engine decision | Everything (the sim shell is written in the chosen engine) | 07 §12 |
 
@@ -509,7 +516,7 @@ would reopen it.
 | Map screen | Optional read-only later; MVP closure test is "players can state their last route and why" (04 §9.3(4)) | W2 telegraphs prove insufficient in M3 playtests |
 | Favor currency / narrative sinks | Co-op milestone at earliest; exists only if ≥3 sink types exist (05 §18 Q4, R10) | narrative scope decision lands |
 | Cross-machine bit-level determinism | Explicitly deferred; same-seed single-machine replay is the day-1 contract (07 §11) | rollback or competitive replay is chartered |
-| Matchmaking, host migration, anti-cheat, console certification, mod tooling, cloud sync at M5 | 07 §11 deferred list; pack 08: "do not build" pre-M6 | post-spike production scope, each as its own owner row |
+| Matchmaking, host migration, anti-cheat, console certification, mod tooling, cloud sync at M5 | 07 §11 deferred list; pack 08 M5: "Do not build full matchmaking or social systems yet." (the other items are 07's) | post-spike production scope, each as its own owner row |
 | Loot-filter *UI* | The *channel* ships day 1 (B8); the filter UI is the expensive-late item 06 §E documents — but only as a *UI*, not a schema | the label channel exists and players ask |
 | Launch online co-op as a P0 promise; loot *volume* as the progression verb | 01 §7 anti-recommendations, both, with the shelf evidence behind them | retention evidence (co-op) — volume never; legibility is the shelf contract |
 | Companions / summons / mounts | No study supplied evidence (00 P2 row); 02 §8.1 lists as later expansion | a class verb kit wants it |
