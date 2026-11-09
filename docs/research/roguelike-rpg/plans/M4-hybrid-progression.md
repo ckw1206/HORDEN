@@ -1,0 +1,153 @@
+# M4 — Hybrid Progression Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** Runs feed a persistent bank — content unlocks, bounded permanent power and a hub with three services — through two persistent currencies, so that a failed run still pays into something the player wants, and the 3-death playtest passes.
+
+**Architecture:** The five-layer persistence model (05 §4) becomes a per-field `Layer` tag checked by a sim test: L4 data must reset on run end, L1–L3 data lives only in the bank store. The bank store is a single small versioned file with atomic writes and pure migrations; it commits only on run-end transactions. The economy is simulated headless as a test fixture, not measured by telemetry.
+
+**Tech Stack:** M0–M3 stack.
+
+**Spec:** [`08-consolidated-recommendations.md`](../08-consolidated-recommendations.md) §3 M4, §1.4 P1–P8, day-1 items 7, 8, 10; [`05-progression-economy.md`](../05-progression-economy.md) §4, §5, §6, §7, §8, §10, §12, §18; [`07-technical-architecture.md`](../07-technical-architecture.md) §9.5; [`06-player-experience-ux.md`](../06-player-experience-ux.md) §D (assist). Conventions: [README.md](README.md).
+
+## Global Constraints
+
+- Five layers: L1 content unlocks, L2 bounded permanent power, L3 hub + narrative, L4 run power (fully reset), L5 player skill (no currency) (05 §4).
+- MVP currencies: 2 persistent (Essence → L2 lines; Tokens → L1 unlocks) + the 2 run-scoped from M2. One job, one faucet, one sink each; Favor is not built (08 P2, D6).
+- **The L2 total-power budget fraction has no value anywhere (05 §18 Q2, 08 D6).** Task 4 implements the cap mechanism; the fraction stays a PA-4 placeholder until the owner sets it, and Task 8's bot sweep is the instrument that bounds it.
+- Unlocks are milestone-shaped, not drop-shaped: ≈6–10 visible unlocks at MVP, carrying 05 §7's own ⚠ estimate flag (08 P6).
+- Hub = 3 services + a House-Rules board (05 §6); no hub mini-games.
+- Difficulty T1 modifier dial and T2 (≥2 new mechanics + assist floor); tiers never cut faucet rates (08 P7).
+- Bank writes are atomic (temp + rename); if SQLite is ever chosen, pin a version outside the WAL-reset range (08 E4). The plan uses a JSON file and no SQLite.
+- Death-loss strictness lean: pure inheritance at MVP (05 §18 Q5) — owner confirms (08 P10/D6).
+- Scope out: Favor, seasons, NG+, endgame modes, a third persistent currency (08 §3 M4).
+
+## Review Focus
+
+- The game is killed between the bank write and the run-store delete → Task 2 test: bank commit and run-store clear form one ordered transaction; replaying the shutdown at each step leaves exactly-once crediting.
+- An old save from a previous schema version is loaded → Task 3 golden migration tests from every past version to current.
+- A run-scoped field is accidentally persisted (L4 leak) → Task 1 test enumerates every field tagged L4 and asserts it is zero/empty after `run.ended`.
+- A difficulty tier reduces Essence or Token income → Task 7 test: faucet rates are identical across T1/T2 for the same scripted run.
+- An L2 upgrade pushes total permanent power over the budget → Task 4 test: purchase rejected with `l2.budget_exceeded` once the injected cap is reached.
+
+---
+
+### Task 1: Layer tags and the L4-reset sim test
+
+**Files:**
+- Create: `<game>/src/Core/Progression/Layer.cs` (`enum Layer { L1, L2, L3, L4 }`), `[Layer(Layer.X)]` attribute; tag every persisted or run-scoped field added so far
+- Test: `<game>/tests/Core.Tests/LayerResetTests.cs`
+
+**Interfaces:**
+- Produces: `LayerAttribute`; `LayerAudit.FieldsOf(Layer l) -> FieldInfo[]` (reflection, test-only use).
+
+- [ ] **Step 1: Failing tests** — `Every_L4_field_reset_after_run_outcome` (run the M3 golden replay to `run.defeat`, and a scripted run to `run.victory`, then inspect every L4 field); `No_untagged_field_in_RunSnapshot_or_BankState` (fails when someone adds an untagged field).
+- [ ] **Step 2–4:** FAIL → tag fields, implement reset in `RunOutcome` → PASS.
+- [ ] **Step 5: Commit** — `"Progression: layer tags with an L4-reset sim test"`
+
+### Task 2: Bank store with run-end transactions
+
+**Files:**
+- Create: `<game>/src/Persistence/BankStore.cs`, `BankState.cs`, `RunEndTransaction.cs`
+- Test: `<game>/tests/Persistence.Tests/BankStoreTests.cs`
+
+**Interfaces:**
+- Consumes: `AtomicFile`, `SaveHeader`, `RunStore` (M3).
+- Produces: `BankState { SaveHeader Header; PlayerBank[] Players /* fixed 4; solo uses [0] — 08 day-1 item 8 */; UnlockSet Unlocks; L2Ranks Ranks; HubState Hub; Settings Settings; Stats Stats; }`; `PlayerBank { int Essence; int Tokens; }`; `RunResult { Guid RunId; bool Victory; int RoomReached; int[] EssenceEarned /* per player slot */; ContentId[] MilestoneEvents; }` (built from the run's semantic events; `RunId` is generated by the host at run start, outside the core); `RunEndTransaction.Commit(in RunResult r, BankStore bank, RunStore run)` — order: compute deposits → write bank (atomic) → delete run snapshot; a `run_id` already committed is a no-op (exactly-once).
+
+- [ ] **Step 1: Failing tests** — `Deposit_credited_exactly_once_when_killed_after_bank_write` (simulate crash after step 2, rerun commit → no double credit); `Killed_before_bank_write_credits_on_next_launch`; `Bank_is_never_written_mid_run`.
+- [ ] **Step 2–4:** FAIL → implement → PASS.
+- [ ] **Step 5: Commit** — `"Persistence: bank store with exactly-once run-end transactions"`
+
+### Task 3: Migrations with golden save files
+
+**Files:**
+- Create: `<game>/src/Persistence/Migrations.cs`; `<game>/tests/Persistence.Tests/golden-saves/bank.v1.json`, `bank.v1.expected-current.json`
+- Test: `<game>/tests/Persistence.Tests/MigrationTests.cs`
+
+**Interfaces:**
+- Produces: `static JsonObject Migrations.Step(int fromVersion, JsonObject save)` — pure `v(n) → v(n+1)`; `Migrations.ToCurrent(JsonObject save)`; loader runs migrations, then the content validator, before use.
+
+- [ ] **Step 1: Failing tests** — `Every_golden_save_migrates_to_expected_current`; `Unknown_future_version_refused_with_named_reason`; `Migration_is_pure` (input object unchanged).
+- [ ] **Step 2–4:** FAIL → implement → PASS. Every later schema change adds one golden pair in the same commit.
+- [ ] **Step 5: Commit** — `"Persistence: pure versioned migrations with golden saves"`
+
+### Task 4: Essence, Tokens and capped L2 upgrade lines
+
+**Files:**
+- Create: `<game>/content/currencies/essence.json`, `tokens.json`; `<game>/src/Core/Progression/L2Lines.cs`; `<game>/content/l2_lines/*.json`; `<game>/content/rules/progression.rules.json` (`l2.budget_fraction` placeholder)
+- Test: `<game>/tests/Core.Tests/L2Tests.cs`
+
+**Interfaces:**
+- Consumes: `CurrencyDef` (M2), `BankState`.
+- Produces: `L2LineDef { ContentId Id; int MaxRank; int[] CostPerRank; int[] PowerPerRank; }`; `L2Lines.TryBuy(ref BankState b, int player, ContentId line)` rejects on rank cap, insufficient Essence, or when `sum(PowerPerRank bought) > budget` where budget = `l2.budget_fraction` × `run_power_reference` (both injected in tests); Essence faucet = run-end deposit proportional to run achievement (05 §5); Tokens faucet = milestone unlocks only.
+
+- [ ] **Step 1: Failing tests** — `Rank_cap_enforced`; `Budget_cap_enforced_with_injected_fraction`; `Essence_only_from_run_end_deposit`; `Tokens_only_from_milestones`; `Tooltip_names_single_sink`.
+- [ ] **Step 2–4:** FAIL → implement → PASS.
+- [ ] **Step 5: Commit** — `"Progression: Essence, Tokens and budget-capped L2 lines"`
+
+### Task 5: Milestone-shaped unlocks
+
+**Files:**
+- Create: `<game>/src/Core/Progression/Unlocks.cs`; `<game>/content/unlocks/*.json`
+- Test: `<game>/tests/Core.Tests/UnlockTests.cs`
+
+**Interfaces:**
+- Produces: `UnlockDef { ContentId Id; ContentId Grants /* weapon, path, mode */; Milestone Trigger /* event kind + count */; int TokenCost; }`; `Unlocks.OnEvent(in SemanticEvent e, ref BankState b)` advances milestone counters from semantic events only.
+
+- [ ] **Step 1: Failing tests** — `Unlock_triggers_from_event_count`; `No_unlock_from_random_drop` (validator `unlock.milestone_shaped`: trigger must be an event-count milestone); `Unlock_count_reported_by_validator` (prints total so the 6–10 band is visible; no assertion on the ⚠ estimate).
+- [ ] **Step 2–4:** FAIL → implement → PASS.
+- [ ] **Step 5: Commit** — `"Progression: milestone-shaped unlocks"`
+
+### Task 6: Hub — three services and the House-Rules board
+
+**Files:**
+- Create: `<game>/src/View/HubModel.cs`, `<game>/content/hub/services.json`, `<game>/content/hub/house_rules.json`; adapter hub scene under `<game>/engines/<engine>/`
+- Test: `<game>/tests/View.Tests/HubTests.cs`
+
+**Interfaces:**
+- Produces: `HubVm { ServiceVm[] Services /* exactly 3 at MVP: L2 upgrade terminal, smith (M2 UpgradeService), unlock board */; HouseRuleVm[] Rules; }` — the third service is the unlock board unless the owner's D6 hub list says otherwise; House Rules are settings records (05 §6 Fact 6.3) that change rules, never grant currency.
+
+- [ ] **Step 1: Failing tests** — `Hub_lists_exactly_the_configured_services`; `House_rule_toggle_changes_rules_record_not_bank_currency`; `Death_to_hub_to_rerun_screen_chain_has_at_most_N_screens` (N injected; 06 R2 target ≤ ~2 min is a playtest measure, not a unit test).
+- [ ] **Step 2–4:** FAIL → implement → PASS.
+- [ ] **Step 5: Commit** — `"Hub: three services and the House-Rules board"`
+
+### Task 7: Difficulty T1–T2 and the assist dial
+
+**Files:**
+- Create: `<game>/src/Core/Difficulty/TierDef.cs`; `<game>/content/difficulty/t1.json`, `t2.json`; `<game>/content/settings/assist.json`
+- Test: `<game>/tests/Core.Tests/DifficultyTests.cs`
+
+**Interfaces:**
+- Produces: `TierDef { ContentId Id; ContentId[] AddedMechanics; ContentId[] ModifierDials; }` (validator: T2 has ≥2 `AddedMechanics`, 08 P7); assist dial = one additive-resilience setting, opt-in, never shown as a score (06 §D).
+
+- [ ] **Step 1: Failing tests** — `Faucet_rates_identical_across_tiers` (same scripted run on T1 and T2 → same Essence/Token deposits for the same achievements); `T2_requires_two_added_mechanics`; `Assist_changes_damage_taken_only` (no change to rewards or summary score fields).
+- [ ] **Step 2–4:** FAIL → implement → PASS.
+- [ ] **Step 5: Commit** — `"Difficulty: mechanics-first T1–T2 and assist dial"`
+
+### Task 8: Economy-sim fixture and L2 bot sweep
+
+**Files:**
+- Create: `<game>/tools/EconSim/` (headless runner over the core with scripted bots), `<game>/tests/Core.Tests/EconomyFixtureTests.cs`, `<game>/docs/playtests/M4-econ.md`
+
+**Interfaces:**
+- Consumes: the whole core headless; bots are `IBrain`-style input generators for player slots.
+- Produces: per run `{ seed, tier, l2Rank, cleared, roomReached, essenceIn, tokensIn }` CSV; sweep over L2 rank × tier × 200 seeds.
+
+- [ ] **Step 1: Failing test** — `Ledger_faucet_sink_ratios_inside_fixture_bounds` (bounds injected; the test exists so a later economy change that breaks the ratio fails CI, 05 §5 rule d).
+- [ ] **Step 2–4:** FAIL → implement → PASS.
+- [ ] **Step 5:** Run the sweep; write clear-rate vs L2 rank per tier to `M4-econ.md`. The owner sets `l2.budget_fraction` from this table (08 D6 closure). Commit `"Economy: headless sim fixture and L2 bot sweep"`.
+
+### Task 9: The 3-death playtest
+
+**Files:**
+- Create: `<game>/docs/playtests/M4.md`
+
+- [ ] **Step 1:** Each playtester plays until their third death. After each death record which run-summary deposit they looked at, and whether they started the next run within the screen-chain budget.
+- [ ] **Step 2:** After the third death ask the M4 criterion verbatim: "Failure creates motivation to try again." and pack 04's playtest question "Does a failed run still feel worthwhile?". Record answers and the death-loss strictness read (05 §18 Q5, 08 P10).
+- [ ] **Step 3: Verify** — `dotnet test <game>/Game.sln`, `--filter Category=Golden`, `tools/Validate` exit 0; the validator's placeholder list printed in `M4.md` so every unset number is visible.
+- [ ] **Step 4: Commit** — `"Playtest: M4 three-death record"`
+
+## Exit
+
+M4 is done when the 3-death playtest passes with the pack-08 wording as the measured question and the bot sweep has bounded D6's number. 01 §8 then gates M5 on this solo-retention evidence.
