@@ -1,22 +1,30 @@
 /**
- * `ui/hud/ability-bar` — the ability bar (`08` §6.2 H6, anchored bottom-centre): one slot
- * per active ability showing its name, level and a cooldown sweep, and empty sockets up to
- * `SLOTS_ACTIVE_MAX` (`R-5.1`). Read-only display: no slot is focusable (`08` §10.7).
+ * `ui/hud/ability-bar` — the dock's slot row (`08` §6.2 H6, H7; UI v2 C5): one 56px slot per
+ * active ability with its monogram, level badge and ink cooldown sweep, dashed empty sockets
+ * up to `SLOTS_ACTIVE_MAX` (`R-5.1`), and the 72px ultimate slot whose keycap reads the
+ * binding table (`08` §10.2, `R-5.15`). Read-only display: no slot is focusable (`08` §10.7).
  */
 
 import type { CSSProperties } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { SLOTS_ACTIVE_MAX } from "@/content/abilities";
-import { selectActiveAbilities, useRunUiSelector } from "../store";
-import { HUD_STRINGS } from "./hud-strings";
-import { buildAbilityBarView, type AbilitySlotView } from "./ability-view";
+import { selectActiveAbilities, useRunUiSelector, type RunUiState } from "../store";
+import { useHudStrings, useUltimateKey } from "./hud-context";
+import {
+  buildAbilityBarView,
+  buildUltimateView,
+  type AbilitySlotView,
+  type UltimateView,
+} from "./ability-view";
 
 /** The slots of a view. Pure: the same slots always render the same markup. */
 export function AbilityBarView({ slots }: { readonly slots: readonly AbilitySlotView[] }) {
+  const strings = useHudStrings();
   return (
     <div
-      className="hz-hud-bottom-centre"
+      className="hz-dock-slots"
       role="list"
-      aria-label={HUD_STRINGS.abilities}
+      aria-label={strings.abilities}
       data-testid="hud-abilities"
     >
       {slots.map((slot) =>
@@ -25,7 +33,7 @@ export function AbilityBarView({ slots }: { readonly slots: readonly AbilitySlot
             key={slot.index}
             className="hz-slot"
             role="listitem"
-            aria-label={HUD_STRINGS.emptySlot}
+            aria-label={strings.emptySlot}
             data-testid={`hud-ability-slot-${slot.index}`}
             data-state="empty"
           />
@@ -34,7 +42,7 @@ export function AbilityBarView({ slots }: { readonly slots: readonly AbilitySlot
             key={slot.index}
             className="hz-slot"
             role="listitem"
-            aria-label={`${slot.name}, ${HUD_STRINGS.levelShort} ${slot.level}`}
+            aria-label={`${slot.name}, ${strings.levelShort} ${slot.level}`}
             data-testid={`hud-ability-slot-${slot.index}`}
             data-state="filled"
             data-ability-id={slot.abilityId}
@@ -42,13 +50,54 @@ export function AbilityBarView({ slots }: { readonly slots: readonly AbilitySlot
             style={{ "--hz-cooldown": slot.cooldownPct } as CSSProperties}
           >
             <span className="hz-slot-sweep" aria-hidden="true" />
-            <span className="hz-slot-name">{slot.name}</span>
-            <span className="hz-slot-level">
-              {HUD_STRINGS.levelShort} {slot.level}
+            <span className="hz-slot-mono" aria-hidden="true">
+              {slot.monogram}
             </span>
+            <span className="hz-slot-badge" aria-hidden="true">
+              {slot.level}
+            </span>
+            <span className="hz-slot-name">{slot.name}</span>
           </div>
         ),
       )}
+    </div>
+  );
+}
+
+/** H7: the ultimate slot, gold with a ring when the projection says `ready`. */
+export function UltimateSlotView({
+  view,
+  keyLabel,
+}: {
+  readonly view: UltimateView;
+  readonly keyLabel: string;
+}) {
+  const strings = useHudStrings();
+  const state = view.ready ? strings.ready : strings.cooldown;
+  return (
+    <div
+      className="hz-ult"
+      role="img"
+      aria-label={`${strings.ultimate}: ${view.name}, ${state}`}
+      data-testid="hud-ultimate"
+      data-ready={view.ready ? "true" : "false"}
+      data-ability-id={view.abilityId}
+    >
+      <div
+        className="hz-slot hz-slot-ult"
+        style={{ "--hz-cooldown": view.cooldownPct } as CSSProperties}
+      >
+        <span className="hz-slot-sweep" aria-hidden="true" />
+        <span className="hz-slot-mono" aria-hidden="true">
+          {view.monogram}
+        </span>
+      </div>
+      <span className="hz-ult-caption" aria-hidden="true">
+        <kbd className="hz-key" data-testid="hud-ultimate-key">
+          {keyLabel}
+        </kbd>
+        {view.ready ? <span className="hz-ult-state">{strings.ready}</span> : null}
+      </span>
     </div>
   );
 }
@@ -57,4 +106,16 @@ export function AbilityBarView({ slots }: { readonly slots: readonly AbilitySlot
 export function ConnectedAbilityBar() {
   const rows = useRunUiSelector(selectActiveAbilities);
   return <AbilityBarView slots={buildAbilityBarView(rows, SLOTS_ACTIVE_MAX)} />;
+}
+
+function selectUltimate(state: RunUiState) {
+  return state.projection?.ultimate ?? null;
+}
+
+/** H7 wired to the store. */
+export function ConnectedUltimate() {
+  const ultimate = useRunUiSelector(useShallow(selectUltimate));
+  const keyLabel = useUltimateKey();
+  if (ultimate === null) return null;
+  return <UltimateSlotView view={buildUltimateView(ultimate)} keyLabel={keyLabel} />;
 }

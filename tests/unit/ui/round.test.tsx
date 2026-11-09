@@ -128,12 +128,13 @@ describe("reduced motion (08 §12.3)", () => {
   it("marks the root and gates the banner animation in the stylesheet", () => {
     expect(rootHtml(projection(), true)).toContain('data-reduce-motion="true"');
     expect(rootHtml(projection())).toContain('data-reduce-motion="false"');
-    expect(RUN_UI_CSS).toContain(
-      '.hz-root[data-reduce-motion="true"] .hz-event-banner{animation:none}',
+    const lines = RUN_UI_CSS.split("\n");
+    const media = lines.find((l) => l.startsWith("@media (prefers-reduced-motion:reduce)"));
+    expect(media).toMatch(/[{,]\.hz-event-banner[,{].*\{animation:none/);
+    const attr = lines.find((l) =>
+      l.includes('.hz-root[data-reduce-motion="true"] .hz-event-banner'),
     );
-    expect(RUN_UI_CSS).toMatch(
-      /@media \(prefers-reduced-motion:reduce\)\{\.hz-event-banner\{animation:none\}\}/,
-    );
+    expect(attr).toMatch(/\{animation:none;transition:none\}$/);
   });
 });
 

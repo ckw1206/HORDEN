@@ -49,10 +49,20 @@ export interface BossBarModel {
   readonly phaseCount: number;
   /** One flag per pip: lit pips are `1..phase` (`08` §6.6). */
   readonly pipsLit: readonly boolean[];
+  /** `BossDef.displayName` from the projection, or `null` when a projection omits it. */
+  readonly name: string | null;
+  /** `R-12.7`'s enrage flag: the bar carries a persistent "Enraged" tag (`08` §6.6). */
+  readonly enraged: boolean;
 }
 
 export function buildBossBarView(
-  boss: { readonly phase: number; readonly hp: number; readonly hpMax: number },
+  boss: {
+    readonly phase: number;
+    readonly hp: number;
+    readonly hpMax: number;
+    readonly displayName?: string | undefined;
+    readonly enraged?: boolean | undefined;
+  },
   phaseCount: number = BOSS_PHASE_COUNT,
 ): BossBarModel {
   const pipsLit: boolean[] = [];
@@ -65,6 +75,8 @@ export function buildBossBarView(
     phase: boss.phase,
     phaseCount,
     pipsLit,
+    name: boss.displayName !== undefined && boss.displayName !== "" ? boss.displayName : null,
+    enraged: boss.enraged === true,
   };
 }
 
