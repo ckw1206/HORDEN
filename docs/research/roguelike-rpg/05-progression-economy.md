@@ -77,7 +77,9 @@ players praise and complain about (methodology part 5) §21.
 
 ## 2. Research questions & scope
 
-From the lane brief:
+Restated and extended from the lane brief (`pack/research-agents/agent-5-progression-economy.md`,
+Questions and Research areas); Q6 comes from pack 01's P1 difficulty-tiers row and Q8 from pack 04's
+playtest questions:
 
 1. What survives death, and why — unlock-based vs power-based permanent meta?
 2. What does the hub do: services, narrative, or both, and how much upkeep is too much?
@@ -171,7 +173,7 @@ rule, its own currency, and its own failure mode if it outgrows its bound:
 | L4 Run power | boons/builds/talents, run gold, relics | **fully reset** every death ([S2][S12][S7]) | if partially persisted, run tension dies |
 | L5 Player skill/knowledge | build literacy, mechanics mastery | implicit, permanent, costless | never a currency sink; keep it the real ceiling |
 
-**Why persist each layer at all** (the "why" the brief asks for): L1 persists so the *choice
+**Why persist each layer at all** (the "why" Q1 asks for): L1 persists so the *choice
 space* grows — Dead Cells persists options (paths, mutations), not numbers [S5]; L2 persists
 so onboarding ramps without a skill wall — Hades' "you don't have to be a god yourself" line
 is literally the marketing of L2 [S1]; L3 persists so failure stays narratively cheap and
@@ -186,7 +188,8 @@ renews via seasons where you "Create Seasonal Characters… master new mechanics
 That is persistent-power progression with optional resets, not roguelite run-reset. Its value
 here is the boundary: the moment our L4 starts persisting, we are quietly becoming D4 — a
 different competitive set and retention contract. (Verdict for pack 08's identity: keep the
-line; the pack-08 direction "D4 presentation, Hades II feel" means D4's *presentation* only.)
+line; pack 08's reference direction ("Diablo IV for isometric presentation and ARPG itemization")
+borrows D4's presentation and itemization, not its persistent character power.)
 
 ---
 
@@ -222,8 +225,8 @@ understand that this solution was not adapted and fair to players" [P][S15]. Rea
 1.0 note ("over 600,000 players" through EA [P][S16]) and the estimated ≈80% overall positive
 ratio versus ≈97–98% for Hades/Dead Cells [S17 — ESTIMATE], the case reads: a co-op roguelite
 whose *economy* decisions were its most visible misfire. Mechanics, not content, did the
-damage — matching pack 04's pitfall table ("Too many currencies → Economy becomes opaque →
-Give each currency one clear purpose", 04-common-pitfalls L22).
+damage — matching pack 04's pitfall row "Too many currencies" (why it hurts: "Economy becomes opaque";
+mitigation: "Give each currency one clear purpose"; `pack/04-common-design-pitfalls.md` L22).
 
 **Fact 5.4 — Death is the accounting moment.** RL2's economy is inheritance: you "spend your
 parents' inheritance" — run money becomes meta money through death, which is why its
@@ -362,7 +365,7 @@ milestone-shaped on purpose (Fact 5.1's purpose-split).
 
 ## 8. Finding E — Difficulty tiers that change mechanics (pack 01 P1: confirmed)
 
-Pack 01's line — difficulty tiers should "add enemy mechanics and encounter variation, not
+Pack 01's P1 difficulty-tiers line — "Add enemy mechanics and encounter variation, not
 only health" — is confirmed by every fetched reference that ships tiers, and disconfirmed
 only by the one attempt that tightened economy instead (which was reverted).
 
@@ -536,8 +539,8 @@ Scores are my assessment against the evidence, not fetched numbers.
 Why this order: R1/R2 are *shape* decisions that make everything below them cheap (and are
 nearly free now, expensive to retrofit — the CoM co-op retrofit, Fact 9.3, is the cautionary
 number). R3/R4 are the highest player-visible wins inside pack 08 Milestone 4's stated scope
-("persistent resources, few unlocks, bounded upgrades, hub prep + run restart"; success
-criterion "Failure creates motivation to try again"). R8 ranks low on immediate value but
+(persistent resources, a small number of unlocks, bounded permanent upgrades, hub preparation
+and run restart; success criterion "Failure creates motivation to try again"). R8 ranks low on immediate value but
 exists purely to buy CR=5: the ledger split is a schema choice, and the schema is being cut
 in this milestone anyway.
 
@@ -566,10 +569,10 @@ Each safeguard names the failure it prevents (pack 04 pitfall rows in brackets):
    contribution stays a designed minority of run power [Excessive permanent power]. Budget
    ratio itself is a rulebook gap — no value here by AGENTS.md §1; see §18 Q2.
 2. **Milestone-shaped Tokens, never drop-count Tokens** (§7): unlocks gate on *events*
-   (first boss kill, path discovered), so grind cannot accumulate toward them [Grind as
-   substitute for content].
+   (first boss kill, path discovered), so grind cannot accumulate toward them [grind — no pack 04 row; pack 03 §F: "Avoid making long-term success depend primarily
+   on grinding permanent stats."].
 3. **Faucet monotonicity test.** Difficulty tiers may multiply rewards, never reduce faucet
-   rates — encode as a sim assertion [opaque economy; Ravenswatch 0.17.04 reversal, P][S15].
+   rates — encode as a sim assertion [Too many currencies; Ravenswatch 0.17.04 reversal, P][S15].
 4. **Income rises with tier, not just prices**: Hades II's own 1.0-era direction "Darkness
    appears more frequently" is the pattern — grind time shrinks as stakes grow [P][S3].
 5. **Noise suppression, Hades II Prioritize pattern**: resource types the player hasn't
@@ -591,8 +594,8 @@ Each safeguard names the failure it prevents (pack 04 pitfall rows in brackets):
 
 ## 15. Roadmap: solo MVP → co-op milestone → later (deliverable 8)
 
-Aligned to pack 08 Milestone 4 ("persistent resources, few unlocks, bounded upgrades, hub
-prep + run restart"; success criterion "Failure creates motivation to try again"). Numbers
+Aligned to pack 08 Milestone 4 (persistent resources, a small number of unlocks, bounded
+permanent upgrades, hub preparation and run restart; success criterion "Failure creates motivation to try again"). Numbers
 that would be rulebook values (caps, ratios, counts marked ⚠) are deliberately left as
 placeholders per AGENTS.md §1 — they need rule IDs before implementation.
 
@@ -626,7 +629,7 @@ ceiling statement, not a plan (AGENTS.md §5).
 | Pack-01 item (as stated there) | Verdict | Evidence in one line |
 |---|---|---|
 | **P0-7** hybrid progression: "Persistent unlocks and bounded permanent power plus temporary run builds" | **Confirmed** | All five roguelite references persist unlocks/power/story and reset run power (§4: [S1][S2][S5][S7][S9][S12]); "bounded" is exactly where shipped failures concentrate, so the word is load-bearing, not decorative (§7.3) |
-| **P1** difficulty tiers "add enemy mechanics and encounter variation, not only health" | **Confirmed + strengthened** | Four-mechanism evidence (§8); plus a new hard rule the pack didn't have: tiers must never reduce faucet rates (Ravenswatch reversal [S15]) |
+| **P1** difficulty tiers "Add enemy mechanics and encounter variation, not only health" | **Confirmed + strengthened** | Four-mechanism evidence (§8); plus a new hard rule the pack didn't have: tiers must never reduce faucet rates (Ravenswatch reversal [S15]) |
 | **P1** run summary screen | **Confirmed** | "Detailed end-screen results" shipped as 1.0 feature [P][S16]; deposit spec §10 |
 | **P1** crafting/item services at small scope | **Partially confirmed** | Hub-service pattern confirmed (vendor/Forge-style service [S13], Curio-style shop [S7]); *crafting-economy depth* has no fetched evidence — keep at "one reroll/salvage service" MVP size, revisit with build-grammar pack |
 | **P2** hub upgrades | **Confirmed (bounded)** | Manor/Mirror/workshop pattern [S1][S4][S7][S10]; constrained by anti-chore rules (§6, §14.6) |
@@ -634,8 +637,8 @@ ceiling statement, not a plan (AGENTS.md §5).
 | **P2** co-op scaling of difficulty | **Unverified → proposed** | No fetched source states per-player scaling math; C2 + §18 Q3 carry it; keep on open list (pack 09) |
 | **P2** instanced/personal loot in co-op | **Unverified** | D4 store gives cross-progression only [S13]; party loot rules [U]; C4 ledger rule proposed as our answer |
 | **P2** NPC relationships / narrative hub | **Confirmed** | Reverie inhabitants pay future-run rewards [S12]; Hades story/boss memory [S1]; CoM home events [S10]; Favor channel R10 |
-| Pack-04 pitfall "Too many currencies → economy becomes opaque" (L22) | **Confirmed as live risk** | Ravenswatch walk-back quote is the rare published admission [S15]; Hades II resource-simplification patch is the preventive version [S3][S3b] |
-| Pack-04 pitfall "Excessive permanent power trivializes challenge" (L14) | **Confirmed** | RL2 EA "a touch too easy" curve fix [S8]; Hades II 1.0 cost re-tune [S4]; guards §14.1–14.4 |
+| Pack-04 pitfall "Too many currencies" → "Economy becomes opaque" (L22) | **Confirmed as live risk** | Ravenswatch walk-back quote is the rare published admission [S15]; Hades II resource-simplification patch is the preventive version [S3][S3b] |
+| Pack-04 pitfall "Excessive permanent power" → "Progression trivializes challenge" (L14) | **Confirmed** | RL2 EA "a touch too easy" curve fix [S8]; Hades II 1.0 cost re-tune [S4]; guards §14.1–14.4 |
 | Pack-04 playtest Q "Does a failed run still feel worthwhile?" (L33) | **Made measurable** | Four-deposit rule + 3-death test (§10) |
 
 ---
@@ -677,7 +680,8 @@ ceiling statement, not a plan (AGENTS.md §5).
 
 ## 18. Open design decisions (left open; lean + how to close)
 
-Per the research method (§6 of 05-research-methodology): these stay on pack 09's open list.
+Per pack 09's closing rule ("Keep unresolved questions visible until research or prototyping
+provides a reason to choose"): these stay on pack 09's open list.
 This lane proposes directions; the owner decides.
 
 | # | Decision | This lane's lean | How to close |
@@ -685,7 +689,7 @@ This lane proposes directions; the owner decides.
 | Q1 | Persistent currency count at MVP: 2 (Essence+Tokens) or 3 (+Favor)? | 2 now, Favor at co-op milestone (R2, R10) | Economy sim fixture after first vertical slice: if hub-narrative rewards have nowhere to land, Favor graduates early |
 | Q2 | L2 total power budget: what fraction of run power may permanent upgrades supply? | "meaningful minority" — enough to smooth onboarding (Hades line [S1]), not enough to skip build learning | Bot-sweep of T1/T2 clear rates vs L2 rank; needs a rule ID (design has no value — AGENTS.md §8 gap, flagged) |
 | Q3 | Co-op difficulty scaling with player count; guest unlock-gap policy (loaner vs gate vs share) | per-player-count mechanics scaling (not HP inflation); loaner kits (§9 C2/C3) | Prototype at co-op milestone; no primary-source evidence exists (Fact 9.1/9.2) — this is design, close it in playtests, expect it to be challenged |
-| Q4 | Does Favor exist at all, or are narrative rewards purely cosmetic/QoL with no currency? | currency only if ≥3 sink types exist; else direct grants | Narrative-scope decision (pack 09's narrative item) lands first; this follows it |
+| Q4 | Does Favor exist at all, or are narrative rewards purely cosmetic/QoL with no currency? | currency only if ≥3 sink types exist; else direct grants | Narrative-scope decision (pack 09 §4: "Does the hub provide services, narrative, or both?") lands first; this follows it |
 | Q5 | Death-loss strictness: pure inheritance (RL2) vs banked floor (Off-shore-style [S7])? | pure at MVP, insurance as later safeguard 7 | 3-death playtest emotional read (§10) at first milestone |
 
 ---
@@ -799,7 +803,7 @@ lines — each labeled as what it is. Nothing below is quoted from memory.
 - Diablo IV, Gameplay subsection: "The game cannot be played offline and requires an internet
   connection." [S19] — the contrast model's authentication constraint, fetched so the
   always-online dimension sits on the evidence ledger: account-linked persistence (§4's L3) buys
-  the bank across machines at exactly this price, which the pack-09 save/co-op decision family
+  the bank across machines at exactly this price, which pack 09's co-op-scope and online-infrastructure questions (§5, §6)
   will eventually have to pay or refuse.
 
 ### 21.3 What is thin, said plainly
