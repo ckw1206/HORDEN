@@ -601,9 +601,11 @@ test.describe("[P2] menus, kinematics, saving and bosses on the production build
       "music-volume",
       "sfx-volume",
       "damage-numbers",
+      "threat-markers",
+      "low-health-warning",
     ]) {
       await expect(page.getByTestId(`setting-${id}-control`), id).toBeDisabled();
-      await expect(page.getByTestId(`setting-${id}-label`), id).toContainText(NOT_IN_PHASE);
+      await expect(page.getByTestId(`setting-${id}-control`), id).toContainText(NOT_IN_PHASE);
     }
     const sensitivity = page.getByTestId("setting-cam-sensitivity-control");
     await expect(sensitivity).toBeEnabled();

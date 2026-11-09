@@ -1,26 +1,88 @@
 /**
- * `ui/settings/settings-strings` — the panel's copy (`08` §2.4, §11). The disabled-row labels
- * are the exact strings `08` §2.4 fixes.
+ * `ui/settings/settings-strings` — the panel's copy (`08` §2.4, §11), as a keyed catalog per
+ * locale (UI v2 F9). The Later-shelf labels are the exact strings `08` §2.4 fixes. The
+ * zh-Hant-TW strings are drafts awaiting the owner's ratification (`DECISIONS.md` D-442);
+ * until then the English strings are the ratified copy.
  */
 
+import { defineCatalog, resolveStrings, type Locale, type Strings } from "../root/kit";
+
+/** The suffix every `08` §2.4 label carries, in English. */
 export const NOT_IN_PHASE = "not in this phase";
 
-export const SETTINGS_STRINGS = {
-  heading: "Settings",
-  graphics: `Graphics quality — ${NOT_IN_PHASE}`,
-  masterVolume: `Master volume — ${NOT_IN_PHASE}`,
-  musicVolume: `Music volume — ${NOT_IN_PHASE}`,
-  sfxVolume: `SFX volume — ${NOT_IN_PHASE}`,
-  damageNumbers: `Damage numbers — ${NOT_IN_PHASE}`,
-  camSensitivity: "Mouse sensitivity",
-  invertY: "Invert Y",
-  uiScale: "UI scale",
-  screenShake: "Screen shake",
-  screenShakeHelp:
-    "Shares one saved setting with Reduced motion: after a reload, Screen shake is on only if Reduced motion is off.",
-  reducedMotion: "Reduced motion",
-  reducedMotionHelp: "Rendering changes now; the boss intro length applies at the next run start.",
-  difficulty: "Difficulty",
-  difficultyHelp: "Applies at the next run start.",
-  difficultyInRun: "set at run start",
-} as const;
+export const SETTINGS_CATALOG = defineCatalog(
+  {
+    heading: "Settings",
+    sections: "Sections",
+    sectionControls: "Controls",
+    sectionDisplay: "Display",
+    sectionAccessibility: "Accessibility",
+    on: "On",
+    off: "Off",
+    graphics: `Graphics quality — ${NOT_IN_PHASE}`,
+    masterVolume: `Master volume — ${NOT_IN_PHASE}`,
+    musicVolume: `Music volume — ${NOT_IN_PHASE}`,
+    sfxVolume: `SFX volume — ${NOT_IN_PHASE}`,
+    damageNumbers: `Damage numbers — ${NOT_IN_PHASE}`,
+    threatMarkers: `Threat markers — ${NOT_IN_PHASE}`,
+    lowHealthWarning: `Low-health warning — ${NOT_IN_PHASE}`,
+    camSensitivity: "Mouse sensitivity",
+    invertY: "Invert Y",
+    uiScale: "UI scale",
+    language: "Language",
+    screenShake: "Screen shake",
+    screenShakeHelp:
+      "Shares one saved setting with Reduced motion: after a reload, Screen shake is on only if Reduced motion is off.",
+    reducedMotion: "Reduced motion",
+    reducedMotionHelp:
+      "Rendering changes now; the boss intro length applies at the next run start.",
+    highContrastHud: "High-contrast HUD",
+    sessionOnlyHelp: `not saved between sessions (${NOT_IN_PHASE})`,
+    difficulty: "Difficulty",
+    difficultyHelp: "Applies at the next run start.",
+    difficultyInRun: "set at run start",
+    difficultyEasy: "Easy",
+    difficultyNormal: "Normal",
+    difficultyHard: "Hard",
+  },
+  {
+    heading: "設定",
+    sections: "分類",
+    sectionControls: "操作",
+    sectionDisplay: "顯示",
+    sectionAccessibility: "無障礙",
+    on: "開",
+    off: "關",
+    graphics: "畫面品質 — 本階段尚未開放",
+    masterVolume: "主音量 — 本階段尚未開放",
+    musicVolume: "音樂音量 — 本階段尚未開放",
+    sfxVolume: "音效音量 — 本階段尚未開放",
+    damageNumbers: "傷害數字 — 本階段尚未開放",
+    threatMarkers: "威脅標記 — 本階段尚未開放",
+    lowHealthWarning: "低血量警示 — 本階段尚未開放",
+    camSensitivity: "滑鼠靈敏度",
+    invertY: "反轉 Y 軸",
+    uiScale: "介面縮放",
+    language: "語言",
+    screenShake: "畫面震動",
+    screenShakeHelp:
+      "與「減少動態效果」共用一項儲存設定：重新載入後，只有在「減少動態效果」關閉時畫面震動才會開啟。",
+    reducedMotion: "減少動態效果",
+    reducedMotionHelp: "畫面效果立即改變；首領登場的長度於下次冒險開始時套用。",
+    highContrastHud: "高對比 HUD",
+    sessionOnlyHelp: "不會跨工作階段保存（本階段尚未開放）",
+    difficulty: "難度",
+    difficultyHelp: "於下次冒險開始時套用。",
+    difficultyInRun: "於冒險開始時設定",
+    difficultyEasy: "簡單",
+    difficultyNormal: "普通",
+    difficultyHard: "困難",
+  },
+);
+
+export type SettingsStrings = Strings<keyof (typeof SETTINGS_CATALOG)["en-US"]>;
+
+/** The settings copy in `locale`; a missing key falls back to English. */
+export function settingsStrings(locale: Locale): SettingsStrings {
+  return resolveStrings(SETTINGS_CATALOG, locale);
+}

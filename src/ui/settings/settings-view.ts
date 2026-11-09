@@ -11,8 +11,9 @@ import {
   type SettingsModel,
   type UiScale,
 } from "@/core/contracts";
+import type { Locale } from "../root/kit";
 import type { SettingsStore } from "../store/settings-store";
-import { SETTINGS_STRINGS } from "./settings-strings";
+import type { SettingsStrings } from "./settings-strings";
 
 /** The port surface the panel touches: the settings read and write, nothing else. */
 export type SettingsPort = Pick<HubPort, "readSettings" | "writeSettings">;
@@ -26,21 +27,45 @@ export const UI_SCALE_CHOICES: readonly UiScale[] = [0.8, 1, 1.25, 1.5];
 /** `R-11.5` — the difficulty choices, in display order. */
 export const DIFFICULTY_CHOICES: readonly RunDifficulty[] = ["Easy", "Normal", "Hard"];
 
-/** One disabled row of `08` §2.4: a control kind and its full visible label, no action. */
-export interface DisabledRow {
+/** The panel's sections, in display order (UI v2 §5.3). */
+export type SettingsSection = "controls" | "display" | "accessibility";
+
+export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
+  "controls",
+  "display",
+  "accessibility",
+];
+
+/** One Later-shelf entry of `08` §2.4: a stable id and its label's catalog key. No action. */
+export interface LaterRow {
   readonly id: string;
-  readonly kind: "select" | "slider" | "toggle";
-  readonly label: string;
+  readonly key: keyof SettingsStrings;
 }
 
-/** The five disabled rows, in `08` §11.1 order. */
-export const DISABLED_ROWS: readonly DisabledRow[] = [
-  { id: "graphics", kind: "select", label: SETTINGS_STRINGS.graphics },
-  { id: "master-volume", kind: "slider", label: SETTINGS_STRINGS.masterVolume },
-  { id: "music-volume", kind: "slider", label: SETTINGS_STRINGS.musicVolume },
-  { id: "sfx-volume", kind: "slider", label: SETTINGS_STRINGS.sfxVolume },
-  { id: "damage-numbers", kind: "toggle", label: SETTINGS_STRINGS.damageNumbers },
+/** The `08` §2.4 entries this panel shelves, in `08` §11.1 order then the UI v2 rows. */
+export const LATER_ROWS: readonly LaterRow[] = [
+  { id: "graphics", key: "graphics" },
+  { id: "master-volume", key: "masterVolume" },
+  { id: "music-volume", key: "musicVolume" },
+  { id: "sfx-volume", key: "sfxVolume" },
+  { id: "damage-numbers", key: "damageNumbers" },
+  { id: "threat-markers", key: "threatMarkers" },
+  { id: "low-health-warning", key: "lowHealthWarning" },
 ];
+
+/**
+ * C8: the choice an arrow key moves to from `current`, clamped at the ends; any other key, or
+ * a `current` not in `choices`, gives `null`.
+ */
+export function stepChoice<T>(choices: readonly T[], current: T, key: string): T | null {
+  const index = choices.indexOf(current);
+  if (index < 0) return null;
+  if (key === "ArrowLeft" || key === "ArrowUp") return choices[Math.max(0, index - 1)] ?? null;
+  if (key === "ArrowRight" || key === "ArrowDown") {
+    return choices[Math.min(choices.length - 1, index + 1)] ?? null;
+  }
+  return null;
+}
 
 /** What each working control calls. */
 export interface SettingsActions {
@@ -50,6 +75,8 @@ export interface SettingsActions {
   setScreenShake(value: boolean): void;
   setReducedMotion(value: boolean): void;
   setDifficulty(value: RunDifficulty): void;
+  setLocale(value: Locale): void;
+  setHighContrastHud(value: boolean): void;
 }
 
 /** Clamp to the `R-4.2` range; a non-finite value is dropped to the minimum. */
@@ -71,5 +98,7 @@ export function createSettingsActions(store: SettingsStore, port: SettingsPort):
     setScreenShake: (value) => apply({ screenShake: value }),
     setReducedMotion: (value) => apply({ reducedMotion: value }),
     setDifficulty: (value) => apply({ difficulty: value }),
+    setLocale: (value) => apply({ locale: value }),
+    setHighContrastHud: (value) => apply({ highContrastHud: value }),
   };
 }
