@@ -47,8 +47,8 @@ hypotheses; the pack-09 open decisions stay open, with leans noted.
    game studied closes a run with a stats screen that converts failure into
    visible progress (Hades II Victory/Past Deeds screens; Ravenswatch
    Results Screen, which was still being extended in 2025–2026 to display 20+
-   collected items and the host). The dispatch's run-summary premise — no
-   numbered P1 row exists for it in pack-01; treated here as P1 — is
+   collected items and the host). The dispatch's run-summary premise — pack 01 lists
+   it as a P1 row ("Run summary") — is
    **confirmed**. [P]
 5. **Strictness in this genre lives in the run rules, not in the pause
    button — accepted mercy designs are engineered affordances.** Dead Cells
@@ -107,7 +107,8 @@ hypotheses; the pack-09 open decisions stay open, with leans noted.
 
 ## 2. Questions asked & scope
 
-From the pack brief, this document answers:
+Restated from the lane brief's deliverable list
+(`pack/research-agents/agent-6-player-experience-ux.md`), this document answers:
 
 1. What goes in the HUD/screen layout for isometric action combat (inventory)?
 2. What are the isometric readability rules (silhouettes, telegraphs, occlusion)?
@@ -229,7 +230,7 @@ Cells' Update 35 even had to fix a *visibility* regression on its own UI:
 (2024-08-19) [Src 13]; Hades II shipped telegraph-visibility passes ("Improved
 visibility of visual FX when Demeter is spurned in Trial of the Gods
 encounters", EA Patch 3, 2024-06-26) [Src 11].
-Implication: a written feedback hierarchy (§6 deliverable 3) reviewed with
+Implication: a written feedback hierarchy (lane-brief deliverable 3, "Combat feedback hierarchy") reviewed with
 every VFX submission is cheaper than the four separate "visibility" patches
 above.
 
@@ -237,8 +238,8 @@ above.
 style-guide, not an effect set.** Verified examples: "Made the attack
 indicator of the Dullahan more visible on the ground" (Ravenswatch,
 2025-05-27) [Src 12]; the DC35 arrow-opacity fix above [Src 13]; Hades II
-environment/trap color separation [Src 11]. Pack-04 names screen clutter as
-a top pitfall; these patch lines are that pitfall occurring in production at
+environment/trap color separation [Src 11]. Pack 04 lists screen clutter as
+a pitfall ("Damage numbers and effects obscure danger"); these patch lines are that pitfall occurring in production at
 Hades II-, Dead Cells-, and Ravenswatch-grade polish.
 
 **B4 — Number-vs-no-number is a spectrum, not a rule.** Isaac runs with
@@ -256,8 +257,8 @@ Objects can now be displayed in the end-of-run statistics" (2026-05-27),
 "It's now displayed on the Results Screen who was the Host of the game"
 (2026-10-12) [Src 12]. Hades II maintains Victory Screen + Past Deeds as
 live surfaces through EA, v1.0 and post-1.0 (§B1 quotes) [Src 11]. The
-dispatch's run-summary premise (no numbered P1 row exists for it in
-pack-01 — treated here as P1) — **confirmed** by universal presence.
+dispatch's run-summary premise (pack 01's P1 "Run summary"
+row) — **confirmed** by universal presence.
 
 **C2 — The summary's job is converting failure into visible, attributable
 progress.** The Hades FAQ defines the loop in exactly that language: the
@@ -755,7 +756,7 @@ new system requirement; it binds recommendations to rules already in force):
   reconstructed later, which is why R1/R2 are "now" (§7.4).
 - Pause semantics (R5) are core timer ownership, not a UI toggle: which
   timers exist and who freezes them belongs with the architecture lane
-  (pack 07) before the first run timer ships.
+  (`07-technical-architecture.md`) before the first run timer ships.
 - Settings-as-data (R12) rides the existing load-time content validation;
   settings regression tests are ordinary headless tests.
 - The §I3 reservations stay lawful under `AGENTS.md` §5 ("no placeholder
@@ -796,15 +797,17 @@ new system requirement; it binds recommendations to rules already in force):
 
 ## 11. Hypothesis verdicts & pack-09 open decisions
 
-Verdicts against pack-01's stated hypotheses (pack-01 §9 table wording):
+Verdicts against pack 01's priority hypotheses, as worded and judged in
+`01-market-competitors.md` §10 (that doc's verdict table, not pack 01, supplies the quoted
+verdicts):
 
 | Pack-01 hypothesis | This pack's verdict | Basis here |
 |---|---|---|
-| P0-2 Isometric camera + readability is a top priority — pack-01: "Confirmed (as priority), Unverified (as player-pain evidence)" | **Confirmed (as priority); pain evidence upgraded: Unverified → developer-proxy-confirmed** | Developers' own recurring visibility fixes at three studios across 2024–2026 (§B3, §H1) show readability defects treated as shipping-quality bugs; a quantified player-pain study still does not exist |
-| P0-3 Enemy combat language (telegraphs, roles) — pack-01: "Confirmed (indirect)" | **Confirmed (direct via dev practice), refined**: combat language is a maintained system, not a shipped asset | R1/R4 pipelines; per-source damage colors, indicator visibility passes, status-on-entity (§B, §H2) |
-| P0-5 Loot as progression verb — pack-01: "Challenged (reframe to legible, bounded loot)" | **Corroborated**: the UX record is entirely about loot *legibility* (filters, guarantees, compare flow), never loot volume | §E1–E2, §J1 |
-| P0-8 Co-op-aware core model at launch architecture — pack-01: "Confirmed (architecture), retrofit cost inferred" | **Corroborated, cost now observed**: the retrofit list is concrete (§I1's dated additions), and the reservation list (§I3) is six cheap fields | §I |
-| Run-summary premise (dispatch mission; no numbered pack-01 row) | **Confirmed** | §C1 |
+| P0-2 Isometric camera + readability is a top priority — 01-market-competitors: "Confirmed (as priority), Unverified (as player-pain evidence)" | **Confirmed (as priority); pain evidence upgraded: Unverified → developer-proxy-confirmed** | Developers' own recurring visibility fixes at three studios across 2024–2026 (§B3, §H1) show readability defects treated as shipping-quality bugs; a quantified player-pain study still does not exist |
+| P0-3 Enemy combat language (telegraphs, roles) — 01-market-competitors: "Confirmed (indirect)" | **Confirmed (direct via dev practice), refined**: combat language is a maintained system, not a shipped asset | R1/R4 pipelines; per-source damage colors, indicator visibility passes, status-on-entity (§B, §H2) |
+| P0-5 Loot/equipment as a progression verb — 01-market-competitors: "Challenged (reframe)" | **Corroborated**: the UX record is entirely about loot *legibility* (filters, guarantees, compare flow), never loot volume | §E1–E2, §J1 |
+| P0-8 Co-op-aware core model at launch architecture — 01-market-competitors: "Confirmed (architecture), order confirmed" | **Corroborated, cost now observed**: the retrofit list is concrete (§I1's dated additions), and the reservation list (§I3) is six cheap fields | §I |
+| Run-summary premise (dispatch mission; pack 01 P1 "Run summary" row) | **Confirmed** | §C1 |
 | Pause acceptance (mission question; no hypothesis existed) | Players accept engineered affordances (timer freezes, assist dials, co-op lockout); the accepted hardcore stance is strict run termination + launch-day assist dial — not a missing pause menu (premise correction, §13.9) | §D1–D3 |
 
 **Pack-09 decisions kept open** (they are pack-09's, not ours to close),
@@ -812,8 +815,8 @@ with leans and closure mechanisms:
 
 - **§9.1 Isometric presentation** — lean: adopt §7.3's five rules as the
   acceptance criteria for any camera choice. Close by: graybox capture of
-  one combat frame pack with ≥8 concurrent telegraphs (also pack-01's
-  "first readable combat capture" ask).
+  one combat frame pack with ≥8 concurrent telegraphs (also
+  `01-market-competitors.md` §12's "first readable combat capture" test).
 - **§9.2 Combat model** — lean: telegraphs as data-driven, multi-channel
   records (R4) so readability survives art changes. Close by: telegraph
   stress matrix rendered side-by-side.
@@ -879,7 +882,7 @@ archaeology-able from this host. Claims that depended on older windows are
 [3P] (PoE1 wiki) or were dropped.
 4. **Observation proxy:** no gameplay capture is possible from this host;
 official patch-note corpora + dev posts + store metadata stand in for
-direct observation (pack-05 §2 item).
+direct observation (pack 05 "Required research" item 2).
 5. **Assumption killed by evidence:** this lane initially assumed PoE1 grew
 an in-game filter editor historically; the wiki [3P, Src 18] states
 filters "cannot be created or edited in game". The PoE2 "in-game Filter

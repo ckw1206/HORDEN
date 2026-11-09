@@ -99,7 +99,9 @@ documentation titles read "Unreal Engine 5.8 Documentation".
 
 ## 2. Research questions and scope
 
-Brief questions (from the lane brief), restated:
+Research questions, restated. They refine the lane brief's research areas and questions
+(`pack/research-agents/agent-7-technical-architecture.md`); the named engines, the 1–3
+person team size, the required dimensions and Q6 are not in that brief:
 
 - Q1. Which engine/runtime best serves isometric real-time action combat with
   hundreds of entities for a 1–3 person team — Godot 4, Unity, Unreal, or a
@@ -123,7 +125,7 @@ Brief questions (from the lane brief), restated:
 
 Out of scope (owned by other packs or by `09-open-design-decisions.md`): final
 engine choice (open decision, §6 there), co-op feature scope (open, §5),
-art/identity (pack 02), and any claim about HORDEN-the-shipping-game beyond
+art direction (open in pack 09 §6), and any claim about HORDEN-the-shipping-game beyond
 "transferable habits" — the new project's stack is explicitly **not**
 committed to TypeScript/web.
 
@@ -314,8 +316,8 @@ time.
   replication page.
 - **Cost model for this team — the engine tax is the issue, not the license.**
   C++ build times, an editor aimed at large teams, and a 3D-first workflow for
-  a 2D-iso game all charge a 1–3 person team every working day [U, judgment
-  consistent with pack-08's team-size assumption].
+  a 2D-iso game all charge a 1–3 person team every working day [U, judgment;
+  team size is still an open question in pack 09 §6].
 
 #### 4.1.4 Custom TypeScript/web stack (the HORDEN sibling pattern)
 
@@ -329,7 +331,7 @@ time.
   free-click frictionless, and the browser platform facts doc establishes the
   storage substrate (IndexedDB/OPFS) is real [P, in-repo research with
   MDN-cited sources].
-- **What it costs — the engine tax, itemized against the brief's own
+- **What it costs — the engine tax, itemized against Q1's
   dimensions.** Every engine dimension above becomes a project: isometric
   tilemap/renderer + Y-sorting (Godot/Unity ship it as a checkbox [P]),
   animation state machine tooling (a runtime lib or hand-rolled FSMs — no
@@ -496,7 +498,8 @@ evidence].
 - **Cloud saves create conflict states that need an explicit policy.**
   Ravenswatch's support page documents the standard failure — "the local save
   and Steam Cloud save disagree" — and ships guidance rather than a perfect
-  fix [P]. Policy options to pre-decide (pack 09 §6 territory): newest-wins vs
+  fix [P]. Policy options to pre-decide (no pack 09 row covers it; nearest is §6, "Is online
+  infrastructure available or required?"): newest-wins vs
   keep-both-slots vs bank-only-sync [U].
 - **Web builds (if ever) share the constraint set already documented in-repo**:
   IndexedDB/OPFS facts with MDN citations in
@@ -614,7 +617,7 @@ documented by the vendors themselves.**
 
 ## 6. Feature comparison matrix and scored rubric
 
-### 6.1 Capability matrix (per the brief's required dimensions)
+### 6.1 Capability matrix (per Q1's required dimensions)
 
 | Dimension | Godot 4 (4.7-gen) | Unity 6 (6000.x) | Unreal 5 (5.8 docs) | Custom TS/web |
 |---|---|---|---|---|
@@ -681,7 +684,7 @@ over the matrix above [U].
    engine tax is concrete against pack-08's slice scope, console reach is
    effectively nil for this team size, and netcode/animation/nav are all DIY.
    Legitimate path if web distribution becomes a *design* requirement (the
-   pack-06 audience findings should feed this), not merely a habit [U].
+   `06-player-experience-ux.md` audience findings should feed this), not merely a habit [U].
 4. **Unreal 5 — last for this project, first only on a stylized-3D pivot.**
    Deepest co-op/AI/profiling ceiling of the four [P where captured, U on
    replication specifics], against: 3D-first workflow for an iso-2D-shaped
@@ -701,8 +704,9 @@ split from day 1** (reasoning §4.2–4.5; day-1 list §11).
 
 ## 8. Phasing: solo MVP vs co-op milestone vs later
 
-Mapped onto pack-08's milestone spine (M1 prototype → M2 slice content →
-M3 progression → M4 polish → **M5 co-op spike** → M6 vertical slice):
+Mapped onto pack-08's milestone spine (M1 combat feel → M2 build and reward loop →
+M3 complete dungeon run → M4 hybrid progression → **M5 co-op feasibility spike** →
+M6 co-op production):
 
 **Solo MVP (M1–M4) — the architecture is built as if multiplayer exists, the
 game ships as if it doesn't.**
@@ -713,7 +717,8 @@ game ships as if it doesn't.**
 - Data registries + load-time validation from M1 (every content type before
   the content count grows) [U, §4.5].
 - Run/bank save split + versioned schema + migration golden tests from M3
-  (progression is M3; the format decision must not be rushed at M6) [U, §4.4].
+  (M3 brings run state, M4 brings progression; the format decision must not be rushed
+  at M6) [U, §4.4].
 - Profiling budget scenes (entity-wave, ability-soup) from M2 against the
   §4.6 envelope [U].
 
@@ -836,7 +841,7 @@ and promotes the sim core to the host. Nothing above or below the core moves
 - **Seed string hygiene from Isaac** [3P]: human-typeable alphabet excluding
   ambiguous glyphs (Isaac: no 5/I/O/U), display in glyph-separated groups;
   seeded runs get an explicit "achievements disabled for this run" rule
-  (Isaac's "no trophies" mark) — a pack-09 decision input [U].
+  (Isaac's "no trophies" mark) — an open design input (no pack 09 row covers it) [U].
 - **Version-scoped equality, from Isaac's cross-platform rule** ("seeds are
   the same on every platform *as long as the game version is also the same*"
   [3P]): persist `(seed, content_version, ruleset_version)` with every run
@@ -871,7 +876,7 @@ and promotes the sim core to the host. Nothing above or below the core moves
   corruption disclosure (announced 2026-03-03, fixed 3.51.3, reproducer
   2026-08-24 [P]) is the cautionary citation [U].
 - **Crash-during-run policy:** run store is snapshotted at room boundaries;
-  crash = resume from last room (or lose the run — pack-09 decision input);
+  crash = resume from last room (or lose the run — open in §12; no pack 09 row covers it);
   bank commits only on run-end transactions, so run loss can't corrupt bank [U].
 - **Cloud conflict policy decided before Steam Cloud is enabled** — the
   Ravenswatch support-page conflict guidance is the precedent for the failure
@@ -1052,7 +1057,7 @@ decisions; each line names the measurement that would:
   §9.8 steps 1–4 skeleton: same day-1 core, one room, one archetype; score
   against §6.2's implementation-cost and R2 nav stress (150 chasers, budget
   scene). Decision at the end of week 1 with the rubric re-scored on measured
-  feel. Custom-TS enters the spike only if pack 06 elevates web distribution
+  feel. Custom-TS enters the spike only if `06-player-experience-ux.md` elevates web distribution
   to a design requirement [U].
 - **Co-op scope (pack 09 §5):** the §9.7 spike produces the data (RTT feel
   table, bandwidth, rejoin behavior, loot-rule demo flags); player count,
@@ -1223,9 +1228,8 @@ this session.
 - `docs/design/RESEARCH-browser-platform-facts.md` (house style + browser
   storage facts with MDN citations).
 - Pack files: README, 01 (P0 #8), 03 (§G/§H), 04, 05 (method), 08 (slice
-  scope), 09 (§5/§6 open) under
-  `scratchpad/attached/roguelike_rpg_research/research-agents/` and
-  `docs/research/roguelike-rpg/`.
+  scope), 09 (§5/§6 open) under [`pack/`](pack/README.md) (lane briefs in
+  `pack/research-agents/`).
 
 <!-- END-07 -->
 

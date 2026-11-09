@@ -1,7 +1,7 @@
 # 03 — Loot, Equipment, and Build Synergies (research lane 3)
 
 Research pass of 2026-11-09. **Audience: the prospective isometric real-time action roguelite RPG
-described by the research pack** (`scratchpad/attached/roguelike_rpg_research/` — README.md,
+described by the research pack** ([`pack/`](pack/README.md) — README.md,
 01-feature-priorities.md, 03-deep-dive-systems.md §D, 08-proposed-game-direction.md). This is not
 a HORDEN design document; the one HORDEN-adjacent note is explicitly labelled (§8.4).
 
@@ -258,7 +258,7 @@ and which shipped-game lesson it encodes.
 | S2 | Frostbite Fever | Ignite on a Chill'd (or recently Chill'd, see #13) target → +15% burn damage | Affix text states the bridge outright (Hades II boon-text style [P]) |
 | S3 | Kindling Cyclone | Whirlwind-style spin through ignited ground → spins pull burning ground flames inward | Environment is the synergy surface; rewards position-and-timing combat |
 | S4 | Marked for the Bell | Any mark (e.g. #5's outline) → your next hit on the marked target always crits | "Mark → first hit crits" is one screen-readable icon |
-| S5 | Shieldwall Pact | Two players guarding within 4m → both guards gain block-with-no-durability-loss for 1s (solo: guard costs 25% less) | Co-op rewards coordination without requiring it (deep-dive §G); solo-equivalent built in (Q6) |
+| S5 | Shieldwall Pact | Two players guarding within 4m → both guards gain block-with-no-durability-loss for 1s (solo: guard costs 25% less) | Co-op rewards coordination without requiring it (01-feature-priorities.md P2, party synergies); solo-equivalent built in (Q6) |
 | S6 | Sundered Veins | Hit a Sunder'd (≥3 stacks) target with a bleed-carrying skill → bleed damage +25% | Armor-break is the shared currency across weapons and skills |
 | S7 | Bulwark Retribution | Block/parry window + item #6 → reflect stun nova on blocked hit | Defense builds get kill credit; "block → boom" reads instantly |
 | S8 | Rhythm Blade | #2 Twin-Vow alternation + dash-strike counts as light hit → dash weaves into the alternation loop | Weapon + skill recombine the rotation; build identity speech-test passes |
@@ -317,7 +317,7 @@ co-op-ready). Every recommendation states its evidence base; where the base is t
 
 Each weapon archetype ships its own moveset grammar (combo shape, hitbox personality, special
 movement interaction), 3–5 archetypes per the vertical-slice table. Stat-only weapons make the
-equipment slot a spreadsheet and fail the "players can explain their build identity" success
+equipment slot a spreadsheet and fail the "Players can explain their build identity" success
 criterion (08-proposed-game-direction.md). Evidence: Hades II's four weapon families carry
 distinct movesets and aspect sets [P]; D4's identity-carrying items change skill rules, not flat
 stats [P]; concept #2 (§4.7) shows the pattern at MVP scale. Cost is content, not systems —
@@ -327,7 +327,7 @@ hence C2, and lane 2 owns the animation budget (dependency, §9).
 
 Four persistent slots + one run-bound relic slot. Rationale: 08's slice table says 4–6 slots;
 the split that matters is persistent-gear vs run-relic (deep-dive §D "Run-specific relics versus
-persistent gear"), so make the seam physical — the relic slot empties on death. Accessory-slot
+persistent equipment"), so make the seam physical — the relic slot empties on death. Accessory-slot
 proliferation (amulets, bracers, belts, …) is deferred: it multiplies affix surface without new
 decisions [U inference; D4's S4 lesson — fewer pools — argues the same direction, [P]].
 Concepts #1–#16 distribute across exactly these five slots.
@@ -348,7 +348,7 @@ anywhere permanently adds its *pattern* to a hub codex, so build knowledge is pe
 even when the item is run-bound. Direct pattern: D4 "All Aspects now exist in the Codex of
 Power" [P]; Hades II unlocks named Aspects through play, not drops [P]. Guardrail [U]: the codex
 unlocks options, not raw stats — otherwise it collides with the pack's "bounded permanent power"
-line (08-proposed-game-direction.md) and deep-dive §F "Avoid making long-term success depend
+line (01-feature-priorities.md P0 #7) and deep-dive §F "Avoid making long-term success depend
 primarily on grinding permanent stats."
 
 ### R5 — Drop & reward distribution: per-player offers after encounters, weighted not locked (answers deliverable 3) — PV5 RP4 IF4 C3 TR3 CR4
@@ -371,7 +371,7 @@ primarily on grinding permanent stats."
 - Instance by default: each player gets their own roll of every reward; nothing contests. D4
   had to hand-specify attribution ("the Party member that spends the Runeshards… gets 100%…
   the rest of the party receives half") because shared-pool loot forces exactly that kind of
-  rule [P]; instancing deletes the class of rule instead. Milestone 5 already asks to "validate
+  rule [P]; instancing deletes the class of rule instead. Milestone 5 already asks to "Validate
   player ownership" — instancing is the smallest reversible shape of that decision (M5).
 - Keep an attribution field on every reward event even in single-player (who paid, who
   contributed, who killed) so payer/contributor weighting is a data question later, not a
@@ -402,7 +402,7 @@ has data [S D3 RoS as the pattern's origin].
 ### R8 — Treat §4.7/§4.8 as the tuning corpus (answers deliverables 4–5) — PV3 RP3 IF4 C5 TR5 CR5
 
 The 16 concepts and 10 synergies are the MVP seed set: pick ~8 concepts (one per slot ×
-persistent/relic, two Sigils) and ~5 synergies into Milestone 2 ("several meaningful
+persistent/relic, two Sigils) and ~5 synergies into Milestone 2 ("Several meaningful
 item/skill synergies", 08-proposed-game-direction.md). Cheap because they are data + existing
 status hooks; each concept names the mechanic it demonstrates, which keeps the content set from
 silently demanding new systems (AGENTS.md §5 no-fake-functionality, in the pack's own spirit).

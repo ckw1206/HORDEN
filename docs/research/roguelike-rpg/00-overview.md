@@ -2,8 +2,10 @@
 
 - **Program:** a seven-part research program for a prospective new game: an isometric,
   real-time action roguelite RPG — dungeon runs, hybrid progression, solo-first with co-op
-  kept feasible as a deliberate second milestone (pack 08 `08-proposed-game-direction.md`;
-  scope principle in `README.md`). This is a *prospective* project; it is not the host repo's
+  kept feasible as a deliberate second milestone (pack 08
+  [`pack/08-proposed-game-direction.md`](pack/08-proposed-game-direction.md); scope principle in
+  [`pack/README.md`](pack/README.md)). "Pack NN" anywhere in this folder means file `NN-*.md`
+  in [`pack/`](pack/README.md), the owner's source brief, kept verbatim. This is a *prospective* project; it is not the host repo's
   HORDEN product, and no claim in this folder is binding until the owner converts it into
   decisions (pack 09) and a rulebook.
 - **What this folder is:** the seven research lanes each answered one slice of the design
