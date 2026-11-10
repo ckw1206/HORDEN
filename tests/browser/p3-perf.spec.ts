@@ -268,6 +268,8 @@ test.describe("[P3-perf] render counters on the production build", () => {
         halfExtentM: ARENA_HALF_EXTENT_M,
         skipOverlays: "any",
         kite: true,
+        answerLevelWith: "pick",
+        threatRadiusM: 10,
       });
 
     // Play until the enemy lane holds the stress load in the frame just drawn.

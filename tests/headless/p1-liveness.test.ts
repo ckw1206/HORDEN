@@ -9,9 +9,8 @@
  *
  * N is one full wave: `WAVE_DURATION_S` seconds (R-1.6) at `TICKS_PER_SECOND`
  * (R-1.1). The spawn system spends the wave's budget across that window
- * (R-11.13), so by N enemies have spawned, chased the player and fought. Measured
- * on this seed and tape: the first enemy appears at tick 41, so N leaves the
- * window ample for the enemy comparison below.
+ * (R-11.13), so by N enemies have spawned, chased the player and fought — the
+ * mid-run sample at N/3 already finds them.
  *
  * ## "Differs from tick 0" for an enemy
  *
@@ -26,8 +25,9 @@
  * Held movement is a constant `InputFrame` with `move` toward +x, fed through the
  * ordinary `stepSimulation` seam (R-14.6, R-14.8). The run answers each level-up
  * screen with a skip so a kill cannot freeze it (R-9.8). The seed is a measured
- * basis: under this tape it gains XP by tick 156 and still holds it at N (seeds 2, 3,
- * 6, 7 and 8 gain none inside the wave while the player runs straight).
+ * basis: under this tape seed 12 banks XP across the wave and holds 16 at N at
+ * level 2 (seeds 1, 2, 3 and 11 bank none inside the wave while the player runs
+ * straight).
  *
  * The positions are read from the sim's own state, never from the projection under
  * test: the player from `world.progression`, enemies from the `Enemy` and
@@ -45,13 +45,13 @@ import { TICKS_PER_SECOND } from "@/core/time";
 import type { InputFrame } from "@/core/input";
 
 /**
- * Re-measured on the P1.5 sim (real enemy velocity R-11.8, difficulty stat scaling
- * R-11.6, the R-11.11 stagger threshold, elites): the previous seed 0xc1a5_51c0 now
- * ends the wave with HP regenerated to full and no XP banked (its first change, at
- * tick 172, is undone by N), so the end-vs-start comparison sees nothing. Seed 5
- * gains XP by tick 156 and holds 3 XP at N.
+ * Measured on the sim with the tracking drive (R-11.7): the player's kit kills
+ * most pursuers inside the wave, so on many seeds (5 among them) no mid-sample
+ * enemy is still alive at N and the moved-enemy check sees nobody. Seed 12
+ * keeps one mid-sample enemy alive, and it has moved, with XP 0→16 and level
+ * 1→2 at N.
  */
-const SEED = 5;
+const SEED = 12;
 
 /** R-1.6 × R-1.1: one wave, in ticks. */
 const N = WAVE_DURATION_S * TICKS_PER_SECOND;

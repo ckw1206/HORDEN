@@ -13,11 +13,21 @@
  * on every tick (a per-call object literal would be a different object each
  * time), and the record's contents must follow the player. A second case drives
  * the path live, so the identity check cannot pass on a dead path.
+ *
+ * **The drive.** The run first kites the wave under the scripted
+ * `tests/harness/play-bot` — a player that camps the anchor from tick 1 dies to
+ * the wave long before the portal's 9901-tick spawn (`R-1.6`) — and once the
+ * portal is live it steers straight onto the anchor and stands there, so
+ * `R-1.9`'s charge accrues and every captured tick lands the record on
+ * `{25, -25}`. Easy (`R-11.5`): the subject is the record's identity, and the
+ * bot arrives at the anchor alive.
  */
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createFixtureSpec } from "../../harness/content-fixture";
 import { makeSim } from "../../harness/make-sim";
+import { PlayBot } from "../../harness/play-bot";
+import type { InputFrame } from "@/core/input";
 
 const positions = vi.hoisted(() => ({ seen: [] as unknown[] }));
 
@@ -47,32 +57,38 @@ beforeEach(() => {
  * is vacuous.
  */
 function livePortalTicks(ticks: number): number {
+  const content = createFixtureSpec().build();
   const h = makeSim({
-    content: createFixtureSpec().build(),
+    content,
     runSeed: 0xc1a5_51c0,
     mode: "classic",
-    creatureId: "fix_creature",
-    difficulty: "Normal",
+    creatureId: "emberling",
+    difficulty: "Easy",
     answerLevelUps: true,
   });
+  const bot = new PlayBot(h.sim, content, "easy");
   const anchorX = 25;
   const anchorZ = -25;
   let live = 0;
+  let handedOff = false;
   for (let i = 0; i < ticks; i += 1) {
     const p = h.sim.world.progression;
     const dx = anchorX - p.playerX;
     const dz = anchorZ - p.playerZ;
     const distance = Math.sqrt(dx * dx + dz * dz);
-    h.step(1, {
-      at: () => ({
-        move: { x: 0, y: distance > 0.05 ? 1 : 0 },
-        aimYaw: Math.atan2(dx, dz),
-        aimPitch: 0,
-        buttons: 0,
-        pressed: 0,
-        seq: i,
-      }),
-    });
+    if (h.sim.world.stage.portalLive) handedOff = true;
+    const frame: InputFrame = handedOff
+      ? {
+          move: { x: 0, y: distance > 0.05 ? 1 : 0 },
+          aimYaw: Math.atan2(dx, dz),
+          aimPitch: 0,
+          buttons: 0,
+          pressed: 0,
+          seq: i,
+        }
+      : bot.frame(i);
+    h.step(1, { at: () => frame });
+    bot.observe();
     const stage = h.sim.world.stage;
     if (stage.state === "PORTAL_SPAWNED" || stage.state === "PORTAL_CHARGING") live += 1;
   }

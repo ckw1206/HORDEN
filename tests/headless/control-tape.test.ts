@@ -12,7 +12,11 @@
  *
  * A citation whose antecedent does not exist is a defect class, so the claim
  * is held here: the tape is the instrument the driving diagnosis rests on, and
- * an instrument with no test is an instrument nobody has checked.
+ * an instrument with no test is an instrument nobody has checked. The seeking
+ * half first kites the wave with the scripted `tests/harness/play-bot` and
+ * hands the frame to the seeking tape when the portal spawns — a drive that
+ * dies to the region before its 9901-tick portal (`R-1.6`) cannot evidence the
+ * tape at the portal.
  *
  * ## What it asserts, and why each half is necessary
  *
@@ -54,6 +58,7 @@ import { PORTAL_CHARGE_TICKS_REQUIRED } from "@/sim/stage";
 import { seekingTape } from "../harness/input-tape";
 import { createFixtureSpec } from "../harness/content-fixture";
 import { makeSim, type SimHarness } from "../harness/make-sim";
+import { PlayBot } from "../harness/play-bot";
 
 /** The run seed both halves drive, so the tape is the only varied axis. */
 const RUN_SEED = 0xc1a5_51c0;
@@ -77,14 +82,20 @@ function zeroFrame(seq: number): InputFrame {
   return { move: { x: 0, y: 0 }, aimYaw: 0, aimPitch: 0, buttons: 0, pressed: 0, seq };
 }
 
-/** A fresh Classic run, `emberling` (a declared `CREATURE_LOADOUT` creature). */
+/**
+ * A fresh Classic run, `emberling` (a declared `CREATURE_LOADOUT` creature), on
+ * Easy (`R-11.5`) in both halves — the tape stays the only varied axis. The
+ * region's wave kills an idle player long before the portal's 9901-tick spawn
+ * on any difficulty, so the seeking half needs the play-bot's kiting to arrive
+ * alive; the zero half asserts exactly that nothing happens when no drive acts.
+ */
 function mk(): SimHarness {
   return makeSim({
     content: createFixtureSpec().build(),
     runSeed: RUN_SEED,
     mode: "classic",
     creatureId: "emberling",
-    difficulty: "Normal",
+    difficulty: "Easy",
     answerLevelUps: true,
   });
 }
@@ -136,6 +147,7 @@ describe("headless/control tape — a zero tape cannot charge a portal, a seekin
   it("SEEKING tape: the player parks inside the arrival radius and the charge advances", () => {
     const h = mk();
     const tape = tapeFor(h);
+    const bot = new PlayBot(h.sim, createFixtureSpec().build(), "easy");
     const anchor1 = requireRegion(h.sim.world.stage.regionId).portalAnchors[0]!;
     let maxCharge = 0;
     // The position is sampled **on the tick the charge peaked**, not at the end
@@ -143,15 +155,20 @@ describe("headless/control tape — a zero tape cannot charge a portal, a seekin
     // releases the portal, which advances the run into region 2 — by tick
     // 12,000 the player is walking toward *region 2's* anchor, 80.6 m from
     // region 1's. Reading the position at the end would measure the wrong
-    // region's distance and fail on a correct tape. This was measured, not
-    // assumed: the first version of this file did exactly that and reported
-    // `distanceToAnchor=80.63`.
+    // region's distance and fail on a correct tape.
     let peakX = 0;
     let peakZ = 0;
     let peakTick = 0;
     let peakStage = "";
     for (let i = 0; i < DRIVE_TICKS; i += 1) {
-      h.step(1, tape);
+      // The play-bot kites the wave until the portal is live, then the seeking
+      // tape itself walks the player in and parks him inside the arrival
+      // radius — the tape under test still owns the parking and the charge.
+      h.step(1, {
+        at: (seq: number): InputFrame =>
+          h.sim.world.stage.portalLive ? tape.at(seq) : bot.frame(seq),
+      });
+      bot.observe();
       const s = h.sim.world.stage;
       if (s.portalChargeTicks > maxCharge) {
         maxCharge = s.portalChargeTicks;

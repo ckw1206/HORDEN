@@ -782,6 +782,8 @@ test.describe("[P2] menus, kinematics, saving and bosses on the production build
         halfExtentM: ARENA_HALF_EXTENT_M,
         skipOverlays: "any",
         kite: true,
+        answerLevelWith: "pick",
+        threatRadiusM: 10,
       });
       reached = true;
     } catch (error) {
