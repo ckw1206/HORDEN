@@ -10,12 +10,11 @@
  *
  * **Order.** `02` §5.3 numbers it 4 — after `PlayerMovementSystem` (3) and before
  * `SpawnSystem` (5), `TargetingSystem` (6) and `AbilitySystem` (7). With
- * `ORDER_GAP = 100` the key is `200`: strictly below `TargetingSystem`'s `600`,
- * as the milestone requires, so the tick's targets are resolved from positions
- * this system has already written. `PlayerMovementSystem` (row 3) does not exist
- * yet, so 200 is currently below every registered system — which is the correct
- * place for it regardless, because the order key is the design's row number and
- * not a function of what happens to be registered today.
+ * `ORDER_GAP = 100` the key is `200`: **above** `PlayerMovementSystem`'s `100`, so
+ * the player position it writes into `world.progression` (`R-3.1`) is already this
+ * tick's when the AI reads it, and strictly below `TargetingSystem`'s `600`, as the
+ * milestone requires, so the tick's targets are resolved from positions this system
+ * has already written.
  *
  * **Phase.** `02` §5.4's R-14.3 matrix gives the enemy AI `RUN_ACTIVE` only,
  * matching every other gameplay system.
@@ -162,7 +161,7 @@ function runEnemyAi(sim: Sim): void {
   // player's position and liveness are the same for every enemy's think.
   const playerHandle = playerHandleOf(world);
   const playerAlive = playerHandle !== undefined;
-  readPlayerPosition(transform, playerHandle, scratch.playerPos);
+  readPlayerPosition(world, transform, playerHandle, scratch.playerPos);
 
   // Ascending entity index (`R-2.11`). `records` is a sparse array; the walk is
   // by index so a hole is skipped without changing the order of the rest.
@@ -523,8 +522,26 @@ function healthFractionOf(world: object, handle: EntityHandle): number {
   return record.health / record.maxHealth;
 }
 
-/** Write the player's position into `out`, or the origin when the world has no player. */
+/**
+ * Write the player's XZ position into `out`, or the origin when the world has
+ * neither a row nor a run to read.
+ *
+ * **The `progression` fallback is what makes the AI track the player.**
+ * `world.progression.playerX/Z` is the one authoritative player position and
+ * `PlayerMovementSystem` (`R-3.1`) is its only writer, while the player entity
+ * carries **no** `Transform` row (`sim/player` creates none). A reader that
+ * consults only the transform therefore resolves the player to `(0, 0, 0)` for
+ * the whole run — the spawn snapshot — and every think-cadence consumer steers
+ * at where the player started rather than where they are. The transform is still
+ * tried first so a world that does place the player as an ordinary positioned
+ * entity (the lab fixtures) keeps reading its own row, which is the same
+ * row-then-progression order `sim/snapshot` and `sim/abilities` use.
+ *
+ * `out.y` stays `0`: enemy steering is XZ only (`R-11.8`), and every consumer
+ * normalizes through `normalizeXZInto`, which writes `y` back to `0`.
+ */
 function readPlayerPosition(
+  world: Sim["world"],
   transform: StoreView,
   handle: EntityHandle | undefined,
   out: Vec3,
@@ -534,8 +551,9 @@ function readPlayerPosition(
   out.z = 0;
   if (handle === undefined) return;
   const row = transform.get(idx(handle));
-  out.x = row?.["x"] ?? 0;
-  out.z = row?.["z"] ?? 0;
+  const run = world.progression as { playerX: number; playerZ: number } | undefined;
+  out.x = row?.["x"] ?? run?.playerX ?? 0;
+  out.z = row?.["z"] ?? run?.playerZ ?? 0;
 }
 
 /**
