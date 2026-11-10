@@ -279,6 +279,8 @@ export interface RegionDef {
   readonly id: VerdantRegionId;
   /** Human-readable name, presentation-only (`07` §2.2's `displayName`; `07` §Deferred item 9). */
   readonly displayName: string;
+  /** `zh-Hant-TW` display name; display-only, excluded from `contentVersion` canonicalisation (`11` §4 (11.4.9)). */
+  readonly nameZhHant?: string;
   /** The owning map's id. */
   readonly mapId: string;
   /**
@@ -355,6 +357,8 @@ export interface MapDef {
   readonly id: string;
   /** Human-readable name, presentation-only. */
   readonly displayName: string;
+  /** `zh-Hant-TW` display name; display-only, excluded from `contentVersion` canonicalisation (`11` §4 (11.4.9)). */
+  readonly nameZhHant?: string;
   /**
    * The Classic run's region order (`R-13.1`, `07` §2.1). Gameplay-authoritative
    * and **the only field the sim reads for progression**.

@@ -52,6 +52,10 @@ export interface RoundEventDef {
   readonly displayName: string;
   /** One line: what it does and what it rewards. */
   readonly description: string;
+  /** `zh-Hant-TW` display name; display-only, excluded from `contentVersion` canonicalisation (`11` §4 (11.4.9)). */
+  readonly nameZhHant?: string;
+  /** `zh-Hant-TW` one-line copy; display-only, excluded from `contentVersion` canonicalisation (`11` §4 (11.4.9)). */
+  readonly descriptionZhHant?: string;
   /** The R-19.7 weight; greater than 0. */
   readonly weight: number;
   /** The first round the event may be drawn in (R-19.5); at least 1. */

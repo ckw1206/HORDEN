@@ -14,6 +14,10 @@ export interface MetaUpgradeDef {
   readonly id: MetaUpgradeId;
   readonly displayName: string;
   readonly description: string;
+  /** `zh-Hant-TW` display name; display-only, excluded from `contentVersion` canonicalisation (`11` §4 (11.4.9)). */
+  readonly nameZhHant?: string;
+  /** `zh-Hant-TW` copy; display-only, excluded from `contentVersion` canonicalisation (`11` §4 (11.4.9)). */
+  readonly descriptionZhHant?: string;
   /** The meta stat the upgrade feeds (`R-15.13`). */
   readonly stat: MetaStatKey;
   /** A fraction per level (`R-15.5`). */
@@ -43,4 +47,6 @@ export interface UnlockDef {
   readonly trigger: UnlockTrigger;
   /** The line the Collection and the character select show for a locked creature (`R-15.7`). */
   readonly requirementText: string;
+  /** `zh-Hant-TW` requirement line; display-only, excluded from `contentVersion` canonicalisation (`11` §4 (11.4.9)). */
+  readonly requirementTextZhHant?: string;
 }

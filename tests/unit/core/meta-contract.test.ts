@@ -72,6 +72,8 @@ describe("R-15.5 MetaUpgradeId", () => {
 
 describe("05 §9.1, §10.1 the record shapes", () => {
   it("MetaUpgradeDef carries the 05 §9.1 fields", () => {
+    // The optional localized display fields (`11` §4 (11.4.9)) are owned by `11`,
+    // not by `05` §9.1, so they are outside this pin.
     const keys = {
       id: true,
       displayName: true,
@@ -81,18 +83,22 @@ describe("05 §9.1, §10.1 the record shapes", () => {
       costBase: true,
       levelMax: true,
       iconId: true,
-    } as const satisfies Record<keyof MetaUpgradeDef, true>;
+    } as const satisfies Record<
+      Exclude<keyof MetaUpgradeDef, "nameZhHant" | "descriptionZhHant">,
+      true
+    >;
     const field = /interface MetaUpgradeDef \{([\s\S]*?)\n\}/.exec(PROGRESSION_DOC)?.[1] ?? "";
     for (const key of Object.keys(keys)) expect(field).toContain(`${key}:`);
   });
 
   it("UnlockDef carries the 05 §10.1 fields and an UnlockId is unlock_<creature>", () => {
+    // The optional localized requirement line (`11` §4 (11.4.9)) is outside this pin.
     const keys = {
       id: true,
       creatureId: true,
       trigger: true,
       requirementText: true,
-    } as const satisfies Record<keyof UnlockDef, true>;
+    } as const satisfies Record<Exclude<keyof UnlockDef, "requirementTextZhHant">, true>;
     const field = /interface UnlockDef \{([\s\S]*?)\n\}/.exec(PROGRESSION_DOC)?.[1] ?? "";
     for (const key of Object.keys(keys)) expect(field).toContain(`${key}:`);
     const ok: UnlockId = "unlock_thornback";
