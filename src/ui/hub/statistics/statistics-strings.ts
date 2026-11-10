@@ -26,7 +26,7 @@ export const STATISTICS_CATALOG = defineCatalog(
     back: "返回",
     totalRuns: "冒險總次數",
     totalKills: "擊倒總數",
-    bossesDefeated: "擊敗首領",
+    bossesDefeated: "擊敗頭目",
     stagesCompleted: "完成關卡",
     creaturesUnlocked: "已解鎖生物",
     totalPlaytimeS: "總遊玩時間",
