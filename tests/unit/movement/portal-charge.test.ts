@@ -5,9 +5,10 @@
  * **Why this file exists separately from the movement unit suite.** The unit
  * suite proves the position *moves*. It cannot prove the move is *load-bearing* —
  * a system could write a plausible position that no gate ever consults. This probe
- * drives a real Classic run through the production `REGISTRY`, with a tape that
- * steers the player to the authored portal anchor, and asserts the consequence the
- * defect actually caused: `world.stage.portalChargeTicks` leaving zero.
+ * drives a real Classic run through the production `REGISTRY` with the harness's
+ * scripted player (`tests/harness/play-bot`), which kites the wave and walks onto
+ * the authored portal anchor once the portal spawns, and asserts the consequence
+ * the defect actually caused: `world.stage.portalChargeTicks` leaving zero.
  *
  * **What it measures.** Without a position writer, `StageSystem`'s `R-1.9`
  * distance test (`src/sim/systems/stage-system.ts`) would be measured from a
@@ -15,22 +16,32 @@
  * is 35.36 m from the origin against `PORTAL_ACTIVATION_RADIUS_M = 3.0`, so the
  * portal would accrue **zero** charge ticks.
  *
- * **What the probe measures**, printed by the test itself:
- * the portal spawns at tick 9901, the first charge tick lands at **9902** with the
- * player at `24.86, 0.00, -24.86` (0.20 m from the anchor, inside R-1.9's 3.0 m),
- * the charge reaches its 90-tick requirement, and the run **advances to region 2**
- * — `regionClearAwards = 1`, `regionIndex = 2`, `stage.state = GATE_ENCOUNTER`.
- * That last fact is the one that matters: it is the state transition a missing
- * position writer would make unreachable, and no amount of unit-level position testing would have shown it.
+ * **What the probe measures**, printed by the test itself: the portal spawns at
+ * tick 9952, the bot walks onto the anchor, the first charge tick lands at
+ * **10350** at `{27.79, 0.00, -24.17}` — 2.91 m from the anchor, inside
+ * `R-1.9`'s 3.0 m radius (the below-3.0 distance the test asserts) — and the
+ * run **advances to region 2** at 10439 with `regionClearAwards = 1`,
+ * `regionIndex = 2`, `stageState = REGION_ENTER`: the state read at the loop's
+ * break point, the first tick on which the advance is observed. The printed
+ * charge peak is `maxChargeTicks = 89` — the last value sampled before the
+ * activation tick, which consumes the portal and loads the next region inside
+ * one step, and the region load clears the counter, so the 90th tick itself is
+ * never sampled. The advance is the fact that matters: it is `R-1.10`'s award,
+ * the consequence a missing position writer would make unreachable, and no
+ * amount of unit-level position testing would have shown it.
  *
- * **The tape is not tuned to pass.** The steering is a plain proportional pursuit
- * of the authored anchor — the same shape any player's input has — and the
- * assertions are on the *rule's* consequences (`R-1.9`'s charge, `R-1.10`'s award),
- * not on a magic tick number. The recorded tick values appear only in the logged
- * measurement and in comments.
+ * The run plays on **Easy** (`R-11.5`): the probe's subject is `R-1.9`'s charge
+ * loop, and a camping run dies to the wave long before the portal's 9952-tick
+ * spawn on any difficulty — only a kiting drive survives the region, and on
+ * Easy the bot arrives at the anchor alive.
  *
- * Determinism (`AGENTS.md` §4): the tape is a pure function of the world's own
- * position and `seq`, the content is the fixed-version stub, and the clock is
+ * **The drive is not tuned to pass.** It is the same scripted player the P2
+ * victory gate uses, and the assertions are on the *rule's* consequences
+ * (`R-1.9`'s charge, `R-1.10`'s award), not on a magic tick number. The recorded
+ * tick values appear only in the logged measurement and in comments.
+ *
+ * Determinism (`AGENTS.md` §4): the drive is a pure function of the world's own
+ * state and `seq`, the content is the fixed-version stub, and the clock is
  * manual. No wall clock, no unseeded RNG.
  */
 
@@ -38,6 +49,7 @@ import { describe, expect, it } from "vitest";
 import type { InputFrame } from "@/core/input";
 import { createFixtureSpec } from "../../harness/content-fixture";
 import { makeSim } from "../../harness/make-sim";
+import { PlayBot } from "../../harness/play-bot";
 
 /** The run seed the probe drives (`R-1.2`, `R-16.1`). */
 const RUN_SEED = 0xc1a5_51c0;
@@ -49,39 +61,18 @@ const RUN_SEED = 0xc1a5_51c0;
 const ANCHOR_X = 25;
 const ANCHOR_Z = -25;
 
-/**
- * A frame steering toward the anchor, camera-relative per `R-3.3`.
- *
- * `move.y` is the forward component and the frame's `aimYaw` is set to the bearing
- * to the anchor, so `R-14.7`'s aim direction `(sin yaw, 0, cos yaw)` points
- * straight at it and `move.y = 1` is a full-speed walk toward the target. Input
- * stops within 0.05 m so the player *stands* on the anchor rather than jittering
- * across it — `R-1.9` requires continuous presence in the radius.
- */
-function steerToAnchor(px: number, pz: number, seq: number): InputFrame {
-  const dx = ANCHOR_X - px;
-  const dz = ANCHOR_Z - pz;
-  const distance = Math.sqrt(dx * dx + dz * dz);
-  return {
-    move: { x: 0, y: distance > 0.05 ? 1 : 0 },
-    aimYaw: Math.atan2(dx, dz),
-    aimPitch: 0,
-    buttons: 0,
-    pressed: 0,
-    seq,
-  };
-}
-
 describe("e2e — a Classic run reaches the portal and charges it (R-1.9)", () => {
   it("portalChargeTicks becomes > 0, and the run carries into region 2 (R-1.10)", () => {
+    const content = createFixtureSpec().build();
     const h = makeSim({
-      content: createFixtureSpec().build(),
+      content,
       runSeed: RUN_SEED,
       mode: "classic",
-      creatureId: "fix_creature",
-      difficulty: "Normal",
+      creatureId: "emberling",
+      difficulty: "Easy",
       answerLevelUps: true,
     });
+    const bot = new PlayBot(h.sim, content, "easy");
 
     let portalSpawnTick = -1;
     let firstChargeTick = -1;
@@ -90,8 +81,8 @@ describe("e2e — a Classic run reaches the portal and charges it (R-1.9)", () =
     let advancedToRegion2At = -1;
 
     for (let i = 0; i < 40_000; i += 1) {
-      const before = h.sim.world.progression;
-      h.step(1, { at: () => steerToAnchor(before.playerX, before.playerZ, i) });
+      h.step(1, { at: (seq: number): InputFrame => bot.frame(seq) });
+      bot.observe();
 
       const stage = h.sim.world.stage;
       const now = h.sim.world.progression;

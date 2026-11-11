@@ -4,14 +4,11 @@
  *
  * ## Why this file exists
  *
- * Every terminal fixture in `tests/headless/**` drove an **open-loop constant
- * vector** tape: `frame()` returned `move: { x: 0, y: 0 }` for every `seq`, so
- * the player never left the origin. Measured at `a6dc76b`:
- *
- * ```
- * $ pnpm exec vitest run tests/headless/classic-run.test.ts
- * [classic-run] after 9901 ticks: ... portalChargeTicks=0 ...
- * ```
+ * A run driven by an **open-loop constant-vector** tape — `frame()` returning
+ * the same `move` for every `seq` — cannot park the player where a rule needs
+ * him: a zero vector leaves him at the origin, and a fixed non-zero vector
+ * runs past every target. A fixture that drives only such a tape leaves
+ * `portalChargeTicks` at `0`, whichever vector it picks.
  *
  * `R-1.9` requires the player to stand **within `PORTAL_ACTIVATION_RADIUS_M =
  * 3.0` m of the portal's centre for `PORTAL_CHARGE_TICKS_REQUIRED = 90`
@@ -65,12 +62,12 @@
  * transcendental ban is a *sim* rule and does not bind this module (that is why
  * the integer `**` raises no rulebook question here). It holds the sim's
  * discipline voluntarily anyway, because this tape steers the fixtures whose
- * replays the determinism gate hashes. The earlier wording — *"the arithmetic is
- * `+ - * /` only"* and *"one `Math.sqrt` for the arrival test"* — was inaccurate
- * about its own file in both directions, and is corrected rather than kept,
- * because a claim that invites a reader to look for a call that does not exist
- * (or to not look for one that does) is the defect class this milestone keeps
- * finding.
+ * replays the determinism gate hashes. The contract this module keeps, stated
+ * plainly: a constant-vector open-loop tape can never park the player — a
+ * fixed non-zero vector runs him past every target, and the zero vector holds
+ * him at the origin — so it can never accrue `R-1.9`'s contiguous charge.
+ * This tape supplies the one instruction such tapes cannot express: steer
+ * toward the target, and zero the input inside the arrival radius.
  *
  * ## The four commands this module's behaviour is evidenced by
  *

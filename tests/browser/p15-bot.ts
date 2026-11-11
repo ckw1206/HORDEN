@@ -171,7 +171,7 @@ export const STEER_MS = 120;
  * (`R-9.10`).
  */
 export interface DriveTally {
-  /** Level-up offers answered by clicking a card — the upgrade applies (`R-9.10`). */
+  /** Level-up offers answered by clicking a card — the upgrade applies (`R-9.8`). */
   levelPicked: number;
   /** Level-up offers answered by Skip — each banks skip Essence (`R-9.10`). */
   levelSkipped: number;
@@ -197,7 +197,7 @@ export interface FleeOptions {
   readonly skipOverlays: false | "level" | "any";
   /**
    * How to answer a level-up offer: Skip (the default), or click its first card, which applies
-   * the upgrade and returns the phase to `RUN_ACTIVE` (`R-9.10`, `R-1.14`). A skip banks the
+   * the upgrade and returns the phase to `RUN_ACTIVE` (`R-9.8`, `R-1.14`). A skip banks the
    * skip-sourced Essence into the run's ledger, which the results screen lists; a pick banks
    * none there (`R-9.10`). Round-end offers are answered by Skip either way (`R-19.10`).
    */
