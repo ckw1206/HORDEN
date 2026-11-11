@@ -26,7 +26,7 @@
  * testing would have shown it.
  *
  * The run plays on **Easy** (`R-11.5`): the probe's subject is `R-1.9`'s charge
- * loop, and a camping run dies to the wave long before the portal's 9901-tick
+ * loop, and a camping run dies to the wave long before the portal's 9952-tick
  * spawn on any difficulty — only a kiting drive survives the region, and on
  * Easy the bot arrives at the anchor alive.
  *

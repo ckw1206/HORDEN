@@ -42,7 +42,7 @@ import {
  *    fire yet is not picked (firing it stops the frame loop); with no qualifying power the
  *    Attribute card is picked and `P15-counters.json` records that the bar was not the evidence.
  *
- * A level-up that opens first is answered by picking its first card (R-9.10): a tracking pack
+ * A level-up that opens first is answered by picking its first card (R-9.8): a tracking pack
  * corners a fleeing bot that never powers up, and the applied upgrade is what lets the drive
  * reach the late rounds the captures below wait for. It never holds the run frozen either way.
  *

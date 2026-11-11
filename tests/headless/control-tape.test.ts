@@ -15,7 +15,7 @@
  * an instrument with no test is an instrument nobody has checked. The seeking
  * half first kites the wave with the scripted `tests/harness/play-bot` and
  * hands the frame to the seeking tape when the portal spawns — a drive that
- * dies to the region before its 9901-tick portal (`R-1.6`) cannot evidence the
+ * dies to the region before its 9952-tick portal (`R-1.6`) cannot evidence the
  * tape at the portal.
  *
  * ## What it asserts, and why each half is necessary
@@ -68,8 +68,8 @@ const RUN_SEED = 0xc1a5_51c0;
  *
  * **Measured, not guessed.** `07` §8's region-1 wave clock alone is
  * `WAVES_PER_WAVE_REGION × (WAVE_DURATION_TICKS + INTER_WAVE_PAUSE_TICKS)` =
- * `5 × (1800 + 180)` = **9900** ticks before `REGION_COMPLETE`, and the portal
- * is placed on tick **9901** — so a tape that parks on the anchor cannot accrue
+ * `5 × (1800 + 180)` = **9900** ticks before `REGION_COMPLETE`, and the measured
+ * spawn lands on tick **9952** — so a tape that parks on the anchor cannot accrue
  * a single charge tick before then. A `DRIVE_TICKS` of 2000 was tried first and
  * measured `maxCharge=0` *with the player already standing 2.29 m from the
  * anchor*: the tape was correct and the window was too short. The budget is
@@ -84,10 +84,11 @@ function zeroFrame(seq: number): InputFrame {
 
 /**
  * A fresh Classic run, `emberling` (a declared `CREATURE_LOADOUT` creature), on
- * Easy (`R-11.5`) in both halves — the tape stays the only varied axis. The
- * region's wave kills an idle player long before the portal's 9901-tick spawn
- * on any difficulty, so the seeking half needs the play-bot's kiting to arrive
- * alive; the zero half asserts exactly that nothing happens when no drive acts.
+ * Easy (`R-11.5`) in both halves. The region's wave kills an idle player long
+ * before the portal's 9952-tick spawn on any difficulty, so the seeking half
+ * kites the wave with PlayBot until the portal is live — from that handoff the
+ * seeking tape is the only axis that controls parking and the charge. The zero
+ * half asserts nothing happens when no drive acts.
  */
 function mk(): SimHarness {
   return makeSim({
