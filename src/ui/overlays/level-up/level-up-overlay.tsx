@@ -5,7 +5,8 @@
  *
  * Reroll and Banish are always rendered; while their budget is 0 they are disabled and read
  * "No rerolls" / "No banishes", the legal partial state of `08` §7.3. Skip is always enabled
- * (`R-9.10`). There is no close and `Esc` is inert (`08` §7.4).
+ * and always shows its keycap (`R-9.10`). There is no close; `Esc` skips the offer
+ * (`08` §7.4).
  *
  * Cards deal in, in drawn order (UI v2 §7), on the first offer this overlay shows; a queued
  * next level or a reroll reopens with no entry motion (`08` §7.6). Reduced motion is the CSS
@@ -158,10 +159,11 @@ export function LevelUpOverlayView(props: LevelUpOverlayViewProps) {
           className="hz-btn"
           data-variant="secondary"
           data-testid="level-up-skip"
-          aria-keyshortcuts="S"
+          aria-keyshortcuts="Escape"
           onClick={() => actions.skip()}
         >
-          {view.skipLabel} <kbd className="hz-key">S</kbd>
+          {view.skipLabel}
+          <kbd className="hz-key">Esc</kbd>
         </button>
       </div>
     </div>

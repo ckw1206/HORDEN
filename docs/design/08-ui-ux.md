@@ -98,7 +98,7 @@ The **boss health bar** and the **region/wave progress indicator** are not nodes
 
 - `Boot` on content-load failure shows the failure and a Retry control (a labelled, working control — not a dead spinner).
 - `Start` is the app root and has **no back action, and needs none**: its Play entry is always enabled and always reaches `Boot` (§2.5), so the root is never a trap. Its two account entries are disabled by construction, and **a disabled control is not an exit** — the rule is satisfied by Play alone, not by three working options.
-- `LevelUpOverlay` is the single node with no cancel, and this is deliberate and safe: **Skip is always available** (`R-9.10`) and the overlay can always be left by selecting a card or skipping (`05-progression-meta.md` §3.4). `Esc` is deliberately **inert** here so a reflex cancel cannot strand the run; it is never routed to a "close".
+- `LevelUpOverlay` is the single node with no cancel, and this is deliberate and safe: **Skip is always available** (`R-9.10`) and the overlay can always be left by selecting a card or skipping (`05-progression-meta.md` §3.4). `Esc` is routed to **skip** here (§7.4) and never to a "close" — there is none: skip is one of the resolving actions, so the reflex press costs the offer and still cannot strand the run.
 - `PauseMenu` always reaches `Run` (Resume) and always reaches `Camp` (Exit run → `RunResults` → Camp).
 - `RunResults` → Camp is unconditional and does not wait on a network or a save beyond the single settle transaction (`R-18.8`).
 - Hub tabs never gate progression: every tab reaches every other tab through the top bar, and `SettingsOverlay` returns to `PauseMenu`.
@@ -588,7 +588,7 @@ Rarity (`R-10.2`) is conveyed by **three redundant channels** together: a rarity
 | **Banish** | `UiState.choice.banishes` (`BANISHES_BASE`) | `banishes > 0` **and** a card is focused/selected as the banish target | disabled + "No banishes" when 0 | `bridge.banish(id)` → permanently removes that offer for the run (`R-9.10`) |
 | **Skip** | n/a — always available (`R-9.10`) | always | never disabled | `bridge.skipLevelUp()` → banks `SKIP_ESSENCE` (`R-9.10`) |
 
-`REROLLS_BASE` and `BANISHES_BASE` are both zero in the MVP (`R-9.10`), so the reroll and banish controls render **present but disabled with the "No …" label** — this is the legal partial state (`AGENTS.md` §5): the mechanic exists as a settable count in the rulebook and the control is a labelled, disabled affordance, not a fake button. **The controls are rendered, never hidden** (UI v2 §5.5): a level-up overlay that omits Reroll and Banish while their budget is 0 contradicts this section and is a defect. A reroll used when no eligible upgrade remains is refunded by the sim (`R-18.20`, `05` §4.5), so the UI never needs to model that case — it just reflects the returned budget.
+`REROLLS_BASE` and `BANISHES_BASE` are both zero in the MVP (`R-9.10`), so the reroll and banish controls render **present but disabled with the "No …" label** — this is the legal partial state (`AGENTS.md` §5): the mechanic exists as a settable count in the rulebook and the control is a labelled, disabled affordance, not a fake button. **The controls are rendered, never hidden** (UI v2 §5.5): a level-up overlay that omits Reroll and Banish while their budget is 0 contradicts this section and is a defect. A reroll used when no eligible upgrade remains is refunded by the sim (`R-18.20`, `05` §4.5), so the UI never needs to model that case — it just reflects the returned budget. **Skip carries its keycap:** `Esc` skips the offer (§7.4), and the button is never disabled (`R-9.10`), so both routes to it are live on every offer.
 
 ### 7.4 Keyboard and mouse interaction
 
@@ -600,8 +600,7 @@ Rarity (`R-10.2`) is conveyed by **three redundant channels** together: a rarity
 | `Enter` / `Space` | select the focused card |
 | `R` | reroll (disabled when none) |
 | `B` | banish the focused card (disabled when none) |
-| `S` | skip this level-up |
-| `Esc` | **inert** — there is no close action (`05` §3.4) |
+| `Esc` | skip this level-up — the resolving action of the Skip button, never a "close" (`05` §3.4) |
 
 Selecting a card sends `bridge.selectUpgrade(id)`; the sim applies it at `LU_APPLY` on the next tick (`05` §3.2) and the overlay closes when the projection reports the level-up resolved. `Space` is safe to reuse for "confirm" here because movement/jump are frozen during `LEVEL_UP` (`R-14.3`, `R-14.4`) and `pressed` bits are cleared on entering `LEVEL_UP` (`R-18.2`) — a jump press cannot leak into the frozen sim.
 
@@ -662,7 +661,7 @@ The in-pause counters use the same pattern and for the same reason: `UiState` de
 
 ### 8.2 Relationship to the pause matrix (`02` §6)
 
-- Only `RUN_ACTIVE` and `BOSS_INTRO` may request `PAUSED` (`02` §6 legal transitions); `Esc` during `LEVEL_UP` is inert (§7.4), during `RUN_RESULTS` is inert, and during `PAUSED` it is the **Resume** action.
+- Only `RUN_ACTIVE` and `BOSS_INTRO` may request `PAUSED` (`02` §6 legal transitions); `Esc` during `LEVEL_UP` skips the offer (§7.4) and cannot reach `PAUSED`, during `RUN_RESULTS` it is Camp (§10.2), and during `PAUSED` it is the **Resume** action.
 - The pause never advances the run timer (`R-1.15`), cooldowns (`R-5.17`), or the accumulator (`R-18.9`) — the UI simply stops driving the loop; the frozen projection behind the menu shows the paused values.
 - `Services` that are not gameplay (settings persistence, audio) remain live while paused, which is why Settings works inside the pause (§11).
 
@@ -805,7 +804,7 @@ The rulebook fixes the *ultimate* default key (`R-5.15`: `R`) and lock-on (`R-4.
 | Start screen: the two account entries | **unbound** | **none** — disabled controls are not focusable and are not in the tab order, so no key reaches them | §2.4, §2.5.1 |
 | Level-up card 1/2/3 | `1` `2` `3` | **React UI** | §7.4 |
 | Level-up focus | `Tab` `Shift+Tab` `←` `→` | **React UI** | §7.4 |
-| Level-up reroll / banish / skip | `R` / `B` / `S` | **React UI** (only while `LEVEL_UP`) | §7.4 |
+| Level-up reroll / banish / skip | `R` / `B` / `Esc` | **React UI** (only while `LEVEL_UP`) | §7.4 |
 
 The `InputFrame` button bits are fixed by `02` §3.5 — `JUMP=1`, `DASH=2`, `ULTIMATE=4`, `LOCK_ON=8`, `INTERACT=16`. `INTERACT` is declared in the contract but no MVP action consumes it; it is therefore **not bound to any key and not shown in the key list** (§2.4).
 
@@ -894,14 +893,14 @@ Per init brief §3.3, gamepad support is **optional and post-desktop**; this doc
 A held key produces a stream of `keydown` events with `event.repeat === true` (the OS auto-repeat rate is the user's setting; the browser exposes no reliable interval). The two consumers of §10.1 are affected **differently**, and only one of them was already safe:
 
 - **Gameplay keys are already safe, by construction, and nothing is added here.** The `InputFrame` of `R-14.6` (`02` §3.5) carries a `pressed` bitfield that is a **rising edge** — a press is consumed by exactly one tick (`R-18.2`) and is never applied twice. An auto-repeated `keydown` therefore cannot produce a second `JUMP`, `DASH`, `ULTIMATE` or `LOCK_ON` edge. **The sim is not modified for key repeat, and no repeat filter is inserted into `services/input`'s sampling path** — the edge semantics the rulebook already owns are the whole defence.
-- **UI hotkeys had no such mechanism, and that is the gap this section closes.** Pause (`Esc`), reroll (`R`), banish (`B`) and skip (`S`) are React `onKeyDown` handlers (§10.2); a raw `onKeyDown` fires on every auto-repeat, so holding `Esc` would toggle pause/resume at the repeat rate, and holding `S` would fire `bridge.skipLevelUp()` repeatedly.
+- **UI hotkeys had no such mechanism, and that is the gap this section closes.** Pause (`Esc`), reroll (`R`) and banish (`B`) are React `onKeyDown` handlers (§10.2); a raw `onKeyDown` fires on every auto-repeat, so holding `Esc` would toggle pause/resume at the repeat rate.
 
 **The policy — rising edge only:**
 
 1. **Every UI key handler ignores `event.repeat`.** A handler whose action is triggered by a key press **returns immediately when `event.repeat === true`**, before any action is taken. Holding a key therefore performs its action **exactly once**, until the key is released and pressed again.
 2. **The same applies to the browser's own repeat-free `keydown` aliases:** there is no exception for `Enter` (menu confirm, §10.2), for the level-up digit keys `1`/`2`/`3` (§7.4), or for `Space`-as-confirm on the level-up overlay (§7.4) — a held `Enter` selects one entry, not a burst. `Tab`/`Shift+Tab` focus movement (§7.4) is likewise one step per press: focus must not race through a card row at the auto-repeat rate.
 3. **`keyup` is not used as the trigger for anything.** Nothing in the UI acts on key release, so there is no release-path repeat hazard and no state to reconcile if a `keyup` is lost while the window loses focus.
-4. **A key held across a phase change does not re-fire.** Because the action fires once per physical press and `pressed` bits are cleared on every state entry (`R-18.2`), holding `Esc` while `LEVEL_UP` opens does not toggle pause behind the overlay: `Esc` is inert there by §7.4's rule and is not a second consumer's handler.
+4. **A key held across a phase change does not re-fire.** Because the action fires once per physical press and `pressed` bits are cleared on every state entry (`R-18.2`), holding `Esc` while `LEVEL_UP` opens does not toggle pause behind the overlay: pause is the pointer-lock exit there (§10.3), not a key handler, and the overlay's own `Esc` → skip binding fires once (§7.4).
 5. **The rule is uniform rather than per-key.** A single **shared guard in the UI's key-dispatch layer** — one helper that all UI `onKeyDown` handlers route through, which drops `event.repeat` events before dispatch — is what §10.7's "UI owns the keyboard" means in practice. Stating it once at the dispatch layer, rather than as a per-handler convention, is what makes it auditable: a new UI hotkey added later cannot forget it, because it never sees a repeat event.
 
 **Which layer enforces it — and why it is not `services/input`.** §10.1's ownership rule decides this: **UI keys are owned by the React UI**, so the repeat filter belongs to the **UI key-dispatch layer**, not to `services/input`. `services/input` samples gameplay keys only, and its protection is already the `pressed` edge (`R-14.6`, `R-18.2`); pushing a repeat filter into `services/input` would place UI policy in a layer that does not own the UI's keys and would imply — falsely — that the `InputFrame` edge needed help it does not need. Each consumer guards its own path, and neither reaches into the other (§10.1).
@@ -914,7 +913,7 @@ A held key produces a stream of `keydown` events with `event.repeat === true` (t
 | `LEVEL_UP` | React UI (§7.4) | reroll; `services/input` has **stopped sampling gameplay keys** (§10.1) and the `pressed` bit was cleared on state entry (`R-18.2`) |
 | `PAUSED` / `RUN_RESULTS` | React UI / none | §10.2 binds nothing to `R` there; it is an unbound key (§10.8) |
 
-So the overload is resolved by **ownership, not by the repeat policy**, and the repeat policy is what keeps the reroll from firing N times while `R` is held. **No conflict is claimed where none exists, and no arbitration rule is added** — inventing one would imply a race the phase gate already precludes. `B` and `S` are single-purpose (`B` banish, `S` skip, both §7.4, both `LEVEL_UP`-only) and are covered by the same rising-edge rule.
+So the overload is resolved by **ownership, not by the repeat policy**, and the repeat policy is what keeps the reroll from firing N times while `R` is held. **No conflict is claimed where none exists, and no arbitration rule is added** — inventing one would imply a race the phase gate already precludes. The same holds for the other two level-up hotkeys: `B` is single-purpose (banish, §7.4, `LEVEL_UP`-only), and `LEVEL_UP` routes `Esc` to **skip** instead of to pause — in that phase nothing holds the pointer lock (§10.3) and `services/input` is not sampling (§10.1), so pause has no handler to collide with. Both are covered by the same rising-edge rule.
 
 ### 10.7 `Tab`, focus, and pointer lock
 
@@ -1000,12 +999,12 @@ Two binding constraints follow, and they are what keep the finding true rather t
 | Lock-on / cycle | `Q` | `InputFrame` `LOCK_ON` (`R-4.4`) | gameplay | yes | `pressed` edge | yes, matched binding only |
 | Pause / resume | `Esc` (alias `P`) | **React UI** (`R-14.9`) | system → UI | **`Esc`: NO on the pointer-lock path** — the unlock gesture cannot be pre-empted; **yes** for the same key as an ordinary UI key once no lock is held | UI rising-edge rule (§10.6) | **the pointer-lock path is never `preventDefault()`ed** — the app reads the guaranteed lock-exit event (§10.3); the ordinary UI binding is prevented only in its matched phase; otherwise unbound |
 | Menu confirm | `Enter` / click | **React UI** | system → UI | yes | UI rising-edge rule (§10.6) | only by the focused control's own activation (§10.9) |
-| Menu back / cancel | `Esc` | **React UI** | system → UI | yes, as an ordinary UI key (no pointer-lock path is involved on a hub/menu screen) | UI rising-edge rule | yes where a menu consumes it; **inert in `LEVEL_UP`** (§7.4) |
+| Menu back / cancel | `Esc` | **React UI** | system → UI | yes, as an ordinary UI key (no pointer-lock path is involved on a hub/menu screen) | UI rising-edge rule | yes where a menu consumes it; in `LEVEL_UP` the overlay consumes it as skip (§7.4) |
 | Start screen: Play | `Enter` / click | **React UI** (`Start` only) | system → UI | yes | UI rising-edge rule; one press, one activation (§10.9) | no — it is the button's own activation, not a bound chord |
 | Start screen: the two account entries | **unbound** | **none** | neither — not focusable (§2.4) | n/a | n/a | **no** — nothing to match |
 | Level-up card 1/2/3 | `1` `2` `3` | **React UI** (`LEVEL_UP` only) | UI hotkey | yes | UI rising-edge rule (§10.6) | yes, matched binding only |
 | Level-up focus | `Tab` `Shift+Tab` `←` `→` | **React UI** (`LEVEL_UP` only) | UI hotkey | yes | UI rising-edge rule; one step per press | **yes, and only in `LEVEL_UP`** (§10.7) |
-| Level-up reroll / banish / skip | `R` / `B` / `S` | **React UI** (`LEVEL_UP` only) | UI hotkey | yes | UI rising-edge rule (§10.6) | yes, matched binding only |
+| Level-up reroll / banish / skip | `R` / `B` / `Esc` | **React UI** (`LEVEL_UP` only) | UI hotkey | yes | UI rising-edge rule (§10.6) | yes, matched binding only |
 
 **Keys that are in the browser's hands, and are therefore *never* bound, prevented or listed as game controls** — the §10.5 class, restated here so the inventory is complete and so no implementer adds one as a "convenience" binding:
 
@@ -1192,7 +1191,7 @@ In-scope rule IDs, the section of this document that implements them, and the mo
 | `R-9.6` | level cap ("MAX") | §6.2 H2 | `ui/hud` |
 | `R-9.8` | level-up FSM / `CHOICE_COUNT` | §7.1 | `ui/overlays` |
 | `R-9.9` | candidate ordering (stable `drawnIndex`) | §7.1 | `ui/overlays` |
-| `R-9.10` | reroll/banish/skip budgets; the `R`/`B`/`S` hotkeys are rising-edge only (§10.6) | §7.3, §10.6 | `ui/overlays` |
+| `R-9.10` | reroll/banish/skip budgets; the `R`/`B`/`Esc` hotkeys are rising-edge only (§10.6) | §7.3, §10.6 | `ui/overlays` |
 | `R-9.11` | fallback ladder (always a legal offer) | §7.5 | (sim-owned; UI renders) |
 | `R-10.1` | upgrade category tags | §7.1 | `ui/overlays` |
 | `R-10.2` | rarity presentation | §7.2, §12.1 | `ui/overlays` |
