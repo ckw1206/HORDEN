@@ -55,9 +55,12 @@ import { makeSim, type SimHarness } from "../harness/make-sim";
  * **Measured, with headroom.** Region 1's wave clock alone needs
  * `WAVES_PER_WAVE_REGION × WAVE_DURATION_TICKS + WAVES_PER_WAVE_REGION ×
  * INTER_WAVE_PAUSE_TICKS` = `5 × 1800 + 5 × 180` = **9900** ticks to reach
- * `REGION_COMPLETE`, and the measured `PORTAL_SPAWNED` transition lands on tick
- * **9901** (both confirmed by driving — the failure message below prints the
- * measurement). The budget is set well past that so the fixture cannot fail
+ * `REGION_COMPLETE`. On a drive that survives the region, the measured
+ * `PORTAL_SPAWNED` transition lands on tick **9952** — the `[portal-probe]`
+ * line in `tests/unit/movement/portal-charge.test.ts` prints it on every run,
+ * at the same run seed this fixture drives. This fixture's zero-input tape
+ * dies long before the portal spawns, so the assertions here pin only that
+ * death. The budget is set well past the wave clock so the fixture cannot fail
  * merely because it underdrove a run that would have progressed: if a blocker
  * were fixed, the run would need region 1 *and* region 2 *and* the region 3 gate
  * to terminate, which is far more than the budget allows only in the sense that

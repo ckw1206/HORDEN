@@ -4,14 +4,11 @@
  *
  * ## Why this file exists
  *
- * Every terminal fixture in `tests/headless/**` drove an **open-loop constant
- * vector** tape: `frame()` returned `move: { x: 0, y: 0 }` for every `seq`, so
- * the player never left the origin. Measured at `a6dc76b`:
- *
- * ```
- * $ pnpm exec vitest run tests/headless/classic-run.test.ts
- * [classic-run] after 9901 ticks: ... portalChargeTicks=0 ...
- * ```
+ * A run driven by an **open-loop constant-vector** tape — `frame()` returning
+ * the same `move` for every `seq` — cannot park the player where a rule needs
+ * him: a zero vector leaves him at the origin, and a fixed non-zero vector
+ * runs past every target. A fixture that drives only such a tape leaves
+ * `portalChargeTicks` at `0`, whichever vector it picks.
  *
  * `R-1.9` requires the player to stand **within `PORTAL_ACTIVATION_RADIUS_M =
  * 3.0` m of the portal's centre for `PORTAL_CHARGE_TICKS_REQUIRED = 90`

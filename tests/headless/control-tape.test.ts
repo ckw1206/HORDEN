@@ -31,10 +31,12 @@
  * | H1 "the sim cannot move the player" | charge stays `0` | charge stays `0` |
  * | H2 "the tape never enters the radius" | charge stays `0` | charge **advances** |
  *
- * Both halves are asserted below, on the **same seed and the same fixture**, so
- * the only varied axis is the tape. A single run's `portalChargeTicks = 0` is
- * consistent with both hypotheses and is therefore not evidence for either
- * (`AGENTS.md` §6).
+ * Both halves are asserted below, on the **same seed and the same fixture**.
+ * The seeking half kites the wave with PlayBot until the portal is live, and
+ * from that handoff the seeking tape is the only axis that controls parking
+ * and the charge; the zero half asserts nothing happens when no drive acts.
+ * A single run's `portalChargeTicks = 0` is consistent with both hypotheses
+ * and is therefore not evidence for either (`AGENTS.md` §6).
  *
  * **The expected value is chosen so it cannot coincide with the buggy value.**
  * The zero tape's expected `portalChargeTicks` is exactly `0`; the seeking
@@ -60,7 +62,7 @@ import { createFixtureSpec } from "../harness/content-fixture";
 import { makeSim, type SimHarness } from "../harness/make-sim";
 import { PlayBot } from "../harness/play-bot";
 
-/** The run seed both halves drive, so the tape is the only varied axis. */
+/** The run seed both halves drive — same seed and fixture; once the portal is live, the seeking tape is the only axis for the parking and the charge. */
 const RUN_SEED = 0xc1a5_51c0;
 
 /**

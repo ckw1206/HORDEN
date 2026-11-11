@@ -243,7 +243,7 @@ async function skipOverlay(page: Page): Promise<void> {
 
 /**
  * Answer any open choice overlay the way this gate plays the run: pick the first card of a
- * level-up offer (`R-9.10`) and Skip a round-end offer (`R-19.10`); with a tally, record the
+ * level-up offer (`R-9.8`) and Skip a round-end offer (`R-19.10`); with a tally, record the
  * answer. A level-up offer is never skipped on the save run's way somewhere else: the level
  * threshold can cross while the pause menu or the settings screen is being reached, and the
  * gate proves that offer was picked, so the surface that meets it must pick it too.
@@ -277,7 +277,7 @@ const OFFER_SETTLE_MS = 300;
 /**
  * Run away from the demons, kiting, until the HUD level has risen past where the drive
  * started and no choice offer is left open: every level-up offer is answered by picking a
- * card (`R-9.10`) and every round-end offer by Skip (`R-19.10`), counted into `tally` as the
+ * card (`R-9.8`) and every round-end offer by Skip (`R-19.10`), counted into `tally` as the
  * bot clicks them.
  */
 async function playUntilLevel(
@@ -580,7 +580,7 @@ test.describe("[P2] menus, kinematics, saving and bosses on the production build
     await expect.poll(async () => (await playerMatrix(page)) !== null).toBe(true);
     const axes = await calibrateAxes(page, read(page));
     // Every choice overlay answered in this run is counted, whichever surface clicks it: a
-    // pick applies an upgrade (`R-9.10`), a skip banks skip Essence (`R-9.10`, `R-19.10`),
+    // pick applies an upgrade (`R-9.8`), a skip banks skip Essence (`R-9.10`, `R-19.10`),
     // and only skips appear in the results-screen ledger (`R-15.4`), reconciled against these
     // figures below. The bot's own drive is counted apart from the surfaces this spec drives
     // between drives, so the drive's pick cannot be credited to another clicker.
@@ -620,7 +620,7 @@ test.describe("[P2] menus, kinematics, saving and bosses on the production build
 
     // Earn Essence: play one level past where the drive starts (`R-9.8`) — a threshold may
     // already have crossed and been answered on the way here — with every level-up offer
-    // answered by picking a card (`R-9.10`) and every round-end offer by Skip (`R-19.10`).
+    // answered by picking a card (`R-9.8`) and every round-end offer by Skip (`R-19.10`).
     const driveGoal = (await hudLevel(page)) + 1;
     await playUntilLevel(page, axes, driveGoal, `reaching level ${driveGoal}`, drive);
     // The goal crossed after the drive began, so the drive itself met that offer: its own

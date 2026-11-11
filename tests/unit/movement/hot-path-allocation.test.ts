@@ -16,7 +16,7 @@
  *
  * **The drive.** The run first kites the wave under the scripted
  * `tests/harness/play-bot` — a player that camps the anchor from tick 1 dies to
- * the wave long before the portal's 9901-tick spawn (`R-1.6`) — and once the
+ * the wave long before the portal's 9952-tick spawn (`R-1.6`) — and once the
  * portal is live it steers straight onto the anchor and stands there, so
  * `R-1.9`'s charge accrues and every captured tick lands the record on
  * `{25, -25}`. Easy (`R-11.5`): the subject is the record's identity, and the

@@ -54,9 +54,9 @@ import { makeSim, type SimHarness } from "../harness/make-sim";
  * **Chosen to be a live, mid-run tick, not a boundary.** `500` is inside region
  * 1's first wave (`WAVE_DURATION_TICKS === 1800`), so the hash covers a running
  * wave clock, a live progression row and a fully-folded store block rather than a
- * tick-0 skeleton. It is also far below the tick at which the Classic machine
- * stalls (`9901` — measured in `classic-run.test.ts`), so this file is measuring
- * hash stability and **not** accidentally depending on the stall.
+ * tick-0 skeleton. It is also far below the tick at which region 1's portal
+ * spawns (`9952`, measured), so this file is measuring hash stability and
+ * **not** accidentally depending on the portal charge path.
  */
 const COMPARE_TICKS = 500;
 
