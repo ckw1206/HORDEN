@@ -1,0 +1,64 @@
+# Throwaway recording bench for the golden tape. The state-hash fold is pinned to
+# Linux x64 (R-16.6), so the tape is recorded on the pinned CI engine: ubuntu-latest
+# with Node from .nvmrc, per the regenerate procedure documented in
+# tests/determinism/golden-tape.test.ts. The uploaded golden.bin is the
+# authoritative artifact of the recording.
+name: Tape record (x64)
+
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Record the golden tape (format lock, `14` §6)
+        env:
+          WRITE_GOLDEN: "1"
+        run: pnpm exec vitest run tests/determinism/golden-tape.test.ts --reporter=verbose
+      - name: Replay gate passes against the freshly recorded tape (R-16.5)
+        run: pnpm exec vitest run tests/determinism/replay.test.ts --reporter=verbose
+      - name: Print the recorded header.expectedHash
+        # Reads header.expectedHash out of the tape with the layouts
+        # tests/determinism/replay-harness (config prologue) and
+        # tests/harness/tape (little-endian header) define; the magic, format
+        # version, run seed and content version are checked, so a layout change
+        # makes this step fail instead of print a wrong number.
+        run: |
+          node -e '
+          const b = require("node:fs").readFileSync("tests/fixtures/replays/golden.bin");
+          let p = 0;
+          const u8 = () => b[p++];
+          const u16 = () => { const v = b.readUInt16LE(p); p += 2; return v; };
+          const u32 = () => { const v = b.readUInt32LE(p); p += 4; return v; };
+          u8(); u8();
+          const creatureLen = u8();
+          p += creatureLen;
+          u8();
+          if (u32() !== 0x48524454) throw new Error("bad tape magic");
+          if (u16() !== 1) throw new Error("bad tape format version");
+          const runSeed = u32();
+          const vl = u16();
+          const contentVersion = b.subarray(p, p + vl).toString("utf8"); p += vl;
+          const expectedHash = BigInt(u32()) | (BigInt(u32()) << 32n);
+          if (runSeed !== 0x5eed0001) throw new Error("unexpected runSeed " + runSeed);
+          if (contentVersion !== "fixture-v0") {
+            throw new Error("unexpected contentVersion " + contentVersion);
+          }
+          console.log("header.expectedHash =", expectedHash.toString());
+          '
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: golden-x64
+          path: tests/fixtures/replays/golden.bin
+          if-no-files-found: error
