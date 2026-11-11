@@ -592,7 +592,9 @@ _Note (2026-11-07): the modifier an elite carries is drawn from `STREAM_SIM` whe
 | player level | `1 + 0.02 × (playerLevel - 1)` | — |
 | setting | `1.0` Normal; `0.8` Easy; `1.25` Hard | `DIFFICULTY_SETTING_MULT_EASY`, `DIFFICULTY_SETTING_MULT_NORMAL`, `DIFFICULTY_SETTING_MULT_HARD` |
 
-`t` is `runTimeS` (R-1.15). `D` is clamped to `[DIFFICULTY_MIN = 0.8, DIFFICULTY_MAX = 12.0]`.
+`t` is `runTimeS` (R-1.15). `D` is clamped to `[DIFFICULTY_MIN = 0.8, DIFFICULTY_MAX = 6.0]`.
+
+_Note (2026-11-11, decided by coordinator under owner delegation, D-448): `DIFFICULTY_MAX` 12.0 → 6.0. Measured on all three settings with `tools/balance-probe.mjs` and the whole-run Classic gate matrix (DECISIONS D-448): the difficulty scalar now plateaus at 6.0, so a late encounter reads at most `D = 6.0` through R-11.6 and R-12.11, and a bot-driven Classic run reaches a legal victory. The ramp factors still lift `D` to the cap; the ramp itself is unchanged. R-18.19's late-Survival plateau follows the same value (survival gates re-run green)._
 
 **R-11.6 — Stat scaling.** Enemy maxHealth scales with `D` as `maxHealth × (1 + 0.6 × (D - 1))`; enemy damage scales as `damage × (1 + 0.35 × (D - 1))`; move speed scales as `moveSpeed × (1 + 0.05 × (D - 1))` capped at `ENEMY_SPEED_CAP_MPS = 9.0`. Attack intervals do not scale below `ENEMY_ATTACK_INTERVAL_FLOOR_S = 0.35`.
 
@@ -721,9 +723,11 @@ The telegraph indicator appears at windup start and must be visible for the **en
 
 **R-12.10 — Boss CC immunity and damage caps.** The boss is immune to Freeze and Slow in all phases; Shock and Vulnerability apply but their damage-taken bonus is halved (`BOSS_DEBUFF_MULT = 0.5`). A boss may declare `damageCapPerHit` (default `BOSS_DAMAGE_CAP_PER_HIT = 0` = uncapped). When non-zero, any single instance is clamped to that value before step 6 — this is sub-stage `5c` of `R-6.13`, which fixes its position as after the floor and before the incoming amplifier; capped instances still apply status. Bosses are immune to knockback and to Stun.
 
-**R-12.11 — Boss scaling.** Boss `maxHealth` and `damage` are multiplied by the appropriate scalar: in Classic, region scaling uses R-11.6's `D` at encounter start; in Survival, `D(t)` at spawn. `BOSS_HEALTH_SCALE_COEF = 0.5` applies to `(D-1)` for boss health only (bosses scale more slowly than trash).
+**R-12.11 — Boss scaling.** Boss `maxHealth` and `damage` are multiplied by the appropriate scalar: in Classic, region scaling uses R-11.6's `D` at encounter start; in Survival, `D(t)` at spawn. `BOSS_HEALTH_SCALE_COEF = 0.15` applies to `(D-1)` for boss health only (bosses scale more slowly than trash).
 **Amendment (`DECISIONS.md` D-93).** (1) *Cross-reference correction:* the `D` in this rule is R-11.5's difficulty scalar. R-11.6 is the stat-scaling formula that consumes `D`; where the rule says "R-11.6's `D`", read "R-11.5's `D`". (2) *Boss damage:* boss `damage` is multiplied by `1 + BOSS_DAMAGE_SCALE_COEF × (D − 1)`, in place of the bare factor `D`. Boss `maxHealth` is unchanged (`BOSS_HEALTH_SCALE_COEF` above). `D` is still read at encounter start in Classic and at spawn in Survival, and clamped by R-11.5. At `D = 1` the damage factor is 1. A coefficient of 1.0 would reproduce the earlier bare-`D` multiplier. The slope is R-11.6's enemy-damage slope, so a boss's hits scale like every other enemy's.
 _Why: with the bare factor, a boss's hit grew by the whole of `D` (up to R-11.5's ceiling) while its health grew at half that slope, and the review suspected the compound result was unplayable. The gates measure `D` at each boss (`15` §12, P2)._
+
+_Note (2026-11-11, decided by coordinator under owner delegation, D-448): `BOSS_HEALTH_SCALE_COEF` 0.5 → 0.15. Measured on all three settings with `tools/balance-probe.mjs` and the whole-run Classic gate matrix (DECISIONS D-448): at the old coefficient no legal bot-driven Classic win existed any more, because enemy live-tracking pursuit (D-435 era) lengthens boss fights and health then compounded faster than a survivor's damage output. A boss's health still scales more slowly than trash's (0.15 against R-11.6's 0.6), as the rule requires. The damage slope of the D-93 amendment is unchanged, and its equality wording ("scale like every other enemy's") holds._
 
 **R-12.12 — Summon budget.** A boss may summon adds up to `BOSS_SUMMON_CAP = 12` living adds; summons are capped by the global enemy cap (R-11.14). Summoned adds award normal XP/Essence.
 
@@ -1089,7 +1093,7 @@ Every named constant introduced above. Value, unit, owning rule.
 | `DIFFICULTY_SETTING_MULT_NORMAL` | 1.0 | × | R-11.5 |
 | `DIFFICULTY_SETTING_MULT_HARD` | 1.25 | × | R-11.5 |
 | `DIFFICULTY_MIN` | 0.8 | × | R-11.5 |
-| `DIFFICULTY_MAX` | 12.0 | × | R-11.5 |
+| `DIFFICULTY_MAX` | 6.0 | × | R-11.5 |
 | `ENEMY_SPEED_CAP_MPS` | 9.0 | m/s | R-11.6 |
 | `ENEMY_ATTACK_INTERVAL_FLOOR_S` | 0.35 | s | R-11.6 |
 | `ENEMY_DETECT_RADIUS_M` | 30.0 | m | R-11.7 |
@@ -1141,7 +1145,7 @@ Every named constant introduced above. Value, unit, owning rule.
 | `BOSS_INTRO_S` | 3.0 | s | R-12.9 |
 | `BOSS_DEBUFF_MULT` | 0.5 | × | R-12.10 |
 | `BOSS_DAMAGE_CAP_PER_HIT` | 0 | damage | R-12.10 |
-| `BOSS_HEALTH_SCALE_COEF` | 0.5 | — | R-12.11 |
+| `BOSS_HEALTH_SCALE_COEF` | 0.15 | — | R-12.11 |
 | `BOSS_SUMMON_CAP` | 12 | count | R-12.12 |
 | `PORTAL_MIN_ENEMY_CLEAR_M` | 10.0 | m | R-13.4 |
 | `BOSS_TRIGGER_RADIUS_M` | 25.0 | m | R-13.6 |
@@ -1236,7 +1240,7 @@ Every named constant introduced above. Value, unit, owning rule.
 
 **R-18.18 — Zero-length move vector.** A zero move vector never produces NaN: normalization guards against magnitude < `EPS_NORM = 1e-6` by returning zero.
 
-**R-18.19 — Difficulty clamp under long Survival runs.** `D` is clamped at `DIFFICULTY_MAX = 12.0` (R-11.5), so a very long Survival run plateaus rather than diverging numerically.
+**R-18.19 — Difficulty clamp under long Survival runs.** `D` is clamped at `DIFFICULTY_MAX = 6.0` (R-11.5), so a very long Survival run plateaus rather than diverging numerically.
 
 **R-18.20 — Reroll with an empty pool.** If a reroll is used when no eligible upgrade remains (all maxed), the reroll is refunded and the screen falls back to R-9.11.
 

@@ -4,11 +4,11 @@
  *
  * **`R-12.11`, verbatim.** *"Boss `maxHealth` and `damage` are multiplied by the
  * appropriate scalar: in Classic, region scaling uses `R-11.6`'s `D` at encounter
- * start; in Survival, `D(t)` at spawn. `BOSS_HEALTH_SCALE_COEF = 0.5` applies to
+ * start; in Survival, `D(t)` at spawn. `BOSS_HEALTH_SCALE_COEF = 0.15` applies to
  * `(D-1)` for boss health only (bosses scale more slowly than trash)."*
  *
  * **What that means arithmetically.** Trash scales linearly in `D`; a boss's
- * health scales in `D` only half as fast, so the multiplier is
+ * health scales in `D` far more slowly, so the multiplier is
  * `1 + BOSS_HEALTH_SCALE_COEF × (D - 1)`, and damage takes its own coefficient
  * (`BOSS_DAMAGE_SCALE_COEF`, `DECISIONS.md` D-93). `06` §8.2 restates the intent: *"bosses scale more slowly than trash"*.
  *

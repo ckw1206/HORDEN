@@ -43,7 +43,7 @@ export const DIFFICULTY_MIN = 0.8;
  * `R-11.5`/`R-18.19` — the upper clamp on `D`. This is what makes a very long
  * Survival run plateau rather than diverge numerically.
  */
-export const DIFFICULTY_MAX = 12.0;
+export const DIFFICULTY_MAX = 6.0;
 
 /**
  * The `R-11.5` difficulty settings, in the rulebook's table order (Easy, Normal,

@@ -17,7 +17,7 @@ import { describe, expect, it } from "vitest";
 import { createRunSim, loadRunContent } from "@/app/run/create-run-sim";
 import { priceOf } from "@/services/save";
 import { stepSimulation } from "@/sim";
-import type { RunResult } from "@/sim/progression";
+import { ESSENCE_SOURCES, essenceFor, type EssenceSource, type RunResult } from "@/sim/progression";
 import { endRunManually } from "@/sim/systems/run-termination-system";
 import { PlayBot, driveRun } from "../harness/play-bot";
 
@@ -73,6 +73,8 @@ interface Sample {
   readonly score: number;
   /** Essence banked before the manual end was requested, when the run was abandoned. */
   readonly bankedBeforeAbandon: number | null;
+  /** The per-source ledger at that same instant, for attributing what settled after it. */
+  readonly bankedLedger: Readonly<Record<EssenceSource, number>> | null;
 }
 
 function bySourceTotal(s: RunResult["essenceBySource"]): number {
@@ -112,9 +114,21 @@ function runOne(scenario: Scenario, seed: number): Sample {
       (scenario === "classic-early-bot" && w.tick >= EARLY_STOP_TICKS),
   });
   let bankedBeforeAbandon: number | null = null;
+  let bankedLedger: Record<EssenceSource, number> | null = null;
   let endedBy: Sample["endedBy"] = "death";
   if (!out.ended) {
     bankedBeforeAbandon = w.progression.essenceEarned;
+    bankedLedger = {
+      kill: essenceFor(w.progression, "kill"),
+      elite: essenceFor(w.progression, "elite"),
+      boss: essenceFor(w.progression, "boss"),
+      regionClear: essenceFor(w.progression, "regionClear"),
+      skip: essenceFor(w.progression, "skip"),
+      xpCap: essenceFor(w.progression, "xpCap"),
+      runComplete: essenceFor(w.progression, "runComplete"),
+      survivalScore: essenceFor(w.progression, "survivalScore"),
+      roundEvent: essenceFor(w.progression, "roundEvent"),
+    };
     endRunManually(sim.terminationScratch);
     for (let i = 0; i < ABANDON_SETTLE_TICKS && !sim.terminationScratch.ended; i += 1) {
       stepSimulation(sim, 1, bot.frame(w.tick));
@@ -136,6 +150,7 @@ function runOne(scenario: Scenario, seed: number): Sample {
     regionsCleared: result!.regionsCleared,
     score: result!.score,
     bankedBeforeAbandon,
+    bankedLedger,
   };
 }
 
@@ -222,9 +237,31 @@ describe("P3 economy pacing (bot, Normal)", { timeout: 3_600_000 }, () => {
       if (s.scenario.startsWith("classic")) {
         expect(s.essence, `${s.scenario}#${s.seed}`).toBe(s.bankedBeforeAbandon);
       } else {
-        // Survival adds exactly the scoreboard Essence (R-15.6) at the end.
+        // Survival banks the scoreboard Essence at run end only (R-15.6), so it is
+        // empty at the stop request; its value at settle is asserted equal to
+        // `floor(score / 100)` in the R-15.12/R-15.6 test over these same samples.
+        expect(s.bankedLedger!.survivalScore, `${s.scenario}#${s.seed}`).toBe(0);
+        // R-15.10: the bank never shrinks. From the stop request until the manual
+        // end latches the run keeps simulating, and what combat banks in that tail
+        // stays banked ("kills already banked stay").
+        const after = (src: EssenceSource) => s.bySource[src] - s.bankedLedger![src];
+        for (const src of ESSENCE_SOURCES) {
+          expect(
+            after(src),
+            `${s.scenario}#${s.seed}: ${src} Essence after the stop request`,
+          ).toBeGreaterThanOrEqual(0);
+        }
+        // Everything earned since the stop request is the scoreboard settlement
+        // plus in-run combat banks — nothing may appear in the region-clear or
+        // completion slots (R-15.12, R-15.10).
         expect(s.essence - s.bankedBeforeAbandon!, `${s.scenario}#${s.seed}`).toBe(
-          s.bySource.survivalScore,
+          s.bySource.survivalScore +
+            after("kill") +
+            after("elite") +
+            after("boss") +
+            after("skip") +
+            after("xpCap") +
+            after("roundEvent"),
         );
       }
     }
