@@ -18,12 +18,17 @@
  *
  * **What the probe measures**, printed by the test itself: the portal spawns at
  * tick 9952, the bot walks onto the anchor, the first charge tick lands at
- * **10350** 2.91 m from it — inside `R-1.9`'s 3.0 m radius, the charge reaches
- * its 90-tick requirement, and the run **advances to region 2** at 10439 —
- * `regionClearAwards = 1`, `regionIndex = 2`, `stage.state = GATE_ENCOUNTER`.
- * That last fact is the one that matters: it is the state transition a missing
- * position writer would make unreachable, and no amount of unit-level position
- * testing would have shown it.
+ * **10350** at `{27.79, 0.00, -24.17}` — 2.91 m from the anchor, inside
+ * `R-1.9`'s 3.0 m radius (the below-3.0 distance the test asserts) — and the
+ * run **advances to region 2** at 10439 with `regionClearAwards = 1`,
+ * `regionIndex = 2`, `stageState = REGION_ENTER`: the state read at the loop's
+ * break point, the first tick on which the advance is observed. The printed
+ * charge peak is `maxChargeTicks = 89` — the last value sampled before the
+ * activation tick, which consumes the portal and loads the next region inside
+ * one step, and the region load clears the counter, so the 90th tick itself is
+ * never sampled. The advance is the fact that matters: it is `R-1.10`'s award,
+ * the consequence a missing position writer would make unreachable, and no
+ * amount of unit-level position testing would have shown it.
  *
  * The run plays on **Easy** (`R-11.5`): the probe's subject is `R-1.9`'s charge
  * loop, and a camping run dies to the wave long before the portal's 9952-tick

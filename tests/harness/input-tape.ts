@@ -62,12 +62,12 @@
  * transcendental ban is a *sim* rule and does not bind this module (that is why
  * the integer `**` raises no rulebook question here). It holds the sim's
  * discipline voluntarily anyway, because this tape steers the fixtures whose
- * replays the determinism gate hashes. The earlier wording — *"the arithmetic is
- * `+ - * /` only"* and *"one `Math.sqrt` for the arrival test"* — was inaccurate
- * about its own file in both directions, and is corrected rather than kept,
- * because a claim that invites a reader to look for a call that does not exist
- * (or to not look for one that does) is the defect class this milestone keeps
- * finding.
+ * replays the determinism gate hashes. The contract this module keeps, stated
+ * plainly: a constant-vector open-loop tape can never park the player — a
+ * fixed non-zero vector runs him past every target, and the zero vector holds
+ * him at the origin — so it can never accrue `R-1.9`'s contiguous charge.
+ * This tape supplies the one instruction such tapes cannot express: steer
+ * toward the target, and zero the input inside the arrival radius.
  *
  * ## The four commands this module's behaviour is evidenced by
  *

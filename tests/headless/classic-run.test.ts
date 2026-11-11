@@ -236,8 +236,9 @@ describe("headless/Classic run reaches its terminal RunResult (15 §M5 exit gate
     // run**
     // (`R-1.11(b)`, after the 72-tick `R-7.8` lockout), and a zero-input run is
     // killed by contact long before it can charge a portal. Measured on this
-    // fixture: `EntityDied handle=<player>` at tick 4940, `RUN_RESULTS` at 5012
-    // (= 4940 + 72, so the lockout arithmetic holds), `outcome="lost"`.
+    // fixture: `EntityDied handle=<player>` at tick 2850, `RUN_RESULTS` at tick
+    // 2922 — the `[classic-run]` line above prints that terminal tick — and
+    // 2922 = 2850 + 72, so the lockout arithmetic holds. `outcome="lost"`.
     //
     // `R-1.11(a)`'s victory is therefore still NOT evidenced here, and this file
     // must not be read as saying it is: the zero tape never reaches a region-3
@@ -268,10 +269,11 @@ describe("headless/Classic run reaches its terminal RunResult (15 §M5 exit gate
         break;
       }
     }
-    // The run ends by player death: measured here that happens at tick 5012,
-    // which is *earlier* than region 1's 9900-tick wave clock, so `REGION_COMPLETE`
-    // is never observed on this tape and `sawRegionCompleteAt` stays 0. Asserting
-    // "greater than 0" would assert something the tree does not do.
+    // The run ends by player death: measured here, `RUN_RESULTS` lands at tick
+    // 2922 — the `terminatedAt=` this test prints — which is *earlier* than
+    // region 1's 9900-tick wave clock, so `REGION_COMPLETE` is never observed on
+    // this tape and `sawRegionCompleteAt` stays 0. Asserting "greater than 0"
+    // would assert something the tree does not do.
     //
     // What is worth pinning is that the driving was long enough to reach whatever
     // ends the run. So the assertion is: the run must be terminal **inside** the
@@ -285,8 +287,9 @@ describe("headless/Classic run reaches its terminal RunResult (15 §M5 exit gate
     ).toBe("RUN_RESULTS");
     // The two clocks that matter, side by side. Region 1's wave clock is 9900 ticks
     // (this file's own arithmetic at: 5 waves x 1800 + 5 pauses x 180); the
-    // measured death deadline is 5012. Death wins, which is the whole reason
-    // `REGION_COMPLETE` is not observable on this tape.
+    // measured death deadline is 2922 (`terminatedAt`, printed below). Death
+    // wins, which is the whole reason `REGION_COMPLETE` is not observable on
+    // this tape.
     expect(
       terminatedAt,
       "the run was never terminal inside the budget — this fixture would then be " +
