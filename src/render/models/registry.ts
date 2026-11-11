@@ -58,6 +58,9 @@ export interface LaneModel {
   readonly meshKind: MeshKindId;
   readonly recipe: ModelRecipe;
   readonly cls: LaneClass;
+  /** Whether the lane draws the boss outline (`09` §10.9): a boss's facing is owned
+   * by the boss aim path, so the derived movement heading must never drive it (`R-12.14`). */
+  readonly boss: boolean;
   /** Top of the model above its pivot, metres (rotations ignored). */
   readonly heightM: number;
   /** Lift above the entity's ground position: `0` for a feet-pivot model. */
@@ -124,6 +127,7 @@ function buildLaneModels(recipes: readonly ModelRecipe[]): readonly LaneModel[] 
       meshKind: lane,
       recipe,
       cls: LANE_CLASS[lane],
+      boss: recipe.outline === "boss",
       heightM: extent.max - (centred ? extent.min : 0),
       liftM: centred ? CENTRED_LIFT_M : 0,
       bodyTriangles,
