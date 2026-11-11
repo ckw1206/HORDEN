@@ -16,6 +16,8 @@ export const demonSurge: RoundEventDef = {
   id: "demon_surge",
   displayName: "Demon Surge",
   description: "More demons, double XP.",
+  nameZhHant: "惡魔浪潮",
+  descriptionZhHant: "更多惡魔，經驗值雙倍。",
   weight: EVENT_SURGE_WEIGHT,
   minRound: EVENT_SURGE_MIN_ROUND,
   modes: ["classic", "survival"],

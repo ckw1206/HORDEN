@@ -249,6 +249,8 @@ export interface BossDef {
   readonly id: BossDefId;
   /** The original-IP, player-visible name. */
   readonly displayName: string;
+  /** `zh-Hant-TW` display name; display-only, excluded from `contentVersion` canonicalisation (`11` §4 (11.4.9)). */
+  readonly nameZhHant?: string;
   /** The arena this encounter takes place in (`R-2.3`). */
   readonly arenaId: string;
   /** Base max HP before `R-12.11` scaling. */

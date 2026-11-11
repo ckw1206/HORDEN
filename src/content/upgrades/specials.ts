@@ -12,6 +12,8 @@ export const evoInfernoMaelstromUpgrade: UpgradeDef = {
   id: "up_evo_inferno_maelstrom" as UpgradeDef["id"],
   name: "Inferno Maelstrom",
   description: "Cinder Bolt becomes a raging storm.",
+  nameZhHant: "業火漩渦",
+  descriptionZhHant: "餘燼飛彈化為狂暴風暴。",
   iconId: "ico_inferno",
   category: "Special",
   rarity: "Legendary",

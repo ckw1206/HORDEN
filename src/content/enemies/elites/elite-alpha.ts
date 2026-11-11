@@ -37,6 +37,7 @@ import type { EliteDef } from "./types";
 export const eliteAlpha: EliteDef = {
   id: "elite_alpha" as EliteDef["id"],
   displayName: "Gloomlord",
+  nameZhHant: "幽暗領主",
   // A guaranteed elite-wave spawn names no drawn base, so it composes onto the
   // basic archetype (`06` §2.3's `pursue_melee` baseline).
   baseArchetypeId: "basic_crawler" as EliteDef["baseArchetypeId"],

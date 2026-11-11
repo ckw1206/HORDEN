@@ -62,8 +62,13 @@ import {
   type ScriptStep,
 } from "./replay-harness";
 
-/** The seed the rich tape is recorded under (a literal, not a random draw). */
-export const RICH_RUN_SEED = 0x0f0f_0f0f;
+/**
+ * The seed the rich tape is recorded under (a literal, not a random draw). Under this
+ * seed the hold leg keeps the run alive to its last tick while the director still
+ * pushes a live swarm onto the anchor, so every scripted state — XP, level-ups, the
+ * boss's phase thresholds, the late arc — lands inside the hashed window.
+ */
+export const RICH_RUN_SEED = 0x0f0f_2101;
 
 /** Ticks the rich replay steps. */
 export const RICH_TICKS = 3600;

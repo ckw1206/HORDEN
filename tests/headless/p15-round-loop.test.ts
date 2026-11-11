@@ -6,12 +6,19 @@
  *
  * The loop steps one tick at a time and publishes the projection after each, so a
  * round-end choice is observed while it is open, before the responder answers it.
+ *
+ * The drive is the scripted `tests/harness/play-bot`: it kites the pack, breaks
+ * contact when its health dips and re-engages when the regen has rebuilt it
+ * (`R-7.2`), which keeps the run alive across the wave fight. Measured on this
+ * seed: round 2 ends at 1983 and round 3 opens at 3993; a held straight frame
+ * reaches only round 2 — the daemons catch a player who does not kite (`R-11.7`).
  */
 
 import { describe, expect, it } from "vitest";
 import { makeSim } from "../harness/make-sim";
 import { createFixtureSpec } from "../harness/content-fixture";
 import { answerOpenLevelUp } from "../harness/level-up-responder";
+import { PlayBot } from "../harness/play-bot";
 import { createUiProjection, publishUiProjection } from "@/sim";
 import { enemyDefForArchetypeCode } from "@/sim/spawn";
 import type { InputFrame } from "@/core/input";
@@ -19,15 +26,6 @@ import type { InputFrame } from "@/core/input";
 const SEED = 0x15_a1_0001;
 const TARGET_ROUND = 3;
 const TICK_LIMIT = 12_000;
-
-const HELD: InputFrame = {
-  move: { x: 1, y: 0 },
-  aimYaw: 0,
-  aimPitch: 0,
-  buttons: 0,
-  pressed: 0,
-  seq: 0,
-};
 
 describe("P1.5 round loop — a seeded Classic run (R-19.1, R-19.2, R-19.9)", () => {
   it("reaches round 3, draws events, spawns several archetypes and offers a round choice", () => {
@@ -39,6 +37,7 @@ describe("P1.5 round loop — a seeded Classic run (R-19.1, R-19.2, R-19.9)", ()
       difficulty: "Normal",
     });
     const { sim } = h;
+    const bot = new PlayBot(sim, createFixtureSpec().build(), "normal");
     const hud = createUiProjection();
     const enemyStore = sim.world.stores.byName.get("Enemy") as {
       slots(): Iterable<number>;
@@ -52,7 +51,8 @@ describe("P1.5 round loop — a seeded Classic run (R-19.1, R-19.2, R-19.9)", ()
     let sawRoundChoice = false;
 
     for (let t = 0; t < TICK_LIMIT && sim.world.round.roundIndex < TARGET_ROUND; t += 1) {
-      h.step(1, { at: (seq: number): InputFrame => ({ ...HELD, seq }) });
+      h.step(1, { at: (seq: number): InputFrame => bot.frame(seq) });
+      bot.observe();
       for (const event of h.drainEvents()) {
         if (event.kind === "RoundEventStarted") {
           events.add((event as unknown as { eventId: string }).eventId);

@@ -181,12 +181,18 @@ function playerHandleOf(sim: Sim): EntityHandle | undefined {
 }
 
 /**
- * The XZ position of `handle`, read from the `Transform` row.
+ * The XZ position of `handle`.
  *
- * The authoritative position is the transform, which is what the AI steers
- * against and what the spatial hash holds; `world.progression.playerX/Z` is the
- * same value mirrored for the HUD and for orb magnetism. Reading the transform
- * keeps `R-11.9`'s gate and the movement system on one source.
+ * For the player the two sources are **not** interchangeable: `world.progression.playerX/Z`
+ * is the authoritative position and `PlayerMovementSystem` (`R-3.1`) is its only
+ * writer, while the player entity carries no `Transform` row (`sim/player` creates
+ * none). So the row is tried first only for a world that places the player as an
+ * ordinary positioned entity — the lab fixtures — and the `progression` fallback is
+ * what resolves the player in a real run. Reading them in that order keeps
+ * `R-11.9`'s gate on the same position the movement system steers against.
+ *
+ * Any other `handle` — an enemy — has a transform row and no progression mirror, so
+ * its row is the answer.
  */
 function positionOf(sim: Sim, handle: EntityHandle): { x: number; z: number } {
   const store = sim.world.stores.byName.get("Transform") as

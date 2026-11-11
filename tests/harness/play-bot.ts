@@ -10,13 +10,18 @@
  * produce identical frames (`AGENTS.md` §4).
  *
  * Behaviour, in priority order:
- *  1. A live portal: walk onto its anchor and hold (`R-1.9`).
- *  2. Region 3 before the boss trigger: walk away from the spawn point (`R-13.6`).
- *  3. Otherwise kite: flee demons inside {@link THREAT_RADIUS_M}, orbit a live boss at
+ *  1. A ground telegraph about to erupt: step out of its radius.
+ *  2. Low health: break contact — flee the whole pack and the boss (circling the
+ *     boss, never into a wall corner) until the run's regen (`R-7.2`) restores
+ *     the engage threshold. Contact fighting against a swarm trades health at a
+ *     rate the regen cannot match; disengagement empties the incoming side.
+ *  3. A live portal: walk onto its anchor and hold (`R-1.9`).
+ *  4. Region 3 before the boss trigger: walk away from the spawn point (`R-13.6`).
+ *  5. Otherwise kite: flee demons inside {@link THREAT_RADIUS_M}, orbit a live boss at
  *     {@link BOSS_RING_M}, collect XP orbs, else close on the nearest demon so the
  *     automatic fire reaches it.
- *  4. Dash (away from the threat) when swarmed, fire the ultimate when the swarm is
- *     dense or a boss is up, hop when a demon is on top of the player.
+ *  6. Dash (away from the threat) when swarmed or escaping, fire the ultimate when
+ *     the swarm is dense or a boss is up, hop when a demon is on top of the player.
  *
  * Card choice: a fixed preference by upgrade category, powers (ability upgrades, new
  * abilities, passives, specials) before attributes, ties broken by the offer's drawn
@@ -56,6 +61,20 @@ const HAZARD_DASH_TICKS = 45;
 const ULT_RADIUS_M = 8;
 /** Demons inside {@link ULT_RADIUS_M} that fire the ultimate. */
 const ULT_COUNT = 6;
+/** Health fraction below which the bot breaks contact to recover (R-7.2). */
+const RETREAT_HP_FRAC = 0.3;
+/** Health fraction the regen must restore before the bot re-engages. */
+const RETURN_HP_FRAC = 0.75;
+/** Demons within this distance pull the fleeing bot, metres — wider than
+ * {@link THREAT_RADIUS_M} so the flee vector steers away from the pursuers
+ * rather than only the ones already in contact. */
+const RETREAT_THREAT_M = 24;
+/** Radial pull away from a live boss while retreating — its hits scale above
+ * the demons', so it sets the escape direction. */
+const RETREAT_BOSS_RADIAL = 2.5;
+/** Tangential share of the boss flee: circle the arena instead of running
+ * straight away from it into the far wall. */
+const RETREAT_BOSS_TANGENT = 1.5;
 
 /** Offer categories, most wanted first. */
 const CATEGORY_RANK: Readonly<Record<string, number>> = Object.freeze({
@@ -126,6 +145,7 @@ export class PlayBot {
   #lastGateKey = "";
   #lastHealth = -1;
   #hurtTick = -1e9;
+  #retreating = false;
 
   constructor(sim: Sim, content: ContentRegistry, setting: "easy" | "normal" | "hard") {
     this.#sim = sim;
@@ -287,6 +307,36 @@ export class PlayBot {
     const region = requireRegion(w.stage.regionId);
     const boss = this.bossPosition();
 
+    // Health-gated disengage: contact damage against a swarm out-runs the run's
+    // regen (`R-7.2`), so the bot leaves the fight entirely — only away from
+    // every threat does the regen rebuild the buffer. Hysteresis: enter deep,
+    // leave nearly full, so the state never chatters.
+    const hp = this.playerHealth();
+    const hpFrac = hp !== null && hp.maxHealth > 0 ? hp.health / hp.maxHealth : 1;
+    if (hpFrac < RETREAT_HP_FRAC) this.#retreating = true;
+    else if (hpFrac >= RETURN_HP_FRAC) this.#retreating = false;
+
+    let rx = 0;
+    let rz = 0;
+    if (this.#retreating) {
+      for (let i = 0; i < n; i += 1) {
+        const dx = here.x - near[i]!.x;
+        const dz = here.z - near[i]!.z;
+        const d2 = Math.max(dx * dx + dz * dz, 0.25);
+        if (d2 > RETREAT_THREAT_M * RETREAT_THREAT_M) continue;
+        rx += dx / d2;
+        rz += dz / d2;
+      }
+      if (boss !== undefined) {
+        const bx = here.x - boss.x;
+        const bz = here.z - boss.z;
+        const bd = Math.max(Math.hypot(bx, bz), 1e-3);
+        // Run away from the boss and around the arena, never into a corner.
+        rx += (bx / bd) * RETREAT_BOSS_RADIAL + (-bz / bd) * RETREAT_BOSS_TANGENT;
+        rz += (bz / bd) * RETREAT_BOSS_RADIAL + (bx / bd) * RETREAT_BOSS_TANGENT;
+      }
+    }
+
     // A ground telegraph under or near the player: leave its radius before it erupts.
     let hzx = 0;
     let hzz = 0;
@@ -314,6 +364,11 @@ export class PlayBot {
     if (hzx !== 0 || hzz !== 0) {
       mx = hzx;
       mz = hzz;
+    } else if (this.#retreating) {
+      // The flee gathers only beyond-contact threats; fx/fz add the contact push
+      // and the wall pull so the escape never parks the bot in a corner.
+      mx = rx + fx;
+      mz = rz + fz;
     } else if (w.stage.portalLive) {
       const a = region.portalAnchors[0];
       if (a !== undefined) {
@@ -383,7 +438,7 @@ export class PlayBot {
 
     const swarmed = closeCount >= 2 || (closeCount >= 1 && tick - this.#hurtTick < 10);
     if (
-      (hazardUrgent || (swarmed && fleeing)) &&
+      (hazardUrgent || (swarmed && fleeing) || (this.#retreating && nearestD < CLOSE_M + 2)) &&
       player !== undefined &&
       (player.dashCharges ?? 0) > 0 &&
       tick - this.#lastDash >= DASH_GAP_TICKS

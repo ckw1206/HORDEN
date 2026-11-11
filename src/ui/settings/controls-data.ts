@@ -49,14 +49,14 @@ export const CONTROLS_CATALOG = defineCatalog(
     look: "鏡頭視角",
     jump: "跳躍",
     dash: "衝刺",
-    ultimate: "必殺技",
+    ultimate: "終極技",
     lockOn: "鎖定／切換目標",
     pause: "暫停／繼續",
     confirm: "選單確認",
     back: "選單返回／取消",
     card: "升級卡片 1 / 2 / 3",
     cardFocus: "升級卡片焦點",
-    levelUpActions: "升級：重抽／放逐／略過",
+    levelUpActions: "升級：重抽／移除／略過",
     keysMouseMove: "移動滑鼠",
     keysSpace: "空白鍵",
     keysLeftShift: "左 Shift",
@@ -89,7 +89,7 @@ const BINDINGS: readonly (readonly [
   ["back", "back", { literal: "Esc" }],
   ["card", "card", { literal: "1 2 3" }],
   ["card-focus", "cardFocus", "keysCardFocus"],
-  ["level-up-actions", "levelUpActions", { literal: "R / B / S" }],
+  ["level-up-actions", "levelUpActions", { literal: "R / B / Esc" }],
 ];
 
 /** The Controls copy in `locale`; a missing key falls back to English. */

@@ -6,6 +6,8 @@ export const vitality: MetaUpgradeDef = {
   id: "vitality",
   displayName: "Hardened Vessel",
   description: "More maximum health.",
+  nameZhHant: "金剛之軀",
+  descriptionZhHant: "提高生命值上限。",
   stat: "maxHealthPct",
   effectPerLevel: 0.04,
   costBase: 50,

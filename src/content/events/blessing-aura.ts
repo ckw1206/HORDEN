@@ -16,6 +16,8 @@ export const blessingAura: RoundEventDef = {
   id: "blessing_aura",
   displayName: "Dawn Blessing",
   description: "A warm light: more damage and steady healing.",
+  nameZhHant: "黎明祝福",
+  descriptionZhHant: "一道溫暖的光：傷害提升，並持續恢復生命。",
   weight: EVENT_BLESSING_WEIGHT,
   minRound: EVENT_BLESSING_MIN_ROUND,
   modes: ["classic", "survival"],

@@ -42,7 +42,9 @@ import {
  *    fire yet is not picked (firing it stops the frame loop); with no qualifying power the
  *    Attribute card is picked and `P15-counters.json` records that the bar was not the evidence.
  *
- * A level-up that opens first is answered with Skip so it never holds the run frozen.
+ * A level-up that opens first is answered by picking its first card (R-9.8): a tracking pack
+ * corners a fleeing bot that never powers up, and the applied upgrade is what lets the drive
+ * reach the late rounds the captures below wait for. It never holds the run frozen either way.
  *
  * **Vacuity controls (`14` §15.4).** The kind counter is run on a synthetic reading of one
  * repeated lane (it must report one kind, so the `>= 2` assertion would fail), and the demon
@@ -118,6 +120,8 @@ const flee = (
     halfExtentM: ARENA_HALF_EXTENT_M,
     skipOverlays,
     kite,
+    answerLevelWith: "pick",
+    threatRadiusM: 10,
   });
 
 /** One slot of the HUD's ability bar (`08` §6.2 H6), read from its `data-*` attributes. */

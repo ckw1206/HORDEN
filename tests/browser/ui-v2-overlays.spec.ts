@@ -78,13 +78,14 @@ test("@UIv2-overlays level-up, pause and results in a real run", async ({ page }
   await expect(page.getByTestId("level-up-reroll")).toHaveText("No rerolls");
   await expect(page.getByTestId("level-up-banish")).toBeDisabled();
   await expect(page.getByTestId("level-up-banish")).toHaveText("No banishes");
-  await expect(page.getByTestId("level-up-skip")).toBeEnabled();
+  // `08` §7.3: Skip shows its keycap, and `Esc` carries that binding (§7.4). Pressing it here
+  // would resolve the offer, so the card below is what answers this one.
+  const skip = page.getByTestId("level-up-skip");
+  await expect(skip).toBeEnabled();
+  await expect(skip).toHaveAttribute("aria-keyshortcuts", "Escape");
+  await expect(skip).toContainText("Esc");
   await page.waitForTimeout(400); // let the deal-in settle
   await shot(page, "level-up.png");
-  // `08` §7.4: Esc is inert.
-  await page.keyboard.press("Escape");
-  await page.waitForTimeout(300);
-  await expect(overlay).toBeVisible();
   // `1` picks the first card.
   const picked = await page.getByTestId("level-up-card-0").getAttribute("data-upgrade-id");
   await page.keyboard.press("1");

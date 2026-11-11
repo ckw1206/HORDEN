@@ -10,6 +10,8 @@ export const stoneEruption: AbilityDef = {
   id: "stone_eruption" as AbilityDef["id"],
   name: "Stone Eruption",
   description: "Ruptures the ground into a lingering field of stone.",
+  nameZhHant: "岩石爆發",
+  descriptionZhHant: "使地面破裂，形成一片岩石殘留領域。",
   iconId: "ico_stone_eruption",
   element: "Earth",
   category: "aoe",
@@ -62,10 +64,30 @@ export const stoneEruption: AbilityDef = {
 
   levelDescriptions: [],
   upgradeTrack: [
-    { level: 2, baseDamageMult: 1.2, effectText: "Stone Eruption tick damage +20%." },
-    { level: 3, radiusAdd: 0.75, effectText: "Radius +0.75 m." },
-    { level: 4, areaDurationAddS: 1.0, effectText: "Lingering field lasts 1 s longer." },
-    { level: 5, baseDamageMult: 1.35, effectText: "Stone Eruption tick damage +35%." },
+    {
+      level: 2,
+      baseDamageMult: 1.2,
+      effectText: "Stone Eruption tick damage +20%.",
+      effectTextZhHant: "岩石爆發每跳傷害 +20%。",
+    },
+    {
+      level: 3,
+      radiusAdd: 0.75,
+      effectText: "Radius +0.75 m.",
+      effectTextZhHant: "半徑 +0.75 公尺。",
+    },
+    {
+      level: 4,
+      areaDurationAddS: 1.0,
+      effectText: "Lingering field lasts 1 s longer.",
+      effectTextZhHant: "殘留領域持續時間延長 1 秒。",
+    },
+    {
+      level: 5,
+      baseDamageMult: 1.35,
+      effectText: "Stone Eruption tick damage +35%.",
+      effectTextZhHant: "岩石爆發每跳傷害 +35%。",
+    },
   ],
   levelMax: ABILITY_LEVEL_MAX,
   evolutionIngredientOf: [],

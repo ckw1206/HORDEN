@@ -18,6 +18,16 @@
  * snapshot is drawn at its current transform (it pops in); a row present only in `prev` is
  * not drawn.
  *
+ * ## Facing
+ *
+ * The sim leaves an enemy row's yaw column unwritten; a creature's mesh heading is derived
+ * here from the movement published between `prev` and `last` (`R-2.12`), blended across
+ * `alpha` the way position is, and held while a tick publishes no movement — so a mesh
+ * faces the direction it actually travelled and a standing mesh keeps its last facing.
+ * Boss rows are excluded: a boss's facing is owned by the boss aim path (`R-12.14`), so the
+ * lane's published yaw column is drawn as-is. This is view math; it never feeds back into
+ * core state.
+ *
  * ## Animation
  *
  * With an {@link Animator} the bridge hands it each drawn row's interpolated pose, and the
@@ -158,6 +168,18 @@ export function angleLerp(prev: number, curr: number, alpha: number): number {
 }
 
 /**
+ * The mesh yaw that faces the published movement `(deltaX, deltaZ)`: yaw `0` faces +Z and
+ * a positive yaw turns +Z toward +X (`09` §11.3, the forward convention of `R-14.7`), so
+ * the angle reads `atan2` of `(x, z)`. A pair that is exactly zero returns `held`: a
+ * standing instance keeps its last facing instead of snapping to the angle of a zero
+ * vector. View math only — derived headings never feed back into core state.
+ */
+export function headingFromDelta(deltaX: number, deltaZ: number, held: number): number {
+  if (deltaX === 0 && deltaZ === 0) return held;
+  return Math.atan2(deltaX, deltaZ);
+}
+
+/**
  * Write the column-major matrix `T(x,y,z) · Ry(rotY) · S(sx,sy,sz)` into
  * `out[offset..offset+15]`. `rotY = 0` faces +Z (`09` §11.3); a positive yaw turns +Z toward +X,
  * the forward convention of `R-14.7`.
@@ -217,6 +239,16 @@ export function createSnapshotBridge(
   let hasPrev = false;
   let hasLast = false;
   let lastTick = 0;
+
+  // Derived movement heading per row slot: the heading held at the last publish and the
+  // one before it, so a turn blends across `alpha` the way position does. Sized once from
+  // the row cap and reused (`R-2.12`; `09` §4.4 forbids per-frame allocation). Enemy rows
+  // answer to the pooled enemy store, so their slots stay inside the cap. The publish
+  // stamp starts at `-1`, a value no snapshot tick carries, so every slot's first publish
+  // — a run's very first tick included — seeds the heading from the row's published yaw.
+  const headingHeld = new Float64Array(MAX_SNAPSHOT_ROWS);
+  const headingPrev = new Float64Array(MAX_SNAPSHOT_ROWS);
+  const headingTick = new Int32Array(MAX_SNAPSHOT_ROWS).fill(-1);
 
   const player: PlayerPose = { x: 0, y: 0, z: 0, rotY: 0 };
   const stats: BridgeStats = {
@@ -286,6 +318,10 @@ export function createSnapshotBridge(
       hasLast = false;
       prev.count = 0;
       last.count = 0;
+      // Forget derived headings too: a new run starts every mesh at the published yaw.
+      headingHeld.fill(0);
+      headingPrev.fill(0);
+      headingTick.fill(-1);
     },
 
     update(snapshot: Readonly<RenderSnapshot>, cullDistanceM: number = RENDER_DISTANCE_M): void {
@@ -300,6 +336,10 @@ export function createSnapshotBridge(
       if (!hasLast || snapshot.tick < lastTick) {
         hasPrev = false;
         hasLast = false;
+        // A new run: forget derived headings, exactly as `reset` does.
+        headingHeld.fill(0);
+        headingPrev.fill(0);
+        headingTick.fill(-1);
       }
       if (!hasLast || snapshot.tick !== lastTick) {
         const recycled = prev;
@@ -375,6 +415,36 @@ export function createSnapshotBridge(
           continue;
         }
 
+        const visualIndex = visualIndexForMeshKind(lanes[base + 5]!);
+        if (
+          slot < MAX_SNAPSHOT_ROWS &&
+          VISUALS[visualIndex]!.cls === "enemy" &&
+          !VISUALS[visualIndex]!.boss
+        ) {
+          // Derived facing (`R-2.12`): the mesh turns toward the movement the two held
+          // ticks publish, updated once per slot per publish — frames inside a tick only
+          // advance `alpha`, and the blend below smooths a turn the way position is
+          // smoothed. The heading is view math; it never reaches core state.
+          if (headingTick[slot]! !== snapshot.tick) {
+            headingTick[slot] = snapshot.tick;
+            headingPrev[slot] = headingHeld[slot]!;
+            if (matched >= 0) {
+              const hb = matched * ENTITY_LANES;
+              headingHeld[slot] = headingFromDelta(
+                lanes[base + 1]! - prevLanes[hb + 1]!,
+                lanes[base + 3]! - prevLanes[hb + 3]!,
+                headingHeld[slot]!,
+              );
+            } else {
+              // First drawn tick of a slot (a spawn or a recycled index): face the row's
+              // published yaw until a movement delta exists.
+              headingHeld[slot] = rotY;
+              headingPrev[slot] = rotY;
+            }
+          }
+          rotY = angleLerp(headingPrev[slot]!, headingHeld[slot]!, alpha);
+        }
+
         const isPlayer = handle === playerHandle;
         if (isPlayer) {
           playerSeen = true;
@@ -382,8 +452,7 @@ export function createSnapshotBridge(
           player.y = y;
           player.z = z;
           player.rotY = rotY;
-          const rowLane = visualIndexForMeshKind(lanes[base + 5]!);
-          const lane = VISUALS[rowLane]!.cls === "player" ? rowLane : playerVisual;
+          const lane = VISUALS[visualIndex]!.cls === "player" ? visualIndex : playerVisual;
           if (emit(pools[lane]!, lane, handle, x, y, z, rotY, 0)) stats.drawn += 1;
           else stats.dropped += 1;
           continue;
@@ -400,7 +469,6 @@ export function createSnapshotBridge(
 
         // LOD (`13` §7.5): a lane with a coarse level draws it beyond the tier's distance, and
         // once the frame's near-enemy cap is spent, so the worst case stays inside the budget.
-        const visualIndex = visualIndexForMeshKind(lanes[base + 5]!);
         const farPool = farPools[visualIndex]!;
         let pool = pools[visualIndex]!;
         if (farPool !== null) {

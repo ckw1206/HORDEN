@@ -67,7 +67,7 @@ export const SETTINGS_CATALOG = defineCatalog(
     screenShakeHelp:
       "與「減少動態效果」共用一項儲存設定：重新載入後，只有在「減少動態效果」關閉時畫面震動才會開啟。",
     reducedMotion: "減少動態效果",
-    reducedMotionHelp: "畫面效果立即改變；首領登場的長度於下次冒險開始時套用。",
+    reducedMotionHelp: "畫面效果立即改變；頭目登場的長度於下次冒險開始時套用。",
     highContrastHud: "高對比 HUD",
     difficulty: "難度",
     difficultyHelp: "於下次冒險開始時套用。",

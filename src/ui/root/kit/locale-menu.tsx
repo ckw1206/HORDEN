@@ -10,6 +10,7 @@
  */
 
 import { useRef, useState, type KeyboardEvent } from "react";
+import { Flag } from "./flag";
 import { DEFAULT_LOCALE, LOCALES, resolveStrings, type Locale } from "./i18n";
 import {
   KIT_CATALOG,
@@ -61,7 +62,7 @@ export function LocaleMenuView({
         data-testid={`${testId}-button`}
         onClick={onToggle}
       >
-        <span className="hz-flag" data-flag={LOCALE_FLAGS[locale]} aria-hidden="true" />
+        <Flag flag={LOCALE_FLAGS[locale]} />
         <span>{`${LOCALE_CODES[locale]} ▾`}</span>
       </button>
       {open ? (
@@ -90,12 +91,7 @@ export function LocaleMenuView({
                   autoFocus={option === locale}
                   onClick={() => onPick(option)}
                 >
-                  <span
-                    className="hz-flag"
-                    data-flag={LOCALE_FLAGS[option]}
-                    data-size="lg"
-                    aria-hidden="true"
-                  />
+                  <Flag flag={LOCALE_FLAGS[option]} size="lg" />
                   <span>{LOCALE_ENDONYMS[option]}</span>
                   {option === locale ? (
                     <span className="hz-locale-check" aria-hidden="true">

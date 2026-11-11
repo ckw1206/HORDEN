@@ -11,6 +11,8 @@ export const pyreCataclysm: AbilityDef = {
   id: "pyre_cataclysm" as AbilityDef["id"],
   name: "Pyre Cataclysm",
   description: "Three waves of fire erupt around the caster.",
+  nameZhHant: "焚天浩劫",
+  descriptionZhHant: "三道火浪在施法者周圍爆發。",
   iconId: "ico_pyre_cataclysm",
   element: "Fire",
   category: "aoe",

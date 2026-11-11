@@ -14,6 +14,7 @@ import { RUN_UI_CSS } from "@/ui/root";
 import {
   Confirm,
   defineCatalog,
+  Flag,
   formatClock,
   formatNumber,
   handleConfirmKey,
@@ -35,6 +36,7 @@ import {
   WINDOW_CSS,
 } from "@/ui/root/kit";
 import { FLAG_ROC, FLAG_US } from "@/ui/root/kit/flag-colors";
+import { ROC_GRID, ROC_SUN } from "@/ui/root/kit/roc-sun";
 import { buildUiCustomProperties, UI_COLOR_TOKENS } from "@/ui/root/ui-tokens";
 import {
   BOOT_CATALOG,
@@ -140,6 +142,84 @@ describe("the C17 flag colours — the one hex exception (tests/unit/render/mode
     const flags = new Set<string>([...Object.values(FLAG_US), ...Object.values(FLAG_ROC)]);
     for (const hex of WINDOW_CSS.match(/#[0-9a-fA-F]{3,8}\b/g) ?? []) {
       expect(flags.has(hex), hex).toBe(true);
+    }
+  });
+
+  it("paints the ROC flag in the flag colours and carries twelve ray elements", () => {
+    const html = renderToString(<Flag flag="roc" size="lg" />);
+    expect((html.match(/data-ray="/g) ?? []).length).toBe(12);
+    const angles = [...html.matchAll(/data-angle="(\d+)"/g)].map((m) => Number(m[1]));
+    angles.sort((a, b) => a - b);
+    expect(angles).toEqual([0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330]);
+    expect(html).toContain(`fill="${FLAG_ROC.red}"`); // the red field
+    expect(html).toContain(`fill="${FLAG_ROC.blue}"`); // the blue canton
+    const white = new RegExp(`fill="${FLAG_ROC.white}"`, "g");
+    expect((html.match(white) ?? []).length).toBe(13); // the disc and the twelve rays
+    expect(html).toContain('shape-rendering="crispEdges"'); // the pixel grid stays square
+  });
+
+  it("probes the rendered rays: twelve directions, 30 deg apart, each pointing its own way", () => {
+    const rays = expand(<Flag flag="roc" />).filter((el) => el.props["data-ray"] !== undefined);
+    expect(rays).toHaveLength(12);
+    const seen = new Set<number>();
+    for (const ray of rays) {
+      const angle = Number(ray.props["data-angle"]);
+      expect(angle % 30).toBe(0);
+      expect(seen.has(angle), `duplicate ray ${angle}`).toBe(false);
+      seen.add(angle);
+      expect(ray.props["fill"]).toBe(FLAG_ROC.white);
+      let tip = { r: -1, deg: 0 };
+      for (const run of String(ray.props["d"]).matchAll(/M(\d+) (\d+)h(\d+)/g)) {
+        const py = Number(run[2]) + 0.5;
+        expect(py).toBeLessThan(ROC_GRID.cantonH); // a ray lives on the blue canton
+        for (const px of [Number(run[1]) + 0.5, Number(run[1]) + Number(run[3]) - 0.5]) {
+          expect(px).toBeLessThan(ROC_GRID.cantonW);
+          const r = Math.hypot(px - ROC_SUN.cx, py - ROC_SUN.cy);
+          if (r > tip.r) {
+            tip = { r, deg: (Math.atan2(py - ROC_SUN.cy, px - ROC_SUN.cx) * 180) / Math.PI };
+          }
+        }
+      }
+      expect(tip.r, `ray ${angle} reaches the sun's rim`).toBeGreaterThan(ROC_SUN.rTip - 2);
+      const off = ((((tip.deg - angle) % 360) + 540) % 360) - 180;
+      expect(Math.abs(off), `ray ${angle} points at its declared direction`).toBeLessThan(15);
+    }
+    expect(seen.size).toBe(12); // twelve distinct 30-deg steps cover the whole circle
+  });
+
+  it("carries the sun through the menu and keeps the US badge the spec's gradient", () => {
+    const zh = expand(
+      <LocaleMenuView
+        locale="zh-Hant-TW"
+        open
+        onToggle={() => undefined}
+        onPick={() => undefined}
+      />,
+    );
+    // The button flag and the zh row flag carry the sun; the en row flag does not.
+    expect(zh.filter((el) => el.props["data-ray"] !== undefined)).toHaveLength(24);
+    expect(zh.filter((el) => el.props["data-flag"] === "roc")).toHaveLength(2);
+    const enClosed = expand(
+      <LocaleMenuView
+        locale="en-US"
+        open={false}
+        onToggle={() => undefined}
+        onPick={() => undefined}
+      />,
+    );
+    expect(enClosed.filter((el) => el.props["data-ray"] !== undefined)).toHaveLength(0);
+    expect(enClosed.filter((el) => el.type === "svg")).toHaveLength(0);
+    const enFlag = enClosed.find((el) => el.props["className"] === "hz-flag");
+    expect(enFlag?.props["data-flag"]).toBe("us");
+  });
+
+  it("the sprite code holds no Han character (localization-zh-hant.md § 4)", () => {
+    const han = new RegExp(
+      "[\\u3000-\\u303f\\u3400-\\u4dbf\\u4e00-\\u9fff\\uf900-\\ufaff\\uff00-\\uffef]",
+    );
+    for (const file of ["roc-sun.ts", "flag.tsx"]) {
+      const src = readFileSync(join("src", "ui", "root", "kit", file), "utf8");
+      expect(han.test(src), file).toBe(false);
     }
   });
 });

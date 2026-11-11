@@ -12,6 +12,8 @@ export const cinderBolt: AbilityDef = {
   id: "cinder_bolt" as AbilityDef["id"],
   name: "Cinder Bolt",
   description: "Hurls a burning spark at the nearest foe.",
+  nameZhHant: "餘燼飛彈",
+  descriptionZhHant: "朝最近的敵人投擲燃燒的火花。",
   iconId: "ico_cinder_bolt",
   element: "Fire",
   category: "projectile",
@@ -64,10 +66,30 @@ export const cinderBolt: AbilityDef = {
 
   levelDescriptions: [],
   upgradeTrack: [
-    { level: 2, baseDamageMult: 1.2, effectText: "Cinder Bolt damage +20%." },
-    { level: 3, statusChanceAdd: [0.15], effectText: "Burn chance +15%." },
-    { level: 4, projectileCountAdd: 1, effectText: "Fires one extra bolt." },
-    { level: 5, baseDamageMult: 1.35, effectText: "Cinder Bolt damage +35%." },
+    {
+      level: 2,
+      baseDamageMult: 1.2,
+      effectText: "Cinder Bolt damage +20%.",
+      effectTextZhHant: "餘燼飛彈傷害 +20%。",
+    },
+    {
+      level: 3,
+      statusChanceAdd: [0.15],
+      effectText: "Burn chance +15%.",
+      effectTextZhHant: "點燃機率 +15%。",
+    },
+    {
+      level: 4,
+      projectileCountAdd: 1,
+      effectText: "Fires one extra bolt.",
+      effectTextZhHant: "多發射一枚飛彈。",
+    },
+    {
+      level: 5,
+      baseDamageMult: 1.35,
+      effectText: "Cinder Bolt damage +35%.",
+      effectTextZhHant: "餘燼飛彈傷害 +35%。",
+    },
   ],
   levelMax: ABILITY_LEVEL_MAX,
   evolutionIngredientOf: ["evo_inferno_maelstrom"],

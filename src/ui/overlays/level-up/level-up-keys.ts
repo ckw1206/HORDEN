@@ -3,13 +3,19 @@
  * (`08` §7.4, §10.1, §10.6, §10.8).
  *
  * - `1`..`9` select the card at that position; `←` / `→` move card focus; `R` rerolls,
- *   `B` banishes the focused card, `S` skips.
+ *   `B` banishes the focused card, `Esc` skips. `S` is not bound here: it is a movement key
+ *   (`08` §10.2), so a player's hand on `W A S D` must never resolve an offer by accident.
+ *   Skip is never disabled, so both its routes are always live (`08` §7.3, `R-9.10`).
  * - Rising edge only: a repeated `keydown` is dropped before anything runs (`08` §10.6).
  * - A key with no binding here, or whose control is absent, falls through untouched. The
  *   dispatcher calls `preventDefault()` only inside a matched branch, and never for a
  *   chord with `Ctrl`, `Alt` or `Meta` held (`08` §10.8).
- * - `Esc` is inert (`08` §7.4). `Tab`, `Enter` and `Space` are the browser's own focus and
- *   button activation on the card buttons.
+ * - `Esc` resolves the offer by skipping (`08` §7.3, §7.4). It is never routed to a "close":
+ *   the overlay has no close action, and skip resolves it instead (`05` §3.4). In this phase
+ *   `services/input` is not sampling (`08` §10.1) and the pointer lock is already gone, so the
+ *   pointer-lock pause trigger cannot fire here too (`08` §10.3, `R-14.9`).
+ * - `Tab`, `Enter` and `Space` are the browser's own focus and button activation on the card
+ *   buttons.
  */
 
 import type { LevelUpActions } from "./level-up-actions";
@@ -65,12 +71,13 @@ export function handleLevelUpKey(event: KeyEventLike, ctx: LevelUpKeyContext): b
     ctx.focusCard(clampIndex(ctx.focusedIndex + (key === "ArrowLeft" ? -1 : 1), count));
     return true;
   }
-  const letter = key.toLowerCase();
-  if (letter === "s") {
+  if (key === "Escape") {
+    // Skip is a resolving action, never a close (`08` §7.3).
     event.preventDefault();
     actions.skip();
     return true;
   }
+  const letter = key.toLowerCase();
   if (letter === "r") {
     if (view.rerolls <= 0) return false;
     event.preventDefault();

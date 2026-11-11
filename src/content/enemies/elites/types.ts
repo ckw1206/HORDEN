@@ -43,6 +43,8 @@ export interface EliteDef {
   readonly id: EnemyDefId;
   /** The original-IP, player-visible name (`06` §2.1). */
   readonly displayName: string;
+  /** `zh-Hant-TW` display name; display-only, excluded from `contentVersion` canonicalisation (`11` §4 (11.4.9)). */
+  readonly nameZhHant?: string;
   /**
    * The base archetype this elite composes onto when it is spawned **without** a
    * drawn base — the elite wave's guaranteed spawn (`R-1.7`), whose request names

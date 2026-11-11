@@ -7,7 +7,7 @@
 
 import type { UiProjection } from "@/core/contracts";
 import { ABILITY_DEFS } from "@/content/abilities";
-import { monogram } from "../root/kit";
+import { monogram, pickLocalized, type Locale } from "../root/kit";
 
 /** The projection's active-ability rows (`02` §9.2). */
 export type ActiveAbilityRows = UiProjection["activeAbilities"];
@@ -30,16 +30,32 @@ export interface AbilitySlotView {
   readonly cooldownPct: number;
 }
 
-let nameById: ReadonlyMap<string, string> | null = null;
+interface AbilityNameRecord {
+  readonly name: string;
+  readonly nameZhHant?: string;
+}
 
-/** The authored display name of an ability; its id when no record exists, so a content gap shows. */
-export function abilityName(id: string): string {
-  if (nameById === null) {
-    const built = new Map<string, string>();
-    for (const def of ABILITY_DEFS) built.set(def.id, def.name);
-    nameById = built;
+let namesById: ReadonlyMap<string, AbilityNameRecord> | null = null;
+
+/**
+ * The authored display name of an ability in `locale` (`11` §4 (11.4.9)); its id when no
+ * record exists, so a content gap shows.
+ */
+export function abilityName(id: string, locale: Locale = "en-US"): string {
+  if (namesById === null) {
+    const built = new Map<string, AbilityNameRecord>();
+    for (const def of ABILITY_DEFS) {
+      built.set(
+        def.id,
+        def.nameZhHant === undefined
+          ? { name: def.name }
+          : { name: def.name, nameZhHant: def.nameZhHant },
+      );
+    }
+    namesById = built;
   }
-  return nameById.get(id) ?? id;
+  const record = namesById.get(id);
+  return record === undefined ? id : pickLocalized(locale, record.name, record.nameZhHant);
 }
 
 /** `left / max` as a percentage clamped to `[0, 100]`; `0` when `max` is not positive. */
@@ -57,6 +73,7 @@ function cooldownPercent(left: number, max: number): number {
 export function buildAbilityBarView(
   rows: ActiveAbilityRows,
   slotCount: number,
+  locale: Locale = "en-US",
 ): readonly AbilitySlotView[] {
   const slots: AbilitySlotView[] = [];
   for (let index = 0; index < slotCount; index += 1) {
@@ -74,8 +91,8 @@ export function buildAbilityBarView(
             index,
             state: "filled",
             abilityId: row.abilityId,
-            name: abilityName(row.abilityId),
-            monogram: monogram(abilityName(row.abilityId)),
+            name: abilityName(row.abilityId, locale),
+            monogram: monogram(abilityName(row.abilityId, locale)),
             level: row.level,
             cooldownPct: cooldownPercent(row.cooldownLeft, row.cooldownMax),
           },
@@ -95,8 +112,11 @@ export interface UltimateView {
   readonly ready: boolean;
 }
 
-export function buildUltimateView(ultimate: UiProjection["ultimate"]): UltimateView {
-  const name = abilityName(ultimate.abilityId);
+export function buildUltimateView(
+  ultimate: UiProjection["ultimate"],
+  locale: Locale = "en-US",
+): UltimateView {
+  const name = abilityName(ultimate.abilityId, locale);
   return {
     abilityId: ultimate.abilityId,
     name,

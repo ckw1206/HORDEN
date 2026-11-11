@@ -10,6 +10,8 @@ export const brambleSweep: AbilityDef = {
   id: "bramble_sweep" as AbilityDef["id"],
   name: "Bramble Sweep",
   description: "Sweeps a thorny arc before the caster.",
+  nameZhHant: "荊棘橫掃",
+  descriptionZhHant: "在施法者前方掃出一道尖刺扇形。",
   iconId: "ico_bramble_sweep",
   element: "Physical",
   category: "melee",
@@ -62,10 +64,20 @@ export const brambleSweep: AbilityDef = {
 
   levelDescriptions: [],
   upgradeTrack: [
-    { level: 2, baseDamageMult: 1.25, effectText: "Bramble Sweep damage +25%." },
-    { level: 3, angleDegAdd: 15, effectText: "Wider arc." },
-    { level: 4, knockbackAdd: 2, effectText: "Knockback +2." },
-    { level: 5, baseDamageMult: 1.4, effectText: "Bramble Sweep damage +40%." },
+    {
+      level: 2,
+      baseDamageMult: 1.25,
+      effectText: "Bramble Sweep damage +25%.",
+      effectTextZhHant: "荊棘橫掃傷害 +25%。",
+    },
+    { level: 3, angleDegAdd: 15, effectText: "Wider arc.", effectTextZhHant: "扇形角度更大。" },
+    { level: 4, knockbackAdd: 2, effectText: "Knockback +2.", effectTextZhHant: "擊退 +2。" },
+    {
+      level: 5,
+      baseDamageMult: 1.4,
+      effectText: "Bramble Sweep damage +40%.",
+      effectTextZhHant: "荊棘橫掃傷害 +40%。",
+    },
   ],
   levelMax: ABILITY_LEVEL_MAX,
   evolutionIngredientOf: [],

@@ -6,4 +6,5 @@ export const unlock_emberling: UnlockDef = {
   creatureId: "emberling",
   trigger: { kind: "starter" },
   requirementText: "Available from the start",
+  requirementTextZhHant: "一開始即可使用",
 };

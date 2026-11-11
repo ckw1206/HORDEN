@@ -15,7 +15,7 @@
  * both modes. Focus is a 3px `--hz-go` outline at a 2px offset. Hit targets are at least 44px.
  */
 
-import { FLAG_ROC, FLAG_US } from "./flag-colors";
+import { FLAG_US } from "./flag-colors";
 
 /** The self-hosted faces (`public/fonts/`, each with its OFL licence beside it). */
 export const FONT_FACE_CSS = `
@@ -31,10 +31,10 @@ const LABEL =
 const FOCUS = "outline:3px solid var(--hz-go);outline-offset:2px";
 
 const FLAG_CSS = `
-.hz-v2 .hz-flag{display:inline-block;flex:none;width:24px;height:16px;box-shadow:0 0 0 2px var(--hz-ink)}
+.hz-v2 .hz-flag{display:inline-block;flex:none;width:24px;height:16px;box-shadow:0 0 0 2px var(--hz-ink);overflow:hidden}
 .hz-v2 .hz-flag[data-size="lg"]{width:30px;height:20px}
+.hz-v2 .hz-flag svg{display:block;width:100%;height:100%}
 .hz-v2 .hz-flag[data-flag="us"]{background:linear-gradient(${FLAG_US.blue},${FLAG_US.blue}) 0 0/40% 54% no-repeat,repeating-linear-gradient(to bottom,${FLAG_US.red} 0 7.69%,${FLAG_US.white} 7.69% 15.38%)}
-.hz-v2 .hz-flag[data-flag="roc"]{background:radial-gradient(12% 18% at 25% 25%,${FLAG_ROC.white} 0 99%,transparent 100%),linear-gradient(${FLAG_ROC.blue},${FLAG_ROC.blue}) 0 0/50% 50% no-repeat,${FLAG_ROC.red}}
 `;
 
 export const WINDOW_CSS = `${FONT_FACE_CSS}

@@ -9,6 +9,8 @@ export const stoneSkin: UpgradeDef = {
   id: "stone_skin" as UpgradeDef["id"],
   name: "Stone Skin",
   description: "Harden your hide: take less damage and slowly recover.",
+  nameZhHant: "岩石之膚",
+  descriptionZhHant: "硬化你的皮膚：減少受到的傷害並緩慢恢復。",
   iconId: "ico_stone_skin",
   category: "Passive",
   rarity: "Rare",

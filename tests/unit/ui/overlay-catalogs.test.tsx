@@ -48,7 +48,7 @@ describe("views render the active locale", () => {
     const v = buildLevelUpView(choice(), fixtureCopy, undefined, "zh-Hant-TW");
     expect(v.heading).toBe("升級 4");
     expect(v.rerollLabel).toBe("沒有重抽次數");
-    expect(v.banishLabel).toBe("沒有放逐次數");
+    expect(v.banishLabel).toBe("沒有移除次數");
     expect(v.cards[0]?.rarityLabel).toBe("普通");
     expect(buildLevelUpView(choice(), fixtureCopy).cards[0]?.rarityLabel).toBe("Common");
   });

@@ -12,7 +12,7 @@
 import type { RunResultSummary, RunSummaryOutcome } from "@/core/contracts";
 import { formatRunTimer } from "../../hud";
 import type { BuildPick } from "../../store";
-import type { UpgradeCopyResolver } from "../level-up/upgrade-copy";
+import { localizeUpgradeCopy, type UpgradeCopyResolver } from "../level-up/upgrade-copy";
 import { formatNumber, monogram, type Locale } from "../../root/kit";
 import { fill, MODE_KEYS, OUTCOME_KEYS, overlayStrings } from "../overlay-strings";
 import {
@@ -168,7 +168,9 @@ export function buildResultsView(
   });
 
   const recap: ResultsPick[] = picks.map((pick) => {
-    const name = resolveCopy(pick.upgradeDefId)?.name ?? pick.upgradeDefId;
+    const record = resolveCopy(pick.upgradeDefId);
+    const name =
+      record === undefined ? pick.upgradeDefId : localizeUpgradeCopy(record, locale).name;
     return { mark: monogram(name), name };
   });
 

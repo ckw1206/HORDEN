@@ -10,6 +10,8 @@ export const flameCore: UpgradeDef = {
   id: "flame_core" as UpgradeDef["id"],
   name: "Flame Core",
   description: "Your hits set foes alight; +8% Fire damage.",
+  nameZhHant: "火焰核心",
+  descriptionZhHant: "你的攻擊會點燃敵人；火焰傷害 +8%。",
   iconId: "ico_flame_core",
   category: "Passive",
   rarity: "Epic",

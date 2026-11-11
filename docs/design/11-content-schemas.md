@@ -130,6 +130,8 @@ Both are validated as **sets** (duplicate members are a load error) and are orde
 
 **11.4.8 — Immutability after load.** The registry and every record in it are deeply frozen (`Object.freeze`, recursively) at the end of the load pass. The sim holds a `Readonly<ContentRegistry>`; the L1↔L2 boundary is a read (charter §2.3). A record is never mutated at runtime; per-instance runtime state lives on components (`02-simulation.md` §4.4), never on content.
 
+**11.4.9 — Localized display fields.** A record may carry an optional Traditional Chinese counterpart to any of its display fields, named after the field's role with the locale suffix: `nameZhHant?`, `descriptionZhHant?`, `effectTextZhHant?`, `requirementTextZhHant?`. A record whose English display name is spelled `displayName` still spells the counterpart `nameZhHant` — the name follows the field's role, not the English spelling. These fields are presentation-only: the sim never reads them, they never enter an offer, a gate, run state or a view-model field the sim consumes, and — unlike the English display strings — they are **excluded from the registry's canonicalisation for `contentVersion`** (§7.3), so translating text never moves the content fingerprint or invalidates a recorded replay. A display site resolves the localized value with the English field as fallback, so an absent counterpart renders exactly as no counterpart at all. Where present each is a non-empty string; the orthography rules of `localization-zh-hant.md` bind these fields as they bind any UI string, and its CI gate scans them.
+
 ---
 
 ## 5. The content types
@@ -1964,7 +1966,7 @@ A save does **not** embed content records; it embeds the `contentVersion` string
 The explicit rule:
 
 - **Content ids are stable forever within a shipped build's lifetime.** A released id is never repurposed to mean a different thing, and is never silently reused for a new record. Renaming an id is a **delete + add**, and is treated as a save-breaking change.
-- **Renaming is by `name`/`displayName`, not by `id`.** Display text is free to change; the id is identity. (The registry's canonicalisation for `contentVersion` hashes ids and structural fields, and includes display strings, so a display rename is still a content change and moves the fingerprint — but it does not break a save, because the save holds ids.)
+- **Renaming is by `name`/`displayName`, not by `id`.** Display text is free to change; the id is identity. (The registry's canonicalisation for `contentVersion` hashes ids, structural fields and the **English** display strings; the optional localized display fields (11.4.9) are **excluded**, so renaming English display text is still a content change and moves the fingerprint while editing a translation does not — and neither breaks a save, because the save holds ids.)
 - **A deleted or renamed id that a save references fails the resume**, and the save is offered the options `12-save.md` defines (resume-with-that-run-abandoned, or a best-effort migration table). This document does not own that UI decision; it owns the invariant that the *sim never invents a replacement*.
 
 ### 7.4 Migration

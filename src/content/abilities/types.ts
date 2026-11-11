@@ -100,6 +100,8 @@ export interface UpgradeTrackEntry {
   readonly statusChanceAdd?: readonly number[];
   /** Card copy for this level (`08-ui-ux`). */
   readonly effectText: string;
+  /** `zh-Hant-TW` card copy; display-only, excluded from `contentVersion` canonicalisation (`11` §4 (11.4.9)). */
+  readonly effectTextZhHant?: string;
 }
 
 /**
@@ -115,6 +117,10 @@ export interface AbilityDef {
   readonly name: string;
   /** Card copy (`08-ui-ux`). */
   readonly description: string;
+  /** `zh-Hant-TW` display name; display-only, excluded from `contentVersion` canonicalisation (`11` §4 (11.4.9)). */
+  readonly nameZhHant?: string;
+  /** `zh-Hant-TW` card copy; display-only, excluded from `contentVersion` canonicalisation (`11` §4 (11.4.9)). */
+  readonly descriptionZhHant?: string;
   /** Presentation key, resolved by `render`. */
   readonly iconId: string;
   /** One element per instance (`R-6.6`). */
@@ -219,8 +225,12 @@ export interface AbilityDef {
   readonly summon: SummonDef | null;
 
   // --- 2.9 upgrade track and evolution participation ---
-  /** UI copy per level (`08-ui-ux`). */
-  readonly levelDescriptions: readonly { readonly level: number; readonly effectText: string }[];
+  /** UI copy per level (`08-ui-ux`); `effectTextZhHant` follows `11` §4 (11.4.9). */
+  readonly levelDescriptions: readonly {
+    readonly level: number;
+    readonly effectText: string;
+    readonly effectTextZhHant?: string;
+  }[];
   /** The per-level delta table (`04` §6); level 1 is the base. */
   readonly upgradeTrack: readonly UpgradeTrackEntry[];
   /** Cap; `ABILITY_LEVEL_MAX`, or `ABILITY_LEVEL_MAX_EVOLVED` when evolved (`R-10.8`, `R-10.12`). */
