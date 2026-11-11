@@ -234,16 +234,20 @@ release when Unicode updates.
 
 ## 5. Locale flags
 
-Flag badges for the language menu ship as pure CSS gradients keyed by `LOCALE_FLAGS`
-(`en-US → us`, `zh-Hant-TW → roc`), per the ratified UI spec C17; the rationale and the font
-choice live in DECISIONS D-442/D-443 and are not restated here. One background fact worth
-pinning: emoji flags (🇹🇼/🇺🇸) are regional-indicator pairs that Windows never renders as flags
-at all — the platform matrix is in Emojipedia’s reference (<https://emojipedia.org/flags/>),
-S17 — so an emoji-flag UI is not an option on the primary desktop platform. **Q12 ratified
-(2026-11-11, D-444):** the ROC badge must show the 12-ray white sun — the owner’s identity
-requirement is the sun’s rays. Both C17-conforming techniques stay legal (the CSS-gradient
-background or a tiny pixel-art sprite); the pixel-art sprite commit carrying the 12-ray sun
-follows this ratification, and until it lands the gradient badge shows its plain white disc.
+Flag badges for the language menu ship keyed by `LOCALE_FLAGS` (`en-US → us`,
+`zh-Hant-TW → roc`), each built with one of the two techniques the ratified UI spec C17
+allows: the US badge is a pure CSS gradient, and the ROC badge is the tiny pixel-art sprite
+below; the rationale and the font choice live in DECISIONS D-442/D-443 and are not restated
+here. One background fact worth pinning: emoji flags (🇹🇼/🇺🇸) are regional-indicator pairs
+that Windows never renders as flags at all — the platform matrix is in Emojipedia’s reference
+(<https://emojipedia.org/flags/>), S17 — so an emoji-flag UI is not an option on the primary
+desktop platform. **Q12 ratified (2026-11-11, D-444):** the ROC badge must show the 12-ray
+white sun — the owner’s identity requirement is the sun’s rays. Both C17-conforming
+techniques stay legal (the CSS-gradient background or a tiny pixel-art sprite); the sprite
+commit carrying the 12-ray sun has landed: the badge sprite is generated at module init from
+the `FLAG_ROC` colours in `src/ui/root/kit/` (a code-generated grid, so no raster file ships,
+`spec-v2.md` 11.1), the twelve rays sit 30 degrees apart on the blue canton, and the kit test
+asserts the rays structurally, not by snapshot.
 
 ## 6. Source register (tiers and IDs used by the glossary)
 
