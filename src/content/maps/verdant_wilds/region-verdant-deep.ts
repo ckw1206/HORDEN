@@ -51,6 +51,7 @@ const HALF_MAIN = ARENA_EXTENT_MAIN_M / 2;
 export const regionVerdantDeep: RegionDef = {
   id: "region_verdant_deep",
   displayName: "The Deeper Grove",
+  nameZhHant: "幽深樹林",
   mapId: "map_verdant_wilds",
   regionIndex: 2,
   kind: "wave_gate",

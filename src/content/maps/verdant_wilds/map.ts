@@ -80,6 +80,7 @@ export function regionsById(
 export const MAP_DEF: MapDef = {
   id: "map_verdant_wilds",
   displayName: "Verdant Wilds",
+  nameZhHant: "青翠荒野",
 
   // `R-13.1` — the Classic run order, read from its declaration site.
   regionOrder: VERDANT_REGION_ORDER,

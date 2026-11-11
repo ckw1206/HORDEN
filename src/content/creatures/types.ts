@@ -27,6 +27,10 @@ export interface CharacterDef {
   readonly displayName: string;
   /** Character-select copy (init brief §12.2). */
   readonly description: string;
+  /** `zh-Hant-TW` display name; display-only, excluded from `contentVersion` canonicalisation (`11` §4 (11.4.9)). */
+  readonly nameZhHant?: string;
+  /** `zh-Hant-TW` character-select copy; display-only, excluded from `contentVersion` canonicalisation (`11` §4 (11.4.9)). */
+  readonly descriptionZhHant?: string;
   /** The presentation key (`09`). */
   readonly modelId: string;
 

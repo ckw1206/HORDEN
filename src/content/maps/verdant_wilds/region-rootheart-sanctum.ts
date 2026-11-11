@@ -55,6 +55,7 @@ const PLAYER_START_X_M = -36;
 export const regionRootheartSanctum: RegionDef = {
   id: "region_rootheart_sanctum",
   displayName: "Rootheart Sanctum",
+  nameZhHant: "根心聖所",
   mapId: "map_verdant_wilds",
   regionIndex: 3,
   kind: "final_boss",

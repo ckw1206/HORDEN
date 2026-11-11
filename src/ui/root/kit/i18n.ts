@@ -71,6 +71,14 @@ export function resolveStrings<K extends string>(catalog: Catalog<K>, locale: Lo
   return out;
 }
 
+/**
+ * The display text of a content record for `locale`: its localized text when the record
+ * carries one, else the English text (`11` §4 (11.4.9)). English stays byte-identical.
+ */
+export function pickLocalized(locale: Locale, en: string, zhHant: string | undefined): string {
+  return locale === "zh-Hant-TW" && zhHant !== undefined ? zhHant : en;
+}
+
 const numberFormats = new Map<Locale, Intl.NumberFormat>();
 const twoDigitFormats = new Map<Locale, Intl.NumberFormat>();
 

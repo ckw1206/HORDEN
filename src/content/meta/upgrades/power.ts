@@ -6,6 +6,8 @@ export const power: MetaUpgradeDef = {
   id: "power",
   displayName: "Kindled Strength",
   description: "More damage dealt.",
+  nameZhHant: "熾燃之力",
+  descriptionZhHant: "造成更多傷害。",
   stat: "damagePct",
   effectPerLevel: 0.03,
   costBase: 50,

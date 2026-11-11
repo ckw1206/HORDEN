@@ -56,6 +56,7 @@ const HALF_MAIN = ARENA_EXTENT_MAIN_M / 2;
 export const regionVerdantOuter: RegionDef = {
   id: "region_verdant_outer",
   displayName: "The Outer Reaches",
+  nameZhHant: "外緣曠野",
   mapId: "map_verdant_wilds",
   regionIndex: 1,
   kind: "wave",

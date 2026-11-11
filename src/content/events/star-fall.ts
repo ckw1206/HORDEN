@@ -21,6 +21,8 @@ export const starFall: RoundEventDef = {
   id: "star_fall",
   displayName: "Star Fall",
   description: "Stars crash down around you: dodge them, collect the shards.",
+  nameZhHant: "隕星墜落",
+  descriptionZhHant: "隕星在你周圍墜落：閃避它們，並收集碎片。",
   weight: EVENT_STAR_WEIGHT,
   minRound: EVENT_STAR_MIN_ROUND,
   modes: ["classic", "survival"],

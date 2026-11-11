@@ -8,6 +8,7 @@ import { ABILITY_DEFS, type AbilityDef } from "@/content/abilities";
 import type { CharacterDef } from "@/content/creatures";
 import { VERDANT_REGIONS } from "@/content/maps/verdant_wilds";
 import { UNLOCK_DEFS, type UnlockDef } from "@/content/meta";
+import { pickLocalized, type Locale } from "../root/kit";
 
 /** An ability row: name, element and copy, or the bare id when no record exists. */
 export interface AbilityRowView {
@@ -43,17 +44,19 @@ export interface CreatureCardView {
 export function unlockRequirementText(
   unlockRequirementId: string,
   unlocks: readonly UnlockDef[] = UNLOCK_DEFS,
+  locale: Locale = "en-US",
 ): string {
   const def = unlocks.find((candidate) => candidate.id === unlockRequirementId);
   if (def === undefined) {
     throw new Error(`hub: no UnlockDef "${unlockRequirementId}" (R-15.7, 05 §10.1)`);
   }
-  return def.requirementText;
+  return pickLocalized(locale, def.requirementText, def.requirementTextZhHant);
 }
 
 function abilityRow(
   abilities: readonly AbilityDef[],
   id: string,
+  locale: Locale,
 ): AbilityRowView & {
   readonly cooldown: string;
 } {
@@ -61,9 +64,9 @@ function abilityRow(
   if (def === undefined) return { name: id, element: "", description: "", cooldown: "" };
   const seconds = def.ultimateCooldownS ?? def.cooldownS;
   return {
-    name: def.name,
+    name: pickLocalized(locale, def.name, def.nameZhHant),
     element: def.element,
-    description: def.description,
+    description: pickLocalized(locale, def.description, def.descriptionZhHant),
     cooldown: seconds === undefined ? "" : `${seconds} s`,
   };
 }
@@ -79,20 +82,21 @@ export function buildCreatureCards(
   defs: readonly CharacterDef[],
   ownedCreatureIds: readonly string[],
   abilities: readonly AbilityDef[] = ABILITY_DEFS,
+  locale: Locale = "en-US",
 ): readonly CreatureCardView[] {
   return defs.map((def) => {
-    const ultimate = abilityRow(abilities, def.ultimateId);
+    const ultimate = abilityRow(abilities, def.ultimateId, locale);
     return {
       id: def.id,
-      name: def.displayName,
-      description: def.description,
+      name: pickLocalized(locale, def.displayName, def.nameZhHant),
+      description: pickLocalized(locale, def.description, def.descriptionZhHant),
       modelId: def.modelId,
       locked: !ownedCreatureIds.includes(def.id),
-      requirement: unlockRequirementText(def.unlockRequirementId),
+      requirement: unlockRequirementText(def.unlockRequirementId, UNLOCK_DEFS, locale),
       maxHealth: String(def.baseMaxHealth),
       moveSpeed: `×${def.baseMoveSpeedMult.toFixed(2)}`,
       modifiers: def.statModifiers.map(modifierLine),
-      startingAbility: abilityRow(abilities, def.startingAbilityId),
+      startingAbility: abilityRow(abilities, def.startingAbilityId, locale),
       passive: def.passiveTraitId,
       ultimate,
     };
@@ -100,6 +104,8 @@ export function buildCreatureCards(
 }
 
 /** The display names of the single map's regions, in route order (`R-13.1`, `08` §5.3). */
-export function regionNames(): readonly string[] {
-  return VERDANT_REGIONS.map((region) => region.displayName);
+export function regionNames(locale: Locale = "en-US"): readonly string[] {
+  return VERDANT_REGIONS.map((region) =>
+    pickLocalized(locale, region.displayName, region.nameZhHant),
+  );
 }

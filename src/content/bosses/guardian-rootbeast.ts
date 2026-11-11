@@ -237,6 +237,7 @@ const phase3 = {
 export const guardianRootbeast: BossDef = {
   id: "guardian_rootbeast" as BossDefId,
   displayName: "Rootbeast",
+  nameZhHant: "根獸",
   // `06` §11: the region-2 gate encounter (`R-1.8`'s gate wiring is 07's).
   arenaId: "arena_verdant_deep",
   // This record is the definition site for the encounter's base stats; both are

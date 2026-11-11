@@ -26,6 +26,7 @@ import {
   type OverlayStrings,
 } from "../overlay-strings";
 import type { UpgradeCopy, UpgradeCopyResolver } from "./upgrade-copy";
+import { localizeUpgradeCopy } from "./upgrade-copy";
 
 /** The offer as published in the projection (`02` §9.2, `R-9.9`). */
 export type LevelUpChoice = NonNullable<UiProjection["choice"]>;
@@ -168,7 +169,8 @@ export function buildLevelUpView(
 ): LevelUpView {
   const t = overlayStrings(locale);
   const cards = choice.candidates.map((candidate, index): LevelUpCardView => {
-    const copy = resolveCopy(candidate.upgradeDefId);
+    const record = resolveCopy(candidate.upgradeDefId);
+    const copy = record === undefined ? undefined : localizeUpgradeCopy(record, locale);
     const facts =
       copy === undefined ? null : FACTS[copy.category](copy, candidate.upgradeDefId, build, t);
     return {

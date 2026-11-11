@@ -8,6 +8,8 @@ export const thornback: CharacterDef = {
   id: "thornback",
   displayName: "Thornback",
   description: "A hardy bramble beast that sweeps its foes aside and summons a verdant maw.",
+  nameZhHant: "棘背獸",
+  descriptionZhHant: "強韌的荊棘野獸，把敵人掃到一旁，並召喚青翠巨口。",
   modelId: "creature_thornback",
   baseMaxHealth: PLAYER_BASE_HEALTH,
   baseMoveSpeedMult: CREATURE_BASE_MOVE_SPEED_MULT,

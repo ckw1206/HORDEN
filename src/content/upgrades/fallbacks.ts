@@ -19,6 +19,8 @@ export const fallbackHeal: UpgradeDef = {
   id: "fallback_heal" as UpgradeDef["id"],
   name: "Field Ration",
   description: "Restore health.",
+  nameZhHant: "行軍口糧",
+  descriptionZhHant: "恢復生命值。",
   iconId: "ico_heal",
   category: "Attribute",
   rarity: "Common",

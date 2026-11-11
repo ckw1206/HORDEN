@@ -4,15 +4,18 @@
  */
 
 import { WAVES_PER_WAVE_REGION } from "@/content/balance";
-import { BOSS_PHASE_COUNT } from "@/content/bosses";
+import { BOSS_DEFS, BOSS_PHASE_COUNT } from "@/content/bosses";
 import { VERDANT_REGIONS } from "@/content/maps/verdant_wilds";
+import { pickLocalized, type Locale } from "../root/kit";
 import { fillPercent } from "./hud-view";
 
-/** The display name of a `RegionDef.id` (`07` §2, H4), or `null` for an unknown or empty key. */
-export function regionDisplayName(regionNameKey: string): string | null {
+/** The display name of a `RegionDef.id` (`07` §2, H4) in `locale`, or `null` for an unknown or empty key. */
+export function regionDisplayName(regionNameKey: string, locale: Locale = "en-US"): string | null {
   for (let i = 0; i < VERDANT_REGIONS.length; i += 1) {
     const region = VERDANT_REGIONS[i];
-    if (region !== undefined && region.id === regionNameKey) return region.displayName;
+    if (region !== undefined && region.id === regionNameKey) {
+      return pickLocalized(locale, region.displayName, region.nameZhHant);
+    }
   }
   return null;
 }
@@ -63,6 +66,7 @@ export function buildBossBarView(
     readonly displayName?: string | undefined;
     readonly enraged?: boolean | undefined;
   },
+  locale: Locale = "en-US",
   phaseCount: number = BOSS_PHASE_COUNT,
 ): BossBarModel {
   const pipsLit: boolean[] = [];
@@ -75,9 +79,23 @@ export function buildBossBarView(
     phase: boss.phase,
     phaseCount,
     pipsLit,
-    name: boss.displayName !== undefined && boss.displayName !== "" ? boss.displayName : null,
+    name: bossDisplayName(boss.displayName, locale),
     enraged: boss.enraged === true,
   };
+}
+
+/**
+ * The boss's display name in `locale` (`11` §4 (11.4.9)). The projection carries the
+ * English `BossDef.displayName` only, so the localized name is looked up from the record.
+ */
+function bossDisplayName(displayName: string | undefined, locale: Locale): string | null {
+  if (displayName === undefined || displayName === "") return null;
+  if (locale === "en-US") return displayName;
+  for (const def of BOSS_DEFS) {
+    if (def.displayName === displayName)
+      return pickLocalized(locale, def.displayName, def.nameZhHant);
+  }
+  return displayName;
 }
 
 /** The portal ring's fill, `chargeTicks / chargeTicksMax` as a percentage (H12). */

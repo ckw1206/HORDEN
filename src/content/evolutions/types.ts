@@ -42,6 +42,10 @@ export interface EvolutionDef {
   readonly name: string;
   /** Card copy (`08-ui-ux`). */
   readonly description: string;
+  /** `zh-Hant-TW` display name; display-only, excluded from `contentVersion` canonicalisation (`11` §4 (11.4.9)). */
+  readonly nameZhHant?: string;
+  /** `zh-Hant-TW` card copy; display-only, excluded from `contentVersion` canonicalisation (`11` §4 (11.4.9)). */
+  readonly descriptionZhHant?: string;
   /** Presentation key, resolved by `render`. */
   readonly iconId: string;
   /** Authored `Epic`+ (`04` §9.1). */
@@ -62,4 +66,6 @@ export interface EvolutionDef {
   readonly changedDimensions: readonly EvolutionDimension[];
   /** UI copy for the evolution card. */
   readonly effectText: string;
+  /** `zh-Hant-TW` evolution card copy; display-only, excluded from `contentVersion` canonicalisation (`11` §4 (11.4.9)). */
+  readonly effectTextZhHant?: string;
 }

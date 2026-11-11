@@ -70,7 +70,7 @@ export const HUB_CATALOG = defineCatalog(
     passive: "被動",
     passiveNotInPhase: "被動 — 本階段尚未開放",
     ultimate: "終極技",
-    maxHealth: "最大生命",
+    maxHealth: "生命值上限",
     moveSpeed: "移動速度",
     cooldown: "冷卻",
 

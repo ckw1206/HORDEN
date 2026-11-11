@@ -10,6 +10,7 @@ export {
   LOCALES,
   MISSING_KEY_MARK,
   missingKeys,
+  pickLocalized,
   resolveStrings,
   setMissingKeyFlag,
 } from "./i18n";
@@ -33,3 +34,5 @@ export { monogram } from "./monogram";
 export type { LaterItem, LaterShelfProps } from "./later-shelf";
 export { LocaleMenu, LocaleMenuView, moveLocaleFocus } from "./locale-menu";
 export type { LocaleMenuProps, LocaleMenuViewProps } from "./locale-menu";
+export { Flag } from "./flag";
+export type { FlagKind, FlagProps } from "./flag";

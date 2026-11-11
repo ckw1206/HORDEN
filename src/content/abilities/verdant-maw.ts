@@ -13,6 +13,8 @@ export const verdantMaw: AbilityDef = {
   id: "verdant_maw" as AbilityDef["id"],
   name: "Verdant Maw",
   description: "Devours the ground and spits out a thorned guardian.",
+  nameZhHant: "青翠巨口",
+  descriptionZhHant: "吞噬地面，吐出一名尖刺守護者。",
   iconId: "ico_verdant_maw",
   element: "Earth",
   category: "summon",

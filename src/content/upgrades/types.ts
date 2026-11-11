@@ -87,6 +87,10 @@ export interface UpgradeDef {
   readonly name: string;
   /** Card copy (`08-ui-ux`). */
   readonly description: string;
+  /** `zh-Hant-TW` display name; display-only, excluded from `contentVersion` canonicalisation (`11` §4 (11.4.9)). */
+  readonly nameZhHant?: string;
+  /** `zh-Hant-TW` card copy; display-only, excluded from `contentVersion` canonicalisation (`11` §4 (11.4.9)). */
+  readonly descriptionZhHant?: string;
   /** Presentation key, resolved by `render`. */
   readonly iconId: string;
   /** One of `R-10.1`'s five categories. */

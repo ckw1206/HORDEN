@@ -9,6 +9,8 @@ export const keenEdge: UpgradeDef = {
   id: "keen_edge" as UpgradeDef["id"],
   name: "Keen Edge",
   description: "Critical strikes land more often and bite deeper.",
+  nameZhHant: "銳利之刃",
+  descriptionZhHant: "爆擊更頻繁，爆擊傷害更高。",
   iconId: "ico_keen_edge",
   category: "Passive",
   rarity: "Rare",

@@ -9,7 +9,7 @@ import type { CSSProperties } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { SLOTS_ACTIVE_MAX } from "@/content/abilities";
 import { selectActiveAbilities, useRunUiSelector, type RunUiState } from "../store";
-import { useHudStrings, useUltimateKey } from "./hud-context";
+import { useHudLocale, useHudStrings, useUltimateKey } from "./hud-context";
 import {
   buildAbilityBarView,
   buildUltimateView,
@@ -105,7 +105,8 @@ export function UltimateSlotView({
 /** The bar wired to the store: it redraws when the projection republishes (an edge or the heartbeat). */
 export function ConnectedAbilityBar() {
   const rows = useRunUiSelector(selectActiveAbilities);
-  return <AbilityBarView slots={buildAbilityBarView(rows, SLOTS_ACTIVE_MAX)} />;
+  const locale = useHudLocale();
+  return <AbilityBarView slots={buildAbilityBarView(rows, SLOTS_ACTIVE_MAX, locale)} />;
 }
 
 function selectUltimate(state: RunUiState) {
@@ -116,6 +117,7 @@ function selectUltimate(state: RunUiState) {
 export function ConnectedUltimate() {
   const ultimate = useRunUiSelector(useShallow(selectUltimate));
   const keyLabel = useUltimateKey();
+  const locale = useHudLocale();
   if (ultimate === null) return null;
-  return <UltimateSlotView view={buildUltimateView(ultimate)} keyLabel={keyLabel} />;
+  return <UltimateSlotView view={buildUltimateView(ultimate, locale)} keyLabel={keyLabel} />;
 }

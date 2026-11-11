@@ -20,11 +20,15 @@ export function abilityUpgrade(
   abilityId: string,
   name: string,
   description: string,
+  nameZhHant: string,
+  descriptionZhHant: string,
 ): UpgradeDef {
   return {
     id: `up_ability_${slug}` as UpgradeDef["id"],
     name,
     description,
+    nameZhHant,
+    descriptionZhHant,
     iconId: `ico_up_${slug}`,
     category: "AbilityUpgrade",
     rarity: "Common",
@@ -45,6 +49,8 @@ export const abilityUpgradeCinderBolt = abilityUpgrade(
   "cinder_bolt",
   "Cinder Bolt +",
   "Improves Cinder Bolt.",
+  "餘燼飛彈 +",
+  "強化餘燼飛彈。",
 );
 /** `up_ability_tide_lance`. */
 export const abilityUpgradeTideLance = abilityUpgrade(
@@ -52,6 +58,8 @@ export const abilityUpgradeTideLance = abilityUpgrade(
   "tide_lance",
   "Tide Lance +",
   "Improves Tide Lance.",
+  "潮汐之矛 +",
+  "強化潮汐之矛。",
 );
 /** `up_ability_bramble_sweep`. */
 export const abilityUpgradeBrambleSweep = abilityUpgrade(
@@ -59,6 +67,8 @@ export const abilityUpgradeBrambleSweep = abilityUpgrade(
   "bramble_sweep",
   "Bramble Sweep +",
   "Improves Bramble Sweep.",
+  "荊棘橫掃 +",
+  "強化荊棘橫掃。",
 );
 /** `up_ability_flame_nova`. */
 export const abilityUpgradeFlameNova = abilityUpgrade(
@@ -66,6 +76,8 @@ export const abilityUpgradeFlameNova = abilityUpgrade(
   "flame_nova",
   "Flame Nova +",
   "Improves Flame Nova.",
+  "烈焰新星 +",
+  "強化烈焰新星。",
 );
 /** `up_ability_frost_shard`. */
 export const abilityUpgradeFrostShard = abilityUpgrade(
@@ -73,6 +85,8 @@ export const abilityUpgradeFrostShard = abilityUpgrade(
   "frost_shard",
   "Frost Shard +",
   "Improves Frost Shard.",
+  "冰霜碎片 +",
+  "強化冰霜碎片。",
 );
 /** `up_ability_voltaic_arc`. */
 export const abilityUpgradeVoltaicArc = abilityUpgrade(
@@ -80,6 +94,8 @@ export const abilityUpgradeVoltaicArc = abilityUpgrade(
   "voltaic_arc",
   "Voltaic Arc +",
   "Improves Voltaic Arc.",
+  "伏特電弧 +",
+  "強化伏特電弧。",
 );
 /** `up_ability_stone_eruption`. */
 export const abilityUpgradeStoneEruption = abilityUpgrade(
@@ -87,6 +103,8 @@ export const abilityUpgradeStoneEruption = abilityUpgrade(
   "stone_eruption",
   "Stone Eruption +",
   "Improves Stone Eruption.",
+  "岩石爆發 +",
+  "強化岩石爆發。",
 );
 /** `up_ability_umbral_darts`. */
 export const abilityUpgradeUmbralDarts = abilityUpgrade(
@@ -94,6 +112,8 @@ export const abilityUpgradeUmbralDarts = abilityUpgrade(
   "umbral_darts",
   "Umbral Darts +",
   "Improves Umbral Darts.",
+  "暗影飛鏢 +",
+  "強化暗影飛鏢。",
 );
 
 /** The eight ability-upgrade records, in declaration order. */

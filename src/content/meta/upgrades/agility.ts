@@ -6,6 +6,8 @@ export const agility: MetaUpgradeDef = {
   id: "agility",
   displayName: "Fleet Step",
   description: "Faster movement.",
+  nameZhHant: "輕捷步伐",
+  descriptionZhHant: "移動更快。",
   stat: "moveSpeedPct",
   effectPerLevel: 0.02,
   costBase: 50,

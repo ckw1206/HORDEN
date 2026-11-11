@@ -8,6 +8,8 @@ export const aquafin: CharacterDef = {
   id: "aquafin",
   displayName: "Aquafin",
   description: "A swift water dweller that pierces with tide lances and shelters behind a tide.",
+  nameZhHant: "潮鰭",
+  descriptionZhHant: "敏捷的水生生物，以潮汐之矛刺穿敵人，並藏身於潮水之後。",
   modelId: "creature_aquafin",
   baseMaxHealth: PLAYER_BASE_HEALTH,
   baseMoveSpeedMult: CREATURE_BASE_MOVE_SPEED_MULT,
