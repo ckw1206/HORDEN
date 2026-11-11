@@ -2,16 +2,22 @@
 # Linux x64 (R-16.6), so the tape is recorded on the pinned CI engine: ubuntu-latest
 # with Node from .nvmrc, per the regenerate procedure documented in
 # tests/determinism/golden-tape.test.ts. The uploaded golden.bin is the
-# authoritative artifact of the recording.
+# authoritative artifact of the recording. The bench fires from the pull request
+# that carries it: the job below runs only when the pull request's head is this
+# branch, so other pull requests that can see this file skip the job.
 name: Tape record (x64)
 
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [dev]
 
 permissions:
   contents: read
 
 jobs:
   record:
+    if: github.head_ref == 'tmp/tape-x64-record'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
