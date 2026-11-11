@@ -1,11 +1,12 @@
 # 繁體中文 (zh-Hant-TW) — localization glossary and no-Hans guarantee
 
-**Status:** draft glossary; several terms are pending owner ratification (each is marked
-`pending Qn`, never as decided). **Owner:** UI layer (`08-ui-ux.md` C17, `ui-v2/spec-v2.md`
+**Status:** ratified glossary — the owner adopted the full Q1–Q13 ratification table on
+2026-11-11 (D-444); ratable rows carry `ratified Qn`. **Owner:** UI layer (`08-ui-ux.md` C17, `ui-v2/spec-v2.md`
 F9). **Enforcement:** `tools/i18n/` + `tests/unit/i18n/no-hans.test.ts`.
 **Purpose:** the TW-register term list that zh-Hant-TW copy is written from, the banned-word
 list, the language-tag decision, and how "no Simplified Chinese ships" is guaranteed. The zh
-string drafts in the catalogs are team drafts pending owner review (D-442).
+strings in the catalogs are the D-442 drafts, approved by D-444 with the S8 in-game capture as
+the evidence artifact.
 
 ## 1. The language tag: `zh-Hant-TW` (decided)
 
@@ -28,10 +29,9 @@ string drafts in the catalogs are team drafts pending owner review (D-442).
 
 ## 2. Glossary (TW-first)
 
-**How to read this table.** _TW term_ is what HORDEN should ship. _Shipped_ quotes the
-current zh-Hant-TW catalog draft on this branch (`—` = the term appears nowhere in shipped
-strings yet; "EN-only" = the concept lives in content copy, whose text is English-only
-today, so no zh surface exists for it yet). _Tier_ grades the evidence:
+**How to read this table.** _TW term_ is what HORDEN ships. _Shipped_ quotes the current
+zh-Hant-TW catalog (`—` = the term appears nowhere in shipped strings yet). _Tier_ grades the
+evidence:
 
 | Tier | Meaning                                                                                                                       |
 | ---- | ----------------------------------------------------------------------------------------------------------------------------- |
@@ -40,37 +40,37 @@ today, so no zh surface exists for it yet). _Tier_ grades the evidence:
 | T3   | community post quoting in-game strings (巴哈姆特 guides, HoYoLAB user posts)                                                  |
 | U    | translator-knowledge convention, not source-verified in this research pass                                                    |
 
-A `pending Qn` status means the choice is an open owner question (§ 2.5) — the row is **not**
-decided; ship the current catalog value as-is until ratification. Source IDs (S…) resolve in
-the source register (§ 6).
+A `ratified Qn` status marks the choice the owner adopted in the ratification table (§ 2.5,
+D-444); the shipped catalog value is that choice. Source IDs (S…) resolve in the source
+register (§ 6).
 
 ### 2.1 Terms
 
-| #   | English (context)               | TW term                                        | Shipped zh-Hant-TW draft                                                                                             | Tier · source (URLs in § 6)                                              | Status                          |
+| #   | English (context)               | TW term                                        | Shipped zh-Hant-TW                                                                                             | Tier · source (URLs in § 6)                                              | Status                          |
 | --- | ------------------------------- | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ | ------------------------------- |
-| 1   | crit rate (stat)                | 爆擊率                                          | — (content copy is EN-only today)                                                                                    | T3 quoting in-game 爆擊率(Critical Rate) [S14]; mainstream T2 暴擊率 [S10][S12] | pending Q1 — 爆擊/暴擊 family    |
-| 2   | crit damage                     | 爆擊傷害 (match #1)                            | — (EN-only)                                                                                                          | T3 [S14]; contrast T2 [S10][S12][S13]                                    | pending Q1                       |
-| 3   | critical hit (“on crit …”)      | 爆擊 (match #1)                                | — (EN-only)                                                                                                          | T2 in-game 「暴擊時有 10 % 機率…」 [S10]; see § 2.2                       | pending Q1                       |
+| 1   | crit rate (stat)                | 爆擊率                                          | 爆擊率 +3%。, 爆擊率 +5%。 (upgrade effects)                                                                          | T3 quoting in-game 爆擊率(Critical Rate) [S14]; mainstream T2 暴擊率 [S10][S12] | ratified Q1 (2026-11-11) — 爆擊 family |
+| 2   | crit damage                     | 爆擊傷害 (match #1)                            | — (no shipped string yet)                                                                                             | T3 [S14]; contrast T2 [S10][S12][S13]                                    | ratified Q1                      |
+| 3   | critical hit (“on crit …”)      | 爆擊 (match #1)                                | 提高造成爆擊的機率。 (laboratory precision)                                                                            | T2 in-game 「暴擊時有 10 % 機率…」 [S10]; see § 2.2                       | ratified Q1                      |
 | 4   | lifesteal                       | 吸血                                            | — (EN-only)                                                                                                          | U — TW player-vocabulary convention; formal alternative 生命偷取          | —                                |
 | 5   | attack speed                    | 攻擊速度; compact 攻速                          | — (EN-only)                                                                                                          | T3 quoting in-game 攻速 [S14]; 攻擊速度 U                                 | —                                |
 | 6   | cooldown                        | 冷卻時間; compact 冷卻                          | 冷卻 (laboratory), 冷卻中 (HUD)                                                                                       | T2 「冷卻時間」 [S12]                                                     | shipped — matches                |
 | 7   | damage                          | 傷害                                            | 造成傷害 / 承受傷害 (results), 傷害數字 (settings, disabled)                                                          | T2 [S10][S12]                                                            | shipped — matches                |
 | 8   | armor                           | 護甲                                            | —                                                                                                                    | U                                                                         | —                                |
-| 9   | max HP                          | 生命值上限; compact 血量                        | 最大生命 (hub)                                                                                                        | U                                                                         | pending Q8                       |
+| 9   | max HP                          | 生命值上限; compact 血量                        | 生命值上限 (hub)                                                                                                      | U                                                                         | ratified Q8                      |
 | 10  | XP                              | 經驗值; compact 經驗                            | 經驗, 額外經驗 (HUD)                                                                                                  | U                                                                         | shipped — matches                |
 | 11  | level up                        | 升級                                            | 升級 {level} (level-up), 升級實驗室 (laboratory)                                                                      | U                                                                         | shipped — matches                |
 | 12  | upgrade (pick / make stronger)  | 升級; 強化 for an empowerment                   | 選擇一項強化 (level-up prompt), 技能強化 (hub)                                                                        | T3 升級/移除 card verbs [S21]; T1 強化 [S6]                              | shipped — matches                |
 | 13  | difficulty                      | 難度                                            | 難度 (settings)                                                                                                       | U                                                                         | shipped — matches                |
-| 14  | boss                            | 頭目 (ARPG standard label); “BOSS” ok in stylized UI | 首領 (HUD), 小首領 / 最終首領 (results), 擊敗首領 (statistics), 首領登場 (settings help)                          | U; 首領 also occurs in TW copy                                            | pending Q5 — shipped is 首領     |
-| 15  | elite (enemy)                   | 精英                                            | 菁英 (HUD, results tiers)                                                                                             | U                                                                         | pending Q6                       |
+| 14  | boss                            | 頭目 (ARPG standard label); “BOSS” ok in stylized UI | 頭目 (HUD), 小頭目 / 最終頭目 (results), 擊敗頭目 (statistics), 頭目登場 (settings help), 頭目/根獸 (content) | U; 首領 also occurs in TW copy                                            | ratified Q5 — shipped is 頭目    |
+| 15  | elite (enemy)                   | 精英                                            | 精英 (HUD, results tiers), 精英 content names                                                                          | U                                                                         | ratified Q6                      |
 | 16  | enemy                           | 敵人; adjectival 敵方                           | —                                                                                                                    | U                                                                         | —                                |
 | 17  | wave (of enemies)               | 波次; counting 第 N 波                          | 波次 (HUD, pause)                                                                                                     | U                                                                         | shipped — matches                |
 | 18  | spawn point                     | 生成點 (objects); 刷新點 (respawn spots, jargon) | —                                                                                                                    | U                                                                         | —                                |
 | 19  | respawn                         | 重生                                            | —                                                                                                                    | U — keep distinct from 復活 (revive)                                      | —                                |
 | 20  | skill                           | 技能                                            | 技能, 初始技能 (hub), 新技能                                                                                          | U                                                                         | shipped — matches                |
 | 21  | talent / passive                | 天賦 (passive-tree style); 技能 for active      | 被動 (disabled passive slot, 「本階段尚未開放」)                                                                      | T2 「核心天賦」 [S10][S11]                                                | — — no passive-tree content yet  |
-| 22  | reroll                          | 重抽                                            | 重抽（{count}）, 沒有重抽次數 (overlay); 升級：重抽／… (controls)                                                     | U — reasoned, not shipped-string-backed (§ 2.3)                           | pending Q9                       |
-| 23  | banish / remove (an option)     | 移除                                            | 放逐選中的卡（{count}）, 沒有放逐次數 (overlay); …／放逐／略過 (controls)                                             | T3 StS-family zh-TW 移除卡牌 [S21]; 放逐 is the card-game “banish” register | pending Q2 — shipped is 放逐     |
+| 22  | reroll                          | 重抽                                            | 重抽（{count}）, 沒有重抽次數 (overlay); 升級：重抽／… (controls)                                                     | U — reasoned, not shipped-string-backed (§ 2.3)                           | ratified Q9 — keeper             |
+| 23  | banish / remove (an option)     | 移除                                            | 移除選中的卡（{count}）, 沒有移除次數 (overlay); 升級：重抽／移除／略過 (controls)                                    | T3 StS-family zh-TW 移除卡牌 [S21]; 放逐 is the card-game “banish” register | ratified Q2 — shipped is 移除    |
 | 24  | pause                           | 暫停                                            | 暫停 (pause menu)                                                                                                     | U                                                                         | shipped — matches                |
 | 25  | resume                          | 繼續                                            | 繼續, 繼續遊玩 (pause menu)                                                                                           | U                                                                         | shipped — matches                |
 | 26  | settings                        | 設定 (never 設置 — banned, § 3)                  | 設定 (hub tab, settings panel)                                                                                        | U — high-confidence TW menu convention                                    | shipped — matches                |
@@ -78,15 +78,15 @@ the source register (§ 6).
 | 28  | restart (full run restart)      | 重新開始                                        | 重試 (results button, EN key `restart` = “Retry”)                                                                     | U                                                                         | note — see below                 |
 | 29  | victory                         | 勝利                                            | 區域淨空 (outcomeVictory — flavour wording)                                                                           | U                                                                         | note — see below                 |
 | 30  | defeat / death screen           | 遊戲結束 (“your run ended”); 落敗 acceptable in flavour lines | 落敗 (outcomeFailure); 「你的生物被擊倒了。」 (results subline)                                              | U                                                                         | note — see below                 |
-| 31  | run (rogue-like noun)           | 一局 (formal: 對局)                             | 冒險 (keeper — 開始冒險, 放棄冒險, 本次冒險, 「下次冒險開始時」)                                                      | T1 Steam TW store copy 局 [S5]; T1 對局 [S9]                              | pending Q9 — shipped is 冒險     |
+| 31  | run (rogue-like noun)           | 一局 (formal: 對局)                             | 冒險 (keeper — 開始冒險, 放棄冒險, 本次冒險, 「下次冒險開始時」)                                                      | T1 Steam TW store copy 局 [S5]; T1 對局 [S9]                              | ratified Q9 — keeper (冒險 kept) |
 | 32  | gold                            | 金幣                                            | — (the shipped currency is Essence — § 2.5)                                                                           | U                                                                         | —                                |
 | 33  | movement speed                  | 移動速度                                        | 移動速度 (hub)                                                                                                        | T1 「移動速度」 [S8]                                                      | shipped — matches                |
 | 34  | range                           | 射程 (attack range); 範圍 (coverage area)       | —                                                                                                                    | U                                                                         | —                                |
 | 35  | AoE                             | 範圍傷害; the loanword AOE is accepted TW usage | —                                                                                                                    | U                                                                         | —                                |
 | 36  | chance / probability            | 機率                                            | — (EN-only)                                                                                                           | T2 「機率」 throughout [S10]                                              | 概率 banned — § 3                |
-| 37  | slow (debuff)                   | 減速                                            | 緩速 (statusSlow)                                                                                                     | U; AoV TW ships 減速-type verbs [S8]                                      | pending Q7                       |
+| 37  | slow (debuff)                   | 減速                                            | 減速 (statusSlow)                                                                                                     | U; AoV TW ships 減速-type verbs [S8]                                      | ratified Q7                      |
 | 38  | stun                            | 暈眩                                            | —                                                                                                                    | T1 「暈眩」 [S8]                                                          | —                                |
-| 39  | burn (DoT)                      | 點燃                                            | 燃燒 (statusBurn)                                                                                                     | T2 status family 「點燃、燃燒、中毒」 — shipped label is 點燃 [S10]       | pending Q7                       |
+| 39  | burn (DoT)                      | 點燃                                            | 點燃 (statusBurn)                                                                                                     | T2 status family 「點燃、燃燒、中毒」 — shipped label is 點燃 [S10]       | ratified Q7                      |
 | 40  | poison                          | 中毒 (status: 中毒)                             | 中毒 (statusPoison)                                                                                                   | T2 [S10]                                                                  | shipped — matches                |
 | 41  | bleed                           | 流血                                            | —                                                                                                                    | T2 [S10]                                                                  | —                                |
 | 42  | shield                          | 護盾                                            | 護盾 (shield status)                                                                                                  | T1 「護盾」 [S8]                                                          | shipped — matches                |
@@ -111,8 +111,8 @@ term list. Notes on the rows marked `note`:
   “Retry”; 重新開始 stays reserved for a true “restart the run” action if one is added.
 - **Rows 29–30.** No literal 勝利 string ships: the victory outcome reads 區域淨空 (flavour),
   failure reads 落敗. 勝利 remains the default term for any new victory chrome; 遊戲結束 is the
-  candidate for the death screen header (pending — not a ratified Q, recorded here so S4 does not
-  pick silently).
+  candidate for the death screen header (recorded as an open copy candidate — not a ratified Q,
+  and unchanged by the ratification).
 - **Row 43.** 狀態效果 (shipped, neutral) versus 異常狀態 (ARPG-standard class noun). The HUD
   section lists buffs too, so the neutral label is defensible; flagged for the ratification table
   as an observation, not a change.
@@ -129,13 +129,11 @@ gathered:
   HoYoLAB official HSR copy writes 暴擊傷害或暴擊率 [S13].
 - 打击-family verbs (擊中, 暴擊時…) appear in the same mirror corpus [S10].
 
-The current working ruling keeps the **爆擊 family** for HORDEN’s internal copy while the family
-choice stays **open as Q1** (MapleStory-TW precedent vs mainstream ARPG precedent). Because the
-spelling is unratified, no spelling is on the banned list (§ 3): banning 暴擊 now would pre-empt
-Q1. Once Q1 lands, the losing spelling joins the ban list and the flagship assertions
-(`爆擊率`, or the ratified spelling) arrive with the content-copy step. Nothing in the shipped
-UI strings contains either spelling yet — the crit concept lives in content copy, whose text is
-English-only on this base.
+The owner ratified the **爆擊 family** (Q1, 2026-11-11, D-444): HORDEN copy — catalogs and
+content effects alike — uses 爆擊 / 爆擊率 / 爆擊傷害 everywhere, and the flagship expectation
+asserts 爆擊率 where the English crit id appears. 暴擊 stays off the ban list (§ 3): it is legal
+Traditional, never a script violation — it is simply not HORDEN’s register spelling. Mixed
+spellings across screens stay the defect to avoid.
 
 ### 2.3 重抽: the one coinage with no shipped TW string to copy
 
@@ -148,26 +146,25 @@ approve the coinage (with the other keepers, § 2.4).
 
 | Concept                | TW term              | Shipped sites (this base)                                                                 | Note                                                    |
 | ---------------------- | -------------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------- |
-| essence (currency)     | 精華                  | hub tab, pause confirm, results (無「沒有獲得精華」), laboratory cost copy — 6+ sites, consistent | Q9 keeper                                                 |
-| run                    | 冒險                  | 開始冒險, 放棄冒險, 本次冒險, 下次冒險開始時, statistics 冒險總次數                         | Q9 keeper; the researched TW register is 局/對局 (row 31) |
-| seed                   | 種子                  | pause 種子, results breakdown copy                                                          | Q9 keeper                                                 |
-| reroll                 | 重抽                  | see row 22 (§ 2.3)                                                                          | Q9 keeper                                                 |
+| essence (currency)     | 精華                  | hub tab, pause confirm, results (無「沒有獲得精華」), laboratory cost copy — 6+ sites, consistent | ratified Q9 — keeper                                                 |
+| run                    | 冒險                  | 開始冒險, 放棄冒險, 本次冒險, 下次冒險開始時, statistics 冒險總次數                         | ratified Q9 — keeper; the researched TW register is 局/對局 (row 31) |
+| seed                   | 種子                  | pause 種子, results breakdown copy                                                          | ratified Q9 — keeper                                                 |
+| reroll                 | 重抽                  | see row 22 (§ 2.3)                                                                          | ratified Q9 — keeper                                                 |
 | score / kills / uptime | 分數 / 擊殺 / 存活時間 | results + statistics labels                                                                 | consistent; no question                                   |
 | level (stage count)    | 關卡                  | statistics/hub stage copy                                                                   | consistent; no question                                   |
 | settings               | 設定                  | row 26                                                                                      | clean of the banned 設置 — the word-ban scan guards it      |
 
-### 2.5 Open owner questions this glossary depends on (none decided here)
+### 2.5 The owner question table (adopted in full, 2026-11-11 — D-444)
 
-The S4 catalog-correction step and this doc’s statuses stay blocked on the ratification table
-(S2 step). The rows above reference these question IDs; the questions themselves (each with both
-candidate spellings/wordings) are Q1 (crit family), Q2 (banish: 放逐 vs 移除), Q3 (skip unify:
-跳過 vs 略過 — the shipped strings use both, a defect), Q4 (ultimate unify: hud/hub 終極技 vs
-controls 必殺技), Q5 (boss: 首領 vs 頭目), Q6 (elite: 菁英 vs 精英), Q7 (status verbs: 燃燒 vs
-點燃, 緩速 vs 減速), Q8 (max health: 最大生命 vs 生命值上限/血量), Q9 (keepers 精華/冒險/種子/
-重抽), Q10 (no OS locale autodetect), Q11 (content zh fields excluded from the canonical content
-hash), Q12 (flag rendering: gradient ROC vs pixel-art sprite — § 5), Q13 (D-442 draft ratification
-incl. deferred strings). Q3 and Q4 are shipped-internal inconsistencies (two spellings of one
-concept), so they are defects to unify, not vocabulary picks; they gate S4, not this glossary.
+The owner answered the table with “lgtm”: every recommendation was adopted and is binding. The
+rows above cite these question IDs. The adopted answers: Q1 爆擊 family; Q2 Banish → 移除;
+Q3 Skip unified → 略過; Q4 Ultimate unified → 終極技; Q5 Boss family → 頭目 (小頭目, 最終頭目);
+Q6 精英; Q7 點燃 / 減速; Q8 生命值上限; Q9 keepers 精華 / 冒險 / 種子 / 重抽 kept (重抽 explicitly
+approved); Q10 no OS locale autodetect; Q11 localized content fields excluded from the canonical
+content hash (`11` § 4 (11.4.9)); Q12 the ROC flag must show the 12-ray white sun (§ 5); Q13 the
+D-442 drafts approved with the S8 in-game capture as the evidence artifact. Q3 and Q4 were
+shipped-internal inconsistencies (two spellings of one concept); the catalogs now read 略過 and
+終極技 everywhere.
 
 ## 3. Banned words (Simplified-flavored wording built from shared characters)
 
@@ -185,9 +182,12 @@ Enforcement: the substring ban list in `tools/i18n/no-hans.mjs`, asserted in
 `tests/unit/i18n/no-hans.test.ts` (both directions: injecting a banned word must flag it; the
 shipped catalogs must scan clean). None of the three appears in any shipped string today.
 
-Not on the ban list: **暴擊**. The 爆擊/暴擊 spelling family is Q1 (§ 2.2); whichever spelling
-the owner ratifies, the losing one joins this table at that moment and never before — a ban
-here would pre-empt the open question.
+Each ban above is a **UI-term ban, not a script claim**: the words are CN wording written in
+legal Traditional characters, and the TW replacement is the copy rule, not a glyph fix. Not on
+the ban list: **暴擊**. Q1 landed with the 爆擊 family ratified (§ 2.2), and the earlier
+expectation that the losing spelling would join this table never triggers — a spelling choice is
+not a script violation, and a ban here could only ever be register wording, which the ratified
+copy already enforces.
 
 ## 4. Guaranteeing “no Simplified ships” (and what it honestly cannot catch)
 
@@ -199,10 +199,10 @@ design (§ 6, S2) mapped onto what this repo actually enforces:
 
 | Layer | Rule                                                                                                     | Enforced by                                                            |
 | ----- | -------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| 0     | zh-Hant copy is **written natively in TW conventions from the English source** (this glossary is its term list). Never machine-translate Chinese→Chinese; never import a zh-Hans string “converted up” — conversion is lossy exactly in the ambiguous cases, as OpenCC itself warns (S1). No zh-Hans locale ever exists in the repo, so there is no Simplified source to leak from. | review discipline; this doc; D-442 owner review of drafts              |
+| 0     | zh-Hant copy is **written natively in TW conventions from the English source** (this glossary is its term list). Never machine-translate Chinese→Chinese; never import a zh-Hans string “converted up” — conversion is lossy exactly in the ambiguous cases, as OpenCC itself warns (S1). No zh-Hans locale ever exists in the repo, so there is no Simplified source to leak from. | review discipline; this doc; the D-442 drafts, owner-approved per D-444            |
 | 1     | **Simplified-only codepoint scan (hard failure).** Every zh-Hant-TW string value in every catalog — plus the locale endonym/title/code constants — must contain no character from the committed set of TR38 case-3 code points. The scan reads the real imported catalog modules, not regexes over source text. | `tools/i18n/no-hans.mjs` + `tools/i18n/unihan-hans.txt` + `tests/unit/i18n/no-hans.test.ts` |
 | 2     | OpenCC `s2t` diff tripwire (dictionary gate with an allow-list for 里/裡-style variant pairs). **Not shipped:** it would add an external runtime/CI dependency, which the change explicitly rules out; its practical coverage comes from layers 1+3+0. Recorded as a known gap, not a silent drop. | — (gap, by scope decision)                                              |
-| 3     | **Word layer (hard failure).** The banned-word substrings of § 3. The 爆擊/暴擊 spelling-family ban joins once Q1 lands. Expected-word “flagship” assertions (a ratified term must appear where its English id appears) land with the content-copy step, when zh content strings exist. | `tools/i18n/no-hans.mjs` ban list; flagship assertions deferred with content zh fields |
+| 3     | **Word layer (hard failure).** The banned-word substrings of § 3 — UI-term bans, not script claims. Q1 landed with the 爆擊 family ratified, so no spelling ban joined (§ 3). Expected-word “flagship” assertions: a ratified term must appear where its English id appears. | `tools/i18n/no-hans.mjs` ban list; flagship assertions in `tests/unit/i18n/no-hans.test.ts` and `tests/unit/i18n/content-zh.test.ts` |
 | 4     | **Locale-code rule (structural).** Every locale ID matches `^(en(-US)?)$` or `^zh-Hant(-TW)?$`; `zh`, `zh-TW`, `zh-Hans`, `zh-CN`, `zh-SG` anywhere is a defect. | the `UiLocale` enum itself + save-schema repair/validate tests; asserted again in `tests/unit/i18n/no-hans.test.ts` |
 
 **What layer 1 catches** (measured against the committed Unicode 18.0.0 set): hard Simplified
@@ -222,10 +222,11 @@ by construction:**
   writing policy is to use them TW-conventionally from day one (裡 preferred; 著 kept where
   correct).
 
-Residual risks, stated plainly: the scan covers the static shipped strings; dynamic Chinese
-(content-record zh fields, future contributor text) joins the scan when those fields exist —
-the content-copy step carries its own no-Hans assertion. Glyph shape is the other half of
-“looks Traditional”: the :lang(zh-Hant) font stack ships per D-443 and is not re-litigated here.
+Residual risks, stated plainly: the scan covers the static shipped strings, and the
+content-record zh fields are shipped strings too — `tests/unit/i18n/content-zh.test.ts` asserts
+every authored value passes the codepoint scan and the word bans. Glyph shape is the other half
+of “looks Traditional”: the :lang(zh-Hant) font stack ships per D-443 and is not re-litigated
+here.
 
 The committed codepoint data (`tools/i18n/unihan-hans.txt`, Unicode-version header) makes the
 test fully offline; `tools/i18n/fetch-unihan.mjs` regenerates it from the pinned unicode.org
@@ -238,9 +239,11 @@ Flag badges for the language menu ship as pure CSS gradients keyed by `LOCALE_FL
 choice live in DECISIONS D-442/D-443 and are not restated here. One background fact worth
 pinning: emoji flags (🇹🇼/🇺🇸) are regional-indicator pairs that Windows never renders as flags
 at all — the platform matrix is in Emojipedia’s reference (<https://emojipedia.org/flags/>),
-S17 — so an emoji-flag UI is not an option on the primary desktop platform. **Open Q12:** the
-gradient ROC badge carries a plain white disc, not the 12-ray sun; C17 permits a pixel-art
-sprite replacement later. Nothing about the flag artwork is decided beyond C17 in this doc.
+S17 — so an emoji-flag UI is not an option on the primary desktop platform. **Q12 ratified
+(2026-11-11, D-444):** the ROC badge must show the 12-ray white sun — the owner’s identity
+requirement is the sun’s rays. Both C17-conforming techniques stay legal (the CSS-gradient
+background or a tiny pixel-art sprite); the pixel-art sprite commit carrying the 12-ray sun
+follows this ratification, and until it lands the gradient badge shows its plain white disc.
 
 ## 6. Source register (tiers and IDs used by the glossary)
 
