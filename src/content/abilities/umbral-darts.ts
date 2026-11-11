@@ -10,6 +10,8 @@ export const umbralDarts: AbilityDef = {
   id: "umbral_darts" as AbilityDef["id"],
   name: "Umbral Darts",
   description: "Fans a clutch of shadow darts at a random foe.",
+  nameZhHant: "暗影飛鏢",
+  descriptionZhHant: "朝隨機敵人呈扇形發射一束暗影飛鏢。",
   iconId: "ico_umbral_darts",
   element: "Shadow",
   category: "projectile",
@@ -62,10 +64,30 @@ export const umbralDarts: AbilityDef = {
 
   levelDescriptions: [],
   upgradeTrack: [
-    { level: 2, baseDamageMult: 1.15, effectText: "Umbral Darts damage +15%." },
-    { level: 3, projectileCountAdd: 1, effectText: "Fires one extra dart." },
-    { level: 4, critChanceAdd: 0.05, effectText: "Crit chance +5%." },
-    { level: 5, baseDamageMult: 1.35, effectText: "Umbral Darts damage +35%." },
+    {
+      level: 2,
+      baseDamageMult: 1.15,
+      effectText: "Umbral Darts damage +15%.",
+      effectTextZhHant: "暗影飛鏢傷害 +15%。",
+    },
+    {
+      level: 3,
+      projectileCountAdd: 1,
+      effectText: "Fires one extra dart.",
+      effectTextZhHant: "多發射一枚飛鏢。",
+    },
+    {
+      level: 4,
+      critChanceAdd: 0.05,
+      effectText: "Crit chance +5%.",
+      effectTextZhHant: "爆擊率 +5%。",
+    },
+    {
+      level: 5,
+      baseDamageMult: 1.35,
+      effectText: "Umbral Darts damage +35%.",
+      effectTextZhHant: "暗影飛鏢傷害 +35%。",
+    },
   ],
   levelMax: ABILITY_LEVEL_MAX,
   evolutionIngredientOf: [],

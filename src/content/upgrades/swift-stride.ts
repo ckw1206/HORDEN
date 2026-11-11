@@ -11,6 +11,8 @@ export const swiftStride: UpgradeDef = {
   id: "swift_stride" as UpgradeDef["id"],
   name: "Swift Stride",
   description: "You move faster and your dashes come back sooner.",
+  nameZhHant: "迅捷步伐",
+  descriptionZhHant: "移動更快，衝刺冷卻更短。",
   iconId: "ico_swift_stride",
   category: "Passive",
   rarity: "Common",

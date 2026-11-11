@@ -10,6 +10,8 @@ export const voltaicArc: AbilityDef = {
   id: "voltaic_arc" as AbilityDef["id"],
   name: "Voltaic Arc",
   description: "Leaps between nearby foes in a crackling chain.",
+  nameZhHant: "伏特電弧",
+  descriptionZhHant: "以劈啪作響的連鎖在近距離敵人之間跳躍。",
   iconId: "ico_voltaic_arc",
   element: "Lightning",
   category: "aoe",
@@ -62,10 +64,30 @@ export const voltaicArc: AbilityDef = {
 
   levelDescriptions: [],
   upgradeTrack: [
-    { level: 2, baseDamageMult: 1.2, effectText: "Voltaic Arc damage +20%." },
-    { level: 3, chainCountAdd: 1, effectText: "Chains to one more foe." },
-    { level: 4, chainRangeAddM: 1.5, effectText: "Chain range +1.5 m." },
-    { level: 5, baseDamageMult: 1.35, effectText: "Voltaic Arc damage +35%." },
+    {
+      level: 2,
+      baseDamageMult: 1.2,
+      effectText: "Voltaic Arc damage +20%.",
+      effectTextZhHant: "伏特電弧傷害 +20%。",
+    },
+    {
+      level: 3,
+      chainCountAdd: 1,
+      effectText: "Chains to one more foe.",
+      effectTextZhHant: "多連鎖一名敵人。",
+    },
+    {
+      level: 4,
+      chainRangeAddM: 1.5,
+      effectText: "Chain range +1.5 m.",
+      effectTextZhHant: "連鎖距離 +1.5 公尺。",
+    },
+    {
+      level: 5,
+      baseDamageMult: 1.35,
+      effectText: "Voltaic Arc damage +35%.",
+      effectTextZhHant: "伏特電弧傷害 +35%。",
+    },
   ],
   levelMax: ABILITY_LEVEL_MAX,
   evolutionIngredientOf: [],

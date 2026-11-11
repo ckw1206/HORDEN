@@ -17,7 +17,7 @@ import {
   useRunUiSelector,
   type RunUiState,
 } from "../store";
-import { useHudStrings } from "./hud-context";
+import { useHudLocale, useHudStrings } from "./hud-context";
 import {
   buildBossBarView,
   buildDashView,
@@ -28,7 +28,7 @@ import {
 
 /** H4: the region's display name. Renders nothing for an empty or unknown key. */
 export function RegionNameView({ regionNameKey }: { readonly regionNameKey: string }) {
-  const name = regionDisplayName(regionNameKey);
+  const name = regionDisplayName(regionNameKey, useHudLocale());
   if (name === null) return null;
   return (
     <div className="hz-region-name" data-testid="hud-region-name">
@@ -86,7 +86,7 @@ export function WaveStripView({ waveIndex }: { readonly waveIndex: number }) {
 /** H9 + H10: the boss health bar, its phase pips and the Enraged tag. No threshold notches (`08` §6.6). */
 export function BossBarView({ boss }: { readonly boss: Parameters<typeof buildBossBarView>[0] }) {
   const strings = useHudStrings();
-  const view = buildBossBarView(boss);
+  const view = buildBossBarView(boss, useHudLocale());
   return (
     <div
       className="hz-boss hz-hud-window"
@@ -235,7 +235,8 @@ export function ConnectedRegionInfo() {
   const key = useRunUiSelector(selectRegionNameKey);
   const objective = useRunUiSelector(selectObjective);
   const waveIndex = useRunUiSelector(selectWaveIndex);
-  const name = key === null ? null : regionDisplayName(key);
+  const locale = useHudLocale();
+  const name = key === null ? null : regionDisplayName(key, locale);
   if (name === null && objective.trim() === "" && waveIndex === null) return null;
   return (
     <div className="hz-hud-top-left hz-hud-window" data-testid="hud-region-layer">

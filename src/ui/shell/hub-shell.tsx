@@ -7,7 +7,7 @@
  * that uses the arrows itself.
  */
 
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useRef, type KeyboardEvent } from "react";
 import { useStore } from "zustand";
 import { CHARACTER_DEFS, type CharacterDef } from "@/content/creatures";
 import type { HubPort, RunSetup } from "@/core/contracts";
@@ -142,7 +142,7 @@ export function HubScreens({
     );
   }
   if (!isHubTab(state.screen)) return null;
-  const cards = buildCreatureCards(characters, state.ownedCreatureIds);
+  const cards = buildCreatureCards(characters, state.ownedCreatureIds, undefined, locale);
   const tab = state.screen;
   return (
     <div lang={locale} className="hz-v2 hz-hub" data-testid="hub">
@@ -206,9 +206,9 @@ function inLocaleMenu(target: EventTarget): boolean {
 export function HubShell(props: HubShellProps) {
   const state = useStore(props.store);
   const root = useRef<HTMLDivElement>(null);
-  const [regions] = useState(regionNames);
   const characters = props.characters ?? CHARACTER_DEFS;
   const locale = useStore(props.settingsStore, (s) => s.settings.locale);
+  const regions = regionNames(locale);
 
   useEffect(() => {
     if (root.current !== null) focusScreen(root.current);

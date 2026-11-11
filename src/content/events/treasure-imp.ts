@@ -15,6 +15,8 @@ export const treasureImp: RoundEventDef = {
   id: "treasure_imp",
   displayName: "Gilded Imp",
   description: "A gilded imp bolts across the field: catch it for Essence and XP.",
+  nameZhHant: "鎏金小鬼",
+  descriptionZhHant: "一隻鎏金小鬼飛奔穿過場地：抓住它可獲得精華與經驗值。",
   weight: EVENT_TREASURE_WEIGHT,
   minRound: EVENT_TREASURE_MIN_ROUND,
   modes: ["classic", "survival"],

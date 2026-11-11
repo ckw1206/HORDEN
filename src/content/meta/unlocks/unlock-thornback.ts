@@ -6,4 +6,5 @@ export const unlock_thornback: UnlockDef = {
   creatureId: "thornback",
   trigger: { kind: "stageCompletion", mode: "classic" },
   requirementText: "Complete a Classic run",
+  requirementTextZhHant: "完成一次經典模式冒險",
 };

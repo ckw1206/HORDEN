@@ -218,6 +218,7 @@ const phase3 = {
 export const finalbossRootheart: BossDef = {
   id: "finalboss_rootheart" as BossDefId,
   displayName: "Rootheart",
+  nameZhHant: "根心",
   // `06` §11: the region-3 sanctum encounter; `R-13.6` gates its trigger.
   arenaId: "arena_rootheart_sanctum",
   baseMaxHealth: 4200,

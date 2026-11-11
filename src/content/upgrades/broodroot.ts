@@ -12,6 +12,8 @@ export const broodroot: UpgradeDef = {
   id: "broodroot" as UpgradeDef["id"],
   name: "Broodroot",
   description: "Rooted growth answers harm with a brief barrier.",
+  nameZhHant: "巢根",
+  descriptionZhHant: "扎根的生長以短暫護盾回應傷害。",
   iconId: "ico_broodroot",
   category: "Passive",
   rarity: "Epic",

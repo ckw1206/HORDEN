@@ -10,6 +10,8 @@ export const bulwarkTide: AbilityDef = {
   id: "bulwark_tide" as AbilityDef["id"],
   name: "Bulwark Tide",
   description: "Wreathes the caster in a slowing tide for four seconds.",
+  nameZhHant: "壁壘之潮",
+  descriptionZhHant: "以減速潮流環繞施法者四秒。",
   iconId: "ico_bulwark_tide",
   element: "Water",
   category: "defensive",

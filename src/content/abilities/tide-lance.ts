@@ -10,6 +10,8 @@ export const tideLance: AbilityDef = {
   id: "tide_lance" as AbilityDef["id"],
   name: "Tide Lance",
   description: "Skewers the weakest foe with a piercing water lance.",
+  nameZhHant: "潮汐之矛",
+  descriptionZhHant: "以穿透的水之長矛刺穿最弱的敵人。",
   iconId: "ico_tide_lance",
   element: "Water",
   category: "projectile",
@@ -62,10 +64,30 @@ export const tideLance: AbilityDef = {
 
   levelDescriptions: [],
   upgradeTrack: [
-    { level: 2, baseDamageMult: 1.2, effectText: "Tide Lance damage +20%." },
-    { level: 3, piercingAdd: 1, effectText: "Pierces one more foe." },
-    { level: 4, statusChanceAdd: [0.15], effectText: "Slow chance +15%." },
-    { level: 5, baseDamageMult: 1.35, effectText: "Tide Lance damage +35%." },
+    {
+      level: 2,
+      baseDamageMult: 1.2,
+      effectText: "Tide Lance damage +20%.",
+      effectTextZhHant: "潮汐之矛傷害 +20%。",
+    },
+    {
+      level: 3,
+      piercingAdd: 1,
+      effectText: "Pierces one more foe.",
+      effectTextZhHant: "多穿透一名敵人。",
+    },
+    {
+      level: 4,
+      statusChanceAdd: [0.15],
+      effectText: "Slow chance +15%.",
+      effectTextZhHant: "減速機率 +15%。",
+    },
+    {
+      level: 5,
+      baseDamageMult: 1.35,
+      effectText: "Tide Lance damage +35%.",
+      effectTextZhHant: "潮汐之矛傷害 +35%。",
+    },
   ],
   levelMax: ABILITY_LEVEL_MAX,
   evolutionIngredientOf: [],

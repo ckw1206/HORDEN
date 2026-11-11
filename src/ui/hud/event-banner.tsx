@@ -6,17 +6,22 @@
  */
 
 import { ROUND_EVENT_DEFS } from "@/content/events";
-import { useHudStrings } from "./hud-context";
+import { pickLocalized, type Locale } from "../root/kit";
+import { useHudLocale, useHudStrings } from "./hud-context";
 import { selectEventBannerId, selectRoundIndex, useRunUiSelector } from "../store";
 
-/** The authored copy for an event id, or `undefined` for an id with no record. */
+/** The authored copy for an event id in `locale` (`11` §4 (11.4.9)); `undefined` with no record. */
 export function eventCopy(
   id: string,
+  locale: Locale = "en-US",
 ): { readonly name: string; readonly description: string } | undefined {
   for (let i = 0; i < ROUND_EVENT_DEFS.length; i += 1) {
     const def = ROUND_EVENT_DEFS[i];
     if (def !== undefined && def.id === id) {
-      return { name: def.displayName, description: def.description };
+      return {
+        name: pickLocalized(locale, def.displayName, def.nameZhHant),
+        description: pickLocalized(locale, def.description, def.descriptionZhHant),
+      };
     }
   }
   return undefined;
@@ -24,7 +29,7 @@ export function eventCopy(
 
 /** The banner for an event id. A missing record renders the id, so a content gap shows. */
 export function EventBannerView({ eventId }: { readonly eventId: string }) {
-  const copy = eventCopy(eventId);
+  const copy = eventCopy(eventId, useHudLocale());
   return (
     <div
       className="hz-event-banner"

@@ -9,6 +9,8 @@ export const flameNova: AbilityDef = {
   id: "flame_nova" as AbilityDef["id"],
   name: "Flame Nova",
   description: "Bursts a ring of fire around the caster.",
+  nameZhHant: "烈焰新星",
+  descriptionZhHant: "在施法者周圍爆發一圈火焰。",
   iconId: "ico_flame_nova",
   element: "Fire",
   category: "aoe",
@@ -61,10 +63,25 @@ export const flameNova: AbilityDef = {
 
   levelDescriptions: [],
   upgradeTrack: [
-    { level: 2, baseDamageMult: 1.2, effectText: "Flame Nova damage +20%." },
-    { level: 3, radiusAdd: 1.0, effectText: "Radius +1 m." },
-    { level: 4, cooldownMult: 0.85, effectText: "Cooldown -15%." },
-    { level: 5, baseDamageMult: 1.35, effectText: "Flame Nova damage +35%." },
+    {
+      level: 2,
+      baseDamageMult: 1.2,
+      effectText: "Flame Nova damage +20%.",
+      effectTextZhHant: "烈焰新星傷害 +20%。",
+    },
+    { level: 3, radiusAdd: 1.0, effectText: "Radius +1 m.", effectTextZhHant: "半徑 +1 公尺。" },
+    {
+      level: 4,
+      cooldownMult: 0.85,
+      effectText: "Cooldown -15%.",
+      effectTextZhHant: "冷卻時間 -15%。",
+    },
+    {
+      level: 5,
+      baseDamageMult: 1.35,
+      effectText: "Flame Nova damage +35%.",
+      effectTextZhHant: "烈焰新星傷害 +35%。",
+    },
   ],
   levelMax: ABILITY_LEVEL_MAX,
   evolutionIngredientOf: [],

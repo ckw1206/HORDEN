@@ -15,8 +15,8 @@ import type { UiProjection } from "@/core/contracts";
 import { ABILITY_DEFS, SLOTS_ACTIVE_MAX } from "@/content/abilities";
 import { formatRunTimer, regionDisplayName } from "../../hud";
 import { EMPTY_RUN_TALLY, type RunTallySnapshot } from "../../store";
-import type { UpgradeCopyResolver } from "../level-up/upgrade-copy";
-import type { Locale } from "../../root/kit";
+import { localizeUpgradeCopy, type UpgradeCopyResolver } from "../level-up/upgrade-copy";
+import { pickLocalized, type Locale } from "../../root/kit";
 import { fill } from "../overlay-strings";
 import { pauseStrings, type PauseStrings } from "./pause-strings";
 
@@ -72,9 +72,11 @@ const CHIP_CATEGORY: Readonly<Record<UpgradeCategory, boolean>> = {
 
 interface AbilityFacts {
   readonly name: string;
+  readonly nameZhHant?: string;
   readonly levelMax: number;
   readonly evolves: boolean;
   readonly effectByLevel: ReadonlyMap<number, string>;
+  readonly effectByLevelZhHant: ReadonlyMap<number, string>;
 }
 
 let abilityFacts: ReadonlyMap<string, AbilityFacts> | null = null;
@@ -82,16 +84,32 @@ function factsFor(id: string): AbilityFacts | undefined {
   if (abilityFacts === null) {
     const built = new Map<string, AbilityFacts>();
     for (const def of ABILITY_DEFS) {
+      const zhRows: [number, string][] = [];
+      for (const entry of def.upgradeTrack) {
+        if (entry.effectTextZhHant !== undefined)
+          zhRows.push([entry.level, entry.effectTextZhHant]);
+      }
       built.set(def.id, {
         name: def.name,
+        ...(def.nameZhHant === undefined ? {} : { nameZhHant: def.nameZhHant }),
         levelMax: def.levelMax,
         evolves: def.evolutionIngredientOf.length > 0,
         effectByLevel: new Map(def.upgradeTrack.map((e) => [e.level, e.effectText])),
+        effectByLevelZhHant: new Map(zhRows),
       });
     }
     abilityFacts = built;
   }
   return abilityFacts.get(id);
+}
+
+/** The track text at `level` in `locale`; a level without localized text keeps English. */
+function effectText(facts: AbilityFacts | undefined, level: number, locale: Locale): string | null {
+  if (locale === "zh-Hant-TW") {
+    const zh = facts?.effectByLevelZhHant.get(level);
+    if (zh !== undefined) return zh;
+  }
+  return facts?.effectByLevel.get(level) ?? null;
 }
 
 /** The last four hex digits of the seed after a number sign (`08` §8.1 "seed short-id"). */
@@ -109,6 +127,7 @@ export function formatCompact(value: number, locale = "en-US"): string {
 function activeRow(
   active: UiProjection["activeAbilities"][number],
   t: PauseStrings,
+  locale: Locale,
 ): PauseActiveRow {
   const facts = factsFor(active.abilityId);
   const atMax = facts !== undefined && active.level >= facts.levelMax;
@@ -119,16 +138,21 @@ function activeRow(
     : fill(t.nextLevel, { level: active.level + 1 });
   return {
     abilityId: active.abilityId,
-    name: facts?.name ?? active.abilityId,
+    name:
+      facts === undefined ? active.abilityId : pickLocalized(locale, facts.name, facts.nameZhHant),
     level: active.level,
     next,
     levelLine: `${fill(t.level, { level: active.level })} · ${next}`,
-    currentText: facts?.effectByLevel.get(active.level) ?? null,
-    nextText: facts?.effectByLevel.get(active.level + 1) ?? null,
+    currentText: effectText(facts, active.level, locale),
+    nextText: effectText(facts, active.level + 1, locale),
   };
 }
 
-function pickChips(tally: RunTallySnapshot, resolveCopy: UpgradeCopyResolver): PausePickChip[] {
+function pickChips(
+  tally: RunTallySnapshot,
+  resolveCopy: UpgradeCopyResolver,
+  locale: Locale,
+): PausePickChip[] {
   const order: string[] = [];
   const level = new Map<string, number>();
   for (const pick of tally.picks) {
@@ -137,7 +161,8 @@ function pickChips(tally: RunTallySnapshot, resolveCopy: UpgradeCopyResolver): P
     level.set(pick.upgradeDefId, pick.newLevel);
   }
   return order.map((id) => {
-    const name = resolveCopy(id as Parameters<UpgradeCopyResolver>[0])?.name ?? id;
+    const record = resolveCopy(id as Parameters<UpgradeCopyResolver>[0]);
+    const name = record === undefined ? id : localizeUpgradeCopy(record, locale).name;
     const n = level.get(id) ?? 1;
     return { upgradeDefId: id, label: n > 1 ? `${name} ×${n}` : name };
   });
@@ -152,12 +177,12 @@ export function buildPauseView(
   const t = pauseStrings(locale);
   const actives = projection?.activeAbilities ?? [];
   return {
-    regionName: projection === null ? null : regionDisplayName(projection.regionNameKey),
+    regionName: projection === null ? null : regionDisplayName(projection.regionNameKey, locale),
     timer: formatRunTimer(projection?.runTimeS ?? 0),
     seed: tally.runSeed === null ? null : seedShortId(tally.runSeed),
     activeCount: fill(t.activeCount, { used: actives.length, max: SLOTS_ACTIVE_MAX }),
-    actives: actives.map((a) => activeRow(a, t)),
-    picks: pickChips(tally, resolveCopy),
+    actives: actives.map((a) => activeRow(a, t, locale)),
+    picks: pickChips(tally, resolveCopy, locale),
     stats: [
       { id: "kills", label: t.kills, value: formatCompact(tally.kills, locale) },
       { id: "dealt", label: t.dealt, value: formatCompact(tally.damageDealt, locale) },

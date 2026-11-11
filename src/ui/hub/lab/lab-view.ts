@@ -8,7 +8,7 @@
 
 import { META_STAT_MULT_CAP, META_UPGRADE_DEFS, type MetaUpgradeDef } from "@/content/meta";
 import type { ProfileReadModel } from "@/core/contracts";
-import { DEFAULT_LOCALE, formatNumber, monogram, type Locale } from "../../root/kit";
+import { DEFAULT_LOCALE, formatNumber, monogram, pickLocalized, type Locale } from "../../root/kit";
 import type { LabRefusal } from "./lab-store";
 import { labStrings, REFUSAL_KEY, type LabStrings } from "./lab-strings";
 
@@ -67,12 +67,13 @@ function rowFor(
   locale: Locale,
 ): LabRowView {
   const level = profile.metaLevels[def.id];
+  const name = pickLocalized(locale, def.displayName, def.nameZhHant);
   const base = {
     id: def.id,
-    name: def.displayName,
-    description: def.description,
+    name,
+    description: pickLocalized(locale, def.description, def.descriptionZhHant),
     iconId: def.iconId,
-    monogram: monogram(def.displayName),
+    monogram: monogram(name),
     level,
     levelMax: def.levelMax,
   };
@@ -128,7 +129,7 @@ export function labToastText(
   const strings = labStrings(locale);
   const def = META_UPGRADE_DEFS.find((candidate) => candidate.id === id);
   if (def === undefined) return strings.purchased;
-  return `${strings.purchased} · ${def.displayName} ${profile.metaLevels[id]}/${def.levelMax}`;
+  return `${strings.purchased} · ${pickLocalized(locale, def.displayName, def.nameZhHant)} ${profile.metaLevels[id]}/${def.levelMax}`;
 }
 
 /** The C13 notice line for a refused purchase (`08` §4.6). */

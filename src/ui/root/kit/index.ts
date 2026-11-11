@@ -10,6 +10,7 @@ export {
   LOCALES,
   MISSING_KEY_MARK,
   missingKeys,
+  pickLocalized,
   resolveStrings,
   setMissingKeyFlag,
 } from "./i18n";

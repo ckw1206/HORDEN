@@ -10,6 +10,8 @@ export const frostShard: AbilityDef = {
   id: "frost_shard" as AbilityDef["id"],
   name: "Frost Shard",
   description: "Tracks a foe with a chilling homing shard.",
+  nameZhHant: "冰霜碎片",
+  descriptionZhHant: "發射一枚帶著寒意的追跡碎片攻擊敵人。",
   iconId: "ico_frost_shard",
   element: "Water",
   category: "projectile",
@@ -62,9 +64,24 @@ export const frostShard: AbilityDef = {
 
   levelDescriptions: [],
   upgradeTrack: [
-    { level: 2, baseDamageMult: 1.2, effectText: "Frost Shard damage +20%." },
-    { level: 3, statusChanceAdd: [0.1], effectText: "Freeze chance +10%." },
-    { level: 5, baseDamageMult: 1.35, effectText: "Frost Shard damage +35%." },
+    {
+      level: 2,
+      baseDamageMult: 1.2,
+      effectText: "Frost Shard damage +20%.",
+      effectTextZhHant: "冰霜碎片傷害 +20%。",
+    },
+    {
+      level: 3,
+      statusChanceAdd: [0.1],
+      effectText: "Freeze chance +10%.",
+      effectTextZhHant: "凍結機率 +10%。",
+    },
+    {
+      level: 5,
+      baseDamageMult: 1.35,
+      effectText: "Frost Shard damage +35%.",
+      effectTextZhHant: "冰霜碎片傷害 +35%。",
+    },
   ],
   levelMax: ABILITY_LEVEL_MAX,
   evolutionIngredientOf: [],
