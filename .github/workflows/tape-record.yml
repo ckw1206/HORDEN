@@ -1,0 +1,74 @@
+# Throwaway recording bench for the golden and rich tapes. The state-hash fold is pinned to
+# Linux x64 (R-16.6), so the tapes are recorded on the pinned CI engine: ubuntu-latest
+# with Node from .nvmrc, per the regenerate procedure documented in
+# tests/determinism/golden-tape.test.ts and tests/determinism/rich-replay.test.ts. The bench
+# fires from the pull request that carries it; every other pull request skips this job. The
+# uploaded golden.bin and rich.bin are the authoritative artifacts of the recording.
+name: Tape record (x64)
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [dev]
+
+permissions:
+  contents: read
+
+jobs:
+  record:
+    if: github.head_ref == 'tmp/tape-x64-record'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Record the golden tape (format lock, `14` §6)
+        env:
+          WRITE_GOLDEN: "1"
+        run: pnpm exec vitest run tests/determinism/golden-tape.test.ts --reporter=verbose
+      - name: Replay gate passes against the freshly recorded tape (R-16.5)
+        run: pnpm exec vitest run tests/determinism/replay.test.ts --reporter=verbose
+      - name: Store-fold gate against the freshly recorded tape (14 §6)
+        run: pnpm exec vitest run tests/determinism/store-fold.test.ts --reporter=verbose
+      - name: Record the rich tape (R-16.5 rich gate)
+        env:
+          WRITE_RICH: "1"
+        run: pnpm exec vitest run tests/determinism/rich-replay.test.ts --reporter=verbose
+      - name: Rich replay gate passes against the freshly recorded tape (R-16.5)
+        run: pnpm exec vitest run tests/determinism/rich-replay.test.ts --reporter=verbose
+      - name: Print the recorded header.expectedHash
+        run: |
+          node -e '
+          const b = require("node:fs").readFileSync("tests/fixtures/replays/golden.bin");
+          let p = 0;
+          const u8 = () => b[p++];
+          const u16 = () => { const v = b.readUInt16LE(p); p += 2; return v; };
+          const u32 = () => { const v = b.readUInt32LE(p); p += 4; return v; };
+          u8(); u8();
+          const creatureLen = u8();
+          p += creatureLen;
+          u8();
+          if (u32() !== 0x48524454) throw new Error("bad tape magic");
+          if (u16() !== 1) throw new Error("bad tape format version");
+          const runSeed = u32();
+          const vl = u16();
+          const contentVersion = b.subarray(p, p + vl).toString("utf8"); p += vl;
+          const expectedHash = BigInt(u32()) | (BigInt(u32()) << 32n);
+          if (runSeed !== 0x5eed0001) throw new Error("unexpected runSeed " + runSeed);
+          if (contentVersion !== "fixture-v0") {
+            throw new Error("unexpected contentVersion " + contentVersion);
+          }
+          console.log("header.expectedHash =", expectedHash.toString());
+          '
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: golden-x64
+          path: |
+            tests/fixtures/replays/golden.bin
+            tests/fixtures/replays/rich.bin
+          if-no-files-found: error
