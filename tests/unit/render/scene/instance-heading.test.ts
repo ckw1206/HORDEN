@@ -3,7 +3,7 @@
  * toward the movement the snapshot publishes between two ticks, holds its last facing
  * while a tick publishes no movement, and blends the turn across `alpha` the way position
  * blends. Boss lanes are excluded — their facing comes from the published yaw column,
- * which the boss aim path owns (`R-12.9`) — and the player keeps its latched aim yaw.
+ * which the boss aim path owns (`R-12.14`) — and the player keeps its latched aim yaw.
  */
 import { describe, expect, it } from "vitest";
 import {
@@ -136,9 +136,41 @@ describe("bridge derived facing — R-2.12 (published movement drives the mesh)"
     // The row only in the snapshot pops in at its own transform, not a derived heading.
     expect(yawOf(bridge.pools[BASIC]!, 0)).toBeCloseTo(0, 6);
   });
+
+  it("blends a turn across ±π along the shortest arc at the heading blend (R-2.12, 09 §4.2)", () => {
+    // Two published moves whose headings sit just inside ∓3 rad: atan2(sin θ, cos θ) = θ
+    // (09 §11.3), so the held headings land near −3.0 then +3.0 and the turn crosses ±π.
+    const bridge = nearBridge();
+    const x1 = Math.sin(-3);
+    const z1 = Math.cos(-3);
+    const x2 = x1 + Math.sin(3);
+    const z2 = z1 + Math.cos(3);
+    bridge.update(makeSnapshot([basicRow(2, 0, 0)], { tick: 1, alpha: 1 }));
+    bridge.update(makeSnapshot([basicRow(2, x1, z1)], { tick: 2, alpha: 1 }));
+    expect(yawOf(bridge.pools[BASIC]!, 0)).toBeCloseTo(-3, 6);
+
+    bridge.update(makeSnapshot([basicRow(2, x2, z2)], { tick: 3, alpha: 0.5 }));
+    const yaw = yawOf(bridge.pools[BASIC]!, 0);
+    // prev ≈ −3.0, held ≈ +3.0, alpha 0.5: the shortest arc crosses ±π, so the drawn yaw
+    // sits at |π|. A plain non-wrapping blend would read ~0.
+    expect(Math.abs(yaw)).toBeGreaterThan(3.0);
+    expect(Math.abs(yaw)).toBeCloseTo(Math.PI, 6);
+  });
+
+  it("seeds a new row from its published yaw column, not zero, on the run's first tick (D-445)", () => {
+    const bridge = nearBridge();
+    // Tick 0 with a published yaw of 0.6 and no movement yet: a heading stamp that aliased
+    // tick 0 would skip the seed, and a zero seed would draw 0. Neither value is 0.6.
+    bridge.update(makeSnapshot([basicRow(2, 4, -2, { rotY: 0.6 })], { tick: 0, alpha: 0.5 }));
+    expect(yawOf(bridge.pools[BASIC]!, 0)).toBeCloseTo(0.6, 6);
+
+    // Still no movement next tick: the mesh keeps drawing the published yaw, whole.
+    bridge.update(makeSnapshot([basicRow(2, 4, -2, { rotY: 0.6 })], { tick: 1, alpha: 0.5 }));
+    expect(yawOf(bridge.pools[BASIC]!, 0)).toBeCloseTo(0.6, 6);
+  });
 });
 
-describe("bridge facing exclusions — R-12.9 (boss), R-14.7 (player aim)", () => {
+describe("bridge facing exclusions — R-12.14 (boss), R-14.7 (player aim)", () => {
   it("draws a boss row at its published yaw column while it moves", () => {
     const bridge = nearBridge();
     const bossRow = (x: number, z: number): RowSpec => ({

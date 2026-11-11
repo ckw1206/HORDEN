@@ -59,7 +59,7 @@ export interface LaneModel {
   readonly recipe: ModelRecipe;
   readonly cls: LaneClass;
   /** Whether the lane draws the boss outline (`09` §10.9): a boss's facing is owned
-   * by the boss aim path, so the derived movement heading must never drive it (`R-12.9`). */
+   * by the boss aim path, so the derived movement heading must never drive it (`R-12.14`). */
   readonly boss: boolean;
   /** Top of the model above its pivot, metres (rotations ignored). */
   readonly heightM: number;

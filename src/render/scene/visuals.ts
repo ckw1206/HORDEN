@@ -36,7 +36,7 @@ export interface VisualSpec {
   readonly id: string;
   readonly cls: LaneClass;
   /** Whether this lane draws a boss: its facing comes from the boss aim path, not
-   * from a derived movement heading (`R-12.9`). */
+   * from a derived movement heading (`R-12.14`). */
   readonly boss: boolean;
   readonly recipe: ModelRecipe;
   /** Instance slots in this lane's pool, from the cap rule that bounds its class. */

@@ -1,5 +1,5 @@
 /**
- * `R-12.9`, `R-11.8`: a boss’s facing is owned by the boss aim path.
+ * `R-12.14`, `R-11.8`: a boss’s facing is owned by the boss aim path.
  * `aimBossDuringWindup` turns the boss through the first half of a wind-up
  * (`moveTicksLeft * 2 > moveTicksTotal`) and holds its aim through the second
  * half, and `stepBossMovement` mirrors the walk direction — both write the
@@ -148,7 +148,7 @@ function spawnCrawler(h: SimHarness, at: { x: number; z: number }): EntityHandle
   throw new Error("the spawn drain realised an enemy with no AI record");
 }
 
-describe("R-12.9 the boss aim path owns boss facing", () => {
+describe("R-12.14 the boss aim path owns boss facing", () => {
   /** A wind-up FSM on an ACTIVE boss, `left` ticks from a `total`-tick wind-up. */
   function windupFsm(left: number, total: number): BossFsmState {
     const fsm = createBossFsmState(guardianRootbeast, 1000);

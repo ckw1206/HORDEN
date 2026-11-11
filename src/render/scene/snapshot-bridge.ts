@@ -24,7 +24,7 @@
  * here from the movement published between `prev` and `last` (`R-2.12`), blended across
  * `alpha` the way position is, and held while a tick publishes no movement — so a mesh
  * faces the direction it actually travelled and a standing mesh keeps its last facing.
- * Boss rows are excluded: a boss's facing is owned by the boss aim path (`R-12.9`), so the
+ * Boss rows are excluded: a boss's facing is owned by the boss aim path (`R-12.14`), so the
  * lane's published yaw column is drawn as-is. This is view math; it never feeds back into
  * core state.
  *
@@ -243,10 +243,12 @@ export function createSnapshotBridge(
   // Derived movement heading per row slot: the heading held at the last publish and the
   // one before it, so a turn blends across `alpha` the way position does. Sized once from
   // the row cap and reused (`R-2.12`; `09` §4.4 forbids per-frame allocation). Enemy rows
-  // answer to the pooled enemy store, so their slots stay inside the cap.
+  // answer to the pooled enemy store, so their slots stay inside the cap. The publish
+  // stamp starts at `-1`, a value no snapshot tick carries, so every slot's first publish
+  // — a run's very first tick included — seeds the heading from the row's published yaw.
   const headingHeld = new Float64Array(MAX_SNAPSHOT_ROWS);
   const headingPrev = new Float64Array(MAX_SNAPSHOT_ROWS);
-  const headingTick = new Int32Array(MAX_SNAPSHOT_ROWS);
+  const headingTick = new Int32Array(MAX_SNAPSHOT_ROWS).fill(-1);
 
   const player: PlayerPose = { x: 0, y: 0, z: 0, rotY: 0 };
   const stats: BridgeStats = {
@@ -319,7 +321,7 @@ export function createSnapshotBridge(
       // Forget derived headings too: a new run starts every mesh at the published yaw.
       headingHeld.fill(0);
       headingPrev.fill(0);
-      headingTick.fill(0);
+      headingTick.fill(-1);
     },
 
     update(snapshot: Readonly<RenderSnapshot>, cullDistanceM: number = RENDER_DISTANCE_M): void {
@@ -337,7 +339,7 @@ export function createSnapshotBridge(
         // A new run: forget derived headings, exactly as `reset` does.
         headingHeld.fill(0);
         headingPrev.fill(0);
-        headingTick.fill(0);
+        headingTick.fill(-1);
       }
       if (!hasLast || snapshot.tick !== lastTick) {
         const recycled = prev;
