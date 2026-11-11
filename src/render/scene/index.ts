@@ -65,6 +65,7 @@ export {
   angleLerp,
   composeInstanceMatrix,
   createSnapshotBridge,
+  headingFromDelta,
   lerp,
   slotOfHandle,
 } from "./snapshot-bridge";

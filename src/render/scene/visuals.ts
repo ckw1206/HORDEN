@@ -35,6 +35,9 @@ export interface VisualSpec {
   /** The model's roster `objectId`, for diagnostics. */
   readonly id: string;
   readonly cls: LaneClass;
+  /** Whether this lane draws a boss: its facing comes from the boss aim path, not
+   * from a derived movement heading (`R-12.9`). */
+  readonly boss: boolean;
   readonly recipe: ModelRecipe;
   /** Instance slots in this lane's pool, from the cap rule that bounds its class. */
   readonly capacity: number;
@@ -61,6 +64,7 @@ export const VISUALS: readonly VisualSpec[] = LANE_MODELS.map((lane) => ({
   meshKind: lane.meshKind,
   id: lane.recipe.id,
   cls: lane.cls,
+  boss: lane.boss,
   recipe: lane.recipe,
   capacity: CLASS_CAPACITY[lane.cls],
   heightM: lane.heightM,
