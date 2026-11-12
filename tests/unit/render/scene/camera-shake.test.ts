@@ -24,6 +24,16 @@ import { minAllocatedBytesPerCall } from "../alloc-guard";
 
 const FRAME_S = 1 / 60;
 
+/**
+ * The most bytes one `step` + `apply` frame may allocate. What is left under it is the
+ * boxing of doubles as they are written into the pose, and that floor is no constant: it
+ * lands anywhere between a handful of bytes and about a hundred a frame, depending on how
+ * the process happens to be shaped. Building a controller per frame instead of reusing one
+ * measures nearly two thousand, so this budget sits under the smallest allocation it exists
+ * to catch and over the highest floor.
+ */
+const MAX_SHAKE_FRAME_BYTES = 512;
+
 /** A fixed rig pose: the values are distinct so a touched field is visible. */
 function pose(): CameraPose {
   return {
@@ -170,13 +180,23 @@ describe("shake trauma — the R-4.5 budget (09 §5.6)", () => {
   it("an offset is not a constant: the sines move it between frames", () => {
     const shake = createShakeController();
     shake.addImpulse(1);
-    const seen = new Set<number>();
+    const seen = new Set<string>();
     for (let i = 0; i < 20; i += 1) {
       shake.step(FRAME_S);
       const before = pose();
       const record = { ...before };
       shake.apply(before);
-      seen.add(Number(delta(record, before).metres.toFixed(9)));
+      // The whole offset, not just its length: `R-4.5` clamps the length, so a shake held at
+      // the cap still has to move in direction and yaw from frame to frame.
+      const offset = [
+        before.eyeX - record.eyeX,
+        before.eyeY - record.eyeY,
+        before.eyeZ - record.eyeZ,
+        delta(record, before).yaw,
+      ]
+        .map((value) => value.toFixed(6))
+        .join(",");
+      seen.add(offset);
     }
     expect(seen.size).toBeGreaterThan(2);
   });
@@ -263,13 +283,28 @@ describe("shake trauma — the R-4.5 budget (09 §5.6)", () => {
 
   it("step and apply allocate nothing per frame", () => {
     const shake = createShakeController();
-    shake.addImpulse(3);
+    // The worst case the ring can hold: every live impulse is summed every frame.
+    for (let i = 0; i < SHAKE_IMPULSE_CAP; i += 1) shake.addImpulse(1 + i);
     const target = pose();
     const bytes = minAllocatedBytesPerCall(() => {
       shake.step(FRAME_S);
       shake.apply(target);
     }, 2_000);
-    // A reused pose and typed-array ring: only a few bytes of incidental runtime work.
-    expect(bytes).toBeLessThan(64);
+    expect(bytes).toBeLessThan(MAX_SHAKE_FRAME_BYTES);
+  });
+
+  it("the allocation check can fail: a controller built per frame allocates", () => {
+    // The wiring this guard exists to catch: a controller built for one frame — two typed
+    // arrays plus the object it returns — instead of one reused across frames. Measured
+    // with the same guard against the same budget, so the check above is known to bite an
+    // allocation of this module's own size.
+    const target = pose();
+    const bytes = minAllocatedBytesPerCall(() => {
+      const shake = createShakeController();
+      shake.addImpulse(3);
+      shake.step(FRAME_S);
+      shake.apply(target);
+    }, 2_000);
+    expect(bytes).toBeGreaterThan(MAX_SHAKE_FRAME_BYTES);
   });
 });

@@ -82,6 +82,23 @@ export const CAMERA_CONFIG = {
   farM: 400,
 } as const;
 
+/**
+ * The shake budget (`R-4.5`, `09` §5.6). `render/shake` spends these; nothing here
+ * decides when a shake happens, because no shake event exists (`02` §8.2).
+ */
+
+/** `R-4.5` `SHAKE_MAX_AMPLITUDE_M`, metres: the most a shake may move the eye. */
+export const SHAKE_MAX_AMPLITUDE_M = 0.35;
+
+/** `R-4.5` `SHAKE_MAX_YAW_RAD`, radians: the most a shake may turn the view. */
+export const SHAKE_MAX_YAW_RAD = 0.0175;
+
+/** `R-4.5` `SHAKE_DECAY_S`, seconds: the exponential decay every live impulse runs on. */
+export const SHAKE_DECAY_S = 0.35;
+
+/** `R-4.5` `SHAKE_IMPULSE_CAP`: live impulses at once, the oldest dropped past the cap. */
+export const SHAKE_IMPULSE_CAP = 8;
+
 /** A performance tier's render-side knobs (`13` §9.2). */
 export interface PerfTierConfig {
   /** `PERF_RENDER_DISTANCE_M`, metres (`13` §7.5). */
