@@ -266,6 +266,34 @@ describe("spawn pop — 09 §10.10", () => {
     expect(r.m[0]).toBeCloseTo(1, 6);
     expect(r.m[5]).toBeCloseTo(1, 6);
   });
+
+  it("eases out: most of the growth lands early and the last of it settles", () => {
+    const a = createAnimator([STILL]);
+    const r = rig();
+    // One extra frame: the window ends at full size, so the sample that lands on 1 is
+    // the one after the last whole window fraction.
+    const frames = Math.ceil(PRES_SPAWN_POP_S / FRAME) + 1;
+    const scale: number[] = [];
+    for (let i = 0; i < frames; i += 1) {
+      a.begin(FRAME);
+      draw(a, r, 0, 4, 0, 0);
+      scale.push(r.m[0]!);
+    }
+    // Full size at the end of the window, and never shrinking on the way.
+    expect(scale[frames - 1]!).toBeCloseTo(1, 3);
+    for (let i = 1; i < frames; i += 1) {
+      expect(scale[i]!).toBeGreaterThanOrEqual(scale[i - 1]! - 1e-9);
+    }
+    // A ramp covers equal ground in equal parts of its window. An eased pop spends the
+    // first third of the window on most of the distance and the last third on the tail
+    // of it, which is what reads as "arrives and settles" (09 §10.10).
+    const third = Math.floor(frames / 3);
+    const early = scale[third - 1]! - scale[0]!;
+    const late = scale[frames - 1]! - scale[frames - 1 - third]!;
+    expect(early).toBeGreaterThan(late + 0.1);
+    // Still a pop that takes its whole window, not a single-frame snap.
+    expect(scale[0]!).toBeLessThan(0.9);
+  });
 });
 
 describe("matrix — 09 §11.3 (+Z forward), R-14.7", () => {
