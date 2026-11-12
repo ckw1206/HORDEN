@@ -11,6 +11,7 @@
 
 import type { Vec3 } from "@/core/math";
 import type { ElevationVolume } from "./world";
+import type { InputEdgeScratch } from "./input-edges";
 
 /** `RunTimer`'s drift-free accumulator (`R-1.15`); see `sim/systems/run-timer`. */
 export interface RunClockScratch {
@@ -36,6 +37,8 @@ export interface MovementScratch {
 export interface SystemScratch {
   readonly runClock: RunClockScratch;
   readonly movement: MovementScratch;
+  /** `AbilitySystem`'s ultimate-edge consumption scratch (`sim/input-edges`, R-18.2). */
+  readonly inputEdges: InputEdgeScratch;
 }
 
 /** Build a fresh {@link SystemScratch}. Called once per run. */
@@ -48,5 +51,6 @@ export function createSystemScratch(): SystemScratch {
       surface: { floorY: 0, elevation: [] },
       surfaceRegionId: null,
     },
+    inputEdges: { lastSeqKey: 0 },
   };
 }
