@@ -232,8 +232,12 @@ export function createAnimator(profiles: readonly AnimProfile[]): Animator {
           ? PRES_BOB_AMP_FRAC * heightM[lane]! * Math.sin(TWO_PI * hz * clock + bobPhase[slot]!)
           : 0;
 
+      // The pop is eased out (`09` §10.10): the growth arrives quickly and the last of it
+      // settles, rather than covering equal ground in equal parts of the window. The floor
+      // keeps the matrix from being a degenerate zero scale on the first frame.
       const popAge = clock - popStart[slot]!;
-      const pop = popAge >= PRES_SPAWN_POP_S ? 1 : Math.max(0.001, popAge / PRES_SPAWN_POP_S);
+      const popLeft = popAge >= PRES_SPAWN_POP_S ? 0 : 1 - popAge / PRES_SPAWN_POP_S;
+      const pop = Math.max(0.001, 1 - popLeft * popLeft);
 
       const tilt = leanMaxRad * lean[lane]! * walkFade;
       const sx = scaleXZ * pop;
