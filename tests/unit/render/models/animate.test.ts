@@ -218,6 +218,28 @@ describe("hit flash — 09 §10.10", () => {
     expect(r.c[0]).toBe(1);
   });
 
+  it("takes the flash tier from the hit, and every tier reads at the same gain today (09 §7.1)", () => {
+    // The tier says which hit a flash is cued for. No rulebook magnitude separates the
+    // tiers yet, so a crit and a hit on the player are as bright as a plain hit, and a
+    // flash cued with no tier at all still flashes: the look is unchanged.
+    const peak = (tier?: "crit" | "self"): number => {
+      const a = createAnimator([STILL]);
+      const r = rig();
+      a.begin(FRAME);
+      draw(a, r, 0, 5, 0, 0);
+      expect(r.c[0]).toBe(1);
+      if (tier === undefined) a.flash(5);
+      else a.flash(5, tier);
+      // No `begin` between the flash and the draw, so each reading is the flash's peak.
+      draw(a, r, 0, 5, 0, 0);
+      return r.c[0]!;
+    };
+    const plain = peak();
+    expect(plain).toBeGreaterThan(1.5);
+    expect(peak("crit")).toBeCloseTo(plain, 6);
+    expect(peak("self")).toBeCloseTo(plain, 6);
+  });
+
   it("flashes only the handle it was told, and a recycled slot is a new entity with no flash", () => {
     const a = createAnimator([STILL]);
     const hit = rig();

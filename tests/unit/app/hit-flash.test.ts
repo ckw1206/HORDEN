@@ -4,11 +4,12 @@
  * allocation on the hot path).
  *
  * The flash is the renderer's cue for the hit, so the record it is handed carries what
- * the cue is made of: the damage `amount` and `wasCrit` (`09` §7.1 — a crit is a
- * brighter flash) and the `sourceHandle`, which the app layer turns into `self` so a
- * hit on the player reads differently from a hit on a minion (`09` §7.3). The queue is
- * one buffer of parallel columns: draining it hands out a reused record, so a frame
- * with hits allocates nothing.
+ * the cue is made of: the damage `amount` and `wasCrit` (`09` §7.1) and the
+ * `sourceHandle` of the hit. The app layer adds the one thing only the run knows —
+ * whether the model being flashed is the player's own (`self`) — so that the player
+ * taking a hit can read differently from a hit landing on a minion (`09` §5.6, §7.3).
+ * The queue is one buffer of parallel columns: draining it hands out a reused record, so
+ * a frame with hits allocates nothing.
  */
 import { describe, expect, it, vi } from "vitest";
 import { createHitFlashSink, createRunDriver, createRunSim, P1_RUN_SETUP } from "@/app/run";
@@ -18,7 +19,6 @@ import type { InputFrame } from "@/core/input";
 import { playerHandleOf } from "@/sim/player";
 import type { RunRenderer } from "@/render/scene";
 import { createRunUiStore } from "@/ui";
-import { minAllocatedBytesPerCall } from "../render/alloc-guard";
 
 function damageDealt(target: number) {
   return {
@@ -80,17 +80,24 @@ describe("createHitFlashSink", () => {
     expect(seen).toEqual([1, 2]);
   });
 
-  it("drains a full queue without allocating", () => {
-    const sink = createHitFlashSink(64);
-    for (let i = 1; i <= 64; i += 1) sink.emit(damageDealt(i));
-    let total = 0;
-    const bytes = minAllocatedBytesPerCall(() => {
-      sink.drain((_handle, info) => {
-        total += info.amount;
-      });
-    }, 200);
-    expect(total).toBeGreaterThan(0);
-    expect(bytes).toBeLessThan(64);
+  it("hands one reused record to every hit of every drain, so no hit builds a record", () => {
+    // The queue's fields live in typed arrays and the drain fills one record in place, so a
+    // frame with hits builds no object per hit (AGENTS.md §4). Record identity is what the
+    // consumer must not keep past its callback, and the thing a per-hit record changes: V8's
+    // escape analysis hides a short-lived record object from a byte-count guard, so the
+    // identity is what a check can actually pin.
+    const sink = createHitFlashSink(4);
+    sink.emit({ ...damageDealt(7), amount: 12.5, wasCrit: true, sourceHandle: 3 as EntityHandle });
+    sink.emit({ ...damageDealt(9), amount: 4, wasCrit: false, sourceHandle: 7 as EntityHandle });
+    const handed: object[] = [];
+    const take = (_handle: number, info: object): void => {
+      handed.push(info);
+    };
+    sink.drain(take);
+    sink.emit(damageDealt(11));
+    sink.drain(take);
+    expect(handed).toHaveLength(3);
+    for (const record of handed) expect(record).toBe(handed[0]);
   });
 });
 
@@ -179,12 +186,14 @@ describe("RunDriver hit flash", () => {
           calls.push({ handle, amount: info.amount, wasCrit: info.wasCrit, self: info.self });
         },
       }),
+      reduceMotion: () => false,
       createInput: () => ({
         sampleFrame: () => frame,
         setSessionPhase() {},
         setCamSensitivity() {},
         setInvertY() {},
         requestPointerLock: () => Promise.resolve(),
+        releasePointerLock() {},
         dispose() {},
       }),
       newSeed: () => 0xc1a5_51c0,
@@ -210,18 +219,19 @@ describe("RunDriver hit flash", () => {
     const player = playerHandleOf(run.world);
     if (player === undefined) throw new Error("driver: the built sim has no player entity");
 
-    // One hit the player dealt and one hit the player took, in the same frame.
-    sink.emit({ ...damageDealt(42), amount: 9, wasCrit: false, sourceHandle: player });
+    // One hit landing on the player and one the player deals to something else, in the
+    // same frame: `self` follows the flashed model, not who dealt the damage.
     sink.emit({
-      ...damageDealt(43),
-      amount: 17,
-      wasCrit: true,
+      ...damageDealt(player),
+      amount: 9,
+      wasCrit: false,
       sourceHandle: 9_999 as EntityHandle,
     });
+    sink.emit({ ...damageDealt(43), amount: 17, wasCrit: true, sourceHandle: player });
     onFrame(0);
 
     expect(calls).toEqual([
-      { handle: 42, amount: 9, wasCrit: false, self: true },
+      { handle: player, amount: 9, wasCrit: false, self: true },
       { handle: 43, amount: 17, wasCrit: true, self: false },
     ]);
     driver.dispose();

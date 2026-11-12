@@ -29,12 +29,28 @@ const DEG_TO_RAD = Math.PI / 180;
 
 /**
  * Presentation choices with no rule ID. A hit flash multiplies the instance colour by up to
- * `1 + FLASH_GAIN`, which saturates the lit colour toward white. Speed below
+ * `1 + gain`, which saturates the lit colour toward white; {@link HIT_FLASH_GAIN_TIERS} says
+ * which gain each kind of hit discharges with. Speed below
  * {@link WALK_FADE_SPEED_MPS} fades the walk motion out; the measured speed smooths at
  * {@link SPEED_SMOOTH_PER_S}; a step longer than {@link TELEPORT_STEP_M} in one frame is a
  * teleport, not a walk.
  */
 const FLASH_GAIN = 3;
+
+/** The kinds of hit a flash can be cued for (`09` §7.1, §7.3). */
+export type HitFlashTier = "normal" | "crit" | "self";
+
+/**
+ * The gain each hit tier discharges with (`09` §7.1, §7.3). The table is the one place a
+ * tier's brightness is set. Every tier reads at the same gain today because no rule ID and no
+ * `09` §10.10 row gives a tier a magnitude of its own — the tiers exist so the cue can be
+ * shaped where the trigger info arrives, not to invent a number here.
+ */
+export const HIT_FLASH_GAIN_TIERS: Readonly<Record<HitFlashTier, number>> = {
+  normal: FLASH_GAIN,
+  crit: FLASH_GAIN,
+  self: FLASH_GAIN,
+};
 const WALK_FADE_SPEED_MPS = 1;
 const SPEED_SMOOTH_PER_S = 12;
 const TELEPORT_STEP_M = 3;
@@ -61,8 +77,12 @@ export interface Animator {
   readonly clock: number;
   /** Start a frame of `dtSeconds` real time. */
   begin(dtSeconds: number): void;
-  /** Flash the row of `handle` white for `PRES_HIT_FLASH_S` (`09` §7.3 owns the trigger). */
-  flash(handle: number): void;
+  /**
+   * Flash the row of `handle` white for `PRES_HIT_FLASH_S` (`09` §7.3 owns the trigger).
+   * `tier` says what kind of hit the cue is for; with no tier the flash reads as a plain
+   * hit. The tier's brightness comes from {@link HIT_FLASH_GAIN_TIERS}.
+   */
+  flash(handle: number, tier?: HitFlashTier): void;
   /**
    * Write the animated matrix into `matrices[matrixOffset..+15]` and scale the row's colour
    * in `colors[colorOffset..+2]` by its flash. `lane` indexes the profiles; `(x, y, z, rotY)`
@@ -120,6 +140,7 @@ export function createAnimator(profiles: readonly AnimProfile[]): Animator {
   const walkPhase = new Float32Array(ANIM_SLOTS);
   const speed = new Float32Array(ANIM_SLOTS);
   const flashUntil = new Float64Array(ANIM_SLOTS);
+  const flashGain = new Float32Array(ANIM_SLOTS);
   const popStart = new Float64Array(ANIM_SLOTS);
   const bobPhase = new Float32Array(ANIM_SLOTS);
   const seen = new Uint8Array(ANIM_SLOTS);
@@ -141,6 +162,7 @@ export function createAnimator(profiles: readonly AnimProfile[]): Animator {
     walkPhase[slot] = 0;
     speed[slot] = 0;
     flashUntil[slot] = 0;
+    flashGain[slot] = 0;
     popStart[slot] = time[CLOCK]!;
     bobPhase[slot] = hash01(slot) * TWO_PI;
   }
@@ -150,7 +172,7 @@ export function createAnimator(profiles: readonly AnimProfile[]): Animator {
       return time[CLOCK]!;
     },
 
-    buffers: [handleOf, lastX, lastZ, walkPhase, speed, flashUntil, popStart, bobPhase],
+    buffers: [handleOf, lastX, lastZ, walkPhase, speed, flashUntil, flashGain, popStart, bobPhase],
 
     begin(dtSeconds: number): void {
       const step = dtSeconds > 0 && Number.isFinite(dtSeconds) ? dtSeconds : 0;
@@ -158,11 +180,12 @@ export function createAnimator(profiles: readonly AnimProfile[]): Animator {
       time[CLOCK] = time[CLOCK]! + step;
     },
 
-    flash(handle: number): void {
+    flash(handle: number, tier?: HitFlashTier): void {
       const slot = (handle % TWO_POW_32) & (ANIM_SLOTS - 1);
       // An entity not yet drawn keeps its flash: claim with a placeholder position that
       // `apply` replaces on the entity's first frame without a reset.
       claim(slot, handle, lastX[slot]!, lastZ[slot]!);
+      flashGain[slot] = HIT_FLASH_GAIN_TIERS[tier ?? "normal"];
       flashUntil[slot] = time[CLOCK]! + PRES_HIT_FLASH_S;
     },
 
@@ -242,7 +265,7 @@ export function createAnimator(profiles: readonly AnimProfile[]): Animator {
 
       const remaining = flashUntil[slot]! - clock;
       if (remaining > 0) {
-        const gain = 1 + FLASH_GAIN * Math.min(1, remaining / PRES_HIT_FLASH_S);
+        const gain = 1 + flashGain[slot]! * Math.min(1, remaining / PRES_HIT_FLASH_S);
         colors[colorOffset] = colors[colorOffset]! * gain;
         colors[colorOffset + 1] = colors[colorOffset + 1]! * gain;
         colors[colorOffset + 2] = colors[colorOffset + 2]! * gain;
