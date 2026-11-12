@@ -6,6 +6,9 @@
  *   `B` banishes the focused card, `Esc` skips. `S` is not bound here: it is a movement key
  *   (`08` §10.2), so a player's hand on `W A S D` must never resolve an offer by accident.
  *   Skip is never disabled, so both its routes are always live (`08` §7.3, `R-9.10`).
+ * - Bindings match `KeyboardEvent.code` — the physical position, the doctrine
+ *   `services/input` states for the same reason (`08` §10.2) — never the printed label:
+ *   on a non-QWERTY layout the hand still sits where the on-screen keycap points.
  * - Rising edge only: a repeated `keydown` is dropped before anything runs (`08` §10.6).
  * - A key with no binding here, or whose control is absent, falls through untouched. The
  *   dispatcher calls `preventDefault()` only inside a matched branch, and never for a
@@ -24,6 +27,7 @@ import type { LevelUpView } from "./level-up-view";
 /** The slice of a `KeyboardEvent` the dispatcher reads. */
 export interface KeyEventLike {
   readonly key: string;
+  readonly code: string;
   readonly repeat: boolean;
   readonly ctrlKey: boolean;
   readonly altKey: boolean;
@@ -56,35 +60,35 @@ export function handleLevelUpKey(event: KeyEventLike, ctx: LevelUpKeyContext): b
   if (event.ctrlKey || event.altKey || event.metaKey) return false;
   const { view, actions } = ctx;
   const count = view.cards.length;
-  const key = event.key;
+  const code = event.code;
 
-  if (key.length === 1 && key >= "1" && key <= "9") {
-    const card = view.cards[Number(key) - 1];
+  const digit = /^Digit([1-9])$/.exec(code);
+  if (digit !== null) {
+    const card = view.cards[Number(digit[1]) - 1];
     if (card === undefined) return false;
     event.preventDefault();
     actions.select(card.upgradeDefId);
     return true;
   }
-  if (key === "ArrowLeft" || key === "ArrowRight") {
+  if (code === "ArrowLeft" || code === "ArrowRight") {
     if (count === 0) return false;
     event.preventDefault();
-    ctx.focusCard(clampIndex(ctx.focusedIndex + (key === "ArrowLeft" ? -1 : 1), count));
+    ctx.focusCard(clampIndex(ctx.focusedIndex + (code === "ArrowLeft" ? -1 : 1), count));
     return true;
   }
-  if (key === "Escape") {
+  if (code === "Escape") {
     // Skip is a resolving action, never a close (`08` §7.3).
     event.preventDefault();
     actions.skip();
     return true;
   }
-  const letter = key.toLowerCase();
-  if (letter === "r") {
+  if (code === "KeyR") {
     if (view.rerolls <= 0) return false;
     event.preventDefault();
     actions.reroll();
     return true;
   }
-  if (letter === "b") {
+  if (code === "KeyB") {
     const target = view.cards[clampIndex(ctx.focusedIndex, count)];
     if (view.banishes <= 0 || target === undefined) return false;
     event.preventDefault();

@@ -271,6 +271,14 @@ describe("pause menu: keys (08 §8.2, §10.2, §10.6, §10.8)", () => {
     expect(bridge.resume).toHaveBeenCalledTimes(1);
   });
 
+  it("the physical P position resumes whatever the legend prints (`08` §10.2)", () => {
+    const bridge = fakeBridge();
+    const actions = createPauseActions(bridge, () => undefined);
+    expect(handlePauseKey(keyEvent("P"), "menu", actions)).toBe(true); // Shift+P
+    expect(handlePauseKey(keyEvent("&", { code: "KeyR" }), "menu", actions)).toBe(false);
+    expect(bridge.resume).toHaveBeenCalledTimes(1);
+  });
+
   it("Esc inside the confirm step cancels it and never abandons or resumes", () => {
     const bridge = fakeBridge();
     const steps: PauseStep[] = [];

@@ -344,10 +344,26 @@ describe("keyboard (08 §7.4, §10.6, §10.8)", () => {
     expect(bridge.selectUpgrade).not.toHaveBeenCalled();
   });
 
+  it("the physical digit row selects whatever the legend prints (`08` §10.2)", () => {
+    const { bridge, ctx } = setup();
+    const event = keyEvent("&", { code: "Digit1" }); // an AZERTY top row legend at position 1
+    expect(handleLevelUpKey(event, ctx)).toBe(true);
+    expect(event.preventDefault).toHaveBeenCalledTimes(1);
+    expect(bridge.selectUpgrade).toHaveBeenCalledExactlyOnceWith("up_a");
+  });
+
+  it("the numpad is not bound (`08` §10.2)", () => {
+    const { bridge, ctx } = setup();
+    const event = keyEvent("1", { code: "Numpad1" });
+    expect(handleLevelUpKey(event, ctx)).toBe(false);
+    expect(event.preventDefault).not.toHaveBeenCalled();
+    expect(bridge.selectUpgrade).not.toHaveBeenCalled();
+  });
+
   it("s/S are unbound — skip has no hotkey, both cases fall through unprevented (08 §7.4)", () => {
     for (const key of ["s", "S"]) {
       const { bridge, ctx } = setup();
-      const event = keyEvent(key);
+      const event = keyEvent(key, { code: "KeyS" }); // the physical position, under either legend
       expect(handleLevelUpKey(event, ctx)).toBe(false);
       expect(event.preventDefault).not.toHaveBeenCalled();
       expect(bridge.skipLevelUp).not.toHaveBeenCalled();
