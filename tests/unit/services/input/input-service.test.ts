@@ -17,8 +17,13 @@ import {
 // and pitch clamp), R-3.3 (diagonal magnitude), `08` §10.2 (key map), `08` §10.3
 // (pointer-lock exit is the pause request; the service's own exit is not).
 
+/** The window the fake document carries; the whole-window focus-loss listeners live here. */
+class FakeWindow extends EventTarget {}
+
 class FakeDocument extends EventTarget {
   pointerLockElement: unknown = null;
+  hidden = false;
+  readonly defaultView: FakeWindow = new FakeWindow();
   exitCalls = 0;
   exitPointerLock(): void {
     this.exitCalls++;
@@ -82,6 +87,14 @@ interface Rig {
   ): { defaultPrevented: boolean };
   down(code: string, extra?: Record<string, unknown>): void;
   up(code: string): void;
+  /** Key events dispatched on the document — the browser's key-event target (`08` §10.7). */
+  docKey(
+    type: "keydown" | "keyup",
+    code: string,
+    extra?: Record<string, unknown>,
+  ): { defaultPrevented: boolean };
+  docDown(code: string): void;
+  docUp(code: string): void;
   mouse(dx: number, dy: number): void;
   live(): void;
 }
@@ -94,7 +107,7 @@ function makeRig(): Rig {
   function key(type: "keydown" | "keyup", code: string, extra: Record<string, unknown> = {}) {
     const e = new Event(type, { cancelable: true });
     Object.assign(e, { code, repeat: false, ctrlKey: false, metaKey: false, altKey: false }, extra);
-    el.dispatchEvent(e);
+    doc.dispatchEvent(e);
     return e;
   }
   return {
@@ -105,6 +118,9 @@ function makeRig(): Rig {
     key,
     down: (code, extra) => void key("keydown", code, extra),
     up: (code) => void key("keyup", code),
+    docKey: key,
+    docDown: (code) => void key("keydown", code),
+    docUp: (code) => void key("keyup", code),
     mouse(dx, dy) {
       const e = new Event("mousemove");
       Object.assign(e, { movementX: dx, movementY: dy });
@@ -298,6 +314,70 @@ describe("buttons and edges (R-14.6)", () => {
     r.up("Space");
     r.live();
     expect(r.key("keydown", "Space").defaultPrevented).toBe(true);
+  });
+});
+
+describe("document-level keys (`08` §10.7)", () => {
+  it("a keydown dispatched on the document moves W while live (`08` §10.7, R-14.6)", () => {
+    const r = makeRig();
+    r.live();
+    r.docDown("KeyW");
+    expect(r.svc.sampleFrame().move).toEqual({ x: 0, y: 1 });
+  });
+
+  it("a keyup dispatched on the document releases W (`08` §10.7)", () => {
+    const r = makeRig();
+    r.live();
+    r.down("KeyW");
+    expect(r.svc.sampleFrame().move).toEqual({ x: 0, y: 1 });
+    r.docUp("KeyW");
+    expect(r.svc.sampleFrame().move).toEqual({ x: 0, y: 0 });
+  });
+
+  it("a document-dispatched gameplay key is not default-prevented outside a live phase (`08` §10.8)", () => {
+    const r = makeRig();
+    r.svc.setSessionPhase("LEVEL_UP");
+    expect(r.docKey("keydown", "KeyR").defaultPrevented).toBe(false);
+  });
+});
+
+describe("focus loss clears state without pausing (`08` §10.7, `08` Deferred 15)", () => {
+  it("a window blur clears held keys (`08` §10.7)", () => {
+    const r = makeRig();
+    r.live();
+    r.down("KeyW");
+    expect(r.svc.sampleFrame().move).toEqual({ x: 0, y: 1 });
+    r.doc.defaultView.dispatchEvent(new Event("blur"));
+    expect(r.svc.sampleFrame().move).toEqual({ x: 0, y: 0 });
+  });
+
+  it("a hidden tab clears held keys on visibilitychange (`08` §10.7)", () => {
+    const r = makeRig();
+    r.live();
+    r.down("KeyW");
+    expect(r.svc.sampleFrame().move).toEqual({ x: 0, y: 1 });
+    r.doc.hidden = true;
+    r.doc.dispatchEvent(new Event("visibilitychange"));
+    expect(r.svc.sampleFrame().move).toEqual({ x: 0, y: 0 });
+  });
+
+  it("a visibilitychange on a visible tab keeps held keys (`08` §10.7)", () => {
+    const r = makeRig();
+    r.live();
+    r.down("KeyW");
+    r.doc.hidden = false;
+    r.doc.dispatchEvent(new Event("visibilitychange"));
+    expect(r.svc.sampleFrame().move).toEqual({ x: 0, y: 1 });
+  });
+
+  it("neither focus-loss path requests a pause (`08` Deferred 15)", () => {
+    const r = makeRig();
+    r.live();
+    r.down("KeyW");
+    r.doc.defaultView.dispatchEvent(new Event("blur"));
+    r.doc.hidden = true;
+    r.doc.dispatchEvent(new Event("visibilitychange"));
+    expect(r.pause).not.toHaveBeenCalled();
   });
 });
 
@@ -636,15 +716,18 @@ describe("dispose (`08` §10.3)", () => {
     const el = new FakeElement(doc);
     const onDoc = countListeners(doc);
     const onEl = countListeners(el);
+    const onWin = countListeners(doc.defaultView);
     const svc = createInputService({
       target: el as unknown as HTMLElement,
       onPauseRequest: () => undefined,
     });
     expect(onEl.count()).toBeGreaterThan(0);
     expect(onDoc.count()).toBeGreaterThan(0);
+    expect(onWin.count()).toBeGreaterThan(0);
     svc.dispose();
     expect(onEl.count()).toBe(0);
     expect(onDoc.count()).toBe(0);
+    expect(onWin.count()).toBe(0);
   });
 
   it("events after dispose change nothing and raise no pause request", async () => {

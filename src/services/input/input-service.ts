@@ -96,6 +96,11 @@ export const createInputService: CreateInputService = (deps: InputServiceDeps): 
     pending = 0;
   }
 
+  /** A hidden tab is a whole-window focus loss; a visible one is not (`08` §10.7). */
+  function onVisibilityChange(): void {
+    if (doc.hidden) onBlur();
+  }
+
   function onMouseMove(event: MouseEvent): void {
     if (!locked || !live) return;
     // Mouse right turns right: `aimYaw` grows towards +X (R-14.7: forward is `(sin, 0, cos)`).
@@ -125,12 +130,20 @@ export const createInputService: CreateInputService = (deps: InputServiceDeps): 
     if (live && !locked) void service.requestPointerLock().catch(() => undefined);
   }
 
-  target.addEventListener("keydown", onKeyDown);
-  target.addEventListener("keyup", onKeyUp);
+  // Gameplay keys are listened at the document: a key event arrives there whatever
+  // element has focus, so a blurred canvas does not stop movement (`08` §10.7).
+  doc.addEventListener("keydown", onKeyDown);
+  doc.addEventListener("keyup", onKeyUp);
   target.addEventListener("blur", onBlur);
   target.addEventListener("mousemove", onMouseMove);
   target.addEventListener("click", onClick);
   doc.addEventListener("pointerlockchange", onPointerLockChange);
+
+  // Window-wide focus-loss hygiene (`08` §10.7): clear key state, never pause —
+  // R-14.5 gives the hidden-tab pause to the clock service (`08` § Deferred item 15).
+  const win = doc.defaultView;
+  win?.addEventListener("blur", onBlur);
+  doc.addEventListener("visibilitychange", onVisibilityChange);
 
   const service: InputService = {
     sampleFrame(): Readonly<InputFrame> {
@@ -180,7 +193,8 @@ export const createInputService: CreateInputService = (deps: InputServiceDeps): 
 
     async requestPointerLock(): Promise<void> {
       if (disposed) throw new Error("input service is disposed");
-      // Keys go to the focused element, so the lock target takes focus first.
+      // Focus belongs to the pointer-lock gesture (`08` §10.3); the gameplay keys
+      // are listened at the document, not on this element (`08` §10.7).
       target.focus();
       // Platform-default (accelerated) deltas: the delta mode R-4.2's sensitivity is
       // specified against is an open question (`08` § Deferred item 10).
@@ -195,12 +209,14 @@ export const createInputService: CreateInputService = (deps: InputServiceDeps): 
     dispose(): void {
       if (disposed) return;
       disposed = true;
-      target.removeEventListener("keydown", onKeyDown);
-      target.removeEventListener("keyup", onKeyUp);
+      doc.removeEventListener("keydown", onKeyDown);
+      doc.removeEventListener("keyup", onKeyUp);
       target.removeEventListener("blur", onBlur);
       target.removeEventListener("mousemove", onMouseMove);
       target.removeEventListener("click", onClick);
       doc.removeEventListener("pointerlockchange", onPointerLockChange);
+      win?.removeEventListener("blur", onBlur);
+      doc.removeEventListener("visibilitychange", onVisibilityChange);
       if (doc.pointerLockElement === target) doc.exitPointerLock();
       held = 0;
       pending = 0;
