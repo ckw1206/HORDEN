@@ -409,6 +409,7 @@ export function ResultsScreen(props: {
       handleResultsKey(
         {
           key: event.key,
+          code: event.code,
           repeat: event.repeat,
           ctrlKey: event.ctrlKey,
           altKey: event.altKey,
