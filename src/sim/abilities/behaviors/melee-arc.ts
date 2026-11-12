@@ -54,7 +54,8 @@ export const meleeArcBehaviorFactory: BehaviorFactory = (ctx: BehaviorContext): 
           stats.baseDamage,
           stats.critChanceBonus,
         );
-        if (len > 0) applyKnockback(sim, hit.handle, dx / len, dz / len, stats.knockback);
+        if (len > 0)
+          applyKnockback(sim, hit.handle, dx / len, dz / len, stats.knockback, area.ownerHandle);
       }
       return instance.cadenceTicks;
     },

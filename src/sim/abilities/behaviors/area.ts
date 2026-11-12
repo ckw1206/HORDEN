@@ -70,6 +70,12 @@ interface VelocityColumns {
 /**
  * `R-3.12` — a knockback impulse of `force` m/s (capped) along `(dirX, dirZ)`,
  * added to the target's carried velocity. A boss is immune (`R-12.10`).
+ *
+ * A shove that landed is announced to render as `KnockbackApplied` (`02` §8.2)
+ * carrying the impulse the unit actually received, so the cue is published after
+ * the write and only for a write that happened. A shove with no resolved caster
+ * publishes no cue, exactly as the damage pipeline publishes no `DamageDealt`
+ * without one.
  */
 export function applyKnockback(
   sim: Sim,
@@ -77,6 +83,7 @@ export function applyKnockback(
   dirX: number,
   dirZ: number,
   force: number,
+  source: EntityHandle | null,
 ): void {
   if (force <= 0) return;
   const index = idx(target);
@@ -86,4 +93,13 @@ export function applyKnockback(
   if (velocity === undefined || !velocity.has(index)) return;
   const k = force > KNOCKBACK_MAX_MPS ? KNOCKBACK_MAX_MPS : force;
   velocity.setXZ(index, velocity.vxOf(index) + dirX * k, velocity.vzOf(index) + dirZ * k);
+  if (source !== null) {
+    sim.events.emit({
+      kind: "KnockbackApplied",
+      tick: sim.world.tick,
+      targetHandle: target,
+      sourceHandle: source,
+      impulse: k,
+    });
+  }
 }
