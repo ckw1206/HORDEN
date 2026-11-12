@@ -30,7 +30,8 @@ import {
   generateOffers,
 } from "@/sim/upgrades";
 import type { OfferInput } from "@/sim/upgrades";
-import { damageEvents, immortal, newHarness, tape } from "../unit/abilities/ability-harness";
+import { INPUT_BUTTON, type InputFrame } from "@/core/input";
+import { damageEvents, immortal, newHarness } from "../unit/abilities/ability-harness";
 
 const ABILITIES = abilityDefsById(ABILITY_DEFS);
 const EVOLUTIONS = evolutionsById(EVOLUTION_DEFS);
@@ -61,7 +62,19 @@ function runWith(seed: number, ultimate: AbilityDef) {
   const seen = new Set<string>();
   let casts = 0;
   let selection = 1;
-  const input = tape(0, true);
+  // One distinct latched frame per tick (R-14.6): every tick presses the ultimate
+  // afresh, so each tick is a new edge for once-per-frame consumption (R-18.2),
+  // never a re-read of a held frame.
+  const input = {
+    at: (tick: number): InputFrame => ({
+      move: { x: 0, y: 0 },
+      aimYaw: 0,
+      aimPitch: 0,
+      buttons: INPUT_BUTTON.ULTIMATE,
+      pressed: INPUT_BUTTON.ULTIMATE,
+      seq: tick,
+    }),
+  };
   for (let level = 1; level <= LEVELS; level += 1) {
     const offerInput: OfferInput = {
       source: "level",
