@@ -67,6 +67,8 @@ export interface LaneModel {
   readonly liftM: number;
   /** Triangles of the full model body (`13` §7.5). */
   readonly bodyTriangles: number;
+  /** Triangles of the coarse body; equal to `bodyTriangles` when the lane has no coarse level (`13` §7.5). */
+  readonly coarseTriangles: number;
   /** Whether the body exceeds `LOD_TRIANGLE_THRESHOLD`, so the lane declares a coarse level (`13` §7.5). */
   readonly hasLod: boolean;
 }
@@ -123,6 +125,15 @@ function buildLaneModels(recipes: readonly ModelRecipe[]): readonly LaneModel[] 
     const bodyTriangles = triangleCount(body);
     body.dispose();
     const centred = -extent.min >= CENTRED_BELOW_FRACTION * extent.max;
+    const hasLod = bodyTriangles > LOD_TRIANGLE_THRESHOLD;
+    // A lane that declares a coarse level has it counted in this same load-time pass, so
+    // the LOD accounting reads these numbers instead of rebuilding geometry (`13` §7.5).
+    let coarseTriangles = bodyTriangles;
+    if (hasLod) {
+      const coarse = buildModelGeometry(recipe, 1);
+      coarseTriangles = triangleCount(coarse);
+      coarse.dispose();
+    }
     return {
       meshKind: lane,
       recipe,
@@ -131,7 +142,8 @@ function buildLaneModels(recipes: readonly ModelRecipe[]): readonly LaneModel[] 
       heightM: extent.max - (centred ? extent.min : 0),
       liftM: centred ? CENTRED_LIFT_M : 0,
       bodyTriangles,
-      hasLod: bodyTriangles > LOD_TRIANGLE_THRESHOLD,
+      coarseTriangles,
+      hasLod,
     };
   });
 }

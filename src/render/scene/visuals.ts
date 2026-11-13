@@ -49,6 +49,8 @@ export interface VisualSpec {
   readonly hasLod: boolean;
   /** Triangles of the full body, for the LOD accounting (`13` §7.5). */
   readonly bodyTriangles: number;
+  /** Triangles of the coarse body; equals `bodyTriangles` with no coarse level (`13` §7.5). */
+  readonly coarseTriangles: number;
 }
 
 /** The instance capacity of each class. */
@@ -71,6 +73,7 @@ export const VISUALS: readonly VisualSpec[] = LANE_MODELS.map((lane) => ({
   liftM: lane.liftM,
   hasLod: lane.hasLod,
   bodyTriangles: lane.bodyTriangles,
+  coarseTriangles: lane.coarseTriangles,
 }));
 
 /** How many kinds are defined. */

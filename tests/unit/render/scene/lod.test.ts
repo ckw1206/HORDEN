@@ -5,7 +5,7 @@
  * Rules protected: `13` §7.2 `PERF_TRIANGLE_BUDGET_HIGH`, `_MED`, `_LOW`; `13` §7.5 (LOD
  * above 500 triangles, bias per tier).
  */
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   ENEMY_INSTANCE_CAPACITY,
   PERF_TIERS,
@@ -17,7 +17,66 @@ import {
   worstCaseTriangles,
   type PerfTierName,
 } from "@/render/scene";
-import { LOD_TRIANGLE_THRESHOLD } from "@/render/models";
+import { LOD_TRIANGLE_THRESHOLD, outlineWidthM } from "@/render/models";
+
+// The module under test counts lanes through the models barrel; spying the geometry
+// builder there proves the lane path never builds one.
+vi.mock("@/render/models", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/render/models")>();
+  return { ...actual, buildModelGeometry: vi.fn(actual.buildModelGeometry) };
+});
+
+describe("lane counts come from the registry, not from rebuilt geometry — 13 §7.5", () => {
+  it("counts every lane with zero geometry builds", async () => {
+    vi.resetModules();
+    const models = await import("@/render/models");
+    const lod = await import("@/render/scene/lod");
+    vi.mocked(models.buildModelGeometry).mockClear();
+    const lanes = lod.laneTriangles();
+    expect(lanes).toHaveLength(VISUALS.length);
+    expect(models.buildModelGeometry).not.toHaveBeenCalled();
+  });
+
+  it("keeps the exact per-lane table and the exact tier worst cases", () => {
+    expect(laneTriangles().map((lane) => [lane.near, lane.far])).toEqual([
+      [104, 104],
+      [1856, 244],
+      [2464, 332],
+      [2272, 388],
+      [3040, 332],
+      [28, 28],
+      [72, 72],
+      [1424, 220],
+      [1672, 256],
+      [1632, 228],
+      [1520, 200],
+      [1632, 228],
+      [1552, 248],
+      [2472, 416],
+      [2384, 280],
+      [3120, 348],
+      [96, 96],
+    ]);
+    expect(worstCaseTriangles(lodPlan("high").nearCap)).toBe(1005296);
+    expect(worstCaseTriangles(lodPlan("medium").nearCap)).toBe(799696);
+    expect(worstCaseTriangles(lodPlan("low").nearCap)).toBe(398776);
+  });
+
+  it("counts an outlined hull as a second copy of the body, and nothing where there is no hull", () => {
+    const lanes = laneTriangles();
+    let outlined = 0;
+    for (const visual of VISUALS) {
+      const { near } = lanes[visual.meshKind]!;
+      if (outlineWidthM(visual.recipe.outline) > 0) {
+        expect(near, visual.id).toBe(2 * visual.bodyTriangles);
+        outlined += 1;
+      } else {
+        expect(near, visual.id).toBe(visual.bodyTriangles);
+      }
+    }
+    expect(outlined).toBeGreaterThan(0);
+  });
+});
 
 const TIERS = Object.keys(PERF_TIERS) as PerfTierName[];
 
