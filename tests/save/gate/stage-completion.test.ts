@@ -1,6 +1,13 @@
 /**
- * M07 GATE SUITE — D5 stage completion is recorded at settle on the first
- * Classic victory, and `statistics.stagesCompleted` follows the set.
+ * M8 GATE SUITE — the stage-completion arms of the roadmap exit gate: D5
+ * stage completion is recorded at settle on the first Classic victory, and
+ * `statistics.stagesCompleted` follows the set.
+ *
+ * CONTRACT (`15-roadmap.md` §5 M8, the gate line VERBATIM): "Write → reload
+ * gives field-level equality on every declared field of the profile and
+ * settings documents and an identical payload hash" — the stage half of that
+ * profile, gated at the fold and in the stored record, under this milestone's
+ * gate command (`pnpm exec vitest run tests/save`).
  *
  * RULES PROTECTED: `R-1.11`'s victory clause (a) (a Classic victory IS a stage
  * completion), `12-save.md` §2.5 ("MVP populates exactly one entry, set to
@@ -8,13 +15,14 @@
  * counter is repaired FROM the set, never the reverse), R-15.1 (the count is
  * one of the nine persisted counters).
  *
- * WHICH content-id string names the stage is an open owner ratification — the
- * §2.5 example id and the shipped MapDef id are two different strings, and
- * `StageId` is a plain content-id string (§2.5) — so this gate asserts the
- * completion SHAPE (at least one entry with `completed: true`) and the
- * counter's derivation from that set, never a particular id and never
- * `firstCompletedAt` (optional in §2.5; its stamp source is an open question).
- * Whichever string the owner ratifies, these assertions are the invariant.
+ * The content-id string that names the stage is unpinned by the docs: §2.5's
+ * example id and the shipped MapDef id are two different strings, §2.5 names
+ * no ratified string yet, and `StageId` is a plain content-id string (§2.5) —
+ * so this gate asserts the completion SHAPE (at least one entry with
+ * `completed: true`) and the counter's derivation from that set, never a
+ * particular id and never `firstCompletedAt` (optional in §2.5; its stamp
+ * source is an open question). Whichever string §2.5 eventually names, these
+ * assertions are the invariant.
  *
  * CONTROLS (`AGENTS.md` §6 — both directions, the drive proven honest):
  * - A death (non-victory) settle leaves D5 empty and the counter at the set's

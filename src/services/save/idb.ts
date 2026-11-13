@@ -139,9 +139,9 @@ export function openSaveDb(): Promise<IDBPDatabase> {
     /* Step-down handler. An `open` at a higher version fires `versionchange`
      * at every still-open connection of the database, and the upgrade
      * transaction starts only once they are closed; a same-version `open`
-     * fires nothing and disturbs no connection (IndexedDB 3.0 — primary
-     * sources recorded in the milestone report). Closing here is this build's
-     * one response, so our own handle never holds up a legitimate upgrade.
+     * fires nothing and disturbs no connection (IndexedDB 3.0, "Opening a
+     * database connection"). Closing here is this build's one response, so
+     * our own handle never holds up a legitimate upgrade.
      * The `blocked` side needs no handler: it fires on the open REQUEST of
      * the newer connection, and that request succeeds on its own once the
      * older connections step down.
