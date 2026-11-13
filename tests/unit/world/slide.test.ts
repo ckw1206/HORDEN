@@ -2,9 +2,10 @@
  * `tests/unit/world/slide` — the shared XZ mover, guarded at the primitive level.
  *
  * Protects the slide semantics of `06` §4.4 (`R-3.10`: keep the free axis, kill the
- * into-wall axis), the auto-step skip (`R-2.5`), the bounds inset (`R-2.4`), and the
+ * into-wall axis), the auto-step skip (`R-2.5`), the bounds inset (`R-2.4`), the
  * agreement between `probeBlocked` and `slideXZ` that the think-tick avoidance probe
- * (`R-11.8`, `06` §4.3) relies on. Capsule sizes here are fixture values, not rules.
+ * (`R-11.8`, `06` §4.3) relies on, and the segment-vs-solids query `07` §4/§5 give
+ * the world module. Capsule sizes here are fixture values, not rules.
  */
 
 import { describe, expect, it } from "vitest";
@@ -12,6 +13,7 @@ import { MAX_STEP_HEIGHT_M } from "@/content/hazards";
 import {
   buildSolidSet,
   probeBlocked,
+  segmentBlocked,
   slideXZ,
   type Bounds,
   type SlideOut,
@@ -120,5 +122,53 @@ describe("probeBlocked agrees with slideXZ (R-11.8, 06 §4.3 term 3)", () => {
     expect(probeBlocked(WALL, -R, 0, 0, 1, 2, R, H)).toBe(false);
     expect(probeBlocked(STEP, -2, 0, 1, 0, 2, R, H)).toBe(false);
     expect(probeBlocked(OPEN, -2, 0, 1, 0, 2, R, H)).toBe(false);
+  });
+});
+
+describe("segmentBlocked — the world module's segment query (07 §4/§5)", () => {
+  /** One boulder between the open ground on either side of it. */
+  const BOULDER: SolidSet = buildSolidSet(
+    0,
+    [],
+    [{ aabb: { minX: 2, maxX: 4, minY: 0, maxY: 3, minZ: -1, maxZ: 1 } }],
+  );
+  /** A box floating above the test capsule's band: nothing of the capsule is in its shadow. */
+  const OVERHEAD: SolidSet = buildSolidSet(
+    0,
+    [],
+    [{ aabb: { minX: 2, maxX: 4, minY: H + 0.5, maxY: H + 2.5, minZ: -1, maxZ: 1 } }],
+  );
+
+  it("blocks a head-on segment through the boulder, and the same segment reversed", () => {
+    expect(segmentBlocked(BOULDER, -5, 0, 9, 0, 0, H)).toBe(true);
+    expect(segmentBlocked(BOULDER, 9, 0, -5, 0, 0, H)).toBe(true);
+  });
+
+  it("clears an open-ground segment in both directions", () => {
+    expect(segmentBlocked(OPEN, -5, 0, 9, 0, 0, H)).toBe(false);
+    expect(segmentBlocked(OPEN, 9, 0, -5, 0, 0, H)).toBe(false);
+  });
+
+  it("blocks a diagonal through the interior where the mover would slide around the box", () => {
+    // `slideXZ` reaches this target — its first sweep passes while the other
+    // coordinate is clear, and the second clips at the displaced one — so the
+    // segment verdict must come from a true segment-vs-box test, not the sweep.
+    const landed = slideXZ(BOULDER, BOUNDS, -5, -4, 9, 4, R, H, out());
+    expect(landed.x).toBeCloseTo(9, 9);
+    expect(landed.z).toBeCloseTo(4, 9);
+    expect(segmentBlocked(BOULDER, -5, -4, 9, 4, 0, H)).toBe(true);
+    expect(segmentBlocked(BOULDER, 9, 4, -5, -4, 0, H)).toBe(true);
+  });
+
+  it("stays clear for a line that runs outside the faces", () => {
+    expect(segmentBlocked(BOULDER, -5, -2, 9, -2, 0, H)).toBe(false);
+    expect(segmentBlocked(BOULDER, -5, 2.5, 9, 2.5, 0, H)).toBe(false);
+  });
+
+  it("shadows only the vertical band the segment actually spans", () => {
+    // The overhead box starts above the capsule's band, so the capsule's line
+    // passes under it; a taller line, reaching into the box, is blocked.
+    expect(segmentBlocked(OVERHEAD, -5, 0, 9, 0, 0, H)).toBe(false);
+    expect(segmentBlocked(OVERHEAD, -5, 0, 9, 0, 0, H + 1)).toBe(true);
   });
 });

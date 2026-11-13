@@ -31,7 +31,7 @@ export { buildSolidSet, rampBlocks, sampleSupportHeight, sweepAxis } from "./swe
 export type { SolidBox, SolidSet, SweepAxis } from "./sweep";
 
 export { solidsFor } from "./solids";
-export { probeBlocked, slideXZ } from "./slide";
+export { probeBlocked, segmentBlocked, slideXZ } from "./slide";
 export type { SlideOut } from "./slide";
 
 export { ARENA_WALL_HEIGHT_M, clampToBounds } from "./bounds";

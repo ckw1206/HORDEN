@@ -304,9 +304,11 @@ function thinkEnemy(
     input.playerAlive = playerAlive;
     input.distanceToPlayer = distance;
     input.selfHealthFraction = healthFractionOf(world, record.handle);
-    // `06` §3.1: MVP always true unless in an obstacle shadow. There is no
-    // obstacle-shadow model at M4, and inventing one would be scope the
-    // milestone does not ask for, so this is the honest `true`.
+    // `R-11.7`: "Detection ignores line of sight in the MVP (open arenas)."
+    // The input stays `true` because the rule says detection ignores line of
+    // sight — not because the world lacks geometry: this tick's move env
+    // carries the region solids, and `segmentBlocked` in `sim/world` is the
+    // segment query should a later rule extend detection.
     input.hasLineOfSight = true;
     input.attackCooldownRemainingTicks = record.cooldownTicksLeft;
     input.aggroState = record.aggro;

@@ -120,3 +120,71 @@ export function probeBlocked(
     sweptZ - candidateZ > SLIDE_EPS_M
   );
 }
+
+/**
+ * Whether the segment from `(fromX, fromZ)` to `(toX, toZ)`, spanning the vertical band
+ * `[feetY, feetY + heightM]`, crosses a solid in `solids`: a true segment-vs-box test, so —
+ * unlike a mover's sweep, which slides along the first face it reaches — a line that runs
+ * diagonally through a box's interior is blocked. This is the segment query `07` §4/§5 give
+ * the world module. Boxes are visited in the same ascending `SolidSet` order (`R-16.4`) under
+ * the sweep's own visiting rules — a ramp's top is a slope, not a wall, and a box that does
+ * not overlap the vertical band casts no shadow (`R-2.5`'s geometry, without its step
+ * allowance: sight lines do not step over things). Arithmetic is `+ - * /` only and the query
+ * allocates nothing (`R-16.6`).
+ */
+export function segmentBlocked(
+  solids: SolidSet,
+  fromX: number,
+  fromZ: number,
+  toX: number,
+  toZ: number,
+  feetY: number,
+  heightM: number,
+): boolean {
+  const boxes = solids.boxes;
+  const dx = toX - fromX;
+  const dz = toZ - fromZ;
+  for (let i = 0; i < boxes.length; i += 1) {
+    const box = boxes[i]!;
+    if (box.isRamp) continue;
+    if (box.maxY <= feetY) continue;
+    if (box.minY >= feetY + heightM) continue;
+    // Clip the segment's parameter interval against the box footprint axis by axis; what
+    // survives is the stretch of the segment inside every slab. A single touching point
+    // (enter equals exit) grazes the box and stays clear, as a sight line should.
+    let tEnter = 0;
+    let tExit = 1;
+    if (dx === 0) {
+      if (fromX <= box.minX || fromX >= box.maxX) continue;
+    } else {
+      const reciprocal = 1 / dx;
+      let tLow = (box.minX - fromX) * reciprocal;
+      let tHigh = (box.maxX - fromX) * reciprocal;
+      if (tLow > tHigh) {
+        const swap = tLow;
+        tLow = tHigh;
+        tHigh = swap;
+      }
+      if (tLow > tEnter) tEnter = tLow;
+      if (tHigh < tExit) tExit = tHigh;
+      if (tEnter >= tExit) continue;
+    }
+    if (dz === 0) {
+      if (fromZ <= box.minZ || fromZ >= box.maxZ) continue;
+    } else {
+      const reciprocal = 1 / dz;
+      let tLow = (box.minZ - fromZ) * reciprocal;
+      let tHigh = (box.maxZ - fromZ) * reciprocal;
+      if (tLow > tHigh) {
+        const swap = tLow;
+        tLow = tHigh;
+        tHigh = swap;
+      }
+      if (tLow > tEnter) tEnter = tLow;
+      if (tHigh < tExit) tExit = tHigh;
+      if (tEnter >= tExit) continue;
+    }
+    return true;
+  }
+  return false;
+}
