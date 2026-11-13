@@ -751,6 +751,15 @@ export interface SteerCfg {
   readonly probe: { readonly enemies: number; readonly orbs?: number };
 }
 
+/** The drive is pinned when it has moved the player less than this far, metres, ... */
+const STUCK_MIN_M = 0.4;
+
+/** ... over this long, ms. */
+const STUCK_WINDOW_MS = 400;
+
+/** How long the slide along the obstacle lasts, ms. */
+const STUCK_SLIDE_MS = 700;
+
 /** A drawn frame without a player for this long is a run that ended (`R-7.8`). */
 const EMPTY_READ_MS = 1_000;
 
@@ -801,6 +810,9 @@ function installSteerLoop(cfg: SteerCfg): void {
   };
   let lastDash = Date.now() - DASH_COOLDOWN_MS;
   let lastJump = Date.now() - JUMP_COOLDOWN_MS;
+  const history: { t: number; x: number; z: number }[] = [];
+  let slideUntil = 0;
+  let slideSign = 1;
   let prevHp: number | null = null;
   let nullSince: number | null = null;
   const step = (): void => {
@@ -874,6 +886,39 @@ function installSteerLoop(cfg: SteerCfg): void {
       if (nearestM === null || d < nearestM) nearestM = d;
       if (d < CLOSE_M) closeCount += 1;
     }
+    // A world solid (the map's authored blocks and walls) stops the player while the drive keeps
+    // pressing into it, and the pack closes in on a pinned player. When a held direction has
+    // moved the player less than STUCK_MIN_M over STUCK_WINDOW_MS, slide along the obstacle for
+    // STUCK_SLIDE_MS: turn the bearing a quarter turn to the side that points away from the
+    // pack's centre (a fixed side when the pack is symmetric).
+    history.push({ t: now, x: player.x, z: player.z });
+    while (history.length > 1 && now - history[0]!.t > STUCK_WINDOW_MS) history.shift();
+    if (
+      direction !== null &&
+      slideUntil <= now &&
+      history.length > 1 &&
+      now - history[0]!.t >= STUCK_WINDOW_MS * 0.9
+    ) {
+      const first = history[0]!;
+      if (Math.hypot(player.x - first.x, player.z - first.z) < STUCK_MIN_M) {
+        let cx = 0;
+        let cz = 0;
+        for (const e of pos.enemies) {
+          cx += e.x - player.x;
+          cz += e.z - player.z;
+        }
+        const dl = Math.hypot(direction.x, direction.z);
+        const px = -direction.z / dl;
+        const pz = direction.x / dl;
+        slideSign = cx * px + cz * pz > 0 ? -1 : 1;
+        slideUntil = now + STUCK_SLIDE_MS;
+        history.length = 0;
+      }
+    }
+    if (direction !== null && slideUntil > now) {
+      const dl = Math.hypot(direction.x, direction.z);
+      direction = { x: (-direction.z / dl) * slideSign, z: (direction.x / dl) * slideSign };
+    }
     const want: string[] = keysFor(direction, cfg.axes);
     for (const key of Array.from(held)) {
       if (!want.includes(key)) {
@@ -946,6 +991,9 @@ export function buildSteerSource(): string {
     JUMP_COOLDOWN_MS,
     BUTTON_HOLD_MS,
     EMPTY_READ_MS,
+    STUCK_MIN_M,
+    STUCK_WINDOW_MS,
+    STUCK_SLIDE_MS,
   };
   const consts = Object.entries(values)
     .map(([name, value]) => `const ${name} = ${String(value)};`)
