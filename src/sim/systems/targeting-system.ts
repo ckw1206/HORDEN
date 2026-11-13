@@ -136,9 +136,8 @@ export function buildTargetingWorld(
     },
     healthOf: (handle) => health?.get(idx(handle))?.health ?? 0,
     // LoS against `LAYER_WORLD` geometry is owned by the world module (`07`
-    // §4/§5), and the authored solids of the loaded region exist; this ray is
-    // clear because targeting does not consult them here, and `segmentBlocked`
-    // in `sim/world` is the segment query when a rule asks it to.
+    // §4/§5). Until it lands, an unobstructed ray is the honest default for a
+    // world with no static geometry.
     hasLineOfSight: () => true,
     losTo: { x: 0, y: 0, z: 0 },
     // Ground is `floorY = 0` in the MVP (R-2.5): a ground point resolves to the
