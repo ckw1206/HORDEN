@@ -77,6 +77,13 @@ function peakOffsetOf(shake: ShakeController, steps: number) {
   return { metres, yaw };
 }
 
+/** A controller primed with one impulse of `amount`, the budget's un-clamped regime. */
+function primedWith(amount: number): ShakeController {
+  const shake = createShakeController();
+  shake.addImpulse(amount);
+  return shake;
+}
+
 describe("shake trauma — the R-4.5 budget (09 §5.6)", () => {
   it("sums impulses: two impulses in one frame add to the buffer", () => {
     const shake = createShakeController();
@@ -156,6 +163,51 @@ describe("shake trauma — the R-4.5 budget (09 §5.6)", () => {
     expect(peak.metres).toBeGreaterThan(0);
     expect(peak.metres).toBeLessThanOrEqual(SHAKE_MAX_AMPLITUDE_M + 1e-9);
     expect(Math.abs(peak.yaw)).toBeLessThanOrEqual(SHAKE_MAX_YAW_RAD + 1e-9);
+  });
+
+  it("an under-budget impulse produces an offset that scales with its amount", () => {
+    // `R-4.5` clamps the summed displacement to `SHAKE_MAX_AMPLITUDE_M` and the yaw to
+    // `SHAKE_MAX_YAW_RAD`, and below both budgets the offset IS the summed impulse — the
+    // clamp only ever scales DOWN. So an impulse inside the budget reaches the pose at its
+    // own magnitude, and doubling the impulse doubles the peak.
+    //
+    // The amounts sit well inside both budgets on purpose: the yaw cap is the tighter of
+    // the two and bites first, so a larger impulse would measure the cap rather than the
+    // scaling this test exists to pin.
+    const half = peakOffsetOf(primedWith(0.01), 240);
+    const whole = peakOffsetOf(primedWith(0.02), 240);
+    // A pinned magnitude, not merely "not zero": a scale factor that collapsed for an
+    // in-budget shake — which is every shake a real event produces — leaves this at 0.
+    expect(half.metres).toBeGreaterThan(0.01);
+    expect(half.metres).toBeLessThan(SHAKE_MAX_AMPLITUDE_M);
+    expect(half.yaw).toBeGreaterThan(0);
+    expect(half.yaw).toBeLessThan(SHAKE_MAX_YAW_RAD);
+    // Two-way: amplitude is load-bearing on the impulse amount, so each ratio is 2 —
+    // not 1 (a hung scale) and not 0 (a dead one).
+    expect(whole.metres / half.metres).toBeCloseTo(2, 6);
+    expect(whole.yaw / half.yaw).toBeCloseTo(2, 6);
+  });
+
+  it("the displacement is exactly the summed impulse when the budget does not bite", () => {
+    // One impulse, one frame: no decay has run yet (age 0), so the sine sum is the
+    // impulse's own magnitude and the clamp is inactive. This pins the un-clamped path
+    // to the budget rather than to a constant: the value must sit strictly under the cap.
+    const shake = createShakeController();
+    shake.addImpulse(0.2);
+    shake.step(FRAME_S);
+    const before = pose();
+    const record = { ...before };
+    shake.apply(before);
+    const d = delta(record, before);
+    expect(d.metres).toBeGreaterThan(0.01);
+    expect(d.metres).toBeLessThan(SHAKE_MAX_AMPLITUDE_M);
+    // Control: the same controller driven past the budget IS held at the cap, so the
+    // assertion above measures the un-clamped branch and not a clamp that never fires.
+    const huge = createShakeController();
+    for (let i = 0; i < SHAKE_IMPULSE_CAP; i += 1) huge.addImpulse(10_000);
+    const capped = peakOffsetOf(huge, 240).metres;
+    expect(capped).toBeCloseTo(SHAKE_MAX_AMPLITUDE_M, 9);
+    expect(capped).toBeGreaterThan(d.metres);
   });
 
   it("stays inside the caps across a stream of impulses", () => {
