@@ -292,6 +292,8 @@ that bind them to this project. On a project matter, this section overrides `AGE
     documented.
   - **BLOCKED-AND-DOCUMENTED**: cannot proceed; the blocker and its evidence are recorded.
 - The integration branch is `dev`.
+- The CI platform is x64 Linux (`runs-on` in `.github/workflows/ci.yml`). `AGENTS.md` §6 checks
+  platform and engine claims there.
 - `docs/STATUS.md` stays at or under 80 lines.
 - Comment policy: `horden/no-history-comments` (`tools/eslint-plugin-horden`, tested by
   `tests/architecture/no-history-comments.test.ts`) enforces `AGENTS.md` §5.
