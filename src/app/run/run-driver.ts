@@ -48,6 +48,12 @@ export interface RunDriverDeps {
   readonly createRenderer: CreateRunRenderer;
   /** Build the input service over a focusable target. */
   readonly createInput: CreateInputService;
+  /**
+   * Whether the player has asked for reduced motion, read from the live settings every
+   * frame and handed to the renderer. The setting is live for rendering; only the sim's
+   * copy is frozen at run start (`R-4.6`, `R-14.11`).
+   */
+  readonly reduceMotion: () => boolean;
   /** A new u32 run seed, from the session RNG (R-1.2). */
   readonly newSeed: () => number;
   /**
@@ -201,6 +207,7 @@ export function createRunDriver(
     run.input.setSessionPhase(sim.world.run.phase);
 
     run.hits.drain(run.flashTarget);
+    run.renderer.setReducedMotion?.(deps.reduceMotion());
     run.renderer.draw(publishRenderSnapshot(sim, run.loop.alpha), deltaSeconds, input);
 
     publishToStore(run);

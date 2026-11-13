@@ -7,7 +7,8 @@
  *
  * Rules protected: `13` §7.1 / §7.2 (draw-call and triangle budgets), `09` §11.11 rule 1
  * (one body mesh and one outline mesh per lane), `09` §4.4 (nothing allocated per frame),
- * `09` §10.9 (the world), the dispose contract of `run-renderer.ts`.
+ * `09` §10.9 (the world), `R-4.6` (boss framing is off under reduced motion), the dispose
+ * contract of `run-renderer.ts`.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -23,7 +24,8 @@ import {
   type Object3D,
   type Scene,
 } from "three";
-import { MESH_KIND } from "@/core/contracts";
+import { MESH_KIND, type RenderSnapshot } from "@/core/contracts";
+import { allocHandle } from "@/core/ecs";
 import { triangleCount } from "@/render/models";
 import {
   ENEMY_INSTANCE_CAPACITY,
@@ -435,5 +437,60 @@ describe("createRunRenderer — dispose frees every geometry, material and textu
     } finally {
       for (const restore of spies) restore();
     }
+  });
+});
+
+describe("createRunRenderer — boss framing follows the reduced-motion flag (R-4.6)", () => {
+  /** The player at the origin, a boss row at z = 10, and an intro the snapshot frames. */
+  function bossIntroSnapshot(): RenderSnapshot {
+    const snapshot = makeSnapshot([{ index: 5, x: 0, z: 10, meshKind: MESH_KIND.BOSS }], {
+      tick: 1,
+      alpha: 0,
+      player: { index: 9999 },
+    });
+    snapshot.bosses = [{ handle: allocHandle(5, 0), hp: 1, hpMax: 1, phase: 0 }];
+    snapshot.bossIntro = { ticksLeft: 100, ticksTotal: 120 };
+    return snapshot;
+  }
+
+  /** Settle the rig for `frames` draws and return where the eye ended up. */
+  function settlePose(renderer: RunRenderer, snapshot: RenderSnapshot, frames: number) {
+    for (let i = 0; i < frames; i += 1) renderer.draw(snapshot, 1 / 60, null);
+    const camera = seen.camera!;
+    return { x: camera.position.x, y: camera.position.y, z: camera.position.z };
+  }
+
+  it("frames the boss when the flag is off and not when it is on, and the flag changes nothing else", () => {
+    const frames = 150;
+    // Framing on: the eye is pulled to the boss's framing pose.
+    const framed = mount();
+    framed.setReducedMotion?.(false);
+    const framedPose = settlePose(framed, bossIntroSnapshot(), frames);
+    // Framing off by the flag: the very same intro-carrying snapshot must leave the camera
+    // exactly where it sits when no intro is published at all.
+    const held = mount();
+    held.setReducedMotion?.(true);
+    const heldPose = settlePose(held, bossIntroSnapshot(), frames);
+    const plain = mount();
+    plain.setReducedMotion?.(true);
+    const noIntro = bossIntroSnapshot();
+    delete noIntro.bossIntro;
+    const plainPose = settlePose(plain, noIntro, frames);
+    expect(heldPose.x).toBe(plainPose.x);
+    expect(heldPose.y).toBe(plainPose.y);
+    expect(heldPose.z).toBe(plainPose.z);
+    // Framing lifts the eye to the two-shot pose; the follow eye stays low behind the
+    // player. Full-blend framing equals the rulebook pivot: the eye sits above the space
+    // between player and boss.
+    const gap = Math.hypot(
+      framedPose.x - heldPose.x,
+      framedPose.y - heldPose.y,
+      framedPose.z - heldPose.z,
+    );
+    expect(gap).toBeGreaterThan(1);
+    expect(framedPose.y).toBeGreaterThan(heldPose.y);
+    framed.dispose();
+    held.dispose();
+    plain.dispose();
   });
 });

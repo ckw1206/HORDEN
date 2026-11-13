@@ -1,7 +1,8 @@
 /**
  * `app/run/run-driver` with a real sim and fake browser seams (renderer, input, frame
  * scheduling). Rules: R-14.6 (one latched input frame per rendered frame, reaching every
- * tick), R-2.12 (the snapshot is published with the loop's alpha and drawn each frame), R-14.5
+ * tick), R-2.12 (the snapshot is published with the loop's alpha and drawn each frame), R-4.6
+ * (the render reduced-motion flag is read from the live settings every frame), R-14.5
  * (a hidden page pauses), R-14.9 (a pointer-lock exit pauses), R-1.11 (the frozen result
  * reaches the store), R-1.2 (Retry builds a new seeded run), and the module-global-velocity
  * constraint: never two sims stepping at once.
@@ -59,7 +60,9 @@ interface FakeInput extends InputService {
 
 function createHarness(options: { reportRestartFailure?: boolean } = {}) {
   const scheduler = createScheduler();
-  const renderers: Array<RunRenderer & { draws: RenderSnapshot[]; disposed: boolean }> = [];
+  const renderers: Array<
+    RunRenderer & { draws: RenderSnapshot[]; disposed: boolean; reducedMotionCalls: boolean[] }
+  > = [];
   const inputs: FakeInput[] = [];
   const sims: Sim[] = [];
   const sinks: EventSink[] = [];
@@ -68,6 +71,8 @@ function createHarness(options: { reportRestartFailure?: boolean } = {}) {
   let failNextRenderer: Error | null = null;
   const seeds = [0xc1a5_51c0, 0x1234_5678, 0x0bad_f00d];
   let seedIndex = 0;
+  /** The live settings' reduced-motion flag, as the harness's `reduceMotion()` getter reads it. */
+  let reduceMotion = false;
 
   const deps: RunDriverDeps = {
     createRenderer: () => {
@@ -77,12 +82,17 @@ function createHarness(options: { reportRestartFailure?: boolean } = {}) {
         throw error;
       }
       const draws: RenderSnapshot[] = [];
+      const reducedMotionCalls: boolean[] = [];
       const renderer = {
         canvas: {} as HTMLCanvasElement,
         draws,
+        reducedMotionCalls,
         disposed: false,
         draw(snapshot: Readonly<RenderSnapshot>) {
           draws.push({ ...snapshot, entities: snapshot.entities.slice() });
+        },
+        setReducedMotion(on: boolean) {
+          reducedMotionCalls.push(on);
         },
         resize() {},
         dispose() {
@@ -137,6 +147,7 @@ function createHarness(options: { reportRestartFailure?: boolean } = {}) {
       return scheduler.request(callback);
     },
     cancelFrame: (token) => scheduler.cancel(token),
+    reduceMotion: () => reduceMotion,
   };
 
   const store = createRunUiStore();
@@ -166,6 +177,9 @@ function createHarness(options: { reportRestartFailure?: boolean } = {}) {
     run,
     requested,
     restartFailures,
+    setReduceMotion(on: boolean): void {
+      reduceMotion = on;
+    },
     failNextRenderer(error: Error): void {
       failNextRenderer = error;
     },
@@ -236,6 +250,38 @@ describe("RunDriver — the frame loop", () => {
     expect(later).not.toBe(first);
     expect(later?.runTimeS).toBeGreaterThan(first!.runTimeS);
     h.driver.dispose();
+  });
+});
+
+describe("RunDriver — reduced motion (R-4.6)", () => {
+  it("hands the renderer the live settings flag on every frame (R-4.6)", () => {
+    const h = createHarness();
+    h.driver.start();
+    h.run(2);
+    expect(h.renderers[0]!.reducedMotionCalls).toEqual([false, false]);
+    h.setReduceMotion(true);
+    h.run(1);
+    expect(h.renderers[0]!.reducedMotionCalls.at(-1)).toBe(true);
+    h.driver.dispose();
+  });
+
+  it("the flag reaches the renderer only: flipping it mid-run leaves the sim identical (R-4.6, R-14.11)", () => {
+    const control = createHarness();
+    const flipped = createHarness();
+    control.driver.start();
+    flipped.driver.start();
+    control.run(30);
+    flipped.run(30);
+    flipped.setReduceMotion(true);
+    control.run(60);
+    flipped.run(60);
+    const a = control.sims[0]!;
+    const b = flipped.sims[0]!;
+    expect(b.world.tick).toBe(a.world.tick);
+    expect(b.world.progression.playerX).toBe(a.world.progression.playerX);
+    expect(b.world.progression.playerZ).toBe(a.world.progression.playerZ);
+    control.driver.dispose();
+    flipped.driver.dispose();
   });
 });
 
@@ -509,6 +555,7 @@ describe("RunDriver — lifecycle", () => {
         createInput: () => {
           throw new Error("no input");
         },
+        reduceMotion: () => false,
         newSeed: () => 1,
         requestFrame: () => 1,
         cancelFrame: () => {},

@@ -70,6 +70,7 @@ describe("RunDriver hit flash", () => {
     let pending: ((nowMs: number) => void) | null = null;
     const driver = createRunDriver({ focus() {} } as unknown as HTMLElement, createRunUiStore(), {
       createRenderer: () => renderer,
+      reduceMotion: () => false,
       createInput: () => ({
         sampleFrame: () => frame,
         setSessionPhase() {},
