@@ -98,6 +98,7 @@ import { applySettle, LANE_D_NO_TICK } from "./settle";
 import {
   BACKUP_OF,
   SAVE_LOCAL_KEY,
+  closeSaveDb,
   deleteRecord,
   readRecord,
   runTx,
@@ -1220,6 +1221,17 @@ export class SaveService implements SaveBoundary {
       deferred.reject(error);
       throw error;
     }
+  }
+
+  /**
+   * Lifecycle teardown: releases the save layer's one cached database
+   * connection (charter §6.2 puts the IndexedDB lifecycle in this layer;
+   * `12-save.md` §3.2 is one database). Closing frees the handle, it does not
+   * end the service — a later operation, including a pending debounced
+   * settings write, transparently opens a fresh connection (storage layer).
+   */
+  dispose(): Promise<void> {
+    return closeSaveDb();
   }
 
   private createSettingsDeferred(): {
