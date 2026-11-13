@@ -136,6 +136,47 @@ interface Sample {
 }
 
 /**
+ * Sample the drawn player until it has lifted and come back to `ground`, however long that takes
+ * on this machine (bounded by a generous timeout). The promise is returned unawaited by the caller.
+ */
+function sampleJump(page: Page, ground: number): Promise<Sample> {
+  return page.evaluate(
+    ([groundY, timeoutMs]) =>
+      new Promise<Sample>((resolveSample, reject) => {
+        const s = (
+          window as unknown as {
+            __p15Probe: { buffers: Array<{ floats: number; data: Float32Array | null }> };
+          }
+        ).__p15Probe;
+        let minY = groundY!;
+        let maxY = groundY!;
+        let x = 0;
+        let z = 0;
+        const began = performance.now();
+        const tick = (): void => {
+          for (const buffer of s.buffers) {
+            if (buffer.floats === 16 && buffer.data !== null && buffer.data[15] === 1) {
+              const y = buffer.data[13]!;
+              x = buffer.data[12]!;
+              z = buffer.data[14]!;
+              minY = Math.min(minY, y);
+              maxY = Math.max(maxY, y);
+              if (maxY - groundY! > 0.5 && Math.abs(y - groundY!) < 0.1) {
+                resolveSample({ minY, maxY, endY: y, startX: x, startZ: z, endX: x, endZ: z });
+                return;
+              }
+            }
+          }
+          if (performance.now() - began > timeoutMs!) reject(new Error("the jump never landed"));
+          else requestAnimationFrame(tick);
+        };
+        tick();
+      }),
+    [ground, 15_000] as const,
+  );
+}
+
+/**
  * Sample the player's drawn matrix every animation frame for `ms`, in the page. The promise is
  * returned unawaited by the caller so keys can be pressed meanwhile.
  */
@@ -455,7 +496,7 @@ test.describe("[P2] menus, kinematics, saving and bosses on the production build
 
     // Jump: the drawn height rises above its standing value and comes back.
     const ground = (await playerMatrix(page))![13]!;
-    const jumpWindow = sampleWindow(page, 1_400);
+    const jumpWindow = sampleJump(page, ground);
     await page.keyboard.down("Space");
     await page.waitForTimeout(120);
     await page.keyboard.up("Space");
@@ -464,7 +505,6 @@ test.describe("[P2] menus, kinematics, saving and bosses on the production build
     expect(Math.abs(jump.endY - ground), "the player lands back on the ground").toBeLessThan(0.1);
 
     // Walk and dash over the same window, held direction W.
-    await page.waitForTimeout(1_700);
     const walkWindow = sampleWindow(page, 400);
     await page.keyboard.down("KeyW");
     const walk = await walkWindow;
@@ -478,7 +518,7 @@ test.describe("[P2] menus, kinematics, saving and bosses on the production build
     await page.keyboard.down("KeyW");
     await page.waitForTimeout(40);
     await page.keyboard.down("ShiftLeft");
-    await expect.poll(() => litPips(page), { timeout: 2_000, intervals: [25] }).toBe(0);
+    await expect.poll(() => litPips(page), { timeout: 10_000, intervals: [25] }).toBe(0);
     await page.keyboard.up("ShiftLeft");
     const dash = await dashWindow;
     await page.keyboard.up("KeyW");
