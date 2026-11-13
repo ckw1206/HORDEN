@@ -48,16 +48,39 @@ jobs:
       - name: Report gate results
         if: always()
         run: |
+          # `continue-on-error` keeps every gate's step verdict out of the job result, and
+          # GitHub renders each of those steps with a green check even when the gate failed.
+          # A reader scanning the checks list would see three passes where one failed, so the
+          # real verdict is published three ways: a `::error::` annotation on the summary line,
+          # a `$GITHUB_STEP_SUMMARY` table, and this step's non-zero exit code.
           status=0
+          rows=""
           for gate in test determinism build; do
             case "$gate" in
               test) outcome='${{ steps.test.outcome }}' ;;
               determinism) outcome='${{ steps.determinism.outcome }}' ;;
               build) outcome='${{ steps.build.outcome }}' ;;
             esac
-            echo "$gate: $outcome"
-            if [ "$outcome" != "success" ]; then status=1; fi
+            if [ "$outcome" = "success" ]; then
+              rows="$rows| $gate | pass |"$'\n'
+            else
+              rows="$rows| $gate | **$outcome** |"$'\n'
+              status=1
+            fi
           done
+          if [ "$status" -ne 0 ]; then
+            echo "::error::CI gate failure: at least one gate did not pass (see the table below and the step logs). The per-step checkmarks above are not the verdict; this job's result is."
+          fi
+          {
+            echo "## CI gates"
+            echo
+            echo "| gate | outcome |"
+            echo "|---|---|"
+            printf '%s' "$rows"
+            echo
+            echo "A gate step marked \`continue-on-error\` renders as a green check even when it"
+            echo "failed. This table and the job result are the verdict."
+          } >> "$GITHUB_STEP_SUMMARY"
           exit $status
 
   browser:
