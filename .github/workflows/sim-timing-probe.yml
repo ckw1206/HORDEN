@@ -1,0 +1,78 @@
+# Throwaway timing bench: sim time per tick at the stress scene cap (`13` §10),
+# four runs per revision interleaved on ONE runner so both revisions share the
+# same host — the p95 is what `PERF_SIM_BUDGET_MS` compares against
+# (`13` §12 A5). It fires from the pull request that carries it; every other
+# pull request skips this job. The job summary table is the artifact.
+name: Sim timing probe (x64)
+
+on:
+  pull_request:
+    branches: [dev]
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    if: github.head_ref == 'perf/enemy-world-sense-timing'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      BEFORE_SHA: 8f07c42a8cf7b21db1c222f5d46b93aec5c7f5f2
+      AFTER_SHA: 179ee826296f85632486ffc56d7b5ba3ee3ec55d
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - name: Check out the measured revision beside the workspace
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: tree-after
+          commit: ${{ env.AFTER_SHA }}
+      - name: Check out the baseline revision beside the workspace
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: tree-before
+          commit: ${{ env.BEFORE_SHA }}
+      - name: Install both trees
+        run: |
+          (cd tree-after && pnpm install --frozen-lockfile)
+          (cd tree-before && pnpm install --frozen-lockfile)
+      - name: Time four runs each, interleaved
+        run: |
+          set -e
+          for i in 1 2 3 4; do
+            (cd tree-after && node tools/perf-sim.mjs --out artifacts/perf/after-$i.json)
+            (cd tree-before && node tools/perf-sim.mjs --out artifacts/perf/before-$i.json)
+          done
+      - name: Write the result table to the job summary
+        run: |
+          node - >> "$GITHUB_STEP_SUMMARY" <<'JS'
+          const fs = require("node:fs");
+          console.log("| run | p50 ms | p95 ms | p99 ms | max ms |");
+          console.log("|---|---|---|---|---|");
+          for (const [tree, label] of [
+            ["tree-before", "before"],
+            ["tree-after", "after"],
+          ]) {
+            for (let i = 1; i <= 4; i += 1) {
+              const r = JSON.parse(fs.readFileSync(`${tree}/artifacts/perf/${label}-${i}.json`, "utf8")).rows.A5;
+              console.log(`| ${label} ${i} | ${r.p50Ms} | ${r.p95Ms} | ${r.p99Ms} | ${r.maxMs} |`);
+            }
+          }
+          const one = JSON.parse(fs.readFileSync("tree-after/artifacts/perf/after-1.json", "utf8"));
+          console.log(
+            `\nhost ${one.host.cpuModel}, node ${one.host.node}, ${one.host.platform} ${one.host.arch}; ` +
+              `enemies alive ${one.scene.enemiesAlive.min}-${one.scene.enemiesAlive.max}.`,
+          );
+          JS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sim-timing-x64
+          path: |
+            tree-after/artifacts/perf/*.json
+            tree-before/artifacts/perf/*.json
+          if-no-files-found: error
