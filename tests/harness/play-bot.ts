@@ -19,7 +19,8 @@
  *     the engage threshold, or until the health has not risen for
  *     {@link RETREAT_STALL_TICKS} (the base regen is 0); a retreat that ends unhealed is
  *     not entered again.
- *  4. A live portal: walk onto its anchor and hold (`R-1.9`), sidestepping demons near it.
+ *  4. A live portal (unless {@link PlayBotOptions.holdPortal} is false): walk onto
+ *     its anchor and hold (`R-1.9`), sidestepping demons near it.
  *  5. Region 3 before the boss trigger: walk away from the spawn point (`R-13.6`).
  *  6. Otherwise kite: flee demons inside {@link THREAT_RADIUS_M}, orbit a live boss at
  *     {@link BOSS_RING_M}, collect XP orbs, else close on the nearest demon so the
@@ -152,6 +153,16 @@ export interface BotStats {
   minHealthFrac: number;
 }
 
+/** Construction-time deviations from the shipped bot. Every default is the
+ * shipped behaviour, so an option-less construction is the ordinary bot. */
+export interface PlayBotOptions {
+  /** When false a live portal never pulls the bot: it fights the region with
+   * its ordinary kiting (`R-11.5` rules of engagement above) without walking
+   * onto the anchor, so it cannot accrue portal charge (`R-1.9`) or release the
+   * portal itself. */
+  readonly holdPortal?: boolean;
+}
+
 /** Fixed per-run bot state. */
 export class PlayBot {
   readonly stats: BotStats = {
@@ -173,6 +184,7 @@ export class PlayBot {
   readonly #players: StoreView<Record<string, number>>;
   readonly #health: StoreView<{ health: number; maxHealth: number }>;
   readonly #setting: "easy" | "normal" | "hard";
+  readonly #holdPortal: boolean;
   readonly #near: Xz[] = [];
   readonly #escape: Xz = { x: 0, z: 0 };
   /** The {@link ESCAPE_HEADINGS} index the bot is sliding along a face on, or -1. */
@@ -187,10 +199,16 @@ export class PlayBot {
   #retreatRiseTick = 0;
   #retreatBarredUntil = 0;
 
-  constructor(sim: Sim, content: ContentRegistry, setting: "easy" | "normal" | "hard") {
+  constructor(
+    sim: Sim,
+    content: ContentRegistry,
+    setting: "easy" | "normal" | "hard",
+    options: PlayBotOptions = {},
+  ) {
     this.#sim = sim;
     this.#content = content;
     this.#setting = setting;
+    this.#holdPortal = options.holdPortal ?? true;
     const stores = sim.world.stores.byName;
     this.#enemies = stores.get("Enemy") as StoreView<{ faction?: number }>;
     this.#transforms = stores.get("Transform") as TransformView;
@@ -441,7 +459,7 @@ export class PlayBot {
       // and the wall pull so the escape never parks the bot in a corner.
       mx = rx + fx;
       mz = rz + fz;
-    } else if (w.stage.portalLive) {
+    } else if (this.#holdPortal && w.stage.portalLive) {
       const a = region.portalAnchors[0];
       if (a !== undefined) {
         const dx = a.x - here.x;
