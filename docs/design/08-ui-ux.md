@@ -766,7 +766,7 @@ Telegraphs are drawn by `09`, but this document fixes the constraint that makes 
 
 There are exactly two input consumers, and they are separated by **ownership of the key**, decided statically by the current session phase:
 
-1. **`services/input` → `InputFrame`** (sampled, gameplay). Movement, camera look, jump, dash, ultimate and lock-on are sampled by `services/input` each rendered frame and latched into an `InputFrame` (`02` §3.5) consumed by the sim. This is the "`commands down`" path for *continuous* gameplay input; it is not a UI event.
+1. **`services/input` → `InputFrame`** (sampled, gameplay). Movement, camera look, jump, dash and ultimate are sampled by `services/input` each rendered frame and latched into an `InputFrame` (`02` §3.5) consumed by the sim; the `LOCK_ON` bit is declared and frozen there (`02` §3.5) but produced by nothing, as `services/input` binds no key to it while lock-on is deferred (`01` Deferred item 16). This is the "`commands down`" path for *continuous* gameplay input; it is not a UI event.
 2. **React UI handlers** (event-driven, menus). Pause, menu navigation, level-up selection, reroll/banish/skip, and settings controls are handled by React `onKeyDown`/`onClick` and never enter the `InputFrame`.
 
 They cannot conflict because:
