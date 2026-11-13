@@ -68,7 +68,18 @@ describe("section citations (MAINTAINING-AGENTS §6)", () => {
   it("every citation in tracked docs and code names an existing section", () => {
     const files = spawnSync(
       "git",
-      ["ls-files", "--", "*.md", "*.ts", "*.tsx", "*.cjs", "*.mjs", ":!docs/research"],
+      // This file is excluded: its control samples cite missing sections on purpose.
+      [
+        "ls-files",
+        "--",
+        "*.md",
+        "*.ts",
+        "*.tsx",
+        "*.cjs",
+        "*.mjs",
+        ":!docs/research",
+        ":!tests/architecture/section-citations.test.ts",
+      ],
       { cwd: REPO, encoding: "utf8" },
     ).stdout.split("\n");
     const bad: string[] = [];
