@@ -7,7 +7,7 @@ them. Changes to these files are reviewed and approved like any other change.
 
 | File | Holds | Must not hold |
 |---|---|---|
-| `AGENTS.md` | General operating rules: roles, lanes, workflow, evidence, git, stop-and-ask; §1's pointer table to the project docs | Project modules, layer names, `src/` paths, rule IDs, milestone names, test counts |
+| `AGENTS.md` | General operating rules: roles, concurrency, workflow, evidence, git, stop-and-ask; §1's pointer table to the project docs | Project modules, layer names, `src/` paths, rule IDs, milestone names, test counts |
 | `docs/design/DESIGN-CHARTER.md` §6 | Project engineering rules: layers, determinism APIs, caps, status words, push conditions | Process for agents in general |
 | `README.md` commands table | Every command, measured | Commands nobody ran |
 | `docs/STATUS.md` | What works, what does not, open questions; overwritten each session | History, plans |
@@ -65,7 +65,7 @@ The readers include light-tier models. Write so they follow the rule on the firs
 - Define every term a model might not know in the Terms table.
 - A one-clause reason is fine where it prevents misreading. No rhetoric, no stories.
 - No changelogs, dates, incident stories or "we learned" passages. Git holds history.
-- Keep `AGENTS.md` harness-neutral: say "teammate" and "lane", not a product's agent names. Put
+- Keep `AGENTS.md` harness-neutral: say "teammate" and "session", not a product's agent names. Put
   harness-specific mapping in the harness file (§8).
 - Keep `AGENTS.md` under ~450 lines. Split detail out rather than grow. If it grows, move project detail to the charter, and move
   detail that only one role needs into that role's card.
@@ -114,5 +114,6 @@ own format (a config file, a directory of agent prompts):
 - Each definition points to `AGENTS.md` and copies only: the role name, the model tier, the
   allowed tools, and the role card's "may write" limits.
 - Do not add rules there. A rule needed by every harness belongs in `AGENTS.md`.
-- Keep the lane limit of `AGENTS.md` §2.2 in the harness's concurrency setting, if it has one.
+- Leave concurrency to the harness. `AGENTS.md` §2.2 sets no count, so a harness's own
+  concurrency setting is the only place that number lives; if it has none, set nothing.
 - When a role card changes in `AGENTS.md`, update the harness file in the same change.

@@ -43,7 +43,6 @@ only here; the exact commands are in the commands table in `README.md`). Each mu
 | **Owner** | The human who owns the repo. Only the owner approves rule changes, pushes and live-system work. Teammates reach the owner only through the coordinator. |
 | **Coordinator** | The main session. Plans, dispatches, adjudicates. Does not implement. |
 | **Teammate** | A delegated session with one role (§2.1), one task and one write scope. |
-| **Lane** | One concurrently running session. The model server has 4. |
 | **Snapshot** | A read-only copy of core state, taken for rendering to read. |
 | **View-model** | The plain data the UI reads to draw itself, built from a snapshot at most once per frame. |
 | **User-visible change** | Anything a player or user can see or do in the running app. |
@@ -101,7 +100,7 @@ only here; the exact commands are in the commands table in `README.md`). Each mu
 Each teammate gets exactly one role. Model tiers: **strong** (best reasoning), **standard**,
 **light** (cheap, fast). If the harness offers fewer tiers, use the nearest one.
 
-**Coordinator** (strong; holds one lane all session)
+**Coordinator** (strong; holds one session all the work runs through)
 - Does: splits work into tasks, writes dispatches (§11), runs review rounds, adjudicates findings
   (the Coordinator is the only role that does), asks the owner, overwrites `docs/STATUS.md` at the
   end of the session.
@@ -155,14 +154,15 @@ verifies by running and probing. The Reviewer reads and judges, and writes nothi
 A light-tier model is fine for mechanical work: renames, citation updates, formatting, running a
 listed command and reporting its output.
 
-### 2.2 Lanes
+### 2.2 Concurrency
 
-- There are **4 lanes**. The coordinator holds one, so **at most 3 teammates run at once**,
-  counting every delegation mechanism. If the harness allows fewer, the harness wins; report it.
-- Queue extra tasks. Start the next one when a lane frees.
+How many teammates run at once is the harness's business: this file sets no count and no cap. Report
+the number you ran; never invent a limit. These rules hold at any concurrency:
+
 - One file has one writer at a time. Teammates running in parallel need disjoint write scopes.
-- Spend lanes on narrow review: several reviewers on one frozen revision, each on one file set or
-  one adversarial question, find more than one reviewer reading everything.
+- Queue extra tasks. Start the next one when a previous one finishes.
+- Spend the parallelism on narrow review: several reviewers on one frozen revision, each on one
+  file set or one adversarial question, find more than one reviewer reading everything.
 
 ### 2.3 Workflow
 
