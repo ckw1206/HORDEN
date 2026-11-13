@@ -29,6 +29,22 @@ export const CAMERA_CONFIG = {
   posSmoothS: 0.1,
   /** `R-4.1` `CAM_ROT_SMOOTH_S`, seconds: the yaw and pitch spring's time constant. */
   rotSmoothS: 0.06,
+  /**
+   * The largest frame delta, seconds, the presentation may see (`09` §5.2; no rulebook
+   * ID). A stall longer than this must not move the follow spring or the framing blend
+   * a whole step; the sim's own delta clamp is owned by `services/clock` (`R-14.2`)
+   * and is separate from this render-side ceiling.
+   */
+  maxDrawDtS: 0.25,
+  /**
+   * The far reach, metres, of the look-ahead lead offset along the player's movement
+   * (`09` §5.2, `PRES_LOOKAHEAD_M`; no rulebook ID). While the player runs, the pivot's
+   * target leads them by up to this much; the offset eases toward its goal on the follow
+   * spring's own time constant (`R-4.1`), so direction flips pull the camera without
+   * whipping it, and boss framing fades it out (`R-4.6`). Zero ships: the pivot then sits
+   * exactly at the `R-4.1` law point.
+   */
+  lookAheadM: 0.0,
   /** `R-4.1` `CAM_FOV_DEG`, degrees: the vertical field of view. */
   fovDeg: 60,
   /** `R-4.2` `CAM_PITCH_MIN_RAD`: the lower pitch clamp, −35°. */
@@ -107,6 +123,13 @@ export const RENDER_DISTANCE_M: number = PERF_TIERS.high.renderDistanceM;
 
 /** `13` §9.2 `PERF_RESOLUTION_SCALE`, High tier: the drawing buffer's scale over CSS pixels × DPR. */
 export const RESOLUTION_SCALE = 1.0;
+
+/**
+ * The device-pixel-ratio ceiling for the drawing buffer (`09` §10.10). `13` §1.3 routes
+ * a high-DPR panel to the §9.2 tier ladder, and `13` §12.1 records that ladder as not
+ * built; this cap stands in until it ships. No rulebook ID — `09` owns this number.
+ */
+export const PRES_MAX_DPR = 1.5;
 
 /** `13` §5.5 `POOL_ORB_CAPACITY`: XP orbs and heal globes. No importable declaration site exists. */
 export const POOL_ORB_CAPACITY = 768;

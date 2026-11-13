@@ -165,7 +165,7 @@ For each mesh-kind, once per frame:
 
 1. Read the number of live rows for that kind from the snapshot's `meshKind` lane (counted in one pass, no allocation).
 2. For `i` in `0..n-1`: compute the interpolated transform, compose into a preallocated `Float32Array` of 16-float matrices at offset `i*16` (a direct write into the `InstancedMesh.instanceMatrix.array`, never a `Matrix4` per entity), and write the tint lane into the instance-colour attribute.
-3. Set `instanceMesh.count = n` and `instanceMesh.instanceMatrix.needsUpdate = true` (and the colour attribute's).
+3. Set `instanceMesh.count = n`, push the preallocated live-prefix record (`start` 0, `count n × itemSize`) into `instanceMesh.instanceMatrix.updateRanges` — `three` clears that array after each upload — and set the attribute's `needsUpdate = true` (and the colour attribute's), so each frame's upload covers the live rows only.
 4. LOD selection (`13` §7.5): pick the level by squared camera distance × `PERF_LOD_BIAS` and write into the LOD's own `InstancedMesh`.
 
 The camera-frustum cull and the distance cull (`PERF_RENDER_DISTANCE_M`, `13` §7.5) are applied as a **compaction pass**: rows beyond the distance are skipped and `n` is the count of survivors, so culling costs one branch per row and never a separate pass over the scene graph. Frustum culling for instanced meshes is by the mesh's bounding sphere; per-instance frustum rejection is the compaction pass's job.
@@ -176,7 +176,7 @@ The camera-frustum cull and the distance cull (`PERF_RENDER_DISTANCE_M`, `13` §
 
 - Instance matrices, colour attributes, interpolation scratch, the `prev`/`curr` block references, the per-kind counters and the LOD-selection scratch are all **preallocated once** at run start, sized to the `13` §5.5 pool capacities (enemy 320, projectile 900, particle 8192, damage number 128, orb 768) — render-side pool memory target **≤ 32 MB** (`13` §7.7).
 - No `new`, no object/array literals, no `Matrix4`/`Vector3` temporaries, no `.map/.filter/.slice`, no closure per frame (per-entity work is an indexed loop, not a callback). Reusable `Matrix4`/`Quaternion`/`Vector3` scratch values are created once and reused.
-- The `needsUpdate` flags are the only per-frame writes into three.js objects; the buffers themselves are never reallocated. A capacity change is a design change (§12.7), never a runtime `resize`.
+- The only per-frame writes into three.js objects on the batching update path (§4.3) are the interpolated matrices and tints composed into the preallocated instance attribute arrays (step 2), the `needsUpdate` flags and the live-prefix upload ranges pushed into each instance attribute's `updateRanges` (step 3) — from a record preallocated once, since `three` clears the array after each upload — and the `count` and `visible` set on every drawn `InstancedMesh` (body, outline hull and LOD level); the buffers themselves are never reallocated. A capacity change is a design change (§12.7), never a runtime `resize`.
 - The `13` §6.3 allocation-guard tests and the `13` §11.1 profiler counter (`pool.grow`) cover the render loop's allocation surface as well as the sim's; a non-zero render-side allocation counter fails the gate. There is no second hot-path allocation counter: the render loop's allocation surface is not covered by a counter, and `13` §6.3's per-surface guard tests are sim-side only. **A render-side allocation instrument is open work, not a covered surface.**
 
 ---
@@ -202,6 +202,10 @@ The rig is built once by React (§2.2) and then updated imperatively by the rend
 ### 5.2 Follow spring and its parameters
 
 The pivot tracks `playerPos + (0, CAM_HEIGHT_M, 0)` with **exponential smoothing** in exactly the rulebook's form (R-4.1): `p += (target − p) × (1 − exp(−dt / CAM_POS_SMOOTH_S))`, where `dt` is the real frame delta **in seconds** and `CAM_POS_SMOOTH_S` is the rulebook constant. Yaw/pitch smoothing uses `CAM_ROT_SMOOTH_S` (R-4.1, R-4.4). The pivot target is the **interpolated** player position (§4.2), so the camera is smooth even though the sim steps at 60 Hz. Note this is a *render* spring driven by real elapsed time — it is a presentation feel, not sim state, and is explicitly outside the sim's determinism domain (a camera difference between two runs is not a defect because the camera feeds nothing into the sim except the aim yaw that goes through the input frame, R-4.7).
+
+**The render-side frame ceiling.** `renderer.draw` is handed at most `CAMERA_CONFIG.maxDrawDtS` = `PRES_DRAW_DT_MAX_S` (§10.10; a presentation tunable with no rulebook ID — the sim's own frame-delta clamp and discard policy stay owned by `services/clock` under R-14.2, and this ceiling must not reuse that constant). A stall longer than the ceiling must not move the follow springs or the framing blend a whole step; when it bounds, and when the tab returns from hidden, the driver calls `renderer.resetView()` (`run-renderer.ts`), which drops the rig's smoothed state so the next frame snaps to its goal instead of easing across the gap. Plain pause/resume resets nothing (§4.2's accumulator rule already covers it, R-14.9).
+
+**The look-ahead lead (reserved; default off).** `CAMERA_CONFIG.lookAheadM` = `PRES_LOOKAHEAD_M` (§10.10) bounds a lead offset eased into the pivot's **target** along the player's rendered movement — never the aim, which input owns (R-14.7). Its goal is the movement velocity times the follow spring's time constant (R-4.1 — reusing it, so no new smoothing tunable), capped at the reach, and the offset eases toward that goal on the same spring, so a direction flip pulls the camera without whipping it; boss framing is excluded by fading the offset with the framing blend (R-4.6), and a reset or a non-positive frame delta seeds it at zero, so no first-frame whip. Zero ships, which leaves the pivot exactly at the R-4.1 law point; a nonzero value moves the pivot off R-4.1's wording, so adopting one is a rulebook change (01 §4), which this document does not own.
 
 ### 5.3 Pitch/yaw clamps and the mouse input path
 
@@ -618,6 +622,9 @@ Per-instance state (phase, flash-until, pop-start) lives in typed arrays preallo
 | `PRES_HIT_FLASH_S` | 0.12 |
 | `PRES_SPAWN_POP_S` | 0.2 |
 | `PRES_EVENT_BANNER_S` | 3.0 (how long the round-event banner stays; presentation, `08` owns the widget) |
+| `PRES_MAX_DPR` | 1.5 (interim cap on the device pixel ratio the drawing buffer renders at, until the `13` §9.2 tier ladder ships — `13` §1.3 routes a high-DPR panel to that ladder and `13` §12.1 records it as not built; replace this row when the ladder lands) |
+| `PRES_LOOKAHEAD_M` | 0 (default off, §5.2: the reach, metres, of a lead offset eased along the player's movement into the camera pivot's target; the easing reuses the follow spring's time constant (`R-4.1`), so no new smoothing tunable. A nonzero value moves the pivot off the `R-4.1` law point, so adopting one is a rulebook change this document does not own) |
+| `PRES_DRAW_DT_MAX_S` | 0.25 (§5.2: the ceiling, seconds, on the frame delta the presentation may see — the field `CAMERA_CONFIG.maxDrawDtS`. A stall longer than it must not move the follow springs or the framing blend a whole step; the sim's own frame-delta clamp and discard policy stay owned by `services/clock` under `R-14.2` and are not reused here) |
 
 These are presentation tunables with no rulebook ID, in the register of `PRES_MESH_VARIANTS_MAX`.
 

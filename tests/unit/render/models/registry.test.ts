@@ -6,6 +6,7 @@ import {
   LANE_COUNT,
   LANE_IDS,
   LANE_MODELS,
+  LOD_TRIANGLE_THRESHOLD,
   PROP_MODELS,
   laneIndexForMeshKind,
   modelExtentY,
@@ -47,6 +48,17 @@ describe("model registry — 16 §12.1", () => {
       );
       expect(centred, model.recipe.id).toBe(model.cls === "projectile" || model.cls === "pickup");
       if (centred) expect(model.liftM).toBe(CENTRED_LIFT_M);
+    }
+  });
+
+  it("counts a lane's coarse level in the same load-time pass, mirroring the body where there is none (13 §7.5)", () => {
+    for (const model of LANE_MODELS) {
+      expect(model.hasLod, model.recipe.id).toBe(model.bodyTriangles > LOD_TRIANGLE_THRESHOLD);
+      if (model.hasLod) {
+        expect(model.coarseTriangles, model.recipe.id).toBeLessThan(model.bodyTriangles);
+      } else {
+        expect(model.coarseTriangles, model.recipe.id).toBe(model.bodyTriangles);
+      }
     }
   });
 

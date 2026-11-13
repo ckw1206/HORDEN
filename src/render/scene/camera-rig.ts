@@ -147,8 +147,15 @@ export function shortestAngleDelta(from: number, to: number): number {
   return delta - TWO_PI * Math.round(delta / TWO_PI);
 }
 
+/** Optional overrides for {@link createCameraRig}; each defaults to the `CAMERA_CONFIG` value. */
+export interface CameraRigOptions {
+  /** Reach of the look-ahead lead offset, metres (`09` §5.2, `PRES_LOOKAHEAD_M`). */
+  readonly lookAheadM?: number;
+}
+
 /** Build the rig. */
-export function createCameraRig(): CameraRig {
+export function createCameraRig(options?: CameraRigOptions): CameraRig {
+  const lookAheadM = options?.lookAheadM ?? CAMERA_CONFIG.lookAheadM;
   const pose: CameraPose = {
     eyeX: 0,
     eyeY: 0,
@@ -169,6 +176,10 @@ export function createCameraRig(): CameraRig {
   let bossX = 0;
   let bossZ = 0;
   let blend = 0;
+  let lastPX = 0;
+  let lastPZ = 0;
+  let lookX = 0;
+  let lookZ = 0;
 
   return {
     pose,
@@ -212,9 +223,40 @@ export function createCameraRig(): CameraRig {
       const bossYaw =
         toBossX * toBossX + toBossZ * toBossZ > 1e-6 ? Math.atan2(toBossX, toBossZ) : aim;
 
-      const targetX = playerX + toBossX * 0.5 * ease;
+      // Look-ahead (`09` §5.2, `PRES_LOOKAHEAD_M`): a lead offset along the player's
+      // render-side movement — never the aim, which input owns (`R-14.7`). The goal is the
+      // movement velocity scaled by the follow spring's time constant, capped at the reach;
+      // the offset eases toward that goal on the same spring, so direction flips pull the
+      // camera without whipping it. Framing owns the pivot while it is on, so the offset
+      // fades with `1 − ease` (`R-4.6`). At reach 0 the whole path is inert.
+      if (lookAheadM > 0) {
+        if (!settled || !(dtSeconds > 0)) {
+          lastPX = playerX;
+          lastPZ = playerZ;
+          lookX = 0;
+          lookZ = 0;
+        } else {
+          const scale = CAMERA_CONFIG.posSmoothS / dtSeconds;
+          let goalX = (playerX - lastPX) * scale;
+          let goalZ = (playerZ - lastPZ) * scale;
+          lastPX = playerX;
+          lastPZ = playerZ;
+          const goalLen = Math.hypot(goalX, goalZ);
+          if (goalLen > lookAheadM) {
+            const cap = lookAheadM / goalLen;
+            goalX *= cap;
+            goalZ *= cap;
+          }
+          const follow = springFactor(dtSeconds, CAMERA_CONFIG.posSmoothS);
+          lookX += (goalX - lookX) * follow;
+          lookZ += (goalZ - lookZ) * follow;
+        }
+      }
+      const lookFade = 1 - ease;
+
+      const targetX = playerX + lookX * lookFade + toBossX * 0.5 * ease;
       const targetY = playerY + CAMERA_CONFIG.heightM;
-      const targetZ = playerZ + toBossZ * 0.5 * ease;
+      const targetZ = playerZ + lookZ * lookFade + toBossZ * 0.5 * ease;
       const targetYaw = baseYaw + shortestAngleDelta(baseYaw, bossYaw) * ease;
       const targetPitch = basePitch + (CAMERA_CONFIG.bossFramePitchRad - basePitch) * ease;
       const wanted =

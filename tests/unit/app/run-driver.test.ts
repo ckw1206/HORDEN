@@ -1,7 +1,8 @@
 /**
  * `app/run/run-driver` with a real sim and fake browser seams (renderer, input, frame
  * scheduling). Rules: R-14.6 (one latched input frame per rendered frame, reaching every
- * tick), R-2.12 (the snapshot is published with the loop's alpha and drawn each frame), R-14.5
+ * tick), R-2.12 (the snapshot is published with the loop's alpha and drawn each frame), R-4.6
+ * (the render reduced-motion flag is read from the live settings every frame), R-14.5
  * (a hidden page pauses), R-14.9 (a pointer-lock exit pauses), R-1.11 (the frozen result
  * reaches the store), R-1.2 (Retry builds a new seeded run), and the module-global-velocity
  * constraint: never two sims stepping at once.
@@ -15,6 +16,8 @@ import { playerHandleOf } from "@/sim/player";
 import type { InputFrame } from "@/core/input";
 import type { InputService, InputServiceDeps } from "@/services/input";
 import type { RunRenderer } from "@/render/scene";
+import { CAMERA_CONFIG } from "@/render/scene";
+import { MAX_SUB_STEPS } from "@/services/clock";
 import type { Sim } from "@/sim";
 import { createRunUiStore } from "@/ui";
 
@@ -59,7 +62,15 @@ interface FakeInput extends InputService {
 
 function createHarness(options: { reportRestartFailure?: boolean } = {}) {
   const scheduler = createScheduler();
-  const renderers: Array<RunRenderer & { draws: RenderSnapshot[]; disposed: boolean }> = [];
+  const renderers: Array<
+    RunRenderer & {
+      draws: RenderSnapshot[];
+      disposed: boolean;
+      reducedMotionCalls: boolean[];
+      drawDts: number[];
+      resetViewCalls: number;
+    }
+  > = [];
   const inputs: FakeInput[] = [];
   const sims: Sim[] = [];
   const sinks: EventSink[] = [];
@@ -68,6 +79,8 @@ function createHarness(options: { reportRestartFailure?: boolean } = {}) {
   let failNextRenderer: Error | null = null;
   const seeds = [0xc1a5_51c0, 0x1234_5678, 0x0bad_f00d];
   let seedIndex = 0;
+  /** The live settings' reduced-motion flag, as the harness's `reduceMotion()` getter reads it. */
+  let reduceMotion = false;
 
   const deps: RunDriverDeps = {
     createRenderer: () => {
@@ -77,12 +90,24 @@ function createHarness(options: { reportRestartFailure?: boolean } = {}) {
         throw error;
       }
       const draws: RenderSnapshot[] = [];
+      const reducedMotionCalls: boolean[] = [];
+      const drawDts: number[] = [];
       const renderer = {
         canvas: {} as HTMLCanvasElement,
         draws,
+        reducedMotionCalls,
+        drawDts,
+        resetViewCalls: 0,
         disposed: false,
-        draw(snapshot: Readonly<RenderSnapshot>) {
+        draw(snapshot: Readonly<RenderSnapshot>, dtSeconds: number) {
           draws.push({ ...snapshot, entities: snapshot.entities.slice() });
+          drawDts.push(dtSeconds);
+        },
+        setReducedMotion(on: boolean) {
+          reducedMotionCalls.push(on);
+        },
+        resetView() {
+          renderer.resetViewCalls += 1;
         },
         resize() {},
         dispose() {
@@ -138,6 +163,7 @@ function createHarness(options: { reportRestartFailure?: boolean } = {}) {
       return scheduler.request(callback);
     },
     cancelFrame: (token) => scheduler.cancel(token),
+    reduceMotion: () => reduceMotion,
   };
 
   const store = createRunUiStore();
@@ -156,8 +182,14 @@ function createHarness(options: { reportRestartFailure?: boolean } = {}) {
       scheduler.flush(clock);
     }
   };
+  /** One rendered frame whose wall-clock delta is `seconds`, not a frame's worth. */
+  const jump = (seconds: number): void => {
+    clock += seconds * 1000;
+    scheduler.flush(clock);
+  };
   return {
     driver,
+    jump,
     store,
     scheduler,
     renderers,
@@ -167,6 +199,9 @@ function createHarness(options: { reportRestartFailure?: boolean } = {}) {
     run,
     requested,
     restartFailures,
+    setReduceMotion(on: boolean): void {
+      reduceMotion = on;
+    },
     failNextRenderer(error: Error): void {
       failNextRenderer = error;
     },
@@ -236,6 +271,81 @@ describe("RunDriver — the frame loop", () => {
     const later = h.store.getState().projection;
     expect(later).not.toBe(first);
     expect(later?.runTimeS).toBeGreaterThan(first!.runTimeS);
+    h.driver.dispose();
+  });
+});
+
+describe("RunDriver — reduced motion (R-4.6)", () => {
+  it("hands the renderer the live settings flag on every frame (R-4.6)", () => {
+    const h = createHarness();
+    h.driver.start();
+    h.run(2);
+    expect(h.renderers[0]!.reducedMotionCalls).toEqual([false, false]);
+    h.setReduceMotion(true);
+    h.run(1);
+    expect(h.renderers[0]!.reducedMotionCalls.at(-1)).toBe(true);
+    h.driver.dispose();
+  });
+
+  it("the flag reaches the renderer only: flipping it mid-run leaves the sim identical (R-4.6, R-14.11)", () => {
+    const control = createHarness();
+    const flipped = createHarness();
+    control.driver.start();
+    flipped.driver.start();
+    control.run(30);
+    flipped.run(30);
+    flipped.setReduceMotion(true);
+    control.run(60);
+    flipped.run(60);
+    const a = control.sims[0]!;
+    const b = flipped.sims[0]!;
+    expect(b.world.tick).toBe(a.world.tick);
+    expect(b.world.progression.playerX).toBe(a.world.progression.playerX);
+    expect(b.world.progression.playerZ).toBe(a.world.progression.playerZ);
+    control.driver.dispose();
+    flipped.driver.dispose();
+  });
+});
+
+describe("RunDriver — the draw delta ceiling (`09` §5.2)", () => {
+  it("hands the renderer at most `CAMERA_CONFIG.maxDrawDtS` and re-snaps the rig when it bounds", () => {
+    const h = createHarness();
+    h.driver.start();
+    h.run(1);
+    h.jump(60);
+    const renderer = h.renderers[0]!;
+    // The drawn frame sees the ceiling, not the wall-clock gap…
+    expect(renderer.drawDts.at(-1)).toBe(CAMERA_CONFIG.maxDrawDtS);
+    // …and the rig is told to forget its smoothed state, so the next frame snaps
+    // instead of easing across the gap the stall left.
+    expect(renderer.resetViewCalls).toBe(1);
+    // The sim advanced exactly one frame's worth of catch-up (`MAX_SUB_STEPS` ticks,
+    // the excess discarded) — the ceiling never starved the loop. Which delta the
+    // loop received is not observable headlessly from here: with `MAX_SUB_STEPS` of
+    // catch-up at 60 Hz, a 60 s gap and a 0.25 s gap both land on exactly five ticks.
+    expect(h.sims[0]!.world.tick).toBe(MAX_SUB_STEPS);
+    h.driver.dispose();
+  });
+
+  it("passes a short hiccup through whole and leaves the rig easing (control)", () => {
+    const h = createHarness();
+    h.driver.start();
+    h.run(1);
+    h.jump(0.1);
+    const renderer = h.renderers[0]!;
+    expect(renderer.drawDts.at(-1)).toBeCloseTo(0.1, 10);
+    expect(renderer.resetViewCalls).toBe(0);
+    h.driver.dispose();
+  });
+
+  it("re-snaps the rig when the tab returns from hidden (`09` §5.2)", () => {
+    const h = createHarness();
+    h.driver.start();
+    h.run(1);
+    h.driver.onVisibilityChange(true);
+    expect(h.renderers[0]!.resetViewCalls).toBe(0);
+    h.driver.onVisibilityChange(false);
+    expect(h.renderers[0]!.resetViewCalls).toBe(1);
     h.driver.dispose();
   });
 });
@@ -510,6 +620,7 @@ describe("RunDriver — lifecycle", () => {
         createInput: () => {
           throw new Error("no input");
         },
+        reduceMotion: () => false,
         newSeed: () => 1,
         requestFrame: () => 1,
         cancelFrame: () => {},

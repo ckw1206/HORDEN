@@ -31,6 +31,7 @@ import {
   PerspectiveCamera,
   Scene,
   WebGLRenderer,
+  type BufferAttribute,
   type BufferGeometry,
   type Material,
 } from "three";
@@ -109,6 +110,32 @@ export const createRunRenderer: CreateRunRenderer = (host: HTMLElement): RunRend
     throw error;
   }
 };
+
+/** One upload-range record, shaped like `three`'s `{ start, count }` range entries. */
+interface LiveRange {
+  start: number;
+  count: number;
+}
+
+/**
+ * Upload only the live prefix of an instance attribute. The pool hands out rows as
+ * `slot = live; live += 1` and `reset()` zeroes `[0, live)`, so this frame's rows are
+ * exactly slots `0..live-1` and nothing outside that prefix is drawn below `mesh.count`.
+ * The record is built once at mount and re-pushed after `three` clears the array, so
+ * marking costs no allocation per frame.
+ */
+function markLiveUpload(
+  range: LiveRange,
+  attr: BufferAttribute,
+  live: number,
+  itemSize: number,
+): void {
+  range.start = 0;
+  range.count = live * itemSize;
+  const ranges: LiveRange[] = attr.updateRanges;
+  if (ranges.length === 0) ranges.push(range);
+  attr.needsUpdate = true;
+}
 
 /** Build the scene and the per-frame driver around an existing renderer. */
 function assemble(
@@ -221,6 +248,18 @@ function assemble(
     }
   }
 
+  // One retained upload-range record per drawn attribute. `three` consumes an attribute's
+  // `updateRanges` as `{ start, count }` pairs and clears the array after uploading; the
+  // frame path mutates these records and re-pushes the same object, so it allocates nothing.
+  const matrixRanges: LiveRange[] = meshes.map(() => ({ start: 0, count: 0 }));
+  const colorRanges: LiveRange[] = meshes.map(() => ({ start: 0, count: 0 }));
+  const farMatrixRanges: (LiveRange | null)[] = farMeshes.map((mesh) =>
+    mesh === null ? null : { start: 0, count: 0 },
+  );
+  const farColorRanges: (LiveRange | null)[] = farMeshes.map((mesh) =>
+    mesh === null ? null : { start: 0, count: 0 },
+  );
+
   const camera = new PerspectiveCamera(
     CAMERA_CONFIG.fovDeg,
     1,
@@ -234,7 +273,8 @@ function assemble(
   let aimYaw = 0;
   let aimPitch: number = CAMERA_CONFIG.defaultPitchRad;
 
-  // --- Sizing: the buffer follows the host and the device pixel ratio. ---
+  // --- Sizing: the buffer follows the host and the device pixel ratio, capped at
+  //     `PRES_MAX_DPR` (`09` §10.10). ---
   const size: DrawingBufferSize = { width: 1, height: 1, aspect: 1 };
   let appliedWidth = 0;
   let appliedHeight = 0;
@@ -288,6 +328,12 @@ function assemble(
       reducedMotion = on;
     },
 
+    resetView(): void {
+      // The rig drops its smoothed pivot and blend, so the next `rig.update` snaps the
+      // pose to its goal (`09` §5.2). The draw path smooths nothing else per frame.
+      if (!disposed) rig.reset();
+    },
+
     flashHit(handle: number): void {
       if (!disposed) animator.flash(handle);
     },
@@ -327,8 +373,10 @@ function assemble(
         const mesh = meshes[i]!;
         mesh.count = live;
         mesh.visible = live > 0;
-        mesh.instanceMatrix.needsUpdate = true;
-        mesh.instanceColor!.needsUpdate = true;
+        if (live > 0) {
+          markLiveUpload(matrixRanges[i]!, mesh.instanceMatrix, live, MATRIX_FLOATS);
+          markLiveUpload(colorRanges[i]!, mesh.instanceColor!, live, COLOR_FLOATS);
+        }
         const hull = outlines[i]!;
         if (hull !== null) {
           hull.count = live;
@@ -339,8 +387,10 @@ function assemble(
           const farLive = bridge.farPools[i]!.live;
           farMesh.count = farLive;
           farMesh.visible = farLive > 0;
-          farMesh.instanceMatrix.needsUpdate = true;
-          farMesh.instanceColor!.needsUpdate = true;
+          if (farLive > 0) {
+            markLiveUpload(farMatrixRanges[i]!, farMesh.instanceMatrix, farLive, MATRIX_FLOATS);
+            markLiveUpload(farColorRanges[i]!, farMesh.instanceColor!, farLive, COLOR_FLOATS);
+          }
         }
       }
 

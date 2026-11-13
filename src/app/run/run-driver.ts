@@ -33,7 +33,7 @@ import {
 import type { RunResult, Sim } from "@/sim";
 import { createSimLoop, type SimLoop } from "@/services/clock";
 import type { CreateInputService, InputService } from "@/services/input";
-import type { CreateRunRenderer, RunRenderer } from "@/render/scene";
+import { CAMERA_CONFIG, type CreateRunRenderer, type RunRenderer } from "@/render/scene";
 import { playerHandleOf } from "@/sim/player";
 import type { EntityHandle } from "@/core/ids";
 import { createRunTally, type RunUiStore } from "@/ui";
@@ -48,6 +48,12 @@ export interface RunDriverDeps {
   readonly createRenderer: CreateRunRenderer;
   /** Build the input service over a focusable target. */
   readonly createInput: CreateInputService;
+  /**
+   * Whether the player has asked for reduced motion, read from the live settings every
+   * frame and handed to the renderer. The setting is live for rendering; only the sim's
+   * copy is frozen at run start (`R-4.6`, `R-14.11`).
+   */
+  readonly reduceMotion: () => boolean;
   /** A new u32 run seed, from the session RNG (R-1.2). */
   readonly newSeed: () => number;
   /**
@@ -191,6 +197,10 @@ export function createRunDriver(
     const deltaSeconds =
       run.lastFrameMs === null ? 0 : Math.max(0, (nowMs - run.lastFrameMs) / 1000);
     run.lastFrameMs = nowMs;
+    // The presentation sees at most the `09` §5.2 ceiling: a long stall must not move the
+    // follow springs or the framing blend a whole step. The loop keeps the raw delta —
+    // its sub-step clamp and discard policy are owned by `services/clock` (`R-14.2`).
+    const drawDt = Math.min(CAMERA_CONFIG.maxDrawDtS, deltaSeconds);
 
     const sim = run.sim;
     run.input.setSessionPhase(sim.world.run.phase);
@@ -201,7 +211,11 @@ export function createRunDriver(
     run.input.setSessionPhase(sim.world.run.phase);
 
     run.hits.drain(run.flashTarget);
-    run.renderer.draw(publishRenderSnapshot(sim, run.loop.alpha), deltaSeconds, input);
+    run.renderer.setReducedMotion?.(deps.reduceMotion());
+    // A clamped delta means the gap the springs would have eased across is gone; snap the
+    // rig instead (`09` §5.2).
+    if (drawDt < deltaSeconds) run.renderer.resetView?.();
+    run.renderer.draw(publishRenderSnapshot(sim, run.loop.alpha), drawDt, input);
 
     publishToStore(run);
 
@@ -291,6 +305,9 @@ export function createRunDriver(
     },
     onVisibilityChange(hidden: boolean): void {
       current?.loop.onVisibilityChange(hidden);
+      // Coming back from hidden: no drawn frame saw the gap, so the rig must not ease
+      // across it; the next frame snaps instead (`09` §5.2).
+      if (hidden === false) current?.renderer.resetView?.();
     },
     dispose(): void {
       if (disposed) return;

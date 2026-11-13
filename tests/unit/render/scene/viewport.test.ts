@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { RESOLUTION_SCALE, computeDrawingBuffer } from "@/render/scene";
+import { PRES_MAX_DPR, RESOLUTION_SCALE, computeDrawingBuffer } from "@/render/scene";
 
-/** 13 §9.2 PERF_RESOLUTION_SCALE, 09 §12.4: the buffer follows the host and the pixel ratio. */
+/** 13 §9.2 PERF_RESOLUTION_SCALE, 09 §12.4: the buffer follows the host and the pixel ratio,
+ * with the ratio capped at `PRES_MAX_DPR` (09 §10.10). */
 describe("computeDrawingBuffer", () => {
   it("multiplies CSS size by the device pixel ratio and reports the matching aspect", () => {
-    const s = computeDrawingBuffer(1280, 720, 2);
-    expect(s).toEqual({ width: 2560, height: 1440, aspect: 2560 / 1440 });
+    const s = computeDrawingBuffer(1280, 720, 1.5);
+    expect(s).toEqual({ width: 1920, height: 1080, aspect: 1920 / 1080 });
   });
 
   it("is CSS size at ratio 1 and the High-tier scale", () => {
@@ -21,8 +22,21 @@ describe("computeDrawingBuffer", () => {
   });
 
   it("applies a resolution scale on top of the ratio (13 §9.2 Medium: 0.85)", () => {
-    const s = computeDrawingBuffer(1000, 500, 2, 0.85);
-    expect([s.width, s.height]).toEqual([1700, 850]);
+    const s = computeDrawingBuffer(1000, 500, 1.5, 0.85);
+    expect([s.width, s.height]).toEqual([1275, 638]);
+  });
+
+  it("caps the ratio at PRES_MAX_DPR: a DPR-2 panel renders the capped buffer, DPR 1 is unchanged (09 §10.10)", () => {
+    const laptop = computeDrawingBuffer(1512, 982, 2);
+    expect([laptop.width, laptop.height]).toEqual([2268, 1473]);
+    // Control: at and below the cap the ratio passes through untouched.
+    const control = computeDrawingBuffer(1512, 982, 1);
+    expect([control.width, control.height]).toEqual([1512, 982]);
+    const atCap = computeDrawingBuffer(1512, 982, PRES_MAX_DPR);
+    expect([atCap.width, atCap.height]).toEqual([2268, 1473]);
+    // A higher-DPR phone lands on the same buffer as the cap.
+    const phone = computeDrawingBuffer(1512, 982, 3);
+    expect([phone.width, phone.height]).toEqual([2268, 1473]);
   });
 
   it("never returns a zero or non-finite size for a collapsed host", () => {
@@ -46,8 +60,8 @@ describe("computeDrawingBuffer", () => {
 
   it("changes the buffer when only the ratio changes", () => {
     const a = computeDrawingBuffer(500, 500, 1);
-    const b = computeDrawingBuffer(500, 500, 2);
-    expect(b.width).toBe(a.width * 2);
+    const b = computeDrawingBuffer(500, 500, 1.5);
+    expect(b.width).toBe(a.width * 1.5);
     expect(b.aspect).toBe(a.aspect);
   });
 

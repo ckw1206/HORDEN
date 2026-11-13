@@ -53,7 +53,10 @@ export interface RunLifecycleDeps extends Pick<
   readonly saveWritable: () => boolean;
   /** The load's player-facing line for a refused save, shown when a write is skipped. */
   readonly saveRefusalNotice: () => string | null;
-  /** The settings as they stand now; read once, at run start. */
+  /**
+   * The settings as they stand now. The sim's copy is read once, at run start (`R-14.11`);
+   * the render reduced-motion flag is re-read every frame (`R-4.6`).
+   */
   readonly settings: () => SettingsModel;
   /** A non-blocking player-facing line. */
   readonly onNotice: (text: string) => void;
@@ -224,6 +227,7 @@ export function createRunLifecycle(host: HTMLElement, deps: RunLifecycleDeps): R
   const driver = createRunDriver(host, store, {
     createRenderer: deps.createRenderer,
     createInput: deps.createInput,
+    reduceMotion: () => deps.settings().reducedMotion,
     newSeed: deps.newSeed,
     requestFrame: deps.requestFrame,
     cancelFrame: deps.cancelFrame,

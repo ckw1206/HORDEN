@@ -19,7 +19,13 @@ describe("render/world per-frame allocation", () => {
     const portal = { x: 25, y: 0, z: -25, chargeTicks: 30, chargeTicksMax: 90 };
     const frames = [0, 1, 2, 3].map((t) =>
       makeFrame(
-        { regionIndex: 2, telegraphs: rows, telegraphCount: TELEGRAPH_CAPACITY, portal },
+        {
+          regionIndex: 2,
+          telegraphs: rows,
+          telegraphCount: TELEGRAPH_CAPACITY,
+          portal,
+          portalLive: true,
+        },
         t * 7,
         0.25,
       ),

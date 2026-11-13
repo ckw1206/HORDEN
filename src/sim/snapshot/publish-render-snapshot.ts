@@ -640,8 +640,11 @@ function createSnapshotState(capacity: number): RenderSnapshotState {
     lockOnHandle: null,
     bosses: [],
     regionIndex: 0,
+    portal: buffer.portal,
+    portalLive: false,
     telegraphs: buffer.telegraphs,
     telegraphCount: 0,
+    bossIntro: buffer.bossIntro,
   });
   const bufferA = makeBuffer();
   const bufferB = makeBuffer();
@@ -712,9 +715,9 @@ function fillWorldFields(sim: Sim, scout: Scout, back: SnapshotBuffer, out: Rend
     portal.z = anchor?.z ?? 0;
     portal.chargeTicks = stage.portalChargeTicks;
     portal.chargeTicksMax = PORTAL_CHARGE_TICKS;
-    out.portal = portal;
+    out.portalLive = true;
   } else {
-    delete out.portal;
+    out.portalLive = false;
   }
 
   const rows = back.telegraphs;
@@ -745,8 +748,8 @@ function fillWorldFields(sim: Sim, scout: Scout, back: SnapshotBuffer, out: Rend
   out.telegraphCount = count;
 
   const fsm = boss?.encounter.fsm;
+  const intro = back.bossIntro;
   if (fsm !== undefined && fsm.state === "INTRO") {
-    const intro = back.bossIntro;
     intro.ticksLeft = fsm.stateTicksLeft;
     // The length the FSM started the intro with (`R-4.6`, `R-12.9`): the sim keeps no run config, so
     // it is read off the first published frame of the intro, which lies within a few ticks of
@@ -756,9 +759,11 @@ function fillWorldFields(sim: Sim, scout: Scout, back: SnapshotBuffer, out: Rend
       scout.introTotal = fsm.stateTicksLeft > whole / 2 ? whole : introTicksFor(true);
     }
     intro.ticksTotal = scout.introTotal;
-    out.bossIntro = intro;
   } else {
-    delete out.bossIntro;
+    // The reused clock lives on the snapshot on every frame, so outside INTRO it must read
+    // as finished: the FSM leaves INTRO on the tick its counter reaches zero, which would
+    // otherwise leave the last INTRO value in place, read as an intro that never ends.
+    intro.ticksLeft = 0;
     scout.introTotal = 0;
   }
 }

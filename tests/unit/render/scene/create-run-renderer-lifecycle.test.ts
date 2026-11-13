@@ -130,10 +130,11 @@ beforeEach(() => {
 });
 
 describe("createRunRenderer — drawing buffer follows the host (13 §9.2, 09 §12.4)", () => {
-  it("sizes the buffer to CSS size × device pixel ratio on mount, without touching the canvas style", () => {
+  it("sizes the buffer to CSS size × the capped device pixel ratio on mount, without touching the canvas style", () => {
     const f = fixture(400, 300, 2);
     createRunRenderer(f.host);
-    expect(f.state().setSizeCalls).toEqual([[800, 600, false]]);
+    // DPR 2 renders at the `PRES_MAX_DPR` cap (`09` §10.10), not at the panel ratio.
+    expect(f.state().setSizeCalls).toEqual([[600, 450, false]]);
     expect(f.appended).toHaveLength(1);
     expect(StubResizeObserver.last?.observed).toEqual([f.host]);
   });
@@ -161,7 +162,8 @@ describe("createRunRenderer — drawing buffer follows the host (13 §9.2, 09 §
 
     f.view.devicePixelRatio = 3;
     f.view.queries[0]!.fire();
-    expect(f.state().setSizeCalls.at(-1)).toEqual([1200, 900, false]);
+    // The buffer lands on the cap (`09` §10.10), not on 3× the CSS size.
+    expect(f.state().setSizeCalls.at(-1)).toEqual([600, 450, false]);
     expect(f.view.queries.map((q) => q.media)).toEqual([
       "(resolution: 1dppx)",
       "(resolution: 3dppx)",
@@ -169,9 +171,11 @@ describe("createRunRenderer — drawing buffer follows the host (13 §9.2, 09 §
     expect(f.view.queries[0]!.listeners.size).toBe(0);
     expect(f.view.queries[1]!.listeners.size).toBe(1);
 
+    // A drop from 3 to 1.5 re-arms the query, but the capped buffer size is unchanged,
+    // so the renderer does not size the GL surface again.
     f.view.devicePixelRatio = 1.5;
     f.view.queries[1]!.fire();
-    expect(f.state().setSizeCalls.at(-1)).toEqual([600, 450, false]);
+    expect(f.state().setSizeCalls).toHaveLength(2);
     expect(f.view.queries).toHaveLength(3);
   });
 

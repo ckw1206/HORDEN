@@ -42,6 +42,13 @@ export interface RunRenderer {
    */
   setReducedMotion?(on: boolean): void;
   /**
+   * Forget the camera's smoothed state (`09` §5.2): the next frame snaps the rig to its
+   * goal instead of easing across the gap a long stall left behind. The driver calls it
+   * when the draw-delta ceiling bound or the tab came back from hidden. Presentation
+   * only; it writes nothing the sim reads.
+   */
+  resetView?(): void;
+  /**
    * Re-measure the host and resize the canvas, the drawing buffer and the camera
    * aspect to match. The renderer also does this by itself whenever the host's size
    * or the device pixel ratio changes, so the canvas always fills the host; calling

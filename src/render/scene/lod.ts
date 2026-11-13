@@ -1,6 +1,7 @@
 /**
  * `render/scene/lod` — level-of-detail triangle accounting (`13` §7.2, §7.5). L4, headless:
- * it builds geometry and counts triangles, never touching WebGL.
+ * lane counts come from the registry's load-time pass and fixed-scenery counts are built
+ * from geometry here; nothing touches WebGL.
  *
  * A lane whose body exceeds `LOD_TRIANGLE_THRESHOLD` draws near rows from its full model
  * (body plus outline hull) and far rows from a coarse body with no hull. The bridge picks
@@ -64,23 +65,15 @@ export function laneTriangles(): readonly LaneTriangles[] {
   const rows: LaneTriangles[] = [];
   for (let i = 0; i < VISUALS.length; i += 1) {
     const visual = VISUALS[i]!;
-    const body = buildModelGeometry(visual.recipe);
-    const width = outlineWidthM(visual.recipe.outline);
-    let hullTriangles = 0;
-    if (width > 0) {
-      const hull = buildOutlineGeometry(body, width);
-      hullTriangles = triangleCount(hull);
-      hull.dispose();
-    }
-    const near = triangleCount(body) + hullTriangles;
-    body.dispose();
-    let far = near;
-    if (visual.hasLod) {
-      const coarse = buildModelGeometry(visual.recipe, 1);
-      far = triangleCount(coarse);
-      coarse.dispose();
-    }
-    rows.push({ near, far });
+    // The outline hull is the body's clone with its vertices pushed along the normals
+    // (`buildOutlineGeometry`), so where a lane draws a hull it draws a second copy of
+    // the body's triangle count. The body and coarse counts come from the registry's
+    // load-time pass (`13` §7.5).
+    const hullFactor = outlineWidthM(visual.recipe.outline) > 0 ? 2 : 1;
+    rows.push({
+      near: visual.bodyTriangles * hullFactor,
+      far: visual.coarseTriangles,
+    });
   }
   laneCache = rows;
   return rows;

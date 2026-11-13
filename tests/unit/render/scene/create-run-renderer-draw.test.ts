@@ -7,7 +7,8 @@
  *
  * Rules protected: `13` §7.1 / §7.2 (draw-call and triangle budgets), `09` §11.11 rule 1
  * (one body mesh and one outline mesh per lane), `09` §4.4 (nothing allocated per frame),
- * `09` §10.9 (the world), the dispose contract of `run-renderer.ts`.
+ * `09` §10.9 (the world), `R-4.6` (boss framing is off under reduced motion), the dispose
+ * contract of `run-renderer.ts`.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -23,10 +24,13 @@ import {
   type Object3D,
   type Scene,
 } from "three";
-import { MESH_KIND } from "@/core/contracts";
+import { MESH_KIND, type RenderSnapshot } from "@/core/contracts";
+import { allocHandle } from "@/core/ecs";
 import { triangleCount } from "@/render/models";
 import {
   ENEMY_INSTANCE_CAPACITY,
+  COLOR_FLOATS,
+  MATRIX_FLOATS,
   POOL_ORB_CAPACITY,
   PROJECTILE_INSTANCE_CAPACITY,
   VISUALS,
@@ -435,5 +439,177 @@ describe("createRunRenderer — dispose frees every geometry, material and textu
     } finally {
       for (const restore of spies) restore();
     }
+  });
+});
+
+describe("createRunRenderer — boss framing follows the reduced-motion flag (R-4.6)", () => {
+  /** The player at the origin, a boss row at z = 10, and an intro the snapshot frames. */
+  function bossIntroSnapshot(): RenderSnapshot {
+    const snapshot = makeSnapshot([{ index: 5, x: 0, z: 10, meshKind: MESH_KIND.BOSS }], {
+      tick: 1,
+      alpha: 0,
+      player: { index: 9999 },
+    });
+    snapshot.bosses = [{ handle: allocHandle(5, 0), hp: 1, hpMax: 1, phase: 0 }];
+    snapshot.bossIntro = { ticksLeft: 100, ticksTotal: 120 };
+    return snapshot;
+  }
+
+  /** Settle the rig for `frames` draws and return where the eye ended up. */
+  function settlePose(renderer: RunRenderer, snapshot: RenderSnapshot, frames: number) {
+    for (let i = 0; i < frames; i += 1) renderer.draw(snapshot, 1 / 60, null);
+    const camera = seen.camera!;
+    return { x: camera.position.x, y: camera.position.y, z: camera.position.z };
+  }
+
+  it("frames the boss when the flag is off and not when it is on, and the flag changes nothing else", () => {
+    const frames = 150;
+    // Framing on: the eye is pulled to the boss's framing pose.
+    const framed = mount();
+    framed.setReducedMotion?.(false);
+    const framedPose = settlePose(framed, bossIntroSnapshot(), frames);
+    // Framing off by the flag: the very same intro-carrying snapshot must leave the camera
+    // exactly where it sits when the published intro clock has run out.
+    const held = mount();
+    held.setReducedMotion?.(true);
+    const heldPose = settlePose(held, bossIntroSnapshot(), frames);
+    const plain = mount();
+    plain.setReducedMotion?.(true);
+    const noIntro = bossIntroSnapshot();
+    // What the publisher sends once the intro is over: the same block, its clock at zero.
+    noIntro.bossIntro = { ticksLeft: 0, ticksTotal: 120 };
+    const plainPose = settlePose(plain, noIntro, frames);
+    expect(heldPose.x).toBe(plainPose.x);
+    expect(heldPose.y).toBe(plainPose.y);
+    expect(heldPose.z).toBe(plainPose.z);
+    // Framing lifts the eye to the two-shot pose; the follow eye stays low behind the
+    // player. Full-blend framing equals the rulebook pivot: the eye sits above the space
+    // between player and boss.
+    const gap = Math.hypot(
+      framedPose.x - heldPose.x,
+      framedPose.y - heldPose.y,
+      framedPose.z - heldPose.z,
+    );
+    expect(gap).toBeGreaterThan(1);
+    expect(framedPose.y).toBeGreaterThan(heldPose.y);
+    framed.dispose();
+    held.dispose();
+    plain.dispose();
+  });
+});
+
+describe("createRunRenderer — resetView re-snaps the rig (`09` §5.2)", () => {
+  it("the draw after resetView lands on the goal pose a fresh rig starts at, not on the eased lag", () => {
+    const at = (x: number): RenderSnapshot =>
+      makeSnapshot([], { tick: 1, alpha: 0, player: { index: 9999, x, z: 0 } });
+    const pose = (): { x: number; y: number; z: number } => {
+      const camera = seen.camera!;
+      return { x: camera.position.x, y: camera.position.y, z: camera.position.z };
+    };
+    // A rig that sat at x = 0, then chased a 20 m teleport for a single frame: the
+    // follow spring has only closed part of the gap.
+    const eased = mount();
+    for (let i = 0; i < 150; i += 1) eased.draw(at(0), 1 / 60, null);
+    eased.draw(at(20), 1 / 60, null);
+    const lagPose = pose();
+    // A fresh rig's first draw starts at the goal; it is the yardstick for a snap.
+    const fresh = mount();
+    fresh.draw(at(20), 1 / 60, null);
+    const snapPose = pose();
+    // The control: the eased rig really is behind, so the comparison tests something.
+    expect(
+      Math.hypot(lagPose.x - snapPose.x, lagPose.y - snapPose.y, lagPose.z - snapPose.z),
+    ).toBeGreaterThan(1);
+    // After the reset, the next frame is bit-exactly the snap: same inputs, same pose.
+    eased.resetView?.();
+    eased.draw(at(20), 1 / 60, null);
+    expect(pose()).toEqual(snapPose);
+    eased.dispose();
+    fresh.dispose();
+  });
+});
+
+/** A lane's body mesh and its outline hull (null when the lane has none), by lane order. */
+function laneMeshes(
+  scene: Scene,
+  meshKind: number,
+): { body: InstancedMesh; hull: InstancedMesh | null } {
+  const actors = scene.children[1]!.children as InstancedMesh[];
+  let cursor = 0;
+  for (const visual of VISUALS) {
+    const body = actors[cursor]!;
+    cursor += 1;
+    let hull: InstancedMesh | null = null;
+    if (visual.recipe.outline !== "none") {
+      hull = actors[cursor]!;
+      cursor += 1;
+    }
+    if (visual.hasLod) cursor += 1;
+    if (visual.meshKind === meshKind) return { body, hull };
+  }
+  throw new Error(`no lane for mesh kind ${meshKind}`);
+}
+
+describe("createRunRenderer — uploads cover only the live prefix (09 §4.4)", () => {
+  const player = { index: 9999 };
+
+  it("marks one update range per lane attribute, sized to the live rows, and re-marks it each frame", () => {
+    const renderer = mount();
+    const five = makeSnapshot(rows(5, [MESH_KIND.UNSPECIFIED_OR_PROJECTILE], 1), {
+      tick: 1,
+      alpha: 0,
+      player,
+    });
+    renderer.draw(five, 1 / 60, null);
+    const lane = laneMeshes(seen.scene!, MESH_KIND.UNSPECIFIED_OR_PROJECTILE).body;
+    expect(lane.count).toBe(5);
+    expect(lane.instanceMatrix.updateRanges).toEqual([{ start: 0, count: 5 * MATRIX_FLOATS }]);
+    expect(lane.instanceColor!.updateRanges).toEqual([{ start: 0, count: 5 * COLOR_FLOATS }]);
+    // Control: the range follows the live count, not the capacity (900 rows' worth).
+    const three = makeSnapshot(rows(3, [MESH_KIND.UNSPECIFIED_OR_PROJECTILE], 1), {
+      tick: 2,
+      alpha: 0,
+      player,
+    });
+    renderer.draw(three, 1 / 60, null);
+    expect(lane.count).toBe(3);
+    expect(lane.instanceMatrix.updateRanges).toEqual([{ start: 0, count: 3 * MATRIX_FLOATS }]);
+    // Full capacity is the other direction: a saturated lane uploads its whole buffer.
+    const full = makeSnapshot(
+      rows(PROJECTILE_INSTANCE_CAPACITY, [MESH_KIND.UNSPECIFIED_OR_PROJECTILE], 1),
+      { tick: 3, alpha: 0, player },
+    );
+    renderer.draw(full, 1 / 60, null);
+    expect(lane.count).toBe(PROJECTILE_INSTANCE_CAPACITY);
+    expect(lane.instanceMatrix.updateRanges).toEqual([
+      { start: 0, count: PROJECTILE_INSTANCE_CAPACITY * MATRIX_FLOATS },
+    ]);
+    renderer.dispose();
+  });
+
+  it("a lane with no live rows is hidden and marks no upload", () => {
+    const renderer = mount();
+    const empty = makeSnapshot([], { tick: 1, alpha: 0, player });
+    renderer.draw(empty, 1 / 60, null);
+    const lane = laneMeshes(seen.scene!, MESH_KIND.UNSPECIFIED_OR_PROJECTILE).body;
+    expect(lane.count).toBe(0);
+    expect(lane.visible).toBe(false);
+    expect(lane.instanceMatrix.updateRanges).toHaveLength(0);
+    renderer.dispose();
+  });
+
+  it("an outlined lane's hull shares the body's matrices, so the body's range covers it", () => {
+    const renderer = mount();
+    const boss = makeSnapshot(rows(1, [MESH_KIND.BOSS], 1), { tick: 1, alpha: 0, player });
+    renderer.draw(boss, 1 / 60, null);
+    const { body, hull } = laneMeshes(seen.scene!, MESH_KIND.BOSS);
+    expect(hull).not.toBeNull();
+    // The hull is built on the body's matrix attribute — one upload serves both draws.
+    expect(hull!.instanceMatrix).toBe(body.instanceMatrix);
+    expect(hull!.count).toBe(1);
+    expect(hull!.instanceMatrix.updateRanges).toEqual([{ start: 0, count: MATRIX_FLOATS }]);
+    // The hull carries no instance colors of its own, so it marks no second upload.
+    expect(hull!.instanceColor).toBeNull();
+    renderer.dispose();
   });
 });

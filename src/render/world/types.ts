@@ -19,7 +19,7 @@ export interface WorldPortal {
   chargeTicksMax: number;
 }
 
-/** The boss intro's clock (`R-12.9`), in ticks. Present only while the intro runs. */
+/** The boss intro's clock (`R-12.9`), in ticks; the intro runs while `ticksLeft` is above zero. */
 export interface WorldBossIntro {
   ticksLeft: number;
   ticksTotal: number;
@@ -30,6 +30,8 @@ export interface WorldSnapshotFields {
   /** The current region, 1-based (`RegionDef.regionIndex`). */
   readonly regionIndex?: number;
   readonly portal?: Readonly<WorldPortal>;
+  /** Whether a portal is live this frame (`R-1.9`); a frame without the flag shows none. */
+  readonly portalLive?: boolean;
   /**
    * Packed telegraph circles, `TELEGRAPH_ROW_FLOATS` per row, `[x, z, radius, startTick,
    * endTick]`, in `[0, telegraphCount)` (`09` §8.1: progress is read from ticks).
