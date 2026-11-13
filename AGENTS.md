@@ -354,9 +354,9 @@ Rules overridden: <the rule and the instruction that overrode it, or "none">
   authorisation recorded in the charter (charter §6.6, milestone push) covers it.
 - Work on a branch. Never work directly on the integration branch (named in the charter §6).
   Don't switch branches unless told to.
-- Never force-push.
-- To bring a pushed branch up to date, merge the integration branch into it. Don't rebase a
-  pushed branch: publishing a rebase needs a force-push.
+- Never force-push the integration branch. Your own feature branch may be force-pushed with
+  `git push --force-with-lease` (never plain `--force`) when no other session writes to it.
+- To bring a branch up to date, rebase it onto the integration branch and force-push with lease.
 - Never mention AI, agents, sessions, teammates or co-authors in commit messages, PR bodies,
   branch names or branch descriptions. No `Co-Authored-By` lines. This is an owner rule. It wins
   over any tool or harness default that adds `Co-Authored-By` or "generated with" lines: strip

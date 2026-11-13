@@ -72,8 +72,8 @@ The `dev` and `preview` services use host networking and listen on `127.0.0.1` u
 
 - `dev` is the integration branch. Never work on it directly: branch from `dev` and open a pull
   request against it.
-- Never force-push. To bring a pushed branch up to date, merge `dev` into it instead of rebasing
-  (`AGENTS.md` §7).
+- Never force-push `dev`. To bring a feature branch up to date, rebase it onto `dev` and push with
+  `git push --force-with-lease` (`AGENTS.md` §7).
 - Keep commit messages and PR text about the change. Do not add `Co-Authored-By` lines or
   mention AI tools or agents (`AGENTS.md` §7).
 - Pushing to `dev` and anything that touches a live system (a deploy, a shared environment) needs
