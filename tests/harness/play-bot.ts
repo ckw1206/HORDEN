@@ -10,18 +10,24 @@
  * produce identical frames (`AGENTS.md` §4).
  *
  * Behaviour, in priority order:
- *  1. A ground telegraph about to erupt: step out of its radius.
- *  2. Low health: break contact — flee the whole pack and the boss (circling the
+ *  1. A ground telegraph about to erupt: step out of its radius, along the heading that
+ *     leaves it soonest with no solid, ramp side or bound in the way.
+ *  2. A boss move winding up within {@link BOSS_DODGE_M}: step back and aside, out of its
+ *     reach and its line (`06` §11).
+ *  3. Low health: break contact — flee the whole pack and the boss (circling the
  *     boss, never into a wall corner) until the run's regen (`R-7.2`) restores
- *     the engage threshold. Contact fighting against a swarm trades health at a
- *     rate the regen cannot match; disengagement empties the incoming side.
- *  3. A live portal: walk onto its anchor and hold (`R-1.9`).
- *  4. Region 3 before the boss trigger: walk away from the spawn point (`R-13.6`).
- *  5. Otherwise kite: flee demons inside {@link THREAT_RADIUS_M}, orbit a live boss at
+ *     the engage threshold, or until the health has not risen for
+ *     {@link RETREAT_STALL_TICKS} (the base regen is 0); a retreat that ends unhealed is
+ *     not entered again.
+ *  4. A live portal: walk onto its anchor and hold (`R-1.9`).
+ *  5. Region 3 before the boss trigger: walk away from the spawn point (`R-13.6`).
+ *  6. Otherwise kite: flee demons inside {@link THREAT_RADIUS_M}, orbit a live boss at
  *     {@link BOSS_RING_M}, collect XP orbs, else close on the nearest demon so the
- *     automatic fire reaches it.
- *  6. Dash (away from the threat) when swarmed or escaping, fire the ultimate when
+ *     automatic fire reaches it. The walls pull toward the region's centre.
+ *  7. Dash (away from the threat) when swarmed or escaping, fire the ultimate when
  *     the swarm is dense or a boss is up, hop when a demon is on top of the player.
+ *
+ * While a boss is up, a move into a wall or a ramp's side slides along it instead.
  *
  * Card choice: a fixed preference by upgrade category, powers (ability upgrades, new
  * abilities, passives, specials) before attributes, ties broken by the offer's drawn
@@ -36,6 +42,9 @@ import { requireRegion } from "@/content/maps/verdant_wilds";
 import { difficulty, roundWaveOf } from "@/sim/spawn";
 import { deliverLevelUpSelection } from "@/sim/progression";
 import { bossEncountersFor } from "@/sim/boss";
+import { probeBlocked, rampBlocks, sampleSupportHeight, solidsFor } from "@/sim/world";
+import { MAX_STEP_HEIGHT_M } from "@/content/hazards";
+import { PLAYER_CAPSULE_HEIGHT_M, PLAYER_CAPSULE_RADIUS_M } from "@/content/player";
 import type { Sim } from "@/sim";
 
 /** Demons within this distance push the bot, metres. */
@@ -44,9 +53,8 @@ export const THREAT_RADIUS_M = 7;
 export const ORB_SEEK_M = 9;
 /** The distance the bot holds from a live boss, metres. */
 export const BOSS_RING_M = 11;
-/** Inside this fraction of the arena half extent the walls exert nothing. */
+/** Inside this fraction of the region's half extent the walls exert nothing. */
 const WALL_FREE_FRACTION = 0.6;
-const HALF_EXTENT_M = 70;
 /** Demons this close count as "on top of" the player, metres. */
 const CLOSE_M = 2.5;
 /** Ticks between two dash presses. */
@@ -57,6 +65,24 @@ const JUMP_GAP_TICKS = 120;
 const HAZARD_MARGIN_M = 1.5;
 /** A telegraph this close to erupting while the player is inside it triggers a dash. */
 const HAZARD_DASH_TICKS = 45;
+/** Extra escape cost, metres, of a heading pointed straight at the boss. */
+const ESCAPE_BOSS_COST_M = 2;
+/** How far ahead the bot checks that its move is not into a wall, metres. */
+const STEER_PROBE_M = 0.5;
+/** Spacing of the ramp-side samples along a checked path, metres. */
+const ESCAPE_SAMPLE_M = 0.5;
+const DIAG = Math.SQRT1_2;
+/** The telegraph escape headings, in tie-break order. */
+const ESCAPE_HEADINGS: readonly Xz[] = Object.freeze([
+  { x: 1, z: 0 },
+  { x: DIAG, z: DIAG },
+  { x: 0, z: 1 },
+  { x: -DIAG, z: DIAG },
+  { x: -1, z: 0 },
+  { x: -DIAG, z: -DIAG },
+  { x: 0, z: -1 },
+  { x: DIAG, z: -DIAG },
+]);
 /** Demons inside this radius count toward the ultimate trigger, metres. */
 const ULT_RADIUS_M = 8;
 /** Demons inside {@link ULT_RADIUS_M} that fire the ultimate. */
@@ -65,6 +91,10 @@ const ULT_COUNT = 6;
 const RETREAT_HP_FRAC = 0.3;
 /** Health fraction the regen must restore before the bot re-engages. */
 const RETURN_HP_FRAC = 0.75;
+/** Within this distance of a boss whose move is winding up, the bot dodges it, metres. */
+const BOSS_DODGE_M = 12;
+/** Ticks a retreat may go without healing before the bot re-engages. */
+const RETREAT_STALL_TICKS = 600;
 /** Demons within this distance pull the fleeing bot, metres — wider than
  * {@link THREAT_RADIUS_M} so the flee vector steers away from the pursuers
  * rather than only the ones already in contact. */
@@ -84,6 +114,8 @@ export const CATEGORY_RANK: Readonly<Record<string, number>> = Object.freeze({
   Special: 3,
   Attribute: 4,
 });
+
+type Region = ReturnType<typeof requireRegion>;
 
 interface Xz {
   x: number;
@@ -140,12 +172,18 @@ export class PlayBot {
   readonly #health: StoreView<{ health: number; maxHealth: number }>;
   readonly #setting: "easy" | "normal" | "hard";
   readonly #near: Xz[] = [];
+  readonly #escape: Xz = { x: 0, z: 0 };
+  /** The {@link ESCAPE_HEADINGS} index the bot is sliding along a face on, or -1. */
+  #slide = -1;
   #lastDash = -1e9;
   #lastJump = -1e9;
   #lastGateKey = "";
   #lastHealth = -1;
   #hurtTick = -1e9;
   #retreating = false;
+  #retreatHp = 0;
+  #retreatRiseTick = 0;
+  #retreatBarredUntil = 0;
 
   constructor(sim: Sim, content: ContentRegistry, setting: "easy" | "normal" | "hard") {
     this.#sim = sim;
@@ -294,17 +332,24 @@ export class PlayBot {
       fx += dx / d2;
       fz += dz / d2;
     }
-    const reach = Math.max(Math.abs(here.x), Math.abs(here.z));
-    const free = HALF_EXTENT_M * WALL_FREE_FRACTION;
+    const region = requireRegion(w.stage.regionId);
+    // The walls pull toward the region's centre once the bot leaves its free core.
+    const rb = region.bounds;
+    const cx = (rb.minX + rb.maxX) / 2;
+    const cz = (rb.minZ + rb.maxZ) / 2;
+    const half = Math.min(rb.maxX - rb.minX, rb.maxZ - rb.minZ) / 2;
+    const ox = here.x - cx;
+    const oz = here.z - cz;
+    const reach = Math.max(Math.abs(ox), Math.abs(oz));
+    const free = half * WALL_FREE_FRACTION;
     if (reach > free) {
-      const pull = (reach - free) / (HALF_EXTENT_M - free);
-      const len = Math.hypot(here.x, here.z);
-      fx -= (here.x / len) * pull * 2;
-      fz -= (here.z / len) * pull * 2;
+      const pull = (reach - free) / (half - free);
+      const len = Math.hypot(ox, oz);
+      fx -= (ox / len) * pull * 2;
+      fz -= (oz / len) * pull * 2;
     }
     const fleeing = Math.hypot(fx, fz) >= 1e-6;
 
-    const region = requireRegion(w.stage.regionId);
     const boss = this.bossPosition();
 
     // Health-gated disengage: contact damage against a swarm out-runs the run's
@@ -313,8 +358,22 @@ export class PlayBot {
     // leave nearly full, so the state never chatters.
     const hp = this.playerHealth();
     const hpFrac = hp !== null && hp.maxHealth > 0 ? hp.health / hp.maxHealth : 1;
-    if (hpFrac < RETREAT_HP_FRAC) this.#retreating = true;
-    else if (hpFrac >= RETURN_HP_FRAC) this.#retreating = false;
+    if (hpFrac < RETREAT_HP_FRAC && !this.#retreating && w.tick >= this.#retreatBarredUntil) {
+      this.#retreating = true;
+      this.#retreatHp = hpFrac;
+      this.#retreatRiseTick = w.tick;
+    } else if (this.#retreating) {
+      if (hpFrac > this.#retreatHp) {
+        this.#retreatHp = hpFrac;
+        this.#retreatRiseTick = w.tick;
+      }
+      // Without regen the wait never ends (`R-7.2`: the base is 0), so a retreat that has
+      // not healed in a while resumes the fight rather than hiding until the run cap.
+      if (hpFrac >= RETURN_HP_FRAC || w.tick - this.#retreatRiseTick >= RETREAT_STALL_TICKS) {
+        this.#retreating = false;
+        if (hpFrac < RETREAT_HP_FRAC) this.#retreatBarredUntil = Infinity;
+      }
+    }
 
     let rx = 0;
     let rz = 0;
@@ -337,23 +396,22 @@ export class PlayBot {
       }
     }
 
-    // A ground telegraph under or near the player: leave its radius before it erupts.
-    let hzx = 0;
-    let hzz = 0;
+    // A ground telegraph under or near the player: step clear before it erupts (`06` §11: a
+    // player who steps back once the windup starts is clear before the active frame).
     let hazardUrgent = false;
+    let threatened = false;
+    let windup = false;
     if (boss !== undefined) {
       const encounters = bossEncountersFor(w);
       for (let e = 0; e < encounters.length; e += 1) {
+        if (encounters[e]!.fsm.movePhase === "windup") windup = true;
         const hazards = encounters[e]!.arena.hazards;
         for (let h = 0; h < hazards.length; h += 1) {
           const hz = hazards[h]!;
           if (hz.erupted) continue;
-          const dx = here.x - hz.x;
-          const dz = here.z - hz.z;
-          const d = Math.max(Math.hypot(dx, dz), 1e-3);
+          const d = Math.hypot(here.x - hz.x, here.z - hz.z);
           if (d > hz.radiusM + HAZARD_MARGIN_M) continue;
-          hzx += dx / d;
-          hzz += dz / d;
+          threatened = true;
           if (d <= hz.radiusM && hz.windupTicksLeft <= HAZARD_DASH_TICKS) hazardUrgent = true;
         }
       }
@@ -361,9 +419,21 @@ export class PlayBot {
     let mx = 0;
     let mz = 0;
 
-    if (hzx !== 0 || hzz !== 0) {
-      mx = hzx;
-      mz = hzz;
+    if (threatened && boss !== undefined) {
+      const heading = this.#hazardEscape(here, region, boss);
+      mx = heading.x;
+      mz = heading.z;
+    } else if (
+      windup &&
+      boss !== undefined &&
+      Math.hypot(boss.x - here.x, boss.z - here.z) < BOSS_DODGE_M
+    ) {
+      // A boss move winding up: step back and aside, out of its reach and its line (`06` §11).
+      const bx = here.x - boss.x;
+      const bz = here.z - boss.z;
+      const bd = Math.max(Math.hypot(bx, bz), 1e-3);
+      mx = bx / bd - bz / bd;
+      mz = bz / bd + bx / bd;
     } else if (this.#retreating) {
       // The flee gathers only beyond-contact threats; fx/fz add the contact push
       // and the wall pull so the escape never parks the bot in a corner.
@@ -426,9 +496,19 @@ export class PlayBot {
       }
     }
 
-    const mlen = Math.hypot(mx, mz);
-    const moveX = mlen < 1e-6 ? 0 : mx / mlen;
-    const moveZ = mlen < 1e-6 ? 0 : mz / mlen;
+    // In a boss fight a wall or a ramp's side is a trap the boss walks the bot down in, so
+    // there the bot slides along it; elsewhere it walks as it always has.
+    let moveX = 0;
+    let moveZ = 0;
+    if (boss !== undefined) {
+      const steered = this.#steer(here, mx, mz, region);
+      moveX = steered.x;
+      moveZ = steered.z;
+    } else {
+      const mlen = Math.hypot(mx, mz);
+      moveX = mlen < 1e-6 ? 0 : mx / mlen;
+      moveZ = mlen < 1e-6 ? 0 : mz / mlen;
+    }
 
     // Buttons: one-tick presses only, so each is a clean rising edge.
     let pressed = 0;
@@ -476,6 +556,159 @@ export class PlayBot {
       pressed,
       seq,
     };
+  }
+
+  /**
+   * The heading out of every live telegraph near the player: of {@link ESCAPE_HEADINGS}, the
+   * one whose straight path leaves all of them (radius plus {@link HAZARD_MARGIN_M}) soonest
+   * with nothing in the way ({@link PlayBot.#pathBlocked}), a heading toward the boss costing
+   * {@link ESCAPE_BOSS_COST_M} per unit of alignment; ties keep the earlier heading. A slam
+   * centred on the player has no "away" of its own, and a player cornered against a solid
+   * must not push into it. With every heading blocked, the bot stands still.
+   */
+  #hazardEscape(here: Xz, region: Region, boss: Xz): Xz {
+    const out = this.#escape;
+    out.x = 0;
+    out.z = 0;
+    const bx = boss.x - here.x;
+    const bz = boss.z - here.z;
+    const bl = Math.max(Math.hypot(bx, bz), 1e-3);
+    const encounters = bossEncountersFor(this.#sim.world);
+    let bestCost = Infinity;
+    for (let k = 0; k < ESCAPE_HEADINGS.length; k += 1) {
+      const hx = ESCAPE_HEADINGS[k]!.x;
+      const hz = ESCAPE_HEADINGS[k]!.z;
+      // Exit distance along the heading: the far root of |p + t·h − c| = R, worst hazard.
+      let need = 0;
+      for (let e = 0; e < encounters.length; e += 1) {
+        const hazards = encounters[e]!.arena.hazards;
+        for (let i = 0; i < hazards.length; i += 1) {
+          const hzd = hazards[i]!;
+          if (hzd.erupted) continue;
+          const px = here.x - hzd.x;
+          const pz = here.z - hzd.z;
+          const r = hzd.radiusM + HAZARD_MARGIN_M;
+          const c = px * px + pz * pz - r * r;
+          if (c > 0) continue;
+          const dot = hx * px + hz * pz;
+          const t = -dot + Math.sqrt(dot * dot - c);
+          if (t > need) need = t;
+        }
+      }
+      if (this.#pathBlocked(here, hx, hz, need, region)) continue;
+      const cost = need + ESCAPE_BOSS_COST_M * ((hx * bx + hz * bz) / bl);
+      if (cost < bestCost) {
+        bestCost = cost;
+        out.x = hx;
+        out.z = hz;
+      }
+    }
+    return out;
+  }
+
+  /**
+   * The unit move toward `(mx, mz)` the player can actually take: the direction itself when
+   * the next {@link STEER_PROBE_M} along it is free, else the free heading of
+   * {@link ESCAPE_HEADINGS} closest to it (ties keep the earlier heading), so a bot pressed
+   * against a wall or a ramp's side slides along it instead of pushing into it. With every
+   * heading blocked, the direction is kept.
+   */
+  #steer(here: Xz, mx: number, mz: number, region: Region): Xz {
+    const out = this.#escape;
+    const len = Math.hypot(mx, mz);
+    out.x = len < 1e-6 ? 0 : mx / len;
+    out.z = len < 1e-6 ? 0 : mz / len;
+    if (len < 1e-6 || !this.#pathBlocked(here, out.x, out.z, STEER_PROBE_M, region)) {
+      this.#slide = -1;
+      return out;
+    }
+    const dx = out.x;
+    const dz = out.z;
+    let best = -Infinity;
+    // Keep sliding the way the bot already slides while that still makes headway, so a
+    // push square into a face does not flip between the two tangents every tick.
+    const last = this.#slide;
+    if (last >= 0) {
+      const lx = ESCAPE_HEADINGS[last]!.x;
+      const lz = ESCAPE_HEADINGS[last]!.z;
+      if (lx * dx + lz * dz > 0 && !this.#pathBlocked(here, lx, lz, STEER_PROBE_M, region)) {
+        out.x = lx;
+        out.z = lz;
+        return out;
+      }
+    }
+    this.#slide = -1;
+    for (let k = 0; k < ESCAPE_HEADINGS.length; k += 1) {
+      const hx = ESCAPE_HEADINGS[k]!.x;
+      const hz = ESCAPE_HEADINGS[k]!.z;
+      const align = hx * dx + hz * dz;
+      if (align <= best) continue;
+      if (this.#pathBlocked(here, hx, hz, STEER_PROBE_M, region)) continue;
+      best = align;
+      this.#slide = k;
+      out.x = hx;
+      out.z = hz;
+    }
+    if (best === -Infinity) {
+      out.x = dx;
+      out.z = dz;
+    }
+    return out;
+  }
+
+  /**
+   * Whether the player's straight walk of `dist` along the unit heading `(hx, hz)` is cut
+   * short, by the rules its controller moves under: the region bounds inset by the capsule
+   * radius (`R-2.4`), the solids' X-then-Z sweep (`probeBlocked`), and a ramp's side rising
+   * more than a step above the feet (`rampBlocks`, `R-2.5`), which the sweep does not see,
+   * sampled every {@link ESCAPE_SAMPLE_M}.
+   */
+  #pathBlocked(here: Xz, hx: number, hz: number, dist: number, region: Region): boolean {
+    if (dist <= 0) return false;
+    const b = region.bounds;
+    const inset = PLAYER_CAPSULE_RADIUS_M;
+    const ex = here.x + hx * dist;
+    const ez = here.z + hz * dist;
+    if (ex < b.minX + inset || ex > b.maxX - inset || ez < b.minZ + inset || ez > b.maxZ - inset) {
+      return true;
+    }
+    const solids = solidsFor(region);
+    if (
+      probeBlocked(
+        solids,
+        here.x,
+        here.z,
+        hx,
+        hz,
+        dist,
+        PLAYER_CAPSULE_RADIUS_M,
+        PLAYER_CAPSULE_HEIGHT_M,
+      )
+    ) {
+      return true;
+    }
+    const feetY = sampleSupportHeight(
+      solids,
+      here.x,
+      here.z,
+      PLAYER_CAPSULE_RADIUS_M,
+      this.#sim.world.progression.playerY,
+    );
+    for (let t = ESCAPE_SAMPLE_M; t <= dist; t += ESCAPE_SAMPLE_M) {
+      if (
+        rampBlocks(
+          solids,
+          here.x + hx * t,
+          here.z + hz * t,
+          feetY,
+          PLAYER_CAPSULE_RADIUS_M,
+          MAX_STEP_HEIGHT_M,
+        )
+      ) {
+        return true;
+      }
+    }
+    return false;
   }
 
   #firstPlayerRow(): Record<string, number> | undefined {
