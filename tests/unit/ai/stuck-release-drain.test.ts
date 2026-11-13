@@ -175,10 +175,15 @@ interface Outcome {
 function driveToReleaseAndDrain(withRegion: boolean): Outcome {
   const h = build();
   const sim = h.sim;
+  const stage = sim.world.stage as unknown as { regionIndex: number; regionId: string | undefined };
   if (withRegion) {
-    const stage = sim.world.stage;
     stage.regionIndex = REGION_INDEX;
     stage.regionId = REGION_ID as never;
+  } else {
+    // The run bootstrap loads a starting region; without clearing it the
+    // "no surface" case would place against that authored surface instead.
+    stage.regionIndex = -1;
+    stage.regionId = undefined;
   }
   sim.world.progression.playerX = PLAYER_X;
   sim.world.progression.playerZ = PLAYER_Z;

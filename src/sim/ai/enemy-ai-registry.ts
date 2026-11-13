@@ -35,6 +35,7 @@
 
 import { idx, type EntityHandle } from "@/core/ecs";
 import { createAiRecord, type EnemyAiRecord } from "./enemy-ai-core";
+import { NO_UNSTICK_TICK } from "./steering";
 import type { BehaviourFactory, BehaviourInstance } from "./behaviours/behaviour";
 
 /** Re-exported so a consumer needs one import, not two. */
@@ -143,4 +144,32 @@ export function aiRecordFor(world: EnemyAiHost, handle: EntityHandle): EnemyAiRe
   // A recycled slot must not answer for the previous generation (R-16.7).
   if (record === undefined || record.handle !== handle) return undefined;
   return record;
+}
+
+/**
+ * Reset one record's recovery state after the placement owner has re-set a
+ * released enemy (`06` §4.5 step 2): a fresh unstick window at the new
+ * position, no nudge in flight, no stale probe verdict — the next think tick
+ * re-probes the new surroundings (`R-11.7`) — and the release flag cleared.
+ * The record itself survives: it is the same entity, so its `Enemy`/`Health`
+ * rows, target state and the `R-11.14` concurrency count are untouched; the
+ * mutation stays in place because `R-16.5` folds this object every tick.
+ */
+export function applyStuckPlacement(
+  record: EnemyAiRecord,
+  tick: number,
+  x: number,
+  z: number,
+): void {
+  record.unstick.windowStartTick = tick;
+  record.unstick.windowStartX = x;
+  record.unstick.windowStartZ = z;
+  record.unstick.nudgeTicksLeft = 0;
+  record.unstick.nudgeX = 0;
+  record.unstick.nudgeZ = 0;
+  record.unstick.stuckSinceTick = NO_UNSTICK_TICK;
+  record.avoidBlocked = false;
+  record.avoidX = 0;
+  record.avoidZ = 0;
+  record.stuckReleasePending = false;
 }

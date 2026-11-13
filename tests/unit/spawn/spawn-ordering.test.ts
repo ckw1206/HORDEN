@@ -29,6 +29,7 @@ import { describe, expect, it } from "vitest";
 import { REGISTRY } from "@/sim/systems/registry";
 import { SpawnSystem } from "@/sim/systems/spawn-system";
 import { ExperienceSystem } from "@/sim/systems/experience-system";
+import { EnemyAISystem } from "@/sim/ai/enemy-movement-system";
 
 /** The registry entry for a system, looked up by its `id`. */
 function entryFor(id: string): { id: string; order: number } {
@@ -96,5 +97,19 @@ describe("C1 — R-11.5's level term is read one tick stale, and that ordering i
     expect(REGISTRY.defs.length).toBeGreaterThan(0);
     const spawn = entryFor(SpawnSystem.id);
     expect(spawn.order).toBeGreaterThan(0);
+  });
+
+  it("the stuck-release pair is pinned — the AI raises the flag before the placement owner drains it (06 §4.5)", () => {
+    // `06` §4.5 step 2: the AI records the release and the **spawn side**
+    // drains it into a fresh `R-11.15` placement. The drain lives in
+    // `SpawnSystem` itself, so the one-tick order AI (raises) → Spawn (drains)
+    // is what the release relies on — reordering either system must fail here.
+    const ai = entryFor(EnemyAISystem.id);
+    const spawn = entryFor(SpawnSystem.id);
+    expect(
+      ai.order,
+      `EnemyAISystem (order ${ai.order}) must run before SpawnSystem (order ${spawn.order}): ` +
+        `the placement owner drains the stuck-release the AI raised earlier the same tick.`,
+    ).toBeLessThan(spawn.order);
   });
 });

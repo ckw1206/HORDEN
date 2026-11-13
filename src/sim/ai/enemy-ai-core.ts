@@ -179,10 +179,12 @@ export interface EnemyAiRecord {
   returningHome: boolean;
 
   /**
-   * Set when `06` §4.5 step 2 released the enemy. The **spawn director** owns
-   * placement (`R-11.15`), so this AI records the release and the director
-   * drains it — the AI never places an enemy itself, and `06` §4.6 prefers
-   * anchor placement over relocation for exactly this reason.
+   * Set when `06` §4.5 step 2 released the enemy. Placement belongs to the
+   * spawn side (`R-11.15`), so this record only raises the flag; the placement
+   * owner drains it — `SpawnSystem` re-sets the entity through `placeSpawn`
+   * and clears the flag via the AI's own leaf. The AI never places an enemy
+   * itself, and `06` §4.6 prefers anchor placement over relocation for exactly
+   * this reason.
    */
   stuckReleasePending: boolean;
 
