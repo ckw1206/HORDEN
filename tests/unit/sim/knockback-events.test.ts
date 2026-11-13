@@ -17,6 +17,7 @@
  */
 
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
 import { brambleSweep, cinderBolt } from "@/content/abilities";
 import { BOSS_INTRO_S, guardianRootbeast } from "@/content/bosses";
 import { secondsToTicks } from "@/core/time";
@@ -24,7 +25,12 @@ import { idx } from "@/core/ecs";
 import type { EventPayload, GameEvent } from "@/core/events";
 import type { EntityHandle } from "@/core/ids";
 import type { Sim } from "@/sim";
-import { casterHandleFor, createAbilityStats, fillAbilityStats } from "@/sim/abilities";
+import {
+  applyKnockback,
+  casterHandleFor,
+  createAbilityStats,
+  fillAbilityStats,
+} from "@/sim/abilities";
 import { startBossEncounter } from "@/sim/boss";
 import {
   damageEvents,
@@ -89,6 +95,15 @@ function authoredKnockback(level: number): number {
   const stats = createAbilityStats();
   fillAbilityStats(brambleSweep, level, stats);
   return stats.knockback;
+}
+
+const CORE_DOC = readFileSync("docs/design/01-core-rules.md", "utf8");
+
+/** `R-3.12`'s `KNOCKBACK_MAX_MPS`, read from the rulebook's own constant table. */
+function rulebookKnockbackCap(): number {
+  const row = CORE_DOC.match(/^\|\s*`KNOCKBACK_MAX_MPS`\s*\|\s*([0-9.]+)\s*\|/m);
+  if (row === null) throw new Error("KNOCKBACK_MAX_MPS not found in the rulebook");
+  return Number(row[1]);
 }
 
 describe("KnockbackApplied — the render cue for a shove (02 §8.2, R-3.12)", () => {
@@ -220,5 +235,52 @@ describe("KnockbackApplied — the render cue for a shove (02 §8.2, R-3.12)", (
     expect(damageEvents(events, front).length).toBeGreaterThan(0);
     expect(knockbacks(events)).toEqual([]);
     expect(appliedImpulse(sim, front)).toBe(0);
+  });
+
+  it("states the capped impulse, not the force asked for, when the force is over budget", () => {
+    // `R-3.12` caps the impulse at `KNOCKBACK_MAX_MPS`, and the capped value is what the
+    // cue must carry: a cue stating the requested force would disagree with the sim by
+    // the whole overshoot, which is the render-reads-velocity bug the event exists to
+    // avoid. No authored ability reaches the cap — the largest is `bramble_sweep` at a
+    // third of it — so the over-budget case is driven straight at the helper rather than
+    // through content, and the cap is read from the rulebook so a value edited in code
+    // alone fails here.
+    const cap = rulebookKnockbackCap();
+    const h = newHarness();
+    const sim = h.sim;
+    const shoved = spawnDummy(sim, 0, 1.5);
+    makeMovable(sim, shoved);
+    const caster = casterHandleFor(sim);
+    if (caster === null) throw new Error("harness: no player entity");
+
+    const asked = cap * 2;
+    applyKnockback(sim, shoved, 1, 0, asked, caster);
+
+    const events = h.drainEvents();
+    const knocks = knockbacks(events);
+    // Control: the shove landed and emitted, so an absent event cannot stand in for the
+    // assertion below.
+    expect(knocks).toHaveLength(1);
+    // Both halves: the event states the cap, and the unit received exactly that.
+    expect(knocks[0]!.impulse).toBeCloseTo(cap, 6);
+    expect(appliedImpulse(sim, shoved)).toBeCloseTo(cap, 6);
+    // The requested force is a different number, so the equality above is the cap and
+    // not the amount asked for.
+    expect(knocks[0]!.impulse).not.toBeCloseTo(asked, 6);
+  });
+
+  it("emits nothing for a shove of zero force, which caps to nothing", () => {
+    const h = newHarness();
+    const sim = h.sim;
+    const shoved = spawnDummy(sim, 0, 1.5);
+    makeMovable(sim, shoved);
+    const caster = casterHandleFor(sim);
+    if (caster === null) throw new Error("harness: no player entity");
+
+    applyKnockback(sim, shoved, 1, 0, 0, caster);
+
+    // A zero-force shove is not a shove: no impulse is written and nothing is announced.
+    expect(knockbacks(h.drainEvents())).toEqual([]);
+    expect(appliedImpulse(sim, shoved)).toBe(0);
   });
 });

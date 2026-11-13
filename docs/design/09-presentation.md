@@ -69,7 +69,7 @@ The run scene has exactly three top-level children under the scene root (an R3F 
 2. **`ActorsRoot`** — the `InstancedMesh` set for dynamic entities (player, enemies, elites, bosses, projectiles, orbs, summons). One `InstancedMesh` per mesh-kind (§3), all driven by the instance data bridge (§4).
 3. **`EffectsRoot`** — VFX particle systems, telegraph decals, damage-number sprites, and the post-processing pass. All fill-rate-limited and tiered (§6, §7, §8).
 
-The camera rig (`render/scene/camera-rig.ts`) and the shake controller (`render/shake`, not built) sit outside `WorldRoot` (they transform the camera, not the world), and the audio graph (`services/audio`) is entirely outside the scene graph.
+The camera rig (`render/scene/camera-rig.ts`) and the shake controller (`render/shake`) sit outside `WorldRoot` (they transform the camera, not the world), and the audio graph (`services/audio`) is entirely outside the scene graph.
 
 ### 2.5 Render modules (placement)
 
@@ -185,7 +185,7 @@ The camera-frustum cull and the distance cull (`PERF_RENDER_DISTANCE_M`, `13` §
 
 The camera is entirely L4 (`render/scene/camera-rig.ts`), reads only the read-only snapshot, and **never writes sim state** (`01` §4 preamble; R-4.7). All numeric constants below are **cited** from the rulebook's camera-constants table (`01` §R-4.1–R-4.6) and are not restated with values here.
 
-**Built so far:** `src/render/scene/camera-rig.ts` holds the follow spring, the yaw/pitch smoothing and the pitch clamp as pure maths, and `create-run-renderer.ts` places the three.js camera from its pose. The `PitchNode`/`Camera` object hierarchy below is the design's shape, not the code's: the code computes one eye position and a look-at point. Collision push-in (§5.4) and boss framing (§5.5) are built (`setColliders` and `setBossFocus` on the rig; `render/world` feeds them, `DECISIONS.md` D-170); lock-on (§5.5) and screen shake (§5.6) are not built. The default pitch before the first input frame is `DEFAULT_CAMERA_PITCH_RAD` (`src/core/contracts/camera.ts`), shared with `services/input` so the camera does not jump on the first sample; it has no rule ID and is the owner's to confirm.
+**Built so far:** `src/render/scene/camera-rig.ts` holds the follow spring, the yaw/pitch smoothing and the pitch clamp as pure maths, and `create-run-renderer.ts` places the three.js camera from its pose. The `PitchNode`/`Camera` object hierarchy below is the design's shape, not the code's: the code computes one eye position and a look-at point. Collision push-in (§5.4) and boss framing (§5.5) are built (`setColliders` and `setBossFocus` on the rig; `render/world` feeds them, `DECISIONS.md` D-170); lock-on (§5.5) is not built. The shake controller (§5.6) is built as `render/shake` (`R-4.5`'s budget, the offset applied to the pose the rig returns) but is not yet wired to the events that would drive it, because no shake event exists (`02` §8.2). The default pitch before the first input frame is `DEFAULT_CAMERA_PITCH_RAD` (`src/core/contracts/camera.ts`), shared with `services/input` so the camera does not jump on the first sample; it has no rule ID and is the owner's to confirm.
 
 ### 5.1 Rig hierarchy
 
