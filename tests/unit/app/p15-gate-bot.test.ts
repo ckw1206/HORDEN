@@ -774,6 +774,75 @@ describe("the in-page steer loop", () => {
     expect(page.events.filter((e) => e.code === "KeyA" && e.type === "keyup")).toHaveLength(0);
   });
 
+  it("slides off a world solid that pins the player instead of pressing into it", () => {
+    const page = installFakePage({
+      player: still,
+      enemies: () => [{ x: 6, z: 0 }],
+      hud: full,
+      cfg: { policy: "flee" },
+    });
+    // Fleeing a demon due +x presses KeyA; the player never moves, as against a wall.
+    page.runFrames(60);
+    const downs = page.events.filter((e) => e.type === "keydown").map((e) => e.code);
+    expect(downs[0]).toBe("KeyA");
+    expect(downs.some((code) => code === "KeyW" || code === "KeyS")).toBe(true);
+    expect(page.state().error).toBeNull();
+  });
+
+  it("does not slide while the player is moving as the drive asks", () => {
+    let x = 0;
+    const page = installFakePage({
+      player: () => ({ x: (x -= 0.2), z: 0 }),
+      enemies: () => [
+        { x: 60, z: 0 },
+        { x: x + 6, z: 0 },
+      ],
+      hud: full,
+      cfg: { policy: "flee" },
+    });
+    page.runFrames(60);
+    const downs = page.events.filter((e) => e.type === "keydown").map((e) => e.code);
+    expect(downs.every((code) => code === "KeyA")).toBe(true);
+  });
+
+  it("does not slide while a slowed sim still moves the player, if slower than wall time", () => {
+    // At depth the sim runs at about a sixth of wall time: base speed (R-3.1) becomes 1 m/s.
+    let x = 0;
+    const page = installFakePage({
+      player: () => ({ x: (x -= 1.0 * 0.017), z: 0 }),
+      enemies: () => [{ x: x + 6, z: 0 }],
+      hud: full,
+      cfg: { policy: "flee" },
+    });
+    page.runFrames(120);
+    const downs = page.events.filter((e) => e.type === "keydown").map((e) => e.code);
+    expect(downs).toEqual(["KeyA"]);
+    expect(page.state().error).toBeNull();
+  });
+
+  it("slides away from the pack's side, not toward it", () => {
+    // The near demon due +x sets the flee bearing (KeyA); the far pack beyond the threat radius
+    // sits to one side along W/S, and the slide must take the opposite key.
+    const slideKeys = (packZ: number): string[] => {
+      const page = installFakePage({
+        player: still,
+        enemies: () => [
+          { x: 6, z: 0 },
+          { x: 30, z: packZ },
+          { x: 30, z: packZ },
+        ],
+        hud: full,
+        cfg: { policy: "flee" },
+      });
+      page.runFrames(60);
+      return page.events
+        .filter((e) => e.type === "keydown" && (e.code === "KeyW" || e.code === "KeyS"))
+        .map((e) => e.code);
+    };
+    expect(slideKeys(30)[0]).toBe("KeyS");
+    expect(slideKeys(-30)[0]).toBe("KeyW");
+  });
+
   it("releases every key and reports the death when the bar reads empty (R-7.8)", () => {
     let pct = 50;
     const page = installFakePage({

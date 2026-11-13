@@ -712,7 +712,7 @@ Every place combat touches randomness or iteration order, and what makes it dete
 | R-5.1 | Zones (cap derivation), Trigger | `content-refs.ts` |
 | R-5.3, R-5.4, R-5.5 | Pipeline ordering guarantee | `abilities/fire-order.ts` |
 | R-5.6 | Targeting (seven strategies) | `targeting.ts` |
-| R-5.7 | Targeting (range + LoS) | `targeting.ts`, `los.ts` |
+| R-5.7 | Targeting (range + LoS) | `targeting.ts` |
 | R-5.8 | Projectile lifecycle | `projectiles.ts` |
 | R-5.9 | Projectile lifecycle (lifetime) | `projectiles.ts` |
 | R-5.10 | Projectile lifecycle (spread) | `abilities/emission.ts` |

@@ -52,6 +52,7 @@ export {
 export type { FireScratch } from "./behaviors/dispatch";
 export { homingTargetForMotion, projectileBehaviorFactory } from "./behaviors/projectile";
 export type { ProjectileBehaviorContext, ProjectileEmission } from "./behaviors/projectile";
+export { applyKnockback } from "./behaviors/area";
 export {
   casterHandleFor,
   resolveFireAim,

@@ -3,7 +3,8 @@
  * plain data with no DOM and no WebGL, so every figure is unit-testable.
  *
  * Rulebook values are not re-declared here when `content/balance` already owns them
- * (`R-11.14`, imported below). The camera table of `01` §4 has no importable
+ * (`R-11.14`, imported below). The `R-4.2` pitch clamp arrives the same way, owned by
+ * `core/contracts`; the rest of the camera table of `01` §4 has no importable
  * declaration site, so it is transcribed once in {@link CAMERA_CONFIG}, each field
  * naming its rule ID. Values that no document fixes are labelled as presentation
  * choices at the field.
@@ -11,7 +12,7 @@
 
 import { MAX_PROJECTILES_ALIVE, POOL_ENEMY_CAPACITY } from "@/content/balance";
 import { ARENA_EXTENT_MAIN_M } from "@/content/hazards";
-import { DEFAULT_CAMERA_PITCH_RAD } from "@/core/contracts";
+import { CAM_PITCH_MAX_RAD, CAM_PITCH_MIN_RAD, DEFAULT_CAMERA_PITCH_RAD } from "@/core/contracts";
 
 /** Degrees to radians. */
 export const DEG_TO_RAD = Math.PI / 180;
@@ -47,10 +48,10 @@ export const CAMERA_CONFIG = {
   lookAheadM: 0.0,
   /** `R-4.1` `CAM_FOV_DEG`, degrees: the vertical field of view. */
   fovDeg: 60,
-  /** `R-4.2` `CAM_PITCH_MIN_RAD`: the lower pitch clamp, −35°. */
-  pitchMinRad: -35 * DEG_TO_RAD,
-  /** `R-4.2` `CAM_PITCH_MAX_RAD`: the upper pitch clamp, +65°. */
-  pitchMaxRad: 65 * DEG_TO_RAD,
+  /** `R-4.2` `CAM_PITCH_MIN_RAD` from `core/contracts`: the lower pitch clamp. */
+  pitchMinRad: CAM_PITCH_MIN_RAD,
+  /** `R-4.2` `CAM_PITCH_MAX_RAD` from `core/contracts`: the upper pitch clamp. */
+  pitchMaxRad: CAM_PITCH_MAX_RAD,
   /** `R-4.3` `CAM_PROBE_RADIUS_M`, metres: the radius of the sweep from the pivot to the eye. */
   probeRadiusM: 0.3,
   /** `R-4.3` `CAM_COLLISION_PAD_M`, metres: the gap left between a hit and the eye. */
@@ -81,6 +82,23 @@ export const CAMERA_CONFIG = {
    */
   farM: 400,
 } as const;
+
+/**
+ * The shake budget (`R-4.5`, `09` §5.6). `render/shake` spends these; nothing here
+ * decides when a shake happens, because no shake event exists (`02` §8.2).
+ */
+
+/** `R-4.5` `SHAKE_MAX_AMPLITUDE_M`, metres: the most a shake may move the eye. */
+export const SHAKE_MAX_AMPLITUDE_M = 0.35;
+
+/** `R-4.5` `SHAKE_MAX_YAW_RAD`, radians: the most a shake may turn the view. */
+export const SHAKE_MAX_YAW_RAD = 0.0175;
+
+/** `R-4.5` `SHAKE_DECAY_S`, seconds: the exponential decay every live impulse runs on. */
+export const SHAKE_DECAY_S = 0.35;
+
+/** `R-4.5` `SHAKE_IMPULSE_CAP`: live impulses at once, the oldest dropped past the cap. */
+export const SHAKE_IMPULSE_CAP = 8;
 
 /** A performance tier's render-side knobs (`13` §9.2). */
 export interface PerfTierConfig {

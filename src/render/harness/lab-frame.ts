@@ -12,17 +12,23 @@
  * **It is not a gameplay path (point 2).** It reads the snapshot the sim
  * published; it never mutates sim state and adds no rule. **It is not a place to
  * put a number (point 3).** Every value it draws — an entity's position, tint and
- * the damage magnitude — comes from the snapshot or the event payload; the only
- * value it owns is the render-side flash *duration*, which is `09` §7.3's
- * presentation tunable and is passed in, not declared here.
+ * the damage magnitude — comes from the snapshot or the event payload. The one
+ * value in its API that is not data, the flash *duration*, is `09` §7.3's
+ * presentation tunable: it is re-exported from `render/models`, its single
+ * declaration site, and passed into the frame builder by the caller.
  */
 
 import type { RenderSnapshot } from "@/core/contracts";
 import { isDamageDealt, type GameEvent } from "@/core/events";
 import { idx } from "@/core/ecs";
 
-/** `09` §7.3: `PRES_HIT_FLASH_S = 0.08` s — the hit-flash decay window (new). */
-export const HIT_FLASH_S = 0.08;
+/**
+ * The hit-flash decay window (`09` §7.3). The lab tunes the same tunable the
+ * shipped models flash with, from `render/models`, so a lab hit and an in-run hit
+ * decay identically; a second declaration here would let the lab show a feel the
+ * game does not have.
+ */
+export { PRES_HIT_FLASH_S as HIT_FLASH_S } from "@/render/models";
 
 /** `09` §7.2: a damage number ages out on its own lifetime; the lab shows it for this long. */
 export const DAMAGE_NUMBER_LIFETIME_S = 0.6;
