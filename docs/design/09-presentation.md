@@ -620,6 +620,7 @@ Per-instance state (phase, flash-until, pop-start) lives in typed arrays preallo
 | `PRES_HIT_FLASH_S` | 0.12 |
 | `PRES_SPAWN_POP_S` | 0.2 |
 | `PRES_EVENT_BANNER_S` | 3.0 (how long the round-event banner stays; presentation, `08` owns the widget) |
+| `PRES_MAX_DPR` | 1.5 (interim cap on the device pixel ratio the drawing buffer renders at, until the `13` §9.2 tier ladder ships — `13` §1.3 routes a high-DPR panel to that ladder and `13` §12.1 records it as not built; replace this row when the ladder lands) |
 
 These are presentation tunables with no rulebook ID, in the register of `PRES_MESH_VARIANTS_MAX`.
 

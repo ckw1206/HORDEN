@@ -115,6 +115,13 @@ export const RENDER_DISTANCE_M: number = PERF_TIERS.high.renderDistanceM;
 /** `13` §9.2 `PERF_RESOLUTION_SCALE`, High tier: the drawing buffer's scale over CSS pixels × DPR. */
 export const RESOLUTION_SCALE = 1.0;
 
+/**
+ * The device-pixel-ratio ceiling for the drawing buffer (`09` §10.10). `13` §1.3 routes
+ * a high-DPR panel to the §9.2 tier ladder, and `13` §12.1 records that ladder as not
+ * built; this cap stands in until it ships. No rulebook ID — `09` owns this number.
+ */
+export const PRES_MAX_DPR = 1.5;
+
 /** `13` §5.5 `POOL_ORB_CAPACITY`: XP orbs and heal globes. No importable declaration site exists. */
 export const POOL_ORB_CAPACITY = 768;
 

@@ -234,7 +234,8 @@ function assemble(
   let aimYaw = 0;
   let aimPitch: number = CAMERA_CONFIG.defaultPitchRad;
 
-  // --- Sizing: the buffer follows the host and the device pixel ratio. ---
+  // --- Sizing: the buffer follows the host and the device pixel ratio, capped at
+  //     `PRES_MAX_DPR` (`09` §10.10). ---
   const size: DrawingBufferSize = { width: 1, height: 1, aspect: 1 };
   let appliedWidth = 0;
   let appliedHeight = 0;
