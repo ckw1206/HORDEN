@@ -200,7 +200,7 @@ The build step makes the JSON the only thing a designer edits, and makes it impo
 
 ### 3.3 Static-obstacle broad phase
 
-`R-2.10` mandates a uniform grid for dynamic entities. Static geometry is immutable, so this document fixes a **second, static grid**: the region's obstacle + platform AABBs are bucketed once at region load into a grid of the same cell size (`SPATIAL_HASH_CELL_M`, `R-2.10`). Queries that need "what static geometry is near `(x,z)`" — enemy steering avoidance (`R-11.8`), projectile world-hit (`R-5.11`), LoS rays (`R-5.7`), spawn rejection (`R-11.15`) — read the static grid; they never scan the whole obstacle list. The dynamic spatial hash (`R-2.10`) is unchanged and still holds enemies, projectiles, pickups, and portals.
+`R-2.10` mandates a uniform grid for dynamic entities. Static geometry is immutable, so this document fixes a **second, static grid**: the region's obstacle + platform AABBs are bucketed once at region load into a grid of the same cell size (`SPATIAL_HASH_CELL_M`, `R-2.10`). Queries that need "what static geometry is near `(x,z)`" — enemy steering avoidance (`R-11.8`), projectile world-hit (`R-5.11`), LoS rays (`R-5.7`), spawn rejection (`R-11.15`) — read the static grid; they never scan the whole obstacle list. The shared XZ slide mover (`06` §4.3, §4.4) is the one admitted exception: resolving a move against the full static set once per move — the pattern the boss already ships — is a candidate resolution, not a near-point query, and its cost is guarded by `06` §4.3's measured-cost rule. The dynamic spatial hash (`R-2.10`) is unchanged and still holds enemies, projectiles, pickups, and portals.
 
 ### 3.4 Extend-a-region recipe
 
@@ -300,7 +300,7 @@ The sim never reads a mesh; the render layer never writes an AABB.
 
 ### 5.4 Line of sight
 
-`R-5.7` requires a ray from ability origin to the candidate capsule-centre unobstructed by `LAYER_WORLD`. Obstacles with `blocksLineOfSight = true` are the LoS blockers; `platform` obstacles do not block LoS (a thin slab between two units does not, by design, break LoS). LoS is evaluated only at fire time (`R-5.7`) — a projectile in flight is not re-validated, so cover is a firing-line decision, not a shield.
+`R-5.7` requires a ray from ability origin to the candidate capsule-centre unobstructed by `LAYER_WORLD`. Obstacles with `blocksLineOfSight = true` are the LoS blockers; `platform` obstacles do not block LoS (a thin slab between two units does not, by design, break LoS). LoS is evaluated only at fire time (`R-5.7`) — a projectile in flight is not re-validated, so cover is a firing-line decision, not a shield. `sim/world` ships a plain `SolidSet` segment query as the world module's own service over that static set (§3.2); it is deliberately thinner than this rule — pure geometry over the collision volumes, blind to the per-obstacle flags and platform see-through of §5.1 — and it is not the `R-5.7` LoS service, which stays owned by `sim/combat/los.ts`.
 
 ### 5.5 Projectiles
 

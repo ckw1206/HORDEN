@@ -315,12 +315,12 @@ Default weights (`[06-*]`): `desired = 1.0`, `separation = 1.0` (strength alread
 
 ### 4.3 Local avoidance and its budget
 
-- **World avoidance** (R-11.8): one forward probe of `AVOID_PROBE_M` at the enemy's radius; if blocked, add a tangential component toward the freer side. Cost is **O(1)** per enemy per think tick — one ray/probe against `LAYER_WORLD` (R-2.8).
+- **World avoidance** (R-11.8): one forward probe of `AVOID_PROBE_M` at the enemy's radius; if blocked, add a tangential component toward the freer side. Cost is **O(1)** per enemy per think tick — one ray/probe against `LAYER_WORLD` (R-2.8). That O(1) budget binds the probe path: a forward probe on the think tick plus two side probes taken once at a block onset, when the freer side is chosen.
 - **Separation** (R-11.8): query the spatial hash (`SPATIAL_HASH_CELL_M`, R-2.10) for neighbours within `SEPARATION_RADIUS_M`; typical candidate count in a dense clump is O(k) with small k because the radius is under the cell size. Cost is **O(neighbours)** per enemy per think tick, not O(all enemies).
-- **Think cadence**: all of the above runs on the AI think tick only — every `AI_THINK_INTERVAL_TICKS` (R-11.7) — staggered by `entityIndex % AI_THINK_INTERVAL_TICKS` (R-11.7), so per-tick think cost is ≈`aliveEnemies / AI_THINK_INTERVAL_TICKS`, not `aliveEnemies`. Integration (`moveTowards`, R-11.8) runs every tick but is branch-free arithmetic with no neighbour queries.
+- **Think cadence**: all of the above runs on the AI think tick only — every `AI_THINK_INTERVAL_TICKS` (R-11.7) — staggered by `entityIndex % AI_THINK_INTERVAL_TICKS` (R-11.7), so per-tick think cost is ≈`aliveEnemies / AI_THINK_INTERVAL_TICKS`, not `aliveEnemies`. Integration (`moveTowards`, R-11.8) runs every tick but is branch-free arithmetic with no neighbour queries; it resolves its candidate against the `LAYER_WORLD` solids through the shared `sim/world` sweep — the pattern the boss already ships — visiting the region's solid set once per move. That full-set visit is the admitted exception to the static-grid access rule (`07` §3.3); the **O(1)** budget above binds the think-tick probe terms, not this every-tick write.
 - **Broad-phase only**: neighbour sets come from the spatial hash; no system iterates all entities to find neighbours (R-2.10, init brief §16.3).
 
-Budget statement: with the concurrency cap at `MAX_ENEMIES_ALIVE` (R-11.14) and think staggered over `AI_THINK_INTERVAL_TICKS` (R-11.7), the worst-case neighbour-query count per tick is bounded by `MAX_ENEMIES_ALIVE / AI_THINK_INTERVAL_TICKS × k̄`, where `k̄` is mean neighbours within `SEPARATION_RADIUS_M`. This document invents no new cap; the concurrency and cadence constants are the rulebook's.
+Budget statement: with the concurrency cap at `MAX_ENEMIES_ALIVE` (R-11.14) and think staggered over `AI_THINK_INTERVAL_TICKS` (R-11.7), the worst-case neighbour-query count per tick is bounded by `MAX_ENEMIES_ALIVE / AI_THINK_INTERVAL_TICKS × k̄`, where `k̄` is mean neighbours within `SEPARATION_RADIUS_M`. This document invents no new cap; the concurrency and cadence constants are the rulebook's. The every-tick slide sweep visits the whole solid set; its cost is carried on the measured perf line against `13-performance.md`, and a measured sweep cost that shows there is answered by re-cutting the sweep onto the static grid (`07` §3.3), not absorbed.
 
 ### 4.4 Collision response
 
@@ -331,7 +331,7 @@ Enemies test `(LAYER_WORLD | LAYER_PLAYER | LAYER_ENEMY)` for movement collision
 An enemy is *stuck* when its horizontal displacement over the last `UNSTICK_WINDOW_TICKS` `[06-M] 30` ticks is below `UNSTICK_MIN_DIST_M` `[06-N] 0.1` m while its desired velocity magnitude exceeds `EPS_NORM`. On detecting stuck:
 
 1. Apply a tangential nudge of `UNSTICK_NUDGE_MPS` `[06-O] 1.5` m/s for `UNSTICK_NUDGE_TICKS` `[06-P] 15` ticks in the direction of the freer avoidance side.
-2. If still stuck after `UNSTICK_TIMEOUT_S` `[06-Q] 1.5` s, the enemy **teleport-despawns and re-spawns** at a valid ring position (R-11.15) if one exists; otherwise it is despawned without reward and the director's budget is credited back the differential. This is the minimal recovery and never spawns inside geometry (R-18.3).
+2. If still stuck after `UNSTICK_TIMEOUT_S` `[06-Q] 1.5` s, the enemy is **repositioned in place** to a valid ring position (R-11.15) when the region offers one: the same entity is set to the new placement — rows, targets, hp and the concurrency count carry over untouched (R-11.14) — so there is no second spend and no differential to credit. When the region offers no legal placement the release stays pending and the entity keeps waiting for the next placement pass; no despawn, no reward change (R-18.3 skip-and-keep). This is the minimal recovery and never places inside geometry (R-18.3).
 
 Unstick state is per-entity and hashed, so a replay reproduces it.
 
