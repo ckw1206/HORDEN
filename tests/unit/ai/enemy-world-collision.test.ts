@@ -72,18 +72,14 @@ if (loadedRegion === undefined) throw new Error(`authored region ${REGION_ID} is
 const region = loadedRegion;
 
 /**
- * The boxes the movement sweep treats as blockers for a ground capsule: moving
- * obstacles and non-ramp platforms, minus auto-step heights (`R-2.5`) and minus
- * overhead volumes a standing capsule never reaches — the same skips `06` §4.4
- * attributes to the shared sweep.
+ * The boxes the movement sweep treats as blockers for an enemy: moving obstacles, minus
+ * auto-step heights (`R-2.5`) and minus overhead volumes a standing capsule never reaches.
+ * Platforms are walkable surfaces an enemy crosses (`07` §4.4), so they are not blockers.
  */
 function blockingBoxes(): Box[] {
   const boxes: Box[] = [];
   for (const obstacle of region.obstacles) {
     if (obstacle.blocksMovement) boxes.push(obstacle.aabb as Box);
-  }
-  for (const platform of region.elevation) {
-    if (!platform.isRamp) boxes.push(platform.aabb as Box);
   }
   return boxes.filter(
     (b) => b.maxY - region.floorY > MAX_STEP_HEIGHT_M && region.floorY + HEIGHT > b.minY,
@@ -177,10 +173,15 @@ function driveChase(
 ): { x: number; z: number } {
   const h = build();
   const sim = h.sim;
+  const stage = sim.world.stage as unknown as { regionIndex: number; regionId: string | undefined };
   if (scenario.withRegion) {
-    const stage = sim.world.stage;
     stage.regionIndex = REGION_INDEX;
     stage.regionId = REGION_ID as never;
+  } else {
+    // The run bootstrap loads a starting region; the control clears it so the enemy
+    // really walks with no authored surface.
+    stage.regionIndex = -1;
+    stage.regionId = undefined;
   }
   sim.world.progression.playerX = scenario.playerX;
   sim.world.progression.playerZ = scenario.playerZ;
@@ -272,6 +273,29 @@ describe("enemy movement respects authored solids and bounds (R-11.8, R-3.10, R-
         breach = `tick ${t}: x ${x.toFixed(3)} < ${limit.toFixed(3)}`;
     });
     expect(breach, `enemy crossed the keep-in bounds:\n${breach ?? ""}`).toBeUndefined();
+  });
+
+  it("a chaser reaches a player standing on a raised platform (07 §4.4: no enemy-unreachable surface)", () => {
+    const platform = region.elevation.find((p) => p.id === "plat_deep_north");
+    expect(platform, "the authored region carries plat_deep_north").toBeDefined();
+    const box = platform!.aabb as Box;
+    expect(box.maxY - region.floorY, "the platform is taller than a step").toBeGreaterThan(
+      MAX_STEP_HEIGHT_M,
+    );
+    const centreX = (box.minX + box.maxX) / 2;
+    const scenario: Scenario = {
+      playerX: centreX,
+      playerZ: (box.minZ + box.maxZ) / 2,
+      enemyX: centreX,
+      enemyZ: box.minZ - 8,
+      withRegion: true,
+    };
+    expectClearPoint(scenario.enemyX, scenario.enemyZ, "the enemy spawn");
+
+    const end = driveChase(scenario, CHASE_TICKS, () => {});
+    const dx = end.x - scenario.playerX;
+    const dz = end.z - scenario.playerZ;
+    expect(Math.sqrt(dx * dx + dz * dz), "the chaser climbs onto the platform").toBeLessThan(0.75);
   });
 
   it("control: with no region set the same lane is unobstructed and the chaser reaches the player", () => {

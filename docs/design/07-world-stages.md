@@ -247,7 +247,7 @@ Surfaces have no edges the player can be trapped under: platforms are convex box
 
 ### 4.4 Enemy traversal and the no-cheese rule
 
-Enemies do not jump (`R-11.8` gives steering + local avoidance only; no airborne behavior module exists). Enemies traverse elevation by walking up ramps: their movement uses the same `sampleGroundHeight` query and their capsule rides the surface top.
+Enemies do not jump (`R-11.8` gives steering + local avoidance only; no airborne behavior module exists). Enemies traverse elevation by walking up ramps: their movement uses the same `sampleGroundHeight` query and their capsule rides the surface top. Their movement collides with the region's obstacles only; a platform or ramp face never blocks an enemy, so an enemy that meets one climbs onto its top rather than being walled off (`06` §4.4, `DECISIONS.md` D-451).
 
 **MVP rule: every walkable surface in the MVP is enemy-reachable.** The authoring constraint is that any platform whose top is higher than the adjacent ground by more than `MAX_STEP_HEIGHT_M` (`R-2.5`) must be connected to the ground by at least one `isRamp` platform whose slope is within the walkable limit (§5.3). There are therefore no enemy-unreachable surfaces in the three MVP regions — the player cannot cheese the spawn director by standing somewhere enemies cannot follow.
 

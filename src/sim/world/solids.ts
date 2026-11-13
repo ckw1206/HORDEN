@@ -1,7 +1,7 @@
 /**
  * `sim/world/solids` — the region's solid set for every mover that needs the authored
- * geometry (`07` §3.2: platforms ∪ obstacles; `06` §4.4 gives the same set to enemy
- * movement). Built once per region record and cached by record identity; the cache holds
+ * geometry (`07` §3.2: platforms ∪ obstacles), and the obstacles-only set enemies walk against
+ * (`07` §4.4). Built once per region record and cached by record identity; the cache holds
  * only a value derived from immutable content, never run state.
  *
  * A ramp rises toward the face its `PlatformDef.riseAxis` names (`07` §4.4), the same field
@@ -48,5 +48,21 @@ export function solidsFor(region: RegionGeometry): SolidSet {
   }
   const built: SolidSet = { floorY: base.floorY, boxes };
   cache.set(region, built);
+  return built;
+}
+
+const enemyCache = new WeakMap<object, SolidSet>();
+const NO_PLATFORMS: Platforms = [];
+
+/**
+ * The solids an enemy walks against: the region's obstacles only. Platforms and ramps are
+ * walkable surfaces an enemy crosses (`07` §4.4: every walkable surface is enemy-reachable),
+ * so they never block one; built once per region record.
+ */
+export function enemySolidsFor(region: RegionGeometry): SolidSet {
+  const hit = enemyCache.get(region);
+  if (hit !== undefined) return hit;
+  const built = buildSolidSet(region.floorY, NO_PLATFORMS, region.obstacles);
+  enemyCache.set(region, built);
   return built;
 }

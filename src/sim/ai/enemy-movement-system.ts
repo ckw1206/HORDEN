@@ -44,7 +44,7 @@
  * **No run state at module scope.** The scratch is per sim, and the only per-enemy
  * result that outlives a think — the neighbours it found — is stored on that
  * enemy's own AI record, which `R-16.5` hashes. The one module-scope value is the
- * move env cache, derived from immutable region records (`solidsFor`'s own cache
+ * move env cache, derived from immutable region records (`enemySolidsFor`'s own cache
  * discipline); two sims stepped in one process therefore share nothing that a run
  * can write (`02` §2.3).
  */
@@ -57,7 +57,7 @@ import { TICKS_PER_SECOND } from "@/core/time";
 import { loadRegion } from "@/content/maps/verdant_wilds";
 import type { Sim } from "../bootstrap";
 import { isActive, type HealthRecord } from "../combat";
-import { probeBlocked, solidsFor, slideXZ, type Bounds, type SolidSet } from "@/sim/world";
+import { enemySolidsFor, probeBlocked, slideXZ, type Bounds, type SolidSet } from "@/sim/world";
 import type { BehaviourInstance } from "./behaviours/behaviour";
 // The AI record table and its attach/detach lifecycle live in a leaf module so
 // `sim/spawn`'s drain can reach `attachEnemy` without closing an `IR-8` cycle
@@ -148,7 +148,7 @@ function moveEnvFor(world: Sim["world"]): EnemyMoveEnv | undefined {
   if (region === undefined) return undefined;
   let env = moveEnvByRegion.get(region);
   if (env === undefined) {
-    env = { solids: solidsFor(region), bounds: region.bounds };
+    env = { solids: enemySolidsFor(region), bounds: region.bounds };
     moveEnvByRegion.set(region, env);
   }
   return env;

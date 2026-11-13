@@ -77,13 +77,11 @@ const loadedRegion = loadRegion(REGION_ID);
 if (loadedRegion === undefined) throw new Error(`authored region ${REGION_ID} is missing`);
 const region = loadedRegion;
 
+/** The blockers an enemy walks against: obstacles taller than a step; platforms are walkable (`07` §4.4). */
 function blockingBoxes(): Box[] {
   const boxes: Box[] = [];
   for (const obstacle of region.obstacles) {
     if (obstacle.blocksMovement) boxes.push(obstacle.aabb as Box);
-  }
-  for (const platform of region.elevation) {
-    if (!platform.isRamp) boxes.push(platform.aabb as Box);
   }
   return boxes.filter(
     (b) => b.maxY - region.floorY > MAX_STEP_HEIGHT_M && region.floorY + HEIGHT > b.minY,
@@ -92,12 +90,12 @@ function blockingBoxes(): Box[] {
 
 const BOXES = blockingBoxes();
 
-function insideInflated(x: number, z: number, b: Box): boolean {
+function insideInflated(x: number, z: number, b: Box, radius: number = RADIUS): boolean {
   return (
-    x > b.minX - RADIUS + 1e-9 &&
-    x < b.maxX + RADIUS - 1e-9 &&
-    z > b.minZ - RADIUS + 1e-9 &&
-    z < b.maxZ + RADIUS - 1e-9
+    x > b.minX - radius + 1e-9 &&
+    x < b.maxX + radius - 1e-9 &&
+    z > b.minZ - radius + 1e-9 &&
+    z < b.maxZ + radius - 1e-9
   );
 }
 
@@ -415,5 +413,46 @@ describe("the stuck-release drains into a legal R-11.15 placement (06 §4.5, R-1
     ).toBeLessThanOrEqual(UNSTICK_NUDGE_TICKS);
     expect(releasedBeforeEscape, "no release is needed before the nudge has run").toBe(false);
     expect(endZ, "the chaser never crosses the authored face").toBeGreaterThan(box.maxZ);
+  });
+  it("no release lands the capsule overlapping a blocker, over many draws (06 §4.5, R-18.3)", () => {
+    // The widest authored capsule makes an overlap most likely; the ring test alone checks
+    // only the centre point, so without the capsule check a few percent of draws overlap.
+    const wide = enemyDefsById().get("tank_bulwark");
+    if (wide === undefined) throw new Error("tank_bulwark is missing from the enemy catalogue");
+    const radius = wide.stats.capsule.radius;
+    const h = build();
+    const sim = h.sim;
+    const stage = sim.world.stage;
+    stage.regionIndex = REGION_INDEX;
+    stage.regionId = REGION_ID as never;
+    // A spot ringed by authored rocks, so many ring draws land near one.
+    sim.world.progression.playerX = 6;
+    sim.world.progression.playerZ = -52;
+
+    const handle = sim.world.handles.alloc();
+    healthStoreFor(sim.world).recordFor(handle).health = 20;
+    const store = transformStore(h);
+    store.place(idx(handle), { x: 0, z: 0 }, 0);
+    const record = attachEnemy(sim.world, handle, 0, 0, SPEED, chaser, spawnCtx);
+    Object.assign(record, { capsuleRadiusM: radius, capsuleHeightM: HEIGHT });
+
+    const offenders: string[] = [];
+    let drains = 0;
+    for (let t = 1; t <= 400; t += 1) {
+      sim.world.tick = t;
+      record.stuckReleasePending = true;
+      SpawnSystem.run(sim, sim.world.input);
+      if (record.stuckReleasePending) continue;
+      drains += 1;
+      const at = store.positionOf(idx(handle));
+      if (at === undefined) throw new Error("the entity lost its transform row");
+      for (const b of BOXES) {
+        if (insideInflated(at.x, at.z, b, radius) && offenders.length < 4) {
+          offenders.push(`tick ${t}: (${at.x.toFixed(2)}, ${at.z.toFixed(2)})`);
+        }
+      }
+    }
+    expect(drains, "most releases drain").toBeGreaterThan(300);
+    expect(offenders, `capsule overlaps a blocker:\n${offenders.join("\n")}`).toHaveLength(0);
   });
 });

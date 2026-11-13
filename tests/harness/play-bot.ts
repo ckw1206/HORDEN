@@ -19,7 +19,7 @@
  *     the engage threshold, or until the health has not risen for
  *     {@link RETREAT_STALL_TICKS} (the base regen is 0); a retreat that ends unhealed is
  *     not entered again.
- *  4. A live portal: walk onto its anchor and hold (`R-1.9`).
+ *  4. A live portal: walk onto its anchor and hold (`R-1.9`), sidestepping demons near it.
  *  5. Region 3 before the boss trigger: walk away from the spawn point (`R-13.6`).
  *  6. Otherwise kite: flee demons inside {@link THREAT_RADIUS_M}, orbit a live boss at
  *     {@link BOSS_RING_M}, collect XP orbs, else close on the nearest demon so the
@@ -91,6 +91,8 @@ const ULT_COUNT = 6;
 const RETREAT_HP_FRAC = 0.3;
 /** Health fraction the regen must restore before the bot re-engages. */
 const RETURN_HP_FRAC = 0.75;
+/** Weight of the demon push against the anchor pull while holding a portal. */
+const PORTAL_FLEE_WEIGHT = 4;
 /** Within this distance of a boss whose move is winding up, the bot dodges it, metres. */
 const BOSS_DODGE_M = 12;
 /** Ticks a retreat may go without healing before the bot re-engages. */
@@ -447,6 +449,12 @@ export class PlayBot {
         if (Math.hypot(dx, dz) > 1.5) {
           mx = dx;
           mz = dz;
+        }
+        // Sidestep demons on the anchor rather than stand still for them; the pull,
+        // which grows with distance, brings the bot back inside the charge radius.
+        if (fleeing) {
+          mx += fx * PORTAL_FLEE_WEIGHT;
+          mz += fz * PORTAL_FLEE_WEIGHT;
         }
       }
     } else if (w.stage.state === "FINAL_REGION" && !w.stage.finalGateTriggered) {

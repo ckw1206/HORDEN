@@ -324,7 +324,7 @@ Budget statement: with the concurrency cap at `MAX_ENEMIES_ALIVE` (R-11.14) and 
 
 ### 4.4 Collision response
 
-Enemies test `(LAYER_WORLD | LAYER_PLAYER | LAYER_ENEMY)` for movement collisions (R-2.8). Response is the shared slide model: correct out of penetration along the surface normal and remove the into-surface velocity component (R-3.10). Enemies are **not** blocked by the player capsule (R-3.10) — they may overlap the player so a swarm cannot body-block the survivor loop; only enemy attacks and tagged contact damage (explosive, R-3.10/R-11.2) deal damage. Enemy-vs-enemy contact resolves through separation (§4.1) rather than hard blocking, so crowds flow instead of jamming.
+Enemies test `(LAYER_WORLD | LAYER_PLAYER | LAYER_ENEMY)` for movement collisions (R-2.8). Response is the shared slide model: correct out of penetration along the surface normal and remove the into-surface velocity component (R-3.10). Enemies are **not** blocked by the player capsule (R-3.10) — they may overlap the player so a swarm cannot body-block the survivor loop; only enemy attacks and tagged contact damage (explosive, R-3.10/R-11.2) deal damage. Enemy-vs-enemy contact resolves through separation (§4.1) rather than hard blocking, so crowds flow instead of jamming. The world an enemy collides with is the region's obstacles (`sim/world`'s `enemySolidsFor`): platforms and ramps are walkable surfaces an enemy crosses, never walls to it, so every surface the player can stand on stays enemy-reachable (`07` §4.4; `DECISIONS.md` D-451).
 
 ### 4.5 Unstick rules
 

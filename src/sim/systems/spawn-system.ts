@@ -61,7 +61,7 @@ import { stepSpawnDirector } from "../spawn";
 import { enemiesAlive, livePooledEnemies } from "../spawn/spawn-drain";
 import { placeSpawn, type PlacementResult, type PlacementSurface } from "../spawn/placement";
 import { aiRecordsFor, applyStuckPlacement } from "../ai/enemy-ai-registry";
-import { solidsFor } from "../world";
+import { enemySolidsFor } from "../world";
 import type { Sim } from "../bootstrap";
 import { phaseMask, type SystemDef } from "./system-def";
 
@@ -217,7 +217,7 @@ const stuckSurfaceByRegion = new WeakMap<object, PlacementSurface>();
 function stuckSurfaceFor(region: NonNullable<ReturnType<typeof loadRegion>>): PlacementSurface {
   const hit = stuckSurfaceByRegion.get(region);
   if (hit !== undefined) return hit;
-  const solids = solidsFor(region);
+  const solids = enemySolidsFor(region);
   const obstacles = solids.boxes
     .filter((box) => box.maxY - solids.floorY > MAX_STEP_HEIGHT_M)
     .map((box) => ({ minX: box.minX, maxX: box.maxX, minZ: box.minZ, maxZ: box.maxZ }));
@@ -228,6 +228,23 @@ function stuckSurfaceFor(region: NonNullable<ReturnType<typeof loadRegion>>): Pl
   };
   stuckSurfaceByRegion.set(region, built);
   return built;
+}
+
+/** Whether a capsule of `radius` standing at `(x, z)` overlaps one of `surface`'s blockers. */
+function capsuleOverlaps(surface: PlacementSurface, x: number, z: number, radius: number): boolean {
+  const boxes = surface.obstacles;
+  for (let i = 0; i < boxes.length; i += 1) {
+    const box = boxes[i]!;
+    if (
+      x > box.minX - radius &&
+      x < box.maxX + radius &&
+      z > box.minZ - radius &&
+      z < box.maxZ + radius
+    ) {
+      return true;
+    }
+  }
+  return false;
 }
 
 /** The scratch placement record and position the drain writes into (§4: no hot-path allocation). */
@@ -293,6 +310,19 @@ function drainStuckReleases(sim: Sim): void {
     if (record === undefined || !record.stuckReleasePending) continue;
     placeSpawn(stuckPlacementScratch, surface, playerX, playerZ, world.rng.STREAM_SIM);
     if (!stuckPlacementScratch.ok) continue;
+    // The ring test checks the point; a release must also clear the capsule, or the enemy
+    // would start inside a blocker and walk through it (`06` §4.5, `R-18.3`). A rejected
+    // release stays pending and draws again next tick.
+    if (
+      capsuleOverlaps(
+        surface,
+        stuckPlacementScratch.pos.x,
+        stuckPlacementScratch.pos.z,
+        record.capsuleRadiusM,
+      )
+    ) {
+      continue;
+    }
     stuckPosition.x = stuckPlacementScratch.pos.x;
     stuckPosition.z = stuckPlacementScratch.pos.z;
     transform.place(idx(record.handle), stuckPosition, 0);
