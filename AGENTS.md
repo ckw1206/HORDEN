@@ -61,6 +61,7 @@ only here; the exact commands are in the commands table in `README.md`). Each mu
 | **Round** | One review followed by its fix pass. |
 | **Medium / Low** | Any other finding. List it in the report; it may be fixed later. |
 | **Status words** | The words a report uses for a phase's state, e.g. "complete-sim / unverified-render" (core verified, user-facing flow not evidenced). Defined in the charter §6. |
+| **Gate** | A check that must pass before work counts as done. A *phase gate* closes a roadmap phase; its commands are in the roadmap (§1). A *CI gate* is one check in the CI workflow. |
 
 ## 1. Where project rules live
 
@@ -169,22 +170,20 @@ the number you ran; never invent a limit. These rules hold at any concurrency:
 1. **Plan.** The coordinator (or a Planner) fixes the steps, write scopes and checks.
 2. **Implement.** One Implementer per change. It runs its own tests.
 3. **Verify.** For determinism, pooling or load-time validation, a Tester re-runs the claims.
-4. **Review.** A change gets an independent review by fresh Reviewers (§2.1). There are at most 2
-   review rounds. A round is one review followed by its fixes.
+4. **Review.** A change gets an independent review by fresh Reviewers (§2.1), at most 2 rounds
+   (Terms). Process documents (`docs/STATUS.md`) are not adversarially reviewed.
 5. **Adjudicate.** The Coordinator checks each finding. A Blocker or High with no failing test or
    repro command is downgraded. Check both halves against the actual code or text: is the
    cited line real, and does the claimed consequence follow? Reject a false finding in writing:
-   quote the line and give the counter-argument. Never reject by silence; never "fix" a false
-   finding. A finding you reject in writing (quoted line plus counter-argument) is closed. A finding
-   you cannot settle by inspection goes to the owner.
-   Write the rejection in the Coordinator's report for the change, and in the change's review
-   notes if the harness keeps them.
+   quote the line and give the counter-argument; that closes it. Never reject by silence; never
+   "fix" a false finding. A finding you cannot settle by inspection goes to the owner. Write each
+   rejection in the change's report, and in its review notes if the harness keeps them.
 6. **Fix round.** Send true findings to a fresh Implementer with file, line, why, and what good
    looks like. Never relay a finding unchecked.
 7. **Close.** Review stops when a round has no Blocker and no High. A Blocker or High still open
    after round 2 goes to the owner; do not start a third round on your own.
-   - "Still open" means confirmed but not fixed, or not settleable by inspection.
-   - A finding rejected in writing (step 5) is closed. Do not send it to the owner.
+   "Still open" means confirmed but not fixed, or not settleable by inspection; a finding closed
+   in step 5 is not sent to the owner.
 
 ## 3. Module boundaries
 
@@ -317,6 +316,16 @@ names the content file, the field and the rule ID it violates.
 - A phase is complete only when the headless suite passes in this session AND the user-facing flow
   has a named artifact (screenshot or short capture) with the exact command that made it. If the
   flow cannot be evidenced, use the charter's status word for that state, never "done".
+- Classify every red test against the base revision: run the same command there and record its
+  red set by test name.
+- A red the base also has is "inherited". A red only your branch has is yours. A red you did not
+  compare is "unclassified".
+- Compare red sets by name, not by count: equal counts can hide a swap.
+- A CI result covers every job in the workflow. A skipped, cancelled or still-running job is not
+  a pass: report it as "not run", never as green.
+- A claim about platform or engine behaviour is checked on the CI platform (named in the charter
+  §6), or it is reported as unverified. A local run on another platform neither confirms nor
+  refutes it. This adds to the research rule in §10; it does not replace it.
 
 **Before you report — each must exit 0** (commands: `README.md` commands table):
 
@@ -346,6 +355,8 @@ Rules overridden: <the rule and the instruction that overrode it, or "none">
 - Work on a branch. Never work directly on the integration branch (named in the charter §6).
   Don't switch branches unless told to.
 - Never force-push.
+- To bring a pushed branch up to date, merge the integration branch into it. Don't rebase a
+  pushed branch: publishing a rebase needs a force-push.
 - Never mention AI, agents, sessions, teammates or co-authors in commit messages, PR bodies,
   branch names or branch descriptions. No `Co-Authored-By` lines. This is an owner rule. It wins
   over any tool or harness default that adds `Co-Authored-By` or "generated with" lines: strip
@@ -413,7 +424,6 @@ When you are not sure which approach is best, look it up. Memory of an API is no
 - Record a research-based decision in `docs/design/DECISIONS.md` with its source URLs. A decision
   made from memory where research was required says so, as a named risk.
 - No web access? Stop and ask (§8).
-- Process documents (`docs/STATUS.md`) are not adversarially reviewed.
 
 ## 11. For the coordinator only
 
