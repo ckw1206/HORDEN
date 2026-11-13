@@ -47,6 +47,7 @@ import {
   SAVE_LOCAL_KEY,
   SAVE_QUARANTINE_MAX,
   SAVE_STORE_NAMES,
+  type IDBPDatabase,
   type IDBPTransaction,
   type SaveStoreName,
 } from "./idb";
@@ -224,6 +225,110 @@ function assertStoreList(storeNames: readonly SaveStoreName[]): readonly SaveSto
 }
 
 /* ------------------------------------------------------------------ *
+ * the one cached connection                                            *
+ * ------------------------------------------------------------------ */
+
+/**
+ * The save layer's single cached connection (charter §6.2 puts the IndexedDB
+ * lifecycle in this layer; `12-save.md` §3.2 is one database; R-18.8). Opened
+ * on the layer's first operation, reused by every operation after it, and
+ * dropped by the first of: `closeSaveDb()` (teardown), the `versionchange`
+ * step-down wired in `idb.ts`, a forced `close` event, or a factory swap.
+ * Every drop reopens on the next operation — transparently, lazily, and
+ * through the current factory — so no operation ever needs the handle's age.
+ * What is per-operation stays per-operation: transactions (§8.3's atomic
+ * units), never connections.
+ */
+let cachedDb: Promise<IDBPDatabase> | null = null;
+
+/**
+ * The `indexedDB` global the cached connection was opened through. The cache
+ * belongs to that origin: if the global has since moved (a new `IDBFactory`
+ * installed), the handle reads bytes the current origin does not hold and
+ * must be replaced. `IDBDatabase.factory` answers the same question per the
+ * spec, but this suite's IndexedDB implementation (fake-indexeddb) does not
+ * expose it, so the rule is enforced from the open side, where both
+ * environments agree.
+ */
+let cachedFactory: IDBFactory | null = null;
+
+/** The connection for the CURRENT `indexedDB`, opening it if none is cached. */
+async function cachedOpenDb(): Promise<IDBPDatabase> {
+  const current = cachedDb;
+  if (current !== null) {
+    let db: IDBPDatabase;
+    try {
+      db = await current;
+    } catch {
+      // A failed open left no handle; the next attempt starts fresh.
+      if (cachedDb === current) {
+        cachedDb = null;
+        cachedFactory = null;
+      }
+      return cachedOpenDb();
+    }
+    if (cachedFactory === globalThis.indexedDB) return db;
+    // `indexedDB` was replaced — the cached handle belongs to another origin.
+    // It closes and the open below runs through the current factory.
+    db.close();
+    if (cachedDb === current) {
+      cachedDb = null;
+      cachedFactory = null;
+    }
+  }
+  cachedFactory = globalThis.indexedDB;
+  const opening = openSaveDb();
+  cachedDb = opening;
+  try {
+    const db = await opening;
+    // Two retirements during use, each forgetting the cache in the same
+    // event dispatch. `versionchange`: another connection asked for an
+    // upgrade or a delete — `idb.ts` steps this handle down with `close()`,
+    // and an explicit close fires no further event, so the cache cannot wait
+    // for one and must drop the handle here. `close`: a forced termination
+    // (a browser kill) retires the handle under us. Either way the next
+    // operation reopens instead of touching a dead handle; closes
+    // originating in this layer (`closeSaveDb`, the factory check) clear the
+    // cache themselves.
+    db.addEventListener("versionchange", () => {
+      if (cachedDb === opening) {
+        cachedDb = null;
+        cachedFactory = null;
+      }
+    });
+    db.addEventListener("close", () => {
+      if (cachedDb === opening) {
+        cachedDb = null;
+        cachedFactory = null;
+      }
+    });
+    return db;
+  } catch (error) {
+    if (cachedDb === opening) {
+      cachedDb = null;
+      cachedFactory = null;
+    }
+    throw error;
+  }
+}
+
+/**
+ * Close the layer's cached connection (teardown — charter §6.2; the app
+ * reaches it through `SaveService.dispose`). Later operations open a fresh
+ * connection on demand; a double close or a close before the first open is a
+ * no-op. No write holds a handle of its own — every path runs through
+ * `cachedOpenDb` — so closing here strands nothing in flight.
+ */
+export async function closeSaveDb(): Promise<void> {
+  const opening = cachedDb;
+  cachedDb = null;
+  cachedFactory = null;
+  if (opening === null) return;
+  const db = await opening.catch(() => null);
+  db?.close();
+}
+
+/* ------------------------------------------------------------------ *
  * the multi-store transaction primitive                                *
  * ------------------------------------------------------------------ */
 
@@ -265,26 +370,22 @@ export async function runTx<Mode extends SaveTxMode, R>(
   if (mode !== "readonly" && mode !== "readwrite") {
     throw new SaveStorageError("invalid-mode", `"${String(mode)}" is not readonly|readwrite`);
   }
-  const db = await openSaveDb();
+  const db = await cachedOpenDb();
+  const tx = db.transaction(names as string[], mode);
   try {
-    const tx = db.transaction(names as string[], mode);
+    const result = await fn(tx);
+    await tx.done; // commit — §8.3 step 4 (12-save.md §8.1.2)
+    return result;
+  } catch (error) {
     try {
-      const result = await fn(tx);
-      await tx.done; // commit — §8.3 step 4 (12-save.md §8.1.2)
-      return result;
-    } catch (error) {
-      try {
-        tx.abort();
-      } catch {
-        // Already committed or already aborted — nothing left to roll back.
-      }
-      // idb's tx.done rejects with the AbortError; the caller already holds
-      // the real cause, so swallow the derivative rejection.
-      tx.done.catch(() => undefined);
-      throw error;
+      tx.abort();
+    } catch {
+      // Already committed or already aborted — nothing left to roll back.
     }
-  } finally {
-    db.close(); // per-call connections: the long-lived handle is T4's (R-18.8, 12-save.md §8.1.2)
+    // idb's tx.done rejects with the AbortError; the caller already holds
+    // the real cause, so swallow the derivative rejection.
+    tx.done.catch(() => undefined);
+    throw error;
   }
 }
 
