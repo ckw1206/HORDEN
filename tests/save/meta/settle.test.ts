@@ -1,11 +1,12 @@
 /**
- * `settle.ts` — the D1/D3/D4 fold + `lastSettledRunId` + the lane-D event
+ * `settle.ts` — the D1/D3/D4/D5 fold + `lastSettledRunId` + the lane-D event
  * value, and the §11.1 anti-double-commit guard. Every assertion cites the
  * doc line it holds the change to; both directions are asserted wherever the
  * behaviour is a guard (duplicate must no-op AND near-duplicate must commit).
  */
 
 import { describe, expect, it } from "vitest";
+import { MAP_DEF } from "@/content/maps/verdant_wilds";
 import { LANE_D_EVENTS } from "@/core/events";
 import { applySettle, LANE_D_NO_TICK } from "@/services/save/settle";
 import { clone, deepFreeze, makeProfile, makeResult } from "./fixtures";
@@ -67,10 +68,11 @@ describe("applySettle — the first settle, field by field", () => {
     expect(outcome.doc.statistics.totalEssenceEarned).toBe(160);
   });
 
-  it("D4 stagesCompleted derives from D5, which settle leaves untouched (12 — gap escalated)", () => {
-    // RunResult carries no StageId, so no D5 entry can be created here; the
-    // §5.4 load invariant repairs the counter from the set, "never the
-    // reverse" — the derived spelling is the one this doc satisfies.
+  it("D4 stagesCompleted stays derived from the D5 set this payload leaves empty (12 §5.4)", () => {
+    // A Survival `victory` is not a Classic one: `R-1.11`'s victory clause (a)
+    // is a Classic-mode rule, so this payload writes no D5 entry — and the
+    // §5.4 load invariant repairs the counter FROM the set, "never the
+    // reverse", which is the derivation spelling this fold keeps.
     expect(outcome.doc.progress).toEqual(before.progress);
     expect(outcome.doc.statistics.stagesCompleted).toBe(0);
   });
@@ -104,6 +106,57 @@ describe("applySettle — the first settle, field by field", () => {
 
   it("purity: the input profile is byte-for-byte unchanged (payload deep-frozen — no throw)", () => {
     expect(profile).toEqual(before);
+  });
+});
+
+describe("applySettle — D5 at a Classic victory (12 §2.5; R-1.11(a))", () => {
+  it("a Classic victory writes exactly one completed entry; the counter follows the set", () => {
+    const profile = makeProfile({ balance: 100 });
+    const before = clone(profile);
+
+    const outcome = applySettle(
+      profile,
+      makeResult({ runSeed: 6001, mode: "classic", outcome: "victory" }),
+    );
+    const stages = outcome.doc.progress.stages;
+    const entry = stages[MAP_DEF.id];
+
+    expect(outcome.doc.lastSettledRunId).toBe(6001); // the fold ran
+    expect(Object.keys(stages)).toEqual([MAP_DEF.id]); // exactly one entry
+    expect(entry).toEqual({ completed: true });
+    // §2.5 keeps `firstCompletedAt` optional and §6.3 gives this pure fold no
+    // clock: the key is absent from the record, not present-and-undefined.
+    expect(entry !== undefined && "firstCompletedAt" in entry).toBe(false);
+    // §5.4 / §2.4: the counter is derived FROM the settled set.
+    expect(outcome.doc.statistics.stagesCompleted).toBe(1);
+    // Purity: the input keeps its empty D5.
+    expect(profile).toEqual(before);
+  });
+
+  it("a second Classic victory keeps the completed entry's first values (12 §2.5)", () => {
+    const first = { completed: true, firstCompletedAt: 1_700_000_000_000 };
+    const profile = makeProfile({ stages: { [MAP_DEF.id]: first } });
+
+    const outcome = applySettle(
+      profile,
+      makeResult({ runSeed: 6002, mode: "classic", outcome: "victory" }),
+    );
+
+    expect(outcome.doc.lastSettledRunId).toBe(6002); // the fold ran again
+    expect(outcome.doc.progress.stages).toEqual({ [MAP_DEF.id]: first });
+    expect(outcome.doc.statistics.stagesCompleted).toBe(1);
+  });
+
+  it("a Classic death or abandoned settle writes no D5 entry (clause (a) is the only writer)", () => {
+    for (const outcomeWord of ["failure", "abandoned"] as const) {
+      const outcome = applySettle(
+        makeProfile(),
+        makeResult({ runSeed: 6003, mode: "classic", outcome: outcomeWord }),
+      );
+      expect(outcome.doc.lastSettledRunId).toBe(6003); // the fold ran
+      expect(outcome.doc.progress.stages).toEqual({});
+      expect(outcome.doc.statistics.stagesCompleted).toBe(0);
+    }
   });
 });
 
@@ -198,6 +251,21 @@ describe("applySettle — no aliasing between input and output", () => {
     const outcome = applySettle(profile, makeResult({ runSeed: 4242 }));
     outcome.doc.metaUpgrades.levels.vitality = 99;
     outcome.doc.progress.stages.some_stage = { completed: true };
+    expect(profile).toEqual(before);
+  });
+
+  it("a Classic victory keeps the entry it completed out of the input (the settled map is a copy)", () => {
+    const prior = { completed: true, firstCompletedAt: 1_600_000_000_000 };
+    const profile = makeProfile({ stages: { [MAP_DEF.id]: prior } });
+    const before = clone(profile);
+
+    const outcome = applySettle(
+      profile,
+      makeResult({ runSeed: 6004, mode: "classic", outcome: "victory" }),
+    );
+    const entry = outcome.doc.progress.stages[MAP_DEF.id];
+    if (entry !== undefined) entry.completed = false;
+
     expect(profile).toEqual(before);
   });
 });

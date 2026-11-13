@@ -77,11 +77,12 @@ export type { MetaUpgradeId };
 
 /**
  * Stage content id (§2.5: "`StageId` is a content id string (for MVP, the
- * single campaign stage, e.g. `"classic_verdant_wilds"`, from
- * `content/maps`)", `12-save.md`). Deliberately a plain `string` — the
- * ids are content data, and the save stores references to them; ids are
- * "stable *within a shipped build*" and a rename is covered by the §6.6
- * content-migration table (§3.3.4, `12-save.md`, `297`).
+ * single campaign stage … from `content/maps`)", `12-save.md`). Deliberately a
+ * plain `string` — the ids are content data and the save stores references to
+ * them, never copies: the MVP's one value is the map record's own `id`
+ * (`MAP_DEF`, `@/content/maps/verdant_wilds`), which is where that content's
+ * values are defined. Ids are "stable *within a shipped build*" and a rename
+ * is covered by the §6.6 content-migration table (§3.3.4, `12-save.md`).
  */
 export type StageId = string;
 

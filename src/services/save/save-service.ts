@@ -963,8 +963,11 @@ export class SaveService implements SaveBoundary {
    * Aborted write ⇒ no emission (the captured emitters are discarded) and
    * the rolled-back `lastSettledRunId` makes a re-delivered settle of the
    * same run re-apply — "banked exactly once, or zero times — never twice"
-   * (§11.3). The D8 half of §8.1's T1 row is E-12.1-blocked and
-   * excluded (module header).
+   * (§11.3). The `characters[charId]` half of §8.1's T1 row is not this
+   * method's: it is the second, separate transaction of the same settle
+   * (§6.9; §8.1 "these are two transactions and not one"), issued through
+   * {@link settleCharacterRank} with the creature id the caller started the
+   * run with. The tier inside that record stays as read (module header).
    */
   async settleRun(result: RunResult): Promise<SettleResult> {
     // Read-modify-write WITHOUT an interleaved await: the cache is read

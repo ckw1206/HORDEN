@@ -8,7 +8,7 @@
  *
  * **The boundary (the save service's half, deliberately absent here).** This module is
  * the doc transform only. The seven-step commit splits: steps 2–5 (read the
- * payload, fold D1/D3/D4) live here; step 6 (the single transaction — the
+ * payload, fold D1/D3/D4/D5) live here; step 6 (the single transaction — the
  * same-transaction write of `lastSettledRunId` with the balance/unlocks/stats
  * it settles, `12-save.md`, §11.2) and step 7 (emission AFTER
  * commit, outside the tick buffer, `05`/, `12` §3.5 step 7) are the
@@ -46,36 +46,39 @@
  * | `runTimeS`                | D4 `totalPlaytimeS +=`                 | 05 §11.2 |
  * | `survivalSeconds`         | D4 `bestSurvivalTimeS = max`           | 05 §11.2 |
  * | `score`                   | D4 `bestRunScore = max`                | 05 §11.2 |
- * | `outcome`                 | (stagesCompleted — via D5 derivation)  | see the D5 gap below; 05 §11.2 |
+ * | `mode` + `outcome`        | D5 `progress.stages` — a Classic victory completes the MVP's stage | `12-save.md` §2.5; `R-1.11`'s victory clause (a) |
+ * | the settled D5 set        | D4 `stagesCompleted` (derived)       | `12-save.md` §2.5/§5.4; 05 §11.2 |
  *
  * Fields with NO durable mapping, by the same tables: `damageDealt`/
  * `damageTaken`/`killsByTier` are run-scoped `RunStats`, discarded with the
  * run (05 §11.1, §11.3; `12-save.md`); `essenceBySource`
  * is read at step 2 (`05`) for the ledger and per `12-save.md` only
- * `lastSettledRunId` is kept of the payload; `mode`/`playerLevel`/
+ * `lastSettledRunId` is kept of the payload; `playerLevel`/
  * `contentVersion` feed no §11.2 row (R-15.1 `01-core-rules.md` names the
- * nine persisted counters and nothing else).
+ * nine persisted counters and nothing else). `mode` feeds the D5 clause only:
+ * `R-1.11`'s victory clause (a) is a Classic-mode rule, so a survival-mode
+ * victory completes nothing.
  *
- * **Two recorded gaps (escalated, NOT invented around).**
- * - D5 `progress.stages`: `12-save.md` wants the single MVP stage set
- *   `completed: true` on the first Classic victory, and §2.8 counts D5
- *   among what "the settle transaction" folds — but no `RunResult` field names
- *   a stage (05 §6; `run-result.ts` carries none), the §2.5
- *   example id `classic_verdant_wilds` matches nothing shipped (the
- *   one MapDef id is `map_verdant_wilds`, `src/content/maps/verdant_wilds/
- *   map.ts`), and no `StageId` declaration site exists. Under the
- *   non-invention rule, D5 is carried untouched and `stagesCompleted` is
- *   derived from it (`stats.ts`; `12-save.md` repairs the counter from the
- *   set, "never the reverse"). The 05 §11.2 `+= 1 iff victory` row
- *   therefore collides with the §5.4 load invariant until the owner names the
- *   stage id (or adds one to `RunResult`) — an open question for the owner.
- * - D8 `characters[charId]`: the settle cannot name WHICH creature ran —
- *   `RunResult` carries no creature id (05 §6; 05 Deferred Q-5.O:
- *   "the settle path cannot yet name which creature a run used, and D8's key
- *   needs it"; 05 Deferred Q-5.O). No `CharacterDoc` transform exists in these
- *   four modules and none is attempted; consistent with `12-save.md` —
- *   "in the MVP's normal flow, T5 fires zero times" — and the D8 half of T1
- *   stays blocked on the missing creature id. The save service must not synthesize a key here.
+ * **The two domains and how each is reached.**
+ * - D5 `progress.stages` is written here, by the victory clause below:
+ *   `R-1.11`'s victory clause (a) makes a Classic victory a stage completion,
+ *   and §2.5 gives the MVP exactly one entry. The id is the shipped map
+ *   record's own `id` (`MAP_DEF`, `@/content/maps/verdant_wilds`) — a content
+ *   data record is where that content's values are defined, so the save layer
+ *   references it rather than carrying a second copy of the string.
+ *   `firstCompletedAt` stays ABSENT: §2.5 makes it optional, and this pure
+ *   transform has no honest source for a timestamp — the envelope's
+ *   `updatedAt` is stamped by the service after it returns
+ *   (§4.1/§8.3, §6.3's purity rule), and reading a clock here is forbidden
+ *   (R-16.3). The entry records the fact of completion and nothing else.
+ * - D8 `characters[charId]` is not this transform's output: `applySettle` is
+ *   the profile-document half of T1, and its two arguments are all it reads.
+ *   The character id comes from the run configuration — whoever starts a run
+ *   knows the creature it started with (`RunStarted.creatureId`,
+ *   `core/events`) — and reaches the store through
+ *   `SaveService.settleCharacterRank`, which takes the id as its own argument
+ *   (`save-service.ts`; §8.1.1's T5 arm, §6.9's two transactions). No creature
+ *   id needs to ride inside `RunResult` (05 §6, 05 Deferred Q-5.O).
  *
  * **Lane-D tick, stated plainly.** The design says a lane-D event "carries no
  * `tick`" (`05`, `02` §8.1.1 "there is no tick to correlate it
@@ -89,10 +92,19 @@
  */
 
 import type { GameEvent } from "@/core/events";
+import { MAP_DEF } from "@/content/maps/verdant_wilds";
 import type { RunResult } from "@/sim";
 import { mergeUnlocks } from "./unlocks";
 import { foldStatistics } from "./stats";
-import type { ProfileDoc } from "./types";
+import type { ProfileDoc, ProgressDoc, StageId } from "./types";
+
+/**
+ * The MVP's single campaign stage (§2.5) — the shipped map record's own id,
+ * read from the record so the save holds a reference to the id content owns
+ * rather than a second definition of it (§1). Declared here because this
+ * module is the only place that writes D5.
+ */
+const MVP_STAGE_ID: StageId = MAP_DEF.id;
 
 /**
  * The "no valid tick" sentinel for the structurally-required envelope field —
@@ -110,6 +122,25 @@ export interface SettleOutcome {
 }
 
 /**
+ * The D5 half of the settle: `stages` carried forward, plus the completion
+ * entry when the payload is a Classic victory (`R-1.11`'s victory clause (a),
+ * §2.5). An entry that already reads `completed: true` is carried with the
+ * values it holds — §2.5 records the FIRST completion, so a later victory
+ * writes nothing new. The input is never mutated and no entry object is shared
+ * into the result (the purity rule the module header states).
+ */
+function stagesAfterSettlement(
+  stages: ProgressDoc["stages"],
+  result: RunResult,
+): ProgressDoc["stages"] {
+  const settled: ProgressDoc["stages"] = { ...stages };
+  if (result.mode !== "classic" || result.outcome !== "victory") return settled;
+  const prior = settled[MVP_STAGE_ID];
+  settled[MVP_STAGE_ID] = prior?.completed === true ? { ...prior } : { completed: true };
+  return settled;
+}
+
+/**
  * Apply the settle of a frozen `RunResult` to a `ProfileDoc`, purely.
  *
  * Duplicate (`result.runSeed === profile.lastSettledRunId` — §11.1):
@@ -121,16 +152,16 @@ export interface SettleOutcome {
  *
  * First settle: D1 balance += `essenceEarned` (05 §8.2, R-15.4), D3 =
  * `mergeUnlocks` of `unlocksEarned` (sorted/unique/starter in
- * `unlocks.ts`), D4 = `foldStatistics` reading the post-merge D3 and the
- * as-is D5 (§11.2; derivations cited in `stats.ts`),
- * `lastSettledRunId` = `runSeed` (writing it in the SAME
- * transaction as the fields it settles is the service's step 6), and the
- * `RunResultCommitted` value is built from the settled numbers
- * (`core/events`). Unwritten domains (`metaUpgrades` — D2 moves
- * only via purchase, `12-save.md`; `progress` — the D5 gap in the module
- * header; `achievements` — reserved empty, §2.7) are carried as fresh
- * shallow copies so no mutable object is ever aliased between input and
- * output; the input is never mutated (purity asserted by
+ * `unlocks.ts`), D5 = `stagesAfterSettlement` (the Classic-victory completion,
+ * §2.5/§2.8), D4 = `foldStatistics` reading the post-settle D3 and
+ * D5 (§11.2; derivations cited in `stats.ts`), `lastSettledRunId` = `runSeed`
+ * (writing it in the SAME transaction as the fields it settles is the
+ * service's step 6), and the `RunResultCommitted` value is built from the
+ * settled numbers (`core/events`). Unwritten domains (`metaUpgrades` — D2
+ * moves only via purchase, `12-save.md`; `achievements` — reserved empty,
+ * §2.7) are carried as fresh shallow copies, as is `progress` for every
+ * payload that is not a Classic victory, so no mutable object is ever aliased
+ * between input and output; the input is never mutated (purity asserted by
  * `tests/save/meta/settle.test.ts`).
  */
 export function applySettle(profile: ProfileDoc, result: RunResult): SettleOutcome {
@@ -147,22 +178,21 @@ export function applySettle(profile: ProfileDoc, result: RunResult): SettleOutco
   // Step 4 (05): D3 merge (dedupe + sort + starter, 12-save.md).
   const ownedCreatureIds = mergeUnlocks(profile.unlocks.ownedCreatureIds, result.unlocksEarned);
 
+  // Step 4b (12-save.md §2.5/§2.8): the D5 set the settle hands on. Built
+  // BEFORE the fold so `stagesCompleted` derives from the settled set — §5.4
+  // repairs the counter FROM the set, never the reverse.
+  const stages = stagesAfterSettlement(profile.progress.stages, result);
+
   // Step 5 (05 → §11.2): the nine-counter fold; the two derived counters
   // read the post-settle D3/D5 (citations in stats.ts).
-  const statistics = foldStatistics(
-    profile.statistics,
-    result,
-    ownedCreatureIds,
-    profile.progress.stages,
-  );
+  const statistics = foldStatistics(profile.statistics, result, ownedCreatureIds, stages);
 
   const doc: ProfileDoc = {
     currency: { essenceBalance: newBalance },
     metaUpgrades: { levels: { ...profile.metaUpgrades.levels } },
     unlocks: { ownedCreatureIds },
     statistics,
-    // D5 untouched — StageId gap; see the module header (escalated).
-    progress: { stages: { ...profile.progress.stages } },
+    progress: { stages },
     achievements: { ...profile.achievements },
     lastSettledRunId: result.runSeed,
   };
