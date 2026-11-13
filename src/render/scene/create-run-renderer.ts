@@ -64,7 +64,7 @@ import {
   RENDER_DISTANCE_M,
   RESOLUTION_SCALE,
 } from "./scene-config";
-import type { CreateRunRenderer, RunRenderer } from "./run-renderer";
+import type { CreateRunRenderer, HitFlashInfo, RunRenderer } from "./run-renderer";
 import { createSky } from "./sky";
 import { MAX_SNAPSHOT_ROWS, createSnapshotBridge } from "./snapshot-bridge";
 import { createGradientMap, createOutlineMaterial, createToonMaterial, tokenColor } from "./toon";
@@ -334,8 +334,18 @@ function assemble(
       if (!disposed) rig.reset();
     },
 
-    flashHit(handle: number): void {
-      if (!disposed) animator.flash(handle);
+    flashHit(handle: number, info: HitFlashInfo): void {
+      if (disposed) return;
+      // The tier of the cue: the player taking a hit ranks above a critical the player
+      // dealt, which ranks above a plain hit (`09` §7.1, §7.3). The brightness of each tier
+      // is render/models' own table; `amount` is not read by the flash.
+      if (info.self) {
+        animator.flash(handle, "self");
+      } else if (info.wasCrit) {
+        animator.flash(handle, "crit");
+      } else {
+        animator.flash(handle);
+      }
     },
 
     draw(

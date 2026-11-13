@@ -16,8 +16,9 @@
  * player/boss midpoint, the distance and pitch to the two-shot's, and the yaw toward the boss,
  * over `BOSS_INTRO_FRAME_S` (`setBossFocus`).
  *
- * Not built, because each needs an input this module does not have: shake (`R-4.5`, needs the
- * event stream) and the lock-on yaw bias (`R-4.4`).
+ * Not built here: the lock-on yaw bias (`R-4.4`). Screen shake (`R-4.5`) is `render/shake`'s
+ * own controller, applied to the pose this rig returns rather than composed inside it, so a
+ * shake can never fight the push-in floor or the framing lerp (`09` §5.6).
  */
 
 import { CAMERA_CONFIG, TWO_PI } from "./scene-config";

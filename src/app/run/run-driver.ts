@@ -37,7 +37,7 @@ import { CAMERA_CONFIG, type CreateRunRenderer, type RunRenderer } from "@/rende
 import { playerHandleOf } from "@/sim/player";
 import type { EntityHandle } from "@/core/ids";
 import { createRunTally, type RunUiStore } from "@/ui";
-import { createHitFlashSink, type HitFlashSink } from "./hit-flash-sink";
+import { createHitFlashSink, type HitFlashRecord, type HitFlashSink } from "./hit-flash-sink";
 import { copyProjection } from "./projection-copy";
 import { createRunSim, loadRunContent, P1_RUN_SETUP } from "./create-run-sim";
 import { createRunUiBridge, type BridgeHost } from "./run-ui-bridge";
@@ -107,8 +107,12 @@ interface ActiveRun {
   readonly projection: UiProjection;
   /** The frame callback, bound to this run once and handed to `requestFrame` every frame. */
   readonly onFrame: (nowMs: number) => void;
-  /** Flashes one handle on this run's renderer; bound once so a frame allocates no closure. */
-  readonly flashTarget: (handle: number) => void;
+  /**
+   * Flashes one handle on this run's renderer and says whether the flash landed on the
+   * player; bound once, and it fills one reused info record, so draining hits allocates
+   * nothing (AGENTS.md §4).
+   */
+  readonly flashTarget: (handle: number, info: HitFlashRecord) => void;
   frameToken: number | null;
   lastFrameMs: number | null;
   disposed: boolean;
@@ -254,6 +258,7 @@ export function createRunDriver(
       renderer.dispose();
       throw error;
     }
+    const flashInfo = { amount: 0, wasCrit: false, self: false };
     const loop = createSimLoop({
       step: (dtTicks, latched) => stepSimulation(sim, dtTicks, latched),
       session: {
@@ -272,7 +277,15 @@ export function createRunDriver(
       loop,
       projection: createUiProjection(),
       onFrame: (nowMs) => frame(run, nowMs),
-      flashTarget: (handle) => renderer.flashHit?.(handle),
+      // One record per run, filled per hit: the drain runs on the render path and may not
+      // allocate (AGENTS.md §4). `self` is app-side knowledge — the run holds the player's
+      // handle, the renderer does not (`09` §7.3).
+      flashTarget: (handle, info) => {
+        flashInfo.amount = info.amount;
+        flashInfo.wasCrit = info.wasCrit;
+        flashInfo.self = handle === playerHandle;
+        renderer.flashHit?.(handle, flashInfo);
+      },
       frameToken: null,
       lastFrameMs: null,
       disposed: false,

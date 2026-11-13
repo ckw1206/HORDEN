@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildDamageLabFrame, HIT_FLASH_S, watchDamageFeedback } from "@/render/harness";
+import { PRES_HIT_FLASH_S } from "@/render/models";
 import { buildLabSim, driveHit } from "@/app/dev";
 import { publishRenderSnapshot } from "@/sim";
 import { idx, allocHandle } from "@/core/ecs";
@@ -37,5 +38,13 @@ describe("render/harness damage lab integration — 15 §11.3", () => {
     expect(frame.numbers[0]!.amount).toBeGreaterThan(0);
     const flashed = frame.quads.find((q) => q.index === idx(allocHandle(10, 0)))!;
     expect(flashed.flash).toBeGreaterThan(0);
+  });
+
+  it("flashes for the shipped window, from one declaration site — 09 §7.3", () => {
+    // The lab tunes the same window the shipped models use, so a lab hit is the hit a
+    // player sees. A second declaration of the window lets the lab show a feel the
+    // game does not have.
+    expect(HIT_FLASH_S).toBe(PRES_HIT_FLASH_S);
+    expect(HIT_FLASH_S).toBeGreaterThan(0);
   });
 });

@@ -346,6 +346,14 @@ describe("createRunRenderer — LOD (13 §7.5)", () => {
   });
 });
 
+/**
+ * The hit info the flash cue reads (`09` §7.1). One object per tier, declared here so the
+ * frame path under the allocation guard allocates none of its own.
+ */
+const NORMAL_HIT = { amount: 1, wasCrit: false, self: false };
+const CRIT_HIT = { amount: 1, wasCrit: true, self: false };
+const SELF_HIT = { amount: 1, wasCrit: false, self: true };
+
 describe("createRunRenderer — frame path (09 §4.4, §10.10)", () => {
   it("allocates next to nothing per frame, and the instance buffers keep their identity", () => {
     const renderer = mount();
@@ -363,7 +371,7 @@ describe("createRunRenderer — frame path (09 §4.4, §10.10)", () => {
     const frame = (): void => {
       n += 1;
       renderer.draw(frames[n % 2]!, 1 / 60, null);
-      renderer.flashHit?.(7);
+      renderer.flashHit?.(7, NORMAL_HIT);
     };
     // A frame draws about 650 rows; one allocation per row would be some 20 KB per frame (revert:
     // add an array literal to the bridge's emit). What remains is the boxing of doubles in the
@@ -388,11 +396,43 @@ describe("createRunRenderer — frame path (09 §4.4, §10.10)", () => {
         m.count === 1 && (m.material as Material).side !== BackSide && m.instanceColor !== null,
     )!;
     expect(basic.instanceColor!.getX(0)).toBe(1);
-    renderer.flashHit?.(handle);
+    renderer.flashHit?.(handle, NORMAL_HIT);
     renderer.draw(base, 1 / 60, null);
     expect(basic.instanceColor!.getX(0)).toBeGreaterThan(1.5);
     for (let i = 0; i < 20; i += 1) renderer.draw(base, 1 / 60, null);
     expect(basic.instanceColor!.getX(0)).toBe(1);
+    renderer.dispose();
+  });
+
+  it("cues a flash from the hit's tier, and every tier reads alike today (09 §7.1)", () => {
+    const renderer = mount();
+    const base = makeSnapshot(rows(1, [MESH_KIND.ENEMY_BASIC], 1), { tick: 1, alpha: 0 });
+    const handle = base.entityHandles[0]!;
+    renderer.draw(base, 1 / 60, null);
+    const basic = (seen.scene!.children[1]!.children as InstancedMesh[]).find(
+      (m) =>
+        m.count === 1 && (m.material as Material).side !== BackSide && m.instanceColor !== null,
+    )!;
+
+    // The same frame after each flash, so the three readings differ only by the tier.
+    const peakAfter = (info: typeof NORMAL_HIT): number => {
+      renderer.flashHit?.(handle, info);
+      renderer.draw(base, 1 / 60, null);
+      return basic.instanceColor!.getX(0);
+    };
+    const normal = peakAfter(NORMAL_HIT);
+    expect(normal).toBeGreaterThan(1.5);
+    for (let i = 0; i < 20; i += 1) renderer.draw(base, 1 / 60, null);
+    expect(basic.instanceColor!.getX(0)).toBe(1);
+    const crit = peakAfter(CRIT_HIT);
+    for (let i = 0; i < 20; i += 1) renderer.draw(base, 1 / 60, null);
+    expect(basic.instanceColor!.getX(0)).toBe(1);
+    const self = peakAfter(SELF_HIT);
+
+    // No rulebook magnitude separates the tiers yet, so the tier a hit is cued for cannot
+    // change its brightness: the seam carries the tier, the brightness stays uniform.
+    expect(crit).toBeCloseTo(normal, 6);
+    expect(self).toBeCloseTo(normal, 6);
     renderer.dispose();
   });
 });
