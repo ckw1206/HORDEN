@@ -822,6 +822,8 @@ interface RunStats {              // run-scoped; folds into PersistentStats at s
 
 > `stagesCompleted` is **derived**: `12` §2.5 defines it as the count of D5 (`progress.stages`) completed entries and `12` §5.4 recomputes it from D5 at load. What remains `05`'s rule is *when a stage entry is recorded* — `R-1.11`'s victory clause (a); the independent `+= 1` count is not `05`'s to state.
 
+> *A not-tallied payload contributes nothing:* when `RunResult` reports `totalKills` or `bossesDefeated` with the code's not-tallied sentinel (`KILLS_NOT_TALLIED`, `run-result.ts:321`), the settle fold skips that field — the durable counter keeps its current value — exactly as the score fold already treats an absent tally (`run-result.ts`'s not-tallied precedent, :342). The sentinel never accumulates into, and never resets, a durable counter.
+
 Run-scoped counters (`RunStats`) are incremented **during** the run from sim events:
 
 | Run counter | Source event | Notes |

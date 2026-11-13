@@ -27,18 +27,15 @@
  * fold runs once per settle, from the caller's single write trigger; the
  * module itself holds no state and cannot run anywhere else.
  *
- * **Not-tallied payloads (recorded gap).** This tree's `RunResult` can carry
- * the `KILLS_NOT_TALLIED` sentinel in `totalKills`/`bossesDefeated`
- * (`src/sim/progression/run-result.ts`, set at/) when a caller
- * omits the tally. 05 §11.2 predates the sentinel and folds the
- * field as if always tallied; the D4 grammar is int ≥ 0 (`12-save.md`),
- * so a naive `+= -1` would drive a durable counter downward. The tree already
- * rules this shape for derived arithmetic — an absent tally contributes
- * NOTHING and the result is a lower bound (`run-result.ts`, and
- * its `Math.max(0, bossesDefeated)` clamp) — and this fold mirrors exactly
- * that precedent: a negative contribution adds zero. This is the in-tree
- * skip-not-zero policy, not an invented default; reported to the lead as a
- * doc-vs-tree gap (05 §11.2 says nothing about sentinels).
+ * **Not-tallied payloads (05 §11.2).** This tree's `RunResult` can carry the
+ * `KILLS_NOT_TALLIED` sentinel in `totalKills`/`bossesDefeated`
+ * (`src/sim/progression/run-result.ts`) when a caller omits the tally.
+ * 05 §11.2's rule: the sentinel contributes NOTHING — the settle fold skips
+ * that field and the durable counter keeps its value — exactly as the score
+ * fold treats an absent tally (`run-result.ts`'s not-tallied precedent, and
+ * its `Math.max(0, bossesDefeated)` clamp). The D4 grammar keeps every
+ * counter int ≥ 0 (`12-save.md`), so `counterContribution` is the skip in
+ * code: a negative contribution adds zero.
  *
  * **The two derived counters.** `creaturesUnlocked` and `stagesCompleted` are
  * NOT accumulated independently — see the per-field notes: 05 §11.4
