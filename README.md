@@ -46,9 +46,12 @@ Package manager: pnpm 10.33.0 (if `pnpm` is not on PATH, use `npx -y pnpm@10.33.
 | Format check | `pnpm run format` |
 | Import-graph check only | `pnpm run depcruise` |
 
-CI (`.github/workflows/ci.yml`, on push to and pull requests against `dev`): job `check` runs typecheck,
-lint, headless tests, the determinism gate and the build; job `browser` then runs the Playwright
-suite and the feel-harness test. Node version: `.nvmrc`.
+CI (`.github/workflows/ci.yml`, on push to and pull requests against `dev`): job `static` runs
+typecheck, lint and the build; job `unit` runs the headless tests as 3 Vitest shards; job
+`determinism` runs the determinism gate; job `browser` (needs `static`) runs the Playwright suite as
+3 runners (the P2 gate, the other production-build gates, the dev-server specs plus the
+feel-harness test), each with one worker. A red `unit` or `determinism` does not skip `browser`; a
+red `static` does. Every job and shard is its own verdict. Node version: `.nvmrc`.
 
 Before reporting, a session runs typecheck, lint, headless tests and the determinism gate
 (`AGENTS.md` §6). Do not add a row for a command that was never run. Dev-only surfaces in the

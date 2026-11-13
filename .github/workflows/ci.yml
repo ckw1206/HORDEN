@@ -13,19 +13,22 @@ concurrency:
 permissions:
   contents: read
 
+# Layout. Four independent branches, so wall time is the slowest branch, not the sum:
+#
+#   static       typecheck + lint + build              (~2 min)  --> browser (x3 shards)
+#   unit         `vitest run --shard=i/3`              (x3 shards)
+#   determinism  `pnpm run test:determinism`
+#
+# `browser` needs only `static`: a type error, a lint failure or a failed build makes the
+# browser suite unable to describe anything real, so it is skipped then. A red `unit` shard or
+# a red `determinism` does NOT skip it -- the bundle still builds and the suite is independent
+# evidence. Every job is its own verdict, and every matrix runs with `fail-fast: false`, so one
+# red shard never cancels or hides another: the workflow is green only when every job and every
+# shard is green.
 jobs:
-  check:
+  static:
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    # `browser` needs to know whether its run would still carry information: a red gate in
-    # this job that also makes the built bundle meaningless (a type error, a lint failure, a
-    # build failure) makes the browser suite unable to describe anything real, so running it
-    # would only repeat this job's verdict at ~8 minutes a time. A red `test` or
-    # `test:determinism` does NOT invalidate it -- the bundle is still built and the browser
-    # suite still exercises the app end to end, which is independent evidence. See the
-    # `browser` job's `if:` for how `blocking_failures` is used.
-    outputs:
-      blocking_failures: ${{ steps.report.outputs.blocking_failures }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -34,51 +37,32 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # Every gate carries `continue-on-error`, and the reporting step that follows reads each
+      # one's own outcome. A plain `run:` sequence stops at the first failure and marks the
+      # rest `skipped`, so one red gate would hide the verdicts of the others. The report step
+      # exits non-zero unless all of them succeeded.
       - id: typecheck
         continue-on-error: true
         run: pnpm run typecheck
       - id: lint
         continue-on-error: true
         run: pnpm run lint
-      # Every gate carries `continue-on-error`, and the reporting step that follows reads
-      # each one's own outcome. A plain `run:` sequence stops at the first failure and marks
-      # the rest `skipped`: that is how `test` failing hid the verdicts of `test:determinism`
-      # and `build`, leaving a run that described one gate of five. `continue-on-error` keeps
-      # every gate executing; the report step exits non-zero unless all of them succeeded, so
-      # the job is green only when each gate passed. `14-testing.md` §3-§5 and §7 are all
-      # blocking gates: each must be observed, not inferred from a sibling's early exit.
-      - id: test
-        continue-on-error: true
-        run: pnpm run test
-      - id: determinism
-        continue-on-error: true
-        run: pnpm run test:determinism
       - id: build
         continue-on-error: true
         run: pnpm run build
       - name: Report gate results
-        id: report
         if: always()
         run: |
-          # `continue-on-error` keeps every gate's step verdict out of the job result, and
-          # GitHub renders each of those steps with a green check even when the gate failed.
-          # A reader scanning the checks list would see passes where a gate failed, so the
-          # real verdict is published three ways: a `::error::` annotation on the summary line,
-          # a `$GITHUB_STEP_SUMMARY` table, and this step's non-zero exit code.
-          #
-          # `blocking_failures` additionally names the gates whose failure makes the `browser`
-          # job's run meaningless (typecheck/lint/build: no bundle worth loading). A failure of
-          # `test` or `test:determinism` is deliberately excluded -- the bundle still builds and
-          # the browser suite is still independent evidence.
+          # `continue-on-error` keeps a gate's verdict out of the job result, and GitHub
+          # renders each such step with a green check even when the gate failed. The real
+          # verdict is published three ways: a `::error::` annotation, a
+          # `$GITHUB_STEP_SUMMARY` table, and this step's non-zero exit code.
           status=0
-          blocking=""
           rows=""
-          for gate in typecheck lint test determinism build; do
+          for gate in typecheck lint build; do
             case "$gate" in
               typecheck) outcome='${{ steps.typecheck.outcome }}' ;;
               lint) outcome='${{ steps.lint.outcome }}' ;;
-              test) outcome='${{ steps.test.outcome }}' ;;
-              determinism) outcome='${{ steps.determinism.outcome }}' ;;
               build) outcome='${{ steps.build.outcome }}' ;;
             esac
             if [ "$outcome" = "success" ]; then
@@ -86,24 +70,8 @@ jobs:
             else
               rows="$rows| $gate | **$outcome** |"$'\n'
               status=1
-              # typecheck/lint/build failing means there is no bundle worth loading, so the
-              # `browser` job's run would describe nothing real. `test`/`test:determinism`
-              # failures leave the bundle intact and do not block it.
-              case "$gate" in
-                typecheck | lint | build) blocking="$blocking$gate " ;;
-              esac
-              esac
             fi
           done
-          # A non-empty sentinel, never an empty string: GitHub drops an output whose value
-          # is empty, and an unset output would compare equal to `''` in the `browser` job's
-          # `if:`. That would make "this job reported no blocking failure" indistinguishable
-          # from "this job never reported at all" (skipped or cancelled `check`), letting the
-          # browser suite run against a tree no gate had inspected. `none` is written whenever
-          # no gate blocks the browser run, so the comparison is always against a real value.
-          blocking="${blocking% }"
-          if [ -z "$blocking" ]; then blocking="none"; fi
-          echo "blocking_failures=$blocking" >> "$GITHUB_OUTPUT"
           if [ "$status" -ne 0 ]; then
             echo "::error::CI gate failure: at least one gate did not pass (see the table below and the step logs). The per-step checkmarks above are not the verdict; this job's result is."
           fi
@@ -119,31 +87,61 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           exit $status
 
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # Same files and config as `pnpm run test`, split by Vitest's file-level shard.
+      - run: pnpm exec vitest run --shard=${{ matrix.shard }}/3
+
+  determinism:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run test:determinism
+
   browser:
-    needs: check
+    needs: static
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    # Deliberately not `needs: check` alone: that skipped this job entirely whenever any gate
-    # in `check` was red, so the suite that independently corroborates a gameplay regression
-    # never ran at all. `check` reports which of its failures actually invalidate a browser
-    # run (`blocking_failures`: typecheck/lint/build -- no bundle worth loading). So:
-    #   - `check` green                -> run (normal case).
-    #   - `check` red, only test/      -> run: the bundle builds and this is independent
-    #     determinism red                 evidence, which is precisely when it is wanted.
-    #   - `check` red on typecheck/    -> skip: the bundle cannot describe anything real and
-    #     lint/build                      a run would only repeat `check` at ~8 minutes.
-    #   - `check` skipped/cancelled,   -> skip: no gate produced a verdict, so a browser run
-    #     or no output                    would describe a tree nothing had inspected.
-    # `none` is the sentinel the report step writes when nothing blocks this job. Comparing
-    # against it (not against `''`) is what makes "no blocking failure" distinguishable from
-    # "no report at all": an unset output also compares equal to `''`.
-    if: >-
-      ${{
-        !cancelled() &&
-        needs.check.outputs.blocking_failures != '' &&
-        (needs.check.result == 'success' ||
-         needs.check.outputs.blocking_failures == 'none')
-      }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # Each runner keeps `workers: 1` (playwright.config.ts): the render-counter and
+        # perf specs must not share a CPU. Playwright's own `--shard` cuts the file list into
+        # contiguous chunks balanced by test count, which cannot isolate the one 7 min
+        # file (p2-gate), so the split is by project and title instead:
+        #   p2         the P2 gate alone (the longest file)
+        #   production the other production-build gates (new `p*-` specs land here)
+        #   dev        every dev-server spec, then the feel-harness test
+        # The three argument sets partition the whole suite: p2 + production + dev is
+        # every test `playwright test --list` reports.
+        include:
+          - name: p2
+            args: --project=production --grep "@P2\b"
+          - name: production
+            args: --project=production --grep-invert "@P2\b"
+          - name: dev
+            args: --project=chromium
+            feel: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -153,12 +151,13 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm run test:browser
-      - run: pnpm run test:feel
+      - run: pnpm exec playwright test ${{ matrix.args }}
+      - if: ${{ !cancelled() && matrix.feel }}
+        run: pnpm run test:feel
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-failure
+          name: playwright-failure-${{ matrix.name }}
           path: |
             playwright-report/
             test-results/

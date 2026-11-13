@@ -95,12 +95,10 @@ export type SaveLabRunKey = (typeof SAVE_LAB_RUN_KEYS)[number];
  * settled yet", so a zero seed could false-positive the guard) and distinct.
  *
  * Seed `a` is `0x5ab1000a` and `b` is `0x5ab10006`. Measured at {@link SAVE_LAB_TICKS}: `a`
- * kills five enemies and scores 123, `b` kills four and scores 113, and both last the same
- * 7.35 s, so `R-1.13`'s time term is equal and it is the kills' tier score that puts `a`
- * strictly ahead of `b` in both kills and score — the separation the rank-fold control needs
- * so that `b` folds into `a`'s rank unchanged. The drive stops at 440 ticks because `a`
- * levels up at about tick 460 and a level-up freezes run time (`R-1.15`): driven longer,
- * the two runs would last different times. Pinned in `save-lab-run.test.ts`.
+ * kills six enemies and scores 133, `b` kills four and scores 113, and both last the same
+ * run time. The rank-fold control needs `a` strictly ahead of `b` in both kills and score,
+ * so that `b` folds into `a`'s rank unchanged; neighbouring seeds tie at five kills (and
+ * 123), which would make that control vacuous. Pinned in `save-lab-run.test.ts`.
  */
 export const SAVE_LAB_FIXTURES: Readonly<Record<SaveLabRunKey, DevFixture>> = Object.freeze({
   a: Object.freeze({
