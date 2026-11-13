@@ -78,10 +78,11 @@ const RUN_SEED = 0xc1a5_51c0;
  * a single charge tick before then. A `DRIVE_TICKS` of 2000 was tried first and
  * measured `maxCharge=0` *with the player already standing 2.29 m from the
  * anchor*: the tape was correct and the window was too short. The quiet
- * handoff lands far later: measured, the region's last daemon dies on tick
- * **16,228** with the player 46.8 m from the anchor, and the tape's walk-in
- * plus the 90-tick charge (`R-1.9`) release the portal on tick **16,976**. The
- * budget is set past that release, with margin.
+ * handoff lands far later: measured, the region's last daemon falls on tick
+ * **16,227**, the tape takes the frame on tick **16,228** with the player
+ * 46.8 m from the anchor, and the walk-in plus the 90-tick charge (`R-1.9`)
+ * release the portal on tick **16,976**. The budget is set past that release,
+ * with margin.
  */
 const DRIVE_TICKS = 20_000;
 
