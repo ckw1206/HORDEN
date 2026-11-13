@@ -222,4 +222,4 @@ export type {
   UiScale,
 } from "./hub-port";
 export type { MetaStatKey, MetaStats, MetaUpgradeId, UnlockId } from "./meta";
-export { DEFAULT_CAMERA_PITCH_RAD } from "./camera";
+export { CAM_PITCH_MAX_RAD, CAM_PITCH_MIN_RAD, DEFAULT_CAMERA_PITCH_RAD } from "./camera";

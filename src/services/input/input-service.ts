@@ -9,13 +9,11 @@
  */
 
 import type { SessionPhase } from "@/core/content-enums";
-import { DEFAULT_CAMERA_PITCH_RAD } from "@/core/contracts";
+import { CAM_PITCH_MAX_RAD, CAM_PITCH_MIN_RAD, DEFAULT_CAMERA_PITCH_RAD } from "@/core/contracts";
 import type { InputFrame } from "@/core/input";
 import { clamp } from "@/core/math";
 import {
   BUTTON_MASK,
-  CAM_PITCH_MAX_RAD,
-  CAM_PITCH_MIN_RAD,
   CAM_SENSITIVITY_DEFAULT,
   CAM_SENSITIVITY_MAX,
   CAM_SENSITIVITY_MIN,

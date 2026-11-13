@@ -1585,8 +1585,8 @@ Each in-scope rule ID → the section of this document that implements it → th
 | R-5.3 | interval vs cooldown triggers | §2.2, §4.3 | `sim/abilities/behaviors/*` (per factory) |
 | R-5.4 | no global cooldown | §5.2 | `sim/abilities/ability-system.ts` |
 | R-5.5 | fire ordering | §4.3 (contract r2) | `sim/abilities/ability-system.ts` |
-| R-5.6 | targeting strategies | §2.3 | `sim/abilities/targeting.ts` (+ `03-combat.md` owns the strategies) |
-| R-5.7 | range / LoS | §2.3 | `sim/abilities/targeting.ts` |
+| R-5.6 | targeting strategies | §2.3 | `sim/combat/targeting.ts` (+ `03-combat.md` owns the strategies) |
+| R-5.7 | range / LoS | §2.3 | `sim/combat/targeting.ts` |
 | R-5.8 | projectile motion | §2.5, §4.1 | `sim/abilities/behaviors/projectile.ts` |
 | R-5.9 | projectile speed / lifetime | §2.5 | `sim/abilities/behaviors/projectile.ts` |
 | R-5.10 | spread / count | §2.7, §4.1 | `sim/abilities/behaviors/projectile.ts` |

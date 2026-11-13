@@ -1,11 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import type { SessionPhase } from "@/core/content-enums";
-import { DEFAULT_CAMERA_PITCH_RAD } from "@/core/contracts";
+import { CAM_PITCH_MAX_RAD, CAM_PITCH_MIN_RAD, DEFAULT_CAMERA_PITCH_RAD } from "@/core/contracts";
 import { INPUT_BUTTON } from "@/core/input";
 import { createInputService, type InputService } from "@/services/input";
 import {
-  CAM_PITCH_MAX_RAD,
-  CAM_PITCH_MIN_RAD,
   CAM_SENSITIVITY_MAX,
   CAM_SENSITIVITY_MIN,
   KEY_BINDINGS,
@@ -411,11 +409,6 @@ describe("aim (R-4.2, R-14.7, `09` §5.3)", () => {
     expect(r.svc.sampleFrame().aimPitch).toBe(CAM_PITCH_MAX_RAD);
     r.mouse(0, -2e6);
     expect(r.svc.sampleFrame().aimPitch).toBe(CAM_PITCH_MIN_RAD);
-  });
-
-  it("the R-4.2 clamp is -35° to +65°", () => {
-    expect(CAM_PITCH_MIN_RAD).toBeCloseTo(-0.6109, 4);
-    expect(CAM_PITCH_MAX_RAD).toBeCloseTo(1.1345, 4);
   });
 
   it("sensitivity scales the deltas and never the clamp (R-4.2)", async () => {

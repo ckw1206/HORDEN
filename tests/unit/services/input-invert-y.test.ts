@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_CAMERA_PITCH_RAD } from "@/core/contracts";
+import { CAM_PITCH_MAX_RAD, CAM_PITCH_MIN_RAD, DEFAULT_CAMERA_PITCH_RAD } from "@/core/contracts";
 import { createInputService } from "@/services/input";
-import { CAM_PITCH_MAX_RAD, CAM_PITCH_MIN_RAD } from "@/services/input/constants";
 
 // Rules protected: `08` §11.1/§11.3 (Invert Y, live), R-4.2 (the pitch clamp still binds when
 // inverted; yaw is not inverted).
