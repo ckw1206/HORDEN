@@ -330,7 +330,7 @@ describe("settings overlay inside the pause (08 §11.1, §11.4)", () => {
     expect(keys["move"]).toBe("W A S D");
     expect(keys["dash"]).toBe("Left Shift");
     expect(keys["ultimate"]).toBe("R");
-    expect(keys["lock-on"]).toBe("Q");
+    expect(keys).not.toHaveProperty("lock-on"); // lock-on is not listed: `01` Deferred item 16
     expect(html).toContain("controls-esc-fact");
     expect(html.toLowerCase()).not.toContain("interact");
     expect(plain(renderToString(<ControlsList />))).not.toMatch(/<(input|button|select)/);

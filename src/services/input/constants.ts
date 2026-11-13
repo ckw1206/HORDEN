@@ -26,7 +26,9 @@ export const BUTTON_MASK =
 /**
  * The gameplay key map, `KeyboardEvent.code` → bit (`08` §10.2). The arrow keys are
  * not gameplay keys (the table binds them to level-up focus, owned by the UI), and
- * `INTERACT` is bound to no key (`08` §10.2: no MVP action consumes it).
+ * `INTERACT` and `LOCK_ON` are bound to no key (`08` §10.2: no MVP action consumes
+ * them; lock-on deferred, `01` Deferred item 16). An unbound bit stays in
+ * `BUTTON_MASK`: the mask is the bit contract (`02` §3.5), not the key map.
  */
 export const KEY_BINDINGS: ReadonlyMap<string, number> = new Map<string, number>([
   ["KeyW", MOVE_BIT.FORWARD],
@@ -36,7 +38,6 @@ export const KEY_BINDINGS: ReadonlyMap<string, number> = new Map<string, number>
   ["Space", INPUT_BUTTON.JUMP],
   ["ShiftLeft", INPUT_BUTTON.DASH],
   ["KeyR", INPUT_BUTTON.ULTIMATE],
-  ["KeyQ", INPUT_BUTTON.LOCK_ON],
 ]);
 
 /** R-4.2: the lower pitch clamp, −35°, in radians. */

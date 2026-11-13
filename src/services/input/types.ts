@@ -66,6 +66,13 @@ export interface InputService {
    * automatically.
    */
   requestPointerLock(): Promise<void>;
+  /**
+   * Release the pointer lock while one is held; a no-op while none is held. The
+   * live-`P` pause alias (`08` §10.2, §10.3): the pause arrives on the
+   * `pointerlockchange` edge below — this method never calls
+   * {@link InputServiceDeps.onPauseRequest} and sets no button bit (`02` §3.5).
+   */
+  releasePointerLock(): void;
   /** Remove every listener and release the pointer lock. The service is unusable afterwards. */
   dispose(): void;
 }

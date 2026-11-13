@@ -1,7 +1,8 @@
 /**
  * `ui/settings/controls-data` — the read-only Controls list (`08` §11.1, §10.2), the last
  * part of the Controls section. The key map is fixed at these defaults and is not rebindable
- * (`08` §10.4). `INTERACT` is not listed: no MVP action consumes it (`08` §10.2, §2.4). The
+ * (`08` §10.4). `INTERACT` is not listed: no MVP action consumes it (`08` §10.2, §2.4), and
+ * lock-on deferred (`01` Deferred item 16) is not listed either. The
  * start-screen rows of §10.2 belong to the start screen and are not repeated here. The
  * zh-Hant-TW strings are drafts awaiting the owner's ratification.
  */
@@ -27,7 +28,6 @@ export const CONTROLS_CATALOG = defineCatalog(
     jump: "Jump",
     dash: "Dash",
     ultimate: "Ultimate",
-    lockOn: "Lock-on / cycle target",
     pause: "Pause / resume",
     confirm: "Menu confirm",
     back: "Menu back / cancel",
@@ -50,7 +50,6 @@ export const CONTROLS_CATALOG = defineCatalog(
     jump: "跳躍",
     dash: "衝刺",
     ultimate: "終極技",
-    lockOn: "鎖定／切換目標",
     pause: "暫停／繼續",
     confirm: "選單確認",
     back: "選單返回／取消",
@@ -83,7 +82,6 @@ const BINDINGS: readonly (readonly [
   ["jump", "jump", "keysSpace"],
   ["dash", "dash", "keysLeftShift"],
   ["ultimate", "ultimate", { literal: "R" }],
-  ["lock-on", "lockOn", { literal: "Q" }],
   ["pause", "pause", "keysPause"],
   ["confirm", "confirm", "keysConfirm"],
   ["back", "back", { literal: "Esc" }],
