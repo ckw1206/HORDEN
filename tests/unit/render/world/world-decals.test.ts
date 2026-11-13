@@ -68,6 +68,7 @@ describe("render/world telegraphs — 09 §8.1, §8.2, R-12.6, R-12.8", () => {
       makeFrame({
         regionIndex: 2,
         portal: { x: 1, y: 0, z: 2, chargeTicks: 0, chargeTicksMax: 90 },
+        portalLive: true,
       }),
     );
     const decal: MeshBasicMaterial[] = [];
@@ -109,7 +110,7 @@ describe("render/world telegraphs — 09 §8.1, §8.2, R-12.6, R-12.8", () => {
 });
 
 describe("render/world portal — R-1.9, R-13.4", () => {
-  it("shows the portal, its activation ring and the charge fill only while a portal exists", () => {
+  it("shows the portal, its activation ring and the charge fill only while the frame flags it live", () => {
     const { world } = makeWorld();
     const groups = world.root.children;
     const portalGroup = groups[groups.length - 1]!;
@@ -119,7 +120,13 @@ describe("render/world portal — R-1.9, R-13.4", () => {
     expect(ring!.visible).toBe(false);
 
     world.update(
-      makeFrame({ portal: { x: 25, y: 0, z: -25, chargeTicks: 45, chargeTicksMax: 90 } }, 10),
+      makeFrame(
+        {
+          portal: { x: 25, y: 0, z: -25, chargeTicks: 45, chargeTicksMax: 90 },
+          portalLive: true,
+        },
+        10,
+      ),
     );
     expect(portalGroup.visible).toBe(true);
     expect([portalGroup.position.x, portalGroup.position.z]).toEqual([25, -25]);
@@ -129,12 +136,27 @@ describe("render/world portal — R-1.9, R-13.4", () => {
     expect(fill!.scale.x).toBeCloseTo(PORTAL_RING_RADIUS_M * 0.5, 6);
 
     world.update(
-      makeFrame({ portal: { x: 25, y: 0, z: -25, chargeTicks: 0, chargeTicksMax: 90 } }, 11),
+      makeFrame(
+        {
+          portal: { x: 25, y: 0, z: -25, chargeTicks: 0, chargeTicksMax: 90 },
+          portalLive: true,
+        },
+        11,
+      ),
     );
     expect(fill!.visible).toBe(false);
     expect(ring!.visible).toBe(true);
 
-    world.update(makeFrame({}, 12));
+    // The publisher keeps carrying the block after the portal is gone; only the flag hides it.
+    world.update(
+      makeFrame(
+        {
+          portal: { x: 25, y: 0, z: -25, chargeTicks: 0, chargeTicksMax: 90 },
+          portalLive: false,
+        },
+        12,
+      ),
+    );
     expect(portalGroup.visible).toBe(false);
     expect(ring!.visible).toBe(false);
     world.dispose();

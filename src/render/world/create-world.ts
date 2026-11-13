@@ -187,7 +187,7 @@ export function createWorld(options: WorldOptions): World {
       );
 
       const portal = frame.portal;
-      if (portal === undefined) {
+      if (frame.portalLive !== true || portal === undefined) {
         portalGroup.visible = false;
         portalDecals.update(0, 0, 0, null);
       } else {

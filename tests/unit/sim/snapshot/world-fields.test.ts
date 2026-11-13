@@ -174,12 +174,15 @@ describe("RenderSnapshot world fields (02 §9.1)", () => {
     const h = run();
     h.step(1);
     const stage = h.sim.world.stage;
-    expect(publishRenderSnapshot(h.sim, 0).portal).toBeUndefined();
+    const idle = publishRenderSnapshot(h.sim, 0);
+    expect(Object.hasOwn(idle, "portal")).toBe(true);
+    expect(idle.portalLive).toBe(false);
 
     stage.portalLive = true;
     stage.portalChargeTicks = 12;
     const anchor = requireRegion(stage.regionId).portalAnchors[0]!;
     const snap = publishRenderSnapshot(h.sim, 0);
+    expect(snap.portalLive).toBe(true);
     expect(snap.portal).toEqual({
       x: anchor.x,
       y: anchor.y,
@@ -189,7 +192,9 @@ describe("RenderSnapshot world fields (02 §9.1)", () => {
     });
 
     stage.portalLive = false;
-    expect(publishRenderSnapshot(h.sim, 0).portal).toBeUndefined();
+    const off = publishRenderSnapshot(h.sim, 0);
+    expect(Object.hasOwn(off, "portal")).toBe(true);
+    expect(off.portalLive).toBe(false);
   });
 
   it("a boss slam zone in its wind-up is a telegraph row; an erupted one is not (R-12.8)", () => {
@@ -259,11 +264,13 @@ describe("RenderSnapshot world fields (02 §9.1)", () => {
     expect(two.map((r) => r[0])).toEqual([0, 1, 50]);
   });
 
-  it("bossIntro is the FSM's clock during INTRO and absent otherwise (R-12.9)", () => {
+  it("bossIntro is the FSM's clock during INTRO and a finished clock outside it (R-12.9)", () => {
     const h = run();
     h.step(1);
     const encounter = bossEncounter(h);
-    expect(publishRenderSnapshot(h.sim, 0).bossIntro).toBeUndefined();
+    const idle = publishRenderSnapshot(h.sim, 0);
+    expect(Object.hasOwn(idle, "bossIntro")).toBe(true);
+    expect(idle.bossIntro).toEqual({ ticksLeft: 0, ticksTotal: 0 });
 
     const whole = introTicksFor(false);
     encounter.fsm.state = "INTRO";
@@ -279,7 +286,28 @@ describe("RenderSnapshot world fields (02 §9.1)", () => {
     });
 
     encounter.fsm.state = "ACTIVE";
-    expect(publishRenderSnapshot(h.sim, 0).bossIntro).toBeUndefined();
+    // The same reused clock stays on the frame; outside INTRO it must read as finished.
+    expect(publishRenderSnapshot(h.sim, 0).bossIntro!.ticksLeft).toBe(0);
+  });
+
+  it("the reused intro clock cannot latch a finished INTRO as live (R-4.6, R-12.9)", () => {
+    const h = run();
+    h.step(1);
+    const encounter = bossEncounter(h);
+    encounter.fsm.state = "INTRO";
+    encounter.fsm.stateTicksLeft = 5;
+    const during = publishRenderSnapshot(h.sim, 0);
+    expect(during.bossIntro!.ticksLeft).toBe(5);
+
+    encounter.fsm.state = "ACTIVE";
+    encounter.fsm.stateTicksLeft = 999;
+    publishRenderSnapshot(h.sim, 0);
+    // Two publishes on either side land on the same reused snapshot, the one whose clock
+    // just read 5: without the explicit finish write it would still read 5 and the camera
+    // would frame the boss for the whole fight.
+    const after = publishRenderSnapshot(h.sim, 0);
+    expect(after.bossIntro).toBe(during.bossIntro);
+    expect(after.bossIntro!.ticksLeft).toBe(0);
   });
 
   it("bossIntro total is the halved length when the intro starts halved (R-4.6)", () => {

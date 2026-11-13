@@ -469,14 +469,15 @@ describe("createRunRenderer — boss framing follows the reduced-motion flag (R-
     framed.setReducedMotion?.(false);
     const framedPose = settlePose(framed, bossIntroSnapshot(), frames);
     // Framing off by the flag: the very same intro-carrying snapshot must leave the camera
-    // exactly where it sits when no intro is published at all.
+    // exactly where it sits when the published intro clock has run out.
     const held = mount();
     held.setReducedMotion?.(true);
     const heldPose = settlePose(held, bossIntroSnapshot(), frames);
     const plain = mount();
     plain.setReducedMotion?.(true);
     const noIntro = bossIntroSnapshot();
-    delete noIntro.bossIntro;
+    // What the publisher sends once the intro is over: the same block, its clock at zero.
+    noIntro.bossIntro = { ticksLeft: 0, ticksTotal: 120 };
     const plainPose = settlePose(plain, noIntro, frames);
     expect(heldPose.x).toBe(plainPose.x);
     expect(heldPose.y).toBe(plainPose.y);

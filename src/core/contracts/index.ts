@@ -88,8 +88,13 @@ export interface RenderSnapshot {
    * region machine (`R-1.12`). The world renderer picks its palette and props from it.
    */
   regionIndex?: number;
-  /** The live portal (`R-1.9`, `R-13.4`); absent until it spawns and after activation or leave. */
+  /**
+   * The portal: its position and its charge (`R-1.9`, `R-13.4`). The publisher carries it on
+   * every frame; the values describe a live portal only while `portalLive` is `true`.
+   */
   portal?: { x: number; y: number; z: number; chargeTicks: number; chargeTicksMax: number };
+  /** Whether a portal is live this frame (`R-1.9`, `R-13.4`). */
+  portalLive?: boolean;
   /**
    * Packed ground telegraphs, five floats per row `[x, z, radius, startTick, endTick]`, rows
    * `[0, telegraphCount)`, at most `POOL_CAPACITIES.zone` rows (`13` §5.5). Progress is read
@@ -98,7 +103,10 @@ export interface RenderSnapshot {
    */
   telegraphs?: Float32Array;
   telegraphCount?: number;
-  /** Present only while the boss intro runs (`R-12.9`); `ticksTotal` is halved by `reduceMotion` (`R-4.6`). */
+  /**
+   * The boss intro's clock (`R-12.9`). The publisher carries it on every frame; the intro runs
+   * while `ticksLeft > 0`. `ticksTotal` is halved by `reduceMotion` (`R-4.6`).
+   */
   bossIntro?: { ticksLeft: number; ticksTotal: number };
 }
 
