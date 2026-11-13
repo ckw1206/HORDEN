@@ -494,3 +494,34 @@ describe("createRunRenderer — boss framing follows the reduced-motion flag (R-
     plain.dispose();
   });
 });
+
+describe("createRunRenderer — resetView re-snaps the rig (`09` §5.2)", () => {
+  it("the draw after resetView lands on the goal pose a fresh rig starts at, not on the eased lag", () => {
+    const at = (x: number): RenderSnapshot =>
+      makeSnapshot([], { tick: 1, alpha: 0, player: { index: 9999, x, z: 0 } });
+    const pose = (): { x: number; y: number; z: number } => {
+      const camera = seen.camera!;
+      return { x: camera.position.x, y: camera.position.y, z: camera.position.z };
+    };
+    // A rig that sat at x = 0, then chased a 20 m teleport for a single frame: the
+    // follow spring has only closed part of the gap.
+    const eased = mount();
+    for (let i = 0; i < 150; i += 1) eased.draw(at(0), 1 / 60, null);
+    eased.draw(at(20), 1 / 60, null);
+    const lagPose = pose();
+    // A fresh rig's first draw starts at the goal; it is the yardstick for a snap.
+    const fresh = mount();
+    fresh.draw(at(20), 1 / 60, null);
+    const snapPose = pose();
+    // The control: the eased rig really is behind, so the comparison tests something.
+    expect(
+      Math.hypot(lagPose.x - snapPose.x, lagPose.y - snapPose.y, lagPose.z - snapPose.z),
+    ).toBeGreaterThan(1);
+    // After the reset, the next frame is bit-exactly the snap: same inputs, same pose.
+    eased.resetView?.();
+    eased.draw(at(20), 1 / 60, null);
+    expect(pose()).toEqual(snapPose);
+    eased.dispose();
+    fresh.dispose();
+  });
+});

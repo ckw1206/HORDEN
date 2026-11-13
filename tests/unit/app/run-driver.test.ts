@@ -16,6 +16,8 @@ import { playerHandleOf } from "@/sim/player";
 import type { InputFrame } from "@/core/input";
 import type { InputService, InputServiceDeps } from "@/services/input";
 import type { RunRenderer } from "@/render/scene";
+import { CAMERA_CONFIG } from "@/render/scene";
+import { MAX_SUB_STEPS } from "@/services/clock";
 import type { Sim } from "@/sim";
 import { createRunUiStore } from "@/ui";
 
@@ -61,7 +63,13 @@ interface FakeInput extends InputService {
 function createHarness(options: { reportRestartFailure?: boolean } = {}) {
   const scheduler = createScheduler();
   const renderers: Array<
-    RunRenderer & { draws: RenderSnapshot[]; disposed: boolean; reducedMotionCalls: boolean[] }
+    RunRenderer & {
+      draws: RenderSnapshot[];
+      disposed: boolean;
+      reducedMotionCalls: boolean[];
+      drawDts: number[];
+      resetViewCalls: number;
+    }
   > = [];
   const inputs: FakeInput[] = [];
   const sims: Sim[] = [];
@@ -83,16 +91,23 @@ function createHarness(options: { reportRestartFailure?: boolean } = {}) {
       }
       const draws: RenderSnapshot[] = [];
       const reducedMotionCalls: boolean[] = [];
+      const drawDts: number[] = [];
       const renderer = {
         canvas: {} as HTMLCanvasElement,
         draws,
         reducedMotionCalls,
+        drawDts,
+        resetViewCalls: 0,
         disposed: false,
-        draw(snapshot: Readonly<RenderSnapshot>) {
+        draw(snapshot: Readonly<RenderSnapshot>, dtSeconds: number) {
           draws.push({ ...snapshot, entities: snapshot.entities.slice() });
+          drawDts.push(dtSeconds);
         },
         setReducedMotion(on: boolean) {
           reducedMotionCalls.push(on);
+        },
+        resetView() {
+          renderer.resetViewCalls += 1;
         },
         resize() {},
         dispose() {
@@ -166,8 +181,14 @@ function createHarness(options: { reportRestartFailure?: boolean } = {}) {
       scheduler.flush(clock);
     }
   };
+  /** One rendered frame whose wall-clock delta is `seconds`, not a frame's worth. */
+  const jump = (seconds: number): void => {
+    clock += seconds * 1000;
+    scheduler.flush(clock);
+  };
   return {
     driver,
+    jump,
     store,
     scheduler,
     renderers,
@@ -282,6 +303,49 @@ describe("RunDriver — reduced motion (R-4.6)", () => {
     expect(b.world.progression.playerZ).toBe(a.world.progression.playerZ);
     control.driver.dispose();
     flipped.driver.dispose();
+  });
+});
+
+describe("RunDriver — the draw delta ceiling (`09` §5.2)", () => {
+  it("hands the renderer at most `CAMERA_CONFIG.maxDrawDtS` and re-snaps the rig when it bounds", () => {
+    const h = createHarness();
+    h.driver.start();
+    h.run(1);
+    h.jump(60);
+    const renderer = h.renderers[0]!;
+    // The drawn frame sees the ceiling, not the wall-clock gap…
+    expect(renderer.drawDts.at(-1)).toBe(CAMERA_CONFIG.maxDrawDtS);
+    // …and the rig is told to forget its smoothed state, so the next frame snaps
+    // instead of easing across the gap the stall left.
+    expect(renderer.resetViewCalls).toBe(1);
+    // The sim advanced exactly one frame's worth of catch-up (`MAX_SUB_STEPS` ticks,
+    // the excess discarded) — the ceiling never starved the loop. Which delta the
+    // loop received is not observable headlessly from here: with `MAX_SUB_STEPS` of
+    // catch-up at 60 Hz, a 60 s gap and a 0.25 s gap both land on exactly five ticks.
+    expect(h.sims[0]!.world.tick).toBe(MAX_SUB_STEPS);
+    h.driver.dispose();
+  });
+
+  it("passes a short hiccup through whole and leaves the rig easing (control)", () => {
+    const h = createHarness();
+    h.driver.start();
+    h.run(1);
+    h.jump(0.1);
+    const renderer = h.renderers[0]!;
+    expect(renderer.drawDts.at(-1)).toBeCloseTo(0.1, 10);
+    expect(renderer.resetViewCalls).toBe(0);
+    h.driver.dispose();
+  });
+
+  it("re-snaps the rig when the tab returns from hidden (`09` §5.2)", () => {
+    const h = createHarness();
+    h.driver.start();
+    h.run(1);
+    h.driver.onVisibilityChange(true);
+    expect(h.renderers[0]!.resetViewCalls).toBe(0);
+    h.driver.onVisibilityChange(false);
+    expect(h.renderers[0]!.resetViewCalls).toBe(1);
+    h.driver.dispose();
   });
 });
 

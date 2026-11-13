@@ -203,6 +203,8 @@ The rig is built once by React (§2.2) and then updated imperatively by the rend
 
 The pivot tracks `playerPos + (0, CAM_HEIGHT_M, 0)` with **exponential smoothing** in exactly the rulebook's form (R-4.1): `p += (target − p) × (1 − exp(−dt / CAM_POS_SMOOTH_S))`, where `dt` is the real frame delta **in seconds** and `CAM_POS_SMOOTH_S` is the rulebook constant. Yaw/pitch smoothing uses `CAM_ROT_SMOOTH_S` (R-4.1, R-4.4). The pivot target is the **interpolated** player position (§4.2), so the camera is smooth even though the sim steps at 60 Hz. Note this is a *render* spring driven by real elapsed time — it is a presentation feel, not sim state, and is explicitly outside the sim's determinism domain (a camera difference between two runs is not a defect because the camera feeds nothing into the sim except the aim yaw that goes through the input frame, R-4.7).
 
+**The render-side frame ceiling.** `renderer.draw` is handed at most `CAMERA_CONFIG.maxDrawDtS` = 0.25 s (**new, this document**; a presentation tunable with no rulebook ID — the sim's own frame-delta clamp and discard policy stay owned by `services/clock` under R-14.2, and this ceiling must not reuse that constant). A stall longer than the ceiling must not move the follow springs or the framing blend a whole step; when it bounds, and when the tab returns from hidden, the driver calls `renderer.resetView()` (`run-renderer.ts`), which drops the rig's smoothed state so the next frame snaps to its goal instead of easing across the gap. Plain pause/resume resets nothing (§4.2's accumulator rule already covers it, R-14.9).
+
 ### 5.3 Pitch/yaw clamps and the mouse input path
 
 - **Pitch clamp:** elevation is clamped to `[CAM_PITCH_MIN_RAD, CAM_PITCH_MAX_RAD]` (R-4.2). Yaw is unclamped.

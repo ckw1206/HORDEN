@@ -29,6 +29,13 @@ export const CAMERA_CONFIG = {
   posSmoothS: 0.1,
   /** `R-4.1` `CAM_ROT_SMOOTH_S`, seconds: the yaw and pitch spring's time constant. */
   rotSmoothS: 0.06,
+  /**
+   * The largest frame delta, seconds, the presentation may see (`09` §5.2; no rulebook
+   * ID). A stall longer than this must not move the follow spring or the framing blend
+   * a whole step; the sim's own delta clamp is owned by `services/clock` (`R-14.2`)
+   * and is separate from this render-side ceiling.
+   */
+  maxDrawDtS: 0.25,
   /** `R-4.1` `CAM_FOV_DEG`, degrees: the vertical field of view. */
   fovDeg: 60,
   /** `R-4.2` `CAM_PITCH_MIN_RAD`: the lower pitch clamp, −35°. */
