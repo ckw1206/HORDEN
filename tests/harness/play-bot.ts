@@ -77,7 +77,7 @@ const RETREAT_BOSS_RADIAL = 2.5;
 const RETREAT_BOSS_TANGENT = 1.5;
 
 /** Offer categories, most wanted first. */
-const CATEGORY_RANK: Readonly<Record<string, number>> = Object.freeze({
+export const CATEGORY_RANK: Readonly<Record<string, number>> = Object.freeze({
   AbilityUpgrade: 0,
   NewAbility: 1,
   Passive: 2,

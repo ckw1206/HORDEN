@@ -6,6 +6,7 @@ import { assertNoErrors, collectErrors } from "./m0-canvas.assert";
 import { beginRun } from "./p2-flow";
 import { decodePngStats } from "./png-decode";
 import { calibrateAxes, fleeUntil } from "./p15-bot";
+import { installProbe } from "./p15-probe";
 import { ARENA_HALF_EXTENT_M, ENEMY_INSTANCE_CAPACITY } from "@/render/scene";
 import {
   MIN_MOVERS,
@@ -464,6 +465,13 @@ test.describe("[P1] first playable, production build", () => {
   }) => {
     test.setTimeout(240_000);
     const diagnostics = collectErrors(page);
+    // The in-page steer loop reads the shared probe; the two WebGL wrappers chain, so
+    // `__p1Probe` keeps seeing every upload and the seed pin stays `PINNED_SEED`.
+    await page.addInitScript(installProbe, {
+      seed: PINNED_SEED,
+      matrixFloats: [16, ENEMY_BUFFER_FLOATS],
+      positionFloats: [16, ENEMY_BUFFER_FLOATS],
+    });
     await open(page);
     mkdirSync(ARTIFACTS, { recursive: true });
 
@@ -481,12 +489,13 @@ test.describe("[P1] first playable, production build", () => {
     const axes = await calibrateAxes(page, read);
     await fleeUntil(page, {
       axes,
-      read,
+      probe: { enemies: ENEMY_BUFFER_FLOATS },
       done: async () => (await overlay.count()) > 0,
       budgetMs: 200_000,
       what: "the first offer opening",
       halfExtentM: ARENA_HALF_EXTENT_M,
       skipOverlays: false,
+      watchHp: true,
     });
     await expect(overlay).toBeVisible();
 

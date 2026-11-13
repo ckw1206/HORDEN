@@ -233,35 +233,45 @@ export interface Point {
 }
 
 /**
- * Where the renderer was last told to draw the player (the one-instance buffer) and the demons
- * (every live row of the buffers `enemyFloats` long). Positions are the translation, elements
- * 12 and 14 of a column-major matrix.
+ * Where the renderer was last told to draw the player (the one-instance buffer), the demons
+ * (every live row of the buffers `enemyFloats` long) and — when `orbFloats` names the orb
+ * buffer too — the orbs and heal globes (the orb-class buffer's live rows). Positions are the
+ * translation, elements 12 and 14 of a column-major matrix.
  */
+export function probePositions(args: { floats: number; orbs: number | null }): {
+  player: Point | null;
+  enemies: Point[];
+  orbs?: Point[];
+} {
+  const s = (
+    window as unknown as {
+      __p15Probe: {
+        buffers: Array<{ floats: number; data: Float32Array | null; raf: number }>;
+        raf: number;
+      };
+    }
+  ).__p15Probe;
+  let player: { x: number; z: number } | null = null;
+  const enemies: { x: number; z: number }[] = [];
+  const orbs: { x: number; z: number }[] = [];
+  for (const buffer of s.buffers) {
+    const data = buffer.data;
+    if (data === null || s.raf - buffer.raf > 3) continue;
+    for (let base = 0; base + 16 <= data.length; base += 16) {
+      if (data[base + 15] !== 1) continue;
+      const point = { x: data[base + 12]!, z: data[base + 14]! };
+      if (buffer.floats === 16) player = point;
+      else if (buffer.floats === args.floats) enemies.push(point);
+      else if (args.orbs !== null && buffer.floats === args.orbs) orbs.push(point);
+    }
+  }
+  return args.orbs === null ? { player, enemies } : { player, enemies, orbs };
+}
+
 export async function readPositions(
   page: { evaluate: <R, A>(fn: (a: A) => R, arg: A) => Promise<R> },
   enemyFloats: number,
-): Promise<{ player: Point | null; enemies: Point[] }> {
-  return page.evaluate((floats: number) => {
-    const s = (
-      window as unknown as {
-        __p15Probe: {
-          buffers: Array<{ floats: number; data: Float32Array | null; raf: number }>;
-          raf: number;
-        };
-      }
-    ).__p15Probe;
-    let player: { x: number; z: number } | null = null;
-    const enemies: { x: number; z: number }[] = [];
-    for (const buffer of s.buffers) {
-      const data = buffer.data;
-      if (data === null || s.raf - buffer.raf > 3) continue;
-      for (let base = 0; base + 16 <= data.length; base += 16) {
-        if (data[base + 15] !== 1) continue;
-        const point = { x: data[base + 12]!, z: data[base + 14]! };
-        if (buffer.floats === 16) player = point;
-        else if (buffer.floats === floats) enemies.push(point);
-      }
-    }
-    return { player, enemies };
-  }, enemyFloats);
+  orbFloats?: number,
+): Promise<{ player: Point | null; enemies: Point[]; orbs?: Point[] }> {
+  return page.evaluate(probePositions, { floats: enemyFloats, orbs: orbFloats ?? null });
 }
