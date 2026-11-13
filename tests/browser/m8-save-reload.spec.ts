@@ -112,7 +112,7 @@ import { decodePngStats, type PngStats } from "./png-decode";
  * - `statistics` — **discriminates from BOTH the fixture and the fold**: the seed
  *   already differs from the fresh default at capture via `creaturesUnlocked: 2`
  *   (forced by the derivation above, against `1`), and the convert then moves the
- *   group off it again (`totalRuns` 1, `bestRunScore` the run's `RUN_SCORE`, playtime …), so a
+ *   group off it again (`totalRuns 1`, `bestRunScore 133`, playtime …), so a
  *   dropped-and-re-defaulted D4 is caught by the same deep-equal on both halves.
  * - `progress` — **discriminates** (the two-entry `stages` map ≠ the
  *   fresh `{ stages: {} }` of `defaults.ts`). Both entries are `completed: false`
@@ -667,13 +667,13 @@ const SEED_B = 1521549318; // 0x5ab10006
  * 440 driven ticks plus the one tick `RunTerminationSystem@1500` needs to turn
  * the manual exit into the transition, which `RunTimer@50` has already counted). */
 const RUN_TIME_S = 441 / 60;
-/** Measured `RunResult.score` of run `a`: R-1.13's Survival time term plus the score its five
+/** Measured `RunResult.score` of run `a`: R-1.13's Survival time term plus the score its six
  * kills earn (`src/app/dev/save-lab-run.test.ts` pins both runs' kills and scores). The hashed
  * AI and spawn state moved every seed's kill count, so the seeds were re-picked until run `a`
- * (5 kills, 123) was strictly ahead of run `b` (4 kills, 113); the
+ * (6 kills, 133) was strictly ahead of run `b` (4 kills, 113); the
  * drive is 440 ticks because run `a` levels up at about tick 460, which freezes its run time
  * and would make the two runs last different times. */
-const RUN_SCORE = 123;
+const RUN_SCORE = 133;
 /** Measured `RunResult.score` of run `b` (4 kills; `src/app/dev/save-lab-run.test.ts`). */
 const RUN_SCORE_B = 113;
 /** `R-15.6`: a Survival run's scoreboard Essence is `floor(score / 100)`; the lab runs are Survival. */
@@ -1666,7 +1666,7 @@ test.describe("[M8] save and reload (14 §8's scenario, §15.5's M8 row)", () =>
       expect(
         afterReload.profile?.statistics,
         "statistics: non-default at capture via the seeded creaturesUnlocked (2 vs the " +
-          "fresh 1) AND moved off it again by the convert (totalRuns 1, bestRunScore RUN_SCORE, " +
+          "fresh 1) AND moved off it again by the convert (totalRuns 1, bestRunScore 133, " +
           "playtime, best survival) — see the header: this group discriminates from BOTH " +
           "the fixture and the fold",
       ).not.toEqual(F1_FRESH_STATISTICS);
