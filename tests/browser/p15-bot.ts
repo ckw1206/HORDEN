@@ -751,10 +751,16 @@ export interface SteerCfg {
   readonly probe: { readonly enemies: number; readonly orbs?: number };
 }
 
-/** The drive is pinned when it has moved the player less than this far, metres, ... */
-const STUCK_MIN_M = 0.4;
+/**
+ * The drive is pinned when the same held keys have moved the player less than this far, metres,
+ * over {@link STUCK_WINDOW_MS}. A tenth of one tick's travel at base speed (`R-3.1` speed over
+ * one `R-1.1` tick): the sim slows against wall time at depth, but a key it lets through for even
+ * one tick of the window moves the player farther than this, while a world solid that pins the
+ * player leaves it in place. A wall-time distance would read a slowed but free player as pinned.
+ */
+const STUCK_MIN_M = 0.01;
 
-/** ... over this long, ms. */
+/** The span, ms of wall time, over which a held direction must fail to move the player. */
 const STUCK_WINDOW_MS = 400;
 
 /** How long the slide along the obstacle lasts, ms. */
@@ -810,7 +816,7 @@ function installSteerLoop(cfg: SteerCfg): void {
   };
   let lastDash = Date.now() - DASH_COOLDOWN_MS;
   let lastJump = Date.now() - JUMP_COOLDOWN_MS;
-  const history: { t: number; x: number; z: number }[] = [];
+  const history: { t: number; x: number; z: number; keys: string }[] = [];
   let slideUntil = 0;
   let slideSign = 1;
   let prevHp: number | null = null;
@@ -887,11 +893,14 @@ function installSteerLoop(cfg: SteerCfg): void {
       if (d < CLOSE_M) closeCount += 1;
     }
     // A world solid (the map's authored blocks and walls) stops the player while the drive keeps
-    // pressing into it, and the pack closes in on a pinned player. When a held direction has
+    // pressing into it, and the pack closes in on a pinned player. When the same held keys have
     // moved the player less than STUCK_MIN_M over STUCK_WINDOW_MS, slide along the obstacle for
     // STUCK_SLIDE_MS: turn the bearing a quarter turn to the side that points away from the
-    // pack's centre (a fixed side when the pack is symmetric).
-    history.push({ t: now, x: player.x, z: player.z });
+    // pack's centre (a fixed side when the pack is symmetric). A change of keys restarts the
+    // window, so a bearing that swings back and forth is not read as pinned.
+    const keys = keysFor(direction, cfg.axes).join(",");
+    if (history.length > 0 && history[history.length - 1]!.keys !== keys) history.length = 0;
+    history.push({ t: now, x: player.x, z: player.z, keys });
     while (history.length > 1 && now - history[0]!.t > STUCK_WINDOW_MS) history.shift();
     if (
       direction !== null &&
