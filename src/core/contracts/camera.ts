@@ -1,6 +1,6 @@
 /**
- * `core/contracts/camera` — the camera value that `services/input` (L3) and `render` (L4)
- * must agree on, so it lives below both (`AGENTS.md` §3): one owner, imported downward.
+ * `core/contracts/camera` — the camera values that `services/input` (L3) and `render` (L4)
+ * must agree on, so they live below both (`AGENTS.md` §3): one owner, imported downward.
  *
  * `09` §5.3 puts the pitch accumulator in `services/input` and has the renderer read
  * `InputFrame.aimPitch`. If the accumulator started at 0 while the renderer assumed another
@@ -15,3 +15,15 @@
  * owner to confirm. It lies inside the clamp.
  */
 export const DEFAULT_CAMERA_PITCH_RAD = (30 * Math.PI) / 180;
+
+/**
+ * `R-4.2` — the lower bound of the pitch clamp, radians. `services/input` clamps its
+ * accumulator to it and `render` clamps the rig to it, so both bind to the one value.
+ */
+export const CAM_PITCH_MIN_RAD = (-35 * Math.PI) / 180;
+
+/**
+ * `R-4.2` — the upper bound of the pitch clamp, radians. `services/input` clamps its
+ * accumulator to it and `render` clamps the rig to it, so both bind to the one value.
+ */
+export const CAM_PITCH_MAX_RAD = (65 * Math.PI) / 180;

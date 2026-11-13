@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_CAMERA_PITCH_RAD } from "@/core/contracts";
+import { CAM_PITCH_MAX_RAD, CAM_PITCH_MIN_RAD, DEFAULT_CAMERA_PITCH_RAD } from "@/core/contracts";
 import {
   CAMERA_CONFIG,
   clampPitch,
@@ -163,6 +163,11 @@ describe("createCameraRig — R-4.1 follow rig", () => {
 
   it("takes its default pitch from the contract the input service also starts from (09 §5.3)", () => {
     expect(CAMERA_CONFIG.defaultPitchRad).toBe(DEFAULT_CAMERA_PITCH_RAD);
+  });
+
+  it("takes its pitch clamp from the contract both consumers bind to (R-4.2)", () => {
+    expect(CAMERA_CONFIG.pitchMinRad).toBe(CAM_PITCH_MIN_RAD);
+    expect(CAMERA_CONFIG.pitchMaxRad).toBe(CAM_PITCH_MAX_RAD);
   });
 });
 

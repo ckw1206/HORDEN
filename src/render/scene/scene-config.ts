@@ -3,7 +3,8 @@
  * plain data with no DOM and no WebGL, so every figure is unit-testable.
  *
  * Rulebook values are not re-declared here when `content/balance` already owns them
- * (`R-11.14`, imported below). The camera table of `01` §4 has no importable
+ * (`R-11.14`, imported below). The `R-4.2` pitch clamp arrives the same way, owned by
+ * `core/contracts`; the rest of the camera table of `01` §4 has no importable
  * declaration site, so it is transcribed once in {@link CAMERA_CONFIG}, each field
  * naming its rule ID. Values that no document fixes are labelled as presentation
  * choices at the field.
@@ -11,7 +12,7 @@
 
 import { MAX_PROJECTILES_ALIVE, POOL_ENEMY_CAPACITY } from "@/content/balance";
 import { ARENA_EXTENT_MAIN_M } from "@/content/hazards";
-import { DEFAULT_CAMERA_PITCH_RAD } from "@/core/contracts";
+import { CAM_PITCH_MAX_RAD, CAM_PITCH_MIN_RAD, DEFAULT_CAMERA_PITCH_RAD } from "@/core/contracts";
 
 /** Degrees to radians. */
 export const DEG_TO_RAD = Math.PI / 180;
@@ -47,10 +48,10 @@ export const CAMERA_CONFIG = {
   lookAheadM: 0.0,
   /** `R-4.1` `CAM_FOV_DEG`, degrees: the vertical field of view. */
   fovDeg: 60,
-  /** `R-4.2` `CAM_PITCH_MIN_RAD`: the lower pitch clamp, −35°. */
-  pitchMinRad: -35 * DEG_TO_RAD,
-  /** `R-4.2` `CAM_PITCH_MAX_RAD`: the upper pitch clamp, +65°. */
-  pitchMaxRad: 65 * DEG_TO_RAD,
+  /** `R-4.2` `CAM_PITCH_MIN_RAD` from `core/contracts`: the lower pitch clamp. */
+  pitchMinRad: CAM_PITCH_MIN_RAD,
+  /** `R-4.2` `CAM_PITCH_MAX_RAD` from `core/contracts`: the upper pitch clamp. */
+  pitchMaxRad: CAM_PITCH_MAX_RAD,
   /** `R-4.3` `CAM_PROBE_RADIUS_M`, metres: the radius of the sweep from the pivot to the eye. */
   probeRadiusM: 0.3,
   /** `R-4.3` `CAM_COLLISION_PAD_M`, metres: the gap left between a hit and the eye. */

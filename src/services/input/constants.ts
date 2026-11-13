@@ -1,5 +1,6 @@
 /**
- * `services/input` — the key map and the camera-look constants (`08` §10.2, R-4.2).
+ * `services/input` — the key map and the camera-look constants (`08` §10.2; R-4.2's
+ * `camSensitivity` setting — the R-4.2 pitch clamp lives in `core/contracts`).
  * Data only; `input-service.ts` reads it. Keys are matched on `KeyboardEvent.code`
  * (physical position), so WASD stays WASD on a non-QWERTY layout.
  */
@@ -40,10 +41,6 @@ export const KEY_BINDINGS: ReadonlyMap<string, number> = new Map<string, number>
   ["KeyR", INPUT_BUTTON.ULTIMATE],
 ]);
 
-/** R-4.2: the lower pitch clamp, −35°, in radians. */
-export const CAM_PITCH_MIN_RAD = (-35 * Math.PI) / 180;
-/** R-4.2: the upper pitch clamp, +65°, in radians. */
-export const CAM_PITCH_MAX_RAD = (65 * Math.PI) / 180;
 /** R-4.2: the `camSensitivity` range, lower bound. */
 export const CAM_SENSITIVITY_MIN = CAM_SENSITIVITY_RANGE.min;
 /** R-4.2: the `camSensitivity` range, upper bound. */
