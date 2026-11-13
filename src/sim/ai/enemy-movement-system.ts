@@ -503,10 +503,12 @@ function applyMovement(
     nudgeZ,
   );
   if (outcome === "release") {
-    // `06` §4.5 step 2: teleport-despawn and re-spawn at a valid ring position
-    // (R-11.15) if one exists, else despawn without reward. Placement is the
-    // spawn director's (`R-11.15`), so this records the request rather than
-    // placing anything itself — the director drains it.
+    // `06` §4.5 step 2: the stuck enemy is repositioned in place to a valid ring
+    // position (R-11.15) — the same entity is moved, so its rows, target state
+    // and the R-11.14 concurrency count carry over. Placement belongs to the
+    // spawn director, so this records the request rather than placing anything
+    // itself; the director's drain fills it, and with no legal placement the
+    // flag stays pending for the next pass (R-18.3 skip-and-keep).
     record.stuckReleasePending = true;
   }
 

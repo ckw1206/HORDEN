@@ -112,7 +112,7 @@ import { decodePngStats, type PngStats } from "./png-decode";
  * - `statistics` — **discriminates from BOTH the fixture and the fold**: the seed
  *   already differs from the fresh default at capture via `creaturesUnlocked: 2`
  *   (forced by the derivation above, against `1`), and the convert then moves the
- *   group off it again (`totalRuns 1`, `bestRunScore 133`, playtime …), so a
+ *   group off it again (`totalRuns` 1, `bestRunScore` the run's `RUN_SCORE`, playtime …), so a
  *   dropped-and-re-defaulted D4 is caught by the same deep-equal on both halves.
  * - `progress` — **discriminates** (the two-entry `stages` map ≠ the
  *   fresh `{ stages: {} }` of `defaults.ts`). Both entries are `completed: false`
@@ -1666,7 +1666,7 @@ test.describe("[M8] save and reload (14 §8's scenario, §15.5's M8 row)", () =>
       expect(
         afterReload.profile?.statistics,
         "statistics: non-default at capture via the seeded creaturesUnlocked (2 vs the " +
-          "fresh 1) AND moved off it again by the convert (totalRuns 1, bestRunScore 133, " +
+          "fresh 1) AND moved off it again by the convert (totalRuns 1, bestRunScore RUN_SCORE, " +
           "playtime, best survival) — see the header: this group discriminates from BOTH " +
           "the fixture and the fold",
       ).not.toEqual(F1_FRESH_STATISTICS);
