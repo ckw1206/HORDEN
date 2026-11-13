@@ -17,7 +17,7 @@
 
 import type { SettingsModel } from "@/core/contracts";
 import { CAM_SENSITIVITY_MAX, CAM_SENSITIVITY_MIN, type InputService } from "@/services/input";
-import { SettingsWriteRefusedError, type LoadOutcome, type SettingsDoc } from "@/services/save";
+import type { LoadOutcome, SettingsDoc } from "@/services/save";
 import { fromSaveDifficulty, toSaveDifficulty } from "./difficulty";
 
 /** `08` §11.2 (C6): the notice for a settings record that was refused or could not be read. */
@@ -107,7 +107,7 @@ export function createSettingsService(deps: SettingsServiceDeps): SettingsServic
   let model: SettingsModel = DEFAULT_MODEL;
   /** The last durable projection handed to the save service (or read from it). */
   let persisted: SettingsDoc = toDoc(DEFAULT_MODEL);
-  /** The promise of the last `saveSettings` call: coalesced calls share one, so one refusal is one notice. */
+  /** The promise of the last `saveSettings` call: coalesced calls share one, so one debounced write is observed once. */
   let lastSave: Promise<void> | null = null;
 
   function apply(next: SettingsModel): void {
@@ -118,10 +118,12 @@ export function createSettingsService(deps: SettingsServiceDeps): SettingsServic
   function watch(pending: Promise<void>): void {
     if (pending === lastSave) return;
     lastSave = pending;
-    pending.catch((error: unknown) => {
-      // Any other failure is the save service's to log (`12` §8.4); only a refusal has player copy.
-      if (error instanceof SettingsWriteRefusedError) onNotice(NOTICE_SETTINGS_RESET);
-    });
+    // A write failure — refused or not — is consumed silently here: the save
+    // service has rolled its cache back and logged its own entry (`12` §8.4),
+    // and C6 is the LOAD-moment notice (`08` §11.2) — a mid-session refusal
+    // has reset nothing, so there is no player copy for it. A caller awaiting
+    // a durable write result gets it through `flushSettings` (`12` §8.2).
+    pending.catch(() => undefined);
   }
 
   apply(model);

@@ -196,7 +196,7 @@ describe("settings service over the real save service", () => {
     expect(await second.load()).toMatchObject({ reducedMotion: true, screenShake: false });
   });
 
-  it("a refused write surfaces C6 once for a coalesced burst (`08` §11.2)", async () => {
+  it("a refused coalesced burst still rejects and writes nothing, and surfaces no mid-session notice (`08` §11.2, `12` §10)", async () => {
     const save = quietService(); // loadSettings never called: refusal "not-loaded"
     const notices: string[] = [];
     const svc = createSettingsService({
@@ -208,7 +208,10 @@ describe("settings service over the real save service", () => {
     svc.write({ camSensitivity: 3 });
     await expect(svc.flush()).rejects.toBeInstanceOf(SettingsWriteRefusedError);
     await drainWriteQueue();
-    expect(notices).toEqual([NOTICE_SETTINGS_RESET]);
+    // C6 is the load moment's notice (`08` §11.2); a refused write has reset
+    // nothing, so it fires nothing here (the firing behavior test lives in
+    // `settings-refusal-notice.test.ts`).
+    expect(notices).toEqual([]);
     expect(spy.putsTo("settings")).toBe(0);
   });
 
