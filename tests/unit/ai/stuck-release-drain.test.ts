@@ -24,7 +24,13 @@ import { makeSim, type SimHarness } from "../../harness/make-sim";
 import { createFixtureSpec } from "../../harness/content-fixture";
 import { aiRecordFor, attachEnemy } from "@/sim/ai/enemy-ai-registry";
 import { EnemyAISystem } from "@/sim/ai/enemy-movement-system";
-import { NO_UNSTICK_TICK, UNSTICK_TIMEOUT_TICKS, UNSTICK_WINDOW_TICKS } from "@/sim/ai/steering";
+import {
+  NO_UNSTICK_TICK,
+  UNSTICK_MIN_DIST_M,
+  UNSTICK_NUDGE_TICKS,
+  UNSTICK_TIMEOUT_TICKS,
+  UNSTICK_WINDOW_TICKS,
+} from "@/sim/ai/steering";
 import { healthStoreFor } from "@/sim/systems/health-system";
 import { SpawnSystem } from "@/sim/systems/spawn-system";
 import type {
@@ -235,7 +241,6 @@ function driveToReleaseAndDrain(withRegion: boolean): Outcome {
     if (drainTick >= 0 && t - drainTick === AFTER_TICKS) {
       const at = store.positionOf(idx(handle));
       if (at === undefined) throw new Error("the entity lost its transform row");
-      endX = at.x;
       endZ = at.z;
     }
   }
@@ -316,5 +321,94 @@ describe("the stuck-release drains into a legal R-11.15 placement (06 §4.5, R-1
     ).toBe(false);
     expect(Math.abs(out.endX - PIN_X), "the entity is left in place").toBeLessThan(0.2);
     expect(Math.abs(out.endZ - PIN_Z), "the entity is left in place").toBeLessThan(0.2);
+  });
+
+  it("the recovery nudge points away from the blocker, not into it (06 §4.5 step 1)", () => {
+    // A chaser pressed to the face of `rock_deep_01` with the player directly
+    // behind it: the pursuit vector points into the face, so a nudge sourced
+    // from pursuit recovers nothing — `06` §4.5 step 1 runs the nudge "in the
+    // direction of the freer avoidance side". The stuck window is seeded to
+    // close well after the first think ticks, so the avoidance probe holds a
+    // verdict when the ladder latches its nudge, and the pin holds the enemy
+    // at the face until that latch; the pin then lifts and the nudge window is
+    // measured on the enemy's own motion.
+    const wall = region.obstacles.find((o) => o.id === "rock_deep_01" && o.blocksMovement);
+    expect(wall, "the authored region carries a blocking rock_deep_01").toBeDefined();
+    const box = wall!.aabb as Box;
+    const midX = (box.minX + box.maxX) / 2;
+    const faceInwardZ = -1;
+    const contactX = midX;
+    const contactZ = box.maxZ + RADIUS + 0.02;
+
+    const h = build();
+    const sim = h.sim;
+    const stage = sim.world.stage;
+    stage.regionIndex = REGION_INDEX;
+    stage.regionId = REGION_ID as never;
+    sim.world.progression.playerX = midX;
+    sim.world.progression.playerZ = box.minZ + 1;
+
+    const handle = sim.world.handles.alloc();
+    healthStoreFor(sim.world).recordFor(handle).health = 20;
+    (
+      sim.world.stores.byName.get("Velocity") as {
+        set(i: number, row: { vx: number; vy: number; vz: number; grounded: number }): void;
+      }
+    ).set(idx(handle), { vx: 0, vy: 0, vz: 0, grounded: 0 });
+    const store = transformStore(h);
+    store.place(idx(handle), { x: contactX, z: contactZ }, 0);
+    const record = attachEnemy(sim.world, handle, contactX, contactZ, SPEED, chaser, spawnCtx);
+    Object.assign(record, { capsuleRadiusM: RADIUS, capsuleHeightM: HEIGHT });
+
+    const detectSeed = 40 - UNSTICK_WINDOW_TICKS - 1;
+    record.unstick.windowStartTick = detectSeed;
+    record.unstick.windowStartX = contactX;
+    record.unstick.windowStartZ = contactZ;
+
+    let detectTick = -1;
+    let nudgeX = 0;
+    let nudgeZ = 0;
+    let blockedAtDetect = false;
+    let escapeTick = -1;
+    let releasedBeforeEscape = false;
+    let endZ = contactZ;
+    const budget = 60 + UNSTICK_NUDGE_TICKS;
+    for (let t = 1; t <= budget; t += 1) {
+      if (detectTick < 0) store.moveTo(idx(handle), contactX, contactZ);
+      sim.world.tick = t;
+      EnemyAISystem.run(sim, sim.world.input);
+      const at = store.positionOf(idx(handle));
+      if (at === undefined) throw new Error("the enemy lost its transform row");
+      if (detectTick < 0 && record.unstick.nudgeTicksLeft > 0) {
+        detectTick = t;
+        nudgeX = record.unstick.nudgeX;
+        nudgeZ = record.unstick.nudgeZ;
+        blockedAtDetect = record.avoidBlocked;
+      } else if (detectTick >= 0 && escapeTick < 0) {
+        const side = nudgeX < 0 ? -1 : 1;
+        if ((at.x - contactX) * side >= UNSTICK_MIN_DIST_M * 2) escapeTick = t;
+      }
+      if (record.stuckReleasePending && escapeTick < 0) releasedBeforeEscape = true;
+      endZ = at.z;
+    }
+
+    expect(detectTick, "the pinned chaser reaches the nudge step").toBeGreaterThan(0);
+    expect(blockedAtDetect, "the forward probe reads the face while the ladder fires").toBe(true);
+    expect(Math.abs(nudgeX), "the nudge runs along the face").toBeGreaterThan(0.5);
+    expect(
+      nudgeZ * faceInwardZ,
+      "the nudge does not point into the face it is stuck against",
+    ).toBeLessThan(0.5);
+    expect(
+      Math.sqrt(nudgeX * nudgeX + nudgeZ * nudgeZ),
+      "the nudge is the unit direction stepUnstick documents",
+    ).toBeLessThanOrEqual(1 + 1e-9);
+    expect(escapeTick, "the chaser leaves the pocket under its own motion").toBeGreaterThan(0);
+    expect(
+      escapeTick - detectTick,
+      "the escape lands inside the nudge window, not after a teleport",
+    ).toBeLessThanOrEqual(UNSTICK_NUDGE_TICKS);
+    expect(releasedBeforeEscape, "no release is needed before the nudge has run").toBe(false);
+    expect(endZ, "the chaser never crosses the authored face").toBeGreaterThan(box.maxZ);
   });
 });

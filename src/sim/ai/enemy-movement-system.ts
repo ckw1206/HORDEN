@@ -479,14 +479,26 @@ function applyMovement(
   // that was told to move and did not is stuck, while one standing still on
   // purpose is not.
   const desiredMagnitude = Math.sqrt(desired.x * desired.x + desired.z * desired.z);
+  // `06` §4.5 step 1 runs the recovery push "in the direction of the freer
+  // avoidance side": while a probe verdict is live that direction is the
+  // committed avoidance tangent — never the pursuit vector, which points into
+  // the blocker the enemy is stuck against. Where no probe has fired the
+  // pursuit direction stands in, normalised to the unit vector `stepUnstick`
+  // stores and `unstickVelocity` scales by `UNSTICK_NUDGE_MPS`.
+  let nudgeX = record.avoidX;
+  let nudgeZ = record.avoidZ;
+  if (!record.avoidBlocked && desiredMagnitude > EPS_NORM) {
+    nudgeX = desired.x / desiredMagnitude;
+    nudgeZ = desired.z / desiredMagnitude;
+  }
   const outcome = stepUnstick(
     record.unstick,
     record.lastTick,
     selfX,
     selfZ,
     desiredMagnitude,
-    desired.x,
-    desired.z,
+    nudgeX,
+    nudgeZ,
   );
   if (outcome === "release") {
     // `06` §4.5 step 2: teleport-despawn and re-spawn at a valid ring position
