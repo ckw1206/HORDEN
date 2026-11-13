@@ -35,29 +35,24 @@
  * **Hot-path discipline (`AGENTS.md` §4).** The per-tick body walks one array
  * ascending and allocates no object of its own: every buffer it writes — the
  * candidate and neighbour buffers, the behaviour input, the steering input and
- * result, the slide landing point — are the sim's `enemyAiScratch` (`sim/ai/enemy-ai-scratch`), built once
+ * result — is the sim's `enemyAiScratch` (`sim/ai/enemy-ai-scratch`), built once
  * per run, and the steering primitives write into it rather than returning
  * literals. The expensive half — the neighbour query and the behaviour `think` —
  * runs only on the staggered think tick (`R-11.7`, `06` §4.3), so per-tick cost
  * is ≈`aliveEnemies / AI_THINK_INTERVAL_TICKS`, not `aliveEnemies`.
  *
- * **No run state at module scope.** The scratch is per sim, and the only per-enemy
+ * **No state at module scope.** The scratch is per sim, and the only per-enemy
  * result that outlives a think — the neighbours it found — is stored on that
- * enemy's own AI record, which `R-16.5` hashes. The one module-scope value is the
- * move env cache, derived from immutable region records (`solidsFor`'s own cache
- * discipline); two sims stepped in one process therefore share nothing that a run
- * can write (`02` §2.3).
+ * enemy's own AI record, which `R-16.5` hashes. Two sims stepped in one process
+ * therefore share nothing through this module (`02` §2.3).
  */
 
 import type { EntityHandle } from "@/core/ecs";
 import { idx, NULL_HANDLE } from "@/core/ecs";
 import type { Vec3 } from "@/core/math";
-import { EPS_NORM } from "@/core/math";
 import { TICKS_PER_SECOND } from "@/core/time";
-import { loadRegion } from "@/content/maps/verdant_wilds";
 import type { Sim } from "../bootstrap";
 import { isActive, type HealthRecord } from "../combat";
-import { probeBlocked, solidsFor, slideXZ, type Bounds, type SolidSet } from "@/sim/world";
 import type { BehaviourInstance } from "./behaviours/behaviour";
 // The AI record table and its attach/detach lifecycle live in a leaf module so
 // `sim/spawn`'s drain can reach `attachEnemy` without closing an `IR-8` cycle
@@ -73,8 +68,6 @@ import {
 } from "./enemy-ai-core";
 import { collectNeighbours, type EnemyAiScratch } from "./enemy-ai-scratch";
 import {
-  AVOID_PROBE_M,
-  avoidance,
   integrateAxis,
   separation,
   steerWithSeparation,
@@ -122,39 +115,6 @@ export {
 } from "./enemy-ai-registry";
 
 // ---------------------------------------------------------------------------
-// The arena an enemy collides with.
-// ---------------------------------------------------------------------------
-
-/** The authored geometry an enemy move resolves against. */
-interface EnemyMoveEnv {
-  readonly solids: SolidSet;
-  readonly bounds: Bounds;
-}
-
-/** The env derived from each immutable region record; it holds no run state. */
-const moveEnvByRegion = new WeakMap<object, EnemyMoveEnv>();
-
-/**
- * The arena a walking enemy collides with: the loaded region's solids and bounds
- * (`R-2.4`, `R-2.9`), or `undefined` when the world's region is not an authored
- * one (a bare test world), in which case the enemy walks unobstructed. The solid
- * set is cached per region record.
- */
-function moveEnvFor(world: Sim["world"]): EnemyMoveEnv | undefined {
-  // A bare test world has no stage machine; its enemies walk unobstructed.
-  const stage = world.stage as { readonly regionId?: string } | undefined;
-  if (stage?.regionId === undefined) return undefined;
-  const region = loadRegion(stage.regionId as Parameters<typeof loadRegion>[0]);
-  if (region === undefined) return undefined;
-  let env = moveEnvByRegion.get(region);
-  if (env === undefined) {
-    env = { solids: solidsFor(region), bounds: region.bounds };
-    moveEnvByRegion.set(region, env);
-  }
-  return env;
-}
-
-// ---------------------------------------------------------------------------
 // The per-tick body.
 // ---------------------------------------------------------------------------
 
@@ -188,9 +148,6 @@ function runEnemyAi(sim: Sim): void {
 
   const tick = world.tick;
   const health = healthStoreOf(world);
-  // The authored arena, resolved once per tick; `undefined` keeps the
-  // unobstructed walk of a world with no authored region.
-  const env = moveEnvFor(world);
 
   // The `R-2.10` broad phase this system queries must hold **this tick's**
   // positions. `CollisionSystem` rebuilds it at order 900 — *after* this system
@@ -227,21 +184,11 @@ function runEnemyAi(sim: Sim): void {
 
     // --- the staggered think (`R-11.7`) ---
     if (shouldThinkThisTick(index, tick)) {
-      thinkEnemy(
-        world,
-        scratch,
-        record,
-        instances[index],
-        selfX,
-        selfZ,
-        playerAlive,
-        velocity,
-        env,
-      );
+      thinkEnemy(world, scratch, record, instances[index], selfX, selfZ, playerAlive, velocity);
     }
 
     // --- application: `R-11.8`'s pipeline, every tick ---
-    applyMovement(scratch, record, env, selfX, selfZ, transform, velocity, index);
+    applyMovement(scratch, record, selfX, selfZ, transform, velocity, index);
     record.lastTick = tick;
   }
 }
@@ -265,7 +212,6 @@ function thinkEnemy(
   selfZ: number,
   playerAlive: boolean,
   velocity: VelocityView | undefined,
-  env: EnemyMoveEnv | undefined,
 ): void {
   const playerPos = scratch.playerPos;
   const dx = playerPos.x - selfX;
@@ -304,11 +250,9 @@ function thinkEnemy(
     input.playerAlive = playerAlive;
     input.distanceToPlayer = distance;
     input.selfHealthFraction = healthFractionOf(world, record.handle);
-    // `R-11.7`: "Detection ignores line of sight in the MVP (open arenas)."
-    // The input stays `true` because the rule says detection ignores line of
-    // sight — not because the world lacks geometry: this tick's move env
-    // carries the region solids, and `segmentBlocked` in `sim/world` is the
-    // segment query should a later rule extend detection.
+    // `06` §3.1: MVP always true unless in an obstacle shadow. There is no
+    // obstacle-shadow model at M4, and inventing one would be scope the
+    // milestone does not ask for, so this is the honest `true`.
     input.hasLineOfSight = true;
     input.attackCooldownRemainingTicks = record.cooldownTicksLeft;
     input.aggroState = record.aggro;
@@ -353,68 +297,6 @@ function thinkEnemy(
       };
     }
   }
-
-  // Local avoidance probe (`06` §4.3, `R-11.8`): one O(1) forward probe of
-  // `AVOID_PROBE_M` along the final intent direction, run only here on the
-  // think tick (`R-11.7` cadence). When it hits an authored solid, both
-  // perpendicular candidates get the same probe and `avoidance` picks the
-  // tangent toward the freer side — a boolean choice, never a float low-bit
-  // (`R-16.6`). The verdict is held on the record so the every-tick application
-  // feeds steering its third term without paying for a per-tick query; with no
-  // authored arena, or no intent to probe, the trio stays neutral.
-  const want = record.intent.desiredVelocity;
-  const wantLen = Math.sqrt(want.x * want.x + want.z * want.z);
-  if (env === undefined || wantLen < EPS_NORM) {
-    record.avoidBlocked = false;
-    record.avoidX = 0;
-    record.avoidZ = 0;
-  } else {
-    const dirX = want.x / wantLen;
-    const dirZ = want.z / wantLen;
-    const radius = record.capsuleRadiusM;
-    const height = record.capsuleHeightM;
-    if (probeBlocked(env.solids, selfX, selfZ, dirX, dirZ, AVOID_PROBE_M, radius, height)) {
-      // A *fresh* block probes the two perpendicular candidates once; the slide
-      // then commits to that side until the forward probe clears (`06` §4.3:
-      // "move around it"). Re-probing the sides on every think tick while the
-      // capsule is pressed to the face makes the contact tilt alternate the
-      // verdict and pins the enemy at the block centre, so the commitment is
-      // what turns the tangent into travel. Only booleans decide the side
-      // (`R-16.6`); with neither candidate free the tangent is the minimal
-      // perpendicular and `06` §4.5's ladder recovers from there.
-      if (!record.avoidBlocked) {
-        const leftFree = !probeBlocked(
-          env.solids,
-          selfX,
-          selfZ,
-          -dirZ,
-          dirX,
-          AVOID_PROBE_M,
-          radius,
-          height,
-        );
-        const rightFree = !probeBlocked(
-          env.solids,
-          selfX,
-          selfZ,
-          dirZ,
-          -dirX,
-          AVOID_PROBE_M,
-          radius,
-          height,
-        );
-        record.avoidLeftSide = !(rightFree && !leftFree);
-      }
-      avoidance(dirX, dirZ, record.avoidLeftSide, !record.avoidLeftSide, scratch.probeTangent);
-      record.avoidBlocked = true;
-      record.avoidX = scratch.probeTangent.x;
-      record.avoidZ = scratch.probeTangent.z;
-    } else {
-      record.avoidBlocked = false;
-      record.avoidX = 0;
-      record.avoidZ = 0;
-    }
-  }
 }
 
 /**
@@ -430,7 +312,6 @@ function thinkEnemy(
 function applyMovement(
   scratch: EnemyAiScratch,
   record: EnemyAiRecord,
-  env: EnemyMoveEnv | undefined,
   selfX: number,
   selfZ: number,
   transform: StoreView,
@@ -445,15 +326,14 @@ function applyMovement(
   steerInput.moveSpeed = record.moveSpeed;
   steerInput.desiredX = desired.x;
   steerInput.desiredZ = desired.z;
-  // The avoidance trio (`06` §4.3 term 3) is the think tick's probe verdict,
-  // held on the record so the newest probe steers every tick while the O(1)
-  // query stays budgeted to the think cadence (`R-11.7`, `R-11.8`). It is
-  // neutral while no forward probe has hit anything — the slide on the write
-  // path keeps a free axis alive (`R-3.10`), and the unstick rules below
-  // recover a genuine stuck state.
-  steerInput.blocked = record.avoidBlocked;
-  steerInput.avoidX = record.avoidX;
-  steerInput.avoidZ = record.avoidZ;
+  // The world probe (`06` §4.3) is an O(1) raycast the physics layer owns; at
+  // M4 there is no world-collider query wired into the AI, so the honest value
+  // is "unblocked". Wall-slide still applies to whatever the collision system
+  // resolves (`R-3.10`), and the unstick rules below recover a genuine stuck
+  // state, so this is a declared limitation rather than a silent one.
+  steerInput.blocked = false;
+  steerInput.avoidX = 0;
+  steerInput.avoidZ = 0;
 
   // `06` §4.1 separation over this enemy's own last-think neighbours, from its
   // current position, in their ascending-index order (`R-2.11`).
@@ -481,34 +361,20 @@ function applyMovement(
   // that was told to move and did not is stuck, while one standing still on
   // purpose is not.
   const desiredMagnitude = Math.sqrt(desired.x * desired.x + desired.z * desired.z);
-  // `06` §4.5 step 1 runs the recovery push "in the direction of the freer
-  // avoidance side": while a probe verdict is live that direction is the
-  // committed avoidance tangent — never the pursuit vector, which points into
-  // the blocker the enemy is stuck against. Where no probe has fired the
-  // pursuit direction stands in, normalised to the unit vector `stepUnstick`
-  // stores and `unstickVelocity` scales by `UNSTICK_NUDGE_MPS`.
-  let nudgeX = record.avoidX;
-  let nudgeZ = record.avoidZ;
-  if (!record.avoidBlocked && desiredMagnitude > EPS_NORM) {
-    nudgeX = desired.x / desiredMagnitude;
-    nudgeZ = desired.z / desiredMagnitude;
-  }
   const outcome = stepUnstick(
     record.unstick,
     record.lastTick,
     selfX,
     selfZ,
     desiredMagnitude,
-    nudgeX,
-    nudgeZ,
+    desired.x,
+    desired.z,
   );
   if (outcome === "release") {
-    // `06` §4.5 step 2: the stuck enemy is repositioned in place to a valid ring
-    // position (R-11.15) — the same entity is moved, so its rows, target state
-    // and the R-11.14 concurrency count carry over. Placement belongs to the
-    // spawn director, so this records the request rather than placing anything
-    // itself; the director's drain fills it, and with no legal placement the
-    // flag stays pending for the next pass (R-18.3 skip-and-keep).
+    // `06` §4.5 step 2: teleport-despawn and re-spawn at a valid ring position
+    // (R-11.15) if one exists, else despawn without reward. Placement is the
+    // spawn director's (`R-11.15`), so this records the request rather than
+    // placing anything itself — the director drains it.
     record.stuckReleasePending = true;
   }
 
@@ -520,37 +386,12 @@ function applyMovement(
   const stepVX = nextVX + scratch.nudge.x;
   const stepVZ = nextVZ + scratch.nudge.z;
 
-  // The candidate point goes through the shared slide mover: sweep X then Z
-  // against the authored solids with this record's `R-11.2` capsule, then land
-  // inside the bounds inset by the radius (`06` §4.4, `R-3.10`, `R-2.5`,
-  // `R-2.4`). With no authored arena the candidate is written raw — the
-  // unobstructed walk. The landing point lands in `scratch.slideOut`, so the
-  // step allocates nothing (`AGENTS.md` §4).
-  const rawX = selfX + stepVX * DT_S;
-  const rawZ = selfZ + stepVZ * DT_S;
-  if (env === undefined) {
-    scratch.slideOut.x = rawX;
-    scratch.slideOut.z = rawZ;
-  } else {
-    slideXZ(
-      env.solids,
-      env.bounds,
-      selfX,
-      selfZ,
-      rawX,
-      rawZ,
-      record.capsuleRadiusM,
-      record.capsuleHeightM,
-      scratch.slideOut,
-    );
-  }
-
   // **The write must go through the store, not through the row `get()` returned.**
   // `SoAStore.get()` builds a fresh copy on every call (`ecs/stores.ts`), so a
   // write into that copy would be discarded and no enemy would move.
   // `moveTo`/`setFacing` are the store's own `set`-back write path, which is the
   // only way a write reaches a column.
-  transform.moveTo?.(index, scratch.slideOut.x, scratch.slideOut.z);
+  transform.moveTo?.(index, selfX + stepVX * DT_S, selfZ + stepVZ * DT_S);
   // `R-11.7`'s aggro state is mirrored onto the transform row for the renderer's
   // read-only snapshot. This is a *write of state the sim owns*, never a behaviour
   // module writing a transform (06.3.1): the module's output was the intent
