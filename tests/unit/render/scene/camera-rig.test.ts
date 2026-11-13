@@ -165,3 +165,73 @@ describe("createCameraRig — R-4.1 follow rig", () => {
     expect(CAMERA_CONFIG.defaultPitchRad).toBe(DEFAULT_CAMERA_PITCH_RAD);
   });
 });
+
+/** `PRES_LOOKAHEAD_M` (`09` §5.2): an eased lead offset along movement, landed off. */
+describe("createCameraRig — look-ahead lead", () => {
+  const dt = 1 / 60;
+
+  /** Run both rigs over `frames` frames of movement at `speed` m/s along +x. */
+  function runTogether(
+    a: ReturnType<typeof createCameraRig>,
+    b: ReturnType<typeof createCameraRig>,
+    frames: number,
+    speed: number,
+    x0: number,
+  ): number {
+    let x = x0;
+    for (let i = 0; i < frames; i += 1) {
+      x += speed * dt;
+      a.update(dt, x, 0, 0, 0, 0);
+      b.update(dt, x, 0, 0, 0, 0);
+    }
+    return x;
+  }
+
+  it("ships off: the pivot never leads the player (`PRES_LOOKAHEAD_M`)", () => {
+    expect(CAMERA_CONFIG.lookAheadM).toBe(0);
+    const rig = createCameraRig();
+    let x = 0;
+    rig.update(dt, 0, 0, 0, 0, 0);
+    for (let i = 0; i < 120; i += 1) {
+      x += 7 * dt;
+      const pose = rig.update(dt, x, 0, 0, 0, 0);
+      expect(pose.pivotX).toBeLessThanOrEqual(x);
+    }
+  });
+
+  it("leads by the movement velocity times the follow spring, and by no more than the reach", () => {
+    const plain = createCameraRig();
+    const rig = createCameraRig({ lookAheadM: 2 });
+    runTogether(rig, plain, 120, 7, 0);
+    expect(rig.pose.pivotX - plain.pose.pivotX).toBeCloseTo(7 * CAMERA_CONFIG.posSmoothS, 3);
+
+    const plainFast = createCameraRig();
+    const fast = createCameraRig({ lookAheadM: 2 });
+    const xf = runTogether(fast, plainFast, 120, 40, 0);
+    expect(fast.pose.pivotX - plainFast.pose.pivotX).toBeCloseTo(2, 2);
+    expect(xf).toBeGreaterThan(0);
+  });
+
+  it("eases through a direction flip instead of whipping to the new goal", () => {
+    const plain = createCameraRig();
+    const rig = createCameraRig({ lookAheadM: 2 });
+    const x = runTogether(rig, plain, 120, 7, 0);
+    const before = rig.pose.pivotX - plain.pose.pivotX;
+    expect(before).toBeGreaterThan(0.5);
+    runTogether(rig, plain, 1, -7, x);
+    const afterOne = rig.pose.pivotX - plain.pose.pivotX;
+    // The goal flipped to −0.7 m; an un-eased `velocity × k` offset would be there in one
+    // frame. Eased, the offset is still positive the frame after the flip.
+    expect(afterOne).toBeGreaterThan(0.3);
+    runTogether(rig, plain, 120, -7, x - 7 * dt);
+    expect(rig.pose.pivotX - plain.pose.pivotX).toBeCloseTo(-7 * CAMERA_CONFIG.posSmoothS, 3);
+  });
+
+  it("seeds zero offset on the first update after a reset", () => {
+    const rig = createCameraRig({ lookAheadM: 2 });
+    const x = runTogether(rig, createCameraRig(), 60, 7, 0);
+    rig.reset();
+    const pose = rig.update(dt, x + 1, 0, 0, 0, 0);
+    expect(pose.pivotX).toBe(x + 1);
+  });
+});

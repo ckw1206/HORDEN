@@ -72,6 +72,6 @@ export {
 } from "./snapshot-bridge";
 export type { BridgeStats, PlayerPose, SnapshotBridge } from "./snapshot-bridge";
 export { clampPitch, createCameraRig, shortestAngleDelta, springFactor } from "./camera-rig";
-export type { CameraPose, CameraRig } from "./camera-rig";
+export type { CameraPose, CameraRig, CameraRigOptions } from "./camera-rig";
 export { computeDrawingBuffer } from "./viewport";
 export type { DrawingBufferSize } from "./viewport";

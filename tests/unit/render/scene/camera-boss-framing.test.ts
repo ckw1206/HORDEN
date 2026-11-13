@@ -99,3 +99,27 @@ describe("findEntityPosition", () => {
     expect(findEntityPosition({ entities, entityHandles }, allocHandle(8, 3), out)).toBe(false);
   });
 });
+
+it("look-ahead fades out of the two-shot pivot while framing is in (R-4.6)", () => {
+  const dt = 1 / 60;
+  const framing = createCameraRig({ lookAheadM: 2 });
+  const plain = createCameraRig();
+  let x = 0;
+  const step = (speed: number, frames: number): void => {
+    for (let i = 0; i < frames; i += 1) {
+      x += speed * dt;
+      framing.update(dt, x, 0, 0, 0, 0);
+      plain.update(dt, x, 0, 0, 0, 0);
+    }
+  };
+  step(7, 60);
+  expect(framing.pose.pivotX - plain.pose.pivotX).toBeGreaterThan(0.5);
+
+  framing.setBossFocus(true, 0, 10);
+  plain.setBossFocus(true, 0, 10);
+  step(7, 60 + Math.ceil(CAMERA_CONFIG.bossFrameS * 60));
+  // Framing owns the pivot's target once the blend is full, so the two rigs agree exactly:
+  // the midpoint law (`R-4.6`) carries no look-ahead term.
+  expect(framing.pose.pivotX - plain.pose.pivotX).toBeLessThan(1e-4);
+  expect(framing.pose.pivotZ - plain.pose.pivotZ).toBeLessThan(1e-4);
+});

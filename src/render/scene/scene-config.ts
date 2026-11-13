@@ -36,6 +36,15 @@ export const CAMERA_CONFIG = {
    * and is separate from this render-side ceiling.
    */
   maxDrawDtS: 0.25,
+  /**
+   * The far reach, metres, of the look-ahead lead offset along the player's movement
+   * (`09` §5.2, `PRES_LOOKAHEAD_M`; no rulebook ID). While the player runs, the pivot's
+   * target leads them by up to this much; the offset eases toward its goal on the follow
+   * spring's own time constant (`R-4.1`), so direction flips pull the camera without
+   * whipping it, and boss framing fades it out (`R-4.6`). Zero ships: the pivot then sits
+   * exactly at the `R-4.1` law point.
+   */
+  lookAheadM: 0.0,
   /** `R-4.1` `CAM_FOV_DEG`, degrees: the vertical field of view. */
   fovDeg: 60,
   /** `R-4.2` `CAM_PITCH_MIN_RAD`: the lower pitch clamp, −35°. */

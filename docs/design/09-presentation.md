@@ -205,6 +205,8 @@ The pivot tracks `playerPos + (0, CAM_HEIGHT_M, 0)` with **exponential smoothing
 
 **The render-side frame ceiling.** `renderer.draw` is handed at most `CAMERA_CONFIG.maxDrawDtS` = 0.25 s (**new, this document**; a presentation tunable with no rulebook ID — the sim's own frame-delta clamp and discard policy stay owned by `services/clock` under R-14.2, and this ceiling must not reuse that constant). A stall longer than the ceiling must not move the follow springs or the framing blend a whole step; when it bounds, and when the tab returns from hidden, the driver calls `renderer.resetView()` (`run-renderer.ts`), which drops the rig's smoothed state so the next frame snaps to its goal instead of easing across the gap. Plain pause/resume resets nothing (§4.2's accumulator rule already covers it, R-14.9).
 
+**The look-ahead lead (reserved; default off).** `CAMERA_CONFIG.lookAheadM` = `PRES_LOOKAHEAD_M` (§10.10) bounds a lead offset eased into the pivot's **target** along the player's rendered movement — never the aim, which input owns (R-14.7). Its goal is the movement velocity times the follow spring's time constant (R-4.1 — reusing it, so no new smoothing tunable), capped at the reach, and the offset eases toward that goal on the same spring, so a direction flip pulls the camera without whipping it; boss framing is excluded by fading the offset with the framing blend (R-4.6), and a reset or a non-positive frame delta seeds it at zero, so no first-frame whip. Zero ships, which leaves the pivot exactly at the R-4.1 law point; a nonzero value moves the pivot off R-4.1's wording, so adopting one is a rulebook change (01 §4), which this document does not own.
+
 ### 5.3 Pitch/yaw clamps and the mouse input path
 
 - **Pitch clamp:** elevation is clamped to `[CAM_PITCH_MIN_RAD, CAM_PITCH_MAX_RAD]` (R-4.2). Yaw is unclamped.
@@ -621,6 +623,7 @@ Per-instance state (phase, flash-until, pop-start) lives in typed arrays preallo
 | `PRES_SPAWN_POP_S` | 0.2 |
 | `PRES_EVENT_BANNER_S` | 3.0 (how long the round-event banner stays; presentation, `08` owns the widget) |
 | `PRES_MAX_DPR` | 1.5 (interim cap on the device pixel ratio the drawing buffer renders at, until the `13` §9.2 tier ladder ships — `13` §1.3 routes a high-DPR panel to that ladder and `13` §12.1 records it as not built; replace this row when the ladder lands) |
+| `PRES_LOOKAHEAD_M` | 0 (default off, §5.2: the reach, metres, of a lead offset eased along the player's movement into the camera pivot's target; the easing reuses the follow spring's time constant (`R-4.1`), so no new smoothing tunable. A nonzero value moves the pivot off the `R-4.1` law point, so adopting one is a rulebook change this document does not own) |
 
 These are presentation tunables with no rulebook ID, in the register of `PRES_MESH_VARIANTS_MAX`.
 
