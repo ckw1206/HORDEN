@@ -17,7 +17,7 @@ import {
   worstCaseTriangles,
   type PerfTierName,
 } from "@/render/scene";
-import { LOD_TRIANGLE_THRESHOLD, outlineWidthM } from "@/render/models";
+import { LANE_MODELS, LOD_TRIANGLE_THRESHOLD, outlineWidthM } from "@/render/models";
 
 // The module under test counts lanes through the models barrel; spying the geometry
 // builder there proves the lane path never builds one.
@@ -93,6 +93,25 @@ describe("lane LOD levels — 13 §7.5", () => {
         expect(far, visual.id).toBe(near);
       }
     }
+  });
+
+  it("gives every lane that draws an outline hull a coarse level, so no far count runs short (13 §7.2, §7.5)", () => {
+    // A far row of a lane with no coarse level draws the same full model as its near
+    // row, so a far count may equal the near count only where the lane draws no hull:
+    // an outlined lane without a coarse level would have its far pool counted as body
+    // alone while the pool draws body plus hull.
+    const lanes = laneTriangles();
+    let outlined = 0;
+    for (const model of LANE_MODELS) {
+      if (outlineWidthM(model.recipe.outline) > 0) {
+        expect(model.hasLod, model.recipe.id).toBe(true);
+        outlined += 1;
+      } else {
+        const { near, far } = lanes[model.meshKind]!;
+        expect(far, model.recipe.id).toBe(near);
+      }
+    }
+    expect(outlined).toBeGreaterThan(0);
   });
 
   it("makes every unit lane coarse: all enemies, bosses and the three familiars have a coarse level", () => {

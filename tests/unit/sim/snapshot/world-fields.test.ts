@@ -197,6 +197,25 @@ describe("RenderSnapshot world fields (02 §9.1)", () => {
     expect(off.portalLive).toBe(false);
   });
 
+  it("the reused portal block cannot latch a closed portal as live (R-1.9)", () => {
+    const h = run();
+    h.step(1);
+    const stage = h.sim.world.stage;
+    stage.portalLive = true;
+    stage.portalChargeTicks = 12;
+    const during = publishRenderSnapshot(h.sim, 0);
+    expect(during.portalLive).toBe(true);
+
+    publishRenderSnapshot(h.sim, 0);
+    stage.portalLive = false;
+    // The buffers alternate: the checked close lands on the reused snapshot whose flag
+    // just read true — without the explicit live=false write it would still read true
+    // and the renderer would keep drawing a portal that has already closed.
+    const after = publishRenderSnapshot(h.sim, 0);
+    expect(after.portal).toBe(during.portal);
+    expect(after.portalLive).toBe(false);
+  });
+
   it("a boss slam zone in its wind-up is a telegraph row; an erupted one is not (R-12.8)", () => {
     const h = run();
     h.step(1);

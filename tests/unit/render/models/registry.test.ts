@@ -51,7 +51,7 @@ describe("model registry — 16 §12.1", () => {
     }
   });
 
-  it("counts a lane's coarse level in the same load-time pass, mirroring the body where there is none", () => {
+  it("counts a lane's coarse level in the same load-time pass, mirroring the body where there is none (13 §7.5)", () => {
     for (const model of LANE_MODELS) {
       expect(model.hasLod, model.recipe.id).toBe(model.bodyTriangles > LOD_TRIANGLE_THRESHOLD);
       if (model.hasLod) {

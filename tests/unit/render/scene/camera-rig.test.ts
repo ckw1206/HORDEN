@@ -234,4 +234,33 @@ describe("createCameraRig — look-ahead lead", () => {
     const pose = rig.update(dt, x + 1, 0, 0, 0, 0);
     expect(pose.pivotX).toBe(x + 1);
   });
+
+  it("seeds zero offset for a zero or rewound frame delta, not only after a reset (`09` §5.2)", () => {
+    const plain = createCameraRig();
+    const rig = createCameraRig({ lookAheadM: 2 });
+    const x = runTogether(rig, plain, 60, 7, 0);
+    const leadBefore = rig.pose.pivotX - plain.pose.pivotX;
+    expect(leadBefore).toBeGreaterThan(0.3);
+
+    // A stalled or rewound frame carries no velocity: the offset re-seeds at zero and
+    // the pivot's spring holds, so the pose stays finite and unmoved even as the player
+    // teleports across the frame gap.
+    let heldX = x;
+    for (const stalled of [0, -dt]) {
+      const before = rig.pose.pivotX;
+      heldX += 3;
+      const pose = rig.update(stalled, heldX, 0, 0, 0, 0);
+      for (const v of Object.values(pose)) expect(Number.isFinite(v)).toBe(true);
+      expect(pose.pivotX).toBe(before);
+      plain.update(stalled, heldX, 0, 0, 0, 0);
+    }
+
+    // The next live frame has a standing player and a last position re-seeded on the
+    // stalled frames, so both rigs chase the same point: the lead decays by exactly the
+    // follow spring and never spikes from a stale last position.
+    const pose = rig.update(dt, heldX, 0, 0, 0, 0);
+    plain.update(dt, heldX, 0, 0, 0, 0);
+    const follow = springFactor(dt, CAMERA_CONFIG.posSmoothS);
+    expect(pose.pivotX - plain.pose.pivotX).toBeCloseTo(leadBefore * (1 - follow), 6);
+  });
 });
