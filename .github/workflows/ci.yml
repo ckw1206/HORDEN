@@ -27,12 +27,40 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm run typecheck
       - run: pnpm run lint
-      - run: pnpm run test
-      - run: pnpm run test:determinism
-      - run: pnpm run build
+      # Each gate below reports on its own, so one red step does not hide the verdicts
+      # of the steps after it. A plain `run:` sequence stops at the first failure:
+      # `test` failing marked `test:determinism` and `build` skipped, so a single run
+      # described one of five gates and the rest had to be guessed or re-run for.
+      # `continue-on-error` keeps a failing gate from ending the job's step sequence;
+      # the final step reads every step's own outcome and exits non-zero unless all of
+      # them succeeded, so the job is green only when every gate passed. `14-testing.md`
+      # §3-§5 and §7 are all blocking gates: each must be observed, not inferred from a
+      # sibling's early exit.
+      - id: test
+        continue-on-error: true
+        run: pnpm run test
+      - id: determinism
+        continue-on-error: true
+        run: pnpm run test:determinism
+      - id: build
+        continue-on-error: true
+        run: pnpm run build
+      - name: Report gate results
+        if: always()
+        run: |
+          status=0
+          for gate in test determinism build; do
+            case "$gate" in
+              test) outcome='${{ steps.test.outcome }}' ;;
+              determinism) outcome='${{ steps.determinism.outcome }}' ;;
+              build) outcome='${{ steps.build.outcome }}' ;;
+            esac
+            echo "$gate: $outcome"
+            if [ "$outcome" != "success" ]; then status=1; fi
+          done
+          exit $status
 
   browser:
-    needs: check
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
