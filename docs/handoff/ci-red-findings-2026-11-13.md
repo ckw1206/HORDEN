@@ -227,6 +227,8 @@ Reported separately in the CI PR; recorded here because they shaped how the red 
    `MAP_DEF.id` and correctly scopes the clause to Classic mode. This branch does not re-solve it;
    an earlier attempt here added a `RunResult.stageId` field, which #16's design deliberately
    avoids, and it was dropped on rebase in favour of #16.
+4. **The two `browser` reds in §11** — diagnose why the scripted drive dies (test pacing or
+   difficulty). They predate PR #14 and are not this branch's to fix.
 
 ## 8. Unexplained
 
@@ -271,3 +273,26 @@ and 1 with an `::error::` annotation when `test` fails, with `blocking_failures`
 The lesson for the workflow change itself: a reporting step that can fail for its own reasons is
 a new failure mode. `bash -n` on the extracted script is the cheap check, and it belongs in the
 change that adds such a step.
+
+## 11. The `browser` job: two reds that predate PR #14
+
+With `check` green, run `43497889195` (head `ce831b7`) is the first in this session whose
+`browser` job ran to completion. `test:browser` failed **2 of 30**; `test:feel` was skipped
+after it:
+
+```
+✘ [production] tests/browser/p15-gate.spec.ts:248  @P15 banner, models, round-end choice and round 2
+    Error: 30 demons framed in front of the camera: the player died mid-drive at hp 0 (R-7.8) (peak framed: 6)
+✘ [production] tests/browser/p3-perf.spec.ts:240   @P3-perf draw calls and triangles at the stress load
+    Error: the enemy lane holding 250 live rows: the player died mid-drive at hp 0 (R-7.8)
+  2 failed
+  28 passed (15.4m)
+```
+
+The same two specs failed with the same errors in run `43437588409` (`fix/m04-camera-render`,
+browser job finished 14:20 UTC), before PR #14 merged at 14:55 UTC. So they are not caused by
+`34c8b48` and not fixed by its revert. They stayed hidden because every `dev` run since then had
+a red `check`, and `browser` was skipped (§6).
+
+Both specs drive the player through a crowd and the player dies before the measurement point.
+The cause is not diagnosed here: open item 4 in §7.
