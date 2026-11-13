@@ -92,7 +92,6 @@ jobs:
               case "$gate" in
                 typecheck | lint | build) blocking="$blocking$gate " ;;
               esac
-              esac
             fi
           done
           # A non-empty sentinel, never an empty string: GitHub drops an output whose value
