@@ -10,9 +10,9 @@
  * with the rollback keeping the cache honest).
  *
  * CONTROLS (§6, both directions): a clean load notices nothing; a refused
- * load notices exactly once (the load-moment firing is the owner-ratified
- * behavior and is not weakened); a refused mid-session write writes zero
- * bytes and its rejection still reaches a caller awaiting it.
+ * load notices exactly once (the load-moment firing `08` §11.2 pins is not
+ * weakened); a refused mid-session write writes zero bytes and its rejection
+ * still reaches a caller awaiting it.
  */
 
 import "fake-indexeddb/auto";

@@ -230,7 +230,7 @@ function assertStoreList(storeNames: readonly SaveStoreName[]): readonly SaveSto
 
 /**
  * The save layer's single cached connection (charter §6.2 puts the IndexedDB
- * lifecycle in this layer; `12-save.md` §3.2 is one database; R-18.8). Opened
+ * lifecycle in this layer; `12-save.md` §3.2 is one database). Opened
  * on the layer's first operation, reused by every operation after it, and
  * dropped by the first of: `closeSaveDb()` (teardown), the `versionchange`
  * step-down wired in `idb.ts`, a forced `close` event, or a factory swap.
