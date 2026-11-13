@@ -45,6 +45,7 @@ Package manager: pnpm 10.33.0 (if `pnpm` is not on PATH, use `npx -y pnpm@10.33.
 | Lint | `pnpm run lint` (eslint incl. layer and comment rules, `pnpm run depcruise`, `prettier --check`) |
 | Format check | `pnpm run format` |
 | Import-graph check only | `pnpm run depcruise` |
+| Resolve `DECISIONS.md` merge conflicts | `python3 tools/sortdec.py docs/design/DECISIONS.md` (keeps both sides of each conflict and sorts the sections by D-number) |
 
 CI (`.github/workflows/ci.yml`, on push to and pull requests against `dev`): job `static` runs
 typecheck, lint and the build; job `unit` runs the headless tests as 3 Vitest shards; job
@@ -112,7 +113,7 @@ src/
   ui/        L5 HUD, level-up overlay, results screen, dev debug overlay
   app/       L6 entry (main.tsx), the run driver (run/) and dev-only labs (dev/)
 tests/       architecture, unit, headless, determinism, save, browser, fixtures, harness
-tools/       feel-lab.mjs (the `pnpm feel` launcher)
+tools/       feel-lab.mjs (the `pnpm feel` launcher), sortdec.py (DECISIONS.md conflict sorter)
 docs/        STATUS.md, design/, the init brief
 ```
 
