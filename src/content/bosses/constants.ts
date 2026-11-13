@@ -119,7 +119,7 @@ export const BOSS_DAMAGE_CAP_PER_HIT = 0;
  * `R-12.11` — the boss health-scaling coefficient. Applied to `(D - 1)` for boss
  * health **only**: bosses scale more slowly than trash.
  */
-export const BOSS_HEALTH_SCALE_COEF = 0.5;
+export const BOSS_HEALTH_SCALE_COEF = 0.15;
 
 /**
  * `R-12.11` (amended, `DECISIONS.md` D-93) — the boss damage-scaling coefficient.

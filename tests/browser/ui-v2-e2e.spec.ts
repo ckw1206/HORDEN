@@ -114,7 +114,7 @@ test("@UIv2-e2e Start to Results and back to Camp by keyboard alone", async ({ p
   const axes = await calibrateAxes(page, read);
   await fleeUntil(page, {
     axes,
-    read,
+    probe: { enemies: ENEMY_FLOATS },
     done: async () => (await overlay.count()) > 0,
     budgetMs: 220_000,
     what: "the first offer opening",

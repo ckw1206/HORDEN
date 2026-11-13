@@ -141,7 +141,7 @@ describe("R-11.5 D is a pure function of run state", () => {
       setting: "hard",
     });
     expect(d).toBe(DIFFICULTY_MAX);
-    expect(d).toBe(12.0);
+    expect(d).toBe(6.0);
   });
 
   it("R-11.5/R-18.19: the clamp is monotone, never exceeded, across a long sweep", () => {

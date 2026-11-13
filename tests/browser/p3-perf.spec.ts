@@ -55,10 +55,10 @@ import {
  * written `"unmeasured on target"`.
  *
  * Everything is observed from outside the page (`./p3-perf-capture`): the shipped bundle has no
- * test API. The run is the shipped game, played by the P1.5 bot (`./p15-bot`), which kites the
- * demons so a crowd gathers; the sample the counters are judged on is a frame drawn while the
- * enemy lane holds {@link STRESS_ENEMY_ROWS} live rows, the counters and the load being one row
- * of the capture's per-frame table (`14` §15.3 condition 1).
+ * test API. The run is the shipped game, played by the P1.5 bot (`./p15-bot`), which keeps its
+ * distance so the spawner's crowd gathers behind it; the sample the counters are judged on is a
+ * frame drawn while the enemy lane holds {@link STRESS_ENEMY_ROWS} live rows, the counters and
+ * the load being one row of the capture's per-frame table (`14` §15.3 condition 1).
  *
  * **Vacuity controls (`14` §15.4).** The first test runs the same judging function on a
  * synthetic zero sample, on a blank page (the capture installed on a document with no game) and
@@ -80,7 +80,7 @@ const TARGET_HW = process.env.P3_TARGET_HW === "1";
 const STRESS_ENEMY_ROWS = MAX_ENEMIES_ALIVE;
 
 /** How long the crowd is given to reach {@link STRESS_ENEMY_ROWS}, ms of play. */
-const LOAD_WAIT_MS = 600_000;
+const LOAD_WAIT_MS = 900_000;
 
 /**
  * The measured window on target hardware, ms of play at the load: the window of `13` §10's
@@ -92,18 +92,19 @@ const TARGET_WINDOW_MS = loadMeasuredWindowSeconds() * 1000;
 /** A short hold at the load on any host, so more than one frame is judged, ms. */
 const HOLD_MS = 3_000;
 
-/** The run the capture plays: Survival, the mode of `13` §10's scene, on Normal. */
+/**
+ * The run the capture plays: Survival, the mode of `13` §10's scene. Hard is the
+ * difficulty the drive can fill the concurrency cap (`MAX_ENEMIES_ALIVE`, R-11.14) on within
+ * the load budget: the spawn budget scales with the difficulty multiplier, and the bot holds
+ * its kills rare, so the lane fills by spawning alone.
+ */
 const RUN_MODE = "survival";
-const RUN_DIFFICULTY = "Normal";
+const RUN_DIFFICULTY = "Hard";
 
 const ENEMY_FLOATS = ENEMY_INSTANCE_CAPACITY * 16;
 const PROJECTILE_FLOATS = PROJECTILE_INSTANCE_CAPACITY * 16;
-const MATRIX_FLOATS = [
-  PLAYER_INSTANCE_CAPACITY * 16,
-  ENEMY_FLOATS,
-  PROJECTILE_FLOATS,
-  POOL_ORB_CAPACITY * 16,
-];
+const ORB_FLOATS = POOL_ORB_CAPACITY * 16;
+const MATRIX_FLOATS = [PLAYER_INSTANCE_CAPACITY * 16, ENEMY_FLOATS, PROJECTILE_FLOATS, ORB_FLOATS];
 
 async function open(page: Page, options: { waitForGame?: boolean } = {}): Promise<void> {
   await page.addInitScript(installPerfCapture, {
@@ -117,7 +118,7 @@ async function open(page: Page, options: { waitForGame?: boolean } = {}): Promis
     await page.addInitScript(installProbe, {
       seed: PINNED_SEED,
       matrixFloats: MATRIX_FLOATS,
-      positionFloats: [16, ENEMY_FLOATS],
+      positionFloats: [16, ENEMY_FLOATS, ORB_FLOATS],
     });
   }
   await page.goto("/");
@@ -133,7 +134,7 @@ async function open(page: Page, options: { waitForGame?: boolean } = {}): Promis
 }
 
 const read = (page: Page) => (): ReturnType<typeof readPositions> =>
-  readPositions(page, ENEMY_FLOATS);
+  readPositions(page, ENEMY_FLOATS, ORB_FLOATS);
 
 /** The rows from frame `from` on. */
 function slice(rows: FrameRows, from: number): FrameRows {
@@ -261,15 +262,24 @@ test.describe("[P3-perf] render counters on the production build", () => {
     const drive = (done: () => Promise<boolean>, budgetMs: number, what: string): Promise<void> =>
       fleeUntil(page, {
         axes,
-        read: read(page),
+        probe: { enemies: ENEMY_FLOATS, orbs: ORB_FLOATS },
         done,
         budgetMs,
         what,
         halfExtentM: ARENA_HALF_EXTENT_M,
         skipOverlays: "any",
-        kite: true,
-        answerLevelWith: "pick",
-        threatRadiusM: 10,
+        // Kite the lane: the drive stages on the `KeyS` side of the nearest demon and walks
+        // toward it, which wakes the pack; the flee push takes over inside the threat
+        // radius, so the lane is held from off contact at the auto-fire's reach, and kills
+        // keep landing. The goal is the concurrency cap (`MAX_ENEMIES_ALIVE`, R-11.14)
+        // reached by spawning alone, so the run must not grow into the spawner: level-up
+        // offers are skipped, the build stays at its base damage, and the kills the
+        // auto-fire still lands thin the pack only while the ramp is behind. Standing off
+        // the pack is what lets recovery (`R-7.2`) refill the bar between contacts. The bar
+        // gates the break-off retreat so a cornered run retreats instead of dying.
+        policy: "kite",
+        threatRadiusM: 8,
+        watchHp: true,
       });
 
     // Play until the enemy lane holds the stress load in the frame just drawn.

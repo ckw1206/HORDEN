@@ -337,14 +337,14 @@ describe("R-12.11 — boss scaling", () => {
     // At D = 1 nothing is scaled — the property that makes it safe unconditionally.
     expect(bossHealthMult(1)).toBe(1);
     expect(bossDamageMult(1)).toBe(1);
-    // At D = 3, health is 1 + 0.5*2 = 2 and damage is 1 + 0.35*2 = 1.7 (D-93).
-    expect(bossHealthMult(3)).toBe(2);
+    // At D = 3, health is 1 + 0.15*2 = 1.3 and damage is 1 + 0.35*2 = 1.7 (D-93).
+    expect(bossHealthMult(3)).toBe(1.3);
     expect(bossDamageMult(3)).toBeCloseTo(1.7, 12);
     // The damage factor is not the bare D.
     expect(bossDamageMult(3)).not.toBe(3);
 
     const scaled = scaleBossStats(1000, 10, 3);
-    expect(scaled.maxHealth).toBe(2000);
+    expect(scaled.maxHealth).toBeCloseTo(1300, 10);
     expect(scaled.damage).toBeCloseTo(17, 10);
   });
 });

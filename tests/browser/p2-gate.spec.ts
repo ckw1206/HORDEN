@@ -55,11 +55,12 @@ const PINNED_SEED = 0xc1a5_51c0;
 
 /** Float lengths of the instance-matrix buffers, one per lane class (`09` §3.1). */
 const ENEMY_FLOATS = ENEMY_INSTANCE_CAPACITY * 16;
+const ORB_FLOATS = POOL_ORB_CAPACITY * 16;
 const MATRIX_FLOATS = [
   PLAYER_INSTANCE_CAPACITY * 16,
   ENEMY_FLOATS,
   PROJECTILE_INSTANCE_CAPACITY * 16,
-  POOL_ORB_CAPACITY * 16,
+  ORB_FLOATS,
 ];
 
 const NOT_IN_PHASE = "not in this phase";
@@ -71,7 +72,7 @@ async function prepare(page: Page): Promise<void> {
   await page.addInitScript(installProbe, {
     seed: PINNED_SEED,
     matrixFloats: MATRIX_FLOATS,
-    positionFloats: [16, ENEMY_FLOATS],
+    positionFloats: [16, ENEMY_FLOATS, ORB_FLOATS],
   });
   await page.setViewportSize({ width: 1280, height: 720 });
   mkdirSync(ARTIFACTS, { recursive: true });
@@ -95,7 +96,15 @@ async function assertPng(path: string): Promise<void> {
 
 async function shot(page: Page, name: string): Promise<void> {
   const path = resolve(ARTIFACTS, name);
-  await page.screenshot({ path });
+  // A failed drive can leave the software renderer wedged with a CDP backlog; an
+  // unbounded screenshot would then hold the test hostage until its whole budget is
+  // gone. Bound each attempt, retry once after a drain pause, then fail honestly.
+  try {
+    await page.screenshot({ path, timeout: 30_000 });
+  } catch {
+    await page.waitForTimeout(2_000);
+    await page.screenshot({ path, timeout: 30_000 });
+  }
   await assertPng(path);
 }
 
@@ -289,7 +298,7 @@ async function playUntilLevel(
 ): Promise<void> {
   await fleeUntil(page, {
     axes,
-    read: read(page),
+    probe: { enemies: ENEMY_FLOATS },
     // The level figure alone cannot be the goal: an offer queued by the crossing still has
     // to be answered, so the drive also waits for the offer screen to be gone and holds that
     // for {@link OFFER_SETTLE_MS} (grace: `R-9.8`).
@@ -308,7 +317,7 @@ async function playUntilLevel(
     threatRadiusM: 8,
     skipOverlays: "any",
     answerLevelWith: "pick",
-    kite: true,
+    policy: "kite",
   });
 }
 
@@ -747,7 +756,12 @@ test.describe("[P2] menus, kinematics, saving and bosses on the production build
   test("@P2 survival: the first periodic boss shows its bar; no input shows none", async ({
     page,
   }) => {
-    test.setTimeout(900_000);
+    // The test's own worst case: the no-input wait, a reload, calibration and a full drive.
+    // The drive budget is sized from measurement, not hope: a deep crowd costs frames, the
+    // fixed step drops excess sub-steps (`MAX_SUB_STEPS`, R-14.2), and the sim clock runs at
+    // roughly a sixth of real time at this depth — reaching the boss's tick takes ~20 wall
+    // minutes. The test ceiling above must stay above the drive budget plus the other stages.
+    test.setTimeout(3_000_000);
     const diagnostics = collectErrors(page);
     await prepare(page);
 
@@ -764,9 +778,28 @@ test.describe("[P2] menus, kinematics, saving and bosses on the production build
     }
     expect(await page.getByTestId("hud-boss").count(), "no boss bar on the idle run").toBe(0);
 
-    // The run proper, played by running away from the demons.
+    // The run proper, played the drive the balance pass measures the economy against: flee
+    // what reaches the threat ring, collect the nearest orb in every gap, else close on the
+    // nearest demon so the auto-fire keeps working (`fendVector`, the drive the `D-52` note
+    // under `R-9.5` measures the level-up pacing against).
+    // Collecting is the economy: banked orbs level the run (`R-9.5`), levels raise the bar and
+    // its auto-fire, the swarm stays shallow, and the bar's real heals — elite globes
+    // (`R-9.3`) and the rare fallback card (`R-9.11`) — keep pace. Drives that only close or
+    // only flee leave the orbs on the floor, never level, and lose the bar to the chip. The
+    // bar still gates the break-off retreat so a cornered run retreats instead of dying.
+    // Fresh profile for the played run: earlier scenes in this file leave meta unlocks on the
+    // origin (charter §6.5 saves are cross-run), and a meta-strengthens the run changes the
+    // seeded spawn stream the drives play against. The idle half above has already shown
+    // what it needs to show.
+    await page.addInitScript(() => window.localStorage.clear());
+    // Normal is the rulebook's reference setting (`R-11.5`) and the difficulty the fend shape
+    // needs: at the easier settings the spawn budget itself is scaled down
+    // (`R-11.13` reads `R-11.5`'s scalar), so kills, XP and levels all thin and the drive
+    // above never opens its economy. The boss binds at its Survival tick on every setting
+    // (`R-1.12`), and the vacuity half above stays on Normal, where the idle player still
+    // dies before a boss exists.
     await page.reload();
-    await beginRun(page, { mode: "survival" });
+    await beginRun(page, { mode: "survival", difficulty: "Normal" });
     await page.locator("[data-game-host]").focus();
     await expect.poll(async () => (await playerMatrix(page)) !== null).toBe(true);
     const axes = await calibrateAxes(page, read(page));
@@ -775,15 +808,16 @@ test.describe("[P2] menus, kinematics, saving and bosses on the production build
     try {
       await fleeUntil(page, {
         axes,
-        read: read(page),
+        probe: { enemies: ENEMY_FLOATS, orbs: ORB_FLOATS },
         done: async () => (await page.getByTestId("hud-boss").count()) > 0,
-        budgetMs: 600_000,
+        budgetMs: 2_100_000,
         what: "the first Survival boss",
         halfExtentM: ARENA_HALF_EXTENT_M,
         skipOverlays: "any",
-        kite: true,
+        policy: "fend",
+        threatRadiusM: 8,
         answerLevelWith: "pick",
-        threatRadiusM: 10,
+        watchHp: true,
       });
       reached = true;
     } catch (error) {
@@ -795,7 +829,29 @@ test.describe("[P2] menus, kinematics, saving and bosses on the production build
         .textContent()
         .catch(() => "")) ?? ""
     ).trim();
-    await shot(page, "P2-survival-boss.png");
+    // Freeze the frame before the evidence shot: a paused run lets the software
+    // renderer quiesce instead of stacking screenshots behind live draw calls.
+    if (reached) {
+      try {
+        await page.keyboard.press("Escape");
+        await page.waitForTimeout(1_000);
+      } catch {
+        /* the shot below carries the real failure */
+      }
+    }
+    // The evidence shot raced against a deadline: after a defeat the page can starve the
+    // screencast (no new frames) or be closed outright, and an unhurried screenshot then
+    // blocks until the test timeout buries the real failure recorded below.
+    try {
+      await Promise.race([
+        shot(page, "P2-survival-boss.png"),
+        new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error("evidence shot timed out")), 15_000),
+        ),
+      ]);
+    } catch {
+      mergeCounters({ survival: { shotSkipped: true } });
+    }
     mergeCounters({
       survival: { bossBarSeen: reached, timer, failure: reached ? null : failure },
     });

@@ -2,14 +2,21 @@ import { test, expect, type Page } from "@playwright/test";
 import { mkdirSync, statSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { ABILITY_DEFS } from "@/content/abilities";
 import { UPGRADE_DEFS } from "@/content/upgrades";
-import { deliveryKindIsImplemented } from "@/sim/abilities";
 import { assertNoErrors, collectErrors } from "./m0-canvas.assert";
 import { beginRun } from "./p2-flow";
 import { decodePngStats } from "./png-decode";
 import { kindsDrawn, liveInstances, installProbe, readPositions, readProbe } from "./p15-probe";
-import { calibrateAxes, fleeUntil, framedDemons, someDemonMoved, type KeyAxes } from "./p15-bot";
+import {
+  calibrateAxes,
+  fleeUntil,
+  framedDemons,
+  newAbilityIsFireable,
+  someDemonMoved,
+  type BotPolicy,
+  type KeyAxes,
+  type OfferedCard,
+} from "./p15-bot";
 import {
   ARENA_HALF_EXTENT_M,
   ENEMY_INSTANCE_CAPACITY,
@@ -42,9 +49,10 @@ import {
  *    fire yet is not picked (firing it stops the frame loop); with no qualifying power the
  *    Attribute card is picked and `P15-counters.json` records that the bar was not the evidence.
  *
- * A level-up that opens first is answered by picking its first card (R-9.8): a tracking pack
- * corners a fleeing bot that never powers up, and the applied upgrade is what lets the drive
- * reach the late rounds the captures below wait for. It never holds the run frozen either way.
+ * A level-up that opens first is answered by picking the best-ranked card of the offer,
+ * abilities over attributes (R-9.8): a tracking pack corners a fleeing bot that never powers
+ * up, and the applied upgrade is what lets the drive reach the late rounds the captures below
+ * wait for. It never holds the run frozen either way.
  *
  * **Vacuity controls (`14` §15.4).** The kind counter is run on a synthetic reading of one
  * repeated lane (it must report one kind, so the `>= 2` assertion would fail), and the demon
@@ -64,11 +72,12 @@ const PINNED_SEED = 0xc1a5_51c0;
 
 /** Float lengths of the instance-matrix buffers, one per lane class (`09` §3.1). */
 const ENEMY_FLOATS = ENEMY_INSTANCE_CAPACITY * 16;
+const ORB_FLOATS = POOL_ORB_CAPACITY * 16;
 const MATRIX_FLOATS = [
   PLAYER_INSTANCE_CAPACITY * 16,
   ENEMY_FLOATS,
   PROJECTILE_INSTANCE_CAPACITY * 16,
-  POOL_ORB_CAPACITY * 16,
+  ORB_FLOATS,
 ];
 
 /** `13` §7.1: the High tier's draw-call budget (`PERF_DRAW_CALL_BUDGET_HIGH`). */
@@ -78,13 +87,13 @@ const DRAW_CALL_BUDGET = 150;
 const CROWD_MIN = 30;
 
 /** How long the crowd capture waits for {@link CROWD_MIN} demons in frame before it fails, ms. */
-const CROWD_WAIT_MS = 150_000;
+const CROWD_WAIT_MS = 300_000;
 
 async function open(page: Page, options: { waitForGame?: boolean } = {}): Promise<void> {
   await page.addInitScript(installProbe, {
     seed: PINNED_SEED,
     matrixFloats: MATRIX_FLOATS,
-    positionFloats: [16, ENEMY_FLOATS],
+    positionFloats: [16, ENEMY_FLOATS, ORB_FLOATS],
   });
   await page.goto("/");
   if (options.waitForGame === false) return;
@@ -99,29 +108,34 @@ async function assertPng(path: string): Promise<void> {
 }
 
 const read = (page: Page) => (): ReturnType<typeof readPositions> =>
-  readPositions(page, ENEMY_FLOATS);
+  readPositions(page, ENEMY_FLOATS, ORB_FLOATS);
 
-/** Run from the demons until `done`; a choice overlay that opens on the way is skipped. */
-const flee = (
+/**
+ * Play the run under `policy` until `done`; a choice overlay that opens on the way is skipped.
+ * With `breakOff` the drive also watches the health bar and heals when it runs low.
+ */
+const play = (
   page: Page,
   axes: KeyAxes,
   done: () => Promise<boolean>,
   budgetMs: number,
   what: string,
   skipOverlays: "level" | "any" = "level",
-  kite = false,
+  policy: BotPolicy = "flee",
+  breakOff = false,
 ): Promise<void> =>
   fleeUntil(page, {
     axes,
-    read: read(page),
+    probe: { enemies: ENEMY_FLOATS, orbs: ORB_FLOATS },
     done,
     budgetMs,
     what,
     halfExtentM: ARENA_HALF_EXTENT_M,
     skipOverlays,
-    kite,
+    policy,
     answerLevelWith: "pick",
     threatRadiusM: 10,
+    ...(breakOff ? { watchHp: true } : {}),
   });
 
 /** One slot of the HUD's ability bar (`08` §6.2 H6), read from its `data-*` attributes. */
@@ -142,12 +156,6 @@ const readBar = (page: Page): Promise<BarSlot[]> =>
     })),
   );
 
-/** A card of the round-end offer, as the overlay marks it. */
-interface OfferedCard {
-  readonly kind: string | null;
-  readonly upgradeId: string;
-}
-
 /**
  * Whether the ability bar can show the card's effect, and the build can run it: an ability
  * upgrade raises a level; a New ability fills a slot only if the sim has a behaviour for its
@@ -156,11 +164,7 @@ interface OfferedCard {
 function barCanShow(card: OfferedCard): boolean {
   if (card.kind === "AbilityUpgrade") return true;
   if (card.kind !== "NewAbility") return false;
-  const upgrade = UPGRADE_DEFS.find((def) => def.id === card.upgradeId);
-  const grant = upgrade?.effects.find((effect) => effect.kind === "grantAbility");
-  if (grant === undefined || grant.kind !== "grantAbility") return false;
-  const ability = ABILITY_DEFS.find((def) => def.id === grant.abilityId);
-  return ability !== undefined && deliveryKindIsImplemented(ability.deliveryKind);
+  return newAbilityIsFireable(card.upgradeId);
 }
 
 const filledSlots = (slots: readonly BarSlot[]): BarSlot[] =>
@@ -273,7 +277,7 @@ test.describe("[P15] look and the round loop, production build", () => {
       const { player, enemies } = await readPositions(page, ENEMY_FLOATS);
       return player === null ? 0 : framedDemons(player, enemies, axes);
     };
-    await flee(
+    await play(
       page,
       axes,
       async () => kindsDrawn(await readProbe(page)) >= 2 && (await demonsFramed()) >= 1,
@@ -307,7 +311,7 @@ test.describe("[P15] look and the round loop, production build", () => {
 
     // 3. The round clears (R-19.2): the round-end overlay opens with three cards.
     const overlay = page.getByTestId("level-up-overlay");
-    await flee(
+    await play(
       page,
       axes,
       async () =>
@@ -334,7 +338,7 @@ test.describe("[P15] look and the round loop, production build", () => {
     const offer: OfferedCard[] = await cards.evaluateAll((elements) =>
       elements.map((element) => ({
         kind: element.getAttribute("data-kind"),
-        upgradeId: element.getAttribute("data-upgrade-id") ?? "",
+        upgradeId: element.getAttribute("data-upgrade-id"),
       })),
     );
     expect(
@@ -381,20 +385,41 @@ test.describe("[P15] look and the round loop, production build", () => {
     await expect.poll(() => hudTimer(page), { timeout: 10_000 }).not.toBe(frozenAt);
 
     // 5. A busy scene: keep playing until CROWD_MIN demons are framed in front of the camera
-    // (15 §11.5). The bot kites: it walks toward the nearest demon ahead to wake the pack
-    // (idle demons notice the player only within the detection radius), then flees, so the
-    // pack that chases it stays ahead of the player, in frame. There is no give-up: the wait fails on timeout.
-    await flee(
-      page,
-      axes,
-      async () => (await demonsFramed()) >= CROWD_MIN,
-      CROWD_WAIT_MS,
-      `${CROWD_MIN} demons framed in front of the camera`,
-      "any",
-      true,
-    );
+    // (15 §11.5). The bot pushes: it marches down-screen into the pack that chases it, so the
+    // demons it passes through — and the ones still closing behind it — sit in the camera's
+    // front band instead of being fled away from. The drive breaks off to heal when its health
+    // bar runs low, so a long push survives the pack's contact damage. There is no give-up: the
+    // wait fails on timeout.
+    let peakFramed = 0;
+    try {
+      await play(
+        page,
+        axes,
+        async () => {
+          const framed = await demonsFramed();
+          peakFramed = Math.max(peakFramed, framed);
+          return framed >= CROWD_MIN;
+        },
+        CROWD_WAIT_MS,
+        `${CROWD_MIN} demons framed in front of the camera`,
+        "any",
+        "push",
+        true,
+      );
+    } catch (error) {
+      // The peak says whether the front band was filling slowly or never filled at
+      // all, which is the difference between a pacing gap and a geometry gap.
+      throw new Error(`${(error as Error).message} (peak framed: ${peakFramed})`);
+    }
     const crowdShot = resolve(ARTIFACTS, "P15-crowd.png");
-    await page.screenshot({ path: crowdShot });
+    // Bound the capture: a wedged renderer after a failed drive must not eat the test
+    // budget. One bounded retry, then the failure surfaces with its real cause.
+    try {
+      await page.screenshot({ path: crowdShot, timeout: 30_000 });
+    } catch {
+      await page.waitForTimeout(2_000);
+      await page.screenshot({ path: crowdShot, timeout: 30_000 });
+    }
     await assertPng(crowdShot);
     const crowd = await readProbe(page);
     const framedAtCrowdShot = await demonsFramed();

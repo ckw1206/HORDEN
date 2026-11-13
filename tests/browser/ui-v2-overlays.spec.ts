@@ -64,7 +64,7 @@ test("@UIv2-overlays level-up, pause and results in a real run", async ({ page }
   const axes = await calibrateAxes(page, read);
   await fleeUntil(page, {
     axes,
-    read,
+    probe: { enemies: ENEMY_FLOATS },
     done: async () => (await overlay.count()) > 0,
     budgetMs: 220_000,
     what: "the first offer opening",

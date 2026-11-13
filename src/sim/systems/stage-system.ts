@@ -672,16 +672,14 @@ function stepFinalRegion(sim: Sim, scratch: StageScratch, region: RegionDef): vo
  * cadence is frozen with the rest of gameplay during `LEVEL_UP`/`PAUSED`, which is
  * what `R-14.3` prescribes for a gameplay system.
  *
- * **The spawned boss is not yet realised as an encounter.** `stepSurvivalBossCadence`
- * returns the id, the count and the `D(t)` scalar; turning that into a live
- * `BossEncounter` needs a boss entity handle, and **no enemy/boss entity
- * allocation path exists in the tree** (`SpawnSystem`'s own header records the
- * same seam: the director fills a request buffer that no drain step consumes).
- * This function therefore records the advance in the hashed cadence state
+ * **The cadence records the advance; `BossStartSystem` realises the encounter.**
+ * This function writes the due boss into the hashed cadence state
  * (`bossesSpawned`, `nextSurvivalBossAtS`, `bossCycleIndex` — all folded through
- * `world.budget`) and does **not** invent an entity to appear complete
- * (`AGENTS.md` §5). Realising the encounter is the follow-up the spawn-drain step
- * unblocks.
+ * `world.budget`) and nothing else. `startDueSurvivalBoss` watches the mirror,
+ * and when it moves past the value it last acted on it launches the cycle entry
+ * (`R-1.12`, `R-12.11`) through `launchEncounter`; the spawn drain
+ * (`sim/spawn/spawn-drain`) then turns the request into a live boss entity, so
+ * the encounter is on the world the tick after the cadence records it.
  */
 function stepSurvivalCadence(sim: Sim, scratch: StageScratch): void {
   const { world } = sim;

@@ -1,16 +1,27 @@
 /**
- * The P1.5 gate's driver: which movement keys keep the player away from the demons.
+ * The browser gates' driver: which movement keys steer the player through a run.
  *
  * With no input the player dies within seconds of the first round (the round burst spawns
- * demons at once), and a fixed key pattern dies before the 30 s round clears. The gate needs a
- * run that reaches the round-end choice, so it plays the way a person would: it runs away from
- * the demons. It reads only what the renderer was told to draw (`./p15-probe`) and presses only
- * the keys a player has. A pure function so its own logic is unit-tested
- * (`tests/unit/app/p15-gate-bot.test.ts`).
+ * demons at once), and a fixed key pattern dies before the 30 s round clears. The gates need
+ * runs that reach their goals — a choice screen, a boss bar, the stress load — so the bot plays
+ * the way a person would, by a policy: away from the demons (flee), waking and leading them
+ * (kite), fighting them at the auto-fire's reach (engage), marching so the chase trails into
+ * the camera (push), or fleeing when threatened and otherwise gathering orbs and pressing the
+ * attack (fend). It reads only what the renderer was told to draw (`./p15-probe`) and
+ * presses only the keys a player has — the reading, the policy and the key presses run inside
+ * the page on the frame cadence, so steering never waits behind the draw thread, while the
+ * driver side answers choice overlays, polls the loop's state and ends the drive. A pure
+ * function so its own logic is unit-tested (`tests/unit/app/p15-gate-bot.test.ts`).
  */
 
 import type { Page } from "@playwright/test";
-import type { Point } from "./p15-probe";
+import { ABILITY_DEFS } from "@/content/abilities";
+import { UPGRADE_DEFS } from "@/content/upgrades";
+import { deliveryKindIsImplemented } from "@/sim/abilities";
+import { CATEGORY_RANK } from "../harness/play-bot";
+import { probePositions, type Point } from "./p15-probe";
+
+export { CATEGORY_RANK };
 
 /** The movement keys. */
 export type MoveKey = "KeyW" | "KeyA" | "KeyS" | "KeyD";
@@ -129,6 +140,259 @@ export function kiteVector(
   return { x: stageX - player.x, z: stageZ - player.z };
 }
 
+/** Orbs within this distance are collected when nothing threatens, metres. */
+export const ORB_SEEK_M = 9;
+
+/**
+ * The drive that plays the run the way a person does: {@link fleeVector} while a demon
+ * threatens; when none does, the nearest orb within {@link ORB_SEEK_M} — collecting it banks
+ * the XP that levels the player (`R-9.5`) and the globe that heals (`R-7.2`); with no orb in
+ * reach, the nearest demon, so the auto-fire keeps working the pack and spawning outpaces
+ * itself instead of the pack growing behind a fleeing player. `null` with nothing to reach.
+ */
+export function fendVector(
+  player: Point,
+  enemies: readonly Point[],
+  orbs: readonly Point[],
+  halfExtentM: number,
+  threatRadiusM: number = THREAT_RADIUS_M,
+): Point | null {
+  const flee = fleeVector(player, enemies, halfExtentM, threatRadiusM);
+  if (flee !== null) return flee;
+  let orb: Point | null = null;
+  let orbD = Number.POSITIVE_INFINITY;
+  for (const o of orbs) {
+    const d = Math.hypot(o.x - player.x, o.z - player.z);
+    if (d < orbD) {
+      orbD = d;
+      orb = o;
+    }
+  }
+  if (orb !== null && orbD <= ORB_SEEK_M && orbD > 0.3) {
+    return { x: orb.x - player.x, z: orb.z - player.z };
+  }
+  let nearest: Point | null = null;
+  let nearestD = Number.POSITIVE_INFINITY;
+  for (const enemy of enemies) {
+    const d = Math.hypot(enemy.x - player.x, enemy.z - player.z);
+    if (d < nearestD) {
+      nearestD = d;
+      nearest = enemy;
+    }
+  }
+  if (nearest === null) return null;
+  return { x: nearest.x - player.x, z: nearest.z - player.z };
+}
+
+/** A drive that gathers only in a real lull: nothing chasing inside this radius, metres. */
+export const EVADE_SAFE_M = 12;
+
+/**
+ * The drive for a run whose goal is the crowd, not the kill count: {@link fleeVector}
+ * whenever anything chases, and the nearest orb within {@link ORB_SEEK_M} in a lull —
+ * nothing closer than {@link safeRadiusM}. Collecting in the lull banks the XP that levels
+ * the player (`R-9.5`), so the bar grows through upgrades instead of standing still at base
+ * health while a fleeing pack piles up behind. Idle when safe with no orb in reach: the
+ * spawner brings the next pack.
+ */
+export function evadeVector(
+  player: Point,
+  enemies: readonly Point[],
+  orbs: readonly Point[],
+  halfExtentM: number,
+  threatRadiusM: number,
+  safeRadiusM: number = EVADE_SAFE_M,
+): Point | null {
+  let nearestD = Number.POSITIVE_INFINITY;
+  for (const enemy of enemies) {
+    const d = Math.hypot(enemy.x - player.x, enemy.z - player.z);
+    if (d < nearestD) nearestD = d;
+  }
+  if (nearestD >= safeRadiusM) {
+    let orb: Point | null = null;
+    let orbD = Number.POSITIVE_INFINITY;
+    for (const o of orbs) {
+      const d = Math.hypot(o.x - player.x, o.z - player.z);
+      if (d < orbD) {
+        orbD = d;
+        orb = o;
+      }
+    }
+    if (orb !== null && orbD <= ORB_SEEK_M && orbD > 0.3) {
+      return { x: orb.x - player.x, z: orb.z - player.z };
+    }
+  }
+  return fleeVector(player, enemies, halfExtentM, threatRadiusM);
+}
+
+/** A demon nearer than this makes {@link engageVector} back off, metres. */
+export const ENGAGE_MIN_M = 4;
+
+/**
+ * The direction for fighting rather than escaping: walk toward the nearest demon within
+ * `threatRadiusM`, backing off like {@link fleeVector} inside {@link ENGAGE_MIN_M}. Held just
+ * outside the back-off radius the pack sits inside the auto-abilities' reach, so kills and XP
+ * keep landing (`R-9.3`) and the crowd pays for its own spawns: the live count rests at the
+ * equilibrium the auto-fire can hold down, which keeps the frame loop near real time. `null`
+ * with no demon in reach and no wall to leave.
+ */
+export function engageVector(
+  player: Point,
+  enemies: readonly Point[],
+  halfExtentM: number,
+  threatRadiusM: number = THREAT_RADIUS_M,
+): Point | null {
+  const back = fleeVector(player, enemies, halfExtentM, ENGAGE_MIN_M);
+  if (back !== null) return back;
+  let nearest: Point | null = null;
+  let nearestD2 = Number.POSITIVE_INFINITY;
+  for (const enemy of enemies) {
+    const dx = enemy.x - player.x;
+    const dz = enemy.z - player.z;
+    const d2 = dx * dx + dz * dz;
+    if (d2 < nearestD2) {
+      nearestD2 = d2;
+      nearest = enemy;
+    }
+  }
+  const wall = fleeVector(player, [], halfExtentM, 0);
+  if (nearest === null || nearestD2 > threatRadiusM * threatRadiusM) return wall;
+  const dx = nearest.x - player.x;
+  const dz = nearest.z - player.z;
+  const length = Math.hypot(dx, dz);
+  const x = dx / length + (wall?.x ?? 0);
+  const z = dz / length + (wall?.z ?? 0);
+  return Math.hypot(x, z) < 1e-6 ? null : { x, z };
+}
+
+/** A demon nearer than this makes {@link pushVector} back off instead of marching, metres. */
+export const PUSH_BACK_OFF_M = 4;
+
+/**
+ * The direction for keeping the pursuing pack in the picture: march along `KeyS` (down-screen),
+ * so the pack chases through the player's last positions and trails into the frame's front band
+ * instead of being dragged away from it. A demon inside {@link PUSH_BACK_OFF_M} takes the flee
+ * push instead, which restores the distance while the march resumes. A crowd farther than the
+ * back-off radius never steers the march — fleeing from it would point the player away from the
+ * very demons that fill the picture. The wall pull still applies, so the march turns along the
+ * `KeyS` edge rather than into the corner.
+ */
+export function pushVector(
+  player: Point,
+  enemies: readonly Point[],
+  halfExtentM: number,
+  axes: KeyAxes,
+  threatRadiusM: number = THREAT_RADIUS_M,
+): Point | null {
+  let nearestD2 = Number.POSITIVE_INFINITY;
+  for (const enemy of enemies) {
+    const dx = enemy.x - player.x;
+    const dz = enemy.z - player.z;
+    if (dx * dx + dz * dz < nearestD2) nearestD2 = dx * dx + dz * dz;
+  }
+  if (nearestD2 < PUSH_BACK_OFF_M * PUSH_BACK_OFF_M) {
+    return fleeVector(player, enemies, halfExtentM, threatRadiusM);
+  }
+  const wall = fleeVector(player, [], halfExtentM, 0);
+  const x = axes.KeyS.x + (wall?.x ?? 0);
+  const z = axes.KeyS.z + (wall?.z ?? 0);
+  return Math.hypot(x, z) < 1e-6 ? null : { x, z };
+}
+
+/** Below this fraction of maximum health a drive breaks off to heal; see {@link retreatState}. */
+export const RETREAT_HP_FRAC = 0.4;
+
+/** The fraction of maximum health that ends a break-off; see {@link retreatState}. */
+export const RETURN_HP_FRAC = 0.75;
+
+/** How far a broken-off drive runs from the demons, metres — wider than the threat radius. */
+export const RETREAT_THREAT_M = 24;
+
+/**
+ * The nearest demon a broken-off drive tolerates before it walks the fight out instead of
+ * stepping to a globe, metres. Outside this ring the run is faster than its pursuers, so the
+ * stride to an orb costs no contact hits (`R-7.2`).
+ */
+export const RETREAT_GATHER_GUARD_M = 8;
+
+/**
+ * The radius at which a broken-off drive starts to run around its nearest pursuer, metres.
+ * Inside it the flee bearing turns off the away-axis by a fixed side that grows as the demon
+ * closes; at or above it the break-off steers on the plain {@link fleeVector} (`R-7.2`).
+ */
+export const RETREAT_ORBIT_M = 3;
+
+/**
+ * The tangent of the widest bearing the escape takes off the away-axis, reached at contact:
+ * the run slips around the pursuer it cannot out-distance instead of trading hits head-on
+ * (`R-7.2`). The side of the turn is fixed — no clock, no randomness, no tied-case flip.
+ */
+export const RETREAT_ORBIT_TAN = 1;
+
+/**
+ * The retreat hysteresis: the run leaves the fight below {@link RETREAT_HP_FRAC} of maximum
+ * health and rejoins it only at {@link RETURN_HP_FRAC}. Contact damage against a swarm out-runs
+ * the regen (`R-7.2`), so only distance from every threat lets the bar rebuild; the two
+ * thresholds keep the state from chattering between fight and flight.
+ */
+export function retreatState(wasRetreating: boolean, hpFrac: number): boolean {
+  return wasRetreating ? hpFrac < RETURN_HP_FRAC : hpFrac < RETREAT_HP_FRAC;
+}
+
+/**
+ * The direction for a broken-off drive: the nearest globe within {@link ORB_SEEK_M} while the
+ * pack keeps {@link RETREAT_GATHER_GUARD_M} of distance — the globes on the ground are what
+ * rebuild the bar (`R-7.2`), and a break-off that never gathers starves itself of the healing
+ * it exists to reach — otherwise the {@link fleeVector} push from a wider demon ring, its
+ * bearing turned counterclockwise around the nearest pursuer inside {@link RETREAT_ORBIT_M}:
+ * a surrounding pack can cancel the repulsions to nothing, and a bearing off the away-axis is
+ * what slips the pocket instead of walking into it (`R-7.2`).
+ */
+export function retreatVector(
+  player: Point,
+  enemies: readonly Point[],
+  halfExtentM: number,
+  orbs: readonly Point[] = [],
+  threatRadiusM: number = RETREAT_THREAT_M,
+): Point | null {
+  let nearestD = Number.POSITIVE_INFINITY;
+  let nearest: Point | null = null;
+  for (const enemy of enemies) {
+    const d = Math.hypot(enemy.x - player.x, enemy.z - player.z);
+    if (d < nearestD) {
+      nearestD = d;
+      nearest = enemy;
+    }
+  }
+  if (nearestD > RETREAT_GATHER_GUARD_M) {
+    let orb: Point | null = null;
+    let orbD = Number.POSITIVE_INFINITY;
+    for (const o of orbs) {
+      const d = Math.hypot(o.x - player.x, o.z - player.z);
+      if (d < orbD) {
+        orbD = d;
+        orb = o;
+      }
+    }
+    if (orb !== null && orbD <= ORB_SEEK_M && orbD > 0.3) {
+      return { x: orb.x - player.x, z: orb.z - player.z };
+    }
+  }
+  const flee = fleeVector(player, enemies, halfExtentM, threatRadiusM);
+  // `nearest === null` exactly when no enemy was scanned, which also leaves `nearestD` past
+  // every radius, so the first clause alone already answers both disengaged cases.
+  if (nearestD >= RETREAT_ORBIT_M || nearest === null) return flee;
+  // Encirclement can cancel the repulsions to nothing; then even the away-axis is a choice,
+  // and a bearing off it is what slips the pocket instead of walking into it (R-7.2).
+  const base = flee ?? { x: player.x - nearest.x, z: player.z - nearest.z };
+  const bl = Math.hypot(base.x, base.z);
+  if (bl < 1e-6) return null;
+  const w = 1 - nearestD / RETREAT_ORBIT_M;
+  const ox = base.x / bl - w * RETREAT_ORBIT_TAN * (base.z / bl);
+  const oz = base.z / bl + w * RETREAT_ORBIT_TAN * (base.x / bl);
+  return { x: ox, z: oz };
+}
+
 /** The keys to hold for a flee direction: every key carrying at least {@link KEY_SHARE} of it. */
 export function keysFor(direction: Point | null, axes: KeyAxes): MoveKey[] {
   if (direction === null) return [];
@@ -142,8 +406,15 @@ export function keysFor(direction: Point | null, axes: KeyAxes): MoveKey[] {
   return keys;
 }
 
-/** What a gate reads from the page: the player and the demons, as drawn. */
-export type ReadPositions = () => Promise<{ player: Point | null; enemies: Point[] }>;
+/**
+ * What a gate reads from the page: the player and the demons, as drawn; `orbs` when the probe
+ * captures the orb buffer too — the XP orbs and heal globes, as drawn.
+ */
+export type ReadPositions = () => Promise<{
+  player: Point | null;
+  enemies: Point[];
+  orbs?: readonly Point[];
+}>;
 
 /** Hold `KeyW` then `KeyD` for a moment each and measure where the camera makes them go. */
 export async function calibrateAxes(page: Page, read: ReadPositions): Promise<KeyAxes> {
@@ -161,8 +432,110 @@ export async function calibrateAxes(page: Page, read: ReadPositions): Promise<Ke
   return axesFromCalibration(w, d);
 }
 
-/** How often the keys are re-chosen, ms. */
-export const STEER_MS = 120;
+/**
+ * How often the drive polls the in-page steer loop and answers overlays, ms. The steering
+ * itself runs in the page on the frame cadence, not on this clock.
+ */
+export const STEER_MS = 40;
+
+/** A demon this close is in contact range, metres — the swarm measure for the burst buttons. */
+export const CLOSE_M = 2.5;
+
+/** Minimum ms between two dash presses, so each press spends one charge (R-3.9). */
+export const DASH_COOLDOWN_MS = 400;
+
+/** Minimum ms between two jump presses. */
+export const JUMP_COOLDOWN_MS = 2_000;
+
+/** Hold on a burst key long enough for the fixed step to sample it as a clean press. */
+const BUTTON_HOLD_MS = 50;
+
+/** One card of an open offer, as its DOM row exposes it. */
+export interface OfferedCard {
+  readonly kind: string | null;
+  readonly upgradeId: string | null;
+}
+
+/**
+ * Whether the sim can fire the ability a New-ability card grants: a delivery kind with no
+ * behaviour in the sim throws when fired and stops the frame loop, so such a card is never
+ * picked.
+ */
+export function newAbilityIsFireable(upgradeId: string | null): boolean {
+  if (upgradeId === null) return false;
+  const upgrade = UPGRADE_DEFS.find((def) => def.id === upgradeId);
+  const grant = upgrade?.effects.find((effect) => effect.kind === "grantAbility");
+  if (grant === undefined || grant.kind !== "grantAbility") return false;
+  const ability = ABILITY_DEFS.find((def) => def.id === grant.abilityId);
+  return ability !== undefined && deliveryKindIsImplemented(ability.deliveryKind);
+}
+
+/**
+ * Upgrades that grow the bar instead of the damage behind it. A run under stress banks
+ * survival by taking these when the bar is low: `up_attr_max_health` grows maximum health
+ * (`R-7.1`), `stone_skin` adds the per-second regen (`R-7.2`) — the only in-run
+ * healing a fleeing drive can rely on, since globes drop only from elites (`R-9.3`).
+ */
+export const SUSTAIN_UPGRADE_IDS: readonly string[] = ["up_attr_max_health", "stone_skin"];
+
+/** At or below this fraction of the bar, a sustain card in the offer outranks the rank map. */
+export const SUSTAIN_HP_FRAC = 0.6;
+
+/**
+ * Which offered card to take, by index: the lowest {@link CATEGORY_RANK}; a category the map
+ * does not name ranks below every named one, and ties keep the earlier card. A New-ability
+ * card the sim cannot fire is not a candidate. An offer with no candidate has no pick.
+ * With the bar at or below {@link SUSTAIN_HP_FRAC}, a card in {@link SUSTAIN_UPGRADE_IDS}
+ * outranks the whole map — damage does not stop the run, the bar does.
+ */
+export function pickCardIndex(
+  cards: readonly OfferedCard[],
+  isFireable: (upgradeId: string | null) => boolean = newAbilityIsFireable,
+  hpFrac: number | null = null,
+): number | null {
+  if (hpFrac !== null && hpFrac <= SUSTAIN_HP_FRAC) {
+    for (let index = 0; index < cards.length; index += 1) {
+      const upgradeId = cards[index]!.upgradeId;
+      if (upgradeId !== null && SUSTAIN_UPGRADE_IDS.includes(upgradeId)) return index;
+    }
+  }
+  let best = -1;
+  let bestRank = Infinity;
+  for (let index = 0; index < cards.length; index += 1) {
+    const card = cards[index]!;
+    if (card.kind === "NewAbility" && !isFireable(card.upgradeId)) continue;
+    const rank = card.kind === null ? 50 : (CATEGORY_RANK[card.kind] ?? 50);
+    if (rank < bestRank) {
+      bestRank = rank;
+      best = index;
+    }
+  }
+  return best < 0 ? null : best;
+}
+
+/**
+ * Which burst buttons to press this poll: dash when contact swarms — two or more demons inside
+ * {@link CLOSE_M}, or one while the break-off retreat pulls away and a pursuer is still
+ * closing — and jump whenever one demon is in contact range and dash was not the answer. The
+ * cooldowns gate re-pressing; a press with no charge left is a no-op in the sim, so the bot
+ * never needs to read the charge count.
+ */
+export function burstButtons(input: {
+  readonly closeCount: number;
+  readonly nearestM: number | null;
+  readonly retreating: boolean;
+  readonly hurt: boolean;
+  readonly sinceDashMs: number;
+  readonly sinceJumpMs: number;
+}): { dash: boolean; jump: boolean } {
+  const swarmed =
+    input.closeCount >= 2 ||
+    (input.closeCount >= 1 && input.hurt) ||
+    (input.retreating && input.nearestM !== null && input.nearestM < CLOSE_M + 2);
+  const dash = swarmed && input.sinceDashMs >= DASH_COOLDOWN_MS;
+  const jump = !dash && input.closeCount >= 1 && input.sinceJumpMs >= JUMP_COOLDOWN_MS;
+  return { dash, jump };
+}
 
 /**
  * How {@link fleeUntil} answered the run's choice overlays, counted from the buttons the bot
@@ -179,10 +552,18 @@ export interface DriveTally {
   roundSkipped: number;
 }
 
+/** How {@link fleeUntil} steers while it plays the run. */
+export type BotPolicy = "flee" | "kite" | "engage" | "push" | "fend" | "evade";
+
 /** What {@link fleeUntil} needs. */
 export interface FleeOptions {
   readonly axes: KeyAxes;
-  readonly read: ReadPositions;
+  /**
+   * Float widths of the probe buffers the in-page steer loop reads: the demon channel and,
+   * when the scene carries one, the orb channel — the same buffers {@link probePositions}
+   * parses in the page.
+   */
+  readonly probe: { readonly enemies: number; readonly orbs?: number };
   /** Checked every step; the drive ends when it holds. */
   readonly done: () => Promise<boolean>;
   readonly budgetMs: number;
@@ -196,10 +577,14 @@ export interface FleeOptions {
    */
   readonly skipOverlays: false | "level" | "any";
   /**
-   * How to answer a level-up offer: Skip (the default), or click its first card, which applies
-   * the upgrade and returns the phase to `RUN_ACTIVE` (`R-9.8`, `R-1.14`). A skip banks the
-   * skip-sourced Essence into the run's ledger, which the results screen lists; a pick banks
-   * none there (`R-9.10`). Round-end offers are answered by Skip either way (`R-19.10`).
+   * How to answer a level-up offer: Skip (the default), or click the best-ranked card of the
+   * offer by {@link CATEGORY_RANK} — categories read from the cards' `data-kind`, New-ability
+   * cards the sim cannot fire excluded; with the bar at or below {@link SUSTAIN_HP_FRAC}, a
+   * card in {@link SUSTAIN_UPGRADE_IDS} first — which applies the upgrade and returns the
+   * phase to `RUN_ACTIVE` (`R-9.8`, `R-1.14`); with no pickable card the offer is skipped. A
+   * skip banks the skip-sourced Essence into the run's ledger, which the results screen
+   * lists; a pick banks none there (`R-9.10`). Round-end offers are answered by Skip either
+   * way (`R-19.10`).
    */
   readonly answerLevelWith?: "skip" | "pick";
   /**
@@ -217,34 +602,53 @@ export interface FleeOptions {
    */
   readonly stableDoneMs?: number;
   /**
-   * Kite instead of only fleeing ({@link kiteVector}): with nothing inside the threat radius
-   * the player stages on the `KeyS` side of the nearest demon and walks toward it, which wakes
-   * the pack (an idle demon notices the player only within the detection radius, so a bot that
-   * always runs away never wakes one), and the flee push then draws the awake pack along in
-   * front of the player.
+   * How to drive the run while playing: `flee` (default) only {@link fleeVector}s; `kite`
+   * ({@link kiteVector}) stages on the `KeyS` side of the nearest demon and walks toward it,
+   * which wakes the pack (an idle demon notices the player only within the detection radius);
+   * `engage` ({@link engageVector}) fights the pack at the auto-fire's reach; `push`
+   * ({@link pushVector}) marches down-screen so the pursuing pack trails into the camera's
+   * front band; `fend` ({@link fendVector}) flees while threatened, else collects a nearby
+   * orb, else closes on the nearest demon — the drive that keeps XP flowing; `evade`
+   * ({@link evadeVector}) flees while anything chases and collects only in a lull — the
+   * drive for a goal counted in live demons rather than kills, which still banks XP.
    */
-  readonly kite?: boolean;
+  readonly policy?: BotPolicy;
   /**
    * Override {@link THREAT_RADIUS_M} for the drive. A drive that must earn XP wants the awake
    * pack kept inside the player's auto-ability reach — the default radius lets a full-speed
    * flee hold the pack along the reach edge, where the auto-fire pays out almost nothing.
    */
   readonly threatRadiusM?: number;
+  /**
+   * Arm the page-side health read: the loop reads the HUD health bar every frame in the page;
+   * while the bar is below {@link RETREAT_HP_FRAC} the drive breaks off and steers with
+   * {@link retreatVector} whatever `policy` was asked for, rejoining the policy at or above
+   * {@link RETURN_HP_FRAC} (`R-7.2`). Absent: the drive never reads the bar and never breaks
+   * off. No callback is passed; the page owns the read.
+   */
+  readonly watchHp?: boolean;
 }
 
 /**
- * Run away from the demons until `options.done` holds. Throws if the player dies first or the
+ * Play the run — steering by `options.policy`, breaking off to heal when the `watchHp` option
+ * arms the page-side bar read and the bar runs low — until `options.done` holds. The steering itself runs inside the page
+ * ({@link startInPageBot} installs {@link installSteerLoop}); this loop answers choice
+ * overlays, polls the run's state, and ends the drive. Throws if the player dies first or the
  * budget runs out, so a gate never waits on a run that cannot reach its goal.
  */
 export async function fleeUntil(page: Page, options: FleeOptions): Promise<void> {
   const started = Date.now();
-  const held = new Set<MoveKey>();
   const overlay = page.getByTestId("level-up-overlay");
-  const release = async (): Promise<void> => {
-    for (const key of held) await page.keyboard.up(key);
-    held.clear();
-  };
+  await startInPageBot(page, {
+    axes: options.axes,
+    policy: options.policy ?? "flee",
+    halfExtentM: options.halfExtentM,
+    threatRadiusM: options.threatRadiusM ?? THREAT_RADIUS_M,
+    watchHp: options.watchHp === true,
+    probe: options.probe,
+  });
   let doneSince: number | null = null;
+  let nullPolls = 0;
   try {
     while (Date.now() - started < options.budgetMs) {
       const now = Date.now();
@@ -257,52 +661,349 @@ export async function fleeUntil(page: Page, options: FleeOptions): Promise<void>
       if ((await page.getByTestId("results-screen").count()) > 0) {
         throw new Error(`${options.what}: the player died first`);
       }
+      const state = await pollState(page);
+      if (state === null) {
+        nullPolls += 1;
+        if (nullPolls >= 8) {
+          throw new Error(`${options.what}: the player read went empty (the run ended, R-7.8)`);
+        }
+      } else {
+        nullPolls = 0;
+        if (state.diedHp !== null) {
+          throw new Error(
+            `${options.what}: the player died mid-drive at hp ${state.diedHp} (R-7.8)`,
+          );
+        }
+        if (state.emptyRead) {
+          throw new Error(`${options.what}: the player read went empty (the run ended, R-7.8)`);
+        }
+        if (state.error !== null) {
+          throw new Error(`${options.what}: the in-page steer loop failed: ${state.error}`);
+        }
+      }
+      const pollHp = state?.hpFrac ?? null;
       if (
         options.skipOverlays !== false &&
         (await overlay.count()) > 0 &&
         (options.skipOverlays === "any" || (await overlay.getAttribute("data-source")) === "level")
       ) {
-        await release();
         const source = await overlay.getAttribute("data-source");
         const pickLevel = options.answerLevelWith === "pick" && source === "level";
-        const target = pickLevel ? "level-up-card-0" : "level-up-skip";
-        await page.getByTestId(target).click();
+        let clickedCard = false;
+        if (pickLevel) {
+          const cards = page.locator('[data-testid^="level-up-card-"]');
+          const offer: OfferedCard[] = [];
+          for (let index = 0; index < (await cards.count()); index += 1) {
+            const card = cards.nth(index);
+            offer.push({
+              kind: await card.getAttribute("data-kind"),
+              upgradeId: await card.getAttribute("data-upgrade-id"),
+            });
+          }
+          const pick = pickCardIndex(offer, newAbilityIsFireable, pollHp);
+          if (pick !== null) {
+            await cards.nth(pick).click();
+            clickedCard = true;
+          }
+        }
+        if (!clickedCard) await page.getByTestId("level-up-skip").click();
         if (options.tally !== undefined) {
           if (source !== "level") options.tally.roundSkipped += 1;
-          else if (target === "level-up-card-0") options.tally.levelPicked += 1;
+          else if (clickedCard) options.tally.levelPicked += 1;
           else options.tally.levelSkipped += 1;
-        }
-      }
-      const { player, enemies } = await options.read();
-      const radius = options.threatRadiusM ?? THREAT_RADIUS_M;
-      const want = new Set(
-        player === null
-          ? []
-          : keysFor(
-              options.kite === true
-                ? kiteVector(player, enemies, options.halfExtentM, options.axes, radius)
-                : fleeVector(player, enemies, options.halfExtentM, radius),
-              options.axes,
-            ),
-      );
-      for (const key of held) {
-        if (!want.has(key)) {
-          await page.keyboard.up(key);
-          held.delete(key);
-        }
-      }
-      for (const key of want) {
-        if (!held.has(key)) {
-          await page.keyboard.down(key);
-          held.add(key);
         }
       }
       await page.waitForTimeout(STEER_MS);
     }
   } finally {
-    await release();
+    await stopInPageBot(page);
   }
   throw new Error(`${options.what}: not observed within ${options.budgetMs} ms of play`);
+}
+
+/** What the in-page steer loop exposes to the driver side: plain data the driver polls. */
+export interface InPageState {
+  /** Latest health-bar reading as a fraction of maximum, or null while no bar is drawn. */
+  hpFrac: number | null;
+  /** Set once the bar reads empty: the health figure the run died at (`R-7.8`). */
+  diedHp: number | null;
+  /** Set once the drawn frame has carried no player for {@link EMPTY_READ_MS} (`R-7.8`). */
+  emptyRead: boolean;
+  /** Set when a frame throws: the loop stops and reports rather than stall silently. */
+  error: string | null;
+  /** Whether the break-off to heal (`R-7.2`) holds right now. */
+  retreating: boolean;
+  /** Set when the loop stopped: results screen, death, empty read, or a stop call. */
+  stopped: boolean;
+  /** Frames the loop has run — proof the loop is alive. */
+  frames: number;
+}
+
+/** What {@link installSteerLoop} runs with: plain serializable data only. */
+export interface SteerCfg {
+  readonly axes: KeyAxes;
+  readonly policy: BotPolicy;
+  readonly halfExtentM: number;
+  readonly threatRadiusM: number;
+  /** Read the health bar and run the break-off to heal (`R-7.2`). */
+  readonly watchHp: boolean;
+  /** Float widths of the probe buffers to read, as in {@link FleeOptions.probe}. */
+  readonly probe: { readonly enemies: number; readonly orbs?: number };
+}
+
+/** A drawn frame without a player for this long is a run that ended (`R-7.8`). */
+const EMPTY_READ_MS = 1_000;
+
+/**
+ * Run the whole drive inside the page: each animation frame it reads the probe buffers,
+ * applies the policy — the break-off to heal (`R-7.2`) overriding it while the bar is low —
+ * and presses or releases movement keys with synthetic key events that bubble from the canvas
+ * to the element the input service listens on, so steering runs at frame cadence with no
+ * round trip. It pauses key presses while a choice overlay is mounted (the driver side answers
+ * it) and stops itself on the results screen, on a bar reading empty, and when the drawn frame
+ * stops carrying a player (`R-7.8`). It reports through `window.__hordenBot` as plain data.
+ * Every identifier its body reaches besides `cfg` is a page global or one of this module's
+ * policy functions, so {@link buildSteerSource} can serialize it together with them: the page
+ * then runs this code itself, not a second copy of it.
+ */
+function installSteerLoop(cfg: SteerCfg): void {
+  const host = window as unknown as {
+    __hordenBot?: InPageState;
+    __hordenBotStop?: () => void;
+  };
+  host.__hordenBotStop?.();
+  const state: InPageState = {
+    hpFrac: null,
+    diedHp: null,
+    emptyRead: false,
+    error: null,
+    retreating: false,
+    stopped: false,
+    frames: 0,
+  };
+  host.__hordenBot = state;
+  const held = new Set<string>();
+  const send = (type: "keydown" | "keyup", code: string): void => {
+    const target = document.querySelector("canvas") ?? document.body;
+    target.dispatchEvent(new KeyboardEvent(type, { code, bubbles: true, cancelable: true }));
+  };
+  const releaseAll = (): void => {
+    for (const key of Array.from(held)) send("keyup", key);
+    held.clear();
+  };
+  const tap = (code: string): void => {
+    send("keydown", code);
+    setTimeout(() => send("keyup", code), BUTTON_HOLD_MS);
+  };
+  host.__hordenBotStop = (): void => {
+    state.stopped = true;
+    releaseAll();
+  };
+  let lastDash = Date.now() - DASH_COOLDOWN_MS;
+  let lastJump = Date.now() - JUMP_COOLDOWN_MS;
+  let prevHp: number | null = null;
+  let nullSince: number | null = null;
+  const step = (): void => {
+    state.frames += 1;
+    if (document.querySelector('[data-testid="results-screen"]') !== null) {
+      state.stopped = true;
+      releaseAll();
+      return;
+    }
+    const pos = probePositions({ floats: cfg.probe.enemies, orbs: cfg.probe.orbs ?? null });
+    if (document.querySelector('[data-testid="level-up-overlay"]') !== null) {
+      releaseAll();
+      return;
+    }
+    const now = Date.now();
+    if (pos.player === null) {
+      if (nullSince === null) nullSince = now;
+      if (now - nullSince >= EMPTY_READ_MS) {
+        state.emptyRead = true;
+        state.stopped = true;
+        releaseAll();
+      }
+      return;
+    }
+    nullSince = null;
+    const player = pos.player;
+    let direction =
+      cfg.policy === "kite"
+        ? kiteVector(player, pos.enemies, cfg.halfExtentM, cfg.axes, cfg.threatRadiusM)
+        : cfg.policy === "engage"
+          ? engageVector(player, pos.enemies, cfg.halfExtentM, cfg.threatRadiusM)
+          : cfg.policy === "push"
+            ? pushVector(player, pos.enemies, cfg.halfExtentM, cfg.axes, cfg.threatRadiusM)
+            : cfg.policy === "fend"
+              ? fendVector(player, pos.enemies, pos.orbs ?? [], cfg.halfExtentM, cfg.threatRadiusM)
+              : cfg.policy === "evade"
+                ? evadeVector(
+                    player,
+                    pos.enemies,
+                    pos.orbs ?? [],
+                    cfg.halfExtentM,
+                    cfg.threatRadiusM,
+                  )
+                : fleeVector(player, pos.enemies, cfg.halfExtentM, cfg.threatRadiusM);
+    let hpFrac: number | null = null;
+    if (cfg.watchHp) {
+      const bar = document.querySelector('[data-testid="hud-health"] [aria-valuenow]');
+      const raw = bar === null ? null : bar.getAttribute("aria-valuenow");
+      const pct = raw === null ? Number.NaN : Number.parseFloat(raw);
+      hpFrac = Number.isFinite(pct) ? pct / 100 : null;
+      state.hpFrac = hpFrac;
+      if (hpFrac !== null && hpFrac <= 0) {
+        state.diedHp = hpFrac;
+        state.stopped = true;
+        releaseAll();
+        return;
+      }
+      if (hpFrac !== null) {
+        state.retreating = retreatState(state.retreating, hpFrac);
+        if (state.retreating) {
+          direction = retreatVector(player, pos.enemies, cfg.halfExtentM, pos.orbs);
+        }
+      }
+    }
+    const hurt = hpFrac !== null && prevHp !== null && hpFrac < prevHp;
+    if (hpFrac !== null) prevHp = hpFrac;
+    let closeCount = 0;
+    let nearestM: number | null = null;
+    for (const enemy of pos.enemies) {
+      const d = Math.hypot(enemy.x - player.x, enemy.z - player.z);
+      if (nearestM === null || d < nearestM) nearestM = d;
+      if (d < CLOSE_M) closeCount += 1;
+    }
+    const want: string[] = keysFor(direction, cfg.axes);
+    for (const key of Array.from(held)) {
+      if (!want.includes(key)) {
+        send("keyup", key);
+        held.delete(key);
+      }
+    }
+    for (const key of want) {
+      if (!held.has(key)) {
+        send("keydown", key);
+        held.add(key);
+      }
+    }
+    const burst = burstButtons({
+      closeCount,
+      nearestM,
+      retreating: state.retreating,
+      hurt,
+      sinceDashMs: now - lastDash,
+      sinceJumpMs: now - lastJump,
+    });
+    if (burst.dash) {
+      tap("ShiftLeft");
+      lastDash = now;
+    }
+    if (burst.jump) {
+      tap("Space");
+      lastJump = now;
+    }
+  };
+  const tick = (): void => {
+    if (state.stopped) return;
+    requestAnimationFrame(tick);
+    try {
+      step();
+    } catch (error) {
+      state.error = error instanceof Error ? error.message : String(error);
+      state.stopped = true;
+      releaseAll();
+    }
+  };
+  requestAnimationFrame(tick);
+}
+
+/**
+ * The steer bundle as source text: the policies, the constants they read, and
+ * {@link installSteerLoop}, serialized from this module's own functions and values — the page
+ * runs this code, not a copy of it. `cfg` is the body's only free parameter; every other free
+ * identifier resolves to a page global where the bundle is constructed.
+ */
+export function buildSteerSource(): string {
+  const values: Readonly<Record<string, number>> = {
+    THREAT_RADIUS_M,
+    WALL_FREE_FRACTION,
+    KEY_SHARE,
+    KITE_STAGING_M,
+    KITE_ALIGNED_M,
+    ORB_SEEK_M,
+    EVADE_SAFE_M,
+    ENGAGE_MIN_M,
+    PUSH_BACK_OFF_M,
+    RETREAT_HP_FRAC,
+    RETURN_HP_FRAC,
+    RETREAT_THREAT_M,
+    RETREAT_GATHER_GUARD_M,
+    RETREAT_ORBIT_M,
+    RETREAT_ORBIT_TAN,
+    CLOSE_M,
+    DASH_COOLDOWN_MS,
+    JUMP_COOLDOWN_MS,
+    BUTTON_HOLD_MS,
+    EMPTY_READ_MS,
+  };
+  const consts = Object.entries(values)
+    .map(([name, value]) => `const ${name} = ${String(value)};`)
+    .join("\n");
+  const fns: readonly { readonly name: string; toString(): string }[] = [
+    fleeVector,
+    kiteVector,
+    fendVector,
+    evadeVector,
+    engageVector,
+    pushVector,
+    retreatState,
+    retreatVector,
+    keysFor,
+    burstButtons,
+    probePositions,
+    installSteerLoop,
+  ];
+  let body = fns.map((fn) => `const ${fn.name} = ${fn.toString()};`).join("\n\n");
+  // A transpiled module references imported functions through a module-object prefix
+  // (`module.probePositions`), and that prefix does not exist where the bundle is
+  // constructed. The bundle declares every function by its bare name, so the references
+  // are rewritten to match: the page then resolves each one against the bundle's own consts.
+  const prefixed = new RegExp(
+    `[A-Za-z_$][\\w$]*\\.(${fns.map((fn) => fn.name).join("|")})\\b`,
+    "g",
+  );
+  body = body.replace(prefixed, "$1");
+  return `${consts}\n\n${body}\n\ninstallSteerLoop(cfg);`;
+}
+
+/**
+ * Install the steer loop in the page: the bundle arrives as source text and is constructed
+ * there, where `window` and `document` are the page's own.
+ */
+async function startInPageBot(page: Page, cfg: SteerCfg): Promise<void> {
+  await page.evaluate(
+    (bundle: { src: string; cfg: SteerCfg }) => {
+      const buildSteer = new Function("cfg", bundle.src) as (cfg: SteerCfg) => void;
+      buildSteer(bundle.cfg);
+    },
+    { src: buildSteerSource(), cfg },
+  );
+}
+
+/** The steer loop's current state, or null when the page no longer carries one. */
+async function pollState(page: Page): Promise<InPageState | null> {
+  return page.evaluate(
+    () => (window as unknown as { __hordenBot?: InPageState }).__hordenBot ?? null,
+  );
+}
+
+/** Stop the steer loop and release its keys. */
+async function stopInPageBot(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const host = window as unknown as { __hordenBotStop?: () => void };
+    host.__hordenBotStop?.();
+  });
 }
 
 /** How far ahead of the player the camera sees, metres (the scene fades out past this). */
