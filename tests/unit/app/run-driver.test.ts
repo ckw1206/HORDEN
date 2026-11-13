@@ -118,6 +118,7 @@ function createHarness(options: { reportRestartFailure?: boolean } = {}) {
         setCamSensitivity() {},
         setInvertY() {},
         requestPointerLock: () => Promise.resolve(),
+        releasePointerLock() {},
         dispose() {
           input.disposed = true;
         },

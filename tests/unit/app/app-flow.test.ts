@@ -201,6 +201,7 @@ function createHarness(
           input.invertY = value;
         },
         requestPointerLock: () => Promise.resolve(),
+        releasePointerLock() {},
         dispose() {
           input.disposed = true;
         },

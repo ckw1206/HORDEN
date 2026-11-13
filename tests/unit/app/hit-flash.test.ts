@@ -76,6 +76,7 @@ describe("RunDriver hit flash", () => {
         setCamSensitivity() {},
         setInvertY() {},
         requestPointerLock: () => Promise.resolve(),
+        releasePointerLock() {},
         dispose() {},
       }),
       newSeed: () => 0xc1a5_51c0,

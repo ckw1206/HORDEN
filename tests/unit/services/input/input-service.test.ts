@@ -129,12 +129,11 @@ async function lockedRig(): Promise<Rig> {
 describe("key map (`08` §10.2)", () => {
   it("binds exactly the documented gameplay keys and no arrows or INTERACT key", () => {
     expect([...KEY_BINDINGS.keys()].sort()).toEqual(
-      ["KeyA", "KeyD", "KeyQ", "KeyR", "KeyS", "KeyW", "ShiftLeft", "Space"].sort(),
+      ["KeyA", "KeyD", "KeyR", "KeyS", "KeyW", "ShiftLeft", "Space"].sort(),
     );
     expect(KEY_BINDINGS.get("ShiftLeft")).toBe(INPUT_BUTTON.DASH);
     expect(KEY_BINDINGS.get("Space")).toBe(INPUT_BUTTON.JUMP);
     expect(KEY_BINDINGS.get("KeyR")).toBe(INPUT_BUTTON.ULTIMATE);
-    expect(KEY_BINDINGS.get("KeyQ")).toBe(INPUT_BUTTON.LOCK_ON);
   });
 });
 
@@ -223,7 +222,6 @@ describe("buttons and edges (R-14.6)", () => {
       ["Space", INPUT_BUTTON.JUMP],
       ["ShiftLeft", INPUT_BUTTON.DASH],
       ["KeyR", INPUT_BUTTON.ULTIMATE],
-      ["KeyQ", INPUT_BUTTON.LOCK_ON],
     ];
     for (const [code, bit] of cases) {
       const r = makeRig();
@@ -260,11 +258,11 @@ describe("buttons and edges (R-14.6)", () => {
   it("release then press again is a second edge", () => {
     const r = makeRig();
     r.live();
-    r.down("KeyQ");
+    r.down("ShiftLeft");
     r.svc.sampleFrame();
-    r.up("KeyQ");
-    r.down("KeyQ");
-    expect(r.svc.sampleFrame().pressed).toBe(INPUT_BUTTON.LOCK_ON);
+    r.up("ShiftLeft");
+    r.down("ShiftLeft");
+    expect(r.svc.sampleFrame().pressed).toBe(INPUT_BUTTON.DASH);
   });
 
   it("a press and release between two samples is not lost", () => {
@@ -509,6 +507,89 @@ describe("pointer lock (`08` §10.3)", () => {
     r.svc.setSessionPhase("LEVEL_UP");
     expect(r.doc.exitCalls).toBe(1);
     expect(r.doc.pointerLockElement).toBeNull();
+    expect(r.pause).not.toHaveBeenCalled();
+  });
+
+  it("live `P` releases the held lock exactly once and the pause arrives on the edge", async () => {
+    const r = await lockedRig();
+    const press = r.key("keydown", "KeyP");
+    expect(press.defaultPrevented, "the acting branch prevents the default").toBe(true);
+    expect(r.doc.exitCalls, "exactly one exit").toBe(1);
+    expect(r.pause, "the pause arrives on the lock→unlock edge").toHaveBeenCalledTimes(1);
+    r.key("keydown", "KeyP", { repeat: true });
+    expect(r.doc.exitCalls, "a repeat is not a second release").toBe(1);
+    const f = r.svc.sampleFrame();
+    expect(f.pressed, "`P` sets no button bit (`02` §3.5)").toBe(0);
+    expect(f.buttons, "`P` sets no button bit (`02` §3.5)").toBe(0);
+  });
+
+  it("auto-repeat `P` arriving live and locked is inert: no preventDefault, no exit, no pause (`08` §10.6)", async () => {
+    // A player holding `P` across the lock acquisition: the browser's auto-repeat
+    // keydowns reach the service while the session is still live and the lock is
+    // still held. Rising-edge policy (`08` §10.6): a repeat acts on nothing and
+    // prevents nothing, exactly like any other unbound key (`08` §10.8).
+    const r = await lockedRig();
+    const repeat = r.key("keydown", "KeyP", { repeat: true });
+    expect(repeat.defaultPrevented, "a repeat prevents nothing").toBe(false);
+    expect(r.doc.exitCalls, "a repeat calls no exitPointerLock").toBe(0);
+    expect(r.pause, "a repeat requests no pause").not.toHaveBeenCalled();
+    expect(r.doc.pointerLockElement, "the lock survives the repeat").toBe(r.el);
+  });
+
+  it("a modified `P` is a browser chord (`08` §10.5): it releases nothing and is not prevented", async () => {
+    const r = await lockedRig();
+    const press = r.key("keydown", "KeyP", { ctrlKey: true });
+    expect(press.defaultPrevented).toBe(false);
+    expect(r.doc.exitCalls).toBe(0);
+    expect(r.pause).not.toHaveBeenCalled();
+    expect(r.doc.pointerLockElement).toBe(r.el);
+  });
+
+  it("`P` while paused releases nothing — resume stays owned by the pause menu", () => {
+    const r = makeRig();
+    r.svc.setSessionPhase("PAUSED");
+    const press = r.key("keydown", "KeyP");
+    expect(press.defaultPrevented).toBe(false);
+    expect(r.doc.exitCalls).toBe(0);
+    expect(r.pause).not.toHaveBeenCalled();
+  });
+
+  it("`P` with the lock granted after the pause is inert: the UI owns `P` (`08` §10.3, §10.5)", async () => {
+    // Reachable state: the player pressed `Esc` and the UI paused the session, and
+    // the pointer-lock grant for the earlier click's request only lands afterwards
+    // (the same late-grant path `08` §10.3 documents). That leaves `locked` with the
+    // session outside the live set, where `P` is the pause menu's resume alias — so
+    // the live-`P` release branch must stay inert on every observable effect.
+    const r = makeRig();
+    r.svc.setSessionPhase("PAUSED");
+    await r.svc.requestPointerLock(); // the late grant: the rig is locked AND paused
+    expect(r.doc.pointerLockElement).toBe(r.el);
+    expect(r.doc.exitCalls).toBe(0);
+    const press = r.key("keydown", "KeyP");
+    expect(press.defaultPrevented, "inert: nothing is prevented").toBe(false);
+    expect(r.doc.exitCalls, "inert: no exitPointerLock").toBe(0);
+    expect(r.pause, "inert: no pause request").not.toHaveBeenCalled();
+    // Held bits survive a phase change, so resuming reads back anything the keydown
+    // wrote into them; a fresh press writes pending. Both must be untouched.
+    r.live();
+    const f = r.svc.sampleFrame();
+    expect(f.buttons, "`P` wrote no held bit (`02` §3.5)").toBe(0);
+    expect(f.pressed, "`P` wrote no pending bit").toBe(0);
+  });
+
+  it("live `P` with no lock held releases nothing and is not prevented", () => {
+    const r = makeRig();
+    r.live();
+    const press = r.key("keydown", "KeyP");
+    expect(press.defaultPrevented).toBe(false);
+    expect(r.doc.exitCalls).toBe(0);
+    expect(r.pause).not.toHaveBeenCalled();
+  });
+
+  it("releasePointerLock is a no-op while no lock is held", () => {
+    const r = makeRig();
+    r.svc.releasePointerLock();
+    expect(r.doc.exitCalls).toBe(0);
     expect(r.pause).not.toHaveBeenCalled();
   });
 

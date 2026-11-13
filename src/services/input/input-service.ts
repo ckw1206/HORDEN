@@ -66,6 +66,16 @@ export const createInputService: CreateInputService = (deps: InputServiceDeps): 
   function onKeyDown(event: KeyboardEvent): void {
     // A browser chord (Ctrl+W, Ctrl+R, ...) is not a gameplay key (`08` §10.5).
     if (event.ctrlKey || event.metaKey || event.altKey) return;
+    // Live `P` is the pause alias (`08` §10.2, §10.3): while a live phase holds the
+    // lock it releases the lock, and the pause arrives on the existing lock→unlock
+    // edge below — never as a direct pause request from a keydown. `P` sets no button
+    // bit (`02` §3.5) and changes no frame. Every other `P` acts on nothing and is
+    // prevented on nothing (`08` §10.8): outside a live phase the UI owns the key.
+    if (event.code === "KeyP" && !event.repeat && live && locked) {
+      event.preventDefault();
+      service.releasePointerLock();
+      return;
+    }
     const bit = KEY_BINDINGS.get(event.code);
     if (bit === undefined) return;
     // Rising edge: a repeat, or a key already down, is not a new press (R-18.2).
@@ -177,6 +187,11 @@ export const createInputService: CreateInputService = (deps: InputServiceDeps): 
       // Platform-default (accelerated) deltas: the delta mode R-4.2's sensitivity is
       // specified against is an open question (`08` § Deferred item 10).
       await target.requestPointerLock();
+    },
+
+    releasePointerLock(): void {
+      // No held lock means no call, so no exit, no state change, no pause (`08` §10.3).
+      if (locked) doc.exitPointerLock();
     },
 
     dispose(): void {
