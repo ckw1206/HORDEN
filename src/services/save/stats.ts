@@ -45,11 +45,11 @@
  * ("recomputed from D3 on every load and every settle, never accumulated
  * independently") and the §5.4 invariant table (`12-save.md`,
  * "repairs the counter from the set, never the reverse" — the phrasing at
- * §2.5). The `05` §11.2 rows state the accumulate spelling;
- * both derive/accumulate tensions are escalated with the report, not silently
- * resolved here — the derivation spelling is the one whose OUTPUT always
- * satisfies `12` §5.4, which `validateProfileDoc` already enforces on load
- * (`validate.ts` for `creaturesUnlocked` for `stagesCompleted`).
+ * §2.5). The `05` §11.2 rows spell the same outcome as an accumulation; the
+ * derivation is the form this fold keeps, because it is the one whose OUTPUT
+ * always satisfies `12` §5.4 — the invariant `validateProfileDoc` enforces on
+ * load for both counters, in that same from-the-set direction
+ * (`validate.ts`).
  */
 
 import type { RunResult } from "@/sim";
@@ -105,10 +105,10 @@ function counterContribution(value: number): number {
  * - `stagesCompleted`    `= countCompletedStages(stages)` — derived from D5
  *                          (`12-save.md`, §5.4, §2.4); the
  *                          05 §11.2 `+= 1 iff outcome === 'victory'`
- *                          spelling coincides with this the moment a victory
- *                          completes its stage in D5 — which settle cannot yet
- *                          write (no StageId in `RunResult`; gap escalated in
- *                          `settle.ts` and the task report).
+ *                          spelling coincides with it because the settle
+ *                          writes its D5 entry from the same payload before
+ *                          this fold runs (`settle.ts`, `stagesAfterSettlement`;
+ *                          `R-1.11`'s victory clause (a)).
  * - `creaturesUnlocked` `= ownedCreatureIds.length` — derived from D3
  *                          (05 §11.4; `12-save.md`,
  * resolves 05 Q-5.H). Under honest payloads

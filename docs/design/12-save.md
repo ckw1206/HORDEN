@@ -123,7 +123,7 @@ Init brief §18 names "Completed stages" among the persisted set; R-15.1 require
 |---|---|---|---|
 | `stages` | `Record<StageId, { completed: boolean; firstCompletedAt?: number }>` | `{}` | `R-1.11`'s victory clause (a) |
 
-`StageId` is a content id string (for MVP, the single campaign stage, e.g. `"classic_verdant_wilds"`, from `content/maps`). MVP populates exactly one entry, set to `completed: true` on the first Classic **victory**. `statistics.stagesCompleted` must equal the count of entries with `completed: true`; §7.4 enforces this invariant on load (in the direction that repairs the counter from the set, never the reverse). No MVP UI reads the per-stage flags; they exist because init brief §18 names completed stages as persisted data and because the count needs an authoritative home.
+`StageId` is a content id string taken from `content/maps`; for MVP the single campaign stage, whose id is the shipped map record's own — `map_verdant_wilds` (the record owns its id, and the save layer references it rather than carrying a second copy). MVP populates exactly one entry, set to `completed: true` on the first Classic **victory**; that entry carries `completed` alone, because the settle which writes it is a pure, clock-free transform (§6.3) and `firstCompletedAt` is the optional half of the shape. `statistics.stagesCompleted` must equal the count of entries with `completed: true`; §7.4 enforces this invariant on load (in the direction that repairs the counter from the set, never the reverse). No MVP UI reads the per-stage flags; they exist because init brief §18 names completed stages as persisted data and because the count needs an authoritative home.
 
 ### 2.6 D6 Settings
 
@@ -416,7 +416,7 @@ The checksum is computed over a **canonical serialisation** of `payload` with a 
       "stagesCompleted": 1, "creaturesUnlocked": 2, "totalPlaytimeS": 5210.4,
       "bestSurvivalTimeS": 612.0, "bestRunScore": 9800, "totalEssenceEarned": 3140
     },
-    "progress": { "stages": { "classic_verdant_wilds": { "completed": true, "firstCompletedAt": 1793036000000 } } },
+    "progress": { "stages": { "map_verdant_wilds": { "completed": true } } },
     "achievements": {},
     "lastSettledRunId": 2884109021
   }
