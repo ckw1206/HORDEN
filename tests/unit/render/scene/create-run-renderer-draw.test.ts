@@ -29,6 +29,8 @@ import { allocHandle } from "@/core/ecs";
 import { triangleCount } from "@/render/models";
 import {
   ENEMY_INSTANCE_CAPACITY,
+  COLOR_FLOATS,
+  MATRIX_FLOATS,
   POOL_ORB_CAPACITY,
   PROJECTILE_INSTANCE_CAPACITY,
   VISUALS,
@@ -523,5 +525,90 @@ describe("createRunRenderer — resetView re-snaps the rig (`09` §5.2)", () => 
     expect(pose()).toEqual(snapPose);
     eased.dispose();
     fresh.dispose();
+  });
+});
+
+/** A lane's body mesh and its outline hull (null when the lane has none), by lane order. */
+function laneMeshes(
+  scene: Scene,
+  meshKind: number,
+): { body: InstancedMesh; hull: InstancedMesh | null } {
+  const actors = scene.children[1]!.children as InstancedMesh[];
+  let cursor = 0;
+  for (const visual of VISUALS) {
+    const body = actors[cursor]!;
+    cursor += 1;
+    let hull: InstancedMesh | null = null;
+    if (visual.recipe.outline !== "none") {
+      hull = actors[cursor]!;
+      cursor += 1;
+    }
+    if (visual.hasLod) cursor += 1;
+    if (visual.meshKind === meshKind) return { body, hull };
+  }
+  throw new Error(`no lane for mesh kind ${meshKind}`);
+}
+
+describe("createRunRenderer — uploads cover only the live prefix (09 §4.4)", () => {
+  const player = { index: 9999 };
+
+  it("marks one update range per lane attribute, sized to the live rows, and re-marks it each frame", () => {
+    const renderer = mount();
+    const five = makeSnapshot(rows(5, [MESH_KIND.UNSPECIFIED_OR_PROJECTILE], 1), {
+      tick: 1,
+      alpha: 0,
+      player,
+    });
+    renderer.draw(five, 1 / 60, null);
+    const lane = laneMeshes(seen.scene!, MESH_KIND.UNSPECIFIED_OR_PROJECTILE).body;
+    expect(lane.count).toBe(5);
+    expect(lane.instanceMatrix.updateRanges).toEqual([{ start: 0, count: 5 * MATRIX_FLOATS }]);
+    expect(lane.instanceColor!.updateRanges).toEqual([{ start: 0, count: 5 * COLOR_FLOATS }]);
+    // Control: the range follows the live count, not the capacity (900 rows' worth).
+    const three = makeSnapshot(rows(3, [MESH_KIND.UNSPECIFIED_OR_PROJECTILE], 1), {
+      tick: 2,
+      alpha: 0,
+      player,
+    });
+    renderer.draw(three, 1 / 60, null);
+    expect(lane.count).toBe(3);
+    expect(lane.instanceMatrix.updateRanges).toEqual([{ start: 0, count: 3 * MATRIX_FLOATS }]);
+    // Full capacity is the other direction: a saturated lane uploads its whole buffer.
+    const full = makeSnapshot(
+      rows(PROJECTILE_INSTANCE_CAPACITY, [MESH_KIND.UNSPECIFIED_OR_PROJECTILE], 1),
+      { tick: 3, alpha: 0, player },
+    );
+    renderer.draw(full, 1 / 60, null);
+    expect(lane.count).toBe(PROJECTILE_INSTANCE_CAPACITY);
+    expect(lane.instanceMatrix.updateRanges).toEqual([
+      { start: 0, count: PROJECTILE_INSTANCE_CAPACITY * MATRIX_FLOATS },
+    ]);
+    renderer.dispose();
+  });
+
+  it("a lane with no live rows is hidden and marks no upload", () => {
+    const renderer = mount();
+    const empty = makeSnapshot([], { tick: 1, alpha: 0, player });
+    renderer.draw(empty, 1 / 60, null);
+    const lane = laneMeshes(seen.scene!, MESH_KIND.UNSPECIFIED_OR_PROJECTILE).body;
+    expect(lane.count).toBe(0);
+    expect(lane.visible).toBe(false);
+    expect(lane.instanceMatrix.updateRanges).toHaveLength(0);
+    renderer.dispose();
+  });
+
+  it("an outlined lane's hull shares the body's matrices, so the body's range covers it", () => {
+    const renderer = mount();
+    const boss = makeSnapshot(rows(1, [MESH_KIND.BOSS], 1), { tick: 1, alpha: 0, player });
+    renderer.draw(boss, 1 / 60, null);
+    const { body, hull } = laneMeshes(seen.scene!, MESH_KIND.BOSS);
+    expect(hull).not.toBeNull();
+    // The hull is built on the body's matrix attribute — one upload serves both draws.
+    expect(hull!.instanceMatrix).toBe(body.instanceMatrix);
+    expect(hull!.count).toBe(1);
+    expect(hull!.instanceMatrix.updateRanges).toEqual([{ start: 0, count: MATRIX_FLOATS }]);
+    // The hull carries no instance colors of its own, so it marks no second upload.
+    expect(hull!.instanceColor).toBeNull();
+    renderer.dispose();
   });
 });
