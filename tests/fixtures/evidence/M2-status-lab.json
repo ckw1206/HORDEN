@@ -2,7 +2,7 @@
   "tapeId": "M2-status-lab",
   "seed": 1592590338,
   "contentVersion": "feel-harness-m2",
-  "revisionNote": "Revised by folding the difficulty setting of the run into the R-16.5 state hash seed: the director, boss and spawn streams now derive from it, so the same recorded tape hashes new checkpoint values. This recording was re-made with the canonical feel driver on the current sim.",
+  "revisionNote": "Revised by solid-aware enemy movement (DECISIONS.md D-451, 06 §4.3, §4.5, 07 §3.3): the enemy AI record gains four hashed avoidance fields (avoidBlocked, avoidX, avoidZ, avoidLeftSide) folded into the R-16.5 hash, so the same recorded tape hashes new checkpoint values; with those fields unhashed these checkpoints re-derive unchanged. Re-made with the canonical feel driver on linux/amd64.",
   "progression": {
     "level": 1,
     "xp": 0
@@ -15,11 +15,11 @@
     },
     {
       "tick": 60,
-      "hash": "0x8ef0625015895088"
+      "hash": "0x9e7d7b4119399d7c"
     },
     {
       "tick": 120,
-      "hash": "0xd1d97c52fb3ecfde"
+      "hash": "0x31c855c0c0a891ef"
     }
   ]
 }
