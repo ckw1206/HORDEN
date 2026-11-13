@@ -40,18 +40,13 @@ jobs:
       - id: lint
         continue-on-error: true
         run: pnpm run lint
-      # Every gate from here down carries `continue-on-error`, including `typecheck` and
-      # `lint` above. Without it a failing plain step marks the rest of the job `skipped`,
-      # which is how `test` failing used to hide `test:determinism` and `build`.
-      # Each gate below reports on its own, so one red step does not hide the verdicts
-      # of the steps after it. A plain `run:` sequence stops at the first failure:
-      # `test` failing marked `test:determinism` and `build` skipped, so a single run
-      # described one of five gates and the rest had to be guessed or re-run for.
-      # `continue-on-error` keeps a failing gate from ending the job's step sequence;
-      # the final step reads every step's own outcome and exits non-zero unless all of
-      # them succeeded, so the job is green only when every gate passed. `14-testing.md`
-      # §3-§5 and §7 are all blocking gates: each must be observed, not inferred from a
-      # sibling's early exit.
+      # Every gate carries `continue-on-error`, and the reporting step that follows reads
+      # each one's own outcome. A plain `run:` sequence stops at the first failure and marks
+      # the rest `skipped`: that is how `test` failing hid the verdicts of `test:determinism`
+      # and `build`, leaving a run that described one gate of five. `continue-on-error` keeps
+      # every gate executing; the report step exits non-zero unless all of them succeeded, so
+      # the job is green only when each gate passed. `14-testing.md` §3-§5 and §7 are all
+      # blocking gates: each must be observed, not inferred from a sibling's early exit.
       - id: test
         continue-on-error: true
         run: pnpm run test
@@ -95,11 +90,20 @@ jobs:
               # `browser` job's run would describe nothing real. `test`/`test:determinism`
               # failures leave the bundle intact and do not block it.
               case "$gate" in
-                typecheck | lint | build) blocking="$blocking $gate" ;;
+                typecheck | lint | build) blocking="$blocking$gate " ;;
+              esac
               esac
             fi
           done
-          echo "blocking_failures=${blocking# }" >> "$GITHUB_OUTPUT"
+          # A non-empty sentinel, never an empty string: GitHub drops an output whose value
+          # is empty, and an unset output would compare equal to `''` in the `browser` job's
+          # `if:`. That would make "this job reported no blocking failure" indistinguishable
+          # from "this job never reported at all" (skipped or cancelled `check`), letting the
+          # browser suite run against a tree no gate had inspected. `none` is written whenever
+          # no gate blocks the browser run, so the comparison is always against a real value.
+          blocking="${blocking% }"
+          if [ -z "$blocking" ]; then blocking="none"; fi
+          echo "blocking_failures=$blocking" >> "$GITHUB_OUTPUT"
           if [ "$status" -ne 0 ]; then
             echo "::error::CI gate failure: at least one gate did not pass (see the table below and the step logs). The per-step checkmarks above are not the verdict; this job's result is."
           fi
@@ -128,14 +132,17 @@ jobs:
     #     determinism red                 evidence, which is precisely when it is wanted.
     #   - `check` red on typecheck/    -> skip: the bundle cannot describe anything real and
     #     lint/build                      a run would only repeat `check` at ~8 minutes.
-    # `!cancelled()` lets a cancelled `check` still be evaluated rather than pinning this
-    # job to the cancellation.
+    #   - `check` skipped/cancelled,   -> skip: no gate produced a verdict, so a browser run
+    #     or no output                    would describe a tree nothing had inspected.
+    # `none` is the sentinel the report step writes when nothing blocks this job. Comparing
+    # against it (not against `''`) is what makes "no blocking failure" distinguishable from
+    # "no report at all": an unset output also compares equal to `''`.
     if: >-
       ${{
-        !cancelled() && (
-          needs.check.result == 'success' ||
-          needs.check.outputs.blocking_failures == ''
-        )
+        !cancelled() &&
+        needs.check.outputs.blocking_failures != '' &&
+        (needs.check.result == 'success' ||
+         needs.check.outputs.blocking_failures == 'none')
       }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
