@@ -220,6 +220,10 @@ interface ArchetypeRow {
    * carries placement, not scaled stats.
    */
   readonly moveSpeed: number;
+  /** `R-11.2` column `capsule r×h` radius, m — authored onto the AI record for the movement sweep (`06` §4.4). */
+  readonly capsuleRadiusM: number;
+  /** `R-11.2` column `capsule r×h` height, m. Same authoring as `capsuleRadiusM`. */
+  readonly capsuleHeightM: number;
   /**
    * The behaviour key the record declares (`06` §3.2, `R-18.16`), or `undefined`
    * when it declares none. The **factory is resolved from this key by the
@@ -238,6 +242,8 @@ const ARCHETYPE_ROWS: readonly ArchetypeRow[] = ENEMY_DEFS.map((def, code) => ({
   maxHealth: def.stats.maxHealth,
   damage: ARCHETYPE_STATS.get(def.id)?.damage ?? def.stats.damage,
   moveSpeed: def.stats.moveSpeed,
+  capsuleRadiusM: def.stats.capsule.radius,
+  capsuleHeightM: def.stats.capsule.height,
   // `06` §3.3: modules compose by priority order and the **first** entry is the
   // module that owns the velocity intent for every MVP archetype (each record in
   // `06` §2.3 declares exactly one). Read at module load, never per tick.
@@ -754,6 +760,11 @@ export function drainSpawnRequests(
 
     // `R-11.6`: the attack system reads the scaled per-hit damage off the record.
     aiRecord.damage = damage;
+    // The `R-11.2` capsule is authored content, not scaled run state: the sweep
+    // (`06` §4.4) inflates authored boxes by exactly this radius, and elite
+    // promotion changes stats, never the authored shape.
+    aiRecord.capsuleRadiusM = archetype.capsuleRadiusM;
+    aiRecord.capsuleHeightM = archetype.capsuleHeightM;
 
     realised += 1;
   }
