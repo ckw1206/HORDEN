@@ -5,26 +5,14 @@
  * `./storage` (the storage primitives — `quarantineAdd` owns the cap and the
  * auto-increment key, `12-save.md`) and its own declarations.
  *
- * **The reason vocabulary — what the doc NAMES vs what it is silent on.**
- * §9.3 quarantines "any record that fails and is **not** loaded (F2-with-bad-
- * backup, F4, F5, F6)" with `{ reason, at }` (`12-save.md`) but names
- * exactly ONE literal in the whole document:
- *
- * - `"migration_failed"` — **doc-named**: §6.4 `12-save.md`, verbatim,
- *   covering both F5 causes ("If any step throws, **or** the chain cannot
- *   bridge the gap") — a step throw and a chain gap share the one literal.
- *
- * The other F-classes need a reason string but the doc pins no literal for
- * them (checked §6.4, §7.3, §9.1–§9.3, §9.6 — `grep -n reason docs/design/
- * 12-save.md` finds no other assignment). Per AGENTS §8 (design silence →
- * smallest reversible option, recorded) the literals below are the smallest
- * class-faithful spellings derived from the doc's own detector names
- * (§9.1: "Envelope decode failure", "Integrity mismatch"; §7.3 F4: "`saveVersion`
- * newer than the build"). They are **ESCALATION items**, not doc quotations —
- * if the doc owner names different literals, change ONLY `QUARANTINE_REASONS`
- * and `reasonFor()` here; nothing else in the save layer constructs one.
- * `storage.quarantineAdd` accepts any string reason (see its header), so a
- * rename is a one-line, data-only change.
+ * **The reason vocabulary.** §9.3 `12-save.md` names all five literals
+ * `QUARANTINE_REASONS` ships, one per failure class, and §6.4 re-names the
+ * F5 literal at the failure-policy line itself ("If any step throws, **or**
+ * the chain cannot bridge the gap" — a step throw and a chain gap share the
+ * one literal). Nothing else in the save layer constructs a reason:
+ * `reasonForF2()` maps the detectors and the two exported constants pin the
+ * fixed literals. `storage.quarantineAdd` accepts any string reason (see its
+ * header), so a doc-side rename stays a one-line, data-only change here.
  *
  * **What gets quarantined, per the doc — the load-side table.** §9.3 step 3
  * + §6.10 + §9.6, as enforced by `save-service.ts` (this module only maps
@@ -44,24 +32,23 @@
 import { quarantineAdd, quarantineList } from "./storage";
 
 /**
- * Every reason literal this layer may write. Exactly one is doc-named
- * (`migration_failed`, §6.4 `12-save.md`); the other three are
- * escalation-flagged smallest-options (module header).
+ * The literals this layer may write. §9.3 `12-save.md` names all five, one
+ * per failure class; the cite on each entry carries its class and detector.
  */
 export const QUARANTINE_REASONS = [
-  /** §6.4 `12-save.md`, verbatim — F5: a step threw OR the chain cannot bridge the gap. */
+  /** §6.4 + §9.3 `12-save.md`, verbatim — F5: a step threw OR the chain cannot bridge the gap. */
   "migration_failed",
-  /** ESCALATION (doc silent): §9.1 detector 2 — recomputed FNV ≠ `envelope.integrity.value` (F2). */
+  /** §9.3 `12-save.md`, verbatim — §9.1 detector 2: recomputed FNV ≠ `envelope.integrity.value` (F2). */
   "integrity_mismatch",
-  /** ESCALATION (doc silent): §9.1 detector 1 + §7.4 — not decodable as an envelope/profile (F2). */
+  /** §9.3 `12-save.md`, verbatim — §9.1 detector 1 + §7.4: not decodable as an envelope/profile (F2). */
   "envelope_decode_failed",
-  /** ESCALATION (doc silent): §7.3 F4 `12-save.md` — record newer than the build (downgrade guard). */
+  /** §9.3 `12-save.md`, verbatim — §7.3 F4: record newer than the build (downgrade guard). */
   "newer_than_build",
-  /** ESCALATION (doc silent): §6.6.1.4 `12-save.md` — an unresolvable D8 key whose record held non-default values, quarantined before the drop. Only ever written when a `SaveContentResolver` is wired in (none exists in MVP, so no shipped path produces it). */
+  /** §9.3 `12-save.md`, verbatim — §6.6.1 item 4: an unresolvable D8 key whose record held non-default values, quarantined before the drop. Only ever written when a `SaveContentResolver` is wired in (none exists in MVP, so no shipped path produces it). */
   "content_id_unresolved",
 ] as const;
 
-/** §6.6.1.4's drop-with-evidence reason (escalation-flagged, module header). */
+/** §6.6.1 item 4's drop-with-evidence reason, named verbatim by §9.3 `12-save.md`. */
 export const CONTENT_ID_UNRESOLVED_REASON: QuarantineReason = "content_id_unresolved";
 
 export type QuarantineReason = (typeof QUARANTINE_REASONS)[number];
@@ -78,10 +65,10 @@ export function reasonForF2(detector: F2Detector): QuarantineReason {
   return detector === "integrity" ? "integrity_mismatch" : "envelope_decode_failed";
 }
 
-/** The one doc-named literal, exported so tests pin the exact §6.4 string. */
+/** The F5 literal (§6.4 `12-save.md`), exported so tests pin the exact string. */
 export const MIGRATION_FAILED_REASON: QuarantineReason = "migration_failed";
 
-/** The F4 literal (escalation-flagged; module header). */
+/** The F4 literal, named by §9.3 `12-save.md`, exported so tests pin the exact string. */
 export const NEWER_THAN_BUILD_REASON: QuarantineReason = "newer_than_build";
 
 /**

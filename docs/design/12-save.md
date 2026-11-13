@@ -1066,6 +1066,8 @@ There is no automatic background corruption scan; detection is entirely on load,
 4. The loader then starts a fresh `defaultProfile()` and the game proceeds. **No modal blocks play**; the notice is non-blocking.
 5. There is **no MVP UI** to browse `quarantine` or restore from it; it exists so that a support conversation has something real to inspect (console/DevTools). Building a restore UI is out of scope (brief §20).
 
+**The reason vocabulary.** `reason` carries exactly one of five literals, one per failure class: `"migration_failed"` (F5 — a step threw or the chain cannot bridge the gap, §6.4), `"integrity_mismatch"` (F2 — §9.1 detector 2), `"envelope_decode_failed"` (F2 — §9.1 detector 1), `"newer_than_build"` (F4 — the downgrade guard, §7.3), `"content_id_unresolved"` (a D8 drop that removed a non-default value, §6.6.1 item 4). These five are the whole vocabulary the save layer writes.
+
 **The quarantine read gate — refuse-all.** Reading the `quarantine` store **refuses the whole list** when any stored entry fails to decode as a quarantine record `{ envelope, reason, at }`: one foreign or planted entry makes every read refuse, with a one-line diagnostic **naming the poison entry** — rather than skipping the unreadable entry and annotating the rest. Refuse-all is the owner's decision over skip-and-annotate: it is the smallest option (`AGENTS.md` §5), and quarantine is a debug aid (§9.3's own framing), not a player surface — item 5 above still holds, no MVP UI reads it. The refusal is a read-gate diagnostic for support tooling; it never blocks the load pipeline, which does not read `quarantine` at all.
 
 ### 9.4 Acceptable versus unacceptable loss — the line
