@@ -126,6 +126,39 @@ export interface EnemyAiRecord {
    */
   damage?: number;
 
+  /**
+   * The authored `R-11.2` capsule radius, m — the shape the movement sweep inflates
+   * authored boxes by (`06` §4.4). The spawn drain authors it from the archetype
+   * record right after attach, beside the scaled damage; a record built without the
+   * drain keeps `0`, a point the authored solids barely inflate. Static authored
+   * geometry, not run state, so `R-16.5` does not fold it.
+   */
+  capsuleRadiusM: number;
+  /** The authored `R-11.2` capsule height, m. Same authoring and folding story as `capsuleRadiusM`. */
+  capsuleHeightM: number;
+
+  /**
+   * The think tick's forward-probe verdict (`06` §4.3, `R-11.8`): `true` when the
+   * probe at `AVOID_PROBE_M` along the intent direction hit an authored solid.
+   * Held here so every apply tick feeds steering its avoidance term; re-probed
+   * on the next think tick (`R-11.7` budget). Read across ticks, so `R-16.5`
+   * hashes it.
+   */
+  avoidBlocked: boolean;
+  /** The `x` of the avoidance tangent toward the freer side, or `0` when unblocked. */
+  avoidX: number;
+  /** The `z` of the avoidance tangent, or `0` when unblocked. */
+  avoidZ: number;
+  /**
+   * The side of the blocked direction the current slide commits to (`06` §4.3:
+   * "move around it"). Chosen by the side probes at the think tick a fresh
+   * block starts, and held while the block lasts — re-deriving it under contact
+   * lets the wall tilt alternate the verdict and pins the enemy at the block
+   * centre. A boolean so the choice stays comparison-derived (`R-16.6`); read
+   * across ticks, so `R-16.5` hashes it.
+   */
+  avoidLeftSide: boolean;
+
   /** `06` §4.5's unstick state. Per-entity and hashed, so a replay reproduces it. */
   unstick: UnstickState;
 
@@ -146,10 +179,12 @@ export interface EnemyAiRecord {
   returningHome: boolean;
 
   /**
-   * Set when `06` §4.5 step 2 released the enemy. The **spawn director** owns
-   * placement (`R-11.15`), so this AI records the release and the director
-   * drains it — the AI never places an enemy itself, and `06` §4.6 prefers
-   * anchor placement over relocation for exactly this reason.
+   * Set when `06` §4.5 step 2 released the enemy. Placement belongs to the
+   * spawn side (`R-11.15`), so this record only raises the flag; the placement
+   * owner drains it — `SpawnSystem` re-sets the entity through `placeSpawn`
+   * and clears the flag via the AI's own leaf. The AI never places an enemy
+   * itself, and `06` §4.6 prefers anchor placement over relocation for exactly
+   * this reason.
    */
   stuckReleasePending: boolean;
 
@@ -236,6 +271,12 @@ export function createAiRecord(
     spawnAnchorX: x,
     spawnAnchorZ: z,
     moveSpeed,
+    capsuleRadiusM: 0,
+    capsuleHeightM: 0,
+    avoidBlocked: false,
+    avoidX: 0,
+    avoidZ: 0,
+    avoidLeftSide: true,
     unstick: createUnstickState(0, x, z),
     lastTick: 0,
     returningHome: false,
