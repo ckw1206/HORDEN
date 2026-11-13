@@ -13,6 +13,23 @@ import type { RenderSnapshot } from "@/core/contracts";
 import type { InputFrame } from "@/core/input";
 
 /** One mounted run renderer. */
+/**
+ * What one hit is worth to the flash cue (`09` §7.1, §7.3).
+ *
+ * The app layer computes `self`: only the run knows which handle is the player's, and the
+ * renderer must be told whether the model it is flashing is the player taking a hit.
+ * `amount` travels with the hit for the cues that read a magnitude (`09` §5.6); the flash
+ * tiers do not read it today.
+ */
+export interface HitFlashInfo {
+  /** The damage the hit dealt (`DamageDealt.amount`). */
+  readonly amount: number;
+  /** Whether the hit was a critical hit. */
+  readonly wasCrit: boolean;
+  /** The flashed model is the player's own. */
+  readonly self: boolean;
+}
+
 export interface RunRenderer {
   /** The canvas the renderer appended to its host. */
   readonly canvas: HTMLCanvasElement;
@@ -33,9 +50,9 @@ export interface RunRenderer {
   /**
    * Flash the model of `handle` white for a moment (`09` §7.3, §10.10). Render only: it
    * changes the instance colour and nothing the sim reads. A handle that is not drawn
-   * is ignored.
+   * is ignored. `info` picks the tier of the cue (`09` §7.1).
    */
-  flashHit?(handle: number): void;
+  flashHit?(handle: number, info: HitFlashInfo): void;
   /**
    * Tell the renderer whether the player asked for reduced motion (`R-14.11`). It skips the
    * boss-intro camera framing while on (`R-4.6`). Presentation only; off until set.

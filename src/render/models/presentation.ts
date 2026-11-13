@@ -34,7 +34,7 @@ export const PRES_WALK_SQUASH_FRAC = 0.1;
 export const PRES_LEAN_MAX_DEG = 10;
 
 /** `PRES_HIT_FLASH_S`: how long a hit flash lasts, seconds. */
-export const PRES_HIT_FLASH_S = 0.12;
+export const PRES_HIT_FLASH_S = 0.08;
 
 /** `PRES_SPAWN_POP_S`: how long a new model takes to grow from nothing, seconds. */
 export const PRES_SPAWN_POP_S = 0.2;

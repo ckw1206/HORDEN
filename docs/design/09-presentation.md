@@ -69,7 +69,7 @@ The run scene has exactly three top-level children under the scene root (an R3F 
 2. **`ActorsRoot`** — the `InstancedMesh` set for dynamic entities (player, enemies, elites, bosses, projectiles, orbs, summons). One `InstancedMesh` per mesh-kind (§3), all driven by the instance data bridge (§4).
 3. **`EffectsRoot`** — VFX particle systems, telegraph decals, damage-number sprites, and the post-processing pass. All fill-rate-limited and tiered (§6, §7, §8).
 
-The camera rig (`render/scene/camera-rig.ts`) and the shake controller (`render/shake`, not built) sit outside `WorldRoot` (they transform the camera, not the world), and the audio graph (`services/audio`) is entirely outside the scene graph.
+The camera rig (`render/scene/camera-rig.ts`) and the shake controller (`render/shake`) sit outside `WorldRoot` (they transform the camera, not the world), and the audio graph (`services/audio`) is entirely outside the scene graph.
 
 ### 2.5 Render modules (placement)
 
@@ -155,7 +155,7 @@ The sim stores `prevPos`/`prevRotY` (`Transform`, `02` §4.4) precisely so a sna
 - `pos = lerp(prev.pos, curr.pos, alpha)`
 - `rotY = angleLerp(prev.rotY, curr.rotY, alpha)` (shortest-arc, to avoid a 359°→1° spin)
 
-An entity present only in `curr` (spawned this batch) is drawn at its `curr` position with no interpolation and **fades in** (or pops, per `PRES_SPAWN_FADE_S` = 0.15 s **new**); an entity present only in `prev` (despawned) is drawn at `prev` and fades out. Matching is by the packed `handle` lane (index+generation, `02` §4.1), so a recycled slot never blends one entity's old position into another's new one — a stale handle cannot match across lives (`02` §4.1, R-16.7). This is the render-side use of the generation check; it protects a *visual* here, not gameplay.
+An entity present only in `curr` (spawned this batch) is drawn at its `curr` position with no interpolation and **pops in**: it scales from nothing over `PRES_SPAWN_POP_S`, eased out (the value and the curve are §10.10's rows); an entity present only in `prev` (despawned) is drawn at `prev` and fades out. Matching is by the packed `handle` lane (index+generation, `02` §4.1), so a recycled slot never blends one entity's old position into another's new one — a stale handle cannot match across lives (`02` §4.1, R-16.7). This is the render-side use of the generation check; it protects a *visual* here, not gameplay.
 
 `alpha` is frame-local (`02` §3.4) and is used by **all** interpolated consumers (camera pivot, instance matrices, telegraph decals), so everything on screen is blended by the same factor in the same frame.
 
@@ -185,7 +185,7 @@ The camera-frustum cull and the distance cull (`PERF_RENDER_DISTANCE_M`, `13` §
 
 The camera is entirely L4 (`render/scene/camera-rig.ts`), reads only the read-only snapshot, and **never writes sim state** (`01` §4 preamble; R-4.7). All numeric constants below are **cited** from the rulebook's camera-constants table (`01` §R-4.1–R-4.6) and are not restated with values here.
 
-**Built so far:** `src/render/scene/camera-rig.ts` holds the follow spring, the yaw/pitch smoothing and the pitch clamp as pure maths, and `create-run-renderer.ts` places the three.js camera from its pose. The `PitchNode`/`Camera` object hierarchy below is the design's shape, not the code's: the code computes one eye position and a look-at point. Collision push-in (§5.4) and boss framing (§5.5) are built (`setColliders` and `setBossFocus` on the rig; `render/world` feeds them, `DECISIONS.md` D-170); lock-on (§5.5) and screen shake (§5.6) are not built. The default pitch before the first input frame is `DEFAULT_CAMERA_PITCH_RAD` (`src/core/contracts/camera.ts`), shared with `services/input` so the camera does not jump on the first sample; it has no rule ID and is the owner's to confirm.
+**Built so far:** `src/render/scene/camera-rig.ts` holds the follow spring, the yaw/pitch smoothing and the pitch clamp as pure maths, and `create-run-renderer.ts` places the three.js camera from its pose. The `PitchNode`/`Camera` object hierarchy below is the design's shape, not the code's: the code computes one eye position and a look-at point. Collision push-in (§5.4) and boss framing (§5.5) are built (`setColliders` and `setBossFocus` on the rig; `render/world` feeds them, `DECISIONS.md` D-170); lock-on (§5.5) is not built. The shake controller (§5.6) is built as `render/shake` (`R-4.5`'s budget, the offset applied to the pose the rig returns) but is not yet wired to the events that would drive it, because no shake event exists (`02` §8.2). The default pitch before the first input frame is `DEFAULT_CAMERA_PITCH_RAD` (`src/core/contracts/camera.ts`), shared with `services/input` so the camera does not jump on the first sample; it has no rule ID and is the owner's to confirm.
 
 ### 5.1 Rig hierarchy
 
@@ -363,7 +363,7 @@ So: a number that floats over an enemy is `09`; a number that sits in the HUD is
 
 ### 7.3 Hit flash and crit indicators
 
-- **Hit flash:** on `DamageDealt`, the target entity's instance tint lane is pulsed bright for `PRES_HIT_FLASH_S` = 0.08 s (**new**) and decays. Because enemies are instanced (§3), the flash is written into the **instance colour attribute**, not a per-entity material — so a flash costs zero extra draw calls and zero React work.
+- **Hit flash:** on `DamageDealt`, the target entity's instance tint lane is pulsed bright for `PRES_HIT_FLASH_S` (the value is §10.10's row) and decays. Because enemies are instanced (§3), the flash is written into the **instance colour attribute**, not a per-entity material — so a flash costs zero extra draw calls and zero React work.
 - **Crit indicator:** as above, keyed off `DamageDealt.wasCrit`; adds a brief emissive rim/burst at the target and a distinct number style.
 - **Element read-out:** the `element` lane of `DamageDealt` selects the flash hue (Fire/Physical/etc. per the content's `Element`), keeping damage type readable at a glance.
 
@@ -604,7 +604,7 @@ Animation is a function of the snapshot, the events and the **render clock** (th
 | Walk squash and stretch | The speed comes from the displacement between the previous and current snapshot positions. The walk phase advances by `2π × cyclesPerM × distance`, so feet do not skate. Scale `Y × (1 + k·s)` and `XZ × (1 − k·s/2)` with `s = sin(phase)` and `k = PRES_WALK_SQUASH_FRAC × recipe.squash`, faded in with speed. |
 | Lean | The model leans toward its heading by up to `PRES_LEAN_MAX_DEG × recipe.lean`, proportional to speed. |
 | Hit flash | `DamageDealt` on a handle sets its instance colour to flash white for `PRES_HIT_FLASH_S` (`09` §7.3 owns the trigger). |
-| Spawn pop | A newly seen handle scales from 0 to 1 over `PRES_SPAWN_POP_S`. |
+| Spawn pop | A newly seen handle scales from 0 to 1 over `PRES_SPAWN_POP_S`, eased out: most of the growth lands in the first third of the window and the last of it settles. |
 
 Per-instance state (phase, flash-until, pop-start) lives in typed arrays preallocated at each kind's instance capacity, so the animation driver allocates nothing per frame (§4.4).
 
@@ -619,7 +619,7 @@ Per-instance state (phase, flash-until, pop-start) lives in typed arrays preallo
 | `PRES_BOB_AMP_FRAC` | 0.03 |
 | `PRES_WALK_SQUASH_FRAC` | 0.10 |
 | `PRES_LEAN_MAX_DEG` | 10 |
-| `PRES_HIT_FLASH_S` | 0.12 |
+| `PRES_HIT_FLASH_S` | 0.08 |
 | `PRES_SPAWN_POP_S` | 0.2 |
 | `PRES_EVENT_BANNER_S` | 3.0 (how long the round-event banner stays; presentation, `08` owns the widget) |
 | `PRES_MAX_DPR` | 1.5 (interim cap on the device pixel ratio the drawing buffer renders at, until the `13` §9.2 tier ladder ships — `13` §1.3 routes a high-DPR panel to that ladder and `13` §12.1 records it as not built; replace this row when the ladder lands) |
@@ -1049,7 +1049,7 @@ One line each; the minimal default used inline is marked `[DEFAULT]`. Nothing he
 
 1. **Render driver loop integration with R3F** (whether R3F is used at all is undecided, `DECISIONS.md` D-14). §2.1 chooses `<Canvas frameloop="never">` plus an explicit `gl.render()` from the render driver, so there is one loop. `[DEFAULT]` that choice. **Needs a decision** if R3F's `useFrame` with a `SimLoop`-stepped sim proves simpler to wire (the frame ordering must stay: step → snapshot → events → driver → render).
 2. **Vertex-animation bake specifics.** §3.3 specifies a vertex-animation texture with `PRES_ANIM_PHASE_BUCKETS = 4` for skeleton-animated archetypes past `PERF_INSTANCE_THRESHOLD`, but the exact bake format (per-vertex offset texture vs pose texture) and whether three.js `BatchedMesh` could carry per-instance animation instead is unproven. `[DEFAULT]` the vertex-animation-texture bake. **Needs a decision** at the first archetype that must render >24 animated instances.
-3. **Exact `PRES_*` values.** §3.3 (`PRES_MESH_VARIANTS_MAX`, `PRES_ANIM_PHASE_BUCKETS`), §4.2 (`PRES_SPAWN_FADE_S`), §7.2 (`PRES_DMG_NUM_AGGREGATE_S`), §7.3 (`PRES_HIT_FLASH_S`), §9.4 (`PRES_MUSIC_XFADE_S`, `PRES_MUSIC_PAUSE_GAIN`), §9.5 (`PRES_SFX_RATE_PER_CATEGORY`), §3.1 (`PRES_ORB_CULL_M`), §11.5.2 (`PRES_IMPORT_SCALE_TOLERANCE`, `PRES_IMPORT_TRI_WARN_RATIO`) are this doc's tunables with proposed defaults. `[DEFAULT]` the values printed inline. **Needs a decision** at first playtest tuning; none is a rulebook number. The two §11.5.2 values are *intake* tunables, not runtime ones — changing them changes what the build accepts, never what the game does.
+3. **Exact `PRES_*` values.** §3.3 (`PRES_MESH_VARIANTS_MAX`, `PRES_ANIM_PHASE_BUCKETS`), §7.2 (`PRES_DMG_NUM_AGGREGATE_S`), §9.4 (`PRES_MUSIC_XFADE_S`, `PRES_MUSIC_PAUSE_GAIN`), §9.5 (`PRES_SFX_RATE_PER_CATEGORY`), §3.1 (`PRES_ORB_CULL_M`), §11.5.2 (`PRES_IMPORT_SCALE_TOLERANCE`, `PRES_IMPORT_TRI_WARN_RATIO`) are this doc's tunables with proposed defaults. `[DEFAULT]` the values printed inline. **Needs a decision** at first playtest tuning; none is a rulebook number. The two §11.5.2 values are *intake* tunables, not runtime ones — changing them changes what the build accepts, never what the game does.
 4. **The lock-on aim seam.** `render/scene/camera-rig.ts` never pushes a lock-on yaw bias into `services/input`: a render-derived value inside `InputFrame.aimYaw` would become gameplay aim through R-14.7 and be hashed by R-14.8, a determinism defect. The yaw/pitch accumulator stays in `services/input` and render reads it. **Needs a decision only** if playtest shows the lock-on *camera* reads oddly, which is a camera-only tuning question.
 5. **Lock-on target handle in the snapshot.** The sim publishes `lockOnHandle` (`EntityHandle | null`, the packed handle of R-16.7) beside `player` in `RenderSnapshot` (`02` §9.1 owns the field and `02` §9.3 states render never writes sim state). It is the sim's own R-4.4 selection (`13` §4.4's `queryNearest`, R-5.6's tie-break), publish-only, read by `render/scene/camera-rig.ts` (§5.5) and nothing else. Render selects no target itself.
 6. **Region-transition visual sequence.** §11.8 prefetches the next region and `RegionTransitionStarted` begins a fade/crossfade, but the exact transition visual (fade-to-black duration, whether the player sees a load bar) overlaps `08-ui-ux.md`'s transition screen. `[DEFAULT]` a `fx_region_fade` with the screen handled by `08`. **Needs a decision** jointly with `08`.

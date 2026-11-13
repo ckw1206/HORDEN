@@ -162,7 +162,7 @@ Module under test: `sim/combat/targeting.ts`, `TargetingSystem`.
 | `self_centered returns caster origin and no target id` | R-5.6 #7 | `targetHandle == null`; origin == caster position. | `targeting.ts` |
 | `ties break by ascending entity index for every strategy` | R-5.6 (all) | Two equidistant enemies ⇒ the lower entity index wins, for strategies 1–3 and 5. | `targeting.ts` |
 | `range check uses RANGE_EPSILON_M` | R-5.7 | A candidate exactly at `range` is valid; at `range + epsilon/2` is excluded. | `targeting.ts` |
-| `requireLineOfSight rejects an occluded candidate at fire time` | R-5.7 | A world AABB between origin and target removes it; a projectile already in flight is never re-validated. | `targeting.ts`, `los.ts` |
+| `requireLineOfSight rejects an occluded candidate at fire time` | R-5.7 | A world AABB between origin and target removes it; a projectile already in flight is never re-validated. | `targeting.ts`, `sim/world` |
 | `dead and DYING entities are never valid targets` | R-5.6, R-7.6 | An entity with `health ≤ 0` (DYING) is excluded from every candidate set. | `targeting.ts` |
 | `targetFilter selects the correct faction` | R-5.6 | A player ability never targets the player; an enemy ability never targets another enemy (MVP). | `targeting.ts` |
 | `candidates come only from the spatial hash, ascending-id` | R-2.10, R-2.11 | The returned set equals the radius-query result; no all-entity scan (assert the query was called). | `targeting.ts`, `sim/spatial` |

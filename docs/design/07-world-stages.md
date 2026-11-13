@@ -702,7 +702,7 @@ Each in-scope R-ID → the section of this document that implements it → the m
 | `R-2.9` (physics authority) | §3.2, §4.2 | `sim/physics` (the kinematic controller; Rapier not adopted), `content` colliders |
 | `R-2.10` (spatial hash) | §3.3, §6.3 | `sim/spatial` |
 | `R-3.5`–`R-3.10` (gravity, jump, collision response) | §4.2, §5.3 | `sim/player/movement` (terrain-facing) |
-| `R-5.7` (LoS) | §5.4 | `sim/world` (the `LAYER_WORLD` geometry and its segment query); `sim/combat/targeting.ts` (the `hasLineOfSight` predicate, wired permissively by `sim/systems/targeting-system.ts`) |
+| `R-5.7` (LoS) | §5.4 | `sim/combat/targeting.ts`, `sim/world` |
 | `R-5.11` (projectile world hit) | §5.5 | `sim/combat/projectile` |
 | `R-11.8` (steering, avoidance) | §5.3, §4.4 | `sim/ai/steering` |
 | `R-11.15` (spawn placement) | §4.4, §6.6 | `sim/spawn` |
