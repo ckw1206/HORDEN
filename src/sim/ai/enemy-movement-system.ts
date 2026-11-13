@@ -52,11 +52,12 @@
 import type { EntityHandle } from "@/core/ecs";
 import { idx, NULL_HANDLE } from "@/core/ecs";
 import type { Vec3 } from "@/core/math";
+import { EPS_NORM } from "@/core/math";
 import { TICKS_PER_SECOND } from "@/core/time";
 import { loadRegion } from "@/content/maps/verdant_wilds";
 import type { Sim } from "../bootstrap";
 import { isActive, type HealthRecord } from "../combat";
-import { solidsFor, slideXZ, type Bounds, type SolidSet } from "@/sim/world";
+import { probeBlocked, solidsFor, slideXZ, type Bounds, type SolidSet } from "@/sim/world";
 import type { BehaviourInstance } from "./behaviours/behaviour";
 // The AI record table and its attach/detach lifecycle live in a leaf module so
 // `sim/spawn`'s drain can reach `attachEnemy` without closing an `IR-8` cycle
@@ -72,6 +73,8 @@ import {
 } from "./enemy-ai-core";
 import { collectNeighbours, type EnemyAiScratch } from "./enemy-ai-scratch";
 import {
+  AVOID_PROBE_M,
+  avoidance,
   integrateAxis,
   separation,
   steerWithSeparation,
@@ -224,7 +227,17 @@ function runEnemyAi(sim: Sim): void {
 
     // --- the staggered think (`R-11.7`) ---
     if (shouldThinkThisTick(index, tick)) {
-      thinkEnemy(world, scratch, record, instances[index], selfX, selfZ, playerAlive, velocity);
+      thinkEnemy(
+        world,
+        scratch,
+        record,
+        instances[index],
+        selfX,
+        selfZ,
+        playerAlive,
+        velocity,
+        env,
+      );
     }
 
     // --- application: `R-11.8`'s pipeline, every tick ---
@@ -252,6 +265,7 @@ function thinkEnemy(
   selfZ: number,
   playerAlive: boolean,
   velocity: VelocityView | undefined,
+  env: EnemyMoveEnv | undefined,
 ): void {
   const playerPos = scratch.playerPos;
   const dx = playerPos.x - selfX;
@@ -337,6 +351,68 @@ function thinkEnemy(
       };
     }
   }
+
+  // Local avoidance probe (`06` §4.3, `R-11.8`): one O(1) forward probe of
+  // `AVOID_PROBE_M` along the final intent direction, run only here on the
+  // think tick (`R-11.7` cadence). When it hits an authored solid, both
+  // perpendicular candidates get the same probe and `avoidance` picks the
+  // tangent toward the freer side — a boolean choice, never a float low-bit
+  // (`R-16.6`). The verdict is held on the record so the every-tick application
+  // feeds steering its third term without paying for a per-tick query; with no
+  // authored arena, or no intent to probe, the trio stays neutral.
+  const want = record.intent.desiredVelocity;
+  const wantLen = Math.sqrt(want.x * want.x + want.z * want.z);
+  if (env === undefined || wantLen < EPS_NORM) {
+    record.avoidBlocked = false;
+    record.avoidX = 0;
+    record.avoidZ = 0;
+  } else {
+    const dirX = want.x / wantLen;
+    const dirZ = want.z / wantLen;
+    const radius = record.capsuleRadiusM;
+    const height = record.capsuleHeightM;
+    if (probeBlocked(env.solids, selfX, selfZ, dirX, dirZ, AVOID_PROBE_M, radius, height)) {
+      // A *fresh* block probes the two perpendicular candidates once; the slide
+      // then commits to that side until the forward probe clears (`06` §4.3:
+      // "move around it"). Re-probing the sides on every think tick while the
+      // capsule is pressed to the face makes the contact tilt alternate the
+      // verdict and pins the enemy at the block centre, so the commitment is
+      // what turns the tangent into travel. Only booleans decide the side
+      // (`R-16.6`); with neither candidate free the tangent is the minimal
+      // perpendicular and `06` §4.5's ladder recovers from there.
+      if (!record.avoidBlocked) {
+        const leftFree = !probeBlocked(
+          env.solids,
+          selfX,
+          selfZ,
+          -dirZ,
+          dirX,
+          AVOID_PROBE_M,
+          radius,
+          height,
+        );
+        const rightFree = !probeBlocked(
+          env.solids,
+          selfX,
+          selfZ,
+          dirZ,
+          -dirX,
+          AVOID_PROBE_M,
+          radius,
+          height,
+        );
+        record.avoidLeftSide = !(rightFree && !leftFree);
+      }
+      avoidance(dirX, dirZ, record.avoidLeftSide, !record.avoidLeftSide, scratch.probeTangent);
+      record.avoidBlocked = true;
+      record.avoidX = scratch.probeTangent.x;
+      record.avoidZ = scratch.probeTangent.z;
+    } else {
+      record.avoidBlocked = false;
+      record.avoidX = 0;
+      record.avoidZ = 0;
+    }
+  }
 }
 
 /**
@@ -367,13 +443,15 @@ function applyMovement(
   steerInput.moveSpeed = record.moveSpeed;
   steerInput.desiredX = desired.x;
   steerInput.desiredZ = desired.z;
-  // The avoidance trio (`06` §4.3 term 3) is neutral, so steering adds no
-  // avoidance term. A face the mover runs into does not stop the enemy there:
-  // the slide on the write path keeps the free axis alive (`R-3.10`), and the
-  // unstick rules below recover a genuine stuck state.
-  steerInput.blocked = false;
-  steerInput.avoidX = 0;
-  steerInput.avoidZ = 0;
+  // The avoidance trio (`06` §4.3 term 3) is the think tick's probe verdict,
+  // held on the record so the newest probe steers every tick while the O(1)
+  // query stays budgeted to the think cadence (`R-11.7`, `R-11.8`). It is
+  // neutral while no forward probe has hit anything — the slide on the write
+  // path keeps a free axis alive (`R-3.10`), and the unstick rules below
+  // recover a genuine stuck state.
+  steerInput.blocked = record.avoidBlocked;
+  steerInput.avoidX = record.avoidX;
+  steerInput.avoidZ = record.avoidZ;
 
   // `06` §4.1 separation over this enemy's own last-think neighbours, from its
   // current position, in their ascending-index order (`R-2.11`).

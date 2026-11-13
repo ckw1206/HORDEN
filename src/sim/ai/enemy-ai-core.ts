@@ -137,6 +137,28 @@ export interface EnemyAiRecord {
   /** The authored `R-11.2` capsule height, m. Same authoring and folding story as `capsuleRadiusM`. */
   capsuleHeightM: number;
 
+  /**
+   * The think tick's forward-probe verdict (`06` §4.3, `R-11.8`): `true` when the
+   * probe at `AVOID_PROBE_M` along the intent direction hit an authored solid.
+   * Held here so every apply tick feeds steering its avoidance term; re-probed
+   * on the next think tick (`R-11.7` budget). Read across ticks, so `R-16.5`
+   * hashes it.
+   */
+  avoidBlocked: boolean;
+  /** The `x` of the avoidance tangent toward the freer side, or `0` when unblocked. */
+  avoidX: number;
+  /** The `z` of the avoidance tangent, or `0` when unblocked. */
+  avoidZ: number;
+  /**
+   * The side of the blocked direction the current slide commits to (`06` §4.3:
+   * "move around it"). Chosen by the side probes at the think tick a fresh
+   * block starts, and held while the block lasts — re-deriving it under contact
+   * lets the wall tilt alternate the verdict and pins the enemy at the block
+   * centre. A boolean so the choice stays comparison-derived (`R-16.6`); read
+   * across ticks, so `R-16.5` hashes it.
+   */
+  avoidLeftSide: boolean;
+
   /** `06` §4.5's unstick state. Per-entity and hashed, so a replay reproduces it. */
   unstick: UnstickState;
 
@@ -249,6 +271,10 @@ export function createAiRecord(
     moveSpeed,
     capsuleRadiusM: 0,
     capsuleHeightM: 0,
+    avoidBlocked: false,
+    avoidX: 0,
+    avoidZ: 0,
+    avoidLeftSide: true,
     unstick: createUnstickState(0, x, z),
     lastTick: 0,
     returningHome: false,

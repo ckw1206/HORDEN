@@ -52,6 +52,8 @@ export interface EnemyAiScratch {
   readonly desired: { x: number; z: number };
   /** The slide mover's landing point (`R-3.10`), rewritten per enemy per tick. */
   readonly slideOut: SlideOut;
+  /** The avoidance tangent output of the think-tick probe, rewritten per think. */
+  readonly probeTangent: Vec3;
 }
 
 /** An empty neighbour list for the input before its first think. */
@@ -99,6 +101,7 @@ export function createEnemyAiScratch(): EnemyAiScratch {
     nudge: { x: 0, y: 0, z: 0 },
     desired: { x: 0, z: 0 },
     slideOut: { x: 0, z: 0 },
+    probeTangent: { x: 0, y: 0, z: 0 },
   };
 }
 
