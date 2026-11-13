@@ -18,6 +18,7 @@
 
 import type { Vec3 } from "@/core/math";
 import { createCandidateBuffer, type CandidateBuffer } from "../spatial";
+import type { SlideOut } from "../world";
 import type { BehaviourInput, Neighbour } from "./behaviours/behaviour";
 import type { EnemyAiRecord } from "./enemy-ai-core";
 import { DEFAULT_STEER_WEIGHTS, type MutableSteerInput, type MutableSteerResult } from "./steering";
@@ -49,6 +50,8 @@ export interface EnemyAiScratch {
   readonly nudge: Vec3;
   /** The commit-gated desired direction, rewritten per enemy per tick. */
   readonly desired: { x: number; z: number };
+  /** The slide mover's landing point (`R-3.10`), rewritten per enemy per tick. */
+  readonly slideOut: SlideOut;
 }
 
 /** An empty neighbour list for the input before its first think. */
@@ -95,6 +98,7 @@ export function createEnemyAiScratch(): EnemyAiScratch {
     separation: { x: 0, y: 0, z: 0 },
     nudge: { x: 0, y: 0, z: 0 },
     desired: { x: 0, z: 0 },
+    slideOut: { x: 0, z: 0 },
   };
 }
 

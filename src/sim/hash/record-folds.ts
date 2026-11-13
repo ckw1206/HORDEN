@@ -249,6 +249,8 @@ export const ENEMY_AI_RECORD_FOLD = recordFoldFor<EnemyAiRecord>()(
     "spawnAnchorZ",
     "moveSpeed",
     "damage",
+    "capsuleRadiusM",
+    "capsuleHeightM",
     "unstick",
     "lastTick",
     "returningHome",
@@ -274,6 +276,14 @@ export const ENEMY_AI_RECORD_FOLD = recordFoldFor<EnemyAiRecord>()(
     spawnAnchorZ: { hashed: true, read: (r: EnemyAiRecord) => r.spawnAnchorZ },
     moveSpeed: { hashed: true, read: (r: EnemyAiRecord) => r.moveSpeed },
     damage: { hashed: true, read: (r: EnemyAiRecord) => r.damage ?? null },
+    capsuleRadiusM: {
+      hashed: false,
+      excluded: "static authored R-11.2 capsule — not run state",
+    },
+    capsuleHeightM: {
+      hashed: false,
+      excluded: "static authored R-11.2 capsule — not run state",
+    },
     unstick: {
       hashed: true,
       read: (r: EnemyAiRecord) => foldRecordFields(r.unstick, UNSTICK_STATE_FOLD),

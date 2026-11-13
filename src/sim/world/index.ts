@@ -30,6 +30,7 @@ export type { ElevationVolume, GroundSurface } from "./ground";
 export { buildSolidSet, rampBlocks, sampleSupportHeight, sweepAxis } from "./sweep";
 export type { SolidBox, SolidSet, SweepAxis } from "./sweep";
 
+export { solidsFor } from "./solids";
 export { probeBlocked, slideXZ } from "./slide";
 export type { SlideOut } from "./slide";
 

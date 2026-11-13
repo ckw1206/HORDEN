@@ -35,24 +35,28 @@
  * **Hot-path discipline (`AGENTS.md` §4).** The per-tick body walks one array
  * ascending and allocates no object of its own: every buffer it writes — the
  * candidate and neighbour buffers, the behaviour input, the steering input and
- * result — is the sim's `enemyAiScratch` (`sim/ai/enemy-ai-scratch`), built once
+ * result, the slide landing point — are the sim's `enemyAiScratch` (`sim/ai/enemy-ai-scratch`), built once
  * per run, and the steering primitives write into it rather than returning
  * literals. The expensive half — the neighbour query and the behaviour `think` —
  * runs only on the staggered think tick (`R-11.7`, `06` §4.3), so per-tick cost
  * is ≈`aliveEnemies / AI_THINK_INTERVAL_TICKS`, not `aliveEnemies`.
  *
- * **No state at module scope.** The scratch is per sim, and the only per-enemy
+ * **No run state at module scope.** The scratch is per sim, and the only per-enemy
  * result that outlives a think — the neighbours it found — is stored on that
- * enemy's own AI record, which `R-16.5` hashes. Two sims stepped in one process
- * therefore share nothing through this module (`02` §2.3).
+ * enemy's own AI record, which `R-16.5` hashes. The one module-scope value is the
+ * move env cache, derived from immutable region records (`solidsFor`'s own cache
+ * discipline); two sims stepped in one process therefore share nothing that a run
+ * can write (`02` §2.3).
  */
 
 import type { EntityHandle } from "@/core/ecs";
 import { idx, NULL_HANDLE } from "@/core/ecs";
 import type { Vec3 } from "@/core/math";
 import { TICKS_PER_SECOND } from "@/core/time";
+import { loadRegion } from "@/content/maps/verdant_wilds";
 import type { Sim } from "../bootstrap";
 import { isActive, type HealthRecord } from "../combat";
+import { solidsFor, slideXZ, type Bounds, type SolidSet } from "@/sim/world";
 import type { BehaviourInstance } from "./behaviours/behaviour";
 // The AI record table and its attach/detach lifecycle live in a leaf module so
 // `sim/spawn`'s drain can reach `attachEnemy` without closing an `IR-8` cycle
@@ -115,6 +119,39 @@ export {
 } from "./enemy-ai-registry";
 
 // ---------------------------------------------------------------------------
+// The arena an enemy collides with.
+// ---------------------------------------------------------------------------
+
+/** The authored geometry an enemy move resolves against. */
+interface EnemyMoveEnv {
+  readonly solids: SolidSet;
+  readonly bounds: Bounds;
+}
+
+/** The env derived from each immutable region record; it holds no run state. */
+const moveEnvByRegion = new WeakMap<object, EnemyMoveEnv>();
+
+/**
+ * The arena a walking enemy collides with: the loaded region's solids and bounds
+ * (`R-2.4`, `R-2.9`), or `undefined` when the world's region is not an authored
+ * one (a bare test world), in which case the enemy walks unobstructed. The solid
+ * set is cached per region record.
+ */
+function moveEnvFor(world: Sim["world"]): EnemyMoveEnv | undefined {
+  // A bare test world has no stage machine; its enemies walk unobstructed.
+  const stage = world.stage as { readonly regionId?: string } | undefined;
+  if (stage?.regionId === undefined) return undefined;
+  const region = loadRegion(stage.regionId as Parameters<typeof loadRegion>[0]);
+  if (region === undefined) return undefined;
+  let env = moveEnvByRegion.get(region);
+  if (env === undefined) {
+    env = { solids: solidsFor(region), bounds: region.bounds };
+    moveEnvByRegion.set(region, env);
+  }
+  return env;
+}
+
+// ---------------------------------------------------------------------------
 // The per-tick body.
 // ---------------------------------------------------------------------------
 
@@ -148,6 +185,9 @@ function runEnemyAi(sim: Sim): void {
 
   const tick = world.tick;
   const health = healthStoreOf(world);
+  // The authored arena, resolved once per tick; `undefined` keeps the
+  // unobstructed walk of a world with no authored region.
+  const env = moveEnvFor(world);
 
   // The `R-2.10` broad phase this system queries must hold **this tick's**
   // positions. `CollisionSystem` rebuilds it at order 900 — *after* this system
@@ -188,7 +228,7 @@ function runEnemyAi(sim: Sim): void {
     }
 
     // --- application: `R-11.8`'s pipeline, every tick ---
-    applyMovement(scratch, record, selfX, selfZ, transform, velocity, index);
+    applyMovement(scratch, record, env, selfX, selfZ, transform, velocity, index);
     record.lastTick = tick;
   }
 }
@@ -312,6 +352,7 @@ function thinkEnemy(
 function applyMovement(
   scratch: EnemyAiScratch,
   record: EnemyAiRecord,
+  env: EnemyMoveEnv | undefined,
   selfX: number,
   selfZ: number,
   transform: StoreView,
@@ -326,11 +367,10 @@ function applyMovement(
   steerInput.moveSpeed = record.moveSpeed;
   steerInput.desiredX = desired.x;
   steerInput.desiredZ = desired.z;
-  // The world probe (`06` §4.3) is an O(1) raycast the physics layer owns; at
-  // M4 there is no world-collider query wired into the AI, so the honest value
-  // is "unblocked". Wall-slide still applies to whatever the collision system
-  // resolves (`R-3.10`), and the unstick rules below recover a genuine stuck
-  // state, so this is a declared limitation rather than a silent one.
+  // The avoidance trio (`06` §4.3 term 3) is neutral, so steering adds no
+  // avoidance term. A face the mover runs into does not stop the enemy there:
+  // the slide on the write path keeps the free axis alive (`R-3.10`), and the
+  // unstick rules below recover a genuine stuck state.
   steerInput.blocked = false;
   steerInput.avoidX = 0;
   steerInput.avoidZ = 0;
@@ -386,12 +426,37 @@ function applyMovement(
   const stepVX = nextVX + scratch.nudge.x;
   const stepVZ = nextVZ + scratch.nudge.z;
 
+  // The candidate point goes through the shared slide mover: sweep X then Z
+  // against the authored solids with this record's `R-11.2` capsule, then land
+  // inside the bounds inset by the radius (`06` §4.4, `R-3.10`, `R-2.5`,
+  // `R-2.4`). With no authored arena the candidate is written raw — the
+  // unobstructed walk. The landing point lands in `scratch.slideOut`, so the
+  // step allocates nothing (`AGENTS.md` §4).
+  const rawX = selfX + stepVX * DT_S;
+  const rawZ = selfZ + stepVZ * DT_S;
+  if (env === undefined) {
+    scratch.slideOut.x = rawX;
+    scratch.slideOut.z = rawZ;
+  } else {
+    slideXZ(
+      env.solids,
+      env.bounds,
+      selfX,
+      selfZ,
+      rawX,
+      rawZ,
+      record.capsuleRadiusM,
+      record.capsuleHeightM,
+      scratch.slideOut,
+    );
+  }
+
   // **The write must go through the store, not through the row `get()` returned.**
   // `SoAStore.get()` builds a fresh copy on every call (`ecs/stores.ts`), so a
   // write into that copy would be discarded and no enemy would move.
   // `moveTo`/`setFacing` are the store's own `set`-back write path, which is the
   // only way a write reaches a column.
-  transform.moveTo?.(index, selfX + stepVX * DT_S, selfZ + stepVZ * DT_S);
+  transform.moveTo?.(index, scratch.slideOut.x, scratch.slideOut.z);
   // `R-11.7`'s aggro state is mirrored onto the transform row for the renderer's
   // read-only snapshot. This is a *write of state the sim owns*, never a behaviour
   // module writing a transform (06.3.1): the module's output was the intent

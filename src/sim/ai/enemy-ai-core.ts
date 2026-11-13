@@ -126,6 +126,17 @@ export interface EnemyAiRecord {
    */
   damage?: number;
 
+  /**
+   * The authored `R-11.2` capsule radius, m — the shape the movement sweep inflates
+   * authored boxes by (`06` §4.4). The spawn drain authors it from the archetype
+   * record right after attach, beside the scaled damage; a record built without the
+   * drain keeps `0`, a point the authored solids barely inflate. Static authored
+   * geometry, not run state, so `R-16.5` does not fold it.
+   */
+  capsuleRadiusM: number;
+  /** The authored `R-11.2` capsule height, m. Same authoring and folding story as `capsuleRadiusM`. */
+  capsuleHeightM: number;
+
   /** `06` §4.5's unstick state. Per-entity and hashed, so a replay reproduces it. */
   unstick: UnstickState;
 
@@ -236,6 +247,8 @@ export function createAiRecord(
     spawnAnchorX: x,
     spawnAnchorZ: z,
     moveSpeed,
+    capsuleRadiusM: 0,
+    capsuleHeightM: 0,
     unstick: createUnstickState(0, x, z),
     lastTick: 0,
     returningHome: false,
