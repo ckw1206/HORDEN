@@ -316,4 +316,4 @@ trigger the default stands: ask first. A milestone may be pushed only when all o
 
 Not push-eligible: a green branch whose review has not closed; evidence that is only a summary; a
 "mostly done" milestone; a design-phase commit described as a milestone (completing the design
-set is not completing a milestone). Never force-push. The owner may revoke this at any time.
+set is not completing a milestone). Never force-push `dev`. The owner may revoke this at any time.

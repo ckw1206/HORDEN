@@ -31,6 +31,7 @@ import {
   fendVector,
   fleeVector,
   inView,
+  isPinned,
   keysFor,
   kiteVector,
   newAbilityIsFireable,
@@ -38,6 +39,7 @@ import {
   pickCardIndex,
   pushVector,
   RETREAT_GATHER_GUARD_M,
+  STUCK_WINDOW_MS,
   RETREAT_ORBIT_M,
   retreatState,
   retreatVector,
@@ -132,6 +134,42 @@ describe("pushVector", () => {
       "KeyA",
       "KeyS",
     ]);
+  });
+});
+
+describe("isPinned", () => {
+  // A CI render of about 7 frames a second: one sample every 143 ms.
+  const FRAME_MS = 143;
+
+  it("sees a player who has not moved, at a low frame rate", () => {
+    const history: { t: number; x: number; z: number }[] = [];
+    let pinned = false;
+    for (let frame = 0; frame < 12; frame += 1) {
+      const now = frame * FRAME_MS;
+      history.push({ t: now, x: 5, z: 5 });
+      pinned = isPinned(history, now);
+    }
+    expect(pinned).toBe(true);
+    expect(history[history.length - 1]!.t - history[0]!.t).toBeGreaterThanOrEqual(STUCK_WINDOW_MS);
+  });
+
+  it("does not read a walking player as pinned", () => {
+    const history: { t: number; x: number; z: number }[] = [];
+    let pinned = true;
+    for (let frame = 0; frame < 12; frame += 1) {
+      const now = frame * FRAME_MS;
+      history.push({ t: now, x: frame * 0.5, z: 0 });
+      pinned = isPinned(history, now);
+    }
+    expect(pinned).toBe(false);
+  });
+
+  it("waits for a full window before reading a stop", () => {
+    const history = [
+      { t: 0, x: 1, z: 1 },
+      { t: FRAME_MS, x: 1, z: 1 },
+    ];
+    expect(isPinned(history, FRAME_MS)).toBe(false);
   });
 });
 

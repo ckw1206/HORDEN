@@ -721,6 +721,24 @@ export async function fleeUntil(page: Page, options: FleeOptions): Promise<void>
   throw new Error(`${options.what}: not observed within ${options.budgetMs} ms of play`);
 }
 
+/**
+ * Whether the held keys have moved the player less than {@link STUCK_MIN_M} over at least
+ * {@link STUCK_WINDOW_MS}, trimming `history` (oldest first, newest last) as it goes. One
+ * sample at least a window old is always kept: at a low frame rate every sample inside the
+ * window is younger than the window, and a trim that kept only those would never see a pinned
+ * player.
+ */
+export function isPinned(history: { t: number; x: number; z: number }[], now: number): boolean {
+  while (history.length > 2 && now - history[1]!.t >= STUCK_WINDOW_MS) history.shift();
+  if (history.length < 2) return false;
+  const first = history[0]!;
+  const last = history[history.length - 1]!;
+  return (
+    now - first.t >= STUCK_WINDOW_MS * 0.9 &&
+    Math.hypot(last.x - first.x, last.z - first.z) < STUCK_MIN_M
+  );
+}
+
 /** What the in-page steer loop exposes to the driver side: plain data the driver polls. */
 export interface InPageState {
   /** Latest health-bar reading as a fraction of maximum, or null while no bar is drawn. */
@@ -761,7 +779,7 @@ export interface SteerCfg {
 const STUCK_MIN_M = 0.01;
 
 /** The span, ms of wall time, over which a held direction must fail to move the player. */
-const STUCK_WINDOW_MS = 400;
+export const STUCK_WINDOW_MS = 400;
 
 /** How long the slide along the obstacle lasts, ms. */
 const STUCK_SLIDE_MS = 700;
@@ -901,28 +919,20 @@ function installSteerLoop(cfg: SteerCfg): void {
     const keys = keysFor(direction, cfg.axes).join(",");
     if (history.length > 0 && history[history.length - 1]!.keys !== keys) history.length = 0;
     history.push({ t: now, x: player.x, z: player.z, keys });
-    while (history.length > 1 && now - history[0]!.t > STUCK_WINDOW_MS) history.shift();
-    if (
-      direction !== null &&
-      slideUntil <= now &&
-      history.length > 1 &&
-      now - history[0]!.t >= STUCK_WINDOW_MS * 0.9
-    ) {
-      const first = history[0]!;
-      if (Math.hypot(player.x - first.x, player.z - first.z) < STUCK_MIN_M) {
-        let cx = 0;
-        let cz = 0;
-        for (const e of pos.enemies) {
-          cx += e.x - player.x;
-          cz += e.z - player.z;
-        }
-        const dl = Math.hypot(direction.x, direction.z);
-        const px = -direction.z / dl;
-        const pz = direction.x / dl;
-        slideSign = cx * px + cz * pz > 0 ? -1 : 1;
-        slideUntil = now + STUCK_SLIDE_MS;
-        history.length = 0;
+    const pinned = isPinned(history, now);
+    if (direction !== null && slideUntil <= now && pinned) {
+      let cx = 0;
+      let cz = 0;
+      for (const e of pos.enemies) {
+        cx += e.x - player.x;
+        cz += e.z - player.z;
       }
+      const dl = Math.hypot(direction.x, direction.z);
+      const px = -direction.z / dl;
+      const pz = direction.x / dl;
+      slideSign = cx * px + cz * pz > 0 ? -1 : 1;
+      slideUntil = now + STUCK_SLIDE_MS;
+      history.length = 0;
     }
     if (direction !== null && slideUntil > now) {
       const dl = Math.hypot(direction.x, direction.z);
@@ -1016,6 +1026,7 @@ export function buildSteerSource(): string {
     pushVector,
     retreatState,
     retreatVector,
+    isPinned,
     keysFor,
     burstButtons,
     probePositions,

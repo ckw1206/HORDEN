@@ -68,7 +68,8 @@ describe("section citations (MAINTAINING-AGENTS §6)", () => {
   it("every citation in tracked docs and code names an existing section", () => {
     const files = spawnSync(
       "git",
-      // This file is excluded: its control samples cite missing sections on purpose.
+      // This file is excluded: its control samples cite missing sections on purpose. Archived notes
+      // under `docs/handoff/notes-*` are kept verbatim and may cite sections that no longer exist.
       [
         "ls-files",
         "--",
@@ -78,6 +79,7 @@ describe("section citations (MAINTAINING-AGENTS §6)", () => {
         "*.cjs",
         "*.mjs",
         ":!docs/research",
+        ":!docs/handoff/notes-*",
         ":!tests/architecture/section-citations.test.ts",
       ],
       { cwd: REPO, encoding: "utf8" },
