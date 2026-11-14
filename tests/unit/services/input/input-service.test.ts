@@ -289,7 +289,7 @@ describe("buttons and edges (R-14.6)", () => {
     expect(f.buttons).toBe(0);
   });
 
-  it("a press pending when the phase changes does not survive it", () => {
+  it("a press pending when the phase changes does not survive it (R-18.2)", () => {
     const r = makeRig();
     r.live();
     r.down("Space");

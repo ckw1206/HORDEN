@@ -147,6 +147,7 @@ export function byTestId(node: ReactNode, id: string): ReactElement<Record<strin
 
 /** The physical-position `code` a layout-independent binding matches (`08` §10.2). */
 function deriveCode(key: string): string {
+  if (key === " ") return "Space"; // a real keyboard emits code `Space` for the space bar
   if (key.length === 1 && key >= "1" && key <= "9") return `Digit${key}`;
   if (/^[a-zA-Z]$/.test(key)) return `Key${key.toUpperCase()}`;
   return key;

@@ -276,7 +276,15 @@ describe("pause menu: keys (08 §8.2, §10.2, §10.6, §10.8)", () => {
     const actions = createPauseActions(bridge, () => undefined);
     expect(handlePauseKey(keyEvent("P"), "menu", actions)).toBe(true); // Shift+P
     expect(handlePauseKey(keyEvent("&", { code: "KeyR" }), "menu", actions)).toBe(false);
-    expect(bridge.resume).toHaveBeenCalledTimes(1);
+    // A printed `p` at another physical position is not the bound position.
+    expect(handlePauseKey(keyEvent("p", { code: "KeyL" }), "menu", actions)).toBe(false);
+    expect(bridge.resume, "the printed `p` at KeyL issued nothing").toHaveBeenCalledTimes(1);
+    // The bound physical position acts whatever character its layout prints there; a fresh
+    // actions object, so the one-shot resume guard cannot mask this call.
+    const rebind = fakeBridge();
+    const rebindActions = createPauseActions(rebind, () => undefined);
+    expect(handlePauseKey(keyEvent("§", { code: "KeyP" }), "menu", rebindActions)).toBe(true);
+    expect(rebind.resume).toHaveBeenCalledTimes(1);
   });
 
   it("Esc inside the confirm step cancels it and never abandons or resumes", () => {

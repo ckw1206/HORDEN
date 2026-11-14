@@ -412,7 +412,9 @@ test.describe("[P1] first playable, production build", () => {
     ).toBeGreaterThan(0.5);
   });
 
-  test("@P1 a window blur clears held keys and never pauses (08 §10.7)", async ({ page }) => {
+  test("@P1 a window blur clears held keys; with no lock held it does not pause (08 §10.7)", async ({
+    page,
+  }) => {
     test.setTimeout(120_000);
     await open(page);
     const hud0 = await hud(page);
