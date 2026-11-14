@@ -156,10 +156,10 @@ export interface BotStats {
 /** Construction-time deviations from the shipped bot. Every default is the
  * shipped behaviour, so an option-less construction is the ordinary bot. */
 export interface PlayBotOptions {
-  /** When false a live portal never pulls the bot: it fights the region with
-   * its ordinary kiting (`R-11.5` rules of engagement above) without walking
-   * onto the anchor, so it cannot accrue portal charge (`R-1.9`) or release the
-   * portal itself. */
+  /** When false a live portal never pulls the bot: the portal-hold branch is
+   * skipped and the ordinary kiting branches keep the frame, so the bot does
+   * not walk onto the anchor. The charge (`R-1.9`) is a pure distance test, so
+   * what this removes is the seek — release still needs the radius. */
   readonly holdPortal?: boolean;
 }
 

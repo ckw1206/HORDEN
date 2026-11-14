@@ -15,11 +15,14 @@
  * an instrument with no test is an instrument nobody has checked. The seeking
  * half first fights the region out with the scripted `tests/harness/play-bot`
  * and hands the frame to the seeking tape once the portal is live and no daemon
- * in the region is left alive — the tape zeroes its input inside the arrival
- * radius, and a daemon that reaches a stopped player resets the contiguous
- * charge (`R-1.9`), so the approach has to be uncontested for the charge to be
- * the tape's doing. A drive that dies to the region before its 9952-tick portal
- * (`R-1.6`) cannot evidence the tape at the portal either.
+ * row is left in the region. The tape is a pure approach: it never attacks or
+ * evades, so with pursuers alive they kill the unresisting player, the run
+ * transitions to `RUN_RESULTS` (`R-7.8`), the stage stops ticking (`R-14.3`)
+ * and the charge freezes mid-count. The approach has to be uncontested for the
+ * charge to be the tape's doing — the charge itself resets only when the
+ * player leaves the radius (`R-1.9`). A drive that dies to the region before
+ * its wave-clock portal (`R-1.6`) cannot evidence the tape at the portal
+ * either.
  *
  * ## What it asserts, and why each half is necessary
  *
@@ -71,18 +74,17 @@ const RUN_SEED = 0xc1a5_51c0;
 /**
  * Ticks both halves drive.
  *
- * **Measured, not guessed.** `07` §8's region-1 wave clock alone is
+ * **Measured, not guessed** — the numbers below are the `SEEKING` run's own
+ * printed fields. `07` §8's region-1 wave clock alone is
  * `WAVES_PER_WAVE_REGION × (WAVE_DURATION_TICKS + INTER_WAVE_PAUSE_TICKS)` =
- * `5 × (1800 + 180)` = **9900** ticks before `REGION_COMPLETE`, and the measured
- * spawn lands on tick **9952** — so a tape that parks on the anchor cannot accrue
- * a single charge tick before then. A `DRIVE_TICKS` of 2000 was tried first and
- * measured `maxCharge=0` *with the player already standing 2.29 m from the
- * anchor*: the tape was correct and the window was too short. The quiet
- * handoff lands far later: measured, the region's last daemon falls on tick
- * **16,227**, the tape takes the frame on tick **16,228** with the player
- * 46.8 m from the anchor, and the walk-in plus the 90-tick charge (`R-1.9`)
- * release the portal on tick **16,976**. The budget is set past that release,
- * with margin.
+ * `5 × (1800 + 180)` = **9900** ticks before `REGION_COMPLETE`, and the print's
+ * `spawnTick` puts the portal live on tick **9952**: a window ending before the
+ * spawn would measure `maxCharge=0` however correct the tape's aim. The quiet
+ * handoff lands far later — `handoffTick` **16228**, the first tick with no
+ * live `Enemy` row, `handoffDistanceM` **46.82** m to the anchor; the walk-in
+ * plus the `R-1.9` charge then peaks on tick **16975** (`peakTick`), and the
+ * 90th charge tick releases the portal one tick later. The window must span
+ * the whole drive, so the budget runs past the release with margin.
  */
 const DRIVE_TICKS = 20_000;
 
@@ -94,12 +96,13 @@ function zeroFrame(seq: number): InputFrame {
 /**
  * A fresh Classic run, `emberling` (a declared `CREATURE_LOADOUT` creature), on
  * Easy (`R-11.5`) in both halves. The region's wave kills an idle player long
- * before the portal's 9952-tick spawn on any difficulty, so the seeking half
- * fights the region out with PlayBot — its portal hold off
- * (`PlayBotOptions.holdPortal`) so the bot cannot release the portal itself —
- * and hands the frame to the seeking tape once the portal is live and no daemon
- * in the region is left alive. From that handoff the seeking tape is the only
- * axis that controls parking and the charge. The zero half asserts nothing
+ * before the portal spawn on any difficulty, so the seeking half fights the
+ * region out with PlayBot — its portal hold off (`PlayBotOptions.holdPortal`)
+ * so the bot does not walk onto the anchor — and hands the frame to the
+ * seeking tape once the portal is live and no live `Enemy` row is left in the
+ * region (`R-7.6`'s death window included). From that handoff the seeking tape
+ * is the only axis that controls parking and the charge. The zero half
+ * asserts nothing
  * happens when no drive acts.
  */
 function mk(): SimHarness {
@@ -126,12 +129,14 @@ function tapeFor(h: SimHarness): { at(seq: number): InputFrame } {
   );
 }
 
-/** Live daemon rows, read from the store the way `tests/harness/driving-tape.ts`
- * reads the boss store — the fixture's handoff gate. Dead rows are released, so
- * a live row is a live daemon. */
+/** Live daemon ROWS, read from the store the way `tests/harness/driving-tape.ts`
+ * reads the boss store — the fixture's handoff gate. A killed daemon keeps its
+ * row through `R-7.6`'s death window, so this counts row releases, not killing
+ * blows: the gate fires one death window after the last daemon stops acting. */
 function liveDaemonCount(h: SimHarness): number {
   const store = h.sim.world.stores.byName.get("Enemy") as { slots(): Iterable<number> };
-  // A one-off spread in fixture code — not a hot path.
+  // Fixture-scale code outside the hot-path rule's reach (`AGENTS.md` §4 binds
+  // tick and render code), so a fresh array per poll tick is fine here.
   return Array.from(store.slots()).length;
 }
 
@@ -184,14 +189,28 @@ describe("headless/control tape — a zero tape cannot charge a portal, a seekin
     let peakTick = 0;
     let peakStage = "";
     // The handoff fires **once**, at the first tick the portal is live and the
-    // region holds no live daemon: the tape stops its input inside the arrival
-    // radius, and any daemon that reaches a stopped player resets the
-    // contiguous charge (`R-1.9`) — with pursuers alive, the run would measure
-    // the swarm's movement, not the tape's.
+    // region holds no live `Enemy` row. The tape never attacks or evades, so a
+    // handoff with pursuers alive measures the swarm, not the tape: they kill
+    // the unresisting player, the run transitions to `RUN_RESULTS` (`R-7.8`),
+    // the stage stops ticking (`R-14.3`) and the charge freezes mid-count. The
+    // one-shot latch keeps it there — control never returns to the bot.
     let handedOff = false;
+    // Spawn and handoff are captured for the print so the header's numbers
+    // stay checkable against this run's output.
+    let spawnTick = 0;
+    let handoffTick = 0;
+    let handoffDistanceM = 0;
     for (let i = 0; i < DRIVE_TICKS; i += 1) {
+      if (spawnTick === 0 && h.sim.world.stage.portalLive) {
+        spawnTick = h.sim.world.tick;
+      }
       if (!handedOff && h.sim.world.stage.portalLive && liveDaemonCount(h) === 0) {
         handedOff = true;
+        handoffTick = h.sim.world.tick;
+        handoffDistanceM = Math.hypot(
+          h.sim.world.progression.playerX - anchor1.x,
+          h.sim.world.progression.playerZ - anchor1.z,
+        );
       }
       h.step(1, {
         at: (seq: number): InputFrame => (handedOff ? tape.at(seq) : bot.frame(seq)),
@@ -210,12 +229,17 @@ describe("headless/control tape — a zero tape cannot charge a portal, a seekin
     const dz = peakZ - anchor1.z;
     const distance = Math.sqrt(dx * dx + dz * dz);
     console.log(
-      `[control-tape] SEEKING: peakTick=${peakTick} peakStage=${peakStage} ` +
+      `[control-tape] SEEKING: spawnTick=${spawnTick} handoffTick=${handoffTick} ` +
+        `handoffDistanceM=${handoffDistanceM.toFixed(2)} ` +
+        `peakTick=${peakTick} peakStage=${peakStage} ` +
         `px=${peakX.toFixed(6)} pz=${peakZ.toFixed(6)} maxCharge=${maxCharge} ` +
         `distanceToAnchor=${distance.toFixed(6)} ` +
         `endTick=${h.sim.world.tick} endStage=${h.sim.world.stage.state} ` +
         `endRegion=${h.sim.world.stage.regionIndex}`,
     );
+    // The tape, not the bot, drove this stretch: without the handoff every
+    // assertion below could be the bot's kiting.
+    expect(handedOff).toBe(true);
 
     // The tape moved the player — H1 is refuted, on the observable.
     expect(peakX).not.toBe(0);
@@ -232,8 +256,9 @@ describe("headless/control tape — a zero tape cannot charge a portal, a seekin
     // this fixture invented to match what it saw.
     expect(maxCharge).toBeGreaterThanOrEqual(89);
     expect(PORTAL_CHARGE_TICKS_REQUIRED).toBe(90);
-    // The charge actually *released*: the run advanced past region 1, which is
-    // `R-1.10`'s portal entry and cannot happen on a tape that never arrived.
+    // The charge actually *released*: `R-1.9`'s activation loads the next
+    // region, which cannot happen on a tape that never arrived. The awards a
+    // portal entry pays are `R-1.10`'s, asserted next.
     expect(h.sim.world.stage.regionIndex).toBeGreaterThan(1);
     expect(h.sim.world.stage.regionClearAwards).toBeGreaterThanOrEqual(1);
   });
