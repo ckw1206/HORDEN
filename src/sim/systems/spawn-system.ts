@@ -51,11 +51,17 @@
  */
 
 import { ENEMY_DEFS } from "@/content/enemies";
+import { loadRegion } from "@/content/maps/verdant_wilds";
+import { MAX_STEP_HEIGHT_M } from "@/content/hazards";
+import { idx } from "@/core/ecs";
 import { ELITE_DEFS } from "@/content/enemies/elites";
 import type { EnemyDefId } from "@/core/ids";
 import type { ArchetypeCandidate, DifficultyInputs } from "../spawn";
 import { stepSpawnDirector } from "../spawn";
 import { enemiesAlive, livePooledEnemies } from "../spawn/spawn-drain";
+import { placeSpawn, type PlacementResult, type PlacementSurface } from "../spawn/placement";
+import { aiRecordsFor, applyStuckPlacement } from "../ai/enemy-ai-registry";
+import { enemySolidsFor } from "../world";
 import type { Sim } from "../bootstrap";
 import { phaseMask, type SystemDef } from "./system-def";
 
@@ -195,6 +201,135 @@ function livePooledEnemiesFor(sim: Sim): number {
   return livePooledEnemies(sim.world);
 }
 
+// ---------------------------------------------------------------------------
+// The stuck-release drain (`06` §4.5 step 2).
+// ---------------------------------------------------------------------------
+
+/**
+ * The placement surface of each loaded region: the same authored solids the
+ * movers respect (`R-2.7`), reduced to the boxes an enemy cannot step over
+ * (`R-2.5`) — a ring point on a low platform is a legal placement, one inside a
+ * rock is a trap. The region record is immutable, so the surface is built once
+ * per record and cached; nothing here is run state.
+ */
+const stuckSurfaceByRegion = new WeakMap<object, PlacementSurface>();
+
+function stuckSurfaceFor(region: NonNullable<ReturnType<typeof loadRegion>>): PlacementSurface {
+  const hit = stuckSurfaceByRegion.get(region);
+  if (hit !== undefined) return hit;
+  const solids = enemySolidsFor(region);
+  const obstacles = solids.boxes
+    .filter((box) => box.maxY - solids.floorY > MAX_STEP_HEIGHT_M)
+    .map((box) => ({ minX: box.minX, maxX: box.maxX, minZ: box.minZ, maxZ: box.maxZ }));
+  const built: PlacementSurface = {
+    bounds: region.bounds,
+    obstacles,
+    anchors: region.spawnAnchors,
+  };
+  stuckSurfaceByRegion.set(region, built);
+  return built;
+}
+
+/** Whether a capsule of `radius` standing at `(x, z)` overlaps one of `surface`'s blockers. */
+function capsuleOverlaps(surface: PlacementSurface, x: number, z: number, radius: number): boolean {
+  const boxes = surface.obstacles;
+  for (let i = 0; i < boxes.length; i += 1) {
+    const box = boxes[i]!;
+    if (
+      x > box.minX - radius &&
+      x < box.maxX + radius &&
+      z > box.minZ - radius &&
+      z < box.maxZ + radius
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/** The scratch placement record and position the drain writes into (§4: no hot-path allocation). */
+const stuckPlacementScratch: PlacementResult = {
+  pos: { x: 0, y: 0, z: 0 },
+  ok: false,
+  tries: 0,
+  usedAnchor: false,
+};
+const stuckPosition = { x: 0, z: 0 };
+
+/** The `Transform` store view the drain writes — the same shape the spawn drain uses. */
+interface StuckTransformView {
+  place(index: number, position: { readonly x: number; readonly z: number }, rotY: number): void;
+}
+
+/**
+ * Drain the `stuckReleasePending` flags the AI raised earlier this tick
+ * (`06` §4.5 step 2). `R-11.15` placement belongs to the spawn side, not to the
+ * AI: each released enemy is re-set at a fresh placement drawn from the same
+ * `R-11.15` primitive and the same `STREAM_SIM` stream the director draws from,
+ * so replays draw the same sequence in the same deterministic order.
+ *
+ * **The entity is moved, not recycled** (`06` §4.5: a teleport despawn/re-spawn
+ * stays one entity): its `Enemy`/`Health` rows, target state and the `R-11.14`
+ * concurrency count survive the placement, and the recovery clocks reset through
+ * the AI's own leaf. When no legal placement exists this tick — or no authored
+ * region is loaded, so there is no surface to place on — the flag is kept and
+ * the entity is skipped (`R-18.3`: skip, keep, retry next tick).
+ *
+ * The walk is the dense record table in ascending index order (`R-16.4`).
+ */
+function drainStuckReleases(sim: Sim): void {
+  const world = sim.world;
+  const records = aiRecordsFor(world as Parameters<typeof aiRecordsFor>[0]);
+  let flagged = false;
+  for (let index = 0; index < records.length; index += 1) {
+    if (records[index]?.stuckReleasePending === true) {
+      flagged = true;
+      break;
+    }
+  }
+  if (!flagged) return;
+
+  // A bare test world has no stage machine; with no authored region there is no
+  // surface to place on, so every flag is kept (`R-18.3`) and no random draw is
+  // consumed — the replay's stream sequence is untouched.
+  const stage = world.stage as { readonly regionId?: string } | undefined;
+  if (stage?.regionId === undefined) return;
+  const region = loadRegion(stage.regionId as Parameters<typeof loadRegion>[0]);
+  if (region === undefined) return;
+  const transform = world.stores.byName.get("Transform") as unknown as
+    StuckTransformView | undefined;
+  if (transform === undefined) return;
+
+  const run = world.progression as { playerX: number; playerZ: number } | undefined;
+  const playerX = run?.playerX ?? 0;
+  const playerZ = run?.playerZ ?? 0;
+  const surface = stuckSurfaceFor(region);
+
+  for (let index = 0; index < records.length; index += 1) {
+    const record = records[index];
+    if (record === undefined || !record.stuckReleasePending) continue;
+    placeSpawn(stuckPlacementScratch, surface, playerX, playerZ, world.rng.STREAM_SIM);
+    if (!stuckPlacementScratch.ok) continue;
+    // The ring test checks the point; a release must also clear the capsule, or the enemy
+    // would start inside a blocker and walk through it (`06` §4.5, `R-18.3`). A rejected
+    // release stays pending and draws again next tick.
+    if (
+      capsuleOverlaps(
+        surface,
+        stuckPlacementScratch.pos.x,
+        stuckPlacementScratch.pos.z,
+        record.capsuleRadiusM,
+      )
+    ) {
+      continue;
+    }
+    stuckPosition.x = stuckPlacementScratch.pos.x;
+    stuckPosition.z = stuckPlacementScratch.pos.z;
+    transform.place(idx(record.handle), stuckPosition, 0);
+    applyStuckPlacement(record, world.tick, stuckPosition.x, stuckPosition.z);
+  }
+}
+
 /**
  * The `SpawnSystem` descriptor (`02` §5.1/§5.3 row 5). Its `run` advances the
  * `R-11.12` accumulator and fills the tick's spawn requests.
@@ -250,5 +385,10 @@ export const SpawnSystem: SystemDef = {
     // The director already gated each request on the accumulator and the caps.
     // Nothing is allocated here: the buffer is `sim.spawnScratch.requests`, and
     // the drain step (`drainSpawnRequests`, run by `BossStartSystem@250`) consumes it in place.
+
+    // The release half of `06` §4.5 drains here, after the director's spend step:
+    // one tick's order is AI raises the flag (200) → this placement owner drains
+    // it (300). `tests/unit/spawn/spawn-ordering.test.ts` pins the pair.
+    drainStuckReleases(sim);
   },
 };

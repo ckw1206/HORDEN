@@ -224,7 +224,7 @@ const phase3 = {
     },
   ],
   summonBurstOnEnter: 6,
-  onEnterHazards: [{ kind: "slamZone" as const }],
+  onEnterHazards: [{ kind: "slamZone" as const, radiusM: SLAM_ZONE_RADIUS_M }],
   signature: true,
 } satisfies BossDef["phases"][number];
 

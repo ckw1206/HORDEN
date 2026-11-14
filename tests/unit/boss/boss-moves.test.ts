@@ -18,6 +18,7 @@ import {
   BOSS_DEFS,
   BOSS_MOVE_EFFECTS,
   BOSS_SLAM_ZONE_ABILITY_ID,
+  SLAM_ZONE_RADIUS_M,
   SURVIVAL_BOSS_ENRAGE_AFTER_S,
   bossMoveEffectFor,
   guardianRootbeast,
@@ -119,6 +120,20 @@ describe("R-12.6 / 06 §10.1 — every authored move names a record", () => {
         }
       }
     }
+  });
+
+  it("every slamZone hook of the authored bosses declares R-12.8's radius itself (R-12.8)", () => {
+    let hooks = 0;
+    for (const def of BOSS_DEFS) {
+      for (const phase of def.phases) {
+        for (const hook of phase.onEnterHazards ?? []) {
+          if (hook.kind !== "slamZone") continue;
+          hooks += 1;
+          expect(hook.radiusM, `${def.id} phase hook`).toBe(SLAM_ZONE_RADIUS_M);
+        }
+      }
+    }
+    expect(hooks).toBeGreaterThan(0);
   });
 
   it("no non-heavy move can take more than the heavy fraction of a 100 HP player at D = 4.5 (06 §10.4)", () => {

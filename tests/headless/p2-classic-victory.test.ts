@@ -18,16 +18,18 @@ import { essenceLedgerTotal } from "@/sim/progression";
 import { PlayBot, driveRun, type BotStats } from "../harness/play-bot";
 
 /**
- * The seed the bot wins with. Measured on Normal with the boss move set of `06` §11.1 and the
- * scaling of R-12.11 and R-11.5 as amended by `DECISIONS.md` D-448: seed 2 dies in region 1,
- * seeds 1 and 3 die at region 2's gate (Rootbeast hits), seed 12 breaches the final boss and dies
- * with 84% of it left, and seed 4 wins (never below 58% health), so the gate takes seed 4.
- * No rule is weakened and the player is never invulnerable.
+ * The seed the bot wins with. Measured on Normal over seeds 1 to 16, on the pinned engine
+ * (linux x64, Node 26) and on darwin arm64, with the boss move set of `06` §11.1, the scaling of
+ * R-12.11 and R-11.5 as amended by `DECISIONS.md` D-448, and the solid-aware enemy movement of
+ * D-451. The victory run asserts a boss-move hit (R-12.14), and a whole run's path can differ in
+ * the last bit of a transcendental between engines (R-16.6), so the gate takes a seed whose run
+ * is identical on both: seed 15 wins at the same tick on both, takes three boss-move hits and
+ * never drops below 90% health. No rule is weakened and the player is never invulnerable.
  */
-const SEED = 4;
+const SEED = 15;
 /** Region 3 entered plus this many ticks, so the final boss's start is observed. */
 const TICKS_PAST_REGION_3 = 300;
-/** Hard cap on a run, ticks. Measured: region 3 is entered near tick 28,000, victory near 39,400. */
+/** Hard cap on a run, ticks. Measured: region 3 is entered near tick 27,500, victory near 38,600. */
 const MAX_TICKS = 100_000;
 /** Tick at which the vacuity run perturbs one frame. */
 const MUTATE_TICK = 5000;
