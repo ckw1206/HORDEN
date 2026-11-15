@@ -24,7 +24,8 @@
  * automatic ability fires when its trigger is met and a target exists (`R-5.3`); a
  * `self_centered` ability has no target id (`R-5.6`), so it is ready while a
  * hostile unit is within its reach of the caster. The ultimate fires on the
- * latched `ULTIMATE` rising edge when its cooldown is ready and it is not blocked
+ * latched `ULTIMATE` rising edge — consumed exactly once per frame through
+ * `sim/input-edges` (R-18.2) — when its cooldown is ready and it is not blocked
  * (`R-5.15`, `R-5.17`), emitting `UltimateUsed`. Persistent zones
  * (`sim/systems/ability-zones`) tick after the casts, so a zone placed this tick
  * delivers its first wave this tick.
@@ -42,6 +43,7 @@ import type { AbilityDefId } from "@/core/ids";
 import { INPUT_BUTTON, type InputFrame } from "@/core/input";
 import type { Sim, World } from "../bootstrap";
 import { RANGE_EPSILON_M } from "../combat/targeting";
+import { takeEdgesForTick } from "../input-edges";
 import { gatherHostiles } from "../systems/ability-targets";
 import { tickAbilityZones } from "../systems/ability-zones";
 import { projectileStoreFor } from "../systems/projectile-system";
@@ -140,7 +142,8 @@ export const AbilitySystem: SystemDef = {
       oracle ?? ((instance: AbilityInstance) => hasReadyTarget(sim, instance, scratch));
     const firing = planFires(slots, hasTarget);
     const ultimatePressed =
-      slots.ultimate !== null && (input.pressed & INPUT_BUTTON.ULTIMATE) !== 0;
+      slots.ultimate !== null &&
+      (takeEdgesForTick(sim.systemScratch.inputEdges, input) & INPUT_BUTTON.ULTIMATE) !== 0;
 
     if (firing.length > 0 || ultimatePressed) {
       bindScratch(sim, scratch);

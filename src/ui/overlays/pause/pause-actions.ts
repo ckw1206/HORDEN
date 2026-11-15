@@ -50,6 +50,7 @@ export function createPauseActions(
 /** The slice of a `KeyboardEvent` the pause keys read. */
 export interface PauseKeyEvent {
   readonly key: string;
+  readonly code: string;
   readonly repeat: boolean;
   readonly ctrlKey: boolean;
   readonly altKey: boolean;
@@ -68,14 +69,14 @@ export function handlePauseKey(
   actions: PauseActions,
 ): boolean {
   if (event.repeat || event.ctrlKey || event.altKey || event.metaKey) return false;
-  if (event.key === "Escape") {
+  if (event.code === "Escape") {
     event.preventDefault();
     if (step === "settings") actions.closeSettings();
     else if (step === "confirm") actions.cancelExit();
     else actions.resume();
     return true;
   }
-  if ((event.key === "p" || event.key === "P") && step === "menu") {
+  if (event.code === "KeyP" && step === "menu") {
     event.preventDefault();
     actions.resume();
     return true;

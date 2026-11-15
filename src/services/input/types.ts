@@ -20,8 +20,9 @@ import type { InputFrame } from "@/core/input";
 /** What the composition root hands the service at creation. */
 export interface InputServiceDeps {
   /**
-   * The element that receives key focus and the pointer-lock request (a click on it
-   * requests the lock, `08` §10.3). Listeners are removed by {@link InputService.dispose}.
+   * The element carrying the pointer-lock request (a click on it requests the lock,
+   * `08` §10.3). Gameplay keys are listened at its owner document (`08` §10.7), not
+   * on this element. Listeners are removed by {@link InputService.dispose}.
    */
   readonly target: HTMLElement;
   /**

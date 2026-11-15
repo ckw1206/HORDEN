@@ -22,7 +22,11 @@ import {
  * rising edge, restarts its cooldown, and is blocked while on cooldown or frozen.
  */
 
-/** A tape that presses the ultimate only on the listed ticks. */
+/**
+ * A tape that presses the ultimate only on the listed ticks. Each fed frame
+ * carries its tick as `seq` — one distinct latched frame per tick (R-14.6) —
+ * so a listed tick is a fresh press edge for once-per-frame consumption (R-18.2).
+ */
 function pressAt(ticks: readonly number[]): { at(seq: number): InputFrame } {
   return {
     at: (tick) => {
@@ -33,7 +37,7 @@ function pressAt(ticks: readonly number[]): { at(seq: number): InputFrame } {
         aimPitch: 0,
         buttons: down,
         pressed: down,
-        seq: 0,
+        seq: tick,
       };
     },
   };

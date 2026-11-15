@@ -42,6 +42,7 @@ export function createResultsActions(bridge: RunUiBridge): ResultsActions {
 /** The slice of a `KeyboardEvent` the results keys read. */
 export interface ResultsKeyEvent {
   readonly key: string;
+  readonly code: string;
   readonly repeat: boolean;
   readonly ctrlKey: boolean;
   readonly altKey: boolean;
@@ -65,31 +66,33 @@ export interface ResultsKeyContext {
 /**
  * The Results keys (UI v2 §6, `08` §10.2). While the reveal plays, any key only advances it:
  * advancing never activates an action. Once finished, `R` retries, `K` keeps progress on
- * the guest path and `Esc` goes to Camp. Rising edge only; never a chord (`08` §10.6,
- * §10.8). `Tab` and a focused button's `Enter`/`Space` stay the browser's.
+ * the guest path and `Esc` goes to Camp; these match the physical key position (`code`), so
+ * a layout's produced character never changes them. No Numpad key fires a result action;
+ * `NumpadEnter` only joins `Enter`/`Space` in staying the browser's on a focused button.
+ * Rising edge only; never a chord (`08` §10.6, §10.8). `Tab` stays the browser's.
  */
 export function handleResultsKey(event: ResultsKeyEvent, ctx: ResultsKeyContext): boolean {
   if (event.repeat || event.ctrlKey || event.altKey || event.metaKey) return false;
-  if (event.key === "Tab") return false;
-  const activation = event.key === "Enter" || event.key === " ";
+  if (event.code === "Tab") return false;
+  const activation =
+    event.code === "Enter" || event.code === "NumpadEnter" || event.code === "Space";
   if (!ctx.finished) {
     if (activation && event.onButton) return false;
     event.preventDefault();
     ctx.skip();
     return true;
   }
-  const letter = event.key.toLowerCase();
-  if (letter === "r") {
+  if (event.code === "KeyR") {
     event.preventDefault();
     ctx.actions.restart();
     return true;
   }
-  if (letter === "k" && ctx.canKeep) {
+  if (event.code === "KeyK" && ctx.canKeep) {
     event.preventDefault();
     ctx.actions.keepProgress();
     return true;
   }
-  if (event.key === "Escape") {
+  if (event.code === "Escape") {
     event.preventDefault();
     ctx.actions.mainMenu();
     return true;

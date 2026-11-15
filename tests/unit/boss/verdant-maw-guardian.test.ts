@@ -24,11 +24,16 @@ import {
   spawnDummy,
 } from "../abilities/ability-harness";
 
+/**
+ * A tape that presses the ultimate only on `tick`. Each fed frame carries its
+ * tick as `seq` — one distinct latched frame per tick (R-14.6) — so that press
+ * is a fresh edge for once-per-frame consumption (R-18.2).
+ */
 function pressAt(tick: number): { at(seq: number): InputFrame } {
   return {
     at: (t) => {
       const down = t === tick ? INPUT_BUTTON.ULTIMATE : 0;
-      return { move: { x: 0, y: 0 }, aimYaw: 0, aimPitch: 0, buttons: down, pressed: down, seq: 0 };
+      return { move: { x: 0, y: 0 }, aimYaw: 0, aimPitch: 0, buttons: down, pressed: down, seq: t };
     },
   };
 }

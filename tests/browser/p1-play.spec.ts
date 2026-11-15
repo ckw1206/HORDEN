@@ -209,7 +209,8 @@ async function open(page: Page): Promise<void> {
   await page.addInitScript(installProbes, { seed: PINNED_SEED, enemyFloats: ENEMY_BUFFER_FLOATS });
   await page.goto("/");
   await beginRun(page);
-  // Keys go to the focused game host (the input service listens there).
+  // The host holds focus for the pointer-lock gesture; gameplay keys are read at the
+  // document whatever is focused (`08` §10.7).
   await page.locator("[data-game-host]").focus();
   // The renderer has drawn: it uploaded the player's matrix at least once.
   await expect.poll(async () => (await readings(page)).player).not.toBeNull();
@@ -388,6 +389,68 @@ test.describe("[P1] first playable, production build", () => {
       .poll(async () => (await hud(page)).timer, { timeout: 10_000 })
       .not.toBe(frozenHud.timer);
     await page.keyboard.up("KeyW");
+  });
+
+  test("@P1 a blurred game host still drives the run — keys are read at the document (08 §10.7)", async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    await open(page);
+    // Focus leaves the focusable host the way a real blur moves it: back to the document.
+    await page.locator("[data-game-host]").blur();
+    expect(await page.evaluate(() => document.activeElement?.tagName), "focus left the host").toBe(
+      "BODY",
+    );
+    const start = (await readings(page)).player!;
+    expect(start, "the player is drawn").not.toBeNull();
+    await page.keyboard.down("KeyW");
+    await page.waitForTimeout(LEG_MS * 2);
+    await page.keyboard.up("KeyW");
+    expect(
+      distance(start, (await readings(page)).player!),
+      "a held key moves the player with focus back on the document",
+    ).toBeGreaterThan(0.5);
+  });
+
+  test("@P1 a window blur clears held keys; with no lock held it does not pause (08 §10.7)", async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    await open(page);
+    const hud0 = await hud(page);
+    const start = (await readings(page)).player!;
+    expect(start, "the player is drawn").not.toBeNull();
+    await page.keyboard.down("KeyW");
+    await expect
+      .poll(async () => distance(start, (await readings(page)).player!), { timeout: 10_000 })
+      .toBeGreaterThan(0.5);
+
+    // Whole-window focus loss while the key is held: the key state clears, the run stays live.
+    await page.evaluate(() => window.dispatchEvent(new Event("blur")));
+    await page.waitForTimeout(1_000);
+    const stopped = (await readings(page)).player!;
+    await page.waitForTimeout(1_000);
+    expect(
+      distance(stopped, (await readings(page)).player!),
+      "the cleared key leaves no phantom drift",
+    ).toBeLessThan(0.05);
+
+    // No pause was requested: the menu never opens, and the live run keeps moving enemies
+    // and counting the timer (the hidden-tab pause is `R-14.5`'s own, not a blur handler).
+    await expect(page.getByTestId("pause-menu")).toHaveCount(0);
+    expect(await enemiesMoved(page), "the run is still live after the blur").toBe(true);
+    expect((await hud(page)).timer, "the run timer advanced").not.toBe(hud0.timer);
+
+    // A fresh press moves again: the clear zeroed the state, it did not break the input path.
+    await page.keyboard.up("KeyW");
+    const idle = (await readings(page)).player!;
+    await page.keyboard.down("KeyW");
+    await page.waitForTimeout(LEG_MS * 2);
+    await page.keyboard.up("KeyW");
+    expect(
+      distance(idle, (await readings(page)).player!),
+      "a fresh press after the clear moves again",
+    ).toBeGreaterThan(0.5);
   });
 
   test("@P1 dying shows the results screen and Retry starts a new run", async ({ page }) => {

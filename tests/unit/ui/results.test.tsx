@@ -523,10 +523,13 @@ describe("F5 recap (UI v2 §5.7)", () => {
 });
 
 describe("keys (UI v2 §6, 08 §10.2)", () => {
+  const codeFor = (key: string): string =>
+    key === " " ? "Space" : key.length === 1 ? `Key${key.toUpperCase()}` : key;
   const ev = (key: string, over: Partial<ResultsKeyEvent> = {}) => {
     let prevented = false;
     const e: ResultsKeyEvent = {
       key,
+      code: codeFor(key),
       repeat: false,
       ctrlKey: false,
       altKey: false,
@@ -597,5 +600,33 @@ describe("keys (UI v2 §6, 08 §10.2)", () => {
       expect(handleResultsKey(e, c.ctx)).toBe(false);
     }
     expect(c.bridge.restartRun).not.toHaveBeenCalled();
+  });
+
+  it("matches the physical position, not the produced character (`08` §10.2)", () => {
+    const c = ctx(true, true);
+    expect(handleResultsKey(ev("c", { code: "KeyR" }).e, c.ctx)).toBe(true);
+    expect(c.bridge.restartRun).toHaveBeenCalledTimes(1);
+    const stray = ev("r", { code: "KeyC" });
+    expect(handleResultsKey(stray.e, c.ctx)).toBe(false);
+    expect(stray.prevented()).toBe(false);
+    expect(c.bridge.restartRun).toHaveBeenCalledTimes(1);
+  });
+
+  it("no Numpad key fires a result action", () => {
+    const c = ctx(true, true);
+    for (const { e } of [
+      ev("3", { code: "Numpad3" }),
+      ev("5", { code: "Numpad5" }),
+      ev("Enter", { code: "NumpadEnter" }),
+    ]) {
+      expect(handleResultsKey(e, c.ctx)).toBe(false);
+    }
+    expect(c.bridge.restartRun).not.toHaveBeenCalled();
+    expect(c.bridge.keepProgress).not.toHaveBeenCalled();
+    expect(c.bridge.quitToMenu).not.toHaveBeenCalled();
+    const revealing = ctx(false, true);
+    const guard = ev("Enter", { code: "NumpadEnter", onButton: true });
+    expect(handleResultsKey(guard.e, revealing.ctx)).toBe(false);
+    expect(revealing.skipped()).toBe(0);
   });
 });

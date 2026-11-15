@@ -1,13 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { cinderBolt, tideLance } from "@/content/abilities";
+import { cinderBolt, pyreCataclysm, tideLance } from "@/content/abilities";
+import { INPUT_BUTTON, type InputFrame } from "@/core/input";
 import {
   createAbilityInstance,
   setAbilitySlots,
   setAbilityTargetOracle,
+  type AbilityInstance,
   type AbilitySlots,
 } from "@/sim/abilities";
 import { makeSim, type SimHarness } from "../../harness/make-sim";
 import { createFixtureSpec } from "../../harness/content-fixture";
+import { equip, newHarness, tape } from "../abilities/ability-harness";
 
 /**
  * The **registered** `AbilitySystem` (`02` §5.3 row 7, `10-modules.md` §3.1). The
@@ -107,5 +110,44 @@ describe("AbilitySystem — the firing path runs in the production tick (R-5.3, 
 
     expect(a.cooldownRemainingTicks).toBe(66);
     expect(b.cooldownRemainingTicks).toBe(75); // tide_lance: 1.25 s
+  });
+});
+
+describe("ultimate press edges (R-14.6, R-18.2)", () => {
+  /** Equip `pyre_cataclysm` with its cooldown at exactly 2 ticks (R-5.15). */
+  function ultimateAtTwoTicks(): { h: SimHarness; ult: AbilityInstance } {
+    const h = newHarness();
+    const ult = equip(h.sim, [], pyreCataclysm).ultimate!;
+    ult.startCooldown();
+    while (ult.cooldownRemainingTicks > 2) ult.tickCooldown();
+    return { h, ult };
+  }
+
+  function pressFrame(seq: number, pressed: number): InputFrame {
+    return { move: { x: 0, y: 0 }, aimYaw: 0, aimPitch: 0, buttons: pressed, pressed, seq };
+  }
+
+  function ultimateCasts(h: SimHarness): number {
+    return h.drainEvents().filter((e) => e.kind === "UltimateUsed").length;
+  }
+
+  it("one latched frame read by two ticks casts the ultimate zero times (R-18.2)", () => {
+    const { h, ult } = ultimateAtTwoTicks();
+    const latched = tape(0, true).at(7);
+    // One latched frame, two ticks: the edge is consumed by the first tick — the
+    // rejecting one — so the ready second tick sees no press ("A `pressed` bit is
+    // consumed by exactly one tick", `01` R-18.2; `08` §10.6).
+    h.step(1, { at: () => latched });
+    h.step(1, { at: () => latched });
+    expect(ultimateCasts(h)).toBe(0);
+    expect(ult.cooldownRemainingTicks).toBe(0);
+  });
+
+  it("the same held press across distinct frames casts exactly once (R-14.6)", () => {
+    const { h } = ultimateAtTwoTicks();
+    h.step(1, { at: () => pressFrame(7, INPUT_BUTTON.ULTIMATE) }); // cooldown 2 -> 1: rejects
+    h.step(1, { at: () => pressFrame(8, INPUT_BUTTON.ULTIMATE) }); // cooldown ready: casts
+    h.step(1, { at: () => pressFrame(9, 0) }); // released: no edge
+    expect(ultimateCasts(h)).toBe(1);
   });
 });
