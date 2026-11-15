@@ -159,6 +159,8 @@ export function HubScreens({
           selectedId={state.selectedCreatureId}
           mode={state.selectedMode}
           difficulty={state.selectedDifficulty}
+          challengeId={state.selectedChallengeId}
+          onChallenge={state.chooseChallenge}
           regions={regions}
           locale={locale}
           onSelect={state.selectCreature}

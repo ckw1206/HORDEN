@@ -251,6 +251,8 @@ export function createRunDriver(
     }
     tally.reset(playerHandle ?? (-1 as EntityHandle), runSeed);
     const renderer = deps.createRenderer(host);
+    // R-1.18: a Challenge may draw enemies at another size; the run's frozen effects say which.
+    renderer.setEnemyScale?.(sim.world.progression.challenge.enemyRenderScale);
     let input: InputService;
     try {
       input = deps.createInput({ target: host, onPauseRequest: () => bridge.pause() });

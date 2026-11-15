@@ -190,16 +190,20 @@ export function runMaxHealthFlat(run: RunProgression): number {
 
 /**
  * `R-7.10` + `R-15.13` — the `healingEffectiveness` multiplier: the default 1.0 plus `Σpct`,
- * times the frozen meta term `(1 + m_healing)`.
+ * times the frozen meta term `(1 + m_healing)`, times the Challenge heal multiplier (`R-1.18`).
  */
 export function runHealingEffectiveness(run: RunProgression): number {
   return (
     (1 + sumRunModifiers(run, "healingEffectiveness", "pctAdd")) *
-    (1 + run.metaStats.healingEffectivenessPct)
+    (1 + run.metaStats.healingEffectivenessPct) *
+    run.challenge.healingMult
   );
 }
 
 /** `R-15.13` — the max-health meta term `m_maxHealth`, the factor `(1 + m)` applied last (`R-7.1`). */
 export function runMaxHealthMeta(run: RunProgression): number {
-  return run.metaStats.maxHealthPct;
+  // R-1.18: the Challenge max-health multiplier k joins the last factor, `(1 + m) × k`. A
+  // neutral k returns m untouched, so no float rounding moves a run with no challenge.
+  const k = run.challenge.playerMaxHealthMult;
+  return k === 1 ? run.metaStats.maxHealthPct : (1 + run.metaStats.maxHealthPct) * k - 1;
 }

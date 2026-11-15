@@ -5,26 +5,35 @@
  * Classic only; Survival has no regions (`R-1.12`), so the row is absent. Begin run is the one
  * primary control and takes initial focus, so `Enter` begins the run; on a locked creature it is
  * disabled, carries the requirement text as its label and has no click handler (`08` §5.4).
+ * The Challenge group lays an optional modifier set over either mode (`R-1.17`); the chosen
+ * challenge's description is shown under it.
  */
 
 import type { RunMode } from "@/core/content-enums";
 import type { RunDifficulty } from "@/core/contracts";
 import { CreatureChip } from "./collection/creature-chip";
 import { CreatureDetails, RosterStrip } from "./creature-details";
-import { DEFAULT_LOCALE, type Locale } from "../root/kit";
+import { DEFAULT_LOCALE, pickLocalized, type Locale } from "../root/kit";
 import { DIFFICULTY_CHOICES, hubStrings, MODE_CHOICES } from "./hub-strings";
 import type { CreatureCardView } from "./hub-view";
+import { CHALLENGE_DEFS } from "@/content/challenges";
+
+/** The Challenge group's option id for "no challenge". */
+const NO_CHALLENGE_OPTION = "none";
 
 export interface CampViewProps {
   readonly cards: readonly CreatureCardView[];
   readonly selectedId: string;
   readonly mode: RunMode;
   readonly difficulty: RunDifficulty;
+  /** `R-1.17` — the selected challenge id; `null` for none. */
+  readonly challengeId?: string | null;
   /** Region display names in route order. */
   readonly regions: readonly string[];
   readonly onSelect: (creatureId: string) => void;
   readonly onMode: (mode: RunMode) => void;
   readonly onDifficulty: (difficulty: RunDifficulty) => void;
+  readonly onChallenge?: (challengeId: string | null) => void;
   readonly onBegin: () => void;
   /** The settings store's locale; English when absent. */
   readonly locale?: Locale;
@@ -63,15 +72,18 @@ export function CampView({
   selectedId,
   mode,
   difficulty,
+  challengeId = null,
   regions,
   onSelect,
   onMode,
   onDifficulty,
+  onChallenge,
   onBegin,
   locale = DEFAULT_LOCALE,
 }: CampViewProps) {
   const strings = hubStrings(locale);
   const card = cards.find((candidate) => candidate.id === selectedId) ?? cards[0];
+  const challenge = CHALLENGE_DEFS.find((def) => def.id === challengeId);
   return (
     <main lang={locale} className="hz-tab hz-camp" data-testid="camp" aria-label={strings.tab_camp}>
       <section className="hz-camp-roster">
@@ -106,6 +118,27 @@ export function CampView({
           value={difficulty}
           onChange={onDifficulty}
         />
+        {onChallenge === undefined ? null : (
+          <Segmented
+            legend={strings.challenge}
+            name="challenge"
+            testId="challenge-group"
+            options={[
+              { id: NO_CHALLENGE_OPTION, label: strings.challenge_none },
+              ...CHALLENGE_DEFS.map((def) => ({
+                id: def.id,
+                label: pickLocalized(locale, def.displayName, def.nameZhHant),
+              })),
+            ]}
+            value={challenge?.id ?? NO_CHALLENGE_OPTION}
+            onChange={(id) => onChallenge(id === NO_CHALLENGE_OPTION ? null : id)}
+          />
+        )}
+        {challenge === undefined ? null : (
+          <p className="hz-help" data-testid="challenge-description">
+            {pickLocalized(locale, challenge.description, challenge.descriptionZhHant)}
+          </p>
+        )}
         {mode === "classic" ? (
           <section className="hz-route" data-testid="region-row" aria-label={strings.route}>
             <p className="hz-route-caption">{strings.route}</p>

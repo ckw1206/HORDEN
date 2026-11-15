@@ -55,6 +55,8 @@ export interface SimHarnessOptions {
   readonly difficulty: Difficulty;
   /** Render-motion reduction (R-11.5); irrelevant to a headless sim, carried for parity. */
   readonly reduceMotion?: boolean;
+  /** The Challenge laid over the run (R-1.17); absent means none. */
+  readonly challengeId?: string;
   /**
    * Answer every open level-up screen with a skip after each tick, standing in for
    * the level-up UI the sim does not have yet (`./level-up-responder`). Off by
@@ -120,6 +122,7 @@ export function makeSim(opts: SimHarnessOptions): SimHarness {
     // `exactOptionalPropertyTypes` forbids an explicit `undefined`, so an absent
     // `reduceMotion` stays absent rather than becoming a present-undefined key.
     ...(opts.reduceMotion === undefined ? {} : { reduceMotion: opts.reduceMotion }),
+    ...(opts.challengeId === undefined ? {} : { challengeId: opts.challengeId }),
   };
 
   const deps: SimDeps = {

@@ -59,6 +59,11 @@ export interface RunRenderer {
    */
   setReducedMotion?(on: boolean): void;
   /**
+   * Draw every non-boss enemy at `scale` times its size (`R-1.18` `enemyRenderScale`, a Challenge
+   * modifier). Presentation only: hit areas are the sim's and do not change. 1 until set.
+   */
+  setEnemyScale?(scale: number): void;
+  /**
    * Forget the camera's smoothed state (`09` §5.2): the next frame snaps the rig to its
    * goal instead of easing across the gap a long stall left behind. The driver calls it
    * when the draw-delta ceiling bound or the tab came back from hidden. Presentation

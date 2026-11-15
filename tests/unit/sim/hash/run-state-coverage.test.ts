@@ -31,6 +31,7 @@
  * reads a wall clock or an unseeded RNG.
  */
 
+import { resolveChallenge } from "@/content/challenges";
 import { describe, expect, it } from "vitest";
 import { createSim, type SimDeps, type World } from "@/sim";
 import { createFixtureSpec } from "../../../harness/content-fixture";
@@ -159,6 +160,10 @@ const RUN_PROGRESSION_MUTATIONS: Readonly<Record<string, (run: RunProgression) =
     (run as { metaStats: RunProgression["metaStats"] }).metaStats = resolveMetaStats({
       damagePct: 0.1,
     });
+  },
+  // R-1.17: the run's frozen Challenge effects; the field is readonly in the type.
+  challenge: (run) => {
+    (run as { challenge: RunProgression["challenge"] }).challenge = resolveChallenge("iron_diet");
   },
   orbs: (run) => {
     run.orbs.push({ value: 1, magnetState: "idle", x: 1, y: 0, z: 0 });

@@ -512,6 +512,10 @@ A *round* (`R-19.1`) is a wave. The stage machine gains no state: `RoundSystem` 
 
 The round-end choice opens in session `LEVEL_UP`, where `StageSystem` is frozen (`R-14.3`), so `INTER_WAVE_PAUSE_S` and the next wave start only after the player has chosen. Classic holds rounds 1–10 (regions 1 and 2); region 3 and the gate encounters hold none. Survival has no stage states: its rounds are the time-derived spans of `R-19.1`.
 
+### 8.5 Challenges leave the stage machine alone
+
+A challenge (`R-1.17`) lays modifiers over a Classic or Survival run. It adds no stage state, no region, no portal rule and no end condition. The stage machine, the round edges and the run graph are the mode's, unchanged. Its effects live in the experience path (`05` §2.7), the player's health (`R-1.18`) and the enemy models' drawn size.
+
 
 ---
 

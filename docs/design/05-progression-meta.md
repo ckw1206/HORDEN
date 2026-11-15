@@ -174,6 +174,13 @@ const XP_CURVE: readonly number[] = buildXpCurve(); // index L -> xpToNext(L), L
 
 ---
 
+### 2.7 Challenge modifiers on the experience path
+
+A run's challenge (`R-1.17`) can change two things here. Both are read from the run's frozen challenge record, and both are neutral with no challenge.
+
+- **Shy Gems (`R-1.19`).** With a flee speed above 0, §2.3's order changes for every orb: the collection test runs first, and an uncollected orb inside `pickupRadius × orbFleeRadiusMult` moves straight away from the player at `orbFleeSpeedMps` instead of being pulled. The magnet does not act. Collection, ordering (§2.4) and the award path (§2.5) are otherwise unchanged.
+- **No Healing (`R-1.18`).** The heal from a collected heal globe passes through the healing-effectiveness term, which the challenge's `healingMult` multiplies, so under `no_healing` it restores nothing. The same term covers regen, upgrades and round-event heals.
+
 ## 3. Level-up state machine
 
 The level-up flow is a sub-FSM nested inside the run session FSM (R-1.14). It is entered from `RUN_ACTIVE`, drives the session into `LEVEL_UP` (R-1.14), and returns to `RUN_ACTIVE`.

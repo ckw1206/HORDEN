@@ -104,6 +104,11 @@ export interface Animator {
     z: number,
     rotY: number,
   ): void;
+  /**
+   * Multiply the drawn size of lane `lane` by `scale` (`R-1.18` `enemyRenderScale`); every lane
+   * starts at 1. Presentation only.
+   */
+  setLaneScale(lane: number, scale: number): void;
   /** Forget every entity (a new run). */
   reset(): void;
   /** The state arrays, for an allocation-identity check. */
@@ -139,6 +144,7 @@ export function createAnimator(profiles: readonly AnimProfile[]): Animator {
     heightM[i] = p.heightM;
     liftM[i] = p.liftM;
   }
+  const laneScale = new Float32Array(lanes).fill(1);
 
   const handleOf = new Float64Array(ANIM_SLOTS);
   const lastX = new Float32Array(ANIM_SLOTS);
@@ -254,9 +260,10 @@ export function createAnimator(profiles: readonly AnimProfile[]): Animator {
       const tilt = leanMaxRad * lean[lane]! * walkFade;
       // The waddle rolls left then right once per walk cycle, a quarter cycle off the squash.
       const roll = waddleMaxRad * waddle[lane]! * walkFade * Math.cos(walkPhase[slot]!);
-      const sx = scaleXZ * pop;
-      const sy = scaleY * pop;
-      const sz = scaleXZ * pop;
+      const size = pop * laneScale[lane]!;
+      const sx = scaleXZ * size;
+      const sy = scaleY * size;
+      const sz = scaleXZ * size;
 
       // M = T · Ry(rotY) · Rx(tilt) · Rz(roll) · S. A positive tilt about local X leans +Z
       // (forward) down; the roll turns about the model's own forward axis.
@@ -293,6 +300,10 @@ export function createAnimator(profiles: readonly AnimProfile[]): Animator {
         colors[colorOffset + 1] = colors[colorOffset + 1]! * gain;
         colors[colorOffset + 2] = colors[colorOffset + 2]! * gain;
       }
+    },
+
+    setLaneScale(lane: number, scale: number): void {
+      if (lane >= 0 && lane < lanes) laneScale[lane] = scale;
     },
 
     reset(): void {

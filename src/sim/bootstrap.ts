@@ -51,6 +51,8 @@ import { createSystemScratch, type SystemScratch } from "./system-scratch";
 import { SpatialHashGrid } from "./spatial";
 import { createRunProgression, type RunProgression } from "./progression/run-progression";
 import { resolveMetaStats } from "./progression/meta-stats";
+import { runMaxHealthMeta } from "./progression/derived-stats";
+import { resolveChallenge } from "@/content/challenges";
 // The run-start loadout publication and its load-time catalogue predicate
 // (`R-5.2`).
 //
@@ -146,6 +148,11 @@ export interface RunConfig {
    * otherwise a render/UI concern. Optional; absent means off.
    */
   readonly reduceMotion?: boolean;
+  /**
+   * The Challenge laid over the run (R-1.17), by `ChallengeDef.id`. Absent means no challenge:
+   * every modifier is neutral and the run hashes as it did before the layer existed.
+   */
+  readonly challengeId?: string;
 }
 
 /**
@@ -609,7 +616,10 @@ export function bootstrapSim(deps: SimDeps): World {
     enemyAi: createEnemyAiTable(),
     queues: { destroy: new DestroyQueue(), damage: new DamageQueue() },
     input: emptyInputFrame(),
-    progression: createRunProgression(resolveMetaStats(config.metaStats)),
+    progression: createRunProgression(
+      resolveMetaStats(config.metaStats),
+      resolveChallenge(config.challengeId),
+    ),
     slots: null,
     // R-10.6: the creature record's tags, or `["any"]` for an id with no record (a fixture).
     creatureTags: findCreatureLoadout(config.creatureId)?.record.tags ?? ["any"],
@@ -636,8 +646,9 @@ export function bootstrapSim(deps: SimDeps): World {
   // `RunConfig.metaStats` is `R-18.15`'s permanent-upgrade carrier, frozen onto
   // `world.progression.metaStats` above. Its max-health term scales the spawn
   // health (`R-7.1`, `R-15.13`); the in-run sums are `0` at run start, and a fresh
-  // profile's term is `0`, so `maxHealth` is then exactly `PLAYER_BASE_HEALTH`.
-  allocatePlayerEntity(world, 0, 0, world.progression.metaStats.maxHealthPct);
+  // profile's term is `0`, so `maxHealth` is then exactly `PLAYER_BASE_HEALTH`. A Challenge's
+  // max-health multiplier joins that last factor (R-1.18).
+  allocatePlayerEntity(world, 0, 0, runMaxHealthMeta(world.progression));
 
   // --- Publish the run's starting ability loadout (`R-5.2`). ---
   //

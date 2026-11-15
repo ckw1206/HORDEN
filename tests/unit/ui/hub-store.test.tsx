@@ -81,6 +81,7 @@ describe("hub store: Start, Boot and Camp", () => {
       creatureId: "aquafin",
       mode: "survival",
       difficulty: "Easy",
+      challengeId: null,
     });
   });
 

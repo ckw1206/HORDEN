@@ -808,6 +808,13 @@ export const RUN_PROGRESSION_PLACEMENT = {
     reader: (run: RunProgression) => run.metaStats.vector,
     foldWhen: (run: RunProgression) => !run.metaStats.isEmpty,
   },
+  // The run's frozen Challenge effects (`R-1.17`): the sim-relevant fields in a fixed order.
+  // A run with no challenge folds nothing, so it keeps the hash it had before the layer.
+  challenge: {
+    hashed: true,
+    reader: (run: RunProgression) => run.challenge.vector,
+    foldWhen: (run: RunProgression) => !run.challenge.isNone,
+  },
   killsByTier: {
     hashed: false,
     excluded:
@@ -892,6 +899,7 @@ export const RUN_PROGRESSION_FOLD_ORDER = [
   "playerY",
   "playerZ",
   "metaStats",
+  "challenge",
 ] as const;
 
 /** The element union of {@link RUN_PROGRESSION_FOLD_ORDER}. */

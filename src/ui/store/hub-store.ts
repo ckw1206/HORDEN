@@ -49,6 +49,8 @@ export interface Loadout {
   readonly creatureId: string;
   readonly mode: RunMode;
   readonly difficulty: RunDifficulty;
+  /** `R-1.17` — the challenge laid over the run; `null` for none. */
+  readonly challengeId: string | null;
 }
 
 /** What the store is created with. */
@@ -77,6 +79,8 @@ export interface HubState {
   readonly selectedMode: RunMode;
   /** `R-11.5`. */
   readonly selectedDifficulty: RunDifficulty;
+  /** `R-1.17` — the `ChallengeDef.id` laid over the next run; `null` for none. */
+  readonly selectedChallengeId: string | null;
   /**
    * UI v2 F1: the loadout of the last run begun, restored on Camp when the run ends. Session
    * memory only; of its three fields only the difficulty is durable, through
@@ -100,6 +104,7 @@ export interface HubState {
   selectCreature(creatureId: string): void;
   chooseMode(mode: RunMode): void;
   chooseDifficulty(difficulty: RunDifficulty): void;
+  chooseChallenge(challengeId: string | null): void;
   /** `Camp` → `Run`; `null`, and no move, unless on Camp with an unlocked creature (`08` §5.4). */
   beginRun(): RunSetup | null;
   /** `Run` → `Camp`, with the profile as the run left it and the last loadout restored. */
@@ -125,6 +130,7 @@ export function createHubStore(seed: HubSeed): HubStore {
       selectedCreatureId: seed.defaultCreatureId,
       selectedMode: "classic",
       selectedDifficulty: seed.difficulty,
+      selectedChallengeId: null,
       lastLoadout: null,
 
       play: () => {
@@ -159,19 +165,30 @@ export function createHubStore(seed: HubSeed): HubStore {
       chooseDifficulty: (difficulty) => {
         if (onCamp()) set({ selectedDifficulty: difficulty });
       },
+      chooseChallenge: (challengeId) => {
+        if (onCamp()) set({ selectedChallengeId: challengeId });
+      },
       beginRun: () => {
-        const { selectedCreatureId, selectedMode, selectedDifficulty, ownedCreatureIds } = get();
+        const {
+          selectedCreatureId,
+          selectedMode,
+          selectedDifficulty,
+          selectedChallengeId,
+          ownedCreatureIds,
+        } = get();
         if (!onCamp() || !ownedCreatureIds.includes(selectedCreatureId)) return null;
         const loadout: Loadout = {
           creatureId: selectedCreatureId,
           mode: selectedMode,
           difficulty: selectedDifficulty,
+          challengeId: selectedChallengeId,
         };
         set({ screen: "run", lastLoadout: loadout });
         return {
           mode: selectedMode,
           creatureId: selectedCreatureId,
           difficulty: selectedDifficulty,
+          ...(selectedChallengeId === null ? {} : { challengeId: selectedChallengeId }),
         };
       },
       returnToMainMenu: (profile) => {
@@ -186,6 +203,7 @@ export function createHubStore(seed: HubSeed): HubStore {
                 selectedCreatureId: lastLoadout.creatureId,
                 selectedMode: lastLoadout.mode,
                 selectedDifficulty: lastLoadout.difficulty,
+                selectedChallengeId: lastLoadout.challengeId,
               }),
         });
       },

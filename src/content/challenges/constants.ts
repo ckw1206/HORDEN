@@ -1,0 +1,14 @@
+/**
+ * `content/challenges/constants` — the Challenge modifier values (R-1.18, R-1.19). L1.
+ */
+
+/** R-1.18 — `no_healing`: every heal is multiplied by this. */
+export const NO_HEALING_MULT = 0;
+/** R-1.18 — `glass_jaw`: the player's max health is multiplied by this. */
+export const GLASS_JAW_MAX_HEALTH_MULT = 0.5;
+/** R-1.18 — `puffed_up`: the drawn size of every non-boss enemy is multiplied by this. */
+export const PUFFED_UP_RENDER_SCALE = 1.6;
+/** R-1.19 — `shy_gems`: the speed an XP orb flees at, m/s. */
+export const SHY_GEMS_FLEE_SPEED_MPS = 4.0;
+/** R-1.19 — `shy_gems`: the flee band's outer edge, as a multiple of the pickup radius. */
+export const SHY_GEMS_FLEE_RADIUS_MULT = 2.0;

@@ -119,6 +119,7 @@ export function createRunSim(
       runSeed: setup.runSeed,
       metaStats: metaStatsFromLevels(options.metaLevels ?? {}),
       ...(options.reduceMotion === undefined ? {} : { reduceMotion: options.reduceMotion }),
+      ...(setup.challengeId === undefined ? {} : { challengeId: setup.challengeId }),
     },
   };
   sim = createSim(deps);

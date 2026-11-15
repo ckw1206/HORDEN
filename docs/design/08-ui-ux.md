@@ -112,7 +112,7 @@ Per `AGENTS.md` §5, the only legal partial state is visible-and-disabled. In th
 | **Sign in** | `Start` (N-1) | rendered, **disabled**, no handler bound | **`Sign in — not in this phase`** (exact string, §2.5) |
 | **Create account** | `Start` (N-1) | rendered, **disabled**, no handler bound | **`Create account — not in this phase`** (exact string, §2.5) |
 | Locked creatures in the collection and on Camp | `CreatureCollection`, `Camp` (Begin run) | rendered, Begin run disabled on Camp | the unlock requirement text (R-15.7) |
-| Mode "Challenge" | `ModeRegionSelect` | not shipped at all — Challenge is declared out of MVP (R-1.3) | — (absent, not a disabled button) |
+| Mode "Challenge" | `Camp` | shipped as its own **Challenge** segmented control, not a third mode (R-1.3's amendment, R-1.17) | `None` plus each `ChallengeDef.displayName` |
 | `INTERACT` binding | input config | declared in the `InputFrame` contract (`R-14.6`) but no MVP action consumes it; **not surfaced in any key-binding list** so it is not a fake control | — |
 | **Passive** of a creature whose `passiveTraitId` is null | `Camp` (§5.1 Passive row), `CreatureCollection` | the row renders, with no description and nothing to select | **`Passive — not in this phase`** |
 | **Graphics quality tier** | `SettingsHub`, `SettingsOverlay` (§11.1) | dropdown rendered, **disabled**, no handler bound | **`Graphics quality — not in this phase`** |
@@ -426,7 +426,8 @@ Camp's launch bar (UI v2 §5.2) shows, for the highlighted creature:
 
 | Element | Options | Rule |
 |---|---|---|
-| **Mode** | `Classic`, `Survival` | R-1.3 (Challenge and co-op absent — out of MVP) |
+| **Mode** | `Classic`, `Survival` | R-1.3 (co-op absent — out of MVP) |
+| **Challenge** | `None`, then each registered challenge (`ChallengeDef.displayName`, localized) in registry order; the chosen challenge's description shows under the control | R-1.17; laid over either mode; `None` sends no `challengeId`; session memory like the mode (UI v2 F1) |
 | **Region** (Classic only) | the three region display names of the single map, in order (`RegionDef.displayName`, `07` §2), **read-only text**: no control, nothing selectable, nothing disabled | `R-13.1`, `R-1.4`; the run always starts at region 1 — the row is a *preview of the route*, not a free pick (`DECISIONS.md` D-94, G10) |
 | **Difficulty** | `Easy` / `Normal` / `Hard` | R-11.5 (`DIFFICULTY_SETTING_MULT_EASY` / `_NORMAL` / `_HARD`); a run-start setting (§11.4) |
 | Summary | the chosen creature, mode, difficulty | read-back: the details window and the two segmented controls show them |

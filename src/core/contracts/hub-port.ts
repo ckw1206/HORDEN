@@ -42,6 +42,8 @@ export interface RunSetup {
   readonly creatureId: string;
   /** `R-11.5`. */
   readonly difficulty: RunDifficulty;
+  /** `R-1.17` — the `ChallengeDef.id` laid over the run; absent means no challenge. */
+  readonly challengeId?: string;
 }
 
 /**

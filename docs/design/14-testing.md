@@ -812,7 +812,7 @@ The rulebook has 18 sections (R-1…R-18) plus the tunable appendix (§17) and t
 
 | Rulebook section | Primary coverage | Kind | Notes / what is uncovered |
 |---|---|---|---|
-| §1 Run structure and modes (R-1.*) | §4 session table, I1–I6, B13–B14 | Unit + integration | All modes' skeletons covered. `RUN_MODE_CHALLENGE`/co-op are out of MVP and carry no test (nothing to test). |
+| §1 Run structure and modes (R-1.*) | §4 session table, I1–I6, B13–B14 | Unit + integration | All modes' skeletons covered. Co-op is out of MVP and carries no test. The Challenge layer (R-1.17–R-1.19) is covered by `tests/unit/challenges/`. |
 | §2 World model and units (R-2.*) | §4 world table, §10 arch tests | Unit + architecture | Bounds, hazards, layers, spatial hash, iteration order: unit. Render interpolation (R-2.12) is render-only — **uncovered by assertion** (compensating: arch test that render never writes sim). |
 | §3 Player kinematics (R-3.*) | §4 kinematics table | Unit | Fully unit-covered except the Rapier bridge internals (third-party; boundary asserted). |
 | §4 Camera rules (R-4.*) | §10 arch tests, §9 browser | Architecture + browser smoke | Camera is render-layer; **not** assertion-tested (no gameplay rule). Lock-on/shake/framing protected only by "render cannot affect sim" + a browser smoke that the camera does not error. |

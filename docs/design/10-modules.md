@@ -512,8 +512,9 @@ The canonical list of every registry in the codebase. A **registry** is a data s
 | R19 | **Round-event definitions** | `src/content/events/index.ts` _(P1.5)_ | `RoundEventId` | `RoundEventDef` | `sim/round/event-draw.ts` | Create the def file, add one line. (R-19.5) |
 | R20 | **Model recipes** (L4) | `src/render/models/registry.ts` _(P1.5)_ | `MeshKindId` | `ModelRecipe` | `render/scene` (mesh-kind registry) | Add one recipe file and one line; **presentation only** — never affects sim. |
 | R21 | **Materials** (L4) | `src/render/materials/registry.ts` | `MaterialId` | `MaterialDef` — `{ pattern, tileM, strength, glow }` | `render/materials/library.ts`, `render/scene/material-binding.ts` | Add one id and one row; bind it in `material-binding.ts`; **presentation only** — never affects sim. |
+| R22 | **Challenges and their modifiers** | `src/content/challenges/index.ts` | `ChallengeDef.id`, `ChallengeModifierDef.id` | `ChallengeDef`, `ChallengeModifierDef` | `sim/bootstrap` (`resolveChallenge`), `ui/hub/camp` | Create the def file, add one line to its source list. (R-1.17) |
 
-**Registries R1–R13, R16–R19 affect gameplay and live below the render boundary. R14–R15, R20 and R21 are presentation registries and are inert with respect to the simulation** — adding to them can change what a player *sees* but never what the sim *computes* (this is the concrete meaning of R-2.12).
+**Registries R1–R13, R16–R19 and R22 affect gameplay and live below the render boundary. R14–R15, R20 and R21 are presentation registries and are inert with respect to the simulation** — adding to them can change what a player *sees* but never what the sim *computes* (this is the concrete meaning of R-2.12).
 
 ---
 

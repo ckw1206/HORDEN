@@ -22,6 +22,7 @@ _Why: single authoritative conversion point keeps balance numbers readable and r
 
 **R-1.3 — Modes.** The MVP ships two modes:
 `RUN_MODE_CLASSIC` and `RUN_MODE_SURVIVAL`. `RUN_MODE_CHALLENGE` and co-op are declared out of MVP; no rules in this document may require them.
+**Amendment (`DECISIONS.md` D-452): Challenge ships as an optional modifier layer, not a third mode.** The run modes stay the two above. A run may also carry one *challenge*, a named set of modifiers laid over a Classic or a Survival run (R-1.17–R-1.19). Co-op stays out of MVP.
 
 **R-1.4 — Classic mode skeleton.** A Classic run is `REGION_COUNT_CLASSIC = 3` connected regions played in order within a single map (init brief §11.2 MVP: one polished map, three connected encounter regions).
 
@@ -73,6 +74,12 @@ Transitions are the only way state changes; each state's tick behavior is exactl
 **R-1.15 — Run timer.** Elapsed gameplay time `runTimeS` accumulates only while the session is `RUN_ACTIVE` or `BOSS_INTRO` (R-14.3). It is the time basis for all spawn scaling (R-11.5) and for survival score.
 
 **R-1.16 — Minimum run duration guard.** A run may not enter `RUN_RESULTS` during `BOOTSTRAP` or before `MIN_RUN_TICKS = 60` ticks have elapsed; a death in that window is still processed normally on the following tick.
+
+**R-1.17 — Challenge layer.** *(owner-to-confirm: the shape is the owner's approved option, D-452; the values in R-1.18 and R-1.19 are proposals.)* A run may carry one optional `challengeId` (`RunSetup`, `RunConfig`), naming a `ChallengeDef` in `content/challenges`. A challenge lists one or more registered modifiers. A modifier sets one or more of five effect fields, each with a neutral value: `healingMult` (1), `playerMaxHealthMult` (1), `enemyRenderScale` (1), `orbFleeSpeedMps` (0) and `orbFleeRadiusMult` (0). The challenge's modifiers fold, in listed order, into one record that is frozen at run start and never written: the multipliers multiply, and the two flee fields take the largest value. With no `challengeId` every field is neutral and the run is exactly the run it was before this rule. The challenge does not change the mode, its stage graph, its scoring or its rewards. The record's sim fields (all but `enemyRenderScale`) are a hashed run constant (R-16.5), folded only when a challenge is present, as `metaStats` is (R-15.13), so a run with no challenge keeps its hash. The catalogue is validated at load: an unknown or repeated modifier, an empty list, a duplicate id, a modifier with no effect or a negative value fails, naming the file, the field and the rule.
+
+**R-1.18 — Challenge modifier values.** *(owner-to-confirm)* `no_healing` sets `healingMult = NO_HEALING_MULT = 0`, which multiplies the healing-effectiveness term of every player heal (R-7.10). `glass_jaw` sets `playerMaxHealthMult = GLASS_JAW_MAX_HEALTH_MULT = 0.5`, which joins R-7.1's last factor: `maxHealth = (base × (1 + ΣmaxHealthPct) + ΣmaxHealthFlat) × (1 + m) × k`. `puffed_up` sets `enemyRenderScale = PUFFED_UP_RENDER_SCALE = 1.6`, which multiplies the drawn size of every non-boss enemy and nothing else: hit areas, collision and every sim value are unchanged. Shipped challenges: `iron_diet` = `glass_jaw` + `no_healing` (init brief §8.3 "limited health", "no healing"); `carnival` = `puffed_up` + `shy_gems` (the light-hearted set).
+
+**R-1.19 — Shy Gems.** *(owner-to-confirm)* `shy_gems` sets `orbFleeSpeedMps = SHY_GEMS_FLEE_SPEED_MPS = 4.0` and `orbFleeRadiusMult = SHY_GEMS_FLEE_RADIUS_MULT = 2.0`. While the flee speed is above 0, each tick an XP orb is first tested for collection (R-9.2). If it is not collected and lies within `pickupRadius × orbFleeRadiusMult` of the player, it moves `orbFleeSpeedMps × dt` straight away from the player on the XZ plane. The magnet (R-9.4) does not act. Validation requires `0 < orbFleeSpeedMps < PLAYER_MAX_SPEED_MPS` (R-3.1), so a player can always run a gem down, and `orbFleeRadiusMult > 1`.
 
 ---
 
@@ -1199,6 +1206,11 @@ Every named constant introduced above. Value, unit, owning rule.
 | `STAR_SHARD_ORB_COUNT` | 2 | count | R-19.7 |
 | `STAR_HEAL_GLOBE_CHANCE` | 0.2 | fraction | R-19.7 |
 | `BOSS_DAMAGE_SCALE_COEF` | 0.35 | — | R-12.11 |
+| `NO_HEALING_MULT` | 0 | × | R-1.18 |
+| `GLASS_JAW_MAX_HEALTH_MULT` | 0.5 | × | R-1.18 |
+| `PUFFED_UP_RENDER_SCALE` | 1.6 | × | R-1.18 |
+| `SHY_GEMS_FLEE_SPEED_MPS` | 4.0 | m/s | R-1.19 |
+| `SHY_GEMS_FLEE_RADIUS_MULT` | 2.0 | × | R-1.19 |
 
 ---
 
@@ -1323,7 +1335,7 @@ Each item below is deliberately not fixed by this document; the rule text above 
 7. **Creature ultimate designs.** Cooldown constant is set (R-5.15) but each creature's ultimate effect is content. `[DEFAULT]` one AoE/transform per creature defined in the character record.
 8. **Boss attack scripts.** Phase structure, telegraph defaults, and enrage are fixed (R-12); the per-boss move lists are content. `[DEFAULT]` one melee, one AoE, one signature per boss across three phases.
 9. **Survival boss rotation beyond two bosses.** R-1.12 cycles the two MVP bosses; adding more is content. `[DEFAULT]` two-boss cycle.
-10. **Whether Challenge Mode gets a rule footprint.** Declared out of MVP (R-1.3). `[DEFAULT]` none — no rule in this document requires Challenge Mode (R-1.3).
+10. **Whether Challenge Mode gets a rule footprint.** Settled by D-452: Challenge is an optional modifier layer (R-1.3's amendment, R-1.17–R-1.19). Its values are owner-to-confirm.
 11. **Exact XP orb count per enemy (`dropCount > 1` policy).** Field exists (R-9.1, R-9.3); MVP uses 1. `[DEFAULT]` 1 orb per kill.
 12. **Content version string format.** Folded into the hash seed (R-16.8). `[DEFAULT]` the format is `11-content-schemas.md`'s to fix; this document only requires that it be folded into the seed (R-16.8).
 13. **Whether levels persist across regions.** R-9.7 states levels are per-run and carry across regions within a run; the alternative (per-region reset) is rejected. `[DEFAULT]` per-run levels persist across regions (R-9.7). No decision needed only if that choice holds — flagged for confirmation.

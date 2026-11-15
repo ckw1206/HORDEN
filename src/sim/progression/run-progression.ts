@@ -30,6 +30,7 @@ import { PLAYER_LEVEL_CAP, XP_ORB_VALUE_TO_ESSENCE } from "./constants";
 import { Pool, POOL_CAPACITIES } from "@/sim/ecs/pools";
 import { xpToNext } from "./xp-curve";
 import { EMPTY_META_STATS, type ResolvedMetaStats } from "./meta-stats";
+import { NO_CHALLENGE, type ResolvedChallenge } from "@/content/challenges";
 import { bankEssence, createEssenceLedger } from "./essence-ledger";
 import {
   createOrb,
@@ -121,6 +122,12 @@ export interface RunProgression {
    * read it as the last factor after every in-run modifier (`R-6.2`). Hashed (`R-16.5`).
    */
   readonly metaStats: ResolvedMetaStats;
+  /**
+   * `R-1.17` — the run's frozen Challenge effects, set once by `createRunProgression` from
+   * `RunConfig.challengeId` and never written after. Hashed (`R-16.5`) only when a challenge is
+   * active, so a run with none keeps its hash.
+   */
+  readonly challenge: ResolvedChallenge;
   /** `R-9.6` — the player's current level, `1..PLAYER_LEVEL_CAP`. */
   level: number;
   /** `R-9.7` — XP banked toward the next level (float; never rounded). */
@@ -252,9 +259,11 @@ export function recordBossDefeated(run: RunProgression): void {
 /** A fresh run's progression state (`05` §1.1: level 1, nothing banked). */
 export function createRunProgression(
   metaStats: ResolvedMetaStats = EMPTY_META_STATS,
+  challenge: ResolvedChallenge = NO_CHALLENGE,
 ): RunProgression {
   return {
     metaStats,
+    challenge,
     level: 1,
     xpTotal: 0,
     pendingLevelCount: 0,
@@ -504,7 +513,16 @@ export function stepOrbCollection(
   const orbs = run.orbs;
   for (let i = 0; i < orbs.length; i += 1) {
     const orb = orbs[i]!;
-    const collected = stepOrbMagnetAndPickup(orb, run.playerX, run.playerZ, pickupRadiusPct, dt);
+    const collected = stepOrbMagnetAndPickup(
+      orb,
+      run.playerX,
+      run.playerZ,
+      pickupRadiusPct,
+      dt,
+      undefined,
+      run.challenge.orbFleeSpeedMps,
+      run.challenge.orbFleeRadiusMult,
+    );
     if (collected) {
       collectedXp += orb.value;
       collectedHeal += orb.healAmount ?? 0;

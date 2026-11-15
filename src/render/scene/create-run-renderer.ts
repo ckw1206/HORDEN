@@ -336,6 +336,13 @@ function assemble(
       reducedMotion = on;
     },
 
+    setEnemyScale(scale: number): void {
+      for (let i = 0; i < VISUALS.length; i += 1) {
+        const visual = VISUALS[i]!;
+        if (visual.cls === "enemy" && !visual.boss) animator.setLaneScale(i, scale);
+      }
+    },
+
     resetView(): void {
       // The rig drops its smoothed pivot and blend, so the next `rig.update` snaps the
       // pose to its goal (`09` §5.2). The draw path smooths nothing else per frame.

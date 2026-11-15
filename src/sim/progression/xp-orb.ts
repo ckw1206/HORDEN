@@ -141,7 +141,13 @@ export function stepOrbMagnetAndPickup(
   pickupRadiusPct: number,
   dt: number,
   magnetRadiusMult: number = MAGNET_RADIUS_MULT,
+  fleeSpeedMps = 0,
+  fleeRadiusMult = 0,
 ): boolean {
+  // R-1.19: with a flee speed the collection test runs first, and an orb inside the flee band
+  // moves straight away from the player instead of being pulled.
+  if (fleeSpeedMps > 0)
+    return stepOrbFlee(orb, playerX, playerZ, pickupRadiusPct, dt, fleeSpeedMps, fleeRadiusMult);
   const magnet = effectivePickupRadius(pickupRadiusPct) * magnetRadiusMult;
   const beforeDistance = distanceXZ(orb.x, orb.z, playerX, playerZ);
 
@@ -157,4 +163,30 @@ export function stepOrbMagnetAndPickup(
   const pickup = effectivePickupRadius(pickupRadiusPct);
   const afterDistance = distanceXZ(orb.x, orb.z, playerX, playerZ);
   return afterDistance <= pickup;
+}
+
+/**
+ * `R-1.19` — one tick of a fleeing orb: collected when it is within the pickup radius (`R-9.2`);
+ * otherwise, inside `pickupRadius × fleeRadiusMult`, it moves `fleeSpeedMps × dt` straight away
+ * from the player on the XZ plane. The magnet (`R-9.4`) does not act. An orb exactly on the
+ * player is inside the pickup radius, so the direction is never a zero vector.
+ */
+function stepOrbFlee(
+  orb: OrbState,
+  playerX: number,
+  playerZ: number,
+  pickupRadiusPct: number,
+  dt: number,
+  fleeSpeedMps: number,
+  fleeRadiusMult: number,
+): boolean {
+  const pickup = effectivePickupRadius(pickupRadiusPct);
+  const distance = distanceXZ(orb.x, orb.z, playerX, playerZ);
+  if (distance <= pickup) return true;
+  if (distance <= pickup * fleeRadiusMult) {
+    const step = (fleeSpeedMps * dt) / distance;
+    orb.x += (orb.x - playerX) * step;
+    orb.z += (orb.z - playerZ) * step;
+  }
+  return false;
 }
