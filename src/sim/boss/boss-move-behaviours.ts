@@ -14,13 +14,25 @@
  * Damage is the record's `damageFrac` of the boss's `baseDamage`, times the boss damage factor
  * (`R-12.11`), enqueued through the ordinary damage queue with the record id as `abilityId`, so
  * the pipeline resolves it and publishes `DamageDealt` (`R-6.12`).
+ *
+ * A hit also stuns the player (`R-8.9`: stun is applied by boss attacks) for
+ * `STUN_BASE_DURATION_S × (1 − playerStatusResist)` (`R-3.11`), taking the longer of that and
+ * any stun already running. A player inside an i-frame window on the hit tick (`R-7.5`, a
+ * dash) takes neither the damage nor the stun.
  */
 
 import { PLAYER_CAPSULE_RADIUS_M } from "@/content/player";
 import { bossMoveEffectFor, type BossMoveEffectDef, type BossMoveKind } from "@/content/bosses";
 import { idx, type EntityHandle } from "@/core/ecs";
 import type { Sim } from "../bootstrap";
-import { createDamageInstance } from "../combat";
+import {
+  createDamageInstance,
+  isInvulnerable,
+  playerStunTicks,
+  type HealthStore,
+  type PlayerStore,
+} from "../combat";
+import { sumRunModifiers } from "../progression";
 import type { BossEncounter } from "./boss-encounter";
 import { bossDamageMult } from "./boss-scaling";
 
@@ -153,5 +165,17 @@ export function resolveBossMove(
   instance.bypassShield = false;
   instance.ignoresAttackerPools = false;
   sim.world.queues.damage.enqueue(instance);
+  stunPlayer(sim, encounter.playerHandle as EntityHandle);
   return true;
+}
+
+/** `R-8.9`, `R-3.11`: stun the player hit by a boss move, unless an i-frame window covers it. */
+function stunPlayer(sim: Sim, player: EntityHandle): void {
+  const world = sim.world;
+  const health = world.stores.byName.get("Health") as HealthStore | undefined;
+  const record = health?.peek(player);
+  if (record !== undefined && isInvulnerable(record, world.tick)) return;
+  const players = world.stores.byName.get("Player") as PlayerStore | undefined;
+  const resist = sumRunModifiers(world.progression, "statusResist", "pctAdd");
+  players?.applyStun(idx(player), playerStunTicks(resist));
 }

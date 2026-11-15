@@ -89,6 +89,7 @@ export const HASHED_FIELDS = {
     "dashRechargeTicks",
     "coyoteTicks",
     "jumpBufferTicks",
+    "stunTicksLeft",
   ],
   Enemy: ["archetypeId", "faction", "spawnAnchorIdx", "tier"],
   Boss: ["phaseFsmState", "phaseIndex", "moveIndex", "telegraphPhase"],

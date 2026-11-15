@@ -49,6 +49,18 @@ export const STUN_BASE_DURATION_TICKS = secondsToTicks(0.6);
 /** `R-8.6` — `FREEZE_IMMUNITY_S = 3.0` s; the `R-8.6` flag's duration. */
 export const FREEZE_IMMUNITY_TICKS = secondsToTicks(3.0);
 
+/** `R-8.9` — `STUN_BASE_DURATION_S = 0.6` s. */
+export const STUN_BASE_DURATION_S = 0.6;
+
+/**
+ * `R-8.9`, `R-3.11` — the player's stun duration in ticks: the base duration scaled by
+ * `(1 − playerStatusResist)`, the resist clamped to `R-3.11`'s `[0, 0.9]`.
+ */
+export function playerStunTicks(statusResist: number): number {
+  const resist = statusResist < 0 ? 0 : statusResist > 0.9 ? 0.9 : statusResist;
+  return secondsToTicks(STUN_BASE_DURATION_S * (1 - resist));
+}
+
 /** The source data that forms an application (`R-8.1`, `R-8.5`). */
 export interface StatusSource {
   /** Who applied it (`R-8.1`); `null` for a source-less application. */

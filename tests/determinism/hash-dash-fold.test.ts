@@ -65,6 +65,7 @@ const PLAYER_MUTATIONS: Readonly<Record<keyof PlayerRow, number>> = {
   dashRechargeTicks: 90,
   coyoteTicks: 4,
   jumpBufferTicks: 5,
+  stunTicksLeft: 36,
 };
 
 const PLAYER_FIELDS = Object.keys(PLAYER_MUTATIONS) as (keyof PlayerRow)[];

@@ -96,7 +96,7 @@ function healthStoreOf(world: PlayerWorldSlice): HealthStore {
 /**
  * The `Player` store row a freshly bootstrapped player carries.
  *
- * `02` §4.4 declares the row as `(controllerState, dashTicksLeft, dashDirX, dashDirZ, dashCharges, dashRechargeTicks, coyoteTicks, jumpBufferTicks)`.
+ * `02` §4.4 declares the row as `(controllerState, dashTicksLeft, dashDirX, dashDirZ, dashCharges, dashRechargeTicks, coyoteTicks, jumpBufferTicks, stunTicksLeft)`.
  * The player starts grounded and out of any dash, with no coyote window and an
  * empty input buffer, so every column is `0` — the honest "no state yet" value, the
  * same choice `EnemyStore` makes with `ENEMY_FACTION_HOSTILE = 0`. These are
@@ -113,6 +113,7 @@ export const PLAYER_INITIAL_ROW: PlayerRow = {
   dashRechargeTicks: 0,
   coyoteTicks: 0,
   jumpBufferTicks: 0,
+  stunTicksLeft: 0,
 };
 
 /**

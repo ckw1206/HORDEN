@@ -167,6 +167,7 @@ const STORE_FIELD_MUTATIONS: Readonly<Record<string, FieldMutation>> = {
   "Player.dashRechargeTicks": { base: 1, mutated: 2 },
   "Player.coyoteTicks": { base: 1, mutated: 2 },
   "Player.jumpBufferTicks": { base: 1, mutated: 2 },
+  "Player.stunTicksLeft": { base: 1, mutated: 2 },
 
   "Enemy.archetypeId": { base: 1, mutated: 2 },
   "Enemy.faction": { base: 1, mutated: 2 },
@@ -616,6 +617,7 @@ const DESIGN_HASHED_FIELDS: Readonly<Record<string, readonly string[]>> = {
     "dashRechargeTicks",
     "coyoteTicks",
     "jumpBufferTicks",
+    "stunTicksLeft",
   ], // controller/dash state
   Enemy: ["archetypeId", "faction", "spawnAnchorIdx", "tier"],
   Boss: ["phaseFsmState", "phaseIndex", "moveIndex", "telegraphPhase"],

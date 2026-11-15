@@ -1,6 +1,6 @@
 /**
  * `sim/combat/player-store` — the `Player` component store (`02` §4.4's `Player`
- * row, SoA: `(controllerState, dashTicksLeft, dashDirX, dashDirZ, dashCharges, dashRechargeTicks, coyoteTicks, jumpBufferTicks)` — *"Exactly one live
+ * row, SoA: `(controllerState, dashTicksLeft, dashDirX, dashDirZ, dashCharges, dashRechargeTicks, coyoteTicks, jumpBufferTicks, stunTicksLeft)` — *"Exactly one live
  * instance but hot every tick; a fixed row keeps hot fields contiguous with
  * `Transform`"*).
  *
@@ -22,7 +22,7 @@
  * subtree that itself imports `sim/combat` back, closing an `IR-8` cycle.
  *
  * **Which fields, and why exactly these.** `HASHED_FIELDS.Player`
- * (`HASHED_FIELDS` in `sim/hash/hashed-fields.ts`) names the eight fields of
+ * (`HASHED_FIELDS` in `sim/hash/hashed-fields.ts`) names the nine fields of
  * {@link PLAYER_STORE_FIELDS}. The store exposes a row with exactly those names, so
  * the fold's field list and the store's columns cannot drift apart: a field added
  * to the manifest with no column is a compile error through {@link PLAYER_STORE_FIELDS}'s
@@ -63,6 +63,7 @@ export const PLAYER_STORE_FIELDS = [
   "dashRechargeTicks",
   "coyoteTicks",
   "jumpBufferTicks",
+  "stunTicksLeft",
 ] as const;
 
 /** The `Player` store's row shape. */
@@ -128,6 +129,22 @@ export class PlayerStore {
    */
   forEachRow(fn: (index: number, row: PlayerRow) => void): void {
     this.store.forEachRow(fn);
+  }
+
+  /** One column of slot `index`'s row, or `undefined` without a row; builds no row object. */
+  getField(index: number, field: (typeof PLAYER_STORE_FIELDS)[number]): number | undefined {
+    return this.store.getField(index, field);
+  }
+
+  /**
+   * `R-8.9` — stun the player at slot `index` for `ticks`. Not a stacking status: the
+   * row keeps the larger of its remaining and the new duration. Writes one column,
+   * no row object (`AGENTS.md` §4). A slot with no `Player` row is left alone.
+   */
+  applyStun(index: number, ticks: number): void {
+    if (!this.store.has(index)) return;
+    const left = this.store.getField(index, "stunTicksLeft") ?? 0;
+    if (ticks > left) this.store.setField(index, "stunTicksLeft", ticks);
   }
 
   /** The `{ slots(), get() }` row read the `R-16.5` fold performs. */

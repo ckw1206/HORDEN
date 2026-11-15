@@ -44,6 +44,9 @@ import { INPUT_BUTTON, type InputFrame } from "@/core/input";
 import type { Sim, World } from "../bootstrap";
 import { RANGE_EPSILON_M } from "../combat/targeting";
 import { takeEdgesForTick } from "../input-edges";
+import { CONTROLLER_STUNNED } from "../player";
+import type { PlayerStore } from "../combat";
+import { idx } from "@/core/ecs";
 import { gatherHostiles } from "../systems/ability-targets";
 import { tickAbilityZones } from "../systems/ability-zones";
 import { projectileStoreFor } from "../systems/projectile-system";
@@ -145,7 +148,9 @@ export const AbilitySystem: SystemDef = {
       slots.ultimate !== null &&
       (takeEdgesForTick(sim.systemScratch.inputEdges, input) & INPUT_BUTTON.ULTIMATE) !== 0;
 
-    if (firing.length > 0 || ultimatePressed) {
+    // R-8.9: a stunned caster fires nothing; cooldowns have already ticked above, and the
+    // ultimate edge is consumed either way.
+    if ((firing.length > 0 || ultimatePressed) && !casterIsStunned(sim)) {
       bindScratch(sim, scratch);
       // R-5.4/R-5.5: every ready instance fires this tick, in `planFires` order.
       for (let i = 0; i < firing.length; i += 1) {
@@ -287,6 +292,18 @@ const BLOCKS_CASTING: Readonly<Record<EffectKind, boolean>> = {
   Freeze: true,
   Vulnerability: false,
 };
+
+/**
+ * `R-8.9`: whether the movement system marked the caster stunned this tick (the
+ * `CONTROLLER_STUNNED` bit of its `Player` row's `controllerState`).
+ */
+function casterIsStunned(sim: Sim): boolean {
+  const caster = casterHandleFor(sim);
+  if (caster === null) return false;
+  const players = sim.world.stores.byName.get("Player") as PlayerStore | undefined;
+  const state = players?.getField(idx(caster), "controllerState") ?? 0;
+  return (state & CONTROLLER_STUNNED) !== 0;
+}
 
 /** `R-5.15`/`R-8.6`: a frozen caster cannot cast. */
 function casterIsFrozen(sim: Sim): boolean {

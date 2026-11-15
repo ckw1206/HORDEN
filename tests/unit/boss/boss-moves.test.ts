@@ -27,7 +27,9 @@ import {
   type BossDef,
   type BossMoveEffectDef,
 } from "@/content/bosses";
-import { setInvulnerable } from "@/sim/combat";
+import { playerStunTicks, setInvulnerable, type PlayerStore } from "@/sim/combat";
+import { CONTROLLER_STUNNED } from "@/sim/player";
+import { secondsToTicks } from "@/core/time";
 import type { DamageInstance } from "@/sim/combat/damage-instance";
 import {
   BOSS_MOVE_BEHAVIOURS,
@@ -412,6 +414,74 @@ describe("R-12.14 — a move's active frame goes through the damage pipeline", (
     );
     expect(enc.fsm.selectedMoves.length).toBeGreaterThan(0);
     expect(hurt.length, "no swipe reached a player standing in its reach").toBeGreaterThan(0);
+  });
+  describe("R-8.9 / R-3.11 — a boss move hit stuns the player", () => {
+    function stunLeft(h: SimHarness, player: EntityHandle): number {
+      const players = h.sim.world.stores.byName.get("Player") as PlayerStore;
+      return players.getField(idx(player), "stunTicksLeft")!;
+    }
+    function stunnedFlag(h: SimHarness, player: EntityHandle): boolean {
+      const players = h.sim.world.stores.byName.get("Player") as PlayerStore;
+      return ((players.getField(idx(player), "controllerState") ?? 0) & CONTROLLER_STUNNED) !== 0;
+    }
+    /** Push the stick along +x every tick. */
+    const WALK = {
+      at: (seq: number): InputFrame => ({
+        move: { x: 1, y: 0 },
+        aimYaw: 0,
+        aimPitch: 0,
+        buttons: 0,
+        pressed: 0,
+        seq,
+      }),
+    };
+
+    it("a hit stuns for STUN_BASE_DURATION_S; the stun blocks walking, then ends", () => {
+      const { h, enc, handle, player } = setup(1);
+      h.sim.world.progression.playerX = 2;
+      h.sim.world.progression.playerZ = 0;
+      expect(resolveBossMove(h.sim, enc, handle, "rootbeast_swipe")).toBe(true);
+      const ticks = secondsToTicks(0.6);
+      expect(stunLeft(h, player)).toBe(ticks);
+
+      const startX = h.sim.world.progression.playerX;
+      h.step(ticks, WALK);
+      expect(stunLeft(h, player)).toBe(0);
+      expect(stunnedFlag(h, player)).toBe(true);
+      expect(h.sim.world.progression.playerX, "no walking while stunned").toBe(startX);
+      h.step(10, WALK);
+      expect(stunnedFlag(h, player)).toBe(false);
+      expect(h.sim.world.progression.playerX).toBeGreaterThan(startX);
+    });
+
+    it("a new stun takes the longer remaining duration, never a sum", () => {
+      const { h, enc, handle, player } = setup(1);
+      h.sim.world.progression.playerX = 2;
+      const players = h.sim.world.stores.byName.get("Player") as PlayerStore;
+      players.applyStun(idx(player), 100);
+      resolveBossMove(h.sim, enc, handle, "rootbeast_swipe");
+      expect(stunLeft(h, player)).toBe(100);
+      players.applyStun(idx(player), 1);
+      expect(stunLeft(h, player)).toBe(100);
+    });
+
+    it("a miss or a dash i-frame window applies no stun", () => {
+      const { h, enc, handle, player } = setup(1);
+      h.sim.world.progression.playerX = 9;
+      resolveBossMove(h.sim, enc, handle, "rootbeast_swipe");
+      expect(stunLeft(h, player)).toBe(0);
+      h.sim.world.progression.playerX = 2;
+      setInvulnerable(healthStoreFor(h.sim.world).peek(player)!, h.sim.world.tick + 100);
+      resolveBossMove(h.sim, enc, handle, "rootbeast_swipe");
+      expect(stunLeft(h, player)).toBe(0);
+    });
+
+    it("R-3.11: the duration scales by (1 - playerStatusResist), the resist clamped to [0, 0.9]", () => {
+      expect(playerStunTicks(0)).toBe(secondsToTicks(0.6));
+      expect(playerStunTicks(0.5)).toBe(secondsToTicks(0.3));
+      expect(playerStunTicks(2)).toBe(secondsToTicks(0.6 * (1 - 0.9)));
+      expect(playerStunTicks(-1)).toBe(secondsToTicks(0.6));
+    });
   });
 });
 

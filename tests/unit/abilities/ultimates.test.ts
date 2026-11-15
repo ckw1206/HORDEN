@@ -6,6 +6,8 @@ import type { GameEvent } from "@/core/events";
 import { createUiProjection, publishUiProjection } from "@/sim";
 import { casterHandleFor, summonStoreFor } from "@/sim/abilities";
 import { statusStoreFor } from "@/sim/systems/status-effect-system";
+import type { PlayerStore } from "@/sim/combat";
+import { idx } from "@/core/ecs";
 import {
   damageEvents,
   drive,
@@ -120,6 +122,37 @@ describe("pyre_cataclysm — Emberling (R-5.15, R-5.12)", () => {
     h.drainEvents();
     h.step(5, pressAt([h.sim.world.tick + 1, h.sim.world.tick + 2]));
     expect(used(h.drainEvents(), "pyre_cataclysm")).toBe(0);
+  });
+
+  it("is blocked while the caster is stunned, and casts once the stun ends (R-8.9)", () => {
+    const h = newHarness();
+    equip(h.sim, [], pyreCataclysm);
+    h.step(2, pressAt([]));
+    const caster = casterHandleFor(h.sim)!;
+    const players = h.sim.world.stores.byName.get("Player") as PlayerStore;
+    players.applyStun(idx(caster), 5);
+    h.drainEvents();
+    const t = h.sim.world.tick;
+    h.step(5, pressAt([t + 1, t + 3]));
+    expect(used(h.drainEvents(), "pyre_cataclysm")).toBe(0);
+    h.step(3, pressAt([h.sim.world.tick + 1]));
+    expect(used(h.drainEvents(), "pyre_cataclysm")).toBe(1);
+  });
+
+  it("an automatic ability does not fire while stunned, and its cooldown keeps ticking (R-8.9)", () => {
+    const h = newHarness();
+    const unit = spawnDummy(h.sim, 4, 0);
+    const { active } = equip(h.sim, [cinderBolt]);
+    const caster = casterHandleFor(h.sim)!;
+    const players = h.sim.world.stores.byName.get("Player") as PlayerStore;
+    players.applyStun(idx(caster), 600);
+    const bolt = active[0]!;
+    bolt.startCooldown();
+    expect(bolt.cooldownRemainingTicks).toBeGreaterThan(0);
+    h.step(bolt.cooldownRemainingTicks + 30, pressAt([]));
+    expect(bolt.cooldownRemainingTicks, "cooldown ran down while stunned").toBe(0);
+    expect(damageEvents(h.drainEvents(), unit)).toHaveLength(0);
+    expect(healthOf(h.sim, unit)).toBe(DUMMY_HP);
   });
 });
 

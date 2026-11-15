@@ -18,6 +18,8 @@ export {
   STUN_BASE_DURATION_TICKS,
   StatusContainer,
   StunState,
+  STUN_BASE_DURATION_S,
+  playerStunTicks,
   canReceiveStatus,
   cleanse,
   instanceAppliesStatus,

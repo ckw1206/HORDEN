@@ -18,11 +18,16 @@
  * (200). Rank 3's arithmetic key `300` is `SpawnSystem`'s, so `100` sits strictly between the
  * two live neighbours. Phase mask: `RUN_ACTIVE` only (`R-14.3`).
  *
+ * ## Stun (`R-8.9`)
+ *
+ * The `Player` row's `stunTicksLeft` counts a stun down. Each tick this system sets the
+ * controller's stunned flag (`CONTROLLER_STUNNED`) while the count is above zero, then counts
+ * it down by one, so a stun of `n` ticks blocks `n` controller steps; the ability system reads
+ * the same flag on the same tick. A boss move hit writes the count (`sim/boss`).
+ *
  * ## Not wired
  *
- * The player has no stun source yet: the controller honours the stunned flag on the `Player`
- * row's `controllerState`, and nothing sets it until `R-8.9`'s player stun is applied. No
- * upgrade grants bonus dash charges (`R-3.9`'s `ΣbonusCharges` is 0).
+ * No upgrade grants bonus dash charges (`R-3.9`'s `ΣbonusCharges` is 0).
  *
  * ## Determinism (`AGENTS.md` §4, R-16.3/R-16.6)
  *
@@ -34,7 +39,12 @@ import { PLAYER_MAX_SPEED_CAP_MPS, PLAYER_MAX_SPEED_MPS } from "@/content/player
 import { requireRegion, type RegionDef } from "@/content/maps/verdant_wilds";
 import { DASH_IFRAME_WINDOW_TICKS, setInvulnerable } from "@/sim/combat";
 import type { HealthStore, PlayerRow, PlayerStore, StatusStore } from "@/sim/combat";
-import { solidsFor, stepPlayerKinematics, type KinematicEnv } from "@/sim/player";
+import {
+  CONTROLLER_STUNNED,
+  solidsFor,
+  stepPlayerKinematics,
+  type KinematicEnv,
+} from "@/sim/player";
 import type { Sim } from "../bootstrap";
 import { runDashRechargePct, runMoveSpeedFactor } from "../progression";
 import { phaseMask, type SystemDef } from "./system-def";
@@ -51,6 +61,7 @@ const rowScratch: PlayerRow = {
   dashRechargeTicks: 0,
   coyoteTicks: 0,
   jumpBufferTicks: 0,
+  stunTicksLeft: 0,
 };
 let rowSlot = -1;
 
@@ -66,6 +77,7 @@ function visitPlayerRow(index: number, row: PlayerRow): void {
   rowScratch.dashRechargeTicks = row.dashRechargeTicks;
   rowScratch.coyoteTicks = row.coyoteTicks;
   rowScratch.jumpBufferTicks = row.jumpBufferTicks;
+  rowScratch.stunTicksLeft = row.stunTicksLeft;
 }
 
 /** The controller's world inputs; its fields are rewritten each tick. */
@@ -120,6 +132,12 @@ export const PlayerMovementSystem: SystemDef = {
     const statuses = world.stores.byName.get("StatusEffects") as StatusStore | undefined;
     const container = statuses?.peek(rowSlot as Parameters<StatusStore["peek"]>[0]);
     env.frozen = container !== undefined && container.countOf("Freeze") > 0;
+
+    // R-8.9: the flag is this tick's stun; the count runs down whether or not the player moves.
+    const stunned = rowScratch.stunTicksLeft > 0;
+    const flags = rowScratch.controllerState % 2;
+    rowScratch.controllerState += (stunned ? CONTROLLER_STUNNED : 0) - flags;
+    if (stunned) rowScratch.stunTicksLeft -= 1;
 
     const dashStarted = stepPlayerKinematics(run, rowScratch, input, env);
     players.set(rowSlot, rowScratch);
