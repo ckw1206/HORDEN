@@ -105,8 +105,11 @@ export function createMaterialLibrary(makeBody: () => MeshToonMaterial): Materia
     const texture = createDetailTexture(pattern);
     textureByPattern[pattern] = texture;
     textures.push(texture);
-    // One byte per texel (`RedFormat`); a full mip chain adds a third to the base level.
-    textureBytes += Math.ceil((texture.image.width * texture.image.height * 4) / 3);
+    // One byte per texel (`RedFormat`), summed over the full mip chain down to 1×1.
+    for (let w = texture.image.width, h = texture.image.height; ; w >>= 1, h >>= 1) {
+      textureBytes += Math.max(1, w) * Math.max(1, h);
+      if (w <= 1 && h <= 1) break;
+    }
   }
 
   const materials = {} as Record<MaterialId, MeshToonMaterial>;

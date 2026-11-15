@@ -75,7 +75,7 @@ function cellEdges(x: number, y: number, period: number, seed: number): number {
       const cv = wrap(iv + dv, period);
       const px = iu + du + 0.15 + 0.7 * hash3(cu, cv, seed);
       const py = iv + dv + 0.15 + 0.7 * hash3(cu, cv, seed + 1);
-      const d = Math.hypot(px - u, py - v);
+      const d = Math.sqrt((px - u) * (px - u) + (py - v) * (py - v));
       if (d < f1) {
         f2 = f1;
         f1 = d;
@@ -103,7 +103,7 @@ function speckle(x: number, y: number, period: number, seed: number): number {
       const px = iu + du + 0.2 + 0.6 * hash3(cu, cv, seed);
       const py = iv + dv + 0.2 + 0.6 * hash3(cu, cv, seed + 1);
       const radius = 0.12 + 0.18 * hash3(cu, cv, seed + 2);
-      const d = Math.hypot(px - u, py - v) / radius;
+      const d = Math.sqrt((px - u) * (px - u) + (py - v) * (py - v)) / radius;
       if (d < 1) best = Math.max(best, 1 - d * d);
     }
   }

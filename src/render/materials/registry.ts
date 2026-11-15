@@ -31,7 +31,7 @@ export interface MaterialDef {
   readonly tileM: number;
   /** The brightness swing either side of 1, in `[0, 1)`; texel 0.5 leaves the colour as it is. */
   readonly strength: number;
-  /** Share of the surface's own colour added as emission, `[0, 1]`; 0 for an unlit-glow-free surface. */
+  /** Share of the surface's own colour added as emission, `[0, 1]`; 0 for a surface that does not glow. */
   readonly glow: number;
 }
 

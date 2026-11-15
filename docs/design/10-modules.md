@@ -123,6 +123,7 @@ src/
   render/      L4
     scene/            three.js run renderer (instanced actors, camera rig, ground), canvas host; (P1.5) toon material, outline pass, sky, and the mesh-kind registry that consumes models/
     models/           (P1.5) procedural model recipes, the geometry builder and the model registry (09 §11.11, 16 §12)
+    materials/        the material registry, the procedural detail textures and the shared material library (09 §10.13)
     harness/          lab renderer/driver used by the dev labs
     (planned) actors, effects, telegraphs, audio playback
   ui/          L5
@@ -510,8 +511,9 @@ The canonical list of every registry in the codebase. A **registry** is a data s
 | R18 | **Round-event effects** | `src/sim/round/effects/registry.ts` _(P1.5)_ | `RoundEventEffectKey` (from `content/keys`) | `RoundEventEffect` — `{ start, tick, end }` | `sim/systems/round-system.ts` | Create the effect file, add one line, add the key to `content/keys`. |
 | R19 | **Round-event definitions** | `src/content/events/index.ts` _(P1.5)_ | `RoundEventId` | `RoundEventDef` | `sim/round/event-draw.ts` | Create the def file, add one line. (R-19.5) |
 | R20 | **Model recipes** (L4) | `src/render/models/registry.ts` _(P1.5)_ | `MeshKindId` | `ModelRecipe` | `render/scene` (mesh-kind registry) | Add one recipe file and one line; **presentation only** — never affects sim. |
+| R21 | **Materials** (L4) | `src/render/materials/registry.ts` | `MaterialId` | `MaterialDef` — `{ pattern, tileM, strength, glow }` | `render/materials/library.ts`, `render/scene/material-binding.ts` | Add one id and one row; bind it in `material-binding.ts`; **presentation only** — never affects sim. |
 
-**Registries R1–R13, R16–R19 affect gameplay and live below the render boundary. R14–R15 and R20 are presentation registries and are inert with respect to the simulation** — adding to them can change what a player *sees* but never what the sim *computes* (this is the concrete meaning of R-2.12).
+**Registries R1–R13, R16–R19 affect gameplay and live below the render boundary. R14–R15, R20 and R21 are presentation registries and are inert with respect to the simulation** — adding to them can change what a player *sees* but never what the sim *computes* (this is the concrete meaning of R-2.12).
 
 ---
 

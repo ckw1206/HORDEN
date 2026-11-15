@@ -221,12 +221,21 @@ describe("createMaterialLibrary — 09 §10.13", () => {
 
   it("stays far inside the 13 §7.6 Low-tier texture ceiling", () => {
     const { library } = build();
-    const base = DETAIL_PATTERNS.length * PRES_DETAIL_TEX_PX * PRES_DETAIL_TEX_PX;
-    expect(library.textureBytes).toBeGreaterThanOrEqual(base);
-    expect(library.textureBytes).toBeLessThanOrEqual(
-      Math.ceil((base * 4) / 3) + DETAIL_PATTERNS.length,
-    );
-    expect(library.textureBytes).toBeLessThan(LOW_TEXTURE_BUDGET_BYTES / 1000);
+    // Measured from the texel data: each base level's bytes, plus its mip chain, where each
+    // level halves both edges (a 2×2 block of the level above becomes one texel).
+    let measured = 0;
+    for (const texture of library.textures) {
+      let level = (texture.image.data as Uint8Array).byteLength;
+      expect(level).toBe(texture.image.width * texture.image.height);
+      for (;;) {
+        measured += level;
+        if (level <= 1) break;
+        level = Math.max(1, level / 4);
+      }
+    }
+    expect(measured).toBeGreaterThan(0);
+    expect(library.textureBytes).toBe(measured);
+    expect(measured).toBeLessThan(LOW_TEXTURE_BUDGET_BYTES / 1000);
     library.dispose();
   });
 

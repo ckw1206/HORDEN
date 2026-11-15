@@ -863,6 +863,8 @@ That is the whole scope of the pipeline: **convert, validate, reject or emit.**
 
 ### 11.7 Texture compression and mipmaps
 
+This section governs authored or imported texture files. The procedural detail textures of §10.13 are built in code at scene creation, as `DataTexture`s with runtime mipmaps, and are not shipped as KTX2.
+
 - **Compression:** textures ship as **KTX2 / Basis Universal** (transcoded at load to the GPU's native format — BC on desktop, ASTC/ETC where available), which keeps the decoded footprint inside `13` §7.6's per-tier texture-memory ceilings (High 256 MB / Med 128 MB / Low 64 MB).
 - **Mipmaps:** generated for every texture with a minification use; the low tier may **mip-cap to 1024²** (`13` §7.6) to halve memory on weak GPUs. Mip generation happens at build time and is baked into the KTX2, not at runtime.
 - **Colour space:** albedo/emissive sRGB; normal/ORM linear (the `_albedo`/`_normal`/`_orm`/`_emissive` suffix convention enforces this at import).
