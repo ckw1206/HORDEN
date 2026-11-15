@@ -19,7 +19,6 @@
 import { idx, type EntityHandle } from "@/core/ecs";
 import { StatusContainer, type StatusInstance } from "./status";
 
-/** One occupied entity slot and its container. */
 /**
  * The per-instance fields `StatusStore.get` folds, in this order (`R-8.1`). The
  * container's own bookkeeping (`id`, the creation ordinal) is ordering only and is
@@ -47,6 +46,7 @@ export interface StatusEffectsRow {
   freezeImmunityUntil: number;
 }
 
+/** One occupied entity slot and its container. */
 interface StatusEntry {
   readonly index: number;
   readonly handle: EntityHandle;
