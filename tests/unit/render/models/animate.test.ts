@@ -412,6 +412,8 @@ describe("hit punch — 09 §10.10", () => {
 
 describe("walk waddle — 09 §10.10", () => {
   const WADDLER: AnimProfile = { ...STILL, cyclesPerM: 0.5, waddle: 1 };
+  /** A heading off every axis, so a yaw error in the roll would show in the forward column. */
+  const YAW = 0.7;
 
   it("rolls a walking model both ways about its forward axis, within PRES_WADDLE_MAX_DEG", () => {
     const a = createAnimator([WADDLER]);
@@ -422,8 +424,8 @@ describe("walk waddle — 09 §10.10", () => {
     for (let i = 0; i < 240; i += 1) {
       a.begin(FRAME);
       x += 3 * FRAME;
-      draw(a, r, 0, 4, x, 0); // heading +Z (rotY 0), walking along +X
-      // At rotY 0 with no lean, the X axis's Y component is sin(roll) × scale.
+      draw(a, r, 0, 4, x, 0, YAW);
+      // With no lean, the X axis's Y component is sin(roll) × scale at any heading.
       const roll = Math.asin(r.m[1]! / axisScale(r.m, 0));
       lo = Math.min(lo, roll);
       hi = Math.max(hi, roll);
@@ -433,8 +435,10 @@ describe("walk waddle — 09 §10.10", () => {
     expect(lo).toBeLessThan(-max / 2);
     expect(hi).toBeLessThanOrEqual(max + 1e-6);
     expect(lo).toBeGreaterThanOrEqual(-max - 1e-6);
-    // The Z axis stays the model's forward: a roll never yaws it.
-    expect(r.m[8]!).toBeCloseTo(0, 6);
+    // The Z axis stays the model's forward at its heading: a roll never yaws or tilts it.
+    expect(r.m[8]!).toBeCloseTo(Math.sin(YAW), 6);
+    expect(r.m[9]!).toBeCloseTo(0, 6);
+    expect(r.m[10]!).toBeCloseTo(Math.cos(YAW), 6);
   });
 
   it("does not roll a standing model or a lane with no waddle", () => {

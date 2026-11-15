@@ -121,6 +121,20 @@ describe("lane LOD levels — 13 §7.5", () => {
     }
     expect(VISUALS.filter((v) => v.cls === "enemy").every((v) => v.hasLod)).toBe(true);
   });
+
+  it("keeps every boss lane within the heaviest basic-or-elite lane (09 §11.11 rule 8)", () => {
+    const lanes = laneTriangles();
+    let heaviest = 0;
+    const bosses: number[] = [];
+    for (let i = 0; i < VISUALS.length; i += 1) {
+      const visual = VISUALS[i]!;
+      if (visual.cls !== "enemy") continue;
+      if (visual.boss) bosses.push(i);
+      else heaviest = Math.max(heaviest, lanes[i]!.near);
+    }
+    expect(bosses.length).toBe(2);
+    for (const i of bosses) expect(lanes[i]!.near, VISUALS[i]!.id).toBeLessThanOrEqual(heaviest);
+  });
 });
 
 describe("worst-case frame triangles per tier — 13 §7.2", () => {
