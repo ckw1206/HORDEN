@@ -77,8 +77,6 @@ describe("e2e — a Classic run reaches the portal and charges it (R-1.9)", () =
     let portalSpawnTick = -1;
     let firstChargeTick = -1;
     let posAtFirstCharge = "";
-    let chargeX = Number.NaN;
-    let chargeZ = Number.NaN;
     let maxCharge = 0;
     let advancedToRegion2At = -1;
 
@@ -95,8 +93,6 @@ describe("e2e — a Classic run reaches the portal and charges it (R-1.9)", () =
         if (firstChargeTick < 0) {
           firstChargeTick = h.sim.world.tick;
           posAtFirstCharge = `${now.playerX.toFixed(2)},${now.playerY.toFixed(2)},${now.playerZ.toFixed(2)}`;
-          chargeX = now.playerX;
-          chargeZ = now.playerZ;
         }
       }
       if (stage.regionIndex >= 2 && advancedToRegion2At < 0) {
@@ -127,10 +123,9 @@ describe("e2e — a Classic run reaches the portal and charges it (R-1.9)", () =
     // The charge happened where `R-1.9` says it must: inside the 3.0 m radius of
     // the authored anchor. This is what ties the charge to the *movement* rather
     // than to some other route to the same counter.
-    // Measured from the unrounded position: the printed one is rounded to 2 decimals, which
-    // can carry a point on the boundary past it. `R-1.9`'s radius is inclusive (`<=`).
-    const distanceToAnchor = Math.sqrt((chargeX - ANCHOR_X) ** 2 + (chargeZ - ANCHOR_Z) ** 2);
-    expect(distanceToAnchor).toBeLessThanOrEqual(3.0);
+    const [cx, , cz] = posAtFirstCharge.split(",").map(Number) as [number, number, number];
+    const distanceToAnchor = Math.sqrt((cx - ANCHOR_X) ** 2 + (cz - ANCHOR_Z) ** 2);
+    expect(distanceToAnchor).toBeLessThan(3.0);
 
     // The consequence the defect made unreachable: `R-1.9`'s activation consumes
     // the portal and `R-13.5` loads the next region, which `R-1.10` counts as the

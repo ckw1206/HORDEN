@@ -522,12 +522,11 @@ export class PlayBot {
       }
     }
 
-    // In a boss fight a wall or a ramp's side is a trap the boss walks the bot down in, and on
-    // the way to a live portal a straight line to the fixed anchor can press into a solid for
-    // good; in both the bot slides along it. Elsewhere it walks as it always has.
+    // In a boss fight a wall or a ramp's side is a trap the boss walks the bot down in, so
+    // there the bot slides along it; elsewhere it walks as it always has.
     let moveX = 0;
     let moveZ = 0;
-    if (boss !== undefined || (this.#holdPortal && w.stage.portalLive)) {
+    if (boss !== undefined) {
       const steered = this.#steer(here, mx, mz, region);
       moveX = steered.x;
       moveZ = steered.z;
