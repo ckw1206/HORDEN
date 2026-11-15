@@ -29,7 +29,7 @@
  * - `R-2.5` — `floorY` is 0; every platform top is `<= MAX_ELEVATION_M`; a
  *   `blocking` obstacle is taller than `MAX_STEP_HEIGHT_M` and a `step` obstacle
  *   is at or below it (`07` §5.1's classifier).
- * - `R-13.4` — the portal anchor's nearest spawn anchor is **21.213 m**, above
+ * - `R-13.4` — the portal anchor's nearest spawn anchor is **29.698 m**, above
  *   `PORTAL_MIN_ENEMY_CLEAR_M` (10.0 m). Measured, not estimated.
  * - `07` §4.4 — every surface is enemy-reachable, so no platform here declares
  *   `enemyReachable: false`.
@@ -296,19 +296,21 @@ export const regionVerdantOuter: RegionDef = {
   ],
 
   // `R-11.15`'s anchor set: eight points spread across the arena so the anchor
-  // fallback has a legal candidate in every quadrant.
+  // fallback has a legal candidate in every quadrant. The anchor fallback places
+  // an enemy at the anchor without an obstacle test, so each corner anchor sits
+  // diagonally outside its corner rock, never inside it.
   spawnAnchors: [
-    { x: -40, y: 0, z: -40 },
-    { x: 40, y: 0, z: -40 },
-    { x: -40, y: 0, z: 40 },
-    { x: 40, y: 0, z: 40 },
+    { x: -46, y: 0, z: -46 },
+    { x: 46, y: 0, z: -46 },
+    { x: -46, y: 0, z: 46 },
+    { x: 46, y: 0, z: 46 },
     { x: 0, y: 0, z: -50 },
     { x: 0, y: 0, z: 50 },
     { x: -50, y: 0, z: 0 },
     { x: 50, y: 0, z: 0 },
   ],
 
-  // `R-13.4`: exactly one portal anchor for a wave region, 21.213 m from the
+  // `R-13.4`: exactly one portal anchor for a wave region, 29.698 m from the
   // nearest spawn anchor — above PORTAL_MIN_ENEMY_CLEAR_M (10.0 m).
   portalAnchors: [{ x: 25.0, y: 0, z: -25.0 }],
 

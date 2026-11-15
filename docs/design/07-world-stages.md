@@ -204,15 +204,17 @@ The build step makes the JSON the only thing a designer edits, and makes it impo
 
 ### 3.4 Extend-a-region recipe
 
-To add or change a region's content, the following change; nothing else may:
+Region records are TypeScript data records under `content/maps/<map>/`; the JSON layout and generated collider file of §3.1 are the same data in another form, and `buildColliderSet` derives the collider projection of §3.2 from the record at load. To add or change a region's content, the following change; nothing else may:
 
 | Step | File(s) that change | Notes |
 |---|---|---|
-| 1 | `content/maps/verdant_wilds/<regionId>.json` | the only authored gameplay edit |
-| 2 | re-run the collider generator → `<regionId>.colliders.json` | generated, committed |
-| 3 | `public/assets/maps/verdant_wilds/<regionId>.glb` (if visuals change) | presentation-only |
-| 4 | `content/audio/cues.json` entry (if music/ambience changes) | presentation-only |
-| 5 | region row in `content/maps/verdant_wilds/map.json` `regionOrder` (only when adding a region) | `R-13.1` list order |
+| 1 | `content/maps/verdant_wilds/<region-file>.ts` | the only authored gameplay edit: geometry, anchors, hazard references |
+| 2 | the region's row in `REGION_ENTRIES` (`content/maps/verdant_wilds/map.ts`) | only when adding a region; this table is the one registration point, and the record list, the load-time sources and the `MapDef.regions` lookup derive from it |
+| 3 | the region id in `VerdantRegionId` and `VERDANT_REGION_ORDER` | only when adding a region, and only after `R-1.4` and `R-13.1` move (§Deferred item 10) |
+| 4 | the region's row in `REGION_LOOKS` (`render/world/config.ts`) | presentation-only palette |
+| 5 | the composition row in `tests/unit/content/maps/regions.test.ts` and §4.5/§5.6 here | authoring counts |
+
+Every region in `REGION_ENTRIES` is checked with no per-region test code: the load-time validator (`R-2.3`, `R-2.4`, `R-2.5`, `R-13.1`, `R-13.4`, `R-13.8`), the layout-integrity suite (placed points clear of blockers, one connected floor at the widest walking capsule, every raised platform met by a ramp, no obstacle on a ramp) and the collider projection. A new chokepoint or ramp gets a case in the enemy-reach suite (§7.2.1).
 
 **Files that must NOT change when extending a region:** any file under `src/sim/**` or `src/render/**`. There is no region-specific branch anywhere. `R-13.8` requires hazard placement to be pure data ("no region-specific hazard logic exists in systems"), and this recipe enforces it. A region that cannot be expressed by editing JSON is a schema gap to fix in `11-content-schemas.md`, not a code change.
 
@@ -311,7 +313,7 @@ The sim never reads a mesh; the render layer never writes an AABB.
 | Region | `blocking` obstacles | `step` obstacles | Decoration props (render only) |
 |---|---|---|---|
 | `region_verdant_outer` | 14 | 8 | ~120 instanced |
-| `region_verdant_deep` | 18 | 10 | ~150 instanced |
+| `region_verdant_deep` | 26 | 10 | ~150 instanced |
 | `region_rootheart_sanctum` | 8 | 4 | ~70 instanced |
 
 Counts are authoring guidance for arena readability (init brief §1.3 pillar 2), not rules; the generator enforces only the bounds/elevation constraints of §3.2.
@@ -413,7 +415,7 @@ Purpose in the run: teach the loop on flat, hazard-free ground with the gentlest
 | Kind | `wave_gate` | `R-1.5` |
 | Arena | `ARENA_EXTENT_MAIN` = 140 × 140 m | `R-2.3` |
 | Elevation | 4 platforms, max top 4.5 m, 4 ramps | §4.5 |
-| Obstacles | 18 blocking, 10 step | §5.6 |
+| Obstacles | 26 blocking, 10 step (eight of the blocking are the root ring, §7.2.1) | §5.6 |
 | Hazards | 5 `lava` patches (Fire), 8×8 m – 14×14 m | `R-13.8`, §6.6 |
 | Waves | 5 × `WAVE_DURATION_S`; wave 5 is the elite wave | `R-1.6`, `R-1.7` |
 | Budget scaling | region term `1 + 0.25×(2−1) = 1.25`; wave 5 `×1.5` | `R-11.5`, `R-11.17` |
@@ -424,6 +426,17 @@ Purpose in the run: teach the loop on flat, hazard-free ground with the gentlest
 | Music / ambience | `music_verdant_deep`, `amb_grove` (presentation) | — |
 
 The Guardian encounter (`guardian_rootbeast`) triggers on wave-5 completion; its arena mechanic is `slamZone` (`R-12.8`), placed by this document's `bossArena.hazardSpawners` but owned by `R-12.8`. Killing it opens the gate (`R-1.8`).
+
+#### 7.2.1 The root ring
+
+One feature gives region 2 chokepoints:
+
+- **The root ring.** Eight short walls round `playerStart`, two per side, each 6 m long and too tall to jump (§4.2: taller than `JUMP_APEX_HEIGHT_M + MAX_STEP_HEIGHT_M`). The eight gaps between them, the start clearing's only ways in, sit on the axes and on the diagonals. Those are the straight lanes a boss walks: a boss moves by sweep and slide only (`R-12.14` (5)), with none of the probe-and-steer an enemy has (`06` §4.3), so a wall it meets square-on stops it dead. Each gap is wider than the largest boss capsule (the boss records' `capsule`, `R-2.7`), and no solid stands on an axis or a diagonal inside the ring; for that reason `ruin_deep_18` sits off the north axis. The walls are straight, never L-shaped, so the ring has no concave pocket for an enemy's local steering to wedge in.
+- **The portal in open ground.** The portal anchor stands at (−30, −45), out of every platform's shadow: from any side, the straight walk to it meets only solids a mover slides off. A portal directly behind a platform, seen from where the Guardian dies, is a pocket a straight-line walker pins in against the platform's side (`R-2.5`, `R-3.10`).
+
+Region 1 keeps its authored layout. It teaches the loop (§7.1) and is the Survival arena (§7.4), and its seed-pinned play gates are sensitive to any new solid on its floor. For the same reason region 2's platforms keep their heights: a taller platform or a longer ramp makes a wider uncrossable side (the player controller treats a ramp's side as a wall, `R-2.5`), and the Classic gate's straight-line play bot pins against it on its way to the portal.
+
+Every layout rule here is held by test, not by review: placed points clear of blockers, the whole floor one connected area at the widest walking capsule, every raised platform met by a ramp's high edge, no obstacle on a ramp (`tests/unit/content/maps/layout-integrity.test.ts`), and a chaser reaching the player round the ring walls and up a ramp, plus every boss walking from every spawn anchor into the clearing (`tests/unit/ai/enemy-layout-reach.test.ts`).
 
 ### 7.3 Region 3 — `region_rootheart_sanctum` (final boss)
 
@@ -756,4 +769,4 @@ R-IDs in `01-core-rules.md` that touch the world but are **owned elsewhere** and
 6. **Hazard `movementEffect` (§6.1).** The field is reserved and unused; the MVP's two hazards deal damage only (`R-2.6`). A movement-affecting hazard (slippery ice, sticky bog) needs a rule in `01-core-rules.md` before the field is defined. Deferred.
 7. **Decorative interactives that mutate run state (§2.3, §6.6).** The MVP's interactives are pure landmarks. Any future interactive object with a gameplay effect (a lever, a shrine) must become gameplay-authoritative and cite a rule; none exists in the MVP. Deferred.
 8. **Per-region camera biases (§2.2 `cameraBiases`).** Only `R-4.6`'s boss framing is defined. Region-specific camera hints (e.g. opening a vista on entry) are undecided and default to none. Deferred.
-9. **Region name localisation and final naming pass.** `region_verdant_outer`, `region_verdant_deep`, `region_rootheart_sanctum` are original MVP names fixed by `R-13.1`; the display strings ("the outer reaches", "the deeper grove") are placeholders for a naming pass. Deferred to a content/localisation decision.
+9. **Region name localisation and final naming pass.** `region_verdant_outer`, `region_verdant_deep`, `region_rootheart_sanctum` are original MVP names fixed by `R-13.1`; the display strings ("the outer reaches", "the deeper grove") are placeholders for a naming pass. Deferred to a content/localisation decision.10. **The remaining brief regions and a larger arena.** Building Ashen Highlands, Frozen Expanse, Voidlands or Celestial Realm (init brief §11.2) as playable stages moves existing rulebook values: `R-1.4` (`REGION_COUNT_CLASSIC = 3`) and `R-13.1`'s region list for any extra Classic stage, `R-1.12` for a second Survival arena, `R-2.6` for a slippery or hostile surface (item 6), and `R-12` for each region's Guardian. A larger floor moves `R-2.3`'s `ARENA_EXTENT_MAIN`. None of these is built; the regions stay §1.2 placeholders until the owner moves those rules. Deferred.

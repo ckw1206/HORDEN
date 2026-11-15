@@ -11,7 +11,7 @@
  * | kind | `wave_gate` (Guardian gate) | `R-1.5` |
  * | arena | `ARENA_EXTENT_MAIN` | `R-2.3` |
  * | elevation | 4 platforms, max top 4.5 m, 4 ramps | `07` §4.5, §7.2 |
- * | obstacles | 18 blocking, 10 step | `07` §5.6, §7.2 |
+ * | obstacles | 26 blocking, 10 step | `07` §5.6, §7.2 |
  * | hazards | 5 `lava` patches (Fire) | `R-13.8`, `07` §6.6, §7.2 |
  * | gate | **`guardian_rootbeast`** | `R-1.8`, `R-12` |
  * | portal anchor | 1, spawned on Guardian death | `R-13.4`, `R-1.9` |
@@ -28,7 +28,7 @@
  * - `R-2.4` — every AABB lies inside `bounds`.
  * - `R-2.5` — every platform top is `<= MAX_ELEVATION_M`; the 4.5 m overlook is
  *   `07` §4.5's stated max for this region.
- * - `R-13.4` — the portal anchor's nearest spawn anchor is **22.361 m**, above
+ * - `R-13.4` — the portal anchor's nearest spawn anchor is **23.431 m**, above
  *   `PORTAL_MIN_ENEMY_CLEAR_M` (10.0 m).
  * - `R-13.8` / `07` §6.6 — 5 lava patches, each within the 8×8 m–14×14 m bracket,
  *   each off the direct `playerStart → portalAnchor` path. Measured: the nearest
@@ -117,7 +117,7 @@ export const regionVerdantDeep: RegionDef = {
     },
   ],
 
-  // --- `07` §5.6: 18 blocking + 10 step. ---
+  // --- `07` §5.6: 26 blocking + 10 step. ---
   obstacles: [
     {
       id: "rock_deep_01",
@@ -239,8 +239,10 @@ export const regionVerdantDeep: RegionDef = {
       blocksMovement: true,
     },
     {
+      // Off the north axis and the north-west diagonal, so it pins no boss
+      // walking a straight lane to the clearing (`07` §7.2.1).
       id: "ruin_deep_18",
-      aabb: { minX: -1.5, maxX: 1.5, minY: 0.0, maxY: 1.3, minZ: 4.0, maxZ: 12.0 },
+      aabb: { minX: -5.5, maxX: -3.5, minY: 0.0, maxY: 1.3, minZ: 7.0, maxZ: 13.0 },
       blocksLineOfSight: true,
       blocksProjectiles: true,
       blocksMovement: true,
@@ -315,6 +317,65 @@ export const regionVerdantDeep: RegionDef = {
       blocksProjectiles: false,
       blocksMovement: false,
     },
+    // The root ring: eight short walls round the start clearing, too tall to jump
+    // (`07` §4.2). The eight gaps sit on the axes and the diagonals, the straight
+    // lanes a walking boss takes, each wide enough for its capsule (`07` §7.2.1).
+    {
+      id: "root_wall_deep_n1",
+      aabb: { minX: 4.0, maxX: 10.0, minY: 0.0, maxY: 2.8, minZ: 14.5, maxZ: 16.0 },
+      blocksLineOfSight: true,
+      blocksProjectiles: true,
+      blocksMovement: true,
+    },
+    {
+      id: "root_wall_deep_n2",
+      aabb: { minX: -10.0, maxX: -4.0, minY: 0.0, maxY: 2.8, minZ: 14.5, maxZ: 16.0 },
+      blocksLineOfSight: true,
+      blocksProjectiles: true,
+      blocksMovement: true,
+    },
+    {
+      id: "root_wall_deep_e1",
+      aabb: { minX: 14.5, maxX: 16.0, minY: 0.0, maxY: 2.8, minZ: 4.0, maxZ: 10.0 },
+      blocksLineOfSight: true,
+      blocksProjectiles: true,
+      blocksMovement: true,
+    },
+    {
+      id: "root_wall_deep_e2",
+      aabb: { minX: 14.5, maxX: 16.0, minY: 0.0, maxY: 2.8, minZ: -10.0, maxZ: -4.0 },
+      blocksLineOfSight: true,
+      blocksProjectiles: true,
+      blocksMovement: true,
+    },
+    {
+      id: "root_wall_deep_s1",
+      aabb: { minX: 4.0, maxX: 10.0, minY: 0.0, maxY: 2.8, minZ: -16.0, maxZ: -14.5 },
+      blocksLineOfSight: true,
+      blocksProjectiles: true,
+      blocksMovement: true,
+    },
+    {
+      id: "root_wall_deep_s2",
+      aabb: { minX: -10.0, maxX: -4.0, minY: 0.0, maxY: 2.8, minZ: -16.0, maxZ: -14.5 },
+      blocksLineOfSight: true,
+      blocksProjectiles: true,
+      blocksMovement: true,
+    },
+    {
+      id: "root_wall_deep_w1",
+      aabb: { minX: -16.0, maxX: -14.5, minY: 0.0, maxY: 2.8, minZ: 4.0, maxZ: 10.0 },
+      blocksLineOfSight: true,
+      blocksProjectiles: true,
+      blocksMovement: true,
+    },
+    {
+      id: "root_wall_deep_w2",
+      aabb: { minX: -16.0, maxX: -14.5, minY: 0.0, maxY: 2.8, minZ: -10.0, maxZ: -4.0 },
+      blocksLineOfSight: true,
+      blocksProjectiles: true,
+      blocksMovement: true,
+    },
   ],
 
   // `R-13.8` / `07` §6.6 — the five lava patches, **imported from their
@@ -337,11 +398,8 @@ export const regionVerdantDeep: RegionDef = {
     },
   ],
 
-  // `R-11.15`'s anchor set for region 2. Note the south-west anchor is NOT at the
-  // arena corner: `R-13.4` requires the portal anchor to clear every spawn anchor
-  // by `PORTAL_MIN_ENEMY_CLEAR_M`, and the portal sits at (-52, -52), so a corner
-  // anchor there would be only 9.899 m away — below the floor. Moving it to
-  // (-48, -30) gives 22.361 m. This is the constraint that shaped the layout.
+  // `R-11.15`'s anchor set for region 2. Every anchor clears the portal anchor by
+  // `PORTAL_MIN_ENEMY_CLEAR_M` (`R-13.4`); the nearest, (-48, -30), is 23.431 m away.
   spawnAnchors: [
     { x: -48, y: 0, z: -30 },
     { x: 45, y: 0, z: -45 },
@@ -355,9 +413,11 @@ export const regionVerdantDeep: RegionDef = {
     { x: 30, y: 0, z: -10 },
   ],
 
-  // `R-13.4` / `R-1.9`: one anchor, 22.361 m from the nearest spawn anchor. The
+  // `R-13.4` / `R-1.9`: one anchor, 23.431 m from the nearest spawn anchor. The
   // portal *spawns* on Guardian death (`R-1.8`); this authors only its position.
-  portalAnchors: [{ x: -52.0, y: 0, z: -52.0 }],
+  // It stands in open ground, out of every platform's shadow: from any side, the
+  // straight walk to it meets only solids it can slide off (`07` §7.2.1).
+  portalAnchors: [{ x: -30.0, y: 0, z: -45.0 }],
 
   playerStart: { x: 0, y: 0, z: 0 },
 

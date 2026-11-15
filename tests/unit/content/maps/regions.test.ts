@@ -100,7 +100,7 @@ describe("M5 region content — 07 §7.1–7.3 authored composition", () => {
   it("07 §4.5/§5.6: platform, ramp, blocking and step counts are the authored ones", () => {
     const expected = [
       { id: "region_verdant_outer", platforms: 3, ramps: 3, blocking: 14, step: 8 },
-      { id: "region_verdant_deep", platforms: 4, ramps: 4, blocking: 18, step: 10 },
+      { id: "region_verdant_deep", platforms: 4, ramps: 4, blocking: 26, step: 10 },
       { id: "region_rootheart_sanctum", platforms: 2, ramps: 2, blocking: 8, step: 4 },
     ] as const;
 

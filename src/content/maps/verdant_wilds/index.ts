@@ -21,7 +21,7 @@
  * **Barrel discipline** (`10` §4.1): re-exports by name only, never `export *`.
  */
 
-import { MAP_DEF, VERDANT_REGIONS } from "./map";
+import { MAP_DEF, REGION_ENTRIES } from "./map";
 import type { MapDef, RegionDef, VerdantRegionId } from "./types";
 
 export type {
@@ -50,7 +50,7 @@ export { regionVerdantOuter } from "./region-verdant-outer";
 export { regionVerdantDeep } from "./region-verdant-deep";
 export { regionRootheartSanctum } from "./region-rootheart-sanctum";
 
-export { MAP_DEF, VERDANT_REGIONS, regionsById } from "./map";
+export { MAP_DEF, REGION_ENTRIES, VERDANT_REGIONS, regionsById } from "./map";
 export { MAP_HAZARD_DEFS } from "./map-hazards";
 
 export {
@@ -64,25 +64,8 @@ export {
 export { validateRegion, validateMapAndRegions, assertValidMapAndRegions } from "./validate";
 export type { RegionContentIssue, RegionSource } from "./validate";
 
-/**
- * The authored region records paired with their file paths, for load-time
- * diagnostics (`AGENTS.md` §4: a validation failure names the content file).
- *
- * The path is derived from each record's own id via a **keyed lookup** rather
- * than a branch: `10` §9 NS-1 forbids a discriminator comparison on a content id
- * outside its registry, and this file is a barrel rather than a registry.
- */
-const REGION_SOURCE_FILE: Readonly<Record<VerdantRegionId, string>> = {
-  region_verdant_outer: "content/maps/verdant_wilds/region-verdant-outer.ts",
-  region_verdant_deep: "content/maps/verdant_wilds/region-verdant-deep.ts",
-  region_rootheart_sanctum: "content/maps/verdant_wilds/region-rootheart-sanctum.ts",
-};
-
-/** The three regions each paired with the file that authors them. */
-export const REGION_SOURCES: readonly RegionSource[] = VERDANT_REGIONS.map((def) => ({
-  file: REGION_SOURCE_FILE[def.id],
-  def,
-}));
+/** The regions each paired with the file that authors them (`AGENTS.md` §4 diagnostics). */
+export const REGION_SOURCES: readonly RegionSource[] = REGION_ENTRIES;
 
 type RegionSource = { readonly file: string; readonly def: RegionDef };
 

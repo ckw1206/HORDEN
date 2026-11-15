@@ -41,18 +41,28 @@ import { VERDANT_REGION_ORDER } from "./types";
 const HALF_MAIN = ARENA_EXTENT_MAIN_M / 2;
 
 /**
- * The three region records, in `R-13.1`'s classic order.
+ * The region registry of this map: each region record paired with the file that
+ * authors it, in `R-13.1`'s classic order. This table is the one place a region
+ * is registered; the record list, the load-time sources and the `MapDef.regions`
+ * lookup all derive from it, and every layout and reach test iterates it, so a
+ * region added here is validated and tested with no other edit (`07` §3.4).
  *
  * Declaration order here **is** the classic order, which is why it is written as
  * an explicit array rather than derived from the id list: `R-16.4` forbids a
  * gameplay-affecting result depending on iteration order, and the run's region
  * sequence is exactly such a result.
  */
-export const VERDANT_REGIONS: readonly RegionDef[] = [
-  regionVerdantOuter,
-  regionVerdantDeep,
-  regionRootheartSanctum,
+export const REGION_ENTRIES: readonly { readonly def: RegionDef; readonly file: string }[] = [
+  { def: regionVerdantOuter, file: "content/maps/verdant_wilds/region-verdant-outer.ts" },
+  { def: regionVerdantDeep, file: "content/maps/verdant_wilds/region-verdant-deep.ts" },
+  {
+    def: regionRootheartSanctum,
+    file: "content/maps/verdant_wilds/region-rootheart-sanctum.ts",
+  },
 ];
+
+/** The region records, in `R-13.1`'s classic order. */
+export const VERDANT_REGIONS: readonly RegionDef[] = REGION_ENTRIES.map((e) => e.def);
 
 /**
  * Build the `RegionId → RegionDef` lookup `MapDef.regions` carries.
