@@ -31,6 +31,9 @@ test.describe("[M0] boot", () => {
   test("@M0 the page opens on the Start screen, and beginning a run mounts a painted WebGL2 canvas", async ({
     page,
   }) => {
+    // `beginRun` bounds Boot→Camp and Camp→HUD at 60 s each (`./p2-flow`); on software GL that
+    // path alone can pass the 30 s default budget.
+    test.setTimeout(150_000);
     const diagnostics = collectErrors(page);
     await page.goto("/");
     await assertStartScreen(page);

@@ -40,7 +40,9 @@ export default defineConfig({
     // So the worker's evaluation sees the captured port and baseURL tracks it; the
     // fallback is Vite's own default, used only when no capture occurred.
     baseURL: `http://localhost:${process.env.MY_SERVER_PORT ?? "5173"}`,
-    trace: "on-first-retry",
+    // `retries: 0`, so `on-first-retry` would never record. A failed test keeps its trace in
+    // `test-results/`, which the CI job uploads on failure.
+    trace: "retain-on-failure",
   },
   projects: [
     {

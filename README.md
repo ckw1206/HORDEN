@@ -47,12 +47,16 @@ Package manager: pnpm 10.33.0 (if `pnpm` is not on PATH, use `npx -y pnpm@10.33.
 | Import-graph check only | `pnpm run depcruise` |
 | Resolve `DECISIONS.md` merge conflicts | `python3 tools/sortdec.py docs/design/DECISIONS.md` (keeps both sides of each conflict and sorts the sections by D-number) |
 
-CI (`.github/workflows/ci.yml`, on push to and pull requests against `dev`): job `static` runs
-typecheck, lint and the build; job `unit` runs the headless tests as 3 Vitest shards; job
-`determinism` runs the determinism gate; job `browser` (needs `static`) runs the Playwright suite as
-3 runners (the P2 gate, the other production-build gates, the dev-server specs plus the
-feel-harness test), each with one worker. A red `unit` or `determinism` does not skip `browser`; a
-red `static` does. Every job and shard is its own verdict. Node version: `.nvmrc`.
+CI runs on push to and pull requests against `dev`, in two workflows. `.github/workflows/ci.yml`:
+job `static` runs typecheck, lint and the build; job `unit` runs the headless tests as 3 Vitest
+shards, which together are `pnpm run test` and so include the determinism gate (`tests/determinism`).
+`ci.yml` skips a change confined to `docs/research/**` or `docs/handoff/notes-*/**`, which no gate reads.
+`.github/workflows/browser.yml`: job `browser` runs the Playwright suite as 5 runners with no
+`needs`, so in parallel with `ci.yml` (the P2 gate; the P1.5 gate; the P3 render counters; the
+other production-build specs, where a new production spec lands; the dev-server specs plus the
+feel-harness test), each with one worker. `browser.yml` skips a change confined to `docs/**` and `*.md`
+files, except `docs/design/13-performance.md`, which the P3 render-counter spec reads. Every job
+and shard is its own verdict. Node version: `.nvmrc`.
 
 Before reporting, a session runs typecheck, lint, headless tests and the determinism gate
 (`AGENTS.md` §6). Do not add a row for a command that was never run. Dev-only surfaces in the
@@ -71,8 +75,8 @@ Windows) or rootless Docker the ports may not be reachable on `localhost`.
 | Build the images | `docker compose build` |
 | Dev server, hot reload | `docker compose up dev` (`http://localhost:5173/`; the source is bind-mounted) |
 | Production bundle | `docker compose up preview` (`http://localhost:4173/`; built into the image, served by `vite preview`) |
-| CI job `check` | `docker compose run --rm --build check` (typecheck, lint, headless tests, determinism gate, build) |
-| CI job `browser` | `docker compose run --rm --build browser` (Playwright suite and `test:feel` in headless Chromium) |
+| CI `static` and `unit` jobs | `docker compose run --rm --build check` (typecheck, lint, headless tests, determinism gate, build) |
+| CI `browser` jobs, all shards | `docker compose run --rm --build browser` (Playwright suite and `test:feel` in headless Chromium) |
 | Stop | `docker compose down` |
 
 - The servers listen on `127.0.0.1` by default. `HORDEN_HOST=0.0.0.0 docker compose up dev` listens

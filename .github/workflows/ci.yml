@@ -1,10 +1,21 @@
 name: CI
 
+# A change confined to the archived notes skips this workflow: no gate reads them (prettier
+# ignores `docs/`, and the section-citation test excludes `docs/research` and
+# `docs/handoff/notes-*`). Every other doc is read by a gate (the rulebook-parsing tests, the
+# section-citation test, `prettier --check` on the root `.md` files), so a docs-only change still
+# runs here. The browser jobs live in `browser.yml`, which skips docs-only changes.
 on:
   push:
     branches: [dev]
+    paths-ignore:
+      - "docs/research/**"
+      - "docs/handoff/notes-*/**"
   pull_request:
     branches: [dev]
+    paths-ignore:
+      - "docs/research/**"
+      - "docs/handoff/notes-*/**"
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -13,18 +24,15 @@ concurrency:
 permissions:
   contents: read
 
-# Layout. Four independent branches, so wall time is the slowest branch, not the sum:
+# Layout. Two independent jobs, so wall time is the slower one, not the sum:
 #
-#   static       typecheck + lint + build              (~2 min)  --> browser (x3 shards)
-#   unit         `vitest run --shard=i/3`              (x3 shards)
-#   determinism  `pnpm run test:determinism`
+#   static  typecheck + lint + build
+#   unit    `vitest run --shard=i/3` (x3 shards; the shards together are `pnpm run test`,
+#           which includes `tests/determinism`, so the determinism gate runs here)
 #
-# `browser` needs only `static`: a type error, a lint failure or a failed build makes the
-# browser suite unable to describe anything real, so it is skipped then. A red `unit` shard or
-# a red `determinism` does NOT skip it -- the bundle still builds and the suite is independent
-# evidence. Every job is its own verdict, and every matrix runs with `fail-fast: false`, so one
-# red shard never cancels or hides another: the workflow is green only when every job and every
-# shard is green.
+# The browser suite is `browser.yml`. Every job is its own verdict, and the matrix runs with
+# `fail-fast: false`, so one red shard never cancels or hides another: the workflow is green
+# only when every job and every shard is green.
 jobs:
   static:
     runs-on: ubuntu-latest
@@ -104,62 +112,3 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # Same files and config as `pnpm run test`, split by Vitest's file-level shard.
       - run: pnpm exec vitest run --shard=${{ matrix.shard }}/3
-
-  determinism:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm run test:determinism
-
-  browser:
-    needs: static
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        # Each runner keeps `workers: 1` (playwright.config.ts): the render-counter and
-        # perf specs must not share a CPU. Playwright's own `--shard` cuts the file list into
-        # contiguous chunks balanced by test count, which cannot isolate the one 7 min
-        # file (p2-gate), so the split is by project and title instead:
-        #   p2         the P2 gate alone (the longest file)
-        #   production the other production-build gates (new `p*-` specs land here)
-        #   dev        every dev-server spec, then the feel-harness test
-        # The three argument sets partition the whole suite: p2 + production + dev is
-        # every test `playwright test --list` reports.
-        include:
-          - name: p2
-            args: --project=production --grep "@P2\b"
-          - name: production
-            args: --project=production --grep-invert "@P2\b"
-          - name: dev
-            args: --project=chromium
-            feel: true
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm exec playwright test ${{ matrix.args }}
-      - if: ${{ !cancelled() && matrix.feel }}
-        run: pnpm run test:feel
-      - if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: playwright-failure-${{ matrix.name }}
-          path: |
-            playwright-report/
-            test-results/
-          if-no-files-found: ignore
-          retention-days: 7

@@ -79,13 +79,14 @@ The `dev` and `preview` services use host networking and listen on `127.0.0.1` u
 - Pushing to `dev` and anything that touches a live system (a deploy, a shared environment) needs
   the owner's approval (`AGENTS.md` §7; [charter §6.6](docs/design/DESIGN-CHARTER.md)).
 
-**CI** ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs on every push to `dev` and
-every pull request against it:
+**CI** runs on every push to `dev` and every pull request against it, in two workflows (the
+`README.md` commands table section describes the split and the docs-only skips):
 
-- job `check`: `pnpm install --frozen-lockfile`, then typecheck, lint, headless tests, the
-  determinism gate and the build;
-- job `browser` (after `check` passes): installs Chromium, then runs the Playwright suite and the
-  feel-harness test.
+- [`.github/workflows/ci.yml`](.github/workflows/ci.yml): job `static` (typecheck, lint, the
+  build) and job `unit` (the headless tests as 3 Vitest shards, determinism gate included);
+- [`.github/workflows/browser.yml`](.github/workflows/browser.yml): job `browser`, 5 runners in
+  parallel with `ci.yml`, each installing Chromium and running its share of the Playwright suite;
+  the dev-server runner also runs the feel-harness test.
 
 ## Project rules, in short
 

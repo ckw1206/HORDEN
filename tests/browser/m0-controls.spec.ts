@@ -49,6 +49,9 @@ test.describe("[M0] browser vacuity controls (14 §15.4)", () => {
   });
 
   test("@M0 boot control: the M0 assertions fail once the canvas is deleted", async ({ page }) => {
+    // `beginRun` bounds Boot→Camp and Camp→HUD at 60 s each (`./p2-flow`); on software GL that
+    // path alone can pass the 30 s default budget.
+    test.setTimeout(150_000);
     // The app boots normally, then its expected surface is deleted. §15.4 names
     // `window.__horden` deletion because that was the M0 surface it expected;
     // M0's real surface today is the canvas (`14` §15.5's M0 row), so the
@@ -66,6 +69,9 @@ test.describe("[M0] browser vacuity controls (14 §15.4)", () => {
   test("@M0 boot control: the assertions fail when the canvas is replaced by an unpainted one", async ({
     page,
   }) => {
+    // `beginRun` bounds Boot→Camp and Camp→HUD at 60 s each (`./p2-flow`); on software GL that
+    // path alone can pass the 30 s default budget.
+    test.setTimeout(150_000);
     // A stronger boot control: a canvas element survives but it is not the drawn scene.
     // A spec that only checked "a canvas exists" would pass here, which is the vacuity
     // this control exists to catch; the painted-centre check must reject it.

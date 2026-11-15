@@ -239,6 +239,9 @@ async function assertPng(path: string): Promise<void> {
 
 test.describe("[P1] first playable, production build", () => {
   test("@P1 the game fills the window at two viewport sizes", async ({ page }) => {
+    // `beginRun` bounds Boot→Camp and Camp→HUD at 60 s each (`./p2-flow`); on software GL that
+    // path alone can pass the 30 s default budget.
+    test.setTimeout(150_000);
     const diagnostics = collectErrors(page);
     await open(page);
     for (const size of [

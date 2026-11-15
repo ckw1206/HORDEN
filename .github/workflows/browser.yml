@@ -1,0 +1,76 @@
+name: Browser
+
+# The Playwright suite, apart from `ci.yml` so a docs-only change can skip it. The only doc a
+# browser spec reads is `docs/design/13-performance.md` (`tests/browser/p3-perf-capture.ts`), so
+# it stays in. Order matters: a later pattern overrides an earlier one.
+on:
+  push:
+    branches: [dev]
+    paths:
+      - "**"
+      - "!docs/**"
+      - "!**/*.md"
+      - "docs/design/13-performance.md"
+  pull_request:
+    branches: [dev]
+    paths:
+      - "**"
+      - "!docs/**"
+      - "!**/*.md"
+      - "docs/design/13-performance.md"
+
+concurrency:
+  group: browser-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # Runs in parallel with `ci.yml`, not after it: each Playwright server builds the bundle
+  # itself, so a broken build fails here on its own, and every job is its own verdict.
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # Each runner keeps `workers: 1` (playwright.config.ts): the render-counter and
+        # perf specs must not share a CPU. Playwright's own `--shard` cuts the file list into
+        # contiguous chunks balanced by test count, which cannot isolate a long file, so the
+        # split is by project and tag instead. The argument sets partition the whole suite:
+        # together they are every test `playwright test --list` reports, and the catch-all
+        # `production` row is where a new production spec lands.
+        include:
+          - name: p2
+            args: --project=production --grep "@P2\b"
+          - name: p15
+            args: --project=production --grep "@P15\b"
+          - name: p3-perf
+            args: --project=production --grep "@P3-perf\b"
+          - name: production
+            args: --project=production --grep-invert "@(P2|P15|P3-perf)\b"
+          - name: dev
+            args: --project=chromium
+            feel: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm exec playwright test ${{ matrix.args }}
+      - if: ${{ !cancelled() && matrix.feel }}
+        run: pnpm run test:feel
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-failure-${{ matrix.name }}
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: ignore
+          retention-days: 7
