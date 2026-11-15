@@ -90,6 +90,6 @@ export const umbralDarts: AbilityDef = {
     },
   ],
   levelMax: ABILITY_LEVEL_MAX,
-  evolutionIngredientOf: [],
+  evolutionIngredientOf: ["evo_umbral_tempest"],
   isUltimate: false,
 };

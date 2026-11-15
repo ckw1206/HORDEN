@@ -37,6 +37,8 @@
  * 4b. the run's ability slot arrays (`world.slots`, `04` §12), folded at the
  *    step-4 tail: `04` §12 groups the slot arrays with the applied-count map;
  *    every `AbilitySlots` field is folded, driven by `ABILITY_SLOTS_PLACEMENT`;
+ *    then the ability-zone pool (`sim/hash/zone-fold`), live records in
+ *    ascending pool-slot order;
  * 5. the five gameplay RNG stream states (`STREAM_SIM`, `STREAM_COMBAT`,
  *    `STREAM_LOOT`, `STREAM_CHOICE`, `STREAM_EVENT`: indices 0–3 and 5).
  *    `STREAM_COSMETIC` (index 4) is excluded (`R-16.1`).
@@ -59,6 +61,7 @@ import type { World } from "@/sim/bootstrap";
 import type { AbilityInstance } from "@/sim/abilities/instance";
 import { FNV1A64_OFFSET_BASIS, fnv1a64Number, fnv1a64String, fnv1a64U64 } from "./fnv1a64";
 import { ABILITY_INSTANCE_FOLD } from "./record-folds";
+import { foldAbilityZones } from "./zone-fold";
 import {
   HASH_STORE_ORDER,
   ABILITY_SLOTS_PLACEMENT,
@@ -399,6 +402,8 @@ export function stateHash(world: World): bigint {
           }
         }
       }
+      // 4 (tail, after the slots). The ability-zone pool (sim/hash/zone-fold).
+      hash = foldAbilityZones(hash, world);
       continue;
     }
     hash = foldWorldStep(hash, world, step);

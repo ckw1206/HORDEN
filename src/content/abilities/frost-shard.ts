@@ -77,6 +77,12 @@ export const frostShard: AbilityDef = {
       effectTextZhHant: "凍結機率 +10%。",
     },
     {
+      level: 4,
+      projectileCountAdd: 1,
+      effectText: "One more Frost Shard.",
+      effectTextZhHant: "多一枚冰霜碎片。",
+    },
+    {
       level: 5,
       baseDamageMult: 1.35,
       effectText: "Frost Shard damage +35%.",

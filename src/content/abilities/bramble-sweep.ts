@@ -80,6 +80,6 @@ export const brambleSweep: AbilityDef = {
     },
   ],
   levelMax: ABILITY_LEVEL_MAX,
-  evolutionIngredientOf: [],
+  evolutionIngredientOf: ["evo_root_network"],
   isUltimate: false,
 };

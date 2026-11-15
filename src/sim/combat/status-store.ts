@@ -67,6 +67,12 @@ export class StatusStore {
   }
 
   /** The container for `handle`, or `undefined` if the entity carries none. */
+  /** `R-8.9`/`R-8.3`: whether `handle` is stunned or frozen at `nowTick`. */
+  isActionLocked(handle: EntityHandle, nowTick: number): boolean {
+    const container = this.peek(handle);
+    return container !== undefined && container.isActionLocked(nowTick);
+  }
+
   get size(): number {
     return this.entries.length;
   }

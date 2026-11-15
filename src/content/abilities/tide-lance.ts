@@ -90,6 +90,6 @@ export const tideLance: AbilityDef = {
     },
   ],
   levelMax: ABILITY_LEVEL_MAX,
-  evolutionIngredientOf: [],
+  evolutionIngredientOf: ["evo_deep_current"],
   isUltimate: false,
 };

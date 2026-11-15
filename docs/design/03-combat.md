@@ -552,6 +552,12 @@ Within a tick, the status pass runs after `DamageSystem` (§3, Damage pipeline).
 - Refresh kinds reset `remainingTicks` to base on re-application rather than adding an instance (Slow, Freeze).
 - Freeze immunity is a **flag, not an instance** (R-8.6): it is set directly after a Freeze instance expires and cleared by its own timer; while set, incoming Freeze applies Slow instead.
 
+### Stun and Freeze on enemies
+
+Stun (R-8.9) is not a status instance: the target's container holds the tick the stun ends, and a new stun keeps the later end tick. A knockback ability rolls its `stunChance` once per unit it hits, from `STREAM_COMBAT`, in the hit order; a chance of 1 stuns without a draw, and a boss is immune (R-12.10). The duration is `STUN_BASE_DURATION_S`, unscaled, because R-8.9 scales it by `statusResist` for the player only.
+
+An enemy that is stunned or carries a Freeze instance (R-8.3: "target cannot move or act") does not think or move, loses an attack wind-up in progress, and starts no attack. Its attack cooldown keeps ticking (`06` §5.4). An attack's active frame is not cancelled. The movement and attack systems read one predicate, `StatusContainer.isActionLocked`. Slow's movement factor (R-8.3) is not yet read by enemy movement.
+
 ### Cleanse
 
 `Cleanse` removes Burn, Poison, Slow, Shock, and Vulnerability instances (all ages, per the rulebook age gate) and **never** removes Freeze or Stun (R-8.10). Cleanse is applied only by explicit ability effects; there is no frequency cap in the MVP.

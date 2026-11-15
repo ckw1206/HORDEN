@@ -56,7 +56,7 @@ import { EPS_NORM } from "@/core/math";
 import { TICKS_PER_SECOND } from "@/core/time";
 import { loadRegion } from "@/content/maps/verdant_wilds";
 import type { Sim } from "../bootstrap";
-import { isActive, type HealthRecord } from "../combat";
+import { isActive, type HealthRecord, type StatusStore } from "../combat";
 import { enemySolidsFor, probeBlocked, slideXZ, type Bounds, type SolidSet } from "@/sim/world";
 import type { BehaviourInstance } from "./behaviours/behaviour";
 // The AI record table and its attach/detach lifecycle live in a leaf module so
@@ -72,6 +72,7 @@ import {
   type EnemyAiRecord,
 } from "./enemy-ai-core";
 import { collectNeighbours, type EnemyAiScratch } from "./enemy-ai-scratch";
+import { applyStatusInterrupt } from "./enemy-damage-reaction";
 import {
   AVOID_PROBE_M,
   avoidance,
@@ -188,6 +189,7 @@ function runEnemyAi(sim: Sim): void {
 
   const tick = world.tick;
   const health = healthStoreOf(world);
+  const statuses = world.stores.byName.get("StatusEffects") as StatusStore | undefined;
   // The authored arena, resolved once per tick; `undefined` keeps the
   // unobstructed walk of a world with no authored region.
   const env = moveEnvFor(world);
@@ -219,6 +221,15 @@ function runEnemyAi(sim: Sim): void {
     if (health !== undefined && !isEntityActive(health, record.handle, tick)) continue;
 
     tickAttackTimers(record);
+
+    // R-8.9/R-8.3: a stunned or frozen enemy loses its wind-up and neither
+    // thinks nor moves; its cooldown keeps ticking (above).
+    const locked = statuses !== undefined && statuses.isActionLocked(record.handle, tick);
+    applyStatusInterrupt(record, locked);
+    if (locked) {
+      record.lastTick = tick;
+      continue;
+    }
 
     const row = transform.get(index);
     if (row === undefined) continue;

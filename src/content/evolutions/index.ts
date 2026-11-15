@@ -9,14 +9,25 @@
  */
 
 import type { EvolutionDef } from "./types";
+import { evoDeepCurrent } from "./evo-deep-current";
 import { evoInfernoMaelstrom } from "./evo-inferno-maelstrom";
+import { evoRootNetwork } from "./evo-root-network";
+import { evoUmbralTempest } from "./evo-umbral-tempest";
 
 export type { EvolutionDef, EvolutionIngredient, EvolutionRecipe } from "./types";
 
+export { evoDeepCurrent } from "./evo-deep-current";
 export { evoInfernoMaelstrom } from "./evo-inferno-maelstrom";
+export { evoRootNetwork } from "./evo-root-network";
+export { evoUmbralTempest } from "./evo-umbral-tempest";
 
 /** Every authored evolution record, in declaration order. */
-export const EVOLUTION_DEFS: readonly EvolutionDef[] = [evoInfernoMaelstrom];
+export const EVOLUTION_DEFS: readonly EvolutionDef[] = [
+  evoInfernoMaelstrom,
+  evoDeepCurrent,
+  evoRootNetwork,
+  evoUmbralTempest,
+];
 
 /**
  * Build the `id → EvolutionDef` map the content registry stores. Keying by the

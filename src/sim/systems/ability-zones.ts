@@ -20,8 +20,9 @@
  * (a pure status carrier) applies its statuses directly instead of dealing the
  * `R-6.7` minimum damage. Pool exhaustion drops the spawn and counts it (`R-18.17`).
  *
- * The pool is not folded into the `R-16.5` hash (it has no store row); every
- * effect it has reaches the hash through the health and status rows it writes.
+ * The pool has no store row, so `sim/hash/zone-fold` folds it into the `R-16.5`
+ * hash directly: a live zone is state a future tick depends on (its next wave,
+ * its expiry, its centre).
  */
 
 import type { AbilityDef } from "@/content/abilities";
@@ -53,7 +54,7 @@ export interface ZoneSpawn {
   refresh: boolean;
 }
 
-interface ZoneRecord {
+export interface ZoneRecord {
   live: boolean;
   def: AbilityDef | null;
   readonly stats: AbilityStats;
@@ -138,6 +139,11 @@ export class AbilityZoneStore {
 }
 
 const storeByWorld = new WeakMap<object, AbilityZoneStore>();
+
+/** The zone pool for `world`, or `undefined` before the first zone; never creates one. */
+export function peekAbilityZones(world: object): AbilityZoneStore | undefined {
+  return storeByWorld.get(world);
+}
 
 /** The zone pool for `sim`'s world, created on first use. */
 export function abilityZonesFor(sim: Sim): AbilityZoneStore {

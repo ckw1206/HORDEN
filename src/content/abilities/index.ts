@@ -18,13 +18,16 @@ import type { AbilityDef } from "./types";
 import { brambleSweep } from "./bramble-sweep";
 import { bulwarkTide } from "./bulwark-tide";
 import { cinderBolt } from "./cinder-bolt";
+import { deepCurrent } from "./deep-current";
 import { flameNova } from "./flame-nova";
 import { frostShard } from "./frost-shard";
 import { infernoMaelstrom } from "./inferno-maelstrom";
 import { pyreCataclysm } from "./pyre-cataclysm";
+import { rootNetwork } from "./root-network";
 import { stoneEruption } from "./stone-eruption";
 import { tideLance } from "./tide-lance";
 import { umbralDarts } from "./umbral-darts";
+import { umbralTempest } from "./umbral-tempest";
 import { verdantMaw } from "./verdant-maw";
 import { voltaicArc } from "./voltaic-arc";
 
@@ -53,20 +56,23 @@ export {
 export { brambleSweep } from "./bramble-sweep";
 export { bulwarkTide } from "./bulwark-tide";
 export { cinderBolt } from "./cinder-bolt";
+export { deepCurrent } from "./deep-current";
 export { flameNova } from "./flame-nova";
 export { frostShard } from "./frost-shard";
 export { infernoMaelstrom } from "./inferno-maelstrom";
 export { pyreCataclysm } from "./pyre-cataclysm";
+export { rootNetwork } from "./root-network";
 export { stoneEruption } from "./stone-eruption";
 export { tideLance } from "./tide-lance";
 export { umbralDarts } from "./umbral-darts";
+export { umbralTempest } from "./umbral-tempest";
 export { verdantMaw } from "./verdant-maw";
 export { voltaicArc } from "./voltaic-arc";
 
 /**
  * Every authored ability record, in declaration order. Includes the three
- * ultimates (`04` §3.2) and the evolution-exclusive output `inferno_maelstrom`
- * (`04` §9.5.1); the MVP *standard* count (`R-10.15`) is measured over the
+ * ultimates (`04` §3.2) and the evolution-exclusive outputs (`04` §9.5.1,
+ * §9.7); the MVP *standard* count (`R-10.15`) is measured over the
  * catalogue by the count test, not hardcoded here.
  */
 export const ABILITY_DEFS: readonly AbilityDef[] = [
@@ -82,6 +88,9 @@ export const ABILITY_DEFS: readonly AbilityDef[] = [
   bulwarkTide,
   verdantMaw,
   infernoMaelstrom,
+  deepCurrent,
+  rootNetwork,
+  umbralTempest,
 ];
 
 /**

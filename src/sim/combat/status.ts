@@ -43,6 +43,9 @@ import { statusEffectDef } from "./status-effects/registry";
 export { STATUS_MAX_INSTANCES } from "./status-effects/def";
 export type { StatusInstance } from "./status-effects/def";
 
+/** `R-8.9` — `STUN_BASE_DURATION_S = 0.6` s, in ticks (unscaled: enemies only). */
+export const STUN_BASE_DURATION_TICKS = secondsToTicks(0.6);
+
 /** `R-8.6` — `FREEZE_IMMUNITY_S = 3.0` s; the `R-8.6` flag's duration. */
 export const FREEZE_IMMUNITY_TICKS = secondsToTicks(3.0);
 
@@ -97,6 +100,12 @@ export class StatusContainer {
   private nextId = 0;
   /** `R-8.6`: the tick the Freeze-Immunity flag clears; `-1` when not immune. */
   private freezeImmunityUntil = -1;
+  /**
+   * `R-8.9`: the tick the stun ends; `-1` when never stunned. An absolute tick,
+   * so no per-tick countdown is needed. Stun is not a `StatusInstance`, so
+   * Cleanse never touches it (`R-8.10`).
+   */
+  private stunUntilTick = -1;
   /**
    * The owner's `Enemy.archetypeId` code, or `-1` for a non-enemy. The status
    * system refreshes it before each expiry pass; the flag's duration derives from
@@ -169,6 +178,25 @@ export class StatusContainer {
   grantFreezeImmunity(nowTick: number): void {
     this.freezeImmunityUntil =
       nowTick + (eliteFreezeImmunityTicks(this.archetypeCode) ?? FREEZE_IMMUNITY_TICKS);
+  }
+
+  /** `R-8.9`: stun for `durationTicks` from `nowTick`; a new stun takes the max remaining. */
+  applyStun(nowTick: number, durationTicks: number): void {
+    const until = nowTick + durationTicks;
+    if (until > this.stunUntilTick) this.stunUntilTick = until;
+  }
+
+  /** Whether the owner is stunned at `nowTick` (`R-8.9`). */
+  isStunned(nowTick: number): boolean {
+    return nowTick < this.stunUntilTick;
+  }
+
+  /**
+   * `R-8.9`/`R-8.3`: a stunned or frozen owner cannot move or act. The one
+   * predicate the enemy AI reads, so "locked" has one definition.
+   */
+  isActionLocked(nowTick: number): boolean {
+    return this.isStunned(nowTick) || this.countOf("Freeze") > 0;
   }
 
   /** The number of live instances of `kind` (a deterministic linear count). */

@@ -10,6 +10,10 @@
  * transcendental of a runtime value (`R-16.6`).
  */
 
+import { idx } from "@/core/ecs";
+import type { EntityHandle } from "@/core/ids";
+import type { Sim } from "../../bootstrap";
+import { STUN_BASE_DURATION_TICKS, type StatusStore } from "../../combat";
 import { RANGE_EPSILON_M } from "../../combat/targeting";
 import { gatherHostiles } from "../../systems/ability-targets";
 import { enqueuePlayerHit } from "../../systems/ability-damage";
@@ -20,6 +24,20 @@ import { applyKnockback } from "./area";
 import type { ProjectileBehaviorContext } from "./projectile";
 
 const LEVEL_ONE = createAbilityStats();
+
+/**
+ * `R-8.9` — a knockback ability's stun. A chance in `(0,1)` draws once from
+ * `STREAM_COMBAT` per unit hit, in the sweep's ascending target order (`R-16.1`);
+ * `1` stuns without a draw and `0` never draws. A boss is immune (`R-12.10`).
+ */
+export function rollStun(sim: Sim, target: EntityHandle, chance: number): void {
+  if (chance <= 0) return;
+  const boss = sim.world.stores.byName.get("Boss") as { has(index: number): boolean } | undefined;
+  if (boss !== undefined && boss.has(idx(target))) return;
+  if (chance < 1 && sim.world.rng.STREAM_COMBAT.nextFloat() >= chance) return;
+  const statuses = sim.world.stores.byName.get("StatusEffects") as StatusStore | undefined;
+  statuses?.containerFor(target).applyStun(sim.world.tick, STUN_BASE_DURATION_TICKS);
+}
 
 export const meleeArcBehaviorFactory: BehaviorFactory = (ctx: BehaviorContext): Behavior => {
   const pctx = ctx as ProjectileBehaviorContext;
@@ -56,6 +74,7 @@ export const meleeArcBehaviorFactory: BehaviorFactory = (ctx: BehaviorContext): 
         );
         if (len > 0)
           applyKnockback(sim, hit.handle, dx / len, dz / len, stats.knockback, area.ownerHandle);
+        rollStun(sim, hit.handle, def.stunChance);
       }
       return instance.cadenceTicks;
     },

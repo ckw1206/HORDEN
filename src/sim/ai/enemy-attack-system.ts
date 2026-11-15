@@ -79,10 +79,12 @@ import {
   enemyAttackIntervalS,
   isActive,
   type HealthRecord,
+  type StatusStore,
 } from "../combat";
 import { secondsToTicks, type EnemyAiRecord } from "./enemy-ai-core";
 import { aiRecordsFor, behaviourInstancesFor } from "./enemy-movement-system";
 import { attackResolverFor, tryBeginAttack } from "./enemy-attack-executor";
+import { isActionBlocked } from "./enemy-damage-reaction";
 import { phaseMask, type SystemDef } from "../systems/system-def";
 
 /** Order key for `EnemyAttackSystem` — strictly above `EnemyAISystem`'s 200. */
@@ -248,6 +250,7 @@ function runEnemyAttacks(sim: Sim): void {
   const targetRecord = healthRecordOf(sim, target);
   if (targetRecord === undefined || !isActive(targetRecord, world.tick)) return;
   const targetPos = positionOf(sim, target);
+  const statuses = world.stores.byName.get("StatusEffects") as StatusStore | undefined;
 
   for (let slot = 0; slot < records.length; slot += 1) {
     const record = records[slot];
@@ -294,6 +297,9 @@ function runEnemyAttacks(sim: Sim): void {
     // `tryBeginAttack` would refuse via `canStartAttack`'s `isCommitted` check, so
     // this is a skip rather than a second gate.
     if (record.windupTicksLeft > 0) continue;
+    // R-8.9/R-8.3: a stunned or frozen enemy starts no attack.
+    const locked = statuses !== undefined && statuses.isActionLocked(record.handle, world.tick);
+    if (isActionBlocked(record, locked)) continue;
 
     const started = tryBeginAttack(record, row.attack, distance, row.attackRangeM);
     if (started <= 0) continue;

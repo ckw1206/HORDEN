@@ -219,8 +219,9 @@ deliveryKind: "projectile", motion: "homing", homingTurnRateRadPerS: 3.5, projec
 baseDamage: 15, element: "Water"
 statusApplications: [{ kind: "Freeze", chance: 0.20 }]   // R-8.6 immunity applies
 synergyTags: ["multiElement", "sustain"]   // R-10.13 members only; element stays "Water" (R-6.5/R-6.6)
-upgradeTrack: L2 dmg×1.20 · L3 Freeze chance · L4 homingTurnRate+1.0 · L5 dmg×1.35
+upgradeTrack: L2 dmg×1.20 · L3 Freeze chance · L4 projectileCount+1 · L5 dmg×1.35
 ```
+_L4 is `projectileCount +1`, not `homingTurnRate +1.0`: R-5.8 fixes one global `HOMING_TURN_RATE_RAD_PER_S` for every homing projectile, and the runtime never reads the per-record `homingTurnRateRadPerS`, so a turn-rate step would change a rulebook value. The substitute is `cinder_bolt`'s L4 (§3.1 #1), whose track has the same shape (L2 damage, L3 status chance, L5 damage). Owner to confirm._
 
 **6. `voltaic_arc` — pool ability (chain / multi-element).** *Lightning · aoe/chain · interval.*
 ```
@@ -817,6 +818,28 @@ For every field of §9.1: can the build-system milestone (`15-roadmap.md` §5, M
 | `rarity` | **Implementable — keep.** | Consumed by the ordinary rarity walk (§8.1); an evolution is offered through the same path (§9.2). |
 
 **Output-ability identity.** §9.5.1 authors `inferno_maelstrom` as an evolution-exclusive `AbilityDef` (`id: "inferno_maelstrom"`). `overrides` is only a delta over a base def, so a real `AbilityDef` gives `areaDurationS`/`areaTickIntervalS`/`targetStrategy` a definition site, and `11` §5.5's `Must resolve` row for `recipe.outputAbilityDefId` is satisfiable.
+
+### 9.7 Further evolution paths (owner-requested content)
+
+Three recipes beyond the MVP entry, each one `EvolutionDef` record, one evolution-exclusive output `AbilityDef` (like §9.5.1, excluded from the `R-10.15` standard count), one `Special` carrier in `content/upgrades/specials.ts`, and the ingredient's `evolutionIngredientOf`. Their `requiredPassives` name **existing** passives, because adding §11B.6's creature-bound attunement passives would exceed `MVP_PASSIVE_UPGRADE_COUNT` (`R-10.15`). The recipes are therefore not creature-gated the way §11B.5 intends; that gate stays open with §11E.5.
+
+| Recipe id | Ingredient | Required passive | Output | Behaviour change (`R-10.12`) | Archetype (init brief §5.5) |
+|---|---|---|---|---|---|
+| `evo_deep_current` | `tide_lance @ 5` | `stone_skin` | `deep_current` | `projectile → aura`, `self_centered`, Slow guaranteed, `piercing → 0` | defensive sustain |
+| `evo_root_network` | `bramble_sweep @ 5` | `broodroot` | `root_network` | `melee_arc → ground_zone`, `ground_targeted`, Physical → Earth (§11B.5), Poison guaranteed, no knockback | damage-over-time, area |
+| `evo_umbral_tempest` | `umbral_darts @ 5` | `keen_edge` | `umbral_tempest` | `straight → homing`, Vulnerability guaranteed | critical damage |
+
+**How an output's numbers are derived.** No value is chosen freely. Each output takes, in this order:
+
+1. **The ingredient's own record** for everything the recipe does not override: cadence, element (unless the recipe names one), crit fields, projectile speed and count.
+2. **The geometry of the catalogue's existing record with the output's delivery kind.** An `aura` takes `inferno_maelstrom`'s (§9.5: `range = radiusM = 5.0`, `areaDurationS 4.0`, tick `0.5`). A `ground_zone` takes `stone_eruption`'s (§3.1 #7: `range 14`, `radiusM 3.5`, `areaDurationS 3.0`, tick `0.5`). A `homing` projectile turns at `R-5.8`'s single rate, the only rate the runtime reads.
+3. **Per-tick zone damage = the ingredient's `baseDamage` × 0.25.** 0.25 is §9.5's own ratio: `inferno_maelstrom` deals 7 per tick from `cinder_bolt`'s 28.
+4. **One status at chance 1.0.** §9.5 makes its output's status guaranteed, as all three ultimates do (§3.2). The status is the ingredient's own (Slow at `tide_lance`'s magnitude), or the `R-8.3` status of the output's element when the element changes (Earth → Poison), or, for the crit path, Vulnerability: the roster's elementless damage-taken amplifier (`R-8.7`), which multiplies crits.
+5. **The track of that same delivery-kind record**, with level 6 (`ABILITY_LEVEL_MAX_EVOLVED`) repeating level 3, as `inferno_maelstrom`'s does.
+
+A new recipe follows the same five steps, so adding one needs no new tuning decision. The recipes' `requiredPassives` name **existing** passives: §11B.6's creature-bound attunement passives would exceed `MVP_PASSIVE_UPGRADE_COUNT` (`R-10.15`). That leaves §11B.5's per-creature gate open (§11E.5). `deep_current` and `root_network` replace §11B.5's `evo_deep_current` and `evo_rootnetwork` designs; §11B.5's summon rider and Freeze for those two are not built. All three use registered delivery keys (§4.1), so no behaviour or system was added.
+
+**Known limit.** Enemy movement does not read Slow's factor (R-8.3) yet, so the Slow that `deep_current` applies (like `tide_lance`'s) has no gameplay effect on enemies. Its Freeze does stop an enemy (`03` "Stun and Freeze on enemies"), and its damage, and the Poison and Vulnerability of the other two outputs, are live.
 
 ---
 
@@ -1570,6 +1593,7 @@ Determinism guarantees this document must uphold:
 - Slot assignment, evolution resolution, and upgrade application are RNG-free and iterate in ascending id order (R-16.4).
 - The replay hash covers `AbilityInstance` deterministic fields, the slot arrays, and the per-run applied-count map (`world.progression.appliedCounts`, `R-16.5` step 4). **Satisfied (task 49):** the slot arrays live on `world.slots` (`02` §2.2) and fold at the `R-16.5` step-4 tail (`02` §7.4 step 4b), alongside the applied-count map; the `AbilityInstance` `defId`, slot index, level (R-10.8), evolved flag (R-10.12) and persisted cooldown (R-5.17) each fold.
 - Content version is folded into the hash seed (R-16.8), so a catalogue change invalidates old replays deliberately.
+- The ability-zone pool (`aoe_burst` waves, `aura`, `ground_zone`; `sim/systems/ability-zones`) folds at the step-4 tail after the slot arrays (`sim/hash/zone-fold`): per pool slot in ascending order, a free slot folds `0`; a live one folds `1`, its def id, owner, follow flag, centre, cadence, next wave tick, expiry, remaining waves, and level-scaled damage, radius and crit bonus.
 
 ---
 

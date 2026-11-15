@@ -15,6 +15,7 @@ export { DamageQueue } from "./damage-queue";
 export {
   FREEZE_IMMUNITY_TICKS,
   STATUS_MAX_INSTANCES,
+  STUN_BASE_DURATION_TICKS,
   StatusContainer,
   StunState,
   canReceiveStatus,
