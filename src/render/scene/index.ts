@@ -45,6 +45,7 @@ export {
   MESH_KIND_COUNT,
   MESH_KIND_IDS,
   VISUALS,
+  applyEnemyScale,
   visualIndexForMeshKind,
 } from "./visuals";
 export type { MeshKindId, VisualSpec } from "./visuals";

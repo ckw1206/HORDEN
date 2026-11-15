@@ -18,10 +18,12 @@
  * allocation on the hot path, no key-order dependence.
  */
 
-import { moveTowards } from "@/core/math";
+import { clamp, moveTowards } from "@/core/math";
+import { segmentBlocked, type SolidSet } from "@/sim/world";
 import {
   MAGNET_PULL_SPEED_MPS,
   MAGNET_RADIUS_MULT,
+  ORB_RADIUS_M,
   PICKUP_RADIUS_BASE_M,
   XP_PER_TIER,
   XP_REGION_MULTIPLIER_SLOPE,
@@ -141,13 +143,7 @@ export function stepOrbMagnetAndPickup(
   pickupRadiusPct: number,
   dt: number,
   magnetRadiusMult: number = MAGNET_RADIUS_MULT,
-  fleeSpeedMps = 0,
-  fleeRadiusMult = 0,
 ): boolean {
-  // R-1.19: with a flee speed the collection test runs first, and an orb inside the flee band
-  // moves straight away from the player instead of being pulled.
-  if (fleeSpeedMps > 0)
-    return stepOrbFlee(orb, playerX, playerZ, pickupRadiusPct, dt, fleeSpeedMps, fleeRadiusMult);
   const magnet = effectivePickupRadius(pickupRadiusPct) * magnetRadiusMult;
   const beforeDistance = distanceXZ(orb.x, orb.z, playerX, playerZ);
 
@@ -165,13 +161,24 @@ export function stepOrbMagnetAndPickup(
   return afterDistance <= pickup;
 }
 
+/** The arena an orb flees inside (`R-2.4` bounds, `R-2.2` obstacles). */
+export interface OrbFleeBounds {
+  readonly minX: number;
+  readonly maxX: number;
+  readonly minZ: number;
+  readonly maxZ: number;
+}
+
 /**
- * `R-1.19` — one tick of a fleeing orb: collected when it is within the pickup radius (`R-9.2`);
- * otherwise, inside `pickupRadius × fleeRadiusMult`, it moves `fleeSpeedMps × dt` straight away
- * from the player on the XZ plane. The magnet (`R-9.4`) does not act. An orb exactly on the
- * player is inside the pickup radius, so the direction is never a zero vector.
+ * `R-1.19` — one tick of a fleeing orb, returning whether it is collected. It is collected
+ * when it is within the pickup radius (`R-9.2`). Otherwise, inside `pickupRadius ×
+ * fleeRadiusMult`, it moves `fleeSpeedMps × dt` straight away from the player on the XZ plane,
+ * clamped to `bounds` less `ORB_RADIUS_M` (`R-2.4`). A step that would cross an obstacle in
+ * `solids` is not taken, so the orb stays where it was. The magnet (`R-9.4`) does not act. An
+ * orb exactly on the player is inside the pickup radius, so the direction is never a zero
+ * vector.
  */
-function stepOrbFlee(
+export function stepOrbFlee(
   orb: OrbState,
   playerX: number,
   playerZ: number,
@@ -179,14 +186,28 @@ function stepOrbFlee(
   dt: number,
   fleeSpeedMps: number,
   fleeRadiusMult: number,
+  bounds: OrbFleeBounds,
+  solids: SolidSet | null,
 ): boolean {
   const pickup = effectivePickupRadius(pickupRadiusPct);
   const distance = distanceXZ(orb.x, orb.z, playerX, playerZ);
   if (distance <= pickup) return true;
-  if (distance <= pickup * fleeRadiusMult) {
-    const step = (fleeSpeedMps * dt) / distance;
-    orb.x += (orb.x - playerX) * step;
-    orb.z += (orb.z - playerZ) * step;
+  if (distance > pickup * fleeRadiusMult) return false;
+  const step = (fleeSpeedMps * dt) / distance;
+  const toX = clamp(
+    orb.x + (orb.x - playerX) * step,
+    bounds.minX + ORB_RADIUS_M,
+    bounds.maxX - ORB_RADIUS_M,
+  );
+  const toZ = clamp(
+    orb.z + (orb.z - playerZ) * step,
+    bounds.minZ + ORB_RADIUS_M,
+    bounds.maxZ - ORB_RADIUS_M,
+  );
+  if (solids !== null && segmentBlocked(solids, orb.x, orb.z, toX, toZ, orb.y, 2 * ORB_RADIUS_M)) {
+    return false;
   }
+  orb.x = toX;
+  orb.z = toZ;
   return false;
 }

@@ -83,7 +83,7 @@ export interface HubState {
   readonly selectedChallengeId: string | null;
   /**
    * UI v2 F1: the loadout of the last run begun, restored on Camp when the run ends. Session
-   * memory only; of its three fields only the difficulty is durable, through
+   * memory only; of its four fields only the difficulty is durable, through
    * `SettingsDoc.difficulty` (`08` §3.1, §11.1).
    */
   readonly lastLoadout: Loadout | null;

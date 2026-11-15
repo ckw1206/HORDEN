@@ -15,6 +15,7 @@ import {
   LANE_MODELS,
   laneIndexForMeshKind,
   type AnimProfile,
+  type Animator,
   type LaneClass,
   type ModelRecipe,
 } from "@/render/models";
@@ -88,6 +89,17 @@ export const ANIM_PROFILES: readonly AnimProfile[] = VISUALS.map((visual) => ({
   heightM: visual.heightM,
   liftM: visual.liftM,
 }));
+
+/**
+ * `R-1.18` — draw every non-boss enemy lane at `scale` times its size (Puffed Up). The player,
+ * projectiles, pickups and bosses keep their size.
+ */
+export function applyEnemyScale(animator: Pick<Animator, "setLaneScale">, scale: number): void {
+  for (let i = 0; i < VISUALS.length; i += 1) {
+    const visual = VISUALS[i]!;
+    if (visual.cls === "enemy" && !visual.boss) animator.setLaneScale(i, scale);
+  }
+}
 
 /** The registry index for a `meshKind` lane value; a lane not defined is lane 0. */
 export function visualIndexForMeshKind(meshKind: number): number {

@@ -234,7 +234,7 @@ interface HubStore {
 }
 ```
 
-The tabs replace the stack: every tab is reachable from every other, so Back needs no history (§2.3). UI v2 F1 also remembers the last creature, mode and difficulty (`lastLoadout`) so a returning player's Camp opens on them; it lives in the hub store for the session; of its three fields only the difficulty survives a reload, through `SettingsDoc.difficulty` (§11.1), because `12` declares no field for the creature or the mode.
+The tabs replace the stack: every tab is reachable from every other, so Back needs no history (§2.3). UI v2 F1 also remembers the last creature, mode, difficulty and challenge (`lastLoadout`) so a returning player's Camp opens on them; it lives in the hub store for the session; of its four fields only the difficulty survives a reload, through `SettingsDoc.difficulty` (§11.1), because `12` declares no field for the creature, the mode or the challenge.
 
 The run route owns its own UI store (§3.3) so a run and the hub never share a mutable screen field.
 
@@ -430,7 +430,7 @@ Camp's launch bar (UI v2 §5.2) shows, for the highlighted creature:
 | **Challenge** | `None`, then each registered challenge (`ChallengeDef.displayName`, localized) in registry order; the chosen challenge's description shows under the control | R-1.17; laid over either mode; `None` sends no `challengeId`; session memory like the mode (UI v2 F1) |
 | **Region** (Classic only) | the three region display names of the single map, in order (`RegionDef.displayName`, `07` §2), **read-only text**: no control, nothing selectable, nothing disabled | `R-13.1`, `R-1.4`; the run always starts at region 1 — the row is a *preview of the route*, not a free pick (`DECISIONS.md` D-94, G10) |
 | **Difficulty** | `Easy` / `Normal` / `Hard` | R-11.5 (`DIFFICULTY_SETTING_MULT_EASY` / `_NORMAL` / `_HARD`); a run-start setting (§11.4) |
-| Summary | the chosen creature, mode, difficulty | read-back: the details window and the two segmented controls show them |
+| Summary | the chosen creature, mode, difficulty, challenge | read-back: the details window and the three segmented controls show them |
 | **Begin run** | primary action | builds `SimDeps` and calls `createSim` (`02` §2.1) |
 
 "Begin run" is the only edge from `Camp` (N1) to `Run` (N8), and `Enter` activates it. Survival shows no region row (R-1.12: no regions) — the row is absent, not a disabled control. The last creature, mode and difficulty are remembered (UI v2 F1, §3.1), so a returning player goes from Play to `Enter` to the run.

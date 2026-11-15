@@ -7,6 +7,7 @@
  * reaches the store), R-1.2 (Retry builds a new seeded run), and the module-global-velocity
  * constraint: never two sims stepping at once.
  */
+import { PUFFED_UP_RENDER_SCALE } from "@/content/challenges";
 import { describe, expect, it, vi } from "vitest";
 import { createRunDriver, createRunSim, P1_RUN_SETUP, type RunDriverDeps } from "@/app/run";
 import type { EventSink, RenderSnapshot } from "@/core/contracts";
@@ -60,13 +61,14 @@ interface FakeInput extends InputService {
   phases: string[];
 }
 
-function createHarness(options: { reportRestartFailure?: boolean } = {}) {
+function createHarness(options: { reportRestartFailure?: boolean; challengeId?: string } = {}) {
   const scheduler = createScheduler();
   const renderers: Array<
     RunRenderer & {
       draws: RenderSnapshot[];
       disposed: boolean;
       reducedMotionCalls: boolean[];
+      enemyScaleCalls: number[];
       drawDts: number[];
       resetViewCalls: number;
     }
@@ -91,11 +93,13 @@ function createHarness(options: { reportRestartFailure?: boolean } = {}) {
       }
       const draws: RenderSnapshot[] = [];
       const reducedMotionCalls: boolean[] = [];
+      const enemyScaleCalls: number[] = [];
       const drawDts: number[] = [];
       const renderer = {
         canvas: {} as HTMLCanvasElement,
         draws,
         reducedMotionCalls,
+        enemyScaleCalls,
         drawDts,
         resetViewCalls: 0,
         disposed: false,
@@ -105,6 +109,9 @@ function createHarness(options: { reportRestartFailure?: boolean } = {}) {
         },
         setReducedMotion(on: boolean) {
           reducedMotionCalls.push(on);
+        },
+        setEnemyScale(scale: number) {
+          enemyScaleCalls.push(scale);
         },
         resetView() {
           renderer.resetViewCalls += 1;
@@ -153,7 +160,11 @@ function createHarness(options: { reportRestartFailure?: boolean } = {}) {
     },
     newSeed: () => seeds[seedIndex++]!,
     buildSim: (runSeed, events) => {
-      const sim = createRunSim({ ...P1_RUN_SETUP, runSeed });
+      const sim = createRunSim({
+        ...P1_RUN_SETUP,
+        runSeed,
+        ...(options.challengeId === undefined ? {} : { challengeId: options.challengeId }),
+      });
       sims.push(sim);
       sinks.push(events);
       return sim;
@@ -207,6 +218,22 @@ function createHarness(options: { reportRestartFailure?: boolean } = {}) {
     },
   };
 }
+
+describe("RunDriver — the run's Challenge reaches the renderer", () => {
+  it("R-1.18: a run's enemyRenderScale is handed to the renderer once, before the first draw", () => {
+    const plain = createHarness();
+    plain.driver.start();
+    plain.run(2);
+    expect(plain.renderers[0]!.enemyScaleCalls).toEqual([1]);
+    plain.driver.dispose();
+
+    const carnival = createHarness({ challengeId: "carnival" });
+    carnival.driver.start();
+    carnival.run(2);
+    expect(carnival.renderers[0]!.enemyScaleCalls).toEqual([PUFFED_UP_RENDER_SCALE]);
+    carnival.driver.dispose();
+  });
+});
 
 describe("RunDriver — the frame loop", () => {
   it("steps whole ticks from real time, draws every frame, and publishes with alpha (R-2.12)", () => {

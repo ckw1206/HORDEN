@@ -1,7 +1,8 @@
 /**
  * `@Challenge` — choosing a Challenge on Camp in a real browser and starting a run with it
  * (R-1.17; `08` §5's Challenge row). None is checked by default; choosing Carnival of Nonsense
- * shows its description and the run starts. Writes the Camp and in-run captures to
+ * shows its description and the run starts at full health. Iron Diet reaches the run: the HUD
+ * reads half the base health (R-1.18). Writes the Camp and in-run captures to
  * `artifacts/browser/challenge/`.
  */
 
@@ -9,7 +10,8 @@ import { expect, test, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { CHALLENGE_DEFS } from "@/content/challenges";
+import { CHALLENGE_DEFS, GLASS_JAW_MAX_HEALTH_MULT } from "@/content/challenges";
+import { PLAYER_BASE_HEALTH } from "@/content/player";
 import { assertNoErrors, collectErrors } from "./m0-canvas.assert";
 
 const ARTIFACTS = resolve(
@@ -48,9 +50,36 @@ test.describe("@Challenge Camp's Challenge control", () => {
 
     await page.getByTestId("begin-run").click();
     await expect(page.getByTestId("hud")).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByTestId("hud-health")).toContainText(
+      `${PLAYER_BASE_HEALTH} / ${PLAYER_BASE_HEALTH}`,
+    );
     // Long enough for the first enemies to arrive and be drawn at the Puffed Up size.
     await page.waitForTimeout(8_000);
     await shot(page, "run-carnival.png");
+    assertNoErrors(errors);
+  });
+
+  test("R-1.18: Iron Diet reaches the run, and the HUD shows half the base health", async ({
+    page,
+  }) => {
+    test.setTimeout(180_000);
+    const errors = collectErrors(page);
+    await page.goto("/");
+    await expect(page.getByTestId("start-play")).toBeFocused({ timeout: 60_000 });
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("camp")).toBeVisible({ timeout: 60_000 });
+
+    const diet = CHALLENGE_DEFS.find((def) => def.id === "iron_diet")!;
+    await page
+      .getByTestId("challenge-group")
+      .locator("label", { hasText: diet.displayName })
+      .click();
+    await expect(page.getByTestId("challenge-iron_diet")).toBeChecked();
+    await page.getByTestId("begin-run").click();
+    await expect(page.getByTestId("hud")).toBeVisible({ timeout: 60_000 });
+    const half = PLAYER_BASE_HEALTH * GLASS_JAW_MAX_HEALTH_MULT;
+    await expect(page.getByTestId("hud-health")).toContainText(`${half} / ${half}`);
+    await shot(page, "run-iron-diet.png");
     assertNoErrors(errors);
   });
 });

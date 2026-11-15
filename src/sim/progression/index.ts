@@ -109,10 +109,11 @@ export {
   effectivePickupRadius,
   magnetRadius,
   orbValueAtSpawn,
+  stepOrbFlee,
   stepOrbMagnetAndPickup,
   xpRegionIndex,
 } from "./xp-orb";
-export type { MagnetState, OrbState } from "./xp-orb";
+export type { MagnetState, OrbFleeBounds, OrbState } from "./xp-orb";
 export {
   BANISHES_BASE,
   SKIP_ESSENCE,

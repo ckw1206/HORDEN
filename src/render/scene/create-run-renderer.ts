@@ -71,7 +71,7 @@ import { createSky } from "./sky";
 import { MAX_SNAPSHOT_ROWS, createSnapshotBridge } from "./snapshot-bridge";
 import { createGradientMap, createOutlineMaterial, createToonMaterial, tokenColor } from "./toon";
 import { computeDrawingBuffer, type DrawingBufferSize } from "./viewport";
-import { ANIM_PROFILES, VISUALS } from "./visuals";
+import { ANIM_PROFILES, VISUALS, applyEnemyScale } from "./visuals";
 
 /**
  * Create the run renderer in `host`. Throws when the host has no window or WebGL is
@@ -337,10 +337,7 @@ function assemble(
     },
 
     setEnemyScale(scale: number): void {
-      for (let i = 0; i < VISUALS.length; i += 1) {
-        const visual = VISUALS[i]!;
-        if (visual.cls === "enemy" && !visual.boss) animator.setLaneScale(i, scale);
-      }
+      applyEnemyScale(animator, scale);
     },
 
     resetView(): void {

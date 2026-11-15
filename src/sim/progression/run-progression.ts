@@ -26,6 +26,7 @@
 import type { EnemyTier } from "@/core/content-enums";
 import type { ChoiceCandidate, GameEvent } from "@/core/events";
 import type { StatModifier } from "@/sim/combat";
+import type { SolidSet } from "@/sim/world";
 import { PLAYER_LEVEL_CAP, XP_ORB_VALUE_TO_ESSENCE } from "./constants";
 import { Pool, POOL_CAPACITIES } from "@/sim/ecs/pools";
 import { xpToNext } from "./xp-curve";
@@ -37,7 +38,9 @@ import {
   dropCountFor,
   orbValueAtSpawn,
   resetOrb,
+  stepOrbFlee,
   stepOrbMagnetAndPickup,
+  type OrbFleeBounds,
   type OrbState,
 } from "./xp-orb";
 
@@ -500,12 +503,17 @@ export function spawnHealGlobe(
  *
  * Returns the HP the tick's collected heal globes restore (`R-9.3`), summed, for the
  * caller to apply through `healPlayer` (`R-7.10`); `0` when none was collected.
+ *
+ * Under Shy Gems (`R-1.19`) each orb flees inside `fleeArena` past `fleeSolids` instead; a
+ * caller that passes no arena keeps the magnet.
  */
 export function stepOrbCollection(
   run: RunProgression,
   pickupRadiusPct: number,
   dt: number,
   emit?: EmitEvent,
+  fleeArena?: OrbFleeBounds,
+  fleeSolids?: SolidSet,
 ): number {
   let collectedXp = 0;
   let collectedHeal = 0;
@@ -513,16 +521,21 @@ export function stepOrbCollection(
   const orbs = run.orbs;
   for (let i = 0; i < orbs.length; i += 1) {
     const orb = orbs[i]!;
-    const collected = stepOrbMagnetAndPickup(
-      orb,
-      run.playerX,
-      run.playerZ,
-      pickupRadiusPct,
-      dt,
-      undefined,
-      run.challenge.orbFleeSpeedMps,
-      run.challenge.orbFleeRadiusMult,
-    );
+    // R-1.19: under Shy Gems an orb flees inside the arena instead of being pulled.
+    const collected =
+      fleeArena !== undefined && run.challenge.orbFleeSpeedMps > 0
+        ? stepOrbFlee(
+            orb,
+            run.playerX,
+            run.playerZ,
+            pickupRadiusPct,
+            dt,
+            run.challenge.orbFleeSpeedMps,
+            run.challenge.orbFleeRadiusMult,
+            fleeArena,
+            fleeSolids ?? null,
+          )
+        : stepOrbMagnetAndPickup(orb, run.playerX, run.playerZ, pickupRadiusPct, dt);
     if (collected) {
       collectedXp += orb.value;
       collectedHeal += orb.healAmount ?? 0;

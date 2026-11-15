@@ -10,6 +10,7 @@ import { describe, expect, it } from "vitest";
 import { CHALLENGE_DEFS } from "@/content/challenges";
 import type { ProfileReadModel } from "@/core/contracts";
 import { createAnimator, type AnimProfile } from "@/render/models";
+import { VISUALS, applyEnemyScale } from "@/render/scene";
 import { CampView } from "@/ui/hub";
 import { createHubStore } from "@/ui/store/hub-store";
 
@@ -122,5 +123,18 @@ describe("R-1.18: enemyRenderScale draws the lane larger", () => {
     const neutral = drawnScaleY(null);
     expect(drawnScaleY(1)).toBeCloseTo(neutral, 6);
     expect(drawnScaleY(1.6)).toBeCloseTo(neutral * 1.6, 5);
+  });
+});
+
+describe("R-1.18: Puffed Up reaches only the non-boss enemy lanes", () => {
+  it("R-1.18: applyEnemyScale scales every non-boss enemy lane and nothing else", () => {
+    const calls: [number, number][] = [];
+    applyEnemyScale({ setLaneScale: (lane, scale) => calls.push([lane, scale]) }, 1.6);
+    const expected = VISUALS.flatMap((visual, lane) =>
+      visual.cls === "enemy" && !visual.boss ? [[lane, 1.6] as [number, number]] : [],
+    );
+    expect(expected.length).toBeGreaterThan(0);
+    expect(VISUALS.some((visual) => visual.boss)).toBe(true);
+    expect(calls).toEqual(expected);
   });
 });

@@ -45,6 +45,8 @@ import { ensureProgression } from "../progression/world-progression";
 import { stepOrbCollection } from "../progression/run-progression";
 import { derivedStatBlock, runHealingEffectiveness } from "../progression/derived-stats";
 import { healPlayer } from "../player";
+import { enemySolidsFor } from "../world";
+import { requireRegion, type RegionDef } from "@/content/maps/verdant_wilds";
 
 /** One fixed step, in seconds (`02` §3.1: the timestep is `1 / TICKS_PER_SECOND`). */
 const DT_SECONDS = 1 / TICKS_PER_SECOND;
@@ -69,8 +71,15 @@ export const ExperienceSystem: SystemDef = {
     // literal it returns. It is reached per tick only when an orb exists.
     if (run.orbs.length === 0) return;
     const pickupRadiusPct = derivedStatBlock(run).pickupRadiusPct;
-    const healed = stepOrbCollection(run, pickupRadiusPct, DT_SECONDS, (event) =>
-      sim.events.emit(event),
+    // R-1.19: a fleeing orb stays inside the region's bounds and stops at its obstacles.
+    const region = requireRegion(sim.world.stage.regionId as RegionDef["id"]);
+    const healed = stepOrbCollection(
+      run,
+      pickupRadiusPct,
+      DT_SECONDS,
+      (event) => sim.events.emit(event),
+      region.bounds,
+      enemySolidsFor(region),
     );
     // `R-9.3`/`R-7.10`: a collected heal globe restores HP, scaled by `healingEffectiveness`.
     if (healed > 0) healPlayer(sim.world, healed, runHealingEffectiveness(run));

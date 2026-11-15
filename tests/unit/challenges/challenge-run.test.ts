@@ -17,11 +17,15 @@ import { PLAYER_BASE_HEALTH, type HealthStore } from "@/sim/combat";
 import { healPlayer, playerHandleOf } from "@/sim/player";
 import {
   MAGNET_PULL_SPEED_MPS,
+  ORB_RADIUS_M,
   effectivePickupRadius,
   runHealingEffectiveness,
+  spawnXpOrbs,
+  stepOrbFlee,
   stepOrbMagnetAndPickup,
   type OrbState,
 } from "@/sim/progression";
+import { buildSolidSet, type SolidSet } from "@/sim/world";
 import { createFixtureSpec } from "../../harness/content-fixture";
 import { makeSim } from "../../harness/make-sim";
 
@@ -98,19 +102,23 @@ describe("R-1.18: Iron Diet on a real run", () => {
 
 describe("R-1.19: a Shy Gem", () => {
   const pickup = effectivePickupRadius(0);
-  const flee = (x: number) => {
-    const orb = createOrb();
-    orb.x = x;
-    const collected = stepOrbMagnetAndPickup(
+  const ARENA = { minX: -70, maxX: 70, minZ: -70, maxZ: 70 };
+  const stepFlee = (orb: OrbState, playerX: number, solids: SolidSet | null = null) =>
+    stepOrbFlee(
       orb,
-      0,
+      playerX,
       0,
       0,
       DT,
-      undefined,
       SHY_GEMS_FLEE_SPEED_MPS,
       SHY_GEMS_FLEE_RADIUS_MULT,
+      ARENA,
+      solids,
     );
+  const flee = (x: number) => {
+    const orb = createOrb();
+    orb.x = x;
+    const collected = stepFlee(orb, 0);
     return { collected, x: orb.x, z: orb.z };
   };
 
@@ -145,17 +153,61 @@ describe("R-1.19: a Shy Gem", () => {
     let caught = false;
     for (let t = 0; t < 600 && !caught; t += 1) {
       playerX += 6.0 * DT; // R-3.1 PLAYER_MAX_SPEED_MPS
-      caught = stepOrbMagnetAndPickup(
-        orb,
-        playerX,
-        0,
-        0,
-        DT,
-        undefined,
-        SHY_GEMS_FLEE_SPEED_MPS,
-        SHY_GEMS_FLEE_RADIUS_MULT,
-      );
+      caught = stepFlee(orb, playerX);
     }
     expect(caught).toBe(true);
+  });
+
+  it("R-1.19/R-2.4: a gem fleeing into the arena wall stops inside it and is still caught", () => {
+    const orb = createOrb();
+    orb.x = 69.5;
+    let playerX = 66; // 3.5 m away: outside the pickup radius, inside the flee band
+    let caught = false;
+    for (let t = 0; t < 600 && !caught; t += 1) {
+      caught = stepFlee(orb, playerX);
+      expect(orb.x).toBeLessThanOrEqual(ARENA.maxX - ORB_RADIUS_M);
+      // The player walks toward the wall and stops at it (its own R-2.4 clamp).
+      playerX = Math.min(playerX + 6.0 * DT, ARENA.maxX - 0.5);
+    }
+    expect(caught).toBe(true);
+  });
+
+  it("R-1.19: a gem does not flee through an obstacle", () => {
+    const boulder = buildSolidSet(
+      0,
+      [],
+      [{ aabb: { minX: 2, maxX: 4, minY: 0, maxY: 3, minZ: -1, maxZ: 1 } }],
+    );
+    const orb = createOrb();
+    orb.x = 1.98;
+    expect(stepFlee(orb, 1.98 - pickup - 0.5, boulder)).toBe(false);
+    expect(orb.x).toBe(1.98);
+    // In open ground the same step is taken.
+    expect(stepFlee(orb, 1.98 - pickup - 0.5, buildSolidSet(0, [], []))).toBe(false);
+    expect(orb.x).toBeGreaterThan(1.98);
+  });
+});
+
+describe("R-1.19: Shy Gems on a real run", () => {
+  /** One XP orb placed in the flee band east of the player; one tick; its distance after. */
+  function distanceAfterOneTick(challengeId?: string): { before: number; after: number } {
+    const h = run(challengeId);
+    const prog = h.sim.world.progression;
+    const offset = effectivePickupRadius(0) + 0.5;
+    spawnXpOrbs(prog, "basic", 1, 1, prog.playerX + offset, prog.playerZ);
+    const orb = prog.orbs[prog.orbs.length - 1]!;
+    const before = Math.hypot(orb.x - prog.playerX, orb.z - prog.playerZ);
+    h.step(1);
+    return { before, after: Math.hypot(orb.x - prog.playerX, orb.z - prog.playerZ) };
+  }
+
+  it("R-1.19: under carnival an orb in the flee band moves away from the player", () => {
+    const { before, after } = distanceAfterOneTick("carnival");
+    expect(after).toBeCloseTo(before + SHY_GEMS_FLEE_SPEED_MPS * DT, 5);
+  });
+
+  it("R-1.19: with no challenge the same orb stays put (outside the R-9.4 magnet)", () => {
+    const { before, after } = distanceAfterOneTick();
+    expect(after).toBeCloseTo(before, 9);
   });
 });
