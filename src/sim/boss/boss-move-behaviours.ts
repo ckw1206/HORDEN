@@ -169,12 +169,16 @@ export function resolveBossMove(
   return true;
 }
 
-/** `R-8.9`, `R-3.11`: stun the player hit by a boss move, unless an i-frame window covers it. */
+/**
+ * `R-8.9`, `R-3.11`: stun the player hit by a boss move, unless an i-frame window covers it.
+ * The queued hit resolves in the next tick's `DamageSystem` (it runs before this system), so
+ * the i-frame test uses that tick too: the stun lands exactly when the damage does (`R-7.5`).
+ */
 function stunPlayer(sim: Sim, player: EntityHandle): void {
   const world = sim.world;
   const health = world.stores.byName.get("Health") as HealthStore | undefined;
   const record = health?.peek(player);
-  if (record !== undefined && isInvulnerable(record, world.tick)) return;
+  if (record !== undefined && isInvulnerable(record, world.tick + 1)) return;
   const players = world.stores.byName.get("Player") as PlayerStore | undefined;
   const resist = sumRunModifiers(world.progression, "statusResist", "pctAdd");
   players?.applyStun(idx(player), playerStunTicks(resist));

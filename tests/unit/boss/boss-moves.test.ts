@@ -476,6 +476,30 @@ describe("R-12.14 — a move's active frame goes through the damage pipeline", (
       expect(stunLeft(h, player)).toBe(0);
     });
 
+    it("the i-frame test uses the tick the hit resolves: stun and damage land together", () => {
+      // A window ending at T+1 covers the cast tick T only; the hit resolves at T+1 and lands.
+      const { h, enc, handle, player } = setup(1);
+      h.sim.world.progression.playerX = 2;
+      const record = healthStoreFor(h.sim.world).peek(player)!;
+      setInvulnerable(record, h.sim.world.tick + 1);
+      const before = record.health + record.shield;
+      expect(resolveBossMove(h.sim, enc, handle, "rootbeast_swipe")).toBe(true);
+      expect(stunLeft(h, player), "stun lands with the damage").toBe(secondsToTicks(0.6));
+      h.step(1);
+      expect(record.health + record.shield, "the hit lands at T+1").toBeLessThan(before);
+
+      // A window ending at T+2 covers the resolving tick: neither the stun nor the damage lands.
+      const second = setup(1);
+      second.h.sim.world.progression.playerX = 2;
+      const covered = healthStoreFor(second.h.sim.world).peek(second.player)!;
+      setInvulnerable(covered, second.h.sim.world.tick + 2);
+      const hp = covered.health + covered.shield;
+      resolveBossMove(second.h.sim, second.enc, second.handle, "rootbeast_swipe");
+      expect(stunLeft(second.h, second.player)).toBe(0);
+      second.h.step(1);
+      expect(covered.health + covered.shield).toBe(hp);
+    });
+
     it("R-3.11: the duration scales by (1 - playerStatusResist), the resist clamped to [0, 0.9]", () => {
       expect(playerStunTicks(0)).toBe(secondsToTicks(0.6));
       expect(playerStunTicks(0.5)).toBe(secondsToTicks(0.3));

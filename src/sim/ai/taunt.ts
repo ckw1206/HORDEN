@@ -2,14 +2,14 @@
  * `sim/ai/taunt` — the guardian taunt (`04` §7.1, `DECISIONS.md` D-453).
  *
  * A taunting summon is one whose ability record carries a cleave: a `summon` block with a
- * positive `baseDamage` and `radiusM` (today `verdant_maw`'s thorned guardian). An enemy
- * whose position lies within that `radiusM` of the summon chases the summon instead of the
- * player; the taunt lasts as long as the summon lives (`summon.lifetimeS`, `R-5.16`), because
- * a summon that has expired is no longer in the `Summon` store.
+ * positive `baseDamage` and `radiusM` (today `verdant_maw`'s thorned guardian). This module
+ * chooses, for an enemy position, the taunting summon whose `radiusM` reaches it; a summon is
+ * a candidate only while it lives (`summon.lifetimeS`, `R-5.16`), because a summon that has
+ * expired is no longer in the `Summon` store.
  *
- * The taunt pulls enemy **movement** only: aggro and the behaviour module steer at the
- * summon, while attacks still target the player alone (no rule gives the guardian health,
- * so enemies cannot damage it).
+ * It is not yet wired into enemy movement, so no enemy is taunted in a run today. D-453 fixes
+ * the intended use: movement only (aggro and the behaviour module's target), while attacks
+ * still target the player alone.
  *
  * Priority: the nearest taunting summon in reach wins; equal distances break by ascending
  * entity index (`R-2.11`). An enemy in no summon's reach chases the player as before.

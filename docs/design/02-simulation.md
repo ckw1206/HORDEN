@@ -763,7 +763,7 @@ interface UiState {
   essenceRunTotal: f64;
   activeAbilities: { slotIndex: u8; abilityId; level: u8; cooldownLeft: f64; cooldownMax: f64 }[];
   ultimate: { abilityId; cooldownLeft: f64; cooldownMax: f64; ready: bool };
-  boss?: { handle; phase: u8; hp: f64; hpMax: f64; displayName: string; enraged: bool };  // the lowest-slot bound boss (R-12.3)  // the bar's label and enrage marker (08 §6.6; R-12.7)
+  boss?: { handle; phase: u8; hp: f64; hpMax: f64; displayName: string; enraged: bool };  // the lowest-slot bound boss (R-12.3); displayName and enraged are the bar's label and enrage marker (08 §6.6, R-12.7)
   round?: { index: u16; event?: { id: string; remainingS: f64; durationS: f64 } }; // R-19.1, R-19.7
   choice?: { source: 'level' | 'round'; level: u16; roundIndex?: u16; candidates: ChoiceCandidate[]; rerolls: u8; banishes: u8 }; // R-9.9, R-19.9
   dash: { charges: u8; chargesMax: u8; rechargeLeft: f64; rechargeMax: f64 };       // R-3.8, R-3.9, R-3.16; the two timers are seconds, like cooldownLeft

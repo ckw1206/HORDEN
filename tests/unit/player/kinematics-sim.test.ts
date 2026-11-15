@@ -12,6 +12,7 @@ import { applyLevelUpSelection } from "@/sim/systems/level-up-system";
 import { createDamageInstance } from "@/sim/combat/damage-instance";
 import type { PlayerStore, StatusStore } from "@/sim/combat";
 import { playerHandleOf } from "@/sim/player";
+import { idx } from "@/core/ecs";
 import { healthStoreFor } from "@/sim/systems/health-system";
 import { createFixtureSpec } from "../../harness/content-fixture";
 import { makeSim, type SimHarness } from "../../harness/make-sim";
@@ -51,6 +52,10 @@ function hitPlayer(h: SimHarness, damage: number): void {
   instance.critEligible = false;
   instance.shield = 0;
   h.sim.world.queues.damage.enqueue(instance);
+}
+
+function playerHandleIndex(h: SimHarness): number {
+  return idx(playerHandleOf(h.sim.world)!);
 }
 
 function playerRow(h: SimHarness) {
@@ -116,6 +121,20 @@ describe("R-3.8 start charge and R-3.9 gating in a sim", () => {
     h.step(3, { at: (seq) => frame(seq, { move: { x: 1, y: 0 }, ...DASH_PRESS }) });
     expect(playerRow(h).dashCharges).toBe(1);
     expect(h.sim.world.progression.playerX).toBe(0);
+  });
+
+  it("R-8.9: a stunned player does not dash, and dashes once the stun runs out", () => {
+    const h = classic();
+    const store = h.sim.world.stores.byName.get("Player") as PlayerStore;
+    store.applyStun(playerHandleIndex(h), 5);
+    h.step(3, { at: (seq) => frame(seq, { move: { x: 1, y: 0 }, ...DASH_PRESS }) });
+    expect(playerRow(h).dashCharges, "no dash while stunned").toBe(1);
+    expect(h.sim.world.progression.playerX).toBe(0);
+    h.step(3, { at: (seq) => frame(seq) });
+    expect(playerRow(h).stunTicksLeft).toBe(0);
+    h.step(1, { at: (seq) => frame(seq, { move: { x: 1, y: 0 }, ...DASH_PRESS }) });
+    expect(playerRow(h).dashCharges).toBe(0);
+    expect(h.sim.world.progression.playerX).toBeGreaterThan(0.6);
   });
 });
 

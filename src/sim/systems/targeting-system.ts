@@ -39,6 +39,7 @@
 
 import { idx, type EntityHandle } from "@/core/ecs";
 import { requireRegion, type RegionDef } from "@/content/maps/verdant_wilds";
+import { PLAYER_CAPSULE_HEIGHT_M } from "@/content/player";
 import {
   createTargetResult,
   selectTargets,
@@ -108,6 +109,9 @@ export const TargetingSystem: SystemDef = {
   },
 };
 
+/** Height of the caster's capsule centre above its feet (R-5.7, R-2.7). */
+const CAPSULE_CENTRE_M = PLAYER_CAPSULE_HEIGHT_M / 2;
+
 /** Build the injected `TargetingWorld` over the sim's shared grid and stores. */
 export function buildTargetingWorld(
   sim: Sim,
@@ -139,9 +143,11 @@ export function buildTargetingWorld(
     },
     healthOf: (handle) => health?.get(idx(handle))?.health ?? 0,
     // R-5.7: the ray from the origin to the candidate is blocked by the loaded region's
-    // `LAYER_WORLD` solids (`07` §4/§5). A ray is a zero-height band at the origin's
-    // height, so a box blocks it only when the ray passes through its vertical extent.
-    hasLineOfSight: (from, to) => !segmentBlocked(solids, from.x, from.z, to.x, to.z, from.y, 0),
+    // `LAYER_WORLD` solids (`07` §4/§5). The caster's position is its feet, so the ray runs
+    // level at the caster's capsule centre (R-2.7 `PLAYER_CAPSULE_HEIGHT_M`); a box blocks it
+    // only when that height lies inside the box's vertical extent.
+    hasLineOfSight: (from, to) =>
+      !segmentBlocked(solids, from.x, from.z, to.x, to.z, from.y + CAPSULE_CENTRE_M, 0),
     losTo: { x: 0, y: 0, z: 0 },
     // Ground is `floorY = 0` in the MVP (R-2.5): a ground point resolves to the
     // floor plane. Platform/elevation queries arrive with the world module.
