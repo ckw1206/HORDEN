@@ -38,6 +38,7 @@
  */
 
 import { idx, type EntityHandle } from "@/core/ecs";
+import { requireRegion, type RegionDef } from "@/content/maps/verdant_wilds";
 import {
   createTargetResult,
   selectTargets,
@@ -46,6 +47,7 @@ import {
 } from "../combat/targeting";
 import { isActive } from "../combat";
 import { createCandidateBuffer } from "../spatial";
+import { segmentBlocked, solidsFor } from "../world";
 import type { Sim, TargetRequest } from "../bootstrap";
 import { rebuildSpatialHash } from "./collision-system";
 import { healthStoreFor } from "./health-system";
@@ -116,6 +118,7 @@ export function buildTargetingWorld(
   const health = sim.world.stores.byName.get("Health") as
     { get(index: number): Record<string, number> | undefined } | undefined;
   const store = healthStoreFor(sim.world);
+  const solids = solidsFor(requireRegion(sim.world.stage.regionId as RegionDef["id"]));
 
   return {
     grid: sim.world.spatialHash,
@@ -135,11 +138,10 @@ export function buildTargetingWorld(
       return filter === "enemy" ? isEnemyFaction : !isEnemyFaction;
     },
     healthOf: (handle) => health?.get(idx(handle))?.health ?? 0,
-    // LoS against `LAYER_WORLD` geometry is owned by the world module (`07`
-    // §4/§5), and the authored solids of the loaded region exist; this ray is
-    // clear because targeting does not consult them here, and `segmentBlocked`
-    // in `sim/world` is the segment query when a rule asks it to.
-    hasLineOfSight: () => true,
+    // R-5.7: the ray from the origin to the candidate is blocked by the loaded region's
+    // `LAYER_WORLD` solids (`07` §4/§5). A ray is a zero-height band at the origin's
+    // height, so a box blocks it only when the ray passes through its vertical extent.
+    hasLineOfSight: (from, to) => !segmentBlocked(solids, from.x, from.z, to.x, to.z, from.y, 0),
     losTo: { x: 0, y: 0, z: 0 },
     // Ground is `floorY = 0` in the MVP (R-2.5): a ground point resolves to the
     // floor plane. Platform/elevation queries arrive with the world module.

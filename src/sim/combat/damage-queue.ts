@@ -9,30 +9,59 @@
  * tick** (R-18.6): `drain` resolves only what was queued when it began, so a hit
  * can never cascade an unbounded chain within one tick, and nothing is lost.
  *
- * Determinism (`AGENTS.md` §4). The queue is a plain array used as a FIFO:
- * `enqueue` pushes, `drain` walks the indices queued at its start ascending and
- * then removes them. Order is arrival order, never `Map`/`Set`/key order. Drain
- * visits live slots ascending (R-2.11).
+ * Capacity (`13` §3 row 11, §5.3). The queue is preallocated to the damage-instance
+ * pool capacity (`POOL_CAPACITIES.damageInstance`, `13` §5.5). Damage instances are
+ * "pooled, never dropped" (`03` §2), so a full queue does not drop: it doubles its
+ * backing store once and counts one growth event, which the profiler reports as
+ * `poolGrowthEvents` (gate A10 requires zero in the stress scene).
+ *
+ * Determinism (`AGENTS.md` §4). `enqueue` writes at the tail index, `drain` walks
+ * the indices queued at its start ascending and then removes them. Order is
+ * arrival order, never `Map`/`Set`/key order. Drain visits live slots ascending
+ * (R-2.11). Growth changes capacity only, never order or content.
  */
 
 import type { DamageInstance } from "./damage-instance";
+import { POOL_CAPACITIES } from "../ecs/pools";
 
 /**
  * A FIFO of `DamageInstance` references. Holds references, not ownership: the
- * instance slots belong to `DamageInstancePool` and are released by whoever
- * consumed them.
+ * instances are released by whoever consumed them.
  */
 export class DamageQueue {
-  private items: DamageInstance[] = [];
+  private items: (DamageInstance | null)[];
+  private count = 0;
+  private growths = 0;
+
+  constructor(capacity: number = POOL_CAPACITIES.damageInstance) {
+    this.items = new Array<DamageInstance | null>(capacity).fill(null);
+  }
 
   /** Number of queued instances. */
   get length(): number {
+    return this.count;
+  }
+
+  /** Current backing capacity (`13` §5.3). */
+  get capacity(): number {
     return this.items.length;
   }
 
-  /** Append an instance (arrival order). */
+  /** Doublings performed since construction (`13` §5.3 `pool.grow`, gate A10). */
+  get growthEvents(): number {
+    return this.growths;
+  }
+
+  /** Append an instance (arrival order); doubles the store at capacity (`13` §5.3). */
   enqueue(instance: DamageInstance): void {
-    this.items.push(instance);
+    if (this.count === this.items.length) {
+      const size = this.items.length;
+      this.items.length = size * 2;
+      this.items.fill(null, size);
+      this.growths += 1;
+    }
+    this.items[this.count] = instance;
+    this.count += 1;
   }
 
   /**
@@ -47,22 +76,24 @@ export class DamageQueue {
    * next tick's drain resolves them.
    *
    * **No hot-path allocation** (`AGENTS.md` §4): the carried tail is compacted in
-   * place and the array is truncated, never replaced.
+   * place into the preallocated store.
    */
   drain(visitor: (instance: DamageInstance) => void): void {
-    const count = this.items.length;
-    for (let i = 0; i < count; i += 1) {
+    const drained = this.count;
+    for (let i = 0; i < drained; i += 1) {
       visitor(this.items[i]!);
     }
-    const total = this.items.length;
-    for (let i = count; i < total; i += 1) {
-      this.items[i - count] = this.items[i]!;
+    const total = this.count;
+    for (let i = drained; i < total; i += 1) {
+      this.items[i - drained] = this.items[i]!;
     }
-    this.items.length = total - count;
+    for (let i = total - drained; i < total; i += 1) this.items[i] = null;
+    this.count = total - drained;
   }
 
   /** Drop every queued instance (per-tick reset). */
   clear(): void {
-    this.items.length = 0;
+    for (let i = 0; i < this.count; i += 1) this.items[i] = null;
+    this.count = 0;
   }
 }

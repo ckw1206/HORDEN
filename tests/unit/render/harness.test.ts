@@ -4,6 +4,7 @@ import type { RenderSnapshot } from "@/core/contracts";
 import type { GameEvent } from "@/core/events";
 import type { AbilityDefId, EntityHandle } from "@/core/ids";
 import { allocHandle } from "@/core/ecs";
+import { emptyWorldFields } from "./scene/snapshot-fixture";
 
 /**
  * `15` §11.3.1/§11.3.2 fix the harness's job: it draws the `02` §9.1 snapshot
@@ -31,6 +32,7 @@ function snapshotWith(
     player: { handle: allocHandle(1, 0), x: 0, y: 0, z: 0, rotY: 0, grounded: true },
     lockOnHandle: null,
     bosses: [],
+    ...emptyWorldFields(),
   };
 }
 

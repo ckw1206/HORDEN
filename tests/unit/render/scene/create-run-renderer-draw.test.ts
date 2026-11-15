@@ -25,7 +25,7 @@ import {
   type Scene,
 } from "three";
 import { MESH_KIND, type RenderSnapshot } from "@/core/contracts";
-import { allocHandle } from "@/core/ecs";
+import { allocHandle, NULL_HANDLE } from "@/core/ecs";
 import { triangleCount } from "@/render/models";
 import {
   ENEMY_INSTANCE_CAPACITY,
@@ -558,7 +558,7 @@ describe("createRunRenderer — boss framing follows the reduced-motion flag (R-
       player: { index: 9999 },
     });
     snapshot.bosses = [{ handle: allocHandle(5, 0), hp: 1, hpMax: 1, phase: 0 }];
-    snapshot.bossIntro = { ticksLeft: 100, ticksTotal: 120 };
+    snapshot.bossIntro = { handle: allocHandle(5, 0), ticksLeft: 100, ticksTotal: 120 };
     return snapshot;
   }
 
@@ -584,7 +584,7 @@ describe("createRunRenderer — boss framing follows the reduced-motion flag (R-
     plain.setReducedMotion?.(true);
     const noIntro = bossIntroSnapshot();
     // What the publisher sends once the intro is over: the same block, its clock at zero.
-    noIntro.bossIntro = { ticksLeft: 0, ticksTotal: 120 };
+    noIntro.bossIntro = { handle: NULL_HANDLE, ticksLeft: 0, ticksTotal: 120 };
     const plainPose = settlePose(plain, noIntro, frames);
     expect(heldPose.x).toBe(plainPose.x);
     expect(heldPose.y).toBe(plainPose.y);

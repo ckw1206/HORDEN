@@ -40,6 +40,8 @@ describe("event banner layout — 08 §6.5", () => {
       phase: 1,
       hp: 50,
       hpMax: 100,
+      displayName: "",
+      enraged: false,
     },
   });
 

@@ -198,7 +198,17 @@ export class BossStore {
     return this.entries[0];
   }
 
-  /** Number of bound encounters (diagnostics and tests). */
+  /**
+   * The `i`-th bound entry in ascending slot order (`R-2.11`), `0 ≤ i < size`, read
+   * without an iterator: the render snapshot's per-publish walk over every boss.
+   */
+  entryAtRank(
+    i: number,
+  ): { readonly handle: EntityHandle; readonly encounter: BossEncounter } | undefined {
+    return this.entries[i];
+  }
+
+  /** Number of bound encounters (the render snapshot's boss walk, diagnostics and tests). */
   get size(): number {
     return this.entries.length;
   }

@@ -1,6 +1,6 @@
 import { MeshBasicMaterial, MeshToonMaterial } from "three";
 import { GROUND_CONFIG, patchNoise } from "@/render/scene";
-import { createWorld, type World, type WorldFrame, type WorldSnapshotFields } from "@/render/world";
+import { createWorld, type World, type WorldFrame } from "@/render/world";
 import { makeSnapshot } from "../scene/snapshot-fixture";
 
 /** A world over throwaway shared materials; the caller disposes both. */
@@ -25,6 +25,6 @@ export function makeWorld(): {
 }
 
 /** A frame at `tick` with the world's extra fields. */
-export function makeFrame(extra: WorldSnapshotFields, tick = 0, alpha = 0): WorldFrame {
+export function makeFrame(extra: Partial<WorldFrame>, tick = 0, alpha = 0): WorldFrame {
   return { ...makeSnapshot([], { tick, alpha }), ...extra };
 }

@@ -125,7 +125,7 @@ describe("Dock layout (08 §6.5)", () => {
   it("contains nothing focusable (08 §10.7)", () => {
     const html = render({
       objective: "Survive",
-      boss: { handle: 1 as never, phase: 2, hp: 5, hpMax: 10, enraged: true },
+      boss: { handle: 1 as never, phase: 2, hp: 5, hpMax: 10, displayName: "", enraged: true },
       portal: { chargeTicks: 1, chargeTicksMax: 2 },
     });
     expect(html).not.toMatch(/<button|<a |<input|tabindex/i);
@@ -154,6 +154,8 @@ describe("H9/H10 boss bar (08 §6.6, R-12.7)", () => {
     phase: 2,
     hp: 40,
     hpMax: 100,
+    displayName: "",
+    enraged: false,
     ...over,
   });
 

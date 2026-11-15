@@ -379,11 +379,9 @@ function assemble(
         rig.setColliders(world.boxes, world.entries.length, world.region.floorY);
       }
       const intro = frame.bossIntro;
-      const boss = snapshot.bosses[0];
       const framing =
         bossFramingActive(intro, reducedMotion) &&
-        boss !== undefined &&
-        findEntityPosition(snapshot, boss.handle, bossPoint);
+        findEntityPosition(snapshot, intro.handle, bossPoint);
       rig.setBossFocus(framing, bossPoint.x, bossPoint.z);
       const player = bridge.player;
       const pose = rig.update(dtSeconds, player.x, player.y, player.z, aimYaw, aimPitch);

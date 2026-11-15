@@ -51,6 +51,13 @@ test.describe("@UIv2-camp Start and Camp", () => {
     await expect(begin).toBeEnabled();
     await expect(begin).toBeFocused();
 
+    // A Ctrl chord of E or → is unbound on the hub and not swallowed (08 §10.8).
+    await page.keyboard.press("Control+e");
+    await page.keyboard.press("Control+ArrowRight");
+    await expect(page.getByTestId("camp")).toBeVisible();
+    await expect(page.getByTestId("roster-emberling")).toHaveAttribute("data-selected", "true");
+    await shot(page, "camp-chord-unbound.png");
+
     // Q/E cycle the tabs; Esc returns to Camp.
     await page.keyboard.press("e");
     await expect(page.getByTestId("creature-collection")).toBeVisible();

@@ -34,7 +34,7 @@ function filled(): UiProjection {
   source.activeAbilities = [
     { slotIndex: 0, abilityId: "a", level: 2, cooldownLeft: 1, cooldownMax: 2 },
   ];
-  source.boss = { handle: 5 as never, phase: 1, hp: 9, hpMax: 10 };
+  source.boss = { handle: 5 as never, phase: 1, hp: 9, hpMax: 10, displayName: "", enraged: false };
   source.choice = {
     source: "level",
     level: 2,

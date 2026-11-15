@@ -3,6 +3,7 @@ import { publishRenderSnapshot } from "@/sim/snapshot";
 import { createPerfCounterChannel } from "@/core/perf";
 import { allocHandle, NULL_HANDLE } from "@/core/ecs";
 import type { RenderSnapshot } from "@/core/contracts";
+import { createDamageInstance, DamageQueue } from "@/sim/combat";
 
 /**
  * `02` §9.1 fixes the `RenderSnapshot` contract; `publishRenderSnapshot(sim,
@@ -53,7 +54,7 @@ function simWith(stores: Map<string, unknown>, tick: number) {
   // a bare sink, so a test reads counters from the store it owns.
   const perf = createPerfCounterChannel();
   return {
-    world: { tick, stores: { byName: stores }, handles },
+    world: { tick, stores: { byName: stores }, handles, queues: { damage: new DamageQueue(2) } },
     perf: perf.sink,
     store: perf.store,
   };
@@ -133,5 +134,15 @@ describe("sim/snapshot publishRenderSnapshot — 02 §9.1", () => {
     expect(counters.activeEntities).toBe(7);
     expect(counters.activeProjectiles).toBe(3);
     expect(counters.projectileDroppedSpawns).toBe(2);
+    expect(counters.poolGrowthEvents).toBe(0);
+  });
+
+  // 13 §5.3 gate A10: the damage queue's doubling count is the one producer of
+  // `poolGrowthEvents`. Deleting the producer line leaves it at 0 and this fails.
+  it("reports the damage queue's growth events as poolGrowthEvents (13 §5.3, A10)", () => {
+    const sim = simWith(new Map<string, unknown>(), 1);
+    for (let i = 0; i < 3; i += 1) sim.world.queues.damage.enqueue(createDamageInstance());
+    publishRenderSnapshot(sim as never, 0);
+    expect(sim.store.snapshot().poolGrowthEvents).toBe(1);
   });
 });

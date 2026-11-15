@@ -488,6 +488,21 @@ describe("hub keys (UI v2 §6, 08 §2.2)", () => {
     expect(r.store.getState().screen).toBe("camp");
   });
 
+  it("a Ctrl/Alt/Meta chord of Q/E/←/→ is unbound and not consumed (08 §10.8); Esc still leaves a tab", async () => {
+    const r = rig();
+    await toCamp(r);
+    const chord = { ...ctx, modified: true };
+    for (const key of ["q", "Q", "e", "E", "ArrowLeft", "ArrowRight"]) {
+      expect(handleShellKey(key, r.store, chord), key).toBe(false);
+    }
+    expect(r.store.getState().screen).toBe("camp");
+    expect(r.store.getState().selectedCreatureId).toBe("emberling");
+    expect(handleShellKey("e", r.store, { ...ctx, modified: false })).toBe(true);
+    expect(r.store.getState().screen).toBe("collection");
+    expect(handleShellKey("Escape", r.store, chord)).toBe(true);
+    expect(r.store.getState().screen).toBe("camp");
+  });
+
   it("←/→ switch Camp's creature, wrapping, except inside a field or on another tab", async () => {
     const r = rig();
     await toCamp(r);

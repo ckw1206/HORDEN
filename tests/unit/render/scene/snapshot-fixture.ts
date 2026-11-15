@@ -1,7 +1,22 @@
 import type { RenderSnapshot } from "@/core/contracts";
-import { allocHandle } from "@/core/ecs";
+import { allocHandle, NULL_HANDLE } from "@/core/ecs";
 import type { EntityHandle } from "@/core/ids";
 import type { InstancePool } from "@/render/scene";
+
+/** The world fields of a frame with no region machine, no portal, no telegraph and no intro. */
+export function emptyWorldFields(): Pick<
+  RenderSnapshot,
+  "regionIndex" | "portal" | "portalLive" | "telegraphs" | "telegraphCount" | "bossIntro"
+> {
+  return {
+    regionIndex: 0,
+    portal: { x: 0, y: 0, z: 0, chargeTicks: 0, chargeTicksMax: 0 },
+    portalLive: false,
+    telegraphs: new Float32Array(0),
+    telegraphCount: 0,
+    bossIntro: { handle: NULL_HANDLE, ticksLeft: 0, ticksTotal: 0 },
+  };
+}
 
 /** One packed row of a test snapshot. */
 export interface RowSpec {
@@ -63,6 +78,7 @@ export function makeSnapshot(rows: readonly RowSpec[], opts: SnapshotOptions): R
     },
     lockOnHandle: null,
     bosses: [],
+    ...emptyWorldFields(),
   };
 }
 

@@ -82,32 +82,37 @@ export interface RenderSnapshot {
   };
   /** Sim-owned lock target (R-4.4); publish-only, render reads it (R-16.7 packed handle). */
   lockOnHandle: EntityHandle | null;
+  /**
+   * Every bound boss, ascending slot index (`R-2.11`): its handle, HP (`R-7.1`), max HP
+   * (`R-12.11`) and phase (`R-12.3`). Survival can hold more than one (`R-1.12`).
+   */
   bosses: { handle: EntityHandle; hp: number; hpMax: number; phase: number }[];
   /**
    * The current region, 1-based (`RegionDef.regionIndex`, `R-1.5`); `0` in a mode with no
    * region machine (`R-1.12`). The world renderer picks its palette and props from it.
    */
-  regionIndex?: number;
+  regionIndex: number;
   /**
    * The portal: its position and its charge (`R-1.9`, `R-13.4`). The publisher carries it on
    * every frame; the values describe a live portal only while `portalLive` is `true`.
    */
-  portal?: { x: number; y: number; z: number; chargeTicks: number; chargeTicksMax: number };
+  portal: { x: number; y: number; z: number; chargeTicks: number; chargeTicksMax: number };
   /** Whether a portal is live this frame (`R-1.9`, `R-13.4`). */
-  portalLive?: boolean;
+  portalLive: boolean;
   /**
    * Packed ground telegraphs, five floats per row `[x, z, radius, startTick, endTick]`, rows
    * `[0, telegraphCount)`, at most `POOL_CAPACITIES.zone` rows (`13` §5.5). Progress is read
    * from the ticks (`09` §8.1). Sources: boss `slamZone` wind-ups (`R-12.8`) and the
    * Star Fall telegraph (`R-19.7`).
    */
-  telegraphs?: Float32Array;
-  telegraphCount?: number;
+  telegraphs: Float32Array;
+  telegraphCount: number;
   /**
    * The boss intro's clock (`R-12.9`). The publisher carries it on every frame; the intro runs
-   * while `ticksLeft > 0`. `ticksTotal` is halved by `reduceMotion` (`R-4.6`).
+   * while `ticksLeft > 0`. `ticksTotal` is halved by `reduceMotion` (`R-4.6`). `handle` is
+   * the boss whose intro runs (the lowest slot in `INTRO`), `NULL_HANDLE` when none does.
    */
-  bossIntro?: { ticksLeft: number; ticksTotal: number };
+  bossIntro: { handle: EntityHandle; ticksLeft: number; ticksTotal: number };
 }
 
 /** Read-only view of the run for the renderer (`10` §11). */
@@ -150,10 +155,10 @@ export interface UiProjection {
     phase: number;
     hp: number;
     hpMax: number;
-    /** The boss's player-visible name (`BossDef.displayName`), for the bar's label (`08` §6.6). The sim always sets it; optional so a hand-built projection need not. */
-    displayName?: string;
+    /** The boss's player-visible name (`BossDef.displayName`), for the bar's label (`08` §6.6). */
+    displayName: string;
     /** `R-12.7`'s enrage flag: set on entering the last phase, never cleared (`08` §6.6). */
-    enraged?: boolean;
+    enraged: boolean;
   };
   /**
    * The round index and the active round event (R-19.1, R-19.7). Absent until the

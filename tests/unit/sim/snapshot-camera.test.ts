@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { RenderSnapshot } from "@/core/contracts";
+import { emptyWorldFields } from "../render/scene/snapshot-fixture";
 
 /**
  * `02` §9.1 declares `camera?: never` ("render owns the camera; sim never
@@ -23,6 +24,7 @@ describe("02 §9.1 — camera?: never is enforced by the type", () => {
       player: { handle: 0 as never, x: 0, y: 0, z: 0, rotY: 0, grounded: true },
       lockOnHandle: null,
       bosses: [],
+      ...emptyWorldFields(),
     };
 
     // A producer may not add a camera: the field is `never`.

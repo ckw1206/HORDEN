@@ -18,4 +18,4 @@ export { buildFloorGeometry, paintFloor } from "./floor";
 export type { FloorStyle } from "./floor";
 export { bossFramingActive, findEntityPosition } from "./boss-intro";
 export type { PlanarPoint } from "./boss-intro";
-export type { WorldBossIntro, WorldFrame, WorldPortal, WorldSnapshotFields } from "./types";
+export type { WorldBossIntro, WorldFrame, WorldPortal } from "./types";

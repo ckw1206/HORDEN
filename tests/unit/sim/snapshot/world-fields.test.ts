@@ -15,9 +15,9 @@ import { createUiProjection, publishRenderSnapshot, publishUiProjection } from "
 import { PORTAL_CHARGE_TICKS } from "@/sim/stage";
 import { DASH_CHARGES_BASE, DASH_CHARGE_RECHARGE_S } from "@/content/player";
 import { introTicksFor, raiseSlamZone, startBossEncounter } from "@/sim/boss";
-import type { BossEncounter } from "@/sim/boss";
+import type { BossEncounter, BossStore } from "@/sim/boss";
 import type { PlayerStore, TransformStore } from "@/sim/combat";
-import { idx } from "@/core/ecs";
+import { idx, NULL_HANDLE } from "@/core/ecs";
 import { INPUT_BUTTON, type InputFrame } from "@/core/input";
 import { TICKS_PER_SECOND, secondsToTicks } from "@/core/time";
 import { BOSS_DEFS } from "@/content/bosses";
@@ -66,6 +66,16 @@ function bossEncounter(h: SimHarness): BossEncounter {
     1,
     handle,
   );
+}
+
+/** The handle `encounter` is bound at in the `Boss` store. */
+function bossHandle(h: SimHarness, encounter: BossEncounter): number {
+  const store = h.sim.world.stores.byName.get("Boss") as BossStore;
+  for (let i = 0; i < store.size; i += 1) {
+    const entry = store.entryAtRank(i)!;
+    if (entry.encounter === encounter) return entry.handle;
+  }
+  throw new Error("encounter not bound");
 }
 
 function rows(snap: ReturnType<typeof publishRenderSnapshot>): number[][] {
@@ -289,17 +299,20 @@ describe("RenderSnapshot world fields (02 §9.1)", () => {
     const encounter = bossEncounter(h);
     const idle = publishRenderSnapshot(h.sim, 0);
     expect(Object.hasOwn(idle, "bossIntro")).toBe(true);
-    expect(idle.bossIntro).toEqual({ ticksLeft: 0, ticksTotal: 0 });
+    expect(idle.bossIntro).toEqual({ handle: NULL_HANDLE, ticksLeft: 0, ticksTotal: 0 });
+    const handle = bossHandle(h, encounter);
 
     const whole = introTicksFor(false);
     encounter.fsm.state = "INTRO";
     encounter.fsm.stateTicksLeft = whole - 3;
     expect(publishRenderSnapshot(h.sim, 0).bossIntro).toEqual({
+      handle,
       ticksLeft: whole - 3,
       ticksTotal: whole,
     });
     encounter.fsm.stateTicksLeft = whole - 40;
     expect(publishRenderSnapshot(h.sim, 0).bossIntro).toEqual({
+      handle,
       ticksLeft: whole - 40,
       ticksTotal: whole,
     });
@@ -338,9 +351,42 @@ describe("RenderSnapshot world fields (02 §9.1)", () => {
     encounter.fsm.state = "INTRO";
     encounter.fsm.stateTicksLeft = half - 2;
     expect(publishRenderSnapshot(h.sim, 0).bossIntro).toEqual({
+      handle: bossHandle(h, encounter),
       ticksLeft: half - 2,
       ticksTotal: half,
     });
+  });
+
+  it("projects every bound boss, their slam zones, and the intro of the one in INTRO (R-2.11, R-12.8, R-12.9)", () => {
+    const h = run();
+    h.step(1);
+    const first = bossEncounter(h);
+    const second = bossEncounter(h);
+    const firstHandle = bossHandle(h, first);
+    const secondHandle = bossHandle(h, second);
+    first.fsm.health = 11;
+    second.fsm.health = 22;
+    const mechanic = first.def.arenaMechanics.find((m) => m.kind === "slamZone")!;
+    raiseSlamZone(first.arena, 1, -1, mechanic);
+    raiseSlamZone(second.arena, 2, -2, mechanic);
+    first.fsm.state = "ACTIVE";
+    second.fsm.state = "INTRO";
+    second.fsm.stateTicksLeft = 10;
+
+    const snap = publishRenderSnapshot(h.sim, 0);
+    expect(snap.bosses.map((b) => [b.handle, b.hp])).toEqual([
+      [firstHandle, 11],
+      [secondHandle, 22],
+    ]);
+    expect(rows(snap).map((r) => r[0])).toEqual([1, 2]);
+    expect(snap.bossIntro.handle).toBe(secondHandle);
+    expect(snap.bossIntro.ticksLeft).toBe(10);
+
+    // A stable boss count reuses the row objects (no per-frame allocation).
+    publishRenderSnapshot(h.sim, 0);
+    const again = publishRenderSnapshot(h.sim, 0);
+    expect(again).toBe(snap);
+    expect(again.bosses[0]).toBe(snap.bosses[0]);
   });
 
   it("reuses its blocks: the arrays and objects are stable across publishes", () => {

@@ -10,7 +10,7 @@ import type { WorldBossIntro, WorldFrame } from "./types";
 
 /** Whether the camera frames the boss this frame. */
 export function bossFramingActive(
-  intro: Readonly<WorldBossIntro> | undefined,
+  intro: Readonly<Pick<WorldBossIntro, "ticksLeft" | "ticksTotal">> | undefined,
   reduceMotion: boolean,
 ): boolean {
   return intro !== undefined && intro.ticksLeft > 0 && !reduceMotion;

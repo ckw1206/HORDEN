@@ -43,6 +43,8 @@ export interface ShellKeyContext {
   readonly inField: boolean;
   /** True when focus is in the language menu, which owns every key but Esc while it has focus. */
   readonly inMenu?: boolean;
+  /** True when Ctrl, Alt or Meta is held: such a chord is unbound here and never swallowed (`08` §10.8). */
+  readonly modified?: boolean;
 }
 
 const NO_CONTEXT: ShellKeyContext = { creatureIds: [], inField: false };
@@ -59,7 +61,7 @@ export function handleShellKey(
     state.back();
     return store.getState().screen !== before;
   }
-  if (!isHubTab(state.screen) || context.inMenu === true) return false;
+  if (!isHubTab(state.screen) || context.inMenu === true || context.modified === true) return false;
   if (key === "q" || key === "Q" || key === "e" || key === "E") {
     state.cycleTab(key === "q" || key === "Q" ? -1 : 1);
     return true;
@@ -240,6 +242,7 @@ export function HubShell(props: HubShellProps) {
           creatureIds: characters.map((def) => def.id),
           inField: isField(event.target),
           inMenu: inLocaleMenu(event.target),
+          modified: event.ctrlKey || event.altKey || event.metaKey,
         };
         if (handleShellKey(event.key, props.store, context)) event.preventDefault();
       }}

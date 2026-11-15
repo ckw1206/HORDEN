@@ -26,6 +26,8 @@ const boss = (phase: number, hp = 600, hpMax = 1000) => ({
   phase,
   hp,
   hpMax,
+  displayName: "",
+  enraged: false,
 });
 
 describe("H4 region name (R-13.1)", () => {

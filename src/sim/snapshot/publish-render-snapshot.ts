@@ -83,7 +83,9 @@ const TELEGRAPH_ROW_FLOATS = 5;
 const TELEGRAPH_CAP = POOL_CAPACITIES.zone;
 
 type PortalBlock = NonNullable<RenderSnapshot["portal"]>;
-type IntroBlock = NonNullable<RenderSnapshot["bossIntro"]>;
+type IntroBlock = RenderSnapshot["bossIntro"];
+type BossRowBlock = RenderSnapshot["bosses"][number];
+type BossEntry = NonNullable<ReturnType<BossStore["entryAtRank"]>>;
 
 /** The packed lanes of one `entities` row (`02` §9.1). */
 const LANES_PER_ENTITY = 7;
@@ -179,6 +181,8 @@ interface SnapshotBuffer {
   /** The portal and intro blocks this buffer's snapshot points at while they are live. */
   portal: PortalBlock;
   bossIntro: IntroBlock;
+  /** Reused boss rows; the snapshot's `bosses` array points at the first `size` of them. */
+  bossRows: BossRowBlock[];
   entities: Float32Array;
   entityHandles: Float64Array;
   /**
@@ -408,9 +412,9 @@ function readLockOnHandle(stores: ReadonlyMap<string, unknown>): EntityHandle | 
  * `activeEntities` is the health store's record count: every damageable entity
  * carries a `Health` row (`R-7.1`), so it is the honest live-entity measure at
  * M2. `activeProjectiles` and the drop count come from the projectile store,
- * which owns both (`R-11.14`, `R-18.4`). `poolGrowthEvents` stays at its
- * construction value (`0`) — no pool grows (gate A10); it is reported, not
- * invented.
+ * which owns both (`R-11.14`, `R-18.4`). `poolGrowthEvents` is the damage queue's
+ * doubling count: the damage-instance lane is the only one that grows (`13` §5.3,
+ * gate A10); every other pool drops at capacity.
  *
  * **There is no `hotPathAllocs` counter here** (`AGENTS.md` §5): a field that is
  * always `0` would report a constant as though it were a measurement. Gate A9 is
@@ -428,6 +432,8 @@ function refreshPerfCounters(sim: Sim): void {
     { liveCount?: number; droppedSpawnCount?: number } | undefined;
   perf.setActiveProjectiles(projectile?.liveCount ?? 0);
   perf.setProjectileDroppedSpawns(projectile?.droppedSpawnCount ?? 0);
+  const queues = (sim.world as { queues?: { damage?: { growthEvents?: number } } }).queues;
+  perf.setPoolGrowthEvents(queues?.damage?.growthEvents ?? 0);
 }
 
 /** Get or create the per-sim double-buffered state (`02` §9.1). */
@@ -628,7 +634,8 @@ function createSnapshotState(capacity: number): RenderSnapshotState {
       handlesView: entityHandles.subarray(0, 0),
       telegraphs: new Float32Array(TELEGRAPH_CAP * TELEGRAPH_ROW_FLOATS),
       portal: { x: 0, y: 0, z: 0, chargeTicks: 0, chargeTicksMax: PORTAL_CHARGE_TICKS },
-      bossIntro: { ticksLeft: 0, ticksTotal: 0 },
+      bossIntro: { handle: NULL_HANDLE, ticksLeft: 0, ticksTotal: 0 },
+      bossRows: [],
     };
   };
   const emptySnapshot = (buffer: SnapshotBuffer): RenderSnapshot => ({
@@ -690,12 +697,13 @@ function eventParam(params: Readonly<Record<string, number | string>>, name: str
 }
 
 /**
- * The world's fields of the snapshot (`02` §9.1): the region, the portal, the packed
- * telegraphs and the boss intro, all read from sim state and written into `back`'s reused
- * blocks. Nothing here writes sim state.
+ * The world's fields of the snapshot (`02` §9.1): every bound boss, the region, the portal,
+ * the packed telegraphs and the boss intro, all read from sim state and written into
+ * `back`'s reused blocks. Nothing here writes sim state.
  *
  * Telegraph rows, in this order, capped at the zone pool's capacity (`13` §5.5):
- * 1. the lowest bound boss's `slamZone` hazards still in their wind-up (`R-12.8`): the end
+ * 1. every bound boss's `slamZone` hazards still in their wind-up (`R-12.8`), bosses in
+ *    ascending slot order (`R-2.11`): the end
  *    tick is the current tick plus the wind-up left, the start the end minus the wind-up
  *    the hazard began with;
  * 2. the Star Fall telegraph in flight (`R-19.7`): it lands one `telegraphS` after the
@@ -722,9 +730,28 @@ function fillWorldFields(sim: Sim, scout: Scout, back: SnapshotBuffer, out: Rend
 
   const rows = back.telegraphs;
   let count = 0;
-  const boss = (world.stores.byName.get("Boss") as BossStore | undefined)?.lowestEntry();
-  const hazards = boss?.encounter.arena.hazards;
-  if (hazards !== undefined) {
+  const bossStore = world.stores.byName.get("Boss") as BossStore | undefined;
+  const bossCount = bossStore?.size ?? 0;
+  const bossRows = back.bossRows;
+  // A boss row object is allocated only the first time this many bosses are bound at
+  // once; the steady state reuses them (`AGENTS.md` §4).
+  while (bossRows.length < bossCount) {
+    bossRows.push({ handle: NULL_HANDLE, hp: 0, hpMax: 0, phase: 0 });
+  }
+  const bosses = out.bosses;
+  bosses.length = 0;
+  let introBoss: BossEntry | undefined;
+  for (let b = 0; b < bossCount; b += 1) {
+    const entry = bossStore!.entryAtRank(b)!;
+    const fsm = entry.encounter.fsm;
+    const row = bossRows[b]!;
+    row.handle = entry.handle;
+    row.hp = fsm.health; // R-7.1
+    row.hpMax = fsm.maxHealth; // R-12.11
+    row.phase = fsm.phaseIndex; // R-12.3
+    bosses.push(row);
+    if (introBoss === undefined && fsm.state === "INTRO") introBoss = entry;
+    const hazards = entry.encounter.arena.hazards;
     for (let i = 0; i < hazards.length; i += 1) {
       const hazard = hazards[i]!;
       if (hazard.erupted) continue;
@@ -747,9 +774,10 @@ function fillWorldFields(sim: Sim, scout: Scout, back: SnapshotBuffer, out: Rend
   out.telegraphs = rows;
   out.telegraphCount = count;
 
-  const fsm = boss?.encounter.fsm;
   const intro = back.bossIntro;
-  if (fsm !== undefined && fsm.state === "INTRO") {
+  if (introBoss !== undefined) {
+    const fsm = introBoss.encounter.fsm;
+    intro.handle = introBoss.handle;
     intro.ticksLeft = fsm.stateTicksLeft;
     // The length the FSM started the intro with (`R-4.6`, `R-12.9`): the sim keeps no run config, so
     // it is read off the first published frame of the intro, which lies within a few ticks of
@@ -763,6 +791,7 @@ function fillWorldFields(sim: Sim, scout: Scout, back: SnapshotBuffer, out: Rend
     // The reused clock lives on the snapshot on every frame, so outside INTRO it must read
     // as finished: the FSM leaves INTRO on the tick its counter reaches zero, which would
     // otherwise leave the last INTRO value in place, read as an intro that never ends.
+    intro.handle = NULL_HANDLE as EntityHandle;
     intro.ticksLeft = 0;
     scout.introTotal = 0;
   }
