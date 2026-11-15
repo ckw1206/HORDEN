@@ -1,0 +1,113 @@
+/**
+ * `sim/ai/taunt` — the guardian taunt (`04` §7.1, `DECISIONS.md` D-453).
+ *
+ * A taunting summon is one whose ability record carries a cleave: a `summon` block with a
+ * positive `baseDamage` and `radiusM` (today `verdant_maw`'s thorned guardian). An enemy
+ * whose position lies within that `radiusM` of the summon chases the summon instead of the
+ * player; the taunt lasts as long as the summon lives (`summon.lifetimeS`, `R-5.16`), because
+ * a summon that has expired is no longer in the `Summon` store.
+ *
+ * The taunt pulls enemy **movement** only: aggro and the behaviour module steer at the
+ * summon, while attacks still target the player alone (no rule gives the guardian health,
+ * so enemies cannot damage it).
+ *
+ * Priority: the nearest taunting summon in reach wins; equal distances break by ascending
+ * entity index (`R-2.11`). An enemy in no summon's reach chases the player as before.
+ *
+ * Determinism and allocation (`AGENTS.md` §4): {@link collectTaunters} runs once per tick and
+ * walks the `Summon` store's slots ascending into a per-world preallocated set (its one
+ * allocation is the store's `slots()` iterator); {@link tauntTargetInto} runs per enemy think,
+ * reads that set by index, uses `+ - *` only and allocates nothing.
+ */
+
+import { SUMMON_MAX_ACTIVE, abilityDefsById, type AbilityDef } from "@/content/abilities";
+
+const ABILITY_BY_ID: ReadonlyMap<string, AbilityDef> = abilityDefsById();
+
+/** This tick's taunting summons, `[0, count)`, ascending entity index. */
+export interface TauntSet {
+  count: number;
+  readonly x: Float64Array;
+  readonly z: Float64Array;
+  readonly radius: Float64Array;
+}
+
+/** The store reads the collection needs (`Summon`, `Transform`). */
+interface SummonSlots {
+  slots(): Iterable<number>;
+  get(index: number): { readonly purpose: string } | undefined;
+}
+interface TransformXZ {
+  xzOf(index: number, out: { x: number; z: number }): boolean;
+}
+
+const SETS = new WeakMap<object, TauntSet>();
+const point = { x: 0, z: 0 };
+
+/** The taunt reach of a summon whose behaviour branch is `purpose`, or `0` for none. */
+export function tauntRadiusOf(purpose: string): number {
+  const def = ABILITY_BY_ID.get(purpose);
+  if (def === undefined || def.summon === null) return 0;
+  return def.baseDamage > 0 && def.radiusM > 0 ? def.radiusM : 0;
+}
+
+/** Gather this tick's taunting summons for `world` into its reused set. */
+export function collectTaunters(world: {
+  readonly stores: { readonly byName: ReadonlyMap<string, unknown> };
+}): TauntSet {
+  let set = SETS.get(world);
+  if (set === undefined) {
+    set = {
+      count: 0,
+      x: new Float64Array(SUMMON_MAX_ACTIVE),
+      z: new Float64Array(SUMMON_MAX_ACTIVE),
+      radius: new Float64Array(SUMMON_MAX_ACTIVE),
+    };
+    SETS.set(world, set);
+  }
+  set.count = 0;
+  const summons = world.stores.byName.get("Summon") as SummonSlots | undefined;
+  const transforms = world.stores.byName.get("Transform") as TransformXZ | undefined;
+  if (summons === undefined || transforms === undefined) return set;
+  for (const index of summons.slots()) {
+    if (set.count === SUMMON_MAX_ACTIVE) break;
+    const row = summons.get(index);
+    if (row === undefined) continue;
+    const radius = tauntRadiusOf(row.purpose);
+    if (radius <= 0 || !transforms.xzOf(index, point)) continue;
+    set.x[set.count] = point.x;
+    set.z[set.count] = point.z;
+    set.radius[set.count] = radius;
+    set.count += 1;
+  }
+  return set;
+}
+
+/**
+ * Write into `out` the position an enemy at `(selfX, selfZ)` is drawn to and return `true`,
+ * or return `false` and leave `out` untouched when no taunting summon reaches it.
+ */
+export function tauntTargetInto(
+  set: TauntSet,
+  selfX: number,
+  selfZ: number,
+  out: { x: number; z: number },
+): boolean {
+  let best = -1;
+  let bestD2 = 0;
+  for (let i = 0; i < set.count; i += 1) {
+    const dx = set.x[i]! - selfX;
+    const dz = set.z[i]! - selfZ;
+    const d2 = dx * dx + dz * dz;
+    const r = set.radius[i]!;
+    if (d2 > r * r) continue;
+    if (best < 0 || d2 < bestD2) {
+      best = i;
+      bestD2 = d2;
+    }
+  }
+  if (best < 0) return false;
+  out.x = set.x[best]!;
+  out.z = set.z[best]!;
+  return true;
+}
