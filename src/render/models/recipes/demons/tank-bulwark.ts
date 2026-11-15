@@ -20,7 +20,11 @@ export const TANK_BULWARK_RECIPE: ModelRecipe = {
     ...pair(d, "box", [0.4, 0.22, 0.5], [0.28, 0.11, 0], "demon_tank"),
     part(d, "cone", [0.3, 0.3, 0.3], [0, 0.72, -0.45], "stone"),
     ...pair(d, "cone", [0.3, 0.3, 0.3], [0.3, 0.56, -0.45], "stone"),
+    part(d, "box", [0.5, 0.08, 0.22], [0, 0.76, 0.42], "stone"),
+    ...pair(d, "cone", [0.08, 0.12, 0.08], [0.17, 0.83, 0.5], "demon_horn"),
+    ...pair(d, "cone", [0.12, 0.14, 0.12], [0.66, 0.36, 0.25], "demon_horn"),
+    part(d, "box", [1.18, 0.06, 1.03], [0, 0.2, 0], "stone"),
   ],
   outline: "unit",
-  anim: { bobHz: 0.8, squash: 0.5, cyclesPerM: 0.35, lean: 0.4 },
+  anim: { bobHz: 0.8, squash: 0.5, cyclesPerM: 0.35, lean: 0.4, waddle: 1.4 },
 };

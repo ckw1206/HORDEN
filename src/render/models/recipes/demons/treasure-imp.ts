@@ -19,7 +19,12 @@ export const TREASURE_IMP_RECIPE: ModelRecipe = {
     part(d, "sphere", [0.7, 0.3, 0.6], [0, 0.28, -0.55], "bark"),
     part(d, "cylinder", [0.3, 0.04, 0.3], [0, 0.5, -0.55], "flower_gold", [90, 0, 0]),
     ...pair(d, "sphere", [0.3, 0.1, 0.34], [0.26, 0.05, 0.05], "tint_imp_gold"),
+    part(d, "cylinder", [0.22, 0.04, 0.22], [0.2, 0.44, -0.5], "flower_gold", [70, 0, 0]),
+    part(d, "cylinder", [0.22, 0.04, 0.22], [-0.2, 0.44, -0.5], "flower_gold", [70, 0, 0]),
+    part(d, "sphere", [0.4, 0.06, 0.2], [0, 0.58, 0.48], "ink"),
+    part(d, "cone", [0.08, 0.08, 0.08], [0.1, 0.56, 0.56], "demon_horn", [180, 0, 0]),
+    part(d, "cone", [0.08, 0.08, 0.08], [-0.1, 0.56, 0.56], "demon_horn", [180, 0, 0]),
   ],
   outline: "unit",
-  anim: { bobHz: 2.2, squash: 1.6, cyclesPerM: 0.8, lean: 1.4 },
+  anim: { bobHz: 2.2, squash: 1.6, cyclesPerM: 0.8, lean: 1.4, waddle: 0.6 },
 };

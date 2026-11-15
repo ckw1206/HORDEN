@@ -821,7 +821,7 @@ One line each. Items marked `[DEFAULT]` used a default inline; the rest are gaps
 
 The model set for the look of `09` §10.7. Each recipe builds one merged geometry (`09` §11.11) and is registered under its mesh-kind lane. `ObjectSpec` rows keep `status: placeholder`: a recipe is a placeholder for a GLB, not final art, and the swap contract (§6) holds. Creatures are cute familiars; every enemy, elite and boss is a demon (`DECISIONS.md` D-30). Names are display strings; ids are unchanged.
 
-**Units.** `W` is the collider's width `2 × radius` and `H` its full height, read from the object's row: `R-2.7` for the creatures, `R-11.2` for each demon. A part's size is `(×W, ×H, ×W)` and its offset is `(×W, ×H, ×W)` from the feet centre, `+Z` forward, so the silhouette's lateral extent covers the collider by construction (`09` §3.4) and no gameplay number is restated here. The union of the parts must reach at least `W` laterally and may overhang `H`. Part colours are `09` §10.8 tokens. Triangle budgets are `09` §11.3's class rows. Every unit recipe has an `ink` outline (`09` §10.9); `anim` values are the multipliers of `09` §10.10 (`bobHz` in Hz, the rest unitless).
+**Units.** `W` is the collider's width `2 × radius` and `H` its full height, read from the object's row: `R-2.7` for the creatures, `R-11.2` for each demon. A part's size is `(×W, ×H, ×W)` and its offset is `(×W, ×H, ×W)` from the feet centre, `+Z` forward, so the silhouette's lateral extent covers the collider by construction (`09` §3.4) and no gameplay number is restated here. The union of the parts must reach at least `W` laterally and may overhang `H`. Part colours are `09` §10.8 tokens. Triangle budgets are `09` §11.3's class rows. Every unit recipe has an `ink` outline (`09` §10.9); `anim` values are the multipliers of `09` §10.10 (`bobHz` in Hz, the rest unitless). Pickups, projectiles, props and the portal have `waddle` 0.
 
 ### 12.1 Mesh-kind lanes
 
@@ -853,7 +853,7 @@ The sim writes an enemy's lane from its `EnemyDef.presentation.modelId`, the pla
 
 `W`, `H` from `R-2.7`. The head is at least `PRES_CHIBI_HEAD_FRAC` of the model's height.
 
-**`emberling`** — a fire-fox cub. `anim`: bobHz 1.4, squash 1.0, cyclesPerM 0.5, lean 1.0.
+**`emberling`** — a fire-fox cub. `anim`: bobHz 1.4, squash 1.0, cyclesPerM 0.5, lean 1.0, waddle 0.6.
 
 | Part | Shape | Size | Offset | Token |
 |---|---|---|---|---|
@@ -867,8 +867,12 @@ The sim writes an enemy's lane from its `EnemyDef.presentation.modelId`, the pla
 | tail | cone, tilted −65° about X | 0.32, 0.46, 0.32 | 0, 0.34, −0.60 | `ember_flame` |
 | tail tip | octahedron | 0.20, 0.20, 0.20 | 0, 0.48, −0.90 | `ember_flame` |
 | paws ×4 | sphere | 0.24, 0.10, 0.24 | ±0.28, 0.05, ±0.22 | `ember_cream` |
+| chest tuft | cone, pointing down | 0.34, 0.14, 0.20 | 0, 0.33, 0.40 | `ember_cream` |
+| inner ears ×2 | cone | 0.16, 0.13, 0.16 | ±0.38, 0.89, 0.08 | `ember_cream` |
+| cheek tufts ×2 | cone, tilted ∓70° about Z | 0.16, 0.16, 0.16 | ±0.56, 0.55, 0.10 | `ember_flame` |
+| tail flame | octahedron | 0.12, 0.22, 0.12 | 0, 0.60, −0.92 | `ember_flame` |
 
-**`aquafin`** — a finned water sprite. `anim`: bobHz 1.0, squash 1.3, cyclesPerM 0.45, lean 0.8.
+**`aquafin`** — a finned water sprite. `anim`: bobHz 1.0, squash 1.3, cyclesPerM 0.45, lean 0.8, waddle 1.0.
 
 | Part | Shape | Size | Offset | Token |
 |---|---|---|---|---|
@@ -881,8 +885,11 @@ The sim writes an enemy's lane from its `EnemyDef.presentation.modelId`, the pla
 | glints ×2 | sphere | 0.06, 0.04, 0.04 | ±0.24, 0.68, 0.53 | `aqua_pale` |
 | tail | wedge | 0.25, 0.28, 0.70 | 0, 0.28, −0.70 | `aqua_fin` |
 | flippers ×2 | sphere | 0.30, 0.08, 0.22 | ±0.50, 0.10, 0.10 | `aqua_fin` |
+| cheeks ×2 | sphere | 0.16, 0.04, 0.06 | ±0.42, 0.57, 0.42 | `aqua_fin` |
+| crest stalk | cylinder, tilted 30° about X | 0.04, 0.14, 0.04 | 0, 0.92, 0.25 | `aqua_fin` |
+| crest droplet | octahedron | 0.14, 0.10, 0.14 | 0, 0.99, 0.33 | `aqua_pale` |
 
-**`thornback`** — a spined armour-shell cub. `anim`: bobHz 0.9, squash 0.7, cyclesPerM 0.4, lean 0.6.
+**`thornback`** — a spined armour-shell cub. `anim`: bobHz 0.9, squash 0.7, cyclesPerM 0.4, lean 0.6, waddle 1.2.
 
 | Part | Shape | Size | Offset | Token |
 |---|---|---|---|---|
@@ -894,12 +901,15 @@ The sim writes an enemy's lane from its `EnemyDef.presentation.modelId`, the pla
 | eyes ×2 | sphere | 0.17, 0.11, 0.10 | ±0.24, 0.60, 0.74 | `ink` |
 | ears ×2 | sphere | 0.22, 0.16, 0.18 | ±0.40, 0.80, 0.30 | `thorn_body` |
 | paws ×4 | sphere | 0.26, 0.10, 0.26 | ±0.30, 0.05, ±0.22 | `thorn_belly` |
+| shell rim, tilted 90° about X | torus | 1.12, 0.50, 0.05 | 0, 0.20, −0.05 | `thorn_belly` |
+| tail | cone, tilted −70° about X | 0.20, 0.22, 0.20 | 0, 0.14, −0.62 | `thorn_body` |
+| tail spike | cone | 0.12, 0.10, 0.12 | 0, 0.24, −0.62 | `leaf_light` |
 
 ### 12.3 Demons (5 archetypes, the Gilded Imp, 2 elites, 2 bosses)
 
-`W`, `H` from each object's `R-11.2` row (the Gilded Imp's from `R-19.7`). Horns are `demon_horn`, eyes `demon_glow` with `ink` pupils (`pupils` rows omitted below: each eye has an `ink` sphere 0.10, 0.07, 0.05 offset 0.05 forward). Silhouette classes stay distinct (`09` §10.2).
+`W`, `H` from each object's `R-11.2` row (the Gilded Imp's from `R-19.7`). Horns are `demon_horn`, eyes `demon_glow` with `ink` pupils (`pupils` rows omitted below: each eye has an `ink` sphere 0.10, 0.07, 0.05 offset 0.05 forward). Silhouette classes stay distinct (`09` §10.2). Eyes and pupils use 8 radial segments; other curved parts use 10 (spheres), 8 (cones, cylinders, tori) or 6 (capsules). A row marked *spike* is built with 4 radial segments; a row marked *detail* is left out of the coarse level (`09` §11.11 rule 7). Rows after a model's first block are its detail pass. The bosses stay inside the heaviest basic-or-elite lane's triangle count (`09` §11.11 rule 8).
 
-**`basic_crawler` — Gloomimp** (squat, wide-grinning). `anim`: bobHz 1.6, squash 1.1, cyclesPerM 0.55, lean 1.0.
+**`basic_crawler` — Gloomimp** (squat, wide-grinning). `anim`: bobHz 1.6, squash 1.1, cyclesPerM 0.55, lean 1.0, waddle 1.0.
 
 | Part | Shape | Size | Offset | Token |
 |---|---|---|---|---|
@@ -911,8 +921,10 @@ The sim writes an enemy's lane from its `EnemyDef.presentation.modelId`, the pla
 | arms ×2 | sphere | 0.22, 0.20, 0.22 | ±0.62, 0.30, 0.15 | `demon_imp` |
 | feet ×2 | sphere | 0.34, 0.10, 0.40 | ±0.30, 0.05, 0.10 | `demon_imp` |
 | tail | cone, tilted −70° about X | 0.12, 0.35, 0.12 | 0, 0.20, −0.55 | `demon_imp` |
+| fangs ×2 | cone, pointing down | 0.08, 0.08, 0.08 | ±0.14, 0.55, 0.60 | `demon_horn` |
+| belly | sphere | 0.60, 0.24, 0.30 | 0, 0.26, 0.36 | `demon_horn` |
 
-**`fast_skitter` — Flitfiend** (tall, thin, fin-winged). `anim`: bobHz 2.4, squash 1.6, cyclesPerM 0.8, lean 1.6.
+**`fast_skitter` — Flitfiend** (tall, thin, fin-winged). `anim`: bobHz 2.4, squash 1.6, cyclesPerM 0.8, lean 1.6, waddle 0.4.
 
 | Part | Shape | Size | Offset | Token |
 |---|---|---|---|---|
@@ -923,8 +935,11 @@ The sim writes an enemy's lane from its `EnemyDef.presentation.modelId`, the pla
 | legs ×2 | capsule | 0.14, 0.34, 0.14 | ±0.20, 0.17, 0 | `demon_fast` |
 | fins ×2 | wedge | 0.50, 0.30, 0.10 | ±0.60, 0.56, −0.10 | `demon_fast` |
 | tail | cone, tilted −60° about X | 0.10, 0.40, 0.10 | 0, 0.30, −0.45 | `demon_fast` |
+| upper wings ×2 | wedge, splayed ∓35° about Z | 0.40, 0.36, 0.06 | ±0.50, 0.78, −0.20 | `demon_fast` |
+| ear tips ×2 | octahedron | 0.10, 0.12, 0.10 | ±0.30, 1.22, 0 | `demon_glow` |
+| fang | cone, pointing down | 0.08, 0.10, 0.08 | 0, 0.70, 0.47 | `demon_horn` |
 
-**`tank_bulwark` — Obsidian Brute** (a broad block). `anim`: bobHz 0.8, squash 0.5, cyclesPerM 0.35, lean 0.4.
+**`tank_bulwark` — Obsidian Brute** (a broad block). `anim`: bobHz 0.8, squash 0.5, cyclesPerM 0.35, lean 0.4, waddle 1.4.
 
 | Part | Shape | Size | Offset | Token |
 |---|---|---|---|---|
@@ -936,8 +951,12 @@ The sim writes an enemy's lane from its `EnemyDef.presentation.modelId`, the pla
 | fists ×2 | sphere | 0.40, 0.30, 0.40 | ±0.66, 0.22, 0.20 | `stone` |
 | legs ×2 | box | 0.40, 0.22, 0.50 | ±0.28, 0.11, 0 | `demon_tank` |
 | back plates ×3 | cone | 0.30, 0.30, 0.30 | (0, 0.72, −0.45), (±0.30, 0.56, −0.45) | `stone` |
+| jaw | box | 0.50, 0.08, 0.22 | 0, 0.76, 0.42 | `stone` |
+| tusks ×2 | cone | 0.08, 0.12, 0.08 | ±0.17, 0.83, 0.50 | `demon_horn` |
+| knuckle spikes ×2 | cone | 0.12, 0.14, 0.12 | ±0.66, 0.36, 0.25 | `demon_horn` |
+| belt | box | 1.18, 0.06, 1.03 | 0, 0.20, 0 | `stone` |
 
-**`ranged_spitter` — Bogcaster** (elongated snout). `anim`: bobHz 1.2, squash 0.8, cyclesPerM 0.5, lean 0.8.
+**`ranged_spitter` — Bogcaster** (elongated snout). `anim`: bobHz 1.2, squash 0.8, cyclesPerM 0.5, lean 0.8, waddle 0.8.
 
 | Part | Shape | Size | Offset | Token |
 |---|---|---|---|---|
@@ -949,8 +968,12 @@ The sim writes an enemy's lane from its `EnemyDef.presentation.modelId`, the pla
 | ears ×2 | cone | 0.16, 0.26, 0.16 | ±0.40, 0.94, 0 | `demon_ranged` |
 | eyes ×2 | sphere | 0.18, 0.12, 0.10 | ±0.30, 0.78, 0.40 | `demon_glow` |
 | feet ×2 | sphere | 0.30, 0.10, 0.36 | ±0.26, 0.05, 0.05 | `demon_ranged` |
+| bile sac | sphere | 0.60, 0.34, 0.50 | 0, 0.56, −0.48 | `demon_glow` |
+| sac cap | cone | 0.14, 0.14, 0.14 | 0, 0.78, −0.50 | `demon_horn` |
+| drip | octahedron | 0.12, 0.10, 0.12 | 0, 0.60, 1.08 | `demon_glow` |
+| arms ×2 | sphere | 0.20, 0.16, 0.20 | ±0.55, 0.34, 0.20 | `demon_ranged` |
 
-**`explosive_bloom` — Blastling** (a bulbous sac with a fuse). `anim`: bobHz 3.0, squash 2.0, cyclesPerM 0.9, lean 0.5. The windup glow is a separate additive overlay kind (`09` §3.1, §8).
+**`explosive_bloom` — Blastling** (a bulbous sac with a fuse). `anim`: bobHz 3.0, squash 2.0, cyclesPerM 0.9, lean 0.5, waddle 1.5. The windup glow is a separate additive overlay kind (`09` §3.1, §8).
 
 | Part | Shape | Size | Offset | Token |
 |---|---|---|---|---|
@@ -961,8 +984,9 @@ The sim writes an enemy's lane from its `EnemyDef.presentation.modelId`, the pla
 | eyes ×2 | sphere | 0.22, 0.16, 0.12 | ±0.28, 0.42, 0.55 | `demon_glow` |
 | mouth | sphere | 0.50, 0.08, 0.20 | 0, 0.28, 0.58 | `ink` |
 | feet ×2 | sphere | 0.30, 0.10, 0.34 | ±0.30, 0.05, 0.10 | `demon_blast` |
+| sepals ×4 | cone, splayed 55° outward | 0.14, 0.20, 0.14 | (±0.14, 0.68, 0), (0, 0.68, ±0.14) | `demon_blast` |
 
-**`treasure_imp` — Gilded Imp** (a sack-carrying scamperer). `anim`: bobHz 2.2, squash 1.6, cyclesPerM 0.8, lean 1.4.
+**`treasure_imp` — Gilded Imp** (a sack-carrying scamperer). `anim`: bobHz 2.2, squash 1.6, cyclesPerM 0.8, lean 1.4, waddle 0.6.
 
 | Part | Shape | Size | Offset | Token |
 |---|---|---|---|---|
@@ -974,10 +998,13 @@ The sim writes an enemy's lane from its `EnemyDef.presentation.modelId`, the pla
 | sack | sphere | 0.70, 0.30, 0.60 | 0, 0.28, −0.55 | `bark` |
 | coin, tilted 90° about X | cylinder | 0.30, 0.04, 0.30 | 0, 0.50, −0.55 | `flower_gold` |
 | feet ×2 | sphere | 0.30, 0.10, 0.34 | ±0.26, 0.05, 0.05 | `tint_imp_gold` |
+| spilled coins ×2 | cylinder, tilted 70° about X | 0.22, 0.04, 0.22 | ±0.20, 0.44, −0.50 | `flower_gold` |
+| grin | sphere | 0.40, 0.06, 0.20 | 0, 0.58, 0.48 | `ink` |
+| fangs ×2 | cone, pointing down | 0.08, 0.08, 0.08 | ±0.10, 0.56, 0.56 | `demon_horn` |
 
-**`elite_alpha` — Gloomlord.** A Gloomimp grown regal: the same silhouette class scaled by the elite record's `presentation.scale` (`11` §5.8a), plus a crown. `anim`: bobHz 1.2, squash 0.8, cyclesPerM 0.45, lean 0.7. Parts: the `basic_crawler` parts, and a crown ring (torus 0.80, 0.16, 0.80 at 0, 0.98, 0, tilted 90° about X) with three cones (0.12, 0.24, 0.12 at (0, 1.06, 0.30) and (±0.30, 1.05, 0)), shoulder pads (sphere 0.42, 0.30, 0.42 at ±0.55, 0.52, 0), all `elite_gold`.
+**`elite_alpha` — Gloomlord.** A Gloomimp grown regal: the same silhouette class scaled by the elite record's `presentation.scale` (`11` §5.8a), plus a crown. `anim`: bobHz 1.2, squash 0.8, cyclesPerM 0.45, lean 0.7, waddle 1.1. Parts: the `basic_crawler` parts, and a crown ring (torus 0.80, 0.16, 0.80 at 0, 0.98, 0, tilted 90° about X) with three cones (0.12, 0.24, 0.12 at (0, 1.06, 0.30) and (±0.30, 1.05, 0)), shoulder pads (sphere 0.42, 0.30, 0.42 at ±0.55, 0.52, 0), all `elite_gold`. The Gloomimp parts include its fangs and belly; the Gloomlord adds a cape (wedge 0.90, 0.50, 0.08 at 0, 0.42, −0.50, `demon_tank`) and a crown gem (octahedron 0.12 at 0, 0.98, 0.42, `demon_glow`).
 
-**`elite_stormshell` — Thunderhorn.** A shelled demon crowned with lightning. The base capsule is unresolved (§4.3); until the record gives one the model is authored against the `tank_bulwark` capsule. `anim`: bobHz 0.9, squash 0.6, cyclesPerM 0.4, lean 0.5.
+**`elite_stormshell` — Thunderhorn.** A shelled demon crowned with lightning. The base capsule is unresolved (§4.3); until the record gives one the model is authored against the `tank_bulwark` capsule. `anim`: bobHz 0.9, squash 0.6, cyclesPerM 0.4, lean 0.5, waddle 1.3.
 
 | Part | Shape | Size | Offset | Token |
 |---|---|---|---|---|
@@ -989,8 +1016,11 @@ The sim writes an enemy's lane from its `EnemyDef.presentation.modelId`, the pla
 | crown bolts ×3 | octahedron | 0.12, 0.20, 0.12 | (0, 1.12, 0.30), (±0.20, 1.08, 0.30) | `lightning` |
 | eyes ×2 | sphere | 0.16, 0.10, 0.10 | ±0.22, 0.86, 0.66 | `lightning` |
 | feet ×2 | sphere | 0.34, 0.10, 0.40 | ±0.30, 0.05, 0.05 | `demon_tank` |
+| shell rim, tilted 90° about X | torus | 1.32, 1.32, 0.06 H | 0, 0.22, 0 | `elite_gold` |
+| tail | cone, tilted −70° about X | 0.18, 0.36, 0.18 | 0, 0.24, −0.62 | `stone` |
+| tail bolt | octahedron | 0.12, 0.18, 0.12 | 0, 0.30, −0.86 | `lightning` |
 
-**`guardian_rootbeast` — Briar Duke** (a thorned forest fiend). Outline `boss`. `anim`: bobHz 0.6, squash 0.4, cyclesPerM 0.25, lean 0.3. The renderer tints the instance by `bosses[].phase` (`09` §3.1), so no phase mesh exists.
+**`guardian_rootbeast` — Briar Duke** (a thorned forest fiend). Outline `boss`. `anim`: bobHz 0.6, squash 0.4, cyclesPerM 0.25, lean 0.3, waddle 1.2. The renderer tints the instance by `bosses[].phase` (`09` §3.1), so no phase mesh exists.
 
 | Part | Shape | Size | Offset | Token |
 |---|---|---|---|---|
@@ -1006,23 +1036,35 @@ The sim writes an enemy's lane from its `EnemyDef.presentation.modelId`, the pla
 | back thorns ×5 | cone | 0.22, 0.32, 0.22 | (0, 0.76, −0.40), (±0.30, 0.64, −0.40), (±0.50, 0.50, −0.30) | `boss_dark` |
 | chest core | icosahedron | 0.22, 0.10, 0.22 | 0, 0.40, 0.42 | `boss_glow` |
 | vine belt, tilted 90° about X | torus | 1.0, 0.10, 0.90 | 0, 0.28, 0 | `leaf_dark` |
+| tusks ×2 *(spike, detail)* | cone | 0.06, 0.14, 0.06 | ±0.14, 0.74, 0.42 | `demon_horn` |
+| antler tines ×4 *(spike, detail)* | cone, splayed ±50° and ±55° | 0.06, 0.14, 0.06 | (±0.26, 1.10, 0), (±0.44, 1.04, 0) | `boss_dark` |
+| leaf mane ×5 *(spike, detail)* | cone, splayed outward | 0.14, 0.20, 0.14 | (±0.36, 0.66, 0.02) at ±70°; (±0.30, 0.64, −0.20) at ±50° in `leaf_dark`; (0, 0.68, −0.26) tilted −60° about X | `leaf_light` |
+| claws ×6 *(spike, detail)* | cone, pointing forward | 0.06, 0.12, 0.06 | (±0.58 / ±0.66 / ±0.74, 0.18, 0.44) | `demon_horn` |
+| tail *(spike, detail)* | cone, tilted −60° about X | 0.12, 0.30, 0.12 | 0, 0.22, −0.50 | `boss_main` |
+| roses ×4 *(detail)* | octahedron | 0.08, 0.06, 0.08 | (±0.42, 0.30, 0.25), (±0.30, 0.30, −0.36) | `flower_pink` |
 
-**`finalboss_rootheart` — Heartroot Archfiend** (a crowned archfiend around a glowing root-heart). Outline `boss`. `anim`: bobHz 0.5, squash 0.3, cyclesPerM 0.22, lean 0.25.
+**`finalboss_rootheart` — Heartroot Archfiend** (a crowned archfiend around a glowing root-heart). Outline `boss`. `anim`: bobHz 0.5, squash 0.3, cyclesPerM 0.22, lean 0.25, waddle 1.0.
 
 | Part | Shape | Size | Offset | Token |
 |---|---|---|---|---|
 | torso | sphere | 0.95, 0.40, 0.85 | 0, 0.38, 0 | `boss_dark` |
 | heart core | icosahedron | 0.34, 0.14, 0.30 | 0, 0.42, 0.40 | `boss_glow` |
 | head | sphere | 0.66, 0.26, 0.62 | 0, 0.78, 0.10 | `boss_main` |
-| crown horns ×6 | cone | 0.10, 0.30, 0.10 | six on a ring of radius 0.28 at y 0.96 | `demon_horn` |
+| crown horns ×6 *(spike)* | cone | 0.10, 0.30, 0.10 | six on a ring of radius 0.28 at y 0.96 | `demon_horn` |
 | crown ring, tilted 90° about X | torus | 0.62, 0.08, 0.62 | 0, 0.94, 0.10 | `elite_gold` |
 | eyes ×2 | sphere | 0.14, 0.08, 0.08 | ±0.17, 0.80, 0.42 | `boss_glow` |
 | wings ×2 | wedge | 0.80, 0.50, 0.08 | ±0.80, 0.62, −0.30 | `boss_main` |
-| shoulder spikes ×2 | cone | 0.20, 0.36, 0.20 | ±0.58, 0.64, 0 | `boss_dark` |
+| shoulder spikes ×2 *(spike)* | cone | 0.20, 0.36, 0.20 | ±0.58, 0.64, 0 | `boss_dark` |
 | arms ×2 | capsule | 0.26, 0.34, 0.26 | ±0.58, 0.40, 0.15 | `boss_main` |
 | claws ×2 | octahedron | 0.30, 0.22, 0.30 | ±0.62, 0.20, 0.25 | `boss_glow` |
 | legs ×2 | box | 0.32, 0.20, 0.42 | ±0.24, 0.10, 0 | `boss_dark` |
 | root coils ×3 | torus | 0.70, 0.06, 0.70 | 0, 0.10, 0 and tilted ±20° | `leaf_dark` |
+| inner wings ×2 | wedge | 0.50, 0.34, 0.06 | ±0.62, 0.58, −0.36 | `boss_dark` |
+| heart halo *(spike, detail)* | torus facing +Z | 0.44, 0.19, 0.03 | 0, 0.42, 0.45 | `boss_glow` |
+| talons ×6 *(spike, detail)* | cone, pointing forward | 0.05, 0.10, 0.05 | (±0.54 / ±0.62 / ±0.70, 0.14, 0.42) | `demon_horn` |
+| fangs ×2 *(spike, detail)* | cone, pointing down | 0.05, 0.10, 0.05 | ±0.10, 0.69, 0.40 | `demon_horn` |
+| root tendrils ×2 *(spike, detail)* | cone, splayed ∓70° about Z | 0.10, 0.20, 0.10 | ±0.36, 0.08, 0.20 | `leaf_dark` |
+| crown gems ×3 *(detail)* | octahedron | 0.07, 0.07, 0.07 | (0, 0.94, 0.42), (±0.20, 0.94, 0.34) | `boss_glow` |
 
 ### 12.4 Projectiles, pickups, portal, props, ground
 

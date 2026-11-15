@@ -4,8 +4,10 @@ import {
   ANIM_SLOTS,
   PRES_BOB_AMP_FRAC,
   PRES_HIT_FLASH_S,
+  PRES_HIT_PUNCH_FRAC,
   PRES_LEAN_MAX_DEG,
   PRES_SPAWN_POP_S,
+  PRES_WADDLE_MAX_DEG,
   PRES_WALK_SQUASH_FRAC,
   createAnimator,
   hash01,
@@ -379,5 +381,73 @@ describe("allocation — 09 §4.4, AGENTS.md §4", () => {
     draw(a, r, 0, 1, 0, 0);
     expect(r.m[0]).toBeLessThan(0.5);
     expect(a.clock).toBeCloseTo(FRAME, 9);
+  });
+});
+
+/** The length of column `col` of a 4×4 matrix: that axis's scale once rotation is factored out. */
+const axisScale = (m: Float32Array, col: number): number =>
+  Math.hypot(m[col * 4]!, m[col * 4 + 1]!, m[col * 4 + 2]!);
+
+describe("hit punch — 09 §10.10", () => {
+  it("squashes a hit model by PRES_HIT_PUNCH_FRAC and springs back when the flash ends", () => {
+    const a = createAnimator([STILL]);
+    const r = rig();
+    a.begin(PRES_SPAWN_POP_S * 2); // past the spawn pop
+    draw(a, r, 0, 9, 0, 0);
+    a.begin(PRES_SPAWN_POP_S * 2);
+    draw(a, r, 0, 9, 0, 0);
+    expect(axisScale(r.m, 1)).toBeCloseTo(1, 6);
+    a.flash(9);
+    draw(a, r, 0, 9, 0, 0);
+    expect(axisScale(r.m, 1)).toBeCloseTo(1 - PRES_HIT_PUNCH_FRAC, 6);
+    expect(axisScale(r.m, 0)).toBeCloseTo(1 + PRES_HIT_PUNCH_FRAC / 2, 6);
+    a.begin(PRES_HIT_FLASH_S / 2);
+    draw(a, r, 0, 9, 0, 0);
+    expect(axisScale(r.m, 1)).toBeCloseTo(1 - PRES_HIT_PUNCH_FRAC / 2, 6);
+    a.begin(PRES_HIT_FLASH_S);
+    draw(a, r, 0, 9, 0, 0);
+    expect(axisScale(r.m, 1)).toBeCloseTo(1, 6);
+  });
+});
+
+describe("walk waddle — 09 §10.10", () => {
+  const WADDLER: AnimProfile = { ...STILL, cyclesPerM: 0.5, waddle: 1 };
+
+  it("rolls a walking model both ways about its forward axis, within PRES_WADDLE_MAX_DEG", () => {
+    const a = createAnimator([WADDLER]);
+    const r = rig();
+    let lo = Infinity;
+    let hi = -Infinity;
+    let x = 0;
+    for (let i = 0; i < 240; i += 1) {
+      a.begin(FRAME);
+      x += 3 * FRAME;
+      draw(a, r, 0, 4, x, 0); // heading +Z (rotY 0), walking along +X
+      // At rotY 0 with no lean, the X axis's Y component is sin(roll) × scale.
+      const roll = Math.asin(r.m[1]! / axisScale(r.m, 0));
+      lo = Math.min(lo, roll);
+      hi = Math.max(hi, roll);
+    }
+    const max = (PRES_WADDLE_MAX_DEG * Math.PI) / 180;
+    expect(hi).toBeGreaterThan(max / 2);
+    expect(lo).toBeLessThan(-max / 2);
+    expect(hi).toBeLessThanOrEqual(max + 1e-6);
+    expect(lo).toBeGreaterThanOrEqual(-max - 1e-6);
+    // The Z axis stays the model's forward: a roll never yaws it.
+    expect(r.m[8]!).toBeCloseTo(0, 6);
+  });
+
+  it("does not roll a standing model or a lane with no waddle", () => {
+    const standing = createAnimator([WADDLER]);
+    const r = rig();
+    for (let i = 0; i < 60; i += 1) {
+      standing.begin(FRAME);
+      draw(standing, r, 0, 4, 1, 1);
+      expect(r.m[1]!).toBe(0);
+    }
+    const none = createAnimator([{ ...WADDLER, waddle: 0 }]);
+    const w = rig();
+    walk(none, w, 0, 4, 3, 120);
+    expect(w.m[1]!).toBe(0);
   });
 });

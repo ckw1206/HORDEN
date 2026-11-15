@@ -18,7 +18,10 @@ export const FAST_SKITTER_RECIPE: ModelRecipe = {
     ...pair(d, "capsule", [0.14, 0.34, 0.14], [0.2, 0.17, 0], "demon_fast"),
     ...pair(d, "wedge", [0.5, 0.3, 0.1], [0.6, 0.56, -0.1], "demon_fast"),
     part(d, "cone", [0.1, 0.4, 0.1], [0, 0.3, -0.45], "demon_fast", [-60, 0, 0]),
+    ...pair(d, "wedge", [0.4, 0.36, 0.06], [0.5, 0.78, -0.2], "demon_fast", 35),
+    ...pair(d, "octahedron", [0.1, 0.12, 0.1], [0.3, 1.22, 0], "demon_glow"),
+    part(d, "cone", [0.08, 0.1, 0.08], [0, 0.7, 0.47], "demon_horn", [180, 0, 0]),
   ],
   outline: "unit",
-  anim: { bobHz: 2.4, squash: 1.6, cyclesPerM: 0.8, lean: 1.6 },
+  anim: { bobHz: 2.4, squash: 1.6, cyclesPerM: 0.8, lean: 1.6, waddle: 0.4 },
 };

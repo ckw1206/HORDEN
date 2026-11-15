@@ -23,7 +23,11 @@ export const RANGED_SPITTER_RECIPE: ModelRecipe = {
     ...pair(d, "cone", [0.16, 0.26, 0.16], [0.4, 0.94, 0], "demon_ranged"),
     ...eyes(d, [0.18, 0.12, 0.1], [0.3, 0.78, 0.4]),
     ...pair(d, "sphere", [0.3, 0.1, 0.36], [0.26, 0.05, 0.05], "demon_ranged"),
+    part(d, "sphere", [0.6, 0.34, 0.5], [0, 0.56, -0.48], "demon_glow"),
+    part(d, "cone", [0.14, 0.14, 0.14], [0, 0.78, -0.5], "demon_horn"),
+    part(d, "octahedron", [0.12, 0.1, 0.12], [0, 0.6, 1.08], "demon_glow"),
+    ...pair(d, "sphere", [0.2, 0.16, 0.2], [0.55, 0.34, 0.2], "demon_ranged"),
   ],
   outline: "unit",
-  anim: { bobHz: 1.2, squash: 0.8, cyclesPerM: 0.5, lean: 0.8 },
+  anim: { bobHz: 1.2, squash: 0.8, cyclesPerM: 0.5, lean: 0.8, waddle: 0.8 },
 };

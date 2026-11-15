@@ -20,6 +20,9 @@ export function gloomimpParts(d: Dims): ModelPart[] {
     ...pair(d, "sphere", [0.22, 0.2, 0.22], [0.62, 0.3, 0.15], "demon_imp"),
     ...pair(d, "sphere", [0.34, 0.1, 0.4], [0.3, 0.05, 0.1], "demon_imp"),
     part(d, "cone", [0.12, 0.35, 0.12], [0, 0.2, -0.55], "demon_imp", [-70, 0, 0]),
+    part(d, "cone", [0.08, 0.08, 0.08], [0.14, 0.55, 0.6], "demon_horn", [180, 0, 0]),
+    part(d, "cone", [0.08, 0.08, 0.08], [-0.14, 0.55, 0.6], "demon_horn", [180, 0, 0]),
+    part(d, "sphere", [0.6, 0.24, 0.3], [0, 0.26, 0.36], "demon_horn"),
   ];
 }
 
@@ -28,5 +31,5 @@ export const BASIC_CRAWLER_RECIPE: ModelRecipe = {
   id: "basic_crawler",
   parts: gloomimpParts(DEMON_DIMS.basic_crawler),
   outline: "unit",
-  anim: { bobHz: 1.6, squash: 1.1, cyclesPerM: 0.55, lean: 1.0 },
+  anim: { bobHz: 1.6, squash: 1.1, cyclesPerM: 0.55, lean: 1.0, waddle: 1.0 },
 };

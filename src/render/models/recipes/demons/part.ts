@@ -76,8 +76,45 @@ export function eyes(
   glow: PaletteToken = "demon_glow",
 ): ModelPart[] {
   const front: ModelVec3 = [offset[0], offset[1], offset[2] + 0.05];
+  return withSegments(
+    [
+      ...pair(d, "sphere", size, offset, glow),
+      ...pair(d, "sphere", [0.1, 0.07, 0.05], front, "ink"),
+    ],
+    EYE_SEGMENTS,
+  );
+}
+
+/** Radial segments of an eye and its pupil: small parts need fewer to read round. */
+const EYE_SEGMENTS = 8;
+
+/**
+ * Radial segments of a spike (a claw, a tine, a thorn): a four-sided cone, which reads as a
+ * point at any distance and keeps a boss inside the enemy lane's triangle bound (`13` §7.2).
+ */
+export const SPIKE_SEGMENTS = 4;
+
+/** `parts` with every curved primitive at `segments` radial segments. */
+export function withSegments(parts: readonly ModelPart[], segments: number): ModelPart[] {
+  return parts.map((p) => (p.segments === undefined ? p : { ...p, segments }));
+}
+
+/** A mirrored pair at `±x`, each turned by `rotationDeg` (the same turn on both sides). */
+export function twin(
+  d: Dims,
+  shape: ModelShape,
+  size: ModelVec3,
+  offset: ModelVec3,
+  color: PaletteToken,
+  rotationDeg: ModelVec3,
+): ModelPart[] {
   return [
-    ...pair(d, "sphere", size, offset, glow),
-    ...pair(d, "sphere", [0.1, 0.07, 0.05], front, "ink"),
+    part(d, shape, size, offset, color, rotationDeg),
+    part(d, shape, size, [-offset[0], offset[1], offset[2]], color, rotationDeg),
   ];
+}
+
+/** `parts` marked as detail: drawn on the full model, left out of the coarse one (`13` §7.5). */
+export function detail(parts: readonly ModelPart[]): ModelPart[] {
+  return parts.map((p) => ({ ...p, detail: true }));
 }

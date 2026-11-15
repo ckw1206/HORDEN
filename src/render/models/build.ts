@@ -182,15 +182,22 @@ interface BuildableModel {
 
 /**
  * Merge a recipe's parts into one geometry with a linear-light `color` attribute. `lod` 1
- * builds the coarse level: the same parts at half the radial segments (`13` §7.5). The
- * caller owns the result and disposes it.
+ * builds the coarse level: the parts that are not `detail`, at half the radial segments
+ * (`13` §7.5). The caller owns the result and disposes it.
  */
 export function buildModelGeometry(model: BuildableModel, lod: LodLevel = 0): BufferGeometry {
   if (model.parts.length === 0) {
     throw new Error(`render/models: recipe "${model.id}" has no parts (09 §11.11).`);
   }
   const parts: BufferGeometry[] = [];
-  for (let i = 0; i < model.parts.length; i += 1) parts.push(buildPart(model.parts[i]!, lod));
+  for (let i = 0; i < model.parts.length; i += 1) {
+    const part = model.parts[i]!;
+    if (lod === 1 && part.detail === true) continue;
+    parts.push(buildPart(part, lod));
+  }
+  if (parts.length === 0) {
+    throw new Error(`render/models: recipe "${model.id}" has only detail parts (09 §11.11).`);
+  }
   const merged = mergeGeometries(parts, false);
   for (let i = 0; i < parts.length; i += 1) parts[i]!.dispose();
   if (merged === null) {

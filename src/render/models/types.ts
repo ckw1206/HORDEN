@@ -98,6 +98,8 @@ export interface ModelPart {
   readonly color: PaletteToken;
   /** Radial segments; the class budget's default when absent. */
   readonly segments?: number;
+  /** A small accent the coarse level leaves out (`13` §7.5); absent is part of both levels. */
+  readonly detail?: boolean;
 }
 
 /** Which outline a kind draws (`09` §10.9): none, the unit width, or the thicker boss width. */
@@ -113,6 +115,8 @@ export interface ModelAnim {
   readonly cyclesPerM: number;
   /** Lean-into-heading multiplier. */
   readonly lean: number;
+  /** Side-to-side walk roll multiplier (`09` §10.10 waddle row). */
+  readonly waddle: number;
 }
 
 /** One model: the parts that merge into one geometry, drawn for one mesh-kind lane. */

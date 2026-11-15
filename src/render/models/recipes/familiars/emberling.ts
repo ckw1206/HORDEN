@@ -22,7 +22,11 @@ export const EMBERLING: ModelRecipe = {
     part("octahedron", [0.2, 0.2, 0.2], [0, 0.48, -0.9], "ember_flame"),
     ...mirrored("sphere", [0.24, 0.1, 0.24], [0.28, 0.05, 0.22], "ember_cream"),
     ...mirrored("sphere", [0.24, 0.1, 0.24], [0.28, 0.05, -0.22], "ember_cream"),
+    part("cone", [0.34, 0.14, 0.2], [0, 0.33, 0.4], "ember_cream", [180, 0, 0]),
+    ...mirrored("cone", [0.16, 0.13, 0.16], [0.38, 0.89, 0.08], "ember_cream"),
+    ...mirrored("cone", [0.16, 0.16, 0.16], [0.56, 0.55, 0.1], "ember_flame", [0, 0, -70]),
+    part("octahedron", [0.12, 0.22, 0.12], [0, 0.6, -0.92], "ember_flame"),
   ],
   outline: "unit",
-  anim: { bobHz: 1.4, squash: 1.0, cyclesPerM: 0.5, lean: 1.0 },
+  anim: { bobHz: 1.4, squash: 1.0, cyclesPerM: 0.5, lean: 1.0, waddle: 0.6 },
 };

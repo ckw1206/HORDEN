@@ -22,7 +22,10 @@ export const THORNBACK: ModelRecipe = {
     ...mirrored("sphere", [0.22, 0.16, 0.18], [0.4, 0.8, 0.3], "thorn_body"),
     ...mirrored("sphere", [0.26, 0.1, 0.26], [0.3, 0.05, 0.22], "thorn_belly"),
     ...mirrored("sphere", [0.26, 0.1, 0.26], [0.3, 0.05, -0.22], "thorn_belly"),
+    part("torus", [1.12, 0.5, 0.05], [0, 0.2, -0.05], "thorn_belly", [90, 0, 0]),
+    part("cone", [0.2, 0.22, 0.2], [0, 0.14, -0.62], "thorn_body", [-70, 0, 0]),
+    part("cone", [0.12, 0.1, 0.12], [0, 0.24, -0.62], "leaf_light"),
   ],
   outline: "unit",
-  anim: { bobHz: 0.9, squash: 0.7, cyclesPerM: 0.4, lean: 0.6 },
+  anim: { bobHz: 0.9, squash: 0.7, cyclesPerM: 0.4, lean: 0.6, waddle: 1.2 },
 };

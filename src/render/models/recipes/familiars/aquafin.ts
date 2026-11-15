@@ -21,7 +21,10 @@ export const AQUAFIN: ModelRecipe = {
     ...mirrored("sphere", [0.06, 0.04, 0.04], [0.24, 0.68, 0.53], "aqua_pale"),
     part("wedge", [0.25, 0.28, 0.7], [0, 0.28, -0.7], "aqua_fin"),
     ...mirrored("sphere", [0.3, 0.08, 0.22], [0.5, 0.04, 0.1], "aqua_fin"),
+    ...mirrored("sphere", [0.16, 0.04, 0.06], [0.42, 0.57, 0.42], "aqua_fin"),
+    part("cylinder", [0.04, 0.14, 0.04], [0, 0.92, 0.25], "aqua_fin", [30, 0, 0]),
+    part("octahedron", [0.14, 0.1, 0.14], [0, 0.99, 0.33], "aqua_pale"),
   ],
   outline: "unit",
-  anim: { bobHz: 1.0, squash: 1.3, cyclesPerM: 0.45, lean: 0.8 },
+  anim: { bobHz: 1.0, squash: 1.3, cyclesPerM: 0.45, lean: 0.8, waddle: 1.0 },
 };

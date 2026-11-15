@@ -7,7 +7,7 @@
 import { MESH_KIND } from "@/core/contracts";
 import type { ModelRecipe } from "../../types";
 import { DEMON_DIMS } from "./dims";
-import { eyes, pair, part } from "./part";
+import { eyes, ofH, pair, part } from "./part";
 
 const d = DEMON_DIMS.elite_stormshell;
 
@@ -25,7 +25,10 @@ export const ELITE_STORMSHELL_RECIPE: ModelRecipe = {
     ...pair(d, "octahedron", [0.12, 0.2, 0.12], [0.2, 1.08, 0.3], "lightning"),
     ...eyes(d, [0.16, 0.1, 0.1], [0.22, 0.86, 0.66], "lightning"),
     ...pair(d, "sphere", [0.34, 0.1, 0.4], [0.3, 0.05, 0.05], "demon_tank"),
+    part(d, "torus", [1.32, 1.32, ofH(d, 0.06)], [0, 0.22, 0], "elite_gold", [90, 0, 0]),
+    part(d, "cone", [0.18, 0.36, 0.18], [0, 0.24, -0.62], "stone", [-70, 0, 0]),
+    part(d, "octahedron", [0.12, 0.18, 0.12], [0, 0.3, -0.86], "lightning"),
   ],
   outline: "unit",
-  anim: { bobHz: 0.9, squash: 0.6, cyclesPerM: 0.4, lean: 0.5 },
+  anim: { bobHz: 0.9, squash: 0.6, cyclesPerM: 0.4, lean: 0.5, waddle: 1.3 },
 };

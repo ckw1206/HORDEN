@@ -15,8 +15,10 @@
 import {
   PRES_BOB_AMP_FRAC,
   PRES_HIT_FLASH_S,
+  PRES_HIT_PUNCH_FRAC,
   PRES_LEAN_MAX_DEG,
   PRES_SPAWN_POP_S,
+  PRES_WADDLE_MAX_DEG,
   PRES_WALK_SQUASH_FRAC,
 } from "./presentation";
 
@@ -65,6 +67,8 @@ export interface AnimProfile {
   readonly cyclesPerM: number;
   /** Lean-into-heading multiplier. */
   readonly lean: number;
+  /** Side-to-side walk roll multiplier; absent is none. */
+  readonly waddle?: number;
   /** Model height, metres: the bob's amplitude scales with it. */
   readonly heightM: number;
   /** Lift of the model above the entity's ground position, metres. */
@@ -122,6 +126,7 @@ export function createAnimator(profiles: readonly AnimProfile[]): Animator {
   const squash = new Float32Array(lanes);
   const cyclesPerM = new Float32Array(lanes);
   const lean = new Float32Array(lanes);
+  const waddle = new Float32Array(lanes);
   const heightM = new Float32Array(lanes);
   const liftM = new Float32Array(lanes);
   for (let i = 0; i < lanes; i += 1) {
@@ -130,6 +135,7 @@ export function createAnimator(profiles: readonly AnimProfile[]): Animator {
     squash[i] = p.squash;
     cyclesPerM[i] = p.cyclesPerM;
     lean[i] = p.lean;
+    waddle[i] = p.waddle ?? 0;
     heightM[i] = p.heightM;
     liftM[i] = p.liftM;
   }
@@ -151,6 +157,7 @@ export function createAnimator(profiles: readonly AnimProfile[]): Animator {
   const CLOCK = 0;
   const DT = 1;
   const leanMaxRad = PRES_LEAN_MAX_DEG * DEG_TO_RAD;
+  const waddleMaxRad = PRES_WADDLE_MAX_DEG * DEG_TO_RAD;
 
   /** Claim `slot` for `handle`, resetting it when a different entity held it. */
   function claim(slot: number, handle: number, x: number, z: number): void {
@@ -212,7 +219,6 @@ export function createAnimator(profiles: readonly AnimProfile[]): Animator {
       lastX[slot] = x;
       lastZ[slot] = z;
 
-      const clock = time[CLOCK]!;
       const dt = time[DT]!;
       if (dt > 0) {
         const blend = Math.min(1, dt * SPEED_SMOOTH_PER_S);
@@ -221,10 +227,16 @@ export function createAnimator(profiles: readonly AnimProfile[]): Animator {
       const walkFade = Math.min(1, speed[slot]! / WALK_FADE_SPEED_MPS);
       walkPhase[slot] = (walkPhase[slot]! + TWO_PI * cyclesPerM[lane]! * step) % TWO_PI;
 
+      // A hit squashes the model for the flash window and lets it spring back (`09` §10.10).
+      const clock = time[CLOCK]!;
+      const flashLeft = flashUntil[slot]! - clock;
+      const punch =
+        flashLeft > 0 ? PRES_HIT_PUNCH_FRAC * Math.min(1, flashLeft / PRES_HIT_FLASH_S) : 0;
+
       const k = PRES_WALK_SQUASH_FRAC * squash[lane]! * walkFade;
       const s = Math.sin(walkPhase[slot]!);
-      const scaleY = 1 + k * s;
-      const scaleXZ = 1 - (k * s) / 2;
+      const scaleY = (1 + k * s) * (1 - punch);
+      const scaleXZ = (1 - (k * s) / 2) * (1 + punch / 2);
 
       const hz = bobHz[lane]!;
       const bob =
@@ -240,23 +252,31 @@ export function createAnimator(profiles: readonly AnimProfile[]): Animator {
       const pop = Math.max(0.001, 1 - popLeft * popLeft);
 
       const tilt = leanMaxRad * lean[lane]! * walkFade;
+      // The waddle rolls left then right once per walk cycle, a quarter cycle off the squash.
+      const roll = waddleMaxRad * waddle[lane]! * walkFade * Math.cos(walkPhase[slot]!);
       const sx = scaleXZ * pop;
       const sy = scaleY * pop;
       const sz = scaleXZ * pop;
 
-      // M = T · Ry(rotY) · Rx(tilt) · S. A positive tilt about local X leans +Z (forward) down.
+      // M = T · Ry(rotY) · Rx(tilt) · Rz(roll) · S. A positive tilt about local X leans +Z
+      // (forward) down; the roll turns about the model's own forward axis.
       const cy = Math.cos(rotY);
       const sinY = Math.sin(rotY);
       const ct = Math.cos(tilt);
       const st = Math.sin(tilt);
+      const cr = Math.cos(roll);
+      const sr = Math.sin(roll);
+      // Columns of Ry · Rx: a0 = (cy, 0, −sinY), a1 = (st·sinY, ct, st·cy).
+      const a1x = st * sinY;
+      const a1z = st * cy;
       const o = matrixOffset;
-      matrices[o] = cy * sx;
-      matrices[o + 1] = 0;
-      matrices[o + 2] = -sinY * sx;
+      matrices[o] = (cr * cy + sr * a1x) * sx;
+      matrices[o + 1] = sr * ct * sx;
+      matrices[o + 2] = (-cr * sinY + sr * a1z) * sx;
       matrices[o + 3] = 0;
-      matrices[o + 4] = st * sinY * sy;
-      matrices[o + 5] = ct * sy;
-      matrices[o + 6] = st * cy * sy;
+      matrices[o + 4] = (-sr * cy + cr * a1x) * sy;
+      matrices[o + 5] = cr * ct * sy;
+      matrices[o + 6] = (sr * sinY + cr * a1z) * sy;
       matrices[o + 7] = 0;
       matrices[o + 8] = ct * sinY * sz;
       matrices[o + 9] = -st * sz;
@@ -267,9 +287,8 @@ export function createAnimator(profiles: readonly AnimProfile[]): Animator {
       matrices[o + 14] = z;
       matrices[o + 15] = 1;
 
-      const remaining = flashUntil[slot]! - clock;
-      if (remaining > 0) {
-        const gain = 1 + flashGain[slot]! * Math.min(1, remaining / PRES_HIT_FLASH_S);
+      if (flashLeft > 0) {
+        const gain = 1 + flashGain[slot]! * Math.min(1, flashLeft / PRES_HIT_FLASH_S);
         colors[colorOffset] = colors[colorOffset]! * gain;
         colors[colorOffset + 1] = colors[colorOffset + 1]! * gain;
         colors[colorOffset + 2] = colors[colorOffset + 2]! * gain;

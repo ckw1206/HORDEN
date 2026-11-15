@@ -38,3 +38,9 @@ export const PRES_HIT_FLASH_S = 0.08;
 
 /** `PRES_SPAWN_POP_S`: how long a new model takes to grow from nothing, seconds. */
 export const PRES_SPAWN_POP_S = 0.2;
+
+/** `PRES_HIT_PUNCH_FRAC`: how far a hit squashes a model at the start of its flash. */
+export const PRES_HIT_PUNCH_FRAC = 0.15;
+
+/** `PRES_WADDLE_MAX_DEG`: the most a walking model rolls side to side, degrees. */
+export const PRES_WADDLE_MAX_DEG = 6;

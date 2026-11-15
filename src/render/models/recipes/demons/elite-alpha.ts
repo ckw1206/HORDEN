@@ -21,7 +21,9 @@ export const ELITE_ALPHA_RECIPE: ModelRecipe = {
     part(d, "cone", [0.12, 0.24, 0.12], [0, 1.06, 0.3], "elite_gold"),
     ...pair(d, "cone", [0.12, 0.24, 0.12], [0.3, 1.05, 0], "elite_gold"),
     ...pair(d, "sphere", [0.42, 0.3, 0.42], [0.55, 0.52, 0], "elite_gold"),
+    part(d, "wedge", [0.9, 0.5, 0.08], [0, 0.42, -0.5], "demon_tank"),
+    part(d, "octahedron", [0.12, 0.12, 0.12], [0, 0.98, 0.42], "demon_glow"),
   ],
   outline: "unit",
-  anim: { bobHz: 1.2, squash: 0.8, cyclesPerM: 0.45, lean: 0.7 },
+  anim: { bobHz: 1.2, squash: 0.8, cyclesPerM: 0.45, lean: 0.7, waddle: 1.1 },
 };

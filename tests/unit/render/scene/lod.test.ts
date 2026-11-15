@@ -40,26 +40,26 @@ describe("lane counts come from the registry, not from rebuilt geometry â€” 13 Â
   it("keeps the exact per-lane table and the exact tier worst cases", () => {
     expect(laneTriangles().map((lane) => [lane.near, lane.far])).toEqual([
       [104, 104],
-      [1856, 244],
-      [2464, 332],
-      [2272, 388],
-      [3040, 332],
+      [1824, 232],
+      [2464, 336],
+      [2368, 340],
+      [3296, 400],
       [28, 28],
       [72, 72],
-      [1424, 220],
-      [1672, 256],
-      [1632, 228],
-      [1520, 200],
-      [1632, 228],
-      [1552, 248],
-      [2472, 416],
-      [2384, 280],
-      [3120, 348],
+      [1264, 212],
+      [1592, 264],
+      [1904, 256],
+      [1392, 184],
+      [1728, 248],
+      [1536, 240],
+      [2424, 368],
+      [2976, 360],
+      [3504, 408],
       [96, 96],
     ]);
-    expect(worstCaseTriangles(lodPlan("high").nearCap)).toBe(1005296);
-    expect(worstCaseTriangles(lodPlan("medium").nearCap)).toBe(799696);
-    expect(worstCaseTriangles(lodPlan("low").nearCap)).toBe(398776);
+    expect(worstCaseTriangles(lodPlan("high").nearCap)).toBe(1003120);
+    expect(worstCaseTriangles(lodPlan("medium").nearCap)).toBe(799808);
+    expect(worstCaseTriangles(lodPlan("low").nearCap)).toBe(399472);
   });
 
   it("counts an outlined hull as a second copy of the body, and nothing where there is no hull", () => {

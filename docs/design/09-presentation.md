@@ -604,6 +604,8 @@ Animation is a function of the snapshot, the events and the **render clock** (th
 | Walk squash and stretch | The speed comes from the displacement between the previous and current snapshot positions. The walk phase advances by `2π × cyclesPerM × distance`, so feet do not skate. Scale `Y × (1 + k·s)` and `XZ × (1 − k·s/2)` with `s = sin(phase)` and `k = PRES_WALK_SQUASH_FRAC × recipe.squash`, faded in with speed. |
 | Lean | The model leans toward its heading by up to `PRES_LEAN_MAX_DEG × recipe.lean`, proportional to speed. |
 | Hit flash | `DamageDealt` on a handle sets its instance colour to flash white for `PRES_HIT_FLASH_S` (`09` §7.3 owns the trigger). |
+| Hit punch | Over the same flash window the model squashes: scale `Y × (1 − p)` and `XZ × (1 + p/2)` with `p = PRES_HIT_PUNCH_FRAC × (time left / PRES_HIT_FLASH_S)`, so it springs back as the flash fades. |
+| Waddle | The model rolls about its own forward axis by `PRES_WADDLE_MAX_DEG × recipe.waddle × cos(phase)`, faded in with speed like the squash: one roll left and right per walk cycle, a quarter cycle off the squash. A standing model does not roll. |
 | Spawn pop | A newly seen handle scales from 0 to 1 over `PRES_SPAWN_POP_S`, eased out: most of the growth lands in the first third of the window and the last of it settles. |
 
 Per-instance state (phase, flash-until, pop-start) lives in typed arrays preallocated at each kind's instance capacity, so the animation driver allocates nothing per frame (§4.4).
@@ -620,6 +622,8 @@ Per-instance state (phase, flash-until, pop-start) lives in typed arrays preallo
 | `PRES_WALK_SQUASH_FRAC` | 0.10 |
 | `PRES_LEAN_MAX_DEG` | 10 |
 | `PRES_HIT_FLASH_S` | 0.08 |
+| `PRES_HIT_PUNCH_FRAC` | 0.15 |
+| `PRES_WADDLE_MAX_DEG` | 6 |
 | `PRES_SPAWN_POP_S` | 0.2 |
 | `PRES_EVENT_BANNER_S` | 3.0 (how long the round-event banner stays; presentation, `08` owns the widget) |
 | `PRES_MAX_DPR` | 1.5 (interim cap on the device pixel ratio the drawing buffer renders at, until the `13` §9.2 tier ladder ships — `13` §1.3 routes a high-DPR panel to that ladder and `13` §12.1 records it as not built; replace this row when the ladder lands) |
@@ -919,7 +923,7 @@ interface ModelRecipe {
   id: string;                      // the roster objectId (16 §4)
   parts: ModelPart[];              // merged into one geometry
   outline: "none" | "unit" | "boss";
-  anim: { bobHz: number; squash: number; cyclesPerM: number; lean: number }; // §10.10 multipliers
+  anim: { bobHz: number; squash: number; cyclesPerM: number; lean: number; waddle: number }; // §10.10 multipliers
 }
 interface ModelPart {
   shape: "sphere" | "box" | "cylinder" | "cone" | "capsule" | "torus" | "octahedron" | "icosahedron" | "wedge";
@@ -928,6 +932,7 @@ interface ModelPart {
   rotationDeg?: [number, number, number];
   color: PaletteToken;             // §10.8; written to the vertex colour attribute
   segments?: number;               // radial segments; default from the class budget
+  detail?: boolean;                // a small accent the coarse level leaves out (13 §7.5)
 }
 ```
 
@@ -940,6 +945,8 @@ interface ModelPart {
 4. **Budget.** Triangles per kind are within `09` §11.3's class row, counted from the built geometry in a headless test (the builder uses no WebGL).
 5. **Fallback.** A lane with no recipe draws as kind 0 (`09` §11.9), never as another archetype.
 6. **Swap.** A GLB that conforms to §11.3 replaces a recipe through the same lane with no code change (`16` §6).
+7. **Coarse level.** The coarse level (`13` §7.5) is the parts not marked `detail`, at half the radial segments. Fangs, claws, gems and similar accents are `detail`: they read up close and vanish at the coarse level's distance anyway.
+8. **Enemy-lane bound.** The LOD plan bounds every enemy-pool row by the heaviest enemy-class lane, bosses and elites included (`render/scene/lod`). A boss or elite recipe therefore stays within the triangle count of the heaviest basic-or-elite lane rather than its own `09` §11.3 row, until that plan bounds the boss lanes by the boss cap; the pinned per-lane table in `tests/unit/render/scene/lod.test.ts` is the check.
 
 **Draw cost.** Two draws per outlined kind and one per un-outlined kind. With the roster of `16` §12 the models cost well under the Medium budget of `13` §7.1, before the sky, the ground, the tufts, the props, the portal and the zones; the P1.5 gate reads `renderer.info.render.calls` and asserts the measured value against `13` §7.1.
 

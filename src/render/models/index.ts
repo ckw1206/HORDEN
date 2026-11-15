@@ -16,6 +16,7 @@ export {
   PRES_BOB_AMP_FRAC,
   PRES_GRASS_TUFT_MAX,
   PRES_HIT_FLASH_S,
+  PRES_HIT_PUNCH_FRAC,
   PRES_LEAN_MAX_DEG,
   PRES_OUTLINE_WIDTH_BOSS_M,
   PRES_OUTLINE_WIDTH_M,
@@ -23,6 +24,7 @@ export {
   PRES_SPAWN_POP_S,
   PRES_TOON_BANDS,
   PRES_TOON_RAMP,
+  PRES_WADDLE_MAX_DEG,
   PRES_WALK_SQUASH_FRAC,
 } from "./presentation";
 export type { LodLevel } from "./build";

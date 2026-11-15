@@ -41,5 +41,5 @@ export function scaledPart(
 
 /** The animation multipliers of a model that does not walk (`09` §10.10): only the bob remains. */
 export function bobOnly(bobHz: number): UnlanedRecipe["anim"] {
-  return { bobHz, squash: 0, cyclesPerM: 0, lean: 0 };
+  return { bobHz, squash: 0, cyclesPerM: 0, lean: 0, waddle: 0 };
 }

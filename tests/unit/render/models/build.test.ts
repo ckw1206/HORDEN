@@ -207,6 +207,19 @@ describe("buildModelGeometry — 09 §11.11", () => {
   it("refuses a recipe with no parts, naming it", () => {
     expect(() => buildModelGeometry({ id: "empty", parts: [] })).toThrow(/"empty"/);
   });
+
+  it("leaves detail parts out of the coarse level only (13 §7.5)", () => {
+    const body = part({ shape: "box" });
+    const accent = { ...part({ shape: "octahedron" }), detail: true };
+    const model = { id: "accented", parts: [body, accent] };
+    const plain = { id: "plain", parts: [body, { ...accent, detail: false }] };
+    expect(triangleCount(buildModelGeometry(model))).toBe(12 + 8);
+    expect(triangleCount(buildModelGeometry(model, 1))).toBe(12);
+    expect(triangleCount(buildModelGeometry(plain, 1))).toBe(12 + 8);
+    expect(() => buildModelGeometry({ id: "all-detail", parts: [accent] }, 1)).toThrow(
+      /"all-detail"/,
+    );
+  });
 });
 
 describe("buildOutlineGeometry — 09 §10.9", () => {
