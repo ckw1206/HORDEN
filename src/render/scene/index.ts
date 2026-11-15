@@ -62,6 +62,7 @@ export type { SkyDome } from "./sky";
 export { buildGroundGeometry, createGround, groundColorAt, patchNoise } from "./ground";
 export { fixedTotal, fixedTriangles, laneTriangles, lodPlan, worstCaseTriangles } from "./lod";
 export type { FixedTriangles, LaneTriangles, LodPlan } from "./lod";
+export { LANE_MATERIAL, PROP_MATERIAL, REGION_TERRAIN, WORLD_MATERIAL } from "./material-binding";
 export { createProps, placeProps } from "./props";
 export type { PropField } from "./props";
 export {

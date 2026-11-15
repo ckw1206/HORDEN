@@ -7,7 +7,7 @@
  *
  * Rules protected: `13` §7.1 / §7.2 (draw-call and triangle budgets), `09` §11.11 rule 1
  * (one body mesh and one outline mesh per lane), `09` §4.4 (nothing allocated per frame),
- * `09` §10.9 (the world), `R-4.6` (boss framing is off under reduced motion), the dispose
+ * `09` §10.9 (the world), `09` §10.13 (shared registry materials), `R-4.6` (boss framing is off under reduced motion), the dispose
  * contract of `run-renderer.ts`.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -33,7 +33,10 @@ import {
   MATRIX_FLOATS,
   POOL_ORB_CAPACITY,
   PROJECTILE_INSTANCE_CAPACITY,
+  LANE_MATERIAL,
+  REGION_TERRAIN,
   VISUALS,
+  WORLD_MATERIAL,
   createRunRenderer,
   lodPlan,
   worstCaseTriangles,
@@ -437,6 +440,68 @@ describe("createRunRenderer — frame path (09 §4.4, §10.10)", () => {
   });
 });
 
+describe("createRunRenderer — registry materials (09 §10.13)", () => {
+  it("draws every lane of a class with that class's one shared material, never a clone", () => {
+    const renderer = mount();
+    renderer.draw(
+      makeSnapshot(rows(2, NON_PLAYER_LANES), { tick: 1, alpha: 0, player: { index: 3000 } }),
+      1 / 60,
+      null,
+    );
+    // The actors root holds the lane meshes; the hulls draw back faces in ink.
+    const actors = seen.scene!.children[1]!;
+    const bodies: InstancedMesh[] = [];
+    actors.traverse((object) => {
+      const mesh = object as InstancedMesh;
+      if (mesh.isInstancedMesh === true && (mesh.material as Material).side !== BackSide) {
+        bodies.push(mesh);
+      }
+    });
+    // One body per lane plus one coarse body per LOD lane, every one on a registry material.
+    const lodLanes = VISUALS.filter((v) => v.hasLod).length;
+    expect(bodies).toHaveLength(VISUALS.length + lodLanes);
+    const byName = new Map<string, Material>();
+    for (const mesh of bodies) {
+      const material = mesh.material as Material;
+      const first = byName.get(material.name) ?? material;
+      byName.set(material.name, first);
+      expect(material).toBe(first);
+    }
+    const classes = new Set(VISUALS.map((v) => v.cls));
+    expect([...byName.keys()].sort()).toEqual([...classes].map((c) => LANE_MATERIAL[c]).sort());
+    renderer.dispose();
+  });
+
+  it("draws the floor with the region's terrain and the boxes with the world material", () => {
+    const renderer = mount();
+    const terrain = (): Mesh[] => {
+      const out: Mesh[] = [];
+      seen.scene!.traverse((object) => {
+        const mesh = object as Mesh;
+        if (mesh.isMesh === true && (mesh.material as Material).name.startsWith("terrain.")) {
+          out.push(mesh);
+        }
+      });
+      return out;
+    };
+    renderer.draw(makeSnapshot([], { tick: 1, alpha: 0, player: { index: 3000 } }), 1 / 60, null);
+    expect(terrain().map((m) => (m.material as Material).name)).toEqual([
+      REGION_TERRAIN.region_verdant_outer,
+    ]);
+    const boxes = drawn(seen.scene!).filter(
+      (m) => (m.material as Material).name === WORLD_MATERIAL,
+    );
+    expect(boxes.length).toBeGreaterThan(0);
+    const deep = makeSnapshot([], { tick: 2, alpha: 0, player: { index: 3000 } });
+    (deep as RenderSnapshot & { regionIndex: number }).regionIndex = 2;
+    renderer.draw(deep, 1 / 60, null);
+    expect(terrain().map((m) => (m.material as Material).name)).toEqual([
+      REGION_TERRAIN.region_verdant_deep,
+    ]);
+    renderer.dispose();
+  });
+});
+
 describe("createRunRenderer — dispose frees every geometry, material and texture", () => {
   it("disposes everything the scene holds, props and sky included", () => {
     const disposed = new Set<object>();
@@ -467,6 +532,8 @@ describe("createRunRenderer — dispose frees every geometry, material and textu
           held.add(material);
           const toon = material as MeshToonMaterial;
           if (toon.gradientMap) held.add(toon.gradientMap);
+          const detail = (material.userData as { detailMap?: Texture | null }).detailMap;
+          if (detail) held.add(detail);
         }
       });
       expect(held.size).toBeGreaterThan(20);

@@ -625,6 +625,7 @@ Per-instance state (phase, flash-until, pop-start) lives in typed arrays preallo
 | `PRES_MAX_DPR` | 1.5 (interim cap on the device pixel ratio the drawing buffer renders at, until the `13` §9.2 tier ladder ships — `13` §1.3 routes a high-DPR panel to that ladder and `13` §12.1 records it as not built; replace this row when the ladder lands) |
 | `PRES_LOOKAHEAD_M` | 0 (default off, §5.2: the reach, metres, of a lead offset eased along the player's movement into the camera pivot's target; the easing reuses the follow spring's time constant (`R-4.1`), so no new smoothing tunable. A nonzero value moves the pivot off the `R-4.1` law point, so adopting one is a rulebook change this document does not own) |
 | `PRES_DRAW_DT_MAX_S` | 0.25 (§5.2: the ceiling, seconds, on the frame delta the presentation may see — the field `CAMERA_CONFIG.maxDrawDtS`. A stall longer than it must not move the follow springs or the framing blend a whole step; the sim's own frame-delta clamp and discard policy stay owned by `services/clock` under `R-14.2` and are not reused here) |
+| `PRES_DETAIL_TEX_PX` | 64 (§10.13: the edge, texels, of every procedural detail texture; one luminance byte per texel) |
 
 These are presentation tunables with no rulebook ID, in the register of `PRES_MESH_VARIANTS_MAX`.
 
@@ -637,7 +638,20 @@ These are presentation tunables with no rulebook ID, in the register of `PRES_ME
 
 ### 10.12 What the style does not include
 
-No texture authoring, no normal or specular maps, no skeletal animation, no per-instance unique geometry, no post-processing beyond §10.9. The look is the P1.5 deliverable, not final art: the models keep `status: placeholder` in `16` and a GLB replaces any of them by the swap contract (`16` §6) with no code change.
+No authored texture files, no normal or specular maps, no skeletal animation, no per-instance unique geometry, no post-processing beyond §10.9. The look is the P1.5 deliverable, not final art: the models keep `status: placeholder` in `16` and a GLB replaces any of them by the swap contract (`16` §6) with no code change. The procedural detail textures of §10.13 are generated in code, carry no colour of their own and keep the cel look.
+
+### 10.13 Material library and detail textures
+
+Surface detail comes from a small set of shared materials, each a §10.9 body material (ramp, rim, vertex colours) plus a procedural **detail texture**, chosen by id from one registry (`src/render/materials`).
+
+- **Detail textures.** One per pattern (`grain`, `blades`, `mottle`, `cells`, `speckle`), each `PRES_DETAIL_TEX_PX` square, one luminance byte per texel, repeat-wrapped, linear-filtered with mipmaps, in no colour space. Texels are a pure function of the pattern (a lattice hash, never a random draw), every pattern is periodic over the texture so it tiles without a seam, and the texels are normalised to a mean of one half.
+- **Projection.** The geometry has no UVs (§11.11), so the shader projects the texture from the object-space position on the three axes and blends the three samples by the object-space normal. An instanced model carries its pattern as it moves; the floor and the box set, whose object space is the world, keep theirs fixed.
+- **Shading.** The texel `t` multiplies the diffuse colour by `1 + strength × (2t − 1)`, after the vertex and instance colours, so the tint lane and the hit flash still apply and the average colour is the §10.8 token. A row's `glow` adds `glow × diffuse` to the emission, so a glowing pickup or projectile keeps its own hue (`warning` stays `warning`, §10.3). No normal, specular or colour map is added; the ramp still sets the light bands.
+- **Registry.** `render/materials/registry.ts` owns the `MaterialId` union and one row per id: `pattern` (or none), `tileM` (metres per tile), `strength`, `glow`. Its values are presentation tunables in the register of §10.10's table. Adding a material is one row.
+- **Binding.** `render/scene/material-binding.ts` is the one place the run renderer picks ids: one material per lane class (`creature.player`, `creature.enemy`, `pickup.orb`, `vfx.projectile`), one terrain per region (`terrain.meadow`, `terrain.grove`, `terrain.sanctum`, rebound on a region change), `world.obstacle` for the box set and the portal, `world.prop` for the props.
+- **Budgets.** Every mesh that binds an id shares that id's one material and every row naming a pattern shares that pattern's one texture: a horde lane never clones a material, and draw calls are unchanged (§11.11). The detail textures total well under 0.1 MB with their mip chains, against `13` §7.6's ceilings; a headless test measures it.
+- **Lifetime.** The library builds every material and texture once at scene creation and disposes all of them at teardown; the ramp belongs to the caller.
+- **Not covered.** The sky stays untextured (§10.7). The decals, telegraphs and hazard patches of `render/world` keep their own `MeshBasicMaterial`s. There is no particle system yet, so no particle sprite texture is defined.
 
 ---
 

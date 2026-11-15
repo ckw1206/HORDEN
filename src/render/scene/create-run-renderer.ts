@@ -6,7 +6,7 @@
  * It mounts one canvas that fills its host, keeps the drawing buffer and the camera aspect in
  * step with the host's size and the device pixel ratio, and draws a `RenderSnapshot` per frame:
  * the snapshot bridge writes instance data into fixed-capacity pools, and per registry lane one
- * body `InstancedMesh` (toon material, vertex colours) and, for an outlined model, one hull
+ * body `InstancedMesh` (its class's shared registry material, `09` §10.13) and, for an outlined model, one hull
  * `InstancedMesh` read those pools (`09` §10.9, §11.11). A lane over the LOD threshold also owns
  * a coarse body `InstancedMesh` (no hull) over its far pool, which rows beyond the LOD distance
  * fill (`13` §7.5). The world is a gradient sky dome, a
@@ -37,6 +37,7 @@ import {
 } from "three";
 import type { RenderSnapshot } from "@/core/contracts";
 import type { InputFrame } from "@/core/input";
+import { createMaterialLibrary } from "@/render/materials";
 import {
   buildModelGeometry,
   buildOutlineGeometry,
@@ -55,6 +56,7 @@ import { lodPlan } from "./lod";
 import { isSoftwareRendered } from "./gpu-probe";
 import { patchNoise } from "./ground";
 import { COLOR_FLOATS, MATRIX_FLOATS } from "./instance-pool";
+import { LANE_MATERIAL, PROP_MATERIAL, REGION_TERRAIN, WORLD_MATERIAL } from "./material-binding";
 import { createProps } from "./props";
 import {
   CAMERA_CONFIG,
@@ -159,11 +161,11 @@ function assemble(
   scene.add(worldRoot, actorsRoot);
 
   const gradientMap = createGradientMap();
-  const bodyMaterial = createToonMaterial(gradientMap);
+  const library = createMaterialLibrary(() => createToonMaterial(gradientMap));
   const outlineMaterial = createOutlineMaterial();
   const sky = createSky();
   const world = createWorld({
-    body: bodyMaterial,
+    body: library.get(WORLD_MATERIAL),
     outline: outlineMaterial,
     floor: {
       patchNoise,
@@ -172,7 +174,12 @@ function assemble(
       edgeBandM: GROUND_CONFIG.edgeBandM,
     },
   });
-  const props = createProps(bodyMaterial, outlineMaterial);
+  // The floor mesh outlives region changes; its material follows the region.
+  const bindTerrain = (): void => {
+    world.floor.material = library.get(REGION_TERRAIN[world.region.id]);
+  };
+  bindTerrain();
+  const props = createProps(library.get(PROP_MATERIAL), outlineMaterial);
   const hemisphere = new HemisphereLight(
     tokenColor("sky_horizon"),
     tokenColor("grass_dark"),
@@ -192,13 +199,14 @@ function assemble(
   const animator = createAnimator(ANIM_PROFILES);
   const bridge = createSnapshotBridge(MAX_SNAPSHOT_ROWS, animator, lodPlan("high"));
   const geometries: BufferGeometry[] = [sky.geometry];
-  const materials: Material[] = [bodyMaterial, outlineMaterial, sky.material];
+  const materials: Material[] = [outlineMaterial, sky.material];
   const meshes: InstancedMesh[] = [];
   const outlines: (InstancedMesh | null)[] = [];
   const farMeshes: (InstancedMesh | null)[] = [];
   for (let i = 0; i < VISUALS.length; i += 1) {
     const visual = VISUALS[i]!;
     const pool = bridge.pools[i]!;
+    const bodyMaterial = library.get(LANE_MATERIAL[visual.cls]);
     const geometry = buildModelGeometry(visual.recipe);
     geometries.push(geometry);
     const mesh = new InstancedMesh(geometry, bodyMaterial, pool.capacity);
@@ -363,6 +371,7 @@ function assemble(
       bridge.update(snapshot);
       const frame: WorldFrame = snapshot;
       if (world.update(frame)) {
+        bindTerrain();
         rig.setColliders(world.boxes, world.entries.length, world.region.floorY);
       }
       const intro = frame.bossIntro;
@@ -423,6 +432,7 @@ function assemble(
       for (let i = 0; i < props.geometries.length; i += 1) props.geometries[i]!.dispose();
       for (let i = 0; i < materials.length; i += 1) materials[i]!.dispose();
       world.dispose();
+      library.dispose();
       gradientMap.dispose();
       canvas.remove();
       renderer.dispose();
