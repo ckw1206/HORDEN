@@ -1,6 +1,8 @@
 /**
  * `bulwark_tide` — the Aquafin ultimate (`04` §3.2, `R-5.15`). Water · aura ·
- * `manual`. Grants a shield and a slow aura around the player for its duration.
+ * `manual`. A slow aura around the player for its duration. `04` §3.2 also
+ * names a shield, which is not built: no rule or design value gives its amount
+ * or duration (`DECISIONS.md` D-150 (2), D-454).
  */
 
 import type { AbilityDef } from "./types";

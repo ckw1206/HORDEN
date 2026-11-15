@@ -1162,3 +1162,26 @@
 - **Platforms do not wall enemies off.** Enemies collide with the region's obstacles only (`enemySolidsFor`); platforms and ramps are walkable surfaces they cross, so a player on a raised platform stays reachable (`07` §4.4's no-cheese rule, which a full solid set broke: chasers stopped 5–7 m short of a player on any platform). Ramp traversal with pathfinding would honour `07` §4.4's "by walking up ramps" literally; this is the smaller, reversible option and is the owner's call to confirm. A stuck-release also rejects a placement whose capsule would overlap a blocker and draws again next tick (`06` §4.5, `R-18.3`).
 - **Also fixed:** `guardian_rootbeast`'s phase-3 `slamZone` hook declares `SLAM_ZONE_RADIUS_M` like phase 2's (findings §2), and a test fails if any `slamZone` hook omits it (`R-12.8`).
 - **Reversal:** revert the movement change and its tests, re-record the four fixtures on the pinned engine, and restore the Classic gate's seed note and bot.
+
+## D-454 — Enemies are stunned and frozen; the `bulwark_tide` shield stays unbuilt
+
+- **Date:** 2026-11-14 (owner request to enrich skills; the coordinator widened the skills write scope to the two enemy AI systems). Owner to confirm.
+- **Decision:** (1) Supersedes D-150 (3). An enemy now carries a stun: the status container holds the tick the stun ends (`R-8.9`, a new stun keeps the later end), and `bramble_sweep` rolls its `stunChance` once per unit hit from `STREAM_COMBAT`, bosses immune (`R-12.10`). A stunned enemy, or one with a Freeze instance (`R-8.3`: "target cannot move or act"), neither thinks nor moves, loses an attack wind-up and starts no attack; its cooldown keeps ticking (`06` §5.4). Both systems read one predicate, `StatusContainer.isActionLocked`. (2) `StatusEffects` folds into the `R-16.5` hash (`02` §7.4.1): the instances, their count, and the stun and Freeze-Immunity end ticks. (3) D-150 (2) stands: `bulwark_tide` grants no shield. No rule or design value gives the shield's amount or duration, and inventing one would be a rulebook value with no rule ID (`AGENTS.md` §1). `04` §3.2 and the record's comment now say so.
+- **Why:** (1) and (2) make the existing `R-8.9`/`R-8.3` text true for enemies, and a state that decides a future tick must be in the hash. (3) is `AGENTS.md` §8's "design silent" case.
+- **Consequences:** golden, rich and lab-recording hashes move, because outcomes and the hash domain both change; the fixtures are re-recorded on the pinned engine. Slow's movement factor is still not read by enemy movement. Building the shield needs an amount and a duration in `01`, and a decision on how it shares `shieldMax` and the drain with `broodroot`'s `grantShield` (the damage system resets `shieldMax` to the granted-trigger sum on each proc).
+- **Reversal:** remove the two AI guards and the sweep roll, and classify `StatusEffects` "owed" again.
+
+## D-455 — Evolution outputs take their numbers from existing records
+
+- **Date:** 2026-11-14 (owner request to enrich skills, and to derive values rather than guess them). Owner to confirm.
+- **Decision:** three recipes are added (`04` §9.7): `evo_deep_current`, `evo_root_network`, `evo_umbral_tempest`. Every number in an output comes from an existing record, by `04` §9.7's six steps: the ingredient's own fields where not overridden; the geometry of the catalogue's existing record with the output's delivery kind (`inferno_maelstrom` for `aura`, `stone_eruption` for `ground_zone`); per-tick zone damage = ingredient `baseDamage` × 0.25, the ratio of `inferno_maelstrom`'s 7 to `cinder_bolt`'s 28; one status at chance 1.0 (as `inferno_maelstrom` and all three ultimates); the same-kind record's level track, with level 6 repeating level 3 (as `inferno_maelstrom`); and tags from the ingredient, plus `area` for a zone and `dot` for a ticking status. Required passives are existing ones, because §11B.6's attunement passives would exceed `MVP_PASSIVE_UPGRADE_COUNT` (`R-10.15`).
+- **Why:** one shipped evolution is the only tuned reference in the catalogue, so copying its ratios keeps new outputs on the same power curve without a fresh tuning call, and a new recipe needs no new decision.
+- **Consequences:** the 0.25 ratio is one data point, not a measurement; a balance pass may change it for all outputs at once. The recipes are not creature-gated as §11B.5 intends.
+- **Reversal:** delete the three evolution files, their outputs and carriers, and the ingredients' `evolutionIngredientOf` entries.
+
+## D-456 — Frost Shard's level-4 step is a second shard
+
+- **Date:** 2026-11-14 (skills enrichment; the STATUS gap "Frost Shard has no L4 track entry"). Owner to confirm.
+- **Decision:** `frost_shard` level 4 is `projectileCount +1`, `cinder_bolt`'s level-4 step. `04` §3.1 #5 named `homingTurnRate +1.0`, but `R-5.8` fixes one global `HOMING_TURN_RATE_RAD_PER_S` for every homing projectile and the runtime never reads the per-record `homingTurnRateRadPerS`, so that step would change a rulebook value.
+- **Why:** the two tracks have the same shape (L2 damage, L3 status chance, L5 damage), so the sibling's L4 is the nearest authored precedent.
+- **Reversal:** replace the level-4 entry in `src/content/abilities/frost-shard.ts`; a per-ability turn rate instead needs an `R-5.8` amendment.

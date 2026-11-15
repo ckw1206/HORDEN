@@ -24,7 +24,8 @@ export {
   slowMagnitude,
 } from "./status";
 export type { StatusInstance, StatusSource, StatusWorldHooks } from "./status";
-export { StatusStore } from "./status-store";
+export { STATUS_INSTANCE_FOLD_FIELDS, StatusStore } from "./status-store";
+export type { StatusEffectsRow } from "./status-store";
 export { STATUS_EFFECT_REGISTRY, statusEffectDef } from "./status-effects/registry";
 export type { StatusEffectDef } from "./status-effects/def";
 export {

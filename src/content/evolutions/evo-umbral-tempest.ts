@@ -30,7 +30,7 @@ export const evoUmbralTempest: EvolutionDef = {
   },
   priority: 0,
   ingredientUpgradeIds: ["up_evo_umbral_tempest"],
-  compatibleTags: ["crit"],
+  compatibleTags: ["multiElement", "crit"],
   changedDimensions: ["motion", "status"],
   effectText:
     "Umbral Darts become Umbral Tempest: seeking darts that leave every foe they strike Vulnerable.",

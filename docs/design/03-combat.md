@@ -556,7 +556,7 @@ Within a tick, the status pass runs after `DamageSystem` (§3, Damage pipeline).
 
 Stun (R-8.9) is not a status instance: the target's container holds the tick the stun ends, and a new stun keeps the later end tick. A knockback ability rolls its `stunChance` once per unit it hits, from `STREAM_COMBAT`, in the hit order; a chance of 1 stuns without a draw, and a boss is immune (R-12.10). The duration is `STUN_BASE_DURATION_S`, unscaled, because R-8.9 scales it by `statusResist` for the player only.
 
-An enemy that is stunned or carries a Freeze instance (R-8.3: "target cannot move or act") does not think or move, loses an attack wind-up in progress, and starts no attack. Its attack cooldown keeps ticking (`06` §5.4). An attack's active frame is not cancelled. The movement and attack systems read one predicate, `StatusContainer.isActionLocked`. Slow's movement factor (R-8.3) is not yet read by enemy movement.
+An enemy that is stunned or carries a Freeze instance (R-8.3: "target cannot move or act") does not think or move, loses an attack wind-up in progress, and starts no attack. Its attack cooldown keeps ticking (`06` §5.4). An attack's active frame is not cancelled. The movement and attack systems read one predicate, `StatusContainer.isActionLocked`. Slow's movement factor (R-8.3) is not yet read by enemy movement. The stun end tick and the Freeze-Immunity end tick fold into the `R-16.5` hash with the status instances (`02` §7.4.1; `DECISIONS.md` D-454).
 
 ### Cleanse
 

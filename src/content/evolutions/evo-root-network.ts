@@ -37,7 +37,7 @@ export const evoRootNetwork: EvolutionDef = {
   },
   priority: 0,
   ingredientUpgradeIds: ["up_evo_root_network"],
-  compatibleTags: ["area", "summon"],
+  compatibleTags: ["area", "sustain"],
   changedDimensions: ["deliveryKind", "shape", "status", "area", "element"],
   effectText:
     "Bramble Sweep becomes Root Network: poisoned roots erupt under the nearest pack and linger.",

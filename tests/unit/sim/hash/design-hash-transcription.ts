@@ -141,7 +141,7 @@ export function parseStoreHashDecisions(simDoc: string): StoreHashDecision[] {
 const HASHED_CELL_ALIASES: Readonly<Record<string, readonly string[]>> = {
   // `Boss` row: "**Yes** — FSM state, `phaseIndex`, `moveIndex`, `telegraphPhase`".
   "FSM state": ["phaseFsmState"],
-  // `StatusEffects` row: "**Yes** — the instance array and count".
+  // `StatusEffects` row: "**Yes** — the instance array and count, `stunUntilTick`, …".
   "the instance array and count": ["instances", "count"],
 };
 

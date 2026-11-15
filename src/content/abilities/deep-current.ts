@@ -17,7 +17,7 @@ export const deepCurrent: AbilityDef = {
   iconId: "ico_deep_current",
   element: "Water",
   category: "aoe",
-  synergyTags: ["multiElement", "sustain"],
+  synergyTags: ["multiElement", "sustain", "area"],
   rarity: "Legendary",
 
   trigger: "interval",

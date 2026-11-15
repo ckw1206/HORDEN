@@ -112,20 +112,20 @@ export const STORE_STATUS = {
   // it carries each enemy's velocity across ticks, and the spawn drain creates the
   // row. Moved from owed to built by the register's own rule.
   Velocity: "built",
+  // The `StatusEffects` store exposes `{ slots(), get() }` (`sim/combat/status-store`):
+  // `get` projects a row whose instance array is flattened to primitives in a fixed
+  // field order (`STATUS_INSTANCE_FOLD_FIELDS`), plus the stun and Freeze-Immunity end
+  // ticks, so the fold reads it like any other store (`02` §7.4.1).
+  StatusEffects: "built",
 
   // --- owed: declared =hashed by `02` §7.4.1, not foldable today -------------
   // Each is a real, named gap. `OWED_STORES` below records why and who owes it.
 
-  // `02` §7.4.1's M2.5 closing note names these two explicitly: the stores are
-  // BUILT and published in `world.stores.byName`, but they expose no
-  // `{ slots(), get() }` pair, so `asHashableStore` returns `undefined` and the
-  // fold cannot read them. The note's words: *"`Projectile` and `StatusEffects`
-  // are still declared `=hashed` above and **remain owed**, not cancelled: their
-  // absence from the fold is a named, checked gap"*, and the reason is
-  // mechanical — `Projectile`'s `pos`/`vel` are `Vec3` objects read from a `Pool`
-  // with no index read, and `StatusEffects` rows are inline instance arrays.
+  // `02` §7.4.1's M2.5 closing note: `Projectile` is BUILT and published in
+  // `world.stores.byName`, but exposes no `{ slots(), get() }` pair, so
+  // `asHashableStore` returns `undefined` and the fold cannot read it — `pos`/`vel`
+  // are `Vec3` objects read from a `Pool` with no index read.
   Projectile: "owed",
-  StatusEffects: "owed",
 
   Target: "built",
   Movement: "owed",
@@ -158,12 +158,10 @@ export type ClassifiedStoreName = keyof typeof STORE_STATUS;
  * `"owed"` entry appears here and vice versa, so the two tables cannot disagree.
  */
 export const OWED_STORES: Readonly<Record<string, string>> = {
-  // `02` §7.4.1's M2.5 closing note names these two as owed on purpose: built,
+  // `02` §7.4.1's M2.5 closing note names `Projectile` as owed on purpose: built,
   // published, but not foldable without a slot-indexed accessor.
   Projectile:
     "`02` §7.4.1 M2.5 note: built but exposes no {slots(),get()} — pos/vel are Vec3 from a Pool",
-  StatusEffects:
-    "`02` §7.4.1 M2.5 note: built but exposes no {slots(),get()} — rows are inline instance arrays",
 
   // M5 builds `sim/world`, `sim/stage`, `sim/session` — the arena and the run's
   // progression. These two are written by M5's own modules; they are owed here

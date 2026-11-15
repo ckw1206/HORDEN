@@ -215,6 +215,8 @@ const STORE_FIELD_MUTATIONS: Readonly<Record<string, FieldMutation>> = {
 
   "StatusEffects.instances": { base: [1], mutated: [2] },
   "StatusEffects.count": { base: 1, mutated: 2 },
+  "StatusEffects.stunUntilTick": { base: 1, mutated: 2 },
+  "StatusEffects.freezeImmunityUntil": { base: 1, mutated: 2 },
 
   "HazardVolume.tickTimer": { base: 1, mutated: 2 },
   "Portal.chargeTicks": { base: 1, mutated: 2 },
@@ -623,7 +625,7 @@ const DESIGN_HASHED_FIELDS: Readonly<Record<string, readonly string[]>> = {
   Projectile: ["pos", "vel", "lifetime", "pierceRem", "homingTarget", "behaviorKind", "ballistic"], // "all fields"
   Lifetime: ["remainingTicks"],
   ExperiencePickup: ["xpValue"], // not magnetTarget (re-derived each tick)
-  StatusEffects: ["instances", "count"], // the instance array and count
+  StatusEffects: ["instances", "count", "stunUntilTick", "freezeImmunityUntil"], // instances, count, R-8.9/R-8.6 end ticks
   Invulnerability: ["untilTick"],
   KnockbackState: ["immunityUntilTick"],
   HazardVolume: ["tickTimer"], // not aabb/kind (static arena data)

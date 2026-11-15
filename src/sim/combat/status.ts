@@ -180,6 +180,16 @@ export class StatusContainer {
       nowTick + (eliteFreezeImmunityTicks(this.archetypeCode) ?? FREEZE_IMMUNITY_TICKS);
   }
 
+  /** `R-8.9`: the tick the stun ends (`-1` when never stunned); read by the `R-16.5` fold. */
+  get stunEndTick(): number {
+    return this.stunUntilTick;
+  }
+
+  /** `R-8.6`: the tick Freeze Immunity clears (`-1` when never immune); read by the `R-16.5` fold. */
+  get freezeImmunityEndTick(): number {
+    return this.freezeImmunityUntil;
+  }
+
   /** `R-8.9`: stun for `durationTicks` from `nowTick`; a new stun takes the max remaining. */
   applyStun(nowTick: number, durationTicks: number): void {
     const until = nowTick + durationTicks;

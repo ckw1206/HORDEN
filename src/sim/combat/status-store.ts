@@ -17,9 +17,36 @@
  */
 
 import { idx, type EntityHandle } from "@/core/ecs";
-import { StatusContainer } from "./status";
+import { StatusContainer, type StatusInstance } from "./status";
 
 /** One occupied entity slot and its container. */
+/**
+ * The per-instance fields `StatusStore.get` folds, in this order (`R-8.1`). The
+ * container's own bookkeeping (`id`, the creation ordinal) is ordering only and is
+ * represented by the array's order. A `null` `sourceHandle` folds as `-1`.
+ */
+export const STATUS_INSTANCE_FOLD_FIELDS = [
+  "kind",
+  "stacks",
+  "remainingTicks",
+  "nextTickAt",
+  "magnitude",
+  "sourceDamage",
+  "element",
+  "sourceHandle",
+] as const satisfies readonly (keyof StatusInstance)[];
+
+/** The hashed `StatusEffects` row (`02` §7.4.1). */
+export interface StatusEffectsRow {
+  /** Every live instance's {@link STATUS_INSTANCE_FOLD_FIELDS}, flattened in creation order. */
+  readonly instances: (string | number)[];
+  count: number;
+  /** `R-8.9`: the tick the stun ends; `-1` when never stunned. */
+  stunUntilTick: number;
+  /** `R-8.6`: the tick Freeze Immunity clears; `-1` when never immune. */
+  freezeImmunityUntil: number;
+}
+
 interface StatusEntry {
   readonly index: number;
   readonly handle: EntityHandle;
@@ -66,13 +93,13 @@ export class StatusStore {
     if (at >= 0) this.entries.splice(at, 1);
   }
 
-  /** The container for `handle`, or `undefined` if the entity carries none. */
   /** `R-8.9`/`R-8.3`: whether `handle` is stunned or frozen at `nowTick`. */
   isActionLocked(handle: EntityHandle, nowTick: number): boolean {
     const container = this.peek(handle);
     return container !== undefined && container.isActionLocked(nowTick);
   }
 
+  /** The number of entities that carry a container. */
   get size(): number {
     return this.entries.length;
   }
@@ -87,6 +114,49 @@ export class StatusStore {
       fn(entry.handle, entry.container);
     }
   }
+
+  /**
+   * `R-16.5` — the occupied entity indices, ascending (the store's own order). With
+   * {@link get} this is the `{ slots(), get() }` surface the state-hash fold reads.
+   */
+  *slots(): Iterable<number> {
+    for (let i = 0; i < this.entries.length; i += 1) yield this.entries[i]!.index;
+  }
+
+  /**
+   * `R-16.5` — the hashed row for entity `index`, or `undefined`. One reused row:
+   * `instances` flattens each live instance in creation order (`R-8.1`) as
+   * {@link STATUS_INSTANCE_FOLD_FIELDS}; `count` is the live instance count; and
+   * the two timers the container holds outside its instances, the stun end tick
+   * (`R-8.9`) and the Freeze-Immunity end tick (`R-8.6`), each decide a future
+   * tick. The row is valid until the next call.
+   */
+  get(index: number): StatusEffectsRow | undefined {
+    const at = this.findIndex(index);
+    if (at < 0) return undefined;
+    const container = this.entries[at]!.container;
+    const row = this.row;
+    const flat = row.instances;
+    flat.length = 0;
+    for (let i = 0; i < container.instances.length; i += 1) {
+      const inst = container.instances[i]!;
+      for (let f = 0; f < STATUS_INSTANCE_FOLD_FIELDS.length; f += 1) {
+        const value = inst[STATUS_INSTANCE_FOLD_FIELDS[f]!];
+        flat.push(value === null ? -1 : (value as string | number));
+      }
+    }
+    row.count = container.instances.length;
+    row.stunUntilTick = container.stunEndTick;
+    row.freezeImmunityUntil = container.freezeImmunityEndTick;
+    return row;
+  }
+
+  private readonly row: StatusEffectsRow = {
+    instances: [],
+    count: 0,
+    stunUntilTick: -1,
+    freezeImmunityUntil: -1,
+  };
 
   private findIndex(index: number): number {
     for (let i = 0; i < this.entries.length; i += 1) {

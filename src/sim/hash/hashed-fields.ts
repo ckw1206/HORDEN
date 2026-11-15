@@ -98,8 +98,9 @@ export const HASHED_FIELDS = {
   Projectile: ["pos", "vel", "lifetime", "pierceRem", "homingTarget", "behaviorKind", "ballistic"],
   Lifetime: ["remainingTicks"],
   ExperiencePickup: ["xpValue"],
-  // `StatusEffects` hashes the inline instance array and its count (02 §7.4).
-  StatusEffects: ["instances", "count"],
+  // `StatusEffects` hashes the inline instance array and its count, plus the stun and
+  // Freeze-Immunity end ticks the container holds outside its instances (02 §7.4.1).
+  StatusEffects: ["instances", "count", "stunUntilTick", "freezeImmunityUntil"],
   RenderReference: [],
   SpawnAnchorRef: [],
   HazardVolume: ["tickTimer"],

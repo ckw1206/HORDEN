@@ -135,8 +135,12 @@ export const STORE_ROW_SITES = {
   },
   StatusEffects: {
     verdict: "exception",
-    description: "02 §4.4 StatusEffects row (inline instance array + count)",
-    detail: "no StatusEffectsRow interface exists at M3; the row is an inline array plus a count",
+    description:
+      "02 §4.4 StatusEffects row (StatusEffectsRow: flattened instances, count, stunUntilTick, freezeImmunityUntil)",
+    detail:
+      "the row is a projection built by StatusStore.get, not a stored record; its per-instance " +
+      "field order is STATUS_INSTANCE_FOLD_FIELDS, and the fold-coverage test pins every " +
+      "StatusInstance field as folded or excluded",
   },
   RenderReference: {
     verdict: "exception",

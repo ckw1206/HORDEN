@@ -17,7 +17,7 @@ export const rootNetwork: AbilityDef = {
   iconId: "ico_root_network",
   element: "Earth",
   category: "aoe",
-  synergyTags: ["area", "dot"],
+  synergyTags: ["area", "sustain", "dot"],
   rarity: "Legendary",
 
   trigger: "interval",

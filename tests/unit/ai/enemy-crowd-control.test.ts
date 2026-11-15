@@ -7,6 +7,8 @@
 
 import { describe, expect, it } from "vitest";
 import { brambleSweep } from "@/content/abilities";
+import { BOSS_DEFS } from "@/content/bosses";
+import { startBossEncounter, type BossStore } from "@/sim/boss";
 import { rollStun } from "@/sim/abilities/behaviors/melee-arc";
 import { idx, type EntityHandle } from "@/core/ecs";
 import type { EnemyDefId } from "@/core/ids";
@@ -194,6 +196,19 @@ describe("bramble_sweep stunChance (04 §3.1 #3, R-8.9)", () => {
     expect(draws).toBe(0);
     rollStun(h.sim, unit, 0.25);
     expect(draws).toBe(1);
+  });
+
+  it("R-12.10: a boss is immune to the sweep's stun; a plain unit beside it is stunned", () => {
+    const h = newHarness();
+    const boss = spawnDummy(h.sim, 0, 2);
+    const plain = spawnDummy(h.sim, 1, 2);
+    const encounter = startBossEncounter(h.sim.world, BOSS_DEFS[0]!, 1, 1, boss);
+    (h.sim.world.stores.byName.get("Boss") as BossStore).bind(boss, encounter);
+    rollStun(h.sim, boss, 1);
+    rollStun(h.sim, plain, 1);
+    const tick = h.sim.world.tick;
+    expect(storeOf(h).peek(boss)?.isStunned(tick) ?? false).toBe(false);
+    expect(storeOf(h).peek(plain)!.isStunned(tick)).toBe(true);
   });
 
   it("R-8.9/R-16.1: the authored 0.25 sweep roll is seed-stable and lands on some seeds only", () => {

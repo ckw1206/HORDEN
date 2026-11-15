@@ -221,7 +221,7 @@ statusApplications: [{ kind: "Freeze", chance: 0.20 }]   // R-8.6 immunity appli
 synergyTags: ["multiElement", "sustain"]   // R-10.13 members only; element stays "Water" (R-6.5/R-6.6)
 upgradeTrack: L2 dmg×1.20 · L3 Freeze chance · L4 projectileCount+1 · L5 dmg×1.35
 ```
-_L4 is `projectileCount +1`, not `homingTurnRate +1.0`: R-5.8 fixes one global `HOMING_TURN_RATE_RAD_PER_S` for every homing projectile, and the runtime never reads the per-record `homingTurnRateRadPerS`, so a turn-rate step would change a rulebook value. The substitute is `cinder_bolt`'s L4 (§3.1 #1), whose track has the same shape (L2 damage, L3 status chance, L5 damage). Owner to confirm._
+_L4 is `projectileCount +1`, not `homingTurnRate +1.0`: R-5.8 fixes one global `HOMING_TURN_RATE_RAD_PER_S` for every homing projectile, and the runtime never reads the per-record `homingTurnRateRadPerS`, so a turn-rate step would change a rulebook value. The substitute is `cinder_bolt`'s L4 (§3.1 #1), whose track has the same shape (L2 damage, L3 status chance, L5 damage). `DECISIONS.md` D-456, owner to confirm._
 
 **6. `voltaic_arc` — pool ability (chain / multi-element).** *Lightning · aoe/chain · interval.*
 ```
@@ -262,7 +262,7 @@ upgradeTrack: L2 dmg×1.15 · L3 projectileCount+1 · L4 critChance+0.05 · L5 d
 | id | creature | element | delivery | shape | behaviour override (satisfies R-10.12 "not just damage") |
 |---|---|---|---|---|---|
 | `pyre_cataclysm` | `emberling` | Fire | `aoe_burst` | circle r=10, `multiHitTicks=3` | 3 spaced Fire waves, each applies Burn; boss CC immunity per R-12.10 declared |
-| `bulwark_tide` | `aquafin` | Water | `aura` | sphere r=5, `areaDurationS=4` | self defensive state: grants shield + slow aura around player for 4 s |
+| `bulwark_tide` | `aquafin` | Water | `aura` | sphere r=5, `areaDurationS=4` | self defensive state: slow aura around player for 4 s. The shield is **not built**: no rule or design value gives its amount or duration (`DECISIONS.md` D-150 (2), D-454; owner to confirm) |
 | `verdant_maw` | `thornback` | Earth | `summon` | — | summons a guardian entity that taunts and cleaves for its lifetime (the taunt is not built, `DECISIONS.md` D-273, D-280) |
 
 All three use `trigger:"manual"`, `ultimateCooldownS` (R-5.15 reference value), are blocked while `FROZEN`/`STUNNED`/in `BOSS_INTRO`/`LEVEL_UP`/`PAUSED` (R-5.15), and occupy the single ultimate slot (R-5.1). Their effects are content; §1 keeps them data-only.
@@ -836,10 +836,11 @@ Three recipes beyond the MVP entry, each one `EvolutionDef` record, one evolutio
 3. **Per-tick zone damage = the ingredient's `baseDamage` × 0.25.** 0.25 is §9.5's own ratio: `inferno_maelstrom` deals 7 per tick from `cinder_bolt`'s 28.
 4. **One status at chance 1.0.** §9.5 makes its output's status guaranteed, as all three ultimates do (§3.2). The status is the ingredient's own (Slow at `tide_lance`'s magnitude), or the `R-8.3` status of the output's element when the element changes (Earth → Poison), or, for the crit path, Vulnerability: the roster's elementless damage-taken amplifier (`R-8.7`), which multiplies crits.
 5. **The track of that same delivery-kind record**, with level 6 (`ABILITY_LEVEL_MAX_EVOLVED`) repeating level 3, as `inferno_maelstrom`'s does.
+6. **Tags.** The output's `synergyTags` are the ingredient's, plus `area` when the output is a zone (`aura`, `ground_zone`) and `dot` when its guaranteed status ticks (Burn, Poison; `R-8.5`), as `inferno_maelstrom` adds `area` to `cinder_bolt`'s. The recipe's `compatibleTags` are the ingredient's tags (the build that reaches it), and the `Special` carrier's `synergyTags` are the output's.
 
-A new recipe follows the same five steps, so adding one needs no new tuning decision. The recipes' `requiredPassives` name **existing** passives: §11B.6's creature-bound attunement passives would exceed `MVP_PASSIVE_UPGRADE_COUNT` (`R-10.15`). That leaves §11B.5's per-creature gate open (§11E.5). `deep_current` and `root_network` replace §11B.5's `evo_deep_current` and `evo_rootnetwork` designs; §11B.5's summon rider and Freeze for those two are not built. All three use registered delivery keys (§4.1), so no behaviour or system was added.
+A new recipe follows the same six steps, so adding one needs no new tuning decision (`DECISIONS.md` D-455, owner to confirm). The recipes' `requiredPassives` name **existing** passives: §11B.6's creature-bound attunement passives would exceed `MVP_PASSIVE_UPGRADE_COUNT` (`R-10.15`). That leaves §11B.5's per-creature gate open (§11E.5). `deep_current` and `root_network` replace §11B.5's `evo_deep_current` and `evo_rootnetwork` designs; §11B.5's summon rider and Freeze for those two are not built. All three use registered delivery keys (§4.1), so no behaviour or system was added.
 
-**Known limit.** Enemy movement does not read Slow's factor (R-8.3) yet, so the Slow that `deep_current` applies (like `tide_lance`'s) has no gameplay effect on enemies. Its Freeze does stop an enemy (`03` "Stun and Freeze on enemies"), and its damage, and the Poison and Vulnerability of the other two outputs, are live.
+**Known limit.** Enemy movement does not read Slow's factor (R-8.3) yet, so the Slow that `deep_current` applies (like `tide_lance`'s) has no gameplay effect on enemies. Its damage, and the Poison and Vulnerability of the other two outputs, are live. (Freeze and Stun do stop an enemy, `03` "Stun and Freeze on enemies", but no output here applies either.)
 
 ---
 
@@ -1157,7 +1158,7 @@ defensive floor that turns a long fight into a won fight.
   vocabulary member. **This is an internal consistency fix to `04`'s own §10.4 table, not a rulebook
   change** — `synergyTags` is weighting-only (`R-10.13`), so it alters no eligibility.
 - **Passive trait** — `tide_attunement` (§11B.6, new).
-- **Ultimate** — `bulwark_tide` (§3.2: shield + slow aura).
+- **Ultimate** — `bulwark_tide` (§3.2: slow aura; the shield is not built, D-454).
 - **Why it is different.** Aquafin is the **only** creature whose pool contains a `sustain` line
   *and* a pierce line, so it is the only one that reaches §11 archetype 5 (*Defensive sustain*) and
   archetype 2 (*Multi-element*) together. Its damage is **steady and penetrative** — it wins by
