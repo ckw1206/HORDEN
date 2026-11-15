@@ -12,6 +12,7 @@
 
 import { describe, expect, it } from "vitest";
 import { requireRegion, type VerdantRegionId } from "@/content/maps/verdant_wilds";
+import { PLAYER_CAPSULE_RADIUS_M } from "@/content/player";
 import {
   HAZARD_DEFS,
   HAZARD_KINDS,
@@ -221,10 +222,10 @@ describe("M5 hazards — 07 §6.6 placement constraints", () => {
         const dz = Math.max(lava.aabb.minZ - z, 0, z - lava.aabb.maxZ);
         nearest = Math.min(nearest, Math.sqrt(dx * dx + dz * dz));
       }
-      // Off the path with room to spare: the player charging anywhere inside the
-      // portal's activation radius (`R-1.9`) stands off the lava.
-      expect(nearest, `${lava.id} clearance from the direct path`).toBeGreaterThan(
-        PORTAL_ACTIVATION_RADIUS_M,
+      // Off the path with room to spare: the player's capsule (`R-2.7`) charging
+      // anywhere inside the portal's activation radius (`R-1.9`) stays off the lava.
+      expect(nearest, `${lava.id} clearance from the direct path`).toBeGreaterThanOrEqual(
+        PORTAL_ACTIVATION_RADIUS_M + PLAYER_CAPSULE_RADIUS_M,
       );
     }
   });

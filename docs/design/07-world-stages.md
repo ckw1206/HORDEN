@@ -286,7 +286,7 @@ Flags for LoS and projectile blocking are per-obstacle (`blocksLineOfSight`, `bl
 | Aspect | Sim (L2) | Render (L4) |
 |---|---|---|
 | Shape | vertical AABB (`R-2.7`) | arbitrary mesh from the GLB |
-| Source | `<regionId>.json` → colliders file | `<regionId>.glb` |
+| Source | the region's TypeScript record (`content/maps/verdant_wilds/region-*.ts`) → `buildColliderSet` at load | `<regionId>.glb` |
 | Broad phase | static grid (§3.3) | frustum culling by three.js |
 | LoS test | ray vs AABB, capsule-centre endpoints (`R-5.7`) | none |
 | Player interaction | the kinematic controller's swept colliders (`R-2.9`; Rapier not adopted) | none |
@@ -405,6 +405,8 @@ Theme, arena, hazard mix, enemy mix, waves, gate, portal and reward for each reg
 | Reward | forced level-up + `ESSENCE_REGION_CLEAR` Essence | `R-1.10`, `R-13.7` |
 | Music / ambience | `music_verdant_outer`, `amb_wilds_day` (presentation) | — |
 
+The four corner spawn anchors stand at (±46, ±46), outside the corner rocks `rock_outer_01`–`rock_outer_04` (`R-11.15`); the rest of the layout is unchanged (§7.2.1).
+
 Purpose in the run: teach the loop on flat, hazard-free ground with the gentlest mix so movement and auto-combat are legible (init brief §1.3 pillar 1).
 
 ### 7.2 Region 2 — `region_verdant_deep` ("the deeper grove")
@@ -432,7 +434,7 @@ The Guardian encounter (`guardian_rootbeast`) triggers on wave-5 completion; its
 One feature gives region 2 chokepoints:
 
 - **The root ring.** Eight short walls round `playerStart`, two per side, each 6 m long and too tall to jump (§4.2: taller than `JUMP_APEX_HEIGHT_M + MAX_STEP_HEIGHT_M`). The eight gaps between them, the start clearing's only ways in, sit on the axes and on the diagonals. Those are the straight lanes a boss walks. A boss sweeps and slides (`R-12.14` (5)); when a straight step is mostly blocked, it probes along the face it met, up to `PROBE_STEPS_MAX` steps of `PROBE_STEP_M` each way, and walks toward the nearer side where the straight step is free again (`stepsAroundFace` in `sim/boss/boss-movement.ts`). It has none of an enemy's probe-and-steer (`06` §4.3), so a face longer than the probe's reach, or a corner whose both sides dead-end, stops it. Each gap is wider than the largest boss capsule (the boss records' `capsule`, `R-2.7`), and no solid stands on an axis or a diagonal inside the ring; for that reason `ruin_deep_18` sits off the north axis. On those eight lanes a boss reaches `playerStart` from every spawn anchor (the boss case of the enemy-reach suite). Off the lanes this is a known limit: a wall between a Guardian and the player can stall the Guardian until the player moves. Giving bosses the shared probe-and-steer (a `DECISIONS.md` D-451 follow-up) removes it. The walls are straight, never L-shaped, so the ring has no concave pocket for an enemy's local steering to wedge in.
-- **The portal in open ground.** The portal anchor stands at (−20, 32), north-west of the root ring, clear of every platform's side and 5 m or more from every lava patch's edge along the straight walk from `playerStart` (§6.6). A portal directly behind a platform, seen from where the Guardian dies, is a pocket a straight-line walker pins in against the platform's side (`R-2.5`, `R-3.10`). Its x lies off every root-ring wall, so a walker coming up the x = −20 line never meets a wall square-on. The spot was chosen against the three seed-pinned gates that walk to it: the Classic play bot reaches region 3 through it, the campaign tape of the boss-run gate activates it, and the rich replay's hold leg survives on it. Both are sensitive to the anchor; most open-ground spots in the region fail one of them.
+- **The portal in open ground.** The portal anchor stands at (−20, 32), north-west of the root ring, clear of every platform's side and 5 m or more from every lava patch's edge along the straight walk from `playerStart` (§6.6). A portal directly behind a platform, seen from where the Guardian dies, is a pocket a straight-line walker pins in against the platform's side (`R-2.5`, `R-3.10`). Its x lies off every root-ring wall, so a walker coming up the x = −20 line never meets a wall square-on. The spot was chosen against the three seed-pinned gates that walk to it: the Classic play bot reaches region 3 through it, the campaign tape of the boss-run gate activates it, and the rich replay's hold leg survives on it. All three are sensitive to the anchor: of the open-ground spots on a 4 m grid swept against the rich and Classic gates, few passed both, and the boss-run tape rejected one of those.
 
 Region 1 keeps its authored geometry; only its four corner spawn anchors moved, from (±40, ±40) to (±46, ±46), because the old points sat inside the corner rocks `rock_outer_01`–`rock_outer_04` (`R-11.15`). It teaches the loop (§7.1) and is the Survival arena (§7.4), and its seed-pinned play gates are sensitive to any new solid on its floor. For the same reason region 2's platforms keep their heights: a taller platform or a longer ramp makes a wider uncrossable side (the player controller treats a ramp's side as a wall, `R-2.5`), and the Classic gate's straight-line play bot pins against it on its way to the portal.
 
@@ -701,7 +703,7 @@ Each in-scope R-ID → the section of this document that implements it → the m
 
 | R-ID | Implemented in § | Owning module / file |
 |---|---|---|
-| `R-1.4` (3 connected regions) | §1.1, §7 | `content/maps/verdant_wilds/map.json`; `sim/stage` |
+| `R-1.4` (3 connected regions) | §1.1, §7 | `content/maps/verdant_wilds/map.ts`; `sim/stage` |
 | `R-1.5` (region kinds) | §7, §8 | `content` region `kind`; `sim/stage` |
 | `R-1.6` (waves per region, duration) | §7, §8.1 | `sim/spawn` (budget) reads `R-11.17`; `sim/stage` (wave clock) |
 | `R-1.7` (elite wave) | §7.1, §7.2 | `sim/spawn` (owned by 06) |
@@ -711,7 +713,7 @@ Each in-scope R-ID → the section of this document that implements it → the m
 | `R-1.11` (run end conditions) | §8.1, §11 | `sim/run` (session FSM) |
 | `R-1.12` (Survival) | §7.4, §10.5, §10.6 | `content` (arena reuse), `sim/stage` |
 | `R-1.14` (session FSM) | §8.3 | `sim/run` |
-| `R-2.3` (arena extents) | §7 | `content/.../<region>.json` |
+| `R-2.3` (arena extents) | §7 | `content/maps/verdant_wilds/region-*.ts` |
 | `R-2.4` (bounds, walls) | §2.2, §5.3 | `sim/world/bounds.ts` |
 | `R-2.5` (elevation model) | §4 | `sim/world/ground.ts` |
 | `R-2.6` (hazard model) | §6 | `sim/hazards`, `content/hazards` |
@@ -727,7 +729,7 @@ Each in-scope R-ID → the section of this document that implements it → the m
 | `R-11.17` (wave budget) | §7, §8.1 | `sim/spawn` (owned by 06) |
 | `R-12.8` (boss arena mechanics) | §7.2, §7.3 | `content` `bossArena`; `sim/boss` (owned by 06) |
 | `R-12.9` (boss intro) | §8.1 | `sim/boss` (owned by 06) |
-| `R-13.1` (region list) | §1.2, §7 | `content/maps/verdant_wilds/map.json` |
+| `R-13.1` (region list) | §1.2, §7 | `content/maps/verdant_wilds/map.ts` |
 | `R-13.2` (gating) | §8, §9.1 | `sim/stage` |
 | `R-13.3` (difficulty step) | §10.5 | `content`; `sim/scaling` |
 | `R-13.4` (portal placement/count) | §9.1, §9.2 | `content` `portalAnchors`; `sim/stage/portal.ts` |

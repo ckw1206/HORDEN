@@ -17,8 +17,8 @@
  *   the validator holds the bracket, and the sizes deliberately vary inside it
  *   (`07` calls them *irregular*).
  * - *"off the direct path between `playerStart` and `portalAnchors`"* — measured:
- *   every patch's nearest edge is ≥ 5 m from the `playerStart → portalAnchor`
- *   segment, so walking straight to the portal never crosses lava. The check is
+ *   every patch's nearest edge is 5 m from the `playerStart → portalAnchor`
+ *   segment, more than the portal activation radius plus the player capsule radius, so walking straight to the portal never crosses lava. The check is
  *   asserted in `tests/unit/content/hazards/hazards.test.ts`.
  *
  * **Damage numbers are imported, never re-typed** (`AGENTS.md` §1): `tickDamage`
