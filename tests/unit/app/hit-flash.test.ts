@@ -127,6 +127,7 @@ describe("RunDriver hit flash", () => {
       reduceMotion: () => false,
       createInput: () => ({
         sampleFrame: () => frame,
+        noteTicksStepped() {},
         setSessionPhase() {},
         setCamSensitivity() {},
         setInvertY() {},
@@ -189,6 +190,7 @@ describe("RunDriver hit flash", () => {
       reduceMotion: () => false,
       createInput: () => ({
         sampleFrame: () => frame,
+        noteTicksStepped() {},
         setSessionPhase() {},
         setCamSensitivity() {},
         setInvertY() {},

@@ -5,7 +5,10 @@
  * Keyboard and pointer events only update held-key state, the pending rising edges
  * and the yaw/pitch accumulator. {@link InputService.sampleFrame} folds that state
  * into the one reused `InputFrame` the sim consumes for every tick of the frame
- * (R-14.6). Nothing render-derived enters `aimYaw` (`09` §5.3, R-14.8).
+ * (R-14.6). An edge handed to a frame that stepped no tick is returned by
+ * {@link InputService.noteTicksStepped}, so the next sample offers it again and the
+ * press still reaches exactly one tick (R-18.2). Nothing render-derived enters
+ * `aimYaw` (`09` §5.3, R-14.8).
  */
 
 import type { SessionPhase } from "@/core/content-enums";
@@ -52,7 +55,8 @@ export const createInputService: CreateInputService = (deps: InputServiceDeps): 
   let phase: SessionPhase = "BOOTSTRAP";
   let live = false;
   let held = 0; // every bound key currently down (tracked in every phase, so a key held across a pause is still held on resume)
-  let pending = 0; // rising edges since the last sample (R-14.6)
+  let pending = 0; // rising edges waiting for the next sample; a zero-tick frame hands its edges back here (R-14.6, R-18.2)
+  let unreadPressed = 0; // the edges of the last sampled frame, until noteTicksStepped says whether a tick read them
   let yaw = 0;
   let pitch = DEFAULT_CAMERA_PITCH_RAD;
   let sensitivity = CAM_SENSITIVITY_DEFAULT;
@@ -94,6 +98,8 @@ export const createInputService: CreateInputService = (deps: InputServiceDeps): 
   function onBlur(): void {
     held = 0;
     pending = 0;
+    // An edge a zero-tick frame would hand back is dropped too (`08` §10.7, R-18.2).
+    unreadPressed = 0;
   }
 
   /** A hidden tab is a whole-window focus loss; a visible one is not (`08` §10.7). */
@@ -167,10 +173,24 @@ export const createInputService: CreateInputService = (deps: InputServiceDeps): 
       frame.aimPitch = pitch;
       frame.buttons = live ? held & BUTTON_MASK : 0;
       frame.pressed = live ? pending : 0;
+      // The edges belong to this frame now; noteTicksStepped decides whether a
+      // tick read them (R-14.6, R-18.2).
+      unreadPressed = frame.pressed;
       frame.seq = seq;
       pending = 0;
       seq = (seq + 1) % SEQ_MODULUS;
       return frame;
+    },
+
+    noteTicksStepped(count: number): void {
+      // A frame whose accumulator held no whole tick ran no step, so nothing read
+      // its `pressed` edges: they return to `pending`, and the next sample
+      // re-offers them under a fresh `seq`, where `sim/input-edges`' per-`seq`
+      // dedupe hands each bit to exactly one tick (R-18.2). One or more ticks
+      // read the frame, so the edges are consumed. Either way this report owns
+      // them no longer, and a second report of the same frame restores nothing.
+      if (count <= 0) pending |= unreadPressed;
+      unreadPressed = 0;
     },
 
     setSessionPhase(next: SessionPhase): void {
@@ -179,6 +199,7 @@ export const createInputService: CreateInputService = (deps: InputServiceDeps): 
       phase = next;
       live = isLivePhase(next);
       pending = 0; // R-18.2: no press survives a session-state change
+      unreadPressed = 0; // ...not one a zero-tick frame would hand back either
       if (wasLive && !live && locked) doc.exitPointerLock();
     },
 
@@ -220,6 +241,7 @@ export const createInputService: CreateInputService = (deps: InputServiceDeps): 
       if (doc.pointerLockElement === target) doc.exitPointerLock();
       held = 0;
       pending = 0;
+      unreadPressed = 0;
       locked = false;
       live = false;
     },

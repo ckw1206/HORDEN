@@ -18,7 +18,7 @@ import type { InputFrame } from "@/core/input";
 import type { InputService, InputServiceDeps } from "@/services/input";
 import type { RunRenderer } from "@/render/scene";
 import { CAMERA_CONFIG } from "@/render/scene";
-import { MAX_SUB_STEPS } from "@/services/clock";
+import { MAX_SUB_STEPS, TICK_DURATION } from "@/services/clock";
 import type { Sim } from "@/sim";
 import { createRunUiStore } from "@/ui";
 
@@ -57,6 +57,8 @@ function createScheduler() {
 interface FakeInput extends InputService {
   readonly deps: InputServiceDeps;
   move: { x: number; y: number };
+  /** The stepped-tick counts the driver reported after each `loop.frame` (R-18.2). */
+  ticksStepped: number[];
   disposed: boolean;
   phases: string[];
 }
@@ -138,11 +140,15 @@ function createHarness(options: { reportRestartFailure?: boolean; challengeId?: 
         move: { x: 0, y: 0 },
         disposed: false,
         phases: [],
+        ticksStepped: [],
         sampleFrame() {
           frame.move.x = input.move.x;
           frame.move.y = input.move.y;
           frame.seq += 1;
           return frame;
+        },
+        noteTicksStepped(count) {
+          input.ticksStepped.push(count);
         },
         setSessionPhase(phase) {
           input.phases.push(phase);
@@ -282,6 +288,16 @@ describe("RunDriver — the frame loop", () => {
     h.driver.start();
     h.run(2);
     expect(h.inputs[0]!.phases[0]).toBe("RUN_ACTIVE");
+    h.driver.dispose();
+  });
+
+  it("hands the loop's stepped-tick count to the input service after every frame (R-14.6, R-18.2)", () => {
+    const h = createHarness();
+    h.driver.start();
+    h.jump(0); // the driver's first frame: no real time has passed, zero ticks stepped
+    h.jump(TICK_DURATION * 0.5); // sub-tick: a display faster than the tick rate (R-1.1)
+    h.jump(TICK_DURATION * 3); // whole ticks: three (R-14.12)
+    expect(h.inputs[0]!.ticksStepped).toEqual([0, 0, 3]);
     h.driver.dispose();
   });
 

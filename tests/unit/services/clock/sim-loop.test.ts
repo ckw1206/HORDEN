@@ -134,6 +134,37 @@ describe("services/clock/sim-loop — input latch (R-14.6)", () => {
   });
 });
 
+describe("services/clock/sim-loop — the stepped-tick count it returns (R-14.12, R-18.2)", () => {
+  it("returns 0 for a frame that steps no tick: a zero delta, or less than one whole tick (R-1.1)", () => {
+    const { loop, seen } = recordingLoop();
+    expect(loop.frame(0, frame())).toBe(0);
+    expect(loop.frame(TICK_DURATION * 0.5, frame())).toBe(0);
+    expect(seen).toHaveLength(0);
+  });
+
+  it("returns the frame's whole-tick count, with carried remainders counted once (R-14.12)", () => {
+    const { loop } = recordingLoop();
+    expect(loop.frame(TICK_DURATION * 3, frame())).toBe(3);
+    expect(loop.frame(TICK_DURATION * 1.5, frame())).toBe(1);
+    // The half-tick remainder carried into the 0.6 frame makes 1.1 ticks: one step.
+    expect(loop.frame(TICK_DURATION * 0.6, frame())).toBe(1);
+    expect(loop.frame(TICK_DURATION * 0.1, frame())).toBe(0);
+  });
+
+  it("returns the post-clamp count on a clamped frame, never the raw whole-tick count (R-14.2)", () => {
+    const { loop, seen } = recordingLoop();
+    expect(loop.frame(TICK_DURATION * 100, frame())).toBe(MAX_SUB_STEPS);
+    expect(seen).toHaveLength(MAX_SUB_STEPS);
+  });
+
+  it("returns 0 on a disposed loop: it steps no tick", () => {
+    const { loop, seen } = recordingLoop();
+    loop.dispose();
+    expect(loop.frame(TICK_DURATION * 2, frame())).toBe(0);
+    expect(seen).toHaveLength(0);
+  });
+});
+
 describe("services/clock/sim-loop — visibilitychange (R-14.5, R-18.10, R-18.9)", () => {
   it("R-14.5: force-enters PAUSED from RUN_ACTIVE while hidden and stays PAUSED on return", () => {
     const session = stubSession("RUN_ACTIVE");

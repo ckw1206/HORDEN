@@ -7,8 +7,9 @@
  * fixed-step loop around them, and is built and torn down as a unit:
  *
  * - **Frame.** Each animation frame samples the input service once, hands that latched
- *   frame to the `SimLoop` for every tick of the frame (R-14.6), publishes the render
- *   snapshot with the loop's `alpha` (R-2.12), draws it, and pushes the throttled UI
+ *   frame to the `SimLoop` for every tick of the frame (R-14.6), reports the stepped-tick
+ *   count back to the service so an edge no tick read is re-offered (R-18.2), publishes the
+ *   render snapshot with the loop's `alpha` (R-2.12), draws it, and pushes the throttled UI
  *   projection into the store when one is due (`02` §9.2). Wall time enters only as the
  *   frame delta the loop turns into whole ticks; the sim never sees a clock (R-16.3).
  * - **One sim at a time.** Two sims must never step together, so a restart disposes the old
@@ -209,7 +210,10 @@ export function createRunDriver(
     const sim = run.sim;
     run.input.setSessionPhase(sim.world.run.phase);
     const input = run.input.sampleFrame();
-    run.loop.frame(deltaSeconds, input);
+    // The stepped-tick count goes straight back to the service: a frame that
+    // stepped no tick read no `pressed` edge, and its edges must reappear in the
+    // next sample so the press still reaches exactly one tick (R-14.6, R-18.2).
+    run.input.noteTicksStepped(run.loop.frame(deltaSeconds, input));
     // The tick batch may have changed the phase (a level-up opens, the player dies); the
     // service releases the pointer lock on leaving a live phase, so tell it before the draw.
     run.input.setSessionPhase(sim.world.run.phase);

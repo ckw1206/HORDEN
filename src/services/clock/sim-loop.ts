@@ -8,7 +8,8 @@
  * The loop owns exactly two pieces of state across frames: `accumulator` and
  * `alpha`. `n` is recomputed from the accumulator each frame (`02` §3.2). It
  * calls the injected `step` once per whole tick with `dtTicks = 1` (R-14.12)
- * and the same latched frame for every tick in that frame (R-14.6).
+ * and the same latched frame for every tick in that frame (R-14.6). `frame`
+ * returns the tick count the frame stepped.
  */
 
 import { TICKS_PER_SECOND } from "@/core/time";
@@ -68,8 +69,16 @@ export interface SimLoopOptions {
 
 /** The driver `src/app/run/` starts; render reads `alpha` from it (`02` §3.4). */
 export interface SimLoop {
-  /** Advance by one measured frame of real time (seconds) and run its ticks. */
-  frame(realDeltaSeconds: number, input: Readonly<InputFrame>): void;
+  /**
+   * Advance by one measured frame of real time (seconds) and run its ticks:
+   * one `step` per whole tick with `dtTicks = 1` (R-14.12), every tick handed
+   * the same latched frame (R-14.6). Returns the number of ticks stepped — `n`
+   * after the R-14.2 clamp, `0` when the accumulator held no whole tick and on
+   * a disposed loop. The caller reports that count to the input service: a
+   * zero-tick frame read no `pressed` edge, and the edge must still reach
+   * exactly one tick (R-18.2).
+   */
+  frame(realDeltaSeconds: number, input: Readonly<InputFrame>): number;
   /** Leftover real time (seconds) not yet consumed by a whole tick. */
   readonly accumulator: number;
   /** Interpolation factor in [0,1): `accumulator / TICK_DURATION` (R-2.12). */
@@ -118,8 +127,8 @@ export function createSimLoop(opts: SimLoopOptions): SimLoop {
       return accumulator / TICK_DURATION;
     },
 
-    frame(realDeltaSeconds: number, input: Readonly<InputFrame>): void {
-      if (disposed) return;
+    frame(realDeltaSeconds: number, input: Readonly<InputFrame>): number {
+      if (disposed) return 0;
       if (!Number.isFinite(realDeltaSeconds) || realDeltaSeconds < 0) {
         throw new RangeError(
           `sim-loop: frame delta must be a finite non-negative number of seconds, got ${realDeltaSeconds}`,
@@ -143,6 +152,7 @@ export function createSimLoop(opts: SimLoopOptions): SimLoop {
       }
 
       onFrame?.(accumulator / TICK_DURATION);
+      return n;
     },
 
     onVisibilityChange(hidden: boolean): void {

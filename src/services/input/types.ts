@@ -38,14 +38,31 @@ export interface InputService {
   /**
    * Sample the devices and return this frame's latched `InputFrame` (R-14.6).
    * Called once per rendered frame, before the tick batch. `seq` increases by one per
-   * call. `pressed` holds the rising edges since the previous call; consuming each
-   * edge in exactly one tick is the sim's rule (R-18.2), not the caller's.
+   * call. `pressed` holds the rising edges since the last sample a tick read: edges
+   * handed to a frame that stepped no tick come back through
+   * {@link InputService.noteTicksStepped} and reappear in the next sample under a
+   * fresh `seq`. Consuming each edge in exactly one tick is the sim's rule (R-18.2),
+   * not the caller's.
    *
    * The returned object is owned by the service and valid until the next call: the
    * caller must not retain or mutate it. This keeps the frame allocation-free on the
    * render-loop hot path (`AGENTS.md` §4).
    */
   sampleFrame(): Readonly<InputFrame>;
+  /**
+   * Report how many ticks the sim ran for the frame returned by the latest
+   * {@link sampleFrame} call — the count `SimLoop.frame` returned
+   * (`services/clock`), called synchronously right after it.
+   *
+   * `0` means the frame stepped no tick, so nothing read the frame's `pressed`
+   * edges: they return to the service and the next sample re-offers them under a
+   * fresh `seq`, where `sim/input-edges`' per-`seq` dedupe hands each bit to
+   * exactly one tick (R-18.2). One or more means a tick read them and nothing is
+   * re-offered. The report is synchronous, and the phase-change and focus-loss
+   * clears drop the edges with it, so no press is restored across a session-state
+   * change or a blur (R-18.2, `08` §10.7).
+   */
+  noteTicksStepped(count: number): void;
   /**
    * Tell the service the session's current phase. While the phase is not
    * `RUN_ACTIVE` or `BOSS_INTRO` the frame has zero `move` and no `buttons`, and

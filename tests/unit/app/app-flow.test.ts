@@ -193,6 +193,7 @@ function createHarness(
           frame.seq += 1;
           return frame;
         },
+        noteTicksStepped() {},
         setSessionPhase() {},
         setCamSensitivity(value) {
           input.sensitivity = value;

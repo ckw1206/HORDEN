@@ -317,6 +317,104 @@ describe("buttons and edges (R-14.6)", () => {
   });
 });
 
+describe("re-offering a frame no tick read (R-18.2, R-14.6)", () => {
+  it("noteTicksStepped(0) returns the last sample's edges; the next sample re-offers them under a fresh seq", () => {
+    const r = makeRig();
+    r.live();
+    r.down("Space");
+    const latched = r.svc.sampleFrame();
+    expect(latched.pressed).toBe(INPUT_BUTTON.JUMP);
+    const firstSeq = latched.seq; // the frame object is reused, so read the seq now
+    r.svc.noteTicksStepped(0);
+    const again = r.svc.sampleFrame();
+    expect(again.pressed).toBe(INPUT_BUTTON.JUMP);
+    expect(again.seq).not.toBe(firstSeq);
+  });
+
+  it("noteTicksStepped(1) says a tick read the edges: the next sample carries none", () => {
+    const r = makeRig();
+    r.live();
+    r.down("ShiftLeft");
+    expect(r.svc.sampleFrame().pressed).toBe(INPUT_BUTTON.DASH);
+    r.svc.noteTicksStepped(1);
+    expect(r.svc.sampleFrame().pressed).toBe(0);
+  });
+
+  it("a re-offered edge and a press made after the sample both appear in the next sample", () => {
+    const r = makeRig();
+    r.live();
+    r.down("Space");
+    expect(r.svc.sampleFrame().pressed).toBe(INPUT_BUTTON.JUMP);
+    r.svc.noteTicksStepped(0);
+    r.down("KeyR");
+    expect(r.svc.sampleFrame().pressed).toBe(INPUT_BUTTON.JUMP | INPUT_BUTTON.ULTIMATE);
+  });
+
+  it("the edge re-offers even though the key was released after the sample", () => {
+    const r = makeRig();
+    r.live();
+    r.down("Space");
+    r.up("Space");
+    expect(r.svc.sampleFrame().pressed).toBe(INPUT_BUTTON.JUMP);
+    r.svc.noteTicksStepped(0);
+    const again = r.svc.sampleFrame();
+    expect(again.pressed).toBe(INPUT_BUTTON.JUMP);
+    expect(again.buttons).toBe(0);
+  });
+
+  it("two reports of one zero-tick frame re-offer the edge once, not twice", () => {
+    const r = makeRig();
+    r.live();
+    r.down("Space");
+    expect(r.svc.sampleFrame().pressed).toBe(INPUT_BUTTON.JUMP);
+    r.svc.noteTicksStepped(0);
+    r.svc.noteTicksStepped(0);
+    expect(r.svc.sampleFrame().pressed).toBe(INPUT_BUTTON.JUMP);
+    r.svc.noteTicksStepped(1);
+    expect(r.svc.sampleFrame().pressed).toBe(0);
+  });
+
+  it("the report of a frame that latched no edge re-offers nothing", () => {
+    const r = makeRig();
+    r.live();
+    expect(r.svc.sampleFrame().pressed).toBe(0);
+    r.svc.noteTicksStepped(0);
+    expect(r.svc.sampleFrame().pressed).toBe(0);
+  });
+
+  it("edges re-offered after a read are gone: a later zero-tick report cannot resurrect them", () => {
+    const r = makeRig();
+    r.live();
+    r.down("KeyR");
+    expect(r.svc.sampleFrame().pressed).toBe(INPUT_BUTTON.ULTIMATE);
+    r.svc.noteTicksStepped(1); // a tick read it
+    expect(r.svc.sampleFrame().pressed).toBe(0);
+    r.svc.noteTicksStepped(0); // this frame latched nothing
+    expect(r.svc.sampleFrame().pressed).toBe(0);
+  });
+
+  it("a session-state change between the sample and the report drops the edges: no press survives it (R-18.2)", () => {
+    const r = makeRig();
+    r.live();
+    r.down("Space");
+    expect(r.svc.sampleFrame().pressed).toBe(INPUT_BUTTON.JUMP);
+    r.svc.setSessionPhase("PAUSED");
+    r.svc.noteTicksStepped(0);
+    r.svc.setSessionPhase("RUN_ACTIVE");
+    expect(r.svc.sampleFrame().pressed).toBe(0);
+  });
+
+  it("a focus loss between the sample and the report drops the edges too (`08` §10.7)", () => {
+    const r = makeRig();
+    r.live();
+    r.down("Space");
+    expect(r.svc.sampleFrame().pressed).toBe(INPUT_BUTTON.JUMP);
+    r.doc.defaultView.dispatchEvent(new Event("blur"));
+    r.svc.noteTicksStepped(0);
+    expect(r.svc.sampleFrame().pressed).toBe(0);
+  });
+});
+
 describe("document-level keys (`08` §10.7)", () => {
   it("a keydown dispatched on the document moves W while live (`08` §10.7, R-14.6)", () => {
     const r = makeRig();
