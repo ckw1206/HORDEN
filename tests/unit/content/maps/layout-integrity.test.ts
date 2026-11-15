@@ -4,10 +4,15 @@
  *
  * Clearance is the widest mobile capsule that walks the floor: the player's
  * (`R-2.7`) or the widest enemy archetype's (`R-11.2`), whichever is larger.
- * Enemy movement collides with movement-blocking obstacles only, and platforms
- * and ramps are surfaces it crosses (`07` §4.4, `DECISIONS.md` D-451), so the
- * walkable grid here is the arena bounds minus those obstacles, each expanded by
- * that clearance (`R-2.4`, `R-11.15`).
+ * Two walkable grids, each the arena bounds minus a set of walls expanded by
+ * that clearance (`R-2.4`, `R-11.15`):
+ * - the enemy grid: movement-blocking obstacles only, since platforms and ramps
+ *   are surfaces an enemy crosses (`07` §4.4, `DECISIONS.md` D-451);
+ * - the player grid: the same walls, plus the player's footing (`R-2.5`): a cell
+ *   joins its neighbour only when their ground heights differ by at most a step,
+ *   so a platform's or a ramp's side is a wall and its top is reached up a ramp.
+ *   A pocket sealed by platforms is caught. Jumping is not modelled, so the grid
+ *   is stricter than the controller.
  */
 
 import { describe, expect, it } from "vitest";
@@ -15,6 +20,7 @@ import { VERDANT_REGIONS, type RegionDef } from "@/content/maps/verdant_wilds";
 import { ARCHETYPE_STATS } from "@/content/enemies";
 import { PLAYER_CAPSULE_RADIUS_M } from "@/content/player";
 import { MAX_STEP_HEIGHT_M } from "@/content/hazards";
+import { sampleGroundHeight } from "@/sim/world";
 
 /** Flood-fill cell size, metres. Finer than the thinnest authored obstacle. */
 const CELL_M = 0.25;
@@ -27,13 +33,30 @@ function widestClearance(): number {
 
 const CLEARANCE_M = widestClearance();
 
-function blockedAt(region: RegionDef, x: number, z: number, r: number): string | null {
+interface Wall {
+  readonly id: string;
+  readonly minX: number;
+  readonly maxX: number;
+  readonly minZ: number;
+  readonly maxZ: number;
+}
+
+/** What an enemy walks against: movement-blocking obstacles only (D-451). */
+function enemyWalls(region: RegionDef): Wall[] {
+  return region.obstacles.filter((o) => o.blocksMovement).map((o) => ({ id: o.id, ...o.aabb }));
+}
+
+function blockedAt(
+  region: RegionDef,
+  x: number,
+  z: number,
+  r: number,
+  walls = enemyWalls(region),
+): string | null {
   const b = region.bounds;
   if (x < b.minX + r || x > b.maxX - r || z < b.minZ + r || z > b.maxZ - r) return "bounds";
-  for (const o of region.obstacles) {
-    if (!o.blocksMovement) continue;
-    const a = o.aabb;
-    if (x > a.minX - r && x < a.maxX + r && z > a.minZ - r && z < a.maxZ + r) return o.id;
+  for (const a of walls) {
+    if (x > a.minX - r && x < a.maxX + r && z > a.minZ - r && z < a.maxZ + r) return a.id;
   }
   return null;
 }
@@ -51,16 +74,28 @@ function cellOf(region: RegionDef, x: number, z: number, cols: number): number {
   return r * cols + c;
 }
 
-function floodFrom(region: RegionDef, x: number, z: number): Grid {
+/**
+ * Flood the free cells from `(x, z)`. With `footing`, a step between neighbours is
+ * taken only if their ground heights differ by at most `MAX_STEP_HEIGHT_M` (the
+ * player, `R-2.5`); without it, every free neighbour is reachable (an enemy, D-451).
+ */
+function floodFrom(region: RegionDef, x: number, z: number, footing = false): Grid {
+  const walls = enemyWalls(region);
+  const surface = {
+    floorY: region.floorY,
+    elevation: region.elevation.map((p) => ({ ...p.aabb, isRamp: p.isRamp, riseAxis: p.riseAxis })),
+  };
   const b = region.bounds;
   const cols = Math.round((b.maxX - b.minX) / CELL_M);
   const rows = Math.round((b.maxZ - b.minZ) / CELL_M);
   const free = new Uint8Array(cols * rows);
+  const height = new Float64Array(cols * rows);
   for (let r = 0; r < rows; r += 1) {
     for (let c = 0; c < cols; c += 1) {
       const cx = b.minX + (c + 0.5) * CELL_M;
       const cz = b.minZ + (r + 0.5) * CELL_M;
-      free[r * cols + c] = blockedAt(region, cx, cz, CLEARANCE_M) === null ? 1 : 0;
+      free[r * cols + c] = blockedAt(region, cx, cz, CLEARANCE_M, walls) === null ? 1 : 0;
+      height[r * cols + c] = sampleGroundHeight(surface, cx, cz);
     }
   }
   const reached = new Uint8Array(cols * rows);
@@ -84,6 +119,9 @@ function floodFrom(region: RegionDef, x: number, z: number): Grid {
     ];
     for (const n of next) {
       if (n < 0 || free[n] !== 1 || reached[n] === 1) continue;
+      if (footing && Math.abs((height[n] as number) - (height[i] as number)) > MAX_STEP_HEIGHT_M) {
+        continue;
+      }
       reached[n] = 1;
       queue[tail++] = n;
     }
@@ -114,15 +152,15 @@ describe("map layout integrity — every shipped region", () => {
         expect(bad).toEqual([]);
       });
 
-      it("R-13.2/R-11.15: every placed point is reachable on foot from playerStart (no soft-lock)", () => {
-        const g = floodFrom(region, region.playerStart.x, region.playerStart.z);
+      it("R-13.2/R-2.5: every placed point is reachable on foot by the player from playerStart (no soft-lock)", () => {
+        const g = floodFrom(region, region.playerStart.x, region.playerStart.z, true);
         const unreached = placedPoints(region)
           .filter((p) => g.reached[cellOf(region, p.x, p.z, g.cols)] !== 1)
           .map((p) => p.label);
         expect(unreached).toEqual([]);
       });
 
-      it("07 §4.4: the walkable floor is one connected area (no sealed pocket)", () => {
+      it("07 §4.4: the enemy-walkable floor is one connected area (no sealed pocket)", () => {
         const g = floodFrom(region, region.playerStart.x, region.playerStart.z);
         let free = 0;
         let reached = 0;
@@ -211,5 +249,32 @@ describe("map layout integrity — every shipped region", () => {
       reached += g.reached[i] as number;
     }
     expect(reached).toBeLessThan(free);
+  });
+
+  it("negative control: platforms ringing a portal anchor soft-lock the player but not an enemy", () => {
+    const base = VERDANT_REGIONS[0] as RegionDef;
+    const p = base.portalAnchors[0] as RegionDef["portalAnchors"][number];
+    const plat = (id: string, minX: number, maxX: number, minZ: number, maxZ: number) => ({
+      id,
+      aabb: { minX, maxX, minY: 0, maxY: 2, minZ, maxZ },
+      isRamp: false,
+      enemyReachable: true,
+    });
+    const sealed = {
+      ...base,
+      // The ring alone, so no authored ramp can bridge onto it.
+      elevation: [
+        plat("t_n", p.x - 4, p.x + 4, p.z + 3, p.z + 4),
+        plat("t_s", p.x - 4, p.x + 4, p.z - 4, p.z - 3),
+        plat("t_e", p.x + 3, p.x + 4, p.z - 3, p.z + 3),
+        plat("t_w", p.x - 4, p.x - 3, p.z - 3, p.z + 3),
+      ],
+    } as RegionDef;
+    const reach = (footing: boolean) =>
+      floodFrom(sealed, sealed.playerStart.x, sealed.playerStart.z, footing).reached[
+        cellOf(sealed, p.x, p.z, Math.round((sealed.bounds.maxX - sealed.bounds.minX) / CELL_M))
+      ];
+    expect(reach(true)).toBe(0);
+    expect(reach(false)).toBe(1);
   });
 });

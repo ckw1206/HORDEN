@@ -11,11 +11,13 @@
  */
 
 import { describe, expect, it } from "vitest";
+import { requireRegion, type VerdantRegionId } from "@/content/maps/verdant_wilds";
 import {
   HAZARD_DEFS,
   HAZARD_KINDS,
   HAZARD_SOURCES,
   LAVA_PATCHES,
+  PORTAL_ACTIVATION_RADIUS_M,
   SPIKE_CLUSTERS,
   assertValidHazardCatalog,
   hazardDefsById,
@@ -203,33 +205,27 @@ describe("M5 hazards — 07 §6.6 placement constraints", () => {
   });
 
   it("07 §6.6: every lava patch is off the direct playerStart -> portalAnchor path", () => {
-    // Region 2's playerStart is the origin and its portal anchor is (-52, -52).
-    const ax = 0;
-    const az = 0;
-    const bx = -52;
-    const bz = -52;
-    const vx = bx - ax;
-    const vz = bz - az;
-    const lenSq = vx * vx + vz * vz;
-
+    // Read from region 2's record, so a moved anchor is checked where it stands.
+    const deep = requireRegion("region_verdant_deep" as VerdantRegionId);
+    const ax = deep.playerStart.x;
+    const az = deep.playerStart.z;
+    const portal = deep.portalAnchors[0]!;
+    const steps = 1000;
     for (const lava of LAVA_PATCHES) {
-      // Nearest corner of the patch to the segment.
+      // Nearest point of the patch's footprint to the segment, sampled along it.
       let nearest = Number.POSITIVE_INFINITY;
-      for (const px of [lava.aabb.minX, lava.aabb.maxX]) {
-        for (const pz of [lava.aabb.minZ, lava.aabb.maxZ]) {
-          const wx = px - ax;
-          const wz = pz - az;
-          const t = Math.max(0, Math.min(1, (wx * vx + wz * vz) / lenSq));
-          const cx = ax + t * vx;
-          const cz = az + t * vz;
-          const dx = px - cx;
-          const dz = pz - cz;
-          nearest = Math.min(nearest, Math.sqrt(dx * dx + dz * dz));
-        }
+      for (let i = 0; i <= steps; i += 1) {
+        const x = ax + ((portal.x - ax) * i) / steps;
+        const z = az + ((portal.z - az) * i) / steps;
+        const dx = Math.max(lava.aabb.minX - x, 0, x - lava.aabb.maxX);
+        const dz = Math.max(lava.aabb.minZ - z, 0, z - lava.aabb.maxZ);
+        nearest = Math.min(nearest, Math.sqrt(dx * dx + dz * dz));
       }
-      // 07 §6.6 requires them off the direct path; 07's own bracket is broad, so
-      // this asserts a real clearance rather than a token one.
-      expect(nearest, `${lava.id} clearance from the direct path`).toBeGreaterThan(30);
+      // Off the path with room to spare: the player charging anywhere inside the
+      // portal's activation radius (`R-1.9`) stands off the lava.
+      expect(nearest, `${lava.id} clearance from the direct path`).toBeGreaterThan(
+        PORTAL_ACTIVATION_RADIUS_M,
+      );
     }
   });
 

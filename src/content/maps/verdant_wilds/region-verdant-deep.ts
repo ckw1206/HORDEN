@@ -28,11 +28,11 @@
  * - `R-2.4` — every AABB lies inside `bounds`.
  * - `R-2.5` — every platform top is `<= MAX_ELEVATION_M`; the 4.5 m overlook is
  *   `07` §4.5's stated max for this region.
- * - `R-13.4` — the portal anchor's nearest spawn anchor is **23.431 m**, above
+ * - `R-13.4` — the portal anchor's nearest spawn anchor is **24.166 m**, above
  *   `PORTAL_MIN_ENEMY_CLEAR_M` (10.0 m).
  * - `R-13.8` / `07` §6.6 — 5 lava patches, each within the 8×8 m–14×14 m bracket,
  *   each off the direct `playerStart → portalAnchor` path. Measured: the nearest
- *   patch corner is **39.8 m** from that segment, so walking straight to the
+ *   patch edge is **5.0 m** from that segment, so walking straight to the
  *   portal never crosses lava.
  * - `07` §4.4 — every surface is enemy-reachable.
  *
@@ -399,7 +399,7 @@ export const regionVerdantDeep: RegionDef = {
   ],
 
   // `R-11.15`'s anchor set for region 2. Every anchor clears the portal anchor by
-  // `PORTAL_MIN_ENEMY_CLEAR_M` (`R-13.4`); the nearest, (-48, -30), is 23.431 m away.
+  // `PORTAL_MIN_ENEMY_CLEAR_M` (`R-13.4`); the nearest, (-30, 10), is 24.166 m away.
   spawnAnchors: [
     { x: -48, y: 0, z: -30 },
     { x: 45, y: 0, z: -45 },
@@ -413,11 +413,12 @@ export const regionVerdantDeep: RegionDef = {
     { x: 30, y: 0, z: -10 },
   ],
 
-  // `R-13.4` / `R-1.9`: one anchor, 23.431 m from the nearest spawn anchor. The
+  // `R-13.4` / `R-1.9`: one anchor, 24.166 m from the nearest spawn anchor. The
   // portal *spawns* on Guardian death (`R-1.8`); this authors only its position.
-  // It stands in open ground, out of every platform's shadow: from any side, the
-  // straight walk to it meets only solids it can slide off (`07` §7.2.1).
-  portalAnchors: [{ x: -30.0, y: 0, z: -45.0 }],
+  // It stands in open ground north-west of the root ring, clear of every
+  // platform's side and off every root-ring wall's line; the seed-pinned Classic,
+  // boss-run and rich gates reach it (`07` §7.2.1).
+  portalAnchors: [{ x: -20.0, y: 0, z: 32.0 }],
 
   playerStart: { x: 0, y: 0, z: 0 },
 

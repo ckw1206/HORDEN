@@ -234,23 +234,33 @@ describe("P3 economy pacing (bot, Normal)", { timeout: 3_600_000 }, () => {
     expect(stopped.length).toBeGreaterThan(0);
     for (const s of stopped) {
       expect(s.bySource.runComplete, `${s.scenario}#${s.seed} completion bonus`).toBe(0);
+      // R-15.10: the bank never shrinks. From the stop request until the manual
+      // end latches the run keeps simulating, and what combat banks in that tail
+      // stays banked ("kills already banked stay"), in either mode.
+      const after = (src: EssenceSource) => s.bySource[src] - s.bankedLedger![src];
+      for (const src of ESSENCE_SOURCES) {
+        expect(
+          after(src),
+          `${s.scenario}#${s.seed}: ${src} Essence after the stop request`,
+        ).toBeGreaterThanOrEqual(0);
+      }
       if (s.scenario.startsWith("classic")) {
-        expect(s.essence, `${s.scenario}#${s.seed}`).toBe(s.bankedBeforeAbandon);
+        // Everything earned since the stop request is in-run combat banks: nothing
+        // may appear in the region-clear or completion slots (R-15.10).
+        expect(after("regionClear"), `${s.scenario}#${s.seed} region clear`).toBe(0);
+        expect(s.essence - s.bankedBeforeAbandon!, `${s.scenario}#${s.seed}`).toBe(
+          after("kill") +
+            after("elite") +
+            after("boss") +
+            after("skip") +
+            after("xpCap") +
+            after("roundEvent"),
+        );
       } else {
         // Survival banks the scoreboard Essence at run end only (R-15.6), so it is
         // empty at the stop request; its value at settle is asserted equal to
         // `floor(score / 100)` in the R-15.12/R-15.6 test over these same samples.
         expect(s.bankedLedger!.survivalScore, `${s.scenario}#${s.seed}`).toBe(0);
-        // R-15.10: the bank never shrinks. From the stop request until the manual
-        // end latches the run keeps simulating, and what combat banks in that tail
-        // stays banked ("kills already banked stay").
-        const after = (src: EssenceSource) => s.bySource[src] - s.bankedLedger![src];
-        for (const src of ESSENCE_SOURCES) {
-          expect(
-            after(src),
-            `${s.scenario}#${s.seed}: ${src} Essence after the stop request`,
-          ).toBeGreaterThanOrEqual(0);
-        }
         // Everything earned since the stop request is the scoreboard settlement
         // plus in-run combat banks — nothing may appear in the region-clear or
         // completion slots (R-15.12, R-15.10).

@@ -44,8 +44,10 @@ const HALF_MAIN = ARENA_EXTENT_MAIN_M / 2;
  * The region registry of this map: each region record paired with the file that
  * authors it, in `R-13.1`'s classic order. This table is the one place a region
  * is registered; the record list, the load-time sources and the `MapDef.regions`
- * lookup all derive from it, and every layout and reach test iterates it, so a
- * region added here is validated and tested with no other edit (`07` §3.4).
+ * lookup all derive from it, and the load-time validator and the layout-integrity
+ * suite iterate it, so a region added here is validated with no other edit. The
+ * enemy-reach suite is not generic: each chokepoint or ramp gets its own case
+ * (`07` §3.4).
  *
  * Declaration order here **is** the classic order, which is why it is written as
  * an explicit array rather than derived from the id list: `R-16.4` forbids a
