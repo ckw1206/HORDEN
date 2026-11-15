@@ -71,15 +71,19 @@ export const ExperienceSystem: SystemDef = {
     // literal it returns. It is reached per tick only when an orb exists.
     if (run.orbs.length === 0) return;
     const pickupRadiusPct = derivedStatBlock(run).pickupRadiusPct;
-    // R-1.19: a fleeing orb stays inside the region's bounds and stops at its obstacles.
-    const region = requireRegion(sim.world.stage.regionId as RegionDef["id"]);
+    // R-1.19: a fleeing orb stays inside the region's bounds and stops at its obstacles. The
+    // region is looked up only under a flee challenge; without one the magnet path runs.
+    const region =
+      run.challenge.orbFleeSpeedMps > 0
+        ? requireRegion(sim.world.stage.regionId as RegionDef["id"])
+        : null;
     const healed = stepOrbCollection(
       run,
       pickupRadiusPct,
       DT_SECONDS,
       (event) => sim.events.emit(event),
-      region.bounds,
-      enemySolidsFor(region),
+      region?.bounds,
+      region === null ? undefined : enemySolidsFor(region),
     );
     // `R-9.3`/`R-7.10`: a collected heal globe restores HP, scaled by `healingEffectiveness`.
     if (healed > 0) healPlayer(sim.world, healed, runHealingEffectiveness(run));

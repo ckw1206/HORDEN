@@ -720,3 +720,28 @@ describe("createRunRenderer — uploads cover only the live prefix (09 §4.4)", 
     renderer.dispose();
   });
 });
+
+describe("createRunRenderer — setEnemyScale reaches the enemy lanes (R-1.18)", () => {
+  /** The x-axis length of the first enemy instance's matrix after the pop-in has settled. */
+  function enemyInstanceScale(scale: number | null): number {
+    const renderer = mount();
+    if (scale !== null) renderer.setEnemyScale?.(scale);
+    const snap = makeSnapshot(rows(1, [MESH_KIND.ENEMY_BASIC], 1), { tick: 1, alpha: 0 });
+    for (let i = 0; i < 60; i += 1) renderer.draw(snap, 1 / 60, null);
+    const basic = (seen.scene!.children[1]!.children as InstancedMesh[]).find(
+      (m) =>
+        m.count === 1 && (m.material as Material).side !== BackSide && m.instanceColor !== null,
+    )!;
+    const e = basic.instanceMatrix.array;
+    const length = Math.hypot(e[0]!, e[1]!, e[2]!);
+    renderer.dispose();
+    return length;
+  }
+
+  it("R-1.18: setEnemyScale(1.6) draws an enemy 1.6 times its unscaled size", () => {
+    const plain = enemyInstanceScale(null);
+    expect(plain).toBeGreaterThan(0);
+    expect(enemyInstanceScale(1.6) / plain).toBeCloseTo(1.6, 5);
+    expect(enemyInstanceScale(1) / plain).toBeCloseTo(1, 9);
+  });
+});

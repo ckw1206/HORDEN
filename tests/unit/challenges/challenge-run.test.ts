@@ -25,7 +25,8 @@ import {
   stepOrbMagnetAndPickup,
   type OrbState,
 } from "@/sim/progression";
-import { buildSolidSet, type SolidSet } from "@/sim/world";
+import { requireRegion, type RegionDef } from "@/content/maps/verdant_wilds";
+import { buildSolidSet, enemySolidsFor, type SolidSet } from "@/sim/world";
 import { createFixtureSpec } from "../../harness/content-fixture";
 import { makeSim } from "../../harness/make-sim";
 
@@ -209,5 +210,48 @@ describe("R-1.19: Shy Gems on a real run", () => {
   it("R-1.19: with no challenge the same orb stays put (outside the R-9.4 magnet)", () => {
     const { before, after } = distanceAfterOneTick();
     expect(after).toBeCloseTo(before, 9);
+  });
+});
+
+describe("R-1.19: Shy Gems on a real run stay inside the region and stop at its obstacles", () => {
+  /**
+   * A carnival run with the player moved to (playerX, z) and one XP orb placed at (orbX, z): in
+   * the flee band, east of the player. Steps one tick and returns the orb's x.
+   */
+  function orbXAfterOneTick(playerX: number, orbX: number, z: number): number {
+    const h = run("carnival");
+    const prog = h.sim.world.progression;
+    prog.playerX = playerX;
+    prog.playerZ = z;
+    spawnXpOrbs(prog, "basic", 1, 1, orbX, z);
+    const orb = prog.orbs[prog.orbs.length - 1]!;
+    h.step(1);
+    return orb.x;
+  }
+
+  function regionOf() {
+    const { sim } = run("carnival");
+    return requireRegion(sim.world.stage.regionId as RegionDef["id"]);
+  }
+
+  it("R-1.19/R-2.4: an orb at the region's east edge does not flee past its bounds", () => {
+    const { bounds } = regionOf();
+    const limit = bounds.maxX - ORB_RADIUS_M;
+    const orbX = limit - 0.01;
+    const x = orbXAfterOneTick(orbX - effectivePickupRadius(0) - 0.5, orbX, 0);
+    expect(x).toBeLessThanOrEqual(limit);
+    expect(x).toBeGreaterThan(orbX - 1e-9);
+  });
+
+  it("R-1.19: an orb against one of the region's obstacles does not step through it", () => {
+    // The first solid that is a wall at ground height (not a ramp, spans the orb's band).
+    const box = enemySolidsFor(regionOf()).boxes.find(
+      (b) => !b.isRamp && b.minY < 2 * ORB_RADIUS_M && b.maxY > 0,
+    )!;
+    const z = (box.minZ + box.maxZ) / 2;
+    // The centre sits 1 cm short of the face, so one flee step would cross it.
+    const orbX = box.minX - 0.01;
+    const x = orbXAfterOneTick(orbX - effectivePickupRadius(0) - 0.5, orbX, z);
+    expect(x).toBe(orbX);
   });
 });

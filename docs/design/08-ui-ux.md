@@ -433,7 +433,7 @@ Camp's launch bar (UI v2 §5.2) shows, for the highlighted creature:
 | Summary | the chosen creature, mode, difficulty, challenge | read-back: the details window and the three segmented controls show them |
 | **Begin run** | primary action | builds `SimDeps` and calls `createSim` (`02` §2.1) |
 
-"Begin run" is the only edge from `Camp` (N1) to `Run` (N8), and `Enter` activates it. Survival shows no region row (R-1.12: no regions) — the row is absent, not a disabled control. The last creature, mode and difficulty are remembered (UI v2 F1, §3.1), so a returning player goes from Play to `Enter` to the run.
+"Begin run" is the only edge from `Camp` (N1) to `Run` (N8), and `Enter` activates it. Survival shows no region row (R-1.12: no regions) — the row is absent, not a disabled control. The last creature, mode, difficulty and challenge are remembered (UI v2 F1, §3.1), so a returning player goes from Play to `Enter` to the run.
 
 ### 5.4 Disabled states on this screen
 
