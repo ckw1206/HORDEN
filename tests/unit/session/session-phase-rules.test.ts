@@ -162,3 +162,36 @@ describe("R-1.10 / R-13.5: the region clear forces a level-up", () => {
     expect(run.level).toBe(level);
   });
 });
+
+describe("R-19.11 / R-1.10 interactions with the level-up window", () => {
+  it("R-19.11: a queued round choice is discarded when the player is down", () => {
+    const h = harness();
+    h.sim.world.round.pendingRoundChoice = true;
+    setPlayerHealth(h, 0);
+    h.step(1);
+    expect(h.sim.world.run.phase).not.toBe("LEVEL_UP");
+    for (let i = 0; i < 200 && h.sim.world.run.phase !== "RUN_RESULTS"; i += 1) h.step(1);
+    expect(h.sim.world.run.phase).toBe("RUN_RESULTS");
+  });
+
+  it("R-1.10: a portal entry during grace keeps the session in LEVEL_UP", () => {
+    const h = harness();
+    const { sim } = h;
+    const fsm = sim.world.stage;
+    const run = sim.world.progression;
+    run.pendingLevelCount = 1;
+    h.step(1);
+    expect(run.levelUpState).toBe("LU_GRACE");
+    const portal = spawnPortal(requireRegion(fsm.regionId));
+    fsm.portalLive = true;
+    fsm.portalChargeTicks = PORTAL_CHARGE_TICKS_REQUIRED - 1;
+    fsm.state = "PORTAL_SPAWNED";
+    run.playerX = portal.position.x;
+    run.playerY = portal.position.y;
+    run.playerZ = portal.position.z;
+    const region = fsm.regionIndex;
+    for (let i = 0; i < 20; i += 1) h.step(1);
+    expect(fsm.regionIndex).toBe(region + 1);
+    expect(sim.world.run.phase).toBe("LEVEL_UP");
+  });
+});

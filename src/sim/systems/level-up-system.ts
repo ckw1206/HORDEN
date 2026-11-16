@@ -354,13 +354,14 @@ export const LevelUpSystem: SystemDef = {
       return;
     }
 
-    // R-18.7 / 05 §3.2: a death during the grace ticks (R-14.4), or with a level
-    // still queued, discards the level-up. The session leaves LEVEL_UP by its one
+    // R-18.7 / 05 §3.2: a death during the grace ticks (R-14.4), or with a level or
+    // round choice (R-19.11) still queued, discards it. The session leaves LEVEL_UP by its one
     // legal exit, so the run can then enter RUN_RESULTS (R-1.14).
     if (
       playerIsDowned(sim.world) &&
       (run.levelUpState === "LU_GRACE" ||
-        (run.levelUpState === "LU_IDLE" && run.pendingLevelCount > 0))
+        (run.levelUpState === "LU_IDLE" &&
+          (run.pendingLevelCount > 0 || sim.world.round.pendingRoundChoice)))
     ) {
       const inLevelUp = sim.world.run.phase === "LEVEL_UP";
       ctx.applySelection(run, { kind: "discard" });
