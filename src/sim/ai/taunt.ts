@@ -2,22 +2,22 @@
  * `sim/ai/taunt` — the guardian taunt (`04` §7.1, `DECISIONS.md` D-453).
  *
  * A taunting summon is one whose ability record carries a cleave: a `summon` block with a
- * positive `baseDamage` and `radiusM` (today `verdant_maw`'s thorned guardian). This module
- * chooses, for an enemy position, the taunting summon whose `radiusM` reaches it; a summon is
- * a candidate only while it lives (`summon.lifetimeS`, `R-5.16`), because a summon that has
- * expired is no longer in the `Summon` store.
+ * positive `baseDamage` and `radiusM` (today `verdant_maw`'s thorned guardian). An enemy
+ * whose position lies within that `radiusM` of the summon thinks toward the summon instead of
+ * the player; the taunt lasts as long as the summon lives (`summon.lifetimeS`, `R-5.16`),
+ * because a summon that has expired is no longer in the `Summon` store.
  *
- * It is not yet wired into enemy movement, so no enemy is taunted in a run today. D-453 fixes
- * the intended use: movement only (aggro and the behaviour module's target), while attacks
- * still target the player alone.
+ * The taunt pulls enemy **movement** only: `EnemyAISystem` hands the taunt target to the aggro
+ * FSM and the behaviour module, while `EnemyAttackSystem` measures its range to the player
+ * alone (no rule gives the guardian health, so enemies cannot damage it).
  *
  * Priority: the nearest taunting summon in reach wins; equal distances break by ascending
  * entity index (`R-2.11`). An enemy in no summon's reach chases the player as before.
  *
  * Determinism and allocation (`AGENTS.md` §4): {@link collectTaunters} runs once per tick and
- * walks the `Summon` store's slots ascending into a per-world preallocated set (its one
- * allocation is the store's `slots()` iterator); {@link tauntTargetInto} runs per enemy think,
- * reads that set by index, uses `+ - *` only and allocates nothing.
+ * walks the `Summon` store's slots ascending into a per-world preallocated set; a tick with no
+ * live summon returns before the walk and allocates nothing. {@link tauntTargetInto} runs per
+ * enemy think, reads that set by index, uses `+ - *` only and allocates nothing.
  */
 
 import { SUMMON_MAX_ACTIVE, abilityDefsById, type AbilityDef } from "@/content/abilities";
@@ -34,6 +34,7 @@ export interface TauntSet {
 
 /** The store reads the collection needs (`Summon`, `Transform`). */
 interface SummonSlots {
+  liveCount(): number;
   slots(): Iterable<number>;
   get(index: number): { readonly purpose: string } | undefined;
 }
@@ -68,7 +69,7 @@ export function collectTaunters(world: {
   set.count = 0;
   const summons = world.stores.byName.get("Summon") as SummonSlots | undefined;
   const transforms = world.stores.byName.get("Transform") as TransformXZ | undefined;
-  if (summons === undefined || transforms === undefined) return set;
+  if (summons === undefined || transforms === undefined || summons.liveCount() === 0) return set;
   for (const index of summons.slots()) {
     if (set.count === SUMMON_MAX_ACTIVE) break;
     const row = summons.get(index);

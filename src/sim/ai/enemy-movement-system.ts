@@ -72,6 +72,7 @@ import {
   type EnemyAiRecord,
 } from "./enemy-ai-core";
 import { collectNeighbours, type EnemyAiScratch } from "./enemy-ai-scratch";
+import { collectTaunters, tauntTargetInto } from "./taunt";
 import { applyStatusInterrupt } from "./enemy-damage-reaction";
 import {
   AVOID_PROBE_M,
@@ -207,6 +208,11 @@ function runEnemyAi(sim: Sim): void {
   const playerHandle = playerHandleOf(world);
   const playerAlive = playerHandle !== undefined;
   readPlayerPosition(world, transform, playerHandle, scratch.playerPos);
+  // D-453: an enemy in a guardian's reach thinks toward the guardian instead of the player.
+  // `scratch.playerPos` is the think target, reset to the player before each enemy's think.
+  const taunters = collectTaunters(world);
+  const playerX = scratch.playerPos.x;
+  const playerZ = scratch.playerPos.z;
 
   // Ascending entity index (`R-2.11`). `records` is a sparse array; the walk is
   // by index so a hole is skipped without changing the order of the rest.
@@ -238,6 +244,9 @@ function runEnemyAi(sim: Sim): void {
 
     // --- the staggered think (`R-11.7`) ---
     if (shouldThinkThisTick(index, tick)) {
+      scratch.playerPos.x = playerX;
+      scratch.playerPos.z = playerZ;
+      tauntTargetInto(taunters, selfX, selfZ, scratch.playerPos);
       thinkEnemy(
         world,
         scratch,

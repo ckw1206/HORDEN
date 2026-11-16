@@ -38,7 +38,10 @@ export interface EnemyAiScratch {
   readonly selfPos: Vec3;
   /** `input.selfVel`. */
   readonly selfVel: Vec3;
-  /** `input.playerPos`; read once per tick. */
+  /**
+   * `input.playerPos`: the player's position read once per tick, which `EnemyAISystem` resets
+   * before each think and replaces with a guardian's for a taunted enemy (`DECISIONS.md` D-453).
+   */
   readonly playerPos: Vec3;
   /** The steering input, rewritten per enemy per tick. */
   readonly steerInput: MutableSteerInput;

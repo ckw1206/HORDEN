@@ -733,7 +733,7 @@
 - **Date:** 2026-11-07 (decided by coordinator under owner delegation 2026-11-07).
 - **Decision:** the record gains `baseDamage: 18`, `radiusM: 2.6` (`04` §3.1 gives Thornback's melee reach as 2.6 m) and `areaTickIntervalS: 0.8`. The summon behaviour raises a stationary ability zone at the cast point for `summon.lifetimeS`, which hits every hostile in the radius each interval through the ordinary damage queue (`critEligible: false`). A summon record with no `baseDamage` or `radiusM` raises no zone. Supersedes D-150 (1) for the cleave.
 - **Why:** `04` §7.1 says the guardian "taunts and cleaves" and gives no number; 18 per 0.8 s for 12 s is about 270 to each hostile in reach, in line with a mid-level area ability, and one record field each to tune.
-- **Open:** the taunt would redirect enemy target choice, which is `sim/ai` and outside this change's write scope, and no rule gives its duration or priority. It is not implemented; `tests/unit/boss/verdant-maw-guardian.test.ts` asserts the cleave only. The `verdant_maw` case in `tests/unit/abilities/ultimates.test.ts` now fails because the cleave kills the harness's wave enemies and the level-up pause freezes the summon's lifetime; it needs `newHarness(seed, true)` (outside this change's write scope).
+- **Open:** superseded for the taunt by D-453, which builds it (movement only, owner to confirm). Originally: the taunt would redirect enemy target choice, which is `sim/ai` and outside this change's write scope, and no rule gives its duration or priority. It is not implemented; `tests/unit/boss/verdant-maw-guardian.test.ts` asserts the cleave only. The `verdant_maw` case in `tests/unit/abilities/ultimates.test.ts` now fails because the cleave kills the harness's wave enemies and the level-up pause freezes the summon's lifetime; it needs `newHarness(seed, true)` (outside this change's write scope).
 - **Reversal:** set `baseDamage` and `radiusM` back to 0.
 
 ## D-274 — Survival's enrage clock runs from the encounter's first ACTIVE tick; the Archfiend hosts `slamZone`
@@ -762,6 +762,7 @@
 - **Decision:** the guardian cleaves and does not taunt (D-273). The player-facing `description` of `verdant_maw` ("Devours the ground and spits out a thorned guardian.") names no taunt and needs no change; `04` §7.1's table now says the taunt is not built. The taunt is a known gap.
 - **Why:** a taunt redirects enemy target choice in `sim/ai`, and no rule gives its duration or priority. Text that promises it would be fake functionality (`AGENTS.md` §5).
 - **Reversal:** none needed; building the taunt is a later change that also amends `04`.
+- **Open:** superseded by D-453, which builds the taunt as movement only and amends `04` §7.1.
 
 ## D-281 — Stale tests brought to the P2 rules, not loosened
 
@@ -1199,9 +1200,9 @@
 
 - **Date:** 2026-11-15 (coordinator, under the owner's instruction to build the open gameplay items; **owner to confirm**).
 - **Decision:** a taunting summon is one whose ability record carries a cleave (a `summon` block with a positive `baseDamage` and `radiusM`; today only `verdant_maw`). Its taunt reach is the record's cleave `radiusM`, and it lasts for the summon's life (`summon.lifetimeS`, `R-5.16`): a summon that has expired is no longer in the `Summon` store. An enemy within that reach is drawn to the summon instead of the player. Priority: the nearest taunting summon in reach wins; equal distances break by ascending entity index (`R-2.11`). An enemy in no summon's reach chases the player. The taunt pulls enemy movement only (aggro distance and the behaviour module's target): attacks still target the player alone, and enemies cannot damage the guardian.
-- **State:** the target choice is built in `sim/ai/taunt` and tested; it is not yet wired into enemy movement, so no enemy is taunted in a run today. `04` §7.1 keeps "the taunt is not built" (D-280) until the hook lands with a test that fails without it.
+- **State:** built. `EnemyAISystem` sets each enemy's think target from `sim/ai/taunt` before its think; `EnemyAttackSystem` is unchanged and measures range to the player. `tests/unit/ai/taunt-movement.test.ts` fails if the hook is removed and shows an enemy outside the reach still chasing the player. `04` §7.1 and the `verdant_maw` record's header say the same.
 - **Why:** `04` §7.1 says the guardian "taunts and cleaves" and gives no number, and no rule gives a taunt's reach, duration or priority (D-273, D-280). Reusing the record's own cleave radius and the summon's lifetime adds no new value, so it is the smallest reversible option. No rule gives the guardian health, so letting enemies attack it would need an invented number; movement only keeps the record honest.
-- **Reversal:** delete `sim/ai/taunt` and its tests (and the enemy-movement call, once wired); restore D-273's and D-280's open notes.
+- **Reversal:** delete `sim/ai/taunt`, its call in `EnemyAISystem` and their tests; restore `04` §7.1's "the taunt is not built" and D-273's and D-280's open notes.
 
 ## D-457 — A `slamZone` eruption does not stun the player
 

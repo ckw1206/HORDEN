@@ -2,7 +2,9 @@
  * `verdant_maw` — the Thornback ultimate (`04` §3.2, `R-5.15`). Earth · summon ·
  * `manual`. Summons a guardian entity that cleaves for its lifetime: the `baseDamage` hit lands
  * on every hostile within `radiusM` of the cast point each `areaTickIntervalS`, for the summon's
- * `lifetimeS` (`DECISIONS.md` D-273). The taunt is not implemented.
+ * `lifetimeS` (`DECISIONS.md` D-273). The guardian also taunts: an enemy within `radiusM` of it
+ * chases it instead of the player for its lifetime. The taunt pulls enemy movement only; enemies
+ * cannot damage the guardian (`DECISIONS.md` D-453).
  */
 
 import type { AbilityDef } from "./types";

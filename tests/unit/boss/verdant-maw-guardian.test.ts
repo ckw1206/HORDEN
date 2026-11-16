@@ -5,7 +5,7 @@
  * hostile within `radiusM` of the cast point each `areaTickIntervalS`, for the summon's
  * `lifetimeS`, through the ordinary damage queue (so it publishes `DamageDealt`). A hostile
  * outside the radius is never hit, and nothing is hit once the summon has expired. The taunt
- * the record's description names is not implemented and is not asserted.
+ * (`DECISIONS.md` D-453) is asserted in `tests/unit/ai/taunt-movement.test.ts`.
  */
 
 import { describe, expect, it } from "vitest";

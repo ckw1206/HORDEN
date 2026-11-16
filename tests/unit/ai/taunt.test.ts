@@ -14,6 +14,7 @@ function world(summons: readonly (readonly [number, string, number, number])[]) 
     [
       "Summon",
       {
+        liveCount: () => sorted.length,
         slots: () => sorted.map((s) => s[0]),
         get: (i: number) => {
           const s = sorted.find((r) => r[0] === i);

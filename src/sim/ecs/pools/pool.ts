@@ -29,8 +29,8 @@
  * once at construction (`13` §5.4: pools are preallocated in `BOOTSTRAP` and
  * retained across region transitions, R-13.5). `acquire` at capacity returns
  * `null` and the *caller* applies the §3 overflow policy — the one documented
- * exception, the damage-instance pool's grow-once, is a per-pool policy owned by
- * the task that builds that pool, not a property of this mechanism.
+ * exception, the damage-instance pool's grow on exhaustion (doubling), is a per-pool
+ * policy of that pool (`sim/combat` `DamageQueue`), not a property of this mechanism.
  *
  * **No hot-path allocation (`13` §6.1, AGENTS.md §4).** The hot path is any code
  * reached from the fixed-timestep update or the render loop. `acquire` and
