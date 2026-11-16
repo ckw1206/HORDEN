@@ -17,6 +17,11 @@ import {
   heartwoodProjectileAddMax,
   heartwoodStatusDurationMult,
 } from "@/sim/heartwoods";
+import { createFireScratch } from "@/sim/abilities";
+import { ABILITY_DEFS } from "@/content/abilities";
+import { RUN_PROGRESSION_PLACEMENT } from "@/sim/hash/hashed-fields";
+import { heartwoodProjection } from "@/sim/hash/loot-fold";
+import { createRunProgression } from "@/sim/progression";
 import { playerHandleOf } from "@/sim/player";
 import { createFixtureSpec } from "../../../harness/content-fixture";
 import { makeSim } from "../../../harness/make-sim";
@@ -194,5 +199,39 @@ describe("R-22.7 heartwood effects", () => {
     statusStoreFor(h.sim.world).containerFor(foe).instances.length = 0;
     applyStatusToEntity(h.sim, foe, "Burn", source(null), flags);
     expect(remaining()).toBe(base);
+  });
+});
+
+describe("R-22.8, R-16.5 the heartwood hash fold", () => {
+  it("R-16.5: each heartwood id projects to its index in the content list", () => {
+    expect(heartwoodProjection([])).toEqual([]);
+    expect(heartwoodProjection(["hair_trigger"])).toEqual([0]);
+    expect(heartwoodProjection(["splinterfletch"])).toEqual([1]);
+    expect(heartwoodProjection(["bulwark_stance", "sapfury"])).toEqual([5, 4]);
+  });
+
+  it("R-22.8: the heartwoods are folded only when non-empty", () => {
+    const run = createRunProgression();
+    const entry = RUN_PROGRESSION_PLACEMENT.heartwoods;
+    expect(entry.foldWhen(run)).toBe(false);
+    run.heartwoods = ["hair_trigger"];
+    expect(entry.foldWhen(run)).toBe(true);
+  });
+});
+
+describe("R-5.10, R-22.7 the fan scratch has room for a heartwood's projectiles", () => {
+  it("R-22.7: the spread array is sized for the widest ability plus the largest heartwood add", () => {
+    const widest = ABILITY_DEFS.reduce(
+      (max, def) =>
+        Math.max(
+          max,
+          def.projectileCount +
+            def.upgradeTrack.reduce((n, entry) => n + (entry.projectileCountAdd ?? 0), 0),
+        ),
+      1,
+    );
+    expect(createFireScratch(ABILITY_DEFS).emission.spreadAngles.length).toBe(
+      widest + heartwoodProjectileAddMax(),
+    );
   });
 });

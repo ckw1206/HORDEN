@@ -19,10 +19,10 @@ import { createRunSurface, newRunSeed } from "@/app/run";
 import { createAppController, type AppControllerDeps } from "./app-controller";
 import { mountNotices } from "./notices";
 
-/** A mounted app. */
 /** `R-22.7` — the heartwood effects by id, for the Tree tab's node card. */
 const HEARTWOOD_INFO = Object.fromEntries(HEARTWOOD_EFFECTS.map((effect) => [effect.id, effect]));
 
+/** A mounted app. */
 export interface AppHandle {
   /** Stop any run, unmount the hub and remove everything the app mounted. */
   dispose(): void;

@@ -5,6 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { TREE_POINTS_MAX, nodeCost, treeByClass } from "@/content/skill-trees";
 import { defaultProfile } from "@/services/save/defaults";
+import { applyPurchase } from "@/services/save/meta";
 import { allocateTreeNode, resetSkillTree } from "@/services/save/skill-tree";
 import type { ProfileDoc } from "@/services/save/types";
 import { clone, deepFreeze } from "../service/env";
@@ -28,6 +29,20 @@ function allocate(profile: ProfileDoc, classId: string, ...ids: string[]): Profi
   }
   return doc;
 }
+
+describe("a Laboratory purchase keeps the allocated trees (R-22.2)", () => {
+  it("R-22.2: applyPurchase carries every class's allocated nodes and Essence spent through", () => {
+    const input = withEssence(1000);
+    input.skillTrees.byClass.mage = { allocated: ["mage_ward_b1"], essenceSpent: 30 };
+    const result = applyPurchase(input, "vitality");
+    expect(result.outcome).toBe("ok");
+    expect(result.doc.skillTrees.byClass.mage).toEqual({
+      allocated: ["mage_ward_b1"],
+      essenceSpent: 30,
+    });
+    expect(result.doc.skillTrees).not.toBe(input.skillTrees);
+  });
+});
 
 describe("R-22.3 allocation prices the n-th node 30 + 10n times its kind multiplier", () => {
   it("three buds in a row cost 30, 40, 50 and the balance and essenceSpent move by exactly that", () => {
