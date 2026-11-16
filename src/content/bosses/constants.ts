@@ -83,6 +83,25 @@ export const ENRAGE_WINDUP_MULT = 0.8;
  */
 export const SURVIVAL_BOSS_ENRAGE_AFTER_S = 240;
 
+/**
+ * `R-12.15` — the boss feeler fan, a precomputed table (no trigonometry at runtime,
+ * `R-16.3`). Ray 0 points at the target; rays 1 and 2 are +30° and −30°, rays 3 and 4 are
+ * +60° and −60°. An odd index is the left side, an even index of 2 or more the right.
+ * `BOSS_FEELER_COS[i]` and `BOSS_FEELER_SIN[i]` are the cosine and sine of ray `i`'s angle.
+ */
+export const BOSS_FEELER_COUNT = 5;
+export const BOSS_FEELER_COS = [1, 0.8660254037844387, 0.8660254037844387, 0.5, 0.5] as const;
+export const BOSS_FEELER_SIN = [0, 0.5, -0.5, 0.8660254037844386, -0.8660254037844386] as const;
+
+/** `R-12.15` — how far ahead a feeler ray sweeps the boss's capsule, in metres. */
+export const BOSS_FEELER_LENGTH_M = 4.0;
+
+/** `R-12.15` — a step along a face counts as progress when it covers this fraction of its length. */
+export const BOSS_FACE_WALK_FRACTION = 0.1;
+
+/** `R-12.15` — ticks a boss keeps to the side it steered toward before it may switch. */
+export const BOSS_STEER_COMMIT_TICKS = 30;
+
 /** `R-12.8` — `slamZone`'s eruption damage, for `guardian_rootbeast`'s arena. */
 export const SLAM_ZONE_DAMAGE = 22;
 

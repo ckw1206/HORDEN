@@ -297,6 +297,8 @@ const BOSS_ROW_READERS = {
   moveCooldowns: (encounter: BossEncounter): unknown => encounter.fsm.moveCooldowns,
   selectedMoves: (encounter: BossEncounter): unknown => encounter.fsm.selectedMoves,
   telegraphEmitted: (encounter: BossEncounter): unknown => encounter.fsm.telegraphEmitted,
+  steerSide: (encounter: BossEncounter): unknown => encounter.fsm.steerSide,
+  steerTicksLeft: (encounter: BossEncounter): unknown => encounter.fsm.steerTicksLeft,
 } as const satisfies Record<
   (typeof BOSS_ROW_FIELDS)[number],
   (encounter: BossEncounter) => unknown

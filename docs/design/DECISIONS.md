@@ -1483,3 +1483,11 @@
   5. Physical keeps `#D8DEE6` (R-25.2 is binding); a dark rim in the solid shader and the gold accent carry it. If the owner wants a hue, that is a rulebook change to R-25.2, not a render one.
   6. The size factor (`SIZE_BOOST` in `layout.ts`) is 1.8: effects must read from the run camera, which sits behind and above the player.
 - **Reversal:** each item is a record or a function in `src/render/effects`; no sim, content or snapshot file changes, and the golden hash does not move.
+
+## D-504 — Bosses probe ahead with fixed feelers and steer round blockers (the D-451 follow-up)
+
+- **Date:** 2026-11-16 (issue #42; the coordinator built it under the owner's instruction; **owner to confirm** the three values below).
+- **Decision:** a walking boss casts the fixed fan of `R-12.15` each tick: five feeler rays (forward, ±30°, ±60°), a literal cosine/sine table with no runtime trigonometry. It walks the first clear ray in ascending index, commits to the side it chose for a fixed number of ticks, and when all rays are blocked walks along the face toward its committed side (the older face probe, `stepsAroundFace`, only picks the side when none is committed). The steering memory is two `Boss` row fields, `steerSide` and `steerTicksLeft`, and both are hashed (`R-16.5`), because they decide later ticks.
+- **Values (design silent, smallest reversible option):** `BOSS_FEELER_LENGTH_M = 4.0` and `BOSS_STEER_COMMIT_TICKS = 30` have no source in the issue; the angles are the issue's own example. All three are proposals, one constant each in `content/bosses/constants.ts`.
+- **Consequences:** the replay hash moves (new hashed fields, and boss walks change); the fixtures are re-recorded on linux/amd64 after the last rebase. The Ashen Highlands gate test is unchanged; its seed is re-measured on amd64 with the fixtures. `07` §4.4's root-ring "known limit" paragraph is replaced.
+- **Reversal:** remove the feeler pass and the two row fields, restore the older paragraph in `07`, re-record the fixtures.

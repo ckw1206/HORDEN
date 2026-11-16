@@ -744,6 +744,8 @@ _Why: `BOSS_HEALTH_SCALE_COEF = 0.15` lets a bot-driven Classic run on all three
 
 **R-12.14 — Boss move resolution (`DECISIONS.md` D-270).** (1) A boss move's `abilityRef` names a boss move record (`06` §11). On the tick the move's windup gives way to its active window, the record's shape (arc, circle or line, measured from the boss's centre and widened by the target's capsule radius) is tested once against the player's position on that tick; a player outside it takes nothing. (2) A hit enqueues one damage instance of `damageFrac × baseDamage × (1 + BOSS_DAMAGE_SCALE_COEF × (D − 1))` (R-12.11) with the record's Element, `critEligible = false`, and the record id as `abilityId`, so it runs the ordinary pipeline (R-5.14) and publishes `DamageDealt` (R-6.12). A `slamZone` eruption (R-12.8) deals its damage the same way under the id `boss_slam_zone`. (3) The boss turns to face the player through the first half of a windup and holds that aim through the second half. (4) In Survival, the enrage clock of R-12.7 starts on the tick the encounter first becomes `ACTIVE`. (5) A walking boss is swept against the region's obstacles and clamped to the arena by its capsule radius (R-2.4, R-2.9). (6) `finalboss_rootheart` hosts `slamZone` as well as `bossRift`, with R-12.8's slam numbers, so the ground hazard R-12.4 gives phase 2 exists for it. The numbers of the moves are `06` §11's boss move table.
 
+**R-12.15 — Boss feelers and steering (`DECISIONS.md` D-504).** A walking boss probes ahead with a fixed fan of `BOSS_FEELER_COUNT = 5` feeler rays, a precomputed table with no trigonometry at runtime (R-16.3): ray 0 points at the player, rays 1 and 2 are +30° and −30°, rays 3 and 4 are +60° and −60° (an odd index is the left side). A ray sweeps the boss's capsule `BOSS_FEELER_LENGTH_M = 4.0` m (never past where the boss stops short of the player) along its direction against the region's obstacles (R-12.14 (5)) and is clear when the sweep covers the whole length; the arena edge alone never blocks a ray. (1) The boss walks the first clear ray in ascending index, the one nearest the player's heading, so ties break by index. (2) Hysteresis: on choosing a side ray it commits to that side for `BOSS_STEER_COMMIT_TICKS = 30` ticks, and while committed it tries only that side's rays; when the ticks end it tries ray 0 first again, and the commitment is renewed only by a later side choice. (3) When no ray is clear it walks along the face (a step counts when it covers `BOSS_FACE_WALK_FRACTION = 0.1` of its length) toward its committed side (or the side with the shorter way round, a tie going left), and gives way to the other side when that is blocked too. (4) The steering memory (side, ticks left) is `Boss` state and is hashed (R-16.5). The probe allocates nothing: it reuses scratch records. The lengths, the angles and the commit time are proposals, owner to confirm.
+
 ---
 
 ## 13. Regions, progression, and portals
@@ -1152,6 +1154,12 @@ Every named constant introduced above. Value, unit, owning rule.
 | `ENRAGE_SPEED_MULT` | 1.30 | × | R-12.7 |
 | `ENRAGE_INTERVAL_MULT` | 0.75 | × | R-12.7 |
 | `ENRAGE_WINDUP_MULT` | 0.80 | × | R-12.7 |
+| `BOSS_FEELER_COUNT` | 5 | count | R-12.15 |
+| `BOSS_FEELER_COS` | [1, cos 30°, cos 30°, cos 60°, cos 60°] | — | R-12.15 |
+| `BOSS_FEELER_SIN` | [0, +sin 30°, −sin 30°, +sin 60°, −sin 60°] | — | R-12.15 |
+| `BOSS_FEELER_LENGTH_M` | 4.0 | m | R-12.15 |
+| `BOSS_STEER_COMMIT_TICKS` | 30 | ticks | R-12.15 |
+| `BOSS_FACE_WALK_FRACTION` | 0.1 | × step | R-12.15 |
 | `SLAM_ZONE_DAMAGE` | 22 | damage | R-12.8 |
 | `SLAM_ZONE_RADIUS_M` | 5.0 | m | R-12.8 |
 | `SLAM_ZONE_WINDUP_S` | 1.0 | s | R-12.8 |

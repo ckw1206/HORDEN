@@ -194,6 +194,8 @@ const STORE_FIELD_MUTATIONS: Readonly<Record<string, FieldMutation>> = {
   "Boss.moveTicksTotal": { base: 1, mutated: 2 },
   "Boss.moveCooldowns": { base: [1], mutated: [2] },
   "Boss.selectedMoves": { base: ["a"], mutated: ["b"] },
+  "Boss.steerSide": { base: 0, mutated: 1 },
+  "Boss.steerTicksLeft": { base: 0, mutated: 1 },
 
   "Target.targetHandle": { base: 1, mutated: 2 },
   "Target.lockedAt": { base: 1, mutated: 2 },

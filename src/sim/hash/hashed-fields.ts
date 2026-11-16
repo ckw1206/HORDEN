@@ -1126,7 +1126,7 @@ export function hashedRowFieldsFor(store: StoreName): readonly string[] {
  * implementation row appears here.
  */
 export const STORE_EXTRA_ROW_FIELDS: Partial<Record<StoreName, readonly string[]>> = {
-  // The ten FSM fields `BOSS_ROW_FIELDS` declares beyond `02` §4.4's four. Kept in
+  // The twelve FSM fields `BOSS_ROW_FIELDS` declares beyond `02` §4.4's four. Kept in
   // step with `BOSS_ROW_FIELDS` (`sim/boss/boss-encounter`) by a test that asserts
   // this list is exactly `BOSS_ROW_FIELDS` minus the design-named four — so it is
   // a *reader* of that manifest, never a second owner.
@@ -1141,6 +1141,8 @@ export const STORE_EXTRA_ROW_FIELDS: Partial<Record<StoreName, readonly string[]
     "moveTicksTotal",
     "moveCooldowns",
     "selectedMoves",
+    "steerSide",
+    "steerTicksLeft",
   ],
 };
 

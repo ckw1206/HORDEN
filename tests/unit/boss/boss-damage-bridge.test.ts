@@ -487,6 +487,8 @@ describe("M7.5 — the bridge's two branches are distinct (R-12.10 vs R-8.11)", 
       moveCooldowns: [],
       selectedMoves: [],
       telegraphEmitted: false,
+      steerSide: 0,
+      steerTicksLeft: 0,
     };
   }
 

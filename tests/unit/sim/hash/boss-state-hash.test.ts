@@ -205,6 +205,8 @@ describe("R-16.5 / 02 §7.4.1 — the Boss store is built and folded", () => {
       ["moveCooldowns", (e) => (e.fsm.moveCooldowns = [1, 2, 3])],
       ["selectedMoves", (e) => (e.fsm.selectedMoves = ["rb_swipe"])],
       ["telegraphEmitted", (e) => (e.fsm.telegraphEmitted = true)],
+      ["steerSide", (e) => (e.fsm.steerSide = 1)],
+      ["steerTicksLeft", (e) => (e.fsm.steerTicksLeft += 1)],
     ];
 
     // The enumeration is the ROW's, derived from the manifests rather than

@@ -164,6 +164,10 @@ export interface BossFsmState {
   selectedMoves: readonly string[];
   /** Whether the current move's telegraph has been emitted (`R-12.6`). */
   telegraphEmitted: boolean;
+  /** `R-12.15`: the side the boss steered toward, `1` left, `-1` right, `0` none. */
+  steerSide: number;
+  /** `R-12.15`: ticks left on the steering commitment. */
+  steerTicksLeft: number;
 }
 
 /**
@@ -263,6 +267,8 @@ export function createBossFsmState(def: BossDef, maxHealth: number): BossFsmStat
     moveCooldowns: cooldowns,
     selectedMoves: [],
     telegraphEmitted: false,
+    steerSide: 0,
+    steerTicksLeft: 0,
   };
 }
 

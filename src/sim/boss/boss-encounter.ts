@@ -140,6 +140,8 @@ export const BOSS_ROW_FIELDS = [
   "moveTicksTotal",
   "moveCooldowns",
   "selectedMoves",
+  "steerSide",
+  "steerTicksLeft",
 ] as const;
 
 /** The `Boss` row field names this manifest declares. */

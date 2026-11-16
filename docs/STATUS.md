@@ -54,6 +54,7 @@ close it**; #27 ship or drop `fix/mouse-view`; #29 rebalance the `production` br
   `preventDefault()`s Q/E/arrows without a modifier guard (`hub-shell.tsx`, §10.8 territory);
   the shared `systemScratch.inputEdges` record consumes the whole press mask — a second
   consumer needs its own record; the zero-tick-frame latch case predates #31.
+- **D-504 owner confirmations**: boss feeler length (4.0 m), commit time (30 ticks) and angles (`R-12.15`). Bosses now steer round blockers; fixtures re-recorded last on amd64.
 - **D-451 owner confirmations**: the obstacle-only enemy solid set versus ramp traversal
   with pathfinding; and whether a contested handoff deserves a rule note (a zero-input
   approach into a live region is terminal — measured: death at tick 10,190, charge frozen
