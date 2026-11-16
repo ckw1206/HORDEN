@@ -126,7 +126,12 @@ export interface EventPayload {
     wasCrit: boolean;
     abilityId: AbilityDefId;
   };
-  DamageEvaded: { sourceHandle: EntityHandle; targetHandle: EntityHandle; abilityId: AbilityDefId };
+  DamageEvaded: {
+    sourceHandle: EntityHandle;
+    targetHandle: EntityHandle;
+    /** `null` for an enemy melee or detonation hit, which carries no ability (`R-21.5`). */
+    abilityId: AbilityDefId | null;
+  };
   KnockbackApplied: { targetHandle: EntityHandle; sourceHandle: EntityHandle; impulse: number };
   StatusApplied: {
     targetHandle: EntityHandle;

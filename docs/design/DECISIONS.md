@@ -1388,3 +1388,19 @@
 - **Known limit:** the save layer has one stage id, `map_verdant_wilds` (`src/services/save/settle.ts`), so a Classic victory on Ashen Highlands records as that stage's completion and `stagesCompleted` cannot tell the maps apart. A per-map stage record needs a save-schema change and is not part of this decision. Owner to confirm.
 - **Not guaranteed:** that the Guardians' names and models read as Ashen (they are Rootbeast and Rootheart), and the balance of the heavier enemy mix (not play-tested beyond the headless run to the Guardian). Owner to confirm both.
 - **Reversal:** delete `src/content/maps/ashen_highlands`, its registry entry and the map choice in Camp; the optional `mapId` fields are then unused. Remove R-26 and this entry.
+
+## D-501 — Nine choices the class design leaves open, as built in branch B2; `DamageEvaded.abilityId` may be null
+
+- **Source:** the owner's rulings, relayed by the coordinator: accept all nine exactly as built.
+- **Decision:** where `01` §20–§21 and `04` §15 give no value or no reading, B2 ships the choices below. Each is **owner to confirm**.
+  1. Owner to confirm: `ember_mote` homes at `frost_shard`'s turn rate, 3.5 rad/s (`homingTurnRateRadPerS`). R-21.11 gives the motion `homing` and no rate.
+  2. Owner to confirm: "stun 0.50" on `sundering_arc` is read as a stun chance, `stunChance: 0.5`, rolled once per enemy hit with the melee arc's stun roll.
+  3. Owner to confirm: `quickening_gale` carries element `Physical` because `AbilityDef.element` is required; it deals no damage, so the element is never read.
+  4. Owner to confirm: the synergy tags and rarities on the five new records and on `windstep` are the author's; the rulebook lists neither.
+  5. Owner to confirm: a run with no class (a fixture or an unowned creature) is not class-gated; R-21.12 does not say.
+  6. Owner to confirm: boss slam-zone hits can be evaded. R-21.5 excludes status and hazard ticks; a slam resolves as an enemy attack with an attacker handle, so it rolls.
+  7. Owner to confirm: `DELIVERY_IS_AREA` lives in the leaf file `src/sim/abilities/behaviors/area-flags.ts` so the damage path can read it without importing the behaviour table (an import cycle).
+  8. Owner to confirm: blink is swept in steps of one capsule radius, so it can stop up to one radius short of a wall.
+  9. Owner to confirm: a self buff expires at an absolute tick, `fireTick + secondsToTicks(buffDurationS)`, checked once per tick.
+- **Also decided (owner):** `DamageEvaded.abilityId` is `AbilityDefId | null`. `null` is an enemy melee or detonation hit, which carries no ability. The evasion stage in `damage-system.ts` emits it for every evaded instance with a source, because the roll happens in the drain, not in `enemy-attack-executor.ts`. The B1 consumer (`hit-flash-sink`) reads no ability id, so it still shows EVADE. The payload is not hashed.
+- **Reversal:** each choice is a value edit in the file named, or a one-line condition in `src/sim/upgrades/eligibility.ts` (item 5) or `src/sim/combat/damage-pipeline.ts` (item 6).

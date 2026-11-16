@@ -17,6 +17,7 @@ import type { AbilityDefId } from "@/core/ids";
 import { INPUT_BUTTON, type InputFrame } from "@/core/input";
 import { secondsToTicks } from "@/core/time";
 import { createDamageInstance, rollEvasion } from "@/sim/combat";
+import { resolveMeleeAttack } from "@/sim/ai/enemy-attack-executor";
 import { playerHandleOf } from "@/sim/player";
 import { applyRunBuff, expireRunBuffs, runEvadeChance } from "@/sim/progression";
 import { isEligible, type OfferInput } from "@/sim/upgrades";
@@ -446,5 +447,28 @@ describe("R-20.4 the class keys reach real fires", () => {
       return first!.amount;
     };
     expect(hit(1)).toBeCloseTo(hit(0) * 2, 5);
+  });
+});
+
+describe("R-21.5 evasion of an enemy melee hit", () => {
+  it("R-21.5: an evaded melee hit with no ability emits DamageEvaded with a null abilityId", () => {
+    const h = classSim("emberling");
+    immortal(h.sim);
+    pushEvade(h, 5);
+    const player = playerHandleOf(h.sim.world)!;
+    const attacker = h.sim.world.handles.alloc();
+    const hits = 400;
+    for (let i = 0; i < hits; i += 1) {
+      resolveMeleeAttack(h.sim.world, attacker, player, 1, "Physical");
+      h.step(1, { at: (seq) => frame(seq) });
+    }
+    const events = h.drainEvents();
+    const evaded = events.filter((e) => e.kind === "DamageEvaded");
+    // At the 0.5 cap, 400 hits evade about half of them.
+    expect(evaded.length).toBeGreaterThan(hits * 0.3);
+    expect(evaded.length).toBeLessThan(hits * 0.7);
+    for (const e of evaded) {
+      expect((e as unknown as { abilityId: string | null }).abilityId).toBeNull();
+    }
   });
 });

@@ -505,11 +505,11 @@ function emitDamageDealt(sim: Sim, instance: DamageInstance): void {
 
 /**
  * `R-21.5` — publish `DamageEvaded` for an instance the player evaded, in place of
- * `DamageDealt`. The guard matches {@link emitDamageDealt}'s: an instance with no source or
- * no ability publishes nothing.
+ * `DamageDealt`. An enemy melee or detonation hit has no ability, so its `abilityId` is
+ * `null`; an instance with no source (which `rollEvasion` never evades) publishes nothing.
  */
 function emitDamageEvaded(sim: Sim, instance: DamageInstance): void {
-  if (instance.sourceHandle === null || instance.abilityId === null) return;
+  if (instance.sourceHandle === null) return;
   sim.events.emit({
     kind: "DamageEvaded",
     tick: instance.tick,

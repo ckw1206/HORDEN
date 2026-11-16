@@ -629,7 +629,7 @@ Every event type with its payload fields. Other docs (`03`–`14`) consume these
 | Event | Payload |
 |---|---|
 | `DamageDealt` | `sourceHandle, targetHandle, amount: f64, overkill: f64, element, wasCrit: bool, abilityId, tick` |
-| `DamageEvaded` | `sourceHandle, targetHandle, abilityId, tick` — the player evaded an instance (R-21.5); emitted instead of `DamageDealt` |
+| `DamageEvaded` | `sourceHandle, targetHandle, abilityId \| null, tick` — the player evaded an instance (R-21.5); emitted instead of `DamageDealt`; `abilityId` is `null` for an enemy melee or detonation hit, which has no ability |
 | `KnockbackApplied` | `targetHandle, sourceHandle, impulse: f64, tick` |
 | `StatusApplied` | `targetHandle, statusKind: StatusKind, stacks: u8, sourceHandle, tick` |
 | `StatusExpired` | `targetHandle, statusKind: StatusKind, tick` |
