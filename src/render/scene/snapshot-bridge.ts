@@ -46,6 +46,7 @@ import { PALETTE_LINEAR, srgbToLinear, type Animator } from "@/render/models";
 import {
   COLOR_FLOATS,
   MATRIX_FLOATS,
+  POSE_FLOATS,
   createInstancePool,
   type InstancePool,
 } from "./instance-pool";
@@ -328,6 +329,8 @@ export function createSnapshotBridge(
         y,
         z,
         rotY,
+        pool.poses,
+        slot * POSE_FLOATS,
       );
     } else {
       composeInstanceMatrix(

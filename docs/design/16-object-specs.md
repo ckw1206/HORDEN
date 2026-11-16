@@ -138,7 +138,7 @@ type ContentKindRef =
   | { kind: "presentation"; id: string };        // no content record owns it (props, portal, orbs)
 
 type ClipName =
-  | "idle" | "move" | "attack" | "hit" | "death"
+  | "idle" | "move" | "attack" | "cast" | "hit" | "death"
   | "windup" | "active" | "recovery" | "phase_break";
 
 type PlaceholderPrimitive = "capsule" | "box" | "sphere" | "cylinder" | "quad" | "cone";
@@ -511,7 +511,7 @@ These are read by code or by the sim. Changing any one is a **code change and a 
 | **Pivot = feet centre** | the instance origin *is* the entity's XZ position and `y = 0` is the ground (`09` §11.3); a pivot anywhere else makes every placement wrong at once | `09` §11.3 |
 | **Forward = `+Z`** | a unit at `rotY = 0` faces `+Z` with no per-asset reorientation (`09` §11.3); changing it adds a per-archetype yaw offset to the render layer | `09` §11.3 |
 | **Uniform scale 1.0, metres** | the sim is in metres; a scaled asset silently mismatches every collider (`09` §11.3, charter §2.1) | `09` §11.3 |
-| **Clip names** — `idle`,`move`,`attack`,`hit`,`death` (+ the four boss clips) | the render layer **selects by name**; no per-asset animation wiring (`09` §11.3) | `09` §11.3 |
+| **Clip names** — `idle`,`move`,`attack`,`cast`,`hit`,`death` (+ the four boss clips) | the render layer **selects by name**; no per-asset animation wiring (`09` §11.3) | `09` §11.3 |
 | **`objectId`** | it *is* the `glbPath` filename (`09` §11.1) and the `modelId`'s referent | this document |
 | **Lateral bounds ≥ collider** | `09` §3.4's fairness invariant; a smaller mesh changes what the player perceives hitting them | `09` §3.4 + §3.1 |
 | **The collision shape** | `01` R-2.7 / R-11.2; the asset never touches it | `01` |
@@ -826,6 +826,8 @@ One line each. Items marked `[DEFAULT]` used a default inline; the rest are gaps
 The model set for the look of `09` §10.7. Each recipe builds one merged geometry (`09` §11.11) and is registered under its mesh-kind lane. `ObjectSpec` rows keep `status: placeholder`: a recipe is a placeholder for a GLB, not final art, and the swap contract (§6) holds. Creatures are cute familiars; every enemy, elite and boss is a demon (`DECISIONS.md` D-30). Names are display strings; ids are unchanged.
 
 **Units.** `W` is the collider's width `2 × radius` and `H` its full height, read from the object's row: `R-2.7` for the creatures, `R-11.2` for each demon. A part's size is `(×W, ×H, ×W)` and its offset is `(×W, ×H, ×W)` from the feet centre, `+Z` forward, so the silhouette's lateral extent covers the collider by construction (`09` §3.4) and no gameplay number is restated here. The union of the parts must reach at least `W` laterally and may overhang `H`. Part colours are `09` §10.8 tokens. Triangle budgets are `09` §11.3's class rows. Every unit recipe has an `ink` outline (`09` §10.9); `anim` values are the multipliers of `09` §10.10 (`bobHz` in Hz, the rest unitless). Pickups, projectiles, props and the portal have `waddle` 0.
+
+**Jointed characters (`23`).** The three creatures and the regular demons are jointed (`R-27.2`): the tables below give the torso and head, and the arms, legs and tail are authored with `recipes/rig.ts` against the same `W` and `H`, the upper body standing the rig's `lift` above the ground. A creature's hand anchor below is where its arm's hand ends, so the prop is unchanged. Collider coverage (`09` §3.4) and the pivot are unchanged. The part tables below are the rest pose.
 
 ### 12.1 Mesh-kind lanes
 

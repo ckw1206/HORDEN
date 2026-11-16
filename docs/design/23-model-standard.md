@@ -1,0 +1,211 @@
+# 23 — Character model standard
+
+The one standard every character model follows: units, axes, pivot, the named parts and
+joints, the poses, the budgets, the file layout, the load-time validator, and how a glTF
+model replaces a procedural one. **Every number is a rule in `01-core-rules.md` §27
+(`R-27.*`); this document cites the ID and never restates the value** (`AGENTS.md` §1).
+Presentation only: nothing here reads or writes sim state or changes the hash (`R-2.12`).
+
+Owner decisions this document implements (`DECISIONS.md` D-507 to D-512): every character
+has joints; the hybrid split of §2; the standard must be "manageable and changeable", which
+§9 makes mechanical: **add a model = one file + one registry entry**.
+
+## 1. Scope
+
+A *character* is a model that stands on the ground and moves under its own power: the three
+familiars (today's player classes), the regular enemies (the five archetypes, the Gilded Imp
+and the two elites) and, later, the bosses. Projectiles, pickups, loot, props, the portal
+and the ground are not characters; they stay rigid and are governed by `09` §11.11 alone.
+
+## 2. Tiers
+
+| Tier | Used for | Authored as | Joints come from | Status |
+|---|---|---|---|---|
+| **Procedural jointed** | regular enemies, familiars | a `ModelRecipe` with `joints` (§5) | named parts swung in the vertex shader (§6) | built |
+| **glTF rigged** | player classes, bosses | a `.glb` with a skeleton and clips (§8) | skeleton bones, clips | seam built (§8); **no model authored** |
+| **Rigid** | bosses until their glTF lands; everything that is not a character | a `ModelRecipe` without `joints` | none | built (bosses are `placeholder`, `16` §6) |
+
+`render/models/registry` decides which lanes must be jointed (`laneRequiresJoints`): every
+player lane and every enemy lane except the boss lanes (`R-27.6`). When a glTF replaces a
+familiar or a boss, the lane stops using its recipe and the requirement is met by the model's
+skeleton (§8); no other code changes (`16` §6).
+
+## 3. Frame (`R-27.1`)
+
+Units are metres; the model is authored at its real size with uniform scale 1. Y is up. The
+front faces `+Z`, so `rotY = 0` faces `+Z` and no per-model yaw offset exists. The pivot is
+the feet centre: the origin is the ground-contact point between the feet, so `y = 0` is the
+ground and the instance origin is the entity's XZ position. `09` §11.3 owns these lines for
+glTF and `09` §11.11 for recipes; this standard adds the handedness: **the character's left
+is `+X`** (the `_l` side).
+
+## 4. Parts and joints (`R-27.2`, `R-27.3`)
+
+A model is a **torso** plus up to six **joints**. The torso is implicit: every part that
+names no joint belongs to it, and it has no joint of its own. The hierarchy is two levels:
+
+```
+root (feet-centre pivot)
+└── torso                      ← bob, squash, lean, waddle: the instance transform (09 §10.10)
+    ├── head
+    ├── arm_l   arm_r          ← optional, as a pair
+    ├── leg_l   leg_r          ← required
+    └── tail                   ← optional
+```
+
+The only joint names are `head`, `arm_l`, `arm_r`, `leg_l`, `leg_r` and `tail` (`JOINT_NAMES`
+in `render/models/joints`). A joint is a pivot (a point in the model frame) and the parts that
+turn about it; each joint has one axis: `X` for `head`, the arms and the legs (a swing
+fore-aft), `Y` for `tail` (a sway). A held prop (a bow, a staff, an axe) is a part of its
+hand's arm joint, so it moves with the hand.
+
+A joint's angle at any instant is the sum of three channels (`R-27.3`):
+
+| Channel | Driven by | Meaning |
+|---|---|---|
+| walk | the walk phase and the walk amount of `09` §10.10 | feet do not skate: the phase advances by distance, not time |
+| idle | the idle bob's phase (`bobHz`, a per-entity phase from the handle) | breathing: a small nod, arm sway, tail wag |
+| hit | the hit-flash fraction left (`PRES_HIT_FLASH_S`) | recoil: the head snaps back, the arms fling |
+
+The walk signs alternate so a left leg swings with the right arm. A recipe may scale a joint's
+amplitudes with `amp` (at most `MODEL_JOINT_AMP_MAX`); a held-prop arm uses a smaller `amp` so
+the prop does not wave about.
+
+## 5. Authoring a procedural jointed model
+
+A `ModelRecipe` (`render/models/types`) gains two optional fields: `joints`, a table
+`{ <name>: { pivot, amp? } }`, and, on each `ModelPart`, `joint`, the name of the joint it
+moves with. Parts and pivots are in metres in the model frame, like any recipe (`09` §11.11).
+
+The authoring helper `recipes/rig.ts` builds the common case from fractions of the collider's
+`W` and `H`:
+
+```ts
+const RIG = rig({
+  d, lift: 0.1,                           // the upper body stands 0.1 H above the ground
+  torso: [ /* parts with no joint */ ],
+  head:  { parts: [ /* … */ ], pivot: [0, 0.5, 0.05] },
+  arm:   { parts: [ /* left arm */ ], pivot: shoulder, leftOnly: propParts },  // mirrored to arm_r
+  tail:  { parts: [ /* … */ ], pivot: [0, 0.26, -0.4] },
+  leg:   { x: 0.3, hipY: 0.3, thick: 0.22, color: "demon_imp", footColor: "demon_imp" },
+});
+export const X_RECIPE: ModelRecipe = { …, parts: RIG.parts, joints: RIG.joints };
+```
+
+`rig` lifts the upper body by `lift`, builds each leg from the hip to the ground (a capsule and
+a flat foot), mirrors the left arm and leg across `x = 0`, and tags every part. Mirroring is
+by negation, so the left-right symmetry tests hold exactly. Collider coverage (`09` §3.4) is
+lateral and is unchanged by `lift`.
+
+## 6. How a joint moves at runtime
+
+One draw per lane, as before (`09` §11.11 rule 1, `13` §7.1: the draw budget is unchanged).
+
+1. **Build (once).** For a recipe with `joints`, the builder writes two static per-vertex
+   attributes: `jointPivot` (the joint's pivot) and `jointSwing` (the signed walk, idle and hit
+   amplitudes in radians, and the axis). A torso vertex carries zeros.
+2. **Per frame (CPU).** The animator writes one pose per drawn row,
+   `(walkPhase, walkAmount, hitFraction, idlePhase)`, into the lane's instance pool next to
+   the matrix and the colour. It allocates nothing (`AGENTS.md` §4); the pose array is sized
+   and zeroed with the pool (`13` §5.5).
+3. **Per vertex (GPU).** The toon material's and the outline hull's vertex shaders turn each
+   vertex and its normal about its pivot by the joint angle, before the instance matrix. A mesh
+   without the attributes reads zeros and is unchanged, so props and rigid lanes need no
+   branch. The hull follows the body because it runs the same stage.
+4. **LOD.** The coarse level keeps every joint and drops only `detail` parts (`R-27.5`); the
+   far pool carries poses too, so a far crowd still walks.
+
+Cost at the horde cap is one 16-byte pose per instance plus a few vertex-shader ALU ops per
+vertex; no per-part matrices, no per-part draw calls.
+
+## 7. The load-time validator (`R-27.5`, `R-27.6`)
+
+`render/models/validate` runs for every lane when the registry loads, before a run starts
+(`DESIGN-CHARTER.md` §6.4). A failure throws and **names the model's file, the field and the
+rule ID**: `src/render/models/recipes/demons/example.ts: joints.leg_l.pivot: … (R-27.6)`.
+
+| Check | Rule |
+|---|---|
+| every joint name is one of the six; every part's `joint` is declared | `R-27.2` |
+| a lane that requires joints declares `head`, `leg_l`, `leg_r`; the arms come as a pair | `R-27.6` |
+| every declared joint has at least one part | `R-27.6` |
+| a pivot lies within `MODEL_PIVOT_TOL_M` of its parts' bounding box | `R-27.6` |
+| a `_l` joint's parts sit at `+x`, a `_r` joint's at `-x` | `R-27.6`, `R-27.1` |
+| the lowest leg point is within `MODEL_FOOT_TOL_M` of the ground | `R-27.6` |
+| a joint multiplier is within `[0, MODEL_JOINT_AMP_MAX]` | `R-27.6` |
+| at most `MODEL_PROC_PARTS_MAX` parts in a jointed recipe | `R-27.5` |
+| triangles per lane inside `09` §11.3's row and the enemy-lane bound | `09` §11.11 rule 8 (`tests/unit/render/scene/lod.test.ts`) |
+
+Tests (`tests/unit/render/models/joints.test.ts`) pin both directions: every registry recipe
+passes, each bad case above fails with the file, field and rule, the constants equal the
+rulebook table, the swing reaches a foot's position and fails if the amplitudes or the pivots
+are removed, and the pose pool keeps the pool invariant.
+
+## 8. The glTF tier (`R-27.4`, `R-27.5`)
+
+**Not authored.** No glTF character exists and none is started: authoring waits for the owner
+to pick a tool. What exists is the seam, `render/models/gltf`, which loads and validates a
+`.glb` and clones it per entity, and nothing in the registry reads it yet.
+
+A conforming model follows `09` §11.3 (units, `+Z` forward, feet pivot, uniform scale 1,
+materials and texture rules, triangle rows) and adds:
+
+- **Skeleton.** At most `MODEL_BONES_ENEMY_MAX` bones (a regular enemy) or
+  `MODEL_BONES_HERO_MAX` (a player class or a boss). Bones named `head`, `leg_l` and `leg_r`
+  exist; `arm_l`/`arm_r` come as a pair; `tail` is optional. Other bones are free (spine,
+  forearm, fingers); the six names are reserved for the standard joints, so a future code path
+  (a prop attached to `arm_l`, a hit recoil on `head`) finds them by the same names.
+- **Clips.** One clip per pose, named `idle`, `move` (the walk pose), `attack`, `cast`, `hit`
+  and `death`; bosses add `windup`, `active`, `recovery`, `phase_break` (`09` §11.3). No two
+  clips share a name.
+- **Frame.** Lowest point of the bind pose within `MODEL_FOOT_TOL_M` of `y = 0`; root scale 1.
+- **Loading.** `loadCharacterGltf` uses three's `GLTFLoader`; `cloneCharacter` uses
+  `SkeletonUtils.clone` so no two entities share a skeleton. No decoders are wired: a
+  conforming model has no authored textures (`09` §10.12).
+- **Swap.** The registry lane for a glTF model carries no recipe; instancing a skinned mesh
+  needs a per-entity skeleton, so the glTF path draws characters near the camera as skinned
+  meshes and keeps the recipe's cheap form (or a coarse proxy) for the far crowd. That choice,
+  the pooling of skinned meshes and the `AnimationMixer` plan are **open** until a model
+  exists to measure (§11).
+
+## 9. Files, palette slots and "add a model = one file + one registry entry"
+
+| Item | Where |
+|---|---|
+| a recipe | `src/render/models/recipes/<group>/<kebab-id>.ts` (`demons`, `familiars`, `objects`); the file name is the roster `objectId` with `_` as `-` |
+| the group's list | `recipes/<group>/index.ts`: one line per recipe (the registry's `R20` entry, `10` §8) |
+| the lane | `core/contracts` `MESH_KIND`, one lane per recipe (`16` §12.1) |
+| colour | palette tokens only (`09` §10.8, `render/models/palette`); a recipe never carries a hex. A part's token is its material slot: the lane's class picks the shared toon material (`09` §10.13), so a character has no material of its own |
+| the helpers | `recipes/rig.ts` (joints), `recipes/demons/part.ts` and `recipes/familiars/scale.ts` (fractions of the collider) |
+
+To add a character: write its recipe file, add one line to its group's list, add its lane to
+`MESH_KIND` if it is new. The registry validates it (§7), builds its geometry and joint
+attributes, and draws it; no renderer, animator, shader or validator edit is needed. To
+change a joint's feel, change the amplitude in `01` §27 (and its constant); to retune one
+model, change its `amp`.
+
+## 10. Poses: what is driven today (`R-27.4`)
+
+| Pose | glTF clip | Procedural jointed |
+|---|---|---|
+| idle | `idle` | driven (idle channel) |
+| walk | `move` | driven (walk channel) |
+| hit | `hit` | driven (hit channel; with the flash and punch of `09` §10.10) |
+| attack | `attack` | **not in this phase**: the render row carries no per-entity action state |
+| cast | `cast` | **not in this phase**: same reason |
+| death | `death` | **not in this phase**: a dead entity leaves the snapshot the same tick |
+
+The three missing poses need a render-snapshot field (an action id and its start tick) owned
+by `02` §9; adding one is a contract change and is deliberately not done here (`09` §10.10
+rule: animation never reads sim state it could change). The standard requires the six poses of
+a glTF model now so an authored model is complete when the signal arrives.
+
+## 11. Open items
+
+- The glTF draw path (skinned meshes near, proxy far), pooling and mixer budget: unmeasured,
+  needs a model.
+- A snapshot action state for the attack, cast and death poses.
+- Boss lanes remain rigid placeholders; `lod.ts` bounds them by the enemy cap, which caps a
+  boss recipe's triangles (`09` §11.11 rule 8).
+- Whether quadrupeds need a second leg pair (the standard has one `leg_l`/`leg_r` pair; the
+  fox, the sprite and the cub are drawn as bipeds).

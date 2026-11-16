@@ -40,21 +40,21 @@ describe("lane counts come from the registry, not from rebuilt geometry â€” 13 Â
   it("keeps the exact per-lane table and the exact tier worst cases", () => {
     expect(laneTriangles().map((lane) => [lane.near, lane.far])).toEqual([
       [104, 104],
-      [1824, 232],
-      [2464, 336],
+      [2368, 328],
+      [3008, 432],
       [2368, 340],
-      [3648, 456],
+      [4032, 544],
       [28, 28],
       [72, 72],
-      [1264, 212],
-      [1592, 264],
-      [1904, 256],
-      [1392, 184],
-      [1728, 248],
-      [1536, 240],
+      [1456, 228],
+      [2408, 376],
+      [2448, 352],
+      [1600, 220],
+      [2592, 384],
+      [2400, 376],
       [2424, 368],
-      [3360, 456],
-      [3616, 440],
+      [4224, 592],
+      [4000, 528],
       [96, 96],
       [24, 24],
       [24, 24],
@@ -66,9 +66,9 @@ describe("lane counts come from the registry, not from rebuilt geometry â€” 13 Â
       [64, 64],
       [128, 128],
     ]);
-    expect(worstCaseTriangles(lodPlan("high").nearCap)).toBe(1012480);
-    expect(worstCaseTriangles(lodPlan("medium").nearCap)).toBe(798688);
-    expect(worstCaseTriangles(lodPlan("low").nearCap)).toBe(398352);
+    expect(worstCaseTriangles(lodPlan("high").nearCap)).toBe(1187136);
+    expect(worstCaseTriangles(lodPlan("medium").nearCap)).toBe(798160);
+    expect(worstCaseTriangles(lodPlan("low").nearCap)).toBe(398880);
   });
 
   it("counts an outlined hull as a second copy of the body, and nothing where there is no hull", () => {

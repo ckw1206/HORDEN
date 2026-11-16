@@ -7,7 +7,53 @@
 
 Every tunable in the game exists here as a named constant with a value and a unit. Balance work means editing this document and the `src/content/` data files, never editing system code. Constants are `UPPER_SNAKE_CASE`. Rules are `R-<section>.<n>`.
 
-Anything marked `[DEFAULT]` is a decision this document made where the init brief was silent; the one-line rationale is the minimal-MVP choice. The marker is **operable**: `grep '\[DEFAULT\]' docs/design/01-core-rules.md` locates every such decision, including each item in `## Deferred (needs a decision)` at the bottom, which carries its minimal default inline behind the same marker.
+Anything marked `[DEFAULT]` is a decision this document made where the init brief was silent; the one-line rationale is the minimal-MVP choice. The marker is **operable**: `grep '\[DEFAULT\]' docs/design/01-core-rules.md` locates every such decision, including each item in `## 27. Character model standard
+
+**Status: procedural tier built; glTF tier specified, not authored.** Presentation only (`09` §10.10, `23-model-standard.md`): nothing here reads or writes sim state, draws from a sim stream, or changes the hash. `23` owns the prose; this section owns every number.
+
+**R-27.1 — Frame.** A character model uses `09` §11.3's frame without exception: metres, Y-up, forward `+Z`, pivot at the feet centre, uniform scale 1. The character's left is `+X` (looking along `+Z` with `+Y` up, `+X` is on the left hand).
+
+**R-27.2 — Joint names.** The only joint names are `head`, `arm_l`, `arm_r`, `leg_l`, `leg_r` and `tail`. The hierarchy is two levels: the root is the feet-centre pivot, the implicit `torso` is its only child and carries every part that names no joint, and each joint is a child of the torso. The torso's own motion is the instance transform of `09` §10.10 (bob, squash, lean, waddle), which every joint inherits. A skeleton in a glTF model uses the same names for its bones (`23` §8).
+
+**R-27.3 — Swing.** A joint turns about one axis through its pivot by `walk × walkAmp × sin(walkPhase) + idleAmp × sin(idlePhase) + hit × hitAmp`, each amplitude `MODEL_<JOINT>_<CHANNEL>_DEG × the recipe's joint multiplier`. `walk` is the faded-in walk amount of `09` §10.10 and `walkPhase` its walk phase (so feet do not skate); `idlePhase` is the idle bob's phase; `hit` is the hit-flash fraction left (`PRES_HIT_FLASH_S`). Axes: `head` and the arms and legs turn about `X` (a positive angle turns `+Y` toward `+Z`, the right-hand rotation), `tail` about `Y`. The walk sign alternates so that `leg_l` and `arm_r` swing together, opposite `leg_r` and `arm_l`. The amplitude table:
+
+| Joint | Walk (deg) | Idle (deg) | Hit (deg) |
+|---|---|---|---|
+| `head` | `MODEL_HEAD_WALK_DEG` | `MODEL_HEAD_IDLE_DEG` | `MODEL_HEAD_HIT_DEG` |
+| `arm_l`, `arm_r` | `MODEL_ARM_WALK_DEG` | `MODEL_ARM_IDLE_DEG` | `MODEL_ARM_HIT_DEG` |
+| `leg_l`, `leg_r` | `MODEL_LEG_WALK_DEG` | `MODEL_LEG_IDLE_DEG` | `MODEL_LEG_HIT_DEG` |
+| `tail` | `MODEL_TAIL_WALK_DEG` | `MODEL_TAIL_IDLE_DEG` | `MODEL_TAIL_HIT_DEG` |
+
+**R-27.4 — Poses.** Every model standard-conformant for a character defines the poses `idle`, `walk`, `attack`, `cast`, `hit` and `death`. A glTF model carries one clip per pose (`idle`, `move`, `attack`, `cast`, `hit`, `death`; `09` §11.3's `move` is the walk pose). A procedural jointed model drives `idle`, `walk` and `hit` (R-27.3); `attack`, `cast` and `death` are labelled "not in this phase" until the render snapshot carries a per-entity action state, and are not faked.
+
+**R-27.5 — Budgets.** A procedural jointed recipe has at most `MODEL_PROC_PARTS_MAX` parts and at most six joints; its triangles stay inside its lane's `09` §11.3 row and the enemy-lane bound (`09` §11.11 rule 8). A glTF model has at most `MODEL_BONES_ENEMY_MAX` bones (a regular enemy) or `MODEL_BONES_HERO_MAX` (a player class or boss) and `09` §11.3's triangle and material rows. LOD: the coarse level of `13` §7.5 keeps every joint and drops only `detail` parts.
+
+**R-27.6 — Load-time validation.** Every model is checked before a run starts; a failure names the model's file, the field and the rule ID. A recipe whose lane requires joints (`23` §6) declares `head`, `leg_l` and `leg_r`; arms and a tail are optional; `arm_l` and `arm_r` come as a pair. Each declared joint has at least one part and each joint-tagged part names a declared joint. A pivot lies within `MODEL_PIVOT_TOL_M` of its parts' bounding box. A `_l` joint's parts have a mean `x` above zero and a `_r` joint's below zero. The lowest point of the leg parts is within `MODEL_FOOT_TOL_M` of the ground. A joint multiplier is within `[0, MODEL_JOINT_AMP_MAX]`.
+
+**R-27.7 — Constants of this section.**
+
+| Constant | Value | Unit | Rule |
+|---|---|---|---|
+| `MODEL_LEG_WALK_DEG` | 35 | deg | R-27.3 |
+| `MODEL_ARM_WALK_DEG` | 30 | deg | R-27.3 |
+| `MODEL_HEAD_WALK_DEG` | 3 | deg | R-27.3 |
+| `MODEL_TAIL_WALK_DEG` | 15 | deg | R-27.3 |
+| `MODEL_LEG_IDLE_DEG` | 0 | deg | R-27.3 |
+| `MODEL_ARM_IDLE_DEG` | 4 | deg | R-27.3 |
+| `MODEL_HEAD_IDLE_DEG` | 4 | deg | R-27.3 |
+| `MODEL_TAIL_IDLE_DEG` | 12 | deg | R-27.3 |
+| `MODEL_LEG_HIT_DEG` | 0 | deg | R-27.3 |
+| `MODEL_ARM_HIT_DEG` | 20 | deg | R-27.3 |
+| `MODEL_HEAD_HIT_DEG` | 25 | deg | R-27.3 |
+| `MODEL_TAIL_HIT_DEG` | 10 | deg | R-27.3 |
+| `MODEL_JOINT_AMP_MAX` | 1.5 | multiplier | R-27.6 |
+| `MODEL_PROC_PARTS_MAX` | 40 | parts | R-27.5 |
+| `MODEL_BONES_ENEMY_MAX` | 40 | bones | R-27.5 (`09` §11.3's enemy row) |
+| `MODEL_BONES_HERO_MAX` | 80 | bones | R-27.5 (`09` §11.3's boss and player row) |
+| `MODEL_PIVOT_TOL_M` | 0.05 | m | R-27.6 |
+| `MODEL_FOOT_TOL_M` | 0.06 | m | R-27.6 |
+
+## Deferred (needs a decision)` at the bottom, which carries its minimal default inline behind the same marker.
 
 Scope: this rulebook specifies the **MVP** (init brief §20) plus Survival mode. Challenge Mode, co-op, regions beyond the first map, and creatures beyond the MVP three are **out of MVP**; where they appear they carry the smallest possible rule footprint and are explicitly marked.
 

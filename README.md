@@ -148,6 +148,7 @@ Imports go strictly downward (`core` → … → `app`), enforced by `pnpm run l
 | [`docs/design/localization-zh-hant.md`](docs/design/localization-zh-hant.md) | zh-Hant-TW glossary and the no-Simplified-Chinese guarantee |
 | [`docs/design/RESEARCH-browser-platform-facts.md`](docs/design/RESEARCH-browser-platform-facts.md) | Researched browser and platform facts, with sources |
 | [`docs/design/17-backend-and-services.md`](docs/design/17-backend-and-services.md) | Post-MVP backend design; not built |
+| [`docs/design/23-model-standard.md`](docs/design/23-model-standard.md) | Character model standard: frame, named joints, poses, budgets, load-time validator, glTF tier |
 | [`docs/design/DECISIONS.md`](docs/design/DECISIONS.md) | Decisions and their reasons |
 
 ## License and IP

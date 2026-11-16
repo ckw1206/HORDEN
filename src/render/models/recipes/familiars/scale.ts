@@ -17,6 +17,12 @@ export const FAMILIAR_CAPSULE_HEIGHT_M = 1.7;
 const W = 2 * FAMILIAR_CAPSULE_RADIUS_M;
 const H = FAMILIAR_CAPSULE_HEIGHT_M;
 
+/** The collider extents the familiar rigs are authored against (`23` §5). */
+export const FAMILIAR_DIMS = { w: W, h: H } as const;
+
+/** How far a familiar's upper body stands above the ground to make room for its legs, `×H` (`R-27.6`'s foot rule keeps the feet on it). */
+export const FAMILIAR_LIFT = 0.06;
+
 /** Radial segments for a familiar part: smooth silhouettes, far below the player class budget. */
 export const FAMILIAR_SEGMENTS = 12;
 

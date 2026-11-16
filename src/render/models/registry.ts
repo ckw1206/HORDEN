@@ -14,6 +14,7 @@ import { DEMON_RECIPES } from "./recipes/demons";
 import { FAMILIAR_RECIPES } from "./recipes/familiars";
 import { OBJECT_RECIPES, PORTAL_RECIPE, PROP_RECIPES, type UnlanedRecipe } from "./recipes/objects";
 import type { ModelRecipe } from "./types";
+import { assertModel } from "./validate";
 
 /** What a lane draws, which decides its instance capacity. */
 export type LaneClass = "player" | "enemy" | "projectile" | "pickup" | "loot";
@@ -70,6 +71,8 @@ export interface LaneModel {
   /** Whether the lane draws the boss outline (`09` §10.9): a boss's facing is owned
    * by the boss aim path, so the derived movement heading must never drive it (`R-12.14`). */
   readonly boss: boolean;
+  /** Whether the recipe declares joints, so its geometry carries the joint attributes (`R-27.2`). */
+  readonly jointed: boolean;
   /** Top of the model above its pivot, metres (rotations ignored). */
   readonly heightM: number;
   /** Lift above the entity's ground position: `0` for a feet-pivot model. */
@@ -101,6 +104,21 @@ export const LANE_IDS: readonly MeshKindId[] = (Object.values(MESH_KIND) as Mesh
 /** How many lanes are defined. */
 export const LANE_COUNT = LANE_IDS.length;
 
+/** `R-27.6`: a regular enemy and a player lane must be jointed; a boss stays rigid until its glTF lands (`23` §8). */
+export function laneRequiresJoints(cls: LaneClass, recipe: Pick<ModelRecipe, "outline">): boolean {
+  return cls === "player" || (cls === "enemy" && recipe.outline !== "boss");
+}
+
+/** The source file of a recipe, from the repository root, for a validation message (`R-27.6`). */
+function recipeFile(recipe: ModelRecipe): string {
+  const dir = FAMILIAR_RECIPES.includes(recipe)
+    ? "familiars"
+    : DEMON_RECIPES.includes(recipe)
+      ? "demons"
+      : "objects";
+  return `src/render/models/recipes/${dir}/${recipe.id.replace(/_/g, "-")}.ts`;
+}
+
 /** The recipes the registry reads, in lane-independent order. */
 export const ALL_LANE_RECIPES: readonly ModelRecipe[] = [
   ...FAMILIAR_RECIPES,
@@ -129,6 +147,10 @@ function buildLaneModels(recipes: readonly ModelRecipe[]): readonly LaneModel[] 
         `render/models: lanes must be dense from 0, but lane ${lane} is at ${index}.`,
       );
     }
+    assertModel(recipe, {
+      file: recipeFile(recipe),
+      requiresJoints: laneRequiresJoints(LANE_CLASS[lane], recipe),
+    });
     const extent = modelExtentY(recipe);
     const body = buildModelGeometry(recipe);
     const bodyTriangles = triangleCount(body);
@@ -148,6 +170,7 @@ function buildLaneModels(recipes: readonly ModelRecipe[]): readonly LaneModel[] 
       recipe,
       cls: LANE_CLASS[lane],
       boss: recipe.outline === "boss",
+      jointed: recipe.joints !== undefined,
       heightM: extent.max - (centred ? extent.min : 0),
       liftM: centred ? CENTRED_LIFT_M : 0,
       bodyTriangles,

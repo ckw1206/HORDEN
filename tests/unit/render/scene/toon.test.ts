@@ -59,6 +59,7 @@ describe("toon body material — 09 §10.9", () => {
     const material = createToonMaterial(createGradientMap());
     const shader = {
       uniforms: {} as Record<string, { value: unknown }>,
+      vertexShader: ShaderLib.toon!.vertexShader,
       fragmentShader: TOON_FRAGMENT,
     };
     const stock = shader.fragmentShader;

@@ -37,6 +37,7 @@ project-specific engineering rules they apply are §6 below; current project sta
 | `20-equipment.md` | Gear slots, base items, affixes, materials, upgrades, loot flow (P4) | equipment |
 | `21-skill-tree.md` | The per-class skill tree: graph, branches, cost, respec, run-start fold (P4) | skill tree |
 | `22-skill-vfx.md` | Per-skill visual effects: effect sets, colour language use, tests (P4) | skill effects |
+| `23-model-standard.md` | The character model standard: frame, joints, poses, budgets, validator, glTF tier | model standard |
 | `DECISIONS.md` | Decisions taken, one entry each, with context and reasoning | decision log |
 | `RESEARCH-browser-platform-facts.md` | Researched browser and platform facts, with sources | reference |
 | `localization-zh-hant.md` | zh-Hant-TW glossary, banned-word list and the no-Simplified-Chinese guarantee | localization (UI layer) |

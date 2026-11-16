@@ -1,0 +1,139 @@
+/**
+ * `render/models/gltf` — the glTF seam of the model standard (`23` §8, `R-27.4`, `R-27.5`).
+ * L4.
+ *
+ * The player classes and the bosses are meant to be rigged glTF models. No model is
+ * authored yet, so nothing in the registry reads this module; it holds the two things a
+ * swap needs and nothing else:
+ *
+ * - {@link validateGltfCharacter} checks a loaded model against the standard, naming the
+ *   file, the field and the rule ID, from a plain {@link GltfSummary} so it runs headless;
+ * - {@link loadCharacterGltf} loads and validates a `.glb`, and {@link cloneCharacter}
+ *   gives each entity its own skeleton (`SkeletonUtils.clone`).
+ *
+ * The decoders (DRACO, Meshopt, KTX2) are not wired: a conforming model needs none
+ * (`09` §11.3, no authored textures).
+ */
+
+import { Box3, type AnimationClip, type Bone, type Group, type Object3D } from "three";
+import { MODEL_BONES_ENEMY_MAX, MODEL_BONES_HERO_MAX, MODEL_FOOT_TOL_M } from "./joints";
+import type { ModelViolation } from "./validate";
+
+/** Clips every character carries (`R-27.4`); `move` is the walk pose (`09` §11.3). */
+export const GLTF_CLIPS: readonly string[] = ["idle", "move", "attack", "cast", "hit", "death"];
+
+/** The four clips a boss adds (`09` §11.3). */
+export const GLTF_BOSS_CLIPS: readonly string[] = ["windup", "active", "recovery", "phase_break"];
+
+/** Bones a character skeleton must name after the standard joints (`R-27.2`, `R-27.6`). */
+export const GLTF_REQUIRED_BONES: readonly string[] = ["head", "leg_l", "leg_r"];
+
+/** The parts of a loaded model the validator reads. */
+export interface GltfSummary {
+  readonly boneNames: readonly string[];
+  readonly clipNames: readonly string[];
+  /** Lowest point of the bind pose, metres. */
+  readonly minY: number;
+  /** The root's scale on each axis; the standard is uniform 1 (`R-27.1`). */
+  readonly rootScale: readonly [number, number, number];
+}
+
+/** What a model is for: a boss carries extra clips and a larger bone budget (`R-27.5`). */
+export type GltfRole = "enemy" | "hero" | "boss";
+
+/** The parts of a loaded glTF the seam reads; `GLTF` from `GLTFLoader` satisfies it. */
+export interface LoadedGltf {
+  readonly scene: Group | Object3D;
+  readonly animations: readonly AnimationClip[];
+}
+
+/** Read the summary the validator needs from a loaded model. */
+export function summarizeGltf(gltf: LoadedGltf): GltfSummary {
+  const boneNames: string[] = [];
+  gltf.scene.traverse((node) => {
+    if ((node as Bone).isBone === true) boneNames.push(node.name);
+  });
+  gltf.scene.updateMatrixWorld(true);
+  const box = new Box3().setFromObject(gltf.scene);
+  const scale = gltf.scene.scale;
+  return {
+    boneNames,
+    clipNames: gltf.animations.map((clip) => clip.name),
+    minY: box.isEmpty() ? 0 : box.min.y,
+    rootScale: [scale.x, scale.y, scale.z],
+  };
+}
+
+/** Every violation of a glTF character against `R-27.1`, `R-27.2`, `R-27.4`, `R-27.5` and `R-27.6`. */
+export function validateGltfCharacter(
+  summary: GltfSummary,
+  context: { readonly file: string; readonly role: GltfRole },
+): ModelViolation[] {
+  const out: ModelViolation[] = [];
+  const fail = (field: string, rule: string, message: string): void => {
+    out.push({ file: context.file, field, rule, message });
+  };
+
+  const wanted = context.role === "boss" ? [...GLTF_CLIPS, ...GLTF_BOSS_CLIPS] : GLTF_CLIPS;
+  for (const clip of wanted) {
+    const count = summary.clipNames.filter((n) => n === clip).length;
+    if (count === 0) fail(`animations.${clip}`, "R-27.4", `the clip "${clip}" is missing`);
+    if (count > 1)
+      fail(`animations.${clip}`, "R-27.4", `the clip "${clip}" appears ${count} times`);
+  }
+
+  const budget = context.role === "enemy" ? MODEL_BONES_ENEMY_MAX : MODEL_BONES_HERO_MAX;
+  if (summary.boneNames.length > budget) {
+    fail("skeleton", "R-27.5", `${summary.boneNames.length} bones exceed ${budget}`);
+  }
+  for (const bone of GLTF_REQUIRED_BONES) {
+    if (!summary.boneNames.includes(bone)) {
+      fail(`skeleton.${bone}`, "R-27.6", `the skeleton has no bone named "${bone}"`);
+    }
+  }
+  if (summary.boneNames.includes("arm_l") !== summary.boneNames.includes("arm_r")) {
+    fail("skeleton.arm_l", "R-27.6", "arm_l and arm_r come as a pair");
+  }
+
+  if (Math.abs(summary.minY) > MODEL_FOOT_TOL_M) {
+    fail(
+      "scene",
+      "R-27.1",
+      `the feet sit ${summary.minY.toFixed(3)} m from y = 0 (pivot at the feet)`,
+    );
+  }
+  if (summary.rootScale.some((s) => Math.abs(s - 1) > 1e-6)) {
+    fail("scene.scale", "R-27.1", "the root scale is not 1");
+  }
+  return out;
+}
+
+/** A loaded, validated character. */
+export interface LoadedCharacter {
+  readonly gltf: LoadedGltf;
+  readonly summary: GltfSummary;
+}
+
+/**
+ * Load `url` and throw, naming every violation, if the model breaks the standard. The loader
+ * is imported here so a build that never loads a model carries none of it.
+ */
+export async function loadCharacterGltf(url: string, role: GltfRole): Promise<LoadedCharacter> {
+  const { GLTFLoader } = await import("three/examples/jsm/loaders/GLTFLoader.js");
+  const gltf = await new GLTFLoader().loadAsync(url);
+  const summary = summarizeGltf(gltf);
+  const violations = validateGltfCharacter(summary, { file: url, role });
+  if (violations.length > 0) {
+    const lines = violations.map((v) => `${v.file}: ${v.field}: ${v.message} (${v.rule})`);
+    throw new Error(
+      `render/models: glTF model "${url}" breaks the model standard:\n${lines.join("\n")}`,
+    );
+  }
+  return { gltf, summary };
+}
+
+/** A copy of a loaded character with its own skeleton, for one entity (`SkeletonUtils.clone`). */
+export async function cloneCharacter(character: LoadedCharacter): Promise<Object3D> {
+  const { clone } = await import("three/examples/jsm/utils/SkeletonUtils.js");
+  return clone(character.gltf.scene);
+}

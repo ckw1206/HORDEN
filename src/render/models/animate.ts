@@ -90,7 +90,8 @@ export interface Animator {
   /**
    * Write the animated matrix into `matrices[matrixOffset..+15]` and scale the row's colour
    * in `colors[colorOffset..+2]` by its flash. `lane` indexes the profiles; `(x, y, z, rotY)`
-   * is the interpolated ground pose.
+   * is the interpolated ground pose. With `poses` it also writes the joint pose of the row,
+   * `(walkPhase, walkAmount, hitFraction, idlePhase)` at `poses[poseOffset..+3]` (`R-27.3`).
    */
   apply(
     matrices: Float32Array,
@@ -103,6 +104,8 @@ export interface Animator {
     y: number,
     z: number,
     rotY: number,
+    poses?: Float32Array,
+    poseOffset?: number,
   ): void;
   /**
    * Multiply the drawn size of lane `lane` by `scale` (`R-1.18` `enemyRenderScale`); every lane
@@ -213,6 +216,8 @@ export function createAnimator(profiles: readonly AnimProfile[]): Animator {
       y: number,
       z: number,
       rotY: number,
+      poses?: Float32Array,
+      poseOffset?: number,
     ): void {
       const slot = (handle % TWO_POW_32) & (ANIM_SLOTS - 1);
       claim(slot, handle, x, z);
@@ -293,6 +298,14 @@ export function createAnimator(profiles: readonly AnimProfile[]): Animator {
       matrices[o + 13] = y + liftM[lane]! + bob;
       matrices[o + 14] = z;
       matrices[o + 15] = 1;
+
+      if (poses !== undefined) {
+        const q = poseOffset ?? 0;
+        poses[q] = walkPhase[slot]!;
+        poses[q + 1] = walkFade;
+        poses[q + 2] = flashLeft > 0 ? Math.min(1, flashLeft / PRES_HIT_FLASH_S) : 0;
+        poses[q + 3] = (TWO_PI * hz * clock + bobPhase[slot]!) % TWO_PI;
+      }
 
       if (flashLeft > 0) {
         const gain = 1 + flashGain[slot]! * Math.min(1, flashLeft / PRES_HIT_FLASH_S);

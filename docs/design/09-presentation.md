@@ -623,8 +623,9 @@ Animation is a function of the snapshot, the events and the **render clock** (th
 | Hit punch | Over the same flash window the model squashes: scale `Y × (1 − p)` and `XZ × (1 + p/2)` with `p = PRES_HIT_PUNCH_FRAC × (time left / PRES_HIT_FLASH_S)`, so it springs back as the flash fades. |
 | Waddle | The model rolls about its own forward axis by `PRES_WADDLE_MAX_DEG × recipe.waddle × cos(phase)`, faded in with speed like the squash: one roll left and right per walk cycle, a quarter cycle off the squash. A standing model does not roll. |
 | Spawn pop | A newly seen handle scales from 0 to 1 over `PRES_SPAWN_POP_S`, eased out: most of the growth lands in the first third of the window and the last of it settles. |
+| Joint swing | A jointed model's head, arms, legs and tail turn about their pivots by the walk, idle and hit channels of `R-27.3`, in the vertex shader, from a per-instance pose the animator writes next to the matrix (`23` §6). The walk channel uses the same walk phase as the squash, so feet do not skate. |
 
-Per-instance state (phase, flash-until, pop-start) lives in typed arrays preallocated at each kind's instance capacity, so the animation driver allocates nothing per frame (§4.4).
+Per-instance state (phase, flash-until, pop-start) and the pose lane (`23` §6) live in typed arrays preallocated at each kind's instance capacity, so the animation driver allocates nothing per frame (§4.4).
 
 | Tunable (new, this document) | Value |
 |---|---|
@@ -658,7 +659,7 @@ These are presentation tunables with no rulebook ID, in the register of `PRES_ME
 
 ### 10.12 What the style does not include
 
-No authored texture files, no normal or specular maps, no skeletal animation, no per-instance unique geometry, no post-processing beyond §10.9. The look is the P1.5 deliverable, not final art: the models keep `status: placeholder` in `16` and a GLB replaces any of them by the swap contract (`16` §6) with no code change. The procedural detail textures of §10.13 are generated in code, carry no colour of their own and keep the cel look.
+No authored texture files, no normal or specular maps, no skeletal animation in the procedural tier (its joints are `23`'s named parts turned in the vertex shader; a rigged glTF is `23` §8), no per-instance unique geometry, no post-processing beyond §10.9. The look is the P1.5 deliverable, not final art: the models keep `status: placeholder` in `16` and a GLB replaces any of them by the swap contract (`16` §6) with no code change. The procedural detail textures of §10.13 are generated in code, carry no colour of their own and keep the cel look.
 
 ### 10.13 Material library and detail textures
 
@@ -728,11 +729,11 @@ Every GLB is authored to the same contract; asset intake rejects a file that vio
 | **Forward axis** | **+Z** (glTF convention: the front of an asset faces +Z); a unit at `rotY = 0` faces +Z with **no per-asset reorientation** | One convention means the render layer never carries a per-archetype yaw offset |
 | **Pivot** | At the **feet centre** — origin at the ground-contact point between the feet, horizontally at the capsule centre | An instance's origin is the entity's XZ position; `y = 0` is the ground; no per-asset pivot correction at runtime |
 | **Scale** | Uniform 1.0; the mesh is authored at its real size | Anchors the triangle/texture budgets to a known size |
-| **Animation naming** | Clips named from a fixed set: `idle`, `move`, `attack`, `hit`, `death`; bosses add `windup`, `active`, `recovery`, `phase_break`. One clip per name per asset | The render layer selects by name; no per-asset animation wiring |
+| **Animation naming** | Clips named from a fixed set: `idle`, `move`, `attack`, `cast`, `hit`, `death` (`R-27.4`); bosses add `windup`, `active`, `recovery`, `phase_break`. One clip per name per asset | The render layer selects by name; no per-asset animation wiring |
 | **Materials** | glTF PBR metallic-roughness only; **≤ 2 materials per enemy/projectile mesh**, ≤ 4 per boss (phase swap) | Material count drives draw calls under instancing (`13` §7.1) |
 | **Textures** | Power-of-two; max **2048²** per texture (`13` §7.6); albedo + optional normal/ORM/emissive; no textures authored only for close-up detail the game never shows | Texture-memory budget (`13` §7.6) and low-poly look |
 | **Triangles** | Per asset class (below), which sum inside the `13` §7.2 frame budget | `13` §7.2 is the ceiling; per-asset budgets are its division |
-| **Skeleton** | ≤ 40 bones for enemies, ≤ 80 for bosses and the player (bone count is a `13` §2.1 animation-budget input) | Keeps skinning cost inside `PERF_ANIMATION_BUDGET_MS` |
+| **Skeleton** | The bone caps are `MODEL_BONES_ENEMY_MAX` and `MODEL_BONES_HERO_MAX` (`R-27.5`); bones named `head`, `leg_l`, `leg_r` (and the `arm_l`/`arm_r` pair, `tail`) exist (`R-27.2`, `R-27.6`; `23` §8). Bone count is a `13` §2.1 animation-budget input | Keeps skinning cost inside `PERF_ANIMATION_BUDGET_MS` |
 | **Original IP** | §10.6; confirmed at intake | AGENTS §5 |
 
 **Per-asset triangle budgets** (**new (this document)**, constrained so that a worst-case frame fits `13` §7.2's `PERF_TRIANGLE_BUDGET_HIGH = 1,500,000`):
@@ -778,7 +779,7 @@ Each step below is what turns a *conforming source* into a *§11.3-conforming GL
 - **Unit scale.** 1 GLB unit = 1 metre (charter §2.1). A source authored in centimetres, inches or "generic units" must be brought to metres by an explicit **`sourceScale`** in the manifest, or by a declared scene unit the converter reads. **It is never silently inferred from mesh bounds** — inferring scale from bounds is how a 40 cm prop becomes a 40 m prop, and that failure looks like a plausible model in the wrong size rather than an error. An asset with no declared scale **and** no verifiable scene unit is **rejected** (`UNIT_UNDECLARED`, hard, §11.5.2).
 - **Up axis and forward axis.** The target is Y-up with **+Z forward** (§11.3). A source authored Z-up (Blender's default, and most CAD exports) is rotated at conversion. The **forward axis is declared per-asset in the manifest (`forwardOverride`), never auto-detected** — auto-detection would have to guess which end of the mesh is the "front" from geometry, and a wrong guess is a model that walks sideways with no error anywhere. When `forwardOverride` is absent the converter assumes the source is already +Z-forward, which is a *declared default*, not an inference, and is flagged as a warning (§11.5.2).
 - **Pivot to feet centre.** The hardest normalisation. Most sources pivot at the world origin, at the mesh centre, or at a DCC-specific point, and none of those is "the ground-contact point between the feet" (§11.3). The rule, in order: **(a)** if the manifest declares a named bone or empty as the ground anchor (`pivotBone`), the pivot is baked to that point — the accurate case, and the one to prefer for rigged units; **(b)** otherwise the pivot is **derived from the mesh's world-space bounds** — minimum Y becomes `y = 0`, and the pivot is centred on XZ over the footprint of the lowest-Y geometry (exact for a symmetric biped, approximate for anything else); **(c)** if neither is available — an asymmetric mesh whose footprint will not resolve — the asset is **rejected** (`PIVOT_UNDERIVABLE`, hard) and the artist must declare `pivotBone`. Nothing here is silent: the emitted manifest records `pivotSource` as `declared` or `derived`, so a reviewer can always see which case applied.
-- **Clip renaming to the fixed set.** Clips are renamed to `idle`, `move`, `attack`, `hit`, `death` (bosses add `windup`, `active`, `recovery`, `phase_break` — §11.3) **through an explicit `clipMap` in the manifest**, never through fuzzy matching. `Idle_Loop_01`, `Armature|walk`, `Take 001` and a localised name all map only because the manifest says so. A source clip with no mapping entry is **rejected** (`CLIP_UNMAPPED`, hard) and a required clip name with no source clip is **rejected** (`CLIP_MISSING`, hard). Fuzzy matching would fail as a unit whose `move` clip silently became `idle` — which reads as an animation-quality problem and is actually an intake bug.
+- **Clip renaming to the fixed set.** Clips are renamed to `idle`, `move`, `attack`, `cast`, `hit`, `death` (bosses add `windup`, `active`, `recovery`, `phase_break` — §11.3) **through an explicit `clipMap` in the manifest**, never through fuzzy matching. `Idle_Loop_01`, `Armature|walk`, `Take 001` and a localised name all map only because the manifest says so. A source clip with no mapping entry is **rejected** (`CLIP_UNMAPPED`, hard) and a required clip name with no source clip is **rejected** (`CLIP_MISSING`, hard). Fuzzy matching would fail as a unit whose `move` clip silently became `idle` — which reads as an animation-quality problem and is actually an intake bug.
 - **Materials and textures → PBR metallic-roughness.** Phong/Blinn/Lambert conversions are mapped onto glTF metallic-roughness (`metallicFactor`/`roughnessFactor` plus a packed ORM texture), non-PBR paths are dropped, and unlit/emissive-only materials stay unlit. Textures are resized to power-of-two, capped at 2048² per §11.3, and re-encoded to **KTX2/Basis with build-time mip generation** (§11.7). Missing ORM channels are synthesised from the declared metallic/roughness factors rather than left absent.
 - **Naming.** The output GLB takes the content id as its filename (§11.2), so the converter is also where `SomeStoreAsset_v3_final.fbx` becomes `basic_crawler.glb`.
 
@@ -939,6 +940,7 @@ interface ModelRecipe {
   parts: ModelPart[];              // merged into one geometry
   outline: "none" | "unit" | "boss";
   anim: { bobHz: number; squash: number; cyclesPerM: number; lean: number; waddle: number }; // §10.10 multipliers
+  joints?: Partial<Record<JointName, { pivot: [number, number, number]; amp?: number }>>; // 23 §4: absent is a rigid model
 }
 interface ModelPart {
   shape: "sphere" | "box" | "cylinder" | "cone" | "capsule" | "torus" | "octahedron" | "icosahedron" | "wedge";
@@ -948,6 +950,7 @@ interface ModelPart {
   color: PaletteToken;             // §10.8; written to the vertex colour attribute
   segments?: number;               // radial segments; default from the class budget
   detail?: boolean;                // a small accent the coarse level leaves out (13 §7.5)
+  joint?: JointName;               // 23 §4: the joint this part moves with; absent is the torso
 }
 ```
 
@@ -961,7 +964,8 @@ interface ModelPart {
 5. **Fallback.** A lane with no recipe draws as kind 0 (`09` §11.9), never as another archetype.
 6. **Swap.** A GLB that conforms to §11.3 replaces a recipe through the same lane with no code change (`16` §6).
 7. **Coarse level.** The coarse level (`13` §7.5) is the parts not marked `detail`, at half the radial segments. Fangs, claws, gems and similar accents are `detail`: they read up close and vanish at the coarse level's distance anyway.
-8. **Enemy-lane bound.** The LOD plan bounds every enemy-pool row by the heaviest enemy-class lane, bosses and elites included (`render/scene/lod`). A boss or elite recipe therefore stays within the triangle count of the heaviest basic-or-elite lane rather than its own `09` §11.3 row, until that plan bounds the boss lanes by the boss cap; the pinned per-lane table in `tests/unit/render/scene/lod.test.ts` is the check.
+8. **Joints.** A character recipe declares `joints` and tags its parts (`23` §4, `R-27.2`); the builder adds the two per-vertex joint attributes and the lane still draws as one instanced mesh (`23` §6). The registry validates every recipe before a run starts, naming file, field and rule (`23` §7, `R-27.6`).
+9. **Enemy-lane bound.** The LOD plan bounds every enemy-pool row by the heaviest enemy-class lane, bosses and elites included (`render/scene/lod`). A boss or elite recipe therefore stays within the triangle count of the heaviest basic-or-elite lane rather than its own `09` §11.3 row, until that plan bounds the boss lanes by the boss cap; the pinned per-lane table in `tests/unit/render/scene/lod.test.ts` is the check.
 
 **Draw cost.** Two draws per outlined kind and one per un-outlined kind. With the roster of `16` §12 the models cost well under the Medium budget of `13` §7.1, before the sky, the ground, the tufts, the props, the portal and the zones; the P1.5 gate reads `renderer.info.render.calls` and asserts the measured value against `13` §7.1.
 

@@ -76,7 +76,7 @@ import { createCameraRig } from "./camera-rig";
 import { lodPlan } from "./lod";
 import { isSoftwareRendered } from "./gpu-probe";
 import { patchNoise } from "./ground";
-import { COLOR_FLOATS, MATRIX_FLOATS } from "./instance-pool";
+import { COLOR_FLOATS, MATRIX_FLOATS, POSE_FLOATS } from "./instance-pool";
 import { createLootActors } from "./loot-actors";
 import { createLootMeshes } from "./loot-meshes";
 import { LANE_MATERIAL, PROP_MATERIAL, REGION_TERRAIN, WORLD_MATERIAL } from "./material-binding";
@@ -258,6 +258,8 @@ function assemble(
   const meshes: InstancedMesh[] = [];
   const outlines: (InstancedMesh | null)[] = [];
   const farMeshes: (InstancedMesh | null)[] = [];
+  const poseAttrs: (InstancedBufferAttribute | null)[] = [];
+  const farPoseAttrs: (InstancedBufferAttribute | null)[] = VISUALS.map(() => null);
   for (let i = 0; i < VISUALS.length; i += 1) {
     const visual = VISUALS[i]!;
     const pool = bridge.pools[i]!;
@@ -269,6 +271,17 @@ function assemble(
     mesh.instanceMatrix.setUsage(DynamicDrawUsage);
     mesh.instanceColor = new InstancedBufferAttribute(pool.colors, COLOR_FLOATS);
     mesh.instanceColor.setUsage(DynamicDrawUsage);
+    // A jointed model's vertex shader reads one pose per instance (`R-27.3`); the hull
+    // geometry shares the attribute object, so it uploads once.
+    const poseAttr =
+      visual.recipe.joints === undefined
+        ? null
+        : new InstancedBufferAttribute(pool.poses, POSE_FLOATS);
+    if (poseAttr !== null) {
+      poseAttr.setUsage(DynamicDrawUsage);
+      geometry.setAttribute("instancePose", poseAttr);
+    }
+    poseAttrs.push(poseAttr);
     // Instances move every frame and rows past the render distance are never written, so
     // the mesh-level bounding sphere would be stale; the GPU clips per instance.
     mesh.frustumCulled = false;
@@ -281,6 +294,7 @@ function assemble(
     if (width > 0) {
       const hull = buildOutlineGeometry(geometry, width);
       geometries.push(hull);
+      if (poseAttr !== null) hull.setAttribute("instancePose", poseAttr);
       const hullMesh = new InstancedMesh(hull, outlineMaterial, pool.capacity);
       hullMesh.instanceMatrix = mesh.instanceMatrix;
       hullMesh.frustumCulled = false;
@@ -301,6 +315,12 @@ function assemble(
       farMesh.instanceMatrix.setUsage(DynamicDrawUsage);
       farMesh.instanceColor = new InstancedBufferAttribute(farPool.colors, COLOR_FLOATS);
       farMesh.instanceColor.setUsage(DynamicDrawUsage);
+      if (visual.recipe.joints !== undefined) {
+        const farPose = new InstancedBufferAttribute(farPool.poses, POSE_FLOATS);
+        farPose.setUsage(DynamicDrawUsage);
+        coarse.setAttribute("instancePose", farPose);
+        farPoseAttrs[i] = farPose;
+      }
       farMesh.frustumCulled = false;
       farMesh.count = 0;
       farMesh.visible = false;
@@ -316,6 +336,8 @@ function assemble(
   // frame path mutates these records and re-pushes the same object, so it allocates nothing.
   const matrixRanges: LiveRange[] = meshes.map(() => ({ start: 0, count: 0 }));
   const colorRanges: LiveRange[] = meshes.map(() => ({ start: 0, count: 0 }));
+  const poseRanges: LiveRange[] = meshes.map(() => ({ start: 0, count: 0 }));
+  const farPoseRanges: LiveRange[] = meshes.map(() => ({ start: 0, count: 0 }));
   const farMatrixRanges: (LiveRange | null)[] = farMeshes.map((mesh) =>
     mesh === null ? null : { start: 0, count: 0 },
   );
@@ -599,6 +621,10 @@ function assemble(
         if (live > 0) {
           markLiveUpload(matrixRanges[i]!, mesh.instanceMatrix, live, MATRIX_FLOATS);
           markLiveUpload(colorRanges[i]!, mesh.instanceColor!, live, COLOR_FLOATS);
+          const poseAttr = poseAttrs[i];
+          if (poseAttr !== null && poseAttr !== undefined) {
+            markLiveUpload(poseRanges[i]!, poseAttr, live, POSE_FLOATS);
+          }
         }
         const hull = outlines[i]!;
         if (hull !== null) {
@@ -613,6 +639,10 @@ function assemble(
           if (farLive > 0) {
             markLiveUpload(farMatrixRanges[i]!, farMesh.instanceMatrix, farLive, MATRIX_FLOATS);
             markLiveUpload(farColorRanges[i]!, farMesh.instanceColor!, farLive, COLOR_FLOATS);
+            const farPose = farPoseAttrs[i];
+            if (farPose !== null && farPose !== undefined) {
+              markLiveUpload(farPoseRanges[i]!, farPose, farLive, POSE_FLOATS);
+            }
           }
         }
       }

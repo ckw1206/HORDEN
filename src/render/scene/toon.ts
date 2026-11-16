@@ -79,18 +79,66 @@ export function patchRimShader(
     .replace("#include <opaque_fragment>", RIM_FRAGMENT);
 }
 
+/**
+ * The joint stage (`R-27.2`, `R-27.3`): a vertex of a jointed model turns about its joint's
+ * pivot by `walkAmp × walk × sin(walkPhase) + idleAmp × sin(idlePhase) + hitAmp × hit`.
+ * `jointPivot` and `jointSwing` are static per-vertex attributes written by the model
+ * builder (a torso vertex carries zeros, so it does not move); `instancePose` is the
+ * per-instance `(walkPhase, walkAmount, hitFraction, idlePhase)`. A mesh with none of these
+ * attributes reads them as zero and is unchanged. The same stage runs in the outline hull's
+ * shader so the hull follows the body.
+ */
+const JOINT_VERTEX_DECL = `attribute vec3 jointPivot;
+attribute vec4 jointSwing;
+attribute vec4 instancePose;
+mat3 hzJointRotation( float axis, float a ) {
+	float c = cos( a );
+	float s = sin( a );
+	if ( axis < 0.5 ) return mat3( 1.0, 0.0, 0.0, 0.0, c, s, 0.0, -s, c );
+	return mat3( c, 0.0, -s, 0.0, 1.0, 0.0, s, 0.0, c );
+}
+void main() {
+	float hzAngle = jointSwing.x * instancePose.y * sin( instancePose.x )
+		+ jointSwing.y * sin( instancePose.w ) + jointSwing.z * instancePose.z;
+	mat3 hzJoint = hzJointRotation( jointSwing.w, hzAngle );`;
+
+/**
+ * Patch a vertex shader with the joint stage. Exported so a headless test can run it on the
+ * stock shader text.
+ */
+export function patchJointShader(
+  shader: Pick<WebGLProgramParametersWithUniforms, "vertexShader">,
+): void {
+  shader.vertexShader = shader.vertexShader
+    .replace("void main() {", JOINT_VERTEX_DECL)
+    .replace(
+      "#include <beginnormal_vertex>",
+      "#include <beginnormal_vertex>\n\tobjectNormal = hzJoint * objectNormal;",
+    )
+    .replace(
+      "#include <begin_vertex>",
+      "#include <begin_vertex>\n\ttransformed = jointPivot + hzJoint * ( transformed - jointPivot );",
+    );
+}
+
 /** The body material shared by every lit model: vertex colours, the ramp and the rim. */
 export function createToonMaterial(gradientMap: DataTexture): MeshToonMaterial {
   const material = new MeshToonMaterial({ vertexColors: true, gradientMap });
   const rimColor = tokenColor("sun_warm");
   material.onBeforeCompile = (shader): void => {
     patchRimShader(shader, rimColor, PRES_RIM_STRENGTH);
+    patchJointShader(shader);
   };
-  material.customProgramCacheKey = (): string => "horden-toon-rim";
+  material.customProgramCacheKey = (): string => "horden-toon-rim-joints";
   return material;
 }
 
 /** The outline material: back faces in `ink`, fogged like the body. */
 export function createOutlineMaterial(): MeshBasicMaterial {
-  return new MeshBasicMaterial({ color: tokenColor("ink"), side: BackSide });
+  const material = new MeshBasicMaterial({ color: tokenColor("ink"), side: BackSide });
+  material.onBeforeCompile = (shader): void => {
+    patchJointShader(shader);
+  };
+  material.customProgramCacheKey = (): string => "horden-outline-joints";
+  return material;
 }

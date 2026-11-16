@@ -2,6 +2,8 @@
 // the palette, the lane registry and the animation driver, exported by name so `render/scene`
 // and headless tests reach them through this entrypoint (never `export *`).
 export type {
+  JointName,
+  JointSpec,
   ModelAnim,
   ModelOutline,
   ModelPart,
@@ -45,9 +47,29 @@ export {
   PORTAL_MODEL,
   PROP_MODELS,
   laneIndexForMeshKind,
+  laneRequiresJoints,
   modelExtentY,
 } from "./registry";
 export type { LaneClass, LaneModel } from "./registry";
+export {
+  JOINT_NAMES,
+  MODEL_JOINT_AMP_MAX,
+  MODEL_PROC_PARTS_MAX,
+  isJointName,
+  jointSwingRad,
+} from "./joints";
+export {
+  GLTF_BOSS_CLIPS,
+  GLTF_CLIPS,
+  GLTF_REQUIRED_BONES,
+  cloneCharacter,
+  loadCharacterGltf,
+  summarizeGltf,
+  validateGltfCharacter,
+} from "./gltf";
+export type { GltfRole, GltfSummary, LoadedCharacter, LoadedGltf } from "./gltf";
+export { assertModel, partBounds, validateModel } from "./validate";
+export type { ModelCheckContext, ModelViolation } from "./validate";
 export { ANIM_SLOTS, createAnimator, hash01 } from "./animate";
 export type { AnimProfile, Animator } from "./animate";
 export type { UnlanedRecipe } from "./recipes/objects";

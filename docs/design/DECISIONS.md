@@ -1502,3 +1502,48 @@
   4. Packed here rather than committed whole so the repository carries about 70 KB, not the 15 MB pack. The atlas was built with a throwaway script outside the repository.
 - **Reversal:** delete the `sprite` layers and kind; nothing outside `src/render/effects` changes.
 
+## D-507 — Characters get joints by turning named parts in the vertex shader: one draw per lane
+
+- **Source:** owner decision (all characters have joints; hybrid tiers), coordinator ruling on the draw-call question; all **owner to confirm**.
+- **Decision:** a jointed recipe keeps its single merged geometry and its single instanced mesh. The builder writes two static per-vertex attributes (`jointPivot`, `jointSwing`); the animator writes one `(walkPhase, walkAmount, hitFraction, idlePhase)` pose per drawn row into the lane's instance pool; the toon material's and the outline hull's vertex shaders turn each vertex and normal about its pivot before the instance matrix. Meshes without the attributes read zeros and are unchanged.
+- **Why:** one mesh per part would cost about 130 draw calls across the 11 jointed lanes against `PERF_DRAW_CALL_BUDGET_HIGH` of 150 (`13` §7.1), and a per-part matrix per instance at the enemy cap on the CPU. The shader route adds no draw call, no per-part CPU work and no rule change to the budget.
+- **Verified by:** headless tests over the geometry attributes, the animator pose and the patched shader text (`tests/unit/render/models/joints.test.ts`), and a rendered model sheet in the dev build (WebGL, three 0.186.1): the legs and arms are visibly apart at walk phases `+π/2` and `−π/2` and together at 0.
+- **Reversal:** drop `joints` from a recipe and it is rigid again; removing the two shader lines in `render/scene/toon.ts` and the `instancePose` attribute in `create-run-renderer.ts` removes the stage.
+
+## D-508 — The standard's vocabulary: six joint names, a two-level hierarchy, left is `+X`
+
+- **Source:** `23-model-standard.md` §4, `R-27.1`, `R-27.2`; **owner to confirm**.
+- **Decision:** the joints are `head`, `arm_l`, `arm_r`, `leg_l`, `leg_r`, `tail`; the torso is implicit; every joint is a child of the torso, and the torso's motion is the instance transform. No deeper chain (no forearm, no spine) in the procedural tier. The character's left is `+X` (forward `+Z`, up `+Y`). A held prop is part of its hand's arm joint. glTF bones use the same names.
+- **Why:** these chibi creatures read from silhouette (`09` §10.2); a head, two arms, two legs and a tail turn them from a rigid blob into a walker, and a flat joint list keeps the shader to one rotation per vertex. Deeper chains cost a parent table per vertex for no readable gain at these sizes.
+- **Reversal:** add a name to `JOINT_NAMES` and a row to the amplitude table; chains need a parent attribute.
+
+## D-509 — The `R-27` constants are untuned design defaults; the walk clip stays `move`, and `cast` joins the clip set
+
+- **Source:** `01` §27; **owner to confirm**.
+- **Decision:** the swing amplitudes, the joint multiplier ceiling, the part, bone, pivot and foot tolerances in `R-27.7` are starting values chosen so a swing reads at the game's camera distance and a horde does not read as noise; none is tuned from play. The bone caps are `09` §11.3's, now named. The walk pose's glTF clip stays `move` (`09` §11.3, `11`, `16` use it); `cast` is added to the fixed clip set for the player classes and casters and amended in `09` §11.3, `11` (the `ClipName` type) and `16` (§2.2, §6.1) (shared artifact, one pass).
+- **Reversal:** each value is one constant in `src/render/models/joints.ts` and one row of `R-27.7` (a test pins them equal).
+
+## D-510 — The three familiars are procedural now; the glTF tier is a seam only
+
+- **Source:** coordinator ruling; **owner to confirm**.
+- **Decision:** the familiars (Emberling, Aquafin, Thornback) are today's player models, so they are rigged procedurally now and a glTF replaces each later through the swap contract (`16` §6). `render/models/gltf` loads (`GLTFLoader`), validates (`R-27.4`, `R-27.5`, `R-27.6`) and clones (`SkeletonUtils.clone`) a `.glb`, imports the loader lazily, and is read by nothing yet. No glTF is authored: no authoring tool is available and nothing is guessed. Boss lanes stay rigid placeholders.
+- **Reversal:** delete `gltf.ts`, its barrel lines and its test.
+
+## D-511 — Only the idle, walk and hit poses are driven; the work reached into `render/scene`
+
+- **Source:** `23` §10; coordinator granted the write scope; **owner to confirm**.
+- **Decision:** attack, cast and death are required of a glTF model but are "not in this phase" for the procedural tier: the render row carries no per-entity action state (`02` §9.1) and a dead entity leaves the snapshot the same tick, so a drive would be faked. Adding the signal is a snapshot contract change, left to the owner. Wiring the pose touched `render/scene/{snapshot-bridge,instance-pool,create-run-renderer,toon}.ts` and the pinned per-lane triangle table in `tests/unit/render/scene/lod.test.ts` (the heaviest enemy lane rose from 3648 to 4032 body-plus-hull triangles; the High worst case is 1,187,136 against the 1,500,000 budget).
+- **Reversal:** each is a file in the list above.
+
+## D-512 — Choices the standard leaves open, as built
+
+- **Source:** the model-standard branch; each **owner to confirm**.
+- **Decision:**
+  1. The upper body stands `lift` (0.1 of the collider height for demons, 0.06 for familiars so the head share of `09` §10.7 holds) above the ground to make room for legs; the creatures' hand anchors in `16` §12.2 are unchanged, the arm ends on them.
+  2. A leg is a capsule from hip to ground with a flat foot; an arm is a capsule from shoulder to hand with a hand sphere; the Blastling has no arms or tail, the Obsidian Brute's shoulder pads and fists ride its arms, the Gloomlord's gold pads ride its arms.
+  3. The fox, the sprite and the cub are bipeds with one `leg_l`/`leg_r` pair (their old four feet became two legs).
+  4. A held prop rides the left arm only, with half amplitude, so it does not wave.
+  5. A validation message names the recipe's conventional file (`recipes/<group>/<id with - for _>.ts`), derived by the registry from the list the recipe came from.
+  6. The rulebook section is `R-27`; if another branch also claims it, renumber this one (nothing outside `01`, `23` and the tests cites it by number but the validator's messages and the constants' comments).
+- **Reversal:** each is a value or a line in the recipe files, `recipes/rig.ts` or `registry.ts`.
+

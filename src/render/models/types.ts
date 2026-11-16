@@ -100,6 +100,12 @@ export type ModelShape =
   | "icosahedron"
   | "wedge";
 
+/**
+ * The joint names of the model standard (`R-27.2`, `23` §4). A part naming none belongs to
+ * the implicit `torso`.
+ */
+export type JointName = "head" | "arm_l" | "arm_r" | "leg_l" | "leg_r" | "tail";
+
 /** Three metres or three degrees, in X, Y, Z order. */
 export type ModelVec3 = readonly [number, number, number];
 
@@ -118,6 +124,16 @@ export interface ModelPart {
   readonly segments?: number;
   /** A small accent the coarse level leaves out (`13` §7.5); absent is part of both levels. */
   readonly detail?: boolean;
+  /** The joint this part moves with (`R-27.2`); absent is the torso, which has no joint of its own. */
+  readonly joint?: JointName;
+}
+
+/** One declared joint of a recipe (`R-27.2`, `R-27.3`). */
+export interface JointSpec {
+  /** The point the joint turns about, metres from the feet-centre pivot. */
+  readonly pivot: ModelVec3;
+  /** Multiplier on the joint's `R-27.3` amplitudes; absent is 1, at most `MODEL_JOINT_AMP_MAX`. */
+  readonly amp?: number;
 }
 
 /** Which outline a kind draws (`09` §10.9): none, the unit width, or the thicker boss width. */
@@ -147,4 +163,6 @@ export interface ModelRecipe {
   readonly parts: readonly ModelPart[];
   readonly outline: ModelOutline;
   readonly anim: ModelAnim;
+  /** The recipe's joints (`R-27.2`); absent is a rigid model. */
+  readonly joints?: Readonly<Partial<Record<JointName, JointSpec>>>;
 }

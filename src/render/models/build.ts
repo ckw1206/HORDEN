@@ -35,9 +35,10 @@ import {
   Vector3,
 } from "three";
 import { mergeGeometries, toCreasedNormals } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { jointSwingRad } from "./joints";
 import { PALETTE_LINEAR } from "./palette";
 import { PRES_OUTLINE_WIDTH_BOSS_M, PRES_OUTLINE_WIDTH_M } from "./presentation";
-import type { ModelOutline, ModelPart, ModelShape, ModelVec3 } from "./types";
+import type { JointName, JointSpec, ModelOutline, ModelPart, ModelShape, ModelVec3 } from "./types";
 
 /** Radial segments a part gets when its recipe names none. */
 export const DEFAULT_PART_SEGMENTS = 8;
@@ -142,8 +143,47 @@ const scratchQuaternion = new Quaternion();
 const scratchEuler = new Euler(0, 0, 0, "XYZ");
 const scratchMatrix = new Matrix4();
 
-/** Build one part: primitive, transform, vertex colour; non-indexed, with `position`, `normal` and `color` only. */
-function buildPart(part: ModelPart, lod: LodLevel): BufferGeometry {
+/** A recipe's declared joints, as the builder reads them. */
+type BuildableJoints = Readonly<Partial<Record<JointName, JointSpec>>>;
+
+const scratchSwing: [number, number, number, number] = [0, 0, 0, 0];
+
+/**
+ * Write the per-vertex joint attributes (`R-27.2`): `jointPivot` (the joint's pivot) and
+ * `jointSwing` (walk, idle and hit amplitudes in radians, and the axis code). A torso part
+ * gets zeros, which the vertex shader reads as no motion.
+ */
+function addJointAttributes(
+  geometry: BufferGeometry,
+  part: ModelPart,
+  joints: BuildableJoints,
+): void {
+  const count = geometry.getAttribute("position").count;
+  const pivots = new Float32Array(count * 3);
+  const swings = new Float32Array(count * 4);
+  const spec = part.joint === undefined ? undefined : joints[part.joint];
+  if (part.joint !== undefined && spec !== undefined) {
+    jointSwingRad(part.joint, spec.amp ?? 1, scratchSwing);
+    for (let i = 0; i < count; i += 1) {
+      pivots[i * 3] = spec.pivot[0];
+      pivots[i * 3 + 1] = spec.pivot[1];
+      pivots[i * 3 + 2] = spec.pivot[2];
+      swings[i * 4] = scratchSwing[0];
+      swings[i * 4 + 1] = scratchSwing[1];
+      swings[i * 4 + 2] = scratchSwing[2];
+      swings[i * 4 + 3] = scratchSwing[3];
+    }
+  }
+  geometry.setAttribute("jointPivot", new Float32BufferAttribute(pivots, 3));
+  geometry.setAttribute("jointSwing", new Float32BufferAttribute(swings, 4));
+}
+
+/** Build one part: primitive, transform, vertex colour; non-indexed, with `position`, `normal` and `color` only (plus the joint attributes of a jointed recipe). */
+function buildPart(
+  part: ModelPart,
+  lod: LodLevel,
+  joints: BuildableJoints | undefined,
+): BufferGeometry {
   const segments = segmentsAt(part.segments ?? DEFAULT_PART_SEGMENTS, lod);
   const isTorus = part.shape === "torus";
   const primitive = isTorus
@@ -171,6 +211,7 @@ function buildPart(part: ModelPart, lod: LodLevel): BufferGeometry {
     colors[i * 3 + 2] = b;
   }
   geometry.setAttribute("color", new Float32BufferAttribute(colors, 3));
+  if (joints !== undefined) addJointAttributes(geometry, part, joints);
   return geometry;
 }
 
@@ -178,6 +219,7 @@ function buildPart(part: ModelPart, lod: LodLevel): BufferGeometry {
 interface BuildableModel {
   readonly id: string;
   readonly parts: readonly ModelPart[];
+  readonly joints?: BuildableJoints;
 }
 
 /**
@@ -193,7 +235,7 @@ export function buildModelGeometry(model: BuildableModel, lod: LodLevel = 0): Bu
   for (let i = 0; i < model.parts.length; i += 1) {
     const part = model.parts[i]!;
     if (lod === 1 && part.detail === true) continue;
-    parts.push(buildPart(part, lod));
+    parts.push(buildPart(part, lod, model.joints));
   }
   if (parts.length === 0) {
     throw new Error(`render/models: recipe "${model.id}" has only detail parts (09 §11.11).`);

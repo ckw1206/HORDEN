@@ -15,6 +15,12 @@ export const MATRIX_FLOATS = 16;
 /** Floats per instance colour (linear RGB). */
 export const COLOR_FLOATS = 3;
 
+/**
+ * Floats per instance pose: `(walkPhase, walkAmount, hitFraction, idlePhase)`, the four
+ * numbers a jointed model's vertex shader turns into joint angles (`R-27.3`).
+ */
+export const POSE_FLOATS = 4;
+
 /** One fixed-capacity pool of instance slots. */
 export interface InstancePool {
   /** Slot count, fixed at creation. */
@@ -27,6 +33,8 @@ export interface InstancePool {
   readonly matrices: Float32Array;
   /** Instance colours, `capacity × 3` floats; a slot's colour is at `slot × 3`. */
   readonly colors: Float32Array;
+  /** Instance poses, `capacity × 4` floats (`POSE_FLOATS`); all zero for a model with no joints. */
+  readonly poses: Float32Array;
   /** Take the next free slot, or `-1` when the pool is full. */
   acquire(): number;
   /** Release every slot and clear what they held. */
@@ -40,6 +48,7 @@ export function createInstancePool(capacity: number): InstancePool {
   }
   const matrices = new Float32Array(capacity * MATRIX_FLOATS);
   const colors = new Float32Array(capacity * COLOR_FLOATS);
+  const poses = new Float32Array(capacity * POSE_FLOATS);
   let live = 0;
   let dropped = 0;
 
@@ -53,6 +62,7 @@ export function createInstancePool(capacity: number): InstancePool {
     },
     matrices,
     colors,
+    poses,
     acquire(): number {
       if (live >= capacity) {
         dropped += 1;
@@ -66,6 +76,7 @@ export function createInstancePool(capacity: number): InstancePool {
       // A full reset: the released range is zeroed so no stale transform survives.
       matrices.fill(0, 0, live * MATRIX_FLOATS);
       colors.fill(0, 0, live * COLOR_FLOATS);
+      poses.fill(0, 0, live * POSE_FLOATS);
       live = 0;
       dropped = 0;
     },

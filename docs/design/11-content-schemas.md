@@ -1320,7 +1320,7 @@ type CollisionShape =                    // 16 §2.2, verbatim — `ruleId` is M
   | { kind: "aabb";    boxM: { x: number; y: number; z: number }; ruleId: string };  // 01 R-2.7
 
 type ClipName =                          // 16 §2.2, verbatim — 09 §11.3's fixed set
-  | "idle" | "move" | "attack" | "hit" | "death"        // every unit object
+  | "idle" | "move" | "attack" | "cast" | "hit" | "death" // every unit object (R-27.4)
   | "windup" | "active" | "recovery" | "phase_break";   // bosses add these four
 
 type PlaceholderPrimitive =              // 16 §2.2, verbatim
