@@ -616,16 +616,11 @@ function assemble(
         findEntityPosition(snapshot, intro.handle, bossPoint);
       rig.setBossFocus(framing, bossPoint.x, bossPoint.z);
       const player = bridge.player;
-      const drawnLane = characters.update(
-        player.lane,
-        player.x,
-        player.y,
-        player.z,
-        player.rotY,
-        dtSeconds,
-      )
-        ? player.lane
-        : -1;
+      const drawnLane =
+        characters.ready &&
+        characters.update(player.lane, player.x, player.y, player.z, player.rotY, dtSeconds)
+          ? player.lane
+          : -1;
       const pose = rig.update(dtSeconds, player.x, player.y, player.z, aimYaw, aimPitch);
       camera.position.set(pose.eyeX, pose.eyeY, pose.eyeZ);
       camera.lookAt(pose.pivotX, pose.pivotY, pose.pivotZ);

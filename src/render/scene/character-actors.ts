@@ -42,6 +42,8 @@ const SPEED_SMOOTH_PER_S = 12;
 export interface CharacterActors {
   /** Added to the scene once; holds the active model. */
   readonly root: Group;
+  /** Whether any model has loaded; until then {@link update} has nothing to do and need not be called. */
+  readonly ready: boolean;
   /** Pose and animate the model of `lane`; `true` when it is drawn (the caller hides the lane's instances). */
   update(lane: number, x: number, y: number, z: number, rotY: number, dtSeconds: number): boolean;
   /** The player was hit: play the hit clip. */
@@ -96,6 +98,9 @@ export function createCharacterActors(
 
   return {
     root,
+    get ready(): boolean {
+      return models.size > 0;
+    },
     update(lane, x, y, z, rotY, dtSeconds): boolean {
       const file = CHARACTER_FILES[lane];
       const model = file === undefined ? undefined : models.get(file);
