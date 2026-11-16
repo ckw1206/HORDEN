@@ -22,4 +22,5 @@ export const archer: ClassDef = {
   dashStyle: "dash",
   weaponTypes: ["bow"],
   slots: ["weapon", "hat", "top", "pants", "gloves", "earring", "necklace"],
+  treeId: "archer_tree",
 };

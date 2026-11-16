@@ -16,6 +16,8 @@ export { ARMORY_CSS, Armory } from "./armory";
 export type { ArmoryProps } from "./armory";
 export { LAB_CSS, UpgradeLaboratory } from "./lab";
 export type { UpgradeLaboratoryProps } from "./lab";
+export { buildTreeView, SkillTree, SkillTreeView, TREE_CSS, treeStrings } from "./tree";
+export type { SkillTreeProps, TreeInput, TreeView } from "./tree";
 export { STATISTICS_CSS, StatisticsScreen } from "./statistics";
 export type { StatisticsScreenProps } from "./statistics";
 export { buildCreatureCards, regionNames, unlockRequirementText } from "./hub-view";

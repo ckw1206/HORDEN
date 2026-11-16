@@ -22,4 +22,5 @@ export const warrior: ClassDef = {
   dashStyle: "leap",
   weaponTypes: ["axe", "greatsword"],
   slots: ["weapon", "hat", "top", "pants", "gloves", "earring", "necklace"],
+  treeId: "warrior_tree",
 };

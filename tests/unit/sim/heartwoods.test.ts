@@ -1,0 +1,57 @@
+/**
+ * Heartwood registry (`R-22.7`, `R-22.9`): every tree heartwood node names a registered
+ * effect, and each effect's class owns the node's tree.
+ */
+import { describe, expect, it } from "vitest";
+import { SKILL_TREE_DEFS } from "@/content/skill-trees";
+import {
+  HEARTWOOD_EFFECTS,
+  HEARTWOOD_HEX_DURATION_MULT,
+  HEARTWOOD_IDS,
+  heartwoodById,
+} from "@/sim/heartwoods";
+
+describe("heartwood registry", () => {
+  it("covers exactly the heartwood nodes of the trees, in the owning class (R-22.7)", () => {
+    const nodeIds: string[] = [];
+    for (const tree of SKILL_TREE_DEFS) {
+      for (const n of tree.nodes) {
+        if (n.kind !== "heartwood") continue;
+        nodeIds.push(n.heartwoodId as string);
+        expect(heartwoodById(n.heartwoodId as string)?.classId).toBe(tree.classId);
+      }
+    }
+    expect([...nodeIds].sort()).toEqual([...HEARTWOOD_IDS].sort());
+    expect(HEARTWOOD_EFFECTS).toHaveLength(6);
+  });
+
+  it("carries the R-22.7 numbers", () => {
+    const get = (id: string) => heartwoodById(id)!;
+    expect(get("hair_trigger").entries).toEqual([
+      { stat: "basicAttackSpeedPct", value: 0.4 },
+      { stat: "basicAttackDamagePct", value: -0.2 },
+    ]);
+    expect(get("splinterfletch").projectileCountAdd).toBe(2);
+    expect(get("splinterfletch").entries).toEqual([
+      { stat: "basicAttackDamagePct", value: -0.3 },
+      { stat: "areaDamagePct", value: 0.25 },
+    ]);
+    expect(get("overcharge").entries).toEqual([
+      { stat: "areaDamagePct", value: 0.3 },
+      { stat: "skillCooldownPct", value: -0.15 },
+    ]);
+    expect(get("lingering_hex").statusDurationMult).toBe(HEARTWOOD_HEX_DURATION_MULT);
+    expect(HEARTWOOD_HEX_DURATION_MULT).toBe(1.5);
+    expect(get("lingering_hex").entries).toEqual([{ stat: "damagePct", value: -0.1 }]);
+    expect(get("sapfury").entries).toEqual([
+      { stat: "basicAttackSpeedPct", value: 0.25 },
+      { stat: "damageReduction", value: -0.1 },
+    ]);
+    expect(get("bulwark_stance").entries).toEqual([
+      { stat: "damageReduction", value: 0.1 },
+      { stat: "maxHealthPct", value: 0.2 },
+      { stat: "moveSpeedPct", value: -0.1 },
+    ]);
+    expect(heartwoodById("nope")).toBeUndefined();
+  });
+});

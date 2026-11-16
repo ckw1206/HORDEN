@@ -20,4 +20,5 @@ export const mage: ClassDef = {
   dashStyle: "blink",
   weaponTypes: ["staff"],
   slots: ["weapon", "hat", "robe", "gloves", "earring", "necklace"],
+  treeId: "mage_tree",
 };

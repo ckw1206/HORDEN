@@ -1451,3 +1451,13 @@
   13. The ledger record of a collected item is allocated at collection, once per item, the one allocation on the tick path in `sim/loot`.
   14. The loot actors' spin, bob, pulse and opacity values are presentation tunables without rule IDs (`src/render/scene/loot-actors.ts`, `loot-meshes.ts`).
 - **Reversal:** each item is a value or one-line condition in the file named, or a doc line; none moves a rulebook number.
+## D-506 — Where the B5 tree code lives, and what the validator checks
+
+- **Decision (owner to confirm):**
+  1. Heartwood effect records and their registry live in `src/sim/heartwoods/`, not `sim/build` (`21` §7), because `sim/build` is B4's until it lands. Moving them is a file move.
+  2. The pure allocate, price and respec rules (R-22.2–R-22.4) live in `src/content/skill-trees/rules.ts`, so the save service and the Tree screen share one price function.
+  3. A tree entry carries an optional `element` field, set exactly for `elementPct`; `21` §2 shows `{ stat, value }` only.
+  4. The validator checks symmetric links, connectivity from the start, node counts, heartwood depth, budgets, payload per kind and heartwood ids. It does not check "acyclic": the six cross-links of `21` §3.1 make the undirected graph cyclic, and R-22.1 does not ask for it.
+  5. The Tree screen is a view-model plus a hook-free view with no pan or zoom: the graph fits one viewBox.
+- **Reversal:** each item is a file move or a one-line change in the file named.
+

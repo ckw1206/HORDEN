@@ -38,4 +38,6 @@ export interface ClassDef {
   readonly weaponTypes: readonly WeaponType[];
   /** `R-23.1` — the gear slots the class holds: its class slots, then the universal ones. */
   readonly slots: readonly GearSlot[];
+  /** `R-22.1` — the id of the class's skill tree (`content/skill-trees`). */
+  readonly treeId: string;
 }

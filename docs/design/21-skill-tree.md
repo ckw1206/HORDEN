@@ -1,6 +1,6 @@
 # 21 — Class skill tree
 
-**Status:** designed for P4 (`15-roadmap.md` §13), not built; the skills the nodes name are built (branch B3, `04` §15). Every value is owner-to-confirm
+**Status:** partly built in branch B5 (the skills the nodes name are built in B3, `04` §15): the tree records, validator, allocation rules, heartwood registry and the Tree screen's view-model and view are built and tested; the run-start fold, the `skillTrees` save domain, its 1.2 → 1.3 migration and the hash fold wait on B4 and are not built. Every value is owner-to-confirm
 (`DECISIONS.md` D-464, D-465); the names are decided (D-473).
 **Owner layer(s):** L1 `content` (tree graphs, heartwoods), L3 `services/save` (allocations),
 L5 `ui` (the Tree screen), L6 `app` (the run-start fold).
