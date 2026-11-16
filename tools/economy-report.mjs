@@ -66,6 +66,15 @@ console.log(
     report.verdict.botEarlyQuitHolds ? "HOLDS" : "DOES NOT HOLD"
   }`,
 );
+if (report.gold !== undefined) {
+  const g = report.gold;
+  console.log("");
+  console.log(`gold target: ${g.target}`);
+  console.log(
+    `classic full bot: median ${fmt(g.classicFullGoldMedian)} gold per run (p90 ${fmt(g.classicFullGoldP90)}, ${fmt(g.classicFullVictories)} victories); ` +
+      `one Ultimate to +10 costs ${fmt(g.ultimateMaxGold)} -> ${fmt(g.runsToMaxAtMedian)} runs -> ${g.runsToMaxInBand ? "IN BAND" : "OUT OF BAND"}`,
+  );
+}
 console.log(
   `idle to death: median ${fmt(report.verdict.idleToDeathMedian)} (min ${fmt(report.verdict.idleToDeathMin)}) -> ${
     report.verdict.idleToDeathHolds ? "HOLDS" : "DOES NOT HOLD"

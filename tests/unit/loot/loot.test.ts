@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createRngStreams, RNG_STREAM_COUNT, RNG_STREAM_NAMES } from "@/core/rng";
 import {
   collectAllLoot,
+  collectLootWhere,
   createLootState,
   dropBossLoot,
   dropKillLoot,
@@ -9,7 +10,6 @@ import {
   lootLedgerSnapshot,
   rollGearInto,
   rollRarity,
-  stepLootCollection,
   createLootPickup,
   type LootWorld,
 } from "@/sim/loot";
@@ -217,7 +217,7 @@ describe("R-23.12 loot pickups and their cap", () => {
     const { world, events, emit } = makeWorld(4);
     dropKillLoot(world, emit, "basic", true, 100, 100); // far away: stays
     dropKillLoot(world, emit, "basic", true, 10.5, 20); // within the pickup radius of the player at (10, 20)
-    stepLootCollection(world.loot, 10, 20, 0, 1 / 30, 8, emit);
+    collectLootWhere(world.loot, 8, emit, (p) => Math.hypot(p.x - 10, p.z - 20) <= 2.5);
     expect(world.loot.pickups.map((p) => p.x)).toEqual([100]);
     expect(world.loot.ledger.gold).toBe(30);
     expect(events.filter((e) => e.kind === "LootCollected").length).toBe(1);
@@ -354,5 +354,44 @@ describe("R-23.9 loot sources", () => {
     expect(dropped[1]!.rarity).not.toBeNull();
     expect(dropped[0]!.rarity).toBeNull();
     expect(dropped[0]).toMatchObject({ amount: 150, x: 3, z: 4, tick: 7 });
+  });
+});
+
+describe("R-23.9 drop tables over seeds and difficulty", () => {
+  const sequence = (seed: number, setting: Setting): string => {
+    const { world, emit } = makeWorld(seed, "warrior", setting, 4);
+    for (let r = 0; r < 30; r += 1) {
+      world.round = { roundIndex: r + 1 };
+      dropRoundClearLoot(world, emit);
+      collectAllLoot(world.loot, 1, emit);
+    }
+    return JSON.stringify(lootLedgerSnapshot(world.loot));
+  };
+  it("a fixed seed yields a fixed item sequence, and another seed a different one", () => {
+    expect(sequence(77, "normal")).toBe(sequence(77, "normal"));
+    expect(sequence(77, "normal")).not.toBe(sequence(78, "normal"));
+  });
+  it("Hard yields more items, more gold and more materials than Easy over many seeds", () => {
+    const totals = (setting: Setting): { items: number; gold: number; shards: number } => {
+      let items = 0;
+      let gold = 0;
+      let shards = 0;
+      for (let seed = 1; seed <= 150; seed += 1) {
+        const ledger = JSON.parse(sequence(seed, setting)) as {
+          items: unknown[];
+          gold: number;
+          emberShards: number;
+        };
+        items += ledger.items.length;
+        gold += ledger.gold;
+        shards += ledger.emberShards;
+      }
+      return { items, gold, shards };
+    };
+    const easy = totals("easy");
+    const hard = totals("hard");
+    expect(hard.items).toBeGreaterThan(easy.items);
+    expect(hard.gold).toBeGreaterThan(easy.gold);
+    expect(hard.shards).toBeGreaterThan(easy.shards);
   });
 });

@@ -13,9 +13,27 @@ import type { Sim } from "../bootstrap";
 import { phaseMask, type SystemDef } from "./system-def";
 import { ensureProgression } from "../progression/world-progression";
 import { derivedStatBlock } from "../progression/derived-stats";
-import { stepLootCollection } from "../loot";
+import { stepOrbMagnetAndPickup } from "../progression/xp-orb";
+import { collectLootWhere, type LootPickup } from "../loot";
 
 const DT_SECONDS = 1 / TICKS_PER_SECOND;
+
+/**
+ * The player position and pickup radius of the current tick, read by {@link pullAndTest}. One
+ * object per module: written before each use and never read across ticks.
+ */
+const tickInput = { playerX: 0, playerZ: 0, pickupRadiusPct: 0 };
+
+/** `R-9.4`, `R-9.2` — pull `pickup` toward the player, then test it against the pickup radius. */
+function pullAndTest(pickup: LootPickup): boolean {
+  return stepOrbMagnetAndPickup(
+    pickup,
+    tickInput.playerX,
+    tickInput.playerZ,
+    tickInput.pickupRadiusPct,
+    DT_SECONDS,
+  );
+}
 
 export const LootSystem: SystemDef = {
   id: "LootSystem",
@@ -26,14 +44,9 @@ export const LootSystem: SystemDef = {
     const loot = sim.world.loot;
     if (loot.pickups.length === 0) return;
     const run = ensureProgression(sim.world);
-    stepLootCollection(
-      loot,
-      run.playerX,
-      run.playerZ,
-      derivedStatBlock(run).pickupRadiusPct,
-      DT_SECONDS,
-      sim.world.tick,
-      sim.events,
-    );
+    tickInput.playerX = run.playerX;
+    tickInput.playerZ = run.playerZ;
+    tickInput.pickupRadiusPct = derivedStatBlock(run).pickupRadiusPct;
+    collectLootWhere(loot, sim.world.tick, sim.events, pullAndTest);
   },
 };

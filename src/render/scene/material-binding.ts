@@ -14,6 +14,7 @@ export const LANE_MATERIAL: Readonly<Record<LaneClass, MaterialId>> = {
   enemy: "creature.enemy",
   projectile: "vfx.projectile",
   pickup: "pickup.orb",
+  loot: "pickup.orb",
 };
 
 /** The floor material of each region (`09` §10.9: one ground look per region). */

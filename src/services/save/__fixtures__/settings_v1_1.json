@@ -4,7 +4,7 @@
   "contentVersion": "c7a1f0e2",
   "createdAt": 1793040000000,
   "updatedAt": 1793040500000,
-  "integrity": { "algo": "fnv1a64", "value": "PLACEHOLDER" },
+  "integrity": { "algo": "fnv1a64", "value": "313045713c4d0dd4" },
   "payload": {
     "camSensitivity": 1.25,
     "difficulty": "hard",

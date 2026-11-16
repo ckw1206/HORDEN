@@ -42,6 +42,7 @@ export interface LaneTriangles {
 export interface FixedTriangles {
   readonly projectiles: number;
   readonly pickups: number;
+  readonly loot: number;
   readonly player: number;
   readonly props: number;
   readonly ground: number;
@@ -126,6 +127,7 @@ export function fixedTriangles(): FixedTriangles {
   fixedCache = {
     projectiles: maxNear("projectile") * capacityOf("projectile"),
     pickups: maxNear("pickup") * capacityOf("pickup"),
+    loot: maxNear("loot") * capacityOf("loot"),
     player: maxNear("player") * capacityOf("player"),
     props,
     ground,
@@ -137,7 +139,7 @@ export function fixedTriangles(): FixedTriangles {
 /** Sum of {@link FixedTriangles}. */
 export function fixedTotal(): number {
   const f = fixedTriangles();
-  return f.projectiles + f.pickups + f.player + f.props + f.ground + f.sky;
+  return f.projectiles + f.pickups + f.loot + f.player + f.props + f.ground + f.sky;
 }
 
 /** The heaviest full and coarse enemy instance across the enemy-class lanes. */

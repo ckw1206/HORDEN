@@ -22,6 +22,7 @@ import {
 import {
   ENEMY_INSTANCE_CAPACITY,
   PLAYER_INSTANCE_CAPACITY,
+  LOOT_INSTANCE_CAPACITY,
   POOL_ORB_CAPACITY,
   PROJECTILE_INSTANCE_CAPACITY,
 } from "./scene-config";
@@ -60,6 +61,7 @@ const CLASS_CAPACITY: Readonly<Record<LaneClass, number>> = {
   enemy: ENEMY_INSTANCE_CAPACITY, // R-11.14 POOL_ENEMY_CAPACITY; a materialised boss takes an Enemy row
   projectile: PROJECTILE_INSTANCE_CAPACITY, // R-11.14 MAX_PROJECTILES_ALIVE
   pickup: POOL_ORB_CAPACITY, // 13 §5.5
+  loot: LOOT_INSTANCE_CAPACITY, // R-23.12 LOOT_PICKUP_LIVE_MAX + R-23.19 GOLD_PICKUP_LIVE_MAX
 };
 
 /** The registry, indexed by `meshKind` lane value. */

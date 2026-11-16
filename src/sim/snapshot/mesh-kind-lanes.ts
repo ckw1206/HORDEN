@@ -14,6 +14,8 @@
  *   the generic one, refined by the tables above.
  * - {@link LANE_FOR_PROJECTILE} and {@link LANE_FOR_ORB} — the kinds that are not
  *   entity-table rows at all.
+ * - {@link laneForLoot} — a loot pickup's lane from its kind, rarity and current amount
+ *   (`R-24.7`, `R-24.9`).
  *
  * An unknown model id gets lane 0 (`16` §12.1). An explicit `RenderReference` row
  * still overrides all of this (the publisher reads it first); nothing in `sim`
@@ -22,6 +24,8 @@
 
 import { idx, type EntityHandle } from "@/core/ecs";
 import { MESH_KIND, type MeshKindId } from "@/core/contracts";
+import type { GearRarity, LootKind } from "@/core/events";
+import { GOLD_TIER_LARGE, GOLD_TIER_MEDIUM } from "@/content/balance";
 import type { AbilitySlots } from "../abilities/slots";
 import { eliteDefForArchetypeCode } from "../combat";
 import { enemyDefForArchetypeCode } from "../spawn";
@@ -83,6 +87,27 @@ export const LANE_FOR_ORB: MeshKindId = MESH_KIND.XP_ORB;
 
 /** Heal globes share the orb list and are drawn in their own lane (`16` §12.1, `R-9.3`). */
 export const LANE_FOR_HEAL_GLOBE: MeshKindId = MESH_KIND.HEAL_GLOBE;
+
+/** A gear pickup's rarity → its lane (`R-24.7`). */
+export const LANE_BY_GEAR_RARITY: Readonly<Record<GearRarity, MeshKindId>> = {
+  common: MESH_KIND.LOOT_GEAR_COMMON,
+  rare: MESH_KIND.LOOT_GEAR_RARE,
+  epic: MESH_KIND.LOOT_GEAR_EPIC,
+  ultimate: MESH_KIND.LOOT_GEAR_ULTIMATE,
+};
+
+/**
+ * The lane of a loot pickup (`R-23.12`): gear by rarity, a material by kind, and gold by its
+ * current amount, so a merge that crosses a tier threshold changes the lane (`R-24.9`).
+ */
+export function laneForLoot(kind: LootKind, rarity: GearRarity, amount: number): MeshKindId {
+  if (kind === "gear") return LANE_BY_GEAR_RARITY[rarity];
+  if (kind === "ember_shard") return MESH_KIND.LOOT_EMBER_SHARD;
+  if (kind === "aether_core") return MESH_KIND.LOOT_AETHER_CORE;
+  if (amount < GOLD_TIER_MEDIUM) return MESH_KIND.GOLD_COIN;
+  if (amount < GOLD_TIER_LARGE) return MESH_KIND.GOLD_POUCH;
+  return MESH_KIND.GOLD_HEAP;
+}
 
 interface HasRow {
   has?(index: number): boolean;

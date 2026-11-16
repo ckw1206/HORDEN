@@ -1315,9 +1315,9 @@ export class SaveService implements SaveBoundary {
     }
     const attempt = attemptRecord<CharacterDoc>(raw, this.characterAttemptOptions());
     if (attempt.ok) {
-      if (attempt.repairs.length > 0) {
+      if (attempt.migratedFrom !== null || attempt.repairs.length > 0) {
         // §7.1 step 9: write-back "only for the entries actually
-        // loaded and repaired, never for the whole store". The
+        // loaded and repaired (or migrated, §16.2), never for the whole store". The
         // write rides the characters tail (§8.4 one-open-tx) — a
         // recovery write must not open a second characters transaction next
         // to a queued one (or next to another load's recovery, `d8`
@@ -1328,7 +1328,16 @@ export class SaveService implements SaveBoundary {
         ).catch((error) => this.log({ where: "getCharacter", id, writeBackFailed: String(error) }));
         return {
           doc: attempt.doc,
-          load: { class: "repaired", notice: null, writeBack: true, repairs: attempt.repairs },
+          load:
+            attempt.migratedFrom !== null
+              ? {
+                  class: "migrated",
+                  from: attempt.migratedFrom,
+                  notice: null,
+                  writeBack: true,
+                  repairs: attempt.repairs,
+                }
+              : { class: "repaired", notice: null, writeBack: true, repairs: attempt.repairs },
         };
       }
       return { doc: attempt.doc, load: { class: "loaded", notice: null, writeBack: false } };

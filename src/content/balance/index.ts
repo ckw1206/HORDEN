@@ -27,6 +27,7 @@
  * - `R-11.16` spawn weights → `./spawn-weights`
  * - `R-1.6`/`R-1.7`/`R-1.12`/`R-11.17` waves → `./wave-constants`
  * - `R-11.22`–`R-11.24` round escalation, `R-19.7` Gilded Imp → `./round-constants`
+ * - `R-24.8`/`R-24.10` drop beams, gold pickup tiers and sizes → `./drop-constants`
  */
 
 // `R-11.13` — the spawn budget rate and the accumulator's clamp.
@@ -116,3 +117,13 @@ export {
   TREASURE_IMP_XP_ORBS,
   TREASURE_IMP_ESSENCE,
 } from "./round-constants";
+
+// `R-24.8`/`R-24.10` — the drop beams and the gold pickup tiers and sizes.
+export {
+  GOLD_TIER_MEDIUM,
+  GOLD_TIER_LARGE,
+  GOLD_PICKUP_SCALE,
+  DROP_BEAM_RARE_M,
+  DROP_BEAM_EPIC_M,
+  DROP_BEAM_ULTIMATE_M,
+} from "./drop-constants";

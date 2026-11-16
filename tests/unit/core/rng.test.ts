@@ -4,6 +4,7 @@ import {
   STREAM_COMBAT,
   STREAM_COSMETIC,
   STREAM_EVENT,
+  STREAM_GEAR,
   STREAM_LOOT,
   STREAM_SIM,
   RNG_STREAM_COUNT,
@@ -35,8 +36,9 @@ describe("core/rng named streams (R-16.1, R-16.2)", () => {
       STREAM_CHOICE,
       STREAM_COSMETIC,
       STREAM_EVENT,
+      STREAM_GEAR,
     ]);
-    expect(RNG_STREAM_COUNT).toBe(6);
+    expect(RNG_STREAM_COUNT).toBe(7);
   });
 
   it("produces the same draw sequence per stream for the same runSeed", () => {
@@ -99,6 +101,8 @@ describe("core/rng named streams (R-16.1, R-16.2)", () => {
     expect(streams.peekState(STREAM_COSMETIC)).toBe(10383634588n); // 0x26ae9b09c
     // Index 5 is appended after the cosmetic stream (R-16.1, R-19.4): the same formula.
     expect(streams.peekState(STREAM_EVENT)).toBe(12970964709n); // 0x3_0511_0e65
+    // Index 6 is appended after the event stream (R-16.1, R-23.13): the same formula.
+    expect(streams.peekState(STREAM_GEAR)).toBe(15694597166n); // 0x3_a778_8c2e
   });
 
   // R-16.1 "Index 5 is appended after the cosmetic stream, so the indices and seeds of

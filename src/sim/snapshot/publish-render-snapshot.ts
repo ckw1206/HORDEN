@@ -69,11 +69,13 @@ import { POOL_CAPACITIES } from "../ecs/pools";
 import { PORTAL_CHARGE_TICKS } from "../stage";
 import type { Projectile } from "../combat";
 import type { OrbState } from "../progression";
+import type { LootPickup } from "../loot";
 import {
   LANE_FOR_HEAL_GLOBE,
   LANE_FOR_ORB,
   LANE_FOR_PROJECTILE,
   laneForEntity,
+  laneForLoot,
 } from "./mesh-kind-lanes";
 
 /** The floats of one telegraph row: `[x, z, radius, startTick, endTick]` (`09` §8.1). */
@@ -131,7 +133,10 @@ interface ScoutRow {
   rotY: number;
   meshKind: number;
   tint: number;
-  /** An XP orb's value at spawn (R-9.1); `0` for every other row (`02` §9.1, R-24.5). */
+  /**
+   * An XP orb's value at spawn (R-9.1), or a loot pickup's current amount (R-23.12; a gold
+   * pickup's changes on a merge, R-23.19); `0` for every other row (`02` §9.1, R-24.5).
+   */
   value: number;
 }
 
@@ -244,6 +249,7 @@ interface Scout {
   readonly onTransformRow: (index: number, row: TransformRow) => void;
   readonly onProjectile: (projectile: Projectile, slotIndex: number) => void;
   readonly onOrb: (orb: OrbState, slotIndex: number) => void;
+  readonly onLoot: (pickup: LootPickup) => void;
 }
 
 const SCOUTS = new WeakMap<object, Scout>();
@@ -258,6 +264,12 @@ const SCOUTS = new WeakMap<object, Scout>();
  */
 const PROJECTILE_SLOT_BASE = 1 << 20;
 const ORB_SLOT_BASE = PROJECTILE_SLOT_BASE + (1 << 10);
+/**
+ * Loot pickups key by their drop index (`LootDropped.lootIndex`, a 16-bit counter), which is
+ * stable for a pickup's whole life, so the renderer matches a pickup across ticks. The block
+ * sits above the orb pool's 1024 slots; the slot is also the row's handle lane value.
+ */
+const LOOT_SLOT_BASE = ORB_SLOT_BASE + (1 << 10);
 
 /**
  * Publish the current `RenderSnapshot` for `render` (`02` §9.1). `alpha` is the
@@ -524,6 +536,18 @@ function scoutFor(sim: Sim): Scout {
         slot.tint = 0;
         slot.value = orb.value;
       },
+      onLoot: (pickup) => {
+        const slot = nextRow(made);
+        slot.slot = LOOT_SLOT_BASE + pickup.index;
+        slot.handle = slot.slot;
+        slot.x = pickup.x;
+        slot.y = pickup.y;
+        slot.z = pickup.z;
+        slot.rotY = 0;
+        slot.meshKind = laneForLoot(pickup.lootKind, pickup.rarity, pickup.amount);
+        slot.tint = 0;
+        slot.value = pickup.amount;
+      },
     };
     growScout(made, DEFAULT_SNAPSHOT_CAPACITY);
     scout = made;
@@ -571,7 +595,8 @@ function nextRow(scout: Scout): ScoutRow {
  * 2. the `Transform` rows in the order `forEachRow` yields (ascending index):
  *    enemies and bosses;
  * 3. live projectiles, by pool slot;
- * 4. live XP orbs, by orb-pool slot (`R-9.2`).
+ * 4. live XP orbs, by orb-pool slot (`R-9.2`);
+ * 5. live loot pickups, in drop order (`R-23.12`).
  *
  * Each row carries the lane its kind is drawn with (`mesh-kind-lanes`). The store
  * hands the same scratch object to every `forEachRow` callback and documents that
@@ -611,6 +636,11 @@ function collectRows(
   (stores?.get("Projectile") as ProjectileReadStore | undefined)?.forEachLive?.(scout.onProjectile);
 
   (world.progression as RunReadState | undefined)?.orbPool?.pool.forEachLive(scout.onOrb);
+
+  const pickups = (world as { loot?: { readonly pickups: readonly LootPickup[] } }).loot?.pickups;
+  if (pickups !== undefined) {
+    for (let i = 0; i < pickups.length; i += 1) scout.onLoot(pickups[i]!);
+  }
   return scout.count;
 }
 

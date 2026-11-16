@@ -120,8 +120,8 @@ describe("R-11.12 the spawn director runs in a live fixed-timestep tick", () => 
     // spawn drain and the `R-1.8` gate starter), `RunTerminationSystem@1500` (the
     // run's terminal `RUN_RESULTS` transition) and `EnemyAttackSystem@210` (the
     // production caller of `tryBeginAttack`/`resolveMeleeAttack`, which opens
-    // `R-7.8`'s failure path) are among the 21 (`RoundSystem@1375`, R-19.2, is the newest).
-    expect(orders.length).toBe(21);
+    // `R-7.8`'s failure path) are among the 22 (`LootSystem@1130`, R-23.12, is the newest).
+    expect(orders.length).toBe(22);
     // Pairwise, so no indexed read is needed (`noUncheckedIndexedAccess` is on).
     const ascending = orders.every((order, i) => i === 0 || order > (orders[i - 1] ?? order));
     expect(ascending, `orders must strictly ascend: ${orders.join(", ")}`).toBe(true);

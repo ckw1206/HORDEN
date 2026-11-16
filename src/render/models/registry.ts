@@ -16,7 +16,7 @@ import { OBJECT_RECIPES, PORTAL_RECIPE, PROP_RECIPES, type UnlanedRecipe } from 
 import type { ModelRecipe } from "./types";
 
 /** What a lane draws, which decides its instance capacity. */
-export type LaneClass = "player" | "enemy" | "projectile" | "pickup";
+export type LaneClass = "player" | "enemy" | "projectile" | "pickup" | "loot";
 
 /** One class per lane; the `Record` type makes a lane without one a compile error. */
 const LANE_CLASS: Readonly<Record<MeshKindId, LaneClass>> = {
@@ -37,6 +37,15 @@ const LANE_CLASS: Readonly<Record<MeshKindId, LaneClass>> = {
   [MESH_KIND.PLAYER_AQUAFIN]: "player",
   [MESH_KIND.PLAYER_THORNBACK]: "player",
   [MESH_KIND.PROJECTILE_HOSTILE]: "projectile",
+  [MESH_KIND.LOOT_GEAR_COMMON]: "loot",
+  [MESH_KIND.LOOT_GEAR_RARE]: "loot",
+  [MESH_KIND.LOOT_GEAR_EPIC]: "loot",
+  [MESH_KIND.LOOT_GEAR_ULTIMATE]: "loot",
+  [MESH_KIND.LOOT_EMBER_SHARD]: "loot",
+  [MESH_KIND.LOOT_AETHER_CORE]: "loot",
+  [MESH_KIND.GOLD_COIN]: "loot",
+  [MESH_KIND.GOLD_POUCH]: "loot",
+  [MESH_KIND.GOLD_HEAP]: "loot",
 };
 
 /**

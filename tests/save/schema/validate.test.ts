@@ -31,10 +31,10 @@ import {
  * helpers                                                             *
  * ------------------------------------------------------------------ */
 
-/** The §4.3 profile example payload (`12-save.md`) — a legal current-shape document. */
+/** The §4.3 profile example payload (`12-save.md`), at the current shape (§16.1: gold and the empty inventory) — a legal document. */
 function doc43(): Record<string, unknown> {
   return {
-    currency: { essenceBalance: 742 },
+    currency: { essenceBalance: 742, goldBalance: 0 },
     metaUpgrades: { levels: { vitality: 3, power: 2, agility: 1, precision: 0, recovery: 0 } },
     unlocks: { ownedCreatureIds: ["aquafin", "emberling"] },
     statistics: {
@@ -52,6 +52,13 @@ function doc43(): Record<string, unknown> {
       stages: { classic_verdant_wilds: { completed: true, firstCompletedAt: 1793036000000 } },
     },
     achievements: {},
+    inventory: {
+      nextItemUid: 1,
+      items: [],
+      equipped: { archer: {}, mage: {}, warrior: {} },
+      materials: { ember_shard: 0, aether_core: 0 },
+      quarantined: [],
+    },
     lastSettledRunId: 2884109021,
   };
 }
@@ -148,7 +155,7 @@ describe("D1 currency repairs", () => {
     // of restating what the fixture already held. Both sides are DATA here: an
     // edit that ever made `doc43()` default-valued reddens this line rather
     // than quietly disarming the test.
-    expect(doc["currency"]).toStrictEqual({ essenceBalance: 742 });
+    expect(doc["currency"]).toStrictEqual({ essenceBalance: 742, goldBalance: 0 });
     expect(defaultProfile().currency.essenceBalance).toBe(0);
     delete doc["currency"];
     const { value, repairs } = expectRepaired(validateProfileDoc(doc));
@@ -156,7 +163,7 @@ describe("D1 currency repairs", () => {
     // The expectation is READ FROM §5.3's constructor, not typed a second time
     // — if a default ever moves, this follows it instead of pinning a literal.
     expect(path(value, "currency")).toStrictEqual(defaultProfile().currency);
-    expect(path(value, "currency")).not.toStrictEqual({ essenceBalance: 742 });
+    expect(path(value, "currency")).not.toStrictEqual({ essenceBalance: 742, goldBalance: 0 });
   });
 
   it("a wrong-TYPED domain (currency: 42) → the same default repair", () => {
@@ -164,7 +171,7 @@ describe("D1 currency repairs", () => {
     doc["currency"] = 42;
     const { value, repairs } = expectRepaired(validateProfileDoc(doc));
     expect(repairs).toContainEqual(["currency", "missing-domain-default"]);
-    expect(path(value, "currency")).toEqual({ essenceBalance: 0 });
+    expect(path(value, "currency")).toEqual({ essenceBalance: 0, goldBalance: 0 });
   });
 
   it("a missing FIELD inside a present domain → per-field default (§7.4), the domain survives", () => {

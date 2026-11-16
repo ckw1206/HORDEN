@@ -13,7 +13,6 @@ import {
   GOLD_PICKUP_LIVE_MAX,
   LOOT_PICKUP_LIVE_MAX,
 } from "@/content/gear";
-import { stepOrbMagnetAndPickup } from "../progression/xp-orb";
 import type { LootPickup, LootState } from "./types";
 
 type Emit = Pick<EventSink, "emit">;
@@ -205,23 +204,21 @@ export function collectAllLoot(loot: LootState, tick: number, events: Emit): voi
 }
 
 /**
- * `R-9.2`, `R-9.4` — advance every pickup one tick: pull inside the magnet radius, collect
- * inside the pickup radius. Pickups are visited in ascending list index.
+ * `R-23.12` — collect, in ascending list index, every live pickup for which `collects` returns
+ * `true`; the rest keep their order. The caller owns the pull and the radius test (`R-9.2`,
+ * `R-9.4`), which `LootSystem` runs with the same rule as XP orbs.
  */
-export function stepLootCollection(
+export function collectLootWhere(
   loot: LootState,
-  playerX: number,
-  playerZ: number,
-  pickupRadiusPct: number,
-  dt: number,
   tick: number,
   events: Emit,
+  collects: (pickup: LootPickup) => boolean,
 ): void {
   let write = 0;
   const pickups = loot.pickups;
   for (let i = 0; i < pickups.length; i += 1) {
     const p = pickups[i]!;
-    if (stepOrbMagnetAndPickup(p, playerX, playerZ, pickupRadiusPct, dt)) {
+    if (collects(p)) {
       creditToLedger(loot, p, tick, events);
       loot.pool.release(p);
     } else {

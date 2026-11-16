@@ -31,6 +31,17 @@ export const MESH_KIND = {
   PLAYER_AQUAFIN: 14,
   PLAYER_THORNBACK: 15,
   PROJECTILE_HOSTILE: 16,
+  // Lanes 17-25 are the loot pickups (`R-23.12`, `R-24.7`, `R-24.9`): gear by rarity, the two
+  // materials and gold by its current amount's tier. Appended, never renumbered.
+  LOOT_GEAR_COMMON: 17,
+  LOOT_GEAR_RARE: 18,
+  LOOT_GEAR_EPIC: 19,
+  LOOT_GEAR_ULTIMATE: 20,
+  LOOT_EMBER_SHARD: 21,
+  LOOT_AETHER_CORE: 22,
+  GOLD_COIN: 23,
+  GOLD_POUCH: 24,
+  GOLD_HEAP: 25,
 } as const;
 
 /** One defined mesh-kind lane value. */

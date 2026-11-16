@@ -11,6 +11,7 @@
  */
 
 import { MAX_PROJECTILES_ALIVE, POOL_ENEMY_CAPACITY } from "@/content/balance";
+import { GOLD_PICKUP_LIVE_MAX, LOOT_PICKUP_LIVE_MAX } from "@/content/gear";
 import { ARENA_EXTENT_MAIN_M } from "@/content/hazards";
 import { CAM_PITCH_MAX_RAD, CAM_PITCH_MIN_RAD, DEFAULT_CAMERA_PITCH_RAD } from "@/core/contracts";
 
@@ -151,6 +152,9 @@ export const PRES_MAX_DPR = 1.5;
 
 /** `13` §5.5 `POOL_ORB_CAPACITY`: XP orbs and heal globes. No importable declaration site exists. */
 export const POOL_ORB_CAPACITY = 768;
+
+/** `R-23.12`, `R-23.19`: instance slots for each loot-pickup mesh kind, gear and gold together. */
+export const LOOT_INSTANCE_CAPACITY = LOOT_PICKUP_LIVE_MAX + GOLD_PICKUP_LIVE_MAX;
 
 /** `R-11.14` `POOL_ENEMY_CAPACITY`: instance slots for each enemy-class mesh kind. */
 export const ENEMY_INSTANCE_CAPACITY = POOL_ENEMY_CAPACITY;

@@ -22,6 +22,7 @@ import {
   TREE_ROUND,
 } from "./props";
 import type { UnlanedRecipe } from "./unlaned";
+import { LOOT_RECIPES } from "./loot";
 import { XP_ORB } from "./xp-orb";
 
 export type { UnlanedRecipe } from "./unlaned";
@@ -32,6 +33,7 @@ export const OBJECT_RECIPES: readonly ModelRecipe[] = [
   BOLT_HOSTILE,
   XP_ORB,
   HEAL_GLOBE,
+  ...LOOT_RECIPES,
 ];
 
 /** The decoration props, each authored for a unit slot. */

@@ -16,6 +16,14 @@ import { describe, expect, it } from "vitest";
 
 import { createRunSim, loadRunContent } from "@/app/run/create-run-sim";
 import { priceOf } from "@/services/save";
+import {
+  GEAR_UPGRADE_MAX,
+  GOLD_ROUND_BASE,
+  GOLD_ROUND_STEP,
+  GOLD_RUNS_TO_MAX_MAX,
+  GOLD_RUNS_TO_MAX_MIN,
+  upgradeCost,
+} from "@/content/gear";
 import { stepSimulation } from "@/sim";
 import { ESSENCE_SOURCES, essenceFor, type EssenceSource, type RunResult } from "@/sim/progression";
 import { endRunManually } from "@/sim/systems/run-termination-system";
@@ -50,6 +58,11 @@ const PRICES: Readonly<Record<string, number>> = {
   recovery: priceOf("recovery", 0),
 };
 const CHEAPEST_PRICE = Math.min(...Object.values(PRICES));
+/** `20-equipment.md` §6 — the gold to raise one Ultimate from +0 to its maximum, from `R-23.6`. */
+const ULTIMATE_MAX_GOLD = Array.from(
+  { length: GEAR_UPGRADE_MAX.ultimate },
+  (_, level) => upgradeCost("ultimate", level)!.gold,
+).reduce((a, b) => a + b, 0);
 
 type Scenario =
   | "classic-r1-bot"
@@ -68,6 +81,10 @@ interface Sample {
   readonly ticks: number;
   readonly regionAtEnd: number;
   readonly essence: number;
+  /** `R-23.14` — gold the run collected, from the frozen run loot ledger. */
+  readonly gold: number;
+  /** `R-23.14` — items the run collected. */
+  readonly items: number;
   readonly bySource: RunResult["essenceBySource"];
   readonly regionsCleared: number;
   readonly score: number;
@@ -149,6 +166,8 @@ function runOne(scenario: Scenario, seed: number): Sample {
     ticks: w.tick,
     regionAtEnd: w.stage.regionIndex,
     essence: result!.essenceEarned,
+    gold: result!.loot.gold,
+    items: result!.loot.items.length,
     bySource: result!.essenceBySource,
     regionsCleared: result!.regionsCleared,
     score: result!.score,
@@ -183,6 +202,19 @@ function distribution(samples: readonly Sample[]) {
     p90: quantile(e, 0.9),
     max: e[e.length - 1] ?? 0,
     mean: e.length === 0 ? 0 : e.reduce((a, b) => a + b, 0) / e.length,
+    /** `R-23.21` — the gold per run, for the runs-to-max check. */
+    goldMedian: quantile(
+      samples.map((s) => s.gold).sort((a, b) => a - b),
+      0.5,
+    ),
+    goldP90: quantile(
+      samples.map((s) => s.gold).sort((a, b) => a - b),
+      0.9,
+    ),
+    itemsMedian: quantile(
+      samples.map((s) => s.items).sort((a, b) => a - b),
+      0.5,
+    ),
     deaths: samples.filter((s) => s.endedBy === "death").length,
     victories: samples.filter((s) => s.endedBy === "victory").length,
     medianTicks: quantile(
@@ -303,6 +335,23 @@ describe("P3 economy pacing (bot, Normal)", { timeout: 3_600_000 }, () => {
     }
   });
 
+  it("R-23.14/R-23.18: every run's ledger gold is a whole number, and a cleared round paid its gold", () => {
+    for (const scenario of Object.keys(samples) as Scenario[]) {
+      for (const s of samples[scenario]) {
+        expect(Number.isInteger(s.gold), `${scenario}#${s.seed} gold`).toBe(true);
+        expect(s.gold).toBeGreaterThanOrEqual(0);
+      }
+    }
+    for (const s of samples["classic-r1-bot"]) {
+      if (s.regionAtEnd >= 2) {
+        expect(
+          s.gold,
+          `#${s.seed}: a cleared round pays GOLD_ROUND_BASE + GOLD_ROUND_STEP`,
+        ).toBeGreaterThanOrEqual(GOLD_ROUND_BASE + GOLD_ROUND_STEP);
+      }
+    }
+  });
+
   it("control: an emptied input stream banks less than the bot (the bot's input matters)", () => {
     const med = (xs: Sample[]) => distribution(xs).median;
     expect(med(samples["classic-idle"])).toBeLessThan(med(samples["classic-r1-bot"]));
@@ -336,6 +385,22 @@ describe("P3 economy pacing (bot, Normal)", { timeout: 3_600_000 }, () => {
       idleToDeathMin: idleFail.min,
       idleToDeathHolds: idleFail.median >= CHEAPEST_PRICE,
     };
+    // R-23.21 / R-23.23: the measured gold of the full bot runs against the model's
+    // 9,900-gold Ultimate (20-equipment.md §6). An observation, not asserted.
+    const full = distribution(samples["classic-full-bot"]);
+    const gold = {
+      target:
+        "maxing one Ultimate costs GOLD_RUNS_TO_MAX_MIN..GOLD_RUNS_TO_MAX_MAX Classic runs of gold",
+      ultimateMaxGold: ULTIMATE_MAX_GOLD,
+      classicFullGoldMedian: full.goldMedian,
+      classicFullGoldP90: full.goldP90,
+      classicFullVictories: full.victories,
+      runsToMaxAtMedian: full.goldMedian > 0 ? ULTIMATE_MAX_GOLD / full.goldMedian : null,
+      runsToMaxInBand:
+        full.goldMedian > 0 &&
+        ULTIMATE_MAX_GOLD / full.goldMedian >= GOLD_RUNS_TO_MAX_MIN &&
+        ULTIMATE_MAX_GOLD / full.goldMedian <= GOLD_RUNS_TO_MAX_MAX,
+    };
     const report = {
       generatedBy: "tests/headless/economy-pacing.test.ts",
       seeds: SEEDS,
@@ -347,11 +412,12 @@ describe("P3 economy pacing (bot, Normal)", { timeout: 3_600_000 }, () => {
       },
       distribution: dist,
       verdict,
+      gold,
       samples,
     };
     mkdirSync("artifacts/playtest", { recursive: true });
     writeFileSync("artifacts/playtest/P3-economy.json", `${JSON.stringify(report, null, 2)}\n`);
-    console.log(JSON.stringify({ distribution: dist, verdict }, null, 2));
+    console.log(JSON.stringify({ distribution: dist, verdict, gold }, null, 2));
     expect(samples["classic-r1-bot"].length).toBeGreaterThan(0);
   });
 });
