@@ -211,7 +211,7 @@ export function parseDesignHashedStores(simDoc: string): DesignHashedStores {
 export function parseR165StreamList(coreDoc: string): string[] | null {
   const rule = sliceRule(coreDoc, "R-16.5");
   if (rule === null) return null;
-  const range = rule.match(/indices\s+(\d+)\s*[–-]\s*(\d+)((?:\s+and\s+\d+)*)/);
+  const range = rule.match(/indices\s+(\d+)\s*[–-]\s*(\d+)((?:\s*(?:,|and)\s+\d+)*)/);
   if (range === null) return null;
   const [, loRaw, hiRaw, extraRaw] = range;
   const lo = Number(loRaw);
@@ -242,7 +242,7 @@ export function parseStepFiveStreams(simDoc: string): string[] | null {
   if (section === null) return null;
   const line = section
     .split("\n")
-    .find((l) => /^5\.\s+the five gameplay RNG stream states/.test(l));
+    .find((l) => /^5\.\s+the (?:five|six) gameplay RNG stream states/.test(l));
   if (line === undefined) return null;
   const names = [...line.matchAll(/`(STREAM_[A-Z]+)`/g)].map((match) => match[1]!);
   return names.length > 0 ? names : null;

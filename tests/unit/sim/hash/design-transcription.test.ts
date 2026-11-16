@@ -94,37 +94,39 @@ describe("design transcription: 02 §7.4.1 agrees with HASHED_FIELDS (H-1)", () 
 });
 
 describe("design transcription: the RNG stream list (H-1, G-H1)", () => {
-  it("R-16.5's index range yields the five gameplay streams, STREAM_COSMETIC excluded", () => {
+  it("R-16.5's index range yields the six gameplay streams, STREAM_COSMETIC excluded", () => {
     const streams = parseR165StreamList(CORE_DOC);
     // Anti-vacuity: a reworded R-16.5 sentence yields null, not an empty list.
     expect(streams, "R-16.5's index range could not be parsed").not.toBeNull();
-    expect(streams!.length, "R-16.5 must name five gameplay streams").toBe(5);
+    expect(streams!.length, "R-16.5 must name six gameplay streams").toBe(6);
     expect(streams).toEqual([
       "STREAM_SIM",
       "STREAM_COMBAT",
       "STREAM_LOOT",
       "STREAM_CHOICE",
       "STREAM_EVENT",
+      "STREAM_GEAR",
     ]);
     expect(streams, "STREAM_COSMETIC must be excluded (R-16.5, R-16.1)").not.toContain(
       "STREAM_COSMETIC",
     );
   });
 
-  it("02 §7.4 step 5 names the same five streams, in order", () => {
+  it("02 §7.4 step 5 names the same six streams, in order", () => {
     const streams = parseStepFiveStreams(SIM_DOC);
     expect(streams, "02 §7.4 step 5 could not be parsed").not.toBeNull();
-    expect(streams!.length, "step 5 must name five streams").toBe(5);
+    expect(streams!.length, "step 5 must name six streams").toBe(6);
     expect(streams).toEqual([
       "STREAM_SIM",
       "STREAM_COMBAT",
       "STREAM_LOOT",
       "STREAM_CHOICE",
       "STREAM_EVENT",
+      "STREAM_GEAR",
     ]);
   });
 
-  it("WORLD_FIELD_PLACEMENT.rng folds exactly the design's five streams, in the design's order", () => {
+  it("WORLD_FIELD_PLACEMENT.rng folds exactly the design's six streams, in the design's order", () => {
     // The design on both sides — `R-16.5` (via `R-16.1`) and `02` §7.4 step 5 —
     // must equal the manifest. Drop `["STREAM_CHOICE"]` and this fails, because
     // the design still names it.
@@ -138,12 +140,12 @@ describe("design transcription: the RNG stream list (H-1, G-H1)", () => {
 });
 
 describe("design transcription: 02 §2.2 World members (F-I1)", () => {
-  it("extracts exactly the twenty-one §2.2 rows (non-vacuous)", () => {
+  it("extracts exactly the twenty-two §2.2 rows (non-vacuous)", () => {
     const rows = parseWorldMembers(SIM_DOC);
     // Anti-vacuity: a regex that matched no §2.2 row would make the comparison
     // below trivially pass. This asserts the parser found the declared members, so a zero-match parser fails.
     expect(rows, "02 §2.2 heading could not be parsed").not.toBeNull();
-    expect(rows!.length, "02 §2.2 must declare 21 World members").toBe(21);
+    expect(rows!.length, "02 §2.2 must declare 22 World members").toBe(22);
     expect(rows!.map((row) => row.field)).toContain("tick");
   });
 

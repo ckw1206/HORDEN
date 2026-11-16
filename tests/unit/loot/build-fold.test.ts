@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { foldBuildEntries, foldEquippedGear } from "@/sim/build";
 import { createRunSim, P1_RUN_SETUP } from "@/app/run";
+import { stateHash } from "@/sim/hash";
 import { derivedStatBlock, runBasicAttackIntervalFactor } from "@/sim/progression/derived-stats";
 import {
   PERMANENT_BUILD_CHANCE_MAX,
@@ -129,5 +130,34 @@ describe("R-23.15 gear in a run", () => {
     expect(runBasicAttackIntervalFactor(geared.world.progression)).toBeLessThan(
       runBasicAttackIntervalFactor(plain.world.progression),
     );
+  });
+});
+
+describe("R-16.5 the gear layer reaches the replay hash", () => {
+  const hashOf = (equippedGear?: readonly GearLevelled[], creatureId = "thornback"): bigint => {
+    const sim = createRunSim(
+      { ...P1_RUN_SETUP, creatureId, runSeed: 9 },
+      undefined,
+      undefined,
+      equippedGear === undefined ? {} : { equippedGear },
+    );
+    return stateHash(sim.world);
+  };
+  const axe: GearLevelled = {
+    baseId: "ironroot_axe",
+    rarity: "common",
+    upgradeLevel: 0,
+    affixes: [],
+  };
+  const sword: GearLevelled = {
+    baseId: "dawnsplitter_greatsword",
+    rarity: "common",
+    upgradeLevel: 0,
+    affixes: [],
+  };
+  it("R-16.5: equipped gear, and the weapon type, each change the hash", () => {
+    expect(hashOf([axe])).not.toBe(hashOf());
+    expect(hashOf([sword])).not.toBe(hashOf([axe]));
+    expect(hashOf([axe])).toBe(hashOf([axe]));
   });
 });

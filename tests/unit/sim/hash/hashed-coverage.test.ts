@@ -279,6 +279,24 @@ const WORLD_MUTATIONS: Readonly<Record<string, WorldMutation>> = {
   "rng.STREAM_EVENT": (world) => {
     (world.rng as RngStreams).STREAM_EVENT.nextU32();
   },
+  "rng.STREAM_GEAR": (world) => {
+    (world.rng as RngStreams).STREAM_GEAR.nextU32();
+  },
+  // R-23.14: the run loot; a collected gold total is ledger state a later settle credits.
+  loot: (world) => {
+    world.loot.ledger.gold += 1;
+  },
+  // R-23.15: the weapon type folds as one byte after the difficulty setting.
+  "difficultySetting.weaponType": (world) => {
+    (world as { playerClass: unknown }).playerClass = {
+      classId: "warrior",
+      baseMaxHealth: 100,
+      moveSpeedMult: 1,
+      basicAttackId: "axe_swing",
+      dashStyle: "leap",
+      weaponType: "axe",
+    };
+  },
   "run.phase": (world) => {
     world.run.phase = "PAUSED";
   },
@@ -710,10 +728,11 @@ const DESIGN_RNG_STREAMS: readonly string[] = [
   "STREAM_LOOT",
   "STREAM_CHOICE",
   "STREAM_EVENT",
+  "STREAM_GEAR",
 ];
 
 describe("sim/hash: WORLD_FIELD_PLACEMENT.rng agrees with R-16.5 / 02 §7.4 (G-H1)", () => {
-  it("rng.paths lists exactly the design's five gameplay streams", () => {
+  it("rng.paths lists exactly the design's six gameplay streams", () => {
     // The direction that catches un-folding (G-H1): drop `["STREAM_CHOICE"]` from
     // the manifest and this fails, because the design's literal still names it —
     // the manifest cannot satisfy both the design and the coverage derivation.
@@ -774,11 +793,11 @@ const DESIGN_WORLD_MEMBERS: readonly string[] = (parseWorldMembers(SIM_DOC) ?? [
 );
 
 describe("sim/hash: WORLD_FIELD_PLACEMENT agrees with 02 §2.2", () => {
-  it("02 §2.2 parses its twenty-one World members (non-vacuous)", () => {
+  it("02 §2.2 parses its twenty-two World members (non-vacuous)", () => {
     // Anti-vacuity (requirement 3): a parser matching zero rows would make the
     // comparison below trivially pass (both sides empty after `?? []`). Assert
     // the count so a zero-match parser fails here.
-    expect(DESIGN_WORLD_MEMBERS, "02 §2.2 must declare 21 World members").toHaveLength(21);
+    expect(DESIGN_WORLD_MEMBERS, "02 §2.2 must declare 22 World members").toHaveLength(22);
   });
 
   it("classifies exactly the 02 §2.2 World members, no extras", () => {
