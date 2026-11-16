@@ -1,7 +1,7 @@
 # 07 — World and Stages
 
 **Status:** authoritative for the world layer; MVP-complete.
-**Physics:** Rapier is **not adopted** (`DECISIONS.md` D-90): the player capsule is a custom kinematic controller (`R-2.9`'s amendment). Where text below names Rapier, read the kinematic controller; no physics engine is installed.
+**Physics:** Rapier is **not adopted** (`DECISIONS.md` D-90): the player capsule is a custom kinematic controller (`R-2.9`'s amendment); no physics engine is installed.
 **Owner layer(s):** L1 `content` (map/region/hazard/obstacle definitions are data) + L2 `sim` (`StageSystem`, ground query, hazard ticks, portal logic).
 **Depends on:** `DESIGN-CHARTER.md` (binding), `01-core-rules.md` (authoritative numbers, cited by ID), `docs/horden_spec_and_development_plan_init.md` v1.1 (§11 world, §20.1 MVP scope).
 **Rule IDs owned:** none. `01-core-rules.md` owns every number; this document **implements** `R-1.*` (run structure and modes), `R-2.*` (world model and units), `R-13.*` (regions, progression, portals), and the world-facing parts of `R-3.*` (player kinematics against terrain), `R-11.*` (spawn placement and elevation), and `R-12.8` (boss arena mechanics). Every number used here is cited to its owning rule and never restated as a new definition.
@@ -18,7 +18,7 @@ The MVP builds **ONE polished map containing THREE connected encounter regions**
 
 - One map asset, `map_verdant_wilds`, played in Classic mode as three regions in a fixed order (`R-13.1`).
 - One shared arena footprint (`ARENA_EXTENT_MAIN`, `R-2.3`) rebuilt per region with a different obstacle/hazard set, plus one smaller boss arena (`ARENA_EXTENT_BOSS`, `R-2.3`) for the final region.
-- Survival mode (`R-1.12`) reuses `map_verdant_wilds` region 1's arena as a single endless arena (`arena_verdant_wilds`, `R-1.12`).
+- Survival mode (`R-1.12`) reuses `map_verdant_wilds` region 1's arena as a single endless arena (§7.4).
 
 **The other regions named in the init brief are NOT designed here.** `Ashen Highlands`, `Frozen Expanse`, `Voidlands`, and `Celestial Realm` (init brief §11.2) are the long-term plan. They appear only as placeholder rows in §1.2 so their names are reserved and nobody builds them during the MVP. No arena, hazard, enemy, or lighting design for them exists in this document.
 
@@ -36,7 +36,7 @@ The map name `Verdant Wilds` is taken from init brief §11.2. The three **region
 
 ### 1.3 What "the world" owns versus what it does not
 
-This document owns: map/region definition shape, arena construction and authoring, elevation and ground query, obstacles and collision, environmental hazards, the three MVP regions' composition, the stage state machine, portal mechanics, the between-region transition, and difficulty stepping. It does **not** own enemy stats or spawn budgets (`06-enemies-bosses.md`), ability/upgrade content (`04-abilities-upgrades.md`), or JSON schema and validation (`11-content-schemas.md`) — see §15.
+This document owns: map/region definition shape, arena construction and authoring, elevation and ground query, obstacles and collision, environmental hazards, the three MVP regions' composition, the stage state machine, portal mechanics, the between-region transition, and difficulty stepping. It does **not** own enemy stats or spawn budgets (`06-enemies-bosses.md`), ability/upgrade content (`04-abilities-upgrades.md`), or JSON schema and validation (`11-content-schemas.md`) — see §13.
 
 ---
 
@@ -50,8 +50,13 @@ Definitions live in L1 `content` (data records validated per `11-content-schemas
 interface MapDef {
   id: string;                    // "map_verdant_wilds"
   displayName: string;           // presentation-only
+  nameZhHant?: string;           // presentation-only (11 §4 (11.4.9))
   regionOrder: RegionId[];       // gameplay-authoritative ordering (R-13.1)
-  regions: Record<RegionId, RegionDef>;
+  regions: ReadonlyMap<RegionId, RegionDef>; // keyed lookup, order-independent (R-16.4)
+  bounds: Bounds;                // the whole map's AABB
+  startRegionId: RegionId;       // region 1 for Classic (R-13.1)
+  hazards: HazardDef[];          // every hazard the regions draw from
+  navGridCellM: number;          // static grid resolution (§3.3)
   worldLighting: LightingDef;    // presentation-only default
   ambientAudioCueId: string;     // presentation-only
 }
@@ -61,16 +66,19 @@ type RegionId = "region_verdant_outer"
               | "region_rootheart_sanctum";
 ```
 
-`regionOrder` is the Classic run order and is the only field of `MapDef` the sim reads for progression. Everything else on the map record is presentation or a default inherited by regions.
+`regionOrder` is the Classic run order and is the only field of `MapDef` the sim reads for progression. The shipped shape is `MapDef` in `content/maps/verdant_wilds/types.ts`; the record is `MAP_DEF` in `content/maps/verdant_wilds/map.ts`.
 
 ### 2.2 Region definition
 
 ```ts
 interface RegionDef {
   id: RegionId;
+  displayName: string;                     // presentation-only (Deferred item 9)
+  nameZhHant?: string;                     // presentation-only
+  mapId: string;                           // the owning map
   regionIndex: 1 | 2 | 3;                 // gameplay-authoritative (R-11.5 region term, R-9.1 XP mult)
   kind: "wave" | "wave_gate" | "final_boss"; // gameplay-authoritative (R-1.5)
-  theme: ThemeId;                          // presentation-only tag ("forest","grove","sanctum")
+  theme: string;                           // presentation-only tag ("forest","grove","sanctum")
 
   // --- gameplay-authoritative geometry ---
   bounds: Bounds;                          // {minX,maxX,minZ,maxZ} metres (R-2.4)
@@ -86,16 +94,13 @@ interface RegionDef {
   bossArena?: BossArenaDef;                // final_boss kind only (R-12.8, R-13.6)
 
   // --- presentation-only ---
-  decoration: DecorationDef[];
-  interactives: InteractiveDef[];
-  lighting: LightingDef;
   musicCueId: string;
   ambienceCueId: string;
-  hazardVfxIds: Record<HazardKind, string>;
   portalFxId: string;
-  cameraBiases?: CameraBiasDef;            // e.g. boss framing hints (R-4.6)
 }
 ```
+
+The shipped shape is `RegionDef` in `content/maps/verdant_wilds/types.ts`. The record carries no `decoration[]`, `interactives[]`, `lighting`, `hazardVfxIds` or `cameraBiases`: render scatters props by a position hash (`09` §10.9), lights the scene from its own config, and draws hazards from the `hazards[]` AABBs. Nothing reads `musicCueId`, `ambienceCueId` or `portalFxId` yet; audio is out of scope (`DECISIONS.md` D-32).
 
 ### 2.3 Field-by-field authority split
 
@@ -107,19 +112,15 @@ interface RegionDef {
 | `elevation[]` | gameplay | `sampleGroundHeight`, ground snap, step-up (`R-2.5`) | platform meshes |
 | `obstacles[]` | gameplay | collision AABBs, LoS, projectile block (`R-2.7`, `R-5.7`, `R-5.11`) | obstacle meshes |
 | `hazards[]` | gameplay | hazard AABB overlap + tick damage (`R-2.6`) | hazard decals, telegraph VFX |
-| `encounterVolumes` | gameplay | region gate triggers, keep-in bounds | nothing |
+| `encounterVolumes` | gameplay | nothing: authored and validated, no sim consumer (the `R-13.6` gate is a radius test on `playerStart`) | nothing |
 | `spawnAnchors` | gameplay | anchor spawn positions (`R-11.15`) | nothing (debug overlay only) |
 | `portalAnchors` | gameplay | portal spawn position (`R-13.4`) | portal glow placement |
 | `playerStart` | gameplay | player placement on entry (`R-13.5`) | camera initial framing |
-| `bossArena` | gameplay | trigger radius, hazard spawners (`R-12.8`, `R-13.6`) | boss-arena set dressing |
-| `decoration[]` | presentation | nothing | instanced props |
-| `interactives[]` | presentation¹ | nothing (no MVP interactive has sim effect) | interactive meshes |
-| `lighting` | presentation | nothing | lights, fog, tone mapping |
-| `musicCueId` / `ambienceCueId` | presentation | nothing | audio-bus cues |
-| `hazardVfxIds` / `portalFxId` | presentation | nothing | VFX prefabs |
-| `cameraBiases` | presentation | nothing | optional framing hints |
+| `bossArena` | gameplay | trigger radius (`R-13.6`); `hazardSpawners` is declared and empty (§2.4) | nothing |
+| `musicCueId` / `ambienceCueId` | presentation | nothing | nothing: audio is out of scope (D-32) |
+| `portalFxId` | presentation | nothing | nothing: the portal model is a procedural recipe (`16` §12) |
 
-¹ Interactive objects in the MVP are decorative landmarks (ruins, braziers, vista markers). Any future interactive that mutates run state must move to a gameplay-authoritative field and cite a rule; none do so in the MVP (see §6.6, Deferred).
+The MVP has no interactive objects and no record field for them; any future interactive that mutates run state must be a gameplay-authoritative field that cites a rule (see Deferred item 7).
 
 ### 2.4 Shared types
 
@@ -158,11 +159,10 @@ interface LightingDef {
 interface BossArenaDef {
   triggerRadiusM: number;     // cites BOSS_TRIGGER_RADIUS_M (R-13.6)
   arenaCenter: Vec3;
-  hazardSpawners: HazardSpawnerDef[]; // slamZone / bossRift placement (R-12.8)
+  hazardSpawners: HazardSpawnerDef[]; // declared, empty in the MVP: both bosses place their mechanics relative to themselves (06)
   addsAllowed: boolean;       // (R-12.8)
 }
 
-interface CameraBiasDef { bossFrameDistanceM?: number; bossFramePitchDeg?: number; } // (R-4.6)
 ```
 
 All distances are in metres, all durations in seconds, per charter §2.1. Content never stores ticks (`R-1.1`) — `secondsToTicks()` is applied at load.
@@ -173,7 +173,7 @@ All distances are in metres, all durations in seconds, per charter §2.1. Conten
 
 ### 3.1 Authoring decision
 
-**Decision: a data/JSON layout file is the gameplay-authoritative source; one GLB per region is the visual source; the collision proxy is derived from the JSON layout, never from the GLB.**
+**Decision: a typed data record per region is the gameplay-authoritative source; the collision proxy is derived from that record, never from a mesh; render draws the region from the same boxes (models are procedural, `DECISIONS.md` D-31).**
 
 Rejected alternatives:
 
@@ -185,18 +185,18 @@ Rejected alternatives:
 
 So each region has:
 
-1. `content/maps/verdant_wilds/<regionId>.json` — bounds, elevation, obstacles, hazards, volumes, anchors, player start, boss arena, lighting parameters, and string IDs for every presentation asset. **Gameplay-authoritative.**
-2. `public/assets/maps/verdant_wilds/<regionId>.glb` — decoration, ground surface visuals, obstacle visuals, interactive props. **Presentation-only.**
-3. `public/assets/maps/verdant_wilds/<regionId>.colliders.json` — **generated, not hand-authored**: a build step reads `<regionId>.json` and emits the exact AABB list the sim loads (see §3.2).
+1. `content/maps/verdant_wilds/region-*.ts` — bounds, elevation, obstacles, hazards, volumes, anchors, player start, boss arena, and string IDs for the presentation hooks. **Gameplay-authoritative.**
+2. The collider set — **derived, not hand-authored**: `buildColliderSet` (`content/maps/verdant_wilds/colliders.ts`) projects the record into the exact AABB list the sim loads, at load (see §3.2). No collider file is written.
+3. The visuals — `render/world` draws one box per collider entry plus the hazard patches (`render/world/create-world.ts`); props are scattered by `render/scene/props.ts`. There is no region GLB. **Presentation-only.**
 
-The build step makes the JSON the only thing a designer edits, and makes it impossible for the visual GLB to change gameplay without editing the JSON.
+The region record is the only thing a designer edits, and no visual can change gameplay without editing it.
 
 ### 3.2 Collision-proxy derivation
 
-- The sim's static set is exactly `elevation[].aabb ∪ obstacles[].aabb ∪ walls(bounds, wallHeightM)` (`R-2.4`, `R-2.7`). No collider data originates in the GLB.
-- A CI check (`14-testing.md`) asserts that `<regionId>.colliders.json` equals the AABB projection of `<regionId>.json` and fails the build on drift. Changing an obstacle means editing the JSON and re-running the generator.
+- The sim's static set is exactly `elevation[].aabb ∪ obstacles[].aabb ∪ walls(bounds, wallHeightM)` (`R-2.4`, `R-2.7`). No collider data originates in a mesh.
+- `buildColliderSet` is the projection; `colliderDrift` and `assertColliderSetMatches` (`colliders.ts`) compare a loaded set against it, and `tests/unit/content/maps/colliders.test.ts` pins its content and order. Changing an obstacle means editing the region record.
 - A second CI check asserts every obstacle AABB lies within `bounds` and every walkable platform top is `≤ MAX_ELEVATION_M` (`R-2.5`), and every ramp slope is within the walkable slope limit (§5.3).
-- The player controller (`R-2.9`, Rapier not adopted, `DECISIONS.md` D-90) sweeps the capsule against the same colliders for the static environment; the custom broad phase (below) uses the same AABB list for enemies, projectiles, and LoS.
+- The player controller (`R-2.9`, `DECISIONS.md` D-90) sweeps the capsule against the same colliders for the static environment; the custom broad phase (below) uses the same AABB list for enemies, projectiles, and LoS.
 
 ### 3.3 Static-obstacle broad phase
 
@@ -204,7 +204,7 @@ The build step makes the JSON the only thing a designer edits, and makes it impo
 
 ### 3.4 Extend-a-region recipe
 
-Region records are TypeScript data records under `content/maps/<map>/`. No JSON layout file and no generated collider file exist: the TypeScript record takes the place §3.1 gives the JSON layout, and `buildColliderSet` derives the collider projection of §3.2 from that record at load. To add or change a region's content, the following change; nothing else may:
+Region records are TypeScript data records under `content/maps/<map>/` (§3.1), and `buildColliderSet` derives the collider projection of §3.2 from that record at load. To add or change a region's content, the following change; nothing else may:
 
 | Step | File(s) that change | Notes |
 |---|---|---|
@@ -216,7 +216,7 @@ Region records are TypeScript data records under `content/maps/<map>/`. No JSON 
 
 Every region in `REGION_ENTRIES` is checked with no per-region test code: the load-time validator (`R-2.3`, `R-2.4`, `R-2.5`, `R-13.1`, `R-13.4`, `R-13.8`), the layout-integrity suite (placed points clear of blockers, every placed point reachable by the player on foot with platform and ramp sides as walls, one connected enemy floor at the widest walking capsule, every raised platform met by a ramp, no obstacle on a ramp) and the collider projection. A new chokepoint or ramp gets a case in the enemy-reach suite (§7.2.1).
 
-**Files that must NOT change when extending a region:** any file under `src/sim/**` or `src/render/**`. There is no region-specific branch anywhere. `R-13.8` requires hazard placement to be pure data ("no region-specific hazard logic exists in systems"), and this recipe enforces it. A region that cannot be expressed by editing JSON is a schema gap to fix in `11-content-schemas.md`, not a code change.
+**Files that must NOT change when extending a region:** any file under `src/sim/**` or `src/render/**`. There is no region-specific branch anywhere. `R-13.8` requires hazard placement to be pure data ("no region-specific hazard logic exists in systems"), and this recipe enforces it. A region that cannot be expressed by editing its record is a schema gap to fix in `11-content-schemas.md`, not a code change.
 
 ---
 
@@ -236,7 +236,7 @@ function sampleGroundHeight(region: RegionStatic, x: number, z: number): number;
 
 ### 4.2 Player ground detection
 
-The kinematic player controller owns the player capsule and ground detection (`R-2.9`; Rapier is not adopted, `DECISIONS.md` D-90). A unit is grounded when its capsule bottom is within `GROUND_SNAP_TOLERANCE_M` of a surface top and it is moving downward or stationary (`R-2.5`). Gravity, jump, and the step-up rule are the rulebook's and are not redefined here:
+The kinematic player controller owns the player capsule and ground detection (`R-2.9`, `DECISIONS.md` D-90). A unit is grounded when its capsule bottom is within `GROUND_SNAP_TOLERANCE_M` of a surface top and it is moving downward or stationary (`R-2.5`). Gravity, jump, and the step-up rule are the rulebook's and are not redefined here:
 
 - Auto-step over obstacles of height ≤ `MAX_STEP_HEIGHT_M` (`R-2.5`).
 - Jump arc is `R-3.6`–`R-3.7`; the apex of `JUMP_APEX_HEIGHT_M` (`R-3.6`) is the design constraint on how tall a step-up "wall" must be to force a jump: any blocking obstacle taller than `JUMP_APEX_HEIGHT_M + MAX_STEP_HEIGHT_M` cannot be crossed at all (used to gate boss arenas).
@@ -285,18 +285,18 @@ Flags for LoS and projectile blocking are per-obstacle (`blocksLineOfSight`, `bl
 
 | Aspect | Sim (L2) | Render (L4) |
 |---|---|---|
-| Shape | vertical AABB (`R-2.7`) | arbitrary mesh from the GLB |
-| Source | the region's TypeScript record (`content/maps/verdant_wilds/region-*.ts`) → `buildColliderSet` at load | `<regionId>.glb` |
+| Shape | vertical AABB (`R-2.7`) | one box per collider entry (`render/world/boxes.ts`) |
+| Source | the region's TypeScript record (`content/maps/verdant_wilds/region-*.ts`) → `buildColliderSet` at load | the same `buildColliderSet` entries |
 | Broad phase | static grid (§3.3) | frustum culling by three.js |
 | LoS test | ray vs AABB, capsule-centre endpoints (`R-5.7`) | none |
-| Player interaction | the kinematic controller's swept colliders (`R-2.9`; Rapier not adopted) | none |
+| Player interaction | the kinematic controller's swept colliders (`R-2.9`) | none |
 | Enemy interaction | steering avoidance probe (`R-11.8`) | none |
 
 The sim never reads a mesh; the render layer never writes an AABB.
 
 ### 5.3 Movement collision and steering
 
-- Player: the kinematic controller (Rapier is not adopted, `R-2.9`) resolves the capsule against static colliders with a per-axis sweep; penetration is pushed out along the surface normal with velocity sliding (`R-3.10`). Walls clamp position per `R-2.4`.
+- Player: the kinematic controller (`R-2.9`) resolves the capsule against static colliders with a per-axis sweep; penetration is pushed out along the surface normal with velocity sliding (`R-3.10`). Walls clamp position per `R-2.4`.
 - Enemies: custom collision (`R-2.9`). The steering model (`R-11.8`) samples a forward probe of `AVOID_PROBE_M` against `LAYER_WORLD`; the probe queries the static grid (§3.3). If blocked, a tangential component toward the freer side is added. Walkable ramps have a slope limit of `MAX_WALKABLE_SLOPE_DEG = 40°` `[DEFAULT — see §Deferred item 2]`; the generator rejects ramps steeper than this so enemies and the player can both ascend them without special logic.
 - Enemy-vs-enemy separation (`R-11.8`) is unaffected by obstacles; only the world probe is.
 
@@ -353,7 +353,7 @@ interface HazardDef {
 | `lava` | Fire | `HAZARD_LAVA_TICK_DAMAGE` (`R-2.6`) | `HAZARD_LAVA_TICK_INTERVAL_S` (`R-2.6`) | yes (always on) | none in MVP |
 | `spikes` | Physical | `HAZARD_SPIKE_TICK_DAMAGE` (`R-2.6`) | `HAZARD_SPIKE_TICK_INTERVAL_S` (`R-2.6`) | yes (always on) | none in MVP |
 
-Both MVP hazards are persistent ground zones with no windup: a unit standing in the AABB takes a tick every interval. Boss-created hazards (`slamZone`, `R-12.8`) are the only MVP hazards with a non-zero `telegraph.windupS`; those are owned by `06-enemies-bosses.md`/`R-12.8` and 07 only supplies their placement. No hazard saps movement in the MVP because no rule grants one (`R-2.6` lists damage only); the `movementEffect` field is reserved and unused (Deferred).
+Both MVP hazards are persistent ground zones with no windup: a unit standing in the AABB takes a tick every interval. Boss-created hazards (`slamZone`, `R-12.8`) are the only MVP hazards with a non-zero `telegraph.windupS`; those are owned by `06-enemies-bosses.md`/`R-12.8` and placed relative to the boss (§2.4). No hazard saps movement in the MVP because no rule grants one (`R-2.6` lists damage only); the `movementEffect` field is reserved and unused (Deferred).
 
 ### 6.3 Application to player and enemies
 
@@ -376,7 +376,7 @@ Per `R-13.8`:
 | Region | Hazard set | Placement | Element |
 |---|---|---|---|
 | `region_verdant_outer` | **none** | — | — |
-| `region_verdant_deep` | `lava` patches | 5 irregular patches, each a 8×8 m to 14×14 m AABB, off the direct path between `playerStart` and `portalAnchors` | Fire |
+| `region_verdant_deep` | `lava` patches | 5 irregular patches, each an AABB with sides of 8–14 m, off the direct path between `playerStart` and `portalAnchors` | Fire |
 | `region_rootheart_sanctum` | `spikes` clusters | 6 clusters, each a 6×6 m AABB, ringing the arena centre and leaving lanes to the boss | Physical |
 
 Placement is pure data (`R-13.8`); no system contains a region check.
@@ -393,12 +393,12 @@ Theme, arena, hazard mix, enemy mix, waves, gate, portal and reward for each reg
 |---|---|---|
 | Theme | forest / natural, open daylight | init brief §11.2 |
 | Kind | `wave` (no gate) | `R-1.5` |
-| Arena | `ARENA_EXTENT_MAIN` = 140 × 140 m, `floorY = 0` | `R-2.3`, `R-2.5` |
+| Arena | `ARENA_EXTENT_MAIN`, `floorY = 0` | `R-2.3`, `R-2.5` |
 | Elevation | 3 platforms, max top 3.0 m, 3 ramps | §4.5 |
 | Obstacles | 14 blocking, 8 step | §5.6 |
 | Hazards | none | `R-13.8` |
 | Waves | 5 × `WAVE_DURATION_S`; wave 5 is the elite wave | `R-1.6`, `R-1.7` |
-| Budget scaling | `waveSpawnMult = 1.0` waves 1–4, `1.5` wave 5; region term `1 + 0.25×(1−1) = 1.0` | `R-11.17`, `R-11.5` |
+| Budget scaling | `waveSpawnMult` for waves 1–4 and the elite wave 5; region term at region index 1 | `R-11.17`, `R-11.5` |
 | Enemy mix | basic 40 / fast 25 / tank 15 / ranged 15 / explosive 5 | `R-11.16` |
 | Gate | none — region completes on wave 5 completion | `R-1.8` |
 | Portal anchor | 1 anchor, `≥ PORTAL_MIN_ENEMY_CLEAR_M` from every spawn anchor | `R-13.4` |
@@ -415,19 +415,19 @@ Purpose in the run: teach the loop on flat, hazard-free ground with the gentlest
 |---|---|---|
 | Theme | forest / natural, denser canopy, dimmer | init brief §11.2 |
 | Kind | `wave_gate` | `R-1.5` |
-| Arena | `ARENA_EXTENT_MAIN` = 140 × 140 m | `R-2.3` |
+| Arena | `ARENA_EXTENT_MAIN` | `R-2.3` |
 | Elevation | 4 platforms, max top 4.5 m, 4 ramps | §4.5 |
 | Obstacles | 26 blocking, 10 step (eight of the blocking are the root ring, §7.2.1) | §5.6 |
-| Hazards | 5 `lava` patches (Fire), 8×8 m – 14×14 m | `R-13.8`, §6.6 |
+| Hazards | 5 `lava` patches (Fire), sides 8–14 m | `R-13.8`, §6.6 |
 | Waves | 5 × `WAVE_DURATION_S`; wave 5 is the elite wave | `R-1.6`, `R-1.7` |
-| Budget scaling | region term `1 + 0.25×(2−1) = 1.25`; wave 5 `×1.5` | `R-11.5`, `R-11.17` |
+| Budget scaling | region term at region index 2; wave 5 at the elite `waveSpawnMult` | `R-11.5`, `R-11.17` |
 | Enemy mix | basic 30 / fast 25 / tank 20 / ranged 15 / explosive 10 | `R-11.16` |
 | Gate | **`guardian_rootbeast`** — defeated to open the portal | `R-1.8`, `R-12` |
 | Portal anchor | 1 anchor; portal spawns on Guardian death | `R-13.4`, `R-1.9` |
 | Reward | forced level-up + `ESSENCE_REGION_CLEAR` + Guardian Essence tier | `R-1.10`, `R-9.1` |
 | Music / ambience | `music_verdant_deep`, `amb_grove` (presentation) | — |
 
-The Guardian encounter (`guardian_rootbeast`) triggers on wave-5 completion; its arena mechanic is `slamZone` (`R-12.8`), placed by this document's `bossArena.hazardSpawners` but owned by `R-12.8`. Killing it opens the gate (`R-1.8`).
+The Guardian encounter (`guardian_rootbeast`) triggers on wave-5 completion; its arena mechanic is `slamZone` (`R-12.8`), owned by the boss and placed relative to it (`06`); region 2 carries no `bossArena`. Killing it opens the gate (`R-1.8`).
 
 #### 7.2.1 The root ring
 
@@ -446,9 +446,9 @@ Every layout rule here is held by test, not by review: placed points clear of bl
 |---|---|---|
 | Theme | forest / sanctum, interior, low key light | init brief §11.2 |
 | Kind | `final_boss` (no waves) | `R-1.5` |
-| Arena | `ARENA_EXTENT_BOSS` = 90 × 90 m | `R-2.3` |
+| Arena | `ARENA_EXTENT_BOSS` | `R-2.3` |
 | Elevation | 2 rim platforms, max top 3.0 m, 2 ramps; arena centre flat | §4.5 |
-| Obstacles | 8 blocking, 4 step (rim only) | §5.6 |
+| Obstacles | 8 blocking, 4 step (pillars at the corners, roots at the rim, steps mid-arena) | §5.6 |
 | Hazards | 6 `spikes` clusters (Physical), ringing the centre with boss lanes | `R-13.8`, §6.6 |
 | Waves | none — region is a boss venue | `R-1.5` |
 | Budget scaling | no wave budget; boss scales by `D` at encounter start | `R-11.5`, `R-12.11` |
@@ -461,7 +461,7 @@ Every layout rule here is held by test, not by review: placed points clear of bl
 
 ### 7.4 Survival arena
 
-`RUN_MODE_SURVIVAL` (`R-1.12`) reuses `region_verdant_outer`'s arena as a single endless arena whose `region` difficulty term is `1.0` (`R-11.5`). No portal, no gate, no second region. The `arena_verdant_wilds` id in `R-1.12` resolves to this region's `bounds` and `obstacles`; hazards are per this document: Survival uses the region-1 hazard set (none) at start. See §10.3 for how Survival's endless scaling differs from Classic's stepping.
+`RUN_MODE_SURVIVAL` (`R-1.12`) reuses `region_verdant_outer`'s arena as a single endless arena whose `region` difficulty term is `1.0` (`R-11.5`). No portal, no gate, no second region. Survival runs on region 1's record (`MAP_DEF.startRegionId`); the `R-1.12` id `arena_verdant_wilds` has no content record of its own. Hazards are per this document: Survival uses the region-1 hazard set (none) at start. See §10.3 for how Survival's endless scaling differs from Classic's stepping.
 
 ### 7.5 Enemy variants across regions
 
@@ -552,18 +552,11 @@ Per `R-1.9`: the player must stand within `PORTAL_ACTIVATION_RADIUS_M` of the po
 
 ### 9.4 Visual / audio contract for charging
 
-The render layer consumes exactly two signals; nothing else about charging is visible to it:
-
-| Signal | Emitted when | Payload | Render use |
-|---|---|---|---|
-| `PortalSpawned` | portal entity created | `{ regionId, position, portalFxId }` | place idle portal VFX, start idle audio loop |
-| `PortalChargeChanged` | every tick while charging, and once at reset to 0 | `{ fraction: number }` (0..1 = `chargeTicks / secondsToTicks(PORTAL_CHARGE_TIME_S)`) | ramp the charge VFX; pitch/volume-ramp the charge audio loop |
-
-`PortalChargeChanged` is a `render`-consumed presentation event; it does not advance `STREAM_COSMETIC` in the sim (the renderer may jitter VFX on its own stream). On activation the sim emits `RegionTransitionStarted { fromRegion, toRegion }`; the render fades, unloads the old region's visual set, and loads the new one. The exact fade duration is a `09-presentation.md` value, not a sim value.
+The render layer reads the portal from the render snapshot (`02` §9.1): `portal { x, y, z, chargeTicks, chargeTicksMax }` and `portalLive`. `render/world` places the portal model while `portalLive` is true and draws its charge ring from `chargeTicks / chargeTicksMax`; nothing else about charging is visible to it. The HUD reads the UI projection's `portal` field (`02` §9.2). The portal and transition events (`PortalSpawned`, `PortalChargeChanged`, `RegionTransitionStarted`, `RegionTransitionCompleted`) and their payloads are `02` §8.2's; this document does not redefine them. When the region index in the snapshot changes, `render/world` tears down the old region's meshes and builds the new one's. Audio is out of scope (`DECISIONS.md` D-32).
 
 ### 9.5 Cancel conditions
 
-Charging cancels (charge → 0) if: the player leaves the activation radius (`R-1.9`); the session leaves `RUN_ACTIVE` for any reason (pause, level-up, death). Cancel is silent to the contract except the `PortalChargeChanged{fraction: 0}` event. There is no cooldown on re-attempt.
+Charging cancels (charge → 0) if: the player leaves the activation radius (`R-1.9`); the session leaves `RUN_ACTIVE` for any reason (pause, level-up, death). Cancel shows only as `chargeTicks` returning to 0 in the snapshot. There is no cooldown on re-attempt.
 
 ### 9.6 Region end: leftover enemies, pickups, XP
 
@@ -600,7 +593,7 @@ Note the deliberate asymmetry the rulebook already fixes: **uncollected orbs are
 | 6 | Apply region difficulty step for regions 2 and 3 (`R-1.10`) | 0 | sim (`D` recomputed, `R-11.5`) |
 | 7 | Emit `RegionTransitionCompleted`; session → `RUN_ACTIVE`; new `REGION_ENTER` | 0 | sim event |
 
-An optional `REGION_TRANSITION_FADE_S = 1.0` s visual fade brackets steps 3–6; it is presentation-only and never gates sim progress (the sim does not wait on render). `[DEFAULT — see §Deferred item 5]`.
+An optional `REGION_TRANSITION_FADE_S = 1.0` s visual fade brackets steps 3–6; it is presentation-only and never gates sim progress (the sim does not wait on render). No fade is built. `[DEFAULT — see §Deferred item 5]`.
 
 ### 10.2 What is preserved, what resets
 
@@ -644,16 +637,16 @@ Essence is banked, not dropped (`R-9.3`); the run's total is credited once at `R
 
 Classic difficulty steps by **region index** through the `regionMult` term of the difficulty scalar `D` (`R-11.5`, `R-13.3`), and inside a wave region by the wave through the `roundMult` term (`R-11.22`):
 
-- `regionMult = 1 + 0.25 × (regionIndex − 1)` (`R-11.5`) → region 1 = `1.00`, region 2 = `1.25`, region 3 = `1.50`.
+- `regionMult` (`R-11.5`, `regionMult` in `sim/spawn/difficulty.ts`) rises with the region index.
 - This single factor drives enemy stat scaling (`R-11.6`), spawn rate (`R-11.13`), and boss scaling (`R-12.11`) — `R-13.3` forbids any other per-region hidden multiplier, and this document adds none.
-- The XP multiplier `1 + 0.15 × (regionIndex − 1)` (`R-9.1`) steps with the same index (1.00 / 1.15 / 1.30), applied at orb-spawn time.
-- Because both region terms live in `R-11.5`/`R-9.1`, region 3's boss meets `regionMult = 1.5` with the boss-health coefficient `BOSS_HEALTH_SCALE_COEF` (`R-12.11`) applied to `(D−1)` — bosses scale more slowly than trash by rule.
+- The XP multiplier's region term (`R-9.1`) steps with the same index, applied at orb-spawn time.
+- Because both region terms live in `R-11.5`/`R-9.1`, region 3's boss meets region 3's `regionMult` with the boss-health coefficient `BOSS_HEALTH_SCALE_COEF` (`R-12.11`) applied to `(D−1)` — bosses scale more slowly than trash by rule.
 
 Survival differs (`R-1.12`): the `region` term is fixed at `1.0` and difficulty is the pure time ramp `1 + t / SPAWN_RAMP_TIME_S` inside `D` (`R-11.5`), clamped by `DIFFICULTY_MAX` (`R-18.19`). Survival has no steps and no boundaries; its periodic elite waves (`SURVIVAL_ELITE_PERIOD_S`, `R-1.12`) and periodic bosses (`SURVIVAL_BOSS_PERIOD_S`, `R-1.12`) supply the pacing that Classic's regions supply, and its score is bounded by `SURVIVAL_SCORE_PER_SECOND` (`R-1.13`). So the design statement is: **Classic climbs three region steps, each subdivided by wave (`R-11.22`); Survival climbs one continuous ramp to a clamp.**
 
 ### 10.6 Survival arena built from region 1
 
-Survival loads the region-1 arena (`ARENA_EXTENT_MAIN`, its obstacles and elevation) with no portal, no gate, no hazard at start, and no region machine. The only world-side difference from region 1 is that its `arena_verdant_wilds` id is used directly rather than wrapped in a region progression (`R-1.12`).
+Survival loads the region-1 arena (`ARENA_EXTENT_MAIN`, its obstacles and elevation) with no portal, no gate, no hazard at start, and no region machine. The only world-side difference from region 1 is that the record is used directly rather than wrapped in a region progression (`R-1.12`); `arena_verdant_wilds` has no content record of its own (§7.4).
 
 ---
 
@@ -666,15 +659,15 @@ The full Classic run as a node/edge sequence from character confirmation to end.
 | 0 | Character confirmed → session `BOOTSTRAP` | hub | first tick | < 1 s | no |
 | 1 | `RUN_ACTIVE` (`REGION_ENTER`, region 1) | `BOOTSTRAP` | — | ~2 s | no |
 | 2 | `WAVE_ACTIVE` waves 1–4 (`RUN_ACTIVE`) | `REGION_ENTER` / `WAVE_COMPLETE` | wave timer (`WAVE_DURATION_S` ×4) | ~120 s | no |
-| 3 | Elite wave 5 (`RUN_ACTIVE`, `waveSpawnMult = 1.5`) | `WAVE_COMPLETE` | wave timer | ~30 s | no |
+| 3 | Elite wave 5 (`RUN_ACTIVE`, elite `waveSpawnMult`) | `WAVE_COMPLETE` | wave timer | ~30 s | no |
 | 4 | `REGION_COMPLETE` → `PORTAL_SPAWNED` (region 1) | wave 5 done | `INTER_WAVE_PAUSE_S` | ~3 s | no |
 | 5 | `PORTAL_CHARGING` (region 1) | player in radius | `PORTAL_CHARGE_TIME_S` contiguous | ~1.5 s | no |
 | 6 | `REGION_TRANSITION` → region 2 + forced level-up | portal activated | choice made | ~2 s + choice | no |
-| 7 | `WAVE_ACTIVE` waves 1–4 (region 2, lava, `regionMult = 1.25`) | `RUN_ACTIVE` | wave timer ×4 | ~120 s | no |
+| 7 | `WAVE_ACTIVE` waves 1–4 (region 2, lava, region 2's `regionMult`) | `RUN_ACTIVE` | wave timer ×4 | ~120 s | no |
 | 8 | Elite wave 5 (region 2) | `WAVE_COMPLETE` | wave timer | ~30 s | no |
 | 9 | `GATE_ENCOUNTER` `guardian_rootbeast` → session `BOSS_INTRO` | wave 5 done | `BOSS_INTRO_S` then boss death | ~3 s + fight | no |
 | 10 | `PORTAL_SPAWNED` → `PORTAL_CHARGING` (region 2) | Guardian dead | `PORTAL_CHARGE_TIME_S` | ~1.5 s | no |
-| 11 | `REGION_TRANSITION` → region 3 + forced level-up (`regionMult = 1.5`) | portal activated | choice made | ~2 s + choice | no |
+| 11 | `REGION_TRANSITION` → region 3 + forced level-up (region 3's `regionMult`) | portal activated | choice made | ~2 s + choice | no |
 | 12 | `FINAL_REGION` (`RUN_ACTIVE`, small arena, spikes) | transition | player crosses `BOSS_TRIGGER_RADIUS_M` | player-driven | no |
 | 13 | `GATE_ENCOUNTER` `finalboss_rootheart` → `BOSS_INTRO` | trigger radius passed | 3 phases + boss death | ~3 s + fight | no |
 | 14 | `RUN_COMPLETE` → session `RUN_RESULTS`, outcome `victory` | final boss dead | — | — | **yes (victory)** |
@@ -710,19 +703,19 @@ Each in-scope R-ID → the section of this document that implements it → the m
 | `R-1.8` (gate) | §7, §8.1, §9.1 | `sim/stage`, `sim/boss` |
 | `R-1.9` (portal activation) | §9 | `sim/stage/portal.ts` |
 | `R-1.10` (region reward) | §7, §10.4 | `sim/stage/transition.ts` |
-| `R-1.11` (run end conditions) | §8.1, §11 | `sim/run` (session FSM) |
+| `R-1.11` (run end conditions) | §8.1, §11 | `sim/session` (`session-fsm.ts`, `run-termination.ts`) |
 | `R-1.12` (Survival) | §7.4, §10.5, §10.6 | `content` (arena reuse), `sim/stage` |
-| `R-1.14` (session FSM) | §8.3 | `sim/run` |
+| `R-1.14` (session FSM) | §8.3 | `sim/session` |
 | `R-2.3` (arena extents) | §7 | `content/maps/verdant_wilds/region-*.ts` |
 | `R-2.4` (bounds, walls) | §2.2, §5.3 | `sim/world/bounds.ts` |
 | `R-2.5` (elevation model) | §4 | `sim/world/ground.ts` |
-| `R-2.6` (hazard model) | §6 | `sim/hazards`, `content/hazards` |
+| `R-2.6` (hazard model) | §6 | `content/hazards` |
 | `R-2.7` (collision volumes) | §3.2, §5.2 | `sim/world/static.ts` |
-| `R-2.9` (physics authority) | §3.2, §4.2 | `sim/physics` (the kinematic controller; Rapier not adopted), `content` colliders |
+| `R-2.9` (physics authority) | §3.2, §4.2 | `sim/player/kinematics` (the kinematic controller), `content` colliders |
 | `R-2.10` (spatial hash) | §3.3, §6.3 | `sim/spatial` |
-| `R-3.5`–`R-3.10` (gravity, jump, collision response) | §4.2, §5.3 | `sim/player/movement` (terrain-facing) |
+| `R-3.5`–`R-3.10` (gravity, jump, collision response) | §4.2, §5.3 | `sim/player/kinematics` (terrain-facing) |
 | `R-5.7` (LoS) | §5.4 | `sim/combat/targeting.ts`, `sim/world` |
-| `R-5.11` (projectile world hit) | §5.5 | `sim/combat/projectile` |
+| `R-5.11` (projectile world hit) | §5.5 | `sim/combat/projectiles.ts` |
 | `R-11.8` (steering, avoidance) | §5.3, §4.4 | `sim/ai/steering` |
 | `R-11.15` (spawn placement) | §4.4, §6.6 | `sim/spawn` |
 | `R-11.16` (archetype selection) | §7 | `sim/spawn` (owned by 06) |
@@ -731,13 +724,13 @@ Each in-scope R-ID → the section of this document that implements it → the m
 | `R-12.9` (boss intro) | §8.1 | `sim/boss` (owned by 06) |
 | `R-13.1` (region list) | §1.2, §7 | `content/maps/verdant_wilds/map.ts` |
 | `R-13.2` (gating) | §8, §9.1 | `sim/stage` |
-| `R-13.3` (difficulty step) | §10.5 | `content`; `sim/scaling` |
+| `R-13.3` (difficulty step) | §10.5 | `content`; `sim/spawn/difficulty.ts` |
 | `R-13.4` (portal placement/count) | §9.1, §9.2 | `content` `portalAnchors`; `sim/stage/portal.ts` |
 | `R-13.5` (region transition) | §10.1, §10.2 | `sim/stage/transition.ts` |
 | `R-13.6` (final-boss gating) | §7.3, §8.1 | `content` `bossArena`; `sim/boss` |
 | `R-13.7` (region-scoped rewards) | §10.4 | `sim/stage/transition.ts`; `sim/progression` |
 | `R-13.8` (hazards by region) | §6.6, §7 | `content` `hazards` |
-| `R-14.3` (pause matrix alignment) | §8.3 | `sim/run` |
+| `R-14.3` (pause matrix alignment) | §8.3 | `sim/session` |
 | `R-18.12` (orbs at transition) | §9.6 | `sim/stage/transition.ts` |
 
 R-IDs in `01-core-rules.md` that touch the world but are **owned elsewhere** and only cited here (not implemented in 07): `R-1.7`/`R-11.16`/`R-11.17` (enemy budget, `06`), `R-12.*` boss scripts (`06`), `R-5.*` combat (`03`), `R-9.*` XP/level (`05`), `R-15.*` economy (`05`), `R-16.*` determinism (`02`).
@@ -746,11 +739,11 @@ R-IDs in `01-core-rules.md` that touch the world but are **owned elsewhere** and
 
 ## 13. What this document does not own
 
-- **Enemy stats, behavior modules, spawn budgets, elites, bosses, and boss attack scripts** — `06-enemies-bosses.md` (cites `R-11.*`, `R-12.*`). 07 supplies only *placement* (spawn anchors, boss arenas, hazard spawner points).
+- **Enemy stats, behavior modules, spawn budgets, elites, bosses, and boss attack scripts** — `06-enemies-bosses.md` (cites `R-11.*`, `R-12.*`). 07 supplies only *placement* (spawn anchors, the final boss arena; `hazardSpawners` is declared and empty, §2.4).
 - **Ability and upgrade content** — `04-abilities-upgrades.md` (cites `R-5.*`, `R-10.*`). 07 supplies only the geometry abilities act in.
-- **JSON/TS schemas and validation for `MapDef`, `RegionDef`, `HazardDef`, `ObstacleDef`, `PlatformDef`, `BossArenaDef`, and the collider file** — `11-content-schemas.md`. The interfaces in §2–§6 are the *design* shape; the schema doc is the *validation* authority and may add versioning.
-- **Rendering strategy, instancing, VFX, lighting implementation, audio bus** — `09-presentation.md`. 07 declares the lighting/ambience/music/VFX *hooks* (IDs and parameters); 09 decides how they render.
-- **The HUD's region name, objective text, and portal prompt** — `08-ui-ux.md`. 07 emits the events (`PortalSpawned`, `PortalChargeChanged`, `RegionTransitionStarted/Finished`) they consume.
+- **JSON/TS schemas and validation for `MapDef`, `RegionDef`, `HazardDef`, `ObstacleDef`, `PlatformDef`, `BossArenaDef`, and the collider set** — `11-content-schemas.md`. The interfaces in §2–§6 are the *design* shape; the schema doc is the *validation* authority and may add versioning.
+- **Rendering strategy, instancing, VFX, lighting implementation, audio bus** — `09-presentation.md`. 07 declares the map lighting and the ambience/music/portal-FX *hooks* (IDs and parameters); 09 decides how they render.
+- **The HUD's region name, objective text, and portal prompt** — `08-ui-ux.md`. 07 emits the events (`PortalSpawned`, `PortalChargeChanged`, `RegionTransitionStarted/Completed`) they consume.
 - **Static-grid allocation, decoration draw budgets, degradation tiers** — `13-performance.md`.
 - **Test seams, the region-transition and portal-charge test list, determinism assertions for the stage machine** — `14-testing.md`.
 - **Phase sequencing and acceptance criteria** — `15-roadmap.md` (Phase 4).
@@ -760,7 +753,7 @@ R-IDs in `01-core-rules.md` that touch the world but are **owned elsewhere** and
 
 ## Deferred (needs a decision)
 
-**This section is the definition site of every `[DEFAULT — see §Deferred item N]` marker in this document.** Items are numbered as listed and are cited by that number; **the numbering is stable and items are never renumbered or reordered** (`AGENTS.md` §1). This is the same commitment `06-enemies-bosses.md` §Deferred makes for its own markers, and it binds here for the same reason: the **11 markers** in this document (items 1–5, counted by `grep -oE '§Deferred item [0-9]+' docs/design/07-world-stages.md | wc -l`) are **positional**, so renumbering an item silently repoints a citation without touching the citation.
+**This section is the definition site of every `[DEFAULT — see §Deferred item N]` marker in this document.** Items are numbered as listed and are cited by that number; **the numbering is stable and items are never renumbered or reordered** (`AGENTS.md` §1). This is the same commitment `06-enemies-bosses.md` §Deferred makes for its own markers, and it binds here for the same reason: the **12 markers** in this document (items 1–5 and 10, counted by `grep -oE '§Deferred item [0-9]+' docs/design/07-world-stages.md | wc -l`) are **positional**, so renumbering an item silently repoints a citation without touching the citation.
 
 
 1. **`PLAYER_ONLY_SURFACE_MAX_DWELL_S` (§4.4).** Introduced here at `20.0` s to bound anti-cheese on an `enemyReachable = false` surface. The MVP never sets the flag false, so the value is inert. Minimal default: `20.0` s; promote to `01-core-rules.md` only if a future region uses the flag.
@@ -769,7 +762,7 @@ R-IDs in `01-core-rules.md` that touch the world but are **owned elsewhere** and
 4. **Player status-effect persistence across a region boundary (§10.2).** `R-13.5` names "build, level, XP, Essence, cooldowns" as preserved and "alive enemies, hazards, wave index, boss FSM" as reset; it is silent on the player's live status effects. Minimal default: clear all player status instances at the boundary (they originate from the dead region's combat). Needs a decision if DoT builds should carry debuffs forward (unlikely, since the player is the debuffer). `[DEFAULT — see §Deferred item 4]`
 5. **`REGION_TRANSITION_FADE_S` (§10.1).** Introduced at `1.0` s as a presentation-only fade bracket. It never gates sim progress. Minimal default: `1.0` s, owned by `09-presentation.md`; not a sim constant. `[DEFAULT — see §Deferred item 5]`
 6. **Hazard `movementEffect` (§6.1).** The field is reserved and unused; the MVP's two hazards deal damage only (`R-2.6`). A movement-affecting hazard (slippery ice, sticky bog) needs a rule in `01-core-rules.md` before the field is defined. Deferred.
-7. **Decorative interactives that mutate run state (§2.3, §6.6).** The MVP's interactives are pure landmarks. Any future interactive object with a gameplay effect (a lever, a shrine) must become gameplay-authoritative and cite a rule; none exists in the MVP. Deferred.
-8. **Per-region camera biases (§2.2 `cameraBiases`).** Only `R-4.6`'s boss framing is defined. Region-specific camera hints (e.g. opening a vista on entry) are undecided and default to none. Deferred.
+7. **Decorative interactives that mutate run state (§2.3).** The MVP's interactives are pure landmarks. Any future interactive object with a gameplay effect (a lever, a shrine) must become gameplay-authoritative and cite a rule; none exists in the MVP. Deferred.
+8. **Per-region camera biases (§2.2; the record has no `cameraBiases` field).** Only `R-4.6`'s boss framing is defined. Region-specific camera hints (e.g. opening a vista on entry) are undecided and default to none. Deferred.
 9. **Region name localisation and final naming pass.** `region_verdant_outer`, `region_verdant_deep`, `region_rootheart_sanctum` are original MVP names fixed by `R-13.1`; the display strings ("the outer reaches", "the deeper grove") are placeholders for a naming pass. Deferred to a content/localisation decision.
 10. **The remaining brief regions and a larger arena.** Building Ashen Highlands, Frozen Expanse, Voidlands or Celestial Realm (init brief §11.2) as playable stages moves existing rulebook values: `R-1.4` (`REGION_COUNT_CLASSIC`) and `R-13.1`'s region list for any extra Classic stage, `R-1.12` for a second Survival arena, `R-2.6` for a slippery or hostile surface (item 6), and `R-12` for each region's Guardian. A larger floor moves `R-2.3`'s `ARENA_EXTENT_MAIN`. None of these is built; the regions stay §1.2 placeholders until the owner moves those rules. Deferred.

@@ -70,7 +70,7 @@ interface DamageInstance {
 
 ### Lifecycle: constructed → mutated through the pipeline → consumed
 
-1. **Constructed** by exactly one owner: the `DamageSystem` entry points (`applyAbilityHit`, `applyHazardTick`, `applyStatusTick`, `applyDetonation`). The constructor snapshots everything that must not change mid-flight: attacker pools are read from the attacker's cached `StatBlock` at construction, and `critChance`/`critMultiplier` are captured then (R-6.10 requires the result be a function of `(rngStreamStates, attackerStats, defenderStats, instanceFlags)` — freezing the reads at construction is what makes that true even if a trigger later mutates a stat this tick).
+1. **Constructed** by each damage source through `createDamageInstance` (`sim/combat/damage-instance`) and enqueued on `world.queues.damage`; `DamageSystem` drains that queue through `runPipeline` (§3). Construction snapshots everything that must not change mid-flight: attacker pools are read from the attacker's cached `StatBlock` at construction, and `critChance`/`critMultiplier` are captured then (R-6.10 requires the result be a function of `(rngStreamStates, attackerStats, defenderStats, instanceFlags)` — freezing the reads at construction is what makes that true even if a trigger later mutates a stat this tick).
 2. **Mutated through the pipeline.** Only the pipeline stage functions may write `working`, `wasCrit`, `finalDamage`, `absorbed`, `healthDamage`, `overkill`. No trigger handler, status handler, or render observer may mutate an in-flight instance. After `finalDamage` is computed the instance is destination-only: shield/health stages read `finalDamage` and write `absorbed`/`healthDamage`/`overkill`.
 3. **Consumed.** The instance is terminal when `applied === true`. It is then returned to the pool and reset on next acquisition.
 
@@ -84,20 +84,19 @@ Justification: instance churn is the highest-frequency allocation in the sim. A 
 
 The pool is a flat array of preallocated records plus a free-list; `acquire()` pops, `release()` clears all working fields and pushes. Because the pipeline is synchronous and non-recursive (R-18.6 forbids nested damage), the live count at any instant is bounded by the number of hits resolved in the current tick, not by trigger chains. **The exact capacity is a performance tunable owned by `13-performance.md`; this document fixes the mechanism, not the number.** Unlike spawn pools (R-18.4) and the projectile cap (R-11.14), a damage instance is **never silently dropped** on exhaustion — dropping it would lose real damage. On pool exhaustion the system processes the instance from a small overflow arena and counts a profiling event; the pool size is chosen so this never happens in the stress scene (`14-testing.md`).
 
----
-
-
 **`friendlyFire` is the field `R-6.11` requires.**
 `R-6.11` states that *"the player cannot damage the player or their summons. Player-owned summons
 cannot damage each other or the player. Enemy-vs-enemy friendly fire is **off** in the MVP"* — a
 behaviour with no carrier in the interface above, whose flags were described only as
 "crit-eligible, etc." The relations/targeting layer is not this milestone's to build, so the seam is
-the **smallest reversible** one (§8): the layer that resolves relations sets the flag, and **stage 0
+the **smallest reversible** one (`AGENTS.md` §8): the layer that resolves relations sets the flag, and **stage 0
 rejects the instance outright** rather than letting it run the pipeline and clamp afterwards. The
 distinction is observable — a rejected instance also emits no `DamageDealt`, which `R-6.6`/`R-6.12`
 require — and rejection is the only reading consistent with `R-6.7`, whose floor applies *"only if the
 instance was eligible to deal damage at all."* Because `finalDamage` stays `0` under rejection, that
 sentence and this field are the same decision stated twice.
+
+---
 
 ## 3. Damage pipeline
 
@@ -136,11 +135,11 @@ Notes binding the implementation:
 
 > Given an instance, exactly one pass over `01`'s stages 0→9 executes, in that order, synchronously, within one tick, with `R-6.13`'s three sub-stages `5f` (floor, R-6.7), `5c` (boss per-hit cap, R-12.10) and `5b` (incoming multiplier, R-8.7) executing between step 5 and step 6 in that order. No stage may recurse, no stage may re-enter the pipeline, and any damage a trigger wants to deal is enqueued for the next tick (R-5.14, R-18.6).
 
-The system-level order that *drives* the pipeline within a tick is the combat slice of `R-14.3`:
+The system-level order that *drives* the pipeline within a tick is the combat slice of `02` §5.3:
 
 ```
 TargetingSystem → AbilitySystem → ProjectileSystem → CollisionSystem
-   → DamageSystem → StatusEffectSystem → CleanupSystem
+   → DamageSystem → HealthSystem → StatusEffectSystem → CleanupSystem
 ```
 
 Each system drains its work in ascending entity-index order (R-2.11). `AbilitySystem` fires ready abilities in ascending `abilitySlotIndex`, then ascending `abilityDefId` (R-5.5).
@@ -258,16 +257,16 @@ interface StatModifier {
 
 ### Add / remove and invalidation
 
-- **Add** (upgrade applied, buff granted, status instance created): push the modifier, set the affected entity's `statsDirty = true`, and emit the corresponding event (`UpgradeApplied`, `StatusApplied`).
-- **Remove** (buff expiry, cleanse, status expiry): remove by `id`, set `statsDirty = true`.
-- **Time-based removal is deferred to `CleanupSystem`**, which runs in every session state (R-14.3), so buffs expire even while paused/level-up without advancing gameplay systems.
+- **Add** (upgrade applied, buff granted, status instance created): push the modifier, recompute the block (below), and emit the corresponding event (`UpgradeApplied`, `StatusApplied`).
+- **Remove** (buff expiry, cleanse, status expiry): remove by `id`, then recompute.
+- **Time-based removal: not built.** `StatModifier.expiresAtTick` exists, but no system reads it and `CleanupSystem` removes no modifiers.
 - **Strongest-wins groups** (`stackGroup`, e.g. Slow magnitude under R-8.8): the assembly picks the maximum `value` within the group rather than summing, so multiple Slow sources never stack magnitude.
 
 ### Caching and invalidation rules
 
 - Each entity owns one cached `StatBlock` (all assembled stats, post-clamp).
-- **Recompute is lazy**: the assembled block is rebuilt on first read after `statsDirty`, and the read happens at instance construction (stages 1–5 snapshot from the frozen block) and at movement/ability evaluation.
-- **R-10.7 demands** that an upgrade altering stats recomputes derived stats *before the next damage resolution*. The implementation guarantees this by applying upgrades at the start of the next tick and marking `statsDirty`; the DamageSystem, which runs later in that tick's order, therefore always reads a fresh block.
+- **Recompute is eager; there is no dirty flag.** `recomputeStatBlock` reassembles the block from the modifier list when an upgrade is applied (`recomputeDerivedStats`, `sim/upgrades/apply`) and whenever a reader asks for it (`derivedStatBlock`, `sim/progression/derived-stats`). The read happens at instance construction (stages 1–5 snapshot from the frozen block) and at movement/ability evaluation.
+- **R-10.7 demands** that an upgrade altering stats recomputes derived stats *before the next damage resolution*. The eager recompute guarantees this: the block is current the moment the upgrade is applied.
 - **Determinism requirement:** reassembly is a pure function of `(base, orderedModifierList, metaFrozenBlock)`. Because modifiers are appended in ascending `id` and folded in a fixed pool order, two runs with the same inputs produce bit-identical `StatBlock`s (R-6.10, R-16.4). Never iterate a `Map`/`Set` when assembling stats; iterate the modifier array in `id` order.
 - **Why recompute deterministically matters most here:** crit chance, DR, and the multiplicative product all feed the damage result directly. A nondeterministic pool order changes `finalDamage` by float rounding and breaks the replay hash (R-16.5) and the `R-6.10` invariant. Any "optimization" that assembles pools in insertion or hash order is a determinism defect, not a speedup.
 
@@ -343,8 +342,8 @@ Bit values are defined at R-2.8 and not restated here. Each layer, what is place
 
 | Layer (symbolic) | Placed on | Tested against | Owner |
 |---|---|---|---|
-| `LAYER_WORLD` | arena walls, obstacles, platforms, ground volumes | player capsule, enemy capsules, projectiles | Rapier (player/manual), custom broad-phase (enemies/projectiles) |
-| `LAYER_PLAYER` | the player capsule | enemy local-avoidance probes; enemy-faction projectiles | Rapier |
+| `LAYER_WORLD` | arena walls, obstacles, platforms, ground volumes | player capsule, enemy capsules, projectiles | kinematic controller (`sim/player/kinematics`, player), custom broad-phase (enemies/projectiles) |
+| `LAYER_PLAYER` | the player capsule | enemy local-avoidance probes; enemy-faction projectiles | kinematic controller (`sim/player/kinematics`) |
 | `LAYER_ENEMY` | enemy and summon capsules | player movement mask; enemy movement mask; player-faction projectiles | custom |
 | `LAYER_PROJECTILE_PLAYER` | player-owned projectiles | `LAYER_ENEMY` + `LAYER_WORLD` | custom |
 | `LAYER_PROJECTILE_ENEMY` | enemy-owned projectiles | `LAYER_PLAYER` + `LAYER_WORLD` | custom |
@@ -360,15 +359,15 @@ Movement masks per R-2.8: the player tests `LAYER_WORLD | LAYER_ENEMY`; enemies 
 - **AABB**: static geometry, obstacles, portals, pickups (R-2.7).
 - **Circle on XZ / sphere**: AoE shapes (R-5.13).
 
-### What Rapier owns vs what the custom system owns
+### What the kinematic controller owns vs what the custom system owns
 
-**Rapier owns (R-2.9):**
+**The kinematic controller owns (R-2.9; `sim/player/kinematics/controller` with the static set in `sim/world`; no physics engine, `DECISIONS.md` D-90):**
 - the player capsule and its character controller;
 - static environment geometry (walls, platforms, blocking obstacles);
 - ground detection and step-up;
 - character-vs-obstacle collision response (R-3.10: slide out of penetration, remove the into-surface velocity component; R-2.4 boundary clamp).
 
-Rapier's timestep is driven by the sim fixed step, never the render loop (R-2.9).
+The controller runs inside the sim fixed step (`PlayerMovementSystem`), never the render loop (R-2.9).
 
 **The custom system owns:**
 - all enemy and summon movement collisions against world geometry, other enemies, and the player mask — with the R-3.10 response policy above and enemy separation (R-11.8);
@@ -407,14 +406,12 @@ Each projectile carries a **hit set** keyed by packed entity handle (R-18.1). On
 A projectile is a pooled custom-collision entity on `LAYER_PROJECTILE_PLAYER` or `LAYER_PROJECTILE_ENEMY`, carrying the fields below. Motion and update are exactly the order at R-5.8.
 
 ```ts
-type ProjectileBehaviorKind = "straight" | "homing" | "ballistic"; // registry-keyed factories
-
+// sim/combat/projectiles.ts
 interface Projectile {
-  handle: EntityHandle;
-  behaviorKind: ProjectileBehaviorKind;
+  behaviorKind: BehaviorKey;       // R-5.8 registry key
   ownerHandle: EntityHandle;
   ownerFaction: "player" | "enemy";
-  abilityId: AbilityDefId;
+  abilityId: AbilityDefId | null;  // null for a test/unknown emitter
   position: Vec3;
   velocity: Vec3;                  // m/s
   probeRadius: number;             // R-2.7
@@ -422,9 +419,10 @@ interface Projectile {
   ageTicks: number;
   pierceRemaining: number;         // R-5.11
   homingTarget: EntityHandle | null;
-  hitSet: Uint32Array | Set<number>; // packed handles, R-18.1
-  damageTemplate: { baseDamage; element; critEligible; bypassShield; statusApplications };
-  state: "active" | "despawning";
+  ballistic: boolean;              // gravity applies (R-5.8)
+  hitHandles: EntityHandle[];      // packed handles already damaged, ascending, R-18.1
+  damage: ProjectileDamage;        // the damage packet this projectile lands (R-6)
+  state: ProjectileState;
 }
 ```
 
@@ -436,14 +434,14 @@ interface Projectile {
 
 1. **Homing steer** — if `homingTarget` is valid, rotate `velocity` toward the target's capsule-centre by at most the authored turn rate × `dt`. If the target is dead/despawned, clear `homingTarget` and continue straight.
 2. **Integrate** — `position += velocity × dt`. Ballistic projectiles add `GRAVITY_MPSS` to `velocity` each tick (R-5.8); straight and homing projectiles ignore gravity.
-3. **Collide** — resolve against `LAYER_WORLD` and the target-faction layer (§6, Collision). On a unit hit: apply the damage instance (R-6), insert the handle into `hitSet`, `pierceRemaining -= 1`; if `< 0`, despawn; else continue. On a `LAYER_WORLD` hit, despawn.
+3. **Collide** — resolve against `LAYER_WORLD` and the target-faction layer (§6, Collision). On a unit hit: apply the damage instance (R-6), insert the handle into `hitHandles`, `pierceRemaining -= 1`; if `< 0`, despawn; else continue. On a `LAYER_WORLD` hit, despawn.
 4. **Lifetime** — `lifetimeTicks -= 1`; despawn at zero (R-5.9).
 
 Projectiles are updated in ascending entity-index order (R-2.11).
 
 ### Pooling and reset
 
-Projectile records are pooled with capacity governed by the projectile cap (R-11.14). Reset clears `velocity`, `hitSet`, `homingTarget`, `pierceRemaining`, counters, and reinitializes `state = active`. Because handles are generation-checked (R-16.7), a stale `hitSet` entry from a previous life can never match a recycled slot.
+Projectile records are pooled with capacity governed by the projectile cap (R-11.14). Reset clears `velocity`, `hitHandles`, `homingTarget`, `pierceRemaining`, counters, and reinitializes `state = active`. Because handles are generation-checked (R-16.7), a stale `hitHandles` entry from a previous life can never match a recycled slot.
 
 ### Homing steering
 
@@ -472,29 +470,30 @@ A projectile despawns when any of: `lifetimeTicks` reaches zero (R-5.9); it exce
 An area effect is either an instantaneous AoE (resolved within the tick it triggers) or a **persistent zone** (an entity that re-applies on a cadence). Both use the shapes in R-5.13 (`circle` on XZ or `sphere` in 3D).
 
 ```ts
-interface Zone {
-  handle: EntityHandle;            // on LAYER_TRIGGER
-  ownerHandle: EntityHandle;
-  ownerFaction: "player" | "enemy";
-  shape: "circle" | "sphere";
-  radius: number;
-  center: Vec3;
-  tickIntervalTicks: number;       // authored in seconds, converted at load (R-1.1)
+// sim/systems/ability-zones.ts — one record per slot of the AbilityZoneStore pool
+interface ZoneRecord {
+  live: boolean;
+  def: AbilityDef | null;
+  readonly stats: AbilityStats;    // level-scaled damage, radius, crit bonus
+  owner: EntityHandle | null;
+  follow: boolean;                 // the zone follows the player
+  x: number; z: number;            // centre on XZ
+  intervalTicks: number;           // authored in seconds, converted at load (R-1.1)
   nextTickAt: number;              // sim tick
   expiresAtTick: number;
-  damageTemplate: DamageTemplate;
-  onEnterStatus?: StatusApplication[];   // applied once on entry
-  members: Uint32Array;            // current intersecting handles, ascending index
+  hitsRemaining: number;           // waves left for a multi-wave burst; -1 = unbounded
 }
 ```
 
+Zones are records in the per-world `AbilityZoneStore`, not entities: a zone has no handle and no collider.
+
 ### Tick cadence and tick-phase ordering
 
-Zones are processed by the `StatusEffectSystem`/zone pass **after** `DamageSystem` and before `CleanupSystem` within the tick order (§3, Damage pipeline). Each zone whose `nextTickAt ≤ tick` constructs one damage instance **per intersecting unit** and advances `nextTickAt += tickIntervalTicks`. Members are iterated in ascending entity-index order (R-2.11) and instances are ordered by ascending tick index for multi-hit content (R-5.12). Zones apply **no pierce** (R-5.13).
+Zones are ticked by `AbilitySystem` (`tickAbilityZones`, after the tick's casts), so a zone created this tick delivers its first wave this tick. Each zone whose `nextTickAt ≤ tick` enqueues one damage instance **per intersecting unit** on the damage queue, which `DamageSystem` drains later in the same tick (§3, Damage pipeline), and advances `nextTickAt += intervalTicks`. Members are iterated in ascending entity-index order (R-2.11) and instances are ordered by ascending tick index for multi-hit content (R-5.12). Zones apply **no pierce** (R-5.13).
 
 ### Membership test cadence (enter/exit)
 
-Membership is recomputed every tick (cheap, `O(cells over the zone AABB)` via the grid, not `O(entities)`). The previous `members` set is diffed against the new one to emit **enter** and **exit** events; `onEnterStatus` applications fire once per enter, never per tick. This gives zone-granted status effects their own cadence without re-applying every tick.
+Intersection is computed per wave, against the hostiles gathered around the zone centre; a unit is hit when its capsule meets the zone circle. Not built: there is no persistent member set, no enter/exit diff and no `onEnterStatus`; a zone's statuses are applied with its waves.
 
 ### Interaction with per-projectile hit rules
 
@@ -502,7 +501,7 @@ Zones are **not** projectiles, so the per-projectile hit set and the at-most-onc
 
 ### Zone cap
 
-The rulebook does not set a zone-specific cap. The implementation pools zones with a capacity owned by `13-performance.md`, and the live count is transitively bounded by the number of active abilities (`SLOTS_ACTIVE_MAX`, R-5.1) times the maximum zones a single ability definition may spawn (content-validated in `11-content-schemas.md`). Zone pool exhaustion releases nothing and drops the spawn with a counted profiling event, matching the R-18.17 pool-exhaustion policy. The exact capacity is `[DEFAULT — see Deferred]`.
+The rulebook does not set a zone-specific cap. The implementation pools zones with a capacity owned by `13-performance.md`, and the live count is transitively bounded by the number of active abilities (`SLOTS_ACTIVE_MAX`, R-5.1) times the maximum zones a single ability definition may spawn (content-validated in `11-content-schemas.md`). Zone pool exhaustion releases nothing and drops the spawn with a counted profiling event, matching the R-18.17 pool-exhaustion policy. The exact capacity is `13-performance.md` §5.5's (Deferred item 3).
 
 ---
 
@@ -610,7 +609,7 @@ There are no persistent corpses; the `DYING` entity *is* the corpse and is poole
 `CleanupSystem` runs in **every** session state (R-14.3), which is why it can be the single place that performs structural removal:
 
 1. Entities whose `DYING` window elapsed are unlinked and released to their pool; `EntityDespawned` is emitted (R-7.6).
-2. Expired buff modifiers and expired status instances are removed (deferred time-based removal, §4, Stat and modifier model).
+2. Expired buff modifiers are removed (deferred time-based removal, §4, Stat and modifier model). Not built: `CleanupSystem` removes no modifiers; status instances expire in `StatusEffectSystem`.
 3. Projectiles/zones marked `despawning` release.
 
 **Iteration safety rule:** a system never structurally removes an entity from a store it is currently iterating. Death marks the entity `DYING` (a flag), which immediately excludes it from targeting and collision (R-7.6); the *structural* removal happens later, in `CleanupSystem`, against a deferred destroy list. This is what prevents a death mid-iteration from corrupting an in-progress system pass — the death is observable immediately (targeting and collision stop seeing the entity) but the store is not mutated until no pass is walking it.
@@ -701,7 +700,7 @@ Every place combat touches randomness or iteration order, and what makes it dete
 | Status expiry/tick order | status pass | ascending instance creation id (R-8.1) |
 | Pool recycling | all pools | generation-checked handles; deterministic free-list order (R-16.7) |
 
-**Forbidden in combat code** (lint-enforced). **Three sources, per `R-16.3`:** `Math.random`, `Date.now`, `performance.now`. **Two further restrictions, per `R-16.4`:** `Map`/`Set` iteration for any sim-outcome-affecting decision, and any order-dependent fold not fixed above. **[CORRECTED 2026-10-31 — this line previously attributed all five to `R-16.3`, which names three. The two additions are substantively correct but belong to `R-16.4`, whose subject is iteration-order guarantees; `AGENTS.md` §4 states both bans. Re-cited rather than deleted: the restrictions are real, only the attribution was wrong.]**
+**Forbidden in combat code** (lint-enforced). **Three sources, per `R-16.3`:** `Math.random`, `Date.now`, `performance.now`. **Two further restrictions, per `R-16.4`:** `Map`/`Set` iteration for any sim-outcome-affecting decision, and any order-dependent fold not fixed above. `AGENTS.md` §4 states both bans.
 
 ---
 
@@ -709,35 +708,35 @@ Every place combat touches randomness or iteration order, and what makes it dete
 
 | Rule IDs | Implemented in section | Owning module/file (`sim/combat/…`) |
 |---|---|---|
-| R-2.7 | Collision (shapes) | `collision/shapes.ts` |
-| R-2.8 | Collision (layers) | `collision/layers.ts` |
-| R-2.9 | Collision (authority) | `collision/`, `physics-bridge.ts` |
-| R-2.10 | Targeting, Collision (grid) | `spatial-hash.ts` |
-| R-2.11 | Targeting, Collision, Determinism | `spatial-hash.ts`, `iteration.ts` |
+| R-2.7 | Collision (shapes) | `collision.ts` |
+| R-2.8 | Collision (layers) | `collision.ts` |
+| R-2.9 | Collision (authority) | `collision.ts`; player: `sim/player/kinematics` |
+| R-2.10 | Targeting, Collision (grid) | `sim/spatial/spatial-hash.ts` |
+| R-2.11 | Targeting, Collision, Determinism | `sim/spatial/spatial-hash.ts`; ascending index per store |
 | R-3.10, R-3.11, R-3.12 | Stat model (`statusResist`), Status | `stats.ts`, `status.ts` |
-| R-5.1 | Zones (cap derivation), Trigger | `content-refs.ts` |
-| R-5.3, R-5.4, R-5.5 | Pipeline ordering guarantee | `abilities/fire-order.ts` |
+| R-5.1 | Zones (cap derivation), Trigger | `content/abilities` |
+| R-5.3, R-5.4, R-5.5 | Pipeline ordering guarantee | `sim/abilities/firing.ts` |
 | R-5.6 | Targeting (seven strategies) | `targeting.ts` |
 | R-5.7 | Targeting (range + LoS) | `targeting.ts` |
 | R-5.8 | Projectile lifecycle | `projectiles.ts` |
 | R-5.9 | Projectile lifecycle (lifetime) | `projectiles.ts` |
-| R-5.10 | Projectile lifecycle (spread) | `abilities/emission.ts` |
-| R-5.11 | Projectile lifecycle, Collision (dedup) | `projectiles.ts`, `collision/narrow.ts` |
-| R-5.12 | Zones, Pipeline ordering | `zones.ts`, `damage-pipeline.ts` |
-| R-5.13 | Areas and zones | `zones.ts` |
+| R-5.10 | Projectile lifecycle (spread) | `sim/abilities/behaviors/projectile.ts` |
+| R-5.11 | Projectile lifecycle, Collision (dedup) | `projectiles.ts`, `collision.ts` |
+| R-5.12 | Zones, Pipeline ordering | `sim/systems/ability-zones.ts`, `damage-pipeline.ts` |
+| R-5.13 | Areas and zones | `sim/systems/ability-zones.ts` |
 | R-5.14 | Trigger system, Death sequencing | `triggers.ts`, `health.ts` |
-| R-5.16 | Trigger (summons) | `summons.ts` |
-| R-5.17 | Stat model (cooldown state) | `abilities/cooldowns.ts` |
+| R-5.16 | Trigger (summons) | `summon-store.ts`, `sim/abilities/summon.ts` |
+| R-5.17 | Stat model (cooldown state) | `sim/abilities/instance.ts` |
 | R-6.1–R-6.12 | Damage pipeline, DamageInstance | `damage-pipeline.ts`, `damage-instance.ts` |
-| R-7.1–R-7.10 | Health, shields, death | `health.ts`, `death.ts` |
+| R-7.1–R-7.10 | Health, shields, death | `health.ts`, `sim/systems/health-system.ts` |
 | R-8.1–R-8.11 | Status effects | `status.ts` |
 | R-10.7, R-10.11 | Stat model (recompute) | `stats.ts` |
-| R-11.10, R-11.11 | Collision, Trigger (stagger) | `collision/`, `effects/stagger.ts` |
+| R-11.10, R-11.11 | Collision, Trigger (stagger) | `collision.ts`, `sim/ai/enemy-damage-reaction.ts` |
 | R-12.5, R-12.10 | Invulnerability, Status (boss) | `health.ts`, `status.ts` |
-| R-14.3 | Pipeline ordering guarantee, Cleanup | `system-order.ts` |
+| R-14.3 | Pipeline ordering guarantee, Cleanup | `sim/systems/registry.ts` |
 | R-15.9, R-18.15 | Stat model (meta pool) | `stats.ts` |
 | R-16.1–R-16.8 | Determinism checklist | all |
-| R-18.1, R-18.13, R-18.17 | Collision dedup, Zones, pooling | `projectiles.ts`, `zones.ts`, `pools.ts` |
+| R-18.1, R-18.13, R-18.17 | Collision dedup, Zones, pooling | `projectiles.ts`, `sim/systems/ability-zones.ts`, `sim/ecs/pools/` |
 
 ---
 
@@ -813,7 +812,7 @@ R-7.5 windows.
 
 1. **Tier at death time.** The `EntityDied` payload carries no `tier` (the event is owned by `02-simulation.md` §8.2); run statistics that need the tier (`05-progression-meta.md` `killsByTier`) read it from the entity's definition at death-handling time rather than from a field on the event.
 2. **Damage-instance pool capacity.** Mechanism is fixed (pooled, never dropped); the capacity is a perf tunable. Minimal default: owned by `13-performance.md`, sized so overflow never occurs in the stress scene.
-3. **Zone pool capacity.** Not specified by the rulebook; transitively bounded by active abilities × zones-per-ability. Minimal default: owned by `13-performance.md`.
+3. **Zone pool capacity.** Not specified by the rulebook; transitively bounded by active abilities × zones-per-ability. `[RESOLVED]` `13-performance.md` §5.5 sets it to the production zone store's capacity (`DECISIONS.md` D-480).
 4. **Per-effect player status resistance.** R-3.11 makes `statusResist` affect only knockback and stun; whether the player gains resistance to Freeze, Shock, Burn, Poison, Vulnerability, or Slow is a `03-combat.md` decision per the rulebook's deferred list. Minimal default: no per-effect player resistance (the rulebook's stated MVP choice), revisit if player-survivability tuning needs it.
 5. **LoS raycast source.** R-5.7 specifies an origin→capsule-centre ray against `LAYER_WORLD` but not whether it is a Rapier raycast or a custom AABB ray test. Minimal default: reuse the static-geometry coarse grid from §6, Collision ("Broad phase") for a custom ray, so LoS does not depend on Rapier.
 6. **Summon entity ownership.** R-5.16 gives summons `LAYER_ENEMY` faction = player-owned with their own ability; whether summon abilities run through the same `AbilitySystem` pass or a separate pass is an ordering detail. Minimal default: same pass, ascending index, so no new system is introduced.

@@ -9,17 +9,20 @@ unlocks creatures and permanent upgrades. The original intent and scope ceiling 
 
 ## Current state
 
-**First playable (P1).** The production build opens a full-window three.js scene: move with
-WASD and the mouse, fight an auto-attacking horde, pick a level-up card, die, read the results
-screen and Retry. Jump, dash, menus, audio and meta progression are not built. The deterministic simulation also runs headlessly and is well tested. Details, open
-questions and the next milestones: **[`docs/STATUS.md`](docs/STATUS.md)**.
+**Playable in the production build.** P1 is complete-sim and browser-gated; P1.5, P2 and P3 are
+partial (`docs/design/15-roadmap.md` §3). The build opens on the Start screen, then the Camp hub
+(lab, collection, statistics, settings); a run is a full-window three.js scene: move with WASD
+and the mouse, jump and dash, fight an auto-attacking horde, pick level-up cards, read the results
+screen. Essence buys meta upgrades and unlocks between runs. Audio is not built. The
+deterministic simulation also runs headlessly and is well tested. Details, open questions and the
+next milestones: **[`docs/STATUS.md`](docs/STATUS.md)**.
 
 ## Stack
 
 TypeScript (strict) on Vite, Vitest for headless tests, Playwright for browser tests, `idb` for
 IndexedDB saves. **three.js** (rendering, used directly), **React** (HUD and overlays) and
-**Zustand** (UI view-model store) are in the tree. Rapier and Tailwind are deferred to the
-milestone that needs them. Source of truth:
+**Zustand** (UI view-model store) are in the tree. Rapier is not adopted (`DECISIONS.md`
+D-90); Tailwind is deferred to the milestone that needs it. Source of truth:
 [`DESIGN-CHARTER.md`](docs/design/DESIGN-CHARTER.md) §2.5.
 
 ## Commands
@@ -36,6 +39,9 @@ Package manager: pnpm 10.33.0 (if `pnpm` is not on PATH, use `npx -y pnpm@10.33.
 | One test file | `pnpm exec vitest run <path>` (not `pnpm run test -- <path>`, which runs the whole suite) |
 | Determinism gate | `pnpm run test:determinism` (replays `tests/fixtures/replays/golden.bin` and the long `rich.bin` run twice each, compares the `R-16.5` hash, plus mutated-tick controls) |
 | Feel-harness exit test | `pnpm run test:feel` (needs headless Chromium) |
+| Feel lab, headless capture | `pnpm feel --lab <lab>` (`tools/feel-lab.mjs`: drives the lab in headless Chromium, prints its numbers, writes the artifact, exits) |
+| Feel lab, interactive | `pnpm feel:serve --lab <lab>` (dev server opened at `?feel=1&lab=<lab>`; default lab `damage`) |
+| Rule-coverage report | `pnpm run rule-coverage` (every `01-core-rules.md` rule ID named by a test or listed as known-uncovered) |
 | Perf smoke (headless) | `pnpm run test:perf:smoke` (the `13` §10 stress scene: the 10 s smoke and the ten wave pool cycles; sim timing harness: `node tools/perf-sim.mjs`) |
 | Browser tests | `pnpm run test:browser` (Playwright; starts `pnpm run dev` itself); one milestone: `pnpm exec playwright test --grep "@M8"` |
 | P1 and P1.5 gates | `pnpm exec playwright test --project=production` (builds and serves `dist/` itself; `@P1` and `@P15` write `artifacts/browser/`) |
@@ -112,10 +118,13 @@ src/
   core/      L0 contracts, math, RNG, IDs, events, time, input types
   content/   L1 data records and registries (abilities, enemies, bosses, maps, upgrades, …)
   sim/       L2 deterministic simulation (ecs, systems, combat, spawn, ai, boss, stage, session, …)
-  services/  L3 clock, input and save (IndexedDB)
-  render/    L4 three.js run renderer and canvas shell (scene/), feel harness (harness/)
-  ui/        L5 HUD, level-up overlay, results screen, dev debug overlay
-  app/       L6 entry (main.tsx), the run driver (run/) and dev-only labs (dev/)
+  services/  L3 clock, input, save (IndexedDB) and settings
+  render/    L4 three.js run renderer and canvas shell (scene/), models, materials, world, shake,
+             feel harness (harness/)
+  ui/        L5 Start screen, Camp hub, HUD, overlays, settings, shell, UI kit (root/), store,
+             dev debug overlay
+  app/       L6 entry (main.tsx), the app shell (shell/), the hub port (hub/), the run driver
+             (run/) and dev-only labs (dev/)
 tests/       architecture, unit, headless, determinism, save, browser, fixtures, harness
 tools/       feel-lab.mjs (the `pnpm feel` launcher), sortdec.py (DECISIONS.md conflict sorter)
 docs/        STATUS.md, design/, the init brief
@@ -136,6 +145,8 @@ Imports go strictly downward (`core` → … → `app`), enforced by `pnpm run l
 | `docs/design/02`…`14`, `16`, `19` | Subsystem designs (index in the charter §1) |
 | [`docs/design/15-roadmap.md`](docs/design/15-roadmap.md) | Milestones, status, gates and commands |
 | [`docs/design/ui-v2/spec-v2.md`](docs/design/ui-v2/spec-v2.md) | UI/UX v2: the interface's visual and layout layer (tokens, components C1–C17, screens, motion); the HTML reference is beside it |
+| [`docs/design/localization-zh-hant.md`](docs/design/localization-zh-hant.md) | zh-Hant-TW glossary and the no-Simplified-Chinese guarantee |
+| [`docs/design/RESEARCH-browser-platform-facts.md`](docs/design/RESEARCH-browser-platform-facts.md) | Researched browser and platform facts, with sources |
 | [`docs/design/17-backend-and-services.md`](docs/design/17-backend-and-services.md) | Post-MVP backend design; not built |
 | [`docs/design/DECISIONS.md`](docs/design/DECISIONS.md) | Decisions and their reasons |
 

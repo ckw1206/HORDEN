@@ -1,8 +1,8 @@
 # 09 — Presentation (rendering, VFX, audio, art direction, asset pipeline)
 
-**Status:** authoritative for the presentation design. **Build status:** the three.js run renderer (`src/render/scene/`: instanced actors from the snapshot, the camera rig, a ground), the input service (`src/services/input/`), the in-run React UI (HUD, level-up overlay, results screen over a Zustand store, `src/ui/`) and the run composition (`src/app/run/`) exist, as do the lab renderer (`src/render/harness/`) and the debug overlay; everything else below (per-archetype actors, effects, telegraphs, audio, asset pipeline, `services/audio|assets|settings`) is **planned** (`docs/STATUS.md`). **Adopted stack** (`DECISIONS.md` D-14): three.js rendering, React for menus/HUD with a Zustand view-model store; whether three.js is used through `@react-three/fiber`/`drei` is undecided; Rapier and Tailwind are deferred.
-**Owner layer(s):** L4 `render` (owner) and the L3 `services` modules it consumes (`services/audio`, `services/input`, `services/assets`, `services/settings`). Consumes L0 `core` contracts and the L2 `sim` read-only projections (`RenderSnapshot`, `UiProjection`, `EventSource`). Owns no simulation state. The UI projection is pushed into `ui/store` by **`ui/sim-bridge` (L5)**, never by a `services`-layer module (`10` §3.2 LAY-1, IR-5a); this doc names it only because §2 reads the same snapshot cadence.
-**Depends on:** `DESIGN-CHARTER.md` §2.1 (metres, Y-up, `1/60 s`, seconds/metres authoring), §2.3 (the layer model — `render` sits *above* `sim`), §2.5 (pinned stack), §3 (house style); `01-core-rules.md` (all numbers; this doc cites `R-*` and restates none); `docs/horden_spec_and_development_plan_init.md` §13 (visual and audio direction), §16.1–§16.2 (entity rendering, pooling), §20 (MVP ceiling); `02-simulation.md` §9.1 (snapshot + interpolation model), §8.2 (the **frozen** event catalogue — names used verbatim), §7.1 (RNG streams; `STREAM_COSMETIC` excluded from the state hash), §7.4 (what is not hashed); `13-performance.md` §7 (the rendering-cost numbers this doc **adopts**), §3 (the consolidated caps table), §9 (degradation tiers); `03-combat.md` §6 (Collision — collision layers, shapes per entity class); `07-world-stages.md` §2 (the region data model and its presentation-only fields), §3 (authoring layout, asset paths); `10-modules.md` (the module map this doc places its modules in).
+**Status:** authoritative for the presentation design. **Build status:** built: the three.js run renderer (`src/render/scene/`: instanced actors from the snapshot, the camera rig, sky, ground and props), the procedural per-lane models (`src/render/models/`), the material library (`src/render/materials/`), the static world with hazard, portal and telegraph decals (`src/render/world/`), the shake controller (`src/render/shake/`, not wired to events), the hit flash (`src/app/run/hit-flash-sink.ts`), the input and settings services (`src/services/input/`, `src/services/settings/`), the in-run React UI (`src/ui/`), the run composition (`src/app/run/`), the lab renderer (`src/render/harness/`) and the debug overlay. **Not built:** effects and particles (§6), damage numbers (§7.2), audio (§9, out of scope under `DECISIONS.md` D-32), the asset pipeline and loader (§11.1–§11.9), `services/audio`, `services/assets`, shadows and post-processing, and lock-on (`docs/STATUS.md`). **Adopted stack** (`DECISIONS.md` D-14, D-18): three.js used directly (no `@react-three/*`), React for menus/HUD with a Zustand view-model store; Rapier is not adopted (D-90).
+**Owner layer(s):** L4 `render` (owner) and the L3 `services` modules it consumes (`services/input`, `services/settings`; `services/audio` and `services/assets` are not built). Consumes L0 `core` contracts and the L2 `sim` read-only projections (`RenderSnapshot`, `UiProjection`, `EventSource`). Owns no simulation state. The UI projection is pushed into `ui/store` by **`ui/sim-bridge` (L5)**, never by a `services`-layer module (`10` §3.2 LAY-1, IR-5a); this doc names it only because §2 reads the same snapshot cadence.
+**Depends on:** `DESIGN-CHARTER.md` §2.1 (metres, Y-up, `1/60 s`, seconds/metres authoring), §2.3 (the layer model — `render` sits *above* `sim`), §2.5 (pinned stack), §3 (house style); `01-core-rules.md` (all numbers; this doc cites `R-*` and restates none); `docs/horden_spec_and_development_plan_init.md` §13 (visual and audio direction), §16.1–§16.2 (entity rendering, pooling), §20 (MVP ceiling); `02-simulation.md` §9.1 (snapshot + interpolation model), §8.2 (the **frozen** event catalogue — names used verbatim), §7.1 (RNG streams; `STREAM_COSMETIC` excluded from the state hash), §7.4 (what is not hashed); `13-performance.md` §7 (the rendering-cost numbers this doc **adopts**), §3 (the consolidated caps table), §9 (degradation tiers); `03-combat.md` §6 (Collision — collision layers, shapes per entity class); `07-world-stages.md` §2 (the region data model and its presentation-only fields), §3 (authoring, the region record); `10-modules.md` (the module map this doc places its modules in).
 
 **Rule IDs owned:** **none new.** This document introduces no rulebook number. It cites `R-2.6`, `R-2.7`, `R-2.12`, `R-4.1`–`R-4.7`, `R-5.8`, `R-5.10`, `R-7.6`, `R-9.2`, `R-9.3`, `R-9.8`, `R-10.12`, `R-11.10`, `R-11.18`, `R-12.5`, `R-12.6`, `R-12.7`, `R-12.9`, `R-13.4`, `R-14.6`, `R-14.7`, `R-14.11`, `R-16.1`, `R-18.16`. It **adopts** every numeric budget in `13-performance.md` §3/§7/§9 rather than restating a competing one, and its own presentation tunables (new values only where `13` is silent) are named `PRES_*` and marked **new (this document)**.
 
@@ -10,7 +10,7 @@
 
 ## 1. Purpose and the read-only rule
 
-This is the authoritative document for **how the game is drawn, heard and felt**: the three.js scene composition (whether via R3F is undecided, `DECISIONS.md` D-14), the per-entity-class rendering strategy, the instance-data bridge, the camera rig, VFX, damage numbers, telegraphs, audio, art direction, and the asset pipeline.
+This is the authoritative document for **how the game is drawn, heard and felt**: the three.js scene composition (three.js used directly, `DECISIONS.md` D-18), the per-entity-class rendering strategy, the instance-data bridge, the camera rig, VFX, damage numbers, telegraphs, audio, art direction, and the asset pipeline.
 
 **The governing rule (restated from charter §2.3, and binding here):** rendering is a **pure consumer of interpolated snapshots**. It reads the sim's `RenderSnapshot` (`02` §9.1) and subscribes to the sim's typed events (`02` §8.2); it holds **no gameplay truth** and **never writes sim state**. `render` sits at L4, *above* `sim` at L2, so the read direction is legal and the write direction is impossible (charter §2.3, IR-4 in `10-modules.md`: `render` may import `sim` only through `sim/index`'s read-only surface — `RenderSnapshot`/`UiProjection` readers and `EventSource`).
 
@@ -26,7 +26,7 @@ Consequences that shape every decision below:
 
 | In scope | Out of scope (owner) |
 |---|---|
-| three.js scene composition (R3F undecided, D-14), render-driver loop, instancing strategy | HUD widgets, menus, overlays, settings screens (`08-ui-ux.md`) |
+| three.js scene composition (three.js direct, D-18), render-driver loop, instancing strategy | HUD widgets, menus, overlays, settings screens (`08-ui-ux.md`) |
 | Camera rig (follow, clamp, push-in, lock-on, boss framing, shake) | Camera-*affecting* gameplay values and aim derivation semantics (`01` R-4, R-14.7; `02` §3.5) |
 | VFX, particle pools, damage numbers, hit feedback, telegraph visuals | The **timing** of hit feedback and telegraph windows (sim ticks, `01` R-12.6; `02` §5) |
 | Audio bus graph, cue registry, music state machine, unlock policy | What a cue *represents* in gameplay (the emitting event, `02` §8.2) |
@@ -39,41 +39,44 @@ Consequences that shape every decision below:
 
 ### 2.1 One canvas, one loop, one skeleton
 
-There is **exactly one WebGL canvas and exactly one frame loop.** The canvas is mounted once by the run route (`src/app/routes/` _(planned)_, L6) and unmounted when leaving a run. The frame loop is the L3 `SimLoop` (`services/clock/sim-loop.ts`, `02` §3.1); the render layer does **not** keep a second loop. R3F's internal loop is therefore disabled with `<Canvas frameloop="never">` and the scene is drawn by an explicit `gl.render(scene, camera)` call from the render driver at the end of each frame, after the sim has stepped and the snapshot has been published.
+There is **exactly one WebGL canvas and exactly one frame loop.** The canvas host is mounted by the app shell (`src/app/shell/app-shell.tsx`, L6), which hands `createRunRenderer` (`render/scene/create-run-renderer.ts`) to the run; the canvas is torn down when leaving a run. The frame loop is the L3 `SimLoop` (`services/clock/sim-loop.ts`, `02` §3.1); the render layer does **not** keep a second loop. There is no R3F (D-18): the scene is drawn by an explicit render call from the render driver (`src/app/run/run-driver.ts`) at the end of each frame, after the sim has stepped and the snapshot has been published.
 
-*Why:* two loops (the renderer's own rAF, as R3F's would be, and the sim's accumulator) would race, double-render, and make `alpha` ambiguous. One loop makes the frame a single, ordered, testable unit: step ticks → publish snapshot (`02` §9.1) → publish UI projection (`02` §9.2) → drain events → drive render → `gl.render()`.
+*Why:* two loops (a renderer's own rAF and the sim's accumulator) would race, double-render, and make `alpha` ambiguous. One loop makes the frame a single, ordered, testable unit: step ticks → publish snapshot (`02` §9.1) → publish UI projection (`02` §9.2) → drain events → drive render → `gl.render()`.
 
-### 2.2 What React builds (once) versus what the driver mutates (every frame)
+### 2.2 What is built once versus what the driver mutates (every frame)
+
+React only mounts the canvas host; `createRunRenderer` builds the scene once, imperatively.
 
 | Element | Owner | Lifecycle |
 |---|---|---|
-| Canvas mount, renderer providers (R3F `<Canvas>` if R3F is adopted, D-14), error boundary | React (L6 route → L4 `render/scene`) | Mount/unmount per run |
-| Lights, fog, tone mapping from `LightingDef` (`07` §2.4) | React (`render/scene`) | Rebuilt on region transition |
-| Ground, boundary walls, obstacle meshes, decoration `InstancedMesh`es | React builds the *skeleton* — the set of mesh-kind singletons — from the loaded region GLB | Rebuilt on region transition |
-| One `InstancedMesh` **handle** per mesh-kind (enemy/player/projectile/orb/particle/damage-number) | React creates the object + allocates its instance buffers **once** (`render/actors`, `render/effects`) | Created at run start; capacity from `13` §5.5 |
-| Camera rig hierarchy (`CameraRig` → `PitchNode` → `Camera`) | React (`render/scene/camera-rig.ts`) | Mounted once per run |
-| Instance matrices, per-instance colour/tint, particle attributes, sprite positions, decal transforms, shake offsets | **Imperative render driver** (a plain function bound in `src/app/run/` _(planned)_), mutating refs directly | Every frame, zero React re-renders |
+| Canvas host, error boundary | React (`app/shell/app-shell.tsx`, L6) | Mount/unmount per run |
+| Renderer, scene, sky, lights (`LIGHT_CONFIG`, `render/scene/scene-config.ts`) | `createRunRenderer` (`render/scene`) | Built once per run |
+| Floor, boundary walls, platform and obstacle boxes, hazard patches, portal | `render/world` (`create-world.ts`), from `buildColliderSet` and the region's `hazards` | Rebuilt when the snapshot's `regionIndex` changes |
+| Props | `render/scene/props.ts`, placed by a position hash from `PROP_CONFIG` | Built once per run |
+| One body `InstancedMesh` (plus outline hull) per mesh-kind | `createRunRenderer`, geometry from `render/models` | Created at run start; capacity from `13` §5.5 |
+| Camera rig | `render/scene/camera-rig.ts` | Created once per run |
+| Instance matrices, per-instance colour/tint, decal transforms, shake offsets | **Imperative render driver** (`src/app/run/run-driver.ts`), mutating preallocated buffers | Every frame, zero React re-renders |
 | Any React state change during a run | **Forbidden** (AGENTS §4, `02` §1.2) | — |
 
-**The handoff, explicitly:** React builds the skeleton **once** at run start — the canvas, the region meshes, and one `InstancedMesh` per mesh-kind sized to the `13` §5.5 pool capacities. Then `startRun` (`src/app/run/` _(planned)_, L6) binds the per-frame driver, which is a plain function that reads the current `RenderSnapshot` and the drained event buffer and **mutates pooled objects directly** — writing instance matrices, colours, particle state and decals into preallocated buffers. React does not re-render again for the remainder of the run.
+**The handoff, explicitly:** `createRunRenderer` builds the scene **once** at run start — the canvas, the world, and one `InstancedMesh` per mesh-kind sized to the `13` §5.5 pool capacities. Then the run driver (`src/app/run/run-driver.ts`, L6) calls the renderer each frame with the current `RenderSnapshot` and the drained event buffer, and the renderer **mutates pooled objects directly** — writing instance matrices, colours and decals into preallocated buffers. React does not re-render for the remainder of the run.
 
 ### 2.3 The explicit rule from the init brief: never one React component per enemy
 
-**There is never one React component per enemy, projectile, orb, particle, or damage number** (init brief §16.1; `13` §7.4: "No React component per enemy"). Entities are not React nodes. The render layer reads the **packed** snapshot block (`02` §9.1: `entities: Float32Array` of `[handle, x, y, z, rotY, meshKind, tint]` rows) and writes instance matrices directly. At `MAX_ENEMIES_ALIVE = 250` (R-11.14) plus up to `MAX_PROJECTILES_ALIVE = 900` (R-11.14), a component per entity would be thousands of mounted nodes and would blow both the frame budget and React's reconciler; the packed-snapshot path is what makes the `13` §7.1 draw-call budget reachable at all.
+**There is never one React component per enemy, projectile, orb, particle, or damage number** (init brief §16.1; `13` §7.4: "No React component per enemy"). Entities are not React nodes. The render layer reads the **packed** snapshot block (`02` §9.1: `entities: Float32Array` of `[handle, x, y, z, rotY, meshKind, tint]` rows) and writes instance matrices directly. At `MAX_ENEMIES_ALIVE` (R-11.14) plus up to `MAX_PROJECTILES_ALIVE` (R-11.14), a component per entity would be thousands of mounted nodes and would blow both the frame budget and React's reconciler; the packed-snapshot path is what makes the `13` §7.1 draw-call budget reachable at all.
 
-### 2.4 The three scene-graph roots
+### 2.4 The scene-graph roots
 
-The run scene has exactly three top-level children under the scene root (an R3F root if R3F is adopted, D-14), which keeps the draw structure legible and the tiers easy to apply:
+The design has three top-level children under the scene root, which keeps the draw structure legible and the tiers easy to apply. Two are built (`create-run-renderer.ts`); `EffectsRoot` is not.
 
-1. **`WorldRoot`** — region meshes (ground, walls, obstacle visuals, decoration `InstancedMesh`es, hazards, ground decals), lights and fog. Rebuilt at region transition from the presentation-only fields of `RegionDef` (`07` §2.2: `decoration[]`, `lighting`, `hazardVfxIds`). Draws against `07` §5.6's decoration counts (~120/150/70 instanced props) inside `13` §7.1's draw budget.
-2. **`ActorsRoot`** — the `InstancedMesh` set for dynamic entities (player, enemies, elites, bosses, projectiles, orbs, summons). One `InstancedMesh` per mesh-kind (§3), all driven by the instance data bridge (§4).
-3. **`EffectsRoot`** — VFX particle systems, telegraph decals, damage-number sprites, and the post-processing pass. All fill-rate-limited and tiered (§6, §7, §8).
+1. **`WorldRoot`** — sky, lights, the region's world (`render/world`: floor, walls, platform and obstacle boxes, hazard patches, portal, telegraph decals) and the props. The world is drawn from the region's collider set (`buildColliderSet`) and its hazard AABBs and is rebuilt when the snapshot's `regionIndex` changes; lighting comes from `LIGHT_CONFIG`; props are scattered by a position hash (`PROP_CONFIG`). Draws inside `13` §7.1's draw budget.
+2. **`ActorsRoot`** — the `InstancedMesh` set for dynamic entities (player, enemies, elites, bosses, projectiles, orbs, heal globes). One `InstancedMesh` per mesh-kind (§3), all driven by the instance data bridge (§4).
+3. **`EffectsRoot`** (not built) — VFX particle systems, damage-number sprites, and the post-processing pass (§6, §7).
 
-The camera rig (`render/scene/camera-rig.ts`) and the shake controller (`render/shake`) sit outside `WorldRoot` (they transform the camera, not the world), and the audio graph (`services/audio`) is entirely outside the scene graph.
+The camera rig (`render/scene/camera-rig.ts`) and the shake controller (`render/shake`) sit outside `WorldRoot` (they transform the camera, not the world).
 
 ### 2.5 Render modules (placement)
 
-Per `10-modules.md` §3.1, this layer's code lives in `src/render/` — `scene/`, `camera/`, `actors/`, `effects/`, `telegraphs/`, `shake/`, `audio/`, `snapshot/` — with two presentation registries: **R14 actor renderers** (`src/render/actors/table.ts` _(planned)_, keyed by `EnemyDefId`/visual key) and **R15 audio cues** (`src/services/audio/cues.ts` _(planned)_, keyed by cue key / `EventKind`). Both registries are **presentation-only and inert with respect to the simulation** (`10` §8): adding to them can change what a player *sees or hears*, never what the sim *computes*. The audio *graph* lives in L3 `services/audio` (`AudioBus`, `playCue`); the render layer *binds* events to cues (`render/audio`, `bindAudio`).
+Per `10-modules.md` §3.1, this layer's code lives in `src/render/` — `scene/` (renderer, camera rig, snapshot bridge, props, visuals), `models/` (procedural recipes, `16` §12), `materials/`, `world/` (static world and decals), `shake/`, `harness/` (the lab renderer). The presentation registries are **R14 mesh-kind visuals** (`src/render/scene/visuals.ts`) and **R20 model recipes** (`src/render/models/registry.ts`); **R15 audio cues** is not built (no audio, D-32). The registries are **presentation-only and inert with respect to the simulation** (`10` §8): adding to them can change what a player *sees*, never what the sim *computes*.
 
 ---
 
@@ -82,6 +85,8 @@ Per `10-modules.md` §3.1, this layer's code lives in `src/render/` — `scene/`
 The entity classes below are exactly the ones `03-combat.md` §6 (Collision) classifies: the render representation must **match `03`'s shape per class** (a capsule-bodied enemy renders as a capsule-proportioned mesh; a sphere projectile renders as a small mesh inside its `PROJECTILE_PROBE_RADIUS_M` probe, R-2.7). "Representation" is driven by `13` §7.4: **any mesh-kind with more than `PERF_INSTANCE_THRESHOLD = 24` concurrent instances in the frustum must be a single `InstancedMesh`**; below 24, individual meshes are permitted.
 
 ### 3.1 The strategy table
+
+The table is the **target representation once a GLB lands**; what is drawn today is the paragraph after it.
 
 | Entity class | Representation | Material strategy | Per-frame data transferred | LOD policy (`13` §7.5) | Culling |
 |---|---|---|---|---|---|
@@ -98,11 +103,11 @@ The entity classes below are exactly the ones `03-combat.md` §6 (Collision) cla
 | **Heal globes** (elite drop, R-9.3) | `InstancedMesh`, own mesh-kind (visually distinct from XP orbs) | unlit emissive, different hue | matrix rows | 1 level | as orbs |
 | **Damage numbers** | Pooled **sprites** (one `InstancedMesh` of billboard quads with a glyph atlas) | unlit, depth-tested-off, additive | sprite transform + glyph index + crit flag (§7) | none | screen-space frustum + `PERF_DAMAGE_NUMBERS_LIVE_MAX` cap |
 | **Zones / hazards** (persistent AoE, `lava`/`spikes`, R-2.6; `slamZone`, R-12.8) | Individual meshes (count ≤ `POOL_ZONE_CAPACITY` = 32, `13` §3 row 6) + ground decals | unlit decal (alpha-blended) + optional animated emissive | transform + a phase clock from the telegraphed windup | none (few, screen-covering) | never culled when active (readability) |
-| **Decorations** (`RegionDef.decoration[]`, `07` §2.2) | `InstancedMesh` per prop mesh-kind; merged where a kind has one instance per region | 1 material per prop kind; region palette | static matrices (built once) | 2 levels for props > 500 tris; others none | frustum + distance; **culled hardest first** under degradation (§12.6) |
-| **Portals** (`R-13.4`, one per wave region) | Individual mesh + a glow shader-free billboard | unlit emissive + `portalFxId` VFX (`07` §2.2) | transform + charge fraction from `PortalChargeChanged` | none (single) | never culled when charged |
+| **Decorations** (prop recipes, `16` §4.8) | `InstancedMesh` per prop mesh-kind; merged where a kind has one instance per region | 1 material per prop kind; region palette | static matrices (built once) | 2 levels for props > 500 tris; others none | frustum + distance; **culled hardest first** under degradation (§12.6) |
+| **Portals** (`R-13.4`, one per wave region) | Individual mesh + a glow shader-free billboard | unlit emissive | snapshot `portal` (position, `chargeTicks / chargeTicksMax`) while `portalLive` | none (single) | never culled when charged |
 | **Projectile trails / afterimages** | Screen-space afterimage / additive trail ribbon mesh-kind, pooled | unlit additive | per-trail vertex ring | none | frustum |
 
-**Representation until a GLB lands (P1.5).** Every row above names the target representation for an imported GLB. Until a rig-bearing GLB replaces a recipe (§11.4), each class is drawn from its procedural model (§11.11): one rigid merged geometry per mesh-kind, one `InstancedMesh` for the body and one for its outline, animated by the instance matrix (§10.10). That includes the player and the bosses, whose count is below the §3.2 threshold: the threshold says when instancing is required, not when it is forbidden. The `SkinnedMesh` and vertex-bake paths of §3.3 apply only once a GLB with a skeleton is imported.
+**Representation until a GLB lands.** Every row above names the target representation for an imported GLB. Until a rig-bearing GLB replaces a recipe (§11.4), each class is drawn from its procedural model (§11.11): one rigid merged geometry per mesh-kind with a toon material (§10.9, `render/scene/toon.ts`), one `InstancedMesh` for the body and one for its outline, animated by the instance matrix (§10.10). The lanes are `MESH_KIND` (`core/contracts/mesh-kind.ts`). Not built: the explosive and elite overlay mesh-kinds, a summon lane, damage-number sprites, projectile trails and glow sprites, and PBR materials. The portal is drawn by `render/world` from the snapshot's `portal`/`portalLive`. Props are scattered by `render/scene/props.ts`. That includes the player and the bosses, whose count is below the §3.2 threshold: the threshold says when instancing is required, not when it is forbidden. The `SkinnedMesh` and vertex-bake paths of §3.3 apply only once a GLB with a skeleton is imported.
 
 ### 3.2 Justifying the instancing choices
 
@@ -138,8 +143,8 @@ Per `02` §9.1, the sim publishes a **double-buffered** `RenderSnapshot` once pe
 
 ```ts
 // OWNED BY 02 §9.1 — this is a consumer's view of the boundary, NOT a declaration.
-// Do not add fields here. If this layer needs one, request it from 02 (§14 Deferred item 5).
-// Authoritative: `02-simulation.md` §9.1 / `sim/snapshot/render-snapshot.ts` (L2).
+// Do not add fields here. If this layer needs one, request it from 02 (Deferred item 5).
+// Authoritative: `02-simulation.md` §9.1; type `RenderSnapshot` in `core/contracts` (L0), published by `sim/snapshot/publish-render-snapshot.ts` (L2).
 // Fields this layer consumes:
 //   tick, alpha (R-2.12), entities (packed rows), player, lockOnHandle (R-4.4), bosses
 ```
@@ -174,7 +179,7 @@ The camera-frustum cull and the distance cull (`PERF_RENDER_DISTANCE_M`, `13` §
 
 **Binding (AGENTS §4: code reached from the fixed-step update or the render loop does not allocate):** the instance data bridge **allocates nothing per frame.**
 
-- Instance matrices, colour attributes, interpolation scratch, the `prev`/`curr` block references, the per-kind counters and the LOD-selection scratch are all **preallocated once** at run start, sized to the `13` §5.5 pool capacities (enemy 320, projectile 900, particle 8192, damage number 128, orb 768) — render-side pool memory target **≤ 32 MB** (`13` §7.7).
+- Instance matrices, colour attributes, interpolation scratch, the `prev`/`curr` block references, the per-kind counters and the LOD-selection scratch are all **preallocated once** at run start, sized to the `13` §5.5 pool capacities — render-side pool memory target **≤ 32 MB** (`13` §7.7).
 - No `new`, no object/array literals, no `Matrix4`/`Vector3` temporaries, no `.map/.filter/.slice`, no closure per frame (per-entity work is an indexed loop, not a callback). Reusable `Matrix4`/`Quaternion`/`Vector3` scratch values are created once and reused.
 - The only per-frame writes into three.js objects on the batching update path (§4.3) are the interpolated matrices and tints composed into the preallocated instance attribute arrays (step 2), the `needsUpdate` flags and the live-prefix upload ranges pushed into each instance attribute's `updateRanges` (step 3) — from a record preallocated once, since `three` clears the array after each upload — and the `count` and `visible` set on every drawn `InstancedMesh` (body, outline hull and LOD level); the buffers themselves are never reallocated. A capacity change is a design change (§12.7), never a runtime `resize`.
 - The `13` §6.3 allocation-guard tests and the `13` §11.1 profiler counter (`pool.grow`) cover the render loop's allocation surface as well as the sim's; a non-zero render-side allocation counter fails the gate. There is no second hot-path allocation counter: the render loop's allocation surface is not covered by a counter, and `13` §6.3's per-surface guard tests are sim-side only. **A render-side allocation instrument is open work, not a covered surface.**
@@ -197,7 +202,7 @@ WorldRoot-independent:
   ShakeController  (adds a post-transform positional + yaw offset to Camera, R-4.5; §5.6)
 ```
 
-The rig is built once by React (§2.2) and then updated imperatively by the render driver each frame. The rig owns exactly three things: the pivot position, the yaw, and the pitch — plus, transiently, the pushed-in distance and the shake offset.
+The rig is built once by `createRunRenderer` (§2.2) and then updated imperatively by the render driver each frame. The rig owns exactly three things: the pivot position, the yaw, and the pitch — plus, transiently, the pushed-in distance and the shake offset.
 
 ### 5.2 Follow spring and its parameters
 
@@ -217,12 +222,12 @@ The pivot tracks `playerPos + (0, CAM_HEIGHT_M, 0)` with **exponential smoothing
 
 R-4.3 fixes the mechanism: each frame, a sphere-cast from the pivot toward the desired camera position at radius `CAM_PROBE_RADIUS_M`; if blocked, the camera is placed at the first-hit distance minus `CAM_COLLISION_PAD_M`, floored at `CAM_MIN_DISTANCE_M`. Push-in is **instant**; push-out returns to `CAM_DISTANCE_M` smoothed over `CAM_PUSHOUT_SMOOTH_S`.
 
-**What it queries (and how it stays in budget):** the sphere-cast is against the **region's static geometry only** — the same AABB set the sim builds from the JSON layout (`07` §3.2). Render does not own a physics world; it reads the static AABB list once at region load and runs a **custom ray-vs-AABB sweep** over it in the render driver (`sweepDistance` in `render/scene/camera-rig.ts`), sized by the obstacle budget of `07` §5.6 (8–18 blocking obstacles + 4–10 step AABBs + walls — a few dozen AABBs). A linear sweep over ~40 AABBs once per frame is well inside `PERF_RENDER_SUBMIT_BUDGET_MS` (`13` §2.1) and needs no spatial structure. It must **not** query the sim's dynamic grid (`03` §6, Collision — "Broad phase") — enemies do not push the camera, which matches R-4.3's "blocked" being about geometry, not creatures. The static AABB list is a read-only presentation copy; the authoritative collider set remains the sim's (`07` §3.2 "no collider data originates in the GLB").
+**What it queries (and how it stays in budget):** the sphere-cast is against the **region's static geometry only** — the same AABB set the sim builds from the region record (`buildColliderSet`, `07` §3.2). Render does not own a physics world; it reads the static AABB list once at region load and runs a **custom ray-vs-AABB sweep** over it in the render driver (`sweepDistance` in `render/scene/camera-rig.ts`), sized by the obstacle budget of `07` §5.6 (blocking and step obstacles, platforms and walls — a few dozen AABBs). A linear sweep over a few dozen AABBs once per frame is well inside `PERF_RENDER_SUBMIT_BUDGET_MS` (`13` §2.1) and needs no spatial structure. It must **not** query the sim's dynamic grid (`03` §6, Collision — "Broad phase") — enemies do not push the camera, which matches R-4.3's "blocked" being about geometry, not creatures. The static AABB list is a read-only presentation copy; the authoritative collider set remains the sim's (`07` §3.2 "no collider data originates in a mesh").
 
 ### 5.5 Lock-on and boss framing
 
 - **Lock-on (R-4.4):** toggle is the `LOCK_ON` button bit in `InputFrame` (R-14.6, `02` §3.5). While locked, the rig yaws toward the target using `CAM_ROT_SMOOTH_S`; the target is a valid target within `LOCKON_MAX_RANGE_M` and within `LOCKON_MAX_ANGLE_DEG` of camera forward; it is released when it dies, exceeds `LOCKON_RELEASE_RANGE_M`, or the player re-toggles; a horizontal mouse delta beyond `LOCKON_BREAK_DELTA_DEG` re-acquires (all R-4.4). **Target selection is sim-owned and this layer never performs it.** R-4.4 governs what the camera does with a lock; *which* entity is locked is selected by the sim's `nearest` query (`13` §4.4's `queryNearest`, R-5.6's tie-break), so there is exactly one selection authority. Render therefore re-derives **nothing**: it reads the handle the sim publishes (`lockOnHandle`, `02` §9.1) and anchors the rig to that entity's interpolated transform (§4.2). A render-side target guess would change the aim the sim receives through R-14.7 and is forbidden.
-- **Boss framing (R-4.6, gated by `BOSS_INTRO`, R-12.9):** during `BOSS_INTRO` the rig lerps over `BOSS_INTRO_FRAME_S` to a two-shot: pivot → the midpoint of player and boss, distance → `BOSS_FRAME_DISTANCE_M`, pitch → `BOSS_FRAME_PITCH_DEG`. `RegionDef.cameraBiases` (`07` §2.4) may override the distance/pitch per region. When `reduceMotion` is on (R-14.11) framing is **skipped** and the intro duration is halved (R-4.6/R-12.9).
+- **Boss framing (R-4.6, gated by `BOSS_INTRO`, R-12.9):** during `BOSS_INTRO` the rig lerps over `BOSS_INTRO_FRAME_S` to a two-shot: pivot → the midpoint of player and boss, distance → `BOSS_FRAME_DISTANCE_M`, pitch → `BOSS_FRAME_PITCH_DEG`. When `reduceMotion` is on (R-14.11) framing is **skipped** and the intro duration is halved (R-4.6/R-12.9).
 
 ### 5.6 Screen shake — a pure render effect derived from events
 
@@ -241,6 +246,8 @@ The budget is exactly R-4.5: impulses are additive, at most `SHAKE_IMPULSE_CAP` 
 
 ## 6. VFX system
 
+**Not built.** There is no effect registry, no particle system and no `render/effects` module; this section is the design for them.
+
 ### 6.1 Effect definition shape
 
 Every effect is a **data record** in the presentation effect registry; an effect is never a code branch. Per `10` §8 the effect registry is presentation-only.
@@ -258,7 +265,7 @@ interface EffectDef {
 }
 ```
 
-Effect ids are authored as **string ids** in content (the `hazardVfxIds`/`portalFxId` fields of `RegionDef`, `07` §2.2) and in the event bindings below; none of them is a rulebook number, so this doc does not restate a value.
+Effect ids are authored as **string ids** in content (the `portalFxId` field of `RegionDef`, `07` §2.2) and in the event bindings below; none of them is a rulebook number, so this doc does not restate a value.
 
 ### 6.2 The effect registry, keyed by effect id
 
@@ -355,6 +362,8 @@ So: a number that floats over an enemy is `09`; a number that sits in the HUD is
 
 ### 7.2 World-space damage numbers
 
+**Not built.**
+
 - **Pool and cap:** pooled sprites, `POOL_DAMAGE_NUMBER_CAPACITY = 128` (`13` §5.5), live cap `PERF_DAMAGE_NUMBERS_LIVE_MAX` (64 High / 32 Med / 16 Low, `13` §3 row 8 / §9.2). **At the live cap, the *newest* number is dropped and counted** (exactly `13` §3 row 8's policy); existing numbers age out on their own lifetime. Numbers are never allowed to displace a telegraph or a hit flash.
 - **Spawn:** on `DamageDealt`, at the `targetHandle`'s interpolated head position in world space. `amount` and `wasCrit` come from the event payload (`02` §8.2: `sourceHandle, targetHandle, amount: f64, overkill: f64, element, wasCrit: bool, abilityId, tick`).
 - **Crit presentation:** a crit number is larger, a distinct hue, and carries the crit indicator; a normal number is plain. The **crit indicator** (init brief §13.2) is a short-lived emissive burst at the target plus the enlarged crit glyph — a render-side flourish keyed off the existing `wasCrit` field, requiring no new event.
@@ -363,11 +372,13 @@ So: a number that floats over an enemy is `09`; a number that sits in the HUD is
 
 ### 7.3 Hit flash and crit indicators
 
-- **Hit flash:** on `DamageDealt`, the target entity's instance tint lane is pulsed bright for `PRES_HIT_FLASH_S` (the value is §10.10's row) and decays. Because enemies are instanced (§3), the flash is written into the **instance colour attribute**, not a per-entity material — so a flash costs zero extra draw calls and zero React work.
+- **Hit flash** (built: `app/run/hit-flash-sink.ts` queues each frame's `DamageDealt` hits for the run renderer)**:** on `DamageDealt`, the target entity's instance tint lane is pulsed bright for `PRES_HIT_FLASH_S` (the value is §10.10's row) and decays. Because enemies are instanced (§3), the flash is written into the **instance colour attribute**, not a per-entity material — so a flash costs zero extra draw calls and zero React work.
 - **Crit indicator:** as above, keyed off `DamageDealt.wasCrit`; adds a brief emissive rim/burst at the target and a distinct number style.
 - **Element read-out:** the `element` lane of `DamageDealt` selects the flash hue (Fire/Physical/etc. per the content's `Element`), keeping damage type readable at a glance.
 
 ### 7.4 Level-up and evolution effect presentation
+
+**Not built.**
 
 - **Level-up (R-9.8, `LevelUpOffered`):** the in-world effect is a rising column/ring at the player plus a brief desaturation of the world behind it, and the **overlay itself is `08-ui-ux.md`'s** (React). The in-world effect is priority 2 (§6.5) — it is never dropped. During the level-up grace window the sim keeps stepping (`02` §6, R-14.4), so the effect plays over live motion, not a freeze.
 - **Evolution (R-10.12, `AbilityEvolved`):** a distinct, larger flourish (priority 2), visually distinguishable from a normal level-up so an evolution reads as a milestone; the card that names it is `08`'s. The effect is keyed off `AbilityEvolved`'s payload only (no new event).
@@ -380,17 +391,17 @@ So: a number that floats over an enemy is `09`; a number that sits in the HUD is
 
 R-12.6 owns telegraph timing: every boss attack declares **windup / active / recovery** in ticks (authored in seconds, converted at load), the indicator **appears at windup start and must be visible for the entire windup**, heavy attacks extend the windup to the heavy value, and enrage scales windups (R-12.7) but never below the rulebook's minimum. The sim emits `TelegraphStarted` with `{ handle, kind, windupTicks: u32, tick }` (`02` §8.2) — the *window* is sim state.
 
-**The rule this doc enforces:** the telegraph indicator's progress is computed **from the sim tick count and `windupTicks`**, not from a render-side timer and not from wall-clock. Concretely, the indicator's fill fraction is `(currentTick − startTick) / windupTicks` where `currentTick` is the snapshot's tick lane and `startTick` is `TelegraphStarted.tick`. The visual therefore advances in **whole-tick steps** (interpolated by the same `alpha` as everything else, §4.2), so the indicator reaches full exactly when the sim's active window begins, on every machine and every replay, regardless of frame rate. A render timer would drift from the sim and lie to the player about when the hit lands — which would break R-12.6's avoidability promise. No telegraph effect may use `performance.now`, a `setTimeout`, or an elapsed-since-mount value.
+**The rule this doc enforces:** the telegraph indicator's progress is computed **from the sim tick count and `windupTicks`**, not from a render-side timer and not from wall-clock. Concretely, the indicator's fill fraction is `(currentTick − startTick) / (endTick − startTick)` where `currentTick` is the snapshot's tick lane and `startTick`/`endTick` come from the snapshot's `telegraphs` row (`02` §9.1). The visual therefore advances in **whole-tick steps** (interpolated by the same `alpha` as everything else, §4.2), so the indicator reaches full exactly when the sim's active window begins, on every machine and every replay, regardless of frame rate. A render timer would drift from the sim and lie to the player about when the hit lands — which would break R-12.6's avoidability promise. No telegraph effect may use `performance.now`, a `setTimeout`, or an elapsed-since-mount value.
 
 ### 8.2 How telegraphs are drawn
 
 | Telegraph kind | Visual | Layer |
 |---|---|---|
-| Boss attack windup (`TelegraphStarted`) | Ground **decal** at the attack origin/shape (ring, arc, cone, or rect matching the attack's AoE shape, R-5.13), filling from 0→1 as `(tick − start)/windupTicks`; plus a body emissive ramp on the boss | `render/telegraphs` (decal + overlay) |
-| `slamZone` (R-12.8, `SLAM_ZONE_WINDUP_S`) | Ground AoE ring at the hazard origin, filling over the windup, then an eruption burst on the active frame | `render/telegraphs` |
-| `explosive_bloom` enemy (R-11.10) | A per-enemy emissive pulse (windup/windup) drawn from a dedicated overlay mesh-kind (§3.1), driven by `TelegraphStarted` | `render/effects` overlay |
-| Hazard regions (`lava`/`spikes`, R-2.6) | Persistent ground decal (`hazardVfxIds`, `07` §2.2) with a `pulsePeriodS` cadence (`07` §6.1), always-on, not a windup telegraph | `render/telegraphs` decal |
-| Phase transition (R-12.5) | A burst VFX on `BossPhaseChanged` (priority 2) | `render/effects` |
+| Boss attack windup | Ground **decal** at the attack origin/shape (ring, arc, cone, or rect matching the attack's AoE shape, R-5.13), filling from 0→1 over the window; plus a body emissive ramp on the boss. Built: ground circles from the snapshot's `telegraphs` rows; the other shapes and the emissive ramp are not built | `render/world/decals.ts` |
+| `slamZone` (R-12.8, `SLAM_ZONE_WINDUP_S`) | Ground AoE ring at the hazard origin, filling over the windup (snapshot `telegraphs` row), then an eruption burst on the active frame (burst not built) | `render/world/decals.ts` |
+| `explosive_bloom` enemy (R-11.10) | A per-enemy emissive pulse drawn from a dedicated overlay mesh-kind (§3.1). Not built | — |
+| Hazard regions (`lava`/`spikes`, R-2.6) | Persistent ground patch drawn from the region's `hazards` AABBs, always-on, not a windup telegraph | `render/world` |
+| Phase transition (R-12.5) | A burst VFX on `BossPhaseChanged` (priority 2). Not built | — |
 
 Decals are alpha-blended ground quads; indicator geometry is the AoE shape's outline plus a fill at **bounded alpha** so the `13` §7.3 rule ("no effect may cover more than 60% of the screen for more than 0.5 s; telegraphs are outlines/fills at bounded alpha") holds. The decal's fill is the one place overdraw is deliberately allowed to climb, which is exactly why `13` §13 risk R7 budgets it and why telegraphs sit at priority 2 for particle admission.
 
@@ -407,6 +418,8 @@ Telegraphs must stay readable when 250 enemies and heavy VFX are on screen:
 ---
 
 ## 9. Audio architecture
+
+**Not built; out of scope under `DECISIONS.md` D-32.** No audio code exists. This section is the design for when the owner licenses audio.
 
 ### 9.1 Howler versus raw Web Audio — the decision
 
@@ -589,10 +602,10 @@ The demon hues avoid the `warning` band, so "red-orange means danger" stays true
 - **Body material.** `MeshToonMaterial` with `vertexColors: true` and a `gradientMap`: a `DataTexture` of `PRES_TOON_BANDS` texels, `NearestFilter` for `minFilter` and `magFilter`, no mipmaps, the default `NoColorSpace` (three.js requires this of a gradient map). The `InstancedMesh`'s per-instance colour multiplies the vertex colour; the snapshot's `tint` lane writes it (white is untinted).
 - **Rim light.** A fresnel term added to the toon fragment stage (an `onBeforeCompile` patch), strength `PRES_RIM_STRENGTH`, in `sun_warm`. Render only.
 - **Outline.** A second `InstancedMesh` per kind sharing the body's instance matrices, drawn with a `BackSide` `MeshBasicMaterial` in `ink`. The outline width is baked into the hull geometry: `buildOutlineGeometry` copies the body's geometry, gives the copy creased smooth normals (`toCreasedNormals`, so the line has no gaps at hard edges) and offsets each vertex along its normal by `PRES_OUTLINE_WIDTH_M` (`PRES_OUTLINE_WIDTH_BOSS_M` for bosses), once, when the renderer is built. The material therefore has no width uniform and the line costs no per-frame vertex work. Pickups, projectiles and telegraphs have no outline.
-- **Light.** One directional key light and one hemisphere light (sky colour above, ground colour below). Shadows follow the tier table (`13` §9.2): a single shadow-map cascade on High, reduced on Medium, none on Low.
+- **Light.** One directional key light and one hemisphere light (sky colour above, ground colour below). Shadows are **not built**; when built they follow the tier table (`13` §9.2). The renderer is fixed at the High plan until a tier selector exists.
 - **Sky.** One inside-out sphere with a vertical gradient `sky_top` → `sky_horizon`, drawn first with depth writes off, and linear fog in `sky_horizon`. One draw call.
-- **Ground.** A single plane for the arena extent with a vertex-colour patchwork of the region's three ground tokens, the patch pattern a pure function of position (a hash, not a random draw), plus one instanced mesh of grass tufts (`PRES_GRASS_TUFT_MAX` at most) and flower dots. Props (round trees, rocks, bushes, crystals) are instanced per prop kind from the region's decoration slots (`07` §2.2). Region 1 uses the `grass_*` tokens, region 2 the `grove_*`, region 3 the `sanctum_*`.
-- **Post.** Bloom and vignette only, as `13` §9.2 allows.
+- **Ground.** A single plane for the arena extent with a vertex-colour patchwork of the region's three ground tokens, the patch pattern a pure function of position (a hash, not a random draw), plus one instanced mesh of grass tufts (`PRES_GRASS_TUFT_MAX` at most) and flower dots. Props (round trees, rocks, bushes, crystals, flowers) are instanced per prop kind and scattered by a position hash from `PROP_CONFIG` (`render/scene/props.ts`). Region 1 uses the `grass_*` tokens, region 2 the `grove_*`, region 3 the `sanctum_*`.
+- **Post.** Not built. When built: bloom and vignette only, as `13` §9.2 allows.
 
 ### 10.10 Procedural animation (render only)
 
@@ -612,7 +625,7 @@ Per-instance state (phase, flash-until, pop-start) lives in typed arrays preallo
 
 | Tunable (new, this document) | Value |
 |---|---|
-| `PRES_CHIBI_HEAD_FRAC` | 0.42 |
+| `PRES_CHIBI_HEAD_FRAC` | 0.42 (a recipe-authoring guide; no code constant) |
 | `PRES_TOON_BANDS` | 3 (ramp texels 0.55, 0.8, 1.0) |
 | `PRES_RIM_STRENGTH` | 0.25 |
 | `PRES_OUTLINE_WIDTH_M` | 0.035 |
@@ -661,6 +674,8 @@ Surface detail comes from a small set of shared materials, each a §10.9 body ma
 
 ## 11. Asset pipeline
 
+**Not built.** Models are procedural (§11.11, `DECISIONS.md` D-31); there are no asset files, no intake tooling and no loader, and `public/` holds only `fonts/`. §11.1–§11.9 are the contract a future GLB must meet.
+
 ### 11.1 Folder layout under `public/assets`
 
 Per `10-modules.md` §3.1, all presentation and data assets live under `public/assets/`. The layout mirrors the content-id namespace so an asset is found by the same id it is authored under:
@@ -675,9 +690,6 @@ public/assets/
 │   ├── projectiles/<projectileId>.glb     # fireball, spitter_bolt, ...
 │   ├── summons/<summonId>.glb
 │   └── props/<propKindId>.glb             # instanced decorations + interactives
-├── maps/verdant_wilds/
-│   ├── <regionId>.glb                     # decoration + ground + obstacle visuals (07 §3.1)
-│   └── <regionId>.colliders.json          # GENERATED from the region JSON; sim-owned (07 §3.2)
 ├── textures/
 │   ├── characters/<assetId>_{albedo|normal|orm}.ktx2
 │   ├── props/<assetId>_{albedo|orm}.ktx2
@@ -689,7 +701,7 @@ public/assets/
 └── fx/                                    # effect def JSON if authored outside code (optional)
 ```
 
-`content/maps/verdant_wilds/<regionId>.json` remains in **L1 `content`** (gameplay-authoritative, `07` §3.1); only its generated `.colliders.json` and its visual `.glb` live under `public/assets/`.
+Regions have no asset files: the region record stays in **L1 `content`** (`07` §3.1), and `render/world` draws the region from its collider set.
 
 ### 11.2 Naming conventions
 
@@ -905,9 +917,9 @@ The fallback path exists so that a content/asset mismatch degrades to "ugly but 
 
 **Final art may not exist yet, and this document says so.** The MVP ships with what it actually has:
 
-- **Units and bosses:** the procedural models of §11.11 (from P1.5; before it, greybox primitives), drawn in the style of §10.7. Their idle, walk and hit motion is procedural (§10.10), not clip playback. This is a legitimate shipped state (an "unfinished surface ships visibly disabled and labelled" state per AGENTS §5) — the loading screen and a small in-world marker label the build "prototype art".
+- **Units and bosses:** the procedural models of §11.11 (from P1.5; before it, greybox primitives), drawn in the style of §10.7. Their idle, walk and hit motion is procedural (§10.10), not clip playback. The dev feel harness labels its surface "prototype art" (`app/dev/feel-harness.ts`); the run build carries no such label.
 - **Orbs, projectiles, particles, decals, telegraphs:** procedural unlit primitives (spheres, quads, rings) — these are cheap to author well even as placeholders and often survive into the final build.
-- **Environments:** greybox arenas built directly from the region JSON's `obstacles`/`elevation` AABBs, with a flat region-palette ground and simple instanced box props in the decoration slots.
+- **Environments:** arenas built directly from the region record's `obstacles`/`elevation` AABBs (`render/world`), with a region-palette ground and instanced props scattered by `render/scene/props.ts`.
 - **There is no finished art to describe.** This document does **not** describe art that does not exist as if it were done (AGENTS §5). The art-direction rules in §10 are the **target** the placeholder work moves toward; a reader must not mistake §10's descriptions for shipped assets.
 - **Fake functionality is forbidden:** an effect record, cue record, or renderer entry that is registered but does nothing is a defect; every registered effect/cue either plays or is not registered.
 
@@ -958,26 +970,28 @@ interface ModelPart {
 
 ### 12.1 This layer adopts `13-performance.md` §7 verbatim
 
-The rendering-cost budgets are **owned by `13-performance.md` §7** and are **adopted here unchanged**. This section **reconciles by citation, not by restatement of a different value**: every number below is `13`'s, and where this doc references one it points at the §7 sub-section that sets it. (Prior to this document's authoring, `09` did not exist and `13` §7.8 records that it *set* these numbers for `09` to adopt; this section is that adoption.)
+The rendering-cost budgets are **owned by `13-performance.md` §7** and are **adopted here unchanged**. This section **reconciles by citation, not by restatement of a different value**: every number below is `13`'s, and where this doc references one it points at the §7 sub-section that sets it. (`13` §7.8 records that it *set* these numbers for `09` to adopt; this section is that adoption.)
 
-| Knob | High | Medium | Low | Source (`13` §7/§9) |
-|---|---|---|---|---|
-| Max draw calls / frame | 150 | 90 | 60 | §7.1 `PERF_DRAW_CALL_BUDGET_*` |
-| Max visible triangles / frame | 1,500,000 | 800,000 | 400,000 | §7.2 `PERF_TRIANGLE_BUDGET_*` |
-| Overdraw budget | 2.5× | 2.0× | 1.7× | §7.3 `PERF_OVERDRAW_BUDGET` |
-| Instancing threshold | 24 | 24 | 24 | §7.4 `PERF_INSTANCE_THRESHOLD` |
-| LOD bias | 1.0 | 1.5 | 2.2 | §7.5 `PERF_LOD_BIAS` |
-| Render distance cull | 120 m | 80 m | 55 m | §7.5 `PERF_RENDER_DISTANCE_M` |
-| Texture memory ceiling | 256 MB | 128 MB | 64 MB | §7.6 `PERF_TEXTURE_MEMORY_BUDGET_*` |
-| Per-texture max resolution | 2048² | 2048² | mip-cap 1024² | §7.6 |
-| Render-side buffer memory | ≤ 32 MB | ≤ 32 MB | ≤ 32 MB | §7.7 |
-| Resolution scale | 1.00 | 0.85 | 0.70 | §9.2 `PERF_RESOLUTION_SCALE` |
-| Particles total | 4096 | 2048 | 1024 | §3 row 10 / §9.2 |
-| Particles per effect | 64 | 32 | 16 | §3 row 9 / §9.2 |
-| Damage numbers live | 64 | 32 | 16 | §3 row 8 / §9.2 |
-| Shadows | on (single cascade) | on (reduced radius, half res) | off | §9.2 |
-| Post-processing | bloom + vignette | bloom only | off | §9.2 |
-| Effect density | 1.0 | 0.6 | 0.35 | §9.2 `PERF_EFFECT_DENSITY` |
+| Knob | Source (`13` §7/§9; values per tier there) | Built here |
+|---|---|---|
+| Max draw calls / frame | §7.1 `PERF_DRAW_CALL_BUDGET_*` | yes |
+| Max visible triangles / frame | §7.2 `PERF_TRIANGLE_BUDGET_*` | yes |
+| Overdraw budget | §7.3 `PERF_OVERDRAW_BUDGET` | yes |
+| Instancing threshold | §7.4 `PERF_INSTANCE_THRESHOLD` | yes |
+| LOD bias | §7.5 `PERF_LOD_BIAS` | yes (High only) |
+| Render distance cull | §7.5 `PERF_RENDER_DISTANCE_M` | yes (High only) |
+| Texture memory ceiling | §7.6 `PERF_TEXTURE_MEMORY_BUDGET_*` | yes |
+| Per-texture max resolution | §7.6 | yes |
+| Render-side buffer memory | §7.7 | yes |
+| Resolution scale | §9.2 `PERF_RESOLUTION_SCALE` | no (no tier selector) |
+| Particles total | §3 row 10 / §9.2 | no (no particles) |
+| Particles per effect | §3 row 9 / §9.2 | no (no particles) |
+| Damage numbers live | §3 row 8 / §9.2 | no (no damage numbers) |
+| Shadows | §9.2 | no |
+| Post-processing | §9.2 | no |
+| Effect density | §9.2 `PERF_EFFECT_DENSITY` | no (no effects) |
+
+The renderer is fixed at the High tier (`PERF_TIERS` in `render/scene/scene-config.ts`) until a tier selector exists.
 
 ### 12.2 The render-side frame-budget lines
 
@@ -1004,7 +1018,7 @@ When the auto tier steps down, this layer sheds **presentation only**: it lowers
 
 ### 12.7 Where a number would be wrong (disagreements with `13`)
 
-**None logged.** Every `13` §7 number is adopted as-is. This document's own new numbers (`PRES_*`, §14) are additions in areas `13` does not cover (mesh variants, animation phase buckets, presentation timing constants, per-asset triangle planning targets, voice limits) and do not override any `13` value. If a future measurement shows a `13` §7 number is wrong (e.g. the draw budget is unreachable even fully instanced), the correction is a `13` change, recorded in `13`'s Deferred, not a silent divergence here. The one thing this doc resolves rather than defers is `13`'s Deferred item 3 (particle CPU vs GPU), decided CPU in §6.3.
+**None logged.** Every `13` §7 number is adopted as-is. This document's own new numbers (`PRES_*`, §10.10 and inline) are additions in areas `13` does not cover (mesh variants, animation phase buckets, presentation timing constants, per-asset triangle planning targets, voice limits) and do not override any `13` value. If a future measurement shows a `13` §7 number is wrong (e.g. the draw budget is unreachable even fully instanced), the correction is a `13` change, recorded in `13`'s Deferred, not a silent divergence here. The one thing this doc resolves rather than defers is `13`'s Deferred item 3 (particle CPU vs GPU), decided CPU in §6.3.
 
 ---
 
@@ -1014,9 +1028,9 @@ Each in-scope `R-` ID mapped to the section implementing it and the owning modul
 
 | R-ID | Section in this doc | Owning module/file |
 |---|---|---|
-| R-2.6 (hazard kinds `lava`/`spikes`) | §3.1, §8.2 | `render/telegraphs`, `render/scene` (hazard decals via `hazardVfxIds`) |
-| R-2.7 (shapes per entity class) | §3.1, §3.4, §11.9 | `render/actors` (proxy sizing), `services/assets` (fallback primitive) |
-| R-2.12 (render interpolation) | §4.2, §4.3 | `render/snapshot`, `render/actors` |
+| R-2.6 (hazard kinds `lava`/`spikes`) | §3.1, §8.2 | `render/world` (hazard patches from the region's `hazards`) |
+| R-2.7 (shapes per entity class) | §3.1, §3.4, §11.9 | `render/models` (recipe sizing), `render/models/registry.ts` (lane-0 fallback) |
+| R-2.12 (render interpolation) | §4.2, §4.3 | `render/scene/snapshot-bridge.ts` |
 | R-4.1 (follow rig constants) | §5.1, §5.2 | `render/scene/camera-rig.ts` |
 | R-4.2 (pitch clamp / sensitivity) | §5.3 | `render/scene/camera-rig.ts`, `services/input` |
 | R-4.3 (camera collision push-in) | §5.4 | `render/scene/camera-rig.ts` |
@@ -1024,28 +1038,28 @@ Each in-scope `R-` ID mapped to the section implementing it and the owning modul
 | R-4.5 (shake budget) | §5.6 | `render/shake` |
 | R-4.6 (boss framing) | §5.5 | `render/scene/camera-rig.ts` |
 | R-4.7 (camera never drives damage) | §1, §5.3 | `render/scene/camera-rig.ts`, `services/input` |
-| R-5.8 / R-5.10 (projectile visuals) | §3.1 | `render/actors` |
-| R-7.6 (`DYING` window → death visual) | §6.6 | `render/effects` |
-| R-9.2 (orb visuals) | §3.1 | `render/actors` |
-| R-9.3 (heal globes) | §3.1 | `render/actors` |
-| R-9.8 (level-up effect) | §7.4 | `render/effects` |
-| R-10.12 (evolution effect) | §6.4, §7.4 | `render/effects` |
-| R-11.10 (explosive enemy telegraph) | §3.1, §8.2 | `render/effects` (overlay) |
-| R-11.18 (elites) | §3.1, §10.2 | `render/actors/table.ts` (R14) |
-| R-12.5 (phase-transition VFX) | §6.4, §8.2 | `render/effects` |
-| R-12.6 (telegraph windows) | §8.1, §8.2, §8.3 | `render/telegraphs` |
-| R-12.7 (enrage windup scaling) | §8.1 | `render/telegraphs` (reads `windupTicks`) |
+| R-5.8 / R-5.10 (projectile visuals) | §3.1 | `render/models` |
+| R-7.6 (`DYING` window → death visual) | §6.6 | not built |
+| R-9.2 (orb visuals) | §3.1 | `render/models` |
+| R-9.3 (heal globes) | §3.1 | `render/models` |
+| R-9.8 (level-up effect) | §7.4 | not built |
+| R-10.12 (evolution effect) | §6.4, §7.4 | not built |
+| R-11.10 (explosive enemy telegraph) | §3.1, §8.2 | not built |
+| R-11.18 (elites) | §3.1, §10.2 | `render/scene/visuals.ts` (R14), `render/models` |
+| R-12.5 (phase-transition VFX) | §6.4, §8.2 | not built |
+| R-12.6 (telegraph windows) | §8.1, §8.2, §8.3 | `render/world/decals.ts` |
+| R-12.7 (enrage windup scaling) | §8.1 | `render/world/decals.ts` (reads the telegraph row's ticks) |
 | R-12.9 (boss intro / framing gate) | §5.5 | `render/scene/camera-rig.ts` |
-| R-13.4 (portal visuals) | §3.1, §6.4 | `render/actors`, `render/effects` |
+| R-13.4 (portal visuals) | §3.1, §6.4 | `render/world` |
 | R-14.6 (input frame) | §5.3 | `services/input` |
 | R-14.7 (aim derivation from camera yaw) | §5.3 | `services/input` (owns `aimYaw`; nothing render-derived enters it) |
 | R-14.8 (determinism of control) | §5.3 | `services/input`, `sim/snapshot` (`lockOnHandle` is sim-authored, never render-authored) |
 | R-14.11 (`reduceMotion`) | §5.5, §5.6 | `render/scene/camera-rig.ts`, `render/shake` |
-| R-16.1 (`STREAM_COSMETIC` cosmetic-only) | §9.5, §12.3 | `render/effects`, `render/audio` (jitter draws) |
-| R-18.16 (missing asset never alters sim) | §11.8, §11.9 | `services/assets`, `render/actors` |
-| R-2.7 + R-11.2 (per-class collision shape) | §11.5.2 (intake silhouette check) | build tooling (`tools/assets`), `render/actors` (consumes) |
+| R-16.1 (`STREAM_COSMETIC` cosmetic-only) | §9.5, §12.3 | not built (no effects or audio draw from it) |
+| R-18.16 (missing asset never alters sim) | §11.8, §11.9 | `render/models/registry.ts` (lane-0 fallback); `services/assets` not built |
+| R-2.7 + R-11.2 (per-class collision shape) | §11.5.2 (intake silhouette check) | build tooling (`tools/assets`, not built), `render/models` (consumes) |
 
-**Coverage: 29 R-IDs mapped.** The `R-14.8` row (§5.3) records this document's obligation: **nothing render-derived may reach `InputFrame.aimYaw`**, which is what the A11 fix removed. The count covers single-ID rows only; `R-4.1`–`R-4.7` also appear individually. The `R-2.7`/`R-11.2` row above is a **second citation of already-counted IDs** (they are mapped at §3.1/§3.4/§11.9 and §3.1 respectively), naming the additional section — §11.5.2 — that now enforces them at intake, so the coverage total is unchanged.
+**Coverage: 29 R-IDs mapped.** The `R-14.8` row (§5.3) records this document's obligation: **nothing render-derived may reach `InputFrame.aimYaw`**, which keeps R-14.8's guarantee. The count covers single-ID rows only; `R-4.1`–`R-4.7` also appear individually. The `R-2.7`/`R-11.2` row above is a **second citation of already-counted IDs** (they are mapped at §3.1/§3.4/§11.9 and §3.1 respectively), naming the additional section — §11.5.2 — that now enforces them at intake, so the coverage total is unchanged.
 
 ---
 
@@ -1056,10 +1070,10 @@ Pointers to the sibling docs that own the referenced subject matter:
 - **HUD, menus, level-up overlay, pause, results, settings screens, the accessibility UI** → `08-ui-ux.md`. This document owns only the *world-space* damage numbers, and the *in-world* level-up/evolution VFX; the HUD's numbers arrive via the `UiProjection` and are `08`'s.
 - **Simulation internals** — the fixed-timestep loop, the snapshot mechanism, the event catalogue, the RNG streams, the pause matrix → `02-simulation.md`. This doc **consumes** `02` §9.1's snapshot and `02` §8.2's events verbatim; it never declares one.
 - **Combat arithmetic, the damage pipeline, status semantics, targeting definitions, zone semantics, collider shapes** → `03-combat.md`. This doc's rendering must *match* the shapes `03` fixes; it never redefines them.
-- **Which enemy/boss exists and what it does** → `06-enemies-bosses.md`; **regions, arenas, hazards, portals, stage FSM** → `07-world-stages.md` (this doc reads `07`'s presentation-only fields).
+- **Which enemy/boss exists and what it does** → `06-enemies-bosses.md`; **regions, arenas, hazards, portals, stage FSM** → `07-world-stages.md` (this doc reads `07`'s region record).
 - **The numeric budgets, caps, pooling framework, spatial grid, degradation tiers, profiler** → `13-performance.md` (this doc **adopts** the §7 numbers).
 - **The module map, layer rules, barrel/import policy, registry list** → `10-modules.md` (this doc **places** its modules there).
-- **Content schemas and validation for the presentation fields** (`decoration[]`, `lighting`, `musicCueId`, `hazardVfxIds`, …) → `11-content-schemas.md`.
+- **Content schemas and validation for the presentation fields** (`worldLighting`, `musicCueId`, `portalFxId`, …) → `11-content-schemas.md`.
 - **The test harness and the gates** → `14-testing.md`; **the phase exit gates** → `15-roadmap.md`.
 
 This document owns only: the render-tree composition, the per-entity-class rendering strategy and instancing choices, the instance-data bridge, the camera rig, VFX, damage numbers and hit feedback, telegraph presentation, audio architecture, art direction, and the asset pipeline.
@@ -1137,15 +1151,15 @@ are original procedural meshes (§11.11) until authored assets exist.
 
 One line each; the minimal default used inline is marked `[DEFAULT]`. Nothing here blocks the MVP; each is a seam to confirm during implementation.
 
-1. **Render driver loop integration with R3F** (whether R3F is used at all is undecided, `DECISIONS.md` D-14). §2.1 chooses `<Canvas frameloop="never">` plus an explicit `gl.render()` from the render driver, so there is one loop. `[DEFAULT]` that choice. **Needs a decision** if R3F's `useFrame` with a `SimLoop`-stepped sim proves simpler to wire (the frame ordering must stay: step → snapshot → events → driver → render).
+1. **Render driver loop integration with R3F.** Resolved by `DECISIONS.md` D-18: three.js is used directly, with no `@react-three/*`, and the run driver calls the renderer once per frame (§2.1).
 2. **Vertex-animation bake specifics.** §3.3 specifies a vertex-animation texture with `PRES_ANIM_PHASE_BUCKETS = 4` for skeleton-animated archetypes past `PERF_INSTANCE_THRESHOLD`, but the exact bake format (per-vertex offset texture vs pose texture) and whether three.js `BatchedMesh` could carry per-instance animation instead is unproven. `[DEFAULT]` the vertex-animation-texture bake. **Needs a decision** at the first archetype that must render >24 animated instances.
-3. **Exact `PRES_*` values.** §3.3 (`PRES_MESH_VARIANTS_MAX`, `PRES_ANIM_PHASE_BUCKETS`), §7.2 (`PRES_DMG_NUM_AGGREGATE_S`), §9.4 (`PRES_MUSIC_XFADE_S`, `PRES_MUSIC_PAUSE_GAIN`), §9.5 (`PRES_SFX_RATE_PER_CATEGORY`), §3.1 (`PRES_ORB_CULL_M`), §11.5.2 (`PRES_IMPORT_SCALE_TOLERANCE`, `PRES_IMPORT_TRI_WARN_RATIO`) are this doc's tunables with proposed defaults. `[DEFAULT]` the values printed inline. **Needs a decision** at first playtest tuning; none is a rulebook number. The two §11.5.2 values are *intake* tunables, not runtime ones — changing them changes what the build accepts, never what the game does.
+3. **Exact `PRES_*` values.** §3.3 (`PRES_MESH_VARIANTS_MAX`, `PRES_ANIM_PHASE_BUCKETS`), §7.2 (`PRES_DMG_NUM_AGGREGATE_S`), §9.4 (`PRES_MUSIC_XFADE_S`, `PRES_MUSIC_PAUSE_GAIN`), §9.5 (`PRES_SFX_RATE_PER_CATEGORY`), §3.1 (`PRES_ORB_CULL_M`), §11.5.2 (`PRES_IMPORT_SCALE_TOLERANCE`, `PRES_IMPORT_TRI_WARN_RATIO`) are this doc's tunables with proposed defaults; they configure features that are not built and apply only when those are built. `[DEFAULT]` the values printed inline. **Needs a decision** at first playtest tuning; none is a rulebook number. The two §11.5.2 values are *intake* tunables, not runtime ones — changing them changes what the build accepts, never what the game does.
 4. **The lock-on aim seam.** `render/scene/camera-rig.ts` never pushes a lock-on yaw bias into `services/input`: a render-derived value inside `InputFrame.aimYaw` would become gameplay aim through R-14.7 and be hashed by R-14.8, a determinism defect. The yaw/pitch accumulator stays in `services/input` and render reads it. **Needs a decision only** if playtest shows the lock-on *camera* reads oddly, which is a camera-only tuning question.
 5. **Lock-on target handle in the snapshot.** The sim publishes `lockOnHandle` (`EntityHandle | null`, the packed handle of R-16.7) beside `player` in `RenderSnapshot` (`02` §9.1 owns the field and `02` §9.3 states render never writes sim state). It is the sim's own R-4.4 selection (`13` §4.4's `queryNearest`, R-5.6's tie-break), publish-only, read by `render/scene/camera-rig.ts` (§5.5) and nothing else. Render selects no target itself.
 6. **Region-transition visual sequence.** §11.8 prefetches the next region and `RegionTransitionStarted` begins a fade/crossfade, but the exact transition visual (fade-to-black duration, whether the player sees a load bar) overlaps `08-ui-ux.md`'s transition screen. `[DEFAULT]` a `fx_region_fade` with the screen handled by `08`. **Needs a decision** jointly with `08`.
 7. **Post-processing scope.** §10.5 and §12.1 restrict post-processing to the bloom/vignette the `13` §9.2 tiers name. `[DEFAULT]` bloom + vignette only. **Needs a decision** if a legibility need (e.g. an outline pass for silhouettes at distance) arises; any addition must be a presentation-only pass that fits the `13` §2.1 GPU budget and be approved as a `13` tier change.
 8. **Audio asset format specifics.** §11.1 uses `.ogg`; whether to add a second codec for Safari coverage (`.m4a`) is open. `[DEFAULT]` `.ogg` with a browser-feature check that drops audio rather than the run if unsupported. **Needs a decision** before the first non-developer build.
-9. **A canonical `Element`-to-hue table.** §7.3 and §10.3 require element colour consistency across VFX/numbers/flashes, but the exact hues are an art deliverable not fixed here. `[DEFAULT]` a single `render/effects/element-palette.ts` map. **Needs a decision** when the art pass starts; it is presentation-only.
+9. **A canonical `Element`-to-hue table.** §7.3 and §10.3 require element colour consistency across VFX/numbers/flashes, but the exact hues are an art deliverable not fixed here. Resolved by §10.8's element tokens (`fire`, `water`, `lightning`, `earth`, `shadow`, `physical`) in `render/models/palette.ts`.
 10. **The FBX tool, and whether a DCC is provisioned on the build machine.** §11.4.4 names **Blender headless as primary** with **FBX2glTF as the documented fallback**, but "install a DCC on the build machine / CI image" is an environment and provisioning decision, not a design one, so it is **not** asserted here. `[DEFAULT]` Blender headless primary, FBX2glTF fallback. **Needs a decision** before the first FBX asset is converted: the choice determines the CI image, the build time, and which FBX rigs are actually supported. Tooling only — it changes no runtime artifact and no `13` budget.
-11. **`content/assets/<assetId>.asset.json` is a new build-input directory with no owner yet.** §11.6.1 places the per-asset manifest in `content/assets/`, beside the content records, and §11.6.1 states explicitly that it is **build tooling input, not a content record** — it defines no gameplay value, is never read by `sim`, and is not part of `11-content-schemas.md`'s registry. `content/` currently belongs to `11`/`07` (region JSON) as an L1 layer, so placing a non-schema, non-`sim` directory there is a boundary question that `11`'s owner may want to answer rather than assume. `[DEFAULT]` the manifest stays under `content/assets/` as build-only input. **Needs a decision** jointly with `11` if the directory is judged to be inside the content schema's remit; the alternative is a top-level `assets-src/` or `tools/assets/manifests/`. This document raises it rather than editing `11` (AGENTS §1: one owner per artifact).
+11. **`content/assets/<assetId>.asset.json` is a new build-input directory with no owner yet.** §11.6.1 places the per-asset manifest in `content/assets/`, beside the content records, and §11.6.1 states explicitly that it is **build tooling input, not a content record** — it defines no gameplay value, is never read by `sim`, and is not part of `11-content-schemas.md`'s registry. `content/` currently belongs to `11`/`07` (region records) as an L1 layer, so placing a non-schema, non-`sim` directory there is a boundary question that `11`'s owner may want to answer rather than assume. It applies only when the asset pipeline is built (§11, not built). `[DEFAULT]` the manifest stays under `content/assets/` as build-only input. **Needs a decision** jointly with `11` if the directory is judged to be inside the content schema's remit; the alternative is a top-level `assets-src/` or `tools/assets/manifests/`. This document raises it rather than editing `11` (AGENTS §1: one owner per artifact).
 12. **Cross-document citation break caused by this section's renumbering — `16-object-specs.md`.** This section was inserted at §11.4, which moved the old §11.4–§11.7 to §11.7–§11.10. `16-object-specs.md` (an untracked, in-flight document, `git status` shows `?? docs/design/16-object-specs.md`) cites the **old** numbers in seven places: its line 5 cites `09` §11.5/§11.6/§11.7 and its lines 22, 46 and 47 cite `09` §11.6 (failure fallback) and §11.7 (placeholder). Those targets are now §11.8 (loading), §11.9 (failure fallback) and §11.10 (placeholder). **The fix is mechanical and outside this document's write scope** (the dispatch for this edit was `09` only), so it is recorded here rather than silently edited. **Needs a decision:** dispatch the six-line citation update to the `16` owner, or have `16` cite by section *name* rather than number. No `16` content changes — only its `09` pointers.

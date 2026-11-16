@@ -40,9 +40,9 @@ The run's derived stats are frozen at run start except for in-run upgrades (R-18
 
 ### 1.2 Ownership boundary, named
 
-- **The sim (L2) owns run state.** `ExperienceSystem`, `UpgradeSystem`, `RunResultSystem`, and the `EssenceLedger` are sim systems; they run under `stepSimulation` and are reconstructible from `(runSeed, inputTape, contentVersion)`.
+- **The sim (L2) owns run state.** `ExperienceSystem`, `LevelUpSystem` (`sim/systems/level-up-system`), the run-end path (`RunTerminationSystem` calling `buildRunResult`, `sim/progression/run-result`) and the Essence ledger (`sim/progression/essence-ledger`) are sim units; they run under `stepSimulation` and are reconstructible from `(runSeed, inputTape, contentVersion)`.
 - **The SaveService (L3) owns durable state.** It is the only writer to IndexedDB. It consumes `RunResult` payloads and `UpgradePurchaseRequest` commands and persists once per event (R-18.8).
-- **The only crossing is the run-result payload.** The sim emits `RunEnded` — the lane-S catalogue event whose declared payload is `outcome, runTimeS, tick` (`02` §8.2), **not** a `RunResult` — and `RunResultSystem` computes and freezes the `RunResult` payload (§6.4) inside the producing tick. The SaveService is handed that frozen payload on the app side, computes and commits Essence and statistics, and emits `RunResultCommitted`. No other sim→save channel exists.
+- **The only crossing is the run-result payload.** The sim emits `RunEnded` — the lane-S catalogue event whose declared payload is `outcome, runTimeS, tick` (`02` §8.2), **not** a `RunResult` — and `buildRunResult` (`sim/progression/run-result`, on the `RunTerminationSystem` path) computes and freezes the `RunResult` payload (§6.4) inside the producing tick. The SaveService is handed that frozen payload on the app side, computes and commits Essence and statistics, and emits `RunResultCommitted`. No other sim→save channel exists.
 
 ### 1.3 The two committed write events
 
@@ -60,7 +60,7 @@ Creature unlocks earned by a run are written in the run-settle transaction, not 
 - **Lane-D events carry no `tick`.** They are emitted outside the per-tick buffer, on commit completion, so `02` §8.1.1's table gives them `no tick order` and states *"a lane-D event's emission instant depends on an IndexedDB transaction completing … there is no tick to correlate it with."* A `tick` field here would be a fabricated ordering claim. The payloads above therefore carry none, and this document must not add one.
 - **The "Trigger" column names the *cause*, not the event.** The previous revision of this table listed `MetaUpgradePurchased { id, newLevel, cost }` in the Trigger column, which read the *outcome* as the *input* — the purchase is driven by `UpgradePurchaseRequest` (§9.2) and `MetaUpgradePurchased` is what the `SaveService` emits once the write lands. The two are now separated, which is what makes R-18.8's one-write-per-event claim checkable.
 - **The sim is not a consumer of lane D.** `02` §8.1.1 forbids L1/L2 subscription: *"a sim decision that depends on a save outcome would make the simulation depend on a wall-clock write and break the replay contract (R-16.4, R-16.5)."* So §11.2's statistics counters, which the `SaveService` itself increments on `RunResultCommitted`, are durable-state bookkeeping — not sim state — and must not be read back into a run.
-- **`RunEnded` does not carry the `RunResult` — it is the *trigger* for reading it.** The catalogue's row is `RunEnded | outcome: 'victory'|'failure'|'abandoned', runTimeS, tick` (`02` §8.2), and **no catalogue row carries a `RunResult` field**, because `RunResult` is the payload **type** this document owns (§6), produced by `RunResultSystem` in-tick (§6.4) and frozen there — not an event field. `RunEnded` is the lane-S catalogue event that *marks* the run's end; the frozen payload is read alongside it. Earlier revisions of this document wrote `RunEnded(RunResult)`, which read as a parameterised payload the catalogue does not declare; the same correction was applied to `08-ui-ux.md`, and this is its counterpart in `05`. §8.2's step 1 and §17.5's code block state the same relationship.
+- **`RunEnded` does not carry the `RunResult` — it is the *trigger* for reading it.** The catalogue's row is `RunEnded | outcome: 'victory'|'failure'|'abandoned', runTimeS, tick` (`02` §8.2), and **no catalogue row carries a `RunResult` field**, because `RunResult` is the payload **type** this document owns (§6), produced by `buildRunResult` in-tick (§6.4) and frozen there — not an event field. `RunEnded` is the lane-S catalogue event that *marks* the run's end; the frozen payload is read alongside it. Earlier revisions of this document wrote `RunEnded(RunResult)`, which read as a parameterised payload the catalogue does not declare; the same correction was applied to `08-ui-ux.md`, and this is its counterpart in `05`. §8.2's step 1 and §17.5's code block state the same relationship.
 
 `MetaUpgradePurchased`'s field is `upgradeDefId`, not `id`, matching `02` §8.2 and R-15.5's `MetaUpgradeDef` id space; the purchase path in §9.4 uses the same name.
 
@@ -72,15 +72,7 @@ Creature unlocks earned by a run are written in the run-settle transaction, not 
 
 ### 2.1 The XP orb as a pooled entity
 
-An orb is an entity carrying:
-
-```ts
-interface OrbComponent {
-  value: number;          // XP awarded on collection (float; see 2.3)
-  magnetState: 'idle' | 'pulled';
-  spawnedRegionIndex: number; // 1..3, for the region XP multiplier
-}
-```
+An orb is a pooled `OrbState` (`sim/progression/xp-orb.ts`): its XP `value`, an optional heal amount for a heal globe, its `magnetState`, and its position. The value is fixed at spawn (§2.2), so the orb carries no region index.
 
 Orbs sit on `LAYER_PICKUP` (R-2.8) with a sphere collision radius `ORB_RADIUS_M` (R-9.2). They are drawn from a fixed pool; if the pool is exhausted the spawn request is dropped and counted (R-18.17). Orbit around the player does not exist — the magnet moves orbs on a straight pull (R-9.4).
 
@@ -90,8 +82,8 @@ The reward step (R-5.14 step 4) calls `spawnXpOrb(world, tier, regionIndex)`:
 
 1. `base = XP_PER_TIER[tier]` (R-9.1 tier table — cited, not restated).
 2. `dropCount` orbs are created, default `1` (R-9.3; the `dropCount > 1` policy is a Deferred item in the rulebook — this doc uses `1`).
-3. Each orb's `value` is multiplied by the region XP multiplier `1 + 0.15 × (regionIndex - 1)` **at spawn time** (R-9.1). Spawn-time multiplication (not collection-time) means an orb carries its region's value across a region transition — but R-18.12 despawns uncollected orbs at region teardown, so in practice the two are equivalent in MVP.
-4. Orb value is a **float**; no rounding occurs. The XP total is compared to the integer threshold table with a float comparison `xpTotal >= xpToNext(level)`. `[DEFAULT — see §Deferred Q-5.A]` Rationale: rounding orbs to integers would silently lose 0.15-multiplier precision; keeping XP float is deterministic (R-16.6 permits basic float ops).
+3. Each orb's `value` is multiplied by R-9.1's region and round-event multipliers **at spawn time**. Spawn-time multiplication (not collection-time) means an orb carries its region's value across a region transition — but R-18.12 despawns uncollected orbs at region teardown, so in practice the two are equivalent in MVP.
+4. Orb value is a **float**; no rounding occurs. The XP total is compared to the integer threshold table with a float comparison `xpTotal >= xpToNext(level)`. `[DEFAULT — see §Deferred Q-5.A]` Rationale: rounding orbs to integers would silently lose the R-9.1 multipliers' fractional precision; keeping XP float is deterministic (R-16.6 permits basic float ops).
 
 Orb entity values for a single kill are identical (same tier, same region); variation per orb requires `dropCount > 1` and is Deferred.
 
@@ -201,7 +193,7 @@ Only `LU_IDLE` runs outside `LEVEL_UP`.
 
 ```
 LU_IDLE --threshold crossed (pendingLevelCount>0, state RUN_ACTIVE)--> LU_GRACE
-LU_GRACE --grace elapsed (6 ticks)--> LU_PRESENT
+LU_GRACE --grace elapsed (LEVEL_UP_GRACE_TICKS, R-9.8)--> LU_PRESENT
 LU_PRESENT --candidate selected (pointer/key)--> LU_APPLY
 LU_APPLY --effect + recompute done (1 tick)--> LU_EXIT
 LU_PRESENT --skip selected (R-9.10)--> LU_APPLY   [applies the skip award]
@@ -221,7 +213,7 @@ Entry condition: `pendingLevelCount > 0` while `sessionState === RUN_ACTIVE`. Th
 
 ### 3.4 If the level-up UI is dismissed
 
-**Implementation status (`AGENTS.md` §5).** The **sim side** of `R-9.10` is partly built: banish-exclusion is tested (`offer-eligibility`, `offer-generator`), reroll is unbuilt: the FSM's skip transition consumes the level with no upgrade and the level-up system banks `SKIP_ESSENCE` for it (`R-9.10`; built, with the P2 ledger), and the generator's exclusion list accepts banish/reroll input (`OfferInput.banished`, `drawnThisScreen`). **The *player-facing* side is not, and is not M3's:** nothing in `src/` mutates `run.banished` or the reroll/banish budgets, because the reroll/banish/skip **input surface** belongs to the L3 input service (planned) — the same boundary M3 records for the ultimate's key binding. So the exclusions are correct and **inert**, and the generator's *"a reroll passes `[]`"* comment describes a caller that does not exist yet. **A checked, named, owed gap — not a silent one.** **Note the `streamAfter` dependency:** a reroll must be able to *discard* a draw, which is why `04` §8.2 step 7 specifies the copy-and-return contract; restoring it belongs to whichever milestone lands the reroll.
+**Implementation status (`AGENTS.md` §5).** Skip is wired through the run UI bridge (`app/run/run-ui-bridge.ts` `skipLevelUp`). Reroll and banish: budgets are 0 (R-9.10) and the bridge actions are no-ops, so neither is reachable. The generator's exclusion inputs (`OfferInput.banished`, `drawnThisScreen`) are built and tested.
 
 There is no "close" action. The overlay can only be left by **selecting** a candidate or by **Skip** (R-9.10). Skip is always available: it consumes the level with no upgrade (R-9.10), and banks `SKIP_ESSENCE` Essence into the run ledger (R-9.10; built). If a UI-side error leaves the sim in `LU_PRESENT` with no selection, the sim does nothing — it stays frozen until the projection delivers a selection; there is no timeout that would silently drop a level. If the tab is hidden while `LEVEL_UP` is open, the session stays in `LEVEL_UP` (R-18.10) and the overlay is unchanged on return.
 
@@ -232,7 +224,6 @@ Two orderings must be pinned:
 - **Death while a level-up is queued or open** (`LU_GRACE`, `LU_PRESENT`, or a pending queue): the level-up is **discarded**, `pendingLevelCount` is cleared, the run proceeds to `RUN_RESULTS` (R-9.13, R-18.7). `xpTotal` is not applied.
 - **Level and death are both newly caused on the same tick** (e.g. an orb collected and a lethal hit in the same tick): the tick order is fixed by the sim's system order (R-14.3): `DamageSystem` runs before `ExperienceSystem`. So a lethal hit resolves first; if the player is at 0 HP the run is entering `RUN_RESULTS`, and the same-tick orb award is a no-op because the award path only requests a level-up when `sessionState === RUN_ACTIVE`. The orb is still collected and its Essence banked (XP converted is moot; `xpTotal` is discarded at results). Net rule: **death wins; the level-up is discarded.**
 
-**Implementation status at M3 (recorded so the document does not claim a rule works while nothing reaches it, `AGENTS.md` §5).** `R-9.13`'s discard is implemented and unit-tested in `sim/progression/level-up.ts` (`discardLevelUp`), keyed on `RUN_RESULTS`. **Nothing in `src/` yet *sets* that phase** — every reference is a type member, a phase-mask bit, a comment, or a read; the `health <= 0 → RUN_RESULTS` transition itself belongs to **M5** (death/results). So the discard is **correct and unreachable in production until M5 lands that edge**; the M3 tests drive it by setting the phase directly. **This is a checked, owed gap, not a silent one** — the same shape as `02` §4.4's `Projectile`/`StatusEffects` note. *[Recorded M3, task 51.]*
 
 ### 3.6 At max level
 
@@ -270,28 +261,17 @@ Both sources draw from `STREAM_CHOICE` (§4.3) and spend the same per-run reroll
 
 `04-abilities-upgrades.md` owns the **upgrade model and the build maths**: the `UpgradeDef` schema, categories (R-10.1), rarity tiers (R-10.2), rarity weights (R-10.3), the Fortune modifier (R-10.4), the draw algorithm internals (R-10.5), eligibility predicates (R-10.6, R-10.10), level caps (R-10.8), slot-limit behaviour (R-10.9), the evolution system (R-10.12), and synergy weighting (R-10.13).
 
-**This document (05) owns:** *when* generation happens (the level-up FSM trigger), the reroll/banish/skip bookkeeping and their per-run budgets (R-9.10), the write-back of `streamAfter` to the run stream, and the run-state fields supplied to the generator. The **shortfall/fallback ladder** (R-9.11) is *implemented* in `04` §8.2 step 5 and merely *triggered* here (section 4.6).
+**This document (05) owns:** *when* generation happens (the level-up FSM trigger), the reroll/banish/skip bookkeeping and their per-run budgets (R-9.10), and the run-state fields supplied to the generator. The **shortfall/fallback ladder** (R-9.11) is *implemented* in `04` §8.2 step 5 and merely *triggered* here (section 4.6).
 
 ### 4.2 Call contract
 
-`04-abilities-upgrades.md` §8.2 **owns** the offer-generation signature (`AGENTS.md` §1: one owner, consumers conform). This document consumes it and **must not widen it**. Reproduced here for the seam only — `04` is the definition site:
-
-```ts
-// OWNED BY 04 §8.2 — do not re-declare here. Called by 05's level-up FSM.
-function generateOffers(
-  input: OfferInput,          // immutable: player build, level, run applied-counts, flags
-  rng: ChoiceRng,             // a *copy* of the run's STREAM_CHOICE state
-  content: ContentRegistry,   // read-only
-): OfferResult;               // { offers, streamAfter, shortfallFilled }
-```
-
-05 calls `generateOffers` at the end of `LU_GRACE`, passing the current `STREAM_CHOICE` state as `rng`, and **writes the returned `streamAfter` back to the run stream** (`04` §8.2 step 7). That write-back is what makes the screen replayable: the offered set and its order are then reproducible from `(runSeed, input, drawsSoFar)` — R-16.5's replay guarantee. A returned `offers` array without `streamAfter` would leave the advanced stream state unattributable to a seeded stream and the screen unreplayable, so **`streamAfter` is not optional to the caller**.
+`04-abilities-upgrades.md` §8.2 **owns** the offer-generation signature (`AGENTS.md` §1: one owner, consumers conform). This document consumes it and **must not widen it**; the signature and the stream contract are `04` §8.2's. 05 calls `generateOffers` at the end of `LU_GRACE`.
 
 The fields this document supplies into `input` are its own run state, and are the only ones it contributes: the banished set (R-9.10), the per-run applied-upgrade counts (R-10.11), the player level (R-9.6), and the reroll count. `04` §8.2 step 1 consumes all four inside `isEligible`. Ordering of the returned `offers` is **ascending drawn index**, ties by ascending `upgradeDefId` (R-9.9) — the sim does not re-sort (`04` §8.2 step 6).
 
 ### 4.3 Deterministic RNG stream
 
-All offer generation, rerolls, and banishes draw from `STREAM_CHOICE` (R-16.1 index 3). No other system may draw from this stream (R-16.2). `generateOffers` takes a **copy** of the stream state as `rng` and returns the advanced state as `streamAfter`; 05 commits that returned state to the run stream at the end of `LU_GRACE` (section 4.2). The stream therefore advances exactly once per screen — and once more per reroll — and that advance is attributable to `STREAM_CHOICE` alone, which is what makes the screen reproducible from `runSeed` (R-16.5).
+All offer generation, rerolls, and banishes draw from `STREAM_CHOICE` (R-16.1 index 3). No other system may draw from this stream (R-16.2). `generateOffers` advances the live `STREAM_CHOICE` in place (`04` §8.2). The stream therefore advances exactly once per screen — and once more per reroll — and that advance is attributable to `STREAM_CHOICE` alone, which is what makes the screen reproducible from `runSeed` (R-16.5).
 
 ### 4.4 Choices per screen
 
@@ -321,7 +301,7 @@ R-9.11's ladder is part of the offered set, not a second pass over it: the fill 
 
 ### 5.2 Application path by category
 
-At `LU_APPLY`, `UpgradeSystem` runs `applyUpgrade` for the selected candidate, then `recomputeDerivedStats`.
+At `LU_APPLY`, `LevelUpSystem` (`sim/systems/level-up-system`) runs `applyUpgrade` (`sim/upgrades/apply`) for the selected candidate, which ends with `recomputeDerivedStats`. The R-14.3 matrix's `UpgradeSystem` row is this path; no system of that name is registered (`02` §5.3).
 
 | Category (R-10.1) | Path | Slot accounting |
 |---|---|---|
@@ -391,7 +371,7 @@ Payloads are **`02` §8.2's**, verbatim (the catalogue owner; `AGENTS.md` §1). 
 
 ## 6. Run result computation
 
-When the run reaches `RUN_RESULTS` (R-1.14, R-1.11), `RunResultSystem` reads the frozen final snapshot and produces exactly one immutable payload. It is computed once; re-entry is guarded (section 9.3).
+When the run reaches `RUN_RESULTS` (R-1.14, R-1.11), `buildRunResult` reads the frozen final snapshot and produces exactly one immutable payload. It is computed once; re-entry is guarded (section 9.3).
 
 ```ts
 interface RunResult {
@@ -449,7 +429,7 @@ interface RunResult {
 ### 6.3 Survival run
 
 - No regions, no victory (R-1.12). `outcome` is `'failure'` (death) or `'abandoned'`.
-- `survivalSeconds = runTimeS`; `score` is computed by R-1.13 (`SURVIVAL_SCORE_PER_SECOND × survivalSeconds + killScore + bossScore`; constants cited from R-1.13/R-9.1, not restated). `bossScore = 1000 × bossesDefeated`.
+- `survivalSeconds = runTimeS`; `score` is computed by R-1.13 (`SURVIVAL_SCORE_PER_SECOND × survivalSeconds + killScore + bossScore`; constants cited from R-1.13/R-9.1, not restated). `bossScore` is R-1.13's per-boss term × `bossesDefeated`.
 - Essence is the scoreboard share (R-15.3, R-15.6) plus the kill Essence banked during the run; bosses award no region Essence in Survival (R-1.12).
 - `regionsCleared = 0`.
 
@@ -473,7 +453,7 @@ Essence has two faces:
 ### 7.2 Award pipeline
 
 ```
-on run start        : ledger = new EssenceLedger(runId = runSeed)
+on run start        : ledger = createEssenceLedger()
 on enemy death      : ledger.bank('kill', tierEssence(tier))            // R-9.1, R-9.3
 on portal entry     : ledger.bank('region_clear', ESSENCE_REGION_CLEAR) // R-1.10
 on level-up Skip    : ledger.bank('skip', SKIP_ESSENCE)                 // R-9.10
@@ -502,26 +482,13 @@ on RunEnded         :
 
 ### 7.4 The ledger
 
-```ts
-type EssenceSource =
-  | 'kill' | 'elite' | 'boss' | 'region_clear'
-  | 'skip' | 'xp_cap' | 'run_complete' | 'survival_score';
-
-interface EssenceLedger {
-  runId: number;                                   // == runSeed; uint32 per R-1.2 (lane-D events type it `u32`, `02` §8.2)
-  bySource: Record<EssenceSource, number>;         // ints
-  events: { source: EssenceSource; amount: number; tick: number }[]; // audit trail
-  total(): number;                                 // Σ bySource
-  bank(source: EssenceSource, amount: number): void;  // no-op if frozen
-  freeze(): void;                                  // set on settle
-}
-```
-
-The ledger is run-scoped sim state (it is destroyed with the run) **until** it is folded into the `RunResult` payload. After that, its snapshot lives only in the payload (and in the persisted statistics).
+`sim/progression/essence-ledger.ts`: the ledger is a `number[]` with one slot per `EssenceSource` (`ESSENCE_SOURCES`), banked through `bankEssence` and summed by `essenceLedgerTotal`; it keeps no event log. The ledger is run-scoped sim state (it is destroyed with the run) **until** it is folded into the `RunResult` payload. After that, its snapshot lives only in the payload (and in the persisted statistics).
 
 ### 7.5 Worked example
 
-A **Classic victory**, Normal difficulty, duration `runTimeS = 900 s`, with these tallies (all Essence values cited from R-9.1/R-15.3, not restated):
+*Illustration only:* the constants below are written out to make the arithmetic followable; R-9.1, R-15.3 and R-1.13 own them and govern where they differ.
+
+A **Classic victory**, Normal difficulty, duration `runTimeS = 900 s`, with these tallies:
 
 **Kill Essence (banked at kill time, R-9.3 / R-15.2 / R-9.1):**
 
@@ -625,7 +592,7 @@ interface RunSettlement {
 | `SETTLED` | committed; further `RunEnded` ignored | (terminal) |
 
 Guards:
-- **Sim-side:** `RunResultSystem` computes the payload exactly once and freezes it (section 6.4); re-entry is a no-op.
+- **Sim-side:** `buildRunResult` computes the payload exactly once and freezes it (section 6.4); re-entry is a no-op.
 - **Save-side idempotency:** the durable document stores `lastSettledRunId`. A `RunEnded` whose `runId` equals `lastSettledRunId` is ignored (belt-and-braces against a replay of the same payload after a reload). Because `runId == runSeed` and a run seed is generated fresh per run (R-1.2), collisions are not possible within a session; the id is the idempotency key.
 - **Crash mid-settle:** the write is a single transaction, so it either fully lands (balance + unlocks + stats + `lastSettledRunId`) or does not land at all. A `SETTLING` state on load is treated as `UNSETTLED` and re-settled from the persisted payload if one was checkpointed, else the run is discarded (no partial credit). `[DEFAULT — see §Deferred Q-5.D]`
 
@@ -672,7 +639,7 @@ The MVP ships exactly the five upgrades in R-15.5 (init brief §20.1). Effects a
 
 ### 9.3 Per-level cost and effect
 
-Per-level cost is monotonically increasing and defined in R-15.5 (`50 × (level+1)` for most, `60 ×` for `precision`, `40 ×` for `recovery`); the total cost to max one upgrade is `base × 55` (R-15.5's sum over `l = 0 … 9`; the earlier `× 45` was an arithmetic slip, `DECISIONS.md` D-300). This document does not restate the numbers. The UI shows each level's next cost and the effect delta, computed from `MetaUpgradeDef`.
+Per-level cost is monotonically increasing and defined in R-15.5, with the total to max one upgrade (`DECISIONS.md` D-300). This document does not restate the numbers. The UI shows each level's next cost and the effect delta, computed from `MetaUpgradeDef`.
 
 ### 9.4 Purchase rules and validation
 
@@ -694,7 +661,7 @@ On a valid purchase the SaveService deducts cost, increments the level, persists
 
 ### 9.5 Anti-trivialization: the meta multiplier cap
 
-R-15.9 is the explicit anti-trivialization rule: the sum of **all** permanent-upgrade effects on any **one** stat is clamped at `META_STAT_MULT_CAP − 1` (at most +25% from meta on a single stat), and R-15.13 applies the clamped value as its own term **after** the in-run pools. This document cites both and does not restate their numbers.
+R-15.9 is the explicit anti-trivialization rule: the sum of **all** permanent-upgrade effects on any **one** stat is clamped at `META_STAT_MULT_CAP − 1`, and R-15.13 applies the clamped value as its own term **after** the in-run pools. This document cites both and does not restate their numbers.
 
 `metaStatsFromLevels(levels, defs)` (in `sim/progression`, pure) is the one place the clamp runs: it sums `effectPerLevel × level` per `stat` over `META_UPGRADE_DEFS`, clamps each sum, and returns the five-key `MetaStats`. It is called once per run, at run start, by `app/run` from the profile's durable levels; the sim never reads the save (R-18.15). An over-capped configured value therefore clamps silently rather than being rejected at purchase time: the player may still buy levels past the binding point. The Laboratory shows an "Effect capped" badge on a row whose **next** level would carry the stat's sum past the clamp, and shows the effective (clamped) delta for that level, which falls to zero once the stat is saturated (`08` §4.3). `[DEFAULT — see §Deferred Q-5.F]`
 
@@ -722,7 +689,7 @@ interface UnlockDef {
 }
 ```
 
-One record per creature, in `src/content/meta/unlocks/` (`10` §3.1 R17). `11` §5.16 conforms to this shape (`DECISIONS.md` D-302). `requirementText` moves here from the hub's `UNLOCK_TEXT` table (`DECISIONS.md` D-210's reversal clause); that table is deleted when the records land. The validator rejects a purchasable unlock (`essencePurchase`) in the MVP (R-15.11).
+One record per creature, in `src/content/meta/unlocks/` (`10` §3.1 R17). `11` §5.16 conforms to this shape (`DECISIONS.md` D-302). `requirementText` lives on the record (`DECISIONS.md` D-210's reversal clause). The validator rejects a purchasable unlock (`essencePurchase`) in the MVP (R-15.11).
 
 ### 10.2 Trigger types
 
@@ -731,7 +698,7 @@ All six trigger types named in init brief §9 are modelled in the schema, but on
 | Trigger kind | Valuation/check path | MVP active? |
 |---|---|---|
 | `starter` | applied at profile creation | yes |
-| `bossDefeat` | run result: `bossesDefeated` includes `bossId` when the boss id matches (R-12.13) | yes |
+| `bossDefeat` | run result: the run killed ≥ 1 enemy of the named boss's tier (R-12.13) | yes |
 | `stageCompletion` | run result: `mode` + `outcome === 'victory'` | yes |
 | `challenge` | challenge completion event (Challenge Mode out of MVP, R-1.3) | no — schema only |
 | `exploration` | exploration milestone event from the stage system | no — schema only |
@@ -743,22 +710,19 @@ The checks for active triggers run **once per run settle**, reading the immutabl
 ### 10.3 Valuation/check path
 
 ```ts
-function evaluateUnlocks(result: RunResult, defs: UnlockDef[], owned: Set<CreatureId>): CreatureId[] {
-  const earned: CreatureId[] = [];
-  for (const def of defs) {                      // ascending creatureId (R-2.11 spirit)
-    if (owned.has(def.creatureId)) continue;
-    if (matches(def.trigger, result)) earned.push(def.creatureId);
-  }
-  return earned;
-}
+// sim/progression/unlock-eval.ts
+function evaluateUnlocks(
+  input: UnlockEvalInput,                 // { killsByTier, mode, outcome }
+  ownedCreatureIds: readonly string[] = [],
+): readonly string[];                     // walks UNLOCK_DEFS in order
 ```
 
 `matches`:
 
-- `bossDefeat`: the run's kill set contains `bossId` (guardian or final boss, per R-12.13).
+- `bossDefeat`: the run killed ≥ 1 enemy of the named boss's tier (`killsByTier`; guardian or final boss, per R-12.13).
 - `stageCompletion`: `result.mode` is the required mode and `result.outcome === 'victory'` (`R-1.11`'s victory clause (a), R-1.12).
 
-**Built state and the P3 change.** `unlocksEarnedFor` (`sim/progression/run-result`) evaluates R-15.7's two rules with hard-coded checks. P3 replaces its body with `evaluateUnlocks` over `UNLOCK_DEFS`, so the trigger vocabulary is data and the guardian id lives in the record, not in a second spelling in code (`DECISIONS.md` D-302).
+`unlocksEarnedFor` (`sim/progression/run-result`) delegates to `evaluateUnlocks` over `UNLOCK_DEFS`, so the trigger vocabulary is data and the boss id lives in the record (`DECISIONS.md` D-302).
 
 ### 10.4 How a new unlock is surfaced
 
@@ -829,7 +793,7 @@ interface RunStats {              // run-scoped; folds into PersistentStats at s
 
 > `stagesCompleted` is **derived**: `12` §2.5 defines it as the count of D5 (`progress.stages`) completed entries and `12` §5.4 recomputes it from D5 at load. What remains `05`'s rule is *when a stage entry is recorded* — `R-1.11`'s victory clause (a); the independent `+= 1` count is not `05`'s to state.
 
-> *A not-tallied payload contributes nothing:* when `RunResult` reports `totalKills` or `bossesDefeated` with the code's not-tallied sentinel (`KILLS_NOT_TALLIED`, `run-result.ts:321`), the settle fold skips that field — the durable counter keeps its current value — exactly as the score fold already treats an absent tally (`run-result.ts`'s not-tallied precedent, :342). The sentinel never accumulates into, and never resets, a durable counter.
+> *A not-tallied payload contributes nothing:* when `RunResult` reports `totalKills` or `bossesDefeated` with the code's not-tallied sentinel (`KILLS_NOT_TALLIED`, `sim/progression/run-result`), the settle fold skips that field — the durable counter keeps its current value — exactly as the score fold already treats an absent tally (`sim/progression/run-result`'s not-tallied precedent). The sentinel never accumulates into, and never resets, a durable counter.
 
 Run-scoped counters (`RunStats`) are incremented **during** the run from sim events:
 
@@ -886,9 +850,9 @@ Each in-scope rule mapped to the section that implements it and the module/file 
 | R-3.1 (move speed) | 5.4 | `sim/progression/derived-stats.ts` (C1) |
 | R-3.9 (dash charges) | 5.4 | `sim/progression/derived-stats.ts` (C1) |
 | R-3.11 (status resist) | 5.4 | `sim/progression/derived-stats.ts` (C1) |
-| R-5.3 (intervals/cooldowns) | 5.4 | `sim/abilities/cooldown.ts` |
+| R-5.3 (intervals/cooldowns) | 5.4 | `sim/abilities/instance.ts` (`cadenceTicksFor`), `sim/abilities/ability-system.ts` |
 | R-5.14 (reward step ordering) | 2.2, 7.3 | `sim/combat/drops.ts` |
-| R-5.17 (cooldown persistence) | 5.4 | `sim/abilities/cooldown.ts` |
+| R-5.17 (cooldown persistence) | 5.4 | `sim/abilities/instance.ts`, `sim/abilities/ability-system.ts` |
 | R-6.1, R-6.2 (damage pools) | 5.3 | `sim/progression/derived-stats.ts` (C1; the `StatBlock`/`StatModifier` model itself is `sim/combat/stats.ts`) |
 | R-6.3 (crit) | 5.4 | `sim/progression/derived-stats.ts` (C1) |
 | R-6.4 (DR), R-6.5 (resist) | 5.4 | `sim/progression/derived-stats.ts` (C1) |
@@ -896,13 +860,13 @@ Each in-scope rule mapped to the section that implements it and the module/file 
 | R-7.1 (health), R-7.2 (regen), R-7.3 (shields) | 5.4 | `sim/progression/derived-stats.ts` (C1) |
 | R-7.8 (player death) | 6.1 | `sim/progression/run-result.ts` |
 | R-7.10 (healing) | 5.4 | `sim/progression/derived-stats.ts` (C1) |
-| R-9.1 (orb values) | 2.2 | `content/balance/xp-curve.ts`, `sim/progression/xp-orb.ts` (C13) |
+| R-9.1 (orb values) | 2.2 | `sim/progression/xp-curve.ts`, `sim/progression/xp-orb.ts` (C13) |
 | R-9.2 (orb pickup) | 2.3 | `sim/progression/xp-orb.ts` |
 | R-9.3 (drops) | 2.2 | `sim/combat/drops.ts` |
 | R-9.4 (magnet) | 2.3 | `sim/progression/xp-orb.ts` |
-| R-9.5 (XP threshold) | 2.6 | `content/balance/xp-curve.ts` (C13) |
-| R-9.6 (level cap) | 2.5, 3.6 | `sim/progression/experience.ts` |
-| R-9.7 (overflow XP) | 2.5 | `sim/progression/experience.ts` |
+| R-9.5 (XP threshold) | 2.6 | `sim/progression/xp-curve.ts` (C13) |
+| R-9.6 (level cap) | 2.5, 3.6 | `sim/progression/run-progression.ts` (`awardXp`), `sim/systems/experience-system.ts` |
+| R-9.7 (overflow XP) | 2.5 | `sim/progression/run-progression.ts` (`awardXp`), `sim/systems/experience-system.ts` |
 | R-9.8 (level-up FSM) | 3, 4.4 | `sim/progression/level-up.ts` (C18) |
 | R-9.9 (choice generation) | 4.1–4.3 | `sim/upgrades/offer-generator.ts` (04, owner) called from `sim/progression/choice-gen.ts` (05; C12) |
 | R-9.10 (reroll/banish/skip) | 4.5 | `sim/progression/level-up.ts` (C18) |
@@ -913,7 +877,7 @@ Each in-scope rule mapped to the section that implements it and the module/file 
 | R-10.8 (level caps) | 5.2 | `sim/upgrades/apply.ts` (04; C12) |
 | R-10.9 (slot limits) | 5.2 | `sim/upgrades/apply.ts` (04; C12) |
 | R-10.11 (application) | 5.2 | `sim/upgrades/apply.ts` (04; C12) |
-| R-10.12 (evolutions) | 5.2, 5.4 | `sim/upgrades/evolution-resolver.ts` (04; C12) |
+| R-10.12 (evolutions) | 5.2, 5.4 | `sim/upgrades/evolution.ts` (04; C12) |
 | R-12.13 (boss rewards) | 6, 10.2 | `sim/boss/boss-rewards.ts` (C16) |
 | R-13.6 (final-boss gating) | 6.2 | `sim/stage/final-boss-gate.ts` |
 | R-13.7 (region rewards) | 7.2 | `sim/progression/essence-ledger.ts` |
@@ -924,9 +888,9 @@ Each in-scope rule mapped to the section that implements it and the module/file 
 | R-15.2 (Essence per tier) | 7.2 | `sim/progression/essence-ledger.ts` |
 | R-15.3 (run awards) | 7.2 | `sim/progression/essence-ledger.ts` |
 | R-15.4 (run reward calculation) | 7.1, 8.2 | `sim/progression/essence-ledger.ts`, `services/save/settle.ts` |
-| R-15.5 (permanent upgrades) | 9.2, 9.4 | `content/meta/upgrades.ts`, `services/save/meta.ts` |
+| R-15.5 (permanent upgrades) | 9.2, 9.4 | `content/meta/upgrades/` (`META_UPGRADE_DEFS`), `services/save/meta.ts` |
 | R-15.6 (survival Essence) | 7.2 | `sim/progression/essence-ledger.ts` |
-| R-15.7 (unlock requirements) | 10 | `content/meta/unlocks.ts`, `services/save/unlocks.ts` |
+| R-15.7 (unlock requirements) | 10 | `content/meta/unlocks/` (`UNLOCK_DEFS`), `services/save/unlocks.ts` |
 | R-15.9 (meta multiplier cap) | 5.3, 9.5 | `sim/progression/derived-stats.ts` (C1) |
 | R-15.10 (Essence never lost) | 6.1, 7.2 | `services/save/settle.ts` |
 | R-15.11 (no pay-to-win) | 9.4 | constraint on `services/save/meta.ts` |
@@ -957,7 +921,7 @@ The following remain outside this document's authorship for sections 15–19 as 
 - **The durable save schema, migrations and defaults for the T-C tier** — owned by `12-save.md`. §18 is a *requirement list addressed to `12`*, not a schema: it names no field name, no JSON, no version, no migration step, and no envelope entry (§18.4 enumerates what is left to `12`).
 - **The `CharacterId` content id type and the `CharacterDef` record** — the type is declared in `core/ids` (`10` §3) and the record is registered by `11` §5.1. §18.1 cites both and invents neither.
 - **Any equipment/item system.** It does not exist in the MVP (§16.2.1 verifies this against `01`, `05`, `11`, `12` and the init brief). A durable equipment model needs an `ItemDef` record and a registry entry from `11` and rules from `01`; §16.2.1 escalates rather than designs it.
-- **The server-backed leaderboard, accounts, and cloud saves** — owned by `17-backend-and-services.md` (POST-MVP / NOT BUILT; its §1.2 trigger T3, its §7.3 tamper analysis). §17.8 is a pointer and designs nothing.
+- **The server-backed leaderboard, accounts, and cloud saves** — owned by `17-backend-and-services.md` (post-MVP, not built; its §3; tamper limits are `19-client-security.md` §6). §17.8 is a pointer and designs nothing.
 - **The presentation of a local rank** — owned by `08-ui-ux.md`. §17.7 states the honesty constraint a ranking surface must satisfy; the screen, its copy and its layout are `08`'s.
 - **Test seams for the ladder and the T-C write** — owned by `14-testing.md`, on the same footing as the existing XP-award and Essence-commit seams.
 
@@ -1005,7 +969,7 @@ Each field in §16.2 is justified against that test, and §16.4 lists the fields
 - **Not a second set of permanent upgrades.** R-15.5's five upgrades are bought once, in the hub, and apply to every creature (R-18.15 freezes them at run start). A per-character copy would either duplicate the purchase (paying twice for one effect) or diverge from it (two contradictory meta pools) — both are defects.
 - **Not a per-character stat modifier.** R-15.8 caps creature stat modifiers at `CREATURE_STAT_MULT_MAX`, and a durable per-character modifier would be a *second* creature-stat system competing with the content record `11` §5.1 owns. Excluded in §16.4.1.
 - **Not a save-format design.** `12` owns `ProfileDoc` and the wire format (`AGENTS.md` §1). §18 states what T-C *requires* of that schema — keying, scope, deletion semantics — and stops there.
-- **Not server-backed, and not a leaderboard.** MVP has no accounts, no cloud saves, and no global ladder (`12` §4.2; init brief §20). §17 designs a **local** rank only. The server-backed version is `17` §7's, post-MVP, and §17.8 points at it without designing it.
+- **Not server-backed, and not a leaderboard.** MVP has no accounts, no cloud saves, and no global ladder (`12` §4.2; init brief §20). §17 designs a **local** rank only. The server-backed version is `17` §3's, post-MVP, and §17.8 points at it without designing it.
 
 ### 15.5 The seam to `12`, in one sentence
 
@@ -1014,6 +978,8 @@ Each field in §16.2 is justified against that test, and §16.4 lists the fields
 ---
 
 ## 16. The per-character durable tier (T-C)
+
+**Status.** The durable record is built as `12` §5.1's four-field `CharacterDoc` (§16.5). `characterLevel` (§16.2.2, §16.3) is design only — not built; no code reads or writes it.
 
 ### 16.1 The three nouns, mapped
 
@@ -1130,28 +1096,30 @@ Four candidates were considered and **rejected**. Each rejection names the exist
 
 #### 16.4.4 A per-character copy of the R-15.1 statistics
 
-**Rejected, and it is the closest call of the four.** The full nine-counter block per creature is tempting — "kills with this creature" is a real question. It is rejected because **R-15.1 fixes the persisted set and that set is the profile's**: nine counters, no per-character dimension, and the run settle (§8.2 step 5) applies a *delta to the profile*, not to a sub-record. Duplicating the block per character multiplies the invariant surface (`12` §5.4 currently has six cross-domain invariants; a nested per-character block adds one per key), needs a migration per creature id, and re-derives attribution that §17's ladder entries already carry for the subset that matters. **What survives instead** is the narrow part with a named consumer: §16.5's `personalBest`, which is per *ladder* rather than per statistic, and which §17 actually reads.
+**Rejected, and it is the closest call of the four.** The full nine-counter block per creature is tempting — "kills with this creature" is a real question. It is rejected because **R-15.1 fixes the persisted set and that set is the profile's**: nine counters, no per-character dimension, and the run settle (§8.2 step 5) applies a *delta to the profile*, not to a sub-record. Duplicating the block per character multiplies the invariant surface (`12` §5.4 currently has six cross-domain invariants; a nested per-character block adds one per key), needs a migration per creature id, and re-derives attribution that §17's ladder entries already carry for the subset that matters. **What survives instead** is the narrow part `12` §2.9.1 keeps: per-character `bestRunScore`, `bestSurvivalTimeS` and `runsCompleted` (§16.5), each a finer slice of an account figure, never a competing one (`12` §2.9.3).
 
 ### 16.5 The adopted field list, complete
 
-Everything T-C holds. This is the whole tier — if a reader finds a durable per-character fact not on this list, it is a defect against this section.
+The durable record's field set is owned by **`12` §5.1** (`AGENTS.md` §1: a shared artifact has one owner) and is built as `CharacterDoc` (`services/save/types.ts`). **Look up `12` §5.1, never copy from this section.** The four fields, for reference:
 
-| Field | Shape | Keyed by | Justification — what T-B cannot do |
+| Field | Shape | Keyed by | Note |
 |---|---|---|---|
-| `characterLevel` | int ≥ 0, monotone non-decreasing | creature id | §16.3's attribution argument: T-B's counters are profile-wide maxima and sums and cannot name the creature that earned them |
-| `personalBest` | a map from **ladder key** (§17.2) → one ladder record (§17.4: `bestScore`, `elapsedTimeS`, `sequenceNo`, `runSeed`) | creature id → ladder key | The best *per mode, per difficulty, per creature*. R-15.1 keeps one `bestRunScore` for the whole profile; a second creature's result is either discarded or it silently overwrites a different creature's record. The T-C form keeps both, and §17.4's rating panel is the named consumer |
+| `bestRunScore` | int ≥ 0 | creature id | this creature's personal best; the account-wide figure stays R-15.1's (`12` §2.9.3) |
+| `bestSurvivalTimeS` | float ≥ 0 | creature id | as above |
+| `runsCompleted` | int ≥ 0 | creature id | per-character run count; never summed into R-15.1's `totalRuns` |
+| `tier` | int ≥ 0 | creature id | the per-character durable tier; its names, thresholds and effects have no rule yet (`12` Escalation E-12.1) |
 
-Two fields. Nothing else. Both are read by surfaces that exist or are specified here: `characterLevel` by the character-select/collection read path (`08` §5.1, §4.5), and `personalBest` by §17.4's rating panel. **A third field may be added only by naming its distinct consumer in this table first.**
-
-> The **durable record's field set** is owned by **`12` §5.1** (`AGENTS.md` §1: a shared artifact has one owner). This table is `05`'s design-side justification list for the T-C tier's *semantic* fields, not an enumeration of the durable D8 record; the shipped record takes `12` §5.1's field set. **Look up `12` §5.1, never copy from this section.**
+`characterLevel` (§16.3) and the per-ladder `personalBest` (§17) are design only and are not fields of the durable record. A field is added through `12` §5.1, naming its consumer first.
 
 ---
 
 ## 17. Local ranking (owner decision (a): local now, server later)
 
+**Status: design only — not built.** No ladder, rating or `personalBest` record exists in `src/`, and the durable record holds no ladder field (§16.5).
+
 ### 17.1 What "ranking" means here, and what it cannot mean
 
-**Owner decision, recorded:** ranks and progression are recorded **locally, persisted, offline**. The server-backed leaderboard is `17` §7's, post-MVP, and §17.8 points at it.
+**Owner decision, recorded:** ranks and progression are recorded **locally, persisted, offline**. The server-backed leaderboard is `17` §3's, post-MVP, and §17.8 points at it.
 
 MVP is a single-player, offline, single-profile game with no accounts (`12` §3.2: one fixed `"local"` key per store; `12` §4.2 on why a local save is not trustworthy). **There is therefore exactly one player on any ladder this document can build, and "ranking" cannot mean a standing among players.** It means one thing, and this section defines that thing and refuses the other:
 
@@ -1266,11 +1234,9 @@ strictlyBetter(result, v):
 > *"**Authenticity or tamper-resistance.** A local single-player save can be edited by the player; the checksum is not a signature and there is no secret key. MVP has no accounts, no leaderboards, no PvP (brief §20), so a tampered save harms only its owner. **This is acceptable and stated deliberately** (`AGENTS.md` §6 honesty)."*
 
 > **Citation.** This quoted paragraph is the first bold clause of `12` §4.2's *"It does not buy, and must not be described as buying:"* list, verbatim; it is cited by section, never by line number.
-> **Note:** the quote is faithful but not complete. The sentence continues in
-> `12` §4.2 with a further bold clause that the block-quote above omits:
-> *"**Applied to D8 (§5.5.3): the local rank is a personal record, this argument holds while the rank
-> stays personal, and `17` §7.3 states the exact trigger at which it stops holding. The client-side
-> rank must never be described as an anti-cheat mechanism.**"*
+> **Note:** the quote is faithful but not complete. `12` §4.2 continues with a further bold clause,
+> applied to D8 (`12` §5.5.3): the local rank is a personal record, the argument holds while the rank
+> stays personal, and the client-side rank must never be described as an anti-cheat mechanism.
 > That clause **reinforces** §17.7's argument rather than qualifying it — it is `12`'s own
 > application of the same reasoning to the same rank, and it agrees that the argument is bounded by
 > the rank staying personal. It is quoted here so the reader has the whole clause in front of them,
@@ -1285,11 +1251,11 @@ strictlyBetter(result, v):
 
 > **T-C ladder records may be displayed only to the player who owns the save, and only as that player's own record. No MVP surface may present a local rank as a standing among players, and no MVP surface may label it as verified, official, or comparable.** A surface that wants a global ladder is waiting for `17`, not for a client-side approximation of one.
 
-**What must change when the server arrives** — recorded so the boundary is not rediscovered later, and not designed here: `17` §7.3 states it (`AGENTS.md` §1: the owner wins, consumers conform). The two changes it names are that **any value compared between players must be authored or validated server-side**, and that **client-submitted progression becomes untrusted input**. Under that rule, T-C's records split: `personalBest` may stay a local personal record, while anything promoted to a shared ladder must be recomputed server-side from a trusted input, and `characterLevel` — which is *earned* from run outcomes — moves into the same "server-authored or server-validated" class as any other progression value. **The tier survives the move; the trust level of its inputs does not.** That is `17`'s design to make; it is named here so the tier is not built in a way that forecloses it.
+**What must change when the server arrives** — recorded so the boundary is not rediscovered later, and not designed here (`17` §3 lists leaderboards and server-side run verification as post-MVP; `19-client-security.md` §6 states why a client-held result is not trustworthy). Two changes follow: **any value compared between players must be authored or validated server-side**, and **client-submitted progression becomes untrusted input**. Under that rule, T-C's records split: `personalBest` may stay a local personal record, while anything promoted to a shared ladder must be recomputed server-side from a trusted input, and `characterLevel` — which is *earned* from run outcomes — moves into the same "server-authored or server-validated" class as any other progression value. **The tier survives the move; the trust level of its inputs does not.** That is `17`'s design to make; it is named here so the tier is not built in a way that forecloses it.
 
 ### 17.8 Pointer only — the server leaderboard is `17`'s
 
-`17-backend-and-services.md` is **POST-MVP / NOT BUILT** and says so at its own line 3. Its §1.2 names the leaderboard as trigger **T3** — *"A leaderboard, a shared score, or any second participant is wanted"* — and its §7.3 is the section in which `12` §4.2's tamper argument stops holding. **This document designs none of it:** no service, no endpoint, no account, no rating algorithm, no anti-cheat, and no module path. `17` has already recorded the requirement; §17.7 records T-C's obligation toward it; the rest is `17`'s.
+`17-backend-and-services.md` is post-MVP and not built, and says so in its status line. Its §3 lists leaderboards and server-side run verification as post-MVP, not designed; `19-client-security.md` §6 states that a trustworthy result needs a server that re-runs the deterministic sim. **This document designs none of it:** no service, no endpoint, no account, no rating algorithm, no anti-cheat, and no module path. `17` §3 lists the requirement; §17.7 records T-C's obligation toward it; the rest is `17`'s.
 
 ---
 
@@ -1344,12 +1310,12 @@ The situation: `unlocks.ownedCreatureIds` (`12` §2.3) is a set, and R-15.7 make
 
 | Rule / decision | Section | Owning module / file |
 |---|---|---|
-| R-1.3 (modes) | 17.2 | ladder key; `services/save/ranking.ts` (`12` owns the bytes) |
+| R-1.3 (modes) | 17.2 | ladder key; not built (no file) |
 | R-1.11 (run end conditions) | 17.3, 17.4 | `services/save/settle.ts` |
-| R-1.13 (survival scoreboard) | 17.3, 17.6 | `services/save/ranking.ts` (score read from `RunResult`, never recomputed) |
-| R-1.15 (run timer) | 17.3, 17.6 | `services/save/ranking.ts` (`elapsedTimeS`) |
+| R-1.13 (survival scoreboard) | 17.3, 17.6 | not built (no file) |
+| R-1.15 (run timer) | 17.3, 17.6 | not built (no file) |
 | R-5.1, R-5.2, R-15.8 (creature build identity) | 16.2.3 | `content/creatures` (read-only); **no** T-C field |
-| R-9.6, R-9.7 (run level, non-durability) | 15.2, 16.2.2, 16.3 | `sim/progression/experience.ts` (unchanged); T-C boundary |
+| R-9.6, R-9.7 (run level, non-durability) | 15.2, 16.2.2, 16.3 | `sim/progression/run-progression.ts` (unchanged); T-C boundary |
 | R-11.5 (difficulty setting) | 17.2 | ladder key; setting from `services/settings` (`12` §2.6) |
 | R-15.1 (tracked statistics) | 16.4.4, 17.3 | `services/save/stats.ts` (unchanged, account-wide) |
 | R-15.4, R-15.10, R-15.11 (Essence economy) | 15.4, 16.4.3 | constraint: no per-character currency |
@@ -1359,7 +1325,7 @@ The situation: `unlocks.ownedCreatureIds` (`12` §2.3) is a set, and R-15.7 make
 | R-16.3, R-16.5 (determinism, state hash) | 16.3, 16.4.2, 17.6 | T-C is outside the hash; see §16.3's table |
 | R-18.8 (single write per event) | 15.2, 17.5, 18.2 (12-4) | `services/save/save-service.ts` (T1 only) |
 | R-18.15 (meta frozen at run start) | 16.3, 16.4.1 | constraint: nothing in T-C feeds `recomputeDerivedStats` |
-| Owner decision (a): local ranking now, server later | 17 | `17` §7 owns the server half |
+| Owner decision (a): local ranking now, server later | 17 | `17` §3 lists the server half (post-MVP) |
 | Owner decision (b): per-character durable tier | 15, 16 | `services/save`; schema `12` |
 | `12` §4.2 (checksum is not a signature) | 17.7 | honesty constraint on any ranking surface |
 

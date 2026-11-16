@@ -15,7 +15,7 @@ means a section of this spec; a section of `08-ui-ux.md` is written "08 §n".
 | --- | --- |
 | Status | Approved for build; §10 amendments applied to `08-ui-ux.md` (`DECISIONS.md` D-440) |
 | Supersedes | The visual, layout and flow layer of `docs/design/08-ui-ux.md`. Every rule source, number source and honesty constraint in 08 stands unless §10 lists an amendment. |
-| Owner layer | L5 `ui` (screens, HUD, overlays); L6 `app` for routing changes in §5.0 |
+| Owner layer | L5 `ui` (screens, HUD, overlays); L6 `app` (`app/shell`) for screen-flow changes in §5.0 |
 | Reads | `src/ui/**`, `render/models/palette.ts`, `content/**` on `dev` |
 
 **Placeholders, not values.** Creature portraits (flat swatches), ability icons (two-letter
@@ -369,7 +369,7 @@ Notes:
    `Enter` → run (F1).
 6. The language button sits at the right end of the top bar, before the Essence chip, on every hub
    tab (C17, F9).
-7. Stat numbers come from `CREATURE_DEFS`. The em-dashes are placeholders; this spec states no game
+7. Stat numbers come from `CHARACTER_DEFS`. The em-dashes are placeholders; this spec states no game
    values.
 
 ### 5.3 Hub tabs: Laboratory (drawn), Collection, Statistics, Settings
@@ -594,7 +594,7 @@ else is UI-only. The **Status** column is the owner's decision (`DECISIONS.md` D
 
 | ID  | Feature                       | What it does                                                                                                                                                                | Data / dependency                                                                                          | Priority | Status                                   |
 | --- | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | -------- | ---------------------------------------- |
-| F1  | Camp + Quick Run              | Merges N1–N3 (§5.2) and remembers the last creature, mode and difficulty, so a returning player goes from Play to Enter to the run.                                        | UI settings store · `app/routes` edge change                                                               | P0       | In scope                                 |
+| F1  | Camp + Quick Run              | Merges N1–N3 (§5.2) and remembers the last creature, mode and difficulty, so a returning player goes from Play to Enter to the run.                                        | UI settings store · `ui/store/hub-store` change                                                            | P0       | In scope                                 |
 | F2  | Build inspector & Run so far  | Pause shows actives, attributes and passives in pick order, plus live kills, damage and wave.                                                                              | UI-side reducers over `UpgradeApplied`, `AbilityEvolved`, `EntityDied`, `DamageDealt` (08 §8.1)            | P0       | In scope                                 |
 | F3  | Upgrade compare               | A _Now → Next_ row on cards and C15 tooltips on slots.                                                                                                                     | Effect text of the current and next level (04 §6)                                                          | P0       | In scope                                 |
 | F4  | Bestiary                      | A pantry-style grid of foes and bosses with a "6 / 9 discovered" progress line. Undiscovered foes show as silhouettes, and each entry has flavour text and where it was found. | **Save**: a per-tier "seen" set · content `displayName`                                                   | P2       | Deferred; C16 entry                      |
@@ -612,7 +612,7 @@ A deferred feature renders as a C16 Later shelf entry with its label as visible 
 ### F2 · State (UI-only)
 
 - **F2 reducers** (UI-only, reset at Run mount): build over `UpgradeApplied` and `AbilityEvolved`;
-  run stats over `EntityDied`, `DamageDealt` and the wave events. F5 reads the build reducer,
+  run stats over `EntityDied` and `DamageDealt`; the wave is the projection's `waveIndex`. F5 reads the build reducer,
   frozen at `RunEnded`.
 
 ### F9 · Language menu (C17)
@@ -656,7 +656,7 @@ All seven are approved by the owner (`DECISIONS.md` D-440) and applied in `08-ui
 | §2.4             | All disabled surfaces render inside a C16 Later shelf. The strings and the no-handler rule are unchanged.                                                                                                    | —                                         |
 | §4.1             | The meta row becomes the top bar, and "Main Menu" is renamed "Camp" on Results.                                                                                                                              | Copy change in `results-strings.ts`       |
 | §6.5             | The anchors move to the Dock layout (§5.4), keeping the same elements and sources.                                                                                                                           | —                                         |
-| §7.3             | No change, but the code must render Reroll and Banish disabled with "No …" labels instead of hiding them.                                                                                                   | Bug in `level-up-overlay.tsx`             |
+| §7.3             | No change, but the code must render Reroll and Banish disabled with "No …" labels instead of hiding them.                                                                                                   | Done: `level-up-overlay.tsx` renders both |
 | §8.1             | The build inspector and run stats ship as F2.                                                                                                                                                                | Reducers already specified                |
 | §11.1            | Adds _Language_ (F9) and _High-contrast HUD_ (§8).                                                                                                                                                           | Settings schema                           |
 
